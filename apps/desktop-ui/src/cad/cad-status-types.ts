@@ -213,4 +213,8 @@ export interface CadCurrentProperties {
   readonly lineweight?: string;
   /** Every lineweight value the host accepts for CELWEIGHT. */
   readonly lineweightOptions?: readonly string[];
+  /** The session CETRANSPARENCY token (`ByLayer`, `ByBlock`, or `0..=90`). */
+  readonly transparency?: string;
+  /** Every transparency value the host accepts for CETRANSPARENCY. */
+  readonly transparencyOptions?: readonly string[];
 }

@@ -172,6 +172,11 @@ impl Application {
         if let Some(lineweight) = parsed.lineweight {
             session.drafting_extras.set_current_lineweight(lineweight);
         }
+        if let Some(transparency) = parsed.transparency {
+            session
+                .drafting_extras
+                .set_current_transparency(transparency);
+        }
 
         let mut rows: Vec<Diagnostic> = assignments
             .iter()
@@ -288,6 +293,7 @@ struct ParsedAssignments {
     color_aci: Option<i16>,
     linetype: Option<String>,
     lineweight: Option<String>,
+    transparency: Option<String>,
 }
 
 impl ParsedAssignments {
@@ -450,6 +456,16 @@ impl ParsedAssignments {
                 "CELWEIGHT" => {
                     parsed.lineweight = Some(
                         crate::property_value::canonical_value(drawing, "lineweight", value)
+                            .map_err(|error| {
+                                CadError::InvalidInput(format!(
+                                    "sysvdlg.invalid_value: {name}: {error}"
+                                ))
+                            })?,
+                    );
+                }
+                "CETRANSPARENCY" => {
+                    parsed.transparency = Some(
+                        crate::property_value::canonical_value(drawing, "transparency", value)
                             .map_err(|error| {
                                 CadError::InvalidInput(format!(
                                     "sysvdlg.invalid_value: {name}: {error}"

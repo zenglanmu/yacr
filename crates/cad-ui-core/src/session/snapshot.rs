@@ -498,6 +498,8 @@ impl CadSession {
                 linetype_options,
                 lineweight: extras.current_lineweight().to_string(),
                 lineweight_options: cad_app::property_value::lineweight_options(),
+                transparency: extras.current_transparency().to_string(),
+                transparency_options: cad_app::property_value::transparency_options(),
             }
         });
         // The document's own UNITS settings, projected once for the readouts.

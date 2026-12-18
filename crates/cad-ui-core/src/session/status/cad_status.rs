@@ -138,6 +138,11 @@ pub struct CadCurrentProperties {
     pub lineweight: String,
     /// Every lineweight value the shared create grammar accepts.
     pub lineweight_options: Vec<String>,
+    /// The session `CETRANSPARENCY` token: `ByLayer`, `ByBlock`, or a decimal
+    /// percent-transparent string `0..=90`.
+    pub transparency: String,
+    /// Every transparency value the shared create grammar accepts.
+    pub transparency_options: Vec<String>,
 }
 
 /// The `cad_status` snapshot consumed by the frontend.

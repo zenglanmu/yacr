@@ -12,6 +12,7 @@ import {
   currentLayerName,
   currentLinetypeCommand,
   currentLineweightCommand,
+  currentTransparencyCommand,
 } from '../src/properties/current-properties.ts';
 
 const zh = await readCatalog('zh-CN');
@@ -40,14 +41,19 @@ test('the additive currentProperties block is validated when present and tolerat
       linetypeOptions: ['ByLayer', 'DASHED'],
       lineweight: '0.35',
       lineweightOptions: ['ByLayer', '0.35'],
+      transparency: '40',
+      transparencyOptions: ['ByLayer', '40'],
     },
   });
   assert.equal(full.currentProperties?.linetype, 'DASHED');
   assert.deepEqual(full.currentProperties?.lineweightOptions, ['ByLayer', '0.35']);
+  assert.equal(full.currentProperties?.transparency, '40');
+  assert.deepEqual(full.currentProperties?.transparencyOptions, ['ByLayer', '40']);
   for (const bad of [
     { colorAci: -1 }, { colorAci: 257 }, { colorAci: 1.5 }, { colorAci: '3' }, {},
     { colorAci: 1, linetype: 3 }, { colorAci: 1, linetypeOptions: [1] },
     { colorAci: 1, lineweight: null }, { colorAci: 1, lineweightOptions: 'ByLayer' },
+    { colorAci: 1, transparency: 40 }, { colorAci: 1, transparencyOptions: ['ByLayer', 40] },
   ]) {
     assert.throws(
       () => parseCadStatus({ ...baseStatus, currentProperties: bad }),
@@ -78,6 +84,10 @@ test('color/layer helpers are honest about the session token and the active laye
   assert.equal(currentLineweightCommand('0.35'), 'SETVAR CELWEIGHT 0.35');
   assert.equal(currentLineweightCommand('ByLayer'), 'SETVAR CELWEIGHT ByLayer');
   assert.equal(currentLineweightCommand('  '), null);
+  assert.equal(currentTransparencyCommand('40'), 'SETVAR CETRANSPARENCY 40');
+  assert.equal(currentTransparencyCommand('ByBlock'), 'SETVAR CETRANSPARENCY ByBlock');
+  assert.equal(currentTransparencyCommand(''), null);
+  assert.equal(currentTransparencyCommand('40\r\nX'), null);
   const state = {
     phase: 'ready', active: 'WALLS', overridden: 0, busy: false, error: null,
     layers: [
@@ -103,6 +113,8 @@ test('the palette renders the no-selection section from real host status and lay
   assert.ok(source.includes('currentLineweightCommand(event.target.value)'));
   assert.ok(source.includes('id="properties-current-linetype"'));
   assert.ok(source.includes('id="properties-current-lineweight"'));
+  assert.ok(source.includes('currentTransparencyCommand(event.target.value)'));
+  assert.ok(source.includes('id="properties-current-transparency"'));
   assert.ok(source.includes("t('properties.current.hint')"));
   for (const [locale, key] of [[zh, 'properties.current.hint'], [en, 'properties.current.hint'], [zh, 'properties.group.general'], [en, 'properties.group.general']]) {
     assert.equal(typeof locale[key], 'string', key);

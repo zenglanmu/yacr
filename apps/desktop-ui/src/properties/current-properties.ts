@@ -3,10 +3,9 @@
 // change the current properties to be used for all new objects").
 //
 // Only facts this build really stores are modelled: the session `COLOR`,
-// `CELTYPE` and `CELWEIGHT` tokens projected as `cad_status.currentProperties`
-// and the active layer from the shared layers store. Transparency has no
-// session token in this build, so it is deliberately absent (the palette hint
-// says so) rather than invented as ByLayer.
+// `CELTYPE`, `CELWEIGHT` and `CETRANSPARENCY` tokens projected as
+// `cad_status.currentProperties` and the active layer from the shared layers
+// store. Nothing here is fabricated for a token the host did not report.
 import type { Translator } from '../i18n.ts';
 import type { LayersState } from '../layers/layers-wire.ts';
 
@@ -65,4 +64,10 @@ export function currentLineweightCommand(value: string): string | null {
   const text = value.trim();
   if (!text || /[\r\n]/.test(text)) return null;
   return `SETVAR CELWEIGHT ${text}`;
+}
+
+export function currentTransparencyCommand(value: string): string | null {
+  const text = value.trim();
+  if (!text || /[\r\n]/.test(text)) return null;
+  return `SETVAR CETRANSPARENCY ${text}`;
 }

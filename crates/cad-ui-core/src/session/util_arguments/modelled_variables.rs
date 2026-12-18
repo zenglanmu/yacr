@@ -41,6 +41,7 @@ pub(crate) const MODELLED_VARIABLES: &[&str] = &[
     "CECOLOR",
     "CELTYPE",
     "CELWEIGHT",
+    "CETRANSPARENCY",
 ];
 /// The three shell settings `SETVAR` can **write** but not read.
 ///

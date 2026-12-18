@@ -372,6 +372,9 @@ fn current_linetype_and_lineweight_tokens_reach_created_entities() {
     session
         .drafting_extras
         .set_current_lineweight("0.35".to_string());
+    session
+        .drafting_extras
+        .set_current_transparency("40".to_string());
 
     let outcome = execute(
         &mut app,
@@ -394,6 +397,11 @@ fn current_linetype_and_lineweight_tokens_reach_created_entities() {
         "the session CELWEIGHT token is stamped on the new row"
     );
     assert_eq!(
+        attributes.transparency,
+        cad_db::EntityTransparency::Explicit(0.6),
+        "the session CETRANSPARENCY token is stamped on the new row"
+    );
+    assert_eq!(
         attributes.color,
         cad_db::EntityColor::ByLayer,
         "the untouched COLOR token stays symbolic ByLayer"
@@ -405,6 +413,9 @@ fn current_linetype_and_lineweight_tokens_reach_created_entities() {
     session
         .drafting_extras
         .set_current_lineweight("ByLayer".to_string());
+    session
+        .drafting_extras
+        .set_current_transparency("ByLayer".to_string());
     let outcome = execute(
         &mut app,
         &mut session,
@@ -417,4 +428,5 @@ fn current_linetype_and_lineweight_tokens_reach_created_entities() {
     let attributes = drawing.entity_render_attributes(id);
     assert_eq!(attributes.linetype, cad_db::EntityLineType::ByLayer);
     assert_eq!(attributes.lineweight, cad_db::EntityLineWeight::ByLayer);
+    assert_eq!(attributes.transparency, cad_db::EntityTransparency::ByLayer);
 }

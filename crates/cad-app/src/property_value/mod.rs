@@ -126,6 +126,17 @@ pub const MAX_TRANSPARENCY_PERCENT: u8 = 90;
 /// reference) at draw time, so it is a stored form, not a resolved opacity.
 pub const TRANSPARENCY_SYMBOLS: [&str; 2] = ["ByLayer", "ByBlock"];
 
+/// Every value the `transparency` grammar accepts, printed exactly like
+/// [`transparency_value`] prints it: the symbolic values plus `0..=90` percent.
+/// The single source for the current-transparency picker and its options.
+pub fn transparency_options() -> Vec<String> {
+    TRANSPARENCY_SYMBOLS
+        .into_iter()
+        .map(str::to_string)
+        .chain((0..=MAX_TRANSPARENCY_PERCENT).map(|percent| percent.to_string()))
+        .collect()
+}
+
 /// Whether `key` names a property this write path accepts.
 pub fn is_supported_key(key: &str) -> bool {
     SUPPORTED_KEYS.contains(&key)

@@ -101,6 +101,7 @@ impl Application {
                     merged.attributes.color = style.attributes.color;
                     merged.attributes.linetype = style.attributes.linetype.clone();
                     merged.attributes.lineweight = style.attributes.lineweight;
+                    merged.attributes.transparency = style.attributes.transparency;
                     Some(merged)
                 }
                 (Some(display), _) if index == 0 => Some(display.clone()),

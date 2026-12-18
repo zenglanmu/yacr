@@ -128,6 +128,9 @@ fn setvar_current_property_tokens_validate_against_the_drawing_and_project() {
     session
         .command("SETVAR CELWEIGHT 0.35")
         .expect("CELWEIGHT accepts a canonical millimetre value");
+    session
+        .command("SETVAR CETRANSPARENCY 40")
+        .expect("CETRANSPARENCY accepts 0..=90 percent");
     assert_eq!(
         drawing(&session).revision(),
         before,
@@ -138,6 +141,15 @@ fn setvar_current_property_tokens_validate_against_the_drawing_and_project() {
     assert_eq!(properties.color_aci, 3);
     assert_eq!(properties.linetype, "ByBlock");
     assert_eq!(properties.lineweight, "0.35");
+    assert_eq!(properties.transparency, "40");
+    assert!(properties
+        .transparency_options
+        .iter()
+        .any(|value| value == "40"));
+    assert!(properties
+        .transparency_options
+        .iter()
+        .any(|value| value == "ByLayer"));
     assert!(properties
         .linetype_options
         .iter()
@@ -154,6 +166,8 @@ fn setvar_current_property_tokens_validate_against_the_drawing_and_project() {
     let error = session.command("SETVAR CELTYPE NOPE").unwrap_err();
     assert!(error.contains("property.unknown_linetype"), "{error}");
     let error = session.command("SETVAR CELWEIGHT 0.37").unwrap_err();
+    assert!(error.contains("property.invalid_value"), "{error}");
+    let error = session.command("SETVAR CETRANSPARENCY 91").unwrap_err();
     assert!(error.contains("property.invalid_value"), "{error}");
     assert_eq!(
         session

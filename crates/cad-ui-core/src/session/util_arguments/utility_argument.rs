@@ -341,7 +341,7 @@ impl CadSession {
             // objects. Validate against the open drawing's own linetype table /
             // canonical lineweight list through the property grammar, then store
             // the normalized token; no drawing write, revision or undo entry.
-            "CELTYPE" | "CELWEIGHT" => {
+            "CELTYPE" | "CELWEIGHT" | "CETRANSPARENCY" => {
                 let controller = self.core.controller.borrow();
                 if controller.session.app_mode() == cad_app::AppMode::Viewer {
                     return self.refuse_argument(format!(
@@ -353,10 +353,10 @@ impl CadSession {
                         "setvar.no_document: SETVAR {name} needs an open drawing to validate the                          value"
                     ));
                 };
-                let key = if name == "CELTYPE" {
-                    "linetype"
-                } else {
-                    "lineweight"
+                let key = match name {
+                    "CELTYPE" => "linetype",
+                    "CELWEIGHT" => "lineweight",
+                    _ => "transparency",
                 };
                 let canonical = match cad_app::property_value::canonical_value(&drawing, key, value)
                 {
@@ -370,16 +370,19 @@ impl CadSession {
                 self.core.record_command(SETVAR_SELECTOR);
                 {
                     let mut controller = self.core.controller.borrow_mut();
-                    if name == "CELTYPE" {
-                        controller
+                    match name {
+                        "CELTYPE" => controller
                             .session
                             .drafting_extras
-                            .set_current_linetype(canonical);
-                    } else {
-                        controller
+                            .set_current_linetype(canonical),
+                        "CELWEIGHT" => controller
                             .session
                             .drafting_extras
-                            .set_current_lineweight(canonical);
+                            .set_current_lineweight(canonical),
+                        _ => controller
+                            .session
+                            .drafting_extras
+                            .set_current_transparency(canonical),
                     }
                 }
                 self.accept_session_mode()

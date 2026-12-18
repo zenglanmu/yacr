@@ -749,7 +749,8 @@ export function parseCadStatus(value: unknown): CadStatus {
       current[field] === undefined
       || (Array.isArray(current[field]) && (current[field] as unknown[]).every(entry => typeof entry === 'string'));
     if (!optionalString('linetype') || !optionalStringList('linetypeOptions')
-      || !optionalString('lineweight') || !optionalStringList('lineweightOptions')) {
+      || !optionalString('lineweight') || !optionalStringList('lineweightOptions')
+      || !optionalString('transparency') || !optionalStringList('transparencyOptions')) {
       throw Error('CAD_STATUS_INVALID');
     }
   }

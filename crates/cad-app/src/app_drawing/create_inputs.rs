@@ -124,5 +124,24 @@ pub(super) fn new_entity_style(
             ))
         }
     }
+    match crate::property_value::parse(
+        drawing,
+        "transparency",
+        session.drafting_extras.current_transparency(),
+    )? {
+        crate::property_value::PropertyValue::Transparency(
+            cad_db::EntityTransparency::ByLayer,
+        ) => {}
+        crate::property_value::PropertyValue::Transparency(transparency) => {
+            state.attributes.transparency = transparency;
+            any = true;
+        }
+        _ => {
+            return Err(CadError::Invariant(
+                "transparency.current: session CETRANSPARENCY did not resolve to a                  transparency"
+                    .into(),
+            ))
+        }
+    }
     Ok(any.then_some(state))
 }

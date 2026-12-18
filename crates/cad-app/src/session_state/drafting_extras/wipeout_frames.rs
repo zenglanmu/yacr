@@ -271,6 +271,10 @@ pub struct DraftingExtras {
     /// `ByBlock` and `1..=255` stores that ACI's resolved sRGB colour. It is
     /// session state only — nothing here is written to the drawing.
     pub(crate) current_color: i16,
+    /// `CETRANSPARENCY`: session current transparency token (`ByLayer` default,
+    /// `ByBlock`, or a decimal percent-transparent string `0..=90`). Session
+    /// state only; the create funnel stamps it on every new entity.
+    pub(crate) current_transparency: String,
     /// `CELTYPE`: session current linetype token (`ByLayer` default, `ByBlock`,
     /// or a linetype name resolved against the drawing at write time). Session
     /// state only; the create funnel stamps it on every new entity.
@@ -322,6 +326,7 @@ impl Default for DraftingExtras {
             corner_modes: CornerModes::default(),
             lweight_display: true,
             current_color: 256,
+            current_transparency: "ByLayer".to_string(),
             current_linetype: "ByLayer".to_string(),
             current_lineweight: "ByLayer".to_string(),
             explode_mode: true,

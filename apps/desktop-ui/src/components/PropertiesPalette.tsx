@@ -45,6 +45,7 @@ import {
   currentLayerName,
   currentLinetypeCommand,
   currentLineweightCommand,
+  currentTransparencyCommand,
 } from '../properties/current-properties.ts';
 import { EMPTY_ENTRY, RowEditor } from './PropertiesRowEditor.tsx';
 import type { EditEntry } from './PropertiesRowEditor.tsx';
@@ -286,6 +287,8 @@ export function PropertiesPalette({ variant = 'window', onClose }: PropertiesPal
   const currentLinetypeOptions = currentProps?.linetypeOptions ?? [];
   const currentLineweight = currentProps?.lineweight;
   const currentLineweightOptions = currentProps?.lineweightOptions ?? [];
+  const currentTransparency = currentProps?.transparency;
+  const currentTransparencyOptions = currentProps?.transparencyOptions ?? [];
   const currentGeneralOpen = !collapsed.general;
 
   return (
@@ -434,6 +437,26 @@ export function PropertiesPalette({ variant = 'window', onClose }: PropertiesPal
                           }}
                         >
                           {currentLineweightOptions.map(option => (
+                            <option key={option} value={option}>{option}</option>
+                          ))}
+                        </select>
+                      </dd>
+                    </div>
+                  ) : null}
+                  {typeof currentTransparency === 'string' && currentTransparencyOptions.length > 0 ? (
+                    <div className="properties__row is-editable">
+                      <dt><label htmlFor="properties-current-transparency">{t('properties.row.transparency')}</label></dt>
+                      <dd>
+                        <select
+                          id="properties-current-transparency"
+                          className="properties__select"
+                          value={currentTransparency}
+                          onChange={event => {
+                            const command = currentTransparencyCommand(event.target.value);
+                            if (command !== null) void shell.submitCommand(command);
+                          }}
+                        >
+                          {currentTransparencyOptions.map(option => (
                             <option key={option} value={option}>{option}</option>
                           ))}
                         </select>

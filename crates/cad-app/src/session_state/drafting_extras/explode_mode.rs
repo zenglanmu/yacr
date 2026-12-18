@@ -420,6 +420,16 @@ impl DraftingExtras {
         Ok(())
     }
 
+    /// The session `CETRANSPARENCY` current-transparency token (default `ByLayer`).
+    pub fn current_transparency(&self) -> &str {
+        &self.current_transparency
+    }
+
+    /// Store the canonical `CETRANSPARENCY` token (validated by the `SETVAR` writer).
+    pub fn set_current_transparency(&mut self, value: String) {
+        self.current_transparency = value;
+    }
+
     /// The session `CELTYPE` current-linetype token (default `ByLayer`).
     pub fn current_linetype(&self) -> &str {
         &self.current_linetype

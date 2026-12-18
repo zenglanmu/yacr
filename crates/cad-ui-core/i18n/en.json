@@ -5352,7 +5352,7 @@
   "layers.filter.used": "All used layers",
   "properties.group.general": "General",
   "properties.current.unknown": "Not reported",
-  "properties.current.hint": "Current settings for new objects: layer, color (COLOR), linetype (CELTYPE), and lineweight (CELWEIGHT) are host-backed; transparency has no session token in this build and is not shown.",
+  "properties.current.hint": "Current settings for new objects: layer, color (COLOR/CECOLOR), linetype (CELTYPE), lineweight (CELWEIGHT), and transparency (CETRANSPARENCY) are host-backed session values for the next created entity.",
   "ribbon.current_color": "Current color",
   "ribbon.current_color.hint": "Change the session current color (COLOR) inherited by new objects",
   "layers.columns.reset": "Restore All Columns to Defaults",

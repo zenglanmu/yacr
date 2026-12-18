@@ -3042,3 +3042,49 @@ Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
   符号（无现成名可在键入式 `LINETYPE CREATE` 后选择，面板下拉按当前宿主选项实时投影）；许可
   AutoCAD 截图逐像素对比仍 **NOT RUN**；OS 探针为 Xvfb + X11 XTEST 虚拟显示；其它载体运行时
   **NOT VERIFIED**。
+
+## 70. 第六十八轮（2026-12-18）：会话当前透明度令牌（CETRANSPARENCY）与属性框行
+
+- **官方依据**：AutoCAD 2024 Help《About Object Properties Tools》与官方 350×582 Properties 面板
+  截图（No selection 的 General 组包含 Transparency 行，可选 ByLayer/ByBlock 与 0..=90 百分比）。
+- **宿主会话令牌（Rust）**：
+  - `DraftingExtras` 新增 `current_transparency`（`CETRANSPARENCY`，默认 `ByLayer`）及
+    accessors；`property_value` 新增 `transparency_options()`（`ByLayer`,`ByBlock`, `0..=90`，
+    共 93 项，单一来源 Production）。
+  - `SETVAR` 闭集新增 `CETRANSPARENCY`（cad-ui-core 21 项 / cad-app `MODELLED_SYSTEM_VARIABLES`
+    21 项）：经 `property_value::canonical_value(drawing, "transparency", value)` 校验并规范化
+    （`91` 等拒绝 `property.invalid_value`），Viewer 模式 `setvar.viewer_write` 拒绝，不写图形/
+    revision/undo；`SYSVDLG` 保存/恢复与 APPLY 同步支持。
+  - **创建漏斗**：`new_entity_style` 新增第四项解析：`Transparency::ByLayer` 不 stage，否则写入
+    `state.attributes.transparency`；`insert_new_entities` 的 OFFSET 首实体合并同步覆盖
+    transparency；仍保证全默认时返回 `None`。
+  - `cad_status.currentProperties` 新增 `transparency` 与 `transparencyOptions`；前端
+    `CadCurrentProperties` / `parseCadStatus` 做可选严格校验。
+  - Rust 测试：`utility_arguments.rs` 扩展 `SETVAR CETRANSPARENCY 40`/`91` 拒绝/投影断言；
+    `create_color.rs` 断言新建 LINE 属性 `EntityTransparency::Explicit(0.6)` 与复位 ByLayer。
+- **前端属性框**：
+  - `current-properties.ts` 新增 `currentTransparencyCommand`（`SETVAR CETRANSPARENCY <v>`，
+    空/多行本地拒绝）。
+  - 属性框无选择 “常规” 分组新增 **透明度** 行：select 选项完全来自宿主
+    `transparencyOptions`（初始 `ByLayer`，93 项），变更经 `shell.submitCommand` 真实 SETVAR；
+    提示更新为五种当前属性（图层/颜色/线型/线宽/透明度）均由宿主会话保存。
+  - Ribbon Properties 面板按官方截图保持三行（颜色/线型/线宽），不增加透明度 commit 行。
+  - 中英仅更新 `properties.current.hint` 文案（键集仍 **5361 keys**）；`test/current-properties.test.ts`
+    增加解析、命令与组件接线断言。
+- **验证**：
+  - `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` → **2850 passed / 0 failed**
+  - `cargo test -p cad-ui-core --lib --locked` → **1137 passed / 1 ignored**
+  - `cargo test -p cad-app --lib create_color --locked` → **9 passed / 0 failed**
+  - `cargo check --workspace --all-targets --locked` → exit 0；`cargo fmt --all -- --check` → exit 0
+  - `npm run build` → exit 0；`cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` → exit 0
+  - `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` → 均 **19/19 checks passed**
+  - `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` → 均 **9/9 checks passed**（Xvfb + X11 XTEST，无遗留进程）
+  - `check-i18n.py`（**5361 keys**）/ `check-file-size.py`（5742 files）/ naming / architecture /
+    command-docs / tauri-capabilities / fixture-manifest / capture-full / test-autocad-ui-baseline /
+    `git diff --check` → 全部通过
+  - 聚焦截图 `r68-props-transparency-{dark,light}.png`（`example01.dxf`，本地不提交）读回：
+    - 初始：`{colorAci:256, linetype:"ByLayer", lineweight:"ByLayer", transparency:"ByLayer", transparencyOptionCount:93}`、`selectPresent=true`、`selectValue="ByLayer"`、Ribbon select 仍为 2 个；
+    - 属性框透明度下拉选 `40`：宿主 `transparency="40"`、`selectAfter="40"`。
+- 边界：透明度令牌为会话状态（不持久化到图纸）；渲染层对显式透明度是否实际生效取决于既有渲染器，
+  本轮只证明存储属性与创建漏斗 stamp；许可 AutoCAD 截图逐像素对比仍 **NOT RUN**；OS 探针为
+  Xvfb + X11 XTEST 虚拟显示；其它载体运行时 **NOT VERIFIED**。
