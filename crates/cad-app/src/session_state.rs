@@ -9,6 +9,7 @@ mod clipboard;
 mod drafting_extras;
 mod draw_plan;
 mod erase_snapshot;
+mod file_settings;
 mod modify_options;
 mod navigation;
 // The bounded session-only in-place block edit (`REFEDIT`), split out so this

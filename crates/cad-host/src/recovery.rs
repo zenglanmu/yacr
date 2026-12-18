@@ -379,6 +379,10 @@ impl HostCore {
             self.signal_recovery_cancel();
             return;
         }
+        // A direct session mutation of a file-level setting or the named UCS
+        // table (for example through the command-line argument path) may not
+        // have marked the header dirty yet; sync before asking.
+        self.controller.borrow_mut().sync_file_settings_dirty();
         if !self.controller.borrow().is_dirty() {
             // Clean: nothing to snapshot, and the next edit starts a fresh
             // interval instead of inheriting one that expired while there was

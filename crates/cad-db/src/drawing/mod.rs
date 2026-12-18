@@ -29,6 +29,7 @@ mod display;
 mod document_metadata;
 mod document_times;
 mod edit;
+mod file_settings;
 mod group;
 mod guide;
 mod header_geometry;
@@ -66,6 +67,13 @@ pub use block_edit::{BlockPatch, BlockRow};
 pub use display::DisplayPatch;
 pub use document_metadata::{DocumentMetadata, DocumentMetadataField};
 pub use document_times::DocumentTimes;
+pub(crate) use file_settings::validate_named_ucs;
+pub use file_settings::{
+    DocumentFileSettings, NamedUcsEntry, CURRENT_TOKEN_MAX_CHARS, DEFAULT_CURRENT_COLOR,
+    DEFAULT_CURRENT_LINETYPE, DEFAULT_CURRENT_LINEWEIGHT, DEFAULT_CURRENT_TEXT_STYLE,
+    DEFAULT_CURRENT_TRANSPARENCY, DEFAULT_SNAP_UNIT, DEFAULT_TEXT_SIZE, DEFAULT_WIPEOUT_FRAME,
+    NAMED_UCS_NAME_MAX_CHARS,
+};
 pub(crate) use group::validate_groups;
 pub use group::{GroupPatch, GroupRow, GroupSeq};
 pub use guide::GuidePatch;
@@ -286,6 +294,20 @@ pub struct DrawingDatabase {
     /// (`None`/`None`) for a document that never stored one; the save path
     /// stamps it without raising a revision.
     pub(crate) document_times: DocumentTimes,
+    /// File-level drawing settings saved in the header
+    /// (`document.json` → `variables.file_settings`): `SNAPUNIT`, `GRID`,
+    /// `SNAP`, `ORTHO`, `TEXTSIZE`, `WIPEOUTFRAME`, `CVPORT`, `ELEV`,
+    /// `CECOLOR`, `CELTYPE`, `CELWEIGHT`, `CETRANSPARENCY` and `TEXTSTYLE`.
+    ///
+    /// Archive/import seed only, like [`Self::embed_resources`]: the session
+    /// owns the values during a live session and `SnapshotInput::build`
+    /// overrides the header from it; an open restores the session from here.
+    /// Defaults for an old archive, which writes no key at all.
+    pub(crate) file_settings: DocumentFileSettings,
+    /// Named UCS rows saved in the header (`document.json` →
+    /// `variables.named_ucs`), in definition order. Empty for a document that
+    /// never saved one.
+    pub(crate) named_ucs: Vec<NamedUcsEntry>,
     /// The source drawing's declared text code page (`$DWGCODEPAGE` /
     /// `DOCUMENT.header.code_page`), exactly as the reader reported it.
     ///

@@ -5,8 +5,11 @@
 //! `FINDINCLUDE`, `FINDMATCH`, `ISOPLANE` and `APERTURE`/`REVCLOUDPROPERTIES`
 //! each own one flag or token here, Wave 5 adds the `ATTDISP` token and Wave 6
 //! adds the `DWGLOG`/`LOGFILEON`/`LOGFILEOFF` drawing-log token. Wave 8 adds the
-//! `ELEV` elevation token and the `UCSICON` flag. This is **session state only**:
-//! no database write, revision bump, `cad-history` entry or `ChangeSet`. Most
+//! `ELEV` elevation token and the `UCSICON` flag. Command writes are **session
+//! state only**: no database write, revision bump, `cad-history` entry or
+//! `ChangeSet`; the file-level subset (`WIPEOUTFRAME`, `ELEV`, `CECOLOR`,
+//! `CELTYPE`, `CELWEIGHT`, `CETRANSPARENCY`, `TEXTSTYLE`) is carried into the
+//! `.ymodel` header (`variables.file_settings`) by the host snapshot. Most
 //! tokens have no renderer/behaviour consumer, so their handler reports that the
 //! effect is not implemented rather than pretending the drawing changed. Several
 //! do: `FILL`, `QTEXT`, `TFRAMES`/`WIPEOUTFRAME` reach the derived display through

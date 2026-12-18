@@ -160,8 +160,10 @@ impl SessionState {
 
     /// Enable or disable the display grid for this session.
     ///
-    /// Session state only: no database write, no history entry. This is the
-    /// **display** grid only; grid snap has its own switch
+    /// Session state; the host snapshot saves it in the `.ymodel` header
+    /// (`variables.file_settings.grid`), and the command writes no database,
+    /// history entry or undo step. This is the **display** grid only; grid
+    /// snap has its own switch
     /// ([`SessionState::set_snap_grid_enabled`]).
     pub fn set_grid_enabled(&mut self, enabled: bool) {
         self.grid_enabled = enabled;
@@ -175,17 +177,19 @@ impl SessionState {
 
     /// Whether **grid snap** is active in this session (`SNAP`, F9).
     ///
-    /// Session/display state only; the default is `false` (AutoCAD's initial
-    /// `SNAP` off).
+    /// Session state; the host snapshot saves it in the `.ymodel` header
+    /// (`variables.file_settings.snap`). The default is `false` (AutoCAD's
+    /// initial `SNAP` off).
     pub fn snap_grid_enabled(&self) -> bool {
         self.snap_grid_enabled
     }
 
     /// Enable or disable grid snap for this session.
     ///
-    /// Session state only: no database write, no history entry, no ChangeSet and
-    /// no persisted preference. See [`crate::snap`] for the quantisation rule the
-    /// capture and preview paths apply while this is on.
+    /// Session state; the host snapshot saves it in the `.ymodel` header
+    /// (`variables.file_settings.snap`), and the command writes no database,
+    /// history entry or ChangeSet. See [`crate::snap`] for the quantisation
+    /// rule the capture and preview paths apply while this is on.
     pub fn set_snap_grid_enabled(&mut self, enabled: bool) {
         self.snap_grid_enabled = enabled;
     }
@@ -209,9 +213,10 @@ impl SessionState {
     /// Only a finite, strictly positive spacing is stored
     /// ([`crate::snap::snap_spacing_is_valid`]); `0`, a negative value, `NaN` and
     /// the infinities are explicit `InvalidInput` refusals, never a silent clamp
-    /// and never a division by zero. Session/display state only: no database
-    /// write, no history entry, no ChangeSet and no persisted preference, so it is
-    /// allowed in Viewer and Work.
+    /// and never a division by zero. Session state; the host snapshot saves it
+    /// in the `.ymodel` header (`variables.file_settings.snap_unit`), and the
+    /// command writes no database, history entry or ChangeSet, so it is allowed
+    /// in Viewer and Work.
     pub fn set_snap_spacing(&mut self, spacing: f64) -> CadResult<()> {
         if !crate::snap::snap_spacing_is_valid(spacing) {
             return Err(CadError::InvalidInput(
@@ -224,17 +229,19 @@ impl SessionState {
 
     /// Whether the `ORTHO` drafting constraint is active in this session.
     ///
-    /// Session/display state only; the default is `false` (AutoCAD's initial
-    /// `ORTHO` off).
+    /// Session state; the host snapshot saves it in the `.ymodel` header
+    /// (`variables.file_settings.ortho`). The default is `false` (AutoCAD's
+    /// initial `ORTHO` off).
     pub fn ortho_enabled(&self) -> bool {
         self.ortho_enabled
     }
 
     /// Enable or disable the `ORTHO` drafting constraint for this session.
     ///
-    /// Session state only: no database write, no history entry, no ChangeSet and
-    /// no persisted preference. See [`crate::ortho`] for the rule the capture and
-    /// preview paths apply while this is on.
+    /// Session state; the host snapshot saves it in the `.ymodel` header
+    /// (`variables.file_settings.ortho`), and the command writes no database,
+    /// history entry or ChangeSet. See [`crate::ortho`] for the rule the
+    /// capture and preview paths apply while this is on.
     pub fn set_ortho_enabled(&mut self, enabled: bool) {
         self.ortho_enabled = enabled;
     }

@@ -103,6 +103,9 @@ impl HostCore {
         // sit in the config store: `CadStatus.snap_enabled`/`hover_preview` read
         // `SessionState`, whose constructor defaults both switches on.
         self.seed_session_interaction();
+        // If a document is already installed (startup runs after config load
+        // in some carriers), the seeded values are its baseline, not an edit.
+        self.controller.borrow_mut().rebase_file_settings_baseline();
         // The newest durable recent entry also seeds the next open chooser's
         // starting directory. An empty list leaves the platform hint unset.
         self.seed_recent_target();

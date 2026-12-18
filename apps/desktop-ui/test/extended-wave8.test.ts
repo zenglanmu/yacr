@@ -77,7 +77,7 @@ test('the two session tokens state their read-only boundaries', async () => {
   }
 });
 
-test('the UCS family hints describe the real commands without claiming persistence', async () => {
+test('the UCS family hints describe the real commands and their saved state', async () => {
   const en = await readCatalog('en');
   const zh = await readCatalog('zh-CN');
   for (const id of UCS_FAMILY) {
@@ -85,8 +85,8 @@ test('the UCS family hints describe the real commands without claiming persisten
     assert.ok(en[key].length > 20, `en ${key} must say something specific`);
     assert.ok(zh[key].length > 10, `zh ${key} must say something specific`);
     assert.doesNotMatch(en[key], /named refusal/i, `${id} is a real command now`);
-    assert.match(en[key], /session|work plane/i, `${id} names its scope`);
-    assert.match(en[key], /not yet/i, `${id} states the persistence boundary`);
+    assert.match(en[key], /session|work plane|named UCS/i, `${id} names its scope`);
+    assert.match(en[key], /saved with the drawing/i, `${id} states that named UCSs are saved with the drawing`);
   }
 });
 

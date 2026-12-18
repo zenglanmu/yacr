@@ -57,6 +57,11 @@ impl Reader {
             .map_err(|error| self.error(format!("{variable}: {error}")))
     }
 
+    pub(crate) fn point3(&mut self, field: &str) -> Result<Point3, SnapshotError> {
+        let value = self.take(field)?;
+        decode_point3(&value).map_err(|error| self.error(format!("{field}: {error}")))
+    }
+
     pub(crate) fn opt_string(&mut self, variable: &str) -> Result<Option<String>, SnapshotError> {
         match self.take(variable)? {
             Value::Null => Ok(None),
@@ -132,6 +137,194 @@ impl Reader {
             Some(Value::String(text)) => Ok(Some(text)),
             Some(_) => Err(self.error(format!("{field}: expected a string"))),
         }
+    }
+
+    fn opt_f64_if_present(&mut self, field: &str) -> Result<Option<f64>, SnapshotError> {
+        match self.map.remove(field) {
+            None | Some(Value::Null) => Ok(None),
+            Some(value) => decode_f64(&value)
+                .map(Some)
+                .map_err(|error| self.error(format!("{field}: {error}"))),
+        }
+    }
+
+    fn opt_bool_if_present(&mut self, field: &str) -> Result<Option<bool>, SnapshotError> {
+        match self.map.remove(field) {
+            None | Some(Value::Null) => Ok(None),
+            Some(Value::Bool(value)) => Ok(Some(value)),
+            Some(_) => Err(self.error(format!("{field}: expected a boolean"))),
+        }
+    }
+
+    fn opt_integer_if_present(&mut self, field: &str) -> Result<Option<i64>, SnapshotError> {
+        match self.map.remove(field) {
+            None | Some(Value::Null) => Ok(None),
+            Some(value) => value
+                .as_i64()
+                .map(Some)
+                .ok_or_else(|| self.error(format!("{field}: expected a JSON integer"))),
+        }
+    }
+
+    /// Read the file-level drawing settings block. A missing key (or `null`)
+    /// is the documented default; inside a present block every field is
+    /// optional (absent = its default) and unknown keys are refused.
+    pub(crate) fn take_file_settings(
+        &mut self,
+        variable: &str,
+    ) -> Result<crate::DocumentFileSettings, SnapshotError> {
+        let Some(value) = self.map.remove(variable) else {
+            return Ok(crate::DocumentFileSettings::default());
+        };
+        if value.is_null() {
+            return Ok(crate::DocumentFileSettings::default());
+        }
+        let context = format!("{} {variable}", self.context);
+        let mut reader = Reader::new(&value, &context)?;
+        let default = crate::DocumentFileSettings::default();
+        let settings = crate::DocumentFileSettings {
+            snap_unit: reader
+                .opt_f64_if_present("snap_unit")?
+                .unwrap_or(default.snap_unit),
+            grid: reader.opt_bool_if_present("grid")?.unwrap_or(default.grid),
+            snap: reader.opt_bool_if_present("snap")?.unwrap_or(default.snap),
+            ortho: reader
+                .opt_bool_if_present("ortho")?
+                .unwrap_or(default.ortho),
+            text_size: reader
+                .opt_f64_if_present("text_size")?
+                .unwrap_or(default.text_size),
+            wipeout_frame: match reader.opt_integer_if_present("wipeout_frame")? {
+                None => default.wipeout_frame,
+                Some(raw) => u8::try_from(raw)
+                    .map_err(|_| reader.error(format!("wipeout_frame: {raw} is out of range")))?,
+            },
+            cvport: reader.take_cvport("cvport")?,
+            elev: reader.opt_f64_if_present("elev")?.unwrap_or(default.elev),
+            current_color: match reader.opt_integer_if_present("cecolor")? {
+                None => default.current_color,
+                Some(raw) => i16::try_from(raw)
+                    .map_err(|_| reader.error(format!("cecolor: {raw} is out of range")))?,
+            },
+            current_linetype: reader
+                .opt_string_if_present("celtype")?
+                .unwrap_or(default.current_linetype),
+            current_lineweight: reader
+                .opt_string_if_present("celweight")?
+                .unwrap_or(default.current_lineweight),
+            current_transparency: reader
+                .opt_string_if_present("cetransparency")?
+                .unwrap_or(default.current_transparency),
+            current_text_style: reader
+                .opt_string_if_present("textstyle")?
+                .unwrap_or(default.current_text_style),
+        };
+        settings
+            .validate()
+            .map_err(|error| SnapshotError::invalid(format!("{context}: {error}")))?;
+        reader.finish()?;
+        Ok(settings)
+    }
+
+    fn take_cvport(
+        &mut self,
+        field: &str,
+    ) -> Result<std::collections::BTreeMap<LayoutId, usize>, SnapshotError> {
+        let Some(value) = self.map.remove(field) else {
+            return Ok(std::collections::BTreeMap::new());
+        };
+        if value.is_null() {
+            return Ok(std::collections::BTreeMap::new());
+        }
+        let Value::Array(rows) = value else {
+            return Err(self.error(format!("{field}: expected an array of layout markers")));
+        };
+        let mut markers = std::collections::BTreeMap::new();
+        for row in rows {
+            let context = format!("{}.{field}", self.context);
+            let mut reader = Reader::new(&row, &context)?;
+            let raw_layout = reader
+                .take("layout")?
+                .as_i64()
+                .ok_or_else(|| reader.error("layout: expected a JSON integer identifier"))?;
+            let layout = PersistentId::from_raw(raw_layout)
+                .filter(|id| id.kind() == IdKind::Layout)
+                .map(|id| LayoutId::from_seq(id.seq()))
+                .ok_or_else(|| {
+                    reader.error(format!("layout: {raw_layout} is not a Layout identifier"))
+                })?;
+            let raw_index = reader
+                .take("index")?
+                .as_u64()
+                .ok_or_else(|| reader.error("index: expected a non-negative integer"))?;
+            let index = usize::try_from(raw_index)
+                .map_err(|_| reader.error(format!("index: {raw_index} is out of range")))?;
+            reader.finish()?;
+            if markers.insert(layout, index).is_some() {
+                return Err(self.error(format!("{field}: layout {} is listed twice", layout.0)));
+            }
+        }
+        Ok(markers)
+    }
+
+    /// Read the named-UCS block. A missing key (or `null`) is an empty table;
+    /// every row must carry a valid orthonormal frame whose stored `z_axis`
+    /// agrees with `x_axis × y_axis`, and names are unique case-insensitively.
+    pub(crate) fn take_named_ucs(
+        &mut self,
+        variable: &str,
+    ) -> Result<Vec<crate::NamedUcsEntry>, SnapshotError> {
+        let Some(value) = self.map.remove(variable) else {
+            return Ok(Vec::new());
+        };
+        if value.is_null() {
+            return Ok(Vec::new());
+        }
+        let Value::Array(rows) = value else {
+            return Err(self.error(format!("{variable}: expected an array of named UCS rows")));
+        };
+        let mut out: Vec<crate::NamedUcsEntry> = Vec::with_capacity(rows.len());
+        for row in rows {
+            let context = format!("{} {variable}", self.context);
+            let mut reader = Reader::new(&row, &context)?;
+            let name = reader.string("name")?;
+            let origin = reader.point3("origin")?;
+            let x_axis = reader.point3("x_axis")?;
+            let y_axis = reader.point3("y_axis")?;
+            let z_axis = reader.point3("z_axis")?;
+            reader.finish()?;
+            let plane = WorkPlane {
+                origin,
+                u: x_axis,
+                v: y_axis,
+            };
+            plane
+                .validate()
+                .map_err(|error| SnapshotError::invalid(format!("{context}: {error}")))?;
+            let normal = plane.normal().ok_or_else(|| {
+                SnapshotError::invalid(format!("{context}: the basis has no valid normal"))
+            })?;
+            if !vectors_close(normal, z_axis) {
+                return Err(SnapshotError::invalid(format!(
+                    "{context}: z_axis {z_axis:?} disagrees with x_axis × y_axis {normal:?}"
+                )));
+            }
+            let entry = crate::NamedUcsEntry { name, plane };
+            entry
+                .validate()
+                .map_err(|error| SnapshotError::invalid(format!("{context}: {error}")))?;
+            if out
+                .iter()
+                .any(|existing| existing.name.eq_ignore_ascii_case(&entry.name))
+            {
+                return Err(SnapshotError::invalid(format!(
+                    "{context}: name `{}` is defined twice",
+                    entry.name
+                )));
+            }
+            out.push(entry);
+        }
+        Ok(out)
     }
 
     /// Read the `DWGPROPS` metadata block. A missing key is "no metadata"; a
@@ -301,4 +494,11 @@ pub(crate) fn decode_scale(
             scale.id.0
         ))),
     }
+}
+
+/// Component-wise comparison of two stored direction vectors within the same
+/// orthonormal tolerance `WorkPlane::validate` uses.
+fn vectors_close(a: Point3, b: Point3) -> bool {
+    let close = |x: f64, y: f64| x.is_finite() && y.is_finite() && (x - y).abs() <= 1e-6;
+    close(a.x, b.x) && close(a.y, b.y) && close(a.z, b.z)
 }

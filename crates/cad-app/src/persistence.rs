@@ -29,7 +29,7 @@ use std::sync::Arc;
 /// and the next save carries the value) without copying/replacing the drawing
 /// `Arc`. `DrawingDatabase` keeps its own copy only as the archive/import seed;
 /// [`crate::host::SnapshotInput::build`] overrides the header from this slot.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct DocumentHeaderMetadata {
     /// The interface domain written to `document.json`, if named.
     pub application_domain: Option<ApplicationDomain>,
@@ -40,6 +40,18 @@ pub struct DocumentHeaderMetadata {
     /// The document revision is `drawing.revision().0 + revision_offset`; a real
     /// database commit advances the former, a header-only write the latter.
     pub revision_offset: u64,
+    /// The session-owned file-level settings (`document.json` →
+    /// `variables.file_settings`) as last opened, noted or saved.
+    ///
+    /// Used only to detect that a live session setting changed so the
+    /// document becomes dirty through the existing header-only mechanism
+    /// (`note_header_change` + `ChangeScope::header`); the snapshot itself
+    /// carries the live session values, and an open restores them from the
+    /// archive header.
+    pub file_settings: cad_db::DocumentFileSettings,
+    /// The session-owned named UCS table baseline, same role as
+    /// [`Self::file_settings`].
+    pub named_ucs: Vec<cad_db::NamedUcsEntry>,
 }
 
 /// The persistence state of one document slot.

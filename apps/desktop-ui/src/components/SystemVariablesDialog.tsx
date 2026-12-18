@@ -15,8 +15,7 @@ import {
   filterSystemVariables,
   systemVariableMetadata,
   systemVariableRows,
-  systemVariableReferenceSavedInKey,
-  systemVariableSavedInKey,
+  systemVariableSavedInLabel,
   watchedSystemVariableRows,
   systemVariableSetCommand,
   systemVariableValueErrorKey,
@@ -236,16 +235,7 @@ export function SystemVariablesDialog({ onClose, monitor = false }: SystemVariab
                         </dd>
                         <dt>{t('system_variables.saved_in')}</dt>
                         <dd data-sysvar-meta="saved-in">
-                          {metadata === null
-                            ? '—'
-                            : metadata.referenceSavedIn !== null
-                              ? t('system_variables.saved_in_with_reference', {
-                                  build: t(systemVariableSavedInKey(metadata.savedIn)),
-                                  reference: t(
-                                    systemVariableReferenceSavedInKey(metadata.referenceSavedIn),
-                                  ),
-                                })
-                              : t(systemVariableSavedInKey(metadata.savedIn))}
+                          {metadata === null ? '—' : systemVariableSavedInLabel(metadata, t)}
                         </dd>
                       </dl>
                       <div className="sysvar__description" data-sysvar-meta="description">

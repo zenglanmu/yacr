@@ -4,8 +4,10 @@
 // closed `MODELLED_SYSTEM_VARIABLES` set from `cad_status.systemVariables[]`
 // (live value + kind, or an explicit absent reason) and edits it through the
 // existing `SYSVDLG <name> <value>` command. Watching toggles the session-only
-// `SYSVARMONITOR ADD|REMOVE <name>` set. Variables outside the modelled set,
-// `.svf` files and file save/restore dialogs are not invented here.
+// `SYSVARMONITOR ADD|REMOVE <name>` set. Drawing-saved variables persist with
+// the drawing (`.ymodel` document header `variables`); the registry-reference
+// and not-saved variables stay session-scoped. Variables outside the modelled
+// set, `.svf` files and file save/restore dialogs are not invented here.
 import type { CadStatus, CadSystemVariableStatus } from './cad-status.ts';
 
 export const SYSVAR_CONTROL = /[\u0000-\u001f\u007f]/;
@@ -20,9 +22,11 @@ export type SystemVariableReferenceSavedIn = 'drawing' | 'registry' | 'not-saved
  * Read-only reference metadata for one modelled variable.
  *
  * This is authoring metadata only: it never feeds host validation or a write.
- * `savedIn` is where *this build* stores the live value; `referenceSavedIn`
- * and `initial` are the AutoCAD 2024 manual reference column (null when the
- * manual value could not be confirmed in this build, never a fabricated one).
+ * `savedIn` is where *this build* stores the live value: `'drawing'` means the
+ * value is saved with the drawing in the `.ymodel` document header `variables`
+ * block, and `'session'` means it is session-only. `referenceSavedIn` and
+ * `initial` are the AutoCAD 2024 manual reference column (null when the manual
+ * value could not be confirmed in this build, never a fabricated one).
  */
 export interface SystemVariableMetadata {
   readonly name: string;
@@ -60,7 +64,7 @@ export const SYSTEM_VARIABLE_METADATA: readonly SystemVariableMetadata[] = [
   {
     name: 'SNAPUNIT',
     initial: '0.5000,0.5000 (imperial) or 10.0000,10.0000 (metric)',
-    savedIn: 'session',
+    savedIn: 'drawing',
     referenceSavedIn: 'drawing',
     descriptionKey: 'system_variables.desc.snapunit',
   },
@@ -74,7 +78,7 @@ export const SYSTEM_VARIABLE_METADATA: readonly SystemVariableMetadata[] = [
   {
     name: 'GRID',
     initial: '1 (GRIDMODE reference)',
-    savedIn: 'session',
+    savedIn: 'drawing',
     referenceSavedIn: 'drawing',
     referenceName: 'GRIDMODE',
     descriptionKey: 'system_variables.desc.grid',
@@ -82,7 +86,7 @@ export const SYSTEM_VARIABLE_METADATA: readonly SystemVariableMetadata[] = [
   {
     name: 'SNAP',
     initial: '0 (SNAPMODE reference)',
-    savedIn: 'session',
+    savedIn: 'drawing',
     referenceSavedIn: 'drawing',
     referenceName: 'SNAPMODE',
     descriptionKey: 'system_variables.desc.snap',
@@ -90,7 +94,7 @@ export const SYSTEM_VARIABLE_METADATA: readonly SystemVariableMetadata[] = [
   {
     name: 'ORTHO',
     initial: '0 (ORTHOMODE reference)',
-    savedIn: 'session',
+    savedIn: 'drawing',
     referenceSavedIn: 'drawing',
     referenceName: 'ORTHOMODE',
     descriptionKey: 'system_variables.desc.ortho',
@@ -98,21 +102,21 @@ export const SYSTEM_VARIABLE_METADATA: readonly SystemVariableMetadata[] = [
   {
     name: 'TEXTSIZE',
     initial: '0.2000 (imperial) or 2.5000 (metric)',
-    savedIn: 'session',
+    savedIn: 'drawing',
     referenceSavedIn: 'drawing',
     descriptionKey: 'system_variables.desc.textsize',
   },
   {
     name: 'WIPEOUTFRAME',
     initial: '1',
-    savedIn: 'session',
+    savedIn: 'drawing',
     referenceSavedIn: 'drawing',
     descriptionKey: 'system_variables.desc.wipeoutframe',
   },
   {
     name: 'CVPORT',
     initial: '2',
-    savedIn: 'session',
+    savedIn: 'drawing',
     referenceSavedIn: 'drawing',
     descriptionKey: 'system_variables.desc.cvport',
   },
@@ -140,7 +144,7 @@ export const SYSTEM_VARIABLE_METADATA: readonly SystemVariableMetadata[] = [
   {
     name: 'ELEV',
     initial: '0.0000 (ELEVATION reference)',
-    savedIn: 'session',
+    savedIn: 'drawing',
     referenceSavedIn: 'drawing',
     referenceName: 'ELEVATION',
     descriptionKey: 'system_variables.desc.elev',
@@ -171,35 +175,35 @@ export const SYSTEM_VARIABLE_METADATA: readonly SystemVariableMetadata[] = [
   {
     name: 'CECOLOR',
     initial: 'BYLAYER',
-    savedIn: 'session',
+    savedIn: 'drawing',
     referenceSavedIn: 'drawing',
     descriptionKey: 'system_variables.desc.cecolor',
   },
   {
     name: 'CELTYPE',
     initial: 'BYLAYER',
-    savedIn: 'session',
+    savedIn: 'drawing',
     referenceSavedIn: 'drawing',
     descriptionKey: 'system_variables.desc.celtype',
   },
   {
     name: 'CELWEIGHT',
     initial: '-1',
-    savedIn: 'session',
+    savedIn: 'drawing',
     referenceSavedIn: 'drawing',
     descriptionKey: 'system_variables.desc.celweight',
   },
   {
     name: 'CETRANSPARENCY',
     initial: '-1 (ByLayer)',
-    savedIn: 'session',
+    savedIn: 'drawing',
     referenceSavedIn: 'drawing',
     descriptionKey: 'system_variables.desc.cetransparency',
   },
   {
     name: 'TEXTSTYLE',
     initial: 'Standard',
-    savedIn: 'session',
+    savedIn: 'drawing',
     referenceSavedIn: 'drawing',
     descriptionKey: 'system_variables.desc.textstyle',
   },
@@ -246,7 +250,26 @@ export function systemVariableReferenceSavedInKey(
 }
 
 /** Text resolver for the localized metadata strings (the i18n `t` function). */
-export type SystemVariableTextResolver = (key: string) => string;
+export type SystemVariableTextResolver = (
+  key: string,
+  params?: Readonly<Record<string, unknown>>,
+) => string;
+
+/**
+ * Localized `Saved In` display for one variable: the build's own storage class,
+ * followed by the AutoCAD 2024 reference class only when the two differ (so a
+ * drawing-saved variable does not repeat `Drawing (AutoCAD 2024: Drawing)`).
+ */
+export function systemVariableSavedInLabel(
+  metadata: Pick<SystemVariableMetadata, 'savedIn' | 'referenceSavedIn'>,
+  translate: SystemVariableTextResolver,
+): string {
+  const build = translate(systemVariableSavedInKey(metadata.savedIn));
+  if (metadata.referenceSavedIn === null) return build;
+  const reference = translate(systemVariableReferenceSavedInKey(metadata.referenceSavedIn));
+  if (reference === build) return build;
+  return translate('system_variables.saved_in_with_reference', { build, reference });
+}
 
 function metadataSearchText(name: unknown, translate?: SystemVariableTextResolver): string[] {
   const metadata = systemVariableMetadata(name);

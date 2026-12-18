@@ -25,6 +25,12 @@
 //! units_display           absent | {length_format, angle_format,
 //!                         angle_precision, angle_base_degrees, angle_clockwise}
 //! layer_pmode             absent | bool  (absent = On)
+//! file_settings           absent | {snap_unit?, grid?, snap?, ortho?,
+//!                         text_size?, wipeout_frame?, cvport?: [{layout, index}],
+//!                         elev?, cecolor?, celtype?, celweight?,
+//!                         cetransparency?, textstyle?} (each field optional;
+//!                         absent = documented default; absent block = all defaults)
+//! named_ucs               absent | [{name, origin, x_axis, y_axis, z_axis}]
 //! document_times          absent | {created_at, updated_at} (Unix seconds)
 //! ```
 //!
@@ -47,6 +53,19 @@
 //! until the first durable save stamps it. Both fields are optional inside the
 //! block; an absent field is `None`, never an epoch.
 //!
+//! `file_settings` and `named_ucs` are the AutoCAD "Saved In: Drawing"
+//! file-level settings (`SNAPUNIT`, `GRID`, `SNAP`, `ORTHO`, `TEXTSIZE`,
+//! `WIPEOUTFRAME`, `CVPORT`, `ELEV`, `CECOLOR`, `CELTYPE`, `CELWEIGHT`,
+//! `CETRANSPARENCY`, `TEXTSTYLE`) and the named UCS table. Both are opt-in:
+//! a default settings value / empty UCS table writes no key, and an old
+//! archive without either key decodes to the documented defaults. Inside
+//! `file_settings` each field is optional with its default, so a compact block
+//! carries only the non-default values. Adding these new keys does not need a
+//! format minor bump: `cad_domain::ymodel::DocumentHeader::variables` is opaque
+//! and the archive minor is derived from document features, not header keys.
+//! `cvport` is a per-paper-layout array of zero-based markers; a document with
+//! no explicit marker writes none (model space never claims a viewport).
+//!
 //! Every `f64` goes through [`cad_domain::ymodel::json`], so a legacy non-finite
 //! `$PDSIZE` survives bit-exactly as `{"$f64":"nan"}` instead of forcing the
 //! whole header to be refused. Decoding is strict: an unknown key, a missing key
@@ -65,17 +84,17 @@ use cad_domain::ymodel::json::{
     decode_f64, decode_f64x2, decode_point3, encode_f64, encode_f64x2, encode_point3,
 };
 use cad_domain::ymodel::PersistentIdOf;
-use cad_domain::{Point3, ScaleId};
+use cad_domain::{LayoutId, Point3, ScaleId, WorkPlane};
 use serde_json::{Map, Value};
 
 use super::SnapshotError;
-use crate::drawing::{DocumentMetadata, DrawingDatabase};
+use crate::drawing::{DocumentFileSettings, DocumentMetadata, DrawingDatabase, NamedUcsEntry};
 use crate::tables::{ActiveAnnotationScale, Scale};
 
 mod encode_with_times;
 pub(crate) mod new;
 pub(crate) use encode_with_times::{
-    apply_to, encode_active, encode_metadata, encode_scale, encode_units_display,
-    encode_with_times, Reader, ROOT,
+    apply_to, encode_active, encode_file_settings, encode_metadata, encode_named_ucs, encode_scale,
+    encode_units_display, encode_with_times, Reader, ROOT,
 };
 pub(crate) use new::decode_scale;

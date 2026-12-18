@@ -61,6 +61,8 @@ impl DrawingDatabaseBuilder {
                 units_display: crate::UnitsDisplay::default(),
                 layer_pmode: true,
                 document_times: crate::DocumentTimes::default(),
+                file_settings: crate::DocumentFileSettings::default(),
+                named_ucs: Vec::new(),
                 code_page: None,
                 next_entity_id: 1,
                 next_block_id: 1,

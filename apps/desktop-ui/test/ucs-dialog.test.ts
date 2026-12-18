@@ -81,6 +81,8 @@ test('the official UCS tabs are Named UCSs, Orthographic UCSs and Settings in or
   assert.equal(en['ucs_manager.details'], 'Details');
   assert.equal(en['ucs_manager.restore'], 'Set Current');
   assert.equal(en['ucs_manager.rename'], 'Rename');
+  assert.match(en['ucs_manager.hint'], /named UCS list is saved with the drawing \(\.ymodel\)/);
+  assert.match(zh['ucs_manager.hint'], /命名 UCS 列表随图形（\.ymodel）保存/);
 });
 
 test('Named UCSs rows are World + saved rows + the real unnamed current plane', () => {
@@ -266,7 +268,7 @@ test('Settings pins the six disabled reference checkboxes in the official groups
       assert.ok(catalog[key].trim().length > 0, key);
     }
   }
-  assert.equal(en['ucs_manager.pending.settings'].includes('AutoCAD reference defaults'), true);
+  assert.equal(en['ucs_manager.pending.settings'].includes('reference defaults'), true);
 });
 
 test('UcsManagerDialog source pins tabs, modal/focus mechanics, pending placeholders and footer', async () => {

@@ -2,15 +2,17 @@
 //
 // AutoCAD's bare UCSMAN opens the UCS dialog with three official tabs:
 // `Named UCSs`, `Orthographic UCSs` and `Settings`. This build projects the
-// active UCS (`cad_status.ucs`) and the session-scoped named UCS table
-// (`cad_status.ucsNamed[]`) and edits only the modelled Named UCS actions
-// through the real `UCS SAVE <name>`, `UCS WORLD`, `UCSMAN RESTORE <name>` and
-// `UCSMAN DELETE <name>` commands. The Orthographic UCSs and Settings tabs are
-// explicit disabled placeholders: this host has no orthographic-UCS tree, depth
-// or base model, and no UCS icon/settings projection.
+// active UCS (`cad_status.ucs`) and the named UCS table
+// (`cad_status.ucsNamed[]`, persisted with the drawing) and edits only the
+// modelled Named UCS actions through the real `UCS SAVE <name>`, `UCS WORLD`,
+// `UCSMAN RESTORE <name>` and `UCSMAN DELETE <name>` commands. The Orthographic
+// UCSs and Settings tabs are explicit disabled placeholders: this host has no
+// orthographic-UCS tree, depth or base model, and no UCS icon/settings
+// projection.
 //
-// Named UCS data (and the current work plane) are session/view state and are
-// never persisted to `.ymodel`; the dialog says so honestly.
+// The named UCS list is saved with the drawing (`.ymodel`); the active work
+// plane (the viewport's `work_plane`) and the `UCS Previous` history remain
+// session/view state. The dialog says so honestly.
 import type { CadNamedUcs, CadStatus } from './cad-status.ts';
 import type { ContextMenuModel, ContextMenuItem } from '../commands/context-menu.ts';
 
@@ -103,9 +105,10 @@ const UCS_WORLD_ROW: UcsListRow = {
 };
 
 /**
- * The Named UCSs list: World first, then the session-scoped saved rows in host
- * order, then (only when the active UCS is unnamed) the real unnamed current
- * plane so its Details can be inspected. Never fabricates saved names.
+ * The Named UCSs list: World first, then the saved rows (persisted with the
+ * drawing) in host order, then (only when the active UCS is unnamed) the real
+ * unnamed current plane so its Details can be inspected. Never fabricates
+ * saved names.
  */
 export function ucsDialogRows(
   status: Partial<CadStatus> | null | undefined,

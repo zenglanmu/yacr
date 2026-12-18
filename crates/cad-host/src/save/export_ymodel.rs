@@ -44,6 +44,11 @@ impl HostCore {
             // never a silent DXF/DWG export under a `.ymodel` name.
             return Err(SaveFailure::Reason(policy::UNSUPPORTED_YMODEL.to_string()));
         };
+        // A session-side file setting (`GRID`/`SNAP`/`UCS SAVE`/...) may have
+        // changed through a path that bypasses the command wrappers; make sure
+        // the dirty flag, header revision offset and baseline reflect it before
+        // the snapshot is encoded.
+        self.controller.borrow_mut().sync_file_settings_dirty();
         // In-place means the target is the exact handle the host recorded for the
         // opened/last-saved file (`source_target` is always set from a real
         // `FileTarget`, never re-derived), so the opaque handle is the identity.

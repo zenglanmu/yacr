@@ -153,8 +153,10 @@ pub struct SessionState {
     /// Whether the display grid overlay is enabled for this session (`GRID`,
     /// F7).
     ///
-    /// Session/display state only: toggling it writes no database, produces no
-    /// history entry and schedules no ChangeSet. The default is `true`. It is
+    /// Session state; the host snapshot saves it in the `.ymodel` header
+    /// (`variables.file_settings.grid`), and toggling it writes no database,
+    /// produces no history entry and schedules no ChangeSet. The default is
+    /// `false`. It is
     /// deliberately independent of the persisted `view.overlays.grid`
     /// preference: the host draws the grid only when **both** this switch and
     /// that preference are on (see `cad_host`'s render sync). This is the
@@ -163,8 +165,9 @@ pub struct SessionState {
     pub(crate) grid_enabled: bool,
     /// Whether **grid snap** is active for this session (`SNAP`, F9).
     ///
-    /// Session/display state only: toggling it writes no database, produces no
-    /// history entry and schedules no ChangeSet. The default is **`false`**,
+    /// Session state; the host snapshot saves it in the `.ymodel` header
+    /// (`variables.file_settings.snap`), and toggling it writes no database,
+    /// produces no history entry and schedules no ChangeSet. The default is **`false`**,
     /// matching AutoCAD's initial `SNAP` off. While on, a captured point is
     /// quantised to the nearest multiple of [`SessionState::snap_spacing`] in X
     /// and Y, before the `ORTHO` constraint — see [`crate::snap`] for the exact
@@ -175,7 +178,8 @@ pub struct SessionState {
     pub(crate) snap_grid_enabled: bool,
     /// The session **snap spacing** in drawing units (AutoCAD's `SNAPUNIT`).
     ///
-    /// Session sysvar state only, never persisted and never derived from the
+    /// Session sysvar state saved in the `.ymodel` header
+    /// (`variables.file_settings.snap_unit`) and never derived from the
     /// drawing's units. The default is [`crate::snap::DEFAULT_SNAP_SPACING`]
     /// (10.0 drawing units — this build's declared choice, since AutoCAD's
     /// initial value comes from the template and is unknowable here). Only the
@@ -187,8 +191,9 @@ pub struct SessionState {
     /// Whether the `ORTHO` drafting constraint is active for this session
     /// (`ORTHO`, F8).
     ///
-    /// Session state only: toggling it writes no database, produces no history
-    /// entry and schedules no ChangeSet. The default is **`false`**, matching
+    /// Session state; the host snapshot saves it in the `.ymodel` header
+    /// (`variables.file_settings.ortho`), and toggling it writes no database,
+    /// produces no history entry and schedules no ChangeSet. The default is **`false`**, matching
     /// AutoCAD's initial `ORTHO` off. While on, the next point entry (a drawing
     /// capture or a measurement pick) is constrained to a horizontal or vertical
     /// direction from the tool's previous captured point — see

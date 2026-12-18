@@ -3,21 +3,22 @@
 // Follows the official 2024 UCS dialog: title `UCS`, three tabs (`Named UCSs`,
 // `Orthographic UCSs`, `Settings`) and the OK / Cancel / Help footer.
 //
-// The Named UCSs tab is real: it reads the active UCS and the session-scoped
-// named UCS table from `cad_status.ucs` / `cad_status.ucsNamed`, lists World +
-// saved rows (+ the unnamed current plane when active), and dispatches the
-// existing commands (`UCS WORLD`, `UCS SAVE <name>`, `UCSMAN RESTORE <name>`
-// and `UCSMAN DELETE <name>`). Its right-click menu uses the shared
+// The Named UCSs tab is real: it reads the active UCS and the named UCS table
+// (saved with the drawing) from `cad_status.ucs` / `cad_status.ucsNamed`, lists
+// World + saved rows (+ the unnamed current plane when active), and dispatches
+// the existing commands (`UCS WORLD`, `UCS SAVE <name>`, `UCSMAN RESTORE
+// <name>` and `UCSMAN DELETE <name>`). Its right-click menu uses the shared
 // `ContextMenu`: Set Current and Delete are real (World/unnamed protected),
 // Rename is disabled+pending because the host has no rename syntax. Details
 // opens the separate read-only UCS Details dialog.
 //
 // Orthographic UCSs (six presets, Depth, Relative to, Reset/Depth menu) and
 // Settings (UCS Icon settings + UCS settings) have no host model, so every
-// control is an explicit disabled placeholder with a pending sentence. Named
-// UCS and active-plane state are session/view state and are not persisted to
-// `.ymodel`; the dialog says so. Named operations submit immediately; OK only
-// closes the dialog (no staged apply or undo is fabricated).
+// control is an explicit disabled placeholder with a pending sentence. The
+// named UCS list is saved with the drawing (`.ymodel`); the active work plane
+// and `UCS Previous` history remain session/view state, and the dialog says so.
+// Named operations submit immediately; OK only closes the dialog (no staged
+// apply or undo is fabricated).
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons.tsx';

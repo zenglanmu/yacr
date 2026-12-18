@@ -2,12 +2,13 @@
 //!
 //! AutoCAD's `CVPORT` system variable names the viewport that viewport-scoped
 //! commands act on (`LAYVPI`'s "all viewports except the current one",
-//! `VPSCALE`, `VPCLIP`). This build stores it as **session state only** — one
+//! `VPSCALE`, `VPCLIP`). This build stores it as **session state** — one
 //! zero-based `Layout::viewports` index per paper layout, keyed by [`LayoutId`]
 //! — so setting it is never a database write, a revision bump, a `cad-history`
 //! entry, an undo step or a `ChangeSet`. Each layout reports its own stored
-//! marker, so switching layouts switches the reported value, and a document
-//! replacement (a new session) drops the whole map.
+//! marker, so switching layouts switches the reported value. The map is
+//! carried into `.ymodel` (`variables.file_settings.cvport`) by the host
+//! snapshot and rebuilt on open; only explicitly stored markers are written.
 //!
 //! Two numbering schemes meet here, deliberately:
 //!
@@ -54,6 +55,14 @@ impl ViewportMarkers {
     /// could otherwise outlive its layout for the rest of the session.
     pub fn forget(&mut self, layout: LayoutId) {
         self.current.remove(&layout);
+    }
+
+    /// Every explicitly stored marker, ordered by layout id.
+    ///
+    /// The persisted `CVPORT` header rows are derived from this iterator, so
+    /// an absent marker stays absent (no fabricated first-viewport entry).
+    pub fn iter(&self) -> impl Iterator<Item = (LayoutId, usize)> + '_ {
+        self.current.iter().map(|(layout, index)| (*layout, *index))
     }
 }
 

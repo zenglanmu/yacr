@@ -28,6 +28,11 @@ pub struct SnapshotInput {
     /// database's import/snapshot seed so a slot-only switch is persisted.
     application_domain: Option<cad_domain::ApplicationDomain>,
     embed_resources: bool,
+    /// Live session file-level settings (`SNAPUNIT`/`GRID`/.../`TEXTSTYLE`).
+    /// They override the database header seed so a session switch is persisted.
+    file_settings: cad_db::DocumentFileSettings,
+    /// Live session named UCS table (definition order); overrides the header seed.
+    named_ucs: Vec<cad_db::NamedUcsEntry>,
     tables: Vec<(cad_db::TableKind, Vec<serde_json::Value>)>,
 }
 
@@ -52,6 +57,16 @@ impl SnapshotInput {
         // slot is the authority for these `document.json` scalars.
         snapshot.header.application_domain = self.application_domain;
         snapshot.header.embed_resources = self.embed_resources;
+        // The session is the live owner of the file-level settings and the
+        // named UCS table; the database copy is only the import/archive seed.
+        snapshot
+            .set_file_settings(&self.file_settings)
+            .map_err(|error| {
+                CadError::Unsupported(format!("{}: {}", error.marker, error.detail))
+            })?;
+        snapshot.set_named_ucs(&self.named_ucs).map_err(|error| {
+            CadError::Unsupported(format!("{}: {}", error.marker, error.detail))
+        })?;
         for (kind, rows) in &self.tables {
             snapshot.tables.set(*kind, rows.clone());
         }
@@ -132,6 +147,8 @@ impl HostController {
             saved_at,
             application_domain: document.persistence.header.application_domain,
             embed_resources: document.persistence.header.embed_resources,
+            file_settings: self.session.persisted_file_settings(),
+            named_ucs: self.session.persisted_named_ucs(),
             tables: self.snapshot_tables(document)?,
         })
     }

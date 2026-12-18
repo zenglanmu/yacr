@@ -4,8 +4,9 @@
 //! is what pointer projection, typed coordinates and planar creation consume.
 //! This state holds the pieces that are session-wide: the named UCS table, the
 //! bounded `UCS Previous` stack and the display name the status/icon reports.
-//! Nothing here writes the drawing and nothing survives a reopen (the table is
-//! session state; `.ymodel` persistence for named UCS is not implemented).
+//! The named table is saved in the drawing header (`document.json` →
+//! `variables.named_ucs`) and restored on open; the bounded `UCS Previous`
+//! stack and the active display name stay session-only.
 
 use cad_domain::{CadError, CadResult, Point3, WorkPlane};
 
@@ -21,7 +22,7 @@ pub struct NamedUcs {
     pub plane: WorkPlane,
 }
 
-/// Session-only UCS definitions, history and current display name.
+/// Session-owned UCS definitions, history and current display name.
 #[derive(Debug, Clone, PartialEq)]
 pub struct UcsState {
     named: Vec<NamedUcs>,
@@ -59,6 +60,18 @@ impl UcsState {
     /// Drop every named definition and the previous stack.
     pub fn clear(&mut self) {
         self.named.clear();
+        self.previous.clear();
+        self.current_name = "World".to_string();
+    }
+
+    /// Replace the named UCS table with rows decoded from a `.ymodel` header.
+    ///
+    /// The header codec has already validated names (trimmed, non-empty,
+    /// bounded), uniqueness and every plane; this installs the table in its
+    /// definition order and resets the session-only `UCS Previous` stack and
+    /// display name to a fresh document.
+    pub fn install_named(&mut self, rows: Vec<NamedUcs>) {
+        self.named = rows;
         self.previous.clear();
         self.current_name = "World".to_string();
     }

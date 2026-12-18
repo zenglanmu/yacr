@@ -102,11 +102,14 @@ impl HostController {
     /// snap has its own switch ([`HostController::set_snap_grid_enabled`]).
     pub fn set_grid_enabled(&mut self, enabled: bool) {
         self.session.set_grid_enabled(enabled);
+        self.sync_file_settings_dirty();
     }
 
     /// Flip the display grid and return the new state (F7 binding).
     pub fn toggle_grid(&mut self) -> bool {
-        self.session.toggle_grid()
+        let enabled = self.session.toggle_grid();
+        self.sync_file_settings_dirty();
+        enabled
     }
 
     /// Whether grid snap is enabled for this session (`SNAP`, F9).
@@ -125,11 +128,14 @@ impl HostController {
     /// any persisted preference. See [`crate::snap`] for the constraint itself.
     pub fn set_snap_grid_enabled(&mut self, enabled: bool) {
         self.session.set_snap_grid_enabled(enabled);
+        self.sync_file_settings_dirty();
     }
 
     /// Flip grid snap and return the new state (F9 binding).
     pub fn toggle_snap_grid(&mut self) -> bool {
-        self.session.toggle_snap_grid()
+        let enabled = self.session.toggle_snap_grid();
+        self.sync_file_settings_dirty();
+        enabled
     }
 
     /// Whether the session's PBR environment-lighting switch is image-based
@@ -154,7 +160,9 @@ impl HostController {
     /// explicit refusal (never a silent clamp); see
     /// [`crate::SessionState::set_snap_spacing`].
     pub fn set_snap_spacing(&mut self, spacing: f64) -> CadResult<()> {
-        self.session.set_snap_spacing(spacing)
+        self.session.set_snap_spacing(spacing)?;
+        self.sync_file_settings_dirty();
+        Ok(())
     }
 
     /// Whether the `ORTHO` drafting constraint is enabled for this session
@@ -172,11 +180,14 @@ impl HostController {
     /// any persisted preference. See [`crate::ortho`] for the constraint itself.
     pub fn set_ortho_enabled(&mut self, enabled: bool) {
         self.session.set_ortho_enabled(enabled);
+        self.sync_file_settings_dirty();
     }
 
     /// Flip the `ORTHO` drafting constraint and return the new state (F8 binding).
     pub fn toggle_ortho(&mut self) -> bool {
-        self.session.toggle_ortho()
+        let enabled = self.session.toggle_ortho();
+        self.sync_file_settings_dirty();
+        enabled
     }
 
     /// Whether idle pointer movement previews the entity under the cursor.

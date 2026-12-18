@@ -119,4 +119,30 @@ test('the UCS Manager mounts through the shared chrome surface and keys exist', 
   assert.equal(zh['ucs_manager.title'], 'UCS');
   assert.equal(en['ucs_manager.set_current'], 'Set Current');
   assert.equal(en['ucs_manager.restore'], 'Set Current', 'the old Restore label is aligned to Set Current');
+  // The named UCS table persists with the drawing; the active plane and the
+  // UCS Previous history stay session/view state.
+  assert.match(en['ucs_manager.hint'], /named UCS list is saved with the drawing \(\.ymodel\)/);
+  assert.match(zh['ucs_manager.hint'], /随图形（\.ymodel）保存/);
+  assert.equal(/not persisted|never persisted/i.test(en['ucs_manager.hint']), false);
+  assert.equal(/不会持久化|永不持久化/.test(zh['ucs_manager.hint']), false);
+  assert.match(en['ucs_manager.hint'], /active UCS plane/);
+  assert.match(en['ucs_manager.hint'], /UCS Previous/);
+  assert.equal(en['ucs_manager.empty'], 'No named UCS saved in this drawing.');
+  assert.equal(zh['ucs_manager.empty'], '此图形没有保存命名 UCS。');
+  assert.match(en['draw.kind.ucsman.hint'], /saved with the drawing \(\.ymodel\)/);
+  assert.equal(/not yet persisted|never persisted/i.test(en['draw.kind.ucsman.hint']), false);
+  assert.match(en['draw.kind.ucs.hint'], /named UCS list is saved with the drawing \(\.ymodel\)/);
+  assert.match(en['draw.kind.ucs.hint'], /UCS Previous/);
+  assert.equal(/not yet saved/i.test(en['draw.kind.ucs.hint']), false);
+  assert.match(en['draw.kind.elev.hint'], /saved with the drawing/);
+  assert.equal(/session elevation/i.test(en['draw.kind.elev.hint']), false);
+});
+
+test('UCS model and dialog sources carry no stale "not persisted" claim', async () => {
+  const model = await readModule('cad/ucs-manager.ts');
+  assert.match(model, /saved with the drawing \(`\.ymodel`\)/);
+  assert.equal(/never persisted to `\.ymodel`/.test(model), false);
+  const dialog = await readModule('components/UcsManagerDialog.tsx');
+  assert.match(dialog, /named UCS list is saved with the drawing/);
+  assert.equal(/not persisted to/.test(dialog), false);
 });

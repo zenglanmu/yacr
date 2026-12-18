@@ -16,6 +16,7 @@ import {
   SYSTEM_VARIABLE_METADATA,
   systemVariableMetadata,
   systemVariableReferenceSavedInKey,
+  systemVariableSavedInLabel,
   systemVariableSavedInKey,
   systemVariableRows,
   systemVariableSetCommand,
@@ -42,6 +43,13 @@ const baseStatus = {
   cursorWorld: null,
   selection: { count: 0, empty: true, rows: [], mixedKeys: [] },
 };
+
+// The 13 drawing-saved variables that were previously reported as
+// host session state and are now persisted with the drawing in .ymodel.
+const PERSISTED_DRAWING_VARIABLES = [
+  'SNAPUNIT', 'GRID', 'SNAP', 'ORTHO', 'TEXTSIZE', 'WIPEOUTFRAME', 'CVPORT',
+  'ELEV', 'CECOLOR', 'CELTYPE', 'CELWEIGHT', 'CETRANSPARENCY', 'TEXTSTYLE',
+];
 
 test('bare SYSVDLG opens the dialog while typed forms stay argument commands', () => {
   assert.equal(isSystemVariablesDialogCommand('SYSVDLG'), true);
@@ -81,15 +89,27 @@ test('the metadata table mirrors the host 25-variable set in report order', asyn
   assert.equal(new Set(hostNames).size, 25);
 });
 
-test('metadata separates host storage from the AutoCAD 2024 reference column', () => {
+test('metadata separates host storage from the reference column', () => {
   const drawing = SYSTEM_VARIABLE_METADATA
     .filter(metadata => metadata.savedIn === 'drawing')
     .map(metadata => metadata.name);
-  assert.deepEqual(drawing, ['PDMODE', 'PDSIZE', 'LTSCALE', 'INSBASE', 'LIMMIN', 'LIMMAX']);
-  assert.equal(
-    SYSTEM_VARIABLE_METADATA.filter(metadata => metadata.savedIn === 'session').length,
-    19,
+  assert.deepEqual(drawing, [
+    'PDMODE', 'PDSIZE', 'SNAPUNIT', 'LTSCALE', 'GRID', 'SNAP', 'ORTHO', 'TEXTSIZE',
+    'WIPEOUTFRAME', 'CVPORT', 'INSBASE', 'LIMMIN', 'LIMMAX', 'ELEV', 'CECOLOR',
+    'CELTYPE', 'CELWEIGHT', 'CETRANSPARENCY', 'TEXTSTYLE',
+  ]);
+  assert.deepEqual(
+    SYSTEM_VARIABLE_METADATA.filter(metadata => metadata.savedIn === 'session')
+      .map(metadata => metadata.name),
+    ['FSMODE', 'EXPLMODE', 'EXPMODE', 'OSMODE', 'QPMODE', 'QPLOCATION'],
   );
+  for (const name of PERSISTED_DRAWING_VARIABLES) {
+    const metadata = systemVariableMetadata(name);
+    assert.equal(metadata?.savedIn, 'drawing', `${name} is saved with the drawing`);
+    assert.equal(metadata?.referenceSavedIn, 'drawing', `${name} reference column is unchanged`);
+    assert.match(en[metadata.descriptionKey], /\.ymodel/, `${name} English description names .ymodel`);
+    assert.match(zh[metadata.descriptionKey], /\.ymodel/, `${name} Chinese description names .ymodel`);
+  }
   for (const metadata of SYSTEM_VARIABLE_METADATA) {
     assert.ok(metadata.initial === null || metadata.initial.trim().length > 0, metadata.name);
     assert.ok(metadata.descriptionKey.startsWith('system_variables.desc.'), metadata.name);
@@ -106,7 +126,10 @@ test('metadata separates host storage from the AutoCAD 2024 reference column', (
   assert.equal(systemVariableMetadata(' PDSIZE ')?.initial, '0.0000');
   assert.equal(systemVariableMetadata('LTSCALE')?.initial, '1.0000');
   assert.equal(systemVariableMetadata('OSMODE')?.initial, '4133');
+  assert.equal(systemVariableMetadata('OSMODE')?.savedIn, 'session');
   assert.equal(systemVariableMetadata('OSMODE')?.referenceSavedIn, 'registry');
+  assert.match(zh[systemVariableMetadata('OSMODE').descriptionKey], /注册表/);
+  assert.match(en[systemVariableMetadata('OSMODE').descriptionKey], /registry/);
   assert.equal(systemVariableMetadata('QPMODE')?.initial, '-1');
   assert.equal(systemVariableMetadata('QPLOCATION')?.initial, '0');
   assert.match(systemVariableMetadata('TEXTSIZE')?.initial ?? '', /2\.5000/);
@@ -119,6 +142,7 @@ test('metadata separates host storage from the AutoCAD 2024 reference column', (
   assert.equal(systemVariableMetadata('EXPMODE')?.aliasOf, 'EXPLMODE');
   assert.equal(systemVariableMetadata('EXPMODE')?.savedIn, 'session');
   assert.equal(systemVariableMetadata('FSMODE')?.initial, 'OFF');
+  assert.equal(systemVariableMetadata('FSMODE')?.savedIn, 'session');
   assert.equal(systemVariableMetadata('FSMODE')?.referenceSavedIn, null);
   assert.equal(systemVariableMetadata('UNKNOWN'), null);
   assert.equal(systemVariableMetadata(''), null);
@@ -144,7 +168,40 @@ test('metadata separates host storage from the AutoCAD 2024 reference column', (
     assert.ok(en[key].trim().length > 0, key);
     assert.ok(zh[key].trim().length > 0, key);
   }
-  assert.match(en['system_variables.reference_note'], /AutoCAD 2024/);
+  assert.match(en['system_variables.reference_note'], /read-only references/i);
+});
+
+test('Saved In shows the reference only when it differs from this build', () => {
+  const tr = (key, params) => (en[key] ?? '')
+    .replace(/\{(\w+)\}/g, (_, name) => String(params?.[name] ?? ''));
+  const zhTr = (key, params) => (zh[key] ?? '')
+    .replace(/\{(\w+)\}/g, (_, name) => String(params?.[name] ?? ''));
+  // drawing/drawing: one label, never "Drawing (reference: Drawing)".
+  assert.equal(systemVariableSavedInLabel(systemVariableMetadata('GRID'), tr), 'Drawing');
+  assert.equal(systemVariableSavedInLabel(systemVariableMetadata('GRID'), zhTr), '图纸');
+  assert.equal(systemVariableSavedInLabel(systemVariableMetadata('SNAPUNIT'), tr), 'Drawing');
+  assert.equal(systemVariableSavedInLabel(systemVariableMetadata('SNAPUNIT'), zhTr), '图纸');
+  // session/drawing (if a variable regresses) still shows both labels.
+  assert.equal(
+    systemVariableSavedInLabel({ savedIn: 'session', referenceSavedIn: 'drawing' }, tr),
+    'Session (reference: Drawing)',
+  );
+  // session/registry (OSMODE/QPMODE/QPLOCATION) and session/not-saved (EXPLMODE).
+  assert.equal(
+    systemVariableSavedInLabel(systemVariableMetadata('OSMODE'), tr),
+    'Session (reference: Registry)',
+  );
+  assert.equal(
+    systemVariableSavedInLabel(systemVariableMetadata('OSMODE'), zhTr),
+    '会话（参考：注册表）',
+  );
+  assert.equal(
+    systemVariableSavedInLabel(systemVariableMetadata('EXPLMODE'), tr),
+    'Session (reference: Not saved)',
+  );
+  // null reference (FSMODE/EXPMODE): the build class only.
+  assert.equal(systemVariableSavedInLabel(systemVariableMetadata('FSMODE'), tr), 'Session');
+  assert.equal(systemVariableSavedInLabel(systemVariableMetadata('FSMODE'), zhTr), '会话');
 });
 
 test('filterSystemVariables also matches description, saved-in and initial metadata', () => {
@@ -166,6 +223,30 @@ test('filterSystemVariables also matches description, saved-in and initial metad
   assert.deepEqual(filterSystemVariables(rows, 'registry', tr).map(row => row.name), ['OSMODE']);
   assert.deepEqual(filterSystemVariables(rows, '会话', zhTr).map(row => row.name), ['OSMODE']);
   assert.deepEqual(filterSystemVariables(rows, '注册表', zhTr).map(row => row.name), ['OSMODE']);
+  assert.deepEqual(
+    filterSystemVariables(rows, 'drawing', tr).map(row => row.name),
+    ['PDMODE', 'LTSCALE'],
+  );
+  assert.deepEqual(
+    filterSystemVariables(rows, '图纸', zhTr).map(row => row.name),
+    ['PDMODE', 'LTSCALE'],
+  );
+  const persistedRows = [
+    { name: 'SNAPUNIT', value: '10', kind: 'real', absent: null, watched: false },
+    { name: 'FSMODE', value: 'OFF', kind: 'string', absent: null, watched: false },
+  ];
+  assert.deepEqual(
+    filterSystemVariables(persistedRows, '.ymodel', tr).map(row => row.name),
+    ['SNAPUNIT'],
+  );
+  assert.deepEqual(
+    filterSystemVariables(persistedRows, 'document header variables', tr).map(row => row.name),
+    ['SNAPUNIT'],
+  );
+  assert.deepEqual(
+    filterSystemVariables(persistedRows, '随图形', zhTr).map(row => row.name),
+    ['SNAPUNIT'],
+  );
   assert.deepEqual(
     filterSystemVariables(rows, '运行对象捕捉', zhTr).map(row => row.name),
     ['OSMODE'],
@@ -190,8 +271,8 @@ test('the dialog renders read-only metadata in order and keeps edit/watch paths'
   assert.ok(dialog.includes('data-sysvar-meta="saved-in"'));
   assert.ok(dialog.includes('data-sysvar-meta="description"'));
   assert.ok(dialog.includes('systemVariableMetadata(selectedRow.name)'));
-  assert.ok(dialog.includes('systemVariableReferenceSavedInKey(metadata.referenceSavedIn)'));
-  assert.ok(dialog.includes('systemVariableSavedInKey(metadata.savedIn)'));
+  assert.ok(dialog.includes('systemVariableSavedInLabel(metadata, t)'));
+  assert.equal(dialog.includes('system_variables.saved_in_with_reference'), false);
   assert.ok(dialog.includes("metadata?.initial ?? '—'"));
   assert.ok(dialog.includes("metadata === null ? '—' : t(metadata.descriptionKey)"));
   assert.ok(dialog.includes("t('system_variables.reference_note')"));

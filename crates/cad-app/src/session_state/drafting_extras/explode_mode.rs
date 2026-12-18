@@ -321,8 +321,9 @@ impl DraftingExtras {
     ///
     /// Consumed by the shared create funnel (`app_drawing::elevation`): every
     /// entity a create command inserts is offset in z by this token, so the token
-    /// is AutoCAD's "current elevation for new objects". Session state only — it
-    /// is never written to the drawing.
+    /// is AutoCAD's "current elevation for new objects". A command write is
+    /// session state only; the host snapshot saves it in
+    /// `variables.file_settings`.
     pub fn elev(&self) -> f64 {
         self.elev
     }
@@ -331,8 +332,9 @@ impl DraftingExtras {
     ///
     /// Only a **finite** height is stored: a NaN/infinite value would poison every
     /// created coordinate, so it is refused by name (`elev.invalid_value`) rather
-    /// than clamped. Session state only: no database write, revision bump,
-    /// history entry or undo step.
+    /// than clamped. A command write records no database write, revision bump,
+    /// history entry or undo step; the host snapshot saves it in
+    /// `variables.file_settings`.
     pub fn set_elev(&mut self, value: f64) -> crate::CadResult<()> {
         if !value.is_finite() {
             return Err(crate::CadError::InvalidInput(format!(

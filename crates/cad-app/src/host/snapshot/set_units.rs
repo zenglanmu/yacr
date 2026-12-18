@@ -153,6 +153,12 @@ impl HostController {
         document_uuid: Option<String>,
         foreign_entries: Vec<String>,
     ) {
+        // The bytes just written carry the current session file-level settings
+        // and named UCS table (SnapshotInput overrides the header from the
+        // session); adopting them as the baseline makes the document clean
+        // without a second sync.
+        let file_settings = self.session.persisted_file_settings();
+        let named_ucs = self.session.persisted_named_ucs();
         if let Some(document) = self
             .application
             .workspace
@@ -162,6 +168,8 @@ impl HostController {
             document.persistence.saved_revision = saved;
             document.persistence.document_uuid = document_uuid;
             document.persistence.foreign_entries = foreign_entries;
+            document.persistence.header.file_settings = file_settings;
+            document.persistence.header.named_ucs = named_ucs;
         }
         self.dirty_scope = cad_db::ChangeScope::default();
     }
@@ -222,6 +230,14 @@ impl HostController {
         let Some(document) = self.application.workspace.documents.get(&self.document_id) else {
             return false;
         };
-        document.persistence.is_dirty(document.revision())
+        if document.persistence.is_dirty(document.revision()) {
+            return true;
+        }
+        // The session is the live owner of the file-level settings and the
+        // named UCS table; even a direct session write that bypassed the
+        // command wrappers makes the document dirty. The sync before save and
+        // recovery turns that into the header-only revision.
+        document.persistence.header.file_settings != self.session.persisted_file_settings()
+            || document.persistence.header.named_ucs != self.session.persisted_named_ucs()
     }
 }

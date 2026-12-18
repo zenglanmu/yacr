@@ -269,6 +269,12 @@ impl HostCore {
             // A replacement rebuilds `SessionState`; re-apply the persisted
             // interaction defaults so an Options choice survives open/new.
             self.seed_session_interaction();
+            // The seeded values are this document's starting point, not an
+            // edit: adopt them as the file-settings baseline so an untouched
+            // New/Open/import stays clean. A `.ymodel` carrying its own
+            // `file_settings` block skipped the persisted leaves above and
+            // already matches its baseline.
+            self.controller.borrow_mut().rebase_file_settings_baseline();
             // Same for the configured pickbox/aperture policy, which is derived
             // from the effective config and must survive a document replacement.
             self.seed_interaction_tolerance();

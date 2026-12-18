@@ -8,7 +8,8 @@ use super::*;
 /// `2` displays them without plotting. The display scene is built with the frame
 /// enabled for `1` and `2`; the vector plot context is built with it enabled only
 /// for `1`, which is what makes `2` display-only. Storing the token is session
-/// state only: never a `cad-db` write, revision bump or undo entry.
+/// state at the command boundary (never a `cad-db` write, revision bump or undo
+/// entry); the host snapshot saves it in `variables.file_settings`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum WipeoutFrames {
     /// `WIPEOUTFRAME 0`: frames are neither displayed nor plotted.

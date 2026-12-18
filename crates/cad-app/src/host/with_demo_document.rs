@@ -390,12 +390,21 @@ impl HostController {
             self.cancel_async_open();
             return Ok(CommandOutcome::none());
         }
+        let revision_before = self
+            .application
+            .workspace
+            .documents
+            .get(&self.document_id)
+            .map(|document| document.revision());
         let outcome = self.application.execute(&mut self.session, command)?;
         if let Some(changes) = &outcome.changes {
             // One command, one revision span: the scope travels with the
             // published `ChangeSet` (ADR-0037 D8/D12 Phase 2).
             self.dirty_scope.merge(&changes.scope);
         }
+        // Session-owned file-level settings (`GRID`/`SNAP`/`UCS SAVE`/...)
+        // still belong to the drawing: a change marks the header dirty.
+        self.sync_file_settings_after_command(revision_before);
         if let Some(diagnostic) = outcome.diagnostics.first() {
             self.last_status = diagnostic.message.clone();
         }
@@ -413,6 +422,12 @@ impl HostController {
                 Ok(Arc::new(CommandOutcome::none())),
             ));
         }
+        let revision_before = self
+            .application
+            .workspace
+            .documents
+            .get(&self.document_id)
+            .map(|document| document.revision());
         let traced = self
             .application
             .execute_traced(&mut self.session, command)?;
@@ -434,6 +449,7 @@ impl HostController {
                 self.last_status = diagnostic.message.clone();
             }
         }
+        self.sync_file_settings_after_command(revision_before);
         Ok(traced)
     }
 

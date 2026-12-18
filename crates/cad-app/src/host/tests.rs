@@ -23,6 +23,7 @@ mod mesh_jobs;
 mod mtext;
 mod multiple;
 mod ortho;
+mod persisted_settings;
 mod polygon;
 mod properties;
 mod snap;

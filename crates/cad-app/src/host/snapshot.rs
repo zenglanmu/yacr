@@ -19,5 +19,6 @@ use super::*;
 
 mod install_snapshot;
 mod max_export_records;
+mod persisted_settings;
 mod set_units;
 pub use max_export_records::{SnapshotInput, MAX_EXPORT_RECORDS};

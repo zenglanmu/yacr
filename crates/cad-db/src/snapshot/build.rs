@@ -432,6 +432,234 @@ mod tests {
         assert!(error.detail.contains("linetype_scale"), "{}", error.detail);
     }
     #[test]
+    fn file_settings_and_named_ucs_round_trip_and_are_opt_in() {
+        let empty = DrawingDatabaseBuilder::new(DatabaseId(9))
+            .finish()
+            .expect("an empty database");
+        let default_snapshot = snapshot_of(&empty, Revision(0));
+        let variables = default_snapshot
+            .header
+            .variables
+            .as_object()
+            .expect("variables object");
+        assert!(
+            !variables.contains_key("file_settings"),
+            "a default document writes no file_settings block"
+        );
+        assert!(
+            !variables.contains_key("named_ucs"),
+            "an empty named UCS table writes no block"
+        );
+        let loaded = DrawingDatabase::from_snapshot(&default_snapshot).expect("default decode");
+        assert_eq!(
+            loaded.file_settings(),
+            &crate::DocumentFileSettings::default()
+        );
+        assert!(loaded.named_ucs().is_empty());
+
+        let mut settings = crate::DocumentFileSettings {
+            snap_unit: 2.5,
+            grid: true,
+            snap: true,
+            ortho: true,
+            text_size: 4.0,
+            wipeout_frame: 2,
+            elev: 12.5,
+            current_color: 1,
+            current_linetype: "DASHED".into(),
+            current_lineweight: "0.35".into(),
+            current_transparency: "40".into(),
+            current_text_style: "Title".into(),
+            ..Default::default()
+        };
+        settings.cvport.insert(LayoutId(1), 1);
+        settings.cvport.insert(LayoutId(2), 0);
+        let plane = cad_domain::WorkPlane::world_xy(3.0)
+            .rotated_local(cad_domain::WorldAxis::Z, std::f64::consts::FRAC_PI_2)
+            .expect("rotated plane");
+        let rows = vec![crate::NamedUcsEntry {
+            name: "Wall".into(),
+            plane,
+        }];
+        let mut builder = DrawingDatabaseBuilder::new(DatabaseId(9));
+        builder
+            .set_file_settings(settings.clone())
+            .expect("settings seed");
+        builder.set_named_ucs(rows.clone()).expect("named UCS seed");
+        let database = builder.finish().expect("database");
+        let snapshot = snapshot_of(&database, Revision(3));
+        let variables = snapshot
+            .header
+            .variables
+            .as_object()
+            .expect("variables object");
+        let block = variables
+            .get("file_settings")
+            .and_then(Value::as_object)
+            .expect("file_settings object");
+        assert_eq!(block["snap_unit"], encode_f64_value(2.5));
+        assert_eq!(block["grid"], Value::Bool(true));
+        assert_eq!(block["wipeout_frame"], Value::from(2u8));
+        let cvport = block["cvport"].as_array().expect("cvport rows");
+        assert_eq!(cvport.len(), 2);
+        assert_eq!(block["elev"], encode_f64_value(12.5));
+        assert_eq!(block["cecolor"], Value::from(1i16));
+        assert_eq!(block["celtype"], Value::from("DASHED"));
+        assert_eq!(block["textstyle"], Value::from("Title"));
+        let named = variables
+            .get("named_ucs")
+            .and_then(Value::as_array)
+            .expect("named_ucs rows");
+        assert_eq!(named.len(), 1);
+        assert_eq!(named[0]["name"], Value::from("Wall"));
+        assert!(named[0].get("z_axis").is_some());
+
+        let loaded = DrawingDatabase::from_snapshot(&snapshot).expect("hydrate");
+        assert_eq!(loaded.file_settings(), &settings);
+        assert_eq!(loaded.named_ucs(), rows.as_slice());
+    }
+
+    fn encode_f64_value(value: f64) -> Value {
+        cad_domain::ymodel::json::encode_f64(value)
+    }
+
+    #[test]
+    fn an_absent_field_or_key_inside_the_settings_blocks_is_the_default() {
+        let mut builder = DrawingDatabaseBuilder::new(DatabaseId(9));
+        builder
+            .set_file_settings(crate::DocumentFileSettings::default())
+            .expect("default seed");
+        let database = builder.finish().expect("database");
+        let mut snapshot = snapshot_of(&database, Revision(1));
+        // A hand-written / partial block carries only the non-default field
+        // and still decodes with every other field at its default.
+        snapshot.header.variables["file_settings"] =
+            serde_json::json!({"grid": true, "snap_unit": 2.5});
+        snapshot.header.variables["named_ucs"] = Value::Null;
+        let loaded = DrawingDatabase::from_snapshot(&snapshot).expect("partial block decodes");
+        assert!(loaded.file_settings().grid);
+        assert_eq!(loaded.file_settings().snap_unit, 2.5);
+        assert_eq!(loaded.file_settings().text_size, crate::DEFAULT_TEXT_SIZE);
+        assert_eq!(
+            loaded.file_settings().wipeout_frame,
+            crate::DEFAULT_WIPEOUT_FRAME
+        );
+        assert_eq!(loaded.file_settings().current_color, 256);
+        assert!(loaded.named_ucs().is_empty());
+    }
+
+    #[test]
+    fn file_settings_and_named_ucs_are_strict_in_both_directions() {
+        let mut builder = DrawingDatabaseBuilder::new(DatabaseId(9));
+        builder
+            .set_file_settings(crate::DocumentFileSettings {
+                snap_unit: 2.5,
+                ..crate::DocumentFileSettings::default()
+            })
+            .expect("seed");
+        let database = builder.finish().expect("database");
+        let base = snapshot_of(&database, Revision(1));
+
+        type HeaderMutation = Box<dyn Fn(&mut DocumentHeader)>;
+        let cases: Vec<(&str, HeaderMutation)> = vec![
+            (
+                "unknown key in file_settings",
+                Box::new(|header| {
+                    header.variables["file_settings"]["future_field"] = Value::from(1);
+                }),
+            ),
+            (
+                "wrong type in file_settings",
+                Box::new(|header| {
+                    header.variables["file_settings"]["grid"] = Value::from("yes");
+                }),
+            ),
+            (
+                "invalid snap_unit",
+                Box::new(|header| {
+                    header.variables["file_settings"]["snap_unit"] = Value::from(0.0);
+                }),
+            ),
+            (
+                "invalid wipeout_frame",
+                Box::new(|header| {
+                    header.variables["file_settings"]["wipeout_frame"] = Value::from(3);
+                }),
+            ),
+            (
+                "invalid cecolor",
+                Box::new(|header| {
+                    header.variables["file_settings"]["cecolor"] = Value::from(300);
+                }),
+            ),
+            (
+                "malformed named_ucs plane",
+                Box::new(|header| {
+                    header.variables["named_ucs"] = serde_json::json!([{
+                        "name": "Bad",
+                        "origin": {"x": 0.0, "y": 0.0, "z": 0.0},
+                        "x_axis": {"x": 1.0, "y": 0.0, "z": 0.0},
+                        "y_axis": {"x": 1.0, "y": 0.0, "z": 0.0},
+                        "z_axis": {"x": 0.0, "y": 0.0, "z": 1.0}
+                    }]);
+                }),
+            ),
+            (
+                "named_ucs z_axis mismatch",
+                Box::new(|header| {
+                    header.variables["named_ucs"] = serde_json::json!([{
+                        "name": "Bad",
+                        "origin": {"x": 0.0, "y": 0.0, "z": 0.0},
+                        "x_axis": {"x": 1.0, "y": 0.0, "z": 0.0},
+                        "y_axis": {"x": 0.0, "y": 1.0, "z": 0.0},
+                        "z_axis": {"x": 0.0, "y": 0.0, "z": -1.0}
+                    }]);
+                }),
+            ),
+            (
+                "duplicate named_ucs",
+                Box::new(|header| {
+                    header.variables["named_ucs"] = serde_json::json!([
+                        {
+                            "name": "Wall",
+                            "origin": {"x": 0.0, "y": 0.0, "z": 0.0},
+                            "x_axis": {"x": 1.0, "y": 0.0, "z": 0.0},
+                            "y_axis": {"x": 0.0, "y": 1.0, "z": 0.0},
+                            "z_axis": {"x": 0.0, "y": 0.0, "z": 1.0}
+                        },
+                        {
+                            "name": "wall",
+                            "origin": {"x": 0.0, "y": 0.0, "z": 0.0},
+                            "x_axis": {"x": 1.0, "y": 0.0, "z": 0.0},
+                            "y_axis": {"x": 0.0, "y": 1.0, "z": 0.0},
+                            "z_axis": {"x": 0.0, "y": 0.0, "z": 1.0}
+                        }
+                    ]);
+                }),
+            ),
+            (
+                "flow_layout identifier in cvport",
+                Box::new(|header| {
+                    header.variables["file_settings"]["cvport"] =
+                        serde_json::json!([{"layout": 7, "index": 0}]);
+                }),
+            ),
+        ];
+        for (description, mutate) in cases {
+            let mut snapshot = base.clone();
+            mutate(&mut snapshot.header);
+            let error = DrawingDatabase::from_snapshot(&snapshot)
+                .expect_err(&format!("{description} must be refused"));
+            assert_eq!(
+                error.marker,
+                cad_domain::ymodel::markers::INVALID_DOCUMENT,
+                "{description}: {}",
+                error.detail
+            );
+        }
+    }
+
+    #[test]
     fn a_bare_sequence_identifier_is_refused() {
         let mut a = snapshot_of(&fixture(), Revision(7));
         let rows = a

@@ -61,12 +61,122 @@ pub(crate) fn encode_with_times(
     if !db.layer_pmode {
         map.insert("layer_pmode".to_string(), Value::Bool(false));
     }
+    // File-level drawing settings and named UCS are opt-in too: a default
+    // document writes neither key, so old archives stay byte-identical to the
+    // pre-settings header and decode to the documented defaults.
+    if !db.file_settings.is_default() {
+        map.insert(
+            "file_settings".to_string(),
+            encode_file_settings(&db.file_settings),
+        );
+    }
+    if !db.named_ucs.is_empty() {
+        map.insert("named_ucs".to_string(), encode_named_ucs(&db.named_ucs)?);
+    }
     // The save instants are written only once a real durable save has stamped
     // them. An old archive therefore has no key at all.
     if let Some(value) = times.to_json_value() {
         map.insert("document_times".to_string(), value);
     }
     Ok(Value::Object(map))
+}
+/// The file-level drawing settings block (`SNAPUNIT`/`GRID`/.../`TEXTSTYLE`).
+///
+/// Only fields that differ from the documented default are written; an absent
+/// field inside a present block is the default. `cvport` is an array of
+/// per-layout markers (`{layout, index}`, zero-based `index`) and is written
+/// only when at least one layout has an explicit marker.
+pub(crate) fn encode_file_settings(settings: &DocumentFileSettings) -> Value {
+    let default = DocumentFileSettings::default();
+    let mut map = Map::new();
+    if settings.snap_unit != default.snap_unit {
+        map.insert("snap_unit".to_string(), encode_f64(settings.snap_unit));
+    }
+    if settings.grid != default.grid {
+        map.insert("grid".to_string(), Value::Bool(settings.grid));
+    }
+    if settings.snap != default.snap {
+        map.insert("snap".to_string(), Value::Bool(settings.snap));
+    }
+    if settings.ortho != default.ortho {
+        map.insert("ortho".to_string(), Value::Bool(settings.ortho));
+    }
+    if settings.text_size != default.text_size {
+        map.insert("text_size".to_string(), encode_f64(settings.text_size));
+    }
+    if settings.wipeout_frame != default.wipeout_frame {
+        map.insert(
+            "wipeout_frame".to_string(),
+            Value::from(settings.wipeout_frame),
+        );
+    }
+    if settings.cvport != default.cvport {
+        let rows: Vec<Value> = settings
+            .cvport
+            .iter()
+            .map(|(layout, index)| {
+                let mut row = Map::new();
+                row.insert("layout".to_string(), Value::from(layout.persistent().raw()));
+                row.insert("index".to_string(), Value::from(*index as u64));
+                Value::Object(row)
+            })
+            .collect();
+        map.insert("cvport".to_string(), Value::Array(rows));
+    }
+    if settings.elev != default.elev {
+        map.insert("elev".to_string(), encode_f64(settings.elev));
+    }
+    if settings.current_color != default.current_color {
+        map.insert("cecolor".to_string(), Value::from(settings.current_color));
+    }
+    if settings.current_linetype != default.current_linetype {
+        map.insert(
+            "celtype".to_string(),
+            Value::from(settings.current_linetype.as_str()),
+        );
+    }
+    if settings.current_lineweight != default.current_lineweight {
+        map.insert(
+            "celweight".to_string(),
+            Value::from(settings.current_lineweight.as_str()),
+        );
+    }
+    if settings.current_transparency != default.current_transparency {
+        map.insert(
+            "cetransparency".to_string(),
+            Value::from(settings.current_transparency.as_str()),
+        );
+    }
+    if settings.current_text_style != default.current_text_style {
+        map.insert(
+            "textstyle".to_string(),
+            Value::from(settings.current_text_style.as_str()),
+        );
+    }
+    Value::Object(map)
+}
+/// The named-UCS block: one row per saved UCS with the frame vectors.
+///
+/// `origin`/`x_axis`/`y_axis` are the `WorkPlane` fields and `z_axis` is its
+/// unit normal (`x_axis × y_axis`); the decoder proves they agree.
+pub(crate) fn encode_named_ucs(rows: &[NamedUcsEntry]) -> Result<Value, SnapshotError> {
+    let mut out = Vec::with_capacity(rows.len());
+    for row in rows {
+        let normal = row.plane.normal().ok_or_else(|| {
+            SnapshotError::invalid(format!(
+                "document.json variables.named_ucs: named UCS `{}` has no valid normal",
+                row.name
+            ))
+        })?;
+        let mut map = Map::new();
+        map.insert("name".to_string(), Value::from(row.name.as_str()));
+        map.insert("origin".to_string(), encode_point3(row.plane.origin));
+        map.insert("x_axis".to_string(), encode_point3(row.plane.u));
+        map.insert("y_axis".to_string(), encode_point3(row.plane.v));
+        map.insert("z_axis".to_string(), encode_point3(normal));
+        out.push(Value::Object(map));
+    }
+    Ok(Value::Array(out))
 }
 /// The `UNITS` dialog's non-unit-context settings.
 pub(crate) fn encode_units_display(units: &crate::UnitsDisplay) -> Value {
@@ -166,6 +276,8 @@ pub(crate) fn apply_to(
     let units_display = reader.take_units_display("units_display")?;
     let layer_pmode = reader.take_bool_or("layer_pmode", true)?;
     let document_times = reader.take_document_times("document_times")?;
+    let file_settings = reader.take_file_settings("file_settings")?;
+    let named_ucs = reader.take_named_ucs("named_ucs")?;
     reader.finish()?;
 
     db.linetype_scale = linetype_scale;
@@ -180,6 +292,8 @@ pub(crate) fn apply_to(
     db.units_display = units_display;
     db.layer_pmode = layer_pmode;
     db.document_times = document_times;
+    db.file_settings = file_settings;
+    db.named_ucs = named_ucs;
 
     // `DrawingDatabase::invalidate_bounds_cache` is `pub(super)` to the
     // `drawing` module, so a sibling module cannot call it. Replacing the memo

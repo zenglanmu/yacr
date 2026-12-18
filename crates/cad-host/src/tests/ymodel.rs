@@ -19,6 +19,7 @@ use std::collections::BTreeMap;
 use std::sync::Mutex;
 
 mod a_second_save_carries_only_the_edits_since_the_f;
+mod persisted_settings;
 mod save_is_always_the_native_archive_whatever_the_s;
 mod ymodel_path;
 pub(crate) use a_second_save_carries_only_the_edits_since_the_f::{

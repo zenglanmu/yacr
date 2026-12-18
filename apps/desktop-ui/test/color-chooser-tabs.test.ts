@@ -264,6 +264,6 @@ test('every new tab label and readout exists in both catalogs', () => {
   assert.equal(zh['color.aci_readout'].includes('{value}'), true);
   assert.equal(en['color.rgb_readout'].includes('{value}'), true);
   assert.equal(zh['color.rgb_readout'].includes('{value}'), true);
-  assert.match(en['color.palette'], /AutoCAD Color Index \(ACI\):/);
+  assert.match(en['color.palette'], /Color Index \(ACI\):/);
   assert.match(zh['color.palette'], /ACI/);
 });

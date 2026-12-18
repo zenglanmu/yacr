@@ -389,6 +389,14 @@ impl HostCore {
         {
             return;
         }
+        // AutoCAD saves `SNAP`/`ORTHO`/`SNAPUNIT` **in the drawing**. A
+        // `.ymodel` that carries its own `file_settings` block restores those
+        // values in `install_snapshot`; the app-level preference must not
+        // clobber them on open. A blank/imported document has no such block
+        // (or sits at the header default) and keeps the existing seeding.
+        let persisted_file_settings = self.controller.borrow().drawing().is_some_and(|drawing| {
+            drawing.file_settings() != &cad_db::DocumentFileSettings::default()
+        });
         let mut controller = self.controller.borrow_mut();
         if let Some(enabled) = snap_enabled {
             controller.session.set_snap_enabled(enabled);
@@ -396,13 +404,13 @@ impl HostCore {
         if let Some(enabled) = hover_preview {
             controller.session.set_hover_preview(enabled);
         }
-        if let Some(enabled) = grid_snap_enabled {
+        if let Some(enabled) = grid_snap_enabled.filter(|_| !persisted_file_settings) {
             controller.session.set_snap_grid_enabled(enabled);
         }
-        if let Some(enabled) = ortho_enabled {
+        if let Some(enabled) = ortho_enabled.filter(|_| !persisted_file_settings) {
             controller.session.set_ortho_enabled(enabled);
         }
-        if let Some(spacing) = snap_spacing {
+        if let Some(spacing) = snap_spacing.filter(|_| !persisted_file_settings) {
             // The effective config is validated (`interaction.snapSpacing` must be
             // finite and > 0), so the session setter cannot refuse it; a refusal
             // here would be a validator bug, not a value to silently replace with

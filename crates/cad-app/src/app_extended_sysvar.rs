@@ -33,6 +33,14 @@
 //! Every one of them is readable **and** writable through `SETVAR`, and the write
 //! reuses the ordinary command so there is exactly one setter per value.
 //!
+//! The AutoCAD "Saved In: Drawing" file-level variables among these
+//! (`SNAPUNIT`, `GRID`, `SNAP`, `ORTHO`, `TEXTSIZE`, `WIPEOUTFRAME`, `CVPORT`,
+//! `ELEV`, `CECOLOR`, `CELTYPE`, `CELWEIGHT`, `CETRANSPARENCY`, `TEXTSTYLE`)
+//! stay session-owned at runtime and are carried into `.ymodel`
+//! (`document.json` → `variables.file_settings`) by the host snapshot, so a
+//! save/reopen round-trips them. `OSMODE`/`QPMODE`/`QPLOCATION` (registry) and
+//! `FSMODE`/`EXPLMODE`/`EXPMODE` (not saved) remain session-only.
+//!
 //! # `SYSVARMONITOR`
 //!
 //! `SYSVARMONITOR ADD <name>` starts watching one modelled variable and records
