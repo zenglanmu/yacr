@@ -396,4 +396,14 @@ impl CadSession {
     ) {
         self.core.set_vendor_representations(store);
     }
+
+    /// Install both the plan and world-space 3D snapshots for one settled pass.
+    /// The host selects between them from the active viewport's projection mode.
+    pub fn set_vendor_view_representations(
+        &self,
+        plan: Option<Arc<cad_app::vendor::VendorRepresentationStore>>,
+        spatial: Option<Arc<cad_app::vendor::VendorRepresentationStore>>,
+    ) {
+        self.core.set_vendor_view_representations(plan, spatial);
+    }
 }

@@ -48,6 +48,8 @@ pub struct PendingVendorRepresentation {
     pub token: u64,
     pub generation: u64,
     pub store: Arc<VendorRepresentationStore>,
+    /// Optional world-space 3D snapshot (same pass, separate revision).
+    pub spatial: Option<Arc<VendorRepresentationStore>>,
 }
 
 /// Whether `name` is one of this module's three commands.
@@ -175,7 +177,7 @@ pub fn apply_pending_representations(shared: &Arc<Mutex<Shared>>, session: &CadS
         return;
     };
     if active == Some((pending.token, pending.generation)) {
-        session.set_vendor_representations(Some(pending.store));
+        session.set_vendor_view_representations(Some(pending.store), pending.spatial);
     }
 }
 
@@ -205,18 +207,40 @@ pub fn cad_vendor_apply(
     generation: u64,
     payload: String,
     semantics: Option<String>,
+    spatial: Option<String>,
 ) -> Result<VendorAck, String> {
     let mut state = lock(&shared.0);
     let settlement = state
         .vendor
         .settle_base64_full(token, generation, &payload)?;
     let store = Arc::new(VendorRepresentationStore::new(token, settlement.primitives));
+    let mut ack = settlement.ack;
+    // Optional world-space 3D snapshot: validated against the same pass, but a
+    // bad/absent spatial frame never blocks the plan view. The high revision
+    // bit keeps the two snapshots distinguishable in the scene version even
+    // though both belong to the same pass token.
+    let spatial = match spatial {
+        None => None,
+        Some(encoded) => match state
+            .vendor
+            .validate_extra_base64(token, generation, &encoded)
+        {
+            Ok(extra) if !extra.primitives.is_empty() => Some(Arc::new(
+                VendorRepresentationStore::new(token | (1u64 << 63), extra.primitives),
+            )),
+            Ok(_) => None,
+            Err(error) => {
+                ack.diagnostics.push(error);
+                None
+            }
+        },
+    };
     state.vendor_pending_representations = Some(PendingVendorRepresentation {
         token,
         generation,
         store,
+        spatial,
     });
-    let mut ack = settlement.ack;
     // Semantics are optional and validated independently: a display pass is
     // never blocked by a bad/missing semantics frame, and a bad frame never
     // writes a partial table (ADR-0030 D8).

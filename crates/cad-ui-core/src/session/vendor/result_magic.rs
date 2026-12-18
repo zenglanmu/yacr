@@ -305,60 +305,105 @@ impl VendorStore {
             return Ok(settlement.clone());
         }
         let parsed = parse_result_frame(bytes)?;
-        if parsed.token != token {
-            return Err("vendor.frame_token_mismatch".to_string());
-        }
-        if parsed.generation != generation {
-            return Err("vendor.frame_generation_mismatch".to_string());
-        }
-        let total = parsed
-            .primitives
-            .iter()
-            .map(|entity| entity.primitives.len())
-            .sum::<usize>();
-        if parsed.applied as usize != total {
-            return Err("vendor.applied_mismatch".to_string());
-        }
-        if parsed.applied > MAX_APPLIED {
-            return Err("vendor.applied_out_of_range".to_string());
-        }
-        let ack = match parsed.status {
-            0 => {
-                if parsed.applied == 0 && pass.entities > 0 {
-                    // The plugin was given records yet claims a clean empty
-                    // success. That is a fake result, not "nothing to draw".
-                    return Err("vendor.empty_success".to_string());
-                }
-                VendorAck {
-                    accepted: true,
-                    applied: parsed.applied,
-                    diagnostics: parsed.diagnostics,
-                }
-            }
-            1 => {
-                if parsed.applied != 0 || !parsed.primitives.is_empty() {
-                    return Err("vendor.unsupported_with_primitives".to_string());
-                }
-                VendorAck {
-                    accepted: false,
-                    applied: 0,
-                    diagnostics: if parsed.diagnostics.is_empty() {
-                        vec!["vendor.unsupported".to_string()]
-                    } else {
-                        parsed.diagnostics
-                    },
-                }
-            }
-            _ => return Err("vendor.invalid_status".to_string()),
-        };
-        let settlement = VendorSettlement {
-            ack: ack.clone(),
-            primitives: parsed.primitives,
-        };
+        let settlement = validate_parsed_result(&parsed, token, generation, pass.entities)?;
         pass.settled = Some(settlement.clone());
-        self.unreported = Some((token, ack));
+        self.unreported = Some((token, settlement.ack.clone()));
         Ok(settlement)
     }
+
+    /// Validate an **additional** result frame for the active pass without
+    /// settling the pass again (the spatial/3D view representation).
+    ///
+    /// The same token/generation, `applied` rule and status rules apply as for
+    /// the primary result. The pass is not modified; the caller decides how to
+    /// install the returned primitives (or ignore a refusal and keep the plan
+    /// representation).
+    pub fn validate_extra_base64(
+        &self,
+        token: u64,
+        generation: u64,
+        payload: &str,
+    ) -> Result<VendorSettlement, String> {
+        let pass = self
+            .active
+            .as_ref()
+            .ok_or_else(|| "vendor.no_pending_pass".to_string())?;
+        if pass.token != token {
+            return Err("vendor.stale_token".to_string());
+        }
+        if pass.generation != generation {
+            return Err("vendor.stale_generation".to_string());
+        }
+        if payload.len() > MAX_RESULT_BYTES.saturating_mul(4).saturating_div(3) + 8 {
+            return Err("vendor.payload_too_large".to_string());
+        }
+        let bytes = decode_base64(payload).map_err(|error| format!("vendor.base64: {error}"))?;
+        if bytes.len() > MAX_RESULT_BYTES {
+            return Err("vendor.payload_too_large".to_string());
+        }
+        let parsed = parse_result_frame(&bytes)?;
+        validate_parsed_result(&parsed, token, generation, pass.entities)
+    }
+}
+
+/// Apply the result-frame contract: token/generation echo, `applied` equal to
+/// the parsed primitive count, status-specific empty/unsupported rules.
+fn validate_parsed_result(
+    parsed: &ParsedResult,
+    token: u64,
+    generation: u64,
+    entities: u32,
+) -> Result<VendorSettlement, String> {
+    if parsed.token != token {
+        return Err("vendor.frame_token_mismatch".to_string());
+    }
+    if parsed.generation != generation {
+        return Err("vendor.frame_generation_mismatch".to_string());
+    }
+    let total = parsed
+        .primitives
+        .iter()
+        .map(|entity| entity.primitives.len())
+        .sum::<usize>();
+    if parsed.applied as usize != total {
+        return Err("vendor.applied_mismatch".to_string());
+    }
+    if parsed.applied > MAX_APPLIED {
+        return Err("vendor.applied_out_of_range".to_string());
+    }
+    let ack = match parsed.status {
+        0 => {
+            if parsed.applied == 0 && entities > 0 {
+                // The plugin was given records yet claims a clean empty
+                // success. That is a fake result, not "nothing to draw".
+                return Err("vendor.empty_success".to_string());
+            }
+            VendorAck {
+                accepted: true,
+                applied: parsed.applied,
+                diagnostics: parsed.diagnostics.clone(),
+            }
+        }
+        1 => {
+            if parsed.applied != 0 || !parsed.primitives.is_empty() {
+                return Err("vendor.unsupported_with_primitives".to_string());
+            }
+            VendorAck {
+                accepted: false,
+                applied: 0,
+                diagnostics: if parsed.diagnostics.is_empty() {
+                    vec!["vendor.unsupported".to_string()]
+                } else {
+                    parsed.diagnostics.clone()
+                },
+            }
+        }
+        _ => return Err("vendor.invalid_status".to_string()),
+    };
+    Ok(VendorSettlement {
+        ack,
+        primitives: parsed.primitives.clone(),
+    })
 }
 /// One parsed result frame.
 #[derive(Debug, Clone, PartialEq)]

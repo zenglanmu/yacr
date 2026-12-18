@@ -119,7 +119,7 @@ test('vendor_apply forwards token, generation and payload, and parses the ack', 
     payload: 'AAAA',
   });
   assert.deepEqual(answer, ack);
-  assert.deepEqual(fake.calls, [['vendor_apply', 7n, 9n, 'AAAA', undefined]]);
+  assert.deepEqual(fake.calls, [['vendor_apply', 7n, 9n, 'AAAA', undefined, undefined]]);
   assert.equal(fake.calls.length, 1);
 
   // A session refusal (a bare string from the wasm `Result::Err`) surfaces as the
@@ -134,6 +134,12 @@ test('vendor_apply forwards token, generation and payload, and parses the ack', 
     adapter.invoke(WEB_VENDOR_APPLY_COMMAND, { token: 7, generation: 9 }),
     /payload must be the base64 result frame/,
   );
+  // The optional spatial snapshot is forwarded in the fifth position.
+  const withSpatial = vendorModule({ vendor_apply: () => JSON.stringify(ack) });
+  await createWebAdapter(withSpatial.module).invoke(WEB_VENDOR_APPLY_COMMAND, {
+    token: 7, generation: 9, payload: 'AAAA', spatial: 'BBBB',
+  });
+  assert.deepEqual(withSpatial.calls, [['vendor_apply', 7n, 9n, 'AAAA', undefined, 'BBBB']]);
 });
 
 test('the shell plugin and MCP commands are refused by name on this carrier', async () => {

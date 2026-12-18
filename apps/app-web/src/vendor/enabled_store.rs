@@ -183,12 +183,28 @@ pub fn vendor_apply(
     generation: u64,
     payload: &str,
     semantics: Option<String>,
+    spatial: Option<String>,
 ) -> Result<String, wasm_bindgen::JsValue> {
     let settlement = settle_base64_full(token, generation, payload)
         .map_err(|message| wasm_bindgen::JsValue::from_str(&message))?;
     let store = Arc::new(VendorRepresentationStore::new(token, settlement.primitives));
-    crate::page::apply_vendor_representations(store);
     let mut ack = settlement.ack;
+    let spatial_store = match spatial {
+        None => None,
+        Some(encoded) => {
+            match with_store(|store| store.validate_extra_base64(token, generation, &encoded)) {
+                Ok(extra) if !extra.primitives.is_empty() => Some(Arc::new(
+                    VendorRepresentationStore::new(token | (1u64 << 63), extra.primitives),
+                )),
+                Ok(_) => None,
+                Err(error) => {
+                    ack.diagnostics.push(error);
+                    None
+                }
+            }
+        }
+    };
+    crate::page::apply_vendor_representations(Some(store), spatial_store);
     // Semantics are validated independently: a bad/missing frame never blocks
     // display, and a bad frame never writes a partial table (ADR-0030 D8).
     if let Some(encoded) = semantics {

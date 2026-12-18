@@ -10,7 +10,7 @@ use cad_app::grips::GripId;
 mod host_core;
 mod start_document;
 pub use host_core::HostCore;
-pub(crate) use host_core::{initial_controller, ActiveGuard};
+pub(crate) use host_core::{initial_controller, ActiveGuard, VendorViewStores};
 pub(crate) use start_document::{
     BoxGesture, FileAbort, GripDrag, HoverState, LassoGesture, NavInner, PendingHover, PendingSave,
     RecoveryState, RequestWaker, LASSO_MAX_SAMPLES,

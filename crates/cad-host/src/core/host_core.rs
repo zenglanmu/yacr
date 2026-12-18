@@ -1,6 +1,18 @@
 #![allow(unused_imports, unused_macros)]
 use super::*;
 
+/// The plan and 3D (spatial) vendor snapshots installed by one pass.
+///
+/// `selected` is the snapshot currently published to the application and the
+/// render session. The host switches between `plan` (2D/plan views) and
+/// `spatial` (3D camera views) when the viewport's projection mode changes.
+#[derive(Default)]
+pub(crate) struct VendorViewStores {
+    pub(crate) plan: Option<Arc<cad_app::vendor::VendorRepresentationStore>>,
+    pub(crate) spatial: Option<Arc<cad_app::vendor::VendorRepresentationStore>>,
+    pub(crate) selected: Option<Arc<cad_app::vendor::VendorRepresentationStore>>,
+}
+
 /// Clone handle over the shared host orchestration state.
 #[derive(Clone)]
 pub struct HostCore {
@@ -148,6 +160,9 @@ pub struct HostCore {
     /// (overlay clones/fingerprints/content advances/worker submissions) runs
     /// once for the whole batch.
     pub(crate) render_batch: Rc<Cell<u32>>,
+    /// Plan and 3D vendor snapshots for the current pass (selected by the
+    /// viewport's 2D/3D mode).
+    pub(crate) vendor_views: Rc<RefCell<VendorViewStores>>,
     /// Edit receipt stashed while a render batch is open.
     ///
     /// A post-commit sync inside the batch cannot publish immediately, but the
@@ -329,18 +344,89 @@ impl HostCore {
 
     /// Install the vendor derived-representation snapshot and invalidate the
     /// scene when it changed. Display-only: `cad-db` is never touched.
+    ///
+    /// Kept as the single-snapshot API (tests and carriers without a spatial
+    /// view). A non-`None` value installs the plan snapshot and clears any
+    /// spatial snapshot; `None` clears both.
     pub fn set_vendor_representations(
         &self,
         store: Option<Arc<cad_app::vendor::VendorRepresentationStore>>,
     ) {
-        // Display and measurement/query share one snapshot. The application copy
-        // is what `AREA OBJECT` and selection properties read; the render session
-        // keeps the same `Arc`.
-        self.controller
-            .borrow_mut()
-            .application
-            .set_vendor_representations(store.clone());
-        self.render.set_vendor_representations(store);
+        if store.is_none() {
+            self.set_vendor_view_representations(None, None);
+        } else {
+            self.set_vendor_view_representations(store, None);
+        }
+    }
+
+    /// Install the plan and world-space 3D snapshots for one settled pass.
+    ///
+    /// The selected snapshot is chosen by the active viewport's projection
+    /// mode; the 3D mode falls back to the plan snapshot when the plugin did
+    /// not supply a spatial view (older plugin or an unsupported class set).
+    pub fn set_vendor_view_representations(
+        &self,
+        plan: Option<Arc<cad_app::vendor::VendorRepresentationStore>>,
+        spatial: Option<Arc<cad_app::vendor::VendorRepresentationStore>>,
+    ) {
+        {
+            let mut views = self.vendor_views.borrow_mut();
+            views.plan = plan;
+            views.spatial = spatial;
+            views.selected = None;
+        }
+        self.sync_vendor_view_representation();
+    }
+
+    /// Re-check the viewport's 2D/3D mode and publish the matching snapshot.
+    ///
+    /// Called after every vendor pass and from the post-command render sync, so
+    /// switching between the plan and 3D camera swaps the derived geometry
+    /// without re-running the plugin. A changed snapshot advances the render
+    /// input (and the `SceneVersion` revision) exactly like a new pass.
+    pub(crate) fn sync_vendor_view_representation(&self) {
+        let is_3d = {
+            let c = self.controller.borrow();
+            c.application
+                .workspace
+                .viewports
+                .get(&c.viewport_id)
+                .is_some_and(|viewport| {
+                    viewport.view_mode.kind() == cad_app::ProjectionKind::ThreeD
+                })
+        };
+        let chosen = {
+            let views = self.vendor_views.borrow();
+            if is_3d {
+                views.spatial.clone().or_else(|| views.plan.clone())
+            } else {
+                views.plan.clone()
+            }
+        };
+        let changed = {
+            let mut views = self.vendor_views.borrow_mut();
+            let same = match (&views.selected, &chosen) {
+                (Some(current), Some(next)) => Arc::ptr_eq(current, next),
+                (None, None) => true,
+                _ => false,
+            };
+            if same {
+                false
+            } else {
+                views.selected = chosen.clone();
+                true
+            }
+        };
+        if changed {
+            // Display and measurement/query share one snapshot. The application
+            // copy is what `AREA OBJECT` and selection properties read; the
+            // render session keeps the same `Arc`.
+            self.controller
+                .borrow_mut()
+                .application
+                .set_vendor_representations(chosen.clone());
+            self.render.set_vendor_representations(chosen);
+        }
     }
 }
 /// The initial controller selected by [`HostOptions::document_at_start`].

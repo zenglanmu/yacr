@@ -1527,7 +1527,7 @@ manifest.open_revision` 且源字节仍在才同格式直通）、**L1** 已建�
 插件改动**立即持久化、下次启动生效**（`restartRequired = activeDecoder != sessionActiveDecoder`）；
 没有热重载/热卸载。当前证据只有 `native-below` 的 Linux 契约测试与共享层静态接线；
 Windows/macOS/Android 真机运行、真实 GUI/浏览器、GPU/像素均 **NOT VERIFIED**，见
-`docs/vendor-plugin.md` §8 与 `docs/adr/0029-plugin-manager.md`。
+`plugins/tch/docs/vendor-plugin.md` §8 与 `docs/adr/0029-plugin-manager.md`。
 
 ### AI Agent UI 插件（2026-12-16，插件式）
 
