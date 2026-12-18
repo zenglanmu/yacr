@@ -2753,3 +2753,43 @@ Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
 - 边界：未取得本机许可 AutoCAD 2024 截屏，`scripts/autocad-ui-baseline.py --reference --reference-spec`
   逐像素比较仍 **NOT RUN**；官方 Help 文本仅作为语法/控件依据；OS 探针为 Xvfb + X11 XTEST 虚拟显示；
   其它载体运行时 **NOT VERIFIED**。
+
+## 64. 第六十二轮（2026-12-18）：图层宿主 usage 投影与官方 “All Used Layers” 过滤器
+
+- **官方依据**：AutoCAD 2024 Help《Layer Properties Manager》的 Filters List 预定义过滤器
+  “All Used Layers — Lists all the layers that contain objects”
+  （`https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-Core/files/GUID-B297EBD9-D68C-47E1-87CE-1B3798496599.html`）。
+- **宿主真实数据投影（Rust）**：
+  - `CadLayer` 新增 `used: bool`（camelCase `used`），由 `CadSession::layers` 从数据库自身的
+    `drawing.entities()` 收集实际 `LayerId` 集合后按行投影；不由 `visible`/`off`/`frozen` 推断。
+    模型、图纸空间与块定义实体都计入（与既有 `STATUS status.layer_usage` 同源事实，不新增第二套
+    统计口径）。
+  - `crates/cad-desktop-shell/tests/layer_commands.rs` 的序列化契约加入 `used` 字段；
+    `tests_layers/fresh_session.rs` 断言 Demo 图形的 `WALLS` 行 `used=true`（实际承载房间轮廓实体）。
+- **前端模型与过滤器**：
+  - `LayerRow` 增加可选 `used?: boolean`（旧宿主缺省 → `false`，不伪装）；`parseLayersAnswer`
+    将 `fields.used === true` 归一化为布尔；wire 注释同步。
+  - `LayerFilterKey` / `LAYER_FILTER_KEYS` 增加 `used`（紧随 `all`），
+    `matchesLayerFilter(row, 'used')` 只读取宿主投影 `row.used === true`；工具条状态过滤下拉
+    新增 `已使用的图层 / All used layers`。中英新增 `layers.filter.used`（共 **5351 keys**）。
+  - 测试：`test/layer-filter.test.ts` 更新键序并验证 `used` 只按投影选择、同时拒绝把可见但
+    未使用的层或未报告 used 的旧行算进去；`test/layers-wire.test.ts`/`test/layers.test.ts`
+    更新行归一化期望并断言 `used: true` 透传。
+- **验证（触及图层宿主投影与面板，运行对应 Rust/前端/探针）**：
+  - `cargo test -p cad-ui-core --lib layers --locked` → **27 passed / 0 failed**
+  - `cargo test -p cad-desktop-shell --test layer_commands --locked` → **12 passed / 0 failed**
+  - `cargo fmt --all -- --check` → exit 0
+  - `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` → **2840 passed / 0 failed**
+  - `npm run build` → exit 0；`cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` → exit 0
+  - `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` → 均 **19/19 checks passed**
+  - `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` → 均 **9/9 checks passed**（Xvfb + X11 XTEST，无遗留进程）
+  - `check-i18n.py`（**5351 keys**）/ `check-file-size.py`（5734 files）/ naming / architecture /
+    command-docs / tauri-capabilities / fixture-manifest / capture-full / test-autocad-ui-baseline /
+    `git diff --check` → 全部通过。
+  - 聚焦截图 `r62-layers-used-{dark,light}.png`（`scripts/capture-full.sh`，`docs/evidence/` 本地
+    不提交）：选中 `已使用的图层` 后读回选项顺序 `all, used, on, off, frozen, locked, overridden`、
+    `selectValue="used"`、宿主行 `0` `used=true`、显示行 `["0"]`、状态行
+    `已使用的图层：显示 1 个图层，共 1 个图层`。
+- 边界：`synthetic-four-lines.dwg` 夹具只有 1 个图层，过滤后的视觉计数为 1/1；多图层
+  used/unused 组合由 Rust 投影测试与纯函数测试覆盖。许可 AutoCAD 截图逐像素对比仍 **NOT RUN**
+  （仓库外无用户提供截图）；OS 探针为 Xvfb + X11 XTEST 虚拟显示；其它载体运行时 **NOT VERIFIED**。

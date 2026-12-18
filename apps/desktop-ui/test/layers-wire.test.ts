@@ -86,10 +86,12 @@ test('the attribute fields are read verbatim, never inferred', () => {
       frozen: true,
       off: false,
       plottable: false,
+      used: true,
     }),
   ]));
   assert.deepEqual(parsed.layers[0], {
     name: '0', visible: true, databaseVisible: true, overridden: false, current: false,
+    used: false,
     color: { aci: 7, rgb: '#ffffff' }, linetype: 'Continuous', lineweight: 'ByLayer',
     transparency: '0', locked: false, frozen: false, off: false, plottable: true,
   });
@@ -106,12 +108,14 @@ test('the attribute fields are read verbatim, never inferred', () => {
   assert.equal(walls.frozen, true);
   assert.equal(walls.off, false);
   assert.equal(walls.plottable, false);
+  assert.equal(walls.used, true);
 });
 
 test('a missing or malformed attribute reads as "not reported", never as a claim', () => {
   const parsed = parseLayersAnswer(answer([{ name: '0' }]));
   assert.deepEqual(parsed.layers[0], {
     name: '0', visible: false, databaseVisible: false, overridden: false, current: false,
+    used: false,
     color: { aci: null, rgb: '' }, linetype: '', lineweight: '', transparency: '',
     locked: false, frozen: false, off: false, plottable: false,
   });

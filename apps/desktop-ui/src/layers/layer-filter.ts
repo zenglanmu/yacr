@@ -9,11 +9,12 @@
 import type { LayerRow } from './layers-wire.ts';
 
 /** The state filters offered in the toolbar select. */
-export type LayerFilterKey = 'all' | 'on' | 'off' | 'frozen' | 'locked' | 'overridden';
+export type LayerFilterKey = 'all' | 'used' | 'on' | 'off' | 'frozen' | 'locked' | 'overridden';
 
 /** The filters in select order. */
 export const LAYER_FILTER_KEYS: readonly LayerFilterKey[] = Object.freeze([
   'all',
+  'used',
   'on',
   'off',
   'frozen',
@@ -30,6 +31,9 @@ export function layerFilterLabelKey(key: LayerFilterKey): string {
 export function matchesLayerFilter(row: LayerRow, filter: LayerFilterKey): boolean {
   switch (filter) {
     case 'all': return true;
+    // AutoCAD's predefined "All Used Layers": the host's usage projection, never
+    // inferred from visibility or stored flags.
+    case 'used': return row.used === true;
     case 'on': return row.off !== true && row.frozen !== true;
     case 'off': return row.off === true;
     case 'frozen': return row.frozen === true;

@@ -125,6 +125,7 @@ test('the answer is normalised row by row, dropping only unaddressable rows', ()
   assert.equal(parsed.layers[1].visible, true, 'the first occurrence wins');
   assert.deepEqual(parsed.layers[2], {
     name: 'DIMS', visible: true, databaseVisible: false, overridden: true, current: false,
+    used: false,
     color: { aci: 7, rgb: '#ffffff' }, linetype: 'Continuous', lineweight: 'ByLayer',
     transparency: '0', locked: false, frozen: false, off: false, plottable: true,
   });
@@ -138,6 +139,7 @@ test('missing or non-boolean flags read as false instead of a guessed state', ()
   // no linetype/lineweight/transparency text, every flag false.
   assert.deepEqual(parsed.layers[0], {
     name: '0', visible: false, databaseVisible: false, overridden: false, current: false,
+    used: false,
     color: { aci: null, rgb: '' }, linetype: '', lineweight: '', transparency: '',
     locked: false, frozen: false, off: false, plottable: false,
   });

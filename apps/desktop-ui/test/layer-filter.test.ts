@@ -9,6 +9,7 @@ import {
   layerFilterLabelKey,
   matchesLayerFilter,
 } from '../src/layers/layer-filter.ts';
+import { parseLayersAnswer } from '../src/layers/layers-model.ts';
 
 const zh = await readCatalog('zh-CN');
 const en = await readCatalog('en');
@@ -42,7 +43,7 @@ const ROWS = [
 ];
 
 test('each state filter selects exactly the stored state it names', () => {
-  assert.deepEqual(LAYER_FILTER_KEYS, ['all', 'on', 'off', 'frozen', 'locked', 'overridden']);
+  assert.deepEqual(LAYER_FILTER_KEYS, ['all', 'used', 'on', 'off', 'frozen', 'locked', 'overridden']);
   assert.deepEqual(filterLayersByState(ROWS, 'all').map(r => r.name), [
     '0', 'WALLS', 'OFF_LAYER', 'FROZEN_LAYER', 'LOCKED_LAYER', 'HIDDEN_BOTH',
   ]);
@@ -57,6 +58,24 @@ test('each state filter selects exactly the stored state it names', () => {
       assert.equal(matchesLayerFilter(r, filter), filterLayersByState([r], filter).length === 1, `${filter}:${r.name}`);
     }
   }
+});
+
+test('All used layers selects the host usage projection, never visibility', () => {
+  const rows = [
+    row('EMPTY_ON', { used: false }),
+    row('USED_ON', { used: true }),
+    row('USED_HIDDEN', { used: true, off: true, visible: false, databaseVisible: false }),
+    row('LEGACY', {}),
+  ];
+  assert.deepEqual(filterLayersByState(rows, 'used').map(r => r.name), ['USED_ON', 'USED_HIDDEN']);
+  const parsed = parseLayersAnswer({
+    layers: [
+      { name: 'A', used: true },
+      { name: 'B', used: false },
+      { name: 'C' },
+    ],
+  });
+  assert.deepEqual(parsed.layers.map(layer => layer.used), [true, false, false]);
 });
 
 test('filtering is non-mutating and an unknown state keeps the whole list', () => {

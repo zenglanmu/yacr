@@ -53,6 +53,7 @@ export function parseLayersAnswer(answer: unknown): LayersAnswer {
       databaseVisible: fields.databaseVisible === true,
       overridden: fields.overridden === true,
       current: fields.current === true,
+      used: fields.used === true,
       color: parseLayerColor(fields.color),
       linetype: textOf(fields.linetype),
       lineweight: textOf(fields.lineweight),

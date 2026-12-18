@@ -34,6 +34,9 @@ pub(crate) fn layers_project_the_drawing_rows_with_exactly_one_current() {
         assert!(row.database_visible);
         assert!(!row.overridden);
     }
+    // Usage is projected from the database's own entity rows: the demo's WALLS
+    // layer carries the room-outline entities, so it is reported used.
+    assert!(row(&layers, "WALLS").used, "WALLS carries demo entities");
     // Exactly one row is the active layer, and it is the session's own layer.
     let current: Vec<&str> = layers
         .layers

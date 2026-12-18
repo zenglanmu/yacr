@@ -5348,5 +5348,6 @@
   "layers.filter.invert": "Invert filter",
   "layers.filter.invert_hint": "Show the layers that do not match the current search and state filter (local view only)",
   "layers.refresh": "Refresh layer list",
-  "layers.refresh_hint": "Re-read the layer table and layer status from the drawing"
+  "layers.refresh_hint": "Re-read the layer table and layer status from the drawing",
+  "layers.filter.used": "All used layers"
 }

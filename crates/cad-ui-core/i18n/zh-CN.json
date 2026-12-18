@@ -5348,5 +5348,6 @@
   "layers.filter.invert": "反转过滤器",
   "layers.filter.invert_hint": "显示不符合当前搜索与状态过滤器的图层（仅本地视图，不改图形）",
   "layers.refresh": "刷新图层列表",
-  "layers.refresh_hint": "从图形重新读取图层表与图层状态"
+  "layers.refresh_hint": "从图形重新读取图层表与图层状态",
+  "layers.filter.used": "已使用的图层"
 }

@@ -58,6 +58,10 @@ pub struct CadLayer {
     pub overridden: bool,
     /// Whether this is the active layer new entities are created on.
     pub current: bool,
+    /// Whether any entity row in the drawing (model, paper or block space)
+    /// currently carries this layer, projected from the database itself for
+    /// AutoCAD's "All Used Layers" filter. Never inferred from `visible` or off.
+    pub used: bool,
     /// The layer's stored colour: the ACI identity (when the source had one) plus
     /// the resolved sRGB value.
     ///
@@ -214,7 +218,13 @@ impl CadSession {
             return Ok(CadLayers::empty());
         }
         let rows = self.layer_rows()?;
-        let active_layer = self.core.controller.borrow().session.active_layer;
+        let controller = self.core.controller.borrow();
+        let active_layer = controller.session.active_layer;
+        let used_layers: std::collections::BTreeSet<LayerId> = controller
+            .drawing()
+            .map(|drawing| drawing.entities().map(|entity| entity.layer).collect())
+            .unwrap_or_default();
+        drop(controller);
         let active = rows
             .iter()
             .find(|row| row.id == active_layer)
@@ -230,6 +240,7 @@ impl CadSession {
                     database_visible: row.database_visible,
                     overridden: row.override_visible.is_some(),
                     current: row.id == active_layer,
+                    used: used_layers.contains(&row.id),
                     // The stored attributes, projected with the write grammar's
                     // own canonical forms (one grammar for read and write, so a
                     // value a row shows can be sent back unchanged).

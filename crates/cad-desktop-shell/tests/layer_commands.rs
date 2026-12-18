@@ -74,6 +74,7 @@ fn cad_layers_serializes_the_mirrored_snapshot_in_camel_case() {
                     database_visible: true,
                     overridden: false,
                     current: true,
+                    used: true,
                     color: CadLayerColor {
                         aci: Some(7),
                         rgb: "#ffffff".into(),
@@ -92,6 +93,7 @@ fn cad_layers_serializes_the_mirrored_snapshot_in_camel_case() {
                     database_visible: true,
                     overridden: true,
                     current: false,
+                    used: false,
                     color: CadLayerColor {
                         aci: None,
                         rgb: "#ff7f00".into(),
@@ -122,6 +124,7 @@ fn cad_layers_serializes_the_mirrored_snapshot_in_camel_case() {
                     "databaseVisible": true,
                     "overridden": false,
                     "current": true,
+                    "used": true,
                     "color": {"aci": 7, "rgb": "#ffffff"},
                     "linetype": "Continuous",
                     "lineweight": "ByLayer",
@@ -137,6 +140,7 @@ fn cad_layers_serializes_the_mirrored_snapshot_in_camel_case() {
                     "databaseVisible": true,
                     "overridden": true,
                     "current": false,
+                    "used": false,
                     "color": {"aci": null, "rgb": "#ff7f00"},
                     "linetype": "DASHED",
                     "lineweight": "35",

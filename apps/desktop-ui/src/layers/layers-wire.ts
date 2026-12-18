@@ -3,7 +3,7 @@
 // Wire shape (Rust side, frozen):
 //
 //   cad_layers                -> { layers: [{ name, visible, databaseVisible,
-//                                          overridden, current,
+//                                          overridden, current, used,
 //                                          color: { aci: number|null,
 //                                                   rgb: "#rrggbb" },
 //                                          linetype, lineweight, transparency,
@@ -71,6 +71,8 @@ export interface LayerRow {
   readonly overridden: boolean;
   /** Whether this is the layer new entities are drawn on. */
   readonly current: boolean;
+  /** Whether any entity row in the drawing currently carries this layer. */
+  readonly used?: boolean;
   /** The stored colour (an edit input; it does **not** recolour entities). */
   readonly color: LayerColor;
   /** The stored linetype **name** (`''` when the host reported none). */
