@@ -25,9 +25,19 @@
 //    yet — each of those facts is a catalog key (`layers.<flag>.hint`) this module
 //    points at, so the palette shows it as the chip's hint.
 //
-// What is deliberately **not** here: pickers for the linetype, the lineweight or
-// the transparency. The wire carries no linetype table to choose from, so those
-// three are read-only, verbatim projections (see [`layerAttributes`]).
+// The linetype, lineweight and transparency cells are editable through modal
+// dialogs. Their option lists come from `cad_status.currentProperties`; this
+// module owns the pure conversion/filter/validation the dialogs share, so the
+// layer grammar (`crates/cad-app/src/layer_property.rs`) is not guessed at the
+// markup layer:
+//
+//  * linetype options drop the `ByLayer`/`ByBlock` symbols (a layer has no
+//    layer above it) and keep the drawing's own table names verbatim;
+//  * lineweight options are millimetre strings in the session grammar, while a
+//    layer stores 1/100 mm integers (`ByLayer`, `Default` or `0..=211`); the
+//    conversion and its inverse live here, and `ByBlock` is dropped;
+//  * transparency is a percent-transparent integer; the official dialog limits
+//    the input to `0..=90` even though the layer table accepts `0..=100`.
 import { layerTone } from './layers.ts';
 import type { LayerRow } from './layers.ts';
 
@@ -257,4 +267,178 @@ export function colorPayload(value: unknown): string {
     return Number.isSafeInteger(index) && index >= 1 && index <= 255 ? `aci:${index}` : '';
   }
   return HEX_COLOR.test(raw) ? `#${raw.slice(1).toUpperCase()}` : '';
+}
+
+/** The three stored attributes whose row cells open a modal editor. */
+export type LayerAttributeEditorKey = 'linetype' | 'lineweight' | 'transparency';
+
+/**
+ * The linetype names a layer row may write, derived from the host's
+ * `linetypeOptions` list.
+ *
+ * The host list carries the two session symbols (`ByLayer`, `ByBlock`) ahead of
+ * the drawing's linetype table names. The layer grammar refuses both symbols
+ * (a layer is the end of the inheritance chain), so they are dropped here; the
+ * remaining table names are kept with the host's exact spelling, duplicates
+ * removed and blank entries ignored. Nothing is invented when the list is
+ * absent: an empty list is the honest answer for an older host.
+ */
+export function layerLinetypeOptions(options: readonly string[] | null | undefined): string[] {
+  if (!Array.isArray(options)) return [];
+  const seen = new Set<string>();
+  const names: string[] = [];
+  for (const option of options) {
+    if (typeof option !== 'string') continue;
+    if (option.trim() === '') continue;
+    const lower = option.toLowerCase();
+    if (lower === 'bylayer' || lower === 'byblock') continue;
+    if (seen.has(option)) continue;
+    seen.add(option);
+    names.push(option);
+  }
+  return names;
+}
+
+/** The highest layer lineweight the host grammar accepts (1/100 mm). */
+export const LAYER_LINEWEIGHT_MAX_HUNDREDTHS = 211;
+
+/**
+ * Convert a millimetre lineweight string (the session/CELWEIGHT grammar the
+ * host's `lineweightOptions` list carries, e.g. `0.35`) to the layer grammar's
+ * 1/100 mm integer (`35`).
+ *
+ * Only exact `~digits[.digits]` millimetre strings whose conversion lands on a
+ * whole hundredth within `0..=211` convert; signs, exponents, symbols, NaN and
+ * out-of-range values answer `null`, so an option the layer grammar would
+ * refuse is never offered.
+ */
+export function lineweightHundredthsFromMm(mm: string): number | null {
+  const text = mm.trim();
+  if (!/^\d+(?:\.\d+)?$/.test(text)) return null;
+  const parsed = Number(text);
+  if (!Number.isFinite(parsed)) return null;
+  const scaled = parsed * 100;
+  const hundredths = Math.round(scaled);
+  if (Math.abs(scaled - hundredths) > 1e-6) return null;
+  if (hundredths < 0 || hundredths > LAYER_LINEWEIGHT_MAX_HUNDREDTHS) return null;
+  return hundredths;
+}
+
+/** Format a 1/100 mm integer as the dialog's millimetre label (`0.35 mm`). */
+export function lineweightMmFromHundredths(hundredths: number): string | null {
+  if (!Number.isSafeInteger(hundredths)) return null;
+  if (hundredths < 0 || hundredths > LAYER_LINEWEIGHT_MAX_HUNDREDTHS) return null;
+  return `${(hundredths / 100).toFixed(2)} mm`;
+}
+
+/** One layer-grammar lineweight option the dialog can offer. */
+export interface LayerLineweightOption {
+  /** The value sent to `cad_set_layer_property` (`ByLayer`, `Default`, or 1/100 mm). */
+  readonly value: string;
+  /** The dialog label: the symbol verbatim, or `0.35 mm`. */
+  readonly label: string;
+  /** The 1/100 mm integer for a numeric row, `null` for a symbol. */
+  readonly hundredths: number | null;
+}
+
+/**
+ * The lineweight options a layer row may write, converted from the host's
+ * `lineweightOptions` list.
+ *
+ * The host list is the session grammar (`ByLayer`, `ByBlock`, `Default`, then
+ * millimetre strings). The layer grammar accepts `ByLayer`, `Default` and the
+ * 1/100 mm integer `0..=211` and refuses `ByBlock`; every surviving option is
+ * converted to that grammar and deduplicated, preserving the host order.
+ */
+export function layerLineweightOptions(
+  options: readonly string[] | null | undefined,
+): LayerLineweightOption[] {
+  if (!Array.isArray(options)) return [];
+  const seen = new Set<string>();
+  const entries: LayerLineweightOption[] = [];
+  for (const option of options) {
+    if (typeof option !== 'string') continue;
+    const text = option.trim();
+    if (text === '') continue;
+    const lower = text.toLowerCase();
+    let entry: LayerLineweightOption | null = null;
+    if (lower === 'bylayer') {
+      entry = { value: 'ByLayer', label: 'ByLayer', hundredths: null };
+    } else if (lower === 'default') {
+      entry = { value: 'Default', label: 'Default', hundredths: null };
+    } else {
+      const hundredths = lineweightHundredthsFromMm(text);
+      if (hundredths !== null) {
+        entry = {
+          value: String(hundredths),
+          label: lineweightMmFromHundredths(hundredths) ?? text,
+          hundredths,
+        };
+      }
+    }
+    if (entry === null || seen.has(entry.value)) continue;
+    seen.add(entry.value);
+    entries.push(entry);
+  }
+  return entries;
+}
+
+/**
+ * Display text for a stored layer lineweight (the row's verbatim grammar
+ * value, e.g. `35` -> `0.35 mm`); an empty field answers `''`.
+ *
+ * Non-numeric values are returned verbatim (never converted): a stored
+ * `ByLayer`/`Default` reads as itself, and a corrupt integer outside `0..=211`
+ * stays visible instead of being clamped into a plausible weight.
+ */
+export function lineweightDisplayLabel(value: unknown): string {
+  const text = typeof value === 'string' ? value : '';
+  if (text === '') return '';
+  const lower = text.toLowerCase();
+  if (lower === 'bylayer') return 'ByLayer';
+  if (lower === 'default') return 'Default';
+  if (/^\d+$/.test(text)) {
+    const hundredths = Number(text);
+    const formatted = lineweightMmFromHundredths(hundredths);
+    if (formatted !== null) return formatted;
+  }
+  return text;
+}
+
+/** The official Layer Transparency dialog's lowest accepted percent. */
+export const TRANSPARENCY_DIALOG_MIN = 0;
+/**
+ * The official Layer Transparency dialog's highest accepted percent.
+ *
+ * The layer table grammar accepts `0..=100`, but the 2024 dialog documents
+ * `0–90`; the dialog enforces that narrower range and this build notes the
+ * difference instead of writing a value the dialog never offered.
+ */
+export const TRANSPARENCY_DIALOG_MAX = 90;
+
+/**
+ * The catalog key explaining why a typed transparency can't be written, or
+ * `null` when it can: a trimmed whole number in `0..=90`.
+ */
+export function transparencyErrorKey(value: unknown): string | null {
+  const text = typeof value === 'string' ? value.trim() : '';
+  if (text === '') return 'layers.transparency_dialog.error_empty';
+  if (!/^\d+$/.test(text)) return 'layers.transparency_dialog.error_integer';
+  const percent = Number(text);
+  if (!Number.isSafeInteger(percent)
+    || percent < TRANSPARENCY_DIALOG_MIN || percent > TRANSPARENCY_DIALOG_MAX) {
+    return 'layers.transparency_dialog.error_range';
+  }
+  return null;
+}
+
+/**
+ * The canonical `transparency` value for a typed percentage, or `null` when
+ * the input is invalid. Valid input is returned as the decimal integer string
+ * the layer grammar takes (`"05"` and `"5"` are both `"5"`).
+ */
+export function transparencyPayload(value: unknown): string | null {
+  if (transparencyErrorKey(value) !== null) return null;
+  const text = typeof value === 'string' ? value.trim() : '';
+  return String(Number(text));
 }

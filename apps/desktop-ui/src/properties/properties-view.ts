@@ -20,13 +20,37 @@ import { propertyGroupLabel, propertyRowLabel } from './property-labels.ts';
 import type { CadSelection, PropertyRowKind, SelectionPropertyRow } from '../cad/selection-wire.ts';
 import type { Translator } from '../i18n.ts';
 
-/** Stable section order, matching the backend's row order within each group. */
+/**
+ * Stable section order, matching the backend's row order within each group.
+ *
+ * AutoCAD 2024 has no separate Display section on a selected object: the
+ * display attributes (`color`, `linetype`, `lineweight`, `transparency`) live
+ * in `General`, which is the host's `entity` group. `display` rows are folded
+ * into `entity` by [`groupPropertyRows`], so the section order is General
+ * (`entity`) → Geometry → Text → Parameters, with the BIM extension appended
+ * after Parameters exactly as before.
+ */
 export const PROPERTY_GROUP_ORDER: readonly string[] = Object.freeze([
   'entity',
   'geometry',
   'text',
-  'display',
   'param',
+]);
+
+/**
+ * AutoCAD 2024's selected-object General row order (the properties screenshot:
+ * Color, Layer, Linetype, Linetype scale, Plot style, Lineweight, Transparency,
+ * Hyperlink, Thickness). Plot style, Hyperlink and Thickness are not modelled
+ * by this build, so the rows the host does send are ordered by the subset below
+ * and every other host row keeps its relative order after them.
+ */
+export const GENERAL_ROW_ORDER: readonly string[] = Object.freeze([
+  'color',
+  'layer',
+  'linetype',
+  'linetype_scale',
+  'lineweight',
+  'transparency',
 ]);
 
 /** The numeric bounds a key's field shows (the client mirror only rejects). */
@@ -91,6 +115,13 @@ export interface PropertiesView {
    */
   readonly contextLabel: string | null;
   readonly sections: PropertySection[];
+  /**
+   * The visible note listing the official selected-object properties this build
+   * does not model (General's Plot style/Hyperlink/Thickness and 3D
+   * Visualization's Material). `null` for the empty state; the rows are never
+   * faked as placeholders.
+   */
+  readonly unmodelledNote: string | null;
 }
 
 /** The editor a row can offer, from `editable` + `kind` + delivered options. */
@@ -112,17 +143,42 @@ export function propertyEditor(row: SelectionPropertyRow | null | undefined): Pr
   }
 }
 
+/** The section a wire group renders under: `display` folds into General (`entity`). */
+export function propertySectionGroup(group: string): string {
+  return group === 'display' ? 'entity' : group;
+}
+
+/**
+ * Order a General section's rows: the AutoCAD 2024 General relative order for
+ * the keys this build models, then every remaining host row in its original
+ * relative order. The sort is stable (original index breaks ties).
+ */
+function orderGeneralRows(rows: SelectionPropertyRow[]): SelectionPropertyRow[] {
+  const rank = (key: string): number => {
+    const index = GENERAL_ROW_ORDER.indexOf(key);
+    return index === -1 ? GENERAL_ROW_ORDER.length : index;
+  };
+  return rows
+    .map((row, index) => ({ row, index }))
+    .sort((left, right) => rank(left.row.key) - rank(right.row.key) || left.index - right.index)
+    .map(entry => entry.row);
+}
+
 /**
  * Group rows by their backend `group`, keeping the backend's row order inside a
  * section. Known groups follow [`PROPERTY_GROUP_ORDER`]; a group the catalog does
  * not know is appended in first-seen order rather than dropped or merged.
+ *
+ * The backend's `display` group is not its own section: its rows join the
+ * `entity` (General) bucket and are ordered by [`GENERAL_ROW_ORDER`], exactly
+ * like the 2024 properties palette.
  */
 export function groupPropertyRows(
   rows: readonly SelectionPropertyRow[] | null | undefined,
 ): PropertyGroupRows[] {
   const grouped = new Map<string, SelectionPropertyRow[]>();
   for (const row of rows ?? []) {
-    const group = row.group;
+    const group = propertySectionGroup(row.group);
     const bucket = grouped.get(group);
     if (bucket) bucket.push(row);
     else grouped.set(group, [row]);
@@ -133,7 +189,12 @@ export function groupPropertyRows(
   }
   return order
     .filter(group => grouped.has(group))
-    .map(group => ({ group, rows: grouped.get(group) ?? [] }));
+    .map(group => ({
+      group,
+      rows: group === 'entity'
+        ? orderGeneralRows(grouped.get(group) ?? [])
+        : grouped.get(group) ?? [],
+    }));
 }
 
 /** One localized row view: labels, display value, editor and range. */
@@ -154,7 +215,7 @@ export function propertyRowView(
   const mixedText = mixed ? t('properties.mixed', { keys: label }) : null;
   return {
     key: row.key,
-    group: row.group,
+    group: propertySectionGroup(row.group),
     label,
     kind: row.kind,
     editable: row.editable === true,
@@ -207,6 +268,7 @@ export function propertiesView(
       mixedHelp: null,
       contextLabel: null,
       sections: [],
+      unmodelledNote: null,
     };
   }
   const multiple = selection.count > 1;
@@ -226,5 +288,6 @@ export function propertiesView(
     mixedHelp,
     contextLabel: multiple ? countLabel : singleContextLabel(selection.rows, t),
     sections,
+    unmodelledNote: t('properties.selected.unmodelled_note'),
   };
 }

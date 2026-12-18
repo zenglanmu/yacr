@@ -7,6 +7,9 @@
 // its command or function key. The store lives for the session, like workspace
 // presets, and is exposed as a tiny external store so StatusBar reads one source.
 import type { ContextMenuModel, ContextMenuItem } from '../commands/context-menu.ts';
+import type { CadStatus } from '../cad/cad-status.ts';
+import { activeSpaceOf, layoutTabsOf } from '../cad/cad-status.ts';
+import type { Translator } from '../i18n.ts';
 
 export type StatusBarItemId =
   | 'coordinates'
@@ -208,4 +211,25 @@ export function statusBarCustomizeMenu(
       },
     ],
   };
+}
+
+/**
+ * The read-only drawing-space chip's label: `Model` in model space, or the
+ * active paper layout's own name from `cad_status.layouts`.
+ *
+ * The chip is a projection, never a switch. A paper space whose layout row the
+ * host has not described yields `null` (the bar omits the chip) instead of
+ * inventing a layout name; a layout with a blank name keeps the catalog's
+ * explicit "unnamed layout" copy.
+ */
+export function statusBarSpaceLabel(
+  status: Partial<CadStatus> | null | undefined,
+  t: Translator,
+): string | null {
+  const space = activeSpaceOf(status);
+  if (space.kind === 'model') return t('layout.tab.model');
+  const layout = layoutTabsOf(status).find(entry => entry.id === space.id);
+  if (!layout) return null;
+  const name = layout.name.trim();
+  return name.length > 0 ? name : t('layout.tab.unnamed');
 }

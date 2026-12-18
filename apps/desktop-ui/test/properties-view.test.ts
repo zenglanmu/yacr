@@ -8,12 +8,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createTranslator } from '../src/i18n.ts';
 import {
+  GENERAL_ROW_ORDER,
   PROPERTY_GROUP_ORDER,
   PROPERTY_NUMBER_RANGES,
   groupPropertyRows,
   propertiesView,
   propertyEditor,
   propertyRowView,
+  propertySectionGroup,
 } from '../src/properties/properties-view.ts';
 import {
   PROPERTY_ERRORS,
@@ -72,7 +74,7 @@ test('an absent or explicitly empty selection has no sections and no count line'
   }
 });
 
-test('sections follow the fixed entity → geometry → text → display order, not the wire order', () => {
+test('sections follow the fixed General → Geometry → Text → Parameters order, not the wire order', () => {
   const rows = [
     row({ key: 'color', group: 'display' }),
     row({ key: 'length', group: 'geometry', kind: 'text' }),
@@ -84,14 +86,75 @@ test('sections follow the fixed entity → geometry → text → display order, 
   const view = propertiesView(selection(rows), t);
   assert.deepEqual(view.sections.map(section => section.group), [...PROPERTY_GROUP_ORDER]);
   assert.deepEqual(view.sections.map(section => section.label), [
-    zh['properties.group.entity'],
+    zh['properties.group.general'],
     zh['properties.group.geometry'],
     zh['properties.group.text'],
-    zh['properties.group.display'],
     zh['properties.group.param'],
   ]);
+  // General has no Display section of its own: the display rows join it, and
+  // the official General order puts Color before the remaining host rows.
+  assert.deepEqual(view.sections[0].rows.map(item => item.key), ['color', 'id']);
   // Backend row order inside a section is preserved.
   assert.deepEqual(view.sections[2].rows.map(item => item.key), ['text', 'height']);
+});
+
+test('display rows merge into General and follow the AutoCAD 2024 General relative order', () => {
+  assert.equal(propertySectionGroup('display'), 'entity');
+  assert.equal(propertySectionGroup('geometry'), 'geometry');
+  const rows = [
+    row({ key: 'id', group: 'entity', kind: 'text', editable: false }),
+    row({ key: 'handle', group: 'entity', kind: 'text', editable: false }),
+    row({ key: 'type', group: 'entity', kind: 'text', editable: false }),
+    row({ key: 'space', group: 'entity', kind: 'enum', options: [] }),
+    row({ key: 'draw_order', group: 'entity', kind: 'number' }),
+    row({ key: 'color', group: 'display', kind: 'text' }),
+    row({ key: 'linetype', group: 'display', kind: 'enum' }),
+    row({ key: 'lineweight', group: 'display', kind: 'enum' }),
+    row({ key: 'transparency', group: 'display', kind: 'number' }),
+    row({ key: 'layer', group: 'entity', kind: 'enum' }),
+  ];
+  const view = propertiesView(selection(rows), t);
+  assert.deepEqual(view.sections.map(section => section.group), ['entity']);
+  assert.equal(view.sections[0].label, zh['properties.group.general']);
+  assert.equal(view.sections[0].rows[0].group, 'entity', 'a folded display row reports its section');
+  assert.deepEqual(view.sections[0].rows.map(item => item.key), [
+    'color', 'layer', 'linetype', 'lineweight', 'transparency',
+    'id', 'handle', 'type', 'space', 'draw_order',
+  ]);
+  assert.deepEqual([...GENERAL_ROW_ORDER], [
+    'color', 'layer', 'linetype', 'linetype_scale', 'lineweight', 'transparency',
+  ]);
+});
+
+test('a host linetype_scale row sits between Linetype and Lineweight in General', () => {
+  const rows = [
+    row({ key: 'transparency', group: 'display', kind: 'number' }),
+    row({ key: 'lineweight', group: 'display', kind: 'enum' }),
+    row({ key: 'linetype_scale', group: 'entity', kind: 'number' }),
+    row({ key: 'linetype', group: 'display', kind: 'enum' }),
+    row({ key: 'layer', group: 'entity', kind: 'enum' }),
+    row({ key: 'color', group: 'display', kind: 'text' }),
+  ];
+  const groups = groupPropertyRows(rows);
+  assert.deepEqual(groups.map(section => section.group), ['entity']);
+  assert.deepEqual(groups[0].rows.map(item => item.key), [
+    'color', 'layer', 'linetype', 'linetype_scale', 'lineweight', 'transparency',
+  ]);
+});
+
+test('the selected view states the unmodelled official rows visibly; the empty view does not', () => {
+  const selected = propertiesView(selection([row({ key: 'color', group: 'display', kind: 'text' })]), t);
+  assert.equal(selected.unmodelledNote, zh['properties.selected.unmodelled_note']);
+  for (const name of ['打印样式', '超链接', '厚度', '三维可视化', '材质']) {
+    assert.ok(selected.unmodelledNote.includes(name), `zh note names ${name}`);
+  }
+  const selectedEn = propertiesView(selection([row()]), tEn);
+  assert.equal(selectedEn.unmodelledNote, en['properties.selected.unmodelled_note']);
+  for (const name of ['Plot style', 'Hyperlink', 'Thickness', '3D Visualization', 'Material']) {
+    assert.ok(selectedEn.unmodelledNote.includes(name), `en note names ${name}`);
+  }
+  assert.equal(propertiesView(null, t).unmodelledNote, null);
+  assert.equal(propertiesView(selection([], { count: 0, empty: true }), t).unmodelledNote, null);
 });
 
 test('an unknown group is appended in first-seen order instead of dropped', () => {

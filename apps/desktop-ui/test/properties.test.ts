@@ -30,7 +30,11 @@ test('an unknown machine key is shown by its raw key, never a fabricated label',
 });
 
 test('property groups have catalog labels and unknown groups stay raw', () => {
-  assert.equal(propertyGroupLabel(t, 'entity'), zh['properties.group.entity']);
+  // The selected-object identity/display section is AutoCAD 2024's General.
+  assert.equal(propertyGroupLabel(t, 'entity'), zh['properties.group.general']);
+  assert.equal(propertyGroupLabel(tEn, 'entity'), en['properties.group.general']);
+  assert.equal(zh['properties.group.general'], '常规');
+  assert.equal(en['properties.group.general'], 'General');
   assert.equal(propertyGroupLabel(t, 'geometry'), zh['properties.group.geometry']);
   assert.equal(propertyGroupLabel(t, 'text'), zh['properties.group.text']);
   assert.equal(propertyGroupLabel(t, 'display'), zh['properties.group.display']);
@@ -40,6 +44,11 @@ test('property groups have catalog labels and unknown groups stay raw', () => {
   assert.equal(propertyGroupLabel(tEn, 'bim'), en['properties.group.bim']);
   assert.equal(propertyGroupLabel(tEn, 'param'), en['properties.group.param']);
   assert.equal(propertyGroupLabel(t, 'future_group'), 'future_group');
+});
+
+test('linetype_scale has a catalog label for the General row', () => {
+  assert.equal(propertyRowLabel(t, 'linetype_scale'), zh['properties.row.linetype_scale']);
+  assert.equal(propertyRowLabel(tEn, 'linetype_scale'), en['properties.row.linetype_scale']);
 });
 
 test('a dynamic row shows its source label verbatim instead of the machine key', () => {
@@ -340,6 +349,24 @@ test('the selection strip is a read-only status output, not a fake dropdown', as
   assert.ok(!strip.includes('chevronDown'), 'a non-interactive strip draws no dropdown chevron');
 });
 
+test('the selected palette states the unmodelled official rows below the sections', async () => {
+  const view = await readModule('properties/properties-view.ts');
+  assert.ok(view.includes("t('properties.selected.unmodelled_note')"));
+  const palette = await readModule('components/PropertiesPalette.tsx');
+  assert.ok(palette.includes('{view.unmodelledNote ? ('));
+  assert.ok(palette.includes('properties__unmodelled-note'));
+  assert.ok(palette.includes('{view.unmodelledNote}</p>'));
+  // The note sits after the selected sections (`properties__groups`), not
+  // inside the empty state's current-properties body.
+  assert.ok(palette.indexOf('properties__unmodelled-note') > palette.indexOf('className="properties__groups"'));
+  for (const catalog of [zh, en]) {
+    assert.equal(typeof catalog['properties.selected.unmodelled_note'], 'string');
+    assert.ok(catalog['properties.selected.unmodelled_note'].trim().length > 0);
+  }
+  const css = await readModule('properties-palette.css');
+  assert.match(css, /\.properties__unmodelled-note\s*\{[^}]*padding:/);
+});
+
 test('the palette styles match the chrome tokens and add no positioning of their own', async () => {
   const css = await readCss();
   const block = css.slice(css.indexOf('/* Properties palette'), css.indexOf('.start-panel'));
@@ -382,7 +409,7 @@ test('the section band is a real disclosure, not a decorative chevron', async ()
     'section bands keep AutoCAD 2024 title case instead of all-caps');
   assert.ok(propertiesPanelCss.includes('padding: 0 6px 0 8px'),
     'the band keeps the label inset while the chevron sits at the right edge');
-  for (const key of ['properties.group.entity', 'properties.group.geometry', 'properties.group.text', 'properties.group.display', 'properties.group.bim', 'properties.group.param']) {
+  for (const key of ['properties.group.general', 'properties.group.geometry', 'properties.group.text', 'properties.group.display', 'properties.group.bim', 'properties.group.param']) {
     assert.equal(en[key], en[key][0].toUpperCase() + en[key].slice(1), `${key} is title case`);
   }
   const rowsStart = source.indexOf('{open ? (');

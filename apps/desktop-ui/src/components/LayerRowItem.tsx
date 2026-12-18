@@ -7,13 +7,14 @@
 // column band). Every control calls the palette's own handler, the row's
 // name-derived marks come from `layer-attributes.ts`, and the details line is
 // `LayerDetails`.
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Icon } from '../icons.tsx';
 import { Button, IconButton } from './primitives.tsx';
 import { ColorField } from './ColorChooser.tsx';
 import { useI18n } from '../context.ts';
 import type { ComposingKeyEvent } from './key-events.ts';
 import { colorPayload, flagPayload, layerSwatch } from '../layers/layer-attributes.ts';
+import type { LayerAttributeEditorKey } from '../layers/layer-attributes.ts';
 import { rowClass } from '../layers/layer-palette.ts';
 import type { LayerForm } from '../layers/layer-palette.ts';
 import type { LayerRow } from '../layers/layers.ts';
@@ -21,6 +22,10 @@ import { deletableLayer } from '../layers/layer-labels.ts';
 import { LAYER_COLOR_SYMBOLS } from '../color/color-value.ts';
 import { LayerDetails } from './LayerDetails.tsx';
 import type { LayerColumnKey } from '../layers/layer-columns.ts';
+import { SelectLinetypeDialog } from './SelectLinetypeDialog.tsx';
+import { LineweightDialog } from './LineweightDialog.tsx';
+import { LayerTransparencyDialog } from './LayerTransparencyDialog.tsx';
+import './layer-attribute-dialogs.css';
 
 export interface LayerRowItemProps {
   readonly layer: LayerRow;
@@ -123,6 +128,40 @@ export function LayerRowItem({
   const frozenEdgeAttr = (key: LayerColumnKey) => (
     frozenColumns.length > 0 && frozenColumns[frozenColumns.length - 1] === key ? 'true' : undefined
   );
+  // The one attribute editor dialog this row has open (`null` when none). The
+  // dialog writes through `onToggleFlag` (the palette's guarded
+  // `writeProperty` → `store.setProperty` path); nothing is mirrored locally.
+  const [attributeDialog, setAttributeDialog] = useState<LayerAttributeEditorKey | null>(null);
+  const attrTriggers = useRef<Partial<Record<LayerAttributeEditorKey, HTMLButtonElement | null>>>({});
+  const restoreAttrFocus = useRef<LayerAttributeEditorKey | null>(null);
+
+  // Focus returns to the cell button that opened the dialog after the closing
+  // commit (the trigger is still mounted; busy leaves it focusable).
+  useEffect(() => {
+    if (attributeDialog !== null) return;
+    const kind = restoreAttrFocus.current;
+    if (kind === null) return;
+    restoreAttrFocus.current = null;
+    attrTriggers.current[kind]?.focus?.();
+  }, [attributeDialog]);
+
+  const openAttributeDialog = (kind: LayerAttributeEditorKey) => {
+    if (busy) return;
+    restoreAttrFocus.current = kind;
+    setAttributeDialog(kind);
+  };
+
+  const closeAttributeDialog = () => {
+    restoreAttrFocus.current = attributeDialog;
+    setAttributeDialog(null);
+  };
+
+  const commitAttribute = (key: LayerAttributeEditorKey, value: string) => {
+    if (busy) return;
+    restoreAttrFocus.current = key;
+    setAttributeDialog(null);
+    onToggleFlag(layer, key, value);
+  };
 
   // One cell per modelled column; the palette decides their order and which
   // columns are shown, so the fixed JSX order is gone while every cell keeps
@@ -319,42 +358,68 @@ export function LayerRowItem({
 
       case 'linetype':
         return (
-          /* Read-only stored attributes, verbatim from the host's projection. */
-          <span
-            className="layers__attr-cell layers__attr-cell--linetype"
+          /* The three stored attributes are real buttons that open their
+             AutoCAD-style dialog; the cell text stays the host's verbatim
+             projection, and the existing class/data attributes are kept. */
+          <button
+            type="button"
+            className="layers__attr-cell layers__attr-cell--linetype layers__attr-button"
             data-column="linetype"
             data-frozen={frozenAttr('linetype')}
             data-frozen-edge={frozenEdgeAttr('linetype')}
+            ref={node => { attrTriggers.current.linetype = node; }}
             title={layer.linetype || undefined}
+            aria-label={t('layers.attribute_dialog.edit_linetype')}
+            aria-describedby={nameId}
+            aria-haspopup="dialog"
+            aria-expanded={attributeDialog === 'linetype'}
+            aria-disabled={busy || undefined}
+            onClick={() => openAttributeDialog('linetype')}
           >
             {layer.linetype || '\u2014'}
-          </span>
+          </button>
         );
 
       case 'lineweight':
         return (
-          <span
-            className="layers__attr-cell layers__attr-cell--lineweight"
+          <button
+            type="button"
+            className="layers__attr-cell layers__attr-cell--lineweight layers__attr-button"
             data-column="lineweight"
             data-frozen={frozenAttr('lineweight')}
             data-frozen-edge={frozenEdgeAttr('lineweight')}
+            ref={node => { attrTriggers.current.lineweight = node; }}
             title={layer.lineweight || undefined}
+            aria-label={t('layers.attribute_dialog.edit_lineweight')}
+            aria-describedby={nameId}
+            aria-haspopup="dialog"
+            aria-expanded={attributeDialog === 'lineweight'}
+            aria-disabled={busy || undefined}
+            onClick={() => openAttributeDialog('lineweight')}
           >
             {layer.lineweight || '\u2014'}
-          </span>
+          </button>
         );
 
       case 'transparency':
         return (
-          <span
-            className="layers__attr-cell layers__attr-cell--transparency"
+          <button
+            type="button"
+            className="layers__attr-cell layers__attr-cell--transparency layers__attr-button"
             data-column="transparency"
             data-frozen={frozenAttr('transparency')}
             data-frozen-edge={frozenEdgeAttr('transparency')}
+            ref={node => { attrTriggers.current.transparency = node; }}
             title={layer.transparency || undefined}
+            aria-label={t('layers.attribute_dialog.edit_transparency')}
+            aria-describedby={nameId}
+            aria-haspopup="dialog"
+            aria-expanded={attributeDialog === 'transparency'}
+            aria-disabled={busy || undefined}
+            onClick={() => openAttributeDialog('transparency')}
           >
             {layer.transparency || '\u2014'}
-          </span>
+          </button>
         );
 
       default:
@@ -528,6 +593,38 @@ export function LayerRowItem({
             </Button>
           </div>
         </div>
+      ) : null}
+
+      {/* The three attribute editor dialogs, portalled to `document.body` by
+          their own components. Only the one opened from this row's cell is
+          mounted; its callback writes the key through the palette's guarded
+          property path and the store read-back stays the authority. */}
+      {attributeDialog === 'linetype' ? (
+        <SelectLinetypeDialog
+          layerName={layer.name}
+          current={layer.linetype}
+          busy={busy}
+          onCommit={value => commitAttribute('linetype', value)}
+          onClose={closeAttributeDialog}
+        />
+      ) : null}
+      {attributeDialog === 'lineweight' ? (
+        <LineweightDialog
+          layerName={layer.name}
+          current={layer.lineweight}
+          busy={busy}
+          onCommit={value => commitAttribute('lineweight', value)}
+          onClose={closeAttributeDialog}
+        />
+      ) : null}
+      {attributeDialog === 'transparency' ? (
+        <LayerTransparencyDialog
+          layerName={layer.name}
+          current={layer.transparency}
+          busy={busy}
+          onCommit={value => commitAttribute('transparency', value)}
+          onClose={closeAttributeDialog}
+        />
       ) : null}
     </li>
   );

@@ -4,10 +4,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { dispatchGrid, dispatchGridSnap, dispatchHoverPreview, dispatchObjectSnap, dispatchOrtho, draftingAcceleratorCommand, GRID_COMMAND, gridSnapToggle, gridToggle, GRID_SNAP_COMMAND, HOVER_PREVIEW_COMMAND, hoverPreviewToggle, OBJECT_SNAP_COMMAND, objectSnapToggle, ORTHO_COMMAND, orthoToggle, snapKindLabelKey } from '../src/cad/cad.ts';
+import { statusBarSpaceLabel } from '../src/chrome/statusbar-items.ts';
+import { createTranslator } from '../src/i18n.ts';
 import { readAppSource, readCatalog, readModule } from './helpers.ts';
 
 const zh = await readCatalog('zh-CN');
 const en = await readCatalog('en');
+const t = createTranslator({ 'zh-CN': zh, en }, 'zh-CN');
+const tEn = createTranslator({ 'zh-CN': zh, en }, 'en');
 
 test('hover preview renders the real status flag and never fabricates one', () => {
   assert.deepEqual(hoverPreviewToggle({ hoverPreview: true }, true), { on: true, disabled: false });
@@ -259,6 +263,76 @@ test('the status bar shows the current snap kind next to OSNAP and nothing witho
   assert.ok(source.includes('{snapKindKey ? ('));
   // The label is localized through the catalog, never a hardcoded string.
   assert.ok(source.includes('{t(snapKindKey)}'));
+});
+
+test('the drafting chips follow the AutoCAD 2024 relative order: Grid → Snap → Ortho → Object Snap', async () => {
+  const source = await readModule('components/StatusBar.tsx');
+  const start = source.indexOf('className="statusbar__group" role="group"');
+  const end = source.indexOf('className="statusbar__tool"');
+  assert.ok(start > 0 && end > start, 'the drafting group precedes the tool chip');
+  const group = source.slice(start, end);
+  const at = needle => {
+    const index = group.indexOf(needle);
+    assert.ok(index > 0, `drafting group must contain ${needle}`);
+    return index;
+  };
+  const grid = at("label={t('status.toggle.grid')}");
+  const snap = at("label={t('status.toggle.snap')}");
+  const ortho = at("label={t('status.toggle.ortho')}");
+  const osnap = at("label={t('status.toggle.osnap')}");
+  const snapKind = at('{snapKindKey ? (');
+  const hover = at("label={t('status.toggle.hover_preview')}");
+  assert.ok(grid < snap, 'Grid precedes Snap');
+  assert.ok(snap < ortho, 'Snap precedes Ortho');
+  assert.ok(ortho < osnap, 'Ortho precedes Object Snap');
+  assert.ok(osnap < snapKind, 'the snap-kind readout follows Object Snap');
+  assert.ok(snapKind < hover, 'hover preview stays the extension chip after them');
+});
+
+test('the drawing-space chip names the real active space and never invents a layout', () => {
+  const layout = { id: 2, name: 'Layout1', supported: true, reason: null, viewportCount: 1 };
+  assert.equal(statusBarSpaceLabel({ activeSpace: { kind: 'model' }, layouts: [] }, t), zh['layout.tab.model']);
+  assert.equal(statusBarSpaceLabel({ activeSpace: { kind: 'model' }, layouts: [] }, tEn), en['layout.tab.model']);
+  assert.equal(
+    statusBarSpaceLabel({ activeSpace: { kind: 'paper', id: 2 }, layouts: [layout] }, t),
+    'Layout1',
+  );
+  // A layout with a blank stored name keeps the catalog's explicit unnamed copy.
+  assert.equal(
+    statusBarSpaceLabel({ activeSpace: { kind: 'paper', id: 2 }, layouts: [{ ...layout, name: '   ' }] }, t),
+    zh['layout.tab.unnamed'],
+  );
+  // A paper space the host did not describe in `layouts` yields no chip at all.
+  assert.equal(statusBarSpaceLabel({ activeSpace: { kind: 'paper', id: 9 }, layouts: [layout] }, t), null);
+  assert.equal(statusBarSpaceLabel({ activeSpace: { kind: 'paper', id: 2 }, layouts: [] }, t), null);
+});
+
+test('the status bar renders the read-only space chip after the coordinates and before the drafting group', async () => {
+  const source = await readModule('components/StatusBar.tsx');
+  assert.ok(source.includes('statusBarSpaceLabel(shell.status, t)'));
+  assert.ok(source.includes('className="statusbar__space"'));
+  assert.ok(source.includes("aria-label={t('status.space.aria')}"));
+  assert.ok(source.includes("title={`${t('status.space.aria')}: ${spaceLabel}`}"));
+  const at = needle => {
+    const index = source.indexOf(needle);
+    assert.ok(index > 0, `StatusBar.tsx must contain ${needle}`);
+    return index;
+  };
+  const state = at('className="statusbar__state"');
+  const coords = at('className="statusbar__coords"');
+  const space = at('className="statusbar__space"');
+  const drafting = at('className="statusbar__group" role="group"');
+  assert.ok(state < coords && coords < space && space < drafting);
+  // Read-only projection: it is an output, never a button or a switch.
+  const chipStart = source.lastIndexOf('<output', space);
+  const chip = source.slice(chipStart, source.indexOf('</output>', chipStart));
+  assert.ok(!chip.includes('<button'), 'the space chip is not a button');
+  assert.ok(!chip.includes('onClick'), 'the space chip has no switch handler');
+  assert.ok(!chip.includes('chevron'));
+  for (const catalog of [zh, en]) {
+    assert.equal(typeof catalog['status.space.aria'], 'string');
+    assert.ok(catalog['status.space.aria'].trim().length > 0);
+  }
 });
 
 test('the snap-kind catalog keys exist in both locales with real copy', () => {

@@ -253,7 +253,8 @@ test('the swatch, the marks and the details line are the palette\'s own rows', a
   assert.ok(rowSource.includes('className="layers__color-text"'), 'the host spelling sits beside the swatch');
 
   // The AutoCAD-style table cells are real rows/columns, not decorative chips:
-  // status check, On (lightbulb), Freeze, Lock, Color, verbatim read-only strings
+  // status check, On (lightbulb), Freeze, Lock, Color, the three attribute
+  // editors (Linetype/Lineweight/Transparency, each a button opening its dialog)
   // and Plot. Each flag toggle sends the flipped boolean through `flagPayload`.
   assert.ok(palette.includes('className="layers__cell layers__cell--status"'));
   assert.ok(palette.includes("t('layers.current')"), 'the current layer check is named');
@@ -264,9 +265,12 @@ test('the swatch, the marks and the details line are the palette\'s own rows', a
   assert.ok(palette.includes("onToggleFlag(layer, 'plottable', flagPayload(!layer.plottable))"));
   assert.ok(palette.includes("layer.plottable ? t('layers.plottable.hint') : t('layers.no_plot.hint')"));
   assert.ok(palette.includes('aria-pressed={layer.plottable}'));
-  assert.ok(palette.includes('layers__attr-cell--linetype'));
-  assert.ok(palette.includes('layers__attr-cell--lineweight'));
-  assert.ok(palette.includes('layers__attr-cell--transparency'));
+  assert.ok(palette.includes('layers__attr-cell layers__attr-cell--linetype layers__attr-button'));
+  assert.ok(palette.includes('layers__attr-cell layers__attr-cell--lineweight layers__attr-button'));
+  assert.ok(palette.includes('layers__attr-cell layers__attr-cell--transparency layers__attr-button'));
+  assert.ok(palette.includes('<SelectLinetypeDialog'));
+  assert.ok(palette.includes('<LineweightDialog'));
+  assert.ok(palette.includes('<LayerTransparencyDialog'));
   assert.ok(palette.includes('className="layers__chip is-temp"'), 'the override mark stays on the row');
   assert.ok(palette.includes("t('layers.overridden_marker')"));
 

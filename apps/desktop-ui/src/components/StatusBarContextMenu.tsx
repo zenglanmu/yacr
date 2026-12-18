@@ -19,6 +19,8 @@ import type { StatusBarItemId } from '../chrome/statusbar-items.ts';
 
 export interface StatusBarContextMenuHandle {
   readonly onContextMenu: (event: React.MouseEvent<HTMLElement>) => void;
+  /** Open the same menu anchored at a real button's top-left corner. */
+  readonly onCustomizeClick: (event: React.MouseEvent<HTMLElement>) => void;
   readonly menu: React.ReactNode;
 }
 
@@ -31,6 +33,14 @@ export function useStatusBarContextMenu(
   const onContextMenu = (event: React.MouseEvent<HTMLElement>) => {
     event.preventDefault();
     setAnchor({ x: event.clientX, y: event.clientY });
+  };
+  // The status bar's Customization button opens the very same menu as the
+  // right-click; `placeContextMenu` flips it above/left of the button rect when
+  // the bottom-right corner is tight, so one placement rule serves both.
+  const onCustomizeClick = (event: React.MouseEvent<HTMLElement>) => {
+    event.preventDefault();
+    const rect = event.currentTarget.getBoundingClientRect();
+    setAnchor({ x: rect.left, y: rect.top });
   };
   const menu = anchor === null ? null : (
     <ContextMenu
@@ -52,5 +62,5 @@ export function useStatusBarContextMenu(
       onDismiss={() => setAnchor(null)}
     />
   );
-  return { onContextMenu, menu };
+  return { onContextMenu, onCustomizeClick, menu };
 }

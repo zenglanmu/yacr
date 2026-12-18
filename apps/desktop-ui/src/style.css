@@ -2449,6 +2449,26 @@ button, input, select { font: inherit; color: inherit; }
   white-space: nowrap;
   color: var(--text-muted);
 }
+/* The read-only drawing-space chip (AutoCAD's MODEL/layout anchor): the host's
+   active space name, right of the coordinate readout and before the drafting
+   group. It is an output, not a control: layout switching stays on the layout
+   tabs and the typed MODEL / SPACE commands. A layout name is bounded so a long
+   name ellipsizes instead of pushing the drafting chips. */
+.statusbar__space {
+  flex: 0 0 auto;
+  max-width: 24ch;
+  padding: 0 6px;
+  height: 20px; line-height: 18px;
+  border: 1px solid var(--line-soft); border-radius: 4px;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  text-align: center;
+}
+.statusbar__space[data-space='paper'] {
+  color: var(--accent-text);
+  border-color: currentColor;
+}
 /* The live 2D/3D observation chip. A fixed cell so "2D" and "3D · Perspective"
    cannot nudge the drafting chips when the user switches; the 3D state is
    accented so the mode is readable at a glance rather than inferred from the
@@ -2711,6 +2731,10 @@ button, input, select { font: inherit; color: inherit; }
    right-side utility tray keeps its width budget. */
 .statusbar__workspace-switch { width: 22px; height: 20px; padding: 0; color: var(--text-muted); }
 .statusbar__workspace-switch:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+/* Status-bar Customization entry: the rightmost icon button opening the same
+   customization menu as the right-click, sized like the workspace gear. */
+.statusbar__customize { width: 22px; height: 20px; padding: 0; color: var(--text-muted); }
+.statusbar__customize:hover:not(:disabled) { background: var(--hover); color: var(--text); }
 
 /* Floating tool-options panel -------------------------------------------- */
 /* A tool with three or more parameter rows (HATCH's ten fill settings,

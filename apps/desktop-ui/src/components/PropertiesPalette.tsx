@@ -749,6 +749,12 @@ export function PropertiesPalette({ variant = 'window', onClose }: PropertiesPal
                 );
               })}
             </div>
+            {/* The selected-object palette states the official properties this
+                build does not model as one visible note under the sections,
+                instead of drawing fabricated placeholder rows. */}
+            {view.unmodelledNote ? (
+              <p className="properties__hint properties__unmodelled-note">{view.unmodelledNote}</p>
+            ) : null}
           </>
         ) : null}
 

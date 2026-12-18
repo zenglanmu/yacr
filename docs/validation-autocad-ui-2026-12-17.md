@@ -3504,3 +3504,80 @@ OSMODE 位存储保留但不生效；默认 4133 只启用 endpoint/center/inter
 会话级 cap 32。Find and Replace：`Find where` 固定整图、`List results`、单次 `Replace`、`Help`、
 6 个 Search Options 与 6 个 Text Types 未建模（禁用+说明）；`Find`/`Replace All` 仍为 `FIND ...` /
 `FIND ... => ...` 命令语义。既有 cad-host vendor 视图测试失败为 HEAD 既有问题（未在本轮修复）。
+
+## 75. 第七十三轮（2026-12-18）：多 lane——Quick Select 对话框、图层属性单元格编辑器、Properties 选中态与状态栏对齐
+
+- **官方 2024 参考（仓库外只读）**：第 4 轮调研 `NOTES-ROUND4.md` + `r4-*.png`
+  （`r4-quick-select-dialog.png`、`r4-select-linetype-dialog.png`、`r4-lineweight-dialog.png`、
+  `r4-properties-selected-circle.png`、`r4-status-bar-default-2024.png`、`r4-status-bar-customize-menu.png`）；
+  第 5 轮调研 `NOTES-ROUND5.md`（837 行）+ 9 张 `r5-*.png`（Purge 2024 DYK 两视图、Plot/Add Page Setup、
+  Import Page Setups、Publish Page Setup、Overkill 等）与 `r5-pages/`、`r5-img/`。
+- **A. Quick Select 对话框（`QuickSelectDialog.tsx` / `quick-select.ts` / `quick-select.css`）**：
+  - 按 2024 截图重排字段：`Apply to`（真实 scope 两值：`Entire drawing` / `Current selection`）+ 选择对象
+    图标按钮（禁用+pending）→ `Object type`（宿主 `QSELECT` 的 `object_type` 恒为 None → 只读禁用显示
+    `Multiple` + 提示；Properties 中保留真实 `Object type`(TYPE) 属性）→ `Properties` 列表框（官方相对顺序的
+    6 个宿主属性 `Color, Layer, Linetype, Linetype scale, Lineweight, Transparency`；`Plot style`/
+    `Hyperlink` 为禁用占位“未建模”行；其后“本构建额外”区 `Object type, Space, Text, Block name`；
+    role=listbox/option + roving + ↑↓/Home/End）→ `Operator`（`= Equals` 等官方措辞）→ `Value`
+    （文本输入 + hint；空值/双引号/`*` 语义保留）→ `How to apply` 两个单选（`Include in new selection set` /
+    `Exclude from new selection set`）→ `Append to current selection set` 复选框 → `OK/Cancel/Help`
+    （Help 禁用+pending）。
+  - 模型由 `apply` 改为 `method: include|exclude` + `append: boolean`；命令映射：include→无后缀、
+    include+append→`APPEND`、exclude→`EXCLUDE`、scope selection 追加 `SELECTION`；宿主文法无法表达
+    EXCLUDE+APPEND → 选 Exclude 时禁用 Append 并重置并说明（测试固定）；保留 `Command line` 预览行。
+    中英新增/更新 23 键；`test/quick-select.test.ts` 6 项。
+- **B. 图层属性单元格编辑器（`LayerRowItem.tsx` + 三个新对话框 + `layer-attributes.ts`）**：
+  - Linetype / Lineweight / Transparency 三格改为真实 `<button>`（保留原 class/data-column/data-frozen 与
+    文本；aria-haspopup=dialog/aria-expanded/aria-disabled；busy 忽略；关闭后焦点归还），点击打开 portal
+    模态对话框；写入全部复用既有 `onToggleFlag` → LayersPalette `writeProperty` → `store.setProperty`
+    单飞路径，无新 IPC、无本地乐观镜像。`LayersPalette.tsx` 未改（保持 982 行）。
+  - **Select Linetype**：`linetypeOptions` 去 ByLayer/ByBlock/空/重复后的真实表名列表；列头保留官方
+    `Linetype | Appearance | Description`（后两列无宿主数据 → `—` + 说明不伪造图案/描述）；`Load...`、
+    `Help` 禁用+pending；OK 写 `linetype`。
+  - **Lineweight**：`lineweightOptions` 过滤出 layer 语法合法项（ByLayer/Default + 0.00–2.11 mm 的
+    1/100 mm 整数字符串，剔除 ByBlock）；按官方样式显示 `0.00 mm` 等并带比例样例线；`Original:`/`New:`
+    预览；OK 写 1/100 mm 整数（如 0.35 mm → `35`）。
+  - **Layer Transparency**：`Transparency Value` 0–90 输入，本地校验空/整数/范围，错误 `role=alert`，
+    OK 写 `transparency` 百分比整数；说明图层表本身接受 0–100 而本对话框按 2024 限 0–90。
+  - `layer-attribute-dialogs.css`；中英新增 29 键并更新 `layers.attributes.hint`；新增
+    `test/layer-attribute-editors.test.ts`，更新 `layer-attributes.test.ts`。
+- **C. Properties 选中态分组与状态栏对齐**：
+  - Properties：`entity` 组标签改为 `General`（en）/`常规`（zh）；`display` 组行并入 `General`；分组顺序
+    `General → Geometry → Text → Parameters`（BIM 仍按既有规则在 Parameters 后）；General 行顺序
+    `color → layer → linetype → linetype_scale → lineweight → transparency → 其余宿主行`；补
+    `linetype_scale` 目录标签；未建模行（Plot style/Hyperlink/Thickness、3D Visualization/Material）不伪造，
+    选中态下方显示可见说明 `properties.selected.unmodelled_note`（中英）。
+  - Status bar：drafting chip 顺序改为官方相对序 `Grid (F7) → Snap (F9) → Ortho (F8) → Object Snap (F3)`
+    （snapKind 读白与 hoverPreview 扩展仍在其后）；状态词+坐标之后新增只读空间 chip
+    `.statusbar__space`（`data-space=model|paper`，显示 `模型` 或活动布局名；无切换交互）；最右端新增真实
+    Customization 图标按钮 `.statusbar__customize`（复用 `statusBarCustomizeMenu` 模型与
+    `StatusBarContextMenu`；`useStatusBarContextMenu` 新增 `onCustomizeClick` 用按钮 rect 作 anchor；
+    右键行为不变；`STATUS_BAR_ITEM_IDS` 13 项不变）。中英新增 3 键。
+  - 测试：`properties-view.test.ts`、`properties.test.ts`、`statusbar.test.ts`、`statusbar-customize.test.ts`
+    更新。
+- **D. 实机读回**（`docs/evidence/autocad-ui-2026-12-17/` 本地不提交）：
+  `r5-quickselect-{dark,light}.png`、`r5-layer-editors-{dark,light}.png`、`r5-chrome-{dark,light}.png`。
+
+### 第七十三轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npm test)` | exit 0；**2799 passed / 0 failed** |
+| `cargo test -p cad-ui-core --lib --locked`（无 Rust 源码改动，仅 i18n 重新嵌入） | exit 0；**1147 passed / 0 failed / 1 ignored** |
+| `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | 均 **9/9 checks passed** |
+| 静态门禁：i18n **5777 keys** / file-size **5749+** / naming / architecture（42）/ command-docs / tauri-capabilities / fixture-manifest（50）/ capture-full / baseline / `git diff --check` | 全部通过 |
+| 聚焦读回 `r5-quickselect-{dark,light}`（`QSELECT`） | 标题 `快速选择`；标签 `应用到/对象类型/特性/运算符/值/如何应用`；scope 选项 `整个图形/当前选择`；对象类型 `multiple` 且 disabled；Properties 列表 `颜色,图层,线型,线型比例,[打印样式 未建模],线宽,透明度,[超链接 未建模],对象类型,空间,文字,块名`；运算符 8 项官方措辞；按钮 `确定`(disabled until value)/`取消`/`帮助`(disabled)；选 Color + 值 `Red` → 预览 `QSELECT COLOR = Red`、OK 可用；选 Exclude → 预览 `QSELECT COLOR = Red EXCLUDE`、Append 禁用 |
+| 聚焦读回 `r5-layer-editors-{dark,light}`（`LAYER`，行 `hatch`） | 初始 `{lineweight:13, transparency:0, linetype:Continuous}`；Lineweight 对话框标题 `线宽`、26 行（`ByLayer, Default, 0.00 mm, 0.05 mm…`），选 `0.35 mm` OK 后宿主 `lineweight=35`；Transparency 输入 `40` OK 后 `transparency=40`；Select Linetype 标题 `选择线型`、19 行，选 `DASHEDX2` OK 后 `linetype=DASHEDX2`；对话框关闭 |
+| 聚焦读回 `r5-chrome-{dark,light}`（`example01.dxf`，`SELECTALL` + `PROPERTIES`） | 状态栏 chip 顺序 `栅格,捕捉,正交,对象捕捉,悬停预览,…`；空间 chip `模型`/`data-space=model`；Customization 按钮存在且点击打开菜单 16 项；属性分组 `常规` 行序 `颜色,图层,线型,线宽,透明度,对象 ID,句柄,类型`；未建模说明 `本构建未建模、未显示：打印样式、超链接、厚度；三维可视化（材质）。` |
+
+边界：许可 AutoCAD 截图仅作结构/措辞依据（仓库外，未提交），逐像素 baseline 仍 **NOT RUN**；
+截图/探针为合成 DOM 事件或 Xvfb+X11 XTEST 虚拟显示，Wayland 原生/物理输入仍 **NOT VERIFIED**；
+Windows/macOS/Android/iOS/Web 运行时 **NOT VERIFIED**。Quick Select：Object type 独立字段/对话框内拾取
+对象/值下拉/Plot style/Hyperlink/Help 未建模；EXCLUDE+APPEND 不可表达（Exclude 时禁用 Append）；
+保留命令预览技术行。图层编辑器：Appearance/Description 显示破折号并说明（无宿主线型样例/描述）；
+`Load...`/Help 禁用；透明度对话框限 0–90（宿主 0–100，91–100 当前值显示但不可提交）；不新增 host 能力。
+Chrome：空间 chip 只读；Customization 菜单仅真实可切换项；Properties 未建模 General 行与 3D
+Visualization 不显示；Text/BIM/Parameters 为扩展分组。本轮无 Rust 源码改动（仅 i18n JSON）；cad-host
+既有 vendor 测试失败未涉及、未修复。

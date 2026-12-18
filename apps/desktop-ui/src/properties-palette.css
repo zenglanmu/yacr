@@ -180,6 +180,9 @@
   font-size: 10.5px; line-height: 1.35; overflow-wrap: anywhere;
 }
 .properties__hint { margin: 0; color: var(--text-muted); font-size: 10.5px; line-height: 1.35; }
+/* Selected state: the omission note under the sections names the 2024
+   properties this build does not model, so the absence is stated, never faked. */
+.properties__unmodelled-note { padding: 4px 8px 6px; border-top: 1px solid var(--line); }
 /* No-selection current-properties section (AutoCAD's "No selection" General
    group): the same flat two-column grid, with a real layer select and the
    session COLOR chooser, plus an explicit boundary hint for the tokens this

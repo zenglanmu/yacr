@@ -79,6 +79,7 @@ export function propertyRowLabel(t: CatalogTranslate, key: string): string {
     case 'lines': return t('properties.row.lines');
     case 'color': return t('properties.row.color');
     case 'linetype': return t('properties.row.linetype');
+    case 'linetype_scale': return t('properties.row.linetype_scale');
     case 'lineweight': return t('properties.row.lineweight');
     case 'transparency': return t('properties.row.transparency');
     // An unknown machine key is shown by its raw key, never fabricated.
@@ -94,7 +95,11 @@ export function propertyRowLabel(t: CatalogTranslate, key: string): string {
  */
 export function propertyGroupLabel(t: CatalogTranslate, group: string): string {
   switch (group) {
-    case 'entity': return t('properties.group.entity');
+    // AutoCAD 2024 names the selected-object identity/display section
+    // `General`. The host wire group key stays `entity`; the catalog's
+    // `properties.group.general` is the single General label (also used by the
+    // empty/current-properties section).
+    case 'entity': return t('properties.group.general');
     case 'geometry': return t('properties.group.geometry');
     case 'text': return t('properties.group.text');
     case 'display': return t('properties.group.display');

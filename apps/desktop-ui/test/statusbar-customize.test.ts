@@ -129,6 +129,8 @@ test('StatusBar reads the visibility store and opens the shared menu on right-cl
   assert.ok(hook.includes('if (item.command !== null) {'));
   assert.ok(hook.includes('shell.runCommand(item.command)'));
   assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(hook), false, 'no hardcoded CJK');
+  assert.ok(hook.includes('onCustomizeClick'), 'the hook exposes a button anchor');
+  assert.ok(hook.includes('return { onContextMenu, onCustomizeClick, menu }'));
 
   const component = await readModule('components/ContextMenu.tsx');
   assert.ok(component.includes('context-menu__check'));
@@ -136,6 +138,35 @@ test('StatusBar reads the visibility store and opens the shared menu on right-cl
   assert.ok(component.includes('aria-checked={item.checked === undefined ? undefined : item.checked}'));
   const css = await readCss();
   assert.match(css, /\.context-menu__check\s*\{[^}]*width:\s*12px/);
+});
+
+test('the Customization button opens the same shared menu anchored at its own rect', async () => {
+  const hook = await readModule('components/StatusBarContextMenu.tsx');
+  // The button computes its anchor from the real button rect and reuses the
+  // one `statusBarCustomizeMenu` model; no menu logic is copied.
+  assert.ok(hook.includes('event.currentTarget.getBoundingClientRect()'));
+  assert.ok(hook.includes('setAnchor({ x: rect.left, y: rect.top })'));
+  assert.ok(hook.includes('statusBarCustomizeMenu(visible, available)'));
+  assert.ok(hook.includes('if (item.id === STATUS_BAR_MENU_IDS.reset)'));
+
+  const bar = await readModule('components/StatusBar.tsx');
+  assert.ok(bar.includes('onClick={statusBarMenu.onCustomizeClick}'));
+  assert.ok(bar.includes('className="statusbar__customize"'));
+  assert.ok(bar.includes('icon="menu"'));
+  assert.ok(bar.includes("label={t('status.customize.title')}"));
+  assert.ok(bar.includes("title={t('status.customize.title')}"));
+  assert.equal(bar.split('{statusBarMenu.menu}').length - 1, 1, 'one menu instance per bar');
+  const end = bar.slice(bar.indexOf('statusbar__group--end'));
+  const tray = end.indexOf('statusbar__tray-settings');
+  const customize = end.indexOf('statusbar__customize');
+  assert.ok(tray > 0 && customize > tray, 'Customization is the rightmost entry');
+  for (const catalog of [zh, en]) {
+    assert.equal(typeof catalog['status.customize.title'], 'string');
+    assert.ok(catalog['status.customize.title'].trim().length > 0);
+  }
+  const css = await readCss();
+  assert.match(css, /\.statusbar__customize\s*\{[^}]*width:\s*22px/);
+  assert.match(css, /\.statusbar__customize:hover:not\(:disabled\)\s*\{[^}]*background:\s*var\(--hover\)/);
 });
 
 test('workspace presets capture and re-apply the status-bar item visibility', async () => {

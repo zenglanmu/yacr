@@ -28,6 +28,7 @@ import type { ToolParameterPending } from '../tools/tool-parameters.ts';
 import { toolLabelKey } from '../commands/commands.ts';
 import { palettesOffered } from '../cad/surface.ts';
 import { useStatusBarItems, useWorkspaceSnapshot } from '../chrome/use-chrome-store.ts';
+import { statusBarSpaceLabel } from '../chrome/statusbar-items.ts';
 import { workspaceName, workspacePreset } from '../chrome/workspaces.ts';
 import { OPTIONS_KEYS } from '../options/options.ts';
 import { volatileStatusStore } from '../cad/status-cadence.ts';
@@ -35,7 +36,7 @@ import { viewModeReadout } from '../cad/view-mode.ts';
 import { dispatchGrid, dispatchGridSnap, dispatchHoverPreview, dispatchObjectSnap, dispatchOrtho, gridSnapToggle, gridToggle, hoverPreviewToggle, objectSnapToggle, orthoToggle, snapKindLabelKey, toolStepPromptKey, traySettingsOn } from '../cad/cad.ts';
 import { openTraySettings } from '../chrome/surfaces.ts';
 import { currentDomain } from '../domains/store.ts';
-import { importProgressView } from '../cad/cad-status.ts';
+import { activeSpaceOf, importProgressView } from '../cad/cad-status.ts';
 import { make2dProgressView } from '../cad/make2d-progress.ts';
 import { pointCloudAttachProgressView } from '../cad/pointcloud-progress.ts';
 import { recoveryProgressView } from '../cad/recovery-progress.ts';
@@ -46,10 +47,11 @@ import { toolParameterViews } from '../tools/tool-parameters.ts';
 import { toolOptionsActive } from '../tools/tool-options.ts';
 import { reportError } from '../errors/error-report.ts';
 
-// The drafting aids this build has: GRID (display grid, F7), SNAP (grid snap,
-// F9), OSNAP (object snap, F3) and ORTHO (orthographic constraint, F8). Each is a
-// real session switch projected from `cad_status`; there is no disabled
-// placeholder left, so no local list of "unsupported" aids exists any more.
+// The drafting aids this build has, in AutoCAD 2024's status-bar relative order:
+// GRID (display grid, F7), SNAP (grid snap, F9), ORTHO (orthographic constraint,
+// F8) and OSNAP (object snap, F3). Each is a real session switch projected from
+// `cad_status`; there is no disabled placeholder left, so no local list of
+// "unsupported" aids exists any more.
 //
 // The active tool's parameter controls (see `ParameterControls.tsx`) render only
 // while the owning tool is active with a real projected value, and they own no
@@ -82,6 +84,9 @@ export function StatusBar() {
     volatileStatusStore.getView,
   );
   const viewMode = shell.documentVisible ? viewModeReadout(liveView) : null;
+  // The read-only drawing-space chip (AutoCAD's MODEL/layout anchor): the host's
+  // real `activeSpace` + `layouts` name, or nothing when that name is unknown.
+  const spaceLabel = shell.documentVisible ? statusBarSpaceLabel(shell.status, t) : null;
   const workspaceSnapshot = useWorkspaceSnapshot();
   const currentWorkspace = workspacePreset(workspaceSnapshot.currentId) ?? workspaceSnapshot.presets[0] ?? null;
   const workspaceLabel = currentWorkspace === null ? t('status.workspace') : workspaceName(currentWorkspace, t);
@@ -254,6 +259,20 @@ export function StatusBar() {
         </output>
       ) : null}
 
+      {spaceLabel !== null ? (
+        // AutoCAD's leftmost space anchor (Model / the active layout's name).
+        // It is a read-only projection: switching stays with the layout tabs and
+        // the typed MODEL / SPACE commands, so there is no button or chevron.
+        <output
+          className="statusbar__space"
+          data-space={activeSpaceOf(shell.status).kind}
+          title={`${t('status.space.aria')}: ${spaceLabel}`}
+          aria-label={t('status.space.aria')}
+        >
+          {spaceLabel}
+        </output>
+      ) : null}
+
       {make2d === null ? null : (
         <span className="statusbar__make2d" title={make2d.label}>{make2d.label}</span>
       )}
@@ -292,17 +311,6 @@ export function StatusBar() {
             />
           ) : null
         ) : null}
-        {ortho ? (
-          statusItems.ortho ? (
-            <Toggle
-              label={t('status.toggle.ortho')}
-              on={ortho.on}
-              disabled={ortho.disabled}
-              title={`${t('status.toggle.ortho')} (F8)`}
-              onClick={() => dispatchOrtho(shell.runCommand)}
-            />
-          ) : null
-        ) : null}
         {snapGrid ? (
           statusItems.snap ? (
             <Toggle
@@ -311,6 +319,17 @@ export function StatusBar() {
               disabled={snapGrid.disabled}
               title={snapGridTitle}
               onClick={() => dispatchGridSnap(shell.runCommand)}
+            />
+          ) : null
+        ) : null}
+        {ortho ? (
+          statusItems.ortho ? (
+            <Toggle
+              label={t('status.toggle.ortho')}
+              on={ortho.on}
+              disabled={ortho.disabled}
+              title={`${t('status.toggle.ortho')} (F8)`}
+              onClick={() => dispatchOrtho(shell.runCommand)}
             />
           ) : null
         ) : null}
@@ -524,6 +543,18 @@ export function StatusBar() {
           label={t('tray.title')}
           title={`${t('tray.title')} (TRAYSETTINGS)`}
           onClick={openTraySettings}
+        />
+        {/* AutoCAD's rightmost Customization entry: a real icon button opening
+            the same status-bar customization menu as the right-click. The menu
+            model and actions live in the shared hook; this only anchors it. */}
+        <IconButton
+          className="statusbar__customize"
+          icon="menu"
+          size="sm"
+          iconSize={13}
+          label={t('status.customize.title')}
+          title={t('status.customize.title')}
+          onClick={statusBarMenu.onCustomizeClick}
         />
       </div>
       {statusBarMenu.menu}
