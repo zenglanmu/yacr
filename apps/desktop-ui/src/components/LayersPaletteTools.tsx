@@ -9,8 +9,6 @@ import { Button, IconButton } from './primitives.tsx';
 import { useI18n, useShell } from '../context.ts';
 import type { ComposingKeyEvent } from './key-events.ts';
 import { nextFocusIndex } from '../layers/layers.ts';
-import { LAYER_FILTER_KEYS, layerFilterLabelKey } from '../layers/layer-filter.ts';
-import type { LayerFilterKey } from '../layers/layer-filter.ts';
 import { NEW_LAYER_HINT_ID } from '../layers/layer-palette.ts';
 import type { LayerForm } from '../layers/layer-palette.ts';
 
@@ -36,12 +34,9 @@ export interface LayersPaletteToolsProps {
   readonly onOpenStates: () => void;
   /** Re-read the host layer table and status (AutoCAD's Refresh button). */
   readonly onRefresh: () => void;
-  /** The local state filter and its setter. */
-  readonly filter: LayerFilterKey;
-  readonly onFilter: (filter: LayerFilterKey) => void;
-  /** AutoCAD's "Invert filter" checkbox (a local view toggle only). */
-  readonly invert: boolean;
-  readonly onInvert: (value: boolean) => void;
+  /** Whether the left-hand Filters pane is open (AutoCAD's collapsible filter list). */
+  readonly filtersOpen: boolean;
+  readonly onToggleFilters: () => void;
   readonly onQuery: (value: string) => void;
   readonly onClearSearch: () => void;
   readonly onFocusRow: (index: number) => void;
@@ -70,10 +65,8 @@ export function LayersPaletteTools({
   statesTriggerRef,
   onOpenStates,
   onRefresh,
-  filter,
-  onFilter,
-  invert,
-  onInvert,
+  filtersOpen,
+  onToggleFilters,
   onQuery,
   onClearSearch,
   onFocusRow,
@@ -114,6 +107,17 @@ export function LayersPaletteTools({
             named filter tree behind it. */}
         <div className="layers__toolbar">
           <div className="layers__toolbar-left">
+            <IconButton
+              icon="filter"
+              size="xs"
+              iconSize={14}
+              label={t('layers.filters.toggle')}
+              title={t('layers.filters.toggle')}
+              className="layers__filters-toggle"
+              pressed={filtersOpen}
+              onClick={onToggleFilters}
+            />
+
             {canCreate || form?.kind === 'create' ? (
               <button
                 type="button"
@@ -178,30 +182,6 @@ export function LayersPaletteTools({
               </div>
             ) : null}
           </div>
-
-          <label className="layers__filter" title={t('layers.filter.label')}>
-            <Icon name="filter" size={13} />
-            <select
-              className="layers__filter-select"
-              aria-label={t('layers.filter.label')}
-              value={filter}
-              onChange={event => onFilter(event.target.value as LayerFilterKey)}
-            >
-              {LAYER_FILTER_KEYS.map(key => (
-                <option key={key} value={key}>{t(layerFilterLabelKey(key))}</option>
-              ))}
-            </select>
-          </label>
-
-          <label className="layers__invert" title={t('layers.filter.invert_hint')}>
-            <input
-              type="checkbox"
-              className="layers__invert-box"
-              checked={invert}
-              onChange={event => onInvert(event.target.checked)}
-            />
-            <span className="layers__invert-label">{t('layers.filter.invert')}</span>
-          </label>
 
           <div className="layers__search">
             <Icon name="search" size={13} />

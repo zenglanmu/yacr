@@ -2940,3 +2940,44 @@ Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
 - 边界：列显示/隐藏为本地视图状态，不持久化、不修改图层表；未实现列宽调整/最大化/冻结列；
   许可 AutoCAD 截图逐像素对比仍 **NOT RUN**；OS 探针为 Xvfb + X11 XTEST 虚拟显示；其它载体
   运行时 **NOT VERIFIED**。
+
+## 68. 第六十六轮（2026-12-18）：图层管理器左侧 Filter List 面板与 Invert filter 归位
+
+- **官方依据**：AutoCAD 2024 Help《Layer Properties Manager》的 Filters List 区域与官方 511×294
+  截图（`GUID-8DFB9596-AD14-49C6-8D12-2BFB704073FB.png`）：左侧 “Filters” 列表（All 根节点 +
+  子过滤器）与底部 “Invert filter” 复选框；状态行使用 “All: n layers displayed...”。
+- **改动（新增 `components/LayersFilterPane.tsx`；`LayersPaletteTools.tsx` /
+  `LayersPalette.tsx` / `layers-palette.css` / i18n）**：
+  - 左侧可折叠 `aside.layers__filters`（150px，chrome-2 底 + 右分隔线）：标题 “过滤器 / Filters”，
+    树形列表复用同一组真实过滤器键 `all, used, on, off, frozen, locked, overridden`（All 根节点
+    加粗，其余子项缩进），当前项 `is-active` + `aria-pressed`；底部 “Invert filter / 反转过滤器”
+    真实 checkbox（同一 `invertFilter` 状态，local view only）。
+  - 工具栏移除原紧凑 `<select>` 与工具栏内 Invert 复选框，改为左侧真实 filter 图标 toggle
+    （`IconButton pressed={filtersOpen}`，title/aria `显示或隐藏过滤器列表`）；面板外
+    `.layers__split` 为 flex 分栏：左侧 filters（可收起）+ 右侧原 `.layers__body` 表格（窄时沿用
+    既有的横向滚动，官方截图同样有横向滚动条）。
+  - 中英新增 `layers.filters.title` / `layers.filters.toggle`，并把 `layers.filter.all` 对齐为
+    官方措辞 `All / 全部`（共 **5359 keys**）；状态行例如 `全部：显示 8 个图层，共 8 个图层`。
+  - 原有过滤/反转/搜索/排序/列可见性/Invert 功能均保留，仅改变控件位置；工具栏 no-op 的旧
+    `.layers__filter`/select CSS 保留暂未删除（不参与任何契约）。
+  - 测试：新增 `test/layers-filter-pane.test.ts`（pane 键/双语/checkbox/接线/分栏 CSS）；
+    更新 `test/layer-filter.test.ts` 的源契约从工具栏 select 改为 pane + palette 接线。
+- **验证**：
+  - `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` → **2850 passed / 0 failed**
+  - `npm run build` → exit 0；`cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` → exit 0
+  - `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` → 均 **19/19 checks passed**
+  - `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` → 均 **9/9 checks passed**（Xvfb + X11 XTEST，无遗留进程）
+  - `check-i18n.py`（**5359 keys**）/ `check-file-size.py`（5740 files）/ naming / architecture /
+    command-docs / tauri-capabilities / fixture-manifest / capture-full / test-autocad-ui-baseline /
+    `git diff --check` → 全部通过
+  - 本机 Rust 单元测试：本轮未改 Rust 源码，**NOT RUN**（仅 `cargo build` 重建嵌入前端/i18n）。
+  - 聚焦截图 `r66-filter-pane-{dark,light}.png`（`example01.dxf`，本地不提交）读回：
+    - 初始：`paneOpen=true`、`title="过滤器"`、`labels=["全部","已使用的图层","打开的图层","关闭的图层","冻结的图层","锁定的图层","临时覆盖"]`、`active=["all"]`、`invertPresent=true`、`rows=8`；
+    - 点击“已使用的图层”：状态行 `已使用的图层：显示 8 个图层，共 8 个图层`、`rows=8`；
+    - 勾选反转：状态行 `已使用的图层：显示 0 个图层，共 8 个图层`、`rows=0`；
+    - 点击工具栏 filter toggle：`paneOpen=false`、`rows=0`；再次点击恢复 `paneOpen=true`；
+    - 切回“全部”并取消反转后，画面显示左 Filters + 右图层表（带横向滚动），`active="all"`。
+- 边界：过滤树为本地视图，不新增命名过滤器/组过滤器/Filter Properties 对话框（未绘制假按钮）；
+  默认展开 150px 面板会使 640px 默认宽下的图层表出现横向滚动（官方同样如此，可收起或拉宽）；
+  许可 AutoCAD 截图逐像素对比仍 **NOT RUN**；OS 探针为 Xvfb + X11 XTEST 虚拟显示；其它载体
+  运行时 **NOT VERIFIED**。

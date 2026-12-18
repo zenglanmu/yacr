@@ -157,6 +157,59 @@
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 
+/* Split body: the collapsible Filters pane beside the layer table ---------- */
+.layers__split {
+  display: flex; flex: 1 1 auto; min-height: 0; min-width: 0;
+}
+.layers__filters {
+  flex: 0 0 150px; min-height: 0; min-width: 0;
+  display: flex; flex-direction: column; gap: 2px;
+  padding: 4px 4px 6px;
+  background: var(--chrome-2);
+  border-right: 1px solid var(--line);
+  overflow: auto;
+}
+.layers__filters-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 4px 2px;
+  color: var(--text-muted);
+  font-family: var(--font-ui); font-size: 10px; letter-spacing: .3px;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--line-soft);
+  flex: none;
+}
+.layers__filter-tree {
+  list-style: none; margin: 0; padding: 2px 0 0;
+  display: flex; flex-direction: column; gap: 1px;
+  flex: none;
+}
+.layers__filter-node { display: flex; }
+.layers__filter-item {
+  display: flex; align-items: center; width: 100%; min-height: 21px;
+  padding: 0 6px;
+  background: transparent; border: 0; border-radius: var(--radius);
+  color: var(--text-dim); text-align: left;
+  font-family: var(--font-ui); font-size: 11px; line-height: 1.25;
+  cursor: pointer;
+  transition: background var(--t-fast), color var(--t-fast);
+}
+.layers__filter-node + .layers__filter-node .layers__filter-item { padding-left: 18px; }
+.layers__filter-item:hover { background: var(--hover); color: var(--text); }
+.layers__filter-item:focus-visible {
+  outline: none; box-shadow: inset 0 0 0 1px var(--focus); color: var(--text);
+}
+.layers__filter-item.is-active { background: var(--pressed); color: var(--text); font-weight: 600; }
+.layers__filter-item--root { font-weight: 600; color: var(--text); }
+.layers__filters .layers__invert {
+  margin-top: auto; width: 100%;
+  padding: 6px 4px 0;
+  border-top: 1px solid var(--line-soft);
+  height: auto; min-height: 22px;
+  border-radius: 0;
+  color: var(--text-muted);
+}
+.layers__filters-toggle { width: 22px; height: 22px; flex: none; }
+
 /* Body + table grid ------------------------------------------------------ */
 /* The body owns no padding: the column band and rows run edge to edge. Its own
    overflow (from `.palette__body`) scrolls horizontally when the window is

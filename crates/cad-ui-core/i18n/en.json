@@ -4745,7 +4745,7 @@
   "layers.states.col_layers": "Layers",
   "layers.states.busy": "Working…",
   "layers.filter.label": "Layer filter",
-  "layers.filter.all": "All layers",
+  "layers.filter.all": "All",
   "layers.filter.on": "On layers",
   "layers.filter.off": "Off layers",
   "layers.filter.frozen": "Frozen layers",
@@ -5355,5 +5355,7 @@
   "properties.current.hint": "Current settings for new objects: the session colour token (COLOR) and the active layer are host-backed; linetype, lineweight, and transparency have no session token in this build and are not shown.",
   "ribbon.current_color": "Current color",
   "ribbon.current_color.hint": "Change the session current color (COLOR) inherited by new objects",
-  "layers.columns.reset": "Restore All Columns to Defaults"
+  "layers.columns.reset": "Restore All Columns to Defaults",
+  "layers.filters.title": "Filters",
+  "layers.filters.toggle": "Show or hide the filter list"
 }

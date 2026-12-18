@@ -4745,7 +4745,7 @@
   "layers.states.col_layers": "图层数",
   "layers.states.busy": "处理中…",
   "layers.filter.label": "图层过滤器",
-  "layers.filter.all": "全部图层",
+  "layers.filter.all": "全部",
   "layers.filter.on": "打开的图层",
   "layers.filter.off": "关闭的图层",
   "layers.filter.frozen": "冻结的图层",
@@ -5355,5 +5355,7 @@
   "properties.current.hint": "新对象的当前设置：本构建仅保存会话颜色令牌（COLOR）与当前图层；线型、线宽与透明度尚无会话令牌，因此不显示。",
   "ribbon.current_color": "当前颜色",
   "ribbon.current_color.hint": "更改新对象继承的会话当前颜色（COLOR）",
-  "layers.columns.reset": "恢复所有默认列"
+  "layers.columns.reset": "恢复所有默认列",
+  "layers.filters.title": "过滤器",
+  "layers.filters.toggle": "显示或隐藏过滤器列表"
 }

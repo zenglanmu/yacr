@@ -100,20 +100,26 @@ test('AutoCAD Invert filter complements a filtered view against the full host li
   const copy = invertLayerRows(ROWS, off);
   assert.notEqual(copy, ROWS);
   assert.deepEqual(ROWS, [...ROWS]);
-  const tools = await readModule('components/LayersPaletteTools.tsx');
-  assert.ok(tools.includes('className="layers__invert-box"'));
-  assert.ok(tools.includes("t('layers.filter.invert')"));
+  const pane = await readModule('components/LayersFilterPane.tsx');
+  assert.ok(pane.includes('className="layers__invert-box"'));
+  assert.ok(pane.includes("t('layers.filter.invert')"));
+  assert.ok(pane.includes('data-filter={key}'));
   assert.ok(typeof zh['layers.filter.invert'] === 'string' && zh['layers.filter.invert'].trim());
   assert.ok(typeof en['layers.filter.invert'] === 'string' && en['layers.filter.invert'].trim());
 });
 
-test('the toolbar select and palette pipeline wire the state filter before sorting', async () => {
+test('the filter pane and palette pipeline wire the state filter before sorting', async () => {
   const tools = await readModule('components/LayersPaletteTools.tsx');
+  const pane = await readModule('components/LayersFilterPane.tsx');
   const palette = await readModule('components/LayersPalette.tsx');
-  assert.ok(tools.includes('className="layers__filter-select"'));
-  assert.ok(tools.includes("t('layers.filter.label')"));
-  assert.ok(tools.includes('LAYER_FILTER_KEYS.map'));
-  assert.ok(tools.includes('layerFilterLabelKey(key)'));
+  assert.ok(tools.includes("t('layers.filters.toggle')"));
+  assert.ok(pane.includes("t('layers.filters.title')"));
+  assert.ok(pane.includes('LAYER_FILTER_KEYS.map'));
+  assert.ok(pane.includes('layerFilterLabelKey(key)'));
+  assert.ok(palette.includes('<LayersFilterPane'));
+  assert.ok(palette.includes('filter={stateFilter}'));
+  assert.ok(palette.includes('invert={invertFilter}'));
+  assert.ok(palette.includes('setFiltersOpen(open => !open)'));
   assert.ok(palette.includes('filterLayersByState(filteredRows, stateFilter)'));
   assert.ok(palette.includes('invertLayerRows(state.layers, stateRows)'));
   assert.ok(palette.indexOf('filterLayersByState(filteredRows, stateFilter)') < palette.indexOf('sortLayers(viewRows, sort)'));

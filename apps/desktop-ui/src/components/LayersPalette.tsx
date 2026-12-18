@@ -72,6 +72,7 @@ import { layersPaletteMessage } from '../layers/layer-palette.ts';
 import type { LayerForm } from '../layers/layer-palette.ts';
 import { layerWriteHandlers } from '../layers/layer-writes.ts';
 import { LayersPaletteTools } from './LayersPaletteTools.tsx';
+import { LayersFilterPane } from './LayersFilterPane.tsx';
 import { LayerRowItem } from './LayerRowItem.tsx';
 import { LayerStatesDialog } from './LayerStatesDialog.tsx';
 import { filterLayersByState, invertLayerRows, layerFilterLabelKey } from '../layers/layer-filter.ts';
@@ -136,6 +137,7 @@ export function LayersPalette() {
   const [statesOpen, setStatesOpen] = useState(false);
   const [stateFilter, setStateFilter] = useState<LayerFilterKey>('all');
   const [invertFilter, setInvertFilter] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(true);
   // Local column visibility (AutoCAD's column-label shortcut menu); never a
   // drawing write, and the default all-visible state leaves the CSS grid intact.
   const [columnVisibility, setColumnVisibility] = useState<LayerColumnVisibility>(DEFAULT_LAYER_COLUMN_VISIBILITY);
@@ -633,12 +635,19 @@ export function LayersPalette() {
         statesTriggerRef={statesTriggerRef}
         onOpenStates={() => setStatesOpen(true)}
         onRefresh={() => { void store.load(); }}
-        filter={stateFilter}
-        onFilter={setStateFilter}
-        invert={invertFilter}
-        onInvert={setInvertFilter}
+        filtersOpen={filtersOpen}
+        onToggleFilters={() => setFiltersOpen(open => !open)}
       />
 
+      <div className="layers__split">
+      {filtersOpen ? (
+        <LayersFilterPane
+          filter={stateFilter}
+          onFilter={setStateFilter}
+          invert={invertFilter}
+          onInvert={setInvertFilter}
+        />
+      ) : null}
       <div
         className="palette__body layers__body"
         aria-busy={firstRead ? true : undefined}
@@ -749,6 +758,7 @@ export function LayersPalette() {
             </ul>
           </>
         ) : null}
+      </div>
       </div>
       <footer className="layers__statusline" data-testid="layers-statusline">
         {t('layers.status_line', {
