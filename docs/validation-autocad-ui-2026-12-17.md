@@ -3581,3 +3581,86 @@ Windows/macOS/Android/iOS/Web 运行时 **NOT VERIFIED**。Quick Select：Object
 Chrome：空间 chip 只读；Customization 菜单仅真实可切换项；Properties 未建模 General 行与 3D
 Visualization 不显示；Text/BIM/Parameters 为扩展分组。本轮无 Rust 源码改动（仅 i18n JSON）；cad-host
 既有 vendor 测试失败未涉及、未修复。
+
+## 76. 第七十四轮（2026-12-18）：多 lane——Purge 对话框、Layer Settings 对话框、Select Color 三页签
+
+- **官方 2024 参考（仓库外只读）**：`/tmp/opencode/autocad-2024-ref/r2-purge-dialog-*.png`、`r5-purge-*.png`、
+  `r2-layer-settings-dialog.png`、`r4-select-color-*.png`、`NOTES-ROUND4.md`/`NOTES-ROUND5.md`
+  （Purge 两视图标签/顺序、Layer Settings 五组字段、Select Color 三页签内容）；第 6 轮调研在
+  `NOTES-ROUND6.md`（Options/Page Setup Manager/图层过滤器/属性顶栏/Grip 等，只读仓库外产物）。
+- **A. Purge 对话框（`PurgeDialog.tsx` + `commands/purge-dialog.ts` + `purge-dialog.css`）**：
+  - 裸 `PURGE` 通过 chrome-local selector（`localSelectorFor` → `{kind:'purge'}`）打开新
+    `chrome/surfaces.ts` 的 `purge` surface；`PURGE LAYER|BLOCK|STYLE|LINETYPE` 与 `-PURGE`、
+    `PURGEAECDATA` 不被拦截；`PURGE` 仍保留在 `ARGUMENT_COMMANDS`。无文档时对话框显示
+    `purge.no_document` 并禁用清理动作。
+  - 布局对齐 2024：标题 `Purge`；页签 `Purgeable Items` / `Find Non-Purgeable Items`；
+    `Named Items Not Used` 树按官方 15 类顺序（`Blocks, Detail view style, Dimension styles, Groups,
+    Layers, Linetypes, Materials, Mline styles, Multileader styles, Plot styles, Section view style,
+    Shapes, Table styles, Text styles, Visual styles`）+ `All items` 三态根复选框；**4 个建模类别**
+    `Blocks`/`Layers`/`Linetypes`/`Text styles` 真实可勾选（默认全选），其余 11 类禁用占位 +
+    “未建模”标记；树不展开单个候选项（无宿主读取，可见说明“按类别清理，不列单个候选项/数量”）；
+    `Preview` 占位；`Options`（`Confirm each item to be purged`、`Purge nested items`）与
+    `Purge Unnamed Objects`（`Zero-length geometry`、`Empty text objects`、`Orphaned data`）禁用+pending；
+    `Find Non-Purgeable Items` 视图树头 `Named Items In Use` 与 `Possible Reasons`/`Details`/`Select Objects`
+    为禁用占位 + pending。
+  - 真实动作：`Purge Checked Items` → 对勾选类别顺序提交 `PURGE BLOCK|LAYER|LINETYPE|STYLE`
+    （经 `shell.submitCommand`）；`Purge All` → 四条全提交（**不提交裸 PURGE**，避免重新打开对话框）；
+    提交后对话框保持打开并显示已提交说明（不宣称清理成功，结果以宿主命令/错误通道为准）；`Close`
+    关闭；`Help` 禁用+pending；busy 防重入；portal/role=dialog/aria-modal/Tab 陷阱/Escape/背景点击/
+    焦点归还。中英新增 55 个 `purge.*` 键；新 `test/purge-dialog.test.ts`（8 项）并更新受影响测试。
+- **B. Layer Settings 对话框（`LayerSettingsDialog.tsx` + `layer-settings-dialog.css`）**：
+  - `LayersPaletteTools.tsx` 在 Refresh 之后新增 Settings 齿轮按钮（`.layers__settings-trigger`，
+    aria-haspopup/aria-expanded），打开 palette-local portal 对话框（参照 LayerStatesDialog；Escape/
+    背景关闭/焦点归还）。既有工具栏按钮与顺序不变。
+  - 对话框按 2024 截图 729×593 渲染五组：`New Layer Notification`（`Evaluate new layers added to
+    drawing`、`Evaluate new xref layers only`/`Evaluate all new layers`、`Notify when new layers are
+    present`、`Open/Save/Attach/Reload xrefs/Insert/Restore layer state/Display alert for plot when new
+    layers are present`）、`Isolate Layer Settings`（`Setting for layers not isolated`：`Lock and fade`
+    `50%` / `Off`；`In paper space viewport use`：`Off`/`VP Freeze`）、`Xref Layer Settings`
+    （`Retain overrides to xref layer properties`、`Xref layer properties to reload (except overrides)`、
+    11 项复选网格 `On/Off|Color` 等、`Don't retain overrides…`、`Treat xref object properties as
+    ByLayer`）、`Override Display Settings`（`Enable layer property overrides background color` +
+    `Viewport override background color:`/`Xref override background color:` 色块 `#6AB6E2` + 下拉
+    `106,182,226`）、`Dialog Settings`（`Apply layer filter to layer toolbar`、`Indicate layers in use`）；
+    底部 `OK`（初始焦点）/`Cancel` 仅关闭、`Help` 禁用+pending。
+  - 宿主无这些设置模型 → 顶部可见 `layers.settings.pending_note`，**37 个 input/select 全部 disabled**
+    （仅以 `defaultChecked` 展示官方参考默认值），无任何 onChange 写；标签按官方截图原文（含
+    `Indicate layers in use`）。中英新增 55 个 `layers.settings.*` 键；新 `test/layer-settings-dialog.test.ts`
+    （7 项）。
+- **C. Select Color 三页签（`ColorChooser.tsx` + 新 `color/true-color.ts` + `style.css` 的 chooser 段）**：
+  - 在既有锚定 popover 内新增官方三页签 `Index Color`（默认）→ `True Color` → `Color Books`
+    （role=tablist/tab/tabpanel、tab roving、箭头/Home/End）；保留锚定测量/翻转、无 backdrop、外部点击
+    不吞事件、Escape/trigger 切换、网格 roving、符号与 `custom` 自由输入、既有 class 与调用方 API。
+  - Index 页：保留符号 + ACI 网格 + custom 输入/写入语法；新增真实读数 `Index color: N` 与
+    `Red, Green, Blue: r,g,b`（由当前 value 推导）。
+  - True Color 页：`Hue/Saturation/Luminance`（0–360/0–100/0–100）与 `Red/Green/Blue`（0–255）字段，
+    HSL↔RGB 双向同步、本地校验；色块预览 + 小写 `#rrggbb` 读数；**仅当调用方 `custom` 存在且接受
+    `#rrggbb` 时可用**（`onPick(custom(hex))`，不绕过 caller 语法）；否则该页禁用并显示说明。图层
+    行/详情（`colorPayload`）可用；Properties/Ribbon current color（无 custom）禁用说明。
+  - Color Books 页：禁用只读 `Color book` 占位 + pending 说明（无颜色簿模型，不列假颜色）。
+  - 仍为锚定 popover（非 modal，无 OK/Cancel/Help、旧/新色块对照）；中英新增/更新 24 键；
+    新 `test/color-chooser-tabs.test.ts`。
+- **D. 实机读回**（`docs/evidence/autocad-ui-2026-12-17/` 本地不提交）：
+  `r6-purge-{dark,light}.png`、`r6-layersettings-{dark,light}.png`、`r6-colorchooser-{dark,light}.png`。
+
+### 第七十四轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npm test)` | exit 0；**2829 passed / 0 failed** |
+| `cargo test -p cad-ui-core --lib`（无 Rust 源码改动，仅 i18n 重新嵌入；`cargo build` 通过） | 本轮未重跑（前轮 1147 passed/1 ignored；改动仅 i18n JSON） |
+| `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | 均 **9/9 checks passed** |
+| 静态门禁：i18n **5910 keys** / file-size **5753+** / naming / architecture（42）/ command-docs / tauri-capabilities / fixture-manifest（50）/ capture-full / baseline / `git diff --check` | 全部通过 |
+| 聚焦读回 `r6-purge-{dark,light}`（`PURGE`） | 标题 `清理`；页签 `可清理项目/查找不可清理项目`；树顺序 15 类（4 建模类 enabled 默认勾选，11 类 `unmodeled` 禁用）；组 `预览/选项/清理未命名对象` + 非可清理视图 `预览/可能的原因/详细信息`；按钮 `清理已勾选项目/全部清理/关闭` 可用、`帮助` 禁用；取消勾选 `图层` 后点 `清理已勾选项目` → 宿主 commandLog 尾部 3 条 `PURGE`（= BLOCK/LINETYPE/STYLE 三条），对话框保持打开 |
+| 聚焦读回 `r6-layersettings-{dark,light}`（`LAYER` → Settings 按钮） | 标题 `图层设置`；5 组 `新图层通知/隔离图层设置/外部参照图层设置/替代显示设置/对话框设置`；37 个 input/select **全部 disabled**；按钮 `确定/取消` 可用、`帮助` 禁用；pending 说明可见；trigger `aria-expanded=true` |
+| 聚焦读回 `r6-colorchooser-{dark,light}`（`LAYER` → hatch 颜色触发） | 页签 `索引颜色(选中)/真彩色/颜色簿`；Index 读数 `索引颜色：—`、`红、绿、蓝：0,255,0`；切到真彩色后 RGB 字段可用（`0/255/0`）；输入 `255/127/0` → 读数 `真彩色值 #ff7f00`；点应用 → 宿主 `hatch.color = {aci:null, rgb:'#ff7f00'}`；截图停在真彩色页 |
+
+边界：许可 AutoCAD 截图仅作结构/措辞依据（仓库外未提交），逐像素 baseline 仍 **NOT RUN**；
+截图/探针为合成 DOM 事件或 Xvfb+X11 XTEST 虚拟显示，Wayland 原生/物理输入仍 **NOT VERIFIED**；
+Windows/macOS/Android/iOS/Web 运行时 **NOT VERIFIED**。Purge：无逐项候选/计数/Preview/使用原因读取，
+`Options`/未命名对象/Non-Purgeable 视图未建模；按类别清理不等同逐项 Purge；提交后不读回清理结果。
+Layer Settings：宿主无这些设置模型，全部控件只读禁用（官方参考默认值占位）；无运行时写入或读取。
+Select Color：仍为锚定 popover（非 modal，无 OK/Cancel/Help、旧/新色块）；True Color 无官方色域方块/
+亮度滑条/`Color model` 下拉；仅传 `custom` 的调用方可用真彩色；Color Books 未建模。

@@ -28,6 +28,14 @@
 // path, the layers store's single-flight `setProperty`). A host refusal therefore
 // surfaces through that surface's existing error line, not through a new toast.
 //
+// The popover carries the 2024 Select Color tabs in their official order: `Index
+// Color` (the existing symbolic entries, ACI grid and optional free-form entry),
+// `True Color` (RGB fields plus the derived HSL fields and a preview, writing a
+// lowercase `#rrggbb` only through the caller's own `custom` grammar) and `Color
+// Books` (an explicitly disabled placeholder: this build has no colour-book
+// model, so no book or swatch is listed). It stays an anchored popover, not the
+// official modal dialog: no backdrop and no OK/Cancel/Help row.
+//
 // Keyboard and dismissal are the app's popover rules: `Escape` closes and hands
 // focus back to the trigger, a press outside closes, `window` blur/resize and a
 // scroll of anything but the chooser itself close it (no drifting anchor). The grid
@@ -40,6 +48,7 @@ import { useI18n } from '../context.ts';
 import { placeContextMenu } from '../commands/context-menu.ts';
 import type { MenuPlacement } from '../commands/context-menu.ts';
 import type { ComposingKeyEvent } from './key-events.ts';
+import { nextFocusIndex } from '../layers/layers.ts';
 import {
   COLOR_GRID,
   COLOR_GRID_COLUMNS,
@@ -50,9 +59,32 @@ import {
   swatchCursor,
   symbolLabelKey,
 } from '../color/color-value.ts';
+import {
+  formatRgbCsv,
+  hexToRgb,
+  hslToRgb,
+  parseHslFields,
+  parseRgbFields,
+  rgbToHex,
+  rgbToHsl,
+  supportsTrueColor,
+  trueColorPick,
+} from '../color/true-color.ts';
 
 /** Gap between the trigger and the chooser, in CSS px. */
 const CHOOSER_GAP = 4;
+
+/** The Select Color tabs, in the official 2024 order. */
+const CHOOSER_TABS = [
+  { id: 'index', labelKey: 'color.tab.index' },
+  { id: 'true', labelKey: 'color.tab.true' },
+  { id: 'books', labelKey: 'color.tab.books' },
+] as const;
+
+type ChooserTab = (typeof CHOOSER_TABS)[number]['id'];
+
+/** What a readout says when the current value names no colour/index. */
+const NO_READOUT = '—';
 
 /** The trigger's viewport rect at open time: the chooser's anchor. */
 export interface ColorAnchorRect {
@@ -106,9 +138,11 @@ export function ColorChooser({
   const { t } = useI18n();
   const rootRef = useRef<HTMLDivElement | null>(null);
   const swatchRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   // `null` until measured: the first frame is invisible, so the chooser never
   // flashes at an unclamped position.
   const [placed, setPlaced] = useState<MenuPlacement | null>(null);
+  const [tab, setTab] = useState<ChooserTab>('index');
   const selected = selectedAciIndex(value);
   // The roving cursor: one tab stop. It starts on the current colour when the value
   // is an index, else on the first swatch, so opening with the keyboard lands
@@ -119,6 +153,21 @@ export function ColorChooser({
   });
   // The free-form entry's draft: the surface's own value until the user types.
   const [draft, setDraft] = useState(value);
+  // True Color's drafts are the fields as typed, so an invalid channel can be
+  // shown and refused locally instead of being coerced into a value.
+  const [rgbFields, setRgbFields] = useState(() => {
+    const hex = colorSwatch(value).hex;
+    const rgb = hex ? hexToRgb(hex) : null;
+    return rgb
+      ? { r: String(rgb.r), g: String(rgb.g), b: String(rgb.b) }
+      : { r: '0', g: '0', b: '0' };
+  });
+  const [hslFields, setHslFields] = useState(() => {
+    const hex = colorSwatch(value).hex;
+    const rgb = (hex ? hexToRgb(hex) : null) ?? { r: 0, g: 0, b: 0 };
+    const hsl = rgbToHsl(rgb);
+    return { h: String(hsl.h), s: String(hsl.s), l: String(hsl.l) };
+  });
 
   // Measure once per open; a locale change that resizes the labels re-measures the
   // same way the shortcut menu does.
@@ -145,7 +194,7 @@ export function ColorChooser({
         viewport,
       })
       : below);
-  }, [anchorRect, symbols, custom, t]);
+  }, [anchorRect, symbols, custom, t, tab]);
 
   // Focus lands on the current swatch (the roving tab stop), not on the container:
   // the grid is the reason the chooser exists and its arrows need focus. Mount only;
@@ -232,10 +281,82 @@ export function ColorChooser({
     onPick(next);
   };
 
+  // The Index tab's readouts are derived from the current wire value, never from
+  // the swatch under the pointer: a symbolic/unparsed value shows the em dash.
+  const currentSwatch = colorSwatch(value);
+  const currentRgb = currentSwatch.hex ? hexToRgb(currentSwatch.hex) : null;
+  const rgbReadout = formatRgbCsv(currentRgb) || NO_READOUT;
+  const indexReadout = selected !== null ? String(selected) : NO_READOUT;
+
+  // True Color is only usable when the caller's own grammar accepts `#rrggbb`;
+  // both the availability probe and the final hand-off go through that check.
+  const trueColorEnabled = supportsTrueColor(custom);
+  const rgbDraft = parseRgbFields(rgbFields);
+  const trueHex = rgbDraft ? rgbToHex(rgbDraft.r, rgbDraft.g, rgbDraft.b) : null;
+  const trueColorNext = trueHex ? trueColorPick(custom, trueHex) : '';
+  const hslDraft = parseHslFields(hslFields);
+  const trueColorValid = trueColorEnabled && rgbDraft !== null && hslDraft !== null
+    && trueColorNext !== '';
+  const previewHex = trueColorEnabled && trueHex ? trueHex : '';
+
+  const onRgbChange = (channel: 'r' | 'g' | 'b', text: string) => {
+    const next = { ...rgbFields, [channel]: text };
+    setRgbFields(next);
+    const rgb = parseRgbFields(next);
+    if (rgb) {
+      const hsl = rgbToHsl(rgb);
+      setHslFields({ h: String(hsl.h), s: String(hsl.s), l: String(hsl.l) });
+    }
+  };
+
+  const onHslChange = (channel: 'h' | 's' | 'l', text: string) => {
+    const next = { ...hslFields, [channel]: text };
+    setHslFields(next);
+    const hsl = parseHslFields(next);
+    if (hsl) {
+      const rgb = hslToRgb(hsl);
+      setRgbFields({ r: String(rgb.r), g: String(rgb.g), b: String(rgb.b) });
+    }
+  };
+
+  // One committed True Color entry is one write, through the caller's grammar.
+  const applyTrueColor = () => {
+    if (!trueColorValid || !trueHex) return;
+    const next = trueColorPick(custom, trueHex);
+    if (!next) return;
+    if (next.toLowerCase() === String(value ?? '').trim().toLowerCase()) {
+      onClose({ restoreFocus: true });
+      return;
+    }
+    onPick(next);
+  };
+
+  // Tabs are one roving tab stop too: arrows move between them, Home/End jump.
+  const focusTab = (index: number) => {
+    setTab(CHOOSER_TABS[index].id);
+    tabRefs.current[index]?.focus?.({ preventScroll: true });
+  };
+
+  const onTabKeyDown = (event: ComposingKeyEvent<HTMLButtonElement>, index: number) => {
+    if (event.isComposing || event.keyCode === 229) return;
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    let next: number | null = null;
+    if (event.key === 'ArrowRight') next = nextFocusIndex(index, 1, CHOOSER_TABS.length);
+    else if (event.key === 'ArrowLeft') next = nextFocusIndex(index, -1, CHOOSER_TABS.length);
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = CHOOSER_TABS.length - 1;
+    if (next === null) return;
+    event.preventDefault();
+    event.stopPropagation();
+    focusTab(next);
+  };
+
   const symbolicId = 'color-chooser-symbolic';
   const paletteId = 'color-chooser-palette';
   const customId = 'color-chooser-custom';
   const customHintId = 'color-chooser-custom-hint';
+  const hslGroupId = 'color-chooser-hsl';
+  const rgbGroupId = 'color-chooser-rgb';
 
   return (
     <div
@@ -259,87 +380,283 @@ export function ColorChooser({
         />
       </div>
 
-      {symbols.length > 0 ? (
-        <>
-          <p className="color-chooser__label" id={symbolicId}>{t('color.symbolic')}</p>
-          <div className="color-chooser__symbols" role="group" aria-labelledby={symbolicId}>
-            {symbols.map(symbol => {
-              const key = symbolLabelKey(symbol);
-              return (
-                <button
-                  key={symbol}
-                  type="button"
-                  className="color-chooser__symbol"
-                  aria-pressed={isSelectedSymbol(value, symbol)}
-                  onClick={() => onPick(symbol)}
-                >
-                  {/* An unknown token is shown verbatim, never relabelled. */}
-                  {key ? t(key) : symbol}
-                </button>
-              );
-            })}
-          </div>
-        </>
-      ) : null}
-
-      <p className="color-chooser__label" id={paletteId}>{t('color.palette')}</p>
-      <div
-        className="color-chooser__grid"
-        role="group"
-        aria-labelledby={paletteId}
-        onKeyDown={onGridKeyDown}
-      >
-        {COLOR_GRID.map(cell => (
+      <div className="color-chooser__tabs" role="tablist" aria-label={t('color.tabs.label')}>
+        {CHOOSER_TABS.map((entry, index) => (
           <button
-            key={cell.index}
+            key={entry.id}
+            ref={node => { tabRefs.current[index] = node; }}
             type="button"
-            ref={node => { swatchRefs.current[cell.index - 1] = node; }}
-            className="color-chooser__swatch"
-            style={{ backgroundColor: cell.hex }}
-            tabIndex={cell.index - 1 === cursor ? 0 : -1}
-            aria-label={t('color.index', { index: cell.index })}
-            aria-pressed={cell.index === selected}
-            title={t('color.index', { index: cell.index })}
-            onClick={() => onPick(aciChoice(cell.index))}
-            onFocus={() => setCursor(cell.index - 1)}
-          />
+            role="tab"
+            id={`color-chooser-tab-${entry.id}`}
+            className="color-chooser__tab"
+            aria-selected={tab === entry.id}
+            aria-controls={`color-chooser-panel-${entry.id}`}
+            tabIndex={tab === entry.id ? 0 : -1}
+            onClick={() => setTab(entry.id)}
+            onKeyDown={event => onTabKeyDown(event, index)}
+          >
+            {t(entry.labelKey)}
+          </button>
         ))}
       </div>
 
-      {custom ? (
-        <form
-          className="color-chooser__custom"
-          onSubmit={event => { event.preventDefault(); applyCustom(); }}
-        >
-          <label className="color-chooser__custom-label" htmlFor={customId}>
-            {t('color.custom_label')}
-          </label>
-          <div className="color-chooser__custom-row">
+      <div
+        className="color-chooser__panel"
+        role="tabpanel"
+        id={`color-chooser-panel-${tab}`}
+        aria-labelledby={`color-chooser-tab-${tab}`}
+      >
+        {tab === 'index' ? (
+          <>
+            {symbols.length > 0 ? (
+              <>
+                <p className="color-chooser__label" id={symbolicId}>{t('color.symbolic')}</p>
+                <div className="color-chooser__symbols" role="group" aria-labelledby={symbolicId}>
+                  {symbols.map(symbol => {
+                    const key = symbolLabelKey(symbol);
+                    return (
+                      <button
+                        key={symbol}
+                        type="button"
+                        className="color-chooser__symbol"
+                        aria-pressed={isSelectedSymbol(value, symbol)}
+                        onClick={() => onPick(symbol)}
+                      >
+                        {/* An unknown token is shown verbatim, never relabelled. */}
+                        {key ? t(key) : symbol}
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            ) : null}
+
+            <p className="color-chooser__label" id={paletteId}>{t('color.palette')}</p>
+            <div
+              className="color-chooser__grid"
+              role="group"
+              aria-labelledby={paletteId}
+              onKeyDown={onGridKeyDown}
+            >
+              {COLOR_GRID.map(cell => (
+                <button
+                  key={cell.index}
+                  type="button"
+                  ref={node => { swatchRefs.current[cell.index - 1] = node; }}
+                  className="color-chooser__swatch"
+                  style={{ backgroundColor: cell.hex }}
+                  tabIndex={cell.index - 1 === cursor ? 0 : -1}
+                  aria-label={t('color.index', { index: cell.index })}
+                  aria-pressed={cell.index === selected}
+                  title={t('color.index', { index: cell.index })}
+                  onClick={() => onPick(aciChoice(cell.index))}
+                  onFocus={() => setCursor(cell.index - 1)}
+                />
+              ))}
+            </div>
+
+            <div className="color-chooser__readout" aria-live="polite">
+              <span>{t('color.aci_readout', { value: indexReadout })}</span>
+              <span>{t('color.rgb_readout', { value: rgbReadout })}</span>
+            </div>
+
+            {custom ? (
+              <form
+                className="color-chooser__custom"
+                onSubmit={event => { event.preventDefault(); applyCustom(); }}
+              >
+                <label className="color-chooser__custom-label" htmlFor={customId}>
+                  {t('color.custom_label')}
+                </label>
+                <div className="color-chooser__custom-row">
+                  <input
+                    id={customId}
+                    className="color-chooser__input"
+                    type="text"
+                    value={draft}
+                    aria-describedby={customHintId}
+                    autoComplete="off"
+                    spellCheck={false}
+                    onChange={event => setDraft(event.target.value)}
+                  />
+                  <Button
+                    type="submit"
+                    variant="ghost"
+                    size="xs"
+                    // Not a value this surface's grammar takes: nothing would be sent. It
+                    // stays focusable (a real `disabled` would drop the keyboard) and the
+                    // hint below says what the field does take.
+                    aria-disabled={normalized === '' || undefined}
+                  >
+                    {t('color.apply')}
+                  </Button>
+                </div>
+                <p className="color-chooser__hint" id={customHintId}>{t('color.custom_hint')}</p>
+              </form>
+            ) : null}
+          </>
+        ) : null}
+
+        {tab === 'true' ? (
+          <form
+            className="color-chooser__true"
+            onSubmit={event => { event.preventDefault(); applyTrueColor(); }}
+          >
+            {!trueColorEnabled ? (
+              <p className="color-chooser__hint color-chooser__unavailable" role="note">
+                {t('color.true_color.unavailable')}
+              </p>
+            ) : null}
+
+            <p className="color-chooser__label" id={hslGroupId}>{t('color.true_color.hsl_group')}</p>
+            <div className="color-chooser__channels" role="group" aria-labelledby={hslGroupId}>
+              <label className="color-chooser__channel" htmlFor="color-chooser-hue">
+                <span className="color-chooser__channel-label">{t('color.true_color.hue')}</span>
+                <input
+                  id="color-chooser-hue"
+                  className="color-chooser__input color-chooser__channel-input"
+                  type="text"
+                  inputMode="numeric"
+                  value={hslFields.h}
+                  disabled={!trueColorEnabled}
+                  aria-invalid={hslDraft === null ? true : undefined}
+                  autoComplete="off"
+                  spellCheck={false}
+                  onChange={event => onHslChange('h', event.target.value)}
+                />
+              </label>
+              <label className="color-chooser__channel" htmlFor="color-chooser-saturation">
+                <span className="color-chooser__channel-label">{t('color.true_color.saturation')}</span>
+                <input
+                  id="color-chooser-saturation"
+                  className="color-chooser__input color-chooser__channel-input"
+                  type="text"
+                  inputMode="numeric"
+                  value={hslFields.s}
+                  disabled={!trueColorEnabled}
+                  aria-invalid={hslDraft === null ? true : undefined}
+                  autoComplete="off"
+                  spellCheck={false}
+                  onChange={event => onHslChange('s', event.target.value)}
+                />
+              </label>
+              <label className="color-chooser__channel" htmlFor="color-chooser-luminance">
+                <span className="color-chooser__channel-label">{t('color.true_color.luminance')}</span>
+                <input
+                  id="color-chooser-luminance"
+                  className="color-chooser__input color-chooser__channel-input"
+                  type="text"
+                  inputMode="numeric"
+                  value={hslFields.l}
+                  disabled={!trueColorEnabled}
+                  aria-invalid={hslDraft === null ? true : undefined}
+                  autoComplete="off"
+                  spellCheck={false}
+                  onChange={event => onHslChange('l', event.target.value)}
+                />
+              </label>
+            </div>
+
+            <p className="color-chooser__label" id={rgbGroupId}>{t('color.true_color.stored')}</p>
+            <div className="color-chooser__channels" role="group" aria-labelledby={rgbGroupId}>
+              <label className="color-chooser__channel" htmlFor="color-chooser-red">
+                <span className="color-chooser__channel-label">{t('color.true_color.red')}</span>
+                <input
+                  id="color-chooser-red"
+                  className="color-chooser__input color-chooser__channel-input"
+                  type="text"
+                  inputMode="numeric"
+                  value={rgbFields.r}
+                  disabled={!trueColorEnabled}
+                  aria-invalid={rgbDraft === null ? true : undefined}
+                  autoComplete="off"
+                  spellCheck={false}
+                  onChange={event => onRgbChange('r', event.target.value)}
+                />
+              </label>
+              <label className="color-chooser__channel" htmlFor="color-chooser-green">
+                <span className="color-chooser__channel-label">{t('color.true_color.green')}</span>
+                <input
+                  id="color-chooser-green"
+                  className="color-chooser__input color-chooser__channel-input"
+                  type="text"
+                  inputMode="numeric"
+                  value={rgbFields.g}
+                  disabled={!trueColorEnabled}
+                  aria-invalid={rgbDraft === null ? true : undefined}
+                  autoComplete="off"
+                  spellCheck={false}
+                  onChange={event => onRgbChange('g', event.target.value)}
+                />
+              </label>
+              <label className="color-chooser__channel" htmlFor="color-chooser-blue">
+                <span className="color-chooser__channel-label">{t('color.true_color.blue')}</span>
+                <input
+                  id="color-chooser-blue"
+                  className="color-chooser__input color-chooser__channel-input"
+                  type="text"
+                  inputMode="numeric"
+                  value={rgbFields.b}
+                  disabled={!trueColorEnabled}
+                  aria-invalid={rgbDraft === null ? true : undefined}
+                  autoComplete="off"
+                  spellCheck={false}
+                  onChange={event => onRgbChange('b', event.target.value)}
+                />
+              </label>
+            </div>
+
+            <div className="color-chooser__true-footer">
+              <span
+                className={['color-chooser__true-preview', previewHex ? '' : 'is-empty']
+                  .filter(Boolean).join(' ')}
+                style={previewHex ? { backgroundColor: previewHex } : undefined}
+                role="img"
+                aria-label={t('color.true_color.preview')}
+              />
+              <div className="color-chooser__true-value">
+                <span className="color-chooser__channel-label">{t('color.true_color.hex')}</span>
+                <span className="color-chooser__readout-row">{trueHex ?? NO_READOUT}</span>
+              </div>
+            </div>
+
+            {rgbDraft === null || hslDraft === null ? (
+              <p className="color-chooser__hint color-chooser__error" role="alert">
+                {t('color.true_color.invalid')}
+              </p>
+            ) : (
+              <p className="color-chooser__hint">{t('color.true_color.hint')}</p>
+            )}
+
+            <div className="color-chooser__custom-row">
+              <Button
+                type="submit"
+                variant="ghost"
+                size="xs"
+                disabled={!trueColorValid}
+              >
+                {t('color.true_color.apply')}
+              </Button>
+            </div>
+          </form>
+        ) : null}
+
+        {tab === 'books' ? (
+          <div className="color-chooser__books">
+            <p className="color-chooser__label">{t('color.books.color_book')}</p>
             <input
-              id={customId}
               className="color-chooser__input"
               type="text"
-              value={draft}
-              aria-describedby={customHintId}
-              autoComplete="off"
-              spellCheck={false}
-              onChange={event => setDraft(event.target.value)}
+              value=""
+              readOnly
+              disabled
+              aria-label={t('color.books.color_book')}
+              placeholder={t('color.books.none')}
             />
-            <Button
-              type="submit"
-              variant="ghost"
-              size="xs"
-              // Not a value this surface's grammar takes: nothing would be sent. It
-              // stays focusable (a real `disabled` would drop the keyboard) and the
-              // hint below says what the field does take.
-              aria-disabled={normalized === '' || undefined}
-            >
-              {t('color.apply')}
-            </Button>
+            <p className="color-chooser__hint">{t('color.books.pending')}</p>
           </div>
-          <p className="color-chooser__hint" id={customHintId}>{t('color.custom_hint')}</p>
-        </form>
-      ) : null}
+        ) : null}
+      </div>
     </div>
   );
 }

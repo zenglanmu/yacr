@@ -3558,6 +3558,71 @@ button, input, select { font: inherit; color: inherit; }
   outline: none; border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus);
 }
 .color-chooser__hint { margin: 0; color: var(--text-muted); font-size: 10px; line-height: 1.35; }
+/* The Select Color tabs: Index Color / True Color / Color Books in the official
+   2024 order. The popover stays anchored (no backdrop, no modal button row), so
+   the tabs sit under the title and each panel fills the same body slot. */
+.color-chooser__tabs {
+  display: flex; gap: 2px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.color-chooser__tab {
+  flex: 1 1 auto; min-width: 0; padding: 4px 4px 3px;
+  background: transparent; color: var(--text-muted);
+  border: 0; border-bottom: 2px solid transparent;
+  font-family: var(--font-ui); font-size: 10.5px; white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--t-fast), border-color var(--t-fast), background var(--t-fast);
+}
+.color-chooser__tab:hover { color: var(--text); background: var(--hover); }
+.color-chooser__tab:focus-visible {
+  outline: none; color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--focus);
+}
+.color-chooser__tab[aria-selected='true'] {
+  color: var(--text); border-bottom-color: var(--accent);
+}
+.color-chooser__panel { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.color-chooser__readout {
+  display: flex; flex-direction: column; gap: 1px;
+  color: var(--text-muted); font-family: var(--font-mono); font-size: 10px;
+}
+.color-chooser__readout-row {
+  color: var(--text); font-family: var(--font-mono); font-size: 10.5px;
+}
+.color-chooser__true { display: flex; flex-direction: column; gap: 5px; }
+.color-chooser__channels {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px;
+}
+.color-chooser__channel { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.color-chooser__channel-label { color: var(--text-muted); font-size: 10px; }
+.color-chooser__channel-input { width: 100%; }
+.color-chooser__channel-input:disabled,
+.color-chooser__books .color-chooser__input:disabled {
+  color: var(--text-disabled); cursor: not-allowed; opacity: .65;
+}
+.color-chooser__channel-input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+.color-chooser__true-footer { display: flex; align-items: center; gap: 6px; }
+.color-chooser__true-preview {
+  flex: none; width: 32px; height: 24px;
+  border: 1px solid var(--line-soft); border-radius: var(--radius);
+}
+/* No valid/available draft: the preview is a neutral hatch, never a guessed colour. */
+.color-chooser__true-preview.is-empty {
+  background-color: var(--field);
+  background-image: repeating-linear-gradient(
+    45deg, var(--line-soft) 0 2px, transparent 2px 4px
+  );
+}
+.color-chooser__true-value { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.color-chooser__unavailable {
+  padding: 4px 6px; color: var(--text-muted);
+  background: var(--field); border: 1px solid var(--line-soft);
+  border-left: 2px solid var(--accent); border-radius: var(--radius);
+}
+.color-chooser__error { color: var(--danger); }
+.color-chooser__books { display: flex; flex-direction: column; gap: 4px; }
 
 /* File info + diagnostics palettes ---------------------------------------- */
 /* Two panels share one read-out rhythm. File info is the static state of the

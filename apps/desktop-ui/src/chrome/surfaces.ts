@@ -70,6 +70,8 @@ export interface ChromeSurfaceState {
   readonly draftingSettings: boolean;
   /** The Layer Walk dialog (bare `LAYWALK`). */
   readonly layerWalk: boolean;
+  /** The Purge dialog (bare `PURGE`; typed `PURGE <KIND>` stays the host's). */
+  readonly purge: boolean;
   /** The classic external-references panel (`CLASSICXREF`); non-modal. */
   readonly classicXref: boolean;
   /** The open classic insert/group/image panel, or `null`; non-modal. */
@@ -121,6 +123,7 @@ const CLOSED: ChromeSurfaceState = Object.freeze({
   tableStyle: false,
   draftingSettings: false,
   layerWalk: false,
+  purge: false,
   classicXref: false,
   classicPanel: null,
   workspaceSelector: false,
@@ -403,6 +406,17 @@ export function openLayerWalk(): void {
 export function closeLayerWalk(): void {
   if (!state.layerWalk) return;
   publish({ ...state, layerWalk: false });
+}
+
+/** Open the Purge dialog, closing other chrome floats. */
+export function openPurge(): void {
+  publish({ ...CLOSED, purge: true, quickViewRevision: state.quickViewRevision });
+}
+
+/** Close the Purge dialog; already closed is a success. */
+export function closePurge(): void {
+  if (!state.purge) return;
+  publish({ ...state, purge: false });
 }
 
 /** Close the Find and Replace Text dialog; already closed is a success. */

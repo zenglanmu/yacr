@@ -11,6 +11,7 @@ import type { ComposingKeyEvent } from './key-events.ts';
 import { nextFocusIndex } from '../layers/layers.ts';
 import { NEW_LAYER_HINT_ID } from '../layers/layer-palette.ts';
 import type { LayerForm } from '../layers/layer-palette.ts';
+import { LayerSettingsDialog } from './LayerSettingsDialog.tsx';
 
 export interface LayersPaletteToolsProps {
   /** Whether the host has answered a layer table a create could be written into. */
@@ -79,6 +80,8 @@ export function LayersPaletteTools({
 }: LayersPaletteToolsProps) {
   const { t } = useI18n();
   const shell = useShell();
+  const [settingsOpen, setSettingsOpen] = React.useState(false);
+  const settingsTriggerRef = React.useRef<HTMLButtonElement | null>(null);
   return (
     <>
       <header className="palette__head">
@@ -158,6 +161,23 @@ export function LayersPaletteTools({
               className="layers__refresh"
               disabled={busy}
               onClick={onRefresh}
+            />
+
+            {/* AutoCAD 2024's Settings gear: opens the Layer Settings dialog.
+                That dialog's controls are all disabled placeholders (the host
+                has no settings model), so the trigger only opens a read-only
+                reference dialog and never writes anything. */}
+            <IconButton
+              ref={settingsTriggerRef}
+              icon="settings"
+              size="xs"
+              iconSize={14}
+              label={t('layers.settings.button')}
+              title={t('layers.settings.button_hint')}
+              className="layers__settings-trigger"
+              aria-haspopup="dialog"
+              aria-expanded={settingsOpen}
+              onClick={() => setSettingsOpen(true)}
             />
 
             {/* Restore exists only to clear temporary overrides, so it appears
@@ -246,6 +266,15 @@ export function LayersPaletteTools({
           </div>
         ) : null}
       </div>
+
+      {settingsOpen ? (
+        <LayerSettingsDialog
+          onClose={() => {
+            setSettingsOpen(false);
+            settingsTriggerRef.current?.focus?.({ preventScroll: true });
+          }}
+        />
+      ) : null}
     </>
   );
 }
