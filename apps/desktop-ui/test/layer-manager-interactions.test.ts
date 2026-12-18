@@ -259,7 +259,8 @@ test('the header band renders buttons and the sorting helper stays local and pur
   assert.ok(palette.includes("sortCellClass('status', 'current')"), 'status sorts by current/status');
   assert.ok(palette.includes("sortButton('name', t('layers.column.name'))"));
   assert.equal(palette.includes('aria-hidden="true">\n'), false, 'the band is not hidden');
-  assert.ok(palette.includes('className="layers__columns" title={t(\'layers.sort.hint\')}'));
+  assert.ok(palette.includes('className="layers__columns"'));
+  assert.ok(palette.includes("title={t('layers.sort.hint')}"), 'the band keeps its sort hint title');
   // The helper never imports the host or the store: sorting is a local view.
   assert.equal(sort.includes("from '../host/invoke.ts'"), false);
   assert.equal(sort.includes('store.'), false);

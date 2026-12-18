@@ -2893,3 +2893,50 @@ Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
   尚无会话令牌，未绘制伪控件（已在属性面板 no-selection 分组提示中说明）。许可 AutoCAD 截图
   逐像素对比仍 **NOT RUN**；OS 探针为 Xvfb + X11 XTEST 虚拟显示；移动端 Ribbon drawer 不渲染
   桌面 gallery（与既有图层 gallery 一致）；其它载体运行时 **NOT VERIFIED**。
+
+## 67. 第六十五轮（2026-12-18）：图层管理器列标签右键菜单（Column Names / Restore Defaults）
+
+- **官方依据**：AutoCAD 2024 Help《Layer Properties Manager》的 “Column Label Shortcut Menu”
+  （`https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-Core/files/GUID-B297EBD9-D68C-47E1-87CE-1B3798496599.htm`）：
+  “Column Names — Lists all columns by name. A check mark indicates that the column is included in
+  the display. Click a column name to display or hide the column.” 与
+  “Restore All Columns to Defaults”。
+- **改动（新增 `layers/layer-columns.ts`；`LayersPalette.tsx` / `layers-palette.css` / i18n）**：
+  - 纯模型 `layer-columns.ts`：`LAYER_COLUMNS`（status/name/visibility/freeze/lock/color/
+    linetype/lineweight/transparency/plot 及其默认宽度，匹配 `.layers__body` 的 CSS
+    `--layers-grid`）、`DEFAULT_LAYER_COLUMN_VISIBILITY`、`toggleLayerColumn`（不修改输入）、
+    `layerGridTemplate`（隐藏列时去掉对应轨道，固定追加 56px actions 轨道）、
+    `layerColumnsCustomized`、`layerColumnMenu`（复用共享 `ContextMenuModel`，每列一项
+    `checked` 复选框 + 独立 reset section）。
+  - `LayersPalette.tsx`：表头容器 `onContextMenu` 打开共享 portal `ContextMenu`（坐标来自事件）；
+    `Shift+F10`/`ContextMenu` 键在排序按钮上同样打开列菜单；运行切换/重置后焦点回到首个可见
+    排序按钮；隐藏状态仅在本地 `useState`，不调用任何 host 命令；仅当偏离默认时在 `.layers__body`
+    写内联 `--layers-grid`，默认 CSS 网格逐字节不变。
+  - `layers-palette.css`：为 10 列增加 `.layers.is-hide-<key>` 规则，同时隐藏表头 `.layers__column--<key>`
+    与对应行单元格（`.layers__cell--status` / `.layers__name-cell`+`.layers__rename` /
+    `.layers__eye` / `.layers__flag--freeze|lock|plot` / `.layers__color` /
+    `.layers__attr-cell--linetype|lineweight|transparency`），行内其余单元格由 CSS Grid 自动前移对齐；
+    actions 列始终保留，行操作仍可达。
+  - 中英新增 `layers.columns.reset`（共 **5357 keys**）。
+  - 明确边界：官方菜单中的 Maximize/Optimize/Freeze column 与列宽拖拽/重排本构建尚未实现，**未**
+    绘制对应假菜单项；只实现真实可用的显示/隐藏与恢复默认。
+  - 测试：新增 `test/layer-columns.test.ts`（默认模板与 CSS 一致、隐藏单列/全部列模板、菜单
+    复选与 reset、无双语遗漏、无 host 写入、CSS 隐藏规则与组件接线）；更新
+    `test/layer-manager-interactions.test.ts` 的表头标题断言（`ref`/右键处理器导致 JSX 分行）。
+- **验证**：
+  - `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` → **2848 passed / 0 failed**
+  - `npm run build` → exit 0；`cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` → exit 0
+  - `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` → 均 **19/19 checks passed**
+  - `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` → 均 **9/9 checks passed**（Xvfb + X11 XTEST，无遗留进程）
+  - `check-i18n.py`（**5357 keys**）/ `check-file-size.py`（5738 files）/ naming / architecture /
+    command-docs / tauri-capabilities / fixture-manifest / capture-full / test-autocad-ui-baseline /
+    `git diff --check` → 全部通过
+  - 本机 Rust 单元测试：本轮未改 Rust 源码，**NOT RUN**（仅 `cargo build` 重建嵌入前端/i18n）。
+  - 聚焦截图 `r65-column-menu-{dark,light}.png`（`example01.dxf`，本地不提交）读回：
+    - 右键表头：`menuOpen=true`、`itemCount=11`（10 列 + 恢复默认）、`labels=["状态","名称","开","冻结","锁定","颜色","线型","线宽","透明度","打印","恢复所有默认列"]`、`checkedCount=10`；
+    - 点击“线型”：`sectionClass="palette layers is-hide-linetype"`、表头 `headerDisplay="none"`、行单元格 `cellDisplay="none"`、内联 `--layers-grid="28px minmax(110px, 1fr) 30px 30px 30px 82px 66px 72px 34px 56px"`；
+    - 点击“恢复所有默认列”：`sectionClass="palette layers"`、`headerDisplay="flex"`、内联 `--layers-grid=""`；
+    - 最终再次打开菜单留在截图：`finalMenuOpen=true`。
+- 边界：列显示/隐藏为本地视图状态，不持久化、不修改图层表；未实现列宽调整/最大化/冻结列；
+  许可 AutoCAD 截图逐像素对比仍 **NOT RUN**；OS 探针为 Xvfb + X11 XTEST 虚拟显示；其它载体
+  运行时 **NOT VERIFIED**。

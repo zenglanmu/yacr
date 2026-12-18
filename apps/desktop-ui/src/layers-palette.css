@@ -208,6 +208,31 @@
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .layers__column:last-child { border-right: 0; }
+/* Local column visibility (AutoCAD's Column Names menu): hiding a column
+   removes its grid track through the inline --layers-grid and its header cell
+   and row cell through these selectors. The default all-visible grid above is
+   untouched. */
+.layers.is-hide-status .layers__column--status,
+.layers.is-hide-status .layers__cell--status,
+.layers.is-hide-name .layers__column--name,
+.layers.is-hide-name .layers__name-cell,
+.layers.is-hide-name .layers__rename,
+.layers.is-hide-visibility .layers__column--visibility,
+.layers.is-hide-visibility .layers__eye,
+.layers.is-hide-freeze .layers__column--freeze,
+.layers.is-hide-freeze .layers__flag--freeze,
+.layers.is-hide-lock .layers__column--lock,
+.layers.is-hide-lock .layers__flag--lock,
+.layers.is-hide-color .layers__column--color,
+.layers.is-hide-color .layers__color,
+.layers.is-hide-linetype .layers__column--linetype,
+.layers.is-hide-linetype .layers__attr-cell--linetype,
+.layers.is-hide-lineweight .layers__column--lineweight,
+.layers.is-hide-lineweight .layers__attr-cell--lineweight,
+.layers.is-hide-transparency .layers__column--transparency,
+.layers.is-hide-transparency .layers__attr-cell--transparency,
+.layers.is-hide-plot .layers__column--plot,
+.layers.is-hide-plot .layers__flag--plot { display: none; }
 .layers__column--status,
 .layers__column--visibility,
 .layers__column--freeze,

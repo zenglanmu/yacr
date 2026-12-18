@@ -83,6 +83,17 @@ import type { ContextMenuItem } from '../commands/context-menu.ts';
 import { nextSort, sortActionKey, sortLayers, sortStateKey } from '../layers/layer-sort.ts';
 import type { LayerSort, LayerSortKey } from '../layers/layer-sort.ts';
 import { LAYER_MENU_IDS, layerContextMenu, layerSelectCommand } from '../layers/layer-menu.ts';
+import {
+  DEFAULT_LAYER_COLUMN_VISIBILITY,
+  LAYER_COLUMNS,
+  LAYER_COLUMN_MENU_IDS,
+  isLayerColumnVisible,
+  layerColumnMenu,
+  layerColumnsCustomized,
+  layerGridTemplate,
+  toggleLayerColumn,
+} from '../layers/layer-columns.ts';
+import type { LayerColumnKey, LayerColumnVisibility } from '../layers/layer-columns.ts';
 
 export function LayersPalette() {
   const { t } = useI18n();
@@ -125,6 +136,11 @@ export function LayersPalette() {
   const [statesOpen, setStatesOpen] = useState(false);
   const [stateFilter, setStateFilter] = useState<LayerFilterKey>('all');
   const [invertFilter, setInvertFilter] = useState(false);
+  // Local column visibility (AutoCAD's column-label shortcut menu); never a
+  // drawing write, and the default all-visible state leaves the CSS grid intact.
+  const [columnVisibility, setColumnVisibility] = useState<LayerColumnVisibility>(DEFAULT_LAYER_COLUMN_VISIBILITY);
+  const [columnMenu, setColumnMenu] = useState<{ readonly x: number; readonly y: number } | null>(null);
+  const columnsRef = useRef<HTMLDivElement | null>(null);
   const statesTriggerRef = useRef<HTMLButtonElement | null>(null);
   // The open right-click menu: which row (by name) and where the press was, in
   // viewport CSS px. The menu itself is measured and placed by `ContextMenu`.
@@ -282,6 +298,34 @@ export function LayersPalette() {
   const clearSearch = () => {
     setQuery('');
     searchRef.current?.focus?.({ preventScroll: true });
+  };
+
+  const restoreColumnFocus = () => {
+    const focusFirstVisibleSort = () => {
+      columnsRef.current?.querySelector<HTMLButtonElement>('.layers__sort')?.focus?.({ preventScroll: true });
+    };
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(focusFirstVisibleSort);
+    else focusFirstVisibleSort();
+  };
+
+  const openColumnMenu = (x: number, y: number) => {
+    setColumnMenu({ x, y });
+  };
+
+  const dismissColumnMenu = (restoreFocus: boolean) => {
+    setColumnMenu(null);
+    if (restoreFocus) restoreColumnFocus();
+  };
+
+  const runColumnMenu = (item: ContextMenuItem) => {
+    setColumnMenu(null);
+    if (item.id === LAYER_COLUMN_MENU_IDS.reset) {
+      setColumnVisibility(DEFAULT_LAYER_COLUMN_VISIBILITY);
+    } else if (item.id.startsWith(LAYER_COLUMN_MENU_IDS.togglePrefix)) {
+      const key = item.id.slice(LAYER_COLUMN_MENU_IDS.togglePrefix.length) as LayerColumnKey;
+      setColumnVisibility(current => toggleLayerColumn(current, key));
+    }
+    restoreColumnFocus();
   };
 
   const focusRow = (index: number) => {
@@ -518,6 +562,11 @@ export function LayersPalette() {
     () => (menuLayer ? layerContextMenu(menuLayer, controlsBusy) : null),
     [menuLayer, controlsBusy],
   );
+  const columnMenuModel = useMemo(() => layerColumnMenu(columnVisibility), [columnVisibility]);
+  const customizedColumns = layerColumnsCustomized(columnVisibility);
+  const hiddenColumnClasses = LAYER_COLUMNS
+    .filter(column => !isLayerColumnVisible(columnVisibility, column.key))
+    .map(column => `is-hide-${column.key}`);
 
   /**
    * One sortable column header button. The caret appears only on the active
@@ -557,7 +606,7 @@ export function LayersPalette() {
 
   return (
     <>
-    <section className={['palette', 'layers', controlsBusy ? 'is-busy' : ''].filter(Boolean).join(' ')} aria-label={t('layers.panel')}>
+    <section className={['palette', 'layers', controlsBusy ? 'is-busy' : '', ...hiddenColumnClasses].filter(Boolean).join(' ')} aria-label={t('layers.panel')}>
       <LayersPaletteTools
         canCreate={canCreate}
         form={form}
@@ -590,7 +639,11 @@ export function LayersPalette() {
         onInvert={setInvertFilter}
       />
 
-      <div className="palette__body layers__body" aria-busy={firstRead ? true : undefined}>
+      <div
+        className="palette__body layers__body"
+        aria-busy={firstRead ? true : undefined}
+        style={customizedColumns ? ({ '--layers-grid': layerGridTemplate(columnVisibility) } as React.CSSProperties) : undefined}
+      >
         <LayersPaletteStatus
           message={message}
           draftError={draftError}
@@ -611,7 +664,22 @@ export function LayersPalette() {
                 the current-layer flag; the trailing actions cell is not sortable
                 and stays a plain span. The grid template is shared with the rows
                 in `layers-palette.css`. */}
-            <div className="layers__columns" title={t('layers.sort.hint')}>
+            <div
+              ref={columnsRef}
+              className="layers__columns"
+              title={t('layers.sort.hint')}
+              onContextMenu={event => {
+                event.preventDefault();
+                openColumnMenu(event.clientX, event.clientY);
+              }}
+              onKeyDown={event => {
+                if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return;
+                event.preventDefault();
+                const target = event.target instanceof HTMLElement ? event.target : event.currentTarget;
+                const rect = target.getBoundingClientRect();
+                openColumnMenu(rect.left + 8, rect.bottom);
+              }}
+            >
               <span className={sortCellClass('status', 'current')}>
                 {sortButton('current', t('layers.column.status'))}
               </span>
@@ -696,6 +764,15 @@ export function LayersPalette() {
         anchor={{ x: layerMenu.x, y: layerMenu.y }}
         onRun={item => runLayerMenu(item, menuLayer)}
         onDismiss={options => dismissLayerMenu(options.restoreFocus === true)}
+      />,
+      document.body,
+    ) : null}
+    {columnMenu ? createPortal(
+      <ContextMenu
+        menu={columnMenuModel}
+        anchor={{ x: columnMenu.x, y: columnMenu.y }}
+        onRun={runColumnMenu}
+        onDismiss={options => dismissColumnMenu(options.restoreFocus === true)}
       />,
       document.body,
     ) : null}
