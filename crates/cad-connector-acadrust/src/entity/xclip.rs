@@ -165,8 +165,8 @@ pub(crate) fn read_insert_clip(
     gaps.push((
         xclip_reason::MODE,
         "the source's clip mode (inside/inverted) is not a field of the \
-         AcDbSpatialFilter model (acadrust 0.6.8 exposes no clip-mode flag), so this clip is \
-         read as an inside clip; an inverted clip cannot be distinguished"
+         AcDbSpatialFilter model (the built-in DWG reader exposes no clip-mode flag), so this \
+         clip is read as an inside clip; an inverted clip cannot be distinguished"
             .into(),
     ));
 

@@ -64,7 +64,7 @@ pub(crate) fn explode_insert(
     if !uniform && !explode_mode {
         return Err(CadError::Unsupported(
             "EXPLODE explode.expmode_off: this INSERT is non-uniformly scaled and EXPLMODE is 0, \
-             so AutoCAD does not explode it; set EXPLMODE 1 (`SETVAR EXPLMODE 1` or \
+             so this build does not explode it; set EXPLMODE 1 (`SETVAR EXPLMODE 1` or \
              `EXPLODE MODE 1`) to decompose its representable subset. Nothing was written"
                 .into(),
         ));
@@ -299,7 +299,7 @@ pub(crate) fn explode_compound(
     {
         return Err(CadError::Unsupported(
             "EXPLODE refuses a MINSERT (an insert array imports as a Compound of Insert \
-             instances): AutoCAD cannot explode a MINSERT"
+             instances): this build cannot explode a MINSERT"
                 .into(),
         ));
     }

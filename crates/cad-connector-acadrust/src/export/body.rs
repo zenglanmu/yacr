@@ -383,7 +383,7 @@ fn emit_acis_solid3d(
     );
     reasons.push(
         "no third-party CAD reader was used to verify the payload: only this exporter's own ACIS \
-         reader (acadrust SAT/SAB) round-trips it"
+         reader (the built-in SAT/SAB reader) round-trips it"
             .into(),
     );
     let domains = body.display.mesh.triangles.len() + body.display.edges.len();

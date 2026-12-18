@@ -61,7 +61,7 @@ const REFUSALS: [(ExtendedCommandId, &str); 25] = [
     ),
     (
         ExtendedCommandId::ExportToAutoCad,
-        "exporttoautocad.unsupported: exporting to another AutoCAD version is not implemented",
+        "exporttoautocad.unsupported: exporting to another drawing version is not implemented",
     ),
     (
         ExtendedCommandId::DwgConvert,

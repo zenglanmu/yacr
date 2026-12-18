@@ -264,7 +264,7 @@ impl Application {
                      arrow and the style dogleg start), so the drawn path is the straight run \
                      between them; a bending spline needs three or more vertices, and the typed \
                      line has exactly two coordinates (more leader lines come from MLEADEREDIT \
-                     ADD, the AutoCAD path)"
+                     ADD, the supported path)"
                 ),
             });
         }

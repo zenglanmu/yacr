@@ -354,7 +354,7 @@ pub(crate) fn raster_image_semantics(
             "raster image texture is resolved by the host/representation; \
              the frame is the fallback when the texture is unavailable"
                 .into(),
-            "raster image monochrome display has no acadrust field; imported as colour \
+            "raster image monochrome display has no model field; imported as colour \
              (brightness/contrast/fade are mapped)"
                 .into(),
         ]),

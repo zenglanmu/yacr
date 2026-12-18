@@ -37,6 +37,7 @@ import { dispatchGrid, dispatchGridSnap, dispatchHoverPreview, dispatchObjectSna
 import { openTraySettings } from '../chrome/surfaces.ts';
 import { currentDomain } from '../domains/store.ts';
 import { activeSpaceOf, importProgressView } from '../cad/cad-status.ts';
+import { activeScaleOf } from '../cad/cad-status-shape.ts';
 import { make2dProgressView } from '../cad/make2d-progress.ts';
 import { pointCloudAttachProgressView } from '../cad/pointcloud-progress.ts';
 import { recoveryProgressView } from '../cad/recovery-progress.ts';
@@ -87,6 +88,11 @@ export function StatusBar() {
   // The read-only drawing-space chip (AutoCAD's MODEL/layout anchor): the host's
   // real `activeSpace` + `layouts` name, or nothing when that name is unknown.
   const spaceLabel = shell.documentVisible ? statusBarSpaceLabel(shell.status, t) : null;
+  // The drawing's active annotation scale (`cad_status.activeScale.name`). A
+  // read-only projection: the scale list is edited through SCALELISTEDIT, and
+  // an older host without the block (or a blank name) renders no chip at all
+  // rather than a guessed `1:1`.
+  const annotationScale = statusBarAnnotationScaleLabel(shell.status);
   const workspaceSnapshot = useWorkspaceSnapshot();
   const currentWorkspace = workspacePreset(workspaceSnapshot.currentId) ?? workspaceSnapshot.presets[0] ?? null;
   const workspaceLabel = currentWorkspace === null ? t('status.workspace') : workspaceName(currentWorkspace, t);
@@ -362,6 +368,22 @@ export function StatusBar() {
         ) : null}
       </div>
 
+      {annotationScale !== null ? (
+        // The real active annotation scale (the drawing's CANNOSCALE name),
+        // right after the drafting chips in the annotation readout slot. It is
+        // a read-only output, never a switch or a fake dropdown: the scale
+        // table itself opens through SCALELISTEDIT. The fixed cell keeps a
+        // scale change from nudging the tool chip beside it.
+        <output
+          className="statusbar__scale"
+          title={t('status.annotation_scale.title')}
+          aria-label={`${t('status.annotation_scale')}: ${annotationScale}`}
+        >
+          <Icon name="scale" size={13} />
+          <span className="mono">{annotationScale}</span>
+        </output>
+      ) : null}
+
       {/* The active tool's chip and its parameter rows follow the drafting
           toggles. Everything from here on may change width, so it can only push
           items that are already to its right — never the fixed left anchor. */}
@@ -560,6 +582,20 @@ export function StatusBar() {
       {statusBarMenu.menu}
     </div>
   );
+}
+
+/**
+ * The read-only annotation-scale label: the host's real `activeScale.name`, or
+ * `null` when the block is absent/null or its name is blank. Never a guessed
+ * default (an older host without `activeScale` shows no readout).
+ */
+export function statusBarAnnotationScaleLabel(
+  status: Parameters<typeof activeScaleOf>[0],
+): string | null {
+  const scale = activeScaleOf(status);
+  if (!scale || typeof scale.name !== 'string') return null;
+  const name = scale.name.trim();
+  return name.length > 0 ? name : null;
 }
 
 

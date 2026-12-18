@@ -256,8 +256,8 @@ pub fn array_argument_refusal(selector: &str, error: ArrayArgumentError, text: &
              was written"
         ),
         ArrayArgumentError::Angle => format!(
-            "array.angle: {selector} fill angle must be finite with 0 < |angle| <= 360 (AutoCAD's \
-             single turn), got `{line}`; nothing was written"
+            "array.angle: {selector} fill angle must be finite with 0 < |angle| <= 360 (a single \
+             turn), got `{line}`; nothing was written"
         ),
         ArrayArgumentError::Cap => format!(
             "array.cap: {selector} would produce more than {cap} copies from one source; the \

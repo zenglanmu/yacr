@@ -208,3 +208,44 @@ export function tableStylePlan(
   if (writeDescription) parts.push(`DESC ${description}`);
   return { command: parts.join(' '), errorKey: null, changed: true };
 }
+
+/**
+ * Default name for the Create New form's copy. The typed `TABLESTYLE` grammar
+ * takes the style name as one whitespace-delimited token, so the reference
+ * `Copy of <base>` wording is rendered with an underscore instead of spaces.
+ */
+export function tableStyleCopyName(base: unknown): string {
+  const clean = String(base ?? '').trim();
+  return `${clean.length > 0 ? clean : 'Standard'}_Copy`;
+}
+
+/**
+ * Create New plan: copy the selected table's style snapshot into a new style
+ * name and assign it to the selected table through the same `TABLESTYLE` write.
+ * A name that already matches the snapshot case-insensitively would be a rename
+ * to itself, so it is refused locally as an existing name.
+ */
+export function tableStyleCreatePlan(
+  style: CadTableStyleStatus,
+  rawName: unknown,
+): TableStylePlan {
+  const name = String(rawName ?? '').trim();
+  const draft: TableStyleDraft = { ...tableStyleDraft(style), name };
+  return tableStyleNewDraftPlan(style, draft);
+}
+
+/**
+ * Plan for the two-stage Create New flow's New Table Style form: the draft is
+ * editable (name and fields), but the name still has to differ from the
+ * snapshot's style name case-insensitively — otherwise the write would modify
+ * the existing style instead of creating a new one.
+ */
+export function tableStyleNewDraftPlan(
+  style: CadTableStyleStatus,
+  draft: TableStyleDraft,
+): TableStylePlan {
+  if (draft.name.trim().toLowerCase() === style.name.toLowerCase()) {
+    return { command: null, errorKey: 'table_style.error.name_exists', changed: false };
+  }
+  return tableStylePlan(style, draft);
+}

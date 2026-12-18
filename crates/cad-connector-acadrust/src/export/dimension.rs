@@ -161,8 +161,8 @@ pub(super) fn emit_dimension(
 
     let mut conversion = vec![
         format!(
-            "content block '{block_name}' generated (AutoCAD requires a DIMENSION's graphical \
-             representation)"
+            "content block '{block_name}' generated (the reference format requires a DIMENSION's \
+             graphical representation)"
         ),
         // The writer recomputes group 42 for Ordinate as the datum-relative
         // projection; our measurement is reconciled to the same value (review
@@ -181,7 +181,7 @@ pub(super) fn emit_dimension(
         "group 51/52 (horizontal direction / oblique angle) dropped (not modelled)".to_string(),
         "group 71/72 (text attachment / line spacing) written as the fixed writer defaults"
             .to_string(),
-        "group 70 bit 32 (block referenced only by this dimension) is not written (acadrust \
+        "group 70 bit 32 (block referenced only by this dimension) is not written (built-in \
          writer constraint)"
             .to_string(),
         // N2: the 0x80 bit (text positioned at a user-defined location) is never

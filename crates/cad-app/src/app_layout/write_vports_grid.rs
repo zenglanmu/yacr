@@ -54,7 +54,7 @@ impl Application {
             None => format!(
                 "VPORTS: created a {rows} x {cols} grid of {total} viewports in layout {} as a \
                  declared simple layout (equal cells, model origin at each cell centre); this is \
-                 the explicit grid form, not an AutoCAD Standard viewport configuration",
+                 the explicit grid form, not a Standard viewport configuration",
                 layout_id.0
             ),
         };

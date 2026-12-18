@@ -99,7 +99,7 @@ impl Application {
                 if !usable {
                     return Err(CadError::InvalidInput(format!(
                         "txt2mtxt.uniform_line_spacing_factor: UNIFORM needs a finite \
-                         line-spacing factor in {}..={} (the AutoCAD edit-box range), got \
+                         line-spacing factor in {}..={} (the edit-box range), got \
                          {factor}; nothing was written",
                         cad_domain::MIN_TEXT_LINE_SPACING_FACTOR,
                         cad_domain::MAX_TEXT_LINE_SPACING_FACTOR

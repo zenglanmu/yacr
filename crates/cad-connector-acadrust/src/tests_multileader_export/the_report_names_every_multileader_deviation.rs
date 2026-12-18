@@ -61,7 +61,7 @@ pub(crate) fn the_report_names_the_parsed_groups_the_model_never_reads() {
     assert!(
         messages
             .iter()
-            .any(|message| message.contains("written as acadrust defaults")
+            .any(|message| message.contains("written as built-in defaults")
                 && message.contains("not round-tripped")),
         "{messages:?}"
     );

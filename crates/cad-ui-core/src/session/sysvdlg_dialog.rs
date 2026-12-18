@@ -253,7 +253,7 @@ fn validated_json_path(path: &str, text: &str, action: &str) -> Result<String, S
     if !is_json {
         return Err(format!(
             "sysvdlg.file_extension: {path} must end in .json; this build writes its own \
-             session-variable file, not AutoCAD .svf"
+             session-variable file, not .svf"
         ));
     }
     Ok(path.to_string())

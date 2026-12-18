@@ -125,7 +125,7 @@ pub(crate) fn validated_layout_name(name: &str) -> CadResult<String> {
         .find(|ch| ILLEGAL_LAYOUT_NAME_CHARS.contains(ch))
     {
         return Err(CadError::InvalidInput(format!(
-            "layout.invalid_name: layout name {:?} contains an AutoCAD-illegal character '{illegal}'",
+            "layout.invalid_name: layout name {:?} contains an illegal character '{illegal}'",
             trimmed
         )));
     }

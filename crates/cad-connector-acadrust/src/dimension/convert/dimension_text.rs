@@ -272,7 +272,7 @@ impl ImporterBuilder<'_> {
                     "R",
                     "",
                     Completeness::Partial(vec![
-                        "large-radial jog is oriented by jog_angle; AutoCAD's true zigzag jog and text \
+                        "large-radial jog is oriented by jog_angle; the reference zigzag jog and text \
                          landing are not reproduced"
                             .into(),
                     ]),

@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { dispatchGrid, dispatchGridSnap, dispatchHoverPreview, dispatchObjectSnap, dispatchOrtho, draftingAcceleratorCommand, GRID_COMMAND, gridSnapToggle, gridToggle, GRID_SNAP_COMMAND, HOVER_PREVIEW_COMMAND, hoverPreviewToggle, OBJECT_SNAP_COMMAND, objectSnapToggle, ORTHO_COMMAND, orthoToggle, snapKindLabelKey } from '../src/cad/cad.ts';
 import { statusBarSpaceLabel } from '../src/chrome/statusbar-items.ts';
+import { activeScaleOf } from '../src/cad/cad-status-shape.ts';
 import { createTranslator } from '../src/i18n.ts';
 import { readAppSource, readCatalog, readModule } from './helpers.ts';
 
@@ -477,4 +478,97 @@ test('the state word and coordinate readout stay in the left cluster before the 
   const readout = rule('.statusbar__coords .mono');
   assert.match(readout, /min-width:\s*\d+ch/, 'the readout reserves its normal width');
   assert.ok(readout.includes('font-variant-numeric: tabular-nums'));
+});
+
+// The annotation-scale readout is the drawing's real `cad_status.activeScale`
+// name (`1:1`), read-only, placed after the drafting chips; an absent block or
+// a blank name renders nothing instead of a guessed default.
+test('the active annotation scale projects only a real non-blank name', async () => {
+  const source = await readModule('components/StatusBar.tsx');
+  const start = source.indexOf('export function statusBarAnnotationScaleLabel');
+  assert.ok(start > 0, 'the status bar owns a pure annotation-scale label helper');
+  const body = source.slice(start, source.indexOf('\n}\n', start) + 3);
+  assert.ok(body.includes('const scale = activeScaleOf(status);'));
+  assert.ok(body.includes("if (!scale || typeof scale.name !== 'string') return null;"));
+  assert.ok(body.includes('const name = scale.name.trim();'));
+  assert.ok(body.includes('return name.length > 0 ? name : null;'));
+
+  // The pure reader beneath it: a real block yields its stored name; an older
+  // host (absent field), explicit null or no status yields nothing.
+  assert.equal(activeScaleOf({ activeScale: { name: '1:100', value: 0.01, named: true } })?.name, '1:100');
+  assert.equal(activeScaleOf({ activeScale: { name: '1:1', value: 1, named: false } })?.name, '1:1');
+  assert.equal(activeScaleOf({}), null);
+  assert.equal(activeScaleOf({ activeScale: null }), null);
+  assert.equal(activeScaleOf(null), null);
+});
+
+test('the status bar shows the read-only annotation scale after the drafting chips and before the tool chip', async () => {
+  const source = await readModule('components/StatusBar.tsx');
+  assert.ok(source.includes("import { activeScaleOf } from '../cad/cad-status-shape.ts'"));
+  assert.ok(source.includes('const annotationScale = statusBarAnnotationScaleLabel(shell.status);'));
+  // Missing block/blank name: the chip is simply absent, never a fake 1:1.
+  assert.ok(source.includes('{annotationScale !== null ? ('));
+  assert.ok(source.includes('className="statusbar__scale"'));
+  assert.ok(source.includes("title={t('status.annotation_scale.title')}"));
+  assert.ok(source.includes("aria-label={`${t('status.annotation_scale')}: ${annotationScale}`}"));
+  assert.ok(source.includes('<span className="mono">{annotationScale}</span>'));
+
+  const scaleAt = source.indexOf('className="statusbar__scale"');
+  const chipStart = source.lastIndexOf('<output', scaleAt);
+  const chip = source.slice(chipStart, source.indexOf('</output>', chipStart));
+  // Read-only projection: an output, never a button, switch or dropdown.
+  assert.ok(!chip.includes('<button'), 'the scale chip is not a button');
+  assert.ok(!chip.includes('onClick'), 'the scale chip has no switch handler');
+  assert.ok(!chip.includes('role="button"'));
+  assert.ok(!chip.includes('chevron'));
+
+  const draftingStart = source.indexOf('className="statusbar__group" role="group"');
+  const draftingEnd = source.indexOf('</div>', draftingStart);
+  const tool = source.indexOf('className="statusbar__tool"');
+  assert.ok(draftingStart > 0 && draftingEnd > draftingStart, 'the drafting group closes');
+  assert.ok(draftingStart < scaleAt, 'the draft group precedes the scale chip');
+  assert.ok(draftingEnd < scaleAt, 'the scale chip sits after the drafting group');
+  assert.ok(scaleAt < tool, 'the scale chip sits before the active-tool chip');
+
+  // Always-on readout: no new STATUS_BAR_ITEM_ID and no local mirror.
+  assert.ok(!source.includes('statusItems.annotationScale'));
+  assert.ok(!source.includes('statusItems.scale'));
+  assert.ok(!source.includes('setAnnotationScale'));
+  assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(source), false, 'no hardcoded CJK');
+});
+
+test('the annotation-scale copy exists in both locales, names a real entry and stays neutral', async () => {
+  for (const key of ['status.annotation_scale', 'status.annotation_scale.title']) {
+    for (const locale of [zh, en]) {
+      assert.equal(typeof locale[key], 'string', `missing ${key}`);
+      assert.ok(locale[key].trim().length > 0, `empty ${key}`);
+      assert.equal(/autocad|2024/i.test(locale[key]), false, `reference product name in ${key}`);
+    }
+  }
+  assert.equal(zh['status.annotation_scale'], '注释比例');
+  assert.equal(en['status.annotation_scale'], 'Annotation scale');
+  assert.match(zh['status.annotation_scale.title'], /只读/);
+  assert.match(zh['status.annotation_scale.title'], /SCALELISTEDIT/);
+  assert.match(en['status.annotation_scale.title'], /read-only/i);
+  assert.match(en['status.annotation_scale.title'], /SCALELISTEDIT/);
+  // The edit entry named in the title is a real command in this build.
+  const catalog = await readModule('commands/catalog-view-file.ts');
+  assert.ok(catalog.includes("id: 'SCALELISTEDIT'"));
+});
+
+test('the annotation-scale chip uses the status-bar chip tokens in a fixed cell', async () => {
+  const css = await readModule('style.css');
+  const start = css.indexOf('.statusbar__scale {');
+  assert.ok(start > 0, '.statusbar__scale exists');
+  const rule = css.slice(start, css.indexOf('}', start));
+  assert.ok(rule.includes('flex: 0 0 auto'), 'the chip never shrinks');
+  assert.match(rule, /width:\s*\d+ch/, 'the chip keeps a fixed cell');
+  assert.ok(rule.includes('height: 20px'));
+  assert.ok(rule.includes('border: 1px solid var(--line-soft)'));
+  assert.ok(rule.includes('font-variant-numeric: tabular-nums'));
+  const valueStart = css.indexOf('.statusbar__scale .mono {');
+  assert.ok(valueStart > 0, 'the scale value cell is styled');
+  const value = css.slice(valueStart, css.indexOf('}', valueStart));
+  assert.ok(value.includes('text-overflow: ellipsis'));
+  assert.ok(value.includes('white-space: nowrap'));
 });

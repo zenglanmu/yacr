@@ -1,4 +1,4 @@
-// AutoCAD 2024's Select Linetype dialog for the layers palette's Linetype cell.
+// The reference Select Linetype dialog for the layers palette's Linetype cell.
 //
 // The list is the drawing's own linetype table as the host reports it through
 // `cad_status.currentProperties.linetypeOptions`, minus the `ByLayer`/`ByBlock`
@@ -9,18 +9,22 @@
 //
 // OK writes the selected table name through the row's existing property-write
 // callback (`cad_set_layer_property` key `linetype`); the dialog closes and the
-// palette's own store read-back remains the authority. `Load...` and `Help` are
-// disabled with pending copy because the host has no Load or Reload Linetypes
-// command and no Help viewer is wired. The dialog is portalled to
-// `document.body` (the floating palette has a transform animation and clips
-// fixed children); Escape and a backdrop press cancel, the selected (or first)
-// row takes initial focus, and the caller restores focus to the trigger cell.
+// palette's own store read-back remains the authority. `Load...` opens the
+// nested Load or Reload Linetypes dialog (that dialog's `.lin` controls are
+// disabled pending because this build parses no `.lin` library); `Help` stays
+// disabled with pending copy because no Help viewer is wired. The dialog is
+// portalled to `document.body` (the floating palette has a transform animation
+// and clips fixed children); Escape and a backdrop press cancel, the selected
+// (or first) row takes initial focus, and the caller restores focus to the
+// trigger cell. While the nested dialog is open, Escape closes only the topmost
+// surface and focus returns to `Load...`.
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from './primitives.tsx';
 import { useI18n, useShell } from '../context.ts';
 import type { CadCurrentProperties } from '../cad/cad-status-types.ts';
 import { layerLinetypeOptions } from '../layers/layer-attributes.ts';
+import { LoadLinetypesDialog } from './LoadLinetypesDialog.tsx';
 import './layer-attribute-dialogs.css';
 
 export interface SelectLinetypeDialogProps {
@@ -53,7 +57,10 @@ export function SelectLinetypeDialog({
   const [selected, setSelected] = useState<string | null>(() => (currentListed ? current : null));
   const rowRefs = useRef(new Map<string, HTMLButtonElement>());
   const cancelRef = useRef<HTMLButtonElement | null>(null);
+  const loadRef = useRef<HTMLButtonElement | null>(null);
   const focusedOnce = useRef(false);
+  const [loadOpen, setLoadOpen] = useState(false);
+  const loadReturnFocus = useRef(false);
 
   // A host refresh while the dialog is open can drop an option; a selection
   // the list no longer offers is cleared instead of kept invisibly.
@@ -77,13 +84,28 @@ export function SelectLinetypeDialog({
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.isComposing) return;
+      // The nested Load or Reload Linetypes dialog owns Escape while it is
+      // open; only the topmost surface closes.
+      if (loadOpen) return;
       event.preventDefault();
       event.stopPropagation();
       onClose();
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [onClose]);
+  }, [loadOpen, onClose]);
+
+  // Closing the nested dialog hands the keyboard back to the Load... button
+  // that opened it (after the topmost modal has unmounted).
+  useEffect(() => {
+    if (loadOpen) {
+      loadReturnFocus.current = true;
+      return;
+    }
+    if (!loadReturnFocus.current) return;
+    loadReturnFocus.current = false;
+    loadRef.current?.focus?.({ preventScroll: true });
+  }, [loadOpen]);
 
   const commit = () => {
     if (busy || selected === null) return;
@@ -91,21 +113,22 @@ export function SelectLinetypeDialog({
   };
 
   return createPortal(
-    <div
-      className="layer-attr-dialog__backdrop"
-      onPointerDown={event => { if (event.target === event.currentTarget) onClose(); }}
-      onClick={event => event.stopPropagation()}
-      onContextMenu={event => event.stopPropagation()}
-      onKeyDown={event => event.stopPropagation()}
-    >
-      <section
-        className="layer-attr-dialog layer-linetype-dialog"
-        data-layer={layerName}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="select-linetype-title"
-        aria-describedby="select-linetype-columns-note"
+    <>
+      <div
+        className="layer-attr-dialog__backdrop"
+        onPointerDown={event => { if (event.target === event.currentTarget) onClose(); }}
+        onClick={event => event.stopPropagation()}
+        onContextMenu={event => event.stopPropagation()}
+        onKeyDown={event => event.stopPropagation()}
       >
+        <section
+          className="layer-attr-dialog layer-linetype-dialog"
+          data-layer={layerName}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="select-linetype-title"
+          aria-describedby="select-linetype-columns-note"
+        >
         <header className="layer-attr-dialog__head">
           <h2 id="select-linetype-title">{t('layers.linetype_dialog.title')}</h2>
         </header>
@@ -178,9 +201,10 @@ export function SelectLinetypeDialog({
           <Button
             variant="ghost"
             size="sm"
-            disabled
-            title={t('layers.linetype_dialog.load_pending')}
-            aria-describedby="select-linetype-pending-note"
+            ref={loadRef}
+            aria-haspopup="dialog"
+            aria-expanded={loadOpen}
+            onClick={() => setLoadOpen(true)}
           >
             {t('layers.linetype_dialog.load')}
           </Button>
@@ -194,8 +218,12 @@ export function SelectLinetypeDialog({
             {t('layers.attribute_dialog.help')}
           </Button>
         </footer>
-      </section>
-    </div>,
+        </section>
+      </div>
+      {loadOpen ? (
+        <LoadLinetypesDialog onClose={() => setLoadOpen(false)} />
+      ) : null}
+    </>,
     document.body,
   );
 }

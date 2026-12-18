@@ -275,14 +275,24 @@ test('the three dialogs are portalled modals, close on Escape/backdrop and never
   assert.ok(linetype.includes("t('layers.linetype_dialog.column.description')"));
   assert.ok(linetype.includes("t('layers.linetype_dialog.load')"));
   assert.ok(linetype.includes("t('layers.attribute_dialog.help')"));
-  assert.ok(linetype.includes("t('layers.linetype_dialog.load_pending')"));
   assert.ok(linetype.includes("t('layers.attribute_dialog.help_pending')"));
   assert.ok(linetype.includes("t('dialog.options.ok')"));
   assert.ok(linetype.includes("t('dialog.options.cancel')"));
   assert.ok(linetype.includes('aria-pressed={active}'));
   assert.ok(linetype.includes('disabled={busy}'));
-  assert.ok(linetype.includes('disabled\n            title={t(\'layers.linetype_dialog.load_pending\')}'),
-    'Load... is disabled with its pending sentence');
+  assert.ok(linetype.includes("import { LoadLinetypesDialog } from './LoadLinetypesDialog.tsx';"));
+  assert.ok(linetype.includes('<LoadLinetypesDialog onClose={() => setLoadOpen(false)} />'),
+    'Load... really opens the Load or Reload Linetypes dialog');
+  assert.ok(linetype.includes('onClick={() => setLoadOpen(true)}'));
+  assert.ok(linetype.includes('ref={loadRef}'));
+  assert.ok(linetype.includes('aria-haspopup="dialog"'));
+  assert.ok(linetype.includes('aria-expanded={loadOpen}'));
+  assert.equal(linetype.includes("t('layers.linetype_dialog.load_pending')"), false,
+    'Load... is wired, no longer a disabled pending sentence');
+  assert.ok(linetype.includes('if (loadOpen) return;'),
+    'Escape leaves the nested dialog to handle itself');
+  assert.ok(linetype.includes('loadRef.current?.focus?.({ preventScroll: true })'),
+    'closing the nested dialog returns focus to Load...');
   assert.ok(linetype.includes('disabled\n            title={t(\'layers.attribute_dialog.help_pending\')}'),
     'Help is disabled with its pending sentence');
   assert.ok(linetype.includes('onCommit(selected)') || linetype.includes('onCommit(name)'));

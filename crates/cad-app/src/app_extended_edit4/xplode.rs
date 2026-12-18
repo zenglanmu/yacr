@@ -76,7 +76,7 @@ impl Application {
                 "xplode",
                 "conflicting_options",
                 "Inherit from parent block and an explicit property list are mutually exclusive; \
-                 the AutoCAD prompt replaces one with the other, so choose exactly one",
+                 the reference prompt replaces one with the other, so choose exactly one",
             ));
         }
 

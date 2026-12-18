@@ -165,7 +165,7 @@ pub(crate) fn marker_plan(mode: i16) -> MarkerPlan {
     }
     if unknown_bits != 0 {
         refused.push(format!(
-            "bit(s) {unknown_bits} are not part of the AutoCAD point display mode"
+            "bit(s) {unknown_bits} are not part of the point display mode"
         ));
     }
     if !refused.is_empty() {

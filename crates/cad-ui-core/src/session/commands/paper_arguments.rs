@@ -206,7 +206,7 @@ pub fn invalid_aperture_argument_reason(text: &str) -> String {
 /// The stable `aperture.out_of_range` refusal sentence.
 pub fn aperture_out_of_range_reason(text: &str) -> String {
     format!(
-        "aperture.out_of_range: APERTURE must be {}..={} logical pixels (AutoCAD's range); \
+        "aperture.out_of_range: APERTURE must be {}..={} logical pixels (the reference range); \
          nothing was changed: {}",
         cad_app::viewer_config::ViewAperture::RANGE.start(),
         cad_app::viewer_config::ViewAperture::RANGE.end(),

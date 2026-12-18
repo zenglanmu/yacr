@@ -112,9 +112,8 @@ pub(crate) fn push_block_member(
 /// refusal.
 pub(crate) fn policy_refusal(kind: &str) -> CadError {
     CadError::Unsupported(format!(
-        "EXPLODE refuses {kind} by policy (AutoCAD does not explode raster images; its \
-         wording is unverified). {kind} is transformable, so this is a policy refusal, \
-         not the transform layer"
+        "EXPLODE refuses {kind} by policy (this build does not explode raster images). \
+         {kind} is transformable, so this is a policy refusal, not the transform layer"
     ))
 }
 /// Refuse a produced child with its **own named reason** (never a transform
@@ -128,7 +127,7 @@ pub(crate) fn child_refusal(geometry: &SemanticGeometry) -> CadError {
     let reason = match geometry {
         SemanticGeometry::Text { .. } => {
             "EXPLODE does not decompose TEXT: a text run is one atomic glyph layout and \
-             AutoCAD does not document it as an exploding kind"
+             the reference format does not document it as an exploding kind"
         }
         SemanticGeometry::Spline { .. } => {
             "EXPLODE does not decompose SPLINE: the domain keeps control points/knots only, \

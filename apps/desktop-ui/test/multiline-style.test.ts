@@ -114,6 +114,13 @@ test('the Multiline Style dialog mounts through the shared chrome surface and ke
       'ml_style.error.name_required', 'ml_style.error.name_whitespace',
       'ml_style.error.name_too_long', 'ml_style.error.capacity', 'ml_style.error.spacing_required',
       'ml_style.error.spacing_number', 'ml_style.error.spacing_positive', 'ml_style.error.failed',
+      'ml_style.current_style', 'ml_style.description', 'ml_style.description_pending',
+      'ml_style.preview_of', 'ml_style.preview_note', 'ml_style.set_current', 'ml_style.modify',
+      'ml_style.rename', 'ml_style.delete', 'ml_style.load', 'ml_style.save', 'ml_style.ok',
+      'ml_style.cancel', 'ml_style.help', 'ml_style.help_pending', 'ml_style.continue',
+      'ml_style.create_title', 'ml_style.new_style_name', 'ml_style.start_with',
+      'ml_style.modify_title', 'ml_style.caps', 'ml_style.fill', 'ml_style.display_joints',
+      'ml_style.elements', 'ml_style.pending.field', 'ml_style.error.name_exists',
       'draw.kind.mlstyle.hint']) {
       assert.equal(typeof catalog[key], 'string', key);
       assert.ok(catalog[key].trim().length > 0, key);

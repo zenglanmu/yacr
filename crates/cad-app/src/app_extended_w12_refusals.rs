@@ -53,7 +53,7 @@ fn reason(ext: ExtendedCommandId) -> String {
             "import.unsupported: the generic IMPORT picker is not implemented"
         }
         ExtendedCommandId::ExportToAutoCad => {
-            "exporttoautocad.unsupported: exporting to another AutoCAD version is not implemented"
+            "exporttoautocad.unsupported: exporting to another drawing version is not implemented"
         }
         ExtendedCommandId::DwgConvert => {
             "dwgconvert.unsupported: batch DWG conversion is not implemented"

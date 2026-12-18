@@ -276,8 +276,8 @@ impl Application {
         diagnostics.push(diagnostic(
             "arctext.spacing_rule",
             "ARCTEXT: the angular step is the arc sweep divided by the character count and the \
-             glyph height/style/font come from the first selected text (a declared rule; AutoCAD \
-             spaces by advance width)"
+             glyph height/style/font come from the first selected text (a declared rule; the \
+             reference model spaces by advance width)"
                 .into(),
         ));
         if flipped > 0 {

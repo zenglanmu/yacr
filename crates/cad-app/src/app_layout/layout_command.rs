@@ -376,7 +376,7 @@ impl Application {
                             "LAYOUTWIZARD: created {count} viewport(s) for arrangement {} \
                              ({rows} x {cols} equal cells) in layout {}; each cell is a \
                              declared simple layout with the model origin at its centre, not an \
-                             AutoCAD asymmetric Standard configuration",
+                             asymmetric Standard configuration",
                             arrangement.name(),
                             id.0
                         ),

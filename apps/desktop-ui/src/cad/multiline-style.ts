@@ -54,6 +54,25 @@ export function multilineStyleNameErrorKey(
   return null;
 }
 
+/**
+ * Create New validation: the same typed-grammar checks as
+ * `multilineStyleNameErrorKey`, but an existing name is refused instead of
+ * silently updating that style (Modify owns updates; New creates a new row).
+ */
+export function multilineStyleNewNameErrorKey(
+  rawName: unknown,
+  existingNames: readonly string[] = [],
+  cap: number = MULTILINE_STYLE_CAP,
+): string | null {
+  const base = multilineStyleNameErrorKey(rawName, existingNames, cap);
+  if (base !== null) return base;
+  const name = String(rawName ?? '').trim();
+  if (existingNames.some(existing => existing.toLowerCase() === name.toLowerCase())) {
+    return 'ml_style.error.name_exists';
+  }
+  return null;
+}
+
 /** Local validation key for a spacing value, or `null` when valid. */
 export function multilineStyleSpacingErrorKey(raw: unknown): string | null {
   const text = String(raw ?? '').trim();

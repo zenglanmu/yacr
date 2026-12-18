@@ -149,7 +149,7 @@ impl Application {
                 code: "drawing.tcount".into(),
                 message: format!(
                     "TCOUNT: replaced {} text entities with start {} step {} in reading order \
-                     (AutoCAD per-item dialog modes are NOT implemented)",
+                     (per-item dialog modes are NOT implemented)",
                     planned.len(),
                     request.start,
                     request.step

@@ -46,10 +46,10 @@ pub fn export_with_constraints(
             object: None,
             code: "export.note.dwg_experimental".into(),
             outcome: report::ExportOutcome::Note,
-            message: "DWG output is produced by the upstream acadrust DwgWriter from the same \
-                      lossy reverse-mapped document as the DXF export; the conversion is \
-                      experimental and lossy, and it is NOT verified against AutoCAD or any \
-                      vendor (the only evidence is a synthetic acadrust self-roundtrip)"
+            message: "DWG output is produced by the bundled DWG writer from the same lossy \
+                      reverse-mapped document as the DXF export; the conversion is experimental \
+                      and lossy, and it is NOT verified against any third-party CAD application \
+                      (the only evidence is a synthetic self-roundtrip)"
                 .into(),
         });
     }

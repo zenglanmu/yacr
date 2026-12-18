@@ -30,7 +30,7 @@ pub(super) fn validate_layout_name(name: &str) -> CadResult<String> {
     }
     if name.chars().any(|ch| "<>/\\\":;?*|=`".contains(ch)) {
         return Err(CadError::InvalidInput(format!(
-            "layout.invalid_name: layout name {:?} contains an AutoCAD-illegal character",
+            "layout.invalid_name: layout name {:?} contains an illegal character",
             name
         )));
     }

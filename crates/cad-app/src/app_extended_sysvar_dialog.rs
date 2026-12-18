@@ -260,7 +260,7 @@ fn sysvdlg_report(drawing: &cad_db::DrawingDatabase, session: &SessionState) -> 
     ));
     diagnostics.push(diagnostic(
         "sysvdlg.not_tracked",
-        "SYSVDLG: every other AutoCAD system variable is not tracked by this build — there is \
+        "SYSVDLG: every other system variable is not tracked by this build — there is \
          no per-variable table to enumerate, and the write-only shell settings \
          (NAVVCUBEDISPLAY, DISPLAYVIEWCUBEIN2D, DISPLAYVIEWCUBEIN3D) have no readable value"
             .into(),

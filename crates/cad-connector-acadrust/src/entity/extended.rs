@@ -427,14 +427,15 @@ fn point_cloud_box(
                 version: 1,
                 payload: Vec::new(),
             },
-            "point data is not available from acadrust 0.6.8; the stored extents are degenerate, \
-             so no box is drawn"
+            "point data is not available from the built-in DWG reader; the stored extents are \
+             degenerate, so no box is drawn"
                 .to_string(),
         )
     } else {
         (
             SemanticGeometry::Compound(children),
-            "point data is not available from acadrust 0.6.8; extents box shown".to_string(),
+            "point data is not available from the built-in DWG reader; extents box shown"
+                .to_string(),
         )
     };
     (geometry, Completeness::Partial(vec![reason]))

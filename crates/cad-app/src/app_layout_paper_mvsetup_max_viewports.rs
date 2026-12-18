@@ -72,7 +72,7 @@ impl Application {
             return Err(CadError::InvalidInput(
                 "mvsetup.invalid_argument: MVSETUP needs `<rows> <cols> <scale>` (for example \
                  `MVSETUP 2 2 1:100`); the align/create/scale-viewports/options/title-block \
-                 prompts of the AutoCAD wizard are NOT IMPLEMENTED"
+                 prompts of the reference wizard are NOT IMPLEMENTED"
                     .into(),
             ));
         };
@@ -84,7 +84,7 @@ impl Application {
         if total > MVSETUP_MAX_VIEWPORTS {
             return Err(CadError::InvalidInput(format!(
                 "mvsetup.invalid_grid: MVSETUP would create {total} viewports; at most \
-                 {MVSETUP_MAX_VIEWPORTS} (AutoCAD's MAXACTVP default) are supported"
+                 {MVSETUP_MAX_VIEWPORTS} (the MAXACTVP default) are supported"
             )));
         }
         let layout_id = require_paper_space(session, "mvsetup")?;
@@ -153,8 +153,8 @@ impl Application {
                 message: format!(
                     "MVSETUP: created a {rows} x {cols} grid of {total} viewport(s) in layout {} \
                      at scale {:?} (stored model units per paper unit = {model_per_paper}); the \
-                     cells are equal and cover the sheet from its origin, and this is not an \
-                     AutoCAD Standard viewport configuration",
+                     cells are equal and cover the sheet from its origin, and this is not a \
+                     Standard viewport configuration",
                     layout_id.0, scale_name
                 ),
             }],

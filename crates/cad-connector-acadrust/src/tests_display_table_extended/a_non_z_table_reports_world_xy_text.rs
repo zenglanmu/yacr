@@ -294,7 +294,10 @@ pub(crate) fn extended_point_cloud_extents_box_is_partial() {
     let reasons = partial_reasons(&completeness);
     assert_eq!(
         reasons,
-        vec!["point data is not available from acadrust 0.6.8; extents box shown".to_string()]
+        vec![
+            "point data is not available from the built-in DWG reader; extents box shown"
+                .to_string()
+        ]
     );
 }
 #[test]

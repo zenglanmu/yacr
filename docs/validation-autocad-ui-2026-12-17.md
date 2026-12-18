@@ -4250,3 +4250,95 @@ MLeader：12 个页签级 pending + 其余官方字段占位、Styles in Use/Ann
   - **UI 去品牌化**：从用户可见 i18n 文案中移除全部 “AutoCAD 2024”/“AutoCAD” 字样（35 个键重写为中性表述：`system_variables.*` 参考说明/Saved In 模板/13 描述、`ucs_manager.pending.settings`、`options.pending.body`、`layers.settings.*`、`layers.filter_props.pending.*`、`layers.transparency_dialog.bounds_note`、`new_page_setup.pending.notice`、`input_search.pending_note`、`selection_filter.named_hint`、`color.palette`→“Color Index (ACI):/颜色索引 (ACI)：”、`draw.kind.tcount/texttofront/exporttoautocad*.hint`、`save.dwg_exported_*`/`save.exported_acis_sab*`、`open.notice.detail.dwg`、`point.display.mode.hint`、`tray.contents`）；验证 i18n 中不再有 `AutoCAD` 或 `2024` 字样（脚本检查 0 命中）。更新测试断言（system-variables/ucs-dialog/extended-wave8/color-chooser-tabs）；`npm test` **3011 passed / 0 failed**。
 - **C. 验证（补充）**：`npm test` **3011 passed / 0 failed**；`cargo test -p cad-ui-core --lib`（i18n 重新嵌入 + 占位符一致性）**1149 passed / 1 ignored**；`npm run build` / `cargo build --locked -p app-linux ...` exit 0；DOM 探针暗/浅 19/19；OS 探针暗/浅 9/9；门禁全过（i18n 7137 / file-size 5816+ / naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / baseline / diff --check）；`cargo fmt --all -- --check` 通过。
   - 说明：许可 AutoCAD 截图仅作内部结构/措辞依据（仓库外，不进入 UI 文案）；逐像素 baseline 仍 **NOT RUN**；Wayland 原生/物理输入、其它载体运行时 **NOT VERIFIED**。持久化测试为 cargo 单元/宿主契约证据（未做真实桌面保存/重开界面截图验证）。
+
+## 84. 第八十一轮（2026-12-18）：多 lane——View Manager、Text Style、Table/Multiline Style、Load Linetypes、状态栏注释比例、Rust 消息去品牌化、第 8 轮调研
+
+- **官方 2024 参考（仓库外只读）**：`/tmp/opencode/autocad-2024-ref/NOTES-ROUND7.md`（§2 TextStyle、§3 TableStyle、§5
+  MultilineStyle、§9 View Manager）+ `r7-*.png`；`NOTES-ROUND5.md §3` + `r4-load-reload-linetypes-dialog.png`；
+  `NOTES-ROUND6.md §5`；`NOTES-ROUND8.md`（833 行）+ 54 张 `r8-*.png`、38 页、93 图。
+- **A. View Manager（`NamedViewsDialog.tsx` 818 + `named-views.css` 554 + `cad/named-views.ts` 374）**：
+  - 标题 `View Manager`；`Current View:` 显示真实 activeSpace（`当前 — 模型空间`/`布局空间`）；Views 树：`Current`
+    只读行 + `Model Views`（space model 真实视图）+ `Layout Views`（paper 真实视图）+ `Block Views`（仅真实存在 block
+    视图时出现）+ `Preset Views` 空 + pending；保留名称筛选与 `Save current view`（`NEWVIEW <name>`）。
+  - 属性面板 `View`/`Value`：Name/Space/2D-3D 真实只读；`General`（其余）、`Animation`（22 项）、`View`（Camera/Target/
+    Roll/Height/Width/Perspective/Lens/FOV 12 项）、`Clipping`（3 项）disabled 占位 + pending 说明。
+  - 按钮：`Set Current`（真实 `VIEW RESTORE <name>`，仅选中非当前且文档就绪）、`New...`（打开
+    `New View / Shot Properties` 壳：`View name` 本地草稿不提交、category/type、Boundary、`View Properties`/`Shot Properties`
+    页签；其余与 OK 禁用+pending；Cancel/Help）、`Update Layers`(pending)、`Edit Boundaries...`(pending)、`Delete`
+    （真实 `VIEW DELETE <name>` 保留确认）；底部 `OK`/`Cancel` 仅关闭（注明即时提交）、`Apply` disabled、`Help` pending。
+    i18n 119 键；测试 9 项 + 相关。
+- **B. Text Style（`TextStyleDialog.tsx` 648 + `properties/text-style.ts` 251 + `text-style.css` 416）**：
+  - 标题 `Text Style`；`Styles:` 真实列表（current/选中标记）；`Set Current` 真实 `SETVAR TEXTSTYLE <name>`
+    （`textStyleSetCurrentPlan`，选中即当前/当前未上报/非法名/无选中禁用；以 `currentProperties.textStyle` 回显为准）；
+    `New...`（`STYLE NEW`）、`Rename...`（`STYLE RENAME`）、`Delete`（确认，`STYLE DELETE`）、Font `Font resource keys`
+    增删/`Apply`（`STYLE SET <name> KEYS ...`）、`Cancel`/`Help`(pending) 保留；占位（disabled+data-pending）：All styles
+    过滤、Font Name/Font Style/Use Big Font、Annotative/Match orientation/Height、Effects（Upside down/Backwards/Vertical/
+    Width Factor/Oblique Angle）、Preview 说明（17 处 pending）。i18n 新增 31/更新 3 键。
+- **C. Table Style / Multiline Style（`TableStyleDialog.tsx` 524 + 新 `TableStyleModifyDialog.tsx` 516 + `table-style-layout.ts` 343；
+  `MultilineStyleDialog.tsx` 523 + 新 `MultilineStyleModifyDialog.tsx` 331 + `multiline-style-layout.ts` 231；css 502/529）**：
+  - Table Style：Manager（`Current Tablestyle`、Styles 列表当前快照、`Preview of:` 只读摘要、`Set Current`/`Delete`/`List`
+    pending、`New...`→Create New 表单→New/Modify 表单、`Modify...` 真实）；Modify 3 页签 `General`/`Text`/`Borders`：
+    真实字段归位（Alignment、Margins H/V、Show title/header row、Text style、Text height、行集 Data/Title/Header 选择）；
+    其余官方字段（Fill color/Format/Type/Table direction/Cell styles/Text color/Text angle/Borders 全套 8 按钮等）disabled
+    pending；`OK` 提交 `TABLESTYLE` plan、Reset 恢复、Cancel 丢弃。`Copy of <base>` 落为 `<base>_Copy`（单词元语法，报告注明）。
+  - Multiline Style：Manager（`Current Multiline Style`、Styles 会话行、Preview 摘要；`Set Current`→`MLSTYLE SET <name> <spacing>`、
+    `New...`→Create New→New/Modify 表单、`Modify...` 真实 Spacing 编辑；`Rename`/`Delete`/`Load...`/`Save...` pending）；
+    New/Modify：真实 Spacing 字段 + Caps/Fill/Display joints/Elements（三列表、Add/Delete、Offset/Color/Linetype...）占位 pending。
+    报告：Table Manager Set Current/Delete 无宿主命令 pending；ML 样式仍会话级。
+- **D. Load or Reload Linetypes（新 `LoadLinetypesDialog.tsx` 150 + css 155；`SelectLinetypeDialog.tsx` 229）**：
+  - `SelectLinetypeDialog` 的 `Load...` 改为真实打开新对话框（嵌套 portal z-index 61 > 父 60，Escape 只关最上层，焦点归还
+    Load...）；新对话框标题 `Load or Reload Linetypes`、`File...`、`File Name`、`Available Linetypes` 两列
+    `Linetype`/`Description`、`OK`/`Cancel`/`Help`；宿主无 `.lin` 解析/加载 → 除 Cancel 外全部 disabled + data-pending +
+    pending 说明；不伪造文件名/线型。i18n 11 新 + 2 更新键；测试 4 项。
+- **E. 状态栏注释比例（`StatusBar.tsx` 646 + `style.css` statusbar 段 `.statusbar__scale`）**：
+  - drafting chips 之后、工具 chip 之前新增只读 `<output className="statusbar__scale">`（图标+`.mono` 值），数据来自真实
+    `cad_status.activeScale`（`activeScaleOf`）；有值时显示 `1:1` 等 name，缺失/null/空名不渲染（不伪造 1:1）；title 说明只读
+    与 `CANNOSCALE`/`SCALELISTEDIT` 入口；aria-label `注释比例: <name>`；固定宽度 11ch 防布局跳动；不新增
+    `STATUS_BAR_ITEM_IDS` 项；不改既有顺序/开关。i18n 2 键。
+- **F. Rust 用户可见消息去品牌化（task-57；28 生产文件 + 4 测试文件）**：
+  - 将 Rust 层用户可见 message 字符串中的参考产品名（AutoCAD/AutoCAD 2024/ODA/BricsCAD/acadrust 等）改为中性表述（如
+    “this build”“the reference range/wizard”“the built-in DWG reader”“bundled DWG writer”“any third-party CAD
+    application/reader”）；例：`"…so AutoCAD does not explode it…"` → `"…so this build does not explode it…"`；
+    `"layout.invalid_name: … contains an AutoCAD-illegal character"` → `"… an illegal character"`；`exporttoautocad.unsupported`
+    marker 前缀保留、message 改为 “another drawing version”。**保留**：稳定错误码/marker、`EXPORTTOAUTOCAD` 命令名 token、
+    `AutoCAD Binary DXF` 握手字节、`AutoCAD-86 shapes/bigfont` 字体魔数、`acad.pgp`/`filter.nfl` 文件名与内部注释。
+  - 最终扫描非测试 Rust 字符串字面量只剩上述保留项 13 处；`ODA`/`BricsCAD`/`AutoCAD 2024` 为 0。验证：cad-app lib
+    **4001 passed/3 ignored**；cad-ui-core **1149/1 ignored**；cad-db **551**；cad-host **567 passed/1 failed（既有
+    vendor_views）**；cad-connector-acadrust **552 passed/1 ignored**；`cargo check --workspace --all-targets`、
+    `cargo fmt --all -- --check` 通过。
+- **G. 第 8 轮调研（仓库外 `NOTES-ROUND8.md` 833 行 + 54 张 r8 图、38 页、93 原图）**：Publish（无整窗截图，补齐全部字段
+  原文与 DYK 新图：Publish Job Progress/Auto Publish/Save as PDF/Export 等）、Drawing Recovery Manager（仅示意图，字段原文
+  完整）、Sheet Set Manager（真实 2024 截图 r8-sheetset-*、Sheet Set Properties、New Sheet）、DesignCenter（两张真实截图）、
+  Tool Palettes（多张 2024 DYK 图 + Core Customize 对话框）、Hatch/Plot/Purge/Load Linetypes 摘录、Block Attributes
+  （ATTDEF/BATTMAN/Block Attribute Settings/EATTEDIT 三页签真实截图 + Attribute Extraction）、Data Extraction 8 页、
+  Insert Table 对话框；Content Explorer 已废弃（N/A）。下轮优先级：Plot/Purge 标签核对、Insert Table（空表）对话框、
+  Tool Palettes 只读、块属性投影后 ATTDEF/BATTMAN/EATTEDIT；P1：.lin 解析加载、Hatch and Gradient、Plot/Purge host 模型。
+- **H. 实机读回**（`docs/evidence/autocad-ui-2026-12-17/` 本地不提交）：`r13-viewmanager-{dark,light}.png`、
+  `r13-textstyle-{dark,light}.png`、`r13-tableml-{dark,light}.png`、`r13-linetype-{dark,light}.png`、
+  `r13-statusbar-{dark,light}.png`。
+
+### 第八十一轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npm test)` | exit 0；**3041 passed / 0 failed** |
+| `cargo test -p cad-ui-core --lib --locked` | exit 0；**1149 passed / 0 failed / 1 ignored** |
+| `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `cargo fmt --all -- --check` | exit 0 |
+| `npm run build` | exit 0 |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | 均 **9/9 checks passed** |
+| 静态门禁：i18n **7439 keys** / file-size **5822+** / naming / architecture（42）/ command-docs / tauri-capabilities / fixture-manifest（50）/ capture-full / baseline / `git diff --check` | 全部通过；i18n 中 `AutoCAD`/`2024` 命中 0 |
+| 聚焦读回 `r13-viewmanager-{dark,light}`（`VIEW`） | 标题 `视图管理器`；当前 `当前 — 模型空间`；树组 `模型视图/布局视图/预设视图`；按钮 `当前/设为当前(禁)/新建.../更新图层(禁)/编辑边界...(禁)/删除(禁)/保存当前视图/确定/取消/应用(禁)/帮助(禁)`；pending 54；New 对话框标题 `新建视图/快照特性`，页签 `视图特性/快照特性`，pending 18，OK 禁用 |
+| 聚焦读回 `r13-textstyle-{dark,light}`（`STYLE`） | 标题 `文字样式`；当前 `当前文字样式：Standard`；按钮含 `设为当前(禁，当前即当前)/新建.../删除/应用(禁)/取消/帮助(禁)`；pending 17；官方占位字段 `fontName,fontStyle,useBigFont,annotative,matchOrientation,height,upsideDown,backwards,vertical,widthFactor,obliqueAngle` |
+| 聚焦读回 `r13-tableml-{dark,light}`（`TABLESTYLE` → `MLSTYLE`） | 表格样式标题 `表格样式`（Manager；Modify/New 按钮为无文本图标按钮，测试覆盖）；多线样式标题 `多线样式`，按钮 `STANDARD1当前/设为当前(禁，当前)/新建.../修改.../重命名(禁)/删除(禁)/加载...(禁)/保存...(禁)/确定/取消/帮助(禁)` |
+| 聚焦读回 `r13-linetype-{dark,light}`（LAYER → 线型单元格 → `加载...`） | Load 按钮可用并打开 `加载或重载线型`：按钮 `文件...(禁)/确定(禁)/取消/帮助(禁)`；pending 5 |
+| 聚焦读回 `r13-statusbar-{dark,light}`（example01 加载后） | `.statusbar__scale` = `<output>` 文本 `1:1`，aria-label `注释比例: 1:1`，title 含只读/CANNOSCALE/SCALELISTEDIT 说明；drafting chip 顺序仍 `栅格,捕捉,正交,对象捕捉` |
+
+边界：许可 AutoCAD 截图仅作内部结构/措辞依据（仓库外，不进入 UI 文案）；逐像素 baseline 仍 **NOT RUN**；Wayland 原生/物理输入、
+其它载体运行时 **NOT VERIFIED**。View Manager：属性/相机/New 创建/Update Layers/Edit Boundaries/Preset Views 未建模；
+Text Style：Font/Size/Effects/Preview/All styles 过滤未建模（仅 Font resource keys 与样式表 CRUD/Set Current 真实）；
+Table Style：Set Current/Delete/List、Starting table/Table direction/Cell styles/Borders 全套未建模，Copy 名落 `<base>_Copy`；
+Multiline：Rename/Delete/Load/Save 与 Caps/Fill/Elements 未建模（样式会话级）；Load Linetypes：全部加载器未实现仅壳；
+Status annotation scale 只读不可在此修改；Rust 去品牌仅改 message 字面量（协议魔数/稳定 marker/命令 token/注释保留）；
+本轮无新的函数行为改动。第 8 轮调研产物在仓库外只读。

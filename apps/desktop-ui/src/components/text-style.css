@@ -1,5 +1,6 @@
-/* Text Style Manager modal: style list + actions on the left, font resource-key
-   editor on the right. Portalled to body; chrome tokens keep both themes. */
+/* Text Style dialog: Styles list, filter and preview on the left; Font, Size
+   and Effects groups plus the action buttons on the right; resource-key editor
+   inside the Font group. Portalled to body; chrome tokens keep both themes. */
 .text-style__backdrop {
   position: fixed;
   inset: 0;
@@ -13,7 +14,7 @@
 .text-style {
   display: flex;
   flex-direction: column;
-  width: min(640px, calc(100vw - 32px));
+  width: min(700px, calc(100vw - 32px));
   max-height: calc(100vh - 32px);
   max-height: calc(100dvh - 32px);
   min-height: 0;
@@ -64,21 +65,28 @@
   font-size: 10.5px;
   line-height: 1.45;
 }
+.text-style__current {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 11.5px;
+  font-weight: 600;
+}
 .text-style__layout {
   display: grid;
-  grid-template-columns: 228px minmax(0, 1fr);
+  grid-template-columns: 216px minmax(0, 1fr);
   gap: 10px;
   min-height: 0;
 }
 .text-style__left,
 .text-style__right { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.text-style__right { flex-direction: row; align-items: flex-start; gap: 8px; }
 .text-style__section {
   margin: 0;
-  color: var(--text-dim);
-  font-size: 10.5px;
+  color: var(--text);
+  font-size: 11.5px;
   font-weight: 600;
-  letter-spacing: .3px;
-  text-transform: uppercase;
+  letter-spacing: 0;
 }
 .text-style__subhead {
   margin: 0;
@@ -97,8 +105,14 @@
   border-radius: var(--radius);
   background: var(--chrome);
   overflow: hidden;
-  max-height: 250px;
+  max-height: 170px;
   overflow-y: auto;
+}
+.text-style__list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
 }
 .text-style__row {
   display: flex;
@@ -119,6 +133,7 @@
 .text-style__list li:last-child .text-style__row { border-bottom: 0; }
 .text-style__row:hover { background: var(--hover); }
 .text-style__row.is-selected { background: var(--field); color: var(--text); font-weight: 600; }
+.text-style__row.is-current .text-style__row-name { font-weight: 600; }
 .text-style__row:focus-visible { outline-offset: -2px; }
 .text-style__row-name {
   flex: 1 1 auto;
@@ -137,6 +152,51 @@
   font-size: 10px;
   font-weight: 400;
 }
+.text-style__current-badge {
+  flex: 0 0 auto;
+  padding: 1px 5px;
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  color: var(--text-dim);
+  font-family: var(--font-ui);
+  font-size: 9.5px;
+  font-weight: 400;
+}
+.text-style__filter select {
+  width: 100%;
+  min-height: 24px;
+  padding: 3px 7px;
+  background: var(--field);
+  color: var(--text);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  font-family: var(--font-ui);
+  font-size: 11.5px;
+}
+.text-style__filter select:disabled { opacity: .7; }
+.text-style__preview-block { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.text-style__preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 76px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--field);
+  color: var(--text);
+  font-size: 28px;
+  line-height: 1.1;
+  user-select: none;
+}
+.text-style__pending-note {
+  margin: 0;
+  color: var(--text-muted);
+  font-family: var(--font-ui);
+  font-size: 10px;
+  line-height: 1.4;
+}
+.text-style__pending-note--tight { font-size: 9.5px; line-height: 1.3; }
 .text-style__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .text-style__inline {
   display: flex;
@@ -201,6 +261,90 @@
   color: var(--text);
 }
 .text-style__form { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.text-style__groups { flex: 1 1 auto; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.text-style__group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  padding: 6px 8px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--chrome);
+}
+.text-style__group-title {
+  margin: 0;
+  color: var(--text-dim);
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+.text-style__group-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 6px 10px;
+  align-items: start;
+  min-width: 0;
+}
+.text-style__pending-field { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.text-style__pending-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 11px;
+}
+.text-style__pending-check input[type="checkbox"] { flex: 0 0 auto; margin: 0; }
+.text-style__field-label {
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 11px;
+}
+.text-style__pending-input {
+  width: 100%;
+  min-width: 0;
+  min-height: 24px;
+  padding: 3px 7px;
+  background: var(--field);
+  color: var(--text-dim);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  font-family: var(--font-ui);
+  font-size: 11.5px;
+  opacity: .8;
+}
+.text-style__pending-field[data-field="useBigFont"],
+.text-style__pending-check[data-field="useBigFont"],
+.text-style__resources { grid-column: 1 / -1; }
+.text-style__pending-field[data-field="height"] { grid-column: 2; grid-row: 1; }
+.text-style__pending-check[data-field="matchOrientation"] { grid-column: 1; grid-row: 2; align-self: start; }
+.text-style__pending-field[data-field="widthFactor"] { grid-column: 2; grid-row: 1; }
+.text-style__pending-field[data-field="obliqueAngle"] { grid-column: 2; grid-row: 2; }
+.text-style__resources {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding-top: 6px;
+  border-top: 1px solid var(--line-soft);
+}
+.text-style__resource-note {
+  margin: 0;
+  color: var(--text-muted);
+  font-family: var(--font-ui);
+  font-size: 10px;
+  line-height: 1.4;
+}
+.text-style__side-buttons {
+  flex: 0 0 92px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.text-style__side-buttons .ui-button { width: 100%; justify-content: center; }
 .text-style__keys {
   display: flex;
   flex-direction: column;

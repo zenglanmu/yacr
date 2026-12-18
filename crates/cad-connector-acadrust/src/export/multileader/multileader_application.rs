@@ -44,11 +44,11 @@ pub(crate) const REASON_CONTEXT_DEFAULTS: &str =
 pub(crate) const REASON_TOLERANCE_READER: &str =
     "tolerance content is written as entity 172 = 3 plus the CONTEXT_DATA text fields (DXF has no \
      separate tolerance payload) and the MLEADERSTYLE 170 record is written as 3, because \
-     acadrust 0.6.8's DXF reader reports 172 = 3 as no content and the reload resolves the kind \
+     the built-in DXF reader reports 172 = 3 as no content and the reload resolves the kind \
      from the style record";
 /// Standing named deviation: parsed source groups the model never reads.
 pub(crate) const REASON_UNMODELLED_GROUPS: &str =
-    "these parsed MULTILEADER groups have no model field, so they are written as acadrust \
+    "these parsed MULTILEADER groups have no model field, so they are written as built-in \
      defaults and are not round-tripped: entity-tail text frame (292), annotation scale (293), \
      text direction negative (294), text align in IPE (178) and extend leader to text (295), \
      plus context text boundary height (44), text height automatic (293) and word break (295)";
@@ -328,7 +328,7 @@ pub(crate) fn emit_multileader(
             Some(StyleContentType::Tolerance) => reasons.push(REASON_TOLERANCE_READER.into()),
             other => reasons.push(format!(
                 "this leader's tolerance content kind cannot round-trip: it is written as entity \
-                 172 = 3, but acadrust 0.6.8's DXF reader reports 172 = 3 as no content and the \
+                 172 = 3, but the built-in DXF reader reports 172 = 3 as no content and the \
                  shared MLEADERSTYLE record '{style_name}' carries content kind {:?}, so a reload \
                  reads this leader as text/none content instead of a tolerance frame",
                 other

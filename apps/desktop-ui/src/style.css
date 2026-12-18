@@ -2500,6 +2500,26 @@ button, input, select { font: inherit; color: inherit; }
   color: var(--accent-text);
   border-color: currentColor;
 }
+/* The read-only annotation-scale chip: the drawing's real active scale name
+   (`cad_status.activeScale.name`, e.g. `1:1`), after the drafting chips. A
+   fixed cell with tabular digits so a scale change cannot nudge the tool chip;
+   a longer scale name ellipsizes instead of widening the bar. It is a readout,
+   never a control: the scale list opens through SCALELISTEDIT. */
+.statusbar__scale {
+  display: inline-flex; align-items: center; gap: 5px;
+  flex: 0 0 auto;
+  width: 11ch;
+  height: 20px; padding: 0 6px;
+  border: 1px solid var(--line-soft); border-radius: 4px;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+.statusbar__scale .icon { color: var(--accent-text); }
+.statusbar__scale .mono {
+  flex: 1 1 auto; min-width: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--text);
+}
 /* Active-tool chip: the tool name and the captured count / open-ended notice.
    The **full prompt is deliberately absent**: it lives in the command window's
    prompt row (and the near-cursor dynamic input), because a 26px status-bar row

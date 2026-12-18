@@ -423,7 +423,7 @@ fn a_table_without_the_extra_fields_writes_a_bare_table_content_mirror() {
     assert_eq!(
         contents.len(),
         1,
-        "acadrust writes exactly one TABLECONTENT mirror"
+        "the writer writes exactly one TABLECONTENT mirror"
     );
     let content = contents[0];
     assert!(content.name.is_empty());

@@ -152,7 +152,7 @@ impl Application {
                     "setbylayer",
                     "locked",
                     format!(
-                        "entity {} is on locked layer '{name}'; AutoCAD does not modify objects \
+                        "entity {} is on locked layer '{name}'; this build does not modify objects \
                          on locked layers, so the whole command is refused",
                         entity.id.0
                     ),

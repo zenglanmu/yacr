@@ -38,7 +38,7 @@ pub(crate) fn lineweight_edit(
                     table_refusal(
                         "tabledit.format_lineweight",
                         format!(
-                            "{millimetres} mm is not a canonical AutoCAD lineweight; the DXF \
+                            "{millimetres} mm is not a canonical lineweight; the DXF \
                              border groups carry 1/100 mm integers, so only the canonical list \
                              (0.00, 0.05, 0.09, 0.13, 0.15, 0.18, 0.20, 0.25, 0.30, 0.35, 0.40, \
                              0.50, 0.53, 0.60, 0.70, 0.80, 0.90, 1.00, 1.06, 1.20, 1.40, 1.58, \
