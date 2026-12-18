@@ -218,7 +218,9 @@ pub(crate) fn vendor_primitives_have_pick_geometry(primitives: &[VendorPrimitive
         VendorPrimitive::Arc { .. } | VendorPrimitive::Circle { .. } | VendorPrimitive::Text(_) => {
             true
         }
-        VendorPrimitive::Block { .. } => false,
+        VendorPrimitive::Block { .. }
+        | VendorPrimitive::BlockAffine { .. }
+        | VendorPrimitive::BlockFit { .. } => false,
     })
 }
 
@@ -281,7 +283,9 @@ fn vendor_pick_children(primitives: &[VendorPrimitive]) -> Vec<SemanticGeometry>
             VendorPrimitive::Text(text) => {
                 children.push(SemanticGeometry::Point(text.origin));
             }
-            VendorPrimitive::Block { .. } => {}
+            VendorPrimitive::Block { .. }
+            | VendorPrimitive::BlockAffine { .. }
+            | VendorPrimitive::BlockFit { .. } => {}
             // A `Lines` primitive with fewer than two points, or an odd-length
             // `Segments` list, has no pickable edge at all.
             VendorPrimitive::Lines(_) | VendorPrimitive::Segments(_) => {}

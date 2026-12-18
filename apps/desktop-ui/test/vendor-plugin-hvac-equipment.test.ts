@@ -10,9 +10,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { decode, extractSemantics } from '../../../plugins/tch/src/index.ts';
-import { encodeSemanticsFrame, SEMANTICS_REQUEST_MAGIC } from '../../../plugins/tch/src/semantics.ts';
-import type { SemanticsFrameRow, SemanticsRow } from '../../../plugins/tch/src/semantics.ts';
-import { BitWriter, buildRecordsFrame, makeRecord } from './vendor-plugin-fixtures.ts';
+import { encodeSemanticsFrame, SEMANTICS_REQUEST_MAGIC } from '../../../plugins/tch/src/semantics/index.ts';
+import type { SemanticsFrameRow, SemanticsRow } from '../../../plugins/tch/src/semantics/index.ts';
+import { BitWriter, buildRecordsFrame, makeRecord } from '../../../plugins/tch/test/vendor-plugin-fixtures.ts';
 
 const DATAMAP_BEGIN = 'TDBXDATAMAP_BLOCK_BEGIN_';
 const DATAMAP_END = 'TDBXDATAMAP_BLOCK_END_';

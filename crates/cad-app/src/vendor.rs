@@ -26,9 +26,34 @@ use crate::VendorRecord;
 
 /// Vendor wire/frame ABI version. Bumped only for a breaking layout change.
 ///
-/// v4 extends the result frame with primitive kind 5 (block insert). The
-/// records-frame layout is unchanged from v3.
+/// Primitive kinds 5 (block insert), 6 (general affine block reference) and 7
+/// (fit-scaled block reference) are result-frame parser extensions under the
+/// same ABI v1 frame layout. An older host that does not know kind 7 refuses it
+/// explicitly with `vendor.unsupported_primitive: 7` instead of misreading the
+/// payload.
 pub const VENDOR_ABI_VERSION: u32 = 1;
+
+/// Kind-7 anchor modes: insertion base point at `origin`, block bounding-box
+/// centre in X/Y, or block bounding-box bottom-centre in X/Y. The Z anchor is
+/// never shifted; `origin.z` is always preserved.
+pub const BLOCK_FIT_ANCHOR_ORIGIN: u8 = 0;
+pub const BLOCK_FIT_ANCHOR_CENTER_XY: u8 = 1;
+pub const BLOCK_FIT_ANCHOR_BOTTOM_CENTER: u8 = 2;
+/// Largest accepted kind-7 anchor mode.
+pub const MAX_BLOCK_FIT_ANCHOR: u8 = BLOCK_FIT_ANCHOR_BOTTOM_CENTER;
+/// Kind-7 fit flag: derive the Y scale from the fitted X scale when the block's
+/// Y extent is larger than half its X extent; otherwise leave Y at unit scale.
+pub const BLOCK_FIT_FLAG_Y_FOLLOW_X: u8 = 1;
+/// Every kind-7 fit flag this host understands.
+pub const BLOCK_FIT_KNOWN_FLAGS: u8 = BLOCK_FIT_FLAG_Y_FOLLOW_X;
+/// A positive target component at or below this threshold is treated as an
+/// explicit scale rather than a world-size fit (the `-1` sentinel falls
+/// here and leaves the axis at unit scale).
+pub const BLOCK_FIT_TARGET_EPSILON: f64 = 1.0e-9;
+/// A block extent at or below this threshold has no reliable size to fit
+/// against; a positive target falls back to unit scale instead of dividing by
+/// near-zero.
+pub const BLOCK_FIT_EXTENT_EPSILON: f64 = 1.0e-6;
 
 /// Records frame magic (`"YAND"`, little-endian).
 pub const RECORDS_MAGIC: u32 = 0x5941_4e44;
@@ -91,6 +116,64 @@ pub enum VendorPrimitive {
         scale: Point3,
         /// Rotation about Z in radians.
         rotation: f64,
+    },
+    /// A general affine block reference (kind 6).
+    ///
+    /// A block-local point `p` maps to
+    /// `origin + x_axis * p.x + y_axis * p.y + z_axis * p.z`; the block's
+    /// insertion base point is subtracted first, so the composed placement is
+    /// `origin + Basis * (p - base)`, matching the kind-5 convention. The three
+    /// axis vectors are the columns of the 3x3 linear basis, which can express
+    /// rotation about horizontal axes and shear that kind 5 cannot.
+    BlockAffine {
+        /// Source DWG handle of the block definition.
+        block: u64,
+        /// Translation applied after the linear basis.
+        origin: Point3,
+        /// Image of the block local X unit vector (first basis column).
+        x_axis: Point3,
+        /// Image of the block local Y unit vector (second basis column).
+        y_axis: Point3,
+        /// Image of the block local Z unit vector (third basis column).
+        z_axis: Point3,
+    },
+    /// A fit-scaled block reference (kind 7).
+    ///
+    /// The host measures the referenced block's local geometry extent (over
+    /// its expanded display fragments, after removing the insertion base point)
+    /// and derives a per-axis scale:
+    ///
+    /// * `target_size` component `> BLOCK_FIT_TARGET_EPSILON`: fit that world
+    ///   dimension, `scale = target / extent`; when the block extent on the axis
+    ///   is `<= BLOCK_FIT_EXTENT_EPSILON` the scale stays `1`.
+    /// * `target_size` component `<= BLOCK_FIT_TARGET_EPSILON`: use its absolute
+    ///   value as an explicit scale (`-1` is the "leave unit scale" sentinel,
+    ///   `0` collapses the axis).
+    ///
+    /// `BLOCK_FIT_FLAG_Y_FOLLOW_X` overrides the Y axis with the rule used by
+    /// door/window references: `scale.y = scale.x` when
+    /// `extent.x * 0.5 < extent.y`, else `1`.
+    ///
+    /// The linear map is a Z rotation (`rotation`) times that scale. `anchor`
+    /// then translates the scaled local bounding box to `origin`:
+    /// `ORIGIN` keeps the insertion base point at `origin`; `CENTER_XY` and
+    /// `BOTTOM_CENTER` align the scaled X/Y bounding-box centre or bottom-centre
+    /// (minimum Y) with `origin.x`/`origin.y` after rotation, leaving Z at
+    /// `origin.z`. The placed block then expands through the kind-5 path.
+    BlockFit {
+        /// Source DWG handle of the block definition.
+        block: u64,
+        /// Anchor target point in world coordinates.
+        origin: Point3,
+        /// Desired world dimensions per local axis; non-positive components are
+        /// explicit absolute scales (the `-1` sentinel leaves unit scale).
+        target_size: Point3,
+        /// Rotation about Z in radians.
+        rotation: f64,
+        /// Anchor mode: `BLOCK_FIT_ANCHOR_*`.
+        anchor: u8,
+        /// Fit flags: `BLOCK_FIT_FLAG_*`.
+        flags: u8,
     },
 }
 

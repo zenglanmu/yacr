@@ -45,7 +45,10 @@ use super::CadSession;
 use std::fmt;
 use std::sync::Arc;
 
-use cad_app::vendor::{encode_records_frame, VendorEntityPrimitives, VendorPrimitive, VendorText};
+use cad_app::vendor::{
+    encode_records_frame, VendorEntityPrimitives, VendorPrimitive, VendorText,
+    BLOCK_FIT_KNOWN_FLAGS, MAX_BLOCK_FIT_ANCHOR,
+};
 use cad_domain::Point3;
 use serde::Serialize;
 

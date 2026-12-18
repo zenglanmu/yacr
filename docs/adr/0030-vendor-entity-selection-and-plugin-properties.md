@@ -191,7 +191,7 @@ type PluginCommandDecision = { handled: true; messageKey: string } | null;
   （`crates/cad-connector-acadrust/src/entity/convert.rs:526-547`）。
 - 代理缓存不是可靠兜底：公开样本的 TCH proxy 常见只有 `PUSH_MATRIX`/`POP_MATRIX`、零 primitive
   （[ACadSharp #1131](https://github.com/DomCR/ACadSharp/issues/1131)）；TCH 也没有公开格式规范，
-  base 1–5 与 9–14（T20/T30 cipher）都靠逆向（MiniCAD `TchCipher.h`/`TchWall.h`）。
+  base 1–5 与 9–14（T20/T30 cipher）按格式观察与既有实现对照解码。
 - 结论：`.ymodel` 重开后没有任何路径能重建 TCH 派生表示；必须显式持久化**版本无关语义**。
 
 ### D7 持久化语义，不持久化原始 class body

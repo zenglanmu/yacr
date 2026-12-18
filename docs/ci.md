@@ -11,7 +11,10 @@
 `scripts/test-ui-migration-guards.py`（迁移守卫契约）、
 `scripts/check-command-docs.py`（§2/§2b/§3.7 的命令名与别名一致性，权威是
 `crates/cad-ui-core/src/session/commands.rs`）与它的自测
-`scripts/test-check-command-docs.py`（注入伪造名字/别名，断言检查器必然非零退出）。
+`scripts/test-check-command-docs.py`（注入伪造名字/别名，断言检查器必然非零退出）；
+`scripts/check-internal-reference-traces.py`（docs/README 不得保留 TCH 内部细节与内部
+地址；默认不扫子模块，`--include-plugin-docs` 可显式纳入）与它的自测
+`scripts/test-check-internal-reference-traces.py`。
 
 > **2026-10-16 迁移状态（2026-10-23 增补）**：桌面已迁移到 React/Tauri（`apps/app-linux`、`yacr`）。
 > 编译门禁已加入 Tauri/GTK 前置（`libwebkit2gtk-4.1-dev`）与 React 前端构建
@@ -290,6 +293,8 @@ python3 scripts/check-file-size.py   # 代码文件 ≤1000 行；文档不计�
 python3 scripts/check-file-naming.py # 文件名禁止 part<数字> 拆分段；自测 scripts/test-check-file-naming.py
 python3 scripts/check-command-docs.py     # docs/shortcuts.md §2/§2b + autocad-2026-command-coverage.md 的「测量选择子」一节
 python3 scripts/test-check-command-docs.py  # 自测：注入伪造 canonical + 伪造别名，必须退出 1
+python3 scripts/check-internal-reference-traces.py  # docs/README 不得保留 TCH 内部细节/内部地址
+python3 scripts/test-check-internal-reference-traces.py  # 自测：注入逆向痕迹/内部地址，必须退出 1
 cargo check --workspace --all-targets --locked
 cargo check --workspace --lib --target wasm32-unknown-unknown --locked
 # React 前端

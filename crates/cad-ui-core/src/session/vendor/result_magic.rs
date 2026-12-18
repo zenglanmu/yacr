@@ -17,7 +17,12 @@ pub const MAX_TEXT_BYTES: usize = 4096;
 /// overflows the scene float range; real symbol blocks scale by a wall width.
 pub const MAX_BLOCK_SCALE: f64 = 1.0e6;
 /// Upper bound of one result payload (base64-decoded bytes).
-pub const MAX_RESULT_BYTES: usize = 4 * 1024 * 1024;
+///
+/// Full-drawing spatial results for large drawings can exceed 4 MiB; 32 MiB
+/// matches the semantics-frame bound while the per-frame count limits
+/// ([`MAX_ENTITY_GROUPS`], [`MAX_PRIMITIVE_COUNT`], [`MAX_PRIMITIVE_POINTS`])
+/// still bound parsing and memory.
+pub const MAX_RESULT_BYTES: usize = 32 * 1024 * 1024;
 /// Plugin → host semantics frame magic (`"YANE"`, ADR-0030 D8).
 pub const SEMANTICS_RESULT_MAGIC: u32 = 0x5941_4e45;
 /// Upper bound of one semantics frame (base64-decoded bytes).
