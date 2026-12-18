@@ -55,6 +55,17 @@ export function quickPropertiesView(view: PropertiesView): PropertiesView {
   return { ...view, sections };
 }
 
+/** The compact palette width for a viewport width (desktop default 268 px). */
+export function quickPropertiesWidth(layerWidth: number | undefined): number {
+  const viewport = typeof layerWidth === 'number' && Number.isFinite(layerWidth) && layerWidth > 0
+    ? Math.round(layerWidth)
+    : 1280;
+  return Math.min(
+    QUICK_PROPERTIES_MAX_WIDTH,
+    Math.max(QUICK_PROPERTIES_MIN_WIDTH, Math.min(QUICK_PROPERTIES_WIDTH, viewport)),
+  );
+}
+
 /** The default viewport placement: a small float near the upper-right, clear of the ViewCube. */
 export function quickPropertiesGeometry(layerWidth: number | undefined): {
   left: number;
@@ -64,9 +75,6 @@ export function quickPropertiesGeometry(layerWidth: number | undefined): {
   const viewport = typeof layerWidth === 'number' && Number.isFinite(layerWidth) && layerWidth > 0
     ? Math.round(layerWidth)
     : 1280;
-  const width = Math.min(
-    QUICK_PROPERTIES_MAX_WIDTH,
-    Math.max(QUICK_PROPERTIES_MIN_WIDTH, Math.min(QUICK_PROPERTIES_WIDTH, viewport)),
-  );
+  const width = quickPropertiesWidth(viewport);
   return { left: Math.max(12, viewport - width - 420), top: 150, width };
 }

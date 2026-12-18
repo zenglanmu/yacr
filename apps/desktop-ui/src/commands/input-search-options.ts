@@ -145,6 +145,20 @@ export function parseSuggestionDelayInput(raw: unknown): number | null {
   return value;
 }
 
+/**
+ * Whether a typed line is the bare `INPUTSEARCHOPTIONS` dialog selector.
+ *
+ * Exactly one token after trimming (`trim` + upper-case): the dialog word the
+ * chrome answers itself (the Input Search Options dialog is a local preference
+ * surface, so it opens with or without a document). The dashed
+ * `-INPUTSEARCHOPTIONS` and any argument form stay the host's lines and are
+ * never intercepted here; an internal newline or whitespace is a second token
+ * and does not match.
+ */
+export function isInputSearchOptionsDialogCommand(text: unknown): boolean {
+  return String(text ?? '').trim().toUpperCase() === 'INPUTSEARCHOPTIONS';
+}
+
 // --- The module-level store both the hook and the menu read -----------------
 
 let currentPreferences: InputSearchPreferences | null = null;

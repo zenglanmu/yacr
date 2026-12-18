@@ -5,22 +5,41 @@
 // which filters rows to the common Quick Properties subset. It paints above the
 // drawing without changing the native CAD partition rect; the full Properties
 // palette remains one header button away.
+//
+// Placement follows the host's QPLOCATION: 0 (cursor-dependent) anchors an
+// untouched window near the last pointer position, clamped to the viewport; 1
+// (static) or a host that does not report it keeps the fixed default placement.
+// The pointer tracker lives in `quick-properties-position.ts` and starts at
+// module load, so a pointer move that happens before the first automatic
+// display (window not mounted yet) is already recorded. A user-dragged window
+// keeps its dragged geometry (FloatingWindow `touched`).
 import React from 'react';
-import { useI18n } from '../context.ts';
+import { useI18n, useShell } from '../context.ts';
 import { FloatingWindow } from './FloatingWindow.tsx';
 import { PropertiesPalette } from './PropertiesPalette.tsx';
 import { closeQuickPropertiesPanel } from '../properties/quick-properties-panel.ts';
 import {
   QUICK_PROPERTIES_MAX_WIDTH,
   QUICK_PROPERTIES_MIN_WIDTH,
-  quickPropertiesGeometry,
 } from '../properties/quick-properties.ts';
+import { statusQpLocation } from '../cad/cad-status-shape.ts';
+import {
+  lastQuickPropertiesPointer,
+  quickPropertiesGeometryForLocation,
+} from '../properties/quick-properties-position.ts';
 import './quick-properties.css';
 
 export function QuickPropertiesWindow() {
   const { t } = useI18n();
+  const shell = useShell();
+  const qpLocation = statusQpLocation(shell.status);
+  // Remounting on a QPLOCATION change lets FloatingWindow re-apply the default
+  // placement while the window is untouched (a user-dragged window keeps its
+  // geometry). Pointer moves themselves never remount.
+  const placementKey = qpLocation === null ? 'unknown' : String(qpLocation);
   return (
     <FloatingWindow
+      key={`quick-properties-placement-${placementKey}`}
       windowKey="quick-properties"
       frameClassName="quick-properties-window"
       container="viewport"
@@ -31,7 +50,11 @@ export function QuickPropertiesWindow() {
       initialZ={45}
       stackGroup="quick-properties"
       raiseOnPress={false}
-      defaultGeometry={layer => quickPropertiesGeometry(layer.width)}
+      defaultGeometry={layer => quickPropertiesGeometryForLocation(
+        qpLocation,
+        lastQuickPropertiesPointer(),
+        { width: layer.width, height: layer.height },
+      )}
       resizeLabel={t('palette.resize_width')}
       role="complementary"
       ariaLabel={t('quick_properties.title')}

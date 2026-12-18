@@ -1,5 +1,7 @@
 // AutoCAD 2024's Input Search Options dialog (the command line's right-click
-// `Input Search Options...` row, opened from the command line region itself).
+// `Input Search Options...` row and the bare `INPUTSEARCHOPTIONS` selector).
+// It is the chrome surface `inputSearchOptions` in `chrome/surfaces.ts` and is
+// mounted by `ChromeSurfaces`, never by the command line region itself.
 //
 // Layout follows the official 2024 screenshot: the AutoComplete and AutoCorrect
 // groups on the left, the two search checkboxes and the suggestion delay time
@@ -24,8 +26,10 @@
 // `OK` validates the delay, saves the preferences and closes; `Cancel`, Escape
 // and a backdrop press discard the draft and close. The dialog is portalled to
 // `body`, owns the keyboard while open (capture-phase Escape), focuses the first
-// active control on open and restores the previously focused element on close;
-// the command line then hands focus back to its input.
+// active control on open and restores the previously focused element on close.
+// Both entry points (a typed command keeps the field focused; the menu row
+// focuses it before opening the surface) make that restore target the command
+// input, so closing returns the keyboard to the command line.
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons.tsx';

@@ -15,6 +15,9 @@
 // Properties float and keeps that same properties sheet on the compact layout.
 // `ABOUT` opens the same dialog the File tab's About action opens, so it needs
 // no layout either.
+// `INPUTSEARCHOPTIONS` opens the local Input Search Options dialog (the command
+// line's right-click menu row opens the same surface); it is a machine-local
+// preference dialog, so it needs neither a layout nor a document.
 // `CLEANSCREENON` sets the existing clean-screen state, so it needs no layout;
 // `CLEANSCREENOFF` clears that same state and needs no layout either.
 // `PROPERTIESCLOSE` closes the properties surface (window or sheet), so it
@@ -44,6 +47,7 @@ import { isNamedViewsDialogCommand } from '../cad/named-views.ts';
 import { isQuickSelectDialogCommand } from '../properties/quick-select.ts';
 import { isSelectionFilterDialogCommand } from '../cad/selection-filter-dialog.ts';
 import { isPurgeDialogCommand } from './purge-dialog.ts';
+import { isInputSearchOptionsDialogCommand } from './input-search-options.ts';
 import { isPlotDialogCommand } from '../cad/plot-dialog.ts';
 import { isDrawingPropertiesDialogCommand } from '../properties/drawing-properties.ts';
 import { isDimensionStyleDialogCommand } from '../properties/dimension-style.ts';
@@ -122,6 +126,8 @@ export type LocalSelectorResult =
   | { readonly kind: 'purge' }
   /** Open the AutoCAD 2024-style Plot dialog (bare `PLOT` or `PRINT`). */
   | { readonly kind: 'plot' }
+  /** Open the AutoCAD 2024-style Input Search Options dialog (bare `INPUTSEARCHOPTIONS`). */
+  | { readonly kind: 'inputSearchOptions' }
   | { readonly kind: 'drawingProperties' }
   | { readonly kind: 'dimensionStyle' }
   | { readonly kind: 'multileaderStyle' }
@@ -270,6 +276,7 @@ export function localSelectorFor(text: string, layout: LayoutMode): LocalSelecto
   if (isSelectionFilterDialogCommand(text)) return { kind: 'selectionFilter' };
   if (isPurgeDialogCommand(text)) return { kind: 'purge' };
   if (isPlotDialogCommand(text)) return { kind: 'plot' };
+  if (isInputSearchOptionsDialogCommand(text)) return { kind: 'inputSearchOptions' };
   if (isDrawingPropertiesDialogCommand(text)) return { kind: 'drawingProperties' };
   if (isDimensionStyleDialogCommand(text)) return { kind: 'dimensionStyle' };
   if (isMLeaderStyleDialogCommand(text)) return { kind: 'multileaderStyle' };
@@ -389,6 +396,8 @@ export interface LocalSelectorHost {
   readonly openPurge: () => void;
   /** Open the Plot dialog (bare `PLOT` / `PRINT`; argument forms stay the host's). */
   readonly openPlot: () => void;
+  /** Open the Input Search Options dialog (bare `INPUTSEARCHOPTIONS`; local preferences). */
+  readonly openInputSearchOptions: () => void;
   /** Open the Drawing Properties dialog (bare `DWGPROPS`). */
   readonly openDrawingProperties: () => void;
   /** Open the Dimension Style Manager (bare `DIMSTYLE`). */
@@ -503,6 +512,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
     openSelectionFilter,
     openPurge,
     openPlot,
+    openInputSearchOptions,
     openDrawingProperties,
     openDimensionStyle,
     openMultileaderStyle,
@@ -576,6 +586,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
       case 'selectionFilter': openSelectionFilter(); break;
       case 'purge': openPurge(); break;
       case 'plot': openPlot(); break;
+      case 'inputSearchOptions': openInputSearchOptions(); break;
       case 'drawingProperties': openDrawingProperties(); break;
       case 'dimensionStyle': openDimensionStyle(); break;
       case 'multileaderStyle': openMultileaderStyle(); break;
@@ -665,6 +676,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
     requestOptions,
     openPurge,
     openPlot,
+    openInputSearchOptions,
     openResources,
     openProperties,
     openLayers,

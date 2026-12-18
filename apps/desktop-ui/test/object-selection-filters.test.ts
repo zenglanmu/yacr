@@ -1,20 +1,28 @@
 // AutoCAD 2024 Object Selection Filters dialog contract (bare `FILTER`): the
-// selector route, the pure model (official property/operator order, button
-// states, no-document projection), the chrome surface wiring, the disabled
-// placeholder contract of the component, and the bilingual catalog.
+// selector route, the real expression-builder model (closed property/operator
+// sets, term validation, list operations, top-level logic and the generated
+// `FILTER <expr>` line), button readiness, the pending controls, the FILTER
+// argument admission predicate (structured prefix expressions + legacy form),
+// the chrome surface wiring, the component source contract and the bilingual
+// catalog.
 //
-// The Rust `FILTER` command remains the authority for the structured
-// argument form (`FILTER <expr>`); this suite pins that the bare word opens the
-// dialog and every other spelling still falls through to the router. Named
-// filters stay one of the host's named refusals (`filter.named_unsupported`),
-// so the dialog never claims to save or apply a filter.
+// The Rust host remains the authority for semantics; this suite pins the local
+// grammar mirror (`parse_filter_request` / `split_tokens`) and the dialog that
+// submits through the shared command funnel.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readCatalog, readModule } from './helpers.ts';
 import { localSelectorFor } from '../src/commands/local-selectors.ts';
 import { admitCommandText, setCommandCatalog } from '../src/commands/commands.ts';
+import { ARGUMENT_COMMANDS } from '../src/commands/gating.ts';
 import { LOCAL_CHROME_COMMANDS } from '../src/commands/gating.ts';
 import { HOST_NAMES } from './helpers.ts';
+import {
+  isFilterArgument,
+  splitFilterTokens,
+  STRUCTURED_FILTER_OPERATORS,
+  STRUCTURED_FILTER_PROPERTIES,
+} from '../src/commands/argument-command-predicates.ts';
 import {
   SELECTION_FILTER_AXIS_OPERATOR,
   SELECTION_FILTER_AXIS_ROWS,
@@ -22,23 +30,51 @@ import {
   SELECTION_FILTER_APPLY_HINT_KEY,
   SELECTION_FILTER_BUTTONS,
   SELECTION_FILTER_BUILDER_HINT_KEY,
+  SELECTION_FILTER_COMPARATORS,
   SELECTION_FILTER_CURRENT_NONE_KEY,
+  SELECTION_FILTER_DEFAULT_LOGIC,
+  SELECTION_FILTER_DEFAULT_OPERATOR,
+  SELECTION_FILTER_DEFAULT_PROPERTY,
   SELECTION_FILTER_EXPRESSION_HINT_KEY,
   SELECTION_FILTER_EXPRESSION_SAMPLE,
   SELECTION_FILTER_HELP_PENDING_KEY,
   SELECTION_FILTER_LIST_EMPTY_KEY,
   SELECTION_FILTER_LOADING_KEY,
+  SELECTION_FILTER_LOGIC_HINT_KEY,
+  SELECTION_FILTER_LOGIC_LABEL_KEY,
+  SELECTION_FILTER_LOGIC_OPTIONS,
   SELECTION_FILTER_NAME_MAX,
   SELECTION_FILTER_NAMED_HINT_KEY,
   SELECTION_FILTER_NO_DOCUMENT_KEY,
   SELECTION_FILTER_OPERATORS,
+  SELECTION_FILTER_OPERATOR_LABEL_KEY,
   SELECTION_FILTER_PENDING_HINT_KEY,
   SELECTION_FILTER_PENDING_NOTE_KEY,
   SELECTION_FILTER_PROPERTIES,
   SELECTION_FILTER_SAVE_AS_PLACEHOLDER_KEY,
-  isSelectionFilterDialogCommand,
+  SELECTION_FILTER_SELECT_ITEM_HINT_KEY,
+  SELECTION_FILTER_SUBMIT_FAILED_KEY,
+  SELECTION_FILTER_VALUE_HINT_KEY,
+  SELECTION_FILTER_VALUE_LABEL_KEY,
+  SELECTION_FILTER_VALUE_PLACEHOLDER_KEY,
+  addSelectionFilterTerm,
+  clearSelectionFilterTerms,
+  deleteSelectionFilterTerm,
+  formatSelectionFilterValue,
   selectionFilterButton,
+  selectionFilterButtonState,
+  selectionFilterButtonStates,
   selectionFilterDialogModel,
+  selectionFilterExpression,
+  selectionFilterLogicForCount,
+  selectionFilterSelection,
+  selectionFilterSelectionAfterDelete,
+  selectionFilterTerm,
+  selectionFilterTermAt,
+  selectionFilterTermError,
+  selectionFilterTermText,
+  substituteSelectionFilterTerm,
+  isSelectionFilterDialogCommand,
 } from '../src/cad/selection-filter-dialog.ts';
 import {
   chromeSurfaceSnapshot,
@@ -70,6 +106,10 @@ const LOADED = {
   canFit: true,
 };
 
+const WALLS = Object.freeze({ property: 'LAYER', operator: '=', value: 'WALLS' });
+const LINE = Object.freeze({ property: 'TYPE', operator: '=', value: 'LINE' });
+const ARC = Object.freeze({ property: 'TYPE', operator: '=', value: 'ARC' });
+
 test('bare FILTER opens the dialog while argument, dashed and SSX forms stay router lines', () => {
   for (const text of ['FILTER', 'filter', ' Filter ', '\tFiLtEr\n']) {
     assert.equal(isSelectionFilterDialogCommand(text), true, JSON.stringify(text));
@@ -96,8 +136,8 @@ test('bare FILTER opens the dialog while argument, dashed and SSX forms stay rou
   assert.equal(localSelectorFor('-FILTER', 'desktop'), null);
   assert.equal(localSelectorFor('SSX', 'desktop'), null);
 
-  // Admission is untouched: FILTER is not a chrome-local command, the bare word
-  // and the legacy property form are admitted exactly as before.
+  // Admission: FILTER is not a chrome-local command; the bare word, the legacy
+  // form and the structured prefix expression are all admitted.
   assert.equal(LOCAL_CHROME_COMMANDS.includes('FILTER'), false);
   assert.deepEqual(admitCommandText('FILTER', { status: LOADED }), {
     kind: 'admitted', command: 'FILTER', reasonKey: null,
@@ -105,9 +145,117 @@ test('bare FILTER opens the dialog while argument, dashed and SSX forms stay rou
   assert.deepEqual(admitCommandText('FILTER LAYER Walls', { status: LOADED }), {
     kind: 'admitted', command: 'FILTER LAYER WALLS', reasonKey: null,
   });
+  assert.deepEqual(
+    admitCommandText('FILTER (AND (LAYER = "Walls 2") (TYPE = LINE))', { status: LOADED }),
+    {
+      kind: 'admitted',
+      command: 'FILTER (AND (LAYER = "WALLS 2") (TYPE = LINE))',
+      reasonKey: null,
+    },
+  );
 });
 
-test('the model pins the official 2024 property and logical-operator order', () => {
+test('FILTER admission mirrors the host split_tokens quote and parenthesis rules', () => {
+  assert.deepEqual(
+    splitFilterTokens('(AND (LAYER = "Walls 2") (TYPE = LINE))'),
+    ['(', 'AND', '(', 'LAYER', '=', 'Walls 2', ')', '(', 'TYPE', '=', 'LINE', ')', ')'],
+  );
+  // Quoted parentheses stay inside the value token.
+  assert.deepEqual(splitFilterTokens('LAYER = "A(B)C"'), ['LAYER', '=', 'A(B)C']);
+  // Unquoted parentheses are standalone tokens.
+  assert.deepEqual(splitFilterTokens('LAYER = A(B)C'), ['LAYER', '=', 'A', '(', 'B', ')', 'C']);
+  // No escape sequence: an escaped-looking quote still toggles the quoted run.
+  assert.equal(splitFilterTokens('LAYER = "A\\"B"'), null);
+  assert.equal(splitFilterTokens('LAYER = "unclosed'), null);
+  // Empty quoted tokens are preserved (and then rejected as values).
+  assert.deepEqual(splitFilterTokens('""'), ['']);
+});
+
+test('FILTER admission accepts structured prefix expressions and legacy lines', () => {
+  const parse = ARGUMENT_COMMANDS.FILTER.parse;
+  assert.equal(parse, isFilterArgument);
+  const valid = [
+    'LAYER = WALLS',
+    'LAYER = "Walls 2"',
+    '(LAYER = WALLS)',
+    '((LAYER = WALLS))',
+    '(AND (LAYER = WALLS) (TYPE = LINE))',
+    'AND LAYER = WALLS TYPE = LINE',
+    '(OR TYPE = LINE (AND LAYER = "Walls 2" COLOR = 1))',
+    '(XOR TYPE = LINE TYPE = ARC)',
+    'XOR TYPE = LINE TYPE = ARC',
+    'NOT LAYER = WALLS',
+    '(NOT (LAYER = WALLS))',
+    'and layer = walls type = line',
+    'LINEWEIGHT >= 25',
+    'LINETYPESCALE <= 2',
+    'TRANSPARENCY <> 0',
+    'TEXT ~ "Wall*"',
+    'NAME = Door',
+    'SPACE = Model',
+    'TYPE * *',
+    'LAYER = "A(B)C"',
+    // A known property followed by an unknown operator is the host's legacy
+    // `PROPERTY VALUE` line (the value is `! 1`), not a structured term.
+    'LAYER ! 1',
+    // A line that starts with a legacy property word and fails the structured
+    // parse falls back to the host's legacy one-shot form; `= ""` and an
+    // unbalanced quote are then just the legacy value text. (The builder never
+    // emits these forms; it refuses an empty value or an embedded quote.)
+    'LAYER = ""',
+    'LAYER = "unclosed',
+    // Legacy `<PROPERTY> <VALUE>` form (FILTER_PROPERTIES, unchanged).
+    'LAYER WALLS',
+    'TYPE LINE',
+    'COLOR 1',
+    'LINETYPE DASHED',
+    'LAYER My Layer',
+    'layer walls',
+  ];
+  for (const ok of valid) assert.equal(parse(ok), true, ok);
+
+  const invalid = [
+    '',
+    '   ',
+    'AND',
+    'OR',
+    'XOR',
+    'NOT',
+    '()',
+    '(AND)',
+    '(OR)',
+    '(XOR)',
+    '(NOT)',
+    '(LAYER = WALLS',
+    '(AND (LAYER = WALLS)',
+    '(LAYER = WALLS))',
+    '(AND (LAYER = WALLS) (TYPE = LINE)) extra',
+    '(XOR TYPE = LINE)',
+    '(XOR TYPE = LINE TYPE = ARC TYPE = CIRCLE)',
+    'XOR TYPE = LINE',
+    '(NOT LAYER = WALLS TYPE = LINE)',
+    'NOT NOT',
+    'FOO = X',
+    '(FOO = X)',
+    '(LAYER ! 1)',
+    '(LAYER = "")',
+    '(LAYER = "unclosed)',
+    'AND LAYER WALLS',
+    'AND (FOO = X)',
+    // Legacy keeps the existing four-word FILTER_PROPERTIES set: SPACE is only
+    // reachable through the structured form (`SPACE = Model` above), matching
+    // the existing isPropertyFilter boundary rather than widening it.
+    'SPACE Model',
+  ];
+  for (const bad of invalid) assert.equal(parse(bad), false, bad);
+
+  // GETSEL / QSELECT predicates are unchanged.
+  assert.equal(ARGUMENT_COMMANDS.GETSEL.parse('LAYER WALLS'), true);
+  assert.equal(ARGUMENT_COMMANDS.GETSEL.parse('SPACE MODEL'), false);
+  assert.equal(ARGUMENT_COMMANDS.QSELECT.parse('LAYER = WALLS'), true);
+});
+
+test('the model pins the official 2024 property/operator order and host vocabulary', () => {
   assert.deepEqual(SELECTION_FILTER_PROPERTIES.map(row => row.id), [
     'object', 'color', 'layer', 'linetype', 'lineweight',
     'linetype_scale', 'transparency', 'space', 'text', 'block_name',
@@ -119,6 +267,14 @@ test('the model pins the official 2024 property and logical-operator order', () 
     'selection_filter.property.transparency', 'selection_filter.property.space',
     'selection_filter.property.text', 'selection_filter.property.block_name',
   ]);
+  assert.deepEqual(SELECTION_FILTER_PROPERTIES.map(row => row.command), [
+    'TYPE', 'COLOR', 'LAYER', 'LINETYPE', 'LINEWEIGHT',
+    'LINETYPESCALE', 'TRANSPARENCY', 'SPACE', 'TEXT', 'NAME',
+  ]);
+  assert.deepEqual(
+    SELECTION_FILTER_PROPERTIES.map(row => row.command).sort(),
+    [...STRUCTURED_FILTER_PROPERTIES].sort(),
+  );
   assert.deepEqual(SELECTION_FILTER_PROPERTIES.map(row => en[row.labelKey]), [
     'Object', 'Color', 'Layer', 'Linetype', 'Lineweight',
     'Linetype scale', 'Transparency', 'Space', 'Text', 'Block name',
@@ -128,78 +284,275 @@ test('the model pins the official 2024 property and logical-operator order', () 
     'begin_and', 'begin_or', 'begin_xor', 'begin_not',
     'end_and', 'end_or', 'end_xor', 'end_not',
   ]);
-  assert.deepEqual(SELECTION_FILTER_OPERATORS.map(row => row.labelKey), [
-    'selection_filter.operator.begin_and', 'selection_filter.operator.begin_or',
-    'selection_filter.operator.begin_xor', 'selection_filter.operator.begin_not',
-    'selection_filter.operator.end_and', 'selection_filter.operator.end_or',
-    'selection_filter.operator.end_xor', 'selection_filter.operator.end_not',
-  ]);
   assert.deepEqual(SELECTION_FILTER_OPERATORS.map(row => en[row.labelKey]), [
     'Begin AND', 'Begin OR', 'Begin XOR', 'Begin NOT',
     'End AND', 'End OR', 'End XOR', 'End NOT',
   ]);
 
+  // The comparison dropdown is the host closed set, in host token order.
+  assert.deepEqual(SELECTION_FILTER_COMPARATORS.map(row => row.token), [
+    '=', '==', '!=', '<>', '>', '<', '>=', '<=', '~', '*',
+  ]);
+  assert.deepEqual(
+    SELECTION_FILTER_COMPARATORS.map(row => row.token),
+    [...STRUCTURED_FILTER_OPERATORS],
+  );
+  assert.deepEqual(SELECTION_FILTER_COMPARATORS.map(row => en[row.labelKey]), [
+    '= Equals', '== Equals (alias)', '!= Not equal', '<> Not equal (alias)',
+    '> Greater than', '< Less than', '>= Greater than or equal',
+    '<= Less than or equal', '~ Wildcard match', '* Select all',
+  ]);
+  assert.equal(zh['selection_filter.comparator.equal'], '= 等于');
+  assert.equal(zh['selection_filter.comparator.select_all'], '* 选择全部');
+
+  assert.deepEqual(SELECTION_FILTER_LOGIC_OPTIONS.map(row => row.id), ['AND', 'OR', 'XOR']);
+  assert.deepEqual(SELECTION_FILTER_LOGIC_OPTIONS.map(row => row.labelKey), [
+    'selection_filter.logic.and', 'selection_filter.logic.or', 'selection_filter.logic.xor',
+  ]);
+  assert.equal(SELECTION_FILTER_DEFAULT_PROPERTY, 'TYPE');
+  assert.equal(SELECTION_FILTER_DEFAULT_OPERATOR, '=');
+  assert.equal(SELECTION_FILTER_DEFAULT_LOGIC, 'AND');
+
   assert.deepEqual(SELECTION_FILTER_AXIS_ROWS.map(row => row.id), ['x', 'y', 'z']);
   assert.deepEqual(SELECTION_FILTER_AXIS_ROWS.map(row => en[row.labelKey]), ['X:', 'Y:', 'Z:']);
   assert.equal(SELECTION_FILTER_AXIS_OPERATOR, '=');
-
-  // The expression sample names the host's real structured command form.
   assert.equal(SELECTION_FILTER_EXPRESSION_SAMPLE, 'FILTER (AND (LAYER = "Walls") ...)');
   assert.equal(SELECTION_FILTER_NAME_MAX, 18, 'filter.nfl name limit');
 });
 
-test('only Cancel is live: every builder and named-filter button is pending', () => {
+test('term validation, formatting and the wildcard Select all token', () => {
+  assert.equal(selectionFilterTermError({ property: 'LAYER', operator: '=', value: 'WALLS' }), null);
+  assert.equal(selectionFilterTermError({ property: 'FOO', operator: '=', value: 'X' }),
+    'selection_filter.error.property');
+  assert.equal(selectionFilterTermError({ property: 'LAYER', operator: 'LIKE', value: 'X' }),
+    'selection_filter.error.operator');
+  assert.equal(selectionFilterTermError({ property: 'LAYER', operator: '=', value: '' }),
+    'selection_filter.error.value_required');
+  assert.equal(selectionFilterTermError({ property: 'LAYER', operator: '=', value: '   ' }),
+    'selection_filter.error.value_required');
+  assert.equal(selectionFilterTermError({ property: 'LAYER', operator: '=', value: 'A"B' }),
+    'selection_filter.error.quote');
+  // `*` ignores its value like the host matcher; the grammar still needs a token.
+  assert.equal(selectionFilterTermError({ property: 'TYPE', operator: '*', value: '' }), null);
+  assert.equal(selectionFilterTermError({ property: 'TYPE', operator: '*', value: 'ignored' }), null);
+
+  assert.deepEqual(selectionFilterTerm({ property: ' layer ', operator: '=', value: ' Walls 2 ' }), {
+    property: 'LAYER', operator: '=', value: 'Walls 2',
+  });
+  assert.deepEqual(selectionFilterTerm({ property: 'TYPE', operator: '*', value: '' }), {
+    property: 'TYPE', operator: '*', value: '*',
+  });
+  assert.equal(selectionFilterTerm({ property: 'FOO', operator: '=', value: 'X' }), null);
+
+  assert.equal(formatSelectionFilterValue('WALLS'), 'WALLS');
+  assert.equal(formatSelectionFilterValue('Walls*'), 'Walls*');
+  assert.equal(formatSelectionFilterValue('Walls 2'), '"Walls 2"');
+  assert.equal(formatSelectionFilterValue('A(B)'), '"A(B)"');
+  assert.equal(formatSelectionFilterValue('A B(C)'), '"A B(C)"');
+  assert.equal(selectionFilterTermText(WALLS), 'LAYER = WALLS');
+  assert.equal(selectionFilterTermText({ property: 'LAYER', operator: '=', value: 'Walls 2' }),
+    'LAYER = "Walls 2"');
+});
+
+test('list operations and selection helpers never mutate the input list', () => {
+  const empty = clearSelectionFilterTerms();
+  assert.deepEqual([...empty], []);
+  const one = addSelectionFilterTerm(empty, WALLS);
+  assert.deepEqual([...one], [WALLS]);
+  const two = addSelectionFilterTerm(one, LINE);
+  assert.deepEqual([...two], [WALLS, LINE]);
+  assert.deepEqual([...one], [WALLS], 'add never mutates the source list');
+  const replaced = substituteSelectionFilterTerm(two, 1, ARC);
+  assert.deepEqual([...replaced], [WALLS, ARC]);
+  assert.deepEqual([...two], [WALLS, LINE]);
+  assert.equal(substituteSelectionFilterTerm(two, null, ARC), two);
+  assert.equal(substituteSelectionFilterTerm(two, 5, ARC), two);
+  const deleted = deleteSelectionFilterTerm(two, 0);
+  assert.deepEqual([...deleted], [LINE]);
+  assert.equal(deleteSelectionFilterTerm(two, null), two);
+  assert.equal(deleteSelectionFilterTerm(two, -1), two);
+
+  assert.equal(selectionFilterTermAt(two, 1), LINE);
+  assert.equal(selectionFilterTermAt(two, null), null);
+  assert.equal(selectionFilterTermAt(two, 2), null);
+  assert.equal(selectionFilterSelection(2, 1), 1);
+  assert.equal(selectionFilterSelection(2, 2), null);
+  assert.equal(selectionFilterSelection(0, 0), null);
+  assert.equal(selectionFilterSelectionAfterDelete(1, 1, 1), 0);
+  assert.equal(selectionFilterSelectionAfterDelete(0, 0, 2), 0);
+  assert.equal(selectionFilterSelectionAfterDelete(2, 0, 2), 1);
+  assert.equal(selectionFilterSelectionAfterDelete(0, 0, 0), null);
+  assert.equal(selectionFilterSelectionAfterDelete(null, 0, 2), null);
+
+  assert.equal(selectionFilterLogicForCount('AND', 0), 'AND');
+  assert.equal(selectionFilterLogicForCount('OR', 1), 'AND');
+  assert.equal(selectionFilterLogicForCount('XOR', 2), 'XOR');
+  assert.equal(selectionFilterLogicForCount('XOR', 3), 'AND');
+  assert.equal(selectionFilterLogicForCount('OR', 3), 'OR');
+});
+
+test('the generated FILTER <expr> line follows the host grammar and is admitted', () => {
+  assert.deepEqual(selectionFilterExpression([], 'AND'), {
+    command: null, errorKey: 'selection_filter.error.empty',
+  });
+  // Single term is the host root-term form (no parentheses).
+  assert.deepEqual(selectionFilterExpression([WALLS], 'AND'), {
+    command: 'FILTER LAYER = WALLS', errorKey: null,
+  });
+  // A value with whitespace is double-quoted.
+  assert.deepEqual(
+    selectionFilterExpression([{ property: 'LAYER', operator: '=', value: 'Walls 2' }], 'AND'),
+    { command: 'FILTER LAYER = "Walls 2"', errorKey: null },
+  );
+  // A value with parentheses is double-quoted so split_tokens keeps it whole.
+  assert.deepEqual(
+    selectionFilterExpression([{ property: 'TEXT', operator: '~', value: 'Detail (A)' }], 'AND'),
+    { command: 'FILTER TEXT ~ "Detail (A)"', errorKey: null },
+  );
+  assert.deepEqual(selectionFilterExpression([WALLS, LINE], 'AND'), {
+    command: 'FILTER (AND (LAYER = WALLS) (TYPE = LINE))', errorKey: null,
+  });
+  assert.deepEqual(selectionFilterExpression([WALLS, LINE], 'OR'), {
+    command: 'FILTER (OR (LAYER = WALLS) (TYPE = LINE))', errorKey: null,
+  });
+  assert.deepEqual(selectionFilterExpression([LINE, ARC], 'XOR'), {
+    command: 'FILTER (XOR (TYPE = LINE) (TYPE = ARC))', errorKey: null,
+  });
+  assert.deepEqual(selectionFilterExpression([WALLS, LINE, ARC], 'AND'), {
+    command: 'FILTER (AND (LAYER = WALLS) (TYPE = LINE) (TYPE = ARC))', errorKey: null,
+  });
+  // XOR needs exactly two terms; NOT is not a builder logic.
+  assert.deepEqual(selectionFilterExpression([WALLS], 'XOR'), {
+    command: null, errorKey: 'selection_filter.error.xor_arity',
+  });
+  assert.deepEqual(selectionFilterExpression([WALLS, LINE, ARC], 'XOR'), {
+    command: null, errorKey: 'selection_filter.error.xor_arity',
+  });
+  assert.deepEqual(selectionFilterExpression([WALLS, LINE], 'NOR'), {
+    command: null, errorKey: 'selection_filter.error.logic',
+  });
+  assert.deepEqual(
+    selectionFilterExpression([{ property: 'LAYER', operator: '=', value: '' }], 'AND'),
+    { command: null, errorKey: 'selection_filter.error.value_required' },
+  );
+  // Select all emits the literal `*` value token (the host ignores it).
+  const selectAll = Object.freeze({ property: 'TYPE', operator: '*', value: '*' });
+  assert.deepEqual(selectionFilterExpression([selectAll, WALLS], 'AND'), {
+    command: 'FILTER (AND (TYPE * *) (LAYER = WALLS))', errorKey: null,
+  });
+
+  // Every generated line passes frontend admission and reaches the router.
+  for (const [terms, logic] of [
+    [[WALLS], 'AND'],
+    [[{ property: 'LAYER', operator: '=', value: 'Walls 2' }], 'AND'],
+    [[{ property: 'TEXT', operator: '~', value: 'Detail (A)' }], 'AND'],
+    [[WALLS, LINE], 'AND'],
+    [[WALLS, LINE], 'OR'],
+    [[LINE, ARC], 'XOR'],
+    [[selectAll, WALLS], 'AND'],
+  ]) {
+    const { command, errorKey } = selectionFilterExpression(terms, logic);
+    assert.equal(errorKey, null);
+    assert.equal(ARGUMENT_COMMANDS.FILTER.parse(command.slice('FILTER '.length)), true, command);
+    const admitted = admitCommandText(command, { status: LOADED });
+    assert.equal(admitted.kind, 'admitted', command);
+  }
+});
+
+test('button states: live controls enable by state; pending controls never enable', () => {
   assert.deepEqual(SELECTION_FILTER_BUTTONS.map(button => button.id), [
     'select', 'add_to_list', 'substitute', 'add_selected_object',
     'edit_item', 'delete', 'clear_list', 'delete_current_filter_list',
     'apply', 'cancel', 'help',
   ]);
+  const pendingIds = ['select', 'add_selected_object', 'delete_current_filter_list', 'help'];
   for (const button of SELECTION_FILTER_BUTTONS) {
-    if (button.id === 'cancel') {
-      assert.equal(button.enabled, true, 'cancel closes the dialog');
-      assert.equal(button.pending, false);
-    } else {
-      assert.equal(button.enabled, false, `${button.id} is a disabled placeholder`);
-      assert.equal(button.pending, true, `${button.id} is pending`);
-      assert.equal(typeof en[button.labelKey], 'string', button.labelKey);
-      assert.equal(typeof zh[button.labelKey], 'string', button.labelKey);
-    }
+    assert.equal(button.pending, pendingIds.includes(button.id), button.id);
+    assert.equal(button.labelKey.startsWith('selection_filter.'), true, button.id);
+    assert.equal(typeof en[button.labelKey], 'string', button.labelKey);
+    assert.equal(typeof zh[button.labelKey], 'string', button.labelKey);
   }
-  assert.equal(selectionFilterButton('apply').enabled, false);
-  assert.equal(selectionFilterButton('apply').pending, true);
+  assert.equal(selectionFilterButton('apply').pending, false);
   assert.equal(selectionFilterButton('cancel').enabled, true);
   assert.throws(() => selectionFilterButton('nope'), /unknown selection filter button/);
+
+  const suits = (overrides = {}) => selectionFilterButtonStates({
+    hasDocument: true,
+    termValid: false,
+    selectedIndex: null,
+    terms: [],
+    logic: 'AND',
+    ...overrides,
+  });
+  const enabled = (states, id) => selectionFilterButtonState(states, id).enabled;
+  assert.throws(() => selectionFilterButtonState(suits(), 'nope'),
+    /unknown selection filter button/);
+
+  // Empty list, invalid draft, no selection: only Cancel is enabled.
+  const empty = suits();
+  for (const button of empty) {
+    assert.equal(button.enabled, button.id === 'cancel', button.id);
+  }
+  for (const id of pendingIds) {
+    assert.equal(selectionFilterButtonState(empty, id).enabled, false, id);
+  }
+
+  // Valid draft appends; no selection keeps Substitute/Edit/Delete disabled.
+  const draft = suits({ termValid: true });
+  assert.equal(enabled(draft, 'add_to_list'), true);
+  assert.equal(enabled(draft, 'substitute'), false);
+  assert.equal(enabled(draft, 'edit_item'), false);
+  assert.equal(enabled(draft, 'delete'), false);
+  assert.equal(enabled(draft, 'clear_list'), false);
+  assert.equal(enabled(draft, 'apply'), false);
+
+  // One listed term: list/edit/delete/apply enable; selection gates substitution.
+  const one = suits({ terms: [WALLS], selectedIndex: 0, termValid: true });
+  assert.equal(enabled(one, 'add_to_list'), true);
+  assert.equal(enabled(one, 'substitute'), true);
+  assert.equal(enabled(one, 'edit_item'), true);
+  assert.equal(enabled(one, 'delete'), true);
+  assert.equal(enabled(one, 'clear_list'), true);
+  assert.equal(enabled(one, 'apply'), true);
+
+  // Apply needs an open drawing; building stays possible without one.
+  const noDocument = suits({ hasDocument: false, terms: [WALLS], selectedIndex: 0, termValid: true });
+  assert.equal(enabled(noDocument, 'apply'), false);
+  assert.equal(enabled(noDocument, 'add_to_list'), true);
+  assert.equal(enabled(noDocument, 'delete'), true);
+
+  // XOR with three terms is a local refusal: Apply disables.
+  const xorThree = suits({ terms: [WALLS, LINE, ARC], selectedIndex: 0, termValid: true, logic: 'XOR' });
+  assert.equal(enabled(xorThree, 'apply'), false);
+  const xorTwo = suits({ terms: [LINE, ARC], selectedIndex: 0, termValid: true, logic: 'XOR' });
+  assert.equal(enabled(xorTwo, 'apply'), true);
 });
 
-test('the dialog model reports document state but Apply is never enabled', () => {
+test('the dialog model reports document state; named filters stay unmodelled', () => {
   assert.deepEqual(selectionFilterDialogModel(LOADED), {
     hasDocument: true,
     loading: false,
-    applyEnabled: false,
     currentName: null,
+    namedFiltersModelled: false,
   });
   assert.deepEqual(selectionFilterDialogModel(null), {
     hasDocument: false,
     loading: false,
-    applyEnabled: false,
     currentName: null,
+    namedFiltersModelled: false,
   });
   assert.deepEqual(selectionFilterDialogModel(undefined), {
     hasDocument: false,
     loading: false,
-    applyEnabled: false,
     currentName: null,
+    namedFiltersModelled: false,
   });
   const loading = selectionFilterDialogModel({ ...LOADED, loading: true });
   assert.equal(loading.hasDocument, false);
   assert.equal(loading.loading, true);
-  assert.equal(loading.applyEnabled, false);
-
   const noDocument = selectionFilterDialogModel({ ...LOADED, documentLabel: null });
   assert.equal(noDocument.hasDocument, false);
   assert.equal(noDocument.loading, false);
-  assert.equal(noDocument.applyEnabled, false, 'Apply is disabled with no document too');
-  // A source status without the loading flag still counts as a ready document.
   assert.equal(selectionFilterDialogModel({ documentLabel: 'fixture.dwg' }).hasDocument, true);
 });
 
@@ -208,7 +561,6 @@ test('the chrome surface store opens and closes selectionFilter idempotently', (
   assert.equal(chromeSurfaceSnapshot().selectionFilter, false);
   openSelectionFilter();
   assert.equal(chromeSurfaceSnapshot().selectionFilter, true);
-  // One chrome float at a time: opening another surface closes this dialog.
   openLayerWalk();
   assert.equal(chromeSurfaceSnapshot().selectionFilter, false);
   openSelectionFilter();
@@ -222,7 +574,7 @@ test('the chrome surface store opens and closes selectionFilter idempotently', (
   resetChromeSurfaces();
 });
 
-test('the dialog renders the official layout with disabled pending placeholders only', async () => {
+test('the dialog is a real builder with named/nested/X/Y/Z/select pending controls', async () => {
   const dialog = await readModule('components/ObjectSelectionFiltersDialog.tsx');
   assert.ok(dialog.includes('createPortal('));
   assert.ok(dialog.includes('role="dialog"'));
@@ -238,25 +590,29 @@ test('the dialog renders the official layout with disabled pending placeholders 
   const order = [
     "t('selection_filter.list.label')",
     't(SELECTION_FILTER_LIST_EMPTY_KEY)',
+    't(SELECTION_FILTER_LOGIC_LABEL_KEY)',
     "t('selection_filter.group.select')",
     't(SELECTION_FILTER_BUILDER_HINT_KEY)',
     'SELECTION_FILTER_PROPERTIES.map',
     'SELECTION_FILTER_OPERATORS.map',
-    'value={SELECTION_FILTER_EXPRESSION_SAMPLE}',
+    'placeholder={SELECTION_FILTER_EXPRESSION_SAMPLE}',
+    'SELECTION_FILTER_COMPARATORS.map',
+    't(SELECTION_FILTER_VALUE_LABEL_KEY)',
+    't(SELECTION_FILTER_VALUE_HINT_KEY)',
     'SELECTION_FILTER_AXIS_ROWS.map',
-    'label(\'add_to_list\')',
-    'label(\'substitute\')',
-    'label(\'add_selected_object\')',
-    'label(\'edit_item\')',
-    'label(\'delete\')',
-    'label(\'clear_list\')',
+    "label('add_to_list')",
+    "label('substitute')",
+    "label('add_selected_object')",
+    "label('edit_item')",
+    "label('delete')",
+    "label('clear_list')",
     "t('selection_filter.group.named')",
     't(SELECTION_FILTER_CURRENT_NONE_KEY)',
     "t('selection_filter.save_as')",
-    'label(\'delete_current_filter_list\')',
-    'label(\'apply\')',
-    'label(\'cancel\')',
-    'label(\'help\')',
+    "label('delete_current_filter_list')",
+    "label('apply')",
+    "label('cancel')",
+    "label('help')",
   ];
   let previous = -1;
   for (const needle of order) {
@@ -265,47 +621,61 @@ test('the dialog renders the official layout with disabled pending placeholders 
     previous = index;
   }
 
-  // The model drives the projection and the real expression sample is shown.
+  // Real builder wiring: controlled inputs, live handlers and the funnel submit.
   assert.ok(dialog.includes('selectionFilterDialogModel(shell.status)'));
-  assert.ok(dialog.includes('SELECTION_FILTER_EXPRESSION_SAMPLE'));
-  assert.ok(dialog.includes('SELECTION_FILTER_NAME_MAX'));
-  assert.ok(dialog.includes('model.hasDocument'));
-  assert.ok(dialog.includes('SELECTION_FILTER_NO_DOCUMENT_KEY'));
-  assert.ok(dialog.includes('SELECTION_FILTER_LOADING_KEY'));
-  assert.ok(dialog.includes('t(SELECTION_FILTER_PENDING_NOTE_KEY)'));
-  assert.ok(dialog.includes('t(SELECTION_FILTER_PENDING_HINT_KEY)'));
-  assert.ok(dialog.includes('t(SELECTION_FILTER_NAMED_HINT_KEY)'));
-  assert.ok(dialog.includes('t(SELECTION_FILTER_APPLY_HINT_KEY)'));
-  assert.ok(dialog.includes('selection-filter-pending-note'));
-  assert.equal(dialog.includes('data-pending="true"'), true);
-
-  // No pending control writes anything: no onChange anywhere, and onClick only
-  // closes the dialog (header close and Cancel).
-  assert.equal(dialog.includes('onChange'), false, 'no writable pending control');
+  assert.ok(dialog.includes('selectionFilterExpression(terms, logic)'));
+  assert.ok(dialog.includes('selectionFilterTermError({ property, operator, value })'));
+  assert.ok(dialog.includes('selectionFilterButtonStates({'));
+  assert.ok(dialog.includes('onChange={event => changeProperty(event.target.value)}'));
+  assert.ok(dialog.includes('onChange={event => changeOperator(event.target.value)}'));
+  assert.ok(dialog.includes('onChange={event => changeValue(event.target.value)}'));
+  assert.ok(dialog.includes('onClick={addToList}'));
+  assert.ok(dialog.includes('onClick={substituteSelected}'));
+  assert.ok(dialog.includes('onClick={editSelected}'));
+  assert.ok(dialog.includes('onClick={deleteSelected}'));
+  assert.ok(dialog.includes('onClick={clearList}'));
+  assert.ok(dialog.includes('onClick={() => { void applyFilter(); }}'));
+  assert.ok(dialog.includes("shell.canCommand(command)"));
+  assert.ok(dialog.includes('await shell.submitCommand(command)'));
+  assert.ok(dialog.includes('onClose();'), 'Apply closes after an admitted submit');
+  assert.equal(dialog.includes('invoke('), false, 'the dialog never calls IPC directly');
   assert.equal(dialog.includes('defaultChecked'), false, 'no fake checked default');
-  assert.equal(dialog.includes('invoke('), false, 'the dialog never sends a host command');
-  assert.equal(dialog.includes('submitCommand'), false, 'Apply does not fabricate selection');
-  assert.equal((dialog.match(/onClick=\{onClose\}/g) ?? []).length, 2, 'close + Cancel only');
-  assert.ok(dialog.includes('<Button ref={cancelRef} onClick={onClose}>'));
 
-  // Every button/select/input/textarea is either the live Cancel or a disabled
-  // placeholder carrying data-pending="true".
-  const tags = [...dialog.matchAll(/<(Button|button|select|input|textarea)\b[\s\S]*?>/g)]
-    .map(match => match[0]);
-  assert.ok(tags.length >= 15, `expected the full control set, saw ${tags.length}`);
-  const live = tags.filter(tag => tag.includes('onClick={onClose}') && !tag.includes('disabled'));
-  assert.equal(live.length, 1, 'only Cancel is a live control');
-  for (const tag of tags) {
-    if (live.includes(tag)) continue;
-    assert.ok(tag.includes('disabled'), tag);
-    assert.ok(tag.includes('data-pending="true"'), tag);
+  // Pending controls stay disabled with data-pending="true".
+  assert.equal((dialog.match(/data-pending="true"/g) ?? []).length, 9);
+  for (const pending of [
+    "title={pendingTitleFor('select')}",
+    'SELECTION_FILTER_OPERATORS.map',
+    'SELECTION_FILTER_AXIS_ROWS.map',
+    "title={pendingTitleFor('add_selected_object')}",
+    'id="selection-filter-current"',
+    'id="selection-filter-save-as"',
+    "title={pendingTitleFor('delete_current_filter_list')}",
+    't(SELECTION_FILTER_HELP_PENDING_KEY)',
+  ]) {
+    assert.ok(dialog.includes(pending), pending);
   }
-
-  // Named-filter Current is disabled and shows <None>; Save As is a disabled
-  // 18-character field; Apply/Help are disabled placeholders.
-  assert.ok(dialog.includes("defaultValue=\"\""));
   assert.ok(dialog.includes('maxLength={SELECTION_FILTER_NAME_MAX}'));
   assert.ok(dialog.includes('placeholder={t(SELECTION_FILTER_SAVE_AS_PLACEHOLDER_KEY)}'));
+  assert.ok(dialog.includes('placeholder={SELECTION_FILTER_EXPRESSION_SAMPLE}'));
+  assert.ok(dialog.includes('readOnly'));
+  assert.ok(dialog.includes('t(SELECTION_FILTER_PENDING_NOTE_KEY)'));
+  assert.ok(dialog.includes('t(SELECTION_FILTER_NAMED_HINT_KEY)'));
+  assert.ok(dialog.includes('t(SELECTION_FILTER_AXIS_HINT_KEY)'));
+  assert.ok(dialog.includes('t(SELECTION_FILTER_LOGIC_HINT_KEY)'));
+  assert.ok(dialog.includes('t(SELECTION_FILTER_APPLY_HINT_KEY)'));
+  assert.ok(dialog.includes('selection-filter-pending-note'));
+  assert.ok(dialog.includes('role="alert"'));
+  assert.ok(dialog.includes("t(SELECTION_FILTER_SUBMIT_FAILED_KEY"));
+
+  // Close paths remain: header ×, Cancel and the backdrop.
+  assert.equal((dialog.match(/onClick=\{onClose\}/g) ?? []).length, 2, 'header close + Cancel');
+  assert.ok(dialog.includes('<Button ref={cancelRef} onClick={onClose}>'));
+
+  // The official layout containers and the live list rows exist.
+  assert.ok(dialog.includes('role="listbox"'));
+  assert.ok(dialog.includes('role="option"'));
+  assert.ok(dialog.includes('selection-filter__list-item'));
 
   const css = await readModule('components/object-selection-filters.css');
   assert.ok(css.includes('.selection-filter__backdrop'));
@@ -314,6 +684,10 @@ test('the dialog renders the official layout with disabled pending placeholders 
   assert.ok(css.includes('.selection-filter__option[disabled]'));
   assert.ok(css.includes('.selection-filter__control[disabled]'));
   assert.ok(css.includes('.selection-filter__control[data-pending="true"]'));
+  assert.ok(css.includes('.selection-filter__list-item'));
+  assert.ok(css.includes('.selection-filter__logic-row'));
+  assert.ok(css.includes('.selection-filter__condition-row'));
+  assert.ok(css.includes('.selection-filter__error'));
   assert.equal(CJK.test(css), false, 'no hardcoded CJK in the stylesheet');
 });
 
@@ -369,8 +743,23 @@ test('the Object Selection Filters catalog keys exist in both languages with mat
     'selection_filter.operator.begin_xor', 'selection_filter.operator.begin_not',
     'selection_filter.operator.end_and', 'selection_filter.operator.end_or',
     'selection_filter.operator.end_xor', 'selection_filter.operator.end_not',
+    'selection_filter.operator_label', 'selection_filter.value_label',
+    'selection_filter.value_placeholder', 'selection_filter.value_hint',
+    'selection_filter.logic.label', 'selection_filter.logic_hint',
+    'selection_filter.logic.and', 'selection_filter.logic.or',
+    'selection_filter.logic.xor', 'selection_filter.select_item_hint',
+    'selection_filter.submit_failed',
+    'selection_filter.error.property', 'selection_filter.error.operator',
+    'selection_filter.error.value_required', 'selection_filter.error.quote',
+    'selection_filter.error.empty', 'selection_filter.error.xor_arity',
+    'selection_filter.error.logic',
+    'selection_filter.comparator.equal', 'selection_filter.comparator.equal_alias',
+    'selection_filter.comparator.not_equal', 'selection_filter.comparator.not_equal_alias',
+    'selection_filter.comparator.greater', 'selection_filter.comparator.less',
+    'selection_filter.comparator.greater_equal', 'selection_filter.comparator.less_equal',
+    'selection_filter.comparator.wildcard', 'selection_filter.comparator.select_all',
   ];
-  assert.equal(keys.length, 55);
+  assert.equal(keys.length, 83);
   for (const key of keys) {
     assert.equal(typeof zh[key], 'string', `zh-CN ${key}`);
     assert.equal(typeof en[key], 'string', `en ${key}`);
@@ -389,7 +778,11 @@ test('the Object Selection Filters catalog keys exist in both languages with mat
     SELECTION_FILTER_AXIS_HINT_KEY, SELECTION_FILTER_LIST_EMPTY_KEY,
     SELECTION_FILTER_NAMED_HINT_KEY, SELECTION_FILTER_APPLY_HINT_KEY,
     SELECTION_FILTER_HELP_PENDING_KEY, SELECTION_FILTER_CURRENT_NONE_KEY,
-    SELECTION_FILTER_SAVE_AS_PLACEHOLDER_KEY,
+    SELECTION_FILTER_SAVE_AS_PLACEHOLDER_KEY, SELECTION_FILTER_OPERATOR_LABEL_KEY,
+    SELECTION_FILTER_VALUE_LABEL_KEY, SELECTION_FILTER_VALUE_PLACEHOLDER_KEY,
+    SELECTION_FILTER_VALUE_HINT_KEY, SELECTION_FILTER_LOGIC_LABEL_KEY,
+    SELECTION_FILTER_LOGIC_HINT_KEY, SELECTION_FILTER_SELECT_ITEM_HINT_KEY,
+    SELECTION_FILTER_SUBMIT_FAILED_KEY,
   ]) {
     assert.equal(typeof zh[key], 'string', `zh-CN ${key}`);
     assert.equal(typeof en[key], 'string', `en ${key}`);
@@ -415,9 +808,16 @@ test('the Object Selection Filters catalog keys exist in both languages with mat
   assert.equal(en['selection_filter.help'], 'Help');
   assert.match(en['selection_filter.pending.note'], /filter\.nfl/);
   assert.match(en['selection_filter.pending.note'], /FILTER <expr>/);
-  assert.match(en['selection_filter.expression_hint'], /FILTER \(AND \(LAYER = "Walls"\) \.\.\.\)/);
-  assert.match(en['selection_filter.named_hint'], /18 characters/);
-  assert.match(en['selection_filter.apply_hint'], /never fabricates a selection/);
   assert.match(zh['selection_filter.pending.note'], /filter\.nfl/);
+  assert.match(zh['selection_filter.pending.note'], /FILTER <expr>/);
+  assert.match(en['selection_filter.expression_hint'], /FILTER \(AND \(LAYER = "Walls"\) \.\.\.\)/);
   assert.match(zh['selection_filter.expression_hint'], /FILTER \(AND \(LAYER = "Walls"\) \.\.\.\)/);
+  assert.match(en['selection_filter.named_hint'], /18 characters/);
+  assert.match(en['selection_filter.apply_hint'], /FILTER <expr>/);
+  assert.match(en['selection_filter.apply_hint'], /Named filters are not modelled/);
+  assert.match(en['selection_filter.builder_hint'], /Begin\/End/);
+  assert.match(en['selection_filter.logic_hint'], /XOR needs exactly two terms/);
+  assert.match(en['selection_filter.value_hint'], /double quotes/);
+  assert.match(en['selection_filter.submit_failed'], /\{reason\}/);
+  assert.equal(en['selection_filter.error.quote'].includes('double quotes'), true);
 });

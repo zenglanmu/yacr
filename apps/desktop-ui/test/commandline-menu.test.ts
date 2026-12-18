@@ -16,7 +16,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readCatalog, readModule } from './helpers.ts';
 import { createTranslator } from '../src/i18n.ts';
-import { setCommandCatalog } from '../src/commands/commands.ts';
+import { admitCommandText, setCommandCatalog } from '../src/commands/commands.ts';
+import { localSelectorFor } from '../src/commands/local-selectors.ts';
+import {
+  chromeSurfaceSnapshot,
+  closeInputSearchOptions,
+  openInputSearchOptions,
+  openQuickSelect,
+  resetChromeSurfaces,
+} from '../src/chrome/surfaces.ts';
 import { HOST_NAMES } from './helpers.ts';
 import { filterCommandSuggestions } from '../src/commands/command-suggestions.ts';
 import { commandLineListOpen, commandLineSuggestions } from '../src/commands/command-line-model.ts';
@@ -40,6 +48,7 @@ import {
   cutInputSelection,
   inputSelection,
   insertIntoInput,
+  isInputSearchOptionsDialogCommand,
   loadInputSearchPreferences,
   normalizeInputSearchPreferences,
   parseInputSearchPreferences,
@@ -467,11 +476,13 @@ test('CommandLine opens the menu on contextmenu and keyboard, and wires real row
   assert.ok(desktop.includes('void shell.submitCommand(command);'));
   // Real Input Settings: toggle the local store.
   assert.ok(desktop.includes('applyInputSettingsRow(item.id)'));
-  // Real Input Search Options dialog, local state (no new surface/local-selector).
-  assert.ok(desktop.includes("import { InputSearchOptionsDialog } from './InputSearchOptionsDialog.tsx';"));
-  assert.ok(desktop.includes('setInputSearchOpen(true)'));
-  assert.ok(desktop.includes('preferences={inputSearch}'));
-  assert.ok(desktop.includes('setInputSearchPreferences(next)'));
+  // Real Input Search Options dialog: the menu row opens the shared chrome
+  // surface (the dialog is mounted by ChromeSurfaces, not by this region).
+  assert.ok(desktop.includes("import { openInputSearchOptions } from '../chrome/surfaces.ts';"));
+  assert.ok(desktop.includes('focusCommandInput();'));
+  assert.ok(desktop.includes('openInputSearchOptions();'));
+  assert.equal(desktop.includes('InputSearchOptionsDialog'), false, 'the command line no longer renders the dialog');
+  assert.equal(desktop.includes('inputSearchOpen'), false, 'no local dialog state remains');
   // Real Options...: the existing dialog's open path.
   assert.ok(desktop.includes('shell.openOptionsPopup()'));
   // Clipboard rows use the real clipboard / selection helpers.
@@ -494,6 +505,13 @@ test('Input Search Options dialog has the official fields and real vs pending wi
   assert.ok(dialog.includes('aria-labelledby="input-search-heading"'));
   assert.ok(dialog.includes("event.key !== 'Escape'"));
   assert.ok(dialog.includes('onPointerDown'));
+  // Focus: the first live control takes focus on open and the previously
+  // focused element (the command input, focused before the surface opens) gets
+  // it back on close via the recorded activeElement.
+  assert.ok(dialog.includes('document.activeElement'));
+  assert.ok(dialog.includes('firstControlRef.current?.focus?.({ preventScroll: true })'));
+  assert.ok(dialog.includes('document.contains(previous)'));
+  assert.ok(dialog.includes('previous.focus({ preventScroll: true })'));
   // Title and groups/labels from both catalogs.
   for (const key of [
     'input_search.title',
@@ -589,4 +607,83 @@ test('the new and modified sources carry no hardcoded CJK and both catalogs matc
     const placeholders = value => [...value.matchAll(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g)].map(m => m[1]).sort();
     assert.deepEqual(placeholders(en[key]), placeholders(zh[key]), key);
   }
+});
+
+test('bare INPUTSEARCHOPTIONS routes to the local dialog surface; dashed and argument forms stay the host\'s', () => {
+  assert.equal(isInputSearchOptionsDialogCommand('INPUTSEARCHOPTIONS'), true);
+  assert.equal(isInputSearchOptionsDialogCommand(' inputsearchoptions '), true);
+  assert.equal(isInputSearchOptionsDialogCommand('INPUTSEARCHOPTIONS\n'), true);
+  assert.equal(isInputSearchOptionsDialogCommand('-INPUTSEARCHOPTIONS'), false);
+  assert.equal(isInputSearchOptionsDialogCommand('INPUTSEARCHOPTIONS LAYER'), false);
+  assert.equal(isInputSearchOptionsDialogCommand('INPUTSEARCHOPTIONS\nLAYER'), false);
+  assert.equal(isInputSearchOptionsDialogCommand('INPUTSEARCHOPTIONS\tLAYER'), false);
+  assert.equal(isInputSearchOptionsDialogCommand('INPUTSEARCHOPTIONSX'), false);
+  assert.equal(isInputSearchOptionsDialogCommand(null), false);
+
+  assert.deepEqual(localSelectorFor('INPUTSEARCHOPTIONS', 'desktop'), { kind: 'inputSearchOptions' });
+  assert.deepEqual(localSelectorFor(' inputsearchoptions ', 'mobile'), { kind: 'inputSearchOptions' });
+  assert.equal(localSelectorFor('-INPUTSEARCHOPTIONS', 'desktop'), null);
+  assert.equal(localSelectorFor('INPUTSEARCHOPTIONS LAYER', 'desktop'), null);
+  assert.equal(localSelectorFor('INPUTSEARCHOPTIONS\nLAYER', 'desktop'), null);
+});
+
+test('INPUTSEARCHOPTIONS is a local preference surface: the selector routes it before admission', () => {
+  const loaded = { documentLabel: 'drawing.dwg', loading: false };
+  const noDocument = { documentLabel: null, loading: false };
+  // Admission stays what it was (the host selector is still a named refusal);
+  // the one funnel asks the local selector first, so the dialog opens with or
+  // without a drawing and never reaches `cad_command`.
+  assert.equal(admitCommandText('INPUTSEARCHOPTIONS', { status: loaded }).kind, 'admitted');
+  assert.equal(admitCommandText('INPUTSEARCHOPTIONS', { status: noDocument }).kind, 'unavailable');
+  assert.deepEqual(localSelectorFor('INPUTSEARCHOPTIONS', 'desktop'), { kind: 'inputSearchOptions' });
+  assert.deepEqual(localSelectorFor('INPUTSEARCHOPTIONS', 'mobile'), { kind: 'inputSearchOptions' });
+});
+
+test('the chrome surface store opens and closes inputSearchOptions idempotently', () => {
+  resetChromeSurfaces();
+  assert.equal(chromeSurfaceSnapshot().inputSearchOptions, false);
+  openInputSearchOptions();
+  assert.equal(chromeSurfaceSnapshot().inputSearchOptions, true);
+  openInputSearchOptions();
+  assert.equal(chromeSurfaceSnapshot().inputSearchOptions, true, 'a repeat open is idempotent');
+  openQuickSelect();
+  assert.equal(chromeSurfaceSnapshot().inputSearchOptions, false, 'one chrome float at a time');
+  assert.equal(chromeSurfaceSnapshot().quickSelect, true);
+  openInputSearchOptions();
+  closeInputSearchOptions();
+  assert.equal(chromeSurfaceSnapshot().inputSearchOptions, false);
+  closeInputSearchOptions();
+  assert.equal(chromeSurfaceSnapshot().inputSearchOptions, false, 'a repeat close is a success');
+  resetChromeSurfaces();
+});
+
+test('the surface, App, ChromeSurfaces and selector table wire bare INPUTSEARCHOPTIONS to the dialog', async () => {
+  const surfaces = await readModule('chrome/surfaces.ts');
+  assert.ok(surfaces.includes('readonly inputSearchOptions: boolean'));
+  assert.ok(surfaces.includes('inputSearchOptions: false,'));
+  assert.ok(surfaces.includes('export function openInputSearchOptions()'));
+  assert.ok(surfaces.includes('export function closeInputSearchOptions()'));
+
+  const chrome = await readModule('components/ChromeSurfaces.tsx');
+  assert.ok(chrome.includes("import { InputSearchOptionsDialog } from './InputSearchOptionsDialog.tsx';"));
+  assert.ok(chrome.includes('state.inputSearchOptions ?'));
+  assert.ok(chrome.includes('<InputSearchOptionsDialog'));
+  assert.ok(chrome.includes('preferences={inputSearch}'));
+  assert.ok(chrome.includes('setInputSearchPreferences(next);'));
+  assert.ok(chrome.includes('closeInputSearchOptions();'));
+  assert.ok(chrome.includes('onClose={closeInputSearchOptions}'));
+
+  const app = await readModule('App.tsx');
+  assert.ok(app.includes('openInputSearchOptions,'));
+
+  const selectors = await readModule('commands/local-selectors.ts');
+  assert.ok(selectors.includes('readonly openInputSearchOptions: () => void;'));
+  assert.ok(selectors.includes("case 'inputSearchOptions': openInputSearchOptions(); break;"));
+  assert.ok(selectors.includes("if (isInputSearchOptionsDialogCommand(text)) return { kind: 'inputSearchOptions' };"));
+
+  const commandLine = await readModule('components/CommandLine.tsx');
+  assert.ok(commandLine.includes("import { openInputSearchOptions } from '../chrome/surfaces.ts';"));
+  assert.ok(commandLine.includes('openInputSearchOptions();'));
+  assert.equal(commandLine.includes('InputSearchOptionsDialog'), false, 'the command line no longer renders the dialog');
+  assert.equal(commandLine.includes('inputSearchOpen'), false, 'no local dialog state remains');
 });

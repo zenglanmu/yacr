@@ -80,6 +80,8 @@ test('the OSMODE bit helpers filter the six modelled modes and preserve other bi
 
 test('the Object Snap page renders the official 14 rows in order with 6 real and 8 disabled', async () => {
   const component = await readModule('components/DraftingSettingsDialog.tsx');
+  const tab = await readModule('components/drafting-settings-object-snap-tab.tsx');
+  const fields = await readModule('components/drafting-settings-fields.ts');
   const order = [
     'drafting_settings.osnap.endpoint',
     'drafting_settings.osnap.midpoint',
@@ -96,33 +98,42 @@ test('the Object Snap page renders the official 14 rows in order with 6 real and
     'drafting_settings.osnap.apparent_intersection',
     'drafting_settings.osnap.parallel',
   ];
-  const positions = order.map(key => component.indexOf(`'${key}'`));
+  const positions = order.map(key => fields.indexOf(`'${key}'`));
   assert.equal(positions.every(index => index >= 0), true, 'every official label is referenced');
   assert.deepEqual(positions, [...positions].sort((a, b) => a - b),
     'the 14 official rows keep the official left-column then right-column order');
   // Exactly six rows are modelled; the other eight are disabled with a pending marker.
-  assert.equal((component.match(/modelled: true/g) ?? []).length, 6);
-  assert.equal((component.match(/modelled: false/g) ?? []).length, 8);
-  assert.ok(component.includes('const disabled = !item.modelled || osnapModeDisabled;'));
-  assert.ok(component.includes('disabled={disabled}'));
-  assert.ok(component.includes('drafting-settings__mode-pending'));
-  assert.ok(component.includes("t('drafting_settings.osnap.not_modelled_hint')"));
+  assert.equal((fields.match(/modelled: true/g) ?? []).length, 6);
+  assert.equal((fields.match(/modelled: false/g) ?? []).length, 8);
+  assert.ok(tab.includes('const disabled = !item.modelled || osnapModeDisabled;'));
+  assert.ok(tab.includes('disabled={disabled}'));
+  assert.ok(tab.includes("data-pending={item.modelled ? undefined : 'true'}"));
+  assert.ok(tab.includes('drafting-settings__mode-pending'));
+  assert.ok(tab.includes("t('drafting_settings.osnap.not_modelled_hint')"));
   // Real writes: mode bits via SETVAR OSMODE, Select All / Clear All via the
   // modelled-bit helper; no local state mirror.
   assert.ok(component.includes('SETVAR OSMODE ${osnapModeWithBit(osnapMode, bit, next)}'));
   assert.ok(component.includes('SETVAR OSMODE ${osnapModeWithModelledBits(osnapMode, next)}'));
   assert.ok(component.includes("shell.canCommand('SETVAR OSMODE 0')"));
   assert.ok(component.includes("statusOsnapMode(status)"));
-  assert.ok(component.includes("t('drafting_settings.osnap.select_all')"));
-  assert.ok(component.includes("t('drafting_settings.osnap.clear_all')"));
-  // F11 tracking is an explicit unmodelled note, never a fake checkbox.
-  assert.ok(component.includes("t('drafting_settings.unmodelled.object_snap_tracking')"));
+  assert.ok(tab.includes("t('drafting_settings.osnap.select_all')"));
+  assert.ok(tab.includes("t('drafting_settings.osnap.clear_all')"));
+  // F11 tracking is a disabled + pending placeholder, never a live switch and
+  // never an AUTOSNAP write.
+  assert.ok(tab.includes("t('drafting_settings.unmodelled.object_snap_tracking')"));
+  assert.ok(tab.includes('OBJECT_SNAP_TRACKING_PLACEHOLDER'));
+  assert.ok(fields.includes("id: 'drafting-settings-f11-object-snap-tracking'"));
+  assert.ok(fields.includes("labelKey: 'drafting_settings.osnap.tracking_on'"));
+  assert.equal(component.includes('SETVAR AUTOSNAP'), false);
+  assert.equal(tab.includes('SETVAR AUTOSNAP'), false);
   assert.equal(component.includes('drafting-settings-osnap-tracking'), false);
   // Existing F3 master switch stays on the OSNAP toggle.
   assert.ok(component.includes('if (osnapDisabled || next === osnapOn) return;'));
   assert.ok(component.includes("await runCommand('OSNAP')"));
   // No hardcoded CJK.
-  assert.equal(/[\u3400-\u4dbf\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]/.test(component), false);
+  for (const source of [component, tab, fields]) {
+    assert.equal(/[\u3400-\u4dbf\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]/.test(source), false);
+  }
 });
 
 test('every new Object Snap key exists in both catalogs', async () => {
@@ -149,7 +160,11 @@ test('every new Object Snap key exists in both catalogs', async () => {
     'drafting_settings.osnap.apparent_intersection',
     'drafting_settings.osnap.parallel',
   ];
-  const component = await readModule('components/DraftingSettingsDialog.tsx');
+  const component = [
+    await readModule('components/DraftingSettingsDialog.tsx'),
+    await readModule('components/drafting-settings-fields.ts'),
+    await readModule('components/drafting-settings-object-snap-tab.tsx'),
+  ].join('\n');
   for (const key of keys) {
     assert.equal(typeof en[key], 'string', `en missing ${key}`);
     assert.equal(typeof zh[key], 'string', `zh missing ${key}`);

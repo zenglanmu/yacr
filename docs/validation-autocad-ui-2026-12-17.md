@@ -3929,3 +3929,98 @@ Windows/macOS/Android/iOS/Web 运行时 **NOT VERIFIED**。QPMODE：2 无 CUI �
 无用户/命名过滤器；布局菜单 Move/Copy、Publish、Drafting Standard Setup、Import/Export Layout、From Template、
 Select All Layouts、Docking 未建模；Activate Previous 为本地会话记录（重启后无历史）；FILTER 对话框无构建器/
 命名过滤器，Apply 永远禁用，真实入口为命令行 `FILTER <expr>`。
+
+## 80. 第七十八轮（2026-12-18）：多 lane——FILTER 真实构建器与结构化准入、Drafting Settings 页签与 QPLOCATION 定位、INPUTSEARCHOPTIONS 命令、第 7 轮调研
+
+- **官方 2024 参考（仓库外只读）**：`/tmp/opencode/autocad-2024-ref/r4-object-selection-filters-dialog.png` +
+  `NOTES-ROUND5.md §1`；`dsettings-{snap-grid,polar-tracking,object-snap,3d-object-snap}-tab.png` +
+  `NOTES-ROUND3.md`/`NOTES-ROUND6.md §5`；`NOTES-ROUND7.md`（1360 行，18 个对话框差距矩阵 + 40 张 `r7-*.png`、
+  66 个官方页、96 张原图）。
+- **A. FILTER 真实表达式构建器 + FILTER 结构化准入（`ObjectSelectionFiltersDialog.tsx`、`cad/selection-filter-dialog.ts`、
+  `argument-command-predicates.ts`、`argument-commands-core.ts`）**：
+  - 前端 FILTER 准入新增 `isFilterArgument`（`ARGUMENT_COMMANDS.FILTER.parse` 改用它）：保留 legacy
+    `isPropertyFilter`（4 属性）并接受宿主已支持的**结构化前缀表达式**——镜像宿主 `split_tokens`/
+    `parse_filter_request`/`parse_selection_operator`：双引号保留空格与括号、**无转义**（`\"` 照常切引号，
+    未闭合拒绝）；运算符闭集 `= == != <> > < >= <= ~ *`（`*` 仍要求非空值 token，构建器以字面量 `*` 表示）；
+    `(AND/OR term...)` ≥1、`(XOR t t)` 恰 2、`(NOT t)` 恰 1、term=`PROP OP VALUE` 非空、恰好消费全部 token；
+    属性 10 项（TYPE/LAYER/COLOR/LINETYPE/LINEWEIGHT/LINETYPESCALE/TRANSPARENCY/SPACE/TEXT/NAME）。结构化
+    开头非法行拒绝；以 legacy 属性词开头但结构化非法者按宿主落回 legacy（如 `LAYER ! 1`）。
+  - 对话框真实构建器：`Filter Property List` 10 个属性行真实可选（映射宿主属性词）；属性下拉/10 项比较运算符
+    下拉/值输入（内嵌引号本地 `selection_filter.error.quote`，空值禁用 Add）；`Add to List`、`Substitute`、
+    `Edit Item`、`Delete`、`Clear List` 真实操作表达式列表（带序号、行可选中）；顶层逻辑 `AND|OR|XOR`
+    （≥2 项启用，默认 AND；XOR 仅恰 2 项可生成，否则 `selection_filter.error.xor_arity`；不提供 NOT 并提示走
+    命令行）；实时 `FILTER` 预览；`Apply` 在 有文档+列表非空+表达式合法+`canCommand` 时可用 →
+    `shell.submitCommand(command)` 后关闭（拒绝/失败本地错误）；`Cancel` 关闭。
+  - 仍禁用+pending：8 个 Begin/End 嵌套运算符行、`Select...`、X/Y/Z 行、`Add Selected Object <`、
+    Named Filters（Current / Save As...（18 字符）/ Delete Current Filter List，无 `filter.nfl`）、`Help`。
+  - 生成样例：`FILTER LAYER = WALLS`；`FILTER LAYER = "Walls 2"`；`FILTER TEXT ~ "Detail (A)"`；
+    `FILTER (AND (LAYER = WALLS) (TYPE = LINE))`；`FILTER (OR …)`；`FILTER (XOR (TYPE = LINE) (TYPE = ARC))`；
+    `FILTER (AND (TYPE * *) (LAYER = WALLS))`。中英更新 9 + 新增 28 键；`test/object-selection-filters.test.ts` 重写。
+- **B. Drafting Settings 剩余四页签占位 + QPLOCATION 真实定位**：
+  - 文件：`DraftingSettingsDialog.tsx` 858→688 行；新增 `drafting-settings-fields.ts`（414）、
+    `drafting-settings-placeholders.tsx`（160）、`drafting-settings-{snap-grid,polar-tracking,object-snap,
+    3d-object-snap}-tab.tsx`（123/22/161/19）；`QuickPropertiesWindow.tsx` 43→66；`properties/quick-properties.ts`
+    72→80；新 `properties/quick-properties-position.ts` 218；`drafting-settings.css` 359→442。全部 ≤1000 行。
+  - Snap and Grid：保留 Snap On(F9)/Grid On(F7)/Snap spacing 真实；新增 disabled 占位 Snap X/Y spacing、
+    Equal X and Y、Polar spacing/distance、Snap type（Grid/Rectangular/Isometric/PolarSnap）、Grid style
+    （2D model space/Block editor/Sheet layout）、Grid spacing（X/Y、Major line every 5）、Grid behavior
+    （Adaptive grid、Allow subdivision below grid spacing、Display grid beyond Limits、Follow Dynamic UCS）。
+  - Polar Tracking：全占位（Polar Tracking On F10、Increment angle、Additional angles 列表/New/Delete、
+    Object Snap Tracking settings：Track orthogonally only / Track using all polar angle settings、Polar angle
+    measurement：Absolute / Relative to last segment）。
+  - Object Snap：保留 F3/14 项/6 真实/8 禁用/Select All/Clear All；补 `Object Snap Tracking On (F11)` 禁用占位，
+    8 个未建模行加 `data-pending="true"`。
+  - 3D Object Snap：全占位（3D Object Snap On F4；Vertex/Midpoint on edge/Center of face/Node/Knot/Perpendicular/
+    Nearest to face；Point Cloud Node/Intersection/Edge/Corner/Nearest to plane/Perpendicular to plane/
+    Perpendicular to edge/Centerline；Select All/Clear All 禁用；性能提示）。
+  - QPLOCATION 真实定位：`quick-properties-position.ts` 模块加载即惰性启动 window `pointermove` 跟踪
+    （`typeof window` guard、`startQuickPropertiesPointerTracking(target?)` 可注入测试、`stop…()` teardown；
+    窗口未挂载也记录位置）；`QuickPropertiesWindow` 读 `statusQpLocation`：0（Cursor-dependent）且已有指针 →
+    锚点 = 指针右下 12px，越界翻到左上，再 clamp 到 `[12, viewport-12-box]`，宽度上限视口宽、按名义高度 380
+    预留；1/缺失 → 静态默认 `quickPropertiesGeometry`；QPLOCATION 切换经 placement key 重新挂载未拖拽窗口，
+    用户拖拽过的窗口保留其位置。Drafting Settings Quick Properties 页 `Palette Location` 的 `Cursor-dependent`/
+    `Static` 单选真实 ↔ `SETVAR QPLOCATION 0|1`（以 status.qpLocation 回显为准）；Quadrant/Distance 仍 pending。
+  - 中英 68 键；新 `test/drafting-settings-tabs.test.ts`、`test/quick-properties-position.test.ts`；更新
+    `drafting-settings.test.ts`、`object-snap-modes.test.ts`、`quick-properties-auto.test.ts`。
+- **C. INPUTSEARCHOPTIONS 命令接入（surface 化）**：
+  - `chrome/surfaces.ts` 新 `inputSearchOptions` surface（open/close 幂等）；`commands/input-search-options.ts`
+    新增 `isInputSearchOptionsDialogCommand`（单 token trim 后大写匹配）；`local-selectors.ts` 新结果
+    `inputSearchOptions` + `openInputSearchOptions`；`App.tsx` 注入；`ChromeSurfaces.tsx` 渲染
+    `InputSearchOptionsDialog`（onApply 保存本地偏好并关闭）。`CommandLine.tsx` 移除本地 state 与渲染；
+    菜单 `Input Search Options...` 先 `focusCommandInput()` 再打开 surface；其余菜单项不变。
+  - 路由：裸 `INPUTSEARCHOPTIONS`（任意大小写/首尾空白）→ 打开对话框（无文档也可，selector 在准入前拦截）；
+    `-INPUTSEARCHOPTIONS`、带参数、多 token 不匹配。`admitCommandText`/gating 不变。
+  - 关闭：OK 校验保存并关闭；Cancel/X/Escape/背景关闭并丢弃草稿；焦点归还原 activeElement（命令行输入）。
+  - 13 键 hint 更新；`commandline-menu.test.ts` 等测试更新（91+84 相关用例通过）。
+- **D. 第 7 轮调研（仓库外只读 `NOTES-ROUND7.md` 1360 行 + 40 张 `r7-*.png`、66 页、96 图）**：18 个现有对话框
+  差距矩阵；差距最大：View Manager、UCS 管理器、LayerWalk、TextStyle、TableStyle/MultilineStyle；下一轮 P0：
+  DimensionStyle 拆官方 7 页签+Compare、Units Sample Output/Direction Control、QuickCalc History/Units
+  Conversion/Variables、PointStyle 4×5 网格、ImageAdjust Dark/Light、ScaleList 状态行、DrawingProperties 页签、
+  AliasEditor、LayerWalk 右键、MLeader 3 页签；P1 需 host 扩展项清单。
+- **E. 实机读回**（`docs/evidence/autocad-ui-2026-12-17/` 本地不提交）：`r10-filterbuilder-{dark,light}.png`、
+  `r10-dstabs-{dark,light}.png`、`r10-qplocation-{dark,light}.png`、`r10-inputsearch-{dark,light}.png`。
+
+### 第七十八轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npm test)` | exit 0；**2939 passed / 0 failed** |
+| `cargo test -p cad-ui-core --lib --locked`（仅 i18n 重新嵌入） | exit 0；**1149 passed / 0 failed / 1 ignored** |
+| `cargo fmt --all -- --check` | exit 0 |
+| `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | 均 **9/9 checks passed** |
+| 静态门禁：i18n **6536 keys** / file-size **5783+** / naming / architecture（42）/ command-docs / tauri-capabilities / fixture-manifest（50）/ capture-full / baseline / `git diff --check` | 全部通过 |
+| 聚焦读回 `r10-filterbuilder-{dark,light}`（`FILTER`） | 标题 `对象选择过滤器`；添加 `LAYER="Walls 2"` → 列表 `1.LAYER = "Walls 2"`；再添加 `TYPE=LINE` → `2.TYPE = LINE`；预览 `FILTER (AND (LAYER = "Walls 2") (TYPE = LINE))`；按钮 `应用`(可用)/`取消`(可用)/`帮助`(禁用)；`data-pending` 20 处 |
+| 聚焦读回 `r10-dstabs-{dark,light}`（`DSETTINGS` 各页） | 7 页签顺序不变；`snap` 22 控件 3 启用/19 禁用（pending 42）；`polar` 10 控件全禁用（pending 21）；`osnap` 18 控件 9 启用/9 禁用（pending 18）；`snap3d` 18 控件全禁用（pending 36）；`qp` 11 控件 4 启用/7 禁用（pending 13）；点击 `Static` → `qpLocation 0→1` |
+| 聚焦读回 `r10-qplocation-{dark,light}`（`SETVAR QPLOCATION 0`+`QPMODE 1`+指针 (520,340)+`SELECTALL`） | `qpMode=1`、窗口可见、Quick Properties 窗口 rect `left=532, top=352, width=268, height=254`（=指针 +12px；首次自动显示即取到挂载前指针位置） |
+| 聚焦读回 `r10-inputsearch-{dark,light}`（命令行输入 `INPUTSEARCHOPTIONS`） | 打开 surface 对话框：标题 `输入搜索选项`，22 个控件、6 处 `data-pending` |
+
+边界：许可 AutoCAD 截图仅作结构/措辞依据（仓库外未提交），逐像素 baseline 仍 **NOT RUN**；
+截图/探针为合成 DOM 事件或 Xvfb+X11 XTEST 虚拟显示，Wayland 原生/物理输入仍 **NOT VERIFIED**；
+Windows/macOS/Android/iOS/Web 运行时 **NOT VERIFIED**。FILTER 构建器只做顶层单一 AND/OR/XOR（不支持嵌套/NOT/
+命名过滤器/X-Y-Z/Select 值枚举）；结构化表达式值不支持内嵌引号（宿主无转义）；前端仅准入 10 个规范属性拼写。
+QPLOCATION=1 或从未收到 pointermove 时回退静态；窗口显示后指针移动不会实时拖动；用户拖拽过的窗口不随 QPLOCATION
+改位。Drafting Settings 的 Polar Tracking/3D Object Snap/Selection Cycling 仍全占位，Snap and Grid 仅 3 个真实控件；
+QPMODE/QPLOCATION 仍为会话变量（不持久化）。INPUTSEARCHOPTIONS 仅前端本地偏好对话框，宿主命令仍具名拒绝，
+`-INPUTSEARCHOPTIONS` 未接。本轮无 Rust 源码改动（仅 i18n JSON）。

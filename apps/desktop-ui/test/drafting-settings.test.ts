@@ -17,6 +17,23 @@ import { readCatalog, readModule } from './helpers.ts';
 const zh = await readCatalog('zh-CN');
 const en = await readCatalog('en');
 
+// The dialog was split into focused submodules to keep every file under the
+// 1000-line ceiling; structural contract tests read the whole module set.
+const DRAFTING_SETTINGS_MODULES = [
+  'components/DraftingSettingsDialog.tsx',
+  'components/drafting-settings-fields.ts',
+  'components/drafting-settings-placeholders.tsx',
+  'components/drafting-settings-snap-grid-tab.tsx',
+  'components/drafting-settings-polar-tracking-tab.tsx',
+  'components/drafting-settings-object-snap-tab.tsx',
+  'components/drafting-settings-3d-object-snap-tab.tsx',
+];
+
+async function readDraftingSettingsSource() {
+  const parts = await Promise.all(DRAFTING_SETTINGS_MODULES.map(name => readModule(name)));
+  return parts.join('\n');
+}
+
 const KEYS = [
   'drafting_settings.title',
   'drafting_settings.hint',
@@ -155,7 +172,7 @@ test('the dialog wires live host status to the real command and setting channels
 });
 
 test('the seven AutoCAD 2024 pages exist; unmodelled pages state their boundary', async () => {
-  const component = await readModule('components/DraftingSettingsDialog.tsx');
+  const component = await readDraftingSettingsSource();
   assert.ok(component.includes("'snapGrid'"));
   assert.ok(component.includes("'polarTracking'"));
   assert.ok(component.includes("'objectSnap'"));
@@ -166,18 +183,24 @@ test('the seven AutoCAD 2024 pages exist; unmodelled pages state their boundary'
   // 2024 has no standalone Object Snap Tracking page; tracking lives on Object Snap.
   assert.ok(!component.includes('objectSnapTracking'));
   assert.ok(!component.includes('drafting_settings.tab.object_snap_tracking'));
-  assert.ok(component.includes("boundary('drafting_settings.unmodelled.object_snap_tracking')"));
-  assert.ok(component.includes("boundary('drafting_settings.unmodelled.object_snap_tracking_settings')"));
-  assert.ok(component.includes("boundary('drafting_settings.unmodelled.polar_tracking')"));
-  assert.ok(component.includes("boundary('drafting_settings.unmodelled.grid_spacing')"));
-  assert.ok(component.includes("boundary('drafting_settings.unmodelled.object_snap_modes')"));
-  assert.ok(component.includes("boundary('drafting_settings.unmodelled.object_snap_3d')"));
+  assert.ok(component.includes('drafting_settings.unmodelled.object_snap_tracking'));
+  assert.ok(component.includes('drafting_settings.unmodelled.object_snap_tracking_settings'));
+  assert.ok(component.includes('drafting_settings.unmodelled.polar_tracking'));
+  assert.ok(component.includes('drafting_settings.unmodelled.grid_spacing'));
+  assert.ok(component.includes('drafting_settings.unmodelled.object_snap_modes'));
+  assert.ok(component.includes('drafting_settings.unmodelled.object_snap_3d'));
   assert.ok(component.includes("boundary('drafting_settings.unmodelled.dynamic_input')"));
   assert.ok(component.includes("boundary('drafting_settings.unmodelled.quick_properties')"));
   assert.ok(component.includes("boundary('drafting_settings.unmodelled.selection_cycling')"));
   // The local snap-spacing gate mirrors the host SNAPUNIT grammar.
   assert.ok(component.includes('isPositiveSnapSpacing'));
   assert.ok(component.includes('Number.isFinite(value) && value > 0'));
+  assert.ok(component.includes('messageKey="drafting_settings.unmodelled.grid_spacing"'));
+  assert.ok(component.includes('messageKey="drafting_settings.unmodelled.polar_tracking"'));
+  assert.ok(component.includes('messageKey="drafting_settings.unmodelled.object_snap_tracking_settings"'));
+  assert.ok(component.includes('messageKey="drafting_settings.unmodelled.object_snap_modes"'));
+  assert.ok(component.includes('messageKey="drafting_settings.unmodelled.object_snap_tracking"'));
+  assert.ok(component.includes('messageKey="drafting_settings.unmodelled.object_snap_3d"'));
   for (const fake of ['polar_on', 'tracking_on', 'grid_spacing_x', 'osnap_mode_endpoint', 'object_snap_3d_on', 'quick_properties_on']) {
     assert.equal(en[`drafting_settings.${fake}`], undefined, `${fake} must have no fake control`);
   }
@@ -200,7 +223,7 @@ test('the catalog carries the AutoCAD 2024 pages and every dialog key in both la
     ['捕捉和栅格', '极轴追踪', '对象捕捉', '三维对象捕捉',
       '动态输入', '快捷特性', '选择循环'],
   );
-  const component = await readModule('components/DraftingSettingsDialog.tsx');
+  const component = await readDraftingSettingsSource();
   for (const key of KEYS) {
     assert.equal(typeof en[key], 'string', `en missing ${key}`);
     assert.equal(typeof zh[key], 'string', `zh missing ${key}`);

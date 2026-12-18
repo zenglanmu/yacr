@@ -259,6 +259,20 @@ test('the Quick Properties page wires real QPMODE controls and disables unmodell
   assert.ok(component.includes('data-pending="true"'));
   assert.ok(component.includes("t('drafting_settings.qp.mode_two_note')"));
   assert.ok(component.includes("t('drafting_settings.qp.pending_location')"));
+  // Palette Location: Cursor-dependent and Static are live QPLOCATION
+  // writers; Quadrant and Distance in pixels stay disabled placeholders.
+  assert.ok(component.includes("shell.canCommand('SETVAR QPLOCATION 0')"));
+  assert.ok(component.includes('`SETVAR QPLOCATION ${location}`'));
+  assert.ok(component.includes('selectQuickPropertiesLocation(0)'));
+  assert.ok(component.includes('selectQuickPropertiesLocation(1)'));
+  assert.ok(component.includes('checked={qpLocation === 0}'));
+  assert.ok(component.includes('checked={qpLocation === 1}'));
+  assert.ok(component.includes('id="drafting-settings-qp-cursor-dependent"'));
+  assert.ok(component.includes('id="drafting-settings-qp-static"'));
+  assert.ok(component.includes('id="drafting-settings-qp-quadrant"'));
+  assert.ok(component.includes('id="drafting-settings-qp-distance"'));
+  assert.ok(component.includes('value="Top-Right"'));
+  assert.ok(component.includes('value="50"'));
   // No SELECTIONCYCLING sysvar is invented.
   assert.equal(component.includes('SETVAR SELECTIONCYCLING'), false);
   // Official QP field order.

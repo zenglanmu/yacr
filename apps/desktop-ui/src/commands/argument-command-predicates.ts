@@ -273,7 +273,7 @@ export const STRUCTURED_FILTER_PROPERTIES: readonly string[] = Object.freeze([
 ]);
 
 /** The structured comparison operators (host `parse_selection_operator`). */
-const STRUCTURED_FILTER_OPERATORS: readonly string[] = Object.freeze([
+export const STRUCTURED_FILTER_OPERATORS: readonly string[] = Object.freeze([
   '=', '==', '!=', '<>', '>', '<', '>=', '<=', '~', '*',
 ]);
 
@@ -323,6 +323,126 @@ export function isQSelectArgument(argument: string): boolean {
 export function isPropertyFilter(argument: string, allowed: readonly string[] = FILTER_PROPERTIES): boolean {
   const match = /^([^ \t]+)[ \t]+(.+)$/.exec(argument.trim());
   return match !== null && allowed.includes(match[1].toUpperCase()) && match[2].trim().length > 0;
+}
+
+/**
+ * Split one `FILTER` argument exactly like the host's `split_tokens`
+ * (`cad-ui-core/src/session/commands/modify/parse_qselect_request.rs`).
+ *
+ * Double quotes keep spaces **and** parentheses in one token, `(` and `)` outside
+ * quotes are standalone tokens, and an unbalanced quote returns `null`. There is
+ * no escape sequence: `\"` is the closing quote plus a backslash-prefixed run,
+ * so a value cannot embed a double quote. The tokens drop their quotes, exactly
+ * like the host (a `"Walls 2"` value becomes the one token `Walls 2`).
+ */
+export function splitFilterTokens(text: string): string[] | null {
+  const tokens: string[] = [];
+  let current = '';
+  let quoted = false;
+  let started = false;
+  for (const ch of text.trim()) {
+    if (ch === '"') {
+      quoted = !quoted;
+      started = true;
+    } else if ((ch === '(' || ch === ')') && !quoted) {
+      if (started || current.length > 0) {
+        tokens.push(current);
+        current = '';
+        started = false;
+      }
+      tokens.push(ch);
+    } else if (/\s/.test(ch) && !quoted) {
+      if (started || current.length > 0) {
+        tokens.push(current);
+        current = '';
+        started = false;
+      }
+    } else {
+      current += ch;
+      started = true;
+    }
+  }
+  if (quoted) return null;
+  if (started || current.length > 0) tokens.push(current);
+  return tokens;
+}
+
+/**
+ * Parse one expression at `start`, mirroring the host's
+ * `parse_filter_expression` and returning the index after it (or `null`).
+ *
+ * `(expr)` is a parenthesised expression; `AND`/`OR` consume one or more members
+ * up to `)` or the end of the tokens; `XOR` consumes exactly two; `NOT` exactly
+ * one; anything else is a `PROPERTY OP VALUE` term whose value must be a
+ * non-empty token. The host requires every token to be consumed, which the
+ * caller checks.
+ */
+function parseFilterExpressionAt(tokens: readonly string[], start: number): number | null {
+  if (start >= tokens.length) return null;
+  const token = tokens[start];
+  if (token === '(') {
+    const inner = parseFilterExpressionAt(tokens, start + 1);
+    if (inner === null || tokens[inner] !== ')') return null;
+    return inner + 1;
+  }
+  const keyword = token.toUpperCase();
+  if (keyword === 'AND' || keyword === 'OR') {
+    let index = start + 1;
+    let members = 0;
+    while (index < tokens.length && tokens[index] !== ')') {
+      const next = parseFilterExpressionAt(tokens, index);
+      if (next === null) return null;
+      index = next;
+      members += 1;
+    }
+    return members === 0 ? null : index;
+  }
+  if (keyword === 'XOR') {
+    const first = parseFilterExpressionAt(tokens, start + 1);
+    if (first === null) return null;
+    return parseFilterExpressionAt(tokens, first);
+  }
+  if (keyword === 'NOT') return parseFilterExpressionAt(tokens, start + 1);
+  if (start + 2 >= tokens.length) return null;
+  if (!STRUCTURED_FILTER_PROPERTIES.includes(token.toUpperCase())) return null;
+  if (!STRUCTURED_FILTER_OPERATORS.includes(tokens[start + 1])) return null;
+  return tokens[start + 2].length === 0 ? null : start + 3;
+}
+
+/**
+ * Whether `argument` is a complete structured prefix expression accepted by the
+ * host's `parse_filter_request`: one expression that consumes every token.
+ */
+function isStructuredFilterExpression(argument: string): boolean {
+  const parts = splitFilterTokens(argument);
+  if (parts === null || parts.length === 0) return false;
+  const next = parseFilterExpressionAt(parts, 0);
+  return next !== null && next === parts.length;
+}
+
+/**
+ * Whether `argument` is an admitted `FILTER` argument.
+ *
+ * Two forms are accepted, matching the host selector's own order:
+ *
+ * * the structured prefix expression `parse_filter_request` owns — `AND`/`OR`
+ *   (one or more members), `XOR` (exactly two), `NOT` (exactly one), parentheses
+ *   around any expression, and `PROPERTY OP VALUE` terms using the 10 canonical
+ *   properties and the 10 host operators; every token must be consumed, values
+ *   are never empty and an unbalanced quote or dangling parenthesis is refused;
+ * * the legacy `<PROPERTY> <VALUE>` line, unchanged (`FILTER_PROPERTIES`, the
+ *   same four words `isPropertyFilter` already admits).
+ *
+ * The host also accepts property aliases (`OBJECTTYPE`, `COLOUR`, `LTSCALE`,
+ * `CONTENT`, `BLOCKNAME`) and `SPACE` in the legacy form; like the existing
+ * `QSELECT` predicate this chrome admits the declared canonical vocabulary only,
+ * so those lines are refused locally with the shared `command.unsupported`.
+ * Semantic refusals (unknown name, empty trimmed value, non-numeric relative
+ * compare, the `*` value being ignored) stay the host's named answers.
+ */
+export function isFilterArgument(argument: string): boolean {
+  if (isStructuredFilterExpression(argument)) return true;
+  return isPropertyFilter(argument);
 }
 
 /**

@@ -8,10 +8,9 @@
 // value: after a write the next `cad_status` echo decides what is checked.
 //
 // The dialog mirrors the AutoCAD 2024 page list exactly (seven tabs). Only
-// modelled data gets a control. Grid X/Y spacing, snap type, polar tracking,
-// object snap tracking, 3D object snap, Quick Properties and Selection Cycling
-// are not modelled by this host, so those pages show an explicit boundary
-// sentence instead of disabled or fake controls.
+// modelled data gets a live control; every other official 2024 field is a
+// disabled placeholder (`data-pending="true"`) rendered from the pure field
+// descriptors in `drafting-settings-fields.ts`, with an explicit boundary note.
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons.tsx';
@@ -22,7 +21,6 @@ import { invoke } from '../host/invoke.ts';
 import { writeSetting } from '../options/options.ts';
 import { statusDynamicPrompt, statusDynMode } from '../cad/dynamic-input.ts';
 import {
-  OSNAP_MODE_BITS,
   osnapModeAllows,
   osnapModeWithBit,
   osnapModeWithModelledBits,
@@ -30,6 +28,11 @@ import {
   statusQpMode,
   statusOsnapMode,
 } from '../cad/cad-status-shape.ts';
+import { DraftingSettingsBoundary } from './drafting-settings-placeholders.tsx';
+import { SnapGridTab } from './drafting-settings-snap-grid-tab.tsx';
+import { PolarTrackingTab } from './drafting-settings-polar-tracking-tab.tsx';
+import { ObjectSnapTab } from './drafting-settings-object-snap-tab.tsx';
+import { ObjectSnap3DTab } from './drafting-settings-3d-object-snap-tab.tsx';
 import './drafting-settings.css';
 
 /** The seven AutoCAD 2024 pages, in the official order. */
@@ -61,48 +64,6 @@ export const DRAFTING_SETTINGS_TABS: readonly DraftingSettingsTab[] = Object.fre
 
 const PANEL_ID = 'drafting-settings-panel';
 const TAB_ID_PREFIX = 'drafting-settings-tab-';
-
-/** One object snap mode row on the AutoCAD 2024 Object Snap page. */
-export interface ObjectSnapModeItem {
-  readonly id: string;
-  readonly labelKey: string;
-  /** The AutoCAD 2024 `OSMODE` bit for this mode. */
-  readonly bit: number;
-  /**
-   * Whether the host snap engine produces candidates for this mode. The eight
-   * unmodelled rows stay disabled: their stored `OSMODE` bit is shown, but the
-   * engine never honours it.
-   */
-  readonly modelled: boolean;
-}
-
-/**
- * The official AutoCAD 2024 Object Snap page order, two columns of seven.
- *
- * Left: Endpoint, Midpoint, Center, Geometric Center, Node, Quadrant,
- * Intersection. Right: Extension, Insertion, Perpendicular, Tangent, Nearest,
- * Apparent intersection, Parallel.
- */
-export const OBJECT_SNAP_MODE_COLUMNS: readonly (readonly ObjectSnapModeItem[])[] = Object.freeze([
-  Object.freeze([
-    { id: 'endpoint', labelKey: 'drafting_settings.osnap.endpoint', bit: OSNAP_MODE_BITS.endpoint, modelled: true },
-    { id: 'midpoint', labelKey: 'drafting_settings.osnap.midpoint', bit: OSNAP_MODE_BITS.midpoint, modelled: true },
-    { id: 'center', labelKey: 'drafting_settings.osnap.center', bit: OSNAP_MODE_BITS.center, modelled: true },
-    { id: 'geometric_center', labelKey: 'drafting_settings.osnap.geometric_center', bit: 1024, modelled: false },
-    { id: 'node', labelKey: 'drafting_settings.osnap.node', bit: 8, modelled: false },
-    { id: 'quadrant', labelKey: 'drafting_settings.osnap.quadrant', bit: OSNAP_MODE_BITS.quadrant, modelled: true },
-    { id: 'intersection', labelKey: 'drafting_settings.osnap.intersection', bit: OSNAP_MODE_BITS.intersection, modelled: true },
-  ]),
-  Object.freeze([
-    { id: 'extension', labelKey: 'drafting_settings.osnap.extension', bit: 4096, modelled: false },
-    { id: 'insertion', labelKey: 'drafting_settings.osnap.insertion', bit: 64, modelled: false },
-    { id: 'perpendicular', labelKey: 'drafting_settings.osnap.perpendicular', bit: OSNAP_MODE_BITS.perpendicular, modelled: true },
-    { id: 'tangent', labelKey: 'drafting_settings.osnap.tangent', bit: 256, modelled: false },
-    { id: 'nearest', labelKey: 'drafting_settings.osnap.nearest', bit: 512, modelled: false },
-    { id: 'apparent_intersection', labelKey: 'drafting_settings.osnap.apparent_intersection', bit: 2048, modelled: false },
-    { id: 'parallel', labelKey: 'drafting_settings.osnap.parallel', bit: 8192, modelled: false },
-  ]),
-]);
 
 export interface DraftingSettingsDialogProps {
   readonly onClose: () => void;
@@ -174,6 +135,7 @@ export function DraftingSettingsDialog({ onClose }: DraftingSettingsDialogProps)
   const osnapAdmitted = shell.canCommand('OSNAP');
   const osnapModeAdmitted = shell.canCommand('SETVAR OSMODE 0');
   const qpAdmitted = shell.canCommand('SETVAR QPMODE 0');
+  const qpLocationAdmitted = shell.canCommand('SETVAR QPLOCATION 0');
 
   const snapDisabled = busy || !hasDocument || !snapKnown || !snapAdmitted;
   const gridDisabled = busy || !hasDocument || !gridKnown || !gridAdmitted;
@@ -184,6 +146,7 @@ export function DraftingSettingsDialog({ onClose }: DraftingSettingsDialogProps)
   const osnapModeDisabled = busy || !hasDocument || osnapMode === null || !osnapModeAdmitted;
   const dynamicDisabled = busy || !hasStatus;
   const qpDisabled = busy || !hasDocument || qpMode === null || !qpAdmitted;
+  const qpLocationDisabled = busy || !hasDocument || qpLocation === null || !qpLocationAdmitted;
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -298,6 +261,14 @@ export function DraftingSettingsDialog({ onClose }: DraftingSettingsDialogProps)
     await runCommand('SETVAR QPMODE 1');
   }
 
+  async function selectQuickPropertiesLocation(location: 0 | 1) {
+    // One real SETVAR write per click: 0 = Cursor-dependent, 1 = Static. The
+    // next cad_status.qpLocation echo is the only checked state; no local
+    // optimistic mirror exists.
+    if (qpLocationDisabled || qpLocation === location) return;
+    await runCommand(`SETVAR QPLOCATION ${location}`);
+  }
+
   async function confirmOk() {
     if (busy) return;
     if (spacingInput !== null && !isPositiveSnapSpacing(spacingText.trim())) {
@@ -334,10 +305,7 @@ export function DraftingSettingsDialog({ onClose }: DraftingSettingsDialogProps)
   );
 
   const boundary = (bodyKey: string) => (
-    <section className="drafting-settings__boundary">
-      <h3 className="drafting-settings__section">{t('drafting_settings.unmodelled.title')}</h3>
-      <p className="drafting-settings__note">{t(bodyKey)}</p>
-    </section>
+    <DraftingSettingsBoundary messageKey={bodyKey} />
   );
 
   return createPortal(
@@ -395,186 +363,43 @@ export function DraftingSettingsDialog({ onClose }: DraftingSettingsDialogProps)
             tabIndex={-1}
           >
             {activeTab === 'snapGrid' ? (
-              <>
-                {!hasDocument ? noDocumentNotice : (
-                  <>
-                    <section className="drafting-settings__group">
-                      <label className="drafting-settings__check">
-                        <input
-                          id="drafting-settings-snap-on"
-                          type="checkbox"
-                          checked={snapOn}
-                          disabled={snapDisabled}
-                          onChange={event => { void toggleSnap(event.target.checked); }}
-                        />
-                        <span>{t('drafting_settings.snap_on')}</span>
-                      </label>
-                      <label className="drafting-settings__check">
-                        <input
-                          id="drafting-settings-grid-on"
-                          type="checkbox"
-                          checked={gridOn}
-                          disabled={gridDisabled}
-                          onChange={event => { void toggleGrid(event.target.checked); }}
-                        />
-                        <span>{t('drafting_settings.grid_on')}</span>
-                      </label>
-                    </section>
-                    <form
-                      className="drafting-settings__spacing"
-                      onSubmit={event => { void applySnapSpacing(event); }}
-                    >
-                      <label className="drafting-settings__field" htmlFor="drafting-settings-snap-spacing">
-                        <span>{t('drafting_settings.snap_spacing')}</span>
-                      </label>
-                      <div className="drafting-settings__spacing-row">
-                        <input
-                          id="drafting-settings-snap-spacing"
-                          type="text"
-                          inputMode="decimal"
-                          value={spacingText}
-                          autoComplete="off"
-                          spellCheck={false}
-                          disabled={spacingDisabled}
-                          aria-invalid={spacingErrorKey !== null ? true : undefined}
-                          onChange={event => setSpacingInput(event.target.value)}
-                        />
-                        <span className="drafting-settings__unit">
-                          {t('drafting_settings.snap_spacing_unit')}
-                        </span>
-                        <Button
-                          type="submit"
-                          variant="solid"
-                          size="xs"
-                          icon="check"
-                          iconSize={13}
-                          disabled={spacingApplyDisabled}
-                          aria-busy={busy || undefined}
-                        >
-                          {t('drafting_settings.snap_spacing_apply')}
-                        </Button>
-                      </div>
-                      {spacingErrorKey !== null ? (
-                        <p className="drafting-settings__error" role="alert">{t(spacingErrorKey)}</p>
-                      ) : null}
-                    </form>
-                  </>
-                )}
-                {boundary('drafting_settings.unmodelled.grid_spacing')}
-              </>
+              <SnapGridTab
+                hasDocument={hasDocument}
+                snapOn={snapOn}
+                gridOn={gridOn}
+                snapDisabled={snapDisabled}
+                gridDisabled={gridDisabled}
+                spacingText={spacingText}
+                spacingDisabled={spacingDisabled}
+                spacingApplyDisabled={spacingApplyDisabled}
+                spacingErrorKey={spacingErrorKey}
+                busy={busy}
+                onSpacingChange={value => setSpacingInput(value)}
+                onToggleSnap={next => { void toggleSnap(next); }}
+                onToggleGrid={next => { void toggleGrid(next); }}
+                onApplySpacing={event => { void applySnapSpacing(event); }}
+              />
             ) : null}
 
             {activeTab === 'polarTracking' ? (
-              <>
-                {boundary('drafting_settings.unmodelled.polar_tracking')}
-                {boundary('drafting_settings.unmodelled.object_snap_tracking_settings')}
-              </>
+              <PolarTrackingTab />
             ) : null}
 
             {activeTab === 'objectSnap' ? (
-              <>
-                {!hasDocument ? noDocumentNotice : (
-                  <section className="drafting-settings__group">
-                    <div className="drafting-settings__osnap-top">
-                      {!osnapKnown ? (
-                        <p className="drafting-settings__notice" role="status">
-                          {t('drafting_settings.osnap_unavailable')}
-                        </p>
-                      ) : (
-                        <label className="drafting-settings__check">
-                          <input
-                            id="drafting-settings-osnap-on"
-                            type="checkbox"
-                            checked={osnapOn}
-                            disabled={osnapDisabled}
-                            onChange={event => { void toggleObjectSnap(event.target.checked); }}
-                          />
-                          <span>{t('drafting_settings.object_snap_on')}</span>
-                        </label>
-                      )}
-                      <p className="drafting-settings__note">
-                        {t('drafting_settings.unmodelled.object_snap_tracking')}
-                      </p>
-                    </div>
-                    {osnapMode === null ? (
-                      <p className="drafting-settings__notice" role="status">
-                        {t('drafting_settings.osnap.mode_unavailable')}
-                      </p>
-                    ) : (
-                      <div className="drafting-settings__osnap-modes">
-                        <h3 className="drafting-settings__section">
-                          {t('drafting_settings.osnap.modes_title')}
-                        </h3>
-                        <div className="drafting-settings__osnap-layout">
-                          {OBJECT_SNAP_MODE_COLUMNS.map((column, columnIndex) => (
-                            <div
-                              className="drafting-settings__osnap-column"
-                              key={`drafting-settings-osnap-col-${columnIndex}`}
-                            >
-                              {column.map(item => {
-                                const checked = osnapModeAllows(osnapMode, item.bit);
-                                const disabled = !item.modelled || osnapModeDisabled;
-                                return (
-                                  <label
-                                    key={item.id}
-                                    className="drafting-settings__check drafting-settings__osnap-mode"
-                                    title={item.modelled
-                                      ? undefined
-                                      : t('drafting_settings.osnap.not_modelled_hint')}
-                                  >
-                                    <input
-                                      id={`drafting-settings-osnap-${item.id}`}
-                                      type="checkbox"
-                                      checked={checked}
-                                      disabled={disabled}
-                                      onChange={event => {
-                                        if (item.modelled) {
-                                          void toggleOsnapMode(item.bit, event.target.checked);
-                                        }
-                                      }}
-                                    />
-                                    <span>{t(item.labelKey)}</span>
-                                    {item.modelled ? null : (
-                                      <span className="drafting-settings__mode-pending">
-                                        {t('drafting_settings.osnap.not_modelled')}
-                                      </span>
-                                    )}
-                                  </label>
-                                );
-                              })}
-                            </div>
-                          ))}
-                          <div className="drafting-settings__osnap-actions">
-                            <Button
-                              size="xs"
-                              disabled={osnapModeDisabled}
-                              onClick={() => { void setAllOsnapModes(true); }}
-                            >
-                              {t('drafting_settings.osnap.select_all')}
-                            </Button>
-                            <Button
-                              size="xs"
-                              disabled={osnapModeDisabled}
-                              onClick={() => { void setAllOsnapModes(false); }}
-                            >
-                              {t('drafting_settings.osnap.clear_all')}
-                            </Button>
-                          </div>
-                        </div>
-                        <p className="drafting-settings__note">
-                          {t('drafting_settings.osnap.modes_hint')}
-                        </p>
-                      </div>
-                    )}
-                    <p className="drafting-settings__note">{t('drafting_settings.object_snap_hint')}</p>
-                  </section>
-                )}
-                {boundary('drafting_settings.unmodelled.object_snap_modes')}
-                {boundary('drafting_settings.unmodelled.object_snap_tracking')}
-              </>
+              <ObjectSnapTab
+                hasDocument={hasDocument}
+                osnapKnown={osnapKnown}
+                osnapOn={osnapOn}
+                osnapDisabled={osnapDisabled}
+                osnapMode={osnapMode}
+                osnapModeDisabled={osnapModeDisabled}
+                onToggleObjectSnap={next => { void toggleObjectSnap(next); }}
+                onToggleMode={(bit, next) => { void toggleOsnapMode(bit, next); }}
+                onSetAllModes={next => { void setAllOsnapModes(next); }}
+              />
             ) : null}
 
-            {activeTab === 'objectSnap3d' ? boundary('drafting_settings.unmodelled.object_snap_3d') : null}
+            {activeTab === 'objectSnap3d' ? <ObjectSnap3DTab /> : null}
 
             {activeTab === 'dynamicInput' ? (
               <>
@@ -720,34 +545,39 @@ export function DraftingSettingsDialog({ onClose }: DraftingSettingsDialogProps)
                       <p className="drafting-settings__note">{t('drafting_settings.qp.mode_two_note')}</p>
                     ) : null}
                     <h3 className="drafting-settings__section">{t('drafting_settings.qp.palette_location')}</h3>
-                    <div className="drafting-settings__pending-group" data-pending="true">
-                      <label className="drafting-settings__radio-row" data-pending="true">
-                        <input type="radio" name="drafting-settings-qp-location" checked={qpLocation === 0}
-                          disabled data-pending="true" onChange={() => {}} />
-                        <span>{t('drafting_settings.qp.cursor_dependent')}</span>
-                      </label>
-                      <label className="drafting-settings__radio-row" data-pending="true">
-                        <input type="radio" name="drafting-settings-qp-location" checked={false}
-                          disabled data-pending="true" onChange={() => {}} />
-                        <span>{t('drafting_settings.qp.quadrant')}</span>
-                        <input className="drafting-settings__inline-input" type="text" value="Top-Right"
-                          readOnly disabled aria-label={t('drafting_settings.qp.quadrant')} data-pending="true" />
-                      </label>
-                      <label className="drafting-settings__radio-row" data-pending="true">
-                        <input type="radio" name="drafting-settings-qp-location" checked={false}
-                          disabled data-pending="true" onChange={() => {}} />
-                        <span>{t('drafting_settings.qp.distance_pixels')}</span>
-                        <input className="drafting-settings__inline-input" type="text" value="50"
-                          readOnly disabled aria-label={t('drafting_settings.qp.distance_pixels')}
-                          data-pending="true" />
-                      </label>
-                      <label className="drafting-settings__radio-row" data-pending="true">
-                        <input type="radio" name="drafting-settings-qp-location" checked={qpLocation === 1}
-                          disabled data-pending="true" onChange={() => {}} />
-                        <span>{t('drafting_settings.qp.static')}</span>
-                      </label>
+                    <label className="drafting-settings__radio-row">
+                      <input id="drafting-settings-qp-cursor-dependent" type="radio"
+                        name="drafting-settings-qp-location" checked={qpLocation === 0}
+                        disabled={qpLocationDisabled}
+                        onChange={() => { void selectQuickPropertiesLocation(0); }} />
+                      <span>{t('drafting_settings.qp.cursor_dependent')}</span>
+                    </label>
+                    <label className="drafting-settings__radio-row" data-pending="true">
+                      <input id="drafting-settings-qp-quadrant" type="radio"
+                        name="drafting-settings-qp-location" checked={false}
+                        disabled readOnly data-pending="true" />
+                      <span>{t('drafting_settings.qp.quadrant')}</span>
+                      <input className="drafting-settings__inline-input" type="text" value="Top-Right"
+                        readOnly disabled aria-label={t('drafting_settings.qp.quadrant')} data-pending="true" />
                       <span className="drafting-settings__pending-tag">{t('drafting_settings.pending_tag')}</span>
-                    </div>
+                    </label>
+                    <label className="drafting-settings__radio-row" data-pending="true">
+                      <input id="drafting-settings-qp-distance" type="radio"
+                        name="drafting-settings-qp-location" checked={false}
+                        disabled readOnly data-pending="true" />
+                      <span>{t('drafting_settings.qp.distance_pixels')}</span>
+                      <input className="drafting-settings__inline-input" type="text" value="50"
+                        readOnly disabled aria-label={t('drafting_settings.qp.distance_pixels')}
+                        data-pending="true" />
+                      <span className="drafting-settings__pending-tag">{t('drafting_settings.pending_tag')}</span>
+                    </label>
+                    <label className="drafting-settings__radio-row">
+                      <input id="drafting-settings-qp-static" type="radio"
+                        name="drafting-settings-qp-location" checked={qpLocation === 1}
+                        disabled={qpLocationDisabled}
+                        onChange={() => { void selectQuickPropertiesLocation(1); }} />
+                      <span>{t('drafting_settings.qp.static')}</span>
+                    </label>
                     <p className="drafting-settings__note">{t('drafting_settings.qp.pending_location')}</p>
                     <h3 className="drafting-settings__section">{t('drafting_settings.qp.palette_behavior')}</h3>
                     <div className="drafting-settings__pending-group" data-pending="true">

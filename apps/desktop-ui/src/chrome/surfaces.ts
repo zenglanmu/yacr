@@ -76,6 +76,11 @@ export interface ChromeSurfaceState {
   readonly purge: boolean;
   /** The Plot dialog (bare `PLOT` / `PRINT`; argument forms stay the host's). */
   readonly plot: boolean;
+  /**
+   * The Input Search Options dialog (bare `INPUTSEARCHOPTIONS` or the command
+   * line's right-click menu). A local-preference dialog: no document needed.
+   */
+  readonly inputSearchOptions: boolean;
   /** The classic external-references panel (`CLASSICXREF`); non-modal. */
   readonly classicXref: boolean;
   /** The open classic insert/group/image panel, or `null`; non-modal. */
@@ -130,6 +135,7 @@ const CLOSED: ChromeSurfaceState = Object.freeze({
   layerWalk: false,
   purge: false,
   plot: false,
+  inputSearchOptions: false,
   classicXref: false,
   classicPanel: null,
   workspaceSelector: false,
@@ -445,6 +451,17 @@ export function openPlot(): void {
 export function closePlot(): void {
   if (!state.plot) return;
   publish({ ...state, plot: false });
+}
+
+/** Open the Input Search Options dialog, closing other chrome floats. */
+export function openInputSearchOptions(): void {
+  publish({ ...CLOSED, inputSearchOptions: true, quickViewRevision: state.quickViewRevision });
+}
+
+/** Close the Input Search Options dialog; already closed is a success. */
+export function closeInputSearchOptions(): void {
+  if (!state.inputSearchOptions) return;
+  publish({ ...state, inputSearchOptions: false });
 }
 
 /** Close the Find and Replace Text dialog; already closed is a success. */

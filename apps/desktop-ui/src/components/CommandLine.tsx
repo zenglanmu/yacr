@@ -41,7 +41,6 @@ import { Icon } from '../icons.tsx';
 import { IconButton } from './primitives.tsx';
 import { CommandField } from './CommandField.tsx';
 import { ContextMenu } from './ContextMenu.tsx';
-import { InputSearchOptionsDialog } from './InputSearchOptionsDialog.tsx';
 import { useI18n, useShell } from '../context.ts';
 import { useCommandLine } from '../commands/use-command-line.ts';
 import { usePluginEcho } from '../commands/use-plugin-echo.ts';
@@ -64,11 +63,11 @@ import {
   insertIntoInput,
   readClipboardText,
   recentCommands,
-  setInputSearchPreferences,
   useInputSearchPreferences,
 } from '../commands/input-search-options.ts';
 import { historySurfaceReading } from '../history-copy-surface.ts';
 import { isTextEntryTarget } from '../defaults.ts';
+import { openInputSearchOptions } from '../chrome/surfaces.ts';
 import type { ContextMenuItem, ContextMenuModel } from '../commands/context-menu.ts';
 import type { IconName } from '../icons.tsx';
 import { releaseFocusOnOutsidePress } from '../focus-release.ts';
@@ -151,11 +150,10 @@ export function CommandLine() {
   // ask the layout on every press.
   const hovered = useRef(false);
   const [copyMenu, setCopyMenu] = useState<HistoryMenuState | null>(null);
-  // The command line's own shortcut menu and the Input Search Options dialog
-  // it can open. Both are local state of this region: the dialog is not a
-  // chrome surface and writes no host state.
+  // The command line's own shortcut menu. The Input Search Options dialog its
+  // `Input Search Options...` row opens is a chrome surface
+  // (`chrome/surfaces.ts`), shared with the bare `INPUTSEARCHOPTIONS` selector.
   const [lineMenu, setLineMenu] = useState<CommandLineMenuState | null>(null);
-  const [inputSearchOpen, setInputSearchOpen] = useState(false);
   const inputSearch = useInputSearchPreferences();
   const recent = useMemo(() => recentCommands(shell.historyEntries), [shell.historyEntries]);
   // The row the open menu was pressed on, resolved through the same key the
@@ -225,7 +223,6 @@ export function CommandLine() {
   function openLineMenu(event: React.MouseEvent<HTMLDivElement>) {
     // The history panel has its own copy menu; a press on it never opens the
     // command-line menu underneath.
-    if (inputSearchOpen) return;
     const target = event.target as Element | null;
     if (target !== null && typeof target.closest === 'function' && target.closest('.history-panel') !== null) return;
     event.preventDefault();
@@ -236,7 +233,6 @@ export function CommandLine() {
   // menu is reachable without a pointing device.
   function onCommandLineKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
     if (event.nativeEvent.isComposing) return;
-    if (inputSearchOpen) return;
     if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return;
     const target = event.target as Element | null;
     if (target !== null && typeof target.closest === 'function' && target.closest('.history-panel') !== null) return;
@@ -318,7 +314,10 @@ export function CommandLine() {
         return;
       case COMMAND_LINE_MENU_IDS.inputSearchOptions:
         closeLineMenu(false);
-        setInputSearchOpen(true);
+        // Focus the field before the surface mounts, so the dialog records the
+        // command input as its restore target on close (Escape/backdrop/OK too).
+        focusCommandInput();
+        openInputSearchOptions();
         return;
       case COMMAND_LINE_MENU_IDS.cut:
         closeLineMenu(false);
@@ -348,14 +347,6 @@ export function CommandLine() {
         closeLineMenu(false);
     }
   }
-
-  // Put focus back on the command input after the Input Search Options dialog
-  // closes (OK, Cancel, Escape or a backdrop press alike).
-  const dialogWasOpen = useRef(false);
-  useEffect(() => {
-    if (dialogWasOpen.current && !inputSearchOpen) line.inputRef.current?.focus?.({ preventScroll: true });
-    dialogWasOpen.current = inputSearchOpen;
-  }, [inputSearchOpen]);
 
   // Ctrl+C / Cmd+C while the history is the reading surface. Capture phase: the
   // shell's window handler maps Ctrl+C to COPYCLIP, and only a press this handler
@@ -730,19 +721,6 @@ export function CommandLine() {
           }}
           onRun={runLineMenu}
           onDismiss={({ restoreFocus }) => closeLineMenu(restoreFocus === true)}
-        />
-      ) : null}
-      {inputSearchOpen ? (
-        // Portalled to body; Escape/backdrop cancel discards the draft, OK
-        // saves the local preferences and closes. Focus returns to the field
-        // (the effect above watches the close).
-        <InputSearchOptionsDialog
-          preferences={inputSearch}
-          onApply={next => {
-            setInputSearchPreferences(next);
-            setInputSearchOpen(false);
-          }}
-          onClose={() => setInputSearchOpen(false)}
         />
       ) : null}
     </div>

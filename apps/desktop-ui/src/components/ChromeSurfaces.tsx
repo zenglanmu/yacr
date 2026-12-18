@@ -37,6 +37,7 @@ import {
   closeLayerWalk,
   closePurge,
   closePlot,
+  closeInputSearchOptions,
   closeQuickView,
   closeSqlConsole,
   closeToolPalettes,
@@ -73,14 +74,20 @@ import { ImageAdjustDialog } from './ImageAdjustDialog.tsx';
 import { LayerWalkDialog } from './LayerWalkDialog.tsx';
 import { PurgeDialog } from './PurgeDialog.tsx';
 import { PlotDialog } from './PlotDialog.tsx';
+import { InputSearchOptionsDialog } from './InputSearchOptionsDialog.tsx';
 import { FindReplaceDialog } from './FindReplaceDialog.tsx';
 import { NamedViewsDialog } from './NamedViewsDialog.tsx';
 import { WorkspaceSelector, WorkspaceSettingsDialog } from './WorkspaceSurfaces.tsx';
 import { SqlConsole } from '../sql/SqlConsole.tsx';
+import {
+  setInputSearchPreferences,
+  useInputSearchPreferences,
+} from '../commands/input-search-options.ts';
 
 export function ChromeSurfaces() {
   const state = useChromeSurfaceState();
   const shell = useShell();
+  const inputSearch = useInputSearchPreferences();
   const insertBlock = useInsertBlock({
     submitCommand: shell.runCommand,
     // The context's wire records are intentionally loosely typed (`ShellRecord`);
@@ -122,6 +129,16 @@ export function ChromeSurfaces() {
       {state.layerWalk ? <LayerWalkDialog onClose={closeLayerWalk} /> : null}
       {state.purge ? <PurgeDialog onClose={closePurge} /> : null}
       {state.plot ? <PlotDialog onClose={closePlot} /> : null}
+      {state.inputSearchOptions ? (
+        <InputSearchOptionsDialog
+          preferences={inputSearch}
+          onApply={next => {
+            setInputSearchPreferences(next);
+            closeInputSearchOptions();
+          }}
+          onClose={closeInputSearchOptions}
+        />
+      ) : null}
       {state.findReplace ? <FindReplaceDialog onClose={closeFindReplace} /> : null}
       {state.namedViews ? <NamedViewsDialog onClose={closeNamedViews} /> : null}
       {state.classicXref ? <ClassicXrefPanel onClose={closeClassicXref} /> : null}
