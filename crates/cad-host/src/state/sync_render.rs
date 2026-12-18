@@ -38,6 +38,7 @@ impl HostCore {
             }
             return Ok(());
         }
+        self.sync_vendor_view_representation();
         let (
             drawing,
             view,

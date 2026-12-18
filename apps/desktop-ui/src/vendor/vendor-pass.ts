@@ -90,6 +90,14 @@ function validated(candidate: Partial<VendorPluginModule> | undefined): VendorPl
   if (candidate.extractSemantics !== undefined && typeof candidate.extractSemantics !== 'function') {
     throw new Error('vendor.plugin_contract');
   }
+  // Optional multi-view extension: a present value must be callable.
+  if (candidate.decodeView !== undefined && typeof candidate.decodeView !== 'function') {
+    throw new Error('vendor.plugin_contract');
+  }
+  if (candidate.viewKinds !== undefined
+    && (!Array.isArray(candidate.viewKinds) || !candidate.viewKinds.every(kind => typeof kind === 'string'))) {
+    throw new Error('vendor.plugin_contract');
+  }
   return candidate as VendorPluginModule;
 }
 
@@ -294,6 +302,7 @@ export async function runVendorPass(
   const call = deps.invoke ?? invoke;
   let result: ArrayBuffer;
   let semantics: ArrayBuffer | null = null;
+  let spatial: ArrayBuffer | null = null;
   try {
     const module = await withPassTimeout(loadVendorPlugin(deps));
     if (module.abiVersion !== VENDOR_ABI_VERSION) {
@@ -313,6 +322,16 @@ export async function runVendorPass(
       }
     }
     result = module.decode(records);
+    // Optional world-space 3D snapshot. A missing/failed spatial view never
+    // blocks the plan pass; the host simply keeps using the plan primitives in
+    // 3D views.
+    if (typeof module.decodeView === 'function') {
+      try {
+        spatial = asArrayBuffer(module.decodeView(records, 'spatial'));
+      } catch {
+        spatial = null;
+      }
+    }
   } catch (error) {
     const message = String(error);
     // A disabled decoder is a deliberate configuration, a timeout is its own
@@ -330,5 +349,6 @@ export async function runVendorPass(
     payload: encodeBase64(result),
   };
   if (semantics !== null) args.semantics = encodeBase64(semantics);
+  if (spatial !== null) args.spatial = encodeBase64(spatial);
   return (await call('cad_vendor_apply', args)) as VendorAck;
 }

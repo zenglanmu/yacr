@@ -140,10 +140,13 @@ pub(crate) fn fail_start(failure: Failure) -> JsValue {
 /// session. Display-only: the next `frame()` preparation rebuilds the base with
 /// the primitives; no `cad-db` entity is created.
 pub(crate) fn apply_vendor_representations(
-    store: std::sync::Arc<cad_app::vendor::VendorRepresentationStore>,
+    plan: Option<std::sync::Arc<cad_app::vendor::VendorRepresentationStore>>,
+    spatial: Option<std::sync::Arc<cad_app::vendor::VendorRepresentationStore>>,
 ) -> bool {
     with_live(|page| {
-        page.live.session.set_vendor_representations(Some(store));
+        page.live
+            .session
+            .set_vendor_view_representations(plan, spatial);
     })
     .is_some()
 }

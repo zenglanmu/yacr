@@ -398,7 +398,7 @@ the desktop framebuffer and does not need a system screenshot tool.
 These seven commands belong to the **shell**, not to a CAD document. They are not
 `COMMAND_TABLE` selectors, so `scripts/check-command-docs.py` does not admit
 them as CAD command names; the contract below and
-`docs/vendor-plugin.md` §8 are their documentation. `host/invoke.ts` lists them
+`plugins/tch/docs/vendor-plugin.md` §8 are their documentation. `host/invoke.ts` lists them
 as shell-only. A carrier without the registry refuses them by name
 (`unsupported-runtime: cad_plugin_<name>`, Web) or answers a `supported: false`
 frame with `plugin.unsupported_carrier: dom-canvas` (Linux X11/XWayland).

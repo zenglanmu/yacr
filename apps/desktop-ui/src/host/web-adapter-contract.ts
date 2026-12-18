@@ -60,6 +60,7 @@ export interface WebShellModule {
     generation: number | bigint,
     payload: string,
     semantics?: string,
+    spatial?: string,
   ): unknown;
   /** The active pass descriptor as JSON (`{token, generation, entities}`, nulls allowed). */
   vendor_status?(): unknown;

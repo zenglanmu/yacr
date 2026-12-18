@@ -179,5 +179,9 @@ export interface VendorPluginModule {
    * fabricating rows.
    */
   extractSemantics?(records: ArrayBuffer): ArrayBuffer;
+  /** Optional multi-view pass (`'spatial'` returns world-space 3D geometry). */
+  decodeView?(records: ArrayBuffer, kind: string, options?: Record<string, unknown>): ArrayBuffer;
+  /** Accepted view kinds, when the plugin implements `decodeView`. */
+  viewKinds?: readonly string[];
   register?(host: VendorPluginHost): void;
 }

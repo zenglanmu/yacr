@@ -95,6 +95,7 @@ mod texture_round_trip;
 mod textures;
 mod tolerance;
 mod trim_solid;
+mod vendor_views;
 mod wipeout_frames;
 mod ymodel;
 mod ymodel_bim;

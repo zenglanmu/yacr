@@ -18,7 +18,7 @@ import React from 'react';
 import { Icon } from '../icons.tsx';
 import { Button } from './primitives.tsx';
 import { useI18n } from '../context.ts';
-import type { Translator } from '../i18n.ts';
+import { pluginClassLabel, pluginGroupLabel, pluginRowLabel } from '../properties/plugin-labels.ts';
 import type { PluginPropertyPanel } from '../plugins/types.ts';
 import type { PropertiesPaletteVariant } from './PropertiesPalette.tsx';
 
@@ -33,31 +33,6 @@ export interface PluginPropertiesPaletteProps {
   readonly variant?: PropertiesPaletteVariant;
 }
 
-/**
- * A catalog lookup with the palette's long-standing fallback rule: an unknown
- * key is shown as itself rather than as an empty cell. The raw `group.key` is
- * the documented fallback for a group; rows use the explicit "unknown key"
- * sentence so the user can tell a missing translation from a property name.
- */
-function groupLabel(key: string, t: Translator): string {
-  const catalogKey = `properties.tch.group.${key}`;
-  const label = t(catalogKey);
-  return label === catalogKey ? key : label;
-}
-
-/** Translated class name for the header; unknown classes fall back to the raw kind. */
-function kindLabel(kind: string, t: Translator): string {
-  const catalogKey = `properties.tch.class.${kind}`;
-  const label = t(catalogKey);
-  return label === catalogKey ? kind : label;
-}
-
-function rowLabel(key: string, t: Translator): string {
-  const catalogKey = `properties.tch.${key}`;
-  const label = t(catalogKey);
-  return label === catalogKey ? t('properties.vendor.unknown_key', { key }) : label;
-}
-
 export function PluginPropertiesPalette({ panel, onClose, onShowDefault, variant = 'window' }: PluginPropertiesPaletteProps) {
   const { t } = useI18n();
   // A group with no rows is not a section: skipping it keeps the panel honest
@@ -70,7 +45,7 @@ export function PluginPropertiesPalette({ panel, onClose, onShowDefault, variant
       className={[
         'palette', 'properties', 'plugin-properties', floating ? 'properties--floating' : '',
       ].filter(Boolean).join(' ')}
-      aria-label={t('properties.vendor.subtitle', { kind: kindLabel(panel.kind, t) })}
+      aria-label={t('properties.vendor.subtitle', { kind: pluginClassLabel(panel.kind, t) })}
       role={floating ? 'dialog' : undefined}
       aria-modal={floating ? true : undefined}
     >
@@ -78,7 +53,7 @@ export function PluginPropertiesPalette({ panel, onClose, onShowDefault, variant
         <h2 className="plugin-properties__title">
           <Icon name="properties" size={15} />
           <span className="plugin-properties__kind" title={panel.kind}>
-            {kindLabel(panel.kind, t)}
+            {pluginClassLabel(panel.kind, t)}
           </span>
           <span className="plugin-properties__badge">{t('properties.vendor.title')}</span>
         </h2>
@@ -103,7 +78,7 @@ export function PluginPropertiesPalette({ panel, onClose, onShowDefault, variant
                 aria-labelledby={`plugin-properties-group-${group.key}`}
               >
                 <h3 id={`plugin-properties-group-${group.key}`} className="properties__group-title">
-                  {groupLabel(group.key, t)}
+                  {pluginGroupLabel(group.key, t)}
                 </h3>
                 <dl className="properties__rows">
                   {group.rows.map((row, index) => (
@@ -115,7 +90,7 @@ export function PluginPropertiesPalette({ panel, onClose, onShowDefault, variant
                         row.key === 'text.content' ? 'is-text' : '',
                       ].filter(Boolean).join(' ')}
                     >
-                      <dt title={row.key}>{rowLabel(row.key, t)}</dt>
+                      <dt title={row.key}>{pluginRowLabel(row.key, t)}</dt>
                       <dd>
                         <span className="properties__readonly plugin-properties__value">
                           {row.value}

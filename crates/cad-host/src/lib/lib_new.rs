@@ -85,6 +85,7 @@ impl HostCore {
             async_report_attempt: Rc::new(Cell::new(None)),
             pending_edit: Rc::new(RefCell::new(None)),
             render_batch: Rc::new(Cell::new(0)),
+            vendor_views: Rc::new(RefCell::new(core::VendorViewStores::default())),
             deferred_edit: Rc::new(RefCell::new(None)),
             #[cfg(test)]
             last_edit_receipt_for_test: Rc::new(Cell::new(false)),

@@ -12,7 +12,7 @@
   [ADR-0027](0027-android-native-below-carrier.md)（`native-below` 载体）、
   [ADR-0037](0037-ymodel-schema-and-persistence.md)（ymodel schema/minor）、
   [ADR-0042](0042-bim-semantics-in-ymodel.md)/[ADR-0043](0043-parametric-dependency.md)
-  （可选的 per-element 语义块与 host-owned 表的先例）、`docs/vendor-plugin.md`
+  （可选的 per-element 语义块与 host-owned 表的先例）、`plugins/tch/docs/vendor-plugin.md`
   （现有 ABI v1 vendor pass）。
 - 影响：`cad-app` 拾取目录、`cad-host` 点击/hover、`apps/desktop-ui` 属性 dock 与命令漏斗、
   `plugins/tch` 插件。**不**改变：`cad-db` 是唯一权威、vendor 派生表示不落库、单 React 树、
@@ -117,7 +117,7 @@
 
 ### D6 权威与隔离
 
-- 插件仍是同权 module script（`docs/vendor-plugin.md` §6.3 的已知缺口），本 ADR 不宣称沙箱。
+- 插件仍是同权 module script（`plugins/tch/docs/vendor-plugin.md` §6.3 的已知缺口），本 ADR 不宣称沙箱。
 - `cad-db` 唯一权威；vendor primitive、插件属性行、插件面板都是派生显示。插件不能写 DB、
   不能改选择、不能伪造 handle/EntityId。
 - 跨载体：所有 React 宿主共用同一 `apps/desktop-ui` 与 `cad_event`；`native-below`/`dom-canvas`
@@ -265,7 +265,7 @@ type PluginCommandDecision = { handled: true; messageKey: string } | null;
 - 行数/总字节有显式上限，超限截断并写诊断。raw class-body **默认不落盘**；
   仅 `partial/unsupported` 行可选的 `reimport_required` fallback（P2），永不优先于语义。
 
-`docs/vendor-plugin.md` §5.4 维护逐类可持久化字段清单；本 ADR 只固定边界。
+`plugins/tch/docs/vendor-plugin.md` §5.4 维护逐类可持久化字段清单；本 ADR 只固定边界。
 
 ---
 

@@ -150,12 +150,16 @@ export async function invokeVendor(module: WebShellModule, command: string, args
       if (semantics !== undefined && typeof semantics !== 'string') {
         throw new Error(`web-adapter: ${command}: semantics must be the base64 YANE frame`);
       }
+      const spatial = record.spatial;
+      if (spatial !== undefined && typeof spatial !== 'string') {
+        throw new Error(`web-adapter: ${command}: spatial must be the base64 YANR frame`);
+      }
       if (typeof module.vendor_apply !== 'function') {
         throw new Error(`unsupported-runtime: ${command}: the canvas module has no vendor_apply export`);
       }
       return parseJson(
         command,
-        await module.vendor_apply(token, generation, payload, semantics),
+        await module.vendor_apply(token, generation, payload, semantics, spatial),
         'object',
       );
     }

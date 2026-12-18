@@ -3,10 +3,10 @@
 # public directory. The plugin is intentionally outside every app package so it
 # can be developed and versioned independently (a git submodule at plugins/tch).
 #
-# The sources are split into modules (`bit-reader.ts`, `wall.ts`, `column.ts`,
-# `opening.ts`, `text.ts`); rolldown bundles them into the single ES module the WebView
-# loads. Do not replace this with per-file emits: the host fetches one
-# `plugins/tch.js` only.
+# The sources are layered under `plugins/tch/src/` (`abi/`, `core/`, `decode/`,
+# `entities/<domain>/`, `semantics/`, `view/`, `plugin/`); rolldown bundles the
+# `src/index.ts` entry into the single ES module the WebView loads. Do not
+# replace this with per-file emits: the host fetches one `plugins/tch.js` only.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

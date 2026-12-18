@@ -172,7 +172,7 @@ Vulkan-only；`dx12` 在 Linux **显式失败**（`ProbeError::UnsupportedBacken
   `plugin.unsupported_carrier: dom-canvas`，安装/启用/卸载全部拒绝；内置 `tch` 在 wasm 会话里
   仍 always-on。
 - **证据边界**：以上是源码/契约事实；本轮**没有**运行真实 GUI 的 Options → Plugins 交互或
-  像素验证（**NOT RUN**）。契约测试与门禁结果见 `docs/vendor-plugin.md` §8.9 与
+  像素验证（**NOT RUN**）。契约测试与门禁结果见 `plugins/tch/docs/vendor-plugin.md` §8.9 与
   `docs/adr/0029-plugin-manager.md`。
 
 ## 后端策略与原生 Wayland 子表面
