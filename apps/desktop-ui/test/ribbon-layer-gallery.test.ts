@@ -52,7 +52,7 @@ test('the layer gallery descriptor is panel data on the Home Layers panel', () =
     assert.ok(zh[key].trim() && en[key].trim(), key);
   }
   const carriers = RIBBON_TABS.flatMap(tab => tab.panels).filter(panel => panel.gallery !== undefined);
-  assert.deepEqual(carriers.map(panel => panel.gallery.id).sort(), ['layer-gallery', 'visual-style-gallery']);
+  assert.deepEqual(carriers.map(panel => panel.gallery.id).sort(), ['current-color-gallery', 'layer-gallery', 'visual-style-gallery']);
   // A gallery is not a command item: it adds no dispatch token and does not
   // change the palette-only carrier rule for the panel's item list.
   assert.equal(HOME_LAYERS_PANEL.items.some(item => item.gallery !== undefined), false);

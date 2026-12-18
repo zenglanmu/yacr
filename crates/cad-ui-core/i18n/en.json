@@ -5352,5 +5352,7 @@
   "layers.filter.used": "All used layers",
   "properties.group.general": "General",
   "properties.current.unknown": "Not reported",
-  "properties.current.hint": "Current settings for new objects: the session colour token (COLOR) and the active layer are host-backed; linetype, lineweight, and transparency have no session token in this build and are not shown."
+  "properties.current.hint": "Current settings for new objects: the session colour token (COLOR) and the active layer are host-backed; linetype, lineweight, and transparency have no session token in this build and are not shown.",
+  "ribbon.current_color": "Current color",
+  "ribbon.current_color.hint": "Change the session current color (COLOR) inherited by new objects"
 }

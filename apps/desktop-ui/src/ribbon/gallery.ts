@@ -12,7 +12,7 @@ import type { LayerRow, LayersState } from '../layers/layers.ts';
 import type { IconName } from '../icons.tsx';
 
 /** The gallery kinds this build renders. */
-export type RibbonGalleryKind = 'layers' | 'visualStyles';
+export type RibbonGalleryKind = 'layers' | 'visualStyles' | 'currentColor';
 
 /** One gallery declared as panel data (rendered by `RibbonGalleryButton`). */
 export interface RibbonGallerySpec {
@@ -38,6 +38,14 @@ export const VISUAL_STYLES_GALLERY: RibbonGallerySpec = Object.freeze({
   kind: 'visualStyles',
   labelKey: 'view.gallery.visual_styles',
   hintKey: 'view.gallery.visual_styles.hint',
+});
+
+/** The Home > Properties panel's current-colour combo (`COLOR`). */
+export const CURRENT_COLOR_GALLERY: RibbonGallerySpec = Object.freeze({
+  id: 'current-color-gallery',
+  kind: 'currentColor',
+  labelKey: 'ribbon.current_color',
+  hintKey: 'ribbon.current_color.hint',
 });
 
 /** The `openMenu` key one panel's gallery owns (disjoint from item ids). */

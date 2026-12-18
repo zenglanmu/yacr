@@ -858,6 +858,39 @@ button, input, select { font: inherit; color: inherit; }
 }
 .ribbon-gallery__manager:hover { background: var(--hover); color: var(--text); }
 
+/* Current-colour combo (Home > Properties) ------------------------------- */
+/* AutoCAD's Properties ribbon panel head: swatch + current value + chevron,
+   opening the shared ColorChooser portalled to the viewport. Same 26px height
+   and tokens as the current-layer combo beside it. */
+.ribbon-color { flex: none; align-self: flex-start; margin: 2px 8px 0 0; }
+.ribbon-color__trigger {
+  display: inline-flex; align-items: center; gap: 5px;
+  width: 132px; height: 26px; padding: 0 6px;
+  background: var(--field); color: var(--text);
+  border: 1px solid var(--line-soft); border-radius: var(--radius);
+  font-family: var(--font-ui); font-size: 11px; cursor: pointer;
+  transition: border-color var(--t-fast);
+}
+.ribbon-color__trigger:hover { background: var(--well-hi); border-color: var(--text-muted); }
+.ribbon-color__trigger:focus-visible { outline: 1px solid var(--focus); outline-offset: 1px; }
+.ribbon-color.is-open .ribbon-color__trigger { background: var(--pressed); border-color: var(--accent); }
+.ribbon-color__swatch {
+  flex: none; width: 12px; height: 12px;
+  border: 1px solid var(--swatch-edge); border-radius: 2px;
+  background-clip: padding-box;
+}
+.ribbon-color__swatch.is-symbolic {
+  background-color: var(--field);
+  background-image: repeating-linear-gradient(
+    45deg, var(--line-soft) 0 2px, transparent 2px 4px
+  );
+}
+.ribbon-color__value {
+  flex: 1 1 auto; min-width: 0; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap; text-align: left;
+}
+.ribbon-color__trigger > .icon { flex: none; color: var(--text-muted); }
+
 /* Visual Styles gallery (View > Visualize) ------------------------------- */
 /* AutoCAD's visual-style card grid. The trigger shows the current host token's
    preview and name; the portalled fixed popover lays the live Wireframe/Shaded

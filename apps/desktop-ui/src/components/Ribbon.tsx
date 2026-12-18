@@ -30,6 +30,7 @@ import { IconButton, RibbonButton } from './primitives.tsx';
 import { RibbonMenuBar } from './RibbonMenuBar.tsx';
 import { RibbonLayerGallery } from './RibbonLayerGallery.tsx';
 import { RibbonVisualStylesGallery } from './RibbonVisualStylesGallery.tsx';
+import { RibbonCurrentColor } from './RibbonCurrentColor.tsx';
 import { galleryMenuId } from '../ribbon/gallery.ts';
 import { useI18n, useShell } from '../context.ts';
 import type { ShellValue } from '../context.ts';
@@ -316,6 +317,7 @@ export function RibbonPanelView({ panel, openMenu, setOpenMenu }: PanelProps) {
             onClose={() => setOpenMenu(null)}
           />
         ) : null}
+        {panel.gallery?.kind === 'currentColor' ? <RibbonCurrentColor /> : null}
         {groups.map((group, index) => (
           <div
             key={`${panel.id}-${index}`}

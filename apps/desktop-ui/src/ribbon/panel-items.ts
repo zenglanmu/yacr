@@ -17,7 +17,7 @@ import { OPTIONS_KEYS } from '../options/options.ts';
 import { STANDARD_VIEWS } from '../cad/view3d.ts';
 import { HOME_MODIFY_ITEMS, SOLID_MODIFY_ITEM } from './ribbon-modify.ts';
 import { LAYER_PANEL_ITEMS } from './layers-panel.ts';
-import { LAYER_GALLERY, VISUAL_STYLES_GALLERY } from './gallery.ts';
+import { CURRENT_COLOR_GALLERY, LAYER_GALLERY, VISUAL_STYLES_GALLERY } from './gallery.ts';
 import type { RibbonGallerySpec } from './gallery.ts';
 import { BIM_PANEL } from './bim-panel.ts';
 import { ANNOTATE_TEXT_COMMAND_ITEMS } from './annotate-text-commands.ts';
@@ -148,7 +148,7 @@ export const HOME_PROPERTIES_PANEL = panel('properties', 'properties.panel', [
   { id: 'PROPERTIES', labelKey: 'properties.panel', icon: 'properties', action: 'properties', large: true },
   { id: 'LIST', labelKey: 'draw.kind.list', icon: 'list', command: 'LIST', hintKey: 'draw.kind.list.hint' },
   { id: 'MASSPROP', labelKey: 'draw.kind.massprop', icon: 'massprop', command: 'MASSPROP', hintKey: 'draw.kind.massprop.hint' },
-], { launcher: true, launcherCommand: 'PROPERTIES' });
+], { launcher: true, launcherCommand: 'PROPERTIES', gallery: CURRENT_COLOR_GALLERY });
 
 export const HOME_GROUPS_PANEL = panel('groups', 'ribbon.panel.groups', [
   { id: 'GROUP', labelKey: 'draw.kind.group', icon: 'group', command: 'GROUP', large: true },

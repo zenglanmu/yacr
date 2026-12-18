@@ -2848,3 +2848,48 @@ Windows/macOS/Android/iOS/Web 运行时仍 **NOT VERIFIED**。
   表单明确不显示；`ColorChooser` 不含真彩色输入（`COLOR` 只接受 0..=256/BY*）。许可 AutoCAD
   截图逐像素对比仍 **NOT RUN**（仓库外无用户提供截图）；OS 探针为 Xvfb + X11 XTEST 虚拟显示；
   其它载体运行时 **NOT VERIFIED**。
+
+## 66. 第六十四轮（2026-12-18）：Ribbon Home > Properties 当前颜色下拉控件
+
+- **官方依据**：AutoCAD 2024 Help《About Object Properties Tools》
+  （`https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-Core/files/GUID-81585857-F1B1-44F4-B7D0-B707386CA721.htm`）
+  “Use the Properties Panel on the Ribbon”：Home 选项板的 Properties 面板显示并修改当前
+  `layer / color / lineweight / linetype` 下拉；官方截图
+  `GUID-8AD69F53-7F5A-4F13-98CE-F63EE79DC20E.png` 中 Properties 面板左侧为颜色等下拉。
+- **改动（`ribbon/gallery.ts`、`ribbon/panel-items.ts`、`Ribbon.tsx`、新增
+  `components/RibbonCurrentColor.tsx`、`style.css`、i18n）**：
+  - `RibbonGalleryKind` 增加 `currentColor`，新增 `CURRENT_COLOR_GALLERY` 并挂到
+    `HOME_PROPERTIES_PANEL.gallery`；`RibbonPanelView` 在 Properties 面板头部条件渲染
+    `<RibbonCurrentColor />`。
+  - 新组件读取真实宿主 `cad_status.currentProperties.colorAci`：无文档/旧宿主无该块时
+    **不渲染**（不显示伪造 ByLayer）；渲染时触发按钮显示 12px 色块（符号值用斜纹）、本地化
+    颜色标签（ByLayer/ByBlock/颜色索引 N）与 chevron，尺寸与图层 gallery 同 26px 高、
+    132px 宽，复用 chrome tokens。
+  - 点击触发按钮把共享 `ColorChooser` portal 到 viewport：仅提供 ByLayer/ByBlock 与
+    ACI 1..=255 网格（无 `custom` 自由输入，避免 `COLOR` 语法拒绝的输入）；选择后经
+    `currentColorCommand` 生成 `COLOR <0..256|ByLayer|ByBlock>` 并调用
+    `shell.submitCommand` 走真实命令漏斗，关闭后焦点归还触发按钮；`Escape`/外部点击由
+    `ColorChooser` 既有规则关闭。
+  - 中英新增 `ribbon.current_color` / `ribbon.current_color.hint`（共 **5356 keys**）。
+  - 测试：新增 `test/ribbon-current-color.test.ts`（描述符挂在 HOME_PROPERTIES_PANEL、
+    `aci === null` 不渲染、真实 `shell.submitCommand`、无 `custom=`/无 `invoke(`、共享
+    ColorChooser、CSS 尺寸契约）；`test/ribbon-layer-gallery.test.ts` 的 gallery 载体列表
+    更新为 `current-color-gallery` / `layer-gallery` / `visual-style-gallery`。
+- **验证**：
+  - `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` → **2845 passed / 0 failed**
+  - `npm run build` → exit 0；`cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` → exit 0
+  - `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` → 均 **19/19 checks passed**
+  - `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` → 均 **9/9 checks passed**（Xvfb + X11 XTEST，无遗留进程）
+  - `check-i18n.py`（**5356 keys**）/ `check-file-size.py`（5736 files）/ naming / architecture /
+    command-docs / tauri-capabilities / fixture-manifest / capture-full / test-autocad-ui-baseline /
+    `git diff --check` → 全部通过
+  - 本机 Rust 单元测试：本轮未改 Rust 源码，**NOT RUN**（仅 `cargo build` 重建嵌入前端）。
+  - 聚焦截图 `r64-ribbon-color-{dark,light}.png`（`example01.dxf`，本地不提交）读回：
+    `triggerPresent=true`、初始 `ByLayer`/`currentProperties.colorAci=256`；点击触发后
+    `chooserOpen=true`、`chooserSymbols=2`、`swatchCount=255`；点击第 3 个色块（`颜色索引 3`）
+    后 `afterLabel="颜色索引 3"`、`afterAci=3`、`chooserClosed=true`，Ribbon 右侧出现真实溢出
+    滚动 cue（添加控件后面板条仍可滚动访问）。
+- 边界：仅颜色当前令牌由宿主保存/可编辑，因此 Properties 面板只增加颜色下拉；线型/线宽/透明度
+  尚无会话令牌，未绘制伪控件（已在属性面板 no-selection 分组提示中说明）。许可 AutoCAD 截图
+  逐像素对比仍 **NOT RUN**；OS 探针为 Xvfb + X11 XTEST 虚拟显示；移动端 Ribbon drawer 不渲染
+  桌面 gallery（与既有图层 gallery 一致）；其它载体运行时 **NOT VERIFIED**。
