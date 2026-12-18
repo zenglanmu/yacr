@@ -3400,3 +3400,107 @@ Windows/macOS/Android/iOS/Web 运行时 **NOT VERIFIED**。Text 面板：`Find t
 States Manager（尚无 Update/Edit/Rename/Import/Export）。Ribbon：Express Tools 面板分组/面板名无 2024
 官方截图依据；Express 命令只选取仓库真实实现的子集；Collaborate 仅有 Share/Shared Views（pending），
 未做其他 Collaborate 面板；Express Tools 页签精确顺序无 2024 截图证明。
+
+## 74. 第七十二轮（2026-12-18）：多 lane——Object Snap 模式（OSMODE）与 Object Snap 页、Layer States Manager 对话框、Find and Replace 对话框
+
+- **官方 2024 参考（仓库外只读）**：第 3 轮调研 `/tmp/opencode/autocad-2024-ref/NOTES-ROUND3.md`（r3-find-replace-dialog.png、
+  r3-layer-states-manager.png）与第 4 轮调研 `NOTES-ROUND4.md`（27 张 `r4-*.png`，含 Select Color 3 页签、
+  Select Linetype/Lineweight、Layer Filter Properties、Quick Select 官方布局、Properties 选中态分组、
+  Status Bar 36+ 按钮顺序、Object Selection Filters / Load or Reload Linetypes / Hatch and Gradient 等后续素材）。
+  - OSMODE 2024：Bitcode，初始 `4133`；位：1 Endpoint, 2 Midpoint, 4 Center, 8 Node, 16 Quadrant,
+    32 Intersection, 64 Insertion, 128 Perpendicular, 256 Tangent, 512 Nearest, 1024 Geometric Center,
+    2048 Apparent Intersection, 4096 Extension, 8192 Parallel, 16384 suppress running snaps。
+  - Object Snap 页 14 项（左列 Endpoint, Midpoint, Center, Geometric Center, Node, Quadrant,
+    Intersection；右列 Extension, Insertion, Perpendicular, Tangent, Nearest, Apparent intersection,
+    Parallel）+ `Select All` / `Clear All`（`Turns on/off all running object snap modes`）。
+  - Find and Replace 2024 截图（617×417）：`Find what` / `Replace with` / `Find where`（`Entire Drawing`）
+    / `List results` / `Replace` `Replace All` `Find` `Done` `Help` / `Search Options` 8 项 / `Text Types` 6 项。
+  - Layer States Manager 2024 截图：列 `Name/Space/Same as DWG/Description`；按钮 `New...`, `Update`,
+    `Edit...`, `Rename`, `Delete`, `Import...`, `Export...`；`Restore options`；11 项
+    `Layer properties to restore`；状态行 `Current layer state: "UNSAVED"`；底部 `Restore/Close/Help`。
+- **A. Object Snap 模式（OSMODE）与 Drafting Settings Object Snap 页**：
+  - `SessionState::osnap_mode: u16`，默认 **4133**（AutoCAD 初始值）；`osnap_mode_allows` 为共享过滤：
+    `resolve_snap`（点击提交）与 `snap_hints_near_cursor`（hint 覆盖层）都按当前掩码过滤候选；
+    `snap_enabled` 主开关仍优先返回空。位映射：endpoint 1, midpoint 2, center 4, quadrant 16,
+    intersection 32, perpendicular 128；未建模位（8/64/256/512/1024/2048/4096/8192/16384）原样存储保留、
+    不参与过滤（文档化）。**默认 4133 下仅 endpoint/center/intersection 生效**（midpoint/quadrant/
+    perpendicular 默认关闭——AutoCAD 官方默认行为；extension 位未建模）。
+  - `SETVAR OSMODE <0..=32767>`：加入 `MODELLED_VARIABLES` 与 `MODELLED_SYSTEM_VARIABLES`（23 项）；
+    严格单整数，非法 `setvar.invalid_value`；会话状态、不写图形/revision/undo；Viewer 可写；
+    `SYSVDLG OSMODE` 读取/APPLY/SAVE/RESTORE 同步（非法 `sysvdlg.invalid_value`）。
+  - `cad_status.osnapMode` 投影（无文档会话核心 4133 / unsupported 0）；前端可选严格校验
+    `0..=32767`，缺省时禁用模式控件。
+  - Drafting Settings → Object Snap 页：顶部 `Object Snap On (F3)` 保留；官方两列 14 项顺序：
+    **6 个真实**（Endpoint、Midpoint、Center、Quadrant、Intersection、Perpendicular）→ 勾选由掩码位决定，
+    切换发 `SETVAR OSMODE <newmask>`，无乐观镜像；**8 个禁用**（Geometric Center、Node、Extension、
+    Insertion、Tangent、Nearest、Apparent intersection、Parallel）显示已存位并带“未建模”标记与提示；
+    `Select All` / `Clear All` 对 6 个已建模位执行 `mode | 183` / `mode & ~183`（保留未建模位；
+    4133 → Clear All 得 4096）；`Object Snap Tracking On (F11)` 保留未建模提示；原有
+    `unmodelled.object_snap_modes` 提示改为只列 8 个未建模模式。新增 23 i18n 键。
+  - 受默认 4133 影响的既有测试处理：cad-app `aperture_token_widens_the_snap_pick_aperture` 显式开
+    midpoint；`cached_snap_matches_the_uncached_reference_on_probe_points` 开全部 6 个建模位；
+    cad-ui-core `status_projects_the_best_snap_candidate_kind_or_none` 显式开 quadrant；cad-host
+    aperture 两测试开 quadrant；`p4_trace`/`p4_origin_dispatch` 夹具关闭对象捕捉；sysvdlg 值行数
+    `18 → 19` 且含 OSMODE；新增 `host/tests/snap/osnap_mode_filters_snap_candidates.rs` 与前端
+    `test/object-snap-modes.test.ts`。
+- **B. Layer States Manager 对话框（对齐 2024 官方布局）**：
+  - `LayerStatesDialog.tsx`（502 行）+ `layer-states.css` 重排：标题 `Layer States Manager`；列表列
+    `Name` + `Layers`（宿主真实 `layerCount`）；官方 `Space`、`Same as DWG`、`Description` 无宿主数据
+    **不渲染**并在列表下方显示可见说明 `layers.states.columns_omitted`（不伪造单元格）；
+    右侧动作列按官方顺序 `New...`、`Update`、`Edit...`、`Rename`、`Delete`、`Import...`、`Export...`：
+    **真实** = `New...`（聚焦内联名称表单，`LAYERSTATE SAVE <name>`）、`Delete`（二次确认 →
+    `LAYERSTATE DELETE <name>`）；其余 5 项禁用 + 各自 pending `title` + 可见 pending 说明。
+  - `Don't list layer states in Xrefs`、`Restore options` 2 项、`Layer properties to restore` 11 项
+    （官方顺序）+ `Select All`/`Clear All`：全部禁用占位（不伪造勾选态），说明
+    “LAYERSTATE 始终恢复整份快照，本构建不支持逐特性/恢复选项选择”；底部 `Restore`（真实）/
+    `Close`（真实）/ `Help`（禁用+pending）+ 真实折叠/展开按钮（`aria-expanded`/`aria-controls`）。
+  - 状态行诚实：`Current layer state: not tracked in this build`（宿主无当前状态概念，不用本地选中
+    推测 `UNSAVED`）；保留 `cad_layer_states` 读取、cap 计数、错误/通知、Escape（先撤删除确认）、
+    背景点击、删除确认、`onChanged`、`cad_waiting` 重试。14 个复选框全部 disabled。i18n 41 项新增/更新。
+  - `test/layer-states.test.ts` 扩为 10 项；DOM 探针 scenario 更新 Restore/Delete 标签匹配，
+    OS 探针 geometry 增测 Restore 按钮并改为真实点击（不再依赖 Tab 次序）。
+- **C. Find and Replace 对话框（对齐 2024 官方布局）**：
+  - `cad_status.findOptions: { matchCase, includeBlocks }` 可选块（`DraftingExtras::find_match_case()` /
+    `find_include()`，有文档时投影、无文档省略）；Rust `tests_find_options.rs` 2 项；前端可选严格校验。
+  - `FindReplaceDialog.tsx` 重排：标题 `Find and Replace`；`Find what:`、`Replace with:`、
+    `Find where:`（只读 `Entire Drawing` + 禁用 Select Objects 按钮 + 说明）、`List results`（禁用+pending）、
+    按钮行：折叠/展开圆按钮（真实本地状态，控制 Search Options + Text Types）、`Replace`（禁用+pending，
+    宿主只有全部替换）、`Replace All`（→ `FIND <needle> => <replacement>`）、`Find`（→ `FIND <needle>`）、
+    `Done`（关闭）、`Help`（禁用+pending）。
+  - `Search Options` 8 项官方顺序：**真实** `Match case`（← `findOptions.matchCase`，切换发 `FINDMATCH`）、
+    `Search blocks`（← `findOptions.includeBlocks`，切换发 `FINDINCLUDE`）——均以 cad_status 回显为准、
+    无本地翻转；其余 6 项（Find whole words only / Use wildcards / Search xrefs / Ignore hidden items /
+    Match diacritics / Match half or full width forms）禁用 + pending 标记；`Text Types` 6 项官方顺序
+    全部禁用 + pending（本构建 FIND 覆盖文字/多行文字，Text Types 过滤未建模）。保留 portal/
+    role=dialog/aria-modal、Escape、背景点击、初始焦点、错误行、`findReplaceErrorKey`、准入、busy 与
+    命令行预览技术行。i18n 新增/更新 42 键；`test/find-replace.test.ts` 扩为 8 项。
+- **D. 图表/实机读回**（`docs/evidence/autocad-ui-2026-12-17/` 本地不提交）：
+  `r4-osnap-{dark,light}.png`、`r4-layerstates-{dark,light}.png`、`r4-findreplace-{dark,light}.png`。
+
+### 第七十二轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npm test)` | exit 0；**2779 passed / 0 failed** |
+| `cargo test -p cad-ui-core --lib --locked` | exit 0；**1147 passed / 0 failed / 1 ignored** |
+| `cargo test -p cad-app --lib --locked` | exit 0；**3998 passed / 0 failed / 3 ignored** |
+| `cargo check --workspace --all-targets --locked` | exit 0 |
+| `cargo fmt --all -- --check` | exit 0（lane 新增测试先经 `cargo fmt --all`） |
+| `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | 均 **9/9 checks passed**（更新 geometry + Restore 点击后） |
+| 静态门禁：i18n **5731 keys** / file-size **5746+** / naming / architecture（42）/ command-docs / tauri-capabilities / fixture-manifest（50）/ capture-full / baseline / `git diff --check` | 全部通过 |
+| `cargo test -p cad-host --lib --locked`（lane 运行） | 566 passed，**1 项既有失败** `tests::vendor_views::vendor_snapshot_switches_between_plan_and_spatial_with_view_mode`（lane 在 HEAD 临时 worktree 复现为既有，与本轮改动无关；本机复跑同样失败，未修改） |
+| 聚焦读回 `r4-osnap-{dark,light}`（`DSETTINGS` → Object Snap 页） | 初始 `osnapMode=4133`、`snapEnabled=true`；14 复选框顺序与官方一致：endpoint/center/intersection checked+enabled、extension checked+disabled、8 个未建模项 disabled、midpoint/quadrant/perpendicular unchecked+enabled；点 Midpoint 后 `4135`（checked=true）；Select All → `4279`；Clear All → `4096`；再 Select All → `4279` |
+| 聚焦读回 `r4-layerstates-{dark,light}`（`LAYER` → Layer States Manager） | 标题 `图层状态管理器`；列 `["名称","图层数"]`；组 `["图层状态","恢复选项","要恢复的图层特性"]`；状态行 `当前图层状态：本构建不追踪`；按钮：`新建...`/`删除`/`关闭` 可用，`更新`/`编辑...`/`重命名`/`导入...`/`导出...`/`帮助`/`全选`/`清除全部`/`恢复`（无选中）禁用；14 个复选框全部 disabled |
+| 聚焦读回 `r4-findreplace-{dark,light}`（`FIND`） | 标题 `查找和替换`；按钮 `替换`(disabled)/`全部替换`/`查找`/`完成`/`帮助`(disabled)；8 个 Search Options：`match_case` enabled(false)、`search_blocks` enabled(true)、其余 6 项 disabled（“未建模”文案）；6 个 Text Types 全部 disabled；初始 `{matchCase:false, includeBlocks:true}`；点 Match case → `{true,true}` 且 checkbox 同步；点 Search blocks → `{true,false}`；再切回恢复 `{false,true}` |
+
+边界：许可 AutoCAD 截图仅作结构/措辞依据（仓库外，未提交），逐像素 baseline 仍 **NOT RUN**；
+截图/探针为合成 DOM 事件或 Xvfb+X11 XTEST 虚拟显示，Wayland 原生/物理输入仍 **NOT VERIFIED**；
+Windows/macOS/Android/iOS/Web 运行时 **NOT VERIFIED**。Object Snap：只有 6 类候选被引擎认识，其余
+OSMODE 位存储保留但不生效；默认 4133 只启用 endpoint/center/intersection；OSMODE 为会话令牌
+（不持久化）。Layer States Manager：列 `Space`/`Same as DWG`/`Description`、`Update`/`Edit`/`Rename`/
+`Import`/`Export`、恢复选项与逐属性勾选、当前状态行均未建模（不显示/禁用+说明）；Layer States 仍
+会话级 cap 32。Find and Replace：`Find where` 固定整图、`List results`、单次 `Replace`、`Help`、
+6 个 Search Options 与 6 个 Text Types 未建模（禁用+说明）；`Find`/`Replace All` 仍为 `FIND ...` /
+`FIND ... => ...` 命令语义。既有 cad-host vendor 视图测试失败为 HEAD 既有问题（未在本轮修复）。

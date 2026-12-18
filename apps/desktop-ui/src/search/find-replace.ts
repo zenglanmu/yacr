@@ -6,6 +6,8 @@
 // delete). The needle is trimmed and non-empty; the first `=>` is the only
 // separator, so a needle containing `=>` cannot be expressed and is refused
 // locally. Semantics (which text objects match, case/block flags) stay host-owned.
+import type { CadFindOptions } from '../cad/cad-status-types.ts';
+
 export interface FindReplaceDraft {
   readonly needle: string;
   readonly replacement: string;
@@ -17,6 +19,22 @@ export const DEFAULT_FIND_REPLACE_DRAFT: FindReplaceDraft = Object.freeze({
 });
 
 const CONTROL = /[\u0000-\u001f\u007f]/;
+
+/**
+ * The host-reported FIND switches, or `null` when the host omitted
+ * `cad_status.findOptions` (no document, or an older host) or sent a malformed
+ * block. Callers disable the switches on `null` instead of guessing `false`.
+ */
+export function findOptionsOf(status: unknown): CadFindOptions | null {
+  if (!status || typeof status !== 'object') return null;
+  const block = (status as { findOptions?: unknown }).findOptions;
+  if (!block || typeof block !== 'object' || Array.isArray(block)) return null;
+  const record = block as Record<string, unknown>;
+  if (typeof record.matchCase !== 'boolean' || typeof record.includeBlocks !== 'boolean') {
+    return null;
+  }
+  return { matchCase: record.matchCase, includeBlocks: record.includeBlocks };
+}
 
 /** Whether a typed line is the bare dialog selector (`FIND` with no argument). */
 export function isFindReplaceDialogCommand(text: unknown): boolean {

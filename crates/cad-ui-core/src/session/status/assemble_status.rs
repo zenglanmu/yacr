@@ -100,6 +100,10 @@ pub(crate) fn assemble_status(
         tool,
         hover_preview,
         snap_enabled,
+        // `CadSession::snapshot` overlays the live session token; this is the
+        // documented AutoCAD 2024 initial value for a status assembled without
+        // one.
+        osnap_mode: cad_app::SessionState::DEFAULT_OSNAP_MODE,
         grid_enabled,
         snap_grid_enabled,
         snap_spacing,
@@ -114,6 +118,9 @@ pub(crate) fn assemble_status(
         // documented session defaults for a status assembled without them.
         text_screen: false,
         tray_settings: true,
+        // The session owns the FIND switches: `CadSession::snapshot` projects
+        // them when a document is open (never inferred here).
+        find_options: None,
         ibl_enabled,
         snap_kind,
         crosshair,

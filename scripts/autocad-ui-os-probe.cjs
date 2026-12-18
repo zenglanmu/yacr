@@ -276,11 +276,11 @@ async function main() {
     await sleep(450);
     await click(geometry.states);
     await sleep(500);
-    // Focus is in the new-state name field (Save is disabled while empty):
-    // Tab -> state row -> Restore.
-    await key('Tab');
-    await key('Tab');
-    await key('Return');
+    // Real click on the saved row, then the dialog's Restore button (its
+    // geometry was measured against the same dialog layout in the discovery run).
+    await click(geometry.statesRow);
+    await sleep(200);
+    await click(geometry.statesRestore);
     await sleep(700);
     await key('Escape');
     await sleep(350);

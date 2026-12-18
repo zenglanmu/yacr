@@ -1,4 +1,4 @@
-/* Find and Replace Text — AutoCAD-style modal dialog over host FIND lines.
+/* Find and Replace — AutoCAD 2024-style modal dialog over host FIND lines.
  * Portalled to document.body; shares the chrome tokens of the other dialogs. */
 .find-replace__backdrop {
   position: fixed;
@@ -13,7 +13,7 @@
 .find-replace {
   display: flex;
   flex-direction: column;
-  width: min(460px, calc(100vw - 32px));
+  width: min(617px, calc(100vw - 32px));
   max-height: calc(100vh - 32px);
   max-height: calc(100dvh - 32px);
   min-height: 0;
@@ -54,22 +54,57 @@
   flex-direction: column;
   gap: 8px;
   min-height: 0;
-  padding: 10px 12px;
+  padding: 10px 14px 12px;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-.find-replace__hint {
-  margin: 0;
-  color: var(--text-muted);
-  font-family: var(--font-ui);
-  font-size: 10.5px;
-  line-height: 1.45;
-}
-.find-replace__row {
+.find-replace__top {
   display: grid;
-  grid-template-columns: 104px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(170px, .55fr);
+  gap: 8px 14px;
+  align-items: start;
+}
+.find-replace__field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.find-replace__where {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.find-replace__where-row {
+  display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
+  min-width: 0;
+}
+.find-replace__select { flex: 1 1 auto; min-width: 0; }
+.find-replace__select-objects {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 24px;
+  padding: 0;
+  background: var(--field);
+  color: var(--text-dim);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+}
+.find-replace__select-objects:disabled { opacity: .55; cursor: not-allowed; }
+.find-replace__list-results {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
 }
 .find-replace__label {
   color: var(--text-dim);
@@ -79,6 +114,7 @@
 }
 .find-replace__control {
   min-width: 0;
+  width: 100%;
   height: 24px;
   padding: 0 6px;
   background: var(--field);
@@ -97,6 +133,102 @@
 }
 .find-replace__control:disabled { opacity: .6; cursor: not-allowed; }
 .find-replace__control[aria-invalid='true'] { border-color: var(--danger); }
+.find-replace__hint {
+  margin: 0;
+  color: var(--text-muted);
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  line-height: 1.45;
+}
+.find-replace__note {
+  margin: 0;
+  color: var(--text-muted);
+  font-family: var(--font-ui);
+  font-size: 10px;
+  line-height: 1.35;
+}
+.find-replace__actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.find-replace__actions .ui-button {
+  flex: 1 1 0;
+  justify-content: center;
+  min-width: 0;
+}
+.find-replace__expand {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  background: var(--field);
+  color: var(--text-dim);
+  border: 1px solid var(--line-soft);
+  border-radius: 50%;
+}
+.find-replace__expand:hover { border-color: var(--text-muted); color: var(--text); }
+.find-replace__expand:focus-visible {
+  outline: none;
+  border-color: var(--focus);
+  box-shadow: 0 0 0 1px var(--focus);
+}
+.find-replace__groups {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+.find-replace__groups[hidden] { display: none; }
+.find-replace__group {
+  margin: 0;
+  padding: 5px 8px 8px;
+  min-width: 0;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+}
+.find-replace__group legend {
+  padding: 0 4px;
+  color: var(--text-dim);
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+}
+.find-replace__group-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-bottom: 5px;
+}
+.find-replace__check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+.find-replace__check input {
+  flex: 0 0 auto;
+  width: 12px;
+  height: 12px;
+  margin: 0;
+  accent-color: var(--focus);
+}
+.find-replace__check--pending { color: var(--text-dim); cursor: not-allowed; }
+.find-replace__check--pending input:disabled { opacity: .6; }
+.find-replace__mode-pending {
+  color: var(--text-muted);
+  font-size: 9.5px;
+  letter-spacing: .2px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
 .find-replace__preview-box {
   display: flex;
   flex-direction: column;
@@ -130,14 +262,4 @@
   font-size: 10.5px;
   line-height: 1.35;
   overflow-wrap: anywhere;
-}
-.find-replace__footer {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 4px;
-  padding: 7px 10px;
-  background: var(--chrome-3);
-  border-top: 1px solid var(--line);
 }

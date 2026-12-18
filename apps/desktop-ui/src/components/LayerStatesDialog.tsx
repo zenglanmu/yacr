@@ -1,9 +1,27 @@
-// Layer States Manager: AutoCAD's Layer Properties Manager companion dialog.
+// Layer States Manager: AutoCAD 2024's Layer Properties Manager companion
+// dialog.
 //
 // Reads the structured `cad_layer_states` host read and writes through the
 // existing typed `LAYERSTATE SAVE|RESTORE|DELETE <name>` command path via the
 // shared command funnel. The store is session-only and bounded by the host's
 // cap; the dialog says so plainly and never invents a state or hides a failure.
+//
+// Layout follows the AutoCAD 2024 reference screenshot:
+//   - `Layer states` list (Name + the host's real layer count) with the
+//     official right-hand button column: New..., Update, Edit..., Rename,
+//     Delete, Import..., Export...
+//   - `Don't list layer states in Xrefs` and `Restore options` on the left
+//   - `Layer properties to restore` (11 items) + Select All / Clear All on the
+//     right, collapsible from the footer's circular arrow button
+//   - `Current layer state:` status line and the Restore / Close / Help footer.
+//
+// Honest gaps: `cad_layer_states` carries only `{name, layerCount}` and a cap,
+// so the official Space / Same as DWG / Description columns are omitted with a
+// visible note; the host has no Update/Edit/Rename/Import/Export/Help command,
+// no Xref filter, no per-property restore selection and no "current layer
+// state" concept. Those controls are disabled with explicit pending sentences
+// (never a fake success), and the status line says the current state is not
+// tracked in this build.
 //
 // The dialog is portalled to `document.body`: `.palette-window` animates with a
 // transform and clips children with `overflow: hidden`, so a fixed dialog inside
@@ -17,6 +35,9 @@ import { Button, IconButton } from './primitives.tsx';
 import { useI18n, useShell } from '../context.ts';
 import { invoke } from '../host/invoke.ts';
 import {
+  LAYER_STATE_MANAGER_ACTIONS,
+  LAYER_STATE_PROPERTY_LABEL_KEYS,
+  LAYER_STATE_RESTORE_OPTION_LABEL_KEYS,
   isLayerStateError,
   layerStateCommand,
   readLayerStates,
@@ -53,6 +74,7 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
   const [draft, setDraft] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  const [propertiesExpanded, setPropertiesExpanded] = useState(true);
 
   statusErrorRef.current = typeof shell.status?.error === 'string' && shell.status.error.length > 0
     ? shell.status.error
@@ -105,6 +127,13 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
     initialFocusDone.current = true;
     nameRef.current?.focus?.({ preventScroll: true });
   }, [loading]);
+
+  // `New...` reuses the inline name form: it focuses (and selects) the field
+  // instead of opening a second dialog. Saving stays a real `LAYERSTATE SAVE`.
+  const focusNewState = useCallback(() => {
+    nameRef.current?.focus?.({ preventScroll: true });
+    nameRef.current?.select?.();
+  }, []);
 
   // Escape closes (or backs out of a pending delete confirmation first); the
   // dialog owns this key while it is open so the shell does not also cancel a
@@ -195,6 +224,7 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
   }
 
   const canDelete = selected !== null && !busy;
+  const pendingRestoreScope = t('layers.states.pending_restore_scope');
 
   return createPortal(
     <div
@@ -206,6 +236,7 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
         role="dialog"
         aria-modal="true"
         aria-labelledby="layer-states-title"
+        aria-describedby="layer-states-hint"
       >
         <header className="layer-states__head">
           <h2 id="layer-states-title"><Icon name="layers" size={15} />{t('layers.states.manager')}</h2>
@@ -217,7 +248,7 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
           />
         </header>
         <div className="layer-states__body" aria-busy={loading || busy}>
-          <p className="layer-states__hint">{t('layers.states.hint')}</p>
+          <p id="layer-states-hint" className="layer-states__hint">{t('layers.states.hint')}</p>
           <form className="layer-states__new" onSubmit={submitSave}>
             <label className="layer-states__name-label" htmlFor="layer-states-name">
               {t('layers.states.name_label')}
@@ -254,36 +285,159 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
           {error ? <p className="layer-states__error" role="alert">{error}</p> : null}
           {notice ? <p className="layer-states__notice" role="status">{notice}</p> : null}
 
-          <div className="layer-states__columns" aria-hidden="true">
-            <span>{t('layers.column.name')}</span>
-            <span>{t('layers.states.col_layers')}</span>
-          </div>
-          {loading ? (
-            <div className="layer-states__skeleton" aria-hidden="true"><span /><span /><span /></div>
-          ) : states.length === 0 ? (
-            <p className="layer-states__empty">{t('layers.states.empty')}</p>
-          ) : (
-            <ul className="layer-states__list" aria-label={t('layers.states.manager')}>
-              {states.map(row => {
-                const active = selected === row.name;
-                return (
-                  <li key={row.name}>
-                    <button
-                      type="button"
-                      className={['layer-states__row', active ? 'is-selected' : ''].filter(Boolean).join(' ')}
-                      aria-pressed={active}
-                      disabled={busy}
-                      onClick={() => { setSelected(row.name); setConfirmDelete(null); setError(null); }}
-                      onDoubleClick={() => { if (!busy) void runAction('restore', row.name); }}
-                    >
-                      <span className="layer-states__row-name">{row.name}</span>
-                      <span className="layer-states__row-count">{row.layerCount}</span>
-                    </button>
+          <div className={['layer-states__main', propertiesExpanded ? '' : 'is-collapsed'].filter(Boolean).join(' ')}>
+            <div className="layer-states__list-area">
+              <div className="layer-states__list-row">
+                <fieldset className="layer-states__group layer-states__list-group">
+                  <legend>{t('layers.states.list_group')}</legend>
+                  <div className="layer-states__columns" aria-hidden="true">
+                    <span>{t('layers.column.name')}</span>
+                    <span>{t('layers.states.col_layers')}</span>
+                  </div>
+                  {loading ? (
+                    <div className="layer-states__skeleton" aria-hidden="true"><span /><span /><span /></div>
+                  ) : states.length === 0 ? (
+                    <p className="layer-states__empty">{t('layers.states.empty')}</p>
+                  ) : (
+                    <ul className="layer-states__list" aria-label={t('layers.states.manager')}>
+                      {states.map(row => {
+                        const active = selected === row.name;
+                        return (
+                          <li key={row.name}>
+                            <button
+                              type="button"
+                              className={['layer-states__row', active ? 'is-selected' : ''].filter(Boolean).join(' ')}
+                              aria-pressed={active}
+                              disabled={busy}
+                              onClick={() => { setSelected(row.name); setConfirmDelete(null); setError(null); }}
+                              onDoubleClick={() => { if (!busy) void runAction('restore', row.name); }}
+                            >
+                              <span className="layer-states__row-name">{row.name}</span>
+                              <span className="layer-states__row-count">{row.layerCount}</span>
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                  {/* Honest gap: the host read has no Space / Same as DWG /
+                      Description fields, so those official columns are omitted
+                      rather than filled with invented cells. */}
+                  <p className="layer-states__omitted">{t('layers.states.columns_omitted')}</p>
+                </fieldset>
+
+                {/* Official button order: New..., Update, Edit..., Rename,
+                    Delete, Import..., Export... Only New... and Delete are
+                    real in this build; the rest are disabled with a pending
+                    sentence and never dispatch a command. */}
+                <div className="layer-states__state-actions" aria-label={t('layers.states.list_group')} role="group">
+                  {LAYER_STATE_MANAGER_ACTIONS.map(action => (
+                    <React.Fragment key={action.id}>
+                      {action.id === 'import' ? (
+                        <span className="layer-states__actions-gap" aria-hidden="true" />
+                      ) : null}
+                      {action.id === 'new' ? (
+                        <Button
+                          variant="ghost"
+                          size="xs"
+                          disabled={loading || busy}
+                          onClick={focusNewState}
+                        >
+                          {t(action.labelKey)}
+                        </Button>
+                      ) : action.id === 'delete' ? (
+                        <Button
+                          variant="ghost"
+                          size="xs"
+                          className="layer-states__danger"
+                          disabled={!canDelete || confirmDelete !== null}
+                          onClick={() => { if (selected !== null) setConfirmDelete(selected); }}
+                        >
+                          {t(action.labelKey)}
+                        </Button>
+                      ) : (
+                        <Button
+                          variant="ghost"
+                          size="xs"
+                          disabled
+                          title={action.pendingKey !== null ? t(action.pendingKey) : undefined}
+                          aria-describedby="layer-states-pending-note"
+                        >
+                          {t(action.labelKey)}
+                        </Button>
+                      )}
+                    </React.Fragment>
+                  ))}
+                </div>
+              </div>
+
+              {/* Official `Don't list layer states in Xrefs` checkbox: the host
+                  read has no Xref provenance, so it stays disabled and says so. */}
+              <label className="layer-states__check" title={t('layers.states.pending_xref')}>
+                <input type="checkbox" disabled aria-describedby="layer-states-pending-note" />
+                <span>{t('layers.states.xref_filter')}</span>
+              </label>
+
+              <fieldset className="layer-states__group">
+                <legend>{t('layers.states.restore_options')}</legend>
+                {LAYER_STATE_RESTORE_OPTION_LABEL_KEYS.map(key => (
+                  <label key={key} className="layer-states__check" title={pendingRestoreScope}>
+                    <input type="checkbox" disabled aria-describedby="layer-states-pending-note" />
+                    <span>{t(key)}</span>
+                  </label>
+                ))}
+              </fieldset>
+            </div>
+
+            {/* Official `Layer properties to restore` list (11 checkboxes, in
+                order) with Select All / Clear All. LAYERSTATE restores the
+                whole snapshot at once, so these are disabled placeholders. */}
+            <fieldset
+              id="layer-states-properties"
+              className="layer-states__group layer-states__properties"
+              hidden={!propertiesExpanded}
+            >
+              <legend>{t('layers.states.properties_group')}</legend>
+              <ul className="layer-states__property-list">
+                {LAYER_STATE_PROPERTY_LABEL_KEYS.map(key => (
+                  <li key={key}>
+                    <label className="layer-states__check" title={pendingRestoreScope}>
+                      <input type="checkbox" disabled aria-describedby="layer-states-pending-note" />
+                      <span>{t(key)}</span>
+                    </label>
                   </li>
-                );
-              })}
-            </ul>
-          )}
+                ))}
+              </ul>
+              <div className="layer-states__property-actions">
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  disabled
+                  title={pendingRestoreScope}
+                  aria-describedby="layer-states-pending-note"
+                >
+                  {t('layers.states.select_all')}
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  disabled
+                  title={pendingRestoreScope}
+                  aria-describedby="layer-states-pending-note"
+                >
+                  {t('layers.states.clear_all')}
+                </Button>
+              </div>
+            </fieldset>
+          </div>
+
+          {/* Visible pending statement covering every disabled control; the
+              individual `title` tooltips repeat the specific missing capability. */}
+          <p id="layer-states-pending-note" className="layer-states__pending">{t('layers.states.pending_note')}</p>
+
+          {/* Honest status line: the host's `cad_layer_states` answer has no
+              current-state field, so it never prints a quoted local guess. */}
+          <p className="layer-states__current">{t('layers.states.current_state')}</p>
 
           {confirmDelete !== null ? (
             <div className="layer-states__confirm" role="group" aria-label={t('layers.states.delete_confirm', { name: confirmDelete })}>
@@ -308,31 +462,38 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
           ) : null}
         </div>
         <footer className="layer-states__footer">
+          <span className="layer-states__spacer" />
           <Button
             variant="ghost"
             size="xs"
-            icon="undo"
-            iconSize={13}
             disabled={!selected || busy}
             onClick={() => { if (selected !== null) void runAction('restore', selected); }}
           >
             {t('layers.states.restore')}
           </Button>
-          <Button
-            variant="ghost"
-            size="xs"
-            icon="trash"
-            iconSize={13}
-            className="layer-states__danger"
-            disabled={!canDelete || confirmDelete !== null}
-            onClick={() => { if (selected !== null) setConfirmDelete(selected); }}
-          >
-            {t('layers.states.delete')}
-          </Button>
-          <span className="layer-states__spacer" />
           <Button variant="ghost" size="xs" onClick={onClose}>
             {t('layers.states.close')}
           </Button>
+          <Button
+            variant="ghost"
+            size="xs"
+            disabled
+            title={t('layers.states.pending_help')}
+            aria-describedby="layer-states-pending-note"
+          >
+            {t('layers.states.help')}
+          </Button>
+          <IconButton
+            icon={propertiesExpanded ? 'chevronLeft' : 'chevronRight'}
+            size="xs"
+            label={propertiesExpanded
+              ? t('layers.states.collapse_properties')
+              : t('layers.states.expand_properties')}
+            className="layer-states__collapse"
+            aria-expanded={propertiesExpanded}
+            aria-controls="layer-states-properties"
+            onClick={() => setPropertiesExpanded(open => !open)}
+          />
         </footer>
       </section>
     </div>,

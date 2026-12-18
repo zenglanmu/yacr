@@ -256,7 +256,9 @@
       var planRow = await waitFor(function () { return layerStateRow('PLAN A'); }, 2500);
       pointerClick(planRow, 'select PLAN A row');
       await sleep(150);
-      var restoreButton = menuItemByText('.layer-states__footer .ui-button', '恢复状态')
+      var restoreButton = menuItemByText('.layer-states__footer .ui-button', '恢复')
+        || menuItemByText('.layer-states__footer .ui-button', 'Restore')
+        || menuItemByText('.layer-states__footer .ui-button', '恢复状态')
         || menuItemByText('.layer-states__footer .ui-button', 'Restore state');
       pointerClick(restoreButton, 'restore layer state');
       await sleep(1000);
@@ -267,7 +269,9 @@
       });
 
       // Delete the saved state through the inline confirmation.
-      var deleteButton = menuItemByText('.layer-states__footer .ui-button', '删除状态')
+      var deleteButton = menuItemByText('.layer-states__state-actions .ui-button', '删除')
+        || menuItemByText('.layer-states__state-actions .ui-button', 'Delete')
+        || menuItemByText('.layer-states__footer .ui-button', '删除状态')
         || menuItemByText('.layer-states__footer .ui-button', 'Delete state');
       pointerClick(deleteButton, 'delete layer state');
       var confirmGroup = await waitFor(function () { return document.querySelector('.layer-states__confirm'); }, 1500);

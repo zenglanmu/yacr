@@ -6,10 +6,12 @@ import { readCatalog, readCss, readModule } from './helpers.ts';
 import {
   DEFAULT_FIND_REPLACE_DRAFT,
   findCommand,
+  findOptionsOf,
   findReplaceErrorKey,
   isFindReplaceDialogCommand,
   replaceAllCommand,
 } from '../src/search/find-replace.ts';
+import { parseCadStatus } from '../src/cad/cad-status.ts';
 import { localSelectorFor } from '../src/commands/local-selectors.ts';
 import { ANNOTATE_TEXT_PANEL } from '../src/ribbon/panel-items.ts';
 import { SHELL_ACTIONS } from '../src/ribbon/actions.ts';
@@ -69,7 +71,7 @@ test('the dialog stacks Find/Replace All over the host FIND command', async () =
   assert.ok(dialog.includes("submit('find')"));
   assert.ok(dialog.includes("submit('replace')"));
   assert.ok(dialog.includes('find-replace__preview'));
-  assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(dialog), false, 'no hardcoded CJK');
+  assert.equal(/[\u3400-\u4dbf\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]/.test(dialog), false, 'no hardcoded CJK');
 
   const annotate = ANNOTATE_TEXT_PANEL.items.find(item => item.id === 'FIND');
   assert.ok(annotate, 'Annotate > Text carries the Find entry');
@@ -86,6 +88,133 @@ test('the dialog stacks Find/Replace All over the host FIND command', async () =
   assert.ok(chrome.includes('<FindReplaceDialog onClose={closeFindReplace} />'));
   const panelActions = await readModule('chrome/panel-actions.ts');
   assert.ok(panelActions.includes('findReplace: openFindReplace'));
+});
+
+test('the dialog mirrors the AutoCAD 2024 layout and the real FIND switch wiring', async () => {
+  const dialog = await readModule('components/FindReplaceDialog.tsx');
+  assert.ok(dialog.includes("t('find_replace.title')"));
+  assert.ok(dialog.includes("t('find_replace.needle')"));
+  assert.ok(dialog.includes("t('find_replace.replacement')"));
+  assert.ok(dialog.includes("t('find_replace.find_where')"));
+  assert.ok(dialog.includes("t('find_replace.find_where_value')"));
+  assert.ok(dialog.includes("t('find_replace.list_results')"));
+
+  // Official Search Options order: Match case, Find whole words only, Use
+  // wildcards, Search xrefs, Search blocks, Ignore hidden items, Match
+  // diacritics, Match half or full width forms.
+  const searchOrder = [
+    'find_replace.option.match_case',
+    'find_replace.option.find_whole_words',
+    'find_replace.option.use_wildcards',
+    'find_replace.option.search_xrefs',
+    'find_replace.option.search_blocks',
+    'find_replace.option.ignore_hidden',
+    'find_replace.option.match_diacritics',
+    'find_replace.option.half_full_width',
+  ];
+  const searchPositions = searchOrder.map(key => dialog.indexOf(`'${key}'`));
+  assert.equal(searchPositions.every(index => index >= 0), true, 'every Search Options label is referenced');
+  assert.deepEqual(searchPositions, [...searchPositions].sort((a, b) => a - b),
+    'the eight Search Options keep the official order');
+
+  // Official Text Types order: Block attribute value, Dimension or leader text,
+  // Single-line or multiline text, Table text, Hyperlink description, Hyperlink.
+  const textOrder = [
+    'find_replace.text_type.block_attribute',
+    'find_replace.text_type.dimension_leader',
+    'find_replace.text_type.single_multiline',
+    'find_replace.text_type.table_text',
+    'find_replace.text_type.hyperlink_description',
+    'find_replace.text_type.hyperlink',
+  ];
+  const textPositions = textOrder.map(key => dialog.indexOf(`'${key}'`));
+  assert.equal(textPositions.every(index => index >= 0), true, 'every Text Types label is referenced');
+  assert.deepEqual(textPositions, [...textPositions].sort((a, b) => a - b),
+    'the six Text Types keep the official order');
+
+  // Official buttons and the local real collapse/expand button.
+  for (const key of [
+    'find_replace.replace_one_action', 'find_replace.replace_action',
+    'find_replace.find_action', 'find_replace.done_action', 'find_replace.help_action',
+  ]) {
+    assert.ok(dialog.includes(`'${key}'`), key);
+  }
+  assert.ok(dialog.includes('aria-expanded={optionsOpen}'));
+  assert.ok(dialog.includes('aria-controls="find-replace-options"'));
+
+  // Real wiring: checked state comes from cad_status.findOptions; the toggles
+  // send the real FINDMATCH / FINDINCLUDE commands only when requested differs
+  // from the host-reported state, with no local optimistic mirror.
+  assert.ok(dialog.includes('findOptionsOf(shell.status)'));
+  assert.ok(dialog.includes('checked={matchCase}'));
+  assert.ok(dialog.includes('checked={includeBlocks}'));
+  assert.ok(dialog.includes("shell.canCommand('FINDMATCH')"));
+  assert.ok(dialog.includes("shell.canCommand('FINDINCLUDE')"));
+  assert.ok(dialog.includes("shell.submitCommand('FINDMATCH')"));
+  assert.ok(dialog.includes("shell.submitCommand('FINDINCLUDE')"));
+  assert.ok(dialog.includes('next === findOptions.matchCase'));
+  assert.ok(dialog.includes('next === findOptions.includeBlocks'));
+  // The unmodelled controls are disabled with an explicit pending hint and no
+  // click handler of their own.
+  const pendingStart = dialog.indexOf('function PendingCheckbox');
+  const pendingEnd = dialog.indexOf('export interface FindReplaceDialogProps');
+  assert.ok(pendingStart >= 0 && pendingEnd > pendingStart, 'the pending checkbox component exists');
+  const pending = dialog.slice(pendingStart, pendingEnd);
+  assert.ok(pending.includes('disabled'));
+  assert.equal(pending.includes('onClick'), false, 'a pending checkbox has no click handler');
+  assert.equal(pending.includes('onChange'), false, 'a pending checkbox has no change handler');
+  assert.ok(pending.includes("t('find_replace.pending')"));
+  assert.ok(pending.includes('t(hintKey)'));
+  assert.ok(dialog.includes("t('find_replace.replace_one.pending')"));
+  assert.ok(dialog.includes("t('find_replace.help.pending')"));
+  assert.ok(dialog.includes("t('find_replace.find_where.pending')"));
+  assert.ok(dialog.includes("t('find_replace.list_results.pending')"));
+  assert.ok(dialog.includes("t('find_replace.search_options.pending')"));
+  assert.ok(dialog.includes("t('find_replace.text_types.pending')"));
+  assert.equal(/[\u3400-\u4dbf\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]/.test(dialog), false, 'no hardcoded CJK');
+});
+
+test('parseCadStatus validates the optional findOptions block strictly', () => {
+  const base = {
+    documentLabel: null, entityCount: null, loading: false, importProgress: null,
+    error: null, canOpen: true, canNew: true, gridEnabled: true, snapGridEnabled: false,
+    snapSpacing: 10, orthoEnabled: false, iblEnabled: false, canSave: false, canPlot: false,
+    canFit: false, backend: null, adapter: null, camera: null, importCount: 0,
+    frameCount: 0, cursorWorld: null,
+    selection: { count: 0, empty: true, rows: [], mixedKeys: [] },
+  };
+  // Absent (older host or no document) still parses unchanged.
+  assert.equal(parseCadStatus(base), base);
+  const good = { ...base, findOptions: { matchCase: false, includeBlocks: true } };
+  assert.equal(parseCadStatus(good), good);
+  assert.deepEqual(parseCadStatus(good).findOptions, { matchCase: false, includeBlocks: true });
+  const matched = { ...base, findOptions: { matchCase: true, includeBlocks: false } };
+  assert.deepEqual(parseCadStatus(matched).findOptions, { matchCase: true, includeBlocks: false });
+  for (const findOptions of [
+    null, [], 'on', 1, {},
+    { matchCase: true }, { includeBlocks: true },
+    { matchCase: 'true', includeBlocks: true },
+    { matchCase: true, includeBlocks: 1 },
+  ]) {
+    assert.throws(() => parseCadStatus({ ...base, findOptions }), /CAD_STATUS_INVALID/,
+      `findOptions ${JSON.stringify(findOptions)}`);
+  }
+});
+
+test('findOptionsOf tolerates absence and malformed blocks', () => {
+  for (const status of [
+    null, undefined, {}, { findOptions: undefined }, { findOptions: null },
+    { findOptions: [] }, { findOptions: 'on' },
+    { findOptions: { matchCase: 1, includeBlocks: true } },
+    { findOptions: { matchCase: true } },
+    { findOptions: { matchCase: true, includeBlocks: 'yes' } },
+  ]) {
+    assert.equal(findOptionsOf(status), null, JSON.stringify(status));
+  }
+  assert.deepEqual(findOptionsOf({ findOptions: { matchCase: true, includeBlocks: false } }),
+    { matchCase: true, includeBlocks: false });
+  assert.deepEqual(findOptionsOf({ findOptions: { matchCase: false, includeBlocks: true } }),
+    { matchCase: false, includeBlocks: true });
 });
 
 test('the surfaces store opens and closes the Find dialog idempotently', () => {
@@ -109,12 +238,44 @@ test('all Find dialog copy is in both catalogs and the CSS uses shared tokens', 
     'find_replace.preview_empty', 'find_replace.preview_find', 'find_replace.preview_replace',
     'find_replace.needle_required', 'find_replace.needle_arrow',
     'find_replace.control_char', 'find_replace.submit_failed',
+    'find_replace.title', 'find_replace.find_where', 'find_replace.find_where_value',
+    'find_replace.select_objects', 'find_replace.list_results',
+    'find_replace.replace_one_action', 'find_replace.done_action', 'find_replace.help_action',
+    'find_replace.search_options', 'find_replace.text_types',
+    'find_replace.advanced_options', 'find_replace.expand_options', 'find_replace.collapse_options',
+    'find_replace.pending', 'find_replace.not_modelled_hint',
+    'find_replace.find_options_unavailable', 'find_replace.match_case_hint',
+    'find_replace.search_blocks_hint', 'find_replace.toggle_failed',
+    'find_replace.option.match_case', 'find_replace.option.find_whole_words',
+    'find_replace.option.use_wildcards', 'find_replace.option.search_xrefs',
+    'find_replace.option.search_blocks', 'find_replace.option.ignore_hidden',
+    'find_replace.option.match_diacritics', 'find_replace.option.half_full_width',
+    'find_replace.text_type.block_attribute', 'find_replace.text_type.dimension_leader',
+    'find_replace.text_type.single_multiline', 'find_replace.text_type.table_text',
+    'find_replace.text_type.hyperlink_description', 'find_replace.text_type.hyperlink',
+    'find_replace.find_where.pending', 'find_replace.list_results.pending',
+    'find_replace.replace_one.pending', 'find_replace.help.pending',
+    'find_replace.search_options.pending', 'find_replace.text_types.pending',
   ];
   for (const key of keys) {
     assert.equal(typeof zh[key], 'string', `zh-CN ${key}`);
     assert.equal(typeof en[key], 'string', `en ${key}`);
     assert.ok(zh[key].trim() && en[key].trim(), key);
   }
+  // The official 2024 labels are copied verbatim from the dialog screenshot.
+  assert.equal(en['find_replace.title'], 'Find and Replace');
+  assert.equal(en['find_replace.needle'], 'Find what:');
+  assert.equal(en['find_replace.replacement'], 'Replace with:');
+  assert.equal(en['find_replace.find_where'], 'Find where:');
+  assert.equal(en['find_replace.find_where_value'], 'Entire Drawing');
+  assert.equal(en['find_replace.list_results'], 'List results');
+  assert.equal(en['find_replace.replace_one_action'], 'Replace');
+  assert.equal(en['find_replace.replace_action'], 'Replace All');
+  assert.equal(en['find_replace.find_action'], 'Find');
+  assert.equal(en['find_replace.done_action'], 'Done');
+  assert.equal(en['find_replace.help_action'], 'Help');
+  assert.equal(en['find_replace.search_options'], 'Search Options');
+  assert.equal(en['find_replace.text_types'], 'Text Types');
   const css = `${await readCss()}\n${await readModule('components/find-replace.css')}`;
   assert.match(css, /\.find-replace\s*\{[^}]*background:\s*var\(--chrome-2\)/);
   assert.match(css, /\.find-replace__control\s*\{[^}]*background:\s*var\(--field\)/);

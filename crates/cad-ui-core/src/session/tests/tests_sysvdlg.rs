@@ -218,3 +218,60 @@ fn sysvdlg_refuses_a_non_json_target_and_a_missing_file() {
     assert!(error.contains("sysvdlg.invalid_file"), "{error}");
     assert_eq!(pdmode(&session), 0);
 }
+
+#[test]
+fn sysvdlg_reads_edits_validates_and_round_trips_the_osm_mode_bitcode() {
+    let session = sysvdlg_session();
+    let dir = temp_dir("osmode");
+    let path = dir.join("osvars.json");
+    let path_text = path.to_string_lossy().to_string();
+
+    // The default is AutoCAD 2024's initial OSMODE 4133.
+    assert_eq!(session.core.controller.borrow().session.osnap_mode(), 4133);
+    session
+        .command("SYSVDLG OSMODE")
+        .expect("the default OSMODE read is admitted");
+
+    // Apply a value with unmodelled bits set; it is stored verbatim.
+    session
+        .command("SYSVDLG OSMODE 4097")
+        .expect("OSMODE apply is admitted");
+    assert_eq!(session.core.controller.borrow().session.osnap_mode(), 4097);
+
+    // SYSVDLG SAVE includes OSMODE and RESTORE applies it again.
+    session
+        .command(&format!("SYSVDLG SAVE {path_text}"))
+        .expect("save");
+    let file: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&path).expect("settings file exists"))
+            .expect("valid JSON");
+    assert_eq!(file["variables"]["OSMODE"], "4097");
+    // Restore from a minimal OSMODE-only session-variable file (the demo
+    // document stores no "Standard" text style row, and RESTORE validates every
+    // saved value before writing).
+    std::fs::write(
+        &path,
+        r#"{"format":"yacr.sysvar","version":1,"variables":{"OSMODE":"4097"}}"#,
+    )
+    .expect("write minimal restore fixture");
+    session
+        .command("SYSVDLG OSMODE 0")
+        .expect("change the session bitcode");
+    assert_eq!(session.core.controller.borrow().session.osnap_mode(), 0);
+    session
+        .command(&format!("SYSVDLG RESTORE {path_text}"))
+        .expect("restore");
+    assert_eq!(session.core.controller.borrow().session.osnap_mode(), 4097);
+
+    // Out-of-range / non-integer values refuse before any write.
+    for bad in [
+        "SYSVDLG OSMODE -1",
+        "SYSVDLG OSMODE 32768",
+        "SYSVDLG OSMODE 1.5",
+        "SYSVDLG OSMODE ON",
+    ] {
+        let error = session.command(bad).expect_err("invalid OSMODE refused");
+        assert!(error.contains("sysvdlg.invalid_value"), "{bad}: {error}");
+        assert_eq!(session.core.controller.borrow().session.osnap_mode(), 4097);
+    }
+}

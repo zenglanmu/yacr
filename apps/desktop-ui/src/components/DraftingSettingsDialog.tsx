@@ -21,6 +21,13 @@ import { useI18n, useShell } from '../context.ts';
 import { invoke } from '../host/invoke.ts';
 import { writeSetting } from '../options/options.ts';
 import { statusDynamicPrompt, statusDynMode } from '../cad/dynamic-input.ts';
+import {
+  OSNAP_MODE_BITS,
+  osnapModeAllows,
+  osnapModeWithBit,
+  osnapModeWithModelledBits,
+  statusOsnapMode,
+} from '../cad/cad-status-shape.ts';
 import './drafting-settings.css';
 
 /** The seven AutoCAD 2024 pages, in the official order. */
@@ -52,6 +59,48 @@ export const DRAFTING_SETTINGS_TABS: readonly DraftingSettingsTab[] = Object.fre
 
 const PANEL_ID = 'drafting-settings-panel';
 const TAB_ID_PREFIX = 'drafting-settings-tab-';
+
+/** One object snap mode row on the AutoCAD 2024 Object Snap page. */
+export interface ObjectSnapModeItem {
+  readonly id: string;
+  readonly labelKey: string;
+  /** The AutoCAD 2024 `OSMODE` bit for this mode. */
+  readonly bit: number;
+  /**
+   * Whether the host snap engine produces candidates for this mode. The eight
+   * unmodelled rows stay disabled: their stored `OSMODE` bit is shown, but the
+   * engine never honours it.
+   */
+  readonly modelled: boolean;
+}
+
+/**
+ * The official AutoCAD 2024 Object Snap page order, two columns of seven.
+ *
+ * Left: Endpoint, Midpoint, Center, Geometric Center, Node, Quadrant,
+ * Intersection. Right: Extension, Insertion, Perpendicular, Tangent, Nearest,
+ * Apparent intersection, Parallel.
+ */
+export const OBJECT_SNAP_MODE_COLUMNS: readonly (readonly ObjectSnapModeItem[])[] = Object.freeze([
+  Object.freeze([
+    { id: 'endpoint', labelKey: 'drafting_settings.osnap.endpoint', bit: OSNAP_MODE_BITS.endpoint, modelled: true },
+    { id: 'midpoint', labelKey: 'drafting_settings.osnap.midpoint', bit: OSNAP_MODE_BITS.midpoint, modelled: true },
+    { id: 'center', labelKey: 'drafting_settings.osnap.center', bit: OSNAP_MODE_BITS.center, modelled: true },
+    { id: 'geometric_center', labelKey: 'drafting_settings.osnap.geometric_center', bit: 1024, modelled: false },
+    { id: 'node', labelKey: 'drafting_settings.osnap.node', bit: 8, modelled: false },
+    { id: 'quadrant', labelKey: 'drafting_settings.osnap.quadrant', bit: OSNAP_MODE_BITS.quadrant, modelled: true },
+    { id: 'intersection', labelKey: 'drafting_settings.osnap.intersection', bit: OSNAP_MODE_BITS.intersection, modelled: true },
+  ]),
+  Object.freeze([
+    { id: 'extension', labelKey: 'drafting_settings.osnap.extension', bit: 4096, modelled: false },
+    { id: 'insertion', labelKey: 'drafting_settings.osnap.insertion', bit: 64, modelled: false },
+    { id: 'perpendicular', labelKey: 'drafting_settings.osnap.perpendicular', bit: OSNAP_MODE_BITS.perpendicular, modelled: true },
+    { id: 'tangent', labelKey: 'drafting_settings.osnap.tangent', bit: 256, modelled: false },
+    { id: 'nearest', labelKey: 'drafting_settings.osnap.nearest', bit: 512, modelled: false },
+    { id: 'apparent_intersection', labelKey: 'drafting_settings.osnap.apparent_intersection', bit: 2048, modelled: false },
+    { id: 'parallel', labelKey: 'drafting_settings.osnap.parallel', bit: 8192, modelled: false },
+  ]),
+]);
 
 export interface DraftingSettingsDialogProps {
   readonly onClose: () => void;
@@ -89,6 +138,7 @@ export function DraftingSettingsDialog({ onClose }: DraftingSettingsDialogProps)
   const snapKnown = typeof status?.snapGridEnabled === 'boolean';
   const gridKnown = typeof status?.gridEnabled === 'boolean';
   const osnapKnown = typeof status?.snapEnabled === 'boolean';
+  const osnapMode = statusOsnapMode(status);
   const snapOn = snapKnown && status?.snapGridEnabled === true;
   const gridOn = gridKnown && status?.gridEnabled === true;
   const osnapOn = osnapKnown && status?.snapEnabled === true;
@@ -114,6 +164,7 @@ export function DraftingSettingsDialog({ onClose }: DraftingSettingsDialogProps)
   const gridAdmitted = shell.canCommand('SETVAR GRID ON');
   const spacingAdmitted = shell.canCommand('SETVAR SNAPUNIT 1');
   const osnapAdmitted = shell.canCommand('OSNAP');
+  const osnapModeAdmitted = shell.canCommand('SETVAR OSMODE 0');
 
   const snapDisabled = busy || !hasDocument || !snapKnown || !snapAdmitted;
   const gridDisabled = busy || !hasDocument || !gridKnown || !gridAdmitted;
@@ -121,6 +172,7 @@ export function DraftingSettingsDialog({ onClose }: DraftingSettingsDialogProps)
   const spacingApplyDisabled = spacingDisabled || !spacingAdmitted
     || !spacingChanged || spacingErrorKey !== null;
   const osnapDisabled = busy || !hasDocument || !osnapKnown || !osnapAdmitted;
+  const osnapModeDisabled = busy || !hasDocument || osnapMode === null || !osnapModeAdmitted;
   const dynamicDisabled = busy || !hasStatus;
 
   useEffect(() => {
@@ -173,6 +225,22 @@ export function DraftingSettingsDialog({ onClose }: DraftingSettingsDialogProps)
     // from the host-reported one; the host echo then paints the checkbox.
     if (osnapDisabled || next === osnapOn) return;
     await runCommand('OSNAP');
+  }
+
+  async function toggleOsnapMode(bit: number, next: boolean) {
+    // One real write per click: compute the next OSMODE mask and send it. The
+    // host echo (cad_status.osnapMode) is the only checked state, so no local
+    // optimistic mirror exists.
+    if (osnapModeDisabled || osnapMode === null) return;
+    if (osnapModeAllows(osnapMode, bit) === next) return;
+    await runCommand(`SETVAR OSMODE ${osnapModeWithBit(osnapMode, bit, next)}`);
+  }
+
+  async function setAllOsnapModes(next: boolean) {
+    // Select All / Clear All write the six modelled bits only; unmodelled
+    // bits already stored in OSMODE are preserved verbatim.
+    if (osnapModeDisabled || osnapMode === null) return;
+    await runCommand(`SETVAR OSMODE ${osnapModeWithModelledBits(osnapMode, next)}`);
   }
 
   async function writeInteraction(key: 'dynMode' | 'dynamicPrompt', value: number | boolean) {
@@ -380,21 +448,96 @@ export function DraftingSettingsDialog({ onClose }: DraftingSettingsDialogProps)
               <>
                 {!hasDocument ? noDocumentNotice : (
                   <section className="drafting-settings__group">
-                    {!osnapKnown ? (
+                    <div className="drafting-settings__osnap-top">
+                      {!osnapKnown ? (
+                        <p className="drafting-settings__notice" role="status">
+                          {t('drafting_settings.osnap_unavailable')}
+                        </p>
+                      ) : (
+                        <label className="drafting-settings__check">
+                          <input
+                            id="drafting-settings-osnap-on"
+                            type="checkbox"
+                            checked={osnapOn}
+                            disabled={osnapDisabled}
+                            onChange={event => { void toggleObjectSnap(event.target.checked); }}
+                          />
+                          <span>{t('drafting_settings.object_snap_on')}</span>
+                        </label>
+                      )}
+                      <p className="drafting-settings__note">
+                        {t('drafting_settings.unmodelled.object_snap_tracking')}
+                      </p>
+                    </div>
+                    {osnapMode === null ? (
                       <p className="drafting-settings__notice" role="status">
-                        {t('drafting_settings.osnap_unavailable')}
+                        {t('drafting_settings.osnap.mode_unavailable')}
                       </p>
                     ) : (
-                      <label className="drafting-settings__check">
-                        <input
-                          id="drafting-settings-osnap-on"
-                          type="checkbox"
-                          checked={osnapOn}
-                          disabled={osnapDisabled}
-                          onChange={event => { void toggleObjectSnap(event.target.checked); }}
-                        />
-                        <span>{t('drafting_settings.object_snap_on')}</span>
-                      </label>
+                      <div className="drafting-settings__osnap-modes">
+                        <h3 className="drafting-settings__section">
+                          {t('drafting_settings.osnap.modes_title')}
+                        </h3>
+                        <div className="drafting-settings__osnap-layout">
+                          {OBJECT_SNAP_MODE_COLUMNS.map((column, columnIndex) => (
+                            <div
+                              className="drafting-settings__osnap-column"
+                              key={`drafting-settings-osnap-col-${columnIndex}`}
+                            >
+                              {column.map(item => {
+                                const checked = osnapModeAllows(osnapMode, item.bit);
+                                const disabled = !item.modelled || osnapModeDisabled;
+                                return (
+                                  <label
+                                    key={item.id}
+                                    className="drafting-settings__check drafting-settings__osnap-mode"
+                                    title={item.modelled
+                                      ? undefined
+                                      : t('drafting_settings.osnap.not_modelled_hint')}
+                                  >
+                                    <input
+                                      id={`drafting-settings-osnap-${item.id}`}
+                                      type="checkbox"
+                                      checked={checked}
+                                      disabled={disabled}
+                                      onChange={event => {
+                                        if (item.modelled) {
+                                          void toggleOsnapMode(item.bit, event.target.checked);
+                                        }
+                                      }}
+                                    />
+                                    <span>{t(item.labelKey)}</span>
+                                    {item.modelled ? null : (
+                                      <span className="drafting-settings__mode-pending">
+                                        {t('drafting_settings.osnap.not_modelled')}
+                                      </span>
+                                    )}
+                                  </label>
+                                );
+                              })}
+                            </div>
+                          ))}
+                          <div className="drafting-settings__osnap-actions">
+                            <Button
+                              size="xs"
+                              disabled={osnapModeDisabled}
+                              onClick={() => { void setAllOsnapModes(true); }}
+                            >
+                              {t('drafting_settings.osnap.select_all')}
+                            </Button>
+                            <Button
+                              size="xs"
+                              disabled={osnapModeDisabled}
+                              onClick={() => { void setAllOsnapModes(false); }}
+                            >
+                              {t('drafting_settings.osnap.clear_all')}
+                            </Button>
+                          </div>
+                        </div>
+                        <p className="drafting-settings__note">
+                          {t('drafting_settings.osnap.modes_hint')}
+                        </p>
+                      </div>
                     )}
                     <p className="drafting-settings__note">{t('drafting_settings.object_snap_hint')}</p>
                   </section>

@@ -115,6 +115,21 @@ pub struct SessionState {
     /// the persisted `view.overlays.snapHints` preference, which only controls
     /// whether resolved hints are drawn.
     pub(crate) snap_enabled: bool,
+    /// The session object-snap **mode bitcode** (`OSMODE`), default
+    /// [`SessionState::DEFAULT_OSNAP_MODE`] = **4133** — AutoCAD 2024's
+    /// documented initial value.
+    ///
+    /// Session state only: writing it never touches the drawing, the revision
+    /// or `cad-history`. The six bits the host snap engine models filter its
+    /// candidates by kind: endpoint (1), midpoint (2), center (4), quadrant
+    /// (16), intersection (32) and perpendicular (128). The other bits (node 8,
+    /// insertion 64, tangent 256, nearest 512, geometric center 1024, apparent
+    /// intersection 2048, extension 4096, parallel 8192 and the suppress bit
+    /// 16384) are **stored and preserved verbatim** but take no part in the
+    /// filter, because the engine produces no candidate kind for them. The
+    /// master switch [`Self::snap_enabled`] (F3/`OSNAP`) still wins: when it is
+    /// off no candidate is returned regardless of the bitcode.
+    pub(crate) osnap_mode: u16,
     /// Whether the display grid overlay is enabled for this session (`GRID`,
     /// F7).
     ///

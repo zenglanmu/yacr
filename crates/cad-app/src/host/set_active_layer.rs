@@ -165,7 +165,13 @@ impl HostController {
             self.session.active_space.clone(),
             &self.session_tolerance(),
         )?;
-        Ok(candidates.into_iter().next())
+        // Filter by the session OSMODE bitcode before picking the best
+        // candidate. Only the six modelled kinds have a bit; unmodelled bits
+        // are stored in the token but never participate. Filtering after the
+        // engine's priority order preserves that order among allowed kinds.
+        Ok(candidates
+            .into_iter()
+            .find(|candidate| self.session.osnap_mode_allows(candidate.kind)))
     }
 
     /// The world units per logical pixel of the active viewport camera.
@@ -216,14 +222,20 @@ impl HostController {
             return Ok(Vec::new());
         };
         let drawing = self.drawing_required()?;
-        databases::snap_candidates_for_hint(
+        let candidates = databases::snap_candidates_for_hint(
             drawing,
             self.document_id,
             cursor,
             world_per_px,
             self.session.active_space.clone(),
             &self.session_tolerance(),
-        )
+        )?;
+        // The same OSMODE filter as `resolve_snap`, so the overlay can never
+        // advertise a candidate whose kind a click would refuse.
+        Ok(candidates
+            .into_iter()
+            .filter(|candidate| self.session.osnap_mode_allows(candidate.kind))
+            .collect())
     }
 
     /// The stable machine key of the current best object-snap candidate, or

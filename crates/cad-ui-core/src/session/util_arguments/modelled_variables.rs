@@ -10,6 +10,11 @@ pub(crate) const MODELLED_VARIABLES: &[&str] = &[
     "GRID",
     "SNAP",
     "ORTHO",
+    // `OSMODE` is the session object-snap mode bitcode (AutoCAD 2024 initial
+    // value 4133). Session-only: `SETVAR OSMODE <n>` writes the token, never
+    // the drawing; the six modelled bits filter snap candidates and every
+    // other bit is stored and preserved verbatim.
+    "OSMODE",
     "TEXTSIZE",
     "WIPEOUTFRAME",
     // Wave 31: four values whose storage already existed but that `SETVAR` did

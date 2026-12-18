@@ -79,6 +79,30 @@
         trigger.click();
         await sleep(200);
       }
+      // Measure the Layer States Manager's Restore button with one saved state
+      // in the list (the real dialog disables Restore while nothing is selected).
+      var statesRow = null;
+      var statesRestore = null;
+      setCommand('LAYERSTATE SAVE GEOMA');
+      await sleep(500);
+      var stTrigger = document.querySelector('.layers__states-trigger');
+      if (stTrigger) {
+        stTrigger.click();
+        await waitFor(function () { return document.querySelector('.layer-states'); }, 3000);
+        await sleep(400);
+        statesRow = center('.layer-states__row');
+        var footerButtons = document.querySelectorAll('.layer-states__footer .ui-button');
+        for (var bi = 0; bi < footerButtons.length; bi += 1) {
+          var bt = (footerButtons[bi].textContent || '').trim();
+          if (bt === '恢复' || bt === 'Restore') {
+            var br = footerButtons[bi].getBoundingClientRect();
+            statesRestore = { x: Math.round(br.left + br.width / 2), y: Math.round(br.top + br.height / 2) };
+          }
+        }
+        var stClose = document.querySelector('.layer-states__head .ui-icon-button');
+        if (stClose) stClose.click();
+        await sleep(250);
+      }
       // Measure the View tab + Visual Styles gallery on the same real layout.
       var tabButtons = document.querySelectorAll('.ribbon-tab');
       var viewTab = null;
@@ -117,6 +141,8 @@
         rowZeroStatus: rowCenter('0', '.layers__cell--status'),
         rowOsaColor: rowCenter('OSA', '.color-field__trigger'),
         palette: center('.layers'),
+        statesRow: statesRow,
+        statesRestore: statesRestore,
         gallery: galleryCenter,
         galleryRowZero: galleryRowZero,
         galleryRowOsa: galleryRowOsa,

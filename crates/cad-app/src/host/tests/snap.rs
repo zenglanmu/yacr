@@ -3,6 +3,7 @@ use super::*;
 
 mod a_proxy_cache_snap_target_and_candidate_claim_ap;
 mod aperture_token_widens_the_snap_pick_aperture;
+mod osnap_mode_filters_snap_candidates;
 mod snap_candidates_near_finds_endpoint_and_midpoint;
 pub(crate) use a_proxy_cache_snap_target_and_candidate_claim_ap::{
     a_mixed_direct_and_kernel_mesh_snap_reports_the_least_authoritative_source,
@@ -24,6 +25,14 @@ pub(crate) use aperture_token_widens_the_snap_pick_aperture::{
 pub(crate) use aperture_token_widens_the_snap_pick_aperture::{
     a_triangle_only_skp_mesh_is_not_an_edge_snap_target,
     skp_body_and_wire_carriers_expose_endpoint_and_midpoint_snaps,
+};
+pub(crate) use osnap_mode_filters_snap_candidates::{
+    clearing_every_modelled_bit_returns_no_candidates_or_hints,
+    default_osm_mode_4133_keeps_endpoint_and_filters_midpoint,
+    hints_follow_the_current_mode_without_a_second_resolution,
+    snap_enabled_master_off_overrides_enabled_mode_bits,
+    turning_on_the_midpoint_bit_makes_midpoint_resolve_and_hint,
+    unmodelled_bits_are_stored_preserved_and_never_filter_or_crash,
 };
 pub(crate) use snap_candidates_near_finds_endpoint_and_midpoint::{
     cached_snap_matches_the_uncached_reference_on_probe_points,

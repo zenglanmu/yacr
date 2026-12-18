@@ -110,6 +110,6 @@ pub use cad_camera::{
 };
 pub(crate) use cad_status::{document_capabilities, DocumentCapabilities};
 pub use cad_status::{
-    CadCurrentProperties, CadNamedUcsStatus, CadRuntimeAliasStatus, CadStatus,
+    CadCurrentProperties, CadFindOptions, CadNamedUcsStatus, CadRuntimeAliasStatus, CadStatus,
     CadSystemVariableStatus, CadTableStyleRowStatus, CadTableStyleStatus, CadUcs,
 };

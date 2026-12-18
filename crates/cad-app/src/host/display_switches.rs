@@ -41,6 +41,23 @@ impl HostController {
         self.session.toggle_snap()
     }
 
+    /// The session `OSMODE` bitcode (session state only).
+    ///
+    /// Defaults to [`crate::SessionState::DEFAULT_OSNAP_MODE`] (`4133`). The
+    /// snap candidate paths filter by the bits the engine models; unmodelled
+    /// bits are stored and preserved verbatim.
+    pub fn osnap_mode(&self) -> u16 {
+        self.session.osnap_mode()
+    }
+
+    /// Set the session `OSMODE` bitcode (`SETVAR OSMODE <n>`).
+    ///
+    /// Session state only: no database write, no history entry and no change to
+    /// any persisted preference.
+    pub fn set_osnap_mode(&mut self, mode: u16) -> CadResult<()> {
+        self.session.set_osnap_mode(mode)
+    }
+
     /// Whether the display grid overlay is enabled for this session (`GRID`,
     /// F7).
     ///

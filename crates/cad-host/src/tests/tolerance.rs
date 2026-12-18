@@ -42,6 +42,15 @@ fn a_configured_pickbox_widens_the_pick_and_hover_radius_live() {
 #[test]
 fn a_configured_aperture_widens_the_snap_aperture_live() {
     let core = core();
+    // AutoCAD 2024's initial OSMODE 4133 leaves quadrant (16) off; this test is
+    // about the aperture distance, so enable the quadrant bit explicitly.
+    core.controller
+        .borrow_mut()
+        .session
+        .set_osnap_mode(
+            cad_app::SessionState::DEFAULT_OSNAP_MODE | cad_app::SessionState::OSMODE_QUADRANT,
+        )
+        .expect("quadrant bit is valid");
     core.controller.borrow_mut().fit().expect("the demo fits");
     let rim_pixel = screen_of(&core, demo_circle_rim(&core));
     // 20 logical pixels outside the rim's quadrant: outside the 12 px default

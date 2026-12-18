@@ -6,7 +6,104 @@
 
 use super::*;
 
+/// The `OSMODE` bit for one modelled snap kind, or `0` for a kind outside the
+/// six this build models.
+///
+/// The mapping is the AutoCAD 2024 Object Snap bitcode: endpoint 1, midpoint 2,
+/// center 4, quadrant 16, intersection 32, perpendicular 128. The remaining
+/// `OSMODE` bits belong to modes the snap engine does not produce; they are
+/// stored in the session token but never filter candidates.
+pub(crate) fn osnap_bit_for(kind: cad_measure::SnapKind) -> u16 {
+    match kind {
+        cad_measure::SnapKind::Endpoint => SessionState::OSMODE_ENDPOINT,
+        cad_measure::SnapKind::Midpoint => SessionState::OSMODE_MIDPOINT,
+        cad_measure::SnapKind::Center => SessionState::OSMODE_CENTER,
+        cad_measure::SnapKind::Quadrant => SessionState::OSMODE_QUADRANT,
+        cad_measure::SnapKind::LocalIntersection => SessionState::OSMODE_INTERSECTION,
+        cad_measure::SnapKind::Perpendicular => SessionState::OSMODE_PERPENDICULAR,
+    }
+}
+
+/// Whether `mode` enables the bit for `kind`.
+///
+/// Only the six modelled bits participate; a set unmodelled bit has no effect
+/// because no candidate carries a matching kind.
+pub(crate) fn osnap_mode_allows(mode: u16, kind: cad_measure::SnapKind) -> bool {
+    (mode & osnap_bit_for(kind)) != 0
+}
+
 impl SessionState {
+    /// AutoCAD 2024's initial `OSMODE` value (`4133`): endpoint (1), center (4),
+    /// intersection (32) and the unmodelled extension bit (4096).
+    ///
+    /// Under this default midpoint (2), quadrant (16) and perpendicular (128)
+    /// are **off**, which matches AutoCAD's out-of-the-box behaviour. The
+    /// extension bit is stored and preserved but produces no candidates here.
+    pub const DEFAULT_OSNAP_MODE: u16 = 4133;
+    /// The largest accepted `OSMODE` value (a 15-bit bitcode, `0..=32767`).
+    pub const OSMODE_MAX: u16 = 32767;
+    /// `OSMODE` bit: endpoint.
+    pub const OSMODE_ENDPOINT: u16 = 1;
+    /// `OSMODE` bit: midpoint.
+    pub const OSMODE_MIDPOINT: u16 = 2;
+    /// `OSMODE` bit: center.
+    pub const OSMODE_CENTER: u16 = 4;
+    /// `OSMODE` bit: quadrant.
+    pub const OSMODE_QUADRANT: u16 = 16;
+    /// `OSMODE` bit: intersection.
+    pub const OSMODE_INTERSECTION: u16 = 32;
+    /// `OSMODE` bit: perpendicular.
+    pub const OSMODE_PERPENDICULAR: u16 = 128;
+    /// Every bit this build's snap engine models (`1 | 2 | 4 | 16 | 32 | 128`).
+    pub const OSMODE_MODELLED_BITS: u16 = Self::OSMODE_ENDPOINT
+        | Self::OSMODE_MIDPOINT
+        | Self::OSMODE_CENTER
+        | Self::OSMODE_QUADRANT
+        | Self::OSMODE_INTERSECTION
+        | Self::OSMODE_PERPENDICULAR;
+
+    /// Parse one `OSMODE` value: ASCII digits only, one token, `0..=32767`.
+    ///
+    /// A sign, fraction, exponent, extra word or out-of-range integer is
+    /// refused (`None`); nothing is clamped.
+    pub fn parse_osnap_mode(text: &str) -> Option<u16> {
+        let trimmed = text.trim();
+        if trimmed.is_empty() || !trimmed.bytes().all(|byte| byte.is_ascii_digit()) {
+            return None;
+        }
+        trimmed
+            .parse::<u32>()
+            .ok()
+            .filter(|value| *value <= u32::from(Self::OSMODE_MAX))
+            .map(|value| value as u16)
+    }
+
+    /// The session object-snap mode bitcode (`OSMODE`).
+    pub fn osnap_mode(&self) -> u16 {
+        self.osnap_mode
+    }
+
+    /// Set the session object-snap mode bitcode (`SETVAR OSMODE <n>`).
+    ///
+    /// Session state only: no database write, no revision bump, no history
+    /// entry. Unmodelled bits are stored and preserved verbatim; only a value
+    /// above [`Self::OSMODE_MAX`] is refused explicitly (never clamped).
+    pub fn set_osnap_mode(&mut self, mode: u16) -> CadResult<()> {
+        if mode > Self::OSMODE_MAX {
+            return Err(CadError::InvalidInput(format!(
+                "osmode.invalid_value: OSMODE needs one integer in 0..={}, got {mode}",
+                Self::OSMODE_MAX
+            )));
+        }
+        self.osnap_mode = mode;
+        Ok(())
+    }
+
+    /// Whether the current `OSMODE` enables the bit for one modelled snap kind.
+    pub fn osnap_mode_allows(&self, kind: cad_measure::SnapKind) -> bool {
+        osnap_mode_allows(self.osnap_mode, kind)
+    }
+
     pub fn mode(&self) -> AppMode {
         self.mode
     }

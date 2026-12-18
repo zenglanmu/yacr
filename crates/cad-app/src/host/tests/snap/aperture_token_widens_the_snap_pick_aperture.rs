@@ -9,6 +9,13 @@ pub(crate) fn aperture_token_widens_the_snap_pick_aperture() {
     // cursor `(2000, 15)` is 15 logical pixels from its midpoint/perpendicular
     // foot, and every other candidate is hundreds of pixels away.
     let mut controller = HostController::with_demo_document([800.0, 600.0]).unwrap();
+    // The 4133 default leaves midpoint off (AutoCAD's initial value); this
+    // aperture test is about distance, so enable the midpoint bit explicitly.
+    controller
+        .set_osnap_mode(
+            crate::SessionState::DEFAULT_OSNAP_MODE | crate::SessionState::OSMODE_MIDPOINT,
+        )
+        .unwrap();
     assert!(
         controller.resolve_snap(p(2000.0, 5.0)).unwrap().is_some(),
         "inside the configured 12 px aperture"

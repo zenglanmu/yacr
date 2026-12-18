@@ -297,7 +297,12 @@ pub(crate) fn snap_targets_are_built_once_per_scene_and_rebuilt_after_a_change()
 }
 #[test]
 pub(crate) fn cached_snap_matches_the_uncached_reference_on_probe_points() {
-    let controller = controller_with_single_line();
+    let mut controller = controller_with_single_line();
+    // The uncached reference is unfiltered; enable every modelled bit so the
+    // OSMODE filter never removes a kind this differential check compares.
+    controller
+        .set_osnap_mode(crate::SessionState::OSMODE_MODELLED_BITS)
+        .unwrap();
     let drawing = controller.drawing().unwrap();
     let document = controller.document_id;
     let world_per_px = controller

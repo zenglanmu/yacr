@@ -1,9 +1,15 @@
-/* Layer States Manager — AutoCAD-style modal dialog.
+/* Layer States Manager — AutoCAD 2024-style modal dialog.
  *
  * Portalled to `document.body` (the palette window has a transform animation and
  * `overflow: hidden`, which would clip a fixed child). The surface uses the same
  * chrome tokens as the palettes and context menu: dark/light themes follow
  * `--chrome-2`, `--field`, `--line-soft`, `--accent`, `--focus`, `--danger`.
+ *
+ * Layout mirrors the official 2024 dialog: the `Layer states` list with its
+ * right-hand button column and the `Don't list layer states in Xrefs` /
+ * `Restore options` controls on the left, `Layer properties to restore` on the
+ * right, then the status line and the Restore / Close / Help footer with the
+ * circular collapse/expand arrow at the far right.
  */
 .layer-states__backdrop {
   position: fixed;
@@ -20,7 +26,7 @@
 .layer-states {
   display: flex;
   flex-direction: column;
-  width: min(520px, calc(100vw - 32px));
+  width: min(700px, calc(100vw - 32px));
   max-height: calc(100vh - 32px);
   max-height: calc(100dvh - 32px);
   min-height: 0;
@@ -141,9 +147,53 @@
   color: var(--text-dim);
 }
 
+/* Main two-column area: list side (list + buttons + Xref + Restore options)
+ * and the collapsible `Layer properties to restore` column. */
+.layer-states__main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(150px, 188px);
+  align-items: start;
+  gap: 10px;
+}
+.layer-states__main.is-collapsed {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.layer-states__list-area {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.layer-states__list-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 84px;
+  align-items: start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.layer-states__group {
+  min-width: 0;
+  margin: 0;
+  padding: 4px 8px 7px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+}
+.layer-states__group > legend {
+  padding: 0 4px;
+  color: var(--text-dim);
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+.layer-states__list-group {
+  padding-top: 2px;
+}
+
 .layer-states__columns {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 72px;
+  grid-template-columns: minmax(0, 1fr) 54px;
   align-items: center;
   height: 22px;
   padding: 0 8px;
@@ -165,8 +215,8 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  min-height: 88px;
-  max-height: 220px;
+  min-height: 120px;
+  max-height: 200px;
   overflow-y: auto;
   border: 1px solid var(--line-soft);
   background: var(--chrome-3);
@@ -175,7 +225,7 @@
 .layer-states__list li + li { border-top: 1px solid var(--line); }
 .layer-states__row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 72px;
+  grid-template-columns: minmax(0, 1fr) 54px;
   align-items: center;
   width: 100%;
   min-height: 26px;
@@ -213,6 +263,14 @@
   opacity: .82;
 }
 
+.layer-states__omitted {
+  margin: 5px 0 0;
+  color: var(--text-muted);
+  font-family: var(--font-ui);
+  font-size: 10px;
+  line-height: 1.4;
+}
+
 .layer-states__empty {
   margin: 0;
   padding: 22px 10px;
@@ -230,9 +288,10 @@
   flex-direction: column;
   gap: 8px;
   padding: 10px;
-  min-height: 88px;
+  min-height: 120px;
   background: var(--chrome-3);
   border: 1px solid var(--line-soft);
+  border-radius: 0 0 var(--radius) var(--radius);
 }
 .layer-states__skeleton span {
   display: block;
@@ -244,6 +303,97 @@
 .layer-states__skeleton span:nth-child(1) { width: 64%; }
 .layer-states__skeleton span:nth-child(2) { width: 42%; animation-delay: .12s; }
 .layer-states__skeleton span:nth-child(3) { width: 55%; animation-delay: .24s; }
+
+/* Right-hand button column of the Layer states list. */
+.layer-states__state-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.layer-states__state-actions .ui-button {
+  width: 100%;
+  justify-content: center;
+}
+.layer-states__actions-gap {
+  display: block;
+  height: 6px;
+}
+
+/* Disabled placeholder checkboxes (`Don't list layer states in Xrefs`,
+ * `Restore options`, `Layer properties to restore`). They are honest
+ * placeholders: disabled, never clickable, with tooltips and the visible
+ * pending note naming the missing capability. */
+.layer-states__check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 2px 0;
+  color: var(--text-dim);
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  line-height: 1.35;
+  cursor: default;
+}
+.layer-states__check input {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  margin: 0;
+  accent-color: var(--accent-strong);
+}
+.layer-states__check input:disabled { opacity: .65; }
+.layer-states__check span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.layer-states__properties {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+/* The footer's circular arrow toggles the `hidden` attribute; keep it hidden
+ * even though `.layer-states__properties` sets `display: flex`. */
+.layer-states__properties[hidden] {
+  display: none;
+}
+.layer-states__property-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 238px;
+  overflow-y: auto;
+}
+.layer-states__property-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-top: 7px;
+}
+
+.layer-states__pending {
+  margin: 0;
+  padding: 5px 8px;
+  border-left: 2px solid var(--line-soft);
+  background: var(--field);
+  color: var(--text-muted);
+  font-family: var(--font-ui);
+  font-size: 10px;
+  line-height: 1.45;
+}
+
+.layer-states__current {
+  margin: 0;
+  color: var(--text-dim);
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+}
 
 .layer-states__confirm {
   display: flex;
@@ -285,4 +435,35 @@
 .ui-button.layer-states__danger:hover:not(:disabled) {
   background: var(--hover);
   color: var(--danger);
+}
+.layer-states__footer .ui-button.layer-states__collapse {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--line-soft);
+  border-radius: 999px;
+  background: var(--field);
+  color: var(--text-dim);
+}
+.layer-states__footer .ui-button.layer-states__collapse:hover:not(:disabled) {
+  border-color: var(--text-muted);
+  color: var(--text);
+}
+
+@media (max-width: 640px) {
+  .layer-states__main,
+  .layer-states__list-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .layer-states__state-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+  .layer-states__state-actions .ui-button {
+    width: auto;
+    flex: 1 1 72px;
+  }
+  .layer-states__actions-gap { display: none; }
+  .layer-states__property-list { max-height: 160px; }
 }

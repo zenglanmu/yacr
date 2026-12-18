@@ -38,6 +38,15 @@ pub(crate) fn status_projects_the_best_snap_candidate_kind_or_none() {
     // The demo circle's 0° rim is a real quadrant candidate; the projection
     // reports the same best-candidate kind the snap overlay resolves.
     let rim = demo_circle_rim(&session);
+    // AutoCAD 2024's initial OSMODE 4133 leaves quadrant (16) off, so the rim
+    // resolves nothing until the bit is enabled explicitly.
+    session
+        .core
+        .controller
+        .borrow_mut()
+        .session
+        .set_osnap_mode(4133 | cad_app::SessionState::OSMODE_QUADRANT)
+        .expect("quadrant bit is valid");
     session
         .core
         .controller

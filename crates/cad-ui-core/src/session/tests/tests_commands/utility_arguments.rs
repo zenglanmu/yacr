@@ -200,6 +200,86 @@ fn setvar_refuses_a_bad_value_or_variable_by_name() {
 }
 
 #[test]
+fn setvar_osm_mode_defaults_to_4133_writes_the_session_and_projects_status() {
+    let session = fresh_session();
+    let before = drawing(&session).revision();
+    // AutoCAD 2024's initial value: endpoint (1) + center (4) + intersection
+    // (32) + the unmodelled extension bit (4096) = 4133.
+    assert_eq!(session.core.controller.borrow().session.osnap_mode(), 4133);
+    let status = session.snapshot(None, None, 0);
+    assert_eq!(status.osnap_mode, 4133);
+    let wire = serde_json::to_value(&status).expect("status serializes");
+    assert_eq!(wire["osnapMode"], 4133);
+
+    // Report form: modelled closed set + systemVariables row.
+    session
+        .command("SETVAR OSMODE")
+        .expect("SETVAR OSMODE report is admitted");
+    let row = session
+        .snapshot(None, None, 0)
+        .system_variables
+        .into_iter()
+        .find(|row| row.name == "OSMODE")
+        .expect("OSMODE is in the projected modelled closed set");
+    assert_eq!(row.value.as_deref(), Some("4133"));
+    assert_eq!(row.kind.as_deref(), Some("integer"));
+
+    // Write form: session state only, no drawing revision and no history.
+    session
+        .command("SETVAR OSMODE 183")
+        .expect("all six modelled bits on");
+    assert_eq!(session.core.controller.borrow().session.osnap_mode(), 183);
+    assert_eq!(drawing(&session).revision(), before);
+    let status = session.snapshot(None, None, 0);
+    assert_eq!(status.osnap_mode, 183);
+    assert_eq!(serde_json::to_value(&status).unwrap()["osnapMode"], 183);
+
+    // Unmodelled bits (extension 4096, parallel 8192, ...) are stored and
+    // preserved verbatim.
+    session
+        .command("SETVAR OSMODE 4097")
+        .expect("unmodelled extension bit plus endpoint");
+    assert_eq!(session.core.controller.borrow().session.osnap_mode(), 4097);
+    session
+        .command("SETVAR OSMODE 32767")
+        .expect("the whole 15-bit range is accepted");
+    assert_eq!(session.core.controller.borrow().session.osnap_mode(), 32767);
+    session
+        .command("SETVAR OSMODE 4097")
+        .expect("restore the probe value");
+
+    // Every invalid form is refused by a stable named reason and changes
+    // nothing.
+    for bad in [
+        "SETVAR OSMODE -1",
+        "SETVAR OSMODE 32768",
+        "SETVAR OSMODE 1.5",
+        "SETVAR OSMODE 1 2",
+        "SETVAR OSMODE ON",
+        "SETVAR OSMODE 99999999999999999999",
+    ] {
+        let error = session.command(bad).unwrap_err();
+        assert!(error.contains("setvar.invalid_value"), "{bad}: {error}");
+        assert_eq!(session.core.controller.borrow().session.osnap_mode(), 4097);
+    }
+    assert_eq!(drawing(&session).revision(), before);
+
+    // OSMODE is a display-state session token like GRID/SNAP/ORTHO: Viewer may
+    // write it and the drawing is untouched.
+    session
+        .core
+        .controller
+        .borrow_mut()
+        .set_mode(cad_app::AppMode::Viewer)
+        .expect("switch to Viewer");
+    session
+        .command("SETVAR OSMODE 4133")
+        .expect("Viewer may set the display-state token");
+    assert_eq!(session.core.controller.borrow().session.osnap_mode(), 4133);
+    assert_eq!(drawing(&session).revision(), before);
+}
+
+#[test]
 fn current_properties_project_the_drawing_linetype_scale() {
     let session = fresh_session();
     let baseline = drawing(&session).linetype_scale();

@@ -82,6 +82,19 @@ export interface CadViewCrop {
   readonly maxY: number;
 }
 
+/**
+ * The two modelled FIND dialog switches (`cad_status.findOptions`), projected
+ * from the session's `FINDMATCH` and `FINDINCLUDE` flags. Optional: omitted
+ * without a document or on an older host, which disables the switches instead
+ * of guessing their state.
+ */
+export interface CadFindOptions {
+  /** Whether `FIND`/`-FIND` compares case-sensitively (`FINDMATCH`). */
+  readonly matchCase: boolean;
+  /** Whether `FIND`/`-FIND` searches block definitions and loaded xref blocks (`FINDINCLUDE`). */
+  readonly includeBlocks: boolean;
+}
+
 /** The closed set of editing-control machine keys a selection row may carry. */
 export type CadSelectionRowKind = 'text' | 'number' | 'enum' | 'bool';
 

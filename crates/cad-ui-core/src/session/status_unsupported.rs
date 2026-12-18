@@ -61,6 +61,8 @@ pub fn unsupported_status(error: Option<String>) -> CadStatus {
         tool: None,
         hover_preview: false,
         snap_enabled: false,
+        // No session runs no snap mode bitcode at all.
+        osnap_mode: 0,
         grid_enabled: false,
         // No session means no installed grid-snap switch to advertise…
         snap_grid_enabled: false,
@@ -79,6 +81,8 @@ pub fn unsupported_status(error: Option<String>) -> CadStatus {
         // reported rather than a fabricated open window.
         text_screen: false,
         tray_settings: true,
+        // No session means no FIND switches at all.
+        find_options: None,
         // No session means no render switch is installed, so it cannot be
         // reported as image-based. The session default (on) is `assemble_status`'s
         // business, not the probe snapshot's.

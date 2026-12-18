@@ -267,13 +267,13 @@ use self::status::{assemble_status, cad_tool, document_capabilities};
 pub use self::status::{
     unsupported_status, CadActiveScaleStatus, CadActiveSpace, CadBlockStatus, CadCamera,
     CadCurrentProperties, CadCustomDocumentProperty, CadDimStyleStatus, CadDocumentProperties,
-    CadGroupMember, CadGroupStatus, CadGuideStyle, CadImageAdjustStatus, CadImageClipStatus,
-    CadImageStatus, CadImportProgress, CadLayoutPaperStatus, CadLayoutTab, CadMLeaderStyleStatus,
-    CadMultilineStyleStatus, CadNamedUcsStatus, CadNavigation, CadPopup, CadReferenceStatus,
-    CadRuntimeAliasStatus, CadScaleStatus, CadSelection, CadSelectionRow, CadSpecVisibility,
-    CadStatus, CadSystemVariableStatus, CadTableStyleRowStatus, CadTableStyleStatus,
-    CadTextStyleStatus, CadTitleField, CadTool, CadToolParams, CadUcs, CadUnits, CadViewCrop,
-    CadViewOrientation, CadViewRange, CadViewStatus, OpenedSource,
+    CadFindOptions, CadGroupMember, CadGroupStatus, CadGuideStyle, CadImageAdjustStatus,
+    CadImageClipStatus, CadImageStatus, CadImportProgress, CadLayoutPaperStatus, CadLayoutTab,
+    CadMLeaderStyleStatus, CadMultilineStyleStatus, CadNamedUcsStatus, CadNavigation, CadPopup,
+    CadReferenceStatus, CadRuntimeAliasStatus, CadScaleStatus, CadSelection, CadSelectionRow,
+    CadSpecVisibility, CadStatus, CadSystemVariableStatus, CadTableStyleRowStatus,
+    CadTableStyleStatus, CadTextStyleStatus, CadTitleField, CadTool, CadToolParams, CadUcs,
+    CadUnits, CadViewCrop, CadViewOrientation, CadViewRange, CadViewStatus, OpenedSource,
 };
 pub use self::text_batch::*;
 pub use self::text_commands::*;

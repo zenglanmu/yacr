@@ -596,6 +596,28 @@ export function parseCadStatus(value: unknown): CadStatus {
   if (status.snapEnabled !== undefined && typeof status.snapEnabled !== 'boolean') {
     throw Error('CAD_STATUS_INVALID');
   }
+  // The object-snap mode bitcode is optional for older hosts, but when present
+  // it must be one integer in 0..=32767: a fractional, negative, oversized or
+  // non-numeric value is a contract violation, never a guessed mask.
+  if (status.osnapMode !== undefined
+    && !(typeof status.osnapMode === 'number'
+      && Number.isInteger(status.osnapMode)
+      && status.osnapMode >= 0
+      && status.osnapMode <= 32767)) {
+    throw Error('CAD_STATUS_INVALID');
+  }
+  // The FIND dialog switches are optional for older hosts (and omitted without
+  // a document), but when present both booleans must be real: the checkboxes
+  // paint their checked state from this block, so a malformed value is a
+  // contract violation rather than a guessed off state.
+  if (status.findOptions !== undefined) {
+    const findOptions = status.findOptions;
+    if (!findOptions || typeof findOptions !== 'object' || Array.isArray(findOptions)
+      || typeof (findOptions as Record<string, unknown>).matchCase !== 'boolean'
+      || typeof (findOptions as Record<string, unknown>).includeBlocks !== 'boolean') {
+      throw Error('CAD_STATUS_INVALID');
+    }
+  }
   // The current snap candidate kind is optional (`null`/absent when there is no
   // candidate, or on an older host), but a present value must be a real string:
   // a coercion would render a wrong label.

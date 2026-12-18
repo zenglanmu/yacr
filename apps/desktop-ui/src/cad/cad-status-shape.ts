@@ -10,6 +10,7 @@ import type {
   CadCamera,
   CadCommandLogEntry,
   CadCurrentProperties,
+  CadFindOptions,
   CadPendingPrompt,
   CadPopup,
   CadSelection,
@@ -140,6 +141,15 @@ export interface CadStatus {
   readonly tool?: CadTool | null;
   readonly hoverPreview?: boolean;
   readonly snapEnabled?: boolean;
+  /**
+   * The session object-snap mode bitcode (`OSMODE`), an integer `0..=32767`.
+   * The AutoCAD 2024 initial value is `4133` (endpoint 1, center 4,
+   * intersection 32 and the unmodelled extension bit 4096). Only the six bits
+   * this host models filter snap candidates: endpoint 1, midpoint 2, center 4,
+   * quadrant 16, intersection 32, perpendicular 128; every other bit is stored
+   * and preserved verbatim. Optional so an older host payload still parses.
+   */
+  readonly osnapMode?: number;
   readonly gridEnabled: boolean;
   readonly snapGridEnabled: boolean;
   /** Session grid-snap spacing in drawing units (finite, strictly positive). */
@@ -157,6 +167,12 @@ export interface CadStatus {
   readonly dynamicPrompt?: boolean;
   /** Additive host session surfaces: text screen open (`TEXTSCR`) and status-bar tray shown (`TRAYSETTINGS`); absent = closed / shown. */
   readonly textScreen?: boolean; readonly traySettings?: boolean;
+  /**
+   * The modelled FIND dialog switches (`matchCase` = `FINDMATCH`, `includeBlocks`
+   * = `FINDINCLUDE`), projected only with a document. Optional: absent on an
+   * older host or without a document, which disables the two switches.
+   */
+  readonly findOptions?: CadFindOptions;
   /**
    * Whether the renderer applies image-based lighting to PBR meshes
    * (`cad_status.iblEnabled`, set by the `IBL` command). Required: the View tab's
@@ -373,6 +389,58 @@ export function systemVariablesOf(
   status: Partial<CadStatus> | null | undefined,
 ): readonly CadSystemVariableStatus[] {
   return status?.systemVariables ?? [];
+}
+
+/** The `OSMODE` bit for one modelled snap mode. */
+export const OSNAP_MODE_BITS = Object.freeze({
+  endpoint: 1,
+  midpoint: 2,
+  center: 4,
+  quadrant: 16,
+  intersection: 32,
+  perpendicular: 128,
+} as const);
+
+/** The six modelled `OSMODE` bits (`1 | 2 | 4 | 16 | 32 | 128 = 183`). */
+export const OSNAP_MODE_MODELLED_BITS = 183;
+
+/** The largest valid `OSMODE` bitcode (a 15-bit value). */
+export const OSNAP_MODE_MAX = 32767;
+
+/**
+ * The status's real `OSMODE`, or `null` when the host did not report a valid
+ * one. Absence is an explicit "cannot report" (disables the mode controls),
+ * never a guessed default.
+ */
+export function statusOsnapMode(
+  status: Partial<CadStatus> | null | undefined,
+): number | null {
+  const mode = status?.osnapMode;
+  return typeof mode === 'number' && Number.isInteger(mode) && mode >= 0 && mode <= OSNAP_MODE_MAX
+    ? mode
+    : null;
+}
+
+/** Whether `mode` enables the bit for one modelled snap mode. */
+export function osnapModeAllows(mode: number, bit: number): boolean {
+  return (mode & bit) !== 0;
+}
+
+/** Set or clear one modelled `OSMODE` bit, leaving every other bit untouched. */
+export function osnapModeWithBit(mode: number, bit: number, checked: boolean): number {
+  return checked ? mode | bit : mode & ~bit;
+}
+
+/**
+ * Set or clear all six modelled `OSMODE` bits (Select All / Clear All).
+ *
+ * Unmodelled bits stored in `mode` are preserved verbatim: they take no part
+ * in the snap filter, and this build never invents a value for them.
+ */
+export function osnapModeWithModelledBits(mode: number, checked: boolean): number {
+  return checked
+    ? mode | OSNAP_MODE_MODELLED_BITS
+    : mode & ~OSNAP_MODE_MODELLED_BITS;
 }
 
 /** The session-only multiline style rows; an omission is an empty list. */

@@ -24,6 +24,7 @@ mod tests_commands;
 mod tests_constraint_arguments;
 mod tests_display;
 mod tests_explode;
+mod tests_find_options;
 mod tests_flip;
 mod tests_fonts;
 mod tests_guides;

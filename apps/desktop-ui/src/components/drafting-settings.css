@@ -210,6 +210,58 @@
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
+/* Object Snap page: F3 master switch and F11 tracking boundary on one top row,
+   then the official two columns of seven mode checkboxes with Select All /
+   Clear All on the right. */
+.drafting-settings__osnap-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.drafting-settings__osnap-modes {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.drafting-settings__osnap-layout {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  min-width: 0;
+}
+.drafting-settings__osnap-column {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 0;
+}
+.drafting-settings__osnap-mode {
+  min-height: 22px;
+  gap: 5px;
+}
+.drafting-settings__osnap-mode input:disabled + span {
+  color: var(--text-muted);
+}
+.drafting-settings__mode-pending {
+  padding: 0 4px;
+  color: var(--text-muted);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  font-size: 9.5px;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.drafting-settings__osnap-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 0 0 auto;
+  min-width: 84px;
+}
 .drafting-settings__footer-right {
   display: flex;
   align-items: center;
@@ -229,4 +281,5 @@
   .drafting-settings__spacing-row input { width: 90px; }
   .drafting-settings__tabs { gap: 1px; }
   .drafting-settings__tab { padding: 3px 6px; font-size: 10.5px; }
+  .drafting-settings__osnap-layout { gap: 8px; flex-wrap: wrap; }
 }

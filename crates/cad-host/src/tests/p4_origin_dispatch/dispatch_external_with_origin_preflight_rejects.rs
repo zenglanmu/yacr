@@ -107,6 +107,10 @@ pub(crate) fn confirm_surfaces_its_trace_changeset_as_an_entities_event_sharing_
     use cad_engine::protocol::RequestOrigin;
 
     let core = core();
+    // Raw world points are the fixture's input: with OSMODE 4133's endpoint
+    // bit on, (10, 0) would snap onto the demo line's endpoint at (0, 0)
+    // inside the aperture. Object snap is not the subject of this confirm test.
+    core.controller.borrow_mut().set_snap_enabled(false);
     let client: &dyn EngineClient = &core;
     let subscription = client.subscribe().unwrap();
     let world = |x: f64, y: f64| PointInput::World(p(x, y));

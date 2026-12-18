@@ -136,6 +136,10 @@ fn confirm_commits_then_a_render_failure_keeps_confirmation_and_undo_restores() 
     use cad_engine::protocol::{RequestOrigin, RequestResult};
 
     let core = core();
+    // Raw world points are the fixture's input: with OSMODE 4133's endpoint
+    // bit on, (10, 0) would snap onto the demo line's endpoint at (0, 0)
+    // inside the aperture. Object snap is not the subject of this confirm test.
+    core.controller.borrow_mut().set_snap_enabled(false);
     let client: &dyn EngineClient = &core;
     let subscription = client.subscribe().unwrap();
     let (document, viewport_id) = {

@@ -38,6 +38,23 @@ pub struct CadRuntimeAliasStatus {
     pub command: String,
 }
 
+/// The modelled FIND dialog switches (`cad_status.findOptions`).
+///
+/// Projected from the session's `DraftingExtras`: `FINDMATCH` flips
+/// `match_case` and `FINDINCLUDE` flips `include_blocks`. Both commands are
+/// session-only toggles; the Find and Replace dialog reads this block for the
+/// checked state and sends the toggle command, never mirroring it locally.
+/// Additive and omitted without a document (or on an older host).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CadFindOptions {
+    /// Whether `FIND`/`-FIND` compares case-sensitively (`FINDMATCH`).
+    pub match_case: bool,
+    /// Whether `FIND`/`-FIND` searches block definitions and loaded xref blocks
+    /// (`FINDINCLUDE`).
+    pub include_blocks: bool,
+}
+
 /// One row value set of the selected table's style snapshot.
 ///
 /// Additive optional block (`cad_status.tableStyle`): copied verbatim from the
@@ -247,12 +264,13 @@ impl CadCurrentProperties {
 /// The `cad_status` snapshot consumed by the frontend.
 ///
 /// The field set is the frozen frontend contract: every key is always present,
-/// an unknown value is `null`, and a count is never fabricated. The **two**
-/// exceptions are the additive [`Self::opened_source`] key (ADR-0041 D5), which
-/// is serialized only for a reverse-engineered source so every other document's
-/// wire is unchanged, [`Self::make2d_progress`], which is serialized only while a
-/// background Make 2D job is running, and [`Self::recovery_progress`], which is
-/// serialized only while the background recovery writer runs. `error` is a technical,
+/// an unknown value is `null`, and a count is never fabricated. The additive
+/// exceptions are [`Self::opened_source`] (ADR-0041 D5), which is serialized
+/// only for a reverse-engineered source so every other document's wire is
+/// unchanged, [`Self::make2d_progress`], which is serialized only while a
+/// background Make 2D job is running, [`Self::recovery_progress`], which is
+/// serialized only while the background recovery writer runs, and
+/// [`Self::find_options`], which is omitted without a document. `error` is a technical,
 /// locale-neutral string from the real host state (a command/completion
 /// failure, a resource diagnostic or a render diagnostic); it is never a
 /// localized UI label. `import_progress` carries the real, live open progress
@@ -427,6 +445,15 @@ pub struct CadStatus {
     /// the `OSNAP` selector (F3). It is independent of the persisted
     /// `view.overlays.snapHints` preference, which only gates the hint overlay.
     pub snap_enabled: bool,
+    /// The session object-snap **mode bitcode** (`OSMODE`), always present.
+    ///
+    /// Session/display state only; the AutoCAD 2024 initial value is `4133`
+    /// (endpoint 1, center 4, intersection 32 and the unmodelled extension bit
+    /// 4096). The six bits the snap engine models are endpoint 1, midpoint 2,
+    /// center 4, quadrant 16, intersection 32 and perpendicular 128; the other
+    /// bits are stored and preserved verbatim but take no part in filtering.
+    /// Written with `SETVAR OSMODE <n>`; independent of [`Self::snap_enabled`].
+    pub osnap_mode: u16,
     /// Whether the display grid overlay is enabled for this session (`GRID`,
     /// F7).
     ///
@@ -488,6 +515,15 @@ pub struct CadStatus {
     /// document, history or a persisted preference.
     #[serde(rename = "traySettings")]
     pub tray_settings: bool,
+    /// The modelled FIND dialog switches (`FINDMATCH` case sensitivity and
+    /// `FINDINCLUDE` block/xref search), omitted without a document.
+    ///
+    /// Additive optional projection: `CadSession::snapshot` fills it from the
+    /// session's `DraftingExtras` when a drawing is open; older hosts omit it
+    /// and the Find and Replace dialog disables the two switches instead of
+    /// guessing their state.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub find_options: Option<CadFindOptions>,
     /// Whether the session's PBR environment lighting is **image-based** (`IBL`).
     ///
     /// Session/display state only; the procedural-IBL render lane reads the same

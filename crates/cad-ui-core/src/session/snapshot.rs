@@ -389,6 +389,9 @@ impl CadSession {
         // status poll and a `cad_set_setting` write is visible on the next one.
         status.dyn_mode = self.core.dyn_mode();
         status.dynamic_prompt = self.core.dynamic_prompt();
+        // The session OSMODE bitcode (AutoCAD 2024 initial value 4133) is live
+        // session state; the snap candidate paths filter by its modelled bits.
+        status.osnap_mode = self.core.controller.borrow().osnap_mode();
         // Real live open progress (running only) from the host snapshot, so the
         // chrome can show a determinate/indeterminate bar without inventing data.
         status.import_progress = self
@@ -628,6 +631,18 @@ impl CadSession {
             status.text_screen = controller.session.drafting_extras.text_screen();
             status.tray_settings = controller.session.drafting_extras.traysettings();
         }
+        // The two FIND dialog switches the host models (`FINDMATCH` and
+        // `FINDINCLUDE`), projected only with a document (the same gate as the
+        // other drawing-scoped session surfaces); the wire omits the block
+        // otherwise and the chrome disables the switches instead of guessing.
+        status.find_options = has_document.then(|| {
+            let controller = self.core.controller.borrow();
+            let extras = &controller.session.drafting_extras;
+            CadFindOptions {
+                match_case: extras.find_match_case(),
+                include_blocks: extras.find_include(),
+            }
+        });
         status.constraint_glyphs = self.constraint_glyphs();
         status.constraint_count = self
             .core

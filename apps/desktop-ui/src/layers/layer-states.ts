@@ -44,6 +44,66 @@ export interface LayerStatesAnswer {
 /** The three write actions the dialog can dispatch. */
 export type LayerStateAction = 'save' | 'restore' | 'delete';
 
+/**
+ * The Layer States Manager's list-side button order, exactly as AutoCAD 2024's
+ * dialog shows it (from top to bottom). Only `new` and `delete` have a real
+ * action in this build (`new` focuses the inline name form, which saves through
+ * `LAYERSTATE SAVE <name>`; `delete` uses the two-step confirmation and
+ * `LAYERSTATE DELETE <name>`). Every other row is a disabled placeholder whose
+ * `pendingKey` names the precise missing host capability — it never produces a
+ * command or a fake success.
+ */
+export type LayerStateManagerActionId =
+  | 'new' | 'update' | 'edit' | 'rename' | 'delete' | 'import' | 'export';
+
+/** One list-side Layer States Manager button. */
+export interface LayerStateManagerAction {
+  readonly id: LayerStateManagerActionId;
+  /** i18n key for the official AutoCAD 2024 button label. */
+  readonly labelKey: string;
+  /** Whether this build can really perform the action. */
+  readonly real: boolean;
+  /** i18n key for the honest pending sentence when not real, else `null`. */
+  readonly pendingKey: string | null;
+}
+
+/** Official AutoCAD 2024 button order: New..., Update, Edit..., Rename, Delete, Import..., Export... */
+export const LAYER_STATE_MANAGER_ACTIONS: readonly LayerStateManagerAction[] = [
+  { id: 'new', labelKey: 'layers.states.new', real: true, pendingKey: null },
+  { id: 'update', labelKey: 'layers.states.update', real: false, pendingKey: 'layers.states.pending_update' },
+  { id: 'edit', labelKey: 'layers.states.edit', real: false, pendingKey: 'layers.states.pending_edit' },
+  { id: 'rename', labelKey: 'layers.states.rename', real: false, pendingKey: 'layers.states.pending_rename' },
+  { id: 'delete', labelKey: 'layers.states.delete', real: true, pendingKey: null },
+  { id: 'import', labelKey: 'layers.states.import', real: false, pendingKey: 'layers.states.pending_import' },
+  { id: 'export', labelKey: 'layers.states.export', real: false, pendingKey: 'layers.states.pending_export' },
+];
+
+/**
+ * AutoCAD 2024's `Layer properties to restore` order (11 checkboxes). The host
+ * `LAYERSTATE` command restores the whole snapshot at once, so the dialog
+ * renders these disabled with an honest scope note — the keys only label the
+ * official list.
+ */
+export const LAYER_STATE_PROPERTY_LABEL_KEYS: readonly string[] = [
+  'layers.states.prop.on_off',
+  'layers.states.prop.frozen',
+  'layers.states.prop.visibility',
+  'layers.states.prop.locked',
+  'layers.states.prop.plot',
+  'layers.states.prop.color',
+  'layers.states.prop.linetype',
+  'layers.states.prop.lineweight',
+  'layers.states.prop.transparency',
+  'layers.states.prop.plot_style',
+  'layers.states.prop.new_vp_frozen',
+];
+
+/** AutoCAD 2024's `Restore options` order (2 checkboxes), also disabled. */
+export const LAYER_STATE_RESTORE_OPTION_LABEL_KEYS: readonly string[] = [
+  'layers.states.turn_off_missing',
+  'layers.states.viewport_overrides',
+];
+
 function recordOf(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
     ? value as Record<string, unknown>

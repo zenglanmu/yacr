@@ -275,6 +275,27 @@ impl CadSession {
                 };
                 self.dispatch_typed_argument(SETVAR_SELECTOR, id, CommandPayload::None)
             }
+            // `OSMODE` is the session object-snap mode bitcode (AutoCAD 2024
+            // initial value 4133). Session-only: the write never touches the
+            // drawing, the revision or undo. One strict integer in 0..=32767;
+            // unmodelled bits are stored and preserved verbatim.
+            "OSMODE" => {
+                let Some(mode) = cad_app::SessionState::parse_osnap_mode(value) else {
+                    return self.refuse_argument(format!(
+                        "setvar.invalid_value: OSMODE needs one integer in 0..=32767, got '{value}'; nothing was written"
+                    ));
+                };
+                self.core.record_command(SETVAR_SELECTOR);
+                {
+                    let mut controller = self.core.controller.borrow_mut();
+                    if let Err(error) = controller.session.set_osnap_mode(mode) {
+                        let text = super::super::diagnostics::cad_error_text(&error);
+                        *self.error.borrow_mut() = Some(text.clone());
+                        return Err(text);
+                    }
+                }
+                self.accept_session_mode()
+            }
             "TEXTSIZE" => {
                 let Some(height) = super::super::parse_snap_unit_argument(value) else {
                     return invalid("one positive finite text height");

@@ -138,6 +138,9 @@ impl Application {
         if let Some(enabled) = parsed.ortho {
             session.set_ortho_enabled(enabled);
         }
+        if let Some(mode) = parsed.osnap_mode {
+            session.set_osnap_mode(mode)?;
+        }
         if let Some(height) = parsed.text_size {
             session.set_tool_parameter(ToolParameter::TextHeight, ToolValue::Number(height))?;
         }
@@ -287,6 +290,7 @@ struct ParsedAssignments {
     grid: Option<bool>,
     snap: Option<bool>,
     ortho: Option<bool>,
+    osnap_mode: Option<u16>,
     text_size: Option<f64>,
     wipeout: Option<WipeoutFrames>,
     cvport: Option<usize>,
@@ -349,6 +353,12 @@ impl ParsedAssignments {
                         "SNAP" => parsed.snap = Some(enabled),
                         _ => parsed.ortho = Some(enabled),
                     }
+                }
+                "OSMODE" => {
+                    parsed.osnap_mode =
+                        Some(SessionState::parse_osnap_mode(value).ok_or_else(|| {
+                            invalid_value(&name, value, "one integer in 0..=32767")
+                        })?)
                 }
                 "TEXTSIZE" => {
                     let height = positive(&name, value, "one positive finite text height")?;
