@@ -2,22 +2,24 @@
 // left-hand filter list). It shows the seven official predefined filters in
 // official order first (the evaluable ones are real, the unmodelled xref /
 // viewport / unreconciled entries are disabled pending placeholders), then this
-// build's own stored-state filters as a secondary group. Choosing a runnable
-// row sets the state filter and the "Invert filter" checkbox complements the
-// matched rows.
+// build's own stored-state filters, then the session-only user filters created
+// by the Layer Filter Properties dialog. Choosing a runnable row sets the state
+// filter (clearing the user filter) or applies a user filter (clearing the state
+// filter); the "Invert filter" checkbox complements the matched rows.
 //
 // The header carries the official Filters toolbar entries: New Property Filter
-// really opens the Layer Filter Properties dialog (whose fields stay disabled
-// pending while this build has no named user filter storage), while New Group
-// Filter stays a disabled pending button (group filters need a drag/multi-select
-// model this build does not have). Right-clicking the filter list opens the
-// shared ContextMenu with the official Filter List Shortcut Menu order;
-// Visibility (Off/On/Thaw/Freeze) and Lock (Lock/Unlock) write the host's
-// stored off/frozen/locked flags through `store.setProperty` for the layers the
-// selected filter shows, New Properties Filter and Properties open the same
-// dialog, and every unmodelled entry stays disabled with a pending sentence.
-// Every label comes from the catalog.
-import React, { useMemo, useRef, useState, useSyncExternalStore } from 'react';
+// really opens the Layer Filter Properties dialog (creating a session user
+// filter), while New Group Filter stays a disabled pending button (group filters
+// need a drag/multi-select model this build does not have). Right-clicking the
+// filter list opens the shared ContextMenu with the official Filter List
+// Shortcut Menu order; Visibility (Off/On/Thaw/Freeze) and Lock (Lock/Unlock)
+// write the host's stored off/frozen/locked flags through `store.setProperty`
+// for the layers the selected filter shows, New Properties Filter opens the
+// dialog for a new filter, Properties edits the selected user filter, Delete
+// removes it from the session list, Rename starts an inline session rename, and
+// every unmodelled entry stays disabled with a pending sentence. Every label
+// comes from the catalog.
+import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { useI18n } from '../context.ts';
 import {
@@ -27,6 +29,12 @@ import {
   layerFilterLabelKey,
 } from '../layers/layer-filter.ts';
 import type { LayerFilterKey } from '../layers/layer-filter.ts';
+import {
+  filterLayersByUserFilter,
+  sharedUserFilterStore,
+  userFilterErrorKey,
+} from '../layers/layer-user-filter.ts';
+import type { LayerUserFilterErrorCode } from '../layers/layer-user-filter.ts';
 import { sharedLayersStore } from '../layers/shared-store.ts';
 import { filterListContextMenu, runLayerFilterMenuAction } from '../layers/layer-filter-menu.ts';
 import type { LayerFilterMenuFlagKey } from '../layers/layer-filter-menu.ts';
@@ -39,6 +47,10 @@ export interface LayersFilterPaneProps {
   readonly onFilter: (filter: LayerFilterKey) => void;
   readonly invert: boolean;
   readonly onInvert: (value: boolean) => void;
+  /** The selected session user filter id, or `null` when a state filter is active. */
+  readonly userFilterId?: string | null;
+  /** Select one session user filter (`null` clears it). */
+  readonly onUserFilter?: (id: string | null) => void;
 }
 
 interface FilterMenuAnchor {
@@ -46,28 +58,63 @@ interface FilterMenuAnchor {
   readonly y: number;
 }
 
-export function LayersFilterPane({ filter, onFilter, invert, onInvert }: LayersFilterPaneProps) {
+interface FilterRenameState {
+  readonly id: string;
+  readonly draft: string;
+  readonly error: LayerUserFilterErrorCode | null;
+}
+
+export function LayersFilterPane({
+  filter,
+  onFilter,
+  invert,
+  onInvert,
+  userFilterId = null,
+  onUserFilter,
+}: LayersFilterPaneProps) {
   const { t } = useI18n();
   const store = sharedLayersStore();
   const layersState = useSyncExternalStore(store.subscribe, store.getState);
+  const userStore = sharedUserFilterStore();
+  const userState = useSyncExternalStore(userStore.subscribe, userStore.getState);
   const asideRef = useRef<HTMLElement | null>(null);
+  const renameRef = useRef<HTMLInputElement | null>(null);
   const dialogTriggerRef = useRef<HTMLElement | null>(null);
   const [menuAnchor, setMenuAnchor] = useState<FilterMenuAnchor | null>(null);
   const [propertiesOpen, setPropertiesOpen] = useState(false);
+  const [propertiesFilterId, setPropertiesFilterId] = useState<string | null>(null);
+  const [rename, setRename] = useState<FilterRenameState | null>(null);
+
+  const activeUserFilter = userFilterId === null
+    ? null
+    : userState.filters.find(entry => entry.id === userFilterId) ?? null;
 
   // How many layers the selected filter shows right now: zero leaves the real
   // flag writes disabled (there is nothing to write), and a busy store's
   // single-flight flag blocks a second write while one is in flight.
   const matchedCount = useMemo(
-    () => filterLayersByState(layersState.layers, filter).length,
-    [layersState.layers, filter],
+    () => (activeUserFilter
+      ? filterLayersByUserFilter(layersState.layers, activeUserFilter).length
+      : filterLayersByState(layersState.layers, filter).length),
+    [layersState.layers, filter, activeUserFilter],
   );
   const menuModel = useMemo(
     () => (menuAnchor
-      ? filterListContextMenu({ busy: layersState.busy, layerCount: matchedCount })
+      ? filterListContextMenu({
+        busy: layersState.busy,
+        layerCount: matchedCount,
+        userFilterId: activeUserFilter ? activeUserFilter.id : null,
+      })
       : null),
-    [menuAnchor, layersState.busy, matchedCount],
+    [menuAnchor, layersState.busy, matchedCount, activeUserFilter],
   );
+
+  const renameId = rename === null ? null : rename.id;
+  useEffect(() => {
+    if (renameId === null) return;
+    renameRef.current?.focus?.({ preventScroll: true });
+    renameRef.current?.select?.();
+  }, [renameId]);
 
   const openFilterMenu = (event: React.MouseEvent<HTMLElement>) => {
     event.preventDefault();
@@ -97,14 +144,16 @@ export function LayersFilterPane({ filter, onFilter, invert, onInvert }: LayersF
   // Opening the dialog keeps the trigger (toolbar button) so closing can hand
   // focus back; a menu open has no element trigger, so close returns to the
   // filter list's active row (or the list itself).
-  const openPropertiesDialog = (trigger: HTMLElement | null) => {
+  const openPropertiesDialog = (trigger: HTMLElement | null, filterId: string | null = null) => {
     dialogTriggerRef.current = trigger;
     setMenuAnchor(null);
+    setPropertiesFilterId(filterId);
     setPropertiesOpen(true);
   };
 
   const closePropertiesDialog = () => {
     setPropertiesOpen(false);
+    setPropertiesFilterId(null);
     const trigger = dialogTriggerRef.current;
     dialogTriggerRef.current = null;
     if (trigger && trigger.isConnected) {
@@ -128,18 +177,67 @@ export function LayersFilterPane({ filter, onFilter, invert, onInvert }: LayersF
     }
   };
 
+  const removeUserFilter = (id: string) => {
+    userStore.remove(id);
+    if (rename !== null && rename.id === id) setRename(null);
+    if (activeUserFilter !== null && activeUserFilter.id === id) onUserFilter?.(null);
+  };
+
+  const beginRenameUserFilter = (id: string) => {
+    const target = userState.filters.find(entry => entry.id === id);
+    if (!target) return;
+    setMenuAnchor(null);
+    setRename({ id: target.id, draft: target.name, error: null });
+  };
+
+  const commitRename = () => {
+    if (rename === null) return;
+    const result = userStore.rename(rename.id, rename.draft);
+    if (result.kind === 'error') {
+      setRename(current => (current === null ? current : { ...current, error: result.code }));
+      return;
+    }
+    setRename(null);
+    restoreFilterFocus();
+  };
+
+  const cancelRename = () => {
+    setRename(null);
+    restoreFilterFocus();
+  };
+
+  const onRenameKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.nativeEvent.isComposing) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      cancelRename();
+      return;
+    }
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      commitRename();
+    }
+  };
+
   const runFilterMenu = (item: ContextMenuItem) => {
     setMenuAnchor(null);
     // Re-read the store at the press: the menu is built from an earlier
     // snapshot, but the write applies to the layers the filter shows now.
-    const names = filterLayersByState(store.getState().layers, filter).map(row => row.name);
+    const names = activeUserFilter
+      ? filterLayersByUserFilter(store.getState().layers, activeUserFilter).map(row => row.name)
+      : filterLayersByState(store.getState().layers, filter).map(row => row.name);
+    const selectedUserFilterId = activeUserFilter ? activeUserFilter.id : null;
     runLayerFilterMenuAction(item.id, {
       setFlag: (flag, value) => { void writeFilterFlag(names, flag, value); },
-      openPropertiesDialog: () => openPropertiesDialog(null),
-    });
+      openPropertiesDialog: filterId => openPropertiesDialog(null, filterId),
+      deleteUserFilter: removeUserFilter,
+      renameUserFilter: beginRenameUserFilter,
+    }, { userFilterId: selectedUserFilterId });
   };
 
   const toolPending = t('layers.filters.pending.filter_model');
+  const userFilterActive = activeUserFilter !== null;
 
   return (
     <>
@@ -203,7 +301,7 @@ export function LayersFilterPane({ filter, onFilter, invert, onInvert }: LayersF
               );
             }
             const key = entry.key;
-            const active = key === filter;
+            const active = !userFilterActive && key === filter;
             const hint = entry.hintKey === undefined ? undefined : t(entry.hintKey);
             return (
               <li key={entry.id} className="layers__filter-node">
@@ -228,7 +326,7 @@ export function LayersFilterPane({ filter, onFilter, invert, onInvert }: LayersF
             {t('layers.filters.state_group')}
           </li>
           {LAYER_STATE_FILTER_KEYS.map(key => {
-            const active = key === filter;
+            const active = !userFilterActive && key === filter;
             return (
               <li key={key} className="layers__filter-node">
                 <button
@@ -243,6 +341,73 @@ export function LayersFilterPane({ filter, onFilter, invert, onInvert }: LayersF
               </li>
             );
           })}
+          <li className="layers__filter-group" role="presentation" data-user-filter-group="true">
+            {t('layers.filters.user_group')}
+          </li>
+          {userState.filters.length === 0 ? (
+            <li className="layers__filter-node">
+              <span
+                className="layers__filter-item is-pending"
+                data-user-filter-empty="true"
+                title={t('layers.filters.user_group_empty')}
+              >
+                {t('layers.filters.user_group_empty')}
+              </span>
+            </li>
+          ) : userState.filters.map(entry => {
+            const active = activeUserFilter?.id === entry.id;
+            return (
+              <li key={entry.id} className="layers__filter-node">
+                <button
+                  type="button"
+                  className={['layers__filter-item', active ? 'is-active' : ''].filter(Boolean).join(' ')}
+                  data-user-filter={entry.id}
+                  aria-pressed={active}
+                  title={t('layers.filters.user_filter_hint')}
+                  onClick={() => onUserFilter?.(entry.id)}
+                >
+                  {entry.name}
+                </button>
+              </li>
+            );
+          })}
+          {rename !== null ? (
+            <li className="layers__filter-node" data-filter-rename={rename.id} style={{ flexWrap: 'wrap' }}>
+              <input
+                ref={renameRef}
+                className="layer-filter-props__name"
+                type="text"
+                value={rename.draft}
+                aria-label={t('layers.filter_props.filter_name')}
+                aria-invalid={rename.error !== null ? true : undefined}
+                style={{ flex: '1 1 auto', width: 'auto' }}
+                onChange={event => {
+                  const value = event.target.value;
+                  setRename(current => (current === null ? current : { ...current, draft: value, error: null }));
+                }}
+                onKeyDown={onRenameKeyDown}
+              />
+              <button
+                type="button"
+                className="layers__filter-tool"
+                onClick={commitRename}
+              >
+                {t('layers.filter_props.ok')}
+              </button>
+              <button
+                type="button"
+                className="layers__filter-tool"
+                onClick={cancelRename}
+              >
+                {t('layers.filter_props.cancel')}
+              </button>
+              {rename.error !== null ? (
+                <span role="alert" style={{ color: 'var(--danger)', fontSize: '10px' }}>
+                  {t(userFilterErrorKey(rename.error))}
+                </span>
+              ) : null}
+            </li>
+          ) : null}
         </ul>
         <label className="layers__invert" title={t('layers.filter.invert_hint')}>
           <input
@@ -264,7 +429,11 @@ export function LayersFilterPane({ filter, onFilter, invert, onInvert }: LayersF
         document.body,
       ) : null}
       {propertiesOpen ? (
-        <LayerFilterPropertiesDialog onClose={closePropertiesDialog} />
+        <LayerFilterPropertiesDialog
+          initialFilterId={propertiesFilterId}
+          onClose={closePropertiesDialog}
+          onSaved={filter => onUserFilter?.(filter.id)}
+        />
       ) : null}
     </>
   );

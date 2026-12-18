@@ -14,8 +14,11 @@
 /* Topbar (AutoCAD 2024 order): Object Type read-only combobox display, then the
    PICKADD / Select Objects / Quick Select icon buttons. The strip sits outside
    the scrolling body so the current object stays visible while the grid
-   scrolls. It is a read-only `<output role="combobox" aria-readonly>`: no
-   pointer cursor, hover, chevron or option list pretends it opens a dropdown. */
+   scrolls. Only the full palette renders it: the Quick Properties header shows
+   Object Type itself (see `quick-properties.css`), so there is no duplicate
+   context strip in quick mode. It is a read-only
+   `<output role="combobox" aria-readonly>`: no pointer cursor, hover, chevron
+   or option list pretends it opens a dropdown. */
 .properties__topbar {
   display: flex; align-items: center; gap: 4px;
   flex: 0 0 auto; min-width: 0;

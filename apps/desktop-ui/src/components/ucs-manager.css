@@ -1,5 +1,7 @@
-/* UCS Manager modal: named UCS list + actions on the left, active/selected
-   plane basis on the right. Portalled to body; chrome tokens keep both themes. */
+/* AutoCAD UCS dialog: official three-tab layout over the shared chrome tokens.
+   Portalled to body; Named UCSs is live, Orthographic UCSs and Settings are
+   disabled placeholders. The read-only UCS Details dialog and the shared
+   ContextMenu layer sit above this dialog. */
 .ucs-manager__backdrop {
   position: fixed;
   inset: 0;
@@ -51,11 +53,42 @@
 .ucs-manager__body {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 7px;
   min-height: 0;
-  padding: 10px 12px;
+  padding: 9px 12px 8px;
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+.ucs-manager__tabs {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: flex-end;
+  gap: 2px;
+  border-bottom: 1px solid var(--line);
+}
+.ucs-manager__tab {
+  height: 26px;
+  padding: 0 12px;
+  background: transparent;
+  color: var(--text-muted);
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: 4px 4px 0 0;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  cursor: pointer;
+}
+.ucs-manager__tab:hover { color: var(--text); }
+.ucs-manager__tab.is-selected {
+  background: var(--chrome);
+  color: var(--text);
+  border-color: var(--line);
+  margin-bottom: -1px;
+  padding-bottom: 1px;
+}
+.ucs-manager__tab:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 1px var(--focus);
 }
 .ucs-manager__hint {
   margin: 0;
@@ -64,42 +97,60 @@
   font-size: 10.5px;
   line-height: 1.45;
 }
+.ucs-manager__panels { min-height: 0; }
+.ucs-manager__panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+.ucs-manager__panel[hidden] { display: none; }
+.ucs-manager__current-line {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 11.5px;
+  font-weight: 600;
+}
 .ucs-manager__layout {
   display: grid;
-  grid-template-columns: 242px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
   gap: 10px;
   min-height: 0;
 }
 .ucs-manager__left,
 .ucs-manager__right { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
-.ucs-manager__section {
-  margin: 0;
+.ucs-manager__list-head {
+  padding: 4px 7px;
+  background: var(--chrome-3);
+  border: 1px solid var(--line);
+  border-radius: 3px 3px 0 0;
   color: var(--text-dim);
+  font-family: var(--font-ui);
   font-size: 10.5px;
   font-weight: 600;
-  letter-spacing: .3px;
-  text-transform: uppercase;
 }
 .ucs-manager__list {
   display: flex;
   flex-direction: column;
-  margin: 0;
+  margin: -3px 0 0;
   padding: 0;
   list-style: none;
   border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: 0 0 var(--radius) var(--radius);
   background: var(--chrome);
   overflow: hidden;
   max-height: 190px;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .ucs-manager__row {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   width: 100%;
-  min-height: 27px;
-  padding: 2px 8px 2px 9px;
+  min-height: 26px;
+  padding: 2px 8px 2px 4px;
   background: transparent;
   border: 0;
   border-bottom: 1px solid var(--line-soft);
@@ -112,7 +163,17 @@
 .ucs-manager__list li:last-child .ucs-manager__row { border-bottom: 0; }
 .ucs-manager__row:hover { background: var(--hover); }
 .ucs-manager__row.is-selected { background: var(--field); color: var(--text); font-weight: 600; }
+.ucs-manager__row.is-current:not(.is-selected) { background: var(--chrome-3); }
 .ucs-manager__row:focus-visible { outline-offset: -2px; }
+.ucs-manager__row:disabled { cursor: default; opacity: .7; }
+.ucs-manager__row-marker {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 12px;
+  color: var(--accent);
+}
 .ucs-manager__row-name {
   flex: 1 1 auto;
   min-width: 0;
@@ -130,7 +191,15 @@
   font-size: 10px;
   font-weight: 400;
 }
-.ucs-manager__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.ucs-manager__empty {
+  margin: 0;
+  color: var(--text-muted);
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  line-height: 1.4;
+}
+.ucs-manager__side { display: flex; flex-direction: column; gap: 4px; align-items: stretch; }
+.ucs-manager__side > .ui-button { justify-content: center; width: 100%; }
 .ucs-manager__confirm {
   display: flex;
   flex-wrap: wrap;
@@ -208,7 +277,7 @@
 }
 .ucs-manager__vectors {
   display: grid;
-  grid-template-columns: 64px minmax(0, 1fr);
+  grid-template-columns: 50px minmax(0, 1fr);
   gap: 3px 8px;
   margin: 0;
   color: var(--text-muted);
@@ -225,6 +294,105 @@
   font-family: var(--font-mono);
   font-size: 10.5px;
   color: var(--text);
+}
+.ucs-manager__instant-note {
+  margin: 0;
+  color: var(--text-muted);
+  font-family: var(--font-ui);
+  font-size: 10px;
+  line-height: 1.4;
+}
+.ucs-manager__ortho {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--chrome);
+  border: 1px solid var(--line);
+  font-family: var(--font-ui);
+  font-size: 11px;
+}
+.ucs-manager__ortho th {
+  padding: 4px 7px;
+  background: var(--chrome-3);
+  border-bottom: 1px solid var(--line);
+  color: var(--text-dim);
+  font-weight: 600;
+  text-align: left;
+}
+.ucs-manager__ortho th:last-child { width: 92px; }
+.ucs-manager__ortho-row {
+  color: var(--text-muted);
+  cursor: default;
+  outline: none;
+}
+.ucs-manager__ortho-row td {
+  padding: 3px 7px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.ucs-manager__ortho-row:last-child td { border-bottom: 0; }
+.ucs-manager__ortho-row:focus-visible { box-shadow: inset 0 0 0 1px var(--focus); }
+.ucs-manager__ortho-depth {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  text-align: right;
+}
+.ucs-manager__field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  color: var(--text-dim);
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+}
+.ucs-manager__field select {
+  min-height: 24px;
+  padding: 2px 6px;
+  background: var(--field);
+  color: var(--text);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  font-family: var(--font-ui);
+  font-size: 11px;
+}
+.ucs-manager__field select:disabled { color: var(--text-muted); opacity: .8; }
+.ucs-manager__group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 10px 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--chrome);
+}
+.ucs-manager__group-title {
+  margin: 0 0 2px;
+  color: var(--text-dim);
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+.ucs-manager__setting {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  cursor: default;
+}
+.ucs-manager__setting input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+.ucs-manager__setting input:disabled { opacity: .8; }
+.ucs-manager__pending-note {
+  margin: 0;
+  padding: 5px 7px;
+  border-left: 2px solid var(--line-soft);
+  background: var(--chrome-3);
+  color: var(--text-muted);
+  font-family: var(--font-ui);
+  font-size: 10px;
+  line-height: 1.4;
 }
 .ucs-manager__notice {
   margin: 0;
@@ -257,6 +425,113 @@
   background: var(--chrome-3);
   border-top: 1px solid var(--line);
 }
+.ucs-manager__spacer { flex: 1 1 auto; }
+.ucs-manager__menu-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 62;
+  pointer-events: none;
+}
+.ucs-manager__menu-layer .context-menu { pointer-events: auto; }
+
+/* Read-only UCS Details dialog (modal over the UCS dialog). */
+.ucs-details__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 64;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(var(--shadow-rgb), .36);
+}
+.ucs-details {
+  display: flex;
+  flex-direction: column;
+  width: min(380px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  min-height: 0;
+  background: var(--chrome-2);
+  border: 1px solid var(--line-soft);
+  border-radius: 6px;
+  box-shadow: 0 18px 46px -12px rgba(var(--shadow-rgb), .58);
+  overflow: hidden;
+}
+.ucs-details__head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 30px;
+  padding: 0 6px 0 10px;
+  background: var(--chrome-3);
+  border-bottom: 1px solid var(--line);
+}
+.ucs-details__head h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ucs-details__body {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-height: 0;
+  padding: 10px 12px;
+  overflow-y: auto;
+}
+.ucs-details__fields {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  gap: 5px 8px;
+  margin: 0;
+  font-family: var(--font-ui);
+  font-size: 11px;
+}
+.ucs-details__fields dt { color: var(--text-dim); }
+.ucs-details__fields dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+}
+.ucs-details__fields dd:first-of-type {
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 600;
+}
+.ucs-details__note {
+  margin: 0;
+  color: var(--text-muted);
+  font-family: var(--font-ui);
+  font-size: 10px;
+  line-height: 1.4;
+}
+.ucs-details__footer {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  padding: 7px 10px;
+  background: var(--chrome-3);
+  border-top: 1px solid var(--line);
+}
+.ucs-details__spacer { flex: 1 1 auto; }
+
 @media (max-width: 620px) {
   .ucs-manager__layout { grid-template-columns: minmax(0, 1fr); }
 }

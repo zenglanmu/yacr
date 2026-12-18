@@ -34,7 +34,7 @@
 // as an in-place cell editor rather than a stack of wells.
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Icon } from '../icons.tsx';
-import { IconButton } from './primitives.tsx';
+import { Button, IconButton } from './primitives.tsx';
 import { SelectionTextEditor } from './SelectionTextEditor.tsx';
 import { ColorField } from './ColorChooser.tsx';
 import { sharedLayersStore } from '../layers/shared-store.ts';
@@ -333,6 +333,14 @@ export function PropertiesPalette({ variant = 'window', onClose }: PropertiesPal
     writeScaleDraft(null);
   }
 
+  // Close the palette from whichever placement is mounted: the compact Quick
+  // Properties float has its own close callback, while the other placements
+  // dispatch the shared PROPERTIESCLOSE command.
+  function closePalette() {
+    if (quick && onClose) { onClose(); return; }
+    shell.runCommand('PROPERTIESCLOSE');
+  }
+
   return (
     <section
       className={['palette', 'properties', floating ? 'properties--floating' : '', quick ? 'properties--quick' : ''].filter(Boolean).join(' ')}
@@ -341,84 +349,137 @@ export function PropertiesPalette({ variant = 'window', onClose }: PropertiesPal
       aria-modal={floating ? true : undefined}
     >
       <header className="palette__head">
-        <h2><Icon name="properties" size={15} />{quick ? t('quick_properties.title') : t('properties.panel')}</h2>
-        <span className="properties__head-actions">
-          {quick ? (
-            <IconButton
-              icon="properties"
-              size="xs"
-              label={t('quick_properties.open_full')}
-              title={t('quick_properties.open_full')}
-              onClick={() => { onClose?.(); shell.runCommand('PROPERTIES'); }}
-            />
-          ) : null}
-          <IconButton
-            icon="close"
-            size="xs"
-            label={t('properties.close')}
-            onClick={() => {
-              if (quick && onClose) { onClose(); return; }
-              shell.runCommand('PROPERTIESCLOSE');
-            }}
-          />
-        </span>
-      </header>
-      {/* Official 2024 topbar, left to right: Object Type (read-only combobox
-          display), Toggle Value of PICKADD Sysvar, Select Objects, Quick Select.
-          The Object Type field shows the host's own context label and opens no
-          dropdown — no options, no chevron. PICKADD and Select Objects are
-          disabled pending buttons: the host models neither the PICKADD system
-          variable nor a palette selection mode, so they carry a title/description
-          instead of a click handler. Quick Select is the single real trigger. */}
-      <div className="properties__topbar">
-        <output
-          className={[
-            'properties__context',
-            view.kind === 'empty' ? 'is-empty' : '',
-            view.kind === 'multi' ? 'is-multi' : '',
-          ].filter(Boolean).join(' ')}
-          role="combobox"
-          aria-readonly="true"
-          aria-label={t('properties.topbar.object_type')}
-          aria-live="polite"
-          title={t('properties.topbar.object_type')}
-        >
-          <Icon name="select" size={12} className="properties__context-icon" />
-          <span className="properties__context-label">{contextLabel}</span>
-        </output>
-        {!quick ? (
+        {quick ? (
           <>
-            <span className="properties__topbar-actions">
-              <IconButton
-                icon="copy"
+            {/* Official 2024 Quick Properties header: a dotted drag grip (the
+                header itself stays FloatingWindow's dragHandle), the selected
+                object type as a read-only combobox display, then Customize
+                (CUI), Open Properties (this build's extension) and Close. No
+                "Quick Properties" title row: the section's aria-label and the
+                floating window name carry the accessible name instead. */}
+            <span className="properties__quick-grip" aria-hidden="true" />
+            <output
+              className={[
+                'properties__context',
+                view.kind === 'empty' ? 'is-empty' : '',
+                view.kind === 'multi' ? 'is-multi' : '',
+              ].filter(Boolean).join(' ')}
+              role="combobox"
+              aria-readonly="true"
+              aria-label={t('properties.topbar.object_type')}
+              aria-live="polite"
+              title={t('properties.topbar.object_type')}
+            >
+              <Icon name="select" size={12} className="properties__context-icon" />
+              <span className="properties__context-label">{contextLabel}</span>
+            </output>
+            <span className="properties__head-actions">
+              {/* CUI Customize is pending: the host models no CUI object/property
+                  customisation list, so the button stays disabled and says so
+                  through its title and described-by note. */}
+              <Button
+                className="properties__cui"
+                variant="ghost"
                 size="xs"
-                label={t('properties.topbar.pickadd')}
-                title={t('properties.topbar.pickadd_pending')}
+                icon="launcher"
+                iconSize={12}
                 disabled
-                aria-describedby="properties-topbar-pending"
+                data-pending="true"
+                aria-label={t('quick_properties.customize')}
+                aria-describedby="quick-properties-customize-pending"
+                title={t('quick_properties.customize_pending')}
+              >
+                {t('quick_properties.customize_short')}
+              </Button>
+              <IconButton
+                icon="properties"
+                size="xs"
+                label={t('quick_properties.open_full')}
+                title={t('quick_properties.open_full')}
+                onClick={() => { onClose?.(); shell.runCommand('PROPERTIES'); }}
               />
               <IconButton
-                icon="selectAll"
+                icon="close"
                 size="xs"
-                label={t('properties.topbar.select_objects')}
-                title={t('properties.topbar.select_objects_pending')}
-                disabled
-                aria-describedby="properties-topbar-pending"
-              />
-              <IconButton
-                icon="filter"
-                size="xs"
-                label={t('draw.kind.qselect')}
-                title={t('properties.topbar.quick_select_tip')}
-                onClick={openQuickSelect}
+                label={t('properties.close')}
+                onClick={closePalette}
               />
             </span>
-            <p id="properties-topbar-pending" className="sr-only">
-              {t('properties.topbar.pending_note')}
+            <p id="quick-properties-customize-pending" className="sr-only">
+              {t('quick_properties.customize_pending')}
             </p>
           </>
-        ) : null}
-      </div>
+        ) : (
+          <>
+            <h2><Icon name="properties" size={15} />{t('properties.panel')}</h2>
+            <span className="properties__head-actions">
+              <IconButton
+                icon="close"
+                size="xs"
+                label={t('properties.close')}
+                onClick={closePalette}
+              />
+            </span>
+          </>
+        )}
+      </header>
+      {/* The compact Quick Properties header already shows Object Type at the
+          official position, so the full topbar belongs to the full Properties
+          palette only. Official 2024 order, left to right: Object Type
+          (read-only combobox display), Toggle Value of PICKADD Sysvar, Select
+          Objects, Quick Select. The Object Type field shows the host's own
+          context label and opens no dropdown — no options, no chevron. PICKADD
+          and Select Objects are disabled pending buttons: the host models
+          neither the PICKADD system variable nor a palette selection mode, so
+          they carry a title/description instead of a click handler. Quick
+          Select is the single real trigger. */}
+      {!quick ? (
+        <div className="properties__topbar">
+          <output
+            className={[
+              'properties__context',
+              view.kind === 'empty' ? 'is-empty' : '',
+              view.kind === 'multi' ? 'is-multi' : '',
+            ].filter(Boolean).join(' ')}
+            role="combobox"
+            aria-readonly="true"
+            aria-label={t('properties.topbar.object_type')}
+            aria-live="polite"
+            title={t('properties.topbar.object_type')}
+          >
+            <Icon name="select" size={12} className="properties__context-icon" />
+            <span className="properties__context-label">{contextLabel}</span>
+          </output>
+          <span className="properties__topbar-actions">
+            <IconButton
+              icon="copy"
+              size="xs"
+              label={t('properties.topbar.pickadd')}
+              title={t('properties.topbar.pickadd_pending')}
+              disabled
+              aria-describedby="properties-topbar-pending"
+            />
+            <IconButton
+              icon="selectAll"
+              size="xs"
+              label={t('properties.topbar.select_objects')}
+              title={t('properties.topbar.select_objects_pending')}
+              disabled
+              aria-describedby="properties-topbar-pending"
+            />
+            <IconButton
+              icon="filter"
+              size="xs"
+              label={t('draw.kind.qselect')}
+              title={t('properties.topbar.quick_select_tip')}
+              onClick={openQuickSelect}
+            />
+          </span>
+          <p id="properties-topbar-pending" className="sr-only">
+            {t('properties.topbar.pending_note')}
+          </p>
+        </div>
+      ) : null}
       <div className="palette__body properties__body">
         {view.kind === 'empty' && !quick && currentProps ? (
           <>

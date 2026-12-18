@@ -1,6 +1,7 @@
 // System Variables dialog model + bare SYSVDLG selector + modelled status.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { HOST_NAMES, readCatalog, readModule } from './helpers.ts';
 import { parseCadStatus } from '../src/cad/cad-status.ts';
 import { systemVariablesOf } from '../src/cad/cad-status-shape.ts';
@@ -12,6 +13,10 @@ import {
   filterSystemVariables,
   isSystemVariableMonitorDialogCommand,
   isSystemVariablesDialogCommand,
+  SYSTEM_VARIABLE_METADATA,
+  systemVariableMetadata,
+  systemVariableReferenceSavedInKey,
+  systemVariableSavedInKey,
   systemVariableRows,
   systemVariableSetCommand,
   systemVariableValueErrorKey,
@@ -58,6 +63,155 @@ test('bare SYSVARMONITOR opens the monitor surface over watched rows', () => {
   assert.deepEqual(localSelectorFor(' sysvarmonitor ', 'mobile'), { kind: 'systemVariableMonitor' });
   assert.equal(localSelectorFor('SYSVARMONITOR ADD PDMODE', 'desktop'), null);
   assert.deepEqual(watchedSystemVariableRows([live, absent]), [live]);
+});
+
+test('the metadata table mirrors the host 25-variable set in report order', async () => {
+  assert.equal(SYSTEM_VARIABLE_METADATA.length, 25);
+  const rust = await readFile(
+    new URL('../../../crates/cad-app/src/app_extended_sysvar.rs', import.meta.url),
+    'utf8',
+  );
+  const block = rust.match(
+    /pub const MODELLED_SYSTEM_VARIABLES: \[&str; 25\] = \[([\s\S]*?)\];/,
+  );
+  assert.ok(block, 'host modelled variable table exists');
+  const hostNames = [...block[1].matchAll(/"([A-Z0-9]+)"/g)].map(match => match[1]);
+  assert.equal(hostNames.length, 25);
+  assert.deepEqual(SYSTEM_VARIABLE_METADATA.map(metadata => metadata.name), hostNames);
+  assert.equal(new Set(hostNames).size, 25);
+});
+
+test('metadata separates host storage from the AutoCAD 2024 reference column', () => {
+  const drawing = SYSTEM_VARIABLE_METADATA
+    .filter(metadata => metadata.savedIn === 'drawing')
+    .map(metadata => metadata.name);
+  assert.deepEqual(drawing, ['PDMODE', 'PDSIZE', 'LTSCALE', 'INSBASE', 'LIMMIN', 'LIMMAX']);
+  assert.equal(
+    SYSTEM_VARIABLE_METADATA.filter(metadata => metadata.savedIn === 'session').length,
+    19,
+  );
+  for (const metadata of SYSTEM_VARIABLE_METADATA) {
+    assert.ok(metadata.initial === null || metadata.initial.trim().length > 0, metadata.name);
+    assert.ok(metadata.descriptionKey.startsWith('system_variables.desc.'), metadata.name);
+    assert.equal(typeof en[metadata.descriptionKey], 'string', metadata.name);
+    assert.equal(typeof zh[metadata.descriptionKey], 'string', metadata.name);
+    assert.match(zh[metadata.descriptionKey], /[\u3400-\u9fff]/, metadata.name);
+    assert.equal(
+      /[\u3400-\u9fff]/.test(en[metadata.descriptionKey]),
+      false,
+      `${metadata.name} English description has no CJK`,
+    );
+  }
+  assert.equal(systemVariableMetadata('pdmode')?.initial, '0');
+  assert.equal(systemVariableMetadata(' PDSIZE ')?.initial, '0.0000');
+  assert.equal(systemVariableMetadata('LTSCALE')?.initial, '1.0000');
+  assert.equal(systemVariableMetadata('OSMODE')?.initial, '4133');
+  assert.equal(systemVariableMetadata('OSMODE')?.referenceSavedIn, 'registry');
+  assert.equal(systemVariableMetadata('QPMODE')?.initial, '-1');
+  assert.equal(systemVariableMetadata('QPLOCATION')?.initial, '0');
+  assert.match(systemVariableMetadata('TEXTSIZE')?.initial ?? '', /2\.5000/);
+  assert.match(systemVariableMetadata('LIMMAX')?.initial ?? '', /420\.0000/);
+  assert.equal(systemVariableMetadata('CETRANSPARENCY')?.initial, '-1 (ByLayer)');
+  assert.equal(systemVariableMetadata('GRID')?.referenceName, 'GRIDMODE');
+  assert.equal(systemVariableMetadata('SNAP')?.referenceName, 'SNAPMODE');
+  assert.equal(systemVariableMetadata('ORTHO')?.referenceName, 'ORTHOMODE');
+  assert.equal(systemVariableMetadata('ELEV')?.referenceName, 'ELEVATION');
+  assert.equal(systemVariableMetadata('EXPMODE')?.aliasOf, 'EXPLMODE');
+  assert.equal(systemVariableMetadata('EXPMODE')?.savedIn, 'session');
+  assert.equal(systemVariableMetadata('FSMODE')?.initial, 'OFF');
+  assert.equal(systemVariableMetadata('FSMODE')?.referenceSavedIn, null);
+  assert.equal(systemVariableMetadata('UNKNOWN'), null);
+  assert.equal(systemVariableMetadata(''), null);
+  assert.equal(systemVariableMetadata(null), null);
+  assert.equal(systemVariableSavedInKey('drawing'), 'system_variables.saved_in.drawing');
+  assert.equal(systemVariableSavedInKey('session'), 'system_variables.saved_in.session');
+  assert.equal(systemVariableReferenceSavedInKey('drawing'), 'system_variables.reference.drawing');
+  assert.equal(systemVariableReferenceSavedInKey('registry'), 'system_variables.reference.registry');
+  assert.equal(
+    systemVariableReferenceSavedInKey('not-saved'),
+    'system_variables.reference.not_saved',
+  );
+  for (const key of [
+    'system_variables.initial_value', 'system_variables.saved_in',
+    'system_variables.description', 'system_variables.reference_note',
+    'system_variables.saved_in_with_reference',
+    systemVariableSavedInKey('drawing'), systemVariableSavedInKey('session'),
+    systemVariableReferenceSavedInKey('drawing'), systemVariableReferenceSavedInKey('registry'),
+    systemVariableReferenceSavedInKey('not-saved'),
+  ]) {
+    assert.equal(typeof en[key], 'string', key);
+    assert.equal(typeof zh[key], 'string', key);
+    assert.ok(en[key].trim().length > 0, key);
+    assert.ok(zh[key].trim().length > 0, key);
+  }
+  assert.match(en['system_variables.reference_note'], /AutoCAD 2024/);
+});
+
+test('filterSystemVariables also matches description, saved-in and initial metadata', () => {
+  const rows = [
+    { name: 'PDMODE', value: '0', kind: 'integer', absent: null, watched: false },
+    { name: 'OSMODE', value: '4133', kind: 'integer', absent: null, watched: false },
+    { name: 'LTSCALE', value: '1', kind: 'real', absent: null, watched: false },
+  ];
+  const tr = key => en[key] ?? '';
+  const zhTr = key => zh[key] ?? '';
+  assert.deepEqual(filterSystemVariables(rows, 'object-snap', tr).map(row => row.name), ['OSMODE']);
+  assert.deepEqual(filterSystemVariables(rows, 'bitcode', tr).map(row => row.name), ['OSMODE']);
+  assert.deepEqual(
+    filterSystemVariables(rows, 'global linetype', tr).map(row => row.name),
+    ['LTSCALE'],
+  );
+  assert.deepEqual(filterSystemVariables(rows, '1.0000', tr).map(row => row.name), ['LTSCALE']);
+  assert.deepEqual(filterSystemVariables(rows, 'session', tr).map(row => row.name), ['OSMODE']);
+  assert.deepEqual(filterSystemVariables(rows, 'registry', tr).map(row => row.name), ['OSMODE']);
+  assert.deepEqual(filterSystemVariables(rows, '会话', zhTr).map(row => row.name), ['OSMODE']);
+  assert.deepEqual(filterSystemVariables(rows, '注册表', zhTr).map(row => row.name), ['OSMODE']);
+  assert.deepEqual(
+    filterSystemVariables(rows, '运行对象捕捉', zhTr).map(row => row.name),
+    ['OSMODE'],
+  );
+  assert.deepEqual(filterSystemVariables(rows, '4133').map(row => row.name), ['OSMODE']);
+  const unknown = { name: 'CUSTOMVAR', value: 'x', kind: 'string', absent: null, watched: false };
+  assert.deepEqual(
+    filterSystemVariables([...rows, unknown], 'custom', tr).map(row => row.name),
+    ['CUSTOMVAR'],
+  );
+});
+
+test('the dialog renders read-only metadata in order and keeps edit/watch paths', async () => {
+  const dialog = await readModule('components/SystemVariablesDialog.tsx');
+  const initial = dialog.indexOf("t('system_variables.initial_value')");
+  const saved = dialog.indexOf("t('system_variables.saved_in')");
+  const description = dialog.indexOf("t('system_variables.description')");
+  assert.ok(initial > 0, 'Initial Value label');
+  assert.ok(saved > initial, 'Saved In follows Initial Value');
+  assert.ok(description > saved, 'Description follows Saved In');
+  assert.ok(dialog.includes('data-sysvar-meta="initial"'));
+  assert.ok(dialog.includes('data-sysvar-meta="saved-in"'));
+  assert.ok(dialog.includes('data-sysvar-meta="description"'));
+  assert.ok(dialog.includes('systemVariableMetadata(selectedRow.name)'));
+  assert.ok(dialog.includes('systemVariableReferenceSavedInKey(metadata.referenceSavedIn)'));
+  assert.ok(dialog.includes('systemVariableSavedInKey(metadata.savedIn)'));
+  assert.ok(dialog.includes("metadata?.initial ?? '—'"));
+  assert.ok(dialog.includes("metadata === null ? '—' : t(metadata.descriptionKey)"));
+  assert.ok(dialog.includes("t('system_variables.reference_note')"));
+  assert.ok(dialog.includes('filterSystemVariables(candidates, query, t)'));
+  assert.equal(dialog.includes('id="sysvar-initial"'), false);
+  assert.equal(dialog.includes('id="sysvar-saved-in"'), false);
+  assert.equal(dialog.includes('id="sysvar-description"'), false);
+  assert.ok(dialog.includes('systemVariableSetCommand(selectedRow.name, draft)'));
+  assert.ok(dialog.includes('systemVariableWatchCommand(selectedRow.name, selectedRow.watched)'));
+  assert.ok(dialog.includes('await shell.submitCommand(line)'));
+  assert.ok(dialog.includes('systemVariableValueErrorKey(draft'));
+  assert.ok(dialog.includes('watchedSystemVariableRows(rows)'));
+  assert.ok(dialog.includes('systemVariableRows(shell.status)'));
+  assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(dialog), false, 'no hardcoded CJK');
+  const css = await readModule('components/system-variables.css');
+  for (const selector of [
+    '.sysvar__description', '.sysvar__description-text', '.sysvar__reference-note',
+  ]) {
+    assert.ok(css.includes(selector), selector);
+  }
 });
 
 test('the local SYSVDLG grammar admits reads, edits and case-preserving files', () => {

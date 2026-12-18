@@ -449,9 +449,12 @@ test('the column band labels real columns and sorts only the local view', async 
   // The sort is the pure `layer-sort.ts` helper applied after the search filter:
   // it never calls the store or the host, and the caret appears only when a
   // column is the active sort (`direction` is null for every other column).
-  assert.ok(paletteSource.includes('filterLayersByState(filteredRows, stateFilter)'), 'the state filter runs on the search result');
-  assert.ok(paletteSource.includes('invertLayerRows(state.layers, stateRows)'), 'the invert checkbox complements the filtered view without writing');
+  const viewFilterHook = await readModule('layers/use-layer-view-filters.ts');
+  assert.ok(paletteSource.includes('useLayerViewFilters(state.layers, filteredRows)'), 'the palette uses the shared view-filter hook');
   assert.ok(paletteSource.includes('sortLayers(viewRows, sort)'), 'the local view is sorted after search + filter + invert');
+  assert.ok(viewFilterHook.includes('filterLayersByState(searched, stateFilter)'), 'the state filter runs on the search result');
+  assert.ok(viewFilterHook.includes('invertLayerRows(layers, matchedRows)'), 'the invert checkbox complements the filtered view without writing');
+  assert.ok(viewFilterHook.includes('filterLayersByUserFilter(searched, activeUserFilter)'), 'the session user filter runs on the search result');
   assert.ok(paletteSource.includes('setSort(current => nextSort(current, key))'), 'a press steps the sort state');
   assert.ok(paletteSource.includes("{direction ? ("), 'the caret renders only for the active column');
   assert.ok(paletteSource.includes("direction === 'asc' ? '\\u25b2' : '\\u25bc'"),

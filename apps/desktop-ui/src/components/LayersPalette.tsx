@@ -80,8 +80,8 @@ import { LayerRowItem } from './LayerRowItem.tsx';
 import { LayerStatesDialog } from './LayerStatesDialog.tsx';
 import { LayerColumnResizer } from './LayerColumnResizer.tsx';
 import { LayerColumnCustomizeDialog } from './LayerColumnCustomizeDialog.tsx';
-import { filterLayersByState, invertLayerRows, layerFilterLabelKey } from '../layers/layer-filter.ts';
-import type { LayerFilterKey } from '../layers/layer-filter.ts';
+import { layerFilterLabelKey } from '../layers/layer-filter.ts';
+import { useLayerViewFilters } from '../layers/use-layer-view-filters.ts';
 import { LayersPaletteStatus } from './LayersPaletteStatus.tsx';
 import type { ComposingKeyEvent } from './key-events.ts';
 import { ContextMenu } from './ContextMenu.tsx';
@@ -157,8 +157,6 @@ export function LayersPalette() {
   // follows.
   const [detailsFor, setDetailsFor] = useState<string | null>(null);
   const [statesOpen, setStatesOpen] = useState(false);
-  const [stateFilter, setStateFilter] = useState<LayerFilterKey>('all');
-  const [invertFilter, setInvertFilter] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(true);
   // Local column visibility (AutoCAD's column-label shortcut menu); never a
   // drawing write, and the default all-visible state leaves the CSS grid intact.
@@ -203,13 +201,10 @@ export function LayersPalette() {
   const detailsTriggers = useRef(new Map<string, HTMLButtonElement>());
 
   const filteredRows = useMemo(() => filterLayers(state.layers, query), [state.layers, query]);
-  const stateRows = useMemo(() => filterLayersByState(filteredRows, stateFilter), [filteredRows, stateFilter]);
-  // The local view is the matched rows, or their complement against the host's
-  // full list when AutoCAD's "Invert filter" checkbox is on.
-  const viewRows = useMemo(
-    () => (invertFilter ? invertLayerRows(state.layers, stateRows) : stateRows),
-    [state.layers, stateRows, invertFilter],
-  );
+  // The state filter and a session user filter are one exclusive choice, and
+  // Invert complements whichever one is active against the host's full list.
+  const viewFilters = useLayerViewFilters(state.layers, filteredRows);
+  const viewRows = viewFilters.viewRows;
   const rows = useMemo(() => sortLayers(viewRows, sort), [viewRows, sort]);
   // Multi-selection over the rows the list currently shows (Ctrl/Shift presses
   // and the official Select All family). Local view state only; pruned when the
@@ -648,7 +643,7 @@ export function LayersPalette() {
       delete: openDelete,
       toggleFilters: () => setFiltersOpen(open => !open),
       openFilters: focusFilterList,
-      toggleInvertFilter: () => setInvertFilter(value => !value),
+      toggleInvertFilter: () => viewFilters.setInvertFilter(value => !value),
       selectAll: rowSelection.selectAllRows,
       clearAll: rowSelection.clearSelection,
       selectAllButCurrent: rowSelection.selectAllButCurrentRows,
@@ -665,13 +660,13 @@ export function LayersPalette() {
       ? layerContextMenu(menuLayer, {
         busy: controlsBusy,
         filtersOpen,
-        invertFilter,
+        invertFilter: viewFilters.invertFilter,
         selected: rowSelection.selected,
         rows,
         canCreate,
       })
       : null),
-    [menuLayer, controlsBusy, filtersOpen, invertFilter, rowSelection.selected, rows, canCreate],
+    [menuLayer, controlsBusy, filtersOpen, viewFilters.invertFilter, rowSelection.selected, rows, canCreate],
   );
   const columnMenuModel = useMemo(
     () => layerColumnMenu(columnVisibility, { order: columnOrder, current: currentColumn, frozenThrough }),
@@ -765,6 +760,8 @@ export function LayersPalette() {
   };
 
   const message = layersPaletteMessage(t, draftError, state.error);
+  const filterLabel = viewFilters.activeUserFilter?.name
+    ?? t(layerFilterLabelKey(viewFilters.stateFilter));
 
   return (
     <>
@@ -802,10 +799,12 @@ export function LayersPalette() {
       <div className="layers__split">
       {filtersOpen ? (
         <LayersFilterPane
-          filter={stateFilter}
-          onFilter={setStateFilter}
-          invert={invertFilter}
-          onInvert={setInvertFilter}
+          filter={viewFilters.stateFilter}
+          onFilter={viewFilters.selectStateFilter}
+          invert={viewFilters.invertFilter}
+          onInvert={viewFilters.setInvertFilter}
+          userFilterId={viewFilters.userFilterId}
+          onUserFilter={viewFilters.selectUserFilter}
         />
       ) : null}
       <div
@@ -928,7 +927,7 @@ export function LayersPalette() {
       </div>
       <footer className="layers__statusline" data-testid="layers-statusline">
         {t('layers.status_line', {
-          filter: t(layerFilterLabelKey(stateFilter)),
+          filter: filterLabel,
           shown: rows.length,
           total: state.layers.length,
         })}

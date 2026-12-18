@@ -10,6 +10,264 @@ import type { CadStatus, CadSystemVariableStatus } from './cad-status.ts';
 
 export const SYSVAR_CONTROL = /[\u0000-\u001f\u007f]/;
 
+/** Where this build actually stores a modelled system variable. */
+export type SystemVariableSavedIn = 'drawing' | 'session';
+
+/** AutoCAD 2024's `Saved in` reference column. */
+export type SystemVariableReferenceSavedIn = 'drawing' | 'registry' | 'not-saved';
+
+/**
+ * Read-only reference metadata for one modelled variable.
+ *
+ * This is authoring metadata only: it never feeds host validation or a write.
+ * `savedIn` is where *this build* stores the live value; `referenceSavedIn`
+ * and `initial` are the AutoCAD 2024 manual reference column (null when the
+ * manual value could not be confirmed in this build, never a fabricated one).
+ */
+export interface SystemVariableMetadata {
+  readonly name: string;
+  readonly initial: string | null;
+  readonly savedIn: SystemVariableSavedIn;
+  readonly referenceSavedIn: SystemVariableReferenceSavedIn | null;
+  /** AutoCAD 2024 variable name when it differs from this build's modelled token. */
+  readonly referenceName?: string;
+  /** Host alias target when this row is an alias of another modelled variable. */
+  readonly aliasOf?: string;
+  readonly descriptionKey: string;
+}
+
+/**
+ * Reference metadata for the closed 25-variable modelled set, in the host's
+ * `MODELLED_SYSTEM_VARIABLES` report order (`crates/cad-app/src/app_extended_sysvar.rs`).
+ * Uncertain manual values are never invented: the two null-capable fields stay
+ * null and the UI shows an em dash.
+ */
+export const SYSTEM_VARIABLE_METADATA: readonly SystemVariableMetadata[] = [
+  {
+    name: 'PDMODE',
+    initial: '0',
+    savedIn: 'drawing',
+    referenceSavedIn: 'drawing',
+    descriptionKey: 'system_variables.desc.pdmode',
+  },
+  {
+    name: 'PDSIZE',
+    initial: '0.0000',
+    savedIn: 'drawing',
+    referenceSavedIn: 'drawing',
+    descriptionKey: 'system_variables.desc.pdsize',
+  },
+  {
+    name: 'SNAPUNIT',
+    initial: '0.5000,0.5000 (imperial) or 10.0000,10.0000 (metric)',
+    savedIn: 'session',
+    referenceSavedIn: 'drawing',
+    descriptionKey: 'system_variables.desc.snapunit',
+  },
+  {
+    name: 'LTSCALE',
+    initial: '1.0000',
+    savedIn: 'drawing',
+    referenceSavedIn: 'drawing',
+    descriptionKey: 'system_variables.desc.ltscale',
+  },
+  {
+    name: 'GRID',
+    initial: '1 (GRIDMODE reference)',
+    savedIn: 'session',
+    referenceSavedIn: 'drawing',
+    referenceName: 'GRIDMODE',
+    descriptionKey: 'system_variables.desc.grid',
+  },
+  {
+    name: 'SNAP',
+    initial: '0 (SNAPMODE reference)',
+    savedIn: 'session',
+    referenceSavedIn: 'drawing',
+    referenceName: 'SNAPMODE',
+    descriptionKey: 'system_variables.desc.snap',
+  },
+  {
+    name: 'ORTHO',
+    initial: '0 (ORTHOMODE reference)',
+    savedIn: 'session',
+    referenceSavedIn: 'drawing',
+    referenceName: 'ORTHOMODE',
+    descriptionKey: 'system_variables.desc.ortho',
+  },
+  {
+    name: 'TEXTSIZE',
+    initial: '0.2000 (imperial) or 2.5000 (metric)',
+    savedIn: 'session',
+    referenceSavedIn: 'drawing',
+    descriptionKey: 'system_variables.desc.textsize',
+  },
+  {
+    name: 'WIPEOUTFRAME',
+    initial: '1',
+    savedIn: 'session',
+    referenceSavedIn: 'drawing',
+    descriptionKey: 'system_variables.desc.wipeoutframe',
+  },
+  {
+    name: 'CVPORT',
+    initial: '2',
+    savedIn: 'session',
+    referenceSavedIn: 'drawing',
+    descriptionKey: 'system_variables.desc.cvport',
+  },
+  {
+    name: 'INSBASE',
+    initial: '0.0000,0.0000,0.0000',
+    savedIn: 'drawing',
+    referenceSavedIn: 'drawing',
+    descriptionKey: 'system_variables.desc.insbase',
+  },
+  {
+    name: 'LIMMIN',
+    initial: '0.0000,0.0000',
+    savedIn: 'drawing',
+    referenceSavedIn: 'drawing',
+    descriptionKey: 'system_variables.desc.limmin',
+  },
+  {
+    name: 'LIMMAX',
+    initial: '12.0000,9.0000 (imperial) or 420.0000,297.0000 (metric)',
+    savedIn: 'drawing',
+    referenceSavedIn: 'drawing',
+    descriptionKey: 'system_variables.desc.limmax',
+  },
+  {
+    name: 'ELEV',
+    initial: '0.0000 (ELEVATION reference)',
+    savedIn: 'session',
+    referenceSavedIn: 'drawing',
+    referenceName: 'ELEVATION',
+    descriptionKey: 'system_variables.desc.elev',
+  },
+  {
+    name: 'FSMODE',
+    initial: 'OFF',
+    savedIn: 'session',
+    referenceSavedIn: null,
+    descriptionKey: 'system_variables.desc.fsmode',
+  },
+  {
+    name: 'EXPLMODE',
+    initial: '1',
+    savedIn: 'session',
+    referenceSavedIn: 'not-saved',
+    descriptionKey: 'system_variables.desc.explmode',
+  },
+  {
+    name: 'EXPMODE',
+    initial: '1 (EXPLMODE reference)',
+    savedIn: 'session',
+    referenceSavedIn: null,
+    referenceName: 'EXPLMODE',
+    aliasOf: 'EXPLMODE',
+    descriptionKey: 'system_variables.desc.expmode',
+  },
+  {
+    name: 'CECOLOR',
+    initial: 'BYLAYER',
+    savedIn: 'session',
+    referenceSavedIn: 'drawing',
+    descriptionKey: 'system_variables.desc.cecolor',
+  },
+  {
+    name: 'CELTYPE',
+    initial: 'BYLAYER',
+    savedIn: 'session',
+    referenceSavedIn: 'drawing',
+    descriptionKey: 'system_variables.desc.celtype',
+  },
+  {
+    name: 'CELWEIGHT',
+    initial: '-1',
+    savedIn: 'session',
+    referenceSavedIn: 'drawing',
+    descriptionKey: 'system_variables.desc.celweight',
+  },
+  {
+    name: 'CETRANSPARENCY',
+    initial: '-1 (ByLayer)',
+    savedIn: 'session',
+    referenceSavedIn: 'drawing',
+    descriptionKey: 'system_variables.desc.cetransparency',
+  },
+  {
+    name: 'TEXTSTYLE',
+    initial: 'Standard',
+    savedIn: 'session',
+    referenceSavedIn: 'drawing',
+    descriptionKey: 'system_variables.desc.textstyle',
+  },
+  {
+    name: 'OSMODE',
+    initial: '4133',
+    savedIn: 'session',
+    referenceSavedIn: 'registry',
+    descriptionKey: 'system_variables.desc.osmode',
+  },
+  {
+    name: 'QPMODE',
+    initial: '-1',
+    savedIn: 'session',
+    referenceSavedIn: 'registry',
+    descriptionKey: 'system_variables.desc.qpmode',
+  },
+  {
+    name: 'QPLOCATION',
+    initial: '0',
+    savedIn: 'session',
+    referenceSavedIn: 'registry',
+    descriptionKey: 'system_variables.desc.qplocation',
+  },
+];
+
+/** Case-insensitive metadata lookup; `null` for a variable outside the table. */
+export function systemVariableMetadata(name: unknown): SystemVariableMetadata | null {
+  const key = String(name ?? '').trim().toUpperCase();
+  if (key.length === 0) return null;
+  return SYSTEM_VARIABLE_METADATA.find(metadata => metadata.name === key) ?? null;
+}
+
+/** i18n key of this build's `Saved In` label for the host storage class. */
+export function systemVariableSavedInKey(savedIn: SystemVariableSavedIn): string {
+  return `system_variables.saved_in.${savedIn}`;
+}
+
+/** i18n key of the AutoCAD 2024 reference `Saved In` label. */
+export function systemVariableReferenceSavedInKey(
+  savedIn: SystemVariableReferenceSavedIn,
+): string {
+  return `system_variables.reference.${savedIn.replace('-', '_')}`;
+}
+
+/** Text resolver for the localized metadata strings (the i18n `t` function). */
+export type SystemVariableTextResolver = (key: string) => string;
+
+function metadataSearchText(name: unknown, translate?: SystemVariableTextResolver): string[] {
+  const metadata = systemVariableMetadata(name);
+  if (metadata === null) return [];
+  const parts: string[] = [
+    metadata.initial ?? '',
+    metadata.savedIn,
+    metadata.aliasOf ?? '',
+    metadata.referenceName ?? '',
+  ];
+  if (metadata.referenceSavedIn !== null) parts.push(metadata.referenceSavedIn);
+  if (translate !== undefined) {
+    parts.push(translate(metadata.descriptionKey));
+    parts.push(translate(systemVariableSavedInKey(metadata.savedIn)));
+    if (metadata.referenceSavedIn !== null) {
+      parts.push(translate(systemVariableReferenceSavedInKey(metadata.referenceSavedIn)));
+    }
+  }
+  return parts;
+}
+
 /** Whether typed text is the bare `SYSVDLG` dialog selector. */
 export function isSystemVariablesDialogCommand(text: unknown): boolean {
   return String(text ?? '').trim().toUpperCase() === 'SYSVDLG';
@@ -34,15 +292,21 @@ export function watchedSystemVariableRows(
   return rows.filter(row => row.watched);
 }
 
-/** Case-insensitive local filter over name, kind, value and absent reason. */
+/**
+ * Case-insensitive local filter over name, kind, value, absent reason and the
+ * reference metadata (initial value, saved-in class, alias/reference name and,
+ * when a resolver is supplied, the localized description and labels).
+ */
 export function filterSystemVariables(
   rows: readonly CadSystemVariableStatus[],
   query: unknown,
+  translate?: SystemVariableTextResolver,
 ): readonly CadSystemVariableStatus[] {
   const needle = String(query ?? '').trim().toLowerCase();
   if (needle.length === 0) return rows;
   return rows.filter(row => [
     row.name, row.kind ?? '', row.value ?? '', row.absent ?? '',
+    ...metadataSearchText(row.name, translate),
   ].some(text => text.toLowerCase().includes(needle)));
 }
 

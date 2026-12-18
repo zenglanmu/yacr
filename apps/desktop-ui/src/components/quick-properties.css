@@ -30,6 +30,37 @@
   border-bottom: 1px solid var(--line);
 }
 .quick-properties-window .palette__head button { cursor: pointer; }
+.quick-properties-window .palette__head button:disabled { cursor: not-allowed; }
+/* Official 2024 Quick Properties header: a dotted drag grip, the read-only
+   Object Type display, then Customize (CUI, pending), Open Properties (this
+   build's extension) and Close. The header stays the floating window's drag
+   handle (`.palette__head`); there is no title text row. */
+.properties--quick .palette__head {
+  gap: 4px;
+  padding: 0 4px;
+}
+.properties--quick .properties__quick-grip {
+  flex: none;
+  width: 5px;
+  height: 16px;
+  background-image: radial-gradient(circle, var(--text-muted) 1px, transparent 1.1px);
+  background-size: 3px 4px;
+  background-repeat: repeat;
+  opacity: .7;
+  pointer-events: none;
+}
+.properties--quick .properties__cui {
+  height: 18px;
+  padding: 0 4px;
+  gap: 3px;
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  letter-spacing: .4px;
+}
+.properties--quick .properties__cui:disabled {
+  color: var(--text-muted);
+  opacity: .7;
+}
 .quick-properties-window.is-dragging,
 .quick-properties-window.is-dragging .palette__head {
   cursor: grabbing;

@@ -6,10 +6,24 @@
 // module only owns the keep-set, the local validation the comma-separated
 // grammar requires, and the exact command lines.
 import type { LayerRow } from './layers-wire.ts';
-import type { ContextMenuModel, ContextMenuItem } from '../commands/context-menu.ts';
+import type { ContextMenuModel, ContextMenuItem, ContextMenuSection } from '../commands/context-menu.ts';
+import {
+  normalizeLayerWalkFilterName,
+  normalizeLayerWalkFilterPattern,
+  layerWalkFilterNamed,
+  layerWalkFilterPatternValid,
+} from './layer-walk-filter.ts';
+import type { LayerWalkSavedFilter } from './layer-walk-filter.ts';
+import { layerStateCommand } from './layer-states.ts';
 
 /** The one command that clears every temporary visibility override. */
 export const LAYER_WALK_RESTORE_COMMAND = 'LAYUNISO';
+
+/** The real host purge line for the Layer Walk `Purge` action. */
+export const LAYER_WALK_PURGE_COMMAND = 'PURGE LAYER';
+
+/** The typed prefix the host reads for the Layer Walk `Save Layer State` action. */
+export const LAYER_WALK_SAVE_STATE_PREFIX = 'LAYERSTATE SAVE ';
 
 const CONTROL = /[\u0000-\u001f\u007f]/;
 
@@ -135,6 +149,81 @@ export function layerWalkReleaseAll(layers: readonly LayerRow[] | null | undefin
   return next;
 }
 
+/** The layer names kept visible in the walk (Always Show: checked or current). */
+export function layerWalkKeptNames(
+  layers: readonly LayerRow[] | null | undefined,
+  selected: ReadonlySet<string> | null | undefined,
+): string[] {
+  return (Array.isArray(layers) ? layers : [])
+    .filter(layer => layerWalkRowKept(layer, selected))
+    .map(layer => layer.name);
+}
+
+/** Every layer the host reports as unreferenced (`used !== true`), in table order. */
+export function layerWalkUnreferencedNames(
+  layers: readonly LayerRow[] | null | undefined,
+): string[] {
+  return (Array.isArray(layers) ? layers : [])
+    .filter(layer => layer.used !== true)
+    .map(layer => layer.name);
+}
+
+/**
+ * Select every unreferenced layer (`used !== true`) into the keep-set.
+ *
+ * Existing keep-set rows stay, the current layer stays pinned, and only rows
+ * the host really sent are returned — the dialog highlights the same names so
+ * the next Hold/Inspect/Purge action sees them.
+ */
+export function layerWalkSelectUnreferenced(
+  layers: readonly LayerRow[] | null | undefined,
+  selected: ReadonlySet<string> | null | undefined,
+): Set<string> {
+  const next = new Set<string>();
+  for (const layer of Array.isArray(layers) ? layers : []) {
+    if (layer.current === true
+      || layer.used !== true
+      || (selected instanceof Set && selected.has(layer.name))) {
+      next.add(layer.name);
+    }
+  }
+  return next;
+}
+
+/**
+ * The `Copy as Filter` text: the kept layer names in host layer-table order,
+ * joined with commas. `null` when there is no layer to copy.
+ */
+export function layerWalkCopyFilterText(
+  layers: readonly LayerRow[] | null | undefined,
+  selected: ReadonlySet<string> | null | undefined,
+): string | null {
+  const names = layerWalkKeptNames(layers, selected);
+  return names.length === 0 ? null : names.join(',');
+}
+
+/**
+ * The layer `Inspect` shows: the first highlighted row in host layer-table
+ * order, or `null` when nothing highlighted still exists.
+ */
+export function layerWalkInspectTarget(
+  layers: readonly LayerRow[] | null | undefined,
+  highlighted: ReadonlySet<string> | null | undefined,
+): LayerRow | null {
+  if (!(highlighted instanceof Set) || highlighted.size === 0) return null;
+  return (Array.isArray(layers) ? layers : [])
+    .find(layer => highlighted.has(layer.name)) ?? null;
+}
+
+/**
+ * The `Save Layer State` line (`LAYERSTATE SAVE <name>`), validated with the
+ * Layer States Manager's own typed command grammar. `null` when the name
+ * cannot ride the one-line command (empty or control character).
+ */
+export function layerWalkSaveStateCommand(name: unknown): string | null {
+  return layerStateCommand('save', name);
+}
+
 /** Stable menu ids, in the official Layer Walk Layer List shortcut order. */
 export const LAYER_WALK_MENU_IDS = Object.freeze({
   holdSelection: 'layer_walk.menu.hold_selection',
@@ -168,14 +257,7 @@ export const LAYER_WALK_MENU_ORDER: readonly string[] = Object.freeze([
 ]);
 
 /** Entries the host has no model for: always disabled with a pending sentence. */
-export const LAYER_WALK_MENU_PENDING_IDS: readonly string[] = Object.freeze([
-  LAYER_WALK_MENU_IDS.selectUnreferenced,
-  LAYER_WALK_MENU_IDS.saveLayerState,
-  LAYER_WALK_MENU_IDS.inspect,
-  LAYER_WALK_MENU_IDS.copyAsFilter,
-  LAYER_WALK_MENU_IDS.saveCurrentFilter,
-  LAYER_WALK_MENU_IDS.deleteCurrentFilter,
-]);
+export const LAYER_WALK_MENU_PENDING_IDS: readonly string[] = Object.freeze([]);
 
 export interface LayerWalkMenuContext {
   readonly layers?: readonly LayerRow[] | null;
@@ -183,6 +265,12 @@ export interface LayerWalkMenuContext {
   readonly selected?: ReadonlySet<string> | null;
   /** The highlighted layer rows the Hold/Release Selection entries act on. */
   readonly highlighted?: ReadonlySet<string> | null;
+  /** The Filter field's current wildcard text. */
+  readonly filterPattern?: string | null;
+  /** The saved filter currently selected in the Filter List. */
+  readonly selectedFilter?: string | null;
+  /** The session's saved filters (for Delete Current Filter enablement). */
+  readonly savedFilters?: readonly LayerWalkSavedFilter[] | null;
   readonly busy?: boolean;
   readonly ready?: boolean;
 }
@@ -209,14 +297,20 @@ function walkPendingItem(id: string): ContextMenuItem {
  * Hold/Release Selection add/remove the highlighted rows from the keep-set
  * (Always Show), Release All and Clear All keep only the current layer, and
  * Invert Selection complements the keep-set while pinning the current layer.
- * The last six entries need host models this build does not have (unreferenced
- * detection, layer states from Layer Walk, inspection, named filters) and stay
- * disabled with a pending sentence.
+ * The last six entries are real too: Select Unreferenced derives from the
+ * host's `used` flag, Save Layer State submits the typed `LAYERSTATE SAVE`
+ * command, Inspect opens the inline read-only panel, Copy as Filter copies the
+ * kept names, and Save/Delete Current Filter operate on the session filter
+ * store. The pending list stays exported for the contract; nothing is pending
+ * in this menu any more.
  */
 export function layerWalkContextMenu(context: LayerWalkMenuContext = {}): ContextMenuModel {
   const layers = Array.isArray(context.layers) ? context.layers : [];
   const selected = context.selected instanceof Set ? context.selected : new Set<string>();
   const highlighted = context.highlighted instanceof Set ? context.highlighted : new Set<string>();
+  const filterPattern = normalizeLayerWalkFilterPattern(context.filterPattern);
+  const savedFilters = Array.isArray(context.savedFilters) ? context.savedFilters : [];
+  const selectedFilter = normalizeLayerWalkFilterName(context.selectedFilter);
   const editable = context.ready !== false && context.busy !== true && layers.length > 0;
   const layerNamed = (name: string) => layers.find(layer => layer.name === name) ?? null;
   const holdsSomething = [...highlighted].some(name => {
@@ -231,23 +325,43 @@ export function layerWalkContextMenu(context: LayerWalkMenuContext = {}): Contex
   const allKept = layers.length > 0
     && layers.every(layer => layer.current === true || selected.has(layer.name));
   const invertible = layers.some(layer => layer.current !== true);
+  const unreferenced = layerWalkUnreferencedNames(layers);
+  const inspectTarget = layerWalkInspectTarget(layers, highlighted);
+  const copyText = layerWalkCopyFilterText(layers, selected);
+  const canSaveFilter = filterPattern !== '' && layerWalkFilterPatternValid(filterPattern);
+  const canDeleteFilter = selectedFilter !== ''
+    && layerWalkFilterNamed(savedFilters, selectedFilter) !== null;
+  const sections: ContextMenuSection[] = [
+    {
+      id: 'layer_walk.menu.selection',
+      items: [
+        walkMenuItem(LAYER_WALK_MENU_IDS.holdSelection, editable && holdsSomething),
+        walkMenuItem(LAYER_WALK_MENU_IDS.releaseSelection, editable && releasesSomething),
+        walkMenuItem(LAYER_WALK_MENU_IDS.releaseAll, editable && nonCurrentKept),
+        walkMenuItem(LAYER_WALK_MENU_IDS.selectAll, editable && !allKept),
+        walkMenuItem(LAYER_WALK_MENU_IDS.clearAll, editable && nonCurrentKept),
+        walkMenuItem(LAYER_WALK_MENU_IDS.invertSelection, editable && invertible),
+      ],
+    },
+    {
+      id: 'layer_walk.menu.actions',
+      items: [
+        walkMenuItem(LAYER_WALK_MENU_IDS.selectUnreferenced, editable && unreferenced.length > 0),
+        walkMenuItem(LAYER_WALK_MENU_IDS.saveLayerState, editable),
+        walkMenuItem(LAYER_WALK_MENU_IDS.inspect, editable && inspectTarget !== null),
+        walkMenuItem(LAYER_WALK_MENU_IDS.copyAsFilter, editable && copyText !== null),
+        walkMenuItem(LAYER_WALK_MENU_IDS.saveCurrentFilter, editable && canSaveFilter),
+        walkMenuItem(LAYER_WALK_MENU_IDS.deleteCurrentFilter, editable && canDeleteFilter),
+      ],
+    },
+  ];
+  if (LAYER_WALK_MENU_PENDING_IDS.length > 0) {
+    sections.push({
+      id: 'layer_walk.menu.pending',
+      items: LAYER_WALK_MENU_PENDING_IDS.map(walkPendingItem),
+    });
+  }
   return {
-    sections: [
-      {
-        id: 'layer_walk.menu.selection',
-        items: [
-          walkMenuItem(LAYER_WALK_MENU_IDS.holdSelection, editable && holdsSomething),
-          walkMenuItem(LAYER_WALK_MENU_IDS.releaseSelection, editable && releasesSomething),
-          walkMenuItem(LAYER_WALK_MENU_IDS.releaseAll, editable && nonCurrentKept),
-          walkMenuItem(LAYER_WALK_MENU_IDS.selectAll, editable && !allKept),
-          walkMenuItem(LAYER_WALK_MENU_IDS.clearAll, editable && nonCurrentKept),
-          walkMenuItem(LAYER_WALK_MENU_IDS.invertSelection, editable && invertible),
-        ],
-      },
-      {
-        id: 'layer_walk.menu.pending',
-        items: LAYER_WALK_MENU_PENDING_IDS.map(walkPendingItem),
-      },
-    ],
+    sections,
   };
 }

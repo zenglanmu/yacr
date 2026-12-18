@@ -13,13 +13,19 @@
 // The children of Visibility (Off / On / Thaw / Freeze) and Lock (Lock /
 // Unlock) are real: they write the host's stored `off` / `frozen` / `locked`
 // flags through `store.setProperty` for every layer the selected filter shows.
-// `New Properties Filter` and `Properties` are real too: they open the Layer
-// Filter Properties dialog (whose fields stay honestly disabled/pending while
-// this build has no named user filter storage). Everything else — xref resets,
-// viewport VP Freeze, isolating and group filters — has no persisted filter
-// model in this build and stays disabled with a pending sentence; nothing
+// `New Properties Filter` opens the Layer Filter Properties dialog for a new
+// session user filter; `Properties`, `Rename` and `Delete` act on the selected
+// session user filter (this build keeps user filters in session memory only,
+// never in `.ymodel`). They stay disabled with a context sentence when the
+// selected filter is predefined or a state filter. Everything else — xref
+// resets, viewport VP Freeze, isolating and group filters — has no persisted
+// filter model in this build and stays disabled with a pending sentence; nothing
 // pretends to succeed.
 import type { ContextMenuModel, ContextMenuItem, ContextMenuSection } from '../commands/context-menu.ts';
+import {
+  LAYER_FILTER_OPERATORS,
+  LAYER_USER_FILTER_PROPERTIES,
+} from './layer-user-filter.ts';
 
 /** The stable id of the Layer Filter Properties dialog opened by the menu/pane. */
 export const LAYER_FILTER_PROPERTIES_DIALOG_ID = 'layer-filter-properties';
@@ -160,12 +166,10 @@ export const LAYER_FILTER_MENU_TREE: readonly LayerFilterMenuNode[] = Object.fre
   Object.freeze({
     id: LAYER_FILTER_MENU_IDS.rename,
     labelKey: 'layers.filter_menu.rename',
-    pendingKey: 'layers.filter_menu.pending.user_filters',
   }),
   Object.freeze({
     id: LAYER_FILTER_MENU_IDS.delete,
     labelKey: 'layers.filter_menu.delete',
-    pendingKey: 'layers.filter_menu.pending.user_filters',
   }),
   Object.freeze({
     id: LAYER_FILTER_MENU_IDS.properties,
@@ -253,22 +257,32 @@ export interface LayerFilterMenuContext {
   readonly busy?: boolean;
   /** How many layers the selected filter currently shows (zero disables flag writes). */
   readonly layerCount?: number;
+  /** The selected session user filter id (null/absent for predefined/state filters). */
+  readonly userFilterId?: string | null;
 }
 
 /** Build the shared `ContextMenuModel` for the filter list. */
 export function filterListContextMenu(context: LayerFilterMenuContext = {}): ContextMenuModel {
-  const { busy = false, layerCount = 0 } = context;
+  const { busy = false, layerCount = 0, userFilterId = null } = context;
   const writable = !busy && layerCount > 0;
+  const userFilterActive = typeof userFilterId === 'string' && userFilterId.length > 0;
   const item = (node: LayerFilterMenuNode): ContextMenuItem => {
     const real = LAYER_FILTER_MENU_ACTIONS[node.id] !== undefined;
     const opensDialog = node.openDialog !== undefined;
-    const enabled = opensDialog || (real && writable);
+    const needsUserFilter =
+      node.id === LAYER_FILTER_MENU_IDS.properties ||
+      node.id === LAYER_FILTER_MENU_IDS.delete ||
+      node.id === LAYER_FILTER_MENU_IDS.rename;
+    const enabled = needsUserFilter ? userFilterActive : (opensDialog || (real && writable));
+    const pendingKey = !enabled && needsUserFilter
+      ? 'layers.filter_menu.pending.no_user_filter'
+      : (enabled ? undefined : node.pendingKey);
     return {
       id: node.id,
       key: node.labelKey,
       command: null,
       enabled,
-      ...(node.pendingKey === undefined ? {} : { pendingKey: node.pendingKey }),
+      ...(pendingKey === undefined ? {} : { pendingKey }),
     };
   };
   const section = (id: string, nodes: readonly LayerFilterMenuNode[]): ContextMenuSection => ({
@@ -308,21 +322,46 @@ export function filterListContextMenu(context: LayerFilterMenuContext = {}): Con
 export interface LayerFilterMenuActions {
   /** Write one stored flag on every layer the selected filter currently shows. */
   readonly setFlag: (flag: LayerFilterMenuFlagKey, value: boolean) => void;
-  /** Open the Layer Filter Properties dialog (`New Properties Filter` / `Properties`). */
-  readonly openPropertiesDialog: () => void;
+  /**
+   * Open the Layer Filter Properties dialog: `null` for `New Properties Filter`,
+   * or the selected user filter id for `Properties`.
+   */
+  readonly openPropertiesDialog: (filterId: string | null) => void;
+  /** Delete the selected session user filter (`Delete`). */
+  readonly deleteUserFilter?: (filterId: string) => void;
+  /** Begin renaming the selected session user filter (`Rename`). */
+  readonly renameUserFilter?: (filterId: string) => void;
 }
 
 /**
- * Dispatch one menu item id. Returns `true` for the six real flag writes and
- * the two entries that open the Layer Filter Properties dialog; pending or
- * unknown ids dispatch nothing and return `false`.
+ * Dispatch one menu item id. Returns `true` for the six real flag writes, the
+ * new-filter dialog entry, and the user-filter `Properties` / `Delete` /
+ * `Rename` entries (which require a selected user filter); pending or unknown
+ * ids dispatch nothing and return `false`.
  */
 export function runLayerFilterMenuAction(
   id: string,
   actions: LayerFilterMenuActions,
+  context: LayerFilterMenuContext = {},
 ): boolean {
-  if (LAYER_FILTER_MENU_DIALOG_IDS.includes(id)) {
-    actions.openPropertiesDialog();
+  const userFilterId = context.userFilterId ?? null;
+  if (id === LAYER_FILTER_MENU_IDS.newPropertiesFilter) {
+    actions.openPropertiesDialog(null);
+    return true;
+  }
+  if (id === LAYER_FILTER_MENU_IDS.properties) {
+    if (!userFilterId) return false;
+    actions.openPropertiesDialog(userFilterId);
+    return true;
+  }
+  if (id === LAYER_FILTER_MENU_IDS.delete) {
+    if (!userFilterId) return false;
+    actions.deleteUserFilter?.(userFilterId);
+    return true;
+  }
+  if (id === LAYER_FILTER_MENU_IDS.rename) {
+    if (!userFilterId) return false;
+    actions.renameUserFilter?.(userFilterId);
     return true;
   }
   const action = LAYER_FILTER_MENU_ACTIONS[id];
@@ -331,11 +370,10 @@ export function runLayerFilterMenuAction(
   return true;
 }
 
-/** One dialog field shown at its official 2024 position (all disabled/pending). */
+/** One dialog field shown at its official 2024 position. */
 export interface LayerFilterPropertiesField {
   readonly id: string;
   readonly labelKey: string;
-  readonly pendingKey: string;
 }
 
 /** The Layer Filter Properties dialog fields, in official 2024 top-to-bottom order. */
@@ -343,17 +381,18 @@ export const LAYER_FILTER_PROPERTIES_FIELDS: readonly LayerFilterPropertiesField
   Object.freeze({
     id: 'filter_name',
     labelKey: 'layers.filter_props.filter_name',
-    pendingKey: 'layers.filter_props.pending.field',
   }),
   Object.freeze({
     id: 'filter_definition',
     labelKey: 'layers.filter_props.filter_definition',
-    pendingKey: 'layers.filter_props.pending.field',
   }),
   Object.freeze({
     id: 'filter_preview',
     labelKey: 'layers.filter_props.filter_preview',
-    pendingKey: 'layers.filter_props.pending.field',
+  }),
+  Object.freeze({
+    id: 'named_filters',
+    labelKey: 'layers.filter_props.named_filters',
   }),
 ]);
 
@@ -381,27 +420,27 @@ export const LAYER_FILTER_PROPERTIES_PREVIEW_COLUMNS: readonly LayerFilterProper
   Object.freeze({ id: 'color', labelKey: 'layers.filter_props.column.color' }),
 ]);
 
-/** One disabled option of the dialog's reference definition/property selects. */
+/** One option of the dialog's definition property/operator selects. */
 export interface LayerFilterPropertiesOption {
   readonly id: string;
   readonly labelKey: string;
 }
 
 /** Property choices shown in the definition rows (official layer properties). */
-export const LAYER_FILTER_PROPERTIES_PROPERTY_OPTIONS: readonly LayerFilterPropertiesOption[] = Object.freeze([
-  Object.freeze({ id: 'name', labelKey: 'layers.filter_props.property.name' }),
-  Object.freeze({ id: 'on', labelKey: 'layers.filter_props.property.on' }),
-  Object.freeze({ id: 'freeze', labelKey: 'layers.filter_props.property.freeze' }),
-  Object.freeze({ id: 'lock', labelKey: 'layers.filter_props.property.lock' }),
-  Object.freeze({ id: 'plot', labelKey: 'layers.filter_props.property.plot' }),
-  Object.freeze({ id: 'color', labelKey: 'layers.filter_props.property.color' }),
-]);
+export const LAYER_FILTER_PROPERTIES_PROPERTY_OPTIONS: readonly LayerFilterPropertiesOption[] = Object.freeze(
+  LAYER_USER_FILTER_PROPERTIES.map(property => Object.freeze({
+    id: property.id,
+    labelKey: property.labelKey,
+  })),
+);
 
 /** Operator choices shown in the definition rows. */
-export const LAYER_FILTER_PROPERTIES_OPERATOR_OPTIONS: readonly LayerFilterPropertiesOption[] = Object.freeze([
-  Object.freeze({ id: 'equals', labelKey: 'layers.filter_props.operator.equals' }),
-  Object.freeze({ id: 'not_equals', labelKey: 'layers.filter_props.operator.not_equals' }),
-]);
+export const LAYER_FILTER_PROPERTIES_OPERATOR_OPTIONS: readonly LayerFilterPropertiesOption[] = Object.freeze(
+  LAYER_FILTER_OPERATORS.map(operator => Object.freeze({
+    id: operator.id,
+    labelKey: operator.labelKey,
+  })),
+);
 
 /** One reference Filter definition row (same row AND, rows OR). */
 export interface LayerFilterPropertiesDefinitionRow {
@@ -411,7 +450,7 @@ export interface LayerFilterPropertiesDefinitionRow {
   readonly value: string;
 }
 
-/** Reference definition rows taken from the official 2024 Annotation example. */
+/** Reference definition rows from the official 2024 Annotation example (not rendered). */
 export const LAYER_FILTER_PROPERTIES_DEFINITION_ROWS: readonly LayerFilterPropertiesDefinitionRow[] = Object.freeze([
   Object.freeze({ id: 'row-1', property: 'name', operator: 'equals', value: 'TB Text*' }),
   Object.freeze({ id: 'row-2', property: 'name', operator: 'equals', value: 'PS Anno*' }),
@@ -428,7 +467,7 @@ export interface LayerFilterPropertiesPreviewRow {
   readonly color: string;
 }
 
-/** Reference preview rows from the official screenshot; none is computed. */
+/** Reference preview rows from the official screenshot (not rendered; the dialog computes real rows). */
 export const LAYER_FILTER_PROPERTIES_PREVIEW_ROWS: readonly LayerFilterPropertiesPreviewRow[] = Object.freeze([
   Object.freeze({
     id: 'PS_Annot',

@@ -4149,3 +4149,84 @@ Statistics/Hyperlink base 未建模；AliasEditor：Shell Commands 未建模、E
 Close 不能丢弃已写更改；LayerWalk：Filter/Select Objects/Purge/未引用/图层状态/命名过滤器未建模。
 MLeader：12 个页签级 pending + 其余官方字段占位、Styles in Use/Annotative/Use for 未建模；9 个真实字段语义
 注记见上。本轮无 Rust 源码改动（仅 i18n JSON；cargo 测试重嵌入）。
+
+## 82. 第八十轮（2026-12-18）：多 lane——用户属性过滤器真实化、LayerWalk P1、UCS 三页签、系统变量元数据、Quick Properties 标题栏
+
+- **官方 2024 参考（仓库外只读）**：`/tmp/opencode/autocad-2024-ref/NOTES-ROUND4.md`、`NOTES-ROUND6.md §3`、
+  `NOTES-ROUND7.md`（§8 UCS、§11 LayerWalk、§13/§14 系统变量、§20 Quick Properties header）+ `r4-layer-filter-properties-dialog*.png`、
+  `r7-ucs-*.png`、`r6-quick-properties-palette.png`。
+- **A. 用户属性过滤器真实化（`LayerFilterPropertiesDialog.tsx`、`layers/layer-user-filter.ts` 新、`layers/use-layer-view-filters.ts` 新、
+  `LayersFilterPane.tsx`、`layer-filter-menu.ts`、`LayersPalette.tsx`）**：
+  - 新会话级用户过滤器 store（`sharedUserFilterStore()`，useSyncExternalStore 订阅，仅内存不持久化）：
+    `create/update/remove/rename/reset/getState/subscribe`，名称 trim 后大小写不敏感唯一，定义非空全部合法。
+  - 属性词表（真实 LayerRow 字段）：`name`/`linetype`（文本通配符 `*`/`?`，大小写不敏感）、`color`（ACI 0..255 或 `#rrggbb`）、
+    `lineweight`（按 mm 数值比较 `= <> < <= > >=`，`35`=0.35mm，符号 ByLayer/Default 仅 `=`/`<>`，范围 0..2.11）、
+    `transparency`（0..100 数值比较）、`on`/`freeze`/`lock`/`plot`（布尔：True/False/On/Off/Yes/No/1/0/frozen/thawed/locked/unlocked/plotted/not plotted）、
+    `used`（本构建扩展）。语义：同一行内多条件 AND、不同行间 OR（官方 2024 原文）；空定义/空行/非法条件不匹配。
+  - 对话框真实编辑：`Filter name`（必填唯一校验）、定义行（属性下拉/随属性收敛的运算符下拉/布尔下拉或文本数值输入）、`Add row`/
+    删行/再加条件（AND）/删除条件、实时 `Filter preview`（真实匹配计数 + 最多 10 行真实图层预览 + 截断提示）、`Named Filters`
+    （Current 下拉载入会话过滤器、`Save As...` 新建、`Delete Current Filter List` 删除）、`OK` 创建/更新、`Cancel`/Escape/背景放弃；
+    Help 保持禁用 pending；可见"仅会话、不随图形保存"说明。
+  - 面板与 Palette 集成：Filters 面板新增"用户过滤器（会话）"组（点击应用并高亮、无用户过滤器时空说明）；`useLayerViewFilters`
+    hook 抽出状态/用户过滤器互斥 + Invert 组合 + 过滤管线（Palette 981 行 ≤1000）；右键菜单 `New Properties Filter` 真实新建、
+    `Properties` 仅选中用户过滤器时启用（否则禁用+说明）、`Delete` 仅用户过滤器启用、`Rename` 仅用户过滤器启用（内联输入，
+    Enter 提交/Escape 取消，重名/空名本地报错）；组过滤器/xref/viewport/isolate 等仍 pending；Visibility/Lock 六项对用户过滤器
+    匹配层同样生效。
+  - 测试 192 layer* 通过；i18n 42 键。
+- **B. LayerWalk P1（`LayerWalkDialog.tsx` 924 行、`layers/layer-walk.ts` 367、新 `layers/layer-walk-filter.ts` 175、css 519）**：
+  - `Filter` 复选框 + 通配符输入（`*`/`?`，大小写不敏感；非法模式本地提示；与搜索叠加；不改保留集）；会话级已保存过滤器列表
+    （点击应用、右键 `Save Current Filter` 保存/`Delete Current Filter` 删除、名称 trim 后大小写不敏感覆盖原位更新）。
+  - `Select Unreferenced` 真实（`used !== true` 派生，加入保留集并高亮，当前层保护）；`Purge` 真实（内联确认 →
+    `PURGE LAYER` 经 `shell.submitCommand`，准入/busy 检查，重读图层表对比报告实际删除数/零删除；根据宿主 `DELETELAYER` 走
+    `layer_edit` 清理临时覆盖的代码判定与 LayerWalk 覆盖不冲突）；`Save Layer State` 真实（内联名称 → `LAYERSTATE SAVE <name>`，
+    读回确认存在才提示成功，失败显示宿主原因）；`Copy as Filter` 真实（保留集按表顺序以 `,` 连接写剪贴板）；`Inspect` 真实
+    （内联只读面板展示高亮首层的引用状态/徽标/颜色 rgb+ACI/线型线宽透明度）；`Select Objects` 保持禁用 pending。
+  - 右键菜单 12 项全部真实（`LAYER_WALK_MENU_PENDING_IDS=[]`）；Apply/Restore/Restore on Exit/Hold/Release/Invert/星号/双击保持；
+    i18n 38 对键；`layer-walk.test.ts` 11 项。
+- **C. UCS 对话框三页签（`UcsManagerDialog.tsx` 743 + 新 `UcsDetailsDialog.tsx` 133、`ucs-manager.ts` 363、css 537）**：
+  - 标题 `UCS`；页签 `Named UCSs` / `Orthographic UCSs` / `Settings`（role=tablist 键盘）；Named 真实（`Current UCS:`、World +
+    已保存列表、Set Current（`UCS WORLD`/`UCSMAN RESTORE`）、Save current as `UCS SAVE`、Delete 二次确认（`UCSMAN DELETE`）、
+    右键 `Set Current`/`Rename`(pending，宿主无 rename)/`Delete`、`Details` 按钮打开独立只读 `UCS Details`（Name/Origin/X/Y/Z Axis/
+    Relative To=World））；Orthographic 六行（Top/Bottom/Front/Back/Left/Right + Depth 0.0000）+ `Relative to:` + 右键
+    `Reset`/`Depth` 全部 disabled+pending；Settings 的 6 个复选框 disabled+pending；底部 `OK`(仅关闭，即时提交说明)/`Cancel`/`Help`(pending)。
+    i18n 43 键；`ucs-manager`/`ucs-dialog` 测试 23 通过。
+- **D. System Variables 元数据（`SystemVariablesDialog.tsx` 330、`cad/system-variables.ts` 334、css 328）**：
+  - 25 个已建模变量的元数据表（顺序与 host `MODELLED_SYSTEM_VARIABLES` 一致）：AutoCAD 2024 参考初始值（PDMODE 0、PDSIZE 0.0000、
+    LTSCALE 1.0000、SNAPUNIT 0.5/10、OSMODE 4133、QPMODE -1、QPLOCATION 0、CECOLOR/CELTYPE BYLAYER、CELWEIGHT -1、TEXTSTYLE Standard、
+    WIPEOUTFRAME 1、CVPORT 2 等；GRID/SNAP/ORTHO/ELEV 以对应 *MODE/ELEVATION 参考并注明；FSMODE 保存位置 null；EXPMODE 为 EXPLMODE 别名）、
+    宿主实际存储 savedIn（drawing 6 / session 19）与官方参考保存位置（Drawing/Registry/Not-saved）；宿主与 2024 参考差异在描述中注明。
+  - 对话框选中变量卡显示只读 `Initial Value`、`Saved In`（如 `会话（AutoCAD 2024：注册表）`）、`Description`；参考说明可见；
+    过滤搜索覆盖描述/initial/savedIn/参考保存位置；编辑 `SYSVDLG`/监视 `SYSVARMONITOR`/absent/错误处理/monitor 视图不变。
+    i18n 36 键；系统变量相关测试 48 通过。
+- **E. Quick Properties 标题栏（`PropertiesPalette.tsx` 861 行、`quick-properties.css` 95、`properties-palette.css` 300）**：
+  - quick 变体 header 改为官方结构：点阵拖动手柄 `.properties__quick-grip`（`.palette__head` 仍为 FloatingWindow dragHandle）+
+    对象类型只读显示（`<output role=combobox aria-readonly>`，复用真实 `contextLabel`：`Line`/`已选 N`/`No selection`）+
+    CUI `Customize` 按钮（禁用 + `data-pending` + pending title/说明）+ `open_full`（本构建扩展）+ `close`；quick 内不再出现
+    `Quick Properties` 标题文本（`<h2>` 移除；可访问性由 section aria-label/FloatingWindow ariaLabel 承担）；`.properties__topbar`
+    仅 full 变体渲染（避免重复 Object Type；PICKADD/Select Objects/Quick Select 语义不变）；full 变体完全不变；拖拽/停靠/
+    QPLOCATION 定位未改。i18n 3 键；quick-properties 相关 60 通过。
+- **F. 实机读回**（`docs/evidence/autocad-ui-2026-12-17/` 本地不提交）：`r12-userfilter-{dark,light}.png`、
+  `r12-layerwalk-{dark,light}.png`、`r12-ucs-{dark,light}.png`、`r12-sysvar-{dark,light}.png`、`r12-qpheader-{dark,light}.png`。
+
+### 第八十轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npm test)` | exit 0；**3009 passed / 0 failed** |
+| `cargo test -p cad-ui-core --lib --locked` | 本轮未重跑（无 Rust 源码改动，仅 i18n JSON；`cargo build` 重新嵌入通过） |
+| `npm run build` / `cargo build --locked -p app-linux --bin yacr --features tauri/custom-protocol` | exit 0 |
+| `node scripts/autocad-ui-probe.cjs --theme dark` / `--theme light` | 均 **19/19 checks passed** |
+| `node scripts/autocad-ui-os-probe.cjs --theme dark` / `--theme light` | 均 **9/9 checks passed** |
+| 静态门禁：i18n **7137 keys** / file-size **5810+** / naming / architecture（42）/ command-docs / tauri-capabilities / fixture-manifest（50）/ capture-full / baseline / `git diff --check` | 全部通过 |
+| 聚焦读回 `r12-userfilter-{dark,light}`（LAYER → 新建特性过滤器） | 标题 `图层过滤器特性`；name `Walls` + 条件 `name = h*` → 预览 `匹配 2 / 8 个图层`（`hatch`,`hatch_border`）；按钮 `添加条件（与）/删除行/添加行/另存为...(可用)/删除当前过滤器列表(禁)/确定/取消/帮助(禁)`；确定后保存、面板出现用户过滤器 `Walls`；点击应用后可见图层行仅 `hatch`,`hatch_border` |
+| 聚焦读回 `r12-layerwalk-{dark,light}`（LAYWALK） | 标题 `图层漫游（8 个图层）`；Filter 复选框+输入存在；输入 `h*` 后列表仅 `hatch`,`hatch_border`（带 `*` 标记）；按钮含 `全选/全部清除/反向选择/清理/选择对象(禁)/…/全部恢复/关闭/应用` |
+| 聚焦读回 `r12-ucs-{dark,light}`（UCSMAN） | 标题 `UCS`；页签 `命名 UCS / 正交 UCS / 设置`；`当前 UCS：世界`；Details 对话框 `UCS 详细信息`（世界/原点 0,0,0/X 1,0,0/Y 0,1,0/Z 0,0,1/相对于 世界…）；设置页 `data-pending` 18 处 |
+| 聚焦读回 `r12-sysvar-{dark,light}`（SYSVDLG，选 OSMODE） | 标题 `系统变量`；25 行；Initial `4133`；Saved In `会话（AutoCAD 2024：注册表）`；Description 说明（运行对象捕捉位码…范围 0-32767）；参考说明可见 |
+| 聚焦读回 `r12-qpheader-{dark,light}`（SELECTALL + QUICKPROPERTIES） | quick header 无 `<h2>`、有拖动手柄、对象类型 `role=combobox aria-readonly` 文本 `已选 94`、CUI 按钮 `disabled data-pending=true`、`打开特性`/`关闭` 可用；quick 内无 `.properties__topbar` |
+
+边界：许可 AutoCAD 截图仅作结构/措辞依据（仓库外未提交），逐像素 baseline 仍 **NOT RUN**；Wayland 原生/物理输入、其它载体运行时
+**NOT VERIFIED**。用户属性过滤器仅会话内存（不持久化、不写 .ymodel）；组过滤器/xref/viewport/isolate 仍 pending；颜色仅 ACI/#rrggbb
+不识别颜色名；`opacity:<raw>` 透明度行不做数值比较。LayerWalk：Select Objects 仍 pending；Inspect 仅只读首层；Purge 走
+`PURGE LAYER` 由宿主执行；Save Layer State 以当前实时状态调用宿主命令。UCS：Orthographic/Depth/Settings/Rename/Previous/持久化
+未建模；OK 仅关闭。系统变量元数据仅为只读参考、不参与 host 校验写入。Quick Properties：CUI 定制按钮 pending；标题文本移除后
+可访问性由 aria-label 承担。本轮无 Rust 源码改动（仅 i18n JSON）。

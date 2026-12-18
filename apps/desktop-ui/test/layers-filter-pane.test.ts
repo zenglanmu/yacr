@@ -1,6 +1,6 @@
 // Layer Properties Manager collapsible filter-list pane (AutoCAD 2024 anatomy):
-// official predefined order, pending placeholders, toolbar buttons, invert and
-// the shared ContextMenu wiring.
+// official predefined order, pending placeholders, toolbar buttons, invert,
+// session user filter group, inline rename and the shared ContextMenu wiring.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readCatalog, readCss, readModule } from './helpers.ts';
@@ -14,7 +14,7 @@ import {
 const zh = await readCatalog('zh-CN');
 const en = await readCatalog('en');
 
-test('the filter pane lists the official predefined filters first and then the state group', async () => {
+test('the filter pane lists the official predefined filters first, then state and user groups', async () => {
   const pane = await readModule('components/LayersFilterPane.tsx');
   assert.ok(pane.includes('LAYER_PREDEFINED_FILTERS.map'));
   assert.ok(pane.includes('LAYER_STATE_FILTER_KEYS.map'));
@@ -68,7 +68,10 @@ test('New Property Filter opens the Layer Filter Properties dialog while New Gro
   assert.ok(pane.includes("const toolPending = t('layers.filters.pending.filter_model');"));
   // The first toolbar button really opens the dialog; the second stays a
   // disabled pending control with no handler (group filters are unmodelled).
-  const toolButtons = pane.split('className="layers__filter-tool"').slice(1);
+  const toolsStart = pane.indexOf('className="layers__filters-tools"');
+  const toolsEnd = pane.indexOf('<ul', toolsStart);
+  const toolbar = pane.slice(toolsStart, toolsEnd);
+  const toolButtons = toolbar.split('className="layers__filter-tool"').slice(1);
   assert.equal(toolButtons.length, 2, 'two official toolbar buttons');
   const propertyButton = toolButtons[0].slice(0, toolButtons[0].indexOf('</button>'));
   assert.equal(propertyButton.includes('disabled'), false, 'New Property Filter is live');
@@ -96,17 +99,21 @@ test('the pane portals the dialog on toolbar/menu entry and returns focus on clo
   const pane = await readModule('components/LayersFilterPane.tsx');
   assert.ok(pane.includes("import { LayerFilterPropertiesDialog } from './LayerFilterPropertiesDialog.tsx';"));
   assert.ok(pane.includes('const [propertiesOpen, setPropertiesOpen] = useState(false);'));
+  assert.ok(pane.includes('const [propertiesFilterId, setPropertiesFilterId] = useState<string | null>(null);'));
   assert.ok(pane.includes('const dialogTriggerRef = useRef<HTMLElement | null>(null);'));
-  assert.ok(pane.includes('const openPropertiesDialog = (trigger: HTMLElement | null) => {'));
+  assert.ok(pane.includes('const openPropertiesDialog = (trigger: HTMLElement | null, filterId: string | null = null) => {'));
   assert.ok(pane.includes('const closePropertiesDialog = () => {'));
+  assert.ok(pane.includes('setPropertiesFilterId(filterId);'));
   assert.ok(pane.includes('setPropertiesOpen(true)'));
   assert.ok(pane.includes('setPropertiesOpen(false)'));
   assert.ok(pane.includes('dialogTriggerRef.current = trigger;'));
   assert.ok(pane.includes('trigger.focus?.({ preventScroll: true });'));
   assert.ok(pane.includes('restoreFilterFocus();'));
-  assert.ok(pane.includes('openPropertiesDialog: () => openPropertiesDialog(null)'));
+  assert.ok(pane.includes('openPropertiesDialog: filterId => openPropertiesDialog(null, filterId),'));
   assert.ok(pane.includes('{propertiesOpen ? ('));
-  assert.ok(pane.includes('<LayerFilterPropertiesDialog onClose={closePropertiesDialog} />'));
+  assert.ok(pane.includes('initialFilterId={propertiesFilterId}'));
+  assert.ok(pane.includes('onClose={closePropertiesDialog}'));
+  assert.ok(pane.includes('onSaved={filter => onUserFilter?.(filter.id)}'));
 });
 
 test('the pane portals the shared ContextMenu for the filter list and writes real flag actions', async () => {
@@ -121,16 +128,66 @@ test('the pane portals the shared ContextMenu for the filter list and writes rea
   assert.ok(pane.includes('event.clientY'));
   assert.ok(pane.includes("event.key !== 'ContextMenu'"));
   assert.ok(pane.includes("event.shiftKey && event.key === 'F10'"));
-  assert.ok(pane.includes('filterListContextMenu({ busy: layersState.busy, layerCount: matchedCount })'));
+  assert.ok(pane.includes('filterListContextMenu({'));
+  assert.ok(pane.includes('busy: layersState.busy,'));
+  assert.ok(pane.includes('layerCount: matchedCount,'));
+  assert.ok(pane.includes('userFilterId: activeUserFilter ? activeUserFilter.id : null,'));
   assert.ok(pane.includes('createPortal('));
   assert.ok(pane.includes('document.body'));
   assert.ok(pane.includes('onRun={runFilterMenu}'));
   assert.ok(pane.includes('onDismiss={options => dismissFilterMenu(options.restoreFocus === true)}'));
   assert.ok(pane.includes('runLayerFilterMenuAction(item.id, {'));
+  assert.ok(pane.includes('setFlag: (flag, value) => { void writeFilterFlag(names, flag, value); },'));
+  assert.ok(pane.includes('deleteUserFilter: removeUserFilter,'));
+  assert.ok(pane.includes('renameUserFilter: beginRenameUserFilter,'));
+  assert.ok(pane.includes('}, { userFilterId: selectedUserFilterId });'));
   assert.ok(pane.includes('store.setProperty(name, flag, payload)'));
   assert.ok(pane.includes('sharedLayersStore()'));
   assert.ok(pane.includes('useSyncExternalStore(store.subscribe, store.getState)'));
   assert.ok(pane.includes('filterLayersByState(store.getState().layers, filter)'));
+  assert.ok(pane.includes('filterLayersByUserFilter(store.getState().layers, activeUserFilter)'));
+});
+
+test('the pane lists session user filters, applies them and offers inline rename/delete', async () => {
+  const pane = await readModule('components/LayersFilterPane.tsx');
+  assert.ok(pane.includes('sharedUserFilterStore()'));
+  assert.ok(pane.includes('useSyncExternalStore(userStore.subscribe, userStore.getState)'));
+  assert.ok(pane.includes('const activeUserFilter = userFilterId === null'));
+  assert.ok(pane.includes('filterLayersByUserFilter(layersState.layers, activeUserFilter).length'));
+  assert.ok(pane.includes("t('layers.filters.user_group')"));
+  assert.ok(pane.includes('data-user-filter-group="true"'));
+  assert.ok(pane.includes("t('layers.filters.user_group_empty')"));
+  assert.ok(pane.includes('data-user-filter-empty="true"'));
+  assert.ok(pane.includes('userState.filters.map(entry => {'));
+  assert.ok(pane.includes('data-user-filter={entry.id}'));
+  assert.ok(pane.includes('aria-pressed={active}'));
+  assert.ok(pane.includes('onClick={() => onUserFilter?.(entry.id)}'));
+  assert.ok(pane.includes('const active = activeUserFilter?.id === entry.id;'));
+  assert.ok(pane.includes('const active = !userFilterActive && key === filter;'),
+    'state/predefined highlighting clears while a user filter is active');
+  assert.ok(pane.includes('const userFilterActive = activeUserFilter !== null;'));
+  // Rename is a real inline input committed through the session store.
+  assert.ok(pane.includes('data-filter-rename={rename.id}'));
+  assert.ok(pane.includes('const result = userStore.rename(rename.id, rename.draft);'));
+  assert.ok(pane.includes('userFilterErrorKey(rename.error)'));
+  assert.ok(pane.includes('onClick={commitRename}'));
+  assert.ok(pane.includes('onClick={cancelRename}'));
+  assert.ok(pane.includes('onKeyDown={onRenameKeyDown}'));
+  // Delete removes only the session filter and clears it if it was active.
+  assert.ok(pane.includes('userStore.remove(id);'));
+  assert.ok(pane.includes("if (activeUserFilter !== null && activeUserFilter.id === id) onUserFilter?.(null);"));
+  for (const key of [
+    'layers.filters.user_group',
+    'layers.filters.user_group_empty',
+    'layers.filters.user_filter_hint',
+    'layers.filter_menu.pending.no_user_filter',
+    'layers.filter_props.error.name_empty',
+    'layers.filter_props.error.name_duplicate',
+  ]) {
+    assert.equal(typeof zh[key], 'string', `zh-CN ${key}`);
+    assert.equal(typeof en[key], 'string', `en ${key}`);
+    assert.ok(zh[key].trim() && en[key].trim(), key);
+  }
 });
 
 test('the palette renders the pane beside the table and the toolbar toggles it', async () => {
@@ -155,9 +212,12 @@ test('the palette renders the pane beside the table and the toolbar toggles it',
   assert.ok(css.includes('cad-context-item-layer_filter.visibility.'));
 });
 
-test('the filter pane and its model carry no hardcoded CJK', async () => {
+test('the filter pane, models and dialog carry no hardcoded CJK', async () => {
   const cjk = /[\u3400-\u9fff]/;
   assert.equal(cjk.test(await readModule('components/LayersFilterPane.tsx')), false);
+  assert.equal(cjk.test(await readModule('components/LayerFilterPropertiesDialog.tsx')), false);
   assert.equal(cjk.test(await readModule('layers/layer-filter.ts')), false);
   assert.equal(cjk.test(await readModule('layers/layer-filter-menu.ts')), false);
+  assert.equal(cjk.test(await readModule('layers/layer-user-filter.ts')), false);
+  assert.equal(cjk.test(await readModule('layers/use-layer-view-filters.ts')), false);
 });

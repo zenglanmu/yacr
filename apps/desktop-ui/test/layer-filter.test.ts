@@ -166,10 +166,11 @@ test('AutoCAD Invert filter complements a filtered view against the full host li
   assert.ok(typeof en['layers.filter.invert'] === 'string' && en['layers.filter.invert'].trim());
 });
 
-test('the filter pane and palette pipeline wire the state filter before sorting', async () => {
+test('the filter pane, view-filter hook and palette wire the state filter before sorting', async () => {
   const tools = await readModule('components/LayersPaletteTools.tsx');
   const pane = await readModule('components/LayersFilterPane.tsx');
   const palette = await readModule('components/LayersPalette.tsx');
+  const hook = await readModule('layers/use-layer-view-filters.ts');
   assert.ok(tools.includes("t('layers.filters.toggle')"));
   assert.ok(pane.includes("t('layers.filters.title')"));
   assert.ok(pane.includes('LAYER_PREDEFINED_FILTERS.map'));
@@ -177,15 +178,26 @@ test('the filter pane and palette pipeline wire the state filter before sorting'
   assert.ok(pane.includes('t(entry.labelKey)'));
   assert.ok(pane.includes('layerFilterLabelKey(key)'));
   assert.ok(palette.includes('<LayersFilterPane'));
-  assert.ok(palette.includes('filter={stateFilter}'));
-  assert.ok(palette.includes('invert={invertFilter}'));
+  assert.ok(palette.includes('useLayerViewFilters(state.layers, filteredRows)'));
+  assert.ok(palette.includes('filter={viewFilters.stateFilter}'));
+  assert.ok(palette.includes('invert={viewFilters.invertFilter}'));
+  assert.ok(palette.includes('userFilterId={viewFilters.userFilterId}'));
+  assert.ok(palette.includes('onUserFilter={viewFilters.selectUserFilter}'));
   assert.ok(palette.includes('setFiltersOpen(open => !open)'));
-  assert.ok(palette.includes('filterLayersByState(filteredRows, stateFilter)'));
-  assert.ok(palette.includes('invertLayerRows(state.layers, stateRows)'));
-  assert.ok(palette.indexOf('filterLayersByState(filteredRows, stateFilter)') < palette.indexOf('sortLayers(viewRows, sort)'));
-  assert.ok(palette.indexOf('invertLayerRows(state.layers, stateRows)') < palette.indexOf('sortLayers(viewRows, sort)'));
-  assert.ok(palette.includes("useState<LayerFilterKey>('all')"));
-  assert.ok(palette.includes('useState(false)'), 'the Invert filter checkbox starts off');
+  assert.ok(palette.includes('const viewRows = viewFilters.viewRows;'));
+  assert.ok(palette.includes('sortLayers(viewRows, sort)'));
+  assert.ok(hook.includes('filterLayersByState(searched, stateFilter)'));
+  assert.ok(hook.includes('filterLayersByUserFilter(searched, activeUserFilter)'));
+  assert.ok(hook.includes('invertLayerRows(layers, matchedRows)'));
+  assert.ok(hook.includes("useState<LayerFilterKey>('all')"));
+  assert.ok(hook.includes('useState(false)'), 'the Invert filter checkbox starts off');
+  assert.ok(hook.indexOf('filterLayersByState(searched, stateFilter)') < hook.indexOf('invertLayerRows(layers, matchedRows)'));
+  assert.ok(hook.indexOf('filterLayersByUserFilter(searched, activeUserFilter)') < hook.indexOf('invertLayerRows(layers, matchedRows)'));
+  assert.ok(hook.includes('setStateFilter(key);'));
+  assert.ok(hook.includes('setUserFilterId(null);'), 'choosing a state filter clears the user filter');
+  assert.ok(hook.includes("if (id !== null) setStateFilter('all')"), 'choosing a user filter clears the state filter');
+  assert.ok(hook.includes('sharedUserFilterStore()'));
+  assert.equal(hook.includes('invoke('), false);
   for (const key of LAYER_FILTER_KEYS) {
     const labelKey = layerFilterLabelKey(key);
     assert.equal(typeof zh[labelKey], 'string', `zh-CN ${labelKey}`);
@@ -193,4 +205,6 @@ test('the filter pane and palette pipeline wire the state filter before sorting'
     assert.ok(zh[labelKey].trim() && en[labelKey].trim(), labelKey);
   }
   assert.equal(/[\u3400-\u9fff]/.test(await readModule('layers/layer-filter.ts')), false);
+  assert.equal(/[\u3400-\u9fff]/.test(await readModule('layers/layer-user-filter.ts')), false);
+  assert.equal(/[\u3400-\u9fff]/.test(hook), false);
 });

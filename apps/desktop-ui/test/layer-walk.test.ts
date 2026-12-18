@@ -1,7 +1,8 @@
-// Layer Walk dialog model + bare LAYWALK selector contract.
+// Layer Walk dialog model, filter store + bare LAYWALK selector contract.
 //
-// The Rust command lane remains the authority for the override write and the
-// active-layer rule; this suite pins the local keep-set, command grammar and
+// The Rust command lane remains the authority for the override write, PURGE
+// LAYER and LAYERSTATE SAVE; this suite pins the local keep-set, command
+// grammar, wildcard filter, session saved filters, shortcut menu and
 // chrome-surface wiring.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,19 +13,36 @@ import {
   LAYER_WALK_MENU_IDS,
   LAYER_WALK_MENU_ORDER,
   LAYER_WALK_MENU_PENDING_IDS,
+  LAYER_WALK_PURGE_COMMAND,
   LAYER_WALK_RESTORE_COMMAND,
+  LAYER_WALK_SAVE_STATE_PREFIX,
   isLayerWalkDialogCommand,
   layerWalkCommand,
   layerWalkContextMenu,
+  layerWalkCopyFilterText,
   layerWalkErrorKey,
   layerWalkHoldSelection,
   layerWalkInitialSelection,
+  layerWalkInspectTarget,
   layerWalkInvertSelection,
+  layerWalkKeptNames,
   layerWalkReleaseAll,
   layerWalkReleaseSelection,
   layerWalkRowKept,
+  layerWalkSaveStateCommand,
+  layerWalkSelectUnreferenced,
   layerWalkSelectedNames,
+  layerWalkUnreferencedNames,
 } from '../src/layers/layer-walk.ts';
+import {
+  createLayerWalkFilterStore,
+  layerWalkFilterNameValid,
+  layerWalkFilterNamed,
+  layerWalkFilterPatternValid,
+  layerWalkFilterRows,
+  layerWalkVisibleRows,
+  sessionLayerWalkFilters,
+} from '../src/layers/layer-walk-filter.ts';
 
 const zh = await readCatalog('zh-CN');
 const en = await readCatalog('en');
@@ -110,11 +128,150 @@ test('Layer Walk invert, hold, release and Always Show keep-set helpers pin the 
   assert.equal(layerWalkRowKept(layers[2], new Set(['WALLS'])), false);
 });
 
-test('the Layer List shortcut menu exposes real keep-set actions and disabled pending entries', () => {
+test('Select Unreferenced derives from used !== true and joins the keep-set', () => {
+  const layers = [
+    layer('0', { current: true, used: false }),
+    layer('WALLS', { used: true }),
+    layer('UNUSED', { used: false }),
+    layer('MISSING'),
+  ];
+  assert.deepEqual(layerWalkUnreferencedNames(layers), ['0', 'UNUSED', 'MISSING']);
+  assert.deepEqual([...layerWalkSelectUnreferenced(layers, new Set(['WALLS', 'GONE']))], [
+    '0', 'WALLS', 'UNUSED', 'MISSING',
+  ]);
+  assert.deepEqual([...layerWalkUnreferencedNames([])], []);
+  assert.deepEqual([...layerWalkSelectUnreferenced(null, null)], []);
+  const allUsed = [layer('0', { current: true, used: true }), layer('WALLS', { used: true })];
+  assert.deepEqual(layerWalkUnreferencedNames(allUsed), []);
+});
+
+test('Copy as Filter joins the kept names and Inspect targets the highlighted row', () => {
   const layers = [
     layer('0', { current: true }),
     layer('WALLS'),
     layer('DIMS'),
+  ];
+  assert.deepEqual(layerWalkKeptNames(layers, new Set(['DIMS'])), ['0', 'DIMS']);
+  assert.equal(layerWalkCopyFilterText(layers, new Set(['DIMS'])), '0,DIMS');
+  assert.equal(layerWalkCopyFilterText(layers, new Set()), '0');
+  assert.equal(layerWalkCopyFilterText([], new Set()), null);
+  assert.equal(layerWalkInspectTarget(layers, new Set(['DIMS', 'WALLS']))?.name, 'WALLS');
+  assert.equal(layerWalkInspectTarget(layers, new Set(['GONE'])), null);
+  assert.equal(layerWalkInspectTarget(layers, null), null);
+});
+
+test('Purge and Save Layer State use the real host command strings', () => {
+  assert.equal(LAYER_WALK_PURGE_COMMAND, 'PURGE LAYER');
+  assert.equal(LAYER_WALK_SAVE_STATE_PREFIX, 'LAYERSTATE SAVE ');
+  assert.equal(layerWalkSaveStateCommand('Plan'), 'LAYERSTATE SAVE Plan');
+  assert.equal(layerWalkSaveStateCommand('  Plan  '), 'LAYERSTATE SAVE Plan');
+  assert.equal(layerWalkSaveStateCommand(''), null);
+  assert.equal(layerWalkSaveStateCommand('bad\nname'), null);
+  assert.equal(layerWalkSaveStateCommand(42), null);
+});
+
+test('the Filter wildcard validates locally and reuses the shared layer wildcard rule', () => {
+  const rows = ['0', 'WALLS', 'inner wall', 'WALL-A', 'hatch', 'A+B', 'layer[1]']
+    .map(name => layer(name));
+  assert.equal(layerWalkFilterPatternValid(''), true);
+  assert.equal(layerWalkFilterPatternValid('   '), true);
+  assert.equal(layerWalkFilterPatternValid('A*'), true);
+  assert.equal(layerWalkFilterPatternValid('*WALL*'), true);
+  assert.equal(layerWalkFilterPatternValid('?'), true);
+  assert.equal(layerWalkFilterPatternValid('~'), false, 'a lone ~ cannot compile');
+  assert.equal(layerWalkFilterPatternValid('A\n*'), false, 'control characters are refused');
+
+  assert.deepEqual(layerWalkFilterRows(rows, 'A*').map(row => row.name), ['A+B']);
+  assert.deepEqual(layerWalkFilterRows(rows, '*wall*').map(row => row.name), ['WALLS', 'inner wall', 'WALL-A']);
+  assert.deepEqual(layerWalkFilterRows(rows, '?').map(row => row.name), ['0']);
+  assert.deepEqual(layerWalkFilterRows(rows, 'wall').map(row => row.name), ['WALLS', 'inner wall', 'WALL-A']);
+  assert.deepEqual(layerWalkFilterRows(rows, '~W*').map(row => row.name), [
+    '0', 'inner wall', 'hatch', 'A+B', 'layer[1]',
+  ]);
+  // An empty or invalid pattern never hides rows.
+  assert.deepEqual(layerWalkFilterRows(rows, '').map(row => row.name), rows.map(row => row.name));
+  assert.deepEqual(layerWalkFilterRows(rows, '~').map(row => row.name), rows.map(row => row.name));
+  assert.deepEqual(layerWalkFilterRows(null, 'A*'), []);
+
+  // Filter applies on top of the Search view; turning it off keeps Search.
+  assert.deepEqual(layerWalkVisibleRows(rows, 'wall', false, 'A*').map(row => row.name), [
+    'WALLS', 'inner wall', 'WALL-A',
+  ]);
+  assert.deepEqual(layerWalkVisibleRows(rows, 'wall', true, 'WALL-*').map(row => row.name), ['WALL-A']);
+  assert.deepEqual(layerWalkVisibleRows(rows, '', false, '*wall*').map(row => row.name), rows.map(row => row.name));
+  assert.deepEqual(layerWalkVisibleRows(rows, '', true, '~').map(row => row.name), rows.map(row => row.name));
+  assert.deepEqual(layerWalkVisibleRows(rows, 'hatch', true, 'H*').map(row => row.name), ['hatch']);
+});
+
+test('session saved filters validate names, replace duplicates case-insensitively and notify once', () => {
+  const store = createLayerWalkFilterStore();
+  let notifications = 0;
+  const unsubscribe = store.subscribe(() => { notifications += 1; });
+  try {
+    assert.deepEqual(store.getSnapshot(), []);
+    assert.equal(layerWalkFilterNameValid(''), false);
+    assert.equal(layerWalkFilterNameValid('  Walls  '), true);
+    assert.equal(layerWalkFilterNameValid('bad\nname'), false);
+    assert.deepEqual(store.save('', 'A*'), {
+      kind: 'error', errorKey: 'layer_walk.filter_name_invalid',
+    });
+    assert.deepEqual(store.save('Walls', ''), {
+      kind: 'error', errorKey: 'layer_walk.filter_pattern_invalid',
+    });
+    assert.deepEqual(store.save('Walls', '~'), {
+      kind: 'error', errorKey: 'layer_walk.filter_pattern_invalid',
+    });
+    assert.equal(notifications, 0, 'a refused save never notifies');
+
+    const first = store.save('  Walls  ', 'A*');
+    assert.equal(first.kind, 'saved');
+    assert.equal(first.replaced, false);
+    assert.equal(first.filter.name, 'Walls');
+    assert.equal(first.filter.pattern, 'A*');
+    assert.equal(notifications, 1);
+    const snapshot = store.getSnapshot();
+
+    const updated = store.save('walls', '*WALL*');
+    assert.equal(updated.kind, 'saved');
+    assert.equal(updated.replaced, true);
+    assert.deepEqual(store.getSnapshot().map(filter => [filter.name, filter.pattern]), [
+      ['walls', '*WALL*'],
+    ]);
+    assert.notEqual(store.getSnapshot(), snapshot, 'a mutation publishes a new snapshot');
+    assert.equal(notifications, 2);
+    assert.equal(layerWalkFilterNamed(store.getSnapshot(), 'WALLS')?.pattern, '*WALL*');
+
+    assert.equal(store.remove('missing'), false);
+    assert.equal(notifications, 2);
+    assert.equal(store.remove('WALLS'), true);
+    assert.equal(notifications, 3);
+    assert.deepEqual(store.getSnapshot(), []);
+    store.clear();
+    assert.equal(notifications, 3, 'clearing an empty list is a no-op');
+    store.save('One', 'A*');
+    assert.equal(notifications, 4);
+  } finally {
+    unsubscribe();
+    store.clear();
+  }
+
+  // The exported session store keeps saved filters across dialog mounts.
+  sessionLayerWalkFilters.clear();
+  try {
+    const saved = sessionLayerWalkFilters.save('Session', '*WALL*');
+    assert.equal(saved.kind, 'saved');
+    assert.equal(sessionLayerWalkFilters.getSnapshot().length, 1);
+    assert.equal(sessionLayerWalkFilters.getSnapshot()[0].name, 'Session');
+  } finally {
+    sessionLayerWalkFilters.clear();
+  }
+});
+
+test('the Layer List shortcut menu exposes all twelve real actions in official order', () => {
+  const layers = [
+    layer('0', { current: true, used: false }),
+    layer('WALLS', { used: true }),
+    layer('DIMS', { used: false }),
   ];
   assert.equal(LAYER_WALK_MENU_ORDER.length, 12);
   assert.deepEqual([...LAYER_WALK_MENU_ORDER], [
@@ -131,17 +288,21 @@ test('the Layer List shortcut menu exposes real keep-set actions and disabled pe
     LAYER_WALK_MENU_IDS.saveCurrentFilter,
     LAYER_WALK_MENU_IDS.deleteCurrentFilter,
   ]);
-  assert.deepEqual([...LAYER_WALK_MENU_PENDING_IDS], LAYER_WALK_MENU_ORDER.slice(6));
+  assert.deepEqual([...LAYER_WALK_MENU_PENDING_IDS], []);
 
   const model = layerWalkContextMenu({
     layers,
     selected: new Set(['0', 'WALLS']),
     highlighted: new Set(['DIMS']),
+    filterPattern: 'A*',
+    selectedFilter: 'Walls',
+    savedFilters: [{ name: 'Walls', pattern: 'W*' }],
     busy: false,
     ready: true,
   });
   const items = model.sections.flatMap(section => section.items);
   assert.deepEqual(items.map(item => item.id), [...LAYER_WALK_MENU_ORDER]);
+  for (const item of items) assert.equal(item.pendingKey, undefined, item.id);
   const byId = Object.fromEntries(items.map(item => [item.id, item]));
   assert.equal(byId[LAYER_WALK_MENU_IDS.holdSelection].enabled, true);
   assert.equal(byId[LAYER_WALK_MENU_IDS.releaseSelection].enabled, false);
@@ -149,10 +310,12 @@ test('the Layer List shortcut menu exposes real keep-set actions and disabled pe
   assert.equal(byId[LAYER_WALK_MENU_IDS.selectAll].enabled, true);
   assert.equal(byId[LAYER_WALK_MENU_IDS.clearAll].enabled, true);
   assert.equal(byId[LAYER_WALK_MENU_IDS.invertSelection].enabled, true);
-  for (const id of LAYER_WALK_MENU_PENDING_IDS) {
-    assert.equal(byId[id].enabled, false, id);
-    assert.equal(byId[id].pendingKey, id.replace('.menu.', '.menu.pending.'), id);
-  }
+  assert.equal(byId[LAYER_WALK_MENU_IDS.selectUnreferenced].enabled, true);
+  assert.equal(byId[LAYER_WALK_MENU_IDS.saveLayerState].enabled, true);
+  assert.equal(byId[LAYER_WALK_MENU_IDS.inspect].enabled, true);
+  assert.equal(byId[LAYER_WALK_MENU_IDS.copyAsFilter].enabled, true);
+  assert.equal(byId[LAYER_WALK_MENU_IDS.saveCurrentFilter].enabled, true);
+  assert.equal(byId[LAYER_WALK_MENU_IDS.deleteCurrentFilter].enabled, true);
 
   const releasing = layerWalkContextMenu({
     layers,
@@ -177,20 +340,54 @@ test('the Layer List shortcut menu exposes real keep-set actions and disabled pe
   assert.equal(allItems[LAYER_WALK_MENU_IDS.holdSelection].enabled, false);
   assert.equal(allItems[LAYER_WALK_MENU_IDS.releaseSelection].enabled, true);
 
-  const busy = layerWalkContextMenu({
-    layers,
-    selected: new Set(['0', 'WALLS']),
-    highlighted: new Set(['DIMS']),
-    busy: true,
+  // The derived actions disable honestly when they have nothing to act on.
+  const usedLayers = [layer('0', { current: true, used: true }), layer('WALLS', { used: true })];
+  const derivedOff = layerWalkContextMenu({
+    layers: usedLayers,
+    selected: new Set(['0']),
+    highlighted: new Set(),
+    filterPattern: '',
+    savedFilters: [],
   });
-  const busyItems = busy.sections.flatMap(section => section.items).slice(0, 6);
-  assert.equal(busyItems.every(item => item.enabled === false), true, 'a write in flight disables local edits');
-  const notReady = layerWalkContextMenu({ layers, ready: false, highlighted: new Set(['DIMS']) });
-  assert.equal(notReady.sections.flatMap(section => section.items).slice(0, 6).every(item => item.enabled === false), true);
+  const derivedItems = Object.fromEntries(
+    derivedOff.sections.flatMap(section => section.items).map(item => [item.id, item]),
+  );
+  assert.equal(derivedItems[LAYER_WALK_MENU_IDS.selectUnreferenced].enabled, false);
+  assert.equal(derivedItems[LAYER_WALK_MENU_IDS.inspect].enabled, false);
+  assert.equal(derivedItems[LAYER_WALK_MENU_IDS.saveCurrentFilter].enabled, false);
+  assert.equal(derivedItems[LAYER_WALK_MENU_IDS.deleteCurrentFilter].enabled, false);
+  assert.equal(derivedItems[LAYER_WALK_MENU_IDS.saveLayerState].enabled, true);
+  assert.equal(derivedItems[LAYER_WALK_MENU_IDS.copyAsFilter].enabled, true);
+
+  const invalidFilter = layerWalkContextMenu({
+    layers,
+    selected: new Set(['0']),
+    highlighted: new Set(['DIMS']),
+    filterPattern: '~',
+  });
+  assert.equal(
+    invalidFilter.sections.flatMap(section => section.items)
+      .find(item => item.id === LAYER_WALK_MENU_IDS.saveCurrentFilter)?.enabled,
+    false,
+  );
+
+  for (const context of [
+    { layers, selected: new Set(['0', 'WALLS']), highlighted: new Set(['DIMS']), busy: true },
+    { layers, selected: new Set(['0', 'WALLS']), highlighted: new Set(['DIMS']), ready: false },
+  ]) {
+    const disabled = layerWalkContextMenu(context);
+    assert.equal(
+      disabled.sections.flatMap(section => section.items).every(item => item.enabled === false),
+      true,
+      'busy or not-ready disables every action',
+    );
+  }
 });
 
 test('the Layer Walk dialog mounts through the shared chrome surface and keys exist', async () => {
   const dialog = await readModule('components/LayerWalkDialog.tsx');
+  const model = await readModule('layers/layer-walk.ts');
+  const filterModel = await readModule('layers/layer-walk-filter.ts');
   assert.ok(dialog.includes('createPortal('));
   assert.ok(dialog.includes('sharedLayersStore()'));
   assert.ok(dialog.includes('layerWalkCommand(keepNames)'));
@@ -214,12 +411,39 @@ test('the Layer Walk dialog mounts through the shared chrome surface and keys ex
   assert.ok(dialog.includes('requestClose'));
   assert.ok(dialog.includes('restoreNow'));
   assert.ok(dialog.includes("t('layer_walk.invert_selection')"));
-  assert.ok(dialog.includes("t('layer_walk.filter_pending')"));
-  assert.ok(dialog.includes("t('layer_walk.pending_placeholders')"));
   assert.ok(dialog.includes("t('layer_walk.select_objects')"));
   assert.ok(dialog.includes("t('layer_walk.purge')"));
   assert.ok(dialog.includes('data-pending="true"'));
-  assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(dialog), false, 'no hardcoded CJK');
+  // Real Filter, Purge, Save Layer State, Copy as Filter, Select Unreferenced, Inspect.
+  assert.ok(dialog.includes('layerWalkVisibleRows'));
+  assert.ok(dialog.includes('layerWalkFilterPatternValid'));
+  assert.ok(dialog.includes('sessionLayerWalkFilters'));
+  assert.ok(dialog.includes('filterEnabled'));
+  assert.ok(dialog.includes('filterPattern'));
+  assert.ok(dialog.includes("t('layer_walk.filter')"));
+  assert.ok(dialog.includes("t('layer_walk.filter_invalid')"));
+  assert.ok(dialog.includes("t('layer_walk.filter_list')"));
+  assert.ok(dialog.includes('applySavedFilter'));
+  assert.ok(dialog.includes('LAYER_WALK_PURGE_COMMAND'));
+  assert.ok(dialog.includes('PURGE LAYER'));
+  assert.ok(dialog.includes("t('layer_walk.purge_confirm')"));
+  assert.ok(dialog.includes('layerWalkSaveStateCommand'));
+  assert.ok(dialog.includes('LAYERSTATE SAVE'));
+  assert.ok(dialog.includes('readLayerStates'));
+  assert.ok(dialog.includes('writeClipboardText'));
+  assert.ok(dialog.includes('layerWalkCopyFilterText'));
+  assert.ok(dialog.includes('layerWalkSelectUnreferenced'));
+  assert.ok(dialog.includes('layerWalkUnreferencedNames'));
+  assert.ok(dialog.includes('layerWalkInspectTarget'));
+  assert.ok(dialog.includes("t('layer_walk.select_objects_pending')"));
+  assert.ok(dialog.includes("t('layer_walk.pending_placeholders')"));
+  assert.equal(dialog.includes("t('layer_walk.filter_pending')"), false);
+  assert.ok(model.includes("export const LAYER_WALK_PURGE_COMMAND = 'PURGE LAYER';"));
+  assert.ok(model.includes("export const LAYER_WALK_SAVE_STATE_PREFIX = 'LAYERSTATE SAVE ';"));
+  assert.ok(filterModel.includes('export function createLayerWalkFilterStore'));
+  assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(dialog), false, 'no hardcoded CJK in dialog');
+  assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(model), false, 'no hardcoded CJK in model');
+  assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(filterModel), false, 'no hardcoded CJK in filter model');
   const surfaces = await readModule('chrome/surfaces.ts');
   assert.ok(surfaces.includes('readonly layerWalk: boolean'));
   assert.ok(surfaces.includes('export function openLayerWalk()'));
@@ -234,25 +458,45 @@ test('the Layer Walk dialog mounts through the shared chrome surface and keys ex
     for (const key of ['layer_walk.title', 'layer_walk.hint', 'layer_walk.current_layer',
       'layer_walk.title_count', 'layer_walk.layer_list', 'layer_walk.invert_selection',
       'layer_walk.always_show', 'layer_walk.restore_on_exit', 'layer_walk.restore_on_exit_hint',
-      'layer_walk.filter', 'layer_walk.filter_pending', 'layer_walk.select_objects',
-      'layer_walk.purge', 'layer_walk.pending_placeholders',
+      'layer_walk.filter', 'layer_walk.filter_placeholder', 'layer_walk.filter_input',
+      'layer_walk.filter_hint', 'layer_walk.filter_invalid', 'layer_walk.filter_list',
+      'layer_walk.filter_list_empty', 'layer_walk.filter_name_label',
+      'layer_walk.filter_name_placeholder', 'layer_walk.filter_name_invalid',
+      'layer_walk.filter_pattern_invalid', 'layer_walk.filter_apply_aria',
+      'layer_walk.filter_saved', 'layer_walk.filter_updated', 'layer_walk.filter_deleted',
+      'layer_walk.filter_delete_failed', 'layer_walk.unreferenced_count',
+      'layer_walk.unreferenced_selected', 'layer_walk.unreferenced_none',
+      'layer_walk.purge', 'layer_walk.purge_confirm', 'layer_walk.purge_removed',
+      'layer_walk.purge_none', 'layer_walk.purge_failed', 'layer_walk.purge_unavailable',
+      'layer_walk.layer_state_name_label', 'layer_walk.layer_state_name_placeholder',
+      'layer_walk.layer_state_name_invalid', 'layer_walk.layer_state_unavailable',
+      'layer_walk.copy_filter_done', 'layer_walk.copy_filter_failed', 'layer_walk.copy_filter_empty',
+      'layer_walk.inspect_title', 'layer_walk.inspect_close', 'layer_walk.inspect_reference',
+      'layer_walk.inspect_used', 'layer_walk.inspect_unreferenced', 'layer_walk.inspect_hint',
+      'layer_walk.select_objects', 'layer_walk.select_objects_pending',
+      'layer_walk.pending_placeholders',
       'layer_walk.menu.hold_selection', 'layer_walk.menu.release_selection',
       'layer_walk.menu.release_all', 'layer_walk.menu.select_all',
       'layer_walk.menu.clear_all', 'layer_walk.menu.invert_selection',
       'layer_walk.menu.select_unreferenced', 'layer_walk.menu.save_layer_state',
       'layer_walk.menu.inspect', 'layer_walk.menu.copy_as_filter',
       'layer_walk.menu.save_current_filter', 'layer_walk.menu.delete_current_filter',
-      'layer_walk.menu.pending.select_unreferenced', 'layer_walk.menu.pending.save_layer_state',
-      'layer_walk.menu.pending.inspect', 'layer_walk.menu.pending.copy_as_filter',
-      'layer_walk.menu.pending.save_current_filter', 'layer_walk.menu.pending.delete_current_filter',
       'layer_walk.override_count', 'layer_walk.hidden', 'layer_walk.select_all',
       'layer_walk.clear_all', 'layer_walk.apply', 'layer_walk.restore',
       'layer_walk.error.none', 'layer_walk.error.name', 'layer_walk.error.failed',
-      'draw.kind.laywalk', 'draw.kind.laywalk.hint']) {
+      'layers.states.saved', 'layers.states.write_failed', 'layers.states.name_empty',
+      'layers.states.read_failed', 'layers.color', 'layers.color.aci', 'layers.linetype',
+      'layers.lineweight', 'layers.transparency', 'layers.current',
+      'layers.overridden_marker', 'layers.locked', 'layers.frozen', 'layers.off',
+      'layers.no_plot', 'tool.cancel', 'draw.kind.laywalk', 'draw.kind.laywalk.hint']) {
       assert.equal(typeof catalog[key], 'string', key);
       assert.ok(catalog[key].trim().length > 0, key);
     }
   }
   assert.match(en['layer_walk.title_count'], /\{count\}/);
   assert.match(en['layer_walk.title_count'], /layers/i);
+  assert.match(en['layer_walk.filter_apply_aria'], /\{name\}/);
+  assert.match(en['layer_walk.filter_apply_aria'], /\{pattern\}/);
+  assert.match(zh['layer_walk.filter_apply_aria'], /\{name\}/);
+  assert.match(zh['layer_walk.filter_apply_aria'], /\{pattern\}/);
 });

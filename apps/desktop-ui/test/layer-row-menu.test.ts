@@ -292,7 +292,7 @@ test('the palette, row, menu and menu model wire the real actions and pending re
   // The palette passes its real state into the pure model and dispatches.
   assert.ok(palette.includes('useLayerRowSelection(state.layers, rows, shell.documentLabel ?? null)'));
   assert.ok(palette.includes('layerContextMenu(menuLayer, {'));
-  for (const field of ['busy: controlsBusy,', 'filtersOpen,', 'invertFilter,', 'selected: rowSelection.selected,', 'rows,', 'canCreate,']) {
+  for (const field of ['busy: controlsBusy,', 'filtersOpen,', 'invertFilter: viewFilters.invertFilter,', 'selected: rowSelection.selected,', 'rows,', 'canCreate,']) {
     assert.ok(palette.includes(field), `model reads ${field}`);
   }
   assert.ok(palette.includes('runLayerMenuAction(item.id, layer, {'));
@@ -300,7 +300,7 @@ test('the palette, row, menu and menu model wire the real actions and pending re
     'setCurrent: makeCurrent', 'newLayer: openCreate', 'rename: openRename', 'delete: openDelete',
     'toggleFilters: () => setFiltersOpen(open => !open)',
     'openFilters: focusFilterList',
-    'toggleInvertFilter: () => setInvertFilter(value => !value)',
+    'toggleInvertFilter: () => viewFilters.setInvertFilter(value => !value)',
     'selectAll: rowSelection.selectAllRows',
     'clearAll: rowSelection.clearSelection',
     'selectAllButCurrent: rowSelection.selectAllButCurrentRows',

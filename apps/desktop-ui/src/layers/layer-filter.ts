@@ -171,3 +171,17 @@ export function invertLayerRows(all: readonly LayerRow[], shown: readonly LayerR
   const kept = new Set(shown.map(row => row.name));
   return all.filter(row => !kept.has(row.name));
 }
+
+// The session-only user property filters live in their own model/store module;
+// re-exported here so callers of the filter model find the row matcher and
+// session store from one import surface.
+export {
+  filterLayersByUserFilter,
+  matchesUserFilter,
+  sharedUserFilterStore,
+} from './layer-user-filter.ts';
+export type {
+  LayerFilterCondition,
+  LayerUserFilter,
+  LayerUserFilterRow,
+} from './layer-user-filter.ts';

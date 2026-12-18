@@ -13,7 +13,10 @@ import { Button, IconButton } from './primitives.tsx';
 import { useI18n, useShell } from '../context.ts';
 import {
   filterSystemVariables,
+  systemVariableMetadata,
   systemVariableRows,
+  systemVariableReferenceSavedInKey,
+  systemVariableSavedInKey,
   watchedSystemVariableRows,
   systemVariableSetCommand,
   systemVariableValueErrorKey,
@@ -41,7 +44,10 @@ export function SystemVariablesDialog({ onClose, monitor = false }: SystemVariab
     () => (watchedOnly ? watchedSystemVariableRows(rows) : rows),
     [rows, watchedOnly],
   );
-  const filtered = useMemo(() => filterSystemVariables(candidates, query), [candidates, query]);
+  const filtered = useMemo(
+    () => filterSystemVariables(candidates, query, t),
+    [candidates, query, t],
+  );
   const [selected, setSelected] = useState<string | null>(() => {
     const list = systemVariableRows(shell.status);
     const scoped = monitor ? watchedSystemVariableRows(list) : list;
@@ -56,6 +62,7 @@ export function SystemVariablesDialog({ onClose, monitor = false }: SystemVariab
   const [error, setError] = useState<string | null>(null);
   const hasDocument = Boolean(shell.status?.documentLabel) && !shell.status?.loading;
   const selectedRow = rows.find(row => row.name === selected) ?? null;
+  const metadata = selectedRow ? systemVariableMetadata(selectedRow.name) : null;
 
   useEffect(() => {
     if (selected !== null && rows.some(row => row.name === selected)) {
@@ -223,7 +230,35 @@ export function SystemVariablesDialog({ onClose, monitor = false }: SystemVariab
                       <dl className="sysvar__details">
                         <dt>{t('system_variables.kind')}</dt><dd>{selectedRow.kind ?? '—'}</dd>
                         <dt>{t('system_variables.value')}</dt><dd>{selectedRow.value ?? '—'}</dd>
+                        <dt>{t('system_variables.initial_value')}</dt>
+                        <dd data-sysvar-meta="initial" title={t('system_variables.reference_note')}>
+                          {metadata?.initial ?? '—'}
+                        </dd>
+                        <dt>{t('system_variables.saved_in')}</dt>
+                        <dd data-sysvar-meta="saved-in">
+                          {metadata === null
+                            ? '—'
+                            : metadata.referenceSavedIn !== null
+                              ? t('system_variables.saved_in_with_reference', {
+                                  build: t(systemVariableSavedInKey(metadata.savedIn)),
+                                  reference: t(
+                                    systemVariableReferenceSavedInKey(metadata.referenceSavedIn),
+                                  ),
+                                })
+                              : t(systemVariableSavedInKey(metadata.savedIn))}
+                        </dd>
                       </dl>
+                      <div className="sysvar__description" data-sysvar-meta="description">
+                        <span className="sysvar__description-label">
+                          {t('system_variables.description')}
+                        </span>
+                        <p className="sysvar__description-text">
+                          {metadata === null ? '—' : t(metadata.descriptionKey)}
+                        </p>
+                      </div>
+                      <p className="sysvar__reference-note">
+                        {t('system_variables.reference_note')}
+                      </p>
                       {selectedRow.absent !== null ? (
                         <p className="sysvar__warning">
                           {t('system_variables.absent_detail', { reason: selectedRow.absent })}

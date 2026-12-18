@@ -134,3 +134,82 @@ test('the Quick Properties float mounts through the shared properties palette an
     }
   }
 });
+
+test('the Quick Properties header follows 2024: grip, Object Type, pending CUI, open full, close, no title row', async () => {
+  const palette = await readModule('components/PropertiesPalette.tsx');
+  const headerStart = palette.indexOf('<header className="palette__head">');
+  assert.ok(headerStart > 0, 'the header keeps the palette__head drag-handle class');
+  const headerEnd = palette.indexOf('</header>', headerStart);
+  const header = palette.slice(headerStart, headerEnd);
+  const quickStart = header.indexOf('{quick ? (');
+  const quickEnd = header.indexOf(') : (', quickStart);
+  assert.ok(quickStart > 0 && quickEnd > quickStart, 'the quick header branch exists');
+  const quickHead = header.slice(quickStart, quickEnd);
+  const fullHead = header.slice(quickEnd);
+  // No visible "Quick Properties" title row in the quick header; the section's
+  // aria-label and the floating window name carry the accessible name.
+  assert.equal(quickHead.includes('<h2>'), false, 'the quick header has no title text row');
+  assert.equal(quickHead.includes("t('quick_properties.title')"), false, 'no title text in the quick header');
+  // Drag grip is visual chrome, not a control; the header stays draggable.
+  assert.ok(quickHead.includes('properties__quick-grip'));
+  assert.ok(quickHead.includes('aria-hidden="true"'));
+  // Object Type is a read-only combobox display of the real context label, with
+  // no fake dropdown affordances.
+  const outputStart = quickHead.indexOf('<output');
+  const outputEnd = quickHead.indexOf('</output>', outputStart);
+  assert.ok(outputStart > 0 && outputEnd > outputStart);
+  const strip = quickHead.slice(outputStart, outputEnd);
+  assert.ok(strip.includes('role="combobox"'));
+  assert.ok(strip.includes('aria-readonly="true"'));
+  assert.ok(strip.includes("t('properties.topbar.object_type')"));
+  assert.ok(strip.includes('{contextLabel}'));
+  assert.equal(strip.includes('<option'), false);
+  assert.equal(strip.includes('<select'), false);
+  assert.equal(strip.includes('onClick'), false);
+  assert.equal(strip.includes('chevronDown'), false);
+  assert.equal(strip.includes('aria-haspopup'), false);
+  // CUI Customize is disabled pending, with a title and described-by note and
+  // no click handler (the CUI object/property model is not modelled).
+  const cuiStart = quickHead.indexOf('properties__cui');
+  const openFullAt = quickHead.indexOf("quick_properties.open_full");
+  assert.ok(cuiStart > 0 && openFullAt > cuiStart, 'Customize precedes Open Properties');
+  const cui = quickHead.slice(cuiStart, openFullAt);
+  assert.ok(cui.includes('disabled'));
+  assert.ok(cui.includes('data-pending="true"'));
+  assert.ok(cui.includes("t('quick_properties.customize')"));
+  assert.ok(cui.includes("t('quick_properties.customize_pending')"));
+  assert.ok(cui.includes('aria-describedby="quick-properties-customize-pending"'));
+  assert.equal(cui.includes('onClick'), false, 'Customize never pretends to open the CUI editor');
+  assert.ok(quickHead.includes('id="quick-properties-customize-pending"'));
+  // Open Properties (this build's extension) and Close stay real controls.
+  const openFullBlock = quickHead.slice(openFullAt, quickHead.indexOf('closePalette', openFullAt));
+  assert.ok(openFullBlock.includes("onClick={() => { onClose?.(); shell.runCommand('PROPERTIES'); }}"));
+  assert.ok(quickHead.includes("label={t('properties.close')}"));
+  assert.ok(quickHead.includes('onClick={closePalette}'));
+  const closeFnStart = palette.indexOf('function closePalette()');
+  assert.ok(closeFnStart > 0);
+  const closeFnEnd = palette.indexOf('\n  }\n', closeFnStart);
+  const closeFn = palette.slice(closeFnStart, closeFnEnd);
+  assert.ok(closeFn.includes('if (quick && onClose) { onClose(); return; }'));
+  assert.ok(closeFn.includes("shell.runCommand('PROPERTIESCLOSE')"));
+  // The full Properties header is unchanged: Properties title + close only.
+  assert.ok(fullHead.includes("<h2><Icon name=\"properties\" size={15} />{t('properties.panel')}</h2>"));
+  assert.ok(fullHead.includes("label={t('properties.close')}"));
+  assert.equal(fullHead.includes('quick_properties.'), false, 'full header keeps no quick controls');
+  // Quick folds Object Type into the header, so the full topbar is gated out
+  // (no duplicate Object Type read-only display).
+  const topbarAt = palette.indexOf('<div className="properties__topbar">');
+  assert.ok(topbarAt > 0);
+  const gate = palette.lastIndexOf('{!quick ? (', topbarAt);
+  assert.ok(gate > 0 && topbarAt - gate < 160, 'the topbar renders in the full variant only');
+  for (const catalog of [zh, en]) {
+    for (const key of [
+      'quick_properties.customize',
+      'quick_properties.customize_short',
+      'quick_properties.customize_pending',
+    ]) {
+      assert.equal(typeof catalog[key], 'string', key);
+      assert.ok(catalog[key].trim().length > 0, key);
+    }
+  }
+});

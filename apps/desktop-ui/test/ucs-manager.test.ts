@@ -85,7 +85,7 @@ test('ucsNamed status parses strictly and is optional for older hosts', () => {
 test('the UCS Manager mounts through the shared chrome surface and keys exist', async () => {
   const dialog = await readModule('components/UcsManagerDialog.tsx');
   assert.ok(dialog.includes('createPortal('));
-  assert.ok(dialog.includes('ucsManagerRows(shell.status)'));
+  assert.ok(dialog.includes('ucsDialogRows(shell.status)'));
   assert.ok(dialog.includes('await shell.submitCommand(line)'));
   assert.ok(dialog.includes("import './ucs-manager.css'"));
   assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(dialog), false, 'no hardcoded CJK');
@@ -106,9 +106,17 @@ test('the UCS Manager mounts through the shared chrome surface and keys exist', 
       'ucs_manager.delete_confirm', 'ucs_manager.save_current', 'ucs_manager.save',
       'ucs_manager.origin', 'ucs_manager.x_axis', 'ucs_manager.y_axis', 'ucs_manager.z_axis',
       'ucs_manager.no_document', 'ucs_manager.empty', 'ucs_manager.error.required',
-      'ucs_manager.error.invalid_name', 'ucs_manager.error.failed', 'draw.kind.ucsman.hint']) {
+      'ucs_manager.error.invalid_name', 'ucs_manager.error.failed', 'draw.kind.ucsman.hint',
+      'ucs_manager.set_current', 'ucs_manager.details',
+      'ucs_manager.tab.named', 'ucs_manager.tab.orthographic', 'ucs_manager.tab.settings',
+      'ucs_manager.details_title', 'ucs_manager.pending.orthographic',
+      'ucs_manager.pending.settings']) {
       assert.equal(typeof catalog[key], 'string', key);
       assert.ok(catalog[key].trim().length > 0, key);
     }
   }
+  assert.equal(en['ucs_manager.title'], 'UCS');
+  assert.equal(zh['ucs_manager.title'], 'UCS');
+  assert.equal(en['ucs_manager.set_current'], 'Set Current');
+  assert.equal(en['ucs_manager.restore'], 'Set Current', 'the old Restore label is aligned to Set Current');
 });

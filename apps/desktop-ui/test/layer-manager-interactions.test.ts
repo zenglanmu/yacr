@@ -225,7 +225,7 @@ test('the palette portals the shared ContextMenu and wires the row context-menu 
   assert.ok(palette.includes('document.body'), 'out of the clipping palette window');
   assert.ok(palette.includes('layerContextMenu(menuLayer, {'), 'the pure model builds the menu from the palette state');
   assert.ok(palette.includes('filtersOpen,'));
-  assert.ok(palette.includes('invertFilter,'));
+  assert.ok(palette.includes('invertFilter: viewFilters.invertFilter,'));
   assert.ok(palette.includes('selected: rowSelection.selected,'));
   assert.ok(palette.includes('onRun={item => runLayerMenu(item, menuLayer)}'));
   assert.ok(palette.includes('runLayerMenuAction(item.id, layer, {'));
@@ -234,7 +234,7 @@ test('the palette portals the shared ContextMenu and wires the row context-menu 
   for (const handler of [
     'setCurrent: makeCurrent', 'newLayer: openCreate', 'rename: openRename', 'delete: openDelete',
     'toggleFilters: () => setFiltersOpen(open => !open)',
-    'toggleInvertFilter: () => setInvertFilter(value => !value)',
+    'toggleInvertFilter: () => viewFilters.setInvertFilter(value => !value)',
     'openLayerStates: () => setStatesOpen(true)',
     'selectAll: rowSelection.selectAllRows', 'clearAll: rowSelection.clearSelection',
   ]) {
@@ -258,8 +258,10 @@ test('the palette portals the shared ContextMenu and wires the row context-menu 
 test('the header band renders buttons and the sorting helper stays local and pure', async () => {
   const palette = await readModule('components/LayersPalette.tsx');
   const sort = await readModule('layers/layer-sort.ts');
-  assert.ok(palette.includes("filterLayersByState(filteredRows, stateFilter)"), 'the state filter runs on the search result');
-  assert.ok(palette.includes('invertLayerRows(state.layers, stateRows)'), 'the invert toggle complements the state-filtered view');
+  const viewFilterHook = await readModule('layers/use-layer-view-filters.ts');
+  assert.ok(viewFilterHook.includes('filterLayersByState(searched, stateFilter)'), 'the state filter runs on the search result');
+  assert.ok(viewFilterHook.includes('invertLayerRows(layers, matchedRows)'), 'the invert toggle complements the filtered view');
+  assert.ok(palette.includes('useLayerViewFilters(state.layers, filteredRows)'), 'the palette uses the shared view-filter hook');
   assert.ok(palette.includes('sortLayers(viewRows, sort)'), 'sorting runs after search + state filter + invert');
   assert.ok(palette.includes('nextSort(current, key)'));
   assert.ok(palette.includes('const [sort, setSort] = useState<LayerSort | null>(null);'));
