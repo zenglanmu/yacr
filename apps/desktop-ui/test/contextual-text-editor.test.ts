@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import { readCatalog, readModule } from './helpers.ts';
 import {
   CONTEXTUAL_TEXT_PANEL_IDS,
+  CONTEXTUAL_TEXT_FORMATTING_ORDER,
   CONTEXTUAL_TEXT_TAB,
   TEXT_EDITOR_PENDING_KEYS,
 } from '../src/ribbon/contextual-text.ts';
@@ -256,4 +257,67 @@ test('no catalog sentence of this family names the reference product or its year
 
 test('the module carries no hardcoded CJK', async () => {
   assert.equal(/[\u3400-\u9fff]/.test(await readModule('ribbon/contextual-text.ts')), false);
+});
+
+// --- Order and copy corrections --------------------------------------------
+
+test('the Formatting panel keeps the reference control order', () => {
+  // Pinned against the reference help page's Formatting table (see the constant's
+  // own comment): Match Text Formatting, Bold, Italic, Strikethrough, Underline,
+  // Overline, Stack, Superscript, Subscript, Change Case, Font, Color, **Clear
+  // Formatting**, Oblique Angle, Tracking, Width Factor — with this build's own
+  // Fit Text trailing.
+  const panel = panels.get('contextual_text_formatting');
+  assert.deepEqual(panel.items.map(candidate => candidate.id), [...CONTEXTUAL_TEXT_FORMATTING_ORDER]);
+  const order = panel.items.map(candidate => candidate.id);
+  // Clear Formatting follows Font and Color. A round of notes asked for it to
+  // move ahead of them; the reference table does not put it there, so this
+  // assertion is what keeps the correction from being re-applied.
+  assert.ok(order.indexOf('CLEAR_FORMATTING') > order.indexOf('FONT'), 'after Font');
+  assert.ok(order.indexOf('CLEAR_FORMATTING') > order.indexOf('TEXT_COLOR'), 'after Color');
+  assert.ok(order.indexOf('CLEAR_FORMATTING') < order.indexOf('OBLIQUE_ANGLE'), 'before Oblique Angle');
+  assert.ok(order.indexOf('TCASE') < order.indexOf('FONT'), 'Change Case precedes Font');
+  assert.equal(order[order.length - 1], 'TEXTFIT', 'this build’s width control trails the reference rows');
+});
+
+test('the three corrected pending sentences state what the code really does', () => {
+  const sentence = key => [en[key], zh[key]];
+  const [enLineSpacing, zhLineSpacing] = sentence('ribbon.text_editor.pending.line_spacing');
+  // Line spacing really is stored on the entity and read on import; the gap is
+  // the write command and the per-paragraph model, not the field.
+  for (const text of [enLineSpacing, zhLineSpacing]) {
+    assert.equal(/not stored|未存储/.test(text), false, text);
+  }
+  assert.match(enLineSpacing, /stored/);
+  assert.match(zhLineSpacing, /存储/);
+  assert.match(enLineSpacing, /no write command/);
+
+  const [enRichText, zhRichText] = sentence('ribbon.text_editor.pending.rich_text');
+  // The two sides are named apart: the editing side has no runs, the display
+  // side does parse them. A sentence that mentions only one side is the bug this
+  // test was written for.
+  assert.match(enRichText, /editing side/i);
+  assert.match(enRichText, /display side/i);
+  assert.match(enRichText, /parse/i);
+  assert.match(zhRichText, /编辑侧/);
+  assert.match(zhRichText, /显示侧/);
+
+  const [enMetrics, zhMetrics] = sentence('ribbon.text_editor.pending.character_metrics');
+  // Oblique angle and width factor are parsed per character onto the run; the
+  // missing piece is the setter and the write path.
+  assert.match(enMetrics, /per character/);
+  assert.match(zhMetrics, /逐字符/);
+  assert.equal(/style-level fields in this build/i.test(enMetrics), false, enMetrics);
+  assert.equal(/样式级字段/.test(zhMetrics), false, zhMetrics);
+
+  // None of the three may promise a capability this build does not have.
+  for (const key of [
+    'ribbon.text_editor.pending.line_spacing',
+    'ribbon.text_editor.pending.rich_text',
+    'ribbon.text_editor.pending.character_metrics',
+  ]) {
+    for (const text of sentence(key)) {
+      assert.equal(/implemented|已实现|已支持/.test(text), false, `${key}: ${text}`);
+    }
+  }
 });

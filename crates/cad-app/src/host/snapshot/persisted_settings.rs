@@ -1,8 +1,8 @@
 //! Dirty tracking for the session-owned file-level `.ymodel` settings.
 //!
 //! The 13 file-level system variables, the named UCS table, the `MLSTYLE`
-//! multiline style table and the named layer-state store live on
-//! [`SessionState`] while a document is open; the `.ymodel` header is written
+//! multiline style table, the named layer-state store and the named page-setup
+//! library live on [`SessionState`] while a document is open; the `.ymodel` header is written
 //! from them by [`crate::host::SnapshotInput::build`] and restored by
 //! [`crate::host::HostController::install_snapshot`]. Changing one of them is a
 //! document edit (AutoCAD marks the drawing modified), so this module notices
@@ -36,6 +36,7 @@ impl HostController {
         let current_named = self.session.persisted_named_ucs();
         let current_styles = self.session.persisted_multiline_styles();
         let current_layer_states = self.session.persisted_layer_states();
+        let current_page_setups = self.session.persisted_page_setups();
         let Some(document) = self
             .application
             .workspace
@@ -48,6 +49,7 @@ impl HostController {
             && document.persistence.header.named_ucs == current_named
             && document.persistence.header.multiline_styles == current_styles
             && document.persistence.header.layer_states == current_layer_states
+            && document.persistence.header.page_setups == current_page_setups
         {
             return false;
         }
@@ -55,6 +57,7 @@ impl HostController {
         document.persistence.header.named_ucs = current_named;
         document.persistence.header.multiline_styles = current_styles;
         document.persistence.header.layer_states = current_layer_states;
+        document.persistence.header.page_setups = current_page_setups;
         if note_revision {
             document.note_header_change();
         }
@@ -96,6 +99,7 @@ impl HostController {
         let current_named = self.session.persisted_named_ucs();
         let current_styles = self.session.persisted_multiline_styles();
         let current_layer_states = self.session.persisted_layer_states();
+        let current_page_setups = self.session.persisted_page_setups();
         let Some(document) = self
             .application
             .workspace
@@ -107,11 +111,13 @@ impl HostController {
         let changed = document.persistence.header.file_settings != current_settings
             || document.persistence.header.named_ucs != current_named
             || document.persistence.header.multiline_styles != current_styles
-            || document.persistence.header.layer_states != current_layer_states;
+            || document.persistence.header.layer_states != current_layer_states
+            || document.persistence.header.page_setups != current_page_setups;
         document.persistence.header.file_settings = current_settings;
         document.persistence.header.named_ucs = current_named;
         document.persistence.header.multiline_styles = current_styles;
         document.persistence.header.layer_states = current_layer_states;
+        document.persistence.header.page_setups = current_page_setups;
         changed
     }
 
@@ -127,10 +133,12 @@ impl HostController {
         let named = document.drawing.named_ucs().to_vec();
         let styles = document.drawing.multiline_styles().clone();
         let layer_states = document.drawing.layer_states().clone();
+        let page_setups = document.drawing.page_setups().clone();
         self.session.restore_file_settings(&settings);
         self.session.restore_named_ucs(named);
         self.session.restore_multiline_styles(&styles);
         self.session.restore_layer_states(&layer_states);
+        self.session.restore_page_setups(&page_setups);
         self.rebase_file_settings_baseline();
         true
     }

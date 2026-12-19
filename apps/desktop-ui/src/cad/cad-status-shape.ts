@@ -35,6 +35,7 @@ import type {
   CadMLeaderStyleStatus,
   CadMultilineStyleStatus,
   CadSystemVariableStatus,
+  CadTableCellStatus,
   CadTableStyleRowStatus,
   CadTableStyleStatus,
   CadLevelStatus,
@@ -77,6 +78,47 @@ export interface CadPolarTracking {
   readonly angleDegrees: number;
   /** The projected distance along the tracking ray, in drawing units. */
   readonly distance: number;
+}
+
+/**
+ * One editable dynamic-input value field, in the host's stable wire spelling.
+ *
+ * `x`/`y` are the planar pair of a free-point entry; `distance` is the single
+ * length field a distance prompt offers (CIRCLE's radius).
+ */
+export type CadDynFieldKind = 'x' | 'y' | 'distance';
+
+/**
+ * The constraint-free live offset from the dynamic-input base point.
+ *
+ * The active polar/`ORTHO` direction is what the *committed* point additionally
+ * obeys, so it is deliberately not folded in here: the field shows where the
+ * cursor and the input snap actually are.
+ */
+export interface CadDynDelta {
+  /** Planar distance in drawing units (finite, strictly positive). */
+  readonly distance: number;
+  /** Direction in degrees, `[0, 360)`. */
+  readonly angleDegrees: number;
+}
+
+/**
+ * The near-cursor dynamic-input projection (`cad_status.dynamicInput`).
+ *
+ * Absent while no drawing capture is active or on a host that predates the
+ * block. `pickOnly` marks an entity-pick step, whose value fields are suppressed;
+ * an empty `fields` list is the honest "this step has no editable field" (a ready
+ * capture waiting for `CONFIRM`), never a fabricated pair.
+ */
+export interface CadDynamicInput {
+  /** The fields the pending step accepts, in cycle order (possibly empty). */
+  readonly fields: readonly CadDynFieldKind[];
+  /** The relative base point `[x, y, z]`, or `null` for a first entry / a pick. */
+  readonly base: WorldPoint | null;
+  /** The live constraint-free delta, or `null` without a base or a live cursor. */
+  readonly delta: CadDynDelta | null;
+  /** Whether the pending step takes an entity pick only (no value field). */
+  readonly pickOnly: boolean;
 }
 
 /** One custom document property (`DWGPROPS CUSTOM <name> <value>`). */
@@ -241,6 +283,17 @@ export interface CadStatus {
    * older host, which reads as the documented default `true`.
    */
   readonly dynamicPrompt?: boolean;
+  /**
+   * The near-cursor dynamic-input value fields (`cad_status.dynamicInput`):
+   * which fields the pending step really accepts, their relative base point and
+   * the constraint-free live delta from it.
+   *
+   * Additive and optional: a host that predates the block (or a session with no
+   * drawing capture) omits it, and the field machine then owns nothing at all
+   * rather than guessing a field set. Every value is the host's projection; the
+   * chrome re-derives no geometry.
+   */
+  readonly dynamicInput?: CadDynamicInput;
   /** Additive host session surfaces: text screen open (`TEXTSCR`) and status-bar tray shown (`TRAYSETTINGS`); absent = closed / shown. */
   readonly textScreen?: boolean; readonly traySettings?: boolean;
   /**
@@ -353,6 +406,8 @@ export interface CadStatus {
   readonly systemVariables?: readonly CadSystemVariableStatus[];
   /** Selected TABLE style snapshot; absent when no single table is selected. */
   readonly tableStyle?: CadTableStyleStatus | null;
+  /** The table cell the user is pointing at; absent when no cell is picked. */
+  readonly tableCell?: CadTableCellStatus | null;
   /**
    * Host-reported performance metrics, or `null`/absent when the host does not
    * publish them. Absence is an explicit "not measured", never a fabricated
@@ -493,6 +548,18 @@ export function tableStyleOf(
   status: Partial<CadStatus> | null | undefined,
 ): CadTableStyleStatus | null {
   return status?.tableStyle ?? null;
+}
+
+/**
+ * The table cell the user is pointing at, or `null` when none is reported.
+ *
+ * An older host omits the block entirely and a host with no cell picked omits it
+ * too: both mean "no current cell", never a fabricated address.
+ */
+export function tableCellOf(
+  status: Partial<CadStatus> | null | undefined,
+): CadTableCellStatus | null {
+  return status?.tableCell ?? null;
 }
 
 /** The modelled system variable rows; an omission is an empty list. */

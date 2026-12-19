@@ -26,6 +26,7 @@ pub mod material;
 pub mod mechanical;
 pub mod outliner;
 pub mod overlays;
+pub mod page_setups;
 pub mod param;
 pub mod popup;
 pub mod protocol;
@@ -92,8 +93,9 @@ pub use session::{
     parse_zoom_argument, typed_command_argument, unsupported_command_reason, unsupported_status,
     BytesDocument, CadActiveScaleStatus, CadActiveSpace, CadBlockStatus, CadCamera,
     CadCommandLogEntry, CadCommandLogKind, CadDimStyleStatus, CadGroupMember, CadGroupStatus,
-    CadImageAdjustStatus, CadImageClipStatus, CadImageStatus, CadLayer, CadLayers,
-    CadLayoutPaperStatus, CadLayoutTab, CadMLeaderStyleStatus, CadMake2DProgress,
+    CadHatchEdit, CadHatchEditColor, CadHatchEditFill, CadHatchEditGradient,
+    CadHatchEditTransparency, CadImageAdjustStatus, CadImageClipStatus, CadImageStatus, CadLayer,
+    CadLayers, CadLayoutPaperStatus, CadLayoutTab, CadMLeaderStyleStatus, CadMake2DProgress,
     CadMeasurementEcho, CadMultilineStyleStatus, CadNamedUcsStatus, CadReferenceStatus,
     CadRuntimeAliasStatus, CadScaleStatus, CadSelection, CadSelectionRow, CadSession,
     CadSettingKey, CadSettingValue, CadSettings, CadStatus, CadSystemVariableStatus,

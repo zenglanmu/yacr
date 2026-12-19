@@ -97,6 +97,28 @@ impl DocumentSnapshot {
         variables_map(&mut self.header.variables)?.insert("layer_states".to_string(), value);
         Ok(())
     }
+
+    /// Replace the header's `variables.page_setups` block with `setups`.
+    ///
+    /// The empty library removes the key (the opt-in rule), and every non-empty
+    /// block is validated before it is written, so a live session value can
+    /// never produce an archive the decoder would refuse.
+    pub fn set_page_setups(
+        &mut self,
+        setups: &crate::DocumentPageSetups,
+    ) -> Result<(), SnapshotError> {
+        if setups.is_default() {
+            let map = variables_map(&mut self.header.variables)?;
+            map.remove("page_setups");
+            return Ok(());
+        }
+        setups.validate().map_err(|error| {
+            SnapshotError::invalid(format!("document.json variables.page_setups: {error}"))
+        })?;
+        let value = variables::encode_page_setups(setups);
+        variables_map(&mut self.header.variables)?.insert("page_setups".to_string(), value);
+        Ok(())
+    }
 }
 
 fn variables_map(variables: &mut Value) -> Result<&mut Map<String, Value>, SnapshotError> {

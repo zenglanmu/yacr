@@ -101,11 +101,72 @@ impl HostController {
                 )?;
                 self.confirm_draw()
             }
-            _ => Err(CadError::Unsupported(format!(
+            // Every other kind falls back to **direct distance entry**: a bare
+            // number at a free-point prompt names the length along the current
+            // preview direction. A step with no free-point field refuses by name
+            // (see [`Self::apply_typed_tool_distance`]).
+            _ => self.apply_typed_tool_distance(number),
+        }
+    }
+
+    /// Apply a typed **direct distance** from the dynamic-input field.
+    ///
+    /// The length is the typed one and the direction is the live constrained
+    /// preview (grid snap plus the active polar/`ORTHO` constraint), resolved by
+    /// [`crate::SessionState::dyn_distance_point`]. Accepted only where the
+    /// pending capture step really offers a free-point field
+    /// ([`crate::dyn_input::DynInputHint`]) — a pick step, a step with no field and
+    /// an entry without a base point are refused **by name**, never reinterpreted
+    /// as a coordinate.
+    ///
+    /// Refusals (`tool.distance_*`, the same family `tool.point_*` uses):
+    ///
+    /// * `tool.distance_invalid: …` — not a finite positive length;
+    /// * `tool.distance_not_point: …` — this step takes no direct distance;
+    /// * `tool.distance_no_base: …` — there is no previous point to measure from;
+    /// * `tool.distance_no_direction: …` — no live cursor (or a zero-length one).
+    fn apply_typed_tool_distance(&mut self, distance: f64) -> CadResult<CommandOutcome> {
+        use crate::dyn_input::DynFieldKind;
+
+        let kind = self.session.draw_kind().ok_or_else(|| {
+            CadError::InvalidInput("tool.value: no drawing tool is active".into())
+        })?;
+        if !distance.is_finite() || distance <= 0.0 {
+            return Err(CadError::InvalidInput(
+                "tool.distance_invalid: a direct distance must be a finite positive number".into(),
+            ));
+        }
+        let hint = self.session.dyn_input_hint().ok_or_else(|| {
+            CadError::Unsupported(format!(
                 "tool.value: '{}' has no typed-value capture",
                 kind.key()
-            ))),
+            ))
+        })?;
+        if hint.pick_only || !hint.fields.contains(&DynFieldKind::X) {
+            return Err(CadError::Unsupported(format!(
+                "tool.distance_not_point: draw kind '{}' takes no direct distance at this step",
+                kind.key()
+            )));
         }
+        let base = hint.base.ok_or_else(|| {
+            CadError::InvalidInput(
+                "tool.distance_no_base: a direct distance needs a previous point".into(),
+            )
+        })?;
+        let point = self
+            .session
+            .dyn_distance_point(base, distance)
+            .ok_or_else(|| {
+                CadError::InvalidInput(
+                    "tool.distance_no_direction: a direct distance needs a live cursor direction"
+                        .into(),
+                )
+            })?;
+        // Exact capture: the length is the typed one, so neither object snap nor
+        // the constraint pipeline may quantify it a second time. `dyn_distance_point`
+        // already used the constrained *direction*.
+        self.session.capture_exact_point(point)?;
+        Ok(CommandOutcome::none())
     }
 
     /// Capture one exact world point without object snap or drafting

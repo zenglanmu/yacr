@@ -239,6 +239,58 @@ pub(crate) fn is_layoutwizard_key(token: &str) -> bool {
         "ARRANGE" | "PLOTDEVICE" | "PLOTSTYLE" | "TITLEBLOCK"
     )
 }
+/// The reserved first words of a `PAGESETUP` **named-library** operation.
+///
+/// They are matched case-insensitively and only when unquoted, so a layout
+/// named `SAVE` is still addressable as `"SAVE"`.
+pub const PAGE_SETUP_LIBRARY_VERBS: [&str; 3] = ["SAVE", "RENAME", "DELETE"];
+
+/// Parse one `PAGESETUP SAVE|RENAME|DELETE` argument (the named library).
+///
+/// `SAVE <name> <layout>` captures that layout's effective page setup under
+/// `name`; `RENAME <old> <new>` renames one entry in place; `DELETE <name>`
+/// removes one entry. Every name may be quoted when it contains spaces. A
+/// missing, extra or unclosed name is refused with the verb's own grammar line,
+/// never coerced into the layout form.
+fn parse_page_setup_library_argument(verb: &str, argument: &str) -> Result<LayoutPayload, String> {
+    let two = |text: &str, grammar: &'static str| -> Result<(String, String), String> {
+        let (first_text, rest) = split_name(text);
+        let first = parse_name(first_text).ok_or_else(|| invalid("pagesetup", grammar))?;
+        let (second_text, tail) = split_name(rest);
+        if !tail.is_empty() {
+            return Err(invalid("pagesetup", grammar));
+        }
+        let second = parse_name(second_text).ok_or_else(|| invalid("pagesetup", grammar))?;
+        Ok((first, second))
+    };
+    match verb {
+        "SAVE" => {
+            let (name, layout) = two(
+                argument,
+                "PAGESETUP SAVE needs <name> <layout> (quote a name that contains spaces)",
+            )?;
+            Ok(LayoutPayload::PageSetupSave { name, layout })
+        }
+        "RENAME" => {
+            let (old, new) = two(
+                argument,
+                "PAGESETUP RENAME needs <old-name> <new-name> (quote a name that contains \
+                 spaces)",
+            )?;
+            Ok(LayoutPayload::PageSetupRename { old, new })
+        }
+        _ => {
+            let name = parse_name(argument).ok_or_else(|| {
+                invalid(
+                    "pagesetup",
+                    "PAGESETUP DELETE needs one <name> (quote a name that contains spaces)",
+                )
+            })?;
+            Ok(LayoutPayload::PageSetupDelete { name })
+        }
+    }
+}
+
 /// Split one `<name>` from the rest of the line.
 ///
 /// A double-quoted name may contain spaces (`"ISO A3 (420.00 x 297.00 MM)"`);
@@ -284,6 +336,26 @@ fn parse_name(text: &str) -> Option<String> {
 /// default (`None`). The optional rotation is one of the four typed quarter
 /// turns; omitted means [`PlotRotation::None`].
 pub fn parse_pagesetup_argument(argument: &str) -> Result<LayoutPayload, String> {
+    // A **library** operation is spelled as the first word of the same selector,
+    // so the named page-setup library needs no second command id:
+    //
+    //   PAGESETUP SAVE <name> <layout>
+    //   PAGESETUP RENAME <old> <new>
+    //   PAGESETUP DELETE <name>
+    //
+    // `SAVE`/`RENAME`/`DELETE` are therefore reserved as an unquoted first word;
+    // a layout literally named one of them is addressed as `"SAVE"` (quoted),
+    // the same "quote it" boundary the paper-name and layout-name grammar
+    // already documents.
+    let (verb_text, verb_rest) = split_name(argument);
+    if !verb_text.starts_with('"') {
+        if let Some(verb) = PAGE_SETUP_LIBRARY_VERBS
+            .iter()
+            .find(|verb| verb.eq_ignore_ascii_case(verb_text))
+        {
+            return parse_page_setup_library_argument(verb, verb_rest);
+        }
+    }
     let (layout_text, rest) = split_name(argument);
     let layout = parse_name(layout_text).ok_or_else(|| {
         invalid(

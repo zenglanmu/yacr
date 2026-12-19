@@ -490,6 +490,8 @@ mod stretch_kinds;
 mod stretch_polygon;
 mod table;
 mod table_appearance;
+// The current table cell: the 1-based address a click on a table resolves to.
+mod table_cell;
 mod table_edit;
 mod table_grid;
 mod table_ops;

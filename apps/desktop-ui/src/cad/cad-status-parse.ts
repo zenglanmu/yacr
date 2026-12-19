@@ -3,7 +3,9 @@ import { parseSelection } from './selection-wire.ts';
 import { parseOrbitCapability } from './host-profile.ts';
 import { parseCadUnits } from './units-format.ts';
 import { parsePolarBlocks } from './cad-status-parse-polar.ts';
+import { parseDynamicInputBlock } from './cad-status-parse-dyn-input.ts';
 import { parseGripSizeBlock } from './cad-status-parse-grip.ts';
+import { isTableStyleStatus, parseTableCellBlock } from './cad-status-parse-table.ts';
 import { parseCadNavigation } from './navigation.ts';
 import { parseOpenProgress, parseOpenSummary } from './open-progress.ts';
 import { parseSceneLoad } from './scene-load.ts';
@@ -548,33 +550,6 @@ function isActiveScaleStatus(value: unknown): boolean {
     && typeof active.named === 'boolean';
 }
 
-/** Whether `value` is one well-formed table-style row value set. */
-function isTableStyleRow(value: unknown): boolean {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
-  const row = value as Record<string, unknown>;
-  return typeof row.textHeight === 'number' && Number.isFinite(row.textHeight) && row.textHeight > 0
-    && typeof row.textStyleName === 'string'
-    && typeof row.alignment === 'string'
-    && ['TL', 'TC', 'TR', 'ML', 'MC', 'MR', 'BL', 'BC', 'BR'].includes(row.alignment);
-}
-
-/** Whether `value` is one well-formed `tableStyle` block. */
-function isTableStyleStatus(value: unknown): boolean {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
-  const style = value as Record<string, unknown>;
-  const finite = (raw: unknown): boolean => typeof raw === 'number' && Number.isFinite(raw);
-  return typeof style.tableId === 'string' && style.tableId.trim().length > 0
-    && typeof style.name === 'string' && style.name.trim().length > 0
-    && typeof style.description === 'string'
-    && finite(style.horizontalMargin) && (style.horizontalMargin as number) >= 0
-    && finite(style.verticalMargin) && (style.verticalMargin as number) >= 0
-    && isTableStyleRow(style.dataRow)
-    && (style.titleRow === undefined || style.titleRow === null || isTableStyleRow(style.titleRow))
-    && (style.headerRow === undefined || style.headerRow === null || isTableStyleRow(style.headerRow))
-    && typeof style.titleSuppressed === 'boolean'
-    && typeof style.headerSuppressed === 'boolean';
-}
-
 /** Whether `value` is one well-formed `systemVariables[]` row. */
 function isSystemVariableStatus(value: unknown): boolean {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -727,15 +702,14 @@ export function parseCadStatus(value: unknown): CadStatus {
       && status.qpMode <= 32767)) {
     throw Error('CAD_STATUS_INVALID');
   }
-  // The Quick Properties location is optional for older hosts, but when
-  // present it must be exactly 0 (cursor-dependent) or 1 (static).
-  if (status.qpLocation !== undefined
-    && !(typeof status.qpLocation === 'number'
-      && (status.qpLocation === 0 || status.qpLocation === 1))) {
+  // The Quick Properties location is optional for older hosts; when present it is
+  // exactly 0 (cursor-dependent) or 1 (static).
+  if (status.qpLocation !== undefined && status.qpLocation !== 0 && status.qpLocation !== 1) {
     throw Error('CAD_STATUS_INVALID');
   }
   if (status.selectionCycling !== undefined && statusSelectionCycling(status) === null) throw Error('CAD_STATUS_INVALID');
   parsePolarBlocks(status);
+  parseDynamicInputBlock(status);
   // The FIND dialog switches are optional for older hosts (and omitted without
   // a document), but when present both booleans must be real: the checkboxes
   // paint their checked state from this block, so a malformed value is a
@@ -770,6 +744,10 @@ export function parseCadStatus(value: unknown): CadStatus {
   // validated by their own modules, so this file stays inside the code-size
   // gate; both tolerate an absent block and refuse a malformed one.
   parseGripSizeBlock(status);
+  // The additive table blocks (`tableStyle`, `tableCell`) are validated by their
+  // own module: both tolerate an absent block and refuse a malformed one, so an
+  // address the host could not have validated never reaches the ribbon.
+  parseTableCellBlock(status);
   // The carrier profile. The block is optional as a whole: a recorded pre-P1
   // payload has no `hostProfile` at all, and it must still parse — the readers
   // then apply the documented legacy

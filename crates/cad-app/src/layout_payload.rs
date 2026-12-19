@@ -88,6 +88,29 @@ pub enum LayoutPayload {
     /// record is re-keyed to the target and marked
     /// [`cad_db::PlotProvenance::Authored`].
     PageSetupIn { source: String, target: String },
+    /// `PAGESETUP SAVE <name> <layout>`: capture one layout's effective page
+    /// setup into the drawing's **named page-setup library** under `name`.
+    ///
+    /// The captured fields are the layout's stored `PLOTSETTINGS` record, or the
+    /// documented default page the reader reports for a layout with none. An
+    /// existing name (case-insensitively) is **replaced** and moves to the
+    /// newest position — that is the Plot dialog's `Add` overwrite rule — so the
+    /// command is the one write both dialogs use.
+    ///
+    /// This is a header-only write: the layout's own record is **not** touched
+    /// (that stays the typed `PAGESETUP <layout> <paper> …` form's job), and the
+    /// library edit records no undo step, exactly like `LAYERSTATE SAVE`.
+    PageSetupSave { name: String, layout: String },
+    /// `PAGESETUP RENAME <old> <new>`: rename one library entry in place.
+    ///
+    /// An unknown name is `pagesetup.unknown_name` and a name already used by a
+    /// **different** entry is `pagesetup.name_duplicate`; the position in save
+    /// order is preserved so a rename never reorders the library.
+    PageSetupRename { old: String, new: String },
+    /// `PAGESETUP DELETE <name>`: remove one library entry.
+    ///
+    /// An unknown name is `pagesetup.unknown_name` rather than a silent no-op.
+    PageSetupDelete { name: String },
     /// `VPORTS <rows> <cols>`: build a real `rows * cols` viewport grid in the
     /// active paper layout as one reversible write.
     Viewports { rows: u32, cols: u32 },

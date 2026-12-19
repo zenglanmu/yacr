@@ -232,8 +232,213 @@ test('Ribbon still cascades the table tab through the one tail slot', async () =
   const ribbon = await readModule('components/Ribbon.tsx');
   assert.ok(ribbon.includes("from '../ribbon/contextual-table.ts'"));
   assert.ok(ribbon.includes('const tableContextual = textContextual === null'));
-  assert.ok(ribbon.includes('? contextualTableTab(shell.status?.selection)'));
+  assert.ok(ribbon.includes(
+    '? contextualTableTab(shell.status?.selection, shell.status?.tableCell ?? null)',
+  ), 'the tab reads the picked cell from `cad_status`, not from a local mirror');
   assert.ok(ribbon.includes('?? tableContextual'));
   assert.ok(ribbon.includes('?? solidContextual'));
   assert.ok(ribbon.includes('?? mleaderContextual;'));
+});
+
+// ---------------------------------------------------------------------------
+// The cell-aware variant: `cad_status.tableCell` turns the address rows real.
+// ---------------------------------------------------------------------------
+
+/** One reported `tableCell` block (a 2 x 1 address in a 3 x 2 table). */
+function cell(overrides = {}) {
+  return { entityId: '7', row: 2, col: 1, rows: 3, cols: 2, ...overrides };
+}
+
+function cellTab(block) {
+  const tab = contextualTableTab(selection('AcDbTable'), block);
+  assert.notEqual(tab, null, 'the table selection still opens the tab');
+  return tab;
+}
+
+function itemsOf(tab) {
+  return tab.panels.flatMap(panel => panel.items);
+}
+
+function itemById(tab, id) {
+  const item = itemsOf(tab).find(candidate => candidate.id === id);
+  assert.ok(item, `missing row ${id}`);
+  return item;
+}
+
+/** Every dispatch line one item can run (its own, plus every split-button variant). */
+function linesOf(tab) {
+  return itemsOf(tab)
+    .flatMap(item => [item, ...(item.variants ?? [])])
+    .filter(item => typeof item.command === 'string')
+    .map(item => item.command);
+}
+
+/** The rows that are real once a cell is reported. */
+const CELL_LIVE_IDS = [
+  'TABLEDIT', 'TABLESTYLE', 'TABLEEXPORT', 'PROPERTIES',
+  'TABLEDITMERGE', 'TABLEDITUNMERGE', 'MATCHCELL', 'TABLEDITBORDER',
+  'TABLEDITFORMATALIGN', 'TABLEDITFORMATROTATION', 'TABLEDITFORMATCOLOR',
+  'TABLEDITFORMATFILL', 'TABLEDITFORMATBORDERCOLOR', 'TABLEDITFORMATLINEWEIGHT',
+];
+
+/** The rows that stay pending even with a cell: the model/value still lacks. */
+const CELL_PENDING_IDS = [
+  'TABLEROWINSERTABOVE', 'TABLEROWINSERTBELOW', 'TABLEROWDELETE',
+  'TABLECOLUMNINSERTLEFT', 'TABLECOLUMNINSERTRIGHT', 'TABLECOLUMNDELETE',
+  'TABLEDITSTYLE', 'TABLEDITMARGIN', 'TABLEDITFORMATDATA',
+  'TABLEDITFORMATTEXTSTYLE', 'TABLEDITFORMATHEIGHT',
+  'TINSERT', 'FIELD', 'TABLECELLSYMBOL',
+  'TABLEDATALINK', 'TABLEDATADOWNLOAD', 'TABLEDATAEXTRACTION',
+];
+
+test('a reported cell turns its own rows real and keeps the rest pending', () => {
+  const tab = cellTab(cell());
+  assert.equal(tab.id, CONTEXTUAL_TABLE_TAB_ID);
+  assert.equal(tab.contextual, true);
+  assert.notEqual(tab, CONTEXTUAL_TABLE_TAB, 'a cell tab is its own frozen tab');
+  assert.deepEqual(tab.panels.map(panel => panel.id), PANEL_ORDER,
+    'the cell variant keeps the reference panel order');
+
+  for (const id of CELL_LIVE_IDS) {
+    const item = itemById(tab, id);
+    assert.equal(item.pendingKey, undefined, `${id} is real with a cell`);
+    if (id === 'PROPERTIES') {
+      // The one shell action never touches the CAD protocol.
+      assert.equal(item.action, 'properties');
+      assert.equal(item.command, undefined);
+      continue;
+    }
+    assert.equal(typeof item.command, 'string', `${id} carries a dispatch line`);
+  }
+  // The three address rows splice the picked cell in verbatim (1-based).
+  assert.equal(itemById(tab, 'TABLEDITUNMERGE').command, 'TABLEDIT UNMERGE 2 1');
+  assert.ok(itemById(tab, 'TABLEDITMERGE').command.startsWith('TABLEDIT MERGE 2 1 '));
+  assert.ok(itemById(tab, 'MATCHCELL').command.startsWith('MATCHCELL 2 1 '));
+  for (const [id, word] of [
+    ['TABLEDITBORDER', 'BORDER'],
+    ['TABLEDITFORMATALIGN', 'ALIGN'],
+    ['TABLEDITFORMATROTATION', 'ROTATION'],
+    ['TABLEDITFORMATCOLOR', 'COLOR'],
+    ['TABLEDITFORMATFILL', 'FILL'],
+    ['TABLEDITFORMATBORDERCOLOR', 'BORDERCOLOR'],
+    ['TABLEDITFORMATLINEWEIGHT', 'LINEWEIGHT'],
+  ]) {
+    const command = itemById(tab, id).command;
+    assert.ok(command.startsWith(`TABLEDIT FORMAT 2 1 ${word} `),
+      `${id}: the picked cell leads the line, got ${command}`);
+  }
+  // A value row offers its alternatives as split-button variants, and every
+  // variant is a complete line on the same cell.
+  const align = itemById(tab, 'TABLEDITFORMATALIGN');
+  assert.equal(align.variants.length, 9, 'the nine canonical alignment codes');
+  for (const variant of align.variants) {
+    assert.ok(variant.command.startsWith('TABLEDIT FORMAT 2 1 ALIGN '));
+    assert.equal(variant.pendingKey, undefined);
+    assert.equal(typeof en[variant.labelKey], 'string', variant.labelKey);
+    assert.equal(typeof zh[variant.labelKey], 'string', variant.labelKey);
+  }
+
+  for (const id of CELL_PENDING_IDS) {
+    const item = itemById(tab, id);
+    assert.equal(typeof item.pendingKey, 'string', `${id} stays pending with a cell`);
+    assert.equal(item.command, undefined, `${id} must not carry a token`);
+    assert.equal(typeof en[item.pendingKey], 'string', item.pendingKey);
+    assert.equal(typeof zh[item.pendingKey], 'string', item.pendingKey);
+  }
+});
+
+test('every cell-assembled line passes the local argument grammar', () => {
+  const tab = cellTab(cell());
+  const hostNames = new Set(HOST_NAMES);
+  const catalog = new Set(COMMAND_CATALOG.map(command => command.id));
+  const lines = linesOf(tab);
+  assert.ok(lines.length > 20, 'the cell variant carries its value alternatives');
+  for (const line of lines) {
+    const [base, ...rest] = line.split(/\s+/);
+    assert.ok(hostNames.has(base), `${line}: ${base} must be in the host vocabulary`);
+    assert.ok(catalog.has(base), `${line}: ${base} must be a catalogued command`);
+    assert.ok(DOCUMENT_SCOPED_COMMANDS.includes(base), `${line}: ${base} needs a drawing`);
+    if (rest.length === 0) continue;
+    assert.equal(ARGUMENT_COMMANDS[base]?.parse(rest.join(' ')), true,
+      `${line} must pass the local argument grammar`);
+  }
+  // The three table selectors the cell rows dispatch are exactly these.
+  assert.deepEqual(
+    [...new Set(lines.map(line => line.split(/\s+/)[0]))].sort(),
+    ['MATCHCELL', 'TABLEDIT', 'TABLEEXPORT', 'TABLESTYLE'],
+    'no new selector is invented by the cell rows',
+  );
+});
+
+test('a neighbour or span outside the reported grid keeps its row pending', () => {
+  // Last row and last column of a 3 x 2 table: every merge span and both
+  // `MATCHCELL` neighbours would address a cell outside the grid.
+  const edge = cellTab(cell({ row: 3, col: 2 }));
+  assert.equal(typeof itemById(edge, 'TABLEDITMERGE').pendingKey, 'string',
+    'no merge span fits at the last cell');
+  assert.equal(typeof itemById(edge, 'MATCHCELL').pendingKey, 'string',
+    'no neighbour fits at the last cell');
+  // The address itself is still real: unmerging it needs no neighbour.
+  assert.equal(itemById(edge, 'TABLEDITUNMERGE').command, 'TABLEDIT UNMERGE 3 2');
+
+  // The same cell in the middle of a 3 x 2 table only has the "down" merge and
+  // the "down" copy left, and they are the ones offered.
+  const interior = cellTab(cell({ row: 1, col: 2 }));
+  assert.ok(itemById(interior, 'TABLEDITMERGE').command.startsWith('TABLEDIT MERGE 1 2 2 1'));
+  assert.equal(itemById(interior, 'TABLEDITMERGE').variants.length, 1);
+  assert.ok(itemById(interior, 'MATCHCELL').command.startsWith('MATCHCELL 1 2 2 2'));
+  assert.equal(itemById(interior, 'MATCHCELL').variants.length, 1);
+
+  // Without reported grid dimensions the row keeps its full alternative set: the
+  // host owns the span/neighbour refusal, so nothing is dropped on a guess.
+  const unknown = cellTab({ entityId: '7', row: 3, col: 2 });
+  assert.equal(itemById(unknown, 'TABLEDITMERGE').variants.length, 3);
+  assert.equal(typeof itemById(unknown, 'TABLEDITMERGE').command, 'string');
+  assert.equal(itemById(unknown, 'MATCHCELL').variants.length, 2);
+});
+
+test('an unusable cell falls back to the pre-existing pending tab', () => {
+  for (const block of [
+    null,
+    cell({ row: 0 }),
+    cell({ col: 0 }),
+    cell({ row: -1 }),
+    cell({ row: 1.5 }),
+    cell({ row: '2' }),
+    cell({ entityId: '' }),
+    // Out of the reported grid: the strict status parse already refuses these,
+    // and the tab refuses them too rather than addressing a cell that does not
+    // exist.
+    cell({ row: 4, rows: 3 }),
+    cell({ col: 3, cols: 2 }),
+  ]) {
+    assert.equal(contextualTableTab(selection('AcDbTable'), block), CONTEXTUAL_TABLE_TAB,
+      `${JSON.stringify(block)} must keep the no-cell tab`);
+  }
+  // A non-table selection opens nothing, cell or not.
+  assert.equal(contextualTableTab(selection('AcDbLine'), cell()), null);
+  assert.equal(contextualTableTab(null, cell()), null);
+});
+
+test('the cell variant adds no new catalog key outside the two languages', () => {
+  const keys = new Set();
+  for (const panel of cellTab(cell()).panels) {
+    keys.add(panel.titleKey);
+    for (const item of panel.items) {
+      keys.add(item.labelKey);
+      if (item.hintKey) keys.add(item.hintKey);
+      if (item.pendingKey) keys.add(item.pendingKey);
+      for (const variant of item.variants ?? []) keys.add(variant.labelKey);
+    }
+  }
+  for (const key of keys) {
+    assert.equal(typeof zh[key], 'string', `zh-CN ${key}`);
+    assert.equal(typeof en[key], 'string', `en ${key}`);
+    assert.ok(zh[key].trim().length > 0 && en[key].trim().length > 0, key);
+    assert.equal(/AutoCAD|2024/.test(zh[key]), false, `${key} must not name the reference product`);
+    assert.equal(/AutoCAD|2024/.test(en[key]), false, `${key} must not name the reference product`);
+    assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(en[key]), false, `${key}: en has no CJK`);
+  }
+  // The cell variant reuses the frozen pending sentences, it does not reword them.
+  assert.deepEqual([...keys].sort(), [...new Set([...keys])].sort());
 });

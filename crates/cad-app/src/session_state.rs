@@ -8,12 +8,16 @@ mod accessors;
 mod clipboard;
 mod drafting_extras;
 mod draw_plan;
+// The dynamic-input field projection (`cad_status.dynamicInput`): the pending
+// step's fields, their relative base and the constraint-free cursor delta.
+mod dyn_input;
 mod erase_snapshot;
 mod file_settings;
 // The bounded named layer-state store's `.ymodel` half
 // (`variables.layer_states`).
 mod layer_states;
 mod modify_options;
+mod page_setups;
 // The bounded multiline style table's `.ymodel` half (`variables.multiline_styles`).
 mod multiline_style;
 mod navigation;
@@ -45,6 +49,7 @@ use crate::layer_history::LayerOverrideHistory;
 use crate::layer_states::LayerStates;
 use crate::layers::LayerOverrideSet;
 use crate::measure_tool::{MeasurementPreview, MeasurementTool, MeasurementToolKind};
+use crate::page_setups::PageSetupLibrary;
 use crate::selection::SelectionSet;
 use crate::tool_state::{DrawCapture, ToolSnapshot, ToolState};
 use crate::view_states::ViewStates;

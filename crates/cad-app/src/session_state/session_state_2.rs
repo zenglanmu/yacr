@@ -6,6 +6,15 @@ pub struct SessionState {
     pub(crate) mode: AppMode,
     pub active_space: SpaceId,
     pub selection: SelectionSet,
+    /// The current table cell under the pointer (contract: [`crate::table_cell`]),
+    /// or `None` when no cell is picked.
+    ///
+    /// Session-only "where the user is pointing": never persisted, never a
+    /// revision bump, and cleared whenever the selection is replaced (so it can
+    /// never address a cell of a table that is no longer selected). The click
+    /// path stamps it through [`Self::set_table_cell`] after the `SELECT`
+    /// command, because that command is what replaces the selection.
+    pub table_cell: Option<crate::table_cell::TableCellSelection>,
     /// Session 2D constraint relations (ADR-0054); cleared on New/Open/Close.
     pub constraint_relations: Vec<ConstraintRelation>,
     /// Session assembly mates; persisted in `tables/mates.json`.
@@ -45,6 +54,9 @@ pub struct SessionState {
     /// Named layer states (`LAYERSTATE`), saved with the drawing
     /// (`variables.layer_states`); the session store is the live owner.
     pub layer_states: LayerStates,
+    /// Named page setups (`PAGESETUP SAVE|RENAME|DELETE`), saved with the
+    /// drawing (`variables.page_setups`); the session store is the live owner.
+    pub page_setups: PageSetupLibrary,
     /// Session-only named views (`VIEW` / `VIEWGO`), at most 32.
     pub view_states: ViewStates,
     /// The open pan/orbit run for `ZOOM PREVIOUS`; session only.

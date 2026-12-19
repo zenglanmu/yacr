@@ -1,0 +1,62 @@
+// Strict validation for the additive `cad_status.dynamicInput` block.
+//
+// Split out of `cad-status-parse.ts` for the code-size gate, like the polar and
+// grip blocks. The block is the host's own projection of the near-cursor value
+// fields, so a malformed payload is a contract violation rather than a value to
+// coerce: the field machine would otherwise take key ownership from a guessed
+// field set and could swallow keystrokes the host would refuse.
+//
+// What is accepted:
+//
+//   * an **absent** block (an older host, or a session with no drawing capture);
+//   * a present block whose `fields` is a list of the three stable kinds, whose
+//     `base` is `null` or a finite `[x, y, z]`, whose `delta` is `null` or a
+//     finite positive distance with an angle in `[0, 360)`, and whose `pickOnly`
+//     is a real boolean.
+//
+// An empty `fields` list with `pickOnly: false` is valid and meaningful: it is a
+// step whose entry is not a value field (a ready capture), and the field machine
+// then owns nothing.
+
+/** The three stable `cad_status.dynamicInput.fields[]` spellings. */
+const DYN_FIELD_KINDS: readonly string[] = Object.freeze(['x', 'y', 'distance']);
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function isFiniteTuple(value: unknown, length: number): boolean {
+  return Array.isArray(value)
+    && value.length === length
+    && value.every(item => typeof item === 'number' && Number.isFinite(item));
+}
+
+/**
+ * Validate the optional dynamic-input block of one status payload.
+ *
+ * Throws `CAD_STATUS_INVALID` for a malformed block; an absent block is accepted
+ * and the readers then report "no fields" rather than a guessed projection.
+ */
+export function parseDynamicInputBlock(status: Record<string, unknown>): void {
+  const block = status.dynamicInput;
+  if (block === undefined) return;
+  if (!isRecord(block)) throw Error('CAD_STATUS_INVALID');
+  const fields = block.fields;
+  if (!Array.isArray(fields)
+    || fields.length > DYN_FIELD_KINDS.length
+    || !fields.every(kind => typeof kind === 'string' && DYN_FIELD_KINDS.includes(kind))) {
+    throw Error('CAD_STATUS_INVALID');
+  }
+  // No kind repeats: the host projects a cycle order, not a multiset.
+  if (new Set(fields).size !== fields.length) throw Error('CAD_STATUS_INVALID');
+  if (block.base !== null && !isFiniteTuple(block.base, 3)) throw Error('CAD_STATUS_INVALID');
+  if (block.pickOnly !== true && block.pickOnly !== false) throw Error('CAD_STATUS_INVALID');
+  if (block.delta === null) return;
+  if (!isRecord(block.delta)) throw Error('CAD_STATUS_INVALID');
+  const { distance, angleDegrees } = block.delta;
+  if (typeof distance !== 'number' || !Number.isFinite(distance) || distance <= 0
+    || typeof angleDegrees !== 'number' || !Number.isFinite(angleDegrees)
+    || angleDegrees < 0 || angleDegrees >= 360) {
+    throw Error('CAD_STATUS_INVALID');
+  }
+}

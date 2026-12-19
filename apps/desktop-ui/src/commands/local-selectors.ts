@@ -69,6 +69,7 @@ import {
 } from '../cad/block-attribute-dialog.ts';
 import { isAttributeDefinitionDialogCommand } from '../cad/attribute-definition.ts';
 import { isImageAdjustDialogCommand } from '../properties/image-adjust.ts';
+import { isHatchEditDialogCommand } from '../cad/hatch-edit.ts';
 import { isLayerWalkDialogCommand } from '../layers/layer-walk.ts';
 import { isPropertiesCommand } from '../properties/properties.ts';
 import { isResourcesCommand } from '../references/references.ts';
@@ -173,6 +174,15 @@ export type LocalSelectorResult =
   | { readonly kind: 'draftingSettings' }
   | { readonly kind: 'quickProperties' }
   | { readonly kind: 'imageAdjust' }
+  /**
+   * Open the Hatch Edit dialog (bare `HATCHEDIT`).
+   *
+   * Every argument form (`HATCHEDIT ANGLE 45`, `HATCHEDIT PATTERN ANSI31`,
+   * `-HATCHEDIT …`) is the host's typed write and keeps reaching the router, so
+   * only the bare token lands here. The dialog needs no layout of its own: the
+   * compact layout renders the same modal.
+   */
+  | { readonly kind: 'hatchEdit' }
   | { readonly kind: 'layerWalk' }
   /** Open the domain switcher (`domain: null`) or apply one domain. */
   | { readonly kind: 'domain'; readonly domain: DomainId | null }
@@ -325,6 +335,8 @@ export function localSelectorFor(text: string, layout: LayoutMode): LocalSelecto
   if (isAttributeDefinitionDialogCommand(text)) return { kind: 'attributeDefinition' };
   if (isDSettingsCommand(text)) return { kind: 'draftingSettings' };
   if (isImageAdjustDialogCommand(text)) return { kind: 'imageAdjust' };
+  // Bare `HATCHEDIT` is the dialog; every option-bearing line is the host's.
+  if (isHatchEditDialogCommand(text)) return { kind: 'hatchEdit' };
   if (isQuickPropertiesCommand(text)) {
     return layout === 'mobile' ? { kind: 'properties' } : { kind: 'quickProperties' };
   }
@@ -470,6 +482,8 @@ export interface LocalSelectorHost {
   readonly openDraftingSettings: () => void;
   /** Open the Image Adjust dialog (bare `IMAGEADJUST`). */
   readonly openImageAdjust: () => void;
+  /** Open the Hatch Edit dialog (bare `HATCHEDIT`; option forms stay the host's). */
+  readonly openHatchEdit: () => void;
   /** Open the desktop Quick Properties palette (bare `QUICKPROPERTIES`). */
   readonly openQuickProperties: () => void;
   /** Open the Layer Walk dialog (bare `LAYWALK`). */
@@ -573,6 +587,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
     openAttributeDefinition,
     openDraftingSettings,
     openImageAdjust,
+    openHatchEdit,
     openQuickProperties,
     openLayerWalk,
     openResources,
@@ -651,6 +666,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
       case 'attributeDefinition': openAttributeDefinition(); break;
       case 'draftingSettings': openDraftingSettings(); break;
       case 'imageAdjust': openImageAdjust(); break;
+      case 'hatchEdit': openHatchEdit(); break;
       case 'quickProperties': openQuickProperties(); break;
       case 'layerWalk': openLayerWalk(); break;
       case 'domain': {
@@ -744,6 +760,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
     openClassicXref,
     openClassicPanel,
     openDraftingSettings,
+    openHatchEdit,
     openBlockAttributeManager,
     openEnhancedAttributeEditor,
     openAttributeDefinition,

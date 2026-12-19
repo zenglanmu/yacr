@@ -308,10 +308,12 @@ impl HostController {
         let loaded_named_ucs = drawing.named_ucs().to_vec();
         let loaded_multiline_styles = drawing.multiline_styles().clone();
         let loaded_layer_states = drawing.layer_states().clone();
+        let loaded_page_setups = drawing.page_setups().clone();
         persistence.header.file_settings = loaded_file_settings.clone();
         persistence.header.named_ucs = loaded_named_ucs.clone();
         persistence.header.multiline_styles = loaded_multiline_styles.clone();
         persistence.header.layer_states = loaded_layer_states.clone();
+        persistence.header.page_setups = loaded_page_setups.clone();
         let label = name_hint.unwrap_or_else(|| self.document_name_hint.clone());
         let document = Document {
             id: self.document_id,
@@ -395,6 +397,7 @@ impl HostController {
         self.session
             .restore_multiline_styles(&loaded_multiline_styles);
         self.session.restore_layer_states(&loaded_layer_states);
+        self.session.restore_page_setups(&loaded_page_setups);
         self.document_name_hint = label;
         // No connector ran: a `.ymodel` open has no import report and no vendor
         // records. A document with persisted semantics owes a `YANS` pass

@@ -8,6 +8,8 @@ impl SessionState {
             mode,
             active_space: SpaceId::Model,
             selection: SelectionSet::new(),
+            // No click has named a table cell yet.
+            table_cell: None,
             constraint_relations: Vec::new(),
             assembly_mates: Vec::new(),
             drawing_bom: Vec::new(),
@@ -28,6 +30,7 @@ impl SessionState {
             ssx_filter: crate::ssx::SsxFilter::default(),
             layer_history: LayerOverrideHistory::new(),
             layer_states: LayerStates::new(),
+            page_setups: PageSetupLibrary::new(),
             view_states: ViewStates::new(),
             navigation_step: None,
             textmask_groups: EntityGroups::new(),
@@ -458,9 +461,16 @@ impl SessionState {
     /// other state keeps the historical behaviour: the capture is discarded and
     /// the session enters ordinary selection mode. That is why selecting during
     /// a point capture (`LINE`, `MOVE`, …) still cancels it.
+    ///
+    /// Replacing the selection always drops the current table cell: a cell
+    /// belongs to the table that was clicked, so a window/`SELECTALL` selection
+    /// of the same table must not resurrect an address the user did not point
+    /// at. The click path re-stamps it right after this command (see
+    /// [`crate::table_cell`]).
     pub fn adopt_selection(&mut self, selection: SelectionSet) {
         let keep = self.selection_waiting();
         self.selection = selection;
+        self.table_cell = None;
         if keep {
             let refs = self.selection.refs().to_vec();
             let count = refs.len();

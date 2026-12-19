@@ -41,8 +41,9 @@ import { ARGUMENT_COMMANDS_CORE } from './argument-commands-core.ts';
 import {
   isDimEditArgument, isDimStyleArgument, isDimTextEditArgument, isGroupArgument,
   isGroupEditArgument, isGroupNameArgument, isImageAdjustArgument, isMaterialArgument,
-  isOneName, isPaintArgument, isPositiveSignedDecimal, isTableCreateArgument,
-  isScaleListArgument, isTableEditArgument, isTableStyleArgument, isTextStyleArgument,
+  isMatchCellArgument, isOneName, isPaintArgument, isPositiveSignedDecimal,
+  isTableCreateArgument, isScaleListArgument, isTableEditArgument, isTableStyleArgument,
+  isTextStyleArgument,
   isUnitsArgument,
   parsePageSetupArgument,
 } from './argument-command-predicates.ts';
@@ -400,6 +401,17 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
   }),
   TABLESTYLE: Object.freeze({
     parse: isTableStyleArgument,
+  }),
+  /**
+   * `MATCHCELL <src_row> <src_col> <dst_row> <dst_col> …`: one 1-based source
+   * cell plus at least one 1-based destination cell. The contextual Table tab
+   * assembles this line from `cad_status.tableCell` (source = the picked cell,
+   * destination = its neighbour) instead of leaving the copy as a pending row.
+   * The one-table selection rule, a covered/invalid address and an empty target
+   * list are the host's named refusals (`matchcell.*`), never pre-empted here.
+   */
+  MATCHCELL: Object.freeze({
+    parse: isMatchCellArgument,
   }),
 
   // The 2026-11-15 audit batch: nine selectors whose host parser already took the

@@ -65,6 +65,12 @@ pub struct DocumentHeaderMetadata {
     /// The archive block (`document.json` → `variables.layer_states`) is opt-in:
     /// an empty store writes no key and decodes to this default.
     pub layer_states: cad_db::DocumentLayerStates,
+    /// The session-owned named page-setup library baseline, same role as
+    /// [`Self::file_settings`].
+    ///
+    /// The archive block (`document.json` → `variables.page_setups`) is opt-in:
+    /// an empty library writes no key and decodes to this default.
+    pub page_setups: cad_db::DocumentPageSetups,
 }
 
 /// The persistence state of one document slot.

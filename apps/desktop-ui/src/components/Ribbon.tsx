@@ -488,7 +488,7 @@ export function Ribbon() {
     && hatchContextual === null
     && blockContextual === null
     && dimensionContextual === null
-    ? contextualTableTab(shell.status?.selection)
+    ? contextualTableTab(shell.status?.selection, shell.status?.tableCell ?? null)
     : null;
   const solidContextual = textContextual === null
     && hatchContextual === null

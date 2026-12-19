@@ -38,6 +38,7 @@ import {
   closeAttributeDefinition,
   closeDraftingSettings,
   closeImageAdjust,
+  closeHatchEdit,
   closeLayerWalk,
   closePurge,
   closePlot,
@@ -79,6 +80,7 @@ import { EnhancedAttributeEditorDialog } from './EnhancedAttributeEditorDialog.t
 import { AttributeDefinitionDialog } from './AttributeDefinitionDialog.tsx';
 import { DraftingSettingsDialog } from './DraftingSettingsDialog.tsx';
 import { ImageAdjustDialog } from './ImageAdjustDialog.tsx';
+import { HatchEditDialog } from './HatchEditDialog.tsx';
 import { LayerWalkDialog } from './LayerWalkDialog.tsx';
 import { PurgeDialog } from './PurgeDialog.tsx';
 import { PlotDialog } from './PlotDialog.tsx';
@@ -144,6 +146,7 @@ export function ChromeSurfaces() {
       ) : null}
       {state.draftingSettings ? <DraftingSettingsDialog onClose={closeDraftingSettings} /> : null}
       {state.imageAdjust ? <ImageAdjustDialog onClose={closeImageAdjust} /> : null}
+      {state.hatchEdit ? <HatchEditDialog onClose={closeHatchEdit} /> : null}
       {state.layerWalk ? <LayerWalkDialog onClose={closeLayerWalk} /> : null}
       {state.purge ? <PurgeDialog onClose={closePurge} /> : null}
       {state.plot ? <PlotDialog onClose={closePlot} /> : null}

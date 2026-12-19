@@ -1,0 +1,75 @@
+// The current table cell on its two wires:
+//
+// * `cad_status.tableCell` — the additive optional block the host projects from
+//   the cell the user is pointing at (a 1-based `(row, col)` on one table
+//   entity, plus that table's grid dimensions); and
+// * the contextual Table tab, which turns its cell-addressed rows into real
+//   commands from that block.
+//
+// The parse is strict about a present block (a zero, a fraction, a negative or an
+// address outside the reported grid is a contract violation, never a clamped
+// guess) and tolerant about an absent one (an older host keeps parsing, and the
+// ribbon then keeps every cell-addressed row pending).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { parseCadStatus } from '../src/cad/cad-status.ts';
+import { tableCellOf } from '../src/cad/cad-status-shape.ts';
+
+const baseStatus = {
+  documentLabel: 'plan.dwg', entityCount: 1, loading: false, importProgress: null,
+  error: null, canOpen: true, canNew: true, gridEnabled: true, snapGridEnabled: false,
+  snapSpacing: 10, orthoEnabled: false, iblEnabled: false, canSave: true, canPlot: true, canFit: true,
+  backend: null, adapter: null, camera: null, importCount: 0, frameCount: 0,
+  cursorWorld: null,
+  selection: { count: 0, empty: true, rows: [], mixedKeys: [] },
+};
+
+test('an absent tableCell block keeps parsing on an older host', () => {
+  const parsed = parseCadStatus({ ...baseStatus });
+  assert.equal(parsed.tableCell, undefined);
+  assert.equal(tableCellOf(parsed), null, 'not reported is never a fabricated cell');
+  // `null` is the host's own "no cell is picked" answer, not a malformed block.
+  assert.equal(parseCadStatus({ ...baseStatus, tableCell: null }).tableCell, null);
+  assert.equal(tableCellOf({}), null);
+  assert.equal(tableCellOf(null), null);
+});
+
+test('a present tableCell block carries the 1-based address and the grid', () => {
+  const parsed = parseCadStatus({
+    ...baseStatus,
+    tableCell: { entityId: '42', row: 2, col: 3, rows: 5, cols: 4 },
+  });
+  assert.deepEqual(parsed.tableCell, { entityId: '42', row: 2, col: 3, rows: 5, cols: 4 });
+  assert.deepEqual(tableCellOf(parsed), parsed.tableCell);
+  // The grid dimensions are optional: a host that cannot report them still gives
+  // a usable address, and the ribbon then keeps only the rows it can prove.
+  const bare = parseCadStatus({ ...baseStatus, tableCell: { entityId: '42', row: 1, col: 1 } });
+  assert.deepEqual(bare.tableCell, { entityId: '42', row: 1, col: 1 });
+});
+
+test('a malformed tableCell block is a parse refusal, never a clamped address', () => {
+  for (const block of [
+    { entityId: '42', row: 0, col: 1 },
+    { entityId: '42', row: 1, col: 0 },
+    { entityId: '42', row: -1, col: 1 },
+    { entityId: '42', row: 1.5, col: 1 },
+    { entityId: '42', row: '1', col: 1 },
+    { entityId: '', row: 1, col: 1 },
+    { entityId: '  ', row: 1, col: 1 },
+    { row: 1, col: 1 },
+    // An address the reported grid cannot hold is exactly the wrong-cell case the
+    // block exists to prevent, so it is refused rather than clamped.
+    { entityId: '42', row: 6, col: 1, rows: 5, cols: 4 },
+    { entityId: '42', row: 1, col: 5, rows: 5, cols: 4 },
+    // A reported dimension must be a real positive count.
+    { entityId: '42', row: 1, col: 1, rows: 0, cols: 4 },
+    { entityId: '42', row: 1, col: 1, rows: 5, cols: -4 },
+    { entityId: '42', row: 1, col: 1, rows: 5.5, cols: 4 },
+  ]) {
+    assert.throws(() => parseCadStatus({ ...baseStatus, tableCell: block }),
+      /CAD_STATUS_INVALID/, JSON.stringify(block));
+  }
+  for (const block of [1, 'cell', true, []]) {
+    assert.throws(() => parseCadStatus({ ...baseStatus, tableCell: block }), /CAD_STATUS_INVALID/);
+  }
+});

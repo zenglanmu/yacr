@@ -56,6 +56,8 @@ pub fn unsupported_status(error: Option<String>) -> CadStatus {
         // No session means no block table: absent, never an empty claim that
         // the drawing stores no attribute definitions.
         block_attributes: None,
+        // No session means no selection: no hatch is projected as being edited.
+        hatch_edit: None,
         groups: Vec::new(),
         views: Vec::new(),
         source_surfaces: Vec::new(),
@@ -92,6 +94,9 @@ pub fn unsupported_status(error: Option<String>) -> CadStatus {
         // defaults (both halves off/no prompt) are reported.
         dyn_mode: 0,
         dynamic_prompt: false,
+        // No session means no capture, hence no dynamic-input field block: it is
+        // absent rather than an empty field list claiming a live prompt.
+        dynamic_input: None,
         // No session means no text screen and no status-bar tray to hide: the
         // documented session defaults (text screen closed, tray shown) are
         // reported rather than a fabricated open window.
@@ -138,6 +143,7 @@ pub fn unsupported_status(error: Option<String>) -> CadStatus {
         runtime_aliases: Vec::new(),
         system_variables: Vec::new(),
         table_style: None,
+        table_cell: None,
         units: None,
         document_properties: CadDocumentProperties::default(),
         dim_style: None,

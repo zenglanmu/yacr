@@ -27,6 +27,7 @@ pub use super::scene_load::CadSceneLoad;
 mod block_attributes;
 mod classic;
 mod document_properties;
+mod hatch_edit;
 mod multiline_style_status;
 mod scale_status;
 mod style_status;
@@ -43,6 +44,10 @@ pub use self::classic::{
     CadLevelStatus, CadSourceSurfaceStatus, CadViewStatus,
 };
 pub use self::document_properties::{CadCustomDocumentProperty, CadDocumentProperties};
+pub use self::hatch_edit::{
+    CadHatchEdit, CadHatchEditColor, CadHatchEditFill, CadHatchEditGradient,
+    CadHatchEditTransparency,
+};
 pub use self::multiline_style_status::CadMultilineStyleStatus;
 pub use self::scale_status::{CadActiveScaleStatus, CadScaleStatus};
 pub use self::style_status::{CadDimStyleStatus, CadMLeaderStyleStatus, CadTextStyleStatus};
@@ -109,15 +114,20 @@ mod assemble_status;
 mod cad_camera;
 mod cad_grip_size;
 mod cad_status;
+mod document_capabilities;
+mod dyn_input;
 pub(crate) use assemble_status::assemble_status;
 pub use cad_camera::{
     CadCamera, CadGuideStyle, CadPopup, CadSelection, CadSelectionRow, CadSpecVisibility, CadTool,
     OpenedSource,
 };
 pub use cad_grip_size::CadGripSize;
-pub(crate) use cad_status::{document_capabilities, DocumentCapabilities};
 pub use cad_status::{
     CadCurrentProperties, CadFindOptions, CadGripSuppression, CadNamedUcsStatus, CadPolarSettings,
     CadPolarTracking, CadRuntimeAliasStatus, CadSelectionCycling, CadStatus,
-    CadSystemVariableStatus, CadTableStyleRowStatus, CadTableStyleStatus, CadUcs,
+    CadSystemVariableStatus, CadUcs,
 };
+mod table_status;
+pub(crate) use document_capabilities::{document_capabilities, DocumentCapabilities};
+pub use dyn_input::{CadDynDelta, CadDynFieldKind, CadDynamicInput};
+pub use table_status::{CadTableCellStatus, CadTableStyleRowStatus, CadTableStyleStatus};

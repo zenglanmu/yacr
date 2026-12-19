@@ -90,6 +90,15 @@ pub(crate) fn encode_with_times(
             encode_layer_states(&db.layer_states),
         );
     }
+    // The named page-setup library is opt-in too: a document that never saved a
+    // page setup writes no key, so old archives stay byte-identical and decode
+    // to an empty library.
+    if !db.page_setups.is_empty() {
+        map.insert(
+            "page_setups".to_string(),
+            encode_page_setups(&db.page_setups),
+        );
+    }
     // The save instants are written only once a real durable save has stamped
     // them. An old archive therefore has no key at all.
     if let Some(value) = times.to_json_value() {
@@ -269,6 +278,61 @@ pub(crate) fn encode_layer_states(states: &crate::DocumentLayerStates) -> Value 
         .collect();
     Value::Array(rows)
 }
+/// The named page-setup library: one row per captured setup, in save order.
+///
+/// `margins`, `scale`, `plot_type` and `paper_units` are written only when they
+/// differ from the documented default, so a compact row carries the values a
+/// user actually chose. `paper` is the stored paper name verbatim (a printed
+/// name may contain spaces) and `rotation` is the quarter turn in degrees.
+pub(crate) fn encode_page_setups(setups: &crate::DocumentPageSetups) -> Value {
+    let rows: Vec<Value> = setups
+        .setups()
+        .iter()
+        .map(|setup| {
+            let mut map = Map::new();
+            map.insert("name".to_string(), Value::from(setup.name.as_str()));
+            map.insert(
+                "paper".to_string(),
+                Value::from(setup.paper_size_name.as_str()),
+            );
+            map.insert("width".to_string(), encode_f64(setup.paper_width));
+            map.insert("height".to_string(), encode_f64(setup.paper_height));
+            map.insert(
+                "rotation".to_string(),
+                Value::from(setup.rotation.to_degrees() as i64),
+            );
+            if !setup.margins.is_zero() {
+                let mut margins = Map::new();
+                margins.insert("left".to_string(), encode_f64(setup.margins.left));
+                margins.insert("bottom".to_string(), encode_f64(setup.margins.bottom));
+                margins.insert("right".to_string(), encode_f64(setup.margins.right));
+                margins.insert("top".to_string(), encode_f64(setup.margins.top));
+                map.insert("margins".to_string(), Value::Object(margins));
+            }
+            if setup.scale_numerator != 1.0 || setup.scale_denominator != 1.0 {
+                map.insert(
+                    "scale".to_string(),
+                    Value::Array(vec![
+                        encode_f64(setup.scale_numerator),
+                        encode_f64(setup.scale_denominator),
+                    ]),
+                );
+            }
+            let plot_type = crate::drawing::plot_type_token(setup.plot_type);
+            if setup.plot_type != crate::tables::PlotType::Layout {
+                map.insert("plot_type".to_string(), Value::from(plot_type));
+            }
+            if setup.paper_units != crate::tables::PlotPaperUnits::Millimeters {
+                map.insert(
+                    "paper_units".to_string(),
+                    Value::from(crate::drawing::paper_units_token(setup.paper_units)),
+                );
+            }
+            Value::Object(map)
+        })
+        .collect();
+    Value::Array(rows)
+}
 /// The `UNITS` dialog's non-unit-context settings.
 pub(crate) fn encode_units_display(units: &crate::UnitsDisplay) -> Value {
     let mut map = Map::new();
@@ -371,6 +435,7 @@ pub(crate) fn apply_to(
     let named_ucs = reader.take_named_ucs("named_ucs")?;
     let multiline_styles = reader.take_multiline_styles("multiline_styles")?;
     let layer_states = reader.take_layer_states("layer_states")?;
+    let page_setups = reader.take_page_setups("page_setups")?;
     reader.finish()?;
 
     db.linetype_scale = linetype_scale;
@@ -389,6 +454,7 @@ pub(crate) fn apply_to(
     db.named_ucs = named_ucs;
     db.multiline_styles = multiline_styles;
     db.layer_states = layer_states;
+    db.page_setups = page_setups;
 
     // `DrawingDatabase::invalidate_bounds_cache` is `pub(super)` to the
     // `drawing` module, so a sibling module cannot call it. Replacing the memo

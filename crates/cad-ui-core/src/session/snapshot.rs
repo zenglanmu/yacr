@@ -6,8 +6,9 @@
 
 use super::*;
 use crate::session::status::{
-    CadBimFamilyStatus, CadGripSize, CadGripSuppression, CadLevelStatus, CadPolarSettings,
-    CadPolarTracking, CadSelectionCycling, CadSourceSurfaceStatus,
+    CadBimFamilyStatus, CadDynamicInput, CadGripSize, CadGripSuppression, CadHatchEdit,
+    CadLevelStatus, CadPolarSettings, CadPolarTracking, CadSelectionCycling,
+    CadSourceSurfaceStatus,
 };
 use cad_domain::SpaceId;
 
@@ -92,6 +93,7 @@ impl CadSession {
         let runtime_aliases = projected.runtime_aliases;
         let system_variables = projected.system_variables;
         let table_style = projected.table_style;
+        let table_cell = projected.table_cell;
         // The host's persisted theme and navigation switches, read from the one
         // settings projection (never a second derivation).
         let settings = self.core.settings();
@@ -453,6 +455,13 @@ impl CadSession {
                     angle_degrees: hint.angle_degrees,
                     distance: hint.distance,
                 });
+            // The near-cursor dynamic-input fields, their `ortho_previous_point`
+            // base and the constraint-free cursor delta. Omitted while no drawing
+            // capture is active, so an idle wire is unchanged; the fields are the
+            // capture state machine's own answer, never a chrome-side guess.
+            status.dynamic_input = controller
+                .dyn_input_hint()
+                .map(|hint| CadDynamicInput::from_hint(&hint));
         }
         // The real selection identity (sorted selected refs), absent when
         // nothing is selected. The Quick Properties automatic-display state
@@ -657,6 +666,7 @@ impl CadSession {
         status.runtime_aliases = runtime_aliases;
         status.system_variables = system_variables;
         status.table_style = table_style;
+        status.table_cell = table_cell;
         status.scales = scales;
         status.active_scale = active_scale;
         status.multiline_styles = multiline_styles;
@@ -724,6 +734,21 @@ impl CadSession {
                 ),
             )
         });
+        // The selected hatch's stored state for the Hatch Edit dialog: projected
+        // only when the selection is exactly one directly addressable `HATCH`
+        // (the `cad-app` pure projection decides; the snapshot never infers it),
+        // so every other status omits the key entirely.
+        status.hatch_edit = drawing
+            .as_deref()
+            .and_then(|database| {
+                let controller = self.core.controller.borrow();
+                cad_app::hatch_edit_status::selected_hatch_edit(
+                    database,
+                    controller.document_id,
+                    controller.selection().refs(),
+                )
+            })
+            .map(CadHatchEdit::from_projection);
         status.groups = groups;
         status.views = views;
         status.source_surfaces = source_surfaces;

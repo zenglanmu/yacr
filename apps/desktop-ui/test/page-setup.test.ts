@@ -210,10 +210,11 @@ test('Page Setup Manager model projects real layouts, details and real/pending a
   assert.equal(model.buttons.setCurrent.enabled, true);
   assert.equal(model.buttons.setCurrent.command, 'SPACE #1');
   assert.equal(model.buttons.modify.enabled, true);
-  // No drawing-level library of named page setups exists, so New stays pending.
-  assert.equal(model.buttons.create.enabled, false);
-  assert.equal(model.buttons.create.command, null);
-  assert.equal(model.buttons.create.pendingKey, 'page_setup_manager.pending.new');
+  // `New...` is real now: the drawing really keeps a named library and the
+  // Manager captures the selected layout's page setup under a typed name.
+  assert.equal(model.buttons.create.enabled, true);
+  assert.equal(model.buttons.create.command, null, 'the name comes from the inline form');
+  assert.equal(model.buttons.create.pendingKey, null);
   assert.equal(model.buttons.importSetup.enabled, false);
   assert.equal(model.buttons.importSetup.pendingKey, 'page_setup_manager.pending.import');
   assert.equal(model.buttons.help.enabled, false);
@@ -284,7 +285,7 @@ test('Page Setup Manager dialog contract: official fields, real actions and pend
   assert.ok(manager.includes('role="dialog"'));
   assert.ok(manager.includes('aria-modal="true"'));
   assert.ok(manager.includes('data-testid="page-setup-manager"'));
-  assert.ok(manager.includes('pageSetupManagerModel(shell.status, selectedId)'));
+  assert.ok(manager.includes('pageSetupManagerModel(shell.status, selectedId, library, selectedSetup)'));
   assert.ok(manager.includes('shell.runCommand(setCurrentCommand)'));
   assert.ok(manager.includes('<PageSetupDialog initialLayout={editing} onClose={() => setEditing(null)} />'));
   assert.ok(manager.includes("event.key !== 'Escape'"));
@@ -417,12 +418,13 @@ test('New Page Setup dialog contract: official fields disabled, pending note and
   assert.equal(typeof zh['new_page_setup.title'], 'string');
 });
 
-test('Page Setup Manager New/Import stay pending because the host has no named page-setup library', async () => {
+test('Page Setup Manager keeps Import pending and the official New Page Setup dialog untouched', async () => {
   const manager = await readModule('components/PageSetupManagerDialog.tsx');
-  // `New...` names the gap instead of opening a form whose every action is
-  // disabled: the drawing stores one page setup per layout, not a named library.
+  // `New...` is a real inline form now; `Import...` still names its gap because
+  // a cross-drawing page-setup read has no channel in this build.
   assert.ok(manager.includes('disabled={!model.buttons.create.enabled}'));
   assert.ok(manager.includes("t(model.buttons.create.pendingKey)"));
+  assert.ok(manager.includes('disabled={!model.buttons.importSetup.enabled}'));
   assert.ok(manager.includes("t('page_setup_manager.pending.note')"));
   assert.equal(manager.includes("import { NewPageSetupDialog }"), false);
   assert.equal(manager.includes('const [creating, setCreating]'), false);

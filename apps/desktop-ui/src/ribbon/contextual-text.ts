@@ -97,6 +97,44 @@ export const TEXT_EDITOR_PENDING_KEYS = Object.freeze({
   close: 'ribbon.text_editor.pending.close',
 });
 
+/**
+ * The Formatting panel's control order, as the reference product documents it.
+ *
+ * Source: the reference help page "Text Editor Ribbon Contextual Tab", section
+ * "Formatting Panel", whose table lists the controls in this order — Match Text
+ * Formatting, Bold, Italic, Strikethrough, Underline, Overline, Stack,
+ * Superscript, Subscript, Change Case, Font, Color, **Clear Formatting**,
+ * Oblique Angle, Tracking, Width Factor.
+ *
+ * `CLEAR_FORMATTING` therefore sits **after** Font and Color. A round of notes
+ * asked for it to move before them; that would have diverged from the reference
+ * table (and from the older locale of the same page, which also lists the font
+ * row before the clear-formatting row), so the panel keeps the documented order
+ * and this constant pins it.
+ *
+ * `TEXTFIT` is this build's own width control — the reference Formatting panel
+ * has no such row — and trails the list, where the panel puts it.
+ */
+export const CONTEXTUAL_TEXT_FORMATTING_ORDER = Object.freeze([
+  'MATCH_FORMATTING',
+  'BOLD',
+  'ITALIC',
+  'STRIKETHROUGH',
+  'UNDERLINE',
+  'OVERLINE',
+  'STACK',
+  'SUPERSCRIPT',
+  'SUBSCRIPT',
+  'TCASE',
+  'FONT',
+  'TEXT_COLOR',
+  'CLEAR_FORMATTING',
+  'OBLIQUE_ANGLE',
+  'TRACKING',
+  'WIDTH_FACTOR',
+  'TEXTFIT',
+]);
+
 /** One labelled placeholder: no dispatch token, one stable refusal sentence. */
 function pendingItem(id: string, labelKey: string, icon: string, pendingKey: string): RibbonItem {
   return Object.freeze({ id, labelKey, icon, pendingKey });

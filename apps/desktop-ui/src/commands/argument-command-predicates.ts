@@ -286,15 +286,122 @@ export function isTableCreateArgument(argument: string): boolean {
     && isSignedDecimal(parts[4]) && isSignedDecimal(parts[5]);
 }
 
+/** A positive whole-number cell coordinate (`1`, `2`, …), never `0` or a fraction. */
+function isCellCoordinate(text: string | undefined): boolean {
+  return text !== undefined && /^[0-9]+$/.test(text) && Number(text) > 0;
+}
+
 /**
- * `TABLEDIT <row> <col> [text...]`: a 1-based cell address plus an optional
- * text remainder. The remainder is the whole rest of the line (spaces
- * included) and is never re-tokenised here — the host preserves it verbatim.
+ * The `TABLEDIT FORMAT <row> <col> <field> …` field words and the arity of each
+ * field's values.
+ *
+ * The host parser (`parse_tabledit_format`) owns the real value sets; this table
+ * only says how many tokens a recognised field word consumes, so the local
+ * grammar admits exactly the spellings the host can parse and never a partial
+ * line. `MARGIN` takes either the symbolic `INHERIT` or four lengths, and
+ * `BORDER` may carry the optional `ALL` scope word plus an optional spacing.
+ */
+const TABLEDIT_FORMAT_FIELDS: Readonly<Record<string, number>> = Object.freeze({
+  ALIGN: 1,
+  ROTATION: 1,
+  COLOR: 1,
+  COLOUR: 1,
+  FILL: 1,
+  LINEWEIGHT: 1,
+  BORDERCOLOR: 1,
+  BORDERCOLOUR: 1,
+  BORDER: 1,
+  MARGIN: 1,
+});
+
+/**
+ * Whether `parts` is one `TABLEDIT FORMAT` field list (`<field> <value> …`,
+ * at least one field, every value present and nothing left over).
+ */
+function isTableEditFormatFields(parts: readonly string[]): boolean {
+  if (parts.length === 0) return false;
+  let index = 0;
+  while (index < parts.length) {
+    const word = parts[index].toUpperCase();
+    const arity = TABLEDIT_FORMAT_FIELDS[word];
+    if (arity === undefined) return false;
+    index += 1;
+    if (word === 'MARGIN') {
+      // `MARGIN INHERIT` or `MARGIN <left> <top> <right> <bottom>`.
+      if (parts[index]?.toUpperCase() === 'INHERIT') {
+        index += 1;
+        continue;
+      }
+      const corners = parts.slice(index, index + 4);
+      if (corners.length !== 4 || !corners.every(isSignedDecimal)) return false;
+      index += 4;
+      continue;
+    }
+    if (word === 'BORDER') {
+      // `BORDER [ALL] <ON|OFF|SINGLE|DOUBLE> [<spacing>]`.
+      if (parts[index]?.toUpperCase() === 'ALL') index += 1;
+      const state = parts[index]?.toUpperCase();
+      if (state !== 'ON' && state !== 'OFF' && state !== 'SINGLE' && state !== 'DOUBLE') {
+        return false;
+      }
+      index += 1;
+      // A `SINGLE`/`DOUBLE` may be followed by the double-line spacing.
+      if (isSignedDecimal(parts[index] ?? '')) index += 1;
+      continue;
+    }
+    const value = parts[index];
+    if (value === undefined) return false;
+    index += 1;
+  }
+  return true;
+}
+
+/**
+ * `TABLEDIT <row> <col> [text...]` (the cell-text write), plus the three
+ * address-first edit forms the same selector carries:
+ *
+ * * `TABLEDIT MERGE <row> <col> <height> <width>`;
+ * * `TABLEDIT UNMERGE <row> <col>`;
+ * * `TABLEDIT FORMAT <row> <col> <field> <value> …` (see
+ *   [`isTableEditFormatFields`] for the field words).
+ *
+ * The cell-text form consumes the whole rest of the line as its text (spaces
+ * included, never re-tokenised here — the host preserves it verbatim). The three
+ * edit forms are structural only: the host owns every range, merge and value
+ * refusal, so nothing is clamped or guessed here.
  */
 export function isTableEditArgument(argument: string): boolean {
+  const text = argument.trim();
+  const parts = tokens(text);
+  const head = parts[0]?.toUpperCase();
+  if (head === 'MERGE') {
+    return parts.length === 5 && parts.slice(1).every(isCellCoordinate);
+  }
+  if (head === 'UNMERGE') {
+    return parts.length === 3 && parts.slice(1).every(isCellCoordinate);
+  }
+  if (head === 'FORMAT') {
+    return parts.length >= 4
+      && isCellCoordinate(parts[1]) && isCellCoordinate(parts[2])
+      && isTableEditFormatFields(parts.slice(3));
+  }
+  // The cell-text form: the address, then the (optional) text remainder.
   const match = /^\s*([0-9]+)[ \t]+([0-9]+)(?:[ \t]+[\s\S]*)?$/.exec(argument);
   if (match === null) return false;
   return Number(match[1]) > 0 && Number(match[2]) > 0;
+}
+
+/**
+ * `MATCHCELL <src_row> <src_col> <dst_row> <dst_col> …`: one 1-based source cell
+ * followed by at least one 1-based destination cell (pairs of positive whole
+ * numbers, so the token count is even and at least four).
+ *
+ * The host owns the selection rule and every range refusal (`matchcell.*`); this
+ * predicate only refuses a line that could not be parsed at all.
+ */
+export function isMatchCellArgument(argument: string): boolean {
+  const parts = tokens(argument);
+  return parts.length >= 4 && parts.length % 2 === 0 && parts.every(isCellCoordinate);
 }
 
 /**

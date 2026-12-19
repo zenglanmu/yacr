@@ -2,7 +2,7 @@
 use super::*;
 
 /// Whether `previous` and `next` are identical apart from the per-frame volatile
-/// fields (`frame_count`, `cursor_world`, `view`).
+/// fields (`frame_count`, `cursor_world`, `view` and the dynamic-input delta).
 ///
 /// This is the Rust mirror of the frontend's `sameStatusIgnoringVolatile`: the
 /// shell/proxy uses it to decide whether a full `status-changed` is still needed
@@ -21,6 +21,14 @@ pub fn same_status_ignoring_volatile(previous: &CadStatus, next: &CadStatus) -> 
     next.cursor_world = None;
     previous.view = None;
     next.view = None;
+    // The dynamic-input **delta** follows the cursor, so it moves on every frame
+    // while a point entry is live; the field set and the base point are semantic
+    // and stay compared (a new step must reach the chrome).
+    for status in [&mut previous, &mut next] {
+        if let Some(block) = status.dynamic_input.as_mut() {
+            block.delta = None;
+        }
+    }
     // Scene-painting progress moves on every progressive page. Coalesce it to
     // ten steps of the current plan so a settle emits a bounded number of
     // `status-changed` events; the emitted payload still carries the exact

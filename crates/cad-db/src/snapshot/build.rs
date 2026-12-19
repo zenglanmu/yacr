@@ -831,4 +831,7 @@ mod build_snapshot_9;
 #[cfg(test)]
 #[path = "build/tests_layer_states.rs"]
 mod tests_layer_states;
+#[cfg(test)]
+#[path = "build/tests_page_setups.rs"]
+mod tests_page_setups;
 pub(crate) use build_from_snapshot_9::checked;

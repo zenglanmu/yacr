@@ -47,6 +47,7 @@ mod lock;
 mod material;
 mod multiline_style;
 mod named_delete;
+mod page_setups;
 pub(crate) mod param;
 pub(crate) mod param_build;
 mod point_style;
@@ -90,6 +91,11 @@ pub use material::MaterialPatch;
 pub use multiline_style::{
     DocumentMultilineStyles, MultilineStyleEntry, DEFAULT_MULTILINE_SPACING,
     DEFAULT_MULTILINE_STYLE_NAME, MULTILINE_STYLE_CAP, MULTILINE_STYLE_NAME_MAX_CHARS,
+};
+pub use page_setups::{
+    paper_units_from_token, paper_units_token, plot_type_from_token, plot_type_token,
+    validate_page_setup_name, DocumentPageSetups, NamedPageSetup, PAGE_SETUP_CAP,
+    PAGE_SETUP_NAME_MAX_CHARS, PAGE_SETUP_PAPER_NAME_MAX_CHARS,
 };
 pub use param::{
     ParamBindingPatch, ParamDiagnostic, ParamPatch, ParametricOutcome, PARAM_MAX_CONFIGS,
@@ -344,6 +350,14 @@ pub struct DrawingDatabase {
     /// overrides the header from it; an open restores the session from here.
     /// An empty store is what an old archive decodes to and is never written.
     pub(crate) layer_states: DocumentLayerStates,
+    /// Named page setups saved in the header (`document.json` →
+    /// `variables.page_setups`), in save order.
+    ///
+    /// Archive/import seed only, like [`Self::file_settings`]: the session
+    /// store owns the library during a live session and `SnapshotInput::build`
+    /// overrides the header from it; an open restores the session from here.
+    /// An empty library is what an old archive decodes to and is never written.
+    pub(crate) page_setups: DocumentPageSetups,
     /// The source drawing's declared text code page (`$DWGCODEPAGE` /
     /// `DOCUMENT.header.code_page`), exactly as the reader reported it.
     ///

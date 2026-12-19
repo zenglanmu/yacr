@@ -35,6 +35,10 @@
 //! layer_states            absent | [{name, active_layer,
 //!                                  layers: [{layer, attributes}],
 //!                                  overrides?: [{layer, visible}]}]
+//! page_setups             absent | [{name, paper, width, height, rotation,
+//!                                  margins?: {left, bottom, right, top},
+//!                                  scale?: [numerator, denominator],
+//!                                  plot_type?, paper_units?}]
 //! document_times          absent | {created_at, updated_at} (Unix seconds)
 //! ```
 //!
@@ -98,6 +102,20 @@
 //! capture, an override naming an uncaptured layer and an unknown key inside a
 //! row are all refused rather than repaired.
 //!
+//! `page_setups` is the named page-setup library (`cad_app::PageSetupLibrary`),
+//! written from the session by `SnapshotInput::build` and restored by
+//! `install_snapshot`. It is opt-in like the blocks above — an empty library
+//! writes no key and an old archive decodes to an empty one — and each row is
+//! `{name, paper, width, height, rotation, margins?, scale?, plot_type?,
+//! paper_units?}`: the plot fields of one captured page setup, with `margins`,
+//! `scale`, `plot_type` and `paper_units` written only when they differ from
+//! their documented default (zero margins, `1:1`, `layout`, millimetres).
+//! `paper` is the stored paper name verbatim, so it may contain spaces;
+//! `rotation` is the quarter turn in degrees. A duplicate or empty name, a name
+//! over the length limit, an out-of-cap block, a non-positive dimension or scale
+//! component, a negative margin, an unknown plot-area or paper-unit token and an
+//! unknown key inside a row are all refused rather than repaired.
+//!
 //! `active_annotation_scale.scale` repeats the Scale table row the name resolves
 //! to (id, name, paper units, drawing units) so the header entry is readable on
 //! its own; it must agree with `tables/scales.json`, and a row that does not is a
@@ -120,7 +138,7 @@ mod encode_with_times;
 pub(crate) mod new;
 pub(crate) use encode_with_times::{
     apply_to, encode_active, encode_file_settings, encode_layer_states, encode_metadata,
-    encode_multiline_styles, encode_named_ucs, encode_scale, encode_units_display,
-    encode_with_times, Reader, ROOT,
+    encode_multiline_styles, encode_named_ucs, encode_page_setups, encode_scale,
+    encode_units_display, encode_with_times, Reader, ROOT,
 };
 pub(crate) use new::decode_scale;

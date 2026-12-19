@@ -62,6 +62,7 @@ pub(crate) mod paper_writes;
 
 mod authored_plot_record;
 mod layout_command;
+mod page_setup_library;
 mod write_vports_grid;
 pub(crate) use authored_plot_record::{authored_plot_record, validate_paper_setup};
 pub(crate) use write_vports_grid::{layout_viewports, require_paper_space};

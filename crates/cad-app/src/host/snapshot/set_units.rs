@@ -154,13 +154,15 @@ impl HostController {
         foreign_entries: Vec<String>,
     ) {
         // The bytes just written carry the current session file-level settings,
-        // named UCS table, `MLSTYLE` table and named layer states (SnapshotInput
-        // overrides the header from the session); adopting them as the baseline
-        // makes the document clean without a second sync.
+        // named UCS table, `MLSTYLE` table, named layer states and the named
+        // page-setup library (SnapshotInput overrides the header from the
+        // session); adopting them as the baseline makes the document clean
+        // without a second sync.
         let file_settings = self.session.persisted_file_settings();
         let named_ucs = self.session.persisted_named_ucs();
         let multiline_styles = self.session.persisted_multiline_styles();
         let layer_states = self.session.persisted_layer_states();
+        let page_setups = self.session.persisted_page_setups();
         if let Some(document) = self
             .application
             .workspace
@@ -174,6 +176,7 @@ impl HostController {
             document.persistence.header.named_ucs = named_ucs;
             document.persistence.header.multiline_styles = multiline_styles;
             document.persistence.header.layer_states = layer_states;
+            document.persistence.header.page_setups = page_setups;
         }
         self.dirty_scope = cad_db::ChangeScope::default();
     }

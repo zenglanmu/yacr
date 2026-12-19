@@ -11,26 +11,45 @@
 //
 //   Rows          insert above / insert below / delete        (all pending)
 //   Columns       insert left / insert right / delete         (all pending)
-//   Merge         merge cells / unmerge cells                 (both pending)
+//   Merge         merge cells / unmerge cells                 (pending or real)
 //   Cell Styles   table style (live), match cell, cell style,
-//                 cell borders, cell margin                   (four pending)
+//                 cell borders, cell margin                   (see below)
 //   Cell Format   cell text (live), data format, alignment,
 //                 text rotation, text style, text height, text
 //                 colour, cell fill, border colour,
-//                 lineweight, properties palette (live)       (nine pending)
+//                 lineweight, properties palette (live)       (see below)
 //   Insert        block, field, symbol                        (all pending)
 //   Data          export table (live), link data,
 //                 download data, data extraction             (three pending)
 //
-// Why so few live controls: the host models the table grid as **one entity** and
-// addresses a cell by a 1-based `(row, column)` pair typed on the command line
-// (`TABLEDIT <row> <col> …`, `MATCHCELL <src> <dst> …`). This build has no
-// cell-selection model, so the ribbon cannot name the cell an edit applies to;
-// passing an invented address would write the wrong cell. Every such control is
-// therefore a **pending item**: labelled, disabled, and its sentence names the
-// real typed command line instead of pretending the button ran something.
+// # Two variants of one tab
 //
-// The four live items are the ones that take no cell address:
+// The host models the table grid as **one entity** and addresses a cell by a
+// 1-based `(row, column)` pair typed on the command line (`TABLEDIT <row> <col>
+// …`, `MATCHCELL <src> <dst> …`). `cad_status.tableCell` carries the cell the
+// user is actually pointing at (the host resolves the click against the table's
+// own frame and grid, and omits the block when nothing is picked), so:
+//
+// * **no cell reported** — [`CONTEXTUAL_TABLE_TAB`] is the pre-existing tab:
+//   every cell-addressed row is a labelled, disabled **pending item** whose
+//   sentence names the real typed command line and says why the chrome cannot
+//   address the cell. Never a fake button, never an invented address.
+// * **a cell reported** — the same seven panels, but the rows whose *whole*
+//   command is determined by that address become real commands carrying it
+//   (`TABLEDIT MERGE`, `TABLEDIT UNMERGE`, `TABLEDIT FORMAT …`, `MATCHCELL …`).
+//   A row whose command still needs a value the chrome cannot know (a cell style
+//   name, a data format, a row-level text style/height, a margin, a block, a
+//   field, a symbol, a CSV path typed by hand) stays pending in both variants.
+//
+// The cell-addressed rows that take a **value** offer their real alternatives as
+// split-button `variants` (the same mechanism `CIRCLE`/`PEDIT` use), and each
+// variant is a complete command line: picking "Top left" runs `TABLEDIT FORMAT
+// <row> <col> ALIGN TL` on the picked cell. Nothing is guessed: a variant whose
+// address would fall outside the reported grid (a merge span, a `MATCHCELL`
+// neighbour) is dropped, and when no alternative survives the row keeps its
+// pending sentence.
+//
+// The four always-live items are the ones that take no cell address:
 //
 //   * `TABLEDIT` — the cell-text write. Pressing it bare reaches the host, which
 //     answers `tabledit.payload` and names the payload it needs (row, col, text),
@@ -45,12 +64,12 @@
 //     guessing a file name.
 //   * the properties palette, a chrome-local shell action.
 //
-// The edit commands `TABLEDIT MERGE|UNMERGE|FORMAT|STYLE`, `MATCHCELL`,
-// `TINSERT`/`FIELD` (named refusals: no block-in-cell and no field model) and the
-// row/column/data-link operations this build does not model at all are named in
-// the pending sentences of the rows that would run them. Nothing here is a local
-// mirror of host state and no item invents a command id.
+// Row/column insertion and deletion, data formats, named cell styles, data links
+// and extraction have no model in this build at all: those rows name the real
+// typed command line (or the absence of one) instead of pretending. Nothing here
+// is a local mirror of host state and no item invents a command id.
 import type { CadSelection } from '../cad/cad-status-types.ts';
+import type { CadTableCellStatus } from '../cad/cad-status-drawing.ts';
 import type { RibbonCommandItem, RibbonItem, RibbonPanel, RibbonTab } from './ribbon-model.ts';
 import { SHELL_ACTIONS } from './actions.ts';
 
@@ -142,6 +161,165 @@ function panel(id: string, titleKey: string, items: readonly RibbonItem[]): Ribb
   return Object.freeze({ id, titleKey, items: Object.freeze([...items]) });
 }
 
+// ---------------------------------------------------------------------------
+// The current cell address.
+// ---------------------------------------------------------------------------
+
+/**
+ * The validated 1-based address the cell-addressed rows are built from.
+ *
+ * `rows`/`cols` are the table's real grid dimensions when the host reported
+ * them (`null` otherwise); they are used only to prove an address in range, so an
+ * unknown grid never blocks a row whose address is the picked cell itself.
+ */
+interface TableCellAddress {
+  readonly row: number;
+  readonly col: number;
+  readonly rows: number | null;
+  readonly cols: number | null;
+}
+
+/** A positive integer, or `null` for anything the 1-based address space excludes. */
+function positiveCount(raw: unknown): number | null {
+  return typeof raw === 'number' && Number.isInteger(raw) && raw > 0 ? raw : null;
+}
+
+/**
+ * The address one reported `tableCell` block names, or `null` when this tab
+ * cannot address it.
+ *
+ * A zero/negative/fractional or out-of-grid address is **rejected** here rather
+ * than clamped: the strict status parse already refuses such a payload, and this
+ * second check keeps the module honest when a caller hands it a hand-built value.
+ */
+function cellAddress(cell: CadTableCellStatus | null | undefined): TableCellAddress | null {
+  if (!cell) return null;
+  const row = positiveCount(cell.row);
+  const col = positiveCount(cell.col);
+  if (row === null || col === null) return null;
+  if (typeof cell.entityId !== 'string' || cell.entityId.trim() === '') return null;
+  const rows = cell.rows === undefined ? null : positiveCount(cell.rows);
+  const cols = cell.cols === undefined ? null : positiveCount(cell.cols);
+  if (rows === null && cell.rows !== undefined) return null;
+  if (cols === null && cell.cols !== undefined) return null;
+  if (rows !== null && row > rows) return null;
+  if (cols !== null && col > cols) return null;
+  return { row, col, rows, cols };
+}
+
+/** Whether a span of `height` rows x `width` columns fits at the address. */
+function spanFits(address: TableCellAddress, height: number, width: number): boolean {
+  if (address.rows !== null && address.row + height - 1 > address.rows) return false;
+  if (address.cols !== null && address.col + width - 1 > address.cols) return false;
+  return true;
+}
+
+/** `TABLEDIT FORMAT <row> <col> <field>` on the picked cell. */
+function formatLine(address: TableCellAddress, field: string): string {
+  return `TABLEDIT FORMAT ${address.row} ${address.col} ${field}`;
+}
+
+/** One value alternative of a format row: the label key plus the command tail. */
+interface FormatChoice {
+  readonly key: string;
+  readonly labelKey: string;
+  readonly field: string;
+}
+
+/** The nine canonical cell-alignment codes (the DXF label set). */
+const ALIGN_CHOICES: readonly FormatChoice[] = Object.freeze([
+  Object.freeze({ key: 'TL', labelKey: 'ribbon.table.align.tl', field: 'ALIGN TL' }),
+  Object.freeze({ key: 'TC', labelKey: 'ribbon.table.align.tc', field: 'ALIGN TC' }),
+  Object.freeze({ key: 'TR', labelKey: 'ribbon.table.align.tr', field: 'ALIGN TR' }),
+  Object.freeze({ key: 'ML', labelKey: 'ribbon.table.align.ml', field: 'ALIGN ML' }),
+  Object.freeze({ key: 'MC', labelKey: 'ribbon.table.align.mc', field: 'ALIGN MC' }),
+  Object.freeze({ key: 'MR', labelKey: 'ribbon.table.align.mr', field: 'ALIGN MR' }),
+  Object.freeze({ key: 'BL', labelKey: 'ribbon.table.align.bl', field: 'ALIGN BL' }),
+  Object.freeze({ key: 'BC', labelKey: 'ribbon.table.align.bc', field: 'ALIGN BC' }),
+  Object.freeze({ key: 'BR', labelKey: 'ribbon.table.align.br', field: 'ALIGN BR' }),
+]);
+
+/** The four quarter-turn text rotations (degrees relative to the table frame). */
+const ROTATION_CHOICES: readonly FormatChoice[] = Object.freeze([
+  Object.freeze({ key: '0', labelKey: 'ribbon.table.rotation.0', field: 'ROTATION 0' }),
+  Object.freeze({ key: '90', labelKey: 'ribbon.table.rotation.90', field: 'ROTATION 90' }),
+  Object.freeze({ key: '180', labelKey: 'ribbon.table.rotation.180', field: 'ROTATION 180' }),
+  Object.freeze({ key: '270', labelKey: 'ribbon.table.rotation.270', field: 'ROTATION 270' }),
+]);
+
+/** The seven named ACI colours a cell's text, fill or border can carry. */
+const COLOR_CHOICES: readonly (readonly [string, string])[] = Object.freeze([
+  Object.freeze(['1', 'ribbon.table.aci.red'] as const),
+  Object.freeze(['2', 'ribbon.table.aci.yellow'] as const),
+  Object.freeze(['3', 'ribbon.table.aci.green'] as const),
+  Object.freeze(['4', 'ribbon.table.aci.cyan'] as const),
+  Object.freeze(['5', 'ribbon.table.aci.blue'] as const),
+  Object.freeze(['6', 'ribbon.table.aci.magenta'] as const),
+  Object.freeze(['7', 'ribbon.table.aci.white'] as const),
+]);
+
+/** The canonical border lineweights this build can store exactly (mm). */
+const LINEWEIGHT_CHOICES: readonly (readonly [string, string])[] = Object.freeze([
+  Object.freeze(['0.13', 'ribbon.table.lineweight.mm_013'] as const),
+  Object.freeze(['0.25', 'ribbon.table.lineweight.mm_025'] as const),
+  Object.freeze(['0.35', 'ribbon.table.lineweight.mm_035'] as const),
+  Object.freeze(['0.50', 'ribbon.table.lineweight.mm_050'] as const),
+  Object.freeze(['0.70', 'ribbon.table.lineweight.mm_070'] as const),
+]);
+
+/** The four per-cell border states `TABLEDIT FORMAT … BORDER` accepts. */
+const BORDER_CHOICES: readonly FormatChoice[] = Object.freeze([
+  Object.freeze({ key: 'ON', labelKey: 'ribbon.table.border.on', field: 'BORDER ON' }),
+  Object.freeze({ key: 'OFF', labelKey: 'ribbon.table.border.off', field: 'BORDER OFF' }),
+  Object.freeze({ key: 'SINGLE', labelKey: 'ribbon.table.border.single', field: 'BORDER SINGLE' }),
+  Object.freeze({ key: 'DOUBLE', labelKey: 'ribbon.table.border.double', field: 'BORDER DOUBLE' }),
+]);
+
+/** One `TABLEDIT FORMAT` choice, with `BYLAYER`/`NONE` prepended when named. */
+function colorChoices(fieldName: string, clearWord: string, clearLabelKey: string): readonly FormatChoice[] {
+  return Object.freeze([
+    Object.freeze({ key: clearWord, labelKey: clearLabelKey, field: `${fieldName} ${clearWord}` }),
+    ...COLOR_CHOICES.map(([index, labelKey]) =>
+      Object.freeze({ key: index, labelKey, field: `${fieldName} ${index}` })),
+  ]);
+}
+
+/**
+ * One cell-format row: a real command for every value alternative.
+ *
+ * The parent button runs the first alternative (the same shape `CIRCLE` uses:
+ * the caret lists the whole set, the first row repeating what the button does).
+ * A row with no surviving alternative stays a pending item carrying its sentence.
+ */
+function formatRow(
+  id: string,
+  labelKey: string,
+  icon: string,
+  address: TableCellAddress,
+  choices: readonly FormatChoice[],
+  pendingKey: string,
+): RibbonItem {
+  const [first, ...rest] = choices;
+  if (!first) return pendingItem(id, labelKey, icon, pendingKey);
+  const variants = choices.map(choice => Object.freeze({
+    id: `${id} ${choice.key}`,
+    labelKey: choice.labelKey,
+    icon,
+    command: formatLine(address, choice.field),
+  }));
+  return Object.freeze({
+    id,
+    labelKey,
+    icon,
+    command: formatLine(address, first.field),
+    variants: Object.freeze(variants),
+  });
+}
+
+// ---------------------------------------------------------------------------
+// The no-cell tab (the pre-existing frozen tab).
+// ---------------------------------------------------------------------------
+
 /**
  * Rows: the reference insert/delete rows have no host command at all — the grid
  * is fixed when the table is created, and the merge span is the one structural
@@ -164,7 +342,7 @@ const COLUMNS_PANEL: RibbonPanel = panel('contextual_table_columns', 'ribbon.pan
 /**
  * Merge: both rows are real host writes, but each one is anchored on a typed cell
  * address (`TABLEDIT MERGE <row> <col> <height> <width>` /
- * `TABLEDIT UNMERGE <row> <col>`), which the ribbon cannot know.
+ * `TABLEDIT UNMERGE <row> <col>`), which the ribbon cannot know without a cell.
  */
 const MERGE_PANEL: RibbonPanel = panel('contextual_table_merge', 'ribbon.panel.table_merge', [
   pendingItem('TABLEDITMERGE', 'ribbon.table.merge_cells', 'table', TABLE_CELL_PENDING_KEYS.mergeCells),
@@ -255,17 +433,7 @@ const DATA_PANEL: RibbonPanel = panel('contextual_table_data', 'ribbon.panel.dat
     TABLE_CELL_PENDING_KEYS.dataExtraction),
 ]);
 
-/** The table family named by the host selection's type row, or null. */
-export function tableSelectionType(selection: CadSelection | null | undefined): string | null {
-  if (!selection || selection.empty === true || !(selection.count > 0)) return null;
-  const row = selection.rows.find(candidate => candidate.key === 'type');
-  if (!row || row.mixed === true || typeof row.value !== 'string') return null;
-  const value = row.value.trim().toLowerCase();
-  if (!value) return null;
-  return TABLE_SELECTION_TYPES.find(type => type.toLowerCase() === value) ?? null;
-}
-
-/** The frozen contextual Table tab: seven panels, reference order. */
+/** The frozen contextual Table tab: seven panels, reference order, no cell. */
 export const CONTEXTUAL_TABLE_TAB: RibbonTab = Object.freeze({
   id: CONTEXTUAL_TABLE_TAB_ID,
   labelKey: 'ribbon.contextual.table',
@@ -281,7 +449,180 @@ export const CONTEXTUAL_TABLE_TAB: RibbonTab = Object.freeze({
   ]),
 });
 
-/** The contextual tab for `selection`, or `null` when it is not table-only. */
-export function contextualTableTab(selection: CadSelection | null | undefined): RibbonTab | null {
-  return tableSelectionType(selection) === null ? null : CONTEXTUAL_TABLE_TAB;
+// ---------------------------------------------------------------------------
+// The cell-aware tab.
+// ---------------------------------------------------------------------------
+
+/**
+ * Merge: the three reference merge shapes, each a real `TABLEDIT MERGE` span on
+ * the picked cell, minus any span the reported grid cannot hold.
+ *
+ * `UNMERGE` is fully determined by the address, so it is always real here; an
+ * unmerged cell is the host's own named refusal (`table.not_merged`), not a
+ * disabled button that hides a legal command.
+ */
+function cellMergePanel(address: TableCellAddress): RibbonPanel {
+  const spans: readonly (readonly [string, number, number])[] = [
+    Object.freeze(['ribbon.table.merge_down', 2, 1] as const),
+    Object.freeze(['ribbon.table.merge_right', 1, 2] as const),
+    Object.freeze(['ribbon.table.merge_block', 2, 2] as const),
+  ];
+  const choices = spans
+    .filter(([, height, width]) => spanFits(address, height, width))
+    .map(([labelKey, height, width], index) => Object.freeze({
+      id: `TABLEDITMERGE ${height}x${width}`,
+      labelKey,
+      icon: 'table',
+      command: `TABLEDIT MERGE ${address.row} ${address.col} ${height} ${width}`,
+      ...(index === 0 ? { large: true } : {}),
+    }));
+  const [first, ...rest] = choices;
+  const merge = first === undefined
+    ? pendingItem('TABLEDITMERGE', 'ribbon.table.merge_cells', 'table',
+      TABLE_CELL_PENDING_KEYS.mergeCells)
+    : Object.freeze({
+      id: 'TABLEDITMERGE',
+      labelKey: 'ribbon.table.merge_cells',
+      icon: 'table',
+      command: first.command,
+      variants: Object.freeze(choices),
+    });
+  const unmerge = commandItem('TABLEDITUNMERGE', 'ribbon.table.unmerge_cells', 'table',
+    `TABLEDIT UNMERGE ${address.row} ${address.col}`);
+  return panel('contextual_table_merge', 'ribbon.panel.table_merge', [merge, unmerge]);
+}
+
+/**
+ * Cell Styles with a real `MATCHCELL`: the picked cell is the **source** and the
+ * neighbour right or below is the destination — the one reference action that
+ * needs no second pick in this build. A neighbour outside the reported grid is
+ * dropped (never clamped); with no neighbour left the row keeps its sentence.
+ */
+function cellStylesPanel(address: TableCellAddress): RibbonPanel {
+  const neighbours: readonly (readonly [string, number, number])[] = [
+    Object.freeze(['ribbon.table.match_right', address.row, address.col + 1] as const),
+    Object.freeze(['ribbon.table.match_down', address.row + 1, address.col] as const),
+  ];
+  const choices = neighbours
+    .filter(([, row, col]) => {
+      if (address.cols !== null && col > address.cols) return false;
+      if (address.rows !== null && row > address.rows) return false;
+      return true;
+    })
+    .map(([labelKey, row, col], index) => Object.freeze({
+      id: `MATCHCELL ${labelKey}`,
+      labelKey,
+      icon: 'matchprop',
+      command: `MATCHCELL ${address.row} ${address.col} ${row} ${col}`,
+      ...(index === 0 ? { large: true } : {}),
+    }));
+  const [first] = choices;
+  const matchCell = first === undefined
+    ? pendingItem('MATCHCELL', 'draw.kind.matchcell', 'matchprop', TABLE_CELL_PENDING_KEYS.matchCell)
+    : Object.freeze({
+      id: 'MATCHCELL',
+      labelKey: 'draw.kind.matchcell',
+      icon: 'matchprop',
+      command: first.command,
+      variants: Object.freeze(choices),
+    });
+  return panel('contextual_table_cell_styles', 'ribbon.panel.table_cell_styles', [
+    commandItem('TABLESTYLE', 'draw.kind.tablestyle', 'properties', 'TABLESTYLE',
+      'draw.kind.tablestyle.hint', true),
+    pendingItem('TABLEDITSTYLE', 'ribbon.table.cell_style', 'table',
+      TABLE_CELL_PENDING_KEYS.cellStyle),
+    matchCell,
+    formatRow('TABLEDITBORDER', 'ribbon.table.cell_borders', 'rectang', address,
+      BORDER_CHOICES, TABLE_CELL_PENDING_KEYS.borders),
+    pendingItem('TABLEDITMARGIN', 'ribbon.table.cell_margin', 'offset',
+      TABLE_CELL_PENDING_KEYS.margin),
+  ]);
+}
+
+/**
+ * Cell Format with the picked address: every field whose whole command the
+ * address determines becomes a real `TABLEDIT FORMAT` row with its value
+ * alternatives. Text style and text height stay pending — the host scopes them to
+ * the row (`TABLESTYLE … ROW …`), not to one cell — and so does the data format,
+ * which this build does not model.
+ */
+function cellFormatPanel(address: TableCellAddress): RibbonPanel {
+  return panel('contextual_table_cell_format', 'ribbon.panel.table_cell_format', [
+    commandItem('TABLEDIT', 'draw.kind.tabledit', 'properties', 'TABLEDIT',
+      'draw.kind.tabledit.hint', true),
+    pendingItem('TABLEDITFORMATDATA', 'ribbon.table.data_format', 'properties',
+      TABLE_CELL_PENDING_KEYS.dataFormat),
+    formatRow('TABLEDITFORMATALIGN', 'ribbon.table.alignment', 'align', address,
+      ALIGN_CHOICES, TABLE_CELL_PENDING_KEYS.alignment),
+    formatRow('TABLEDITFORMATROTATION', 'ribbon.table.text_rotation', 'angle', address,
+      ROTATION_CHOICES, TABLE_CELL_PENDING_KEYS.rotation),
+    pendingItem('TABLEDITFORMATTEXTSTYLE', 'ribbon.table.text_style', 'font',
+      TABLE_CELL_PENDING_KEYS.textStyle),
+    pendingItem('TABLEDITFORMATHEIGHT', 'ribbon.table.text_height', 'text',
+      TABLE_CELL_PENDING_KEYS.textHeight),
+    formatRow('TABLEDITFORMATCOLOR', 'ribbon.table.text_color', 'palette', address,
+      colorChoices('COLOR', 'BYLAYER', 'ribbon.table.by_layer'), TABLE_CELL_PENDING_KEYS.textColor),
+    formatRow('TABLEDITFORMATFILL', 'ribbon.table.cell_fill', 'palette', address,
+      colorChoices('FILL', 'NONE', 'ribbon.table.no_fill'), TABLE_CELL_PENDING_KEYS.cellFill),
+    formatRow('TABLEDITFORMATBORDERCOLOR', 'ribbon.table.border_color', 'palette', address,
+      colorChoices('BORDERCOLOR', 'BYLAYER', 'ribbon.table.by_layer'),
+      TABLE_CELL_PENDING_KEYS.borderColor),
+    formatRow('TABLEDITFORMATLINEWEIGHT', 'ribbon.table.lineweight', 'line', address,
+      lineweightChoices(), TABLE_CELL_PENDING_KEYS.lineweight),
+    actionItem('PROPERTIES', 'properties.panel', 'properties', SHELL_ACTIONS.properties),
+  ]);
+}
+
+/** The lineweight alternatives: `BYLAYER` first, then the canonical weights. */
+function lineweightChoices(): readonly FormatChoice[] {
+  return Object.freeze([
+    Object.freeze({ key: 'BYLAYER', labelKey: 'ribbon.table.by_layer', field: 'LINEWEIGHT BYLAYER' }),
+    ...LINEWEIGHT_CHOICES.map(([millimetres, labelKey]) =>
+      Object.freeze({ key: millimetres, labelKey, field: `LINEWEIGHT ${millimetres}` })),
+  ]);
+}
+
+/** The frozen seven-panel table tab for one picked cell. */
+function tableCellTab(address: TableCellAddress): RibbonTab {
+  return Object.freeze({
+    id: CONTEXTUAL_TABLE_TAB_ID,
+    labelKey: 'ribbon.contextual.table',
+    contextual: true,
+    panels: Object.freeze([
+      ROWS_PANEL,
+      COLUMNS_PANEL,
+      cellMergePanel(address),
+      cellStylesPanel(address),
+      cellFormatPanel(address),
+      INSERT_PANEL,
+      DATA_PANEL,
+    ]),
+  });
+}
+
+/** The table family named by the host selection's type row, or null. */
+export function tableSelectionType(selection: CadSelection | null | undefined): string | null {
+  if (!selection || selection.empty === true || !(selection.count > 0)) return null;
+  const row = selection.rows.find(candidate => candidate.key === 'type');
+  if (!row || row.mixed === true || typeof row.value !== 'string') return null;
+  const value = row.value.trim().toLowerCase();
+  if (!value) return null;
+  return TABLE_SELECTION_TYPES.find(type => type.toLowerCase() === value) ?? null;
+}
+
+/**
+ * The contextual tab for `selection`, or `null` when it is not table-only.
+ *
+ * `cell` is `cad_status.tableCell`: when the host reports a cell, the returned
+ * tab carries the real cell-addressed commands; without it the pre-existing
+ * pending-only [`CONTEXTUAL_TABLE_TAB`] is returned **by identity** (so the
+ * no-cell contract and its frozen object are unchanged).
+ */
+export function contextualTableTab(
+  selection: CadSelection | null | undefined,
+  cell: CadTableCellStatus | null = null,
+): RibbonTab | null {
+  if (tableSelectionType(selection) === null) return null;
+  const address = cellAddress(cell);
+  return address === null ? CONTEXTUAL_TABLE_TAB : tableCellTab(address);
 }

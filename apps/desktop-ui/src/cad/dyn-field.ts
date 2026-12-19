@@ -1,0 +1,351 @@
+// The near-cursor dynamic-input field state machine (pure, no DOM, no IPC).
+//
+// Background: with dynamic input on, the crosshair carries editable value fields
+// (an X/Y pair, or a distance/angle pair) and the keyboard types *into them*, not
+// into the command line. This module is that machine as pure data plus one
+// reducer, so it is testable without a renderer and without a host:
+//
+//   * **focus** — exactly one field is focused; it starts at the second field
+//     (the documented "focus is set to the X value" default) so a typed number
+//     seeds the first coordinate and the caret is already where the second value
+//     goes.
+//   * **lock** — `Tab` commits the focused field: the parsed value is stored as a
+//     lock and the focus moves on. Only `Tab` locks; `,` never does (the official
+//     behavior is "type a value, press Tab, the field displays a lock icon").
+//   * **polar** — `<` switches the pair to `distance<angle` and focuses the angle.
+//     `,` stays Cartesian.
+//   * **prefix** — `#` (absolute), `@` (relative) and `*` (WCS absolute) are only
+//     accepted at the first character position; they are kept out of the field
+//     text and reported separately, exactly as the typed grammar treats them.
+//   * **invalid** — a value the field cannot hold paints the error outline and
+//     **never** submits; correcting the text clears it.
+//   * **Enter** submits (only a complete, valid entry), **Escape** clears the
+//     entry and nothing else — the tool stays active.
+//
+// The machine deliberately has no `<input>`: the app's `.native-input` surface is
+// contractually childless, so a real DOM field would take pointer ownership, IME
+// and paste semantics away from it. Ownership is instead decided by
+// `dynFieldOwnsKey`, a pure predicate the command line consults *before* its
+// type-ahead grab.
+import type { CadDynFieldKind } from './cad-status-shape.ts';
+
+/**
+ * The one numeric token grammar every dynamic-input value field and the typed
+ * coordinate lexer share, so a value that a field accepts can never be rejected
+ * by the parser (or vice versa).
+ */
+export const DYN_DECIMAL_SOURCE = String.raw`[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?`;
+
+const DYN_DECIMAL = new RegExp(`^${DYN_DECIMAL_SOURCE}$`);
+
+/** One editable field kind. `angle` only appears after `<` (the polar form). */
+export type DynFieldKind = CadDynFieldKind | 'angle';
+
+/** The `#`/`@`/`*` entry prefix, or `null` for "whatever the coordinate default is". */
+export type DynFieldPrefix = '#' | '@' | '*';
+
+/** One editable value field. */
+export interface DynField {
+  readonly kind: DynFieldKind;
+  /** The raw text the user typed; never reformatted while it is being edited. */
+  readonly text: string;
+  /** The value `Tab` committed for this field, or `null` while it is unlocked. */
+  readonly locked: number | null;
+  /** Whether the field paints its error outline (the official red border). */
+  readonly invalid: boolean;
+}
+
+/** The whole near-cursor field entry. */
+export interface DynFieldState {
+  readonly fields: readonly DynField[];
+  /** Index into `fields` of the field that owns typing. */
+  readonly focus: number;
+  /** Whether the pair is in the `distance<angle` form. */
+  readonly polar: boolean;
+  /** The `#`/`@`/`*` prefix in force, or `null`. */
+  readonly prefix: DynFieldPrefix | null;
+}
+
+/** What one key press asks the chrome to do after the state update. */
+export type DynFieldEffect = 'none' | 'submit' | 'clear';
+
+/** The reducer's whole result: the next state and the one action to take. */
+export interface DynFieldStep {
+  readonly state: DynFieldState;
+  readonly effect: DynFieldEffect;
+}
+
+/** Whether `text` is one complete numeric token (the shared grammar). */
+export function isDynFieldValue(text: string): boolean {
+  return DYN_DECIMAL.test(text);
+}
+
+/** Whether one character can seed/continue a numeric field. */
+export function isDynEntryChar(key: string): boolean {
+  return key.length === 1 && /[0-9.+-]/.test(key);
+}
+
+/** The kind sequence for one projected field set (the host's cycle order). */
+function kindsOf(fields: readonly CadDynFieldKind[]): CadDynFieldKind[] {
+  return fields.filter(
+    (kind): kind is CadDynFieldKind => kind === 'x' || kind === 'y' || kind === 'distance',
+  );
+}
+
+/**
+ * Start a fresh entry for `fields` (the host's projected set, in cycle order).
+ *
+ * An empty projection is refused: a state with no field has nothing to focus and
+ * no entry to own, and `dynFieldOwnsKey` never lets the machine start from one.
+ */
+export function dynFieldState(fields: readonly CadDynFieldKind[]): DynFieldState | null {
+  const kinds = kindsOf(fields);
+  if (kinds.length === 0) return null;
+  return Object.freeze({
+    fields: Object.freeze(
+      kinds.map(kind => Object.freeze({ kind, text: '', locked: null, invalid: false })),
+    ),
+    // The documented default: the tooltip the focus opens on is the X field (the
+    // prompt box is the first tooltip, X the second).
+    focus: 0,
+    polar: false,
+    prefix: null,
+  });
+}
+
+/** The focused field, or `null` for a state without fields. */
+export function dynFieldFocused(state: DynFieldState): DynField | null {
+  return state.fields[state.focus] ?? null;
+}
+
+/**
+ * The entry as the typed-command grammar would receive it.
+ *
+ * Cartesian fields join with `,`, the polar form with `<`, and the prefix is
+ * prepended — so the draft is exactly the line `toolInputFor` parses, never a
+ * second grammar the command line does not know.
+ */
+export function dynFieldDraft(state: DynFieldState): string {
+  const prefix = state.prefix ?? '';
+  if (state.polar && state.fields.length >= 2) {
+    const [distance, angle] = state.fields;
+    // The polar separator stays in the draft even while the angle is empty: the
+    // mirror must show the form the entry is in, and `dynFieldComplete` — not the
+    // draft's spelling — is what decides whether it may be submitted.
+    return `${prefix}${distance.text}<${angle.text}`;
+  }
+  return `${prefix}${state.fields.map(field => field.text).join(',').replace(/,+$/, '')}`;
+}
+
+/**
+ * Whether the entry holds nothing at all (no value, no lock, no prefix).
+ *
+ * This — not the draft's spelling — is what an empty entry means: the Cartesian
+ * draft of a later field starts with `,`, and the polar form always carries `<`,
+ * so only the values can answer "is this entry empty?".
+ */
+export function dynFieldEmpty(state: DynFieldState): boolean {
+  return state.prefix === null
+    && state.fields.every(field => field.text === '' && field.locked === null);
+}
+
+/** Whether every field is filled and valid, i.e. the entry may be submitted. */
+export function dynFieldComplete(state: DynFieldState): boolean {
+  return state.fields.length > 0
+    && state.fields.every(field => !field.invalid && isDynFieldValue(field.text));
+}
+
+function replaceField(
+  state: DynFieldState,
+  index: number,
+  patch: Partial<DynField>,
+): DynFieldState {
+  const fields = state.fields.map((field, at) => (at === index ? { ...field, ...patch } : field));
+  return { ...state, fields };
+}
+
+function withFocus(state: DynFieldState, focus: number): DynFieldState {
+  const clamped = Math.min(Math.max(focus, 0), state.fields.length - 1);
+  return { ...state, focus: clamped };
+}
+
+/**
+ * Apply one key press to the entry.
+ *
+ * Unrecognised keys (letters, function keys, space) leave the state untouched and
+ * ask for nothing: they belong to the command line, which is what lets a command
+ * name still be typed while a tool is live. `Enter` on an incomplete or invalid
+ * entry is a no-op on purpose — the error outline stays until the text is fixed.
+ */
+export function dynFieldKeyDown(state: DynFieldState, key: string): DynFieldStep {
+  const focus = state.focus;
+  const focused = dynFieldFocused(state);
+  if (focused === null) return { state, effect: 'none' };
+
+  if (isDynEntryChar(key)) {
+    // A locked field is committed: it takes no further text until Escape.
+    if (focused.locked !== null) return { state, effect: 'none' };
+    return {
+      state: replaceField(state, focus, { text: focused.text + key, invalid: false }),
+      effect: 'none',
+    };
+  }
+  if (key === '#' || key === '@' || key === '*') {
+    // Only the first character position is a prefix; a prefix typed later is an
+    // entry error, never a silently dropped key.
+    if (!dynFieldEmpty(state)) {
+      return { state: replaceField(state, focus, { invalid: true }), effect: 'none' };
+    }
+    return { state: { ...state, prefix: key }, effect: 'none' };
+  }
+  switch (key) {
+    case ',':
+      // Cartesian only: in the polar form the pair is `distance<angle`.
+      if (state.polar) return { state, effect: 'none' };
+      return { state: withFocus(state, focus + 1), effect: 'none' };
+    case 'Tab': {
+      // Tab commits the focused value (the lock) and moves on; an empty or
+      // unparsable value cannot be committed and paints the error outline.
+      if (focused.locked !== null) return { state: withFocus(state, focus + 1), effect: 'none' };
+      if (!isDynFieldValue(focused.text)) {
+        return { state: replaceField(state, focus, { invalid: true }), effect: 'none' };
+      }
+      const locked = Number(focused.text);
+      const next = replaceField(state, focus, { locked, invalid: false });
+      return { state: withFocus(next, focus + 1), effect: 'none' };
+    }
+    case '<': {
+      if (state.polar) return { state: withFocus(state, 1), effect: 'none' };
+      // The first Cartesian value becomes the distance; the angle starts empty and
+      // takes the focus. An absolute polar pair is not a form this build accepts,
+      // so `#`/`*` are dropped rather than kept as a false claim.
+      const distanceText = state.fields[0]?.text ?? '';
+      const prefix = state.prefix === '@' ? '@' : null;
+      return {
+        state: {
+          ...state,
+          polar: true,
+          prefix,
+          focus: 1,
+          fields: [
+            { kind: 'distance', text: distanceText, locked: null, invalid: false },
+            { kind: 'angle', text: '', locked: null, invalid: false },
+          ],
+        },
+        effect: 'none',
+      };
+    }
+    case 'Backspace':
+      if (focused.locked !== null) return { state, effect: 'none' };
+      return {
+        state: replaceField(state, focus, { text: focused.text.slice(0, -1), invalid: false }),
+        effect: 'none',
+      };
+    case 'Delete':
+      if (focused.locked !== null) return { state, effect: 'none' };
+      return { state: replaceField(state, focus, { text: '', invalid: false }), effect: 'none' };
+    case 'ArrowLeft':
+      return { state: withFocus(state, focus - 1), effect: 'none' };
+    case 'ArrowRight':
+      return { state: withFocus(state, focus + 1), effect: 'none' };
+    case 'Enter': {
+      // Only a complete, valid entry submits: an invalid field keeps its outline
+      // and nothing is sent, so a refusal can never come from a documented error
+      // state.
+      if (dynFieldComplete(state)) return { state: dynFieldReset(state), effect: 'submit' };
+      // A value that is not a number at all paints its outline here too (the
+      // official error border), instead of a silent no-op Enter.
+      if (!state.fields.some(field => field.text !== '' && !isDynFieldValue(field.text)
+        && !field.invalid)) {
+        return { state, effect: 'none' };
+      }
+      return {
+        state: {
+          ...state,
+          fields: state.fields.map(field =>
+            field.text !== '' && !isDynFieldValue(field.text)
+              ? { ...field, invalid: true }
+              : field),
+        },
+        effect: 'none',
+      };
+    }
+    case 'Escape':
+      // Escape clears the entry only. The tool stays active — the shell's own
+      // Escape (CANCEL) takes over once the fields are empty.
+      return dynFieldEmpty(state)
+        ? { state, effect: 'none' }
+        : { state: dynFieldReset(state), effect: 'clear' };
+    default:
+      return { state, effect: 'none' };
+  }
+}
+
+/** Clear every value and lock, keeping the form and the focus (the Escape rule). */
+export function dynFieldReset(state: DynFieldState): DynFieldState {
+  return {
+    ...state,
+    prefix: null,
+    fields: state.fields.map(field =>
+      field.text === '' && field.locked === null && !field.invalid
+        ? field
+        : { ...field, text: '', locked: null, invalid: false }),
+  };
+}
+
+/** The keys the machine handles at all (used by the ownership predicate). */
+const FIELD_KEYS: ReadonlySet<string> = new Set([
+  ',', '<', 'Tab', 'Enter', 'Escape', 'Backspace', 'Delete', 'ArrowLeft', 'ArrowRight',
+]);
+
+/** The input the ownership predicate reads (all values from the live status). */
+export interface DynFieldOwnsKeyInput {
+  readonly key: string;
+  /** The resolved `DYNMODE` (`0..=3`). */
+  readonly dynMode: number;
+  /** The host-projected fields for the pending step. */
+  readonly fields: readonly CadDynFieldKind[];
+  /** Whether the pending step is an entity pick only. */
+  readonly pickOnly: boolean;
+  /** Whether the entry is still empty (no field text and no prefix). */
+  readonly draftEmpty: boolean;
+  readonly composing: boolean;
+  readonly keyCode: number;
+  readonly ctrlKey: boolean;
+  readonly metaKey: boolean;
+  readonly altKey: boolean;
+}
+
+/**
+ * Whether the near-cursor fields own this keystroke, i.e. the command line must
+ * not take it.
+ *
+ * The rules are the boundary, in order:
+ *
+ * 1. the **pointer-input half** must be on: `DYNMODE` bit `1` (`1` or `3`). Mode
+ *    `2` is the prompt half only and mode `0` is off, and a negative stored value
+ *    ("off, remembered") resolves to `0` before it reaches here.
+ * 2. a value field must really be pending: not an entity pick, and the host
+ *    projected at least one field. A ready capture (`fields: []`) owns nothing.
+ * 3. IME composition (including `keyCode 229`) and any Ctrl/Meta/Alt chord belong
+ *    to the platform and to the command line — **Chinese input always falls back
+ *    to the command line**, which is the hard boundary of this design.
+ * 4. **entry characters** (`0-9 . + -` and the `#`/`@`/`*` prefixes) always seed
+ *    the field; the **editing/navigation keys** (`,`, `<`, `Tab`, `Enter`,
+ *    `Escape`, `Backspace`, `Delete`, arrows) are owned only while the entry is
+ *    not empty, so an empty field never steals `Enter` (tool confirm) or
+ *    `Escape` (cancel).
+ * 5. every other key — letters, space, function keys — is **not** owned: command
+ *    names stay on the command line.
+ */
+export function dynFieldOwnsKey(input: DynFieldOwnsKeyInput): boolean {
+  if ((input.dynMode & 1) === 0) return false;
+  if (input.pickOnly || input.fields.length === 0) return false;
+  if (input.composing || input.keyCode === 229) return false;
+  if (input.ctrlKey || input.metaKey || input.altKey) return false;
+  const key = input.key;
+  if (key === '#' || key === '@' || key === '*') return true;
+  if (isDynEntryChar(key)) return true;
+  if (!FIELD_KEYS.has(key)) return false;
+  return !input.draftEmpty;
+}

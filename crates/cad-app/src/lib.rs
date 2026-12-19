@@ -28,8 +28,14 @@ pub mod view_placement;
 // The ordered import/export connector table (Phase 1: contract + registry only).
 mod connector;
 pub mod draw_tool;
+// The dynamic-input field projection (`cad_status.dynamicInput`): which fields
+// the pending capture step accepts, their relative base and the live delta.
+pub mod dyn_input;
 pub mod grips;
 pub mod groups;
+/// The read-only selected-hatch projection behind `cad_status.hatchEdit` (the
+/// Hatch Edit dialog's seed values).
+pub mod hatch_edit_status;
 pub mod host;
 pub mod import;
 pub mod input;
@@ -69,6 +75,10 @@ pub mod sql;
 mod sql_commands;
 pub use sql_commands::SqlExecution;
 mod ssx;
+// The current table cell (`cad_status.tableCell`): the 1-based cell a click on a
+// table resolves to. Public because the host stamps the session state with it and
+// `cad-ui-core` projects it.
+pub mod table_cell;
 pub mod tasks;
 pub mod tool_state;
 pub mod vendor;
@@ -172,6 +182,7 @@ mod app_view_extras;
 mod app_zoom;
 mod layer_history;
 mod layer_states;
+mod page_setups;
 mod persistence;
 mod space;
 mod view_persist;
@@ -273,6 +284,7 @@ pub use layer_history::{LayerOverrideHistory, LayerPreviousState, LAYER_OVERRIDE
 pub use layer_states::{LayerStates, NamedLayerState, LAYER_STATE_CAP};
 pub use measure_tool::{GuideMode, MeasurementPreview, MeasurementTool, MeasurementToolKind};
 pub use ortho::{ortho_constrain, ortho_constrain_point};
+pub use page_setups::{PageSetupLibrary, PAGE_SETUP_CAP};
 pub use persistence::{DocumentHeaderMetadata, PersistenceState};
 pub use picking::{
     drawing_pick_items, filter_by_index, last_pick_stats, pick_at_screen, pick_ray,

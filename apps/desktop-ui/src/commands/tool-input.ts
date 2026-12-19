@@ -2,10 +2,29 @@
 //
 // AutoCAD reads a coordinate, a bare distance/radius and a tool option at the
 // active prompt. The chrome keeps that routing pure: this module decides what a
-// typed line means from the host's real tool key and captured-point count, and
-// the command funnel performs exactly that request. No capture state is mirrored
-// here.
+// typed line means from the host's real tool key, captured-point count and the
+// additive `dynamicInput` projection, and the command funnel performs exactly that
+// request. No capture state is mirrored here.
+//
+// The vocabulary is the documented one:
+//
+// | form | example | meaning |
+// |---|---|---|
+// | `#x,y[,z]` | `#3.5,5,-1` | absolute |
+// | `@x,y[,z]` | `@3.5,5` | relative to the last point |
+// | `*x,y[,z]` | `*3.5,5` | absolute in the **WCS** |
+// | `d<a` | `3.5<45`, `-1.25<60` | relative polar (`@d<a` is the explicit form) |
+// | `x,y` | `2,1` | absolute before the first point, relative after it |
+// | bare `d` | `25` | direct distance (point prompt with a base) or CIRCLE radius |
+//
+// The `#`/`@` markers are the documented per-entry overrides of the coordinate
+// default, and `*` is the WCS form. The typed lane carries **no** UCS flag, so
+// this build resolves `*` as an absolute coordinate in the active UCS: on the
+// world UCS (the default) it is exactly the documented WCS meaning, and under a
+// rotated/translated UCS the two differ. That difference is a known P0 boundary,
+// not a silent redefinition — the host still applies the one absolute path.
 import type { CadStatus } from '../cad/cad-status.ts';
+import { DYN_DECIMAL_SOURCE as DECIMAL } from '../cad/dyn-field.ts';
 
 /** One typed tool input the shell can send on its dedicated lane. */
 export type ToolInput =
@@ -14,8 +33,17 @@ export type ToolInput =
   | { readonly kind: 'value'; readonly number: number }
   | { readonly kind: 'method'; readonly command: 'CIRCLE TTR' };
 
-const DECIMAL = String.raw`[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?`;
-const COORDINATE = new RegExp(`^\\s*([#@])?\\s*(${DECIMAL})\\s*,\\s*(${DECIMAL})(?:\\s*,\\s*(${DECIMAL}))?\\s*$`);
+const POLAR = new RegExp(`^\\s*([#@*])?\\s*(${DECIMAL})\\s*<\\s*(${DECIMAL})\\s*$`);
+
+/**
+ * Normalise a computed component: `Math.cos`/`Math.sin` can produce `-0`
+ * (`-1<0` gives `y = -0`), which is numerically zero but serialises as `-0`. The
+ * value is unchanged; only the spelling is.
+ */
+function component(value: number): number {
+  return value === 0 ? 0 : value;
+}
+const COORDINATE = new RegExp(`^\\s*([#@*])?\\s*(${DECIMAL})\\s*,\\s*(${DECIMAL})(?:\\s*,\\s*(${DECIMAL}))?\\s*$`);
 const SCALAR = new RegExp(`^\\s*(${DECIMAL})\\s*$`);
 
 function toolOf(status: Partial<CadStatus> | null | undefined) {
@@ -26,20 +54,45 @@ function toolOf(status: Partial<CadStatus> | null | undefined) {
 }
 
 /**
+ * Whether the host projects a live **direct distance** prompt: a free-point field
+ * with a base point to measure from.
+ *
+ * The projection is the authority — a bare number at a first point (no base) or at
+ * an entity pick is not a length, and the chrome must not guess one from
+ * `tool.points`. Without the additive block (an older host) no direct distance is
+ * offered at all, rather than a length whose direction the host would have to
+ * invent.
+ */
+function directDistancePrompt(status: Partial<CadStatus> | null | undefined): boolean {
+  const block = status?.dynamicInput;
+  if (block == null || block.pickOnly === true) return false;
+  if (block.base == null) return false;
+  return block.fields.includes('x');
+}
+
+/**
  * What one typed line means at the active tool prompt, or `null` when the line
  * is not tool input and must go through ordinary command admission.
  *
- * * `#x,y[,z]` is absolute, `@x,y[,z]` is relative.
+ * * `#x,y[,z]` is absolute, `@x,y[,z]` is relative and `*x,y[,z]` is the WCS
+ *   absolute form (resolved in the active UCS, see the module note).
  * * A bare coordinate is absolute before the first point and relative after it
- *   (the dynamic-input convention). This keeps the first picked point exact and
- *   makes a following `2,1` an offset.
+ *   (the documented dynamic-input convention). This keeps the first picked point
+ *   exact and makes a following `2,1` an offset.
+ * * `d<a` (and `@d<a`) is polar: the offset is `(d·cos a, d·sin a)` in the active
+ *   UCS plane, submitted on the same relative-point lane, so the host still owns
+ *   the UCS mapping. A **negative** distance is the documented opposite ray. The
+ *   absolute prefixes are not an accepted polar form (`#d<a`/`*d<a` are refused),
+ *   because the host has no absolute-polar lane to send them on.
  * * `C`/`Close` and `U`/`Undo` are LINE's next-point options, only while a LINE
  *   capture is live.
  * * `U`/`Undo` is also HATCH's *Pick points* undo — the official `-HATCH`
  *   prompt's `Undo` keyword (`Pick internal point or [Select objects/Undo/
  *   settings]`) — so it removes the last picked internal point on the same
  *   tool-option lane. No new command is invented for it.
- * * A bare positive number at CIRCLE's radius prompt is the typed radius.
+ * * A bare positive number at CIRCLE's radius prompt is the typed radius; at any
+ *   other free-point prompt with a base it is the **direct distance**, applied by
+ *   the host along the live cursor direction (`apply_typed_tool_value`).
  */
 export function toolInputFor(
   status: Partial<CadStatus> | null | undefined,
@@ -70,6 +123,23 @@ export function toolInputFor(
     const relative = marker === '@' || (marker === undefined && tool.points >= 1);
     return { kind: 'point', x, y, z, relative };
   }
+  const polar = POLAR.exec(line);
+  if (polar) {
+    const [, marker, distanceText, angleText] = polar;
+    // Absolute polar is not a form this build's point lane can carry.
+    if (marker === '#' || marker === '*') return null;
+    const distance = Number(distanceText);
+    const angle = Number(angleText);
+    if (!Number.isFinite(distance) || !Number.isFinite(angle)) return null;
+    const radians = (angle * Math.PI) / 180;
+    return {
+      kind: 'point',
+      x: component(distance * Math.cos(radians)),
+      y: component(distance * Math.sin(radians)),
+      z: 0,
+      relative: true,
+    };
+  }
   if (tool.key === 'draw.circle' && /^(ttr|t)$/i.test(line)) {
     return { kind: 'method', command: 'CIRCLE TTR' };
   }
@@ -77,6 +147,18 @@ export function toolInputFor(
     const scalar = SCALAR.exec(line);
     if (scalar) {
       const number = Number(scalar[1]);
+      if (Number.isFinite(number) && number > 0) {
+        return { kind: 'value', number };
+      }
+    }
+    return null;
+  }
+  if (directDistancePrompt(status)) {
+    const scalar = SCALAR.exec(line);
+    if (scalar) {
+      const number = Number(scalar[1]);
+      // A length is strictly positive: zero or negative names no distance, and the
+      // host refuses it by name rather than committing a degenerate point.
       if (Number.isFinite(number) && number > 0) {
         return { kind: 'value', number };
       }

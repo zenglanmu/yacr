@@ -10,6 +10,7 @@ use cad_db::{DrawingDatabaseBuilder, Layer, Layout, PlotRotation};
 
 mod doc;
 mod layvpi_targeted_form_freezes_only_the_named_view;
+mod library;
 mod mview_appends_a_four_corner_viewport_and_one_und;
 pub(crate) use doc::{
     codes, command, drawing, fixture, layout_payload,
@@ -19,6 +20,13 @@ pub(crate) use doc::{
     undo, DOC,
 };
 pub(crate) use layvpi_targeted_form_freezes_only_the_named_view::layvpi_targeted_form_freezes_only_the_named_viewport;
+pub(crate) use library::{
+    pagesetup_library_refuses_an_unknown_layout_and_a_bad_name,
+    pagesetup_library_renames_in_place_and_removes_entries,
+    pagesetup_library_save_captures_the_layout_record_without_touching_it,
+    pagesetup_library_save_from_a_layout_without_a_record_captures_the_default_page,
+    pagesetup_library_save_overwrites_by_name_and_moves_to_newest,
+};
 pub(crate) use mview_appends_a_four_corner_viewport_and_one_und::{
     mview, mview_appends_a_four_corner_viewport_and_one_undo_step,
     mview_appends_a_polygonal_viewport_in_one_undo_step, mview_refuses_degenerate_polygons_by_name,

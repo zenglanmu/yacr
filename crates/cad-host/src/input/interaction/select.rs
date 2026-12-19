@@ -233,35 +233,77 @@ impl HostCore {
         {
             return Ok(());
         }
-        let hit = self.pick_ref_at(point)?;
-        let c = self.controller.borrow();
-        let mut refs = c.session.selection.refs().to_vec();
+        // The full hit (identity **and** the model-space point the ray resolved)
+        // is what a table-cell address needs: the identity alone names the whole
+        // table. Both are read from this one pick funnel.
+        let hit = self.pick_hit_at(point)?;
+        let mut refs = {
+            let c = self.controller.borrow();
+            c.session.selection.refs().to_vec()
+        };
         match mode {
-            SelectionMode::Replace => refs = hit.into_iter().collect(),
+            SelectionMode::Replace => {
+                refs = hit.iter().map(|hit| hit.source.clone()).collect();
+            }
             SelectionMode::Add => {
-                if let Some(hit) = hit {
-                    if !refs.contains(&hit) {
-                        refs.push(hit);
+                if let Some(hit) = &hit {
+                    if !refs.contains(&hit.source) {
+                        refs.push(hit.source.clone());
                     }
                 }
             }
             SelectionMode::Toggle => {
-                if let Some(hit) = hit {
-                    if let Some(index) = refs.iter().position(|existing| existing == &hit) {
+                if let Some(hit) = &hit {
+                    if let Some(index) = refs.iter().position(|existing| existing == &hit.source) {
                         refs.remove(index);
                     } else {
-                        refs.push(hit);
+                        refs.push(hit.source.clone());
                     }
                 }
             }
             SelectionMode::Remove => {
-                if let Some(hit) = hit {
-                    refs.retain(|existing| existing != &hit);
+                if let Some(hit) = &hit {
+                    refs.retain(|existing| existing != &hit.source);
                 }
             }
         }
-        drop(c);
-        self.immediate_command(CommandId::Select, CommandPayload::Selection(refs))
+        self.immediate_command(CommandId::Select, CommandPayload::Selection(refs))?;
+        // The select command replaced the selection (and dropped any previous
+        // cell), so the current cell is stamped afterwards from this click.
+        self.stamp_table_cell(hit.as_ref());
+        Ok(())
+    }
+
+    /// Stamp the session's current table cell from one click, or clear it.
+    ///
+    /// The cell is only installed when the click really left **exactly that one
+    /// object** selected (so a `Shift`-click that adds a second object, and a
+    /// `Shift`-click that removes the table, both leave no current cell). A miss,
+    /// a non-table hit, a block member and a point outside the table's own grid
+    /// all clear it: an address this build cannot name is never clamped to a
+    /// neighbour, and [`cad_app::table_cell::table_cell_at`] owns that rule.
+    fn stamp_table_cell(&self, hit: Option<&cad_app::picking::PickHit>) {
+        let resolved = {
+            let c = self.controller.borrow();
+            match hit {
+                Some(hit) if c.session.selection.refs() == std::slice::from_ref(&hit.source) => {
+                    c.drawing().map(|drawing| {
+                        cad_app::table_cell::table_cell_at(
+                            drawing.as_ref(),
+                            c.document_id,
+                            &hit.source,
+                            hit.point,
+                        )
+                    })
+                }
+                _ => None,
+            }
+        };
+        let cell = match resolved {
+            Some(Ok(cell)) => Some(cell),
+            _ => None,
+        };
+        self.controller.borrow_mut().session.set_table_cell(cell);
     }
 
     /// Close an open STRETCH polygon ring when the click lands on its first vertex.

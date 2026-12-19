@@ -11,6 +11,7 @@ use super::super::super::*;
 use super::super::test_support::*;
 
 mod active_space;
+mod page_setup_library;
 mod pagesetup_pagesetupin_and_mview_dispatch_their_r;
 pub(crate) use active_space::{
     active_space, layout_copy_is_a_typed_duplicate_and_template_is_a_named_refusal,
@@ -25,6 +26,12 @@ pub(crate) use active_space::{
     vports_standard_configurations_are_typed_and_unmodelled_forms_refuse_by_name,
     vports_typed_form_and_the_dash_vports_alias_share_one_path,
     vpscale_refuses_zero_non_finite_and_unknown_before_the_write,
+};
+pub(crate) use page_setup_library::{
+    a_layout_named_like_a_verb_is_still_addressable_when_quoted,
+    malformed_library_forms_refuse_with_their_own_grammar_line,
+    pagesetup_library_forms_parse_into_their_own_payloads,
+    unquoted_two_token_names_are_read_positionally,
 };
 pub(crate) use pagesetup_pagesetupin_and_mview_dispatch_their_r::{
     bare_pagesetup_stays_a_report_while_bare_psetupin_and_mview_need_a_payload,

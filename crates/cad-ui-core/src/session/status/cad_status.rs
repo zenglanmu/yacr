@@ -146,63 +146,6 @@ pub struct CadPolarTracking {
     pub distance: f64,
 }
 
-/// One row value set of the selected table's style snapshot.
-///
-/// Additive optional block (`cad_status.tableStyle`): copied verbatim from the
-/// selected `TableGeometry`'s `TableStyleValues`; per-row colours/borders stay
-/// on the model and are not projected here.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct CadTableStyleRowStatus {
-    /// Row text height in drawing units.
-    pub text_height: f64,
-    /// Row text style name.
-    pub text_style_name: String,
-    /// Canonical alignment code (`TL`..`BR`).
-    pub alignment: String,
-}
-
-/// The selected TABLE's style snapshot (`cad_status.tableStyle`).
-///
-/// Present only when exactly one directly addressable table is selected; the
-/// Table Style dialog writes it back through the existing `TABLESTYLE` command.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct CadTableStyleStatus {
-    /// Selected table entity id as a decimal string.
-    pub table_id: String,
-    /// Stored style name.
-    pub name: String,
-    /// Stored style description.
-    pub description: String,
-    /// Horizontal cell margin in drawing units.
-    pub horizontal_margin: f64,
-    /// Vertical cell margin in drawing units.
-    pub vertical_margin: f64,
-    /// Data-row value set (always present).
-    pub data_row: CadTableStyleRowStatus,
-    /// Title-row value set when distinct from the data row (`None` means linked).
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub title_row: Option<CadTableStyleRowStatus>,
-    /// Header-row value set when distinct from the data row (`None` means linked).
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub header_row: Option<CadTableStyleRowStatus>,
-    /// Whether the title row is suppressed.
-    pub title_suppressed: bool,
-    /// Whether the header row is suppressed.
-    pub header_suppressed: bool,
-}
-
-impl CadTableStyleRowStatus {
-    pub(crate) fn from_row(row: &cad_domain::TableRowStyle) -> Self {
-        Self {
-            text_height: row.text_height,
-            text_style_name: row.text_style_name.clone(),
-            alignment: row.alignment.label().to_string(),
-        }
-    }
-}
-
 /// One modelled system variable (`cad_status.systemVariables[]`).
 ///
 /// Mirrors `cad_app::modelled_system_variable` for the closed
@@ -550,6 +493,20 @@ pub struct CadStatus {
     /// and the block that carries no attributes is simply absent.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub block_attributes: Option<CadBlockAttributes>,
+    /// The stored state of the **one** selected hatch (`HATCHEDIT`'s dialog
+    /// seed values), or **absent**.
+    ///
+    /// Additive optional block, serialized only when the selection is exactly
+    /// one directly addressable `HATCH` in model space or a paper layout, so
+    /// every other status is byte-identical to an older host's. Every field is a
+    /// copy of real database state (see [`CadHatchEdit`]): the fill variant, the
+    /// pattern name/angle(degrees)/scale, the pattern type and island style in
+    /// their `HATCHEDIT` token spelling, the stored colour (with the canonical ACI
+    /// index when the sRGB triple has one) and opacity, the gradient block, the
+    /// stored loop count and the association flag — which is always `false`,
+    /// because this build stores no associativity record.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hatch_edit: Option<CadHatchEdit>,
     /// One row per **session-only** entity group; always present, never `null`.
     pub groups: Vec<CadGroupStatus>,
     /// One row per document named view (`tables/views.json`), in table order;
@@ -679,6 +636,11 @@ pub struct CadStatus {
     /// whether the near-cursor prompt text is shown. It is independent of
     /// [`Self::dyn_mode`]'s coordinate half.
     pub dynamic_prompt: bool,
+    /// The near-cursor dynamic-input value fields, their base point and the live
+    /// constraint-free delta ([`CadDynamicInput`]); omitted while no drawing
+    /// capture is active.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dynamic_input: Option<CadDynamicInput>,
     /// Whether the session text screen is open (`TEXTSCR` / `GRAPHSCR`).
     ///
     /// Session/display state only, projected from the session's own
@@ -861,6 +823,14 @@ pub struct CadStatus {
     /// selected.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub table_style: Option<CadTableStyleStatus>,
+    /// The table cell the user is currently pointing at, or **absent**.
+    ///
+    /// Additive optional block: a 1-based `(row, col)` on one table entity, as
+    /// resolved by the host's click. The contextual Table tab turns its
+    /// cell-addressed rows into real commands from it; with the block absent
+    /// every such row keeps its explicit pending sentence.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub table_cell: Option<CadTableCellStatus>,
     /// The document's stored `UNITS` readout settings, or **absent**.
     ///
     /// Additive optional block: no document and older hosts omit it, and the
@@ -929,18 +899,14 @@ pub struct CadStatus {
     pub constraint_count: usize,
     /// Live `MAKE2D` progress, or **absent** when no job is running.
     ///
-    /// Additive wire block: the command is a background job, so the chrome needs
-    /// a real phase/percentage while a large model is classified. `None` (the
-    /// host has no job) is not serialized, which keeps every idle document's
-    /// wire unchanged; a present block always carries the worker's own counts.
+    /// Additive wire block: a background job, so `None` (no job) is not
+    /// serialized; a present block carries the worker's own counts.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub make2d_progress: Option<CadMake2DProgress>,
     /// Live `POINTCLOUDATTACH` progress, or **absent** when no job is current.
     ///
-    /// Additive wire block: the decode runs on a background worker, so the
-    /// chrome can show the real phase while it runs. The decoder has no
-    /// measured total, so `done`/`total` stay `0` (indeterminate), never a
-    /// fabricated percentage.
+    /// Additive wire block: the decode has no measured total, so `done`/`total`
+    /// stay `0` (indeterminate), never a fabricated percentage.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub point_cloud_attach_progress: Option<CadPointCloudAttachProgress>,
     /// Live background recovery-snapshot progress, or **absent** when idle.
@@ -950,49 +916,4 @@ pub struct CadStatus {
     /// terminal status lines, not a fake `done==total` progress block.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub recovery_progress: Option<crate::session::CadRecoveryProgress>,
-}
-/// The document-dependent capability projection of [`CadStatus`]
-/// (`canNew`/`canSave`/`canPlot`).
-///
-/// Split from [`assemble_status`] so the rules are unit-testable without a
-/// live host: they are a pure function of the advertised host capabilities and
-/// the session's real open/loading/save-pending state.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct DocumentCapabilities {
-    /// See [`CadStatus::can_new`].
-    pub can_new: bool,
-    /// See [`CadStatus::can_save`].
-    pub can_save: bool,
-    /// See [`CadStatus::can_plot`].
-    pub can_plot: bool,
-}
-/// Project the host capability flags × the live session state onto the three
-/// document-dependent capability booleans.
-///
-/// The rules are the honest minimum, each clause backed by real host state:
-///
-/// * NEW needs the capability and an **idle** session (no open/import running);
-///   it deliberately does **not** need a document — a blank drawing needs no
-///   source file — and it stays available while the open pipeline is not ready,
-///   so the user can cancel or switch files (ADR-0030 D9).
-/// * SAVE/PLOT need the capability, an authoritative document, an **idle**
-///   session (no open/import running and no save/plot target chooser or export
-///   still pending) **and** a ready document: `document_ready` is `false` while
-///   the vendor pass of a newly opened document is still applying, and writing
-///   must not race it (ADR-0030 D9). The host serialises save and plot through
-///   the same pending slot, so neither is advertised while the other is in
-///   flight.
-pub(crate) fn document_capabilities(
-    capabilities: cad_platform::HostCapabilities,
-    has_document: bool,
-    loading: bool,
-    save_pending: bool,
-    document_ready: bool,
-) -> DocumentCapabilities {
-    let document_idle = has_document && !loading && !save_pending;
-    DocumentCapabilities {
-        can_new: capabilities.new && !loading,
-        can_save: capabilities.save && document_idle && document_ready,
-        can_plot: capabilities.plot && document_idle && document_ready,
-    }
 }

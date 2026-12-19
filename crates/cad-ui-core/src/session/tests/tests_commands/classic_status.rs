@@ -795,3 +795,96 @@ fn table_style_projects_the_selected_table_snapshot_and_tracks_tablestyle_writes
     let empty = session.snapshot(None, None, 0);
     assert!(empty.table_style.is_none());
 }
+
+#[test]
+fn table_cell_projects_the_picked_cell_and_only_for_the_selected_table() {
+    let session = session(std::rc::Rc::new(FakeFiles {
+        events: std::cell::RefCell::new(Vec::new()),
+    }));
+    session
+        .command("TABLE 3 2 5 2 10 20")
+        .expect("the typed TABLE creates one table");
+    let table_id = {
+        let c = session.core.controller.borrow();
+        let drawing = c.drawing().expect("a drawing is open");
+        drawing
+            .model_space()
+            .iter()
+            .find(|entity| matches!(entity.geometry, SemanticGeometry::Table(_)))
+            .map(|entity| entity.id)
+            .expect("the created table")
+    };
+    // Nothing picked yet: no cell, and the block is omitted from the wire.
+    let fresh = session.snapshot(None, None, 0);
+    assert!(fresh.table_cell.is_none());
+    assert!(
+        serde_json::to_value(&fresh)
+            .unwrap()
+            .get("tableCell")
+            .is_none(),
+        "an unpicked session omits the block entirely"
+    );
+
+    session
+        .select_entities(&[table_id])
+        .expect("select the single table");
+    // A selection alone is not a cell: only a pick names one.
+    assert!(session.snapshot(None, None, 0).table_cell.is_none());
+
+    let cell = cad_app::table_cell::TableCellSelection::new(table_id, 2, 2);
+    session
+        .core
+        .controller
+        .borrow_mut()
+        .session
+        .set_table_cell(Some(cell));
+    let status = session.snapshot(None, None, 0);
+    let block = status
+        .table_cell
+        .clone()
+        .expect("the picked cell is projected");
+    assert_eq!(block.entity_id, table_id.0.to_string());
+    assert_eq!((block.row, block.col), (2, 2), "the address is 1-based");
+    assert_eq!(
+        (block.rows, block.cols),
+        (Some(3), Some(2)),
+        "the reported grid is the table's own"
+    );
+    let value = serde_json::to_value(&status).unwrap();
+    assert_eq!(value["tableCell"]["entityId"], table_id.0.to_string());
+    assert_eq!(value["tableCell"]["row"], 2);
+    assert_eq!(value["tableCell"]["col"], 2);
+    assert_eq!(value["tableCell"]["rows"], 3);
+    assert_eq!(value["tableCell"]["cols"], 2);
+
+    // An address the live grid cannot hold is dropped, never clamped to a
+    // neighbour: the chrome must not be able to name a cell that does not exist.
+    session
+        .core
+        .controller
+        .borrow_mut()
+        .session
+        .set_table_cell(Some(cad_app::table_cell::TableCellSelection::new(
+            table_id, 2, 9,
+        )));
+    assert!(session.snapshot(None, None, 0).table_cell.is_none());
+
+    // A cell whose table is no longer the **single** selection is dropped too.
+    session
+        .core
+        .controller
+        .borrow_mut()
+        .session
+        .set_table_cell(Some(cell));
+    session.select_entities(&[]).expect("clear the selection");
+    session
+        .core
+        .controller
+        .borrow_mut()
+        .session
+        .set_table_cell(Some(cell));
+    assert!(
+        session.snapshot(None, None, 0).table_cell.is_none(),
+        "an empty selection has no current cell even if one were stored"
+    );
+}

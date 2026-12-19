@@ -95,6 +95,9 @@ pub(crate) fn assemble_status(
         // The session owns the drawing: `CadSession::snapshot` projects the
         // real block-attribute rows onto this field (never inferred here).
         block_attributes: None,
+        // The session owns the selection: `CadSession::snapshot` projects the one
+        // selected hatch onto this field (never inferred here).
+        hatch_edit: None,
         groups: Vec::new(),
         views: Vec::new(),
         source_surfaces: Vec::new(),
@@ -127,6 +130,9 @@ pub(crate) fn assemble_status(
         // dynamic-input halves on).
         dyn_mode: 3,
         dynamic_prompt: true,
+        // No capture is active in an assembled status, so the near-cursor fields
+        // have nothing to project: `CadSession::snapshot` overlays the real block.
+        dynamic_input: None,
         // The session owns the two chrome-facing session tokens: `CadSession`
         // projects their real values onto the snapshot it returns. These are the
         // documented session defaults for a status assembled without them.
@@ -171,6 +177,7 @@ pub(crate) fn assemble_status(
         runtime_aliases: Vec::new(),
         system_variables: Vec::new(),
         table_style: None,
+        table_cell: None,
         units: None,
         document_properties: CadDocumentProperties::default(),
         dim_style: None,

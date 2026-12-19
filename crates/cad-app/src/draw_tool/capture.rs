@@ -131,6 +131,33 @@ impl DrawTool {
         self.pending_step().is_only_pick()
     }
 
+    /// The dynamic-input **value fields** the pending step really accepts.
+    ///
+    /// This is the capture state machine's own answer, never the chrome's guess:
+    ///
+    /// * an entity-pick step takes no value field at all (`[]`, reported as
+    ///   `pickOnly`) — a field there would promise an entry the capture refuses;
+    /// * CIRCLE after its centre point is the one **distance** prompt this host
+    ///   applies a typed scalar to (`HostController::apply_typed_tool_value`), so
+    ///   it reports exactly one [`DynFieldKind::Distance`] field rather than an
+    ///   X/Y pair it would not accept;
+    /// * every other free-point step reports the planar X/Y pair.
+    ///
+    /// The Z field (`OPTIONS ▸ 3D Modeling`) is not modelled, so no form is 3D.
+    pub fn dyn_fields(&self) -> Vec<crate::dyn_input::DynFieldKind> {
+        use crate::dyn_input::DynFieldKind;
+        if self.requires_entity_pick() {
+            return Vec::new();
+        }
+        if self.kind == DrawToolKind::Circle && !self.points.is_empty() {
+            return vec![DynFieldKind::Distance];
+        }
+        if self.accepts_free_point() {
+            return vec![DynFieldKind::X, DynFieldKind::Y];
+        }
+        Vec::new()
+    }
+
     /// The named refusal for a capture the pending step does not take.
     ///
     /// Every kind keeps its own message; DIMANGULAR's two forms share one

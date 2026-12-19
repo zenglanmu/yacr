@@ -30,6 +30,7 @@ mod tests_fonts;
 mod tests_guides;
 mod tests_hatch;
 mod tests_hatch_arguments;
+mod tests_hatch_edit_status;
 mod tests_hover;
 mod tests_input;
 mod tests_layer_states;

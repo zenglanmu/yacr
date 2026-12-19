@@ -7,11 +7,19 @@
 // Manager's list/detail/button projection; the host remains the authority for
 // layout existence, paper validation and rollback.
 //
-// What the Manager can really show is the drawing's **stored** page setup per
-// layout: one PLOTSETTINGS record keyed by layout id, with the paper, scale,
-// rotation and provenance the host reported. There is no drawing-level library
-// of *named* page setups in this build, so `New`/`Import`/`Rename`/`Delete`
-// stay pending instead of pretending a named-setup list exists.
+// Two stores are projected side by side:
+//
+// * **per layout** — one PLOTSETTINGS record keyed by layout id, with the paper,
+//   scale, rotation and provenance the host reported (the `Page setups` list and
+//   the details group);
+// * **per drawing** — the named page-setup library (`cad_page_setups`), the rows
+//   a user captured under a name and the entry the Plot dialog can apply. This
+//   module reads that library and builds its three writers (`PAGESETUP SAVE`,
+//   `RENAME`, `DELETE`); the host owns the store, its cap and its reasons.
+//
+// `Import...` stays pending: importing a page setup from another drawing needs a
+// cross-drawing read this build has no channel for (`PSETUPIN` copies within the
+// open drawing only).
 import type { CadActiveSpace, CadLayoutPaperStatus, CadLayoutTab } from './drawing-status.ts';
 import type { CadStatus } from './cad-status-shape.ts';
 import { layoutSpaceCommand } from '../layout/layout-tabs.ts';
@@ -217,8 +225,9 @@ export interface PageSetupManagerModel {
   /**
    * The page setup applied to the current layout: its real paper label and
    * provenance, or `null` when the current layout stores no record (rendered as
-   * `<None>`). Named page setups are not modelled, so this is always the
-   * layout-owned record rather than a library entry.
+   * `<None>`). This is the layout-owned record; the drawing's named library is
+   * projected separately in {@link PageSetupManagerModel.named} instead of being
+   * guessed from matching plot fields.
    */
   readonly currentPageSetup: {
     readonly paper: string;
@@ -238,6 +247,24 @@ export interface PageSetupManagerModel {
   readonly displayWhenCreatingNewLayout: {
     readonly enabled: false;
     readonly pendingKey: string;
+  };
+  /**
+   * The drawing's **named page setups** (`cad_page_setups`).
+   *
+   * `available` is false while the read has not answered (or the carrier has no
+   * lane): every library action is then disabled with `pendingKey`, never
+   * enabled against an empty list that could read as "this drawing has none".
+   */
+  readonly named: {
+    readonly available: boolean;
+    readonly pendingKey: string | null;
+    readonly rows: readonly PageSetupLibraryRow[];
+    readonly selected: PageSetupLibraryRow | null;
+    readonly emptyKey: string;
+    readonly buttons: {
+      readonly rename: PageSetupManagerButton;
+      readonly delete: PageSetupManagerButton;
+    };
   };
 }
 
@@ -458,10 +485,22 @@ export function pageSetupManagerDetails(
   return details;
 }
 
-/** The full Manager projection for one drawing status and selected row id. */
+/**
+ * The full Manager projection for one drawing status, selected layout row id and
+ * the drawing's named page-setup library.
+ *
+ * `library` is the answer of [`readPageSetupLibrary`] (`null` while it has not
+ * been read or the carrier refused it) and `selectedSetupName` the named entry
+ * the user picked. The layout rows keep their own selection: a layout row is
+ * "the page setup this layout stores", a named row is "a page setup the drawing
+ * keeps in its library", and the Manager shows both because they are different
+ * things.
+ */
 export function pageSetupManagerModel(
   status: Partial<CadStatus> | null | undefined,
   selectedId: number | null = null,
+  library: PageSetupLibrary | null = null,
+  selectedSetupName: string | null = null,
 ): PageSetupManagerModel {
   const rows = pageSetupManagerRows(status);
   const fallbackId = initialPageSetupManagerSelection(status);
@@ -470,6 +509,14 @@ export function pageSetupManagerModel(
     : fallbackId;
   const selected = rows.find(row => row.id === chosenId) ?? null;
   const setCurrentCommand = pageSetupSetCurrentCommand(selected);
+  const namedRows = pageSetupLibraryRows(library);
+  const namedSelected = pageSetupLibraryEntry(library, selectedSetupName);
+  const namedRow = namedSelected === null
+    ? null
+    : namedRows.find(row => row.name === namedSelected.name) ?? null;
+  const hasDocument = Boolean(status?.documentLabel);
+  const hasSupportedLayout = rows.some(row => row.supported);
+  const createEnabled = hasDocument && hasSupportedLayout;
   return {
     currentLayout: pageSetupManagerCurrentLayout(status),
     currentPageSetup: pageSetupManagerCurrentSetup(status),
@@ -482,13 +529,14 @@ export function pageSetupManagerModel(
         command: setCurrentCommand,
         pendingKey: null,
       },
-      // No drawing-level library of named page setups exists in this build, so
-      // `New...` cannot create one: it names that gap instead of opening a form
-      // whose every action is disabled.
+      // `New...` opens the Manager's own name form and then dispatches
+      // `PAGESETUP SAVE <name> <layout>`: the drawing really keeps a named
+      // library now, so the button is real whenever a supported paper layout
+      // exists to capture from.
       create: {
-        enabled: false,
+        enabled: createEnabled,
         command: null,
-        pendingKey: 'page_setup_manager.pending.new',
+        pendingKey: createEnabled ? null : 'page_setup_manager.pending.new',
       },
       modify: {
         enabled: selected !== null && selected.supported,
@@ -515,5 +563,255 @@ export function pageSetupManagerModel(
       enabled: false,
       pendingKey: 'page_setup_manager.pending.display_new_layout',
     },
+    named: {
+      available: library !== null,
+      pendingKey: library === null ? 'page_setup_manager.named.unavailable' : null,
+      rows: namedRows,
+      selected: namedRow,
+      emptyKey: 'page_setup_manager.named.empty',
+      buttons: {
+        // Both actions need a selected library entry: renaming or deleting is
+        // always about **one** named page setup, never about the whole library.
+        rename: {
+          enabled: namedRow !== null,
+          command: null,
+          pendingKey: null,
+        },
+        delete: {
+          enabled: namedRow !== null,
+          command: null,
+          pendingKey: null,
+        },
+      },
+    },
   };
+}
+
+// ---------------------------------------------------------------------------
+// The drawing's **named page-setup library** (`cad_page_setups` +
+// `PAGESETUP SAVE|RENAME|DELETE`).
+//
+// The host owns the bounded library (`crates/cad-app/src/page_setups.rs`, cap
+// 32) and persists it with the drawing (`.ymodel` `document.json` →
+// `variables.page_setups`). This module is the view plus the command writers:
+// it reads the structured `cad_page_setups` host read for the Manager and the
+// Plot dialog, and it builds one `PAGESETUP …` line per edit, so every write
+// keeps the host's own `pagesetup.*` / `layout.*` reasons.
+//
+// The named-library forms are the first word of the existing selector, so no
+// second command id exists: `PAGESETUP SAVE <name> <layout>` captures a layout's
+// stored page setup, `PAGESETUP RENAME <old> <new>` renames one entry and
+// `PAGESETUP DELETE <name>` removes one. Applying an entry stays the ordinary
+// `PAGESETUP <layout> <paper> …` write, so a library edit never replots a sheet
+// by itself.
+// ---------------------------------------------------------------------------
+
+/** The request-carrying host read for the named page-setup library. */
+export const PAGE_SETUPS_COMMAND = 'cad_page_setups';
+
+/** The typed command selector the library writers use (same as the record write). */
+export const PAGESETUP_COMMAND = 'PAGESETUP';
+
+/**
+ * Tauri IPC arguments, the subset of `@tauri-apps/api`'s `InvokeArgs` this
+ * module sends. Declared here so the typed `invoke` stays assignable.
+ */
+export type InvokeArgs = Record<string, unknown> | Uint8Array | number[] | ArrayBuffer;
+
+/** The typed IPC call this module needs (`invoke` satisfies it). */
+export type Invoke = (command: string, args?: InvokeArgs) => Promise<unknown>;
+
+/** One stored named page setup as the host's answer describes it. */
+export interface PageSetupLibraryEntry {
+  /** Stored name (trimmed by the host; unique case-insensitively). */
+  readonly name: string;
+  /** Paper-size name exactly as stored (a printed name may contain spaces). */
+  readonly paperName: string;
+  readonly width: number;
+  readonly height: number;
+  readonly marginLeft: number;
+  readonly marginBottom: number;
+  readonly marginRight: number;
+  readonly marginTop: number;
+  /** One of the four quarter turns. */
+  readonly rotation: number;
+  readonly scaleNumerator: number;
+  readonly scaleDenominator: number;
+  /** `layout` | `extents` | `limits` | `view` | `window` | `display`. */
+  readonly plotType: string;
+  /** `mm` | `in` | `px`. */
+  readonly paperUnits: string;
+}
+
+/** One normalised `cad_page_setups` answer. */
+export interface PageSetupLibrary {
+  readonly setups: readonly PageSetupLibraryEntry[];
+  /** The host's cap (32 for the bounded library). */
+  readonly cap: number;
+}
+
+const PLOT_TYPE_TOKENS: readonly string[] = Object.freeze([
+  'layout', 'extents', 'limits', 'view', 'window', 'display',
+]);
+const PAPER_UNIT_TOKENS: readonly string[] = Object.freeze(['mm', 'in', 'px']);
+const FINITE_POSITIVE = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value) && value > 0;
+const FINITE_NON_NEGATIVE = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value) && value >= 0;
+
+/**
+ * Normalise one `cad_page_setups` answer.
+ *
+ * A row outside the contract is dropped rather than repaired: a missing name, a
+ * non-positive dimension or scale component, a negative margin, an unknown
+ * rotation, plot-area or paper-unit token all mean the host answered something
+ * this build cannot render, and inventing a value would claim data the drawing
+ * does not have.
+ */
+export function parsePageSetupLibrary(answer: unknown): PageSetupLibrary {
+  const source = answer as { setups?: unknown; cap?: unknown } | null | undefined;
+  const rows = Array.isArray(source?.setups) ? source.setups : [];
+  const seen = new Set<string>();
+  const setups: PageSetupLibraryEntry[] = [];
+  for (const raw of rows) {
+    const row = raw as Partial<PageSetupLibraryEntry> | null | undefined;
+    if (typeof row?.name !== 'string') continue;
+    const name = row.name.trim();
+    if (!name || seen.has(name.toLowerCase())) continue;
+    if (typeof row.paperName !== 'string' || row.paperName.trim() === '') continue;
+    if (!FINITE_POSITIVE(row.width) || !FINITE_POSITIVE(row.height)) continue;
+    if (!FINITE_POSITIVE(row.scaleNumerator) || !FINITE_POSITIVE(row.scaleDenominator)) continue;
+    if (
+      !FINITE_NON_NEGATIVE(row.marginLeft) || !FINITE_NON_NEGATIVE(row.marginBottom)
+      || !FINITE_NON_NEGATIVE(row.marginRight) || !FINITE_NON_NEGATIVE(row.marginTop)
+    ) continue;
+    if (typeof row.rotation !== 'number' || !PAGE_SETUP_ROTATIONS.includes(String(row.rotation))) continue;
+    if (typeof row.plotType !== 'string' || !PLOT_TYPE_TOKENS.includes(row.plotType)) continue;
+    if (typeof row.paperUnits !== 'string' || !PAPER_UNIT_TOKENS.includes(row.paperUnits)) continue;
+    seen.add(name.toLowerCase());
+    setups.push({
+      name,
+      paperName: row.paperName,
+      width: row.width,
+      height: row.height,
+      marginLeft: row.marginLeft,
+      marginBottom: row.marginBottom,
+      marginRight: row.marginRight,
+      marginTop: row.marginTop,
+      rotation: row.rotation,
+      scaleNumerator: row.scaleNumerator,
+      scaleDenominator: row.scaleDenominator,
+      plotType: row.plotType,
+      paperUnits: row.paperUnits,
+    });
+  }
+  const rawCap = source?.cap;
+  const cap = typeof rawCap === 'number' && Number.isSafeInteger(rawCap) && rawCap >= 0 ? rawCap : 0;
+  return { setups, cap };
+}
+
+/** Read `cad_page_setups`; a refusal is thrown with the host's verbatim reason. */
+export async function readPageSetupLibrary(invoke: Invoke): Promise<PageSetupLibrary> {
+  return parsePageSetupLibrary(await invoke(PAGE_SETUPS_COMMAND));
+}
+
+/**
+ * One name token in the `PAGESETUP` grammar: the name, quoted when it contains
+ * spaces, `null` when it cannot be represented (empty, a control character or a
+ * double quote). Same convention as [`quotePageSetupName`].
+ */
+export function pageSetupLibraryNameToken(raw: unknown): string | null {
+  const text = String(raw ?? '').trim();
+  if (text.length === 0 || CONTROL.test(text) || text.includes('"')) return null;
+  return /\s/.test(text) ? `"${text}"` : text;
+}
+
+/** `PAGESETUP SAVE <name> <layout>`: capture one layout's page setup under `name`. */
+export function pageSetupSaveCommand(name: unknown, layout: unknown): string | null {
+  const setupName = pageSetupLibraryNameToken(name);
+  const layoutToken = pageSetupLibraryNameToken(layout);
+  if (setupName === null || layoutToken === null) return null;
+  return `${PAGESETUP_COMMAND} SAVE ${setupName} ${layoutToken}`;
+}
+
+/** `PAGESETUP RENAME <old> <new>`: rename one library entry in place. */
+export function pageSetupRenameCommand(oldName: unknown, newName: unknown): string | null {
+  const from = pageSetupLibraryNameToken(oldName);
+  const to = pageSetupLibraryNameToken(newName);
+  if (from === null || to === null || from === to) return null;
+  return `${PAGESETUP_COMMAND} RENAME ${from} ${to}`;
+}
+
+/** `PAGESETUP DELETE <name>`: remove one library entry. */
+export function pageSetupDeleteCommand(name: unknown): string | null {
+  const token = pageSetupLibraryNameToken(name);
+  return token === null ? null : `${PAGESETUP_COMMAND} DELETE ${token}`;
+}
+
+/**
+ * The editable draft for one library entry.
+ *
+ * Applying an entry is the ordinary `PAGESETUP <layout> <paper> …` write, so the
+ * entry's stored values become the draft exactly as they were captured.
+ */
+export function pageSetupLibraryDraft(entry: PageSetupLibraryEntry): PageSetupDraft {
+  return {
+    paperName: entry.paperName,
+    width: formatPageSetupNumber(entry.width),
+    height: formatPageSetupNumber(entry.height),
+    scale: `${formatPageSetupNumber(entry.scaleNumerator)}:${formatPageSetupNumber(entry.scaleDenominator)}`,
+    rotation: String(entry.rotation),
+  };
+}
+
+/** One library row as the Manager and the Plot dropdown label it. */
+export interface PageSetupLibraryRow {
+  readonly name: string;
+  /** `ISO A4 … (210 x 297 mm) 1:1 0°` — every value the entry really stores. */
+  readonly label: string;
+  readonly entry: PageSetupLibraryEntry;
+}
+
+/** The `Page setups:`-style label of one library entry. */
+export function pageSetupLibraryLabel(entry: PageSetupLibraryEntry): string {
+  const scale = `${formatPageSetupNumber(entry.scaleNumerator)}:${formatPageSetupNumber(entry.scaleDenominator)}`;
+  const unit = entry.paperUnits === 'px' ? 'px' : entry.paperUnits;
+  return `${entry.paperName} (${formatPageSetupNumber(entry.width)} x ${formatPageSetupNumber(entry.height)} ${unit}) ${scale} ${formatPageSetupNumber(entry.rotation)}°`;
+}
+
+/** The library rows, in the host's save order. */
+export function pageSetupLibraryRows(
+  library: PageSetupLibrary | null | undefined,
+): readonly PageSetupLibraryRow[] {
+  if (!library) return [];
+  return library.setups.map(entry => ({
+    name: entry.name,
+    label: pageSetupLibraryLabel(entry),
+    entry,
+  }));
+}
+
+/** Resolve one library entry by name: exact first, then case-insensitively. */
+export function pageSetupLibraryEntry(
+  library: PageSetupLibrary | null | undefined,
+  name: unknown,
+): PageSetupLibraryEntry | null {
+  if (!library) return null;
+  const wanted = String(name ?? '').trim();
+  if (!wanted) return null;
+  const exact = library.setups.find(entry => entry.name === wanted);
+  if (exact) return exact;
+  const matches = library.setups.filter(entry => entry.name.toLowerCase() === wanted.toLowerCase());
+  return matches.length === 1 ? matches[0] : null;
+}
+
+/** The Plot dialog's `Page setup` option list: `<None>` plus every entry. */
+export function pageSetupOptions(
+  library: PageSetupLibrary | null | undefined,
+): readonly { readonly value: string; readonly labelKey: string | null; readonly label: string | null }[] {
+  const rows = pageSetupLibraryRows(library);
+  return [
+    { value: '', labelKey: 'plot_dialog.value.page_setup_none', label: null },
+    ...rows.map(row => ({ value: row.name, labelKey: null, label: row.name })),
+  ];
 }

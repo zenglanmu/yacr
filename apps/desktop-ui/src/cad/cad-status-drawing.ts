@@ -291,6 +291,28 @@ export interface CadTableStyleStatus {
   readonly headerSuppressed: boolean;
 }
 
+/**
+ * The table cell the user is currently pointing at (`cad_status.tableCell`).
+ *
+ * The address is **1-based**, exactly the grammar `TABLEDIT <row> <col> …` and
+ * `MATCHCELL <src_row> <src_col> …` take, so the ribbon can append it to a
+ * command line unchanged. `rows`/`cols` are the table's real grid dimensions
+ * (absent from an older host); the contextual table tab uses them only to prove
+ * a neighbour address in range, and keeps that row pending when it cannot.
+ */
+export interface CadTableCellStatus {
+  /** The table entity id as a decimal string. */
+  readonly entityId: string;
+  /** 1-based row of the current cell. */
+  readonly row: number;
+  /** 1-based column of the current cell. */
+  readonly col: number;
+  /** The table's row count, when the host reported it. */
+  readonly rows?: number;
+  /** The table's column count, when the host reported it. */
+  readonly cols?: number;
+}
+
 /** One modelled system variable (`cad_status.systemVariables[]`). */
 export interface CadSystemVariableStatus {
   readonly name: string;

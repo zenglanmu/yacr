@@ -72,3 +72,73 @@ test('ordinary command lines and tool names are never captured as input', () => 
   assert.equal(toolInputFor(line(0), ''), null);
   assert.equal(toolInputFor({ tool: null }, '1,2'), null);
 });
+
+test('`*` is the WCS absolute form and the three prefixes are independent of the point count', () => {
+  // `*x,y` resolves as an absolute coordinate (the typed lane carries no UCS flag,
+  // so the active UCS is applied — the documented P0 boundary).
+  assert.deepEqual(toolInputFor(line(1), '*4.5,6'), {
+    kind: 'point', x: 4.5, y: 6, z: 0, relative: false,
+  });
+  assert.deepEqual(toolInputFor(line(0), '*1,2,3'), {
+    kind: 'point', x: 1, y: 2, z: 3, relative: false,
+  });
+  // `#` stays absolute even after the first point and `@` stays relative before it.
+  assert.deepEqual(toolInputFor(line(1), '#1,2'), {
+    kind: 'point', x: 1, y: 2, z: 0, relative: false,
+  });
+  assert.deepEqual(toolInputFor(line(0), '@1,2'), {
+    kind: 'point', x: 1, y: 2, z: 0, relative: true,
+  });
+});
+
+test('`d<a` is the polar form, submitted on the relative-point lane', () => {
+  const polar = toolInputFor(line(1), '2<90');
+  assert.equal(polar?.kind, 'point');
+  assert.equal(polar?.relative, true);
+  // cos(90°) is 6.1e-17 in floating point: the contract is the exact trig identity,
+  // not a rounded re-derivation of a coordinate the host resolves.
+  assert.ok(Math.abs((polar as { x: number }).x) < 1e-12);
+  assert.ok(Math.abs((polar as { y: number }).y - 2) < 1e-12);
+  const sixty = toolInputFor(line(1), '@1.25<60') as { x: number; y: number; relative: boolean };
+  assert.equal(sixty.relative, true);
+  // 1.25·cos60 = 0.625 and 1.25·sin60 = 1.0825317547…: asserted numerically,
+  // because the chrome deliberately does not round a coordinate it does not own.
+  assert.ok(Math.abs(sixty.x - 0.625) < 1e-12);
+  assert.ok(Math.abs(sixty.y - 1.0825317547305486) < 1e-12);
+  // A negative distance is the documented opposite ray.
+  assert.deepEqual(toolInputFor(line(1), '-1<0'), {
+    kind: 'point', x: -1, y: 0, z: 0, relative: true,
+  });
+  // Absolute polar is not a form the point lane can carry: the line falls through
+  // to command admission instead of a silently re-read relative point.
+  assert.equal(toolInputFor(line(1), '#2<45'), null);
+  assert.equal(toolInputFor(line(1), '*2<45'), null);
+});
+
+test('a bare number is a direct distance only where the host projects one', () => {
+  // The host's `dynamicInput` block is the authority: a free-point field with a
+  // base point. Without it (an older host) the number stays a command name.
+  const withBase = {
+    tool: { key: 'draw.line', points: 1 },
+    dynamicInput: { fields: ['x', 'y'], base: [0, 0, 0], delta: null, pickOnly: false },
+  };
+  assert.deepEqual(toolInputFor(withBase, '25'), { kind: 'value', number: 25 });
+  assert.deepEqual(toolInputFor(withBase, ' 2.5 '), { kind: 'value', number: 2.5 });
+  // No base (a first point), an entity pick and a zero/negative length are not
+  // direct distances.
+  const noBase = { ...withBase, dynamicInput: { ...withBase.dynamicInput, base: null } };
+  assert.equal(toolInputFor(noBase, '25'), null);
+  const picking = { ...withBase, dynamicInput: { ...withBase.dynamicInput, pickOnly: true } };
+  assert.equal(toolInputFor(picking, '25'), null);
+  const distanceOnly = {
+    tool: { key: 'draw.line', points: 1 },
+    dynamicInput: { fields: ['distance'], base: null, delta: null, pickOnly: false },
+  };
+  assert.equal(toolInputFor(distanceOnly, '25'), null);
+  assert.equal(toolInputFor(withBase, '0'), null);
+  assert.equal(toolInputFor(withBase, '-2'), null);
+  // Without the additive block there is no direct distance at all.
+  assert.equal(toolInputFor(line(1), '25'), null);
+  // CIRCLE's radius keeps its own lane ahead of the direct distance.
+  assert.deepEqual(toolInputFor(circle(1), '2.5'), { kind: 'value', number: 2.5 });
+});

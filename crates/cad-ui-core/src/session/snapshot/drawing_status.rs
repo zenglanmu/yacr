@@ -12,7 +12,7 @@ use cad_db::DrawingDatabase;
 use super::super::status::{
     CadActiveScaleStatus, CadBomColumn, CadBomDerivedColumn, CadBomRow, CadDrawingBom,
     CadMultilineStyleStatus, CadRuntimeAliasStatus, CadScaleStatus, CadSystemVariableStatus,
-    CadTableStyleRowStatus, CadTableStyleStatus, CadUcs,
+    CadTableCellStatus, CadTableStyleRowStatus, CadTableStyleStatus, CadUcs,
 };
 use super::super::*;
 
@@ -45,6 +45,9 @@ pub(super) struct DrawingStatus {
     pub(super) system_variables: Vec<CadSystemVariableStatus>,
     /// The selected single TABLE's style snapshot, when one is selected.
     pub(super) table_style: Option<CadTableStyleStatus>,
+    /// The table cell the user is pointing at, when the stored cell still
+    /// belongs to the current single selection.
+    pub(super) table_cell: Option<CadTableCellStatus>,
 }
 
 impl CadSession {
@@ -392,6 +395,41 @@ impl CadSession {
                 header_suppressed: style.header_suppressed,
             })
         });
+        // The current table cell: the host's stored pick, re-validated here
+        // against the **current** single selection and the live grid. Replacing
+        // the selection drops it, so a window selection of the same table cannot
+        // resurrect an address nobody pointed at; a grid that can no longer hold
+        // the stored address drops it too, never a clamped neighbour.
+        let table_cell = drawing.as_deref().and_then(|database| {
+            let cell = c.session.table_cell()?;
+            let refs = c.session.selection.refs();
+            let [reference] = refs else {
+                return None;
+            };
+            if reference.document != c.document_id
+                || !reference.instance.0.is_empty()
+                || reference.sub_element.is_some()
+                || reference.entity != cell.entity
+            {
+                return None;
+            }
+            let entity = database.entity(reference.entity)?;
+            let cad_domain::SemanticGeometry::Table(table) = &entity.geometry else {
+                return None;
+            };
+            let rows = u32::try_from(table.rows().len()).ok()?;
+            let cols = u32::try_from(table.columns().len()).ok()?;
+            if cell.row == 0 || cell.column == 0 || cell.row > rows || cell.column > cols {
+                return None;
+            }
+            Some(CadTableCellStatus {
+                entity_id: entity.id.0.to_string(),
+                row: cell.row,
+                col: cell.column,
+                rows: Some(rows),
+                cols: Some(cols),
+            })
+        });
         DrawingStatus {
             drawing,
             label,
@@ -410,6 +448,7 @@ impl CadSession {
             runtime_aliases,
             system_variables,
             table_style,
+            table_cell,
         }
     }
 }

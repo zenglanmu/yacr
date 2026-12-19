@@ -39,6 +39,19 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import { useI18n, useShell } from '../context.ts';
 import { handleCommandKey } from '../cad/cad-command.ts';
+import {
+  dynFieldDraft,
+  dynFieldEmpty,
+  dynFieldKeyDown,
+  dynFieldOwnsKey,
+  dynFieldState,
+} from '../cad/dyn-field.ts';
+import type { DynFieldState } from '../cad/dyn-field.ts';
+import {
+  dynFieldProjection,
+  dynFieldSignature,
+  statusDynMode,
+} from '../cad/dynamic-input.ts';
 import { isTextEntryTarget } from '../defaults.ts';
 import { useRenderedDomain } from '../domains/ui/use-domain.ts';
 import { toolInputFor } from './tool-input.ts';
@@ -330,6 +343,98 @@ export function useCommandLine(): CommandLineController {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [promptMode, textMode, shell.popupOpen, shell.setCommand]);
+
+  // The near-cursor dynamic-input fields (P0) own numeric entry while a point
+  // prompt is live. They are **virtual**: no DOM `<input>` is created, because the
+  // app's `.native-input` surface is contractually childless (it owns the pointer,
+  // the IME and paste). Ownership is decided by the pure `dynFieldOwnsKey`
+  // predicate and this handler runs in the **capture** phase, so an owned key
+  // never reaches the type-ahead grab above or the shell's tool Enter/Escape
+  // binding — exactly one owner per key, and the listener-order question cannot
+  // change the outcome.
+  //
+  // The entry text is mirrored into the command line as it is typed, so the line
+  // stays the visible draft and a command name typed instead of a value still
+  // lands there (a letter is never owned).
+  const dynProjection = dynFieldProjection(shell.status);
+  const dynSignature = `${dynFieldSignature(dynProjection)}#${shell.status?.tool?.key ?? ''}:${shell.status?.tool?.points ?? 0}`;
+  const dynRef = useRef<{ signature: string; state: DynFieldState | null }>({
+    signature: '',
+    state: null,
+  });
+  const dynStatusRef = useRef(shell.status);
+  useEffect(() => {
+    dynStatusRef.current = shell.status;
+  }, [shell.status]);
+  // The line is the one visible draft, and the fields only own the keys while it
+  // still shows exactly what they produced. A command name typed instead (or a
+  // draft left over from another step) makes the line the owner again — the field
+  // machine never overwrites text it did not type.
+  const dynMirrorRef = useRef('');
+  const dynCommandRef = useRef(shell.command);
+  useEffect(() => {
+    dynCommandRef.current = shell.command;
+  }, [shell.command]);
+  useEffect(() => {
+    if (dynRef.current.signature === dynSignature) return;
+    dynRef.current = {
+      signature: dynSignature,
+      state: dynProjection === null ? null : dynFieldState(dynProjection.fields),
+    };
+  }, [dynSignature, dynProjection]);
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const input = inputRef.current;
+      if (input === null || document.activeElement === input) return;
+      if (promptMode || textMode) return;
+      const entry = dynRef.current.state;
+      if (entry === null) return;
+      const target = event.target;
+      const typing = isTextEntryTarget(target)
+        || (target instanceof HTMLElement && target.tagName === 'SELECT');
+      if (typing || shell.popupOpen || document.querySelector('[aria-modal="true"]') !== null) return;
+      if (dynCommandRef.current !== dynMirrorRef.current) return;
+      const status = dynStatusRef.current;
+      if (!dynFieldOwnsKey({
+        key: event.key,
+        dynMode: statusDynMode(status),
+        fields: dynFieldProjection(status)?.fields ?? [],
+        pickOnly: dynFieldProjection(status)?.pickOnly === true,
+        draftEmpty: dynFieldEmpty(entry),
+        composing: event.isComposing,
+        keyCode: event.keyCode,
+        ctrlKey: event.ctrlKey,
+        metaKey: event.metaKey,
+        altKey: event.altKey,
+      })) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const draft = dynFieldDraft(entry);
+      const step = dynFieldKeyDown(entry, event.key);
+      dynRef.current = {
+        signature: dynRef.current.signature,
+        state: step.effect === 'submit'
+          ? dynFieldState(dynFieldProjection(status)?.fields ?? [])
+          : step.state,
+      };
+      if (step.effect === 'submit') {
+        // The host is the only judge: a refusal surfaces through the funnel's
+        // history row, and the entry is already cleared for the next value.
+        setCursor(null);
+        dynMirrorRef.current = '';
+        shell.setCommand('');
+        void shell.submitCommand(draft);
+        return;
+      }
+      // `Esc` cleared the entry only (the tool is still active); mirror the empty
+      // draft so the line cannot keep the value the fields no longer hold.
+      const mirrored = step.effect === 'clear' ? '' : dynFieldDraft(step.state);
+      dynMirrorRef.current = mirrored;
+      shell.setCommand(mirrored);
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [promptMode, textMode, shell.popupOpen, shell.setCommand, shell.submitCommand, setCursor]);
 
   const draft = textDraftState(textDraft);
   // Over the bound, the limit itself is the only sentence worth telling the user.

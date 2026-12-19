@@ -66,6 +66,7 @@ impl DrawingDatabaseBuilder {
                 named_ucs: Vec::new(),
                 multiline_styles: crate::DocumentMultilineStyles::default(),
                 layer_states: crate::DocumentLayerStates::default(),
+                page_setups: crate::DocumentPageSetups::default(),
                 code_page: None,
                 next_entity_id: 1,
                 next_block_id: 1,

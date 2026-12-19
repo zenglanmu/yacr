@@ -31,13 +31,26 @@ impl Application {
     /// Dispatch one Wave 13 report/write.
     pub(crate) fn extended_w13_reports(
         &mut self,
-        _session: &mut SessionState,
+        session: &mut SessionState,
         command: &Command,
         ext: ExtendedCommandId,
     ) -> CadResult<CommandOutcome> {
         match ext {
             ExtendedCommandId::PageSetup | ExtendedCommandId::DashPageSetup => {
                 match &command.payload {
+                    // The named page-setup **library** writes (`SAVE`/`RENAME`/
+                    // `DELETE`) are header-only document edits that need the
+                    // session store, so they take their own handler.
+                    CommandPayload::Layout(payload)
+                        if matches!(
+                            payload.as_ref(),
+                            LayoutPayload::PageSetupSave { .. }
+                                | LayoutPayload::PageSetupRename { .. }
+                                | LayoutPayload::PageSetupDelete { .. }
+                        ) =>
+                    {
+                        self.page_setup_library_write(session, command, payload.as_ref())
+                    }
                     CommandPayload::Layout(payload) => {
                         self.page_setup_write(command, payload.as_ref())
                     }

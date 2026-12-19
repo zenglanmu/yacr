@@ -4743,3 +4743,49 @@ Grip-size 未实现；其它载体运行时 NOT VERIFIED。
 边界：GRIPSIZE 仅 2D marker/命中，无像素/GPU 证据；选择循环值 2 的 Windows 对话框未实现、画布徽标/列表盒未绘制；HATCH 只 undo-last，
 无 clear/Remove boundaries/边界集；DIMTEDIT 数值/文本项 pending；Plot 设备/CTB-STB/stamp/预览/命名页面设置库未做；Table 无单元格选择模型；
 动态输入/MTEXT 仅调研。其它载体运行时 NOT VERIFIED；逐像素 baseline NOT RUN。
+
+## 93. 第九十轮（2026-12-19）：八核心赛道——动态输入 P0、MTEXT 双视图、表格单元格选择、命名页面设置库、Hatch 编辑对话框、视口/关联性/Grips P1 调研
+
+- **A. 动态输入 P0（Rust+TS）**：`cad_status.dynamicInput`（fields/base/delta/pickOnly；base 复用 `ortho_previous_point`，delta 走 grid/PolarSnap
+  输入管线但不施极轴/正交；无捕获省略）；`dyn-field.ts` 纯字段状态机（X 初始焦点、Tab 锁、`,`/`<`、`#@*`、非法红框、Esc 清字段、Enter
+  提交）；词法 v2（`#`/`@`/`*`/`d<a`/裸距离）与 `apply_typed_tool_distance`（方向用受约束预览射线）接线；`dynFieldOwnsKey` 在 typeahead 前
+  接管、无 DOM input、字段镜像单一草稿；`dynamicInput.delta` 列为 per-frame volatile。未做浮层 DOM/7 键/负值 DYNMODE/标注输入。
+- **B. MTEXT P0（TS）**：新 `text-format.ts`（镜像 host `parse_mtext`，717 行）+ `text-format-summary.ts`；TextEditDialog 增「原始标记/纯文本」
+  双视图（纯文本只读、切换零丢稿，焦点回原视图到末尾）；修 3 条与代码不符 pending 文案与多行 hint；`CLEAR_FORMATTING` 经官方 ENU/CHS
+  复核**不移动**（Font→Color→Clear Formatting），新增顺序契约；5 条属性行未投影，报告 pending。
+- **C. 表格单元格选择（Rust+TS）**：`TableCellSelection{entity,row,col}` 1-based；点击投影到表格平面网格（半开区间、合并回锚点、越界拒绝
+  不夹取）；会话槽 + `cad_status.tableCell`（二次校验单一选择/网格）；上下文 7 面板在真实 cell 下将 `TABLEDIT MERGE/UNMERGE/FORMAT
+  BORDER/ALIGN/ROTATION/COLOR/FILL/BORDERCOLOR/LINEWEIGHT`、`MATCHCELL` 变真实（地址不可用回 pending）；扩展前端参数语法与 `MATCHCELL`
+  catalog；行列增删/数据格式/样式/边距仍 pending。
+- **D. 命名页面设置库（Rust+TS）**：`.ymodel` → `variables.page_setups`（name/paper/width/height/rotation + 非默认 margins/scale/plot_type/
+  paper_units；opt-in、旧档空、严格、容量 32、不升 minor）；`PageSetupLibrary` 会话 owner + header-only 脏标记 + save/open/new 清空；
+  `PAGESETUP SAVE|RENAME|DELETE` 三种首词形式与 `cad_page_setups` 读取；Manager New/Rename/Delete 真实（Import 跨图形 pending）；
+  Plot 对话框 Page setup 下拉与前端 `PAGESETUP SAVE` 准入**仍 pending**（停手边界）。
+- **E. Hatch 编辑对话框（Rust+TS）**：`cad_status.hatchEdit`（仅恰 1 个直接顶层 Hatch：entity/layer/fill/patternType/pattern/scale/angle(度)/
+  style/color(含 canonical ACI 或 null)/transparency(percent)/gradient/loopCount/associative=false）；HatchEditDialog 真实字段
+  Type/Pattern/Angle/Scale/Color/Transparency/Layer/Island（按依赖顺序组装 `HATCHEDIT …`，本地全量校验，失败不半应用）；渐变/边界增删/
+  关联/预览/继承 pending；裸 `HATCHEDIT` surface 打开，带参不拦截。
+- **F/G/H. 调研 20/21/22（仓库外）**：视口对象化（伪实体方案 B、minor 63、夹点/MVIEW/VPCLIP 分层）；HATCH 关联性（`HatchAssociativity`、
+  `assoc.paths` minor 63、DXF 97/330 post-pass、S2 事务依赖重建、降级矩阵）；Grips P1（GripSet、Shift 多夹点、index 精确 Stretch、Copy/
+  Base point、ghost 预算、Mirror 需 `mirror_geometry_with_options`、11 条风险）。
+- **数据/证据**：新增 `.ymodel` header 块 `page_setups`（无 minor）；本轮无新截图；`vendor_views` 仍为既有失败；文档行 HatchEdit 旧表述
+  已 stale 待收口。
+
+### 第九十轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npm test)` | exit 0；**3266 passed / 0 failed** |
+| `cargo test -p cad-db --lib -- --test-threads=1` | **570 passed** |
+| `cargo test -p cad-app --lib -- --test-threads=1` | **4172 passed / 3 ignored** |
+| `cargo test -p cad-ui-core --lib -- --test-threads=1` | **1183 passed / 1 ignored** |
+| `cargo test -p cad-host --lib -- --test-threads=1` | **596 passed / 1 failed**（既有 `vendor_views`） |
+| `cargo check --workspace --all-targets --locked` / `cargo fmt --all -- --check` | 通过 |
+| `npm run build` / app-linux 构建 | exit 0 |
+| DOM 探针暗（重跑）/浅 | **19/19、19/19**（暗首轮 capture 退出 2，重跑通过） |
+| OS 探针暗/浅 | **9/9、9/9** |
+| 静态门禁：i18n **8191** / file-size **5905** / naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / baseline / diff --check | 全部通过；i18n `AutoCAD`/`2024` 命中 0 |
+
+边界：动态输入仅 P0（无浮层输入/7 键/标注输入）；MTEXT 仅只读双视图（无写回/背景/列/字段）；表格单元格选择仅会话态（无行列增删/格式引擎）；
+命名页面设置 Plot 下拉与命令行准入 pending、Import/PSETUPIN pending；HatchEdit 渐变/边界/关联 pending；调研未改仓库。其它载体运行时
+NOT VERIFIED；逐像素 baseline NOT RUN。磁盘曾近满，删除 incremental 后恢复。

@@ -8,6 +8,17 @@
 // source class accepts line breaks. This component never converts between `\n`
 // and `\P`: the host owns that mapping, per source class.
 //
+// **Two views of that one string** (`showPlain`). "Raw markup" is the editor and
+// stays exactly what it was: a controlled textarea over the stored string, the
+// only surface that can change it. "Plain text" is a **reader**: the same draft
+// decoded through `cad/text-format.ts` into the text the drawing draws, plus a
+// read-only summary of the values the markup declares (font, height, colour,
+// decorations, stacks, paragraphs and the codes the host reports as not fully
+// applied). Switching views costs the draft nothing — the draft is this
+// component's state and the plain view is derived from it — so there is no path
+// here that can lose or rewrite a user's text, and the plain view never sends a
+// formatting run anywhere.
+//
 // Keyboard rules (see `textEditKeyAction`), deliberately different per mode:
 //
 //   * multiline (a source class that stores MTEXT markup) — `Enter` inserts a
@@ -31,6 +42,8 @@ import { Button } from './primitives.tsx';
 import { useI18n } from '../context.ts';
 import { setSelectedText } from '../tools/textedit.ts';
 import type { PopupView } from '../popup/popup.ts';
+import { TEXT_FORMAT_KEYS, mtextPlainView } from '../cad/text-format-summary.ts';
+import type { MtextPlainView } from '../cad/text-format-summary.ts';
 import {
   POPUP_TEXT_KEYS,
   createTextEditSubmitter,
@@ -74,6 +87,105 @@ const COUNT = Object.freeze({
   whiteSpace: 'nowrap',
 });
 
+// The view switch sits above the field, left-aligned with the body's content
+// edge. It is two toggle buttons rather than a tab strip: the two views are one
+// string seen two ways, and `aria-pressed` says which reading is on screen
+// without implying two panels with their own state.
+const VIEW_ROW = Object.freeze({
+  display: 'flex',
+  gap: 6,
+  alignItems: 'center',
+  flexWrap: 'wrap',
+  minWidth: 0,
+});
+
+// The plain view's text box mirrors the field's box (same token, same mono-free
+// reading face: this half is prose, not markup) but scrolls instead of growing,
+// so the summary under it keeps its place.
+const PLAIN_SHELL = Object.freeze({
+  flex: '1 1 auto',
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 10,
+  minHeight: 0,
+  minWidth: 0,
+});
+const PLAIN_TEXT = Object.freeze({
+  flex: '1 1 auto',
+  minHeight: 96,
+  maxHeight: 220,
+  overflow: 'auto',
+  padding: '6px 8px',
+  border: '1px solid var(--line-soft)',
+  borderRadius: 'var(--radius)',
+  background: 'var(--field)',
+  color: 'var(--text)',
+  fontSize: 12,
+  lineHeight: 1.5,
+  whiteSpace: 'pre-wrap',
+  overflowWrap: 'anywhere',
+});
+const PLAIN_LINE = Object.freeze({ margin: 0 });
+const SUMMARY = Object.freeze({
+  flex: '0 0 auto',
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 4,
+  paddingTop: 8,
+  borderTop: '1px solid var(--line-soft)',
+});
+const SUMMARY_TITLE = Object.freeze({ margin: 0, fontSize: 11, fontWeight: 600 });
+const SUMMARY_GRID = Object.freeze({
+  margin: 0,
+  display: 'grid',
+  gridTemplateColumns: 'max-content 1fr',
+  columnGap: 10,
+  rowGap: 2,
+  fontSize: 11,
+});
+const SUMMARY_LABEL = Object.freeze({ margin: 0 });
+const SUMMARY_VALUE = Object.freeze({ margin: 0, overflowWrap: 'anywhere' });
+const SUMMARY_NOTE = Object.freeze({ margin: 0, fontSize: 11, lineHeight: 1.4 });
+
+/**
+ * The read-only half of the dialog.
+ *
+ * Nothing here is editable on purpose: the field is the only writer, so a
+ * reader can never produce a string the host did not receive from the editor.
+ * `plain.rows` are already translated (see `textFormatSummaryRows`), which keeps
+ * this component a renderer and the mapping testable without a renderer.
+ */
+function PlainView({ plain }: { readonly plain: MtextPlainView }) {
+  const { t } = useI18n();
+  return (
+    <div style={PLAIN_SHELL}>
+      <div
+        style={PLAIN_TEXT}
+        data-testid="textedit-plain"
+        aria-label={t(TEXT_FORMAT_KEYS.viewPlain)}
+      >
+        {plain.paragraphs.map((line, index) => (
+          // An empty paragraph keeps its line: a paragraph break with nothing
+          // after it is a real, visible blank line in the drawing.
+          <p key={index} style={PLAIN_LINE}>{line.join('') || '\u00a0'}</p>
+        ))}
+      </div>
+      <div style={SUMMARY}>
+        <p style={SUMMARY_TITLE}>{t(TEXT_FORMAT_KEYS.summary)}</p>
+        <dl style={SUMMARY_GRID}>
+          {plain.rows.map(row => (
+            <React.Fragment key={row.id}>
+              <dt style={SUMMARY_LABEL}>{t(row.labelKey)}</dt>
+              <dd style={SUMMARY_VALUE}>{row.value}</dd>
+            </React.Fragment>
+          ))}
+        </dl>
+        <p style={SUMMARY_NOTE}>{t(TEXT_FORMAT_KEYS.note)}</p>
+      </div>
+    </div>
+  );
+}
+
 /** The text-edit modal for one entity's raw string, rendered inside the overlay. */
 interface TextEditDialogProps {
   readonly view: Extract<PopupView, { kind: 'textEdit' }>;
@@ -95,6 +207,10 @@ export function TextEditDialog({ view, onClose, closeFailure }: TextEditDialogPr
   // reviewer looking at a still frame — the shared `:focus-visible` outline is
   // keyboard-only and was absent from the reviewed grab.
   const [focused, setFocused] = useState(false);
+  // Which reading of the one string is on screen. This is the **only** state the
+  // switch touches; `draft` is untouched in both directions, so a user can look
+  // at the decoded text and come back to exactly what they typed.
+  const [showPlain, setShowPlain] = useState(false);
   // The field's latest value. `onChange` is the only writer, so an Apply that
   // lands in the same task as an IME `compositionend` sends what the field
   // really shows rather than a render behind.
@@ -104,12 +220,25 @@ export function TextEditDialog({ view, onClose, closeFailure }: TextEditDialogPr
     () => createTextEditSubmitter(text => setSelectedText(invoke, text)),
     [],
   );
+  // Decoded only while the plain view is on screen: typing in the raw field must
+  // not pay for a parse on every keystroke, and the decode is a pure function of
+  // the draft, so there is nothing to keep in sync.
+  const plain = useMemo(
+    () => (showPlain ? mtextPlainView(draft, t) : null),
+    [draft, showPlain, t],
+  );
 
   // Open with the caret **after** the existing string. A freshly focused field
   // otherwise starts at offset 0, and the first keystroke would prepend to the
   // entity's text without the user noticing. Nothing is selected either, so
   // typing never replaces the content.
+  //
+  // Runs again when the raw view comes back: the field is unmounted while the
+  // plain view is on screen, and its `autoFocus` alone would put the caret at
+  // offset 0 on remount — the same prepend hazard, reached by looking at the
+  // decoded text and coming back.
   useEffect(() => {
+    if (showPlain) return;
     const field = fieldRef.current;
     if (!field) return;
     // Focus explicitly as well as via `autoFocus`: React's attribute runs at
@@ -118,7 +247,7 @@ export function TextEditDialog({ view, onClose, closeFailure }: TextEditDialogPr
     field.focus();
     const end = field.value.length;
     field.setSelectionRange(end, end);
-  }, []);
+  }, [showPlain]);
 
   const state = textEditDraftView(draft, multiline);
 
@@ -156,6 +285,10 @@ export function TextEditDialog({ view, onClose, closeFailure }: TextEditDialogPr
   }, [multiline, onClose, submitter, t]);
 
   const hint = t(multiline ? POPUP_TEXT_KEYS.hintMultiline : POPUP_TEXT_KEYS.hintSingle);
+  // In the plain view the raw-editor hint would be wrong (nothing there is
+  // editable), so the meta line states the read-only rule instead. The count
+  // stays: it is a fact about the draft in both views.
+  const metaHint = showPlain ? t(TEXT_FORMAT_KEYS.plainHint) : hint;
   const count = t(POPUP_TEXT_KEYS.count, { used: state.length, max: state.max });
   const failure = notice ?? closeFailure ?? null;
   const describedBy = [HINT_ID, COUNT_ID, failure ? NOTICE_ID : null].filter(Boolean).join(' ');
@@ -167,36 +300,48 @@ export function TextEditDialog({ view, onClose, closeFailure }: TextEditDialogPr
   return (
     <>
       <div style={DIALOG_TEXT_BODY}>
-        <textarea
-          id={FIELD_ID}
-          ref={fieldRef}
-          className="commandline__input"
-          style={focused ? TEXT_FIELD_FOCUSED : TEXT_FIELD}
-          value={draft}
-          rows={multiline ? 8 : 3}
-          wrap={multiline ? 'soft' : 'off'}
-          autoFocus
-          autoComplete="off"
-          spellCheck={false}
-          aria-label={t(POPUP_TEXT_KEYS.title)}
-          aria-describedby={describedBy}
-          aria-invalid={state.tooLong || state.singleLineBreak || undefined}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
-          onChange={event => {
-            draftRef.current = event.target.value;
-            setDraft(event.target.value);
-            setNotice(null);
-          }}
-          onKeyDown={event => {
-            const action = textEditKeyAction(event, multiline);
-            if (action === 'none') return;
-            event.preventDefault();
-            if (action === 'submit') apply();
-          }}
-        />
+        <div style={VIEW_ROW} role="group" aria-label={t(TEXT_FORMAT_KEYS.viewLabel)}>
+          <Button size="sm" pressed={!showPlain} onClick={() => setShowPlain(false)}>
+            {t(TEXT_FORMAT_KEYS.viewRaw)}
+          </Button>
+          <Button size="sm" pressed={showPlain} onClick={() => setShowPlain(true)}>
+            {t(TEXT_FORMAT_KEYS.viewPlain)}
+          </Button>
+        </div>
+        {showPlain && plain ? (
+          <PlainView plain={plain} />
+        ) : (
+          <textarea
+            id={FIELD_ID}
+            ref={fieldRef}
+            className="commandline__input"
+            style={focused ? TEXT_FIELD_FOCUSED : TEXT_FIELD}
+            value={draft}
+            rows={multiline ? 8 : 3}
+            wrap={multiline ? 'soft' : 'off'}
+            autoFocus
+            autoComplete="off"
+            spellCheck={false}
+            aria-label={t(POPUP_TEXT_KEYS.title)}
+            aria-describedby={describedBy}
+            aria-invalid={state.tooLong || state.singleLineBreak || undefined}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
+            onChange={event => {
+              draftRef.current = event.target.value;
+              setDraft(event.target.value);
+              setNotice(null);
+            }}
+            onKeyDown={event => {
+              const action = textEditKeyAction(event, multiline);
+              if (action === 'none') return;
+              event.preventDefault();
+              if (action === 'submit') apply();
+            }}
+          />
+        )}
         <div style={TEXT_META}>
-          <p id={HINT_ID} style={HINT}>{hint}</p>
+          <p id={HINT_ID} style={HINT}>{metaHint}</p>
           <p
             id={COUNT_ID}
             className="mono"

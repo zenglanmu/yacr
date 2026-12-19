@@ -42,6 +42,15 @@ export interface ChromeSurfaceState {
   readonly drawingProperties: boolean;
   /** The Image Adjust dialog (bare `IMAGEADJUST`). */
   readonly imageAdjust: boolean;
+  /**
+   * The Hatch Edit dialog (bare `HATCHEDIT`).
+   *
+   * Every argument form (`HATCHEDIT ANGLE 45`, `HATCHEDIT PATTERN ANSI31`,
+   * `-HATCHEDIT …`) stays the host's typed write and keeps reaching the router,
+   * so only the bare token opens this surface; the dialog itself assembles real
+   * `HATCHEDIT <option>` lines.
+   */
+  readonly hatchEdit: boolean;
   /** The Dimension Style Manager dialog (bare `DIMSTYLE`). */
   readonly dimensionStyle: boolean;
   /** The Multileader Style Manager dialog (bare MLEADERSTYLE). */
@@ -149,6 +158,7 @@ const CLOSED: ChromeSurfaceState = Object.freeze({
   selectionFilter: false,
   drawingProperties: false,
   imageAdjust: false,
+  hatchEdit: false,
   dimensionStyle: false,
   multileaderStyle: false,
   textStyle: false,
@@ -299,6 +309,17 @@ export function openImageAdjust(): void {
 export function closeImageAdjust(): void {
   if (!state.imageAdjust) return;
   publish({ ...state, imageAdjust: false });
+}
+
+/** Open the Hatch Edit dialog, closing other chrome floats. */
+export function openHatchEdit(): void {
+  publish({ ...CLOSED, hatchEdit: true, quickViewRevision: state.quickViewRevision });
+}
+
+/** Close the Hatch Edit dialog; already closed is a success. */
+export function closeHatchEdit(): void {
+  if (!state.hatchEdit) return;
+  publish({ ...state, hatchEdit: false });
 }
 
 /** Open the Dimension Style Manager, closing other chrome floats. */

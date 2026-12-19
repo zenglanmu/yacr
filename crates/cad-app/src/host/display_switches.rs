@@ -302,6 +302,15 @@ impl HostController {
         self.session.polar_tracking_hint()
     }
 
+    /// The dynamic-input field projection for the pending capture step, or `None`.
+    ///
+    /// Projected from [`crate::SessionState::dyn_input_hint`], the single
+    /// authority of the field set, its `ortho_previous_point` base and the
+    /// constraint-free cursor delta. The chrome reads it and owns no geometry.
+    pub fn dyn_input_hint(&self) -> Option<crate::dyn_input::DynInputHint> {
+        self.session.dyn_input_hint()
+    }
+
     /// Whether idle pointer movement previews the entity under the cursor.
     ///
     /// See [`crate::SessionState::hover_preview`] for the default (`true`,
