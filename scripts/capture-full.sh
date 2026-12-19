@@ -114,6 +114,16 @@ status=$?
 set -e
 
 if [[ ! -f "$out" ]]; then
+    # A page that never painted is refused inside the host (`fullCapture.
+    # snapshot_stalled`): the WebView snapshot would omit DOM overlays that are
+    # mounted and measured (a floating QuickCalc/dialog), so no image is
+    # written at all. Name that case instead of only dumping the log.
+    if grep -q 'fullCapture.snapshot_stalled' "$log"; then
+        echo "error: the WebView painted no frame before the capture, so the host" >&2
+        echo "       refused to write a stale snapshot (floating windows would be missing);" >&2
+        echo "       keep the app window in the foreground and rerun; see $log" >&2
+        exit 3
+    fi
     echo "error: no PNG written (exit=$status); see $log" >&2
     tail -40 "$log" >&2 || true
     exit 3

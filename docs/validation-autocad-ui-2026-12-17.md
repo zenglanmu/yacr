@@ -4474,3 +4474,27 @@ annotative（参考图例无字母）；Text Options/Properties 未投影；ATTD
 退化为单 palette；无 Tool Properties 编辑。QuickCalc：历史列表满时仍滚动；基础模式仍有 −6px（既有，未动）；跨平台字体度量未验证。
 视觉 QA：英文 Drafting Settings 页签需横向滚动；LayerFilterProperties 打开即红字（校验时机，未改）；窄窗口 <1024px 未实测；
 证据抓帧仍有合成抖动（见下轮任务）。调研产物均在仓库外只读。
+
+## 87. 第八十四轮（2026-12-19）：证据抓帧合成抖动修复（dom-on-top / WebKit 快照新鲜度）
+
+- **问题**：`cad_capture_full` 在 light 主题多次运行中把 CAD 原生层合成到 WebView 之上，浮动窗（QuickCalc/对话框）从截图消失，
+  而 DOM 测量正常；只有日志出现 `[dom-on-top] parent-commit … since_child_us < 6s` 的运行正确。此前记录在 4 次里 6/9 light 失败。
+- **根因（两层）**：
+  1) Wayland `wl_subsurface.place_below` 是**父级相对的双缓冲状态**：新建子 surface 在父级下一次 commit 前默认位于父级**上方**；
+     旧 presenter 在 parent commit 前就 present，CAD 层压过 WebView（DOM 浮动窗被遮）。
+  2) `WebView::snapshot` 渲染的是 WebKit **已绘制**状态；窗口未被合成器渲染（无 frame clock）时快照任意陈旧。且浮窗从
+     `requestAnimationFrame` 加 class + 短 CSS transition 淡入，单次强制绘制可能拍到 `opacity:0`（矩形已正确）。
+- **修复**：
+  - `apps/app-linux/src/gtk_bridge/present.rs` + `stacking_regression.rs`：新增 presenter 排序门 `stacking_gate_waits`——当前世代
+    `place_below` 未经 GTK 父级 commit 消费前不 present（`place_below` 通过 parent commit 后 `stacking_applied` 开门）；等待有界
+    （5s）并每秒打一行 `[dom-on-top] stacking-wait … present=deferred`；超时只打一次 `expired … composite=NOT_VERIFIED` 并放行。
+  - `apps/app-linux/src/gtk_bridge/capture.rs`：`snapshot_settled_ui`——先等待 WebView 自身 `draw`（1200ms，无绘制则抬窗重试 1200ms），
+    再按 8 轮 ×120ms 强制绘制并比较连续两张快照；差异 ≤0.1% 才接受（`settled rounds=… changed_fraction=…`）；无法稳定则
+    返回稳定 marker `fullCapture.snapshot_stalled`，**拒绝写出**可能缺浮窗的合成图（隐藏浮窗比诚实拒绝更糟证据）。
+  - `scripts/capture-full.sh`：无 PNG 且日志含 `fullCapture.snapshot_stalled` 时给出命名错误并退出 3（不再只 dump 日志）。
+- **验证**：真实 Wayland `native-below`，`QUICKCALC` 切科学模式，light **10/10**、dark **6/6** 抓帧中浮窗均可见
+  （以 QuickCalc 强调蓝像素计：light 5022/5022、dark 3080/3080 一致；日志每次 `parent-commit … since_child_us=197034`、
+  `settled rounds=1 changed_fraction=0.000000`，无 `snapshot_stalled`）。修复后 `cargo test -p app-linux --lib` **224 passed**；
+  `cargo build -p app-linux …`、`cargo fmt --check`、`test-capture-full`、i18n（7634）等门禁通过；DOM/OS 探针暗/浅 19/19、9/9。
+- **边界**：仅 Linux Wayland native-below 有重复抓帧证据；X11/XWayland、Windows/macOS/Android/Web 运行时 **NOT VERIFIED**；
+  其它浮动窗（对话框）本轮未逐一重复 10 次；5s 超时窗口若真无 frame clock 会放行并明确标 `composite=NOT_VERIFIED`。

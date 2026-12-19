@@ -11,7 +11,57 @@ use super::native::{
 };
 use super::{BridgeState, CadFrameObservation, FrameCadStages, GtkOverlayOwner, LayoutGeometry};
 
+/// Longest tolerated wait for the GTK-owned parent commit that applies
+/// `place_below` before a CAD frame is presented anyway.
+///
+/// Bounded on purpose: an unbounded gate would hide the drawing forever on a
+/// host whose frame clock never ticks for this window (a toplevel the compositor
+/// is not rendering at all). After the limit the frame is presented with one
+/// loud diagnostic, so the ordering stays observable instead of silently wrong
+/// or silently empty.
+const STACKING_WAIT_LIMIT: std::time::Duration = std::time::Duration::from_secs(5);
+
 impl GtkOverlayOwner {
+    /// Wayland DOM-on-top ordering gate: may this tick present a CAD frame?
+    ///
+    /// `wl_subsurface.place_below` is **parent-relative double-buffered state**:
+    /// it only becomes active on the parent's next commit, and a freshly created
+    /// sub-surface is placed **above** its parent (protocol default) until then.
+    /// A present before that commit therefore composites the CAD layer over the
+    /// WebView, which hides the DOM chrome and every floating window inside the
+    /// CAD rect on the real screen (`scripts/capture-full.sh`'s WebKit snapshot
+    /// half is a different artifact and is gated separately, see
+    /// [`super::capture`]). Waiting costs one frame in the healthy case; the
+    /// stacking request is re-issued through GTK on every waited tick so a
+    /// parent commit that has not happened yet is still requested.
+    ///
+    /// Returns `true` when the caller must skip this tick's present — the same
+    /// explicit "not ready" the engine's no-frame path uses, never an error and
+    /// never a fake frame.
+    fn stacking_gate_waits(&mut self) -> bool {
+        // X11/XWayland (managed top-level, no parent commit involved) and the
+        // window before the app-owned child exists are not affected.
+        if self.wayland.is_none() || super::stacking_regression::stacking_applied() {
+            return false;
+        }
+        if super::stacking_regression::stacking_wait_elapsed()
+            .is_some_and(|elapsed| elapsed >= STACKING_WAIT_LIMIT)
+        {
+            // Bounded: report the expired wait once and let the frame through.
+            super::stacking_regression::note_stacking_timeout();
+            return false;
+        }
+        // The parent commit is what consumes `place_below`; ask GTK for it again
+        // (GTK owns this drawable and every commit of it, so the app never
+        // commits the GDK surface itself).
+        self.top_level.queue_draw();
+        if let Some(window) = self.top_level.window() {
+            window.invalidate_rect(None, true);
+        }
+        super::stacking_regression::note_stacking_deferral();
+        true
+    }
+
     /// Force the overlay to unrealize (evidence-only lifecycle driver). Runs the
     /// registered unrealize hook, which releases the GPU **before** the native
     /// widgets are destroyed. Never called on a normal product path.
@@ -89,6 +139,11 @@ impl GtkOverlayOwner {
         if let Err(error) = self.enforce_wayland_health() {
             return Some(Err(error));
         }
+        // Never present into an ordering where `place_below` is still pending:
+        // this tick waits for the parent commit instead (no fake frame).
+        if self.stacking_gate_waits() {
+            return None;
+        }
         let presenter = self.presenter.as_mut()?;
         Some(match presenter.frame(marker) {
             Ok(stats) => {
@@ -143,6 +198,12 @@ impl GtkOverlayOwner {
         // Native health before presenting (Wayland); a released/replaced surface
         // is never drawn into.
         self.enforce_wayland_health()?;
+        // Ordering gate: a frame presented while `place_below` is still pending
+        // would composite the CAD layer above the WebView. Wait for the parent
+        // commit (the engine's explicit "no frame yet"), never fake it.
+        if self.stacking_gate_waits() {
+            return Ok(None);
+        }
         let Some(session) = self.session.clone() else {
             return Err("no render session attached".into());
         };

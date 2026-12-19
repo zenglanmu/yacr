@@ -9,15 +9,64 @@
 //! WebView pixels as straight-alpha source-over on top. A size mismatch (logical
 //! vs. physical scale on a host that reports it late) is resolved by nearest
 //! sampling the UI to the CAD target, never by cropping or inventing pixels.
+//!
+//! ## Freshness contract (why the WebView is forced to paint first)
+//!
+//! `WebView::snapshot` renders whatever WebKit has **painted**; it is not a
+//! re-run of the DOM. A window this compositor is not currently rendering (a
+//! toplevel behind another window, a blanked session, a stalled frame clock) can
+//! leave WebKit's last paint arbitrarily old, and then the snapshot silently
+//! omits DOM that is mounted and measured — measured on this host: an open
+//! `OPTIONS` dialog (`cad_status.popup.kind=options`, `.options-shell` present,
+//! correct `getBoundingClientRect`) missing from a composite whose CAD half was
+//! current, while the run's own log showed the parent commit 19.2 s late.
+//!
+//! The same stalled window has a second, subtler effect: the chrome reveals a
+//! floating window from a frame-driven update (`requestAnimationFrame` applies a
+//! class, then a short CSS transition runs), so a single forced paint can land
+//! while that window is still at `opacity: 0` even though its
+//! `getBoundingClientRect` is already correct. That state was measured too: one
+//! run in twenty shipped a composite without the QuickCalc float after the
+//! paint wait had succeeded.
+//!
+//! So the capture **requires a painted and settled page** before it snapshots:
+//! it asks GTK for a draw and waits for the widget's own `draw` to be dispatched
+//! (bounded; on no draw it raises its own window once and retries), and then it
+//! only accepts an image once two consecutive snapshots differ in at most
+//! `SETTLE_MAX_CHANGED_FRACTION` of their pixels. A capture that cannot reach
+//! that state fails with the stable `fullCapture.snapshot_stalled` marker
+//! instead of writing a stale image: hiding a floating window is worse evidence
+//! than an honest refusal.
 
+use std::cell::Cell;
 use std::cell::RefCell;
 use std::io::Cursor;
 use std::rc::Rc;
+use std::time::Duration;
 
 use cad_render_wgpu::capture::{encode_png, RgbaImage};
 use gtk::cairo;
 use gtk::prelude::*;
 use webkit2gtk::{SnapshotOptions, SnapshotRegion, WebView, WebViewExt};
+
+/// Longest wait for the WebView to paint before the capture retries once.
+const PAINT_WAIT_MS: u64 = 1200;
+/// Longest wait for the retry (after the window was raised).
+const PAINT_RETRY_MS: u64 = 1200;
+/// Per-pixel channel tolerance when comparing two snapshots (out of 255).
+const SETTLE_PIXEL_TOLERANCE: i32 = 2;
+/// Largest fraction of differing pixels two consecutive snapshots may have for
+/// the page to count as settled.
+///
+/// A floating window appearing or fading in changes several percent of the
+/// image (the QuickCalc float is ~9 % of a 1920x1011 capture); a blinking
+/// command-line caret or a status readout stays orders of magnitude below this.
+const SETTLE_MAX_CHANGED_FRACTION: f64 = 0.001;
+/// How many settle rounds (paint + snapshot + compare) one capture may run.
+const SETTLE_ROUNDS: u32 = 8;
+/// One settle round: how long the main loop runs between two forced paints, so
+/// a CSS transition can actually advance (it needs frames, not just draws).
+const SETTLE_STEP_MS: u64 = 120;
 
 /// Capture the visible WebView and composite it over `cad_png` at `origin`.
 ///
@@ -30,7 +79,7 @@ pub(crate) fn full_capture_png(
     origin: (u32, u32),
 ) -> Result<(u32, u32, Vec<u8>), String> {
     let cad = decode_png_rgba(cad_png)?;
-    let ui = snapshot_visible_rgba()?;
+    let ui = snapshot_settled_ui()?;
     let composed = composite_over(&ui, &cad, origin);
     let png =
         encode_png(&composed).map_err(|error| format!("fullCapture.encode_failed: {error}"))?;
@@ -45,22 +94,25 @@ pub(crate) fn full_capture_png(
 /// WebKitGTK `snapshot(Visible, TRANSPARENT_BACKGROUND)` path as the composite,
 /// never a system screenshot or desktop framebuffer read.
 pub(crate) fn full_capture_ui_png() -> Result<(u32, u32, Vec<u8>), String> {
-    let ui = snapshot_visible_rgba()?;
+    let ui = snapshot_settled_ui()?;
     let png = encode_png(&ui).map_err(|error| format!("fullCapture.encode_failed: {error}"))?;
     Ok((ui.width, ui.height, png))
 }
 
-/// Snapshot the visible WebView into straight-alpha RGBA.
-fn snapshot_visible_rgba() -> Result<RgbaImage, String> {
+/// The registered WebKitGTK WebView (or the stable `fullCapture.no_webview`).
+fn registered_webview() -> Result<WebView, String> {
     let widget =
         super::WEBVIEW_WIDGET.with(|cell| cell.borrow().as_ref().and_then(|weak| weak.upgrade()));
     let Some(widget) = widget else {
         return Err("fullCapture.no_webview: the WebView widget is not registered".to_string());
     };
-    let webview = widget.downcast::<WebView>().map_err(|_| {
+    widget.downcast::<WebView>().map_err(|_| {
         "fullCapture.no_webview: the registered widget is not a WebKitGTK WebView".to_string()
-    })?;
+    })
+}
 
+/// Snapshot the visible WebView into straight-alpha RGBA.
+fn snapshot_visible_rgba(webview: &WebView) -> Result<RgbaImage, String> {
     // `WebView::snapshot` is asynchronous and posts its callback to the main
     // context. We are already on the GTK main thread, so a nested main loop is
     // the one wait that lets the callback run (a blocking poll would deadlock).
@@ -177,6 +229,164 @@ fn unpremultiply(channel: u8, alpha: u8) -> u8 {
     }
     let value = (u32::from(channel) * 255 + u32::from(alpha) / 2) / u32::from(alpha);
     value.min(255) as u8
+}
+
+/// Snapshot the visible WebView once its page has **painted and settled**.
+///
+/// Two staleness modes are ruled out, both from real signals:
+///
+/// 1. **No paint at all.** The widget's own `draw` is the only in-process signal
+///    that WebKit painted the page; `snapshot` re-renders from WebKit's paint
+///    state, so a window the compositor is not rendering (no frame clock, hence
+///    no draw) yields an arbitrarily old image. Raising the app's own window once
+///    (`present`) asks the compositor to render it again — a real window
+///    operation, not a pixel fix-up.
+/// 2. **A paint that is one frame too early.** The chrome reveals a floating
+///    window from a frame-driven update (a class applied from
+///    `requestAnimationFrame` plus a short CSS transition), so the *first*
+///    forced paint can still show the window at `opacity: 0` while its
+///    `getBoundingClientRect` is already correct. Measured on this host: exactly
+///    that state shipped a composite with the QuickCalc float missing while the
+///    DOM read reported `present: true` and the right x/y/w/h.
+///
+/// The settle test is the page's own pixels: force a paint, snapshot, and accept
+/// the image only once two consecutive snapshots differ in at most
+/// [`SETTLE_MAX_CHANGED_FRACTION`] of their pixels. A reveal in progress (or a
+/// page one frame behind) changes far more than that, so the capture keeps going
+/// until the image stops moving. A page that never stops changing within
+/// [`SETTLE_ROUNDS`] fails with the stable `fullCapture.snapshot_stalled`
+/// marker: hiding a floating window is worse evidence than an honest refusal.
+fn snapshot_settled_ui() -> Result<RgbaImage, String> {
+    let webview = registered_webview()?;
+    if !wait_for_paint(&webview, PAINT_WAIT_MS) {
+        // One recovery attempt for the "no paint at all" mode.
+        if let Some(window) = webview
+            .toplevel()
+            .and_then(|widget| widget.downcast::<gtk::Window>().ok())
+        {
+            window.present();
+        }
+        if !wait_for_paint(&webview, PAINT_RETRY_MS) {
+            return Err(format!(
+                "fullCapture.snapshot_stalled: the WebView painted no frame within {} ms \
+                 ({PAINT_WAIT_MS} ms + {PAINT_RETRY_MS} ms after raising the window); a snapshot \
+                 now could omit DOM overlays (floating windows) that are mounted and measured, \
+                 so no image is written",
+                PAINT_WAIT_MS + PAINT_RETRY_MS,
+            ));
+        }
+    }
+    let mut previous = snapshot_visible_rgba(&webview)?;
+    for round in 1..=SETTLE_ROUNDS {
+        // Let time pass (a CSS transition advances on frames, not on draws) and
+        // then force the next paint, which also drains pending frame-driven DOM
+        // updates such as a class added from `requestAnimationFrame`.
+        pump_main_loop(SETTLE_STEP_MS);
+        if !wait_for_paint(&webview, PAINT_WAIT_MS) {
+            return Err(
+                "fullCapture.snapshot_stalled: the WebView stopped painting while the page was \
+                 settling; no image is written"
+                    .to_string(),
+            );
+        }
+        let next = snapshot_visible_rgba(&webview)?;
+        let changed = changed_fraction(&previous, &next);
+        if changed <= SETTLE_MAX_CHANGED_FRACTION {
+            eprintln!(
+                "[probe] full capture: settled rounds={round} changed_fraction={changed:.6} \
+                 tolerance={SETTLE_MAX_CHANGED_FRACTION}"
+            );
+            return Ok(next);
+        }
+        previous = next;
+    }
+    Err(format!(
+        "fullCapture.snapshot_stalled: the page was still repainting after {SETTLE_ROUNDS} \
+         settle rounds of {SETTLE_STEP_MS} ms; a snapshot now could capture a floating window \
+         mid-reveal, so no image is written"
+    ))
+}
+
+/// Fraction of pixels that differ between two snapshots.
+///
+/// A size change counts as a full difference (the capture must settle at a
+/// stable size too). Channels are compared with a small tolerance so
+/// re-encoding jitter cannot make an otherwise identical frame look changed.
+fn changed_fraction(previous: &RgbaImage, next: &RgbaImage) -> f64 {
+    if previous.width != next.width || previous.height != next.height {
+        return 1.0;
+    }
+    let pixels = previous.pixels.len() / 4;
+    if pixels == 0 {
+        return 0.0;
+    }
+    let mut changed = 0_usize;
+    for index in 0..pixels {
+        let offset = index * 4;
+        let differs = (0..4).any(|channel| {
+            let left = i32::from(previous.pixels[offset + channel]);
+            let right = i32::from(next.pixels[offset + channel]);
+            (left - right).abs() > SETTLE_PIXEL_TOLERANCE
+        });
+        if differs {
+            changed += 1;
+        }
+    }
+    changed as f64 / pixels as f64
+}
+
+/// Run the main loop for `ms` without blocking frame delivery.
+fn pump_main_loop(ms: u64) {
+    let main_loop = gtk::glib::MainLoop::new(None, false);
+    // The source is owned by the default main context; dropping the handle at
+    // `Break` is correct (it removed itself).
+    gtk::glib::timeout_add_local(Duration::from_millis(ms), {
+        let main_loop = main_loop.clone();
+        move || {
+            main_loop.quit();
+            // `Break` removes the source itself, so there is nothing left to drop.
+            gtk::glib::ControlFlow::Break
+        }
+    });
+    main_loop.run();
+}
+
+/// Ask GTK to draw `webview` and wait (bounded) for its `draw` to be dispatched.
+///
+/// The one-shot handler quits the nested loop from inside the emission, so a
+/// `true` return means the whole draw (including WebKit's default handler) ran,
+/// not merely that it was queued.
+fn wait_for_paint(webview: &WebView, budget_ms: u64) -> bool {
+    let painted = Rc::new(Cell::new(false));
+    let main_loop = gtk::glib::MainLoop::new(None, false);
+    let handler = webview.connect_draw({
+        let painted = Rc::clone(&painted);
+        let main_loop = main_loop.clone();
+        move |_, _| {
+            painted.set(true);
+            main_loop.quit();
+            gtk::glib::Propagation::Proceed
+        }
+    });
+    let expired = Rc::new(Cell::new(false));
+    let timeout = gtk::glib::timeout_add_local(Duration::from_millis(budget_ms), {
+        let main_loop = main_loop.clone();
+        let expired = Rc::clone(&expired);
+        move || {
+            expired.set(true);
+            main_loop.quit();
+            gtk::glib::ControlFlow::Break
+        }
+    });
+    webview.queue_draw();
+    main_loop.run();
+    // Always drop the one-shot handler and the timeout source, whichever fired.
+    // `SourceId::remove` is a programmer error once the source removed itself.
+    webview.disconnect(handler);
+    if !expired.get() {
+        timeout.remove();
+    }
+    painted.get()
 }
 
 /// Decode the renderer's lossless RGBA PNG.
@@ -345,5 +555,76 @@ mod tests {
         assert_eq!(&out.pixels[4..8], &[1, 2, 3, 255], "ribbon stays UI");
         assert_eq!(&out.pixels[8..12], &[10, 20, 30, 255], "CAD at its rect");
         assert_eq!(&out.pixels[12..16], &[9, 8, 7, 255], "UI beside CAD");
+    }
+
+    #[test]
+    fn a_settled_page_is_identical_pixels_and_a_reveal_is_never_mistaken_for_it() {
+        let base = RgbaImage {
+            width: 4,
+            height: 1,
+            pixels: vec![
+                10, 20, 30, 255, 40, 50, 60, 255, 70, 80, 90, 255, 0, 0, 0, 0,
+            ],
+        };
+        assert_eq!(changed_fraction(&base, &base.clone()), 0.0);
+        // One pixel below the tolerance (a re-encode/jitter difference) does not
+        // count as a change; one pixel above it does.
+        let mut jitter = base.clone();
+        jitter.pixels[0] = 12;
+        assert_eq!(changed_fraction(&base, &jitter), 0.0);
+        let mut shifted = base.clone();
+        shifted.pixels[0] = 40;
+        assert!((changed_fraction(&base, &shifted) - 0.25).abs() < 1e-9);
+        // A different size is a full difference, never a silent pass.
+        let resized = RgbaImage {
+            width: 2,
+            height: 2,
+            pixels: base.pixels.clone(),
+        };
+        assert_eq!(changed_fraction(&base, &resized), 1.0);
+    }
+
+    #[test]
+    fn the_capture_snapshots_only_a_settled_page_and_a_stall_refuses() {
+        // Source-level ordering contract (the GTK/WebKit half needs a live
+        // window): a snapshot for the report must come from the settled path,
+        // that path must force a paint before it trusts the image, and a page
+        // that never settles must end in the stable `fullCapture.snapshot_stalled`
+        // refusal instead of a stale composite.
+        let source = include_str!("capture.rs");
+        let gate = source
+            .find("fn snapshot_settled_ui(")
+            .expect("the settled-snapshot gate is missing");
+        let gate_body = &source[gate..];
+        for token in [
+            "wait_for_paint(&webview, PAINT_WAIT_MS)",
+            "window.present()",
+            "pump_main_loop(SETTLE_STEP_MS)",
+            "changed_fraction(&previous, &next)",
+            "fullCapture.snapshot_stalled",
+        ] {
+            assert!(
+                gate_body.contains(token),
+                "the settled-snapshot gate is missing {token}"
+            );
+        }
+        // Both public capture entry points must use the settled path (checked on
+        // the production half only, so this test's own text cannot match).
+        // Built from two pieces so this file has exactly one literal test
+        // marker: the i18n gate treats that marker as the start of the trailing
+        // test module and a second occurrence would refuse it.
+        let test_module_marker = ["#[cfg", "(test)]"].concat();
+        let production = &source[..source.find(&test_module_marker).expect("test module")];
+        assert_eq!(
+            production
+                .matches("let ui = snapshot_settled_ui()?;")
+                .count(),
+            2,
+            "both capture entry points must snapshot through the settled gate"
+        );
+        assert!(
+            !production.contains("snapshot_visible_rgba()?"),
+            "every reported image must come from the settled path"
+        );
     }
 }

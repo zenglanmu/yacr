@@ -16,12 +16,19 @@
 //!   GTK-owned parent commit. Logging the first child commit (present) and the
 //!   first parent commit after a (re)created child makes a lost `place_below`
 //!   replay or an inverted first-frame order visible as a number.
+//! - [`stacking_applied`] / [`stacking_wait_elapsed`] are the **presenter's**
+//!   gate: a freshly created sub-surface sits *above* its parent until the
+//!   parent commit consumes `place_below`, so a frame presented before that
+//!   commit composites the CAD layer over the WebView and hides every DOM
+//!   overlay inside the CAD rect. The presenter waits instead of presenting.
 //!
 //! **X11 is a native-below production path again:** the CAD surface is a
 //! managed undecorated top-level window stacked below the transparent owner
 //! frame (see `x11_surface.rs`), not a child sibling inside the GTK toplevel.
 
+use std::cell::Cell;
 use std::cell::RefCell;
+use std::time::Duration;
 use std::time::Instant;
 
 use gtk::prelude::*;
@@ -30,6 +37,15 @@ thread_local! {
     static LAST: RefCell<Option<String>> = const { RefCell::new(None) };
     /// The surface generation whose first parent commit has not been observed yet.
     static PENDING: RefCell<Option<PendingCommit>> = const { RefCell::new(None) };
+    /// `place_below` has actually been consumed by a GTK-owned parent commit for
+    /// the current child generation. Sticky until the next `child_created`.
+    static APPLIED: Cell<bool> = const { Cell::new(false) };
+    /// When the current generation's stacking request started waiting.
+    static PENDING_SINCE: Cell<Option<Instant>> = const { Cell::new(None) };
+    /// Rate limit for the "present deferred" diagnostic (one line per second).
+    static DEFERRAL_LOGGED: Cell<Option<Instant>> = const { Cell::new(None) };
+    /// The bounded wait for this generation already expired once.
+    static TIMEOUT_LOGGED: Cell<bool> = const { Cell::new(false) };
 }
 
 /// First-commit bookkeeping for one (re)created child surface.
@@ -54,6 +70,10 @@ fn report(message: String) {
 /// Called for every generation, so a parent replacement cannot silently lose the
 /// stacking replay.
 pub(super) fn child_created(generation: u64) {
+    APPLIED.with(|applied| applied.set(false));
+    PENDING_SINCE.with(|since| since.set(Some(Instant::now())));
+    DEFERRAL_LOGGED.with(|logged| logged.set(None));
+    TIMEOUT_LOGGED.with(|logged| logged.set(false));
     PENDING.with(|pending| {
         *pending.borrow_mut() = Some(PendingCommit {
             generation,
@@ -64,6 +84,68 @@ pub(super) fn child_created(generation: u64) {
     eprintln!(
         "[dom-on-top] child generation={generation} place_below=parent replayed=true \
          desync=true parent_commit=pending"
+    );
+}
+
+/// Whether `place_below` has been applied by a GTK-owned parent commit for the
+/// current child generation.
+///
+/// Wayland places a freshly created sub-surface **above** its parent until the
+/// request is consumed by the parent's next commit, so this is the gate the
+/// presenter must check before it attaches a buffer: presenting earlier would
+/// composite the CAD layer over the WebView (and hide every DOM overlay inside
+/// the CAD rect).
+pub(super) fn stacking_applied() -> bool {
+    APPLIED.with(|applied| applied.get())
+}
+
+/// How long the current generation has been waiting for that parent commit.
+pub(super) fn stacking_wait_elapsed() -> Option<Duration> {
+    PENDING_SINCE.with(|since| since.get().map(|start| start.elapsed()))
+}
+
+/// Report a deferred present while the stacking request is still pending.
+///
+/// Rate limited to one line per second so a per-tick wait cannot flood the log;
+/// the first deferral of a generation always prints.
+pub(super) fn note_stacking_deferral() {
+    let now = Instant::now();
+    let should_log = DEFERRAL_LOGGED.with(|logged| {
+        let previous = logged.get();
+        if previous.is_some_and(|previous| now.duration_since(previous) < Duration::from_secs(1)) {
+            return false;
+        }
+        logged.set(Some(now));
+        true
+    });
+    if !should_log {
+        return;
+    }
+    let elapsed_us = stacking_wait_elapsed()
+        .map(|elapsed| elapsed.as_micros())
+        .unwrap_or(0);
+    eprintln!(
+        "[dom-on-top] stacking-wait elapsed_us={elapsed_us} place_below=not-yet-applied \
+         present=deferred until_parent_commit=1"
+    );
+}
+
+/// Report that the bounded stacking wait expired and present resumes anyway.
+///
+/// Printed at most once per child generation: the wait is bounded only so a
+/// host whose frame clock never ticks for this window cannot hide the drawing
+/// forever, and every reader of the log must see that the ordering of that
+/// generation was **not** verified by a parent commit.
+pub(super) fn note_stacking_timeout() {
+    if TIMEOUT_LOGGED.with(|logged| logged.replace(true)) {
+        return;
+    }
+    eprintln!(
+        "[dom-on-top] stacking-wait expired elapsed_us={} place_below=unverified \
+         present=resumed composite=NOT_VERIFIED",
+        stacking_wait_elapsed()
+            .map(|elapsed| elapsed.as_micros())
+            .unwrap_or(0)
     );
 }
 
@@ -99,6 +181,8 @@ pub(super) fn note_parent_commit() {
     let Some(state) = PENDING.with(|pending| pending.borrow_mut().take()) else {
         return;
     };
+    APPLIED.with(|applied| applied.set(true));
+    PENDING_SINCE.with(|since| since.set(None));
     let now = Instant::now();
     eprintln!(
         "[dom-on-top] parent-commit generation={} since_child_us={} \
@@ -171,11 +255,34 @@ pub(super) fn establish(widget: &gtk::Widget, parent: &gtk::Widget) {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
     fn above(children: &[u64], web: u64, cad: u64) -> bool {
         matches!(
             (children.iter().position(|id| *id == web), children.iter().position(|id| *id == cad)),
             (Some(web), Some(cad)) if web > cad
         )
+    }
+
+    #[test]
+    fn the_stacking_gate_closes_on_a_child_generation_and_opens_on_the_parent_commit() {
+        child_created(3);
+        assert!(
+            !stacking_applied(),
+            "a fresh child must not present before place_below is applied"
+        );
+        assert!(stacking_wait_elapsed().is_some());
+        note_parent_commit();
+        assert!(stacking_applied());
+        assert!(stacking_wait_elapsed().is_none());
+        // A replacement generation re-applies `place_below`, so the gate closes
+        // again: a present in between would land on top of the DOM parent.
+        child_created(4);
+        assert!(!stacking_applied());
+        note_parent_commit();
+        // Repeated commits are no-ops and never close the gate again.
+        note_parent_commit();
+        assert!(stacking_applied());
     }
 
     #[test]
