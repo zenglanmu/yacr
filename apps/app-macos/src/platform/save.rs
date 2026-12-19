@@ -304,7 +304,7 @@ mod tests {
         assert!(!save_allowed_extensions(SavePurpose::SaveExport).contains(&"ymodel"));
         assert_eq!(
             save_allowed_extensions(SavePurpose::Plot),
-            &["svg", "pdf"][..]
+            &["svg", "pdf", "png"][..]
         );
         assert!(!save_allowed_extensions(SavePurpose::Plot).contains(&"ymodel"));
     }

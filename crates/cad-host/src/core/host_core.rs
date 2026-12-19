@@ -373,11 +373,25 @@ impl HostCore {
         plan: Option<Arc<cad_app::vendor::VendorRepresentationStore>>,
         spatial: Option<Arc<cad_app::vendor::VendorRepresentationStore>>,
     ) {
+        // Clearing both snapshots is an explicit state change even when the
+        // selected snapshot was already `None` (for example after a failed
+        // plugin pass that never installed one): the application and render
+        // copies must still be cleared. `sync_vendor_view_representation`
+        // compares `(selected, chosen)`, where `(None, None)` means "no
+        // change", so the clear has to be published here.
+        let clear = plan.is_none() && spatial.is_none();
         {
             let mut views = self.vendor_views.borrow_mut();
             views.plan = plan;
             views.spatial = spatial;
             views.selected = None;
+        }
+        if clear {
+            self.controller
+                .borrow_mut()
+                .application
+                .set_vendor_representations(None);
+            self.render.set_vendor_representations(None);
         }
         self.sync_vendor_view_representation();
     }

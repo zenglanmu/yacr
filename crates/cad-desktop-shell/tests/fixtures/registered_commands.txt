@@ -55,3 +55,4 @@ cad_textures
 cad_ymodel_resource_preview
 probe_input
 probe_status
+cad_page_setups

@@ -83,6 +83,14 @@ fn assert_golden(name: &str, value: &Value) {
         "probe_input_acks.json" => include_str!("fixtures/probe_input_acks.json"),
         other => panic!("unknown golden {other}"),
     };
+    if std::env::var_os("YACR_UPDATE_GOLDENS").is_some() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests")
+            .join("fixtures")
+            .join(name);
+        std::fs::write(&path, &actual).expect("update golden fixture");
+        return;
+    }
     let expected: Value = serde_json::from_str(expected).expect("golden parses");
     let expected = serde_json::to_string_pretty(&canonical(&expected)).expect("serialize") + "\n";
     assert_eq!(actual, expected, "wire golden mismatch: {name}");

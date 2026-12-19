@@ -5,6 +5,7 @@
   "adapter": null,
   "applicationDomain": null,
   "backend": null,
+  "bimFamilies": [],
   "blocks": [],
   "camera": null,
   "canFit": false,
@@ -18,9 +19,8 @@
   "documentLabel": null,
   "documentReady": false,
   "drawingBom": null,
-  "sceneLoad": null,
-  "sourceSurfaces": [],
-  "views": [],
+  "dynMode": 0,
+  "dynamicPrompt": false,
   "entityCount": null,
   "error": "cad present failed: boom; open failed",
   "frameCount": 0,
@@ -55,14 +55,26 @@
   "openProgress": null,
   "openSummary": null,
   "orthoEnabled": false,
+  "osnapMode": 0,
   "pendingPrompt": null,
   "performance": null,
+  "polar": {
+    "additionalAngles": [],
+    "autosnap": 63,
+    "distance": 0.0,
+    "incrementDegrees": 90.0,
+    "mode": 0,
+    "snapType": 0
+  },
   "popup": {
     "kind": "about",
     "label": "popup-1",
     "modal": true
   },
+  "qpLocation": 0,
+  "qpMode": -1,
   "references": [],
+  "sceneLoad": null,
   "selection": {
     "count": 0,
     "empty": true,
@@ -75,15 +87,11 @@
   "snapGridEnabled": false,
   "snapKind": null,
   "snapSpacing": 10.0,
+  "sourceSurfaces": [],
   "textScreen": false,
   "theme": "dark",
   "tool": null,
   "traySettings": true,
   "view": null,
-  "selectionCycling": {
-    "value": 0,
-    "enabled": false,
-    "candidates": 0,
-    "index": null
-  }
+  "views": []
 }
