@@ -4655,3 +4655,42 @@ baseline NOT RUN；其它载体运行时 NOT VERIFIED。OS 探针的面板开关
 边界：HATCH Pick Points 前端未接线、仍 Exact(1)、Gap/Associativity/预览/边界集未做；极轴仅 2D、OTRACK/F11 未实现、阈值 5° 为本构建
 声明值；图案库仅 ANSI 3 个真实图案；ATTDEF 未建模 Justification/Text style/Annotative/拾取点；Layer States 异机/其它载体未验证；
 官方 URL 生成物手工同步未重跑；Grips 仅调研。许可截图仅内部参照；逐像素 baseline NOT RUN；其它载体运行时 NOT VERIFIED。
+
+## 91. 第八十八轮（2026-12-19，安全点收尾）：HATCH 启动接入 HatchPick、Grips 模式/菜单模型、选择候选查询、DIMTEDIT 上下文；其余任务停止在安全点
+
+用户要求停止在安全点、等待并行 agent 收尾；本轮只合并已自洽可编译的成果，未启动新功能。
+
+- **已落地**：
+  - **HATCH 启动**（Rust+TS）：裸 `HATCH` 路由改为 `BeginDraw(HatchPick)`（官方拾取内部点），`HATCHPOINT` 保留；HatchPick 从 Exact(1) 放宽
+    `AtLeast(1)`（多点累加、Enter 应用、Esc 丢弃）；前端 `HATCH_CREATION_TOOL_KEYS`/`TOOL_PARAMETERS`/提示加入 `draw.hatchpick`，Hatch Creation
+    页签在真实捕获中出现；同一 10 个 hatch 参数共用；新增提示 3 键。
+  - **Grips P0 纯模型**（Rust）：`grips/mode.rs`（GripMode Stretch/Move/Rotate/Scale/Mirror 循环、Copy/Base point 状态）+
+    `grips/menu.rs`（仅有截图证据的多段线顶点/边中点/圆弧/填充菜单；Add/Remove Vertex/Convert to Arc 等 pending；LINE/TEXT/INSERT/
+    DIMENSION 不编造）。未接 host wire/marker/UI。
+  - **选择候选查询**（Rust）：新 `picking/pick_candidates.rs`（同 pickbox 多候选、按距离排序、`candidates[0]` 与单命中逐字段一致；
+    上限 16/truncated；旧 `PickReport` 不变）+ 8 测试。`SELECTIONCYCLING` sysvar/Ctrl+W/状态栏/DSETTINGS 未做（task 已释放待重新指派）。
+  - **DIMTEDIT 上下文**（TS）：Dim 上下文页签补 `DIMEDIT`/`DIMTEDIT`/`DIMOVERRIDE`/`DIMSPACE` 头与 caret 子菜单；仅 `DIMEDIT RESET`
+    为真实 live 行（其余选项 pending，因前端 `argument-command-predicates.ts` 尚未接纳 host 文法；该文件不在本轮写域）。
+- **停止/未做（安全点）**：
+  - GRIPSIZE 任务（task-96）无改动，已释放回 pending（发现真实持久化需改 viewer_config/render overlay，超出原写域；建议重新指派并扩范围）。
+  - 选择循环只落候选查询；grip 模式未接 host；HATCH 多点捕获前端提示已接，但 Gap/Assoc/预览/Remove boundaries/边界集未做。
+  - 本轮无新截图（避免在收尾时占用构建/证据）；上轮截图仍有效。
+- **子 agent 收尾**：8 个 lane 均完成或被释放；工作树只保留可编译成果，任务板无 in_progress 遗留（selection/grip-size 已释放 pending）。
+
+### 安全点验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `npm test` | **3167 passed / 0 failed** |
+| `cargo test -p cad-db --lib --locked -- --test-threads=1` | **566 passed** |
+| `cargo test -p cad-app --lib --locked -- --test-threads=1` | **4130 passed / 3 ignored** |
+| `cargo test -p cad-ui-core --lib --locked -- --test-threads=1` | **1160 passed / 1 ignored** |
+| `cargo test -p cad-host --lib --locked -- --test-threads=1` | **575 passed / 1 failed**（既有 `vendor_views`） |
+| `cargo check --workspace --all-targets --locked` / `cargo fmt --check` | 通过 |
+| `npm run build` / app-linux 构建 | exit 0 |
+| DOM 探针暗/浅 | 19/19、19/19 |
+| OS 探针暗/浅（幂等脚本） | 9/9、9/9 |
+| 静态门禁（i18n 7990 / file-size 5887 / naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / baseline / diff --check） | 全部通过；i18n `AutoCAD`/`2024` 命中 0 |
+
+边界：本轮为停止在安全点，未做像素级视觉验收/新截图；HatchPick 前端已接工具键但未做真实点击截图；Grips/选择循环为模型/候选查询，未接交互；
+Grip-size 未实现；其它载体运行时 NOT VERIFIED。

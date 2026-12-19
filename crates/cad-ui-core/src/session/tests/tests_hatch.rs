@@ -34,17 +34,19 @@ fn the_hatch_selector_is_admitted_once_and_disjoint_from_other_selector_families
 }
 
 #[test]
-fn the_hatch_selector_starts_the_zero_point_pre_selection_tool() {
+fn the_hatch_selector_starts_the_internal_point_pick_capture() {
     let session = fresh_session();
     session.command("HATCH").expect("HATCH is admitted");
     let tool = session
         .snapshot(None, None, 0)
         .tool
         .expect("HATCH is active");
-    assert_eq!(tool.key, "draw.hatch");
-    assert_eq!(tool.points, 0, "HATCH captures no points");
-    // No selection yet: the pre-selection boundary is missing, so the tool is
-    // honestly not ready and reports no fabricated point count.
+    // Bare HATCH is the official *Pick points* form: the capture is `HatchPick`,
+    // whose arity is `AtLeast(1)` (one internal point minimum, more accepted).
+    assert_eq!(tool.key, "draw.hatchpick");
+    assert_eq!(tool.points, 0, "no internal point captured yet");
+    // Nothing captured yet: the capture is honestly not ready and reports no
+    // fabricated point count.
     assert!(!tool.ready);
     assert_eq!(tool.params.hatch_pattern_type, Some(0.0));
     assert_eq!(
@@ -148,17 +150,20 @@ fn cad_tool_params_project_hatch_values_only_for_the_hatch_tool() {
 }
 
 #[test]
-fn a_hatch_capture_routes_clicks_as_additive_selection_not_capture_points() {
+fn the_hatch_capture_routes_clicks_as_capture_points_not_a_selection_sweep() {
+    // Bare HATCH starts the official *Pick points* capture: the boundary is
+    // discovered from the picked internal point(s), so a click is a capture point
+    // and never an additive selection of boundary objects.
     let hatch = fresh_session();
     hatch.command("HATCH").expect("HATCH is admitted");
     assert_eq!(
         hatch.click_intent(),
-        ClickIntent::SelectAdd,
-        "HATCH waits for boundary objects, so a click must select"
+        ClickIntent::CapturePoint,
+        "HATCH picks internal points, so a click must capture a point"
     );
     assert!(
         hatch.capturing(),
-        "the waiting capture still owns the cancel/tool phase"
+        "the point capture still owns the cancel/tool phase"
     );
 
     let line = fresh_session();
@@ -167,6 +172,18 @@ fn a_hatch_capture_routes_clicks_as_additive_selection_not_capture_points() {
         line.click_intent(),
         ClickIntent::CapturePoint,
         "a point capture still turns a click into a capture point"
+    );
+
+    // The additive-selection rule belongs to the zero-point pre-selection tools
+    // (ARRAYRECT captures no point and consumes the selection), not to HATCH.
+    let arrayrect = fresh_session();
+    arrayrect
+        .command("ARRAYRECT")
+        .expect("ARRAYRECT is admitted");
+    assert_eq!(
+        arrayrect.click_intent(),
+        ClickIntent::SelectAdd,
+        "ARRAYRECT waits for its objects, so a click must select"
     );
 
     let idle = fresh_session();
@@ -266,7 +283,7 @@ fn hatch_pick_capture_projects_the_shared_hatch_parameter_channel() {
     let projected = cad_tool(&ToolSnapshot::Drawing(preview), &state).expect("an active capture");
     assert_eq!(projected.key, "draw.hatchpick");
     assert_eq!(projected.points, 1);
-    assert!(projected.ready, "one point is the P0 complement");
+    assert!(projected.ready, "one point is the AtLeast(1) minimum");
     assert_eq!(projected.params.hatch_pattern_type, Some(0.0));
     assert_eq!(projected.params.hatch_pattern, Some(1.0));
     assert_eq!(projected.params.hatch_spacing, Some(1.0));

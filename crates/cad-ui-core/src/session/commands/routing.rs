@@ -209,9 +209,11 @@ pub(crate) fn interaction_request_for(
         CommandId::FilletLines => Some(InteractionRequest::BeginDraw(DrawToolKind::Fillet)),
         CommandId::ArrayRectangular => Some(InteractionRequest::BeginDraw(DrawToolKind::ArrayRect)),
         CommandId::ArrayPolar => Some(InteractionRequest::BeginDraw(DrawToolKind::ArrayPolar)),
-        // HATCH has the pre-selection shape: its boundary is the current
-        // selection, so the selector only starts the tool (no payload).
-        CommandId::Hatch => Some(InteractionRequest::BeginDraw(DrawToolKind::Hatch)),
+        // Bare HATCH starts the *Pick points* capture: the user picks internal
+        // points (one or more) and Enter applies the fill. It is **not** the
+        // pre-selection form any more, so the selector opens `HatchPick`; the
+        // zero-point `Hatch` kind stays reachable for a direct `BeginDraw`.
+        CommandId::Hatch => Some(InteractionRequest::BeginDraw(DrawToolKind::HatchPick)),
         // HATCHPOINT captures one internal point; the command discovers the
         // boundary from it (the selection is not its input).
         CommandId::HatchPoint => Some(InteractionRequest::BeginDraw(DrawToolKind::HatchPoint)),

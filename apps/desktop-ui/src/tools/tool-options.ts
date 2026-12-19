@@ -29,6 +29,9 @@ export const TOOL_OPTIONS_PANEL_MIN_ROWS = 3;
 /** The HATCH family, whose panel copy is fill-specific. */
 export const HATCH_OPTION_TOOL_KEYS: readonly string[] = Object.freeze([
   'draw.hatch',
+  // Bare HATCH's official *Pick points* capture: the same fill family, so the
+  // panel shows the fill-specific copy for it too.
+  'draw.hatchpick',
   'draw.hatchpoint',
 ]);
 

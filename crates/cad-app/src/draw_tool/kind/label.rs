@@ -182,6 +182,11 @@ impl DrawToolKind {
             Self::Walk | Self::LookAround => PointArity::Exact(1),
             Self::Spline => PointArity::AtLeast(4),
             Self::Wipeout => PointArity::AtLeast(3),
+            // HATCHPICK is the bare HATCH command's *Pick points* capture: one
+            // internal point is the minimum and every further point adds its own
+            // boundary region to the same fill, finished with Enter (Esc cancels).
+            // The payload (`DrawIntent::HatchPoints`) already carries N seeds.
+            Self::HatchPick => PointArity::AtLeast(1),
             // DIMBASELINE/DIMCONTINUE: the base **pick** consumes the first
             // capture step (it is stored as a point too), so the minimum is the
             // pick plus **one measured point** — a base pick alone must never be
@@ -235,9 +240,6 @@ impl DrawToolKind {
             // discovered from.
             | Self::HatchPoint
             | Self::Boundary
-            // HATCHPICK captures the one internal point the HATCH pick-points form
-            // discovers its boundary from (P0: single point, Enter applies).
-            | Self::HatchPick
             // CHAMFEREDGE/PRESSPULL capture the one pixel pick hit point (the
             // kernel's edge/face selector seed).
             | Self::ChamferEdge

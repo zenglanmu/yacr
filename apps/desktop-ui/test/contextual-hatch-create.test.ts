@@ -25,7 +25,8 @@ import { COMMAND_CATALOG } from '../src/commands/catalog.ts';
 import { ARGUMENT_COMMANDS, DOCUMENT_SCOPED_COMMANDS, SELECTION_REQUIREMENTS } from '../src/commands/gating.ts';
 import { TOOL_PARAMETERS } from '../src/tools/tool-parameter-owners.ts';
 import { TOOL_PARAMETER_SPECS } from '../src/tools/tool-parameter-specs.ts';
-import { HATCH_OPTION_TOOL_KEYS } from '../src/tools/tool-options.ts';
+import { HATCH_OPTION_TOOL_KEYS, toolOptionsActive } from '../src/tools/tool-options.ts';
+import { TOOL_READY_PROMPTS, TOOL_STEP_PROMPTS, toolStepPromptKey } from '../src/cad/cad.ts';
 
 const zh = await readCatalog('zh-CN');
 const en = await readCatalog('en');
@@ -135,18 +136,52 @@ test('every live creation command is a name the router advertises', () => {
 });
 
 test('the tab opens only for the host hatch tool keys it names', () => {
-  assert.deepEqual([...HATCH_CREATION_TOOL_KEYS], ['draw.hatch', 'draw.hatchpoint']);
+  // `draw.hatchpick` is what bare HATCH starts (the official pick-points capture),
+  // so it is the key the tab usually opens on; `draw.hatch` stays for a direct
+  // zero-point capture and `draw.hatchpoint` for the one-shot selector.
+  assert.deepEqual([...HATCH_CREATION_TOOL_KEYS], ['draw.hatch', 'draw.hatchpick', 'draw.hatchpoint']);
   // One tool-key list for the tab and the tool-options strip it projects.
   assert.deepEqual([...HATCH_CREATION_TOOL_KEYS], [...HATCH_OPTION_TOOL_KEYS]);
   assert.equal(hatchCreationActive({ key: 'draw.hatch' }), true);
+  assert.equal(hatchCreationActive({ key: 'draw.hatchpick' }), true);
   assert.equal(hatchCreationActive({ key: 'draw.hatchpoint' }), true);
   assert.equal(hatchCreationActive({ key: 'draw.line' }), false);
   assert.equal(hatchCreationActive({ key: '' }), false);
   assert.equal(hatchCreationActive(null), false);
   assert.equal(hatchCreationActive(undefined), false);
   assert.equal(contextualHatchCreationTab({ key: 'draw.hatch' }), HATCH_CREATION_TAB);
+  assert.equal(contextualHatchCreationTab({ key: 'draw.hatchpick' }), HATCH_CREATION_TAB);
   assert.equal(contextualHatchCreationTab({ key: 'draw.line' }), null);
   assert.equal(contextualHatchCreationTab(null), null);
+});
+
+test('the pick-points capture owns HATCH\'s ten rows under the HATCH command', () => {
+  // Bare HATCH starts this capture, so it must project the same fill parameters —
+  // one parameter set, three entry points.
+  assert.deepEqual(TOOL_PARAMETERS['draw.hatchpick'], {
+    command: 'HATCH',
+    keys: TOOL_PARAMETERS['draw.hatch'].keys,
+  });
+  assert.equal(toolOptionsActive({ key: 'draw.hatchpick' }), true);
+  // HATCH's prompt tables describe the pick-points capture: one internal-point
+  // step, then the ready copy that names Enter/Esc and further picks.
+  assert.deepEqual(TOOL_STEP_PROMPTS['draw.hatchpick'], ['tool.prompt.hatchpick.pick_internal']);
+  assert.equal(TOOL_READY_PROMPTS['draw.hatchpick'], 'tool.prompt.hatchpick.ready');
+  assert.equal(toolStepPromptKey({ key: 'draw.hatchpick', points: 0, ready: false }),
+    'tool.prompt.hatchpick.pick_internal');
+  assert.equal(toolStepPromptKey({ key: 'draw.hatchpick', points: 1, ready: true }),
+    'tool.prompt.hatchpick.ready');
+  assert.equal(toolStepPromptKey({ key: 'draw.hatchpick', points: 3, ready: true }),
+    'tool.prompt.hatchpick.ready');
+  for (const key of ['tool.prompt.hatchpick.pick_internal', 'tool.prompt.hatchpick.ready']) {
+    assert.equal(typeof zh[key], 'string', `zh-CN ${key}`);
+    assert.equal(typeof en[key], 'string', `en ${key}`);
+  }
+  assert.match(zh['tool.prompt.hatchpick.pick_internal'], /拾取/);
+  assert.match(zh['tool.prompt.hatchpick.ready'], /回车/);
+  assert.match(zh['tool.prompt.hatchpick.ready'], /Esc/);
+  assert.match(en['tool.prompt.hatchpick.ready'], /Enter/);
+  assert.match(en['tool.prompt.hatchpick.ready'], /Esc/);
 });
 
 test('the property rows name real hatch tool parameters, never invented ones', () => {

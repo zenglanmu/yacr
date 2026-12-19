@@ -1,9 +1,9 @@
-//! HATCH *Pick points* creation contract tests (P0 of the multi-step capture).
+//! HATCH *Pick points* creation contract tests.
 //!
 //! Pins three things:
 //!
-//! * the `HatchPick` capture is one internal point on the **same**
-//!   `CommandId::Hatch` (no selection, Enter applies);
+//! * the `HatchPick` capture is **one or more** internal points (`AtLeast(1)`)
+//!   on the **same** `CommandId::Hatch` (no selection, Enter applies);
 //! * `create_hatch_from_points` reuses the HATCHPOINT discovery pipeline, so a
 //!   one-seed payload produces a **field-for-field identical** hatch;
 //! * the multi-seed payload already merges loop sets into one hatch, and every
@@ -181,15 +181,20 @@ pub(crate) fn picking_the_same_region_twice_is_one_boundary_not_a_duplicate() {
 }
 
 // ---------------------------------------------------------------------------
-// Capture shape: one internal point, no selection, Enter applies
+// Capture shape: one internal point is the minimum, more accumulate, Enter
+// applies; no selection is involved
 // ---------------------------------------------------------------------------
 #[test]
-pub(crate) fn hatchpick_is_the_hatch_command_with_one_internal_point() {
+pub(crate) fn hatchpick_is_the_hatch_command_with_one_or_more_internal_points() {
     let mut tool = DrawTool::new(DrawToolKind::HatchPick, 0);
     assert_eq!(tool.kind().key(), "hatchpick");
     assert_eq!(tool.kind().label(), "HATCHPICK");
     assert_eq!(tool.kind().command(), CommandId::Hatch);
-    assert_eq!(tool.kind().arity(), PointArity::Exact(1));
+    assert_eq!(
+        tool.kind().arity(),
+        PointArity::AtLeast(1),
+        "the pick-points form is open-ended with a one-point minimum"
+    );
     assert!(!tool.kind().requires_selection());
     assert_eq!(tool.kind().picked_step_count(), 0);
     assert_eq!(tool.remaining(), Some(1));
@@ -198,15 +203,30 @@ pub(crate) fn hatchpick_is_the_hatch_command_with_one_internal_point() {
     tool.push_point(p3(2.0, 3.0, 0.0)).unwrap();
     assert!(tool.is_ready(), "one point, no selection requirement");
     assert_eq!(
+        tool.remaining(),
+        None,
+        "an open-ended capture reports no fixed complement"
+    );
+    assert_eq!(
         tool.intent().unwrap(),
         DrawIntent::HatchPoints {
             seeds: vec![p3(2.0, 3.0, 0.0)]
         }
     );
-    assert!(matches!(
-        tool.push_point(p3(9.0, 9.0, 0.0)),
-        Err(CadError::InvalidInput(_))
-    ));
+
+    // A second point is accepted and accumulates in pick order: the payload
+    // already carries N seeds, and the command merges their loop sets.
+    tool.push_point(p3(9.0, 9.0, 0.0)).unwrap();
+    assert_eq!(
+        tool.intent().unwrap(),
+        DrawIntent::HatchPoints {
+            seeds: vec![p3(2.0, 3.0, 0.0), p3(9.0, 9.0, 0.0)]
+        }
+    );
+
+    // Esc (a dropped capture) is the host's cancel path; the tool itself has no
+    // state to undo, so the contract here is only the captured run.
+    assert_eq!(tool.points().len(), 2);
 }
 
 #[test]

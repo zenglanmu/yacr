@@ -51,6 +51,7 @@ thread_local! {
 pub(crate) use vendor::vendor_backed_entity;
 
 mod build;
+mod pick_candidates;
 mod pick_profile_enabled;
 mod pick_ray_with_index_filtered;
 #[cfg(test)]
@@ -61,6 +62,10 @@ pub(crate) use build::{
 pub use build::{
     pick_ray, pick_ray_exhaustive, pick_ray_with_index, pick_ray_with_vendor,
     pick_ray_with_visibility,
+};
+pub use pick_candidates::{
+    pick_candidates_along_ray, pick_candidates_at_screen, PickCandidates,
+    MAX_SELECTION_CYCLE_CANDIDATES,
 };
 #[cfg(target_os = "linux")]
 pub(crate) use pick_profile_enabled::process_rss_kb;

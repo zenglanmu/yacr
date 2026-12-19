@@ -15,7 +15,8 @@ export type ToolParameterMap = Readonly<Record<string, ToolParameterOwner>>;
  *
  * Five kinds are reachable today, and each is reachable because the host really
  * projects the value while that tool runs: `draw.polygon` (its side count),
- * `draw.hatch` (its ten fill parameters; HATCH captures no points),
+ * `draw.hatch` (its ten fill parameters; the zero-point pre-selection form),
+ * `draw.hatchpick` (the same ten rows for bare HATCH's *Pick points* capture),
  * `draw.text` / `draw.mtext` (the one shared text height and the one shared
  * creation rotation, plus the MTEXT-only attachment), and the two zero-pick curve
  * edits `draw.divide` / `draw.lengthen` (2026-11-01: the segment count, and the
@@ -86,6 +87,28 @@ export const TOOL_PARAMETERS: ToolParameterMap = Object.freeze({
   // second set of values the two entry points could drift apart on.
   'draw.hatchpoint': {
     command: 'HATCHPOINT',
+    keys: [
+      'hatchPatternType',
+      'hatchPattern',
+      'hatchGradientKind',
+      'hatchGradientAngle',
+      'hatchGradientColorA',
+      'hatchGradientColorB',
+      'hatchSpacing',
+      'hatchAngle',
+      'hatchDouble',
+      'hatchStyle',
+    ],
+  },
+  // Bare HATCH now starts the official *Pick points* capture (`draw.hatchpick`),
+  // which is the same HATCH command with a different capture shape: one or more
+  // internal points instead of a pre-selection. It therefore owns HATCH's ten
+  // keys under HATCH's own command, so the strip and the Hatch Creation tab keep
+  // showing one fill parameter set for every entry point. The list is spelled out
+  // rather than shared so a future change to one entry point cannot silently
+  // change the other.
+  'draw.hatchpick': {
+    command: 'HATCH',
     keys: [
       'hatchPatternType',
       'hatchPattern',

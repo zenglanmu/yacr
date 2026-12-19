@@ -710,9 +710,9 @@ pub enum DrawToolKind {
     /// The fill parameters (pattern type/index, spacing, angle, double, style and
     /// the gradient channel) are the **same** session typed channel HATCH reads.
     HatchPoint,
-    /// HATCH **Pick points** mode: capture the internal point(s), then Enter
-    /// applies one fill through the HATCHPOINT discovery pipeline. Contract:
-    /// [`crate::command_id::hatch`].
+    /// HATCH **Pick points** mode (what bare `HATCH` starts): at least one
+    /// internal point, more accepted, then Enter applies one fill through the
+    /// HATCHPOINT pipeline. Arity is `AtLeast(1)`; Esc cancels.
     HatchPick,
     /// BOUNDARY: pick **one internal point** and create one closed polyline per
     /// discovered boundary loop (project-specific selector, like

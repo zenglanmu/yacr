@@ -272,6 +272,15 @@ export const TOOL_STEP_PROMPTS: Readonly<Record<string, readonly string[]>> = Ob
   'draw.hatchpoint': [
     'tool.prompt.hatchpoint.pick_internal',
   ],
+  // HATCHPICK is what the bare HATCH selector starts: the official *Pick points*
+  // form captures **one or more** internal points (`AtLeast(1)`) and Enter applies
+  // the fill. Only the first pick is a positional step — after it the capture is
+  // already confirmable and every further pick stays accepted, so the chip shows
+  // the tool's ready copy (which names Enter, Esc and the option to keep picking)
+  // instead of inventing a step list long enough to cover an open-ended run.
+  'draw.hatchpick': [
+    'tool.prompt.hatchpick.pick_internal',
+  ],
   // BOUNDARY shares HATCHPOINT's one-internal-point shape but its own copy: the
   // result is one closed polyline per discovered loop, never a hatch. Only the
   // point belongs here (the discovery happens at commit).

@@ -37,7 +37,12 @@ export const HATCH_CREATION_TAB_ID = 'contextual-hatch-create';
 
 /** The host tool keys whose capture opens the tab (`cad_status.tool.key`). */
 export const HATCH_CREATION_TOOL_KEYS: readonly string[] = Object.freeze([
+  // The zero-point pre-selection form, kept for a direct `BeginDraw(Hatch)`.
   'draw.hatch',
+  // Bare HATCH's capture: pick internal point(s), Enter applies. This is the key
+  // `cad_status.tool.key` really carries right after the HATCH selector, so it is
+  // the one that opens the tab in the ordinary flow.
+  'draw.hatchpick',
   'draw.hatchpoint',
 ]);
 

@@ -60,7 +60,8 @@ fn required_points_and_selection_are_explicit_per_kind() {
             // HATCHPOINT/BOUNDARY capture their one internal point.
             | DrawToolKind::HatchPoint
             | DrawToolKind::Boundary
-            // HATCHPICK captures the HATCH command's one internal point (P0).
+            // HATCHPICK captures the HATCH command's internal point(s); one is
+            // the minimum, so the fixed count below stays 1.
             | DrawToolKind::HatchPick
             // INSERT captures its one insertion point; the block name is the
             // terminal typed text. BLOCK captures its one base point; its name is
@@ -110,6 +111,10 @@ fn required_points_and_selection_are_explicit_per_kind() {
     assert_eq!(DrawToolKind::DimBaseline.arity(), PointArity::AtLeast(2));
     assert_eq!(DrawToolKind::DimContinue.arity(), PointArity::AtLeast(2));
     assert_eq!(DrawToolKind::Wipeout.arity(), PointArity::AtLeast(3));
+    // HATCHPICK (the bare HATCH *Pick points* capture) accepts one or more
+    // internal points, so it is the open-ended family's smallest minimum.
+    assert_eq!(DrawToolKind::HatchPick.arity(), PointArity::AtLeast(1));
+    assert_eq!(DrawToolKind::HatchPick.required_points(), 1);
     assert_eq!(DrawToolKind::Point.arity(), PointArity::Exact(1));
     for kind in DrawToolKind::ALL {
         if kind.arity().is_open_ended() {

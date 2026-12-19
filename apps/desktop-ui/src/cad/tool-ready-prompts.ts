@@ -110,6 +110,12 @@ export const TOOL_READY_PROMPTS: Readonly<Record<string, string>> = Object.freez
   // — point captured, Enter hatches — and is not positional, so it lives here
   // rather than in the step list.
   'draw.hatchpoint': 'tool.prompt.hatchpoint.ready',
+  // HATCHPICK's minimum is one internal point and the capture stays open after
+  // it, so "ready" means "Enter applies, and more points are still accepted".
+  // Neither the shared dimension copy nor anything claiming a boundary is
+  // honest: the host has not searched for one yet. The offline copy (the capture
+  // minimum not met) is the step table's pick sentence.
+  'draw.hatchpick': 'tool.prompt.hatchpick.ready',
   // BOUNDARY's complement is its single internal point: the capture is complete,
   // but no boundary has been searched for yet, so the copy must not claim one was
   // found.

@@ -7,6 +7,7 @@ use cad_db::{BlockDefinition, DbEntity, DbObject, DrawingDatabaseBuilder, Layer}
 mod differential;
 mod vendor_pick;
 
+mod candidates;
 mod p;
 mod two_face_mesh;
 pub(crate) use p::{

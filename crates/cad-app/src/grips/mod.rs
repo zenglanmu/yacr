@@ -29,6 +29,14 @@
 //! `grip.*` refusal text in `reasons`; and the reason codes plus hit-testing and
 //! the command-level `grip.target_missing` in `reason_unsupported_kind`.
 //!
+//! Two further pure surfaces sit beside the drag model and are **not** wired to
+//! any host yet: `mode` is the five-mode session state (the documented
+//! `Stretch → Move → Rotate → Scale → Mirror` cycle, with `Copy` and the base
+//! point as options rather than modes), and `menu` is the evidence-gated table of
+//! object-specific grip menu rows. Neither opens a transaction, reads a drawing
+//! or invents a host event; see their module documentation for the exact
+//! boundaries.
+//!
 //! Grip **display** is not part of this model: which handles a selection may
 //! show at all (the `GRIPOBJLIMIT` object limit and the locked-layer rule) is
 //! the pure decision surface in `limit`, so the marker list and the arming path
@@ -42,6 +50,8 @@ mod dimension;
 mod drag;
 mod handles;
 mod limit;
+mod menu;
+mod mode;
 mod reasons;
 pub use drag::apply_grip;
 pub use handles::grips_for_entity;
@@ -49,6 +59,13 @@ pub use limit::{
     grip_obj_limit_is_valid, grip_suppression, selection_exceeds_grip_limit, GripSuppression,
     GRIP_OBJ_LIMIT_DEFAULT, GRIP_OBJ_LIMIT_MAX, REASON_GRIP_LOCKED_LAYER, REASON_GRIP_OBJ_LIMIT,
 };
+pub use menu::{
+    grip_menu, menu_context, menu_items, GripMenuAction, GripMenuContext, GripMenuItem,
+    EVIDENCE_CONTEXTS, MENU_ADD_VERTEX, MENU_CONVERT_TO_ARC, MENU_HATCH_ANGLE, MENU_HATCH_SCALE,
+    MENU_LENGTHEN, MENU_ORIGIN_POINT, MENU_REMOVE_VERTEX, MENU_STRETCH, MENU_STRETCH_VERTEX,
+    PENDING_ADD_VERTEX, PENDING_CONVERT_TO_ARC, PENDING_REMOVE_VERTEX,
+};
+pub use mode::{GripBasePoint, GripMode, GripModeState, GRIP_MODE_ORDER};
 pub(crate) use reasons::finite_target;
 
 mod reason_unsupported_kind;

@@ -210,8 +210,9 @@ impl DrawToolKind {
         // ARC2POINT is appended for index stability (the shell mirrors `ALL` by
         // index); it is a real three-point capture started by its selector.
         DrawToolKind::Arc2Point,
-        // HATCHPICK is the HATCH command's pick-points capture (one internal
-        // point in P0); appended last so every pre-existing index stays stable.
+        // HATCHPICK is the HATCH command's pick-points capture (at least one
+        // internal point, more accepted); appended last so every pre-existing
+        // index stays stable.
         DrawToolKind::HatchPick,
     ];
 

@@ -445,8 +445,13 @@ test('the pre-selection chip asks for the boundary, then reports it ready from t
 test('the ten fill rows live in the contextual tool-options panel, not the status strip', async () => {
   // Both entry points share the one panel: HATCH and HATCHPOINT read the same
   // ten host parameters, so one owner table keeps them from drifting apart.
-  assert.deepEqual([...HATCH_OPTION_TOOL_KEYS], ['draw.hatch', 'draw.hatchpoint']);
+  assert.deepEqual(
+    [...HATCH_OPTION_TOOL_KEYS],
+    ['draw.hatch', 'draw.hatchpick', 'draw.hatchpoint'],
+  );
   assert.equal(hatchOptionsActive({ key: 'draw.hatch' }), true);
+  // Bare HATCH starts the pick-points capture, which shows the same fill rows.
+  assert.equal(hatchOptionsActive({ key: 'draw.hatchpick' }), true);
   assert.equal(hatchOptionsActive({ key: 'draw.hatchpoint' }), true);
   assert.equal(hatchOptionsActive({ key: 'draw.line' }), false);
   assert.equal(hatchOptionsActive(null), false);
@@ -456,7 +461,7 @@ test('the ten fill rows live in the contextual tool-options panel, not the statu
   // the ten-row case; ARRAYRECT has four and MOVE/DIVIDE/MTEXT/WELDSYMBOL/
   // ARRAYPOLAR have three). Two-row tools stay in the status strip.
   assert.equal(TOOL_OPTIONS_PANEL_MIN_ROWS, 3);
-  for (const key of ['draw.hatch', 'draw.hatchpoint', 'draw.arrayrect', 'draw.arraypolar', 'draw.move', 'draw.divide', 'draw.mtext']) {
+  for (const key of ['draw.hatch', 'draw.hatchpick', 'draw.hatchpoint', 'draw.arrayrect', 'draw.arraypolar', 'draw.move', 'draw.divide', 'draw.mtext']) {
     assert.equal(toolOptionsActive({ key }), true, key);
   }
   for (const key of ['draw.line', 'draw.circle', 'draw.rectang', 'draw.text']) {
