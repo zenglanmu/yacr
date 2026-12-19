@@ -68,6 +68,11 @@ export const VIEW_FILE_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.
   { id: 'WHOHAS', labelKey: 'draw.kind.whohas', icon: 'info', group: 'view' },
   { id: 'ACADINFO', labelKey: 'draw.kind.acadinfo', icon: 'info', group: 'view' },
   { id: 'PTYPE', labelKey: 'draw.kind.ptype', icon: 'point', group: 'properties' },
+  // The reference spelling of the same Point Style dialog (`DDPTYPE` in the
+  // Format menu; AutoCAD's command page for it was unavailable, the menu row is
+  // the evidence). It opens the dialog the chrome already owns; the typed value
+  // form stays `PTYPE <code> [<size>]`, which is where the write happens.
+  { id: 'DDPTYPE', labelKey: 'draw.kind.ddptype', icon: 'point', group: 'properties' },
   { id: 'SCALELISTEDIT', labelKey: 'draw.kind.scalelistedit', icon: 'scale', group: 'properties' },
   { id: 'HYPERLINKOPTIONS', labelKey: 'draw.kind.hyperlinkoptions', icon: 'alert', group: 'view' },
   { id: 'INPUTSEARCHOPTIONS', labelKey: 'draw.kind.inputsearchoptions', icon: 'search', group: 'view' },

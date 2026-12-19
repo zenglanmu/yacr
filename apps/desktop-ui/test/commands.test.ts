@@ -73,21 +73,23 @@ test('admission is the loaded host catalog: empty before load, capability gates 
 
 test('the grid-snap affordance is a real admitted toggle next to GRID and ORTHO', async () => {
   const { readModule } = await import('./helpers.ts');
-  // The View tab's display panel keeps GRID/SNAP/ORTHO on screen, with the IBL
-  // lighting toggle beside them. All four are real router commands now: GRID is
-  // the display grid (F7), SNAP is grid snap (F9, with the typed `SNAPUNIT`
-  // spacing), ORTHO is the orthographic constraint (F8) and IBL switches the
-  // renderer's image-based lighting.
+  // The View tab's display panel keeps GRID/SNAP/ORTHO on screen (the reference
+  // panel's three drafting switches; IBL sits in View > Visualize beside them).
+  // All of them are real router commands: GRID is the display grid (F7), SNAP is
+  // grid snap (F9, with the typed `SNAPUNIT` spacing), ORTHO is the
+  // orthographic constraint (F8) and IBL switches the renderer's image-based
+  // lighting. ATTDISP is deliberately not here — the reference's View > Display
+  // panel has no attribute-visibility tile (the command stays wired).
   const view = RIBBON_TABS.find(tab => tab.id === 'view');
   const display = view.panels.find(panel => panel.id === 'display');
   assert.ok(display, 'the View tab must keep its display panel');
-  assert.deepEqual(display.items.map(item => item.id), ['GRID', 'SNAP', 'ORTHO', 'ATTDISP']);
+  assert.deepEqual(display.items.map(item => item.id), ['GRID', 'SNAP', 'ORTHO']);
   const visualize = view.panels.find(panel => panel.id === 'view3d');
   assert.ok(visualize.items.some(item => item.id === 'IBL'), 'IBL stays in View > Visualize');
   const snap = display.items.find(item => item.id === 'SNAP');
   assert.equal(snap.command, 'SNAP');
   assert.equal(snap.labelKey, 'status.toggle.snap');
-  // Router admission is the enable mechanism: all four drafting switches are
+  // Router admission is the enable mechanism: all three drafting switches are
   // admitted, and SNAP is a different selector from OSNAP/GRID/ORTHO.
   assert.equal(admitCommandText('SNAP', { status: loaded }).kind, 'admitted');
   assert.equal(admitCommandText('GRID', { status: loaded }).kind, 'admitted');
@@ -178,7 +180,7 @@ test('the command catalog lists exactly the router-refused dead affordances, and
   // read-only Font Manager and owns its report (`cad_fonts`), never a router line.
   assert.equal(isLocalChromeCommand('resources'), true, 'the selector is case-insensitive');
   assert.equal(isLocalChromeCommand('fonts'), true, 'the selector is case-insensitive');
-  assert.deepEqual([...LOCAL_CHROME_COMMANDS].sort(), ['-TOOLBAR', 'ABOUT', 'CLASSICGROUP', 'CLASSICIMAGE', 'CLASSICINSERT', 'CLASSICLAYER', 'CLASSICXREF', 'CLEANSCREENOFF', 'CLEANSCREENON', 'COMMANDLINE', 'COMMANDLINEHIDE', 'DOMAIN', 'DSETTINGS', 'DYNMODE', 'DYNPROMPT', 'FILETAB', 'FILETABCLOSE', 'FONTS', 'HIDEPALETTES', 'LAYER', 'LAYERCLOSE', 'OPTIONS', 'PARAMETERS', 'PARAMETERSCLOSE', 'PERFANALYZER', 'PERFANALYZERCLOSE', 'PMTOGGLE', 'PROPERTIES', 'PROPERTIESCLOSE', 'QCCLOSE', 'QUICKCALC', 'QUICKPROPERTIES', 'QVDRAWING', 'QVDRAWINGCLOSE', 'QVLAYOUT', 'QVLAYOUTCLOSE', 'RESOURCES', 'RIBBON', 'RIBBONCLOSE', 'SHOWPALETTES', 'SQL', 'TOOLBAR', 'TOOLPALETTES', 'TOOLPALETTESCLOSE', 'TPNAVIGATE', 'UPDATETHUMBSNOW', 'WORKSPACE', 'WSSAVE', 'WSSETTINGS']);
+  assert.deepEqual([...LOCAL_CHROME_COMMANDS].sort(), ['-TOOLBAR', 'ABOUT', 'CLASSICGROUP', 'CLASSICIMAGE', 'CLASSICINSERT', 'CLASSICLAYER', 'CLASSICXREF', 'CLEANSCREENOFF', 'CLEANSCREENON', 'COMMANDLINE', 'COMMANDLINEHIDE', 'DDPTYPE', 'DOMAIN', 'DSETTINGS', 'DYNMODE', 'DYNPROMPT', 'FILETAB', 'FILETABCLOSE', 'FONTS', 'HIDEPALETTES', 'LAYER', 'LAYERCLOSE', 'OPTIONS', 'PARAMETERS', 'PARAMETERSCLOSE', 'PERFANALYZER', 'PERFANALYZERCLOSE', 'PMTOGGLE', 'PROPERTIES', 'PROPERTIESCLOSE', 'QCCLOSE', 'QUICKCALC', 'QUICKPROPERTIES', 'QVDRAWING', 'QVDRAWINGCLOSE', 'QVLAYOUT', 'QVLAYOUTCLOSE', 'RESOURCES', 'RIBBON', 'RIBBONCLOSE', 'SHOWPALETTES', 'SQL', 'TOOLBAR', 'TOOLPALETTES', 'TOOLPALETTESCLOSE', 'TPNAVIGATE', 'UPDATETHUMBSNOW', 'WORKSPACE', 'WSSAVE', 'WSSETTINGS']);
   // `PLINE` is now a real (draw) selector, so it is neither reserved nor dead:
   // `ANGLE` (not an AutoCAD command) stays absent from the catalog and refused.
   assert.equal(ROUTER_REFUSED_AFFORDANCES.includes('ANGLE'), false, 'ANGLE');

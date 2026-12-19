@@ -1,4 +1,4 @@
-// Modify Dimension Style: official 2024 seven-tab form. Each tab follows the
+// Modify Dimension Style: official seven-tab form. Each tab follows the
 // official group order; stored host fields stay editable, unmodeled official
 // fields render disabled with `data-pending="true"` and a visible note.
 import React, { useRef, useState } from 'react';
@@ -45,6 +45,9 @@ export interface DimensionStyleModifyProps {
   readonly draft: DimStyleDraft;
   readonly plan: DimStyleModifyPlan;
   readonly textStyleOptions: readonly string[];
+  readonly linetypeOptions: readonly string[];
+  readonly lineweightOptions: readonly string[];
+  readonly blockOptions: readonly string[];
   readonly disabled: boolean;
   readonly busy: boolean;
   readonly canReset: boolean;
@@ -80,6 +83,9 @@ export function DimensionStyleModify({
   draft,
   plan,
   textStyleOptions,
+  linetypeOptions,
+  lineweightOptions,
+  blockOptions,
   disabled,
   busy,
   canReset,
@@ -184,6 +190,24 @@ export function DimensionStyleModify({
     const kind = dimStyleFieldKind(field);
     const inputId = `dim-style-${field}`;
     const invalidClass = errorKey !== null ? 'is-invalid' : '';
+    if (entry.control === 'select') {
+      const choices = selectChoices(entry, value);
+      return (
+        <label key={field} className={['dim-style__field', invalidClass].filter(Boolean).join(' ')}>
+          <span>{t(labelKey)}</span>
+          <select
+            id={inputId}
+            value={value}
+            disabled={disabled}
+            onChange={event => setField(field, event.target.value)}
+          >
+            {choices.map(choice => (
+              <option key={choice.value} value={choice.value}>{choice.label}</option>
+            ))}
+          </select>
+        </label>
+      );
+    }
     if (kind === 'boolean') {
       return (
         <label key={field} className={['dim-style__check', invalidClass].filter(Boolean).join(' ')}>
@@ -272,6 +296,38 @@ export function DimensionStyleModify({
         />
       </label>
     );
+  }
+
+  /**
+   * One `select` control's choices. The stored value is always representable:
+   * a value outside the drawing list (or outside the labeled fixed set) is
+   * appended as a custom entry instead of being silently snapped.
+   */
+  function selectChoices(
+    entry: DimStyleFieldEntry,
+    value: string,
+  ): Array<{ readonly value: string; readonly label: string }> {
+    if (entry.options !== undefined || entry.optionSource === 'fixed') {
+      const choices = (entry.options ?? []).map(option => ({
+        value: option.value,
+        label: t(option.labelKey),
+      }));
+      if (value !== '' && !choices.some(choice => choice.value === value)) {
+        choices.push({ value, label: t('dim_style.option.custom', { value }) });
+      }
+      return choices;
+    }
+    const source = entry.optionSource === 'linetype'
+      ? linetypeOptions
+      : entry.optionSource === 'lineweight' ? lineweightOptions : blockOptions;
+    const choices: Array<{ value: string; label: string }> = source.map(name => ({ value: name, label: name }));
+    if (entry.optionSource === 'block') {
+      choices.unshift({ value: '', label: t('dim_style.arrow.default') });
+    }
+    if (value !== '' && !source.includes(value)) {
+      choices.push({ value, label: t('dim_style.option.custom', { value }) });
+    }
+    return choices;
   }
 
   function renderCenterMarkType(): React.ReactNode {

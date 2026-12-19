@@ -1,4 +1,4 @@
-// Official AutoCAD 2024 Modify Dimension Style layout (7 tabs, group order and
+// Official Modify Dimension Style layout (7 tabs, group order and
 // pending official controls). Pure data: no React/DOM, no host writes.
 //
 // Every stored host field appears as a `field` entry exactly once; official
@@ -6,6 +6,10 @@
 // Derived radio entries reference stored fields too (Text alignment, Fit
 // options, Center marks type) but the explicit `field` entries remain the
 // authoritative per-variable editors.
+import {
+  DIM_STYLE_ARC_LENGTH_SYMBOL_OPTIONS,
+  DIM_STYLE_FRACTION_FORMAT_OPTIONS,
+} from './dimension-style.ts';
 import type { DimStyleField } from './dimension-style.ts';
 
 export type DimStyleTabId =
@@ -17,8 +21,15 @@ export interface DimStyleFieldEntry {
   readonly field: DimStyleField;
   /** Optional label override (defaults to `dim_style.field.<field>`). */
   readonly labelKey?: string;
-  /** `unitFormat` renders the official DIMLUNIT choice select. */
-  readonly control?: 'auto' | 'unitFormat';
+  /**
+   * `unitFormat` renders the official DIMLUNIT choice select; `select` renders
+   * a value picker whose options come from `optionSource` or `options`.
+   */
+  readonly control?: 'auto' | 'unitFormat' | 'select';
+  /** Where a `select` control gets its choices. */
+  readonly optionSource?: 'linetype' | 'lineweight' | 'block' | 'fixed';
+  /** The choices of a `fixed` select control. */
+  readonly options?: readonly { readonly value: string; readonly labelKey: string }[];
 }
 
 export type DimStylePendingControl = 'input' | 'select' | 'checkbox' | 'radio' | 'radio-group';
@@ -74,6 +85,20 @@ const field = (key: DimStyleField, control?: 'unitFormat'): DimStyleFieldEntry =
     ? Object.freeze({ kind: 'field', field: key, control })
     : Object.freeze({ kind: 'field', field: key });
 
+/** A field whose value is picked from a drawing list (linetype, weight, block). */
+const selectField = (
+  key: DimStyleField,
+  optionSource: 'linetype' | 'lineweight' | 'block' | 'fixed',
+  options?: readonly { readonly value: string; readonly labelKey: string }[],
+): DimStyleFieldEntry =>
+  Object.freeze({
+    kind: 'field',
+    field: key,
+    control: 'select',
+    optionSource,
+    ...(options === undefined ? {} : { options: Object.freeze([...options]) }),
+  });
+
 const pending = (
   id: string,
   labelKey: string,
@@ -106,8 +131,8 @@ export const DIM_STYLE_TAB_LAYOUT: readonly DimStyleTabLayout[] = Object.freeze(
         labelKey: 'dim_style.group.dimension_lines',
         entries: Object.freeze([
           field('dimLineColor'),
-          pending('dimLineLinetype', 'dim_style.pending.linetype', 'select', { variable: 'DIMLTYPE', reference: 'ByBlock' }),
-          pending('dimLineLineweight', 'dim_style.pending.lineweight', 'select', { variable: 'DIMLWD', reference: 'ByBlock' }),
+          selectField('dimLineLinetype', 'linetype'),
+          selectField('dimLineLineweight', 'lineweight'),
           field('dimLineExtension'),
           field('dimLineIncrement'),
           field('suppressDim1'),
@@ -122,7 +147,7 @@ export const DIM_STYLE_TAB_LAYOUT: readonly DimStyleTabLayout[] = Object.freeze(
           field('extLineColor'),
           pending('extLineLinetype1', 'dim_style.pending.ext_linetype1', 'select', { variable: 'DIMLTEX1', reference: 'ByBlock' }),
           pending('extLineLinetype2', 'dim_style.pending.ext_linetype2', 'select', { variable: 'DIMLTEX2', reference: 'ByBlock' }),
-          pending('extLineLineweight', 'dim_style.pending.ext_lineweight', 'select', { variable: 'DIMLWE', reference: 'ByBlock' }),
+          selectField('extLineLineweight', 'lineweight'),
           field('suppressExt1'),
           field('suppressExt2'),
           field('extBeyond'),
@@ -141,9 +166,9 @@ export const DIM_STYLE_TAB_LAYOUT: readonly DimStyleTabLayout[] = Object.freeze(
         id: 'arrowheads',
         labelKey: 'dim_style.group.arrowheads',
         entries: Object.freeze([
-          pending('arrowFirst', 'dim_style.pending.arrow_first', 'select', { variable: 'DIMBLK1', reference: 'Closed filled' }),
-          pending('arrowSecond', 'dim_style.pending.arrow_second', 'select', { variable: 'DIMBLK2', reference: 'Closed filled' }),
-          pending('arrowLeader', 'dim_style.pending.arrow_leader', 'select', { variable: 'DIMLDRBLK', reference: 'Closed filled' }),
+          selectField('arrowBlock1', 'block'),
+          selectField('arrowBlock2', 'block'),
+          selectField('leaderArrowBlock', 'block'),
           field('arrowSize'),
         ]),
       }),
@@ -166,14 +191,7 @@ export const DIM_STYLE_TAB_LAYOUT: readonly DimStyleTabLayout[] = Object.freeze(
         id: 'arc_length_symbol',
         labelKey: 'dim_style.group.arc_length_symbol',
         entries: Object.freeze([
-          pending('arcLengthSymbol', 'dim_style.pending.arc_length_symbol', 'radio-group', {
-            variable: 'DIMARCSYM',
-            options: Object.freeze([
-              Object.freeze({ labelKey: 'dim_style.arc_length.preceding' }),
-              Object.freeze({ labelKey: 'dim_style.arc_length.above' }),
-              Object.freeze({ labelKey: 'dim_style.arc_length.none' }),
-            ]),
-          }),
+          selectField('arcLengthSymbol', 'fixed', DIM_STYLE_ARC_LENGTH_SYMBOL_OPTIONS),
         ]),
       }),
       Object.freeze({
@@ -204,7 +222,7 @@ export const DIM_STYLE_TAB_LAYOUT: readonly DimStyleTabLayout[] = Object.freeze(
           field('textColor'),
           pending('fillColor', 'dim_style.pending.fill_color', 'select', { variable: 'DIMTFILL' }),
           field('textHeight'),
-          pending('fractionHeightScale', 'dim_style.pending.fraction_height', 'input', { variable: 'DIMTFAC', reference: '1.0000' }),
+          field('textFractionScale'),
           pending('drawFrameAroundText', 'dim_style.pending.draw_frame', 'checkbox'),
         ]),
       }),
@@ -287,7 +305,7 @@ export const DIM_STYLE_TAB_LAYOUT: readonly DimStyleTabLayout[] = Object.freeze(
         entries: Object.freeze([
           field('linearUnitFormat', 'unitFormat'),
           field('decimals'),
-          pending('fractionFormat', 'dim_style.pending.fraction_format', 'select', { variable: 'DIMFRAC' }),
+          selectField('fractionFormat', 'fixed', DIM_STYLE_FRACTION_FORMAT_OPTIONS),
           field('decimalSeparator'),
           field('rounding'),
           field('postfix'),
@@ -387,7 +405,6 @@ export const DIM_STYLE_TAB_LAYOUT: readonly DimStyleTabLayout[] = Object.freeze(
           pending('tolerancePrecision', 'dim_style.pending.tol_precision', 'input', { variable: 'DIMTDEC', reference: '2' }),
           pending('toleranceUpper', 'dim_style.pending.tol_upper', 'input', { variable: 'DIMTP', reference: '0.0000' }),
           pending('toleranceLower', 'dim_style.pending.tol_lower', 'input', { variable: 'DIMTM', reference: '0.0000' }),
-          pending('toleranceHeight', 'dim_style.pending.tol_height', 'input', { variable: 'DIMTFAC', reference: '1.0000' }),
           pending('toleranceVertical', 'dim_style.pending.tol_vertical', 'select', { variable: 'DIMTOLJ', reference: 'Middle' }),
           pending('toleranceAlignment', 'dim_style.pending.tol_alignment', 'radio-group', {
             options: Object.freeze([

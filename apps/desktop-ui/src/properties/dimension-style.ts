@@ -1,8 +1,8 @@
 // Dimension Style Manager model (pure data, no React/DOM).
 //
-// AutoCAD's bare DIMSTYLE opens the Dimension Style Manager; the argument forms
-// (SET/NEW/RENAME/DELETE/MODIFY) are the real host writes this build already
-// owns. The dialog reads the stored `cad_status.dimStyles[]` projection and
+// The bare DIMSTYLE selector opens the Dimension Style Manager; the argument
+// forms (SET/NEW/RENAME/DELETE/MODIFY) are the real host writes this build
+// already owns. The dialog reads the stored `cad_status.dimStyles[]` projection and
 // builds those commands; the host remains the authority for names, ranges,
 // in-use protection and the non-retroactive snapshot rule.
 import type { CadDimStyleStatus, CadStatus } from '../cad/cad-status.ts';
@@ -17,7 +17,9 @@ export type DimStyleField =
   | 'textVertical' | 'postfix' | 'textStyleName'
   | 'suppressExt1' | 'suppressExt2' | 'suppressDim1' | 'suppressDim2'
   | 'textInsideHorizontal' | 'textOutsideHorizontal' | 'textInsideExtensions'
-  | 'textOutsideFlowLine' | 'continueMode';
+  | 'textOutsideFlowLine' | 'continueMode'
+  | 'dimLineLinetype' | 'dimLineLineweight' | 'extLineLineweight' | 'textFractionScale'
+  | 'fractionFormat' | 'arcLengthSymbol' | 'arrowBlock1' | 'arrowBlock2' | 'leaderArrowBlock';
 
 export interface DimStyleFieldSpec {
   readonly key: DimStyleField;
@@ -55,6 +57,9 @@ export const DIM_STYLE_FIELDS: readonly DimStyleFieldSpec[] = Object.freeze([
   Object.freeze({ key: 'textColor', variable: 'DIMCLRT', kind: 'integer', min: -32768, max: 32767, rangeKey: 'dim_style.error.integer_range' }),
   Object.freeze({ key: 'dimLineExtension', variable: 'DIMDLE', kind: 'nonNegative' }),
   Object.freeze({ key: 'dimLineIncrement', variable: 'DIMDLI', kind: 'positive' }),
+  Object.freeze({ key: 'textFractionScale', variable: 'DIMTFAC', kind: 'positive' }),
+  Object.freeze({ key: 'fractionFormat', variable: 'DIMFRAC', kind: 'integer', min: 0, max: 4, rangeKey: 'dim_style.error.integer_range' }),
+  Object.freeze({ key: 'arcLengthSymbol', variable: 'DIMARCSYM', kind: 'integer', min: 0, max: 2, rangeKey: 'dim_style.error.integer_range' }),
 ]);
 
 /** The vertical text-position choices (`DIMTAD` 0..4). */
@@ -76,7 +81,52 @@ export const DIM_STYLE_BOOLEAN_FIELDS: readonly {
   Object.freeze({ key: 'continueMode', variable: 'DIMCONTINUEMODE' }),
 ]);
 
-/** Every stored field, in the historical model order (21 numeric + 3 misc + 9 boolean). */
+/**
+ * The fields whose value is a name/token chosen from a drawing list rather than
+ * typed. `emptyAllowed` marks the arrow-block fields, where the empty name means
+ * the built-in arrow.
+ */
+export interface DimStyleSelectFieldSpec {
+  readonly key: DimStyleField;
+  readonly variable: string;
+  readonly emptyAllowed: boolean;
+  /** The value an older host that omits the field resolves to. */
+  readonly defaultValue: string;
+}
+
+export const DIM_STYLE_SELECT_FIELDS: readonly DimStyleSelectFieldSpec[] = Object.freeze([
+  Object.freeze({ key: 'dimLineLinetype', variable: 'DIMLTYPE', emptyAllowed: false, defaultValue: 'ByBlock' }),
+  Object.freeze({ key: 'dimLineLineweight', variable: 'DIMLWD', emptyAllowed: false, defaultValue: 'ByBlock' }),
+  Object.freeze({ key: 'extLineLineweight', variable: 'DIMLWE', emptyAllowed: false, defaultValue: 'ByBlock' }),
+  Object.freeze({ key: 'arrowBlock1', variable: 'DIMBLK1', emptyAllowed: true, defaultValue: '' }),
+  Object.freeze({ key: 'arrowBlock2', variable: 'DIMBLK2', emptyAllowed: true, defaultValue: '' }),
+  Object.freeze({ key: 'leaderArrowBlock', variable: 'DIMLDRBLK', emptyAllowed: true, defaultValue: '' }),
+]);
+
+/** The documented `DIMFRAC` choices (`0..=2`; 3/4 are stored but unlabeled). */
+export const DIM_STYLE_FRACTION_FORMAT_OPTIONS: readonly {
+  readonly value: string;
+  readonly labelKey: string;
+}[] = Object.freeze([
+  Object.freeze({ value: '0', labelKey: 'dim_style.fraction_format.horizontal' }),
+  Object.freeze({ value: '1', labelKey: 'dim_style.fraction_format.diagonal' }),
+  Object.freeze({ value: '2', labelKey: 'dim_style.fraction_format.not_stacked' }),
+]);
+
+/** The documented `DIMARCSYM` choices (`0..=2`). */
+export const DIM_STYLE_ARC_LENGTH_SYMBOL_OPTIONS: readonly {
+  readonly value: string;
+  readonly labelKey: string;
+}[] = Object.freeze([
+  Object.freeze({ value: '0', labelKey: 'dim_style.arc_length.preceding' }),
+  Object.freeze({ value: '1', labelKey: 'dim_style.arc_length.above' }),
+  Object.freeze({ value: '2', labelKey: 'dim_style.arc_length.none' }),
+]);
+
+/**
+ * Every stored field, in the historical model order (24 numeric + 3 misc + 9
+ * boolean + 6 name tokens), followed by the extended fields in layout order.
+ */
 export const DIM_STYLE_ALL_FIELDS: readonly DimStyleField[] = Object.freeze([
   'textHeight', 'arrowSize', 'scale', 'decimals',
   'extOffset', 'extBeyond', 'textGap', 'rounding',
@@ -88,6 +138,8 @@ export const DIM_STYLE_ALL_FIELDS: readonly DimStyleField[] = Object.freeze([
   'suppressExt1', 'suppressExt2', 'suppressDim1', 'suppressDim2',
   'textInsideHorizontal', 'textOutsideHorizontal', 'textInsideExtensions',
   'textOutsideFlowLine', 'continueMode',
+  'dimLineLinetype', 'dimLineLineweight', 'extLineLineweight', 'textFractionScale',
+  'fractionFormat', 'arcLengthSymbol', 'arrowBlock1', 'arrowBlock2', 'leaderArrowBlock',
 ]);
 
 /** The host variable name for each stored field (used by Compare and labels). */
@@ -113,6 +165,15 @@ export const DIM_STYLE_FIELD_VARIABLES: Readonly<Record<DimStyleField, string>> 
   textColor: 'DIMCLRT',
   dimLineExtension: 'DIMDLE',
   dimLineIncrement: 'DIMDLI',
+  dimLineLinetype: 'DIMLTYPE',
+  dimLineLineweight: 'DIMLWD',
+  extLineLineweight: 'DIMLWE',
+  textFractionScale: 'DIMTFAC',
+  fractionFormat: 'DIMFRAC',
+  arcLengthSymbol: 'DIMARCSYM',
+  arrowBlock1: 'DIMBLK1',
+  arrowBlock2: 'DIMBLK2',
+  leaderArrowBlock: 'DIMLDRBLK',
   textVertical: 'DIMTAD',
   postfix: 'DIMPOST',
   textStyleName: 'DIMTXSTY',
@@ -148,6 +209,7 @@ export function dimStyleFieldDescriptionKey(field: DimStyleField): string {
 /** Control family for one stored field. */
 export function dimStyleFieldKind(field: DimStyleField): 'number' | 'boolean' | 'text' | 'select' {
   if (field === 'textVertical' || field === 'textStyleName') return 'select';
+  if (DIM_STYLE_SELECT_FIELDS.some(spec => spec.key === field)) return 'select';
   if (field === 'postfix') return 'text';
   if (field in DIM_STYLE_BOOLEAN_DEFAULTS) return 'boolean';
   return 'number';
@@ -155,7 +217,8 @@ export function dimStyleFieldKind(field: DimStyleField): 'number' | 'boolean' | 
 
 /** Keyboard hint for a numeric/text stored field. */
 export function dimStyleFieldInputMode(field: DimStyleField): 'numeric' | 'decimal' | 'text' {
-  if (field === 'postfix' || field === 'textStyleName' || field === 'textVertical') return 'text';
+  const kind = dimStyleFieldKind(field);
+  if (kind === 'text' || kind === 'select') return 'text';
   const spec = DIM_STYLE_FIELDS.find(candidate => candidate.key === field);
   return spec?.kind === 'integer' ? 'numeric' : 'decimal';
 }
@@ -279,6 +342,9 @@ const DIM_STYLE_NUMERIC_DEFAULTS: Readonly<Record<string, number>> = Object.free
   textColor: 0,
   dimLineExtension: 0,
   dimLineIncrement: 3.75,
+  textFractionScale: 1,
+  fractionFormat: 0,
+  arcLengthSymbol: 0,
 });
 
 const DIM_STYLE_BOOLEAN_DEFAULTS: Readonly<Record<string, boolean>> = Object.freeze({
@@ -422,6 +488,15 @@ export function dimStyleDraft(style: CadDimStyleStatus): DimStyleDraft {
     textInsideExtensions: String(style.textInsideExtensions ?? DIM_STYLE_BOOLEAN_DEFAULTS.textInsideExtensions),
     textOutsideFlowLine: String(style.textOutsideFlowLine ?? DIM_STYLE_BOOLEAN_DEFAULTS.textOutsideFlowLine),
     continueMode: String(style.continueMode ?? DIM_STYLE_BOOLEAN_DEFAULTS.continueMode),
+    dimLineLinetype: String(style.dimLineLinetype ?? 'ByBlock'),
+    dimLineLineweight: String(style.dimLineLineweight ?? 'ByBlock'),
+    extLineLineweight: String(style.extLineLineweight ?? 'ByBlock'),
+    textFractionScale: String(style.textFractionScale ?? 1),
+    fractionFormat: String(style.fractionFormat ?? 0),
+    arcLengthSymbol: String(style.arcLengthSymbol ?? 0),
+    arrowBlock1: String(style.arrowBlock1 ?? ''),
+    arrowBlock2: String(style.arrowBlock2 ?? ''),
+    leaderArrowBlock: String(style.leaderArrowBlock ?? ''),
   };
 }
 
@@ -457,6 +532,11 @@ export function dimStyleFieldErrorKey(field: DimStyleField, raw: unknown): strin
   if (field === 'textStyleName') {
     if (text.length === 0 || CONTROL.test(text) || text.includes('"')) return 'dim_style.error.value';
     return null;
+  }
+  const select = DIM_STYLE_SELECT_FIELDS.find(spec => spec.key === field);
+  if (select) {
+    if (text.length === 0) return select.emptyAllowed ? null : 'dim_style.error.value';
+    return CONTROL.test(text) || text.includes('"') ? 'dim_style.error.value' : null;
   }
   if (field in DIM_STYLE_BOOLEAN_DEFAULTS) {
     return text === 'true' || text === 'false' ? null : 'dim_style.error.value';
@@ -501,6 +581,16 @@ export function dimStyleModifyPlan(
   if (textStyleError !== null) return { assignments: [], errorKey: textStyleError, changed: false };
   if (textStyle !== (style.textStyleName ?? '')) {
     assignments.push(['DIMTXSTY', dimStyleQuotedToken(textStyle)]);
+  }
+
+  // Name tokens chosen from a drawing list (linetype, lineweights, arrow blocks).
+  for (const spec of DIM_STYLE_SELECT_FIELDS) {
+    const raw = String(draft[spec.key] ?? '').trim();
+    const errorKey = dimStyleFieldErrorKey(spec.key, raw);
+    if (errorKey !== null) return { assignments: [], errorKey, changed: false };
+    const stored = typeof style[spec.key] === 'string' ? String(style[spec.key]) : spec.defaultValue;
+    if (raw === stored.trim()) continue;
+    assignments.push([spec.variable, raw.length === 0 ? '""' : dimStyleQuotedToken(raw)]);
   }
 
   for (const spec of DIM_STYLE_BOOLEAN_FIELDS) {

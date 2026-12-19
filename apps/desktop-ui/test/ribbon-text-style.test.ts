@@ -56,7 +56,7 @@ test('the Text Style gallery descriptor sits on the Annotate Text panel and keep
   // buttons keep their exact slots and order.
   assert.deepEqual(ANNOTATE_TEXT_PANEL.items.map(item => item.id), [
     'TEXT', 'MTEXT', 'SCALETEXT', 'TORIENT', 'TCASE', 'TXT2MTXT', 'TEXTMASK', 'TEXTUNMASK',
-    'FIND', 'FONTS',
+    'FIND', 'STYLE', 'FONTS',
   ]);
   assert.equal(ANNOTATE_TEXT_PANEL.items.some(item => 'gallery' in item), false);
   const carriers = RIBBON_TABS.flatMap(tab => tab.panels).filter(panel => panel.gallery?.kind === 'textStyle');

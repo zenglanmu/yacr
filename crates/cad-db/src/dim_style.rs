@@ -31,6 +31,23 @@
 //!   that does not add a centre mark to an otherwise unchanged display — rather
 //!   than inventing an unverified constant. Its consumption is pinned by a
 //!   non-default test in `cad-domain`.
+//!
+//! ## Extended display variables
+//!
+//! The 2026 style form also exposes `DIMLTYPE`, `DIMLWD`, `DIMLWE`, `DIMTFAC`,
+//! `DIMFRAC`, `DIMARCSYM`, `DIMBLK1`, `DIMBLK2` and `DIMLDRBLK`. They are stored
+//! here (and persisted by the DIMSTYLE table codec) with the documented initial
+//! values: the linetype/lineweights are the symbolic `ByBlock` token (DXF group
+//! 345/371/372 initial state), `DIMTFAC` is `1.0`, `DIMFRAC`/`DIMARCSYM` are
+//! `0`, and the three arrow-block names are empty (the built-in arrow).
+//!
+//! They are **stored, not display-driving** in this build: the entity-level
+//! snapshot ([`cad_domain::DimensionStyleValues`]) has no slots for them, the
+//! synthesizer draws its own line geometry and built-in arrows, no tolerance or
+//! arc-length dimension is synthesized, and the measurement formatter still
+//! prints scientific/architectural/fractional formats as decimal. They
+//! round-trip through save/open and the DXF table record so a later renderer can
+//! consume them without a format change.
 
 use cad_domain::{DimStyleId, DimensionStyleValues, StyleId};
 
@@ -110,6 +127,34 @@ pub struct DimStyle {
     pub dim_line_increment: f64,
     /// `DIMCONTINUEMODE` (drawing-level; not a DIMSTYLE member acadrust models).
     pub continue_mode: bool,
+
+    // ─── Extended stored variables (see the module docs) ───
+    /// `DIMLTYPE` (345): dimension-line linetype token — `ByBlock`, `ByLayer`
+    /// or a linetype-table name. Empty is never stored (the write path resolves
+    /// it first).
+    pub dim_line_linetype: String,
+    /// `DIMLWD` (371): dimension-line lineweight token — `ByBlock`, `ByLayer`,
+    /// `Default` or a canonical millimetre value.
+    pub dim_line_lineweight: String,
+    /// `DIMLWE` (372): extension-line lineweight token, same grammar as
+    /// [`Self::dim_line_lineweight`].
+    pub ext_line_lineweight: String,
+    /// `DIMTFAC` (146): fraction/tolerance text height as a multiple of
+    /// `DIMTXT`; strictly positive.
+    pub text_fraction_scale: f64,
+    /// `DIMFRAC` (276): stacked-fraction format code (`0..=4`).
+    pub fraction_format: i16,
+    /// `DIMARCSYM` (90): arc-length symbol position (`0..=2`).
+    pub arc_length_symbol: i16,
+    /// `DIMBLK1` (343): first arrowhead block name; empty means the built-in
+    /// arrow.
+    pub arrow_block_1: String,
+    /// `DIMBLK2` (344): second arrowhead block name; empty means the built-in
+    /// arrow.
+    pub arrow_block_2: String,
+    /// `DIMLDRBLK` (341): leader arrowhead block name; empty means the built-in
+    /// arrow.
+    pub leader_arrow_block: String,
 }
 
 impl DimStyle {
@@ -155,7 +200,61 @@ impl DimStyle {
             dim_line_extension: 0.0,
             dim_line_increment: 3.75,
             continue_mode: true,
+            dim_line_linetype: "ByBlock".to_string(),
+            dim_line_lineweight: "ByBlock".to_string(),
+            ext_line_lineweight: "ByBlock".to_string(),
+            text_fraction_scale: 1.0,
+            fraction_format: 0,
+            arc_length_symbol: 0,
+            arrow_block_1: String::new(),
+            arrow_block_2: String::new(),
+            leader_arrow_block: String::new(),
         }
+    }
+
+    /// `DIMLTYPE`: the stored dimension-line linetype token.
+    pub fn dim_line_linetype(&self) -> &str {
+        &self.dim_line_linetype
+    }
+
+    /// `DIMLWD`: the stored dimension-line lineweight token.
+    pub fn dim_line_lineweight(&self) -> &str {
+        &self.dim_line_lineweight
+    }
+
+    /// `DIMLWE`: the stored extension-line lineweight token.
+    pub fn ext_line_lineweight(&self) -> &str {
+        &self.ext_line_lineweight
+    }
+
+    /// `DIMTFAC`: the stored fraction/tolerance height scale.
+    pub fn text_fraction_scale(&self) -> f64 {
+        self.text_fraction_scale
+    }
+
+    /// `DIMFRAC`: the stored stacked-fraction format code.
+    pub fn fraction_format(&self) -> i16 {
+        self.fraction_format
+    }
+
+    /// `DIMARCSYM`: the stored arc-length symbol position code.
+    pub fn arc_length_symbol(&self) -> i16 {
+        self.arc_length_symbol
+    }
+
+    /// `DIMBLK1`: the first arrowhead block name (`""` = built-in arrow).
+    pub fn arrow_block_1(&self) -> &str {
+        &self.arrow_block_1
+    }
+
+    /// `DIMBLK2`: the second arrowhead block name (`""` = built-in arrow).
+    pub fn arrow_block_2(&self) -> &str {
+        &self.arrow_block_2
+    }
+
+    /// `DIMLDRBLK`: the leader arrowhead block name (`""` = built-in arrow).
+    pub fn leader_arrow_block(&self) -> &str {
+        &self.leader_arrow_block
     }
 
     /// Resolve this stored style into the entity-level snapshot the synthesis
@@ -264,6 +363,20 @@ mod tests {
         assert!(approx(style.center_mark, 0.0));
         assert_eq!(style.linear_unit_format, 2);
         assert_eq!(style.decimal_separator, 46);
+        // Extended variables keep their documented initial values.
+        assert_eq!(style.dim_line_linetype(), "ByBlock");
+        assert_eq!(style.dim_line_lineweight(), "ByBlock");
+        assert_eq!(style.ext_line_lineweight(), "ByBlock");
+        assert!(approx(style.text_fraction_scale(), 1.0));
+        assert_eq!(style.fraction_format(), 0);
+        assert_eq!(style.arc_length_symbol(), 0);
+        for block in [
+            style.arrow_block_1(),
+            style.arrow_block_2(),
+            style.leader_arrow_block(),
+        ] {
+            assert_eq!(block, "", "no arrow block is named by default");
+        }
     }
 
     #[test]

@@ -1,5 +1,4 @@
-// AutoCAD Dimension Style Manager (bare DIMSTYLE) with the official 2024
-// layout: styles list, List filter, Xrefs checkbox, Preview of, Description,
+// Dimension Style Manager (bare DIMSTYLE) with the official layout: styles list, List filter, Xrefs checkbox, Preview of, Description,
 // Set Current / New / Modify / Override / Compare, and the seven-tab Modify
 // form plus the read-only Compare Dimension Styles dialog.
 //
@@ -35,6 +34,7 @@ import { dimStyleCompareRows } from '../properties/dimension-style-compare.ts';
 import { DimensionStyleModify } from './DimensionStyleModify.tsx';
 import { DimensionStyleCompare } from './DimensionStyleCompare.tsx';
 import { textStyleRows } from '../properties/text-style.ts';
+import { blocksOf } from '../cad/cad-status-shape.ts';
 import './dimension-style.css';
 
 export interface DimensionStyleDialogProps {
@@ -86,6 +86,22 @@ export function DimensionStyleDialog({ onClose }: DimensionStyleDialogProps) {
     }
     return names;
   }, [shell.status?.textStyles, selectedStyle?.textStyleName]);
+  // The drawing-owned lists the extended DIMSTYLE variables pick from; an
+  // empty list is honest (the stored value still renders as a custom entry).
+  const linetypeOptions = useMemo(
+    () => shell.status?.currentProperties?.linetypeOptions ?? [],
+    [shell.status?.currentProperties?.linetypeOptions],
+  );
+  const lineweightOptions = useMemo(
+    () => shell.status?.currentProperties?.lineweightOptions ?? [],
+    [shell.status?.currentProperties?.lineweightOptions],
+  );
+  const blockOptions = useMemo(() => {
+    const names = blocksOf(shell.status)
+      .map(block => block.name)
+      .filter((name): name is string => typeof name === 'string' && name.trim() !== '');
+    return [...new Set(names)];
+  }, [shell.status?.blocks]);
 
   const selectedDiffCount = useMemo(() => {
     if (!selectedStyle || !current || selectedStyle.name === current.name) return 0;
@@ -311,6 +327,9 @@ export function DimensionStyleDialog({ onClose }: DimensionStyleDialogProps) {
               draft={draftValues}
               plan={plan}
               textStyleOptions={textStyleOptions}
+              linetypeOptions={linetypeOptions}
+              lineweightOptions={lineweightOptions}
+              blockOptions={blockOptions}
               disabled={disabled}
               busy={busy}
               canReset={draft !== null}

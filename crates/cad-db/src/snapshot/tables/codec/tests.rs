@@ -116,6 +116,16 @@ fn fixture() -> DrawingDatabase {
     let mut dim = DimStyle::standard_metric(DimStyleId(3));
     dim.name = "Fancy".into();
     dim.text_height = 3.5;
+    // Non-default extended variables exercise the additive row fields.
+    dim.dim_line_linetype = "DASHED".into();
+    dim.dim_line_lineweight = "0.35".into();
+    dim.ext_line_lineweight = "ByLayer".into();
+    dim.text_fraction_scale = 1.5;
+    dim.fraction_format = 2;
+    dim.arc_length_symbol = 1;
+    dim.arrow_block_1 = "Door".into();
+    dim.arrow_block_2 = "Window".into();
+    dim.leader_arrow_block = "Window".into();
     b.insert_dim_style(dim).unwrap();
     let mut mleader = MLeaderStyle::standard_metric(MLeaderStyleId(4));
     mleader.name = "Callout".into();
@@ -321,5 +331,90 @@ fn absent_tables_decode_to_empty_maps() {
     assert_eq!(
         decode(&TableSnapshot::default()).unwrap(),
         DecodedTables::default()
+    );
+}
+
+/// The extended DIMSTYLE variables are an additive row shape: a default row
+/// keeps the pre-extension byte shape, and a row written before the keys
+/// existed still decodes to the pinned defaults.
+#[test]
+fn dim_style_extended_variables_are_additive_row_fields() {
+    const EXTENDED: [&str; 9] = [
+        "dim_line_linetype",
+        "dim_line_lineweight",
+        "ext_line_lineweight",
+        "text_fraction_scale",
+        "fraction_format",
+        "arc_length_symbol",
+        "arrow_block_1",
+        "arrow_block_2",
+        "leader_arrow_block",
+    ];
+    let tables = encode(&fixture()).unwrap();
+    let rows = tables.get(TableKind::DimStyles).expect("dimstyle rows");
+    let row_named = |name: &str| {
+        rows.iter()
+            .find(|row| row["name"] == Value::from(name))
+            .expect("the named dimstyle row")
+            .as_object()
+            .expect("a row object")
+    };
+
+    // `Fancy` carries every extended value, so every key is written.
+    let fancy = row_named("Fancy");
+    for key in EXTENDED {
+        assert!(fancy.contains_key(key), "{key} is written for a non-default row");
+    }
+    assert_eq!(fancy["dim_line_linetype"], Value::from("DASHED"));
+    assert_eq!(fancy["text_fraction_scale"], Value::from(1.5));
+
+    // The untouched `Standard` row keeps the older shape.
+    let standard = row_named("Standard");
+    for key in EXTENDED {
+        assert!(!standard.contains_key(key), "{key} is omitted at its default");
+    }
+
+    // Removing the keys (an archive written before they existed) decodes to the
+    // documented defaults while the required fields stay authoritative.
+    let mut older = tables.clone();
+    let mut older_rows = older.get(TableKind::DimStyles).expect("rows").to_vec();
+    for row in &mut older_rows {
+        if row["name"] == Value::from("Fancy") {
+            let object = row.as_object_mut().expect("a row object");
+            for key in EXTENDED {
+                object.remove(key);
+            }
+        }
+    }
+    older.set(TableKind::DimStyles, older_rows);
+    let decoded = decode(&older).expect("an older row decodes");
+    let fancy = decoded.dim_styles.get(&DimStyleId(3)).expect("Fancy");
+    assert_eq!(fancy.text_height, 3.5, "the required fields survive");
+    assert_eq!(fancy.dim_line_linetype(), "ByBlock");
+    assert_eq!(fancy.dim_line_lineweight(), "ByBlock");
+    assert_eq!(fancy.ext_line_lineweight(), "ByBlock");
+    assert_eq!(fancy.text_fraction_scale(), 1.0);
+    assert_eq!(fancy.fraction_format(), 0);
+    assert_eq!(fancy.arc_length_symbol(), 0);
+    assert_eq!(fancy.arrow_block_1(), "");
+    assert_eq!(fancy.arrow_block_2(), "");
+    assert_eq!(fancy.leader_arrow_block(), "");
+
+    // A present key still has to carry the field's own type.
+    let mut broken = tables.clone();
+    let mut broken_rows = broken.get(TableKind::DimStyles).expect("rows").to_vec();
+    broken_rows
+        .iter_mut()
+        .find(|row| row["name"] == Value::from("Fancy"))
+        .expect("the Fancy row")
+        .as_object_mut()
+        .expect("a row object")
+        .insert("text_fraction_scale".into(), Value::from("1.5"));
+    broken.set(TableKind::DimStyles, broken_rows);
+    let error = decode(&broken).expect_err("a mistyped extended field is refused");
+    assert!(
+        error.detail.contains("text_fraction_scale"),
+        "{}",
+        error.detail
     );
 }

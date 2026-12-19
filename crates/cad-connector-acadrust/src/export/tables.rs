@@ -105,6 +105,14 @@ pub(crate) fn write_tables(
 /// `DimStyle` field (ADR 0017 B.2(b)), and the acadrust record carries no field
 /// for a true-colour override of `DIMCLRD`/`DIMCLRE`/`DIMCLRT`, so the ACI
 /// values are written and an RGB override cannot round-trip.
+///
+/// The extended 2026 variables are written where acadrust models them: the
+/// lineweights as DXF codes, `DIMTFAC`/`DIMFRAC`/`DIMARCSYM` verbatim and the
+/// first/second arrow-block names (acadrust writes those name groups only for
+/// the R13/R14 targets; a modern target uses handles, so the name is a declared
+/// drop there). Three more declared drops: acadrust stores `DIMLTYPE` only as a
+/// handle (no name field), `DIMLDRBLK` only as a handle, and the database's
+/// block name cannot be resolved to a handle here.
 fn dimstyle_entry(style: &DbDimStyle) -> DxfDimStyle {
     let mut entry = DxfDimStyle::new(style.name.trim());
     // B.2(a): display-driving values, verbatim.
@@ -141,7 +149,32 @@ fn dimstyle_entry(style: &DbDimStyle) -> DxfDimStyle {
     entry.dimclrt = style.text_color;
     entry.dimdle = style.dim_line_extension;
     entry.dimdli = style.dim_line_increment;
+    // Extended variables the acadrust record can carry.
+    entry.dimlwd = lineweight_code(style.dim_line_lineweight());
+    entry.dimlwe = lineweight_code(style.ext_line_lineweight());
+    entry.dimtfac = style.text_fraction_scale();
+    entry.dimfrac = style.fraction_format();
+    entry.dimarcsym = style.arc_length_symbol();
+    entry.dimblk1_name = style.arrow_block_1().to_string();
+    entry.dimblk2_name = style.arrow_block_2().to_string();
     entry
+}
+
+/// The DXF code for one stored lineweight token (`-1` ByLayer, `-2` ByBlock,
+/// `-3` Default, otherwise hundredths of a millimetre).
+pub(super) fn lineweight_code(token: &str) -> i16 {
+    if token.eq_ignore_ascii_case("ByLayer") {
+        return -1;
+    }
+    if token.eq_ignore_ascii_case("Default") {
+        return -3;
+    }
+    token
+        .parse::<f64>()
+        .ok()
+        .filter(|millimetres| millimetres.is_finite() && *millimetres >= 0.0)
+        .map(|millimetres| (millimetres * 100.0).round() as i16)
+        .unwrap_or(-2)
 }
 
 /// Copy the stored attribute row onto the DXF layer entry.

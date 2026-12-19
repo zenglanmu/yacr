@@ -376,6 +376,8 @@ fn a_written_dimstyle_row_round_trips_through_save_and_open() {
                 ("DIMTXT".into(), "7.5".into()),
                 ("DIMDEC".into(), "3".into()),
                 ("DIMTAD".into(), "2".into()),
+                ("DIMTFAC".into(), "1.5".into()),
+                ("DIMLWD".into(), "0.35".into()),
             ],
         },
     )
@@ -415,4 +417,128 @@ fn a_written_dimstyle_row_round_trips_through_save_and_open() {
     assert_eq!(reopened.text_vertical, 2);
     assert_eq!(reopened.arrow_size, stored.arrow_size);
     assert_eq!(reopened.text_style_name, stored.text_style_name);
+    assert_eq!(reopened.text_fraction_scale(), 1.5);
+    assert_eq!(
+        reopened.dim_line_lineweight(),
+        "0.35",
+        "the extended lineweight survives the DXF table record"
+    );
+}
+
+#[test]
+fn dimstyle_modify_writes_the_extended_variables() {
+    // `style_app` owns the `PART` block and both symbolic lineweight tokens.
+    let (mut app, mut session) = style_app();
+    dimstyle_command(
+        &mut app,
+        &mut session,
+        DimStyleCommand::Modify {
+            name: "Standard".into(),
+            assignments: vec![
+                ("DIMLTYPE".into(), "ByLayer".into()),
+                ("DIMLWD".into(), "0.35".into()),
+                ("DIMLWE".into(), "ByBlock".into()),
+                ("DIMTFAC".into(), "1.5".into()),
+                ("DIMFRAC".into(), "2".into()),
+                ("DIMARCSYM".into(), "1".into()),
+                ("DIMBLK1".into(), "part".into()),
+                ("DIMBLK2".into(), "".into()),
+                ("DIMLDRBLK".into(), "PART".into()),
+            ],
+        },
+    )
+    .expect("DIMSTYLE MODIFY extended variables");
+    let row = drawing(&app)
+        .dim_style_by_name("Standard")
+        .expect("the Standard row");
+    assert_eq!(row.dim_line_linetype(), "ByLayer");
+    assert_eq!(row.dim_line_lineweight(), "0.35");
+    assert_eq!(row.ext_line_lineweight(), "ByBlock");
+    assert_eq!(row.text_fraction_scale(), 1.5);
+    assert_eq!(row.fraction_format(), 2);
+    assert_eq!(row.arc_length_symbol(), 1);
+    assert_eq!(row.arrow_block_1(), "PART");
+    assert_eq!(
+        row.arrow_block_2(),
+        "",
+        "the empty name is the built-in arrow"
+    );
+    assert_eq!(row.leader_arrow_block(), "PART");
+
+    // A named linetype resolves through the drawing's real table and is stored
+    // with the table's own spelling.
+    let (mut app, mut session) = linetype_app();
+    dimstyle_command(
+        &mut app,
+        &mut session,
+        DimStyleCommand::Modify {
+            name: "Standard".into(),
+            assignments: vec![("DIMLTYPE".into(), "dashed".into())],
+        },
+    )
+    .expect("DIMLTYPE resolves a named linetype");
+    assert_eq!(
+        drawing(&app)
+            .dim_style_by_name("Standard")
+            .expect("Standard")
+            .dim_line_linetype(),
+        "DASHED"
+    );
+}
+
+#[test]
+fn extended_dimstyle_refusals_are_named_and_write_nothing() {
+    let (mut app, mut session) = style_app();
+    let before = drawing(&app)
+        .dim_style_by_name("Standard")
+        .cloned()
+        .expect("Standard");
+    let start = revision(&app);
+    let depth = undo_depth(&app);
+    for (field, value, code) in [
+        ("DIMLTYPE", "NoSuchLinetype", "dimstyle.unknown_linetype"),
+        ("DIMLWD", "0.37", "dimstyle.value_lineweight"),
+        ("DIMLWE", "wide", "dimstyle.value_lineweight"),
+        ("DIMTFAC", "0", "dimstyle.value_range"),
+        ("DIMTFAC", "NaN", "dimstyle.value_number"),
+        ("DIMFRAC", "5", "dimstyle.value_range"),
+        ("DIMARCSYM", "3", "dimstyle.value_range"),
+        ("DIMBLK1", "NoSuchBlock", "dimstyle.unknown_block"),
+        ("DIMLDRBLK", "NoSuchBlock", "dimstyle.unknown_block"),
+    ] {
+        let error = dimstyle_command(
+            &mut app,
+            &mut session,
+            DimStyleCommand::Modify {
+                name: "Standard".into(),
+                assignments: vec![(field.into(), value.into())],
+            },
+        )
+        .expect_err("named refusal");
+        assert!(
+            format!("{error}").contains(code),
+            "{field}={value} should refuse with {code}: {error}"
+        );
+        assert_eq!(revision(&app), start, "{field}: no revision");
+        assert_eq!(undo_depth(&app), depth, "{field}: no undo step");
+        assert_eq!(
+            drawing(&app).dim_style_by_name("Standard").cloned(),
+            Some(before.clone()),
+            "{field}: the row is unchanged"
+        );
+    }
+    // `DIMTFAC NaN` parses as a finite-check refusal, never as `f64::NAN`.
+    let error = dimstyle_command(
+        &mut app,
+        &mut session,
+        DimStyleCommand::Modify {
+            name: "Standard".into(),
+            assignments: vec![("DIMTFAC".into(), "inf".into())],
+        },
+    )
+    .expect_err("non-finite refusal");
+    assert!(
+        format!("{error}").contains("dimstyle.value_number"),
+        "{error}"
+    );
 }

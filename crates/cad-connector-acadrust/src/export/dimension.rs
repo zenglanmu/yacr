@@ -421,6 +421,16 @@ fn dimstyle_entry(
     entry.dimclrt = table.text_color;
     entry.dimdle = table.dim_line_extension;
     entry.dimdli = table.dim_line_increment;
+    // Extended variables: carry the table row's stored values so an exported
+    // DIMENSION's DIMSTYLE record agrees with the table record for the same
+    // style (the acadrust name groups are R13/R14-only; see `tables.rs`).
+    entry.dimlwd = super::tables::lineweight_code(table.dim_line_lineweight());
+    entry.dimlwe = super::tables::lineweight_code(table.ext_line_lineweight());
+    entry.dimtfac = table.text_fraction_scale();
+    entry.dimfrac = table.fraction_format();
+    entry.dimarcsym = table.arc_length_symbol();
+    entry.dimblk1_name = table.arrow_block_1().to_string();
+    entry.dimblk2_name = table.arrow_block_2().to_string();
     // DIMCONTINUEMODE is drawing-level and has no acadrust `DimStyle` field, so
     // it cannot be written here (declared, ADR 0017 B.2(b)).
     entry

@@ -4498,3 +4498,46 @@ annotative（参考图例无字母）；Text Options/Properties 未投影；ATTD
   `cargo build -p app-linux …`、`cargo fmt --check`、`test-capture-full`、i18n（7634）等门禁通过；DOM/OS 探针暗/浅 19/19、9/9。
 - **边界**：仅 Linux Wayland native-below 有重复抓帧证据；X11/XWayland、Windows/macOS/Android/Web 运行时 **NOT VERIFIED**；
   其它浮动窗（对话框）本轮未逐一重复 10 次；5s 超时窗口若真无 frame clock 会放行并明确标 `composite=NOT_VERIFIED`。
+
+## 88. 第八十五轮（2026-12-19）：转向 CAD 核心赛道——DimStyle 缺失变量、Layer States Update/Edit、核心命令官方入口、核心差距调研
+
+用户指出不应继续围绕计算器等非核心对话框，要求转向 CAD 核心功能复刻。本轮四个核心 lane：
+
+- **A. DimStyle 缺失标注变量（Rust+TS，核心标注）**：`DimStyle` 新增 9 字段并真实持久化/校验/投影/编辑：
+  `DIMLTYPE`（默认 ByBlock，线型表名/符号）、`DIMLWD`/`DIMLWE`（线宽 token）、`DIMTFAC`（>0 有限）、`DIMFRAC`（0..=4）、
+  `DIMARCSYM`（0..=2）、`DIMBLK1/2`/`DIMLDRBLK`（块名或空=内置箭头；不存在 `dimstyle.unknown_block`）。flat-table 兼容宏
+  （新字段仅非默认写出、旧档缺键=默认、未知键仍拒绝）；`cad_status.dimStyles[]` 真实字段；DimensionStyle 修改表单
+  Lines/Symbols and Arrows/Text/Primary Units 对应字段从 pending 启用为真实 select/Swatch；其余（DIMBREAK/DIMJOGANG/DIMTFILL/
+  DIMSOXD/DIMTMOVE/DIMANNO 等）仍 pending。边界：渲染/DXF 对 DIMLTYPE/DIMLWD/DIMLWE/DIMTFAC/DIMFRAC/DIMARCSYM/箭头块
+  未全部消费（仅存储/导出），已在报告注明。
+- **B. Layer States Manager P1（TS，核心图层）**：按钮顺序按官方 `New.../Update/Edit.../Rename/Delete/Import.../Export...`；
+  `Update` 真实提交 `LAYERSTATE SAVE <selected>`（宿主同名 replace）并轮询 `cad_layer_states` + `cad_layers` 交叉校验
+  （missing/not_newest/count_mismatch/ok，才提示更新成功）；`Edit...` 打开 Edit Layer State 壳（真实名称/层数；11 个 restore
+  复选框、Restore options、Help 禁用 pending，壳内无写命令）；Import/Export pending；New/Delete/Restore 保留。
+- **C. 核心命令官方入口（TS）**：按 NOTES-ROUND11 补齐真实 ribbon/菜单入口：`UCSMAN`→View▸Coordinates（UCSICON 之后）、
+  `STYLE`→Annotate▸Text、`MLEADERSTYLE`→Annotate▸Leaders（无假样式下拉）、`DIMSTYLE`→Home▸Annotation、`PURGE`→Application▸
+  Drawing Utilities（manage▸cleanup 保留）、`DDPTYPE` 入 catalog/点样式谓词/local chrome（官方无 ribbon，不加按钮）；
+  `ATTDISP` 从 View▸Display 移除（命令保留）；`ribbon.panel.viewstate` 显示名对齐 `Named Views`。全部走既有命令漏斗，
+  新增源码契约 11 条。
+- **D. 第 12 轮核心差距调研（NOTES-ROUND12 660 行 + 12 图 + 910 页）**：抽取 60+ 核心命令与仓库对照：无一条在 306 条具名拒绝表，
+  差距是“命令内交互/上下文选项卡”；最大单点缺口 HATCH 创建（官方 7 面板 vs 仓库 3 面板 4 条目、捕获 0 个点）；夹点仅单模式
+  GRIPSTRETCH；动态输入/捕捉追踪/极轴追踪/选择循环缺失；`MEASURE` 与测量命令同名冲突；28 条 fake GUID。下轮 P0：MEASURE、
+  Hatch Creation 上下文面板、Hatch Editor 6 面板、Text Editor 8 面板、GRIPOBJLIMIT、修 GUID；P1：HATCH 多步捕获、夹点模式、
+  动态输入+追踪、选择循环、在位 MTEXT 等。
+
+### 第八十五轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npm test)` | exit 0；**3096 passed / 0 failed** |
+| `cargo test -p cad-db --lib --locked` | **554 passed** |
+| `cargo test -p cad-app --lib --locked` | **4010 passed / 3 ignored** |
+| `cargo test -p cad-ui-core --lib --locked` | **1150 passed / 1 ignored** |
+| `cargo check --workspace --all-targets --locked` / `cargo fmt --all -- --check` / clippy（改动 crate） | 通过 |
+| `npm run build` / app-linux 构建 | exit 0 |
+| DOM/OS 探针暗/浅 | 19/19、19/19、9/9、9/9 |
+| 静态门禁：i18n **7669** / file-size **5849** / naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / baseline / diff --check | 全部通过；i18n `AutoCAD`/`2024` 命中 0 |
+
+边界：DimStyle 新字段渲染/DXF 互操作未全部消费（见报告）；Layer States 逐属性还原/Import/Export/Rename 未做；DDPTYPE 带参仍按
+PTYPE 文法拒绝；ATTDISP 仅移除 ribbon 槽位；核心调研未改仓库。许可截图仅内部参照；逐像素 baseline NOT RUN；其它载体运行时
+NOT VERIFIED。

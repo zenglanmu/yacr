@@ -76,6 +76,11 @@ export const FILE_UTILITIES_PANEL = panel('utilities', 'ribbon.panel.utilities',
   { id: 'diagnostics', labelKey: 'diagnostics.title', icon: 'diagnostics', action: 'diagnostics' },
   { id: 'audit', labelKey: 'audit.title', icon: 'audit', command: 'AUDIT' },
   { id: 'recover', labelKey: 'draw.kind.recover', icon: 'recover', command: 'RECOVER' },
+  // Application ▸ Drawing Utilities ▸ Purge (the 2024 reference names two entry
+  // points for the command: this application-menu one and Manage ▸ Cleanup ▸
+  // Purge). Both dispatch the same bare `PURGE` dialog selector; Manage keeps
+  // its copy, so the reference's second path stays wired as well.
+  { id: 'PURGE', labelKey: 'draw.kind.purge', icon: 'trash', command: 'PURGE' },
   { id: 'DWGPROPS', labelKey: 'drawing_properties.title', icon: 'properties', command: 'DWGPROPS', hintKey: 'drawing_properties.hint' },
   {
     id: 'clean',
@@ -131,6 +136,11 @@ export const HOME_ANNOTATION_PANEL = panel('annotation', 'ribbon.panel.annotatio
   { id: 'DIMLINEAR', labelKey: 'draw.kind.dimlinear', icon: 'dimlinear', command: 'DIMLINEAR', large: true },
   { id: 'MLEADER', labelKey: 'draw.kind.mleader', icon: 'mleader', command: 'MLEADER' },
   { id: 'TABLE', labelKey: 'draw.kind.table', icon: 'table', command: 'TABLE' },
+  // Home ▸ Annotation (expanded) ▸ Dimension Style. The reference keeps this
+  // manager one expansion away in the same panel; it is appended last so the
+  // compact reference set (TEXT … TABLE) keeps its exact order and spacing. The
+  // bare word opens the same Dimension Style Manager the contextual tab offers.
+  { id: 'DIMSTYLE', labelKey: 'draw.kind.dimstyle', icon: 'properties', command: 'DIMSTYLE', hintKey: 'draw.kind.dimstyle.hint' },
 ]);
 
 export const HOME_LAYERS_PANEL = panel('layers', 'layers.panel', LAYER_PANEL_ITEMS, {
@@ -245,6 +255,12 @@ export const ANNOTATE_TEXT_PANEL = panel('text', 'ribbon.panel.text', [
   // Find and Replace Text: a chrome-local dialog fed by the existing host FIND
   // selector (`FIND <needle>` / `FIND <needle> => <replacement>`).
   { id: 'FIND', labelKey: 'draw.kind.find', icon: 'search', action: SHELL_ACTIONS.findReplace },
+  // Annotate ▸ Text ▸ Text Style: the reference's style drop-down is this
+  // panel's gallery control (see `TEXT_STYLE_GALLERY`), and this button opens
+  // the same Text Style Manager the bare `STYLE` selector does. It is not
+  // `FONTS` — that entry is the font-resource registry, an annotation
+  // dependency, not the drawing's stored text styles.
+  { id: 'STYLE', labelKey: 'draw.kind.style', icon: 'font', command: 'STYLE', hintKey: 'draw.kind.style.hint' },
   // Extension: the font registry is an annotation dependency, not a reference
   // panel of its own.
   { id: 'FONTS', labelKey: 'resources.fonts', icon: 'font', command: 'FONTS' },
@@ -266,6 +282,12 @@ export const ANNOTATE_DIMENSION_PANEL = panel('dimension', 'ribbon.panel.dimensi
 
 export const ANNOTATE_LEADER_PANEL = panel('leader', 'ribbon.panel.leader', [
   { id: 'MLEADER', labelKey: 'draw.kind.mleader', icon: 'mleader', command: 'MLEADER', large: true },
+  // Annotate ▸ Leaders ▸ multileader style. The reference panel leads with a
+  // multileader-style drop-down; this build's host publishes no leader-style
+  // list to fill one, so the panel offers the real `MLEADERSTYLE` manager button
+  // instead of an empty or invented drop-down. Add Leader / Remove Leader stay
+  // absent: the host has no such selectors.
+  { id: 'MLEADERSTYLE', labelKey: 'draw.kind.mleaderstyle', icon: 'properties', command: 'MLEADERSTYLE', hintKey: 'draw.kind.mleaderstyle.hint' },
 ]);
 
 export const ANNOTATE_TABLE_PANEL = panel('table', 'ribbon.panel.table', [
@@ -313,6 +335,12 @@ export const VIEW_STANDARD_PANEL = panel('standard', 'ribbon.panel.standard', [
   { id: 'PLAN', labelKey: 'view.plan', icon: 'view', command: 'PLAN' },
 ], { rows: 2 });
 
+// View ▸ Named Views (the reference's panel name; the catalog value behind
+// `ribbon.panel.viewstate` now reads "Named Views" in both locales). Its `VIEW`
+// entry is the view manager and VIEWBACK/VIEWFORWARD walk the view stack;
+// REDRAW/REGEN are this build's extension rows in the same panel. The key keeps
+// its historical identifier so no saved layout, title key or test string
+// changes.
 export const VIEW_STATE_PANEL = panel('viewstate', 'ribbon.panel.viewstate', [
   { id: 'REDRAW', labelKey: 'draw.kind.redraw', icon: 'view', command: 'REDRAW', hintKey: 'draw.kind.redraw.hint' },
   { id: 'REDRAWALL', labelKey: 'draw.kind.redrawall', icon: 'view', command: 'REDRAWALL', hintKey: 'draw.kind.redrawall.hint' },
@@ -327,9 +355,10 @@ export const VIEW_DISPLAY_PANEL = panel('display', 'ribbon.panel.display', [
   { id: 'GRID', labelKey: 'overlay.grid', icon: 'grid', command: 'GRID' },
   { id: 'SNAP', labelKey: 'status.toggle.snap', icon: 'snap', command: 'SNAP' },
   { id: 'ORTHO', labelKey: 'status.toggle.ortho', icon: 'angle', command: 'ORTHO' },
-  // ADR-0055 D6: ATTDISP is a session display setting (Normal/On/Off). The bare
-  // button toggles Normal/Off; the typed line sets all three modes.
-  { id: 'ATTDISP', labelKey: 'draw.kind.attdisp', icon: 'eye', command: 'ATTDISP', hintKey: 'draw.kind.attdisp.hint' },
+  // ATTDISP is **not** here: the reference's View ▸ Display panel has no such
+  // button, so this build no longer offers a tile in that position. The command
+  // itself stays fully wired (catalog, typed `ATTDISP NORMAL|ON|OFF`, and the
+  // attribute-selection contextual tab); only the invented ribbon slot is gone.
 ]);
 
 // View keeps the one drawing-status report; the application-wide entries
@@ -384,11 +413,12 @@ export const INSERT_CONTENT_PANEL = panel('content', 'ribbon.panel.content', [
 export const ANNOTATE_SCALING_PANEL = panel('annotation_scaling', 'ribbon.panel.annotation_scaling', [
   { id: 'SCALELISTEDIT', labelKey: 'draw.kind.scalelistedit', icon: 'scale', command: 'SCALELISTEDIT', large: true, hintKey: 'draw.kind.scalelistedit.hint' },
 ]);
-// Coordinates: the UCS family now drives the active work plane and named table;
-// the reference coordinates panel stays the one UCSICON overlay toggle while UCS
-// and UCSMAN are reachable from the command line and catalog.
+// Coordinates: the reference panel's UCS Icon toggle plus its Named UCS button
+// (the bare `UCSMAN` manager). Both are real selectors: UCSICON flips the icon
+// overlay, UCSMAN opens the UCS Manager over the document's named-UCS table.
 export const VIEW_COORDINATES_PANEL = panel('coordinates', 'ribbon.panel.coordinates', [
   { id: 'UCSICON', labelKey: 'draw.kind.ucsicon', icon: 'axes', command: 'UCSICON', hintKey: 'draw.kind.ucsicon.hint' },
+  { id: 'UCSMAN', labelKey: 'draw.kind.ucsman', icon: 'properties', command: 'UCSMAN', hintKey: 'draw.kind.ucsman.hint' },
 ]);
 // Viewports: every button here is a real router command (VPMIN/VPMAX are
 // payload-free session moves, the rest take their documented typed argument or

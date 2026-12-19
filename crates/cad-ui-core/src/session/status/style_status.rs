@@ -107,6 +107,24 @@ pub struct CadDimStyleStatus {
     pub dim_line_increment: f64,
     /// `DIMCONTINUEMODE`: continue-dimension mode flag.
     pub continue_mode: bool,
+    /// `DIMLTYPE`: dimension-line linetype token (`ByBlock` by default).
+    pub dim_line_linetype: String,
+    /// `DIMLWD`: dimension-line lineweight token (`ByBlock` by default).
+    pub dim_line_lineweight: String,
+    /// `DIMLWE`: extension-line lineweight token (`ByBlock` by default).
+    pub ext_line_lineweight: String,
+    /// `DIMTFAC`: fraction/tolerance text height scale (`1.0` by default).
+    pub text_fraction_scale: f64,
+    /// `DIMFRAC`: stacked-fraction format code (`0..=4`).
+    pub fraction_format: i16,
+    /// `DIMARCSYM`: arc-length symbol position code (`0..=2`).
+    pub arc_length_symbol: i16,
+    /// `DIMBLK1`: first arrowhead block name (`""` = built-in arrow).
+    pub arrow_block_1: String,
+    /// `DIMBLK2`: second arrowhead block name (`""` = built-in arrow).
+    pub arrow_block_2: String,
+    /// `DIMLDRBLK`: leader arrowhead block name (`""` = built-in arrow).
+    pub leader_arrow_block: String,
 }
 
 /// One stored `MLEADERSTYLE` table row (`cad_status.mleaderStyles[]`).
@@ -204,6 +222,15 @@ impl CadDimStyleStatus {
             dim_line_extension: style.dim_line_extension,
             dim_line_increment: style.dim_line_increment,
             continue_mode: style.continue_mode,
+            dim_line_linetype: style.dim_line_linetype().to_string(),
+            dim_line_lineweight: style.dim_line_lineweight().to_string(),
+            ext_line_lineweight: style.ext_line_lineweight().to_string(),
+            text_fraction_scale: style.text_fraction_scale(),
+            fraction_format: style.fraction_format(),
+            arc_length_symbol: style.arc_length_symbol(),
+            arrow_block_1: style.arrow_block_1().to_string(),
+            arrow_block_2: style.arrow_block_2().to_string(),
+            leader_arrow_block: style.leader_arrow_block().to_string(),
         }
     }
 }

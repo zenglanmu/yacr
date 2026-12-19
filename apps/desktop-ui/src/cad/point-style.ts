@@ -1,12 +1,14 @@
 // Point Style dialog model (pure data, no React/DOM).
 //
-// AutoCAD's bare PTYPE opens the Point Style dialog; this build reads the
-// drawing's real $PDMODE/$PDSIZE from `cad_status.systemVariables[]` (the same
-// modelled SETVAR rows the System Variables dialog shows) and writes through
-// the existing typed `PTYPE <code> [<size>]` command. The renderer's supported
-// domain is base bits 0..4 (0 dot, 1 none, 2 plus, 3 cross, 4 vertical tick)
-// plus surround bits 32 circle / 64 square; anything else is reported, never
-// silently rewritten here.
+// The reference opens the Point Style dialog from `Format ▸ Point Style`, whose
+// command word is `DDPTYPE`; this build also answers the bare `PTYPE` spelling
+// for the same dialog. It reads the drawing's real $PDMODE/$PDSIZE from
+// `cad_status.systemVariables[]` (the same modelled SETVAR rows the System
+// Variables dialog shows) and writes through the existing typed
+// `PTYPE <code> [<size>]` command — `DDPTYPE` never carries the value form.
+// The renderer's supported domain is base bits 0..4 (0 dot, 1 none, 2 plus,
+// 3 cross, 4 vertical tick) plus surround bits 32 circle / 64 square; anything
+// else is reported, never silently rewritten here.
 import { systemVariablesOf } from './cad-status.ts';
 import type { CadStatus } from './cad-status.ts';
 
@@ -63,9 +65,12 @@ export interface PointStyleDraft {
 
 const SIZE_INPUT = /^\d+(?:\.\d+)?$/;
 
-/** Whether typed text is the bare `PTYPE` dialog selector. */
+/** The dialog selector words: the reference `DDPTYPE` and this build's `PTYPE`. */
+const POINT_STYLE_DIALOG_COMMANDS: readonly string[] = Object.freeze(['PTYPE', 'DDPTYPE']);
+
+/** Whether typed text is the bare `PTYPE`/`DDPTYPE` dialog selector. */
 export function isPointStyleDialogCommand(text: unknown): boolean {
-  return String(text ?? '').trim().toUpperCase() === 'PTYPE';
+  return POINT_STYLE_DIALOG_COMMANDS.includes(String(text ?? '').trim().toUpperCase());
 }
 
 /** Read the drawing's live PDMODE/PDSIZE from the modelled system-variable rows. */

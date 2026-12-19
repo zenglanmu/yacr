@@ -1,9 +1,11 @@
 // ADR-0055 M3 UI wiring: the block-attribute commands are real panel entries.
 //
 // The Rust lane is the behaviour authority; this suite pins only the surface:
-// Insert ▸ Block Definition carries ATTDEF/ATTSYNC/BATTMAN/BATTORDER and
-// View ▸ Display carries ATTDISP, each command is catalogued once with real
-// label/hint keys in both locales, and the typed line is admitted locally.
+// Insert ▸ Block Definition carries ATTDEF/ATTSYNC/BATTMAN/BATTORDER, each
+// command is catalogued once with real label/hint keys in both locales, and the
+// typed line is admitted locally. ATTDISP has no reference ribbon tile, so the
+// View ▸ Display slot it used to occupy is gone; the command itself (catalog,
+// typed NORMAL/ON/OFF, contextual attribute tab) is unchanged.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { RIBBON_TABS } from '../src/ribbon/tabs.ts';
@@ -15,7 +17,8 @@ import { HOST_NAMES, readCatalog } from './helpers.ts';
 setCommandCatalog(HOST_NAMES);
 
 const BLOCK_PANEL = ['ATTDEF', 'ATTSYNC', 'BATTMAN', 'BATTORDER'];
-const DISPLAY_PANEL = ['ATTDISP'];
+// Catalogued and typed-admitted, but deliberately **not** a View ▸ Display tile.
+const CATALOG_ONLY = ['ATTDISP'];
 const DOC = { documentLabel: 'drawing.dwg', loading: false };
 
 function panel(tabId: string, panelId: string) {
@@ -41,18 +44,21 @@ test('Insert ▸ Block Definition carries the four attribute commands', () => {
   }
 });
 
-test('View ▸ Display carries ATTDISP as a session display setting', () => {
+test('View ▸ Display no longer carries an invented ATTDISP tile', () => {
   const display = panel('view', 'display');
   const item = display.items.find(entry => entry.id === 'ATTDISP');
-  assert.ok(item, 'display must carry ATTDISP');
-  assert.equal(item.command, 'ATTDISP');
-  assert.equal(item.hintKey, 'draw.kind.attdisp.hint');
+  assert.equal(item, undefined, 'the reference has no attribute-visibility tile in View > Display');
+  // The command is still fully wired: it is catalogued once (below) and its
+  // typed form is admitted with an open drawing.
+  assert.equal(COMMAND_CATALOG.filter(entry => entry.id === 'ATTDISP').length, 1);
+  assert.deepEqual(display.items.map(entry => entry.id), ['GRID', 'SNAP', 'ORTHO'],
+    'the three real drafting switches keep their slots');
 });
 
 test('each wired attribute command is catalogued once with both hint locales', async () => {
   const en = await readCatalog('en');
   const zh = await readCatalog('zh-CN');
-  for (const id of [...BLOCK_PANEL, ...DISPLAY_PANEL]) {
+  for (const id of [...BLOCK_PANEL, ...CATALOG_ONLY]) {
     const rows = COMMAND_CATALOG.filter(command => command.id === id);
     assert.equal(rows.length, 1, `${id} must be catalogued once`);
     assert.equal(rows[0].labelKey, labelSlug(id), `${id} label key`);

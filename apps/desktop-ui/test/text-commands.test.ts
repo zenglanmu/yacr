@@ -68,7 +68,9 @@ test('the three text commands are annotate-group catalogue rows', () => {
 test('the annotate panel carries the three buttons and TCASE five mode rows', () => {
   const items = annotationPanel().items;
   const ids = items.map(item => item.id);
-  assert.deepEqual(ids, ['TEXT', 'MTEXT', 'SCALETEXT', 'TORIENT', 'TCASE', 'TXT2MTXT', 'TEXTMASK', 'TEXTUNMASK', 'FIND', 'FONTS']);
+  // `STYLE` (the Text Style manager, added with the reference's Annotate > Text
+  // panel entry) sits after Find and before the extension `FONTS` registry.
+  assert.deepEqual(ids, ['TEXT', 'MTEXT', 'SCALETEXT', 'TORIENT', 'TCASE', 'TXT2MTXT', 'TEXTMASK', 'TEXTUNMASK', 'FIND', 'STYLE', 'FONTS']);
 
   const torient = items.find(item => item.id === 'TORIENT');
   assert.equal(torient.command, 'TORIENT');

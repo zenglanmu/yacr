@@ -28,6 +28,44 @@
             }
         };
     }
+    /// A flat table whose **extended** fields were added after the first archive
+    /// shape. The required set is always written and must be present; each
+    /// extended field is written only when it differs from `$defaults` and
+    /// decodes back to the default when its key is absent, so a row written by
+    /// an older build still decodes and a default row stays byte-identical to
+    /// the older shape.
+    macro_rules! flat_table_compat {
+        ($encode_fn:ident, $decode_fn:ident, $db_map:ident, $ty:ident, $path:literal,
+         $defaults:expr,
+         { $($field:ident : $enc:ident / $take:ident),* $(,)? },
+         { $($efield:ident : $eenc:ident / $etake:ident),* $(,)? }) => {
+            fn $encode_fn(db: &DrawingDatabase) -> Vec<Value> {
+                #[allow(unused_variables)]
+                let base: $ty = $defaults;
+                db.$db_map.values().map(|row| {
+                    let mut map = Map::new();
+                    $( map.insert(stringify!($field).to_string(), $enc(&row.$field)); )*
+                    $(
+                        if row.$efield != base.$efield {
+                            map.insert(stringify!($efield).to_string(), $eenc(&row.$efield));
+                        }
+                    )*
+                    Value::Object(map)
+                }).collect()
+            }
+            fn $decode_fn(value: &Value) -> Result<$ty, String> {
+                let mut r = Reader::new(value, $path)?;
+                let mut decoded: $ty = $defaults;
+                $( decoded.$field = r.$take(stringify!($field))?; )*
+                $(
+                    if let Some(found) = r.$etake(stringify!($efield))? {
+                        decoded.$efield = found;
+                    }
+                )*
+                r.finish()?; Ok(decoded)
+            }
+        };
+    }
     /// Decode every row of one table keyed by a field (`value.<key>`).
     macro_rules! collect_by_field {
         ($tables:expr, $kind:ident, $row_fn:ident, $key:ident, $what:literal) => {{

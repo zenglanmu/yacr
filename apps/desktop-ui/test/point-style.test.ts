@@ -48,18 +48,30 @@ const baseStatus = {
   selection: { count: 0, empty: true, rows: [], mixedKeys: [] },
 };
 
-test('bare PTYPE opens the dialog while typed PTYPE stays an argument command', () => {
+test('bare PTYPE and DDPTYPE open the dialog while typed PTYPE stays an argument command', () => {
   assert.equal(isPointStyleDialogCommand('PTYPE'), true);
   assert.equal(isPointStyleDialogCommand(' ptype '), true);
+  // The reference spelling from Format ▸ Point Style is the same dialog; the
+  // catalog lists it, and no ribbon button is invented (the reference has none).
+  assert.equal(isPointStyleDialogCommand('DDPTYPE'), true);
+  assert.equal(isPointStyleDialogCommand(' ddptype '), true);
   assert.equal(isPointStyleDialogCommand('PTYPE 35'), false);
   assert.equal(isPointStyleDialogCommand('PTYPE 35 2.5'), false);
+  assert.equal(isPointStyleDialogCommand('DDPTYPE 35'), false);
   assert.deepEqual(localSelectorFor('PTYPE', 'desktop'), { kind: 'pointStyle' });
   assert.deepEqual(localSelectorFor(' ptype ', 'mobile'), { kind: 'pointStyle' });
+  assert.deepEqual(localSelectorFor('DDPTYPE', 'desktop'), { kind: 'pointStyle' });
+  assert.deepEqual(localSelectorFor(' ddptype ', 'mobile'), { kind: 'pointStyle' });
   assert.equal(localSelectorFor('PTYPE 35 2.5', 'desktop'), null);
+  assert.equal(localSelectorFor('DDPTYPE 35', 'desktop'), null);
   const doc = { documentLabel: 'plan.dwg', loading: false };
   for (const line of ['PTYPE 35', 'PTYPE 35 2.5', 'PTYPE 3 -20']) {
     assert.equal(admitCommandText(line, { status: doc }).kind, 'admitted', line);
   }
+  // `DDPTYPE` is the bare chrome selector only: a value tail is not a second
+  // grammar (it is refused locally instead of reaching the router).
+  assert.equal(admitCommandText('DDPTYPE', { status: doc }).kind, 'admitted');
+  assert.equal(admitCommandText('DDPTYPE 35', { status: doc }).kind, 'unsupported');
 });
 
 test('PDMODE base/surround bits round-trip and unsupported modes stay unsupported', () => {

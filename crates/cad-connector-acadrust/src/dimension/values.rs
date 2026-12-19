@@ -54,6 +54,37 @@ pub(crate) fn db_dim_style(style: &DimStyle, id: DimStyleId) -> cad_db::DimStyle
         // DIMCONTINUEMODE is drawing-level and not modelled by acadrust; the
         // table carries the documented On default (declared, ADR 0017 B.2(b)).
         continue_mode: true,
+        // Extended variables. acadrust stores the lineweights as DXF codes and
+        // the arrow blocks as both handles and R13-style names; the database
+        // row stores the tokens the DIMSTYLE grammar accepts.
+        dim_line_linetype: "ByBlock".to_string(),
+        dim_line_lineweight: lineweight_token(style.dimlwd),
+        ext_line_lineweight: lineweight_token(style.dimlwe),
+        text_fraction_scale: style.dimtfac,
+        fraction_format: style.dimfrac,
+        arc_length_symbol: style.dimarcsym,
+        arrow_block_1: style.dimblk1_name.clone(),
+        arrow_block_2: style.dimblk2_name.clone(),
+        // acadrust carries only the DIMLDRBLK handle (no R13 name), so the name
+        // cannot be recovered on import; the built-in arrow is the declared
+        // fallback.
+        leader_arrow_block: String::new(),
+    }
+}
+
+/// A DXF lineweight code as the token the `DIMSTYLE` grammar stores.
+///
+/// `-3` is `Default`, `-2` `ByBlock`, `-1` `ByLayer`; a non-negative code is
+/// hundredths of a millimetre and is printed with the two decimals the canonical
+/// millimetre list uses. An unknown negative code falls back to the pinned
+/// `ByBlock` default rather than inventing a token.
+fn lineweight_token(code: i16) -> String {
+    match code {
+        -3 => "Default".to_string(),
+        -2 => "ByBlock".to_string(),
+        -1 => "ByLayer".to_string(),
+        value if value >= 0 => format!("{:.2}", f64::from(value) / 100.0),
+        _ => "ByBlock".to_string(),
     }
 }
 

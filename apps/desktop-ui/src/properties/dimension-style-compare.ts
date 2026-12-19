@@ -1,8 +1,8 @@
 // Compare Dimension Styles model (pure data, read-only).
 //
 // Each row is one stored host variable whose normalized value differs between
-// the two style rows. The official dialog exposes only the fields the host can
-// draw (the same 33 stored variables the Modify tabs edit).
+// the two style rows. The official dialog exposes only the fields the host
+// stores (the same 42 variables the Modify tabs edit).
 import type { CadDimStyleStatus } from '../cad/cad-status.ts';
 import {
   DIM_STYLE_ALL_FIELDS,

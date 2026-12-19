@@ -112,7 +112,10 @@ test('MLEADER sits in the Home Annotation panel and the Annotate Leader panel, w
 
   const annotate = RIBBON_TABS.find(tab => tab.id === 'annotate');
   const leader = annotate.panels.find(panel => panel.id === 'leader');
-  assert.deepEqual(leader.items.map(entry => entry.id), [MLEADER.id]);
+  // The reference Leaders panel leads with its multileader-style control; this
+  // build has no leader-style list, so the real `MLEADERSTYLE` manager button
+  // follows the Multileader tile instead of an invented drop-down.
+  assert.deepEqual(leader.items.map(entry => entry.id), [MLEADER.id, 'MLEADERSTYLE']);
   assert.equal(leader.items[0].large, true, 'the Annotate Leader tile is the primary one');
 
   // No other panel smuggles the command in.

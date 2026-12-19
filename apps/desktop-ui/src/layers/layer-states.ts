@@ -10,6 +10,12 @@
 // The snapshot contains layer attributes, the active layer and temporary
 // visibility overrides; it is session-only (no DWG persistence). Nothing here
 // invents a state or converts a refusal into success.
+//
+// `Update` is **not** a second command: the host's `LayerStates::save` replaces
+// (case-insensitively) an existing snapshot and re-appends it as the newest one,
+// so re-saving under the selected name is the real "write the current layer
+// table into this state" action. [`confirmLayerStateUpdate`] checks that
+// read-back instead of trusting the queued write.
 
 /** The request-carrying host read for the saved layer states. */
 export const LAYER_STATES_COMMAND = 'cad_layer_states';
@@ -44,42 +50,58 @@ export interface LayerStatesAnswer {
 /** The three write actions the dialog can dispatch. */
 export type LayerStateAction = 'save' | 'restore' | 'delete';
 
-/**
- * The Layer States Manager's list-side button order, exactly as AutoCAD 2024's
- * dialog shows it (from top to bottom). Only `new` and `delete` have a real
- * action in this build (`new` focuses the inline name form, which saves through
- * `LAYERSTATE SAVE <name>`; `delete` uses the two-step confirmation and
- * `LAYERSTATE DELETE <name>`). Every other row is a disabled placeholder whose
- * `pendingKey` names the precise missing host capability — it never produces a
- * command or a fake success.
- */
+/** The Layer States Manager's list-side button identifiers, in official order. */
 export type LayerStateManagerActionId =
   | 'new' | 'update' | 'edit' | 'rename' | 'delete' | 'import' | 'export';
+
+/**
+ * How much of one button this build really does.
+ *
+ * * `real` — dispatches a real host write: `New...` focuses the inline form that
+ *   saves through `LAYERSTATE SAVE <name>`, `Update` re-saves the current layer
+ *   table under the selected name (the host replaces that snapshot), `Delete`
+ *   uses the two-step confirmation and `LAYERSTATE DELETE <name>`.
+ * * `shell` — opens an honest read-only shell: `Edit...` renders the Edit Layer
+ *   State dialog with the state's real name and captured layer count, and every
+ *   per-layer field disabled pending. The shell never writes.
+ * * `pending` — disabled button whose `pendingKey` names the precise missing
+ *   host capability (`Rename`, `Import...`, `Export...`); it never produces a
+ *   command or a fake success.
+ */
+export type LayerStateManagerActionKind = 'real' | 'shell' | 'pending';
 
 /** One list-side Layer States Manager button. */
 export interface LayerStateManagerAction {
   readonly id: LayerStateManagerActionId;
-  /** i18n key for the official AutoCAD 2024 button label. */
+  /** i18n key for the official button label. */
   readonly labelKey: string;
-  /** Whether this build can really perform the action. */
-  readonly real: boolean;
-  /** i18n key for the honest pending sentence when not real, else `null`. */
+  /** What this build really does for the button. */
+  readonly kind: LayerStateManagerActionKind;
+  /**
+   * i18n key for the honest pending sentence (`shell`/`pending`), or `null` for
+   * a `real` action.
+   */
   readonly pendingKey: string | null;
 }
 
-/** Official AutoCAD 2024 button order: New..., Update, Edit..., Rename, Delete, Import..., Export... */
+/**
+ * The official button order recorded from the Layer States Manager reference
+ * (Name / Space / Same as DWG / Description columns, buttons
+ * `New... / Update / Edit... / Rename / Delete / Import... / Export...`):
+ * New..., Update, Edit..., Rename, Delete, Import..., Export...
+ */
 export const LAYER_STATE_MANAGER_ACTIONS: readonly LayerStateManagerAction[] = [
-  { id: 'new', labelKey: 'layers.states.new', real: true, pendingKey: null },
-  { id: 'update', labelKey: 'layers.states.update', real: false, pendingKey: 'layers.states.pending_update' },
-  { id: 'edit', labelKey: 'layers.states.edit', real: false, pendingKey: 'layers.states.pending_edit' },
-  { id: 'rename', labelKey: 'layers.states.rename', real: false, pendingKey: 'layers.states.pending_rename' },
-  { id: 'delete', labelKey: 'layers.states.delete', real: true, pendingKey: null },
-  { id: 'import', labelKey: 'layers.states.import', real: false, pendingKey: 'layers.states.pending_import' },
-  { id: 'export', labelKey: 'layers.states.export', real: false, pendingKey: 'layers.states.pending_export' },
+  { id: 'new', labelKey: 'layers.states.new', kind: 'real', pendingKey: null },
+  { id: 'update', labelKey: 'layers.states.update', kind: 'real', pendingKey: null },
+  { id: 'edit', labelKey: 'layers.states.edit', kind: 'shell', pendingKey: 'layers.states.pending_edit' },
+  { id: 'rename', labelKey: 'layers.states.rename', kind: 'pending', pendingKey: 'layers.states.pending_rename' },
+  { id: 'delete', labelKey: 'layers.states.delete', kind: 'real', pendingKey: null },
+  { id: 'import', labelKey: 'layers.states.import', kind: 'pending', pendingKey: 'layers.states.pending_import' },
+  { id: 'export', labelKey: 'layers.states.export', kind: 'pending', pendingKey: 'layers.states.pending_export' },
 ];
 
 /**
- * AutoCAD 2024's `Layer properties to restore` order (11 checkboxes). The host
+ * The official `Layer properties to restore` order (11 checkboxes). The host
  * `LAYERSTATE` command restores the whole snapshot at once, so the dialog
  * renders these disabled with an honest scope note — the keys only label the
  * official list.
@@ -98,7 +120,7 @@ export const LAYER_STATE_PROPERTY_LABEL_KEYS: readonly string[] = [
   'layers.states.prop.new_vp_frozen',
 ];
 
-/** AutoCAD 2024's `Restore options` order (2 checkboxes), also disabled. */
+/** The official `Restore options` order (2 checkboxes), also disabled. */
 export const LAYER_STATE_RESTORE_OPTION_LABEL_KEYS: readonly string[] = [
   'layers.states.turn_off_missing',
   'layers.states.viewport_overrides',
@@ -162,6 +184,81 @@ export function layerStateCommand(action: LayerStateAction, name: unknown): stri
   if (action === 'restore') return `${LAYERSTATE_COMMAND} RESTORE ${trimmed}`;
   if (action === 'delete') return `${LAYERSTATE_COMMAND} DELETE ${trimmed}`;
   return null;
+}
+
+/**
+ * The real `Update` write: re-save the current layer table **under the selected
+ * state's own name**.
+ *
+ * The host's store is the replacement authority: `LayerStates::save` removes a
+ * snapshot whose name matches case-insensitively and appends the new one, so the
+ * updated state also becomes the newest row. Names are carried exactly like
+ * [`layerStateCommand`] (trimmed, spaces kept, control characters refused), and
+ * `null` means the name cannot be carried by the typed command grammar — never a
+ * silently dropped write.
+ */
+export function updateLayerStateCommand(name: unknown): string | null {
+  return layerStateCommand('save', name);
+}
+
+/** The row `name` addresses in one host answer, or `null` when it is absent. */
+export function findLayerStateRow(answer: LayerStatesAnswer, name: unknown): LayerStateRow | null {
+  if (typeof name !== 'string') return null;
+  const trimmed = name.trim();
+  if (!trimmed) return null;
+  return answer.states.find(row => row.name === trimmed) ?? null;
+}
+
+/**
+ * The result of checking one `Update` read-back.
+ *
+ * `ok` is the only success word; every other arm is an honest failure the dialog
+ * reports instead of a fabricated success.
+ */
+export type LayerStateUpdateVerdict =
+  | { readonly kind: 'ok'; readonly layerCount: number }
+  /** The host answer no longer lists the updated name at all. */
+  | { readonly kind: 'missing' }
+  /**
+   * The name is still present but is not the newest snapshot: the host appends a
+   * replaced snapshot, so this read-back predates the write (a stale mirror).
+   */
+  | { readonly kind: 'not_newest'; readonly layerCount: number }
+  /** The snapshot kept an older layer count: the replace did not take effect. */
+  | {
+    readonly kind: 'count_mismatch';
+    readonly layerCount: number;
+    readonly expected: number;
+  };
+
+/**
+ * Check one `LAYERSTATE SAVE <selected>` read-back.
+ *
+ * Confirmation is the host's own answer, not the queued write: the state must
+ * still be listed, must be the newest row (a replace re-appends it) and, when the
+ * live layer-table size is known (`expectedLayerCount`), must record exactly that
+ * many layer attributes — the snapshot the host just captured. A `null` expected
+ * count (the layer read failed) still requires presence and newest-position; the
+ * dialog then reports the count the host answered without cross-checking it.
+ */
+export function confirmLayerStateUpdate(
+  name: unknown,
+  expectedLayerCount: number | null,
+  answer: LayerStatesAnswer,
+): LayerStateUpdateVerdict {
+  const row = findLayerStateRow(answer, name);
+  if (!row) return { kind: 'missing' };
+  const newest = answer.states[answer.states.length - 1];
+  if (!newest || newest.name !== row.name) return { kind: 'not_newest', layerCount: row.layerCount };
+  if (
+    typeof expectedLayerCount === 'number'
+    && Number.isSafeInteger(expectedLayerCount)
+    && expectedLayerCount >= 0
+    && row.layerCount !== expectedLayerCount
+  ) {
+    return { kind: 'count_mismatch', layerCount: row.layerCount, expected: expectedLayerCount };
+  }
+  return { kind: 'ok', layerCount: row.layerCount };
 }
 
 /** Whether a host error sentence is a layer-state refusal worth showing in the dialog. */

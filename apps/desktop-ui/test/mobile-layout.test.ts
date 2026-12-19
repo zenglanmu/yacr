@@ -238,14 +238,15 @@ test('the drawer offers the real ribbon model minus the two chrome-collapse swit
     assert.equal(drawerItems.some(item => item.action === obsolete), false, `${obsolete} has no compact surface`);
   }
   // The File tab keeps both reference panels and the one-row domain entry: the
-  // utilities cluster still offers Audit, the recovery report, About, Options and
-  // the direct Plugins page after its palette and chrome switches are gone.
+  // utilities cluster still offers Audit, the recovery report, the Purge dialog,
+  // About, Options and the direct Plugins page after its palette and chrome
+  // switches are gone.
   // Plugins is a dialog entry, so the compact layout keeps it too, and the domain
   // switcher is reachable from the drawer as it is from the dock.
   assert.deepEqual(mobileRibbonSections('file').map(section => section.id), ['file', 'utilities', 'domain']);
   assert.deepEqual(
     mobileRibbonSections('file').at(-2).items.map(item => item.id),
-    ['audit', 'recover', 'DWGPROPS', 'about', 'options', 'plugins', 'sql'],
+    ['audit', 'recover', 'PURGE', 'DWGPROPS', 'about', 'options', 'plugins', 'sql'],
   );
   assert.deepEqual(mobileRibbonSections('file').at(-1).items.map(item => item.id), ['DOMAIN']);
   // The View tab keeps its `palettes` panel only because STATUS is a router

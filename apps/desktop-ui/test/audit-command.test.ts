@@ -68,7 +68,10 @@ test('the File tab utilities panel puts AUDIT directly after Diagnostics', () =>
   // The existing rows keep their order; nothing was reordered to make room. The
   // 2026-11-12 recovery report joins directly after AUDIT (the same read-only
   // report family); RECOVERALL/PURGEAECDATA stay catalog/command-line only.
-  assert.deepEqual(ids, ['fileinfo', 'diagnostics', 'audit', 'recover', 'DWGPROPS', 'clean', 'cmdline', 'about', 'options', 'plugins', 'sql']);
+  // `PURGE` joins after RECOVER as the reference's Application ▸ Drawing
+  // Utilities ▸ Purge entry (the Manage ▸ Cleanup copy stays as the second
+  // official path); it is a real router selector, not a shell action.
+  assert.deepEqual(ids, ['fileinfo', 'diagnostics', 'audit', 'recover', 'PURGE', 'DWGPROPS', 'clean', 'cmdline', 'about', 'options', 'plugins', 'sql']);
   // It is a real router command, not a shell action like the diagnostics panel.
   const audit = panel.items.find(item => item.id === 'audit');
   assert.deepEqual(

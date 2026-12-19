@@ -176,6 +176,24 @@ export interface CadDimStyleStatus {
   readonly dimLineExtension?: number;
   readonly dimLineIncrement?: number;
   readonly continueMode?: boolean;
+  /** `DIMLTYPE` dimension-line linetype token; absent on an older host. */
+  readonly dimLineLinetype?: string;
+  /** `DIMLWD` dimension-line lineweight token; absent on an older host. */
+  readonly dimLineLineweight?: string;
+  /** `DIMLWE` extension-line lineweight token; absent on an older host. */
+  readonly extLineLineweight?: string;
+  /** `DIMTFAC` fraction/tolerance height scale; absent on an older host. */
+  readonly textFractionScale?: number;
+  /** `DIMFRAC` stacked-fraction format code (`0..=4`). */
+  readonly fractionFormat?: number;
+  /** `DIMARCSYM` arc-length symbol position code (`0..=2`). */
+  readonly arcLengthSymbol?: number;
+  /** `DIMBLK1` first arrowhead block name (`''` = built-in arrow). */
+  readonly arrowBlock1?: string;
+  /** `DIMBLK2` second arrowhead block name (`''` = built-in arrow). */
+  readonly arrowBlock2?: string;
+  /** `DIMLDRBLK` leader arrowhead block name (`''` = built-in arrow). */
+  readonly leaderArrowBlock?: string;
 }
 
 /** One stored text-style row (`cad_status.textStyles[]`). */

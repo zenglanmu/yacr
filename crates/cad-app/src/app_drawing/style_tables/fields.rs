@@ -13,16 +13,35 @@
 use cad_db::{DimStyle, MLeaderStyle};
 use cad_domain::{MLeaderPathType, MLeaderTextAngle};
 
+/// The drawing-table lookups the [`DimStyle`] field grammar needs.
+///
+/// The caller supplies them from the authoritative database, so a name write
+/// can never store a dangling reference. Each closure returns either the
+/// canonical stored token (`linetype`/`lineweight`) or the resolution verdict
+/// (`text_style`/`block`).
+pub(crate) struct DimStyleLookups<'a> {
+    /// Whether a STYLE-table entry has this name.
+    pub(crate) text_style: &'a dyn Fn(&str) -> bool,
+    /// Canonicalize a linetype token: `ByLayer`/`ByBlock` or a table name.
+    pub(crate) linetype: &'a dyn Fn(&str) -> Result<String, String>,
+    /// Canonicalize a lineweight token: `ByLayer`/`ByBlock`/`Default` or a
+    /// canonical millimetre value.
+    pub(crate) lineweight: &'a dyn Fn(&str) -> Result<String, String>,
+    /// Resolve a BLOCK-table name to its registered spelling (`None` when the
+    /// table has no such block).
+    pub(crate) block: &'a dyn Fn(&str) -> Option<String>,
+}
+
 /// Apply one `<field> <value>` pair to a stored dimension style.
 ///
-/// `text_style_known` answers whether a text-style name resolves in the drawing's
-/// STYLE table; the caller passes the table's own resolver so a `DIMTXSTY` write
-/// can never store a dangling name.
+/// The lookups answer whether a text-style/block name resolves in the drawing's
+/// table and canonicalize a linetype/lineweight token; the caller passes the
+/// table's own resolvers so a name write can never store a dangling reference.
 pub(crate) fn apply_dim_style_field(
     style: &mut DimStyle,
     field: &str,
     value: &str,
-    text_style_known: impl Fn(&str) -> bool,
+    lookups: &DimStyleLookups<'_>,
 ) -> Result<(), String> {
     let key = field.to_ascii_lowercase();
     match key.as_str() {
@@ -65,7 +84,7 @@ pub(crate) fn apply_dim_style_field(
         "dimpost" | "postfix" => style.postfix = value.to_string(),
         "dimcen" | "center_mark" => style.center_mark = finite(value, field)?,
         "dimtxsty" | "text_style" | "text_style_name" => {
-            if !text_style_known(value) {
+            if !(lookups.text_style)(value) {
                 return Err(format!(
                     "dimstyle.unknown_text_style: the drawing has no text style named '{value}'"
                 ));
@@ -98,6 +117,46 @@ pub(crate) fn apply_dim_style_field(
         "dimdle" | "dim_line_extension" => style.dim_line_extension = non_negative(value, field)?,
         "dimdli" | "dim_line_increment" => style.dim_line_increment = positive(value, field)?,
         "dimcontinuemode" | "continue_mode" => style.continue_mode = boolean(value, field)?,
+        // ─── Extended 2026 variables ───
+        "dimltype" | "dim_line_linetype" => {
+            style.dim_line_linetype = (lookups.linetype)(value)?;
+        }
+        "dimlwd" | "dim_line_lineweight" => {
+            style.dim_line_lineweight = (lookups.lineweight)(value)?;
+        }
+        "dimlwe" | "ext_line_lineweight" => {
+            style.ext_line_lineweight = (lookups.lineweight)(value)?;
+        }
+        "dimtfac" | "text_fraction_scale" => {
+            style.text_fraction_scale = positive(value, field)?;
+        }
+        "dimfrac" | "fraction_format" => {
+            let parsed = integer(value, field)?;
+            if !(0..=4).contains(&parsed) {
+                return Err(format!(
+                    "dimstyle.value_range: {field} must be an integer in 0..=4, got {value}"
+                ));
+            }
+            style.fraction_format = parsed;
+        }
+        "dimarcsym" | "arc_length_symbol" => {
+            let parsed = integer(value, field)?;
+            if !(0..=2).contains(&parsed) {
+                return Err(format!(
+                    "dimstyle.value_range: {field} must be an integer in 0..=2, got {value}"
+                ));
+            }
+            style.arc_length_symbol = parsed;
+        }
+        "dimblk1" | "arrow_block_1" => {
+            style.arrow_block_1 = arrow_block_name(value, field, lookups.block)?;
+        }
+        "dimblk2" | "arrow_block_2" => {
+            style.arrow_block_2 = arrow_block_name(value, field, lookups.block)?;
+        }
+        "dimldrblk" | "leader_arrow_block" => {
+            style.leader_arrow_block = arrow_block_name(value, field, lookups.block)?;
+        }
         other => {
             return Err(format!(
                 "dimstyle.unknown_field: '{other}' is not a stored DIMSTYLE variable; the \
@@ -106,6 +165,22 @@ pub(crate) fn apply_dim_style_field(
         }
     }
     Ok(())
+}
+
+/// One `DIMBLK1`/`DIMBLK2`/`DIMLDRBLK` value: the empty name is the built-in
+/// arrow, anything else must resolve in the drawing's BLOCK table.
+fn arrow_block_name(
+    value: &str,
+    field: &str,
+    resolve: &dyn Fn(&str) -> Option<String>,
+) -> Result<String, String> {
+    let name = value.trim();
+    if name.is_empty() {
+        return Ok(String::new());
+    }
+    resolve(name).ok_or_else(|| {
+        format!("dimstyle.unknown_block: {field}: the drawing has no block named '{name}'")
+    })
 }
 
 /// Apply one `<field> <value>` pair to a stored multileader style.

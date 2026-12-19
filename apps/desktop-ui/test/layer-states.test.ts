@@ -1,6 +1,7 @@
 // Layer States Manager contract: wire normalisation, typed LAYERSTATE command
-// builders, the AutoCAD 2024 action/property specs, and the dialog/toolbar
-// integration read as source (no DOM).
+// builders, the official action/property specs, the real `Update` read-back
+// check, the Edit Layer State shell and the dialog/toolbar integration read as
+// source (no DOM).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readCatalog, readModule } from './helpers.ts';
@@ -10,9 +11,12 @@ import {
   LAYER_STATE_PROPERTY_LABEL_KEYS,
   LAYER_STATE_RESTORE_OPTION_LABEL_KEYS,
   LAYERSTATE_COMMAND,
+  confirmLayerStateUpdate,
+  findLayerStateRow,
   isLayerStateError,
   layerStateCommand,
   parseLayerStatesAnswer,
+  updateLayerStateCommand,
 } from '../src/layers/layer-states.ts';
 
 const zh = await readCatalog('zh-CN');
@@ -66,26 +70,35 @@ test('only layer-state host reasons are treated as dialog errors', () => {
   assert.equal(isLayerStateError(null), false);
 });
 
-test('the manager lists AutoCAD 2024\'s buttons in official order with honest pending entries', () => {
+test('the manager lists the official buttons in order and marks real, shell and pending entries', () => {
   assert.deepEqual(
     LAYER_STATE_MANAGER_ACTIONS.map(action => action.id),
     ['new', 'update', 'edit', 'rename', 'delete', 'import', 'export'],
   );
-  // English labels are the official 2024 screenshot/Help wording verbatim.
+  // English labels are the recorded official screenshot/Help wording verbatim.
   assert.deepEqual(
     LAYER_STATE_MANAGER_ACTIONS.map(action => en[action.labelKey]),
     ['New...', 'Update', 'Edit...', 'Rename', 'Delete', 'Import...', 'Export...'],
   );
-  // Only New... and Delete are real; every other button names its missing host
-  // capability and must never claim to be implemented.
+  // New... / Update / Delete dispatch real host writes; Edit... opens the honest
+  // read-only shell; Rename / Import... / Export... stay pending.
   assert.deepEqual(
-    LAYER_STATE_MANAGER_ACTIONS.filter(action => action.real).map(action => action.id),
-    ['new', 'delete'],
+    LAYER_STATE_MANAGER_ACTIONS.filter(action => action.kind === 'real').map(action => action.id),
+    ['new', 'update', 'delete'],
+  );
+  assert.deepEqual(
+    LAYER_STATE_MANAGER_ACTIONS.filter(action => action.kind === 'shell').map(action => action.id),
+    ['edit'],
+  );
+  assert.deepEqual(
+    LAYER_STATE_MANAGER_ACTIONS.filter(action => action.kind === 'pending').map(action => action.id),
+    ['rename', 'import', 'export'],
   );
   for (const action of LAYER_STATE_MANAGER_ACTIONS) {
     assert.ok(zh[action.labelKey]?.trim(), `zh label ${action.labelKey}`);
     assert.ok(en[action.labelKey]?.trim(), `en label ${action.labelKey}`);
-    if (action.real) {
+    assert.equal(action.real, undefined, `${action.id} carries no stale boolean`);
+    if (action.kind === 'real') {
       assert.equal(action.pendingKey, null, action.id);
     } else {
       assert.equal(typeof action.pendingKey, 'string', action.id);
@@ -96,7 +109,64 @@ test('the manager lists AutoCAD 2024\'s buttons in official order with honest pe
   }
 });
 
-test('the restore-option and 11-property lists follow the official 2024 order', () => {
+test('Update re-saves under the selected name and is confirmed by the read-back', () => {
+  // The write is the ordinary SAVE line: the host replaces a same-name snapshot.
+  assert.equal(updateLayerStateCommand('  Plan A  '), 'LAYERSTATE SAVE Plan A');
+  assert.equal(updateLayerStateCommand('Plan A'), layerStateCommand('save', 'Plan A'));
+  for (const bad of ['', '   ', '\n', 'A\nB', null, undefined, 42, {}]) {
+    assert.equal(updateLayerStateCommand(bad), null, String(bad));
+  }
+
+  const answer = (states, cap = 32) => ({ states, cap });
+  // A replace re-appends the snapshot as the newest row with the drawing's count.
+  assert.deepEqual(
+    confirmLayerStateUpdate('Plan A', 6, answer([
+      { name: 'Plan B', layerCount: 3 },
+      { name: 'Plan A', layerCount: 6 },
+    ])),
+    { kind: 'ok', layerCount: 6 },
+  );
+  // Without a live layer count the check is presence + newest position only.
+  assert.deepEqual(
+    confirmLayerStateUpdate('Plan A', null, answer([{ name: 'Plan A', layerCount: 6 }])),
+    { kind: 'ok', layerCount: 6 },
+  );
+  // A name the answer no longer lists is a failure, never an assumed success.
+  assert.deepEqual(
+    confirmLayerStateUpdate('Plan A', 6, answer([{ name: 'Plan B', layerCount: 3 }])),
+    { kind: 'missing' },
+  );
+  // Still not the newest row: the answer predates the queued write.
+  assert.deepEqual(
+    confirmLayerStateUpdate('Plan A', 6, answer([
+      { name: 'Plan A', layerCount: 6 },
+      { name: 'Plan B', layerCount: 3 },
+    ])),
+    { kind: 'not_newest', layerCount: 6 },
+  );
+  // The snapshot kept an older layer count: the replace did not take effect.
+  assert.deepEqual(
+    confirmLayerStateUpdate('Plan A', 6, answer([{ name: 'Plan A', layerCount: 5 }])),
+    { kind: 'count_mismatch', layerCount: 5, expected: 6 },
+  );
+  // A non-integer expected count is not used as a cross-check.
+  assert.deepEqual(
+    confirmLayerStateUpdate('Plan A', Number.NaN, answer([{ name: 'Plan A', layerCount: 5 }])),
+    { kind: 'ok', layerCount: 5 },
+  );
+});
+
+test('findLayerStateRow resolves the exact stored name and never guesses', () => {
+  const answer = { states: [{ name: 'Plan A', layerCount: 2 }], cap: 32 };
+  assert.deepEqual(findLayerStateRow(answer, ' Plan A '), { name: 'Plan A', layerCount: 2 });
+  assert.equal(findLayerStateRow(answer, 'plan a'), null);
+  assert.equal(findLayerStateRow(answer, 'Plan'), null);
+  assert.equal(findLayerStateRow(answer, ''), null);
+  assert.equal(findLayerStateRow(answer, null), null);
+  assert.equal(findLayerStateRow({ states: [], cap: 0 }, 'Plan A'), null);
+});
+
+test('the restore-option and 11-property lists follow the official order', () => {
   assert.deepEqual(
     LAYER_STATE_PROPERTY_LABEL_KEYS.map(key => en[key]),
     [
@@ -158,7 +228,7 @@ test('the dialog reads cad_layer_states, writes via the shared funnel and is a p
   assert.ok(dialog.includes('onClick={focusNewState}'));
 });
 
-test('the dialog mirrors the AutoCAD 2024 layer-states layout and disables unmodelled controls', async () => {
+test('the dialog mirrors the official layer-states layout and disables unmodelled controls', async () => {
   const dialog = await readModule('components/LayerStatesDialog.tsx');
   // Title, group captions and official button labels come from the catalogs.
   for (const key of [
@@ -193,7 +263,10 @@ test('the dialog mirrors the AutoCAD 2024 layer-states layout and disables unmod
   // 11 properties + 2 restore options + the Xref checkbox are disabled checkboxes.
   assert.ok(dialog.includes('LAYER_STATE_PROPERTY_LABEL_KEYS.map('));
   assert.ok(dialog.includes('LAYER_STATE_RESTORE_OPTION_LABEL_KEYS.map('));
-  assert.equal(dialog.match(/type="checkbox" disabled/g)?.length, 3, 'Xref + 2 restore-option + property templates are disabled');
+  // 5 disabled-checkbox templates: the manager's Xref box, its restore-option map
+  // and its property map, plus the Edit Layer State shell's Restore column and
+  // restore-option map. Every one of them is disabled pending.
+  assert.equal(dialog.match(/type="checkbox" disabled/g)?.length, 5, 'Xref + restore options + properties (manager and edit shell)');
   assert.equal(dialog.includes('defaultChecked'), false, 'placeholder checkboxes never fake a saved selection');
   assert.ok(dialog.includes('aria-describedby="layer-states-pending-note"'));
   assert.ok(dialog.includes("const pendingRestoreScope = t('layers.states.pending_restore_scope');"));
@@ -208,6 +281,48 @@ test('the dialog mirrors the AutoCAD 2024 layer-states layout and disables unmod
   assert.ok(dialog.includes("icon={propertiesExpanded ? 'chevronLeft' : 'chevronRight'}"));
   assert.ok(dialog.includes('onClick={() => setPropertiesExpanded(open => !open)}'));
   assert.ok(dialog.includes('id="layer-states-pending-note"'));
+});
+
+test('Update is a real write confirmed by a read-back and Edit... opens the honest shell', async () => {
+  const dialog = await readModule('components/LayerStatesDialog.tsx');
+  const wire = await readModule('layers/layer-states.ts');
+  // The Update button re-saves the current layer table under the selected name.
+  assert.ok(wire.includes('export function updateLayerStateCommand('));
+  assert.ok(wire.includes("return layerStateCommand('save', name);"));
+  assert.ok(dialog.includes('updateLayerStateCommand(name)'));
+  assert.ok(dialog.includes('shell.submitCommand(line)'), 'Update stays on the one command funnel');
+  // It is never reported from the ack: the host answer must confirm it.
+  assert.ok(dialog.includes('confirmLayerStateUpdate(name, await liveLayerCount(), latest)'));
+  assert.ok(dialog.includes('refreshLayers(invoke)'), 'the live layer count cross-checks the snapshot size');
+  assert.ok(dialog.includes("t('layers.states.update_unconfirmed'"));
+  assert.ok(dialog.includes("t('layers.states.update_count_mismatch'"));
+  assert.ok(dialog.includes("t('layers.states.updated'"));
+  // Gating: Update needs a selected state and must not run while loading/busy.
+  assert.ok(dialog.includes('const canUpdate = selected !== null && !loading && !busy;'));
+  assert.ok(dialog.includes('disabled={!canUpdate}'));
+  assert.ok(dialog.includes('void runUpdate(selected)'));
+  assert.ok(dialog.includes("title={t('layers.states.update_hint')}"));
+  // Edit... opens the Edit Layer State shell for the selected state.
+  assert.ok(dialog.includes('const canEdit = selected !== null && !loading && !busy;'));
+  assert.ok(dialog.includes('disabled={!canEdit}'));
+  assert.ok(dialog.includes('onClick={() => { if (selected !== null) setEditName(selected); }}'));
+  assert.ok(dialog.includes('title={t(\'layers.states.edit_hint\')}'));
+  assert.ok(dialog.includes('aria-haspopup="dialog"'));
+  assert.ok(dialog.includes('function EditLayerStateDialog('));
+  assert.ok(dialog.includes('aria-labelledby="layer-state-edit-title"'));
+  assert.ok(dialog.includes('aria-describedby="layer-state-edit-hint"'));
+  assert.ok(dialog.includes("t('layers.states.edit_pending_note'"));
+  assert.ok(dialog.includes('aria-describedby="layer-state-edit-pending"'));
+  assert.ok(dialog.includes('name={editRow.name}'));
+  assert.ok(dialog.includes('layerCount={editRow.layerCount}'), 'the shell shows the real captured count');
+  // The shell owns Escape while it is open, so the manager stands down.
+  assert.ok(dialog.includes('if (editName !== null) return;'));
+  // The shell performs no write at all: its buttons only close it.
+  const shell = dialog.slice(dialog.indexOf('function EditLayerStateDialog('));
+  assert.ok(shell.length > 0);
+  assert.equal(shell.includes('submitCommand'), false, 'the Edit shell never dispatches a command');
+  assert.equal(shell.includes('onChanged'), false, 'the Edit shell never reports a change');
+  assert.ok(shell.includes('onClick={onClose}'));
 });
 
 test('the Layers palette exposes the manager trigger and reloads its table after a restore', async () => {
@@ -263,7 +378,17 @@ test('all Layer States Manager copy exists in both catalogs and the sources carr
     'layers.states.current_state',
     'layers.states.columns_omitted',
     'layers.states.pending_note',
-    'layers.states.pending_update',
+    'layers.states.update_hint',
+    'layers.states.updated',
+    'layers.states.update_unconfirmed',
+    'layers.states.update_count_mismatch',
+    'layers.states.edit_hint',
+    'layers.states.edit_title',
+    'layers.states.edit_intro',
+    'layers.states.edit_no_properties',
+    'layers.states.edit_restore_group',
+    'layers.states.edit_pending_note',
+    'layers.states.ok',
     'layers.states.pending_edit',
     'layers.states.pending_rename',
     'layers.states.pending_import',
@@ -288,7 +413,12 @@ test('all Layer States Manager copy exists in both catalogs and the sources carr
     assert.ok(sources.includes(`'${key}'`), `rendered ${key}`);
   }
   // Placeholders match between the two catalogs.
-  for (const key of ['layers.states.count', 'layers.states.delete_confirm', 'layers.states.read_failed', 'layers.states.saved', 'layers.states.restored', 'layers.states.deleted']) {
+  for (const key of [
+    'layers.states.count', 'layers.states.delete_confirm', 'layers.states.read_failed',
+    'layers.states.saved', 'layers.states.restored', 'layers.states.deleted',
+    'layers.states.updated', 'layers.states.update_unconfirmed',
+    'layers.states.update_count_mismatch',
+  ]) {
     const placeholders = value => (String(value).match(/\{[a-z]+\}/gi) ?? []).sort().join(',');
     assert.equal(placeholders(zh[key]), placeholders(en[key]), key);
   }

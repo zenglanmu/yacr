@@ -64,7 +64,7 @@ test('the File tab leads the band and reaches every file command', () => {
     items.map(item => item.command ?? item.action ?? null),
     [
       'OPEN', 'NEW', 'SAVE', 'EXPORT', 'PLOT', 'CLOSE',
-      SHELL_ACTIONS.fileinfo, SHELL_ACTIONS.diagnostics, 'AUDIT', 'RECOVER', 'DWGPROPS',
+      SHELL_ACTIONS.fileinfo, SHELL_ACTIONS.diagnostics, 'AUDIT', 'RECOVER', 'PURGE', 'DWGPROPS',
       SHELL_ACTIONS.cleanScreen, SHELL_ACTIONS.commandLine, SHELL_ACTIONS.about,
       SHELL_ACTIONS.options, SHELL_ACTIONS.plugins, SHELL_ACTIONS.sqlConsole,
       SHELL_ACTIONS.domainSwitcher,

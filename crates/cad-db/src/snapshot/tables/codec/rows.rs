@@ -326,6 +326,22 @@ use super::*;
             match self.take(field)? { Value::Null => Ok(None),
                 v => Ok(Some(value_of_str(&v, field)?)) }
         }
+        /// An optional text field: absent means "the caller's default", present
+        /// means it must be a string.
+        pub(crate) fn opt_text(&mut self, field: &str) -> Result<Option<String>, String> {
+            match self.map.remove(field) { None => Ok(None),
+                Some(v) => Ok(Some(value_of_str(&v, field)?)) }
+        }
+        /// An optional `f64` field with the same absent-means-default rule.
+        pub(crate) fn opt_num(&mut self, field: &str) -> Result<Option<f64>, String> {
+            match self.map.remove(field) { None => Ok(None),
+                Some(v) => Ok(Some(value_of_f64(&v, field)?)) }
+        }
+        /// An optional `i16` field with the same absent-means-default rule.
+        pub(crate) fn opt_int(&mut self, field: &str) -> Result<Option<i16>, String> {
+            match self.map.remove(field) { None => Ok(None),
+                Some(v) => Ok(Some(value_of_i16(&v, field)?)) }
+        }
         fn opt_u64(&mut self, field: &str) -> Result<Option<u64>, String> {
             match self.take(field)? { Value::Null => Ok(None),
                 v => Ok(Some(value_of_uint(&v, field)?)) }

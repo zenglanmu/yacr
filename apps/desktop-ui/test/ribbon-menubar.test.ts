@@ -164,9 +164,13 @@ test('a section caption that repeats the menu title is suppressed', async () => 
   assert.equal(properties.caption, false, 'a caption repeating its own first row is dropped');
   assert.equal(properties.rows.length, 4, 'every row still renders (PROPERTIES, MATCHPROP, LIST, MASSPROP)');
   // A caption that names something the first row does not keeps its header.
-  const annotation = entries.find(entry => entry.id === 'annotation');
-  assert.notEqual(annotation.rows[0].item.labelKey, annotation.titleKey);
-  assert.equal(annotation.caption, true);
+  // (Home > Annotation grew to the reference's seven rows — the Dimension Style
+  // manager — so it now renders as a submenu; Home > Block is the short inline
+  // section that keeps its caption.)
+  const block = entries.find(entry => entry.id === 'block');
+  assert.ok(block, 'the Block section must exist');
+  assert.notEqual(block.rows[0].item.labelKey, block.titleKey);
+  assert.equal(block.caption, true);
 
   // The projection (in `ribbon-menu-views.ts`) computes the flag; the renderer
   // consumes it instead of re-deriving the rule.
@@ -191,8 +195,11 @@ test('consecutive panel submenus are one visual block', async () => {
     'the first row never needs a rule');
   assert.equal(panelStartsGroup(entries, at('modify')), false,
     'a panel after a panel is a sibling submenu, not a new section');
-  assert.equal(panelStartsGroup(entries, at('layers')), true,
-    'the section above Layers rules off its block');
+  // Home > Annotation, Layers, Utilities … are submenu rows now (seven or more
+  // offered items); the inline section above a submenu still rules off its
+  // block, so Utilities opens a new group after the Groups section.
+  assert.equal(panelStartsGroup(entries, at('utilities')), true,
+    'the section above Utilities rules off its block');
   assert.equal(panelStartsGroup(entries, 0), false, 'the first row never needs a rule');
 
   // Home opens with two sibling panel submenus: Draw then Modify, one block.

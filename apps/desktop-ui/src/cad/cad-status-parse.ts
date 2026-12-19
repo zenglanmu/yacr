@@ -463,7 +463,16 @@ function isDimStyleStatus(value: unknown): boolean {
     && (style.textColor === undefined || integer(style.textColor))
     && (style.dimLineExtension === undefined || finite(style.dimLineExtension))
     && (style.dimLineIncrement === undefined || finite(style.dimLineIncrement))
-    && (style.continueMode === undefined || typeof style.continueMode === 'boolean');
+    && (style.continueMode === undefined || typeof style.continueMode === 'boolean')
+    && (style.dimLineLinetype === undefined || typeof style.dimLineLinetype === 'string')
+    && (style.dimLineLineweight === undefined || typeof style.dimLineLineweight === 'string')
+    && (style.extLineLineweight === undefined || typeof style.extLineLineweight === 'string')
+    && (style.textFractionScale === undefined || finite(style.textFractionScale))
+    && (style.fractionFormat === undefined || integer(style.fractionFormat))
+    && (style.arcLengthSymbol === undefined || integer(style.arcLengthSymbol))
+    && (style.arrowBlock1 === undefined || typeof style.arrowBlock1 === 'string')
+    && (style.arrowBlock2 === undefined || typeof style.arrowBlock2 === 'string')
+    && (style.leaderArrowBlock === undefined || typeof style.leaderArrowBlock === 'string');
 }
 
 /** Whether `value` is one well-formed `textStyles[]` row. */

@@ -14,6 +14,9 @@ import {
   DIM_STYLE_FIELDS,
   DIM_STYLE_LIST_FILTERS,
   DIM_STYLE_PREVIEW_FIELDS,
+  DIM_STYLE_ARC_LENGTH_SYMBOL_OPTIONS,
+  DIM_STYLE_FRACTION_FORMAT_OPTIONS,
+  DIM_STYLE_SELECT_FIELDS,
   DIM_STYLE_UNIT_FORMAT_OPTIONS,
   currentDimensionStyle,
   dimensionStyleRows,
@@ -187,7 +190,7 @@ test('dimStyleModifyPlan emits only changed variables and reports the first inva
     assert.equal(dimStyleFieldErrorKey(field, value), key, `${field}=${value}`);
   }
   assert.equal(dimStyleFieldErrorKey('centerMark', '-2'), null);
-  assert.equal(DIM_STYLE_FIELDS.length, 21);
+  assert.equal(DIM_STYLE_FIELDS.length, 24);
   assert.equal(DIM_STYLE_BOOLEAN_FIELDS.length, 9);
   const more = dimStyleModifyPlan(style, {
     ...draft,
@@ -220,6 +223,51 @@ test('dimStyleModifyPlan emits only changed variables and reports the first inva
   assert.equal(invalid.errorKey, 'dim_style.error.positive');
   assert.equal(invalid.changed, false);
   assert.deepEqual(invalid.assignments, []);
+
+  // The extended variables are real assignments too, quoted where the host
+  // grammar needs a token (`DIMBLK1` block names may contain spaces).
+  const extended = dimStyleModifyPlan(style, {
+    ...draft,
+    textFractionScale: '1.5',
+    fractionFormat: '2',
+    arcLengthSymbol: '1',
+    dimLineLinetype: 'DASHED',
+    dimLineLineweight: '0.35',
+    extLineLineweight: 'ByLayer',
+    arrowBlock1: 'My Arrow',
+    arrowBlock2: '',
+    leaderArrowBlock: 'PART',
+  });
+  assert.equal(extended.errorKey, null);
+  assert.deepEqual(extended.assignments, [
+    ['DIMTFAC', '1.5'], ['DIMFRAC', '2'], ['DIMARCSYM', '1'],
+    ['DIMLTYPE', 'DASHED'], ['DIMLWD', '0.35'], ['DIMLWE', 'ByLayer'],
+    ['DIMBLK1', '"My Arrow"'], ['DIMLDRBLK', 'PART'],
+  ]);
+  assert.equal(
+    dimStyleModifyCommand('Standard', extended.assignments),
+    'DIMSTYLE MODIFY Standard DIMTFAC 1.5 DIMFRAC 2 DIMARCSYM 1 DIMLTYPE DASHED DIMLWD 0.35 DIMLWE ByLayer DIMBLK1 "My Arrow" DIMLDRBLK PART',
+  );
+  for (const [field, value, key] of [
+    ['textFractionScale', '0', 'dim_style.error.positive'],
+    ['textFractionScale', 'x', 'dim_style.error.number'],
+    ['fractionFormat', '5', 'dim_style.error.integer_range'],
+    ['fractionFormat', '2.5', 'dim_style.error.integer'],
+    ['arcLengthSymbol', '3', 'dim_style.error.integer_range'],
+    ['dimLineLinetype', '', 'dim_style.error.value'],
+    ['dimLineLineweight', '', 'dim_style.error.value'],
+    ['arrowBlock1', 'a"b', 'dim_style.error.value'],
+  ]) {
+    assert.equal(dimStyleFieldErrorKey(field, value), key, `${field}=${value}`);
+  }
+  // The empty block name is a real choice (the built-in arrow).
+  assert.equal(dimStyleFieldErrorKey('arrowBlock1', ''), null);
+  for (const spec of DIM_STYLE_SELECT_FIELDS) {
+    assert.equal(dimStyleFieldKind(spec.key), 'select', spec.key);
+    assert.equal(dimStyleFieldInputMode(spec.key), 'text', spec.key);
+  }
+  assert.deepEqual(DIM_STYLE_FRACTION_FORMAT_OPTIONS.map(option => option.value), ['0', '1', '2']);
+  assert.deepEqual(DIM_STYLE_ARC_LENGTH_SYMBOL_OPTIONS.map(option => option.value), ['0', '1', '2']);
 });
 
 test('dimStyles status rows parse strictly and keep current selection readable', () => {
@@ -230,6 +278,43 @@ test('dimStyles status rows parse strictly and keep current selection readable',
   assert.equal(dimensionStyleRows(null).length, 0);
   const older = parseCadStatus({ ...baseStatus });
   assert.equal(dimStylesOf(older).length, 0);
+  // An older host omits the extended keys; the draft resolves the documented
+  // defaults instead of inventing an empty name.
+  const legacyDraft = dimStyleDraft(styleRow);
+  assert.equal(legacyDraft.dimLineLinetype, 'ByBlock');
+  assert.equal(legacyDraft.dimLineLineweight, 'ByBlock');
+  assert.equal(legacyDraft.extLineLineweight, 'ByBlock');
+  assert.equal(legacyDraft.textFractionScale, '1');
+  assert.equal(legacyDraft.fractionFormat, '0');
+  assert.equal(legacyDraft.arcLengthSymbol, '0');
+  assert.equal(legacyDraft.arrowBlock1, '');
+  assert.equal(legacyDraft.leaderArrowBlock, '');
+  const extendedRow = {
+    ...styleRow,
+    dimLineLinetype: 'DASHED',
+    dimLineLineweight: '0.35',
+    extLineLineweight: 'ByLayer',
+    textFractionScale: 1.5,
+    fractionFormat: 2,
+    arcLengthSymbol: 1,
+    arrowBlock1: 'PART',
+    arrowBlock2: '',
+    leaderArrowBlock: 'PART',
+  };
+  const parsed = parseCadStatus({ ...baseStatus, dimStyles: [extendedRow] });
+  assert.equal(dimStylesOf(parsed)[0].dimLineLinetype, 'DASHED');
+  assert.equal(dimStylesOf(parsed)[0].fractionFormat, 2);
+  assert.equal(dimStylesOf(parsed)[0].arrowBlock2, '');
+  for (const bad of [
+    { ...styleRow, dimLineLinetype: 1 },
+    { ...styleRow, dimLineLineweight: null },
+    { ...styleRow, textFractionScale: '1' },
+    { ...styleRow, fractionFormat: '2' },
+    { ...styleRow, arcLengthSymbol: 1.5 },
+    { ...styleRow, arrowBlock1: 7 },
+  ]) {
+    assert.throws(() => parseCadStatus({ ...baseStatus, dimStyles: [bad] }), /CAD_STATUS_INVALID/);
+  }
   for (const bad of [
     { ...styleRow, decimals: -1 },
     { ...styleRow, textHeight: '2.5' },
@@ -294,7 +379,7 @@ test('the Dimension Style Manager mounts through the shared chrome surface and k
   }
 });
 
-test('the seven official tabs keep 2024 order and map all 33 stored fields once', () => {
+test('the seven official tabs keep 2024 order and map all 42 stored fields once', () => {
   assert.deepEqual(
     DIM_STYLE_TABS.map(tab => tab.id),
     ['lines', 'symbols', 'text', 'fit', 'primaryUnits', 'alternateUnits', 'tolerances'],
@@ -304,8 +389,8 @@ test('the seven official tabs keep 2024 order and map all 33 stored fields once'
     ['Lines', 'Symbols and Arrows', 'Text', 'Fit', 'Primary Units', 'Alternate Units', 'Tolerances'],
   );
   assert.deepEqual(DIM_STYLE_TAB_LAYOUT.map(tab => tab.id), DIM_STYLE_TABS.map(tab => tab.id));
-  assert.equal(DIM_STYLE_LAYOUT_FIELDS.length, 33);
-  assert.equal(new Set(DIM_STYLE_LAYOUT_FIELDS).size, 33);
+  assert.equal(DIM_STYLE_LAYOUT_FIELDS.length, 42);
+  assert.equal(new Set(DIM_STYLE_LAYOUT_FIELDS).size, 42);
   assert.deepEqual([...DIM_STYLE_LAYOUT_FIELDS].sort(), [...DIM_STYLE_ALL_FIELDS].sort());
   for (const field of DIM_STYLE_ALL_FIELDS) {
     assert.ok(DIM_STYLE_FIELD_VARIABLES[field].startsWith('DIM'), field);
@@ -317,16 +402,24 @@ test('the seven official tabs keep 2024 order and map all 33 stored fields once'
     ['dimLineColor', 'lines', 'dimension_lines'],
     ['dimLineExtension', 'lines', 'dimension_lines'],
     ['dimLineIncrement', 'lines', 'dimension_lines'],
+    ['dimLineLinetype', 'lines', 'dimension_lines'],
+    ['dimLineLineweight', 'lines', 'dimension_lines'],
     ['suppressDim2', 'lines', 'dimension_lines'],
     ['continueMode', 'lines', 'dimension_lines'],
     ['extLineColor', 'lines', 'extension_lines'],
+    ['extLineLineweight', 'lines', 'extension_lines'],
     ['suppressExt1', 'lines', 'extension_lines'],
     ['extBeyond', 'lines', 'extension_lines'],
     ['extOffset', 'lines', 'extension_lines'],
     ['arrowSize', 'symbols', 'arrowheads'],
+    ['arrowBlock1', 'symbols', 'arrowheads'],
+    ['arrowBlock2', 'symbols', 'arrowheads'],
+    ['leaderArrowBlock', 'symbols', 'arrowheads'],
+    ['arcLengthSymbol', 'symbols', 'arc_length_symbol'],
     ['centerMark', 'symbols', 'center_marks'],
     ['textStyleName', 'text', 'text_appearance'],
     ['textHeight', 'text', 'text_appearance'],
+    ['textFractionScale', 'text', 'text_appearance'],
     ['textColor', 'text', 'text_appearance'],
     ['textVertical', 'text', 'text_placement'],
     ['textJustification', 'text', 'text_placement'],
@@ -340,6 +433,7 @@ test('the seven official tabs keep 2024 order and map all 33 stored fields once'
     ['scale', 'fit', 'dimension_feature_scale'],
     ['linearUnitFormat', 'primaryUnits', 'linear_dimensions'],
     ['decimals', 'primaryUnits', 'linear_dimensions'],
+    ['fractionFormat', 'primaryUnits', 'linear_dimensions'],
     ['decimalSeparator', 'primaryUnits', 'linear_dimensions'],
     ['rounding', 'primaryUnits', 'linear_dimensions'],
     ['postfix', 'primaryUnits', 'linear_dimensions'],
@@ -381,8 +475,8 @@ test('the seven official tabs keep 2024 order and map all 33 stored fields once'
 });
 
 test('unmodeled official fields are pending placeholders in official tab order', () => {
-  assert.equal(DIM_STYLE_PENDING_ENTRIES.length, 65);
-  assert.equal(new Set(DIM_STYLE_PENDING_ENTRIES.map(entry => entry.id)).size, 65);
+  assert.equal(DIM_STYLE_PENDING_ENTRIES.length, 55);
+  assert.equal(new Set(DIM_STYLE_PENDING_ENTRIES.map(entry => entry.id)).size, 55);
   for (const entry of DIM_STYLE_PENDING_ENTRIES) {
     assert.equal(typeof entry.labelKey, 'string', entry.id);
     assert.ok(en[entry.labelKey]?.trim().length > 0, `en:${entry.labelKey}`);
@@ -396,20 +490,23 @@ test('unmodeled official fields are pending placeholders in official tab order',
   }
   assert.deepEqual(
     dimStyleTabPending('lines').map(entry => entry.id),
-    ['dimLineLinetype', 'dimLineLineweight', 'extLineLinetype1', 'extLineLinetype2',
-      'extLineLineweight', 'fixedLengthExt', 'fixedLengthExtLength'],
+    ['extLineLinetype1', 'extLineLinetype2', 'fixedLengthExt', 'fixedLengthExtLength'],
   );
   assert.deepEqual(
     dimStyleTabPending('text').map(entry => entry.id),
-    ['fillColor', 'fractionHeightScale', 'drawFrameAroundText', 'viewDirection'],
+    ['fillColor', 'drawFrameAroundText', 'viewDirection'],
   );
   assert.deepEqual(
     dimStyleTabPending('fit').map(entry => entry.id),
     ['suppressArrows', 'fitTextPlacement', 'annotative', 'scaleToLayout', 'placeTextManually'],
   );
-  assert.equal(dimStyleTabPending('primaryUnits').length, 12);
+  assert.deepEqual(
+    dimStyleTabPending('symbols').map(entry => entry.id),
+    ['breakSize', 'radiusJogAngle', 'linearJogHeight'],
+  );
+  assert.equal(dimStyleTabPending('primaryUnits').length, 11);
   assert.equal(dimStyleTabPending('alternateUnits').length, 14);
-  assert.equal(dimStyleTabPending('tolerances').length, 16);
+  assert.equal(dimStyleTabPending('tolerances').length, 15);
   assert.ok(dimStyleTabPending('alternateUnits').some(entry => entry.id === 'displayAlternateUnits'));
   assert.ok(dimStyleTabPending('tolerances').some(entry => entry.id === 'toleranceMethod'));
 });
@@ -529,6 +626,9 @@ test('manager, modify tabs and compare sources match the official layout contrac
   assert.ok(dialog.includes('data-pending="true"'));
   assert.ok(dialog.includes('dimStyleCompareRows(current, selectedStyle)'));
   assert.ok(dialog.includes('openModify'));
+  assert.ok(dialog.includes('linetypeOptions={linetypeOptions}'));
+  assert.ok(dialog.includes('lineweightOptions={lineweightOptions}'));
+  assert.ok(dialog.includes('blockOptions={blockOptions}'));
   assert.ok(modify.includes('role="tablist"'));
   assert.ok(modify.includes('role="tab"'));
   assert.ok(modify.includes('role="tabpanel"'));
@@ -537,6 +637,10 @@ test('manager, modify tabs and compare sources match the official layout contrac
   assert.ok(modify.includes('dimStyleApplyTextAlignment'));
   assert.ok(modify.includes('dimStyleApplyFitOption'));
   assert.ok(modify.includes('dimStyleApplyCenterMarkKind'));
+  assert.ok(modify.includes('selectChoices'));
+  assert.ok(modify.includes("entry.control === 'select'"));
+  assert.ok(modify.includes("t('dim_style.arrow.default')"));
+  assert.ok(modify.includes("t('dim_style.option.custom'"));
   assert.ok(modify.includes("t('dim_style.ok')"));
   assert.ok(modify.includes("t('dim_style.reset')"));
   assert.ok(modify.includes("t('dim_style.pending_note'"));
@@ -586,7 +690,9 @@ test('dimension style i18n covers official tabs, groups, pending fields and comp
     'dim_style.compare.summary', 'dim_style.compare.description', 'dim_style.compare.variable',
     'dim_style.compare.no_diff', 'dim_style.compare.copy', 'dim_style.compare.copied',
     'dim_style.compare.copy_failed', 'dim_style.compare.clipboard_unavailable',
-    'dim_style.compare.readonly',
+    'dim_style.compare.readonly', 'dim_style.fraction_format.horizontal',
+    'dim_style.fraction_format.diagonal', 'dim_style.fraction_format.not_stacked',
+    'dim_style.arrow.default', 'dim_style.option.custom',
   ];
   for (const key of required) {
     assert.ok(en[key]?.trim().length > 0, `en:${key}`);
@@ -612,13 +718,17 @@ test('dimension style i18n covers official tabs, groups, pending fields and comp
     assert.ok(en[`dim_style.unit_format.${option}`]?.trim().length > 0, option);
     assert.ok(zh[`dim_style.unit_format.${option}`]?.trim().length > 0, option);
   }
+  for (const option of [...DIM_STYLE_FRACTION_FORMAT_OPTIONS, ...DIM_STYLE_ARC_LENGTH_SYMBOL_OPTIONS]) {
+    assert.ok(en[option.labelKey]?.trim().length > 0, `en:${option.labelKey}`);
+    assert.ok(zh[option.labelKey]?.trim().length > 0, `zh:${option.labelKey}`);
+  }
   const placeholders = text => [...String(text).matchAll(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g)]
     .map(match => match[1]).sort();
   for (const key of [
     'dim_style.current_style', 'dim_style.preview_of', 'dim_style.modify_title',
     'dim_style.description.other', 'dim_style.description.same', 'dim_style.copy_of',
     'dim_style.pending_note', 'dim_style.unit_format.custom', 'dim_style.compare.summary',
-    'dim_style.compare.no_diff', 'dim_style.compare.copy_failed',
+    'dim_style.compare.no_diff', 'dim_style.compare.copy_failed', 'dim_style.option.custom',
   ]) {
     assert.deepEqual(placeholders(en[key]), placeholders(zh[key]), key);
   }

@@ -53,6 +53,12 @@ export const LOCAL_CHROME_COMMANDS: readonly string[] = Object.freeze([
   'PROPERTIES', 'LAYER', 'FONTS', 'RESOURCES', ABOUT_COMMAND, CLEANSCREENON_COMMAND,
   CLEANSCREENOFF_COMMAND, PROPERTIESCLOSE_COMMAND, LAYERCLOSE_COMMAND,
   'DSETTINGS',
+  // `DDPTYPE` is the reference spelling of the Point Style dialog (Format ▸
+  // Point Style). The dialog is chrome-owned — its writes ride the typed
+  // `PTYPE <code> [<size>]` line — so the bare word is answered before the
+  // router, exactly like `DSETTINGS`. The value form is deliberately not a
+  // second grammar: `DDPTYPE 35` stays unadmitted instead of guessing.
+  'DDPTYPE',
   'QUICKPROPERTIES',
   'CLASSICLAYER',
   'COMMANDLINE',

@@ -379,6 +379,15 @@ fn dim_styles_project_the_table_and_the_session_current_flag() {
     detail.dim_line_extension = 0.5;
     detail.dim_line_increment = 5.0;
     detail.continue_mode = false;
+    detail.dim_line_linetype = "DASHED".into();
+    detail.dim_line_lineweight = "0.35".into();
+    detail.ext_line_lineweight = "ByLayer".into();
+    detail.text_fraction_scale = 1.5;
+    detail.fraction_format = 2;
+    detail.arc_length_symbol = 1;
+    detail.arrow_block_1 = "PART".into();
+    detail.arrow_block_2 = String::new();
+    detail.leader_arrow_block = "PART".into();
     builder.insert_dim_style(standard).unwrap();
     builder.insert_dim_style(detail).unwrap();
     let drawing = builder.finish().expect("dimstyle fixture builds");
@@ -428,6 +437,24 @@ fn dim_styles_project_the_table_and_the_session_current_flag() {
     assert_eq!(value["dimStyles"][1]["linearUnitFormat"], 2);
     assert_eq!(value["dimStyles"][1]["dimLineColor"], 1);
     assert_eq!(value["dimStyles"][1]["continueMode"], false);
+    assert_eq!(status.dim_styles[1].dim_line_linetype, "DASHED");
+    assert_eq!(status.dim_styles[1].dim_line_lineweight, "0.35");
+    assert_eq!(status.dim_styles[1].ext_line_lineweight, "ByLayer");
+    assert_eq!(status.dim_styles[1].text_fraction_scale, 1.5);
+    assert_eq!(status.dim_styles[1].fraction_format, 2);
+    assert_eq!(status.dim_styles[1].arc_length_symbol, 1);
+    assert_eq!(status.dim_styles[1].arrow_block_1, "PART");
+    assert_eq!(status.dim_styles[1].arrow_block_2, "");
+    assert_eq!(status.dim_styles[1].leader_arrow_block, "PART");
+    assert_eq!(value["dimStyles"][1]["dimLineLinetype"], "DASHED");
+    assert_eq!(value["dimStyles"][1]["dimLineLineweight"], "0.35");
+    assert_eq!(value["dimStyles"][1]["extLineLineweight"], "ByLayer");
+    assert_eq!(value["dimStyles"][1]["textFractionScale"], 1.5);
+    assert_eq!(value["dimStyles"][1]["fractionFormat"], 2);
+    assert_eq!(value["dimStyles"][1]["arcLengthSymbol"], 1);
+    assert_eq!(value["dimStyles"][1]["arrowBlock1"], "PART");
+    assert_eq!(value["dimStyles"][1]["arrowBlock2"], "");
+    assert_eq!(value["dimStyles"][1]["leaderArrowBlock"], "PART");
 }
 
 #[test]

@@ -222,7 +222,11 @@ use super::*;
     flat_table!(encode_scales, decode_scale, scales, Scale, "scale", {
         id: pid / id, name: text / string, paper_units: num / f64, drawing_units: num / f64,
     });
-    flat_table!(encode_dim_styles, decode_dim_style, dim_styles, DimStyle, "dimension style", {
+    // The extended 2026 variables are additive: rows written before they existed
+    // (and rows that still hold the pinned defaults) omit their keys and decode
+    // back to the defaults.
+    flat_table_compat!(encode_dim_styles, decode_dim_style, dim_styles, DimStyle,
+        "dimension style", DimStyle::standard_metric(DimStyleId(0)), {
         id: pid / id, name: text / string, text_height: num / f64, arrow_size: num / f64,
         ext_offset: num / f64, ext_beyond: num / f64, text_gap: num / f64,
         text_vertical: int / i16, text_vertical_position: num / f64, scale: num / f64,
@@ -238,6 +242,12 @@ use super::*;
         ext_line_color: int / i16, text_color: int / i16,
         dim_line_extension: num / f64, dim_line_increment: num / f64,
         continue_mode: flag / boolean,
+    }, {
+        dim_line_linetype: text / opt_text, dim_line_lineweight: text / opt_text,
+        ext_line_lineweight: text / opt_text, text_fraction_scale: num / opt_num,
+        fraction_format: int / opt_int, arc_length_symbol: int / opt_int,
+        arrow_block_1: text / opt_text, arrow_block_2: text / opt_text,
+        leader_arrow_block: text / opt_text,
     });
     pub(crate) fn decode(tables: &TableSnapshot) -> Result<DecodedTables, SnapshotError> {
         let (layers, layer_attributes) = decode_layers(tables)?;

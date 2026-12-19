@@ -82,7 +82,9 @@ test('the wired reference panels carry only commands this build actually exposes
   const expected = {
     // The reference panel's implemented commands, in reference reading order.
     viewports: ['VPORTS', 'MVIEW', 'VPCLIP', 'VPMAX', 'VPMIN', 'VPSCALE', 'LAYVPI'],
-    coordinates: ['UCSICON'],
+    // The reference Coordinates panel: the UCS Icon toggle and Named UCS (the
+    // bare `UCSMAN` manager).
+    coordinates: ['UCSICON', 'UCSMAN'],
     content: ['TOOLPALETTES'],
     annotation_scaling: ['SCALELISTEDIT'],
     // The Parameters Manager is a shell action, not a router token: it opens the
