@@ -755,6 +755,23 @@ pub struct CadStatus {
     /// always carries the value), never from a guess.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub grip_size: Option<CadGripSize>,
+    /// The live **grip session** — a hot handle and its mode — or **absent** when
+    /// no handle is hot.
+    ///
+    /// Additive optional block: older hosts omit it, and every idle moment omits
+    /// it rather than reporting a fabricated `stretch` on nothing. It is the
+    /// projection of the host's own session state
+    /// ([`cad_host::HostCore::grip_session`] over
+    /// `cad_app::grips::GripSession`), so the chrome can show *which* mode is
+    /// active and which modes this build can really commit
+    /// (`availableModes`) instead of guessing — and a menu cannot offer a mode
+    /// whose commit only exists as a refusal.
+    ///
+    /// `Space`/`Enter` cycle the mode and the first `Esc` ends the session; both
+    /// are the host's, keyed off this block's presence. A `dom-canvas` carrier
+    /// never opens a session and therefore always omits the block.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub grip_session: Option<CadGripSession>,
     /// Whether a **grip drag** is armed right now
     /// ([`cad_host::HostCore::grip_drag_active`]).
     ///

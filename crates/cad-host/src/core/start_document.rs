@@ -279,6 +279,16 @@ pub(crate) struct NavInner {
     /// drag that produced no click must never swallow a later one) and by every
     /// cancel/gesture-clear path.
     pub suppress_click: Cell<bool>,
+    /// The live **grip session**, if a handle is hot.
+    ///
+    /// Opened by a click on a selection handle (`HostCore::begin_grip_session`,
+    /// reached from the release in `input/grip_drag.rs`), cycled by
+    /// `Space`/`Enter` (`HostCore::cycle_grip_mode`) and ended by the first `Esc`
+    /// or by a commit. It holds session state only — hot handles, mode, Copy and
+    /// the base point (`cad_app::grips::GripSession`) — so opening, cycling and
+    /// dismissing it write nothing: no transaction, no revision, no undo entry.
+    /// `cad-ui-core` projects it onto the additive `cad_status.gripSession`.
+    pub grip_session: RefCell<Option<cad_app::grips::GripSession>>,
     /// Whether the one-shot `ZOOM WINDOW` two-corner capture is armed.
     ///
     /// Armed by the typed `ZOOM WINDOW` line ([`HostCore::begin_zoom_window`],
@@ -309,6 +319,7 @@ impl Default for NavInner {
             freehand_gesture: RefCell::new(None),
             grip_drag: RefCell::new(None),
             suppress_click: Cell::new(false),
+            grip_session: RefCell::new(None),
             zoom_window_armed: Cell::new(false),
         }
     }

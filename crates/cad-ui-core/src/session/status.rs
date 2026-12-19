@@ -112,6 +112,7 @@ mod tests {
 }
 mod assemble_status;
 mod cad_camera;
+mod cad_grip_session;
 mod cad_grip_size;
 mod cad_status;
 mod document_capabilities;
@@ -121,6 +122,7 @@ pub use cad_camera::{
     CadCamera, CadGuideStyle, CadPopup, CadSelection, CadSelectionRow, CadSpecVisibility, CadTool,
     OpenedSource,
 };
+pub use cad_grip_session::CadGripSession;
 pub use cad_grip_size::CadGripSize;
 pub use cad_status::{
     CadCurrentProperties, CadFindOptions, CadGripSuppression, CadNamedUcsStatus, CadPolarSettings,

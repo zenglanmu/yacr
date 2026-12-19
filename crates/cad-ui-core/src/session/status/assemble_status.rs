@@ -159,6 +159,10 @@ pub(crate) fn assemble_status(
         // The host owns the grip square size too: `CadSession::snapshot`
         // projects the effective `GRIPSIZE` (never re-derived in the assembler).
         grip_size: None,
+        // The live grip session is pure host state: `CadSession::snapshot`
+        // projects it while a handle is hot and leaves it absent otherwise, so an
+        // assembled status never invents a mode for a session that does not exist.
+        grip_session: None,
         // Carried verbatim from the host's own gesture state; this assembler
         // never derives a drag from the tool/pointer fields.
         grip_drag,

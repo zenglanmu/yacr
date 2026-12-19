@@ -113,7 +113,7 @@ canonical 选择子（`work-only` 表示仅在工作模式可用，Viewer 模式
 | `CUTBASE` | 剪切 **+ 基点**（先删除成功、再提交剪贴板与基点；work-only） | 是 | — |
 | `PASTECLIP` | 粘贴到**插入点**：平移 `插入点 − 基点`（无基点时基点为世界原点；与 COPY 同一个 `cad_db` 变换） | 是 | — |
 | `PASTEORIG` | 粘贴到**原坐标**（忽略基点；等价改动前的 `PASTECLIP`） | 是 | — |
-| `MEASURE` | 测量入口（默认 `DIST`＝距离） | 是 | — |
+| `MEASURE` | 绘制（**官方 `MEASURE` 语义**：`MEASURE <interval>` 在当前选择的一条曲线上按固定**弧长**间距放 `POINT`；开放曲线不在端点之外放点、余量如实保留，环形目标含起点 mark；裸命令为 `measure.needs_interval`；`MEASURE B …`/`MEASURE BLOCK …` 不在文法内，块放置走 `DIVIDE` 的块选项；一条事务/一步撤销。测量入口是 `DIST`） | 是 | — |
 | `DIST` | 测量：2 点距离 + 角度 + Δx/Δy/Δz；`DIST GUIDE` 在两点后写一条持久构造参考线 | 是 | — |
 | `MEASUREANGLE` | 测量：3 点顶点角（纸空间显式拒绝） | 是 | — |
 | `AREA` | 测量：**用户选点**闭合多边形面积（自交/非共面/少于 3 点拒绝） | 是 | — |
@@ -240,9 +240,9 @@ canonical 选择子（`work-only` 表示仅在工作模式可用，Viewer 模式
   （`apps/desktop-ui/src/commands/commands.ts::LOCAL_CHROME_COMMANDS`）；`OPTIONS` 在
   `apps/desktop-ui/src/App.tsx::submitCommand` 里被同样地本地拦截（打开选项对话框）——三者都
   **不经过** CAD 路由器、也**不是** `COMMAND_TABLE` 成员。**没有** `TOOLS` / `RIBBON` / `PANELS` 命令。
-- **测量多词写法**：`MEASURE` 是**选择子**（默认距离），但 `MEASURE DISTANCE` / `MEASURE ANGLE` /
-  `MEASURE AREA` / `MEASURE POLYLINE` 这些**多词名字不存在**；真名是 `DIST` / `MEASUREANGLE` /
-  `AREA` / `MEASUREPOLYLINE`（见上表）。
+- **测量多词写法**：`MEASURE` 现在按官方语义是**放置点的绘制命令**（不是测量入口；测量入口是 `DIST`），
+  而 `MEASURE DISTANCE` / `MEASURE ANGLE` / `MEASURE AREA` / `MEASURE POLYLINE` 这些**多词名字不存在**；
+  真名是 `DIST` / `MEASUREANGLE` / `AREA` / `MEASUREPOLYLINE`（见上表）。
 - **键位与别名不是一回事**：`ENTER`→`CONFIRM` 是**唯一的**键名同形别名行；`ESC`、`ZE`、`Z E`、`DI`、
   `AA`、`ANGLE`、`DISTANCE`、`ZI`、`ZO`、`RIBBON` 等**都不在** `COMMAND_ALIASES` 里。
   键位见 §3，别名全集见 §2b。

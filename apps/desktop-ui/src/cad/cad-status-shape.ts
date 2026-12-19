@@ -355,6 +355,26 @@ export interface CadStatus {
    */
   readonly gripSize?: { readonly sizeDip: number } | null;
   /**
+   * The live **grip session** (a hot handle and its mode), or absent when no
+   * handle is hot.
+   *
+   * Additive optional block: the host omits it while nothing is hot (and a
+   * carrier with no grip path never sends it), so an idle payload is unchanged.
+   * `mode`/`availableModes` are locale-neutral tokens (`stretch`, `move`, …) that
+   * map to `grip.mode.<token>`; `availableModes` is the **host's** capability
+   * answer (only the modes whose commit really exists), so a menu must not offer
+   * a mode it does not list. A present block is validated strictly by
+   * `cad/grip-session.ts` (a zero/absent `hotCount`, a non-boolean `copy`, a
+   * non-finite `base` or an unknown token is a parse refusal).
+   */
+  readonly gripSession?: {
+    readonly mode: string;
+    readonly availableModes: readonly string[];
+    readonly copy: boolean;
+    readonly base: readonly [number, number, number] | null;
+    readonly hotCount: number;
+  } | null;
+  /**
    * The carrier profile: which surface runs this chrome, who owns the CAD
    * document, and the carrier's palette / standard-view capabilities.
    *
@@ -725,6 +745,40 @@ export function selectionCyclingToggleCommand(
   const value = block.value;
   const next = value === 0 ? 1 : -value;
   return `SETVAR SELECTIONCYCLING ${next}`;
+}
+
+/**
+ * The status bar's `SC i/n` selection-cycling badge: the host's live overlap
+ * stack, or `null` when there is nothing real to read.
+ *
+ * Both conditions are the host's own: the display options are on (`enabled`, a
+ * positive `SELECTIONCYCLING` value) and the overlap stack at the live cursor
+ * holds more than one object (`candidates > 1`). A single object, an empty
+ * stack or an off switch renders no badge at all — and the values are never a
+ * local tally.
+ */
+export interface SelectionCyclingBadge {
+  /**
+   * The zero-based candidate `Shift+Space` last selected, or `null` before the
+   * first cycling step. The host does not project the candidates' names, so
+   * the badge never shows one.
+   */
+  readonly index: number | null;
+  /** The real overlap-stack size (`> 1`). */
+  readonly count: number;
+}
+
+/**
+ * The `SC i/n` badge for a reported status block, or `null` when the badge
+ * must not render: no block (an older host or a host with no session), the
+ * display options off, or fewer than two real candidates under the cursor.
+ */
+export function selectionCyclingBadge(
+  status: Partial<CadStatus> | null | undefined,
+): SelectionCyclingBadge | null {
+  const block = statusSelectionCycling(status);
+  if (block === null || !block.enabled || block.candidates < 2) return null;
+  return { index: block.index, count: block.candidates };
 }
 
 /** Whether `mode` enables the bit for one modelled snap mode. */

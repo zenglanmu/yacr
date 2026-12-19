@@ -38,6 +38,7 @@ mod gate;
 mod grid_overlay;
 mod grip_drafting;
 mod grip_osnap;
+mod grip_session;
 mod grip_size;
 mod grips;
 mod grips_limit;

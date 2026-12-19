@@ -53,6 +53,8 @@ export interface CadContextMenuDetail {
   readonly lastCommand?: string | null;
   readonly canFit?: boolean;
   readonly hasDocument?: boolean;
+  /** `cad_status.gripSession`: present only while a grip is hot. */
+  readonly gripSession?: unknown;
 }
 
 export interface BrowserDefaultsOptions {
@@ -128,7 +130,8 @@ export function isBrowserZoomWheel(event: { readonly ctrlKey?: boolean } = {}): 
  * press itself is never prevented from reaching the native input lane here.
  *
  * @param {{point: {x: number, y: number}, selection: object|null, tool: object|null,
- *          lastCommand?: string|null, canFit?: boolean, hasDocument?: boolean}} detail
+ *          lastCommand?: string|null, canFit?: boolean, hasDocument?: boolean,
+ *          gripSession?: object|null}} detail
  *   `point` is CSS pixels relative to the CAD partition rect; `selection`, `tool`,
  *   `lastCommand`, `canFit` and `hasDocument` are the state slices the UI already
  *   has (absent slices mean "not available", never "enabled by default").
@@ -140,6 +143,7 @@ export function cadContextMenuRequest(detail: CadContextMenuDetail = {}): Contex
     lastCommand: detail.lastCommand ?? null,
     canFit: detail.canFit === true,
     hasDocument: detail.hasDocument === true,
+    gripSession: detail.gripSession ?? null,
   });
 }
 
@@ -184,6 +188,10 @@ export function cadContextMenuState(
       lastCommand: history.at(-1) ?? null,
       canFit: status?.canFit === true,
       hasDocument: (status?.documentLabel ?? null) !== null,
+      // A hot grip leads the menu (its mode cycle is the gesture in progress).
+      // The block is the host's own projection and is absent while nothing is
+      // hot, so an idle right-click keeps the documented menu exactly.
+      gripSession: status?.gripSession ?? null,
     }),
   };
 }

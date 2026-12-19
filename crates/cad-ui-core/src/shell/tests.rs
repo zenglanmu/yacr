@@ -144,6 +144,7 @@ fn sample_status(error: Option<&str>) -> CadStatus {
         popup: None,
         grip_suppression: None,
         grip_size: None,
+        grip_session: None,
         grip_drag: false,
         performance: None,
         theme: "dark".into(),

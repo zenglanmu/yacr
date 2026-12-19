@@ -14,7 +14,13 @@
 // other control stays disabled with the pending reason the model gives it —
 // never a fabricated editable value. `OK` then invokes the host's own `PLOT`
 // command and reports the host's answer honestly.
-import React, { useMemo, useRef, useState } from 'react';
+//
+// The `Name:` list in the Page setup group is the drawing's **named library**
+// (`cad_page_setups`, the same store the Page Setup Manager edits): selecting an
+// entry loads its stored values into the fields, and `Add...` captures this
+// layout's setup under a new name with one real `PAGESETUP SAVE <name> <layout>`.
+// Neither path writes anything by itself; the write stays `Apply to Layout`/`OK`.
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons.tsx';
 import { Button, IconButton } from './primitives.tsx';
@@ -34,13 +40,17 @@ import {
   plotDialogControls,
   plotDialogDraft,
   plotDialogModel,
+  plotPageSetupDraft,
+  plotPageSetupModel,
+  plotPageSetupSaveCommand,
   plotDraftChanged,
   plotDraftError,
   plotOkAllowed,
   plotOrientationRotation,
   plotScaleSelection,
 } from '../cad/plot-dialog.ts';
-import type { PageSetupDraft } from '../cad/page-setup.ts';
+import { pageSetupLibraryNameToken, readPageSetupLibrary } from '../cad/page-setup.ts';
+import type { PageSetupDraft, PageSetupLibrary } from '../cad/page-setup.ts';
 import './plot-dialog.css';
 
 export interface PlotDialogProps {
@@ -89,6 +99,87 @@ export function PlotDialog({ onClose }: PlotDialogProps) {
   const applyCommand = values === null ? null : plotApplyCommand(model, values);
   const canApply = controls.paperSize.enabled && changed && firstErrorKey === null
     && !shellBusy && applyCommand !== null;
+  // The drawing's named page setups: `null` until the host read answers, or when
+  // this carrier has no such lane (the model then renders a pending list rather
+  // than an empty one that would read as "this drawing has none").
+  const [library, setLibrary] = useState<PageSetupLibrary | null>(null);
+  const [selectedSetup, setSelectedSetup] = useState<string | null>(null);
+  const [addingName, setAddingName] = useState<string | null>(null);
+  const mountedRef = useRef(true);
+  const pageSetup = plotPageSetupModel(model, library, selectedSetup);
+  const pageSetupNote = pageSetup.selected === ''
+    ? t('plot_dialog.page_setup_none_hint')
+    : t('plot_dialog.page_setup.seeded', { name: pageSetup.selected });
+
+  useEffect(() => {
+    mountedRef.current = true;
+    void refreshPageSetups();
+    return () => { mountedRef.current = false; };
+  }, []);
+
+  /** Re-read the named library; a refusal leaves it unavailable, never empty. */
+  async function refreshPageSetups(): Promise<void> {
+    try {
+      const answer = await readPageSetupLibrary(invoke);
+      if (mountedRef.current) setLibrary(answer);
+    } catch {
+      if (mountedRef.current) setLibrary(null);
+    }
+  }
+
+  /** Load one named page setup's stored values into the editable fields. */
+  function selectPageSetup(name: string): void {
+    setError(null);
+    setApplied(false);
+    setSubmitted(false);
+    setSelectedSetup(name === '' ? null : name);
+    const picked = pageSetup.options.find(option => option.value === name)?.entry ?? null;
+    setDraft(plotPageSetupDraft(picked));
+  }
+
+  /** `Add...`: capture this layout's stored page setup under a name. */
+  async function addPageSetup(): Promise<void> {
+    if (busy || addingName === null) return;
+    const typed = addingName.trim();
+    if (pageSetupLibraryNameToken(typed) === null) {
+      setError(t('page_setup_manager.named.name_invalid'));
+      return;
+    }
+    const line = plotPageSetupSaveCommand(model, typed);
+    if (line === null) {
+      setError(t('plot_dialog.page_setup.add_pending'));
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setApplied(false);
+    setSubmitted(false);
+    try {
+      // Straight to the host command, exactly like the Page Setup Manager's
+      // library writes: the shared funnel upper-cases the argument tail, and a
+      // captured **name** is user content that must keep its spelling. The line
+      // is the local grammar's own (`PAGESETUP SAVE <name> <layout>`), and the
+      // host still owns every refusal (`pagesetup.*`, `layout.*`).
+      const answer = await invoke('cad_command', { command: line });
+      if (!answer || (answer as { accepted?: unknown }).accepted !== true) {
+        const refusal = (answer as { error?: unknown } | null)?.error;
+        throw new Error(
+          typeof refusal === 'string' && refusal !== ''
+            ? refusal
+            : t('plot_dialog.error.refused'),
+        );
+      }
+      setAddingName(null);
+      setSelectedSetup(typed);
+      // The desktop applies a queued command on its next owner tick, so the list
+      // is re-read once instead of trusting the queue acknowledgement.
+      setTimeout(() => { if (mountedRef.current) void refreshPageSetups(); }, 200);
+    } catch (reason) {
+      setError(t('plot_dialog.page_setup.save_failed', { reason: reasonText(reason) }));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   // Modal mechanics shared with the other dialogs: initial focus, a Tab trap,
   // Escape to close and focus restored to the opener.
@@ -126,6 +217,10 @@ export function PlotDialog({ onClose }: PlotDialogProps) {
     if (applyCommand === null || !changed) return false;
     await shell.submitCommand(applyCommand);
     setDraft(null);
+    // The layout stores the values, not the name: once they are written the
+    // dropdown returns to `<None>` instead of implying a binding this build has
+    // no way to persist (see `PlotDialogModel.pageSetupName`).
+    setSelectedSetup(null);
     return true;
   }
 
@@ -235,23 +330,91 @@ export function PlotDialog({ onClose }: PlotDialogProps) {
                   <label className="plot-dialog__label" htmlFor="plot-dialog-page-setup-name">
                     {t('plot_dialog.field.name')}
                   </label>
-                  <output
+                  <select
                     id="plot-dialog-page-setup-name"
-                    className="plot-dialog__value"
-                    data-real="true"
-                    title={t('plot_dialog.page_setup_none_hint')}
+                    className="plot-dialog__control"
+                    value={pageSetup.selected}
+                    disabled={!pageSetup.selectEnabled}
+                    title={pageSetup.selectPendingKey === null
+                      ? t('plot_dialog.page_setup.hint')
+                      : t(pageSetup.selectPendingKey)}
+                    aria-describedby="plot-dialog-page-setup-note"
+                    onChange={event => selectPageSetup(event.target.value)}
                   >
-                    {t('plot_dialog.value.page_setup_none')}
-                  </output>
+                    {pageSetup.options.map(option => (
+                      <option key={option.value} value={option.value}>
+                        {option.value === ''
+                          ? t('plot_dialog.value.page_setup_none')
+                          : option.label ?? option.value}
+                      </option>
+                    ))}
+                  </select>
                   <Button
                     size="xs"
-                    disabled
-                    title={pendingTitle}
-                    aria-describedby="plot-dialog-pending-note"
+                    disabled={!pageSetup.add.enabled || shellBusy}
+                    title={pageSetup.add.pendingKey !== null
+                      ? t(pageSetup.add.pendingKey)
+                      : t('plot_dialog.page_setup.add_hint')}
+                    aria-describedby="plot-dialog-page-setup-note"
+                    onClick={() => { setAddingName(''); setError(null); }}
                   >
                     {t('plot_dialog.field.add')}
                   </Button>
                 </div>
+                <p id="plot-dialog-page-setup-note" className="plot-dialog__notice" role="note">
+                  {pageSetupNote}
+                </p>
+                {pageSetup.entry !== null ? (
+                  <output
+                    className="plot-dialog__value"
+                    data-real="true"
+                    title={realTitle}
+                    data-testid="plot-dialog-page-setup-detail"
+                  >
+                    {pageSetup.label}
+                  </output>
+                ) : null}
+                {pageSetup.emptyKey !== null ? (
+                  <p className="plot-dialog__notice" role="status">{t(pageSetup.emptyKey)}</p>
+                ) : null}
+                {pageSetup.pendingKey !== null ? (
+                  <p className="plot-dialog__notice" role="status">{t(pageSetup.pendingKey)}</p>
+                ) : null}
+                {addingName !== null ? (
+                  <form
+                    className="plot-dialog__row"
+                    data-testid="plot-dialog-page-setup-new"
+                    onSubmit={event => { event.preventDefault(); void addPageSetup(); }}
+                    // Escape closes this form, not the dialog: the dialog's
+                    // window-level Escape handler skips a default-prevented event.
+                    onKeyDown={event => {
+                      if (event.key !== 'Escape') return;
+                      event.preventDefault();
+                      setAddingName(null);
+                    }}
+                  >
+                    <label className="plot-dialog__label" htmlFor="plot-dialog-page-setup-new-name">
+                      {t('page_setup_manager.named.new_name')}
+                    </label>
+                    <input
+                      id="plot-dialog-page-setup-new-name"
+                      className="plot-dialog__control"
+                      type="text"
+                      value={addingName}
+                      autoFocus
+                      autoComplete="off"
+                      spellCheck={false}
+                      title={t('plot_dialog.page_setup.add_hint')}
+                      onChange={event => setAddingName(event.target.value)}
+                    />
+                    <Button type="submit" size="xs" disabled={shellBusy}>
+                      {t('page_setup_manager.named.confirm')}
+                    </Button>
+                    <Button type="button" size="xs" onClick={() => setAddingName(null)}>
+                      {t('page_setup_manager.named.cancel')}
+                    </Button>
+                  </form>
+                ) : null}
               </section>
 
               <section

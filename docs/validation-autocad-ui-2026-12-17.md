@@ -4744,6 +4744,9 @@ Grip-size 未实现；其它载体运行时 NOT VERIFIED。
 无 clear/Remove boundaries/边界集；DIMTEDIT 数值/文本项 pending；Plot 设备/CTB-STB/stamp/预览/命名页面设置库未做；Table 无单元格选择模型；
 动态输入/MTEXT 仅调研。其它载体运行时 NOT VERIFIED；逐像素 baseline NOT RUN。
 
+（2026-12-19 收口注记：本段是**第 89 轮**边界；命名页面设置库、表格单元格选择、动态输入 P0、HatchEdit 对话框已在第 90 轮推进，
+见下一节 §93。选择循环值 2 的 Windows 对话框、画布徽标/列表盒、HATCH 边界集与 clear 仍未做。）
+
 ## 93. 第九十轮（2026-12-19）：八核心赛道——动态输入 P0、MTEXT 双视图、表格单元格选择、命名页面设置库、Hatch 编辑对话框、视口/关联性/Grips P1 调研
 
 - **A. 动态输入 P0（Rust+TS）**：`cad_status.dynamicInput`（fields/base/delta/pickOnly；base 复用 `ortho_previous_point`，delta 走 grid/PolarSnap
@@ -4789,3 +4792,43 @@ Grip-size 未实现；其它载体运行时 NOT VERIFIED。
 边界：动态输入仅 P0（无浮层输入/7 键/标注输入）；MTEXT 仅只读双视图（无写回/背景/列/字段）；表格单元格选择仅会话态（无行列增删/格式引擎）；
 命名页面设置 Plot 下拉与命令行准入 pending、Import/PSETUPIN pending；HatchEdit 渐变/边界/关联 pending；调研未改仓库。其它载体运行时
 NOT VERIFIED；逐像素 baseline NOT RUN。磁盘曾近满，删除 incremental 后恢复。
+
+## 94. 第九十一轮（2026-12-19，本轮后暂停）：Plot 命名库下拉、Grips 会话 P0、动态输入浮层只读字段、选择循环徽标、文档收口、Table/标注输入/视口 P0 调研
+
+- **A. Plot Page setup 下拉（TS）**：`plotPageSetupModel`（`<None>` + 命名库真实条目；库不可用/空/陈旧选择分别取真实状态）；
+  `PlotDialog` 的 Page setup 改为真实 `<select>`，选中把存储 paper/width/height/scale/rotation 载入可编辑字段（选择不写盘，写入仍走
+  `Apply to/Layout`/OK 的 `PAGESETUP`）；`Add...` 内联表单提交 `PAGESETUP SAVE <name> <layout>` 并重读；`PAGESETUP SAVE|RENAME|DELETE`
+  前端准入真实（带引号名规则），Import/PSETUPIN 仍 pending。
+- **B. Grips 会话 P0（Rust+TS）**：`GripSession`/`GripSet`/能力表（Stretch/Move wired，Rotate/Scale/Mirror 具名 pending）；点击夹点变为 hot
+  （零移动不写、不改变选择），拖动仍按现有提交；Space/Enter 循环模式、Esc 两级（先退会话再取消工具）；Move 走 `MoveEntities` 一条事务/
+  一步撤销；`cad_status.gripSession`（mode/availableModes/copy/base/hotCount）；状态栏只读模式徽标 + 右键 grip 段（Next mode 真实、
+  未接模式 pending）；Copy/Base point/多夹点/ghost 预览/热夹点颜色未接。
+- **C. Dynamic Input 浮层只读字段（TS）**：`dynFieldRows` 按 status.fields 渲染 X/Y 或距离/角度；`pickOnly`/无块不渲染；焦点/锁/非法/
+  source 属性可显示（entry 生产者尚未接，真实运行 pending 只读）；不建 DOM input，键所有权/命令行镜像未改。
+- **D. 选择循环徽标（TS）**：`selectionCyclingBadge` 仅在 enabled 且 candidates≥2 显示真实 `SC i/n`（无循环步骤显示 `SC –/n`），
+  title/aria 说明只读；未实现点击/列表盒（shell 输入通道未暴露）。
+- **E. 文档收口（docs）**：`compatibility.md`、`autocad-2026-command-coverage.md`、`shortcuts.md`、`ymodel/data-model.md`（zh/en）同步
+  HATCHEDIT 对话框/HATCH Pick points/PAGESETUP 命名库/TABLE 单元格选择/LAYERSTATE/MLSTYLE/UCS file-level 持久化/GRIPSIZE/GRIPOBJLIMIT/
+  极轴/MEASURE/动态输入/选择循环；修正 stale “无对话框/会话级”表述；仍未实现项如实 pending；门禁通过。
+- **F/G/H. 调研 23/24/25（仓库外）**：Table 格式引擎（DXF 90/91/300 与 CellState 8 位、行/列 op/合并重映射、minor 63 方案）；动态输入
+  标注输入（DYNMODE=2 语义错误、wire 缺 angle、polar-by-construction、提交矩阵）；布局视口对象化 P0 实施清单（frame Option<EntityId>、
+  4 字段、导入顺序、LAYOUT COPY 克隆、打印窄规则、minor 63 档位竞争）。
+
+### 第九十一轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npm test)` | exit 0；**3297 passed / 0 failed** |
+| `cargo test -p cad-db --lib -- --test-threads=1` | **570 passed** |
+| `cargo test -p cad-app --lib -- --test-threads=1` | **4178 passed / 3 ignored** |
+| `cargo test -p cad-ui-core --lib -- --test-threads=1` | **1185 passed / 1 ignored** |
+| `cargo test -p cad-host --lib -- --test-threads=1` | **602 passed / 1 failed**（既有 `vendor_views`） |
+| `cargo check --workspace --all-targets --locked` / `cargo fmt --all -- --check` | 通过 |
+| `npm run build` / app-linux 构建 | exit 0 |
+| DOM 探针暗（157s）/浅 | 19/19、19/19 |
+| OS 探针暗/浅 | 9/9、9/9 |
+| 静态门禁：i18n **8221** / file-size **5944** / naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / baseline / diff --check | 全部通过；i18n `AutoCAD`/`2024` 命中 0 |
+
+边界：Plot 选择不写“名字→布局”绑定（图只存值），Import/PSETUPIN pending；Grips Rotate/Scale/Mirror 仅循环不可提交，Copy/Base point/
+多夹点/ghost 未接；动态输入浮层只读、entry 生产者未接、无 7 键/标注输入；选择徽标不可点击、无列表盒；调研未改仓库。其它载体运行时
+NOT VERIFIED；逐像素 baseline NOT RUN。按要求本轮结束后暂停。

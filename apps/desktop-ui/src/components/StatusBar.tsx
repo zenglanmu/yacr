@@ -37,7 +37,9 @@ import { dispatchGrid, dispatchGridSnap, dispatchHoverPreview, dispatchObjectSna
 import { openTraySettings } from '../chrome/surfaces.ts';
 import { currentDomain } from '../domains/store.ts';
 import { activeSpaceOf, importProgressView } from '../cad/cad-status.ts';
-import { activeScaleOf, selectionCyclingToggleCommand, statusSelectionCycling } from '../cad/cad-status-shape.ts';
+import { activeScaleOf, selectionCyclingBadge, selectionCyclingToggleCommand, statusSelectionCycling } from '../cad/cad-status-shape.ts';
+import { gripSessionBadge } from '../cad/grip-session.ts';
+import type { GripSessionBadge } from '../cad/grip-session.ts';
 import { make2dProgressView } from '../cad/make2d-progress.ts';
 import { pointCloudAttachProgressView } from '../cad/pointcloud-progress.ts';
 import { recoveryProgressView } from '../cad/recovery-progress.ts';
@@ -93,6 +95,12 @@ export function StatusBar() {
   // an older host without the block (or a blank name) renders no chip at all
   // rather than a guessed `1:1`.
   const annotationScale = statusBarAnnotationScaleLabel(shell.status);
+  // The live **grip session** (a clicked, hot handle and its mode). The host
+  // owns it — a click makes a handle hot, `Space`/`Enter` cycle the mode and the
+  // first `Esc` ends it — so this is a read-only readout: no mode is invented, and
+  // a mode whose commit this build does not implement says so in its title
+  // instead of looking armed.
+  const gripBadge = gripSessionBadge(shell.status);
   // The session selection-cycling switch (`SELECTIONCYCLING`) and the real
   // overlap-stack readout. The block is absent on an older host or a host with no
   // session, and then no chip is rendered at all — never a guessed "off" button.
@@ -100,6 +108,21 @@ export function StatusBar() {
   // sends (one helper), and the count/index come from the host's real
   // multi-candidate pick.
   const selectionCycling = statusSelectionCycling(shell.status);
+  // The real `SC i/n` badge: the host's overlap-stack size plus the candidate
+  // `Shift+Space` last selected, shown only while the display options are on
+  // and the stack holds more than one object. The shell value does not carry
+  // the input lane `Shift+Space` rides (`pushInput` stays inside the session
+  // wiring), so the badge is a read-only `<output>` whose title names the real
+  // key — never a button that pretends to cycle, and never a candidate name
+  // (the host does not project those).
+  const selectionBadge = selectionCyclingBadge(shell.status);
+  const selectionBadgeTitle = selectionBadge === null ? null
+    : selectionBadge.index === null
+      ? t('status.selection_cycling.badge_idle_meaning', { count: selectionBadge.count })
+      : t('status.selection_cycling.badge_meaning', {
+        index: selectionBadge.index + 1,
+        count: selectionBadge.count,
+      });
   const workspaceSnapshot = useWorkspaceSnapshot();
   const currentWorkspace = workspacePreset(workspaceSnapshot.currentId) ?? workspaceSnapshot.presets[0] ?? null;
   const workspaceLabel = currentWorkspace === null ? t('status.workspace') : workspaceName(currentWorkspace, t);
@@ -292,6 +315,20 @@ export function StatusBar() {
         </output>
       ) : null}
 
+      {gripBadge === null ? null : (
+        <output
+          className="statusbar__grip"
+          data-grip-mode={gripBadge.mode}
+          data-grip-copy={gripBadge.copy ? 'on' : 'off'}
+          title={statusBarGripTitle(gripBadge, t)}
+          aria-label={t('status.grip_session.aria')}
+        >
+          <Icon name="select" size={13} />
+          <span>{t(gripBadge.labelKey)}</span>
+          {gripBadge.copy ? <span className="statusbar__grip-copy">{t('grip.option.copy')}</span> : null}
+        </output>
+      )}
+
       {make2d === null ? null : (
         <span className="statusbar__make2d" title={make2d.label}>{make2d.label}</span>
       )}
@@ -404,19 +441,27 @@ export function StatusBar() {
             }}
           />
         ) : null}
-        {selectionCycling !== null && selectionCycling.candidates > 1 ? (
-          // The badge's real data: the overlap-stack size, and the candidate
-          // Shift+Space last selected when a cycling step is live. Read-only.
-          <span
-            className="statusbar__snap-kind"
-            title={t('status.selection_cycling.candidates', { count: selectionCycling.candidates })}
+        {selectionBadge !== null ? (
+          // The `SC i/n` badge, from the host's real stack: the size of the
+          // overlap set at the live cursor and the candidate `Shift+Space` last
+          // selected (`–/n` before the first step). Read-only — the title and
+          // the accessible name carry the meaning and name the real key.
+          <output
+            className="statusbar__snap-kind statusbar__selection-cycle"
+            data-selection-cycle={selectionBadge.index === null ? 'idle' : 'live'}
+            title={selectionBadgeTitle ?? undefined}
+            aria-label={selectionBadgeTitle ?? undefined}
           >
+            <span aria-hidden="true">{t('status.toggle.selection_cycling')}</span>{' '}
             <span className="mono">
-              {selectionCycling.index === null
-                ? selectionCycling.candidates
-                : `${selectionCycling.index + 1}/${selectionCycling.candidates}`}
+              {selectionBadge.index === null
+                ? t('status.selection_cycling.badge_idle', { count: selectionBadge.count })
+                : t('status.selection_cycling.badge', {
+                  index: selectionBadge.index + 1,
+                  count: selectionBadge.count,
+                })}
             </span>
-          </span>
+          </output>
         ) : null}
       </div>
 
@@ -650,6 +695,23 @@ export function statusBarAnnotationScaleLabel(
   return name.length > 0 ? name : null;
 }
 
+
+/**
+ * The grip badge's title: the mode, the real key that changes it, and — when the
+ * active mode's commit is not implemented — the pending sentence naming why.
+ *
+ * The key sentence is the shell's own route (`Space`/`Enter` send the same
+ * `CONFIRM` the command line does), so the title never promises a gesture the
+ * chrome does not send.
+ */
+export function statusBarGripTitle(
+  badge: GripSessionBadge,
+  t: (key: string, params?: Record<string, unknown> | null) => string,
+): string {
+  const mode = t(badge.labelKey);
+  const head = t('status.grip_session.title', { mode, count: badge.hotCount });
+  return badge.pendingKey === null ? head : `${head} — ${t(badge.pendingKey, { mode })}`;
+}
 
 /** The read-only viewer's compact status bar: state, coordinates, banner and
  * the properties toggle; no drafting/edit/command controls. */

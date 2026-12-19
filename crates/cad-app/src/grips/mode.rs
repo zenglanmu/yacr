@@ -33,14 +33,16 @@
 //! It is state only: no drawing, no transaction, no history, no marker, no host
 //! event and no command. Cycling a mode here returns a value and writes nothing
 //! (a contract test pins that only the in-memory state changes). The decisions
-//! that need a host are recorded, not implemented:
+//! that need a host are recorded here and implemented there:
 //!
-//! * `Space`/`Enter` are what a host will call [`GripModeState::next_mode`] for;
-//!   the key routing does not exist yet.
+//! * `Space`/`Enter` are what a host calls [`GripModeState::next_mode`] for. The
+//!   host's routing lives in `cad-host` (`input/grip_session.rs`), where the
+//!   session value beside this mode state is held.
 //! * `Esc` discards the uncommitted session state and **keeps** edits already
 //!   committed by a click (one commit = one transaction = one undo step, as the
-//!   existing `GRIPSTRETCH` contract states). There is no session to discard yet,
-//!   so only the rule is written down here.
+//!   existing `GRIPSTRETCH` contract states). The two-level rule is implemented
+//!   by the host, which owns the session; `grips/session.rs` holds the state
+//!   half.
 //! * A multi-selection whose objects share a coincident grip offers modes only,
 //!   with no object- or grip-specific options. That rule is applied by
 //!   `grips/menu.rs` to object-specific rows; the mode list itself is always the
@@ -146,6 +148,24 @@ impl GripMode {
             Self::Rotate => "grip.mode.rotate",
             Self::Scale => "grip.mode.scale",
             Self::Mirror => "grip.mode.mirror",
+        }
+    }
+
+    /// The locale-neutral **token** for this mode (`stretch`, `move`, …).
+    ///
+    /// This is the value `cad_status.gripSession.mode` carries: a status field is
+    /// a fact about the host, not a translated label, so the chrome maps the token
+    /// to its catalog entry (`grip.mode.<token>`) instead of receiving text the
+    /// host had to localize. A token is part of the wire contract: renaming one is
+    /// a wire change, exactly like [`Self::key`].
+    #[must_use]
+    pub const fn token(self) -> &'static str {
+        match self {
+            Self::Stretch => "stretch",
+            Self::Move => "move",
+            Self::Rotate => "rotate",
+            Self::Scale => "scale",
+            Self::Mirror => "mirror",
         }
     }
 }

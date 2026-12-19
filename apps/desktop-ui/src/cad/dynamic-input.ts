@@ -1,6 +1,6 @@
 // Which halves of the near-cursor dynamic input a status reports.
 //
-// AutoCAD's `DYNMODE` selects pointer input (the live coordinate) and
+// The reference application's `DYNMODE` selects pointer input (the live coordinate) and
 // dimensional input (the prompt) independently:
 //
 //   * `0` — neither;
@@ -12,7 +12,10 @@
 // prompt even at mode 2/3, and never hides the coordinate. Absent status fields
 // are the documented defaults, never guessed from a local mirror.
 import type { CadStatus } from './cad-status-shape.ts';
-import type { CadDynFieldKind } from './cad-status-shape.ts';
+import type { CadDynDelta, CadDynFieldKind } from './cad-status-shape.ts';
+import type { DynField, DynFieldKind, DynFieldState } from './dyn-field.ts';
+import { formatAngle, formatLength } from './units-format.ts';
+import type { UnitsFormat } from './units-format.ts';
 
 export interface DynamicInputVisibility {
   /** Whether the near-cursor prompt text is shown. */
@@ -95,4 +98,309 @@ export function dynFieldProjection(
 export function dynFieldSignature(projection: DynFieldProjection | null): string {
   if (projection === null) return '';
   return `${projection.fields.join(',')}|${projection.pickOnly ? 'pick' : 'value'}`;
+}
+
+// ---------------------------------------------------------------------------
+// The overlay's read-only field rows
+// ---------------------------------------------------------------------------
+//
+// The near-cursor overlay draws the host's field set as **display-only** boxes.
+// It never creates a DOM input element: `.native-input` is contractually childless
+// (it owns the pointer, the IME and paste), and key ownership stays with
+// `dynFieldOwnsKey` in the command line. So one row is a label plus a value the
+// chrome already has — and every value must come from a real source:
+//
+//   * `draft`/`lock` — the field machine's own local entry (the command line's
+//     mirror), once that entry is published to the shared store below;
+//   * `host-cursor` — the host's own formatted planar readout for an **absolute**
+//     point entry (`base` absent), split per ordinate; the chrome derives no
+//     coordinate of its own. `hasBase` is the same switch the typed grammar uses
+//     (`toolInputFor`: a bare pair is absolute before the first point and
+//     relative after it), so the boxes and the accepted entry always agree;
+//   * `host-delta` — the host's live offset from the base (`delta`), which is the
+//     only per-field number a relative step projects;
+//   * `none` — no value for this row. That is the honest answer for the axes of a
+//     **relative** point entry: the host reports the from-base offset as distance
+//     and angle only, and the chrome must not re-derive the pair (the delta is
+//     measured on the snapped input cursor, not on `cursorWorld`, so a local
+//     subtraction would disagree with the host).
+
+/** The catalog key of one field row's label. */
+const DYN_FIELD_LABEL_KEYS: Readonly<Record<DynFieldKind, string>> = Object.freeze({
+  x: 'overlay.dyn_field_x',
+  y: 'overlay.dyn_field_y',
+  distance: 'overlay.dyn_field_distance',
+  // The polar partner of a distance entry: the host's live offset direction.
+  angle: 'overlay.dyn_field_angle',
+});
+
+/** The catalog key naming one field row. */
+export function dynFieldLabelKey(kind: DynFieldKind): string {
+  return DYN_FIELD_LABEL_KEYS[kind];
+}
+
+/** Where one row's value really came from. */
+export type DynFieldRowSource = 'draft' | 'lock' | 'host-cursor' | 'host-delta' | 'none';
+
+/** One display-only field box of the near-cursor overlay. */
+export interface DynFieldRow {
+  /** The field this row names (`angle` only after the polar switch). */
+  readonly kind: DynFieldKind;
+  /** The i18n key of the row's label. */
+  readonly labelKey: string;
+  /** The value text, or `''` when the host projects no number for this field. */
+  readonly value: string;
+  /** Whether the field machine's focus is on this row. */
+  readonly focused: boolean;
+  /** Whether `Tab` committed this row (the lock icon). */
+  readonly locked: boolean;
+  /** Whether the row paints the entry-error state. */
+  readonly invalid: boolean;
+  /** The real source of `value` (never a chrome-computed number). */
+  readonly source: DynFieldRowSource;
+  /**
+   * Whether this row's axis is a from-base offset the host projects only as
+   * distance and angle (so an empty `value` is the honest readout).
+   */
+  readonly relative: boolean;
+}
+
+/** The inputs one overlay row set is resolved from (all values real). */
+export interface DynFieldRowInput {
+  /** The host's field projection, or `null` when it reported none. */
+  readonly projection: DynFieldProjection | null;
+  /** The local machine entry for this very step, or `null` (see the store). */
+  readonly entry: DynFieldState | null;
+  /** The host's live offset from its base point, or `null`. */
+  readonly delta: CadDynDelta | null;
+  /** The document's stored `UNITS` format (the readout's own formatter). */
+  readonly units: UnitsFormat;
+  /** The host's already-formatted planar readout (`x, y[, z]`, or a placeholder). */
+  readonly ordinateText: string;
+}
+
+const NO_ROWS: readonly DynFieldRow[] = Object.freeze([]);
+
+/** The em dash the coordinate formatter uses for "no reliable coordinate". */
+const PLACEHOLDER_GLYPH = '\u2014';
+
+/**
+ * The host's formatted planar readout split into its two ordinates, or `null`.
+ *
+ * `formatWorldCursor` is the only producer of this text and it joins the
+ * ordinates with `', '`, so the split is exact — and no stored `UNITS` format
+ * (`architectural`, `fractional`, `engineering`, `scientific`) emits that pair
+ * inside a single ordinate. The placeholder (`—, —`) and any unknown shape
+ * return `null` instead of a guessed number.
+ */
+export function dynOrdinateText(text: string): { readonly x: string; readonly y: string } | null {
+  const trimmed = text.trim();
+  if (trimmed === '' || trimmed.includes(PLACEHOLDER_GLYPH)) return null;
+  const parts = trimmed.split(', ');
+  if (parts.length < 2 || parts.length > 3) return null;
+  const [x, y] = parts;
+  if (x === '' || y === '') return null;
+  return Object.freeze({ x, y });
+}
+
+/** Whether one machine entry still belongs to the projected field set. */
+function entryMatchesProjection(
+  fields: readonly CadDynFieldKind[],
+  entry: DynFieldState,
+): boolean {
+  const kinds = entry.fields.map(field => field.kind);
+  if (kinds.length === fields.length && kinds.every((kind, at) => kind === fields[at])) return true;
+  // `<` turns a Cartesian pair into the polar form (`distance`, `angle`).
+  return fields.length === 2
+    && fields[0] === 'x'
+    && fields[1] === 'y'
+    && kinds.length === 2
+    && kinds[0] === 'distance'
+    && kinds[1] === 'angle';
+}
+
+/** One row read from the machine's local entry (draft text or committed lock). */
+function entryRow(
+  field: DynField,
+  at: number,
+  entry: DynFieldState,
+  units: UnitsFormat,
+): DynFieldRow {
+  const committed = field.locked;
+  // A locked field shows what `Tab` committed; the draft text it was typed from
+  // is kept by the machine and wins while it is still there.
+  const committedText = committed === null ? '' : formatLength(committed, units) ?? '';
+  return Object.freeze({
+    kind: field.kind,
+    labelKey: dynFieldLabelKey(field.kind),
+    value: field.text !== '' ? field.text : committedText,
+    focused: at === entry.focus,
+    locked: committed !== null,
+    invalid: field.invalid,
+    source: committed === null ? 'draft' : 'lock',
+    relative: entry.polar && field.kind === 'angle',
+  });
+}
+
+/** The rows of one local entry, in the machine's own order. */
+function entryRows(entry: DynFieldState, units: UnitsFormat): readonly DynFieldRow[] {
+  return entry.fields.map((field, at) => entryRow(field, at, entry, units));
+}
+
+/** One row read from the host's own projection (no local entry yet). */
+function hostRow(
+  kind: CadDynFieldKind,
+  input: DynFieldRowInput,
+  ordinates: { readonly x: string; readonly y: string } | null,
+): DynFieldRow {
+  const base: Pick<DynFieldRow, 'kind' | 'labelKey' | 'focused' | 'locked' | 'invalid'> = {
+    kind,
+    labelKey: dynFieldLabelKey(kind),
+    focused: false,
+    locked: false,
+    invalid: false,
+  };
+  if (kind === 'distance') {
+    const delta = input.delta;
+    return Object.freeze({
+      ...base,
+      value: delta === null ? '' : formatLength(delta.distance, input.units) ?? '',
+      source: delta === null ? 'none' : 'host-delta',
+      relative: delta !== null,
+    });
+  }
+  const hasBase = input.projection?.hasBase === true;
+  if (hasBase) {
+    // A relative pair: the host reports distance/angle, never the per-axis pair.
+    return Object.freeze({ ...base, value: '', source: 'none', relative: true });
+  }
+  if (ordinates === null) {
+    return Object.freeze({ ...base, value: '', source: 'none', relative: false });
+  }
+  return Object.freeze({
+    ...base,
+    value: kind === 'x' ? ordinates.x : ordinates.y,
+    source: 'host-cursor',
+    relative: false,
+  });
+}
+
+/** The polar partner row of a distance entry (the host's live offset direction). */
+function angleRow(delta: CadDynDelta | null, units: UnitsFormat): DynFieldRow {
+  return Object.freeze({
+    kind: 'angle' as const,
+    labelKey: dynFieldLabelKey('angle'),
+    value: delta === null ? '' : formatAngle(delta.angleDegrees, units) ?? '',
+    focused: false,
+    locked: false,
+    invalid: false,
+    source: delta === null ? 'none' : 'host-delta',
+    relative: delta !== null,
+  });
+}
+
+/**
+ * The overlay's field rows for one status poll and one local entry.
+ *
+ * An absent block, an entity-pick step and a step with no editable field all
+ * render **no** row (there is nothing to own and nothing to show). A pick is not
+ * a zero-valued entry: the overlay stays absent rather than drawing empty boxes
+ * for a step that accepts no value.
+ */
+export function dynFieldRows(input: DynFieldRowInput): readonly DynFieldRow[] {
+  const projection = input.projection;
+  if (projection === null || projection.pickOnly || projection.fields.length === 0) return NO_ROWS;
+  const entry = input.entry;
+  if (entry !== null && entryMatchesProjection(projection.fields, entry)) {
+    return entryRows(entry, input.units);
+  }
+  const ordinates = dynOrdinateText(input.ordinateText);
+  const rows = projection.fields.map(kind => hostRow(kind, input, ordinates));
+  // The distance prompt's pair is `distance`/`angle`: the second row is the
+  // host's own live direction for the offset, so it is only a readout, never an
+  // invented second field of the capture.
+  const rowsWithAngle = projection.fields.includes('distance')
+    ? [...rows, angleRow(input.delta, input.units)]
+    : rows;
+  return Object.freeze(rowsWithAngle);
+}
+
+// ---------------------------------------------------------------------------
+// The one shared piece of local state the overlay may read
+// ---------------------------------------------------------------------------
+//
+// The field machine itself lives in the command line (`use-command-line.ts`),
+// which owns the entry in a ref so one step's draft/lock survives a status poll.
+// The overlay is a sibling component and must not grow a second machine, so the
+// only shared piece is this **publication**: the command line may publish the
+// entry it currently holds (keyed by `dynFieldSignature`) and the overlay reads
+// it back. Nothing is published today — the command line is outside this
+// module's ownership — so the overlay renders the honest `pending` state: field
+// labels and host values, no focus, no lock, and a read-only marker.
+
+/** One published local entry, keyed by the step signature it belongs to. */
+export interface DynFieldEntrySnapshot {
+  /** The `dynFieldSignature` of the step the entry was started for. */
+  readonly signature: string;
+  /** The machine's entry, or `null` when it holds none for that step. */
+  readonly state: DynFieldState | null;
+}
+
+/** The minimal external store (`useSyncExternalStore` contract). */
+export interface DynFieldEntryStore {
+  getSnapshot(): DynFieldEntrySnapshot;
+  subscribe(listener: () => void): () => void;
+  /** Publish the entry for `signature`; a different signature replaces it. */
+  publish(signature: string, state: DynFieldState | null): void;
+  /** Drop the entry (the step ended, or the command line owns the draft again). */
+  clear(): void;
+}
+
+/** A store for the near-cursor entry (one per window in the running shell). */
+export function createDynFieldEntryStore(): DynFieldEntryStore {
+  let snapshot: DynFieldEntrySnapshot = Object.freeze({ signature: '', state: null });
+  const listeners = new Set<() => void>();
+  const notify = (): void => {
+    for (const listener of listeners) listener();
+  };
+  return {
+    getSnapshot: () => snapshot,
+    subscribe(listener: () => void): () => void {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    publish(signature: string, state: DynFieldState | null): void {
+      // An entry without a step signature belongs to no step, so it can never be
+      // matched back to one: publishing it would hand the overlay a focus and a
+      // lock that this poll's field set does not own.
+      if (state !== null && signature === '') return;
+      if (snapshot.signature === signature && snapshot.state === state) return;
+      snapshot = Object.freeze({ signature, state });
+      notify();
+    },
+    clear(): void {
+      if (snapshot.signature === '' && snapshot.state === null) return;
+      snapshot = Object.freeze({ signature: '', state: null });
+      notify();
+    },
+  };
+}
+
+/** The single instance the running shell uses (one shell per window). */
+export const dynFieldEntryStore: DynFieldEntryStore = createDynFieldEntryStore();
+
+/**
+ * The published entry for `signature`, or `null`.
+ *
+ * A stale publication (another step's signature) is never reused: a lock or a
+ * half-typed value belongs to exactly the field set it was entered for.
+ */
+export function dynFieldEntryFor(
+  snapshot: DynFieldEntrySnapshot,
+  signature: string,
+): DynFieldState | null {
+  if (signature === '' || snapshot.signature !== signature) return null;
+  return snapshot.state;
 }

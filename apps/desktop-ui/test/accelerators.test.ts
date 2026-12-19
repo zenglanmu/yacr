@@ -276,7 +276,9 @@ test('the shell dispatches the mapped name through submitCommand and prevents th
   assert.equal(block.includes('setHistoryOpen'), false, 'no chrome toggle is run by a document chord');
   // It runs through the one admission the chrome uses everywhere.
   assert.ok(app.includes('[status, pending, catalogNames, domain]'), 'canCommand stays the shared admission');
-  assert.ok(app.includes('}, [popupOpen, submitCommand, toolActive, gripDragActive, pluginPromptPending, textStep, canCommand, polarCommand, selectionCyclingCommand, cycleSelection, layout, chromeSurfaces]);'),
+  // The dependency list is the re-install contract: every input the handler
+  // closes over is listed, including the grip drag/session flags it reads.
+  assert.ok(app.includes('}, [popupOpen, submitCommand, toolActive, gripDragActive, gripSessionActive, pluginPromptPending, textStep, canCommand, polarCommand, selectionCyclingCommand, cycleSelection, layout, chromeSurfaces]);'),
     'the listener re-installs when the accelerator, prompt or layout inputs change');
   assert.ok(app.includes('const textStep = awaitingToolText(status);'));
 });

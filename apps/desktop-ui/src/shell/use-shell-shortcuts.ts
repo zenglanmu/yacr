@@ -28,6 +28,12 @@ export interface ShellShortcutsContext {
   readonly toolActive: boolean;
   /** An armed grip drag owns Enter/Escape as `CANCEL` even though it is no tool. */
   readonly gripDragActive: boolean;
+  /**
+   * A **hot grip** (`cad_status.gripSession`): a clicked handle whose session is
+   * open. It owns `Space`/`Enter` (the host's mode cycle, sent as the same
+   * `CONFIRM`) and `Escape` (the first one ends the session).
+   */
+  readonly gripSessionActive: boolean;
   /** A pending plugin prompt owns Enter/Escape like a tool does. */
   readonly pluginPromptPending: boolean;
   /** The same admission the ribbon and command line use. */
@@ -80,6 +86,7 @@ export function useShellShortcuts({
   textStep,
   toolActive,
   gripDragActive,
+  gripSessionActive,
   pluginPromptPending,
   canCommand,
   polarCommand,
@@ -185,6 +192,7 @@ export function useShellShortcuts({
       const toolCommand = toolCommandForKey(event.key, {
         toolActive,
         gripDragActive,
+        gripSessionActive,
         promptPending: pluginPromptPending,
         typing: isTyping(event.target),
         composing: event.isComposing,
@@ -224,7 +232,7 @@ export function useShellShortcuts({
       // keeps its own space bar, and a tool/grip owns the pointer too.
       if (cycleSelection !== null && event.key === ' ' && event.shiftKey
         && !event.ctrlKey && !event.metaKey && !event.altKey
-        && !toolActive && !gripDragActive && !isTyping(event.target)) {
+        && !toolActive && !gripDragActive && !gripSessionActive && !isTyping(event.target)) {
         event.preventDefault();
         cycleSelection();
         return;
@@ -241,5 +249,5 @@ export function useShellShortcuts({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [popupOpen, submitCommand, toolActive, gripDragActive, pluginPromptPending, textStep, canCommand, polarCommand, selectionCyclingCommand, cycleSelection, layout, chromeSurfaces]);
+  }, [popupOpen, submitCommand, toolActive, gripDragActive, gripSessionActive, pluginPromptPending, textStep, canCommand, polarCommand, selectionCyclingCommand, cycleSelection, layout, chromeSurfaces]);
 }

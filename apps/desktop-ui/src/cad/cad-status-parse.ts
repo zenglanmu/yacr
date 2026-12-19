@@ -5,6 +5,7 @@ import { parseCadUnits } from './units-format.ts';
 import { parsePolarBlocks } from './cad-status-parse-polar.ts';
 import { parseDynamicInputBlock } from './cad-status-parse-dyn-input.ts';
 import { parseGripSizeBlock } from './cad-status-parse-grip.ts';
+import { parseGripSessionBlock } from './grip-session.ts';
 import { isTableStyleStatus, parseTableCellBlock } from './cad-status-parse-table.ts';
 import { parseCadNavigation } from './navigation.ts';
 import { parseOpenProgress, parseOpenSummary } from './open-progress.ts';
@@ -744,6 +745,11 @@ export function parseCadStatus(value: unknown): CadStatus {
   // validated by their own modules, so this file stays inside the code-size
   // gate; both tolerate an absent block and refuse a malformed one.
   parseGripSizeBlock(status);
+  // The additive `gripSession` block (a hot handle and its mode) is validated by
+  // the module that reads it: absent is the host's own "no hot handle", and a
+  // present block is strict (an unknown mode token or a capability list that is
+  // not an array of known tokens is a contract violation, never coerced).
+  parseGripSessionBlock(status);
   // The additive table blocks (`tableStyle`, `tableCell`) are validated by their
   // own module: both tolerate an absent block and refuse a malformed one, so an
   // address the host could not have validated never reaches the ribbon.

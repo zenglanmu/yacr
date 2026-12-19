@@ -166,6 +166,11 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
    * decimal components and the optional rotation is exactly one of the four
    * quarter turns. `-PAGESETUP` is a distinct extended selector with the same
    * grammar, not an alias.
+   *
+   * The same selector carries the drawing's **named library** writes —
+   * `SAVE <name> <layout>`, `RENAME <old> <new>`, `DELETE <name>` — as its
+   * reserved unquoted first word, so the one predicate admits all four shapes
+   * (a layout literally named `SAVE` is quoted: `"SAVE" <paper> …`).
    */
   PAGESETUP: Object.freeze({
     parse: parsePageSetupArgument,

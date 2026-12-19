@@ -25,6 +25,7 @@
 // Everything here is DOM-free and deterministic (no clock, no randomness), so
 // the menu contract is testable with plain Node.
 import { selectionCount } from '../cad/selection-wire.ts';
+import { gripMenuRows } from '../cad/grip-session.ts';
 
 // The count rule lives in `selection-wire.ts` beside the selection block it reads,
 // and the command-admission rules (`commands.ts`) ask it the same question. It is
@@ -79,6 +80,15 @@ export interface BuildContextMenuInput {
   readonly lastCommand?: string | null;
   readonly canFit?: boolean;
   readonly hasDocument?: boolean;
+  /**
+   * `cad_status.gripSession` — the live grip session, or `null`/absent when no
+   * handle is hot.
+   *
+   * Present ⇒ the menu gains its leading `grip` section (the mode cycle plus the
+   * five modes and the two options, with the modes this build cannot commit
+   * disabled by name). Absent ⇒ the menu is exactly the documented idle menu.
+   */
+  readonly gripSession?: unknown;
 }
 
 /** A viewport/anchor point in CSS px. */
@@ -108,10 +118,13 @@ export interface MenuPlacement {
 /**
  * Section ids, in rendering order. Stable: tests and CSS may key on them.
  *
- * `capture` is contextual: it appears only while a draw/measurement tool holds
- * picks (right-clicking during a command is exactly where AutoCAD shows Enter).
+ * `grip` and `capture` are contextual: `grip` appears only while a handle is hot
+ * (a clicked grip owns the mode cycle), and `capture` only while a
+ * draw/measurement tool holds picks (right-clicking during a command is exactly
+ * where a Confirm row belongs). Neither widens the idle menu.
  */
 export const CONTEXT_MENU_SECTIONS: readonly string[] = Object.freeze([
+  'grip',
   'capture',
   'repeat',
   'clipboard',
@@ -148,6 +161,7 @@ export function buildContextMenu({
   lastCommand = null,
   canFit = false,
   hasDocument = false,
+  gripSession = null,
 }: BuildContextMenuInput = {}): ContextMenuModel {
   const hasSelection = selectionCount(selection) > 0;
   // `tool != null` is the capture fact: a tool object exists exactly while the
@@ -160,6 +174,14 @@ export function buildContextMenu({
   const canFitNow = hasDocument === true && canFit === true;
 
   const sections: ContextMenuSection[] = [];
+  // A hot grip leads the menu: its mode cycle is the gesture the user is in the
+  // middle of. The rows come from `cad/grip-session.ts`, which reads only the
+  // host's own block, so a mode this build cannot commit is a disabled row with
+  // the pending sentence instead of a fake action.
+  const gripRows = gripMenuRows(gripSession);
+  if (gripRows.length > 0) {
+    sections.push({ id: 'grip', items: gripRows.map(row => ({ ...row })) });
+  }
   if (capturing) {
     // Right-click during a command: the same `CONFIRM` Enter dispatches. It is
     // only present while a capture owns the picks, so an idle menu is unchanged.

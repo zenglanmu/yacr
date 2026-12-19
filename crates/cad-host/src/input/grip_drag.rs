@@ -20,10 +20,15 @@
 //! * `pointer_move` services [`HostCore::track_grip_drag`] first, before its
 //!   capture / modal-pan / box-gesture early returns and before the drag
 //!   threshold gate — otherwise the drag stream would die on the first move;
-//! * `pointer_up` commits **before** the box branch (a release that ends a grip
-//!   drag is not a rubber band) and sets the click-suppression latch;
+//! * `pointer_up` resolves the gesture **before** the box branch (a release that
+//!   ends a grip gesture is not a rubber band) and sets the click-suppression
+//!   latch. The release is the first place the gesture is classified: **no
+//!   movement at all is a click**, which makes the handle *hot* and writes
+//!   nothing (see `input/grip_session.rs`), while any movement is the drag this
+//!   module always committed;
 //! * `pointer_cancel`, the stale `Up`/`Cancel` queue path and `clear_gestures`
-//!   drop the drag, which is a pure state drop because nothing was written yet.
+//!   drop the drag and the hot session, which is a pure state drop because
+//!   nothing was written yet.
 //!
 //! With no grip under the press nothing here is armed and pan/orbit/box-select
 //! behave exactly as before.
@@ -238,43 +243,53 @@ impl HostCore {
         }
     }
 
-    /// Commit the armed drag as **one** `GripStretch`.
+    /// Finish the armed drag: a **click** makes the handle hot, a **drag**
+    /// commits in the session's mode.
     ///
-    /// The command is the same immediate-command funnel every other host gesture
-    /// uses, so it re-reads the entity, re-validates the handle against the
-    /// current geometry and owns the single transaction / undo entry.
+    /// The press armed the drag (the press is the one gesture arbiter), so this
+    /// release is the first place the gesture can be classified. `release` is the
+    /// released canvas-local logical position and `anchor` the press position the
+    /// gesture recorded (absent when the host has none, which counts as a click):
     ///
-    /// A release that did not move the handle (or a model-level
-    /// `grip.zero_displacement`) is an explicit **no-op**: no command is
-    /// dispatched, so no transaction, no undo entry and no status error exists to
-    /// surface. Every other refusal is propagated normally.
-    pub(super) fn commit_grip_drag(&self) -> CadResult<()> {
+    /// * **the pointer never moved** — the release pixel is the press pixel, or
+    ///   the tracked target is still the handle itself — is a **click**: the
+    ///   handle becomes **hot** ([`HostCore::begin_grip_session`]) and **nothing
+    ///   is written** (no command, no transaction, no revision, no undo entry, no
+    ///   status). That is the documented click behaviour: a click selects a grip,
+    ///   it does not edit the geometry. The caller still swallows the session's
+    ///   follow-up `SelectAt`, because a click on a handle must not re-select the
+    ///   object whose grips are being shown.
+    /// * **any movement** is a drag, and commits in the hot session's active mode
+    ///   ([`HostCore::commit_grip_drag_in_mode`]): `Stretch` is the existing
+    ///   single `GripStretch`, `Move` is one `Move` of the whole selection, and
+    ///   the preview-less transform modes refuse by name. With no session (a drag
+    ///   that began without a prior click) the behaviour is exactly the
+    ///   single-handle stretch it always was.
+    ///
+    /// The classification is *movement*, not the selection box's
+    /// `DRAG_THRESHOLD_LOGICAL_PX`: a zoomed-in view resolves a few logical pixels
+    /// into many world units, and a handle that visibly moved must commit (that is
+    /// the contract the drafting-switch tests pin). A gesture with no movement at
+    /// all is the click, and it is the only one that writes nothing.
+    pub(super) fn commit_grip_drag(
+        &self,
+        release: [f64; 2],
+        anchor: Option<[f64; 2]>,
+    ) -> CadResult<()> {
         let Some(drag) = self.navigation.grip_drag.borrow_mut().take() else {
             return Ok(());
         };
-        if drag.to == drag.from {
-            // Nothing moved: the model would refuse this with
-            // `grip.zero_displacement`, and a drag in place is not an edit.
+        let still = anchor == Some(release) || drag.to == drag.from;
+        if still {
+            // A click on a handle: the handle becomes hot and the drawing is
+            // untouched.
+            self.begin_grip_session(Grip {
+                id: drag.id,
+                position: drag.from,
+            });
             return Ok(());
         }
-        let result = self.immediate_command(
-            CommandId::GripStretch,
-            CommandPayload::GripStretch(Box::new(cad_app::GripStretchCommand {
-                id: drag.id,
-                to: drag.to,
-            })),
-        );
-        match result {
-            // The model's zero-displacement refusal is a documented no-op here,
-            // never a user-visible `grip.*` error: it can only arise when a
-            // concurrent edit already put the handle where the drag points.
-            Err(CadError::InvalidInput(message))
-                if message.starts_with(REASON_ZERO_DISPLACEMENT) =>
-            {
-                Ok(())
-            }
-            other => other,
-        }
+        self.commit_grip_drag_in_mode(drag)
     }
 
     /// Drop an armed drag without writing anything.
@@ -286,14 +301,18 @@ impl HostCore {
         *self.navigation.grip_drag.borrow_mut() = None;
     }
 
-    /// Drop the whole grip gesture: the armed drag **and** any pending click
-    /// swallow.
+    /// Drop the whole grip gesture: the armed drag, the **hot session** and any
+    /// pending click swallow.
     ///
     /// Every terminal path that is not a release commit uses this one entry, so
-    /// a dropped drag can never leave a stale latch behind to swallow a later
-    /// click. Pure state: nothing was written before the commit.
+    /// a dropped gesture can never leave a stale latch behind to swallow a later
+    /// click, and no hot session outlives the selection/document gesture it
+    /// belonged to. Pure state: nothing was written before the commit, and a
+    /// session that already committed its edits leaves them in the drawing's own
+    /// undo history.
     pub(crate) fn reset_grip_gesture(&self) {
         self.cancel_grip_drag();
+        self.dismiss_grip_session();
         self.navigation.suppress_click.set(false);
     }
 

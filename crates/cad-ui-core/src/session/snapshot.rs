@@ -6,8 +6,8 @@
 
 use super::*;
 use crate::session::status::{
-    CadBimFamilyStatus, CadDynamicInput, CadGripSize, CadGripSuppression, CadHatchEdit,
-    CadLevelStatus, CadPolarSettings, CadPolarTracking, CadSelectionCycling,
+    CadBimFamilyStatus, CadDynamicInput, CadGripSession, CadGripSize, CadGripSuppression,
+    CadHatchEdit, CadLevelStatus, CadPolarSettings, CadPolarTracking, CadSelectionCycling,
     CadSourceSurfaceStatus,
 };
 use cad_domain::SpaceId;
@@ -413,6 +413,25 @@ impl CadSession {
         // visible on the next one. Never re-derived here.
         status.grip_size = Some(CadGripSize {
             size_dip: self.core.grip_size(),
+        });
+        // The live grip session (a hot handle and its mode) is pure host state,
+        // projected only while one exists so an idle wire carries no fabricated
+        // mode. `availableModes` is the host's own capability answer
+        // (`cad_app::grips::grip_mode_is_wired`), never a chrome-side guess: a
+        // mode that is not listed must not be offered as if its commit existed.
+        status.grip_session = self.core.grip_session().map(|session| CadGripSession {
+            mode: session.mode().token().to_string(),
+            available_modes: cad_app::grips::GRIP_MODE_ORDER
+                .iter()
+                .filter(|mode| cad_app::grips::grip_mode_is_wired(**mode))
+                .map(|mode| mode.token().to_string())
+                .collect(),
+            copy: session.copy(),
+            base: session
+                .base()
+                .picked()
+                .map(|point| [point.x, point.y, point.z]),
+            hot_count: session.hot_count() as u32,
         });
         // The session OSMODE bitcode (AutoCAD 2024 initial value 4133) is live
         // session state; the snap candidate paths filter by its modelled bits.

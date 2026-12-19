@@ -217,7 +217,8 @@ export function isGroupEditArgument(argument: string): boolean {
 
 /**
  * `PAGESETUP`/`-PAGESETUP`: `<layout> <paper> <width> <height> [<num>:<den>]
- * [0|90|180|270]`.
+ * [0|90|180|270]`, plus the three **named-library** forms of the same selector
+ * (`SAVE <name> <layout>`, `RENAME <old> <new>`, `DELETE <name>`).
  *
  * Mirrors the host parser: both names are one token, or a double-quoted name
  * when it contains spaces (a printed paper name such as
@@ -225,8 +226,18 @@ export function isGroupEditArgument(argument: string): boolean {
  * paper dimensions, two positive scale components and four typed rotations. The
  * optional tail is classified by the presence of `:` (a scale) or by being one
  * of the four rotation words; a second occurrence of either is refused locally.
+ *
+ * `SAVE`/`RENAME`/`DELETE` are the host's reserved library verbs, and — exactly
+ * like there — only as an **unquoted** first word: a layout literally named
+ * `SAVE` is still written in the record form as `"SAVE" <paper> …`.
  */
 export function parsePageSetupArgument(argument: string): boolean {
+  const [headToken, afterHead] = splitName(argument);
+  if (!headToken.startsWith('"')) {
+    const verb = headToken.toUpperCase();
+    if (verb === 'SAVE' || verb === 'RENAME') return isTwoPageSetupNames(afterHead);
+    if (verb === 'DELETE') return bareOrQuotedName(afterHead) !== null;
+  }
   const [layoutToken, afterLayout] = splitName(argument);
   if (bareOrQuotedName(layoutToken) === null) return false;
   const [paperToken, afterPaper] = splitName(afterLayout);
@@ -264,6 +275,20 @@ function bareOrQuotedName(token: string): string | null {
     return name !== '' && !name.includes('"') ? name : null;
   }
   return text !== '' && !/\s/.test(text) ? text : null;
+}
+
+/**
+ * Exactly two `PAGESETUP` name tokens and nothing left over — the host's
+ * `PAGESETUP SAVE <name> <layout>` / `PAGESETUP RENAME <old> <new>` shape.
+ *
+ * Each name keeps the same quoted-or-single-token rule as the record form, so
+ * `PAGESETUP SAVE "Plot A3" "Sheet One"` is one operation and a third token (or
+ * an unclosed quote) is refused instead of reaching the host half-parsed.
+ */
+function isTwoPageSetupNames(text: string): boolean {
+  const [first, rest] = splitName(text);
+  const [second, tail] = splitName(rest);
+  return tail === '' && bareOrQuotedName(first) !== null && bareOrQuotedName(second) !== null;
 }
 
 /** Whether `text` is one `x,y` pair of finite signed decimals. */

@@ -1,0 +1,199 @@
+// The grip session model: `cad_status.gripSession` parse, the status-bar badge
+// and the shortcut menu's grip section.
+//
+// The block is the host's own projection of a clicked (hot) handle and its mode,
+// so every reader here must be honest about what it knows: no fabricated mode
+// when the block is absent, no invented capability (only the modes the host lists
+// in `availableModes`), and no fake action on a row that cannot run.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  GRIP_MODE_PENDING_KEY,
+  GRIP_MODE_TOKENS,
+  GRIP_OPTION_KEYS,
+  gripMenuRows,
+  gripModeAvailable,
+  gripModeLabelKey,
+  gripSessionBadge,
+  gripSessionOf,
+  parseGripSessionBlock,
+} from '../src/cad/grip-session.ts';
+import { buildContextMenu, menuItems } from '../src/commands/context-menu.ts';
+import { toolCommandForKey } from '../src/commands/commands.ts';
+import { readAppSource, readCatalog, readModule } from './helpers.ts';
+
+const zh = await readCatalog('zh-CN');
+const en = await readCatalog('en');
+
+/** A live session in `Stretch`, the shape the host sends after a click. */
+const HOT = Object.freeze({
+  mode: 'stretch',
+  availableModes: ['stretch', 'move'],
+  copy: false,
+  base: null,
+  hotCount: 1,
+});
+
+const statusOf = (gripSession = HOT) => ({ documentLabel: 'fixture.dwg', gripSession });
+
+test('an absent block is tolerated; a malformed one is a contract error', () => {
+  // Absent / null: an older host and every idle moment keep parsing.
+  parseGripSessionBlock({});
+  parseGripSessionBlock({ gripSession: null });
+  assert.equal(gripSessionOf({}), null);
+  assert.equal(gripSessionOf({ gripSession: null }), null);
+
+  // A well-formed block passes and reads back verbatim.
+  parseGripSessionBlock({ gripSession: HOT });
+  assert.deepEqual(gripSessionOf({ gripSession: HOT }), HOT);
+
+  const bad = [
+    { gripSession: 3 },
+    { gripSession: [] },
+    { gripSession: { ...HOT, mode: 'wrap' } },
+    { gripSession: { ...HOT, mode: null } },
+    { gripSession: { ...HOT, availableModes: 'stretch' } },
+    { gripSession: { ...HOT, availableModes: ['stretch', 'teleport'] } },
+    { gripSession: { ...HOT, copy: 'no' } },
+    { gripSession: { ...HOT, hotCount: 0 } },
+    { gripSession: { ...HOT, hotCount: 1.5 } },
+    { gripSession: { ...HOT, base: [1, 2] } },
+    { gripSession: { ...HOT, base: [1, Number.NaN, 3] } },
+  ];
+  for (const payload of bad) {
+    assert.throws(() => parseGripSessionBlock(payload), /CAD_STATUS_INVALID/, JSON.stringify(payload));
+  }
+});
+
+test('the badge names the mode and never hides a pending one', () => {
+  assert.equal(gripSessionBadge({}), null);
+  const badge = gripSessionBadge(statusOf());
+  assert.equal(badge.mode, 'stretch');
+  assert.equal(badge.labelKey, 'grip.mode.stretch');
+  assert.equal(badge.copy, false);
+  assert.equal(badge.hotCount, 1);
+  assert.equal(badge.pendingKey, null, 'Stretch is wired, so nothing is pending');
+
+  // The cycle can reach a mode this build cannot commit: the badge stays readable
+  // and carries the pending sentence instead of pretending it works.
+  const rotate = gripSessionBadge(statusOf({ ...HOT, mode: 'rotate' }));
+  assert.equal(rotate.mode, 'rotate');
+  assert.equal(rotate.labelKey, 'grip.mode.rotate');
+  assert.equal(rotate.pendingKey, GRIP_MODE_PENDING_KEY);
+
+  // Copy is an option inside the mode, reported beside it (never a mode).
+  const copying = gripSessionBadge(statusOf({ ...HOT, mode: 'move', copy: true }));
+  assert.equal(copying.mode, 'move');
+  assert.equal(copying.copy, true);
+  assert.equal(copying.pendingKey, null);
+});
+
+test('the menu lists all five modes and both options with stable ids', () => {
+  assert.deepEqual(gripMenuRows({}), [], 'no session, no section');
+
+  const rows = gripMenuRows(statusOf());
+  assert.deepEqual(rows.map(row => row.id), [
+    'grip.cycle',
+    'grip.mode.stretch', 'grip.mode.move', 'grip.mode.rotate', 'grip.mode.scale', 'grip.mode.mirror',
+    'grip.copy', 'grip.basePoint',
+  ]);
+  // The one real action dispatches the same selector Space/Enter send.
+  const cycle = rows[0];
+  assert.equal(cycle.command, 'CONFIRM');
+  assert.equal(cycle.enabled, true);
+  assert.equal(cycle.key, 'grip.option.next');
+
+  // The active mode is checked and cannot be re-run; the other wired modes are
+  // disabled because this build has no "set mode directly" command (the cycle is
+  // the only key path); the modes the host does not implement carry the pending
+  // sentence.
+  const byId = Object.fromEntries(rows.map(row => [row.id, row]));
+  assert.equal(byId['grip.mode.stretch'].checked, true);
+  assert.equal(byId['grip.mode.stretch'].enabled, false);
+  assert.equal(byId['grip.mode.stretch'].command, null);
+  assert.equal(byId['grip.mode.move'].checked, undefined);
+  assert.equal(byId['grip.mode.move'].enabled, false);
+  assert.equal(byId['grip.mode.move'].pendingKey, undefined, 'Move is wired, nothing to explain');
+  for (const mode of ['rotate', 'scale', 'mirror']) {
+    assert.equal(byId[`grip.mode.${mode}`].pendingKey, GRIP_MODE_PENDING_KEY, mode);
+  }
+  // The options are modelled but not wired: honest placeholders, never toggles.
+  assert.equal(byId['grip.copy'].enabled, false);
+  assert.equal(byId['grip.copy'].pendingKey, GRIP_OPTION_KEYS.pending);
+  assert.equal(byId['grip.copy'].checked, false);
+  assert.equal(byId['grip.basePoint'].enabled, false);
+  assert.equal(byId['grip.basePoint'].pendingKey, GRIP_OPTION_KEYS.pending);
+});
+
+test('the shortcut menu gains a leading grip section only while a grip is hot', () => {
+  const idle = buildContextMenu({ selection: { count: 1 }, hasDocument: true });
+  assert.deepEqual(idle.sections.map(section => section.id), [
+    'repeat', 'clipboard', 'selection', 'view', 'history',
+  ]);
+
+  const hot = buildContextMenu({ selection: { count: 1 }, hasDocument: true, gripSession: HOT });
+  assert.deepEqual(hot.sections.map(section => section.id), [
+    'grip', 'repeat', 'clipboard', 'selection', 'view', 'history',
+  ]);
+  const gripItems = hot.sections[0].items;
+  assert.deepEqual(gripItems.map(item => item.id), gripMenuRows(statusOf()).map(row => row.id));
+  // The section is a real menu section: the shared flattening sees its rows.
+  assert.ok(menuItems(hot).some(item => item.id === 'grip.cycle'));
+  // Every row carries a catalog key that exists in both catalogs.
+  for (const item of gripItems) {
+    assert.equal(typeof en[item.key], 'string', `${item.key} (en)`);
+    assert.equal(typeof zh[item.key], 'string', `${item.key} (zh)`);
+    if (item.pendingKey !== undefined) {
+      assert.equal(typeof en[item.pendingKey], 'string', `${item.pendingKey} (en)`);
+      assert.equal(typeof zh[item.pendingKey], 'string', `${item.pendingKey} (zh)`);
+    }
+  }
+});
+
+test('Space and Enter cycle the mode only while a grip is hot', () => {
+  // Without a hot grip the key table is exactly as before: Space does nothing and
+  // Enter stays tool-only.
+  assert.equal(toolCommandForKey(' ', {}), null);
+  assert.equal(toolCommandForKey('Enter', {}), null);
+  assert.equal(toolCommandForKey('Escape', {}), null);
+  // A hot grip owns all three: Space/Enter are the host's mode cycle, Escape ends
+  // the session.
+  assert.equal(toolCommandForKey(' ', { gripSessionActive: true }), 'CONFIRM');
+  assert.equal(toolCommandForKey('Enter', { gripSessionActive: true }), 'CONFIRM');
+  assert.equal(toolCommandForKey('Escape', { gripSessionActive: true }), 'CANCEL');
+  // A focused text field, an IME composition and an auto-repeat always win.
+  assert.equal(toolCommandForKey(' ', { gripSessionActive: true, typing: true }), null);
+  assert.equal(toolCommandForKey('Enter', { gripSessionActive: true, composing: true }), null);
+  assert.equal(toolCommandForKey('Enter', { gripSessionActive: true, repeat: true }), null);
+});
+
+test('every mode has a bilingual label and the spec tokens are the documented order', () => {
+  assert.deepEqual([...GRIP_MODE_TOKENS], ['stretch', 'move', 'rotate', 'scale', 'mirror']);
+  for (const mode of GRIP_MODE_TOKENS) {
+    const key = gripModeLabelKey(mode);
+    assert.equal(key, `grip.mode.${mode}`);
+    assert.equal(typeof en[key], 'string', `${key} (en)`);
+    assert.equal(typeof zh[key], 'string', `${key} (zh)`);
+    // No product name and no year in user-visible copy.
+    assert.doesNotMatch(en[key], /AutoCAD|2024/i);
+    assert.doesNotMatch(zh[key], /AutoCAD|2024/i);
+  }
+  // Capability is the host's list, never the full token set.
+  const session = gripSessionOf({ gripSession: HOT });
+  assert.equal(gripModeAvailable(session, 'move'), true);
+  assert.equal(gripModeAvailable(session, 'mirror'), false);
+});
+
+test('the chrome routes the keys from the status block, not from a local copy', async () => {
+  // The shell reads the block through the model and passes the flag to the key
+  // table; the badge is read from the same status. No second session exists.
+  const app = await readAppSource();
+  assert.match(app, /gripSessionOf\(status\)/, 'App reads the block through the model');
+  assert.match(app, /gripSessionActive/, 'App passes the flag to the shortcuts');
+  const shortcuts = await readModule('shell/use-shell-shortcuts.ts');
+  assert.match(shortcuts, /gripSessionActive/, 'the shell forwards the flag');
+  assert.match(shortcuts, /gripSessionActive,\n\s+promptPending/, 'it reaches the key table');
+  const statusBar = await readModule('components/StatusBar.tsx');
+  assert.match(statusBar, /gripSessionBadge\(shell\.status\)/, 'the badge reads the status');
+  assert.match(statusBar, /data-grip-mode/, 'the badge exposes the mode token');
+});

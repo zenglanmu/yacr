@@ -8,6 +8,7 @@ use crate::session::status::{document_capabilities, DocumentCapabilities};
 mod advertised_capabilities;
 mod document_capabilities_follow_the_host_flags_and;
 mod dyn_input_projection;
+mod grip_session_projection;
 mod grips_projection;
 pub(crate) use advertised_capabilities::{
     a_recovery_snapshot_offer_reaches_the_user_but_ordinary_status_does_not,
@@ -32,6 +33,10 @@ pub(crate) use dyn_input_projection::{
     a_live_capture_projects_the_fields_the_base_and_the_delta,
     a_pick_step_projects_pick_only_and_no_field, an_idle_session_omits_the_dynamic_input_block,
     the_delta_is_volatile_and_the_fields_and_base_are_not,
+};
+pub(crate) use grip_session_projection::{
+    an_idle_session_omits_the_block_and_a_click_projects_it,
+    the_cycle_and_the_first_escape_reach_the_projection,
 };
 pub(crate) use grips_projection::{
     a_locked_layer_selected_object_projects_the_locked_count_only,

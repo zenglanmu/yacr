@@ -17,6 +17,7 @@ import { createTranslator, initialLocale, LOCALES } from './i18n.ts';
 import { canvasSessionFromShell, palettesOffered, readOnlyViewer, surfaceModeFromShell } from './cad/surface.ts';
 import { polarTrackingCommand, statusPolarTrackingOn } from './cad/polar-tracking.ts';
 import { selectionCyclingToggleCommand } from './cad/cad-status-shape.ts';
+import { gripSessionOf } from './cad/grip-session.ts';
 import type { CadStatus } from './cad/cad-status.ts';
 import type { CadCommandResult } from './cad/cad-command.ts';
 import { awaitingToolText } from './tools/text.ts';
@@ -306,6 +307,11 @@ function Shell() {
   // as `CANCEL` to drop the drag. Only the Escape gate reads this; nothing else
   // may treat a drag as an active tool.
   const gripDragActive = Boolean(status?.gripDrag);
+  // A **hot grip** (a clicked handle whose session is open) is not a tool either,
+  // but the host reads `Space`/`Enter` as its mode cycle and the first `Escape` as
+  // "end the session". The chrome only routes the keys; the host owns the state
+  // (`cad_status.gripSession` is its projection, never a chrome copy).
+  const gripSessionActive = gripSessionOf(status) !== null;
   // A pending plugin prompt owns Enter/Escape like a tool does (Enter = its
   // default or `None`, Escape = cancel), but the tool block stays as it was.
   const pluginPromptPending = status?.pendingPrompt != null;
@@ -457,6 +463,7 @@ function Shell() {
     textStep,
     toolActive,
     gripDragActive,
+    gripSessionActive,
     pluginPromptPending,
     canCommand,
     // F10 carries the live `AUTOSNAP` mask; the closure reads the same status the

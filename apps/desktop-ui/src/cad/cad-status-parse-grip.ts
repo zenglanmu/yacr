@@ -1,5 +1,7 @@
-// Strict validation for the additive `cad_status.gripSize` block
-// (`{ sizeDip }`, the effective `GRIPSIZE`).
+// Strict validation for the additive grip blocks: `cad_status.gripSize`
+// (`{ sizeDip }`, the effective `GRIPSIZE`) and `cad_status.gripSession`
+// (a hot handle and its mode; validated in `cad/grip-session.ts`, beside the
+// model that reads it).
 //
 // Split out of `cad-status-parse.ts` for the code-size gate, exactly like the
 // polar blocks. The block is optional as a whole: a host that predates it omits

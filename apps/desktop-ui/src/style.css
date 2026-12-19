@@ -2482,6 +2482,33 @@ button, input, select { font: inherit; color: inherit; }
   color: var(--accent-text);
   border-color: currentColor;
 }
+/* The live grip session chip (a clicked, hot handle and its mode). A read-only
+   readout like the space chip: the host owns the session, `Space`/`Enter` cycle
+   the mode and the first `Esc` ends it, so there is no button or chevron here.
+   The Copy marker only appears when the option is on, so an idle-width chip does
+   not reserve space for a state that is off. */
+.statusbar__grip {
+  display: inline-flex; align-items: center; gap: 4px;
+  flex: 0 0 auto;
+  max-width: 22ch;
+  padding: 0 6px;
+  height: 20px; line-height: 18px;
+  border: 1px solid currentColor; border-radius: 4px;
+  color: var(--accent-text);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.statusbar__grip-copy {
+  color: var(--text-dim);
+  border-left: 1px solid var(--line-soft);
+  padding-left: 4px;
+}
+/* A mode this build cannot commit is outlined like a pending fact: the same
+   chip, dimmed, with the pending sentence in its title. */
+.statusbar__grip[data-grip-mode='rotate'],
+.statusbar__grip[data-grip-mode='scale'],
+.statusbar__grip[data-grip-mode='mirror'] {
+  color: var(--text-dim);
+}
 /* The live 2D/3D observation chip. A fixed cell so "2D" and "3D · Perspective"
    cannot nudge the drafting chips when the user switches; the 3D state is
    accented so the mode is readable at a glance rather than inferred from the

@@ -249,6 +249,17 @@ fn a_press_on_a_grip_released_in_place_writes_nothing() {
         (start, end),
         "a drag in place moves nothing"
     );
+    // A press-release in place is the documented **click**: the handle becomes
+    // hot (`cad_status.gripSession` appears) instead of anything being written.
+    assert!(
+        core.grip_session_active(),
+        "a click on a handle opens the hot session"
+    );
+    assert_eq!(
+        core.grip_session().expect("the session is open").mode(),
+        cad_app::grips::GripMode::Stretch,
+        "a fresh session starts in Stretch"
+    );
     assert_eq!(
         drawing_revision(&core),
         revision_before,

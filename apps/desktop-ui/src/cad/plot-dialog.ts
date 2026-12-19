@@ -20,9 +20,18 @@ import {
   pageSetupChanged,
   pageSetupDraft,
   pageSetupFieldErrorKey,
+  pageSetupLibraryDraft,
+  pageSetupLibraryEntry,
+  pageSetupLibraryLabel,
+  pageSetupOptions,
+  pageSetupSaveCommand,
   quotePageSetupName,
 } from './page-setup.ts';
-import type { PageSetupDraft } from './page-setup.ts';
+import type {
+  PageSetupDraft,
+  PageSetupLibrary,
+  PageSetupLibraryEntry,
+} from './page-setup.ts';
 
 /** Drawing orientation derived from the stored paper rotation (read-only). */
 export type PlotOrientation = 'portrait' | 'landscape';
@@ -63,7 +72,17 @@ export interface PlotDialogModel {
   readonly orientation: PlotOrientation | null;
   /** This build always plots one copy; the field is real and read-only. */
   readonly copies: number;
-  /** Named page setups are not modelled, so the real value is always empty. */
+  /**
+   * The **named** page setup the current layout is bound to, or `null`.
+   *
+   * The drawing keeps a named library (`cad_page_setups`) and this dialog can
+   * load one of its entries into the fields, but it stores **no name-to-layout
+   * binding**: the layout's `PLOTSETTINGS` record carries the paper/scale/
+   * rotation values and their provenance, never the name they were captured
+   * from. So this value stays empty rather than claiming a binding the drawing
+   * does not have; the dropdown in {@link plotPageSetupModel} is the projection
+   * of the library itself.
+   */
   readonly pageSetupName: string | null;
   /** The current paper layout, i.e. the sheet a page-setup edit would write. */
   readonly target: PlotDialogTarget | null;
@@ -418,6 +437,120 @@ export function plotApplyCommand(
     `${numerator}:${denominator}`,
     draft.rotation.trim(),
   ].join(' ');
+}
+
+// ---------------------------------------------------------------------------
+// The `Page setup` group's **named library** dropdown (`cad_page_setups`).
+//
+// The drawing keeps a bounded library of named page setups (`PAGESETUP SAVE` /
+// `RENAME` / `DELETE`, `crates/cad-app/src/page_setups.rs`); the Plot dialog's
+// `Name:` list is that same store, so the two dialogs always agree. Selecting an
+// entry **loads** its stored paper/scale/rotation into the editable fields and
+// writes nothing by itself: the write is still the ordinary
+// `PAGESETUP <layout> <paper> …` on `Apply to Layout` / `OK`, and `Add...`
+// captures the current layout under a name with `PAGESETUP SAVE <name> <layout>`.
+// The layout stores values, never a name (see `PlotDialogModel.pageSetupName`),
+// so the selection is cleared once those values are written instead of implying
+// a binding the drawing does not persist.
+// ---------------------------------------------------------------------------
+
+/** One entry of the Plot dialog's `Name:` list: `<None>` (`value: ''`) or a library entry. */
+export interface PlotPageSetupOption {
+  /** The entry's stored name; `''` is the real `<None>` row. */
+  readonly value: string;
+  /** Catalog key of a non-entry label (`<None>`), else `null`. */
+  readonly labelKey: string | null;
+  /** Literal label (the stored name), else `null` for `<None>`. */
+  readonly label: string | null;
+  /** The entry's real stored values, or `null` for `<None>`. */
+  readonly entry: PageSetupLibraryEntry | null;
+}
+
+/** The Plot dialog's `Page setup` group projection. */
+export interface PlotPageSetupModel {
+  /** `false` while the read has not answered or the carrier refused it. */
+  readonly available: boolean;
+  /** Why the list is disabled when the carrier has no lane, else `null`. */
+  readonly pendingKey: string | null;
+  readonly options: readonly PlotPageSetupOption[];
+  /** The list's value: the selected entry's name, or `''` for `<None>`. */
+  readonly selected: string;
+  readonly entry: PageSetupLibraryEntry | null;
+  /** The selected entry's stored values on one line, or `null`. */
+  readonly label: string | null;
+  /** `This drawing stores no named page setup`, only when the read answered empty. */
+  readonly emptyKey: string | null;
+  readonly selectEnabled: boolean;
+  /** Why the list is disabled, or `null` when it can be used. */
+  readonly selectPendingKey: string | null;
+  /** `Add...`: capture the current layout's setup under a name. */
+  readonly add: { readonly enabled: boolean; readonly pendingKey: string | null };
+}
+
+/**
+ * The `Page setup` group for one dialog model, the drawing's library and the
+ * entry the user picked.
+ *
+ * A selection that is not in the library (a stale name after a rename/delete)
+ * resolves to `<None>` instead of showing a name the drawing no longer stores.
+ */
+export function plotPageSetupModel(
+  model: PlotDialogModel,
+  library: PageSetupLibrary | null,
+  selected: string | null = null,
+): PlotPageSetupModel {
+  const available = library !== null;
+  const entry = pageSetupLibraryEntry(library, selected);
+  const options: PlotPageSetupOption[] = pageSetupOptions(library).map(option => ({
+    value: option.value,
+    labelKey: option.labelKey,
+    label: option.label,
+    entry: option.value === '' ? null : pageSetupLibraryEntry(library, option.value),
+  }));
+  const hasEntries = options.length > 1;
+  const selectPendingKey = !available
+    ? 'plot_dialog.page_setup.unavailable'
+    : !model.editable
+      ? 'plot_dialog.pending.no_page_setup'
+      : !hasEntries
+        ? 'plot_dialog.page_setup.empty'
+        : null;
+  return {
+    available,
+    pendingKey: available ? null : 'plot_dialog.page_setup.unavailable',
+    options,
+    selected: entry === null ? '' : entry.name,
+    entry,
+    label: entry === null ? null : pageSetupLibraryLabel(entry),
+    emptyKey: available && !hasEntries ? 'plot_dialog.page_setup.empty' : null,
+    selectEnabled: selectPendingKey === null,
+    selectPendingKey,
+    add: model.target === null
+      ? { enabled: false, pendingKey: 'plot_dialog.page_setup.add_pending' }
+      : { enabled: true, pendingKey: null },
+  };
+}
+
+/** The draft one selected library entry loads into the editable fields. */
+export function plotPageSetupDraft(entry: PageSetupLibraryEntry | null): PageSetupDraft | null {
+  return entry === null ? null : pageSetupLibraryDraft(entry);
+}
+
+/**
+ * The `PAGESETUP SAVE <name> <layout>` an `Add...` submits, or `null`.
+ *
+ * The layout is the dialog's own edit target (the current paper layout). The host
+ * captures that layout's **stored** page setup, so an edit that is still only in
+ * the fields is not captured until it is applied — which is why the hint says
+ * "stored". A name the grammar cannot carry is refused locally by the same token
+ * rule as the Manager's form.
+ */
+export function plotPageSetupSaveCommand(
+  model: PlotDialogModel,
+  name: unknown,
+): string | null {
+  if (model.target === null) return null;
+  return pageSetupSaveCommand(name, model.target.name);
 }
 
 /** Catalog key of the visible pending explanation inside the dialog. */

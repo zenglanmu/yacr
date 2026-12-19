@@ -109,7 +109,14 @@ impl HostCore {
             // emits `SelectAt` for the primary button alone, and a middle-button
             // press on a grip must stay a pan.
             if button == Some(PointerButton::Primary) {
-                self.arm_grip_at(point);
+                // A press that does **not** land on a handle ends a hot grip
+                // session: a new gesture elsewhere means the user moved on, so the
+                // mode state (and the base point it was measuring from) is dropped
+                // rather than surviving into a selection that no longer contains
+                // the hot handle. Nothing was written, so this is a pure drop.
+                if !self.arm_grip_at(point) {
+                    self.dismiss_grip_session();
+                }
                 // The FREEHAND tool's stroke claims the contact here, before any
                 // box/pan decision: the press starts the trace and the release
                 // hands it to the capture.
@@ -297,6 +304,12 @@ impl HostCore {
             self.navigation.press_modifiers.set(None);
             return Ok(());
         }
+        // The press position, kept for the grip release: a grip gesture is
+        // classified as a **click** or a **drag** by the distance the pointer
+        // actually travelled, and the armed drag alone cannot say (its target is
+        // tracked before the threshold gate, so a few sub-threshold pixels would
+        // otherwise look like an edit).
+        let press_anchor = self.navigation.anchor.get();
         let was_navigating = self.navigation.navigating.replace(false);
         self.navigation.dragged.set(false);
         self.navigation.anchor.set(None);
@@ -320,14 +333,15 @@ impl HostCore {
         if let Some(lasso) = lasso_gesture {
             return self.finish_lasso_gesture(lasso);
         }
-        // A release that ends an armed grip drag commits exactly one
-        // `GripStretch` (or nothing when the handle never moved) and claims the
-        // click the session emits right after this release: a click that lands on
-        // a grip must not also select. This runs before the box branch because a
-        // grip drag and a rubber band are mutually exclusive winners of the same
-        // press, and the grip won at press time.
+        // A release that ends an armed grip gesture either **makes the handle
+        // hot** (a sub-threshold click writes nothing) or commits the drag in the
+        // hot session's mode (one command, one transaction), and claims the click
+        // the session emits right after this release: a click that lands on a grip
+        // must neither select nor deselect. This runs before the box branch
+        // because a grip gesture and a rubber band are mutually exclusive winners
+        // of the same press, and the grip won at press time.
         if self.grip_drag_active() {
-            let committed = self.commit_grip_drag();
+            let committed = self.commit_grip_drag(point, press_anchor);
             self.navigation.suppress_click.set(true);
             committed?;
             return Ok(());

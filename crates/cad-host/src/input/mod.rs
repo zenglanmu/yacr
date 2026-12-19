@@ -10,6 +10,7 @@ mod face_tool;
 pub(crate) use face_inference::FaceInference;
 mod freehand;
 mod grip_drag;
+mod grip_session;
 mod hover;
 mod interaction;
 mod lasso;

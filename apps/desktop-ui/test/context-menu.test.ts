@@ -41,7 +41,10 @@ test('sections in a fixed order, stable ids and i18n keys', () => {
   assert.deepEqual(menu.sections.map(section => section.id), [
     'repeat', 'clipboard', 'selection', 'view', 'history',
   ]);
-  assert.deepEqual(CONTEXT_MENU_SECTIONS, ['capture', ...menu.sections.map(section => section.id)]);
+  // `grip` and `capture` are the two contextual sections (a hot grip and a live
+  // capture); neither appears in the idle menu, so the fixed order lists them
+  // first and the idle menu starts after them.
+  assert.deepEqual(CONTEXT_MENU_SECTIONS, ['grip', 'capture', ...menu.sections.map(section => section.id)]);
   assert.deepEqual(menu.sections.map(section => section.items.map(item => item.id)), [
     ['repeat.last'],
     ['clipboard.cut', 'clipboard.cutbase', 'clipboard.copy', 'clipboard.copybase', 'clipboard.paste', 'clipboard.pasteorig', 'clipboard.pasteblock'],

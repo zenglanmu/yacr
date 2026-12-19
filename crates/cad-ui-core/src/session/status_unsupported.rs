@@ -127,6 +127,9 @@ pub fn unsupported_status(error: Option<String>) -> CadStatus {
         // No session means no settings surface either, so the grip size block is
         // absent rather than a fabricated default.
         grip_size: None,
+        // No session means no hot grip: the session block is absent, never a
+        // fabricated `stretch` on nothing.
+        grip_session: None,
         // No session means no pointer and therefore no grip drag to cancel.
         grip_drag: false,
         // No host sampler produced metrics for a probe/unsupported snapshot:

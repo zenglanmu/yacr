@@ -64,6 +64,18 @@ export interface ToolCommandOptions {
    */
   readonly gripDragActive?: boolean;
   /**
+   * Whether a **grip is hot** (`cad_status.gripSession`): a clicked handle whose
+   * session is open but which is not (yet) being dragged.
+   *
+   * The host reads both `Enter` and `Space` as the session's **mode cycle**
+   * (`Stretch → Move → Rotate → Scale → Mirror`), sent as the same `CONFIRM` the
+   * command line uses — one funnel, one key path. It also widens `Escape`,
+   * because the first `Escape` ends the session (the second is the ordinary
+   * cancel). Without this flag a hot grip could only be cycled by clicking the
+   * shortcut menu, and its session would be unreachable from the keyboard.
+   */
+  readonly gripSessionActive?: boolean;
+  /**
    * Whether a **plugin prompt** is pending (`cad_status.pendingPrompt`).
    *
    * A prompt is not a tool either (`tool` may stay `null` while one waits for a
@@ -119,13 +131,21 @@ export function toolLabelKey(toolKey?: unknown): string | null {
 export function toolCommandForKey(key: string, {
   toolActive = false,
   gripDragActive = false,
+  gripSessionActive = false,
   promptPending = false,
   typing = false,
   composing = false,
   repeat = false,
 }: ToolCommandOptions = {}): 'CONFIRM' | 'CANCEL' | null {
   if (typing || composing || repeat) return null;
-  if (key === 'Escape') return toolActive || gripDragActive || promptPending ? 'CANCEL' : null;
+  if (key === 'Escape') {
+    return toolActive || gripDragActive || gripSessionActive || promptPending ? 'CANCEL' : null;
+  }
+  // A hot grip owns `Enter` **and** `Space`: the host's `Confirm` arm cycles the
+  // session's mode while one is open (it is answered before the tool arms), and
+  // `Space` is the documented grip-cycle key. Both resolve to the same selector,
+  // so there is no second key authority to keep in sync.
+  if (gripSessionActive && (key === 'Enter' || key === ' ')) return 'CONFIRM';
   if (!toolActive && !promptPending) return null;
   if (key === 'Enter') return 'CONFIRM';
   return null;

@@ -255,6 +255,25 @@ impl HostCore {
                 InteractionOutcome::CursorMoved
             }
             InteractionRequest::Confirm => {
+                // `Space`/`Enter` while a grip is hot is the **mode cycle** of the
+                // documented `Stretch → Move → Rotate → Scale → Mirror` order, not
+                // a tool confirm: the session (`cad_app::grips::GripSession`) owns
+                // its own mode, and copying it is a pure state step — no command,
+                // no transaction, no undo entry, and no command trace.
+                //
+                // An **active capture keeps `Confirm`**: a click on a ribbon tool
+                // while a handle is hot starts a tool, and its `Enter` must confirm
+                // that tool rather than silently cycling a mode. Only an idle or
+                // selecting session (the states a grip can be hot in) reaches the
+                // cycle, which is the same gate the arming path uses.
+                let no_capture = {
+                    let c = self.controller.borrow();
+                    matches!(&c.session.tool, ToolState::Idle | ToolState::Selecting)
+                };
+                if no_capture && self.cycle_grip_mode() {
+                    *scope = DirtyScope::Overlay;
+                    return Ok(Dispatch::Early(InteractionOutcome::SelectionKindChanged));
+                }
                 // ADR 0019 decision A.1/F.3: while a text tool's prompt is open,
                 // `Confirm` must never complete the command without text — the
                 // terminal step is `SetToolText`. A named refusal, no transaction.
@@ -287,6 +306,25 @@ impl HostCore {
                 return self.confirm_tool().map(Dispatch::Early);
             }
             InteractionRequest::Cancel => {
+                // The **first** `Esc` while a grip is hot only ends the session
+                // (hot handles, mode, Copy and a picked base point are dropped);
+                // it neither cancels the tool nor touches what was already
+                // committed — each commit was its own transaction, so those edits
+                // are ordinary undo entries and survive. The **second** `Esc` is
+                // the ordinary cancel below.
+                //
+                // An **active capture keeps the cancel**: a tool can be started
+                // while a handle is hot, and its `Esc` must cancel that tool (the
+                // ordinary path also drops the session, so nothing is left hot).
+                let no_capture = {
+                    let c = self.controller.borrow();
+                    matches!(&c.session.tool, ToolState::Idle | ToolState::Selecting)
+                };
+                if no_capture && self.grip_session_active() {
+                    self.reset_grip_gesture();
+                    *scope = DirtyScope::Overlay;
+                    return Ok(Dispatch::Early(InteractionOutcome::Cancelled));
+                }
                 self.clear_face_inference();
                 self.controller.borrow_mut().cancel_tool()?;
                 self.render.set_draw_preview(None);

@@ -108,7 +108,7 @@ The document header holds everything document-level that is not an element row:
 | `embed_resources` | boolean, written only when `true` | Whether the document embeds external resources; absent decodes to `false` |
 | `application_domain` | string, optional | `cad2d` / `bim` / `concept` / `mechanical`; absent means not chosen |
 | `next` | object | The nine id high-water counters |
-| `variables` | object | Header variables owned by `cad-db`: `linetype_scale`, `point_display_mode`, `point_display_size`, `insertion_base`, `limits_min`/`limits_max`, `code_page`, `active_annotation_scale`, plus on-demand `metadata`, `units_display`, `layer_pmode`, `document_times`. This layer only guarantees that it is an object and round-trips verbatim |
+| `variables` | object | Header variables owned by `cad-db`: `linetype_scale`, `point_display_mode`, `point_display_size`, `insertion_base`, `limits_min`/`limits_max`, `code_page`, `active_annotation_scale`, plus on-demand `metadata`, `units_display`, `layer_pmode`, `file_settings`, `named_ucs`, `multiline_styles`, `layer_states`, `page_setups`, `document_times`. Every on-demand block is opt-in (a document that never wrote it keeps the documented default and an old archive decodes to that default), and adding a key does not bump the format minor. This layer only guarantees that `variables` is an object and round-trips it verbatim |
 
 Unknown fields, wrong types, unknown unit tokens and unknown domain tokens are all
 refused. There is no "assume millimetres" fallback (B31 was a real defect that

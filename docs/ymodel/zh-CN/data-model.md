@@ -99,7 +99,7 @@ Model id 由空间**派生**，不另设分配器：`ModelSpace`(10,0)、`PaperM
 | `embed_resources` | 布尔，仅 `true` 时写 | 文档是否内嵌外部资源；缺失解码为 `false` |
 | `application_domain` | 字符串，可选 | `cad2d` / `bim` / `concept` / `mechanical`；缺失表示未选择 |
 | `next` | 对象 | 9 个 id 高水位计数 |
-| `variables` | 对象 | `cad-db` 拥有的头变量：`linetype_scale`、`point_display_mode`、`point_display_size`、`insertion_base`、`limits_min`/`limits_max`、`code_page`、`active_annotation_scale`，以及按需写入的 `metadata`、`units_display`、`layer_pmode`、`document_times`。本层只保证它是对象并原样往返 |
+| `variables` | 对象 | `cad-db` 拥有的头变量：`linetype_scale`、`point_display_mode`、`point_display_size`、`insertion_base`、`limits_min`/`limits_max`、`code_page`、`active_annotation_scale`，以及按需写入的 `metadata`、`units_display`、`layer_pmode`、`file_settings`、`named_ucs`、`multiline_styles`、`layer_states`、`page_setups`、`document_times`。每个按需块都是 opt-in（从未写过的文档保持文档化默认值，旧档解出同一默认值），新增键也不会抬高格式 minor。本层只保证 `variables` 是对象并原样往返 |
 
 未知字段、错误类型、未知单位 token、未知 domain token 都拒绝，不做"默认毫米"之类的猜测
 （B31 就是把未知单位猜成米的真实缺陷）。

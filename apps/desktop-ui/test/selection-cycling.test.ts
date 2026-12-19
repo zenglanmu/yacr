@@ -12,6 +12,7 @@ import {
   SELECTION_CYCLING_MAX,
   SELECTION_CYCLING_MIN,
   selectionCyclingAllowCommand,
+  selectionCyclingBadge,
   selectionCyclingEnabled,
   selectionCyclingToggleCommand,
   statusSelectionCycling,
@@ -112,7 +113,52 @@ test('the Drafting Settings Allow checkbox writes only the documented values', (
   assert.equal(selectionCyclingAllowCommand(2, true), null);
 });
 
-test('the status bar renders a real SC chip and the real candidate count', async () => {
+test('the SC i/n badge reads the host stack and hides when nothing is real', () => {
+  // Absent block (an older host, or a host with no session): no badge, never a
+  // guessed zero.
+  for (const status of [null, undefined, {}, { selectionCycling: undefined }]) {
+    assert.equal(selectionCyclingBadge(status), null);
+  }
+  // A real stack behind an off switch renders nothing. `enabled` is the host's
+  // own flag, and the negative values are the documented remembered-off form.
+  for (const value of [0, -1, -2]) {
+    const status = { selectionCycling: { value, enabled: false, candidates: 3, index: null } };
+    assert.equal(selectionCyclingBadge(status), null, `value ${value}`);
+  }
+  // Fewer than two candidates is not a cycle: 0 (none) and 1 (one object) both
+  // render nothing.
+  for (const candidates of [0, 1]) {
+    const status = { selectionCycling: { value: 1, enabled: true, candidates, index: null } };
+    assert.equal(selectionCyclingBadge(status), null, `candidates ${candidates}`);
+  }
+  // A real multi-candidate stack is the badge: the count and the candidate
+  // `Shift+Space` last selected are the host's own, including "no step yet".
+  assert.deepEqual(
+    selectionCyclingBadge({ selectionCycling: { value: 1, enabled: true, candidates: 3, index: null } }),
+    { index: null, count: 3 },
+  );
+  for (const index of [0, 1, 2]) {
+    assert.deepEqual(
+      selectionCyclingBadge({ selectionCycling: { value: 2, enabled: true, candidates: 3, index } }),
+      { index, count: 3 },
+      `index ${index}`,
+    );
+  }
+  // A malformed block is a contract violation, not a badge: the strict reader
+  // refuses it as a whole, so the badge cannot render invented numbers.
+  for (const bad of [
+    { value: 3, enabled: true, candidates: 3, index: null },
+    { value: 1, enabled: false, candidates: 3, index: null },
+    { value: 0, enabled: true, candidates: 3, index: null },
+    { value: 1, enabled: true, candidates: 3, index: 3 },
+    { value: 1, enabled: true, candidates: 3, index: -1 },
+    { value: 1, enabled: true, candidates: MAX_SELECTION_CYCLE_CANDIDATES + 1, index: null },
+  ]) {
+    assert.equal(selectionCyclingBadge({ selectionCycling: bad }), null, JSON.stringify(bad));
+  }
+});
+
+test('the status bar renders the real SC i/n badge and no fake candidate names', async () => {
   const source = await readModule('components/StatusBar.tsx');
   assert.ok(source.includes('statusSelectionCycling(shell.status)'));
   assert.ok(source.includes("{selectionCycling ? ("));
@@ -120,10 +166,30 @@ test('the status bar renders a real SC chip and the real candidate count', async
   assert.ok(source.includes('on={selectionCycling.enabled}'));
   assert.ok(source.includes("disabled={!shell.canCommand('SETVAR SELECTIONCYCLING 0')}"));
   assert.ok(source.includes('selectionCyclingToggleCommand(shell.status)'));
-  // The count/index readout only appears for a real overlap stack, and it is the
-  // host's count/index, never a local tally.
-  assert.ok(source.includes('selectionCycling.candidates > 1'));
-  assert.ok(source.includes('selectionCycling.index === null'));
+  // The badge comes only from the real-stack reader (on + more than one
+  // candidate), so an off switch or a single object never renders one.
+  assert.ok(source.includes('selectionCyclingBadge(shell.status)'));
+  assert.ok(source.includes('data-selection-cycle={selectionBadge.index === null'));
+  // It follows the SC chip and is one read-only `<output>`: no button, no click
+  // handler, no candidate name (the host does not project names).
+  const chip = source.indexOf('className="statusbar__snap-kind statusbar__selection-cycle"');
+  assert.ok(chip > 0, 'the badge element exists');
+  assert.ok(
+    source.indexOf("label={t('status.toggle.selection_cycling')}") < chip,
+    'the badge follows the SC chip',
+  );
+  const start = source.lastIndexOf('<output', chip);
+  const end = source.indexOf('</output>', chip);
+  assert.ok(start > 0 && end > start, 'the badge is an output element');
+  const badge = source.slice(start, end);
+  assert.ok(!badge.includes('<button'), 'the badge is not a button');
+  assert.ok(!badge.includes('onClick'), 'the badge does not fake a cycle input');
+  assert.ok(badge.includes('aria-label'), 'the badge carries an accessible name');
+  assert.ok(badge.includes("t('status.selection_cycling.badge'"));
+  assert.ok(badge.includes("t('status.selection_cycling.badge_idle'"));
+  // The meaning sentences live in the catalog, not in the component.
+  assert.ok(source.includes("t('status.selection_cycling.badge_meaning'"));
+  assert.ok(source.includes("t('status.selection_cycling.badge_idle_meaning'"));
 });
 
 test('the Drafting Settings page has one live Allow control and pending list-box fields', async () => {
@@ -155,6 +221,10 @@ test('the selection-cycling catalog keys exist in both locales', () => {
     'status.selection_cycling.on',
     'status.selection_cycling.off',
     'status.selection_cycling.candidates',
+    'status.selection_cycling.badge',
+    'status.selection_cycling.badge_idle',
+    'status.selection_cycling.badge_meaning',
+    'status.selection_cycling.badge_idle_meaning',
     'drafting_settings.sc.status',
     'drafting_settings.sc.pending_behavior',
     'drafting_settings.sc.unavailable',
@@ -169,5 +239,39 @@ test('the selection-cycling catalog keys exist in both locales', () => {
   for (const key of ['status.selection_cycling.candidates', 'drafting_settings.sc.status']) {
     assert.match(en[key], /\{\w+\}/, `en placeholder missing in ${key}`);
     assert.match(zh[key], /\{\w+\}/, `zh placeholder missing in ${key}`);
+  }
+});
+
+test('the SC i/n badge copy is bilingual and names no reference product', () => {
+  const placeholders = text => [...text.matchAll(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g)]
+    .map(match => match[1]).sort();
+  // Both locales carry the same placeholders, and the badge always has its
+  // real count; only the indexed form has an index.
+  for (const key of [
+    'status.selection_cycling.badge',
+    'status.selection_cycling.badge_idle',
+    'status.selection_cycling.badge_meaning',
+    'status.selection_cycling.badge_idle_meaning',
+  ]) {
+    assert.deepEqual(placeholders(zh[key]), placeholders(en[key]), `placeholder sets differ in ${key}`);
+  }
+  assert.deepEqual(placeholders(en['status.selection_cycling.badge']), ['count', 'index']);
+  assert.deepEqual(placeholders(en['status.selection_cycling.badge_idle']), ['count']);
+  // The translations are real copy, not a shared English fallback.
+  assert.notEqual(zh['status.selection_cycling.badge_meaning'], en['status.selection_cycling.badge_meaning']);
+  assert.notEqual(zh['status.selection_cycling.badge_idle_meaning'], en['status.selection_cycling.badge_idle_meaning']);
+  // The badge's readout is the localized count/index form, never a name.
+  assert.equal(en['status.selection_cycling.badge'], '{index}/{count}');
+  assert.equal(zh['status.selection_cycling.badge'], '{index}/{count}');
+  // No reference-product branding in the user-visible copy.
+  for (const catalog of [zh, en]) {
+    for (const key of [
+      'status.selection_cycling.badge',
+      'status.selection_cycling.badge_idle',
+      'status.selection_cycling.badge_meaning',
+      'status.selection_cycling.badge_idle_meaning',
+    ]) {
+      assert.ok(!/auto\s*cad|2024/i.test(catalog[key]), `${key} names the reference product`);
+    }
   }
 });
