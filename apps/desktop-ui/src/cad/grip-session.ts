@@ -51,7 +51,7 @@ export const GRIP_MODE_PENDING_KEY = 'grip.mode.pending';
 export const GRIP_OPTION_KEYS = Object.freeze({
   copy: 'grip.option.copy',
   basePoint: 'grip.option.base_point',
-  pending: 'grip.option.pending',
+  basePointPick: 'grip.option.base_point_pick',
 });
 
 /** The validated `cad_status.gripSession` block. */
@@ -64,6 +64,8 @@ export interface GripSession {
   readonly copy: boolean;
   /** The picked base point, or `null` while it is the hot handle itself. */
   readonly base: readonly [number, number, number] | null;
+  /** Whether the Base point option is waiting for a click to pick the point. */
+  readonly basePicking: boolean;
   /** How many handles are hot (one while a single click is the only way in). */
   readonly hotCount: number;
 }
@@ -108,6 +110,9 @@ export function parseGripSessionBlock(status: Record<string, unknown>): void {
       throw Error('CAD_STATUS_INVALID');
     }
   }
+  if (block.basePicking !== undefined && typeof block.basePicking !== 'boolean') {
+    throw Error('CAD_STATUS_INVALID');
+  }
 }
 
 /**
@@ -144,6 +149,7 @@ export function gripSessionOf(status: unknown): GripSession | null {
     availableModes: available,
     copy: block.copy === true,
     base,
+    basePicking: block.basePicking === true,
     hotCount: typeof block.hotCount === 'number' && block.hotCount >= 1 ? block.hotCount : 1,
   };
 }
@@ -161,6 +167,10 @@ export interface GripSessionBadge {
   readonly mode: GripModeToken;
   /** Whether the `Copy` option is on (the badge then says so). */
   readonly copy: boolean;
+  /** The picked base point, or `null` while it is the selected grip. */
+  readonly base: readonly [number, number, number] | null;
+  /** Whether the Base point option is waiting for a click to pick the point. */
+  readonly basePicking: boolean;
   /** How many handles are hot. */
   readonly hotCount: number;
   /**
@@ -185,6 +195,8 @@ export function gripSessionBadge(status: unknown): GripSessionBadge | null {
     labelKey: gripModeLabelKey(session.mode),
     mode: session.mode,
     copy: session.copy,
+    base: session.base,
+    basePicking: session.basePicking,
     hotCount: session.hotCount,
     pendingKey: gripModeAvailable(session, session.mode) ? null : GRIP_MODE_PENDING_KEY,
   };
@@ -218,9 +230,12 @@ export interface GripMenuRow {
  *   available but not active stays disabled too, because this build has no
  *   "set mode directly" command — only the documented cycle — and inventing one
  *   would be a second key path.
- * * The two options (`Copy`, `Base point`) are rows with the pending sentence:
- *   the model carries both, but no command writes them yet, so they are honest
- *   placeholders rather than fake toggles.
+ * * The two options (`Copy`, `Base point`) are real rows: `Copy` toggles the
+ *   session's copy flag (`GRIPCOPY`, the same action key `C` dispatches) and is
+ *   checked while on; `Base point` applies the option (`GRIPBASE`, key `B`):
+ *   while the base is the selected grip it arms a point pick, while a point is
+ *   picked it is checked and activating it restores the selected grip. A pending
+ *   pick is shown as `Pick base point` instead of pretending a point was stored.
  */
 export function gripMenuRows(status: unknown): GripMenuRow[] {
   const session = gripSessionOf(status);
@@ -250,17 +265,16 @@ export function gripMenuRows(status: unknown): GripMenuRow[] {
     {
       id: 'grip.copy',
       key: GRIP_OPTION_KEYS.copy,
-      command: null,
-      enabled: false,
+      command: 'GRIPCOPY',
+      enabled: true,
       checked: session.copy,
-      pendingKey: GRIP_OPTION_KEYS.pending,
     },
     {
       id: 'grip.basePoint',
-      key: GRIP_OPTION_KEYS.basePoint,
-      command: null,
-      enabled: false,
-      pendingKey: GRIP_OPTION_KEYS.pending,
+      key: session.basePicking ? GRIP_OPTION_KEYS.basePointPick : GRIP_OPTION_KEYS.basePoint,
+      command: 'GRIPBASE',
+      enabled: true,
+      checked: session.base !== null,
     },
   );
   return rows;

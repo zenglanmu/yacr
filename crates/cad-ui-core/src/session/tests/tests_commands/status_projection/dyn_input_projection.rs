@@ -73,19 +73,23 @@ pub(crate) fn a_live_capture_projects_the_fields_the_base_and_the_delta() {
     }
     let status = session.snapshot(None, None, 0);
     let block = status.dynamic_input.as_ref().expect("projected");
-    assert_eq!(keys(block), vec!["x", "y"]);
+    assert_eq!(keys(block), vec!["distance", "angle"]);
     assert_eq!(block.base, Some([2.0, 3.0, 0.0]));
     let delta = block.delta.expect("a live cursor gives a real delta");
     assert!((delta.distance - 5.0).abs() < 1e-12);
     assert!((delta.angle_degrees - 53.130_102_354_155_98).abs() < 1e-9);
 
     let wire = serde_json::to_value(&status).expect("the status serializes");
-    assert_eq!(wire["dynamicInput"]["fields"][0], "x");
-    assert_eq!(wire["dynamicInput"]["fields"][1], "y");
+    assert_eq!(wire["dynamicInput"]["fields"][0], "distance");
+    assert_eq!(wire["dynamicInput"]["fields"][1], "angle");
     assert_eq!(wire["dynamicInput"]["base"][0], 2.0);
     assert_eq!(wire["dynamicInput"]["base"][1], 3.0);
     assert_eq!(wire["dynamicInput"]["base"][2], 0.0);
     assert_eq!(wire["dynamicInput"]["delta"]["distance"], 5.0);
+    assert_eq!(
+        wire["dynamicInput"]["delta"]["angleDegrees"],
+        53.13010235415598
+    );
     assert_eq!(wire["dynamicInput"]["pickOnly"], false);
 }
 

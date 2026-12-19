@@ -36,7 +36,10 @@
 //! * [`GripMode::Stretch`] — wired: the existing single-handle drag
 //!   (`GripStretch`) already commits it.
 //! * [`GripMode::Move`] — wired: a real translation of the selection, through
-//!   the existing `Move` command (one transaction for the whole selection).
+//!   the existing `Move` command (one transaction for the whole selection); with
+//!   `Copy` on, the same commit goes through the existing `Copy` command instead
+//!   (the source is kept and one translated copy is added, still one
+//!   transaction/undo step).
 //! * [`GripMode::Rotate`], [`GripMode::Scale`], [`GripMode::Mirror`] — **not
 //!   wired**. Their commit needs a preview (a ghost of the transformed geometry)
 //!   and a per-entity exactness preflight; without them the honest answer is a
@@ -47,6 +50,19 @@
 //! [`grip_mode_is_wired`] / [`GRIP_MODE_WIRED`] are that single answer, and every
 //! consumer (the host commit path, `cad_status.gripSession`, the shortcut menu)
 //! reads them.
+//!
+//! ## Copy and the base point
+//!
+//! `Copy` is a real option inside the mode state: the host toggles it and Move
+//! commits through `Copy`. It is deliberately **only** wired for Move here:
+//! Stretch's per-handle copy (duplicate the entity and stretch the copy) is a
+//! different edit that no existing single command performs, so a Stretch commit
+//! with Copy on refuses by name ([`REASON_GRIP_COPY_PENDING`]) instead of
+//! silently stretching the source. The base point is a real session value for
+//! non-stretch modes: it defaults to the hot grip, can be armed for a point pick
+//! ([`GripSession::begin_base_pick`]) and restored to the hot grip
+//! ([`GripSession::reset_base_point`]). Stretch ignores it, exactly as the model
+//! has always stated.
 //!
 //! ## The two-level `Esc`
 //!
@@ -68,6 +84,14 @@ use super::reason_unsupported_kind::{Grip, GripId};
 /// [`grip_mode_is_wired`]-false mode. It names the mode so the sentence says
 /// *which* one is missing; no transaction is opened and no geometry is written.
 pub const REASON_GRIP_MODE_PENDING: &str = "grip.mode_pending";
+
+/// The refusal code for a `Copy` commit that this build cannot perform.
+///
+/// `Copy` is wired for the `Move` mode (through the ordinary `Copy` command).
+/// A `Stretch` drag with `Copy` on would need a per-handle copy-and-stretch edit
+/// no existing command performs, so it refuses by name rather than silently
+/// editing the source.
+pub const REASON_GRIP_COPY_PENDING: &str = "grip.copy_pending";
 
 /// Which of the five modes can be **committed** today, in [`super::GRIP_MODE_ORDER`]
 /// order (`Stretch`, `Move`, `Rotate`, `Scale`, `Mirror`).
@@ -202,6 +226,7 @@ impl GripSet {
 pub struct GripSession {
     set: GripSet,
     mode: GripModeState,
+    base_pick_pending: bool,
 }
 
 impl GripSession {
@@ -212,6 +237,7 @@ impl GripSession {
         Self {
             set: GripSet::single(grip),
             mode: GripModeState::new(),
+            base_pick_pending: false,
         }
     }
 
@@ -279,6 +305,28 @@ impl GripSession {
         grip_mode_is_wired(self.mode.mode())
     }
 
+    /// Whether the `Base point` option is waiting for a point pick.
+    ///
+    /// Arming is a pure state step: the next primary click in the drawing
+    /// supplies the point (the host resolves it and calls
+    /// [`GripSession::set_base_point`]). The flag is cleared by a successful
+    /// pick, by [`GripSession::reset_base_point`], by
+    /// [`GripSession::cancel_base_pick`] and by dismissing the session.
+    #[must_use]
+    pub const fn base_pick_pending(&self) -> bool {
+        self.base_pick_pending
+    }
+
+    /// Arm the `Base point` option so the next click picks the base point.
+    pub fn begin_base_pick(&mut self) {
+        self.base_pick_pending = true;
+    }
+
+    /// Drop a pending base-point pick without changing the base point.
+    pub fn cancel_base_pick(&mut self) {
+        self.base_pick_pending = false;
+    }
+
     /// Cycle to the next mode (`Space`/`Enter`); copy and base point survive.
     pub fn next_mode(&mut self) -> GripMode {
         self.mode.next_mode()
@@ -301,14 +349,19 @@ impl GripSession {
 
     /// Replace the base point with a picked point; a non-finite point is refused
     /// by name ([`super::REASON_NON_FINITE_TARGET`]) and the previous base point
-    /// is kept.
+    /// is kept. A successful pick ends a pending base-point pick.
     pub fn set_base_point(&mut self, point: Point3) -> Result<(), &'static str> {
-        self.mode.set_base_point(point)
+        let result = self.mode.set_base_point(point);
+        if result.is_ok() {
+            self.base_pick_pending = false;
+        }
+        result
     }
 
-    /// Return the base point to the hot handle.
+    /// Return the base point to the hot handle and drop any pending pick.
     pub fn reset_base_point(&mut self) {
         self.mode.reset_base_point();
+        self.base_pick_pending = false;
     }
 
     /// End the session (the first `Esc`): every piece of session state is
@@ -356,6 +409,7 @@ mod tests {
     use super::*;
     use crate::grips::mode::GRIP_MODE_ORDER;
     use crate::grips::reason_unsupported_kind::GripKind;
+    use crate::grips::REASON_NON_FINITE_TARGET;
     use cad_domain::EntityId;
 
     fn point(x: f64, y: f64, z: f64) -> Point3 {
@@ -460,5 +514,62 @@ mod tests {
         assert_eq!(end.hot_count, 1);
         assert_eq!(end.mode, GripMode::Move);
         assert!(end.copy);
+    }
+
+    /// The Base point option arms a pick, the pick clears it, and restoring the
+    /// selected grip also drops a pending pick.
+    #[test]
+    fn the_base_point_pick_is_a_pending_state_with_an_explicit_restore() {
+        let at = point(1.0, 2.0, 0.0);
+        let mut session = GripSession::new(grip(0, at));
+        assert!(!session.base_pick_pending());
+        session.begin_base_pick();
+        assert!(session.base_pick_pending());
+        assert_eq!(session.base(), GripBasePoint::SelectedGrip);
+
+        let picked = point(4.0, 5.0, 0.0);
+        session.set_base_point(picked).expect("a finite pick");
+        assert!(
+            !session.base_pick_pending(),
+            "a successful pick ends the arm"
+        );
+        assert_eq!(session.base(), GripBasePoint::Picked(picked));
+
+        session.begin_base_pick();
+        session.reset_base_point();
+        assert!(session.base().is_selected_grip());
+        assert!(
+            !session.base_pick_pending(),
+            "restore drops the pending pick"
+        );
+        assert_eq!(session.base_point(), Some(at));
+
+        session.begin_base_pick();
+        session.cancel_base_pick();
+        assert!(!session.base_pick_pending());
+        assert!(session.base().is_selected_grip());
+    }
+
+    /// A non-finite pick is refused without losing the pending arm or the old
+    /// base point.
+    #[test]
+    fn a_refused_base_point_pick_keeps_the_pending_arm() {
+        let at = point(0.0, 0.0, 0.0);
+        let mut session = GripSession::new(grip(0, at));
+        session.begin_base_pick();
+        assert_eq!(
+            session.set_base_point(point(f64::NAN, 0.0, 0.0)),
+            Err(REASON_NON_FINITE_TARGET)
+        );
+        assert!(session.base_pick_pending());
+        assert_eq!(session.base_point(), Some(at));
+    }
+
+    /// Stretch ignores a picked base point while Move/Copy have a stable reason
+    /// for the one copy form this build cannot commit yet.
+    #[test]
+    fn the_copy_pending_reason_is_a_stable_grip_code() {
+        assert_eq!(REASON_GRIP_COPY_PENDING, "grip.copy_pending");
+        assert!(REASON_GRIP_COPY_PENDING.starts_with("grip."));
     }
 }

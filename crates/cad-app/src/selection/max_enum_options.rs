@@ -41,7 +41,10 @@ impl PropertyGroup {
     ///
     /// This is the single mapping for every key the module emits. `style` is
     /// text by default (MULTILEADER style names) and is overridden to
-    /// [`PropertyGroup::Display`] for the hatch style row. `color`, `linetype`,
+    /// [`PropertyGroup::Display`] for the hatch style row. The read-only text
+    /// formatting rows (`rotation`, `attachment`, `wrap_width`, `width_factor`,
+    /// `line_spacing`) belong to [`PropertyGroup::Text`] like `height`/`font`.
+    /// `color`, `linetype`,
     /// `lineweight` and `transparency` are the display-attribute rows emitted by
     /// [`display_property_rows`]. The `bim_*` keys are the fixed BIM rows of
     /// [`crate::selection_bim`] (ADR-0042 D4); `bim_properties` is the retired
@@ -54,7 +57,8 @@ impl PropertyGroup {
         match key {
             "id" | "handle" | "type" | "layer" | "space" | "draw_order" | "instance"
             | "sub_element" | "status" => PropertyGroup::Entity,
-            "text" | "height" | "font" | "shape" | "size" | "style" => PropertyGroup::Text,
+            "text" | "height" | "font" | "shape" | "size" | "style" | "rotation" | "attachment"
+            | "wrap_width" | "width_factor" | "line_spacing" => PropertyGroup::Text,
             "fill" | "visible" | "color" | "linetype" | "lineweight" | "transparency" => {
                 PropertyGroup::Display
             }
@@ -98,9 +102,9 @@ impl PropertyKind {
             "closed" | "inverted" | "visible" => PropertyKind::Bool,
             "draw_order" | "length" | "vertices" | "bulges" | "radius" | "start_angle"
             | "sweep" | "ratio" | "degree" | "control_points" | "triangles" | "height" | "size"
-            | "opaque_version" | "payload_bytes" | "boundary" | "measurement" | "display"
-            | "loops" | "roots" | "lines" | "children" | "transparency" | "rows" | "columns"
-            | "cells" => PropertyKind::Number,
+            | "rotation" | "width_factor" | "opaque_version" | "payload_bytes" | "boundary"
+            | "measurement" | "display" | "loops" | "roots" | "lines" | "children"
+            | "transparency" | "rows" | "columns" | "cells" => PropertyKind::Number,
             "layer" | "linetype" | "lineweight" | "space" | "status" => PropertyKind::Enum,
             _ => PropertyKind::Text,
         }

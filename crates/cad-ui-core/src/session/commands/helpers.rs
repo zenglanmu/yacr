@@ -326,6 +326,13 @@ pub fn canonical_command_name(text: &str) -> Option<&'static str> {
     if let Some(name) = table_name(ZOOM_STEP_SELECTORS, &key) {
         return Some(name);
     }
+    if let Some(name) = GRIP_OPTION_SELECTORS
+        .iter()
+        .copied()
+        .find(|selector| *selector == key)
+    {
+        return Some(name);
+    }
     if let Some(name) = SHELL_SETTING_SELECTORS
         .into_iter()
         .find(|selector| *selector == key)
@@ -400,6 +407,11 @@ pub fn admissible_names() -> Vec<&'static str> {
         }
     }
     for (name, _) in ZOOM_STEP_SELECTORS {
+        if !names.contains(name) {
+            names.push(name);
+        }
+    }
+    for name in GRIP_OPTION_SELECTORS {
         if !names.contains(name) {
             names.push(name);
         }

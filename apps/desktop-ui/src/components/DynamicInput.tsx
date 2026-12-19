@@ -8,17 +8,19 @@
 // active tool's step prompt and the host's `dynamicInput` projection, and never
 // sends input or invents a coordinate.
 //
-// The host's persisted `DYNMODE` selects the halves (`0` off, `1` the
-// coordinate, `2` the prompt, `3` both) and `DYNPROMPT` switches the prompt half
-// off independently. Both are read from `cad_status`, never mirrored locally; the
-// full sentence remains in the command window's prompt row either way.
+// The host's persisted `DYNMODE` selects the halves (`0` off, `1` pointer input,
+// `2` dimensional input, `3` both) and `DYNPROMPT` switches the prompt text off
+// independently while dynamic input is on. Both are read from `cad_status`,
+// never mirrored locally; the full sentence remains in the command window's
+// prompt row either way.
 //
 // # The value fields are read-only, and there is no input element
 //
 // The field set is the host's own projection (`fields`/`base`/`delta`/
 // `pickOnly`), so the overlay never decides which value a step accepts. It draws
-// one box per projected field — `X`/`Y` for a point entry, `Distance`/`Angle` for
-// a distance prompt — with the value the chrome already holds:
+// one box per projected field — `X`/`Y` for a pointer-input point entry,
+// `Distance`/`Angle` for a dimensional-input point entry, or `Distance` alone for
+// CIRCLE's radius — with the value the chrome already holds:
 //
 //   * the command line's field machine entry, once it is published to
 //     `dynFieldEntryStore` (that entry is what carries the focus and the `Tab`
@@ -41,7 +43,7 @@ import {
   dynFieldProjection,
   dynFieldRows,
   dynFieldSignature,
-  dynPointerInputEnabled,
+  dynInputFieldsEnabled,
   dynamicInputVisibility,
 } from '../cad/dynamic-input.ts';
 import type { DynFieldRow } from '../cad/dynamic-input.ts';
@@ -155,11 +157,12 @@ export function DynamicInput() {
   const promptKey = toolStepPromptKey(tool);
   const prompt = promptKey ? t(promptKey) : '';
   const visibility = dynamicInputVisibility(shell.status);
-  // The value fields are the **pointer-input** half: `DYNMODE` bit `1` (`1`/`3`)
-  // must be on, exactly like the keystroke ownership predicate reads it.
+  // The value fields belong to the input half the host projected: pointer fields
+  // need `DYNMODE` bit 1 (`1`/`3`), dimensional fields need bit 2 (`2`/`3`),
+  // exactly like the keystroke ownership predicate reads it.
   const projection = dynFieldProjection(shell.status);
   const entry = dynFieldEntryFor(dynEntry, dynFieldSignature(projection));
-  const rows = dynPointerInputEnabled(shell.status)
+  const rows = dynInputFieldsEnabled(shell.status, projection?.fields ?? [])
     ? dynFieldRows({
       projection,
       entry,

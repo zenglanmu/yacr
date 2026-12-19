@@ -77,6 +77,21 @@ pub const ZOOM_OUT_FACTOR: f64 = 1.0 / ZOOM_IN_FACTOR;
 pub const ZOOM_STEP_SELECTORS: &[(&str, f64)] =
     &[("ZOOMIN", ZOOM_IN_FACTOR), ("ZOOMOUT", ZOOM_OUT_FACTOR)];
 
+/// Interaction-only selectors for the live grip session's options.
+///
+/// `GRIPCOPY` toggles `Copy` (the same action key `C` and the shortcut menu's
+/// `Copy` row dispatch) and `GRIPBASE` applies `Base point` (key `B` / the
+/// `Base point` row): arm a point pick, cancel a pending pick, or restore the
+/// selected grip. Both are pure session-state steps through the host's own
+/// session (`cad_host::HostCore`), carry no [`CommandId`] and open no
+/// transaction. They are deliberately their own selectors rather than aliases so
+/// the typed `C`/`B` command-line aliases (`CIRCLE`/`BLOCK`) keep their meaning.
+pub const GRIP_COPY_SELECTOR: &str = "GRIPCOPY";
+/// The `Base point` option selector; see [`GRIP_COPY_SELECTOR`].
+pub const GRIP_BASE_SELECTOR: &str = "GRIPBASE";
+/// Every grip-option interaction selector.
+pub const GRIP_OPTION_SELECTORS: &[&str] = &[GRIP_COPY_SELECTOR, GRIP_BASE_SELECTOR];
+
 mod argument_table;
 pub use argument_table::{
     ARGUMENT_SELECTORS, BEAM_SELECTOR, BIMAREA_SELECTOR, BIMSPACE_SELECTOR, BRACE_SELECTOR,

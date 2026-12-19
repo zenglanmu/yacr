@@ -197,6 +197,9 @@ export function useShellShortcuts({
         typing: isTyping(event.target),
         composing: event.isComposing,
         repeat: event.repeat,
+        ctrlKey: event.ctrlKey,
+        metaKey: event.metaKey,
+        altKey: event.altKey,
       });
       if (toolCommand) {
         event.preventDefault();
@@ -250,4 +253,41 @@ export function useShellShortcuts({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [popupOpen, submitCommand, toolActive, gripDragActive, gripSessionActive, pluginPromptPending, textStep, canCommand, polarCommand, selectionCyclingCommand, cycleSelection, layout, chromeSurfaces]);
+
+  // `C` / `B` while a grip is hot are the session's Copy / Base point options.
+  // The command line's type-ahead listener runs on the window bubble phase and
+  // would otherwise also focus the line and append the letter; this capture
+  // listener claims only those two keys through the same pure key table and
+  // stops the event before any type-ahead can claim it. Text entry, modifiers,
+  // IME composition, repeat, popups and an active tool still win.
+  useEffect(() => {
+    if (!gripSessionActive) return;
+    const onGripOptionKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || popupOpen || isErrorReportVisible()) return;
+      if (chromeSurfaces.quickCalc || chromeSurfaces.workspaceSettings !== null) return;
+      if (saveGatePending()) return;
+      const target = event.target;
+      const typing = target instanceof HTMLElement
+        && (['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName)
+          || target.isContentEditable || isTextEntryTarget(target));
+      const command = toolCommandForKey(event.key, {
+        toolActive,
+        gripDragActive,
+        gripSessionActive,
+        promptPending: pluginPromptPending,
+        typing,
+        composing: event.isComposing,
+        repeat: event.repeat,
+        ctrlKey: event.ctrlKey,
+        metaKey: event.metaKey,
+        altKey: event.altKey,
+      });
+      if (command !== 'GRIPCOPY' && command !== 'GRIPBASE') return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      void submitCommand(command);
+    };
+    window.addEventListener('keydown', onGripOptionKey, true);
+    return () => window.removeEventListener('keydown', onGripOptionKey, true);
+  }, [gripSessionActive, toolActive, gripDragActive, popupOpen, pluginPromptPending, submitCommand, saveGatePending, chromeSurfaces]);
 }

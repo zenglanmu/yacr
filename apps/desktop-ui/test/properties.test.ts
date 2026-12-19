@@ -51,6 +51,26 @@ test('linetype_scale has a catalog label for the General row', () => {
   assert.equal(propertyRowLabel(tEn, 'linetype_scale'), en['properties.row.linetype_scale']);
 });
 
+test('the read-only text formatting rows are labeled in both catalogs', () => {
+  // The five rows the selection extractor adds for a Text entity.
+  const expected = {
+    rotation: ['旋转', 'Rotation'],
+    attachment: ['附着', 'Attachment'],
+    width_factor: ['宽度因子', 'Width factor'],
+    line_spacing: ['行距', 'Line spacing'],
+    wrap_width: ['换行宽度', 'Wrap width'],
+  };
+  for (const [key, [zhLabel, enLabel]] of Object.entries(expected)) {
+    assert.equal(propertyRowLabel(t, key), zh[`properties.row.${key}`], `${key} zh branch`);
+    assert.equal(propertyRowLabel(tEn, key), en[`properties.row.${key}`], `${key} en branch`);
+    assert.equal(zh[`properties.row.${key}`], zhLabel);
+    assert.equal(en[`properties.row.${key}`], enLabel);
+    // No commercial product name in the user-visible copy.
+    assert.ok(!/AutoCAD|2024/i.test(zh[`properties.row.${key}`]));
+    assert.ok(!/AutoCAD|2024/i.test(en[`properties.row.${key}`]));
+  }
+});
+
 test('a dynamic row shows its source label verbatim instead of the machine key', () => {
   const view = propertyRowView({
     key: 'bim.pset.0.0',

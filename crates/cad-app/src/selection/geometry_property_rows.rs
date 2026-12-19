@@ -108,7 +108,13 @@ pub(crate) fn geometry_property_rows(geometry: &SemanticGeometry) -> Vec<Propert
             text,
             position,
             height,
+            rotation,
             font,
+            h_align,
+            v_align,
+            wrap_width,
+            width_factor,
+            line_spacing,
             ..
         } => vec![
             PropertyRow::new("text", text.clone()),
@@ -117,6 +123,37 @@ pub(crate) fn geometry_property_rows(geometry: &SemanticGeometry) -> Vec<Propert
             PropertyRow::new(
                 "font",
                 font.clone().unwrap_or_else(|| "unknown".to_string()),
+            ),
+            // The stored `rotation` is in radians (see the domain field); the
+            // panel shows degrees, the unit the TEXT creation parameter and the
+            // DXF group use. The stored angle is shown as-is, never wrapped.
+            PropertyRow::new("rotation", format!("{:.6}", rotation.to_degrees())),
+            // The stored horizontal/vertical alignment pair, rendered as the
+            // two wire tokens the payload uses (`left/baseline`, `center/middle`).
+            PropertyRow::new(
+                "attachment",
+                format!("{}/{}", align_h_token(*h_align), align_v_token(*v_align)),
+            ),
+            // Stored preset width scale; `1.000000` is the neutral value.
+            PropertyRow::new("width_factor", format!("{width_factor:.6}")),
+            // Both stored halves of the line spacing: the factor and the style
+            // token (`at_least`/`exactly`), never a normalized layout value.
+            PropertyRow::new(
+                "line_spacing",
+                format!(
+                    "{:.6} {}",
+                    line_spacing.factor,
+                    line_spacing_style_token(line_spacing.style)
+                ),
+            ),
+            // `None` is the stored "no wrap boundary" value. The row reports
+            // that fact instead of inventing a width or dropping the key.
+            PropertyRow::new(
+                "wrap_width",
+                match wrap_width {
+                    Some(width) => format!("{width:.6}"),
+                    None => "none".to_string(),
+                },
             ),
         ],
         SemanticGeometry::Shape {
@@ -254,6 +291,31 @@ pub(crate) fn geometry_property_rows(geometry: &SemanticGeometry) -> Vec<Propert
             ));
             rows
         }
+    }
+}
+/// Wire token for the horizontal text alignment (matches the payload's
+/// `h_align` token, so the property row and the stored form agree).
+fn align_h_token(align: cad_domain::TextAlignH) -> &'static str {
+    match align {
+        cad_domain::TextAlignH::Left => "left",
+        cad_domain::TextAlignH::Center => "center",
+        cad_domain::TextAlignH::Right => "right",
+    }
+}
+/// Wire token for the vertical text alignment (matches `v_align`).
+fn align_v_token(align: cad_domain::TextAlignV) -> &'static str {
+    match align {
+        cad_domain::TextAlignV::Baseline => "baseline",
+        cad_domain::TextAlignV::Bottom => "bottom",
+        cad_domain::TextAlignV::Middle => "middle",
+        cad_domain::TextAlignV::Top => "top",
+    }
+}
+/// Token for the line-spacing style half (`at_least` / `exactly`).
+fn line_spacing_style_token(style: cad_domain::TextLineSpacingStyle) -> &'static str {
+    match style {
+        cad_domain::TextLineSpacingStyle::AtLeast => "at_least",
+        cad_domain::TextLineSpacingStyle::Exactly => "exactly",
     }
 }
 pub(crate) fn point_label(p: Point3) -> String {

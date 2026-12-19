@@ -56,11 +56,11 @@ pub struct HostSettings {
     /// (`interaction.pinchSwitchChannel`, default `false`).
     pub pinch_switch_channel: bool,
     /// AutoCAD `DYNMODE` (`interaction.dynMode`, default `3`): `0` off, `1`
-    /// pointer coordinates, `2` dynamic prompt, `3` both.
+    /// pointer input, `2` dimensional input, `3` both.
     pub dyn_mode: u8,
     /// AutoCAD `DYNPROMPT` (`interaction.dynamicPrompt`, default `true`):
-    /// whether the near-cursor prompt is shown. The coordinate half is governed
-    /// by [`Self::dyn_mode`] alone.
+    /// whether the near-cursor prompt is shown while dynamic input is on. The
+    /// pointer and dimensional halves are governed by [`Self::dyn_mode`] alone.
     pub dynamic_prompt: bool,
     /// Canonical lower-case `#rrggbb` of the model-space background.
     pub background_model: String,

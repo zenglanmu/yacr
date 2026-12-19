@@ -35,6 +35,7 @@ const units = unitsFormat(null);
 const XY = { fields: ['x', 'y'], pickOnly: false, hasBase: false };
 const XY_RELATIVE = { fields: ['x', 'y'], pickOnly: false, hasBase: true };
 const DISTANCE = { fields: ['distance'], pickOnly: false, hasBase: true };
+const DIMENSIONAL = { fields: ['distance', 'angle'], pickOnly: false, hasBase: true };
 const PICK = { fields: [], pickOnly: true, hasBase: false };
 
 /** One projection object from a status block (the wire shape). */
@@ -104,9 +105,9 @@ test('a placeholder or unreadable readout never becomes a coordinate', () => {
   assert.equal(dynOrdinateText(''), null);
 });
 
-test('a distance prompt shows the host delta as distance and angle', () => {
+test('a dimensional prompt shows the host delta as distance and angle', () => {
   const rows = hostRows(
-    { fields: ['distance'], pickOnly: false, hasBase: true, base: [0, 0, 0], delta: { distance: 5, angleDegrees: 90 } },
+    { ...DIMENSIONAL, base: [0, 0, 0], delta: { distance: 5, angleDegrees: 90 } },
     { delta: { distance: 5, angleDegrees: 90 } },
   );
   assert.deepEqual(rows.map(row => row.kind), ['distance', 'angle']);
@@ -116,11 +117,43 @@ test('a distance prompt shows the host delta as distance and angle', () => {
   assert.deepEqual(rows.map(row => row.relative), [true, true]);
 });
 
-test('a distance prompt without a live offset keeps both boxes empty', () => {
-  const rows = hostRows({ fields: ['distance'], pickOnly: false, hasBase: false, base: null, delta: null });
+test('CIRCLE radius shows only its distance box, never a fabricated angle', () => {
+  const rows = hostRows(
+    { fields: ['distance'], pickOnly: false, hasBase: true, base: [0, 0, 0], delta: { distance: 5, angleDegrees: 90 } },
+    { delta: { distance: 5, angleDegrees: 90 } },
+  );
+  assert.deepEqual(rows.map(row => row.kind), ['distance']);
+  assert.deepEqual(rows.map(row => row.value), ['5.0000']);
+  assert.deepEqual(rows.map(row => row.source), ['host-delta']);
+});
+
+test('a dimensional prompt without a live offset keeps both boxes empty', () => {
+  const rows = hostRows({ ...DIMENSIONAL, base: null, delta: null });
   assert.deepEqual(rows.map(row => row.kind), ['distance', 'angle']);
   assert.deepEqual(rows.map(row => row.value), ['', '']);
   assert.deepEqual(rows.map(row => row.source), ['none', 'none']);
+  // No local delta (e.g. zero distance): the angle is empty, not `0`.
+  assert.ok(!rows[1].value.includes('0'), 'no angle is invented');
+});
+
+test('a host dimensional entry carries both drafts, the Tab lock and the focus', () => {
+  const entry = dynFieldState(['distance', 'angle']);
+  assert.ok(entry);
+  assert.equal(entry.polar, true);
+  let next = entry;
+  for (const key of ['5']) next = dynFieldKeyDown(next, key).state;
+  const typed = dynFieldRows({
+    projection: projectionOf(DIMENSIONAL), entry: next, delta: null, units, ordinateText: '',
+  });
+  assert.deepEqual(typed.map(row => row.kind), ['distance', 'angle']);
+  assert.deepEqual(typed.map(row => row.value), ['5', '']);
+  assert.deepEqual(typed.map(row => row.focused), [true, false]);
+  const locked = dynFieldKeyDown(next, 'Tab').state;
+  const committed = dynFieldRows({
+    projection: projectionOf(DIMENSIONAL), entry: locked, delta: null, units, ordinateText: '',
+  });
+  assert.deepEqual(committed.map(row => row.locked), [true, false]);
+  assert.deepEqual(committed.map(row => row.focused), [false, true]);
 });
 
 test('a published machine entry supplies the drafts, the focus and the lock', () => {
@@ -174,8 +207,8 @@ test('an entry for another field set is never reused', () => {
   const rows = dynFieldRows({
     projection: projectionOf(DISTANCE), entry, delta: null, units, ordinateText: '1.0000, 2.0000',
   });
-  assert.deepEqual(rows.map(row => row.kind), ['distance', 'angle']);
-  assert.deepEqual(rows.map(row => row.source), ['none', 'none']);
+  assert.deepEqual(rows.map(row => row.kind), ['distance']);
+  assert.deepEqual(rows.map(row => row.source), ['none']);
 });
 
 test('the shared entry store publishes one step at a time', () => {
@@ -245,7 +278,7 @@ test('the overlay renders read-only boxes and never a DOM input', async () => {
   // The field set comes from the host projection; the rows are its pure model.
   assert.ok(dynamic.includes('dynFieldRows({'));
   assert.ok(dynamic.includes('dynFieldProjection(shell.status)'));
-  assert.ok(dynamic.includes('dynPointerInputEnabled(shell.status)'));
+  assert.ok(dynamic.includes('dynInputFieldsEnabled(shell.status, projection?.fields ?? [])'));
   // The local entry is read through the shared store, never re-implemented here.
   assert.ok(dynamic.includes('useSyncExternalStore(\n    dynFieldEntryStore.subscribe'));
   assert.ok(dynamic.includes('dynFieldEntryFor(dynEntry, dynFieldSignature(projection))'));
@@ -264,7 +297,7 @@ test('the overlay renders read-only boxes and never a DOM input', async () => {
   assert.ok(dynamic.includes("t('overlay.dyn_locked')"));
   assert.ok(dynamic.includes("t('overlay.dyn_read_only')"));
   assert.ok(dynamic.includes("t('overlay.dyn_read_only_hint')"));
-  // The pre-existing halves are untouched (the older suite reads these too).
+  // The visibility resolver still drives the prompt/coordinate halves.
   assert.ok(dynamic.includes('dynamicInputVisibility(shell.status)'));
   assert.ok(dynamic.includes('volatileStatusStore.getCursor'));
   // No product name and no hardcoded CJK in the component.

@@ -4832,3 +4832,45 @@ NOT VERIFIED；逐像素 baseline NOT RUN。磁盘曾近满，删除 incremental
 边界：Plot 选择不写“名字→布局”绑定（图只存值），Import/PSETUPIN pending；Grips Rotate/Scale/Mirror 仅循环不可提交，Copy/Base point/
 多夹点/ghost 未接；动态输入浮层只读、entry 生产者未接、无 7 键/标注输入；选择徽标不可点击、无列表盒；调研未改仓库。其它载体运行时
 NOT VERIFIED；逐像素 baseline NOT RUN。按要求本轮结束后暂停。
+
+### 第九十一轮文档补充（docs-sync2，2026-12-19）
+
+- **文档同步（只改内部 docs，不改代码/测试/i18n/UI）**：
+  - `docs/compatibility.md`：新增「2026-12-19 第九十一轮交互层同步」小节，覆盖 Grips 会话 P0（click→hot/`Space`·`Enter` 循环/两级 `Esc`/`Move` 提交/`gripSession` 状态投影/状态栏只读徽标/右键 `grip` 段，Copy/Base point/多夹点/ghost/热夹点颜色仍 pending）、
+    动态输入浮层只读字段（`dynFieldRows`；entry 生产者未接、无 DOM input）、选择循环 `SC i/n` 徽标（只读、点击/列表盒未接）、Plot Page setup 下拉/`Add...`/`PAGESETUP SAVE|RENAME|DELETE` 前端准入（选择不写盘、无名字→布局绑定；`Import…`/跨文件 `PSETUPIN` 仍 pending）；
+    修正 stale：`PAGESETUP`/`-PAGESETUP` 与第九十轮表「Plot 对话框 Page setup 下拉仍 pending」、`GRIPSTRETCH` 行「松开提交一次命令 / Enter 仍只认活动工具 / 夹点右键菜单不存在」、早期夹点段落「弧端点/椭圆/样条/多段线顶点未实现」、第九十轮表「动态输入浮层只显示提示与只读世界坐标」等表述。
+  - `docs/autocad-2026-command-coverage.md`：新增「第九十一轮交互层同步（不改变 980 已实现计数）」增补段；修正 `PAGESETUP` 行（两处）的 Plot 下拉/Add pending 表述。
+  - `docs/shortcuts.md`：§3 补充 `F10` 极轴、`Ctrl+W` 选择循环、热夹点会话的 `Enter`/`Space`→`CONFIRM` 与两级 `Esc`；§4 从未接线清单移除 `F10`/`Ctrl+W`，修正 HATCH「先选闭合边界实体」与「`76=2`/`.pat` 仍缺失」的历史表述。
+- **文档收口门禁（本次运行）**：`python3 scripts/check-command-docs.py` → `OK: 0 mismatches`；`python3 scripts/check-file-size.py` → `file-size OK: 5956 code file(s), limit 1000 lines`；`python3 scripts/check-file-naming.py` → `file-naming OK`；`git diff --check` → exit 0。
+- **证据边界**：本次仅文档同步，未运行新的 GUI/GPU/逐像素/真机验收；逐像素 baseline NOT RUN，其它载体运行时 NOT VERIFIED。代码层测试与构建结果仍以本节上方「第九十一轮验证」表为准。
+
+## 95. 第九十二轮（2026-12-20）：动态输入标注输入、Grips Copy/Base point、Table 格式/行列纯模型、文本属性 5 行、文档与调研
+
+- **A. 动态输入标注输入 P0（Rust+TS）**：修正 DYNMODE 语义（0 off/1 pointer/2 dimensional/3 both；DYNPROMPT 独立）；wire `dynamicInput`
+  增 `angle` 字段，宿主按步骤声明 `[x,y]`/`[distance,angle]`/`[distance]`（RECTANG 等排除、有 base 的自由点才给 angle）；
+  `dyn-field` 支持 distance/angle 标注形态、Tab 锁、`<`/`,`、提交恒为 `distance<angle`（永不 `5,45`）；`tool-input`/take-gate 接纳；
+  未做 DynLock/7 键/浮层 DOM/夹点维度。
+- **B. Grips Copy/Base point（Rust+TS）**：Move 模式 Copy 走 `CopyEntities`（源保留、一条事务/撤销；Stretch+Copy 具名拒绝）；`B`/菜单
+  Base point 拾取/取消/恢复，Move 用 `target-base`、Stretch 忽略；`C`/`B` 捕获键路由、状态 `copy/base/basePicking`、徽标/菜单真实；
+  Rotate/Scale/Mirror/多夹点/ghost 仍未接。
+- **C. Table 格式/行列纯模型（Rust）**：新 `table_entity`（format/visibility/grid/ops）：`TableCellFormat` 三元组 verbatim、Decimal/Whole/
+  General/Text 渲染子集、其它类型显式拒绝 `tabledit.format_conflict`、9×15 可见性矩阵；6 个行列纯算子含 Table Direction Up/Down、
+  合并 Shifted/Expanded/Shrunk/Reanchored/Removed、边距/宽高重映射与越界/1×1 拒绝；未接 wire/命令/UI，不升 minor。
+- **D. 文本属性 5 行（Rust+TS）**：属性面板新增只读 `rotation`/`attachment`/`width_factor`/`line_spacing`/`wrap_width`（真实 Text 字段，
+  `wrap_width=None` 显示 `none`，多选 mixed 沿用既有语义）+ 标签/i18n/测试。
+- **E. 文档收口 2**：内部 docs 同步 Grips 会话 P0、动态输入浮层只读、选择循环徽标、Plot Page setup 下拉/Add/前端准入；修正 stale；
+  仍 pending 项如实保留。
+- **F/G/H. 调研 26/27/28**：HATCH 边界集/Remove/Add 实施清单（边界集只限 Pick Points，Remove 从边界定义移除对象、面积变大）；
+  PSETUPIN/Import 跨图形页面设置与 PC3/PDF/DWF 方案（更正 DWF 可经 PLOT 选 DWF6 ePlot；当前 PSETUPIN 为同图复制、Import pending）；
+  BATTMAN/ATTDEF/EATTEDIT 编辑 P2 清单（host 已支持 ATTDEF LOCK/ANNOTATIVE/WIDTH/WRAP/OBLIQUE，connector lock_position 丢等）。
+
+### 第九十二轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `cargo test --workspace --locked --no-fail-fast -- --test-threads=1` | **EXIT 0**（清理 target/debug 后从零重建） |
+| `(cd apps/desktop-ui && npm test)` | exit 0；**3307 passed / 0 failed**（save-gate 断言更新为捕获监听也可 defer） |
+| `cargo fmt --all -- --check` | 通过 |
+| 静态门禁：i18n **8227** / file-size **5956** / naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / baseline / diff --check | 全部通过；i18n `AutoCAD`/`2024` 命中 0 |
+
+边界：见各 lane 报告；本轮无新截图；`DYNMODE` 负值仍不可表示；Copy 单落点不吃多夹点；Table 格式引擎未接命令/写回；调研未改仓库。

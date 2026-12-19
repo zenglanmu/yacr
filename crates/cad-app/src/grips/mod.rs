@@ -31,21 +31,23 @@
 //! and the reason codes plus hit-testing and the command-level
 //! `grip.target_missing` in `reason_unsupported_kind`.
 //!
-//! Two further pure surfaces sit beside the drag model and are **not** wired to
-//! any host yet: `mode` is the five-mode session state (the documented
-//! `Stretch → Move → Rotate → Scale → Mirror` cycle, with `Copy` and the base
-//! point as options rather than modes), and `menu` is the evidence-gated table of
-//! object-specific grip menu rows. Neither opens a transaction, reads a drawing
-//! or invents a host event; see their module documentation for the exact
-//! boundaries.
+//! Two further pure surfaces sit beside the drag model: `mode` is the five-mode
+//! session state (the documented `Stretch → Move → Rotate → Scale → Mirror`
+//! cycle, with `Copy` and the base point as options rather than modes), and
+//! `menu` is the evidence-gated table of object-specific grip menu rows. Neither
+//! opens a transaction, reads a drawing or invents a host event; see their
+//! module documentation for the exact boundaries.
 //!
 //! `session` connects those two surfaces: [`GripSession`] is one **hot** handle
 //! (a clicked, not-yet-dragged handle) plus the mode state beside it, and
 //! [`grip_mode_is_wired`] states once which of the five modes this build can
 //! actually commit (`Stretch` and `Move`; the three transform-with-preview modes
-//! refuse by name, [`REASON_GRIP_MODE_PENDING`]). The session is still pure
-//! state: the host owns the click that opens it, the key press that cycles it and
-//! the command that commits it.
+//! refuse by name, [`REASON_GRIP_MODE_PENDING`]). `Move` with the `Copy` option
+//! commits through the existing `Copy` command; the base point is a real
+//! non-stretch value (ignored by `Stretch`, [`REASON_GRIP_COPY_PENDING`] names
+//! the one copy form this build does not perform). The session is still pure
+//! state: the host owns the click that opens it, the key presses that cycle it /
+//! toggle its options, and the command that commits it.
 //!
 //! Grip **display** is not part of this model: which handles a selection may
 //! show at all (the `GRIPOBJLIMIT` object limit and the locked-layer rule) is
@@ -85,7 +87,7 @@ pub use mode::{GripBasePoint, GripMode, GripModeState, GRIP_MODE_ORDER};
 pub(crate) use reasons::finite_target;
 pub use session::{
     grip_mode_is_wired, grip_mode_pending_reason, GripSession, GripSessionEnd, GripSet, HotGrip,
-    GRIP_MODE_WIRED, REASON_GRIP_MODE_PENDING,
+    GRIP_MODE_WIRED, REASON_GRIP_COPY_PENDING, REASON_GRIP_MODE_PENDING,
 };
 
 mod reason_unsupported_kind;

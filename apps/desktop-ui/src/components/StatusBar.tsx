@@ -320,12 +320,18 @@ export function StatusBar() {
           className="statusbar__grip"
           data-grip-mode={gripBadge.mode}
           data-grip-copy={gripBadge.copy ? 'on' : 'off'}
+          data-grip-base={gripBadge.basePicking ? 'picking' : gripBadge.base !== null ? 'picked' : 'selected'}
           title={statusBarGripTitle(gripBadge, t)}
           aria-label={t('status.grip_session.aria')}
         >
           <Icon name="select" size={13} />
           <span>{t(gripBadge.labelKey)}</span>
           {gripBadge.copy ? <span className="statusbar__grip-copy">{t('grip.option.copy')}</span> : null}
+          {gripBadge.basePicking ? (
+            <span className="statusbar__grip-base">{t('grip.option.base_point_pick')}</span>
+          ) : gripBadge.base !== null ? (
+            <span className="statusbar__grip-base">{t('grip.option.base_point')}</span>
+          ) : null}
         </output>
       )}
 
@@ -701,8 +707,8 @@ export function statusBarAnnotationScaleLabel(
  * active mode's commit is not implemented — the pending sentence naming why.
  *
  * The key sentence is the shell's own route (`Space`/`Enter` send the same
- * `CONFIRM` the command line does), so the title never promises a gesture the
- * chrome does not send.
+ * `CONFIRM` the command line does, `C` sends `GRIPCOPY` and `B` sends
+ * `GRIPBASE`), so the title never promises a gesture the chrome does not send.
  */
 export function statusBarGripTitle(
   badge: GripSessionBadge,

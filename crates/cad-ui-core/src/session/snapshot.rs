@@ -431,6 +431,7 @@ impl CadSession {
                 .base()
                 .picked()
                 .map(|point| [point.x, point.y, point.z]),
+            base_picking: session.base_pick_pending(),
             hot_count: session.hot_count() as u32,
         });
         // The session OSMODE bitcode (AutoCAD 2024 initial value 4133) is live

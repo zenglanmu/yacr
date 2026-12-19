@@ -630,11 +630,13 @@ pub struct CadStatus {
     pub polar_tracking: Option<CadPolarTracking>,
     /// AutoCAD `DYNMODE` (`interaction.dynMode`, default `3`): which halves of
     /// the near-cursor dynamic input the shell paints. `0` off, `1` pointer
-    /// coordinates, `2` dynamic prompt, `3` both.
+    /// input (coordinate tooltips), `2` dimensional input (distance/angle
+    /// tooltips), `3` both. Dynamic prompts are the separate
+    /// [`Self::dynamic_prompt`] switch, not mode `2`.
     pub dyn_mode: u8,
     /// AutoCAD `DYNPROMPT` (`interaction.dynamicPrompt`, default `true`):
-    /// whether the near-cursor prompt text is shown. It is independent of
-    /// [`Self::dyn_mode`]'s coordinate half.
+    /// whether the near-cursor prompt text is shown while dynamic input is on.
+    /// It is independent of [`Self::dyn_mode`]'s pointer and dimensional halves.
     pub dynamic_prompt: bool,
     /// The near-cursor dynamic-input value fields, their base point and the live
     /// constraint-free delta ([`CadDynamicInput`]); omitted while no drawing

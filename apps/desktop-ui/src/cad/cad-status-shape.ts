@@ -83,10 +83,12 @@ export interface CadPolarTracking {
 /**
  * One editable dynamic-input value field, in the host's stable wire spelling.
  *
- * `x`/`y` are the planar pair of a free-point entry; `distance` is the single
- * length field a distance prompt offers (CIRCLE's radius).
+ * `x`/`y` are the pointer-input pair of a free point entry; `distance`/`angle`
+ * are the dimensional-input pair of a free point entered from a base point;
+ * `distance` alone is the single length field a distance prompt offers (CIRCLE's
+ * radius). `angle` never stands alone and never carries an invented `0`.
  */
-export type CadDynFieldKind = 'x' | 'y' | 'distance';
+export type CadDynFieldKind = 'x' | 'y' | 'distance' | 'angle';
 
 /**
  * The constraint-free live offset from the dynamic-input base point.
@@ -274,8 +276,9 @@ export interface CadStatus {
    */
   readonly polarTracking?: CadPolarTracking | null;
   /**
-   * AutoCAD `DYNMODE` (`0` off, `1` coordinates, `2` prompt, `3` both). Absent
-   * on an older host, which reads as the documented default `3`.
+   * AutoCAD `DYNMODE` (`0` off, `1` pointer input, `2` dimensional input,
+   * `3` both). Absent on an older host, which reads as the documented default
+   * `3`. Dynamic prompts are the separate `dynamicPrompt` switch.
    */
   readonly dynMode?: number;
   /**
@@ -372,6 +375,7 @@ export interface CadStatus {
     readonly availableModes: readonly string[];
     readonly copy: boolean;
     readonly base: readonly [number, number, number] | null;
+    readonly basePicking?: boolean;
     readonly hotCount: number;
   } | null;
   /**

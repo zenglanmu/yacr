@@ -385,14 +385,15 @@ pub struct InteractionConfig {
     /// finger lifts; `true` lets a clearly dominant opposite motion re-commit.
     pub pinch_switch_channel: bool,
     /// AutoCAD `DYNMODE`: which halves of the near-cursor dynamic input are
-    /// shown. `0` is off, `1` is the live coordinate (pointer input), `2` is the
-    /// prompt (dimensional input) and `3` is both. `None` keeps the default
-    /// (`3`); a value outside `0..=3` is refused by [`ViewerConfig::validate`],
-    /// never clamped.
+    /// shown. `0` is off, `1` is pointer input (the live coordinate), `2` is
+    /// dimensional input (the distance/angle fields) and `3` is both. `None`
+    /// keeps the default (`3`); a value outside `0..=3` is refused by
+    /// [`ViewerConfig::validate`], never clamped.
     pub dyn_mode: Option<u8>,
-    /// AutoCAD `DYNPROMPT`: whether the near-cursor prompt text is shown. This
-    /// is independent of [`Self::dyn_mode`]'s pointer half: `false` hides only
-    /// the prompt, never the coordinate. `None` keeps the default (`true`).
+    /// AutoCAD `DYNPROMPT`: whether the near-cursor prompt text is shown while
+    /// dynamic input is on. This is independent of [`Self::dyn_mode`]'s pointer
+    /// and dimensional halves: `false` hides only the prompt, never the fields
+    /// or the coordinate. `None` keeps the default (`true`).
     pub dynamic_prompt: Option<bool>,
 }
 impl InteractionConfig {

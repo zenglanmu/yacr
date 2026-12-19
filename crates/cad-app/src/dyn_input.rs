@@ -12,10 +12,12 @@
 //! Three rules make the block trustworthy:
 //!
 //! * **fields mirror what the host really accepts.** [`DynFieldKind::X`]/
-//!   [`DynFieldKind::Y`] are the free-point forms, [`DynFieldKind::Distance`] is
-//!   the one typed scalar this host applies today (CIRCLE's radius). A step that
-//!   takes an entity pick reports no fields at all — a field there would promise
-//!   an entry the capture refuses.
+//!   [`DynFieldKind::Y`] are the pointer-input coordinate pair,
+//!   [`DynFieldKind::Distance`]/[`DynFieldKind::Angle`] are the dimensional-input
+//!   pair of a free point entered from a base point, and [`DynFieldKind::Distance`]
+//!   alone is the single scalar this host applies today (CIRCLE's radius). A step
+//!   that takes an entity pick reports no fields at all — a field there would
+//!   promise an entry the capture refuses.
 //! * **the base point is the constraint's own base** (no second geometry model).
 //!   A pending entity pick reports no base, exactly like the polar hint.
 //! * **the delta is constraint-free.** It is the live offset from that base to the
@@ -38,6 +40,9 @@ pub enum DynFieldKind {
     Y,
     /// A single distance/radius field (CIRCLE's radius prompt).
     Distance,
+    /// The direction of a dimensional-input point entry, in degrees from the
+    /// relative base point (always paired with [`Self::Distance`]).
+    Angle,
 }
 
 impl DynFieldKind {
@@ -47,6 +52,7 @@ impl DynFieldKind {
             Self::X => "x",
             Self::Y => "y",
             Self::Distance => "distance",
+            Self::Angle => "angle",
         }
     }
 }
@@ -84,5 +90,18 @@ impl DynInputHint {
     /// The field keys as the wire reports them (stable, in cycle order).
     pub fn field_keys(&self) -> Vec<&'static str> {
         self.fields.iter().map(|kind| kind.key()).collect()
+    }
+
+    /// Whether the pending step offers a **direct distance**: a free point with a
+    /// base point, either as the pointer-input pair (`x`/`y`) or as the
+    /// dimensional-input pair (`distance`/`angle`). A pick step, a ready capture,
+    /// and the distance-only CIRCLE radius prompt all decline.
+    pub fn accepts_direct_distance(&self) -> bool {
+        if self.pick_only {
+            return false;
+        }
+        self.fields.contains(&DynFieldKind::X)
+            || (self.fields.contains(&DynFieldKind::Distance)
+                && self.fields.contains(&DynFieldKind::Angle))
     }
 }

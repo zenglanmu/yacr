@@ -10,9 +10,11 @@
 //! ([`cad_app::SessionState::dyn_input_hint`]):
 //!
 //! * `fields` are the fields the pending capture step accepts
-//!   ([`cad_app::DrawTool::dyn_fields`]) — never a chrome guess. An entity-pick
-//!   step reports `pickOnly: true` and no field; a ready capture reports no field
-//!   and `pickOnly: false` (it is not a pick).
+//!   ([`cad_app::DrawTool::dyn_fields`]) — never a chrome guess. Pointer input
+//!   projects `[x, y]`; dimensional input projects `[distance, angle]` for a free
+//!   point entered from a base point, and `[distance]` for CIRCLE's radius. An
+//!   entity-pick step reports `pickOnly: true` and no field; a ready capture
+//!   reports no field and `pickOnly: false` (it is not a pick).
 //! * `base` is the same `ortho_previous_point` the polar/`ORTHO` constraint starts
 //!   from, so the readout and the committed point share one origin. It is `null`
 //!   for the first point entry of a capture and for a pending entity pick.
@@ -37,6 +39,9 @@ pub enum CadDynFieldKind {
     Y,
     /// A single distance field (CIRCLE's radius prompt).
     Distance,
+    /// The direction of a dimensional-input point entry, in degrees from the
+    /// relative base point (paired with [`Self::Distance`]).
+    Angle,
 }
 
 impl CadDynFieldKind {
@@ -46,6 +51,7 @@ impl CadDynFieldKind {
             Self::X => "x",
             Self::Y => "y",
             Self::Distance => "distance",
+            Self::Angle => "angle",
         }
     }
 }
@@ -85,6 +91,7 @@ impl CadDynamicInput {
                     cad_app::dyn_input::DynFieldKind::X => CadDynFieldKind::X,
                     cad_app::dyn_input::DynFieldKind::Y => CadDynFieldKind::Y,
                     cad_app::dyn_input::DynFieldKind::Distance => CadDynFieldKind::Distance,
+                    cad_app::dyn_input::DynFieldKind::Angle => CadDynFieldKind::Angle,
                 })
                 .collect(),
             base: hint.base.map(|point| [point.x, point.y, point.z]),

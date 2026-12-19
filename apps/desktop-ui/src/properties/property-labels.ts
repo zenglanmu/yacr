@@ -45,6 +45,11 @@ export function propertyRowLabel(t: CatalogTranslate, key: string): string {
     case 'text': return t('properties.row.text');
     case 'height': return t('properties.row.height');
     case 'font': return t('properties.row.font');
+    case 'rotation': return t('properties.row.rotation');
+    case 'attachment': return t('properties.row.attachment');
+    case 'width_factor': return t('properties.row.width_factor');
+    case 'line_spacing': return t('properties.row.line_spacing');
+    case 'wrap_width': return t('properties.row.wrap_width');
     case 'shape': return t('properties.row.shape');
     case 'size': return t('properties.row.size');
     case 'opaque_type': return t('properties.row.opaque_type');

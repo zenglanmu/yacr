@@ -65,12 +65,12 @@ pub enum CadSettingKey {
     /// Whether a committed two-finger gesture may switch pan/zoom mid-gesture
     /// (`interaction.pinchSwitchChannel`, default `false`).
     PinchSwitchChannel,
-    /// AutoCAD `DYNMODE` (`interaction.dynMode`): `0` off, `1` pointer
-    /// coordinates, `2` dynamic prompt, `3` both. Default `3`.
+    /// AutoCAD `DYNMODE` (`interaction.dynMode`): `0` off, `1` pointer input,
+    /// `2` dimensional input, `3` both. Default `3`.
     DynMode,
     /// AutoCAD `DYNPROMPT` (`interaction.dynamicPrompt`): whether the near-cursor
-    /// prompt is shown. Default `true`; independent of [`Self::DynMode`]'s
-    /// coordinate half.
+    /// prompt is shown while dynamic input is on. Default `true`; independent of
+    /// [`Self::DynMode`]'s pointer and dimensional halves.
     DynamicPrompt,
     BackgroundModel,
     BackgroundPaper,

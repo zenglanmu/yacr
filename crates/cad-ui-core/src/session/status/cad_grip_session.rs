@@ -45,6 +45,10 @@ pub struct CadGripSession {
     pub copy: bool,
     /// The picked base point, or `null` while the base point is the hot handle.
     pub base: Option<[f64; 3]>,
+    /// Whether the `Base point` option is waiting for a point pick (the next
+    /// primary click in the drawing supplies it). Pure session state: no command
+    /// and no transaction.
+    pub base_picking: bool,
     /// How many handles are hot (one while a single click is the only way in).
     pub hot_count: u32,
 }

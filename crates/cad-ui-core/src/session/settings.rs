@@ -77,12 +77,16 @@ pub struct CadSettings {
     /// (`interaction.pinchSwitchChannel`, default `false`).
     pub pinch_switch_channel: bool,
     /// AutoCAD `DYNMODE` (`interaction.dynMode`, default `3`): `0` off, `1`
-    /// pointer coordinates, `2` dynamic prompt, `3` both. The React shell reads
-    /// it from `cad_status.dynMode` and writes the `dynMode` setting.
+    /// pointer input (coordinate tooltips), `2` dimensional input (distance/angle
+    /// tooltips), `3` both. This closed set is `0..=3`; the official negative
+    /// "off but remembered" value is not represented by this build's wire.
+    /// Dynamic prompts are a separate `DYNPROMPT` switch, not mode `2`. The React
+    /// shell reads it from `cad_status.dynMode` and writes the `dynMode` setting.
     pub dyn_mode: u8,
     /// AutoCAD `DYNPROMPT` (`interaction.dynamicPrompt`, default `true`):
-    /// whether the near-cursor prompt is shown. Independent of
-    /// [`Self::dyn_mode`]'s coordinate half.
+    /// whether the near-cursor prompt is shown while dynamic input is on
+    /// (`DYNMODE` 1, 2 or 3). Independent of [`Self::dyn_mode`]'s pointer and
+    /// dimensional halves.
     pub dynamic_prompt: bool,
     /// Model-space canvas background, canonical lower-case `#rrggbb`.
     pub background_model: String,

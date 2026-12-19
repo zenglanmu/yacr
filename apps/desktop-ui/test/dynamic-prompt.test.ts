@@ -1,5 +1,5 @@
-// The dynamic-input switches: `DYNPROMPT` (prompt only) and `DYNMODE` (the
-// AutoCAD 0..3 pointer/dimensional mode).
+// The dynamic-input switches: `DYNPROMPT` (prompt text) and `DYNMODE` (0 off,
+// 1 pointer input, 2 dimensional input, 3 both).
 //
 // Both are persisted options: the host owns the value, `cad_set_setting` writes
 // `preference.json`, and every status poll reports the effective result. This
@@ -100,6 +100,15 @@ test('the catalog names both switches once, with real copy', () => {
       assert.ok(locale[key].trim().length > 0, key);
     }
   }
+  // Mode 2 is dimensional input, not the dynamic prompt; DYNPROMPT is separate.
+  assert.ok(/标注输入|尺寸输入/.test(zh['draw.kind.dynmode.hint']));
+  assert.ok(/dimensional input/.test(en['draw.kind.dynmode.hint']));
+  assert.ok(/标注输入|尺寸输入/.test(zh['command.dynmode.needs_value']));
+  assert.ok(/dimensional input/.test(en['command.dynmode.needs_value']));
+  assert.ok(zh['draw.kind.dynmode.hint'].includes('DYNPROMPT'));
+  assert.ok(en['draw.kind.dynmode.hint'].includes('DYNPROMPT'));
+  assert.ok(!/只显示提示/.test(zh['command.dynmode.needs_value']));
+  assert.ok(!/prompt only/.test(en['command.dynmode.needs_value']));
 });
 
 test('the status resolver maps DYNMODE and DYNPROMPT to the two halves', () => {
@@ -110,15 +119,15 @@ test('the status resolver maps DYNMODE and DYNPROMPT to the two halves', () => {
   assert.equal(statusDynamicPrompt(null), true);
   assert.equal(statusDynamicPrompt({ dynamicPrompt: false }), false);
 
-  assert.deepEqual(dynamicInputVisibility(null), { prompt: true, coordinates: true });
-  assert.deepEqual(dynamicInputVisibility({ dynMode: 0 }), { prompt: false, coordinates: false });
-  assert.deepEqual(dynamicInputVisibility({ dynMode: 1 }), { prompt: false, coordinates: true });
-  assert.deepEqual(dynamicInputVisibility({ dynMode: 2 }), { prompt: true, coordinates: false });
-  assert.deepEqual(dynamicInputVisibility({ dynMode: 3 }), { prompt: true, coordinates: true });
+  assert.deepEqual(dynamicInputVisibility(null), { prompt: true, coordinates: true, dimensional: true });
+  assert.deepEqual(dynamicInputVisibility({ dynMode: 0 }), { prompt: false, coordinates: false, dimensional: false });
+  assert.deepEqual(dynamicInputVisibility({ dynMode: 1 }), { prompt: true, coordinates: true, dimensional: false });
+  assert.deepEqual(dynamicInputVisibility({ dynMode: 2 }), { prompt: true, coordinates: false, dimensional: true });
+  assert.deepEqual(dynamicInputVisibility({ dynMode: 3 }), { prompt: true, coordinates: true, dimensional: true });
   assert.deepEqual(
     dynamicInputVisibility({ dynMode: 3, dynamicPrompt: false }),
-    { prompt: false, coordinates: true },
-    'DYNPROMPT hides the prompt half only',
+    { prompt: false, coordinates: true, dimensional: true },
+    'DYNPROMPT hides the prompt text only, never the fields/coordinate',
   );
 });
 

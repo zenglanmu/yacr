@@ -9,17 +9,25 @@
 // What is accepted:
 //
 //   * an **absent** block (an older host, or a session with no drawing capture);
-//   * a present block whose `fields` is a list of the three stable kinds, whose
-//     `base` is `null` or a finite `[x, y, z]`, whose `delta` is `null` or a
-//     finite positive distance with an angle in `[0, 360)`, and whose `pickOnly`
-//     is a real boolean.
+//   * a present block whose `fields` is one of the host's declared field sets (in
+//     cycle order): `[]`, `['x', 'y']`, `['distance']`, or
+//     `['distance', 'angle']`; whose `base` is `null` or a finite `[x, y, z]`,
+//     whose `delta` is `null` or a finite positive distance with an angle in
+//     `[0, 360)`, and whose `pickOnly` is a real boolean.
 //
 // An empty `fields` list with `pickOnly: false` is valid and meaningful: it is a
 // step whose entry is not a value field (a ready capture), and the field machine
-// then owns nothing.
+// then owns nothing. An `angle` field is only valid as the second member of the
+// dimensional pair: a lone `['angle']` would promise a direction with no
+// distance, so it is rejected rather than coerced.
 
-/** The three stable `cad_status.dynamicInput.fields[]` spellings. */
-const DYN_FIELD_KINDS: readonly string[] = Object.freeze(['x', 'y', 'distance']);
+/** The field sets the host may project, in cycle order (empty is fieldless). */
+const DYN_FIELD_SETS: readonly (readonly string[])[] = Object.freeze([
+  [],
+  ['x', 'y'],
+  ['distance'],
+  ['distance', 'angle'],
+]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -43,12 +51,11 @@ export function parseDynamicInputBlock(status: Record<string, unknown>): void {
   if (!isRecord(block)) throw Error('CAD_STATUS_INVALID');
   const fields = block.fields;
   if (!Array.isArray(fields)
-    || fields.length > DYN_FIELD_KINDS.length
-    || !fields.every(kind => typeof kind === 'string' && DYN_FIELD_KINDS.includes(kind))) {
+    || !DYN_FIELD_SETS.some(
+      set => set.length === fields.length && set.every((kind, at) => kind === fields[at]),
+    )) {
     throw Error('CAD_STATUS_INVALID');
   }
-  // No kind repeats: the host projects a cycle order, not a multiset.
-  if (new Set(fields).size !== fields.length) throw Error('CAD_STATUS_INVALID');
   if (block.base !== null && !isFiniteTuple(block.base, 3)) throw Error('CAD_STATUS_INVALID');
   if (block.pickOnly !== true && block.pickOnly !== false) throw Error('CAD_STATUS_INVALID');
   if (block.delta === null) return;

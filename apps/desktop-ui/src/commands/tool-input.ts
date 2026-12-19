@@ -67,7 +67,12 @@ function directDistancePrompt(status: Partial<CadStatus> | null | undefined): bo
   const block = status?.dynamicInput;
   if (block == null || block.pickOnly === true) return false;
   if (block.base == null) return false;
-  return block.fields.includes('x');
+  // Pointer input projects `[x, y]`; dimensional input projects
+  // `[distance, angle]` for the same free point. Both accept a bare direct
+  // distance, so the gate must not reject the dimensional pair. The distance-only
+  // CIRCLE radius prompt is handled on its own lane before this check.
+  if (block.fields.includes('x')) return true;
+  return block.fields.includes('distance') && block.fields.includes('angle');
 }
 
 /**

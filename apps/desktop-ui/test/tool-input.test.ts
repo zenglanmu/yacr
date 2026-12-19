@@ -142,3 +142,32 @@ test('a bare number is a direct distance only where the host projects one', () =
   // CIRCLE's radius keeps its own lane ahead of the direct distance.
   assert.deepEqual(toolInputFor(circle(1), '2.5'), { kind: 'value', number: 2.5 });
 });
+
+test('the dimensional [distance, angle] pair is not rejected by the direct-distance gate', () => {
+  const dimensional = {
+    tool: { key: 'draw.line', points: 1 },
+    dynamicInput: { fields: ['distance', 'angle'], base: [0, 0, 0], delta: null, pickOnly: false },
+  };
+  // A bare length is still the direct distance on the value lane.
+  assert.deepEqual(toolInputFor(dimensional, '25'), { kind: 'value', number: 25 });
+  assert.deepEqual(toolInputFor(dimensional, ' 2.5 '), { kind: 'value', number: 2.5 });
+  // The dimensional pair's typed form is the polar relative-point lane.
+  const polar = toolInputFor(dimensional, '5<45');
+  assert.equal(polar?.kind, 'point');
+  assert.equal(polar?.relative, true);
+  assert.ok(Math.abs((polar as { x: number }).x - 5 * Math.cos(Math.PI / 4)) < 1e-12);
+  assert.ok(Math.abs((polar as { y: number }).y - 5 * Math.sin(Math.PI / 4)) < 1e-12);
+  // No base / a pick / the radius-only prompt still decline a late bare length.
+  assert.equal(toolInputFor({
+    ...dimensional,
+    dynamicInput: { ...dimensional.dynamicInput, base: null },
+  }, '25'), null);
+  assert.equal(toolInputFor({
+    ...dimensional,
+    dynamicInput: { ...dimensional.dynamicInput, pickOnly: true },
+  }, '25'), null);
+  assert.equal(toolInputFor({
+    tool: { key: 'draw.line', points: 1 },
+    dynamicInput: { fields: ['distance'], base: null, delta: null, pickOnly: false },
+  }, '25'), null);
+});

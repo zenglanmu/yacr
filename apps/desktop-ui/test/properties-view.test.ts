@@ -219,6 +219,79 @@ test('a row view copies delivered options instead of aliasing the wire array', (
 
 // --- mixed -------------------------------------------------------------
 
+test('text formatting rows render the host-formatted values as plain read-only values', () => {
+  const textRows = [
+    row({ key: 'text', value: 'NOTE', group: 'text', kind: 'text', editable: false, options: [] }),
+    row({ key: 'rotation', value: '45.000000', group: 'text', kind: 'number', editable: false, options: [] }),
+    row({ key: 'attachment', value: 'center/middle', group: 'text', kind: 'text', editable: false, options: [] }),
+    row({ key: 'width_factor', value: '0.750000', group: 'text', kind: 'number', editable: false, options: [] }),
+    row({ key: 'line_spacing', value: '1.500000 exactly', group: 'text', kind: 'text', editable: false, options: [] }),
+    row({ key: 'wrap_width', value: '12.500000', group: 'text', kind: 'text', editable: false, options: [] }),
+  ];
+  const view = propertiesView(selection(textRows), t);
+  const section = view.sections.find(entry => entry.group === 'text');
+  assert.ok(section, 'the text rows land in the Text section');
+  assert.deepEqual(
+    section.rows.map(item => item.key),
+    ['text', 'rotation', 'attachment', 'width_factor', 'line_spacing', 'wrap_width'],
+  );
+  for (const item of section.rows) {
+    assert.equal(item.editor, 'value', `${item.key} stays a read-only value`);
+    assert.equal(item.editable, false);
+  }
+  const byKey = Object.fromEntries(section.rows.map(item => [item.key, item]));
+  assert.equal(byKey.rotation.label, zh['properties.row.rotation']);
+  assert.equal(byKey.rotation.value, '45.000000');
+  assert.equal(byKey.attachment.label, zh['properties.row.attachment']);
+  assert.equal(byKey.attachment.value, 'center/middle');
+  assert.equal(byKey.width_factor.label, zh['properties.row.width_factor']);
+  assert.equal(byKey.width_factor.value, '0.750000');
+  assert.equal(byKey.line_spacing.label, zh['properties.row.line_spacing']);
+  assert.equal(byKey.line_spacing.value, '1.500000 exactly');
+  assert.equal(byKey.wrap_width.label, zh['properties.row.wrap_width']);
+  assert.equal(byKey.wrap_width.value, '12.500000');
+  // The English view uses the same room labels, never the raw machine keys.
+  const english = propertiesView(selection(textRows), tEn);
+  const englishSection = english.sections.find(entry => entry.group === 'text');
+  assert.ok(englishSection);
+  const englishByKey = Object.fromEntries(englishSection.rows.map(item => [item.key, item]));
+  assert.equal(englishByKey.rotation.label, en['properties.row.rotation']);
+  assert.equal(englishByKey.attachment.label, en['properties.row.attachment']);
+  assert.equal(englishByKey.width_factor.label, en['properties.row.width_factor']);
+  assert.equal(englishByKey.line_spacing.label, en['properties.row.line_spacing']);
+  assert.equal(englishByKey.wrap_width.label, en['properties.row.wrap_width']);
+});
+
+test('a multi-text selection renders a mixed formatting row through the placeholder', () => {
+  // Two texts share attachment/wrap width; rotation differs and arrives mixed.
+  const rows = [
+    row({ key: 'text', value: null, group: 'text', kind: 'text', editable: false, mixed: true }),
+    row({ key: 'attachment', value: 'center/middle', group: 'text', kind: 'text', editable: false, options: [] }),
+    row({ key: 'rotation', value: null, group: 'text', kind: 'number', editable: false, mixed: true }),
+    row({ key: 'wrap_width', value: '12.500000', group: 'text', kind: 'text', editable: false, options: [] }),
+  ];
+  const view = propertiesView(selection(rows, { count: 2, mixedKeys: ['text', 'rotation'] }), t);
+  assert.equal(view.kind, 'multi');
+  const section = view.sections.find(entry => entry.group === 'text');
+  assert.ok(section);
+  const byKey = Object.fromEntries(section.rows.map(item => [item.key, item]));
+  assert.equal(byKey.rotation.mixed, true);
+  assert.equal(byKey.rotation.editor, 'value');
+  assert.equal(
+    byKey.rotation.value,
+    zh['properties.mixed'].replace('{keys}', zh['properties.row.rotation']),
+  );
+  // Shared values still show their one real value.
+  assert.equal(byKey.attachment.mixed, false);
+  assert.equal(byKey.attachment.value, 'center/middle');
+  assert.equal(byKey.wrap_width.value, '12.500000');
+  // Multi-selection mixed help carries the real count.
+  const expectedHelp = zh['properties.edit.mixed_help'].replace('{count}', '2');
+  assert.equal(view.mixedHelp, expectedHelp);
+  assert.equal(byKey.rotation.mixedHelp, expectedHelp);
+  assert.equal(byKey.attachment.mixedHelp, null);
+});
+
 test('a mixed row displays the catalog placeholder naming its own property', () => {
   const view = propertyRowView(row({ key: 'layer', mixed: true, value: null, editable: false }), t);
   assert.equal(view.mixed, true);

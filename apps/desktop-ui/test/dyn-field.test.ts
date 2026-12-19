@@ -9,6 +9,7 @@ import {
   dynFieldOwnsKey,
   dynFieldReset,
   dynFieldState,
+  dynFieldSubmitText,
   isDynFieldValue,
 } from '../src/cad/dyn-field.ts';
 import type { DynFieldState } from '../src/cad/dyn-field.ts';
@@ -85,6 +86,67 @@ test('the angle bracket switches the pair to the polar form and focuses the angl
   const ready = dynFieldKeyDown(polar(), '<').state;
   assert.equal(ready.polar, true);
   assert.equal(ready.focus, 1);
+});
+
+test('host dimensional [distance, angle] opens polar in distance then angle order', () => {
+  const state = polar();
+  assert.equal(state.polar, true, 'the host pair is already the polar form');
+  assert.deepEqual(state.fields.map(field => field.kind), ['distance', 'angle']);
+  assert.equal(state.focus, 0, 'the focus opens on the distance');
+  assert.equal(dynFieldDraft(state), '<');
+
+  let next = type(state, '5');
+  assert.equal(dynFieldDraft(next), '5<');
+  assert.equal(dynFieldComplete(next), false, 'the angle has no source yet');
+  // Enter with no angle neither submits nor invents a 0 degree angle.
+  const early = dynFieldKeyDown(next, 'Enter');
+  assert.equal(early.effect, 'none');
+  assert.equal(dynFieldSubmitText(early.state), '5<');
+  assert.notEqual(dynFieldSubmitText(early.state), '5<0');
+
+  // `,` stays Cartesian-only: it never turns the pair into `5,45`.
+  const comma = dynFieldKeyDown(next, ',');
+  assert.equal(comma.state, next);
+  assert.equal(dynFieldDraft(comma.state), '5<');
+  assert.ok(!dynFieldSubmitText(comma.state).includes(','));
+
+  // Tab locks the distance and moves the focus to the angle.
+  const locked = dynFieldKeyDown(next, 'Tab');
+  assert.equal(locked.state.fields[0].locked, 5);
+  assert.equal(locked.state.focus, 1);
+  const withAngle = type(locked.state, '45');
+  assert.equal(dynFieldDraft(withAngle), '5<45');
+  assert.equal(dynFieldComplete(withAngle), true);
+  // The submit text is the polar `distance<angle` form — never the Cartesian
+  // coordinate `5,45` that the typed lexer would read as an absolute point.
+  assert.equal(dynFieldSubmitText(withAngle), '5<45');
+  assert.notEqual(dynFieldSubmitText(withAngle), '5,45');
+  const submit = dynFieldKeyDown(withAngle, 'Enter');
+  assert.equal(submit.effect, 'submit');
+  assert.equal(submit.state.fields[0].text, '', 'a submitted entry starts empty');
+  // The form survives the reset, so the next entry is still polar.
+  assert.equal(submit.state.polar, true);
+  assert.equal(dynFieldDraft(submit.state), '<');
+});
+
+test('draft and submit text never spell a distance/angle pair as 5,45', () => {
+  let state = type(polar(), '5');
+  state = dynFieldKeyDown(state, 'Tab').state;
+  state = type(state, '45');
+  assert.equal(dynFieldDraft(state), '5<45');
+  assert.equal(dynFieldSubmitText(state), '5<45');
+  assert.ok(!dynFieldDraft(state).includes(','));
+  assert.ok(!dynFieldSubmitText(state).includes(','));
+  // Even a state built with the polar flag missing still submits as polar,
+  // never as a comma-separated coordinate.
+  const unmarked = { ...state, polar: false };
+  assert.equal(dynFieldDraft(unmarked), '5<45');
+  assert.equal(dynFieldSubmitText(unmarked), '5<45');
+  // Pressing `<` on the dimensional pair just moves the focus to the angle and
+  // keeps the polar form (the distance draft is not lost or comma-joined).
+  const switched = dynFieldKeyDown(polar(), '<').state;
+  assert.equal(switched.focus, 1);
+  assert.equal(dynFieldDraft(switched), '<');
 });
 
 test('the #/@/* prefixes are held apart from the field text and only seed an empty entry', () => {
@@ -184,9 +246,20 @@ test('ownership: pointer half, live field, no IME and no chord', () => {
     assert.equal(own({ key, draftEmpty: true }), false, `${key} on an empty entry`);
     assert.equal(own({ key, draftEmpty: false }), true, `${key} on a typed entry`);
   }
-  // The pointer half: mode 0/2 (and a negative stored value resolved to 0) never own.
+  // Pointer fields belong to the pointer-input half (`DYNMODE` bit 1): modes 1/3.
   for (const dynMode of [0, 2]) assert.equal(own({ dynMode }), false, `DYNMODE ${dynMode}`);
   for (const dynMode of [1, 3]) assert.equal(own({ dynMode }), true, `DYNMODE ${dynMode}`);
+  // Dimensional fields belong to the dimensional-input half (`DYNMODE` bit 2):
+  // modes 2/3; mode 1 is pointer input only and never owns them.
+  const ownDim = (over: Record<string, unknown> = {}) => dynFieldOwnsKey({
+    key: '4', dynMode: 3, fields: ['distance', 'angle'], pickOnly: false, draftEmpty: true,
+    composing: false, keyCode: 52, ctrlKey: false, metaKey: false, altKey: false, ...over,
+  });
+  for (const dynMode of [0, 1]) assert.equal(ownDim({ dynMode }), false, `DYNMODE ${dynMode}`);
+  for (const dynMode of [2, 3]) assert.equal(ownDim({ dynMode }), true, `DYNMODE ${dynMode}`);
+  for (const key of ['5', '<', ',', 'Tab', 'Enter']) {
+    assert.equal(ownDim({ key, draftEmpty: false }), true, key);
+  }
   // A pick step and a step with no field own nothing at all.
   assert.equal(own({ pickOnly: true }), false);
   assert.equal(own({ fields: [] }), false);

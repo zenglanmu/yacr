@@ -9,6 +9,7 @@ use cad_domain::{
 mod selection_tests_entity;
 mod selection_tests_enum_options_come_from_the_real_tables_sorted;
 mod selection_tests_text_multiline_is_a_capability_of_the_single_tex;
+mod text_property_rows;
 pub(crate) use selection_tests_entity::{
     circle_and_insert_report_geometry_specific_rows, database, empty_selection_is_explicitly_empty,
     entity, multi_select_lists_common_keys_with_mixed_markers,

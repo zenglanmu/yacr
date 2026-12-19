@@ -109,26 +109,34 @@ impl HostCore {
             // emits `SelectAt` for the primary button alone, and a middle-button
             // press on a grip must stay a pan.
             if button == Some(PointerButton::Primary) {
-                // A press that does **not** land on a handle ends a hot grip
-                // session: a new gesture elsewhere means the user moved on, so the
-                // mode state (and the base point it was measuring from) is dropped
-                // rather than surviving into a selection that no longer contains
-                // the hot handle. Nothing was written, so this is a pure drop.
-                if !self.arm_grip_at(point) {
-                    self.dismiss_grip_session();
-                }
-                // The FREEHAND tool's stroke claims the contact here, before any
-                // box/pan decision: the press starts the trace and the release
-                // hands it to the capture.
-                if self.freehand_waiting() {
-                    *self.navigation.freehand_gesture.borrow_mut() = Some(LassoGesture::new(point));
-                }
-                // A STRETCH crossing-window capture in lasso mode is waiting for
-                // its ring: the press starts the freehand trace (the release hands
-                // it over), so no box selection and no pan competes for it. This is
-                // the same single arbitration point the grip/box decision uses.
-                if self.stretch_lasso_waiting() {
-                    *self.navigation.lasso_gesture.borrow_mut() = Some(LassoGesture::new(point));
+                // A pending `Base point` pick owns this click: it must not arm a
+                // drag, start a freehand/lasso stroke, or dismiss the hot session
+                // as a press elsewhere normally would. The release commits the
+                // picked point (`pointer_up`).
+                if !self.grip_base_pick_pending() {
+                    // A press that does **not** land on a handle ends a hot grip
+                    // session: a new gesture elsewhere means the user moved on, so the
+                    // mode state (and the base point it was measuring from) is dropped
+                    // rather than surviving into a selection that no longer contains
+                    // the hot handle. Nothing was written, so this is a pure drop.
+                    if !self.arm_grip_at(point) {
+                        self.dismiss_grip_session();
+                    }
+                    // The FREEHAND tool's stroke claims the contact here, before any
+                    // box/pan decision: the press starts the trace and the release
+                    // hands it to the capture.
+                    if self.freehand_waiting() {
+                        *self.navigation.freehand_gesture.borrow_mut() =
+                            Some(LassoGesture::new(point));
+                    }
+                    // A STRETCH crossing-window capture in lasso mode is waiting for
+                    // its ring: the press starts the freehand trace (the release hands
+                    // it over), so no box selection and no pan competes for it. This is
+                    // the same single arbitration point the grip/box decision uses.
+                    if self.stretch_lasso_waiting() {
+                        *self.navigation.lasso_gesture.borrow_mut() =
+                            Some(LassoGesture::new(point));
+                    }
                 }
             }
         } else {
@@ -166,6 +174,11 @@ impl HostCore {
         // move and the release would commit a stale target. No pan is emitted and
         // no box gesture starts while it is armed.
         if self.track_grip_drag(point) {
+            return Ok(());
+        }
+        // A pending base-point pick consumes the pointer movement: no box, pan or
+        // capture may start from the click that will become the base point.
+        if self.grip_base_pick_pending() {
             return Ok(());
         }
         let contacts = self.navigation.active.borrow().len();
@@ -310,6 +323,7 @@ impl HostCore {
         // tracked before the threshold gate, so a few sub-threshold pixels would
         // otherwise look like an edit).
         let press_anchor = self.navigation.anchor.get();
+        let pressed_button = self.navigation.button.get();
         let was_navigating = self.navigation.navigating.replace(false);
         self.navigation.dragged.set(false);
         self.navigation.anchor.set(None);
@@ -332,6 +346,15 @@ impl HostCore {
         // It is not a click, so nothing selects and no box is finished.
         if let Some(lasso) = lasso_gesture {
             return self.finish_lasso_gesture(lasso);
+        }
+        // A primary release while the `Base point` option is waiting for a point
+        // picks it and claims the click (no selection change). The press never
+        // armed a drag, so this runs before the grip-drag branch below.
+        if pressed_button == Some(PointerButton::Primary) && self.grip_base_pick_pending() {
+            let picked = self.commit_grip_base_pick(point);
+            self.navigation.suppress_click.set(true);
+            picked?;
+            return Ok(());
         }
         // A release that ends an armed grip gesture either **makes the handle
         // hot** (a sub-threshold click writes nothing) or commits the drag in the
@@ -375,6 +398,9 @@ impl HostCore {
         // An armed grip drag is dropped, not committed: nothing was written
         // before the release, so this is a pure state drop.
         self.cancel_grip_drag();
+        // A pointer cancel/blur interrupts a pending base-point pick; the hot
+        // session and any picked base survive.
+        self.cancel_grip_base_pick();
         // The pointer is gone (a cancel/blur carries no position): drop the
         // cursor overlay too rather than leaving the crosshair at a stale spot.
         self.cursor_logical.set(None);

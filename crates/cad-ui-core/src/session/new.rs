@@ -249,6 +249,12 @@ impl CadSession {
         // The host appends the `Result`/`Error` entry from the actual outcome;
         // this records only the selector name (never any typed text).
         self.core.record_command(name);
+        // Grip-session options: pure state on the host's live session (no
+        // CommandId, no transaction). Handled before the CommandId lookup, like
+        // the measurement/zoom-step selectors below.
+        if name == GRIP_COPY_SELECTOR || name == GRIP_BASE_SELECTOR {
+            return self.grip_option_command(name);
+        }
         // Interaction-only selectors carry no `CommandId`: dispatch them through
         // the same typed funnel the other tools use, before the `CommandId` path.
         if let Some(kind) = measurement_selector_kind(name) {
@@ -283,6 +289,28 @@ impl CadSession {
                 }
             }
             None => self.dispatch_command(id),
+        }
+    }
+
+    /// Apply one grip-session option selector (`GRIPCOPY` / `GRIPBASE`).
+    fn grip_option_command(&self, selector: &str) -> Result<(), String> {
+        let result = if selector == GRIP_COPY_SELECTOR {
+            self.core.toggle_grip_copy().map(|_| ())
+        } else if selector == GRIP_BASE_SELECTOR {
+            self.core.grip_base_point_option()
+        } else {
+            return Err(unsupported_command_reason(selector));
+        };
+        match result {
+            Ok(()) => {
+                *self.error.borrow_mut() = None;
+                Ok(())
+            }
+            Err(error) => {
+                let text = cad_error_text(&error);
+                *self.error.borrow_mut() = Some(text.clone());
+                Err(text)
+            }
         }
     }
 

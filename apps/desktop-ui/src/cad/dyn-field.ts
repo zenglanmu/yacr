@@ -5,15 +5,17 @@
 // into the command line. This module is that machine as pure data plus one
 // reducer, so it is testable without a renderer and without a host:
 //
-//   * **focus** — exactly one field is focused; it starts at the second field
-//     (the documented "focus is set to the X value" default) so a typed number
-//     seeds the first coordinate and the caret is already where the second value
-//     goes.
+//   * **focus** — exactly one field is focused; it starts at the first field
+//     (X for pointer input, distance for dimensional input), so a typed number
+//     seeds that field directly.
 //   * **lock** — `Tab` commits the focused field: the parsed value is stored as a
 //     lock and the focus moves on. Only `Tab` locks; `,` never does (the official
 //     behavior is "type a value, press Tab, the field displays a lock icon").
-//   * **polar** — `<` switches the pair to `distance<angle` and focuses the angle.
-//     `,` stays Cartesian.
+//   * **polar / dimensional** — `<` switches the pointer `x,y` pair to
+//     `distance<angle` and focuses the angle. A host-projected dimensional
+//     `[distance, angle]` field set starts in that polar form (focus on the
+//     distance), so it is never joined with a comma. `,` stays Cartesian-only: in
+//     the polar/dimensional form it does not append a comma or move the focus.
 //   * **prefix** — `#` (absolute), `@` (relative) and `*` (WCS absolute) are only
 //     accepted at the first character position; they are kept out of the field
 //     text and reported separately, exactly as the typed grammar treats them.
@@ -38,8 +40,8 @@ export const DYN_DECIMAL_SOURCE = String.raw`[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE]
 
 const DYN_DECIMAL = new RegExp(`^${DYN_DECIMAL_SOURCE}$`);
 
-/** One editable field kind. `angle` only appears after `<` (the polar form). */
-export type DynFieldKind = CadDynFieldKind | 'angle';
+/** One editable field kind. `angle` appears after `<` or in the host's dimensional pair. */
+export type DynFieldKind = CadDynFieldKind;
 
 /** The `#`/`@`/`*` entry prefix, or `null` for "whatever the coordinate default is". */
 export type DynFieldPrefix = '#' | '@' | '*';
@@ -88,8 +90,14 @@ export function isDynEntryChar(key: string): boolean {
 /** The kind sequence for one projected field set (the host's cycle order). */
 function kindsOf(fields: readonly CadDynFieldKind[]): CadDynFieldKind[] {
   return fields.filter(
-    (kind): kind is CadDynFieldKind => kind === 'x' || kind === 'y' || kind === 'distance',
+    (kind): kind is CadDynFieldKind =>
+      kind === 'x' || kind === 'y' || kind === 'distance' || kind === 'angle',
   );
+}
+
+/** Whether the field kinds are the host's dimensional `distance`, `angle` pair. */
+function isDistanceAngle(fields: readonly DynField[]): boolean {
+  return fields.length === 2 && fields[0].kind === 'distance' && fields[1].kind === 'angle';
 }
 
 /**
@@ -101,14 +109,17 @@ function kindsOf(fields: readonly CadDynFieldKind[]): CadDynFieldKind[] {
 export function dynFieldState(fields: readonly CadDynFieldKind[]): DynFieldState | null {
   const kinds = kindsOf(fields);
   if (kinds.length === 0) return null;
+  // The host's dimensional pair is already the polar `distance<angle` form: the
+  // machine opens focused on the distance and never joins the two with a comma.
+  const polar = kinds.length === 2 && kinds[0] === 'distance' && kinds[1] === 'angle';
   return Object.freeze({
     fields: Object.freeze(
       kinds.map(kind => Object.freeze({ kind, text: '', locked: null, invalid: false })),
     ),
-    // The documented default: the tooltip the focus opens on is the X field (the
-    // prompt box is the first tooltip, X the second).
+    // The documented default: the tooltip the focus opens on is the first field
+    // (X for pointer input, distance for dimensional input).
     focus: 0,
-    polar: false,
+    polar,
     prefix: null,
   });
 }
@@ -127,7 +138,7 @@ export function dynFieldFocused(state: DynFieldState): DynField | null {
  */
 export function dynFieldDraft(state: DynFieldState): string {
   const prefix = state.prefix ?? '';
-  if (state.polar && state.fields.length >= 2) {
+  if ((state.polar || isDistanceAngle(state.fields)) && state.fields.length >= 2) {
     const [distance, angle] = state.fields;
     // The polar separator stays in the draft even while the angle is empty: the
     // mirror must show the form the entry is in, and `dynFieldComplete` — not the
@@ -135,6 +146,23 @@ export function dynFieldDraft(state: DynFieldState): string {
     return `${prefix}${distance.text}<${angle.text}`;
   }
   return `${prefix}${state.fields.map(field => field.text).join(',').replace(/,+$/, '')}`;
+}
+
+/**
+ * The text one complete entry submits to the tool-input lane.
+ *
+ * A polar or host-dimensional `distance`/`angle` entry **always** submits as
+ * `distance<angle`; it is never joined with a comma, because `5,45` is a
+ * Cartesian coordinate to the typed lexer and would name a different point.
+ * Every other form submits exactly as its draft (`x,y` or a bare distance).
+ */
+export function dynFieldSubmitText(state: DynFieldState): string {
+  if ((state.polar || isDistanceAngle(state.fields)) && state.fields.length === 2) {
+    const [distance, angle] = state.fields;
+    const prefix = state.prefix === '@' ? '@' : '';
+    return `${prefix}${distance.text}<${angle.text}`;
+  }
+  return dynFieldDraft(state);
 }
 
 /**
@@ -191,6 +219,15 @@ export function dynFieldKeyDown(state: DynFieldState, key: string): DynFieldStep
     };
   }
   if (key === '#' || key === '@' || key === '*') {
+    // The polar/dimensional form only carries the explicit relative `@` prefix:
+    // absolute polar is not a form the host accepts, so `#`/`*` are dropped here
+    // rather than kept as a false claim.
+    if (state.polar || isDistanceAngle(state.fields)) {
+      if (key === '@' && dynFieldEmpty(state)) {
+        return { state: { ...state, polar: true, prefix: '@' }, effect: 'none' };
+      }
+      return { state, effect: 'none' };
+    }
     // Only the first character position is a prefix; a prefix typed later is an
     // entry error, never a silently dropped key.
     if (!dynFieldEmpty(state)) {
@@ -200,8 +237,9 @@ export function dynFieldKeyDown(state: DynFieldState, key: string): DynFieldStep
   }
   switch (key) {
     case ',':
-      // Cartesian only: in the polar form the pair is `distance<angle`.
-      if (state.polar) return { state, effect: 'none' };
+      // Cartesian only: in the polar/dimensional form the pair is
+      // `distance<angle`; a comma never appends a Cartesian separator.
+      if (state.polar || isDistanceAngle(state.fields)) return { state, effect: 'none' };
       return { state: withFocus(state, focus + 1), effect: 'none' };
     case 'Tab': {
       // Tab commits the focused value (the lock) and moves on; an empty or
@@ -215,7 +253,9 @@ export function dynFieldKeyDown(state: DynFieldState, key: string): DynFieldStep
       return { state: withFocus(next, focus + 1), effect: 'none' };
     }
     case '<': {
-      if (state.polar) return { state: withFocus(state, 1), effect: 'none' };
+      if (state.polar || isDistanceAngle(state.fields)) {
+        return { state: withFocus({ ...state, polar: true }, 1), effect: 'none' };
+      }
       // The first Cartesian value becomes the distance; the angle starts empty and
       // takes the focus. An absolute polar pair is not a form this build accepts,
       // so `#`/`*` are dropped rather than kept as a false claim.
@@ -322,9 +362,11 @@ export interface DynFieldOwnsKeyInput {
  *
  * The rules are the boundary, in order:
  *
- * 1. the **pointer-input half** must be on: `DYNMODE` bit `1` (`1` or `3`). Mode
- *    `2` is the prompt half only and mode `0` is off, and a negative stored value
- *    ("off, remembered") resolves to `0` before it reaches here.
+ * 1. the matching **dynamic-input half** must be on: dimensional fields
+ *    (`distance`/`angle`) belong to `DYNMODE` bit `2` (dimensional input), the
+ *    pointer pair (`x`/`y`) belongs to bit `1` (pointer input), mode `3` has both,
+ *    and mode `0` is off. A negative stored value ("off, remembered") resolves
+ *    to `0` before it reaches here. Dynamic prompts are `DYNPROMPT`, not mode `2`.
  * 2. a value field must really be pending: not an entity pick, and the host
  *    projected at least one field. A ready capture (`fields: []`) owns nothing.
  * 3. IME composition (including `keyCode 229`) and any Ctrl/Meta/Alt chord belong
@@ -339,8 +381,13 @@ export interface DynFieldOwnsKeyInput {
  *    names stay on the command line.
  */
 export function dynFieldOwnsKey(input: DynFieldOwnsKeyInput): boolean {
-  if ((input.dynMode & 1) === 0) return false;
   if (input.pickOnly || input.fields.length === 0) return false;
+  const dimensional = input.fields.some(kind => kind === 'distance' || kind === 'angle');
+  if (dimensional) {
+    if ((input.dynMode & 2) === 0) return false;
+  } else if ((input.dynMode & 1) === 0) {
+    return false;
+  }
   if (input.composing || input.keyCode === 229) return false;
   if (input.ctrlKey || input.metaKey || input.altKey) return false;
   const key = input.key;

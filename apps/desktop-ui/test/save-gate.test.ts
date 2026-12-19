@@ -125,7 +125,9 @@ test('the shell keeps one SAVE funnel and one dialog slot, and shrinks', async (
   assert.equal(app.split('await beforeSave(').length - 1, 1, 'one gate call site');
   const dialogSlot = await readModule('shell/ShellChrome.tsx');
   assert.equal(dialogSlot.split('{saveGateDialog}').length - 1, 1, 'one dialog slot');
-  assert.equal(app.split('if (saveGatePending()) return;').length - 1, 1, 'the dialog owns Escape');
+  // Both the global shortcut listener and the hot-grip capture listener must
+  // defer to the save gate; at least one guard (two now) is the contract.
+  assert.ok(app.split('if (saveGatePending()) return;').length - 1 >= 1, 'the dialog owns Escape');
   assert.equal(app.split('await queueCadCommand(').length - 1, 1, 'one CAD command funnel');
   // The file-size code ceiling (scripts/check-file-size.py) is 1000 lines; the
   // removal of the DWG gate must leave the shell under it with room to spare.

@@ -327,6 +327,7 @@ canonical 选择子（`work-only` 表示仅在工作模式可用，Viewer 模式
 | `Ctrl+N` | `NEW`（需 `canNew`，否则不派发） | 加速器表 |
 | `Ctrl+S` / `Ctrl+Shift+S` | `SAVE`（保存为 `.ymodel`；需 `canSave`） | 加速器表 |
 | `Ctrl+P` | `PLOT`（矢量 SVG/PDF；需 `canPlot`） | 加速器表 |
+| `Ctrl+W` | 切换选择循环（`SETVAR SELECTIONCYCLING <next>`，与状态栏芯片同一映射；宿主不报告该块时不拦截） | `use-shell-shortcuts.ts` 直接分支（在 webview 默认守卫之前，`selectionCyclingCommand`） |
 | `Ctrl+0` | 切换 clean screen（隐藏 chrome） | `App.tsx` 直接分支 |
 | `Ctrl+1` | 切换属性面板 | `App.tsx` 直接分支 |
 | `Ctrl+9` | 切换命令行展开 | `App.tsx` 直接分支 |
@@ -335,9 +336,11 @@ canonical 选择子（`work-only` 表示仅在工作模式可用，Viewer 模式
 | `F7` | 切换显示栅格 `GRID`（默认关） | `DRAFTING_ACCELERATORS` |
 | `F8` | 切换正交 `ORTHO` | `DRAFTING_ACCELERATORS` |
 | `F9` | 切换**栅格捕捉** `SNAP`（默认关） | `DRAFTING_ACCELERATORS` |
-| `Enter` | **仅当工具有效且焦点不在输入框**：确认（发 `CONFIRM`）；否则交给输入控件/命令行 | `toolCommandForKey` |
+| `F10` | 切换**极轴追踪**（`SETVAR AUTOSNAP <mask>`，保留其它位；宿主同时清 `ORTHO`） | `use-shell-shortcuts.ts` 分支（`polarCommand` → `polarTrackingCommand`） |
+| `Enter` | 有**热夹点会话**且焦点不在输入框：发 `CONFIRM`（宿主模式循环）；否则**仅当工具有效且焦点不在输入框**：确认（发 `CONFIRM`）；否则交给输入控件/命令行 | `toolCommandForKey` |
+| `Space` | 有**热夹点会话**且焦点不在输入框：发 `CONFIRM`（宿主模式循环，与 `Enter` 同一路径）；否则交给输入控件/工具/域键（命令行本身无特殊行为） | `toolCommandForKey` |
 | 可打印字符 | 绘图区没有文本框/`aria-modal` 焦点且命令行可用时，自动聚焦命令行并输入该字符（AutoCAD 习惯）；多步命令的提示同此，无需先点命令行。命令行在所有应用域都渲染，命令名按域过滤（跨域命令按 `command.domain` 拒绝）；空格不触发自动聚焦（留给工具/域快捷键） | `commandLineTypeAhead` + `use-command-line.ts` |
-| `Esc` | 有活动工具或夹点拖拽时发 `CANCEL`；否则关闭历史/诊断面板、让聚焦输入框失焦（**不清除选择**） | `App.tsx` + `toolCommandForKey` |
+| `Esc` | 有**热夹点会话**时发 `CANCEL`（宿主第一级结束会话；下一次 `Esc` 才走普通取消）；有活动工具、夹点拖拽或插件提示时发 `CANCEL`；否则关闭历史/诊断面板、让聚焦输入框失焦（**不清除选择**） | `App.tsx` + `toolCommandForKey` |
 
 **`concept` 域（SketchUp 参考）的固定键位（2026-11-25）**：只在渲染
 `application_domain = concept` 时生效，表在 `apps/desktop-ui/src/domains/concept/shortcuts.ts`，
@@ -397,7 +400,7 @@ ERASE 等的空选择/多选拒绝都是显式反馈。
 > 逐条审计（词表总量 / 实现·部分·未实现三档 / 缺口规模）见 `docs/autocad-2026-command-coverage.md`；
 > 本节的「未实现」清单与它一致。
 
-- **功能键**：`F1`、`F4`、`F5`、`F6`、`F10`、`F11`、`F12` 未接线。（`F2`/`F3`/`F7`/`F8`/`F9`
+- **功能键**：`F1`、`F4`、`F5`、`F6`、`F11`、`F12` 未接线。（`F2`/`F3`/`F7`/`F8`/`F9`/`F10`
   已接线，见 §3；`F5` 另被 `defaults.ts` 抑制为无动作。）**未接线的键不会“报告”**：当前 React 宿主
   **没有** `shortcut.unsupported` 的消费路径（该键只存在于两个 i18n 目录，无代码引用），所以按下是
   **静默无动作**（少数浏览器默认被 `defaults.ts` 抑制）。这是**已知的诚实缺口**，旧文档的
@@ -412,7 +415,7 @@ ERASE 等的空选择/多选拒绝都是显式反馈。
   - 绘图开关：`Ctrl+B`（捕捉）、`Ctrl+D`（动态 UCS/坐标）、`Ctrl+E`（等轴测平面）、
     `Ctrl+F`（对象捕捉）、`Ctrl+G`（栅格）、`Ctrl+H`（拾取样式）、`Ctrl+I`（坐标）、
     `Ctrl+J`/`Ctrl+M`（重复）、`Ctrl+L`（正交）、`Ctrl+R`（视口）、`Ctrl+T`（数字化仪）、
-    `Ctrl+W`（选择循环）、`Ctrl+U`（极轴）、`Ctrl+Q`（退出）。
+    `Ctrl+U`（极轴）、`Ctrl+Q`（退出）；`Ctrl+W` **已接线到选择循环**（见 §3，`SETVAR SELECTIONCYCLING <next>`）。
   - 对象/超链接：`Ctrl+K`（超链接）未接线；`Ctrl+Shift+V`（**粘贴为块 `PASTEBLOCK`**）**已接线**
     （2026-11-01，v1：把**应用内**剪贴板变成自动命名的 `PasteBlockN` 块 + 一个插入点参照；不是 OS 剪贴板）。
     （`Ctrl+Shift+C`/`Ctrl+Shift+X` 已接线到 `COPYBASE`/`CUTBASE`，见 §3。）
@@ -439,9 +442,10 @@ ERASE 等的空选择/多选拒绝都是显式反馈。
   `DIMRADIUS`/`DIMDIAMETER`/`DIMANGULAR`/`DIMORDINATE`/`DIMCENTER`，以及
   **`DIMBASELINE`/`DIMCONTINUE`**（2026-10-21 **解禁**并落地，P5f：**显式拾取基准线性标注**，命令
   **不持有任何跨命令状态**；N 点 + 回车、**一条事务/一步撤销**；基线按 `DIMDLI` 逐行外推；
-  **仅线性基准、不写 `DIMCONTINUEMODE`、非关联**）；以及 **`HATCH` 创建**（P6b：**先选闭合边界实体** +
-  `SOLID`/用户自定义图案/预定义图案 + 样式参数；**`LINE`/`ARC` 边界边已可按端点缝合**（弧存精确 bulge，
-  容差绝对 `1e-6`））。**预定义图案名已实现（2026-10-27）**：内置表**恰好三项**
+  **仅线性基准、不写 `DIMCONTINUEMODE`、非关联**）；以及 **`HATCH` 创建**（2026-12-19 起裸 `HATCH`
+  进入 **Pick points** 捕获（`DrawToolKind::HatchPick`，内部点 ≥1、Enter 应用、Esc 取消、多种子合并为一个 hatch）；
+  `HATCH PATTERN`/`HATCH PATTERNFILE` 的 typed 形式仍以当前选择为边界；`SOLID`/用户自定义图案/预定义图案 + 样式参数；
+  **`LINE`/`ARC` 边界边已可按端点缝合**（弧存精确 bulge，容差绝对 `1e-6`））。**预定义图案名已实现（2026-10-27）**：内置表**恰好三项**
   `ANSI31`/`ANSI32`/`ANSI37`，状态栏按**名字**选择（分段 chip），线上传的仍是 **1 基索引**
   （1/2/3，经 `cad_set_tool_parameter`）；表值是**我们的转录值**，**非** vendor 核实。
   **渐变创建已实现（2026-10-27）**：填充类型码 **`3`** + 四个参数（`hatchGradientKind`
@@ -454,7 +458,8 @@ ERASE 等的空选择/多选拒绝都是显式反馈。
   **一条事务/一步撤销**，边界实体保留。
   **v1 上限**：**不**使用当前选择、只认 `+Z` 同标高、仅模型空间；`SPLINE`/椭圆弧边、块成员边仍不支持；
   点落在边界上 / 找不到包含边界 / 两个等面积包含边界都是**具名拒绝**。
-  **HATCH 仍未实现**：**自定义（`76=2`）图案名与 `.pat` 加载**、**关联性**（其余拒绝面见
+  **HATCH 仍未实现**：**关联性**、实时预览、`HPGAPTOL`、AutoCAD 式模态图案选择对话框
+  （自定义 `76=2` 图案名与 `.pat` 加载已由 `HATCH PATTERN`/`HATCH PATTERNFILE` 提供，见
   `docs/compatibility.md` 的 HATCH 行）。
 - **`TEXT`/`MTEXT` 创建的两个参数（2026-10-28）**：**`textRotation`**（通道**度**，任意有限、**不 wrap**、
   默认 `0`；TEXT 与 MTEXT 都读，创建时**一次** `.to_radians()` 存弧度）与 **`mtextAttachment`**

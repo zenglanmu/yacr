@@ -17,6 +17,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { dynFieldOwnsKey } from '../src/cad/dyn-field.ts';
 import { commandLineTypeAhead } from '../src/commands/command-line-model.ts';
+import { readModule } from './helpers.ts';
 
 /** The composed ownership decision, in the chrome's order. */
 function owner(
@@ -71,10 +72,23 @@ test('a declined key still reaches the command line or the shell', () => {
   // An empty entry never steals the tool's Enter (confirm) or Escape (cancel).
   assert.equal(owner('Enter', { draftEmpty: true }), 'shell');
   assert.equal(owner('Escape', { draftEmpty: true }), 'shell');
-  // With the pointer half off (`DYNMODE` 0/2) the line behaves exactly as before.
+  // Pointer fields (`x`/`y`) follow the pointer-input half (`DYNMODE` bit 1):
+  // mode 0/2 leaves them with the line, mode 1/3 owns them.
   for (const dynMode of [0, 2]) {
     assert.equal(owner('4', { dynMode }), 'line', `DYNMODE ${dynMode}`);
     assert.equal(owner('Enter', { dynMode, draftEmpty: false }), 'shell', `DYNMODE ${dynMode}`);
+  }
+  // Dimensional fields (`distance`/`angle`) follow the dimensional-input half
+  // (bit 2): mode 2 owns them even though pointer input is off.
+  for (const dynMode of [0, 1]) {
+    assert.equal(owner('4', { dynMode, fields: ['distance', 'angle'] }), 'line',
+      `DYNMODE ${dynMode}`);
+  }
+  for (const dynMode of [2, 3]) {
+    for (const key of ['5', '<', ',', 'Tab', 'Enter']) {
+      assert.equal(owner(key, { dynMode, fields: ['distance', 'angle'], draftEmpty: false }), 'dyn',
+        `DYNMODE ${dynMode} ${key}`);
+    }
   }
   // A pick step and a step with no field own nothing.
   assert.equal(owner('4', { pickOnly: true }), 'line');
@@ -106,4 +120,12 @@ test('IME composition and chords always fall back to the platform and the line',
     commandLineTypeAhead({ key: '4', keyCode: 52, typing: true, modal: false, disabled: false }),
     false,
   );
+});
+
+test('the command line submits the polar submit text, never a comma-joined draft', async () => {
+  const file = await readModule('commands/use-command-line.ts');
+  assert.ok(file.includes('dynFieldSubmitText(entry)'));
+  assert.ok(file.includes('shell.submitCommand(submitText)'));
+  assert.ok(!file.includes('shell.submitCommand(draft)'),
+    'the raw draft must not be the submitted text');
 });

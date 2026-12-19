@@ -85,10 +85,11 @@ impl HostController {
 
     /// Apply a typed numeric value to the active capture and confirm it.
     ///
-    /// Today the only value-carrying capture is CIRCLE's radius. The parameter
-    /// and the confirmation run in one owner-thread step, so a queued value can
-    /// never be applied after the confirm it belongs to. Other kinds are refused
-    /// by name.
+    /// CIRCLE's radius applies the typed scalar to the radius parameter; every
+    /// other free-point step uses direct distance entry. The parameter/point and
+    /// the confirmation run in one owner-thread step, so a queued value can never
+    /// be applied after the confirm it belongs to. Other kinds are refused by
+    /// name.
     pub fn apply_typed_tool_value(&mut self, number: f64) -> CadResult<CommandOutcome> {
         let kind = self.session.draw_kind().ok_or_else(|| {
             CadError::InvalidInput("tool.value: no drawing tool is active".into())
@@ -126,8 +127,6 @@ impl HostController {
     /// * `tool.distance_no_base: …` — there is no previous point to measure from;
     /// * `tool.distance_no_direction: …` — no live cursor (or a zero-length one).
     fn apply_typed_tool_distance(&mut self, distance: f64) -> CadResult<CommandOutcome> {
-        use crate::dyn_input::DynFieldKind;
-
         let kind = self.session.draw_kind().ok_or_else(|| {
             CadError::InvalidInput("tool.value: no drawing tool is active".into())
         })?;
@@ -142,7 +141,7 @@ impl HostController {
                 kind.key()
             ))
         })?;
-        if hint.pick_only || !hint.fields.contains(&DynFieldKind::X) {
+        if !hint.accepts_direct_distance() {
             return Err(CadError::Unsupported(format!(
                 "tool.distance_not_point: draw kind '{}' takes no direct distance at this step",
                 kind.key()

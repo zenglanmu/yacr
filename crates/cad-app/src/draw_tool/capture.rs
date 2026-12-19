@@ -131,6 +131,38 @@ impl DrawTool {
         self.pending_step().is_only_pick()
     }
 
+    /// Whether the pending free-point step has a relative base point.
+    ///
+    /// Mirrors [`crate::session_state::SessionState`]'s `ortho_previous_point`:
+    /// the base is the last captured point once every entity-pick step before it
+    /// is resolved. Without a base no direction exists, so an angle field would
+    /// be an invented number.
+    fn dyn_has_base(&self) -> bool {
+        !self.points.is_empty() && self.points.len() >= self.kind.picked_step_count()
+    }
+
+    /// Whether the pending free-point step offers **dimensional input**
+    /// (`distance` + `angle`), i.e. a point entered as a polar offset from the
+    /// previous point.
+    ///
+    /// The step must have a real base point (the first point of a capture is
+    /// pointer input `[x, y]`). The explicit exclusions are the commands whose
+    /// next point is not a polar displacement: RECTANG's opposite corner is an
+    /// X/Y pair (an axis-aligned corner, not a distance/angle), and HATCH's
+    /// pick point / FREEHAND's drag sample take pointer coordinates only.
+    fn dimensional_input_available(&self) -> bool {
+        if !self.dyn_has_base() {
+            return false;
+        }
+        !matches!(
+            self.kind,
+            DrawToolKind::Rectang
+                | DrawToolKind::RectangRotated
+                | DrawToolKind::HatchPick
+                | DrawToolKind::Freehand
+        )
+    }
+
     /// The dynamic-input **value fields** the pending step really accepts.
     ///
     /// This is the capture state machine's own answer, never the chrome's guess:
@@ -141,7 +173,11 @@ impl DrawTool {
     ///   applies a typed scalar to (`HostController::apply_typed_tool_value`), so
     ///   it reports exactly one [`DynFieldKind::Distance`] field rather than an
     ///   X/Y pair it would not accept;
-    /// * every other free-point step reports the planar X/Y pair.
+    /// * a free-point step **from a base point** reports dimensional input
+    ///   `[distance, angle]` when that coordinate form applies (the official
+    ///   dimensional input supersedes pointer input when it is available); the
+    ///   first point of a capture, RECTANG's corner, and the other excluded steps
+    ///   report the pointer-input pair `[x, y]`.
     ///
     /// The Z field (`OPTIONS ▸ 3D Modeling`) is not modelled, so no form is 3D.
     pub fn dyn_fields(&self) -> Vec<crate::dyn_input::DynFieldKind> {
@@ -153,6 +189,9 @@ impl DrawTool {
             return vec![DynFieldKind::Distance];
         }
         if self.accepts_free_point() {
+            if self.dimensional_input_available() {
+                return vec![DynFieldKind::Distance, DynFieldKind::Angle];
+            }
             return vec![DynFieldKind::X, DynFieldKind::Y];
         }
         Vec::new()

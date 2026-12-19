@@ -1,16 +1,20 @@
 // Which halves of the near-cursor dynamic input a status reports.
 //
-// The reference application's `DYNMODE` selects pointer input (the live coordinate) and
-// dimensional input (the prompt) independently:
+// `DYNMODE` selects pointer input (the live coordinate / X-Y fields) and
+// dimensional input (the distance/angle fields) independently:
 //
 //   * `0` — neither;
-//   * `1` — pointer coordinates only;
-//   * `2` — the prompt only;
+//   * `1` — pointer input only;
+//   * `2` — dimensional input only;
 //   * `3` — both (the documented default).
 //
-// `DYNPROMPT` is a separate switch over the prompt half only: `false` hides the
-// prompt even at mode 2/3, and never hides the coordinate. Absent status fields
-// are the documented defaults, never guessed from a local mirror.
+// `DYNPROMPT` is a separate switch over the prompt text only: when it is on, the
+// prompt is displayed while dynamic input is on (mode 1, 2 or 3), and `false`
+// hides the prompt without hiding the coordinate or the value fields. A negative
+// stored `DYNMODE` means "off, but the setting is remembered"; this build's wire
+// carries the closed `0..=3` set, and a negative payload resolves to off (`0`)
+// rather than being guessed as on. Absent status fields are the documented
+// defaults, never guessed from a local mirror.
 import type { CadStatus } from './cad-status-shape.ts';
 import type { CadDynDelta, CadDynFieldKind } from './cad-status-shape.ts';
 import type { DynField, DynFieldKind, DynFieldState } from './dyn-field.ts';
@@ -18,20 +22,28 @@ import { formatAngle, formatLength } from './units-format.ts';
 import type { UnitsFormat } from './units-format.ts';
 
 export interface DynamicInputVisibility {
-  /** Whether the near-cursor prompt text is shown. */
+  /** Whether the near-cursor prompt text is shown (`DYNPROMPT` while mode 1/2/3). */
   readonly prompt: boolean;
-  /** Whether the near-cursor world coordinate is shown. */
+  /** Whether pointer input is on (`DYNMODE` bit 1): the live coordinate/tooltip. */
   readonly coordinates: boolean;
+  /** Whether dimensional input is on (`DYNMODE` bit 2): distance/angle fields. */
+  readonly dimensional: boolean;
 }
 
 const DEFAULT_DYN_MODE = 3;
 
-/** The status's real `DYNMODE`, resolved to the closed 0..=3 set. */
+/**
+ * The status's real `DYNMODE`, resolved to the closed 0..=3 set.
+ *
+ * A negative value is the official "off, remembered" form: dynamic input is not
+ * shown, so it resolves to `0` (off), not to the default-on mode. Other
+ * out-of-range values fall back to the documented default `3`.
+ */
 export function statusDynMode(status: Pick<CadStatus, 'dynMode'> | null | undefined): number {
   const mode = status?.dynMode;
-  return typeof mode === 'number' && Number.isInteger(mode) && mode >= 0 && mode <= 3
-    ? mode
-    : DEFAULT_DYN_MODE;
+  if (typeof mode !== 'number' || !Number.isInteger(mode)) return DEFAULT_DYN_MODE;
+  if (mode < 0) return 0;
+  return mode <= 3 ? mode : DEFAULT_DYN_MODE;
 }
 
 /** Whether the persisted `DYNPROMPT` switch is on (default on). */
@@ -41,14 +53,15 @@ export function statusDynamicPrompt(
   return status?.dynamicPrompt !== false;
 }
 
-/** Resolve the two halves from the host status. */
+/** Resolve the halves from the host status. */
 export function dynamicInputVisibility(
   status: Pick<CadStatus, 'dynMode' | 'dynamicPrompt'> | null | undefined,
 ): DynamicInputVisibility {
   const mode = statusDynMode(status);
   return {
-    prompt: statusDynamicPrompt(status) && (mode === 2 || mode === 3),
-    coordinates: mode === 1 || mode === 3,
+    prompt: statusDynamicPrompt(status) && mode !== 0,
+    coordinates: (mode & 1) !== 0,
+    dimensional: (mode & 2) !== 0,
   };
 }
 
@@ -57,6 +70,31 @@ export function dynPointerInputEnabled(
   status: Pick<CadStatus, 'dynMode'> | null | undefined,
 ): boolean {
   return (statusDynMode(status) & 1) !== 0;
+}
+
+/** Whether the dimensional-input half (`DYNMODE` bit `2`) is on. */
+export function dynDimensionalInputEnabled(
+  status: Pick<CadStatus, 'dynMode'> | null | undefined,
+): boolean {
+  return (statusDynMode(status) & 2) !== 0;
+}
+
+/**
+ * Whether the host-projected value fields belong to an input half that is on.
+ *
+ * Dimensional fields (`distance`/`angle`) belong to dimensional input (bit 2);
+ * the pointer-input pair (`x`/`y`) belongs to pointer input (bit 1). A mode-`3`
+ * status has both on, so the host's context choice (dimensional when available,
+ * pointer otherwise) is shown unchanged.
+ */
+export function dynInputFieldsEnabled(
+  status: Pick<CadStatus, 'dynMode'> | null | undefined,
+  fields: readonly CadDynFieldKind[],
+): boolean {
+  const mode = statusDynMode(status);
+  if (mode === 0) return false;
+  const dimensional = fields.some(kind => kind === 'distance' || kind === 'angle');
+  return dimensional ? (mode & 2) !== 0 : (mode & 1) !== 0;
 }
 
 /**
@@ -144,7 +182,7 @@ export type DynFieldRowSource = 'draft' | 'lock' | 'host-cursor' | 'host-delta' 
 
 /** One display-only field box of the near-cursor overlay. */
 export interface DynFieldRow {
-  /** The field this row names (`angle` only after the polar switch). */
+  /** The field this row names (`angle` only when the polar/dimensional form has one). */
   readonly kind: DynFieldKind;
   /** The i18n key of the row's label. */
   readonly labelKey: string;
@@ -269,6 +307,15 @@ function hostRow(
       relative: delta !== null,
     });
   }
+  if (kind === 'angle') {
+    const delta = input.delta;
+    return Object.freeze({
+      ...base,
+      value: delta === null ? '' : formatAngle(delta.angleDegrees, input.units) ?? '',
+      source: delta === null ? 'none' : 'host-delta',
+      relative: delta !== null,
+    });
+  }
   const hasBase = input.projection?.hasBase === true;
   if (hasBase) {
     // A relative pair: the host reports distance/angle, never the per-axis pair.
@@ -282,20 +329,6 @@ function hostRow(
     value: kind === 'x' ? ordinates.x : ordinates.y,
     source: 'host-cursor',
     relative: false,
-  });
-}
-
-/** The polar partner row of a distance entry (the host's live offset direction). */
-function angleRow(delta: CadDynDelta | null, units: UnitsFormat): DynFieldRow {
-  return Object.freeze({
-    kind: 'angle' as const,
-    labelKey: dynFieldLabelKey('angle'),
-    value: delta === null ? '' : formatAngle(delta.angleDegrees, units) ?? '',
-    focused: false,
-    locked: false,
-    invalid: false,
-    source: delta === null ? 'none' : 'host-delta',
-    relative: delta !== null,
   });
 }
 
@@ -315,14 +348,11 @@ export function dynFieldRows(input: DynFieldRowInput): readonly DynFieldRow[] {
     return entryRows(entry, input.units);
   }
   const ordinates = dynOrdinateText(input.ordinateText);
-  const rows = projection.fields.map(kind => hostRow(kind, input, ordinates));
-  // The distance prompt's pair is `distance`/`angle`: the second row is the
-  // host's own live direction for the offset, so it is only a readout, never an
-  // invented second field of the capture.
-  const rowsWithAngle = projection.fields.includes('distance')
-    ? [...rows, angleRow(input.delta, input.units)]
-    : rows;
-  return Object.freeze(rowsWithAngle);
+  // One row per host-projected field: a `[distance]` prompt (CIRCLE's radius)
+  // shows only its distance box; an `angle` box exists only when the host really
+  // projected the dimensional `[distance, angle]` pair. No row or value is
+  // appended or defaulted to `0` on the chrome's side.
+  return Object.freeze(projection.fields.map(kind => hostRow(kind, input, ordinates)));
 }
 
 // ---------------------------------------------------------------------------

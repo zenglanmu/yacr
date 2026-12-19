@@ -79,6 +79,8 @@ mod ssx;
 // table resolves to. Public because the host stamps the session state with it and
 // `cad-ui-core` projects it.
 pub mod table_cell;
+// Pure table cell-format and row/column models (no wire/command/UI wiring).
+pub mod table_entity;
 pub mod tasks;
 pub mod tool_state;
 pub mod vendor;

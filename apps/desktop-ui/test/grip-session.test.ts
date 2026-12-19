@@ -31,6 +31,7 @@ const HOT = Object.freeze({
   availableModes: ['stretch', 'move'],
   copy: false,
   base: null,
+  basePicking: false,
   hotCount: 1,
 });
 
@@ -59,6 +60,7 @@ test('an absent block is tolerated; a malformed one is a contract error', () => 
     { gripSession: { ...HOT, hotCount: 1.5 } },
     { gripSession: { ...HOT, base: [1, 2] } },
     { gripSession: { ...HOT, base: [1, Number.NaN, 3] } },
+    { gripSession: { ...HOT, basePicking: 'yes' } },
   ];
   for (const payload of bad) {
     assert.throws(() => parseGripSessionBlock(payload), /CAD_STATUS_INVALID/, JSON.stringify(payload));
@@ -71,6 +73,8 @@ test('the badge names the mode and never hides a pending one', () => {
   assert.equal(badge.mode, 'stretch');
   assert.equal(badge.labelKey, 'grip.mode.stretch');
   assert.equal(badge.copy, false);
+  assert.equal(badge.base, null);
+  assert.equal(badge.basePicking, false);
   assert.equal(badge.hotCount, 1);
   assert.equal(badge.pendingKey, null, 'Stretch is wired, so nothing is pending');
 
@@ -85,6 +89,13 @@ test('the badge names the mode and never hides a pending one', () => {
   const copying = gripSessionBadge(statusOf({ ...HOT, mode: 'move', copy: true }));
   assert.equal(copying.mode, 'move');
   assert.equal(copying.copy, true);
+  assert.equal(copying.pendingKey, null);
+
+  const picked = gripSessionBadge(statusOf({ ...HOT, base: [1, 2, 3], basePicking: false }));
+  assert.deepEqual(picked.base, [1, 2, 3]);
+  assert.equal(picked.basePicking, false);
+  const picking = gripSessionBadge(statusOf({ ...HOT, basePicking: true }));
+  assert.equal(picking.basePicking, true);
   assert.equal(copying.pendingKey, null);
 });
 
@@ -117,12 +128,31 @@ test('the menu lists all five modes and both options with stable ids', () => {
   for (const mode of ['rotate', 'scale', 'mirror']) {
     assert.equal(byId[`grip.mode.${mode}`].pendingKey, GRIP_MODE_PENDING_KEY, mode);
   }
-  // The options are modelled but not wired: honest placeholders, never toggles.
-  assert.equal(byId['grip.copy'].enabled, false);
-  assert.equal(byId['grip.copy'].pendingKey, GRIP_OPTION_KEYS.pending);
+  // The two options are real actions: the same selectors the C/B keys send.
+  assert.equal(byId['grip.copy'].command, 'GRIPCOPY');
+  assert.equal(byId['grip.copy'].enabled, true);
+  assert.equal(byId['grip.copy'].pendingKey, undefined);
   assert.equal(byId['grip.copy'].checked, false);
-  assert.equal(byId['grip.basePoint'].enabled, false);
-  assert.equal(byId['grip.basePoint'].pendingKey, GRIP_OPTION_KEYS.pending);
+  assert.equal(byId['grip.basePoint'].command, 'GRIPBASE');
+  assert.equal(byId['grip.basePoint'].enabled, true);
+  assert.equal(byId['grip.basePoint'].pendingKey, undefined);
+  assert.equal(byId['grip.basePoint'].checked, false);
+  assert.equal(byId['grip.basePoint'].key, GRIP_OPTION_KEYS.basePoint);
+
+  // A picked base is checked; a pending pick says what the next click does.
+  const pickedRows = Object.fromEntries(
+    gripMenuRows(statusOf({ ...HOT, base: [1, 2, 3], basePicking: false }))
+      .map(row => [row.id, row]),
+  );
+  assert.equal(pickedRows['grip.basePoint'].checked, true);
+  assert.equal(pickedRows['grip.basePoint'].key, GRIP_OPTION_KEYS.basePoint);
+  const pickingRows = Object.fromEntries(
+    gripMenuRows(statusOf({ ...HOT, basePicking: true }))
+      .map(row => [row.id, row]),
+  );
+  assert.equal(pickingRows['grip.basePoint'].key, GRIP_OPTION_KEYS.basePointPick);
+  assert.equal(pickingRows['grip.basePoint'].command, 'GRIPBASE');
+  assert.equal(pickingRows['grip.basePoint'].enabled, true);
 });
 
 test('the shortcut menu gains a leading grip section only while a grip is hot', () => {
@@ -167,6 +197,31 @@ test('Space and Enter cycle the mode only while a grip is hot', () => {
   assert.equal(toolCommandForKey('Enter', { gripSessionActive: true, repeat: true }), null);
 });
 
+test('C and B send the real grip option selectors only while a grip is hot', () => {
+  assert.equal(toolCommandForKey('c', {}), null);
+  assert.equal(toolCommandForKey('b', {}), null);
+  assert.equal(toolCommandForKey('c', { gripSessionActive: true }), 'GRIPCOPY');
+  assert.equal(toolCommandForKey('C', { gripSessionActive: true }), 'GRIPCOPY');
+  assert.equal(toolCommandForKey('b', { gripSessionActive: true }), 'GRIPBASE');
+  assert.equal(toolCommandForKey('B', { gripSessionActive: true }), 'GRIPBASE');
+  // Modifiers, text entry, IME composition and auto-repeat win over the plain key.
+  assert.equal(toolCommandForKey('c', { gripSessionActive: true, ctrlKey: true }), null);
+  assert.equal(toolCommandForKey('b', { gripSessionActive: true, metaKey: true }), null);
+  assert.equal(toolCommandForKey('b', { gripSessionActive: true, altKey: true }), null);
+  assert.equal(toolCommandForKey('c', { gripSessionActive: true, typing: true }), null);
+  assert.equal(toolCommandForKey('b', { gripSessionActive: true, composing: true }), null);
+  assert.equal(toolCommandForKey('c', { gripSessionActive: true, repeat: true }), null);
+  // A tool owns the keyboard even while the session state still exists.
+  assert.equal(toolCommandForKey('c', { gripSessionActive: true, toolActive: true }), null);
+  assert.equal(toolCommandForKey('b', { gripSessionActive: true, toolActive: true }), null);
+  // An armed drag owns the pointer/mode until its release.
+  assert.equal(toolCommandForKey('c', { gripSessionActive: true, gripDragActive: true }), null);
+  // An older block without basePicking still parses and reports the default.
+  const older = { ...HOT } as Record<string, unknown>;
+  delete older.basePicking;
+  assert.equal(gripSessionOf({ gripSession: older })?.basePicking, false);
+});
+
 test('every mode has a bilingual label and the spec tokens are the documented order', () => {
   assert.deepEqual([...GRIP_MODE_TOKENS], ['stretch', 'move', 'rotate', 'scale', 'mirror']);
   for (const mode of GRIP_MODE_TOKENS) {
@@ -175,6 +230,17 @@ test('every mode has a bilingual label and the spec tokens are the documented or
     assert.equal(typeof en[key], 'string', `${key} (en)`);
     assert.equal(typeof zh[key], 'string', `${key} (zh)`);
     // No product name and no year in user-visible copy.
+    assert.doesNotMatch(en[key], /AutoCAD|2024/i);
+    assert.doesNotMatch(zh[key], /AutoCAD|2024/i);
+  }
+  for (const key of [
+    GRIP_OPTION_KEYS.copy,
+    GRIP_OPTION_KEYS.basePoint,
+    GRIP_OPTION_KEYS.basePointPick,
+    'grip.option.pending',
+  ]) {
+    assert.equal(typeof en[key], 'string', `${key} (en)`);
+    assert.equal(typeof zh[key], 'string', `${key} (zh)`);
     assert.doesNotMatch(en[key], /AutoCAD|2024/i);
     assert.doesNotMatch(zh[key], /AutoCAD|2024/i);
   }
@@ -196,4 +262,6 @@ test('the chrome routes the keys from the status block, not from a local copy', 
   const statusBar = await readModule('components/StatusBar.tsx');
   assert.match(statusBar, /gripSessionBadge\(shell\.status\)/, 'the badge reads the status');
   assert.match(statusBar, /data-grip-mode/, 'the badge exposes the mode token');
+  assert.match(statusBar, /data-grip-base/, 'the badge exposes the base-point state');
+  assert.match(shortcuts, /ctrlKey: event\.ctrlKey/, 'the modifiers reach the key table');
 });

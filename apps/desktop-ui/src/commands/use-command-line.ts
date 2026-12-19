@@ -45,6 +45,7 @@ import {
   dynFieldKeyDown,
   dynFieldOwnsKey,
   dynFieldState,
+  dynFieldSubmitText,
 } from '../cad/dyn-field.ts';
 import type { DynFieldState } from '../cad/dyn-field.ts';
 import {
@@ -344,8 +345,10 @@ export function useCommandLine(): CommandLineController {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [promptMode, textMode, shell.popupOpen, shell.setCommand]);
 
-  // The near-cursor dynamic-input fields (P0) own numeric entry while a point
-  // prompt is live. They are **virtual**: no DOM `<input>` is created, because the
+  // The near-cursor dynamic-input fields own numeric entry while a value prompt
+  // is live: pointer fields (`x`/`y`) under the pointer-input half (`DYNMODE` bit
+  // 1) and dimensional fields (`distance`/`angle`) under the dimensional-input
+  // half (bit 2). They are **virtual**: no DOM `<input>` is created, because the
   // app's `.native-input` surface is contractually childless (it owns the pointer,
   // the IME and paste). Ownership is decided by the pure `dynFieldOwnsKey`
   // predicate and this handler runs in the **capture** phase, so an owned key
@@ -409,7 +412,10 @@ export function useCommandLine(): CommandLineController {
       })) return;
       event.preventDefault();
       event.stopPropagation();
-      const draft = dynFieldDraft(entry);
+      // Submit text is computed from the entry before the reducer resets it, and
+      // goes through `dynFieldSubmitText`: a distance/angle pair always submits as
+      // `distance<angle`, never as the Cartesian-looking `5,45`.
+      const submitText = dynFieldSubmitText(entry);
       const step = dynFieldKeyDown(entry, event.key);
       dynRef.current = {
         signature: dynRef.current.signature,
@@ -423,7 +429,7 @@ export function useCommandLine(): CommandLineController {
         setCursor(null);
         dynMirrorRef.current = '';
         shell.setCommand('');
-        void shell.submitCommand(draft);
+        void shell.submitCommand(submitText);
         return;
       }
       // `Esc` cleared the entry only (the tool is still active); mirror the empty

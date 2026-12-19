@@ -268,6 +268,15 @@
 
 > **2026-12-19 增补（第九十轮能力同步：`MEASURE` 真实化 + 交互层收口）**：`MEASURE` 不再按「同名不同义」排除——typed `MEASURE <interval>` 现按官方语义在**当前选择的一条曲线**上按固定**弧长**间距放 `POINT`（`LINE`/`ARC`/开放 `LWPOLYLINE`/`SPLINE`/椭圆弧；`CIRCLE`/整圈 `ARC`/完整 `ELLIPSE`/周期闭合折线含起点 mark；开放曲线不在端点之外放点、余量如实保留；每个 mark 是活动层模型空间新 `POINT`，源曲线保留；一条事务/一步撤销），裸命令 `measure.needs_interval`，`MEASURE B …` 不在文法内（块放置走 `DIVIDE`）⇒ 状态为**部分实现**（无块放置）；测量入口的真实名字仍是 `DIST`（`CommandId::Measure`）。计入 **980 已实现（289 完整 + 691 部分）/ 1 未实现（`TRACE` 同名不同义）**。同一批的交互层能力已写进对应行：裸 `HATCHEDIT` 打开 Hatch Edit 对话框（字段来自 `cad_status.hatchEdit`，仍写真实 `HATCHEDIT <option>` 行）、裸 `HATCH` 进入 Pick points 捕获、`PAGESETUP SAVE|RENAME|DELETE` 命名页面设置库（`.ymodel` `variables.page_setups`，不升 minor）、表格单元格选择 + 上下文面板（`cad_status.tableCell`）、`UCS`/`UCSMAN` 具名表与 `MLSTYLE`/`LAYERSTATE` 表落到 `.ymodel` 头部、动态输入 P0（`cad_status.dynamicInput`，无 7 键/负值/标注输入）、拾取候选与 `SELECTIONCYCLING`/Shift+Space、`GRIPSIZE`/`GRIPOBJLIMIT` 为真实 Options 字段。证据仅 Linux Rust/前端契约与构建，GUI/GPU/像素/真机 NOT VERIFIED。
 
+> **2026-12-19 增补（第九十一轮交互层同步，不改变 980 已实现计数）**：本批不新增官方命令名，只落交互层：
+> Grips 会话 P0（点击夹点→hot 不写；`Space`/`Enter` 循环 `Stretch→Move→Rotate→Scale→Mirror`；首 `Esc` 结束会话、次 `Esc` 取消；
+> `Move` 走 `MoveEntities` 一条事务/一步撤销；`cad_status.gripSession` 状态投影、状态栏只读徽标与右键 `grip` 段；`Rotate`/`Scale`/`Mirror`
+> 提交、`Copy`/`Base point`、多夹点、ghost 预览、热夹点颜色仍 pending）；动态输入浮层**只读**字段（`dynFieldRows`；entry 生产者未接、
+> 不建 DOM input、无浮层内编辑）；选择循环 `SC i/n` 状态栏徽标（只读、点击/列表盒未接）；Plot 对话框 Page setup 下拉与 `Add...`
+> （选择只载入字段不写盘、无名字→布局绑定；`Import…`/跨文件 `PSETUPIN` 仍 pending）与 `PAGESETUP SAVE|RENAME|DELETE` 前端准入。
+> `HATCHEDIT` 对话框、`HATCH` Pick points 捕获、表格单元格选择（`cad_status.tableCell`）、命名页面设置库与 `GRIPSIZE`/`GRIPOBJLIMIT` 保持第九十轮状态。
+> 证据仅 Linux Rust/前端契约测试与构建，GUI/GPU/像素/真机 NOT VERIFIED。
+
 ## 部分实现 → 完整实现 晋升计划（50 条，2026-11-09 起）
 
 > **2026-11-24 范围修订（ADR-0054/ADR-0055）**：二维几何/尺寸约束不再按 ADR-0043 D14 的“不做
@@ -1023,7 +1032,7 @@
 | `ORTHO` | 已实现 | — |
 | `OSNAP` | 已实现 | — |
 | `OVERKILL` | 已实现 | 容差（`0`=精确）、忽略 Color/Layer/Linetype/LTScale/Lineweight/Transparency、段优化与 `NOBREAK`、共线部分重叠/端到端合并、弧覆盖圆、重复段删除；保留最低 `(draw_order,id)`；一条事务/一步撤销 |
-| `PAGESETUP` | 完整实现 | 裸命令只读报告每个布局的入库 `PLOTSETTINGS`；`PAGESETUP <layout> <paper> <width> <height> [<num>:<den>] [0|90|180|270]` 写入 Authored 记录，未知布局/空纸名/非正尺寸/非正比例在写前按名拒绝；一条事务/一步撤销；**命名页面设置库（2026-12-19）**：`PAGESETUP SAVE <name> <layout>`（捕获该布局生效页面设置，同名大小写不敏感替换）、`RENAME <old> <new>`、`DELETE <name>`；库行 `{name, paper, width, height, rotation, margins?, scale?, plot_type?, paper_units?}` 写入 `.ymodel` 头部 `variables.page_setups`（opt-in、容量 32、不升 minor、无撤销步），`cad_page_setups` 读取；Plot 对话框 Page setup 下拉与 `Import…` 仍 pending；绘图仪/CTB/STB 属 ADR 全局范围。 |
+| `PAGESETUP` | 完整实现 | 裸命令只读报告每个布局的入库 `PLOTSETTINGS`；`PAGESETUP <layout> <paper> <width> <height> [<num>:<den>] [0|90|180|270]` 写入 Authored 记录，未知布局/空纸名/非正尺寸/非正比例在写前按名拒绝；一条事务/一步撤销；**命名页面设置库（2026-12-19）**：`PAGESETUP SAVE <name> <layout>`（捕获该布局生效页面设置，同名大小写不敏感替换）、`RENAME <old> <new>`、`DELETE <name>`；库行 `{name, paper, width, height, rotation, margins?, scale?, plot_type?, paper_units?}` 写入 `.ymodel` 头部 `variables.page_setups`（opt-in、容量 32、不升 minor、无撤销步），`cad_page_setups` 读取；**2026-12-19 第九十一轮补充**：Plot 对话框 Page setup 下拉（`<None>`+命名库条目；选择只载入字段、**不写盘**、不建名字→布局绑定）与 `Add...`（提交真实 `PAGESETUP SAVE <name> <layout>` 并重读）已真实接线，`PAGESETUP SAVE\|RENAME\|DELETE` 前端准入已接（带引号名规则）；`Import…`（跨图）与跨文件 `PSETUPIN` 仍 pending；绘图仪/CTB/STB 属 ADR 全局范围。 |
 | `PAN` | 已实现 | — |
 | `PARAMETERS` | 完整实现 | chrome-local Parameters Manager 面板：列出用户参数，创建/重命名/删除、值/表达式编辑；一条事务/一步撤销；求解器驱动的二维约束参数未建模。 |
 | `PARAMETERSCLOSE` | 完整实现 | 幂等关闭 Parameters Manager 面板；再次关闭仍成功。 |
@@ -1979,7 +1988,7 @@
 | 607 | `-OVERKILL` | 完整实现 | Removes duplicate or overlapping lines, arcs, and polylines. Also, combines partially overlapping or contiguous ones. | `OVERKILL` 的命令行拼写：同一语法、同一去重实现，同输入产出字节级相同结果；非法参数由共享语法拒绝且不记录 |
 | 608 | `OVERKILL` | 已实现 | Removes duplicate or overlapping lines, arcs, and polylines. Also, combines those that are partially overlapping or contiguous. | 容差（`0`=精确）、忽略 Color/Layer/Linetype/LTScale/Lineweight/Transparency、段优化与 `NOBREAK`、共线部分重叠/端到端合并、弧覆盖圆、重复段删除；保留最低 `(draw_order,id)`；一条事务/一步撤销 |
 | 609 | `-PAGESETUP` | 完整实现 | Modifies the current page layout settings for the plotting device, paper size, plot scale, and several other settings in the command line. | 裸命令只读报告；typed 形式写入 Authored PLOTSETTINGS（纸张/比例/旋转），未知布局/空纸名/非正尺寸/非正比例在写前按名拒绝；一条事务/一步撤销；同一解析器也接受 `SAVE`/`RENAME`/`DELETE` 三个命名页面设置库首词形式；绘图仪/CTB/STB 属 ADR 全局范围。 |
-| 610 | `PAGESETUP` | 完整实现 | Controls the page layout, plotting device, paper size, and other settings for each new layout. | 裸命令只读报告每个布局的入库 `PLOTSETTINGS`；`PAGESETUP <layout> <paper> <width> <height> [<num>:<den>] [0|90|180|270]` 写入 Authored 记录，未知布局/空纸名/非正尺寸/非正比例在写前按名拒绝；一条事务/一步撤销；命名页面设置库 `SAVE`/`RENAME`/`DELETE`（`variables.page_setups`，不升 minor）；Plot 下拉/`Import…` pending；绘图仪/CTB/STB 属 ADR 全局范围。 |
+| 610 | `PAGESETUP` | 完整实现 | Controls the page layout, plotting device, paper size, and other settings for each new layout. | 裸命令只读报告每个布局的入库 `PLOTSETTINGS`；`PAGESETUP <layout> <paper> <width> <height> [<num>:<den>] [0|90|180|270]` 写入 Authored 记录，未知布局/空纸名/非正尺寸/非正比例在写前按名拒绝；一条事务/一步撤销；命名页面设置库 `SAVE`/`RENAME`/`DELETE`（`variables.page_setups`，不升 minor）；Plot 下拉/Add 已真实接线；`Import…` pending；绘图仪/CTB/STB 属 ADR 全局范围。 |
 | 611 | `-PAN` | 完整实现 | Shifts the view by specifying up to two points to determine a distance and direction. | `PAN` 的命令行拼写：同一相机移动实现，只改视图、不写库/不入撤销（按设计，非缺口） |
 | 612 | `PAN` | 已实现 | Shifts the view without changing the viewing direction or magnification. | — |
 | 613 | `-PARAMETERS` | 完整实现 | Opens the Parameters Manager palette that includes all dimensional constraint parameters, reference parameters, and user variables in the current drawing. | 完整实现：命令行列/编辑器 `NEW|SET|RENAME|DELETE` 与表达式语法；读形式输出参数表；名字/引用/循环等错误按名拒绝；一条事务/一步撤销。 |

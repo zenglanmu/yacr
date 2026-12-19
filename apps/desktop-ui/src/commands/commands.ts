@@ -71,8 +71,12 @@ export interface ToolCommandOptions {
    * (`Stretch → Move → Rotate → Scale → Mirror`), sent as the same `CONFIRM` the
    * command line uses — one funnel, one key path. It also widens `Escape`,
    * because the first `Escape` ends the session (the second is the ordinary
-   * cancel). Without this flag a hot grip could only be cycled by clicking the
-   * shortcut menu, and its session would be unreachable from the keyboard.
+   * cancel). The session's two options share the same ownership: `C` sends
+   * `GRIPCOPY` (toggle Copy) and `B` sends `GRIPBASE` (arm/cancel a base-point
+   * pick, or restore the selected grip), exactly the selectors the shortcut
+   * menu's `Copy` / `Base point` rows dispatch. Without this flag a hot grip
+   * could only be cycled by clicking the shortcut menu, and its session would be
+   * unreachable from the keyboard.
    */
   readonly gripSessionActive?: boolean;
   /**
@@ -88,6 +92,10 @@ export interface ToolCommandOptions {
   readonly typing?: boolean;
   readonly composing?: boolean;
   readonly repeat?: boolean;
+  /** Modifiers on the press: only an unmodified letter is a grip option key. */
+  readonly ctrlKey?: boolean;
+  readonly metaKey?: boolean;
+  readonly altKey?: boolean;
 }
 
 /** What `cad_command` would do with a typed line. */
@@ -136,7 +144,10 @@ export function toolCommandForKey(key: string, {
   typing = false,
   composing = false,
   repeat = false,
-}: ToolCommandOptions = {}): 'CONFIRM' | 'CANCEL' | null {
+  ctrlKey = false,
+  metaKey = false,
+  altKey = false,
+}: ToolCommandOptions = {}): 'CONFIRM' | 'CANCEL' | 'GRIPCOPY' | 'GRIPBASE' | null {
   if (typing || composing || repeat) return null;
   if (key === 'Escape') {
     return toolActive || gripDragActive || gripSessionActive || promptPending ? 'CANCEL' : null;
@@ -145,6 +156,13 @@ export function toolCommandForKey(key: string, {
   // session's mode while one is open (it is answered before the tool arms), and
   // `Space` is the documented grip-cycle key. Both resolve to the same selector,
   // so there is no second key authority to keep in sync.
+  if (gripSessionActive && !toolActive) {
+    if (key === 'Enter' || key === ' ') return 'CONFIRM';
+    if (!gripDragActive && !ctrlKey && !metaKey && !altKey) {
+      if (key === 'c' || key === 'C') return 'GRIPCOPY';
+      if (key === 'b' || key === 'B') return 'GRIPBASE';
+    }
+  }
   if (gripSessionActive && (key === 'Enter' || key === ' ')) return 'CONFIRM';
   if (!toolActive && !promptPending) return null;
   if (key === 'Enter') return 'CONFIRM';
