@@ -110,13 +110,30 @@ pub fn overlay_fingerprint(inputs: &OverlayInputs) -> u64 {
     inputs.point_display_style.size.to_bits().hash(&mut hasher);
     // Grip handles are overlay geometry too: moving a grip (a drag in progress
     // replaces that entry with the drag target) or selecting another entity
-    // changes the marker set and must rebuild the transient overlay. The marker
-    // size is derived from `viewport_bounds` (hashed above), so a camera-only
-    // change re-scales the squares without rebuilding the base scene.
+    // changes the marker set and must rebuild the transient overlay.
     6u8.hash(&mut hasher);
     inputs.grip_markers.len().hash(&mut hasher);
     for point in &inputs.grip_markers {
         hash_point(&mut hasher, *point);
+    }
+    // The square is sized from the configured `GRIPSIZE` **and** the view scale
+    // (the one derivation the press hit radius reads), so either a new size or a
+    // new scale must rebuild the overlay instead of leaving stale world-space
+    // squares.
+    //
+    // The scale is camera-derived, and the engine classifies it exactly like
+    // `viewport_bounds`/`view_scale` inside `set_overlays`' bounds-only probe, so
+    // hashing it does not turn a zoom into a full overlay change: the deferred
+    // camera/grid settle is re-armed rather than cancelled (`HostCore::sync_render`'s
+    // own contract). It is hashed by bits so a `NaN` stays a stable key; the
+    // overlay itself treats a degenerate scale as "draw nothing".
+    inputs.grip_size.pixels().hash(&mut hasher);
+    match inputs.grip_world_per_px {
+        Some(scale) => {
+            1u8.hash(&mut hasher);
+            scale.to_bits().hash(&mut hasher);
+        }
+        None => 0u8.hash(&mut hasher),
     }
     hasher.finish()
 }

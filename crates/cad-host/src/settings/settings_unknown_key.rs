@@ -83,6 +83,12 @@ pub enum CadSettingKey {
     /// a write is live on the next selection; the locked-layer rule is separate
     /// and has no setting.
     GripObjLimit,
+    /// Grip square size (`view.grip.size`): the AutoCAD `GRIPSIZE` option, in
+    /// **logical pixels** (`1..=255`, initial `5`). It sizes both the drawn
+    /// handle marker and the press hit region, which read one derivation
+    /// (`cad_app::grips::grip_half_extent_world`), so a write is live on the next
+    /// marker build and the next press.
+    GripSize,
     /// GPU memory budget: an integer percentage of the graphics card's memory
     /// (`view.gpuBudget.percent`).
     GpuBudgetPercent,
@@ -141,7 +147,7 @@ pub enum CadSettingKey {
 }
 impl CadSettingKey {
     /// Every writable key, in a stable order.
-    pub const ALL: [Self; 42] = [
+    pub const ALL: [Self; 43] = [
         Self::Grid,
         Self::Axes,
         Self::SelectionHighlight,
@@ -168,6 +174,7 @@ impl CadSettingKey {
         Self::PickboxSize,
         Self::ApertureSize,
         Self::GripObjLimit,
+        Self::GripSize,
         Self::GpuBudgetPercent,
         Self::GpuStorageDisabled,
         Self::WgpuBackend,
@@ -228,6 +235,7 @@ impl CadSettingKey {
             Self::PickboxSize => "pickboxSize",
             Self::ApertureSize => "apertureSize",
             Self::GripObjLimit => "gripObjLimit",
+            Self::GripSize => "gripSize",
             Self::GpuBudgetPercent => "gpuBudgetPercent",
             Self::GpuStorageDisabled => "gpuStorageDisabled",
             Self::WgpuBackend => WGPU_BACKEND_PREFERENCE_KEY,
@@ -371,6 +379,17 @@ impl CadSettingKey {
             Self::GripObjLimit => match value {
                 CadSettingValue::Number(limit)
                     if cad_app::viewer_config::ViewGrip::RANGE.contains(limit) =>
+                {
+                    Ok(())
+                }
+                _ => Err(SETTINGS_INVALID_VALUE),
+            },
+            // `GRIPSIZE`: the marker/hit square in logical pixels. `0` is not a
+            // size (it would draw nothing and be unhittable), so the accepted
+            // range starts at 1; out-of-range values are refused, never clamped.
+            Self::GripSize => match value {
+                CadSettingValue::Number(pixels)
+                    if cad_app::viewer_config::ViewGrip::SIZE_RANGE.contains(pixels) =>
                 {
                     Ok(())
                 }

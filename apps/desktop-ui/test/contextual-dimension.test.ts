@@ -108,30 +108,46 @@ test('Ribbon cascades dimension after text, hatch and block through one tail slo
   assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(await readModule('ribbon/contextual-dimension.ts')), false);
 });
 
-test('DIMTEDIT offers the host option list in contract order, none of it live yet', () => {
+test('DIMTEDIT offers the host option list in contract order with the four payload-free rows live', () => {
   assert.deepEqual(DIMTEDIT_OPTION_ITEMS.map(item => item.id), [
     'DIMTEDIT MOVE', 'DIMTEDIT LEFT', 'DIMTEDIT RIGHT', 'DIMTEDIT CENTER',
     'DIMTEDIT HOME', 'DIMTEDIT ANGLE', 'DIMTEDIT OBLIQUE',
   ]);
-  for (const item of DIMTEDIT_OPTION_ITEMS) {
-    // A pending row carries no dispatch token: the renderer disables it and
-    // shows the sentence, so the caret never promises a click that cannot run.
-    assert.equal('command' in item, false, `${item.id} must not carry a dispatch token`);
+  const live = DIMTEDIT_OPTION_ITEMS.filter(item => typeof item.command === 'string');
+  // The justification/position options take no value, so they are the whole live
+  // set: the host declares them and the local argument grammar now admits them.
+  assert.deepEqual(live.map(item => item.command), [
+    'DIMTEDIT LEFT', 'DIMTEDIT RIGHT', 'DIMTEDIT CENTER', 'DIMTEDIT HOME',
+  ]);
+  for (const item of live) {
+    assert.equal(admitCommandText(item.command, { status: dimensionSelected }).kind, 'admitted', item.id);
+    // The selection gate owns enablement: no dimension selected means the row is
+    // answered with the sentence that says to pick one, not with "unsupported".
+    const noSelection = admitCommandText(item.command, {
+      status: { ...dimensionSelected, selection: { count: 0 } },
+    });
+    assert.equal(noSelection.kind, 'unavailable', item.id);
+    assert.equal(noSelection.reasonKey, 'draw.kind.dimtedit.hint', item.id);
+  }
+  // The value-carrying rows stay labelled, disabled pending rows: a caret row
+  // that cannot run must never become a dead button.
+  for (const item of DIMTEDIT_OPTION_ITEMS.filter(row => typeof row.command !== 'string')) {
+    assert.deepEqual(
+      ['DIMTEDIT MOVE', 'DIMTEDIT ANGLE', 'DIMTEDIT OBLIQUE'].includes(item.id),
+      true,
+      `${item.id} is not a payload-free option`,
+    );
     assert.equal(typeof item.pendingKey, 'string', `${item.id} needs a pending sentence`);
   }
-  // The justification rows share one sentence naming all three options, and the
-  // oblique row names the host's glyph-oblique refusal rather than a parameter.
-  assert.equal(new Set(['DIMTEDIT LEFT', 'DIMTEDIT RIGHT', 'DIMTEDIT CENTER']
-    .map(id => DIMTEDIT_OPTION_ITEMS.find(item => item.id === id).pendingKey)).size, 1);
 });
 
-test('DIMEDIT offers the host option list with Reset Text as the one live row', () => {
+test('DIMEDIT offers the host option list with Reset Text and Home Text live', () => {
   assert.deepEqual(DIMEDIT_OPTION_ITEMS.map(item => item.id), [
     'DIMEDIT TEXT', 'DIMEDIT RESET', 'DIMEDIT HOME', 'DIMEDIT ROTATE', 'DIMEDIT OBLIQUE',
   ]);
   const live = DIMEDIT_OPTION_ITEMS.filter(item => typeof item.command === 'string');
-  assert.deepEqual(live.map(item => item.command), ['DIMEDIT RESET']);
-  // The one live row really is admitted by the shared funnel on a dimension
+  assert.deepEqual(live.map(item => item.command), ['DIMEDIT RESET', 'DIMEDIT HOME']);
+  // Each live row really is admitted by the shared funnel on a dimension
   // selection; that is the invariant a caret entry must satisfy, and it keeps
   // holding for every row added later (including the pending ones above, once
   // their grammar lands).

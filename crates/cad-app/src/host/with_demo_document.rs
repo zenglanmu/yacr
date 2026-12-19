@@ -124,7 +124,8 @@ impl HostController {
         self.session.request_draw_close()
     }
 
-    /// Undo the most recent LINE vertex.
+    /// Undo the most recent capture step: a LINE vertex (dropping the last
+    /// segment) or a HATCH *Pick points* internal point.
     pub fn undo_draw_point(&mut self) -> CadResult<()> {
         self.session.undo_draw_point()
     }

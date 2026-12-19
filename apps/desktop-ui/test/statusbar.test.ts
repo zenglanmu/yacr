@@ -504,7 +504,7 @@ test('the active annotation scale projects only a real non-blank name', async ()
 
 test('the status bar shows the read-only annotation scale after the drafting chips and before the tool chip', async () => {
   const source = await readModule('components/StatusBar.tsx');
-  assert.ok(source.includes("import { activeScaleOf } from '../cad/cad-status-shape.ts'"));
+  assert.ok(source.includes('activeScaleOf') && source.includes("from '../cad/cad-status-shape.ts'"));
   assert.ok(source.includes('const annotationScale = statusBarAnnotationScaleLabel(shell.status);'));
   // Missing block/blank name: the chip is simply absent, never a fake 1:1.
   assert.ok(source.includes('{annotationScale !== null ? ('));

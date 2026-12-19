@@ -6,8 +6,8 @@
 
 use super::*;
 use crate::session::status::{
-    CadBimFamilyStatus, CadGripSuppression, CadLevelStatus, CadPolarSettings, CadPolarTracking,
-    CadSourceSurfaceStatus,
+    CadBimFamilyStatus, CadGripSize, CadGripSuppression, CadLevelStatus, CadPolarSettings,
+    CadPolarTracking, CadSelectionCycling, CadSourceSurfaceStatus,
 };
 use cad_domain::SpaceId;
 
@@ -405,6 +405,13 @@ impl CadSession {
                 over_limit: facts.over_limit,
                 locked_selected: facts.locked,
             });
+        // The effective grip square size (`GRIPSIZE`) is a plain persisted
+        // preference the marker and the press radius both derive from, so the
+        // shell reads it from every status poll: a `cad_set_setting` write is
+        // visible on the next one. Never re-derived here.
+        status.grip_size = Some(CadGripSize {
+            size_dip: self.core.grip_size(),
+        });
         // The session OSMODE bitcode (AutoCAD 2024 initial value 4133) is live
         // session state; the snap candidate paths filter by its modelled bits.
         status.osnap_mode = self.core.controller.borrow().osnap_mode();
@@ -412,6 +419,21 @@ impl CadSession {
         // -1 and 0): live session state, never a persisted preference.
         status.qp_mode = self.core.controller.borrow().qp_mode();
         status.qp_location = self.core.controller.borrow().qp_location();
+        // Selection cycling: the session owns the stored `SELECTIONCYCLING` value
+        // (registry-style, `SETVAR`/Ctrl+W-written) and the host owns the live
+        // overlap stack the multi-candidate pick resolved. Both are projected
+        // verbatim; a missing stack is `0` candidates and a `null` index, never a
+        // invented one.
+        {
+            let value = self.core.controller.borrow().session.selection_cycling();
+            let (candidates, index) = self.core.selection_cycling_candidates();
+            status.selection_cycling = Some(CadSelectionCycling {
+                value,
+                enabled: value > 0,
+                candidates,
+                index,
+            });
+        }
         // The polar-tracking tokens and the live tracking vector are the session's
         // own state (registry-style variables, `SETVAR`-written): projected from
         // the controller, never inferred from a document field.

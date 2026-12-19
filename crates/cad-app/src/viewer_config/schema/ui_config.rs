@@ -139,8 +139,11 @@ impl ViewAperture {
     /// AutoCAD's range for the Options ▸ Drafting aperture size, in pixels.
     pub const RANGE: std::ops::RangeInclusive<u32> = 1..=50;
 }
-/// Grip display limit: the AutoCAD `GRIPOBJLIMIT` system variable (Options ▸
-/// Selection ▸ object selection limit for display of grips).
+/// Grip display limit and grip square size (Options ▸ Selection).
+///
+/// `objLimit` is the `GRIPOBJLIMIT` display limit; `size` is `GRIPSIZE`, the
+/// square a handle is drawn with **and** the square a press can grab (both read
+/// the one derivation in [`crate::grips::grip_half_extent_world`]).
 ///
 /// `objLimit` suppresses the display of grips when the selection set includes
 /// **more than** that many objects. The documented range is `0..=32_767`; `0`
@@ -151,15 +154,25 @@ impl ViewAperture {
 /// restores: a stored `0` must keep meaning "no limit" rather than be refused
 /// on the next start. Out-of-range values are rejected by
 /// [`ViewerConfig::validate`], never clamped.
+///
+/// `size` is a **logical-pixel** count (`1..=255`, initial `5`), the same unit
+/// the pickbox/aperture and the whole overlay/pointer contract use, so the grip
+/// stays a constant on-screen size under any zoom. `0` is not modelled: a
+/// zero-size square would draw nothing and be unhittable, so it is refused rather
+/// than read as "grips off". A preference document written before this leaf
+/// existed has no `size` and decodes to the initial value, which is exactly
+/// today's behaviour.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase", deny_unknown_fields)]
 pub struct ViewGrip {
     pub obj_limit: u32,
+    pub size: u32,
 }
 impl Default for ViewGrip {
     fn default() -> Self {
         Self {
             obj_limit: Self::DEFAULT,
+            size: Self::SIZE_DEFAULT,
         }
     }
 }
@@ -168,6 +181,11 @@ impl ViewGrip {
     pub const DEFAULT: u32 = crate::grips::GRIP_OBJ_LIMIT_DEFAULT;
     /// The system variable's valid range. `0` = no limit (always display grips).
     pub const RANGE: std::ops::RangeInclusive<u32> = 0..=crate::grips::GRIP_OBJ_LIMIT_MAX;
+    /// The initial grip square size in logical pixels (`GRIPSIZE` = 5).
+    pub const SIZE_DEFAULT: u32 = crate::grips::GRIP_SIZE_DEFAULT;
+    /// The grip square sizes this build accepts, in logical pixels.
+    pub const SIZE_RANGE: std::ops::RangeInclusive<u32> =
+        crate::grips::GRIP_SIZE_MIN..=crate::grips::GRIP_SIZE_MAX;
 }
 /// GPU memory budget for CAD rendering: an integer percentage of the graphics
 /// card's memory.

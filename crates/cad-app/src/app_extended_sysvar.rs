@@ -31,6 +31,7 @@
 //! | `WIPEOUTFRAME` | session display token | the `WIPEOUTFRAME` command |
 //! | `AUTOSNAP` | session bitcode | `SETVAR AUTOSNAP <mask>` (also clears `ORTHO` while polar tracking is on) |
 //! | `POLARANG`, `POLARADDANG`, `POLARMODE`, `POLARDIST`, `SNAPTYPE` | session polar tokens | `SETVAR <name> <value>` through the session setters |
+//! | `SELECTIONCYCLING` | session selection-cycling token | `SETVAR SELECTIONCYCLING <value>`, the Ctrl+W toggle and the status-bar chip — **nothing is written to the drawing** |
 //!
 //! Every one of them is readable **and** writable through `SETVAR`, and the write
 //! reuses the ordinary command so there is exactly one setter per value.
@@ -66,7 +67,7 @@ use crate::app_utility::document_drawing;
 /// report order. `SETVAR`, `SYSVDLG` and the `SYSVARMONITOR` watch set read
 /// exactly this list, so a report can never advertise a variable the router does
 /// not model.
-pub const MODELLED_SYSTEM_VARIABLES: [&str; 31] = [
+pub const MODELLED_SYSTEM_VARIABLES: [&str; 32] = [
     "PDMODE",
     "PDSIZE",
     "SNAPUNIT",
@@ -115,6 +116,11 @@ pub const MODELLED_SYSTEM_VARIABLES: [&str; 31] = [
     // `SETVAR`. Session-only; nothing is written to the drawing.
     "QPMODE",
     "QPLOCATION",
+    // `SELECTIONCYCLING` controls the overlapping-object display options: `0`
+    // off, `1` badge, `2` badge + the Windows-only Selection dialog box (stored,
+    // the dialog itself is not implemented here) and a negative value = off but
+    // the setting is stored (Ctrl+W's toggle). Session/registry state only.
+    "SELECTIONCYCLING",
     // The polar-tracking tokens (registry-style, session-only): `AUTOSNAP` is the
     // bitcode F10/F11 flip (`63` initially), `POLARANG` the increment (`90`),
     // `POLARADDANG` the additional angles (`""`), `POLARMODE` the measurement/
@@ -157,6 +163,12 @@ pub fn modelled_system_variable(
         "OSMODE" => ModelledValue::Value(session.osnap_mode().to_string(), "integer"),
         "QPMODE" => ModelledValue::Value(session.qp_mode().to_string(), "integer"),
         "QPLOCATION" => ModelledValue::Value(session.qp_location().to_string(), "integer"),
+        // Selection cycling is the session/registry token Ctrl+W flips; the value
+        // is reported verbatim (a negative value is the documented remembered-off
+        // state, never normalised).
+        "SELECTIONCYCLING" => {
+            ModelledValue::Value(session.selection_cycling().to_string(), "integer")
+        }
         // The polar-tracking tokens: `AUTOSNAP`/`POLARMODE` are bitcodes
         // (`integer`), `POLARANG`/`POLARDIST` are reals, `POLARADDANG` is the
         // canonical `;`-separated list string and `SNAPTYPE` the `0`/`1` style.

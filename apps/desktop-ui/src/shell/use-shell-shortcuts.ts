@@ -42,6 +42,22 @@ export interface ShellShortcutsContext {
    * that reads `cad_status`.
    */
   readonly polarCommand: () => string | null;
+  /**
+   * The `SETVAR SELECTIONCYCLING <next>` line Ctrl+W means for the **current**
+   * status, or `null` when the host does not report the selection-cycling block.
+   *
+   * Like `polarCommand`, the write carries a value computed from the host's own
+   * reported state (the documented `1 -> -1 -> 1`, `0 -> 1` toggle), so the key
+   * and the status-bar chip cannot disagree. `Ctrl+W` is claimed before the
+   * webview-default guard because WebKit treats it as "close the window".
+   */
+  readonly selectionCyclingCommand: () => string | null;
+  /**
+   * Shift+Space's overlapping-candidate step, or `null` when the host does not
+   * project the selection-cycling block (the read-only Web viewer does not, and
+   * its session would refuse the unknown wire kind).
+   */
+  readonly cycleSelection: (() => void) | null;
   /** The one command funnel (`App`'s `submitCommand`). */
   readonly submitCommand: (text: string) => Promise<void> | void;
   /** The embed question owns Escape while it is open. */
@@ -67,6 +83,8 @@ export function useShellShortcuts({
   pluginPromptPending,
   canCommand,
   polarCommand,
+  selectionCyclingCommand,
+  cycleSelection,
   submitCommand,
   saveGatePending,
   chromeSurfaces,
@@ -117,6 +135,17 @@ export function useShellShortcuts({
       if (event.ctrlKey && !event.metaKey && !event.altKey && event.key === '0') {
         if (runShortcut('cleanScreen')) event.preventDefault();
         return;
+      }
+      // Ctrl+W is AutoCAD's SELECTIONCYCLING on/off shortcut. It sits with
+      // Ctrl+0, before the `defaultPrevented`/modifier guard: the webview treats
+      // Ctrl+W as "close the window", so listener order must not decide whether
+      // the app claims it. The write itself is the ordinary `SETVAR` command
+      // computed from the reported value; a host that does not report the block
+      // declines and leaves the key to the platform.
+      if (event.ctrlKey && !event.shiftKey && !event.metaKey && !event.altKey
+        && (event.key === 'w' || event.key === 'W')) {
+        const command = selectionCyclingCommand();
+        if (command !== null) { event.preventDefault(); void submitCommand(command); return; }
       }
       // The document accelerators resolve through the one pure table, and they
       // run the same command every other affordance runs (`submitCommand`) only
@@ -188,6 +217,18 @@ export function useShellShortcuts({
         const polar = polarCommand();
         if (polar !== null) { event.preventDefault(); void submitCommand(polar); return; }
       }
+      // Shift+Space cycles the overlapping candidate stack (AutoCAD documents
+      // exactly this key: "You can choose between overlapping objects by pressing
+      // Shift+Space"). It is a live session step, not a command: the host resolves
+      // the stack at its own cursor and selects a real candidate. A text entry
+      // keeps its own space bar, and a tool/grip owns the pointer too.
+      if (cycleSelection !== null && event.key === ' ' && event.shiftKey
+        && !event.ctrlKey && !event.metaKey && !event.altKey
+        && !toolActive && !gripDragActive && !isTyping(event.target)) {
+        event.preventDefault();
+        cycleSelection();
+        return;
+      }
       if (event.key === 'Escape') {
         setHistoryOpen(false);
         if (isTyping(event.target)) event.target.blur();
@@ -200,5 +241,5 @@ export function useShellShortcuts({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [popupOpen, submitCommand, toolActive, gripDragActive, pluginPromptPending, textStep, canCommand, polarCommand, layout, chromeSurfaces]);
+  }, [popupOpen, submitCommand, toolActive, gripDragActive, pluginPromptPending, textStep, canCommand, polarCommand, selectionCyclingCommand, cycleSelection, layout, chromeSurfaces]);
 }

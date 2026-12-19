@@ -151,6 +151,17 @@ pub struct SessionState {
     /// the floating window with the pointer, so the stored value alone does
     /// not change the palette placement.
     pub(crate) qp_location: u8,
+    /// The session selection-cycling value (`SELECTIONCYCLING`), default
+    /// [`SessionState::DEFAULT_SELECTION_CYCLING`] = **0** — AutoCAD's documented
+    /// initial value.
+    ///
+    /// Session/registry state only: writing it never touches the drawing, the
+    /// revision or `cad-history`. `0` turns the overlapping-object display options
+    /// off, `1` shows a badge, `2` stores the badge plus the Windows-only
+    /// Selection dialog box (the dialog itself is not implemented here), and a
+    /// negative value is the documented "off, but the setting is stored". The
+    /// chrome reads this token; it never mirrors it locally.
+    pub(crate) selection_cycling: i16,
     /// Whether the display grid overlay is enabled for this session (`GRID`,
     /// F7).
     ///

@@ -322,6 +322,24 @@ export const OPTIONS_FIELDS: readonly OptionField[] = Object.freeze<OptionField[
     helpKey: 'options.help.gripObjLimit',
   },
   {
+    // The grip square size (`GRIPSIZE`): the side of the square a handle is
+    // drawn with **and** the square a press grabs. The host derives both from
+    // this one logical-pixel value (`view.grip.size`, default 5), so a larger
+    // setting draws and hits a larger square; `0` is not a size and is refused,
+    // which is why the row's floor is 1 while `GRIPOBJLIMIT` starts at 0. The
+    // host re-validates every write.
+    id: 'gripSize',
+    tab: 'selection',
+    kind: 'number',
+    wire: 'gripSize',
+    key: 'gripSize',
+    min: 1,
+    max: 255,
+    unitKey: 'options.unit.pixel',
+    labelKey: 'options.field.gripSize',
+    helpKey: 'options.help.gripSize',
+  },
+  {
     // The 2D input scheme: when on, a primary-button drag pans instead of
     // box-selecting. The `cad_settings` field, the `cad_set_setting` key and the
     // persisted leaf are the same camelCase `leftDragPans`, and the host

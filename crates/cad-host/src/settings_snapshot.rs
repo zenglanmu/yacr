@@ -80,6 +80,11 @@ pub struct HostSettings {
     /// selected. `0` is "no limit" (grips are always displayed), `100` is the
     /// initial value and `32767` the accepted ceiling.
     pub grip_obj_limit: u32,
+    /// Grip square size in **logical pixels** (`view.grip.size`, the AutoCAD
+    /// `GRIPSIZE` option): the square a handle is drawn with and the square a
+    /// press grabs. `5` is the initial value and `1..=255` the accepted range;
+    /// `0` is refused (a zero-size square would draw nothing and be unhittable).
+    pub grip_size: u32,
     /// GPU memory budget as an integer percentage of the graphics card's memory
     /// (`10..=80`). A budget for CAD rendering, not the card's total memory.
     pub gpu_budget_percent: u32,
@@ -159,6 +164,7 @@ impl HostCore {
             pickbox_size,
             aperture_size,
             grip_obj_limit,
+            grip_size,
             gpu_budget_percent,
             gpu_storage_disabled,
             msaa_mode,
@@ -177,6 +183,7 @@ impl HostCore {
                 effective.view.pickbox.size_pixels,
                 effective.view.aperture.size_pixels,
                 effective.view.grip.obj_limit,
+                effective.view.grip.size,
                 effective.view.gpu_budget.percent,
                 effective.view.gpu_storage.disabled,
                 effective.view.msaa.mode.as_token().to_string(),
@@ -303,6 +310,7 @@ impl HostCore {
             pickbox_size,
             aperture_size,
             grip_obj_limit,
+            grip_size,
             gpu_budget_percent,
             gpu_storage_disabled,
             msaa_mode,

@@ -144,3 +144,47 @@ pub(crate) fn a_locked_layer_selected_object_projects_the_locked_count_only() {
     assert_eq!(facts.limit, 100);
     assert_eq!(facts.selected, 2);
 }
+
+#[test]
+pub(crate) fn the_effective_grip_size_is_projected_verbatim_and_follows_a_write() {
+    let session = session(Rc::new(FakeFiles {
+        events: RefCell::new(Vec::new()),
+    }));
+    // The initial value: `GRIPSIZE` = 5 logical pixels, projected from the host's
+    // effective config (never a UI-side default).
+    let initial = session.snapshot(None, None, 0);
+    assert_eq!(
+        initial.grip_size,
+        Some(crate::session::status::CadGripSize { size_dip: 5 })
+    );
+    let wire = serde_json::to_value(&initial).expect("serializes");
+    assert_eq!(
+        wire.get("gripSize"),
+        Some(&serde_json::json!({ "sizeDip": 5 })),
+        "the block is camelCase on the wire: {wire}"
+    );
+
+    // A settings write is visible on the very next poll: one persisted
+    // preference sizes the marker and the press region, so the status must not
+    // lag behind it.
+    session
+        .apply_setting(CadSettingKey::GripSize, CadSettingValue::Number(18))
+        .expect("18 is a legal GRIPSIZE");
+    assert_eq!(
+        session.snapshot(None, None, 0).grip_size,
+        Some(crate::session::status::CadGripSize { size_dip: 18 })
+    );
+    assert_eq!(session.core.grip_size(), 18);
+
+    // An out-of-range size is refused by the shared key table and changes
+    // nothing on the wire.
+    for size in [0u32, 256] {
+        let refused = session.apply_setting(CadSettingKey::GripSize, CadSettingValue::Number(size));
+        assert!(refused.is_err(), "{size} is outside 1..=255");
+        assert_eq!(
+            session.snapshot(None, None, 0).grip_size,
+            Some(crate::session::status::CadGripSize { size_dip: 18 }),
+            "a refusal leaves the published size unchanged"
+        );
+    }
+}

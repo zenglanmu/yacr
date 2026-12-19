@@ -99,6 +99,15 @@ pub enum InputKind {
     /// product, never the sum: applying the merged event must zoom exactly as
     /// much as applying both in order (two `1.1` events are `1.21`, not `2.2`).
     Pinch,
+    /// `Shift+Space`: step to the next overlapping candidate under the live
+    /// cursor.
+    ///
+    /// Coordinate-free on purpose: the host resolves the candidate stack at the
+    /// last cursor position it validated, so a stale or invented point can never
+    /// travel on this event. While `SELECTIONCYCLING` is off (or no stack was
+    /// found) the host answers with a named status sentence, never a fabricated
+    /// selection.
+    CycleSelection,
 }
 /// The physical device a pointer event came from.
 ///
@@ -153,6 +162,7 @@ impl InputKind {
             Self::PointerLeave => "pointer_leave",
             Self::PointerDouble => "pointer_double",
             Self::Pinch => "pinch",
+            Self::CycleSelection => "cycle_selection",
         }
     }
 }

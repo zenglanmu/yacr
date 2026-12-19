@@ -159,10 +159,12 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
   /**
    * `PAGESETUP <layout> <paper> <width> <height> [<num>:<den>] [0|90|180|270]`:
    * one authored page setup for an existing layout. `<layout>` and `<paper>` are
-   * single tokens (the host grammar boundary), the dimensions are positive
-   * decimals, the optional scale is two positive decimal components and the
-   * optional rotation is exactly one of the four quarter turns. `-PAGESETUP` is
-   * a distinct extended selector with the same grammar, not an alias.
+   * names — one token, or a double-quoted name when they contain spaces (the
+   * host grammar's own name convention, so a printed paper name round-trips) —
+   * the dimensions are positive decimals, the optional scale is two positive
+   * decimal components and the optional rotation is exactly one of the four
+   * quarter turns. `-PAGESETUP` is a distinct extended selector with the same
+   * grammar, not an alias.
    */
   PAGESETUP: Object.freeze({
     parse: parsePageSetupArgument,

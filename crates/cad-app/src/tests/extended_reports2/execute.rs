@@ -130,11 +130,12 @@ pub(crate) fn sysvar_dialog_lists_every_exposed_variable_and_marks_the_rest_not_
     // `EXPLMODE`/`EXPMODE`, the four current-property tokens
     // (`CECOLOR`/`CELTYPE`/`CELWEIGHT`/`CETRANSPARENCY`), `TEXTSTYLE` and the
     // session object-snap bitcode `OSMODE` plus the session Quick Properties
-    // tokens `QPMODE`/`QPLOCATION` are modelled, always have a value, and are
-    // listed like every other modelled variable.
+    // tokens `QPMODE`/`QPLOCATION` and the session selection-cycling token
+    // `SELECTIONCYCLING` are modelled, always have a value, and are listed like
+    // every other modelled variable.
     // `CVPORT`/`INSBASE`/`LIMMIN`/`LIMMAX` stay `not_stored` in the demo
     // document, so they add no `sysvdlg.value` row.
-    assert_eq!(count_code(&outcome, "sysvdlg.value"), 27);
+    assert_eq!(count_code(&outcome, "sysvdlg.value"), 28);
     assert_eq!(count_code(&outcome, "sysvarmonitor.value"), 0);
     for name in [
         "PDMODE",
@@ -158,6 +159,7 @@ pub(crate) fn sysvar_dialog_lists_every_exposed_variable_and_marks_the_rest_not_
         "OSMODE",
         "QPMODE",
         "QPLOCATION",
+        "SELECTIONCYCLING",
         "AUTOSNAP",
         "POLARANG",
         "POLARADDANG",

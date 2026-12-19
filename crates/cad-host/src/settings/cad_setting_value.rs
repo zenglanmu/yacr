@@ -89,6 +89,7 @@ impl HostCore {
             CadSettingKey::PickboxSize => self.apply_pixel_size("pickbox", &value),
             CadSettingKey::ApertureSize => self.apply_pixel_size("aperture", &value),
             CadSettingKey::GripObjLimit => self.apply_grip_obj_limit(&value),
+            CadSettingKey::GripSize => self.apply_grip_size(&value),
             CadSettingKey::GpuBudgetPercent => self.apply_gpu_budget_percent(&value),
             CadSettingKey::GpuStorageDisabled => self.apply_gpu_storage_disabled(&value),
             CadSettingKey::WgpuBackend => self.apply_wgpu_backend(&value),
@@ -206,6 +207,22 @@ impl HostCore {
             return Err(CadError::InvalidInput(SETTINGS_INVALID_VALUE.into()));
         };
         self.apply_user_preference_json(&format!(r#"{{"view":{{"grip":{{"objLimit":{limit}}}}}}}"#))
+    }
+
+    /// Persist `view.grip.size` (`GRIPSIZE`), the grip square in logical pixels.
+    ///
+    /// The key table has already refused a value outside `1..=255`, so the
+    /// integer written here is exactly what the schema validates back. This one
+    /// preference sizes **both** the drawn handle marker and the press hit
+    /// region (`cad_app::grips::grip_half_extent_world`), and both read it from
+    /// the effective config per marker build and per press — so the durable write
+    /// is the live application on the next selection, with no session state to
+    /// seed and no document touched.
+    fn apply_grip_size(&self, value: &CadSettingValue) -> CadResult<()> {
+        let CadSettingValue::Number(pixels) = value else {
+            return Err(CadError::InvalidInput(SETTINGS_INVALID_VALUE.into()));
+        };
+        self.apply_user_preference_json(&format!(r#"{{"view":{{"grip":{{"size":{pixels}}}}}}}"#))
     }
 
     /// Persist `view.gpuBudget.percent`.

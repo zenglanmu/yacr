@@ -273,8 +273,9 @@ test('the Quick Properties page wires real QPMODE controls and disables unmodell
   assert.ok(component.includes('id="drafting-settings-qp-distance"'));
   assert.ok(component.includes('value="Top-Right"'));
   assert.ok(component.includes('value="50"'));
-  // No SELECTIONCYCLING sysvar is invented.
-  assert.equal(component.includes('SETVAR SELECTIONCYCLING'), false);
+  // The Selection Cycling page is a separate real control now; the Quick
+  // Properties page still owns no SELECTIONCYCLING write of its own.
+  assert.equal(component.includes('selectionCyclingAllowCommand'), true);
   // Official QP field order.
   const qpOrder = [
     'drafting_settings.qp.display_on_selection',
@@ -296,10 +297,12 @@ test('the Quick Properties page wires real QPMODE controls and disables unmodell
     'Quick Properties page keeps the official order');
 });
 
-test('Selection Cycling renders every official field disabled and pending', async () => {
+test('Selection Cycling has one real Allow switch and the official pending fields', async () => {
   const component = await readModule('components/DraftingSettingsDialog.tsx');
   const order = [
     'drafting_settings.sc.allow',
+    'drafting_settings.sc.status',
+    'drafting_settings.sc.pending_behavior',
     'drafting_settings.sc.group',
     'drafting_settings.sc.list_box',
     'drafting_settings.sc.cursor_dependent',
@@ -312,6 +315,11 @@ test('Selection Cycling renders every official field disabled and pending', asyn
   assert.equal(positions.every(index => index >= 0), true, 'every SC field is rendered');
   assert.deepEqual(positions, [...positions].sort((a, b) => a - b));
   assert.ok(component.includes('id="drafting-settings-sc-allow"'));
+  // The Allow switch is real: its checked state is the host-reported value and
+  // its change writes the ordinary `SETVAR SELECTIONCYCLING` line.
+  assert.ok(component.includes('checked={scOn}'));
+  assert.ok(component.includes('selectionCyclingAllowCommand(selectionCycling.value, next)'));
+  // The list box, its placement and the title bar stay disabled placeholders.
   assert.ok(component.includes('id="drafting-settings-sc-list-box"'));
   assert.ok(component.includes('id="drafting-settings-sc-title-bar"'));
   assert.ok(component.includes('value="Bottom-Right"'));
@@ -369,6 +377,8 @@ test('the new Quick Properties/Drafting Settings keys exist in both catalogs', a
     'drafting_settings.qp.pending_behavior',
     'drafting_settings.qp.hint',
     'drafting_settings.sc.allow',
+    'drafting_settings.sc.status',
+    'drafting_settings.sc.pending_behavior',
     'drafting_settings.sc.group',
     'drafting_settings.sc.list_box',
     'drafting_settings.sc.cursor_dependent',

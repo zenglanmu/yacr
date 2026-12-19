@@ -68,10 +68,11 @@ pub enum LayoutPayload {
     /// write one authored page setup for an existing layout as one revision and
     /// one undo step.
     ///
-    /// Grammar boundary: `<layout>` is the whole first token (so a layout name
-    /// with a space is not addressable through this typed form); `<paper>` is
-    /// one token; the width/height are millimetres. `scale` is `None` for the
-    /// default `1:1`; rotation is one of the four typed quarter turns.
+    /// Grammar boundary: `<layout>` and `<paper>` are names — one token, or a
+    /// double-quoted name when it contains spaces (a printed paper name such as
+    /// `"ISO A4 (210.00 x 297.00 MM)"` is a real stored value). The width/height
+    /// are millimetres. `scale` is `None` for the default `1:1`; rotation is one
+    /// of the four typed quarter turns.
     PageSetup {
         layout: String,
         paper: PaperSetup,

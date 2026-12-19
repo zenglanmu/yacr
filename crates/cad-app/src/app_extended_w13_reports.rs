@@ -6,6 +6,16 @@
 //! With a `CommandPayload::Layout(PageSetup | PageSetupIn)` they are real
 //! writes: one revision and one undo step through
 //! `Application::page_setup_write` (`cad-db`'s `set_plot_settings`).
+//!
+//! Interface honesty: the bare `PAGESETUP` selector opens the Page Setup
+//! Manager in the desktop UI, so this report is the command-line answer (what
+//! `-PAGESETUP` really asks for). The typed
+//! `PAGESETUP <layout> <paper> <width> <height> [<num>:<den>] [0|90|180|270]`
+//! form is **this build's** write spelling, not the official prompt sequence:
+//! the official `-PAGESETUP` asks for a device, paper, orientation, plot area,
+//! scale, offset, plot style and shading one prompt at a time, and none of
+//! those prompts are modelled. The report line below says exactly that instead
+//! of implying the official flow exists.
 //! `PSETUPIN` / `-PSETUPIN` always take the write path and require that payload.
 //! `CONVERTPOLY` reports that this build stores one `LWPOLYLINE`
 //! representation, so there is nothing to convert.
@@ -88,8 +98,12 @@ impl Application {
         rows.push(diagnostic(
             "pagesetup.report_only",
             format!(
-                "{name}: read-only report; use the typed PAGESETUP <layout> <paper> <width> \
-                 <height> [<num>:<den>] [0|90|180|270] form to write a page setup"
+                "{name}: read-only report of the stored page setups; the bare PAGESETUP command \
+                 opens the Page Setup Manager, and this build's write form is PAGESETUP <layout> \
+                 <paper> <width> <height> [<num>:<den>] [0|90|180|270] (one transaction, one undo \
+                 step; a name is one token or a quoted \
+                 \"name with spaces\"). The official prompt sequence (device, paper, orientation, \
+                 plot area, scale, offset, plot style, shading) is not modelled."
             ),
         ));
         Ok(report_outcome(rows))

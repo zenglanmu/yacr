@@ -107,11 +107,14 @@ impl CadSceneController {
                         // entities just resolved above, so they share the
                         // selection-highlight gate instead of a visibility leaf
                         // of their own. The list is host-fed (one entry per
-                        // grip); `viewport_bounds` is `None` in a 3D view, so no
-                        // marker is emitted there.
+                        // grip), and the square is sized from the persisted
+                        // `GRIPSIZE` and the view scale — the same derivation the
+                        // host's press hit radius reads; `grip_world_per_px` is
+                        // `None` in a 3D view, so no marker is emitted there.
                         overlay.merge(grip_marker_overlay(
                             &overlays.grip_markers,
-                            overlays.viewport_bounds,
+                            overlays.grip_world_per_px,
+                            overlays.grip_size,
                             document,
                         ));
                     }

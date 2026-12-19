@@ -28,8 +28,10 @@
 //! forms split at the first whitespace, so their **left-hand** name cannot
 //! contain a space; that is a grammar boundary, not a guessed name.
 //! `LAYOUTWIZARD`'s name is the first token because the optional paper triple
-//! follows it; `PAGESETUP` and `PSETUPIN` are single-token forms for the same
-//! reason. `-PAGESETUP`/`-PSETUPIN` are distinct extended selectors, not
+//! follows it; `PAGESETUP` takes its layout and paper as names (one token, or a
+//! double-quoted name when it contains spaces — a printed paper name is a real
+//! stored value). `PSETUPIN` is a single-token form for the same reason as
+//! `LAYOUTWIZARD`. `-PAGESETUP`/`-PSETUPIN` are distinct extended selectors, not
 //! aliases, and share their canonical sibling's grammar.
 
 #![allow(unused_imports, unused_macros)]

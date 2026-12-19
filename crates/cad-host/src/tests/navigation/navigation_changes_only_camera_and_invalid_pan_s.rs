@@ -364,8 +364,13 @@ pub(crate) fn host_tick_preserves_the_deferred_camera_grid_refresh_across_a_pan_
     );
     assert_eq!(
         core.render.diagnostics().requested_token,
-        armed.requested_token + 1,
-        "the covered bounds become exactly one content advance"
+        armed.requested_token + 2,
+        "the covered bounds become one content advance, plus one to re-emit the \
+         screen-relative overlay geometry (`GRIPSIZE` in logical pixels): a \
+         bounds-preserving fit-on-resize halves the canvas and doubles the camera \
+         zoom, so the grip square's *world* extent doubles while its pixel size \
+         stays identical — the overlay inputs really change, and the second \
+         advance is the cheap content path, never a scene reset"
     );
     assert_eq!(
         core.render.diagnostics().input_revision,

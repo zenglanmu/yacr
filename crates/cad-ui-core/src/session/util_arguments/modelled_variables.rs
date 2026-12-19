@@ -21,6 +21,12 @@ pub(crate) const MODELLED_VARIABLES: &[&str] = &[
     // touching the drawing.
     "QPMODE",
     "QPLOCATION",
+    // `SELECTIONCYCLING` is the session/registry token behind overlapping-object
+    // selection cycling: `0` off, `1` badge, `2` badge + the Windows-only
+    // Selection dialog box (stored; the dialog itself is not implemented here)
+    // and a negative value = off but the setting is stored (Ctrl+W's toggle).
+    // Session-only: the write never touches the drawing, a revision or undo.
+    "SELECTIONCYCLING",
     // The polar-tracking tokens (registry-style, session-only): `AUTOSNAP` (the
     // F10/F11 bitcode, 63 initially), `POLARANG` (increment, 90),
     // `POLARADDANG` (additional angles, `""`), `POLARMODE` (bitcode, 0),

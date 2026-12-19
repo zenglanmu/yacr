@@ -26,8 +26,10 @@
 //! The full model prose lives next to the code it describes: the handle table,
 //! the refusal list and the shared plane frame in `handles`; the per-kind drag
 //! and coordinate rules in `drag`; the DIMENSION family in `dimension`; the
-//! `grip.*` refusal text in `reasons`; and the reason codes plus hit-testing and
-//! the command-level `grip.target_missing` in `reason_unsupported_kind`.
+//! `grip.*` refusal text in `reasons`; the square size (`GRIPSIZE`) and the one
+//! world-space derivation both the marker and the hit radius read in `extent`;
+//! and the reason codes plus hit-testing and the command-level
+//! `grip.target_missing` in `reason_unsupported_kind`.
 //!
 //! Two further pure surfaces sit beside the drag model and are **not** wired to
 //! any host yet: `mode` is the five-mode session state (the documented
@@ -48,12 +50,17 @@ use cad_domain::{EntityId, Point3};
 
 mod dimension;
 mod drag;
+mod extent;
 mod handles;
 mod limit;
 mod menu;
 mod mode;
 mod reasons;
 pub use drag::apply_grip;
+pub use extent::{
+    grip_half_extent_world, grip_hit_half_extent_world, grip_size_is_valid,
+    GRIP_HIT_MIN_HALF_EXTENT_DIP, GRIP_SIZE_DEFAULT, GRIP_SIZE_MAX, GRIP_SIZE_MIN,
+};
 pub use handles::grips_for_entity;
 pub use limit::{
     grip_obj_limit_is_valid, grip_suppression, selection_exceeds_grip_limit, GripSuppression,

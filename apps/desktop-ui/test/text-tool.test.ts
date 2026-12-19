@@ -302,7 +302,9 @@ test('the command line is a text prompt only while the host says so, then return
   // no `points` may decide it.
   assert.ok(commandline.includes('awaitingToolText(shell.status)'));
   assert.ok(!commandline.includes('draw.text'), 'the mode must not be keyed to the TEXT tool');
-  assert.ok(!commandline.includes('.points'), 'the mode must not be derived from the point count');
+  // A tool may show its own captured-point count (HATCH's prompt), but the text
+  // mode must never be derived from it.
+  assert.ok(!/textMode[^\n]*\.points/.test(commandline), 'the mode must not be derived from the point count');
   // Text mode: the prompt, the value and the step name all come from the
   // catalog, through the model's one chooser; the completion list is not offered.
   assert.ok(model.includes("return textMode ? TEXT_PROMPT_KEY : 'command.placeholder';"));

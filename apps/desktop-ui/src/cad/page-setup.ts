@@ -1,11 +1,17 @@
 // Page Setup dialog model (pure data, no React/DOM).
 //
-// AutoCAD's bare PAGESETUP opens the Page Setup Manager; the typed form
+// The bare PAGESETUP opens the Page Setup Manager; the typed form
 // `PAGESETUP <layout> <paper> <width> <height> [<num>:<den>] [0|90|180|270]`
 // writes one authored page setup to the layout's PLOTSETTINGS row. This module
 // reads the status layout/paper projection and builds that command, plus the
 // Manager's list/detail/button projection; the host remains the authority for
 // layout existence, paper validation and rollback.
+//
+// What the Manager can really show is the drawing's **stored** page setup per
+// layout: one PLOTSETTINGS record keyed by layout id, with the paper, scale,
+// rotation and provenance the host reported. There is no drawing-level library
+// of *named* page setups in this build, so `New`/`Import`/`Rename`/`Delete`
+// stay pending instead of pretending a named-setup list exists.
 import type { CadActiveSpace, CadLayoutPaperStatus, CadLayoutTab } from './drawing-status.ts';
 import type { CadStatus } from './cad-status-shape.ts';
 import { layoutSpaceCommand } from '../layout/layout-tabs.ts';
@@ -37,6 +43,22 @@ export const NEW_PAGE_SETUP_DEFAULT_BASE = 'none';
 
 const NUMBER = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/;
 const CONTROL = /[\u0000-\u001f\u007f]/;
+
+/**
+ * One `PAGESETUP` name token: the name itself when it is one token, quoted when
+ * it contains spaces, `null` when it cannot be represented.
+ *
+ * The host grammar accepts a double-quoted name (the same convention its other
+ * name arguments use), so a printed paper name such as
+ * `ISO A4 (210.00 x 297.00 MM)` — which a drawing's `PLOTSETTINGS` really
+ * stores — can be written back instead of being refused for its spaces. A `"`
+ * inside the name stays unrepresentable and is refused.
+ */
+export function quotePageSetupName(raw: unknown): string | null {
+  const text = String(raw ?? '').trim();
+  if (text.length === 0 || CONTROL.test(text) || text.includes('"')) return null;
+  return /\s/.test(text) ? `"${text}"` : text;
+}
 
 /** Whether typed text is the bare `PAGESETUP` dialog selector. */
 export function isPageSetupDialogCommand(text: unknown): boolean {
@@ -85,10 +107,7 @@ export function pageSetupDraft(paper: CadLayoutPaperStatus): PageSetupDraft {
 export function pageSetupFieldErrorKey(field: keyof PageSetupDraft, raw: unknown): string | null {
   const text = String(raw ?? '').trim();
   if (field === 'paperName') {
-    if (text.length === 0 || CONTROL.test(text) || text.includes('"') || /\s/.test(text)) {
-      return 'page_setup.error.paper_name';
-    }
-    return null;
+    return quotePageSetupName(text) === null ? 'page_setup.error.paper_name' : null;
   }
   if (field === 'width' || field === 'height') {
     if (!NUMBER.test(text)) return 'page_setup.error.size';
@@ -109,13 +128,9 @@ export function pageSetupFieldErrorKey(field: keyof PageSetupDraft, raw: unknown
   return 'page_setup.error.size';
 }
 
-/** The layout name must be one token for the PAGESETUP argument parser. */
+/** The layout name must be representable as one PAGESETUP name token. */
 export function pageSetupLayoutErrorKey(rawLayout: unknown): string | null {
-  const layout = String(rawLayout ?? '').trim();
-  if (layout.length === 0 || CONTROL.test(layout) || layout.includes('"') || /\s/.test(layout)) {
-    return 'page_setup.error.layout_name';
-  }
-  return null;
+  return quotePageSetupName(rawLayout) === null ? 'page_setup.error.layout_name' : null;
 }
 
 /** Whether a valid draft differs from the stored page setup. */
@@ -141,8 +156,9 @@ export function pageSetupCommand(
   for (const field of ['paperName', 'width', 'height', 'scale', 'rotation'] as const) {
     if (pageSetupFieldErrorKey(field, draft[field]) !== null) return null;
   }
-  const layout = String(rawLayout).trim();
-  const paper = draft.paperName.trim();
+  const layout = quotePageSetupName(rawLayout);
+  const paper = quotePageSetupName(draft.paperName);
+  if (layout === null || paper === null) return null;
   const width = draft.width.trim();
   const height = draft.height.trim();
   const [numerator, denominator] = draft.scale.split(':').map(part => part.trim());
@@ -155,7 +171,13 @@ export interface PageSetupManagerRow {
   /** The wire layout id (also the `SPACE #<id>` target). */
   readonly id: number;
   readonly name: string;
-  /** The official `*Layout1*` label for a layout-owned (unnamed) setup. */
+  /**
+   * The row's display label: the layout's own name.
+   *
+   * The official `*Layout 1 (Named Setup)*` form is reserved for a layout that
+   * has a **named** page setup applied. This build has no named setups, so the
+   * asterisk form would claim a name that does not exist.
+   */
   readonly label: string;
   /** Whether this row is the drawing's active paper layout. */
   readonly current: boolean;
@@ -171,6 +193,11 @@ export interface PageSetupManagerDetailRow {
   readonly value: string | null;
   /** Catalog key for the disabled placeholder when `value` is `null`. */
   readonly valueKey: string | null;
+  /**
+   * Catalog key of a translated real value (the provenance token), or `null`
+   * when the value is literal text or the row is pending.
+   */
+  readonly realValueKey: string | null;
   /** `true` for an unmodelled field (disabled placeholder + pending). */
   readonly pending: boolean;
 }
@@ -187,8 +214,16 @@ export interface PageSetupManagerModel {
     readonly kind: 'model' | 'paper' | 'none';
     readonly name: string | null;
   };
-  /** Named page setups are not modelled, so the current setup is always `<None>`. */
-  readonly currentPageSetupName: string | null;
+  /**
+   * The page setup applied to the current layout: its real paper label and
+   * provenance, or `null` when the current layout stores no record (rendered as
+   * `<None>`). Named page setups are not modelled, so this is always the
+   * layout-owned record rather than a library entry.
+   */
+  readonly currentPageSetup: {
+    readonly paper: string;
+    readonly provenanceKey: string;
+  } | null;
   readonly rows: readonly PageSetupManagerRow[];
   readonly selected: PageSetupManagerRow | null;
   readonly details: readonly PageSetupManagerDetailRow[];
@@ -292,11 +327,38 @@ export function pageSetupManagerRows(
   return pageSetupLayouts(status).map(layout => ({
     id: layout.id,
     name: layout.name,
-    label: `*${layout.name}*`,
+    label: layout.name,
     current: layout.id === activeId,
     supported: layout.supported,
     paper: layout.paper ?? null,
   }));
+}
+
+/**
+ * The real page setup applied to the current layout, for the
+ * `Current page setup:` line.
+ *
+ * `null` when no paper layout is current or the current layout stores no
+ * record: the Manager then says `<None>` instead of inventing a setup name.
+ */
+export function pageSetupManagerCurrentSetup(
+  status: Partial<CadStatus> | null | undefined,
+): PageSetupManagerModel['currentPageSetup'] {
+  if (!status?.documentLabel) return null;
+  const activeId = activePaperLayoutId(status);
+  if (activeId === null) return null;
+  const layout = pageSetupLayouts(status).find(row => row.id === activeId);
+  const paper = layout?.paper ?? null;
+  if (paper === null) return null;
+  return {
+    paper: pageSetupPlotSize(paper),
+    provenanceKey: `page_setup.provenance.${paper.provenance}`,
+  };
+}
+
+/** The Manager's `Plot size` text: the stored paper name and its dimensions. */
+export function pageSetupPlotSize(paper: CadLayoutPaperStatus): string {
+  return `${paper.name} (${formatPageSetupNumber(paper.width)} x ${formatPageSetupNumber(paper.height)} mm)`;
 }
 
 /** The Manager row selected when it opens: active paper layout, else the first. */
@@ -328,8 +390,18 @@ function pendingDetail(id: string, labelKey: string): PageSetupManagerDetailRow 
     labelKey,
     value: null,
     valueKey: PENDING_DETAIL_KEY,
+    realValueKey: null,
     pending: true,
   };
+}
+
+function realDetail(
+  id: string,
+  labelKey: string,
+  value: string,
+  realValueKey: string | null = null,
+): PageSetupManagerDetailRow {
+  return { id, labelKey, value, valueKey: null, realValueKey, pending: false };
 }
 
 /**
@@ -348,41 +420,34 @@ export function pageSetupManagerDetails(
   if (paper) {
     const scale = `${formatPageSetupNumber(paper.scaleNumerator)}:${formatPageSetupNumber(paper.scaleDenominator)}`;
     details.push(
-      {
-        id: 'paper_name',
-        labelKey: 'page_setup_manager.detail.paper_name',
-        value: paper.name,
-        valueKey: null,
-        pending: false,
-      },
-      {
-        id: 'width',
-        labelKey: 'page_setup_manager.detail.width',
-        value: `${formatPageSetupNumber(paper.width)} mm`,
-        valueKey: null,
-        pending: false,
-      },
-      {
-        id: 'height',
-        labelKey: 'page_setup_manager.detail.height',
-        value: `${formatPageSetupNumber(paper.height)} mm`,
-        valueKey: null,
-        pending: false,
-      },
-      {
-        id: 'scale',
-        labelKey: 'page_setup_manager.detail.scale',
-        value: scale,
-        valueKey: null,
-        pending: false,
-      },
-      {
-        id: 'rotation',
-        labelKey: 'page_setup_manager.detail.rotation',
-        value: `${formatPageSetupNumber(paper.rotation)}°`,
-        valueKey: null,
-        pending: false,
-      },
+      realDetail(
+        'paper_size',
+        'page_setup_manager.detail.paper_size',
+        pageSetupPlotSize(paper),
+      ),
+      realDetail('paper_name', 'page_setup_manager.detail.paper_name', paper.name),
+      realDetail(
+        'width',
+        'page_setup_manager.detail.width',
+        `${formatPageSetupNumber(paper.width)} mm`,
+      ),
+      realDetail(
+        'height',
+        'page_setup_manager.detail.height',
+        `${formatPageSetupNumber(paper.height)} mm`,
+      ),
+      realDetail('scale', 'page_setup_manager.detail.scale', scale),
+      realDetail(
+        'rotation',
+        'page_setup_manager.detail.rotation',
+        `${formatPageSetupNumber(paper.rotation)}°`,
+      ),
+      realDetail(
+        'provenance',
+        'page_setup_manager.detail.provenance',
+        paper.provenance,
+        `page_setup.provenance.${paper.provenance}`,
+      ),
     );
   }
   details.push(
@@ -407,7 +472,7 @@ export function pageSetupManagerModel(
   const setCurrentCommand = pageSetupSetCurrentCommand(selected);
   return {
     currentLayout: pageSetupManagerCurrentLayout(status),
-    currentPageSetupName: null,
+    currentPageSetup: pageSetupManagerCurrentSetup(status),
     rows,
     selected,
     details: pageSetupManagerDetails(selected),
@@ -417,10 +482,13 @@ export function pageSetupManagerModel(
         command: setCurrentCommand,
         pendingKey: null,
       },
+      // No drawing-level library of named page setups exists in this build, so
+      // `New...` cannot create one: it names that gap instead of opening a form
+      // whose every action is disabled.
       create: {
-        enabled: true,
+        enabled: false,
         command: null,
-        pendingKey: null,
+        pendingKey: 'page_setup_manager.pending.new',
       },
       modify: {
         enabled: selected !== null && selected.supported,

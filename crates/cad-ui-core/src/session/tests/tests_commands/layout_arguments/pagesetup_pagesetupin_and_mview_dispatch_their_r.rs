@@ -134,3 +134,45 @@ pub(crate) fn bare_pagesetup_stays_a_report_while_bare_psetupin_and_mview_need_a
         .expect_err("the fixture stores no page setup to copy");
     assert!(no_source.contains("psetupin.no_source"), "{no_source}");
 }
+#[test]
+pub(crate) fn pagesetup_writes_a_quoted_layout_and_paper_name_verbatim() {
+    // A printed paper name (`ISO A4 (210.00 x 297.00 MM)`) and a layout name
+    // with a space are real stored values. The quoted form is the same name
+    // convention the drawing's other name arguments use, so the write reaches
+    // the layout by name and stores the paper name unmodified.
+    let session = session_with_layouts(&[(2, "Sheet One", None)]);
+    session
+        .command("PAGESETUP \"Sheet One\" \"ISO A4 (210.00 x 297.00 MM)\" 210 297 1:2 90")
+        .expect("a quoted name is addressable");
+    let controller = session.core.controller.borrow();
+    let drawing = controller.drawing().expect("the document");
+    let record = drawing
+        .plot_settings(cad_domain::LayoutId(2))
+        .expect("the page setup was written");
+    assert_eq!(record.paper_size_name, "ISO A4 (210.00 x 297.00 MM)");
+    assert_eq!((record.paper_width, record.paper_height), (210.0, 297.0));
+    assert_eq!(
+        (record.scale_numerator, record.scale_denominator),
+        (1.0, 2.0)
+    );
+    assert_eq!(record.rotation, cad_db::PlotRotation::Degrees90);
+    drop(controller);
+
+    // A name that is not quoted cannot carry the spaces: the line is refused
+    // before anything is written.
+    let before = {
+        let controller = session.core.controller.borrow();
+        let drawing = controller.drawing().expect("the document");
+        drawing.plot_settings(cad_domain::LayoutId(2)).cloned()
+    };
+    let spaced = session
+        .command("PAGESETUP Sheet One A4 210 297")
+        .expect_err("an unquoted name with a space is refused");
+    assert!(spaced.contains("PAGESETUP"), "{spaced}");
+    let after = {
+        let controller = session.core.controller.borrow();
+        let drawing = controller.drawing().expect("the document");
+        drawing.plot_settings(cad_domain::LayoutId(2)).cloned()
+    };
+    assert_eq!(before, after, "the refusal changed nothing");
+}

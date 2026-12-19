@@ -1,5 +1,34 @@
 use super::*;
 
+/// The grip square size in **logical pixels** (`view.grip.size`, `GRIPSIZE`),
+/// as fed to the marker overlay.
+///
+/// A newtype rather than a plain `u32` so [`OverlayInputs`] can keep its derived
+/// `Default` and still mean the documented initial size `5` instead of `0`: a
+/// `0` here is read as "no drawable size at all", never as the default.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GripSizeDip(u32);
+
+impl GripSizeDip {
+    /// A grip square `pixels` logical pixels wide.
+    #[must_use]
+    pub const fn new(pixels: u32) -> Self {
+        Self(pixels)
+    }
+
+    /// The configured size in logical pixels.
+    #[must_use]
+    pub const fn pixels(self) -> u32 {
+        self.0
+    }
+}
+
+impl Default for GripSizeDip {
+    fn default() -> Self {
+        Self(crate::grips::GRIP_SIZE_DEFAULT)
+    }
+}
+
 /// `draw_order` of the first tool-preview batch.
 ///
 /// Above the selection highlight (`HIGHLIGHT_DRAW_ORDER`, `900_000`), so the
@@ -312,9 +341,31 @@ pub struct OverlayInputs {
     /// Gated by [`OverlayVisibility::selection_highlight`] (grips only exist on a
     /// selection), so it needs no visibility leaf of its own. It participates in
     /// [`overlay_fingerprint`], so moving a grip rebuilds the transient overlay,
-    /// and the marker size is derived from [`Self::viewport_bounds`]. Empty by
-    /// default.
+    /// and the marker size is derived from [`Self::grip_size`] and
+    /// [`Self::grip_world_per_px`] (the same derivation the press path hits
+    /// with). Empty by default.
     pub grip_markers: Vec<Point3>,
+    /// The grip square size the markers are drawn with (`view.grip.size`,
+    /// `GRIPSIZE`, in logical pixels). Defaults to the documented initial value
+    /// ([`crate::grips::GRIP_SIZE_DEFAULT`]).
+    ///
+    /// It is an input of its own (rather than a constant) because the same size
+    /// decides the press hit radius (`cad_app::grips::grip_hit_half_extent_world`),
+    /// and a marker drawn at one size while a press grabs another would be the
+    /// exact drift this preference exists to remove. It participates in
+    /// [`overlay_fingerprint`], so changing the option rescales the squares on
+    /// the next overlay rebuild.
+    pub grip_size: GripSizeDip,
+    /// World units per logical pixel of the active 2D view, used to size
+    /// [`Self::grip_markers`] from [`Self::grip_size`].
+    ///
+    /// This is the same quantity [`Self::view_scale`] carries, but it is a
+    /// **separate input on purpose**: `view_scale` is only published while a
+    /// pointer sits on the surface (it sizes the cursor and the snap hints), and
+    /// a selection's handles must be drawn whether or not the pointer is over the
+    /// canvas. `None` means "no 2D view scale" (a 3D view, or no viewport), where
+    /// a screen-relative square has no domain and no marker is emitted.
+    pub grip_world_per_px: Option<f64>,
     /// Current view scale in **world units per logical pixel** of the active 2D
     /// view (the same quantity `Viewport::world_per_px` reports), used to size
     /// the screen-relative overlays — the object-snap markers

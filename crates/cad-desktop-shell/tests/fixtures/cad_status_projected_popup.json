@@ -79,5 +79,11 @@
   "theme": "dark",
   "tool": null,
   "traySettings": true,
-  "view": null
+  "view": null,
+  "selectionCycling": {
+    "value": 0,
+    "enabled": false,
+    "candidates": 0,
+    "index": null
+  }
 }

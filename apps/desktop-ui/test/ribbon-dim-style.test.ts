@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { readCatalog, readCss, readModule } from './helpers.ts';
 import { DIM_STYLE_GALLERY, dimStyleGalleryView, galleryMenuId } from '../src/ribbon/gallery.ts';
 import { ANNOTATE_DIMENSION_PANEL } from '../src/ribbon/panel-items.ts';
+import { DIMEDIT_OPTION_ITEMS, DIMTEDIT_OPTION_ITEMS } from '../src/ribbon/contextual-dimension.ts';
 import { RIBBON_TABS } from '../src/ribbon/ribbon-model.ts';
 import { dimStyleSetCommand } from '../src/properties/dimension-style.ts';
 
@@ -48,13 +49,33 @@ test('the Dimension Style gallery descriptor sits on the Annotate Dimension pane
   }
   assert.ok(en['ribbon.current_dim_style.current'].includes('{style}'));
   assert.ok(zh['ribbon.current_dim_style.current'].includes('{style}'));
-  // The gallery is a panel control, not a command item: the eleven shipped
-  // dimension buttons keep their exact slots and order.
+  // The gallery is a panel control, not a command item: the eleven creation
+  // buttons keep their exact slots and order, and the two editing heads close
+  // the panel (they are the same caret lists the contextual Dimension tab
+  // offers).
   assert.deepEqual(ANNOTATE_DIMENSION_PANEL.items.map(item => item.id), [
     'DIMLINEAR', 'DIMALIGNED', 'DIMRADIUS', 'DIMDIAMETER', 'DIMCENTER', 'DIMANGULAR',
     'DIMORDINATE', 'DIMBASELINE', 'DIMCONTINUE', 'DIMROTATED', 'DIMSPACE',
+    'DIMEDIT', 'DIMTEDIT',
   ]);
   assert.equal(ANNOTATE_DIMENSION_PANEL.items.some(item => 'gallery' in item), false);
+  // The two editing heads are real selectors with the host option lists as
+  // their caret rows: `DIMEDIT`/`DIMTEDIT` are admitted on a dimension
+  // selection and the selection gate owns their enablement elsewhere.
+  for (const [id, command, variants] of [
+    ['DIMEDIT', 'DIMEDIT', DIMEDIT_OPTION_ITEMS],
+    ['DIMTEDIT', 'DIMTEDIT', DIMTEDIT_OPTION_ITEMS],
+  ]) {
+    const item = ANNOTATE_DIMENSION_PANEL.items.find(candidate => candidate.id === id);
+    assert.ok(item, `the panel keeps the ${id} entry`);
+    assert.equal(item.command, command);
+    assert.equal(item.action, undefined, `${id} is a router command`);
+    assert.deepEqual(item.variants, variants);
+    for (const row of item.variants) {
+      // No caret row is a bare label: it either dispatches or states why not.
+      assert.equal(typeof row.command === 'string' || typeof row.pendingKey === 'string', true, row.id);
+    }
+  }
   const carriers = RIBBON_TABS.flatMap(tab => tab.panels).filter(panel => panel.gallery?.kind === 'dimStyle');
   assert.deepEqual(carriers.map(panel => panel.id), ['dimension']);
 });

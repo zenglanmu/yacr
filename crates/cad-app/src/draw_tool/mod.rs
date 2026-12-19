@@ -319,24 +319,48 @@ impl DrawTool {
         Ok(())
     }
 
-    /// Remove the most recent LINE segment by dropping its endpoint.
+    /// Undo the most recent capture step of an undoable kind.
     ///
-    /// The first point is never removed: after two points, Undo returns the
-    /// capture to one point (the segment is gone and the chain stays live).
+    /// This is the capture-state drop behind the option the active prompt
+    /// offers, never a database edit:
+    ///
+    /// * **LINE** — the most recent segment. Its endpoint is removed and the
+    ///   chain stays live; the first point is never removed, so after two points
+    ///   Undo returns the capture to one point.
+    /// * **HATCHPICK** (HATCH's *Pick points* form) — the most recent internal
+    ///   point, matching the official `-HATCH` prompt
+    ///   `Pick internal point or [Select objects/Undo/settings]`. Every point may
+    ///   be removed, including the last one: the capture then honestly reports
+    ///   its one-point minimum again and Enter refuses, exactly like a fresh
+    ///   capture. The remaining seeds are what [`DrawIntent::HatchPoints`] will
+    ///   carry.
+    ///
+    /// Every other kind refuses by name: it has no per-step undo, and Esc drops
+    /// the whole capture without writing anything.
     pub fn undo_last_point(&mut self) -> CadResult<()> {
-        if self.kind != DrawToolKind::Line {
-            return Err(CadError::InvalidInput(
-                "draw.undo: only a LINE capture supports vertex undo".into(),
-            ));
+        match self.kind {
+            DrawToolKind::Line => {
+                if self.points.len() <= 1 {
+                    return Err(CadError::InvalidInput(
+                        "draw.undo: there is no line segment to undo".into(),
+                    ));
+                }
+                self.points.pop();
+                self.line_closed = false;
+                Ok(())
+            }
+            DrawToolKind::HatchPick => {
+                if self.points.pop().is_none() {
+                    return Err(CadError::InvalidInput(
+                        "draw.undo: there is no internal point to remove".into(),
+                    ));
+                }
+                Ok(())
+            }
+            _ => Err(CadError::InvalidInput(
+                "draw.undo: only a LINE chain or a HATCH pick-point capture supports undo".into(),
+            )),
         }
-        if self.points.len() <= 1 {
-            return Err(CadError::InvalidInput(
-                "draw.undo: there is no line segment to undo".into(),
-            ));
-        }
-        self.points.pop();
-        self.line_closed = false;
-        Ok(())
     }
 
     /// Whether this LINE capture is closed (only meaningful for LINE).

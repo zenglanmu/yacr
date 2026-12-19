@@ -1,14 +1,16 @@
-// AutoCAD Page Setup Manager (bare PAGESETUP).
+// Page Setup Manager (bare PAGESETUP).
 //
-// The Manager projects the drawing's real paper layouts and stored page setups
-// (`cad/page-setup.ts`) and wires the actions this build can really perform:
-// `Set Current` dispatches the same `SPACE #<id>` / `MODEL` selector as the
-// layout tabs, `Modify...` opens the existing Page Setup form preselecting the
-// selected layout, and `Close` closes the Manager. Named page setups, cross-
-// drawing import (`PSETUPIN` only copies within one drawing), Help and the
-// "display when creating a new layout" preference are explicitly disabled with
-// their pending reason; the details group shows real paper data beside disabled
-// placeholders for the unmodelled plot fields.
+// The Manager projects the drawing's real paper layouts and their **stored**
+// page setups (`cad/page-setup.ts`) and wires the actions this build can really
+// perform: `Set Current` dispatches the same `SPACE #<id>` / `MODEL` selector as
+// the layout tabs, `Modify...` opens the existing Page Setup form preselecting
+// the selected layout, and `Close` closes the Manager. `Current page setup`
+// names the record the current layout really stores (paper + provenance), not a
+// named-setup entry: this build has no named page-setup library, so `New`,
+// `Import`, `Rename` and `Delete` stay pending with the visible reason. Help and
+// the "display when creating a new layout" preference are pending for the same
+// kind of reason; the details group shows real stored paper data beside
+// disabled placeholders for the unmodelled plot fields.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons.tsx';
@@ -20,7 +22,6 @@ import {
   pageSetupManagerRows,
 } from '../cad/page-setup.ts';
 import { PageSetupDialog } from './PageSetupDialog.tsx';
-import { NewPageSetupDialog } from './NewPageSetupDialog.tsx';
 import './page-setup.css';
 
 export interface PageSetupManagerDialogProps {
@@ -34,7 +35,6 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
     () => initialPageSetupManagerSelection(shell.status),
   );
   const [editing, setEditing] = useState<string | null>(null);
-  const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const sectionRef = useRef<HTMLElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
@@ -63,7 +63,7 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
   }, []);
 
   useEffect(() => {
-    if (editing !== null || creating) return;
+    if (editing !== null) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.isComposing) return;
       event.preventDefault();
@@ -72,7 +72,7 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [editing, creating, onClose]);
+  }, [editing, onClose]);
 
   const setCurrentCommand = model.buttons.setCurrent.command;
   const setCurrentAdmitted = setCurrentCommand !== null && shell.canCommand(setCurrentCommand);
@@ -131,7 +131,22 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
                 </h3>
                 <p className="page-setup-manager__current-setup">
                   <span>{t('page_setup_manager.current_page_setup')}</span>
-                  <span className="page-setup-manager__value">{t('page_setup_manager.none')}</span>
+                  {model.currentPageSetup === null ? (
+                    <span className="page-setup-manager__value">{t('page_setup_manager.none')}</span>
+                  ) : (
+                    <span
+                      className="page-setup-manager__value"
+                      data-testid="page-setup-manager-current-setup"
+                    >
+                      {model.currentPageSetup.paper}
+                      <span className="page-setup__badge">
+                        {t(model.currentPageSetup.provenanceKey)}
+                      </span>
+                    </span>
+                  )}
+                </p>
+                <p className="page-setup-manager__pending-note" role="note">
+                  {t('page_setup_manager.pending.note')}
                 </p>
                 <div className="page-setup-manager__layout">
                   <div className="page-setup-manager__list-wrap">
@@ -176,7 +191,10 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
                     </Button>
                     <Button
                       size="xs"
-                      onClick={() => { setError(null); setCreating(true); }}
+                      disabled={!model.buttons.create.enabled}
+                      title={model.buttons.create.pendingKey !== null
+                        ? t(model.buttons.create.pendingKey)
+                        : undefined}
                     >
                       {t('page_setup_manager.new')}
                     </Button>
@@ -228,7 +246,9 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
                               />
                             ) : (
                               <span data-testid={`page-setup-manager-detail-${detail.id}`}>
-                                {detail.value ?? ''}
+                                {detail.realValueKey !== null
+                                  ? t(detail.realValueKey)
+                                  : detail.value ?? ''}
                               </span>
                             )}
                           </dd>
@@ -270,9 +290,6 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
       )}
       {editing !== null ? (
         <PageSetupDialog initialLayout={editing} onClose={() => setEditing(null)} />
-      ) : null}
-      {creating ? (
-        <NewPageSetupDialog onClose={() => setCreating(false)} />
       ) : null}
     </>
   );

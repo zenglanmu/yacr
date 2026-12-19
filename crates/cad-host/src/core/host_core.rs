@@ -180,6 +180,10 @@ pub struct HostCore {
     pub(crate) face_inference: Rc<RefCell<Option<crate::input::FaceInference>>>,
     /// Transient hover state feeding `OverlayInputs::hovered` (ADR-0012 §10 S2).
     pub(crate) hover: Rc<HoverState>,
+    /// Transient selection-cycling state (`SELECTIONCYCLING`): the live
+    /// `Shift+Space` step and the hover overlap size, both from the real
+    /// multi-candidate pick. Never persisted, never a second source.
+    pub(crate) selection_cycle: Rc<SelectionCycleState>,
     /// The last pointer position in canvas-local logical pixels, feeding the
     /// renderer's pointer-cursor overlay (the crosshair + pickbox). `None` until
     /// the pointer is on the surface and after it leaves or cancels; it is pure

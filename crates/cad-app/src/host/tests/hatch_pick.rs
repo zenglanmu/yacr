@@ -150,3 +150,98 @@ fn hatchpick_cancel_discards_the_capture_without_writing() {
         "cancelling writes nothing"
     );
 }
+
+#[test]
+fn hatchpick_undo_drops_the_last_seed_and_the_remaining_run_is_the_payload() {
+    let mut controller = HostController::with_demo_document([800.0, 600.0]).unwrap();
+    controller.set_snap_enabled(false);
+    let revision = controller.drawing().unwrap().revision();
+    controller.begin_draw_tool(DrawToolKind::HatchPick).unwrap();
+    controller
+        .capture_tool_point(p(1.0, 2.0))
+        .expect("first internal point");
+    controller
+        .capture_tool_point(p(5.0, 6.0))
+        .expect("second internal point");
+    controller
+        .capture_tool_point(p(9.0, 10.0))
+        .expect("third internal point");
+
+    // The prompt's `U`/`Undo` option is the host's capture-state drop.
+    controller
+        .undo_draw_point()
+        .expect("the last internal point is removed");
+    assert_eq!(
+        controller
+            .session
+            .draw_preview()
+            .expect("capture live")
+            .points,
+        vec![p(1.0, 2.0), p(5.0, 6.0)],
+        "exactly the last seed is dropped, in pick order"
+    );
+    assert_eq!(
+        controller.drawing().unwrap().revision(),
+        revision,
+        "undoing a capture point writes nothing"
+    );
+
+    let intent = controller
+        .session
+        .draw_intent()
+        .expect("two seeds still describe the capture");
+    assert_eq!(
+        intent,
+        DrawIntent::HatchPoints {
+            seeds: vec![p(1.0, 2.0), p(5.0, 6.0)]
+        }
+    );
+    let command = controller
+        .command_for_draw_intent(intent, &[])
+        .expect("the remaining seeds map to HATCH");
+    assert_eq!(command.id, CommandId::Hatch, "no new command id");
+    match command.payload {
+        CommandPayload::HatchPoints { seeds } => assert_eq!(
+            seeds,
+            vec![p(1.0, 2.0), p(5.0, 6.0)],
+            "Enter applies the remaining run, never the removed point"
+        ),
+        _ => panic!("expected the HatchPoints payload"),
+    }
+}
+
+#[test]
+fn hatchpick_undo_to_empty_leaves_enter_refusing_and_esc_cancelling() {
+    let mut controller = HostController::with_demo_document([800.0, 600.0]).unwrap();
+    controller.set_snap_enabled(false);
+    let revision = controller.drawing().unwrap().revision();
+    controller.begin_draw_tool(DrawToolKind::HatchPick).unwrap();
+    controller
+        .capture_tool_point(p(1.0, 2.0))
+        .expect("one internal point");
+    controller
+        .undo_draw_point()
+        .expect("the only captured point may be removed");
+    let preview = controller.session.draw_preview().expect("capture live");
+    assert!(preview.points.is_empty());
+    assert!(!preview.can_confirm(), "0 captured points cannot apply");
+
+    // Enter is refused by name and the capture stays live (nothing is written).
+    let refused = controller.confirm_draw();
+    assert!(refused.is_err(), "Enter on 0 points must refuse");
+    assert_eq!(
+        controller.session.draw_kind(),
+        Some(DrawToolKind::HatchPick),
+        "a refused Enter keeps the capture"
+    );
+    assert_eq!(controller.drawing().unwrap().revision(), revision);
+
+    // Nothing is left to remove, and Esc still drops the whole capture.
+    assert!(
+        controller.undo_draw_point().is_err(),
+        "undo on an empty capture refuses by name"
+    );
+    controller.cancel_tool().expect("Esc cancels the capture");
+    assert_eq!(controller.session.draw_kind(), None);
+    assert_eq!(controller.drawing().unwrap().revision(), revision);
+}

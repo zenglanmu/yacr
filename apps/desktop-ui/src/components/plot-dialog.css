@@ -272,3 +272,26 @@
 @media (max-width: 680px) {
   .plot-dialog__columns { grid-template-columns: minmax(0, 1fr); }
 }
+/* Editable page-setup fields (paper size / plot scale) sit in the same grid as
+   the read-only rows: a group of rows with the label column on the left. */
+.plot-dialog__edit {
+  margin: 0;
+  color: var(--text-muted);
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  line-height: 1.45;
+}
+.plot-dialog__fields {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+/* A successful `Apply to Layout`: the page setup really was written. */
+.plot-dialog__applied {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  line-height: 1.45;
+}

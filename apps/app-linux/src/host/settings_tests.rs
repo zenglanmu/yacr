@@ -30,6 +30,7 @@ fn cad_settings_wire_shape_is_a_flat_camel_case_object() {
         pickbox_size: 3,
         aperture_size: 12,
         grip_obj_limit: 100,
+        grip_size: 5,
         gpu_budget_percent: 80,
         gpu_storage_disabled: false,
         msaa_mode: "4x".to_string(),
@@ -50,7 +51,7 @@ fn cad_settings_wire_shape_is_a_flat_camel_case_object() {
         fonts_dir_missing: true,
     };
     let wire = serde_json::to_value(&settings).expect("settings serialize");
-    // Two literals merged: one `json!` over all forty-two keys exceeds the
+    // Two literals merged: one `json!` over all forty-three keys exceeds the
     // macro's default recursion budget in this crate, and splitting it changes
     // nothing about the comparison (object equality ignores insertion order).
     let mut expected = serde_json::json!({
@@ -84,6 +85,7 @@ fn cad_settings_wire_shape_is_a_flat_camel_case_object() {
                 "pickboxSize": 3,
                 "apertureSize": 12,
                 "gripObjLimit": 100,
+                "gripSize": 5,
                 "gpuBudgetPercent": 80,
                 "gpuStorageDisabled": false,
                 "msaaMode": "4x",
@@ -108,8 +110,8 @@ fn cad_settings_wire_shape_is_a_flat_camel_case_object() {
             .clone(),
         );
     assert_eq!(wire, expected);
-    // Exactly the forty-two documented fields; no unrelated Options fields.
-    assert_eq!(wire.as_object().expect("object").len(), 42);
+    // Exactly the forty-three documented fields; no unrelated Options fields.
+    assert_eq!(wire.as_object().expect("object").len(), 43);
     // The backend choice keeps the shared snake_case key on the snapshot wire
     // (`settings.wgpu_backend` in the UI), never camelCased into `wgpuBackend`.
     assert!(

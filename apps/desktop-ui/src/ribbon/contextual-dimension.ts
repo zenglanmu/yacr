@@ -23,16 +23,21 @@
 // dispatch it; the rest are labelled, disabled pending rows whose sentence names
 // what is missing, so no row is a dead button and none claims a capability the
 // build does not have (the same rule `variants.ts` states for PEDIT/HATCHEDIT).
-// Today exactly one option row is live — `DIMEDIT RESET`, which is
-// payload-free (it drops the stored override) and admitted by the shared
-// command funnel. The option rows that carry a value (a position pair, an angle,
-// a text override) have no in-ribbon field in this build, and the parameter-free
-// justification/position options (`DIMTEDIT LEFT|RIGHT|CENTER|HOME`,
-// `DIMEDIT HOME`) are declared by the host but not yet admitted by this build's
-// command-line argument grammar (`commands/argument-command-predicates.ts`), so
-// a button for them would be refused before any IPC. They stay pending until
-// that grammar mirrors the host option set; the sentence says so instead of
-// promising a click that cannot run.
+//
+// The **payload-free** option rows are live: `DIMTEDIT LEFT|RIGHT|CENTER|HOME`
+// (justify the text along the dimension line, restore the derived position) and
+// `DIMEDIT RESET|HOME` (drop the stored override, restore the derived position).
+// Each one is admitted end to end — the shared funnel runs the local argument
+// grammar (`commands/argument-command-predicates.ts`, which mirrors the host's
+// `parse_dimtedit_argument`/`parse_dimedit_argument`), the selection gate
+// requires a dimension to be selected, and the host then performs the edit.
+// The rows that carry a **value** stay pending because this interface has no
+// in-ribbon field for it: a position pair (`DIMTEDIT MOVE`), an angle
+// (`DIMTEDIT ANGLE`, `DIMEDIT ROTATE`) and the override string
+// (`DIMEDIT TEXT` — the command line is its channel). `DIMTEDIT OBLIQUE` /
+// `DIMEDIT OBLIQUE` are additionally the host's named refusals (no glyph-level
+// slant, no extension-line oblique is stored), so a live button would only
+// promise an error.
 import type { CadSelection } from '../cad/cad-status-types.ts';
 import type { RibbonCommandItem, RibbonItem, RibbonTab } from './ribbon-model.ts';
 
@@ -45,10 +50,12 @@ export const DIMENSION_SELECTION_TYPES = Object.freeze(['AcDbDimension']);
 /**
  * The `DIMTEDIT` option list, in the host contract's order.
  *
- * No row here is live today: `LEFT`/`RIGHT`/`CENTER`/`HOME` need the argument
- * grammar, `MOVE`/`ANGLE` need a typed value, and `OBLIQUE` is the host's named
- * `dimtedit.oblique_unsupported` refusal (no glyph oblique is stored for any
- * text in this build).
+ * `LEFT`/`RIGHT`/`CENTER`/`HOME` are live (payload-free options the shared
+ * funnel admits and the host applies to the one selected dimension).
+ * `MOVE`/`ANGLE` need a typed value this interface has no field for, and
+ * `OBLIQUE` is the host's named `dimtedit.oblique_unsupported` refusal (no glyph
+ * oblique is stored for any text in this build), so those three stay labelled,
+ * disabled pending rows.
  */
 export const DIMTEDIT_OPTION_ITEMS: readonly RibbonItem[] = Object.freeze([
   Object.freeze({
@@ -61,25 +68,25 @@ export const DIMTEDIT_OPTION_ITEMS: readonly RibbonItem[] = Object.freeze([
     id: 'DIMTEDIT LEFT',
     labelKey: 'ribbon.dimension.text_left',
     icon: 'text',
-    pendingKey: 'ribbon.dimension.pending.justify',
+    command: 'DIMTEDIT LEFT',
   }),
   Object.freeze({
     id: 'DIMTEDIT RIGHT',
     labelKey: 'ribbon.dimension.text_right',
     icon: 'text',
-    pendingKey: 'ribbon.dimension.pending.justify',
+    command: 'DIMTEDIT RIGHT',
   }),
   Object.freeze({
     id: 'DIMTEDIT CENTER',
     labelKey: 'ribbon.dimension.text_center',
     icon: 'text',
-    pendingKey: 'ribbon.dimension.pending.justify',
+    command: 'DIMTEDIT CENTER',
   }),
   Object.freeze({
     id: 'DIMTEDIT HOME',
     labelKey: 'ribbon.dimension.text_home',
     icon: 'text',
-    pendingKey: 'ribbon.dimension.pending.text_home',
+    command: 'DIMTEDIT HOME',
   }),
   Object.freeze({
     id: 'DIMTEDIT ANGLE',
@@ -98,12 +105,11 @@ export const DIMTEDIT_OPTION_ITEMS: readonly RibbonItem[] = Object.freeze([
 /**
  * The `DIMEDIT` option list, in the host contract's order.
  *
- * `RESET` is the one live row: it is payload-free and the shared funnel admits
- * `DIMEDIT RESET` unchanged, so the host drops the stored override and the
- * formatted measurement renders again. `TEXT` is a typed string (the command
- * line is its channel and really works), `HOME` needs the argument grammar, and
- * `ROTATE`/`OBLIQUE` carry a value; `OBLIQUE` is additionally a named host
- * refusal.
+ * `RESET` and `HOME` are live: both are payload-free and the shared funnel
+ * admits them unchanged, so the host drops the stored override / restores the
+ * derived text position. `TEXT` is a typed string (the command line is its
+ * channel and really works), `ROTATE` carries a value this interface has no
+ * field for, and `OBLIQUE` is additionally a named host refusal.
  */
 export const DIMEDIT_OPTION_ITEMS: readonly RibbonItem[] = Object.freeze([
   Object.freeze({
@@ -122,7 +128,7 @@ export const DIMEDIT_OPTION_ITEMS: readonly RibbonItem[] = Object.freeze([
     id: 'DIMEDIT HOME',
     labelKey: 'ribbon.dimension.home_text',
     icon: 'text',
-    pendingKey: 'ribbon.dimension.pending.edit_home',
+    command: 'DIMEDIT HOME',
   }),
   Object.freeze({
     id: 'DIMEDIT ROTATE',

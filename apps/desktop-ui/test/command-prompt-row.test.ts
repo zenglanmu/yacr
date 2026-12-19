@@ -40,6 +40,11 @@ test('the controller composes one full prompt line for plugin, text and tool ste
   assert.ok(hook.includes('t(TEXT_STEP_PROMPT_KEY)'));
   assert.ok(hook.includes('const toolStepKey = toolStepPromptKey(tool);'));
   assert.ok(hook.includes('t(toolStepKey)'));
+  // HATCH's *Pick points* capture appends its real captured count as its own
+  // sentence (the shared prompt keys stay parameter-free for the status bar's
+  // hover title, which calls the same resolver without parameters).
+  assert.ok(hook.includes('hatchPickCapturedPoints(tool)'));
+  assert.ok(hook.includes('HATCHPICK_CAPTURED_POINTS_KEY'));
   // It is published on the shared controller so both presentations read it.
   assert.ok(hook.includes('promptLine,'));
 });

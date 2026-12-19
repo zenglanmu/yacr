@@ -147,6 +147,9 @@ impl Application {
         if let Some(location) = parsed.qp_location {
             session.set_qp_location(location)?;
         }
+        if let Some(value) = parsed.selection_cycling {
+            session.set_selection_cycling(i32::from(value))?;
+        }
         // The polar-tracking tokens are session-only; `set_autosnap` applies the
         // same `ORTHO` exclusion the `SETVAR` writer does.
         if let Some(bits) = parsed.autosnap {
@@ -319,6 +322,8 @@ struct ParsedAssignments {
     osnap_mode: Option<u16>,
     qp_mode: Option<i16>,
     qp_location: Option<u8>,
+    /// `SELECTIONCYCLING` (session/registry token; `-2..=2`).
+    selection_cycling: Option<i16>,
     // The polar-tracking tokens (registry-style, session-only).
     autosnap: Option<u16>,
     polar_increment: Option<f64>,
@@ -404,6 +409,17 @@ impl ParsedAssignments {
                     parsed.qp_location =
                         Some(SessionState::parse_qp_location(value).ok_or_else(|| {
                             invalid_value(&name, value, "0 (cursor-dependent) or 1 (static)")
+                        })?)
+                }
+                "SELECTIONCYCLING" => {
+                    parsed.selection_cycling =
+                        Some(SessionState::parse_selection_cycling(value).ok_or_else(|| {
+                            invalid_value(
+                                &name,
+                                value,
+                                "-2..=2 (0 off, 1 badge, 2 badge + Windows selection dialog, \
+                                 negative = off but the setting is stored)",
+                            )
                         })?)
                 }
                 // The polar-tracking tokens: the same strict grammars `SETVAR`

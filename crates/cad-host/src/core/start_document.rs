@@ -360,6 +360,62 @@ pub(crate) struct HoverState {
     /// also what tells the profile log apart from a cached move.
     pub queries: Cell<u64>,
 }
+/// Transient selection-cycling state (`SELECTIONCYCLING`), never persisted.
+///
+/// Two facts the chrome's status block needs, both from the **real**
+/// multi-candidate pick:
+///
+/// * `step` — the overlap stack the last `Shift+Space` resolved, with the
+///   identity it was resolved against (document, viewport, drawing scene
+///   identity, layer-override fingerprint and the logical point) plus the
+///   candidate count and the selected index. It is what `cad_status.selectionCycling
+///   .index` reports, and it is cleared by a click, `Esc`, the variable being
+///   switched off or a tool takeover — a stale index must never outlive its
+///   stack;
+/// * `hover` — the overlap size under the live cursor, recorded by the hover
+///   query while the variable is positive. It is the badge's real data (the
+///   official "a badge displays when you hover over objects that overlap"), not
+///   a re-query the chrome performs.
+///
+/// Pure session state: nothing here writes the database, a revision, a history
+/// entry or a persisted preference.
+#[derive(Default)]
+pub(crate) struct SelectionCycleState {
+    /// The live cycling step, if any.
+    pub step: RefCell<Option<SelectionCycleStep>>,
+    /// The overlap stack size the last hover query saw at the live cursor.
+    pub hover: RefCell<Option<HoverOverlap>>,
+}
+/// One resolved cycling step: the stack identity and the selected index.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct SelectionCycleStep {
+    /// The document the stack was resolved in.
+    pub document: cad_domain::DocumentId,
+    /// The viewport whose camera produced the ray.
+    pub viewport: cad_domain::ViewportId,
+    /// The drawing's scene identity at resolution time.
+    pub scene: cad_domain::SceneIdentity,
+    /// The session layer-override fingerprint at resolution time.
+    pub overrides: u64,
+    /// The logical cursor point the stack was resolved at.
+    pub point: [f64; 2],
+    /// The `SELECTIONCYCLING` value in force when the step was taken. A later
+    /// `SETVAR`/Ctrl+W write invalidates the step, so a stale index can never be
+    /// reported (or continued) under a different setting.
+    pub value: i16,
+    /// The number of distinct candidates (always `>= 2` for a live step).
+    pub candidates: usize,
+    /// The zero-based index of the selected candidate.
+    pub index: usize,
+}
+/// The overlap stack size the last hover query resolved at one cursor point.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct HoverOverlap {
+    /// The logical cursor point the hover query ran at.
+    pub point: [f64; 2],
+    /// The number of distinct candidates under the pickbox.
+    pub candidates: usize,
+}
 /// Registered queue empty-to-nonempty wake callback.
 pub(crate) type RequestWaker = Rc<dyn Fn()>;
 /// Timing and one-report-per-document bookkeeping for the recovery snapshot

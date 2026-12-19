@@ -52,6 +52,32 @@ export interface CadRuntimeAlias {
   readonly command: string;
 }
 
+/**
+ * The session selection-cycling block (`cad_status.selectionCycling`).
+ *
+ * `value` is the stored `SELECTIONCYCLING` system variable, verbatim:
+ * `0` = display options off, `1` = a badge when hovering overlapping objects,
+ * `2` = badge + the Windows-only Selection dialog box (stored here; this build
+ * shows the same badge and does not implement that dialog), and a negative value
+ * = off but the setting is stored (Ctrl+W's toggle). `enabled` is `value > 0`.
+ *
+ * `candidates`/`index` come from the host's **real** multi-candidate pick:
+ * `candidates` is the overlap-stack size at the live cursor (`0` = none/off,
+ * `1` = a single object), and `index` is the zero-based candidate `Shift+Space`
+ * last selected, or `null` when no cycling step is live. Nothing here is a
+ * mirrored or invented count.
+ */
+export interface CadSelectionCycling {
+  /** The raw `SELECTIONCYCLING` value (`-2..=2`). */
+  readonly value: number;
+  /** Whether the display options are on (`value > 0`). */
+  readonly enabled: boolean;
+  /** The real overlap-stack size at the live cursor (`0` = none). */
+  readonly candidates: number;
+  /** The selected candidate's zero-based index, or `null` when no step is live. */
+  readonly index: number | null;
+}
+
 /** One saved session-scoped named UCS (`cad_status.ucsNamed[]`). */
 export interface CadNamedUcs {
   readonly name: string;

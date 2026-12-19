@@ -57,7 +57,11 @@ import {
   textEscapeAction,
   toolTextPrefill,
 } from '../tools/text.ts';
-import { toolStepPromptKey } from '../cad/cad.ts';
+import {
+  HATCHPICK_CAPTURED_POINTS_KEY,
+  hatchPickCapturedPoints,
+  toolStepPromptKey,
+} from '../cad/cad.ts';
 import {
   commandLineCanSubmit,
   commandLineDisabled,
@@ -182,12 +186,22 @@ export function useCommandLine(): CommandLineController {
   // longer carries this sentence: a single fixed-height row cannot show a CIRCLE
   // or HATCH prompt without clipping it (see `CommandLine.tsx`'s prompt row).
   const toolStepKey = toolStepPromptKey(tool);
+  // HATCH's *Pick points* capture is the one prompt whose copy is otherwise the
+  // same for one and for N internal points, so its real captured count is
+  // appended as its own sentence (the shared prompt keys stay parameter-free for
+  // the status bar's hover title). The count comes from the host's `tool.points`
+  // and therefore follows `U`/Undo at once. With no seed captured there is
+  // nothing to count, so the suffix is omitted instead of reading "0".
+  const capturedPoints = hatchPickCapturedPoints(tool);
+  const capturedSuffix = capturedPoints !== null && capturedPoints > 0
+    ? ` \u00b7 ${t(HATCHPICK_CAPTURED_POINTS_KEY, { count: capturedPoints })}`
+    : '';
   const promptLine = promptMode
     ? (prompt?.message || null)
     : textMode
       ? t(TEXT_STEP_PROMPT_KEY)
       : toolStepKey !== null
-        ? t(toolStepKey)
+        ? `${t(toolStepKey)}${capturedSuffix}`
         : null;
   // The host's prefill for this text step: `TEXTEDIT` sends the selected text so
   // the user edits it instead of retyping; a fresh `TEXT` sends nothing.

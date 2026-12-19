@@ -316,11 +316,39 @@ pub(crate) fn pagesetup_grammar_parses_paper_and_optional_scale_and_rotation() {
             scale: Some((1.0, 2.0)),
             rotation: PlotRotation::Degrees90,
         },
-        "layout and paper are single tokens, like LAYOUTWIZARD"
+        "unquoted layout and paper are single tokens, like LAYOUTWIZARD"
     );
     let spaced = parse_pagesetup_argument("Sheet One A3 420 297")
-        .expect_err("a layout name with a space is not addressable here");
+        .expect_err("an unquoted layout name with a space is not addressable here");
     assert!(spaced.contains("finite numbers > 0"), "{spaced}");
+    // A **quoted** name may contain spaces: a printed paper name such as
+    // `ISO A4 (210.00 x 297.00 MM)` is what a drawing's PLOTSETTINGS really
+    // stores, so the write form must be able to carry it back.
+    assert_eq!(
+        parse_pagesetup_argument("\"Sheet One\" \"ISO A4 (210.00 x 297.00 MM)\" 210 297 1:2 90")
+            .expect("quoted names parse"),
+        LayoutPayload::PageSetup {
+            layout: "Sheet One".into(),
+            paper: PaperSetup {
+                name: "ISO A4 (210.00 x 297.00 MM)".into(),
+                width: 210.0,
+                height: 297.0,
+            },
+            scale: Some((1.0, 2.0)),
+            rotation: PlotRotation::Degrees90,
+        },
+        "a quoted name is one name token, like the drawing's other name arguments"
+    );
+    for unclosed in [
+        "\"Sheet One A3 420 297",
+        "SheetOne \"A4 210 297",
+        "\"\" A4 210 297",
+    ] {
+        assert!(
+            parse_pagesetup_argument(unclosed).is_err(),
+            "an unclosed or empty quoted name is refused: {unclosed}"
+        );
+    }
     assert_eq!(
         parse_pagesetup_argument("SheetOne A4 210 297 270").expect("rotation without scale"),
         LayoutPayload::PageSetup {

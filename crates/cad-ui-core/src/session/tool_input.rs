@@ -59,7 +59,13 @@ impl CadSession {
             .map_err(|error| cad_error_text(&error))
     }
 
-    /// Drop the most recent LINE vertex (the most recent segment).
+    /// Undo the active capture's most recent step.
+    ///
+    /// This is the prompt's own `Undo` option: a LINE vertex (dropping the most
+    /// recent segment) or a HATCH *Pick points* internal point (the official
+    /// `-HATCH` `Pick internal point or [Select objects/Undo/settings]`). It is a
+    /// capture-state drop, never a database edit; a kind with no per-step undo
+    /// refuses by name, and Esc cancels the whole capture.
     pub fn undo_tool_point(&self) -> Result<(), String> {
         let mut controller = self.core.controller.borrow_mut();
         controller

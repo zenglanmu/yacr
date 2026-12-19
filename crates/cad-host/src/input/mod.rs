@@ -16,6 +16,7 @@ mod lasso;
 mod mesh_target;
 mod pointer;
 mod queue;
+mod selection_cycle;
 mod solid_face;
 
 pub(crate) use face_tool::solid_face_tool;

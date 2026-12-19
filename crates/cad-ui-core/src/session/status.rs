@@ -107,15 +107,17 @@ mod tests {
 }
 mod assemble_status;
 mod cad_camera;
+mod cad_grip_size;
 mod cad_status;
 pub(crate) use assemble_status::assemble_status;
 pub use cad_camera::{
     CadCamera, CadGuideStyle, CadPopup, CadSelection, CadSelectionRow, CadSpecVisibility, CadTool,
     OpenedSource,
 };
+pub use cad_grip_size::CadGripSize;
 pub(crate) use cad_status::{document_capabilities, DocumentCapabilities};
 pub use cad_status::{
     CadCurrentProperties, CadFindOptions, CadGripSuppression, CadNamedUcsStatus, CadPolarSettings,
-    CadPolarTracking, CadRuntimeAliasStatus, CadStatus, CadSystemVariableStatus,
-    CadTableStyleRowStatus, CadTableStyleStatus, CadUcs,
+    CadPolarTracking, CadRuntimeAliasStatus, CadSelectionCycling, CadStatus,
+    CadSystemVariableStatus, CadTableStyleRowStatus, CadTableStyleStatus, CadUcs,
 };

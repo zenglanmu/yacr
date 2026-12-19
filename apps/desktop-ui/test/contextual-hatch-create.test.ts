@@ -26,7 +26,13 @@ import { ARGUMENT_COMMANDS, DOCUMENT_SCOPED_COMMANDS, SELECTION_REQUIREMENTS } f
 import { TOOL_PARAMETERS } from '../src/tools/tool-parameter-owners.ts';
 import { TOOL_PARAMETER_SPECS } from '../src/tools/tool-parameter-specs.ts';
 import { HATCH_OPTION_TOOL_KEYS, toolOptionsActive } from '../src/tools/tool-options.ts';
-import { TOOL_READY_PROMPTS, TOOL_STEP_PROMPTS, toolStepPromptKey } from '../src/cad/cad.ts';
+import {
+  HATCHPICK_CAPTURED_POINTS_KEY,
+  TOOL_READY_PROMPTS,
+  TOOL_STEP_PROMPTS,
+  hatchPickCapturedPoints,
+  toolStepPromptKey,
+} from '../src/cad/cad.ts';
 
 const zh = await readCatalog('zh-CN');
 const en = await readCatalog('en');
@@ -173,7 +179,11 @@ test('the pick-points capture owns HATCH\'s ten rows under the HATCH command', (
     'tool.prompt.hatchpick.ready');
   assert.equal(toolStepPromptKey({ key: 'draw.hatchpick', points: 3, ready: true }),
     'tool.prompt.hatchpick.ready');
-  for (const key of ['tool.prompt.hatchpick.pick_internal', 'tool.prompt.hatchpick.ready']) {
+  for (const key of [
+    'tool.prompt.hatchpick.pick_internal',
+    'tool.prompt.hatchpick.ready',
+    HATCHPICK_CAPTURED_POINTS_KEY,
+  ]) {
     assert.equal(typeof zh[key], 'string', `zh-CN ${key}`);
     assert.equal(typeof en[key], 'string', `en ${key}`);
   }
@@ -182,6 +192,21 @@ test('the pick-points capture owns HATCH\'s ten rows under the HATCH command', (
   assert.match(zh['tool.prompt.hatchpick.ready'], /Esc/);
   assert.match(en['tool.prompt.hatchpick.ready'], /Enter/);
   assert.match(en['tool.prompt.hatchpick.ready'], /Esc/);
+  // The `-HATCH` *Pick internal point* prompt's real option keyword is `Undo`
+  // (`Pick internal point or [Select objects/Undo/settings]`), so both prompt
+  // sentences name `U` instead of an invented Backspace key.
+  assert.match(zh['tool.prompt.hatchpick.pick_internal'], /U /);
+  assert.match(zh['tool.prompt.hatchpick.ready'], /U /);
+  assert.match(en['tool.prompt.hatchpick.pick_internal'], /U removes/);
+  assert.match(en['tool.prompt.hatchpick.ready'], /U to remove/);
+  // The captured count is its own parameterised sentence, resolved only for the
+  // pick-points capture from the host's real point count.
+  assert.match(zh[HATCHPICK_CAPTURED_POINTS_KEY], /\{count\}/);
+  assert.match(en[HATCHPICK_CAPTURED_POINTS_KEY], /\{count\}/);
+  assert.equal(hatchPickCapturedPoints({ key: 'draw.hatchpick', points: 3, ready: true }), 3);
+  assert.equal(hatchPickCapturedPoints({ key: 'draw.hatchpick', points: 0, ready: false }), 0);
+  assert.equal(hatchPickCapturedPoints({ key: 'draw.line', points: 3, ready: true }), null);
+  assert.equal(hatchPickCapturedPoints(null), null);
 });
 
 test('the property rows name real hatch tool parameters, never invented ones', () => {

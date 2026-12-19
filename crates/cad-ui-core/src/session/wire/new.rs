@@ -171,7 +171,13 @@ pub fn tool_point(
     })?;
     Ok(CadCommandAck::accepted())
 }
-/// `cad_tool_option`: admit the LINE next-point `Close` or `Undo` option.
+/// `cad_tool_option`: admit the capture prompt's `Close` or `Undo` option.
+///
+/// `Close` is LINE's next-point option (closing the chain to its first point);
+/// `Undo` is LINE's segment undo **and** HATCH's *Pick points* internal-point undo
+/// (the official `-HATCH` `Pick internal point or [Select objects/Undo/settings]`).
+/// Whether the live capture really accepts it is the capture state machine's
+/// answer, never assumed here.
 pub fn tool_option(
     target: &mut dyn AdmissionTarget,
     option: &str,

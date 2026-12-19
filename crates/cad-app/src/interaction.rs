@@ -220,6 +220,18 @@ pub enum InteractionRequest {
         point: PointInput,
         mode: SelectionMode,
     },
+    /// `Shift+Space`: select the next candidate of the overlapping stack under
+    /// the live cursor.
+    ///
+    /// The request carries **no** candidate list and no point: the host resolves
+    /// the stack itself through the one multi-candidate pick at its own current
+    /// cursor ([`Self::MoveCursor`]'s last validated position), so a UI can never
+    /// inject an identity the pick did not find. `candidates[0]` stays exactly
+    /// what a click selects; this request only steps further down the same stack
+    /// while `SELECTIONCYCLING` is positive. No candidate, a miss, a single
+    /// candidate or a disabled variable is a named status sentence, never a
+    /// fabricated selection.
+    CycleSelection,
     CapturePoint(PointInput),
     /// A double-click on the CAD surface: re-apply the last PressPull distance to
     /// the current selection (the first click already selected the face/body).

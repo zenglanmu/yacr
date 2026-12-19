@@ -16,6 +16,7 @@ import { CATALOGS } from './catalogs.ts';
 import { createTranslator, initialLocale, LOCALES } from './i18n.ts';
 import { canvasSessionFromShell, palettesOffered, readOnlyViewer, surfaceModeFromShell } from './cad/surface.ts';
 import { polarTrackingCommand, statusPolarTrackingOn } from './cad/polar-tracking.ts';
+import { selectionCyclingToggleCommand } from './cad/cad-status-shape.ts';
 import type { CadStatus } from './cad/cad-status.ts';
 import type { CadCommandResult } from './cad/cad-command.ts';
 import { awaitingToolText } from './tools/text.ts';
@@ -195,7 +196,7 @@ function Shell() {
   // The CAD session wiring (the one `probe_input` lane, the `dom-canvas` transport,
   // the binding to the partition and the host's push stream) lives in
   // `shell/use-shell-session.ts`.
-  const { framesRef, suspendGate, aliasPairs, catalogNames, vocabularyRef } = useShellSession({
+  const { framesRef, suspendGate, aliasPairs, catalogNames, vocabularyRef, pushInput } = useShellSession({
     status,
     surfaceMode,
     surfaceNode,
@@ -461,6 +462,16 @@ function Shell() {
     polarCommand: () => (status === null || status.polar === undefined
       ? null
       : polarTrackingCommand(status, !statusPolarTrackingOn(status))),
+    // Ctrl+W and the status-bar `SC` chip share one `SETVAR SELECTIONCYCLING`
+    // write computed from the host-reported value (the documented
+    // `1 -> -1 -> 1` / `0 -> 1` toggle), so the key and the chip cannot disagree.
+    selectionCyclingCommand: () => selectionCyclingToggleCommand(status),
+    // Shift+Space steps the real overlap stack. Absent when the host does not
+    // project `selectionCycling` (e.g. the read-only Web viewer), so the key
+    // keeps its browser meaning there instead of sending an unknown wire kind.
+    cycleSelection: status?.selectionCycling === undefined
+      ? null
+      : () => { pushInput({ kind: 'cycle_selection' }); },
     submitCommand,
     saveGatePending,
     chromeSurfaces,

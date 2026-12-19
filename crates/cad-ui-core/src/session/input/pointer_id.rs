@@ -311,6 +311,11 @@ pub(crate) fn plan_input(
         // retained press (the frontend sends `pointer_cancel` before it starts)
         // and never selects/captures.
         InputKind::Pinch => Ok((vec![pinch_request(input, revision)?], press)),
+        // `Shift+Space` (selection cycling): a keyboard-only, coordinate-free
+        // session event. It rides the ordinary interaction funnel (the host
+        // resolves the candidate stack itself), ends no press and demands no
+        // metrics revision it does not carry.
+        InputKind::CycleSelection => Ok((vec![InteractionRequest::CycleSelection], press)),
         InputKind::Wheel | InputKind::Resize => {
             Ok((vec![interaction_request(input, revision)?], press))
         }

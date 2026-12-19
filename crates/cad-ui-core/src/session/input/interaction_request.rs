@@ -57,6 +57,9 @@ pub(crate) fn interaction_request(
         // the cursor overlay. Any coordinates it happens to carry are ignored
         // (exactly like cancel/blur), so it makes no metrics-revision demand.
         InputKind::PointerLeave => Ok(InteractionRequest::ClearCursor),
+        // The keyboard-only selection-cycling step: no coordinates, no press
+        // state (the host resolves the stack at its own live cursor).
+        InputKind::CycleSelection => Ok(InteractionRequest::CycleSelection),
     }
 }
 /// A canvas-local position tagged with the current metrics revision.

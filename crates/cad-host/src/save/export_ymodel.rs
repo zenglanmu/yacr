@@ -226,17 +226,32 @@ impl HostCore {
         Ok(PlotOutcome { dropped })
     }
 
-    /// The database clone and default layout to plot: the sheet with the most
-    /// viewports, else the first, excluding the synthesised model-space
-    /// `LayoutId(0)` "Model" (model space is not a sheet).
+    /// The database clone and the layout to plot: **the sheet the session is
+    /// on**, else the populated-sheet fallback, excluding the synthesised
+    /// model-space `LayoutId(0)` "Model" (model space is not a sheet).
+    ///
+    /// The session's own sheet wins because a plot is an action on the layout
+    /// the user is looking at — the first question a command-line plot asks is
+    /// the layout name, and the dialog titles itself after the active sheet.
+    /// Picking "the sheet with the most viewports" instead would plot a
+    /// different sheet than the one on screen (Layout1's frame while Layout2 is
+    /// current), which reads as a silent wrong output rather than a refusal.
+    ///
+    /// Model space has no page setup of its own (`LayoutId(0)` is excluded and
+    /// only paper layouts carry `PLOTSETTINGS`), so with the model tab current
+    /// there is no session sheet to honour: the populated sheet is kept as the
+    /// documented fallback instead of failing the whole plot. A stale session id
+    /// (a layout deleted while selected) takes the same fallback rather than
+    /// failing.
     ///
     /// Drift risk (P6): the CLI keeps an equivalent `select_plot_layout`
-    /// (`crates/cad-cli-tools/src/ops.rs`). The two must stay behaviourally
-    /// identical; a shared helper would need to live in `cad-representation`.
+    /// (`crates/cad-cli-tools/src/ops/render/paper_json.rs`). The two differ only
+    /// where the carriers differ: the CLI is headless, so it plots the layout
+    /// named by `--layout` and guesses only when no layout was named; the
+    /// interactive host has a real active sheet and never has to guess.
     fn plot_layout(&self) -> CadResult<(cad_db::DrawingDatabase, cad_domain::LayoutId)> {
-        let drawing = self
-            .controller
-            .borrow()
+        let controller = self.controller.borrow();
+        let drawing = controller
             .drawing()
             .ok_or_else(|| CadError::InvalidInput(self.message("plot.no_document", &[])))?;
         let descriptors: Vec<_> = cad_representation::enumerate_layouts(drawing.as_ref())
@@ -245,6 +260,11 @@ impl HostCore {
             .collect();
         if descriptors.is_empty() {
             return Err(CadError::InvalidInput(self.message("plot.no_layout", &[])));
+        }
+        if let cad_domain::SpaceId::Paper(current) = controller.session.active_space {
+            if let Some(sheet) = descriptors.iter().find(|d| d.id == current) {
+                return Ok(((*drawing).clone(), sheet.id));
+            }
         }
         let id = match descriptors.iter().max_by_key(|d| d.viewport_count) {
             Some(richest) if richest.viewport_count > 0 => richest.id,

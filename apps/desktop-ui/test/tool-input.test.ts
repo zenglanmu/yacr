@@ -4,6 +4,7 @@ import { toolInputFor } from '../src/commands/tool-input.ts';
 
 const line = (points: number) => ({ tool: { key: 'draw.line', points } });
 const circle = (points: number) => ({ tool: { key: 'draw.circle', points } });
+const hatchPick = (points: number) => ({ tool: { key: 'draw.hatchpick', points } });
 
 test('typed coordinates are exact at the first point and relative after it', () => {
   assert.deepEqual(toolInputFor(line(0), '#4.0,6.75'), {
@@ -32,6 +33,24 @@ test('LINE Close/Undo are options only while the LINE capture is live', () => {
   }
   assert.equal(toolInputFor(circle(2), 'C'), null);
   assert.equal(toolInputFor(null, 'C'), null);
+});
+
+test("HATCH Pick points' Undo drops the last internal point on the option lane", () => {
+  // The official `-HATCH` prompt is
+  // `Pick internal point or [Select objects/Undo/settings]`, so `U`/`Undo` is the
+  // real keyword — not a Backspace invented by the chrome.
+  for (const text of ['U', 'u', 'Undo', ' undo ']) {
+    assert.deepEqual(toolInputFor(hatchPick(3), text), { kind: 'option', option: 'undo' }, text);
+  }
+  // The option is still the prompt's keyword before the first point: the host
+  // owns the capture and refuses an empty undo by name, so the chrome routes it
+  // instead of silently reinterpreting it as the global UNDO command.
+  assert.deepEqual(toolInputFor(hatchPick(0), 'U'), { kind: 'option', option: 'undo' });
+  // HATCH has no chain to close, and the other tools keep their own routing.
+  assert.equal(toolInputFor(hatchPick(2), 'C'), null);
+  assert.equal(toolInputFor(circle(2), 'U'), null);
+  assert.deepEqual(toolInputFor(line(2), 'U'), { kind: 'option', option: 'undo' },
+    'LINE keeps its own undo option');
 });
 
 test('a typed CIRCLE radius and Ttr method use their dedicated lanes', () => {

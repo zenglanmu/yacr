@@ -24,6 +24,10 @@ mod polar_tracking;
 // The bounded session-only in-place block edit (`REFEDIT`), split out so this
 // file stays inside the code-size ceiling.
 mod refedit;
+// The `SELECTIONCYCLING` session variable (overlapping-object badge and the
+// Ctrl+W off/remembered toggle), split out so this file stays inside the
+// code-size ceiling.
+mod selection_cycling;
 mod sysvar_monitor;
 mod toggles;
 mod ucs;

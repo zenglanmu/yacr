@@ -264,7 +264,15 @@
   font-family: var(--font-ui);
   font-size: 11px;
 }
-.page-setup-manager__value { color: var(--text); }
+.page-setup-manager__value { color: var(--text); display: inline-flex; align-items: baseline; gap: 6px; }
+/* The named-setup gap: visible reason for every pending Manager action. */
+.page-setup-manager__pending-note {
+  margin: 0;
+  color: var(--text-muted);
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  line-height: 1.45;
+}
 .page-setup-manager__layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 92px;

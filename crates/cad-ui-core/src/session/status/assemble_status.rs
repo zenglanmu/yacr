@@ -110,6 +110,10 @@ pub(crate) fn assemble_status(
         osnap_mode: cad_app::SessionState::DEFAULT_OSNAP_MODE,
         qp_mode: cad_app::SessionState::DEFAULT_QP_MODE,
         qp_location: cad_app::SessionState::DEFAULT_QP_LOCATION,
+        // The session owns the selection-cycling token and the host owns the live
+        // overlap stack: `CadSession::snapshot` overlays the real block, and the
+        // assembler never invents a candidate count.
+        selection_cycling: None,
         grid_enabled,
         snap_grid_enabled,
         snap_spacing,
@@ -146,6 +150,9 @@ pub(crate) fn assemble_status(
         // The host owns the grip display rules: `CadSession::snapshot` projects
         // the live suppression facts (never inferred from a selection count).
         grip_suppression: None,
+        // The host owns the grip square size too: `CadSession::snapshot`
+        // projects the effective `GRIPSIZE` (never re-derived in the assembler).
+        grip_size: None,
         // Carried verbatim from the host's own gesture state; this assembler
         // never derives a drag from the tool/pointer fields.
         grip_drag,

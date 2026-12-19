@@ -109,6 +109,10 @@ impl InputTracker {
             InputKind::Pinch => {
                 self.set_marker_from_pointer(input);
             }
+            // `Shift+Space` (selection cycling) is keyboard-only and carries no
+            // coordinates: it moves no marker, ends no press and changes no
+            // overlay, so the tracker only advances its sequence.
+            InputKind::CycleSelection => {}
             InputKind::Resize => {
                 if let (Some(width), Some(height)) = (input.width, input.height) {
                     if width > 0.0 && height > 0.0 {

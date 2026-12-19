@@ -48,6 +48,9 @@ impl HostCore {
     pub(crate) fn clear_hover(&self) {
         self.hover.hovered.borrow_mut().clear();
         *self.hover.pending.borrow_mut() = None;
+        // The recorded overlap size describes the cursor the cleared hover was
+        // resolved at: it must not outlive that cursor.
+        self.clear_hover_overlap();
         self.hover.last_query.set(None);
         self.hover.last_query_identity.set(None);
     }
@@ -168,6 +171,13 @@ impl HostCore {
         let profile = hover_profile_enabled();
         let started = profile.then(Instant::now);
         self.metrics()?;
+        // While selection cycling is positive the hover also asks the
+        // **multi-candidate** query (one broad phase, the library's per-item
+        // precise stage), so the badge's overlap size is the same real stack
+        // `Shift+Space` would step through — `candidates[0]` is byte-identical to
+        // the single hit. With the variable off (the default) the exact
+        // single-hit path runs and no overlap stack is collected at all.
+        let cycling = self.controller.borrow().session.selection_cycling_enabled();
         let picked = {
             let c = self.controller.borrow();
             let viewport = c
@@ -177,25 +187,46 @@ impl HostCore {
                 .get(&c.viewport_id)
                 .ok_or(CadError::Cancelled)?;
             let drawing = c.drawing().ok_or(CadError::Cancelled)?;
-            let report = cad_app::picking::pick_at_screen_with_visibility_and_vendor(
-                &drawing,
-                c.document_id,
-                &viewport.camera,
-                logical,
-                viewport.logical_size,
-                &policy,
-                cad_app::BackFacePolicy::Cull,
-                &c.session.layer_overrides,
-                // The hidden set is part of the one visibility predicate, so a
-                // HIDEOBJECTS/ISOLATEOBJECTS ref never hovers.
-                &c.session.hidden_entities,
-                // Hover shares the click catalogue, so a vendor-backed opaque
-                // entity highlights exactly as it selects (ADR-0028 D2).
-                c.application.vendor_representations.as_deref(),
-            );
-            report.map(|report| report.hit.map(|hit| hit.source))
+            if cycling {
+                cad_app::picking::pick_candidates_at_screen(
+                    &drawing,
+                    c.document_id,
+                    &viewport.camera,
+                    logical,
+                    viewport.logical_size,
+                    &policy,
+                    cad_app::BackFacePolicy::Cull,
+                    &c.session.layer_overrides,
+                    &c.session.hidden_entities,
+                    c.application.vendor_representations.as_deref(),
+                )
+                .map(|stack| {
+                    (
+                        stack.candidates.first().map(|hit| hit.source.clone()),
+                        Some(stack.candidates.len()),
+                    )
+                })
+            } else {
+                cad_app::picking::pick_at_screen_with_visibility_and_vendor(
+                    &drawing,
+                    c.document_id,
+                    &viewport.camera,
+                    logical,
+                    viewport.logical_size,
+                    &policy,
+                    cad_app::BackFacePolicy::Cull,
+                    &c.session.layer_overrides,
+                    // The hidden set is part of the one visibility predicate, so a
+                    // HIDEOBJECTS/ISOLATEOBJECTS ref never hovers.
+                    &c.session.hidden_entities,
+                    // Hover shares the click catalogue, so a vendor-backed opaque
+                    // entity highlights exactly as it selects (ADR-0028 D2).
+                    c.application.vendor_representations.as_deref(),
+                )
+                .map(|report| (report.hit.map(|hit| hit.source), None))
+            }
         };
-        let picked = match picked {
+        let (picked, overlap) = match picked {
             Ok(picked) => picked,
             Err(error) => {
                 // A hover that cannot be resolved is an explicit refusal, never
@@ -204,6 +235,10 @@ impl HostCore {
                 return Err(error);
             }
         };
+        match overlap {
+            Some(count) => self.record_hover_overlap(logical, count),
+            None => self.clear_hover_overlap(),
+        }
         if let Some(started) = started {
             // Opt-in (`YACR_PROFILE_PICK`, the same gate the pick path itself
             // uses) and measured, never estimated. A local/synthetic number: it

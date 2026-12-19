@@ -71,6 +71,9 @@ pub fn unsupported_status(error: Option<String>) -> CadStatus {
         // session: QPMODE -1 (off, retained) and QPLOCATION 0.
         qp_mode: cad_app::SessionState::DEFAULT_QP_MODE,
         qp_location: cad_app::SessionState::DEFAULT_QP_LOCATION,
+        // No session means no SELECTIONCYCLING value and no overlap stack: the
+        // additive block is absent rather than a fabricated off state.
+        selection_cycling: None,
         grid_enabled: false,
         // No session means no installed grid-snap switch to advertise…
         snap_grid_enabled: false,
@@ -116,6 +119,9 @@ pub fn unsupported_status(error: Option<String>) -> CadStatus {
         // No session means no selection, so no grip display rule can suppress
         // anything: the additive block is absent, never a fabricated zero.
         grip_suppression: None,
+        // No session means no settings surface either, so the grip size block is
+        // absent rather than a fabricated default.
+        grip_size: None,
         // No session means no pointer and therefore no grip drag to cancel.
         grip_drag: false,
         // No host sampler produced metrics for a probe/unsupported snapshot:

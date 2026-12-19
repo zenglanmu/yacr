@@ -39,10 +39,11 @@ test('the grip limit is a generic number row on the Selection page, written thro
   assert.equal(field.kind, 'number');
   assert.equal(field.tab, 'selection');
   // It sits with the other pointer-feedback rows, between the aperture and the
-  // 2D drag scheme.
+  // grip square size (and then the 2D drag scheme).
   const selection = fieldsForTab('selection').map(entry => entry.id);
   assert.equal(selection.indexOf('gripObjLimit'), selection.indexOf('apertureSize') + 1);
-  assert.equal(selection.indexOf('leftDragPans'), selection.indexOf('gripObjLimit') + 1);
+  assert.equal(selection.indexOf('gripSize'), selection.indexOf('gripObjLimit') + 1);
+  assert.equal(selection.indexOf('leftDragPans'), selection.indexOf('gripSize') + 1);
   // The `cad_settings` field and the `cad_set_setting` key are the same
   // camelCase spelling; the persisted leaf is `view.grip.objLimit` (host side).
   assert.equal(field.wire, 'gripObjLimit');

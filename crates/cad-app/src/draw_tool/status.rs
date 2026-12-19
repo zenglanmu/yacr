@@ -143,6 +143,25 @@ impl DrawPreview {
                 format!("{}: specify the insertion point", self.kind.key())
             };
         }
+        // HATCH *Pick points* (the bare HATCH capture) is open-ended with a
+        // one-point minimum, and the official `-HATCH` prompt offers `Undo` on
+        // every pick (`Pick internal point or [Select objects/Undo/settings]`).
+        // The line names the real count and that option key; the catalog carries
+        // the localized sentence for the chrome. Locale-neutral ASCII like the
+        // other open-ended lines below.
+        if self.kind == DrawToolKind::HatchPick {
+            return if self.points.is_empty() {
+                "hatchpick: pick an internal point; Enter applies once one is captured, Esc \
+                 cancels"
+                    .to_string()
+            } else {
+                format!(
+                    "hatchpick: {} internal point(s) captured; pick more, U removes the last \
+                     point, Enter applies, Esc cancels",
+                    self.points.len()
+                )
+            };
+        }
         if self.kind.arity().is_open_ended() {
             let minimum = self.kind.required_points();
             // DIMBASELINE/DIMCONTINUE: the first capture step is the base

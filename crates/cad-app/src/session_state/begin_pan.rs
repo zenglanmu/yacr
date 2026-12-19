@@ -178,7 +178,11 @@ impl SessionState {
         }
     }
 
-    /// Undo the most recent LINE vertex (drop the last segment).
+    /// Undo the most recent capture step: a LINE vertex (dropping the last
+    /// segment) or a HATCH *Pick points* internal point.
+    ///
+    /// This is a capture-state drop only — nothing is written, and the remaining
+    /// seeds are what the next Enter applies.
     pub fn undo_draw_point(&mut self) -> CadResult<()> {
         match &mut self.tool {
             ToolState::Drawing(capture) => capture.tool.undo_last_point(),

@@ -20,11 +20,14 @@ import {
   pageSetupLayoutErrorKey,
   pageSetupLayouts,
   pageSetupManagerCurrentLayout,
+  pageSetupManagerCurrentSetup,
   pageSetupManagerDetails,
   pageSetupManagerModel,
   pageSetupManagerRows,
+  pageSetupPlotSize,
   pageSetupSetCurrentCommand,
   newPageSetupModel,
+  quotePageSetupName,
 } from '../src/cad/page-setup.ts';
 
 const zh = await readCatalog('zh-CN');
@@ -77,11 +80,22 @@ test('page setup model selects the active layout and validates every field', () 
   assert.equal(pageSetupChanged(paper, { ...draft, scale: '1:0' }), null);
   assert.equal(pageSetupCommand('Layout1', { ...draft, paperName: 'A3', width: '420', rotation: '90', scale: '1:2' }),
     'PAGESETUP Layout1 A3 420 297 1:2 90');
-  assert.equal(pageSetupCommand('Layout 1', draft), null);
+  // A name with spaces is quoted with the host grammar's own name convention,
+  // so a drawing whose layout/paper names contain spaces stays writable.
+  assert.equal(pageSetupCommand('Layout 1', draft), 'PAGESETUP "Layout 1" A4 210 297 1:1 0');
+  assert.equal(
+    pageSetupCommand('Layout1', { ...draft, paperName: 'ISO A4 (210.00 x 297.00 MM)' }),
+    'PAGESETUP Layout1 "ISO A4 (210.00 x 297.00 MM)" 210 297 1:1 0',
+  );
+  assert.equal(pageSetupCommand('Layout "1"', draft), null, 'a quote inside a name is not representable');
   assert.equal(pageSetupCommand('Layout1', { ...draft, width: '0' }), null);
+  assert.equal(quotePageSetupName('A4'), 'A4');
+  assert.equal(quotePageSetupName(' ISO A4 '), '"ISO A4"');
+  assert.equal(quotePageSetupName(''), null);
+  assert.equal(quotePageSetupName('A"4'), null);
+  assert.equal(quotePageSetupName('A\u0001B'), null);
   for (const [field, value, key] of [
     ['paperName', '', 'page_setup.error.paper_name'],
-    ['paperName', 'A 4', 'page_setup.error.paper_name'],
     ['paperName', 'A"4', 'page_setup.error.paper_name'],
     ['width', '0', 'page_setup.error.size'],
     ['height', 'x', 'page_setup.error.size'],
@@ -91,8 +105,11 @@ test('page setup model selects the active layout and validates every field', () 
   ]) {
     assert.equal(pageSetupFieldErrorKey(field, value), key, `${field}=${value}`);
   }
+  // A paper name with spaces is a real stored value, not an error.
+  assert.equal(pageSetupFieldErrorKey('paperName', 'ISO A4 (210.00 x 297.00 MM)'), null);
   assert.equal(pageSetupLayoutErrorKey('Layout1'), null);
-  assert.equal(pageSetupLayoutErrorKey('Layout 1'), 'page_setup.error.layout_name');
+  assert.equal(pageSetupLayoutErrorKey('Layout 1'), null);
+  assert.equal(pageSetupLayoutErrorKey('Layout "1"'), 'page_setup.error.layout_name');
   assert.equal(pageSetupLayoutErrorKey(''), 'page_setup.error.layout_name');
 });
 
@@ -172,10 +189,11 @@ test('Page Setup Manager model projects real layouts, details and real/pending a
 
   const rows = pageSetupManagerRows(status);
   assert.deepEqual(rows.map(row => [row.id, row.label, row.current]), [
-    [1, '*Layout1*', false],
-    [2, '*Layout2*', true],
-    [3, '*Locked*', false],
+    [1, 'Layout1', false],
+    [2, 'Layout2', true],
+    [3, 'Locked', false],
   ]);
+  assert.equal(pageSetupPlotSize(rows[1].paper), 'A3 (420 x 297 mm)');
   assert.equal(initialPageSetupManagerSelection(status), 2);
   assert.equal(initialPageSetupManagerSelection({ ...status, activeSpace: { kind: 'model' } }), 1);
   assert.equal(initialPageSetupManagerSelection(null), null);
@@ -183,13 +201,19 @@ test('Page Setup Manager model projects real layouts, details and real/pending a
   const model = pageSetupManagerModel(status, 1);
   assert.equal(model.selected?.id, 1);
   assert.equal(model.currentLayout.name, 'Layout2');
-  assert.equal(model.currentPageSetupName, null);
+  // The current layout stores a real page setup: the `<None>` placeholder would
+  // hide it, and a `*Layout2*` name would claim a named setup that does not exist.
+  assert.deepEqual(model.currentPageSetup, {
+    paper: 'A3 (420 x 297 mm)',
+    provenanceKey: 'page_setup.provenance.default',
+  });
   assert.equal(model.buttons.setCurrent.enabled, true);
   assert.equal(model.buttons.setCurrent.command, 'SPACE #1');
   assert.equal(model.buttons.modify.enabled, true);
-  assert.equal(model.buttons.create.enabled, true);
+  // No drawing-level library of named page setups exists, so New stays pending.
+  assert.equal(model.buttons.create.enabled, false);
   assert.equal(model.buttons.create.command, null);
-  assert.equal(model.buttons.create.pendingKey, null);
+  assert.equal(model.buttons.create.pendingKey, 'page_setup_manager.pending.new');
   assert.equal(model.buttons.importSetup.enabled, false);
   assert.equal(model.buttons.importSetup.pendingKey, 'page_setup_manager.pending.import');
   assert.equal(model.buttons.help.enabled, false);
@@ -211,20 +235,46 @@ test('Page Setup Manager model projects real layouts, details and real/pending a
   assert.equal(pageSetupSetCurrentCommand(null), null);
 
   const details = pageSetupManagerDetails(rows[1]);
+  assert.equal(details.find(detail => detail.id === 'paper_size')?.value, 'A3 (420 x 297 mm)');
   assert.equal(details.find(detail => detail.id === 'paper_name')?.value, 'A3');
   assert.equal(details.find(detail => detail.id === 'width')?.value, '420 mm');
   assert.equal(details.find(detail => detail.id === 'height')?.value, '297 mm');
   assert.equal(details.find(detail => detail.id === 'scale')?.value, '1:2');
   assert.equal(details.find(detail => detail.id === 'rotation')?.value, '90°');
+  assert.deepEqual(
+    details.find(detail => detail.id === 'provenance'),
+    {
+      id: 'provenance',
+      labelKey: 'page_setup_manager.detail.provenance',
+      value: 'default',
+      valueKey: null,
+      realValueKey: 'page_setup.provenance.default',
+      pending: false,
+    },
+  );
   for (const id of ['device_name', 'plotter', 'plot_style_table', 'plot_area', 'where', 'description']) {
     const row = details.find(detail => detail.id === id);
     assert.equal(row?.pending, true, id);
     assert.equal(row?.value, null, id);
     assert.equal(row?.valueKey, 'page_setup_manager.pending.not_modeled', id);
+    assert.equal(row?.realValueKey, null, id);
+  }
+  // The real rows carry no pending placeholder key.
+  for (const id of ['paper_size', 'paper_name', 'width', 'height', 'scale', 'rotation']) {
+    const row = details.find(detail => detail.id === id);
+    assert.equal(row?.pending, false, id);
+    assert.equal(row?.valueKey, null, id);
   }
   const noPaper = pageSetupManagerDetails(rows[0]);
   assert.equal(noPaper.some(detail => detail.id === 'paper_name'), false);
   assert.equal(noPaper.every(detail => detail.pending), true);
+  // Model space has no layout-owned record: the Manager says `<None>` rather
+  // than inventing an applied setup.
+  assert.equal(pageSetupManagerCurrentSetup({ ...status, activeSpace: { kind: 'model' } }), null);
+  assert.equal(
+    pageSetupManagerCurrentSetup({ ...status, layouts: [layout('Layout1', 1, { paper: null })], activeSpace: { kind: 'paper', id: 1 } }),
+    null,
+  );
 });
 
 test('Page Setup Manager dialog contract: official fields, real actions and pending placeholders', async () => {
@@ -367,16 +417,19 @@ test('New Page Setup dialog contract: official fields disabled, pending note and
   assert.equal(typeof zh['new_page_setup.title'], 'string');
 });
 
-test('Page Setup Manager New... opens New Page Setup while Escape only closes the new dialog', async () => {
+test('Page Setup Manager New/Import stay pending because the host has no named page-setup library', async () => {
   const manager = await readModule('components/PageSetupManagerDialog.tsx');
-  assert.ok(manager.includes("import { NewPageSetupDialog } from './NewPageSetupDialog.tsx'"));
-  assert.ok(manager.includes('const [creating, setCreating] = useState(false)'));
-  assert.ok(manager.includes('onClick={() => { setError(null); setCreating(true); }}'));
-  assert.ok(manager.includes('{creating ? ('));
-  assert.ok(manager.includes('<NewPageSetupDialog onClose={() => setCreating(false)} />'));
-  assert.ok(manager.includes('if (editing !== null || creating) return;'));
-  assert.equal(manager.includes('disabled={!model.buttons.create.enabled}'), false);
-  assert.equal(manager.includes("t('page_setup_manager.pending.new')"), false);
+  // `New...` names the gap instead of opening a form whose every action is
+  // disabled: the drawing stores one page setup per layout, not a named library.
+  assert.ok(manager.includes('disabled={!model.buttons.create.enabled}'));
+  assert.ok(manager.includes("t(model.buttons.create.pendingKey)"));
+  assert.ok(manager.includes("t('page_setup_manager.pending.note')"));
+  assert.equal(manager.includes("import { NewPageSetupDialog }"), false);
+  assert.equal(manager.includes('const [creating, setCreating]'), false);
+  // `Current page setup:` is the real stored record, not a `<None>` placeholder.
+  assert.ok(manager.includes('model.currentPageSetup'));
+  assert.ok(manager.includes("t(model.currentPageSetup.provenanceKey)"));
+  assert.ok(manager.includes('t(detail.realValueKey)'));
   assert.ok(manager.includes("if (event.key !== 'Escape' || event.isComposing) return;"));
   assert.ok(manager.includes("onPointerDown={event => { if (event.target === event.currentTarget) onClose(); }}"));
   assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(manager), false, 'no hardcoded CJK');

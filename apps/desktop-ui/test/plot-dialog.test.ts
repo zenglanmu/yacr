@@ -1,10 +1,12 @@
-// AutoCAD 2024 Plot dialog contract (bare `PLOT` / `PRINT`): the selector route,
-// the pure model (title/space, real paper label, plot scale, orientation, OK
-// availability), the official 2024 layout groups/pending rows, the chrome
-// surface wiring and the direct host `PLOT` execution path.
+// Plot dialog contract (bare `PLOT` / `PRINT`): the selector route, the pure
+// model (title/space, real paper, plot scale, orientation, edit target, OK
+// availability), the editable page-setup write (`PAGESETUP`), the control
+// admission with the official mutual exclusions, the layout groups/pending rows,
+// the chrome surface wiring and the host `PLOT` execution path.
 //
-// The Rust `PLOT` command remains the authority for the output and every
-// refusal; this suite pins the frontend's dialog and its bilingual catalog.
+// The Rust `PLOT`/`PAGESETUP` commands remain the authority for the output, the
+// stored record and every refusal; this suite pins the frontend's dialog and its
+// bilingual catalog.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readCatalog, readModule } from './helpers.ts';
@@ -15,19 +17,29 @@ import {
   PLOT_GROUP_ORDER,
   PLOT_OPTION_ROWS,
   PLOT_ORIENTATION_ROWS,
+  PLOT_EDIT_HINT_KEY,
   PLOT_PENDING_HINT_KEY,
   PLOT_PENDING_NOTE_KEY,
   PLOT_REAL_HINT_KEY,
+  PLOT_SCALE_PRESETS,
   formatPlotDimension,
   formatPlotPreviewNumber,
   formatPlotScaleNumber,
   isPlotDialogCommand,
+  plotApplyCommand,
+  plotDialogControls,
+  plotDialogDraft,
   plotDialogHasDocument,
   plotDialogModel,
   plotDialogSpace,
+  plotDialogTarget,
+  plotDraftChanged,
+  plotDraftError,
   plotOkAllowed,
   plotOrientation,
+  plotOrientationRotation,
   plotPaperLabel,
+  plotScaleSelection,
 } from '../src/cad/plot-dialog.ts';
 import {
   chromeSurfaceSnapshot,
@@ -109,12 +121,16 @@ test('the model derives the title space, paper label, plot scale and orientation
   assert.equal(none.orientation, null);
   assert.equal(none.copies, 1);
   assert.equal(none.pageSetupName, null);
+  assert.equal(none.target, null);
+  assert.equal(none.editable, false);
   assert.equal(plotDialogSpace(null), null);
+  assert.equal(plotDialogTarget(null), null);
   assert.equal(plotDialogHasDocument(status()), true);
   assert.equal(plotDialogHasDocument(status({ loading: true })), false);
 
   // Model space: space is Model, paper falls back to the first stored layout
-  // paper instead of inventing one.
+  // paper instead of inventing one. No sheet is current, so there is nothing to
+  // write: the fields stay read-only.
   const model = plotDialogModel(status());
   assert.equal(model.hasDocument, true);
   assert.deepEqual(model.space, { kind: 'model', name: null });
@@ -122,10 +138,17 @@ test('the model derives the title space, paper label, plot scale and orientation
   assert.equal(model.paper.width, 210);
   assert.equal(model.paper.height, 297);
   assert.equal(model.paper.label, 'ISO A4 (210.00 x 297.00 MM)');
+  assert.equal(model.paper.scaleNumerator, 1);
+  assert.equal(model.paper.scaleDenominator, 1);
+  assert.equal(model.paper.rotation, 0);
+  assert.equal(model.paper.provenance, 'default');
   assert.equal(model.scaleLabel, '1:1');
   assert.equal(model.orientation, 'portrait');
   assert.equal(model.copies, 1);
   assert.equal(model.pageSetupName, null);
+  assert.equal(model.target, null);
+  assert.equal(model.editable, false);
+  assert.equal(plotDialogDraft(model), null, 'no sheet means no draft to edit');
 
   // Paper space uses the active layout's own name and its own paper (never the
   // first layout's): A3, 1:2, rotated 90 degrees -> Landscape.
@@ -136,6 +159,11 @@ test('the model derives the title space, paper label, plot scale and orientation
   assert.equal(paper.paper.label, 'ISO A3 (420.00 x 297.00 MM)');
   assert.equal(paper.scaleLabel, '1:2');
   assert.equal(paper.orientation, 'landscape');
+  assert.deepEqual(paper.target, { id: 2, name: 'Layout2' });
+  assert.equal(paper.editable, true);
+  assert.deepEqual(plotDialogDraft(paper), {
+    paperName: 'ISO A3', width: '420', height: '297', scale: '1:2', rotation: '90',
+  });
 
   // Model space with no stored paper reports no paper data instead of guessing.
   const bare = plotDialogModel(status({
@@ -144,6 +172,16 @@ test('the model derives the title space, paper label, plot scale and orientation
   assert.equal(bare.paper, null);
   assert.equal(bare.scaleLabel, null);
   assert.equal(bare.orientation, null);
+  assert.equal(bare.editable, false);
+
+  // A current layout whose page setup the host did not report cannot be edited
+  // either: an empty draft would have to invent the stored values.
+  const noRecord = plotDialogModel(status({
+    layouts: [{ ...LAYOUT_A4, paper: null }], activeSpace: { kind: 'paper', id: 1 },
+  }));
+  assert.deepEqual(noRecord.target, { id: 1, name: 'Layout1' });
+  assert.equal(noRecord.paper, null);
+  assert.equal(noRecord.editable, false);
 
   // Orientation mapping: only the four quarter turns are modelled.
   assert.equal(plotOrientation(0), 'portrait');
@@ -154,6 +192,9 @@ test('the model derives the title space, paper label, plot scale and orientation
   assert.equal(plotOrientation(360), 'portrait');
   assert.equal(plotOrientation(45), null);
   assert.equal(plotOrientation(Number.NaN), null);
+  // The radios write the two modelled quarter turns.
+  assert.equal(plotOrientationRotation('portrait'), '0');
+  assert.equal(plotOrientationRotation('landscape'), '90');
 });
 
 test('OK is allowed only with a ready document and an idle shell', () => {
@@ -165,6 +206,95 @@ test('OK is allowed only with a ready document and an idle shell', () => {
   assert.equal(plotOkAllowed(undefined, false), false);
   // A source status without the loading flag still counts as a ready document.
   assert.equal(plotOkAllowed({ documentLabel: 'fixture.dwg' }, false), true);
+});
+
+test('paper, scale and rotation are editable and write the real PAGESETUP', () => {
+  const sheet = plotDialogModel(status({
+    layouts: [LAYOUT_A4, LAYOUT_A3], activeSpace: { kind: 'paper', id: 2 },
+  }));
+  const controls = plotDialogControls(sheet);
+  assert.deepEqual(controls.paperSize, { enabled: true, pendingKey: null });
+  assert.deepEqual(controls.scale, { enabled: true, pendingKey: null });
+  assert.deepEqual(controls.orientation, { enabled: true, pendingKey: null });
+  // Official exclusion 1: Plot to File is always in effect here (this build
+  // writes a vector file), so the number of copies is unavailable.
+  assert.deepEqual(controls.plotToFile, {
+    checked: true, enabled: false, pendingKey: 'plot_dialog.plot_to_file_locked',
+  });
+  assert.equal(controls.copies.enabled, false);
+  assert.equal(controls.copies.pendingKey, 'plot_dialog.copies_hint');
+  // Exclusion 3 cannot fire: the record has no fit flag, so Fit is pending and
+  // the scale keeps its real editable value.
+  assert.deepEqual(controls.fitToPaper, {
+    enabled: false, pendingKey: 'plot_dialog.pending.fit_to_paper',
+  });
+  // Exclusion 2: plot offset/Center are not stored by this build.
+  assert.deepEqual(controls.centerPlot, {
+    enabled: false, pendingKey: 'plot_dialog.pending.center_plot',
+  });
+  assert.deepEqual(controls.scaleLineweights, {
+    enabled: false, pendingKey: 'plot_dialog.pending.scale_lineweights',
+  });
+
+  // Model space (or a layout with no reported record) has no write target: the
+  // page-setup fields are pending with the shared reason.
+  for (const readOnly of [plotDialogModel(status()), plotDialogModel(status({
+    layouts: [{ ...LAYOUT_A4, paper: null }], activeSpace: { kind: 'paper', id: 1 },
+  }))]) {
+    const pending = plotDialogControls(readOnly);
+    for (const control of [pending.paperSize, pending.scale, pending.orientation]) {
+      assert.deepEqual(control, {
+        enabled: false, pendingKey: 'plot_dialog.pending.no_page_setup',
+      });
+    }
+  }
+
+  const draft = plotDialogDraft(sheet);
+  assert.equal(plotDraftChanged(sheet, draft), false);
+  assert.equal(plotDraftError(sheet, draft), null);
+  const edited = {
+    ...draft, paperName: 'ISO A2', width: '420', height: '594', scale: '1:5', rotation: '270',
+  };
+  assert.equal(plotDraftChanged(sheet, edited), true);
+  // The write is the same command the Page Setup form dispatches; a paper name
+  // that contains spaces — which a printed paper name really does — is quoted
+  // with the host grammar's own name convention instead of being refused.
+  assert.equal(
+    plotApplyCommand(sheet, edited),
+    'PAGESETUP Layout2 "ISO A2" 420 594 1:5 270',
+  );
+  assert.equal(
+    plotApplyCommand(sheet, { ...draft, paperName: 'A2' }),
+    'PAGESETUP Layout2 A2 420 297 1:2 90',
+    'a one-token paper name is written unquoted',
+  );
+  // The page-setup grammar is shared: an invalid draft is never composed.
+  assert.equal(plotDraftError(sheet, { ...draft, width: '0' }), 'page_setup.error.size');
+  assert.equal(plotDraftError(sheet, { ...draft, scale: '1:0' }), 'page_setup.error.scale');
+  assert.equal(plotDraftError(sheet, { ...draft, rotation: '45' }), 'page_setup.error.rotation');
+  assert.equal(plotApplyCommand(sheet, { ...draft, rotation: '45' }), null);
+  // A layout name with spaces is addressable now (quoted); only a name that
+  // contains a quote cannot be represented, and that is reported.
+  const spaced = plotDialogModel(status({
+    layouts: [{ ...LAYOUT_A4, id: 9, name: 'Layout 9' }], activeSpace: { kind: 'paper', id: 9 },
+  }));
+  assert.equal(plotDraftError(spaced, plotDialogDraft(spaced)), null);
+  assert.equal(
+    plotApplyCommand(spaced, plotDialogDraft(spaced)),
+    'PAGESETUP "Layout 9" "ISO A4" 210 297 1:1 0',
+  );
+  const quoted = plotDialogModel(status({
+    layouts: [{ ...LAYOUT_A4, id: 10, name: 'Layout "10"' }], activeSpace: { kind: 'paper', id: 10 },
+  }));
+  assert.equal(plotDraftError(quoted, plotDialogDraft(quoted)), 'page_setup.error.layout_name');
+  assert.equal(plotApplyCommand(quoted, plotDialogDraft(quoted)), null);
+
+  // Every preset is a ratio the grammar accepts; a typed ratio stays `custom`.
+  assert.deepEqual([...PLOT_SCALE_PRESETS], ['1:1', '1:2', '1:5', '1:10', '1:20', '1:50', '1:100']);
+  for (const preset of PLOT_SCALE_PRESETS) assert.equal(plotScaleSelection(preset), preset);
+  assert.equal(plotScaleSelection('1:3'), 'custom');
+  assert.equal(plotScaleSelection(''), 'custom');
+  assert.equal(PLOT_EDIT_HINT_KEY, 'plot_dialog.edit.hint');
 });
 
 test('the official 2024 group order and pending rows are pinned', () => {
@@ -232,7 +362,7 @@ test('the dialog mounts through the shared surface with portal, modal and focus 
   assert.ok(dialog.includes('model.scaleLabel'));
   assert.ok(dialog.includes('String(model.copies)'));
   assert.ok(dialog.includes("t('plot_dialog.value.page_setup_none')"));
-  assert.ok(dialog.includes('checked={model.orientation === row.id}'));
+  assert.ok(dialog.includes('storedRotation === plotOrientationRotation(row.id)'));
   assert.ok(dialog.includes('PLOT_OPTION_ROWS.map(row =>'));
   assert.ok(dialog.includes('PLOT_ORIENTATION_ROWS.map(row =>'));
   assert.ok(dialog.includes('model.hasDocument'));
@@ -262,11 +392,35 @@ test('the dialog mounts through the shared surface with portal, modal and focus 
   assert.ok(dialog.includes('plot_dialog.submitted_hint'));
   assert.ok(dialog.includes('role="alert"'));
   assert.ok(dialog.includes('role="status"'));
-  assert.equal(dialog.includes('submitCommand'), false, 'OK does not route through the typed selector again');
+  // PLOT itself still goes straight to the host command (the bare word is
+  // claimed by the local selector), while the page-setup write goes through the
+  // shared command funnel exactly like the Page Setup form.
+  assert.ok(dialog.includes('await shell.submitCommand(applyCommand)'));
+  assert.ok(dialog.includes('plotApplyCommand(model, values)'));
+  assert.ok(dialog.includes('plotDraftChanged(model, values)'));
+  assert.ok(dialog.includes('plotDraftError(model, values)'));
+  assert.ok(dialog.includes('plotDialogDraft(model)'));
+  assert.ok(dialog.includes('plotDialogControls(model)'));
+  assert.ok(dialog.includes("t('plot_dialog.error.apply_failed'"));
+  assert.ok(dialog.includes("t('plot_dialog.applied')"));
 
-  // Cancel closes, and Help / Apply to Layout / More Options are disabled.
+  // The editable page-setup fields exist and only render when the model says
+  // they can be written; the labels come from the catalog.
+  assert.ok(dialog.includes('id="plot-dialog-paper-name"'));
+  assert.ok(dialog.includes('id="plot-dialog-paper-width"'));
+  assert.ok(dialog.includes('id="plot-dialog-paper-height"'));
+  assert.ok(dialog.includes('id="plot-dialog-scale-select"'));
+  assert.ok(dialog.includes('PLOT_SCALE_PRESETS.map(preset =>'));
+  assert.ok(dialog.includes('controls.paperSize.enabled'));
+  assert.ok(dialog.includes('controls.scale.enabled'));
+  assert.ok(dialog.includes('controls.orientation.enabled'));
+  assert.ok(dialog.includes('t(PLOT_EDIT_HINT_KEY)'));
+
+  // Cancel closes, Apply to Layout is real (and says why it is idle), and
+  // Help / More Options stay pending.
   assert.ok(dialog.includes('onClick={onClose}'));
-  assert.match(dialog, /disabled\s+title=\{pendingTitle\}[^>]*>\s*\{t\('plot_dialog\.apply_to_layout'\)\}/);
+  assert.ok(dialog.includes('disabled={!canApply}'));
+  assert.ok(dialog.includes("t('plot_dialog.apply.unchanged')"));
   assert.match(dialog, /disabled\s+title=\{pendingTitle\}[^>]*>\s*\{t\('plot_dialog\.help'\)\}/);
   assert.ok(dialog.includes("label={t('plot_dialog.more_options')}"));
 
@@ -353,8 +507,13 @@ test('the Plot dialog catalog keys exist in both languages with matching placeho
     'plot_dialog.value.custom', 'plot_dialog.value.page_setup_none',
     'plot_dialog.value.mm', 'plot_dialog.value.unit',
     'plot_dialog.paper_preview_width', 'plot_dialog.paper_preview_height',
+    'plot_dialog.pending.no_page_setup', 'plot_dialog.pending.fit_to_paper',
+    'plot_dialog.pending.center_plot', 'plot_dialog.pending.scale_lineweights',
+    'plot_dialog.plot_to_file_locked', 'plot_dialog.orientation.upside_down',
+    'plot_dialog.edit.hint', 'plot_dialog.applied', 'plot_dialog.apply.unchanged',
+    'plot_dialog.error.apply_failed',
   ];
-  assert.equal(keys.length, 75);
+  assert.equal(keys.length, 85);
   for (const key of keys) {
     assert.equal(typeof zh[key], 'string', `zh-CN ${key}`);
     assert.equal(typeof en[key], 'string', `en ${key}`);

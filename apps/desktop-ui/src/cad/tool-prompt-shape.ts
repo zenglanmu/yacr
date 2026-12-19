@@ -195,3 +195,31 @@ export function toolStepPromptKey(tool: CadTool | null | undefined): string | nu
   if (points < steps.length) return steps[points];
   return TOOL_READY_PROMPTS[tool.key] ?? DEFAULT_READY_PROMPT;
 }
+
+/**
+ * The catalog key of the captured-count suffix for HATCH's *Pick points*
+ * capture (`tool.prompt.hatchpick.captured`, `{count}`).
+ *
+ * The prompt key that says *what to pick* is shared with the status bar's hover
+ * title, so it stays placeholder-free; the count is appended as its own sentence
+ * by the surface that can pass parameters (the command window's prompt row). It
+ * exists because this capture is the one whose copy is otherwise identical for
+ * one and for N internal points, and because its `U`/`Undo` option makes the
+ * number actionable: the user needs to know how many seeds Enter will apply.
+ */
+export const HATCHPICK_CAPTURED_POINTS_KEY: string = 'tool.prompt.hatchpick.captured';
+
+/**
+ * How many internal points the live HATCH *Pick points* capture holds, or `null`
+ * for every other tool.
+ *
+ * This is the host's own `tool.points` count — never a local tally — so it
+ * follows an undo immediately (the host re-projects the capture after it drops
+ * the last seed). `null` means "render no count": another tool, no tool, or a
+ * status without a usable count.
+ */
+export function hatchPickCapturedPoints(tool: CadTool | null | undefined): number | null {
+  if (!tool || typeof tool !== 'object' || tool.key !== 'draw.hatchpick') return null;
+  const points = tool.points;
+  return Number.isSafeInteger(points) && points >= 0 ? points : null;
+}

@@ -314,6 +314,11 @@ impl RenderSessionHandle {
             // overlay batches (snap markers) through the cheap content path, not
             // through a full input advance.
             probe.view_scale = overlays.view_scale;
+            // `grip_world_per_px` is the same camera-derived scale (it sizes the
+            // grip square, and it is deliberately not cursor-gated), so it is
+            // re-scoped with the bounds too; otherwise every zoom would look like
+            // a full overlay change and cancel the settle it just armed.
+            probe.grip_world_per_px = overlays.grip_world_per_px;
             probe == overlays
         };
         // `overlay_fingerprint` covers every overlay-**batch** input (including

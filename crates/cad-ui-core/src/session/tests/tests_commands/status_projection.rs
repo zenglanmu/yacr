@@ -30,4 +30,5 @@ pub(crate) use document_capabilities_follow_the_host_flags_and::{
 pub(crate) use grips_projection::{
     a_locked_layer_selected_object_projects_the_locked_count_only,
     an_over_limit_selection_projects_the_additive_block_and_omits_it_when_clear,
+    the_effective_grip_size_is_projected_verbatim_and_follows_a_write,
 };

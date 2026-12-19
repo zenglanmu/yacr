@@ -13,6 +13,7 @@ use cad_db::{BlockDefinition, DbEntity, DbObject, DrawingDatabaseBuilder, Layer}
 mod entity;
 mod mredo_applies_each_requested_step_and_refuses_an;
 mod rename_of_an_unknown_name_is_a_named_refusal;
+mod selection_cycling_sysvar;
 pub(crate) use entity::{
     app_with_purge_fixture, codes, entity, entity_count, execute, layer_names,
     purge_layer_narrows_to_the_layer_kind, purge_of_a_named_kind_touches_only_that_table,

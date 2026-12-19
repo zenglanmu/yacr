@@ -24,6 +24,8 @@ import {
   osnapModeAllows,
   osnapModeWithBit,
   osnapModeWithModelledBits,
+  selectionCyclingAllowCommand,
+  statusSelectionCycling,
   statusQpLocation,
   statusQpMode,
   statusOsnapMode,
@@ -142,6 +144,13 @@ export function DraftingSettingsDialog({ onClose }: DraftingSettingsDialogProps)
   const qpMode = statusQpMode(status);
   const qpLocation = statusQpLocation(status);
   const qpOn = qpMode !== null && qpMode > 0;
+  // Selection cycling: the sysvar and the **real** overlap stack are projected
+  // by the host (`cad_status.selectionCycling`). Only the "Allow selection
+  // cycling" checkbox is a live control; the list box and its location/title-bar
+  // settings stay disabled placeholders, so no control pretends to move a list
+  // box this build does not draw.
+  const selectionCycling = statusSelectionCycling(status);
+  const scOn = selectionCycling !== null && selectionCycling.value > 0;
   // The polar-tracking token block (AUTOSNAP / POLARANG / POLARADDANG /
   // POLARMODE / POLARDIST / SNAPTYPE). Every control below reads it and writes
   // through `SETVAR`; an older host that omits the block disables the whole page
@@ -173,6 +182,7 @@ export function DraftingSettingsDialog({ onClose }: DraftingSettingsDialogProps)
   const polarModeAdmitted = shell.canCommand('SETVAR POLARMODE 0');
   const polarDistanceAdmitted = shell.canCommand('SETVAR POLARDIST 0');
   const snapTypeAdmitted = shell.canCommand('SETVAR SNAPTYPE 0');
+  const scAdmitted = shell.canCommand('SETVAR SELECTIONCYCLING 0');
 
   const snapDisabled = busy || !hasDocument || !snapKnown || !snapAdmitted;
   const gridDisabled = busy || !hasDocument || !gridKnown || !gridAdmitted;
@@ -192,6 +202,7 @@ export function DraftingSettingsDialog({ onClose }: DraftingSettingsDialogProps)
   const polarDistanceApplyDisabled = polarDistanceDisabled || !polarDistanceAdmitted
     || !polarDistanceChanged || polarDistanceErrorKey !== null;
   const snapTypeDisabled = busy || !hasDocument || !polarKnown || !snapTypeAdmitted;
+  const scDisabled = busy || !hasDocument || selectionCycling === null || !scAdmitted;
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -296,6 +307,16 @@ export function DraftingSettingsDialog({ onClose }: DraftingSettingsDialogProps)
     // the user changes it.
     if (qpDisabled || next === qpOn) return;
     await runCommand(`SETVAR QPMODE ${next ? 1 : 0}`);
+  }
+
+  async function toggleSelectionCycling(next: boolean) {
+    // One real write per click through the ordinary `SETVAR` funnel. Checking
+    // restores a remembered level from the documented negative value and
+    // unchecking writes `0`; the next `cad_status.selectionCycling` echo is the
+    // only checked state, exactly like the other pages.
+    if (scDisabled || selectionCycling === null || next === scOn) return;
+    const command = selectionCyclingAllowCommand(selectionCycling.value, next);
+    if (command !== null) await runCommand(command);
   }
 
   async function selectAllQuickObjects() {
@@ -726,57 +747,68 @@ export function DraftingSettingsDialog({ onClose }: DraftingSettingsDialogProps)
 
             {activeTab === 'selectionCycling' ? (
               <>
-                {/* SELECTIONCYCLING is not modelled: every official field is a
-                    disabled placeholder with the pending marker; no sysvar is
-                    invented. */}
-                <section className="drafting-settings__group" data-pending="true">
-                  <label className="drafting-settings__check" data-pending="true">
-                    <input id="drafting-settings-sc-allow" type="checkbox" checked={false}
-                      disabled data-pending="true" onChange={() => {}} />
-                    <span>{t('drafting_settings.sc.allow')}</span>
-                    <span className="drafting-settings__pending-tag">{t('drafting_settings.pending_tag')}</span>
-                  </label>
-                  <h3 className="drafting-settings__section">{t('drafting_settings.sc.group')}</h3>
-                  <label className="drafting-settings__check" data-pending="true">
-                    <input id="drafting-settings-sc-list-box" type="checkbox" checked={false}
-                      disabled data-pending="true" onChange={() => {}} />
-                    <span>{t('drafting_settings.sc.list_box')}</span>
-                  </label>
-                  <div className="drafting-settings__pending-group" data-pending="true">
-                    <label className="drafting-settings__radio-row" data-pending="true">
-                      <input type="radio" name="drafting-settings-sc-location" checked={false}
-                        disabled data-pending="true" onChange={() => {}} />
-                      <span>{t('drafting_settings.sc.cursor_dependent')}</span>
+                {/* SELECTIONCYCLING is a real session variable: "Allow selection
+                    cycling" writes it through `SETVAR` and reads the host echo.
+                    The list box and its placement/title-bar settings are not
+                    modelled, so they stay disabled placeholders. */}
+                {!hasDocument ? noDocumentNotice : selectionCycling === null ? (
+                  <p className="drafting-settings__notice" role="status">{t('drafting_settings.sc.unavailable')}</p>
+                ) : (
+                  <section className="drafting-settings__group">
+                    <label className="drafting-settings__check">
+                      <input id="drafting-settings-sc-allow" type="checkbox" checked={scOn}
+                        disabled={scDisabled}
+                        onChange={event => { void toggleSelectionCycling(event.target.checked); }} />
+                      <span>{t('drafting_settings.sc.allow')}</span>
                     </label>
-                    <label className="drafting-settings__radio-row" data-pending="true">
-                      <input type="radio" name="drafting-settings-sc-location" checked={false}
-                        disabled data-pending="true" onChange={() => {}} />
-                      <span>{t('drafting_settings.sc.quadrant')}</span>
-                      <input className="drafting-settings__inline-input" type="text" value="Bottom-Right"
-                        readOnly disabled aria-label={t('drafting_settings.sc.quadrant')} data-pending="true" />
-                    </label>
-                    <label className="drafting-settings__radio-row" data-pending="true">
-                      <input type="radio" name="drafting-settings-sc-location" checked={false}
-                        disabled data-pending="true" onChange={() => {}} />
-                      <span>{t('drafting_settings.sc.distance_pixels')}</span>
-                      <input className="drafting-settings__inline-input" type="text" value="25"
-                        readOnly disabled aria-label={t('drafting_settings.sc.distance_pixels')}
-                        data-pending="true" />
-                    </label>
-                    <label className="drafting-settings__radio-row" data-pending="true">
-                      <input type="radio" name="drafting-settings-sc-location" checked={false}
-                        disabled data-pending="true" onChange={() => {}} />
-                      <span>{t('drafting_settings.sc.static')}</span>
-                    </label>
-                    <span className="drafting-settings__pending-tag">{t('drafting_settings.pending_tag')}</span>
-                  </div>
-                  <label className="drafting-settings__check" data-pending="true">
-                    <input id="drafting-settings-sc-title-bar" type="checkbox" checked={false}
-                      disabled data-pending="true" onChange={() => {}} />
-                    <span>{t('drafting_settings.sc.show_title_bar')}</span>
-                    <span className="drafting-settings__pending-tag">{t('drafting_settings.pending_tag')}</span>
-                  </label>
-                </section>
+                    <p className="drafting-settings__note">
+                      {t('drafting_settings.sc.status', {
+                        value: selectionCycling.value,
+                        count: selectionCycling.candidates,
+                      })}
+                    </p>
+                    <p className="drafting-settings__note">{t('drafting_settings.sc.pending_behavior')}</p>
+                    <h3 className="drafting-settings__section">{t('drafting_settings.sc.group')}</h3>
+                    <div className="drafting-settings__pending-group" data-pending="true">
+                      <label className="drafting-settings__check" data-pending="true">
+                        <input id="drafting-settings-sc-list-box" type="checkbox" checked={false}
+                          disabled data-pending="true" onChange={() => {}} />
+                        <span>{t('drafting_settings.sc.list_box')}</span>
+                      </label>
+                      <label className="drafting-settings__radio-row" data-pending="true">
+                        <input type="radio" name="drafting-settings-sc-location" checked={false}
+                          disabled data-pending="true" onChange={() => {}} />
+                        <span>{t('drafting_settings.sc.cursor_dependent')}</span>
+                      </label>
+                      <label className="drafting-settings__radio-row" data-pending="true">
+                        <input type="radio" name="drafting-settings-sc-location" checked={false}
+                          disabled data-pending="true" onChange={() => {}} />
+                        <span>{t('drafting_settings.sc.quadrant')}</span>
+                        <input className="drafting-settings__inline-input" type="text" value="Bottom-Right"
+                          readOnly disabled aria-label={t('drafting_settings.sc.quadrant')} data-pending="true" />
+                      </label>
+                      <label className="drafting-settings__radio-row" data-pending="true">
+                        <input type="radio" name="drafting-settings-sc-location" checked={false}
+                          disabled data-pending="true" onChange={() => {}} />
+                        <span>{t('drafting_settings.sc.distance_pixels')}</span>
+                        <input className="drafting-settings__inline-input" type="text" value="25"
+                          readOnly disabled aria-label={t('drafting_settings.sc.distance_pixels')}
+                          data-pending="true" />
+                      </label>
+                      <label className="drafting-settings__radio-row" data-pending="true">
+                        <input type="radio" name="drafting-settings-sc-location" checked={false}
+                          disabled data-pending="true" onChange={() => {}} />
+                        <span>{t('drafting_settings.sc.static')}</span>
+                      </label>
+                      <label className="drafting-settings__check" data-pending="true">
+                        <input id="drafting-settings-sc-title-bar" type="checkbox" checked={false}
+                          disabled data-pending="true" onChange={() => {}} />
+                        <span>{t('drafting_settings.sc.show_title_bar')}</span>
+                      </label>
+                      <span className="drafting-settings__pending-tag">{t('drafting_settings.pending_tag')}</span>
+                    </div>
+                  </section>
+                )}
                 {boundary('drafting_settings.unmodelled.selection_cycling')}
               </>
             ) : null}

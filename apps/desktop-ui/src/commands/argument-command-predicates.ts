@@ -73,24 +73,58 @@ export function isDimStyleArgument(argument: string): boolean {
   return false;
 }
 
-/** `DIMTEDIT`: `MOVE <x> <y>`, `ROTATE <degrees>` or `RESET`. */
+/**
+ * `DIMTEDIT`: `MOVE <x> <y>`, `LEFT`, `RIGHT`, `CENTER`, `HOME`,
+ * `ANGLE <degrees>` or `OBLIQUE <degrees>`.
+ *
+ * Mirrors the host's `parse_dimtedit_argument`: the option word plus its exact
+ * token count picks the form, so a trailing extra token is outside the grammar.
+ * `ROTATE`/`RESET` are **not** `DIMTEDIT` options — `DIMEDIT` carries the
+ * rotation, and this command's position reset is `HOME` — so they stay refused
+ * here instead of reaching a host that can only answer `dimtedit.payload`.
+ * `OBLIQUE <degrees>` is admitted although the host then refuses it by name
+ * (`dimtedit.oblique_unsupported`): that sentence states the real capability
+ * gap (no glyph-level slant is stored for any text), which a local
+ * "bad argument" answer would hide.
+ */
 export function isDimTextEditArgument(argument: string): boolean {
   const parts = tokens(argument);
   const word = (parts[0] ?? '').toUpperCase();
-  if (word === 'RESET') return parts.length === 1;
+  // The four payload-free options justify the text or restore its derived
+  // placement; they take no value at all.
+  if (word === 'LEFT' || word === 'RIGHT' || word === 'CENTER' || word === 'HOME') {
+    return parts.length === 1;
+  }
   if (word === 'MOVE') {
     return parts.length === 3 && isSignedDecimal(parts[1]) && isSignedDecimal(parts[2]);
   }
-  if (word === 'ROTATE') return parts.length === 2 && isSignedDecimal(parts[1]);
+  if (word === 'ANGLE' || word === 'OBLIQUE') {
+    return parts.length === 2 && isSignedDecimal(parts[1]);
+  }
   return false;
 }
 
-/** `DIMEDIT`: `TEXT <override>` (non-empty remainder) or `RESET`. */
+/**
+ * `DIMEDIT`: `TEXT <override>`, `RESET`, `HOME`, `ROTATE <degrees>` or
+ * `OBLIQUE <degrees>`.
+ *
+ * Mirrors the host's `parse_dimedit_argument`: `TEXT` keeps the whole trimmed
+ * remainder as the override (spaces allowed, `<>` is the measurement
+ * placeholder), `RESET`/`HOME` admit no second token, and `ROTATE`/`OBLIQUE`
+ * take exactly one signed decimal. `ROTATE` belongs to this command (`DIMTEDIT`
+ * spells the same thing `ANGLE`); `OBLIQUE` is admitted so the host can refuse
+ * it by name (`dimedit.oblique_unsupported`) instead of the option reading as
+ * malformed.
+ */
 export function isDimEditArgument(argument: string): boolean {
   const parts = tokens(argument);
   const word = (parts[0] ?? '').toUpperCase();
-  if (word === 'RESET') return parts.length === 1;
-  return word === 'TEXT' && parts.length >= 2;
+  if (word === 'RESET' || word === 'HOME') return parts.length === 1;
+  if (word === 'TEXT') return parts.length >= 2;
+  if (word === 'ROTATE' || word === 'OBLIQUE') {
+    return parts.length === 2 && isSignedDecimal(parts[1]);
+  }
+  return false;
 }
 
 /** Split the first whitespace-delimited word from the rest of the line. */
@@ -185,18 +219,24 @@ export function isGroupEditArgument(argument: string): boolean {
  * `PAGESETUP`/`-PAGESETUP`: `<layout> <paper> <width> <height> [<num>:<den>]
  * [0|90|180|270]`.
  *
- * Mirrors the host parser's single-token names, positive paper dimensions, two
- * positive scale components and four typed rotations. The optional tail is
- * classified by the presence of `:` (a scale) or by being one of the four
- * rotation words; a second occurrence of either is refused locally.
+ * Mirrors the host parser: both names are one token, or a double-quoted name
+ * when it contains spaces (a printed paper name such as
+ * `"ISO A4 (210.00 x 297.00 MM)"` round-trips through this form), then positive
+ * paper dimensions, two positive scale components and four typed rotations. The
+ * optional tail is classified by the presence of `:` (a scale) or by being one
+ * of the four rotation words; a second occurrence of either is refused locally.
  */
 export function parsePageSetupArgument(argument: string): boolean {
-  const parts = tokens(argument);
-  if (parts.length < 4 || parts.length > 6) return false;
-  if (!isPositiveDecimal(parts[2]) || !isPositiveDecimal(parts[3])) return false;
+  const [layoutToken, afterLayout] = splitName(argument);
+  if (bareOrQuotedName(layoutToken) === null) return false;
+  const [paperToken, afterPaper] = splitName(afterLayout);
+  if (bareOrQuotedName(paperToken) === null) return false;
+  const parts = afterPaper === '' ? [] : afterPaper.split(/\s+/);
+  if (parts.length < 2 || parts.length > 4) return false;
+  if (!isPositiveDecimal(parts[0]) || !isPositiveDecimal(parts[1])) return false;
   let scale = false;
   let rotation = false;
-  for (const part of parts.slice(4)) {
+  for (const part of parts.slice(2)) {
     if (part.includes(':')) {
       if (scale) return false;
       const ratio = part.split(':');
@@ -208,6 +248,22 @@ export function parsePageSetupArgument(argument: string): boolean {
     }
   }
   return true;
+}
+
+/**
+ * One name token: a closed, non-empty quoted name, or one non-empty token.
+ *
+ * The mirror of the host's `parse_name` — a `"` inside a name is not
+ * representable, so such a name is refused instead of being written ambiguously.
+ */
+function bareOrQuotedName(token: string): string | null {
+  const text = token.trim();
+  if (text.startsWith('"')) {
+    if (!text.endsWith('"') || text.length < 3) return null;
+    const name = text.slice(1, -1).trim();
+    return name !== '' && !name.includes('"') ? name : null;
+  }
+  return text !== '' && !/\s/.test(text) ? text : null;
 }
 
 /** Whether `text` is one `x,y` pair of finite signed decimals. */

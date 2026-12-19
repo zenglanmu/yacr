@@ -99,6 +99,38 @@ impl CadPolarSettings {
     }
 }
 
+/// The session selection-cycling block (`cad_status.selectionCycling`).
+///
+/// The chrome's status-bar chip and the Drafting Settings page read exactly this
+/// block: the stored `SELECTIONCYCLING` value plus the **real** overlap-stack size
+/// at the live cursor. Nothing here is a mirrored chrome value — the sysvar is the
+/// authority for the value and the host's multi-candidate pick is the authority
+/// for the count/index.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CadSelectionCycling {
+    /// The raw session `SELECTIONCYCLING` value, verbatim (`-2..=2`).
+    ///
+    /// A negative value is the documented "off, but the setting is stored" state
+    /// Ctrl+W produces; it is never normalised, so the chrome can restore the
+    /// remembered level.
+    pub value: i16,
+    /// Whether the display options are on (`value > 0`).
+    pub enabled: bool,
+    /// The size of the overlap stack at the live cursor, from the **real**
+    /// multi-candidate pick.
+    ///
+    /// `0` means "no overlap stack at the cursor right now" (no hover, or a
+    /// single object); `1` means a single object and therefore nothing to cycle;
+    /// `2..=` is the real candidate count the badge/list would show. Never a
+    /// fabricated count.
+    pub candidates: usize,
+    /// The zero-based index of the candidate `Shift+Space` last selected, or
+    /// `null` when no cycling step is live (no overlap, or the stack was cleared
+    /// by a click, `Esc` or a cursor move beyond the pickbox aperture).
+    pub index: Option<usize>,
+}
+
 /// The live polar tracking vector (`cad_status.polarTracking`), or absent.
 ///
 /// Present only while the pending point entry's cursor is inside a tracked angle's
@@ -576,6 +608,17 @@ pub struct CadStatus {
     /// projected verbatim; this build does not yet move the floating palette
     /// with the pointer.
     pub qp_location: u8,
+    /// The session selection-cycling block (`SELECTIONCYCLING` and the live
+    /// overlap stack), or `null` when the host reports no session.
+    ///
+    /// Additive optional projection: the status-bar chip and the Drafting
+    /// Settings Selection Cycling page read it. The value is the sysvar the
+    /// `SETVAR`/Ctrl+W writes store; `candidates`/`index` come from the host's
+    /// **real** multi-candidate pick and are `0`/`null` when nothing overlaps.
+    /// Absent on a probe/unsupported snapshot (no session), exactly like the
+    /// other additive session blocks.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub selection_cycling: Option<CadSelectionCycling>,
     /// Whether the display grid overlay is enabled for this session (`GRID`,
     /// F7).
     ///
@@ -741,6 +784,15 @@ pub struct CadStatus {
     /// second rule.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub grip_suppression: Option<CadGripSuppression>,
+    /// The effective grip square size (`GRIPSIZE`, see [`CadGripSize`]), or
+    /// **absent** on a carrier without a settings surface.
+    ///
+    /// Additive optional block: older hosts omit it. It exists so a chrome-side
+    /// reader sizes itself from the **same** number the renderer and the host
+    /// press path use (the Options row is seeded from `cad_settings`, which
+    /// always carries the value), never from a guess.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub grip_size: Option<CadGripSize>,
     /// Whether a **grip drag** is armed right now
     /// ([`cad_host::HostCore::grip_drag_active`]).
     ///

@@ -340,3 +340,101 @@ pub(crate) fn pick_points_is_work_only_and_refused_in_viewer_mode() {
     assert!(matches!(error, CadError::PermissionDenied), "{error:?}");
     assert_eq!(revision(&app), before);
 }
+
+// ---------------------------------------------------------------------------
+// Capture undo: the official `-HATCH` prompt's `Undo` option removes the last
+// picked internal point (and only that), and Enter applies the remaining seeds
+// ---------------------------------------------------------------------------
+#[test]
+pub(crate) fn hatchpick_undo_removes_the_last_internal_point_and_keeps_the_rest() {
+    let mut tool = DrawTool::new(DrawToolKind::HatchPick, 0);
+    tool.push_point(p3(1.0, 2.0, 0.0)).unwrap();
+    tool.push_point(p3(5.0, 6.0, 0.0)).unwrap();
+    tool.push_point(p3(9.0, 10.0, 0.0)).unwrap();
+
+    tool.undo_last_point()
+        .expect("U removes the last internal point");
+    assert_eq!(tool.points(), &[p3(1.0, 2.0, 0.0), p3(5.0, 6.0, 0.0)]);
+    assert!(tool.is_ready(), "two seeds are still past the minimum");
+    // The preview line names the real count and the official option key (the
+    // localized chrome sentence lives in the catalogs).
+    let line = tool.preview().status_line();
+    assert!(line.contains("2 internal point(s) captured"), "{line}");
+    assert!(line.contains("U removes the last point"), "{line}");
+    assert!(line.contains("Enter applies"), "{line}");
+    assert!(line.contains("Esc cancels"), "{line}");
+    assert_eq!(
+        tool.intent().unwrap(),
+        DrawIntent::HatchPoints {
+            seeds: vec![p3(1.0, 2.0, 0.0), p3(5.0, 6.0, 0.0)],
+        },
+        "the committed payload is exactly the remaining seeds, in pick order"
+    );
+
+    tool.undo_last_point().unwrap();
+    assert_eq!(tool.points(), &[p3(1.0, 2.0, 0.0)]);
+}
+
+#[test]
+pub(crate) fn hatchpick_undo_down_to_empty_makes_the_capture_unconfirmable_again() {
+    let mut tool = DrawTool::new(DrawToolKind::HatchPick, 0);
+    tool.push_point(p3(1.0, 2.0, 0.0)).unwrap();
+    tool.undo_last_point()
+        .expect("the last seed may be removed");
+    assert!(tool.points().is_empty());
+    assert_eq!(
+        tool.remaining(),
+        Some(1),
+        "the one-point minimum is pending"
+    );
+    assert!(
+        !tool.is_ready(),
+        "Enter cannot apply a capture with no seed"
+    );
+    let line = tool.preview().status_line();
+    assert!(line.contains("pick an internal point"), "{line}");
+    assert!(
+        !line.contains("U removes"),
+        "no point exists to remove: {line}"
+    );
+
+    let message = match tool.intent() {
+        Err(CadError::InvalidInput(message)) => message,
+        other => panic!("expected the named minimum refusal, got {other:?}"),
+    };
+    assert!(
+        message.contains("at least 1 point"),
+        "the refusal names the minimum: {message}"
+    );
+
+    // Nothing is left to remove: the option refuses by name instead of silently
+    // succeeding or popping another kind's state.
+    let message = match tool.undo_last_point() {
+        Err(CadError::InvalidInput(message)) => message,
+        other => panic!("expected the named empty-undo refusal, got {other:?}"),
+    };
+    assert!(
+        message.contains("no internal point to remove"),
+        "the refusal names the empty capture: {message}"
+    );
+}
+
+#[test]
+pub(crate) fn hatchpick_undo_does_not_touch_kinds_without_a_capture_undo() {
+    // The zero-point HATCH form has no captured step at all.
+    let mut hatch = DrawTool::new(DrawToolKind::Hatch, 1);
+    assert!(matches!(
+        hatch.undo_last_point(),
+        Err(CadError::InvalidInput(_))
+    ));
+    // An exact two-point capture keeps its points: only LINE and HATCHPICK have
+    // a documented per-step undo.
+    let mut circle = DrawTool::new(DrawToolKind::Circle, 0);
+    circle.push_point(p3(0.0, 0.0, 0.0)).unwrap();
+    circle.push_point(p3(1.0, 0.0, 0.0)).unwrap();
+    assert!(matches!(
+        circle.undo_last_point(),
+        Err(CadError::InvalidInput(_))
+    ));
+    assert_eq!(circle.points().len(), 2, "a refused undo changes nothing");
+}

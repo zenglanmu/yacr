@@ -4694,3 +4694,52 @@ baseline NOT RUN；其它载体运行时 NOT VERIFIED。OS 探针的面板开关
 
 边界：本轮为停止在安全点，未做像素级视觉验收/新截图；HatchPick 前端已接工具键但未做真实点击截图；Grips/选择循环为模型/候选查询，未接交互；
 Grip-size 未实现；其它载体运行时 NOT VERIFIED。
+
+## 92. 第八十九轮（2026-12-19）：八核心赛道——GRIPSIZE、选择循环完成、HATCH 捕获 Undo、DIMTEDIT 文法、Plot P0、Table 7 面板、动态输入/MTEXT 调研
+
+- **A. GRIPSIZE 完整实现（Rust+TS）**：官方默认 5、范围 1..255（DIP）；`grips/extent.rs` 单一派生 `grip_half_extent_world`，
+  marker 尺寸与 `grip_at` 命中半径同源（删除视口高 1% 常量与 `pick_tolerance` 命中）；`ViewGrip.size`（旧档缺省 5）、
+  viewer_config 越界拒绝、HostSettings/CadSettings/`cad_set_setting gripSize`/白名单；Options ▸ Selection 新增 Grip size 行；
+  `cad_status.gripSize` 可选块 + 前端严格 parse（拆 `cad-status-parse-grip.ts`）；cad-engine overflow 探针同步，navigation 计数 +1 有注释。
+- **B. 选择循环完成（Rust+TS）**：`SELECTIONCYCLING` sysvar（-2..=2、初始 0、负值关但记住）读/写/SYSVDLG；`cad_status.selectionCycling`
+  （value/enabled/candidates/index，严格可选）；`Shift+Space` → `InputKind::CycleSelection` 在宿主实时光标重解析候选并循环；状态栏
+  `SC` 芯片真实开关 + 候选计数；DSETTINGS `Allow selection cycling` 真实（列表盒/光标相关/象限/距离/静态仍 pending）；值 2 的
+  Windows 对话框未实现（行为同 1，如实报告）。
+- **C. HATCH 捕获 Undo（Rust+TS）**：官方创建期提示只有 `Undo` 键（无 Backspace/无内部点清空）；`undo_last_point` 对 HatchPick 弹掉
+  最后 seed（空捕获拒绝），LINE 原语义保留；提示行追加真实计数 `已拾取 N 个内部点`；`U` 走 `cad_tool_option Undo`；Esc 取消仍不写。
+- **D. DIMTEDIT/DIMEDIT 文法修正（TS）**：`argument-command-predicates.ts` 镜像宿主 `MOVE|LEFT|RIGHT|CENTER|HOME|ANGLE|OBLIQUE` 与
+  `TEXT|RESET|HOME|ROTATE|OBLIQUE`，删除不存在的 DIMTEDIT ROTATE/RESET；Dim 上下文 `DIMTEDIT LEFT/RIGHT/CENTER/HOME`、`DIMEDIT HOME`
+  变真实；Annotate ▸ Dimensions 尾部加 DIMEDIT/DIMTEDIT caret 头（selection gate 已有）；数值/文本项仍 pending。
+- **E. Plot/Page Setup P0（Rust+TS）**：修复 `plot_layout()` 取“视口最多布局”缺陷 → 当前布局优先（陈旧 id 回退），Layout2 打印逐字节
+  断言；Plot 对话框纸张/比例/旋转真实可编辑并回写（既有 payload），互斥按官方（to-file⇒copies、Layout⇒Center、Fit⇒Scale），
+  Apply to Layout/OK 真实；Page Setup Manager 真实投影纸张/尺寸/来源，New/Import 按宿主无命名库改 pending；`PAGESETUP` 纸张/布局名
+  支持引号名（含空格），未加引号空格仍拒绝；未增 format minor。
+- **F. Table Cell 上下文 7 面板（TS）**：`contextual-table.ts` 扩为 Rows/Columns/Merge/Cell Styles/Cell Format/Insert/Data；真实 4 项
+  `TABLEDIT`/`TABLESTYLE`/`TABLEEXPORT`/`PROPERTIES`，26 项 pending 并逐条写明真实命令行（`TABLEDIT MERGE/UNMERGE`、`MATCHCELL`、
+  `TABLEDIT FORMAT …` 等）；保留原检测与真实项。
+- **G. 调研 18（NOTES-ROUND18 698 行 + 8 图 + 25 页）**：DYN* 家族/字段锁/前缀 `#@*<`/错误态/DYNMODE 负值；仓库浮层只读、字段/
+  词法/持久化缺口；P0 五件套（`cad_status.dynamicInput`、`dyn-field` 状态机、`dynFieldOwnsKey`、词法 v2、7 键持久化）。
+- **H. 调研 19（NOTES-ROUND19 804 行 + 15 图 + 38 页）**：MTEXT 编辑器 3 形态/右键 22 项/8 面板 38 条目/格式码 16 行/DXF 组码 50 复用；
+  仓库读侧近全覆盖、写侧为零；P0（原始/纯文本双视图、属性 5 行、文案修正、单行 TEXT 窄面板）、P1（格式码写回）、P2（行距/背景/列，
+  背景+列需 FORMAT_MINOR 63）。
+- **安全点/磁盘**：期间 /home 曾满（target 203G），已删 `target/debug/incremental`（-51G）恢复；其余 lane 用 `CARGO_INCREMENTAL=0` 继续。
+
+### 第八十九轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npm test)` | exit 0；**3198 passed / 0 failed**（修正 text-tool 对 hatch 计数行的误断言） |
+| `cargo test -p cad-db --lib -- --test-threads=1` | **566 passed** |
+| `cargo test -p cad-app --lib -- --test-threads=1` | **4145 passed / 3 ignored** |
+| `cargo test -p cad-ui-core --lib -- --test-threads=1` | **1168 passed / 1 ignored** |
+| `cargo test -p cad-host --lib -- --test-threads=1` | **588 passed / 1 failed**（既有 `vendor_views`） |
+| `cargo check --workspace --all-targets --locked` / `cargo fmt --all -- --check` | 通过 |
+| `npm run build` / app-linux 构建 | exit 0 |
+| DOM 探针暗（`--timeout 180`）/浅 | **19/19、19/19**（暗首轮 80s 超时因构建/磁盘慢；提高超时通过） |
+| OS 探针暗/浅（幂等脚本） | **9/9、9/9** |
+| 静态门禁：i18n **8067** / file-size **5891** / naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / baseline / diff --check | 全部通过；i18n `AutoCAD`/`2024` 命中 0 |
+| 聚焦读回 `r21-plot-{dark,light}`（PLOT） | 标题 `打印 - 模型`；字段/互斥/禁用态按 pending 输出；截图已生成 |
+
+边界：GRIPSIZE 仅 2D marker/命中，无像素/GPU 证据；选择循环值 2 的 Windows 对话框未实现、画布徽标/列表盒未绘制；HATCH 只 undo-last，
+无 clear/Remove boundaries/边界集；DIMTEDIT 数值/文本项 pending；Plot 设备/CTB-STB/stamp/预览/命名页面设置库未做；Table 无单元格选择模型；
+动态输入/MTEXT 仅调研。其它载体运行时 NOT VERIFIED；逐像素 baseline NOT RUN。

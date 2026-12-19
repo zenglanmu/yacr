@@ -239,25 +239,72 @@ pub(crate) fn is_layoutwizard_key(token: &str) -> bool {
         "ARRANGE" | "PLOTDEVICE" | "PLOTSTYLE" | "TITLEBLOCK"
     )
 }
+/// Split one `<name>` from the rest of the line.
+///
+/// A double-quoted name may contain spaces (`"ISO A3 (420.00 x 297.00 MM)"`);
+/// an unquoted name is one whitespace-delimited token. This is the same
+/// convention the drawing's other name arguments already use
+/// (`annot_arguments::split_name`, `material_grammar::split_name`).
+fn split_name(text: &str) -> (&str, &str) {
+    if let Some(rest) = text.strip_prefix('"') {
+        if let Some(end) = rest.find('"') {
+            let quoted_len = end + 2;
+            return (&text[..quoted_len], text[quoted_len..].trim_start());
+        }
+    }
+    match text.find(char::is_whitespace) {
+        Some(index) => (&text[..index], text[index..].trim_start()),
+        None => (text, ""),
+    }
+}
+
+/// The name inside one `<name>` token, or `None` when it is empty or malformed.
+///
+/// A quoted name must be closed, non-empty and the whole token; an unquoted
+/// name must be a single token. A double quote inside a name is therefore not
+/// representable — the caller reports that instead of writing an ambiguous line.
+fn parse_name(text: &str) -> Option<String> {
+    let text = text.trim();
+    if let Some(rest) = text.strip_prefix('"') {
+        let end = rest.find('"')?;
+        let name = rest[..end].trim();
+        return (!name.is_empty() && rest[end + 1..].trim().is_empty()).then(|| name.to_string());
+    }
+    (!text.is_empty() && !text.chars().any(char::is_whitespace)).then(|| text.to_string())
+}
+
 /// Parse one `PAGESETUP <layout> <paper> <width> <height> [<num>:<den>]
 /// [0|90|180|270]` argument.
 ///
-/// `<layout>` and `<paper>` are single tokens, exactly like `LAYOUTWIZARD`'s
-/// name and paper: a name with a space is not addressable through this typed
-/// form. Width and height are millimetres and must be finite and `> 0`. The
-/// optional scale is `<num>:<den>` with two finite positive components; omitted
-/// means the `1:1` default (`None`). The optional rotation is one of the four
-/// typed quarter turns; omitted means [`PlotRotation::None`].
+/// `<layout>` and `<paper>` are names: one token, or a double-quoted name when
+/// it contains spaces (a printed paper name such as
+/// `"ISO A4 (210.00 x 297.00 MM)"` round-trips through this form). Width and
+/// height are millimetres and must be finite and `> 0`. The optional scale is
+/// `<num>:<den>` with two finite positive components; omitted means the `1:1`
+/// default (`None`). The optional rotation is one of the four typed quarter
+/// turns; omitted means [`PlotRotation::None`].
 pub fn parse_pagesetup_argument(argument: &str) -> Result<LayoutPayload, String> {
-    let tokens: Vec<&str> = argument.split_whitespace().collect();
-    if !(4..=6).contains(&tokens.len()) {
+    let (layout_text, rest) = split_name(argument);
+    let layout = parse_name(layout_text).ok_or_else(|| {
+        invalid(
+            "pagesetup",
+            "PAGESETUP needs a layout name first (quote a name that contains spaces)",
+        )
+    })?;
+    let (paper_text, rest) = split_name(rest);
+    let paper = parse_name(paper_text).ok_or_else(|| {
+        invalid(
+            "pagesetup",
+            "PAGESETUP needs a paper name after the layout (quote a name that contains spaces)",
+        )
+    })?;
+    let tokens: Vec<&str> = rest.split_whitespace().collect();
+    if !(2..=4).contains(&tokens.len()) {
         return Err(invalid(
             "pagesetup",
             "PAGESETUP needs <layout> <paper> <width> <height> [<num>:<den>] [0|90|180|270]",
         ));
     }
-    let layout = tokens[0].to_string();
-    let paper = tokens[1].to_string();
     let number = |text: &str| {
         text.parse::<f64>().map_err(|_| {
             invalid(
@@ -266,8 +313,8 @@ pub fn parse_pagesetup_argument(argument: &str) -> Result<LayoutPayload, String>
             )
         })
     };
-    let width = number(tokens[2])?;
-    let height = number(tokens[3])?;
+    let width = number(tokens[0])?;
+    let height = number(tokens[1])?;
     if !width.is_finite() || !height.is_finite() || width <= 0.0 || height <= 0.0 {
         return Err(invalid(
             "pagesetup",
@@ -276,7 +323,7 @@ pub fn parse_pagesetup_argument(argument: &str) -> Result<LayoutPayload, String>
     }
     let mut scale = None;
     let mut rotation: Option<PlotRotation> = None;
-    for token in &tokens[4..] {
+    for token in &tokens[2..] {
         if token.contains(':') {
             if scale.is_some() {
                 return Err(invalid(

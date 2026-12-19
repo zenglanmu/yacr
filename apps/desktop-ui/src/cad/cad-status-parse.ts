@@ -3,6 +3,7 @@ import { parseSelection } from './selection-wire.ts';
 import { parseOrbitCapability } from './host-profile.ts';
 import { parseCadUnits } from './units-format.ts';
 import { parsePolarBlocks } from './cad-status-parse-polar.ts';
+import { parseGripSizeBlock } from './cad-status-parse-grip.ts';
 import { parseCadNavigation } from './navigation.ts';
 import { parseOpenProgress, parseOpenSummary } from './open-progress.ts';
 import { parseSceneLoad } from './scene-load.ts';
@@ -20,7 +21,7 @@ import type {
   CadViewRange,
   WorldPoint,
 } from './cad-status-types.ts';
-import type { CadStatus } from './cad-status-shape.ts';
+import { statusSelectionCycling, type CadStatus } from './cad-status-shape.ts';
 
 // Phase keys the backend reports (`cad_app::import_phase_key`). A phase outside
 // this set is a contract violation, not a runtime surprise.
@@ -733,6 +734,7 @@ export function parseCadStatus(value: unknown): CadStatus {
       && (status.qpLocation === 0 || status.qpLocation === 1))) {
     throw Error('CAD_STATUS_INVALID');
   }
+  if (status.selectionCycling !== undefined && statusSelectionCycling(status) === null) throw Error('CAD_STATUS_INVALID');
   parsePolarBlocks(status);
   // The FIND dialog switches are optional for older hosts (and omitted without
   // a document), but when present both booleans must be real: the checkboxes
@@ -764,6 +766,10 @@ export function parseCadStatus(value: unknown): CadStatus {
   if (status.gripDrag !== undefined && typeof status.gripDrag !== 'boolean') {
     throw Error('CAD_STATUS_INVALID');
   }
+  // The additive `gripSize` block (`GRIPSIZE`) and the polar blocks are
+  // validated by their own modules, so this file stays inside the code-size
+  // gate; both tolerate an absent block and refuse a malformed one.
+  parseGripSizeBlock(status);
   // The carrier profile. The block is optional as a whole: a recorded pre-P1
   // payload has no `hostProfile` at all, and it must still parse — the readers
   // then apply the documented legacy

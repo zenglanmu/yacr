@@ -22,6 +22,7 @@ import type { RibbonGallerySpec } from './gallery.ts';
 import { BIM_PANEL } from './bim-panel.ts';
 import { ANNOTATE_TEXT_COMMAND_ITEMS } from './annotate-text-commands.ts';
 import { CIRCLE_ITEM, HATCHEDIT_ITEM, MEASUREGEOM_ITEM, POLYGON_ITEM } from './variants.ts';
+import { DIMEDIT_OPTION_ITEMS, DIMTEDIT_OPTION_ITEMS } from './contextual-dimension.ts';
 import { EXPORT_ITEM } from './ribbon-file-export.ts';
 import { INTERFACE_PANEL } from './ribbon-interface.ts';
 import { SHELL_ACTIONS } from './actions.ts';
@@ -278,6 +279,27 @@ export const ANNOTATE_DIMENSION_PANEL = panel('dimension', 'ribbon.panel.dimensi
   { id: 'DIMCONTINUE', labelKey: 'draw.kind.dimcontinue', icon: 'dimcontinue', command: 'DIMCONTINUE', large: true },
   { id: 'DIMROTATED', labelKey: 'draw.kind.dimrotated', icon: 'dimrotated', command: 'DIMROTATED', large: true },
   { id: 'DIMSPACE', labelKey: 'draw.kind.dimspace', icon: 'dimspace', command: 'DIMSPACE', large: true },
+  // Dimension editing closes the panel with the two caret heads whose option
+  // rows the contextual Dimension tab also offers. Both are real selectors: the
+  // selection gate disables them until a dimension is selected
+  // (`commands/gating-selection.ts`), and every caret row that carries a value
+  // stays a labelled pending row instead of a button that cannot run.
+  {
+    id: 'DIMEDIT',
+    labelKey: 'draw.kind.dimedit',
+    icon: 'pencil',
+    command: 'DIMEDIT',
+    hintKey: 'draw.kind.dimedit.hint',
+    variants: DIMEDIT_OPTION_ITEMS,
+  },
+  {
+    id: 'DIMTEDIT',
+    labelKey: 'draw.kind.dimtedit',
+    icon: 'pencil',
+    command: 'DIMTEDIT',
+    hintKey: 'draw.kind.dimtedit.hint',
+    variants: DIMTEDIT_OPTION_ITEMS,
+  },
 ], { gallery: DIM_STYLE_GALLERY });
 
 export const ANNOTATE_LEADER_PANEL = panel('leader', 'ribbon.panel.leader', [

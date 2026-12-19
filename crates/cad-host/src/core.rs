@@ -12,7 +12,8 @@ mod start_document;
 pub use host_core::HostCore;
 pub(crate) use host_core::{initial_controller, ActiveGuard, VendorViewStores};
 pub(crate) use start_document::{
-    BoxGesture, FileAbort, GripDrag, HoverState, LassoGesture, NavInner, PendingHover, PendingSave,
-    RecoveryState, RequestWaker, LASSO_MAX_SAMPLES,
+    BoxGesture, FileAbort, GripDrag, HoverOverlap, HoverState, LassoGesture, NavInner,
+    PendingHover, PendingSave, RecoveryState, RequestWaker, SelectionCycleState,
+    SelectionCycleStep, LASSO_MAX_SAMPLES,
 };
 pub use start_document::{HostOptions, HostPlatform, RequestClock, StartDocument};

@@ -35,6 +35,10 @@ function toolOf(status: Partial<CadStatus> | null | undefined) {
  *   makes a following `2,1` an offset.
  * * `C`/`Close` and `U`/`Undo` are LINE's next-point options, only while a LINE
  *   capture is live.
+ * * `U`/`Undo` is also HATCH's *Pick points* undo — the official `-HATCH`
+ *   prompt's `Undo` keyword (`Pick internal point or [Select objects/Undo/
+ *   settings]`) — so it removes the last picked internal point on the same
+ *   tool-option lane. No new command is invented for it.
  * * A bare positive number at CIRCLE's radius prompt is the typed radius.
  */
 export function toolInputFor(
@@ -48,6 +52,13 @@ export function toolInputFor(
   if (tool.key === 'draw.line') {
     if (/^(c|close)$/i.test(line)) return { kind: 'option', option: 'close' };
     if (/^(u|undo)$/i.test(line)) return { kind: 'option', option: 'undo' };
+  }
+  // HATCH's *Pick points* capture offers the same `Undo` keyword while internal
+  // points are being picked: it drops the last one (the capture keeps every other
+  // seed, and Enter applies whatever remains). The host owns the capture state
+  // and refuses an empty capture by name, so nothing is mirrored here.
+  if (tool.key === 'draw.hatchpick' && /^(u|undo)$/i.test(line)) {
+    return { kind: 'option', option: 'undo' };
   }
   const coordinate = COORDINATE.exec(line);
   if (coordinate) {

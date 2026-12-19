@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Dispatch, RefObject, SetStateAction } from 'react';
 import { invoke } from '../host/invoke.ts';
 import { bindProbeInput, createInputLane, createSuspendGate } from '../cad/input.ts';
-import type { InputLane, PinchOptionsProvider, ProbeInputBinding, SuspendGate } from '../cad/input.ts';
+import type { InputLane, PinchOptionsProvider, ProbeInputBinding, QueueInput, SuspendGate } from '../cad/input.ts';
 import { pinchOptionsFromNavigation } from '../cad/navigation.ts';
 import type { FrameLoop } from '../cad/frame-loop.ts';
 import { SURFACE_MODE_DOM_CANVAS } from '../cad/surface.ts';
@@ -45,6 +45,16 @@ export interface ShellSession {
   readonly catalogNames: readonly string[];
   /** The in-flight vocabulary load, awaited before the first command. */
   readonly vocabularyRef: ReturnType<typeof useHostVocabulary>['vocabulary'];
+  /**
+   * Push one wire input into the same ordered lane the pointer binding uses
+   * (`sequence` is assigned there, never by the caller).
+   *
+   * The keyboard-only session events (`Shift+Space`'s `cycle_selection`) ride
+   * this lane so they cannot skip ahead of a queued pointer event, and so they
+   * reach the `dom-canvas` session through the very same transport. `false`
+   * means the lane is not live yet (no carrier answer): nothing was sent.
+   */
+  readonly pushInput: (input: QueueInput) => boolean;
 }
 
 export function useShellSession({
@@ -171,6 +181,10 @@ export function useShellSession({
   // promise is what admission awaits so an early command is not refused.
   const { catalogNames, aliasPairs, vocabulary: vocabularyRef } = useHostVocabulary(setError);
 
+  // The keyboard-only input entry point. It pushes into the one lane when the
+  // lane exists, so the sequence numbers stay ordered with the pointer events
+  // and `dom-canvas` forwards it to the wasm session unchanged.
+  const pushInput = (input: QueueInput): boolean => laneRef.current?.push(input) ?? false;
 
-  return { framesRef, suspendGate, aliasPairs, catalogNames, vocabularyRef };
+  return { framesRef, suspendGate, aliasPairs, catalogNames, vocabularyRef, pushInput };
 }

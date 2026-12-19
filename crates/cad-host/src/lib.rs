@@ -124,8 +124,8 @@ mod zoom_anchor_tests;
 
 pub use cad_app::{VendorRecord, VendorSource};
 pub(crate) use core::{
-    ActiveGuard, BoxGesture, FileAbort, HoverState, LassoGesture, NavInner, PendingHover,
-    PendingSave, RecoveryState,
+    ActiveGuard, BoxGesture, FileAbort, HoverOverlap, HoverState, LassoGesture, NavInner,
+    PendingHover, PendingSave, RecoveryState, SelectionCycleState, SelectionCycleStep,
 };
 pub use core::{HostCore, HostOptions, HostPlatform, RequestClock, StartDocument};
 #[cfg(not(target_arch = "wasm32"))]

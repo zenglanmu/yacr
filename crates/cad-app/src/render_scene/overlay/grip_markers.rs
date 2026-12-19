@@ -22,16 +22,23 @@
 //! snapping and the commit/transaction path belong to `crate::grips` and the
 //! host; nothing here reads input, mutates the database or opens a transaction.
 //!
-//! ## Shape
+//! ## Shape and size
 //!
 //! The marker is a **hollow square** (four short segments), deliberately *not*
 //! the axis-aligned plus of the POINT marker
 //! ([`point_marker_overlay`](super::point_marker_overlay)): a grip must never
 //! read as a POINT entity marker, and the square silhouette is the AutoCAD grip
 //! affordance.
+//!
+//! The square's side is the persisted grip size (`view.grip.size`, `GRIPSIZE`,
+//! default `5` logical pixels) converted to world units through
+//! [`grip_half_extent_world`] — the **one** derivation the press hit radius also
+//! reads (`cad_host`'s `grip_at`). The marker is therefore exactly the region a
+//! press can grab, and neither consumer owns a size rule of its own.
 
 use super::preview::line_batch;
 use super::*;
+use crate::grips::grip_half_extent_world;
 
 /// `draw_order` of the grip marker batch.
 ///
@@ -51,16 +58,6 @@ pub const GRIP_MARKER_DRAW_ORDER: i64 = 950_000;
 /// highlight, the amber object-snap hints and both preview colours.
 pub const GRIP_MARKER_COLOR: [f32; 3] = [0.15, 0.65, 1.0];
 
-/// Half-extent of a grip square as a fraction of the viewport height.
-///
-/// The full square therefore spans **1%** of the viewport height — one fifth of
-/// the POINT marker's 5% cross. Grips sit on entities the user has just
-/// selected, often in clusters (both ends of a LINE), so they must stay small
-/// enough to read as separate handles rather than blobs. Like the POINT marker
-/// this is a **screen-relative** size (derived from the viewport height, not
-/// from world units), so a grip keeps a constant on-screen size under any zoom.
-pub const GRIP_MARKER_HALF_EXTENT_FRACTION: f64 = 0.005;
-
 /// Maximum number of grip markers drawn in one overlay batch.
 ///
 /// The overlay is rebuilt on every navigation step, so the marker geometry is a
@@ -77,20 +74,23 @@ pub const GRIP_MARKER_LIMIT: usize = 2000;
 /// Build the grip marker overlay as **one** bounded `Lines` batch.
 ///
 /// `points` is one entry per grip, host-fed (see the module doc). The marker
-/// size is derived from `viewport_bounds` (1% of the viewport height as a full
-/// square), so a grip stays a constant screen size under any zoom instead of a
-/// fixed world size that distorts at extreme scales.
+/// size is [`grip_half_extent_world`]`(size, world_per_px)` — half the
+/// configured `GRIPSIZE` in logical pixels converted through the view scale — so
+/// a grip stays a constant screen size under any zoom instead of a fixed world
+/// size that distorts at extreme scales, and the square drawn here is the square
+/// a press grabs.
 ///
-/// In a 3D view `viewport_bounds` is `None`, so a screen-relative size has no
+/// In a 3D view `world_per_px` is `None`, so a screen-relative size has no
 /// domain and **no** marker is emitted — an explicit branch, not an accidental
 /// `unwrap_or(0.0)`. The same holds for an empty list and a degenerate
-/// (non-finite or non-positive) viewport height.
+/// (non-finite or non-positive) scale.
 ///
 /// Cost is `O(visible grips)`: a single capacity-reserved vertex buffer and a
 /// single batch, with no per-marker allocation.
 pub fn grip_marker_overlay(
     points: &[Point3],
-    viewport_bounds: Option<(Point3, Point3)>,
+    world_per_px: Option<f64>,
+    size: GripSizeDip,
     document: DocumentId,
 ) -> VisualOverlay {
     let mut out = VisualOverlay::default();
@@ -98,10 +98,10 @@ pub fn grip_marker_overlay(
         return out;
     }
     // 3D view: no screen-relative size domain -> no markers.
-    let Some((min, max)) = viewport_bounds else {
+    let Some(scale) = world_per_px else {
         return out;
     };
-    let half = (max.y - min.y).abs() * GRIP_MARKER_HALF_EXTENT_FRACTION;
+    let half = grip_half_extent_world(size.pixels(), scale);
     if !half.is_finite() || half <= 0.0 {
         return out;
     }
@@ -186,15 +186,27 @@ mod tests {
         (max_x - min_x).max(max_y - min_y) * 0.5
     }
 
+    /// A 2D view scale of `world_per_px` world units per logical pixel.
+    fn scale(world_per_px: f64) -> Option<f64> {
+        Some(world_per_px)
+    }
+
+    /// The world viewport rectangle of a 100-wide, `height`-tall canvas.
     fn viewport(height: f64) -> Option<(Point3, Point3)> {
         Some((p(0.0, 0.0), p(100.0, height)))
     }
 
+    /// The documented initial `GRIPSIZE` (5 logical pixels).
+    fn size() -> GripSizeDip {
+        GripSizeDip::default()
+    }
+
     #[test]
-    fn grip_marker_overlay_draws_one_batch_and_scales_with_the_viewport_height() {
+    fn grip_marker_overlay_draws_one_batch_sized_by_gripsize_not_the_viewport_height() {
         let grips = [p(0.0, 0.0)];
-        let small = grip_marker_overlay(&grips, viewport(100.0), DocumentId(1));
-        let large = grip_marker_overlay(&grips, viewport(400.0), DocumentId(1));
+        // 5 DIP at 0.1 world units per pixel => a 0.25-unit half-extent square.
+        let small = grip_marker_overlay(&grips, scale(0.1), size(), DocumentId(1));
+        let large = grip_marker_overlay(&grips, scale(0.4), size(), DocumentId(1));
         assert_eq!(small.drawn(), 1, "all grips share one bounded batch");
         assert_eq!(large.drawn(), 1);
         assert_eq!(small.batches[0].topology, RenderTopology::Lines);
@@ -203,16 +215,28 @@ mod tests {
         assert!(!small.batches[0].color_unresolved);
         // One marker => four closed square segments => eight vertices.
         assert_eq!(small.batches[0].vertices.len(), 8);
-        // 1% of the viewport height as a full square: half-extent = 0.005 * h.
+        // The size is `GRIPSIZE/2 * world_per_px`, the same derivation the press
+        // path hits with (never a fraction of the viewport height).
         let small_extent = batch_extent(&small.batches[0]);
         let large_extent = batch_extent(&large.batches[0]);
-        assert!((small_extent - 0.5).abs() < 1e-6, "{small_extent}");
+        assert!((small_extent - 0.25).abs() < 1e-9, "{small_extent}");
         assert!(
             (large_extent / small_extent - 4.0).abs() < 1e-3,
-            "a 4x taller viewport must give a 4x larger marker: {large_extent} vs {small_extent}"
+            "a 4x coarser scale must give a 4x larger marker: {large_extent} vs {small_extent}"
         );
-        // The square is smaller than the POINT cross at the same viewport, so a
-        // grip can never be mistaken for a POINT marker by size.
+        // The marker is exactly the derived half-extent, at any configured size.
+        for pixels in [1, 5, 60, 255] {
+            let overlay =
+                grip_marker_overlay(&grips, scale(0.1), GripSizeDip::new(pixels), DocumentId(1));
+            let expected = grip_half_extent_world(pixels, 0.1);
+            let extent = batch_extent(&overlay.batches[0]);
+            assert!(
+                (extent - expected).abs() <= 1e-6 * expected.max(1.0),
+                "{pixels} DIP must draw a {expected} half-extent, not {extent}"
+            );
+        }
+        // At the default size the square is far smaller than the POINT cross at
+        // the same view, so a grip can never be mistaken for a POINT marker.
         assert!(
             small_extent < 100.0 * POINT_MARKER_HALF_EXTENT_FRACTION,
             "a grip square stays below the POINT marker cross size"
@@ -220,8 +244,30 @@ mod tests {
     }
 
     #[test]
+    fn the_marker_and_the_press_hit_radius_are_one_derivation() {
+        // The hit radius is the drawn half-extent (plus its documented one-pixel
+        // floor), so a square the marker draws is a square a press can grab. Both
+        // numbers come from the same function in `crate::grips`, never from two
+        // rules that could drift apart.
+        for pixels in [1, 2, 5, 33, 255] {
+            for world_per_px in [0.01, 0.1, 1.0, 12.0] {
+                let drawn = grip_half_extent_world(pixels, world_per_px);
+                let hit = crate::grips::grip_hit_half_extent_world(pixels, world_per_px);
+                assert!(hit >= drawn - 1e-12, "the hit region covers the square");
+                assert!(
+                    hit - drawn <= crate::grips::GRIP_HIT_MIN_HALF_EXTENT_DIP * world_per_px,
+                    "the hit region never exceeds the square by more than the floor"
+                );
+                if drawn >= crate::grips::GRIP_HIT_MIN_HALF_EXTENT_DIP * world_per_px {
+                    assert_eq!(hit, drawn, "identical above the floor");
+                }
+            }
+        }
+    }
+
+    #[test]
     fn a_grip_is_a_hollow_square_not_a_cross() {
-        let overlay = grip_marker_overlay(&[p(0.0, 0.0)], viewport(100.0), DocumentId(1));
+        let overlay = grip_marker_overlay(&[p(0.0, 0.0)], scale(0.1), size(), DocumentId(1));
         let batch = &overlay.batches[0];
         // Map every vertex back to world space.
         let world: Vec<(f64, f64)> = batch
@@ -235,7 +281,7 @@ mod tests {
             })
             .collect();
         assert_eq!(world.len(), 8);
-        let half = 100.0 * GRIP_MARKER_HALF_EXTENT_FRACTION;
+        let half = grip_half_extent_world(5, 0.1);
         let (l, r, b, t) = (-half, half, -half, half);
         // Four closed corner-to-corner segments, in emission order.
         let expected = [
@@ -266,7 +312,7 @@ mod tests {
         let at_cap: Vec<Point3> = (0..GRIP_MARKER_LIMIT as u64)
             .map(|i| p(i as f64, 0.0))
             .collect();
-        let overlay = grip_marker_overlay(&at_cap, viewport(100.0), DocumentId(1));
+        let overlay = grip_marker_overlay(&at_cap, scale(0.1), size(), DocumentId(1));
         assert_eq!(overlay.drawn(), 1);
         assert_eq!(overlay.batches[0].vertices.len(), GRIP_MARKER_LIMIT * 8);
         assert!(
@@ -278,7 +324,7 @@ mod tests {
         let over_cap: Vec<Point3> = (0..(GRIP_MARKER_LIMIT as u64 + 1))
             .map(|i| p(i as f64, 0.0))
             .collect();
-        let overlay = grip_marker_overlay(&over_cap, viewport(100.0), DocumentId(1));
+        let overlay = grip_marker_overlay(&over_cap, scale(0.1), size(), DocumentId(1));
         assert_eq!(overlay.drawn(), 1);
         assert_eq!(
             overlay.batches[0].vertices.len(),
@@ -302,14 +348,28 @@ mod tests {
 
     #[test]
     fn grip_marker_overlay_is_not_drawn_in_a_3d_view() {
-        // `viewport_bounds == None` is the 3D case: no size domain, no markers.
-        let overlay = grip_marker_overlay(&[p(1.0, 2.0)], None, DocumentId(1));
+        // `world_per_px == None` is the 3D case: no size domain, no markers.
+        let overlay = grip_marker_overlay(&[p(1.0, 2.0)], None, size(), DocumentId(1));
         assert!(overlay.is_empty());
         assert!(overlay.diagnostics.is_empty());
         assert_eq!(overlay.completeness, Completeness::Complete);
-        // No grips at all, and a degenerate viewport, are equally explicit empties.
-        assert!(grip_marker_overlay(&[], viewport(100.0), DocumentId(1)).is_empty());
-        assert!(grip_marker_overlay(&[p(0.0, 0.0)], viewport(0.0), DocumentId(1)).is_empty());
+        // No grips at all, a degenerate scale, and a zero size are equally
+        // explicit empties (never a fabricated marker).
+        assert!(grip_marker_overlay(&[], scale(0.1), size(), DocumentId(1)).is_empty());
+        assert!(grip_marker_overlay(&[p(0.0, 0.0)], scale(0.0), size(), DocumentId(1)).is_empty());
+        assert!(
+            grip_marker_overlay(&[p(0.0, 0.0)], scale(f64::NAN), size(), DocumentId(1)).is_empty()
+        );
+        assert!(
+            grip_marker_overlay(
+                &[p(0.0, 0.0)],
+                scale(0.1),
+                GripSizeDip::new(0),
+                DocumentId(1)
+            )
+            .is_empty(),
+            "size 0 has no drawable square"
+        );
     }
 
     #[test]
@@ -343,6 +403,41 @@ mod tests {
 
         // An unchanged list is stable (the overlay delta is not thrashed).
         assert_eq!(hashed, overlay_fingerprint(&with_grip));
+
+        // A different configured grip size draws a different square, so the
+        // option is live on the very next overlay rebuild instead of waiting for
+        // a new selection.
+        let bigger = OverlayInputs {
+            grip_size: GripSizeDip::new(10),
+            ..with_grip.clone()
+        };
+        assert_ne!(
+            hashed,
+            overlay_fingerprint(&bigger),
+            "a new grip size must rebuild the overlay"
+        );
+        // A zoom re-scales the squares, so the view scale is a fingerprint input
+        // of its own. The engine classifies it as camera-derived exactly like
+        // `viewport_bounds` (its bounds-only probe copies both), which is what
+        // keeps this from cancelling a deferred camera/grid settle.
+        let zoomed = OverlayInputs {
+            grip_world_per_px: scale(0.2),
+            ..with_grip.clone()
+        };
+        assert_ne!(
+            hashed,
+            overlay_fingerprint(&zoomed),
+            "a new view scale must re-scale the squares"
+        );
+        let wider = OverlayInputs {
+            viewport_bounds: viewport(200.0),
+            ..with_grip.clone()
+        };
+        assert_ne!(
+            hashed,
+            overlay_fingerprint(&wider),
+            "a zoom rebuilds via the bounds"
+        );
 
         // The list participates in `OverlayInputs::is_empty`.
         assert!(!with_grip.is_empty());
@@ -394,6 +489,10 @@ mod tests {
             },
             viewport_bounds: viewport(100.0),
             grip_markers: vec![p(1.0, 1.0), p(2.0, 1.0)],
+            // The marker is sized from the grip size and the view scale, so the
+            // scene assembly needs a real 2D scale to emit a batch.
+            grip_size: size(),
+            grip_world_per_px: scale(0.1),
             ..OverlayInputs::default()
         }
     }

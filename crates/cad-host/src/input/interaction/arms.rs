@@ -292,12 +292,22 @@ impl HostCore {
                 self.render.set_draw_preview(None);
                 self.render.set_measurement_preview(None);
                 self.clear_hover();
+                // Esc ends any live selection-cycling step: the candidate index
+                // belongs to the interrupted overlay, never to the next one.
+                self.clear_selection_cycle();
                 // An armed grip drag is dropped, never committed: nothing was
                 // written before the release, so a cancel is a pure state drop.
                 // A pending click-suppression latch belongs to the interrupted
                 // gesture and dies with it.
                 self.reset_grip_gesture();
                 InteractionOutcome::Cancelled
+            }
+            // Shift+Space: step to the next real candidate of the overlap stack at
+            // the live cursor. The host resolves the stack itself (no list travels
+            // on the wire) and selects through the ordinary SELECT command.
+            InteractionRequest::CycleSelection => {
+                self.cycle_selection()?;
+                InteractionOutcome::SelectionUpdated
             }
             InteractionRequest::SelectAt { point, mode } => {
                 self.metrics()?;
@@ -329,6 +339,10 @@ impl HostCore {
                     }
                 };
                 self.select_at_mode(point, mode)?;
+                // A click always takes `candidates[0]` (today's single-hit
+                // behaviour), so it ends the cycling step instead of leaving an
+                // index that no longer names what is selected.
+                self.clear_selection_cycle();
                 InteractionOutcome::SelectionUpdated
             }
             InteractionRequest::Pointer {

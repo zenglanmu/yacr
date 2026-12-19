@@ -50,15 +50,22 @@
 //! no write, no revision bump, no undo entry. Addressability is the command's
 //! single authority; this module deliberately does not grow a second one.
 //!
-//! ## The two distances
+//! ## The grip square: one size for the marker and the press
 //!
-//! Hit-testing uses `grip_hit_planar` (x/y distance) with the **same**
-//! `pick_tolerance` and the **same** selection/visibility predicates the click
-//! and hover picks use, because a pointer resolves through
-//! `Viewport::screen_to_world`, which always lands on the work plane. The drag
-//! **target** keeps the dragged handle's own `z`, so a plan-view drag never
-//! changes an elevation (3D grip editing is NOT IMPLEMENTED). Only a finite
-//! target is ever stored.
+//! A press grabs a handle within the **grip square** the marker draws, not within
+//! the pickbox: the radius is `cad_app::grips::grip_hit_half_extent_world`, i.e.
+//! half the persisted `GRIPSIZE` (`view.grip.size`, default `5` logical pixels)
+//! converted to world units through the same `world_per_px` the marker uses,
+//! floored at one logical pixel half-side so the smallest square stays clickable.
+//! The marker overlay calls the same derivation for the same inputs, so a drawn
+//! square and a grabbable square can never disagree — the hand-off this module
+//! used to make to `pick_tolerance` (an unrelated number sized by the pickbox)
+//! is gone. Hit-testing still uses `grip_hit_planar` (x/y distance) and the
+//! **same** selection/visibility predicates the click and hover picks use,
+//! because a pointer resolves through `Viewport::screen_to_world`, which always
+//! lands on the work plane. The drag **target** keeps the dragged handle's own
+//! `z`, so a plan-view drag never changes an elevation (3D grip editing is NOT
+//! IMPLEMENTED). Only a finite target is ever stored.
 //!
 //! ## Drafting switches: the capture path's own pipeline
 //!
@@ -330,6 +337,17 @@ impl HostCore {
         self.viewer_config.borrow().effective().view.grip.obj_limit
     }
 
+    /// The effective grip square size in logical pixels (`view.grip.size`,
+    /// `GRIPSIZE`, default `5`, valid `1..=255`).
+    ///
+    /// Read per marker build and per press from the effective configuration, so
+    /// an Options write is live on the next selection — the same one preference
+    /// sizes the drawn square ([`HostCore::grip_marker_positions`]'s consumer)
+    /// and the press hit radius ([`HostCore::grip_at`]).
+    pub fn grip_size(&self) -> u32 {
+        self.viewer_config.borrow().effective().view.grip.size
+    }
+
     /// The grip suppression facts for the current selection, or `None` when
     /// every selected object draws its grips.
     ///
@@ -408,10 +426,14 @@ impl HostCore {
 
     /// The grip under `logical`, through the model's plan-view hit rule.
     ///
-    /// The tolerance is the configured pickbox in world units
-    /// (`cad_app::picking::pick_tolerance`) — the **same** radius a click and the
-    /// hover pick use, so a press can never aim at a handle the indicator would
-    /// not show. No second tolerance and no second projection exist.
+    /// The tolerance is the **grip square** in world units —
+    /// `cad_app::grips::grip_hit_half_extent_world(grip_size, world_per_px)`, the
+    /// one derivation `render_scene::grip_marker_overlay` draws the square with
+    /// (see the module doc). It is deliberately not the pickbox: the drawn
+    /// handle is the target, so what the user sees is what a press grabs. A
+    /// degenerate view (no positive `world_per_px`) and a derived radius of zero
+    /// are explicit non-hits, never a fallback tolerance. No second projection
+    /// exists: the pointer still resolves through `screen_to_world`.
     fn grip_at(&self, logical: [f64; 2]) -> Option<Grip> {
         // No `metrics()` call here: the logical position was already validated
         // against the current metrics revision by `pointer_logical`, and
@@ -425,12 +447,13 @@ impl HostCore {
             let c = self.controller.borrow();
             let viewport = c.application.workspace.viewports.get(&c.viewport_id)?;
             let world = viewport.screen_to_world(logical, viewport.logical_size)?;
-            let tolerance = cad_app::picking::pick_tolerance(
-                &self.tolerance_policy(),
-                &viewport.camera,
-                viewport.logical_size,
-            )
-            .ok()?;
+            let tolerance = cad_app::grips::grip_hit_half_extent_world(
+                self.grip_size(),
+                viewport.world_per_px(),
+            );
+            if !tolerance.is_finite() || tolerance <= 0.0 {
+                return None;
+            }
             (world, tolerance)
         };
         grip_hit_planar(entities.iter(), world, tolerance)

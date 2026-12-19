@@ -17,6 +17,7 @@ import type {
   CadTool,
   CadNamedUcs,
   CadRuntimeAlias,
+  CadSelectionCycling,
   CadUcs,
   CadViewExtent,
   CadViewOrientation,
@@ -99,7 +100,7 @@ export interface CadDocumentProperties {
  *
  * Every field the validator below enforces is required; the additive blocks an
  * older host may omit (`hoverPreview`, `snapEnabled`, `snapKind`, `crosshair`,
- * `commandLog`, `popup`, `gripDrag`, `hostProfile`) are optional, and the
+ * `commandLog`, `popup`, `gripDrag`, `gripSize`, `hostProfile`) are optional, and the
  * consumers already read them tolerantly (`?? []`, `!= null`, `Boolean(...)`).
  */
 export interface CadStatus {
@@ -243,6 +244,12 @@ export interface CadStatus {
   /** Additive host session surfaces: text screen open (`TEXTSCR`) and status-bar tray shown (`TRAYSETTINGS`); absent = closed / shown. */
   readonly textScreen?: boolean; readonly traySettings?: boolean;
   /**
+   * The session selection-cycling block (`SELECTIONCYCLING` plus the real overlap
+   * stack), or absent on an older host / a host with no session. The status-bar
+   * chip and the Drafting Settings list box read exactly this block.
+   */
+  readonly selectionCycling?: CadSelectionCycling;
+  /**
    * The modelled FIND dialog switches (`matchCase` = `FINDMATCH`, `includeBlocks`
    * = `FINDINCLUDE`), projected only with a document. Optional: absent on an
    * older host or without a document, which disables the two switches.
@@ -281,6 +288,19 @@ export interface CadStatus {
    * therefore always reports `false`.
    */
   readonly gripDrag?: boolean;
+  /**
+   * The effective grip square size (`GRIPSIZE`, `view.grip.size`), or absent on
+   * a host that predates the block.
+   *
+   * `sizeDip` is the side of the square **in logical pixels** (`1..=255`): the
+   * one preference the host derives both the drawn handle marker and the press
+   * hit region from. The chrome never re-derives a size of its own — the Options
+   * row is seeded from `cad_settings.gripSize`, and this block exists so any
+   * chrome-side reader sizes itself from the same number. A present block is
+   * validated strictly (a zero, a fraction or an out-of-range value is a parse
+   * refusal); an absent one stays "not reported".
+   */
+  readonly gripSize?: { readonly sizeDip: number } | null;
   /**
    * The carrier profile: which surface runs this chrome, who owns the CAD
    * document, and the carrier's palette / standard-view capabilities.
@@ -556,6 +576,88 @@ export function statusQpLocation(
  */
 export function qpModeAutoEnabled(mode: number): boolean {
   return mode > 0;
+}
+
+/** The smallest accepted `SELECTIONCYCLING` value (`-2`: off, remembers `2`). */
+export const SELECTION_CYCLING_MIN = -2;
+/** The largest accepted `SELECTIONCYCLING` value (`2`: badge + dialog). */
+export const SELECTION_CYCLING_MAX = 2;
+/**
+ * The host's per-query candidate bound
+ * (`cad_app::picking::MAX_SELECTION_CYCLE_CANDIDATES`). A reported stack can
+ * never exceed it, so a larger count is a contract violation rather than a
+ * value to render.
+ */
+export const MAX_SELECTION_CYCLE_CANDIDATES = 16;
+
+/**
+ * The status's selection-cycling block, or `null` when the host did not report a
+ * valid one.
+ *
+ * Absence is an explicit "cannot report" (the chip renders nothing and the
+ * Drafting Settings page disables), never a guessed `SELECTIONCYCLING 0`: a
+ * host without the block must not look like a host with the feature switched
+ * off.
+ */
+export function statusSelectionCycling(
+  status: Partial<CadStatus> | null | undefined,
+): CadSelectionCycling | null {
+  const block = status?.selectionCycling;
+  if (!block) return null;
+  const { value, enabled, candidates, index } = block;
+  if (typeof value !== 'number' || !Number.isInteger(value)
+    || value < SELECTION_CYCLING_MIN || value > SELECTION_CYCLING_MAX) return null;
+  if (typeof enabled !== 'boolean' || enabled !== value > 0) return null;
+  if (typeof candidates !== 'number' || !Number.isInteger(candidates)
+    || candidates < 0 || candidates > MAX_SELECTION_CYCLE_CANDIDATES) return null;
+  if (index !== null && (typeof index !== 'number' || !Number.isInteger(index)
+    || index < 0 || index >= candidates)) return null;
+  return block;
+}
+
+/** Whether the reported value turns selection cycling's display options on. */
+export function selectionCyclingEnabled(value: number): boolean {
+  return value > 0;
+}
+
+/**
+ * The `SETVAR` line that writes the Drafting Settings "Allow selection cycling"
+ * checkbox, or `null` when the requested state already holds.
+ *
+ * Turning it off writes the documented `0` (the display options off) rather than
+ * a negative value: the negative form is Ctrl+W's "off, but the stored level is
+ * remembered", and the checkbox does not claim to write it. Turning it back on
+ * restores a stored level from a negative value (`-1 -> 1`, `-2 -> 2`) so the
+ * checkbox cannot silently downgrade a remembered `2`; from `0` there is no level
+ * to restore, so it enables the badge (`1`).
+ */
+export function selectionCyclingAllowCommand(value: number, allow: boolean): string | null {
+  if (!allow) return value === 0 ? null : 'SETVAR SELECTIONCYCLING 0';
+  if (value > 0) return null;
+  const next = value < 0 ? -value : 1;
+  return `SETVAR SELECTIONCYCLING ${next}`;
+}
+
+/**
+ * `Ctrl+W`'s documented toggle as the one `SETVAR` write, or `null` when the
+ * reported value is missing.
+ *
+ * AutoCAD: "Press Ctrl+W to toggle the current setting on and off" and "When
+ * SELECTIONCYCLING is set to a negative value, selection cycling is turned off,
+ * but the setting is stored." So a positive value becomes its negative
+ * (`1 -> -1`, `2 -> -2`), a negative value restores its stored level
+ * (`-1 -> 1`, `-2 -> 2`), and `0` — which stores no level — turns the badge on
+ * (`0 -> 1`). The status-bar chip uses this same helper, so the key and the
+ * chip can never disagree; the host setter still validates the value.
+ */
+export function selectionCyclingToggleCommand(
+  status: Partial<CadStatus> | null | undefined,
+): string | null {
+  const block = statusSelectionCycling(status);
+  if (block === null) return null;
+  const value = block.value;
+  const next = value === 0 ? 1 : -value;
+  return `SETVAR SELECTIONCYCLING ${next}`;
 }
 
 /** Whether `mode` enables the bit for one modelled snap mode. */

@@ -50,6 +50,7 @@ impl HostCore {
             snap_hints,
             cursor,
             view_scale,
+            grip_world_per_px,
         ) = {
             let c = self.controller.borrow();
             let viewport = c
@@ -150,6 +151,13 @@ impl HostCore {
             // the readout and the drawn transient can never disagree.
             let cursor = self.cursor_world();
             let view_scale = cursor.is_some().then(|| viewport.world_per_px());
+            // Grip marker sizing: the same world-units-per-logical-pixel the
+            // pointer paths use, but deliberately **not** cursor-gated like
+            // `view_scale` — a selection's handles must stay drawn while the
+            // pointer is off the surface (or outside the canvas). `None` in a 3D
+            // view, where no grip marker is drawn at all.
+            let grip_world_per_px = (viewport.view_mode.kind() == cad_app::ProjectionKind::TwoD)
+                .then(|| viewport.world_per_px());
             (
                 c.drawing(),
                 view,
@@ -161,6 +169,7 @@ impl HostCore {
                 c.snap_hints_near_cursor()?,
                 cursor,
                 view_scale,
+                grip_world_per_px,
             )
         };
         self.publish_render_drawing(drawing, edit);
@@ -264,6 +273,11 @@ impl HostCore {
             // is armed the dragged entry is the current drag target, so the moved
             // marker **is** the drag preview.
             grip_markers: self.grip_marker_positions(),
+            // The grip square is drawn with the persisted `GRIPSIZE` at this
+            // view's scale — the same derivation the press hit radius reads, so
+            // the marker and the grab region cannot drift apart.
+            grip_size: cad_app::render_scene::GripSizeDip::new(self.grip_size()),
+            grip_world_per_px,
             // Screen-space sizing for the transient overlays (snap markers):
             // world units per logical pixel of the 2D view. The pointer cursor is
             // no longer part of this scene/preparation chain; it is fed to the

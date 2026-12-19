@@ -37,7 +37,7 @@ import { dispatchGrid, dispatchGridSnap, dispatchHoverPreview, dispatchObjectSna
 import { openTraySettings } from '../chrome/surfaces.ts';
 import { currentDomain } from '../domains/store.ts';
 import { activeSpaceOf, importProgressView } from '../cad/cad-status.ts';
-import { activeScaleOf } from '../cad/cad-status-shape.ts';
+import { activeScaleOf, selectionCyclingToggleCommand, statusSelectionCycling } from '../cad/cad-status-shape.ts';
 import { make2dProgressView } from '../cad/make2d-progress.ts';
 import { pointCloudAttachProgressView } from '../cad/pointcloud-progress.ts';
 import { recoveryProgressView } from '../cad/recovery-progress.ts';
@@ -93,6 +93,13 @@ export function StatusBar() {
   // an older host without the block (or a blank name) renders no chip at all
   // rather than a guessed `1:1`.
   const annotationScale = statusBarAnnotationScaleLabel(shell.status);
+  // The session selection-cycling switch (`SELECTIONCYCLING`) and the real
+  // overlap-stack readout. The block is absent on an older host or a host with no
+  // session, and then no chip is rendered at all — never a guessed "off" button.
+  // Clicking the chip is the same `SETVAR SELECTIONCYCLING <next>` write Ctrl+W
+  // sends (one helper), and the count/index come from the host's real
+  // multi-candidate pick.
+  const selectionCycling = statusSelectionCycling(shell.status);
   const workspaceSnapshot = useWorkspaceSnapshot();
   const currentWorkspace = workspacePreset(workspaceSnapshot.currentId) ?? workspaceSnapshot.presets[0] ?? null;
   const workspaceLabel = currentWorkspace === null ? t('status.workspace') : workspaceName(currentWorkspace, t);
@@ -382,6 +389,34 @@ export function StatusBar() {
               onClick={() => dispatchHoverPreview(shell.runCommand)}
             />
           ) : null
+        ) : null}
+        {selectionCycling ? (
+          <Toggle
+            label={t('status.toggle.selection_cycling')}
+            on={selectionCycling.enabled}
+            disabled={!shell.canCommand('SETVAR SELECTIONCYCLING 0')}
+            title={t(selectionCycling.enabled
+              ? 'status.selection_cycling.on'
+              : 'status.selection_cycling.off')}
+            onClick={() => {
+              const command = selectionCyclingToggleCommand(shell.status);
+              if (command !== null) shell.runCommand(command);
+            }}
+          />
+        ) : null}
+        {selectionCycling !== null && selectionCycling.candidates > 1 ? (
+          // The badge's real data: the overlap-stack size, and the candidate
+          // Shift+Space last selected when a cycling step is live. Read-only.
+          <span
+            className="statusbar__snap-kind"
+            title={t('status.selection_cycling.candidates', { count: selectionCycling.candidates })}
+          >
+            <span className="mono">
+              {selectionCycling.index === null
+                ? selectionCycling.candidates
+                : `${selectionCycling.index + 1}/${selectionCycling.candidates}`}
+            </span>
+          </span>
         ) : null}
       </div>
 

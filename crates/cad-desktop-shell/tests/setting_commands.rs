@@ -44,6 +44,7 @@ fn snapshot_with_snap_spacing(snap_spacing: f64) -> CadSettings {
         pickbox_size: 3,
         aperture_size: 12,
         grip_obj_limit: 100,
+        grip_size: 5,
         gpu_budget_percent: 80,
         gpu_storage_disabled: true,
         msaa_mode: "4x".to_string(),

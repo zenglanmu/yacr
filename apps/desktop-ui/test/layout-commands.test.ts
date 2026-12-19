@@ -45,6 +45,14 @@ test('the typed layout/viewport grammars mirror the host boundary', () => {
   assert.equal(pagesetup('SheetOne A4 210 297 1:0'), false);
   assert.equal(pagesetup('SheetOne A4 210 297 45'), false);
   assert.equal(pagesetup('SheetOne A4 210'), false);
+  // Both names may be double-quoted when they contain spaces (a printed paper
+  // name such as `ISO A4 (210.00 x 297.00 MM)` is a real stored value).
+  assert.equal(pagesetup('"Sheet One" A4 210 297'), true);
+  assert.equal(pagesetup('SheetOne "ISO A4" 210 297 1:2 90'), true);
+  assert.equal(pagesetup('"Sheet One" "ISO A4" 210 297 1:2 90'), true);
+  assert.equal(pagesetup('"Sheet One A4 210 297'), false, 'an unclosed quote is refused');
+  assert.equal(pagesetup('SheetOne "ISO A4 210 297'), false, 'an unclosed quote is refused');
+  assert.equal(pagesetup('"" A4 210 297'), false, 'an empty quoted name is refused');
   assert.equal(ARGUMENT_COMMANDS['-PAGESETUP'].parse('SheetOne A4 210 297'), true);
 
   assert.equal(ARGUMENT_COMMANDS.PSETUPIN.parse('Source Target'), true);

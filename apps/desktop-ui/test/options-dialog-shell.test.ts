@@ -232,7 +232,7 @@ test('every pre-2024 field is still editable on an official page', () => {
     'backgroundModel', 'backgroundPaper', 'crosshairSize', 'grid', 'axes', 'selectionHighlight',
     'snapHints', 'gpuStorageDisabled', 'gpuBudgetPercent', 'msaaMode',
     'snapEnabled', 'hoverPreview', 'snapSpacing', 'pickboxSize', 'apertureSize', 'gripObjLimit',
-    'leftDragPans',
+    'gripSize', 'leftDragPans',
     'orbitSensitivity', 'orbitPoleMode', 'pinchPanDeadzone', 'pinchZoomDeadzone', 'pinchSwitchChannel',
     'plotFormat', 'dxfVersion', 'acisVersion', 'importMaxMeshEdges', 'drawingUnit', 'displayUnit',
     'unitPrecision', 'recoveryInterval', 'fontsDir', 'fontsDirEffective', 'language', 'wgpuBackend',
@@ -248,7 +248,7 @@ test('every pre-2024 field is still editable on an official page', () => {
     'pinchPanDeadzone', 'pinchZoomDeadzone', 'pinchSwitchChannel',
   ]);
   assert.deepEqual(fieldsForTab('selection').map(field => field.id), [
-    'hoverPreview', 'pickboxSize', 'apertureSize', 'gripObjLimit', 'leftDragPans',
+    'hoverPreview', 'pickboxSize', 'apertureSize', 'gripObjLimit', 'gripSize', 'leftDragPans',
   ]);
   assert.deepEqual(fieldsForTab('openSave').map(field => field.id), [
     'dxfVersion', 'acisVersion', 'importMaxMeshEdges', 'recoveryInterval',

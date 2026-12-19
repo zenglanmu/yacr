@@ -54,6 +54,15 @@ impl ViewerConfig {
                 "grip object limit must be an integer from 0 to 32767",
             ));
         }
+        // The grip square size (`GRIPSIZE`) is a logical-pixel count the marker
+        // and the hit radius both derive from: refused outside `1..=255` rather
+        // than clamped, so a typed size the overlay cannot honour is visible.
+        if !ViewGrip::SIZE_RANGE.contains(&self.view.grip.size) {
+            return Err(ConfigError::new(
+                "view.grip.size",
+                "grip size must be an integer pixel count from 1 to 255",
+            ));
+        }
         // The GPU memory budget is a percentage of the card, refused outside
         // `10..=80` rather than clamped: a budget below the floor or above the
         // headroom the compositor/WebView need is never a value the renderer

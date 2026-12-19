@@ -92,6 +92,7 @@ impl HostCore {
             navigation: Rc::new(NavInner::default()),
             face_inference: Rc::new(RefCell::new(None)),
             hover: Rc::new(HoverState::default()),
+            selection_cycle: Rc::new(SelectionCycleState::default()),
             cursor_logical: Rc::new(Cell::new(None)),
             hover_now: Rc::new(Instant::now),
             startup_diagnostics: Rc::new(RefCell::new(Vec::new())),

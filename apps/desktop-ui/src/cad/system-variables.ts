@@ -41,7 +41,7 @@ export interface SystemVariableMetadata {
 }
 
 /**
- * Reference metadata for the closed 31-variable modelled set, in the host's
+ * Reference metadata for the closed 32-variable modelled set, in the host's
  * `MODELLED_SYSTEM_VARIABLES` report order (`crates/cad-app/src/app_extended_sysvar.rs`).
  * Uncertain manual values are never invented: the two null-capable fields stay
  * null and the UI shows an em dash.
@@ -227,6 +227,16 @@ export const SYSTEM_VARIABLE_METADATA: readonly SystemVariableMetadata[] = [
     savedIn: 'session',
     referenceSavedIn: 'registry',
     descriptionKey: 'system_variables.desc.qplocation',
+  },
+  // Selection cycling: registry-scoped session state. `0` off, `1` badge,
+  // `2` badge + the Windows-only Selection dialog box (stored; the dialog is not
+  // implemented here), negative = off but the setting is stored (Ctrl+W).
+  {
+    name: 'SELECTIONCYCLING',
+    initial: '0',
+    savedIn: 'session',
+    referenceSavedIn: 'registry',
+    descriptionKey: 'system_variables.desc.selectioncycling',
   },
   // The polar-tracking tokens: registry-scoped session state, never saved with
   // the drawing.

@@ -295,3 +295,55 @@ fn hatch_pick_capture_projects_the_shared_hatch_parameter_channel() {
     assert_eq!(projected.params.hatch_gradient_color_a, Some(1.0));
     assert_eq!(projected.params.hatch_gradient_color_b, Some(5.0));
 }
+
+/// The HATCH *Pick points* capture's `Undo` option on the session lane: the
+/// prompt's `U`/`Undo` (wire `cad_tool_option undo`) drops the **last** internal
+/// point, the projection counts what is left, and an undo with nothing captured
+/// refuses by name instead of silently succeeding.
+#[test]
+fn undo_tool_point_drops_the_last_hatchpick_seed_and_refuses_when_empty() {
+    let session = fresh_session();
+    session.core.controller.borrow_mut().set_snap_enabled(false);
+    session.command("HATCH").expect("HATCH is admitted");
+    for (x, y) in [(1.0, 2.0), (5.0, 6.0), (9.0, 10.0)] {
+        session
+            .core
+            .controller
+            .borrow_mut()
+            .capture_tool_point(cad_domain::Point3 { x, y, z: 0.0 })
+            .expect("the open-ended capture takes every point");
+    }
+    assert_eq!(
+        session
+            .snapshot(None, None, 0)
+            .tool
+            .expect("capture live")
+            .points,
+        3
+    );
+
+    session
+        .undo_tool_point()
+        .expect("U removes the last internal point");
+    let tool = session.snapshot(None, None, 0).tool.expect("capture live");
+    assert_eq!(tool.points, 2, "one seed was dropped");
+    assert!(tool.ready, "two seeds are still past the one-point minimum");
+
+    session
+        .undo_tool_point()
+        .expect("the second seed is removed");
+    session
+        .undo_tool_point()
+        .expect("the minimum seed may be removed");
+    let tool = session
+        .snapshot(None, None, 0)
+        .tool
+        .expect("the capture stays live at zero points");
+    assert_eq!(tool.points, 0);
+    assert!(!tool.ready, "0 captured points cannot apply the hatch");
+
+    let error = session
+        .undo_tool_point()
+        .expect_err("nothing is left to remove");
+    assert!(error.contains("draw.undo"), "{error}");
+}
