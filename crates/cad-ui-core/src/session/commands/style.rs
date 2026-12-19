@@ -10,7 +10,7 @@
 //!
 //! | selector | typed forms |
 //! |---|---|
-//! | `STYLE` / `-STYLE` | `?`, `NEW <name> [<base>]`, `RENAME <old> <new>`, `DELETE <name>`, `SET <name> <FONT\|KEYS\|ADDKEY\|REMOVEKEY> <value> …` |
+//! | `STYLE` / `-STYLE` | `?`, `NEW <name> [<base>]`, `RENAME <old> <new>`, `DELETE <name>`, `SET <name> <field> <value> …` |
 //! | `MLEADERSTYLE` | `?`, `NEW <name> [<base>]`, `RENAME <old> <new>`, `DELETE <name>`, `SET <name>`, `MODIFY <name> <field> <value> …` |
 //!
 //! Names are one token (quote a name containing spaces). `SET`/`MODIFY` require
@@ -56,7 +56,9 @@ pub fn invalid_style_argument_reason(selector: &str, text: &str) -> String {
     let forms = match selector {
         STYLE_SELECTOR | DASH_STYLE_SELECTOR => {
             "?, NEW <name> [<base>], RENAME <old> <new>, DELETE <name> or \
-             SET <name> <FONT|KEYS|ADDKEY|REMOVEKEY> <value>"
+             SET <name> <field> <value> [<field> <value> ...] with FONT, KEYS, ADDKEY, \
+             REMOVEKEY, FONTNAME, FONTSTYLE, BIGFONT, USE_BIG_FONT, HEIGHT, WIDTHFACTOR, \
+             OBLIQUE, UPSIDEDOWN, BACKWARDS, VERTICAL, ANNOTATIVE or MATCHORIENTATION"
         }
         _ => {
             "?, NEW <name> [<base>], RENAME <old> <new>, DELETE <name>, SET <name> or \

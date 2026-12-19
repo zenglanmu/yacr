@@ -75,6 +75,11 @@ pub struct HostSettings {
     /// Object-snap aperture in logical pixels (`1..=50`, the AutoCAD `APERTURE`
     /// option).
     pub aperture_size: u32,
+    /// Grip display limit (`view.grip.objLimit`, the AutoCAD `GRIPOBJLIMIT`
+    /// system variable): grips are hidden when more than this many objects are
+    /// selected. `0` is "no limit" (grips are always displayed), `100` is the
+    /// initial value and `32767` the accepted ceiling.
+    pub grip_obj_limit: u32,
     /// GPU memory budget as an integer percentage of the graphics card's memory
     /// (`10..=80`). A budget for CAD rendering, not the card's total memory.
     pub gpu_budget_percent: u32,
@@ -153,6 +158,7 @@ impl HostCore {
             crosshair_percent,
             pickbox_size,
             aperture_size,
+            grip_obj_limit,
             gpu_budget_percent,
             gpu_storage_disabled,
             msaa_mode,
@@ -170,6 +176,7 @@ impl HostCore {
                 effective.view.crosshair.size_percent,
                 effective.view.pickbox.size_pixels,
                 effective.view.aperture.size_pixels,
+                effective.view.grip.obj_limit,
                 effective.view.gpu_budget.percent,
                 effective.view.gpu_storage.disabled,
                 effective.view.msaa.mode.as_token().to_string(),
@@ -295,6 +302,7 @@ impl HostCore {
             crosshair_percent,
             pickbox_size,
             aperture_size,
+            grip_obj_limit,
             gpu_budget_percent,
             gpu_storage_disabled,
             msaa_mode,

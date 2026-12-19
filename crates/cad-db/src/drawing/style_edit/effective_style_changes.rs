@@ -24,6 +24,65 @@ pub(crate) fn effective_style_changes(
         .cloned()
         .collect()
 }
+/// Drop the text-style attribute patches that stage the stored state unchanged.
+///
+/// An absent entry and [`StyleAttributes::default`] are the same state, so
+/// staging the defaults over an absent entry (or over itself) writes nothing.
+pub(crate) fn effective_style_attribute_changes(
+    db: &DrawingDatabase,
+    rows: &[(StyleId, Option<StyleAttributes>)],
+) -> Vec<(StyleId, Option<StyleAttributes>)> {
+    rows.iter()
+        .filter(|(id, change)| {
+            let stored = db.style_attributes.get(id).cloned().unwrap_or_default();
+            let staged = change.clone().unwrap_or_default();
+            stored != staged
+        })
+        .cloned()
+        .collect()
+}
+
+/// Validate the attribute batch of a text-style write before any mutation.
+///
+/// The batch may only describe rows that exist after the same write (a created
+/// row or an already stored one), each attribute set must be inside the ranges
+/// this build writes ([`StyleAttributes::is_well_formed`]), and a row may appear
+/// once. `None` (clear the attributes) is always shape-valid: clearing an absent
+/// set is a no-op the effective filter drops.
+pub(crate) fn validate_style_attribute_batch(
+    db: &DrawingDatabase,
+    styles: &[(StyleId, Option<Style>)],
+    rows: &[(StyleId, Option<StyleAttributes>)],
+) -> CadResult<()> {
+    let mut seen = BTreeSet::new();
+    for (id, change) in rows {
+        if !seen.insert(*id) {
+            return Err(CadError::Invariant(format!(
+                "transaction modifies text-style attributes {id:?} twice"
+            )));
+        }
+        let Some(attributes) = change else { continue };
+        let staged_row = styles
+            .iter()
+            .any(|(staged_id, staged)| *staged_id == *id && staged.is_some());
+        if !staged_row && !db.styles.contains_key(id) {
+            return Err(CadError::Invariant(format!(
+                "text-style attributes for unknown style {id:?}"
+            )));
+        }
+        if !attributes.is_well_formed() {
+            return Err(CadError::InvalidInput(
+                "style.attributes_invalid: the staged text-style attributes are outside the \
+                 supported ranges (non-negative height, positive width factor <= 100, oblique \
+                 angle within +/-85 degrees, a big font only with a primary font, match \
+                 orientation only on an annotative style)"
+                    .into(),
+            ));
+        }
+    }
+    Ok(())
+}
+
 pub(crate) fn effective_dim_style_changes(
     db: &DrawingDatabase,
     rows: &[(DimStyleId, Option<DimStyle>)],

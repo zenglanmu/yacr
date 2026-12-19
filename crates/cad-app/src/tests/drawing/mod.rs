@@ -346,6 +346,7 @@ mod dimension_reassoc;
 mod dimension_space;
 mod divide;
 mod draw2_batch;
+// MEASURE (the interval drawing command) reuses DIVIDE's curve helpers.
 mod draw2_donut;
 mod drawing_sheet;
 mod ellipse;
@@ -355,6 +356,7 @@ mod extrim;
 mod extrude_profile;
 mod fillet_edge;
 mod follow_me;
+mod measure;
 mod press_pull;
 // The imported-content (picture-branch DIMENSION / spline-path MULTILEADER)
 // decomposition tests, split out of `explode` so both files stay inside the

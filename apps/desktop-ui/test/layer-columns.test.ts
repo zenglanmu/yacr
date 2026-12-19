@@ -8,9 +8,12 @@ import {
   LAYER_COLUMN_KEYBOARD_STEP,
   LAYER_COLUMN_MAX_WIDTH,
   LAYER_COLUMN_MIN_WIDTH,
-  LAYER_COLUMNS,
   LAYER_COLUMN_MENU_IDS,
+  LAYER_COLUMN_MENU_PENDING_IDS,
+  LAYER_COLUMNS,
+  LAYER_PENDING_COLUMNS,
   clampLayerColumnWidth,
+  isLayerColumnKey,
   isLayerColumnVisible,
   layerColumnMenu,
   layerColumnDefaultWidth,
@@ -45,9 +48,41 @@ test('the column-label menu models real checked toggles and reset', () => {
   const menu = layerColumnMenu(DEFAULT_LAYER_COLUMN_VISIBILITY);
   assert.equal(menu.sections.length, 3);
   const visibilityItems = menu.sections[0].items;
-  assert.deepEqual(visibilityItems.map(item => item.id), LAYER_COLUMNS.map(column => `${LAYER_COLUMN_MENU_IDS.togglePrefix}${column.key}`));
-  assert.ok(visibilityItems.every(item => item.checked === true));
-  assert.ok(visibilityItems.every(item => item.enabled));
+  // The modelled columns are real checkboxes; the official columns this build
+  // does not model follow as disabled pending rows (never toggles).
+  assert.deepEqual(
+    visibilityItems.map(item => item.id),
+    [
+      ...LAYER_COLUMNS.map(column => `${LAYER_COLUMN_MENU_IDS.togglePrefix}${column.key}`),
+      ...LAYER_COLUMN_MENU_PENDING_IDS,
+    ],
+  );
+  const toggles = visibilityItems.slice(0, LAYER_COLUMNS.length);
+  const pendingItems = visibilityItems.slice(LAYER_COLUMNS.length);
+  assert.ok(toggles.every(item => item.checked === true));
+  assert.ok(toggles.every(item => item.enabled));
+  assert.equal(pendingItems.length, LAYER_PENDING_COLUMNS.length);
+  assert.ok(pendingItems.every(item => item.enabled === false), 'unmodelled columns are disabled');
+  assert.ok(pendingItems.every(item => item.checked === undefined), 'a pending column is never checked');
+  assert.ok(pendingItems.every(item => typeof item.pendingKey === 'string'), 'each pending column names its reason');
+  assert.deepEqual(
+    pendingItems.map(item => item.key),
+    LAYER_PENDING_COLUMNS.map(column => column.labelKey),
+  );
+  // The official column names in official order, then their pending sentences.
+  assert.deepEqual(
+    LAYER_PENDING_COLUMNS.map(column => en[column.labelKey]),
+    [
+      'Plot Style', 'New VP Freeze', 'VP Freeze', 'VP Color', 'VP Linetype',
+      'VP Lineweight', 'VP Transparency', 'VP Plot Style', 'Description',
+    ],
+  );
+  for (const column of LAYER_PENDING_COLUMNS) {
+    assert.equal(typeof zh[column.labelKey], 'string', `zh-CN ${column.labelKey}`);
+    assert.equal(typeof zh[column.pendingKey], 'string', `zh-CN ${column.pendingKey}`);
+    assert.equal(typeof en[column.pendingKey], 'string', `en ${column.pendingKey}`);
+    assert.ok(zh[column.pendingKey].trim() && en[column.pendingKey].trim(), column.pendingKey);
+  }
   assert.deepEqual(menu.sections[1].items.map(item => item.id), [
     LAYER_COLUMN_MENU_IDS.customize,
     LAYER_COLUMN_MENU_IDS.maximizeAll,
@@ -57,6 +92,10 @@ test('the column-label menu models real checked toggles and reset', () => {
     LAYER_COLUMN_MENU_IDS.freeze,
   ]);
   assert.equal(menu.sections[2].items[0].id, LAYER_COLUMN_MENU_IDS.reset);
+  // A pending id never shares the toggle prefix, so no dispatcher can toggle it.
+  assert.equal(LAYER_COLUMN_MENU_PENDING_IDS.some(id => id.startsWith(LAYER_COLUMN_MENU_IDS.togglePrefix)), false);
+  assert.equal(LAYER_PENDING_COLUMNS.some(column => isLayerColumnKey(column.key)), false,
+    'a pending column has no modelled table track');
   const hidden = layerColumnMenu(toggleLayerColumn(DEFAULT_LAYER_COLUMN_VISIBILITY, 'color'));
   assert.equal(hidden.sections[0].items.find(item => item.id.endsWith('.color'))?.checked, false);
   for (const column of LAYER_COLUMNS) {

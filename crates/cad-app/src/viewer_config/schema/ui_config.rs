@@ -139,6 +139,36 @@ impl ViewAperture {
     /// AutoCAD's range for the Options ▸ Drafting aperture size, in pixels.
     pub const RANGE: std::ops::RangeInclusive<u32> = 1..=50;
 }
+/// Grip display limit: the AutoCAD `GRIPOBJLIMIT` system variable (Options ▸
+/// Selection ▸ object selection limit for display of grips).
+///
+/// `objLimit` suppresses the display of grips when the selection set includes
+/// **more than** that many objects. The documented range is `0..=32_767`; `0`
+/// is the system variable's own "grips are always displayed" value (no limit),
+/// and the initial value is `100`. This build keeps the documented range
+/// verbatim instead of narrowing it to the Options dialog's `1..=32_767`
+/// spinner floor, because the setting is also the one the persisted preference
+/// restores: a stored `0` must keep meaning "no limit" rather than be refused
+/// on the next start. Out-of-range values are rejected by
+/// [`ViewerConfig::validate`], never clamped.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
+pub struct ViewGrip {
+    pub obj_limit: u32,
+}
+impl Default for ViewGrip {
+    fn default() -> Self {
+        Self {
+            obj_limit: Self::DEFAULT,
+        }
+    }
+}
+impl ViewGrip {
+    /// AutoCAD's initial value (`GRIPOBJLIMIT` = 100).
+    pub const DEFAULT: u32 = crate::grips::GRIP_OBJ_LIMIT_DEFAULT;
+    /// The system variable's valid range. `0` = no limit (always display grips).
+    pub const RANGE: std::ops::RangeInclusive<u32> = 0..=crate::grips::GRIP_OBJ_LIMIT_MAX;
+}
 /// GPU memory budget for CAD rendering: an integer percentage of the graphics
 /// card's memory.
 ///
@@ -246,6 +276,7 @@ pub struct ViewConfig {
     pub crosshair: ViewCrosshair,
     pub pickbox: ViewPickbox,
     pub aperture: ViewAperture,
+    pub grip: ViewGrip,
     pub gpu_storage: ViewGpuStorage,
     pub gpu_budget: ViewGpuBudget,
     pub msaa: ViewMsaa,

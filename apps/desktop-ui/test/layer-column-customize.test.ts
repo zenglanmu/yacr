@@ -9,9 +9,11 @@ import {
   DEFAULT_LAYER_COLUMN_ORDER,
   DEFAULT_LAYER_COLUMN_VISIBILITY,
   DEFAULT_LAYER_COLUMN_WIDTHS,
-  LAYER_COLUMNS,
   LAYER_COLUMN_MENU_IDS,
+  LAYER_COLUMN_MENU_PENDING_IDS,
   LAYER_COLUMN_MENU_SECTIONS,
+  LAYER_COLUMNS,
+  LAYER_PENDING_COLUMNS,
   fitLayerColumnWidths,
   frozenLayerColumnKeys,
   isLayerColumnKey,
@@ -145,7 +147,10 @@ test('the Column Label Shortcut Menu follows AutoCAD 2024\'s item order and stat
   ]);
   assert.deepEqual(
     menu.sections[0].items.map(item => item.id),
-    DEFAULT_LAYER_COLUMN_ORDER.map(key => `${LAYER_COLUMN_MENU_IDS.togglePrefix}${key}`),
+    [
+      ...DEFAULT_LAYER_COLUMN_ORDER.map(key => `${LAYER_COLUMN_MENU_IDS.togglePrefix}${key}`),
+      ...LAYER_COLUMN_MENU_PENDING_IDS,
+    ],
   );
   assert.deepEqual(menu.sections[1].items.map(item => item.id), [
     'layer.column.customize',
@@ -157,7 +162,13 @@ test('the Column Label Shortcut Menu follows AutoCAD 2024\'s item order and stat
   ]);
   assert.equal(menu.sections[2].items[0].id, 'layer.column.reset');
   const all = menu.sections.flatMap(section => section.items);
-  assert.equal(all.length, 17, '10 Column Names toggles + 6 actions + Restore All Columns to Defaults');
+  assert.equal(
+    all.length,
+    LAYER_COLUMNS.length + LAYER_PENDING_COLUMNS.length + 7,
+    '10 real Column Names toggles + 9 pending official columns + 6 actions + Restore All Columns to Defaults',
+  );
+  assert.equal(all.filter(item => item.enabled === false).length, LAYER_PENDING_COLUMNS.length,
+    'only the unmodelled official columns are disabled in the Column Names list');
   assert.ok(all.every(item => item.command === null), 'column menu items are local, never routed commands');
   const byId = Object.fromEntries(all.map(item => [item.id, item]));
   // English labels match the official help page verbatim, including case.

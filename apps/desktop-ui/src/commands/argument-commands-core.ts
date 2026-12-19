@@ -114,6 +114,17 @@ export const ARGUMENT_COMMANDS_CORE: Readonly<Record<string, ArgumentSpec>> = Ob
     parse: (argument: string) => ['DISTANCE', 'ANGLE', 'AREA', 'POLYLINE', 'RADIUS', 'VOLUME']
       .includes(argument.trim().toUpperCase()),
   }),
+  // `MEASURE <distance>` (2026-12-19) is the **drawing** command's typed
+  // interval: one positive segment length over the current selection, exactly
+  // DIVIDE's `divideSegments` row expressed as a length instead of a count. The
+  // host owns every semantic refusal (`measure.invalid_interval`,
+  // `measure.needs_one`, `measure.no_marks`, `measure.too_many`); block placement
+  // is DIVIDE's option and outside this grammar, so a `B`/`BLOCK` line is refused
+  // here with the same sentence the router uses, and this predicate never
+  // fabricates a length.
+  MEASURE: Object.freeze({
+    parse: isPositiveDecimal,
+  }),
   JUSTIFYTEXT: Object.freeze({
     parse: (argument: string) => {
       const parts = argument.trim().toUpperCase().split(/\s+/).filter(part => part.length > 0);

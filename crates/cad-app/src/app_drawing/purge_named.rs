@@ -220,6 +220,10 @@ impl Application {
                             id,
                             before: drawing.style(id).cloned(),
                             after: None,
+                            attributes: cad_db::StyleAttributesPatch {
+                                before: drawing.style_attributes_ref(id).cloned(),
+                                after: None,
+                            },
                         });
                         style_changes.push((id, None));
                         removed += 1;
@@ -290,8 +294,7 @@ impl Application {
                 &[],
                 StyleTableChanges {
                     styles: &style_changes,
-                    dim_styles: &[],
-                    mleader_styles: &[],
+                    ..Default::default()
                 },
                 &linetype_changes,
             )?;

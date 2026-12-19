@@ -188,6 +188,15 @@ impl DrawingDatabase {
                 format!("tables/styles.json style {}", style.id.0),
             )?;
         }
+        // The extra text-style fields are dropped for a default row by the
+        // builder, so an old archive (no attribute key at all) and a migrated one
+        // end up in the same state.
+        for (id, attributes) in &tables.style_attributes {
+            checked(
+                builder.set_style_attributes(*id, attributes.clone()),
+                format!("tables/styles.json style {}", id.0),
+            )?;
+        }
         for style in tables.dim_styles.values() {
             checked(
                 builder.insert_dim_style(style.clone()),

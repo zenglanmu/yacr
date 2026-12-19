@@ -64,6 +64,7 @@ impl Application {
             | CommandId::ExtendEntity
             | CommandId::Break
             | CommandId::Divide
+            | CommandId::MeasurePoints
             | CommandId::Lengthen
             | CommandId::ScaleText
             | CommandId::Torient

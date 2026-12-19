@@ -42,7 +42,11 @@ command_selector_contract! {
     SelectAll => "SELECTALL",
     SelectSimilar => "SELECTSIMILAR",
     SelectInBox => "SELECTINBOX",
-    Measure => "MEASURE",
+    Measure => "DIST",
+    // MEASURE is the drawing command (interval marks); the measurement tool it
+    // used to name is DIST. Both rows are `COMMAND_TABLE` selectors, so the
+    // one-selector-per-variant contract still holds.
+    MeasurePoints => "MEASURE",
     AreaObject => "AREA OBJECT",
     MassProp => "MASSPROP",
     SectionProps => "SECTIONPROPS",

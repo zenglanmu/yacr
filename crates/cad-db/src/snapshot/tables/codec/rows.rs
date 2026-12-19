@@ -342,6 +342,12 @@ use super::*;
             match self.map.remove(field) { None => Ok(None),
                 Some(v) => Ok(Some(value_of_i16(&v, field)?)) }
         }
+        /// An optional boolean field with the same absent-means-default rule.
+        pub(crate) fn opt_flag(&mut self, field: &str) -> Result<Option<bool>, String> {
+            match self.map.remove(field) { None => Ok(None),
+                Some(Value::Bool(flag)) => Ok(Some(flag)),
+                Some(_) => Err(format!("{field}: expected a boolean")) }
+        }
         fn opt_u64(&mut self, field: &str) -> Result<Option<u64>, String> {
             match self.take(field)? { Value::Null => Ok(None),
                 v => Ok(Some(value_of_uint(&v, field)?)) }

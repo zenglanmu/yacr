@@ -1,4 +1,5 @@
-//! The style-table projections of `cad_status` (`dimStyles`, `mleaderStyles`).
+//! The style-table projections of `cad_status` (`textStyles`, `dimStyles`,
+//! `mleaderStyles`).
 //!
 //! One row per stored `DIMSTYLE` / `MLEADERSTYLE` table entry; the values are
 //! copied verbatim from the authoritative tables and the enum fields use their
@@ -8,8 +9,15 @@ use serde::Serialize;
 
 /// One stored text-style row (`cad_status.textStyles[]`).
 ///
-/// The stored name plus the logical font resource keys. This build has no
-/// current text-style variable, so no `current` flag is invented.
+/// The stored name, the logical font resource keys, and the row's extra fields
+/// (font tokens, fixed height, width factor, oblique angle, generation flags,
+/// annotative/orientation). Every value is copied from the authoritative tables
+/// — `cad_db::Style` plus `cad_db::StyleAttributes` — and nothing is derived
+/// here, so the dialog edits exactly what the database holds.
+///
+/// This build has no current text-style variable of its own, so no `current`
+/// flag is invented; the session token is projected separately as
+/// `currentProperties.textStyle`.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CadTextStyleStatus {
@@ -17,14 +25,50 @@ pub struct CadTextStyleStatus {
     pub name: String,
     /// The stored font resource keys, in table order.
     pub resource_keys: Vec<String>,
+    /// The primary font file/family token (`None` when the row declares none).
+    pub font_name: Option<String>,
+    /// The font style token (`Regular`, `Bold`, …); storage-only for DXF.
+    pub font_style: Option<String>,
+    /// The big-font token, or `None` when the row uses no big font.
+    pub big_font: Option<String>,
+    /// Whether the row asks for a big font — the dialog's Use Big Font state.
+    pub use_big_font: bool,
+    /// The style's fixed cap height; `0.0` means "not fixed".
+    pub height: f64,
+    /// Glyph width factor (`1.0` = unchanged).
+    pub width_factor: f64,
+    /// Glyph slant in degrees (`0.0` = upright).
+    pub oblique_angle: f64,
+    /// Text runs backwards (DXF group `71` bit `2`).
+    pub backwards: bool,
+    /// Text is upside down (DXF group `71` bit `4`).
+    pub upside_down: bool,
+    /// Vertical text (DXF group `70` bit `4`).
+    pub vertical: bool,
+    /// The style is annotative.
+    pub annotative: bool,
+    /// Match text orientation to layout (only ever set on an annotative row).
+    pub match_orientation: bool,
 }
 
 impl CadTextStyleStatus {
-    /// Project one stored text style verbatim.
-    pub(crate) fn from_style(style: &cad_db::Style) -> Self {
+    /// Project one stored text style and its extra fields verbatim.
+    pub(crate) fn from_style(style: &cad_db::Style, attributes: &cad_db::StyleAttributes) -> Self {
         Self {
             name: style.name.clone(),
             resource_keys: style.resource_keys.clone(),
+            font_name: attributes.font_name.clone(),
+            font_style: attributes.font_style.clone(),
+            big_font: attributes.big_font.clone(),
+            use_big_font: attributes.uses_big_font(),
+            height: attributes.height,
+            width_factor: attributes.width_factor,
+            oblique_angle: attributes.oblique_angle,
+            backwards: attributes.backwards,
+            upside_down: attributes.upside_down,
+            vertical: attributes.vertical,
+            annotative: attributes.annotative,
+            match_orientation: attributes.match_orientation,
         }
     }
 }

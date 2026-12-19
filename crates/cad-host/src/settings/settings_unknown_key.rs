@@ -77,6 +77,12 @@ pub enum CadSettingKey {
     CrosshairSize,
     PickboxSize,
     ApertureSize,
+    /// Grip display limit (`view.grip.objLimit`): the AutoCAD `GRIPOBJLIMIT`
+    /// system variable. `0` = no limit (grips are always displayed), `100` is
+    /// the initial value and `32_767` the upper bound. Read per marker build, so
+    /// a write is live on the next selection; the locked-layer rule is separate
+    /// and has no setting.
+    GripObjLimit,
     /// GPU memory budget: an integer percentage of the graphics card's memory
     /// (`view.gpuBudget.percent`).
     GpuBudgetPercent,
@@ -135,7 +141,7 @@ pub enum CadSettingKey {
 }
 impl CadSettingKey {
     /// Every writable key, in a stable order.
-    pub const ALL: [Self; 41] = [
+    pub const ALL: [Self; 42] = [
         Self::Grid,
         Self::Axes,
         Self::SelectionHighlight,
@@ -161,6 +167,7 @@ impl CadSettingKey {
         Self::CrosshairSize,
         Self::PickboxSize,
         Self::ApertureSize,
+        Self::GripObjLimit,
         Self::GpuBudgetPercent,
         Self::GpuStorageDisabled,
         Self::WgpuBackend,
@@ -220,6 +227,7 @@ impl CadSettingKey {
             Self::CrosshairSize => "crosshairSize",
             Self::PickboxSize => "pickboxSize",
             Self::ApertureSize => "apertureSize",
+            Self::GripObjLimit => "gripObjLimit",
             Self::GpuBudgetPercent => "gpuBudgetPercent",
             Self::GpuStorageDisabled => "gpuStorageDisabled",
             Self::WgpuBackend => WGPU_BACKEND_PREFERENCE_KEY,
@@ -255,6 +263,7 @@ impl CadSettingKey {
     /// accept only a canonical `#rrggbb` colour, `crosshairSize` accepts only an
     /// integer percentage in `1..=100`, `pickboxSize` an integer pixel count in
     /// `1..=50`, `apertureSize` an integer pixel count in `1..=50`,
+    /// `gripObjLimit` an integer object count in `0..=32767` (`0` = no limit),
     /// `gpuBudgetPercent` an integer percentage of the graphics card's memory in
     /// `10..=80` (all four rejected, never clamped), `msaaMode` only the three
     /// canvas-anti-aliasing tokens (`off`/`2x`/`4x`), `snapSpacing` a finite
@@ -351,6 +360,17 @@ impl CadSettingKey {
             Self::ApertureSize => match value {
                 CadSettingValue::Number(pixels)
                     if cad_app::viewer_config::ViewAperture::RANGE.contains(pixels) =>
+                {
+                    Ok(())
+                }
+                _ => Err(SETTINGS_INVALID_VALUE),
+            },
+            // `GRIPOBJLIMIT`: the documented system variable range, refused
+            // outside it rather than clamped. `0` is the system variable's own
+            // "always display grips" value and stays a legal write.
+            Self::GripObjLimit => match value {
+                CadSettingValue::Number(limit)
+                    if cad_app::viewer_config::ViewGrip::RANGE.contains(limit) =>
                 {
                     Ok(())
                 }

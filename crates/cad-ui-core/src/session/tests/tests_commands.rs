@@ -37,6 +37,7 @@ mod input_and_lifecycle;
 mod layer_arguments;
 mod layout_arguments;
 mod layout_status;
+mod measure_interval;
 mod mleader_arguments;
 mod modify_arguments;
 mod orbit;

@@ -137,6 +137,7 @@ fn sample_status(error: Option<&str>) -> CadStatus {
         frame_count: 0,
         command_log: Vec::new(),
         popup: None,
+        grip_suppression: None,
         grip_drag: false,
         performance: None,
         theme: "dark".into(),

@@ -19,19 +19,23 @@ impl Application {
             StyleTableOp::List => unreachable!("the list form is dispatched by the report path"),
             StyleTableOp::Set { .. } => Err(CadError::Unsupported(
                 "style.set_unsupported: a text style has no current-style variable in this build; \
-             use STYLE SET <name> <FONT|KEYS|ADDKEY|REMOVEKEY> <value> to modify the row"
+             use STYLE SET <name> <FONT|KEYS|ADDKEY|REMOVEKEY|FONTNAME|FONTSTYLE|BIGFONT|\
+             USE_BIG_FONT|HEIGHT|WIDTHFACTOR|OBLIQUE|UPSIDEDOWN|BACKWARDS|VERTICAL|ANNOTATIVE|\
+             MATCHORIENTATION> <value> to modify the row"
                     .into(),
             )),
             StyleTableOp::Create { name, from } => {
-                let resource_keys = match from.as_deref() {
+                let (resource_keys, attributes) = match from.as_deref() {
                     Some(base) => {
                         let id = resolve_unique_style(&drawing, base)?;
                         drawing
                             .style(id)
-                            .map(|style| style.resource_keys.clone())
+                            .map(|style| {
+                                (style.resource_keys.clone(), drawing.style_attributes(id))
+                            })
                             .unwrap_or_default()
                     }
-                    None => Vec::new(),
+                    None => (Vec::new(), StyleAttributes::default()),
                 };
                 let id = drawing.next_style_id();
                 let row = Style {
@@ -39,20 +43,31 @@ impl Application {
                     name: name.clone(),
                     resource_keys,
                 };
-                self.commit_style_write(command, "style create", |candidate, transaction| {
+                let staged_attributes = attributes.clone();
+                self.commit_style_write(command, "style create", move |candidate, transaction| {
                     let changes = [(id, Some(row.clone()))];
+                    let attribute_changes = [(id, Some(staged_attributes.clone()))];
                     let change_set = candidate.apply_style_table_changes(
                         "style create",
                         transaction,
                         StyleTableChanges {
                             styles: &changes,
+                            style_attributes: &attribute_changes,
                             ..Default::default()
                         },
                     )?;
                     let after = candidate.style(id).cloned();
                     Ok((
                         change_set,
-                        vec![cad_history::style_patch(id, None, after)],
+                        vec![cad_history::style_patch_with_attributes(
+                            id,
+                            None,
+                            after,
+                            cad_db::StyleAttributesPatch {
+                                before: None,
+                                after: Some(attributes.clone()),
+                            },
+                        )],
                         Vec::new(),
                         Vec::new(),
                     ))
@@ -118,6 +133,7 @@ impl Application {
                             styles: &style_changes,
                             dim_styles: &dim_changes,
                             mleader_styles: &mleader_changes,
+                            ..Default::default()
                         },
                     )?;
                     let stored = candidate.style(id).cloned();
@@ -175,6 +191,7 @@ impl Application {
                     .style(id)
                     .cloned()
                     .ok_or_else(|| style_unknown(&name))?;
+                let before_attributes = drawing.style_attributes(id);
                 self.commit_style_write(command, "style delete", |candidate, transaction| {
                     let changes = [(id, None)];
                     let change_set = candidate.apply_style_table_changes(
@@ -187,7 +204,17 @@ impl Application {
                     )?;
                     Ok((
                         change_set,
-                        vec![cad_history::style_patch(id, Some(before.clone()), None)],
+                        vec![cad_history::style_patch_with_attributes(
+                            id,
+                            Some(before.clone()),
+                            None,
+                            // The delete drops the row *and* its extra fields, so
+                            // undo must restore both.
+                            cad_db::StyleAttributesPatch {
+                                before: Some(before_attributes.clone()),
+                                after: None,
+                            },
+                        )],
                         Vec::new(),
                         Vec::new(),
                     ))
@@ -211,8 +238,10 @@ impl Application {
                     .style(id)
                     .cloned()
                     .ok_or_else(|| style_unknown(&name))?;
-                let (after, renamed) = modified_style_row(&before, &assignments)?;
-                if after == before {
+                let before_attributes = drawing.style_attributes(id);
+                let (after, attributes, renamed) =
+                    modified_style_row(&before, &before_attributes, &assignments)?;
+                if after == before && attributes == before_attributes {
                     return Ok(report_outcome(vec![diagnostic(
                         "style.unchanged",
                         format!(
@@ -222,8 +251,17 @@ impl Application {
                     )]));
                 }
                 let old_name = before.name.clone();
-                self.commit_style_write(command, "style modify", |candidate, transaction| {
+                let staged_attributes = attributes.clone();
+                let attribute_patch = cad_db::StyleAttributesPatch {
+                    before: Some(before_attributes.clone()),
+                    after: Some(attributes.clone()),
+                };
+                // The commit closure owns the staged rows, so the diagnostic below
+                // reads its own copy of the rename pair.
+                let renamed_after = renamed.clone();
+                self.commit_style_write(command, "style modify", move |candidate, transaction| {
                     let style_changes = [(id, Some(after.clone()))];
+                    let attribute_changes = [(id, Some(staged_attributes.clone()))];
                     let dim_changes: Vec<(DimStyleId, Option<DimStyle>)> =
                         if let Some((old, new)) = &renamed {
                             candidate
@@ -257,6 +295,7 @@ impl Application {
                         transaction,
                         StyleTableChanges {
                             styles: &style_changes,
+                            style_attributes: &attribute_changes,
                             dim_styles: &dim_changes,
                             mleader_styles: &mleader_changes,
                         },
@@ -283,10 +322,11 @@ impl Application {
                         .collect();
                     Ok((
                         change_set,
-                        vec![cad_history::style_patch(
+                        vec![cad_history::style_patch_with_attributes(
                             id,
                             Some(before.clone()),
                             candidate.style(id).cloned(),
+                            attribute_patch.clone(),
                         )],
                         dim_patches,
                         mleader_patches,
@@ -300,7 +340,7 @@ impl Application {
                         old_name,
                         assignments.len()
                     );
-                    if renamed.is_some() {
+                    if renamed_after.is_some() {
                         message.push_str("; DIMTXSTY/leader text-style names were retargeted");
                     }
                     outcome

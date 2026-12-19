@@ -9,8 +9,15 @@ import { ARGUMENT_COMMANDS } from '../src/commands/argument-commands.ts';
 import { commandTextForHost, splitCommandText } from '../src/commands/command-text.ts';
 import { textStyleSetCommand } from '../src/ribbon/gallery.ts';
 import {
-  TEXT_STYLE_PENDING_GROUPS,
+  TEXT_STYLE_ATTRIBUTE_DEFAULTS,
+  TEXT_STYLE_FIELD_GROUPS,
   TEXT_STYLE_PREVIEW_SAMPLE,
+  textStyleApplyPlan,
+  textStyleAttributeAssignments,
+  textStyleAttributes,
+  textStyleDraft,
+  textStyleDraftErrorKey,
+  textStyleFontTokenErrorKey,
   isTextStyleDialogCommand,
   normalizeTextStyleKeys,
   textStyleCurrentCommand,
@@ -162,44 +169,205 @@ test('Set Current builds SETVAR TEXTSTYLE through the ribbon spelling and disabl
   assert.equal(none.reasonKey, 'text_style.set_current.no_selection');
 });
 
-test('pending Font / Size / Effects fields follow the reference order and are all unmodelled placeholders', () => {
+test('the Font / Size / Effects fields follow the reference order and are real host fields', () => {
   assert.equal(TEXT_STYLE_PREVIEW_SAMPLE, 'AaBb123');
-  assert.deepEqual(TEXT_STYLE_PENDING_GROUPS.map(group => group.id), ['font', 'size', 'effects']);
+  assert.deepEqual(TEXT_STYLE_FIELD_GROUPS.map(group => group.id), ['font', 'size', 'effects']);
   assert.deepEqual(
-    TEXT_STYLE_PENDING_GROUPS.flatMap(group => group.fields.map(field => field.id)),
-    ['fontName', 'fontStyle', 'useBigFont', 'annotative', 'matchOrientation', 'height',
+    TEXT_STYLE_FIELD_GROUPS.flatMap(group => group.fields.map(field => field.id)),
+    ['fontName', 'fontStyle', 'bigFont', 'useBigFont', 'annotative', 'matchOrientation', 'height',
       'upsideDown', 'backwards', 'vertical', 'widthFactor', 'obliqueAngle'],
   );
-  const controls = Object.fromEntries(
-    TEXT_STYLE_PENDING_GROUPS.flatMap(group => group.fields.map(field => [field.id, field.control])),
+  // Every field names the host token the typed grammar parses, so the dialog and
+  // `STYLE SET` cannot drift apart.
+  assert.deepEqual(
+    TEXT_STYLE_FIELD_GROUPS.flatMap(group => group.fields.map(field => field.hostField)),
+    ['FONTNAME', 'FONTSTYLE', 'BIGFONT', 'USE_BIG_FONT', 'ANNOTATIVE', 'MATCHORIENTATION',
+      'HEIGHT', 'UPSIDEDOWN', 'BACKWARDS', 'VERTICAL', 'WIDTHFACTOR', 'OBLIQUE'],
   );
-  assert.equal(controls.fontName, 'select');
-  assert.equal(controls.fontStyle, 'select');
-  assert.equal(controls.useBigFont, 'checkbox');
-  assert.equal(controls.annotative, 'checkbox');
-  assert.equal(controls.matchOrientation, 'checkbox');
-  assert.equal(controls.height, 'text');
-  assert.equal(controls.upsideDown, 'checkbox');
-  assert.equal(controls.backwards, 'checkbox');
-  assert.equal(controls.vertical, 'checkbox');
-  assert.equal(controls.widthFactor, 'text');
-  assert.equal(controls.obliqueAngle, 'text');
-  const references = Object.fromEntries(
-    TEXT_STYLE_PENDING_GROUPS.flatMap(group => group.fields.map(field => [field.id, field.reference])),
+  const kinds = Object.fromEntries(
+    TEXT_STYLE_FIELD_GROUPS.flatMap(group => group.fields.map(field => [field.id, field.kind])),
   );
-  assert.equal(references.fontName, 'Arial');
-  assert.equal(references.fontStyle, 'Regular');
-  assert.equal(references.height, '0.0000');
-  assert.equal(references.widthFactor, '1.0000');
-  assert.equal(references.obliqueAngle, '0');
+  assert.equal(kinds.fontName, 'text');
+  assert.equal(kinds.fontStyle, 'text');
+  assert.equal(kinds.bigFont, 'text');
+  assert.equal(kinds.useBigFont, 'checkbox');
+  assert.equal(kinds.annotative, 'checkbox');
+  assert.equal(kinds.matchOrientation, 'checkbox');
+  assert.equal(kinds.height, 'number');
+  assert.equal(kinds.upsideDown, 'checkbox');
+  assert.equal(kinds.backwards, 'checkbox');
+  assert.equal(kinds.vertical, 'checkbox');
+  assert.equal(kinds.widthFactor, 'number');
+  assert.equal(kinds.obliqueAngle, 'number');
   for (const catalog of [zh, en]) {
-    for (const group of TEXT_STYLE_PENDING_GROUPS) {
+    for (const group of TEXT_STYLE_FIELD_GROUPS) {
       assert.equal(typeof catalog[group.labelKey], 'string', group.labelKey);
       for (const field of group.fields) {
         assert.equal(typeof catalog[field.labelKey], 'string', field.labelKey);
-        assert.equal(typeof catalog[field.pendingKey], 'string', field.pendingKey);
       }
     }
+  }
+  // A row that stores no extra fields opens at the documented defaults.
+  const draft = textStyleDraft(styleRow);
+  assert.equal(draft.fontName, '');
+  assert.equal(draft.bigFont, '');
+  assert.equal(draft.useBigFont, false);
+  assert.equal(draft.height, '0');
+  assert.equal(draft.widthFactor, '1');
+  assert.equal(draft.obliqueAngle, '0');
+  assert.equal(TEXT_STYLE_ATTRIBUTE_DEFAULTS.widthFactor, 1);
+});
+
+test('the attribute model reads the projected row and defaults an older host', () => {
+  const attributes = textStyleAttributes({
+    name: 'Title',
+    resourceKeys: [],
+    fontName: 'romans.shx',
+    fontStyle: 'Bold',
+    bigFont: 'big.shx',
+    useBigFont: true,
+    height: 2.5,
+    widthFactor: 0.8,
+    obliqueAngle: 12,
+    backwards: true,
+    upsideDown: false,
+    vertical: true,
+    annotative: true,
+    matchOrientation: true,
+  });
+  assert.equal(attributes.fontName, 'romans.shx');
+  assert.equal(attributes.bigFont, 'big.shx');
+  assert.equal(attributes.useBigFont, true);
+  assert.equal(attributes.height, 2.5);
+  assert.equal(attributes.widthFactor, 0.8);
+  assert.equal(attributes.obliqueAngle, 12);
+  assert.equal(attributes.matchOrientation, true);
+  // An older host omits every new key: the model answers the defaults, not NaN.
+  assert.deepEqual(textStyleAttributes(styleRow), TEXT_STYLE_ATTRIBUTE_DEFAULTS);
+});
+
+test('one Apply sends every changed field plus the keys as one STYLE SET line', () => {
+  const draft = {
+    ...textStyleDraft(styleRow),
+    fontName: 'romans.shx',
+    bigFont: 'big.shx',
+    useBigFont: true,
+    annotative: true,
+    matchOrientation: true,
+    height: '2.5',
+    widthFactor: '0.8',
+    obliqueAngle: '12',
+    upsideDown: true,
+    vertical: 'true' === 'x' ? true : false,
+  };
+  const pairs = textStyleAttributeAssignments(styleRow, draft);
+  assert.deepEqual(pairs, [
+    ['FONTNAME', 'romans.shx'],
+    ['BIGFONT', 'big.shx'],
+    ['USE_BIG_FONT', 'ON'],
+    ['ANNOTATIVE', 'ON'],
+    ['MATCHORIENTATION', 'ON'],
+    ['HEIGHT', '2.5'],
+    ['WIDTHFACTOR', '0.8'],
+    ['OBLIQUE', '12'],
+    ['UPSIDEDOWN', 'ON'],
+  ]);
+  // BIGFONT precedes USE_BIG_FONT and ANNOTATIVE precedes MATCHORIENTATION: the
+  // host refuses "on" without the value it depends on.
+  const fields = pairs.map(pair => pair[0]);
+  assert.ok(fields.indexOf('BIGFONT') < fields.indexOf('USE_BIG_FONT'));
+  assert.ok(fields.indexOf('ANNOTATIVE') < fields.indexOf('MATCHORIENTATION'));
+
+  const plan = textStyleApplyPlan(styleRow, draft, ['a.ttf']);
+  assert.equal(plan.errorKey, null);
+  assert.equal(plan.changed, true);
+  assert.equal(
+    plan.command,
+    'STYLE SET Standard FONTNAME romans.shx BIGFONT big.shx USE_BIG_FONT ON ANNOTATIVE ON ' +
+      'MATCHORIENTATION ON HEIGHT 2.5 WIDTHFACTOR 0.8 OBLIQUE 12 UPSIDEDOWN ON KEYS a.ttf',
+  );
+
+  // Restating the stored row changes nothing and offers no command.
+  const unchanged = textStyleApplyPlan(styleRow, textStyleDraft(styleRow), []);
+  assert.equal(unchanged.changed, false);
+  assert.equal(unchanged.command, null);
+  assert.equal(unchanged.errorKey, null);
+});
+
+test('the draft validator mirrors the host ranges before anything is sent', () => {
+  const base = textStyleDraft(styleRow);
+  assert.equal(textStyleDraftErrorKey(base), null);
+  assert.equal(textStyleDraftErrorKey({ ...base, height: '-1' }), 'text_style.error.height_invalid');
+  assert.equal(textStyleDraftErrorKey({ ...base, height: 'abc' }), 'text_style.error.height_invalid');
+  assert.equal(
+    textStyleDraftErrorKey({ ...base, widthFactor: '0' }),
+    'text_style.error.width_factor_invalid',
+  );
+  assert.equal(
+    textStyleDraftErrorKey({ ...base, widthFactor: '101' }),
+    'text_style.error.width_factor_invalid',
+  );
+  assert.equal(
+    textStyleDraftErrorKey({ ...base, obliqueAngle: '90' }),
+    'text_style.error.oblique_invalid',
+  );
+  assert.equal(
+    textStyleDraftErrorKey({ ...base, fontName: 'fonts/arial.ttf' }),
+    'text_style.error.font_invalid',
+  );
+  assert.equal(
+    textStyleDraftErrorKey({ ...base, bigFont: 'big.shx' }),
+    'text_style.error.big_font_requires_font',
+  );
+  assert.equal(
+    textStyleDraftErrorKey({ ...base, fontName: 'romans.shx', useBigFont: true }),
+    'text_style.error.use_big_font_requires_name',
+  );
+  assert.equal(
+    textStyleDraftErrorKey({ ...base, matchOrientation: true }),
+    'text_style.error.match_orientation_requires_annotative',
+  );
+  assert.equal(textStyleFontTokenErrorKey('romans.shx'), null);
+  assert.equal(textStyleFontTokenErrorKey(''), null);
+  assert.equal(textStyleFontTokenErrorKey('a/b'), 'text_style.error.font_invalid');
+  assert.equal(textStyleFontTokenErrorKey('a\\b'), 'text_style.error.font_invalid');
+  assert.equal(textStyleFontTokenErrorKey('x'.repeat(256)), 'text_style.error.font_invalid');
+  // A refused draft yields no command at all.
+  const refused = textStyleApplyPlan(styleRow, { ...base, height: '-1' }, []);
+  assert.equal(refused.command, null);
+  assert.equal(refused.changed, false);
+  assert.equal(refused.errorKey, 'text_style.error.height_invalid');
+});
+
+test('the status parser accepts the projected fields and refuses a malformed row', () => {
+  const ok = parseCadStatus({
+    ...baseStatus,
+    textStyles: [{
+      name: 'Title', resourceKeys: [], fontName: 'romans.shx', bigFont: 'big.shx',
+      useBigFont: true, height: 2.5, widthFactor: 0.8, obliqueAngle: 12,
+      backwards: true, upsideDown: false, vertical: true, annotative: true,
+      matchOrientation: true,
+    }],
+  });
+  const rows = textStylesOf(ok);
+  assert.equal(rows.length, 1);
+  const rejects = [
+    { name: 'A', resourceKeys: [], height: -1 },
+    { name: 'A', resourceKeys: [], widthFactor: 0 },
+    { name: 'A', resourceKeys: [], obliqueAngle: 120 },
+    { name: 'A', resourceKeys: [], height: Number.NaN },
+    { name: 'A', resourceKeys: [], backwards: 'yes' },
+    { name: 'A', resourceKeys: [], bigFont: 'big.shx' },
+    { name: 'A', resourceKeys: [], useBigFont: true },
+    { name: 'A', resourceKeys: [], matchOrientation: true },
+    { name: 'A', resourceKeys: [], fontName: '' },
+  ];
+  for (const row of rejects) {
+    assert.throws(
+      () => parseCadStatus({ ...baseStatus, textStyles: [row] }),
+      /CAD_STATUS_INVALID/,
+      JSON.stringify(row),
+    );
   }
 });
 
@@ -213,15 +381,19 @@ test('the Text Style dialog follows the reference layout with real and pending f
   assert.ok(dialog.includes('aria-labelledby="text-style-heading"'));
   assert.ok(dialog.includes('textStyleRows(shell.status)'));
   assert.ok(dialog.includes('textStyleCurrentName(shell.status)'));
-  assert.ok(dialog.includes('textStyleModifyPlan(selectedStyle, keys)'));
+  assert.ok(dialog.includes('textStyleApplyPlan(selectedStyle, fields, keys)'));
   assert.ok(dialog.includes('await shell.submitCommand(line)'));
   assert.ok(dialog.includes('await shell.submitCommand(currentPlan.command)'));
   assert.ok(dialog.includes('textStyleSetCurrentPlan(selectedStyle?.name ?? null, current)'));
   assert.ok(dialog.includes("import './text-style.css'"));
-  assert.ok(dialog.includes('TEXT_STYLE_PENDING_GROUPS.map'));
+  assert.ok(dialog.includes('TEXT_STYLE_FIELD_GROUPS.map'));
+  assert.ok(dialog.includes('<FieldControl'));
+  assert.ok(dialog.includes('void applyChanges()'));
   assert.ok(dialog.includes('TEXT_STYLE_PREVIEW_SAMPLE'));
   assert.ok(dialog.includes('data-pending="true"'));
-  assert.ok(dialog.includes('readOnly'));
+  assert.ok(dialog.includes("t('text_style.attributes.note')"));
+  // The Font / Size / Effects controls are real inputs, not read-only placeholders.
+  assert.equal(dialog.includes('readOnly'), false, 'no read-only field placeholder left');
   assert.ok(dialog.includes('onPointerDown'));
   assert.ok(dialog.includes("event.key !== 'Escape'"));
   assert.ok(dialog.includes('previous.focus({ preventScroll: true })'));
@@ -259,8 +431,12 @@ test('the Text Style dialog follows the reference layout with real and pending f
     'text_style.field.font_name', 'text_style.field.font_style', 'text_style.field.use_big_font',
     'text_style.field.annotative', 'text_style.field.match_orientation', 'text_style.field.height',
     'text_style.field.upside_down', 'text_style.field.backwards', 'text_style.field.vertical',
-    'text_style.field.width_factor', 'text_style.field.oblique_angle', 'text_style.pending.tip',
+    'text_style.field.width_factor', 'text_style.field.oblique_angle', 'text_style.field.big_font',
     'text_style.pending.note', 'text_style.pending.help', 'text_style.help',
+    'text_style.attributes.note', 'text_style.error.font_invalid', 'text_style.error.height_invalid',
+    'text_style.error.width_factor_invalid', 'text_style.error.oblique_invalid',
+    'text_style.error.big_font_requires_font', 'text_style.error.use_big_font_requires_name',
+    'text_style.error.match_orientation_requires_annotative',
     'text_style.resource_keys.note', 'text_style.key_count', 'text_style.new', 'text_style.rename',
     'text_style.delete', 'text_style.delete_confirm', 'text_style.new_name', 'text_style.base_style',
     'text_style.create', 'text_style.rename_name', 'text_style.apply_rename',

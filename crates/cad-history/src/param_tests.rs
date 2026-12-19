@@ -260,6 +260,7 @@ fn a_parametric_step_cannot_carry_another_record_table_batch() {
             name: "Notes".into(),
             resource_keys: Vec::new(),
         }),
+        attributes: cad_db::StyleAttributesPatch::default(),
     }];
     assert!(step.validate().is_err());
 }

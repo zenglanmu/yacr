@@ -13,15 +13,31 @@
 // The children of Visibility (Off / On / Thaw / Freeze) and Lock (Lock /
 // Unlock) are real: they write the host's stored `off` / `frozen` / `locked`
 // flags through `store.setProperty` for every layer the selected filter shows.
+//
+// Isolate Group's two children are real too, and they are exactly the official
+// **model-space** branch of that cascade: "All Viewports" freezes every layer
+// the selected filter does not show and "Active Viewport Only" turns those
+// layers off, both leaving the current layer alone (official: "In model space,
+// freezes all layers that are not included in the selected filter, except for
+// the current layer" / "… turns off all layers that are not included the
+// selected filters, except for the current layer"). They write the same stored
+// `frozen` / `off` flags the Visibility cascade writes, and they skip layers
+// already in the target state. The *layout viewport* half of the official entry
+// (VP Freeze per layout viewport) has no model in this build — the same reason
+// the Viewport cascade stays pending — so a carrier with layout viewports would
+// need more than this menu; nothing here claims otherwise.
+//
 // `New Properties Filter` opens the Layer Filter Properties dialog for a new
 // session user filter; `Properties`, `Rename` and `Delete` act on the selected
 // session user filter (this build keeps user filters in session memory only,
-// never in `.ymodel`). They stay disabled with a context sentence when the
-// selected filter is predefined or a state filter. Everything else — xref
-// resets, viewport VP Freeze, isolating and group filters — has no persisted
-// filter model in this build and stays disabled with a pending sentence; nothing
-// pretends to succeed.
+// never in `.ymodel`). Their disabled sentence names *which* kind of filter is
+// selected — a predefined entry is built in, a state entry is this build's own
+// local view — instead of one catch-all sentence. Everything else — xref
+// resets, viewport VP Freeze and group filters — has no persisted filter model
+// in this build and stays disabled with a pending sentence; nothing pretends to
+// succeed.
 import type { ContextMenuModel, ContextMenuItem, ContextMenuSection } from '../commands/context-menu.ts';
+import type { LayerFilterKind } from './layer-filter.ts';
 import {
   LAYER_FILTER_OPERATORS,
   LAYER_USER_FILTER_PROPERTIES,
@@ -134,12 +150,10 @@ export const LAYER_FILTER_MENU_TREE: readonly LayerFilterMenuNode[] = Object.fre
       Object.freeze({
         id: LAYER_FILTER_MENU_IDS.isolateAllViewports,
         labelKey: 'layers.filter_menu.isolate_all_viewports',
-        pendingKey: 'layers.filter_menu.pending.isolate',
       }),
       Object.freeze({
         id: LAYER_FILTER_MENU_IDS.isolateActiveViewportOnly,
         labelKey: 'layers.filter_menu.isolate_active_viewport_only',
-        pendingKey: 'layers.filter_menu.pending.isolate',
       }),
     ]),
   }),
@@ -251,31 +265,75 @@ export const LAYER_FILTER_MENU_ACTIONS: Readonly<Record<string, LayerFilterMenuA
   [LAYER_FILTER_MENU_IDS.lockUnlock]: Object.freeze({ flag: 'locked', value: false }),
 });
 
+/**
+ * The stored flag an Isolate Group entry writes on every layer the selected
+ * filter does **not** show: "All Viewports" freezes them, "Active Viewport
+ * Only" turns them off (the official model-space action of each entry). Both
+ * leave the current layer alone; the caller skips layers already in that state.
+ */
+export type LayerFilterIsolateFlag = 'frozen' | 'off';
+
+/** The two real Isolate Group children and the flag each one writes. */
+export const LAYER_FILTER_MENU_ISOLATE_ACTIONS: Readonly<Record<string, LayerFilterIsolateFlag>> = Object.freeze({
+  [LAYER_FILTER_MENU_IDS.isolateAllViewports]: 'frozen',
+  [LAYER_FILTER_MENU_IDS.isolateActiveViewportOnly]: 'off',
+});
+
 /** What the menu model reads from the pane's current state. */
 export interface LayerFilterMenuContext {
-  /** The store's single-flight flag: a write in flight disables the real flag writes. */
+  /** The store's single-flight flag: a write in flight disables the real writes. */
   readonly busy?: boolean;
   /** How many layers the selected filter currently shows (zero disables flag writes). */
   readonly layerCount?: number;
   /** The selected session user filter id (null/absent for predefined/state filters). */
   readonly userFilterId?: string | null;
+  /**
+   * Which kind of filter row is selected. Only `user` makes Rename / Delete /
+   * Properties real; the other two name themselves in the disabled sentence.
+   * Absent keeps the historical catch-all sentence (and `userFilterId` alone
+   * still means a user filter).
+   */
+  readonly filterKind?: LayerFilterKind;
+  /**
+   * How many layers each Isolate Group entry would change right now (the
+   * layers outside the selected filter, minus the current layer, that are not
+   * already in the target state). Zero disables the entry: there is nothing to
+   * isolate, so the press must not be offered.
+   */
+  readonly isolate?: { readonly freeze: number; readonly off: number };
+}
+
+/** The disabled sentence of a contextual entry, per selected filter kind. */
+function contextualPendingKey(kind: LayerFilterKind | undefined): string {
+  if (kind === 'predefined') return 'layers.filter_menu.pending.predefined';
+  if (kind === 'state') return 'layers.filter_menu.pending.state_filter';
+  return 'layers.filter_menu.pending.no_user_filter';
 }
 
 /** Build the shared `ContextMenuModel` for the filter list. */
 export function filterListContextMenu(context: LayerFilterMenuContext = {}): ContextMenuModel {
-  const { busy = false, layerCount = 0, userFilterId = null } = context;
+  const { busy = false, layerCount = 0, userFilterId = null, isolate } = context;
   const writable = !busy && layerCount > 0;
   const userFilterActive = typeof userFilterId === 'string' && userFilterId.length > 0;
+  const kind: LayerFilterKind | undefined = context.filterKind ?? (userFilterActive ? 'user' : undefined);
+  const isolateCount = (flag: LayerFilterIsolateFlag): number => {
+    const counts = isolate;
+    if (!counts) return 0;
+    return flag === 'frozen' ? counts.freeze : counts.off;
+  };
   const item = (node: LayerFilterMenuNode): ContextMenuItem => {
     const real = LAYER_FILTER_MENU_ACTIONS[node.id] !== undefined;
+    const isolateFlag = LAYER_FILTER_MENU_ISOLATE_ACTIONS[node.id];
     const opensDialog = node.openDialog !== undefined;
     const needsUserFilter =
       node.id === LAYER_FILTER_MENU_IDS.properties ||
       node.id === LAYER_FILTER_MENU_IDS.delete ||
       node.id === LAYER_FILTER_MENU_IDS.rename;
-    const enabled = needsUserFilter ? userFilterActive : (opensDialog || (real && writable));
+    const enabled = needsUserFilter
+      ? kind === 'user'
+      : (opensDialog || (real && writable) || (isolateFlag !== undefined && !busy && isolateCount(isolateFlag) > 0));
     const pendingKey = !enabled && needsUserFilter
-      ? 'layers.filter_menu.pending.no_user_filter'
+      ? contextualPendingKey(kind)
       : (enabled ? undefined : node.pendingKey);
     return {
       id: node.id,
@@ -323,6 +381,11 @@ export interface LayerFilterMenuActions {
   /** Write one stored flag on every layer the selected filter currently shows. */
   readonly setFlag: (flag: LayerFilterMenuFlagKey, value: boolean) => void;
   /**
+   * Isolate Group: write `true` on every layer the selected filter does **not**
+   * show, leaving the current layer alone (the caller owns the row set).
+   */
+  readonly isolate?: (flag: LayerFilterIsolateFlag) => void;
+  /**
    * Open the Layer Filter Properties dialog: `null` for `New Properties Filter`,
    * or the selected user filter id for `Properties`.
    */
@@ -335,9 +398,11 @@ export interface LayerFilterMenuActions {
 
 /**
  * Dispatch one menu item id. Returns `true` for the six real flag writes, the
- * new-filter dialog entry, and the user-filter `Properties` / `Delete` /
- * `Rename` entries (which require a selected user filter); pending or unknown
- * ids dispatch nothing and return `false`.
+ * two real Isolate Group entries, the new-filter dialog entry, and the
+ * user-filter `Properties` / `Delete` / `Rename` entries (which require a
+ * selected user filter); pending or unknown ids dispatch nothing and return
+ * `false`. An Isolate entry whose callback was not supplied is a `false` rather
+ * than a claimed success.
  */
 export function runLayerFilterMenuAction(
   id: string,
@@ -362,6 +427,12 @@ export function runLayerFilterMenuAction(
   if (id === LAYER_FILTER_MENU_IDS.rename) {
     if (!userFilterId) return false;
     actions.renameUserFilter?.(userFilterId);
+    return true;
+  }
+  const isolateFlag = LAYER_FILTER_MENU_ISOLATE_ACTIONS[id];
+  if (isolateFlag !== undefined) {
+    if (!actions.isolate) return false;
+    actions.isolate(isolateFlag);
     return true;
   }
   const action = LAYER_FILTER_MENU_ACTIONS[id];

@@ -41,6 +41,9 @@ import type { Translator } from '../i18n.ts';
 import { itemLabel, offeredItems, offeredPanels, panelLauncherCommand, panelTitle, RIBBON_TABS, ribbonTab, tabLabel } from '../ribbon/ribbon-model.ts';
 import { contextualTextTab } from '../ribbon/contextual-text.ts';
 import { contextualHatchTab } from '../ribbon/contextual-hatch.ts';
+import {
+  contextualHatchCreationTab,
+} from '../ribbon/contextual-hatch-create.ts';
 import { contextualBlockTab } from '../ribbon/contextual-block.ts';
 import { contextualDimensionTab } from '../ribbon/contextual-dimension.ts';
 import { contextualTableTab } from '../ribbon/contextual-table.ts';
@@ -453,8 +456,17 @@ export function Ribbon() {
   const [menubarOpen, setMenubarOpen] = useState(false);
   const ribbonTabMenu = useRibbonTabContextMenu(false);
   const panelsRef = useRef<HTMLDivElement | null>(null);
-  const textContextual = contextualTextTab(shell.status?.selection);
-  const hatchContextual = textContextual === null ? contextualHatchTab(shell.status?.selection) : null;
+  // A running HATCH capture owns the contextual slot: the creation tab replaces
+  // the selection-time Hatch Editor tab while the tool is active, and hands the
+  // strip back when the capture ends.
+  const hatchCreationContextual = contextualHatchCreationTab(shell.status?.tool);
+  const textContextual = hatchCreationContextual === null
+    ? contextualTextTab(shell.status?.selection)
+    : null;
+  const hatchContextual = hatchCreationContextual === null
+    && textContextual === null
+    ? contextualHatchTab(shell.status?.selection)
+    : null;
   const blockContextual = textContextual === null && hatchContextual === null
     ? contextualBlockTab(shell.status?.selection)
     : null;
@@ -493,7 +505,8 @@ export function Ribbon() {
     && imageContextual === null
     ? contextualMLeaderTab(shell.status?.selection)
     : null;
-  const contextualTab = textContextual
+  const contextualTab = hatchCreationContextual
+    ?? textContextual
     ?? hatchContextual
     ?? blockContextual
     ?? dimensionContextual

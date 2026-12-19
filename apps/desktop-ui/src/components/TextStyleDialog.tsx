@@ -5,36 +5,38 @@
 // Effects groups with Set Current / New... / Delete on the right, and Apply /
 // Cancel / Help along the bottom.
 //
-// Real host data: the style rows (`cad_status.textStyles[]`), the session
-// `TEXTSTYLE` token (`cad_status.currentProperties.textStyle`) and the typed
-// STYLE commands (NEW / RENAME / DELETE / SET ... KEYS). `Set Current` submits
-// the real `SETVAR TEXTSTYLE <name>` and reads the echoed token back; no local
-// mirror is kept. Font family/style, size, effects and preview have no host
-// field, so they are disabled reference placeholders (`data-pending`) and are
-// never written.
+// Real host data: the style rows (`cad_status.textStyles[]`) with their extra
+// fields, the session `TEXTSTYLE` token (`cad_status.currentProperties.textStyle`)
+// and the typed STYLE commands (NEW / RENAME / DELETE / SET). `Set Current`
+// submits the real `SETVAR TEXTSTYLE <name>` and reads the echoed token back; no
+// local mirror is kept. The Font / Size / Effects controls edit the stored row:
+// Apply sends one `STYLE SET <name> <field> <value> ...` line carrying every
+// changed field plus the font resource keys, so the host records one transaction
+// and one undo step. Only the Styles-list filter and the preview stay unmodelled
+// placeholders (`data-pending`).
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons.tsx';
 import { Button, IconButton } from './primitives.tsx';
 import { useI18n, useShell } from '../context.ts';
 import {
-  TEXT_STYLE_PENDING_GROUPS,
+  TEXT_STYLE_FIELD_GROUPS,
   TEXT_STYLE_PREVIEW_SAMPLE,
   normalizeTextStyleKeys,
+  textStyleApplyPlan,
   textStyleCurrentName,
   textStyleDeleteCommand,
+  textStyleDraft,
   textStyleInitialName,
   textStyleIsCurrent,
   textStyleKeyErrorKey,
-  textStyleKeysCommand,
-  textStyleModifyPlan,
   textStyleNameErrorKey,
   textStyleNewCommand,
   textStyleRenameCommand,
   textStyleRows,
   textStyleSetCurrentPlan,
 } from '../properties/text-style.ts';
-import type { TextStylePendingField } from '../properties/text-style.ts';
+import type { TextStyleDraft, TextStyleFieldDescriptor } from '../properties/text-style.ts';
 import type { CadTextStyleStatus } from '../cad/cad-status.ts';
 import './text-style.css';
 
@@ -48,69 +50,73 @@ function reasonText(error: unknown): string {
   return error instanceof Error ? error.message : String(error ?? '');
 }
 
-/** One unmodelled reference control: disabled, `data-pending`, never written. */
-function PendingControl({
+/**
+ * One editable field of the selected row.
+ *
+ * Text and number inputs are uncontrolled-until-edit: their value is the row's
+ * stored value and every keystroke lands in the dialog's draft, which Apply turns
+ * into a real `STYLE SET` pair. Nothing is written per keystroke.
+ *
+ * The class names are the dialog's existing grid/style hooks; they keep the
+ * reference layout without touching the stylesheet.
+ */
+function FieldControl({
   field,
-  describedBy,
+  draft,
+  disabled,
+  onChange,
 }: {
-  readonly field: TextStylePendingField;
-  readonly describedBy: string;
+  readonly field: TextStyleFieldDescriptor;
+  readonly draft: TextStyleDraft;
+  readonly disabled: boolean;
+  readonly onChange: (id: keyof TextStyleDraft, value: string | boolean) => void;
 }) {
   const { t } = useI18n();
   const label = t(field.labelKey);
-  const tip = t(field.pendingKey);
-  const inputId = `text-style-pending-${field.id}`;
-  if (field.control === 'checkbox') {
+  const inputId = `text-style-field-${field.id}`;
+  const value = draft[field.id];
+  // Two fields depend on another one: a big font needs a name to name, and
+  // matching the layout orientation is defined only for an annotative style.
+  // The host refuses both, so the control is disabled rather than offered and
+  // rejected.
+  const dependencyKey = field.id === 'useBigFont' && draft.bigFont.trim() === ''
+    ? 'text_style.error.use_big_font_requires_name'
+    : field.id === 'matchOrientation' && !draft.annotative
+      ? 'text_style.error.match_orientation_requires_annotative'
+      : null;
+  const fieldDisabled = disabled || dependencyKey !== null;
+  const title = dependencyKey === null ? label : t(dependencyKey);
+  if (field.kind === 'checkbox') {
     return (
-      <label className="text-style__pending-check" data-field={field.id} title={tip}>
+      <label className="text-style__pending-check" data-field={field.id} title={title}>
         <input
           id={inputId}
           type="checkbox"
-          checked={field.referenceChecked}
-          readOnly
-          disabled
-          data-pending="true"
-          title={tip}
+          checked={value === true}
+          disabled={fieldDisabled}
           aria-label={label}
-          aria-describedby={describedBy}
+          title={title}
+          onChange={event => onChange(field.id, event.target.checked)}
         />
         <span>{label}</span>
       </label>
     );
   }
-  if (field.control === 'select') {
-    return (
-      <label className="text-style__pending-field" data-field={field.id} title={tip}>
-        <span className="text-style__field-label">{label}</span>
-        <select
-          id={inputId}
-          className="text-style__pending-input"
-          defaultValue={field.reference ?? ''}
-          disabled
-          data-pending="true"
-          title={tip}
-          aria-label={label}
-          aria-describedby={describedBy}
-        >
-          <option value={field.reference ?? ''}>{field.reference ?? ''}</option>
-        </select>
-      </label>
-    );
-  }
   return (
-    <label className="text-style__pending-field" data-field={field.id} title={tip}>
+    <label className="text-style__pending-field" data-field={field.id}>
       <span className="text-style__field-label">{label}</span>
       <input
         id={inputId}
         className="text-style__pending-input"
         type="text"
-        value={field.reference ?? ''}
-        readOnly
-        disabled
-        data-pending="true"
-        title={tip}
+        inputMode={field.kind === 'number' ? 'decimal' : 'text'}
+        value={String(value ?? '')}
+        autoComplete="off"
+        spellCheck={false}
+        disabled={fieldDisabled}
         aria-label={label}
-        aria-describedby={describedBy}
+        title={title}
+        onChange={event => onChange(field.id, event.target.value)}
       />
     </label>
   );
@@ -123,6 +129,7 @@ export function TextStyleDialog({ onClose }: TextStyleDialogProps) {
   const current = textStyleCurrentName(shell.status);
   const [selected, setSelected] = useState<string | null>(() => textStyleInitialName(styles, current));
   const [draftKeys, setDraftKeys] = useState<string[] | null>(null);
+  const [draft, setDraft] = useState<TextStyleDraft | null>(null);
   const [newKey, setNewKey] = useState('');
   const [mode, setMode] = useState<InlineMode>('none');
   const [newName, setNewName] = useState('');
@@ -139,7 +146,10 @@ export function TextStyleDialog({ onClose }: TextStyleDialogProps) {
   const selectedStyle: CadTextStyleStatus | null = styles.find(style => style.name === selected) ?? null;
   const currentKeys = selectedStyle ? normalizeTextStyleKeys(selectedStyle.resourceKeys) : [];
   const keys = draftKeys ?? currentKeys;
-  const plan = selectedStyle ? textStyleModifyPlan(selectedStyle, keys) : null;
+  // The draft opens at the row's stored values and is replaced when the
+  // selection changes, so a switch never carries edits onto another style.
+  const fields = draft ?? textStyleDraft(selectedStyle);
+  const plan = selectedStyle ? textStyleApplyPlan(selectedStyle, fields, keys) : null;
   const currentPlan = textStyleSetCurrentPlan(selectedStyle?.name ?? null, current);
 
   useEffect(() => {
@@ -159,6 +169,7 @@ export function TextStyleDialog({ onClose }: TextStyleDialogProps) {
 
   useEffect(() => {
     setDraftKeys(null);
+    setDraft(null);
     setNewKey('');
     setMode('none');
     setError(null);
@@ -301,14 +312,23 @@ export function TextStyleDialog({ onClose }: TextStyleDialogProps) {
     setError(null);
   }
 
-  async function applyKeys() {
-    if (!selectedStyle || !plan || !plan.changed || plan.errorKey !== null) return;
-    const line = textStyleKeysCommand(selectedStyle.name, plan.keys);
-    if (line === null) {
-      setError(t('text_style.error.key_invalid'));
-      return;
+  function editField(id: keyof TextStyleDraft, value: string | boolean) {
+    if (!selectedStyle) return;
+    setDraft(previous => ({ ...(previous ?? textStyleDraft(selectedStyle)), [id]: value }));
+    setError(null);
+  }
+
+  /**
+   * Apply every changed field plus the font resource keys as **one** `STYLE SET`
+   * line, so the host records one transaction and one undo step.
+   */
+  async function applyChanges() {
+    if (!selectedStyle || !plan || plan.errorKey !== null) return;
+    if (!plan.changed || plan.command === null) return;
+    if (await run(plan.command)) {
+      setDraftKeys(null);
+      setDraft(null);
     }
-    if (await run(line)) setDraftKeys(null);
   }
 
   const disabled = busy || !hasDocument;
@@ -366,8 +386,8 @@ export function TextStyleDialog({ onClose }: TextStyleDialogProps) {
       <div className="text-style__modify-actions">
         <Button
           size="xs"
-          disabled={disabled || draftKeys === null}
-          onClick={() => { setDraftKeys(null); setError(null); }}
+          disabled={disabled || (draftKeys === null && draft === null)}
+          onClick={() => { setDraftKeys(null); setDraft(null); setError(null); }}
         >
           {t('text_style.reset')}
         </Button>
@@ -566,7 +586,7 @@ export function TextStyleDialog({ onClose }: TextStyleDialogProps) {
               </div>
               <div className="text-style__right">
                 <div className="text-style__groups">
-                  {TEXT_STYLE_PENDING_GROUPS.map(group => (
+                  {TEXT_STYLE_FIELD_GROUPS.map(group => (
                     <section
                       key={group.id}
                       className="text-style__group"
@@ -578,16 +598,19 @@ export function TextStyleDialog({ onClose }: TextStyleDialogProps) {
                       </h3>
                       <div className="text-style__group-body" data-group-body={group.id}>
                         {group.fields.map(field => (
-                          <PendingControl
+                          <FieldControl
                             key={field.id}
                             field={field}
-                            describedBy="text-style-pending-note"
+                            draft={fields}
+                            disabled={disabled}
+                            onChange={editField}
                           />
                         ))}
                         {group.id === 'font' ? resourceKeysPanel : null}
                       </div>
                     </section>
                   ))}
+                  <p className="text-style__resource-note">{t('text_style.attributes.note')}</p>
                   <p
                     id="text-style-pending-note"
                     className="text-style__pending-note"
@@ -632,7 +655,7 @@ export function TextStyleDialog({ onClose }: TextStyleDialogProps) {
             size="sm"
             disabled={disabled || !selectedStyle || !plan || !plan.changed || plan.errorKey !== null}
             aria-busy={busy || undefined}
-            onClick={() => { void applyKeys(); }}
+            onClick={() => { void applyChanges(); }}
           >
             {t('text_style.apply')}
           </Button>

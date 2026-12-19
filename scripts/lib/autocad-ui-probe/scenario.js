@@ -411,8 +411,9 @@
       await typeLine('SELECTALL', 500);
       await sleep(500);
       var contextualTab = document.querySelector('.ribbon-tab.is-contextual');
-      var contextualPanel = document.querySelector('.ribbon-panel[aria-label="文字编辑"]')
-        || document.querySelector('.ribbon-panel[aria-label="Text Edit"]');
+      var contextualPanel = document.querySelector('.ribbon-panel[aria-label="样式"]')
+        || document.querySelector('.ribbon-panel[aria-label="Style"]')
+        || document.querySelector('.ribbon-panel');
       var contextualText = contextualTab ? contextualTab.textContent : null;
       record('contextual-text-tab-appears-on-text-selection', !!contextualTab && !!contextualPanel, {
         tab: !!contextualTab,

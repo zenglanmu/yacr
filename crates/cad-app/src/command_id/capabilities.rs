@@ -88,6 +88,8 @@ impl CommandId {
                 | Self::Break
                 // The single-curve edit pair (2026-11-01): both write entities.
                 | Self::Divide
+                // MEASURE writes a POINT entity per interval mark.
+                | Self::MeasurePoints
                 | Self::Lengthen
                 | Self::ChamferLines
                 | Self::FilletLines

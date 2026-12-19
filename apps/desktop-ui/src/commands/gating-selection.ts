@@ -218,6 +218,13 @@ export const SELECTION_REQUIREMENTS: Readonly<Record<string, SelectionRequiremen
   // their own points and only RADIUS reads the selection, so pre-gating the
   // command would disable the tool entries with an unrelated sentence. The host
   // answers the RADIUS case by name (`measuregeom.radius.selection_empty`).
+  // MEASURE (2026-12-19) is the **drawing** command and marks exactly one
+  // selected curve at a fixed interval, so a selection is the real minimum (the
+  // table states a minimum: the host answers a plural selection, a
+  // block-instance member, a non-curve and an interval that fits no mark by name
+  // — `measure.needs_one` / `measure.not_addressable` / `measure.no_marks`). The
+  // sentence is the command's own hint, which also says the length is typed.
+  MEASURE: Object.freeze({ count: 1, reasonKey: 'draw.kind.measure.hint' }),
   // FS needs exactly one seed; two or more is refused by the host by name.
   FS: Object.freeze({ count: 1, reasonKey: 'draw.kind.fs.hint' }),
   // The layer-selection run is pre-selection based; LAYTHW needs no selection.

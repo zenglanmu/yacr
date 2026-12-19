@@ -169,6 +169,15 @@ export const DRAW_ANNOTATE_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Obj
   { id: 'BREAK', labelKey: 'draw.kind.break', icon: 'trim', group: 'modify' },
   { id: 'DIVIDE', labelKey: 'draw.kind.divide', icon: 'point', group: 'modify' },
   { id: 'LENGTHEN', labelKey: 'draw.kind.lengthen', icon: 'scale', group: 'modify' },
+  // MEASURE (2026-12-19) is DIVIDE's **interval** sibling: DIVIDE places a fixed
+  // number of equal parts, MEASURE places one POINT every typed segment length
+  // along the same one selected curve. It is listed **after** the BREAK/DIVIDE/
+  // LENGTHEN run so no shipped row moves. The length is an argument
+  // (`MEASURE <distance>`, see `ARGUMENT_COMMANDS.MEASURE`), so the bare name is
+  // the host's `measure.needs_interval` answer — the `draw.kind.measure.hint`
+  // sentence says how to run it. The distance measurement keeps its own official
+  // row (`DIST`) in the measure group.
+  { id: 'MEASURE', labelKey: 'draw.kind.measure', icon: 'point', group: 'modify' },
   { id: 'ROTATE', labelKey: 'draw.kind.rotate', icon: 'rotate', group: 'modify' },
   { id: 'SCALE', labelKey: 'draw.kind.scale', icon: 'scale', group: 'modify' },
   { id: 'MIRROR', labelKey: 'draw.kind.mirror', icon: 'mirror', group: 'modify' },

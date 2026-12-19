@@ -190,6 +190,8 @@ pub enum CommandPayload {
     Divide {
         refs: Vec<SelectionRef>,
     },
+    /// `MEASURE` the selected curve every `interval` units (Work-only); sees [`crate::app_drawing::measure_points`].
+    MeasurePoints { refs: Vec<SelectionRef>, interval: f64 },
     /// `LENGTHEN` the one selected curve (Work-only).
     /// The selection snapshot names the target; the static DE/PER/TOT modes also
     /// accept a one-point `Points([pick])` whose pick chooses the end that moves

@@ -126,6 +126,24 @@ export const LAYER_PREDEFINED_FILTERS: readonly LayerPredefinedFilter[] = Object
   }),
 ]);
 
+/**
+ * Which kind of filter row the Filter List Shortcut Menu is acting on. The
+ * official menu's Rename / Delete / Properties entries address "the selected
+ * layer filter", and what that means differs per kind: a predefined entry is
+ * built in, a state entry is this build's local view, and only a session user
+ * (property) filter is real stored data the menu may edit.
+ */
+export type LayerFilterKind = 'predefined' | 'state' | 'user';
+
+/**
+ * Whether `key` is one of the official predefined filters this build evaluates
+ * (the pane's first block). Every other key in `LAYER_FILTER_KEYS` belongs to
+ * this build's own state group, not to the official seven.
+ */
+export function isPredefinedFilterKey(key: LayerFilterKey): boolean {
+  return LAYER_PREDEFINED_FILTERS.some(entry => entry.key !== null && entry.key === key);
+}
+
 /** The catalog key naming one filter option. */
 export function layerFilterLabelKey(key: LayerFilterKey): string {
   return `layers.filter.${key}`;

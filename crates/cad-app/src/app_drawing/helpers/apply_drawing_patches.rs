@@ -323,6 +323,30 @@ pub(crate) fn apply_drawing_patches(
             )
         })
         .collect();
+    // The text-style extra fields ride the same patch: a `STYLE SET` that only
+    // touched the font/height/flag fields stages equal rows and the real
+    // difference here, so undo/redo must restore this side too.
+    let style_attribute_changes: Vec<(StyleId, Option<cad_db::StyleAttributes>)> = style_patches
+        .iter()
+        .filter_map(|p| {
+            let state = if forward {
+                &p.attributes.after
+            } else {
+                &p.attributes.before
+            };
+            match (state.clone(), &p.attributes) {
+                (Some(attributes), _) => Some((p.id, Some(attributes))),
+                (None, branch) => {
+                    let had_any = if forward {
+                        branch.before.is_some()
+                    } else {
+                        branch.after.is_some()
+                    };
+                    had_any.then_some((p.id, None))
+                }
+            }
+        })
+        .collect();
     let dim_style_changes: Vec<(DimStyleId, Option<cad_db::DimStyle>)> = dim_style_patches
         .iter()
         .map(|p| {
@@ -374,6 +398,7 @@ pub(crate) fn apply_drawing_patches(
         &layout_changes,
         cad_db::StyleTableChanges {
             styles: &style_changes,
+            style_attributes: &style_attribute_changes,
             dim_styles: &dim_style_changes,
             mleader_styles: &mleader_style_changes,
         },

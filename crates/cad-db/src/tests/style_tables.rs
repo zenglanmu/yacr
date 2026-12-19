@@ -12,6 +12,7 @@ use crate::dim_style::DimStyle;
 use crate::mleader_style::MLeaderStyle;
 use crate::Style;
 
+mod attributes;
 mod empty_and_illegal_names_are_refused_before_any_m;
 mod style;
 pub(crate) use empty_and_illegal_names_are_refused_before_any_m::{

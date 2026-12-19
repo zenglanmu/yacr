@@ -36,8 +36,8 @@ pub const THEME_LIGHT_BACKGROUND: &str = "#ffffff";
 /// sensitivity/pole policy, the two-finger gesture policy (pan/zoom deadzones
 /// and mid-gesture switching), the dynamic-input `DYNMODE`/`DYNPROMPT` pair, the
 /// model/paper backgrounds, the crosshair size and the pickbox/aperture sizes,
-/// and the CAD font directory). A host `config.json` replaces this policy
-/// wholesale.
+/// the grip display limit, and the CAD font directory). A host `config.json`
+/// replaces this policy wholesale.
 ///
 /// The settings leaves are listed individually (never a `view.overlays` prefix)
 /// so no other configuration field becomes user-writable by inheritance.
@@ -53,6 +53,7 @@ pub const HOST_ALLOWED_PATHS_JSON: &str = r#"{"ui":{"userCustomization":{"allowe
     "view.crosshair.sizePercent",
     "view.pickbox.sizePixels",
     "view.aperture.sizePixels",
+    "view.grip.objLimit",
     "view.gpuStorage.disabled",
     "view.gpuBudget.percent",
     "view.msaa.mode",

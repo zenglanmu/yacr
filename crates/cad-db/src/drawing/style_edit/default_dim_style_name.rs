@@ -4,12 +4,27 @@ use super::*;
 /// The canonical name of the DIMSTYLE/MLEADERSTYLE row creation resolves. It is
 /// the one row this build refuses to delete.
 pub const DEFAULT_DIM_STYLE_NAME: &str = "Standard";
+/// The extra text-style fields of one patch side.
+///
+/// The row proper ([`Style`]) and its attributes ([`StyleAttributes`]) are two
+/// maps in the database but one row on disk, so an undo record keeps both: a
+/// `STYLE SET <name> HEIGHT 5` patch carries `before`/`after` rows that are equal
+/// and the real difference here.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct StyleAttributesPatch {
+    /// The attribute state before the write (`None` = the defaults / no entry).
+    pub before: Option<StyleAttributes>,
+    /// The attribute state after the write (`None` = the defaults / no entry).
+    pub after: Option<StyleAttributes>,
+}
 /// A before/after record of one text-style row.
 #[derive(Debug, Clone, PartialEq)]
 pub struct StylePatch {
     pub id: StyleId,
     pub before: Option<Style>,
     pub after: Option<Style>,
+    /// The extra-field state of the same row, on both sides.
+    pub attributes: StyleAttributesPatch,
 }
 /// A before/after record of one dimension-style row.
 #[derive(Debug, Clone, PartialEq)]
@@ -33,13 +48,20 @@ pub struct MLeaderStylePatch {
 #[derive(Debug, Clone, Copy, Default)]
 pub struct StyleTableChanges<'a> {
     pub styles: &'a [(StyleId, Option<Style>)],
+    /// The extra text-style fields of the same rows: `Some` stages an attribute
+    /// set, `None` clears it back to [`StyleAttributes::default`]. A row may be
+    /// staged in `styles` and here in the same batch (one revision).
+    pub style_attributes: &'a [(StyleId, Option<StyleAttributes>)],
     pub dim_styles: &'a [(DimStyleId, Option<DimStyle>)],
     pub mleader_styles: &'a [(MLeaderStyleId, Option<MLeaderStyle>)],
 }
 impl StyleTableChanges<'_> {
     /// Whether every batch is empty.
     pub fn is_empty(&self) -> bool {
-        self.styles.is_empty() && self.dim_styles.is_empty() && self.mleader_styles.is_empty()
+        self.styles.is_empty()
+            && self.style_attributes.is_empty()
+            && self.dim_styles.is_empty()
+            && self.mleader_styles.is_empty()
     }
 }
 impl DrawingDatabase {
@@ -149,6 +171,7 @@ impl DrawingDatabase {
 
         // Phase 1: validate every batch before the first mutation.
         validate_style_batch(self, changes.styles)?;
+        validate_style_attribute_batch(self, changes.styles, changes.style_attributes)?;
         validate_dim_style_batch(self, changes.dim_styles)?;
         validate_mleader_style_batch(self, changes.mleader_styles)?;
 
@@ -158,8 +181,13 @@ impl DrawingDatabase {
         // not bump the revision. Only real writes remain.
         let dim_styles = effective_dim_style_changes(self, changes.dim_styles);
         let styles = effective_style_changes(self, changes.styles);
+        let style_attributes = effective_style_attribute_changes(self, changes.style_attributes);
         let mleader_styles = effective_mleader_style_changes(self, changes.mleader_styles);
-        if styles.is_empty() && dim_styles.is_empty() && mleader_styles.is_empty() {
+        if styles.is_empty()
+            && style_attributes.is_empty()
+            && dim_styles.is_empty()
+            && mleader_styles.is_empty()
+        {
             return Ok(ChangeSet {
                 database: self.id,
                 before,
@@ -172,6 +200,7 @@ impl DrawingDatabase {
         }
         let changes = StyleTableChanges {
             styles: &styles,
+            style_attributes: &style_attributes,
             dim_styles: &dim_styles,
             mleader_styles: &mleader_styles,
         };
@@ -192,6 +221,11 @@ impl DrawingDatabase {
                 self.install_dim_style_row(*id, row);
             }
         }
+        for (id, change) in changes.style_attributes {
+            if let Some(attributes) = change {
+                self.install_style_attributes_row(*id, attributes);
+            }
+        }
         for (id, change) in changes.mleader_styles {
             if let Some(row) = change {
                 self.install_mleader_style_row(*id, row);
@@ -200,6 +234,11 @@ impl DrawingDatabase {
         for (id, change) in changes.styles {
             if change.is_none() {
                 self.remove_style_row(*id);
+            }
+        }
+        for (id, change) in changes.style_attributes {
+            if change.is_none() {
+                self.remove_style_attributes_row(*id);
             }
         }
         for (id, change) in changes.dim_styles {
@@ -242,7 +281,7 @@ impl DrawingDatabase {
     /// high-water mark, which lives in `document.json`.
     pub(crate) fn style_batch_scope(&self, changes: StyleTableChanges<'_>) -> ChangeScope {
         let mut scope = ChangeScope::default();
-        if !changes.styles.is_empty() {
+        if !changes.styles.is_empty() || !changes.style_attributes.is_empty() {
             scope.table(TableKind::Styles);
             if changes
                 .styles
@@ -285,6 +324,7 @@ impl DrawingDatabase {
         changes: StyleTableChanges<'_>,
     ) -> CadResult<()> {
         validate_style_batch(self, changes.styles)?;
+        validate_style_attribute_batch(self, changes.styles, changes.style_attributes)?;
         validate_dim_style_batch(self, changes.dim_styles)?;
         validate_mleader_style_batch(self, changes.mleader_styles)
     }
@@ -294,6 +334,11 @@ impl DrawingDatabase {
         for (id, change) in changes.styles {
             if let Some(row) = change {
                 self.install_style_row(*id, row);
+            }
+        }
+        for (id, change) in changes.style_attributes {
+            if let Some(attributes) = change {
+                self.install_style_attributes_row(*id, attributes);
             }
         }
         for (id, change) in changes.dim_styles {
@@ -313,6 +358,11 @@ impl DrawingDatabase {
         for (id, change) in changes.styles {
             if change.is_none() {
                 self.remove_style_row(*id);
+            }
+        }
+        for (id, change) in changes.style_attributes {
+            if change.is_none() {
+                self.remove_style_attributes_row(*id);
             }
         }
         for (id, change) in changes.dim_styles {
@@ -343,7 +393,27 @@ impl DrawingDatabase {
 
     fn remove_style_row(&mut self, id: StyleId) {
         self.styles.remove(&id);
+        // The attributes belong to the row: dropping the row drops them, so a
+        // deleted-then-recreated style cannot inherit the old fields.
+        self.style_attributes.remove(&id);
         self.next_style_id = self.next_style_id.max(id.0.saturating_add(1));
+    }
+
+    /// Store one validated attribute set beside its style row.
+    ///
+    /// A default set is dropped rather than stored, so "no entry" and "the
+    /// defaults" stay one state and an archive does not record a row that says
+    /// nothing.
+    pub(super) fn install_style_attributes_row(&mut self, id: StyleId, row: &StyleAttributes) {
+        if row.is_default() {
+            self.style_attributes.remove(&id);
+        } else {
+            self.style_attributes.insert(id, row.clone());
+        }
+    }
+
+    fn remove_style_attributes_row(&mut self, id: StyleId) {
+        self.style_attributes.remove(&id);
     }
 
     /// Store one validated dimension-style row and keep both the exact-case

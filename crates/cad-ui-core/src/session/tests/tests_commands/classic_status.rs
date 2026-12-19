@@ -546,6 +546,26 @@ fn text_styles_project_the_table_and_resource_keys() {
             resource_keys: vec!["fonts/noto-sans.ttf".into(), "fonts/noto-bold.ttf".into()],
         })
         .unwrap();
+    // The extra fields are stored beside the row; the projection must carry them
+    // verbatim (and default the row that has none).
+    builder
+        .set_style_attributes(
+            cad_domain::StyleId(1),
+            cad_db::StyleAttributes {
+                font_name: Some("romans.shx".into()),
+                font_style: Some("Bold".into()),
+                big_font: Some("bigfont.shx".into()),
+                height: 2.5,
+                width_factor: 0.8,
+                oblique_angle: 12.0,
+                backwards: true,
+                upside_down: false,
+                vertical: true,
+                annotative: true,
+                match_orientation: true,
+            },
+        )
+        .unwrap();
     let drawing = builder.finish().expect("text-style fixture builds");
     {
         let mut controller = session.core.controller.borrow_mut();
@@ -567,12 +587,38 @@ fn text_styles_project_the_table_and_resource_keys() {
         status.text_styles[1].resource_keys,
         vec!["fonts/noto-sans.ttf", "fonts/noto-bold.ttf"]
     );
+    // A row that stores no extra fields projects the documented defaults.
+    assert_eq!(status.text_styles[0].font_name, None);
+    assert_eq!(status.text_styles[0].height, 0.0);
+    assert_eq!(status.text_styles[0].width_factor, 1.0);
+    assert!(!status.text_styles[0].use_big_font);
+    // The stored row projects every field verbatim.
+    let title = &status.text_styles[1];
+    assert_eq!(title.font_name.as_deref(), Some("romans.shx"));
+    assert_eq!(title.font_style.as_deref(), Some("Bold"));
+    assert_eq!(title.big_font.as_deref(), Some("bigfont.shx"));
+    assert!(title.use_big_font);
+    assert_eq!(title.height, 2.5);
+    assert_eq!(title.width_factor, 0.8);
+    assert_eq!(title.oblique_angle, 12.0);
+    assert!(title.backwards);
+    assert!(!title.upside_down);
+    assert!(title.vertical);
+    assert!(title.annotative);
+    assert!(title.match_orientation);
     let value = serde_json::to_value(&status).unwrap();
     assert_eq!(value["textStyles"][1]["name"], "Title");
     assert_eq!(
         value["textStyles"][1]["resourceKeys"][1],
         "fonts/noto-bold.ttf"
     );
+    assert_eq!(value["textStyles"][1]["fontName"], "romans.shx");
+    assert_eq!(value["textStyles"][1]["bigFont"], "bigfont.shx");
+    assert_eq!(value["textStyles"][1]["useBigFont"], true);
+    assert_eq!(value["textStyles"][1]["widthFactor"], 0.8);
+    assert_eq!(value["textStyles"][1]["obliqueAngle"], 12.0);
+    assert_eq!(value["textStyles"][1]["matchOrientation"], true);
+    assert_eq!(value["textStyles"][0]["fontName"], serde_json::Value::Null);
 }
 
 #[test]

@@ -308,11 +308,11 @@ pub(crate) fn cad_tool_open_ended_reports_only_the_open_arity_tools() {
 
     // A measurement tool is never open-ended either.
     let measure = fresh_session();
-    measure.command("MEASURE").expect("MEASURE is admitted");
+    measure.command("DIST").expect("DIST is admitted");
     let tool = measure
         .snapshot(None, None, 0)
         .tool
-        .expect("MEASURE is active");
+        .expect("DIST is active");
     assert_eq!(tool.key, "measure.distance");
     assert!(
         !tool.open_ended,
@@ -359,10 +359,10 @@ pub(crate) fn cad_tool_params_report_the_polygon_side_count_only_for_polygon() {
 
     // A measurement tool reports `null` as well.
     let measure = fresh_session();
-    measure.command("MEASURE").expect("MEASURE is admitted");
+    measure.command("DIST").expect("DIST is admitted");
     let tool = measure
         .snapshot(None, None, 0)
         .tool
-        .expect("MEASURE is active");
+        .expect("DIST is active");
     assert_eq!(tool.params.sides, None);
 }

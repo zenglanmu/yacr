@@ -88,6 +88,7 @@ impl HostCore {
             CadSettingKey::CrosshairSize => self.apply_crosshair_size(&value),
             CadSettingKey::PickboxSize => self.apply_pixel_size("pickbox", &value),
             CadSettingKey::ApertureSize => self.apply_pixel_size("aperture", &value),
+            CadSettingKey::GripObjLimit => self.apply_grip_obj_limit(&value),
             CadSettingKey::GpuBudgetPercent => self.apply_gpu_budget_percent(&value),
             CadSettingKey::GpuStorageDisabled => self.apply_gpu_storage_disabled(&value),
             CadSettingKey::WgpuBackend => self.apply_wgpu_backend(&value),
@@ -190,6 +191,21 @@ impl HostCore {
         self.apply_user_preference_json(&format!(
             r#"{{"view":{{"{leaf}":{{"sizePixels":{pixels}}}}}}}"#
         ))
+    }
+
+    /// Persist `view.grip.objLimit` (`GRIPOBJLIMIT`).
+    ///
+    /// The key table has already refused a value outside `0..=32767`, so the
+    /// integer written here is exactly what the schema validates back (`0` is a
+    /// legal "no limit"). The grip paths read the effective config per marker
+    /// build and per press, so the durable write **is** the live application on
+    /// the next selection — no session state is seeded and no document is
+    /// touched.
+    fn apply_grip_obj_limit(&self, value: &CadSettingValue) -> CadResult<()> {
+        let CadSettingValue::Number(limit) = value else {
+            return Err(CadError::InvalidInput(SETTINGS_INVALID_VALUE.into()));
+        };
+        self.apply_user_preference_json(&format!(r#"{{"view":{{"grip":{{"objLimit":{limit}}}}}}}"#))
     }
 
     /// Persist `view.gpuBudget.percent`.

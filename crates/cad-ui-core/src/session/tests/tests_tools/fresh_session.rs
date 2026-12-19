@@ -263,26 +263,34 @@ pub(crate) fn spline_selector_is_admitted_and_starts_the_spline_kind() {
 }
 #[test]
 pub(crate) fn command_routing_starts_measurement_distance() {
+    // The Distance capture's selector is the official `DIST` (2026-12-19): the
+    // measurement tool kept its behaviour and moved to the name it really has.
+    // `MEASURE` is the drawing command that places marks at a fixed interval, so
+    // it must never start this tool any more.
     let session = fresh_session();
-    session.command("MEASURE").expect("MEASURE is admitted");
+    session.command("DIST").expect("DIST is admitted");
     let tool = session
         .snapshot(None, None, 0)
         .tool
-        .expect("MEASURE starts a measurement tool");
+        .expect("DIST starts a measurement tool");
     assert_eq!(tool.key, "measure.distance");
     assert_eq!(tool.points, 0);
     assert!(!tool.ready);
+    assert_eq!(measurement_selector_kind("MEASURE"), None);
+    assert_eq!(
+        normalize_command("MEASURE"),
+        Some(cad_app::CommandId::MeasurePoints),
+        "MEASURE is the drawing command, not a measurement selector"
+    );
 }
 #[test]
 pub(crate) fn measurement_selectors_start_distinct_kinds() {
-    // The four measurement selectors dispatch `BeginMeasurement(<kind>)`; the
-    // four kinds are distinct, so no button silently collapses onto Distance.
+    // The interaction-only measurement selectors dispatch
+    // `BeginMeasurement(<kind>)`, and each kind is distinct so no button silently
+    // collapses onto Distance. Distance's one selector is the command-table
+    // `DIST` row (`CommandId::Measure`), checked right after the loop: it has one
+    // definition and one name, exactly like the other kinds.
     let cases: &[(&str, cad_app::MeasurementToolKind, &str)] = &[
-        (
-            "DIST",
-            cad_app::MeasurementToolKind::Distance,
-            "measure.distance",
-        ),
         (
             "MEASUREPOLYLINE",
             cad_app::MeasurementToolKind::PolylineLength,
@@ -307,7 +315,17 @@ pub(crate) fn measurement_selectors_start_distinct_kinds() {
             "{selector} maps to the wrong kind"
         );
     }
-    let distinct: std::collections::BTreeSet<&str> = cases.iter().map(|(_, _, key)| *key).collect();
+    // `DIST` is the Distance kind's selector, and it is a *command*: the
+    // interaction-only table deliberately does not repeat it.
+    assert!(admitted.contains(&"DIST"), "DIST not advertised");
+    assert_eq!(canonical_command_name("DIST"), Some("DIST"));
+    assert_eq!(measurement_selector_kind("DIST"), None);
+    assert_eq!(normalize_command("DIST"), Some(cad_app::CommandId::Measure));
+    let distinct: std::collections::BTreeSet<&str> = cases
+        .iter()
+        .map(|(_, _, key)| *key)
+        .chain(std::iter::once("measure.distance"))
+        .collect();
     assert_eq!(
         distinct.len(),
         4,
@@ -325,9 +343,9 @@ pub(crate) fn measurement_selectors_start_distinct_kinds() {
             .unwrap_or_else(|| panic!("{selector} started no tool"));
         assert_eq!(&tool.key, key, "{selector} started the wrong kind");
     }
-    // `MEASURE` remains the default Distance selector.
+    // And so does `DIST`, through its own command-table row.
     let session = fresh_session();
-    session.command("MEASURE").expect("MEASURE is admitted");
+    session.command("DIST").expect("DIST is admitted");
     assert_eq!(
         session.snapshot(None, None, 0).tool.unwrap().key,
         "measure.distance"

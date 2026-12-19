@@ -130,10 +130,40 @@
 //! selected entities, with the dragged entry replaced by `to`. The moved marker
 //! **is** the preview, so no extra overlay input or ghost marker is added and no
 //! wire-protocol change is needed.
+//!
+//! ## Display limits: `GRIPOBJLIMIT` and locked layers
+//!
+//! Two rules decide whether the selection exposes handles at all, and both live
+//! in `cad_app::grips`' pure `limit` module (`selection_exceeds_grip_limit` /
+//! `grip_suppression`). This module only derives the counts and applies the
+//! answer:
+//!
+//! * **object limit** — the persisted `view.grip.objLimit` preference (the
+//!   AutoCAD `GRIPOBJLIMIT` system variable, default `100`, valid `0..=32767`,
+//!   `0` = no limit). When the grip-eligible selection holds **more than** the
+//!   limit, [`HostCore::grip_candidates`] returns nothing: no marker is drawn
+//!   and no press can arm a drag. The limit counts the same selection the
+//!   markers come from (current document, directly addressable, visible), so
+//!   hidden or instance-path refs cannot suppress handles that would not exist.
+//! * **locked layers** — a selected entity on a locked layer never exposes a
+//!   grip: every grip write is refused by `cad-db` (`layer.locked`), so a marker
+//!   for it could only promise an edit that must fail. In a **mixed** selection
+//!   only the locked entities lose their handles; the others keep theirs, and
+//!   unlocking the layer makes the handles reappear without touching the
+//!   selection.
+//!
+//! Both rules are read-only: they filter the marker list and the arming path,
+//! and they never change the selection, the drag rules, or a transaction/undo
+//! entry. Nothing is written when a press lands on a suppressed selection — the
+//! press simply stays available to the other gestures (box select/pan) exactly
+//! as if the handle did not exist.
 
 use super::*;
 use crate::core::GripDrag;
-use cad_app::grips::{grip_hit_planar, grips_for_entity, Grip, REASON_ZERO_DISPLACEMENT};
+use cad_app::grips::{
+    grip_hit_planar, grips_for_entity, selection_exceeds_grip_limit, Grip, GripSuppression,
+    REASON_ZERO_DISPLACEMENT,
+};
 use cad_db::DbEntity;
 
 impl HostCore {
@@ -268,6 +298,11 @@ impl HostCore {
     /// empty when nothing is selected, when the selected entities expose no grip
     /// (see the refusal list in `cad_app::grips`), and when a selected entity is
     /// hidden under the session's layer overrides.
+    ///
+    /// The display limits apply here exactly as they do to arming (see the
+    /// module doc): a selection over `GRIPOBJLIMIT` produces no markers at all,
+    /// and a locked-layer entity contributes none while an unlocked one in the
+    /// same selection still does.
     pub(crate) fn grip_marker_positions(&self) -> Vec<Point3> {
         let entities = self.grip_candidates();
         if entities.is_empty() {
@@ -284,6 +319,30 @@ impl HostCore {
             }
         }
         positions
+    }
+
+    /// The effective grip display limit (`view.grip.objLimit`, `GRIPOBJLIMIT`).
+    ///
+    /// Read per marker build and per press from the effective configuration, so
+    /// an Options write is live on the next selection without reopening the
+    /// document; `0` is the system variable's "no limit" value.
+    pub fn grip_obj_limit(&self) -> u32 {
+        self.viewer_config.borrow().effective().view.grip.obj_limit
+    }
+
+    /// The grip suppression facts for the current selection, or `None` when
+    /// every selected object draws its grips.
+    ///
+    /// This is the readable half of the two display rules: `cad-ui-core`
+    /// projects it onto `cad_status.gripSuppression` so a status viewer can say
+    /// *why* handles are missing (the object limit hid all of them, or N locked
+    /// objects lost theirs) instead of leaving the user with a silent blank. It
+    /// is derived from the same [`Self::grip_selection`] walk the markers and
+    /// arming use, never a second count.
+    pub fn grip_suppression(&self) -> Option<GripSuppression> {
+        let (entities, locked) = self.grip_selection();
+        let locked_count = locked.into_iter().filter(|locked| *locked).count();
+        cad_app::grips::grip_suppression(entities.len(), locked_count, self.grip_obj_limit())
     }
 
     /// The world point the armed drag currently names.
@@ -377,7 +436,8 @@ impl HostCore {
         grip_hit_planar(entities.iter(), world, tolerance)
     }
 
-    /// The selected entities grips may be drawn for and armed from.
+    /// The selected entities grips may be drawn for and armed from, each with
+    /// its locked-layer flag.
     ///
     /// Only refs of the **current document** that address an entity directly are
     /// candidates: a `GripId` carries no instance path and no sub-element, so a
@@ -386,28 +446,60 @@ impl HostCore {
     /// reuses `cad_app::picking::ref_is_visible` — the exact predicate the click
     /// and hover picks apply — so a grip on a hidden layer neither appears nor
     /// arms.
-    fn grip_candidates(&self) -> Vec<DbEntity> {
+    ///
+    /// The locked flag is the database's own attribute row
+    /// ([`cad_db::DrawingDatabase::layer_locked`]), i.e. the same fact the write
+    /// choke point enforces; it is reported separately so the caller can count
+    /// lock-suppressed objects without inventing a second visibility rule. A
+    /// missing attribute row reads as unlocked, exactly like the database.
+    fn grip_selection(&self) -> (Vec<DbEntity>, Vec<bool>) {
         let c = self.controller.borrow();
         let Some(drawing) = c.drawing() else {
-            return Vec::new();
+            return (Vec::new(), Vec::new());
         };
         let document = c.document_id;
-        c.session
-            .selection
-            .refs()
-            .iter()
-            .filter(|reference| {
-                reference.document == document
-                    && reference.instance.0.is_empty()
-                    && reference.sub_element.is_none()
-                    && cad_app::picking::ref_is_visible(
-                        &drawing,
-                        &c.session.layer_overrides,
-                        &c.session.hidden_entities,
-                        reference,
-                    )
-            })
-            .filter_map(|reference| drawing.entity(reference.entity).cloned())
+        let mut entities = Vec::new();
+        let mut locked = Vec::new();
+        for reference in c.session.selection.refs() {
+            if reference.document != document
+                || !reference.instance.0.is_empty()
+                || reference.sub_element.is_some()
+                || !cad_app::picking::ref_is_visible(
+                    &drawing,
+                    &c.session.layer_overrides,
+                    &c.session.hidden_entities,
+                    reference,
+                )
+            {
+                continue;
+            }
+            let Some(entity) = drawing.entity(reference.entity) else {
+                continue;
+            };
+            locked.push(drawing.layer_locked(entity.layer));
+            entities.push(entity.clone());
+        }
+        (entities, locked)
+    }
+
+    /// The selected entities grips may be drawn for and armed from.
+    ///
+    /// Applies the two display rules on top of [`Self::grip_selection`]: the
+    /// object limit hides **every** handle of an over-limit selection, and a
+    /// locked-layer entity is dropped from a mixed selection while the unlocked
+    /// ones stay. Returning an empty vector is the single way both rules suppress
+    /// display **and** arming, so the marker list and the press gate cannot
+    /// drift apart.
+    fn grip_candidates(&self) -> Vec<DbEntity> {
+        let (entities, locked) = self.grip_selection();
+        if selection_exceeds_grip_limit(entities.len(), self.grip_obj_limit()) {
+            return Vec::new();
+        }
+        entities
+            .into_iter()
+            .zip(locked)
+            .filter(|(_, locked)| !*locked)
+            .map(|(entity, _)| entity)
             .collect()
     }
 }

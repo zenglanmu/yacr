@@ -232,19 +232,34 @@ pub(crate) fn admissible_names_cover_the_vocabulary_exactly_once() {
 /// button would start the wrong algorithm. `MeasurementToolKind::key` is an
 /// exhaustive `match` in `cad-app` (no wildcard arm), so a new variant cannot
 /// compile until it is listed there and in `ALL`; this test then fails until
-/// `MEASUREMENT_SELECTORS` matches `ALL` one-to-one. The disjointness is a
-/// **tested invariant**, not prose: `CadSession::command` resolves the
-/// measurement selectors *before* `normalize_command`, so a name shared with
+/// every kind is covered exactly once. The disjointness is a **tested
+/// invariant**, not prose: `CadSession::command` resolves the measurement
+/// selectors *before* `normalize_command`, so a name shared with
 /// `COMMAND_TABLE`, an alias or `ZOOM_STEP_SELECTORS` would silently prefer the
 /// measurement path. No such collision exists today.
+///
+/// ## Distance is the one kind whose selector lives in `COMMAND_TABLE`
+///
+/// 2026-12-19: `DIST` is the official distance-measurement name and it is now the
+/// canonical selector of [`CommandId::Measure`] — the very command the old
+/// `MEASURE` spelling dispatched. The tool did not move: `interaction_request_for`
+/// still turns that id into `BeginMeasurement(Distance)`. Listing `DIST` in both
+/// tables would be the one shared name this test forbids (and the session would
+/// silently prefer the measurement path), so the kind's coverage is asserted
+/// against the command table here instead. `MEASURE` became the drawing command
+/// (`CommandId::MeasurePoints`), which is why it is no longer the Distance
+/// selector.
 #[test]
 pub(crate) fn measurement_selectors_are_exhaustive_and_disjoint_from_the_command_vocabulary() {
     // No missing, no extra, no duplicate: one selector per kind, and each
-    // selector resolves back to exactly its own kind.
+    // selector resolves back to exactly its own kind. Distance's selector is the
+    // `DIST` command-table row, so the interaction-only table is one row shorter
+    // than the kind list.
     assert_eq!(
-        MEASUREMENT_SELECTORS.len(),
+        MEASUREMENT_SELECTORS.len() + 1,
         cad_app::MeasurementToolKind::ALL.len(),
-        "MEASUREMENT_SELECTORS must cover MeasurementToolKind::ALL one-to-one"
+        "MEASUREMENT_SELECTORS must cover MeasurementToolKind::ALL one-to-one \
+         (plus the command-table `DIST` row for Distance)"
     );
     for kind in cad_app::MeasurementToolKind::ALL {
         let selectors: Vec<&str> = MEASUREMENT_SELECTORS
@@ -252,6 +267,28 @@ pub(crate) fn measurement_selectors_are_exhaustive_and_disjoint_from_the_command
             .filter(|(_, mapped)| *mapped == kind)
             .map(|(name, _)| *name)
             .collect();
+        if kind == cad_app::MeasurementToolKind::Distance {
+            // `DIST` is a command (`CommandId::Measure`); it must not appear in
+            // the interaction-only table, and its command must route to the
+            // Distance capture (the tool did not move, only its name did).
+            assert!(
+                selectors.is_empty(),
+                "DIST lives in COMMAND_TABLE, not MEASUREMENT_SELECTORS: {selectors:?}"
+            );
+            assert_eq!(normalize_command("DIST"), Some(CommandId::Measure));
+            assert_eq!(measurement_selector_kind("DIST"), None);
+            assert_eq!(
+                crate::session::commands::interaction_request_for(CommandId::Measure),
+                Some(cad_app::interaction::InteractionRequest::BeginMeasurement(
+                    cad_app::MeasurementToolKind::Distance
+                )),
+                "DIST must start the Distance capture"
+            );
+            // `MEASURE` is the drawing command now, never a measurement selector.
+            assert_eq!(measurement_selector_kind("MEASURE"), None);
+            assert_eq!(normalize_command("MEASURE"), Some(CommandId::MeasurePoints));
+            continue;
+        }
         assert_eq!(
             selectors.len(),
             1,

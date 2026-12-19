@@ -9,6 +9,7 @@ import { readCatalog, readCss, readModule } from './helpers.ts';
 import {
   CONTEXTUAL_TEXT_TAB,
   CONTEXTUAL_TEXT_TAB_ID,
+  CONTEXTUAL_TEXT_PANEL_IDS,
   TEXT_SELECTION_TYPES,
   contextualTextTab,
   textSelectionType,
@@ -52,27 +53,41 @@ test('only a single-unmixed text-family type row opens the contextual tab', () =
   }
 });
 
-test('the contextual tab is a real frozen tail tab with only real actions', () => {
+test('the contextual tab is a frozen tail tab of the eight reference panels', () => {
   assert.equal(CONTEXTUAL_TEXT_TAB.id, CONTEXTUAL_TEXT_TAB_ID);
   assert.equal(CONTEXTUAL_TEXT_TAB.contextual, true);
   assert.equal(CONTEXTUAL_TEXT_TAB.labelKey, 'ribbon.contextual.text');
   // It is not part of the permanent reference structure/order.
   assert.equal(RIBBON_TABS.some(tab => tab.id === CONTEXTUAL_TEXT_TAB_ID), false);
+  assert.deepEqual(
+    CONTEXTUAL_TEXT_TAB.panels.map(panel => panel.id),
+    [...CONTEXTUAL_TEXT_PANEL_IDS],
+    'the eight panels keep their reference order',
+  );
   const ids = CONTEXTUAL_TEXT_TAB.panels.flatMap(panel => panel.items.map(item => item.id));
   assert.equal(new Set(ids).size, ids.length, 'item ids are unique');
+  // The real commands this tab exposed before the eight-panel layout stay
+  // reachable: dropping them would remove capability, not a placeholder.
   for (const id of ['TEXTEDIT', 'SCALETEXT', 'TEXTFIT', 'JUSTIFYTEXT', 'TEXTALIGN', 'TEXTMASK', 'TEXTUNMASK', 'PROPERTIES', 'TEXTTOFRONT']) {
     assert.ok(ids.includes(id), `missing contextual item ${id}`);
   }
   for (const panel of CONTEXTUAL_TEXT_TAB.panels) {
     for (const item of panel.items) {
-      assert.ok(item.command || item.action, `${item.id} must carry a real dispatch token`);
-      assert.equal(Boolean(item.pendingKey), false, `${item.id} is not a placeholder`);
+      const token = Boolean(item.command || item.action);
+      // Exactly one of the two states, never both: a placeholder carries no
+      // dispatch token (running it is a no-op) and a live item names no gap.
+      assert.notEqual(token, Boolean(item.pendingKey), `${item.id}: token xor pendingKey`);
     }
   }
-  const keys = new Set(['ribbon.contextual.text', 'ribbon.panel.contextual_text']);
+  const keys = new Set(['ribbon.contextual.text']);
   for (const panel of CONTEXTUAL_TEXT_TAB.panels) {
     keys.add(panel.titleKey);
-    for (const item of panel.items) keys.add(item.labelKey);
+    for (const item of panel.items) {
+      keys.add(item.labelKey);
+      if (item.pendingKey) keys.add(item.pendingKey);
+      if (item.hintKey) keys.add(item.hintKey);
+      for (const variant of item.variants ?? []) keys.add(variant.labelKey);
+    }
   }
   for (const key of keys) {
     assert.equal(typeof zh[key], 'string', `zh-CN ${key}`);

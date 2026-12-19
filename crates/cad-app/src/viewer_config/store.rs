@@ -45,6 +45,15 @@ impl ViewerConfig {
                 "aperture size must be an integer pixel count from 1 to 50",
             ));
         }
+        // The grip display limit is `GRIPOBJLIMIT`: the documented system
+        // variable range, refused outside it rather than clamped. `0` is a real
+        // value here ("always display grips"), not a missing one.
+        if !ViewGrip::RANGE.contains(&self.view.grip.obj_limit) {
+            return Err(ConfigError::new(
+                "view.grip.objLimit",
+                "grip object limit must be an integer from 0 to 32767",
+            ));
+        }
         // The GPU memory budget is a percentage of the card, refused outside
         // `10..=80` rather than clamped: a budget below the floor or above the
         // headroom the compositor/WebView need is never a value the renderer

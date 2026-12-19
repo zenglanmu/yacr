@@ -196,10 +196,41 @@ export interface CadDimStyleStatus {
   readonly leaderArrowBlock?: string;
 }
 
-/** One stored text-style row (`cad_status.textStyles[]`). */
+/**
+ * One stored text-style row (`cad_status.textStyles[]`).
+ *
+ * `name` and `resourceKeys` are the row proper; every other field is one of the
+ * extra text-style fields the host stores beside it. They are optional here so a
+ * host built before the fields existed still parses (the model fills the
+ * documented defaults); when present they are validated strictly.
+ */
 export interface CadTextStyleStatus {
   readonly name: string;
   readonly resourceKeys: readonly string[];
+  /** Primary font file/family token (`null`/absent = none declared). */
+  readonly fontName?: string | null;
+  /** Font style token (`Regular`, `Bold`, …). */
+  readonly fontStyle?: string | null;
+  /** Big-font token (`null`/absent = no big font). */
+  readonly bigFont?: string | null;
+  /** Whether the row asks for a big font (the dialog's Use Big Font state). */
+  readonly useBigFont?: boolean;
+  /** Fixed cap height (`0` = not fixed). */
+  readonly height?: number;
+  /** Glyph width factor (`1` = unchanged). */
+  readonly widthFactor?: number;
+  /** Glyph slant in degrees (`0` = upright). */
+  readonly obliqueAngle?: number;
+  /** Text runs backwards. */
+  readonly backwards?: boolean;
+  /** Text is upside down. */
+  readonly upsideDown?: boolean;
+  /** Vertical text. */
+  readonly vertical?: boolean;
+  /** The style is annotative. */
+  readonly annotative?: boolean;
+  /** Match text orientation to layout (annotative rows only). */
+  readonly matchOrientation?: boolean;
 }
 
 /** One stored `MLEADERSTYLE` table row (`cad_status.mleaderStyles[]`). */

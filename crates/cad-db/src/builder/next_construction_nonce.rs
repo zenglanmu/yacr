@@ -36,6 +36,7 @@ impl DrawingDatabaseBuilder {
                 hidden_entities: BTreeSet::new(),
                 layouts: BTreeMap::new(),
                 styles: BTreeMap::new(),
+                style_attributes: BTreeMap::new(),
                 linetypes: BTreeMap::new(),
                 linetype_scale: 1.0,
                 point_display_mode: 0,
@@ -183,6 +184,38 @@ impl DrawingDatabaseBuilder {
             )));
         }
         self.database.layer_attributes.insert(id, attributes);
+        Ok(())
+    }
+
+    /// Record the extra text-style fields of an already inserted `DB.STYLE` row.
+    ///
+    /// The importer and the snapshot loader both go through here, so a stored
+    /// row and its attributes can never disagree about which id they describe.
+    /// A row outside [`StyleAttributes::is_well_formed`] is refused: this build's
+    /// writer cannot produce one, so accepting it would persist a value the
+    /// drawing never had. A default attribute set is dropped rather than stored,
+    /// keeping "no entry" and "the defaults" the same state (an old archive and a
+    /// migrated one then compare equal).
+    pub fn set_style_attributes(
+        &mut self,
+        id: StyleId,
+        attributes: StyleAttributes,
+    ) -> CadResult<()> {
+        if !self.database.styles.contains_key(&id) {
+            return Err(CadError::Invariant(format!(
+                "text-style attributes for unknown style {id:?}"
+            )));
+        }
+        if !attributes.is_well_formed() {
+            return Err(CadError::InvalidInput(format!(
+                "text-style attributes for style {id:?} are outside the supported ranges"
+            )));
+        }
+        if attributes.is_default() {
+            self.database.style_attributes.remove(&id);
+        } else {
+            self.database.style_attributes.insert(id, attributes);
+        }
         Ok(())
     }
 

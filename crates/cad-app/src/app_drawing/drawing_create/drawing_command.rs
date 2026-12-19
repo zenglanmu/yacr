@@ -165,6 +165,7 @@ impl Application {
             CommandId::ExtendEntity => self.extend_entity(command),
             CommandId::Break => self.break_curve(command),
             CommandId::Divide => self.divide_curve(session, command),
+            CommandId::MeasurePoints => self.measure_points(session, command),
             CommandId::Lengthen => self.lengthen_curve(session, command),
             CommandId::ScaleText => self.scale_text(session, command),
             CommandId::Torient => self.torient(session, command),

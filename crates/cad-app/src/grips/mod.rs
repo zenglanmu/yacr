@@ -28,6 +28,11 @@
 //! and coordinate rules in `drag`; the DIMENSION family in `dimension`; the
 //! `grip.*` refusal text in `reasons`; and the reason codes plus hit-testing and
 //! the command-level `grip.target_missing` in `reason_unsupported_kind`.
+//!
+//! Grip **display** is not part of this model: which handles a selection may
+//! show at all (the `GRIPOBJLIMIT` object limit and the locked-layer rule) is
+//! the pure decision surface in `limit`, so the marker list and the arming path
+//! consult one answer.
 
 #![allow(unused_imports, unused_macros)]
 use cad_db::DbEntity;
@@ -36,9 +41,14 @@ use cad_domain::{EntityId, Point3};
 mod dimension;
 mod drag;
 mod handles;
+mod limit;
 mod reasons;
 pub use drag::apply_grip;
 pub use handles::grips_for_entity;
+pub use limit::{
+    grip_obj_limit_is_valid, grip_suppression, selection_exceeds_grip_limit, GripSuppression,
+    GRIP_OBJ_LIMIT_DEFAULT, GRIP_OBJ_LIMIT_MAX, REASON_GRIP_LOCKED_LAYER, REASON_GRIP_OBJ_LIMIT,
+};
 pub(crate) use reasons::finite_target;
 
 mod reason_unsupported_kind;

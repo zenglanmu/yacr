@@ -108,6 +108,9 @@ pub fn unsupported_status(error: Option<String>) -> CadStatus {
         // No host builds a popup for an unsupported/probe snapshot; the host
         // projection fills the real value when one is open.
         popup: None,
+        // No session means no selection, so no grip display rule can suppress
+        // anything: the additive block is absent, never a fabricated zero.
+        grip_suppression: None,
         // No session means no pointer and therefore no grip drag to cancel.
         grip_drag: false,
         // No host sampler produced metrics for a probe/unsupported snapshot:

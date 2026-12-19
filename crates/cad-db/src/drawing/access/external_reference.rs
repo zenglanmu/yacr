@@ -121,6 +121,26 @@ impl DrawingDatabase {
         self.styles.values()
     }
 
+    /// The extra fields stored beside a text-style row.
+    ///
+    /// A missing entry resolves to [`StyleAttributes::default`] — no font token,
+    /// no fixed height, unit width factor, upright, every flag off — so a
+    /// hand-built database and an archive written before these fields existed
+    /// both read back the documented defaults without a migration. Cloned rather
+    /// than borrowed, mirroring [`Self::layer_attributes`].
+    pub fn style_attributes(&self, id: StyleId) -> StyleAttributes {
+        self.style_attributes.get(&id).cloned().unwrap_or_default()
+    }
+
+    /// Borrowing variant of [`Self::style_attributes`].
+    ///
+    /// `None` when this database stored no extra fields for `id`; the caller then
+    /// applies [`StyleAttributes::default`] explicitly instead of receiving a
+    /// silently fabricated row (the projection and the exporter both do this).
+    pub fn style_attributes_ref(&self, id: StyleId) -> Option<&StyleAttributes> {
+        self.style_attributes.get(&id)
+    }
+
     /// Named linetype table entries.
     pub fn linetypes(&self) -> impl Iterator<Item = &LineType> {
         self.linetypes.values()

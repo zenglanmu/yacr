@@ -29,6 +29,7 @@ fn cad_settings_wire_shape_is_a_flat_camel_case_object() {
         crosshair_percent: 25,
         pickbox_size: 3,
         aperture_size: 12,
+        grip_obj_limit: 100,
         gpu_budget_percent: 80,
         gpu_storage_disabled: false,
         msaa_mode: "4x".to_string(),
@@ -49,54 +50,66 @@ fn cad_settings_wire_shape_is_a_flat_camel_case_object() {
         fonts_dir_missing: true,
     };
     let wire = serde_json::to_value(&settings).expect("settings serialize");
-    assert_eq!(
-        wire,
-        serde_json::json!({
-            "grid": true,
-            "axes": false,
-            "selectionHighlight": true,
-            "snapHints": false,
-            "plotFormat": "pdf",
-            "snapEnabled": false,
-            "hoverPreview": true,
-            "gridSnapEnabled": false,
-            "orthoEnabled": true,
-            "snapSpacing": 2.5,
-            "leftDragPans": true,
-            "orbitSensitivityPercent": 150.0,
-            "orbitPoleMode": "free",
-            "pinchPanDeadzonePx": 8,
-            "pinchZoomDeadzonePx": 8,
-            "pinchSwitchChannel": false,
-            "dynMode": 2,
-            "dynamicPrompt": false,
-            "backgroundModel": "#000000",
-            "backgroundPaper": "#ffffff",
-            "crosshairPercent": 25,
-            "pickboxSize": 3,
-            "apertureSize": 12,
-            "gpuBudgetPercent": 80,
-            "gpuStorageDisabled": false,
-            "msaaMode": "4x",
-            "importMaxMeshEdges": 12345678,
-            "wgpu_backend": "dx12",
-            "theme": "light",
-            "navbarVisible": false,
-            "navvcubeDisplay": 2,
-            "viewCubeIn2d": false,
-            "viewCubeIn3d": true,
-            "formatNoticeEnabled": false,
-            "drawingUnit": "mm",
-            "displayUnit": "cm",
-            "unitPrecision": 2,
-            "recoveryInterval": 30,
-            "fontsDir": "/tmp/yacr-fonts",
-            "fontsDirOverride": "/tmp/yacr-user-fonts",
-            "fontsDirMissing": true,
-        })
-    );
-    // Exactly the forty-one documented fields; no unrelated Options fields.
-    assert_eq!(wire.as_object().expect("object").len(), 41);
+    // Two literals merged: one `json!` over all forty-two keys exceeds the
+    // macro's default recursion budget in this crate, and splitting it changes
+    // nothing about the comparison (object equality ignores insertion order).
+    let mut expected = serde_json::json!({
+        "grid": true,
+        "axes": false,
+        "selectionHighlight": true,
+        "snapHints": false,
+        "plotFormat": "pdf",
+        "snapEnabled": false,
+        "hoverPreview": true,
+        "gridSnapEnabled": false,
+        "orthoEnabled": true,
+        "snapSpacing": 2.5,
+        "leftDragPans": true,
+        "orbitSensitivityPercent": 150.0,
+        "orbitPoleMode": "free",
+        "pinchPanDeadzonePx": 8,
+        "pinchZoomDeadzonePx": 8,
+        "pinchSwitchChannel": false,
+        "dynMode": 2,
+        "dynamicPrompt": false,
+    });
+    expected
+        .as_object_mut()
+        .expect("the first half is an object")
+        .extend(
+            serde_json::json!({
+                "backgroundModel": "#000000",
+                "backgroundPaper": "#ffffff",
+                "crosshairPercent": 25,
+                "pickboxSize": 3,
+                "apertureSize": 12,
+                "gripObjLimit": 100,
+                "gpuBudgetPercent": 80,
+                "gpuStorageDisabled": false,
+                "msaaMode": "4x",
+                "importMaxMeshEdges": 12345678,
+                "wgpu_backend": "dx12",
+                "theme": "light",
+                "navbarVisible": false,
+                "navvcubeDisplay": 2,
+                "viewCubeIn2d": false,
+                "viewCubeIn3d": true,
+                "formatNoticeEnabled": false,
+                "drawingUnit": "mm",
+                "displayUnit": "cm",
+                "unitPrecision": 2,
+                "recoveryInterval": 30,
+                "fontsDir": "/tmp/yacr-fonts",
+                "fontsDirOverride": "/tmp/yacr-user-fonts",
+                "fontsDirMissing": true,
+            })
+            .as_object()
+            .expect("the second half is an object")
+            .clone(),
+        );
+    assert_eq!(wire, expected);
+    // Exactly the forty-two documented fields; no unrelated Options fields.
+    assert_eq!(wire.as_object().expect("object").len(), 42);
     // The backend choice keeps the shared snake_case key on the snapshot wire
     // (`settings.wgpu_backend` in the UI), never camelCased into `wgpuBackend`.
     assert!(

@@ -15,7 +15,7 @@ use crate::entity::{DbEntity, EntityRenderAttributes};
 use crate::mleader_style::MLeaderStyle;
 use crate::tables::{
     ActiveAnnotationScale, BlockDefinition, BlockMetadata, Layer, LayerAttributes, Layout,
-    LineType, PlotSettingsRecord, Scale, Style,
+    LineType, PlotSettingsRecord, Scale, Style, StyleAttributes,
 };
 use crate::xref::ExternalReference;
 
@@ -97,7 +97,8 @@ pub use scale_edit::{ScalePatch, ScaleReferenceCounts};
 pub use scene::{ScenePatch, SceneWrite};
 pub use section::SectionPatch;
 pub use style_edit::{
-    DimStylePatch, MLeaderStylePatch, StylePatch, StyleTableChanges, DEFAULT_DIM_STYLE_NAME,
+    DimStylePatch, MLeaderStylePatch, StyleAttributesPatch, StylePatch, StyleTableChanges,
+    DEFAULT_DIM_STYLE_NAME,
 };
 pub use transaction::DrawingTransaction;
 pub use units_display::{AngleFormat, LengthFormat, UnitsDisplay, UNITS_MAX_PRECISION};
@@ -200,6 +201,17 @@ pub struct DrawingDatabase {
     pub(crate) hidden_entities: BTreeSet<EntityId>,
     pub(crate) layouts: BTreeMap<LayoutId, Layout>,
     pub(crate) styles: BTreeMap<StyleId, Style>,
+    /// The text-style fields stored beside a `DB.STYLE` row (font tokens, fixed
+    /// height, width factor, oblique angle, generation flags, annotative and
+    /// orientation).
+    ///
+    /// Kept beside [`Self::styles`] rather than inside [`Style`], like
+    /// [`Self::layer_attributes`] beside [`Self::layers`], so the row stays the
+    /// three fields every existing consumer reads and adding these fields never
+    /// ripples into the many `Style { .. }` literals across the workspace. Absent entries resolve to [`StyleAttributes::default`] (no font
+    /// token, unfixed height, unit width, upright, all flags off), which is also
+    /// what an archive written before the fields existed decodes to.
+    pub(crate) style_attributes: BTreeMap<StyleId, StyleAttributes>,
     /// Named linetype table entries (spec §3.2). Empty for hand-built
     /// databases; the importer fills it from the source drawing.
     pub(crate) linetypes: BTreeMap<LinetypeId, LineType>,

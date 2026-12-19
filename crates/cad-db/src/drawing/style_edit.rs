@@ -40,6 +40,15 @@
 //! tables, the name indexes, the allocators and the revision exactly as they
 //! were.
 //!
+//! # Text-style rows and their extra fields
+//!
+//! A `Style` row is three fields; the font tokens, fixed height, width factor,
+//! oblique angle and generation/annotative flags live beside it in
+//! [`StyleAttributes`]. [`StyleTableChanges::style_attributes`] stages them in the
+//! **same** call, so one `STYLE SET` is one revision and one undo step even when
+//! the row proper is unchanged (an attribute-only edit). A default attribute set
+//! is dropped rather than stored, and deleting the row drops its attributes.
+//!
 //! # What the change set carries
 //!
 //! Like the layer/layout writes, a style-table edit publishes a [`ChangeSet`]
@@ -66,15 +75,18 @@ use crate::dim_style::DimStyle;
 use crate::entity::DbEntity;
 use crate::mleader_style::MLeaderStyle;
 use crate::scope::{ChangeScope, TableKind};
-use crate::tables::Style;
+use crate::tables::{Style, StyleAttributes};
 
 mod default_dim_style_name;
 mod effective_style_changes;
 pub use default_dim_style_name::{
-    DimStylePatch, MLeaderStylePatch, StylePatch, StyleTableChanges, DEFAULT_DIM_STYLE_NAME,
+    DimStylePatch, MLeaderStylePatch, StyleAttributesPatch, StylePatch, StyleTableChanges,
+    DEFAULT_DIM_STYLE_NAME,
 };
 pub(crate) use effective_style_changes::{
-    effective_dim_style_changes, effective_mleader_style_changes, effective_style_changes,
-    entity_uses_text_style, validate_dim_style_batch, validate_mleader_style_batch,
-    validate_name_set, validate_patch_shape, validate_style_batch, validated_style_name,
+    effective_dim_style_changes, effective_mleader_style_changes,
+    effective_style_attribute_changes, effective_style_changes, entity_uses_text_style,
+    validate_dim_style_batch, validate_mleader_style_batch, validate_name_set,
+    validate_patch_shape, validate_style_attribute_batch, validate_style_batch,
+    validated_style_name,
 };

@@ -9,6 +9,7 @@ import {
   LAYER_STATE_FILTER_KEYS,
   filterLayersByState,
   invertLayerRows,
+  isPredefinedFilterKey,
   layerFilterLabelKey,
   matchesLayerFilter,
 } from '../src/layers/layer-filter.ts';
@@ -207,4 +208,21 @@ test('the filter pane, view-filter hook and palette wire the state filter before
   assert.equal(/[\u3400-\u9fff]/.test(await readModule('layers/layer-filter.ts')), false);
   assert.equal(/[\u3400-\u9fff]/.test(await readModule('layers/layer-user-filter.ts')), false);
   assert.equal(/[\u3400-\u9fff]/.test(hook), false);
+});
+
+test('the selected filter classifies as predefined or as this build\'s own state group', () => {
+  // Exactly the three real official keys are predefined; the remaining five are
+  // the state group this build adds, so the Filter List menu can name the right
+  // reason for a disabled Rename/Delete/Properties.
+  const predefined = LAYER_FILTER_KEYS.filter(isPredefinedFilterKey);
+  assert.deepEqual(predefined, ['all', 'non_xref', 'used']);
+  assert.deepEqual(
+    LAYER_PREDEFINED_FILTERS.filter(entry => entry.enabled).map(entry => entry.key),
+    predefined,
+  );
+  for (const key of LAYER_STATE_FILTER_KEYS) {
+    assert.equal(isPredefinedFilterKey(key), false, `${key} is a state filter, not a predefined one`);
+  }
+  assert.equal(isPredefinedFilterKey('xref'), false, 'a pending predefined entry has no runnable key');
+  assert.equal(isPredefinedFilterKey('future_state'), false);
 });

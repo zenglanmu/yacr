@@ -15,6 +15,6 @@ pub use layout_mode::{
 };
 pub use ui_config::{
     FeaturesConfig, InteractionConfig, MsaaMode, UiConfig, ViewAperture, ViewBackground,
-    ViewConfig, ViewCrosshair, ViewGpuBudget, ViewGpuStorage, ViewMsaa, ViewOverlays, ViewPickbox,
-    ViewerConfig,
+    ViewConfig, ViewCrosshair, ViewGpuBudget, ViewGpuStorage, ViewGrip, ViewMsaa, ViewOverlays,
+    ViewPickbox, ViewerConfig,
 };

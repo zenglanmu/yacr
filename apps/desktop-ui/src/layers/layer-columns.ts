@@ -3,6 +3,12 @@
 // Maximize/Optimize columns, Freeze/Unfreeze column, Restore All Columns to
 // Defaults, plus the draggable right-hand boundary of every column header).
 //
+// The Column Names list holds two kinds of row: the modelled columns (real
+// checkboxes, in the current column order) and the official columns this build
+// has no model for (`LAYER_PENDING_COLUMNS`), which stay disabled with a pending
+// sentence. The whole official menu is therefore present; nothing is silently
+// missing and nothing is faked.
+//
 // This is a local view over the host's rows, exactly like search, state filter
 // and sort: hiding, reordering, resizing or freezing a column changes neither
 // the drawing's layer table nor the row model. Every one of those choices is the
@@ -39,8 +45,10 @@ export interface LayerColumnSpec {
 /**
  * The table columns in AutoCAD 2024's default order: Status, Name, On, Freeze,
  * Lock, Plot, Color, Linetype, Lineweight, Transparency. Widths match
- * `.layers__body` CSS. Columns this build does not model (Plot Style, New VP
- * Freeze, Description, the VP columns) are deliberately absent, never faked.
+ * `.layers__body` CSS. The official columns this build does not model (Plot
+ * Style, New VP Freeze, Description, the VP columns) carry no table track here
+ * — never a faked cell — but they are still listed, disabled and pending, in the
+ * Column Names menu (`LAYER_PENDING_COLUMNS`).
  */
 export const LAYER_COLUMNS: readonly LayerColumnSpec[] = Object.freeze([
   Object.freeze({ key: 'status', labelKey: 'layers.column.status', width: '28px', sortKey: 'current' }),
@@ -301,6 +309,7 @@ export function frozenLayerColumnKeys(
 
 export const LAYER_COLUMN_MENU_IDS = Object.freeze({
   togglePrefix: 'layer.column.toggle.',
+  pendingPrefix: 'layer.column.pending.',
   customize: 'layer.column.customize',
   maximizeAll: 'layer.column.maximize_all',
   maximize: 'layer.column.maximize',
@@ -309,6 +318,81 @@ export const LAYER_COLUMN_MENU_IDS = Object.freeze({
   freeze: 'layer.column.freeze',
   reset: 'layer.column.reset',
 });
+
+/**
+ * One official column this build has no model for. It is listed in the Column
+ * Names menu as a disabled pending row (never a toggle), so the missing column
+ * reads as pending rather than as a column the product never had.
+ */
+export interface LayerPendingColumnSpec {
+  /** Stable id suffix (`layer.column.pending.<key>`). */
+  readonly key: string;
+  readonly labelKey: string;
+  /** The catalog key naming why this build cannot show the column. */
+  readonly pendingKey: string;
+}
+
+/**
+ * The official Layer Properties Manager columns this build does not model, in
+ * their official relative order after the modelled ones: Plot Style, New VP
+ * Freeze, the five VP columns and Description. Official help marks the VP
+ * columns as "available only when a layout viewport is active"; this build has
+ * no layout-viewport column model at all, so they stay pending too. `Plot`
+ * Style is a colour-dependent/`.ctb` table this build does not carry, and a
+ * layer row has no description field.
+ */
+export const LAYER_PENDING_COLUMNS: readonly LayerPendingColumnSpec[] = Object.freeze([
+  Object.freeze({
+    key: 'plot_style',
+    labelKey: 'layers.column.plot_style',
+    pendingKey: 'layers.columns.pending.plot_style',
+  }),
+  Object.freeze({
+    key: 'new_vp_freeze',
+    labelKey: 'layers.column.new_vp_freeze',
+    pendingKey: 'layers.columns.pending.new_vp_freeze',
+  }),
+  Object.freeze({
+    key: 'vp_freeze',
+    labelKey: 'layers.column.vp_freeze',
+    pendingKey: 'layers.columns.pending.viewport_columns',
+  }),
+  Object.freeze({
+    key: 'vp_color',
+    labelKey: 'layers.column.vp_color',
+    pendingKey: 'layers.columns.pending.viewport_columns',
+  }),
+  Object.freeze({
+    key: 'vp_linetype',
+    labelKey: 'layers.column.vp_linetype',
+    pendingKey: 'layers.columns.pending.viewport_columns',
+  }),
+  Object.freeze({
+    key: 'vp_lineweight',
+    labelKey: 'layers.column.vp_lineweight',
+    pendingKey: 'layers.columns.pending.viewport_columns',
+  }),
+  Object.freeze({
+    key: 'vp_transparency',
+    labelKey: 'layers.column.vp_transparency',
+    pendingKey: 'layers.columns.pending.viewport_columns',
+  }),
+  Object.freeze({
+    key: 'vp_plot_style',
+    labelKey: 'layers.column.vp_plot_style',
+    pendingKey: 'layers.columns.pending.viewport_columns',
+  }),
+  Object.freeze({
+    key: 'description',
+    labelKey: 'layers.column.description',
+    pendingKey: 'layers.columns.pending.description',
+  }),
+]);
+
+/** The menu ids of the pending-column rows (never toggle ids, never dispatched). */
+export const LAYER_COLUMN_MENU_PENDING_IDS: readonly string[] = Object.freeze(
+  LAYER_PENDING_COLUMNS.map(column => `${LAYER_COLUMN_MENU_IDS.pendingPrefix}${column.key}`),
+);
 
 export const LAYER_COLUMN_MENU_SECTIONS = Object.freeze([
   'layer.columns.visibility',
@@ -334,6 +418,17 @@ function columnItem(visibility: LayerColumnVisibility, column: LayerColumnSpec):
   };
 }
 
+/** One unmodelled official column: visible, disabled, with its pending sentence. */
+function pendingColumnItem(column: LayerPendingColumnSpec): ContextMenuItem {
+  return {
+    id: `${LAYER_COLUMN_MENU_IDS.pendingPrefix}${column.key}`,
+    key: column.labelKey,
+    command: null,
+    enabled: false,
+    pendingKey: column.pendingKey,
+  };
+}
+
 function actionItem(id: string, key: string, enabled: boolean): ContextMenuItem {
   return { id, key, command: null, enabled };
 }
@@ -345,6 +440,11 @@ function actionItem(id: string, key: string, enabled: boolean): ContextMenuItem 
  * (Unfreeze column while a freeze is active), Restore All Columns to Defaults.
  * A single-column action is disabled when no visible column is current; every
  * item stays present so a disabled action never reads as a missing feature.
+ *
+ * The Column Names list ends with the official columns this build does not model
+ * (`LAYER_PENDING_COLUMNS`): they render checked-off and disabled with a pending
+ * sentence, and their ids use `pendingPrefix` so no dispatcher can mistake one
+ * for a real toggle.
  */
 export function layerColumnMenu(
   visibility: LayerColumnVisibility,
@@ -372,7 +472,10 @@ export function layerColumnMenu(
     sections: [
       {
         id: LAYER_COLUMN_MENU_SECTIONS[0],
-        items: order.map(key => columnItem(visibility, layerColumnSpec(key))),
+        items: [
+          ...order.map(key => columnItem(visibility, layerColumnSpec(key))),
+          ...LAYER_PENDING_COLUMNS.map(pendingColumnItem),
+        ],
       },
       {
         id: LAYER_COLUMN_MENU_SECTIONS[1],

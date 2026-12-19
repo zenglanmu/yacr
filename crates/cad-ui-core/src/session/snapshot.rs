@@ -5,7 +5,9 @@
 //! state and never mutates the database, history or a preference.
 
 use super::*;
-use crate::session::status::{CadBimFamilyStatus, CadLevelStatus, CadSourceSurfaceStatus};
+use crate::session::status::{
+    CadBimFamilyStatus, CadGripSuppression, CadLevelStatus, CadSourceSurfaceStatus,
+};
 use cad_domain::SpaceId;
 
 mod drawing_status;
@@ -389,6 +391,19 @@ impl CadSession {
         // status poll and a `cad_set_setting` write is visible on the next one.
         status.dyn_mode = self.core.dyn_mode();
         status.dynamic_prompt = self.core.dynamic_prompt();
+        // The grip display rules are the host's: the additive block is absent
+        // while every selected object draws its grips, and otherwise carries the
+        // effective `GRIPOBJLIMIT`, the counted selection and the lock-suppressed
+        // count — never re-derived here from a selection size.
+        status.grip_suppression = self
+            .core
+            .grip_suppression()
+            .map(|facts| CadGripSuppression {
+                limit: facts.limit,
+                selected: facts.selected,
+                over_limit: facts.over_limit,
+                locked_selected: facts.locked,
+            });
         // The session OSMODE bitcode (AutoCAD 2024 initial value 4133) is live
         // session state; the snap candidate paths filter by its modelled bits.
         status.osnap_mode = self.core.controller.borrow().osnap_mode();
@@ -637,7 +652,9 @@ impl CadSession {
             .map(|database| {
                 database
                     .styles()
-                    .map(CadTextStyleStatus::from_style)
+                    .map(|style| {
+                        CadTextStyleStatus::from_style(style, &database.style_attributes(style.id))
+                    })
                     .collect()
             })
             .unwrap_or_default();

@@ -3,6 +3,7 @@
 //! Only the settings this host actually honours are representable: the four
 //! `view.overlays.*` leaves drawn by the render path, the model/paper canvas
 //! backgrounds and the crosshair size those frames really use, the
+//! grip display limit (`view.grip.objLimit`, read by the marker/arming paths),
 //! `ui.export.plotFormat` default, the five persisted session interaction
 //! values (object snap, hover preview, `SNAP` grid snap, `ORTHO` and the
 //! `SNAPUNIT` spacing), the persisted 2D left-drag input scheme, the renderer

@@ -314,6 +314,154 @@ pub struct Style {
     pub name: String,
     pub resource_keys: Vec<String>,
 }
+/// The text-style fields a `DB.STYLE` row stores beside its name.
+///
+/// Kept **beside** [`Style`] in the database (map keyed by [`StyleId`]) exactly
+/// like [`LayerAttributes`] beside [`Layer`], so adding these fields never
+/// ripples into the many `Style { .. }` literals across the workspace. An absent
+/// entry resolves to [`StyleAttributes::default`] everywhere, which is also the
+/// state a row written before these fields existed decodes to.
+///
+/// # What each field is (and is not)
+///
+/// * `font_name` — the primary font file/family token (DXF group `3`). Stored as
+///   a **token**, never a resolved path: `cad-db` does not touch the file system
+///   and a path would not survive a machine change.
+/// * `font_style` — the font style token (`Regular`, `Bold`, `Italic`, …). DWG's
+///   text-style object carries it; the DXF `STYLE` record has **no group** for
+///   it, so a DXF export cannot carry it back (the writer reports the drop; this
+///   row still round-trips through `.ymodel`).
+/// * `big_font` — the Asian big-font file/token (DXF group `4`). `Some` is
+///   exactly what the dialog's **Use Big Font** checkbox means; there is no
+///   second boolean that could disagree with it.
+/// * `height` — the style's fixed cap height (DXF group `40`). `0.0` means "not
+///   fixed": the entity's own height decides, which is the DWG default.
+/// * `width_factor` — glyph width factor (DXF group `41`), `1.0` = unchanged.
+/// * `oblique_angle` — glyph slant in **degrees** (DXF group `50`), `0.0` = upright.
+/// * `backwards` / `upside_down` — DXF group `71` bits `2`/`4` (generation flags).
+/// * `vertical` — DXF group `70` bit `4` (vertical text).
+/// * `annotative` — the style is annotative (DWG text-style flag).
+/// * `match_orientation` — the dialog's "Match text orientation to layout". Only
+///   meaningful for an annotative style, so the write path refuses it on a
+///   non-annotative row instead of storing a flag that cannot take effect.
+///
+/// Storage plus the `STYLE SET` write path; **glyph rendering is not
+/// implemented** — no consumer in this build shapes text from these values, and
+/// `cad-db` deliberately does not pretend otherwise (see the module report in
+/// `docs/handoff-archive/`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct StyleAttributes {
+    /// Primary font file/family token (`None` = the source declared none).
+    pub font_name: Option<String>,
+    /// Font style token (`Regular`, `Bold`, …); storage only for DXF.
+    pub font_style: Option<String>,
+    /// Big-font file/token; `Some` == the dialog's Use Big Font.
+    pub big_font: Option<String>,
+    /// Fixed cap height; `0.0` means "not fixed".
+    pub height: f64,
+    /// Glyph width factor (`1.0` = unchanged).
+    pub width_factor: f64,
+    /// Oblique (slant) angle in degrees (`0.0` = upright).
+    pub oblique_angle: f64,
+    /// Generation flag: text runs backwards (mirrored in X).
+    pub backwards: bool,
+    /// Generation flag: text is upside down (mirrored in Y).
+    pub upside_down: bool,
+    /// Vertical text.
+    pub vertical: bool,
+    /// The style is annotative.
+    pub annotative: bool,
+    /// Match text orientation to layout (requires [`Self::annotative`]).
+    pub match_orientation: bool,
+}
+impl Default for StyleAttributes {
+    fn default() -> Self {
+        // The state of a row that stores no extra fields: no font tokens, no
+        // fixed height, unit width, upright, all flags off. Every value here is
+        // the one an archive written before these fields existed decodes to.
+        StyleAttributes {
+            font_name: None,
+            font_style: None,
+            big_font: None,
+            height: 0.0,
+            width_factor: 1.0,
+            oblique_angle: 0.0,
+            backwards: false,
+            upside_down: false,
+            vertical: false,
+            annotative: false,
+            match_orientation: false,
+        }
+    }
+}
+impl StyleAttributes {
+    /// Whether this row is the documented default (nothing to persist).
+    pub fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+
+    /// Whether the row asks for a big font — the dialog's Use Big Font state.
+    pub fn uses_big_font(&self) -> bool {
+        self.big_font.is_some()
+    }
+
+    /// The fixed cap height, or `None` when the style does not fix one.
+    pub fn fixed_height(&self) -> Option<f64> {
+        (self.height > 0.0).then_some(self.height)
+    }
+
+    /// The DXF group-`70` standard flag bits this row needs (`4` = vertical).
+    pub fn standard_flags(&self) -> i16 {
+        if self.vertical {
+            4
+        } else {
+            0
+        }
+    }
+
+    /// The DXF group-`71` generation flag bits (`2` backwards, `4` upside down).
+    pub fn generation_flags(&self) -> i16 {
+        // `0x2` is "text is backward" and `0x4` "text is upside down" in the
+        // DXF `STYLE` record; there is no other bit this build can emit.
+        (if self.backwards { 2 } else { 0 }) + (if self.upside_down { 4 } else { 0 })
+    }
+
+    /// Whether every stored value is in the range this build can write.
+    ///
+    /// The ranges mirror the reference dialog's accepted inputs: a finite
+    /// non-negative height, a positive width factor no larger than `100`, an
+    /// oblique angle inside `±85°`, token-only font names and a big font that
+    /// has a primary font to belong to. A row outside these ranges cannot be
+    /// produced by the writer, so the decoder refuses it rather than laundering
+    /// it into a value the drawing never had.
+    pub fn is_well_formed(&self) -> bool {
+        let token_ok = |name: &Option<String>| match name {
+            None => true,
+            Some(value) => !value.trim().is_empty() && value.len() <= FONT_TOKEN_MAX,
+        };
+        token_ok(&self.font_name)
+            && token_ok(&self.font_style)
+            && token_ok(&self.big_font)
+            && self.height.is_finite()
+            && self.height >= 0.0
+            && self.height < HEIGHT_MAX
+            && self.width_factor.is_finite()
+            && self.width_factor > 0.0
+            && self.width_factor <= WIDTH_FACTOR_MAX
+            && self.oblique_angle.is_finite()
+            && self.oblique_angle.abs() <= OBLIQUE_ANGLE_MAX
+            && (self.big_font.is_none() || self.font_name.is_some())
+            && (!self.match_orientation || self.annotative)
+    }
+}
+/// Longest font token (`font_name`, `font_style`, `big_font`) this build stores.
+pub const FONT_TOKEN_MAX: usize = 255;
+/// Largest width factor the reference dialog accepts.
+pub const WIDTH_FACTOR_MAX: f64 = 100.0;
+/// Largest oblique angle (degrees) the reference dialog accepts.
+pub const OBLIQUE_ANGLE_MAX: f64 = 85.0;
+/// Exclusive upper bound for a fixed text height (`1e6` drawing units).
+pub const HEIGHT_MAX: f64 = 1_000_000.0;
 
 // ---------------------------------------------------------------------------
 // Annotation scales (spec §3.2 / capability matrix)

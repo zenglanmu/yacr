@@ -139,6 +139,9 @@ pub(crate) fn assemble_status(
         // The session owns no window: the host projects its live popup state
         // onto the snapshot it returns (never inferred here).
         popup: None,
+        // The host owns the grip display rules: `CadSession::snapshot` projects
+        // the live suppression facts (never inferred from a selection count).
+        grip_suppression: None,
         // Carried verbatim from the host's own gesture state; this assembler
         // never derives a drag from the tool/pointer fields.
         grip_drag,

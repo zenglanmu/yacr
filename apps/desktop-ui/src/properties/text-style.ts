@@ -1,11 +1,17 @@
 // Text Style model (pure data, no React/DOM).
 //
 // The bare STYLE command opens the Text Style dialog; the typed table forms
-// (`?`/LIST, NEW, RENAME, DELETE, SET <name> FONT|KEYS|ADDKEY|REMOVEKEY <value>)
-// are the real host writes. Each stored style row has a name plus logical font
-// resource keys, and the session `TEXTSTYLE` token (`currentProperties.textStyle`)
-// names the current style. Font family/style, size and effects have no host
-// field, so the dialog shows them as reference-only pending placeholders.
+// (`?`/LIST, NEW, RENAME, DELETE and `SET <name> <field> <value> ...`) are the
+// real host writes. Each stored style row has a name, logical font resource keys
+// and the extra fields the host persists beside it — the font tokens, the fixed
+// height, the width factor, the oblique angle and the generation/annotative
+// flags. The session `TEXTSTYLE` token (`currentProperties.textStyle`) names the
+// current style.
+//
+// Every value here comes from `cad_status.textStyles[]`; nothing is mirrored
+// locally. A dialog edit becomes one `STYLE SET` line with one `<field> <value>`
+// pair per changed value, so the host applies the whole edit as one transaction /
+// one undo step and refuses an out-of-range value without writing.
 import { textStyleSetCommand } from '../ribbon/gallery.ts';
 import type { CadStatus, CadTextStyleStatus } from '../cad/cad-status.ts';
 
@@ -190,62 +196,330 @@ export function textStyleSetCurrentPlan(
   return { command, enabled: true, reasonKey: null };
 }
 
-export type TextStylePendingControl = 'select' | 'checkbox' | 'text';
-
-/** One unmodelled reference field (shown disabled with `data-pending`). */
-export interface TextStylePendingField {
-  readonly id: string;
-  readonly labelKey: string;
-  readonly control: TextStylePendingControl;
-  /** Reference display value of the disabled control; never written. */
-  readonly reference: string | null;
-  readonly referenceChecked: boolean;
-  readonly pendingKey: string;
+/** The extra text-style fields the host stores beside one row. */
+export interface TextStyleAttributes {
+  readonly fontName: string | null;
+  readonly fontStyle: string | null;
+  readonly bigFont: string | null;
+  readonly useBigFont: boolean;
+  readonly height: number;
+  readonly widthFactor: number;
+  readonly obliqueAngle: number;
+  readonly backwards: boolean;
+  readonly upsideDown: boolean;
+  readonly vertical: boolean;
+  readonly annotative: boolean;
+  readonly matchOrientation: boolean;
 }
 
-/** One reference grouping of pending fields (Font / Size / Effects). */
-export interface TextStylePendingGroup {
+/** The documented defaults of every extra field (a row that stores none). */
+export const TEXT_STYLE_ATTRIBUTE_DEFAULTS: TextStyleAttributes = {
+  fontName: null,
+  fontStyle: null,
+  bigFont: null,
+  useBigFont: false,
+  height: 0,
+  widthFactor: 1,
+  obliqueAngle: 0,
+  backwards: false,
+  upsideDown: false,
+  vertical: false,
+  annotative: false,
+  matchOrientation: false,
+};
+
+/**
+ * One row's extra fields, defaulted for an older host that omits them.
+ *
+ * The status parser already rejects a malformed row, so this only fills the
+ * documented defaults for absent keys: a host built before the fields existed
+ * still yields an editable, truthful row (no field, not a guessed one).
+ */
+export function textStyleAttributes(
+  style: CadTextStyleStatus | null | undefined,
+): TextStyleAttributes {
+  if (!style) return TEXT_STYLE_ATTRIBUTE_DEFAULTS;
+  const num = (value: unknown, fallback: number): number =>
+    typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+  const flag = (value: unknown): boolean => value === true;
+  const text = (value: unknown): string | null =>
+    typeof value === 'string' && value.trim() !== '' ? value : null;
+  return {
+    fontName: text(style.fontName),
+    fontStyle: text(style.fontStyle),
+    bigFont: text(style.bigFont),
+    useBigFont: flag(style.useBigFont),
+    height: num(style.height, 0),
+    widthFactor: num(style.widthFactor, 1),
+    obliqueAngle: num(style.obliqueAngle, 0),
+    backwards: flag(style.backwards),
+    upsideDown: flag(style.upsideDown),
+    vertical: flag(style.vertical),
+    annotative: flag(style.annotative),
+    matchOrientation: flag(style.matchOrientation),
+  };
+}
+
+/** The editable draft of one row: text inputs stay strings until Apply. */
+export interface TextStyleDraft {
+  readonly fontName: string;
+  readonly fontStyle: string;
+  readonly bigFont: string;
+  readonly useBigFont: boolean;
+  readonly height: string;
+  readonly widthFactor: string;
+  readonly obliqueAngle: string;
+  readonly backwards: boolean;
+  readonly upsideDown: boolean;
+  readonly vertical: boolean;
+  readonly annotative: boolean;
+  readonly matchOrientation: boolean;
+}
+
+/** Format a stored number for its input box (integers lose the trailing `.0`). */
+export function textStyleNumberText(value: number): string {
+  return Number.isFinite(value) ? String(value) : '';
+}
+
+/** The draft a selected row opens with. */
+export function textStyleDraft(style: CadTextStyleStatus | null | undefined): TextStyleDraft {
+  const attributes = textStyleAttributes(style);
+  return {
+    fontName: attributes.fontName ?? '',
+    fontStyle: attributes.fontStyle ?? '',
+    bigFont: attributes.bigFont ?? '',
+    useBigFont: attributes.useBigFont,
+    height: textStyleNumberText(attributes.height),
+    widthFactor: textStyleNumberText(attributes.widthFactor),
+    obliqueAngle: textStyleNumberText(attributes.obliqueAngle),
+    backwards: attributes.backwards,
+    upsideDown: attributes.upsideDown,
+    vertical: attributes.vertical,
+    annotative: attributes.annotative,
+    matchOrientation: attributes.matchOrientation,
+  };
+}
+
+/** Which control a field is rendered as. */
+export type TextStyleFieldKind = 'text' | 'number' | 'checkbox';
+
+/** One editable field: its draft key, its label and its host field token. */
+export interface TextStyleFieldDescriptor {
+  readonly id: keyof TextStyleDraft;
+  readonly labelKey: string;
+  readonly kind: TextStyleFieldKind;
+  /** The `STYLE SET <name> <hostField> <value>` token the host parses. */
+  readonly hostField: string;
+}
+
+/** One reference grouping of the editable fields (Font / Size / Effects). */
+export interface TextStyleFieldGroup {
   readonly id: 'font' | 'size' | 'effects';
   readonly labelKey: string;
-  readonly fields: readonly TextStylePendingField[];
+  readonly fields: readonly TextStyleFieldDescriptor[];
 }
 
 /**
- * The reference dialog's Font / Size / Effects fields in display order. Every
- * field here is not modelled by the host: the dialog renders each disabled with
- * `data-pending="true"` at the reference value and never writes it.
+ * The dialog's Font / Size / Effects fields in display order. Every field is a
+ * real host write: the value shown is the row's stored value and Apply sends one
+ * `STYLE SET` pair per changed field.
  */
-export const TEXT_STYLE_PENDING_GROUPS: readonly TextStylePendingGroup[] = [
+export const TEXT_STYLE_FIELD_GROUPS: readonly TextStyleFieldGroup[] = [
   {
     id: 'font',
     labelKey: 'text_style.group.font',
     fields: [
-      { id: 'fontName', labelKey: 'text_style.field.font_name', control: 'select', reference: 'Arial', referenceChecked: false, pendingKey: 'text_style.pending.tip' },
-      { id: 'fontStyle', labelKey: 'text_style.field.font_style', control: 'select', reference: 'Regular', referenceChecked: false, pendingKey: 'text_style.pending.tip' },
-      { id: 'useBigFont', labelKey: 'text_style.field.use_big_font', control: 'checkbox', reference: null, referenceChecked: false, pendingKey: 'text_style.pending.tip' },
+      { id: 'fontName', labelKey: 'text_style.field.font_name', kind: 'text', hostField: 'FONTNAME' },
+      { id: 'fontStyle', labelKey: 'text_style.field.font_style', kind: 'text', hostField: 'FONTSTYLE' },
+      { id: 'bigFont', labelKey: 'text_style.field.big_font', kind: 'text', hostField: 'BIGFONT' },
+      { id: 'useBigFont', labelKey: 'text_style.field.use_big_font', kind: 'checkbox', hostField: 'USE_BIG_FONT' },
     ],
   },
   {
     id: 'size',
     labelKey: 'text_style.group.size',
     fields: [
-      { id: 'annotative', labelKey: 'text_style.field.annotative', control: 'checkbox', reference: null, referenceChecked: false, pendingKey: 'text_style.pending.tip' },
-      { id: 'matchOrientation', labelKey: 'text_style.field.match_orientation', control: 'checkbox', reference: null, referenceChecked: false, pendingKey: 'text_style.pending.tip' },
-      { id: 'height', labelKey: 'text_style.field.height', control: 'text', reference: '0.0000', referenceChecked: false, pendingKey: 'text_style.pending.tip' },
+      { id: 'annotative', labelKey: 'text_style.field.annotative', kind: 'checkbox', hostField: 'ANNOTATIVE' },
+      { id: 'matchOrientation', labelKey: 'text_style.field.match_orientation', kind: 'checkbox', hostField: 'MATCHORIENTATION' },
+      { id: 'height', labelKey: 'text_style.field.height', kind: 'number', hostField: 'HEIGHT' },
     ],
   },
   {
     id: 'effects',
     labelKey: 'text_style.group.effects',
     fields: [
-      { id: 'upsideDown', labelKey: 'text_style.field.upside_down', control: 'checkbox', reference: null, referenceChecked: false, pendingKey: 'text_style.pending.tip' },
-      { id: 'backwards', labelKey: 'text_style.field.backwards', control: 'checkbox', reference: null, referenceChecked: false, pendingKey: 'text_style.pending.tip' },
-      { id: 'vertical', labelKey: 'text_style.field.vertical', control: 'checkbox', reference: null, referenceChecked: false, pendingKey: 'text_style.pending.tip' },
-      { id: 'widthFactor', labelKey: 'text_style.field.width_factor', control: 'text', reference: '1.0000', referenceChecked: false, pendingKey: 'text_style.pending.tip' },
-      { id: 'obliqueAngle', labelKey: 'text_style.field.oblique_angle', control: 'text', reference: '0', referenceChecked: false, pendingKey: 'text_style.pending.tip' },
+      { id: 'upsideDown', labelKey: 'text_style.field.upside_down', kind: 'checkbox', hostField: 'UPSIDEDOWN' },
+      { id: 'backwards', labelKey: 'text_style.field.backwards', kind: 'checkbox', hostField: 'BACKWARDS' },
+      { id: 'vertical', labelKey: 'text_style.field.vertical', kind: 'checkbox', hostField: 'VERTICAL' },
+      { id: 'widthFactor', labelKey: 'text_style.field.width_factor', kind: 'number', hostField: 'WIDTHFACTOR' },
+      { id: 'obliqueAngle', labelKey: 'text_style.field.oblique_angle', kind: 'number', hostField: 'OBLIQUE' },
     ],
   },
 ];
+
+const FONT_TOKEN_MAX = 255;
+const HEIGHT_MAX = 1_000_000;
+const WIDTH_FACTOR_MAX = 100;
+const OBLIQUE_ANGLE_MAX = 85;
+
+/** Local validation key for one font token, or `null` when the host accepts it. */
+export function textStyleFontTokenErrorKey(rawToken: unknown): string | null {
+  const token = String(rawToken ?? '').trim();
+  if (token.length === 0) return null;
+  if (token.length > FONT_TOKEN_MAX) return 'text_style.error.font_invalid';
+  if (CONTROL.test(token)) return 'text_style.error.font_invalid';
+  if (token.includes('/') || token.includes('\\')) return 'text_style.error.font_invalid';
+  return null;
+}
+
+function parseNumber(raw: unknown): number | null {
+  const text = String(raw ?? '').trim();
+  if (text.length === 0) return null;
+  const value = Number(text);
+  return Number.isFinite(value) ? value : null;
+}
+
+/**
+ * The draft's first local refusal, or `null` when the host would accept it.
+ *
+ * The ranges mirror the host's `STYLE SET` grammar (finite height in
+ * `0 .. 1e6`, width factor in `(0, 100]`, oblique angle inside `±85°`, token-only
+ * font values, a big font needs a primary font, match orientation needs an
+ * annotative style), so a typo is caught before a round trip and the dialog never
+ * offers a command the host would refuse.
+ */
+export function textStyleDraftErrorKey(draft: TextStyleDraft): string | null {
+  for (const key of [draft.fontName, draft.fontStyle, draft.bigFont]) {
+    if (textStyleFontTokenErrorKey(key) !== null) return 'text_style.error.font_invalid';
+  }
+  const height = parseNumber(draft.height);
+  if (height === null || height < 0 || height >= HEIGHT_MAX) {
+    return 'text_style.error.height_invalid';
+  }
+  const width = parseNumber(draft.widthFactor);
+  if (width === null || width <= 0 || width > WIDTH_FACTOR_MAX) {
+    return 'text_style.error.width_factor_invalid';
+  }
+  const oblique = parseNumber(draft.obliqueAngle);
+  if (oblique === null || Math.abs(oblique) > OBLIQUE_ANGLE_MAX) {
+    return 'text_style.error.oblique_invalid';
+  }
+  const fontName = draft.fontName.trim();
+  const bigFont = draft.bigFont.trim();
+  if (bigFont.length > 0 && fontName.length === 0) return 'text_style.error.big_font_requires_font';
+  if (draft.useBigFont && bigFont.length === 0) return 'text_style.error.use_big_font_requires_name';
+  if (draft.matchOrientation && !draft.annotative) {
+    return 'text_style.error.match_orientation_requires_annotative';
+  }
+  return null;
+}
+
+function flagToken(value: boolean): string {
+  return value ? 'ON' : 'OFF';
+}
+
+function numberChanged(raw: string, stored: number): boolean {
+  const parsed = parseNumber(raw);
+  return parsed !== null && parsed !== stored;
+}
+
+function tokenChanged(raw: string, stored: string | null): boolean {
+  return raw.trim() !== (stored ?? '').trim();
+}
+
+/**
+ * The `<field> <value>` pairs one Apply must send, in host-safe order.
+ *
+ * Only changed values are included, so a re-stated row sends nothing. The order
+ * matters twice: `BIGFONT` must precede `USE_BIG_FONT` (the host refuses "on"
+ * without a token) and `ANNOTATIVE` must precede `MATCHORIENTATION`.
+ */
+export function textStyleAttributeAssignments(
+  style: CadTextStyleStatus | null | undefined,
+  draft: TextStyleDraft,
+): [string, string][] {
+  const stored = textStyleAttributes(style);
+  const pairs: [string, string][] = [];
+  if (tokenChanged(draft.fontName, stored.fontName)) {
+    pairs.push(['FONTNAME', draft.fontName.trim()]);
+  }
+  if (tokenChanged(draft.fontStyle, stored.fontStyle)) {
+    pairs.push(['FONTSTYLE', draft.fontStyle.trim()]);
+  }
+  if (tokenChanged(draft.bigFont, stored.bigFont)) {
+    pairs.push(['BIGFONT', draft.bigFont.trim()]);
+  }
+  if (draft.useBigFont !== stored.useBigFont) {
+    pairs.push(['USE_BIG_FONT', flagToken(draft.useBigFont)]);
+  }
+  if (draft.annotative !== stored.annotative) {
+    pairs.push(['ANNOTATIVE', flagToken(draft.annotative)]);
+  }
+  if (draft.matchOrientation !== stored.matchOrientation) {
+    pairs.push(['MATCHORIENTATION', flagToken(draft.matchOrientation)]);
+  }
+  if (numberChanged(draft.height, stored.height)) {
+    pairs.push(['HEIGHT', draft.height.trim()]);
+  }
+  if (numberChanged(draft.widthFactor, stored.widthFactor)) {
+    pairs.push(['WIDTHFACTOR', draft.widthFactor.trim()]);
+  }
+  if (numberChanged(draft.obliqueAngle, stored.obliqueAngle)) {
+    pairs.push(['OBLIQUE', draft.obliqueAngle.trim()]);
+  }
+  if (draft.upsideDown !== stored.upsideDown) {
+    pairs.push(['UPSIDEDOWN', flagToken(draft.upsideDown)]);
+  }
+  if (draft.backwards !== stored.backwards) {
+    pairs.push(['BACKWARDS', flagToken(draft.backwards)]);
+  }
+  if (draft.vertical !== stored.vertical) {
+    pairs.push(['VERTICAL', flagToken(draft.vertical)]);
+  }
+  return pairs;
+}
+
+export interface TextStyleApplyPlan {
+  /** The one `STYLE SET` line to submit, or `null` when nothing changed. */
+  readonly command: string | null;
+  /** The local validation key, or `null` when the draft can be sent. */
+  readonly errorKey: string | null;
+  readonly changed: boolean;
+}
+
+/**
+ * The whole Apply decision: the draft's field pairs plus the resource-key list,
+ * as **one** command so the host records one transaction / one undo step.
+ */
+export function textStyleApplyPlan(
+  style: CadTextStyleStatus | null | undefined,
+  draft: TextStyleDraft,
+  keys: readonly unknown[] | null | undefined,
+): TextStyleApplyPlan {
+  if (!style) return { command: null, errorKey: 'text_style.error.required', changed: false };
+  const errorKey = textStyleDraftErrorKey(draft);
+  if (errorKey !== null) return { command: null, errorKey, changed: false };
+  const pairs = textStyleAttributeAssignments(style, draft);
+  const keyPlan = textStyleModifyPlan(style, keys ?? style.resourceKeys);
+  if (keyPlan.errorKey !== null) {
+    return { command: null, errorKey: keyPlan.errorKey, changed: false };
+  }
+  const name = textStyleNameToken(style.name);
+  if (name === null) return { command: null, errorKey: 'text_style.error.invalid_name', changed: false };
+  const tokens = pairs.map(([field, value]) => `${field} ${quoteValue(value)}`);
+  if (keyPlan.changed) {
+    tokens.push(`KEYS ${keyPlan.keys.length === 0 ? '""' : keyPlan.keys.join(',')}`);
+  }
+  if (tokens.length === 0) return { command: null, errorKey: null, changed: false };
+  return { command: `STYLE SET ${name} ${tokens.join(' ')}`, errorKey: null, changed: true };
+}
+
+/** Quote one token for the host's quoted-token parser (`""` clears a value). */
+function quoteValue(value: string): string {
+  const text = String(value ?? '');
+  if (text.length === 0) return '""';
+  return /\s/.test(text) ? `"${text}"` : text;
+}
 
 /** The static sample text in the (unmodelled) preview box. */
 export const TEXT_STYLE_PREVIEW_SAMPLE = 'AaBb123';

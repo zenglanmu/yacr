@@ -130,6 +130,10 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     DASH_ARRAY_SELECTOR,
     ARRAYCLASSIC_SELECTOR,
     MEASUREGEOM_SELECTOR,
+    // `MEASURE <distance>`: the drawing command's typed interval. The current
+    // selection is the object, so the length is the whole argument and the
+    // command layer owns every semantic refusal.
+    MEASURE_SELECTOR,
     // `PYRAMID [INSCRIBED|CIRCUMSCRIBED] <sides> <cx> <cy> <radius> <height> [<top_radius>]`:
     // the one typed 3D-primitive line (its polygon base is the `POLYGON` ring).
     PYRAMID_SELECTOR,

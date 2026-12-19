@@ -23,6 +23,7 @@
 //! | `STYLE RENAME` | `Style.name` | retargets `DIMTXSTY`/`MLEADERSTYLE 342` names in the same revision |
 //! | `STYLE DELETE` | — | refused while any text/dimension/leader row references it |
 //! | `STYLE SET` | `Style.resource_keys` | fields `FONT`, `KEYS`, `ADDKEY`, `REMOVEKEY` |
+//! | `STYLE SET` | `StyleAttributes` | font tokens, `HEIGHT`, `WIDTHFACTOR`, `OBLIQUE`, the generation/annotative flags — grammar in [`text_attributes`] |
 //! | `DIMSTYLE NEW/RENAME/DELETE` | `DimStyle` | rename/delete refused while a dimension still names the row |
 //! | `DIMSTYLE MODIFY` | one stored `DimStyle` field per pair | grammar in [`fields`] |
 //! | `MLEADERSTYLE NEW/RENAME/DELETE` | `MLeaderStyle` | same reference rule |
@@ -44,12 +45,13 @@ use super::*;
 use crate::app_reports_ext::{diagnostic, report_outcome};
 use crate::app_utility::document_drawing;
 use crate::command_payload::{StyleTableKind, StyleTableOp};
-use cad_db::{DimStyle, MLeaderStyle, Style, StyleTableChanges};
+use cad_db::{DimStyle, MLeaderStyle, Style, StyleAttributes, StyleTableChanges};
 
 mod dim;
 mod fields;
 mod mleader;
 mod text;
+mod text_attributes;
 
 impl Application {
     /// Dispatch one typed `STYLE`/`-STYLE`/`MLEADERSTYLE` line.
@@ -290,9 +292,13 @@ impl Application {
 /// name reference into the other two style tables.
 fn modified_style_row(
     before: &Style,
+    before_attributes: &StyleAttributes,
     assignments: &[(String, String)],
-) -> CadResult<(Style, Option<(String, String)>)> {
+) -> CadResult<(Style, StyleAttributes, Option<(String, String)>)> {
     let mut after = before.clone();
+    // The extra fields are staged on a clone too, so a refused pair leaves the
+    // stored row untouched.
+    let mut attributes = before_attributes.clone();
     let mut renamed = None;
     for (field, value) in assignments {
         match field.to_ascii_lowercase().as_str() {
@@ -323,15 +329,13 @@ fn modified_style_row(
                 let key = value.trim();
                 after.resource_keys.retain(|existing| existing != key);
             }
-            other => {
-                return Err(CadError::InvalidInput(format!(
-                    "style.unknown_field: '{other}' is not a stored text-style field; the writable \
-                     set is NAME, FONT, KEYS, ADDKEY and REMOVEKEY"
-                )))
-            }
+            other => text_attributes::apply_field(&mut attributes, other, value)?,
         }
     }
-    Ok((after, renamed))
+    // Ranges are checked once, after every pair: two pairs of one command may
+    // depend on each other (`BIGFONT ""` before `FONTNAME ""`).
+    text_attributes::validate_staged(&attributes)?;
+    Ok((after, attributes, renamed))
 }
 
 // ---------------------------------------------------------------------------

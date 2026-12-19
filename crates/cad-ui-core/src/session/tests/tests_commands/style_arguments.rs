@@ -74,6 +74,22 @@ fn text_style_grammar_covers_every_write_form() {
             assignments: vec![("FONT".into(), "arial.ttf".into())]
         })
     );
+    // The Font / Size / Effects fields of the row are the same pair grammar: one
+    // line carries every changed field, which is what makes a dialog Apply one
+    // transaction and one undo step.
+    assert_eq!(
+        parse("SET A FONTNAME romans.shx BIGFONT big.shx ANNOTATIVE ON HEIGHT 2.5 OBLIQUE 12"),
+        Some(StyleTableOp::Modify {
+            name: "A".into(),
+            assignments: vec![
+                ("FONTNAME".into(), "romans.shx".into()),
+                ("BIGFONT".into(), "big.shx".into()),
+                ("ANNOTATIVE".into(), "ON".into()),
+                ("HEIGHT".into(), "2.5".into()),
+                ("OBLIQUE".into(), "12".into()),
+            ]
+        })
+    );
     assert_eq!(
         parse("SET A KEYS a.ttf b.ttf"),
         None,

@@ -22,6 +22,8 @@ test('the filter pane lists the official predefined filters first, then state an
   assert.ok(pane.includes('t(layerFilterLabelKey(key))'));
   assert.ok(pane.includes('data-filter={key}'));
   assert.ok(pane.includes('data-filter-pending={entry.id}'));
+  assert.ok(pane.includes('data-pending-key={entry.pendingKey}'),
+    'the pending predefined rows expose the sentence that explains them');
   assert.ok(pane.includes('aria-pressed={active}'));
   assert.ok(pane.includes('layers__filter-item--root'));
   assert.ok(pane.includes('layers__filter-item is-pending'));
@@ -146,6 +148,31 @@ test('the pane portals the shared ContextMenu for the filter list and writes rea
   assert.ok(pane.includes('useSyncExternalStore(store.subscribe, store.getState)'));
   assert.ok(pane.includes('filterLayersByState(store.getState().layers, filter)'));
   assert.ok(pane.includes('filterLayersByUserFilter(store.getState().layers, activeUserFilter)'));
+});
+
+test('the pane tells the menu which kind of filter is selected and isolates for real', async () => {
+  const pane = await readModule('components/LayersFilterPane.tsx');
+  const model = await readModule('layers/layer-filter-menu.ts');
+  const filterModel = await readModule('layers/layer-filter.ts');
+  // The selected row's kind: a user filter is stored data, a predefined entry is
+  // built in, everything else is this build's own state group.
+  assert.ok(filterModel.includes('export function isPredefinedFilterKey(key: LayerFilterKey): boolean'));
+  assert.ok(pane.includes('isPredefinedFilterKey(filter)'));
+  assert.ok(pane.includes("? 'user'"));
+  assert.ok(pane.includes(": (isPredefinedFilterKey(filter) ? 'predefined' : 'state')"));
+  assert.ok(pane.includes('filterKind,'));
+  // Isolate Group: the counts the menu gates on, and the real write path.
+  assert.ok(pane.includes('isolate: isolateCounts,'));
+  assert.ok(pane.includes('isolate: isolateOutsideFilter,'));
+  assert.ok(pane.includes('const isolateOutsideFilter = (flag: LayerFilterIsolateFlag) => {'));
+  assert.ok(pane.includes('!matched.has(row.name) && !row.current'));
+  assert.ok(pane.includes("flag === 'frozen' ? row.frozen !== true : row.off !== true"));
+  assert.ok(pane.includes('if (names.length > 0) void writeFilterFlag(names, flag, true);'));
+  // The isolate write is the same stored-flag write the Visibility cascade uses.
+  assert.equal(pane.includes('cad_isolate'), false, 'isolate is the stored off/frozen flag, not a new command');
+  assert.equal(model.includes('cad_isolate'), false);
+  assert.ok(model.includes('export const LAYER_FILTER_MENU_ISOLATE_ACTIONS'));
+  assert.equal(/[\u3400-\u9fff]/.test(await readModule('layers/layer-columns.ts')), false);
 });
 
 test('the pane lists session user filters, applies them and offers inline rename/delete', async () => {

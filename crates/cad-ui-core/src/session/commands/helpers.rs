@@ -350,7 +350,7 @@ pub fn canonical_command_name(text: &str) -> Option<&'static str> {
 /// This is the reverse of [`COMMAND_TABLE`] and exists for typed entry points
 /// that dispatch a `CommandId` directly without going through a text selector,
 /// so the command echo still records the same stable machine key the router
-/// would. Interaction-only selectors (`DIST`, `ZOOMIN`, …) carry no
+/// would. Interaction-only selectors (`MEASUREPOLYLINE`, `ZOOMIN`, …) carry no
 /// `CommandId` and are recorded by the selector path itself.
 pub fn command_name(id: CommandId) -> Option<&'static str> {
     COMMAND_TABLE

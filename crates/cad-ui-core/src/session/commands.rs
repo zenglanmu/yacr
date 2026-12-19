@@ -29,20 +29,24 @@ pub const COMMAND_TABLE: &[(&str, CommandId)] = &command_table::TABLE;
 
 /// Interaction-only selectors (no [`CommandId`]) dispatching a typed request.
 ///
-/// The four measurement selectors name the four real
-/// [`MeasurementToolKind`] algorithms, so a measurement button starts *its own*
-/// kind instead of collapsing onto `MEASURE`/Distance. `DIST` and `AREA` are the
-/// real AutoCAD names with exactly this meaning (`AREA` is the interactive point
-/// area; its `Object` sub-prompt is the separate `AREA OBJECT` selector); the
-/// `MEASUREPOLYLINE`/`MEASUREANGLE` project selectors exist because AutoCAD's
+/// The measurement selectors name real [`MeasurementToolKind`] algorithms, so a
+/// measurement button starts *its own* kind instead of collapsing onto one shared
+/// Distance tool. `AREA` is the real name with exactly this meaning (`AREA` is the
+/// interactive point area; its `Object` sub-prompt is the separate `AREA OBJECT`
+/// selector); the `MEASUREPOLYLINE`/`MEASUREANGLE` project selectors exist because
 /// `PLINE` now names the polyline draw command and `ANGLE` is not a command, so
-/// neither shadows a real one. `MEASURE` is the default Distance selector.
+/// neither shadows a real one.
+///
+/// `DIST` is deliberately **not** here: it is the drawing-table selector of
+/// [`CommandId::Measure`], so the distance tool has one name and one definition
+/// (the session still starts the Distance capture, through
+/// [`interaction_request_for`] instead of this table). `MEASURE` is likewise the
+/// drawing command ([`CommandId::MeasurePoints`]), not a measurement kind.
 ///
 /// These names live in this table (never a hand-written UI list):
 /// [`admissible_names`] folds them into the single vocabulary a frontend enables
 /// from, so a new measurement selector is admitted without a second list.
 pub const MEASUREMENT_SELECTORS: &[(&str, MeasurementToolKind)] = &[
-    ("DIST", MeasurementToolKind::Distance),
     ("MEASUREPOLYLINE", MeasurementToolKind::PolylineLength),
     ("MEASUREANGLE", MeasurementToolKind::Angle),
     // SketchUp's Protractor: the same angle algorithm, captured vertex-first.
@@ -129,6 +133,7 @@ mod edge_color_grammar;
 mod flip_grammar;
 mod guide_grammar;
 mod material_grammar;
+mod measure_grammar;
 mod protractor_grammar;
 mod section_grammar;
 mod soften_grammar;
@@ -142,6 +147,7 @@ pub use edge_color_grammar::*;
 pub use flip_grammar::*;
 pub use guide_grammar::*;
 pub use material_grammar::*;
+pub use measure_grammar::*;
 pub use protractor_grammar::*;
 pub use section_grammar::*;
 pub use soften_grammar::*;

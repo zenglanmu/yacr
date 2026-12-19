@@ -479,9 +479,35 @@ function isDimStyleStatus(value: unknown): boolean {
 function isTextStyleStatus(value: unknown): boolean {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const style = value as Record<string, unknown>;
-  return typeof style.name === 'string' && style.name.trim().length > 0
-    && Array.isArray(style.resourceKeys)
-    && style.resourceKeys.every(key => typeof key === 'string' && key.trim().length > 0);
+  if (!(typeof style.name === 'string' && style.name.trim().length > 0)) return false;
+  if (!(Array.isArray(style.resourceKeys)
+    && style.resourceKeys.every(key => typeof key === 'string' && key.trim().length > 0))) {
+    return false;
+  }
+  // The extra text-style fields: absent on a host built before they existed, but
+  // strictly validated when present so a malformed row is refused instead of
+  // reaching the dialog as a defaulted value.
+  const finite = (raw: unknown): boolean => typeof raw === 'number' && Number.isFinite(raw);
+  const flag = (raw: unknown): boolean => raw === undefined || typeof raw === 'boolean';
+  const token = (raw: unknown): boolean => raw === undefined || raw === null
+    || (typeof raw === 'string' && raw.trim().length > 0 && !/[\u0000-\u001f\u007f]/.test(raw));
+  if (!(token(style.fontName) && token(style.fontStyle) && token(style.bigFont))) return false;
+  // The host derives these two states, so a row that disagrees with itself is a
+  // reporting bug rather than a value the dialog should show.
+  const hasFont = typeof style.fontName === 'string';
+  if (style.bigFont !== undefined && style.bigFont !== null && !hasFont) return false;
+  if (style.useBigFont === true && (style.bigFont === undefined || style.bigFont === null)) {
+    return false;
+  }
+  if (style.matchOrientation === true && style.annotative !== true) return false;
+  return (style.useBigFont === undefined || typeof style.useBigFont === 'boolean')
+    && (style.height === undefined || (finite(style.height) && (style.height as number) >= 0))
+    && (style.widthFactor === undefined
+      || (finite(style.widthFactor) && (style.widthFactor as number) > 0))
+    && (style.obliqueAngle === undefined
+      || (finite(style.obliqueAngle) && Math.abs(style.obliqueAngle as number) <= 85))
+    && flag(style.backwards) && flag(style.upsideDown) && flag(style.vertical)
+    && flag(style.annotative) && flag(style.matchOrientation);
 }
 
 /** Whether `value` is one well-formed `mleaderStyles[]` row. */

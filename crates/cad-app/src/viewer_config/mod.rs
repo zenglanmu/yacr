@@ -32,6 +32,8 @@ mod tests;
 #[cfg(test)]
 mod tests_display;
 #[cfg(test)]
+mod tests_grip;
+#[cfg(test)]
 mod tests_interaction;
 #[cfg(test)]
 mod tests_units;

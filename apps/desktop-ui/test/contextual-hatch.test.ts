@@ -1,7 +1,14 @@
 // Contextual Hatch Editor ribbon tab contract.
+//
+// The tab used to carry three panels; the reference help page groups the editor
+// into six (`Boundaries`, `Pattern`, `Properties`, `Origin`, `Options`,
+// `Close`), which is what this suite pins. Every live row must be a command the
+// router already admits (payload-free, or a keyword-carrying `HATCHEDIT` form)
+// and every reference row this build cannot run must stay a labelled disabled
+// row with its own sentence — never a fake button.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readCatalog, readModule } from './helpers.ts';
+import { HOST_NAMES, readCatalog, readModule } from './helpers.ts';
 import {
   CONTEXTUAL_HATCH_TAB,
   CONTEXTUAL_HATCH_TAB_ID,
@@ -10,9 +17,21 @@ import {
   hatchSelectionType,
 } from '../src/ribbon/contextual-hatch.ts';
 import { RIBBON_TABS } from '../src/ribbon/tabs.ts';
+import { COMMAND_CATALOG } from '../src/commands/catalog.ts';
+import { ARGUMENT_COMMANDS, DOCUMENT_SCOPED_COMMANDS, SELECTION_REQUIREMENTS } from '../src/commands/gating.ts';
 
 const zh = await readCatalog('zh-CN');
 const en = await readCatalog('en');
+
+/** The reference panel order of the editor tab. */
+const PANEL_ORDER = [
+  'contextual_hatch_boundary',
+  'contextual_hatch_pattern',
+  'contextual_hatch_properties',
+  'contextual_hatch_origin',
+  'contextual_hatch_options',
+  'contextual_hatch_close',
+];
 
 function selection(type, overrides = {}) {
   return {
@@ -24,6 +43,18 @@ function selection(type, overrides = {}) {
     text_multiline: false,
     ...overrides,
   };
+}
+
+function allItems() {
+  return CONTEXTUAL_HATCH_TAB.panels.flatMap(panel => panel.items);
+}
+
+function liveItems() {
+  return allItems().filter(item => item.pendingKey === undefined);
+}
+
+function pendingItems() {
+  return allItems().filter(item => item.pendingKey !== undefined);
 }
 
 test('only a single-unmixed AcDbHatch selection opens the Hatch Editor tab', () => {
@@ -46,31 +77,104 @@ test('only a single-unmixed AcDbHatch selection opens the Hatch Editor tab', () 
   }
 });
 
-test('the Hatch Editor tab is a real frozen tail tab with only real actions', () => {
+test('the Hatch Editor tab keeps the six reference panels in order', () => {
   assert.equal(CONTEXTUAL_HATCH_TAB.id, CONTEXTUAL_HATCH_TAB_ID);
   assert.equal(CONTEXTUAL_HATCH_TAB.contextual, true);
   assert.equal(CONTEXTUAL_HATCH_TAB.labelKey, 'ribbon.contextual.hatch');
   assert.equal(RIBBON_TABS.some(tab => tab.id === CONTEXTUAL_HATCH_TAB_ID), false);
-  const ids = CONTEXTUAL_HATCH_TAB.panels.flatMap(panel => panel.items.map(item => item.id));
-  assert.equal(new Set(ids).size, ids.length, 'item ids are unique');
-  for (const id of ['HATCHEDIT', 'HATCHTOBACK', 'HATCHGENERATEBOUNDARY', 'HATCHSETBOUNDARY', 'PROPERTIES']) {
-    assert.ok(ids.includes(id), `missing hatch contextual item ${id}`);
-  }
-  const hatchEdit = CONTEXTUAL_HATCH_TAB.panels[0].items[0];
-  assert.equal(hatchEdit.command, 'HATCHEDIT');
-  assert.equal(hatchEdit.large, true);
-  assert.deepEqual(hatchEdit.variants?.map(item => item.command), ['HATCHEDIT SOLID', 'HATCHEDIT GRADIENT']);
+  assert.deepEqual(CONTEXTUAL_HATCH_TAB.panels.map(panel => panel.id), PANEL_ORDER);
+  assert.deepEqual(CONTEXTUAL_HATCH_TAB.panels.map(panel => panel.titleKey), [
+    'ribbon.panel.hatch_boundaries',
+    'ribbon.panel.hatch_pattern',
+    'properties.panel',
+    'ribbon.panel.hatch_origin',
+    'ribbon.panel.hatch_options',
+    'ribbon.panel.hatch_close',
+  ]);
   for (const panel of CONTEXTUAL_HATCH_TAB.panels) {
-    for (const item of panel.items) {
-      assert.ok(item.command || item.action, `${item.id} must carry a real dispatch token`);
-      assert.equal(Boolean(item.pendingKey), false, `${item.id} is not a placeholder`);
+    assert.ok(panel.items.length > 0, `${panel.id} keeps at least one row`);
+  }
+});
+
+test('every editor row is either live with one token or a labelled pending row', () => {
+  const ids = allItems().map(item => item.id);
+  assert.equal(new Set(ids).size, ids.length, 'item ids are unique');
+  for (const item of allItems()) {
+    const tokens = [item.command, item.standardView, item.viewPreset, item.action]
+      .filter(token => token !== undefined);
+    assert.ok(tokens.length <= 1, `${item.id} carries at most one dispatch token`);
+    if (item.pendingKey === undefined) {
+      assert.equal(tokens.length, 1, `${item.id} is live and needs a dispatch token`);
+    } else {
+      assert.equal(tokens.length, 0, `${item.id} is pending and must carry no token`);
+    }
+    for (const variant of item.variants ?? []) {
+      assert.equal(typeof variant.command, 'string', `${variant.id} dispatches a command`);
     }
   }
-  const keys = new Set(['ribbon.contextual.hatch', 'ribbon.panel.hatch_pattern', 'ribbon.panel.hatch_boundary']);
+  // The live rows the reference editor really has in this build.
+  const live = liveItems();
+  const liveIds = new Set(live.map(item => item.id));
+  for (const id of [
+    'HATCHGENERATEBOUNDARY',
+    'HATCHSETBOUNDARY',
+    'HATCHEDITADDBOUNDARIES',
+    'HATCHEDITREMOVEBOUNDARIES',
+    'HATCHEDIT',
+    'PROPERTIES',
+    'HATCHSETORIGIN',
+    'HATCHEDITSTYLE',
+    'HATCHEDITDRAWORDER',
+    'HATCHTOBACK',
+    'HATCHEDITSEPARATE',
+  ]) {
+    assert.ok(liveIds.has(id), `missing live editor row ${id}`);
+  }
+  // Reference rows with no payload-free dispatch token stay pending.
+  const pending = pendingItems();
+  assert.ok(pending.length >= 12, 'the unmodelled reference rows are kept as pending rows');
+  for (const id of ['HATCHEDITPATTERNNAME', 'HATCHEDITCOLOR', 'HATCHEDITANGLE', 'HATCHEDITSCALE',
+    'HATCHEDITORIGIN', 'HATCHEDITASSOCIATIVE', 'HATCHEDITANNOTATIVE', 'HATCHEDITCLOSE']) {
+    assert.ok(pending.some(item => item.id === id), `missing pending editor row ${id}`);
+  }
+});
+
+test('every live editor command is admitted by the router and its local grammar', () => {
+  const hostNames = new Set(HOST_NAMES);
+  const catalog = new Set(COMMAND_CATALOG.map(command => command.id));
+  const lines = [];
+  for (const item of liveItems()) {
+    if (typeof item.command === 'string') lines.push(item.command);
+    for (const variant of item.variants ?? []) lines.push(variant.command);
+  }
+  assert.ok(lines.length >= 14, 'the editor keeps its live command rows');
+  for (const line of lines) {
+    const [base, ...rest] = line.split(/\s+/);
+    assert.ok(hostNames.has(base), `${line}: ${base} must be in the host vocabulary`);
+    assert.ok(catalog.has(base), `${line}: ${base} must be a catalogued command`);
+    if (rest.length === 0) continue;
+    assert.equal(ARGUMENT_COMMANDS[base]?.parse(rest.join(' ')), true,
+      `${line} must pass the local argument grammar`);
+  }
+  // The gates the editor rows really carry: a drawing, plus the pre-selection
+  // each edit works on (the host refuses any other count).
+  for (const base of ['HATCHTOBACK', 'HATCHSETBOUNDARY', 'HATCHSETORIGIN']) {
+    assert.ok(DOCUMENT_SCOPED_COMMANDS.includes(base), `${base} needs an open drawing`);
+  }
+  assert.equal(SELECTION_REQUIREMENTS['HATCHEDIT']?.count, 1);
+  assert.equal(SELECTION_REQUIREMENTS['HATCHGENERATEBOUNDARY']?.count, 1);
+  assert.equal(SELECTION_REQUIREMENTS['HATCHSETORIGIN']?.count, 1);
+  assert.equal(SELECTION_REQUIREMENTS['HATCHSETBOUNDARY']?.count, 2);
+});
+
+test('every editor catalog key exists in both languages and names nothing it cannot run', () => {
+  const keys = new Set(['ribbon.contextual.hatch']);
   for (const panel of CONTEXTUAL_HATCH_TAB.panels) {
     keys.add(panel.titleKey);
     for (const item of panel.items) {
       keys.add(item.labelKey);
+      if (item.hintKey) keys.add(item.hintKey);
+      if (item.pendingKey) keys.add(item.pendingKey);
       for (const variant of item.variants ?? []) keys.add(variant.labelKey);
     }
   }
@@ -78,21 +182,26 @@ test('the Hatch Editor tab is a real frozen tail tab with only real actions', ()
     assert.equal(typeof zh[key], 'string', `zh-CN ${key}`);
     assert.equal(typeof en[key], 'string', `en ${key}`);
     assert.ok(zh[key].trim().length > 0 && en[key].trim().length > 0, key);
+    for (const text of [zh[key], en[key]]) {
+      assert.equal(/AutoCAD|2024/.test(text), false, `${key} must not name the reference product`);
+    }
   }
 });
 
-test('Ribbon chooses text or hatch contextual tab through one tail slot', async () => {
+test('the editor model stays pure data with no React or IPC import', async () => {
+  const source = await readModule('ribbon/contextual-hatch.ts');
+  assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(source), false, 'no hardcoded CJK');
+  assert.equal(source.includes('invoke('), false);
+  assert.equal(source.includes("from 'react'"), false);
+  assert.ok(source.includes("from './variants.ts'"));
+});
+
+test('Ribbon still selects the hatch tab through the one contextual tail slot', async () => {
   const ribbon = await readModule('components/Ribbon.tsx');
   assert.ok(ribbon.includes("from '../ribbon/contextual-hatch.ts'"));
-  assert.ok(ribbon.includes('const textContextual = contextualTextTab(shell.status?.selection);'));
-  assert.ok(ribbon.includes('const hatchContextual = textContextual === null ? contextualHatchTab(shell.status?.selection) : null;'));
-  assert.ok(ribbon.includes('const contextualTab = textContextual'));
-  assert.ok(ribbon.includes('?? dimensionContextual'));
-  assert.ok(ribbon.includes('?? tableContextual'));
-  assert.ok(ribbon.includes('?? solidContextual'));
+  assert.ok(ribbon.includes("from '../ribbon/contextual-hatch-create.ts'"));
+  assert.ok(ribbon.includes('const hatchCreationContextual = contextualHatchCreationTab(shell.status?.tool);'));
+  assert.ok(ribbon.includes('const hatchContextual = hatchCreationContextual === null'));
   assert.ok(ribbon.includes('?? mleaderContextual;'));
   assert.ok(ribbon.includes('contextualTab ? [...RIBBON_TABS, contextualTab] : RIBBON_TABS'));
-  assert.ok(ribbon.includes('wasContextual.current = contextualId;'));
-  assert.ok(ribbon.includes("previous === wasContextual.current || !previous ? 'home' : previous"));
-  assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(await readModule('ribbon/contextual-hatch.ts')), false);
 });

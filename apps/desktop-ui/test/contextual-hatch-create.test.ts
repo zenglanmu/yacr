@@ -1,0 +1,213 @@
+// Hatch Creation contextual tab contract.
+//
+// While a HATCH capture runs the reference application swaps the ribbon band for
+// a Hatch Creation tab. This build models that tab as pure data: seven panels in
+// reference order, real command rows that travel through the one shared funnel,
+// disabled reference rows with their own refusal sentence, and the tab's property
+// rows named as the existing `hatch*` tool parameters instead of fake buttons.
+// This suite pins all four facts, plus the fact that every parameter the model
+// names is one the host really projects for the hatch tools.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { HOST_NAMES, readCatalog, readModule } from './helpers.ts';
+import {
+  HATCH_CREATION_CONTROLS,
+  HATCH_CREATION_PANELS,
+  HATCH_CREATION_TAB,
+  HATCH_CREATION_TAB_ID,
+  HATCH_CREATION_TOOL_KEYS,
+  contextualHatchCreationTab,
+  hatchCreationActive,
+} from '../src/ribbon/contextual-hatch-create.ts';
+import { RIBBON_TABS } from '../src/ribbon/tabs.ts';
+import { COMMAND_CATALOG } from '../src/commands/catalog.ts';
+import { ARGUMENT_COMMANDS, DOCUMENT_SCOPED_COMMANDS, SELECTION_REQUIREMENTS } from '../src/commands/gating.ts';
+import { TOOL_PARAMETERS } from '../src/tools/tool-parameter-owners.ts';
+import { TOOL_PARAMETER_SPECS } from '../src/tools/tool-parameter-specs.ts';
+import { HATCH_OPTION_TOOL_KEYS } from '../src/tools/tool-options.ts';
+
+const zh = await readCatalog('zh-CN');
+const en = await readCatalog('en');
+
+/** The reference panel order (the boundary set split out as its own panel). */
+const PANEL_ORDER = [
+  'contextual_hatch_create_boundaries',
+  'contextual_hatch_create_boundary_set',
+  'contextual_hatch_create_pattern',
+  'contextual_hatch_create_properties',
+  'contextual_hatch_create_origin',
+  'contextual_hatch_create_options',
+  'contextual_hatch_create_close',
+];
+
+function allItems() {
+  return HATCH_CREATION_PANELS.flatMap(panel => panel.items);
+}
+
+test('the Hatch Creation tab keeps the seven reference panels in order', () => {
+  assert.equal(HATCH_CREATION_TAB.id, HATCH_CREATION_TAB_ID);
+  assert.equal(HATCH_CREATION_TAB.contextual, true);
+  assert.equal(HATCH_CREATION_TAB.labelKey, 'ribbon.contextual.hatch_create');
+  assert.equal(RIBBON_TABS.some(tab => tab.id === HATCH_CREATION_TAB_ID), false);
+  assert.deepEqual(HATCH_CREATION_PANELS.map(panel => panel.id), PANEL_ORDER);
+  assert.deepEqual(HATCH_CREATION_PANELS.map(panel => panel.titleKey), [
+    'ribbon.panel.hatch_boundaries',
+    'ribbon.panel.hatch_boundary_set',
+    'ribbon.panel.hatch_pattern',
+    'properties.panel',
+    'ribbon.panel.hatch_origin',
+    'ribbon.panel.hatch_options',
+    'ribbon.panel.hatch_close',
+  ]);
+  // The tab is the same frozen model the panels are read from.
+  assert.equal(HATCH_CREATION_TAB.panels, HATCH_CREATION_PANELS);
+  for (const panel of HATCH_CREATION_PANELS) {
+    assert.ok(panel.items.length > 0, `${panel.id} keeps at least one row`);
+    assert.equal(Boolean(panel.pending), false, `${panel.id} is not a whole-panel placeholder`);
+  }
+});
+
+test('every creation row is either live with one token or a labelled pending row', () => {
+  const items = allItems();
+  const ids = items.map(item => item.id);
+  assert.equal(new Set(ids).size, ids.length, 'item ids are unique');
+  for (const item of items) {
+    const tokens = [item.command, item.standardView, item.viewPreset, item.action]
+      .filter(token => token !== undefined);
+    assert.ok(tokens.length <= 1, `${item.id} carries at most one dispatch token`);
+    if (item.pendingKey === undefined) {
+      assert.equal(tokens.length, 1, `${item.id} is live and needs a dispatch token`);
+    } else {
+      assert.equal(tokens.length, 0, `${item.id} is pending and must carry no token`);
+    }
+  }
+  // The four live rows of this build's creation tab.
+  assert.deepEqual(
+    items.filter(item => item.command !== undefined).map(item => item.command).sort(),
+    ['CANCEL', 'HATCHGENERATEBOUNDARY', 'HATCHPOINT', 'HATCHTOBACK'],
+  );
+  // Every unmodelled reference row is present, disabled and explained.
+  const pending = new Set(items.filter(item => item.pendingKey !== undefined).map(item => item.id));
+  for (const id of [
+    'HATCHSELECTOBJECTS', 'HATCHREMOVEBOUNDARIES', 'HATCHDISPLAYBOUNDARY', 'HATCHRETAINBOUNDARIES',
+    'HATCHBOUNDARYSETVIEWPORT', 'HATCHBOUNDARYSETNEW', 'HATCHPATTERNPALETTE', 'HATCHCUSTOMPATTERN',
+    'HATCHCREATIONHATCHCOLOR', 'HATCHCREATIONBACKGROUND', 'HATCHCREATIONTRANSPARENCY',
+    'HATCHCREATIONLAYER', 'HATCHCREATIONPAPERSPACE', 'HATCHCREATIONISOPENWIDTH',
+    'HATCHCREATIONSETORIGIN', 'HATCHCREATIONORIGINCORNER', 'HATCHCREATIONUSECURRENTORIGIN',
+    'HATCHCREATIONSTOREORIGIN', 'HATCHCREATIONASSOCIATIVE', 'HATCHCREATIONANNOTATIVE',
+    'HATCHCREATIONSEPARATE', 'HATCHCREATIONGAP', 'HATCHCREATIONMATCHPROP',
+  ]) {
+    assert.ok(pending.has(id), `missing pending creation row ${id}`);
+  }
+});
+
+test('every live creation command is a name the router advertises', () => {
+  const hostNames = new Set(HOST_NAMES);
+  const catalog = new Set(COMMAND_CATALOG.map(command => command.id));
+  for (const item of allItems()) {
+    if (typeof item.command !== 'string') continue;
+    assert.ok(hostNames.has(item.command), `${item.command} must be in the host vocabulary`);
+    if (item.command === 'CANCEL') {
+      // CANCEL is the router's "cancel the started tool" selector: it is in the
+      // vocabulary but deliberately absent from the display catalog, so it is
+      // asserted against the vocabulary only.
+      assert.equal(catalog.has('CANCEL'), false);
+      continue;
+    }
+    assert.ok(catalog.has(item.command), `${item.command} must be a catalogued command`);
+  }
+  // The document gate: HATCHTOBACK sweeps every hatch, so it needs a drawing.
+  assert.ok(DOCUMENT_SCOPED_COMMANDS.includes('HATCHTOBACK'));
+  for (const base of ['HATCHPOINT', 'HATCHGENERATEBOUNDARY', 'HATCHTOBACK', 'CANCEL']) {
+    assert.equal(ARGUMENT_COMMANDS[base], undefined, `${base} takes no typed argument`);
+  }
+  // Recreating a boundary works on the current hatch selection, not on a new fill.
+  assert.equal(SELECTION_REQUIREMENTS['HATCHGENERATEBOUNDARY']?.count, 1);
+});
+
+test('the tab opens only for the host hatch tool keys it names', () => {
+  assert.deepEqual([...HATCH_CREATION_TOOL_KEYS], ['draw.hatch', 'draw.hatchpoint']);
+  // One tool-key list for the tab and the tool-options strip it projects.
+  assert.deepEqual([...HATCH_CREATION_TOOL_KEYS], [...HATCH_OPTION_TOOL_KEYS]);
+  assert.equal(hatchCreationActive({ key: 'draw.hatch' }), true);
+  assert.equal(hatchCreationActive({ key: 'draw.hatchpoint' }), true);
+  assert.equal(hatchCreationActive({ key: 'draw.line' }), false);
+  assert.equal(hatchCreationActive({ key: '' }), false);
+  assert.equal(hatchCreationActive(null), false);
+  assert.equal(hatchCreationActive(undefined), false);
+  assert.equal(contextualHatchCreationTab({ key: 'draw.hatch' }), HATCH_CREATION_TAB);
+  assert.equal(contextualHatchCreationTab({ key: 'draw.line' }), null);
+  assert.equal(contextualHatchCreationTab(null), null);
+});
+
+test('the property rows name real hatch tool parameters, never invented ones', () => {
+  const controlIds = HATCH_CREATION_CONTROLS.map(entry => entry.id);
+  assert.equal(new Set(controlIds).size, controlIds.length, 'control ids are unique');
+  const owned = TOOL_PARAMETERS['draw.hatch'].keys;
+  const named = HATCH_CREATION_CONTROLS.map(entry => entry.parameter);
+  assert.equal(new Set(named).size, named.length, 'each parameter appears once');
+  assert.deepEqual([...named].sort(), [...owned].sort(),
+    'the tab names exactly the parameters the hatch tool owns');
+  for (const entry of HATCH_CREATION_CONTROLS) {
+    const spec = TOOL_PARAMETER_SPECS[entry.parameter];
+    assert.ok(spec, `${entry.parameter} has a control spec`);
+    assert.equal(spec.kind, entry.write, `${entry.parameter} writes a ${spec.kind}`);
+    assert.equal(typeof zh[entry.labelKey], 'string', `zh-CN ${entry.labelKey}`);
+    assert.equal(typeof en[entry.labelKey], 'string', `en ${entry.labelKey}`);
+    assert.equal(typeof zh[entry.hintKey], 'string', `zh-CN ${entry.hintKey}`);
+    assert.equal(typeof en[entry.hintKey], 'string', `en ${entry.hintKey}`);
+    const codes = Object.keys(entry.choiceLabelKeys ?? {}).map(Number);
+    if (spec.choices) {
+      assert.deepEqual([...codes].sort(), [...spec.choices].sort(),
+        `${entry.parameter} names exactly the codes the host accepts`);
+    } else {
+      assert.deepEqual(codes, [], `${entry.parameter} has no closed set`);
+    }
+    for (const code of codes) {
+      const key = entry.choiceLabelKeys[code];
+      assert.equal(typeof zh[key], 'string', `zh-CN ${key}`);
+      assert.equal(typeof en[key], 'string', `en ${key}`);
+    }
+    // A property row is not a command: it carries no dispatch token of its own.
+    assert.equal(Object.keys(entry).includes('command'), false);
+  }
+});
+
+test('every creation catalog key exists in both languages and names no reference product', () => {
+  const keys = new Set(['ribbon.contextual.hatch_create']);
+  for (const panel of HATCH_CREATION_PANELS) {
+    keys.add(panel.titleKey);
+    for (const item of panel.items) {
+      keys.add(item.labelKey);
+      if (item.hintKey) keys.add(item.hintKey);
+      if (item.pendingKey) keys.add(item.pendingKey);
+      for (const variant of item.variants ?? []) keys.add(variant.labelKey);
+    }
+    for (const entry of panel.controls) {
+      keys.add(entry.labelKey);
+      keys.add(entry.hintKey);
+      for (const key of Object.values(entry.choiceLabelKeys ?? {})) keys.add(key);
+    }
+  }
+  for (const key of keys) {
+    assert.equal(typeof zh[key], 'string', `zh-CN ${key}`);
+    assert.equal(typeof en[key], 'string', `en ${key}`);
+    assert.ok(zh[key].trim().length > 0 && en[key].trim().length > 0, key);
+    for (const text of [zh[key], en[key]]) {
+      assert.equal(/AutoCAD|2024/.test(text), false, `${key} must not name the reference product`);
+    }
+  }
+});
+
+test('the creation model is pure data with no React, IPC or dispatch of its own', async () => {
+  const source = await readModule('ribbon/contextual-hatch-create.ts');
+  assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(source), false, 'no hardcoded CJK');
+  assert.equal(source.includes('invoke('), false);
+  assert.equal(source.includes("from 'react'"), false);
+  assert.equal(source.includes('stepToolParameter('), false,
+    'the model names the parameter, never a second write path');
+  assert.ok(source.includes("from './ribbon-model.ts'"));
+  // The parameter write channel is still the one tool-parameter IPC.
+  const channel = await readModule('tools/tool-parameters.ts');
+  assert.ok(channel.includes("'cad_set_tool_parameter'"));
+});

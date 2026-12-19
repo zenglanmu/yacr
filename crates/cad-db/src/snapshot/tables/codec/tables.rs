@@ -14,6 +14,7 @@ use super::*;
         pub(crate) layouts: BTreeMap<LayoutId, Layout>,
         pub(crate) plot_settings: BTreeMap<LayoutId, PlotSettingsRecord>,
         pub(crate) styles: BTreeMap<StyleId, Style>,
+        pub(crate) style_attributes: BTreeMap<StyleId, StyleAttributes>,
         pub(crate) dim_styles: BTreeMap<DimStyleId, DimStyle>,
         pub(crate) mleader_styles: BTreeMap<MLeaderStyleId, MLeaderStyle>,
         pub(crate) linetypes: BTreeMap<LinetypeId, LineType>,
@@ -29,7 +30,7 @@ use super::*;
         tables.set(TableKind::Blocks, encode_blocks(db)?);
         tables.set(TableKind::Layouts, encode_layouts(db));
         tables.set(TableKind::PlotSettings, encode_plot_settings(db));
-        tables.set(TableKind::Styles, encode_styles(db));
+        tables.set(TableKind::Styles, encode_styles(db)?);
         tables.set(TableKind::DimStyles, encode_dim_styles(db));
         tables.set(TableKind::MLeaderStyles, encode_mleader_styles(db));
         tables.set(TableKind::Linetypes, encode_linetypes(db));
@@ -216,9 +217,142 @@ use super::*;
             "reason" => r.reason.as_deref().map_or(Value::Null, Value::from),
         }).collect()
     }
-    flat_table!(encode_styles, decode_style, styles, Style, "style", {
-        id: pid / id, name: text / string, resource_keys: strings / strings,
-    });
+    /// Encode the `DB.STYLE` table, folding each row's extra fields into it.
+    ///
+    /// The three historical keys (`id`, `name`, `resource_keys`) are always
+    /// written. Every attribute key is written **only** when it differs from
+    /// [`StyleAttributes::default`], so a row that stores no extra fields keeps
+    /// exactly the archive shape an older build wrote it with, and an archive
+    /// written before the fields existed decodes back to the defaults instead of
+    /// failing.
+    pub(crate) fn encode_styles(db: &DrawingDatabase) -> Result<Vec<Value>, SnapshotError> {
+        // The row and its attributes are one row on disk, so an attribute row
+        // without a style row has nowhere to go; no writer here can produce it.
+        if let Some(id) = db.style_attributes.keys().find(|id| !db.styles.contains_key(id)) {
+            return Err(SnapshotError::invalid(format!(
+                "{}: text-style attributes for unknown style {}",
+                table_entry(TableKind::Styles), id.0)));
+        }
+        let base = StyleAttributes::default();
+        Ok(db.styles.values().map(|style| {
+            // A missing attribute row resolves to the documented default
+            // everywhere, so that is the state the row carries.
+            let attrs = db.style_attributes.get(&style.id).cloned().unwrap_or_default();
+            let mut map = Map::new();
+            map.insert("id".to_string(), pid(&style.id));
+            map.insert("name".to_string(), text(&style.name));
+            map.insert("resource_keys".to_string(), strings(&style.resource_keys));
+            if attrs.font_name != base.font_name {
+                map.insert("font_name".to_string(),
+                           attrs.font_name.as_deref().map_or(Value::Null, Value::from));
+            }
+            if attrs.font_style != base.font_style {
+                map.insert("font_style".to_string(),
+                           attrs.font_style.as_deref().map_or(Value::Null, Value::from));
+            }
+            if attrs.big_font != base.big_font {
+                map.insert("big_font".to_string(),
+                           attrs.big_font.as_deref().map_or(Value::Null, Value::from));
+            }
+            if attrs.height != base.height {
+                map.insert("height".to_string(), num(&attrs.height));
+            }
+            if attrs.width_factor != base.width_factor {
+                map.insert("width_factor".to_string(), num(&attrs.width_factor));
+            }
+            if attrs.oblique_angle != base.oblique_angle {
+                map.insert("oblique_angle".to_string(), num(&attrs.oblique_angle));
+            }
+            if attrs.backwards != base.backwards {
+                map.insert("backwards".to_string(), Value::Bool(attrs.backwards));
+            }
+            if attrs.upside_down != base.upside_down {
+                map.insert("upside_down".to_string(), Value::Bool(attrs.upside_down));
+            }
+            if attrs.vertical != base.vertical {
+                map.insert("vertical".to_string(), Value::Bool(attrs.vertical));
+            }
+            if attrs.annotative != base.annotative {
+                map.insert("annotative".to_string(), Value::Bool(attrs.annotative));
+            }
+            if attrs.match_orientation != base.match_orientation {
+                map.insert("match_orientation".to_string(), Value::Bool(attrs.match_orientation));
+            }
+            Value::Object(map)
+        }).collect())
+    }
+    /// The two maps one `DB.STYLE` row feeds (the row and its extra fields).
+    pub(crate) type StyleTables = (BTreeMap<StyleId, Style>, BTreeMap<StyleId, StyleAttributes>);
+    /// Decode the `DB.STYLE` table into its row map and its attribute map.
+    ///
+    /// Every attribute key is optional, so a row written by an older build
+    /// decodes to [`StyleAttributes::default`]. Only rows with a non-default set
+    /// get an entry, keeping "absent" and "the defaults" the same state.
+    pub(crate) fn decode_styles(tables: &TableSnapshot) -> Result<StyleTables, SnapshotError> {
+        let mut styles = BTreeMap::new();
+        let mut attributes = BTreeMap::new();
+        for row in rows(tables, TableKind::Styles) {
+            let (style, attrs) = decode_style_row(row)
+                .map_err(|detail| row_error(TableKind::Styles, row, detail))?;
+            let id = style.id;
+            if styles.insert(id, style).is_some() {
+                return Err(row_error(TableKind::Styles, row, "duplicate style row id"));
+            }
+            if attrs != StyleAttributes::default() {
+                attributes.insert(id, attrs);
+            }
+        }
+        Ok((styles, attributes))
+    }
+    /// Decode one `DB.STYLE` row: the historical three fields plus every
+    /// attribute key that is present.
+    pub(crate) fn decode_style_row(row: &Value) -> Result<(Style, StyleAttributes), String> {
+        let mut r = Reader::new(row, "style")?;
+        let id: StyleId = r.id("id")?;
+        let name = r.string("name")?;
+        let resource_keys = r.strings("resource_keys")?;
+        let mut attrs = StyleAttributes::default();
+        if let Some(font) = r.opt_text("font_name")? {
+            attrs.font_name = Some(font);
+        }
+        if let Some(style) = r.opt_text("font_style")? {
+            attrs.font_style = Some(style);
+        }
+        if let Some(big) = r.opt_text("big_font")? {
+            attrs.big_font = Some(big);
+        }
+        if let Some(height) = r.opt_num("height")? {
+            attrs.height = height;
+        }
+        if let Some(factor) = r.opt_num("width_factor")? {
+            attrs.width_factor = factor;
+        }
+        if let Some(angle) = r.opt_num("oblique_angle")? {
+            attrs.oblique_angle = angle;
+        }
+        if let Some(flag) = r.opt_flag("backwards")? {
+            attrs.backwards = flag;
+        }
+        if let Some(flag) = r.opt_flag("upside_down")? {
+            attrs.upside_down = flag;
+        }
+        if let Some(flag) = r.opt_flag("vertical")? {
+            attrs.vertical = flag;
+        }
+        if let Some(flag) = r.opt_flag("annotative")? {
+            attrs.annotative = flag;
+        }
+        if let Some(flag) = r.opt_flag("match_orientation")? {
+            attrs.match_orientation = flag;
+        }
+        r.finish()?;
+        // A stored row outside the supported ranges cannot be produced by this
+        // writer, so it is corruption rather than data to launder into range.
+        if !attrs.is_well_formed() {
+            return Err("text-style attributes are outside the supported ranges".to_string());
+        }
+        Ok((Style { id, name, resource_keys }, attrs))
+    }
     flat_table!(encode_scales, decode_scale, scales, Scale, "scale", {
         id: pid / id, name: text / string, paper_units: num / f64, drawing_units: num / f64,
     });
@@ -252,13 +386,15 @@ use super::*;
     pub(crate) fn decode(tables: &TableSnapshot) -> Result<DecodedTables, SnapshotError> {
         let (layers, layer_attributes) = decode_layers(tables)?;
         let b = decode_blocks(tables)?;
+        let styles = decode_styles(tables)?;
         Ok(DecodedTables {
             layers, layer_attributes, blocks: b.blocks, block_metadata: b.metadata,
             block_name_order: b.name_order, block_source_handles: b.handles,
             layouts: collect_by_field!(tables, Layouts, decode_layout_row, id, "layout"),
             plot_settings: collect_by_field!(tables, PlotSettings, decode_plot_row, layout,
                                              "plot settings"),
-            styles: collect_by_field!(tables, Styles, decode_style, id, "style"),
+            styles: styles.0,
+            style_attributes: styles.1,
             dim_styles: collect_by_field!(tables, DimStyles, decode_dim_style, id,
                                           "dimension style"),
             mleader_styles: collect_by_field!(tables, MLeaderStyles, decode_mleader_style, id,

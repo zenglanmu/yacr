@@ -28,8 +28,8 @@ mod lib_validate;
 mod tests;
 pub use lib_drawing_patch::{
     dim_style_patch, drawing_patch, drawing_patch_deleted, layer_patch, layout_patch,
-    linetype_patch, mleader_style_patch, style_patch, DrawingHistoryStep, DrawingPatch,
-    DrawingUndoRecord,
+    linetype_patch, mleader_style_patch, style_patch, style_patch_with_attributes,
+    DrawingHistoryStep, DrawingPatch, DrawingUndoRecord,
 };
 pub(crate) use lib_new::{PendingDrawing, UndoDirection};
 pub use lib_validate::History;

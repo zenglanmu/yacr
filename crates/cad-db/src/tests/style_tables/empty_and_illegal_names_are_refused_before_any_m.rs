@@ -85,6 +85,7 @@ pub(crate) fn renaming_a_text_style_retargets_dim_and_leader_names_in_one_revisi
                 styles: &[(StyleId(0), Some(style_row))],
                 dim_styles: &[(DimStyleId(0), Some(dim))],
                 mleader_styles: &[(MLeaderStyleId(0), Some(leader_row))],
+                ..Default::default()
             },
         )
         .unwrap();

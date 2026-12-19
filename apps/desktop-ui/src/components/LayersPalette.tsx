@@ -398,8 +398,12 @@ export function LayersPalette() {
       setColumnScroll(0);
       setResizingColumn(null);
     } else if (item.id.startsWith(LAYER_COLUMN_MENU_IDS.togglePrefix)) {
-      const key = item.id.slice(LAYER_COLUMN_MENU_IDS.togglePrefix.length) as LayerColumnKey;
-      setColumnVisibility(current => toggleLayerColumn(current, key));
+      // Only a modelled column has a table track to show or hide; the pending
+      // official columns use their own id prefix and are never dispatched.
+      const key = item.id.slice(LAYER_COLUMN_MENU_IDS.togglePrefix.length);
+      if (isLayerColumnKey(key)) {
+        setColumnVisibility(current => toggleLayerColumn(current, key));
+      }
     } else if (item.id === LAYER_COLUMN_MENU_IDS.customize) {
       setCustomizeOpen(true);
     } else if (

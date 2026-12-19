@@ -8,6 +8,7 @@ import { readCatalog, readModule } from './helpers.ts';
 import {
   LAYER_FILTER_MENU_ACTIONS,
   LAYER_FILTER_MENU_DIALOG_IDS,
+  LAYER_FILTER_MENU_ISOLATE_ACTIONS,
   LAYER_FILTER_MENU_IDS,
   LAYER_FILTER_MENU_ORDER,
   LAYER_FILTER_MENU_PENDING_IDS,
@@ -48,8 +49,8 @@ const OFFICIAL_CHILDREN = [
   ['layer_filter.lock.unlock', 'layers.filter_menu.lock_unlock', 'Unlock', 'real'],
   ['layer_filter.viewport.vp_freeze', 'layers.filter_menu.viewport_vp_freeze', 'VP Freeze', 'pending'],
   ['layer_filter.viewport.vp_thaw', 'layers.filter_menu.viewport_vp_thaw', 'VP Thaw', 'pending'],
-  ['layer_filter.isolate_group.all_viewports', 'layers.filter_menu.isolate_all_viewports', 'All Viewports', 'pending'],
-  ['layer_filter.isolate_group.active_viewport_only', 'layers.filter_menu.isolate_active_viewport_only', 'Active Viewport Only', 'pending'],
+  ['layer_filter.isolate_group.all_viewports', 'layers.filter_menu.isolate_all_viewports', 'All Viewports', 'isolate'],
+  ['layer_filter.isolate_group.active_viewport_only', 'layers.filter_menu.isolate_active_viewport_only', 'Active Viewport Only', 'isolate'],
   ['layer_filter.select_layers.add', 'layers.filter_menu.select_layers_add', 'Add', 'pending'],
   ['layer_filter.select_layers.replace', 'layers.filter_menu.select_layers_replace', 'Replace', 'pending'],
 ];
@@ -90,6 +91,12 @@ const REAL_IDS = [
   'layer_filter.lock.unlock',
 ];
 
+/** The real Isolate Group children and the stored flag each one writes. */
+const ISOLATE_IDS = [
+  ['layer_filter.isolate_group.all_viewports', 'frozen'],
+  ['layer_filter.isolate_group.active_viewport_only', 'off'],
+];
+
 const DIALOG_IDS = [
   'layer_filter.new_properties_filter',
   'layer_filter.properties',
@@ -100,6 +107,13 @@ const USER_FILTER_CONTEXT_IDS = [
   'layer_filter.delete',
   'layer_filter.rename',
 ];
+
+const ISOLATE_ID_LIST = ISOLATE_IDS.map(([id]) => id);
+
+/** Every official entry this build cannot run (nothing real, no dialog, no context). */
+const PENDING_IDS = OFFICIAL_FLAT_ORDER.filter(id =>
+  !REAL_IDS.includes(id) && !ISOLATE_ID_LIST.includes(id)
+  && !DIALOG_IDS.includes(id) && !USER_FILTER_CONTEXT_IDS.includes(id));
 
 test('the filter menu has the official 12 top-level entries in exact order with official English labels', async () => {
   assert.equal(OFFICIAL_TOP.length, 12);
@@ -206,8 +220,7 @@ test('New Properties Filter opens a new dialog and Properties/Delete/Rename need
 test('unmodelled entries are disabled with resolvable pending sentences and never run', async () => {
   const menu = filterListContextMenu({ busy: false, layerCount: 5, userFilterId: 'user-filter-1' });
   const map = byId(menu);
-  const pendingIds = OFFICIAL_FLAT_ORDER.filter(id =>
-    !REAL_IDS.includes(id) && !DIALOG_IDS.includes(id) && !USER_FILTER_CONTEXT_IDS.includes(id));
+  const pendingIds = PENDING_IDS;
   assert.deepEqual([...LAYER_FILTER_MENU_PENDING_IDS], pendingIds);
   for (const id of pendingIds) {
     const item = map[id];
@@ -267,8 +280,7 @@ test('the dispatcher routes the six real flag entries and the user-filter entrie
   }
   assert.equal(dialogCalls.length, 2);
   assert.equal(calls.length, expected.length, 'dialog entries do not write flags');
-  const pendingIds = OFFICIAL_FLAT_ORDER.filter(id =>
-    !REAL_IDS.includes(id) && !DIALOG_IDS.includes(id) && !USER_FILTER_CONTEXT_IDS.includes(id));
+  const pendingIds = PENDING_IDS;
   for (const id of pendingIds) {
     assert.equal(runLayerFilterMenuAction(id, actions, selected), false, `${id} is pending`);
   }
@@ -277,6 +289,115 @@ test('the dispatcher routes the six real flag entries and the user-filter entrie
   assert.equal(dialogCalls.length, 2, 'pending and unknown ids open no dialog');
   assert.equal(deleteCalls.length, 1, 'pending and unknown ids delete nothing');
   assert.equal(renameCalls.length, 1, 'pending and unknown ids rename nothing');
+});
+
+test('Isolate Group writes real frozen/off flags on the layers outside the filter', () => {
+  // The two real children, and the stored flag each one writes (the official
+  // model-space action: All Viewports freezes, Active Viewport Only turns off).
+  assert.deepEqual(
+    Object.entries(LAYER_FILTER_MENU_ISOLATE_ACTIONS).sort(),
+    [...ISOLATE_IDS].sort(),
+  );
+  for (const [id, labelKey, label] of OFFICIAL_CHILDREN.filter(row => row[3] === 'isolate')) {
+    assert.equal(en[labelKey], label, `official English label for ${id}`);
+    assert.equal(typeof zh[labelKey], 'string', `zh-CN ${labelKey}`);
+    assert.ok(zh[labelKey].trim().length > 0, `zh-CN ${labelKey} is not blank`);
+  }
+  const flatten = nodes => nodes.flatMap(node => [node, ...(node.children ? flatten(node.children) : [])]);
+  const tree = Object.fromEntries(flatten(LAYER_FILTER_MENU_TREE).map(node => [node.id, node]));
+  for (const [id] of ISOLATE_IDS) {
+    assert.equal(tree[id].pendingKey, undefined, `${id} is no longer a placeholder`);
+    assert.equal(tree[id].openDialog, undefined, `${id} opens no dialog`);
+  }
+
+  // Enabled exactly while there is something outside the filter to change, and
+  // never while a single-flight write is in flight.
+  const live = byId(filterListContextMenu({
+    busy: false,
+    layerCount: 2,
+    isolate: { freeze: 3, off: 4 },
+  }));
+  for (const [id] of ISOLATE_IDS) {
+    assert.equal(live[id].enabled, true, `${id} is live when outside layers would change`);
+    assert.equal(live[id].pendingKey, undefined, `${id} carries no pending sentence`);
+    assert.equal(live[id].command, null, `${id} stays local`);
+  }
+  const noneOutside = byId(filterListContextMenu({
+    busy: false,
+    layerCount: 6,
+    isolate: { freeze: 0, off: 0 },
+  }));
+  for (const [id] of ISOLATE_IDS) {
+    assert.equal(noneOutside[id].enabled, false, `${id} is disabled when nothing would change`);
+  }
+  const busy = byId(filterListContextMenu({
+    busy: true,
+    layerCount: 0,
+    isolate: { freeze: 3, off: 4 },
+  }));
+  for (const [id] of ISOLATE_IDS) assert.equal(busy[id].enabled, false, `${id} waits for the store`);
+  // The two entries are independently gated: a filter that only has layers to
+  // turn off must not offer the freeze entry.
+  const offOnly = byId(filterListContextMenu({ isolate: { freeze: 0, off: 2 } }));
+  assert.equal(offOnly[LAYER_FILTER_MENU_IDS.isolateAllViewports].enabled, false);
+  assert.equal(offOnly[LAYER_FILTER_MENU_IDS.isolateActiveViewportOnly].enabled, true);
+
+  // Dispatch: one isolate call per press, and never a flag write of the
+  // Visibility/Lock kind; a missing callback is a false, not a claimed success.
+  const isolateCalls = [];
+  const flagCalls = [];
+  const actions = {
+    setFlag: (flag, value) => flagCalls.push([flag, value]),
+    isolate: flag => isolateCalls.push(flag),
+    openPropertiesDialog: () => {},
+  };
+  for (const [id, flag] of ISOLATE_IDS) {
+    assert.equal(runLayerFilterMenuAction(id, actions), true, id);
+    assert.equal(isolateCalls.at(-1), flag, id);
+  }
+  assert.deepEqual(isolateCalls, ['frozen', 'off']);
+  assert.equal(flagCalls.length, 0, 'isolate entries are not the Visibility/Lock flag writes');
+  for (const id of ISOLATE_IDS.map(([id]) => id)) {
+    assert.equal(
+      runLayerFilterMenuAction(id, { setFlag: () => {}, openPropertiesDialog: () => {} }),
+      false,
+      `${id} without an isolate callback dispatches nothing`,
+    );
+  }
+});
+
+test('the contextual entries name the selected filter kind in their disabled sentence', () => {
+  // A predefined entry is built in; a state entry is this build's local view.
+  const cases = [
+    ['predefined', 'layers.filter_menu.pending.predefined'],
+    ['state', 'layers.filter_menu.pending.state_filter'],
+    [undefined, 'layers.filter_menu.pending.no_user_filter'],
+  ];
+  for (const [filterKind, pendingKey] of cases) {
+    const map = byId(filterListContextMenu({ layerCount: 4, filterKind }));
+    for (const id of USER_FILTER_CONTEXT_IDS) {
+      assert.equal(map[id].enabled, false, `${id} disabled for ${String(filterKind)}`);
+      assert.equal(map[id].pendingKey, pendingKey, `${id} names ${pendingKey}`);
+    }
+    assert.equal(typeof en[pendingKey], 'string', `en ${pendingKey}`);
+    assert.equal(typeof zh[pendingKey], 'string', `zh-CN ${pendingKey}`);
+    assert.ok(en[pendingKey].trim() && zh[pendingKey].trim(), pendingKey);
+    // The three sentences are distinct: one catch-all sentence would not say
+    // which kind of filter the user right-clicked.
+  }
+  assert.notEqual(
+    en['layers.filter_menu.pending.predefined'],
+    en['layers.filter_menu.pending.state_filter'],
+  );
+  assert.ok(/predefined/i.test(en['layers.filter_menu.pending.predefined']));
+  assert.ok(/local view/i.test(en['layers.filter_menu.pending.state_filter']));
+  // A selected user filter keeps the three entries real, whatever kind is set.
+  const user = byId(filterListContextMenu({
+    layerCount: 4,
+    userFilterId: 'user-filter-1',
+    filterKind: 'user',
+  }));
+  for (const id of USER_FILTER_CONTEXT_IDS) assert.equal(user[id].enabled, true, id);
 });
 
 test('the model is pure data and the pane wires it through the shared ContextMenu', async () => {

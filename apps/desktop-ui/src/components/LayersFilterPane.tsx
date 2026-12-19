@@ -12,13 +12,18 @@
 // filter), while New Group Filter stays a disabled pending button (group filters
 // need a drag/multi-select model this build does not have). Right-clicking the
 // filter list opens the shared ContextMenu with the official Filter List
-// Shortcut Menu order; Visibility (Off/On/Thaw/Freeze) and Lock (Lock/Unlock)
-// write the host's stored off/frozen/locked flags through `store.setProperty`
-// for the layers the selected filter shows, New Properties Filter opens the
-// dialog for a new filter, Properties edits the selected user filter, Delete
-// removes it from the session list, Rename starts an inline session rename, and
-// every unmodelled entry stays disabled with a pending sentence. Every label
-// comes from the catalog.
+// Shortcut Menu order; Visibility (Off/On/Thaw/Freeze), Lock (Lock/Unlock) and
+// Isolate Group (All Viewports / Active Viewport Only) write the host's stored
+// off/frozen/locked flags through `store.setProperty`. The Visibility/Lock
+// writes address the layers the selected filter shows; the Isolate writes
+// address the layers it does not show, leaving the current layer alone (the
+// official model-space action). New Properties Filter opens the dialog for a new
+// filter, Properties edits the selected user filter, Delete removes it from the
+// session list, Rename starts an inline session rename, and every unmodelled
+// entry (VP Freeze, xref resets, group filters) stays disabled with a pending
+// sentence. The menu is told which kind of filter is selected so a disabled
+// Rename/Delete/Properties names the real reason (predefined entry, state filter,
+// or no user filter). Every label comes from the catalog.
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { useI18n } from '../context.ts';
@@ -26,9 +31,10 @@ import {
   LAYER_PREDEFINED_FILTERS,
   LAYER_STATE_FILTER_KEYS,
   filterLayersByState,
+  isPredefinedFilterKey,
   layerFilterLabelKey,
 } from '../layers/layer-filter.ts';
-import type { LayerFilterKey } from '../layers/layer-filter.ts';
+import type { LayerFilterKind, LayerFilterKey } from '../layers/layer-filter.ts';
 import {
   filterLayersByUserFilter,
   sharedUserFilterStore,
@@ -37,7 +43,7 @@ import {
 import type { LayerUserFilterErrorCode } from '../layers/layer-user-filter.ts';
 import { sharedLayersStore } from '../layers/shared-store.ts';
 import { filterListContextMenu, runLayerFilterMenuAction } from '../layers/layer-filter-menu.ts';
-import type { LayerFilterMenuFlagKey } from '../layers/layer-filter-menu.ts';
+import type { LayerFilterIsolateFlag, LayerFilterMenuFlagKey } from '../layers/layer-filter-menu.ts';
 import { ContextMenu } from './ContextMenu.tsx';
 import { LayerFilterPropertiesDialog } from './LayerFilterPropertiesDialog.tsx';
 import type { ContextMenuItem } from '../commands/context-menu.ts';
@@ -98,15 +104,38 @@ export function LayersFilterPane({
       : filterLayersByState(layersState.layers, filter).length),
     [layersState.layers, filter, activeUserFilter],
   );
+  // Which kind of row is selected: only a session user filter is stored data the
+  // menu may rename/delete/edit; a predefined entry is built in and a state entry
+  // is this build's local view.
+  const filterKind: LayerFilterKind = activeUserFilter !== null
+    ? 'user'
+    : (isPredefinedFilterKey(filter) ? 'predefined' : 'state');
+  // What each Isolate Group entry would change right now: the layers outside the
+  // selected filter, minus the current layer, that are not already in the target
+  // state. Zero disables the entry instead of offering a press that writes nothing.
+  const isolateCounts = useMemo(() => {
+    const matched = new Set(
+      (activeUserFilter
+        ? filterLayersByUserFilter(layersState.layers, activeUserFilter)
+        : filterLayersByState(layersState.layers, filter)).map(row => row.name),
+    );
+    const outside = layersState.layers.filter(row => !matched.has(row.name) && !row.current);
+    return {
+      freeze: outside.filter(row => row.frozen !== true).length,
+      off: outside.filter(row => row.off !== true).length,
+    };
+  }, [layersState.layers, filter, activeUserFilter]);
   const menuModel = useMemo(
     () => (menuAnchor
       ? filterListContextMenu({
         busy: layersState.busy,
         layerCount: matchedCount,
         userFilterId: activeUserFilter ? activeUserFilter.id : null,
+        filterKind,
+        isolate: isolateCounts,
       })
       : null),
-    [menuAnchor, layersState.busy, matchedCount, activeUserFilter],
+    [menuAnchor, layersState.busy, matchedCount, activeUserFilter, filterKind, isolateCounts],
   );
 
   const renameId = rename === null ? null : rename.id;
@@ -177,6 +206,28 @@ export function LayersFilterPane({
     }
   };
 
+  /**
+   * Isolate Group: write `true` on the stored flag of every layer the selected
+   * filter does **not** show, leaving the current layer alone (the official
+   * model-space action of both entries — All Viewports freezes, Active Viewport
+   * Only turns off). Layers already in the target state are skipped, so the
+   * press writes only what it changes. Re-read at the press, like the
+   * Visibility/Lock writes.
+   */
+  const isolateOutsideFilter = (flag: LayerFilterIsolateFlag) => {
+    const current = store.getState();
+    const matched = new Set(
+      (activeUserFilter
+        ? filterLayersByUserFilter(current.layers, activeUserFilter)
+        : filterLayersByState(current.layers, filter)).map(row => row.name),
+    );
+    const names = current.layers
+      .filter(row => !matched.has(row.name) && !row.current
+        && (flag === 'frozen' ? row.frozen !== true : row.off !== true))
+      .map(row => row.name);
+    if (names.length > 0) void writeFilterFlag(names, flag, true);
+  };
+
   const removeUserFilter = (id: string) => {
     userStore.remove(id);
     if (rename !== null && rename.id === id) setRename(null);
@@ -230,6 +281,7 @@ export function LayersFilterPane({
     const selectedUserFilterId = activeUserFilter ? activeUserFilter.id : null;
     runLayerFilterMenuAction(item.id, {
       setFlag: (flag, value) => { void writeFilterFlag(names, flag, value); },
+      isolate: isolateOutsideFilter,
       openPropertiesDialog: filterId => openPropertiesDialog(null, filterId),
       deleteUserFilter: removeUserFilter,
       renameUserFilter: beginRenameUserFilter,
@@ -291,6 +343,7 @@ export function LayersFilterPane({
                     type="button"
                     className="layers__filter-item is-pending"
                     data-filter-pending={entry.id}
+                    data-pending-key={entry.pendingKey}
                     disabled
                     aria-disabled="true"
                     title={pending}

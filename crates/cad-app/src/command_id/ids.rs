@@ -87,7 +87,10 @@ pub enum CommandId {
     /// Select model-space items in a window/crossing rectangle without editing the drawing (ADR 0014 B). Allowed in Viewer and Work; requires
     /// `CommandPayload::BoxSelect`.
     SelectInBox,
+    /// `DIST`: the interactive distance measurement. Contract: [`crate::command_id::measuregeom`].
     Measure,
+    /// `MEASURE` (Work-only): a POINT every arc-length interval; sees [`crate::app_drawing::measure_points`].
+    MeasurePoints,
     /// Confirm the points captured by the active open-ended measurement tool.
     ConfirmMeasurement,
     /// Cancel the active tool without committing anything.

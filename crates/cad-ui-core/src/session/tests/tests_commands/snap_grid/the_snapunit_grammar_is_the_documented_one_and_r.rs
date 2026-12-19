@@ -43,6 +43,9 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             "-ARRAY",
             "ARRAYCLASSIC",
             "MEASUREGEOM",
+            // `MEASURE <distance>`: the drawing command's typed interval
+            // (2026-12-19). The distance measurement it used to name is `DIST`.
+            "MEASURE",
             // The one typed 3D-primitive line (2026-11-24).
             "PYRAMID",
             "JUSTIFYTEXT",

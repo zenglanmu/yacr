@@ -4541,3 +4541,61 @@ annotative（参考图例无字母）；Text Options/Properties 未投影；ATTD
 边界：DimStyle 新字段渲染/DXF 互操作未全部消费（见报告）；Layer States 逐属性还原/Import/Export/Rename 未做；DDPTYPE 带参仍按
 PTYPE 文法拒绝；ATTDISP 仅移除 ribbon 槽位；核心调研未改仓库。许可截图仅内部参照；逐像素 baseline NOT RUN；其它载体运行时
 NOT VERIFIED。
+
+## 89. 第八十六轮（2026-12-19）：八个并行核心 CAD 赛道——Hatch 创建/编辑上下文、Text Editor 8 面板、图层过滤器、TextStyle 字段、官方 MEASURE、GRIPOBJLIMIT、动态输入/追踪/选择循环与 HATCH 多步捕获调研
+
+- **A. Hatch 上下文（TS；`contextual-hatch-create.ts` 385 新 + `contextual-hatch.ts` 231 重写 + 测试）**：
+  - Hatch Creation 7 面板按官方顺序（边界/指定边界集/图案/属性/原点/选项/关闭）；真实项 Pick points→`HATCHPOINT`、
+    Recreate→`HATCHGENERATEBOUNDARY`、参数行接既有 10 个 `hatch*` 工具参数、`HATCHTOBACK`、`HATCHEDIT` 族、Close→`CANCEL`；
+    未建模项（Select objects/Remove boundaries/边界集/Pattern palette/颜色/透明度/图层/Associativity/Gap 等）disabled+pending。
+  - Hatch Editor 3→6 面板（官方顺序），真实命令 14 条，其余 pending 并点名真实命令行形式。
+  - lead 集成：`Ribbon.tsx` 在 `cad_status.tool` 为 `draw.hatch|draw.hatchpoint` 时优先显示 Creation 页签，捕获结束交还选择期
+    Hatch Editor；readback `r18-hatch-creation-{dark,light}`：active tab `填充创建`、7 面板 `边界/指定边界集/图案/属性/原点/选项/关闭`。
+- **B. Text Editor 上下文（TS；`contextual-text.ts` 重写 299 + 新测试）**：官方 8 面板（Style/Formatting/Paragraph/Insert/Spell
+  Check/Tools/Options/Close），48 条目（13 live：`SETVAR TEXTSTYLE`/`SETVAR TEXTSIZE`/`FIND`/`TEXTMASK`/`TEXTUNMASK`/`SCALETEXT`/
+  `TCASE` 5 型/`TEXTFIT`/`JUSTIFYTEXT` 9 位置/`TEXTALIGN`/`TEXTEDIT`/`PROPERTIES`/`TEXTTOFRONT`/`UNDO`/`REDO`；34 pending 富文本/
+  字体/段落/列/字段/拼写）；无就地富文本会话，未伪造。
+- **C. 图层过滤器/列菜单（TS；`layer-filter.ts`、`layer-filter-menu.ts`、`layer-columns.ts`、`LayersFilterPane.tsx`、`LayersPalette.tsx`）**：
+  - 7 个官方预定义过滤器：All/All non-Xref（宿主无 xref ⇒ 恒真且 hint 说明）/All Used 真实；Xref/Xref Overrides/Viewport
+    Overrides/Unreconciled pending；列菜单 8 项全真实（新增 9 个未建模列按官方顺序 disabled+pending）；过滤器右键 12 项，
+    Isolate Group All Viewports/Active Viewport Only 变真实（frozen/off，跳过当前层与已目标状态层），其余真实项保留。
+- **D. TextStyle 字体/尺寸/效果（Rust+TS；`StyleAttributes` 新类型 + `STYLE SET` 字段 + 状态 + 对话框）**：12 个字段
+  （Font Name/Font Style/Big Font/Use Big Font/Height/Width Factor/Oblique/Upside down/Backwards/Vertical/Annotative/
+  Match orientation）；旧档缺键=默认、非默认才写 `.ymodel`、严格解码、拒绝码 11 类、字段+resource keys 一条命令一次撤销；
+  cad_status 12 字段严格投影；TextStyleDialog 对应控件真实可编辑。未消费：渲染/字距与 DXF/DWG 互操作（报告注明）。
+- **E. 官方 MEASURE（Rust+TS）**：新 `CommandId::MeasurePoints`（选择子 `MEASURE`）按间隔放 POINT（LINE/ARC/CIRCLE/SPLINE/
+  ELLIPSE/LWPOLYLINE 弧长权威；开曲线从不放远端端点、周期曲线含接缝；一条事务/一步撤销；拒绝 10 类含 4096 上限）；
+  原距离测量 `CommandId::Measure` 改绑官方 `DIST`（行为/payload 不变，`MEASUREGEOM DISTANCE` 仍路由）；`MEASURE <distance>`
+  session 文法/IPC 前拒绝；TS catalog/admission/hint 同步；块放置明确不支持（指向 DIVIDE）。
+- **F. GRIPOBJLIMIT（Rust+TS；`cad-app/grips/limit.rs` 等）**：官方默认 100、范围 0..=32767、0=始终显示；真实 preference
+  `view.grip.objLimit`（HostSettings/CadSettings/cad_set_setting）；超限无夹点 marker 且不可 arm、锁定层夹点抑制（混合保留非锁
+  定）、解锁恢复、不写不撤销；`cad_status.gripSuppression` 可选投影；Options ▸ Selection 真实 Grip limit 行。
+- **G. 调研 13（NOTES-ROUND13 701 行 + 20 图 + 42 页）**：动态输入/捕捉追踪/极轴追踪/选择循环官方行为；发现 `AUTOSNAP`
+  总开关、动态输入已有只读浮层、四项均无需 DB/minor、`DYNBLOCKS` 不存在；P0 极轴追踪，P1 选择循环/OTRACK，P2 动态输入。
+- **H. 调研 14（NOTES-ROUND14 668 行 + 29 图 + 48 页）**：HATCH 创建期多步捕获方案——`HatchPick` 工具种类 + `HatchPoints`
+  载荷 + `create_hatch_from_points` 复用内部点→边界/孤岛管线；一致性与交互规范（Enter 应用/Esc 退出/拾点失败文案）；
+  默认值差异（HPISLANDDETECTION=1、HPDRAWORDER=3）；Gap/Associativity/预览分阶段。
+- **I. 探针/门禁**：DOM 探针需更新 Text Editor 面板选择器（旧 `文字编辑`→通用 `.ribbon-panel`），更新后 19/19；OS dark 第一轮
+  5/9 是 **localStorage 持久化的图层面板开关**导致 `LAYER` 把已打开面板关掉（非应用回归），面板状态复位后重跑 9/9；已在文档记录该
+  探针幂等性缺口。
+
+### 第八十六轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npm test)` | exit 0；**3130 passed / 0 failed** |
+| `cargo test -p cad-db --lib --locked` | **563 passed** |
+| `cargo test -p cad-app --lib --locked` | **4044 passed / 3 ignored** |
+| `cargo test -p cad-ui-core --lib --locked` | **1156 passed / 1 ignored** |
+| `cargo test -p cad-host --lib --locked` | **574 passed / 1 failed**（既有 `vendor_views`，HEAD 已有） |
+| `cargo check --workspace --all-targets --locked` / `cargo fmt --all -- --check` | 通过 |
+| `npm run build` / app-linux 构建 | exit 0 |
+| DOM 探针暗/浅 | **19/19、19/19** |
+| OS 探针浅 / 暗（重跑） | **9/9、9/9**（暗首轮 5/9 为持久化面板开关状态） |
+| 静态门禁：i18n **7860** / file-size **5850** / naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / baseline / diff --check | 全部通过；i18n `AutoCAD`/`2024` 命中 0 |
+| 聚焦读回 `r18-hatch-creation-{dark,light}`（`HATCH` 工具激活） | active tab `填充创建`；7 面板 `边界/指定边界集/图案/属性/原点/选项/关闭`；page tab 列表含临时 `填充创建` |
+
+边界：Hatch Creation 真实参数行当前由既有工具选项条渲染（ribbon 内联参数控件未做）；Text Editor 无就地富文本会话（8 面板中
+Insert/Spell/Close 等 pending）；TextStyle 字段渲染/DXF 未消费；MEASURE 无零拾取工具/ribbon 按钮/块放置；GRIPOBJLIMIT 无
+命令行 sysvar 入口，纸空间/3D/其它载体未验证；动态输入/追踪/选择循环仅调研；HATCH 多步捕获仅方案。许可截图仅内部参照；逐像素
+baseline NOT RUN；其它载体运行时 NOT VERIFIED。OS 探针的面板开关持久化幂等性问题仍存在（未修）。

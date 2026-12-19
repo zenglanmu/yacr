@@ -261,6 +261,28 @@ impl CadCurrentProperties {
     }
 }
 
+/// The grip display suppression facts of one selection (`cad_status` additive
+/// block).
+///
+/// This is the readable form of the two grip display rules the host enforces:
+/// the `GRIPOBJLIMIT` object limit (`limit`, `selected`, `over_limit`) and the
+/// locked-layer rule (`lockedSelected`). It is projected only while at least one
+/// grip is suppressed; a selection that draws every handle carries no block at
+/// all, and an older host omits the key entirely.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CadGripSuppression {
+    /// The effective `GRIPOBJLIMIT` the decision used (`0` = no limit).
+    pub limit: u32,
+    /// The number of selected grip-eligible objects the limit counted.
+    pub selected: u32,
+    /// `true` when the object limit hid **every** grip of the selection.
+    pub over_limit: bool,
+    /// How many of the counted objects sit on locked layers and therefore lost
+    /// their own grips.
+    pub locked_selected: u32,
+}
+
 /// The `cad_status` snapshot consumed by the frontend.
 ///
 /// The field set is the frozen frontend contract: every key is always present,
@@ -270,7 +292,9 @@ impl CadCurrentProperties {
 /// unchanged, [`Self::make2d_progress`], which is serialized only while a
 /// background Make 2D job is running, [`Self::recovery_progress`], which is
 /// serialized only while the background recovery writer runs, and
-/// [`Self::find_options`], which is omitted without a document. `error` is a technical,
+/// [`Self::find_options`], which is omitted without a document, and
+/// [`Self::grip_suppression`], which is omitted while every selected object
+/// draws its grips. `error` is a technical,
 /// locale-neutral string from the real host state (a command/completion
 /// failure, a resource diagnostic or a render diagnostic); it is never a
 /// localized UI label. `import_progress` carries the real, live open progress
@@ -626,6 +650,21 @@ pub struct CadStatus {
     /// own live popup state here (see `cad_ui_core::shell::projected_popup`), so
     /// the main UI can reflect/test the real state instead of inferring it.
     pub popup: Option<CadPopup>,
+    /// Grip display suppression for the current selection, or **absent** when
+    /// every selected object draws its grips.
+    ///
+    /// Additive optional block: older hosts omit it and no selection (or a
+    /// selection below the limit with no locked-layer objects) is simply absent
+    /// rather than a fabricated "nothing suppressed" zero object. It carries the
+    /// readable half of the two display rules — the effective `GRIPOBJLIMIT`,
+    /// how many objects the limit counted, whether the selection-wide rule hid
+    /// every grip, and how many of those objects lost theirs to a locked layer —
+    /// so a status viewer can explain missing handles instead of leaving a
+    /// silent blank. The decision itself stays in
+    /// [`cad_host::HostCore::grip_suppression`]; this is a projection, never a
+    /// second rule.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub grip_suppression: Option<CadGripSuppression>,
     /// Whether a **grip drag** is armed right now
     /// ([`cad_host::HostCore::grip_drag_active`]).
     ///

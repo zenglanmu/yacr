@@ -63,6 +63,10 @@ impl CadSession {
             super::super::commands::MEASUREGEOM_SELECTOR => {
                 self.measuregeom_argument(argument, text)
             }
+            // `MEASURE <distance>`: the drawing command's interval form. The
+            // selection is the object and the typed length rides the payload; a
+            // value outside the grammar is refused before IPC.
+            super::super::commands::MEASURE_SELECTOR => self.measure_argument(argument, text),
             // `PYRAMID …`: the typed regular n-gon base construction of the one
             // 3D primitive that has a real argument grammar.
             super::super::commands::PYRAMID_SELECTOR => self.pyramid_argument(argument, text),

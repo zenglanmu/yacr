@@ -76,7 +76,9 @@ test('Ribbon cascades dimension after text, hatch and block through one tail slo
   assert.ok(ribbon.includes("from '../ribbon/contextual-dimension.ts'"));
   assert.ok(ribbon.includes('const dimensionContextual = textContextual === null'));
   assert.ok(ribbon.includes('? contextualDimensionTab(shell.status?.selection)'));
-  assert.ok(ribbon.includes('const contextualTab = textContextual'));
+  assert.ok(ribbon.includes("from '../ribbon/contextual-hatch-create.ts'"));
+  assert.ok(ribbon.includes('const hatchCreationContextual = contextualHatchCreationTab(shell.status?.tool);'));
+  assert.ok(ribbon.includes('const contextualTab = hatchCreationContextual'));
   assert.ok(ribbon.includes('?? dimensionContextual'));
   assert.ok(ribbon.includes('?? tableContextual'));
   assert.ok(ribbon.includes('?? solidContextual'));

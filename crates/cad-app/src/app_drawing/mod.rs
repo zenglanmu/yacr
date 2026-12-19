@@ -59,7 +59,11 @@ mod dimension_rotated;
 mod dimension_space;
 mod dimension_style;
 mod divide;
+// `MEASURE`: the arc-length **interval** walker (DIVIDE places equal parts, this
+// places marks every `interval` units). It reuses DIVIDE's curve walkers and the
+// same single-curve selection contract.
 mod drawing_create;
+mod measure_points;
 // ADR-0043 D8/D9: the `PARAM` structural command and the `param.<name>` value
 // write dispatched from `SETENTITYPROPERTY`.
 mod param_command;

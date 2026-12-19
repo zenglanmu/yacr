@@ -162,7 +162,7 @@ test('every field sits on a declared tab exactly once and nothing else exists', 
     'pinchPanDeadzone', 'pinchZoomDeadzone', 'pinchSwitchChannel',
   ]);
   assert.deepEqual(fieldsForTab('selection').map(field => field.id), [
-    'hoverPreview', 'pickboxSize', 'apertureSize', 'leftDragPans',
+    'hoverPreview', 'pickboxSize', 'apertureSize', 'gripObjLimit', 'leftDragPans',
   ]);
   assert.deepEqual(fieldsForTab('plot').map(field => field.id), ['plotFormat']);
   assert.deepEqual(fieldsForTab('openSave').map(field => field.id), [
@@ -194,6 +194,7 @@ test('each control is the editor its backend value really needs', () => {
     snapSpacing: 'real',
     pickboxSize: 'number',
     apertureSize: 'number',
+    gripObjLimit: 'number',
     leftDragPans: 'bool',
     orbitSensitivity: 'real',
     orbitPoleMode: 'select',
@@ -219,7 +220,8 @@ test('each control is the editor its backend value really needs', () => {
     OPTIONS_FIELDS.filter(field => field.kind === 'number').map(field => [field.id, field.min, field.max]),
     [
       ['crosshairSize', 1, 100], ['gpuBudgetPercent', 10, 80], ['pickboxSize', 1, 50],
-      ['apertureSize', 1, 50], ['pinchPanDeadzone', 2, 48], ['pinchZoomDeadzone', 2, 48],
+      ['apertureSize', 1, 50], ['gripObjLimit', 0, 32767],
+      ['pinchPanDeadzone', 2, 48], ['pinchZoomDeadzone', 2, 48],
       ['importMaxMeshEdges', 100000, 100000000],
       ['unitPrecision', 0, 8], ['recoveryInterval', 0, 3600],
     ],
@@ -329,6 +331,14 @@ test('the validation table matches the host ranges and codes', () => {
     ['pickboxSize', '51', SETTINGS_ERROR.invalidValue],
     ['apertureSize', '50', null],
     ['apertureSize', '51', SETTINGS_ERROR.invalidValue],
+    // The grip display limit accepts the system variable's whole range,
+    // including 0 ("no limit"); 32768 and a fraction are refused.
+    ['gripObjLimit', '0', null],
+    ['gripObjLimit', '32767', null],
+    ['gripObjLimit', '32768', SETTINGS_ERROR.invalidValue],
+    ['gripObjLimit', '-1', SETTINGS_ERROR.invalidValue],
+    ['gripObjLimit', '2.5', SETTINGS_ERROR.invalidValue],
+    ['gripObjLimit', '', SETTINGS_ERROR.invalidValue],
     // The snap spacing is a real: a fraction is legal (the host's
     // `snap_spacing_is_valid` is `finite && > 0`), zero and negatives are not.
     ['snapSpacing', '2.5', null],

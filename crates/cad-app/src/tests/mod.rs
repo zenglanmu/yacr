@@ -276,6 +276,7 @@ mod grips_curves;
 mod grips_dimension;
 mod grips_ellipse;
 mod grips_insert;
+mod grips_limit;
 mod grips_polyline;
 mod grips_spline;
 mod grips_text;

@@ -39,6 +39,7 @@ mod grid_overlay;
 mod grip_drafting;
 mod grip_osnap;
 mod grips;
+mod grips_limit;
 mod hover;
 mod id_point_echo;
 mod inset_canvas;

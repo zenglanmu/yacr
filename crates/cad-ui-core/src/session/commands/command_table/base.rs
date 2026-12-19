@@ -49,7 +49,16 @@ pub(super) const ROWS: &[Row] = &[
     ("ISOLATEOBJECTS", CommandId::IsolateObjects),
     ("UNISOLATEOBJECTS", CommandId::UnisolateObjects),
     ("SHOWOBJECTS", CommandId::ShowObjects),
-    ("MEASURE", CommandId::Measure),
+    // `DIST` is the official **distance measurement** selector and the name the
+    // measurement engine is bound to now: the same tool `MEASURE` used to start,
+    // so no measurement capability moved — only the name did. The typed
+    // `DIST GUIDE` form stays an argument of this same selector.
+    ("DIST", CommandId::Measure),
+    // `MEASURE` is the official **drawing** command: POINT marks at a fixed
+    // arc-length interval along one curve (`CommandId::MeasurePoints`). The bare
+    // name is the named `measure.needs_interval` refusal because the length is a
+    // typed argument (`MEASURE <distance>`).
+    ("MEASURE", CommandId::MeasurePoints),
     // `AREA OBJECT` is our **selection-based** exact area of one closed object (AutoCAD's `AREA` → `Object` pick prompt, read from the selection instead). The bare `AREA` selector stays the interactive point measurement below, so the two are distinct names, not aliases.
     ("AREA OBJECT", CommandId::AreaObject),
     // MASSPROP (AutoCAD 2026): read-only mass properties of the **current selection** (our declared divergence from AutoCAD's `Select objects` prompt), limited to closed planar CIRCLE / full ELLIPSE / closed POLYLINE on one common plane. Payload `None`; Viewer-legal.

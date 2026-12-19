@@ -90,7 +90,26 @@ pub fn style_patch(
     before: Option<cad_db::Style>,
     after: Option<cad_db::Style>,
 ) -> cad_db::StylePatch {
-    cad_db::StylePatch { id, before, after }
+    style_patch_with_attributes(id, before, after, cad_db::StyleAttributesPatch::default())
+}
+/// Build a reversible text-style patch that also carries the row's **extra
+/// fields** (font tokens, fixed height, width factor, oblique angle, flags).
+///
+/// The row proper and its attributes are two maps in the database but one row on
+/// disk, so a write that changes only the attributes stages equal
+/// `before`/`after` rows and the real difference in `attributes`.
+pub fn style_patch_with_attributes(
+    id: StyleId,
+    before: Option<cad_db::Style>,
+    after: Option<cad_db::Style>,
+    attributes: cad_db::StyleAttributesPatch,
+) -> cad_db::StylePatch {
+    cad_db::StylePatch {
+        id,
+        before,
+        after,
+        attributes,
+    }
 }
 /// Build a reversible dimension-style-table patch from the before/after rows.
 pub fn dim_style_patch(

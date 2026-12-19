@@ -43,6 +43,7 @@ fn snapshot_with_snap_spacing(snap_spacing: f64) -> CadSettings {
         crosshair_percent: 25,
         pickbox_size: 3,
         aperture_size: 12,
+        grip_obj_limit: 100,
         gpu_budget_percent: 80,
         gpu_storage_disabled: true,
         msaa_mode: "4x".to_string(),
@@ -319,4 +320,34 @@ fn parse_setting_request_maps_each_json_shape_to_its_typed_value() {
         SETTINGS_INVALID_VALUE,
         "an integer beyond u32 stays refused (it is not a real)"
     );
+}
+
+#[test]
+fn the_grip_limit_wire_accepts_the_whole_system_variable_range() {
+    // `GRIPOBJLIMIT` is an integer key: 0 ("grips are always displayed") and
+    // 32767 both arrive as the integer shape and pass the closed table.
+    for limit in [0_u32, 1, 100, 32_767] {
+        let (key, value) =
+            parse_setting_request("gripObjLimit", &json!(limit)).expect("an integer limit");
+        assert_eq!(key, CadSettingKey::GripObjLimit);
+        assert_eq!(value, CadSettingValue::Number(limit));
+        assert_eq!(key.validate(&value), Ok(()), "{limit} is inside 0..=32767");
+    }
+    // The parse boundary validates against the closed table too, so an
+    // out-of-range integer, a fraction, a string, a negative number and `null`
+    // are all refused there — never clamped or truncated into a legal limit.
+    for value in [
+        json!(32_768),
+        json!(70_000),
+        json!(2.5),
+        json!("100"),
+        json!(-1),
+        Value::Null,
+    ] {
+        assert_eq!(
+            parse_setting_request("gripObjLimit", &value).map(|_| ()),
+            Err(SETTINGS_INVALID_VALUE.to_string()),
+            "{value} must not be a legal grip limit"
+        );
+    }
 }

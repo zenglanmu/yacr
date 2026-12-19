@@ -174,8 +174,7 @@ impl DrawingDatabase {
             &[],
             StyleTableChanges {
                 styles: &styles,
-                dim_styles: &[],
-                mleader_styles: &[],
+                ..Default::default()
             },
         )
     }

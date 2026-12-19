@@ -304,6 +304,24 @@ export const OPTIONS_FIELDS: readonly OptionField[] = Object.freeze<OptionField[
     helpKey: 'options.help.apertureSize',
   },
   {
+    // The grip display limit (`GRIPOBJLIMIT`): grips are hidden when more than
+    // this many objects are selected. The host's range is the system variable's
+    // own `0..=32767`, and `0` is its documented "grips are always displayed"
+    // value, so the row's floor is `0` while the official Options spinner starts
+    // at 1 — the persisted preference has to keep a stored `0` meaning "no
+    // limit" across restarts. The host re-validates every write.
+    id: 'gripObjLimit',
+    tab: 'selection',
+    kind: 'number',
+    wire: 'gripObjLimit',
+    key: 'gripObjLimit',
+    min: 0,
+    max: 32767,
+    unitKey: 'options.unit.objects',
+    labelKey: 'options.field.gripObjLimit',
+    helpKey: 'options.help.gripObjLimit',
+  },
+  {
     // The 2D input scheme: when on, a primary-button drag pans instead of
     // box-selecting. The `cad_settings` field, the `cad_set_setting` key and the
     // persisted leaf are the same camelCase `leftDragPans`, and the host
