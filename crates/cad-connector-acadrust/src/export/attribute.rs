@@ -104,6 +104,10 @@ pub(super) fn emit_definition(
     dxf.horizontal_alignment = h_align_to_dxf(definition.text.h_align);
     dxf.vertical_alignment = v_align_to_dxf(definition.text.v_align);
     dxf.flags = flags_to_dxf(definition.flags);
+    // The separate R2007+ lock-position field (DXF group 280) is written from
+    // the domain's one `locked_position` flag alongside the group-70 bit; the
+    // reader maps either carrier back into that flag.
+    dxf.lock_position = definition.flags.locked_position;
     dxf.normal = Vector3::UNIT_Z;
     dxf.common = common;
     reasons.extend(text_losses(&definition.text));
@@ -197,6 +201,7 @@ pub(super) fn attributes_for(
         attrib.horizontal_alignment = h_align_to_dxf(text.h_align);
         attrib.vertical_alignment = v_align_to_dxf(text.v_align);
         attrib.flags = flags_to_dxf(value.flags);
+        attrib.lock_position = value.flags.locked_position;
         attrib.normal = Vector3::UNIT_Z;
         attrib.common = common_for_appearance(doc, value, ctx);
         reasons.extend(text_losses(&text));

@@ -14,6 +14,17 @@
 
 use super::HostCore;
 
+/// Largest source archive the page-setup import will read and decode.
+///
+/// The platform read hands over the complete file bytes (native hosts use their
+/// own file reader, not the 1 MiB `read_named_file` limit); this bound is
+/// applied **before** the archive decode, so a mistyped huge file is refused
+/// (`psetupin.source_too_large`) without running the decoder on it.
+pub const PAGE_SETUP_IMPORT_MAX_BYTES: u64 = 128 * 1024 * 1024;
+
+/// Maximum accepted source path length, in bytes.
+pub const PAGE_SETUP_IMPORT_PATH_MAX_BYTES: usize = 4096;
+
 /// One stored named page setup the Page Setup Manager and the Plot dialog list.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PageSetupSummary {
@@ -50,6 +61,37 @@ pub struct PageSetupList {
     pub setups: Vec<PageSetupSummary>,
     /// The maximum number of entries the store retains.
     pub cap: u32,
+    /// The last cross-drawing import/listing state, when the host has run one.
+    /// `None` on a fresh session so the existing read's wire shape is unchanged.
+    pub import: Option<PageSetupImportStatus>,
+}
+
+/// The source archive whose named page setups were last listed/imported.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PageSetupImportSource {
+    pub path: String,
+    pub setups: Vec<PageSetupSummary>,
+}
+
+/// The cross-drawing page-setup import state the Manager polls.
+///
+/// Every field is real host state: `active` is a read/decode in flight,
+/// `error` is the stable refusal text of the last attempt, `imported` /
+/// `redefined` are the names a completed import actually wrote, and
+/// `source_path`/`setups` are the most recently decoded source library.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PageSetupImportStatus {
+    pub active: bool,
+    /// Monotonic counter incremented when a request is admitted and when it
+    /// settles, so the UI can correlate its poll with the request it sent.
+    pub revision: u64,
+    pub source_path: Option<String>,
+    pub setups: Vec<PageSetupSummary>,
+    pub error: Option<String>,
+    pub imported: Vec<String>,
+    pub redefined: Vec<String>,
+    /// Whether the last settled operation was a successful import.
+    pub applied: bool,
 }
 
 impl HostCore {
@@ -61,25 +103,28 @@ impl HostCore {
         let controller = self.controller.borrow();
         let store = &controller.session.page_setups;
         PageSetupList {
-            setups: store
-                .setups()
-                .map(|setup| PageSetupSummary {
-                    name: setup.name.clone(),
-                    paper_size_name: setup.paper_size_name.clone(),
-                    paper_width: setup.paper_width,
-                    paper_height: setup.paper_height,
-                    margin_left: setup.margins.left,
-                    margin_bottom: setup.margins.bottom,
-                    margin_right: setup.margins.right,
-                    margin_top: setup.margins.top,
-                    rotation: setup.rotation.to_degrees() as i16,
-                    scale_numerator: setup.scale_numerator,
-                    scale_denominator: setup.scale_denominator,
-                    plot_type: cad_db::plot_type_token(setup.plot_type).to_string(),
-                    paper_units: cad_db::paper_units_token(setup.paper_units).to_string(),
-                })
-                .collect(),
+            setups: store.setups().map(page_setup_summary).collect(),
             cap: store.cap() as u32,
+            import: self.page_setup_import_status(),
         }
+    }
+}
+
+/// Project one stored setup onto the shared listing shape.
+pub(crate) fn page_setup_summary(setup: &cad_db::NamedPageSetup) -> PageSetupSummary {
+    PageSetupSummary {
+        name: setup.name.clone(),
+        paper_size_name: setup.paper_size_name.clone(),
+        paper_width: setup.paper_width,
+        paper_height: setup.paper_height,
+        margin_left: setup.margins.left,
+        margin_bottom: setup.margins.bottom,
+        margin_right: setup.margins.right,
+        margin_top: setup.margins.top,
+        rotation: setup.rotation.to_degrees() as i16,
+        scale_numerator: setup.scale_numerator,
+        scale_denominator: setup.scale_denominator,
+        plot_type: cad_db::plot_type_token(setup.plot_type).to_string(),
+        paper_units: cad_db::paper_units_token(setup.paper_units).to_string(),
     }
 }

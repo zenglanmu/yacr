@@ -205,6 +205,105 @@ pub(crate) fn battorder_refuses_an_incomplete_order_without_writing() {
     assert!(!app.can_undo(&DocumentId(1)));
 }
 #[test]
+pub(crate) fn battorder_keeps_constant_attributes_in_place_and_refuses_their_move() {
+    let constant = AttributeFlags {
+        constant: true,
+        ..AttributeFlags::default()
+    };
+    let (mut app, mut session) = application_with_attributes(
+        &[
+            ("KEEP", "K", constant, 0),
+            ("A", "1", AttributeFlags::default(), 1),
+            ("B", "2", AttributeFlags::default(), 2),
+        ],
+        &[vec![
+            attribute_value("KEEP", "K", constant),
+            attribute_value("A", "1", AttributeFlags::default()),
+            attribute_value("B", "2", AttributeFlags::default()),
+        ]],
+    );
+    let before = revision_of(&app);
+    // Moving A above KEEP would shift the constant definition: refused before
+    // any row is written.
+    let error = execute(
+        &mut app,
+        &mut session,
+        CommandId::Extended(ExtendedCommandId::BattOrder),
+        CommandPayload::Attribute(AttributeCommand::Order(AttributeOrderCommand {
+            block: "TITLE".into(),
+            tags: vec!["A".into(), "KEEP".into(), "B".into()],
+        })),
+    )
+    .expect_err("a constant attribute cannot be shifted");
+    assert!(
+        error.to_string().contains("attribute.constant_order"),
+        "{error}"
+    );
+    assert_eq!(revision_of(&app), before, "the refusal writes nothing");
+    assert!(!app.can_undo(&DocumentId(1)));
+
+    // Reordering only the non-constant definitions keeps KEEP in slot 0 and is
+    // one transaction / one undo step.
+    let outcome = execute(
+        &mut app,
+        &mut session,
+        CommandId::Extended(ExtendedCommandId::BattOrder),
+        CommandPayload::Attribute(AttributeCommand::Order(AttributeOrderCommand {
+            block: "TITLE".into(),
+            tags: vec!["KEEP".into(), "B".into(), "A".into()],
+        })),
+    )
+    .expect("non-constant definitions may move");
+    assert!(outcome.changes.is_some());
+    assert_eq!(revision_of(&app), Revision(before.0 + 1), "one revision");
+    assert!(app.can_undo(&DocumentId(1)), "one undo step");
+    let insert = drawing(&app).model_space()[0].id;
+    assert_eq!(
+        tags_and_values(drawing(&app), insert),
+        vec![
+            ("KEEP".into(), "K".into()),
+            ("B".into(), "2".into()),
+            ("A".into(), "1".into()),
+        ]
+    );
+}
+#[test]
+pub(crate) fn attdef_writes_lock_annotative_and_text_options() {
+    let (mut app, mut session) = application_with_attributes(&[], &[]);
+    let before = revision_of(&app);
+    let mut payload = definition_payload("TAG", "D");
+    payload.flags.locked_position = true;
+    payload.flags.annotative = true;
+    payload.width_factor = 0.75;
+    payload.wrap_width = Some(12.0);
+    payload.oblique = 0.25;
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::Extended(ExtendedCommandId::AttDef),
+        CommandPayload::Attribute(AttributeCommand::Definition(payload)),
+    )
+    .expect("ATTDEF writes the full definition");
+    assert_eq!(revision_of(&app), Revision(before.0 + 1));
+    let definition = drawing(&app)
+        .block_entities(BlockId(1))
+        .into_iter()
+        .find_map(|member| match &member.geometry {
+            SemanticGeometry::AttributeDefinition(definition) => Some(definition.as_ref().clone()),
+            _ => None,
+        })
+        .expect("the block owns the new ATTDEF");
+    assert!(definition.flags.locked_position);
+    assert!(definition.flags.annotative);
+    assert!(!definition.flags.constant);
+    assert!(!definition.flags.invisible);
+    assert!(!definition.flags.verify);
+    assert!(!definition.flags.preset);
+    assert!((definition.text.width_factor - 0.75).abs() < 1e-12);
+    assert_eq!(definition.text.wrap_width, Some(12.0));
+    assert!((definition.text.oblique - 0.25).abs() < 1e-12);
+}
+#[test]
 pub(crate) fn burst_converts_values_including_constants_to_text_and_deletes_the_source() {
     let constant = AttributeFlags {
         constant: true,

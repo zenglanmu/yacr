@@ -15,6 +15,8 @@
 
 use cad_domain::{TableCellAlignment, TableRowKind};
 
+use crate::table_entity::TableGridOperation;
+
 /// One colour a typed table command assigns.
 ///
 /// The typed grammar spells the same two states for every colour field: an ACI
@@ -209,6 +211,15 @@ pub enum TablePayload {
     },
     /// `TABLEDIT UNMERGE <row> <col>`: split the range covering the cell.
     Unmerge { cell: TableCellAddress },
+    /// `TABLEDIT INSERTROW ABOVE|BELOW`, `TABLEDIT DELETEROW`,
+    /// `TABLEDIT INSERTCOL LEFT|RIGHT`, `TABLEDIT DELETECOL`: one row/column
+    /// grid edit anchored on the current `tableCell` of the selected table.
+    ///
+    /// The payload carries only the pure [`TableGridOperation`]; the command
+    /// resolves the anchor from the session's current cell (`tabledit.no_cell`
+    /// when there is none), applies the pure operator to the stored table and
+    /// writes the result in one transaction / one undo step.
+    Grid(TableGridOperation),
     /// `TABLEDIT FORMAT <row> <col> [ALIGN <code>] [ROTATION <degrees>]
     /// [COLOR <aci|BYLAYER>] [FILL <aci|NONE>] [LINEWEIGHT <mm|BYLAYER>]
     /// [BORDERCOLOR <aci|BYLAYER>] [BORDER <ON|OFF|SINGLE|DOUBLE> [<spacing>]]

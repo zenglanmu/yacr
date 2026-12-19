@@ -10,8 +10,9 @@
 //! * [`HostCore::cycle_selection`] — `Shift+Space`. It resolves the stack at the
 //!   **live cursor** through the one multi-candidate pick, then selects the next
 //!   candidate. `candidates[0]` is still what a click selects; a step only moves
-//!   to a hit the pick really found. There is no candidate list on the wire, so
-//!   a UI can never inject an identity.
+//!   to a hit the pick really found. The UI can never inject an identity: it
+//!   only sees the labels of the stack the pick already returned
+//!   ([`HostCore::selection_cycling_candidate_refs`]).
 //!
 //! A step answers named, stable status sentences when it does nothing
 //! (`selectioncycling.disabled`, `selectioncycling.no_cursor`,
@@ -39,20 +40,39 @@ impl HostCore {
     /// the **real** multi-candidate pick's answer at the live cursor; it is never
     /// re-derived here.
     pub fn selection_cycling_candidates(&self) -> (usize, Option<usize>) {
+        let (candidates, index, _) = self.live_selection_cycle();
+        (candidates, index)
+    }
+
+    /// The real candidate refs behind [`Self::selection_cycling_candidates`],
+    /// in pick order, for the status projection's label rows.
+    ///
+    /// They are the very refs the multi-candidate pick returned: the live
+    /// `Shift+Space` stack while a step is current, otherwise the hover stack.
+    /// An off variable or an empty stack yields no refs, never an invented
+    /// candidate.
+    pub fn selection_cycling_candidate_refs(&self) -> Vec<cad_domain::SelectionRef> {
+        self.live_selection_cycle().2
+    }
+
+    /// One read of the live stack: `(count, selected index, refs)`. Both public
+    /// projections use this, so the count, index and label rows can never come
+    /// from two different snapshots.
+    fn live_selection_cycle(&self) -> (usize, Option<usize>, Vec<cad_domain::SelectionRef>) {
         let value = self.controller.borrow().session.selection_cycling();
         if value <= 0 {
-            return (0, None);
+            return (0, None, Vec::new());
         }
         if let Some(step) = self.selection_cycle.step.borrow().as_ref() {
             // A step taken under a different setting is stale: only a step the
             // current value owns may be reported.
             if step.value == value {
-                return (step.candidates, Some(step.index));
+                return (step.candidates, Some(step.index), step.stack.clone());
             }
         }
         match self.selection_cycle.hover.borrow().as_ref() {
-            Some(overlap) => (overlap.candidates, None),
-            None => (0, None),
+            Some(overlap) => (overlap.candidates, None, overlap.stack.clone()),
+            None => (0, None, Vec::new()),
         }
     }
 
@@ -66,8 +86,17 @@ impl HostCore {
     /// Only called while `SELECTIONCYCLING` is positive: the badge data is not
     /// collected at all when the feature is off, so a disabled session costs no
     /// extra pick.
-    pub(super) fn record_hover_overlap(&self, point: [f64; 2], candidates: usize) {
-        *self.selection_cycle.hover.borrow_mut() = Some(HoverOverlap { point, candidates });
+    pub(super) fn record_hover_overlap(
+        &self,
+        point: [f64; 2],
+        stack: Vec<cad_domain::SelectionRef>,
+    ) {
+        let candidates = stack.len();
+        *self.selection_cycle.hover.borrow_mut() = Some(HoverOverlap {
+            point,
+            candidates,
+            stack,
+        });
     }
 
     /// Drop the recorded hover overlap (hover cleared, or the variable turned
@@ -184,6 +213,8 @@ impl HostCore {
             }
         };
         let target = picked[next].source.clone();
+        let stack: Vec<cad_domain::SelectionRef> =
+            picked.iter().map(|hit| hit.source.clone()).collect();
         *self.selection_cycle.step.borrow_mut() = Some(SelectionCycleStep {
             document: identity.0,
             viewport: identity.1,
@@ -193,6 +224,7 @@ impl HostCore {
             value,
             candidates: count,
             index: next,
+            stack,
         });
         // The one selection funnel: the ordinary `SELECT` command, exactly like a
         // click. Nothing here invents a selection or opens a transaction.

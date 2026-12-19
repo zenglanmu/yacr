@@ -263,7 +263,7 @@ pub enum CommandId {
     DimSpace,
     /// HATCH (Work-only): fill boundary entities with the session pattern parameters; one `AcDbHatch` entity in one transaction.
     /// `Hatch { refs }` is the **pre-selection** form, `HatchPattern { refs, request }` adds the typed pattern name and
-    /// `HatchPoints { seeds }` is the command's **Pick points** form (the `HatchPick` capture: internal point(s) resolved by
+    /// `HatchPoints { seeds, options }` is the command's **Pick points** form (the `HatchPick` capture: internal point(s) resolved by
     /// the HATCHPOINT pipeline). Full contract: [`crate::command_id::hatch`].
     Hatch,
     /// HATCHPOINT: create a HATCH from **one internal point** (project-specific selector, like SELECTINBOX/GRIPSTRETCH). Payload is `HatchPoint { seed

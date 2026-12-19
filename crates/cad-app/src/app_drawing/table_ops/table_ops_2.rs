@@ -17,11 +17,12 @@ impl Application {
                 CommandPayload::Table(payload) => match payload.as_ref() {
                     TablePayload::Style(_) => self.table_style(session, command),
                     TablePayload::Format { .. } => self.table_edit_format(session, command),
+                    TablePayload::Grid(_) => self.table_edit_grid(session, command),
                     _ => self.table_edit_merge(session, command),
                 },
                 _ => Err(table_refusal(
                     "tabledit.payload",
-                    "TABLEDIT needs a table payload (MERGE/UNMERGE/FORMAT) or the cell-text form",
+                    "TABLEDIT needs a table payload (MERGE/UNMERGE/FORMAT/INSERTROW/DELETEROW/INSERTCOL/DELETECOL) or the cell-text form",
                 )),
             },
             ExtendedCommandId::MatchCell => self.match_cell(session, command),
@@ -30,6 +31,149 @@ impl Application {
                 "not a table operation: {other:?}"
             ))),
         }
+    }
+
+    /// `TABLEDIT INSERTROW ABOVE|BELOW`, `TABLEDIT DELETEROW`,
+    /// `TABLEDIT INSERTCOL LEFT|RIGHT`, `TABLEDIT DELETECOL`.
+    ///
+    /// Pre-selection: exactly one directly addressable table, and the session's
+    /// current `tableCell` must belong to it (no cell is `tabledit.no_cell`, a
+    /// stale out-of-grid address is `tabledit.out_of_range`). The pure
+    /// `table_entity` operator produces the new grid (merge spans and margins
+    /// remapped by its rule table); the whole definition is then written in
+    /// one transaction / one undo step, keeping every cell's style and text.
+    fn table_edit_grid(
+        &mut self,
+        session: &SessionState,
+        command: &Command,
+    ) -> CadResult<CommandOutcome> {
+        let CommandPayload::Table(payload) = &command.payload else {
+            return Err(table_refusal(
+                "tabledit.payload",
+                "TABLEDIT row/column edits need a table payload",
+            ));
+        };
+        let TablePayload::Grid(operation) = payload.as_ref() else {
+            return Err(table_refusal(
+                "tabledit.payload",
+                format!(
+                    "the row/column edit does not accept the {} form",
+                    payload_name(payload)
+                ),
+            ));
+        };
+        let operation = *operation;
+        let selection = select_table(self, session, command, "tabledit")?;
+        if selection.table.rows().is_empty() && selection.table.columns().is_empty() {
+            return Err(table_refusal(
+                "table.op_empty",
+                format!(
+                    "TABLEDIT {} cannot edit table {}: the table has no rows and no columns",
+                    operation.label(),
+                    selection.before.id.0
+                ),
+            ));
+        }
+        if selection.table.rows().is_empty() || selection.table.columns().is_empty() {
+            return Err(table_refusal(
+                "table.grid_ragged",
+                format!(
+                    "TABLEDIT {} cannot edit table {}: the table has {} rows x {} columns; a grid \
+                     needs both rows and columns or neither",
+                    operation.label(),
+                    selection.before.id.0,
+                    selection.table.rows().len(),
+                    selection.table.columns().len()
+                ),
+            ));
+        }
+        let cell = session.table_cell().ok_or_else(|| {
+            table_refusal(
+                "tabledit.no_cell",
+                format!(
+                    "TABLEDIT {} needs a current table cell on table {}; pick a cell first \
+                     (the ribbon assembles this command only when cad_status.tableCell reports one)",
+                    operation.label(),
+                    selection.before.id.0
+                ),
+            )
+        })?;
+        if cell.entity != selection.before.id {
+            return Err(table_refusal(
+                "tabledit.no_cell",
+                format!(
+                    "the current table cell belongs to table {}, not the selected table {}",
+                    cell.entity.0, selection.before.id.0
+                ),
+            ));
+        }
+        let row_count = selection.table.rows().len();
+        let column_count = selection.table.columns().len();
+        let row = (cell.row as usize)
+            .checked_sub(1)
+            .filter(|row| *row < row_count);
+        let column = (cell.column as usize)
+            .checked_sub(1)
+            .filter(|column| *column < column_count);
+        let (Some(row), Some(column)) = (row, column) else {
+            return Err(table_refusal(
+                "tabledit.out_of_range",
+                format!(
+                    "the current cell ({}, {}) is outside table {}'s {row_count} rows x \
+                     {column_count} columns; pick a cell that still exists",
+                    cell.row, cell.column, selection.before.id.0
+                ),
+            ));
+        };
+        let (updated, change) = apply_grid_operation(&selection.table, operation, row, column)?;
+        let rows = updated.rows().len();
+        let columns = updated.columns().len();
+        let total_cells = (rows as u64).saturating_mul(columns as u64);
+        if rows > MAX_TABLE_ROWS as usize
+            || columns > MAX_TABLE_COLS as usize
+            || total_cells > MAX_TABLE_CELLS as u64
+        {
+            return Err(table_refusal(
+                "tabledit.too_large",
+                format!(
+                    "TABLEDIT {} would leave a {rows} x {columns} table ({total_cells} cells); \
+                     this build keeps tables within {MAX_TABLE_ROWS} x {MAX_TABLE_COLS} rows/\
+                     columns and {MAX_TABLE_CELLS} cells",
+                    operation.label()
+                ),
+            ));
+        }
+        let anchor_row = row + 1;
+        let anchor_column = column + 1;
+        commit_table_geometry(
+            self,
+            command.document,
+            &selection,
+            updated,
+            match operation {
+                crate::table_entity::TableGridOperation::InsertRowAbove => "insert table row",
+                crate::table_entity::TableGridOperation::InsertRowBelow => "insert table row",
+                crate::table_entity::TableGridOperation::DeleteRow => "delete table row",
+                crate::table_entity::TableGridOperation::InsertColumnLeft => "insert table column",
+                crate::table_entity::TableGridOperation::InsertColumnRight => "insert table column",
+                crate::table_entity::TableGridOperation::DeleteColumn => "delete table column",
+            },
+            &format!("tabledit.{}", operation.label()),
+            format!(
+                "TABLEDIT {}: anchored at cell ({anchor_row}, {anchor_column}) of table {}; the \
+                 table now has {} rows x {} columns (was {} x {}); {} merge(s) remapped, margins \
+                 {} -> {}; existing cell text/style kept; one transaction / one undo step",
+                operation.label(),
+                selection.before.id.0,
+                change.rows_after,
+                change.columns_after,
+                change.rows_before,
+                change.columns_before,
+                change.merge_remaps.len(),
+                change.margin_cells_before,
+                change.margin_cells_after
+            ),
+        )
     }
 
     /// `TABLEDIT FORMAT <row> <col> [ALIGN <code>] [ROTATION <degrees>]

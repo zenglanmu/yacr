@@ -35,11 +35,16 @@ fn selection_cycling_defaults_off_and_projects_its_block() {
     let status = session.snapshot(None, None, 0);
     let cycling = status
         .selection_cycling
+        .as_ref()
         .expect("the session always reports the block");
     assert_eq!(cycling.value, 0);
     assert!(!cycling.enabled, "0 is off");
     assert_eq!(cycling.candidates, 0, "nothing overlaps until a hover runs");
     assert!(cycling.index.is_none(), "no cycling step is live");
+    assert!(
+        cycling.candidate_rows.is_empty(),
+        "no candidates means no projected labels"
+    );
 
     let wire = serde_json::to_value(&status).expect("status serializes");
     // Camel-case keys the frontend parses; `index` is `null`, never omitted, so a
@@ -48,6 +53,100 @@ fn selection_cycling_defaults_off_and_projects_its_block() {
     assert_eq!(wire["selectionCycling"]["enabled"], false);
     assert_eq!(wire["selectionCycling"]["candidates"], 0);
     assert_eq!(wire["selectionCycling"]["index"], serde_json::Value::Null);
+    assert!(
+        wire["selectionCycling"].get("candidateRows").is_none(),
+        "an empty stack omits the additive label array"
+    );
+}
+
+#[test]
+fn snapshot_projects_real_candidate_rows_from_the_overlapping_stack() {
+    let session = hover_enabled_session(Rc::new(FakeFiles {
+        events: RefCell::new(Vec::new()),
+    }));
+    let p = |x: f64, y: f64| Point3 { x, y, z: 0.0 };
+    {
+        let mut controller = session.core.controller.borrow_mut();
+        controller
+            .create_line(p(5000.0, 5000.0), p(6000.0, 5000.0))
+            .expect("first line");
+        controller
+            .create_line(p(5000.0, 5000.0), p(6000.0, 5000.0))
+            .expect("coincident second line");
+        controller.fit().expect("the drawing fits");
+    }
+    session
+        .command("SETVAR SELECTIONCYCLING 1")
+        .expect("cycling is enabled");
+    let pixel = screen_of(&session, p(5500.0, 5000.0));
+    session
+        .handle_input(&pointer_at(InputKind::PointerMove, 1, pixel, None))
+        .expect("the hover move is admitted");
+
+    let status = session.snapshot(None, None, 0);
+    let cycling = status
+        .selection_cycling
+        .expect("the session always reports the block");
+    assert_eq!(cycling.candidates, 2, "two distinct overlapping lines");
+    assert!(cycling.index.is_none(), "a hover starts no cycling step");
+    let refs = session.core.selection_cycling_candidate_refs();
+    assert_eq!(
+        cycling.candidate_rows.len(),
+        cycling.candidates,
+        "one label row per real candidate"
+    );
+    assert_eq!(cycling.candidate_rows.len(), refs.len());
+
+    let c = session.core.controller.borrow();
+    let drawing = c.drawing().expect("a drawing is open");
+    for (position, (row, reference)) in cycling.candidate_rows.iter().zip(refs.iter()).enumerate() {
+        let entity = drawing
+            .entity(reference.entity)
+            .expect("every live candidate resolves");
+        assert_eq!(row.index, position);
+        assert_eq!(row.kind, entity.object.type_key);
+        assert_eq!(
+            row.layer,
+            drawing
+                .layer(entity.layer)
+                .expect("the candidate's layer")
+                .name
+        );
+        assert_eq!(
+            row.handle,
+            entity
+                .object
+                .source_handle
+                .clone()
+                .filter(|handle| !handle.trim().is_empty())
+        );
+    }
+    drop(c);
+
+    let wire = serde_json::to_value(session.snapshot(None, None, 0)).expect("serializes");
+    let rows = wire["selectionCycling"]["candidateRows"]
+        .as_array()
+        .expect("the additive candidateRows array is on the wire");
+    assert_eq!(rows.len(), 2);
+    assert_eq!(rows[0]["index"], 0);
+    assert_eq!(rows[1]["index"], 1);
+    assert!(rows[0]["kind"].is_string());
+    assert!(rows[0]["layer"].is_string());
+
+    let mut cycle = probe(InputKind::CycleSelection);
+    cycle.sequence = 2;
+    session
+        .handle_input(&cycle)
+        .expect("the keyboard-only step is admitted");
+    let cycled = session
+        .snapshot(None, None, 0)
+        .selection_cycling
+        .expect("the block is projected");
+    assert_eq!(cycled.index, Some(1), "the step lands on real candidate 1");
+    assert_eq!(
+        cycled.candidate_rows, cycling.candidate_rows,
+        "cycling changes the highlighted index, not the candidate stack"
+    );
 }
 
 #[test]

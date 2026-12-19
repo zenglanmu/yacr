@@ -8,16 +8,19 @@
 // `OK` / `Cancel` / `Help` footer.
 //
 // Real: the block choice (`cad_status.blocks`, named definitions only), Tag,
-// Prompt, Default, Height, Rotation, Position X/Y/Z and the four mode flags. `OK`
-// assembles the typed `ATTDEF …` line and submits it through the one command
-// funnel, then closes; the host re-validates the block, the tag, the text style
-// and the document and its verdict is what the command line shows. This dialog
-// reports no success of its own.
+// Prompt, Default, the five mode flags (Invisible / Constant / Verify / Preset /
+// Lock position), Justification's fixed value, the session text style, the
+// Annotative switch, Height, Rotation, Width factor, Oblique, Boundary width,
+// and Position X/Y/Z. `OK` assembles the typed `ATTDEF …` line (`LOCK`,
+// `ANNOTATIVE`, `WIDTH`, `WRAP`, `OBLIQUE`) and submits it through the one
+// command funnel, then closes; the host re-validates the block, the tag, the
+// text style and the document and its verdict is what the command line shows.
+// This dialog reports no success of its own.
 //
 // Pending (visible, disabled): `Justification` (the application always writes
 // left/baseline), `Text style` (the session's current style is what the host
-// resolves — the field only shows it), `Annotative`, `Boundary width`, `Lock
-// position`, `Multiple lines`, the `Pick point` affordance and `Help`.
+// resolves — the field only shows it), `Multiple lines`, the `Pick point`
+// affordance and `Help`.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons.tsx';
@@ -286,10 +289,14 @@ export function AttributeDefinitionDialog({ onClose }: AttributeDefinitionDialog
             </div>
             <label
               className="attdef-dialog__check"
-              data-pending="true"
-              title={t('attdef.pending.annotative')}
+              title={t('attdef.field.annotative')}
             >
-              <input type="checkbox" checked={false} disabled readOnly />
+              <input
+                type="checkbox"
+                checked={draft.annotative}
+                disabled={shellBusy}
+                onChange={event => set('annotative', event.target.checked)}
+              />
               <span>{t('attdef.field.annotative')}</span>
             </label>
             <div className="attdef-dialog__row">
@@ -319,17 +326,42 @@ export function AttributeDefinitionDialog({ onClose }: AttributeDefinitionDialog
               />
             </div>
             <div className="attdef-dialog__row">
+              <label className="attdef-dialog__label" htmlFor="attdef-width-factor">
+                {t('attdef.field.width_factor')}
+              </label>
+              <input
+                id="attdef-width-factor"
+                className="attdef-dialog__control"
+                inputMode="decimal"
+                value={draft.widthFactor}
+                disabled={shellBusy}
+                onChange={event => set('widthFactor', event.target.value)}
+              />
+            </div>
+            <div className="attdef-dialog__row">
+              <label className="attdef-dialog__label" htmlFor="attdef-oblique">
+                {t('attdef.field.oblique')}
+              </label>
+              <input
+                id="attdef-oblique"
+                className="attdef-dialog__control"
+                inputMode="decimal"
+                value={draft.oblique}
+                disabled={shellBusy}
+                onChange={event => set('oblique', event.target.value)}
+              />
+            </div>
+            <div className="attdef-dialog__row">
               <label className="attdef-dialog__label" htmlFor="attdef-boundary-width">
                 {t('attdef.field.boundary_width')}
               </label>
               <input
                 id="attdef-boundary-width"
                 className="attdef-dialog__control"
-                value=""
-                disabled
-                readOnly
-                data-pending="true"
-                title={t('attdef.pending.boundary_width')}
+                inputMode="decimal"
+                value={draft.wrapWidth}
+                disabled={shellBusy}
+                onChange={event => set('wrapWidth', event.target.value)}
               />
             </div>
             <p className="attdef-dialog__pending" data-pending="true">

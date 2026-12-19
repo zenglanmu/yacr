@@ -418,14 +418,20 @@ pub(crate) struct SelectionCycleStep {
     pub candidates: usize,
     /// The zero-based index of the selected candidate.
     pub index: usize,
+    /// The real candidate refs from the same multi-candidate pick, in pick
+    /// order, so the status projection can label exactly this stack.
+    pub stack: Vec<cad_domain::SelectionRef>,
 }
 /// The overlap stack size the last hover query resolved at one cursor point.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) struct HoverOverlap {
     /// The logical cursor point the hover query ran at.
     pub point: [f64; 2],
     /// The number of distinct candidates under the pickbox.
     pub candidates: usize,
+    /// The real candidate refs from the same multi-candidate pick, in pick
+    /// order, so the badge/list labels exactly this stack.
+    pub stack: Vec<cad_domain::SelectionRef>,
 }
 /// Registered queue empty-to-nonempty wake callback.
 pub(crate) type RequestWaker = Rc<dyn Fn()>;

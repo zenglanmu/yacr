@@ -80,14 +80,35 @@ pub enum LayoutPayload {
         rotation: PlotRotation,
     },
     /// `PSETUPIN <source-layout> <target-layout>`: copy a **stored** page setup
-    /// from one layout of this drawing to another (same-drawing import; there is
-    /// no cross-drawing transfer in this build).
+    /// from one layout of this drawing to another (same-drawing copy).
     ///
     /// The source must carry a stored `PLOTSETTINGS` row: the A4 fallback is
     /// never synthesized into a real record (`psetupin.no_source`). The copied
     /// record is re-keyed to the target and marked
     /// [`cad_db::PlotProvenance::Authored`].
+    ///
+    /// Cross-drawing import is the separate `PSETUPIN LIST <path>` /
+    /// `PSETUPIN FROM <path> …` grammar ([`Self::PageSetupImportList`] /
+    /// [`Self::PageSetupImport`]); it never reinterprets this same-drawing form.
     PageSetupIn { source: String, target: String },
+    /// `PSETUPIN LIST <path>`: host-owned read of a source `.ymodel` archive's
+    /// named page-setup library. It changes no drawing; the result is exposed
+    /// through the next `cad_page_setups` read (the `import` block).
+    PageSetupImportList { source: String },
+    /// `PSETUPIN FROM <path> <name>... [REDEFINE]`: import named page setups
+    /// from a source `.ymodel` archive into this drawing's named library.
+    ///
+    /// Host-owned: the host reads the source through the platform file seam,
+    /// decodes it through the installed [`cad_platform::DocumentArchive`]
+    /// (never a second archive implementation) and merges the rows through
+    /// [`crate::PageSetupLibrary::import_from`]. An app-only carrier (no host
+    /// archive/file lane) refuses by name (`psetupin.host_required`), never by
+    /// faking an empty success.
+    PageSetupImport {
+        source: String,
+        names: Vec<String>,
+        redefine: bool,
+    },
     /// `PAGESETUP SAVE <name> <layout>`: capture one layout's effective page
     /// setup into the drawing's **named page-setup library** under `name`.
     ///

@@ -457,6 +457,17 @@ function Shell() {
 
   // The global keydown handler (tool Enter/Escape, the chrome chords and the
   // document accelerators) lives in `shell/use-shell-shortcuts.ts`.
+  // `Shift+Space` and the status-bar/list-box clicks share this one callback:
+  // it queues the same `cycle_selection` host input and returns whether the
+  // session lane accepted it (a `false` lets the click surfaces report
+  // read-only instead of pretending a cycle happened).
+  const cycleSelection: (() => boolean) | null = status?.selectionCycling === undefined
+    ? null
+    : () => {
+      const accepted = pushInput({ kind: 'cycle_selection' });
+      if (!accepted) setError(t('status.selection_cycling.read_only'));
+      return accepted;
+    };
   useShellShortcuts({
     popupOpen,
     layout,
@@ -478,9 +489,7 @@ function Shell() {
     // Shift+Space steps the real overlap stack. Absent when the host does not
     // project `selectionCycling` (e.g. the read-only Web viewer), so the key
     // keeps its browser meaning there instead of sending an unknown wire kind.
-    cycleSelection: status?.selectionCycling === undefined
-      ? null
-      : () => { pushInput({ kind: 'cycle_selection' }); },
+    cycleSelection,
     submitCommand,
     saveGatePending,
     chromeSurfaces,
@@ -556,6 +565,7 @@ function Shell() {
     setDynamicPrompt: setDynamicPromptPreference,
     surfaceRef,
     canCommand,
+    cycleSelection,
     toolParameterPending,
     setToolParameterPending,
     setError,

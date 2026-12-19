@@ -6,6 +6,7 @@ use cad_domain::{
     Revision, StyleId, Transform3,
 };
 
+mod selection_cycle_candidates;
 mod selection_tests_entity;
 mod selection_tests_enum_options_come_from_the_real_tables_sorted;
 mod selection_tests_text_multiline_is_a_capability_of_the_single_tex;

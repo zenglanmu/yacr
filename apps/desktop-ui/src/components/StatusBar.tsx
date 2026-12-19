@@ -110,19 +110,41 @@ export function StatusBar() {
   const selectionCycling = statusSelectionCycling(shell.status);
   // The real `SC i/n` badge: the host's overlap-stack size plus the candidate
   // `Shift+Space` last selected, shown only while the display options are on
-  // and the stack holds more than one object. The shell value does not carry
-  // the input lane `Shift+Space` rides (`pushInput` stays inside the session
-  // wiring), so the badge is a read-only `<output>` whose title names the real
-  // key — never a button that pretends to cycle, and never a candidate name
-  // (the host does not project those).
+  // and the stack holds more than one object.
   const selectionBadge = selectionCyclingBadge(shell.status);
-  const selectionBadgeTitle = selectionBadge === null ? null
+  // The badge and the list box both click through the one `cycle_selection`
+  // input `Shift+Space` sends (the shell callback reports a refused lane in the
+  // banner). When the shell has no channel the badge stays a read-only
+  // `<output>` whose title says so — never a button that pretends to cycle.
+  const selectionCycleAction = shell.cycleSelection;
+  const selectionBadgeBaseTitle = selectionBadge === null ? null
     : selectionBadge.index === null
       ? t('status.selection_cycling.badge_idle_meaning', { count: selectionBadge.count })
       : t('status.selection_cycling.badge_meaning', {
         index: selectionBadge.index + 1,
         count: selectionBadge.count,
       });
+  const selectionBadgeTitle = selectionBadgeBaseTitle === null ? null
+    : `${selectionBadgeBaseTitle} ${t(selectionCycleAction === null
+      ? 'status.selection_cycling.read_only'
+      : 'status.selection_cycling.cycle_action')}`;
+  const cycleSelectionOnce = () => {
+    if (selectionCycleAction === null) return;
+    selectionCycleAction();
+  };
+  const selectionBadgeBody = selectionBadge === null ? null : (
+    <>
+      <span aria-hidden="true">{t('status.toggle.selection_cycling')}</span>{' '}
+      <span className="mono">
+        {selectionBadge.index === null
+          ? t('status.selection_cycling.badge_idle', { count: selectionBadge.count })
+          : t('status.selection_cycling.badge', {
+            index: selectionBadge.index + 1,
+            count: selectionBadge.count,
+          })}
+      </span>
+    </>
+  );
   const workspaceSnapshot = useWorkspaceSnapshot();
   const currentWorkspace = workspacePreset(workspaceSnapshot.currentId) ?? workspaceSnapshot.presets[0] ?? null;
   const workspaceLabel = currentWorkspace === null ? t('status.workspace') : workspaceName(currentWorkspace, t);
@@ -448,26 +470,35 @@ export function StatusBar() {
           />
         ) : null}
         {selectionBadge !== null ? (
-          // The `SC i/n` badge, from the host's real stack: the size of the
-          // overlap set at the live cursor and the candidate `Shift+Space` last
-          // selected (`–/n` before the first step). Read-only — the title and
-          // the accessible name carry the meaning and name the real key.
-          <output
-            className="statusbar__snap-kind statusbar__selection-cycle"
-            data-selection-cycle={selectionBadge.index === null ? 'idle' : 'live'}
-            title={selectionBadgeTitle ?? undefined}
-            aria-label={selectionBadgeTitle ?? undefined}
-          >
-            <span aria-hidden="true">{t('status.toggle.selection_cycling')}</span>{' '}
-            <span className="mono">
-              {selectionBadge.index === null
-                ? t('status.selection_cycling.badge_idle', { count: selectionBadge.count })
-                : t('status.selection_cycling.badge', {
-                  index: selectionBadge.index + 1,
-                  count: selectionBadge.count,
-                })}
-            </span>
-          </output>
+          selectionCycleAction !== null ? (
+            // The `SC i/n` badge, from the host's real stack: the size of the
+            // overlap set at the live cursor and the candidate `Shift+Space`
+            // last selected (`–/n` before the first step). Clicking it sends
+            // the very same `cycle_selection` input as `Shift+Space`.
+            <button
+              type="button"
+              className="ui-button ui-button--xs statusbar__snap-kind statusbar__selection-cycle"
+              data-selection-cycle={selectionBadge.index === null ? 'idle' : 'live'}
+              title={selectionBadgeTitle ?? undefined}
+              aria-label={selectionBadgeTitle ?? undefined}
+              onMouseDown={event => { event.preventDefault(); }}
+              onClick={cycleSelectionOnce}
+            >
+              {selectionBadgeBody}
+            </button>
+          ) : (
+            // No session input channel: the same readout stays a labelled
+            // read-only output and never fakes a cycle.
+            <output
+              className="statusbar__snap-kind statusbar__selection-cycle"
+              data-selection-cycle={selectionBadge.index === null ? 'idle' : 'live'}
+              data-selection-cycle-readonly="true"
+              title={selectionBadgeTitle ?? undefined}
+              aria-label={selectionBadgeTitle ?? undefined}
+            >
+              {selectionBadgeBody}
+            </output>
+          )
         ) : null}
       </div>
 

@@ -126,8 +126,8 @@ pub use cad_grip_session::CadGripSession;
 pub use cad_grip_size::CadGripSize;
 pub use cad_status::{
     CadCurrentProperties, CadFindOptions, CadGripSuppression, CadNamedUcsStatus, CadPolarSettings,
-    CadPolarTracking, CadRuntimeAliasStatus, CadSelectionCycling, CadStatus,
-    CadSystemVariableStatus, CadUcs,
+    CadPolarTracking, CadRuntimeAliasStatus, CadSelectionCycleCandidate, CadSelectionCycling,
+    CadStatus, CadSystemVariableStatus, CadUcs,
 };
 mod table_status;
 pub(crate) use document_capabilities::{document_capabilities, DocumentCapabilities};

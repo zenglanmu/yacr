@@ -24,6 +24,10 @@ pub(crate) struct CandidateBoundary {
     pub(crate) area: f64,
     /// Boundary edges the loop consumes (`0` for a whole closed entity).
     pub(crate) edge_count: usize,
+    /// Source entities that produced this boundary (the whole closed entity, or
+    /// every `LINE`/`ARC` edge of the face walk). Used by the boundary-set /
+    /// remove / add filtering; never stored on the committed hatch.
+    pub(crate) sources: Vec<EntityId>,
 }
 /// Why the shared boundary pick could not resolve a loop set.
 ///
@@ -93,20 +97,26 @@ impl Application {
 /// other geometry. The whole boundary pipeline runs per entity; a candidate whose
 /// pipeline refuses is likewise skipped, because an invalid ring can never be a
 /// boundary (and nothing is invented for it).
+/// The filter is applied **before** the edge face walk, so excluding one edge
+/// of a stitched face re-discovers the subdivision from the remaining edges
+/// instead of dropping an already-built face candidate.
 pub(crate) fn discover_candidates(
     database: &DrawingDatabase,
     session: &SessionState,
     document_id: DocumentId,
     scope: cad_db::LayerScope,
     seed: Point3,
+    filter: &SourceFilter,
 ) -> CadResult<Vec<CandidateBoundary>> {
-    let mut candidates = discover_closed_candidates(database, session, document_id, scope, seed);
+    let mut candidates =
+        discover_closed_candidates_filtered(database, session, document_id, scope, seed, filter);
     candidates.extend(discover_edge_faces(
         database,
         session,
         document_id,
         scope,
         seed,
+        filter,
     )?);
     Ok(candidates)
 }
@@ -123,9 +133,31 @@ pub(crate) fn discover_closed_candidates(
     scope: cad_db::LayerScope,
     seed: Point3,
 ) -> Vec<CandidateBoundary> {
+    discover_closed_candidates_filtered(
+        database,
+        session,
+        document_id,
+        scope,
+        seed,
+        &SourceFilter::default(),
+    )
+}
+
+/// [`discover_closed_candidates`] restricted by a [`SourceFilter`].
+pub(crate) fn discover_closed_candidates_filtered(
+    database: &DrawingDatabase,
+    session: &SessionState,
+    document_id: DocumentId,
+    scope: cad_db::LayerScope,
+    seed: Point3,
+    filter: &SourceFilter,
+) -> Vec<CandidateBoundary> {
     let plane = seed_plane(seed);
     let mut candidates = Vec::new();
     for entity in database.model_space() {
+        if !filter.allows(entity.id) {
+            continue;
+        }
         let reference = selection_ref(document_id, entity.id);
         if ref_visibility(
             database,
@@ -140,7 +172,7 @@ pub(crate) fn discover_closed_candidates(
         let Some(loop_) = closed_entity_loop(entity, &plane, seed) else {
             continue;
         };
-        if let Some(candidate) = boundary_candidate(loop_, 0) {
+        if let Some(candidate) = boundary_candidate(loop_, 0, vec![entity.id]) {
             candidates.push(candidate);
         }
     }
@@ -238,15 +270,20 @@ pub(crate) fn is_closed_candidate_geometry(geometry: &SemanticGeometry) -> bool 
 /// and the faces nested inside it are returned; a graph that holds the seed in no
 /// bounded region contributes nothing (the pick then reports
 /// `hatch.boundary_not_found`, exactly like a seed outside every closed entity).
+/// [`discover_edge_faces`] restricted by a [`SourceFilter`].
 pub(crate) fn discover_edge_faces(
     database: &DrawingDatabase,
     session: &SessionState,
     document_id: DocumentId,
     scope: cad_db::LayerScope,
     seed: Point3,
+    filter: &SourceFilter,
 ) -> CadResult<Vec<CandidateBoundary>> {
     let mut edges = Vec::new();
     for entity in database.model_space() {
+        if !filter.allows(entity.id) {
+            continue;
+        }
         let reference = selection_ref(document_id, entity.id);
         if ref_visibility(
             database,
@@ -258,7 +295,7 @@ pub(crate) fn discover_edge_faces(
         {
             continue;
         }
-        if let Some(edge) = edge_from_geometry(&entity.geometry, seed) {
+        if let Some(edge) = edge_from_geometry(entity.id, &entity.geometry, seed) {
             edges.push(edge);
         }
     }
@@ -295,10 +332,14 @@ pub(crate) fn face_boundary(face: &FaceLoop) -> Option<CandidateBoundary> {
         face.bulges.clone(),
         HatchLoopFlags(HatchLoopFlags::POLYLINE),
     );
-    boundary_candidate(loop_, face.edge_count)
+    boundary_candidate(loop_, face.edge_count, face.sources.clone())
 }
 /// Wrap a loop as a candidate, rejecting rings that cannot be boundaries.
-pub(crate) fn boundary_candidate(loop_: HatchLoop, edge_count: usize) -> Option<CandidateBoundary> {
+pub(crate) fn boundary_candidate(
+    loop_: HatchLoop,
+    edge_count: usize,
+    sources: Vec<EntityId>,
+) -> Option<CandidateBoundary> {
     let ring = loop_.sampled_ring();
     if ring.len() < 3 {
         return None;
@@ -312,5 +353,6 @@ pub(crate) fn boundary_candidate(loop_: HatchLoop, edge_count: usize) -> Option<
         ring,
         area,
         edge_count,
+        sources,
     })
 }

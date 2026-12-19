@@ -14,6 +14,14 @@
 //   * the typed `ATTDEF …` line, assembled with the host tokenizer's own quoting
 //     rules, or an explicit refusal when the draft cannot be represented.
 //
+// Real writes among the reference controls: the four classic mode flags plus
+// `Lock position` (`LOCK`), `Annotative` (`ANNOTATIVE`), `Width factor`
+// (`WIDTH`), `Oblique` (`OBLIQUE`) and `Boundary width` (`WRAP`, the attribute
+// text's wrap width). The host parser and the definition write already carry
+// all of them (`crates/cad-ui-core/src/session/commands/attribute.rs` and
+// `crates/cad-app/src/app_drawing/attribute_commands/definition.rs`), so the
+// dialog sends them on the same typed line.
+//
 // Nothing here invents a capability: the host is the semantic authority for the
 // block, the duplicate tag, the text style resolution and every limit, and it
 // reports its own verdict on the command line. The dialog reports no success.
@@ -78,6 +86,12 @@ export interface AttributeDefinitionDraft {
   readonly defaultValue: string;
   readonly height: string;
   readonly rotation: string;
+  /** `WIDTH <factor>`; `1` is the host default and is not sent. */
+  readonly widthFactor: string;
+  /** `OBLIQUE <degrees>`; `0` is the host default and is not sent. */
+  readonly oblique: string;
+  /** `WRAP <width>` (the reference `Boundary width`); empty means no wrap. */
+  readonly wrapWidth: string;
   readonly x: string;
   readonly y: string;
   readonly z: string;
@@ -85,27 +99,30 @@ export interface AttributeDefinitionDraft {
   readonly constant: boolean;
   readonly verify: boolean;
   readonly preset: boolean;
+  readonly lockPosition: boolean;
+  readonly annotative: boolean;
 }
 
 /** One real `Mode` checkbox, in the dialog's order. */
 export interface AttributeDefinitionModeField {
-  readonly id: 'invisible' | 'constant' | 'verify' | 'preset';
+  readonly id: 'invisible' | 'constant' | 'verify' | 'preset' | 'lockPosition';
   readonly labelKey: string;
 }
 
 /**
- * The four modelled `Mode` flags.
+ * The five modelled `Mode` flags.
  *
- * These are exactly the bits `AttributeFlags` stores for a new definition and the
- * grammar spells (`INVISIBLE`, `CONSTANT`, `VERIFY`, `PRESET`). The reference's
- * `Lock position` / `Multiple lines` boxes are not offered here: the first is not
- * exposed by the command's dialog form and the second is not modelled at all.
+ * These are exactly the bits `AttributeFlags` stores for a new definition and
+ * the grammar spells (`INVISIBLE`, `CONSTANT`, `VERIFY`, `PRESET`, `LOCK`).
+ * `Multiple lines` stays a disabled placeholder: the model stores no multi-line
+ * flag for a definition.
  */
 export const ATTRIBUTE_DEFINITION_MODES: readonly AttributeDefinitionModeField[] = Object.freeze([
   { id: 'invisible', labelKey: 'attdef.mode.invisible' },
   { id: 'constant', labelKey: 'attdef.mode.constant' },
   { id: 'verify', labelKey: 'attdef.mode.verify' },
   { id: 'preset', labelKey: 'attdef.mode.preset' },
+  { id: 'lockPosition', labelKey: 'attdef.field.lock_position' },
 ]);
 
 /** One disabled placeholder of the reference layout. */
@@ -118,30 +135,26 @@ export interface AttributeDefinitionPendingField {
 /**
  * The reference `Mode` boxes this build does not offer.
  *
- * `Lock position` is not exposed by the dialog's command form and `Multiple
- * lines` is not modelled at all, so both stay visible and disabled with their own
- * pending sentence instead of writing a flag the host would ignore.
+ * `Multiple lines` is not modelled at all, so it stays visible and disabled with
+ * its own pending sentence instead of writing a flag the host would ignore.
  */
 export const ATTRIBUTE_DEFINITION_PENDING_MODES: readonly AttributeDefinitionPendingField[] =
   Object.freeze([
-    { id: 'lockPosition', labelKey: 'attdef.field.lock_position', pendingKey: 'attdef.pending.lock_position' },
     { id: 'multipleLines', labelKey: 'attdef.field.multiple_lines', pendingKey: 'attdef.pending.multiple_lines' },
   ]);
 
 /**
  * The reference `Text Settings` controls this build does not model.
  *
- * `Justification` is fixed to left/baseline by the application, `Text style` is
- * the session token the host resolves (the row only displays it), `Annotative`
- * scaling is not modelled, and `Boundary width` belongs to the multi-line form
- * this build has no flag for.
+ * `Justification` is fixed to left/baseline by the application and `Text style`
+ * is the session token the host resolves (the row only displays it). Every other
+ * text-setting control is real: `Annotative` (`ANNOTATIVE`), `Height`, `Rotation`,
+ * `Width factor` (`WIDTH`), `Oblique` (`OBLIQUE`) and `Boundary width` (`WRAP`).
  */
 export const ATTRIBUTE_DEFINITION_PENDING_TEXT_SETTINGS: readonly AttributeDefinitionPendingField[] =
   Object.freeze([
     { id: 'justification', labelKey: 'attdef.field.justification', pendingKey: 'attdef.pending.justification' },
     { id: 'textStyle', labelKey: 'attdef.field.text_style', pendingKey: 'attdef.pending.text_style' },
-    { id: 'annotative', labelKey: 'attdef.field.annotative', pendingKey: 'attdef.pending.annotative' },
-    { id: 'boundaryWidth', labelKey: 'attdef.field.boundary_width', pendingKey: 'attdef.pending.boundary_width' },
   ]);
 
 /**
@@ -191,6 +204,7 @@ export const ATTDEF_REFUSAL = Object.freeze({
   noBlock: 'attdef.refusal.no_block',
   noTag: 'attdef.refusal.no_tag',
   badHeight: 'attdef.refusal.bad_height',
+  badWidth: 'attdef.refusal.bad_width',
   badNumber: 'attdef.refusal.bad_number',
   unrepresentable: 'attdef.refusal.unrepresentable',
 } as const);
@@ -231,6 +245,9 @@ export function attributeDefinitionDraftFor(
     defaultValue: '',
     height: reportedTextHeight(status),
     rotation: '0',
+    widthFactor: '1',
+    oblique: '0',
+    wrapWidth: '',
     x: '0',
     y: '0',
     z: '0',
@@ -238,6 +255,8 @@ export function attributeDefinitionDraftFor(
     constant: false,
     verify: false,
     preset: false,
+    lockPosition: false,
+    annotative: false,
   };
 }
 
@@ -316,6 +335,28 @@ export function attributeDefinitionCommand(
   if (rotation === null || x === null || y === null || z === null) {
     return { kind: 'refused', reasonKey: ATTDEF_REFUSAL.badNumber };
   }
+  const widthFactor = finiteNumber(draft.widthFactor);
+  if (widthFactor === null) {
+    return { kind: 'refused', reasonKey: ATTDEF_REFUSAL.badNumber };
+  }
+  if (widthFactor <= 0) {
+    return { kind: 'refused', reasonKey: ATTDEF_REFUSAL.badWidth };
+  }
+  const oblique = finiteNumber(draft.oblique);
+  if (oblique === null) {
+    return { kind: 'refused', reasonKey: ATTDEF_REFUSAL.badNumber };
+  }
+  const wrapText = draft.wrapWidth.trim();
+  let wrapWidth: number | null = null;
+  if (wrapText !== '') {
+    wrapWidth = finiteNumber(wrapText);
+    if (wrapWidth === null) {
+      return { kind: 'refused', reasonKey: ATTDEF_REFUSAL.badNumber };
+    }
+    if (wrapWidth <= 0) {
+      return { kind: 'refused', reasonKey: ATTDEF_REFUSAL.badWidth };
+    }
+  }
 
   const parts: string[] = ['ATTDEF', blockToken, tagToken, defaultToken];
   if (promptToken !== null) parts.push('PROMPT', promptToken);
@@ -324,9 +365,16 @@ export function attributeDefinitionCommand(
   parts.push('POSITION', formatNumber(x), formatNumber(y));
   if (z !== 0) parts.push(formatNumber(z));
   parts.push('HEIGHT', formatNumber(height), 'ROTATION', formatNumber(rotation));
+  // `WIDTH`/`OBLIQUE` defaults are the host defaults, so they are only spelled
+  // out when the form changes them; `WRAP` exists only when a boundary is set.
+  if (widthFactor !== 1) parts.push('WIDTH', formatNumber(widthFactor));
+  if (oblique !== 0) parts.push('OBLIQUE', formatNumber(oblique));
+  if (wrapWidth !== null) parts.push('WRAP', formatNumber(wrapWidth));
   if (draft.invisible) parts.push('INVISIBLE');
   if (draft.constant) parts.push('CONSTANT');
   if (draft.verify) parts.push('VERIFY');
   if (draft.preset) parts.push('PRESET');
+  if (draft.lockPosition) parts.push('LOCK');
+  if (draft.annotative) parts.push('ANNOTATIVE');
   return { kind: 'command', command: parts.join(' ') };
 }

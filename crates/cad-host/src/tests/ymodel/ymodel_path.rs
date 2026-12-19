@@ -82,12 +82,22 @@ pub(crate) struct YmodelFiles {
     /// A target the next `begin_save` must return instead of the source, so a
     /// Save As to a **different** file can be exercised.
     pub(crate) save_as: RefCell<Option<FileTarget>>,
+    /// Bytes one `begin_open_target` should deliver as an `Opened` event.
+    /// Used by the page-setup import contracts to drive the real host read
+    /// funnel without a real filesystem.
+    pub(crate) pending_open: RefCell<Option<Vec<u8>>>,
 }
 impl PlatformFiles for YmodelFiles {
     fn begin_open(&self) -> CadResult<()> {
         Ok(())
     }
-    fn begin_open_target(&self, _target: &FileTarget) -> CadResult<()> {
+    fn begin_open_target(&self, target: &FileTarget) -> CadResult<()> {
+        if let Some(bytes) = self.pending_open.borrow_mut().take() {
+            self.events.borrow_mut().push(FileEvent::Opened {
+                target: target.clone(),
+                bytes: Arc::from(bytes),
+            });
+        }
         Ok(())
     }
     fn begin_save(&self, purpose: SavePurpose, default_name: &str) -> CadResult<()> {

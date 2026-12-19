@@ -9,8 +9,8 @@
 //
 // The tab keeps the reference tab's **seven** panels in their reference order:
 //
-//   Rows          insert above / insert below / delete        (all pending)
-//   Columns       insert left / insert right / delete         (all pending)
+//   Rows          insert above / insert below / delete        (pending without a cell, real with one)
+//   Columns       insert left / insert right / delete         (pending without a cell, real with one)
 //   Merge         merge cells / unmerge cells                 (pending or real)
 //   Cell Styles   table style (live), match cell, cell style,
 //                 cell borders, cell margin                   (see below)
@@ -36,7 +36,10 @@
 //   address the cell. Never a fake button, never an invented address.
 // * **a cell reported** — the same seven panels, but the rows whose *whole*
 //   command is determined by that address become real commands carrying it
-//   (`TABLEDIT MERGE`, `TABLEDIT UNMERGE`, `TABLEDIT FORMAT …`, `MATCHCELL …`).
+//   (`TABLEDIT MERGE`, `TABLEDIT UNMERGE`, `TABLEDIT FORMAT …`, `MATCHCELL …`,
+//   and the six current-cell row/column edits `TABLEDIT INSERTROW ABOVE|BELOW`,
+//   `DELETEROW`, `INSERTCOL LEFT|RIGHT`, `DELETECOL` — the host anchors those
+//   on the same `tableCell`, so their command lines need no typed address).
 //   A row whose command still needs a value the chrome cannot know (a cell style
 //   name, a data format, a row-level text style/height, a margin, a block, a
 //   field, a symbol, a CSV path typed by hand) stays pending in both variants.
@@ -64,8 +67,10 @@
 //     guessing a file name.
 //   * the properties palette, a chrome-local shell action.
 //
-// Row/column insertion and deletion, data formats, named cell styles, data links
-// and extraction have no model in this build at all: those rows name the real
+// Row/column insertion and deletion are real host writes anchored on the
+// reported cell: the six rows stay pending only in the no-cell tab (where there
+// is no address to anchor them). Data formats, named cell styles, data links and
+// extraction still have no model in this build at all: those rows name the real
 // typed command line (or the absence of one) instead of pretending. Nothing here
 // is a local mirror of host state and no item invents a command id.
 import type { CadSelection } from '../cad/cad-status-types.ts';
@@ -321,10 +326,9 @@ function formatRow(
 // ---------------------------------------------------------------------------
 
 /**
- * Rows: the reference insert/delete rows have no host command at all — the grid
- * is fixed when the table is created, and the merge span is the one structural
- * edit the model has. They stay labelled and disabled rather than inventing a
- * row operation the document cannot store.
+ * Rows without a reported cell: the six row/column edits are anchored on the
+ * current `tableCell`, which this variant does not have, so the rows stay
+ * labelled and disabled and name the real typed commands.
  */
 const ROWS_PANEL: RibbonPanel = panel('contextual_table_rows', 'ribbon.panel.table_rows', [
   pendingItem('TABLEROWINSERTABOVE', 'ribbon.table.insert_above', 'plus', TABLE_CELL_PENDING_KEYS.rows),
@@ -493,6 +497,39 @@ function cellMergePanel(address: TableCellAddress): RibbonPanel {
 }
 
 /**
+ * Rows with a reported cell: all three rows are real `TABLEDIT` commands. The
+ * host anchors each one on the current `tableCell`, so the command line carries
+ * only the operation and its visual direction; a last-row delete is the host's
+ * own named refusal (`table.op_last_row`), not a disabled button.
+ */
+function cellRowsPanel(): RibbonPanel {
+  return panel('contextual_table_rows', 'ribbon.panel.table_rows', [
+    commandItem('TABLEROWINSERTABOVE', 'ribbon.table.insert_above', 'plus',
+      'TABLEDIT INSERTROW ABOVE'),
+    commandItem('TABLEROWINSERTBELOW', 'ribbon.table.insert_below', 'plus',
+      'TABLEDIT INSERTROW BELOW'),
+    commandItem('TABLEROWDELETE', 'ribbon.table.delete_row', 'trash',
+      'TABLEDIT DELETEROW'),
+  ]);
+}
+
+/**
+ * Columns with a reported cell: insert left/right and delete as real
+ * `TABLEDIT` commands anchored on the current cell; a last-column delete is the
+ * host's own named refusal (`table.op_last_column`).
+ */
+function cellColumnsPanel(): RibbonPanel {
+  return panel('contextual_table_columns', 'ribbon.panel.table_columns', [
+    commandItem('TABLECOLUMNINSERTLEFT', 'ribbon.table.insert_left', 'plus',
+      'TABLEDIT INSERTCOL LEFT'),
+    commandItem('TABLECOLUMNINSERTRIGHT', 'ribbon.table.insert_right', 'plus',
+      'TABLEDIT INSERTCOL RIGHT'),
+    commandItem('TABLECOLUMNDELETE', 'ribbon.table.delete_column', 'trash',
+      'TABLEDIT DELETECOL'),
+  ]);
+}
+
+/**
  * Cell Styles with a real `MATCHCELL`: the picked cell is the **source** and the
  * neighbour right or below is the destination — the one reference action that
  * needs no second pick in this build. A neighbour outside the reported grid is
@@ -589,8 +626,8 @@ function tableCellTab(address: TableCellAddress): RibbonTab {
     labelKey: 'ribbon.contextual.table',
     contextual: true,
     panels: Object.freeze([
-      ROWS_PANEL,
-      COLUMNS_PANEL,
+      cellRowsPanel(),
+      cellColumnsPanel(),
       cellMergePanel(address),
       cellStylesPanel(address),
       cellFormatPanel(address),

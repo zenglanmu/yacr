@@ -74,6 +74,7 @@ mod orbit_sensitivity;
 mod outliner;
 mod overlays;
 mod p4;
+mod page_setup_import;
 mod page_setups;
 pub mod param;
 pub mod policy;
@@ -103,7 +104,7 @@ pub use mechanical::{MechanicalTree, MechanicalTreeRow, MECHANICAL_TREE_MAX_ROWS
 pub use open::PathOpenOutcome;
 pub use outliner::{OutlinerRow, OutlinerTree, OUTLINER_MAX_ROWS};
 pub use overlays::{OverlayList, OverlayRow, OVERLAY_ROW_KEYS};
-pub use page_setups::{PageSetupList, PageSetupSummary};
+pub use page_setups::{PageSetupImportStatus, PageSetupList, PageSetupSummary};
 pub use param::{ParamList, ParamListRow};
 pub use recent::{
     recent_files_from_preference, RecentEntry, RECENT_FILES_CAP, RECENT_FILES_PREFERENCE_KEY,

@@ -337,6 +337,18 @@ impl Application {
                     point_report: None,
                 })
             }
+            // Cross-drawing page-setup import is host-owned: the file read and
+            // archive decode need the host's platform file seam and installed
+            // `DocumentArchive`. Reaching the application layer means the
+            // carrier has no such lane, so this is a named refusal rather than
+            // an empty success or a source path read here.
+            LayoutPayload::PageSetupImportList { .. } | LayoutPayload::PageSetupImport { .. } => {
+                Err(CadError::Unsupported(
+                    "psetupin.host_required: importing page setups from a .ymodel archive needs \
+                     the host file/archive lane; nothing was changed"
+                        .into(),
+                ))
+            }
             _ => Err(CadError::InvalidInput(
                 "pagesetup.invalid_payload: PAGESETUP/PSETUPIN need a \
                  Layout(PageSetup|PageSetupIn) payload"

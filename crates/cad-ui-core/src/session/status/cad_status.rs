@@ -106,7 +106,7 @@ impl CadPolarSettings {
 /// at the live cursor. Nothing here is a mirrored chrome value — the sysvar is the
 /// authority for the value and the host's multi-candidate pick is the authority
 /// for the count/index.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CadSelectionCycling {
     /// The raw session `SELECTIONCYCLING` value, verbatim (`-2..=2`).
@@ -129,6 +129,37 @@ pub struct CadSelectionCycling {
     /// `null` when no cycling step is live (no overlap, or the stack was cleared
     /// by a click, `Esc` or a cursor move beyond the pickbox aperture).
     pub index: Option<usize>,
+    /// The real candidate labels of the same stack, in pick order (`candidates`
+    /// rows). Omitted when the stack is empty/off or the projection cannot be
+    /// faithful (a stale ref); never a shortened or invented list.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub candidate_rows: Vec<CadSelectionCycleCandidate>,
+}
+
+/// One real row of the selection-cycling candidate list
+/// (`cad_status.selectionCycling.candidateRows[]`).
+///
+/// Projected from the same refs the multi-candidate pick returned: `kind` is
+/// the stored entity type key, `layer` the effective layer name, and the
+/// optional identity fields distinguish instances/sub-elements.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CadSelectionCycleCandidate {
+    /// Zero-based position in the candidate stack (`0` is the click top hit).
+    pub index: usize,
+    /// Stored entity type key (`AcDbLine`, …).
+    pub kind: String,
+    /// Effective layer name (resolved through the `INSERT` chain).
+    pub layer: String,
+    /// Stored source handle, omitted when the entity carries none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub handle: Option<String>,
+    /// Instance path for a block-instance member, omitted for a top-level ref.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub instance: Option<String>,
+    /// Sub-element key, omitted for a whole entity.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sub_element: Option<String>,
 }
 
 /// The live polar tracking vector (`cad_status.polarTracking`), or absent.

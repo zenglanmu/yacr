@@ -7,7 +7,7 @@
 //! the hatch plane's OCS 2D frame, and the selected `LINE`/`ARC` edges are
 //! chained into one loop per closed chain. The **Pick points** form
 //! (`DrawToolKind::HatchPick`) is the other source: it commits the captured
-//! internal point(s) as `CommandPayload::HatchPoints { seeds }` through this
+//! internal point(s) as `CommandPayload::HatchPoints { seeds, options }` through this
 //! **same** command, and [`super::hatch_points`] resolves them with the shared
 //! HATCHPOINT discovery pipeline (same candidate kinds, same `HatchGeometry::new`
 //! validation, no associativity).
@@ -202,12 +202,12 @@ impl Application {
             // selection as the boundary source. The discovery/island pipeline is
             // HATCHPOINT's and the fill parameters are the same session channel,
             // so this is one creation funnel, not a second implementation.
-            CommandPayload::HatchPoints { seeds } => {
-                self.create_hatch_from_points(session, command, seeds)
+            CommandPayload::HatchPoints { seeds, options } => {
+                self.create_hatch_from_points(session, command, seeds, options)
             }
             _ => Err(CadError::InvalidInput(
                 "Hatch needs a Hatch { refs }, HatchPattern { refs, request } or HatchPoints \
-                 { seeds } payload"
+                 { seeds, options } payload"
                     .into(),
             )),
         }
@@ -404,7 +404,7 @@ fn hatch_target_space(sources: &[cad_db::DbEntity], prefix: &str) -> CadResult<S
                     "{prefix}.block_space: boundary entity {} is inside block definition {}; a \
                      hatch is written next to its boundary in model space or a paper layout",
                     source.id.0, block.0
-                )))
+                )));
             }
         }
         match &space {
@@ -414,7 +414,7 @@ fn hatch_target_space(sources: &[cad_db::DbEntity], prefix: &str) -> CadResult<S
                     "{prefix}.mixed_space: boundary entity {} is in {:?} while an earlier \
                      boundary entity is in {existing:?}; one hatch needs one common space",
                     source.id.0, source.space
-                )))
+                )));
             }
             _ => {}
         }

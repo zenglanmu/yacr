@@ -36,8 +36,11 @@
 //!
 //! Session-only: this is "where the user is pointing", not document data, so it
 //! is never persisted, never bumps a revision and creates no history entry. Row
-//! and column **insertion/deletion** are still not modelled (the grid is fixed
-//! at creation), so nothing here can make a stale address valid.
+//! and column insertion/deletion (`TABLEDIT INSERTROW|DELETEROW|INSERTCOL|
+//! DELETECOL`) are anchored on this current cell; a structural edit can shift
+//! or remove the stored address, and the status projection re-validates it
+//! against the live grid (dropping it when the grid can no longer hold it,
+//! never clamping it to a neighbour).
 
 use cad_db::DrawingDatabase;
 use cad_domain::*;

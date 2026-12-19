@@ -24,7 +24,8 @@ import type {
   CadViewRange,
   WorldPoint,
 } from './cad-status-types.ts';
-import { statusSelectionCycling, type CadStatus } from './cad-status-shape.ts';
+import { type CadStatus } from './cad-status-shape.ts';
+import { parseSelectionCyclingBlock } from './cad-status-parse-selection-cycling.ts';
 
 // Phase keys the backend reports (`cad_app::import_phase_key`). A phase outside
 // this set is a contract violation, not a runtime surprise.
@@ -708,7 +709,7 @@ export function parseCadStatus(value: unknown): CadStatus {
   if (status.qpLocation !== undefined && status.qpLocation !== 0 && status.qpLocation !== 1) {
     throw Error('CAD_STATUS_INVALID');
   }
-  if (status.selectionCycling !== undefined && statusSelectionCycling(status) === null) throw Error('CAD_STATUS_INVALID');
+  if (status.selectionCycling !== undefined && parseSelectionCyclingBlock(status.selectionCycling) === null) throw Error('CAD_STATUS_INVALID');
   parsePolarBlocks(status);
   parseDynamicInputBlock(status);
   // The FIND dialog switches are optional for older hosts (and omitted without

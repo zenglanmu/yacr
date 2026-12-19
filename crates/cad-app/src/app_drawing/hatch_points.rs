@@ -30,8 +30,14 @@
 //! * boundary candidates and the island rule are the HATCHPOINT v1 set (whole
 //!   visible `Circle`/full `Ellipse`/closed `Polyline` plus stitched `LINE`/`ARC`
 //!   faces in the seed's `+Z` plane); the current selection is **not** read;
+//! * the creation-time [`HatchPickOptions`] (`boundary_set`, `excluded`,
+//!   `additions`) are applied inside this one pipeline: a boundary set narrows
+//!   the discovery sources, `excluded` removes sources **before** discovery
+//!   (re-discovery, never a forced loop deletion) and `additions` merges whole
+//!   closed loops into the result; the source entities are retained;
 //! * no gap tolerance (`HPGAPTOL`), no associativity (`HPASSOC`), no live
-//!   preview, no boundary set, no remove/undo per seed — all declared out of P0;
+//!   preview, no interactive transient remove/add state machine and no
+//!   current-viewport boundary-set default — all declared out of P0;
 //! * the boundary entities are **retained**; one transaction / one undo step.
 //!
 //! # Refusals (stable codes, nothing written)
@@ -44,18 +50,55 @@
 //!   `hatch.boundary_ambiguous` — the shared pick rules (the official "a closed
 //!   boundary could not be determined" case is `hatch.boundary_not_found`);
 //! * `hatch.boundary_face_degenerate` and every `HatchGeometry::new`
-//!   creation-path rejection, mapped through [`hatch_creation_refusal`].
+//!   creation-path rejection, mapped through [`hatch_creation_refusal`];
+//! * `hatch.set_empty` / `hatch.set_not_candidate` — the boundary set is
+//!   `Some` but empty, or names a ref that is not a visible, directly
+//!   addressable, model-space closed shape or `LINE`/`ARC` edge in the seed
+//!   plane (never widened back to the whole drawing);
+//! * `hatch.remove_not_candidate` — an `excluded` ref is not such a source;
+//! * `hatch.add_not_candidate` — an `additions` ref is not a whole closed
+//!   circle/full ellipse/closed polyline in the seed plane;
+//! * `hatch.add_conflict` — an added entity is also excluded, or the added loop
+//!   duplicates a loop already in the boundary definition.
+//!
+//! # Creation-time boundary options (`HatchPickOptions`)
+//!
+//! The options apply only to this **Pick points** payload; the `HatchPick`
+//! capture keeps collecting points only, and the Select Objects payloads
+//! (`Hatch`/`HatchPattern`) never read these options.
+//!
+//! * **Boundary set** — `Some(refs)` restricts every seed's discovery sources to
+//!   exactly those entities; an empty set is refused and a seed outside the named
+//!   set is the shared `hatch.boundary_not_found` (no whole-drawing fallback).
+//! * **Remove boundaries (`excluded`)** — the named entities are removed from
+//!   the discovery source set *before* the closed-entity scan and the `LINE`/
+//!   `ARC` face walk, so the boundary is re-discovered from what remains. An
+//!   excluded island therefore disappears and the filled area grows; excluding
+//!   every containing boundary refuses with `hatch.boundary_not_found`; source
+//!   entities are never deleted.
+//! * **Add boundaries (`additions`)** — whole closed shapes are converted to
+//!   bulged loops and appended to the loop set merged across seeds. They are
+//!   merged **after** the `boundary_set`-filtered discovery and do not have to
+//!   be named in `boundary_set` (fixed combined rule). A new loop inside the
+//!   existing boundary is a new island, an enclosing loop is a new outer loop;
+//!   a duplicate loop or an entity also listed in `excluded` is
+//!   `hatch.add_conflict`, and touching/crossing additions are refused by
+//!   `HatchGeometry::new`.
 
 #![allow(unused_imports, unused_macros)]
 use super::*;
 
+use std::collections::BTreeSet;
+
 use super::hatch_boundary::{plane_projection, plane_tolerance};
 use super::hatch_internal_point::{
-    choose_boundary, discover_candidates, hatch_pick_refusal, seed_plane,
+    choose_boundary, discover_candidates, discovery_source, hatch_pick_refusal, seed_plane,
+    whole_closed_candidate, SourceFilter,
 };
 use super::hatch_parameters::{
     hatch_creation_refusal, hatch_diagnostic, hatch_parameters, hatch_style,
 };
+use crate::command_id::hatch::HatchPickOptions;
 
 /// Relative tolerance for deciding two discovered rings are the same boundary
 /// (`1e-9` world units, the same scale HATCHEDIT's remove-boundaries match uses).
@@ -81,6 +124,12 @@ pub(crate) struct PickedBoundaries {
     pub(crate) seeds_2d: Vec<[f64; 2]>,
     /// One row per seed, for the diagnostic.
     pub(crate) per_seed: Vec<SeedBoundary>,
+    /// Distinct boundary-set entities when `options.boundary_set` was `Some`.
+    pub(crate) boundary_set_count: Option<usize>,
+    /// Distinct excluded entities validated for the Remove option.
+    pub(crate) removed_count: usize,
+    /// Loops merged from the Add option.
+    pub(crate) added_count: usize,
 }
 
 /// Validate the seed list and return the plane frame they share.
@@ -139,14 +188,67 @@ pub(crate) fn resolve_picked_boundaries(
     document_id: DocumentId,
     scope: cad_db::LayerScope,
     seeds: &[Point3],
+    options: &HatchPickOptions,
 ) -> CadResult<PickedBoundaries> {
     let plane = seed_plane_for(seeds)?;
     let to_2d = plane_projection(&plane);
+    // `seed_plane_for` already refused an empty list; the options are validated
+    // against the shared first-seed plane, like every other candidate.
+    let first_seed = seeds[0];
+    let mut filter = SourceFilter::default();
+    let mut boundary_set_count = None;
+    if let Some(refs) = &options.boundary_set {
+        if refs.is_empty() {
+            return Err(CadError::InvalidInput(
+                "hatch.set_empty: the pick-points boundary set is empty; name at least one entity \
+                 or leave the boundary set unset (whole-drawing discovery)"
+                    .into(),
+            ));
+        }
+        let mut allowed = BTreeSet::new();
+        for reference in refs {
+            discovery_source(database, session, document_id, scope, first_seed, reference)
+                .map_err(|detail| {
+                    CadError::InvalidInput(format!("hatch.set_not_candidate: {detail}"))
+                })?;
+            allowed.insert(reference.entity);
+        }
+        boundary_set_count = Some(allowed.len());
+        filter.allowed = Some(allowed);
+    }
+    let mut removed_ids = BTreeSet::new();
+    for reference in &options.excluded {
+        discovery_source(database, session, document_id, scope, first_seed, reference).map_err(
+            |detail| CadError::InvalidInput(format!("hatch.remove_not_candidate: {detail}")),
+        )?;
+        filter.excluded.insert(reference.entity);
+        removed_ids.insert(reference.entity);
+    }
+    let mut additions = Vec::new();
+    let mut addition_ids = BTreeSet::new();
+    for reference in &options.additions {
+        if !addition_ids.insert(reference.entity) {
+            continue;
+        }
+        if filter.excluded.contains(&reference.entity) {
+            return Err(CadError::InvalidInput(format!(
+                "hatch.add_conflict: entity {} is listed as both removed (excluded) and added \
+                 (additions); one entity cannot be removed and added at the same time",
+                reference.entity.0
+            )));
+        }
+        let candidate =
+            whole_closed_candidate(database, session, document_id, scope, first_seed, reference)
+                .map_err(|detail| {
+                    CadError::InvalidInput(format!("hatch.add_not_candidate: {detail}"))
+                })?;
+        additions.push(candidate);
+    }
     let mut loops: Vec<HatchLoop> = Vec::new();
     let mut seeds_2d = Vec::with_capacity(seeds.len());
     let mut per_seed = Vec::with_capacity(seeds.len());
     for seed in seeds.iter().copied() {
-        let candidates = discover_candidates(database, session, document_id, scope, seed)?;
+        let candidates = discover_candidates(database, session, document_id, scope, seed, &filter)?;
         let (outer, islands) =
             choose_boundary(&candidates, to_2d(seed)).map_err(hatch_pick_refusal)?;
         let mut edge_count = 0;
@@ -167,11 +269,29 @@ pub(crate) fn resolve_picked_boundaries(
         });
         seeds_2d.push(to_2d(seed));
     }
+    let mut added_count = 0usize;
+    for candidate in &additions {
+        if loops
+            .iter()
+            .any(|existing| same_ring(existing, &candidate.loop_))
+        {
+            let source = candidate.sources.first().map_or(0, |id| id.0);
+            return Err(CadError::InvalidInput(format!(
+                "hatch.add_conflict: added boundary entity {source} duplicates a boundary loop \
+                 already in the hatch boundary definition"
+            )));
+        }
+        loops.push(candidate.loop_.clone());
+        added_count += 1;
+    }
     Ok(PickedBoundaries {
         loops,
         plane,
         seeds_2d,
         per_seed,
+        boundary_set_count,
+        removed_count: removed_ids.len(),
+        added_count,
     })
 }
 
@@ -223,7 +343,13 @@ impl Application {
         command: &Command,
         seed: Point3,
     ) -> CadResult<CommandOutcome> {
-        self.create_hatch_from_picked_seeds(session, command, &[seed], false)
+        self.create_hatch_from_picked_seeds(
+            session,
+            command,
+            &[seed],
+            false,
+            &HatchPickOptions::default(),
+        )
     }
 
     /// HATCH *Pick points*: fill the boundaries discovered from `seeds`.
@@ -238,8 +364,9 @@ impl Application {
         session: &SessionState,
         command: &Command,
         seeds: &[Point3],
+        options: &HatchPickOptions,
     ) -> CadResult<CommandOutcome> {
-        self.create_hatch_from_picked_seeds(session, command, seeds, true)
+        self.create_hatch_from_picked_seeds(session, command, seeds, true, options)
     }
 
     fn create_hatch_from_picked_seeds(
@@ -248,6 +375,7 @@ impl Application {
         command: &Command,
         seeds: &[Point3],
         pick_points: bool,
+        options: &HatchPickOptions,
     ) -> CadResult<CommandOutcome> {
         // Seed-list validation first, exactly like HATCHPOINT's finite-seed check:
         // a bad payload is refused before any space/parameter/document work.
@@ -274,7 +402,7 @@ impl Application {
                 .ok_or_else(|| CadError::InvalidInput("document not open".into()))?;
             let database = document.drawing.as_ref();
             let scope = database.root_layer_scope();
-            resolve_picked_boundaries(database, session, document_id, scope, seeds)?
+            resolve_picked_boundaries(database, session, document_id, scope, seeds, options)?
         };
         let loop_count = picked.loops.len();
 
@@ -342,6 +470,40 @@ impl Application {
                 },
                 message,
             });
+            if let Some(count) = picked.boundary_set_count {
+                outcome.diagnostics.push(Diagnostic {
+                    object: Some(object),
+                    code: "hatch.points_boundary_set".into(),
+                    message: format!(
+                        "HATCH pick points boundary set: discovery was limited to {count} named \
+                         source entity(ies); the search never widened back to the whole drawing"
+                    ),
+                });
+            }
+            if picked.removed_count > 0 {
+                outcome.diagnostics.push(Diagnostic {
+                    object: Some(object),
+                    code: "hatch.points_removed".into(),
+                    message: format!(
+                        "HATCH pick points Remove boundaries: {} source entity(ies) were excluded \
+                         from the boundary definition before discovery and the boundary was \
+                         re-discovered; the source entities are retained",
+                        picked.removed_count
+                    ),
+                });
+            }
+            if picked.added_count > 0 {
+                outcome.diagnostics.push(Diagnostic {
+                    object: Some(object),
+                    code: "hatch.points_added".into(),
+                    message: format!(
+                        "HATCH pick points Add boundaries: {} whole closed shape(s) were merged \
+                         into the boundary definition after discovery; the source entities are \
+                         retained",
+                        picked.added_count
+                    ),
+                });
+            }
         }
         Ok(outcome)
     }

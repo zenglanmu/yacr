@@ -74,7 +74,9 @@ pub(crate) fn parse_positive_integer(text: &str) -> Option<u32> {
     text.parse::<u32>().ok().filter(|value| *value > 0)
 }
 /// Parse the `TABLEDIT MERGE <row> <col> <height> <width>` /
-/// `TABLEDIT UNMERGE <row> <col>` / `TABLEDIT FORMAT <row> <col> …` forms.
+/// `TABLEDIT UNMERGE <row> <col>` / `TABLEDIT FORMAT <row> <col> …` forms and
+/// the current-cell row/column edits (`INSERTROW ABOVE|BELOW`, `DELETEROW`,
+/// `INSERTCOL LEFT|RIGHT`, `DELETECOL`).
 ///
 /// `None` when the first token is not one of those words (or `STYLE`), so the
 /// caller can fall through to the cell-text grammar. A recognised word with a
@@ -90,6 +92,46 @@ pub(crate) fn parse_positive_integer(text: &str) -> Option<u32> {
 pub fn parse_tabledit_option_argument(argument: &str) -> Option<TablePayload> {
     let text = argument.trim_start();
     let (word, rest) = split_first_token(text)?;
+    if word.eq_ignore_ascii_case("INSERTROW") {
+        let tokens: Vec<&str> = rest.split_whitespace().collect();
+        if tokens.len() != 1 {
+            return None;
+        }
+        let operation = if tokens[0].eq_ignore_ascii_case("ABOVE") {
+            TableGridOperation::InsertRowAbove
+        } else if tokens[0].eq_ignore_ascii_case("BELOW") {
+            TableGridOperation::InsertRowBelow
+        } else {
+            return None;
+        };
+        return Some(TablePayload::Grid(operation));
+    }
+    if word.eq_ignore_ascii_case("DELETEROW") {
+        if !rest.trim().is_empty() {
+            return None;
+        }
+        return Some(TablePayload::Grid(TableGridOperation::DeleteRow));
+    }
+    if word.eq_ignore_ascii_case("INSERTCOL") {
+        let tokens: Vec<&str> = rest.split_whitespace().collect();
+        if tokens.len() != 1 {
+            return None;
+        }
+        let operation = if tokens[0].eq_ignore_ascii_case("LEFT") {
+            TableGridOperation::InsertColumnLeft
+        } else if tokens[0].eq_ignore_ascii_case("RIGHT") {
+            TableGridOperation::InsertColumnRight
+        } else {
+            return None;
+        };
+        return Some(TablePayload::Grid(operation));
+    }
+    if word.eq_ignore_ascii_case("DELETECOL") {
+        if !rest.trim().is_empty() {
+            return None;
+        }
+        return Some(TablePayload::Grid(TableGridOperation::DeleteColumn));
+    }
     if word.eq_ignore_ascii_case("MERGE") {
         let tokens: Vec<&str> = rest.split_whitespace().collect();
         if tokens.len() != 4 {

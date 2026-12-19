@@ -376,6 +376,7 @@ pub(crate) fn payload_name(payload: &TablePayload) -> &'static str {
         TablePayload::Format { .. } => "FORMAT",
         TablePayload::MatchCell { .. } => "MATCHCELL",
         TablePayload::Style(_) => "STYLE",
+        TablePayload::Grid(operation) => operation.label(),
     }
 }
 pub(crate) fn address_label(address: TableCellAddress) -> String {

@@ -83,7 +83,9 @@ pub(crate) fn invalid_table_argument_reason(selector: &str, text: &str) -> Strin
          `TABLE <rows> <cols> <col_width> <row_height> <x> <y>` (`-TABLE` accepts the same \
          grammar), `TABLEDIT <row> <col> [text...]` with a 1-based cell address, \
          `TABLEDIT MERGE <row> <col> <height> <width>`, `TABLEDIT UNMERGE <row> <col>` and \
-         `TABLEDIT FORMAT <row> <col> [ALIGN <TL|TC|TR|ML|MC|MR|BL|BC|BR>] [ROTATION <degrees>]`; \
+         `TABLEDIT FORMAT <row> <col> [ALIGN <TL|TC|TR|ML|MC|MR|BL|BC|BR>] [ROTATION <degrees>]`, \
+         the current-cell row/column edits `TABLEDIT INSERTROW ABOVE|BELOW`, \
+         `TABLEDIT DELETEROW`, `TABLEDIT INSERTCOL LEFT|RIGHT` and `TABLEDIT DELETECOL`; \
          nothing was changed",
         text.trim()
     )

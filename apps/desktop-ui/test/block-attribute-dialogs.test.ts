@@ -12,11 +12,18 @@ import { parseCadStatus } from '../src/cad/cad-status.ts';
 import { blockAttributesOf } from '../src/cad/cad-status-shape.ts';
 import { localSelectorFor } from '../src/commands/local-selectors.ts';
 import { admitCommandText, setCommandCatalog } from '../src/commands/commands.ts';
-import { isAttributeSyncArgument, isEnhancedAttributeEditArgument } from '../src/commands/argument-attribute-grammar.ts';
 import {
+  isAttributeOrderArgument,
+  isAttributeSyncArgument,
+  isEnhancedAttributeEditArgument,
+} from '../src/commands/argument-attribute-grammar.ts';
+import {
+  BLOCK_ATTRIBUTE_REFUSAL,
   BLOCK_ATTRIBUTE_MANAGER_COLUMNS,
   BLOCK_ATTRIBUTE_SETTINGS_FIELDS,
   ENHANCED_ATTRIBUTE_EDITOR_TABS,
+  attributeOrderCommand,
+  attributeOrderMoveCommand,
   attributeSyncCommand,
   attributeValueEditable,
   blockAttributeBlockLabel,
@@ -241,6 +248,78 @@ test('ATTSYNC and EATTEDIT commands are exactly the host grammar', () => {
   assert.equal(admitted.kind, 'admitted');
 });
 
+test('BATTORDER Move Up/Down sends the complete reordered definition list', () => {
+  const rows = [
+    { tag: 'A', flags: { constant: false } },
+    { tag: 'B', flags: { constant: false } },
+    { tag: 'C', flags: { constant: false } },
+  ];
+  assert.deepEqual(attributeOrderMoveCommand('door', rows, 1, 'up'), {
+    kind: 'command',
+    command: 'BATTORDER door B,A,C',
+  });
+  assert.deepEqual(attributeOrderMoveCommand('door', rows, 1, 'down'), {
+    kind: 'command',
+    command: 'BATTORDER door A,C,B',
+  });
+  assert.deepEqual(attributeOrderMoveCommand('My Block', rows, 0, 'down'), {
+    kind: 'command',
+    command: 'BATTORDER "My Block" B,A,C',
+  });
+  // A tag with whitespace keeps the whole comma list one quoted token.
+  assert.deepEqual(
+    attributeOrderMoveCommand('door', [{ tag: 'A B', flags: { constant: false } }, { tag: 'C', flags: { constant: false } }], 1, 'up'),
+    { kind: 'command', command: 'BATTORDER door "C,A B"' },
+  );
+  assert.deepEqual(attributeOrderCommand('door', ['B', 'A']), {
+    kind: 'command',
+    command: 'BATTORDER door B,A',
+  });
+  // Constant rows are fixed: selecting one, or the neighbour that would shift
+  // it, is refused by name instead of sending an order the host refuses.
+  const withConstant = [
+    { tag: 'A', flags: { constant: false } },
+    { tag: 'K', flags: { constant: true } },
+    { tag: 'B', flags: { constant: false } },
+  ];
+  assert.deepEqual(attributeOrderMoveCommand('door', withConstant, 1, 'up'), {
+    kind: 'refused', reasonKey: BLOCK_ATTRIBUTE_REFUSAL.constantAttribute,
+  });
+  assert.deepEqual(attributeOrderMoveCommand('door', withConstant, 0, 'down'), {
+    kind: 'refused', reasonKey: BLOCK_ATTRIBUTE_REFUSAL.constantAttribute,
+  });
+  // Boundary and unselected moves are refused, never sent as a no-op line.
+  assert.deepEqual(attributeOrderMoveCommand('door', rows, 0, 'up'), {
+    kind: 'refused', reasonKey: BLOCK_ATTRIBUTE_REFUSAL.noMove,
+  });
+  assert.deepEqual(attributeOrderMoveCommand('door', rows, 2, 'down'), {
+    kind: 'refused', reasonKey: BLOCK_ATTRIBUTE_REFUSAL.noMove,
+  });
+  assert.deepEqual(attributeOrderMoveCommand('door', rows, null, 'up'), {
+    kind: 'refused', reasonKey: BLOCK_ATTRIBUTE_REFUSAL.noSelection,
+  });
+  assert.deepEqual(attributeOrderMoveCommand('', rows, 0, 'down'), {
+    kind: 'refused', reasonKey: BLOCK_ATTRIBUTE_REFUSAL.noBlockName,
+  });
+  // A comma or double quote in a tag cannot survive the BATTORDER grammar.
+  for (const tag of ['A,B', 'A"B', 'A\nB']) {
+    assert.deepEqual(
+      attributeOrderMoveCommand('door', [{ tag, flags: { constant: false } }, { tag: 'C', flags: { constant: false } }], 0, 'down'),
+      { kind: 'refused', reasonKey: BLOCK_ATTRIBUTE_REFUSAL.unrepresentable },
+      tag,
+    );
+  }
+  // Every generated line passes the frontend grammar mirror and admission.
+  for (const command of ['BATTORDER door B,A,C', 'BATTORDER "My Block" B,A,C', 'BATTORDER door "C,A B"']) {
+    assert.equal(
+      isAttributeOrderArgument(command.slice('BATTORDER '.length)),
+      true,
+      command,
+    );
+    assert.equal(admitCommandText(command, { status: baseStatus }).kind, 'admitted', command);
+  }
+});
+
 test('the settings shell has every reference field, all disabled', async () => {
   const ids = BLOCK_ATTRIBUTE_SETTINGS_FIELDS.map(field => field.id);
   assert.deepEqual(ids, [
@@ -273,6 +352,14 @@ test('the dialogs mount through the shared chrome surfaces and the one funnel', 
   assert.ok(manager.includes('createPortal('));
   assert.ok(manager.includes('blockAttributeBlockOptions(model)'));
   assert.ok(manager.includes('await shell.submitCommand(syncPlan.command)'));
+  assert.ok(manager.includes('attributeOrderMoveCommand(active.name, definitions, effectiveIndex, direction)'));
+  assert.ok(manager.includes('onClick={() => { void move(moveUpPlan); }}'));
+  assert.ok(manager.includes('onClick={() => { void move(moveDownPlan); }}'));
+  assert.ok(manager.includes('data-selected='));
+  assert.ok(manager.includes('block_attribute.manager.row_select_hint'));
+  // Edit.../Remove stay disabled placeholders; only Move Up/Down and Sync write.
+  assert.ok(manager.includes("{t('block_attribute.manager.edit')}"));
+  assert.ok(manager.includes("{t('block_attribute.manager.remove')}"));
   assert.ok(manager.includes('<BlockAttributeSettingsDialog'));
   assert.ok(manager.includes("import './block-attribute-dialogs.css'"));
   assert.equal(/[\u3400-\u9fff]/.test(manager), false, 'no hardcoded CJK');

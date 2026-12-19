@@ -4874,3 +4874,37 @@ NOT VERIFIED；逐像素 baseline NOT RUN。按要求本轮结束后暂停。
 | 静态门禁：i18n **8227** / file-size **5956** / naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / baseline / diff --check | 全部通过；i18n `AutoCAD`/`2024` 命中 0 |
 
 边界：见各 lane 报告；本轮无新截图；`DYNMODE` 负值仍不可表示；Copy 单落点不吃多夹点；Table 格式引擎未接命令/写回；调研未改仓库。
+
+## 96. 第九十三轮（2026-12-20）：HATCH 边界集、ATTDEF/BATTMAN、PSETUPIN 导入、表格行列命令、选择候选列表、MTEXT 写回纯模型、调研
+
+- **HATCH 边界集/Remove/Add（Rust）**：`CandidateBoundary.sources`/`PlanarEdge.source`/`FaceLoop.sources`；`HatchPickOptions
+  {boundary_set,excluded,additions}` 接创建管线；边界集只限 Pick Points；Remove 重新发现（不删源实体、移岛面积变大、移外框/无界拒绝）；
+  Add 合并 loop（新岛/外框/冲突/非法 ref 具名拒绝）；一事务/一步 undo；未做前端/关联性/视口默认集。
+- **ATTDEF/BATTMAN（Rust+TS）**：ATTDEF 对话框接 Lock/Annotative/Width/Oblique/Boundary width；BATTMAN Move Up/Down 走真实
+  `BATTORDER`（constant 禁用/`attribute.constant_order`，一条事务）；connector `lock_position`（DXF 280）与 flags 分开读写并合并
+  到 domain `locked_position`，roundtrip 测试；Edit/Remove 仍 pending。
+- **PSETUPIN/Import（Rust+TS）**：新增 `PSETUPIN LIST <path>` / `PSETUPIN FROM <path> <name>... [REDEFINE]`（`-PSETUPIN` 同）；
+  宿主经 PlatformFiles 有界读取+`DocumentArchive::read` 解码源 `.ymodel`（≤128MiB、仅 .ymodel、取消/陈旧/失败拒绝、不写当前库）；
+  `PageSetupLibrary::import_from` 整批原子、同名冲突/redefine、容量/重复拒绝；Manager Import 真实（路径输入+名称勾选+Redefine/
+  Cancel，无原生文件选择器）；保留旧同图复制；无 FORMAT_MINOR 变化。
+- **Table 行列命令（Rust+TS）**：`TABLEDIT INSERTROW ABOVE|BELOW`、`DELETEROW`、`INSERTCOL LEFT|RIGHT`、`DELETECOL`；用
+  `table_entity::ops` 重建 `TableGeometry`（保留 text/style/font/alignment/rotation/borders/colors/合并/边距/宽高），一条事务/undo；
+  无 cell/越界/最后行列/空表/ragged/too_large 具名拒绝；contextual-table 6 项在有 cell 时真实，无 cell 仍 pending。
+- **选择循环候选列表（Rust+TS）**：`selectionCycling.candidateRows`（index/kind/layer/handle/instance/sub_element，同 pick_candidates，
+  最多16，全有或全无）；`SELECTIONCYCLING` 徽标为按钮、`SelectionCycleList` 真实标签+高亮+点击循环（无通道只读）；值2对话框未做。
+- **MTEXT 格式写回 P1（TS 纯模型）**：新 `text-format-edit.ts`：Bold/Italic/Underline/Color 可逆编辑（`\f…|b1|i1;`/`\L`/`\C`/`\c`，
+  `{}` 组），全文/区间（UTF-16 解码文本偏移），未知码原样保留、畸形拒绝；未接 UI（raw textarea 选区不是解码区间，不伪造）。
+- **调研 29/30**：Grips R/S/M/ghost 清单（Mirror 默认替换/Copy 保留、selection 回写、marker 门控、ghost 预算）；HATCH 关联性 P0
+  清单（assoc.paths minor 63、DXF 97/330、构造器/事务重建风险；minor 63 三路竞争建议 HATCH 63/视口 64/Table 65）。
+
+### 第九十三轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `cargo test --workspace --locked --no-fail-fast -- --test-threads=1` | **EXIT 0**（清理 target/debug 192G 后从零重建） |
+| `(cd apps/desktop-ui && npm test)` | exit 0；**3338 passed / 0 failed** |
+| `cargo fmt --all -- --check` | 通过 |
+| 静态门禁：i18n **8257** / file-size **5966** / naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / baseline / diff --check | 全部通过；i18n `AutoCAD`/`2024` 命中 0 |
+
+边界：见各 lane 报告；PSETUPIN 仅 `.ymodel` 路径输入、无原生文件选择器/进度分包；MTEXT 写回未接 UI；选择循环无值2对话框；
+HATCH 无前端/关联性；Table 无 per-table direction 与 format 写回；本轮无新截图。

@@ -67,15 +67,16 @@ use super::hatch_stitch::{
 
 use crate::picking::ref_visibility;
 
+mod boundary_set;
 mod edge_from_geometry;
 mod seed_edge_tolerance;
+pub(crate) use boundary_set::{discovery_source, whole_closed_candidate, SourceFilter};
 pub(crate) use edge_from_geometry::{
     choose_boundary, distance_to_arc, distance_to_segment, edge_from_geometry, hatch_pick_refusal,
     loop_distance, ring_area, seed_plane,
 };
 pub(crate) use seed_edge_tolerance::{
     boundary_candidate, closed_entity_loop, discover_candidates, discover_closed_candidates,
-    discover_edge_faces, face_boundary, is_closed_candidate_geometry, selection_ref,
-    BoundaryPickError, CandidateBoundary, AREA_TIE_TOLERANCE, SEED_EDGE_TOLERANCE,
-    UPWARD_NORMAL_TOLERANCE,
+    face_boundary, is_closed_candidate_geometry, selection_ref, BoundaryPickError,
+    CandidateBoundary, AREA_TIE_TOLERANCE, SEED_EDGE_TOLERANCE, UPWARD_NORMAL_TOLERANCE,
 };

@@ -13,15 +13,16 @@
 //!   exact complement, like ARRAYRECT) and takes no in-command picks;
 //! * `HatchPattern { refs, request }` — the same pre-selection plus the typed
 //!   pattern name/file selection;
-//! * `HatchPoints { seeds }` — the **Pick points** form: the internal point(s)
-//!   the running HATCH command captured, resolved by the shared HATCHPOINT
-//!   discovery pipeline (see below).
+//! * `HatchPoints { seeds, options }` — the **Pick points** form: the internal
+//!   point(s) the running HATCH command captured, resolved by the shared
+//!   HATCHPOINT discovery pipeline plus the creation-time
+//!   [`HatchPickOptions`] boundary options (see below).
 
 //! ## Pick points (`HatchPoints`, P0)
 //!
 //! `DrawToolKind::HatchPick` is HATCH's internal-point capture: it captures
 //! free points (no entity picks, no selection) and commits through
-//! `CommandId::Hatch` with `HatchPoints { seeds }`. The capture arity is
+//! `CommandId::Hatch` with `HatchPoints { seeds, options }`. The capture arity is
 //! `Exact(1)` in P0 — one point, then **Enter** applies (Esc cancels through the
 //! generic capture cancel) — while the command layer already accepts N seeds and
 //! merges their loop sets into **one** hatch. Every seed runs the HATCHPOINT
@@ -31,21 +32,50 @@
 //! The discovered boundary entities are retained (no associativity) and the
 //! hatch is one entity in one transaction / one undo step.
 //!
+//! ## Creation-time boundary options (`HatchPickOptions`)
+//!
+//! [`HatchPickOptions`] rides the `HatchPoints` payload and is applied inside the
+//! one resolve/create pipeline; the capture itself still only collects points:
+//!
+//! * **Boundary set** — `Some(refs)` limits the discovery candidates to exactly
+//!   those visible, directly addressable, model-space sources (whole closed
+//!   shapes or `LINE`/`ARC` edges in the seed's `+Z` plane). An empty set is
+//!   `hatch.set_empty`; a non-candidate ref is `hatch.set_not_candidate`; the
+//!   search never falls back to the whole drawing. The default is the whole
+//!   drawing (the current-viewport default is not modelled in P0). Select
+//!   Objects (`Hatch { refs }`) never reads these options.
+//! * **Remove boundaries** — `excluded` removes source entities from the
+//!   boundary definition *before* discovery, so the boundary is re-discovered
+//!   from the remaining sources (never a forced loop deletion). Source entities
+//!   are retained. Removing an island grows the filled area; removing every
+//!   containing boundary is the shared `hatch.boundary_not_found` refusal. An
+//!   invalid ref is `hatch.remove_not_candidate`.
+//! * **Add boundaries** — `additions` converts whole closed shapes in the seed
+//!   plane into loops and merges them into the discovered loop set (a new island
+//!   or a new enclosing outer loop). Additions are merged after the
+//!   `boundary_set`-filtered discovery and are not required to be in
+//!   `boundary_set`; adding an entity also listed in `excluded` or a loop that
+//!   duplicates the existing boundary definition is `hatch.add_conflict`;
+//!   touching/crossing loops are refused by the creation validator; an invalid
+//!   ref is `hatch.add_not_candidate`.
+//!
 //! Pick-points refusals (stable, nothing written): `hatch.points` (empty seed
 //! list), `hatch.points_not_model` (non-model active space),
-//! `hatch.points_mixed_plane` (a seed on another elevation), plus the shared
-//! `hatch.boundary_invalid` / `hatch.boundary_on_edge` /
-//! `hatch.boundary_not_found` (the official "a closed boundary could not be
-//! determined" case) / `hatch.boundary_ambiguous` /
+//! `hatch.points_mixed_plane` (a seed on another elevation), the boundary-option
+//! refusals above, plus the shared `hatch.boundary_invalid` /
+//! `hatch.boundary_on_edge` / `hatch.boundary_not_found` (the official "a closed
+//! boundary could not be determined" case) / `hatch.boundary_ambiguous` /
 //! `hatch.boundary_face_degenerate` and every `HatchGeometry::new` rejection.
-//! The summary diagnostic is `hatch.points_boundary`.
+//! The summary diagnostics are `hatch.points_boundary`, plus
+//! `hatch.points_boundary_set`, `hatch.points_removed` and `hatch.points_added`
+//! when the corresponding option was used.
 //!
 //! Deliberate P0 limits: one captured point (the payload is multi-seed, the
-//! capture widens to `AtLeast(1)` in P1), the creation-time boundary set is the
-//! HATCHPOINT v1 candidate set, no per-seed undo/remove, **no gap tolerance
-//! (`HPGAPTOL`), no associativity (`HPASSOC`) and no live preview**
-//! (the React host cannot paint an overlay above the native CAD partition).
-//! The selection is not read on this form.
+//! capture widens to `AtLeast(1)` in P1), no interactive transient remove/add
+//! state machine (the options arrive on the payload), no current-viewport
+//! default boundary set, **no gap tolerance (`HPGAPTOL`), no associativity
+//! (`HPASSOC`) and no live preview** (the React host cannot paint an overlay
+//! above the native CAD partition). The selection is not read on this form.
 //!
 //! ## Boundary subset
 //!
@@ -123,8 +153,9 @@
 //!
 //! ## NOT IMPLEMENTED
 //!
-//! Gap tolerance (`HPGAPTOL`), associativity (`HPASSOC`), a creation-time
-//! boundary set, per-seed undo/remove, the `-HATCH` Draw Boundary polyline form,
+//! Gap tolerance (`HPGAPTOL`), associativity (`HPASSOC`), interactive
+//! creation-time Remove/Add selection and the current-viewport boundary-set
+//! default, per-seed undo/remove, the `-HATCH` Draw Boundary polyline form,
 //! self-intersecting boundary loops (refused, never trimmed or repaired), a
 //! pattern picker dialog, gradient creation from `HATCH` (that is
 //! [`crate::CommandId::Gradient`]), a live preview and a per-span dash phase
@@ -135,6 +166,7 @@
 //! to rebuild from.
 
 use crate::PatternFileText;
+use cad_domain::SelectionRef;
 
 /// The pattern a typed `HATCH PATTERN` / `HATCH PATTERNFILE` line selected.
 ///
@@ -162,4 +194,36 @@ pub enum HatchPatternRequest {
         /// The file content the host read.
         text: PatternFileText,
     },
+}
+
+/// The creation-time boundary options of HATCH **Pick points**.
+///
+/// The options ride [`crate::CommandPayload::HatchPoints`] and are applied
+/// inside the one resolve/create pipeline; the interactive `HatchPick` capture
+/// sends the default (it only collects points) and the Select Objects form
+/// (`Hatch { refs }`) never reads them. The default is the pre-option behavior:
+/// whole-drawing discovery, nothing removed, nothing added.
+///
+/// Full contract: the module docs above (`Creation-time boundary options`).
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct HatchPickOptions {
+    /// `Boundary set`: `None` (the default) searches every visible closed
+    /// candidate (whole closed shapes and `LINE`/`ARC` edge faces) in the seed's
+    /// `+Z` plane; `Some(refs)` searches exactly those source entities and
+    /// never widens back to the whole drawing. An empty `Some` is
+    /// `hatch.set_empty`; an invalid ref is `hatch.set_not_candidate`.
+    pub boundary_set: Option<Vec<SelectionRef>>,
+    /// **Remove boundaries**: source entities excluded from the boundary
+    /// definition before the boundary is re-discovered. Source entities are
+    /// retained (never deleted); removing an island drops the island loop,
+    /// removing every containing boundary is `hatch.boundary_not_found`.
+    /// Invalid refs are `hatch.remove_not_candidate`.
+    pub excluded: Vec<SelectionRef>,
+    /// **Add boundaries**: whole closed shapes appended to the discovered loop
+    /// set after the `boundary_set`-filtered discovery. Additions do not have to
+    /// belong to `boundary_set`; an addition also listed in `excluded`, or a
+    /// loop duplicating the existing boundary definition, is
+    /// `hatch.add_conflict`; crossing/touching loops are refused by the
+    /// creation validator; invalid refs are `hatch.add_not_candidate`.
+    pub additions: Vec<SelectionRef>,
 }

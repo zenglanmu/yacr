@@ -473,10 +473,9 @@ pub enum CommandPayload {
     HatchPoint {
         seed: Point3,
     },
-    /// HATCH *Pick points*: the captured internal points (P0 one, the layer
-    /// accepts N), resolved by the HATCHPOINT pipeline into one hatch. Contract:
-    /// [`crate::command_id::hatch`].
-    HatchPoints { seeds: Vec<Point3> },
+    /// HATCH *Pick points*: captured internal points (layer accepts N) + creation-time
+    /// [`crate::command_id::hatch::HatchPickOptions`]; capture sends default, selection never reads them.
+    HatchPoints { seeds: Vec<Point3>, options: crate::command_id::hatch::HatchPickOptions },
     /// BOUNDARY from one internal point plus the `-BOUNDARY` options; see
     /// [`crate::command_id::boundary`].
     BoundaryPoint(crate::command_id::boundary::BoundaryInput),

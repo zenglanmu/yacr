@@ -36,6 +36,32 @@ fn with_cycling(core: &HostCore, value: i32) {
         .expect("the value is inside the documented domain");
 }
 
+/// The real multi-candidate stack at `pixel`, resolved exactly as the hover
+/// and `Shift+Space` paths do.
+fn picked_candidates_at(core: &HostCore, pixel: [f64; 2]) -> Vec<cad_domain::SelectionRef> {
+    let policy = core.tolerance_policy();
+    let c = core.controller.borrow();
+    let drawing = c.drawing().expect("the demo document");
+    let viewport = &c.application.workspace.viewports[&c.viewport_id];
+    cad_app::picking::pick_candidates_at_screen(
+        &drawing,
+        c.document_id,
+        &viewport.camera,
+        pixel,
+        viewport.logical_size,
+        &policy,
+        cad_app::BackFacePolicy::Cull,
+        &c.session.layer_overrides,
+        &c.session.hidden_entities,
+        c.application.vendor_representations.as_deref(),
+    )
+    .expect("the pixel produces a pick")
+    .candidates
+    .into_iter()
+    .map(|hit| hit.source)
+    .collect()
+}
+
 #[test]
 fn a_hover_records_the_real_overlap_stack_even_before_any_step() {
     let core = hover_core();
@@ -53,6 +79,11 @@ fn a_hover_records_the_real_overlap_stack_even_before_any_step() {
     assert_eq!(
         candidates, 2,
         "two distinct entities really share the pickbox"
+    );
+    assert_eq!(
+        core.selection_cycling_candidate_refs(),
+        picked_candidates_at(&core, pixel),
+        "the projected refs are the same multi-candidate pick stack, in order"
     );
     assert!(
         index.is_none(),
@@ -72,6 +103,56 @@ fn a_hover_records_the_real_overlap_stack_even_before_any_step() {
     let pixel = screen_of(&off, p(5500.0, 5000.0));
     dispatch_pointer(&off, hover_cursor(&off, pixel));
     assert_eq!(off.selection_cycling_candidates(), (0, None));
+    assert!(
+        off.selection_cycling_candidate_refs().is_empty(),
+        "a disabled variable exposes no candidate labels"
+    );
+}
+
+#[test]
+fn candidate_labels_name_the_same_real_stack() {
+    let core = hover_core();
+    let _lines = add_coincident_lines(&core);
+    core.controller
+        .borrow_mut()
+        .fit()
+        .expect("the drawing fits");
+    with_cycling(&core, 1);
+    let pixel = screen_of(&core, p(5500.0, 5000.0));
+    dispatch_pointer(&core, hover_cursor(&core, pixel));
+
+    let refs = core.selection_cycling_candidate_refs();
+    let rows = {
+        let c = core.controller.borrow();
+        let drawing = c.drawing().expect("the demo document");
+        cad_app::selection::selection_cycle_candidate_rows(&drawing, &refs)
+            .expect("every live candidate resolves in the current drawing")
+    };
+    assert_eq!(rows.len(), refs.len(), "one label row per real candidate");
+    let c = core.controller.borrow();
+    let drawing = c.drawing().expect("the demo document");
+    for (position, (row, reference)) in rows.iter().zip(refs.iter()).enumerate() {
+        let entity = drawing
+            .entity(reference.entity)
+            .expect("resolved candidate");
+        assert_eq!(row.index, position);
+        assert_eq!(row.kind, entity.object.type_key);
+        assert_eq!(
+            row.layer,
+            drawing
+                .layer(entity.layer)
+                .expect("the candidate's layer")
+                .name
+        );
+        assert_eq!(
+            row.handle,
+            entity
+                .object
+                .source_handle
+                .clone()
+                .filter(|h| !h.trim().is_empty())
+        );
+    }
 }
 
 #[test]
@@ -104,6 +185,11 @@ fn shift_space_steps_through_the_real_candidates_and_shift_wraps() {
         "the selected entity is one of the two real candidates"
     );
     assert_eq!(core.selection_cycling_candidates(), (2, Some(1)));
+    assert_eq!(
+        core.selection_cycling_candidate_refs(),
+        picked_candidates_at(&core, pixel),
+        "a cycling step keeps the same real stack order for the labels"
+    );
 
     // A second step wraps to index 0 and selects the other candidate.
     dispatch_pointer(&core, InteractionRequest::CycleSelection);

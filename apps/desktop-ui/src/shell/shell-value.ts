@@ -82,6 +82,7 @@ export interface ShellValueInput {
   readonly setDynamicPrompt: ShellValue['setDynamicPrompt'];
   readonly surfaceRef: ShellValue['surfaceRef'];
   readonly canCommand: ShellValue['canCommand'];
+  readonly cycleSelection: ShellValue['cycleSelection'];
   readonly toolParameterPending: ShellValue['toolParameterPending'];
   readonly setToolParameterPending: Dispatch<SetStateAction<ToolParameterPending | null>>;
   readonly setError: Dispatch<SetStateAction<string>>;
@@ -149,6 +150,7 @@ export function buildShellValue({
   setDynamicPrompt,
   surfaceRef,
   canCommand,
+  cycleSelection,
   toolParameterPending,
   setToolParameterPending,
   setError,
@@ -268,6 +270,7 @@ export function buildShellValue({
     setDynamicPrompt,
     surfaceRef,
     canCommand,
+    cycleSelection,
     runCommand: id => { void submitCommand(id); },
     // A standard view carries a payload, so it is one `cad_standard_view {view}`
     // — never a `cad_command`. The host answers admission (queued), not

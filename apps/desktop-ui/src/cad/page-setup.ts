@@ -517,6 +517,7 @@ export function pageSetupManagerModel(
   const hasDocument = Boolean(status?.documentLabel);
   const hasSupportedLayout = rows.some(row => row.supported);
   const createEnabled = hasDocument && hasSupportedLayout;
+  const importEnabled = hasDocument && library !== null;
   return {
     currentLayout: pageSetupManagerCurrentLayout(status),
     currentPageSetup: pageSetupManagerCurrentSetup(status),
@@ -544,9 +545,11 @@ export function pageSetupManagerModel(
         pendingKey: null,
       },
       importSetup: {
-        enabled: false,
+        enabled: importEnabled,
         command: null,
-        pendingKey: 'page_setup_manager.pending.import',
+        pendingKey: importEnabled
+          ? null
+          : (hasDocument ? 'page_setup_manager.named.unavailable' : 'page_setup_manager.pending.import'),
       },
       close: {
         enabled: true,
@@ -648,6 +651,24 @@ export interface PageSetupLibrary {
   readonly setups: readonly PageSetupLibraryEntry[];
   /** The host's cap (32 for the bounded library). */
   readonly cap: number;
+  /**
+   * The last cross-drawing import/list state, when the host has run one. The
+   * host omits it on a fresh session, so this is optional and absent from the
+   * legacy answer shape.
+   */
+  readonly import?: PageSetupImportState;
+}
+
+/** The cross-drawing `PSETUPIN LIST|FROM` state the Manager polls. */
+export interface PageSetupImportState {
+  readonly active: boolean;
+  readonly revision: number;
+  readonly sourcePath: string | null;
+  readonly setups: readonly PageSetupLibraryEntry[];
+  readonly error: string | null;
+  readonly imported: readonly string[];
+  readonly redefined: readonly string[];
+  readonly applied: boolean;
 }
 
 const PLOT_TYPE_TOKENS: readonly string[] = Object.freeze([
@@ -668,12 +689,11 @@ const FINITE_NON_NEGATIVE = (value: unknown): value is number =>
  * this build cannot render, and inventing a value would claim data the drawing
  * does not have.
  */
-export function parsePageSetupLibrary(answer: unknown): PageSetupLibrary {
-  const source = answer as { setups?: unknown; cap?: unknown } | null | undefined;
-  const rows = Array.isArray(source?.setups) ? source.setups : [];
+function parsePageSetupRows(rows: unknown): PageSetupLibraryEntry[] {
+  const input = Array.isArray(rows) ? rows : [];
   const seen = new Set<string>();
   const setups: PageSetupLibraryEntry[] = [];
-  for (const raw of rows) {
+  for (const raw of input) {
     const row = raw as Partial<PageSetupLibraryEntry> | null | undefined;
     if (typeof row?.name !== 'string') continue;
     const name = row.name.trim();
@@ -705,9 +725,39 @@ export function parsePageSetupLibrary(answer: unknown): PageSetupLibrary {
       paperUnits: row.paperUnits,
     });
   }
+  return setups;
+}
+
+/** Normalise one wire import row/list without repairing malformed fields. */
+export function parsePageSetupImportState(answer: unknown): PageSetupImportState | null {
+  const source = answer as { import?: unknown } | null | undefined;
+  const raw = source?.import as Record<string, unknown> | null | undefined;
+  if (raw === null || typeof raw !== 'object') return null;
+  if (typeof raw.active !== 'boolean' || typeof raw.applied !== 'boolean') return null;
+  if (typeof raw.revision !== 'number' || !Number.isSafeInteger(raw.revision) || raw.revision < 0) return null;
+  const names = (value: unknown): string[] =>
+    Array.isArray(value)
+      ? value.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+      : [];
+  return {
+    active: raw.active,
+    revision: raw.revision,
+    sourcePath: typeof raw.sourcePath === 'string' && raw.sourcePath.trim().length > 0 ? raw.sourcePath : null,
+    setups: parsePageSetupRows(raw.setups),
+    error: typeof raw.error === 'string' && raw.error.trim().length > 0 ? raw.error : null,
+    imported: names(raw.imported),
+    redefined: names(raw.redefined),
+    applied: raw.applied,
+  };
+}
+
+export function parsePageSetupLibrary(answer: unknown): PageSetupLibrary {
+  const source = answer as { setups?: unknown; cap?: unknown; import?: unknown } | null | undefined;
+  const setups = parsePageSetupRows(source?.setups);
   const rawCap = source?.cap;
   const cap = typeof rawCap === 'number' && Number.isSafeInteger(rawCap) && rawCap >= 0 ? rawCap : 0;
-  return { setups, cap };
+  const importState = parsePageSetupImportState(answer);
+  return importState === null ? { setups, cap } : { setups, cap, import: importState };
 }
 
 /** Read `cad_page_setups`; a refusal is thrown with the host's verbatim reason. */
@@ -746,6 +796,56 @@ export function pageSetupRenameCommand(oldName: unknown, newName: unknown): stri
 export function pageSetupDeleteCommand(name: unknown): string | null {
   const token = pageSetupLibraryNameToken(name);
   return token === null ? null : `${PAGESETUP_COMMAND} DELETE ${token}`;
+}
+
+/** The one selector shared by the same-drawing copy and cross-drawing import. */
+export const PSETUPIN_COMMAND = 'PSETUPIN';
+
+/** `PSETUPIN LIST <path>`: ask the host to read a source `.ymodel` library. */
+export function pageSetupImportListCommand(path: unknown): string | null {
+  const token = pageSetupLibraryNameToken(path);
+  return token === null ? null : `${PSETUPIN_COMMAND} LIST ${token}`;
+}
+
+/** Quote a setup name that would otherwise read as the trailing keyword. */
+function pageSetupImportNameToken(raw: unknown): string | null {
+  const token = pageSetupLibraryNameToken(raw);
+  if (token === null) return null;
+  return token.toUpperCase() === 'REDEFINE' ? `"${token}"` : token;
+}
+
+/**
+ * `PSETUPIN FROM <path> <name>... [REDEFINE]`: import named page setups from
+ * another `.ymodel`. `null` when the path/name cannot be represented, so a
+ * malformed line is refused locally instead of sent.
+ */
+export function pageSetupImportCommand(
+  path: unknown,
+  names: readonly string[],
+  redefine: boolean,
+): string | null {
+  const pathToken = pageSetupLibraryNameToken(path);
+  if (pathToken === null || names.length === 0) return null;
+  const tokens: string[] = [];
+  for (const name of names) {
+    const token = pageSetupImportNameToken(name);
+    if (token === null) return null;
+    tokens.push(token);
+  }
+  return `${PSETUPIN_COMMAND} FROM ${pathToken} ${tokens.join(' ')}${redefine ? ' REDEFINE' : ''}`;
+}
+
+/**
+ * The selected source names that already exist in the drawing's library,
+ * compared with the host's ASCII case-insensitive collision rule.
+ */
+export function pageSetupImportConflicts(
+  source: readonly PageSetupLibraryEntry[],
+  library: PageSetupLibrary | null | undefined,
+): readonly string[] {
+  if (!library) return [];
+  const existing = new Set(library.setups.map(entry => entry.name.toLowerCase()));
+  return source.filter(entry => existing.has(entry.name.toLowerCase())).map(entry => entry.name);
 }
 
 /**

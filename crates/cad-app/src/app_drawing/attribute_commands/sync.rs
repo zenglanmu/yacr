@@ -181,6 +181,24 @@ pub(super) fn battorder(app: &mut Application, command: &Command) -> CadResult<C
         ));
     }
     let ordered = validate_order(&definitions, &payload.tags)?;
+    // A constant attribute keeps its position: the reference manager disables
+    // Move Up/Move Down on it (and on the neighbour whose move would shift it),
+    // and the typed command refuses the same reorder before any write. Only the
+    // relative position of every constant definition is fixed; non-constant
+    // definitions may move among themselves.
+    for (new_slot, (_, old_index)) in ordered.iter().enumerate() {
+        let (_, definition) = &definitions[*old_index];
+        if definition.flags.constant && new_slot != *old_index {
+            return Err(refusal(
+                "constant_order",
+                format!(
+                    "attribute '{}' is constant and keeps its position in the order; only \
+                     non-constant definitions can be moved",
+                    definition.tag
+                ),
+            ));
+        }
+    }
     let current_order: Vec<u32> = definitions.iter().map(|(_, d)| d.order).collect();
     let new_order: Vec<u32> = ordered.iter().map(|(_, index)| *index as u32).collect();
     let definitions_changed = current_order != new_order;

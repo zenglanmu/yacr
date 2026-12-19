@@ -19,6 +19,7 @@ pub(crate) fn prepare_edges(
                     continue;
                 };
                 prepared.push(PreparedEdge {
+                    source: edge.source,
                     curve: PreparedCurve::Line,
                     start,
                     end,
@@ -63,6 +64,7 @@ pub(crate) fn prepare_edges(
                 let swept_angle = start_angle + sweep;
                 let end_tangent = [-sign * swept_angle.sin(), sign * swept_angle.cos()];
                 prepared.push(PreparedEdge {
+                    source: edge.source,
                     curve: PreparedCurve::Arc {
                         center,
                         radius: radius_2d,
@@ -232,11 +234,19 @@ pub(crate) fn face_loop(
     if !signed_area.is_finite() || signed_area.abs() <= f64::MIN_POSITIVE {
         return None;
     }
+    let mut sources: Vec<EntityId> = Vec::new();
+    for half in cycle.iter().copied() {
+        let source = prepared[half_edge[half]].source;
+        if !sources.contains(&source) {
+            sources.push(source);
+        }
+    }
     Some(FaceLoop {
         points,
         bulges,
         signed_area,
         edge_count: cycle.len(),
+        sources,
     })
 }
 /// The exact signed area of a bulged loop: chord shoelace plus every circular

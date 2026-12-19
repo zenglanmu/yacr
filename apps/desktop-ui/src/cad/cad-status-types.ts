@@ -66,6 +66,11 @@ export interface CadRuntimeAlias {
  * `1` = a single object), and `index` is the zero-based candidate `Shift+Space`
  * last selected, or `null` when no cycling step is live. Nothing here is a
  * mirrored or invented count.
+ *
+ * `candidateRows` (additive, omitted when the stack is empty or cannot be
+ * projected faithfully) carries the real labels of that same stack in pick
+ * order — one row per candidate, so `candidateRows.length === candidates` when
+ * present. An older host omits it and the list box simply renders no rows.
  */
 export interface CadSelectionCycling {
   /** The raw `SELECTIONCYCLING` value (`-2..=2`). */
@@ -76,6 +81,24 @@ export interface CadSelectionCycling {
   readonly candidates: number;
   /** The selected candidate's zero-based index, or `null` when no step is live. */
   readonly index: number | null;
+  /** Real labels of the same stack, in pick order; omitted when empty. */
+  readonly candidateRows?: readonly CadSelectionCycleCandidate[];
+}
+
+/** One real row of the selection-cycling candidate list. */
+export interface CadSelectionCycleCandidate {
+  /** Zero-based position in the candidate stack (`0` is the click top hit). */
+  readonly index: number;
+  /** Stored entity type key (`AcDbLine`, …). */
+  readonly kind: string;
+  /** Effective layer name. */
+  readonly layer: string;
+  /** Stored source handle; absent when the entity carries none. */
+  readonly handle?: string;
+  /** Instance path for a block-instance member; absent for a top-level ref. */
+  readonly instance?: string;
+  /** Sub-element key; absent for a whole entity. */
+  readonly subElement?: string;
 }
 
 /** One saved session-scoped named UCS (`cad_status.ucsNamed[]`). */

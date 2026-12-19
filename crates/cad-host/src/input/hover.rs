@@ -201,9 +201,14 @@ impl HostCore {
                     c.application.vendor_representations.as_deref(),
                 )
                 .map(|stack| {
+                    let refs: Vec<cad_domain::SelectionRef> = stack
+                        .candidates
+                        .iter()
+                        .map(|hit| hit.source.clone())
+                        .collect();
                     (
                         stack.candidates.first().map(|hit| hit.source.clone()),
-                        Some(stack.candidates.len()),
+                        Some(refs),
                     )
                 })
             } else {
@@ -236,7 +241,7 @@ impl HostCore {
             }
         };
         match overlap {
-            Some(count) => self.record_hover_overlap(logical, count),
+            Some(stack) => self.record_hover_overlap(logical, stack),
             None => self.clear_hover_overlap(),
         }
         if let Some(started) = started {

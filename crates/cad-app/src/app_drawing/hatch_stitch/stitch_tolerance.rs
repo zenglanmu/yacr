@@ -213,6 +213,8 @@ pub(crate) enum EdgeCurve {
 /// along `sweep`); the walk may consume the edge either way round.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct PlanarEdge {
+    /// The entity this edge came from (boundary-set / remove / add filtering).
+    pub(crate) source: EntityId,
     pub(crate) start: Point3,
     pub(crate) end: Point3,
     pub(crate) curve: EdgeCurve,
@@ -228,6 +230,9 @@ pub(crate) struct FaceLoop {
     pub(crate) signed_area: f64,
     /// Boundary edges the face consumes (after removing out-and-back spikes).
     pub(crate) edge_count: usize,
+    /// Source entities of the half-edges that bound this face, deduplicated in
+    /// walk order.
+    pub(crate) sources: Vec<EntityId>,
 }
 /// The exhaustive face set of one planar edge graph.
 pub(crate) struct PlanarFaces {
@@ -243,6 +248,8 @@ pub(crate) struct PlanarFaces {
 }
 /// One 2D edge after projection, with its analytic curve and end tangents.
 pub(crate) struct PreparedEdge {
+    /// The source entity of the original [`PlanarEdge`].
+    pub(crate) source: EntityId,
     pub(crate) curve: PreparedCurve,
     pub(crate) start: [f64; 2],
     pub(crate) end: [f64; 2],

@@ -31,6 +31,7 @@ fn run_points(
         CommandId::Hatch,
         CommandPayload::HatchPoints {
             seeds: seeds.to_vec(),
+            options: crate::command_id::hatch::HatchPickOptions::default(),
         },
     )
 }

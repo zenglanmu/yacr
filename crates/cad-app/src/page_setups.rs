@@ -38,6 +38,16 @@ use cad_domain::{CadError, CadResult};
 /// How many named page setups a session retains.
 pub const PAGE_SETUP_CAP: usize = 32;
 
+/// What one cross-drawing page-setup import changed.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PageSetupImportOutcome {
+    /// Source entries appended under a name the drawing did not use.
+    pub added: Vec<String>,
+    /// Source entries that replaced an existing entry because `redefine` was
+    /// requested.
+    pub redefined: Vec<String>,
+}
+
 /// The bounded named page-setup library.
 ///
 /// A plain value type: no database, no history, no I/O, no persistence.
@@ -187,5 +197,148 @@ impl PageSetupLibrary {
     /// header.
     pub fn document_block(&self) -> cad_db::DocumentPageSetups {
         cad_db::DocumentPageSetups::new(self.setups.iter().cloned().collect()).unwrap_or_default()
+    }
+
+    /// Merge named page setups imported from another drawing's library.
+    ///
+    /// The whole request is **atomic**: every requested name must resolve in
+    /// `source`, the destination cap must hold, and any name collision needs
+    /// `redefine`. A refusal of any entry leaves this library byte-identical
+    /// (`nothing was changed`) — it is never a partial import.
+    ///
+    /// * `names` is the requested list, trimmed. The single entry `*` selects
+    ///   every source entry in the source's save order; mixing `*` with names
+    ///   is refused (`pagesetupimport.wildcard_mixed`).
+    /// * Names resolve exact-first then by a unique ASCII case-insensitive
+    ///   match, the store's own rule. Unknown, duplicate in the request or
+    ///   invalid names refuse by stable code.
+    /// * A collision without `redefine` is `pagesetupimport.name_exists` and
+    ///   changes nothing; with `redefine` the existing entry is replaced and
+    ///   moves to the newest position, exactly like [`Self::save`].
+    /// * An entry that would exceed [`PAGE_SETUP_CAP`] is
+    ///   `pagesetupimport.capacity` (never the silent oldest-drop of `save`,
+    ///   which would discard a user setup).
+    pub fn import_from(
+        &mut self,
+        source: &[NamedPageSetup],
+        names: &[String],
+        redefine: bool,
+    ) -> CadResult<PageSetupImportOutcome> {
+        if names.is_empty() {
+            return Err(CadError::InvalidInput(
+                "pagesetupimport.no_names: PSETUPIN needs at least one page-setup name".into(),
+            ));
+        }
+        let wildcard = names.len() == 1 && names[0].trim() == "*";
+        if names.iter().any(|name| name.trim() == "*") && !wildcard {
+            return Err(CadError::InvalidInput(
+                "pagesetupimport.wildcard_mixed: `*` imports every source page setup and cannot \
+                 be combined with explicit names"
+                    .into(),
+            ));
+        }
+        if wildcard && source.is_empty() {
+            return Err(CadError::InvalidInput(
+                "pagesetupimport.empty_source: the source drawing has no named page setups to \
+                 import"
+                    .into(),
+            ));
+        }
+        let selected: Vec<NamedPageSetup> = if wildcard {
+            source.to_vec()
+        } else {
+            let mut seen: Vec<String> = Vec::new();
+            let mut picked = Vec::with_capacity(names.len());
+            for name in names {
+                let wanted = name.trim();
+                cad_db::validate_page_setup_name(wanted).map_err(|error| {
+                    CadError::InvalidInput(format!(
+                        "pagesetupimport.invalid_name: {}",
+                        error_message(&error)
+                    ))
+                })?;
+                if seen.iter().any(|other| other.eq_ignore_ascii_case(wanted)) {
+                    return Err(CadError::InvalidInput(format!(
+                        "pagesetupimport.duplicate_name: page setup {wanted:?} is requested more \
+                         than once"
+                    )));
+                }
+                seen.push(wanted.to_string());
+                let found = source
+                    .iter()
+                    .find(|setup| setup.name == wanted)
+                    .or_else(|| {
+                        let mut matches = source
+                            .iter()
+                            .filter(|setup| setup.name.eq_ignore_ascii_case(wanted));
+                        let first = matches.next()?;
+                        matches.next().is_none().then_some(first)
+                    })
+                    .ok_or_else(|| {
+                        CadError::InvalidInput(format!(
+                            "pagesetupimport.unknown_name: the source drawing has no page setup \
+                             named {wanted:?}"
+                        ))
+                    })?;
+                picked.push(found.clone());
+            }
+            picked
+        };
+
+        let mut candidate = self.setups.clone();
+        let mut outcome = PageSetupImportOutcome::default();
+        for incoming in selected {
+            incoming.validate().map_err(|error| {
+                CadError::InvalidInput(format!(
+                    "pagesetupimport.invalid_source: {}",
+                    error_message(&error)
+                ))
+            })?;
+            let name = incoming.name.trim().to_string();
+            if let Some(index) = candidate
+                .iter()
+                .position(|stored| stored.name.eq_ignore_ascii_case(&name))
+            {
+                if !redefine {
+                    return Err(CadError::InvalidInput(format!(
+                        "pagesetupimport.name_exists: a page setup named {name:?} already exists \
+                         in this drawing; import with REDEFINE to replace it (nothing was changed)"
+                    )));
+                }
+                candidate.remove(index);
+                candidate.push_back(NamedPageSetup {
+                    name: name.clone(),
+                    ..incoming
+                });
+                outcome.redefined.push(name);
+            } else {
+                if candidate.len() >= PAGE_SETUP_CAP {
+                    return Err(CadError::InvalidInput(format!(
+                        "pagesetupimport.capacity: importing {name:?} would exceed the \
+                         {PAGE_SETUP_CAP}-entry page-setup library (nothing was changed)"
+                    )));
+                }
+                candidate.push_back(NamedPageSetup {
+                    name: name.clone(),
+                    ..incoming
+                });
+                outcome.added.push(name);
+            }
+        }
+        self.setups = candidate;
+        Ok(outcome)
+    }
+}
+
+fn error_message(error: &CadError) -> String {
+    match error {
+        CadError::InvalidInput(text)
+        | CadError::Unsupported(text)
+        | CadError::Invariant(text)
+        | CadError::ResourceMissing(text)
+        | CadError::CorruptData(text)
+        | CadError::GpuFailure(text) => text.clone(),
+        CadError::NotImplemented(_) => "not implemented".to_string(),
+        other => format!("{other:?}"),
     }
 }

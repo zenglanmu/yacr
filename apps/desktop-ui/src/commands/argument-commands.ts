@@ -48,6 +48,62 @@ import {
   parsePageSetupArgument,
 } from './argument-command-predicates.ts';
 
+/** Split a `PSETUPIN` line into quote-aware tokens; mirrors the host parser. */
+function splitPsetupinTokens(text: string): { readonly text: string; readonly quoted: boolean }[] | null {
+  const tokens: { text: string; quoted: boolean }[] = [];
+  const source = text.trim();
+  let index = 0;
+  while (index < source.length) {
+    const ch = source[index];
+    if (/\s/.test(ch)) {
+      index += 1;
+      continue;
+    }
+    if (ch === '"') {
+      const end = source.indexOf('"', index + 1);
+      if (end < 0) return null;
+      const value = source.slice(index + 1, end).trim();
+      if (value.length === 0 || /[\u0000-\u001f\u007f]/.test(value)) return null;
+      const next = source[end + 1];
+      if (next !== undefined && !/\s/.test(next)) return null;
+      tokens.push({ text: value, quoted: true });
+      index = end + 1;
+      continue;
+    }
+    let end = index;
+    while (end < source.length && !/\s/.test(source[end])) {
+      if (source[end] === '"') return null;
+      end += 1;
+    }
+    const value = source.slice(index, end);
+    if (value.length === 0 || /[\u0000-\u001f\u007f]/.test(value)) return null;
+    tokens.push({ text: value, quoted: false });
+    index = end;
+  }
+  return tokens;
+}
+
+/**
+ * `PSETUPIN` admission: same-drawing copy (`<source> <target>`), source listing
+ * (`LIST <path>`) or cross-drawing import (`FROM <path> <name>... [REDEFINE]`).
+ */
+function isPsetupinArgument(argument: string): boolean {
+  const parts = splitPsetupinTokens(argument);
+  if (parts === null || parts.length === 0) return false;
+  const first = parts[0];
+  if (!first.quoted && first.text.toUpperCase() === 'LIST') {
+    return parts.length === 2;
+  }
+  if (!first.quoted && first.text.toUpperCase() === 'FROM') {
+    if (parts.length < 3) return false;
+    const last = parts[parts.length - 1];
+    const flagged = !last.quoted && last.text.toUpperCase() === 'REDEFINE';
+    if (flagged && parts.length === 3) return false;
+    return true;
+  }
+  return parts.length === 2;
+}
+
 /** The parser for the one typed-argument form a selector accepts. */
 export type { ArgumentSpec } from './argument-spec.ts';
 /**
@@ -178,12 +234,17 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
   '-PAGESETUP': Object.freeze({
     parse: parsePageSetupArgument,
   }),
-  /** `PSETUPIN <source-layout> <target-layout>`: same-drawing copy, two names. */
+  /**
+   * `PSETUPIN` shares one selector across three forms: the same-drawing copy
+   * `<source-layout> <target-layout>`, `LIST <path>` and
+   * `FROM <path> <name>... [REDEFINE]`. Mirrors the host's quote-aware parser;
+   * the host remains the authority for the file/archive semantics.
+   */
   PSETUPIN: Object.freeze({
-    parse: (argument: string) => tokens(argument).length === 2,
+    parse: isPsetupinArgument,
   }),
   '-PSETUPIN': Object.freeze({
-    parse: (argument: string) => tokens(argument).length === 2,
+    parse: isPsetupinArgument,
   }),
   /** `MVIEW <minx> <miny> <maxx> <maxy>`: one non-degenerate rectangle. */
   MVIEW: Object.freeze({
@@ -388,6 +449,11 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
    * spaces (it is preserved by the host); an empty remainder clears the cell.
    * The host owns the range and selection refusals (`tabledit.out_of_range` /
    * `.no_selection` / `.multiple` / `.not_table`).
+   *
+   * The same selector carries the row/column edits anchored on the current
+   * `tableCell` (`TABLEDIT INSERTROW ABOVE|BELOW`, `DELETEROW`, `INSERTCOL
+   * LEFT|RIGHT`, `DELETECOL`) plus the address-first `MERGE`/`UNMERGE`/`FORMAT`
+   * forms; the host owns every range, merge and `tabledit.no_cell` refusal.
    */
   TABLEDIT: Object.freeze({
     parse: isTableEditArgument,

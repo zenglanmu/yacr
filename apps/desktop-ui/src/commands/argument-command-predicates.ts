@@ -389,6 +389,10 @@ function isTableEditFormatFields(parts: readonly string[]): boolean {
  * * `TABLEDIT UNMERGE <row> <col>`;
  * * `TABLEDIT FORMAT <row> <col> <field> <value> …` (see
  *   [`isTableEditFormatFields`] for the field words).
+ * * `TABLEDIT INSERTROW ABOVE|BELOW` / `TABLEDIT DELETEROW`;
+ * * `TABLEDIT INSERTCOL LEFT|RIGHT` / `TABLEDIT DELETECOL` — the current-cell
+ *   row/column edits (the host anchors them on `cad_status.tableCell`, so no
+ *   address is typed here).
  *
  * The cell-text form consumes the whole rest of the line as its text (spaces
  * included, never re-tokenised here — the host preserves it verbatim). The three
@@ -399,6 +403,18 @@ export function isTableEditArgument(argument: string): boolean {
   const text = argument.trim();
   const parts = tokens(text);
   const head = parts[0]?.toUpperCase();
+  if (head === 'INSERTROW') {
+    if (parts.length !== 2) return false;
+    const direction = parts[1].toUpperCase();
+    return direction === 'ABOVE' || direction === 'BELOW';
+  }
+  if (head === 'DELETEROW') return parts.length === 1;
+  if (head === 'INSERTCOL') {
+    if (parts.length !== 2) return false;
+    const side = parts[1].toUpperCase();
+    return side === 'LEFT' || side === 'RIGHT';
+  }
+  if (head === 'DELETECOL') return parts.length === 1;
   if (head === 'MERGE') {
     return parts.length === 5 && parts.slice(1).every(isCellCoordinate);
   }

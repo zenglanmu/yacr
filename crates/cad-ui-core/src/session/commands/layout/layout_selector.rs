@@ -453,20 +453,137 @@ pub(crate) fn parse_pagesetup_rotation(text: &str) -> Result<PlotRotation, Strin
         _ => Err("pagesetup.invalid_rotation: PAGESETUP rotation must be 0, 90, 180 or 270".into()),
     }
 }
-/// Parse one `PSETUPIN <source-layout> <target-layout>` argument.
+/// `PSETUPIN`'s cross-drawing grammar summary (also mirrored by the frontend).
+pub(crate) const PSETUPIN_GRAMMAR: &str = "PSETUPIN <source-layout> <target-layout> | \
+     PSETUPIN LIST <path> | PSETUPIN FROM <path> <name>... [REDEFINE]";
+
+/// Split one `PSETUPIN` argument into `(text, quoted)` tokens.
 ///
-/// Both names are single tokens; the copy is same-drawing only.
+/// A double-quoted token may contain spaces and keeps its quoted flag so a
+/// quoted `"LIST"`/`"FROM"`/`"REDEFINE"` is a name, never a keyword. Unclosed
+/// quotes, empty quoted tokens, quotes inside an unquoted token and control
+/// characters are refused.
+fn split_psetupin_tokens(text: &str) -> Option<Vec<(String, bool)>> {
+    let mut tokens = Vec::new();
+    let mut chars = text.trim().chars().peekable();
+    while let Some(&first) = chars.peek() {
+        if first.is_whitespace() {
+            chars.next();
+            continue;
+        }
+        if first == '"' {
+            chars.next();
+            let mut value = String::new();
+            let mut closed = false;
+            for ch in chars.by_ref() {
+                if ch == '"' {
+                    closed = true;
+                    break;
+                }
+                value.push(ch);
+            }
+            if !closed || value.trim().is_empty() {
+                return None;
+            }
+            if chars.peek().is_some_and(|ch| !ch.is_whitespace()) {
+                return None;
+            }
+            let value = value.trim();
+            if value.chars().any(char::is_control) {
+                return None;
+            }
+            tokens.push((value.to_string(), true));
+        } else {
+            let mut value = String::new();
+            while let Some(&ch) = chars.peek() {
+                if ch.is_whitespace() {
+                    break;
+                }
+                if ch == '"' {
+                    return None;
+                }
+                value.push(ch);
+                chars.next();
+            }
+            if value.is_empty() || value.chars().any(char::is_control) {
+                return None;
+            }
+            tokens.push((value, false));
+        }
+    }
+    Some(tokens)
+}
+
+/// Parse one `PSETUPIN` argument.
+///
+/// Three exact forms share the selector:
+///
+/// * `PSETUPIN <source-layout> <target-layout>` — same-drawing copy of a stored
+///   layout page setup (the existing compatibility path; two names);
+/// * `PSETUPIN LIST <path>` — host-owned read of a source `.ymodel` archive's
+///   named page-setup library (no change to the drawing);
+/// * `PSETUPIN FROM <path> <name>... [REDEFINE]` — host-owned cross-drawing
+///   import of the named page setups (`*` selects every source entry, and
+///   `REDEFINE` allows replacing an existing name).
+///
+/// `LIST`/`FROM`/`REDEFINE` are keywords only when unquoted; a name that
+/// literally equals one of them is addressed as `"LIST"` etc. The path and
+/// names are double-quoted when they contain spaces.
 pub fn parse_psetupin_argument(argument: &str) -> Result<LayoutPayload, String> {
-    let tokens: Vec<&str> = argument.split_whitespace().collect();
-    let [source, target] = tokens.as_slice() else {
-        return Err(invalid(
-            "psetupin",
-            "PSETUPIN needs <source-layout> <target-layout>",
-        ));
+    let Some(tokens) = split_psetupin_tokens(argument) else {
+        return Err(invalid("psetupin", PSETUPIN_GRAMMAR));
+    };
+    let first = tokens
+        .first()
+        .map(|(text, quoted)| (text.as_str(), *quoted));
+    if let Some((word, false)) = first {
+        if word.eq_ignore_ascii_case("LIST") {
+            let [(_, _), (path, _)] = tokens.as_slice() else {
+                return Err(invalid(
+                    "psetupin",
+                    "PSETUPIN LIST needs one <path> to a .ymodel file",
+                ));
+            };
+            return Ok(LayoutPayload::PageSetupImportList {
+                source: path.to_string(),
+            });
+        }
+        if word.eq_ignore_ascii_case("FROM") {
+            if tokens.len() < 3 {
+                return Err(invalid(
+                    "psetupin",
+                    "PSETUPIN FROM needs <path> <name>... [REDEFINE]",
+                ));
+            }
+            let source = tokens[1].0.to_string();
+            let mut rest = &tokens[2..];
+            let mut redefine = false;
+            if let Some((last, false)) = rest.last() {
+                if last.eq_ignore_ascii_case("REDEFINE") {
+                    redefine = true;
+                    rest = &rest[..rest.len() - 1];
+                }
+            }
+            if rest.is_empty() {
+                return Err(invalid(
+                    "psetupin",
+                    "PSETUPIN FROM needs <path> <name>... [REDEFINE]",
+                ));
+            }
+            let names = rest.iter().map(|(name, _)| name.to_string()).collect();
+            return Ok(LayoutPayload::PageSetupImport {
+                source,
+                names,
+                redefine,
+            });
+        }
+    }
+    let [(source, _), (target, _)] = tokens.as_slice() else {
+        return Err(invalid("psetupin", PSETUPIN_GRAMMAR));
     };
     Ok(LayoutPayload::PageSetupIn {
-        source: (*source).to_string(),
-        target: (*target).to_string(),
+        source: source.to_string(),
+        target: target.to_string(),
     })
 }
 /// Parse one `ALIGNSPACE <model_a> <paper_a> <model_b> <paper_b>` argument.

@@ -34,6 +34,13 @@
 //!   an `LTYPE` handle, this writer emits no per-cell border line type, and this
 //!   build's fragment expansion has no per-primitive dash source, so a stored
 //!   value could neither draw nor round-trip.
+//! * `TABLEDIT INSERTROW ABOVE|BELOW`, `TABLEDIT DELETEROW`,
+//!   `TABLEDIT INSERTCOL LEFT|RIGHT`, `TABLEDIT DELETECOL` — insert or delete
+//!   one row/column anchored on the current `tableCell` of the selected table.
+//!   The pure grid operators own the merge/margin remap rules and the named
+//!   structural refusals (`table.op_last_row`, `table.op_last_column`,
+//!   `table.op_out_of_range`, `table.op_empty`); the command refuses by name
+//!   (`tabledit.no_cell`) when there is no current cell for the selected table.
 //! * `TABLEDIT STYLE <name>` — assign the table's style (the `TABLESTYLE <name>`
 //!   write through the `TABLEDIT` selector).
 //! * `MATCHCELL <src_row> <src_col> <dst_row> <dst_col> [<dst_row> <dst_col> …]`
@@ -52,9 +59,9 @@
 
 #![allow(unused_imports, unused_macros)]
 use cad_app::{
-    TableCellAddress, TableCellBorderCommand, TableColorValue, TableCreateCommand,
-    TableEditCommand, TableLineweightValue, TableMarginValue, TablePayload, TableRowStyleCommand,
-    TableStyleCommand, TableStyleEdge, TableStyleRowScope,
+    table_entity::TableGridOperation, TableCellAddress, TableCellBorderCommand, TableColorValue,
+    TableCreateCommand, TableEditCommand, TableLineweightValue, TableMarginValue, TablePayload,
+    TableRowStyleCommand, TableStyleCommand, TableStyleEdge, TableStyleRowScope,
 };
 use cad_domain::{Point3, TableCellAlignment, TableCellMargins, TableRowKind};
 

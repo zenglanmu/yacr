@@ -49,6 +49,9 @@ const BASE: AttributeDefinitionDraft = {
   defaultValue: 'A-101',
   height: '2.5',
   rotation: '0',
+  widthFactor: '1',
+  oblique: '0',
+  wrapWidth: '',
   x: '1',
   y: '2',
   z: '0',
@@ -56,6 +59,8 @@ const BASE: AttributeDefinitionDraft = {
   constant: false,
   verify: false,
   preset: false,
+  lockPosition: false,
+  annotative: false,
 };
 
 function draft(overrides: Partial<AttributeDefinitionDraft>): AttributeDefinitionDraft {
@@ -127,6 +132,9 @@ test('the draft is seeded from real host values only', () => {
   assert.equal(seeded.block, 'window', 'the selected INSERT block wins when it is a real choice');
   assert.equal(seeded.height, '2.5', 'the height is the host TEXTSIZE, not an invented default');
   assert.equal(seeded.rotation, '0');
+  assert.equal(seeded.widthFactor, '1');
+  assert.equal(seeded.oblique, '0');
+  assert.equal(seeded.wrapWidth, '');
   assert.equal(seeded.x, '0');
   assert.equal(seeded.y, '0');
   assert.equal(seeded.z, '0');
@@ -134,6 +142,8 @@ test('the draft is seeded from real host values only', () => {
   assert.equal(seeded.prompt, '');
   assert.equal(seeded.defaultValue, '');
   for (const mode of ATTRIBUTE_DEFINITION_MODES) assert.equal(seeded[mode.id], false, mode.id);
+  assert.equal(seeded.lockPosition, false);
+  assert.equal(seeded.annotative, false);
 
   // Without a reported text height the field starts empty (the refusal, not a
   // fabricated 1.0, is what `OK` shows until the user types one).
@@ -170,6 +180,26 @@ test('the typed ATTDEF line is exactly the host grammar', () => {
     commandOf({ defaultValue: 'A 101', preset: true, invisible: true }),
     'ATTDEF door DOOR1 "A 101" POSITION 1 2 HEIGHT 2.5 ROTATION 0 INVISIBLE PRESET',
   );
+  // The host-supported options the dialog now exposes are sent on the same
+  // typed line: LOCK / ANNOTATIVE are mode flags, WIDTH / OBLIQUE / WRAP are
+  // the text options (`WRAP` is the reference `Boundary width`).
+  assert.equal(
+    commandOf({ lockPosition: true, annotative: true }),
+    'ATTDEF door DOOR1 A-101 POSITION 1 2 HEIGHT 2.5 ROTATION 0 LOCK ANNOTATIVE',
+  );
+  assert.equal(
+    commandOf({ widthFactor: '0.8', oblique: '15', wrapWidth: '12' }),
+    'ATTDEF door DOOR1 A-101 POSITION 1 2 HEIGHT 2.5 ROTATION 0 WIDTH 0.8 OBLIQUE 15 WRAP 12',
+  );
+  assert.equal(
+    commandOf({ lockPosition: true, widthFactor: '2', oblique: '-5', wrapWidth: '3.5', annotative: true }),
+    'ATTDEF door DOOR1 A-101 POSITION 1 2 HEIGHT 2.5 ROTATION 0 WIDTH 2 OBLIQUE -5 WRAP 3.5 LOCK ANNOTATIVE',
+  );
+  // The default width factor / oblique / empty boundary stay implicit.
+  assert.equal(
+    commandOf({ widthFactor: '1', oblique: '0', wrapWidth: '' }),
+    'ATTDEF door DOOR1 A-101 POSITION 1 2 HEIGHT 2.5 ROTATION 0',
+  );
   // Numbers are values: the spelling normalises to what the payload carries.
   assert.equal(commandOf({ height: '2.50', rotation: '45.0' }),
     'ATTDEF door DOOR1 A-101 POSITION 1 2 HEIGHT 2.5 ROTATION 45');
@@ -198,6 +228,15 @@ test('an unrepresentable draft is refused by name, before IPC', () => {
     [{ height: 'Infinity' }, ATTDEF_REFUSAL.badHeight],
     [{ rotation: '' }, ATTDEF_REFUSAL.badNumber],
     [{ rotation: 'NaN' }, ATTDEF_REFUSAL.badNumber],
+    [{ oblique: '' }, ATTDEF_REFUSAL.badNumber],
+    [{ oblique: 'Infinity' }, ATTDEF_REFUSAL.badNumber],
+    [{ widthFactor: '' }, ATTDEF_REFUSAL.badNumber],
+    [{ widthFactor: 'wide' }, ATTDEF_REFUSAL.badNumber],
+    [{ widthFactor: '0' }, ATTDEF_REFUSAL.badWidth],
+    [{ widthFactor: '-2' }, ATTDEF_REFUSAL.badWidth],
+    [{ wrapWidth: 'thin' }, ATTDEF_REFUSAL.badNumber],
+    [{ wrapWidth: '0' }, ATTDEF_REFUSAL.badWidth],
+    [{ wrapWidth: '-1' }, ATTDEF_REFUSAL.badWidth],
     [{ x: 'left' }, ATTDEF_REFUSAL.badNumber],
     [{ y: '' }, ATTDEF_REFUSAL.badNumber],
     [{ z: 'Infinity' }, ATTDEF_REFUSAL.badNumber],
@@ -221,6 +260,7 @@ test('every generated line parses with the host mirror and is admitted', () => {
     commandOf({ prompt: 'P', z: '4', preset: true }),
     commandOf({ block: 'My Block', tag: 'A B', defaultValue: '' }),
     commandOf({ defaultValue: 'A 101', invisible: true }),
+    commandOf({ lockPosition: true, annotative: true, widthFactor: '0.8', oblique: '15', wrapWidth: '12' }),
   ];
   for (const line of lines) {
     assert.equal(isAttributeDefinitionArgument(line.slice('ATTDEF '.length)), true, line);
@@ -239,9 +279,14 @@ test('the dialog mounts the official layout, writes through the one funnel', asy
   // Real controls: the block choice, the three attribute fields, height,
   // rotation, the three coordinates and the four mode flags.
   for (const id of ['attdef-block', 'attdef-tag', 'attdef-prompt', 'attdef-default',
-    'attdef-height', 'attdef-rotation']) {
+    'attdef-height', 'attdef-rotation', 'attdef-width-factor', 'attdef-oblique',
+    'attdef-boundary-width']) {
     assert.ok(dialog.includes(`id="${id}"`), `missing ${id}`);
   }
+  // Real switches: Lock position is a mode checkbox and Annotative is a real
+  // text-setting checkbox, both bound to the draft.
+  assert.equal(ATTRIBUTE_DEFINITION_MODES.some(mode => mode.id === 'lockPosition'), true);
+  assert.ok(dialog.includes("onChange={event => set('annotative', event.target.checked)}"));
   assert.ok(dialog.includes('id={field.id}'), 'the insertion-point fields keep their modelled ids');
   assert.deepEqual(ATTRIBUTE_DEFINITION_AXES.map(field => field.id), ['attdef-x', 'attdef-y', 'attdef-z']);
   assert.deepEqual(ATTRIBUTE_DEFINITION_AXES.map(field => field.axis), ['x', 'y', 'z']);
@@ -321,7 +366,9 @@ test('every dialog key exists in both catalogs without the reference product nam
     referenced.add(field.labelKey);
     referenced.add(field.pendingKey);
   }
-  assert.equal(ATTRIBUTE_DEFINITION_PENDING_FIELDS.length, 6, 'six unmodelled controls stay enumerated');
+  assert.equal(ATTRIBUTE_DEFINITION_PENDING_MODES.length, 1, 'only Multiple lines stays a pending mode');
+  assert.equal(ATTRIBUTE_DEFINITION_PENDING_TEXT_SETTINGS.length, 2, 'Justification and Text style stay pending');
+  assert.equal(ATTRIBUTE_DEFINITION_PENDING_FIELDS.length, 3, 'three unmodelled controls stay enumerated');
   for (const key of referenced) {
     assert.equal(typeof en[key], 'string', `en missing ${key}`);
     assert.equal(typeof zh[key], 'string', `zh missing ${key}`);

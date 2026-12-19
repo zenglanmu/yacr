@@ -255,3 +255,264 @@ fn rename_and_delete_are_real_store_edits() {
         .to_string();
     assert!(error.contains("pagesetup.unknown_name"), "{error}");
 }
+
+fn import_command(payload: LayoutPayload) -> (CommandId, CommandPayload) {
+    (
+        CommandId::Extended(ExtendedCommandId::PageSetupIn),
+        CommandPayload::Layout(Box::new(payload)),
+    )
+}
+
+/// A source `.ymodel` snapshot carrying the requested named page setups.
+fn source_snapshot(names: &[&str]) -> (cad_db::DocumentSnapshot, Vec<u8>) {
+    let files = Rc::new(ymodel_tests::YmodelFiles::default());
+    let core = ymodel_tests::core_with(files);
+    let layout = create_layout(&core, "SourceSheet");
+    for name in names {
+        let (id, payload) = library_command(LayoutPayload::PageSetupSave {
+            name: (*name).to_string(),
+            layout: layout.clone(),
+        });
+        run_controller_command(&core, id, payload);
+    }
+    core.controller.borrow_mut().sync_file_settings_dirty();
+    let snapshot = core
+        .controller
+        .borrow()
+        .snapshot_document()
+        .expect("source snapshot");
+    (snapshot, b"SOURCE-YMODEL-BYTES".to_vec())
+}
+
+fn install_source(
+    core: &HostCore,
+    files: &Rc<ymodel_tests::YmodelFiles>,
+    snapshot: &cad_db::DocumentSnapshot,
+) {
+    let archive = Arc::new(ymodel_tests::FakeArchive::new(LoadedArchive {
+        snapshot: snapshot.clone(),
+        manifest: ymodel_tests::manifest(snapshot.revision),
+    }));
+    core.set_document_archive(Some(archive));
+    let _ = files;
+}
+
+struct FailingArchive {
+    marker: &'static str,
+    detail: &'static str,
+}
+
+impl cad_platform::DocumentArchive for FailingArchive {
+    fn read(&self, _bytes: &[u8]) -> Result<LoadedArchive, cad_platform::ArchiveError> {
+        Err(cad_platform::ArchiveError::new(self.marker, self.detail))
+    }
+    fn write(
+        &self,
+        _request: &cad_platform::ArchiveWrite<'_>,
+    ) -> Result<cad_platform::ArchiveBytes, cad_platform::ArchiveError> {
+        Err(cad_platform::ArchiveError::new(self.marker, self.detail))
+    }
+}
+
+#[test]
+fn psetupin_list_reads_the_source_library_and_import_merges_it() {
+    let files = Rc::new(ymodel_tests::YmodelFiles::default());
+    let core = ymodel_tests::core_with(files.clone());
+    let (source, source_bytes) = source_snapshot(&["Plot A4", "Plot A3"]);
+    let source_revision = source.revision;
+    install_source(&core, &files, &source);
+
+    *files.pending_open.borrow_mut() = Some(source_bytes.clone());
+    let (id, payload) = import_command(LayoutPayload::PageSetupImportList {
+        source: "/tmp/source.ymodel".into(),
+    });
+    core.command(id, payload)
+        .expect("PSETUPIN LIST is admitted");
+    let status = core
+        .page_setups()
+        .import
+        .expect("the list produced import state");
+    assert!(
+        status.applied == false && status.active == false,
+        "{status:?}"
+    );
+    assert!(status.error.is_none(), "{status:?}");
+    assert_eq!(status.source_path.as_deref(), Some("/tmp/source.ymodel"));
+    assert_eq!(
+        status
+            .setups
+            .iter()
+            .map(|row| row.name.as_str())
+            .collect::<Vec<_>>(),
+        vec!["Plot A4", "Plot A3"]
+    );
+    assert!(
+        core.controller.borrow().session.page_setups.is_empty(),
+        "listing the source changes no drawing library"
+    );
+
+    *files.pending_open.borrow_mut() = Some(source_bytes);
+    let (id, payload) = import_command(LayoutPayload::PageSetupImport {
+        source: "/tmp/source.ymodel".into(),
+        names: vec!["Plot A4".into(), "Plot A3".into()],
+        redefine: false,
+    });
+    core.command(id, payload)
+        .expect("PSETUPIN FROM is admitted");
+    let status = core.page_setups().import.expect("import state");
+    assert!(status.applied, "{status:?}");
+    assert!(status.error.is_none(), "{status:?}");
+    assert_eq!(status.imported, vec!["Plot A4", "Plot A3"]);
+    assert!(status.redefined.is_empty(), "{status:?}");
+    let names: Vec<String> = core
+        .page_setups()
+        .setups
+        .iter()
+        .map(|row| row.name.clone())
+        .collect();
+    assert_eq!(names, vec!["Plot A4", "Plot A3"]);
+    assert!(
+        core.controller.borrow().is_dirty(),
+        "the header edit dirties the drawing"
+    );
+    let _ = source_revision;
+}
+
+#[test]
+fn psetupin_import_refuses_a_collision_without_redefine_and_redefines_with_it() {
+    let files = Rc::new(ymodel_tests::YmodelFiles::default());
+    let core = ymodel_tests::core_with(files.clone());
+    let layout = create_layout(&core, "Sheet1");
+    let (id, payload) = library_command(LayoutPayload::PageSetupSave {
+        name: "Plot A4".into(),
+        layout,
+    });
+    run_controller_command(&core, id, payload);
+
+    let (source, source_bytes) = source_snapshot(&["Plot A4", "Plot A3"]);
+    install_source(&core, &files, &source);
+    *files.pending_open.borrow_mut() = Some(source_bytes.clone());
+    let (id, payload) = import_command(LayoutPayload::PageSetupImport {
+        source: "/tmp/source.ymodel".into(),
+        names: vec!["Plot A4".into(), "Plot A3".into()],
+        redefine: false,
+    });
+    core.command(id, payload).expect("the request is admitted");
+    let status = core.page_setups().import.expect("import state");
+    assert!(!status.applied, "{status:?}");
+    let error = status.error.expect("the collision is reported");
+    assert!(error.contains("pagesetupimport.name_exists"), "{error}");
+    let names: Vec<String> = core
+        .page_setups()
+        .setups
+        .iter()
+        .map(|row| row.name.clone())
+        .collect();
+    assert_eq!(
+        names,
+        vec!["Plot A4"],
+        "the refusal writes nothing, not even Plot A3"
+    );
+
+    *files.pending_open.borrow_mut() = Some(source_bytes);
+    let (id, payload) = import_command(LayoutPayload::PageSetupImport {
+        source: "/tmp/source.ymodel".into(),
+        names: vec!["Plot A4".into(), "Plot A3".into()],
+        redefine: true,
+    });
+    core.command(id, payload)
+        .expect("the redefine request is admitted");
+    let status = core.page_setups().import.expect("import state");
+    assert!(status.applied, "{status:?}");
+    assert!(status.error.is_none(), "{status:?}");
+    assert_eq!(status.redefined, vec!["Plot A4"]);
+    assert_eq!(status.imported, vec!["Plot A3"]);
+    let names: Vec<String> = core
+        .page_setups()
+        .setups
+        .iter()
+        .map(|row| row.name.clone())
+        .collect();
+    assert_eq!(names, vec!["Plot A4", "Plot A3"]);
+}
+
+#[test]
+fn psetupin_import_refuses_an_archive_marker_and_unknown_names_without_writing() {
+    let files = Rc::new(ymodel_tests::YmodelFiles::default());
+    let core = ymodel_tests::core_with(files.clone());
+    let (source, source_bytes) = source_snapshot(&["Plot A4"]);
+    let source_revision = source.revision;
+    install_source(&core, &files, &source);
+
+    // An archive seam that refuses with the future-minor marker: the error keeps
+    // the marker and nothing is written.
+    core.set_document_archive(Some(Arc::new(FailingArchive {
+        marker: cad_domain::ymodel::markers::UNSUPPORTED_MINOR,
+        detail: "minor 99 is newer than this build",
+    })));
+    *files.pending_open.borrow_mut() = Some(source_bytes.clone());
+    let (id, payload) = import_command(LayoutPayload::PageSetupImport {
+        source: "/tmp/future.ymodel".into(),
+        names: vec!["Plot A4".into()],
+        redefine: false,
+    });
+    core.command(id, payload).expect("the request is admitted");
+    let status = core.page_setups().import.expect("import state");
+    let error = status.error.expect("the marker is reported");
+    assert!(error.contains("ymodel.unsupported_minor"), "{error}");
+    assert!(core.page_setups().setups.is_empty(), "nothing was imported");
+
+    // An unknown source name refuses at merge time, also with no write.
+    install_source(&core, &files, &source);
+    *files.pending_open.borrow_mut() = Some(source_bytes);
+    let (id, payload) = import_command(LayoutPayload::PageSetupImport {
+        source: "/tmp/source.ymodel".into(),
+        names: vec!["Missing".into()],
+        redefine: false,
+    });
+    core.command(id, payload).expect("the request is admitted");
+    let status = core.page_setups().import.expect("import state");
+    let error = status.error.expect("the unknown name is reported");
+    assert!(error.contains("pagesetupimport.unknown_name"), "{error}");
+    assert!(core.page_setups().setups.is_empty());
+    let _ = source_revision;
+}
+
+#[test]
+fn psetupin_cancel_swallows_the_late_source_open_event() {
+    let files = Rc::new(ymodel_tests::YmodelFiles::default());
+    let core = ymodel_tests::core_with(files.clone());
+    let (source, source_bytes) = source_snapshot(&["Plot A4"]);
+    install_source(&core, &files, &source);
+    let generation = core.controller.borrow().session.generation;
+
+    // Start a read the fake platform does not complete yet.
+    let (id, payload) = import_command(LayoutPayload::PageSetupImportList {
+        source: "/tmp/source.ymodel".into(),
+    });
+    core.command(id, payload).expect("the read starts");
+    assert!(core.page_setups().import.expect("state").active);
+    core.command(CommandId::CancelLoading, CommandPayload::None)
+        .expect("CANCEL is admitted");
+    let status = core.page_setups().import.expect("state");
+    assert!(!status.active, "{status:?}");
+    assert!(status
+        .error
+        .as_deref()
+        .is_some_and(|text| text.contains("psetupin.cancelled")));
+
+    // The platform's late delivery must be swallowed, not installed as the open
+    // document (the session generation and the current drawing stay untouched).
+    *files.pending_open.borrow_mut() = Some(source_bytes);
+    core.tick().expect("tick");
+    assert_eq!(
+        core.controller.borrow().session.generation,
+        generation,
+        "a cancelled import never opens the source as the document"
+    );
+    assert_eq!(
+        core.page_setups().import.expect("state").source_path,
+        None,
+        "the cancelled source was not listed"
+    );
+}

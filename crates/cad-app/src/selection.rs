@@ -29,12 +29,14 @@ use std::collections::BTreeSet;
 #[path = "tests/selection_tests.rs"]
 mod tests;
 
+mod cycle_candidates;
 #[cfg(test)]
 #[path = "tests/selection_display_tests.rs"]
 mod display_tests;
 mod extract;
 mod geometry_property_rows;
 mod max_enum_options;
+pub use cycle_candidates::{selection_cycle_candidate_rows, SelectionCycleCandidate};
 pub(crate) use extract::{
     display_property_rows, editable_text, editable_text_source, identity_handle, is_addressable,
     layer_label, space_label,

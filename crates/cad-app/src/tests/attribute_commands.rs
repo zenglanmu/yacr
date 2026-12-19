@@ -24,10 +24,11 @@ mod attedit_refuses_unknown_constant_and_locked_posi;
 mod import;
 mod ref_of;
 pub(crate) use attedit_refuses_unknown_constant_and_locked_posi::{
-    attdef_bare_is_the_read_only_definition_report,
+    attdef_bare_is_the_read_only_definition_report, attdef_writes_lock_annotative_and_text_options,
     attedit_refuses_unknown_constant_and_locked_position_without_writing,
     attredef_propagates_the_new_definition_to_every_reference,
     attsync_materializes_missing_values_on_every_reference,
+    battorder_keeps_constant_attributes_in_place_and_refuses_their_move,
     battorder_refuses_an_incomplete_order_without_writing,
     battorder_rewrites_every_definition_and_reference_order,
     burst_converts_values_including_constants_to_text_and_deletes_the_source,

@@ -182,6 +182,13 @@ export interface ShellValue {
   readonly surfaceRef: RefCallback<HTMLElement>;
   /** Whether a router command may run right now. */
   readonly canCommand: (command: string) => boolean;
+  /**
+   * Step the real overlap stack exactly like `Shift+Space` (the same
+   * `cycle_selection` input). `null` when the host does not project
+   * `selectionCycling`; `false` when the session input lane could not accept
+   * the event (the click surfaces then report the list/badge as read-only).
+   */
+  readonly cycleSelection: (() => boolean) | null;
   /** Run one payload-free router command (`cad_command`). */
   readonly runCommand: (command: string) => void;
   /** Run one payload-carrying standard view (`cad_standard_view`). */

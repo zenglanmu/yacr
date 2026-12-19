@@ -14,6 +14,7 @@ import type {
   CadPendingPrompt,
   CadPopup,
   CadSelection,
+  CadSelectionCycleCandidate,
   CadTool,
   CadNamedUcs,
   CadRuntimeAlias,
@@ -24,6 +25,17 @@ import type {
   CadViewRange,
   WorldPoint,
 } from './cad-status-types.ts';
+import {
+  MAX_SELECTION_CYCLE_CANDIDATES,
+  SELECTION_CYCLING_MAX,
+  SELECTION_CYCLING_MIN,
+  parseSelectionCyclingBlock,
+} from './cad-status-parse-selection-cycling.ts';
+export {
+  MAX_SELECTION_CYCLE_CANDIDATES,
+  SELECTION_CYCLING_MAX,
+  SELECTION_CYCLING_MIN,
+} from './cad-status-parse-selection-cycling.ts';
 import type { CadActiveSpace, CadDrawingBom, CadLayoutTab } from './drawing-status.ts';
 import type {
   CadBimFamilyStatus,
@@ -669,18 +681,6 @@ export function qpModeAutoEnabled(mode: number): boolean {
   return mode > 0;
 }
 
-/** The smallest accepted `SELECTIONCYCLING` value (`-2`: off, remembers `2`). */
-export const SELECTION_CYCLING_MIN = -2;
-/** The largest accepted `SELECTIONCYCLING` value (`2`: badge + dialog). */
-export const SELECTION_CYCLING_MAX = 2;
-/**
- * The host's per-query candidate bound
- * (`cad_app::picking::MAX_SELECTION_CYCLE_CANDIDATES`). A reported stack can
- * never exceed it, so a larger count is a contract violation rather than a
- * value to render.
- */
-export const MAX_SELECTION_CYCLE_CANDIDATES = 16;
-
 /**
  * The status's selection-cycling block, or `null` when the host did not report a
  * valid one.
@@ -695,15 +695,7 @@ export function statusSelectionCycling(
 ): CadSelectionCycling | null {
   const block = status?.selectionCycling;
   if (!block) return null;
-  const { value, enabled, candidates, index } = block;
-  if (typeof value !== 'number' || !Number.isInteger(value)
-    || value < SELECTION_CYCLING_MIN || value > SELECTION_CYCLING_MAX) return null;
-  if (typeof enabled !== 'boolean' || enabled !== value > 0) return null;
-  if (typeof candidates !== 'number' || !Number.isInteger(candidates)
-    || candidates < 0 || candidates > MAX_SELECTION_CYCLE_CANDIDATES) return null;
-  if (index !== null && (typeof index !== 'number' || !Number.isInteger(index)
-    || index < 0 || index >= candidates)) return null;
-  return block;
+  return parseSelectionCyclingBlock(block);
 }
 
 /** Whether the reported value turns selection cycling's display options on. */
@@ -783,6 +775,32 @@ export function selectionCyclingBadge(
   const block = statusSelectionCycling(status);
   if (block === null || !block.enabled || block.candidates < 2) return null;
   return { index: block.index, count: block.candidates };
+}
+
+/** The selection-cycling list box model: the real rows plus the live index. */
+export interface SelectionCyclingList {
+  /** The zero-based candidate `Shift+Space` last selected, or `null` before a step. */
+  readonly index: number | null;
+  /** The real labels in pick order, exactly one row per real candidate. */
+  readonly rows: readonly CadSelectionCycleCandidate[];
+}
+
+/**
+ * The candidate list for the reported status, or `null` when the list box must
+ * not render: no block, the display options off, fewer than two real
+ * candidates, or a host that reports only a count (no real labels to show).
+ *
+ * Every row is a real candidate projected by the host; the UI never invents a
+ * row, a label or a direct-select target.
+ */
+export function selectionCyclingList(
+  status: Partial<CadStatus> | null | undefined,
+): SelectionCyclingList | null {
+  const block = statusSelectionCycling(status);
+  if (block === null || !block.enabled || block.candidates < 2) return null;
+  const rows = block.candidateRows;
+  if (!rows || rows.length !== block.candidates || rows.length < 2) return null;
+  return { index: block.index, rows };
 }
 
 /** Whether `mode` enables the bit for one modelled snap mode. */

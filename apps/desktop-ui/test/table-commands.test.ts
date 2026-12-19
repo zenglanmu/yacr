@@ -45,6 +45,36 @@ test('TABLEDIT admits a 1-based address and preserves the text remainder', () =>
   }
 });
 
+test('TABLEDIT admits the current-cell row and column edits and rejects malformed forms', () => {
+  const parse = ARGUMENT_COMMANDS.TABLEDIT.parse;
+  for (const accepted of [
+    'INSERTROW ABOVE',
+    'insertrow below',
+    'DELETEROW',
+    'deleteRow',
+    'INSERTCOL LEFT',
+    'insertcol right',
+    'DELETECOL',
+    'deleteCol',
+  ]) {
+    assert.equal(parse(accepted), true, accepted);
+  }
+  for (const refused of [
+    'INSERTROW',
+    'INSERTROW UP',
+    'INSERTROW ABOVE EXTRA',
+    'DELETEROW 1',
+    'INSERTCOL',
+    'INSERTCOL MIDDLE',
+    'INSERTCOL LEFT EXTRA',
+    'DELETECOL 2',
+    'INSERTCOLUMN LEFT',
+    'INSERTROW ABOVE BELOW',
+  ]) {
+    assert.equal(parse(refused), false, refused);
+  }
+});
+
 test('the three table rows carry real labels and hints in both catalogs', async () => {
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');

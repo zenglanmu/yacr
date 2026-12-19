@@ -73,6 +73,9 @@ impl HostCore {
     /// Drain every platform file event into the pending open/save slots.
     pub(crate) fn drain_files(&self) -> CadResult<()> {
         for event in self.files.poll() {
+            if self.handle_page_setup_import_event(&event) {
+                continue;
+            }
             match event {
                 FileEvent::Opened { target, bytes } => {
                     self.open_pending.set(false);

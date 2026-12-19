@@ -1,5 +1,6 @@
-//! The post-creation table commands: `TABLEDIT MERGE|UNMERGE|FORMAT`, `MATCHCELL`
-//! and `TABLESTYLE`.
+//! The post-creation table commands: `TABLEDIT MERGE|UNMERGE|FORMAT`,
+//! `TABLEDIT INSERTROW ABOVE|BELOW|DELETEROW|INSERTCOL LEFT|RIGHT|DELETECOL`,
+//! `MATCHCELL` and `TABLESTYLE`.
 //!
 //! All three are **Work-only** and share the same shape as the cell-text edit in
 //! [`super::table_edit`]: the pre-selection is the object input (exactly one
@@ -23,6 +24,11 @@
 //!   `.merge_overlap` / `.not_merged` — the domain writers' structural merge
 //!   refusals, kept under the model's own stable `table.*` prefix so the model
 //!   and the command answer the same code;
+//! * `tabledit.no_cell` / `.too_large` and the pure `table.op_*` codes
+//!   (`table.op_last_row`, `table.op_last_column`, `table.op_out_of_range`,
+//!   `table.op_empty`, grid structural codes) — the current-cell row/column
+//!   edits; the pure operators own the merge/margin remap and structural
+//!   refusals;
 //! * `matchcell.payload` / `.no_selection` / `.multiple` / `.not_table` /
 //!   `.out_of_range` / `.no_targets` / `.unchanged`;
 //! * `tablestyle.payload` / `.no_selection` / `.multiple` / `.not_table` /
@@ -38,6 +44,9 @@
 //!   [LINEWEIGHT <mm|BYLAYER>] [BORDERCOLOR <aci|BYLAYER>]`
 //! * `TABLEDIT STYLE <name>` — the `TABLESTYLE <name>` write, reached through the
 //!   `TABLEDIT` selector
+//! * `TABLEDIT INSERTROW ABOVE|BELOW`, `TABLEDIT DELETEROW`,
+//!   `TABLEDIT INSERTCOL LEFT|RIGHT`, `TABLEDIT DELETECOL` — current-cell
+//!   row/column edits through the pure `table_entity` operators
 //! * `MATCHCELL <src_row> <src_col> <dst_row> <dst_col> [<dst_row> <dst_col> ...]`
 //! * `TABLESTYLE` (read-only report) and `TABLESTYLE [<name>] [DESC <text>]
 //!   [MARGIN <h> <v>] [ROW <DATA|TITLE|HEADER>] [HEIGHT <h>] [TEXTSTYLE <name>]
@@ -51,7 +60,10 @@
 //! refusals: this build has no block-in-cell or field model.
 
 #![allow(unused_imports, unused_macros)]
-use super::table_edit::{commit_table_geometry, select_table, table_refusal, TableSelection};
+use super::table_edit::{
+    apply_grid_operation, commit_table_geometry, select_table, table_refusal, TableSelection,
+    MAX_TABLE_CELLS, MAX_TABLE_COLS, MAX_TABLE_ROWS,
+};
 use super::table_format::{
     borders_color_label, borders_label, borders_lineweight_label, color_label, row_sets_label,
     suppression_label, STYLE_GAPS,

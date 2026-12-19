@@ -50,7 +50,14 @@ fn hatchpick_confirm_maps_one_internal_point_to_the_hatch_command() {
     assert_eq!(command.id, CommandId::Hatch, "no new command id");
     assert_eq!(command.document, controller.document_id);
     match command.payload {
-        CommandPayload::HatchPoints { seeds } => assert_eq!(seeds, vec![p(1.0, 2.0)]),
+        CommandPayload::HatchPoints { seeds, options } => {
+            assert_eq!(seeds, vec![p(1.0, 2.0)]);
+            assert_eq!(
+                options,
+                crate::command_id::hatch::HatchPickOptions::default(),
+                "the capture only collects points: creation-time options stay default"
+            );
+        }
         _ => panic!("expected the HatchPoints payload"),
     }
 }
@@ -87,7 +94,7 @@ fn hatchpick_accumulates_every_point_until_enter_applies_them_all() {
         .expect("the multi-seed intent maps");
     assert_eq!(command.id, CommandId::Hatch);
     match command.payload {
-        CommandPayload::HatchPoints { seeds } => assert_eq!(
+        CommandPayload::HatchPoints { seeds, .. } => assert_eq!(
             seeds,
             vec![p(1.0, 2.0), p(5.0, 6.0), p(9.0, 10.0)],
             "Enter applies the whole captured run as one payload"
@@ -123,7 +130,7 @@ fn hatchpick_and_hatchpoint_carry_the_same_seed_on_the_same_command_split_by_id(
     assert_eq!(point_command.id, CommandId::HatchPoint);
     match (pick_command.payload, point_command.payload) {
         (
-            CommandPayload::HatchPoints { seeds },
+            CommandPayload::HatchPoints { seeds, .. },
             CommandPayload::HatchPoint { seed: point_seed },
         ) => {
             assert_eq!(seeds, vec![seed], "one seed, same point");
@@ -201,7 +208,7 @@ fn hatchpick_undo_drops_the_last_seed_and_the_remaining_run_is_the_payload() {
         .expect("the remaining seeds map to HATCH");
     assert_eq!(command.id, CommandId::Hatch, "no new command id");
     match command.payload {
-        CommandPayload::HatchPoints { seeds } => assert_eq!(
+        CommandPayload::HatchPoints { seeds, .. } => assert_eq!(
             seeds,
             vec![p(1.0, 2.0), p(5.0, 6.0)],
             "Enter applies the remaining run, never the removed point"

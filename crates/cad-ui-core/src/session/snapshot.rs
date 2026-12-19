@@ -7,8 +7,8 @@
 use super::*;
 use crate::session::status::{
     CadBimFamilyStatus, CadDynamicInput, CadGripSession, CadGripSize, CadGripSuppression,
-    CadHatchEdit, CadLevelStatus, CadPolarSettings, CadPolarTracking, CadSelectionCycling,
-    CadSourceSurfaceStatus,
+    CadHatchEdit, CadLevelStatus, CadPolarSettings, CadPolarTracking, CadSelectionCycleCandidate,
+    CadSelectionCycling, CadSourceSurfaceStatus,
 };
 use cad_domain::SpaceId;
 
@@ -449,11 +449,36 @@ impl CadSession {
         {
             let value = self.core.controller.borrow().session.selection_cycling();
             let (candidates, index) = self.core.selection_cycling_candidates();
+            let candidate_refs = self.core.selection_cycling_candidate_refs();
+            let candidate_rows = {
+                let controller = self.core.controller.borrow();
+                match (controller.drawing(), candidate_refs.is_empty()) {
+                    (Some(drawing), false) => cad_app::selection::selection_cycle_candidate_rows(
+                        &drawing,
+                        &candidate_refs,
+                    )
+                    .map(|rows| {
+                        rows.into_iter()
+                            .map(|row| CadSelectionCycleCandidate {
+                                index: row.index,
+                                kind: row.kind,
+                                layer: row.layer,
+                                handle: row.handle,
+                                instance: row.instance,
+                                sub_element: row.sub_element,
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default(),
+                    _ => Vec::new(),
+                }
+            };
             status.selection_cycling = Some(CadSelectionCycling {
                 value,
                 enabled: value > 0,
                 candidates,
                 index,
+                candidate_rows,
             });
         }
         // The polar-tracking tokens and the live tracking vector are the session's

@@ -390,6 +390,58 @@ pub(crate) fn psetupin_and_mview_grammars_are_exact() {
             target: "Target".into(),
         }
     );
+    assert_eq!(
+        parse_psetupin_argument("LIST /tmp/source.ymodel").expect("listing parses"),
+        LayoutPayload::PageSetupImportList {
+            source: "/tmp/source.ymodel".into(),
+        }
+    );
+    assert_eq!(
+        parse_psetupin_argument("LIST \"/tmp/my source.ymodel\"").expect("quoted path parses"),
+        LayoutPayload::PageSetupImportList {
+            source: "/tmp/my source.ymodel".into(),
+        }
+    );
+    assert_eq!(
+        parse_psetupin_argument("FROM /tmp/source.ymodel PlotA3 \"Plot A4\"")
+            .expect("named import parses"),
+        LayoutPayload::PageSetupImport {
+            source: "/tmp/source.ymodel".into(),
+            names: vec!["PlotA3".into(), "Plot A4".into()],
+            redefine: false,
+        }
+    );
+    assert_eq!(
+        parse_psetupin_argument("FROM /tmp/source.ymodel * REDEFINE")
+            .expect("wildcard redefine parses"),
+        LayoutPayload::PageSetupImport {
+            source: "/tmp/source.ymodel".into(),
+            names: vec!["*".into()],
+            redefine: true,
+        }
+    );
+    // A quoted `"REDEFINE"` is a setup name, never the flag.
+    assert_eq!(
+        parse_psetupin_argument("FROM /tmp/source.ymodel \"REDEFINE\"")
+            .expect("quoted keyword name parses"),
+        LayoutPayload::PageSetupImport {
+            source: "/tmp/source.ymodel".into(),
+            names: vec!["REDEFINE".into()],
+            redefine: false,
+        }
+    );
+    for argument in [
+        "LIST",
+        "LIST one two",
+        "FROM /tmp/source.ymodel",
+        "FROM /tmp/source.ymodel REDEFINE",
+        "FROM \"/tmp/unclosed.ymodel name",
+    ] {
+        assert!(
+            parse_psetupin_argument(argument).is_err(),
+            "{argument} is not a complete PSETUPIN form"
+        );
+    }
     for argument in ["Source", "Source Target Extra", ""] {
         assert!(
             parse_psetupin_argument(argument).is_err(),

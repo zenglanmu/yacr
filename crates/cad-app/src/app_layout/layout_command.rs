@@ -436,6 +436,13 @@ impl Application {
             LayoutPayload::PageSetup { .. } | LayoutPayload::PageSetupIn { .. } => {
                 self.page_setup_write(command, payload.as_ref())
             }
+            LayoutPayload::PageSetupImportList { .. } | LayoutPayload::PageSetupImport { .. } => {
+                Err(CadError::Unsupported(
+                    "psetupin.host_required: importing page setups from a .ymodel archive needs \
+                     the host file/archive lane; nothing was changed"
+                        .into(),
+                ))
+            }
             // The named page-setup **library** writes (`SAVE`/`RENAME`/`DELETE`)
             // are header-only document edits: they need the session store, so
             // they are routed separately from the layout record write above.

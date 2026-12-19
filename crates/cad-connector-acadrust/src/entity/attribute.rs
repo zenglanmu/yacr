@@ -21,14 +21,24 @@ const ATTRIBUTE_TEXT_NONFINITE: &str = "attribute.text_nonfinite";
 const ATTRIBUTE_WIDTH_FACTOR_DEGENERATE: &str = "attribute.width_factor_degenerate";
 const ATTRIBUTE_INSTANCE_TRANSFORM_DEGENERATE: &str = "attribute.instance_transform_degenerate";
 
-/// Map acadrust's `ATTDEF` flags onto the domain's named flags.
-fn map_attribute_flags(flags: acadrust::entities::AttributeFlags) -> AttributeFlags {
+/// Map acadrust's `ATTDEF`/`ATTRIB` flags onto the domain's named flags.
+///
+/// acadrust exposes two lock-position carriers: the group-70 flag bit
+/// (`flags.locked_position`) and the separate R2007+ field `lock_position`
+/// (DXF group 280; read/written independently from the flag bits). The domain
+/// model stores one `locked_position` flag, so either carrier locks it; the
+/// export writes both from that flag. No other flag is mixed with the separate
+/// field.
+fn map_attribute_flags(
+    flags: acadrust::entities::AttributeFlags,
+    lock_position: bool,
+) -> AttributeFlags {
     AttributeFlags {
         invisible: flags.invisible,
         constant: flags.constant,
         verify: flags.verify,
         preset: flags.preset,
-        locked_position: flags.locked_position,
+        locked_position: flags.locked_position || lock_position,
         annotative: flags.annotative,
     }
 }
@@ -154,7 +164,7 @@ impl<'a> ImporterBuilder<'a> {
             tag: a.tag.clone(),
             prompt: a.prompt.clone(),
             default_value: a.default_value.clone(),
-            flags: map_attribute_flags(a.flags),
+            flags: map_attribute_flags(a.flags, a.lock_position),
             order,
             text,
             source_handle: Some(format!("{:X}", a.common.handle.value())),
@@ -263,7 +273,7 @@ impl<'a> ImporterBuilder<'a> {
         let value = AttributeValue {
             tag: a.tag.clone(),
             value: a.value.clone(),
-            flags: map_attribute_flags(a.flags),
+            flags: map_attribute_flags(a.flags, a.lock_position),
             text,
             layer,
             appearance: self.attribute_appearance(&a.common),

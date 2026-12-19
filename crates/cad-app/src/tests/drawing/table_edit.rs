@@ -16,6 +16,7 @@ use cad_connector_acadrust::export::{
 };
 use cad_connector_acadrust::{AcadrustImporter, ImportLimits, ImportRequest, Importer};
 
+mod row_column;
 mod tabledit_sets_one_cell_with_spaces_in_one_undo_s;
 mod undo_depth;
 pub(crate) use tabledit_sets_one_cell_with_spaces_in_one_undo_s::{

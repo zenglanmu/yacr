@@ -42,13 +42,12 @@ use super::*;
 
 use super::hatch_boundary::plane_projection;
 use super::hatch_internal_point::{
-    boundary_candidate, choose_boundary, closed_entity_loop, discover_closed_candidates,
-    seed_plane, BoundaryPickError, CandidateBoundary,
+    choose_boundary, discover_closed_candidates, seed_plane, whole_closed_candidate,
+    BoundaryPickError, CandidateBoundary,
 };
 use super::hatch_utilities::loop_world_ring;
 
 use crate::command_id::boundary::BoundaryOptions;
-use crate::picking::ref_visibility;
 
 impl Application {
     /// BOUNDARY: one closed polyline per boundary loop discovered around `seed`.
@@ -204,83 +203,20 @@ fn boundary_set_candidates(
              set unset (every visible closed entity)",
         ));
     }
-    let plane = seed_plane(seed);
+    // One shared validation/filtering path with HATCH's pick-point options: a
+    // boundary-set ref must be a visible, directly addressable, model-space whole
+    // closed candidate in the seed's +Z plane. Duplicate refs collapse.
     let mut candidates = Vec::with_capacity(refs.len());
     let mut seen: Vec<EntityId> = Vec::with_capacity(refs.len());
     for reference in refs {
-        if reference.document != document_id {
-            return Err(refusal(
-                "boundary.set_not_candidate",
-                format!(
-                    "boundary-set entity {} belongs to another document",
-                    reference.entity.0
-                ),
-            ));
-        }
-        if !reference.instance.0.is_empty() || reference.sub_element.is_some() {
-            return Err(refusal(
-                "boundary.set_not_candidate",
-                format!(
-                    "boundary-set entity {} is a block-instance member or sub-element; the \
-                     boundary set takes directly addressable entities",
-                    reference.entity.0
-                ),
-            ));
-        }
-        let entity = drawing.entity(reference.entity).ok_or_else(|| {
-            refusal(
-                "boundary.set_not_candidate",
-                format!(
-                    "boundary-set entity {} is not present in the drawing",
-                    reference.entity.0
-                ),
-            )
-        })?;
-        if entity.space != SpaceId::Model {
-            return Err(refusal(
-                "boundary.set_not_candidate",
-                format!(
-                    "boundary-set entity {} is not a model-space entity",
-                    reference.entity.0
-                ),
-            ));
-        }
-        if ref_visibility(
-            drawing,
-            &session.layer_overrides,
-            &session.hidden_entities,
-            scope,
-            reference,
-        ) != Some(true)
-        {
-            return Err(refusal(
-                "boundary.set_not_candidate",
-                format!("boundary-set entity {} is hidden", reference.entity.0),
-            ));
-        }
-        let loop_ = closed_entity_loop(entity, &plane, seed).ok_or_else(|| {
-            refusal(
-                "boundary.set_not_candidate",
-                format!(
-                    "boundary-set entity {} is not a visible closed circle, full ellipse or \
-                     closed polyline in the seed's +Z plane",
-                    reference.entity.0
-                ),
-            )
-        })?;
-        let candidate = boundary_candidate(loop_, 0).ok_or_else(|| {
-            refusal(
-                "boundary.set_not_candidate",
-                format!(
-                    "boundary-set entity {} has no non-degenerate boundary loop",
-                    reference.entity.0
-                ),
-            )
-        })?;
-        if seen.contains(&entity.id) {
+        let candidate =
+            whole_closed_candidate(drawing, session, document_id, scope, seed, reference)
+                .map_err(|detail| refusal("boundary.set_not_candidate", detail))?;
+        let entity = candidate.sources[0];
+        if seen.contains(&entity) {
             continue;
         }
-        seen.push(entity.id);
+        seen.push(entity);
         candidates.push(candidate);
     }
     Ok(candidates)

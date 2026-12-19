@@ -1,0 +1,88 @@
+/* Selection-cycling candidate list box.
+   It floats in the lower-left of the drawing area (above the live UCS icon),
+   never over the command line or the status bar: the box takes no layout space
+   so the native CAD partition rect is unchanged. Only the box itself accepts
+   pointer input; the row buttons never take keyboard focus. */
+.selection-cycle-list {
+  position: absolute;
+  left: 12px;
+  bottom: 96px;
+  z-index: 7;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 220px;
+  max-width: 360px;
+  max-height: 240px;
+  overflow: auto;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--chrome-2);
+  color: var(--text);
+  box-shadow: 0 6px 18px rgba(var(--shadow-rgb), .28);
+  font-size: 11.5px;
+  pointer-events: auto;
+}
+.selection-cycle-list__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 3px 3px;
+  border-bottom: 1px solid var(--line-soft);
+  color: var(--text-dim);
+  font-size: 10.5px;
+}
+.selection-cycle-list__title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.selection-cycle-list__count { flex: none; font-variant-numeric: tabular-nums; }
+.selection-cycle-list__rows {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.selection-cycle-list__item { min-width: 0; }
+.selection-cycle-list__row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  padding: 3px 5px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.selection-cycle-list__row:hover:not(:disabled) { background: var(--hover); }
+.selection-cycle-list__row.is-active {
+  background: var(--pressed);
+  border-color: var(--accent);
+  color: var(--text);
+}
+.selection-cycle-list__row:disabled { cursor: default; color: var(--text-dim); }
+.selection-cycle-list__index {
+  flex: none;
+  min-width: 2ch;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.selection-cycle-list__row.is-active .selection-cycle-list__index { color: var(--accent-text); }
+.selection-cycle-list__label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.selection-cycle-list__readonly {
+  margin: 2px 3px 0;
+  color: var(--text-muted);
+  font-size: 10.5px;
+  line-height: 1.35;
+}

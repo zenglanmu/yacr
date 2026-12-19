@@ -9,16 +9,19 @@
 // Real: the dropdown lists the blocks the host reports (a definition with no
 // stored name keeps its `block#<id>` identity), the table shows the real
 // definition rows and their real `ATTDEF` flags as `Modes`, the counts are the
-// host's own reference counts, and `Sync` submits the typed `ATTSYNC <block>`
-// through the one command funnel — the host's verdict (a write, or its named
-// refusal) lands on the command line exactly like a typed line.
+// host's own reference counts, `Sync` submits the typed `ATTSYNC <block>`, and a
+// selected row's `Move Up`/`Move Down` submits the typed
+// `BATTORDER <block> <tag>,<tag>,...` with the whole projected definition order.
+// Both go through the one command funnel — the host's verdict (one transaction,
+// or its named refusal) lands on the command line exactly like a typed line.
+// Constant attributes keep their position: their Move Up/Move Down is disabled
+// here and refused by the host.
 //
 // Pending (visible, disabled): `Select block` (a host-driven pick this chrome
-// cannot request), `Move Up`/`Move Down` (real `BATTORDER`, not wired here),
-// `Edit...`/`Remove` (no modelled definition write), `Apply` (no modelled
-// pending change), `Settings...` opens the Settings shell whose controls are all
-// pending, and `Help`. No control ever pretends to rename, delete or reorder an
-// attribute.
+// cannot request), `Edit...`/`Remove` (no modelled definition write), `Apply`
+// (no modelled pending change), `Settings...` opens the Settings shell whose
+// controls are all pending, and `Help`. No control ever pretends to rename or
+// delete an attribute.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons.tsx';
@@ -28,12 +31,17 @@ import type { CadStatus } from '../cad/cad-status.ts';
 import { useConfirmDialogFocus } from './confirm-focus.ts';
 import {
   BLOCK_ATTRIBUTE_MANAGER_COLUMNS,
+  attributeOrderMoveCommand,
   attributeSyncCommand,
   blockAttributeBlock,
   blockAttributeBlockOptions,
   blockAttributeModes,
   blockAttributeModel,
   duplicateAttributeTags,
+} from '../cad/block-attribute-dialog.ts';
+import type {
+  AttributeCommandPlan,
+  BlockAttributeMoveDirection,
 } from '../cad/block-attribute-dialog.ts';
 import { BlockAttributeSettingsDialog } from './BlockAttributeSettingsDialog.tsx';
 import './block-attribute-dialogs.css';
@@ -67,6 +75,7 @@ export function BlockAttributeManagerDialog({ onClose }: BlockAttributeManagerDi
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [selectedTag, setSelectedTag] = useState<string | null>(null);
   // The focus hook installs one keydown handler at mount, so its cancel callback
   // must read the live state through a ref: Escape closes the Settings layer
   // first and only then the manager itself.
@@ -90,6 +99,19 @@ export function BlockAttributeManagerDialog({ onClose }: BlockAttributeManagerDi
   const duplicates = duplicateAttributeTags(definitions);
   const pendingTitle = t('block_attribute.pending.hint');
   const shellBusy = busy || shell.pending;
+  const selectedIndex = selectedTag === null
+    ? -1
+    : definitions.findIndex(row => row.tag === selectedTag);
+  const effectiveIndex = selectedIndex >= 0 ? selectedIndex : null;
+
+  // A block switch or a fresh host projection can drop the selected tag; never
+  // keep a selection that is no longer a real definition row.
+  useEffect(() => { setSelectedTag(null); }, [selectedId]);
+  useEffect(() => {
+    if (selectedTag !== null && !definitions.some(row => row.tag === selectedTag)) {
+      setSelectedTag(null);
+    }
+  }, [definitions, selectedTag]);
 
   const syncPlan = active === null ? null : attributeSyncCommand(active.name);
   const syncAdmitted = syncPlan?.kind === 'command' && shell.canCommand(syncPlan.command);
@@ -120,6 +142,49 @@ export function BlockAttributeManagerDialog({ onClose }: BlockAttributeManagerDi
       // The one funnel: admission, the router and the command log. The host's
       // report is what says the sync happened; this dialog never claims it.
       await shell.submitCommand(syncPlan.command);
+    } catch (reason) {
+      setError(t('block_attribute.error.failed', { reason: reasonText(reason) }));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function movePlan(direction: BlockAttributeMoveDirection): AttributeCommandPlan | null {
+    if (active === null) return null;
+    return attributeOrderMoveCommand(active.name, definitions, effectiveIndex, direction);
+  }
+
+  const moveUpPlan = movePlan('up');
+  const moveDownPlan = movePlan('down');
+
+  function moveAdmitted(plan: AttributeCommandPlan | null): boolean {
+    return plan !== null && plan.kind === 'command' && shell.canCommand(plan.command);
+  }
+
+  function moveTitle(plan: AttributeCommandPlan | null, hintKey: string): string {
+    if (plan === null) return t('block_attribute.manager.empty.no_blocks');
+    if (plan.kind === 'refused') return t(plan.reasonKey);
+    if (!shell.canCommand(plan.command)) return t('block_attribute.error.not_admitted');
+    if (shellBusy) return t('linux.busy');
+    return t(hintKey);
+  }
+
+  async function move(plan: AttributeCommandPlan | null): Promise<void> {
+    if (plan === null || shellBusy) return;
+    if (plan.kind === 'refused') {
+      setError(t(plan.reasonKey));
+      return;
+    }
+    if (!shell.canCommand(plan.command)) {
+      setError(t('block_attribute.error.not_admitted'));
+      return;
+    }
+    setError(null);
+    setBusy(true);
+    try {
+      // The one funnel; the host's BATTORDER rewrite (one transaction) and its
+      // verdict are what the command line reports.
+      await shell.submitCommand(plan.command);
     } catch (reason) {
       setError(t('block_attribute.error.failed', { reason: reasonText(reason) }));
     } finally {
@@ -224,12 +289,24 @@ export function BlockAttributeManagerDialog({ onClose }: BlockAttributeManagerDi
                   </div>
                 ) : definitions.map((row, index) => {
                   const duplicate = duplicates.has(row.tag.trim().toLowerCase());
+                  const selected = effectiveIndex === index;
                   return (
                     <div
                       key={`${row.tag}:${row.order}:${index}`}
                       className="block-attribute-manager__row"
                       role="row"
+                      aria-selected={selected}
+                      data-selected={selected ? 'true' : undefined}
+                      tabIndex={0}
                       data-duplicate={duplicate ? 'true' : undefined}
+                      title={t('block_attribute.manager.row_select_hint')}
+                      onClick={() => setSelectedTag(row.tag)}
+                      onKeyDown={event => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault();
+                          setSelectedTag(row.tag);
+                        }
+                      }}
                     >
                       <span role="cell" title={duplicate ? t('block_attribute.duplicate_tag') : undefined}>
                         {row.tag}
@@ -243,12 +320,20 @@ export function BlockAttributeManagerDialog({ onClose }: BlockAttributeManagerDi
               </div>
 
               <div className="block-attribute-manager__side">
-                <Button size="xs" disabled data-pending="true" title={pendingTitle}
-                  aria-describedby="block-attribute-manager-pending">
+                <Button
+                  size="xs"
+                  disabled={!moveAdmitted(moveUpPlan) || shellBusy}
+                  title={moveTitle(moveUpPlan, 'block_attribute.manager.move_up_hint')}
+                  onClick={() => { void move(moveUpPlan); }}
+                >
                   {t('block_attribute.manager.move_up')}
                 </Button>
-                <Button size="xs" disabled data-pending="true" title={pendingTitle}
-                  aria-describedby="block-attribute-manager-pending">
+                <Button
+                  size="xs"
+                  disabled={!moveAdmitted(moveDownPlan) || shellBusy}
+                  title={moveTitle(moveDownPlan, 'block_attribute.manager.move_down_hint')}
+                  onClick={() => { void move(moveDownPlan); }}
+                >
                   {t('block_attribute.manager.move_down')}
                 </Button>
                 <Button size="xs" disabled data-pending="true" title={pendingTitle}

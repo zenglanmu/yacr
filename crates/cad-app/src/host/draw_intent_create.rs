@@ -399,7 +399,13 @@ impl HostController {
             // selection is sent and the command id stays `Hatch`.
             DrawIntent::HatchPoints { seeds } => (
                 crate::CommandId::Hatch,
-                crate::CommandPayload::HatchPoints { seeds },
+                crate::CommandPayload::HatchPoints {
+                    seeds,
+                    // The interactive capture only collects points in P0: the
+                    // creation-time boundary options stay at their default
+                    // (whole-drawing discovery, no remove/add).
+                    options: crate::command_id::hatch::HatchPickOptions::default(),
+                },
             ),
             // BOUNDARY: the one captured internal point travels on the payload;
             // the shared boundary discovery, the island set and the loop-to-world
@@ -418,7 +424,7 @@ impl HostController {
             _ => {
                 return Err(CadError::Invariant(
                     "draw intent routed to the wrong creation mapper".into(),
-                ))
+                ));
             }
         })
     }

@@ -61,6 +61,7 @@ import { DomainToolbar } from '../domains/ui/DomainToolbar.tsx';
 import { DomainTray } from '../domains/ui/DomainTray.tsx';
 import { MechanicalHeadsUpToolbar } from '../domains/mechanical/HeadsUpToolbar.tsx';
 import { ViewControlBar } from '../domains/bim/ViewControlBar.tsx';
+import { SelectionCycleList } from './SelectionCycleList.tsx';
 import { ConstraintGlyphs } from './ConstraintGlyphs.tsx';
 import { UcsIcon } from './UcsIcon.tsx';
 import { DOMAIN_PROFILES } from '../domains/domains.ts';
@@ -228,6 +229,11 @@ export function Workspace() {
             is unchanged), gates itself on the BIM profile and a desktop carrier,
             and re-enables pointer input only on its own bounds. */}
         {viewer ? null : <ViewControlBar />}
+        {/* The selection-cycling list box: real candidate labels from the host
+            stack, floating inside the drawing area (never over the command
+            line). It renders nothing unless the host reports a real overlap
+            stack with labels. */}
+        {viewer ? null : <SelectionCycleList />}
         {/* Floating palettes: an overlay sibling *after* `.native-input`, so it
             paints above the CAD surface and takes no layout space. The layer
             itself is pointer-transparent; each window re-enables input. DOM order

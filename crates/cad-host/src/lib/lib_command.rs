@@ -113,13 +113,16 @@ impl HostCore {
             // host outcome and executes no App command.
             other => match self.dispatch_host_owned(other, &none) {
                 Some(result) => result,
-                None => {
-                    // Every other command runs through the traced app entry so its
-                    // single actual command trace is captured (shared `Arc` outcome).
-                    let traced = self.controller.borrow_mut().execute_traced(command)?;
-                    self.pending_trace.borrow_mut().extend(traced.commands);
-                    traced.result.map(Some)
-                }
+                None => match self.dispatch_page_setup_import(&command, &none) {
+                    Some(result) => result,
+                    None => {
+                        // Every other command runs through the traced app entry so its
+                        // single actual command trace is captured (shared `Arc` outcome).
+                        let traced = self.controller.borrow_mut().execute_traced(command)?;
+                        self.pending_trace.borrow_mut().extend(traced.commands);
+                        traced.result.map(Some)
+                    }
+                },
             },
         };
         // Typed command echo (observational only): a real measurement or `ID`
@@ -256,6 +259,7 @@ impl HostCore {
     pub(crate) fn cancel_loading(&self) {
         self.open_abort.set(true);
         self.controller.borrow_mut().cancel_async_open();
+        self.cancel_page_setup_import();
     }
 
     /// The import-drawer snapshot for the current open state.

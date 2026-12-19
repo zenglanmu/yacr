@@ -61,32 +61,51 @@ pub struct PageSetupsResponse {
     pub setups: Vec<PageSetupRow>,
     /// The maximum number of entries the store retains.
     pub cap: u32,
+    /// Cross-drawing import state (`PSETUPIN LIST|FROM`) when the host has run
+    /// one. Omitted from the wire on a fresh session so the existing read shape
+    /// is unchanged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub import: Option<PageSetupImportStatus>,
+}
+
+/// The cross-drawing page-setup import state carried by `cad_page_setups`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PageSetupImportStatus {
+    /// A source read/decode is in flight.
+    pub active: bool,
+    /// Monotonic counter moved when a request is admitted and when it settles.
+    pub revision: u64,
+    /// The last decoded source path, when one was listed/imported.
+    pub source_path: Option<String>,
+    /// The last decoded source drawing's named page setups (save order).
+    pub setups: Vec<PageSetupRow>,
+    /// Stable refusal text of the last attempt, if it failed.
+    pub error: Option<String>,
+    /// Names appended by the last successful import.
+    pub imported: Vec<String>,
+    /// Names replaced by the last successful redefine import.
+    pub redefined: Vec<String>,
+    /// Whether the last settled operation was a successful import.
+    pub applied: bool,
 }
 
 impl PageSetupsResponse {
     /// Project the host's read onto the wire rows.
     pub fn from_host(list: cad_host::PageSetupList) -> Self {
         PageSetupsResponse {
-            setups: list
-                .setups
-                .into_iter()
-                .map(|row| PageSetupRow {
-                    name: row.name,
-                    paper_size_name: row.paper_size_name,
-                    paper_width: row.paper_width,
-                    paper_height: row.paper_height,
-                    margin_left: row.margin_left,
-                    margin_bottom: row.margin_bottom,
-                    margin_right: row.margin_right,
-                    margin_top: row.margin_top,
-                    rotation: row.rotation,
-                    scale_numerator: row.scale_numerator,
-                    scale_denominator: row.scale_denominator,
-                    plot_type: row.plot_type,
-                    paper_units: row.paper_units,
-                })
-                .collect(),
+            setups: list.setups.into_iter().map(page_setup_row).collect(),
             cap: list.cap,
+            import: list.import.map(|status| PageSetupImportStatus {
+                active: status.active,
+                revision: status.revision,
+                source_path: status.source_path,
+                setups: status.setups.into_iter().map(page_setup_row).collect(),
+                error: status.error,
+                imported: status.imported,
+                redefined: status.redefined,
+                applied: status.applied,
+            }),
         }
     }
 
@@ -103,6 +122,24 @@ impl PageSetupsResponse {
             .filter(|row| row.name.eq_ignore_ascii_case(name));
         let first = matches.next()?;
         matches.next().is_none().then_some(first)
+    }
+}
+
+fn page_setup_row(row: cad_host::PageSetupSummary) -> PageSetupRow {
+    PageSetupRow {
+        name: row.name,
+        paper_size_name: row.paper_size_name,
+        paper_width: row.paper_width,
+        paper_height: row.paper_height,
+        margin_left: row.margin_left,
+        margin_bottom: row.margin_bottom,
+        margin_right: row.margin_right,
+        margin_top: row.margin_top,
+        rotation: row.rotation,
+        scale_numerator: row.scale_numerator,
+        scale_denominator: row.scale_denominator,
+        plot_type: row.plot_type,
+        paper_units: row.paper_units,
     }
 }
 
@@ -134,6 +171,7 @@ mod tests {
         let wire = PageSetupsResponse::from_host(PageSetupList {
             setups: vec![a3()],
             cap: 32,
+            import: None,
         });
         assert_eq!(wire.cap, 32);
         assert_eq!(wire.setups.len(), 1);
@@ -170,6 +208,7 @@ mod tests {
         let wire = PageSetupsResponse::from_host(PageSetupList {
             setups: Vec::new(),
             cap: 32,
+            import: None,
         });
         assert_eq!(
             serde_json::to_value(&wire).expect("serialize"),
@@ -183,6 +222,7 @@ mod tests {
         let wire = PageSetupsResponse::from_host(PageSetupList {
             setups: vec![a3()],
             cap: 32,
+            import: None,
         });
         assert_eq!(
             wire.resolve("Plot A3").map(|row| row.name.as_str()),
@@ -193,5 +233,34 @@ mod tests {
             Some("Plot A3")
         );
         assert!(wire.resolve("Plot A4").is_none());
+    }
+
+    #[test]
+    fn import_state_maps_to_the_camel_case_wire_shape() {
+        let wire = PageSetupsResponse::from_host(PageSetupList {
+            setups: Vec::new(),
+            cap: 32,
+            import: Some(cad_host::PageSetupImportStatus {
+                active: false,
+                revision: 3,
+                source_path: Some("/tmp/source.ymodel".into()),
+                setups: vec![a3()],
+                error: None,
+                imported: vec!["Plot A3".into()],
+                redefined: vec!["Plot A4".into()],
+                applied: true,
+            }),
+        });
+        let value = serde_json::to_value(&wire).expect("serialize");
+        let import = &value["import"];
+        assert_eq!(import["active"], false);
+        assert_eq!(import["revision"], 3);
+        assert_eq!(import["sourcePath"], "/tmp/source.ymodel");
+        assert_eq!(import["setups"][0]["name"], "Plot A3");
+        assert_eq!(import["imported"][0], "Plot A3");
+        assert_eq!(import["redefined"][0], "Plot A4");
+        assert_eq!(import["applied"], true);
+        let decoded: PageSetupsResponse = serde_json::from_value(value).expect("decode");
+        assert_eq!(decoded, wire);
     }
 }

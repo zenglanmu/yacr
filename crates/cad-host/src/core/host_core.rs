@@ -101,6 +101,8 @@ pub struct HostCore {
     /// shared layers may not link `cad-store-zip` (architecture gate), so the
     /// implementation arrives as a trait object.
     pub(crate) archive: Rc<RefCell<Option<Arc<dyn DocumentArchive>>>>,
+    /// The cross-drawing page-setup import/list state (`PSETUPIN LIST|FROM`).
+    pub(crate) page_setup_import: Rc<RefCell<crate::page_setup_import::PageSetupImportStore>>,
     /// The carrier's recovery-snapshot store (ADR-0037 D12).
     ///
     /// `None` on a carrier with no durable private directory (browser, Android

@@ -216,7 +216,14 @@ test('Page Setup Manager model projects real layouts, details and real/pending a
   assert.equal(model.buttons.create.command, null, 'the name comes from the inline form');
   assert.equal(model.buttons.create.pendingKey, null);
   assert.equal(model.buttons.importSetup.enabled, false);
-  assert.equal(model.buttons.importSetup.pendingKey, 'page_setup_manager.pending.import');
+  assert.equal(
+    model.buttons.importSetup.pendingKey,
+    'page_setup_manager.named.unavailable',
+    'without the page-setup read lane Import stays disabled with an honest reason',
+  );
+  const withLibrary = pageSetupManagerModel(status, 1, { setups: [], cap: 32 });
+  assert.equal(withLibrary.buttons.importSetup.enabled, true);
+  assert.equal(withLibrary.buttons.importSetup.pendingKey, null);
   assert.equal(model.buttons.help.enabled, false);
   assert.equal(model.buttons.help.pendingKey, 'page_setup_manager.pending.help');
   assert.equal(model.buttons.close.enabled, true);
@@ -418,10 +425,10 @@ test('New Page Setup dialog contract: official fields disabled, pending note and
   assert.equal(typeof zh['new_page_setup.title'], 'string');
 });
 
-test('Page Setup Manager keeps Import pending and the official New Page Setup dialog untouched', async () => {
+test('Page Setup Manager exposes the real Import entry and keeps the official layout untouched', async () => {
   const manager = await readModule('components/PageSetupManagerDialog.tsx');
-  // `New...` is a real inline form now; `Import...` still names its gap because
-  // a cross-drawing page-setup read has no channel in this build.
+  // `New...` is a real inline form and `Import...` opens the source/name form
+  // (`page-setup-import.test.ts`); both stay gated by the host model.
   assert.ok(manager.includes('disabled={!model.buttons.create.enabled}'));
   assert.ok(manager.includes("t(model.buttons.create.pendingKey)"));
   assert.ok(manager.includes('disabled={!model.buttons.importSetup.enabled}'));

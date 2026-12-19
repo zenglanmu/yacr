@@ -179,9 +179,11 @@ pub(crate) fn a_square_profile_sweeps_along_a_straight_path_into_one_mesh() {
     assert_closed_and_oriented(&mesh);
     // Four walls × two triangles + two caps × two triangles.
     assert_eq!(mesh.triangles.len(), 12);
-    assert!(mesh.face_sources.iter().all(|source| source
-        .as_ref()
-        .is_some_and(|source| source.source_key.starts_with("followme."))));
+    assert!(mesh.face_sources.iter().all(|source| {
+        source
+            .as_ref()
+            .is_some_and(|source| source.source_key.starts_with("followme."))
+    }));
     let applied = outcome
         .diagnostics
         .iter()

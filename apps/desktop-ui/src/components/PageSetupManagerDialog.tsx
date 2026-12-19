@@ -7,12 +7,13 @@
 // layout tabs, `Modify...` opens the existing Page Setup form preselecting the
 // selected layout, `New...` captures the selected layout's page setup under a
 // name (`PAGESETUP SAVE <name> <layout>`), and the named list's `Rename...` /
-// `Delete` dispatch `PAGESETUP RENAME` / `PAGESETUP DELETE`. `Import...` stays
-// pending: importing a page setup from another drawing needs a cross-drawing
-// read this build has no channel for, and `PSETUPIN` copies within the open
-// drawing only. Help and the "display when creating a new layout" preference are
-// pending for the same kind of reason; the details group shows real stored paper
-// data beside disabled placeholders for the unmodelled plot fields.
+// `Delete` dispatch `PAGESETUP RENAME` / `PAGESETUP DELETE`. `Import...` opens a
+// simplified source-path/name-list form: `PSETUPIN LIST <path>` asks the host
+// to read a source `.ymodel` library, then the selected names are imported with
+// `PSETUPIN FROM <path> <name>...` (a collision asks Redefine/Cancel first).
+// Help and the "display when creating a new layout" preference stay pending; the
+// details group shows real stored paper data beside disabled placeholders for
+// the unmodelled plot fields.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons.tsx';
@@ -22,6 +23,10 @@ import { invoke } from '../host/invoke.ts';
 import {
   initialPageSetupManagerSelection,
   pageSetupDeleteCommand,
+  pageSetupImportCommand,
+  pageSetupImportConflicts,
+  pageSetupImportListCommand,
+  pageSetupLibraryLabel,
   pageSetupLibraryNameToken,
   pageSetupManagerModel,
   pageSetupManagerRows,
@@ -29,7 +34,7 @@ import {
   pageSetupSaveCommand,
   readPageSetupLibrary,
 } from '../cad/page-setup.ts';
-import type { PageSetupLibrary } from '../cad/page-setup.ts';
+import type { PageSetupImportState, PageSetupLibrary } from '../cad/page-setup.ts';
 import { PageSetupDialog } from './PageSetupDialog.tsx';
 import './page-setup.css';
 
@@ -48,7 +53,13 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
   // The drawing's named page setups: `null` until the host read answers (or when
   // the carrier has no such lane, which the model renders as a pending list).
   const [library, setLibrary] = useState<PageSetupLibrary | null>(null);
+  const [importState, setImportState] = useState<PageSetupImportState | null>(null);
   const [selectedSetup, setSelectedSetup] = useState<string | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
+  const [importPath, setImportPath] = useState('');
+  const [importSelected, setImportSelected] = useState<string[]>([]);
+  const [importConflict, setImportConflict] = useState<string[] | null>(null);
+  const [importNotice, setImportNotice] = useState<string | null>(null);
   // The inline name form: `create` captures the current layout's page setup,
   // `rename` renames the selected entry, `delete` confirms its removal.
   const [prompt, setPrompt] = useState<
@@ -91,12 +102,20 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
     return () => { mountedRef.current = false; };
   }, []);
 
-  async function refreshLibrary(): Promise<void> {
+  async function refreshLibrary(): Promise<PageSetupLibrary | null> {
     try {
       const answer = await readPageSetupLibrary(invoke);
-      if (mountedRef.current) setLibrary(answer);
+      if (mountedRef.current) {
+        setLibrary(answer);
+        setImportState(answer.import ?? null);
+      }
+      return answer;
     } catch {
-      if (mountedRef.current) setLibrary(null);
+      if (mountedRef.current) {
+        setLibrary(null);
+        setImportState(null);
+      }
+      return null;
     }
   }
 
@@ -122,6 +141,102 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
   function startPrompt(kind: 'create' | 'rename' | 'delete', from = '', value = ''): void {
     setError(null);
     setPrompt({ kind, from, value });
+  }
+
+  /** Poll `cad_page_setups` until the request revision settles (or times out). */
+  async function pollImport(beforeRevision: number): Promise<PageSetupImportState | null> {
+    for (let attempt = 0; attempt < 80; attempt += 1) {
+      await new Promise(resolve => setTimeout(resolve, 100));
+      if (!mountedRef.current) return null;
+      const answer = await refreshLibrary();
+      const current = answer?.import ?? null;
+      if (current !== null && !current.active && current.revision > beforeRevision) {
+        return current;
+      }
+    }
+    return null;
+  }
+
+  /** Dispatch one import/list line and wait for the host state to settle. */
+  async function dispatchImportLine(line: string): Promise<PageSetupImportState | null> {
+    if (busy) return null;
+    const beforeRevision = importState?.revision ?? 0;
+    setBusy(true);
+    setError(null);
+    setImportNotice(null);
+    try {
+      await invoke('cad_command', { command: line });
+    } catch (failure) {
+      if (mountedRef.current) setError(failure instanceof Error ? failure.message : String(failure ?? ''));
+      if (mountedRef.current) setBusy(false);
+      return null;
+    }
+    const settled = await pollImport(beforeRevision);
+    if (!mountedRef.current) return null;
+    setBusy(false);
+    if (settled === null) setError(t('page_setup_manager.import.timeout'));
+    return settled;
+  }
+
+  async function loadImportSource(): Promise<void> {
+    const line = pageSetupImportListCommand(importPath);
+    if (line === null) {
+      setError(t('page_setup_manager.import.path_invalid'));
+      return;
+    }
+    const state = await dispatchImportLine(line);
+    if (state === null) return;
+    setImportConflict(null);
+    if (state.error !== null) {
+      setImportSelected([]);
+      return;
+    }
+    setImportSelected(state.setups.map(setup => setup.name));
+  }
+
+  function beginImport(): void {
+    setImportOpen(true);
+    setImportPath('');
+    setImportSelected([]);
+    setImportConflict(null);
+    setImportNotice(null);
+    setError(null);
+  }
+
+  const selectedImportEntries = (importState?.setups ?? [])
+    .filter(setup => importSelected.includes(setup.name));
+  const selectedImportNames = selectedImportEntries.map(setup => setup.name);
+
+  function confirmImport(): void {
+    if (selectedImportNames.length === 0) {
+      setError(t('page_setup_manager.import.no_selection'));
+      return;
+    }
+    const conflicts = pageSetupImportConflicts(selectedImportEntries, library);
+    if (conflicts.length > 0) {
+      setImportConflict([...conflicts]);
+      return;
+    }
+    void submitImport(false);
+  }
+
+  async function submitImport(redefine: boolean): Promise<void> {
+    const sourcePath = importState?.sourcePath ?? importPath;
+    const line = pageSetupImportCommand(sourcePath, selectedImportNames, redefine);
+    if (line === null) {
+      setError(t('page_setup_manager.import.path_invalid'));
+      return;
+    }
+    const state = await dispatchImportLine(line);
+    if (state === null || state.error !== null) return;
+    if (state.applied) {
+      setImportConflict(null);
+      setImportSelected([]);
+      setImportNotice(t('page_setup_manager.import.done', {
+        added: String(state.imported.length),
+        redefined: String(state.redefined.length),
+      }));
+    }
   }
 
   async function submitPrompt(): Promise<void> {
@@ -302,6 +417,7 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
                       title={model.buttons.importSetup.pendingKey !== null
                         ? t(model.buttons.importSetup.pendingKey)
                         : undefined}
+                      onClick={beginImport}
                     >
                       {t('page_setup_manager.import')}
                     </Button>
@@ -398,6 +514,136 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
                   </form>
                 ) : null}
               </section>
+              {importOpen ? (
+                <section
+                  className="page-setup-manager__group"
+                  aria-labelledby="page-setup-manager-import-heading"
+                  data-testid="page-setup-manager-import"
+                >
+                  <h3 id="page-setup-manager-import-heading" className="page-setup__section">
+                    {t('page_setup_manager.import.heading')}
+                  </h3>
+                  <label className="page-setup-manager__prompt-field">
+                    <span>{t('page_setup_manager.import.source')}</span>
+                    <input
+                      type="text"
+                      value={importPath}
+                      disabled={busy}
+                      placeholder={t('page_setup_manager.import.source_placeholder')}
+                      data-testid="page-setup-import-path"
+                      onChange={event => setImportPath(event.target.value)}
+                    />
+                  </label>
+                  <div className="page-setup-manager__buttons">
+                    <Button
+                      size="xs"
+                      type="button"
+                      disabled={busy || importPath.trim() === ''}
+                      onClick={() => { void loadImportSource(); }}
+                    >
+                      {t('page_setup_manager.import.load')}
+                    </Button>
+                    <Button
+                      size="xs"
+                      type="button"
+                      onClick={() => { setImportOpen(false); setImportConflict(null); }}
+                    >
+                      {t('page_setup_manager.named.cancel')}
+                    </Button>
+                  </div>
+                  {importState?.sourcePath ? (
+                    <p className="page-setup-manager__current">
+                      <span>{t('page_setup_manager.import.location')}</span>
+                      <span className="page-setup-manager__value" data-testid="page-setup-import-location">
+                        {importState.sourcePath}
+                      </span>
+                    </p>
+                  ) : null}
+                  {importState?.active ? (
+                    <p className="page-setup__notice" role="status">
+                      {t('page_setup_manager.import.loading')}
+                    </p>
+                  ) : null}
+                  {importState?.error ? (
+                    <p className="page-setup__error" role="alert" data-testid="page-setup-import-error">
+                      {importState.error}
+                    </p>
+                  ) : null}
+                  {importNotice !== null ? (
+                    <p className="page-setup__notice" role="status" data-testid="page-setup-import-done">
+                      {importNotice}
+                    </p>
+                  ) : null}
+                  {importState && importState.sourcePath !== null ? (
+                    importState.setups.length === 0 ? (
+                      <p className="page-setup__notice" role="status">
+                        {t('page_setup_manager.import.empty_source')}
+                      </p>
+                    ) : (
+                      <ul className="page-setup__list page-setup-manager__list" role="list">
+                        {importState.setups.map(setup => {
+                          const checked = importSelected.includes(setup.name);
+                          const conflict = pageSetupImportConflicts([setup], library).length > 0;
+                          return (
+                            <li key={setup.name}>
+                              <label className="page-setup__row">
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  disabled={busy}
+                                  data-testid="page-setup-import-option"
+                                  data-name={setup.name}
+                                  onChange={() => {
+                                    setImportConflict(null);
+                                    setImportSelected(current => checked
+                                      ? current.filter(name => name !== setup.name)
+                                      : [...current, setup.name]);
+                                  }}
+                                />
+                                <span className="page-setup__row-name" title={setup.name}>{setup.name}</span>
+                                {conflict ? (
+                                  <span className="page-setup__badge">
+                                    {t('page_setup_manager.import.exists_badge')}
+                                  </span>
+                                ) : null}
+                                <span className="page-setup__badge">{pageSetupLibraryLabel(setup)}</span>
+                              </label>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )
+                  ) : null}
+                  {importState && importState.sourcePath !== null && importState.setups.length > 0 ? (
+                    importConflict !== null ? (
+                      <div className="page-setup-manager__prompt" data-testid="page-setup-import-conflict">
+                        <p className="page-setup-manager__prompt-text" role="alert">
+                          {t('page_setup_manager.import.redefine_confirm', { names: importConflict.join(', ') })}
+                        </p>
+                        <div className="page-setup-manager__buttons">
+                          <Button size="xs" type="button" disabled={busy} onClick={() => { void submitImport(true); }}>
+                            {t('page_setup_manager.import.redefine')}
+                          </Button>
+                          <Button size="xs" type="button" onClick={() => setImportConflict(null)}>
+                            {t('page_setup_manager.named.cancel')}
+                          </Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="page-setup-manager__buttons">
+                        <Button
+                          size="xs"
+                          type="button"
+                          disabled={busy || importSelected.length === 0}
+                          onClick={confirmImport}
+                        >
+                          {t('page_setup_manager.import.confirm')}
+                        </Button>
+                      </div>
+                    )
+                  ) : null}
+                </section>
+              ) : null}
               <section className="page-setup-manager__group" aria-labelledby="page-setup-manager-details-heading">
                 <h3 id="page-setup-manager-details-heading" className="page-setup__section">
                   {t('page_setup_manager.details')}

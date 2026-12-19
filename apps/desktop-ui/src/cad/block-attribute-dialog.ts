@@ -9,8 +9,9 @@
 //     rows are the real definitions the host reports;
 //   * the editor's `Tag`/`Prompt`/`Value` rows are the selected `INSERT`'s
 //     stored values, with the prompt/definition flags resolved by the host;
-//   * the two typed writes this build really has are assembled here —
-//     `ATTSYNC <block>` and `EATTEDIT <block> <TAG>=<value>` — with quoting the
+//   * the typed writes this build really has are assembled here —
+//     `ATTSYNC <block>`, `BATTORDER <block> <tag>,<tag>,...` (the manager's
+//     Move Up/Move Down) and `EATTEDIT <block> <TAG>=<value>` — with quoting the
 //     host's own tokenizer accepts and an explicit refusal when a name/value
 //     cannot be represented at all (a `"` would be stripped by the tokenizer).
 //
@@ -172,6 +173,9 @@ export const BLOCK_ATTRIBUTE_REFUSAL = Object.freeze({
   noBlockName: 'block_attribute.refusal.no_block_name',
   noTag: 'block_attribute.refusal.no_tag',
   unrepresentable: 'block_attribute.refusal.unrepresentable',
+  noSelection: 'block_attribute.refusal.no_selection',
+  noMove: 'block_attribute.refusal.no_move',
+  constantAttribute: 'block_attribute.refusal.constant_attribute',
 } as const);
 
 /**
@@ -193,6 +197,77 @@ export function attributeSyncCommand(block: string | null | undefined): Attribut
   const token = quoteToken(name);
   if (token === null) return { kind: 'refused', reasonKey: BLOCK_ATTRIBUTE_REFUSAL.unrepresentable };
   return { kind: 'command', command: `ATTSYNC ${token}` };
+}
+
+/**
+ * One row's order-relevant data: the stored tag and the constant flag.
+ *
+ * `BATTORDER` names every definition tag exactly once, so the whole current
+ * definition list is always sent. A constant definition is fixed in its
+ * position: the manager disables Move Up/Down on it (and on the neighbouring
+ * row that would shift it) and the host refuses the same move by name.
+ */
+export interface BlockAttributeOrderRow {
+  readonly tag: string;
+  readonly flags: Pick<CadBlockAttributeFlags, 'constant'>;
+}
+
+/** One comma-separated token for `BATTORDER`, or `null` when a tag cannot be carried. */
+function orderTagList(tags: readonly string[]): string | null {
+  if (tags.length === 0) return null;
+  for (const tag of tags) {
+    if (tag.trim() === '' || tag.includes(',') || tag.includes('"') || /[\r\n]/.test(tag)) return null;
+  }
+  return tags.join(',');
+}
+
+/** The typed `BATTORDER <block> <tag>,<tag>,...` from an explicit complete order. */
+export function attributeOrderCommand(
+  block: string | null | undefined,
+  tags: readonly string[],
+): AttributeCommandPlan {
+  const name = (block ?? '').trim();
+  if (name === '') return { kind: 'refused', reasonKey: BLOCK_ATTRIBUTE_REFUSAL.noBlockName };
+  const blockToken = quoteToken(name);
+  if (blockToken === null) return { kind: 'refused', reasonKey: BLOCK_ATTRIBUTE_REFUSAL.unrepresentable };
+  const order = orderTagList(tags);
+  if (order === null) return { kind: 'refused', reasonKey: BLOCK_ATTRIBUTE_REFUSAL.unrepresentable };
+  const orderToken = quoteToken(order);
+  if (orderToken === null) return { kind: 'refused', reasonKey: BLOCK_ATTRIBUTE_REFUSAL.unrepresentable };
+  return { kind: 'command', command: `BATTORDER ${blockToken} ${orderToken}` };
+}
+
+/** The manager's two ordering actions. */
+export type BlockAttributeMoveDirection = 'up' | 'down';
+
+/**
+ * The `BATTORDER` line that moves one definition row one slot, or the refusal.
+ *
+ * The definition rows are the host's projected `blockAttributes` order (already
+ * sorted by stored `order`), so swapping two adjacent tags and sending the whole
+ * list is the exact typed `BATTORDER`. Constant rows are refused here (and
+ * disabled by the dialog). A missing selection or a boundary move is refused
+ * instead of sending a line that would be a no-op or incomplete.
+ */
+export function attributeOrderMoveCommand(
+  block: string | null | undefined,
+  rows: readonly BlockAttributeOrderRow[],
+  index: number | null,
+  direction: BlockAttributeMoveDirection,
+): AttributeCommandPlan {
+  if (index === null || index < 0 || index >= rows.length) {
+    return { kind: 'refused', reasonKey: BLOCK_ATTRIBUTE_REFUSAL.noSelection };
+  }
+  const target = direction === 'up' ? index - 1 : index + 1;
+  if (target < 0 || target >= rows.length) {
+    return { kind: 'refused', reasonKey: BLOCK_ATTRIBUTE_REFUSAL.noMove };
+  }
+  if (rows[index].flags.constant || rows[target].flags.constant) {
+    return { kind: 'refused', reasonKey: BLOCK_ATTRIBUTE_REFUSAL.constantAttribute };
+  }
+  const tags = rows.map(row => row.tag);
+  [tags[index], tags[target]] = [tags[target], tags[index]];
+  return attributeOrderCommand(block, tags);
 }
 
 /**

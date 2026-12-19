@@ -72,6 +72,7 @@ impl HostCore {
             drawing_path: Rc::new(RefCell::new(None)),
             source_target: Rc::new(RefCell::new(None)),
             archive: Rc::new(RefCell::new(None)),
+            page_setup_import: Rc::new(RefCell::new(Default::default())),
             persistence: Rc::new(RefCell::new(None)),
             recovery: Rc::new(RefCell::new(RecoveryState::default())),
             recovery_now: Rc::new(Instant::now),

@@ -8,7 +8,11 @@ use super::*;
 /// upward normal at the seed elevation. A full-turn (or degenerate) arc is not an
 /// edge: its endpoints coincide, so it is a self-loop the face walk cannot use —
 /// skipped, never split or sampled here.
-pub(crate) fn edge_from_geometry(geometry: &SemanticGeometry, seed: Point3) -> Option<PlanarEdge> {
+pub(crate) fn edge_from_geometry(
+    source: EntityId,
+    geometry: &SemanticGeometry,
+    seed: Point3,
+) -> Option<PlanarEdge> {
     match geometry {
         SemanticGeometry::Line { start, end } => {
             if !is_finite_point(*start) || !is_finite_point(*end) {
@@ -22,6 +26,7 @@ pub(crate) fn edge_from_geometry(geometry: &SemanticGeometry, seed: Point3) -> O
                 return None;
             }
             Some(PlanarEdge {
+                source,
                 start: *start,
                 end: *end,
                 curve: EdgeCurve::Line,
@@ -74,6 +79,7 @@ pub(crate) fn edge_from_geometry(geometry: &SemanticGeometry, seed: Point3) -> O
                 return None;
             }
             Some(PlanarEdge {
+                source,
                 start: start_point,
                 end: end_point,
                 curve: EdgeCurve::Arc {

@@ -14,10 +14,13 @@ import {
   selectionCyclingAllowCommand,
   selectionCyclingBadge,
   selectionCyclingEnabled,
+  selectionCyclingList,
   selectionCyclingToggleCommand,
   statusSelectionCycling,
 } from '../src/cad/cad-status-shape.ts';
 import { parseCadStatus } from '../src/cad/cad-status.ts';
+import { selectionCycleCandidateLabel } from '../src/cad/selection-cycle-list.ts';
+import { createTranslator } from '../src/i18n.ts';
 import { readAppSource, readCatalog, readModule } from './helpers.ts';
 
 const zh = await readCatalog('zh-CN');
@@ -158,7 +161,7 @@ test('the SC i/n badge reads the host stack and hides when nothing is real', () 
   }
 });
 
-test('the status bar renders the real SC i/n badge and no fake candidate names', async () => {
+test('the status bar renders the real SC i/n badge, clickable when a channel exists', async () => {
   const source = await readModule('components/StatusBar.tsx');
   assert.ok(source.includes('statusSelectionCycling(shell.status)'));
   assert.ok(source.includes("{selectionCycling ? ("));
@@ -170,24 +173,26 @@ test('the status bar renders the real SC i/n badge and no fake candidate names',
   // candidate), so an off switch or a single object never renders one.
   assert.ok(source.includes('selectionCyclingBadge(shell.status)'));
   assert.ok(source.includes('data-selection-cycle={selectionBadge.index === null'));
-  // It follows the SC chip and is one read-only `<output>`: no button, no click
-  // handler, no candidate name (the host does not project names).
-  const chip = source.indexOf('className="statusbar__snap-kind statusbar__selection-cycle"');
-  assert.ok(chip > 0, 'the badge element exists');
-  assert.ok(
-    source.indexOf("label={t('status.toggle.selection_cycling')}") < chip,
-    'the badge follows the SC chip',
-  );
-  const start = source.lastIndexOf('<output', chip);
-  const end = source.indexOf('</output>', chip);
-  assert.ok(start > 0 && end > start, 'the badge is an output element');
-  const badge = source.slice(start, end);
-  assert.ok(!badge.includes('<button'), 'the badge is not a button');
-  assert.ok(!badge.includes('onClick'), 'the badge does not fake a cycle input');
-  assert.ok(badge.includes('aria-label'), 'the badge carries an accessible name');
-  assert.ok(badge.includes("t('status.selection_cycling.badge'"));
-  assert.ok(badge.includes("t('status.selection_cycling.badge_idle'"));
-  // The meaning sentences live in the catalog, not in the component.
+  // Clicking the badge and pressing Shift+Space send the same host input; the
+  // badge never selects a candidate by injected identity.
+  assert.ok(source.includes('const selectionCycleAction = shell.cycleSelection;'));
+  assert.ok(source.includes('selectionCycleAction();'));
+  assert.ok(source.includes('onClick={cycleSelectionOnce}'));
+  assert.ok(source.includes('onMouseDown={event => { event.preventDefault(); }}'));
+  assert.ok(source.includes("selectionCycleAction === null\n      ? 'status.selection_cycling.read_only'"));
+  // The read-only branch remains a labelled `<output>` with no click handler,
+  // and the no-channel badge never pretends a cycle happened.
+  const readonlyAt = source.indexOf('data-selection-cycle-readonly="true"');
+  const outputStart = source.lastIndexOf('<output', readonlyAt);
+  const readonlyOutput = source.slice(outputStart, source.indexOf('</output>', readonlyAt));
+  assert.ok(outputStart > 0 && readonlyOutput.includes('data-selection-cycle-readonly="true"'));
+  assert.ok(!readonlyOutput.includes('onClick'));
+  assert.ok(readonlyOutput.includes('aria-label'));
+  // The body shows the host's real count/index and localized meaning; no row
+  // names are hardcoded in the status bar (the list component owns those).
+  assert.ok(source.includes('{selectionBadgeBody}'));
+  assert.ok(source.includes("t('status.selection_cycling.badge'"));
+  assert.ok(source.includes("t('status.selection_cycling.badge_idle'"));
   assert.ok(source.includes("t('status.selection_cycling.badge_meaning'"));
   assert.ok(source.includes("t('status.selection_cycling.badge_idle_meaning'"));
 });
@@ -273,5 +278,162 @@ test('the SC i/n badge copy is bilingual and names no reference product', () => 
     ]) {
       assert.ok(!/auto\s*cad|2024/i.test(catalog[key]), `${key} names the reference product`);
     }
+  }
+});
+
+const realRows = [
+  { index: 0, kind: 'AcDbLine', layer: '0', handle: '1A' },
+  { index: 1, kind: 'AcDbCircle', layer: 'WALLS', instance: '3' },
+  { index: 2, kind: 'AcDbLine', layer: 'WALLS', subElement: 'face0' },
+];
+const listBlock = (overrides = {}) => ({
+  ...base,
+  selectionCycling: {
+    value: 1,
+    enabled: true,
+    candidates: 3,
+    index: null,
+    candidateRows: realRows,
+    ...overrides,
+  },
+});
+
+test('candidateRows must be exactly one real row per candidate and are validated strictly', () => {
+  const parsed = parseCadStatus(listBlock({ index: 1 }));
+  assert.deepEqual(parsed.selectionCycling.candidateRows, realRows);
+  const info = selectionCyclingList(listBlock({ index: 1 }));
+  assert.deepEqual(info, { index: 1, rows: realRows });
+  // An older host that reports only the count is still valid; the list box has
+  // no real labels to show, so it stays absent.
+  assert.equal(selectionCyclingList(block(1, 3, 1)), null);
+  assert.equal(statusSelectionCycling(block(1, 3, 1))?.candidateRows, undefined);
+
+  for (const bad of [
+    { candidateRows: {} },
+    { candidateRows: realRows.slice(0, 1) },
+    { candidateRows: [...realRows, { index: 3, kind: 'AcDbLine', layer: '0' }] },
+    { candidateRows: [{ index: 1, kind: 'AcDbLine', layer: '0' }, realRows[1], realRows[2]] },
+    { candidateRows: [{ index: 0, kind: '', layer: '0' }, realRows[1], realRows[2]] },
+    { candidateRows: [{ index: 0, kind: 'AcDbLine', layer: '' }, realRows[1], realRows[2]] },
+    { candidateRows: [{ index: 0, kind: 'AcDbLine' }, realRows[1], realRows[2]] },
+    { candidateRows: [{ index: 0, kind: 'AcDbLine', layer: '0', handle: 1 }, realRows[1], realRows[2]] },
+    { candidateRows: [{ index: 0, kind: 'AcDbLine', layer: '0', handle: '  ' }, realRows[1], realRows[2]] },
+    { candidateRows: [{ index: 0, kind: 'AcDbLine', layer: '0', instance: '' }, realRows[1], realRows[2]] },
+    { candidateRows: [{ index: 0, kind: 'AcDbLine', layer: '0', subElement: null }, realRows[1], realRows[2]] },
+    { candidateRows: [null, realRows[1], realRows[2]] },
+    { candidateRows: [[], realRows[1], realRows[2]] },
+  ]) {
+    const status = listBlock(bad);
+    assert.equal(statusSelectionCycling(status), null, JSON.stringify(bad));
+    assert.throws(() => parseCadStatus(status), /CAD_STATUS_INVALID/, JSON.stringify(bad));
+  }
+  // A host cannot exceed the real pick bound or claim labels for an empty stack.
+  assert.equal(
+    statusSelectionCycling(listBlock({ candidates: 20, candidateRows: realRows })),
+    null,
+  );
+  assert.equal(
+    statusSelectionCycling(listBlock({ candidates: 0, candidateRows: realRows })),
+    null,
+  );
+});
+
+test('the list box renders only real candidates and highlights the live index', () => {
+  assert.equal(selectionCyclingList(null), null);
+  assert.equal(selectionCyclingList(listBlock({ value: 0, enabled: false })), null);
+  assert.equal(selectionCyclingList(listBlock({ value: -1, enabled: false })), null);
+  assert.equal(
+    selectionCyclingList(listBlock({ candidates: 1, candidateRows: [realRows[0]] })),
+    null,
+  );
+  assert.equal(
+    selectionCyclingList(listBlock({ candidates: 2, candidateRows: realRows })),
+    null,
+    'the block itself rejects a row/candidate mismatch',
+  );
+  for (const index of [null, 0, 1, 2]) {
+    const info = selectionCyclingList(listBlock({ index }));
+    assert.deepEqual(info, { index, rows: realRows }, `index ${index}`);
+  }
+});
+
+test('SelectionCycleList maps real rows, clicks through Shift+Space and never steals keys', async () => {
+  const component = await readModule('components/SelectionCycleList.tsx');
+  assert.ok(component.includes('selectionCyclingList(shell.status)'));
+  assert.ok(component.includes('list.rows.map(row => {'));
+  assert.ok(component.includes('const active = list.index === row.index;'));
+  assert.ok(component.includes("active ? 'is-active' : ''"));
+  assert.ok(component.includes('aria-selected={active}'));
+  assert.ok(component.includes('data-candidate-index={row.index}'));
+  assert.ok(component.includes('data-active={active ? \'true\' : \'false\'}'));
+  // Clicking a row sends the same input as Shift+Space (never a direct select).
+  assert.ok(component.includes('const cycleSelection = shell.cycleSelection;'));
+  assert.ok(component.includes('setChannelUnavailable(!cycleSelection())'));
+  assert.ok(component.includes('onClick={cycleOnce}'));
+  assert.ok(component.includes("t('status.selection_cycling.read_only')"));
+  assert.ok(component.includes("t('status.selection_cycling.list_label')"));
+  assert.ok(component.includes("t('status.selection_cycling.list_aria'"));
+  assert.ok(component.includes('disabled={cycleSelection === null}'));
+  // Keyboard: no key handler, no tab stop, and a click never moves focus from
+  // the command line into the list.
+  assert.ok(component.includes('tabIndex={-1}'));
+  assert.ok(component.includes('onMouseDown={event => { event.preventDefault(); }}'));
+  assert.equal(component.includes('onKeyDown'), false);
+  assert.equal(component.includes('addEventListener'), false);
+  assert.equal(component.includes('autoFocus'), false);
+  assert.equal(component.includes('invoke('), false);
+  // The list is mounted in the drawing area (never over the command line).
+  const workspace = await readModule('components/Workspace.tsx');
+  assert.ok(workspace.includes('<SelectionCycleList />'));
+  const css = await readModule('components/selection-cycle-list.css');
+  assert.ok(css.includes('.selection-cycle-list {'));
+  assert.ok(css.includes('position: absolute;'));
+  assert.ok(css.includes('left: 12px;'));
+  assert.equal(css.includes('position: fixed'), false);
+  // The shared shell callback is the single Shift+Space input path.
+  const app = await readAppSource();
+  assert.ok(app.includes('cycleSelection'));
+  assert.ok(app.includes("pushInput({ kind: 'cycle_selection' })"));
+  assert.ok(app.includes("setError(t('status.selection_cycling.read_only'))"));
+});
+
+test('candidate row labels are bilingual and built only from host data', () => {
+  const tEn = createTranslator({ en, 'zh-CN': zh }, 'en');
+  const tZh = createTranslator({ en, 'zh-CN': zh }, 'zh-CN');
+  const withHandle = realRows[0];
+  assert.equal(
+    selectionCycleCandidateLabel(withHandle, tEn),
+    'AcDbLine · Layer 0 · Handle 1A',
+  );
+  assert.ok(selectionCycleCandidateLabel(withHandle, tZh).includes('图层 0'));
+  assert.ok(selectionCycleCandidateLabel(withHandle, tZh).includes('句柄 1A'));
+  assert.ok(selectionCycleCandidateLabel(withHandle, tZh).includes('AcDbLine'));
+  const withInstance = realRows[1];
+  const instanceLabel = selectionCycleCandidateLabel(withInstance, tEn);
+  assert.ok(instanceLabel.includes('Layer WALLS'));
+  assert.ok(instanceLabel.includes('Instance 3'));
+  assert.equal(instanceLabel.includes('Handle'), false);
+  const withSub = realRows[2];
+  const subLabel = selectionCycleCandidateLabel(withSub, tEn);
+  assert.ok(subLabel.includes('Sub-element face0'));
+  assert.equal(subLabel.includes('Instance'), false);
+  // New catalog keys exist in both locales with identical placeholders.
+  for (const key of [
+    'status.selection_cycling.candidate_layer',
+    'status.selection_cycling.candidate_handle',
+    'status.selection_cycling.candidate_instance',
+    'status.selection_cycling.candidate_sub_element',
+    'status.selection_cycling.list_label',
+    'status.selection_cycling.list_title',
+    'status.selection_cycling.list_aria',
+    'status.selection_cycling.read_only',
+    'status.selection_cycling.cycle_action',
+  ]) {
+    assert.ok(zh[key] && en[key], `missing key ${key}`);
+    assert.notEqual(zh[key], en[key], `untranslated key ${key}`);
+    const placeholders = text => [...text.matchAll(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g)]
+      .map(match => match[1]).sort();
+    assert.deepEqual(placeholders(zh[key]), placeholders(en[key]), `placeholders ${key}`);
+    assert.ok(!/auto\s*cad|2024/i.test(zh[key]) && !/auto\s*cad|2024/i.test(en[key]), key);
   }
 });
