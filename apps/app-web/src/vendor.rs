@@ -94,6 +94,7 @@ mod tests {
             text_skip_bits: 0,
             handle_skip_bits: 0,
             references: vec![0x2c],
+            xdata: Vec::new(),
         }
     }
 

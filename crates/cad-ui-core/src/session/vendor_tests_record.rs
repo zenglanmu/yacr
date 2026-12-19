@@ -17,6 +17,7 @@ pub(crate) fn record(handle: u64) -> VendorRecord {
         text_skip_bits: 0,
         handle_skip_bits: 0,
         references: vec![0x2c],
+        xdata: Vec::new(),
     }
 }
 pub(crate) fn result_frame(
@@ -119,6 +120,40 @@ pub(crate) fn result_frame_with(
                     ] {
                         frame.extend_from_slice(&value.to_le_bytes());
                     }
+                }
+                VendorPrimitive::BlockAffine {
+                    block,
+                    origin,
+                    x_axis,
+                    y_axis,
+                    z_axis,
+                } => {
+                    frame.push(6);
+                    frame.extend_from_slice(&block.to_le_bytes());
+                    for point in [origin, x_axis, y_axis, z_axis] {
+                        for value in [point.x, point.y, point.z] {
+                            frame.extend_from_slice(&value.to_le_bytes());
+                        }
+                    }
+                }
+                VendorPrimitive::BlockFit {
+                    block,
+                    origin,
+                    target_size,
+                    rotation,
+                    anchor,
+                    flags,
+                } => {
+                    frame.push(7);
+                    frame.extend_from_slice(&block.to_le_bytes());
+                    for point in [origin, target_size] {
+                        for value in [point.x, point.y, point.z] {
+                            frame.extend_from_slice(&value.to_le_bytes());
+                        }
+                    }
+                    frame.extend_from_slice(&rotation.to_le_bytes());
+                    frame.push(*anchor);
+                    frame.push(*flags);
                 }
             }
         }
@@ -276,6 +311,373 @@ pub(crate) fn a_block_insert_with_a_zero_scale_is_rejected() {
     );
 }
 #[test]
+pub(crate) fn a_block_affine_primitive_round_trips_with_its_basis() {
+    let mut store = VendorStore::default();
+    store.enable();
+    let (token, generation) = store.stage(vec![record(1)]).expect("stage");
+    let primitive = VendorPrimitive::BlockAffine {
+        block: 0x3dd82,
+        origin: Point3 {
+            x: 10.0,
+            y: 20.0,
+            z: 30.0,
+        },
+        x_axis: Point3 {
+            x: 1.0,
+            y: 0.5,
+            z: 0.0,
+        },
+        y_axis: Point3 {
+            x: 0.0,
+            y: 0.0,
+            z: 1.0,
+        },
+        z_axis: Point3 {
+            x: 0.0,
+            y: -1.0,
+            z: 0.0,
+        },
+    };
+    let frame = result_frame_with(
+        token,
+        generation,
+        0,
+        1,
+        &[],
+        &[(1, vec![primitive.clone()])],
+    );
+    let settlement = store
+        .settle_bytes_full(token, generation, &frame)
+        .expect("settles");
+    assert!(settlement.ack.accepted);
+    assert_eq!(settlement.ack.applied, 1);
+    assert_eq!(settlement.primitives[0].primitives[0], primitive);
+}
+#[test]
+pub(crate) fn a_block_affine_with_a_degenerate_or_zero_basis_is_rejected() {
+    let mut store = VendorStore::default();
+    store.enable();
+    let (token, generation) = store.stage(vec![record(1)]).expect("stage");
+    let identity = Point3 {
+        x: 1.0,
+        y: 0.0,
+        z: 0.0,
+    };
+    let y_axis = Point3 {
+        x: 0.0,
+        y: 1.0,
+        z: 0.0,
+    };
+    let z_axis = Point3 {
+        x: 0.0,
+        y: 0.0,
+        z: 1.0,
+    };
+    let origin = Point3 {
+        x: 1.0,
+        y: 2.0,
+        z: 3.0,
+    };
+    let cases = [
+        // Zero block handle.
+        VendorPrimitive::BlockAffine {
+            block: 0,
+            origin,
+            x_axis: identity,
+            y_axis,
+            z_axis,
+        },
+        // Zero basis vector (singular).
+        VendorPrimitive::BlockAffine {
+            block: 0x2c,
+            origin,
+            x_axis: identity,
+            y_axis: Point3 {
+                x: 0.0,
+                y: 0.0,
+                z: 0.0,
+            },
+            z_axis,
+        },
+        // Coplanar basis vectors (zero determinant).
+        VendorPrimitive::BlockAffine {
+            block: 0x2c,
+            origin,
+            x_axis: identity,
+            y_axis,
+            z_axis: Point3 {
+                x: 2.0,
+                y: 1.0,
+                z: 0.0,
+            },
+        },
+    ];
+    for (index, primitive) in cases.into_iter().enumerate() {
+        let frame = result_frame_with(token, generation, 0, 1, &[], &[(1, vec![primitive])]);
+        assert_eq!(
+            store.settle_bytes_full(token, generation, &frame),
+            Err("vendor.invalid_block_affine".to_string()),
+            "case {index}"
+        );
+    }
+}
+#[test]
+pub(crate) fn a_block_affine_with_a_nonfinite_axis_or_truncated_payload_is_rejected() {
+    let mut store = VendorStore::default();
+    store.enable();
+    let (token, generation) = store.stage(vec![record(1)]).expect("stage");
+    let frame = result_frame_with(
+        token,
+        generation,
+        0,
+        1,
+        &[],
+        &[(
+            1,
+            vec![VendorPrimitive::BlockAffine {
+                block: 0x2c,
+                origin: Point3 {
+                    x: 0.0,
+                    y: 0.0,
+                    z: 0.0,
+                },
+                x_axis: Point3 {
+                    x: f64::NAN,
+                    y: 0.0,
+                    z: 0.0,
+                },
+                y_axis: Point3 {
+                    x: 0.0,
+                    y: 1.0,
+                    z: 0.0,
+                },
+                z_axis: Point3 {
+                    x: 0.0,
+                    y: 0.0,
+                    z: 1.0,
+                },
+            }],
+        )],
+    );
+    assert_eq!(
+        store.settle_bytes_full(token, generation, &frame),
+        Err("vendor.nonfinite_primitive".to_string())
+    );
+    let valid = result_frame_with(
+        token,
+        generation,
+        0,
+        1,
+        &[],
+        &[(
+            1,
+            vec![VendorPrimitive::BlockAffine {
+                block: 0x2c,
+                origin: Point3 {
+                    x: 0.0,
+                    y: 0.0,
+                    z: 0.0,
+                },
+                x_axis: Point3 {
+                    x: 1.0,
+                    y: 0.0,
+                    z: 0.0,
+                },
+                y_axis: Point3 {
+                    x: 0.0,
+                    y: 1.0,
+                    z: 0.0,
+                },
+                z_axis: Point3 {
+                    x: 0.0,
+                    y: 0.0,
+                    z: 1.0,
+                },
+            }],
+        )],
+    );
+    let truncated = &valid[..valid.len() - 1];
+    assert_eq!(
+        store.settle_bytes_full(token, generation, truncated),
+        Err("vendor.truncated".to_string())
+    );
+}
+#[test]
+pub(crate) fn a_block_fit_primitive_round_trips_with_target_size_and_flags() {
+    let mut store = VendorStore::default();
+    store.enable();
+    let (token, generation) = store.stage(vec![record(1)]).expect("stage");
+    let primitive = VendorPrimitive::BlockFit {
+        block: 0x3dd82,
+        origin: Point3 {
+            x: 10.0,
+            y: 20.0,
+            z: 30.0,
+        },
+        target_size: Point3 {
+            x: 400.0,
+            y: 300.0,
+            z: -1.0,
+        },
+        rotation: 0.5,
+        anchor: 2,
+        flags: 1,
+    };
+    let frame = result_frame_with(
+        token,
+        generation,
+        0,
+        1,
+        &[],
+        &[(1, vec![primitive.clone()])],
+    );
+    let settlement = store
+        .settle_bytes_full(token, generation, &frame)
+        .expect("settles");
+    assert!(settlement.ack.accepted);
+    assert_eq!(settlement.ack.applied, 1);
+    assert_eq!(settlement.primitives[0].primitives[0], primitive);
+}
+#[test]
+pub(crate) fn a_block_fit_with_invalid_anchor_flags_block_or_rotation_is_rejected() {
+    let mut store = VendorStore::default();
+    store.enable();
+    let (token, generation) = store.stage(vec![record(1)]).expect("stage");
+    let base = VendorPrimitive::BlockFit {
+        block: 0x2c,
+        origin: Point3 {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        },
+        target_size: Point3 {
+            x: 100.0,
+            y: 100.0,
+            z: -1.0,
+        },
+        rotation: 0.0,
+        anchor: 1,
+        flags: 0,
+    };
+    let mut variants = vec![];
+    if let VendorPrimitive::BlockFit {
+        origin,
+        target_size,
+        rotation,
+        anchor,
+        flags,
+        ..
+    } = &base
+    {
+        variants.push(VendorPrimitive::BlockFit {
+            block: 0,
+            origin: *origin,
+            target_size: *target_size,
+            rotation: *rotation,
+            anchor: *anchor,
+            flags: *flags,
+        });
+        variants.push(VendorPrimitive::BlockFit {
+            block: 0x2c,
+            origin: *origin,
+            target_size: *target_size,
+            rotation: *rotation,
+            anchor: 3,
+            flags: *flags,
+        });
+        variants.push(VendorPrimitive::BlockFit {
+            block: 0x2c,
+            origin: *origin,
+            target_size: *target_size,
+            rotation: *rotation,
+            anchor: *anchor,
+            flags: 2,
+        });
+        variants.push(VendorPrimitive::BlockFit {
+            block: 0x2c,
+            origin: *origin,
+            target_size: *target_size,
+            rotation: f64::INFINITY,
+            anchor: *anchor,
+            flags: *flags,
+        });
+    }
+    for (index, primitive) in variants.into_iter().enumerate() {
+        let frame = result_frame_with(token, generation, 0, 1, &[], &[(1, vec![primitive])]);
+        assert_eq!(
+            store.settle_bytes_full(token, generation, &frame),
+            Err("vendor.invalid_block_fit".to_string()),
+            "case {index}"
+        );
+    }
+}
+#[test]
+pub(crate) fn a_block_fit_with_a_nonfinite_target_or_truncated_payload_is_rejected() {
+    let mut store = VendorStore::default();
+    store.enable();
+    let (token, generation) = store.stage(vec![record(1)]).expect("stage");
+    let frame = result_frame_with(
+        token,
+        generation,
+        0,
+        1,
+        &[],
+        &[(
+            1,
+            vec![VendorPrimitive::BlockFit {
+                block: 0x2c,
+                origin: Point3 {
+                    x: 0.0,
+                    y: 0.0,
+                    z: 0.0,
+                },
+                target_size: Point3 {
+                    x: f64::NAN,
+                    y: 0.0,
+                    z: 0.0,
+                },
+                rotation: 0.0,
+                anchor: 0,
+                flags: 0,
+            }],
+        )],
+    );
+    assert_eq!(
+        store.settle_bytes_full(token, generation, &frame),
+        Err("vendor.nonfinite_primitive".to_string())
+    );
+    let valid = result_frame_with(
+        token,
+        generation,
+        0,
+        1,
+        &[],
+        &[(
+            1,
+            vec![VendorPrimitive::BlockFit {
+                block: 0x2c,
+                origin: Point3 {
+                    x: 0.0,
+                    y: 0.0,
+                    z: 0.0,
+                },
+                target_size: Point3 {
+                    x: 100.0,
+                    y: 100.0,
+                    z: -1.0,
+                },
+                rotation: 0.0,
+                anchor: 0,
+                flags: 0,
+            }],
+        )],
+    );
+    assert_eq!(
+        store.settle_bytes_full(token, generation, &valid[..valid.len() - 1]),
+        Err("vendor.truncated".to_string())
+    );
+}
+#[test]
 pub(crate) fn stale_tokens_and_generations_are_rejected() {
     let mut store = VendorStore::default();
     store.enable();
@@ -406,4 +808,67 @@ pub(crate) fn diagnostics_are_bounded_and_eof_is_exact() {
         .expect("settles as unsupported");
     assert!(!ack.accepted);
     assert_eq!(ack.diagnostics, ["vendor.unsupported_layout"]);
+}
+#[test]
+pub(crate) fn a_result_over_4_mib_settles_and_validates_as_extra_view() {
+    let mut store = VendorStore::default();
+    store.enable();
+    let (token, generation) = store.stage(vec![record(1)]).expect("stage");
+    let point = Point3 {
+        x: 1.0,
+        y: 2.0,
+        z: 3.0,
+    };
+    let points = vec![point; 180_000];
+    let frame = result_frame_with(
+        token,
+        generation,
+        0,
+        1,
+        &[],
+        &[(1, vec![VendorPrimitive::Lines(points)])],
+    );
+    assert!(frame.len() > 4 * 1024 * 1024);
+    assert!(frame.len() <= MAX_RESULT_BYTES);
+    let settlement = store
+        .settle_bytes_full(token, generation, &frame)
+        .expect("a >4 MiB result frame settles");
+    assert_eq!(settlement.ack.applied, 1);
+    match &settlement.primitives[0].primitives[0] {
+        VendorPrimitive::Lines(points) => assert_eq!(points.len(), 180_000),
+        other => panic!("expected lines, got {other:?}"),
+    }
+    let encoded = encode_base64(&frame);
+    let extra = store
+        .validate_extra_base64(token, generation, &encoded)
+        .expect("a >4 MiB extra view result frame validates");
+    assert_eq!(extra.ack.applied, 1);
+    assert_eq!(extra.primitives[0].primitives.len(), 1);
+}
+#[test]
+pub(crate) fn the_result_frame_byte_cap_is_exact_and_bounded() {
+    assert_eq!(MAX_RESULT_BYTES, 32 * 1024 * 1024);
+    let mut bytes = vec![0u8; MAX_RESULT_BYTES];
+    assert_eq!(
+        parse_result_frame(&bytes),
+        Err("vendor.bad_magic".to_string())
+    );
+    bytes.push(0);
+    assert_eq!(
+        parse_result_frame(&bytes),
+        Err("vendor.payload_too_large".to_string())
+    );
+    drop(bytes);
+    let mut store = VendorStore::default();
+    store.enable();
+    let (token, generation) = store.stage(vec![record(1)]).expect("stage");
+    let oversized = "A".repeat(MAX_RESULT_BYTES / 3 * 4 + 16);
+    assert_eq!(
+        store.settle_base64_full(token, generation, &oversized),
+        Err("vendor.payload_too_large".to_string())
+    );
+    assert_eq!(
+        store.validate_extra_base64(token, generation, &oversized),
+        Err("vendor.payload_too_large".to_string())
+    );
 }

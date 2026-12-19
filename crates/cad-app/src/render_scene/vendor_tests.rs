@@ -13,6 +13,7 @@ use cad_domain::{
 
 mod a_vendor_block_reference_expands_the_imported_bl;
 mod baked_hidden_paper_entity_emits_no_batch;
+mod block_fit_scaling;
 mod db_with_vendor_entity;
 pub(crate) use a_vendor_block_reference_expands_the_imported_bl::{
     a_real_block_containing_tch_entities_expands_them,

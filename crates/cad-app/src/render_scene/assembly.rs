@@ -7,7 +7,11 @@ use std::sync::Arc;
 
 use crate::layers::LayerOverrideSet;
 use crate::render_scene::DisplaySettings;
-use crate::vendor::{VendorPrimitive, VendorRepresentationStore};
+use crate::vendor::{
+    VendorPrimitive, VendorRepresentationStore, BLOCK_FIT_ANCHOR_BOTTOM_CENTER,
+    BLOCK_FIT_ANCHOR_CENTER_XY, BLOCK_FIT_EXTENT_EPSILON, BLOCK_FIT_FLAG_Y_FOLLOW_X,
+    BLOCK_FIT_TARGET_EPSILON,
+};
 use cad_db::DrawingDatabase;
 use cad_db::LinetypePattern;
 use cad_domain::{

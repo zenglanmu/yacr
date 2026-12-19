@@ -127,7 +127,9 @@ fn measure_derived_ring(
                     "the derived outline contains text; text is not a measurable ring",
                 ));
             }
-            VendorPrimitive::Block { .. } => {
+            VendorPrimitive::Block { .. }
+            | VendorPrimitive::BlockAffine { .. }
+            | VendorPrimitive::BlockFit { .. } => {
                 return Err(derived_refusal(
                     entity,
                     "the derived outline references a symbol block; block expansion is not \

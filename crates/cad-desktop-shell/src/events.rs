@@ -326,6 +326,7 @@ mod tests {
                 text_skip_bits: 0,
                 handle_skip_bits: 0,
                 references: Vec::new(),
+                xdata: Vec::new(),
             }])
             .expect("stages");
         let first = flush_events_current(&shared, &HostProfile::native_below(), None::<String>);

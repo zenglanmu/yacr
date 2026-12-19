@@ -237,9 +237,66 @@ pub(crate) fn parse_primitive(
                 rotation,
             })
         }
+        6 => {
+            let block = cursor.u64()?;
+            let origin = point(cursor.f64()?, cursor.f64()?, cursor.f64()?)?;
+            let x_axis = point(cursor.f64()?, cursor.f64()?, cursor.f64()?)?;
+            let y_axis = point(cursor.f64()?, cursor.f64()?, cursor.f64()?)?;
+            let z_axis = point(cursor.f64()?, cursor.f64()?, cursor.f64()?)?;
+            let axes = [x_axis, y_axis, z_axis];
+            let bounded = axes.iter().all(|axis| {
+                [axis.x, axis.y, axis.z]
+                    .iter()
+                    .all(|value| finite(*value) && value.abs() <= MAX_BLOCK_SCALE)
+            });
+            // The columns of the 3x3 linear basis; a zero/singular basis cannot
+            // map the block's geometry and is refused rather than approximated.
+            let determinant = x_axis.x * (y_axis.y * z_axis.z - y_axis.z * z_axis.y)
+                - y_axis.x * (x_axis.y * z_axis.z - x_axis.z * z_axis.y)
+                + z_axis.x * (x_axis.y * y_axis.z - x_axis.z * y_axis.y);
+            if block == 0
+                || !bounded
+                || !determinant.is_finite()
+                || determinant.abs() <= MIN_BLOCK_AFFINE_DETERMINANT
+            {
+                return Err("vendor.invalid_block_affine".to_string());
+            }
+            Ok(VendorPrimitive::BlockAffine {
+                block,
+                origin,
+                x_axis,
+                y_axis,
+                z_axis,
+            })
+        }
+        7 => {
+            let block = cursor.u64()?;
+            let origin = point(cursor.f64()?, cursor.f64()?, cursor.f64()?)?;
+            let target_size = point(cursor.f64()?, cursor.f64()?, cursor.f64()?)?;
+            let rotation = cursor.f64()?;
+            let anchor = cursor.u8()?;
+            let flags = cursor.u8()?;
+            if block == 0
+                || anchor > MAX_BLOCK_FIT_ANCHOR
+                || flags & !BLOCK_FIT_KNOWN_FLAGS != 0
+                || !finite(rotation)
+            {
+                return Err("vendor.invalid_block_fit".to_string());
+            }
+            Ok(VendorPrimitive::BlockFit {
+                block,
+                origin,
+                target_size,
+                rotation,
+                anchor,
+                flags,
+            })
+        }
         other => Err(format!("vendor.unsupported_primitive: {other}")),
     }
 }
+/// Minimum absolute determinant of a kind-6 affine basis (mirrors the plugin).
+const MIN_BLOCK_AFFINE_DETERMINANT: f64 = 1.0e-12;
 /// A tiny little-endian reader with exact bounds.
 pub(crate) struct Cursor<'a> {
     bytes: &'a [u8],
