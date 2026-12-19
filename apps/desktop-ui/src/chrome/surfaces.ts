@@ -91,6 +91,14 @@ export interface ChromeSurfaceState {
    * only the bare token opens the editor.
    */
   readonly enhancedAttributeEditor: boolean;
+  /**
+   * The Attribute Definition dialog (bare `ATTDEF`).
+   *
+   * Every argument form (`ATTDEF <block> <tag> <default> …`, `-ATTDEF …`) is the
+   * host's typed write and keeps reaching the router, so only the bare token
+   * opens this surface; the dialog assembles one of those lines itself.
+   */
+  readonly attributeDefinition: boolean;
   /** The Drafting Settings dialog (bare `DSETTINGS`). */
   readonly draftingSettings: boolean;
   /** The Layer Walk dialog (bare `LAYWALK`). */
@@ -157,6 +165,7 @@ const CLOSED: ChromeSurfaceState = Object.freeze({
   insertTable: false,
   blockAttributeManager: false,
   enhancedAttributeEditor: false,
+  attributeDefinition: false,
   draftingSettings: false,
   layerWalk: false,
   purge: false,
@@ -466,6 +475,17 @@ export function openEnhancedAttributeEditor(): void {
 export function closeEnhancedAttributeEditor(): void {
   if (!state.enhancedAttributeEditor) return;
   publish({ ...state, enhancedAttributeEditor: false });
+}
+
+/** Open the Attribute Definition dialog, closing other chrome floats. */
+export function openAttributeDefinition(): void {
+  publish({ ...CLOSED, attributeDefinition: true, quickViewRevision: state.quickViewRevision });
+}
+
+/** Close the Attribute Definition dialog; already closed is a success. */
+export function closeAttributeDefinition(): void {
+  if (!state.attributeDefinition) return;
+  publish({ ...state, attributeDefinition: false });
 }
 
 /** Open the Drafting Settings dialog, closing other chrome floats. */

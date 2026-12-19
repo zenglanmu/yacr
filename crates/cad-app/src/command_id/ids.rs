@@ -53,8 +53,7 @@ pub enum CommandId {
     PositionCamera,
     /// `WALK`: move the perspective eye horizontally (SketchUp Walk). View-only.
     Walk,
-    /// `LOOKAROUND`: turn the perspective view about its eye (SketchUp Look
-    /// Around). View-only.
+    /// `LOOKAROUND`: turn the perspective view about its eye (SketchUp Look Around). View-only.
     LookAround,
     /// `MATCHPHOTO`: the photo-matching panel's action; the model is NOT
     /// IMPLEMENTED, so it is a stable named refusal.
@@ -262,8 +261,10 @@ pub enum CommandId {
     DimRotated,
     /// DIMSPACE (Work-only): equal automatic re-spacing of the selected linear dimensions; see [`crate::command_id::dimension_extra`].
     DimSpace,
-    /// HATCH (Work-only): fill the **pre-selected** boundary entities with the session pattern parameters; one `AcDbHatch` entity in one transaction.
-    /// Full contract: [`crate::command_id::hatch`].
+    /// HATCH (Work-only): fill boundary entities with the session pattern parameters; one `AcDbHatch` entity in one transaction.
+    /// `Hatch { refs }` is the **pre-selection** form, `HatchPattern { refs, request }` adds the typed pattern name and
+    /// `HatchPoints { seeds }` is the command's **Pick points** form (the `HatchPick` capture: internal point(s) resolved by
+    /// the HATCHPOINT pipeline). Full contract: [`crate::command_id::hatch`].
     Hatch,
     /// HATCHPOINT: create a HATCH from **one internal point** (project-specific selector, like SELECTINBOX/GRIPSTRETCH). Payload is `HatchPoint { seed
     /// }`.

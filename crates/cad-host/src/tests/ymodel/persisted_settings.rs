@@ -215,3 +215,78 @@ pub(crate) fn multiline_styles_survive_save_and_reopen() {
         "the reopened document is clean against its own baseline"
     );
 }
+
+#[test]
+pub(crate) fn layer_states_survive_save_and_reopen() {
+    let files = Rc::new(YmodelFiles::default());
+    let core = core_with(files.clone());
+    let (snapshot, bytes) = archived_document();
+    files
+        .disk
+        .borrow_mut()
+        .insert(YMODEL_PATH.to_string(), bytes.clone());
+    let archive = Arc::new(FakeArchive::new(LoadedArchive {
+        snapshot: snapshot.clone(),
+        manifest: manifest(snapshot.revision),
+    }));
+    open_ymodel(&core, archive.clone(), &bytes).expect("open");
+
+    // An archive with no layer-state block opens with an empty store and is not
+    // dirty: the opt-in default is the baseline.
+    assert!(!core.controller.borrow().is_dirty());
+    assert!(core.layer_states().states.is_empty());
+
+    // The real command funnel: `LAYERSTATE SAVE` writes no entity or table row,
+    // so the dirty mark can only come from the header-only path.
+    core.command(
+        CommandId::LayerState,
+        CommandPayload::LayerState(cad_app::LayerStateCommand::Save("Plan A".into())),
+    )
+    .expect("LAYERSTATE SAVE");
+    assert!(
+        core.controller.borrow().is_dirty(),
+        "saving a layer state dirties the drawing"
+    );
+    assert_eq!(core.layer_states().states.len(), 1);
+    core.request_save().expect("native save");
+    assert!(
+        !core.controller.borrow().is_dirty(),
+        "a durable save clears dirty"
+    );
+
+    let written = archive
+        .saved
+        .lock()
+        .unwrap()
+        .clone()
+        .expect("the save encoded a snapshot");
+    let rows = written
+        .header
+        .variables
+        .as_object()
+        .expect("variables object")
+        .get("layer_states")
+        .and_then(serde_json::Value::as_array)
+        .expect("layer_states block written");
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0]["name"], serde_json::Value::from("Plan A"));
+    assert!(
+        !rows[0]["layers"]
+            .as_array()
+            .expect("captured layer rows")
+            .is_empty(),
+        "the snapshot captures the drawing's layer rows"
+    );
+
+    // A fresh host reopens the same archive with the store restored.
+    let reopened = core_with(Rc::new(YmodelFiles::default()));
+    open_ymodel(&reopened, archive, &bytes).expect("reopen");
+    let list = reopened.layer_states();
+    assert_eq!(list.states.len(), 1);
+    assert_eq!(list.states[0].name, "Plan A");
+    assert_eq!(list.cap, 32);
+    assert!(
+        !reopened.controller.borrow().is_dirty(),
+        "the reopened document is clean against its own baseline"
+    );
+}

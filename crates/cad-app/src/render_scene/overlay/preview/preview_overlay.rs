@@ -209,6 +209,10 @@ pub fn draw_preview_overlay(
         // cursor/chain. The boundary is discovered from the database at commit, so
         // no candidate ring is fabricated here.
         | DrawToolKind::HatchPoint
+        // HATCH pick points captures the same internal point(s); the boundary is
+        // discovered at commit, so the live preview stays the cursor/chain and no
+        // candidate ring is fabricated here.
+        | DrawToolKind::HatchPick
         // BOUNDARY has the same one-internal-point shape: the live preview is the
         // existing cursor/chain; the discovered loops are built at commit, so no
         // candidate polyline is fabricated here.

@@ -272,11 +272,12 @@ pub use self::status::{
     CadDocumentProperties, CadFindOptions, CadGroupMember, CadGroupStatus, CadGuideStyle,
     CadImageAdjustStatus, CadImageClipStatus, CadImageStatus, CadImportProgress,
     CadInsertAttributeValueStatus, CadLayoutPaperStatus, CadLayoutTab, CadMLeaderStyleStatus,
-    CadMultilineStyleStatus, CadNamedUcsStatus, CadNavigation, CadPopup, CadReferenceStatus,
-    CadRuntimeAliasStatus, CadScaleStatus, CadSelectedInsertAttributesStatus, CadSelection,
-    CadSelectionRow, CadSpecVisibility, CadStatus, CadSystemVariableStatus, CadTableStyleRowStatus,
-    CadTableStyleStatus, CadTextStyleStatus, CadTitleField, CadTool, CadToolParams, CadUcs,
-    CadUnits, CadViewCrop, CadViewOrientation, CadViewRange, CadViewStatus, OpenedSource,
+    CadMultilineStyleStatus, CadNamedUcsStatus, CadNavigation, CadPolarSettings, CadPolarTracking,
+    CadPopup, CadReferenceStatus, CadRuntimeAliasStatus, CadScaleStatus,
+    CadSelectedInsertAttributesStatus, CadSelection, CadSelectionRow, CadSpecVisibility, CadStatus,
+    CadSystemVariableStatus, CadTableStyleRowStatus, CadTableStyleStatus, CadTextStyleStatus,
+    CadTitleField, CadTool, CadToolParams, CadUcs, CadUnits, CadViewCrop, CadViewOrientation,
+    CadViewRange, CadViewStatus, OpenedSource,
 };
 pub use self::text_batch::*;
 pub use self::text_commands::*;

@@ -107,6 +107,12 @@ impl DrawTool {
             DrawToolKind::Wipeout => DrawIntent::Wipeout {
                 points: self.points.clone(),
             },
+            // HATCH pick points: every captured internal point, in pick order. P0
+            // captures one; the boundary discovery and every refusal belong to the
+            // command layer, so the intent is just the seeds.
+            DrawToolKind::HatchPick => DrawIntent::HatchPoints {
+                seeds: self.points.clone(),
+            },
             // RECTANG: the two captured corners exactly as clicked. The
             // geometry-side refusal (non-finite, degenerate, non-coplanar) and
             // the canonical vertex ordering live in the command layer, so the

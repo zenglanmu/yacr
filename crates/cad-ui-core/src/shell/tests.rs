@@ -4,7 +4,7 @@ use crate::session::CadDocumentProperties;
 
 use super::*;
 use crate::protocol::InputKind;
-use crate::session::{CadActiveSpace, CadSelection};
+use crate::session::{CadActiveSpace, CadPolarSettings, CadSelection};
 
 #[test]
 fn input_activity_opens_the_faster_frame_gate_only_for_live_input() {
@@ -124,6 +124,8 @@ fn sample_status(error: Option<&str>) -> CadStatus {
         snap_grid_enabled: false,
         snap_spacing: cad_app::DEFAULT_SNAP_SPACING,
         ortho_enabled: false,
+        polar: CadPolarSettings::defaults(),
+        polar_tracking: None,
         dyn_mode: 3,
         dynamic_prompt: true,
         text_screen: false,

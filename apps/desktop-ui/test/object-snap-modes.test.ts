@@ -119,12 +119,13 @@ test('the Object Snap page renders the official 14 rows in order with 6 real and
   assert.ok(tab.includes("t('drafting_settings.osnap.select_all')"));
   assert.ok(tab.includes("t('drafting_settings.osnap.clear_all')"));
   // F11 tracking is a disabled + pending placeholder, never a live switch and
-  // never an AUTOSNAP write.
+  // never an AUTOSNAP write from this page. (`AUTOSNAP` bit 8 is the polar
+  // tracking switch, which lives on the Polar page; bit 16 is stored but no
+  // tracking point is acquired, so the row stays pending.)
   assert.ok(tab.includes("t('drafting_settings.unmodelled.object_snap_tracking')"));
   assert.ok(tab.includes('OBJECT_SNAP_TRACKING_PLACEHOLDER'));
   assert.ok(fields.includes("id: 'drafting-settings-f11-object-snap-tracking'"));
   assert.ok(fields.includes("labelKey: 'drafting_settings.osnap.tracking_on'"));
-  assert.equal(component.includes('SETVAR AUTOSNAP'), false);
   assert.equal(tab.includes('SETVAR AUTOSNAP'), false);
   assert.equal(component.includes('drafting-settings-osnap-tracking'), false);
   // Existing F3 master switch stays on the OSNAP toggle.

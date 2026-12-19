@@ -42,8 +42,13 @@ import { itemLabel, offeredItems, offeredPanels, panelLauncherCommand, panelTitl
 import { contextualTextTab } from '../ribbon/contextual-text.ts';
 import { contextualHatchTab } from '../ribbon/contextual-hatch.ts';
 import {
+  HATCH_PATTERN_PALETTE_ACTION,
   contextualHatchCreationTab,
 } from '../ribbon/contextual-hatch-create.ts';
+import {
+  HatchPatternPaletteHost,
+  openHatchPatternPalette,
+} from './HatchPatternPaletteDialog.tsx';
 import { contextualBlockTab } from '../ribbon/contextual-block.ts';
 import { contextualDimensionTab } from '../ribbon/contextual-dimension.ts';
 import { contextualTableTab } from '../ribbon/contextual-table.ts';
@@ -94,6 +99,10 @@ interface UnavailableItem {
 export function runItem(shell: ShellValue, item: RibbonItem) {
   // The Select state is chrome-wide, not a domain file: a tool is cancelled by
   // the same `CANCEL` Escape sends; with no tool the pointer is already Select.
+  if (item.action === HATCH_PATTERN_PALETTE_ACTION) {
+    openHatchPatternPalette();
+    return;
+  }
   if (item.action === 'select') {
     if (shell.status?.tool) void shell.submitCommand('CANCEL');
     return;
@@ -619,6 +628,7 @@ export function Ribbon() {
           {overflow.end ? <OverflowCue side="end" onPage={() => pageRibbon(panelsRef.current, 'end')} /> : null}
         </div>
       )}
+      <HatchPatternPaletteHost />
       {ribbonTabMenu.menu}
     </div>
   );

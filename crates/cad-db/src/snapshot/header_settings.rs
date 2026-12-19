@@ -75,6 +75,28 @@ impl DocumentSnapshot {
         variables_map(&mut self.header.variables)?.insert("multiline_styles".to_string(), value);
         Ok(())
     }
+
+    /// Replace the header's `variables.layer_states` block with `states`.
+    ///
+    /// The empty store removes the key (the opt-in rule), and every non-empty
+    /// block is validated before it is written, so a live session value can
+    /// never produce an archive the decoder would refuse.
+    pub fn set_layer_states(
+        &mut self,
+        states: &crate::DocumentLayerStates,
+    ) -> Result<(), SnapshotError> {
+        if states.is_default() {
+            let map = variables_map(&mut self.header.variables)?;
+            map.remove("layer_states");
+            return Ok(());
+        }
+        states.validate().map_err(|error| {
+            SnapshotError::invalid(format!("document.json variables.layer_states: {error}"))
+        })?;
+        let value = variables::encode_layer_states(states);
+        variables_map(&mut self.header.variables)?.insert("layer_states".to_string(), value);
+        Ok(())
+    }
 }
 
 fn variables_map(variables: &mut Value) -> Result<&mut Map<String, Value>, SnapshotError> {

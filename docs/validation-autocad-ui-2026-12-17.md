@@ -4599,3 +4599,59 @@ NOT VERIFIED。
 Insert/Spell/Close 等 pending）；TextStyle 字段渲染/DXF 未消费；MEASURE 无零拾取工具/ribbon 按钮/块放置；GRIPOBJLIMIT 无
 命令行 sysvar 入口，纸空间/3D/其它载体未验证；动态输入/追踪/选择循环仅调研；HATCH 多步捕获仅方案。许可截图仅内部参照；逐像素
 baseline NOT RUN；其它载体运行时 NOT VERIFIED。OS 探针的面板开关持久化幂等性问题仍存在（未修）。
+
+## 90. 第八十七轮（2026-12-19）：八个并行核心赛道——HATCH Pick Points、极轴追踪、图案库、ATTDEF、Layer States 持久化、探针幂等性、官方 URL 修复、Grips 调研
+
+- **A. HATCH Pick Points P0（Rust）**：`DrawToolKind::HatchPick`（`requires_selection=false`、Exact(1)，命令仍 `CommandId::Hatch`）+
+  `DrawIntent::HatchPoints{seeds}` + `CommandPayload::HatchPoints` + `app_drawing/hatch_points.rs::create_hatch_from_points`；逐 seed
+  复用内部点→边界/孤岛发现，多 seed 同平面合并为一条填充，一条事务/一步撤销；`create_hatch_point` 改为共用同一管线；与
+  HATCHPOINT 同 seed/参数产出逐字段相等测试；拒绝码 `hatch.points/points_not_model/points_mixed_plane`；Enter 应用/Esc 取消。
+  前端未接线（`draw.hatchpick` 未加入 tool keys/prompts），多点累加仍 Exact(1)。
+- **B. 极轴追踪 P0（Rust+TS）**：`polar.rs` 纯函数（增量角倍数 + 附加角、最近角 5° 阈值、PolarSnap、Z 保持）；会话令牌
+  `AUTOSNAP`=63、`POLARANG`=90、`POLARADDANG`、`POLARMODE`=0、`POLARDIST`=0、`SNAPTYPE`=0（`SETVAR`/SYSVDLG 闭集 25→31）；
+  极轴与正交双向互斥（F8/`SETVAR AUTOSNAP` 同规则）；`cad_status.polar` 常驻 + `polarTracking` 命中 hint；状态栏 `POLAR` chip、
+  F10 加速键；Drafting Settings Polar 页真实（增量角/附加角/绝对·相对）、Snap and Grid 的 PolarSnap/Polar Distance 真实；
+  OTRACK/F11 与追踪设置仍 pending。TS 严格 parse；15+15+8 测试。
+- **C. Hatch Pattern Palette（TS）**：新 `HatchPatternPaletteDialog`（ANSI/ISO/Other Predefined/Custom 四页签；ANSI 3 个真实图案由
+  `TOOL_PARAMETER_SPECS.hatchPattern.choices` 派生；其余空+pending；选择经 `shell.stepToolParameter('hatchPattern')`，必要时先写
+  `hatchPatternType=2`；无 hatch 捕捉时不可写）。lead 已接入 `Ribbon.tsx`（action → open，Host 挂载）。readback title `填充图案库`、
+  四页签、OK/取消可用、帮助 pending。
+- **D. ATTDEF Attribute Definition（TS）**：官方四组布局（Mode/Attribute/Text Settings/Insertion Point）；真实 Block（`cad_status.blocks`
+  命名块）/Tag/Prompt/Default/Height/Rotation/X-Y-Z/Mode 组装 typed `ATTDEF ...`（引号规则、19 类拒绝、预览行）；裸 ATTDEF 经
+  chrome-local surface 打开，带参不拦截；Justification/Text style/Annotative/Boundary width/拾取点/Help pending。readback title
+  `属性定义`、字段/11 pending、确定在无有效 Tag/块时禁用（诚实）。
+- **E. Layer States 持久化（Rust+TS）**：`.ymodel` → `variables.layer_states`（可选块；名称唯一/active 在表内/overrides 子集/上限 32/
+  严格未知 key 拒绝；attributes 与 `tables/layers.json` 同 codec；空表不写、旧档=空、不升 minor）；SAVE/Save As/recovery 用 session
+  覆盖、`install_snapshot` 恢复、new/import 清空、header-only 脏标记；前端提示由 session-only 改为随图保存；save→reopen 测试。
+- **F. 探针幂等性（scripts）**：OS 探针从 437→902 行：独立 XDG data/cache/state/config、每次启动 wipe、按 PID 选窗/校验 1600x1000、
+  幂等序列（`LAYERCLOSE`→`-LAYER NEW`→`LAYER`）、ffmpeg X11 帧差门控真实渲染帧、观测预算 30s、整轮重试；8/8（dark/light ×
+  初始面板开/关各 2 次）9/9。**更正 §89 的记录**：此前面板开关并非 localStorage 持久化（源码为 idempotent open），失败根因是
+  观测预算竞速 + 真实 chrome 延迟；现已修复。
+- **G. 官方 URL 修复（docs）**：实测 38 条占位 GUID + 1 条拼错 GUID（共 39，非 NOTES 的 28）；19 条真实命令换真 GUID（CHS+ENU
+  200 且标题一致），19 条本项目自造命令统一到官方命令索引并标“自造命令”，`MLEADERCOLLECT` 拼写修好；207/207 spec URL 实测 200；
+  README 增 URL hygiene 说明；生成物手工同步未重跑。
+- **H. 调研 15（NOTES-ROUND15 679 行 + 27 图 + 28 页）**：Grips 官方语义（Stretch→Move→Rotate→Scale→Mirror、Space/Enter 循环、
+  右键/悬停菜单、Ctrl 循环、Shift 多夹点、Copy/Base point、Esc 保留已提交）；仓库仅 GRIPSTRETCH 单夹点；`GRIPSIZE` 决定框大小/
+  命中区域（仓库用 pick_tolerance）；Move/Rotate/Scale/Mirror 可用 `transform_geometry`；菜单需证据门控；给出 P0 GripMode/菜单 →
+  P1 ghost 预览/Shift 多夹点 → P2 子对象夹点方案。
+
+### 第八十七轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `(cd apps/desktop-ui && npm test)` | exit 0；**3162 passed / 0 failed** |
+| `cargo test -p cad-db --lib --locked` | **566 passed** |
+| `cargo test -p cad-app --lib --locked` | **4099 passed / 3 ignored** |
+| `cargo test -p cad-ui-core --lib --locked` | **1160 passed / 1 ignored** |
+| `cargo test -p cad-host --lib --locked -- --test-threads=1` | **575 passed / 1 failed**（既有 `vendor_views`）；并行全量出现 `text3d` 与字体全局 OnceLock 的测试顺序竞态，官方全量门禁用 `--test-threads=1` |
+| `cargo check --workspace --all-targets --locked` / `cargo fmt --all -- --check` | 通过 |
+| `npm run build` / app-linux 构建 | exit 0 |
+| DOM 探针暗/浅 | **19/19、19/19** |
+| OS 探针暗/浅（新幂等脚本） | **9/9、9/9**（初始面板 closed；探针矩阵 8/8 全过） |
+| 静态门禁：i18n **7966** / file-size **5868** / naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / baseline / diff --check | 全部通过；i18n `AutoCAD`/`2024` 命中 0 |
+| 聚焦读回 `r19-attdef-{dark,light}`（`ATTDEF`） | 标题 `属性定义`；Mode/Attribute/Text Settings/Insertion Point 字段；11 处 pending；无有效 Tag/块时确定禁用 |
+| 聚焦读回 `r19-hatch-palette-{dark,light}`（HATCH → Pattern palette） | 标题 `填充图案库`；页签 `ANSI3/ISO0/其它预定义0/自定义0`；确定/取消可用、帮助 pending |
+
+边界：HATCH Pick Points 前端未接线、仍 Exact(1)、Gap/Associativity/预览/边界集未做；极轴仅 2D、OTRACK/F11 未实现、阈值 5° 为本构建
+声明值；图案库仅 ANSI 3 个真实图案；ATTDEF 未建模 Justification/Text style/Annotative/拾取点；Layer States 异机/其它载体未验证；
+官方 URL 生成物手工同步未重跑；Grips 仅调研。许可截图仅内部参照；逐像素 baseline NOT RUN；其它载体运行时 NOT VERIFIED。

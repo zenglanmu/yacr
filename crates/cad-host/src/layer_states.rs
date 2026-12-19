@@ -1,10 +1,12 @@
-//! The layer-state list read: the session-only named layer-state store.
+//! The layer-state list read: the bounded named layer-state store.
 //!
 //! Host content only: the projection walks the session's bounded
-//! [`cad_app::LayerStates`] store and never mutates it. The store exists even
-//! with no drawing open, so no document is an empty list with the real cap
-//! (`32`), never an error; a carrier with no seam still answers the kind's own
-//! refusal at the wire layer.
+//! [`cad_app::LayerStates`] store and never mutates it. The store is persisted
+//! with the drawing (`document.json` → `variables.layer_states`), so an opened
+//! archive lists the states it saved; the read itself writes nothing. The
+//! store exists even with no drawing open, so no document is an empty list with
+//! the real cap (`32`), never an error; a carrier with no seam still answers the
+//! kind's own refusal at the wire layer.
 
 use super::HostCore;
 

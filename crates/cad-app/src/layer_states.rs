@@ -1,10 +1,14 @@
 //! Bounded named layer-state storage (`LAYERSTATE`).
 //!
-//! A named layer state is a **session snapshot**: for every layer row it records
-//! that row's [`LayerAttributes`], plus the session's active layer id and its
-//! temporary visibility overrides. It is deliberately not a DWG round-trip
-//! object: this build has no named layer-state table in `cad-db`, so nothing here
-//! is written to the drawing and nothing survives a session rebuild.
+//! A named layer state is a **snapshot of the layer table**: for every layer row
+//! it records that row's [`LayerAttributes`], plus the session's active layer id
+//! and its temporary visibility overrides. AutoCAD saves the named layer states
+//! **in the drawing**, so this store is persisted through the `.ymodel` header
+//! (`document.json` → `variables.layer_states`, see
+//! `cad_db::DocumentLayerStates`): the session owns the live store, the save
+//! path writes it (`SnapshotInput::build`) and an open restores it
+//! (`install_snapshot`). The store is therefore still the single bounded
+//! authority a command reads and writes; only the archive seed lives elsewhere.
 //!
 //! ## Bounds
 //!
@@ -163,5 +167,18 @@ impl LayerStates {
         };
         self.snapshots.remove(index);
         true
+    }
+
+    /// Replace the whole store with the states decoded from an archive.
+    ///
+    /// The header codec already validated the names, their uniqueness and the
+    /// cap, so this installs the rows in their stored order without a second
+    /// validation pass; the documented cap is still enforced by dropping the
+    /// oldest rows, exactly as [`Self::save`] does when the store is full.
+    pub fn install(&mut self, snapshots: Vec<NamedLayerState>) {
+        self.snapshots = snapshots.into();
+        while self.snapshots.len() > LAYER_STATE_CAP {
+            self.snapshots.pop_front();
+        }
     }
 }

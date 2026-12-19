@@ -114,6 +114,10 @@ pub(crate) fn assemble_status(
         snap_grid_enabled,
         snap_spacing,
         ortho_enabled,
+        // `CadSession::snapshot` overlays the live polar tokens and the live
+        // tracking hint; the assembler's block is the documented session default.
+        polar: CadPolarSettings::defaults(),
+        polar_tracking: None,
         // `CadSession` overwrites these from the effective interaction config;
         // the assembler's defaults are the documented AutoCAD values (both
         // dynamic-input halves on).

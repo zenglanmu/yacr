@@ -2,6 +2,7 @@
 import { parseSelection } from './selection-wire.ts';
 import { parseOrbitCapability } from './host-profile.ts';
 import { parseCadUnits } from './units-format.ts';
+import { parsePolarBlocks } from './cad-status-parse-polar.ts';
 import { parseCadNavigation } from './navigation.ts';
 import { parseOpenProgress, parseOpenSummary } from './open-progress.ts';
 import { parseSceneLoad } from './scene-load.ts';
@@ -732,6 +733,7 @@ export function parseCadStatus(value: unknown): CadStatus {
       && (status.qpLocation === 0 || status.qpLocation === 1))) {
     throw Error('CAD_STATUS_INVALID');
   }
+  parsePolarBlocks(status);
   // The FIND dialog switches are optional for older hosts (and omitted without
   // a document), but when present both booleans must be real: the checkboxes
   // paint their checked state from this block, so a malformed value is a

@@ -1,15 +1,17 @@
 // The Layer States Manager's wire contract, normalisation and typed
 // `LAYERSTATE …` command builders.
 //
-// The host owns the session-only named-layer-state store (`crates/cad-app/
+// The host owns the bounded named-layer-state store (`crates/cad-app/
 // src/layer_states.rs`, cap 32). This module is a view plus a command writer:
 // it reads the structured `cad_layer_states` host read and sends one
 // `LAYERSTATE SAVE|RESTORE|DELETE <name>` line through the one shared command
 // funnel, so every write keeps the host's own `layerstate.*` reasons.
 //
 // The snapshot contains layer attributes, the active layer and temporary
-// visibility overrides; it is session-only (no DWG persistence). Nothing here
-// invents a state or converts a refusal into success.
+// visibility overrides, and it is saved with the drawing: the host writes the
+// store into `.ymodel` `document.json` → `variables.layer_states` on save and
+// restores it on open. Nothing here invents a state or converts a refusal into
+// success.
 //
 // `Update` is **not** a second command: the host's `LayerStates::save` replaces
 // (case-insensitively) an existing snapshot and re-appends it as the newest one,
@@ -43,7 +45,7 @@ export interface LayerStateRow {
 /** One normalised `cad_layer_states` answer. */
 export interface LayerStatesAnswer {
   readonly states: readonly LayerStateRow[];
-  /** The host's cap (32 for the current bounded session store). */
+  /** The host's cap (32 for the bounded named-state store). */
   readonly cap: number;
 }
 

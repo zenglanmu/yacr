@@ -42,7 +42,8 @@ pub struct SessionState {
     pub ssx_filter: crate::ssx::SsxFilter,
     /// Bounded `LAYERP` layer-state history; session only.
     pub layer_history: LayerOverrideHistory,
-    /// Named layer states (`LAYERSTATE`); session only.
+    /// Named layer states (`LAYERSTATE`), saved with the drawing
+    /// (`variables.layer_states`); the session store is the live owner.
     pub layer_states: LayerStates,
     /// Session-only named views (`VIEW` / `VIEWGO`), at most 32.
     pub view_states: ViewStates,
@@ -202,6 +203,30 @@ pub struct SessionState {
     /// moves a point in Z and it is not grid snap
     /// ([`SessionState::snap_grid_enabled`]).
     pub(crate) ortho_enabled: bool,
+    /// The `AUTOSNAP` bitcode (initial `63`): the AutoSnap marker/tooltip/magnet
+    /// bits stored verbatim, plus polar tracking (bit `8`) and object snap
+    /// tracking (bit `16`).
+    ///
+    /// Only the polar bit changes behaviour in this build; the object snap
+    /// tracking bit is stored and preserved (OTRACK is not implemented). Session
+    /// state only: no database write, no history entry, no ChangeSet. See
+    /// [`crate::polar`] for the tracking rule and
+    /// [`SessionState::set_polar_tracking_enabled`] for the `ORTHO` exclusion.
+    pub(crate) autosnap: u16,
+    /// The polar angle increment in degrees (`POLARANG`, initial `90`).
+    pub(crate) polar_increment: f64,
+    /// The additional polar angles (`POLARADDANG`, initially empty, at most
+    /// [`crate::polar::MAX_POLAR_ADDITIONAL_ANGLES`] entries in `[0, 360)`).
+    pub(crate) polar_additional: Vec<f64>,
+    /// The `POLARMODE` bitcode (initial `0`): relative measurement (`1`), object
+    /// snap tracking with polar settings (`2`), additional angles (`4`) and
+    /// SHIFT-to-acquire (`8`).
+    pub(crate) polar_mode: u16,
+    /// The `POLARDIST` polar-snap distance (initial `0`, meaning "use
+    /// `SNAPUNIT`").
+    pub(crate) polar_distance: f64,
+    /// The `SNAPTYPE` snap style: `0` grid snap (initial), `1` PolarSnap.
+    pub(crate) snap_type: u8,
     /// Whether idle pointer movement previews the entity under the cursor.
     ///
     /// Session/display state only: toggling it writes no database, produces no

@@ -377,6 +377,107 @@ impl Reader {
             .map_err(|error| SnapshotError::invalid(format!("{context}: {error}")))
     }
 
+    /// Read the named layer-state block. A missing key (or `null`) is the empty
+    /// store; every row is validated like `LAYERSTATE` would be: a trimmed
+    /// unique name, persistent layer ids, one captured row per layer, the active
+    /// layer among them and every override inside them.
+    ///
+    /// `attributes` is decoded by the layer-table codec itself, so a layer state
+    /// carries exactly the values `tables/layers.json` round-trips.
+    pub(crate) fn take_layer_states(
+        &mut self,
+        variable: &str,
+    ) -> Result<crate::DocumentLayerStates, SnapshotError> {
+        let Some(value) = self.map.remove(variable) else {
+            return Ok(crate::DocumentLayerStates::default());
+        };
+        if value.is_null() {
+            return Ok(crate::DocumentLayerStates::default());
+        }
+        let Value::Array(rows) = value else {
+            return Err(self.error(format!("{variable}: expected an array of layer-state rows")));
+        };
+        let mut states = Vec::with_capacity(rows.len());
+        for row in rows {
+            let context = format!("{} {variable}", self.context);
+            let mut reader = Reader::new(&row, &context)?;
+            let name = reader.string("name")?;
+            let active_layer = reader.layer_id("active_layer")?;
+            let layers = match reader.take("layers")? {
+                Value::Array(rows) => rows,
+                _ => return Err(reader.error("layers: expected an array of captured layer rows")),
+            };
+            let mut attributes = std::collections::BTreeMap::new();
+            for layer_row in layers {
+                let row_context = format!("{context} layers");
+                let mut layer_reader = Reader::new(&layer_row, &row_context)?;
+                let layer = layer_reader.layer_id("layer")?;
+                let captured = layer_reader.take("attributes")?;
+                let decoded = crate::snapshot::tables::decode_layer_attributes(&captured)
+                    .map_err(|error| SnapshotError::invalid(format!("{row_context}: {error}")))?;
+                layer_reader.finish()?;
+                if attributes.insert(layer, decoded).is_some() {
+                    return Err(SnapshotError::invalid(format!(
+                        "{row_context}: layer {} is listed twice",
+                        layer.0
+                    )));
+                }
+            }
+            let overrides = reader.take_layer_overrides("overrides")?;
+            reader.finish()?;
+            states.push(crate::NamedLayerStateRecord {
+                name,
+                attributes,
+                active_layer,
+                overrides,
+            });
+        }
+        crate::DocumentLayerStates::new(states).map_err(|error| {
+            SnapshotError::invalid(format!("{} {variable}: {error}", self.context))
+        })
+    }
+
+    /// Read one persistent layer id field.
+    fn layer_id(&mut self, field: &str) -> Result<LayerId, SnapshotError> {
+        let value = self.take(field)?;
+        crate::snapshot::tables::value_of_id::<LayerId>(&value, field)
+            .map_err(|error| self.error(error))
+    }
+
+    /// Read the optional override rows of one layer state.
+    fn take_layer_overrides(
+        &mut self,
+        field: &str,
+    ) -> Result<std::collections::BTreeMap<LayerId, bool>, SnapshotError> {
+        let Some(value) = self.map.remove(field) else {
+            return Ok(std::collections::BTreeMap::new());
+        };
+        if value.is_null() {
+            return Ok(std::collections::BTreeMap::new());
+        }
+        let Value::Array(rows) = value else {
+            return Err(self.error(format!("{field}: expected an array of override rows")));
+        };
+        let mut overrides = std::collections::BTreeMap::new();
+        for row in rows {
+            let context = format!("{}.{field}", self.context);
+            let mut reader = Reader::new(&row, &context)?;
+            let layer = reader.layer_id("layer")?;
+            let visible = match reader.take("visible")? {
+                Value::Bool(visible) => visible,
+                _ => return Err(reader.error("visible: expected a boolean")),
+            };
+            reader.finish()?;
+            if overrides.insert(layer, visible).is_some() {
+                return Err(SnapshotError::invalid(format!(
+                    "{context}: layer {} is listed twice",
+                    layer.0
+                )));
+            }
+        }
+        Ok(overrides)
+    }
+
     /// Read the `DWGPROPS` metadata block. A missing key is "no metadata"; a
     /// present `null` is treated the same way. Inside the block every field is
     /// optional and `custom` must be a string→string object.

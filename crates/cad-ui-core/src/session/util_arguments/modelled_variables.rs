@@ -21,6 +21,17 @@ pub(crate) const MODELLED_VARIABLES: &[&str] = &[
     // touching the drawing.
     "QPMODE",
     "QPLOCATION",
+    // The polar-tracking tokens (registry-style, session-only): `AUTOSNAP` (the
+    // F10/F11 bitcode, 63 initially), `POLARANG` (increment, 90),
+    // `POLARADDANG` (additional angles, `""`), `POLARMODE` (bitcode, 0),
+    // `POLARDIST` (PolarSnap distance, 0 = `SNAPUNIT`) and `SNAPTYPE` (0 grid
+    // snap, 1 PolarSnap). None of them writes the drawing, a revision or undo.
+    "AUTOSNAP",
+    "POLARANG",
+    "POLARADDANG",
+    "POLARMODE",
+    "POLARDIST",
+    "SNAPTYPE",
     "TEXTSIZE",
     "WIPEOUTFRAME",
     // Wave 31: four values whose storage already existed but that `SETVAR` did

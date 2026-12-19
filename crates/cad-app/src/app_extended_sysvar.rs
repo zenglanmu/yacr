@@ -29,6 +29,8 @@
 //! | `GRID`, `SNAP`, `ORTHO` | session flags | the `GRID`/`SNAP`/`ORTHO` toggles |
 //! | `TEXTSIZE` | session tool parameter | the shared `set_tool_parameter` |
 //! | `WIPEOUTFRAME` | session display token | the `WIPEOUTFRAME` command |
+//! | `AUTOSNAP` | session bitcode | `SETVAR AUTOSNAP <mask>` (also clears `ORTHO` while polar tracking is on) |
+//! | `POLARANG`, `POLARADDANG`, `POLARMODE`, `POLARDIST`, `SNAPTYPE` | session polar tokens | `SETVAR <name> <value>` through the session setters |
 //!
 //! Every one of them is readable **and** writable through `SETVAR`, and the write
 //! reuses the ordinary command so there is exactly one setter per value.
@@ -38,8 +40,10 @@
 //! `ELEV`, `CECOLOR`, `CELTYPE`, `CELWEIGHT`, `CETRANSPARENCY`, `TEXTSTYLE`)
 //! stay session-owned at runtime and are carried into `.ymodel`
 //! (`document.json` → `variables.file_settings`) by the host snapshot, so a
-//! save/reopen round-trips them. `OSMODE`/`QPMODE`/`QPLOCATION` (registry) and
-//! `FSMODE`/`EXPLMODE`/`EXPMODE` (not saved) remain session-only.
+//! save/reopen round-trips them. `OSMODE`/`QPMODE`/`QPLOCATION` (registry), the
+//! polar-tracking tokens `AUTOSNAP`/`POLARANG`/`POLARADDANG`/`POLARMODE`/
+//! `POLARDIST`/`SNAPTYPE` (registry) and `FSMODE`/`EXPLMODE`/`EXPMODE` (not
+//! saved) remain session-only: nothing about them is written into the document.
 //!
 //! # `SYSVARMONITOR`
 //!
@@ -62,7 +66,7 @@ use crate::app_utility::document_drawing;
 /// report order. `SETVAR`, `SYSVDLG` and the `SYSVARMONITOR` watch set read
 /// exactly this list, so a report can never advertise a variable the router does
 /// not model.
-pub const MODELLED_SYSTEM_VARIABLES: [&str; 25] = [
+pub const MODELLED_SYSTEM_VARIABLES: [&str; 31] = [
     "PDMODE",
     "PDSIZE",
     "SNAPUNIT",
@@ -111,6 +115,17 @@ pub const MODELLED_SYSTEM_VARIABLES: [&str; 25] = [
     // `SETVAR`. Session-only; nothing is written to the drawing.
     "QPMODE",
     "QPLOCATION",
+    // The polar-tracking tokens (registry-style, session-only): `AUTOSNAP` is the
+    // bitcode F10/F11 flip (`63` initially), `POLARANG` the increment (`90`),
+    // `POLARADDANG` the additional angles (`""`), `POLARMODE` the measurement/
+    // tracking bitcode (`0`), `POLARDIST` the PolarSnap distance (`0` = use
+    // `SNAPUNIT`) and `SNAPTYPE` the snap style (`0` grid, `1` PolarSnap).
+    "AUTOSNAP",
+    "POLARANG",
+    "POLARADDANG",
+    "POLARMODE",
+    "POLARDIST",
+    "SNAPTYPE",
 ];
 
 /// What a modelled variable reads as right now.
@@ -142,6 +157,15 @@ pub fn modelled_system_variable(
         "OSMODE" => ModelledValue::Value(session.osnap_mode().to_string(), "integer"),
         "QPMODE" => ModelledValue::Value(session.qp_mode().to_string(), "integer"),
         "QPLOCATION" => ModelledValue::Value(session.qp_location().to_string(), "integer"),
+        // The polar-tracking tokens: `AUTOSNAP`/`POLARMODE` are bitcodes
+        // (`integer`), `POLARANG`/`POLARDIST` are reals, `POLARADDANG` is the
+        // canonical `;`-separated list string and `SNAPTYPE` the `0`/`1` style.
+        "AUTOSNAP" => ModelledValue::Value(session.autosnap().to_string(), "integer"),
+        "POLARANG" => ModelledValue::Value(session.polar_increment().to_string(), "real"),
+        "POLARADDANG" => ModelledValue::Value(session.polar_additional_text(), "string"),
+        "POLARMODE" => ModelledValue::Value(session.polar_mode().to_string(), "integer"),
+        "POLARDIST" => ModelledValue::Value(session.polar_distance().to_string(), "real"),
+        "SNAPTYPE" => ModelledValue::Value(session.snap_type().to_string(), "integer"),
         // `ELEV` is the session elevation the create funnel applies to every new
         // entity; `FSMODE` is the `FS` chain mode. Neither is drawing state: the
         // values live in `SessionState::drafting_extras`.

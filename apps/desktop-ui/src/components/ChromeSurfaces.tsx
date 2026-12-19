@@ -35,6 +35,7 @@ import {
   closeInsertTable,
   closeBlockAttributeManager,
   closeEnhancedAttributeEditor,
+  closeAttributeDefinition,
   closeDraftingSettings,
   closeImageAdjust,
   closeLayerWalk,
@@ -75,6 +76,7 @@ import { TableStyleDialog } from './TableStyleDialog.tsx';
 import { InsertTableDialog } from './InsertTableDialog.tsx';
 import { BlockAttributeManagerDialog } from './BlockAttributeManagerDialog.tsx';
 import { EnhancedAttributeEditorDialog } from './EnhancedAttributeEditorDialog.tsx';
+import { AttributeDefinitionDialog } from './AttributeDefinitionDialog.tsx';
 import { DraftingSettingsDialog } from './DraftingSettingsDialog.tsx';
 import { ImageAdjustDialog } from './ImageAdjustDialog.tsx';
 import { LayerWalkDialog } from './LayerWalkDialog.tsx';
@@ -136,6 +138,9 @@ export function ChromeSurfaces() {
       ) : null}
       {state.enhancedAttributeEditor ? (
         <EnhancedAttributeEditorDialog onClose={closeEnhancedAttributeEditor} />
+      ) : null}
+      {state.attributeDefinition ? (
+        <AttributeDefinitionDialog onClose={closeAttributeDefinition} />
       ) : null}
       {state.draftingSettings ? <DraftingSettingsDialog onClose={closeDraftingSettings} /> : null}
       {state.imageAdjust ? <ImageAdjustDialog onClose={closeImageAdjust} /> : null}

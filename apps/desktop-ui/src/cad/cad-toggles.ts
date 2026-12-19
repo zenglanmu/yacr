@@ -1,4 +1,9 @@
 import type { CadStatus } from './cad-status.ts';
+import {
+  AUTOSNAP_POLAR_TRACKING,
+  polarTrackingCommand,
+  statusPolarTrackingOn,
+} from './polar-tracking.ts';
 
 /** A status-flag chip: whether it is on, and whether its command is admitted. */
 export interface StatusToggleView {
@@ -154,6 +159,37 @@ export function orthoToggle(
 /** Dispatch the toggle as the one command the router accepts. */
 export function dispatchOrtho(runCommand: (command: string) => void): void {
   runCommand(ORTHO_COMMAND);
+}
+
+/**
+ * Status-bar view for polar tracking (`POLAR`, F10).
+ *
+ * The host's `cad_status.polar.autosnap` bitcode is the single source of truth:
+ * bit `8` is the live session switch, not a local mirror and not a persisted
+ * preference. While it is on, the host constrains the next point entry (and the
+ * matching rubber band) to an acquired tracked angle through the tool's previous
+ * point, and `ORTHO` is off by the documented exclusion. A payload without the
+ * block (older host) yields `null`, so the caller renders no chip at all instead
+ * of guessing `false`. `admitted` is the shell's normal command admission.
+ */
+export function polarToggle(
+  status: Partial<CadStatus> | null | undefined,
+  admitted: boolean,
+): StatusToggleView | null {
+  const autosnap = status?.polar?.autosnap;
+  if (typeof autosnap !== 'number' || !Number.isInteger(autosnap)) return null;
+  return {
+    on: (autosnap & AUTOSNAP_POLAR_TRACKING) !== 0,
+    disabled: admitted !== true,
+  };
+}
+
+/** Dispatch the F10 flip as the one `SETVAR AUTOSNAP <mask>` write. */
+export function dispatchPolarTracking(
+  status: Partial<CadStatus> | null | undefined,
+  runCommand: (command: string) => void,
+): void {
+  runCommand(polarTrackingCommand(status, !statusPolarTrackingOn(status)));
 }
 
 /**

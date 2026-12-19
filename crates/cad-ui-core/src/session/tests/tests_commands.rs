@@ -49,6 +49,7 @@ mod payload_reachability;
 mod pedit;
 mod point_style;
 mod pointcloud_arguments;
+mod polar_arguments;
 mod refedit_arguments;
 mod scale_list_arguments;
 mod select_filter;

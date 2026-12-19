@@ -242,3 +242,39 @@ fn a_hatch_parameter_set_is_refused_in_viewer_mode() {
         ToolValue::Number(1.0)
     );
 }
+
+/// HATCH *Pick points* (`DrawToolKind::HatchPick`) is the HATCH command's
+/// internal-point capture, so the frozen `cad_status.tool` projection must carry
+/// the same ten fill parameters the selection form and HATCHPOINT carry — the
+/// projection reads the capture kind, never the command selector.
+#[test]
+fn hatch_pick_capture_projects_the_shared_hatch_parameter_channel() {
+    use cad_app::{DrawTool, DrawToolKind, SessionState, ToolSnapshot};
+    let state = SessionState::new(cad_domain::DocumentId(1), cad_app::AppMode::Work);
+    let mut tool = DrawTool::new(DrawToolKind::HatchPick, 0);
+    tool.push_point(cad_domain::Point3 {
+        x: 1.0,
+        y: 2.0,
+        z: 0.0,
+    })
+    .expect("one internal point");
+    let preview = tool.preview();
+    assert_eq!(preview.kind.key(), "hatchpick");
+    assert_eq!(preview.kind.command(), cad_app::CommandId::Hatch);
+    assert!(!preview.kind.requires_selection());
+
+    let projected = cad_tool(&ToolSnapshot::Drawing(preview), &state).expect("an active capture");
+    assert_eq!(projected.key, "draw.hatchpick");
+    assert_eq!(projected.points, 1);
+    assert!(projected.ready, "one point is the P0 complement");
+    assert_eq!(projected.params.hatch_pattern_type, Some(0.0));
+    assert_eq!(projected.params.hatch_pattern, Some(1.0));
+    assert_eq!(projected.params.hatch_spacing, Some(1.0));
+    assert_eq!(projected.params.hatch_angle, Some(0.0));
+    assert_eq!(projected.params.hatch_double, Some(false));
+    assert_eq!(projected.params.hatch_style, Some(0.0));
+    assert_eq!(projected.params.hatch_gradient_kind, Some(0.0));
+    assert_eq!(projected.params.hatch_gradient_angle, Some(0.0));
+    assert_eq!(projected.params.hatch_gradient_color_a, Some(1.0));
+    assert_eq!(projected.params.hatch_gradient_color_b, Some(5.0));
+}

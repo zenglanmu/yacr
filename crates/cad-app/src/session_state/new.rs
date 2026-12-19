@@ -63,6 +63,15 @@ impl SessionState {
             snap_grid_enabled: false,
             snap_spacing: crate::snap::DEFAULT_SNAP_SPACING,
             ortho_enabled: false,
+            // `AUTOSNAP`/`POLARMODE` are bitcodes stored verbatim (registry
+            // variables, never persisted in the document); `POLARANG`/
+            // `POLARDIST`/`SNAPTYPE` hold their documented initial values.
+            autosnap: crate::polar::DEFAULT_AUTOSNAP,
+            polar_increment: crate::polar::DEFAULT_POLAR_INCREMENT_DEGREES,
+            polar_additional: Vec::new(),
+            polar_mode: crate::polar::DEFAULT_POLARMODE,
+            polar_distance: crate::polar::DEFAULT_POLAR_DISTANCE,
+            snap_type: crate::polar::SNAP_TYPE_GRID,
             hover_preview: true,
             hover_dwell_ms: 20,
             last_measurement: None,
@@ -109,14 +118,22 @@ impl SessionState {
     /// 1. **object snap** — already applied by the host before the point reaches
     ///    the session ([`crate::host::HostController::capture_tool_point`]);
     /// 2. **grid snap** — [`crate::snap::snap_point`], X and Y quantised to the
-    ///    session spacing, Z untouched;
-    /// 3. **ORTHO** — [`crate::ortho::ortho_constrain_point`], so the
-    ///    orthographic constraint still decides the final axis.
+    ///    session spacing, Z untouched. While PolarSnap is active
+    ///    (`SNAPTYPE = 1` plus the grid-snap switch) this step is skipped: PolarSnap
+    ///    **replaces** grid snap and quantises the distance along the tracking ray
+    ///    instead;
+    /// 3. **the directional constraint** — exactly one of
+    ///    [`crate::polar::polar_constrain`] (polar tracking, `AUTOSNAP` bit `8`)
+    ///    and [`crate::ortho::ortho_constrain_point`] (`ORTHO`). The two are
+    ///    mutually exclusive by their setters, so this helper never has to choose
+    ///    between them; a session that somehow held both would still track polar,
+    ///    because that is the constraint checked first.
     ///
     /// Capture and preview both call this one helper, so a rubber band can never
     /// disagree with the committed point (and grid snap can never silently
-    /// diverge from ortho). The raw point is returned unchanged while both
-    /// switches are off or when the tool has no previous captured point.
+    /// diverge from either directional constraint). The raw (grid-snapped) point is
+    /// returned unchanged while every switch is off or when the tool has no
+    /// previous captured point.
     ///
     /// The **grip drag** is the third caller (`cad-host`'s `input/grip_drag.rs`):
     /// a dragged handle is another point entry, so it must obey the same two
@@ -128,6 +145,21 @@ impl SessionState {
     /// [`SessionState::set_snap_spacing`] refuses such a value on write, so an
     /// unusable spacing means the switch has no effect (never a fabricated one).
     pub fn constrained_point(&self, previous: Option<Point3>, raw: Point3) -> Point3 {
+        if self.polar_tracking_enabled() {
+            if let Some(previous) = previous {
+                // Polar tracking owns the point entry: grid snap (unless PolarSnap
+                // replaced it) then the polar ray. Nothing is acquired when the
+                // cursor is not near a tracked angle, so the input point is kept.
+                let input = self.polar_input_point(raw);
+                return crate::polar::polar_constrain(
+                    previous,
+                    input,
+                    self.polar_settings(),
+                    self.polar_additional_effective(),
+                )
+                .point;
+            }
+        }
         let snapped = crate::snap::snap_point(self.snap_grid_enabled, self.snap_spacing, raw);
         crate::ortho::ortho_constrain_point(self.ortho_enabled, previous, snapped)
     }

@@ -113,6 +113,9 @@ impl DrawToolKind {
             // CJK literals on the Rust side and the shell substitutes the catalog
             // label for chrome anyway.
             Self::HatchPoint => "HATCHPOINT",
+            // HATCHPICK is the HATCH command's pick-points capture: a locale-neutral
+            // ASCII fallback label, like HATCH/HATCHPOINT.
+            Self::HatchPick => "HATCHPICK",
             // BREAK shares the same locale-neutral fallback rule (no new CJK on
             // the Rust side; the catalog carries the chrome copy).
             Self::Break => "BREAK",
@@ -232,6 +235,9 @@ impl DrawToolKind {
             // discovered from.
             | Self::HatchPoint
             | Self::Boundary
+            // HATCHPICK captures the one internal point the HATCH pick-points form
+            // discovers its boundary from (P0: single point, Enter applies).
+            | Self::HatchPick
             // CHAMFEREDGE/PRESSPULL capture the one pixel pick hit point (the
             // kernel's edge/face selector seed).
             | Self::ChamferEdge

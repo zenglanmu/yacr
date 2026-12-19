@@ -40,8 +40,7 @@ pub enum DrawToolKind {
     /// SketchUp's **Walk**: one picked ground point; the perspective eye walks
     /// there horizontally (its z is preserved). View-only.
     Walk,
-    /// SketchUp's **Look Around**: one picked point to look at from the fixed
-    /// eye. View-only.
+    /// SketchUp's **Look Around**: one picked point to look at from the fixed eye. View-only.
     LookAround,
     /// FREEHAND: one open polyline traced by a drag (SketchUp's Freehand).
     ///
@@ -199,8 +198,7 @@ pub enum DrawToolKind {
     Mirror,
     /// OFFSET: requires a single-entity selection, then one side/distance point.
     Offset,
-    /// `COPYBASE`: requires a selection, then one **base point** (AutoCAD's
-    /// "Specify base point").
+    /// `COPYBASE`: requires a selection, then one **base point** (AutoCAD's "Specify base point").
     ///
     /// The capture is read-only: the command clones the selection snapshot taken at
     /// tool start into the in-process clipboard and records the captured base, so a
@@ -246,8 +244,7 @@ pub enum DrawToolKind {
     /// entry must be model space and a nested `INSERT` must still resolve. The
     /// captured point is the insertion point; the new block is named `PasteBlockN`
     /// and the reference carries `T(insertion) · T(−clipboard base)`. The
-    /// clipboard is **not** cleared. Work-only through
-    /// [`crate::CommandId::PasteBlock`].
+    /// clipboard is **not** cleared. Work-only through [`crate::CommandId::PasteBlock`].
     PasteBlock,
     /// CHAMFER: two straight-line entity picks (ADR 0016 decision C).
     ///
@@ -283,8 +280,7 @@ pub enum DrawToolKind {
     /// `ArrayColumns`, `ArrayRowSpacing`, `ArrayColumnSpacing`) plus the selection
     /// snapshot taken at tool start. It is therefore ready as soon as the
     /// selection is non-empty — its arity is the zero-point complement
-    /// ([`PointArity::Exact`]`(0)`), and the state machine never reads a point for
-    /// it.
+    /// ([`PointArity::Exact`]`(0)`), and the state machine never reads a point for it.
     ///
     /// Our declared geometry rule (AutoCAD's exact base-point rule is unverified):
     /// the base point is the selection's **bounding-box lower-left**, cell
@@ -714,6 +710,10 @@ pub enum DrawToolKind {
     /// The fill parameters (pattern type/index, spacing, angle, double, style and
     /// the gradient channel) are the **same** session typed channel HATCH reads.
     HatchPoint,
+    /// HATCH **Pick points** mode: capture the internal point(s), then Enter
+    /// applies one fill through the HATCHPOINT discovery pipeline. Contract:
+    /// [`crate::command_id::hatch`].
+    HatchPick,
     /// BOUNDARY: pick **one internal point** and create one closed polyline per
     /// discovered boundary loop (project-specific selector, like
     /// [`Self::HatchPoint`]).

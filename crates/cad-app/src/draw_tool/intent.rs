@@ -518,6 +518,16 @@ pub enum DrawIntent {
     /// intent (HATCHPOINT does not use it), and the boundary entities are
     /// retained (no associativity).
     HatchPoint { seed: Point3 },
+    /// HATCH **Pick points**: fill the boundaries discovered from the captured
+    /// internal points (`seeds`, in pick order).
+    ///
+    /// P0 captures exactly one point; the command layer already accepts N and
+    /// merges their loop sets into one hatch. The discovery, the island set, the
+    /// single `+Z` plane rule and every refusal live in the command layer
+    /// (`create_hatch_from_points`), and the fill parameters are the same session
+    /// typed channel [`DrawIntent::Hatch`] reads. This is the **same**
+    /// `CommandId::Hatch` the selection form commits, with a different payload.
+    HatchPoints { seeds: Vec<Point3> },
     /// BOUNDARY: create one closed polyline per boundary loop discovered from the
     /// internal point `seed`.
     ///

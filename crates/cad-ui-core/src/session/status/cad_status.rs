@@ -55,6 +55,65 @@ pub struct CadFindOptions {
     pub include_blocks: bool,
 }
 
+/// The polar-tracking session tokens (`cad_status.polar`).
+///
+/// A flat block of the six registry-style variables this build really models, all
+/// projected from live session state (never from a persisted preference):
+/// `AUTOSNAP` (bit `8` polar tracking, bit `16` object snap tracking), `POLARANG`
+/// (the increment), `POLARADDANG` (the additional angles), `POLARMODE` (relative
+/// measurement `1`, polar object-snap tracking `2`, additional angles `4`,
+/// SHIFT-to-acquire `8`), `POLARDIST` (PolarSnap distance, `0` = `SNAPUNIT`) and
+/// `SNAPTYPE` (`0` grid snap, `1` PolarSnap).
+///
+/// Each write goes through `SETVAR` and the next snapshot echoes the stored value;
+/// the chrome never mirrors a local copy. A host that predates the block omits it,
+/// and the readers then apply these documented defaults rather than guessing.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CadPolarSettings {
+    /// The `AUTOSNAP` bitcode (`63` initially).
+    pub autosnap: u16,
+    /// The `POLARANG` increment in degrees (`90` initially).
+    pub increment_degrees: f64,
+    /// The stored `POLARADDANG` angles in degrees, in typed order.
+    pub additional_angles: Vec<f64>,
+    /// The `POLARMODE` bitcode (`0` initially).
+    pub mode: u16,
+    /// The `POLARDIST` distance (`0` = use the `SNAPUNIT` spacing).
+    pub distance: f64,
+    /// The `SNAPTYPE` snap style: `0` grid snap, `1` PolarSnap.
+    pub snap_type: u8,
+}
+
+impl CadPolarSettings {
+    /// The documented session defaults, for a status assembled without a session.
+    pub fn defaults() -> Self {
+        Self {
+            autosnap: cad_app::polar::DEFAULT_AUTOSNAP,
+            increment_degrees: cad_app::polar::DEFAULT_POLAR_INCREMENT_DEGREES,
+            additional_angles: Vec::new(),
+            mode: cad_app::polar::DEFAULT_POLARMODE,
+            distance: cad_app::polar::DEFAULT_POLAR_DISTANCE,
+            snap_type: cad_app::polar::SNAP_TYPE_GRID,
+        }
+    }
+}
+
+/// The live polar tracking vector (`cad_status.polarTracking`), or absent.
+///
+/// Present only while the pending point entry's cursor is inside a tracked angle's
+/// acquisition band: the chrome paints the same angle and distance the next click
+/// would use. `angleDegrees` is normalised to `[0, 360)` and `distance` is the
+/// projected (PolarSnap-quantised, when active) length along that ray.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CadPolarTracking {
+    /// The acquired tracking angle in degrees, `[0, 360)`.
+    pub angle_degrees: f64,
+    /// The projected distance along the tracking ray, in drawing units.
+    pub distance: f64,
+}
+
 /// One row value set of the selected table's style snapshot.
 ///
 /// Additive optional block (`cad_status.tableStyle`): copied verbatim from the
@@ -552,6 +611,23 @@ pub struct CadStatus {
     /// changes the drawing database, history or a persisted preference, and it is
     /// **not** grid snap (`SNAP`/F9 is the separate [`Self::snap_grid_enabled`]).
     pub ortho_enabled: bool,
+    /// The polar-tracking session tokens (`AUTOSNAP`, `POLARANG`, `POLARADDANG`,
+    /// `POLARMODE`, `POLARDIST`, `SNAPTYPE`), always present.
+    ///
+    /// Session state only: every field is a registry-style variable that is never
+    /// written into the document. `AUTOSNAP` bit `8` is the polar switch (F10) and
+    /// is mutually exclusive with [`Self::ortho_enabled`]; bit `16` (object snap
+    /// tracking) is stored but not implemented by this build. The Drafting Settings
+    /// Polar page and the status-bar switch read this block and write through
+    /// `SETVAR`.
+    pub polar: CadPolarSettings,
+    /// The live polar tracking vector, or absent while nothing is acquired.
+    ///
+    /// Additive optional projection: the near-cursor overlay paints it, and an
+    /// absent value means "no tracking vector" — never a fabricated angle. An older
+    /// host omits it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub polar_tracking: Option<CadPolarTracking>,
     /// AutoCAD `DYNMODE` (`interaction.dynMode`, default `3`): which halves of
     /// the near-cursor dynamic input the shell paints. `0` off, `1` pointer
     /// coordinates, `2` dynamic prompt, `3` both.

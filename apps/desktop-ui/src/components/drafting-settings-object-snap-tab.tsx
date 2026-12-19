@@ -1,9 +1,11 @@
 // AutoCAD 2024 Drafting Settings > Object Snap page.
 //
 // Object Snap On (F3) stays a real OSNAP toggle and the 14 official rows keep
-// their 2024 order (6 modelled bits written through SETVAR OSMODE, 8 disabled
-// placeholders whose bits are preserved). Object Snap Tracking On (F11) is a
-// disabled placeholder: AUTOSNAP is not modelled by this host.
+// their official order (6 modelled bits written through SETVAR OSMODE, 8 disabled
+// placeholders whose bits are preserved). Object Snap Tracking On (F11) stays a
+// disabled placeholder: AUTOSNAP bit 16 is stored by this host but nothing
+// acquires a tracking point, so a live switch would claim a behaviour the app does
+// not have (polar tracking, bit 8, is real and lives on the Polar page/F10).
 import { useI18n } from '../context.ts';
 import { Button } from './primitives.tsx';
 import {

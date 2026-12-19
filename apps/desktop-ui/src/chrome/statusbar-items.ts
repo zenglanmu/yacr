@@ -16,6 +16,7 @@ export type StatusBarItemId =
   | 'viewMode'
   | 'grid'
   | 'ortho'
+  | 'polar'
   | 'snap'
   | 'osnap'
   | 'hoverPreview'
@@ -29,7 +30,7 @@ export type StatusBarItemId =
 /** Fixed display order of the toggleable status-bar items. */
 export const STATUS_BAR_ITEM_IDS: readonly StatusBarItemId[] = Object.freeze([
   'coordinates', 'viewMode',
-  'grid', 'ortho', 'snap', 'osnap', 'hoverPreview',
+  'grid', 'ortho', 'polar', 'snap', 'osnap', 'hoverPreview',
   'commandLine', 'dynamicPrompt', 'cleanScreen', 'properties', 'fileInfo', 'diagnostics',
 ]);
 
@@ -40,6 +41,7 @@ export const DEFAULT_STATUS_BAR_ITEMS: StatusBarItemVisibility = Object.freeze({
   viewMode: true,
   grid: true,
   ortho: true,
+  polar: true,
   snap: true,
   osnap: true,
   hoverPreview: true,
@@ -64,6 +66,7 @@ export const STATUS_BAR_MENU_IDS: Readonly<Record<StatusBarItemId, string>> & { 
   viewMode: 'statusbar.view_mode',
   grid: 'statusbar.grid',
   ortho: 'statusbar.ortho',
+  polar: 'statusbar.polar',
   snap: 'statusbar.snap',
   osnap: 'statusbar.osnap',
   hoverPreview: 'statusbar.hover_preview',
@@ -82,6 +85,7 @@ export const STATUS_BAR_ITEM_KEYS: Readonly<Record<StatusBarItemId, string>> = O
   viewMode: 'status.view.aria',
   grid: 'status.toggle.grid',
   ortho: 'status.toggle.ortho',
+  polar: 'status.toggle.polar',
   snap: 'status.toggle.snap',
   osnap: 'status.toggle.osnap',
   hoverPreview: 'status.toggle.hover_preview',
@@ -176,7 +180,7 @@ export function statusBarCustomizeMenu(
       },
       {
         id: 'statusbar.drafting',
-        items: ['grid', 'ortho', 'snap', 'osnap', 'hoverPreview'].map(id => toggleItem(id as StatusBarItemId)),
+        items: ['grid', 'ortho', 'polar', 'snap', 'osnap', 'hoverPreview'].map(id => toggleItem(id as StatusBarItemId)),
       },
       {
         id: 'statusbar.utilities',

@@ -41,7 +41,7 @@ export interface SystemVariableMetadata {
 }
 
 /**
- * Reference metadata for the closed 25-variable modelled set, in the host's
+ * Reference metadata for the closed 31-variable modelled set, in the host's
  * `MODELLED_SYSTEM_VARIABLES` report order (`crates/cad-app/src/app_extended_sysvar.rs`).
  * Uncertain manual values are never invented: the two null-capable fields stay
  * null and the UI shows an em dash.
@@ -227,6 +227,50 @@ export const SYSTEM_VARIABLE_METADATA: readonly SystemVariableMetadata[] = [
     savedIn: 'session',
     referenceSavedIn: 'registry',
     descriptionKey: 'system_variables.desc.qplocation',
+  },
+  // The polar-tracking tokens: registry-scoped session state, never saved with
+  // the drawing.
+  {
+    name: 'AUTOSNAP',
+    initial: '63',
+    savedIn: 'session',
+    referenceSavedIn: 'registry',
+    descriptionKey: 'system_variables.desc.autosnap',
+  },
+  {
+    name: 'POLARANG',
+    initial: '90',
+    savedIn: 'session',
+    referenceSavedIn: 'registry',
+    descriptionKey: 'system_variables.desc.polarang',
+  },
+  {
+    name: 'POLARADDANG',
+    initial: '"" (no additional angles)',
+    savedIn: 'session',
+    referenceSavedIn: 'registry',
+    descriptionKey: 'system_variables.desc.polaraddang',
+  },
+  {
+    name: 'POLARMODE',
+    initial: '0',
+    savedIn: 'session',
+    referenceSavedIn: 'registry',
+    descriptionKey: 'system_variables.desc.polarmode',
+  },
+  {
+    name: 'POLARDIST',
+    initial: '0.0000 (use the snap spacing)',
+    savedIn: 'session',
+    referenceSavedIn: 'registry',
+    descriptionKey: 'system_variables.desc.polardist',
+  },
+  {
+    name: 'SNAPTYPE',
+    initial: '0',
+    savedIn: 'session',
+    referenceSavedIn: 'registry',
+    descriptionKey: 'system_variables.desc.snaptype',
   },
 ];
 

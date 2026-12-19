@@ -393,6 +393,14 @@ impl HostController {
                 crate::CommandId::HatchPoint,
                 crate::CommandPayload::HatchPoint { seed },
             ),
+            // HATCH *Pick points*: the captured internal points travel on the
+            // payload; the command discovers the boundary/island loops with the
+            // HATCHPOINT pipeline and reads the same fill parameter channel, so no
+            // selection is sent and the command id stays `Hatch`.
+            DrawIntent::HatchPoints { seeds } => (
+                crate::CommandId::Hatch,
+                crate::CommandPayload::HatchPoints { seeds },
+            ),
             // BOUNDARY: the one captured internal point travels on the payload;
             // the shared boundary discovery, the island set and the loop-to-world
             // conversion are the command layer's, so no selection is sent.

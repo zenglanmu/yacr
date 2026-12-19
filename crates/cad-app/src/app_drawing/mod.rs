@@ -107,6 +107,7 @@ mod hatch_edit_pattern_file;
 mod hatch_edit_pattern_name;
 mod hatch_internal_point;
 mod hatch_parameters;
+mod hatch_points;
 pub(crate) mod xplode;
 // The AutoCAD `.pat` pattern library (HATCH predefined/custom definitions).
 mod hatch_pattern;

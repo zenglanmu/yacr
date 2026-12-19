@@ -5,10 +5,47 @@
 //!
 //! ## Input
 //!
-//! HATCH fills the **pre-selected** boundary entities (ADR 0018 decision D,
-//! P6b). Payload is `Hatch { refs }` — the selection snapshot taken when the tool
-//! started; the tool itself captures **no points** (its arity is the zero-point
-//! exact complement, like ARRAYRECT) and takes no in-command picks.
+//! HATCH fills a boundary set with the session fill parameters. Three payloads
+//! reach this one command id:
+//!
+//! * `Hatch { refs }` — the **pre-selected** boundary entities (ADR 0018 decision
+//!   D, P6b). The `Hatch` tool captures no points (its arity is the zero-point
+//!   exact complement, like ARRAYRECT) and takes no in-command picks;
+//! * `HatchPattern { refs, request }` — the same pre-selection plus the typed
+//!   pattern name/file selection;
+//! * `HatchPoints { seeds }` — the **Pick points** form: the internal point(s)
+//!   the running HATCH command captured, resolved by the shared HATCHPOINT
+//!   discovery pipeline (see below).
+
+//! ## Pick points (`HatchPoints`, P0)
+//!
+//! `DrawToolKind::HatchPick` is HATCH's internal-point capture: it captures
+//! free points (no entity picks, no selection) and commits through
+//! `CommandId::Hatch` with `HatchPoints { seeds }`. The capture arity is
+//! `Exact(1)` in P0 — one point, then **Enter** applies (Esc cancels through the
+//! generic capture cancel) — while the command layer already accepts N seeds and
+//! merges their loop sets into **one** hatch. Every seed runs the HATCHPOINT
+//! pipeline (`discover_candidates` → `choose_boundary` → outer loop plus all
+//! nested islands) in the first seed's `+Z` plane; a loop contributed twice is
+//! collapsed, so picking the same region again is not a duplicate-ring refusal.
+//! The discovered boundary entities are retained (no associativity) and the
+//! hatch is one entity in one transaction / one undo step.
+//!
+//! Pick-points refusals (stable, nothing written): `hatch.points` (empty seed
+//! list), `hatch.points_not_model` (non-model active space),
+//! `hatch.points_mixed_plane` (a seed on another elevation), plus the shared
+//! `hatch.boundary_invalid` / `hatch.boundary_on_edge` /
+//! `hatch.boundary_not_found` (the official "a closed boundary could not be
+//! determined" case) / `hatch.boundary_ambiguous` /
+//! `hatch.boundary_face_degenerate` and every `HatchGeometry::new` rejection.
+//! The summary diagnostic is `hatch.points_boundary`.
+//!
+//! Deliberate P0 limits: one captured point (the payload is multi-seed, the
+//! capture widens to `AtLeast(1)` in P1), the creation-time boundary set is the
+//! HATCHPOINT v1 candidate set, no per-seed undo/remove, **no gap tolerance
+//! (`HPGAPTOL`), no associativity (`HPASSOC`) and no live preview**
+//! (the React host cannot paint an overlay above the native CAD partition).
+//! The selection is not read on this form.
 //!
 //! ## Boundary subset
 //!
@@ -86,13 +123,16 @@
 //!
 //! ## NOT IMPLEMENTED
 //!
-//! Associativity, boundary-from-an-internal-point (that is
-//! [`crate::CommandId::HatchPoint`]), self-intersecting boundary loops (refused,
-//! never trimmed or repaired), a pattern picker dialog, gradient creation from
-//! `HATCH` (that is [`crate::CommandId::Gradient`]), a live preview and a
-//! per-span dash phase reset. Work-only. Associativity is the one remaining
-//! **model** gap: a hatch stores its derived loops only, with no
-//! boundary-handle/reactor record to rebuild from.
+//! Gap tolerance (`HPGAPTOL`), associativity (`HPASSOC`), a creation-time
+//! boundary set, per-seed undo/remove, the `-HATCH` Draw Boundary polyline form,
+//! self-intersecting boundary loops (refused, never trimmed or repaired), a
+//! pattern picker dialog, gradient creation from `HATCH` (that is
+//! [`crate::CommandId::Gradient`]), a live preview and a per-span dash phase
+//! reset. Work-only. The standalone internal-point selector remains
+//! [`crate::CommandId::HatchPoint`]; the HATCH command's own pick-points form is
+//! `HatchPoints` above. Associativity is the one remaining **model** gap: a
+//! hatch stores its derived loops only, with no boundary-handle/reactor record
+//! to rebuild from.
 
 use crate::PatternFileText;
 

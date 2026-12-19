@@ -32,6 +32,9 @@
 //!                         absent = documented default; absent block = all defaults)
 //! named_ucs               absent | [{name, origin, x_axis, y_axis, z_axis}]
 //! multiline_styles        absent | {current, styles: [{name, spacing}]}
+//! layer_states            absent | [{name, active_layer,
+//!                                  layers: [{layer, attributes}],
+//!                                  overrides?: [{layer, visible}]}]
 //! document_times          absent | {created_at, updated_at} (Unix seconds)
 //! ```
 //!
@@ -83,6 +86,18 @@
 //! because the writer re-serializes the whole header and would otherwise drop a
 //! field it does not model (ADR-0037 D11).
 //!
+//! `layer_states` is the named `LAYERSTATE` store (`cad_app::LayerStates`),
+//! written from the session by `SnapshotInput::build` and restored by
+//! `install_snapshot`. It is opt-in like the blocks above — an empty store
+//! writes no key and an old archive decodes to an empty store — and each row is
+//! `{name, active_layer, layers: [{layer, attributes}], overrides?}`:
+//! persistent layer ids, the **same** `attributes` object `tables/layers.json`
+//! stores, and the session's active layer and temporary override set at save
+//! time. `overrides` is absent when the state captured no override. A duplicate
+//! or empty name, an out-of-cap block, an active layer the state does not
+//! capture, an override naming an uncaptured layer and an unknown key inside a
+//! row are all refused rather than repaired.
+//!
 //! `active_annotation_scale.scale` repeats the Scale table row the name resolves
 //! to (id, name, paper units, drawing units) so the header entry is readable on
 //! its own; it must agree with `tables/scales.json`, and a row that does not is a
@@ -94,7 +109,7 @@ use cad_domain::ymodel::json::{
     decode_f64, decode_f64x2, decode_point3, encode_f64, encode_f64x2, encode_point3,
 };
 use cad_domain::ymodel::PersistentIdOf;
-use cad_domain::{LayoutId, Point3, ScaleId, WorkPlane};
+use cad_domain::{LayerId, LayoutId, Point3, ScaleId, WorkPlane};
 use serde_json::{Map, Value};
 
 use super::SnapshotError;
@@ -104,7 +119,8 @@ use crate::tables::{ActiveAnnotationScale, Scale};
 mod encode_with_times;
 pub(crate) mod new;
 pub(crate) use encode_with_times::{
-    apply_to, encode_active, encode_file_settings, encode_metadata, encode_multiline_styles,
-    encode_named_ucs, encode_scale, encode_units_display, encode_with_times, Reader, ROOT,
+    apply_to, encode_active, encode_file_settings, encode_layer_states, encode_metadata,
+    encode_multiline_styles, encode_named_ucs, encode_scale, encode_units_display,
+    encode_with_times, Reader, ROOT,
 };
 pub(crate) use new::decode_scale;

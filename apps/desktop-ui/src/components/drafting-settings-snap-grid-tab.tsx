@@ -1,10 +1,11 @@
-// AutoCAD 2024 Drafting Settings > Snap and Grid page.
+// Drafting Settings > Snap and Grid page.
 //
-// The live host controls stay real: Snap On (F9), Grid On (F7) and the SNAPUNIT
-// spacing form. Every other official field on the 2024 page (Snap X/Y spacing,
-// Equal X and Y spacing, Polar spacing, Snap type, Grid style, Grid X/Y spacing,
-// Major line every, Grid behavior) is a disabled placeholder rendered from
-// `SNAP_GRID_PLACEHOLDERS`.
+// The live host controls stay real: Snap On (F9), Grid On (F7), the SNAPUNIT
+// spacing form, the snap style (`SNAPTYPE`: grid snap / PolarSnap) and the polar
+// distance (`POLARDIST`, `0` = use the SNAPUNIT spacing). The remaining official
+// fields (Snap X/Y spacing, Equal X and Y spacing, snap style rectangle/isometric,
+// Grid style, Grid X/Y spacing, Major line every, Grid behavior) are disabled
+// placeholders rendered from `SNAP_GRID_PLACEHOLDERS`.
 import type { FormEvent } from 'react';
 import { useI18n } from '../context.ts';
 import { Button } from './primitives.tsx';
@@ -25,7 +26,18 @@ export interface SnapGridTabProps {
   readonly spacingApplyDisabled: boolean;
   readonly spacingErrorKey: string | null;
   readonly busy: boolean;
+  /** The reported snap style (`SNAPTYPE`): `0` grid snap, `1` PolarSnap. */
+  readonly snapType: number;
+  readonly snapTypeDisabled: boolean;
+  /** The reported polar distance (`POLARDIST`) as the field shows it. */
+  readonly polarDistanceText: string;
+  readonly polarDistanceDisabled: boolean;
+  readonly polarDistanceApplyDisabled: boolean;
+  readonly polarDistanceErrorKey: string | null;
   readonly onSpacingChange: (value: string) => void;
+  readonly onSelectSnapType: (snapType: number) => void;
+  readonly onPolarDistanceChange: (value: string) => void;
+  readonly onApplyPolarDistance: (event: FormEvent<HTMLFormElement>) => void;
   readonly onToggleSnap: (next: boolean) => void;
   readonly onToggleGrid: (next: boolean) => void;
   readonly onApplySpacing: (event: FormEvent<HTMLFormElement>) => void;
@@ -42,7 +54,16 @@ export function SnapGridTab({
   spacingApplyDisabled,
   spacingErrorKey,
   busy,
+  snapType,
+  snapTypeDisabled,
+  polarDistanceText,
+  polarDistanceDisabled,
+  polarDistanceApplyDisabled,
+  polarDistanceErrorKey,
   onSpacingChange,
+  onSelectSnapType,
+  onPolarDistanceChange,
+  onApplyPolarDistance,
   onToggleSnap,
   onToggleGrid,
   onApplySpacing,
@@ -113,6 +134,77 @@ export function SnapGridTab({
             {spacingErrorKey !== null ? (
               <p className="drafting-settings__error" role="alert">{t(spacingErrorKey)}</p>
             ) : null}
+          </form>
+          <section className="drafting-settings__group">
+            <h3 className="drafting-settings__section">
+              {t('drafting_settings.snap_grid.snap_type')}
+            </h3>
+            <label className="drafting-settings__radio-row">
+              <input
+                id="drafting-settings-snap-type-grid"
+                type="radio"
+                name="drafting-settings-snap-type"
+                checked={snapType === 0}
+                disabled={snapTypeDisabled}
+                onChange={() => { onSelectSnapType(0); }}
+              />
+              <span>{t('drafting_settings.snap_grid.grid_snap')}</span>
+            </label>
+            <label className="drafting-settings__radio-row">
+              <input
+                id="drafting-settings-snap-type-polar"
+                type="radio"
+                name="drafting-settings-snap-type"
+                checked={snapType === 1}
+                disabled={snapTypeDisabled}
+                onChange={() => { onSelectSnapType(1); }}
+              />
+              <span>{t('drafting_settings.snap_grid.polar_snap')}</span>
+            </label>
+            <p className="drafting-settings__note">
+              {t('drafting_settings.snap_grid.polar_snap_note')}
+            </p>
+          </section>
+          <form
+            className="drafting-settings__spacing"
+            onSubmit={event => { onApplyPolarDistance(event); }}
+          >
+            <label className="drafting-settings__field" htmlFor="drafting-settings-polar-distance">
+              <span>{t('drafting_settings.snap_grid.polar_distance')}</span>
+            </label>
+            <div className="drafting-settings__spacing-row">
+              <input
+                id="drafting-settings-polar-distance"
+                type="text"
+                inputMode="decimal"
+                value={polarDistanceText}
+                autoComplete="off"
+                spellCheck={false}
+                disabled={polarDistanceDisabled}
+                aria-invalid={polarDistanceErrorKey !== null ? true : undefined}
+                onChange={event => onPolarDistanceChange(event.target.value)}
+              />
+              <span className="drafting-settings__unit">
+                {t('drafting_settings.snap_spacing_unit')}
+              </span>
+              <Button
+                type="submit"
+                variant="solid"
+                size="xs"
+                icon="check"
+                iconSize={13}
+                disabled={polarDistanceApplyDisabled}
+                aria-busy={busy || undefined}
+              >
+                {t('drafting_settings.snap_spacing_apply')}
+              </Button>
+            </div>
+            {polarDistanceErrorKey !== null ? (
+              <p className="drafting-settings__error" role="alert">{t(polarDistanceErrorKey)}</p>
+            ) : null}
+            <p className="drafting-settings__note">
+              {t('drafting_settings.snap_grid.polar_distance_note')}
+            </p>
           </form>
         </>
       )}

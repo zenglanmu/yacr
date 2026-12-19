@@ -258,6 +258,30 @@
   min-width: 0;
   flex: 1 1 0;
 }
+/* Polar Tracking page: the angle settings and the tracking/measurement settings
+   sit side by side, like the Object Snap columns. */
+.drafting-settings__polar-columns {
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+  min-width: 0;
+}
+.drafting-settings__polar-column {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 0;
+}
+/* The POLARADDANG list: a fixed-height listbox so the page does not jump as
+   angles are added or deleted. */
+.drafting-settings__angle-list {
+  min-width: 120px;
+  font-family: var(--font-mono);
+}
+.drafting-settings__angle-list:disabled {
+  color: var(--text-muted);
+}
 .drafting-settings__osnap-mode {
   min-height: 22px;
   gap: 5px;

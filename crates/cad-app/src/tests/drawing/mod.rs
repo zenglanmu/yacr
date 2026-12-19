@@ -380,6 +380,7 @@ mod hatch_edit_pattern_file;
 mod hatch_gradient;
 mod hatch_internal_point;
 mod hatch_pattern_name;
+mod hatch_pick;
 mod hatch_predefined;
 mod hatch_set_origin;
 mod hatch_stitch;

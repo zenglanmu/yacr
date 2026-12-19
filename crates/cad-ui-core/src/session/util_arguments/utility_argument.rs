@@ -200,6 +200,28 @@ impl CadSession {
         }
     }
 
+    /// Run one session-only polar-token write through the host setter and accept
+    /// the new session state.
+    ///
+    /// The six polar tokens share this one funnel, so their refusal handling (the
+    /// stable `CadError` text in `self.error` plus the command record) cannot
+    /// drift between variables.
+    fn write_polar_token<F>(&self, write: F) -> Result<(), String>
+    where
+        F: FnOnce(&mut cad_app::host::HostController) -> Result<(), cad_domain::CadError>,
+    {
+        self.core.record_command(SETVAR_SELECTOR);
+        {
+            let mut controller = self.core.controller.borrow_mut();
+            if let Err(error) = write(&mut controller) {
+                let text = super::super::diagnostics::cad_error_text(&error);
+                *self.error.borrow_mut() = Some(text.clone());
+                return Err(text);
+            }
+        }
+        self.accept_session_mode()
+    }
+
     /// Write one modelled variable through the **existing** handler.
     fn setvar_write(&self, name: &str, value: &str) -> Result<(), String> {
         let invalid = |expected: &str| {
@@ -337,6 +359,77 @@ impl CadSession {
                     }
                 }
                 self.accept_session_mode()
+            }
+            // The polar-tracking tokens. All six are session-only (registry-style
+            // variables): the writes go through the host's setters, which also own
+            // the `ORTHO` exclusion (`AUTOSNAP` bit `8` on clears `ORTHO`, and
+            // enabling `ORTHO` clears the bit), so a `SETVAR` can never leave both
+            // constraints on.
+            "AUTOSNAP" => {
+                let Some(bits) = cad_app::SessionState::parse_autosnap(value) else {
+                    return self.refuse_argument(format!(
+                        "setvar.invalid_value: AUTOSNAP needs one integer in 0..=63 (bit 8 = polar                          tracking, bit 16 = object snap tracking), got '{value}'; nothing was written"
+                    ));
+                };
+                self.write_polar_token(|controller| controller.set_autosnap(bits))
+            }
+            // `POLARANG` is the polar angle increment (initial 90): one plain
+            // decimal strictly between 0 and 360. The eight documented preset
+            // values are what the dialog lists, not the accepted domain.
+            "POLARANG" => {
+                let Some(increment) = cad_app::SessionState::parse_polar_increment(value) else {
+                    return self.refuse_argument(format!(
+                        "setvar.invalid_value: POLARANG needs one decimal increment in (0, 360)                          degrees, got '{value}'; nothing was written"
+                    ));
+                };
+                self.write_polar_token(|controller| controller.set_polar_increment(increment))
+            }
+            // `POLARADDANG` stores up to ten additional angles separated by
+            // semicolons. A command line cannot carry a truly empty argument
+            // (a bare `SETVAR POLARADDANG` is the report form), so the empty list
+            // — its documented initial value — is spelled `SETVAR POLARADDANG ""`.
+            "POLARADDANG" if value.trim() == "\"\"" => {
+                self.write_polar_token(|controller| controller.set_polar_additional(Vec::new()))
+            }
+            "POLARADDANG" => {
+                let Some(angles) = cad_app::SessionState::parse_polar_additional(value) else {
+                    return self.refuse_argument(format!(
+                        "setvar.invalid_value: POLARADDANG needs up to ten `;`-separated angles in                          [0, 360) degrees (an empty value clears the list), got '{value}'; nothing                          was written"
+                    ));
+                };
+                self.write_polar_token(|controller| controller.set_polar_additional(angles))
+            }
+            // `POLARMODE` is the polar/object-snap-tracking bitcode (initial 0):
+            // bit 1 = measure from the last segment, bit 2 = object snap tracking
+            // uses the polar settings, bit 4 = use the additional angles, bit 8 =
+            // SHIFT acquires tracking points. Only bits 1 and 4 change behaviour in
+            // this build; the rest are stored verbatim.
+            "POLARMODE" => {
+                let Some(bits) = cad_app::SessionState::parse_polar_mode(value) else {
+                    return self.refuse_argument(format!(
+                        "setvar.invalid_value: POLARMODE needs one integer in 0..=15, got                          '{value}'; nothing was written"
+                    ));
+                };
+                self.write_polar_token(|controller| controller.set_polar_mode(bits))
+            }
+            // `POLARDIST` is the PolarSnap distance; `0` means "use the SNAPUNIT
+            // spacing", so zero is a valid value here unlike `SNAPUNIT`.
+            "POLARDIST" => {
+                let Some(distance) = cad_app::SessionState::parse_polar_distance(value) else {
+                    return self.refuse_argument(format!(
+                        "setvar.invalid_value: POLARDIST needs one finite distance >= 0 (0 uses the                          SNAPUNIT spacing), got '{value}'; nothing was written"
+                    ));
+                };
+                self.write_polar_token(|controller| controller.set_polar_distance(distance))
+            }
+            // `SNAPTYPE` selects the snap style: 0 grid snap (initial), 1 PolarSnap.
+            "SNAPTYPE" => {
+                let Some(snap_type) = cad_app::SessionState::parse_snap_type(value) else {
+                    return self.refuse_argument(format!(
+                        "setvar.invalid_value: SNAPTYPE needs 0 (grid snap) or 1 (PolarSnap), got                          '{value}'; nothing was written"
+                    ));
+                };
+                self.write_polar_token(|controller| controller.set_snap_type(snap_type))
             }
             "TEXTSIZE" => {
                 let Some(height) = super::super::parse_snap_unit_argument(value) else {

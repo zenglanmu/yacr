@@ -42,8 +42,7 @@ pub enum CommandPayload {
     /// Absolute or host-fitted camera placement (`cad_set_view`; view state).
     SetView(ViewPlacement),
     /// One `VIEWRANGE` field edit (`TOP`/`CUT`/`BOTTOM`/`DEPTH`/`CROP`/`OFF`) on
-    /// the active 2D viewport's plan range. View state only, never a document
-    /// write.
+    /// the active 2D viewport's plan range. View state only, never a document write.
     ViewRange(ViewRangeCommand),
     Backend(BackendChoice),
     /// Start (or restart) a measurement tool with an explicit algorithm.
@@ -208,8 +207,7 @@ pub enum CommandPayload {
     /// ([`crate::draw_tool::ToolParameter::ScaleTextFactor`]), read by the
     /// handler. Every ref must resolve to a directly addressable model-space
     /// `Text`/`MText`; a mixed or unsupported selection refuses the whole command
-    /// before any write, and every changed entity is staged in one transaction /
-    /// one undo step.
+    /// before any write, and every changed entity is staged in one transaction / one undo step.
     ScaleText {
         refs: Vec<SelectionRef>,
     },
@@ -475,6 +473,10 @@ pub enum CommandPayload {
     HatchPoint {
         seed: Point3,
     },
+    /// HATCH *Pick points*: the captured internal points (P0 one, the layer
+    /// accepts N), resolved by the HATCHPOINT pipeline into one hatch. Contract:
+    /// [`crate::command_id::hatch`].
+    HatchPoints { seeds: Vec<Point3> },
     /// BOUNDARY from one internal point plus the `-BOUNDARY` options; see
     /// [`crate::command_id::boundary`].
     BoundaryPoint(crate::command_id::boundary::BoundaryInput),
@@ -562,8 +564,7 @@ pub enum CommandPayload {
     },
     /// TEXT: one single-line text entity (ADR 0019 F.1, P7a).
     /// Full contract: `command_payload::text_payloads` (the `Text` section) — the
-    /// field rules, the session rotation channel and the single-line newline
-    /// refusal.
+    /// field rules, the session rotation channel and the single-line newline refusal.
     Text {
         position: Point3,
         text: String,
@@ -916,8 +917,7 @@ pub enum CommandPayload {
     /// single selected table (Work-only). Contract: [`crate::app_drawing::table_edit`].
     TableEdit(Box<TableEditCommand>),
     /// `TABLEDIT MERGE|UNMERGE`, `MATCHCELL` and `TABLESTYLE`: the
-    /// post-creation table edits (Work-only). Contract:
-    /// [`crate::app_drawing::table_ops`].
+    /// post-creation table edits (Work-only). Contract: [`crate::app_drawing::table_ops`].
     Table(Box<crate::app_drawing::table_payload::TablePayload>),
     /// `SHAPE <name-or-code> <x> <y> [size] [rotation_deg]`: one real
     /// `SemanticGeometry::Shape` glyph (Work-only). Contract:

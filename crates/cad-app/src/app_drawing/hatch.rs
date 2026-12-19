@@ -1,10 +1,16 @@
 //! HATCH creation from the **pre-selection** (ADR 0018 decision D, P6b).
 //!
-//! The boundary is the selection snapshot: `DrawToolKind::Hatch` captures no
-//! points (the zero-point exact complement, like ARRAYRECT) and takes no
-//! in-command entity picks, so the refs arrive in `CommandPayload::Hatch`. Each
-//! accepted closed entity becomes **one loop** in the hatch plane's OCS 2D frame,
-//! and the selected `LINE`/`ARC` edges are chained into one loop per closed chain:
+//! HATCH has two boundary sources. The **selection** form
+//! (`DrawToolKind::Hatch`) captures no points (the zero-point exact complement,
+//! like ARRAYRECT) and takes no in-command entity picks, so the refs arrive in
+//! `CommandPayload::Hatch`; each accepted closed entity becomes **one loop** in
+//! the hatch plane's OCS 2D frame, and the selected `LINE`/`ARC` edges are
+//! chained into one loop per closed chain. The **Pick points** form
+//! (`DrawToolKind::HatchPick`) is the other source: it commits the captured
+//! internal point(s) as `CommandPayload::HatchPoints { seeds }` through this
+//! **same** command, and [`super::hatch_points`] resolves them with the shared
+//! HATCHPOINT discovery pipeline (same candidate kinds, same `HatchGeometry::new`
+//! validation, no associativity).
 //!
 //! * `Circle` → an **exact** arc loop: four quadrant vertices with a
 //!   `tan(pi/8)` bulge on every segment, i.e. four quarter-circle arcs. The
@@ -192,8 +198,17 @@ impl Application {
                     Some(choice),
                 )
             }
+            // The HATCH **Pick points** capture: the internal points replace the
+            // selection as the boundary source. The discovery/island pipeline is
+            // HATCHPOINT's and the fill parameters are the same session channel,
+            // so this is one creation funnel, not a second implementation.
+            CommandPayload::HatchPoints { seeds } => {
+                self.create_hatch_from_points(session, command, seeds)
+            }
             _ => Err(CadError::InvalidInput(
-                "Hatch needs a Hatch { refs } or HatchPattern { refs, request } payload".into(),
+                "Hatch needs a Hatch { refs }, HatchPattern { refs, request } or HatchPoints \
+                 { seeds } payload"
+                    .into(),
             )),
         }
     }

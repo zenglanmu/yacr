@@ -82,6 +82,14 @@ pub(crate) fn encode_with_times(
             encode_multiline_styles(&db.multiline_styles),
         );
     }
+    // Named layer states are opt-in too: a document that never saved one writes
+    // no key, so old archives stay byte-identical and decode to an empty store.
+    if !db.layer_states.is_empty() {
+        map.insert(
+            "layer_states".to_string(),
+            encode_layer_states(&db.layer_states),
+        );
+    }
     // The save instants are written only once a real durable save has stamped
     // them. An old archive therefore has no key at all.
     if let Some(value) = times.to_json_value() {
@@ -212,6 +220,55 @@ pub(crate) fn encode_multiline_styles(styles: &crate::DocumentMultilineStyles) -
     map.insert("styles".to_string(), Value::Array(rows));
     Value::Object(map)
 }
+/// The named layer-state block: one row per saved state, in save order.
+///
+/// Layer references are persistent layer ids and `attributes` is the exact
+/// object `tables/layers.json` stores for a layer row, so a state's per-layer
+/// values are the values the drawing itself round-trips. `overrides` is written
+/// only when the state captured one.
+pub(crate) fn encode_layer_states(states: &crate::DocumentLayerStates) -> Value {
+    let rows: Vec<Value> = states
+        .states()
+        .iter()
+        .map(|state| {
+            let mut map = Map::new();
+            map.insert("name".to_string(), Value::from(state.name.as_str()));
+            map.insert(
+                "active_layer".to_string(),
+                crate::snapshot::tables::pid(&state.active_layer),
+            );
+            let layers: Vec<Value> = state
+                .attributes
+                .iter()
+                .map(|(layer, attributes)| {
+                    let mut row = Map::new();
+                    row.insert("layer".to_string(), crate::snapshot::tables::pid(layer));
+                    row.insert(
+                        "attributes".to_string(),
+                        crate::snapshot::tables::encode_layer_attributes(attributes),
+                    );
+                    Value::Object(row)
+                })
+                .collect();
+            map.insert("layers".to_string(), Value::Array(layers));
+            if !state.overrides.is_empty() {
+                let overrides: Vec<Value> = state
+                    .overrides
+                    .iter()
+                    .map(|(layer, visible)| {
+                        let mut row = Map::new();
+                        row.insert("layer".to_string(), crate::snapshot::tables::pid(layer));
+                        row.insert("visible".to_string(), Value::Bool(*visible));
+                        Value::Object(row)
+                    })
+                    .collect();
+                map.insert("overrides".to_string(), Value::Array(overrides));
+            }
+            Value::Object(map)
+        })
+        .collect();
+    Value::Array(rows)
+}
 /// The `UNITS` dialog's non-unit-context settings.
 pub(crate) fn encode_units_display(units: &crate::UnitsDisplay) -> Value {
     let mut map = Map::new();
@@ -313,6 +370,7 @@ pub(crate) fn apply_to(
     let file_settings = reader.take_file_settings("file_settings")?;
     let named_ucs = reader.take_named_ucs("named_ucs")?;
     let multiline_styles = reader.take_multiline_styles("multiline_styles")?;
+    let layer_states = reader.take_layer_states("layer_states")?;
     reader.finish()?;
 
     db.linetype_scale = linetype_scale;
@@ -330,6 +388,7 @@ pub(crate) fn apply_to(
     db.file_settings = file_settings;
     db.named_ucs = named_ucs;
     db.multiline_styles = multiline_styles;
+    db.layer_states = layer_states;
 
     // `DrawingDatabase::invalidate_bounds_cache` is `pub(super)` to the
     // `drawing` module, so a sibling module cannot call it. Replacing the memo

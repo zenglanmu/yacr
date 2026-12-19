@@ -88,6 +88,10 @@ impl DrawToolKind {
             Self::DimRotated => CommandId::DimRotated,
             Self::Hatch => CommandId::Hatch,
             Self::HatchPoint => CommandId::HatchPoint,
+            // HATCHPICK is HATCH's pick-points capture: the **same** command id
+            // with the `HatchPoints { seeds }` payload (the selection form keeps
+            // `Hatch { refs }`).
+            Self::HatchPick => CommandId::Hatch,
             // BOUNDARY: one internal point, shared discovery, new polylines.
             Self::Boundary => CommandId::Boundary,
             Self::ChamferEdge => CommandId::Extended(ExtendedCommandId::ChamferEdge),

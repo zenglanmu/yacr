@@ -10,10 +10,17 @@ mod drafting_extras;
 mod draw_plan;
 mod erase_snapshot;
 mod file_settings;
+// The bounded named layer-state store's `.ymodel` half
+// (`variables.layer_states`).
+mod layer_states;
 mod modify_options;
 // The bounded multiline style table's `.ymodel` half (`variables.multiline_styles`).
 mod multiline_style;
 mod navigation;
+// The polar-tracking session tokens (`AUTOSNAP`/`POLARANG`/`POLARADDANG`/`POLARMODE`/
+// `POLARDIST`/`SNAPTYPE`) and the `ORTHO` exclusion, split out so this file stays
+// inside the code-size gate.
+mod polar_tracking;
 // The bounded session-only in-place block edit (`REFEDIT`), split out so this
 // file stays inside the code-size ceiling.
 mod refedit;

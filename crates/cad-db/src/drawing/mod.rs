@@ -39,6 +39,7 @@ mod layer_edit;
 mod layer_inherit;
 mod layer_patch;
 mod layer_pmode;
+mod layer_states;
 mod layout_edit;
 mod linetype_edit;
 mod linetype_scale;
@@ -82,6 +83,7 @@ pub use header_values::HeaderValuesPatch;
 pub use layer_edit::{DEFAULT_LAYER_NAME, ILLEGAL_LAYER_NAME_CHARS};
 pub use layer_inherit::LayerScope;
 pub use layer_patch::{LayerPatch, LayerRow};
+pub use layer_states::{DocumentLayerStates, NamedLayerStateRecord, LAYER_STATE_CAP};
 pub use layout_edit::{LayoutPatch, LayoutRow, ILLEGAL_LAYOUT_NAME_CHARS, MAX_LAYOUT_NAME_CHARS};
 pub use linetype_edit::LinetypePatch;
 pub use material::MaterialPatch;
@@ -334,6 +336,14 @@ pub struct DrawingDatabase {
     /// The default (`STANDARD` at spacing 1) is what an old archive decodes to
     /// and is never written.
     pub(crate) multiline_styles: DocumentMultilineStyles,
+    /// Named layer states saved in the header (`document.json` →
+    /// `variables.layer_states`), in save order.
+    ///
+    /// Archive/import seed only, like [`Self::file_settings`]: the session store
+    /// owns the states during a live session and `SnapshotInput::build`
+    /// overrides the header from it; an open restores the session from here.
+    /// An empty store is what an old archive decodes to and is never written.
+    pub(crate) layer_states: DocumentLayerStates,
     /// The source drawing's declared text code page (`$DWGCODEPAGE` /
     /// `DOCUMENT.header.code_page`), exactly as the reader reported it.
     ///

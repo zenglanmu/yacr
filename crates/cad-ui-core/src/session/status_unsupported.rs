@@ -80,6 +80,11 @@ pub fn unsupported_status(error: Option<String>) -> CadStatus {
         // `snap_grid_enabled: false` keeps it clear that nothing is snapping.
         snap_spacing: cad_app::DEFAULT_SNAP_SPACING,
         ortho_enabled: false,
+        // No session holds no polar tokens: the documented session defaults are
+        // reported (AUTOSNAP 63, POLARANG 90, no additional angles, POLARMODE 0,
+        // POLARDIST 0, SNAPTYPE 0) instead of zeros claiming real switches.
+        polar: CadPolarSettings::defaults(),
+        polar_tracking: None,
         // No session paints no near-cursor dynamic input: the documented
         // defaults (both halves off/no prompt) are reported.
         dyn_mode: 0,

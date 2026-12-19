@@ -15,6 +15,7 @@ import { useI18n, useShell } from '../context.ts';
 import { volatileStatusStore } from '../cad/status-cadence.ts';
 import { toolStepPromptKey } from '../cad/cad.ts';
 import { dynamicInputVisibility } from '../cad/dynamic-input.ts';
+import { polarTrackingView } from '../cad/polar-tracking.ts';
 
 /** A pointer position local to the CAD partition, in CSS px. */
 export interface DynamicInputPoint {
@@ -59,7 +60,12 @@ export function DynamicInput() {
   const promptKey = toolStepPromptKey(tool);
   const prompt = promptKey ? t(promptKey) : '';
   const visibility = dynamicInputVisibility(shell.status);
-  if (!visibility.prompt && !visibility.coordinates) return null;
+  // The live polar tracking vector (F10): the same angle and distance the next
+  // click would use, projected by the host. It is independent of `DYNMODE` — a
+  // tracking tooltip belongs to polar tracking, not to dynamic input — so the
+  // overlay stays present when only the hint exists.
+  const polar = polarTrackingView(shell.status);
+  if (!visibility.prompt && !visibility.coordinates && polar === null) return null;
   return (
     <div
       className="dynamic-input"
@@ -71,6 +77,13 @@ export function DynamicInput() {
         : null}
       {visibility.coordinates
         ? <span className="dynamic-input__coords mono">{cursor.text}</span>
+        : null}
+      {polar !== null
+        ? (
+          <span className="dynamic-input__polar mono">
+            {t('overlay.polar_tracking')} {polar.text}
+          </span>
+        )
         : null}
     </div>
   );

@@ -53,7 +53,7 @@ impl Application {
                         code: "layerstate.saved".into(),
                         message: format!(
                             "LAYERSTATE: {} named state '{name}' with {layer_count} layer(s) \
-                             (session only; {} states retained, cap {})",
+                             (saved with the drawing; {} states retained, cap {})",
                             if replaced { "replaced" } else { "saved" },
                             session.layer_states.len(),
                             session.layer_states.cap()
@@ -72,7 +72,7 @@ impl Application {
                 let (code, message) = if names.is_empty() {
                     (
                         "layerstate.list_empty",
-                        "LAYERSTATE: no named layer states are saved in this session".to_string(),
+                        "LAYERSTATE: no named layer states are saved in this drawing".to_string(),
                     )
                 } else {
                     (

@@ -36,6 +36,16 @@ pub(in crate::session) fn cad_tool(
             .then(|| session.tool_parameter(parameter).flag())
             .flatten()
     };
+    // The HATCH family shares one fill-parameter channel: the selection form
+    // (`Hatch`), the one-point selector (`HatchPoint`) and the HATCH pick-points
+    // capture (`HatchPick`, same `CommandId::Hatch`) all read the same ten rows,
+    // so the projection has one owner instead of three drifting matches.
+    let hatch_capture = |kind: DrawToolKind| {
+        matches!(
+            kind,
+            DrawToolKind::Hatch | DrawToolKind::HatchPoint | DrawToolKind::HatchPick
+        )
+    };
     match snapshot {
         ToolSnapshot::Drawing(preview) => Some(CadTool {
             key: format!("draw.{}", preview.kind.key()),
@@ -143,45 +153,30 @@ pub(in crate::session) fn cad_tool(
                 // the **same** ten parameters, so its capture projects them too.
                 hatch_pattern_type: number(
                     ToolParameter::HatchPatternType,
-                    matches!(preview.kind, DrawToolKind::Hatch | DrawToolKind::HatchPoint),
+                    hatch_capture(preview.kind),
                 ),
-                hatch_pattern: number(
-                    ToolParameter::HatchPattern,
-                    matches!(preview.kind, DrawToolKind::Hatch | DrawToolKind::HatchPoint),
-                ),
-                hatch_spacing: number(
-                    ToolParameter::HatchSpacing,
-                    matches!(preview.kind, DrawToolKind::Hatch | DrawToolKind::HatchPoint),
-                ),
-                hatch_angle: number(
-                    ToolParameter::HatchAngle,
-                    matches!(preview.kind, DrawToolKind::Hatch | DrawToolKind::HatchPoint),
-                ),
-                hatch_double: flag(
-                    ToolParameter::HatchDouble,
-                    matches!(preview.kind, DrawToolKind::Hatch | DrawToolKind::HatchPoint),
-                ),
-                hatch_style: number(
-                    ToolParameter::HatchStyle,
-                    matches!(preview.kind, DrawToolKind::Hatch | DrawToolKind::HatchPoint),
-                ),
+                hatch_pattern: number(ToolParameter::HatchPattern, hatch_capture(preview.kind)),
+                hatch_spacing: number(ToolParameter::HatchSpacing, hatch_capture(preview.kind)),
+                hatch_angle: number(ToolParameter::HatchAngle, hatch_capture(preview.kind)),
+                hatch_double: flag(ToolParameter::HatchDouble, hatch_capture(preview.kind)),
+                hatch_style: number(ToolParameter::HatchStyle, hatch_capture(preview.kind)),
                 // The four gradient parameters ride the same HATCH capture (they
                 // are only read when the pattern type is the gradient code `3`).
                 hatch_gradient_kind: number(
                     ToolParameter::HatchGradientKind,
-                    matches!(preview.kind, DrawToolKind::Hatch | DrawToolKind::HatchPoint),
+                    hatch_capture(preview.kind),
                 ),
                 hatch_gradient_angle: number(
                     ToolParameter::HatchGradientAngle,
-                    matches!(preview.kind, DrawToolKind::Hatch | DrawToolKind::HatchPoint),
+                    hatch_capture(preview.kind),
                 ),
                 hatch_gradient_color_a: number(
                     ToolParameter::HatchGradientColorA,
-                    matches!(preview.kind, DrawToolKind::Hatch | DrawToolKind::HatchPoint),
+                    hatch_capture(preview.kind),
                 ),
                 hatch_gradient_color_b: number(
                     ToolParameter::HatchGradientColorB,
-                    matches!(preview.kind, DrawToolKind::Hatch | DrawToolKind::HatchPoint),
+                    hatch_capture(preview.kind),
                 ),
                 // The text height is present **only** while a text-carrying
                 // creation capture is active (ADR 0019 decision F.1). TEXT and

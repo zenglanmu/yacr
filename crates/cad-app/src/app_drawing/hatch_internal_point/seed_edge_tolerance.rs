@@ -55,7 +55,12 @@ impl BoundaryPickError {
             Self::OnEdge => {
                 "the internal point lies on a candidate boundary; pick clearly inside or outside"
             }
-            Self::NotFound => "no visible closed boundary contains the picked point",
+            // The official failure wording for a pick point that no closed
+            // boundary contains ("A closed boundary could not be determined.");
+            // the stable code stays `hatch.boundary_not_found`.
+            Self::NotFound => {
+                "a closed boundary could not be determined for the picked internal point"
+            }
             Self::Ambiguous => "two boundaries contain the point with the same area",
         }
     }
@@ -63,22 +68,10 @@ impl BoundaryPickError {
 impl Application {
     /// HATCHPOINT: fill the smallest visible closed boundary around `seed`.
     ///
-    /// See the module docs for the declared v1 limits. One transaction / one
-    /// undo step through the shared create funnel, on the active layer, with
-    /// `type_key`/`class_name` = `AcDbHatch`; the discovered boundary entities
-    /// are **retained** (no associativity).
-    ///
-    /// Refusals (nothing written, no transaction):
-    ///
-    /// * a non-finite seed (`hatch.boundary_invalid`);
-    /// * a non-model active space;
-    /// * a seed on a candidate boundary (`hatch.boundary_on_edge`);
-    /// * no visible closed boundary contains the seed (`hatch.boundary_not_found`);
-    /// * two containing boundaries of equal area (`hatch.boundary_ambiguous`);
-    /// * an inconsistent `LINE`/`ARC` half-edge fan
-    ///   (`hatch.boundary_face_degenerate`);
-    /// * every `HatchGeometry::new` creation-path rejection, mapped through
-    ///   [`hatch_creation_refusal`].
+    /// The discovery, the island set, the plane frame and every refusal live in
+    /// the shared [`super::super::hatch_points`] pipeline (`create_hatch_point`
+    /// delegates with a one-seed slice), so HATCHPOINT and the HATCH pick-points
+    /// form cannot disagree about the boundary or the fill.
     pub(crate) fn create_hatch_point(
         &mut self,
         session: &SessionState,
@@ -89,81 +82,7 @@ impl Application {
                 "HATCHPOINT needs a HatchPoint { seed } payload".into(),
             ));
         };
-        let seed = *seed;
-        if !is_finite_point(seed) {
-            return Err(CadError::InvalidInput(
-                "hatch.boundary_invalid: the internal point must be finite".into(),
-            ));
-        }
-        if session.active_space != SpaceId::Model {
-            return Err(CadError::Unsupported(
-                "HATCHPOINT currently supports model space only".into(),
-            ));
-        }
-
-        let parameters = hatch_parameters(session)?;
-        let style = hatch_style(parameters.style)?;
-        let (fill, pattern_type) = parameters.fill()?;
-
-        let document_id = command.document;
-        let plane = seed_plane(seed);
-        let seed_2d = plane_projection(&plane)(seed);
-        let (loops, outer_area, island_count, edge_count) = {
-            let document = self
-                .workspace
-                .documents
-                .get(&document_id)
-                .ok_or_else(|| CadError::InvalidInput("document not open".into()))?;
-            let database = document.drawing.as_ref();
-            let scope = database.root_layer_scope();
-            let candidates = discover_candidates(database, session, document_id, scope, seed)?;
-            let (outer, islands) =
-                choose_boundary(&candidates, seed_2d).map_err(hatch_pick_refusal)?;
-            let outer_area = outer.area;
-            let island_count = islands.len();
-            let edge_count = std::iter::once(outer)
-                .chain(islands.iter().copied())
-                .map(|candidate| candidate.edge_count)
-                .sum();
-            let mut loops = Vec::with_capacity(island_count + 1);
-            loops.push(outer.loop_.clone());
-            loops.extend(islands.into_iter().map(|island| island.loop_.clone()));
-            (loops, outer_area, island_count, edge_count)
-        };
-
-        let loop_count = loops.len();
-
-        // The unique creation-path constructor: every boundary defect (A.3) is a
-        // whole-command refusal here, before a transaction exists.
-        let hatch =
-            HatchGeometry::new(loops, plane, style, fill, vec![seed_2d], None, pattern_type)
-                .map_err(hatch_creation_refusal)?;
-        let geometry = SemanticGeometry::Hatch(Box::new(hatch));
-
-        let mut outcome =
-            self.commit_new_entity(session, command, geometry, "create hatch from point")?;
-        if let Some(object) = outcome.objects.first().copied() {
-            outcome.diagnostics.push(hatch_diagnostic(
-                object,
-                loop_count,
-                edge_count,
-                style,
-                &parameters,
-                None,
-            ));
-            outcome.diagnostics.push(Diagnostic {
-                object: Some(object),
-                code: "hatch.point_boundary".into(),
-                message: format!(
-                    "HATCHPOINT: seed ({}, {}, {}) selected the smallest visible closed boundary \
-                     (outer area {outer_area}, {island_count} island(s), {edge_count} LINE/ARC \
-                     edge(s)); whole visible closed entities plus stitched LINE/ARC edge faces in \
-                     the seed's +Z plane, model space only",
-                    seed.x, seed.y, seed.z
-                ),
-            });
-        }
-        Ok(outcome)
+        self.create_hatch_point_from_seed(session, command, *seed)
     }
 }
 /// Classify every visible boundary candidate: whole closed entities, then the

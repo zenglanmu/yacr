@@ -828,4 +828,7 @@ mod tests {
 mod build_from_snapshot_9;
 #[path = "build/build_snapshot_9.rs"]
 mod build_snapshot_9;
+#[cfg(test)]
+#[path = "build/tests_layer_states.rs"]
+mod tests_layer_states;
 pub(crate) use build_from_snapshot_9::checked;

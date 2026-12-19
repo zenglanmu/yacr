@@ -15,6 +15,7 @@ import { invoke } from './host/invoke.ts';
 import { CATALOGS } from './catalogs.ts';
 import { createTranslator, initialLocale, LOCALES } from './i18n.ts';
 import { canvasSessionFromShell, palettesOffered, readOnlyViewer, surfaceModeFromShell } from './cad/surface.ts';
+import { polarTrackingCommand, statusPolarTrackingOn } from './cad/polar-tracking.ts';
 import type { CadStatus } from './cad/cad-status.ts';
 import type { CadCommandResult } from './cad/cad-command.ts';
 import { awaitingToolText } from './tools/text.ts';
@@ -63,6 +64,7 @@ import {
   openInsertTable,
   openBlockAttributeManager,
   openEnhancedAttributeEditor,
+  openAttributeDefinition,
   openDraftingSettings,
   openImageAdjust,
   openLayerWalk,
@@ -378,6 +380,7 @@ function Shell() {
     openInsertTable,
     openBlockAttributeManager,
     openEnhancedAttributeEditor,
+    openAttributeDefinition,
     openDraftingSettings,
     openImageAdjust,
     openQuickProperties: openQuickPropertiesPanel,
@@ -453,6 +456,11 @@ function Shell() {
     gripDragActive,
     pluginPromptPending,
     canCommand,
+    // F10 carries the live `AUTOSNAP` mask; the closure reads the same status the
+    // POLAR chip does, so the key and the chip can never disagree.
+    polarCommand: () => (status === null || status.polar === undefined
+      ? null
+      : polarTrackingCommand(status, !statusPolarTrackingOn(status))),
     submitCommand,
     saveGatePending,
     chromeSurfaces,

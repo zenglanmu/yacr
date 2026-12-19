@@ -33,7 +33,7 @@ import { workspaceName, workspacePreset } from '../chrome/workspaces.ts';
 import { OPTIONS_KEYS } from '../options/options.ts';
 import { volatileStatusStore } from '../cad/status-cadence.ts';
 import { viewModeReadout } from '../cad/view-mode.ts';
-import { dispatchGrid, dispatchGridSnap, dispatchHoverPreview, dispatchObjectSnap, dispatchOrtho, gridSnapToggle, gridToggle, hoverPreviewToggle, objectSnapToggle, orthoToggle, snapKindLabelKey, toolStepPromptKey, traySettingsOn } from '../cad/cad.ts';
+import { dispatchGrid, dispatchGridSnap, dispatchHoverPreview, dispatchObjectSnap, dispatchOrtho, dispatchPolarTracking, gridSnapToggle, gridToggle, hoverPreviewToggle, objectSnapToggle, orthoToggle, polarToggle, snapKindLabelKey, toolStepPromptKey, traySettingsOn } from '../cad/cad.ts';
 import { openTraySettings } from '../chrome/surfaces.ts';
 import { currentDomain } from '../domains/store.ts';
 import { activeSpaceOf, importProgressView } from '../cad/cad-status.ts';
@@ -161,6 +161,11 @@ export function StatusBar() {
   // host constrains the next point entry from the previous point; it is not grid
   // snap (F9) and never moves a point in Z.
   const ortho = orthoToggle(shell.status, shell.canCommand('ORTHO'));
+  // Polar tracking is real host session state (`status.polar.autosnap` bit 8,
+  // F10), never a local mirror. The host applies the `ORTHO` exclusion itself, so
+  // the chip's checked state and `ORTHO`'s can never both read on after the next
+  // status echo.
+  const polar = polarToggle(shell.status, shell.canCommand('SETVAR AUTOSNAP 0'));
   // The status-bar tray is the host's `TRAYSETTINGS` session flag
   // (`cad_status.traySettings`), never a local mirror: an older host that omits
   // the field keeps the historical behaviour (tray shown).
@@ -226,6 +231,7 @@ export function StatusBar() {
     viewMode: viewMode !== null,
     grid: grid !== null,
     ortho: ortho !== null,
+    polar: polar !== null,
     snap: snapGrid !== null,
     osnap: objectSnap !== null,
     hoverPreview: hoverPreview !== null,
@@ -336,6 +342,17 @@ export function StatusBar() {
               disabled={ortho.disabled}
               title={`${t('status.toggle.ortho')} (F8)`}
               onClick={() => dispatchOrtho(shell.runCommand)}
+            />
+          ) : null
+        ) : null}
+        {polar ? (
+          statusItems.polar ? (
+            <Toggle
+              label={t('status.toggle.polar')}
+              on={polar.on}
+              disabled={polar.disabled}
+              title={`${t('status.toggle.polar')} (F10)`}
+              onClick={() => dispatchPolarTracking(shell.status, shell.runCommand)}
             />
           ) : null
         ) : null}

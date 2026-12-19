@@ -32,6 +32,16 @@ export interface ShellShortcutsContext {
   readonly pluginPromptPending: boolean;
   /** The same admission the ribbon and command line use. */
   readonly canCommand: (id: string) => boolean;
+  /**
+   * The `SETVAR AUTOSNAP <mask>` line the F10 key means for the **current**
+   * status, or `null` when the host does not report the polar token block.
+   *
+   * F10 is the one drafting accelerator whose command carries the live `AUTOSNAP`
+   * mask (the other keys are payload-free toggles), so it cannot live in the
+   * static [`draftingAcceleratorCommand`] table; the caller supplies the closure
+   * that reads `cad_status`.
+   */
+  readonly polarCommand: () => string | null;
   /** The one command funnel (`App`'s `submitCommand`). */
   readonly submitCommand: (text: string) => Promise<void> | void;
   /** The embed question owns Escape while it is open. */
@@ -56,6 +66,7 @@ export function useShellShortcuts({
   gripDragActive,
   pluginPromptPending,
   canCommand,
+  polarCommand,
   submitCommand,
   saveGatePending,
   chromeSurfaces,
@@ -170,6 +181,13 @@ export function useShellShortcuts({
       // tool's Enter/Escape (handled above only for those two keys).
       const draftingCommand = draftingAcceleratorCommand(event.key);
       if (draftingCommand) { event.preventDefault(); void submitCommand(draftingCommand); return; }
+      // F10 flips polar tracking through the same funnel; the command carries the
+      // host-reported `AUTOSNAP` mask, so it is resolved from the live status
+      // instead of a static table.
+      if (event.key === 'F10') {
+        const polar = polarCommand();
+        if (polar !== null) { event.preventDefault(); void submitCommand(polar); return; }
+      }
       if (event.key === 'Escape') {
         setHistoryOpen(false);
         if (isTyping(event.target)) event.target.blur();
@@ -182,5 +200,5 @@ export function useShellShortcuts({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [popupOpen, submitCommand, toolActive, gripDragActive, pluginPromptPending, textStep, canCommand, layout, chromeSurfaces]);
+  }, [popupOpen, submitCommand, toolActive, gripDragActive, pluginPromptPending, textStep, canCommand, polarCommand, layout, chromeSurfaces]);
 }

@@ -59,6 +59,12 @@ pub struct DocumentHeaderMetadata {
     /// opt-in: the default `STANDARD`-at-spacing-1 table writes no key and
     /// decodes to this default.
     pub multiline_styles: cad_db::DocumentMultilineStyles,
+    /// The session-owned named layer-state store baseline, same role as
+    /// [`Self::file_settings`].
+    ///
+    /// The archive block (`document.json` → `variables.layer_states`) is opt-in:
+    /// an empty store writes no key and decodes to this default.
+    pub layer_states: cad_db::DocumentLayerStates,
 }
 
 /// The persistence state of one document slot.

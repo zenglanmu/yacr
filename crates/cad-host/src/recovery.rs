@@ -379,9 +379,11 @@ impl HostCore {
             self.signal_recovery_cancel();
             return;
         }
-        // A direct session mutation of a file-level setting or the named UCS
-        // table (for example through the command-line argument path) may not
-        // have marked the header dirty yet; sync before asking.
+        // A direct session mutation of a file-level setting, the named UCS
+        // table or the named layer-state store (for example through the
+        // command-line argument path) may not have marked the header dirty yet;
+        // sync before asking. The recovery snapshot itself carries the live
+        // session values, exactly like a durable save.
         self.controller.borrow_mut().sync_file_settings_dirty();
         if !self.controller.borrow().is_dirty() {
             // Clean: nothing to snapshot, and the next edit starts a fresh

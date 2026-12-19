@@ -35,6 +35,8 @@ pub struct SnapshotInput {
     named_ucs: Vec<cad_db::NamedUcsEntry>,
     /// Live session `MLSTYLE` table; overrides the header seed.
     multiline_styles: cad_db::DocumentMultilineStyles,
+    /// Live session named layer-state store; overrides the header seed.
+    layer_states: cad_db::DocumentLayerStates,
     tables: Vec<(cad_db::TableKind, Vec<serde_json::Value>)>,
 }
 
@@ -71,6 +73,11 @@ impl SnapshotInput {
         })?;
         snapshot
             .set_multiline_styles(&self.multiline_styles)
+            .map_err(|error| {
+                CadError::Unsupported(format!("{}: {}", error.marker, error.detail))
+            })?;
+        snapshot
+            .set_layer_states(&self.layer_states)
             .map_err(|error| {
                 CadError::Unsupported(format!("{}: {}", error.marker, error.detail))
             })?;
@@ -157,6 +164,7 @@ impl HostController {
             file_settings: self.session.persisted_file_settings(),
             named_ucs: self.session.persisted_named_ucs(),
             multiline_styles: self.session.persisted_multiline_styles(),
+            layer_states: self.session.persisted_layer_states(),
             tables: self.snapshot_tables(document)?,
         })
     }

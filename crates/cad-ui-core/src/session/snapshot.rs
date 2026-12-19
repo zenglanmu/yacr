@@ -6,7 +6,8 @@
 
 use super::*;
 use crate::session::status::{
-    CadBimFamilyStatus, CadGripSuppression, CadLevelStatus, CadSourceSurfaceStatus,
+    CadBimFamilyStatus, CadGripSuppression, CadLevelStatus, CadPolarSettings, CadPolarTracking,
+    CadSourceSurfaceStatus,
 };
 use cad_domain::SpaceId;
 
@@ -411,6 +412,26 @@ impl CadSession {
         // -1 and 0): live session state, never a persisted preference.
         status.qp_mode = self.core.controller.borrow().qp_mode();
         status.qp_location = self.core.controller.borrow().qp_location();
+        // The polar-tracking tokens and the live tracking vector are the session's
+        // own state (registry-style variables, `SETVAR`-written): projected from
+        // the controller, never inferred from a document field.
+        {
+            let controller = self.core.controller.borrow();
+            status.polar = CadPolarSettings {
+                autosnap: controller.autosnap(),
+                increment_degrees: controller.polar_increment(),
+                additional_angles: controller.polar_additional().to_vec(),
+                mode: controller.polar_mode(),
+                distance: controller.polar_distance(),
+                snap_type: controller.snap_type(),
+            };
+            status.polar_tracking = controller
+                .polar_tracking_hint()
+                .map(|hint| CadPolarTracking {
+                    angle_degrees: hint.angle_degrees,
+                    distance: hint.distance,
+                });
+        }
         // The real selection identity (sorted selected refs), absent when
         // nothing is selected. The Quick Properties automatic-display state
         // keys its dismissal on this identity, so a property edit on the same

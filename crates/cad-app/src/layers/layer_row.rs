@@ -44,6 +44,15 @@ impl LayerOverrideSet {
         Self::default()
     }
 
+    /// Build an override set from stored (layer, visible) pairs.
+    ///
+    /// Used when a named layer state is restored from a `.ymodel` archive: the
+    /// archive codec already validated that every override names a layer the
+    /// state captured.
+    pub fn from_map(overrides: BTreeMap<LayerId, bool>) -> Self {
+        Self { overrides }
+    }
+
     /// Set an explicit temporary visibility for `layer`.
     pub fn set(&mut self, layer: LayerId, visible: bool) {
         self.overrides.insert(layer, visible);

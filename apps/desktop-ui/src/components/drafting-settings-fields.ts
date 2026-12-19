@@ -50,7 +50,11 @@ export const OBJECT_SNAP_MODE_COLUMNS: readonly (readonly ObjectSnapModeItem[])[
   ]),
 ]);
 
-/** F11 Object Snap Tracking: an explicit disabled placeholder (no AUTOSNAP write). */
+/** F11 Object Snap Tracking: an explicit disabled placeholder.
+ *
+ * `AUTOSNAP` **is** modelled now (polar tracking uses bit 8), but bit 16 has no
+ * capture behaviour in this host, so the Object Snap page still shows the F11 row
+ * as a disabled placeholder instead of a switch that writes a bit nothing reads. */
 export const OBJECT_SNAP_TRACKING_PLACEHOLDER: PendingFieldSpec = Object.freeze({
   kind: 'checkbox',
   id: 'drafting-settings-f11-object-snap-tracking',
@@ -121,40 +125,22 @@ export const SNAP_GRID_PLACEHOLDERS: PendingTabLayout = Object.freeze({
             }),
           ]),
         }),
+        // Snap style is `SNAPSTYLE`, a token this build does not model: the
+        // rectangular style is the only one implemented and isometric is not.
         Object.freeze({
-          id: 'polar-spacing-group',
-          titleKey: 'drafting_settings.snap_grid.polar_spacing',
+          id: 'snap-style-group',
+          titleKey: 'drafting_settings.snap_grid.snap_style',
           fields: Object.freeze([
             Object.freeze({
-              kind: 'text', id: 'drafting-settings-polar-distance',
-              labelKey: 'drafting_settings.snap_grid.polar_distance', value: '0.0000',
-            }),
-          ]),
-        }),
-        Object.freeze({
-          id: 'snap-type-group',
-          titleKey: 'drafting_settings.snap_grid.snap_type',
-          fields: Object.freeze([
-            Object.freeze({
-              kind: 'radio', id: 'drafting-settings-snap-type-grid',
-              name: 'drafting-settings-snap-type',
-              labelKey: 'drafting_settings.snap_grid.grid_snap', checked: true,
-            }),
-            Object.freeze({
-              kind: 'radio', id: 'drafting-settings-snap-type-rectangular',
-              name: 'drafting-settings-snap-type-sub',
+              kind: 'radio', id: 'drafting-settings-snap-style-rectangular',
+              name: 'drafting-settings-snap-style',
               labelKey: 'drafting_settings.snap_grid.rectangular_snap',
-              checked: true, nested: true,
+              checked: true,
             }),
             Object.freeze({
-              kind: 'radio', id: 'drafting-settings-snap-type-isometric',
-              name: 'drafting-settings-snap-type-sub',
-              labelKey: 'drafting_settings.snap_grid.isometric_snap', nested: true,
-            }),
-            Object.freeze({
-              kind: 'radio', id: 'drafting-settings-snap-type-polar',
-              name: 'drafting-settings-snap-type',
-              labelKey: 'drafting_settings.snap_grid.polar_snap',
+              kind: 'radio', id: 'drafting-settings-snap-style-isometric',
+              name: 'drafting-settings-snap-style',
+              labelKey: 'drafting_settings.snap_grid.isometric_snap',
             }),
           ]),
         }),
@@ -227,86 +213,28 @@ export const SNAP_GRID_PLACEHOLDERS: PendingTabLayout = Object.freeze({
   ]),
 });
 
-/** Polar Tracking placeholders: every official control on this page is unmodelled. */
-export const POLAR_TRACKING_PLACEHOLDERS: PendingTabLayout = Object.freeze({
-  topFields: Object.freeze([
-    Object.freeze({
-      kind: 'checkbox', id: 'drafting-settings-polar-on',
-      labelKey: 'drafting_settings.polar.tracking_on', checked: true,
-    }),
-  ]),
-  columns: Object.freeze([
-    Object.freeze({
-      id: 'polar-left',
-      groups: Object.freeze([
-        Object.freeze({
-          id: 'polar-angle-settings-group',
-          titleKey: 'drafting_settings.polar.angle_settings',
-          fields: Object.freeze([
-            Object.freeze({
-              kind: 'select', id: 'drafting-settings-polar-increment',
-              labelKey: 'drafting_settings.polar.increment_angle', value: '90',
-              options: Object.freeze(['5', '10', '15', '18', '22.5', '30', '45', '90']),
-            }),
-            Object.freeze({
-              kind: 'checkbox', id: 'drafting-settings-polar-additional',
-              labelKey: 'drafting_settings.polar.additional_angles',
-            }),
-            Object.freeze({
-              kind: 'listbox', id: 'drafting-settings-polar-angle-list',
-              labelKey: 'drafting_settings.polar.additional_angles_list',
-            }),
-            Object.freeze({
-              kind: 'button', id: 'drafting-settings-polar-new',
-              labelKey: 'drafting_settings.polar.new',
-            }),
-            Object.freeze({
-              kind: 'button', id: 'drafting-settings-polar-delete',
-              labelKey: 'drafting_settings.polar.delete',
-            }),
-          ]),
-        }),
-      ]),
-    }),
-    Object.freeze({
-      id: 'polar-right',
-      groups: Object.freeze([
-        Object.freeze({
-          id: 'polar-tracking-settings-group',
-          titleKey: 'drafting_settings.polar.tracking_settings',
-          fields: Object.freeze([
-            Object.freeze({
-              kind: 'radio', id: 'drafting-settings-polar-track-orthogonally',
-              name: 'drafting-settings-polar-track',
-              labelKey: 'drafting_settings.polar.track_orthogonally_only', checked: true,
-            }),
-            Object.freeze({
-              kind: 'radio', id: 'drafting-settings-polar-track-all-angles',
-              name: 'drafting-settings-polar-track',
-              labelKey: 'drafting_settings.polar.track_all_polar_angles',
-            }),
-          ]),
-        }),
-        Object.freeze({
-          id: 'polar-angle-measurement-group',
-          titleKey: 'drafting_settings.polar.angle_measurement',
-          fields: Object.freeze([
-            Object.freeze({
-              kind: 'radio', id: 'drafting-settings-polar-absolute',
-              name: 'drafting-settings-polar-measure',
-              labelKey: 'drafting_settings.polar.absolute', checked: true,
-            }),
-            Object.freeze({
-              kind: 'radio', id: 'drafting-settings-polar-relative',
-              name: 'drafting-settings-polar-measure',
-              labelKey: 'drafting_settings.polar.relative_last_segment',
-            }),
-          ]),
-        }),
-      ]),
-    }),
-  ]),
-});
+/**
+ * The Object Snap Tracking Settings radios on the Polar Tracking page.
+ *
+ * They are `POLARMODE` bits `2` and `8` (track using all polar angle settings /
+ * acquire with SHIFT), which belong to object snap tracking (OTRACK). This host
+ * stores those bits but does not implement tracking, so both rows stay disabled
+ * placeholders: a live radio would claim a behaviour the app does not have. The
+ * polar **tracking** controls themselves are real (see
+ * `drafting-settings-polar-tracking-tab.tsx`).
+ */
+export const OBJECT_SNAP_TRACKING_SETTINGS_PENDING: readonly PendingFieldSpec[] = Object.freeze([
+  Object.freeze({
+    kind: 'radio', id: 'drafting-settings-polar-track-orthogonally',
+    name: 'drafting-settings-polar-track',
+    labelKey: 'drafting_settings.polar.track_orthogonally_only', checked: true,
+  }),
+  Object.freeze({
+    kind: 'radio', id: 'drafting-settings-polar-track-all-angles',
+    name: 'drafting-settings-polar-track',
+    labelKey: 'drafting_settings.polar.track_all_polar_angles',
+  }),
+]);
 
 /** 3D Object Snap placeholders (official 2024 page fields, all unmodelled). */
 export const OBJECT_SNAP_3D_PLACEHOLDERS: PendingTabLayout = Object.freeze({

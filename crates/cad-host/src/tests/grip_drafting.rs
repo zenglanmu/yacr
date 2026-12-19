@@ -106,6 +106,11 @@ fn fixture(core: &HostCore) -> Fixture {
 fn switches(core: &HostCore, grid_snap: bool, ortho: bool, spacing: f64) {
     let mut controller = core.controller.borrow_mut();
     controller.set_snap_enabled(false);
+    // Polar tracking is part of the same directional-constraint family and is on
+    // by default (`AUTOSNAP` 63): turning it off first makes "ORTHO on/off" the
+    // only directional switch these cases exercise. Enabling ORTHO below also
+    // clears the polar bit by the documented exclusion.
+    controller.set_polar_tracking_enabled(false);
     controller.set_snap_grid_enabled(grid_snap);
     controller.set_ortho_enabled(ortho);
     controller

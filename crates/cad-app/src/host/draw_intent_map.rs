@@ -190,6 +190,7 @@ fn intent_group(intent: &DrawIntent) -> IntentGroup {
         | ArrayPolar { .. }
         | Hatch
         | HatchPoint { .. }
+        | HatchPoints { .. }
         | Boundary { .. }
         | Extrude
         | Revolve

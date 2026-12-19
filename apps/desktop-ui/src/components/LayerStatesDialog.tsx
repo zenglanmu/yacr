@@ -2,8 +2,9 @@
 //
 // Reads the structured `cad_layer_states` host read and writes through the
 // existing typed `LAYERSTATE SAVE|RESTORE|DELETE <name>` command path via the
-// shared command funnel. The store is session-only and bounded by the host's
-// cap; the dialog says so plainly and never invents a state or hides a failure.
+// shared command funnel. The store is bounded by the host's cap and is saved
+// with the drawing (`.ymodel` `document.json` → `variables.layer_states`); the
+// dialog says so plainly and never invents a state or hides a failure.
 //
 // Layout follows the recorded official reference screenshot:
 //   - `Layer states` list (Name + the host's real layer count) with the

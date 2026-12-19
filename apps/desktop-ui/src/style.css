@@ -1133,6 +1133,10 @@ button, input, select { font: inherit; color: inherit; }
 }
 .dynamic-input__prompt { color: #c0c0c0; }
 .dynamic-input__coords { color: #f0f0f0; }
+/* The live polar tracking readout: the acquired angle and its distance along the
+   tracking ray. Amber matches the drafting-aid accent without competing with the
+   coordinate readout. */
+.dynamic-input__polar { color: #f0b429; }
 
 /* Live UCS icon overlay: bottom-left of the drawing area. It is display-only
    decoration painted above the CAD carriers and below palettes; the whole box

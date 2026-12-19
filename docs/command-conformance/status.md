@@ -35,12 +35,12 @@
 | ATTEDIT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-AB03D5EE-6B27-492A-8147-671D0F536CB5.htm> | 1 | 0 | 0 | PASS |
 | ATTEXT | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
 | BLOCK | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B03434BE-0F68-4E31-BA8D-640EEC1D7FC9.htm> | 3 | 0 | 0 | PASS |
-| BOMCOLUMN | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-71111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
-| BOMDELETE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-70111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
-| BOMDERIVED | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-73111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
-| BOMSET | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-6F111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
-| BOMTEMPLATE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-72111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
-| BOMTEMPLATESAVE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-74111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
+| BOMCOLUMN | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
+| BOMDELETE | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
+| BOMDERIVED | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
+| BOMSET | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
+| BOMTEMPLATE | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
+| BOMTEMPLATESAVE | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
 | BOUNDARY | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-5072D0D0-5DB7-4649-8B2F-1FD5A3FA3643.htm> | 1 | 0 | 0 | PASS |
 | BOX | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-8B9B2875-3CA1-448D-ACF2-94C503DA54C6.htm> | 1 | 0 | 0 | PASS |
 | BREAK | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-36A1CDE0-3871-4B25-AC98-93235FA83863.htm> | 3 | 0 | 0 | PASS |
@@ -55,19 +55,19 @@
 | CONVERTPSTYLES | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
 | COPY | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-1CF9287F-06E8-4D03-8377-2E130862FE02.htm> | 1 | 0 | 0 | PASS |
 | CYLINDER | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-81157F00-D5A5-4307-AD0C-4332066DE2AE.htm> | 1 | 0 | 0 | PASS |
-| -DIMSTYLE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-94111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
+| -DIMSTYLE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-61AD7FCE-E7C5-401E-BAA4-3059F914FAD9.htm> | 1 | 0 | 0 | PASS |
 | -GROUP | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-2AED1AD1-95C7-4445-9975-4632D809B53C.htm> | 1 | 0 | 0 | PASS |
-| -LAYER | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-7C111111-1111-2222-3333-444444444444.htm> | 6 | 0 | 0 | PASS |
-| DATUMAXIS | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-81111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
-| DATUMPLANE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-80111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
-| DETAILVIEW | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-88111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
+| -LAYER | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-2C75A883-10CA-4B6C-96AC-BCD7A7794614.htm> | 6 | 0 | 0 | PASS |
+| DATUMAXIS | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
+| DATUMPLANE | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
+| DETAILVIEW | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
 | DGNATTACH | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
 | DIMALIGNED | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D7C05A85-8985-4576-B22C-5A795DD5B179.htm> | 5 | 0 | 0 | PASS |
 | DIMANGULAR | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-6AB63ECB-BBCB-4D0F-B7BE-1674349A1FF9.htm> | 3 | 0 | 0 | PASS |
 | DIMARC | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
 | DIMBASELINE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-19EA3161-D4A0-4280-9707-0A003C5B8A90.htm> | 2 | 0 | 0 | PASS |
 | DIMCENTER | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A1362329-04E0-4715-B8DA-D1486C80D81F.htm> | 2 | 0 | 0 | PASS |
-| DIMCONSTRAINT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-78111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
+| DIMCONSTRAINT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-3208AA9B-A1D0-4541-B045-3D81CF6336C2.htm> | 1 | 0 | 0 | PASS |
 | DIMCONTINUE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-45C1A271-9650-4927-858F-B3BDB19B3E6C.htm> | 2 | 0 | 0 | PASS |
 | DIMDIAMETER | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-2E64616D-5C96-46A6-BDA2-9782F9036BE3.htm> | 2 | 0 | 0 | PASS |
 | DIMEDIT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-4C422870-32A1-457B-8D1E-BD4AF7967FF1.htm> | 1 | 0 | 0 | PASS |
@@ -82,15 +82,15 @@
 | DIMREASSOC | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-9D2D79DD-D8A9-4856-8459-4361B5A99655.htm> | 1 | 0 | 0 | PASS |
 | DIMROTATED | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-79E3EEEE-4F8E-4370-848A-AFD4E0DF17B8.htm> | 2 | 0 | 0 | PASS |
 | DIMSPACE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-45C1A271-9650-4927-858F-B3BDB19B3E6C.htm> | 1 | 0 | 0 | PASS |
-| DIMSTYLE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-94111111-1111-2222-3333-444444444444.htm> | 3 | 0 | 0 | PASS |
+| DIMSTYLE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-61AD7FCE-E7C5-401E-BAA4-3059F914FAD9.htm> | 3 | 0 | 0 | PASS |
 | DIMTEDIT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-B70E17BC-E284-4FD3-9F3D-A9F18C022BDE.htm> | 1 | 0 | 0 | PASS |
 | DIVIDE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-3427CA9F-831C-4B53-A903-49EB6378335C.htm> | 1 | 0 | 0 | PASS |
 | DONUT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-46C0F9F2-6112-415C-AB2C-29EEE5984A6F.htm> | 1 | 0 | 0 | PASS |
-| DRAWDIM | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-85111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
-| DRAWMODELITEMS | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-87111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
-| DRAWNOTE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-83111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
-| DRAWTITLE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-84111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
-| DRAWVIEW | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-86111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
+| DRAWDIM | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
+| DRAWMODELITEMS | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
+| DRAWNOTE | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
+| DRAWTITLE | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
+| DRAWVIEW | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
 | DWFATTACH | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
 | ELLIPSE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-45F9C588-2BA9-414D-8AFD-FB6B448BF273.htm> | 5 | 0 | 0 | PASS |
 | ERASE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-040C580C-63A2-4C98-9964-4573EF8C9514.htm> | 1 | 0 | 0 | PASS |
@@ -100,7 +100,7 @@
 | FILLET | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-64F8B700-23B3-4BD6-8C03-66121AA13E8F.htm> | 3 | 0 | 0 | PASS |
 | FILTER | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-40893D34-ADBE-406A-8993-9035F2771F1D.htm> | 1 | 0 | 0 | PASS |
 | FLATTEN | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-84039380-7A83-4969-9465-73C6C8784C1E.htm> | 1 | 0 | 0 | PASS |
-| GEOMCONSTRAINT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-77111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
+| GEOMCONSTRAINT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D79452FB-DDA7-44C0-A9EA-F4EA656022D2.htm> | 1 | 0 | 0 | PASS |
 | GETSEL | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-C5227693-40C1-4AB8-A84A-BD53AA6B7963.htm> | 1 | 0 | 0 | PASS |
 | GRADIENT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-1AE69094-DFEF-4361-9B1D-E3F5448CCB02.htm> | 1 | 0 | 0 | PASS |
 | GRID | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-7EC38AD6-FA34-4115-9E1C-6F13E1BA033D.htm> | 1 | 0 | 0 | PASS |
@@ -123,35 +123,35 @@
 | LAYMCUR | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E44FA50E-DB98-48C4-AE6B-052ED7287497.htm> | 1 | 0 | 0 | PASS |
 | LAYMRG | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-7D66940F-EC67-4DEC-89BC-82B887EABD6E.htm> | 1 | 0 | 0 | PASS |
 | LAYOFF | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-BAE680D0-9AD5-4952-A139-B81732D7B5FB.htm> | 1 | 0 | 0 | PASS |
-| LAYON | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-7E111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
+| LAYON | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-575562DA-547E-4247-8616-2F6684838B77.htm> | 1 | 0 | 0 | PASS |
 | LAYOUT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-BCE3AD90-9DE0-488C-9CA4-5FDB9401DCE0.htm> | 5 | 0 | 0 | PASS |
-| LAYOUTMERGE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-91111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
-| LAYOUTWIZARD | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-93111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
+| LAYOUTMERGE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-72D755E1-D065-403F-86CA-7730E539BB82.htm> | 1 | 0 | 0 | PASS |
+| LAYOUTWIZARD | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-70FBE671-9B34-436E-A6B0-04C7A58D2057.htm> | 1 | 0 | 0 | PASS |
 | LAYTHW | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-8590F14F-49DE-40B1-AC90-44EB49ECC9AE.htm> | 1 | 0 | 0 | PASS |
 | LAYTRANS | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
 | LAYULK | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-6B23C58C-F9D1-4926-A691-0447EC506E1F.htm> | 1 | 0 | 0 | PASS |
-| LAYWALK | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-7D111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
+| LAYWALK | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-5682CC98-D131-43B0-9E46-3A403E6FC087.htm> | 1 | 0 | 0 | PASS |
 | LEADER | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-BC466DEE-ACD8-419A-B017-AB3065336AD7.htm> | 1 | 0 | 0 | PASS |
 | LENGTHEN | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-76C74C62-DBAA-41E7-8422-F0EE7E769638.htm> | 1 | 0 | 0 | PASS |
-| LEVEL | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-75111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
-| LEVELEDIT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-76111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
+| LEVEL | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
+| LEVELEDIT | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
 | LINE | <https://help.autodesk.com/view/ACD/2024/CHS/?guid=GUID-E8C1190C-A26C-484C-ADDD-DDF81666F69F> | 12 | 0 | 0 | PASS |
-| MAKEDRAWING | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-82111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
+| MAKEDRAWING | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
 | MATCHCELL | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-CE2CC84F-944A-4EE6-B824-9B81692F5B7B.htm> | 1 | 0 | 0 | PASS |
 | MATCHPROP | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-BD476C7C-2CA4-4FB2-8A9E-EAAD5A072445.htm> | 1 | 0 | 0 | PASS |
 | MESH | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
 | MINSERT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A780A2FA-4A2E-4574-950F-E788AB71F527.htm> | 1 | 0 | 0 | PASS |
 | MIRROR | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-595277C8-9B87-4CFB-A3AF-769537A22F3D.htm> | 1 | 0 | 0 | PASS |
 | MLEADER | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-764DA12B-1280-4D1A-8673-F9F8A136CB83.htm> | 3 | 0 | 0 | PASS |
-| MLEADERCOLLECT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-CF5FE822-9F89-475D-8724-E0843EE4C5D4.htm> | 1 | 0 | 0 | PASS |
+| MLEADERCOLLECT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-CFD5E822-9F89-475D-8724-E0843EE4C5D4.htm> | 1 | 0 | 0 | PASS |
 | MLEADEREDIT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-9B157447-A952-42A2-AF68-98CC7B6F12FD.htm> | 1 | 0 | 0 | PASS |
 | MLINE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A6839A41-0D81-44F2-953A-220307F9380A.htm> | 1 | 0 | 0 | PASS |
 | MOVE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-47CE7325-84C0-4414-80A3-29DC98392709.htm> | 1 | 0 | 0 | PASS |
-| MSPACE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-90111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
+| MSPACE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-4FFCC0F6-ACA4-4C14-90BA-15A04E5ECA80.htm> | 1 | 0 | 0 | PASS |
 | MTEXT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E6BCE05D-B9E3-4875-BBBC-29134EA6FD51.htm> | 4 | 0 | 0 | PASS |
 | MVIEW | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-731B2752-B9E2-443E-816A-9B4851296455.htm> | 1 | 0 | 0 | PASS |
-| MVSETUP | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-99111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
-| NEWSHEET | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-7F222222-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
+| MVSETUP | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D76CD04B-12FB-4E25-8C8B-B70F4904D1D6.htm> | 1 | 0 | 0 | PASS |
+| NEWSHEET | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
 | NEWVIEW | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-F465283F-5208-4E6C-970E-C7460C3ECBB6.htm> | 2 | 0 | 0 | PASS |
 | OFFSET | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-C0E4246D-C420-42BD-A6FC-8B1852EFD005.htm> | 1 | 0 | 0 | PASS |
 | ORTHO | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-128AC5D7-72B0-498F-958D-7F619A73EC5F.htm> | 1 | 0 | 0 | PASS |
@@ -166,23 +166,23 @@
 | POINT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-3F5861A1-9A63-42A6-8F12-3395771BAA6D.htm> | 3 | 0 | 0 | PASS |
 | POLYGON | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-E5CD464D-C0DC-4464-BFDF-50C4ABEC8B91.htm> | 6 | 0 | 0 | PASS |
 | PREVIEW | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
-| PSPACE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-8F111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
+| PSPACE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-38E17265-2CF0-4A9F-8DF5-BC6A317C3683.htm> | 1 | 0 | 0 | PASS |
 | PUBLISH | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
-| PURGE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-8E111111-1111-2222-3333-444444444444.htm> | 2 | 0 | 0 | PASS |
+| PURGE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D68BA47B-A79D-4F58-9715-0569CC24BCEF.htm> | 2 | 0 | 0 | PASS |
 | QDIM | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-1FB628B7-C2AF-4B6D-B83E-20ADDD70614D.htm> | 1 | 0 | 0 | PASS |
 | QLEADER | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-5FEC133A-5EBD-4EFA-9E44-771E85480DAD.htm> | 1 | 0 | 0 | PASS |
 | QSELECT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-40893D34-ADBE-406A-8993-9035F2771F1D.htm> | 1 | 0 | 0 | PASS |
 | RAY | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A7A32623-24A4-453C-B3DD-877A6E4D6216.htm> | 4 | 0 | 0 | PASS |
 | RECTANG | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-188B2DDA-6CD8-4D37-BF26-E6CF27C34C75.htm> | 4 | 0 | 0 | PASS |
 | REGION | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
-| RENAME | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-8D111111-1111-2222-3333-444444444444.htm> | 2 | 0 | 0 | PASS |
+| RENAME | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-99C5072C-C71E-4BF7-9B3B-69B3BEA07940.htm> | 2 | 0 | 0 | PASS |
 | ROTATE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-1C265537-FBAC-48D5-B448-B72E777071E5.htm> | 1 | 0 | 0 | PASS |
 | SCALE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D4E17E51-5000-4AB6-8D6A-6D2AB4863C75.htm> | 1 | 0 | 0 | PASS |
 | SCALETEXT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A6C97247-F81C-4D83-BF2B-BE9F6BD55EB0.htm> | 1 | 0 | 0 | PASS |
-| SECTIONVIEW | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-89111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
+| SECTIONVIEW | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
 | SELECTSIMILAR | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-C160A9C9-1287-4111-8D27-05AFBAA7C29F.htm> | 1 | 0 | 0 | PASS |
 | SETBYLAYER | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-A9D9FF14-4EF6-4A25-B0F4-506C6B792E9E.htm> | 1 | 0 | 0 | PASS |
-| SETVAR | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-8C111111-1111-2222-3333-444444444444.htm> | 4 | 0 | 0 | PASS |
+| SETVAR | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-01E38833-6D3A-4AA5-A446-C03B44E7AB56.htm> | 4 | 0 | 0 | PASS |
 | SNAP | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-F47F4AAF-4859-45D4-846C-3742268834A9.htm> | 1 | 0 | 0 | PASS |
 | SOLID | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-0998E0EE-7829-4AA4-9282-4FC703F9B1F4.htm> | 1 | 0 | 0 | PASS |
 | SPHERE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D003D7B2-A309-4C19-9CCF-AB9A7BA8833D.htm> | 1 | 0 | 0 | PASS |
@@ -193,7 +193,7 @@
 | STYLESMANAGER | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
 | TABLE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-367470A6-6E6E-4181-9E53-9B0EC88F50DC.htm> | 1 | 0 | 0 | PASS |
 | TABLEDIT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-44D79B63-B21B-4F1D-9E0D-1C3B69970BF3.htm> | 1 | 0 | 0 | PASS |
-| TABLESTYLE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-95111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
+| TABLESTYLE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-64621CE7-B7A2-42CD-897F-67ABE475D684.htm> | 1 | 0 | 0 | PASS |
 | TCASE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-085CF0C0-639C-4A4C-A2FC-CD885A7FDA38.htm> | 1 | 0 | 0 | PASS |
 | TCIRCLE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-DEB79D5D-671A-437E-9C0F-3DE44F9C92A5.htm> | 1 | 0 | 0 | PASS |
 | TCOUNT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-4B92219C-DA94-4D71-B308-D3818D3C6B8F.htm> | 1 | 0 | 0 | PASS |
@@ -214,10 +214,10 @@
 | UCS | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
 | UCSMAN | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
 | UNGROUP | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-2AED1AD1-95C7-4445-9975-4632D809B53C.htm> | 1 | 0 | 0 | PASS |
-| UNITS | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-7A111111-1111-2222-3333-444444444444.htm> | 2 | 0 | 0 | PASS |
+| UNITS | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-1DAE2080-84E4-413E-BB4E-F5D2A96CB14A.htm> | 2 | 0 | 0 | PASS |
 | VIEW | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-157824E8-6791-410F-A412-E183D69F3D71.htm> | 3 | 0 | 0 | PASS |
-| VPORTS | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-97111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
-| VSCURRENT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-92111111-1111-2222-3333-444444444444.htm> | 1 | 0 | 0 | PASS |
+| VPORTS | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-BF45C5E3-ACA3-436A-B8E9-A17001A6F1D8.htm> | 1 | 0 | 0 | PASS |
+| VSCURRENT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-7990D01B-F913-497A-8623-631646AF135B.htm> | 1 | 0 | 0 | PASS |
 | WBLOCK | <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands> | 1 | 0 | 0 | PASS |
 | WEDGE | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-479D1F58-6629-430B-8E8A-901D646A55E6.htm> | 1 | 0 | 0 | PASS |
 | WIPEOUT | <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-4AD79F4F-A759-4310-A62D-4792FAA7B0EA.htm> | 3 | 0 | 0 | PASS |
@@ -408,7 +408,7 @@ Retrieved: 2026-12-10 · 3/3 pass · 0 gap(s) · 0 blocked
 
 ## BOMCOLUMN
 
-Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-71111111-1111-2222-3333-444444444444.htm>
+Official reference: <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands>
 
 Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 
@@ -418,7 +418,7 @@ Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 
 ## BOMDELETE
 
-Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-70111111-1111-2222-3333-444444444444.htm>
+Official reference: <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands>
 
 Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 
@@ -428,7 +428,7 @@ Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 
 ## BOMDERIVED
 
-Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-73111111-1111-2222-3333-444444444444.htm>
+Official reference: <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands>
 
 Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 
@@ -438,7 +438,7 @@ Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 
 ## BOMSET
 
-Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-6F111111-1111-2222-3333-444444444444.htm>
+Official reference: <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands>
 
 Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 
@@ -448,7 +448,7 @@ Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 
 ## BOMTEMPLATE
 
-Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-72111111-1111-2222-3333-444444444444.htm>
+Official reference: <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands>
 
 Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 
@@ -458,7 +458,7 @@ Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 
 ## BOMTEMPLATESAVE
 
-Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-74111111-1111-2222-3333-444444444444.htm>
+Official reference: <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands>
 
 Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 
@@ -625,7 +625,7 @@ Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
 
 ## -DIMSTYLE
 
-Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-94111111-1111-2222-3333-444444444444.htm>
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-61AD7FCE-E7C5-401E-BAA4-3059F914FAD9.htm>
 
 Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 
@@ -645,7 +645,7 @@ Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 
 ## -LAYER
 
-Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-7C111111-1111-2222-3333-444444444444.htm>
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-2C75A883-10CA-4B6C-96AC-BCD7A7794614.htm>
 
 Retrieved: 2026-12-11 · 6/6 pass · 0 gap(s) · 0 blocked
 
@@ -660,7 +660,7 @@ Retrieved: 2026-12-11 · 6/6 pass · 0 gap(s) · 0 blocked
 
 ## DATUMAXIS
 
-Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-81111111-1111-2222-3333-444444444444.htm>
+Official reference: <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands>
 
 Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 
@@ -670,7 +670,7 @@ Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 
 ## DATUMPLANE
 
-Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-80111111-1111-2222-3333-444444444444.htm>
+Official reference: <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands>
 
 Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 
@@ -680,7 +680,7 @@ Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 
 ## DETAILVIEW
 
-Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-88111111-1111-2222-3333-444444444444.htm>
+Official reference: <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands>
 
 Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 
@@ -758,7 +758,7 @@ Retrieved: 2026-12-10 · 2/2 pass · 0 gap(s) · 0 blocked
 
 ## DIMCONSTRAINT
 
-Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-78111111-1111-2222-3333-444444444444.htm>
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-3208AA9B-A1D0-4541-B045-3D81CF6336C2.htm>
 
 Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 
@@ -919,7 +919,7 @@ Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
 
 ## DIMSTYLE
 
-Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-94111111-1111-2222-3333-444444444444.htm>
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-61AD7FCE-E7C5-401E-BAA4-3059F914FAD9.htm>
 
 Retrieved: 2026-12-11 · 3/3 pass · 0 gap(s) · 0 blocked
 
@@ -961,7 +961,7 @@ Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
 
 ## DRAWDIM
 
-Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-85111111-1111-2222-3333-444444444444.htm>
+Official reference: <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands>
 
 Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 
@@ -971,7 +971,7 @@ Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 
 ## DRAWMODELITEMS
 
-Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-87111111-1111-2222-3333-444444444444.htm>
+Official reference: <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands>
 
 Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 
@@ -981,7 +981,7 @@ Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 
 ## DRAWNOTE
 
-Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-83111111-1111-2222-3333-444444444444.htm>
+Official reference: <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands>
 
 Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 
@@ -991,7 +991,7 @@ Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 
 ## DRAWTITLE
 
-Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-84111111-1111-2222-3333-444444444444.htm>
+Official reference: <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands>
 
 Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 
@@ -1001,7 +1001,7 @@ Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 
 ## DRAWVIEW
 
-Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-86111111-1111-2222-3333-444444444444.htm>
+Official reference: <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands>
 
 Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 
@@ -1109,7 +1109,7 @@ Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
 
 ## GEOMCONSTRAINT
 
-Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-77111111-1111-2222-3333-444444444444.htm>
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D79452FB-DDA7-44C0-A9EA-F4EA656022D2.htm>
 
 Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 
@@ -1346,7 +1346,7 @@ Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 
 ## LAYON
 
-Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-7E111111-1111-2222-3333-444444444444.htm>
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-575562DA-547E-4247-8616-2F6684838B77.htm>
 
 Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 
@@ -1370,7 +1370,7 @@ Retrieved: 2026-12-10 · 5/5 pass · 0 gap(s) · 0 blocked
 
 ## LAYOUTMERGE
 
-Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-91111111-1111-2222-3333-444444444444.htm>
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-72D755E1-D065-403F-86CA-7730E539BB82.htm>
 
 Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 
@@ -1380,7 +1380,7 @@ Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 
 ## LAYOUTWIZARD
 
-Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-93111111-1111-2222-3333-444444444444.htm>
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-70FBE671-9B34-436E-A6B0-04C7A58D2057.htm>
 
 Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 
@@ -1420,7 +1420,7 @@ Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 
 ## LAYWALK
 
-Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-7D111111-1111-2222-3333-444444444444.htm>
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-5682CC98-D131-43B0-9E46-3A403E6FC087.htm>
 
 Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 
@@ -1450,7 +1450,7 @@ Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
 
 ## LEVEL
 
-Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-75111111-1111-2222-3333-444444444444.htm>
+Official reference: <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands>
 
 Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 
@@ -1460,7 +1460,7 @@ Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 
 ## LEVELEDIT
 
-Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-76111111-1111-2222-3333-444444444444.htm>
+Official reference: <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands>
 
 Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 
@@ -1491,7 +1491,7 @@ Retrieved: 2026-12-09 · 12/12 pass · 0 gap(s) · 0 blocked
 
 ## MAKEDRAWING
 
-Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-82111111-1111-2222-3333-444444444444.htm>
+Official reference: <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands>
 
 Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 
@@ -1563,7 +1563,7 @@ Retrieved: 2026-12-10 · 3/3 pass · 0 gap(s) · 0 blocked
 
 ## MLEADERCOLLECT
 
-Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-CF5FE822-9F89-475D-8724-E0843EE4C5D4.htm>
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-CFD5E822-9F89-475D-8724-E0843EE4C5D4.htm>
 
 Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
 
@@ -1603,7 +1603,7 @@ Retrieved: 2026-12-09 · 1/1 pass · 0 gap(s) · 0 blocked
 
 ## MSPACE
 
-Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-90111111-1111-2222-3333-444444444444.htm>
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-4FFCC0F6-ACA4-4C14-90BA-15A04E5ECA80.htm>
 
 Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 
@@ -1636,7 +1636,7 @@ Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
 
 ## MVSETUP
 
-Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-99111111-1111-2222-3333-444444444444.htm>
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D76CD04B-12FB-4E25-8C8B-B70F4904D1D6.htm>
 
 Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 
@@ -1646,7 +1646,7 @@ Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 
 ## NEWSHEET
 
-Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-7F222222-1111-2222-3333-444444444444.htm>
+Official reference: <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands>
 
 Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 
@@ -1808,7 +1808,7 @@ Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 
 ## PSPACE
 
-Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-8F111111-1111-2222-3333-444444444444.htm>
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-38E17265-2CF0-4A9F-8DF5-BC6A317C3683.htm>
 
 Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 
@@ -1828,7 +1828,7 @@ Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 
 ## PURGE
 
-Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-8E111111-1111-2222-3333-444444444444.htm>
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-D68BA47B-A79D-4F58-9715-0569CC24BCEF.htm>
 
 Retrieved: 2026-12-11 · 2/2 pass · 0 gap(s) · 0 blocked
 
@@ -1905,7 +1905,7 @@ Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 
 ## RENAME
 
-Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-8D111111-1111-2222-3333-444444444444.htm>
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-99C5072C-C71E-4BF7-9B3B-69B3BEA07940.htm>
 
 Retrieved: 2026-12-11 · 2/2 pass · 0 gap(s) · 0 blocked
 
@@ -1946,7 +1946,7 @@ Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
 
 ## SECTIONVIEW
 
-Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-89111111-1111-2222-3333-444444444444.htm>
+Official reference: <https://help.autodesk.com/view/ACD/2024/CHS/?page=commands>
 
 Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 
@@ -1976,7 +1976,7 @@ Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
 
 ## SETVAR
 
-Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-8C111111-1111-2222-3333-444444444444.htm>
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-01E38833-6D3A-4AA5-A446-C03B44E7AB56.htm>
 
 Retrieved: 2026-12-11 · 4/4 pass · 0 gap(s) · 0 blocked
 
@@ -2094,7 +2094,7 @@ Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
 
 ## TABLESTYLE
 
-Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-95111111-1111-2222-3333-444444444444.htm>
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-64621CE7-B7A2-42CD-897F-67ABE475D684.htm>
 
 Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 
@@ -2310,7 +2310,7 @@ Retrieved: 2026-12-10 · 1/1 pass · 0 gap(s) · 0 blocked
 
 ## UNITS
 
-Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-7A111111-1111-2222-3333-444444444444.htm>
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-1DAE2080-84E4-413E-BB4E-F5D2A96CB14A.htm>
 
 Retrieved: 2026-12-11 · 2/2 pass · 0 gap(s) · 0 blocked
 
@@ -2333,7 +2333,7 @@ Retrieved: 2026-12-10 · 3/3 pass · 0 gap(s) · 0 blocked
 
 ## VPORTS
 
-Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-97111111-1111-2222-3333-444444444444.htm>
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-BF45C5E3-ACA3-436A-B8E9-A17001A6F1D8.htm>
 
 Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 
@@ -2343,7 +2343,7 @@ Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 
 ## VSCURRENT
 
-Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-92111111-1111-2222-3333-444444444444.htm>
+Official reference: <https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-7990D01B-F913-497A-8623-631646AF135B.htm>
 
 Retrieved: 2026-12-11 · 1/1 pass · 0 gap(s) · 0 blocked
 

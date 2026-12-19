@@ -190,6 +190,118 @@ impl HostController {
         enabled
     }
 
+    /// The session `AUTOSNAP` bitcode (initial `63`).
+    ///
+    /// Session state only. Bit `8` is polar tracking (F10); bit `16` is object
+    /// snap tracking, which is stored and preserved but not implemented.
+    pub fn autosnap(&self) -> u16 {
+        self.session.autosnap()
+    }
+
+    /// Set the session `AUTOSNAP` bitcode (`SETVAR AUTOSNAP <n>`).
+    ///
+    /// Session state only: no database write, no history entry, and no persisted
+    /// preference. Turning the polar bit on also clears `ORTHO` (the documented
+    /// exclusion), and the file-settings dirty flag is refreshed because `ORTHO`
+    /// is one of the header values a save carries.
+    pub fn set_autosnap(&mut self, bits: u16) -> CadResult<()> {
+        self.session.set_autosnap(bits)?;
+        self.sync_file_settings_dirty();
+        Ok(())
+    }
+
+    /// Whether polar tracking is on (`AUTOSNAP` bit `8`, F10).
+    pub fn polar_tracking_enabled(&self) -> bool {
+        self.session.polar_tracking_enabled()
+    }
+
+    /// Enable or disable polar tracking for this session.
+    ///
+    /// Session state only; enabling it clears `ORTHO` (see [`crate::polar`]). The
+    /// file-settings dirty flag is refreshed for the same reason as
+    /// [`HostController::set_autosnap`].
+    pub fn set_polar_tracking_enabled(&mut self, enabled: bool) {
+        self.session.set_polar_tracking_enabled(enabled);
+        self.sync_file_settings_dirty();
+    }
+
+    /// Flip polar tracking and return the new state (F10 binding).
+    pub fn toggle_polar_tracking(&mut self) -> bool {
+        let enabled = self.session.toggle_polar_tracking();
+        self.sync_file_settings_dirty();
+        enabled
+    }
+
+    /// The session polar angle increment in degrees (`POLARANG`, initial `90`).
+    pub fn polar_increment(&self) -> f64 {
+        self.session.polar_increment()
+    }
+
+    /// Set the session polar angle increment (`SETVAR POLARANG <deg>`).
+    pub fn set_polar_increment(&mut self, increment: f64) -> CadResult<()> {
+        self.session.set_polar_increment(increment)
+    }
+
+    /// The stored additional polar angles (`POLARADDANG`).
+    pub fn polar_additional(&self) -> &[f64] {
+        self.session.polar_additional()
+    }
+
+    /// Set the stored additional polar angles (`SETVAR POLARADDANG <list>`).
+    pub fn set_polar_additional(&mut self, angles: Vec<f64>) -> CadResult<()> {
+        self.session.set_polar_additional(angles)
+    }
+
+    /// The session `POLARMODE` bitcode (initial `0`).
+    pub fn polar_mode(&self) -> u16 {
+        self.session.polar_mode()
+    }
+
+    /// Set the session `POLARMODE` bitcode (`SETVAR POLARMODE <n>`).
+    pub fn set_polar_mode(&mut self, bits: u16) -> CadResult<()> {
+        self.session.set_polar_mode(bits)
+    }
+
+    /// Whether the additional angles take part in tracking (`POLARMODE` bit `4`).
+    pub fn polar_use_additional_angles(&self) -> bool {
+        self.session.polar_use_additional_angles()
+    }
+
+    /// Whether polar angles are measured from the last segment (`POLARMODE` bit
+    /// `1`).
+    pub fn polar_relative_measurement(&self) -> bool {
+        self.session.polar_relative_measurement()
+    }
+
+    /// The polar-snap distance (`POLARDIST`, initial `0` = use `SNAPUNIT`).
+    pub fn polar_distance(&self) -> f64 {
+        self.session.polar_distance()
+    }
+
+    /// Set the polar-snap distance (`SETVAR POLARDIST <value>`).
+    pub fn set_polar_distance(&mut self, distance: f64) -> CadResult<()> {
+        self.session.set_polar_distance(distance)
+    }
+
+    /// The snap style (`SNAPTYPE`): `0` grid snap, `1` PolarSnap.
+    pub fn snap_type(&self) -> u8 {
+        self.session.snap_type()
+    }
+
+    /// Set the snap style (`SETVAR SNAPTYPE 0|1`).
+    pub fn set_snap_type(&mut self, snap_type: u8) -> CadResult<()> {
+        self.session.set_snap_type(snap_type)
+    }
+
+    /// The live polar tracking hint for the current preview, or `None`.
+    ///
+    /// Derived from the same inputs the capture/preview constraint uses
+    /// ([`crate::SessionState::polar_tracking_hint`]), so the chrome can never show
+    /// a tracking vector the next click would not use.
+    pub fn polar_tracking_hint(&self) -> Option<crate::polar::PolarTrackingHint> {
+        self.session.polar_tracking_hint()
+    }
+
     /// Whether idle pointer movement previews the entity under the cursor.
     ///
     /// See [`crate::SessionState::hover_preview`] for the default (`true`,

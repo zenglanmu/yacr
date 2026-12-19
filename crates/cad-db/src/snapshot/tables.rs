@@ -37,7 +37,9 @@ use cad_domain::{
     BlockId, Completeness, DimStyleId, EntityId, LayerId, LayoutId, LinetypeId, MLeaderPathType,
     MLeaderStyleId, MLeaderTextAngle, Point3, ScaleId, StyleId, Transform3,
 };
-pub(crate) use codec::{decode, encode};
+pub(crate) use codec::{
+    decode, decode_layer_attributes, encode, encode_layer_attributes, pid, value_of_id,
+};
 use serde_json::{Map, Value};
 use std::collections::BTreeMap;
 #[rustfmt::skip]

@@ -181,7 +181,7 @@ test('workspace presets capture and re-apply the status-bar item visibility', as
   assert.equal(preset.statusBarItems.coordinates, false);
   assert.equal(preset.statusBarItems.grid, false);
   assert.equal(preset.statusBarItems.ortho, true);
-  assert.equal(Object.keys(preset.statusBarItems).length, 13, 'only the thirteen status item ids are stored');
+  assert.equal(Object.keys(preset.statusBarItems).length, 14, 'only the fourteen status item ids are stored');
   applyStatusBarItems(preset.statusBarItems);
   assert.equal(statusBarItemsSnapshot().coordinates, false);
   assert.equal(statusBarItemsSnapshot().grid, false);

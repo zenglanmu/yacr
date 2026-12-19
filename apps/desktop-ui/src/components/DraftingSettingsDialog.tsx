@@ -31,6 +31,19 @@ import {
 import { DraftingSettingsBoundary } from './drafting-settings-placeholders.tsx';
 import { SnapGridTab } from './drafting-settings-snap-grid-tab.tsx';
 import { PolarTrackingTab } from './drafting-settings-polar-tracking-tab.tsx';
+import {
+  parsePolarDistance,
+  polarAdditionalCommand,
+  polarDistanceCommand,
+  polarIncrementCommand,
+  polarModeCommand,
+  polarTrackingCommand,
+  snapTypeCommand,
+  statusPolarAdditionalOn,
+  statusPolarRelative,
+  statusPolarSettings,
+  statusPolarTrackingOn,
+} from '../cad/polar-tracking.ts';
 import { ObjectSnapTab } from './drafting-settings-object-snap-tab.tsx';
 import { ObjectSnap3DTab } from './drafting-settings-3d-object-snap-tab.tsx';
 import './drafting-settings.css';
@@ -90,6 +103,7 @@ export function DraftingSettingsDialog({ onClose }: DraftingSettingsDialogProps)
   const status = shell.status;
   const [activeTab, setActiveTab] = useState<DraftingSettingsTabId>('snapGrid');
   const [spacingInput, setSpacingInput] = useState<string | null>(null);
+  const [polarDistanceInput, setPolarDistanceInput] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -128,6 +142,24 @@ export function DraftingSettingsDialog({ onClose }: DraftingSettingsDialogProps)
   const qpMode = statusQpMode(status);
   const qpLocation = statusQpLocation(status);
   const qpOn = qpMode !== null && qpMode > 0;
+  // The polar-tracking token block (AUTOSNAP / POLARANG / POLARADDANG /
+  // POLARMODE / POLARDIST / SNAPTYPE). Every control below reads it and writes
+  // through `SETVAR`; an older host that omits the block disables the whole page
+  // instead of showing guessed defaults. `polarDistanceInput` is draft text only:
+  // the applied value comes back from `cad_status`.
+  const polarKnown = status !== null && status.polar !== undefined && status.polar !== null;
+  const polar = statusPolarSettings(status);
+  const polarTrackingOn = statusPolarTrackingOn(status);
+  const polarAdditionalOn = statusPolarAdditionalOn(status);
+  const polarRelative = statusPolarRelative(status);
+  const polarDistance = polar.distance;
+  const polarDistanceText = polarDistanceInput ?? String(polarDistance);
+  const polarDistanceErrorKey = polarDistanceInput !== null
+    && parsePolarDistance(polarDistanceText) === null
+    ? 'drafting_settings.error.polar_distance_invalid'
+    : null;
+  const polarDistanceChanged = polarDistanceInput !== null
+    && polarDistanceText.trim() !== String(polarDistance);
 
   const snapAdmitted = shell.canCommand('SETVAR SNAP ON');
   const gridAdmitted = shell.canCommand('SETVAR GRID ON');
@@ -136,6 +168,11 @@ export function DraftingSettingsDialog({ onClose }: DraftingSettingsDialogProps)
   const osnapModeAdmitted = shell.canCommand('SETVAR OSMODE 0');
   const qpAdmitted = shell.canCommand('SETVAR QPMODE 0');
   const qpLocationAdmitted = shell.canCommand('SETVAR QPLOCATION 0');
+  const polarAdmitted = shell.canCommand('SETVAR AUTOSNAP 0');
+  const polarIncrementAdmitted = shell.canCommand('SETVAR POLARANG 90');
+  const polarModeAdmitted = shell.canCommand('SETVAR POLARMODE 0');
+  const polarDistanceAdmitted = shell.canCommand('SETVAR POLARDIST 0');
+  const snapTypeAdmitted = shell.canCommand('SETVAR SNAPTYPE 0');
 
   const snapDisabled = busy || !hasDocument || !snapKnown || !snapAdmitted;
   const gridDisabled = busy || !hasDocument || !gridKnown || !gridAdmitted;
@@ -147,6 +184,14 @@ export function DraftingSettingsDialog({ onClose }: DraftingSettingsDialogProps)
   const dynamicDisabled = busy || !hasStatus;
   const qpDisabled = busy || !hasDocument || qpMode === null || !qpAdmitted;
   const qpLocationDisabled = busy || !hasDocument || qpLocation === null || !qpLocationAdmitted;
+  const polarTrackingDisabled = busy || !hasDocument || !polarKnown || !polarAdmitted;
+  const polarIncrementDisabled = busy || !hasDocument || !polarKnown || !polarIncrementAdmitted;
+  const polarAdditionalDisabled = busy || !hasDocument || !polarKnown || !polarModeAdmitted;
+  const polarMeasurementDisabled = busy || !hasDocument || !polarKnown || !polarModeAdmitted;
+  const polarDistanceDisabled = busy || !hasDocument || !polarKnown;
+  const polarDistanceApplyDisabled = polarDistanceDisabled || !polarDistanceAdmitted
+    || !polarDistanceChanged || polarDistanceErrorKey !== null;
+  const snapTypeDisabled = busy || !hasDocument || !polarKnown || !snapTypeAdmitted;
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -269,6 +314,48 @@ export function DraftingSettingsDialog({ onClose }: DraftingSettingsDialogProps)
     await runCommand(`SETVAR QPLOCATION ${location}`);
   }
 
+  // Polar tracking: F10 through the same `SETVAR AUTOSNAP <mask>` write the
+  // status-bar chip uses, so the two can never disagree about the bit.
+  async function togglePolarTracking(next: boolean) {
+    if (polarTrackingDisabled || next === polarTrackingOn) return;
+    await runCommand(polarTrackingCommand(status, next));
+  }
+
+  async function selectPolarIncrement(degrees: number) {
+    if (polarIncrementDisabled || degrees === polar.incrementDegrees) return;
+    await runCommand(polarIncrementCommand(degrees));
+  }
+
+  async function togglePolarAdditional(next: boolean) {
+    if (polarAdditionalDisabled || next === polarAdditionalOn) return;
+    await runCommand(polarModeCommand(polar.mode, 4, next));
+  }
+
+  async function setPolarAngles(angles: readonly number[]) {
+    if (polarAdditionalDisabled) return;
+    await runCommand(polarAdditionalCommand(angles));
+  }
+
+  async function selectPolarMeasurement(relative: boolean) {
+    if (polarMeasurementDisabled || relative === polarRelative) return;
+    await runCommand(polarModeCommand(polar.mode, 1, relative));
+  }
+
+  async function selectSnapType(next: number) {
+    if (snapTypeDisabled || next === polar.snapType) return;
+    await runCommand(snapTypeCommand(next));
+  }
+
+  async function applyPolarDistance(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (polarDistanceApplyDisabled) return;
+    const distance = parsePolarDistance(polarDistanceText);
+    if (distance === null) return;
+    const ok = await runCommand(polarDistanceCommand(distance));
+    // The echoed `cad_status.polar.distance` is the authority.
+    if (ok) setPolarDistanceInput(null);
+  }
+
   async function confirmOk() {
     if (busy) return;
     if (spacingInput !== null && !isPositiveSnapSpacing(spacingText.trim())) {
@@ -280,6 +367,19 @@ export function DraftingSettingsDialog({ onClose }: DraftingSettingsDialogProps)
       const ok = await runCommand(`SETVAR SNAPUNIT ${spacingText.trim()}`);
       if (!ok) return;
       setSpacingInput(null);
+    }
+    if (polarDistanceInput !== null && polarDistanceErrorKey !== null) {
+      setActiveTab('snapGrid');
+      setError(t('drafting_settings.error.polar_distance_invalid'));
+      return;
+    }
+    if (polarDistanceInput !== null && polarDistanceChanged
+      && !polarDistanceDisabled && polarDistanceAdmitted) {
+      const distance = parsePolarDistance(polarDistanceText);
+      if (distance === null) return;
+      const ok = await runCommand(polarDistanceCommand(distance));
+      if (!ok) return;
+      setPolarDistanceInput(null);
     }
     onClose();
   }
@@ -374,7 +474,16 @@ export function DraftingSettingsDialog({ onClose }: DraftingSettingsDialogProps)
                 spacingApplyDisabled={spacingApplyDisabled}
                 spacingErrorKey={spacingErrorKey}
                 busy={busy}
+                snapType={polar.snapType}
+                snapTypeDisabled={snapTypeDisabled}
+                polarDistanceText={polarDistanceText}
+                polarDistanceDisabled={polarDistanceDisabled}
+                polarDistanceApplyDisabled={polarDistanceApplyDisabled}
+                polarDistanceErrorKey={polarDistanceErrorKey}
                 onSpacingChange={value => setSpacingInput(value)}
+                onSelectSnapType={next => { void selectSnapType(next); }}
+                onPolarDistanceChange={value => setPolarDistanceInput(value)}
+                onApplyPolarDistance={event => { void applyPolarDistance(event); }}
                 onToggleSnap={next => { void toggleSnap(next); }}
                 onToggleGrid={next => { void toggleGrid(next); }}
                 onApplySpacing={event => { void applySnapSpacing(event); }}
@@ -382,7 +491,21 @@ export function DraftingSettingsDialog({ onClose }: DraftingSettingsDialogProps)
             ) : null}
 
             {activeTab === 'polarTracking' ? (
-              <PolarTrackingTab />
+              <PolarTrackingTab
+                hasDocument={hasDocument}
+                polarKnown={polarKnown}
+                polar={polar}
+                trackingDisabled={polarTrackingDisabled}
+                incrementDisabled={polarIncrementDisabled}
+                additionalDisabled={polarAdditionalDisabled}
+                measurementDisabled={polarMeasurementDisabled}
+                busy={busy}
+                onToggleTracking={next => { void togglePolarTracking(next); }}
+                onSelectIncrement={degrees => { void selectPolarIncrement(degrees); }}
+                onToggleAdditional={next => { void togglePolarAdditional(next); }}
+                onSetAngles={angles => { void setPolarAngles(angles); }}
+                onSelectMeasurement={relative => { void selectPolarMeasurement(relative); }}
+              />
             ) : null}
 
             {activeTab === 'objectSnap' ? (

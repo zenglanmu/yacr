@@ -47,6 +47,37 @@ import type {
   CadScaleStatus,
 } from './cad-status-drawing.ts';
 
+/**
+ * The polar-tracking token block (`cad_status.polar`).
+ *
+ * All six fields are session state: `AUTOSNAP` bit `8` is the polar switch (F10)
+ * and is mutually exclusive with `orthoEnabled`; bit `16` (object snap tracking) is
+ * stored but not implemented by this host. The rest are the documented `POLARANG` /
+ * `POLARADDANG` / `POLARMODE` / `POLARDIST` / `SNAPTYPE` values.
+ */
+export interface CadPolarSettings {
+  /** `AUTOSNAP` bitcode (`0..=63`). */
+  readonly autosnap: number;
+  /** `POLARANG` increment in degrees, `(0, 360)`. */
+  readonly incrementDegrees: number;
+  /** `POLARADDANG` angles in degrees, in typed order (at most ten). */
+  readonly additionalAngles: readonly number[];
+  /** `POLARMODE` bitcode (`0..=15`). */
+  readonly mode: number;
+  /** `POLARDIST` distance (`0` = use the `SNAPUNIT` spacing). */
+  readonly distance: number;
+  /** `SNAPTYPE`: `0` grid snap, `1` PolarSnap. */
+  readonly snapType: number;
+}
+
+/** The acquired polar tracking angle and its projected distance. */
+export interface CadPolarTracking {
+  /** The tracked angle in degrees, `[0, 360)`. */
+  readonly angleDegrees: number;
+  /** The projected distance along the tracking ray, in drawing units. */
+  readonly distance: number;
+}
+
 /** One custom document property (`DWGPROPS CUSTOM <name> <value>`). */
 export interface CadCustomDocumentProperty {
   readonly name: string;
@@ -180,6 +211,25 @@ export interface CadStatus {
   /** Session grid-snap spacing in drawing units (finite, strictly positive). */
   readonly snapSpacing: number;
   readonly orthoEnabled: boolean;
+  /**
+   * The polar-tracking session tokens (`AUTOSNAP`, `POLARANG`, `POLARADDANG`,
+   * `POLARMODE`, `POLARDIST`, `SNAPTYPE`), as one flat block.
+   *
+   * Optional so a pre-polar host payload still parses; the readers then apply the
+   * documented initial values (`autosnap` 63, `incrementDegrees` 90, no additional
+   * angles, `mode` 0, `distance` 0, `snapType` 0). Every field is a
+   * registry-style session variable: `SETVAR` writes it and the next snapshot
+   * echoes it, so the chrome never mirrors a local copy.
+   */
+  readonly polar?: CadPolarSettings;
+  /**
+   * The live polar tracking vector, or `null`/absent while nothing is acquired.
+   *
+   * Additive optional projection: the near-cursor overlay prints the same angle
+   * and distance the next click would use. An absent value means "no tracking
+   * vector", never a fabricated one.
+   */
+  readonly polarTracking?: CadPolarTracking | null;
   /**
    * AutoCAD `DYNMODE` (`0` off, `1` coordinates, `2` prompt, `3` both). Absent
    * on an older host, which reads as the documented default `3`.

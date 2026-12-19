@@ -242,14 +242,26 @@ impl SessionState {
     /// (`variables.file_settings.ortho`), and the command writes no database,
     /// history entry or ChangeSet. See [`crate::ortho`] for the rule the
     /// capture and preview paths apply while this is on.
+    ///
+    /// Enabling `ORTHO` clears polar tracking (`AUTOSNAP` bit `8`): the two
+    /// constraints are mutually exclusive, and the setters own both directions of
+    /// that rule (see [`crate::polar`]).
     pub fn set_ortho_enabled(&mut self, enabled: bool) {
         self.ortho_enabled = enabled;
+        if enabled {
+            self.autosnap &= !crate::polar::AUTOSNAP_POLAR_TRACKING;
+        }
     }
 
     /// Flip the `ORTHO` drafting constraint and return the new state (F8 binding).
+    ///
+    /// Routed through [`SessionState::set_ortho_enabled`], so the toggle clears
+    /// polar tracking exactly like a typed `ORTHO ON` does — one exclusion rule,
+    /// never a second copy.
     pub fn toggle_ortho(&mut self) -> bool {
-        self.ortho_enabled = !self.ortho_enabled;
-        self.ortho_enabled
+        let enabled = !self.ortho_enabled;
+        self.set_ortho_enabled(enabled);
+        enabled
     }
 
     /// AutoCAD 2024's initial `QPMODE` value (`-1`): automatic Quick Properties

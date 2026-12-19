@@ -67,6 +67,7 @@ import {
   isBattmanDialogCommand,
   isEnhancedAttributeEditorDialogCommand,
 } from '../cad/block-attribute-dialog.ts';
+import { isAttributeDefinitionDialogCommand } from '../cad/attribute-definition.ts';
 import { isImageAdjustDialogCommand } from '../properties/image-adjust.ts';
 import { isLayerWalkDialogCommand } from '../layers/layer-walk.ts';
 import { isPropertiesCommand } from '../properties/properties.ts';
@@ -160,6 +161,14 @@ export type LocalSelectorResult =
   | { readonly kind: 'blockAttributeManager' }
   /** Open the Enhanced Attribute Editor dialog (bare `EATTEDIT`). */
   | { readonly kind: 'enhancedAttributeEditor' }
+  /**
+   * Open the Attribute Definition dialog (bare `ATTDEF`).
+   *
+   * The argument forms (`ATTDEF <block> <tag> <default> …`, `-ATTDEF …`) and the
+   * neighbouring attribute words keep reaching the router, so only the bare
+   * token lands here.
+   */
+  | { readonly kind: 'attributeDefinition' }
   /** Open the AutoCAD 2024-style Drafting Settings dialog (`DSETTINGS`). */
   | { readonly kind: 'draftingSettings' }
   | { readonly kind: 'quickProperties' }
@@ -311,6 +320,9 @@ export function localSelectorFor(text: string, layout: LayoutMode): LocalSelecto
   if (isInsertTableDialogCommand(text)) return { kind: 'insertTable' };
   if (isBattmanDialogCommand(text)) return { kind: 'blockAttributeManager' };
   if (isEnhancedAttributeEditorDialogCommand(text)) return { kind: 'enhancedAttributeEditor' };
+  // Bare `ATTDEF` is the dialog; the typed `ATTDEF <block> <tag> <default> …`
+  // line is the host's write and is never intercepted.
+  if (isAttributeDefinitionDialogCommand(text)) return { kind: 'attributeDefinition' };
   if (isDSettingsCommand(text)) return { kind: 'draftingSettings' };
   if (isImageAdjustDialogCommand(text)) return { kind: 'imageAdjust' };
   if (isQuickPropertiesCommand(text)) {
@@ -452,6 +464,8 @@ export interface LocalSelectorHost {
   readonly openBlockAttributeManager: () => void;
   /** Open the Enhanced Attribute Editor dialog (bare `EATTEDIT`). */
   readonly openEnhancedAttributeEditor: () => void;
+  /** Open the Attribute Definition dialog (bare `ATTDEF`; argument forms stay the host's). */
+  readonly openAttributeDefinition: () => void;
   /** Open the Drafting Settings dialog (bare DSETTINGS). */
   readonly openDraftingSettings: () => void;
   /** Open the Image Adjust dialog (bare `IMAGEADJUST`). */
@@ -556,6 +570,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
     openInsertTable,
     openBlockAttributeManager,
     openEnhancedAttributeEditor,
+    openAttributeDefinition,
     openDraftingSettings,
     openImageAdjust,
     openQuickProperties,
@@ -633,6 +648,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
       case 'insertTable': openInsertTable(); break;
       case 'blockAttributeManager': openBlockAttributeManager(); break;
       case 'enhancedAttributeEditor': openEnhancedAttributeEditor(); break;
+      case 'attributeDefinition': openAttributeDefinition(); break;
       case 'draftingSettings': openDraftingSettings(); break;
       case 'imageAdjust': openImageAdjust(); break;
       case 'quickProperties': openQuickProperties(); break;
@@ -730,6 +746,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
     openDraftingSettings,
     openBlockAttributeManager,
     openEnhancedAttributeEditor,
+    openAttributeDefinition,
     setQuickView,
     closeQuickView,
     refreshQuickView,

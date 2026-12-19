@@ -132,6 +132,30 @@ production selection rows (`clickEntityRow: "position"`, optional
 Playwright pointer click. It never calls a selection API to perform the edit, and
 it still asserts the creation/edit effect the requirement names.
 
+### `official.url` hygiene
+
+`official.url` must be a **live** Autodesk 2024 page, not a plausible-looking
+identifier:
+
+* **Official command** (the name exists in `catalog.json`): link the command page
+  `https://help.autodesk.com/cloudhelp/2024/CHS/AutoCAD-Core/files/GUID-<real>.htm`
+  and set `official.title` to the page title it actually returns. Swapping
+  `CHS`/`ENU` in the same GUID yields the other locale. Express tools keep their
+  own page title (`LAYOUTMERGE (Express Tool)`), dash-prefixed commands keep the
+  dash (`-LAYER`, `-DIMSTYLE`).
+* **Project-invented command** (`BOM*`, `DRAW*`, `LEVEL*`, `DATUM*`,
+  `SECTIONVIEW`, `DETAILVIEW`, `MAKEDRAWING`, `NEWSHEET`, …): Autodesk publishes
+  no page, so point at the official command index
+  `https://help.autodesk.com/view/ACD/2024/CHS/?page=commands` — the same value
+  as `OFFICIAL_INDEX` in `scripts/build-command-conformance-catalog.py` — and say
+  so in `official.title`. Never invent a GUID for such a command.
+* Verify before committing: `curl -s -o /dev/null -w '%{http_code}' <url>` must
+  print `200`. The `?guid=` viewer form answers `200` even for a nonexistent
+  GUID, so it is not a validity check; only
+  `cloudhelp/2024/<CHS|ENU>/AutoCAD-Core/files/GUID-….htm` proves the page
+  exists. Placeholder shapes (`GUID-…111111-1111-2222-3333-444444444444`) are
+  always 404.
+
 ## Add a command
 
 1. Copy an existing spec in `specs/` and set `id`, `displayName`, `official` and

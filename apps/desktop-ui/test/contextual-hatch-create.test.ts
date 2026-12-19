@@ -16,6 +16,7 @@ import {
   HATCH_CREATION_TAB,
   HATCH_CREATION_TAB_ID,
   HATCH_CREATION_TOOL_KEYS,
+  HATCH_PATTERN_PALETTE_ACTION,
   contextualHatchCreationTab,
   hatchCreationActive,
 } from '../src/ribbon/contextual-hatch-create.ts';
@@ -90,7 +91,7 @@ test('every creation row is either live with one token or a labelled pending row
   const pending = new Set(items.filter(item => item.pendingKey !== undefined).map(item => item.id));
   for (const id of [
     'HATCHSELECTOBJECTS', 'HATCHREMOVEBOUNDARIES', 'HATCHDISPLAYBOUNDARY', 'HATCHRETAINBOUNDARIES',
-    'HATCHBOUNDARYSETVIEWPORT', 'HATCHBOUNDARYSETNEW', 'HATCHPATTERNPALETTE', 'HATCHCUSTOMPATTERN',
+    'HATCHBOUNDARYSETVIEWPORT', 'HATCHBOUNDARYSETNEW', 'HATCHCUSTOMPATTERN',
     'HATCHCREATIONHATCHCOLOR', 'HATCHCREATIONBACKGROUND', 'HATCHCREATIONTRANSPARENCY',
     'HATCHCREATIONLAYER', 'HATCHCREATIONPAPERSPACE', 'HATCHCREATIONISOPENWIDTH',
     'HATCHCREATIONSETORIGIN', 'HATCHCREATIONORIGINCORNER', 'HATCHCREATIONUSECURRENTORIGIN',
@@ -99,6 +100,14 @@ test('every creation row is either live with one token or a labelled pending row
   ]) {
     assert.ok(pending.has(id), `missing pending creation row ${id}`);
   }
+  // The Pattern panel's palette row is **live**: it opens the pattern library
+  // dialog on the chrome-local action token (no router command, no payload), and
+  // the dialog writes the pick on the one tool-parameter channel.
+  const palette = items.find(item => item.id === 'HATCHPATTERNPALETTE');
+  assert.ok(palette, 'the Pattern panel keeps its palette row');
+  assert.equal(palette.action, HATCH_PATTERN_PALETTE_ACTION);
+  assert.equal(palette.pendingKey, undefined, 'a live row states no refusal');
+  assert.equal(palette.command, undefined, 'the palette has no router command');
 });
 
 test('every live creation command is a name the router advertises', () => {

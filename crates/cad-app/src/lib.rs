@@ -43,6 +43,7 @@ pub mod plugin_api;
 pub mod plugin_prompt;
 pub mod point_cloud;
 pub mod point_report;
+pub mod polar;
 pub mod property_value;
 pub mod recovery;
 pub mod render_scene;
@@ -279,6 +280,16 @@ pub use picking::{
 };
 pub use plugin_api::PluginDocument;
 pub use point_report::{unit_symbol, IdSpace, InputSnap, PointReport};
+pub use polar::{
+    additional_angle_is_valid, angular_distance, direction_degrees, nearest_tracking_angle,
+    normalize_degrees, polar_constrain, polar_distance_is_valid, polar_distance_snap,
+    polar_increment_is_valid, polar_tracking_hint, PolarSettings, PolarSnap, PolarTrackingHint,
+    AUTOSNAP_MAX, AUTOSNAP_OBJECT_SNAP_TRACKING, AUTOSNAP_POLAR_TRACKING, DEFAULT_AUTOSNAP,
+    DEFAULT_POLARMODE, DEFAULT_POLAR_ACQUISITION_DEGREES, DEFAULT_POLAR_DISTANCE,
+    DEFAULT_POLAR_INCREMENT_DEGREES, MAX_POLAR_ADDITIONAL_ANGLES, POLARMODE_ADDITIONAL_ANGLES,
+    POLARMODE_MAX, POLARMODE_OBJECT_SNAP_TRACKING_POLAR, POLARMODE_RELATIVE_TO_LAST_SEGMENT,
+    POLARMODE_SHIFT_TO_ACQUIRE, POLAR_ANGLE_PRESETS, SNAP_TYPE_GRID, SNAP_TYPE_POLAR,
+};
 pub use recovery::{ActiveBackendKind, BackendFailure, BackendOutcome};
 pub use selection::{
     entity_property_rows, enum_options, property_row_editable, PropertyGroup, PropertyKind,

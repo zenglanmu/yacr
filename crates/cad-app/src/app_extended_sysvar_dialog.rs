@@ -147,6 +147,26 @@ impl Application {
         if let Some(location) = parsed.qp_location {
             session.set_qp_location(location)?;
         }
+        // The polar-tracking tokens are session-only; `set_autosnap` applies the
+        // same `ORTHO` exclusion the `SETVAR` writer does.
+        if let Some(bits) = parsed.autosnap {
+            session.set_autosnap(bits)?;
+        }
+        if let Some(increment) = parsed.polar_increment {
+            session.set_polar_increment(increment)?;
+        }
+        if let Some(angles) = parsed.polar_additional {
+            session.set_polar_additional(angles)?;
+        }
+        if let Some(bits) = parsed.polar_mode {
+            session.set_polar_mode(bits)?;
+        }
+        if let Some(distance) = parsed.polar_distance {
+            session.set_polar_distance(distance)?;
+        }
+        if let Some(snap_type) = parsed.snap_type {
+            session.set_snap_type(snap_type)?;
+        }
         if let Some(height) = parsed.text_size {
             session.set_tool_parameter(ToolParameter::TextHeight, ToolValue::Number(height))?;
         }
@@ -299,6 +319,13 @@ struct ParsedAssignments {
     osnap_mode: Option<u16>,
     qp_mode: Option<i16>,
     qp_location: Option<u8>,
+    // The polar-tracking tokens (registry-style, session-only).
+    autosnap: Option<u16>,
+    polar_increment: Option<f64>,
+    polar_additional: Option<Vec<f64>>,
+    polar_mode: Option<u16>,
+    polar_distance: Option<f64>,
+    snap_type: Option<u8>,
     text_size: Option<f64>,
     wipeout: Option<WipeoutFrames>,
     cvport: Option<usize>,
@@ -377,6 +404,48 @@ impl ParsedAssignments {
                     parsed.qp_location =
                         Some(SessionState::parse_qp_location(value).ok_or_else(|| {
                             invalid_value(&name, value, "0 (cursor-dependent) or 1 (static)")
+                        })?)
+                }
+                // The polar-tracking tokens: the same strict grammars `SETVAR`
+                // uses, so a restore can never store a value the writer refuses.
+                "AUTOSNAP" => {
+                    parsed.autosnap = Some(
+                        SessionState::parse_autosnap(value)
+                            .ok_or_else(|| invalid_value(&name, value, "one integer in 0..=63"))?,
+                    )
+                }
+                "POLARANG" => {
+                    parsed.polar_increment =
+                        Some(SessionState::parse_polar_increment(value).ok_or_else(|| {
+                            invalid_value(&name, value, "one decimal increment in (0, 360)")
+                        })?)
+                }
+                "POLARADDANG" => {
+                    parsed.polar_additional =
+                        Some(SessionState::parse_polar_additional(value).ok_or_else(|| {
+                            invalid_value(
+                                &name,
+                                value,
+                                "up to ten `;`-separated angles in [0, 360) (empty clears)",
+                            )
+                        })?)
+                }
+                "POLARMODE" => {
+                    parsed.polar_mode = Some(
+                        SessionState::parse_polar_mode(value)
+                            .ok_or_else(|| invalid_value(&name, value, "one integer in 0..=15"))?,
+                    )
+                }
+                "POLARDIST" => {
+                    parsed.polar_distance =
+                        Some(SessionState::parse_polar_distance(value).ok_or_else(|| {
+                            invalid_value(&name, value, "one finite distance >= 0")
+                        })?)
+                }
+                "SNAPTYPE" => {
+                    parsed.snap_type =
+                        Some(SessionState::parse_snap_type(value).ok_or_else(|| {
+                            invalid_value(&name, value, "0 (grid snap) or 1 (PolarSnap)")
                         })?)
                 }
                 "TEXTSIZE" => {

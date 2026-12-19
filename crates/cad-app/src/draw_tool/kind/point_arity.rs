@@ -71,7 +71,7 @@ impl DrawToolKind {
     /// Every kind, in the order the UI selector presents them. This is the one
     /// authoritative ordering; the UI shell mirrors it instead of keeping a
     /// second hand-written list that can drift.
-    pub const ALL: [DrawToolKind; 79] = [
+    pub const ALL: [DrawToolKind; 80] = [
         DrawToolKind::Line,
         DrawToolKind::Circle,
         DrawToolKind::Arc,
@@ -210,6 +210,9 @@ impl DrawToolKind {
         // ARC2POINT is appended for index stability (the shell mirrors `ALL` by
         // index); it is a real three-point capture started by its selector.
         DrawToolKind::Arc2Point,
+        // HATCHPICK is the HATCH command's pick-points capture (one internal
+        // point in P0); appended last so every pre-existing index stays stable.
+        DrawToolKind::HatchPick,
     ];
 
     /// Stable, locale-independent machine key (never translated).
@@ -262,6 +265,7 @@ impl DrawToolKind {
             Self::CutBase => "cutbase",
             Self::PasteClip => "pasteclip",
             Self::HatchPoint => "hatchpoint",
+            Self::HatchPick => "hatchpick",
             Self::Break => "break",
             Self::BreakAtPoint => "breakatpoint",
             Self::Divide => "divide",
@@ -348,6 +352,7 @@ impl DrawToolKind {
             "cutbase" => Some(Self::CutBase),
             "pasteclip" => Some(Self::PasteClip),
             "hatchpoint" => Some(Self::HatchPoint),
+            "hatchpick" => Some(Self::HatchPick),
             "break" => Some(Self::Break),
             "breakatpoint" => Some(Self::BreakAtPoint),
             "divide" => Some(Self::Divide),
