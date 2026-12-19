@@ -310,10 +310,20 @@ impl VendorSource {
     }
 }
 
+/// Decoded entity XDATA strings for one registered application.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct VendorXData {
+    /// Registered application name (DXF group 1001).
+    pub application: String,
+    /// Group-1000 string values in stored order.
+    pub strings: Vec<String>,
+}
+
 /// One vendor record, byte-for-byte what the plugin needs.
 ///
-/// The import copies bytes only; it never interprets the vendor layout. This is a
-/// payload pass-through, not a second document model.
+/// The import copies the class streams; the only interpreted data is the
+/// entity's XDATA string list, carried beside them for display decoders. This is
+/// a payload pass-through, not a second document model.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VendorRecord {
     /// The vendor class name (for example a `TCH_*` class).
@@ -344,6 +354,9 @@ pub struct VendorRecord {
     pub handle_skip_bits: u32,
     /// Handles referenced by a proxy record (soft/hard pointers).
     pub references: Vec<u64>,
+    /// Decoded entity XDATA strings (per registered application). The class
+    /// streams do not carry this data, so it travels beside them.
+    pub xdata: Vec<VendorXData>,
 }
 
 pub struct ImportedDrawing {

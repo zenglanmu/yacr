@@ -58,6 +58,9 @@ pub const BLOCK_FIT_EXTENT_EPSILON: f64 = 1.0e-6;
 /// Records frame magic (`"YAND"`, little-endian).
 pub const RECORDS_MAGIC: u32 = 0x5941_4e44;
 
+/// Optional records-frame XDATA trailer magic (`"YADX"`, little-endian).
+pub const RECORDS_XDATA_MAGIC: u32 = 0x5844_4159;
+
 /// Upper bound of records copied into one frame.
 pub const MAX_VENDOR_RECORDS: usize = 200_000;
 
@@ -294,7 +297,46 @@ pub fn encode_records_frame(
             return Err("vendor.records_frame_too_large".to_string());
         }
     }
+    let xdata_records: Vec<&VendorRecord> = records
+        .iter()
+        .filter(|record| !record.xdata.is_empty())
+        .collect();
+    if !xdata_records.is_empty() {
+        frame.extend_from_slice(&RECORDS_XDATA_MAGIC.to_le_bytes());
+        frame.extend_from_slice(&VENDOR_ABI_VERSION.to_le_bytes());
+        let count = u32::try_from(xdata_records.len())
+            .map_err(|_| "vendor.too_many_records".to_string())?;
+        frame.extend_from_slice(&count.to_le_bytes());
+        for record in xdata_records {
+            frame.extend_from_slice(&record.handle.to_le_bytes());
+            let group_count = u32::try_from(record.xdata.len())
+                .map_err(|_| "vendor.xdata_too_many_groups".to_string())?;
+            frame.extend_from_slice(&group_count.to_le_bytes());
+            for group in &record.xdata {
+                push_bounded_string(&mut frame, &group.application)?;
+                let string_count = u32::try_from(group.strings.len())
+                    .map_err(|_| "vendor.xdata_too_many_strings".to_string())?;
+                frame.extend_from_slice(&string_count.to_le_bytes());
+                for value in &group.strings {
+                    push_bounded_string(&mut frame, value)?;
+                }
+            }
+            if frame.len() > MAX_RECORDS_FRAME_BYTES {
+                return Err("vendor.records_frame_too_large".to_string());
+            }
+        }
+    }
     Ok(frame)
+}
+
+/// Append a UTF-8 string as `u32 byte_length` + bytes.
+fn push_bounded_string(frame: &mut Vec<u8>, value: &str) -> Result<(), String> {
+    let bytes = value.as_bytes();
+    let length =
+        u32::try_from(bytes.len()).map_err(|_| "vendor.xdata_string_too_long".to_string())?;
+    frame.extend_from_slice(&length.to_le_bytes());
+    frame.extend_from_slice(bytes);
+    Ok(())
 }
 
 /// Host → plugin semantics frame magic (`"YANS"`, ADR-0030 D8).
@@ -378,7 +420,7 @@ pub fn empty_store() -> Arc<VendorRepresentationStore> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{VendorRecord, VendorSource};
+    use crate::{VendorRecord, VendorSource, VendorXData};
 
     fn record(handle: u64) -> VendorRecord {
         VendorRecord {
@@ -396,6 +438,7 @@ mod tests {
             text_skip_bits: 0,
             handle_skip_bits: 0,
             references: Vec::new(),
+            xdata: Vec::new(),
         }
     }
 
@@ -469,5 +512,35 @@ mod tests {
         assert_eq!(&frame[8..16], &3u64.to_le_bytes());
         assert_eq!(&frame[16..24], &3u64.to_le_bytes());
         assert_eq!(&frame[24..28], &1u32.to_le_bytes());
+    }
+
+    #[test]
+    fn xdata_is_an_optional_trailer_after_the_records() {
+        let plain = record(0x2c);
+        let plain_frame = encode_records_frame(3, 3, &[plain.clone()]).expect("plain frame");
+        assert!(!plain_frame
+            .windows(4)
+            .any(|window| window == RECORDS_XDATA_MAGIC.to_le_bytes()));
+
+        let mut tagged = plain;
+        tagged.xdata = vec![VendorXData {
+            application: "PIPE-SERIAL".to_string(),
+            strings: vec!["7".to_string()],
+        }];
+        let frame = encode_records_frame(3, 3, &[tagged]).expect("tagged frame");
+        assert_eq!(&frame[..plain_frame.len()], &plain_frame[..]);
+        assert_eq!(&frame[4..8], &VENDOR_ABI_VERSION.to_le_bytes());
+        let trailer = &frame[plain_frame.len()..];
+        assert_eq!(&trailer[0..4], &RECORDS_XDATA_MAGIC.to_le_bytes());
+        assert_eq!(&trailer[4..8], &VENDOR_ABI_VERSION.to_le_bytes());
+        assert_eq!(&trailer[8..12], &1u32.to_le_bytes());
+        assert_eq!(&trailer[12..20], &0x2cu64.to_le_bytes());
+        assert_eq!(&trailer[20..24], &1u32.to_le_bytes());
+        assert_eq!(&trailer[24..28], &11u32.to_le_bytes());
+        assert_eq!(&trailer[28..39], b"PIPE-SERIAL");
+        assert_eq!(&trailer[39..43], &1u32.to_le_bytes());
+        assert_eq!(&trailer[43..47], &1u32.to_le_bytes());
+        assert_eq!(&trailer[47..48], b"7");
+        assert_eq!(trailer.len(), 48);
     }
 }

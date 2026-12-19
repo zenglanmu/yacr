@@ -32,12 +32,13 @@
 use std::collections::{HashMap, HashSet};
 
 use acadrust::document::CadDocument;
-use acadrust::entities::{EntityType, ExtendedEntityData};
+use acadrust::entities::{EntityCommon, EntityType, ExtendedEntityData};
 use acadrust::io::dwg::dwg_stream_readers::bit_reader::DwgBitReader;
 use acadrust::io::dwg::dwg_stream_readers::merged_reader::DwgMergedReader;
 use acadrust::io::dwg::dwg_stream_readers::object_reader::DwgObjectReader;
 use acadrust::io::dwg::dwg_version::DwgVersion;
 use acadrust::types::DxfVersion;
+use acadrust::xdata::XDataValue;
 
 /// Upper bound of records copied into one pass.
 pub const MAX_VENDOR_RECORDS: usize = 200_000;
@@ -51,7 +52,7 @@ pub const MAX_VENDOR_STREAM_BYTES: usize = 16 * 1024 * 1024;
 // The record shape is part of the format-neutral import contract: the import
 // copies bytes and the host/plugin decodes them, so the type lives in
 // `cad-connector-core` and is re-exported here unchanged.
-pub use cad_connector_core::{VendorRecord, VendorSource};
+pub use cad_connector_core::{VendorRecord, VendorSource, VendorXData};
 
 /// The extraction result carried by the import.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -115,7 +116,7 @@ pub fn extract_vendor_records(document: &CadDocument) -> VendorExtraction {
 }
 
 fn unknown_record(
-    _document: &CadDocument,
+    document: &CadDocument,
     unknown: &acadrust::entities::UnknownEntity,
 ) -> Option<VendorRecord> {
     let raw = unknown.raw_dwg_data.as_deref()?;
@@ -139,6 +140,7 @@ fn unknown_record(
         text_skip_bits,
         handle_skip_bits,
         references: Vec::new(),
+        xdata: vendor_xdata(document, &unknown.common),
     })
 }
 
@@ -180,7 +182,48 @@ fn proxy_record(
             .iter()
             .map(|reference| reference.handle.value())
             .collect(),
+        xdata: vendor_xdata(document, &extended.common),
     })
+}
+
+/// Copy the entity's decoded XDATA strings per registered application.
+///
+/// The DWG object reader decodes EED blocks into structured records; a raw
+/// blob whose application was not resolved yet is decoded here as a fallback.
+/// Only group-1000 string values are carried: they are the vendor payload the
+/// display decoders read, and every other XDATA type stays with acadrust.
+fn vendor_xdata(document: &CadDocument, common: &EntityCommon) -> Vec<VendorXData> {
+    let decoded = common.extended_data.records();
+    let fallback = if decoded.is_empty() && !common.extended_data.raw_dwg_eed.is_empty() {
+        acadrust::io::dwg::eed_codec::decode_xdata(&common.extended_data.raw_dwg_eed, document)
+    } else {
+        Vec::new()
+    };
+    let records = if decoded.is_empty() {
+        &fallback[..]
+    } else {
+        decoded
+    };
+    records
+        .iter()
+        .filter_map(|record| {
+            let strings: Vec<String> = record
+                .values
+                .iter()
+                .filter_map(|value| match value {
+                    XDataValue::String(text) => Some(text.clone()),
+                    _ => None,
+                })
+                .collect();
+            if strings.is_empty() {
+                return None;
+            }
+            Some(VendorXData {
+                application: record.application_name.clone(),
+                strings,
+            })
+        })
+        .collect()
 }
 
 struct Streams {
@@ -376,6 +419,53 @@ mod tests {
     fn version_codes_are_the_stable_wire_numbers() {
         assert_eq!(version_code(DxfVersion::AC1027), 1027);
         assert_eq!(version_code(DxfVersion::Unknown), 0);
+    }
+
+    #[test]
+    fn vendor_xdata_carries_group_1000_strings_per_application() {
+        let mut common = EntityCommon::new();
+        let mut serial = acadrust::xdata::ExtendedDataRecord::new("PIPE-SERIAL");
+        serial.add_value(XDataValue::String("4".to_string()));
+        serial.add_value(XDataValue::Integer16(3));
+        common.extended_data.add_record(serial);
+        let mut layer = acadrust::xdata::ExtendedDataRecord::new("TG-LAYER");
+        layer.add_value(XDataValue::Integer32(1));
+        common.extended_data.add_record(layer);
+        let document = CadDocument::new();
+        let xdata = vendor_xdata(&document, &common);
+        assert_eq!(
+            xdata,
+            vec![VendorXData {
+                application: "PIPE-SERIAL".to_string(),
+                strings: vec!["4".to_string()],
+            }]
+        );
+    }
+
+    #[test]
+    fn a_real_tangent_fixture_exposes_pipe_serial_xdata() {
+        // Skipped unless a real drawing is supplied, exactly like the other
+        // `YACR_TEST_DWG` tests: a skip is not evidence.
+        let Ok(path) = std::env::var("YACR_TEST_DWG") else {
+            return;
+        };
+        let bytes = std::fs::read(path).expect("read YACR_TEST_DWG");
+        let mut reader =
+            acadrust::io::dwg::dwg_reader::DwgReader::from_stream(std::io::Cursor::new(bytes));
+        let outcome = reader.read_with_stats().expect("read fixture");
+        let extraction = extract_vendor_records(&outcome.document);
+        if let Some(pipe) = extraction
+            .records
+            .iter()
+            .find(|record| record.handle == 0x5703 && record.class_name == "TCH_PIPE")
+        {
+            let group = pipe
+                .xdata
+                .iter()
+                .find(|group| group.application == "PIPE-SERIAL")
+                .expect("pipe serial xdata");
+            assert_eq!(group.strings, vec!["1".to_string()]);
+        }
     }
 
     #[test]

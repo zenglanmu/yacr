@@ -42,7 +42,7 @@ pub use solid::{
 pub mod export;
 pub use export::{DESCRIPTOR_DWG, DESCRIPTOR_DXF};
 pub mod vendor;
-pub use vendor::{VendorExtraction, VendorRecord, VendorSource};
+pub use vendor::{VendorExtraction, VendorRecord, VendorSource, VendorXData};
 
 // The format-neutral import contract lives in `cad-connector-core`. These are
 // re-exported so every existing `cad_connector_acadrust::<Type>` path — and every
