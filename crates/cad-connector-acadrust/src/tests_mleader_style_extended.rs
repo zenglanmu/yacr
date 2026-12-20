@@ -160,7 +160,7 @@ fn simple_geometry(style_name: &str) -> MultiLeaderGeometry {
 #[test]
 fn an_unreferenced_extended_style_is_written_and_reimported() {
     let database = db_with_style(extended_style(), None);
-    let (bytes, _) = export_db(&database);
+    let (bytes, report) = export_db(&database);
     let parsed = read_dxf(&bytes);
     let exported = parsed
         .objects
@@ -205,8 +205,19 @@ fn an_unreferenced_extended_style_is_written_and_reimported() {
 
     let reimported = import_bytes(&bytes);
     let style = reimported.mleader_style_by_name("Orphan").expect("Orphan");
-    assert_eq!(style.leader_color.index, Some(3));
+    // acadrust's DXF colour word stores one method: the fixture row carries
+    // both ACI 3 and true colour 0x112233, so the true colour round-trips and
+    // the ACI index is reported as dropped (never silently lost).
+    assert_eq!(style.leader_color.index, None);
     assert_eq!(style.leader_color.true_color, Some(0x112233));
+    assert!(
+        report.notes.iter().any(|note| {
+            note.code == "export.mleader_style_color_index_dropped"
+                && note.message.contains("Orphan")
+                && note.message.contains("leader-line")
+        }),
+        "the dropped leader-line ACI index is reported"
+    );
     assert_eq!(style.leader_lineweight, "0.50");
     assert!((style.break_size - 0.25).abs() < 1e-9);
     assert_eq!(style.max_leader_points, 4);

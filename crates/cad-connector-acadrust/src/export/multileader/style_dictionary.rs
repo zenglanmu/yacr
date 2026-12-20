@@ -97,7 +97,12 @@ fn mleader_style_record(
 ) -> MultiLeaderStyle {
     let mut record = MultiLeaderStyle::new(style.name.trim());
     record.path_type = style_path_type(style.path_type);
-    record.line_color = acad_color(&style.leader_color);
+    record.line_color = acad_style_color(
+        &style.leader_color,
+        "leader-line",
+        &style.name,
+        report,
+    );
     record.line_type_handle =
         resolve_linetype_handle(doc, &style.leader_linetype, &style.name, report);
     record.line_weight = LineWeight::from_value(lineweight_code(&style.leader_lineweight));
@@ -115,14 +120,15 @@ fn mleader_style_record(
     record.text_top_attachment = StyleTextAttachment::from(style.top_attachment);
     record.text_bottom_attachment = StyleTextAttachment::from(style.bottom_attachment);
     record.text_angle_type = style_text_angle(style.text_angle_type);
-    record.text_color = acad_color(&style.text_color);
+    record.text_color = acad_style_color(&style.text_color, "text", &style.name, report);
     record.text_height = style.text_height;
     record.text_frame = style.text_frame;
     record.text_always_left = style.text_always_left;
     record.default_text = style.default_text.clone();
     record.block_content_handle =
         resolve_block_handle(doc, &style.block_name, &style.name, "block-content", report);
-    record.block_content_color = acad_color(&style.block_color);
+    record.block_content_color =
+        acad_style_color(&style.block_color, "block-content", &style.name, report);
     record.block_content_connection = StyleBlockConnection::from(style.block_connection);
     record.set_block_scale(style.block_scale);
     record.enable_block_scale = false;
@@ -138,6 +144,36 @@ fn mleader_style_record(
     record.text_attachment_direction =
         acadrust::objects::TextAttachmentDirectionType::Horizontal;
     record
+}
+
+/// One style colour for acadrust's single-method DXF colour word.
+///
+/// acadrust's `Color` is either an ACI index or a true colour, and the DXF
+/// colour word (`91`/`93`/`94`) stores one method byte. A stored row that
+/// carries both (possible from a raw source CCR/CMC pair) therefore writes the
+/// true colour; the ACI index is **reported as dropped**, never silently lost.
+/// A `ByBlock` index (`0`) beside a true colour is the row's default, not a
+/// separate value, so it is not reported.
+fn acad_style_color(
+    color: &MLeaderColor,
+    role: &str,
+    style_name: &str,
+    report: &mut ExportReport,
+) -> Color {
+    if color.true_color.is_some() && color.index.is_some_and(|index| index != 0) {
+        report.notes.push(ExportDiagnostic {
+            object: None,
+            code: "export.mleader_style_color_index_dropped".into(),
+            outcome: ExportOutcome::Note,
+            message: format!(
+                "multileader style '{style_name}': {role} colour carries both an ACI index ({}) \
+                 and a true colour; the DXF colour word stores one method, so the true colour is \
+                 written and the ACI index is not round-tripped",
+                color.index.unwrap_or_default()
+            ),
+        });
+    }
+    acad_color(color)
 }
 
 /// The LTYPE handle for a stored token; `ByBlock`/`ByLayer` resolve to their
