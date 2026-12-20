@@ -9,9 +9,13 @@ import { commandTextForHost, splitCommandText } from '../src/commands/command-te
 import { admitCommandText, setCommandCatalog } from '../src/commands/commands.ts';
 import { isScaleListArgument } from '../src/commands/argument-command-predicates.ts';
 import {
+  activeScaleChoices,
+  activeScaleIsNamed,
   activeScaleRow,
   activeScaleStatus,
+  cannoScaleCommand,
   formatScaleNumber,
+  isCannoscaleArgument,
   isScaleListDialogCommand,
   scaleAddCommand,
   scaleDeleteCommand,
@@ -22,6 +26,7 @@ import {
   scaleRenameCommand,
   scaleToken,
   scaleTypedEditable,
+  selectedScaleChoice,
 } from '../src/cad/scale-list.ts';
 import { scaleStatusLine } from '../src/cad/scale-list-status.ts';
 
@@ -248,5 +253,53 @@ test('the Scale List dialog shows the status line, official actions and Add/Edit
       assert.equal(typeof catalog[key], 'string', key);
       assert.ok(catalog[key].trim().length > 0, key);
     }
+  }
+});
+
+// The status-bar selector uses the drawing's real scale rows and dispatches
+// the typed `CANNOSCALE <name>` write; the host stays the authority.
+test('CANNOSCALE selector choices come from real rows and stay read-back safe', () => {
+  const rows = [
+    { name: '1:1', paperUnits: 1, drawingUnits: 1, factor: 1 },
+    { name: 'Detail 1:20', paperUnits: 1, drawingUnits: 20, factor: 0.05 },
+    { name: '1" = 1\'-0"', paperUnits: 1, drawingUnits: 12, factor: 1 / 12 },
+  ];
+  const status = {
+    scales: rows,
+    activeScale: { name: 'Detail 1:20', value: 0.05, named: true },
+  };
+  const choices = activeScaleChoices(status);
+  assert.deepEqual(choices.map(choice => choice.name), rows.map(row => row.name));
+  assert.deepEqual(choices.map(choice => choice.selected), [false, true, false]);
+  assert.equal(choices[0].command, 'CANNOSCALE 1:1');
+  assert.equal(choices[1].command, 'CANNOSCALE "Detail 1:20"');
+  assert.equal(choices[2].command, null, 'a double-quote name is untypeable');
+  assert.equal(choices[2].disabled, true, 'untypeable rows are disabled, not rewritten');
+  assert.equal(selectedScaleChoice(choices), 'Detail 1:20');
+  assert.equal(activeScaleIsNamed(status), true);
+
+  // A stored active name not in the table is never invented as a row; the
+  // selector still lists only real rows and exposes the fallback flag.
+  const fallback = {
+    scales: [rows[0]],
+    activeScale: { name: '1:100', value: 0.01, named: false },
+  };
+  assert.deepEqual(activeScaleChoices(fallback).map(choice => choice.selected), [false]);
+  assert.equal(selectedScaleChoice(activeScaleChoices(fallback)), '');
+  assert.equal(activeScaleIsNamed(fallback), false);
+
+  // No rows and no active block -> no choices (the chip renders nothing).
+  assert.deepEqual(activeScaleChoices({}), []);
+  assert.deepEqual(activeScaleChoices(null), []);
+  assert.equal(cannoScaleCommand('1:100'), 'CANNOSCALE 1:100');
+  assert.equal(cannoScaleCommand(''), null);
+  assert.equal(cannoScaleCommand('1" = 1\'-0"'), null);
+
+  // The frontend syntax predicate mirrors the host grammar.
+  assert.equal(isCannoscaleArgument('1:100'), true);
+  assert.equal(isCannoscaleArgument('Detail 1:20'), true);
+  assert.equal(isCannoscaleArgument('"Detail 1:20"'), true);
+  for (const bad of ['', '   ', '"unterminated', '1" = 1\'-0"', 'a\nb']) {
+    assert.equal(isCannoscaleArgument(bad), false, `${JSON.stringify(bad)} is refused`);
   }
 });

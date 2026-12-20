@@ -73,7 +73,7 @@ use cad_domain::*;
 use super::DrawingDatabase;
 use crate::change::{ChangeMask, ChangeSet, ObjectChange};
 use crate::scope::{ChangeScope, TableKind};
-use crate::tables::Scale;
+use crate::tables::{ActiveAnnotationScale, Scale};
 
 /// A before/after record of one scale-table row.
 ///
@@ -88,6 +88,80 @@ pub struct ScalePatch {
 }
 
 impl DrawingDatabase {
+    /// Set the drawing's active annotation scale (`CANNOSCALE`) to one named
+    /// scale stored in `ACAD_SCALELIST`.
+    ///
+    /// Only a name that resolves to a stored row is accepted (official
+    /// `CANNOSCALE` rule: the value must name an entry in the drawing scale
+    /// list), matched exactly then case-insensitively through
+    /// [`DrawingDatabase::scale_by_name`]. An empty or unknown name is refused
+    /// by name (`cannoscale.name_empty` / `cannoscale.unknown_scale`) before
+    /// anything is touched, and the active scale is stored with the table row's
+    /// canonical name and [`Scale::factor`].
+    ///
+    /// Writing the already stored scale is an authoritative no-op (`before ==
+    /// after`, no revision bump). A real change raises the revision once and
+    /// publishes an empty-object header-only [`ChangeSet`]. The scale table is
+    /// never modified and there is no undo step (`cad-history` has no
+    /// header-variable patch kind), matching the other header writes.
+    pub fn set_active_annotation_scale(
+        &mut self,
+        name: &str,
+        transaction: TransactionId,
+        reason: &str,
+    ) -> CadResult<ChangeSet> {
+        let lookup = name.trim();
+        if lookup.is_empty() {
+            return Err(CadError::InvalidInput(
+                "cannoscale.name_empty: CANNOSCALE needs the name of a scale in the drawing's \
+                 ACAD_SCALELIST; nothing was written"
+                    .into(),
+            ));
+        }
+        let stored = self.scale_by_name(lookup).cloned().ok_or_else(|| {
+            CadError::InvalidInput(format!(
+                "cannoscale.unknown_scale: '{lookup}' is not in the drawing's ACAD_SCALELIST; \
+                 add it with `SCALELISTEDIT ADD <name> <paper_units> <drawing_units>` or choose \
+                 one of the stored scale names; nothing was written"
+            ))
+        })?;
+        let before = self.revision;
+        let value = stored.factor();
+        let unchanged = self.active_annotation_scale.as_ref().is_some_and(|active| {
+            active.name == stored.name && active.value == value && active.named
+        });
+        if unchanged {
+            return Ok(ChangeSet {
+                database: self.id,
+                before,
+                after: before,
+                transaction,
+                reason: reason.to_string(),
+                changes: Vec::new(),
+                scope: ChangeScope::default(),
+            });
+        }
+        self.active_annotation_scale = Some(ActiveAnnotationScale {
+            name: stored.name.clone(),
+            value,
+            named: true,
+        });
+        self.invalidate_bounds_cache();
+        let after = Revision(before.0 + 1);
+        self.revision = after;
+        let mut scope = ChangeScope::default();
+        scope.header();
+        Ok(ChangeSet {
+            database: self.id,
+            before,
+            after,
+            transaction,
+            reason: reason.to_string(),
+            changes: Vec::new(),
+            scope,
+        })
+    }
+
     /// Allocate the next scale id.
     ///
     /// Monotonic like [`DrawingDatabase::allocate_layer_id`]: the builder

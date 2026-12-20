@@ -7,6 +7,10 @@ pub(crate) const MODELLED_VARIABLES: &[&str] = &[
     "PDSIZE",
     "SNAPUNIT",
     "LTSCALE",
+    // `CANNOSCALE` is the drawing's active annotation scale name; the write is
+    // validated against the drawing's `ACAD_SCALELIST` (only a stored scale
+    // name is accepted) and goes through the same `CANNOSCALE` write handler.
+    "CANNOSCALE",
     // `MAXACTVP` is Saved in Drawing (initial 64, range 1..=256): the display
     // side limits active layout viewports, plotting is explicitly unaffected.
     // `SETVAR MAXACTVP <n>` writes the drawing header through its one setter.

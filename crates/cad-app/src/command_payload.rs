@@ -711,6 +711,9 @@ pub enum CommandPayload {
     LayerPmode(bool),
     /// The value of a typed `LTSCALE <value>` line: finite, positive, one header revision.
     LinetypeScale(f64),
+    /// The scale name of a typed `CANNOSCALE <name>` / `SETVAR CANNOSCALE <name>` line:
+    /// validated against the drawing's `ACAD_SCALELIST`; one header revision.
+    AnnotationScale(String),
     /// The layer names of a typed `LAYWALK <name>[,<name>...]` line: session
     /// overrides only (plus the active layer), same atomic path as `LAYISO`.
     LayerWalk(Vec<String>),

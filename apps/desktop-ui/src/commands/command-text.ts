@@ -116,6 +116,8 @@ const CASE_PRESERVING_ARGUMENTS: Readonly<Record<string, (argument: string) => b
   UCSMAN: () => true,
   SCALELISTEDIT: () => true,
   '-SCALELISTEDIT': () => true,
+  // Scale names are stored verbatim (case and spaces), so the tail is kept.
+  CANNOSCALE: () => true,
   MLSTYLE: () => true,
   // `PURGE <KIND> <name>...`: object names are stored verbatim; the kind word
   // is matched case-insensitively by the host parser, so the tail keeps its

@@ -14,9 +14,10 @@ use crate::session::commands::{
     ARGUMENT_SELECTORS, COMMAND_TABLE, DASH_SCALELIST_SELECTOR, SCALELIST_SELECTOR,
 };
 use crate::session::scale_arguments::{
-    invalid_scale_list_argument_reason, parse_scale_list_argument, ScaleListAction,
+    invalid_cannoscale_argument_reason, invalid_scale_list_argument_reason,
+    parse_cannoscale_argument, parse_scale_list_argument, CANNOSCALE_SELECTOR, ScaleListAction,
 };
-use cad_app::{ExtendedCommandId, ScaleListCommand};
+use cad_app::{CommandId, ExtendedCommandId, ScaleListCommand};
 
 fn fresh_session() -> CadSession {
     session(Rc::new(FakeFiles {
@@ -235,4 +236,107 @@ fn annotation_scales_and_active_scale_project_into_cad_status() {
     assert_eq!(value["scales"][1]["name"], "1:100");
     assert_eq!(value["activeScale"]["name"], "1:100");
     assert_eq!(value["activeScale"]["named"], true);
+}
+
+#[test]
+fn cannoscale_parses_one_scale_name_and_refuses_malformed_lines() {
+    assert_eq!(parse_cannoscale_argument("1:100"), Some("1:100".into()));
+    // The whole argument is the name, so an unquoted name with spaces works.
+    assert_eq!(
+        parse_cannoscale_argument("  Detail 1:20  "),
+        Some("Detail 1:20".into())
+    );
+    // The quoted spelling produced by `scaleToken` is unwrapped.
+    assert_eq!(
+        parse_cannoscale_argument("\"Detail 1:20\""),
+        Some("Detail 1:20".into())
+    );
+    for bad in [
+        "",
+        "   ",
+        "\"unterminated",
+        "1\" = 1'-0\"",
+        "two\"quotes",
+        "line\nbreak",
+    ] {
+        assert_eq!(
+            parse_cannoscale_argument(bad),
+            None,
+            "{bad:?} must be refused, not defaulted"
+        );
+    }
+    assert!(invalid_cannoscale_argument_reason("x").contains("invalid CANNOSCALE argument"));
+}
+
+#[test]
+fn cannoscale_is_admitted_as_an_argument_form_of_its_own_command() {
+    assert!(ARGUMENT_SELECTORS.contains(&CANNOSCALE_SELECTOR));
+    let id = COMMAND_TABLE
+        .iter()
+        .find(|(name, _)| *name == CANNOSCALE_SELECTOR)
+        .map(|(_, id)| *id);
+    assert_eq!(id, Some(CommandId::SetAnnotationScale));
+}
+
+#[test]
+fn cannoscale_and_setvar_both_reach_the_one_write_handler() {
+    let session = fresh_session();
+    let mut builder = cad_db::DrawingDatabaseBuilder::new(cad_domain::DatabaseId(1));
+    builder
+        .insert_layer(cad_db::Layer {
+            id: cad_domain::LayerId(0),
+            name: "0".into(),
+            visible: true,
+        })
+        .unwrap();
+    builder
+        .insert_scale(cad_db::Scale {
+            id: cad_domain::ScaleId(0),
+            name: "1:100".into(),
+            paper_units: 1.0,
+            drawing_units: 100.0,
+        })
+        .unwrap();
+    let drawing = builder.finish().unwrap();
+    {
+        let mut controller = session.core.controller.borrow_mut();
+        let document_id = controller.document_id;
+        controller
+            .application
+            .workspace
+            .documents
+            .get_mut(&document_id)
+            .expect("the session's document")
+            .drawing = std::sync::Arc::new(drawing);
+    }
+
+    // Bare CANNOSCALE reports (nothing stored yet).
+    session
+        .command("CANNOSCALE")
+        .expect("the bare selector is a report");
+    // The direct typed command writes a stored scale.
+    session
+        .command("CANNOSCALE 1:100")
+        .expect("a stored scale name is written");
+    let status = session.snapshot(None, None, 0);
+    let active = status.active_scale.as_ref().expect("CANNOSCALE is set");
+    assert_eq!(active.name, "1:100");
+    assert!((active.value - 0.01).abs() < 1e-12);
+    assert!(active.named);
+
+    // SETVAR uses the same handler: an unknown name is refused and changes
+    // nothing; a stored name is accepted (same value is a no-op).
+    let refused = session
+        .command("SETVAR CANNOSCALE 1:50")
+        .expect_err("unknown scale names are refused");
+    assert!(refused.contains("cannoscale.unknown_scale"), "{refused}");
+    let status = session.snapshot(None, None, 0);
+    assert_eq!(status.active_scale.as_ref().unwrap().name, "1:100");
+    session
+        .command("SETVAR CANNOSCALE 1:100")
+        .expect("SETVAR routes through the same write handler");
+    let bad = session
+        .command("CANNOSCALE \"unterminated")
+        .expect_err("a malformed argument is refused before dispatch");
+    assert!(bad.contains("invalid CANNOSCALE argument"), "{bad}");
 }

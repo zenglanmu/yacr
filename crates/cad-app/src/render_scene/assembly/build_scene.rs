@@ -216,6 +216,14 @@ pub(crate) fn build_scene_stats_with_vendor_indexed(
         RepresentationContext::new(stamp.document, TolerancePolicy::default(), stamp.clone())
             .with_packed_line_segments(),
     );
+    // The drawing's active annotation scale reaches the annotative TEXT/MTEXT
+    // representation for MODEL space only. Paper space is deliberately left
+    // unscaled: this build stores one global header scale (no per-layout paper
+    // scale), and applying the model-space scale to paper geometry would be
+    // wrong; ANNOALLVISIBLE/ANNOAUTOSCALE are not modelled either.
+    if let Some(scale) = scene_annotation_scale_for_space(database, &space) {
+        context = context.with_annotation_scale(scale);
+    }
     if let Some(fonts) = &fonts {
         context = context.with_fonts(Arc::clone(fonts));
     }
@@ -486,6 +494,11 @@ pub(crate) fn build_model_entity_scene(
         RepresentationContext::new(stamp.document, TolerancePolicy::default(), stamp.clone())
             .with_packed_line_segments(),
     );
+    // The incremental single-entity path rebuilds a model-space entity, so it
+    // applies the same active annotation scale as the full scene build.
+    if let Some(scale) = scene_annotation_scale_for_space(database, &SpaceSelection::Model) {
+        context = context.with_annotation_scale(scale);
+    }
     if let Some(fonts) = &fonts {
         context = context.with_fonts(fonts.clone());
     }
@@ -505,6 +518,36 @@ pub(crate) fn build_model_entity_scene(
         fonts.as_deref(),
     )?;
     cache.build_compact(&representation, stamp)
+}
+
+/// The drawing's active annotation scale for representation (`CANNOSCALE`).
+///
+/// `database.annotation_scale()` resolves a table row by name first (the table
+/// is authoritative), falls back to the stored header value for an imported
+/// unknown name, and yields `1.0` when neither is usable; the provider decides
+/// whether the factor is usable and reports `annotative.invalid_scale` rather
+/// than silently scaling.
+fn model_annotation_scale(
+    database: &DrawingDatabase,
+) -> Option<cad_representation::AnnotationScaleRef> {
+    let (name, factor, _resolved) = database.annotation_scale();
+    name.map(|name| cad_representation::AnnotationScaleRef::new(name, factor))
+}
+
+/// The active annotation scale a scene build applies for `space`.
+///
+/// Model space receives the drawing's active `CANNOSCALE` (table row first,
+/// stored header value as fallback). Paper space deliberately returns `None`:
+/// this build models one global header scale, not per-layout paper scales, so
+/// paper geometry is never scaled by the model annotation scale.
+pub fn scene_annotation_scale_for_space(
+    database: &DrawingDatabase,
+    space: &SpaceSelection,
+) -> Option<cad_representation::AnnotationScaleRef> {
+    match space {
+        SpaceSelection::Model => model_annotation_scale(database),
+        SpaceSelection::Paper(_) => None,
+    }
 }
 /// Read-only merge-ratio measurement for the model-space scene of `database`.
 ///

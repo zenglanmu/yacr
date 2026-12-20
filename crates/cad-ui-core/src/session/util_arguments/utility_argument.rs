@@ -270,6 +270,27 @@ impl CadSession {
                     CommandPayload::LinetypeScale(scale),
                 )
             }
+            // `CANNOSCALE` is the drawing-header active annotation scale: the
+            // value must name a scale in the drawing's `ACAD_SCALELIST`; the
+            // one write handler validates and refuses empty/unknown names.
+            "CANNOSCALE" => {
+                let Some(scale) = super::super::scale_arguments::parse_cannoscale_argument(value)
+                else {
+                    return invalid("one existing annotation scale name");
+                };
+                if self.core.controller.borrow().session.app_mode() == cad_app::AppMode::Viewer {
+                    return self.refuse_argument(
+                        "setvar.viewer_write: CANNOSCALE is a drawing-header value; Viewer mode \
+                         may report it but not set it"
+                            .into(),
+                    );
+                }
+                self.dispatch_typed_argument(
+                    SETVAR_SELECTOR,
+                    CommandId::SetAnnotationScale,
+                    CommandPayload::AnnotationScale(scale),
+                )
+            }
             // `MAXACTVP` is a drawing-header value (Saved in Drawing, initial
             // 64, range 1..=256): ASCII digits only, never clamped; the write
             // goes through `CommandId::SetVar` with the validated value and

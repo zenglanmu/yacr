@@ -99,6 +99,7 @@ impl Application {
             ));
         }
         patch.linetype_scale = parsed.linetype_scale;
+        patch.active_annotation_scale = parsed.annotation_scale;
         patch.max_act_viewports = parsed.max_act_viewports;
         patch.insertion_base = parsed.insertion_base;
         patch.limits_min = parsed.limits_min;
@@ -337,6 +338,7 @@ struct ParsedAssignments {
     point_mode: Option<i16>,
     point_size: Option<f64>,
     linetype_scale: Option<f64>,
+    annotation_scale: Option<String>,
     max_act_viewports: Option<u16>,
     insertion_base: Option<Point3>,
     limits_min: Option<[f64; 2]>,
@@ -422,6 +424,23 @@ impl ParsedAssignments {
                 "LTSCALE" => {
                     parsed.linetype_scale =
                         Some(positive(&name, value, "one positive finite decimal")?)
+                }
+                "CANNOSCALE" => {
+                    let requested = value.trim();
+                    if requested.is_empty() || requested.chars().any(char::is_control) {
+                        return Err(invalid_value(
+                            &name,
+                            value,
+                            "one existing annotation scale name",
+                        ));
+                    }
+                    let scale = drawing.scale_by_name(requested).ok_or_else(|| {
+                        CadError::InvalidInput(format!(
+                            "sysvdlg.unknown_annotation_scale: the drawing has no annotation \
+                             scale named '{requested}'; nothing was written"
+                        ))
+                    })?;
+                    parsed.annotation_scale = Some(scale.name.clone());
                 }
                 "MAXACTVP" => {
                     let text = value.trim();

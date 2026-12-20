@@ -131,6 +131,10 @@ impl CadSession {
             | super::super::commands::DASH_SCALELIST_SELECTOR => {
                 self.scale_list_argument(selector, argument, text)
             }
+            // `CANNOSCALE <name>`: the active annotation-scale header write.
+            super::super::scale_arguments::CANNOSCALE_SELECTOR => {
+                self.cannoscale_argument(argument, text)
+            }
             // `BASE <x> <y> [<z>]` / `LIMITS <min_x> <min_y> <max_x> <max_y>`: the
             // two vector-header writes (the bare selectors keep their reports).
             super::super::commands::BASE_SELECTOR => self.base_argument(argument, text),

@@ -190,6 +190,9 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     // writes (`ADD`/`RENAME`/`DELETE`) and the `?` report spelling.
     SCALELIST_SELECTOR,
     DASH_SCALELIST_SELECTOR,
+    // `CANNOSCALE <name>`: set the active annotation scale to one stored
+    // `ACAD_SCALELIST` row; the bare selector stays the read-only report.
+    crate::session::scale_arguments::CANNOSCALE_SELECTOR,
     // `BASE <x> <y> [<z>]` and `LIMITS <min_x> <min_y> <max_x> <max_y>`: the two
     // vector-header writes. The bare selectors keep their read-only reports.
     super::header::BASE_SELECTOR,

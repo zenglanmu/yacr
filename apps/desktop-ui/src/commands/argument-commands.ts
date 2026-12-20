@@ -39,6 +39,7 @@ import { POINTCLOUD_ATTACH_ARGUMENT_COMMANDS } from './argument-pointcloud-gramm
 import { isDwgPropsArgument } from './argument-drawing-properties-grammar.ts';
 import type { ArgumentSpec } from './argument-spec.ts';
 import { ARGUMENT_COMMANDS_CORE } from './argument-commands-core.ts';
+import { isCannoscaleArgument } from '../cad/scale-list.ts';
 import {
   isDimEditArgument, isDimStyleArgument, isDimTextEditArgument, isGroupArgument,
   isGroupEditArgument, isGroupNameArgument, isImageAdjustArgument, isMaterialArgument,
@@ -348,6 +349,10 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
   }),
   '-SCALELISTEDIT': Object.freeze({
     parse: isScaleListArgument,
+  }),
+  // The drawing's active annotation-scale header (`CANNOSCALE <name>`).
+  CANNOSCALE: Object.freeze({
+    parse: isCannoscaleArgument,
   }),
   // Drawing units: the bare selector opens the chrome dialog; both spellings
   // share the typed unit/length/angle/direction grammar.

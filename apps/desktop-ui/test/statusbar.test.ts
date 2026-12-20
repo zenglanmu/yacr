@@ -502,25 +502,40 @@ test('the active annotation scale projects only a real non-blank name', async ()
   assert.equal(activeScaleOf(null), null);
 });
 
-test('the status bar shows the read-only annotation scale after the drafting chips and before the tool chip', async () => {
+test('the status bar shows a real annotation-scale selector after the drafting chips and before the tool chip', async () => {
   const source = await readModule('components/StatusBar.tsx');
   assert.ok(source.includes('activeScaleOf') && source.includes("from '../cad/cad-status-shape.ts'"));
+  assert.ok(source.includes('activeScaleChoices') && source.includes("from '../cad/scale-list.ts'"));
   assert.ok(source.includes('const annotationScale = statusBarAnnotationScaleLabel(shell.status);'));
-  // Missing block/blank name: the chip is simply absent, never a fake 1:1.
-  assert.ok(source.includes('{annotationScale !== null ? ('));
+  assert.ok(source.includes('const scaleChoices = activeScaleChoices(shell.status);'));
+  assert.ok(source.includes('const scaleSelected = selectedScaleChoice(scaleChoices);'));
+  assert.ok(source.includes('const scaleNamed = activeScaleIsNamed(shell.status);'));
+  // Missing block and no scale rows: the chip is simply absent, never a fake 1:1.
+  assert.ok(source.includes('{annotationScale !== null || scaleChoices.length > 0 ? ('));
   assert.ok(source.includes('className="statusbar__scale"'));
+  assert.ok(source.includes("data-scale-active={annotationScale === null ? 'unset' : scaleNamed ? 'named' : 'fallback'}"));
   assert.ok(source.includes("title={t('status.annotation_scale.title')}"));
-  assert.ok(source.includes("aria-label={`${t('status.annotation_scale')}: ${annotationScale}`}"));
+  assert.ok(source.includes("aria-label={`${t('status.annotation_scale')}: ${annotationScale ?? t('status.annotation_scale.unset')}`}"));
   assert.ok(source.includes('<span className="mono">{annotationScale}</span>'));
+  // The chip is a real selector over the drawing's stored scale rows: options
+  // come from `cad_status.scales` and the value is read back from the host.
+  assert.ok(source.includes('{scaleChoices.length > 0 ? ('));
+  assert.ok(source.includes('<select'));
+  assert.ok(source.includes('value={scaleSelected}'));
+  assert.ok(source.includes("disabled={!shell.canCommand('CANNOSCALE 1:1')}"));
+  assert.ok(source.includes('const command = cannoScaleCommand(event.target.value);'));
+  assert.ok(source.includes('if (command !== null) shell.runCommand(command);'));
+  assert.ok(source.includes('{scaleChoices.map(choice => ('));
+  assert.ok(source.includes('disabled={choice.disabled}'));
+  assert.ok(source.includes("{t('status.annotation_scale.no_scales_short')}"));
+  assert.ok(source.includes("shell.runCommand('SCALELISTEDIT')"), 'the scale list entry stays');
 
   const scaleAt = source.indexOf('className="statusbar__scale"');
-  const chipStart = source.lastIndexOf('<output', scaleAt);
-  const chip = source.slice(chipStart, source.indexOf('</output>', chipStart));
-  // Read-only projection: an output, never a button, switch or dropdown.
-  assert.ok(!chip.includes('<button'), 'the scale chip is not a button');
-  assert.ok(!chip.includes('onClick'), 'the scale chip has no switch handler');
-  assert.ok(!chip.includes('role="button"'));
-  assert.ok(!chip.includes('chevron'));
+  const chipStart = source.lastIndexOf('<span', scaleAt);
+  const chip = source.slice(chipStart, source.indexOf('</select>', chipStart));
+  assert.ok(chip.includes('<select'), 'the scale chip is a real selector');
+  assert.ok(chip.includes('onChange={event => {'), 'a selection dispatches a real command');
+  assert.ok(!source.includes('setAnnotationScale'), 'no optimistic local mirror');
 
   const draftingStart = source.indexOf('className="statusbar__group" role="group"');
   const draftingEnd = source.indexOf('</div>', draftingStart);
@@ -534,11 +549,23 @@ test('the status bar shows the read-only annotation scale after the drafting chi
   assert.ok(!source.includes('statusItems.annotationScale'));
   assert.ok(!source.includes('statusItems.scale'));
   assert.ok(!source.includes('setAnnotationScale'));
+  assert.ok(!source.includes('useState'));
   assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(source), false, 'no hardcoded CJK');
 });
 
 test('the annotation-scale copy exists in both locales, names a real entry and stays neutral', async () => {
-  for (const key of ['status.annotation_scale', 'status.annotation_scale.title']) {
+  for (const key of [
+    'status.annotation_scale',
+    'status.annotation_scale.title',
+    'status.annotation_scale.unset',
+    'status.annotation_scale.select',
+    'status.annotation_scale.choose',
+    'status.annotation_scale.select_placeholder',
+    'status.annotation_scale.no_scales_short',
+    'status.annotation_scale.no_scales',
+    'status.annotation_scale.untyped',
+    'status.annotation_scale.edit_list',
+  ]) {
     for (const locale of [zh, en]) {
       assert.equal(typeof locale[key], 'string', `missing ${key}`);
       assert.ok(locale[key].trim().length > 0, `empty ${key}`);
@@ -547,9 +574,17 @@ test('the annotation-scale copy exists in both locales, names a real entry and s
   }
   assert.equal(zh['status.annotation_scale'], '注释比例');
   assert.equal(en['status.annotation_scale'], 'Annotation scale');
-  assert.match(zh['status.annotation_scale.title'], /只读/);
+  // The copy describes the real write path and the honest model-space scope;
+  // the old read-only claim is gone.
+  assert.doesNotMatch(zh['status.annotation_scale.title'], /只读/);
+  assert.doesNotMatch(en['status.annotation_scale.title'], /read-only/i);
+  assert.match(zh['status.annotation_scale.title'], /CANNOSCALE/);
+  assert.match(en['status.annotation_scale.title'], /CANNOSCALE/);
+  assert.match(zh['status.annotation_scale.title'], /模型空间/);
+  assert.match(en['status.annotation_scale.title'], /model-space/i);
+  assert.match(zh['status.annotation_scale.title'], /ANNOALLVISIBLE/);
+  assert.match(en['status.annotation_scale.title'], /ANNOALLVISIBLE/);
   assert.match(zh['status.annotation_scale.title'], /SCALELISTEDIT/);
-  assert.match(en['status.annotation_scale.title'], /read-only/i);
   assert.match(en['status.annotation_scale.title'], /SCALELISTEDIT/);
   // The edit entry named in the title is a real command in this build.
   const catalog = await readModule('commands/catalog-view-file.ts');

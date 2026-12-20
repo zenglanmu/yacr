@@ -38,6 +38,7 @@ import { openTraySettings } from '../chrome/surfaces.ts';
 import { currentDomain } from '../domains/store.ts';
 import { activeSpaceOf, importProgressView } from '../cad/cad-status.ts';
 import { activeScaleOf, selectionCyclingBadge, selectionCyclingToggleCommand, statusSelectionCycling } from '../cad/cad-status-shape.ts';
+import { activeScaleChoices, activeScaleIsNamed, cannoScaleCommand, selectedScaleChoice } from '../cad/scale-list.ts';
 import { gripSessionBadge } from '../cad/grip-session.ts';
 import type { GripSessionBadge } from '../cad/grip-session.ts';
 import { make2dProgressView } from '../cad/make2d-progress.ts';
@@ -90,11 +91,16 @@ export function StatusBar() {
   // The read-only drawing-space chip (AutoCAD's MODEL/layout anchor): the host's
   // real `activeSpace` + `layouts` name, or nothing when that name is unknown.
   const spaceLabel = shell.documentVisible ? statusBarSpaceLabel(shell.status, t) : null;
-  // The drawing's active annotation scale (`cad_status.activeScale.name`). A
-  // read-only projection: the scale list is edited through SCALELISTEDIT, and
-  // an older host without the block (or a blank name) renders no chip at all
-  // rather than a guessed `1:1`.
+  // The drawing's active annotation scale (`cad_status.activeScale.name`) and
+  // the real scale-table rows offered by the selector. Options come only from
+  // `cad_status.scales`; the selected value is derived from the host's
+  // `activeScale` after the write, never from a local mirror, so a refused
+  // command leaves the previous value on screen. An older host without the
+  // block renders no chip rather than a guessed `1:1`.
   const annotationScale = statusBarAnnotationScaleLabel(shell.status);
+  const scaleChoices = activeScaleChoices(shell.status);
+  const scaleSelected = selectedScaleChoice(scaleChoices);
+  const scaleNamed = activeScaleIsNamed(shell.status);
   // The live **grip session** (a clicked, hot handle and its mode). The host
   // owns it — a click makes a handle hot, `Space`/`Enter` cycle the mode and the
   // first `Esc` ends it — so this is a read-only readout: no mode is invented, and
@@ -508,20 +514,66 @@ export function StatusBar() {
         ) : null}
       </div>
 
-      {annotationScale !== null ? (
-        // The real active annotation scale (the drawing's CANNOSCALE name),
-        // right after the drafting chips in the annotation readout slot. It is
-        // a read-only output, never a switch or a fake dropdown: the scale
-        // table itself opens through SCALELISTEDIT. The fixed cell keeps a
-        // scale change from nudging the tool chip beside it.
-        <output
+      {annotationScale !== null || scaleChoices.length > 0 ? (
+        // The real active annotation scale (the drawing's CANNOSCALE name) and
+        // its selector over the drawing's real `cad_status.scales` rows. A
+        // choice sends `CANNOSCALE <name>` through the ordinary command funnel
+        // and the displayed value is read back from `cad_status` — never
+        // optimistically mirrored. SCALELISTEDIT stays the scale-list editor.
+        <span
           className="statusbar__scale"
+          data-scale-active={annotationScale === null ? 'unset' : scaleNamed ? 'named' : 'fallback'}
           title={t('status.annotation_scale.title')}
-          aria-label={`${t('status.annotation_scale')}: ${annotationScale}`}
+          aria-label={`${t('status.annotation_scale')}: ${annotationScale ?? t('status.annotation_scale.unset')}`}
         >
           <Icon name="scale" size={13} />
-          <span className="mono">{annotationScale}</span>
-        </output>
+          {annotationScale !== null ? <span className="mono">{annotationScale}</span> : null}
+          {scaleChoices.length > 0 ? (
+            <select
+              className="mono statusbar__scale-select"
+              aria-label={t('status.annotation_scale.select')}
+              title={t('status.annotation_scale.title')}
+              value={scaleSelected}
+              disabled={!shell.canCommand('CANNOSCALE 1:1')}
+              onChange={event => {
+                const command = cannoScaleCommand(event.target.value);
+                if (command !== null) shell.runCommand(command);
+              }}
+            >
+              <option value="" disabled>
+                {t(scaleSelected === ''
+                  ? 'status.annotation_scale.choose'
+                  : 'status.annotation_scale.select_placeholder')}
+              </option>
+              {scaleChoices.map(choice => (
+                <option
+                  key={choice.name}
+                  value={choice.name}
+                  disabled={choice.disabled}
+                  title={choice.disabled ? t('status.annotation_scale.untyped') : undefined}
+                >
+                  {choice.name}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <span className="statusbar__scale-hint" title={t('status.annotation_scale.no_scales')}>
+              {t('status.annotation_scale.no_scales_short')}
+            </span>
+          )}
+          {shell.canCommand('SCALELISTEDIT') ? (
+            <button
+              type="button"
+              className="statusbar__scale-open"
+              title={t('status.annotation_scale.edit_list')}
+              aria-label={t('status.annotation_scale.edit_list')}
+              onMouseDown={event => { event.preventDefault(); }}
+              onClick={() => shell.runCommand('SCALELISTEDIT')}
+            >
+              <Icon name="more" size={12} />
+            </button>
+          ) : null}
+        </span>
       ) : null}
 
       {/* The active tool's chip and its parameter rows follow the drafting
@@ -725,9 +777,9 @@ export function StatusBar() {
 }
 
 /**
- * The read-only annotation-scale label: the host's real `activeScale.name`, or
- * `null` when the block is absent/null or its name is blank. Never a guessed
- * default (an older host without `activeScale` shows no readout).
+ * The annotation-scale label: the host's real `activeScale.name`, or `null`
+ * when the block is absent/null or its name is blank. Never a guessed default
+ * (an older host without `activeScale` shows no readout).
  */
 export function statusBarAnnotationScaleLabel(
   status: Parameters<typeof activeScaleOf>[0],

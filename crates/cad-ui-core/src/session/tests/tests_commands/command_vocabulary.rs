@@ -258,6 +258,7 @@ command_selector_contract! {
     LayerState => "LAYERSTATE",
     LayerPmode => "LAYERPMODE",
     SetLinetypeScale => "LTSCALE",
+    SetAnnotationScale => "CANNOSCALE",
     LayWalk => "LAYWALK",
     SetEntityProperty => "SETENTITYPROPERTY",
     Param => "PARAM",

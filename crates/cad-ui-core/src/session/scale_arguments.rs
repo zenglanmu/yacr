@@ -31,6 +31,44 @@ use cad_app::{CommandId, CommandPayload, ExtendedCommandId, ScaleListCommand};
 use super::commands::{parse_signed_decimal, DASH_SCALELIST_SELECTOR};
 use super::CadSession;
 
+/// `CANNOSCALE <name>`: the drawing's active annotation-scale header value.
+pub const CANNOSCALE_SELECTOR: &str = "CANNOSCALE";
+
+/// Parse the argument of a `CANNOSCALE` selector: one scale name.
+///
+/// The whole trimmed argument is the name so names containing spaces work
+/// unquoted; a double-quoted token (the spelling `scaleToken` produces for a
+/// name with spaces) is unwrapped with the same quote-aware tokenizer the
+/// scale-list grammar uses. An empty argument, an unterminated quote, a quote
+/// inside an unquoted token (the typed grammar has no quote escape) or a
+/// control character is refused; the host remains the authority for whether
+/// the name exists in the drawing's scale table.
+pub fn parse_cannoscale_argument(argument: &str) -> Option<String> {
+    let text = argument.trim();
+    if text.is_empty() || text.chars().any(char::is_control) {
+        return None;
+    }
+    if text.starts_with('"') {
+        let tokens = split_scale_tokens(text)?;
+        return match tokens.as_slice() {
+            [name] => non_empty(name),
+            _ => None,
+        };
+    }
+    if text.contains('"') {
+        return None;
+    }
+    Some(text.to_string())
+}
+
+/// The stable refusal for a `CANNOSCALE` argument outside its grammar.
+pub fn invalid_cannoscale_argument_reason(text: &str) -> String {
+    format!(
+        "invalid CANNOSCALE argument: '{text}' (expected one scale name from the drawing's \
+         scale list; quote a name that contains spaces; use SCALELISTEDIT to list or add scales)"
+    )
+}
+
 /// One parsed `SCALELISTEDIT` / `-SCALELISTEDIT` line.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ScaleListAction {
@@ -161,6 +199,26 @@ fn non_empty(text: &str) -> Option<String> {
 }
 
 impl CadSession {
+    /// Apply one typed `CANNOSCALE <name>` line.
+    ///
+    /// The parsed name rides the one application write handler
+    /// (`CommandId::SetAnnotationScale`); the host validates it against the
+    /// drawing's scale table and refuses unknown or empty names without a write.
+    pub(super) fn cannoscale_argument(
+        &self,
+        argument: &str,
+        text: &str,
+    ) -> Result<(), String> {
+        let Some(name) = parse_cannoscale_argument(argument) else {
+            return self.refuse_argument(invalid_cannoscale_argument_reason(text));
+        };
+        self.dispatch_typed_argument(
+            CANNOSCALE_SELECTOR,
+            CommandId::SetAnnotationScale,
+            CommandPayload::AnnotationScale(name),
+        )
+    }
+
     /// Apply one typed `SCALELISTEDIT` / `-SCALELISTEDIT` line.
     ///
     /// A bare selector never reaches here (it keeps the name-only payload
