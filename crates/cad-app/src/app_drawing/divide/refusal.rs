@@ -43,7 +43,9 @@ impl Application {
         let (refs, marks_kind) = match &command.payload {
             CommandPayload::Divide { refs } => (refs.clone(), DivideMarks::Points),
             // The block option's name channel (see the module docs).
-            CommandPayload::InsertBlock { insertion, name } => {
+            CommandPayload::InsertBlock {
+                insertion, name, ..
+            } => {
                 if !is_finite_point(*insertion) {
                     return Err(refusal(
                         "divide.invalid_point",

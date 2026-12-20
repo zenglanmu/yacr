@@ -2192,7 +2192,7 @@
   "draw.kind.dashboundary": "边界（命令行拼写）",
   "draw.kind.dashboundary.hint": "BOUNDARY 的命令行拼写；调用唯一的既有边界规划器。",
   "draw.kind.dashinsert": "插入（命令行拼写）",
-  "draw.kind.dashinsert.hint": "INSERT 的命令行拼写；调用唯一的既有块插入路径。",
+  "draw.kind.dashinsert.hint": "INSERT 的命令行拼写；调用唯一的既有块插入路径。-INSERT <name> <x> <y> [SCALE <s>] [ROTATE <deg>] 在一行中放置块，默认比例 1、旋转 0 度；INSERT 本身仍是先取点、后输名称的交互流程。",
   "draw.kind.dashhatch": "填充（命令行拼写）",
   "draw.kind.dashhatch.hint": "HATCH 的命令行拼写；调用唯一的既有填充路径。",
   "draw.kind.dashhatchedit": "填充编辑（命令行拼写）",

@@ -67,6 +67,8 @@ impl Application {
             payload: CommandPayload::InsertBlock {
                 insertion,
                 name: block_name,
+                scale: [1.0, 1.0, 1.0],
+                rotation_deg: 0.0,
             },
         };
         self.insert_block(session, &inner)

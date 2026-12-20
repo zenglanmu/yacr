@@ -136,6 +136,7 @@ const CASE_PRESERVING_ARGUMENTS: Readonly<Record<string, (argument: string) => b
   // selectors stay upper-cased; the tail is forwarded byte for byte.
   SCENE: () => true,
   INSERT: () => true,
+  '-INSERT': () => true,
   BLOCK: () => true,
   GROUP: () => true,
   '-GROUP': () => true,

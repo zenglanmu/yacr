@@ -552,16 +552,15 @@ pub enum CommandPayload {
         through: Point3,
     },
     /// INSERT: place a reference to an existing **named block** at one picked
-    /// insertion point. The block must already exist in the drawing (this command
-    /// never writes the block table); its stored name/base-point metadata and the
-    /// `T(insertion) · T(−base_point)` transform are the command layer's input.
-    /// `insertion` must be finite; `name` is trimmed, must be non-empty, single
-    /// line and at most [`crate::draw_tool::MAX_TOOL_TEXT_CHARS`] characters, and
-    /// is resolved exact-first then ASCII case-insensitively against the
-    /// drawing's block metadata. Work-only.
+    /// insertion point. The block table is never written; stored name/base-point
+    /// metadata gives `T(insertion) · Rz(rotation_deg) · S(scale) · T(−base_point)`.
+    /// `insertion` finite; `name` trimmed, non-empty, single line and at most
+    /// [`crate::draw_tool::MAX_TOOL_TEXT_CHARS`] chars, resolved exact-first then
+    /// ASCII case-insensitively. `scale` (per-axis, default `[1; 3]`) must be finite
+    /// and positive; `rotation_deg` (default `0`) must be finite. Non-default values
+    /// only change this reference transform. Work-only.
     InsertBlock {
-        insertion: Point3,
-        name: String,
+        insertion: Point3, name: String, scale: [f64; 3], rotation_deg: f64,
     },
     /// TEXT: one single-line text entity (ADR 0019 F.1, P7a).
     /// Full contract: `command_payload::text_payloads` (the `Text` section) — the

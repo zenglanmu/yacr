@@ -68,6 +68,8 @@ pub(crate) fn the_block_option_inserts_one_independent_insert_per_division_point
         CommandPayload::InsertBlock {
             insertion: point(0.0, 0.0),
             name: "MARK".into(),
+            scale: [1.0, 1.0, 1.0],
+            rotation_deg: 0.0,
         },
     )
     .expect("the block option divides");
@@ -138,6 +140,8 @@ pub(crate) fn the_block_option_refuses_an_invalid_or_unknown_name_without_writin
             CommandPayload::InsertBlock {
                 insertion: point(0.0, 0.0),
                 name: name.into(),
+                scale: [1.0, 1.0, 1.0],
+                rotation_deg: 0.0,
             },
         )
         .expect_err(label);

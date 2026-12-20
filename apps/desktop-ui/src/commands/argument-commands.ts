@@ -13,6 +13,7 @@
 // `RENAME` live in `argument-extras-grammar.ts`.
 import { CONSTRAINT_ARGUMENT_COMMANDS } from './argument-constraint-grammar.ts';
 import { ASSEMBLY_ARGUMENT_COMMANDS } from './argument-assembly-grammar.ts';
+import { DASH_INSERT_ARGUMENT_COMMANDS } from './argument-dash-insert-grammar.ts';
 import { EXPORT_ARGUMENT_SPEC } from './argument-export-grammar.ts';
 import { NEWVIEW_ARGUMENT_SPEC } from './argument-newview-grammar.ts';
 import {
@@ -745,4 +746,8 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
   // `STYLE`/`-STYLE` typed text-style table forms; bare `STYLE` opens the manager.
   STYLE: Object.freeze({ parse: isTextStyleArgument }),
   '-STYLE': Object.freeze({ parse: isTextStyleArgument }),
+  // `-INSERT <name> <x> <y> [SCALE <s>] [ROTATE <deg>]`: the bounded one-line
+  // placement form; bare `INSERT` keeps the point-then-name capture. Appended
+  // last so no shipped row moves.
+  ...DASH_INSERT_ARGUMENT_COMMANDS,
 });

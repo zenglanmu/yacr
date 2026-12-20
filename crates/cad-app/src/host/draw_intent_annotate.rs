@@ -168,6 +168,8 @@ impl HostController {
                         z: 0.0,
                     },
                     name,
+                    scale: [1.0, 1.0, 1.0],
+                    rotation_deg: 0.0,
                 },
             ),
             // LENGTHEN DE/PER/TOT: the one captured pick travels through the
