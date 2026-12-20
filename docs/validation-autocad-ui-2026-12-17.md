@@ -5347,3 +5347,43 @@ DYN 4 键行为 pending；viewport ON/OFF、剪裁删除、着色/MAXACTVP pendi
 | 静态门禁：i18n **8892** / file-size **6120** / naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / baseline / diff --check | 全部通过；i18n `AutoCAD`/`2024` 命中 0 |
 
 边界：见各 lane 报告；本轮无新截图；子智能体未运行构建/测试，验证均由 lead 执行；合并冲突较多（materials 的 refusal/catalog/测试计数、exportpdf 的命令表/测试数组、annot 的变量元数据），均按两 lane 真实语义合并并复核；`command_id/ids.rs`/`command_payload.rs` 通过精简注释回到 ≤1000。
+
+## 105. 第一百零二轮（2026-12-21，worktree 广度轮）：MLeader P0、TableStyle 已有模型、Layer State Restore mask、HATCH 参数化重建、Plot 180/270、Purge GROUP/TextStyle
+
+- **MLeader Style P0（Rust+TS，未升 minor）**：`verticalLandingGap` 绑定现有 `landingGap`（与水平行共用一个存储字段并说明）；`textStyleButton` 成为真实
+  action 打开 TextStyleDialog（沿用共享 surface 互斥，草稿不保留）；Create New 移除官方没有的 `Use for` pending；Manager Delete 增加保护
+  （Standard→standard_undeletable、current→current_undeletable、真实 inUse 才 in_use_undeletable；旧 host 缺 usage 不猜）；宿主 `MLEADERSTYLE DELETE` 增加
+  current 保护并保持 Standard 优先。22 字段 minor 69 未做（按回退规则保留 P0；缺 NOTES-41 可访问清单/导出路径从实体快照生成，需专项设计）。
+- **TableStyle 已有模型（Rust+TS，无 minor）**：`cad_status.tableStyle` 行集补真实 `textColor`/`fillColor`/`borders`（visible/doubleSpacing/color/lineweightHundredths；
+  ACI↔RGB 校验，旧 host 兼容严格 parse）；`TABLESTYLE` plan 支持 COLOR/FILL/BORDERCOLOR/LINEWEIGHT/BORDER edge SINGLE|DOUBLE|OFF，真彩色/四边不一致/非规范
+  线宽未改动原样保留，改名不可表达时本地拒绝不静默丢；General/Text/Borders 真编辑，6 个边框按钮真实切换选中行集，outside/inside/format/type/textAngle/linetype/
+  tableDirection/cellStyles 仍 pending；Rust `BORDER ALL/ON/OFF` 不再跨边复制/清双线间距；测试/双语。
+- **Layer State Restore mask（Rust+TS，无 minor）**：官方 11 位 `LayerStateMask`（0x001 On/Off … 0x400 Transparency，ALL=0x7FF）；RESTORE 按 mask 逐属性合并
+  （未勾选保留当前值；xref_dependent 无位保持；CurrentVP 保留位但快照未捕获→报告不生效）；缺层跳过并诊断（不再整份拒绝）；active 缺失不变；合并后 active
+  被隐藏则不变更并报告；新增 `LAYERSTATE RESTORE "<name>" MASK <mask>` 显式 mask 并写回（未知高位保留）；TS 复选框位映射修正为官方位、发送 RESTORE 并
+  用实时 `cad_layers` 读回核对，旧 host 无 restoreMask 回退普通 RESTORE 或报告不支持；undo 单步。
+- **HATCH 参数化/约束边界重建（Rust）**：`apply_parametric_update` 与 `set_active_configuration` 在预检后把 geometry_writes 交同一 `hatch_rebind::append_hatch_updates`
+  （不复制规则），并入同一 ChangeSet/scope/事务；闭合保持关联，开放/失败失联保形+诊断，locked/frozen 跳过，非关联不变，预检零写入，undo/redo 一步；
+  约束命令本经 combined 路径已有 hook，本轮补测试；新增 732 行测试。
+- **Plot 旋转 180°/270°/倒置（Rust+TS）**：确认 acadrust 只有单 PlotRotation（group 73），upside-down 落为 180° 偏移（Portrait 0↔180、Landscape 90↔270）；
+  修正 `mm_per_inch` 旋转仿射（真 CCW + y 翻转，旧 0° 纵向镜像/90·180·270 镜像修复）；PlotDialog 复选框真实可编辑并由 rotation 推导；PAGESETUP 写 180/270；
+  SVG/PDF/PNG/CLI 与多页 PDF 回归、codec 标签、拒绝非法角度；不改 minor；视觉 golden 若依赖旧镜像需更新（已报告）。
+- **Purge GROUP/TextStyle（Rust+TS）**：新增 GROUP 真实类别（仅空组可清，有成员拒绝 group.in_use，独立表一步 undo，裸 PURGE 现表批+material+group 最多 3 步）；
+  TEXTSTYLE 当前样式保护（style.current_undeletable；Standard 优先），候选/逐名/整类一致；LAYERSTATE/MLSTYLE 无可靠删除/引用语义保持 pending；
+  对话框 GROUP 从 pending→真实（Modeled 7→8），i18n 2 键。
+- **调研 42**：XREF 可写模型（Detach 无需新 minor、REFEDIT 缺 xref 守卫 P0）、Fields（acadrust 有 fields/sheet_set 引擎）、Tool Palettes/DesignCenter/Sheet Set/Publish
+  缺口与 N1/N2/N3 最小切片；文档漂移清单。
+- **调研 43**：VPLAYER 仅 6 项覆盖（无 On/Off/Plot）、VPLAYEROVERRIDES/MODE、导入 DXF 331 现状、PLOT/EXPORTPDF 全局 off/frozen 层未过滤的既有缺口、Shade/CTB-STB/PC3
+  模型与 minor 69/70 取号冲突；P0（VPLAYEROVERRIDES/MODE + 真实门控、RESET/REMOVEOVERRIDES+导入 frozen_layers、修出图层过滤）、P1（新 minor）。
+
+### 第一百零二轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `cargo check --workspace --all-targets --locked` | **EXIT 0** |
+| `cargo test --workspace --locked --no-fail-fast -- --test-threads=1` | **EXIT 0**（回派修复 layerstate 诊断/占位符、mleader current/Standard 优先级、purge current 测试、plot/tablestyle 测试） |
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | TSC 0；**3585 passed / 0 failed**（回派修复 plot 旋转测试、tablestyle 真彩色期望） |
+| `cargo fmt --all -- --check` | 通过（lead 合并后格式化） |
+| 静态门禁：i18n **8912** / file-size **6122** / naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / baseline / diff --check | 全部通过；i18n `AutoCAD`/`2024` 命中 0 |
+
+边界：见各 lane 报告；本轮无新截图；子智能体未运行构建/测试，验证均由 lead 执行；无新格式 minor（保持 68）；`MLeader Style` 22 字段 minor 69 未落地（P0 仅）；plot 旋转修复改变旧镜像出图方向。
