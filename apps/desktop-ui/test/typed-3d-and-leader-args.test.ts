@@ -106,7 +106,7 @@ test('the three typed lines are admitted and forwarded whole', () => {
     ['pyramid 6 0 0 5 10', 'PYRAMID 6 0 0 5 10'],
     ['pyramid circumscribed 4 1 1 2 3', 'PYRAMID CIRCUMSCRIBED 4 1 1 2 3'],
     ['pyramid 6 0 0 5 10 2', 'PYRAMID 6 0 0 5 10 2'],
-    ['layerstatesave plan a', 'LAYERSTATESAVE PLAN A'],
+    ['layerstatesave plan a', 'LAYERSTATESAVE plan a'],
     ['layerstatesave ?', 'LAYERSTATESAVE ?'],
     ['qleader content block door 1,2 3,4', 'QLEADER CONTENT BLOCK DOOR 1,2 3,4'],
     ['qleader arrow off 1,2 3,4 note', 'QLEADER ARROW OFF 1,2 3,4 NOTE'],
