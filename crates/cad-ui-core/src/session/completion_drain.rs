@@ -61,4 +61,9 @@ pub struct CadSession {
     /// publishes outcomes into `Shared::cad_api_results` instead. Bounded by
     /// [`api_call::CAD_API_RESULT_CAP`] (oldest dropped).
     pub(crate) api_outcomes: RefCell<Vec<api_call::CadApiOutcome>>,
+    /// Session-only "Apply changes to existing references" switch
+    /// (`BATTMAN SETTINGS APPLY ON|OFF`, default ON). It gates `BATTMAN APPLY`
+    /// only; `ATTSYNC` deliberately ignores it. No drawing write, revision or
+    /// undo step, and nothing is persisted to disk.
+    pub(crate) attribute_apply_existing: Cell<bool>,
 }

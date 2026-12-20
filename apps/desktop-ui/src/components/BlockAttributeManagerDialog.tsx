@@ -16,17 +16,19 @@
 // row and submits the typed `BATTMAN EDIT ...` (tag rename migrates every
 // reference value in the host's one transaction); `Remove` asks for a second
 // confirmation and then submits `BATTMAN REMOVE ...` (the last definition is
-// refused here and by the host). All of them go through the one command funnel —
-// the host's verdict (one transaction, or its named refusal) lands on the
-// command line exactly like a typed line. Constant attributes keep their
-// position: their Move Up/Move Down is disabled here and refused by the host,
-// and the Edit form locks their Tag/Mode controls.
+// refused here and by the host). `Select block` adopts the block of the one
+// selected top-level `INSERT` (from the host's own `selectedInsert` row) when
+// that block is in the real list. `Apply` submits the typed `BATTMAN APPLY
+// <block>` while the Settings "Apply changes to existing references" switch is
+// on; `Sync` (`ATTSYNC`) ignores that switch. All of them go through the one
+// command funnel — the host's verdict (one transaction, or its named refusal)
+// lands on the command line exactly like a typed line. Constant attributes keep
+// their position: their Move Up/Move Down is disabled here and refused by the
+// host, and the Edit form locks their Tag/Mode controls.
 //
-// Pending (visible, disabled): `Select block` (a host-driven pick this chrome
-// cannot request), `Apply`/"Apply changes to existing references" (no modelled
-// pending change; ATTSYNC is the real propagation command), `Settings...`
-// opens the Settings shell whose controls are all pending, and `Help`. No
-// control ever pretends to rename or delete an attribute without the host write.
+// Pending (visible, disabled): `Help` only. `Settings...` opens the real
+// Settings dialog whose Apply-changes switch is a session setting and whose
+// remaining controls stay disabled placeholders.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons.tsx';
@@ -39,11 +41,14 @@ import {
   BLOCK_ATTRIBUTE_REFUSAL,
   attributeOrderMoveCommand,
   attributeSyncCommand,
+  battmanApplyCommand,
   battmanRemoveCommand,
   blockAttributeBlock,
   blockAttributeBlockOptions,
+  blockAttributeApplyExistingSetting,
   blockAttributeModes,
   blockAttributeModel,
+  blockAttributeSelectedBlockId,
   duplicateAttributeTags,
 } from '../cad/block-attribute-dialog.ts';
 import type {
@@ -151,6 +156,13 @@ export function BlockAttributeManagerDialog({ onClose }: BlockAttributeManagerDi
 
   const syncPlan = active === null ? null : attributeSyncCommand(active.name);
   const syncAdmitted = syncPlan?.kind === 'command' && shell.canCommand(syncPlan.command);
+  const applySetting = blockAttributeApplyExistingSetting(model);
+  const applyPlan = active === null ? null : battmanApplyCommand(active.name);
+  const applyAdmitted = applySetting === true
+    && applyPlan !== null
+    && applyPlan.kind === 'command'
+    && shell.canCommand(applyPlan.command);
+  const selectBlockId = blockAttributeSelectedBlockId(model);
 
   function syncTitle(): string {
     if (active === null) return t('block_attribute.manager.empty.no_blocks');
@@ -183,6 +195,65 @@ export function BlockAttributeManagerDialog({ onClose }: BlockAttributeManagerDi
     } finally {
       setBusy(false);
     }
+  }
+
+  function applyTitle(): string {
+    if (active === null) return t('block_attribute.manager.empty.no_blocks');
+    if (applySetting === null) return t('block_attribute.manager.apply_unavailable');
+    if (!applySetting) return t('block_attribute.manager.apply_disabled_hint');
+    if (shellBusy) return t('linux.busy');
+    if (applyPlan?.kind === 'refused') return t(applyPlan.reasonKey);
+    if (applyPlan !== null && applyPlan.kind === 'command' && !shell.canCommand(applyPlan.command)) {
+      return t('block_attribute.error.not_admitted');
+    }
+    return t('block_attribute.manager.apply_hint');
+  }
+
+  async function apply(): Promise<void> {
+    if (active === null || shellBusy || applyPlan === null) return;
+    if (applySetting === null) {
+      setError(t('block_attribute.manager.apply_unavailable'));
+      return;
+    }
+    if (!applySetting) {
+      setError(t('block_attribute.manager.apply_disabled_hint'));
+      return;
+    }
+    if (applyPlan.kind === 'refused') {
+      setError(t(applyPlan.reasonKey));
+      return;
+    }
+    if (!shell.canCommand(applyPlan.command)) {
+      setError(t('block_attribute.error.not_admitted'));
+      return;
+    }
+    setError(null);
+    setBusy(true);
+    try {
+      // The one funnel: the host propagates the definitions to every existing
+      // reference in one transaction (or refuses) and its verdict is reported.
+      await shell.submitCommand(applyPlan.command);
+    } catch (reason) {
+      setError(t('block_attribute.error.failed', { reason: reasonText(reason) }));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function selectBlockTitle(): string {
+    if (selectBlockId !== null) {
+      return shellBusy ? t('linux.busy') : t('block_attribute.manager.select_block_hint');
+    }
+    if (model.selectedInsert !== null) {
+      return t('block_attribute.manager.select_block_unavailable');
+    }
+    return t('block_attribute.manager.select_block_none');
+  }
+
+  function selectBlock(): void {
+    if (selectBlockId === null || shellBusy) return;
+    setError(null);
+    setBlockId(selectBlockId);
   }
 
   function movePlan(direction: BlockAttributeMoveDirection): AttributeCommandPlan | null {
@@ -331,10 +402,9 @@ export function BlockAttributeManagerDialog({ onClose }: BlockAttributeManagerDi
             <Button
               icon="select"
               size="xs"
-              disabled
-              data-pending="true"
-              title={pendingTitle}
-              aria-describedby="block-attribute-manager-pending"
+              disabled={selectBlockId === null || shellBusy}
+              title={selectBlockTitle()}
+              onClick={selectBlock}
             >
               {t('block_attribute.manager.select_block')}
             </Button>
@@ -492,10 +562,9 @@ export function BlockAttributeManagerDialog({ onClose }: BlockAttributeManagerDi
           <span className="block-attribute-dialog__footer-gap" />
           <Button
             size="xs"
-            disabled
-            data-pending="true"
-            title={pendingTitle}
-            aria-describedby="block-attribute-manager-pending"
+            disabled={!applyAdmitted || shellBusy}
+            title={applyTitle()}
+            onClick={() => { void apply(); }}
           >
             {t('block_attribute.apply')}
           </Button>

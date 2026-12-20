@@ -202,6 +202,10 @@ test('the frontend grammar mirror and admission accept exactly the host forms', 
     'EDIT door DOOR1 MODES NONE',
     'REMOVE door DOOR1',
     'REMOVE "My Block" "DOOR 1"',
+    'APPLY door',
+    'APPLY "My Block"',
+    'SETTINGS APPLY ON',
+    'settings apply off',
   ];
   for (const text of valid) {
     assert.equal(isBattmanArgument(text), true, text);
@@ -228,6 +232,13 @@ test('the frontend grammar mirror and admission accept exactly the host forms', 
     'REMOVE door DOOR1 EXTRA',
     'REMOVE "" DOOR1',
     'REMOVE door ""',
+    'APPLY',
+    'APPLY door DOOR1',
+    'APPLY ""',
+    'SETTINGS',
+    'SETTINGS APPLY',
+    'SETTINGS APPLY MAYBE',
+    'SETTINGS NOPE ON',
     'LIST door DOOR1',
     'EDIT door DOOR1 PROMPT "oops',
   ];
@@ -260,6 +271,10 @@ test('the manager wires real Edit and Remove layers and the confirm keeps Cancel
   assert.ok(manager.includes('onClick={openEdit}'));
   assert.ok(manager.includes('onClick={openRemove}'));
   assert.ok(manager.includes('await shell.submitCommand(plan.command)'));
+  assert.ok(manager.includes('battmanApplyCommand(active.name)'));
+  assert.ok(manager.includes('blockAttributeSelectedBlockId(model)'));
+  assert.ok(manager.includes('onClick={() => { void apply(); }}'));
+  assert.ok(manager.includes('onClick={selectBlock}'));
   assert.ok(manager.includes('block_attribute.manager.remove_confirm_message'));
   assert.ok(manager.includes('data-testid="block-attribute-remove-confirm"'));
   assert.ok(manager.includes('role="alertdialog"'));
@@ -288,6 +303,18 @@ test('every new block-attribute edit/remove key exists in both catalogs', () => 
     'block_attribute.manager.remove_confirm_title',
     'block_attribute.manager.remove_confirm_message',
     'block_attribute.manager.pending',
+    'block_attribute.manager.apply_hint',
+    'block_attribute.manager.apply_disabled_hint',
+    'block_attribute.manager.apply_unavailable',
+    'block_attribute.manager.select_block_hint',
+    'block_attribute.manager.select_block_unavailable',
+    'block_attribute.manager.select_block_none',
+    'block_attribute.manager.sync_hint',
+    'block_attribute.settings.pending',
+    'block_attribute.settings.apply_existing_hint',
+    'block_attribute.settings.apply_existing_session_note',
+    'block_attribute.settings.apply_existing_unavailable',
+    'block_attribute.settings.apply_existing',
     'block_attribute.edit.title',
     'block_attribute.edit.group.attribute',
     'block_attribute.edit.group.modes',

@@ -777,6 +777,7 @@ impl CadSession {
         // that reference's stored values. Both come from the `cad-app` pure
         // projection (never a UI-side derivation); a session without a drawing
         // omits the key entirely.
+        let apply_existing = self.attribute_apply_existing.get();
         status.block_attributes = drawing.as_deref().map(|database| {
             let controller = self.core.controller.borrow();
             CadBlockAttributes::from_projection(
@@ -789,6 +790,7 @@ impl CadSession {
                     controller.document_id,
                     controller.selection().refs(),
                 ),
+                apply_existing,
             )
         });
         // The selected hatch's stored state for the Hatch Edit dialog: projected

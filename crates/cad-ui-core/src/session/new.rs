@@ -40,6 +40,7 @@ impl CadSession {
             overrides: RefCell::new(CommandOverrides::default()),
             action_recorder: RefCell::new(action_recorder::ActionRecorderState::default()),
             api_outcomes: RefCell::new(Vec::new()),
+            attribute_apply_existing: Cell::new(true),
         };
         session.seed_persisted_aliases();
         session

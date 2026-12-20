@@ -23,7 +23,8 @@
 //! * `BATTORDER <block> <tag>,<tag>,...`
 //! * `BATTMAN EDIT <block> <tag> [TAG <new-tag>] [PROMPT <text>]
 //!   [DEFAULT <text>] [MODES <mode>[,<mode>...]]` and
-//!   `BATTMAN REMOVE <block> <tag>`
+//!   `BATTMAN REMOVE <block> <tag>`, `BATTMAN APPLY <block>` and
+//!   `BATTMAN SETTINGS APPLY ON|OFF`
 //! * `ATTDISP NORMAL|ON|OFF`
 //!
 //! Blocks, tags and values may be double-quoted when they contain whitespace;
@@ -32,7 +33,8 @@
 use cad_app::{
     AttributeAssignment, AttributeCommand, AttributeDefinitionCommand, AttributeDisplayMode,
     AttributeEditCommand, AttributeEditScope, AttributeManagerEditCommand,
-    AttributeManagerRemoveCommand, AttributeOrderCommand, AttributeSyncCommand,
+    AttributeManagerApplyCommand, AttributeManagerRemoveCommand, AttributeOrderCommand,
+    AttributeSyncCommand,
 };
 use cad_domain::{AttributeFlags, Point3, TextAlignH, TextAlignV};
 
@@ -46,8 +48,9 @@ pub const GATTE_SELECTOR: &str = "GATTE";
 pub const ATTSYNC_SELECTOR: &str = "ATTSYNC";
 pub const ATTREDEF_SELECTOR: &str = "ATTREDEF";
 pub const BATTORDER_SELECTOR: &str = "BATTORDER";
-/// `BATTMAN EDIT|REMOVE ...`: the typed definition-level manager writes. A bare
-/// `BATTMAN` stays the read-only report and the chrome's manager dialog.
+/// `BATTMAN EDIT|REMOVE|APPLY|SETTINGS ...`: the typed manager writes and the
+/// session switch. A bare `BATTMAN` stays the read-only report and the chrome's
+/// manager dialog.
 pub const BATTMAN_SELECTOR: &str = "BATTMAN";
 pub const ATTDISP_SELECTOR: &str = "ATTDISP";
 /// `ATTOUT <path.csv>`: export the selected `INSERT`s' attribute values.
@@ -362,11 +365,13 @@ pub fn parse_attribute_order(argument: &str) -> Option<AttributeOrderCommand> {
     })
 }
 
-/// Parse `BATTMAN EDIT ...` / `BATTMAN REMOVE ...`.
+/// Parse `BATTMAN EDIT ...` / `BATTMAN REMOVE ...` / `BATTMAN APPLY ...`.
 ///
 /// The bare selector keeps the report/dialog path; only the two subcommand
-/// spellings are a typed payload. Every unmodelled option or mode token is
-/// outside the grammar (`None`), so it can never reach a write.
+/// spellings plus `APPLY <block>` are typed payloads. `SETTINGS APPLY ON|OFF`
+/// is the session switch and is parsed by [`parse_battman_settings`]; every
+/// unmodelled option or mode token is outside the grammar (`None`), so it can
+/// never reach a write.
 pub fn parse_battman(argument: &str) -> Option<AttributeCommand> {
     let tokens = split_quoted_tokens(argument)?;
     let first = tokens.first()?;
@@ -374,6 +379,28 @@ pub fn parse_battman(argument: &str) -> Option<AttributeCommand> {
     match first.to_ascii_uppercase().as_str() {
         "EDIT" => parse_battman_edit_tokens(rest).map(AttributeCommand::ManagerEdit),
         "REMOVE" => parse_battman_remove_tokens(rest).map(AttributeCommand::ManagerRemove),
+        "APPLY" => parse_battman_apply_tokens(rest).map(AttributeCommand::ManagerApply),
+        _ => None,
+    }
+}
+
+/// Parse the session-only `BATTMAN SETTINGS APPLY ON|OFF` switch.
+///
+/// The switch gates `BATTMAN APPLY` (the manager's Apply action); `ATTSYNC`
+/// deliberately ignores it. It is session state, not drawing data: no
+/// document write, revision or undo step. `None` means the line is not this
+/// exact form (including a malformed or unmodelled settings line).
+pub fn parse_battman_settings(argument: &str) -> Option<bool> {
+    let tokens = split_quoted_tokens(argument)?;
+    if tokens.len() != 3 {
+        return None;
+    }
+    if !tokens[0].eq_ignore_ascii_case("SETTINGS") || !tokens[1].eq_ignore_ascii_case("APPLY") {
+        return None;
+    }
+    match tokens[2].to_ascii_uppercase().as_str() {
+        "ON" => Some(true),
+        "OFF" => Some(false),
         _ => None,
     }
 }
@@ -465,6 +492,16 @@ fn parse_battman_remove_tokens(tokens: &[String]) -> Option<AttributeManagerRemo
     Some(AttributeManagerRemoveCommand {
         block: tokens[0].clone(),
         tag: tokens[1].clone(),
+    })
+}
+
+/// Parse `BATTMAN APPLY <block>`: exactly one non-empty block name.
+fn parse_battman_apply_tokens(tokens: &[String]) -> Option<AttributeManagerApplyCommand> {
+    if tokens.len() != 1 || tokens[0].trim().is_empty() {
+        return None;
+    }
+    Some(AttributeManagerApplyCommand {
+        block: tokens[0].clone(),
     })
 }
 
@@ -802,6 +839,28 @@ mod tests {
             parse_battman("EDIT TITLE ROOM TAG ROOM2"),
             Some(AttributeCommand::ManagerEdit(_))
         ));
+        // `BATTMAN APPLY <block>`: the manager's Apply action.
+        let apply = parse_battman("APPLY TITLE").expect("apply grammar");
+        assert!(
+            matches!(
+                apply,
+                AttributeCommand::ManagerApply(ref payload) if payload.block == "TITLE"
+            ),
+            "{apply:?}"
+        );
+        let spaced = parse_battman("APPLY \"My Block\"").expect("quoted apply grammar");
+        assert!(
+            matches!(
+                spaced,
+                AttributeCommand::ManagerApply(ref payload) if payload.block == "My Block"
+            )
+        );
+        // `BATTMAN SETTINGS APPLY ON|OFF`: the session-only switch. It is not a
+        // command payload (nothing is written to the drawing).
+        assert_eq!(parse_battman_settings("SETTINGS APPLY ON"), Some(true));
+        assert_eq!(parse_battman_settings("settings apply off"), Some(false));
+        assert_eq!(parse_battman_settings("settings APPLY On"), Some(true));
+        assert_eq!(parse_battman("SETTINGS APPLY ON"), None);
     }
 
     #[test]
@@ -826,12 +885,23 @@ mod tests {
             "REMOVE TITLE ROOM EXTRA",
             "REMOVE \"\" ROOM",
             "REMOVE TITLE \"\"",
+            "APPLY",
+            "APPLY TITLE EXTRA",
+            "APPLY \"\"",
+            "SETTINGS",
+            "SETTINGS APPLY",
+            "SETTINGS APPLY MAYBE",
+            "SETTINGS APPLY ON EXTRA",
+            "SETTINGS NOPE ON",
+            "SETTINGS APPLY ON,OFF",
             "LIST TITLE ROOM",
         ] {
             assert_eq!(parse_battman(text), None, "{text}");
+            assert_eq!(parse_battman_settings(text), None, "{text}");
         }
         // An unbalanced quote is outside every grammar.
         assert_eq!(parse_battman("EDIT TITLE ROOM PROMPT \"oops"), None);
+        assert_eq!(parse_battman_settings("SETTINGS APPLY \"ON"), None);
     }
 
     #[test]
@@ -845,6 +915,14 @@ mod tests {
         assert_eq!(
             crate::session::typed_command_argument("battman REMOVE title room"),
             Some(("BATTMAN", "REMOVE title room"))
+        );
+        assert_eq!(
+            crate::session::typed_command_argument("BATTMAN APPLY TITLE"),
+            Some(("BATTMAN", "APPLY TITLE"))
+        );
+        assert_eq!(
+            crate::session::typed_command_argument("battman SETTINGS APPLY OFF"),
+            Some(("BATTMAN", "SETTINGS APPLY OFF"))
         );
         // The bare selector stays the report/dialog path, never an argument.
         assert_eq!(crate::session::typed_command_argument("BATTMAN"), None);

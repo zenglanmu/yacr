@@ -8,6 +8,7 @@ mod alias_table;
 mod annot_arguments;
 mod assembly_arguments;
 mod attribute_file;
+mod battman_apply;
 mod bim_expansion_arguments;
 mod bom_export;
 mod classic_status;
