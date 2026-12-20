@@ -103,7 +103,8 @@ pub struct DimensionChainCommand {
     /// The picked points in pick order; the command refuses an empty list.
     pub points: Vec<Point3>,
 }
-/// The input of a `GRIPSTRETCH` command: **one** handle drag on **one** entity.
+/// The input of a `GRIPSTRETCH` command: a handle drag on one or more hot
+/// handles (multi-hot `Stretch`).
 ///
 /// `id` is the handle resolved at pick time (which entity, which kind of handle,
 /// which one — see [`crate::grips::GripId`]) and `to` the world point the drag
@@ -111,13 +112,23 @@ pub struct DimensionChainCommand {
 /// payload enum stays small (the same reason [`TwoLineCommand`] and
 /// [`DimensionChainCommand`] are boxed).
 ///
+/// `others` carries the **other** hot handles of a multi-hot `Stretch` session
+/// (empty for the single-handle gesture). Each one moves by the same
+/// displacement as `id` (`to - id`'s current handle position), addressed by its
+/// own `kind`/`index`; the command re-resolves every id against the current
+/// geometry and stages at most one update per affected entity in one
+/// transaction, so a coincident vertex at another index is never moved by a
+/// position match. An id listed twice is applied once.
+///
 /// `id` is a caller-held reference into geometry that may have moved or been
 /// deleted since it was read, so the command re-reads the entity and re-validates
 /// the handle against the **current** geometry instead of trusting it.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct GripStretchCommand {
     pub id: GripId,
     pub to: Point3,
+    /// Additional hot handles moved by the same displacement (`id` excluded).
+    pub others: Vec<GripId>,
 }
 /// The named-object kind a `PURGE`/`RENAME` line targets.
 ///

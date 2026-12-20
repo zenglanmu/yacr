@@ -6,8 +6,9 @@
 //! ## Input
 //!
 //! Payload is [`crate::CommandPayload::GripStretch`] (boxed
-//! [`crate::GripStretchCommand`] `{ id, to }`, where `id` is a
-//! [`crate::grips::GripId`]). It is the **payload path of a pointer gesture**:
+//! [`crate::GripStretchCommand`] `{ id, to, others }`, where `id` and every
+//! entry of `others` is a [`crate::grips::GripId`]). It is the **payload path of
+//! a pointer gesture**:
 //! `cad_host` produces it, and only from the release of an armed grip drag — its
 //! pointer routing aims at a handle of the current selection at press time,
 //! tracks the drag and dispatches exactly one `GripStretch` on release (a drag
@@ -16,6 +17,11 @@
 //! fabricates one; 3D grip editing is NOT IMPLEMENTED, and this doc records the
 //! code path, not a runtime or visual acceptance. The bare `GRIPSTRETCH`
 //! selector carries no handle, so it is refused explicitly (no fabricated drag).
+//! A multi-hot `Stretch` session sends the other hot handles in `others`; each
+//! moves by the same displacement (`to - the primary handle's current position`)
+//! and is addressed by its own `kind`/`index`, so a coincident vertex at another
+//! index is untouched. All addressed entities are preflighted before one
+//! transaction / one undo entry, and a refusal writes nothing.
 //!
 //! ## Refusals and history
 //!

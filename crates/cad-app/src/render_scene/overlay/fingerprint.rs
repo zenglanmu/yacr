@@ -116,6 +116,14 @@ pub fn overlay_fingerprint(inputs: &OverlayInputs) -> u64 {
     for point in &inputs.grip_markers {
         hash_point(&mut hasher, *point);
     }
+    // Hot handle markers are a separate channel (the live session's members);
+    // adding/removing a hot handle or moving the dragged hot marker must rebuild
+    // the transient overlay just like the normal marker list.
+    9u8.hash(&mut hasher);
+    inputs.hot_grip_markers.len().hash(&mut hasher);
+    for point in &inputs.hot_grip_markers {
+        hash_point(&mut hasher, *point);
+    }
     // The square is sized from the configured `GRIPSIZE` **and** the view scale
     // (the one derivation the press hit radius reads), so either a new size or a
     // new scale must rebuild the overlay instead of leaving stale world-space

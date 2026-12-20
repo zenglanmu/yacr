@@ -117,6 +117,16 @@ impl CadSceneController {
                             overlays.grip_size,
                             document,
                         ));
+                        // Hot handles of the live session: the same squares in
+                        // the hot colour, drawn after (above) the normal marker
+                        // batch. Empty outside a session, so the idle overlay is
+                        // byte-identical to before.
+                        overlay.merge(grip_hot_marker_overlay(
+                            &overlays.hot_grip_markers,
+                            overlays.grip_world_per_px,
+                            overlays.grip_size,
+                            document,
+                        ));
                         // Live grip-drag ghost preview: transformed copies of
                         // the selected entities' display batches (or the
                         // `apply_grip` geometry for `Stretch`). Pure overlay;

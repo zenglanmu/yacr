@@ -47,6 +47,28 @@ export function gripModeLabelKey(mode: GripModeToken): string {
 /** The catalog key of a mode's pending sentence. */
 export const GRIP_MODE_PENDING_KEY = 'grip.mode.pending';
 
+/** The catalog key of a mode's multi-hot pending sentence. */
+export const GRIP_MODE_MULTI_PENDING_KEY = 'grip.multi_mode_pending';
+
+/** The catalog key of the shortcut-menu row reporting multiple hot grips. */
+export const GRIP_HOT_COUNT_KEY = 'grip.hot_count';
+
+/**
+ * The modes the host commits with **more than one** hot handle.
+ *
+ * `Stretch` moves every hot handle by the index-addressed drag displacement and
+ * `Move` translates the whole selection; `Rotate`/`Scale`/`Mirror` are
+ * single-hot only and the host refuses them by name
+ * (`grip.multi_mode_pending`). Kept beside `GRIP_MODE_TOKENS` so the badge, the
+ * menu and the host's own capability answer name the same set.
+ */
+export const GRIP_MULTI_MODE_TOKENS = Object.freeze(['stretch', 'move'] as const);
+
+/** Whether `mode` commits when more than one handle is hot. */
+export function gripModeSupportsMulti(mode: GripModeToken): boolean {
+  return (GRIP_MULTI_MODE_TOKENS as readonly string[]).includes(mode);
+}
+
 /** The catalog keys of the two options that live *inside* a mode. */
 export const GRIP_OPTION_KEYS = Object.freeze({
   copy: 'grip.option.copy',
@@ -66,7 +88,7 @@ export interface GripSession {
   readonly base: readonly [number, number, number] | null;
   /** Whether the Base point option is waiting for a click to pick the point. */
   readonly basePicking: boolean;
-  /** How many handles are hot (one while a single click is the only way in). */
+  /** How many handles are hot (one after a click, more after Shift-click adds). */
   readonly hotCount: number;
 }
 
@@ -176,7 +198,9 @@ export interface GripSessionBadge {
   /**
    * The catalog key naming why the active mode cannot be committed yet, or
    * `null` when it can. A badge never hides a pending mode: it stays readable
-   * and the pending sentence is its title.
+   * and the pending sentence is its title. With more than one hot handle the
+   * single-hot-only modes report `grip.multi_mode_pending` (the host would
+   * refuse them by name) while `Stretch`/`Move` stay clear.
    */
   readonly pendingKey: string | null;
 }
@@ -191,6 +215,8 @@ export interface GripSessionBadge {
 export function gripSessionBadge(status: unknown): GripSessionBadge | null {
   const session = gripSessionOf(status);
   if (session === null) return null;
+  const wired = gripModeAvailable(session, session.mode);
+  const multiBlocked = session.hotCount > 1 && !gripModeSupportsMulti(session.mode);
   return {
     labelKey: gripModeLabelKey(session.mode),
     mode: session.mode,
@@ -198,7 +224,11 @@ export function gripSessionBadge(status: unknown): GripSessionBadge | null {
     base: session.base,
     basePicking: session.basePicking,
     hotCount: session.hotCount,
-    pendingKey: gripModeAvailable(session, session.mode) ? null : GRIP_MODE_PENDING_KEY,
+    pendingKey: !wired
+      ? GRIP_MODE_PENDING_KEY
+      : multiBlocked
+        ? GRIP_MODE_MULTI_PENDING_KEY
+        : null,
   };
 }
 
@@ -224,6 +254,9 @@ export interface GripMenuRow {
  *
  * * `grip.cycle` is the one **real** action — it dispatches the very same
  *   `CONFIRM` that `Space`/`Enter` send (one funnel, one mode step).
+ * * With more than one hot handle (`hotCount > 1`) one non-action
+ *   `grip.hotCount` row says the set is multi-hot, and the single-hot-only
+ *   modes (`Rotate`/`Scale`/`Mirror`) carry `grip.multi_mode_pending`.
  * * Each of the five modes is a row with a stable id. The active one is checked
  *   and cannot be re-committed by clicking; a mode the host does not list in
  *   `availableModes` is disabled with the pending sentence; a mode that *is*
@@ -248,9 +281,18 @@ export function gripMenuRows(status: unknown): GripMenuRow[] {
       enabled: true,
     },
   ];
+  if (session.hotCount > 1) {
+    rows.push({
+      id: 'grip.hotCount',
+      key: GRIP_HOT_COUNT_KEY,
+      command: null,
+      enabled: false,
+    });
+  }
   for (const mode of GRIP_MODE_TOKENS) {
     const active = mode === session.mode;
     const available = gripModeAvailable(session, mode);
+    const multiBlocked = session.hotCount > 1 && !gripModeSupportsMulti(mode);
     rows.push({
       id: `grip.mode.${mode}`,
       key: gripModeLabelKey(mode),
@@ -258,7 +300,9 @@ export function gripMenuRows(status: unknown): GripMenuRow[] {
       command: null,
       enabled: false,
       ...(active ? { checked: true } : {}),
-      ...(available ? {} : { pendingKey: GRIP_MODE_PENDING_KEY }),
+      ...(available
+        ? (multiBlocked ? { pendingKey: GRIP_MODE_MULTI_PENDING_KEY } : {})
+        : { pendingKey: GRIP_MODE_PENDING_KEY }),
     });
   }
   rows.push(

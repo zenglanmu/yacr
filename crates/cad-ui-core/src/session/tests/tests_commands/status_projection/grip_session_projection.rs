@@ -322,3 +322,87 @@ pub(crate) fn the_cycle_and_the_first_escape_reach_the_projection() {
         "the first Esc does not clear the selection"
     );
 }
+
+#[test]
+pub(crate) fn a_shift_click_adds_a_second_hot_handle_and_projects_the_real_count() {
+    let session = session(Rc::new(FakeFiles {
+        events: RefCell::new(Vec::new()),
+    }));
+    let grip_pixel = select_first_line(&session);
+
+    // A plain click opens the single-hot session at the (0, 0) handle.
+    session
+        .handle_input(&pointer_at(InputKind::PointerDown, 1, grip_pixel, None))
+        .expect("the press is admitted");
+    session
+        .handle_input(&pointer_at(InputKind::PointerUp, 1, grip_pixel, None))
+        .expect("the release is admitted");
+    assert_eq!(
+        session
+            .snapshot(None, None, 0)
+            .grip_session
+            .expect("hot")
+            .hot_count,
+        1,
+        "one click makes one handle hot"
+    );
+
+    // Pick another handle of the same selected entity and Shift+click it.
+    let second_world = {
+        let controller = session.core.controller.borrow();
+        let drawing = controller.drawing().expect("the demo document");
+        let entity = drawing
+            .entities()
+            .find(|entity| entity.space == cad_domain::SpaceId::Model)
+            .expect("a model-space fixture");
+        cad_app::grips::grips_for_entity(entity)
+            .into_iter()
+            .find(|grip| {
+                (grip.position.x - 0.0).abs() > 1e-12 || (grip.position.y - 0.0).abs() > 1e-12
+            })
+            .expect("the first fixture entity exposes a second handle")
+            .position
+    };
+    let second_pixel = screen_of(&session, second_world);
+    let mut shift_down = pointer_at(InputKind::PointerDown, 2, second_pixel, None);
+    shift_down.shift = Some(true);
+    session
+        .handle_input(&shift_down)
+        .expect("the Shift press on the grip is admitted");
+    let mut shift_up = pointer_at(InputKind::PointerUp, 2, second_pixel, None);
+    shift_up.shift = Some(true);
+    session
+        .handle_input(&shift_up)
+        .expect("the Shift release on the grip is admitted");
+
+    let snapshot = session.snapshot(None, None, 0);
+    let block = snapshot
+        .grip_session
+        .as_ref()
+        .expect("the session is still open after adding a hot handle");
+    assert_eq!(block.hot_count, 2, "Shift+click adds a second hot handle");
+    assert_eq!(block.mode, "stretch", "the mode survives the toggle");
+    let wire = serde_json::to_value(&snapshot).expect("the status serializes");
+    assert_eq!(
+        wire["gripSession"]["hotCount"], 2,
+        "the real hot count reaches the wire: {wire}"
+    );
+
+    // A second Shift+click on the same handle removes it again.
+    let mut remove_down = pointer_at(InputKind::PointerDown, 3, second_pixel, None);
+    remove_down.shift = Some(true);
+    session
+        .handle_input(&remove_down)
+        .expect("the second Shift press is admitted");
+    let mut remove_up = pointer_at(InputKind::PointerUp, 3, second_pixel, None);
+    remove_up.shift = Some(true);
+    session
+        .handle_input(&remove_up)
+        .expect("the second Shift release is admitted");
+    let after = session.snapshot(None, None, 0);
+    assert_eq!(
+        after.grip_session.expect("still hot").hot_count,
+        1,
+        "Shift+click on an already hot handle removes it"
+    );
+}

@@ -38,12 +38,17 @@
 //! opens a transaction, reads a drawing or invents a host event; see their
 //! module documentation for the exact boundaries.
 //!
-//! `session` connects those two surfaces: [`GripSession`] is one **hot** handle
-//! (a clicked, not-yet-dragged handle) plus the mode state beside it, and
-//! [`grip_mode_is_wired`] states once which of the five modes this build can
-//! actually commit (all five: `Stretch`/`Move`/`Rotate`/`Scale`/`Mirror`; the
-//! pending refusal [`REASON_GRIP_MODE_PENDING`] stays as the capability answer
-//! for a mode a host does not wire). `Move` with the `Copy` option commits
+//! `session` connects those two surfaces: [`GripSession`] holds the **hot** set
+//! (one clicked handle, or several added by the host's `Shift`-click toggle) plus
+//! the mode state beside it. [`grip_mode_is_wired`] states once which of the
+//! five modes this build can commit with one hot handle (all five:
+//! `Stretch`/`Move`/`Rotate`/`Scale`/`Mirror`; the pending refusal
+//! [`REASON_GRIP_MODE_PENDING`] stays as the capability answer for a mode a host
+//! does not wire). [`grip_mode_multi_is_wired`] states which modes commit with
+//! more than one hot handle (`Stretch` moves every hot handle by the same
+//! index-addressed displacement, `Move` translates the whole selection;
+//! `Rotate`/`Scale`/`Mirror` refuse by name
+//! [`REASON_GRIP_MULTI_MODE_PENDING`]). `Move` with the `Copy` option commits
 //! through the existing `Copy` command, and `Mirror` with `Copy` keeps its
 //! source; `Rotate`/`Scale`/`Stretch` with `Copy` refuse by name
 //! ([`REASON_GRIP_COPY_PENDING`]) instead of silently editing the source. The
@@ -91,8 +96,9 @@ pub use menu::{
 pub use mode::{GripBasePoint, GripMode, GripModeState, GRIP_MODE_ORDER};
 pub(crate) use reasons::finite_target;
 pub use session::{
-    grip_mode_is_wired, grip_mode_pending_reason, GripSession, GripSessionEnd, GripSet, HotGrip,
-    GRIP_MODE_WIRED, REASON_GRIP_COPY_PENDING, REASON_GRIP_MODE_PENDING,
+    grip_mode_is_wired, grip_mode_multi_is_wired, grip_mode_pending_reason, GripSession,
+    GripSessionEnd, GripSet, HotGrip, GRIP_MODE_MULTI_WIRED, GRIP_MODE_WIRED,
+    REASON_GRIP_COPY_PENDING, REASON_GRIP_MODE_PENDING, REASON_GRIP_MULTI_MODE_PENDING,
 };
 pub use transform::{
     ghost_transform, mirror_axis_is_degenerate, mirror_axis_length, rotate_angle, rotate_is_noop,

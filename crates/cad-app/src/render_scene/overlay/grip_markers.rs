@@ -60,6 +60,22 @@ pub const GRIP_MARKER_DRAW_ORDER: i64 = 950_000;
 /// highlight, the amber object-snap hints and both preview colours.
 pub const GRIP_MARKER_COLOR: [f32; 3] = [0.15, 0.65, 1.0];
 
+/// Hot grip marker colour: a warm orange, distinct from the blue grip marker,
+/// the POINT marker, the selection highlight and the object-snap hints.
+///
+/// Drawn from [`OverlayInputs::hot_grip_markers`] (one entry per **hot** handle
+/// of the live session) in a batch above the normal grip markers, so the handles
+/// the session owns read as selected instead of identical to every other grip of
+/// the selection. This is a display colour only; it never implies a committed
+/// edit.
+pub const GRIP_HOT_MARKER_COLOR: [f32; 3] = [1.0, 0.56, 0.1];
+
+/// `draw_order` of the hot grip marker batch: immediately above
+/// [`GRIP_MARKER_DRAW_ORDER`] and still below the box-selection rubber band, so
+/// a hot square covers the normal square at the same position without hiding any
+/// live gesture feedback.
+pub const GRIP_HOT_MARKER_DRAW_ORDER: i64 = GRIP_MARKER_DRAW_ORDER + 1;
+
 /// Maximum number of grip markers drawn in one overlay batch.
 ///
 /// The overlay is rebuilt on every navigation step, so the marker geometry is a
@@ -94,6 +110,58 @@ pub fn grip_marker_overlay(
     world_per_px: Option<f64>,
     size: GripSizeDip,
     document: DocumentId,
+) -> VisualOverlay {
+    grip_marker_batch(
+        points,
+        world_per_px,
+        size,
+        document,
+        GRIP_MARKER_COLOR,
+        GRIP_MARKER_DRAW_ORDER,
+        "overlay.grip-marker",
+        "overlay.grip-marker-limit",
+        "grips",
+    )
+}
+
+/// Build the **hot** grip marker overlay: the same hollow squares as
+/// [`grip_marker_overlay`] but in [`GRIP_HOT_MARKER_COLOR`] at
+/// [`GRIP_HOT_MARKER_DRAW_ORDER`].
+///
+/// `points` is one entry per hot handle of the live session (host-fed from
+/// `cad_host`'s `hot_grip_marker_positions`); an empty session list yields an
+/// explicit empty overlay. Size, 3D-view and cap rules are identical to the
+/// normal marker list, so the hot square and the grab square cannot disagree.
+pub fn grip_hot_marker_overlay(
+    points: &[Point3],
+    world_per_px: Option<f64>,
+    size: GripSizeDip,
+    document: DocumentId,
+) -> VisualOverlay {
+    grip_marker_batch(
+        points,
+        world_per_px,
+        size,
+        document,
+        GRIP_HOT_MARKER_COLOR,
+        GRIP_HOT_MARKER_DRAW_ORDER,
+        "overlay.grip-hot-marker",
+        "overlay.grip-hot-marker-limit",
+        "hot grips",
+    )
+}
+
+/// The shared bounded hollow-square batch builder behind both grip channels.
+fn grip_marker_batch(
+    points: &[Point3],
+    world_per_px: Option<f64>,
+    size: GripSizeDip,
+    document: DocumentId,
+    color: [f32; 3],
+    draw_order: i64,
+    tag: &'static str,
+    limit_code: &'static str,
+    noun: &'static str,
 ) -> VisualOverlay {
     let mut out = VisualOverlay::default();
     if points.is_empty() {
@@ -132,24 +200,18 @@ pub fn grip_marker_overlay(
         ];
         vertices.extend_from_slice(&square);
     }
-    if let Some(batch) = line_batch(
-        &vertices,
-        GRIP_MARKER_COLOR,
-        document,
-        GRIP_MARKER_DRAW_ORDER,
-        "overlay.grip-marker",
-    ) {
+    if let Some(batch) = line_batch(&vertices, color, document, draw_order, tag) {
         out.batches.push(batch);
     }
     if points.len() > GRIP_MARKER_LIMIT {
         let message = format!(
-            "{} grips exceed the {GRIP_MARKER_LIMIT}-marker cap; \
+            "{} {noun} exceed the {GRIP_MARKER_LIMIT}-marker cap; \
              drawing the first {GRIP_MARKER_LIMIT}",
             points.len()
         );
         out.diagnostics.push(Diagnostic {
             object: None,
-            code: "overlay.grip-marker-limit".into(),
+            code: limit_code.into(),
             message: message.clone(),
         });
         out.completeness = Completeness::Partial(vec![message]);

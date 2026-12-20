@@ -387,6 +387,7 @@ pub(crate) fn drag(entity: u128, kind: GripKind, index: u8, to: Point3) -> Comma
     CommandPayload::GripStretch(Box::new(GripStretchCommand {
         id: grip_id(entity, kind, index),
         to,
+        others: Vec::new(),
     }))
 }
 pub(crate) fn undo_depth(app: &Application) -> usize {

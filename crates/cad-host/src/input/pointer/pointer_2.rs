@@ -119,7 +119,15 @@ impl HostCore {
                     // mode state (and the base point it was measuring from) is dropped
                     // rather than surviving into a selection that no longer contains
                     // the hot handle. Nothing was written, so this is a pure drop.
-                    if !self.arm_grip_at(point) {
+                    //
+                    // `Shift` with **no** open session keeps the ordinary
+                    // selection semantics: it neither arms a grip drag nor opens
+                    // a session; the selection click the chrome emits runs as
+                    // before. With a session open, `Shift` + press on a handle
+                    // arms the drag whose no-movement release toggles that handle
+                    // in the hot set (`commit_grip_drag`).
+                    let shift_keeps_selection = modifiers.shift && !self.grip_session_active();
+                    if !shift_keeps_selection && !self.arm_grip_at(point) {
                         self.dismiss_grip_session();
                     }
                     // The FREEHAND tool's stroke claims the contact here, before any
@@ -364,7 +372,7 @@ impl HostCore {
         // because a grip gesture and a rubber band are mutually exclusive winners
         // of the same press, and the grip won at press time.
         if self.grip_drag_active() {
-            let committed = self.commit_grip_drag(point, press_anchor);
+            let committed = self.commit_grip_drag(point, press_anchor, modifiers.shift);
             self.navigation.suppress_click.set(true);
             committed?;
             return Ok(());

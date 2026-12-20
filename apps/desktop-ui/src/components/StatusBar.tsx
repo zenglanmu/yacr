@@ -341,6 +341,7 @@ export function StatusBar() {
         <output
           className="statusbar__grip"
           data-grip-mode={gripBadge.mode}
+          data-grip-hot-count={gripBadge.hotCount}
           data-grip-copy={gripBadge.copy ? 'on' : 'off'}
           data-grip-base={gripBadge.basePicking ? 'picking' : gripBadge.base !== null ? 'picked' : 'selected'}
           title={statusBarGripTitle(gripBadge, t)}
@@ -348,6 +349,11 @@ export function StatusBar() {
         >
           <Icon name="select" size={13} />
           <span>{t(gripBadge.labelKey)}</span>
+          {gripBadge.hotCount > 1 ? (
+            <span className="statusbar__grip-count">
+              {t('status.grip_session.count', { count: gripBadge.hotCount })}
+            </span>
+          ) : null}
           {gripBadge.copy ? <span className="statusbar__grip-copy">{t('grip.option.copy')}</span> : null}
           {gripBadge.basePicking ? (
             <span className="statusbar__grip-base">{t('grip.option.base_point_pick')}</span>
