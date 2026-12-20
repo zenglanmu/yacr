@@ -8601,7 +8601,7 @@
   "options.theme.dark": "深色",
   "options.theme.light": "浅色",
   "options.omitted.title": "此处未建模的官方组和字段",
-  "options.omitted.body": "下面列出的官方组和字段在本构建中没有对应设置，因此未显示，也没有控件或存储值。只有本提示上方的行才是此页的真实设置。",
+  "options.omitted.body": "下面列出的官方组和字段在本构建中未建模，因此未显示，也没有控件或存储值。只有本提示上方的行才是此页的真实设置。",
   "options.omitted.display.note": "颜色主题和十字光标大小已在上方建模；下方其余官方窗口元素、布局元素、显示精度、显示性能和淡入淡出控制字段未建模。",
   "options.omitted.openSave.note": "上方的 DXF/ACIS 导出格式版本、导入上限和恢复保存间隔行是本构建的设置；下方官方文件保存、文件安全措施、文件打开、应用程序菜单、外部参照和 ObjectARX 应用程序分组未建模。",
   "options.omitted.plot.note": "上方的默认打印格式行是本构建的设置；下方官方打印和发布分组未建模。",

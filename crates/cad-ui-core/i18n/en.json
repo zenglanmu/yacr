@@ -8601,7 +8601,7 @@
   "options.theme.dark": "Dark",
   "options.theme.light": "Light",
   "options.omitted.title": "Official groups and fields not modeled here",
-  "options.omitted.body": "The official groups and fields listed below have no setting in this build, so they are omitted and have no controls or stored values. Only the rows above this notice are real settings on this page.",
+  "options.omitted.body": "The official groups and fields listed below are not modeled in this build, so they are omitted and have no controls or stored values. Only the rows above this notice are real settings on this page.",
   "options.omitted.display.note": "Color theme and Crosshair size are modeled above; the other official Window Elements, Layout elements, Display Resolution, Display Performance and Fade Control fields below are not modeled.",
   "options.omitted.openSave.note": "The DXF/ACIS export version, import limit and recovery save interval rows above are this build's settings; the official File Save, File Safety Precautions, File Open, Application Menu, External References and ObjectARX groups below are not modeled.",
   "options.omitted.plot.note": "The Default plot format row above is this build's setting; the official Plot and Publish groups below are not modeled.",
