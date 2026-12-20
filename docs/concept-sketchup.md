@@ -30,7 +30,7 @@
 | `pending` | 0 | 0.0% |
 | 合计 | 69 | 100% |
 
-- 69 个 toolbar 单元里已无 `pending`；**菜单仍有 5 个 pending 行**（HIDDENGEOMETRY、MATCHPHOTO、OUTLINER、EXTENSIONWAREHOUSE、SHORTCUTS），它们不计入这个分母。其中 MATCHPHOTO 与 OUTLINER 已有真实面板/命令，菜单行仍是 pending，属于**待收敛的入口不一致**，不是已完成的功能。`ARC2POINT`/`ARC3POINT` 已接线（2026-12-12），官方 `A` 现在映射到 2 点弧。
+- 69 个 toolbar 单元里已无 `pending`；**菜单仍有 3 个 pending 行**（HIDDENGEOMETRY、EXTENSIONWAREHOUSE、SHORTCUTS），它们不计入这个分母。`MATCHPHOTO` 与 `OUTLINER` 的菜单行已改为真实托盘面板动作（`SHELL_ACTIONS.matchPhoto` / `outliner`）：只打开并聚焦各自的面板，不派发假命令；面板本身仍如实说明未建模的能力，不是已完成的功能。`ARC2POINT`/`ARC3POINT` 已接线（2026-12-12），官方 `A` 现在映射到 2 点弧。
 - **50% 线已满足**（53/69 = 76.8%）；`full` + `partial` = 69/69 = 100% 有真实命令（其中 `full` 仍只有 53/69 = 76.8%；`partial` 不是验收，见各行的边界）；工具层不再有 `pending`。
 - `full` 的主体仍是二维制图/编辑/导航/文件命令；SketchUp 特有的网格核心已完成布尔/修复：
   `UNION`/`SUBTRACT`/`INTERSECT` 现在同时接受精确 `Body3d{Solid,Exact}` 与闭合网格
@@ -172,6 +172,8 @@
   **照片匹配/叠加层面板**（2026-11-27，ADR-0075）：`MATCHPHOTO`/`OVERLAYS` 从 pending 变成真实
   host-read 面板——Match Photo 报告 `modeled:false` + 稳定原因，Overlays 只读列出渲染器拥有的通道；
   两个动作都是具名拒绝（`matchphoto.not_implemented` / `overlays.not_implemented`），不写文档。
+  2026-12-20 起 Camera 菜单的 Match Photo 行也改为真实面板动作（`SHELL_ACTIONS.matchPhoto` →
+  `focusTrayPanel('concept.match_photo')`），不直接派发 `MATCHPHOTO`；面板内动作按钮仍以同一稳定原因拒绝。
   **漫游/环视**（2026-11-27，ADR-0074）：`WALK` 与 `LOOKAROUND` 从 pending 变成真实视图导航
   （一点捕获或 typed 数值），只改透视相机、记 `ZOOM PREVIOUS`，平面/退化输入按名拒绝。
   **放置相机**（2026-11-27，ADR-0073）：`CAMERA` 从 pending 变成真实的两点工具——先点眼睛、
@@ -319,7 +321,7 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
 | Scenes | partial | 真实面板 + `SCENE SAVE/RESTORE/LIST/DELETE`：场景保存相机、2D/3D、工作平面、空间与 `WIREFRAME`/`SHADED` 样式（`tables/scenes.json`，minor 20），保存每个图层**保存时的有效可见性**（行的 `tags` 快照，minor 23）、文档 **Shadows/Fog 记录**（行的 `display` 快照，minor 24）、**显式逐实体柔化角度**（行的 `soften` 快照，minor 28）、**无显式柔化的 body 列表**（行的 `soften_cleared`，minor 29）、**会话隐藏的顶层实体**（行的 `hidden`，minor 31；空数组是真实快照，旧档缺字段则不触碰隐藏集）与**文档剖面**（行的 `section`，minor 32；`null` 是真实“无平面”捕获）；恢复把标签快照作为会话图层覆盖应用（不写图层表），阴影/雾各写一次，柔化按一次 display 属性事务写回显式值并清空 cleared body，隐藏集只替换当前文档的顶层 refs（嵌套/子元素隐藏保留），剖面有差异时写一次 section slot（一步撤销），Viewer 下有差异的恢复在改动前按 `PermissionDenied` 拒绝。**未建模**：场景缩略图、隐藏几何/边级快照、多剖面/section box；剖面带孔/非流形切面不封盖、不裁 wipeout mask/点云 |
 | Shadows | partial | 托盘面板（开关 + 方位角/高度角 + 应用）+ `SHADOWS [ON|OFF|SUN <az> <elev>|CAST ON|OFF]`：把文档太阳当作方向光替换相机相对 key light，`tables/display.json`（minor 22），一次写入一步撤销。**投射阴影**（ADR-0113）：`cast` 行（minor 56）开启时原生 wgpu 建 2048² 深度图 + 3×3 PCF，只乘太阳漫反射项；2D 与 cast 关闭不建 pass，cast 关闭像素不变。`dom-canvas` 拒绝 `CAST ON`（`unsupported-runtime: shadows.cast`）。**未建模**：地面接收体/shadow catcher、软阴影/半径、light/dark 滑杆、日期时间/北向角、逐面 cast/receive、拖动实时预览；面板 hint 与命令报告都写明 |
 | Fog | partial | 托盘面板（开关 + 区间 + 颜色）+ `FOG [ON|OFF|RANGE <start> <end>|COLOR <r> <g> <b>]`：可见颜色 shader 按片元到视点距离向雾色混合（模型单位区间，`tables/display.json` minor 22）；没有天空/背景混合、没有距离百分比表达 |
-| Match Photo | partial | 真实面板 + host read（`cad_match_photo` / `kind:"matchPhoto"`）：明确报告 `modeled:false` 与稳定原因（照片匹配模型未建模：无照片导入/相机求解/照片背景），动作按钮 dispatch `MATCHPHOTO`，命令以 `matchphoto.not_implemented` 具名拒绝；不伪造照片列表 |
+| Match Photo | partial | 真实面板 + host read（`cad_match_photo` / `kind:"matchPhoto"`）：明确报告 `modeled:false` 与稳定原因（照片匹配模型未建模：无照片导入/相机求解/照片背景），Camera 菜单行打开该面板（`SHELL_ACTIONS.matchPhoto`），面板动作按钮 dispatch `MATCHPHOTO`，命令以 `matchphoto.not_implemented` 具名拒绝；不伪造照片列表 |
 | Soften Edges | partial | 托盘面板（角度 0..=180 + 应用）+ `SOFTENEDGES [<angle>]`：按相邻显示三角形夹角隐藏柔化边（默认 20°，0 只隐藏共面边），per-entity 存 `render_attributes.soften`（minor 21），一次写入一步撤销；没有 Smooth normals/逐边手工柔化；场景可捕获/恢复显式 `render_attributes.soften`，并清除保存时无显式值的 body（ADR-0090/0094） |
 | Overlays | partial | 真实面板 + host read（`cad_overlays` / `kind:"overlays"`）：只读列出**渲染器实际拥有**的叠加通道（坐标轴/网格/选中高亮/捕捉提示/选择框/悬停高亮/测量读数/绘制预览）及其当前开关；没有用户管理的叠加定义模型，动作按钮 dispatch `OVERLAYS`，以 `overlays.not_implemented` 具名拒绝 |
 | Outliner | partial | 托盘面板（`cad_outliner` 只读投影：分组 / INSERT / 模型空间实体 / 块成员，前序 + `depth`，本地展开折叠）+ 点名称走既有 `cad_select_entities` 选择（分组发全部成员；块成员行不可选并说明原因）；**分组行可改名**：行内输入 dispatch 既有 `GROUPEDIT "<name>" RENAME "<new>"`（一步撤销；名称含 `"`/换行时按钮不提供）；行可 **Hide**（先 `cad_select_entities` 再 `HIDEOBJECTS`，隐藏态由 `cad_outliner.hidden` 标注）、隐藏行可 **Show**（同一选择后 `SHOWOBJECTS`，只移除选中 refs）并有 **Show all hidden**（`UNISOLATEOBJECTS`）。**多选 + Group selected**：Ctrl/Cmd/Shift 点击行累计选择，名称输入 dispatch 既有 `GROUP CREATE "<name>"`（一步撤销；名称含 `"`/换行时按钮禁用）。**拖拽归组**：把行拖到分组行上先 `GROUPEDIT "<旧组>" REMOVE` 再从 `GROUPEDIT "<目标>" ADD`（两步撤销）；分组成员行有 **Remove from group**；拖到 **Ungroup** 区域按旧组 `GROUPEDIT REMOVE`（一步/组）。**行重排**：顶层 entity/INSERT 行与**分组成员 entity 行** ↑/↓ 先选同 scope 的 [相邻行, 当前行] 再 dispatch `DRAWORDER BELOW/ABOVE`（一步撤销；顶层与组内成员均按 `(draw_order, id)` 排序）。分组行本身、块成员顺序与嵌套展开仍未建模，只投影模型空间 |

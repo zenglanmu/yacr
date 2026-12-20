@@ -68,6 +68,13 @@ export const SHELL_ACTIONS = Object.freeze({
    */
   outliner: 'outliner',
   /**
+   * Opens the concept Match Photo tray panel. Chrome-local like Outliner: the
+   * panel is a host-read capability report whose action button dispatches the
+   * refusing `MATCHPHOTO` command, so the Camera menu row must not fire a bare
+   * `MATCHPHOTO` or present the entry as pending.
+   */
+  matchPhoto: 'matchPhoto',
+  /**
    * Opens the mechanical assembly-mates tray panel. Chrome-local like Make 2D:
    * the panel owns the mate list, so the ribbon must not fire a value-less
    * `MATE` (the panel selects the kind).

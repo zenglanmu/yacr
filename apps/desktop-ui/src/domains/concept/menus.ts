@@ -78,7 +78,7 @@ const CAMERA_MORE = panel('concept.camera.more', 'concept.section.other_cameras'
   { id: 'CAMERA', labelKey: 'concept.tool.position_camera', icon: 'view', command: 'CAMERA', hintKey: 'concept.tool.position_camera.hint' },
   { id: 'WALK', labelKey: 'concept.tool.walk', icon: 'pan', command: 'WALK', hintKey: 'concept.tool.walk.hint' },
   { id: 'LOOKAROUND', labelKey: 'concept.tool.look_around', icon: 'eye', command: 'LOOKAROUND', hintKey: 'concept.tool.look_around.hint' },
-  pending('MATCHPHOTO', 'concept.tool.match_photo', 'reference'),
+  { id: 'MATCHPHOTO', labelKey: 'concept.tool.match_photo', icon: 'reference', action: SHELL_ACTIONS.matchPhoto },
 ]);
 
 const DRAW_LINES = panel('concept.draw.lines', 'concept.section.lines', [
