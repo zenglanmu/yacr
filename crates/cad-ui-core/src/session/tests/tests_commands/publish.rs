@@ -371,7 +371,9 @@ fn publish_pdf_selected_layouts_render_in_argument_order_without_modifying_the_d
     session
         .command(&format!("PUBLISH PDF {} ViewportOnly", single.display()))
         .expect("one selected viewport layout runs");
-    let text = std::fs::read_to_string(&single).expect("the single-page PDF exists");
+    let bytes = std::fs::read(&single).expect("the single-page PDF exists");
+    let text = String::from_utf8_lossy(&bytes).into_owned();
+    assert!(text.starts_with("%PDF-1.4\n"), "{text}");
     assert!(
         text.contains("/Type /Pages /Kids [3 0 R] /Count 1"),
         "{text}"
@@ -394,7 +396,9 @@ fn publish_pdf_without_layout_arguments_publishes_every_non_empty_paper_layout()
     session
         .command(&format!("PUBLISH PDF {}", path.display()))
         .expect("the all-layout publish runs");
-    let text = std::fs::read_to_string(&path).expect("the PDF exists");
+    let bytes = std::fs::read(&path).expect("the PDF exists");
+    let text = String::from_utf8_lossy(&bytes).into_owned();
+    assert!(text.starts_with("%PDF-1.4\n"), "{text}");
     assert!(
         text.contains("/Type /Pages /Kids [3 0 R 5 0 R 7 0 R] /Count 3"),
         "{text}"

@@ -330,6 +330,9 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             // The 2026-11-12 in-place block-edit option lines.
             "REFSET",
             "REFCLOSE",
+            // `-XREF DETACH <name...>`: the runtime external-reference detach
+            // form (the bare `-XREF` keeps its read-only report).
+            "-XREF",
             // The 2026-11-12 session-only vocabulary controls.
             "UNDEFINE",
             "REDEFINE",
