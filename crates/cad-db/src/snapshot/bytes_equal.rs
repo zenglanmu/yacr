@@ -375,15 +375,17 @@ impl DocumentSnapshot {
     /// A present non-empty string is the evidence of the tier, and a pre-66
     /// reader refuses the unknown row field instead of dropping it.
     pub fn has_plot_device_style(&self) -> bool {
-        self.tables.get(TableKind::PlotSettings).is_some_and(|rows| {
-            rows.iter().any(|row| {
-                ["device_name", "plot_style_sheet"].iter().any(|key| {
-                    row.get(*key)
-                        .and_then(serde_json::Value::as_str)
-                        .is_some_and(|value| !value.trim().is_empty())
+        self.tables
+            .get(TableKind::PlotSettings)
+            .is_some_and(|rows| {
+                rows.iter().any(|row| {
+                    ["device_name", "plot_style_sheet"].iter().any(|key| {
+                        row.get(*key)
+                            .and_then(serde_json::Value::as_str)
+                            .is_some_and(|value| !value.trim().is_empty())
+                    })
                 })
             })
-        })
     }
 
     /// Whether any element payload carries the kernel-record sidecar

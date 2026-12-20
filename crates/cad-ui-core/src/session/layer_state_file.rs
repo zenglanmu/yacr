@@ -31,8 +31,8 @@
 use std::path::Path;
 
 use cad_app::{
-    decode_layer_state_las, encode_layer_state_las, CommandId, CommandPayload, LayerStateCommand,
-    LayerStateImportCommand, LasLayerData,
+    decode_layer_state_las, encode_layer_state_las, CommandId, CommandPayload, LasLayerData,
+    LayerStateCommand, LayerStateImportCommand,
 };
 use cad_platform::NamedFileError;
 
@@ -167,7 +167,8 @@ impl CadSession {
         {
             return self.refuse_file(export_write_reason(path, &error));
         }
-        self.core.record_command(super::commands::LAYERSTATE_SELECTOR);
+        self.core
+            .record_command(super::commands::LAYERSTATE_SELECTOR);
         *self.error.borrow_mut() = None;
         let status = serde_json::json!({
             "name": snapshot.name,
@@ -205,10 +206,13 @@ impl CadSession {
             }
         };
         let name = state.name.clone();
-        let payload = CommandPayload::LayerState(LayerStateCommand::Import(
-            LayerStateImportCommand { state, replace },
-        ));
-        self.core.record_command(super::commands::LAYERSTATE_SELECTOR);
+        let payload =
+            CommandPayload::LayerState(LayerStateCommand::Import(LayerStateImportCommand {
+                state,
+                replace,
+            }));
+        self.core
+            .record_command(super::commands::LAYERSTATE_SELECTOR);
         match self.core.command(CommandId::LayerState, payload) {
             Ok(()) => {
                 *self.error.borrow_mut() = None;

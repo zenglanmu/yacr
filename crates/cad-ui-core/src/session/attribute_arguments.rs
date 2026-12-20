@@ -128,7 +128,10 @@ impl CadSession {
                     *self.error.borrow_mut() = Some(reason.clone());
                     return Err(reason);
                 }
-                (ExtendedCommandId::BattMan, CommandPayload::Attribute(payload))
+                (
+                    ExtendedCommandId::BattMan,
+                    CommandPayload::Attribute(payload),
+                )
             }
             ATTDISP_SELECTOR => (
                 ExtendedCommandId::AttDisp,

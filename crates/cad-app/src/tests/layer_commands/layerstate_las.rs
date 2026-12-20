@@ -6,11 +6,11 @@
 //! no layer-table revision or undo step (the same semantics as `LAYERSTATE
 //! SAVE`).
 
-use super::*;
 use super::laydel::layers;
+use super::*;
 use crate::{
-    decode_layer_state_las, encode_layer_state_las, LayerStateImportCommand, LasLayerData,
-    LasLayerRow, LasLayerState,
+    decode_layer_state_las, encode_layer_state_las, LasLayerData, LasLayerRow, LasLayerState,
+    LayerStateImportCommand,
 };
 use cad_db::{LayerColor, LayerLineWeight};
 
@@ -181,15 +181,13 @@ fn las_codec_refuses_malformed_files_with_line_numbers_and_lasf_sniffing() {
 
     let mut lines: Vec<String> = text.split('\n').map(str::to_string).collect();
     lines[27] = "1".into();
-    let error =
-        decode_layer_state_las(lines.join("\n").as_bytes()).expect_err("unconfirmed 440");
+    let error = decode_layer_state_las(lines.join("\n").as_bytes()).expect_err("unconfirmed 440");
     assert_eq!(error.code, "las.transparency_unconfirmed");
     assert_eq!(error.line, 28, "{error}");
 
     let mut lines: Vec<String> = text.split('\n').map(str::to_string).collect();
     lines[13] = "MISSING".into();
-    let error =
-        decode_layer_state_las(lines.join("\n").as_bytes()).expect_err("bad current layer");
+    let error = decode_layer_state_las(lines.join("\n").as_bytes()).expect_err("bad current layer");
     assert_eq!(error.code, "las.current_layer_missing");
     assert_eq!(error.line, 14, "{error}");
 
@@ -225,7 +223,10 @@ fn las_codec_refuses_unrepresentable_attributes_instead_of_dropping_them() {
         },
         ..base.clone()
     };
-    assert_eq!(encode(true_color).unwrap_err().code, "las.export_true_color");
+    assert_eq!(
+        encode(true_color).unwrap_err().code,
+        "las.export_true_color"
+    );
     let transparent = LayerAttributes {
         opacity: 0.5,
         ..base.clone()
@@ -254,7 +255,11 @@ fn layerstate_import_validates_stores_once_and_restores_the_imported_attributes(
     let outcome = import(&mut app, &mut session, sample_state(), false).expect("import");
     assert_eq!(diagnostic_codes(&outcome), vec!["layerstate.imported"]);
     assert!(outcome.changes.is_none());
-    assert_eq!(state(&app), before, "import writes no drawing row and no undo step");
+    assert_eq!(
+        state(&app),
+        before,
+        "import writes no drawing row and no undo step"
+    );
     let stored = session
         .layer_states
         .resolve("Plan A")
@@ -266,7 +271,10 @@ fn layerstate_import_validates_stores_once_and_restores_the_imported_attributes(
     assert_eq!(stored.attributes.len(), 2);
     assert_eq!(stored.attributes[&LayerId(3)], sample_attributes());
     // The layer table itself was not changed by the import; RESTORE applies it.
-    assert_eq!(layer_attributes(&app, LayerId(3)), LayerAttributes::default());
+    assert_eq!(
+        layer_attributes(&app, LayerId(3)),
+        LayerAttributes::default()
+    );
     execute(
         &mut app,
         &mut session,
@@ -308,8 +316,8 @@ fn layerstate_import_refuses_name_conflict_missing_layers_linetypes_and_capacity
     let mut missing_linetype = sample_state();
     missing_linetype.name = "Missing ltype".into();
     missing_linetype.layers[1].linetype = "DASHED".into();
-    let error = import(&mut app, &mut session, missing_linetype, false)
-        .expect_err("missing linetype");
+    let error =
+        import(&mut app, &mut session, missing_linetype, false).expect_err("missing linetype");
     assert!(refusal(error).starts_with("layerstate.import_missing_linetype:"));
     assert_eq!(session.layer_states.len(), 1);
 

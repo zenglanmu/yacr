@@ -15,8 +15,8 @@ use serde_json::Value;
 use zip::ZipArchive;
 
 use cad_db::{
-    ChangeScope, DocumentSnapshot, DocumentStore, DrawingDatabase, DrawingDatabaseBuilder,
-    Layout, MemorySink, MemorySource, PlotMargins, PlotPaperUnits, PlotProvenance, PlotRotation,
+    ChangeScope, DocumentSnapshot, DocumentStore, DrawingDatabase, DrawingDatabaseBuilder, Layout,
+    MemorySink, MemorySource, PlotMargins, PlotPaperUnits, PlotProvenance, PlotRotation,
     PlotSettingsRecord, PlotType, TableKind,
 };
 use cad_domain::{DatabaseId, DocumentIdentity, LayoutId, UnitContext};
@@ -95,7 +95,10 @@ fn with_minor(bytes: &[u8], minor: u64) -> Vec<u8> {
 
 fn reopened_plot(snapshot: &DocumentSnapshot) -> PlotSettingsRecord {
     let reopened = DrawingDatabase::from_snapshot(snapshot).expect("reopen");
-    reopened.plot_settings(LayoutId(1)).cloned().expect("plot row")
+    reopened
+        .plot_settings(LayoutId(1))
+        .cloned()
+        .expect("plot row")
 }
 
 #[test]

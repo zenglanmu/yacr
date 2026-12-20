@@ -85,16 +85,17 @@ pub(super) fn import_layer_state(
                 ),
             )
         })?;
-        let rgb = crate::property_value::rgb_for_aci(u16::from(row.color_aci)).ok_or_else(|| {
-            invalid(
-                "layerstate",
-                "import_invalid_color",
-                format!(
-                    "layer '{}' has ACI colour {}, which has no sRGB value in the palette",
-                    row.name, row.color_aci
-                ),
-            )
-        })?;
+        let rgb =
+            crate::property_value::rgb_for_aci(u16::from(row.color_aci)).ok_or_else(|| {
+                invalid(
+                    "layerstate",
+                    "import_invalid_color",
+                    format!(
+                        "layer '{}' has ACI colour {}, which has no sRGB value in the palette",
+                        row.name, row.color_aci
+                    ),
+                )
+            })?;
         attributes.insert(
             id,
             LayerAttributes {

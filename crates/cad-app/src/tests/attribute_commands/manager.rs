@@ -828,7 +828,10 @@ fn battman_apply_propagates_definition_changes_to_existing_references_in_one_tra
     assert!(changed.contains("BATTMAN APPLY"), "{changed}");
     assert!(changed.contains("3 attribute definition(s)"), "{changed}");
     assert!(changed.contains("2 existing reference(s)"), "{changed}");
-    assert!(changed.contains("one transaction, one undo step"), "{changed}");
+    assert!(
+        changed.contains("one transaction, one undo step"),
+        "{changed}"
+    );
     let unmatched = &diagnostic(&outcome, "battman.apply.unmatched_value").message;
     assert!(unmatched.contains("1 stored value(s)"), "{unmatched}");
 

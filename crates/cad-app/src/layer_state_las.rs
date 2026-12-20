@@ -520,7 +520,11 @@ pub fn encode_layer_state_las(
             format!("the raw space value must be 0 or 1, got {space_raw}"),
         ));
     }
-    export_name(current_layer, "las.export_current_layer", "current layer name")?;
+    export_name(
+        current_layer,
+        "las.export_current_layer",
+        "current layer name",
+    )?;
     if layers.is_empty() {
         return Err(LasEncodeError::new(
             "las.export_no_layers",
@@ -586,7 +590,10 @@ pub fn encode_layer_state_las(
         if aci == 0 {
             return Err(LasEncodeError::new(
                 "las.export_color",
-                format!("layer `{}` has ACI 0, which is not a colour index", layer.name),
+                format!(
+                    "layer `{}` has ACI 0, which is not a colour index",
+                    layer.name
+                ),
             ));
         }
         if (attributes.opacity - 1.0).abs() > f32::EPSILON {
@@ -599,11 +606,7 @@ pub fn encode_layer_state_las(
                 ),
             ));
         }
-        export_name(
-            &attributes.linetype,
-            "las.export_linetype",
-            "linetype name",
-        )?;
+        export_name(&attributes.linetype, "las.export_linetype", "linetype name")?;
         let plot_style = attributes.plot_style.as_deref().unwrap_or("");
         if plot_style.chars().any(char::is_control) {
             return Err(LasEncodeError::new(

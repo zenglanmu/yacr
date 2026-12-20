@@ -88,9 +88,18 @@ fn named_layer_states_round_trip_through_the_header_block() {
         2
     );
     assert_eq!(rows[0]["overrides"][0]["visible"], Value::Bool(false));
-    assert!(rows[0].get("description").is_none(), "default description not written");
-    assert!(rows[0].get("restore_mask").is_none(), "default mask not written");
-    assert!(rows[0].get("space_raw").is_none(), "default space not written");
+    assert!(
+        rows[0].get("description").is_none(),
+        "default description not written"
+    );
+    assert!(
+        rows[0].get("restore_mask").is_none(),
+        "default mask not written"
+    );
+    assert!(
+        rows[0].get("space_raw").is_none(),
+        "default space not written"
+    );
 
     let loaded = DrawingDatabase::from_snapshot(&snapshot).expect("hydrate");
     assert_eq!(
@@ -148,10 +157,13 @@ fn layer_state_metadata_is_optional_and_round_trips_only_when_non_default() {
     let error = DrawingDatabase::from_snapshot(&bad_mask).expect_err("mask range");
     assert!(error.detail.contains("restore_mask"), "{}", error.detail);
     let mut bad_description = snapshot.clone();
-    bad_description.header.variables["layer_states"][0]["description"] =
-        Value::from("line\nbreak");
+    bad_description.header.variables["layer_states"][0]["description"] = Value::from("line\nbreak");
     let error = DrawingDatabase::from_snapshot(&bad_description).expect_err("description break");
-    assert!(error.detail.contains("description_control"), "{}", error.detail);
+    assert!(
+        error.detail.contains("description_control"),
+        "{}",
+        error.detail
+    );
 }
 
 #[test]

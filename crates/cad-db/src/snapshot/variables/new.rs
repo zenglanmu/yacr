@@ -402,7 +402,9 @@ impl Reader {
             let context = format!("{} {variable}", self.context);
             let mut reader = Reader::new(&row, &context)?;
             let name = reader.string("name")?;
-            let description = reader.opt_string_if_present("description")?.unwrap_or_default();
+            let description = reader
+                .opt_string_if_present("description")?
+                .unwrap_or_default();
             let restore_mask = reader
                 .opt_integer_if_present("restore_mask")?
                 .map(|raw| {

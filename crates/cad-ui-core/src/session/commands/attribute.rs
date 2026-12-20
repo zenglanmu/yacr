@@ -32,8 +32,8 @@
 
 use cad_app::{
     AttributeAssignment, AttributeCommand, AttributeDefinitionCommand, AttributeDisplayMode,
-    AttributeEditCommand, AttributeEditScope, AttributeManagerEditCommand,
-    AttributeManagerApplyCommand, AttributeManagerRemoveCommand, AttributeOrderCommand,
+    AttributeEditCommand, AttributeEditScope, AttributeManagerApplyCommand,
+    AttributeManagerEditCommand, AttributeManagerRemoveCommand, AttributeOrderCommand,
     AttributeSyncCommand,
 };
 use cad_domain::{AttributeFlags, Point3, TextAlignH, TextAlignV};
@@ -849,12 +849,10 @@ mod tests {
             "{apply:?}"
         );
         let spaced = parse_battman("APPLY \"My Block\"").expect("quoted apply grammar");
-        assert!(
-            matches!(
-                spaced,
-                AttributeCommand::ManagerApply(ref payload) if payload.block == "My Block"
-            )
-        );
+        assert!(matches!(
+            spaced,
+            AttributeCommand::ManagerApply(ref payload) if payload.block == "My Block"
+        ));
         // `BATTMAN SETTINGS APPLY ON|OFF`: the session-only switch. It is not a
         // command payload (nothing is written to the drawing).
         assert_eq!(parse_battman_settings("SETTINGS APPLY ON"), Some(true));

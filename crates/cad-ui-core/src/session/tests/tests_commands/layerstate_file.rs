@@ -116,13 +116,7 @@ fn layerstate_export_writes_a_decodable_las_and_import_round_trips_through_read_
         .expect_err("conflict without REPLACE");
     assert!(error.contains("layerstate.import_exists"), "{error}");
     assert_eq!(
-        session
-            .core
-            .controller
-            .borrow()
-            .session
-            .layer_states
-            .len(),
+        session.core.controller.borrow().session.layer_states.len(),
         1
     );
 
@@ -132,13 +126,7 @@ fn layerstate_export_writes_a_decodable_las_and_import_round_trips_through_read_
         .command("LAYERSTATE DELETE Plan A")
         .expect("delete the state");
     assert_eq!(
-        session
-            .core
-            .controller
-            .borrow()
-            .session
-            .layer_states
-            .len(),
+        session.core.controller.borrow().session.layer_states.len(),
         0
     );
     session
@@ -147,7 +135,11 @@ fn layerstate_export_writes_a_decodable_las_and_import_round_trips_through_read_
     let controller = session.core.controller.borrow();
     assert_eq!(controller.session.layer_states.len(), 1);
     assert!(controller.session.layer_states.resolve("Plan A").is_some());
-    assert_eq!(drawing_revision(&session), revision, "import writes no drawing row");
+    assert_eq!(
+        drawing_revision(&session),
+        revision,
+        "import writes no drawing row"
+    );
     let status = session.core.last_status().expect("import status");
     let cad_engine::protocol::StatusMessage::ExternalText(text) = status else {
         panic!("expected external status, got {status:?}");
@@ -166,19 +158,10 @@ fn layerstate_import_replaces_with_replace_and_refuses_bad_paths_and_malformed_f
         .expect("save a state");
     std::fs::write(&path, exported_las("Plan A")).expect("fixture file");
     session
-        .command(&format!(
-            "LAYERSTATE IMPORT \"{}\" REPLACE",
-            path.display()
-        ))
+        .command(&format!("LAYERSTATE IMPORT \"{}\" REPLACE", path.display()))
         .expect("REPLACE imports");
     assert_eq!(
-        session
-            .core
-            .controller
-            .borrow()
-            .session
-            .layer_states
-            .len(),
+        session.core.controller.borrow().session.layer_states.len(),
         1
     );
     let status = session.core.last_status().expect("import status");
@@ -225,13 +208,7 @@ fn layerstate_import_replaces_with_replace_and_refuses_bad_paths_and_malformed_f
     assert!(error.contains("las.unexpected_code"), "{error}");
     assert!(error.contains("line 7"), "{error}");
     assert_eq!(
-        session
-            .core
-            .controller
-            .borrow()
-            .session
-            .layer_states
-            .len(),
+        session.core.controller.borrow().session.layer_states.len(),
         1
     );
 
@@ -265,10 +242,16 @@ fn layerstate_file_commands_refuse_a_host_without_a_named_file_bridge() {
             path.display()
         ))
         .expect_err("no filesystem");
-    assert!(error.contains("unsupported-runtime: layerstate-export"), "{error}");
+    assert!(
+        error.contains("unsupported-runtime: layerstate-export"),
+        "{error}"
+    );
     assert!(!path.exists());
     let error = session
         .command(&format!("LAYERSTATE IMPORT \"{}\"", path.display()))
         .expect_err("no filesystem");
-    assert!(error.contains("unsupported-runtime: layerstate-import"), "{error}");
+    assert!(
+        error.contains("unsupported-runtime: layerstate-import"),
+        "{error}"
+    );
 }

@@ -1,8 +1,8 @@
 #![allow(unused_imports, unused_macros)]
 use super::*;
 use crate::minor::{
-    FORMAT_MINOR_CAST_SHADOWS, FORMAT_MINOR_MATERIAL_TEXTURES,
-    FORMAT_MINOR_PLOT_DEVICE_STYLE, FORMAT_MINOR_TABLE_CELL_FORMAT_STATE,
+    FORMAT_MINOR_CAST_SHADOWS, FORMAT_MINOR_MATERIAL_TEXTURES, FORMAT_MINOR_PLOT_DEVICE_STYLE,
+    FORMAT_MINOR_TABLE_CELL_FORMAT_STATE,
 };
 
 /// The largest logical or stored entry this build will decode: 1 GiB.
@@ -128,9 +128,7 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Parsed, StoreError> {
     // them would silently accept a document no reader of that minor could have
     // produced, and dropping them would lose the stored names. Refuse instead
     // (ADR-0037 D11/D13).
-    if manifest.format.minor < FORMAT_MINOR_PLOT_DEVICE_STYLE
-        && snapshot.has_plot_device_style()
-    {
+    if manifest.format.minor < FORMAT_MINOR_PLOT_DEVICE_STYLE && snapshot.has_plot_device_style() {
         return Err(StoreError::new(
             markers::UNSUPPORTED_MINOR,
             format!(

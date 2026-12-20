@@ -85,9 +85,7 @@ fn entity(id: u128, space: SpaceId, geometry: SemanticGeometry) -> DbEntity {
 
 /// A session whose drawing holds block `TITLE` (one LINE + `ROOM`/`FLOOR`
 /// definitions) and one model-space INSERT per value list.
-fn session_with_attribute_inserts(
-    inserts: &[Vec<(&str, &str)>],
-) -> (CadSession, Vec<EntityId>) {
+fn session_with_attribute_inserts(inserts: &[Vec<(&str, &str)>]) -> (CadSession, Vec<EntityId>) {
     let block = BlockId(1);
     let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
     builder
@@ -282,7 +280,10 @@ fn battman_apply_propagates_definitions_and_preserves_stored_values() {
     let renamed = values_of(&session, ids[0]);
     assert_eq!(renamed[0].tag, "ROOM_NAME");
     assert_eq!(renamed[0].value, "B");
-    assert!(!renamed[0].flags.invisible, "the edit migrates only the tag");
+    assert!(
+        !renamed[0].flags.invisible,
+        "the edit migrates only the tag"
+    );
     session
         .command("BATTMAN APPLY TITLE")
         .expect("APPLY after the rename");
@@ -294,8 +295,7 @@ fn battman_apply_propagates_definitions_and_preserves_stored_values() {
 
 #[test]
 fn the_apply_switch_gates_apply_while_atsync_ignores_it() {
-    let (session, ids) =
-        session_with_attribute_inserts(&[vec![("ROOM", "B"), ("FLOOR", "2")]]);
+    let (session, ids) = session_with_attribute_inserts(&[vec![("ROOM", "B"), ("FLOOR", "2")]]);
     let before_off = revision(&session);
     session
         .command("BATTMAN SETTINGS APPLY OFF")
@@ -354,15 +354,17 @@ fn the_apply_switch_gates_apply_while_atsync_ignores_it() {
         .expect("Apply with the switch on");
     assert_eq!(revision(&session), Revision(before_apply.0 + 1));
     let applied = values_of(&session, ids[0]);
-    assert_eq!(applied[0].value, "Z", "a constant takes the definition default");
+    assert_eq!(
+        applied[0].value, "Z",
+        "a constant takes the definition default"
+    );
     assert!(applied[0].flags.constant);
     assert_eq!(applied[1].value, "2", "the sibling value is preserved");
 }
 
 #[test]
 fn malformed_battman_apply_and_settings_lines_refuse_without_changing_the_switch() {
-    let (session, ids) =
-        session_with_attribute_inserts(&[vec![("ROOM", "B"), ("FLOOR", "2")]]);
+    let (session, ids) = session_with_attribute_inserts(&[vec![("ROOM", "B"), ("FLOOR", "2")]]);
     session
         .command("BATTMAN SETTINGS APPLY OFF")
         .expect("turn the switch off");

@@ -170,8 +170,10 @@ fn synthetic_dxf_with_standalone_plot_settings(printer: &str, style_sheet: &str)
     settings.paper_height = 420.0;
     settings.printer_name = printer.into();
     settings.current_style_sheet = style_sheet.into();
-    doc.objects
-        .insert(settings.handle, acadrust::objects::ObjectType::PlotSettings(settings));
+    doc.objects.insert(
+        settings.handle,
+        acadrust::objects::ObjectType::PlotSettings(settings),
+    );
     acadrust::DxfWriter::new(&doc)
         .write_to_vec()
         .expect("write synthetic DXF")
