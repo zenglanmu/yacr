@@ -267,7 +267,10 @@ export const ARGUMENT_COMMANDS_CORE: Readonly<Record<string, ArgumentSpec>> = Ob
     parse: (argument: string) => {
       const parts = splitQuotedTokens(argument);
       if (parts === null || parts.length === 0) return false;
-      if (!['LAYER', 'BLOCK', 'STYLE', 'LINETYPE'].includes(parts[0].toUpperCase())) return false;
+      if (
+        !['LAYER', 'BLOCK', 'STYLE', 'LINETYPE', 'DIMSTYLE', 'MLEADERSTYLE', 'MATERIAL']
+          .includes(parts[0].toUpperCase())
+      ) return false;
       return parts.length === 1 || parts.slice(1).every(name => name.trim().length > 0);
     },
   }),

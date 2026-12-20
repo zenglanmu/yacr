@@ -221,23 +221,25 @@ impl Application {
         })
     }
 }
-/// The named-object kinds one `PURGE` target covers.
-///
-/// `PURGE LAYER` touches no table; the bare `PURGE` covers all three tables. An
-/// unsupported kind can no longer be requested: `PurgeTarget` has no DIMSTYLE /
-/// MLEADERSTYLE variant, and `NamedObjectKind`'s other arms are refused by the
-/// `RENAME`/`-PURGE` grammar rather than silently ignored.
+/// The named-object kinds one `PURGE` target covers in the block/style table
+/// half. `PURGE LAYER` and `PURGE MATERIAL` touch no block/style table; the bare
+/// `PURGE` covers every table the build can delete from. Material rows use their
+/// own material-document write lane and are handled beside this list.
 pub(crate) fn purge_table_kinds(target: PurgeTarget) -> Vec<NamedObjectKind> {
     match target {
         PurgeTarget::All => vec![
             NamedObjectKind::Block,
             NamedObjectKind::Style,
             NamedObjectKind::Linetype,
+            NamedObjectKind::DimStyle,
+            NamedObjectKind::MLeaderStyle,
         ],
         PurgeTarget::Block => vec![NamedObjectKind::Block],
         PurgeTarget::Style => vec![NamedObjectKind::Style],
         PurgeTarget::Linetype => vec![NamedObjectKind::Linetype],
-        PurgeTarget::Layer => Vec::new(),
+        PurgeTarget::DimStyle => vec![NamedObjectKind::DimStyle],
+        PurgeTarget::MLeaderStyle => vec![NamedObjectKind::MLeaderStyle],
+        PurgeTarget::Layer | PurgeTarget::Material => Vec::new(),
     }
 }
 pub(crate) fn with_payload(command: &Command, id: CommandId, payload: CommandPayload) -> Command {

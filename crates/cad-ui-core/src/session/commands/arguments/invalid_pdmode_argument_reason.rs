@@ -144,7 +144,8 @@ pub(crate) fn parse_signed_decimal(text: &str) -> Option<f64> {
 // ---------------------------------------------------------------------------
 // The 2026-11-07 utility/named-object batch
 // ---------------------------------------------------------------------------
-/// `PURGE [LAYER|BLOCK|STYLE|LINETYPE]`: remove unused named objects.
+/// `PURGE [LAYER|BLOCK|STYLE|LINETYPE|DIMSTYLE|MLEADERSTYLE|MATERIAL]`: remove
+/// unused named objects.
 pub const PURGE_SELECTOR: &str = "PURGE";
 /// `RENAME <kind> <old> <new>`: rename one named object.
 pub const RENAME_SELECTOR: &str = "RENAME";
@@ -192,6 +193,9 @@ pub fn parse_purge_argument(argument: &str) -> Option<PurgeArgument> {
         "BLOCK" => PurgeTarget::Block,
         "STYLE" => PurgeTarget::Style,
         "LINETYPE" => PurgeTarget::Linetype,
+        "DIMSTYLE" => PurgeTarget::DimStyle,
+        "MLEADERSTYLE" => PurgeTarget::MLeaderStyle,
+        "MATERIAL" => PurgeTarget::Material,
         _ => return None,
     };
     Some(PurgeArgument {
@@ -202,8 +206,8 @@ pub fn parse_purge_argument(argument: &str) -> Option<PurgeArgument> {
 /// The stable refusal for a `PURGE` argument outside the kind grammar.
 pub fn invalid_purge_argument_reason(text: &str) -> String {
     format!(
-        "invalid PURGE argument: '{text}' (expected LAYER, BLOCK, STYLE or LINETYPE, optionally \
-         followed by quoted object names)"
+        "invalid PURGE argument: '{text}' (expected LAYER, BLOCK, STYLE, LINETYPE, DIMSTYLE, \
+         MLEADERSTYLE or MATERIAL, optionally followed by quoted object names)"
     )
 }
 /// Parse the argument of a `RENAME` selector: `<kind> <old> <new>`.

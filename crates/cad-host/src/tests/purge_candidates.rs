@@ -1,19 +1,25 @@
 //! The purge-candidate host read and the named `PURGE` command at the host
 //! boundary.
 //!
-//! The read answers the four real categories (layers, blocks, text styles,
-//! linetypes) with the same eligibility rules `PURGE` itself uses and a stable
-//! order; no document answers an empty list with revision 0.
+//! The read answers the seven real categories (blocks, dimension styles,
+//! layers, linetypes, materials, multileader styles, text styles) with the same
+//! eligibility rules `PURGE` itself uses and a stable order; no document
+//! answers an empty list with revision 0.
 
 use super::*;
 use cad_app::PurgeTarget;
 use cad_db::{
-    BlockDefinition, DbEntity, DbObject, DrawingDatabase, DrawingDatabaseBuilder, Layer,
-    LayerAttributes, LineType, LinetypePattern, Style,
+    BlockDefinition, DbEntity, DbObject, DimStyle, DrawingDatabase, DrawingDatabaseBuilder, Layer,
+    LayerAttributes, LineType, LinetypePattern, MLeaderStyle, Style,
 };
+use cad_domain::material::{Material, MaterialDocument, MaterialSeq};
 use cad_domain::{
-    BlockId, DatabaseId, EntityId, LayerId, LinetypeId, ObjectId, Revision, SemanticGeometry,
-    SpaceId, StyleId, TextAlignH, TextAlignV, TextLineSpacing, TransactionId, Transform3,
+    BlockId, DatabaseId, DimStyleId, DimensionDefinition, DimensionGeometry, DimensionKind,
+    DimensionPoints, EntityId, LayerId, LinetypeId, MLeaderContent, MLeaderLine, MLeaderPathType,
+    MLeaderReserved, MLeaderRoot, MLeaderStyleId, MLeaderStyleValues, MLeaderText,
+    MLeaderTextAngle, MultiLeaderGeometry, MultiLeaderParts, ObjectId, PlaneFrame, Point3,
+    Revision, SemanticGeometry, SpaceId, StyleId, TextAlignH, TextAlignV, TextLineSpacing,
+    TransactionId, Transform3,
 };
 
 fn entity(id: u128, layer: LayerId) -> DbEntity {
@@ -35,8 +41,90 @@ fn entity(id: u128, layer: LayerId) -> DbEntity {
     }
 }
 
+/// A stored linear dimension whose resolved snapshot names `style_name`.
+fn dimension_entity(id: u128, style_name: &str) -> DbEntity {
+    let values =
+        DimStyle::standard_metric(DimStyleId(0)).resolved(style_name.to_string(), StyleId(0), None);
+    let definition = DimensionDefinition {
+        kind: DimensionKind::Linear { rotation: 0.0 },
+        points: DimensionPoints::Linear {
+            first: p(0.0, 0.0),
+            second: p(10.0, 0.0),
+            dimension_line: p(0.0, 5.0),
+        },
+        text_middle: p(0.0, 0.0),
+        text_rotation: 0.0,
+        normal: Point3 {
+            x: 0.0,
+            y: 0.0,
+            z: 1.0,
+        },
+    };
+    let geometry = DimensionGeometry::synthesized(definition, style_name.to_string(), values, None)
+        .expect("the fixture dimension synthesizes");
+    let mut row = entity(id, LayerId(0));
+    row.object.type_key = "AcDbDimension".into();
+    row.geometry = SemanticGeometry::Dimension(Box::new(geometry));
+    row
+}
+
+/// A stored multileader whose resolved snapshot names `style_name`.
+fn mleader_entity(id: u128, style_name: &str) -> DbEntity {
+    let (geometry, _) = MultiLeaderGeometry::from_import(MultiLeaderParts {
+        style: MLeaderStyleValues {
+            path_type: MLeaderPathType::StraightLineSegments,
+            enable_landing: true,
+            enable_dogleg: true,
+            landing_distance: 2.0,
+            landing_gap: 0.1,
+            arrowhead_size: 0.5,
+            text_height: 0.2,
+            text_style: StyleId(0),
+            text_style_name: "Standard".into(),
+            text_font: None,
+            scale_factor: 1.0,
+            text_angle_type: MLeaderTextAngle::Horizontal,
+        },
+        style_name: style_name.into(),
+        override_mask: 0,
+        content: MLeaderContent::None,
+        text: MLeaderText {
+            string: String::new(),
+            location: p(0.0, 0.0),
+            rotation: 0.0,
+            height: 0.2,
+            width: 0.0,
+            attachment_point: 2,
+            left_attachment: 2,
+        },
+        roots: vec![MLeaderRoot {
+            leader_index: 0,
+            landing_point: p(10.0, 5.0),
+            dogleg_vector: p(1.0, 0.0),
+            dogleg_length: 2.0,
+        }],
+        lines: vec![MLeaderLine {
+            root_index: 0,
+            index: 0,
+            points: vec![p(0.0, 0.0), p(5.0, 0.0), p(8.0, 0.0)],
+            path_type: MLeaderPathType::StraightLineSegments,
+            override_flags: 0,
+            arrowhead_size: 0.5,
+            arrowhead_handle: None,
+        }],
+        reserved: MLeaderReserved::default(),
+        plane: PlaneFrame::default(),
+    });
+    let mut row = entity(id, LayerId(0));
+    row.object.type_key = "AcDbMLeader".into();
+    row.geometry = SemanticGeometry::MultiLeader(Box::new(geometry));
+    row
+}
+
 /// Layers `0`/`WALLS` (in use)/`UNUSED`; blocks `USED_BLOCK`/`UNUSED_BLOCK`;
-/// styles `Standard`/`NOTES`/`TITLE`; linetypes `Continuous`/`DASHED`/`PHANTOM`.
+/// styles `Standard`/`NOTES`/`TITLE`; linetypes `Continuous`/`DASHED`/`PHANTOM`;
+/// dimension styles `Standard`/`ISO`/`USED_DIM`; multileader styles
+/// `Standard`/`LDR_UNUSED`/`USED_LDR`; materials `Red`/`Blue`/`Glass`.
 fn purge_fixture() -> DrawingDatabase {
     let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
     for (id, name) in [
@@ -118,6 +206,49 @@ fn purge_fixture() -> DrawingDatabase {
             })
             .unwrap();
     }
+
+    builder
+        .insert_dim_style(DimStyle::standard_metric(DimStyleId(1)))
+        .unwrap();
+    let mut iso = DimStyle::standard_metric(DimStyleId(2));
+    iso.name = "ISO".into();
+    builder.insert_dim_style(iso).unwrap();
+    let mut used_dim = DimStyle::standard_metric(DimStyleId(3));
+    used_dim.name = "USED_DIM".into();
+    builder.insert_dim_style(used_dim).unwrap();
+    builder
+        .insert_entity(dimension_entity(10, "USED_DIM"))
+        .unwrap();
+
+    builder
+        .insert_mleader_style(MLeaderStyle::standard_metric(MLeaderStyleId(1)))
+        .unwrap();
+    let mut ldr_unused = MLeaderStyle::standard_metric(MLeaderStyleId(2));
+    ldr_unused.name = "LDR_UNUSED".into();
+    builder.insert_mleader_style(ldr_unused).unwrap();
+    let mut used_ldr = MLeaderStyle::standard_metric(MLeaderStyleId(3));
+    used_ldr.name = "USED_LDR".into();
+    builder.insert_mleader_style(used_ldr).unwrap();
+    builder
+        .insert_entity(mleader_entity(11, "USED_LDR"))
+        .unwrap();
+
+    let mut assignments = std::collections::BTreeMap::new();
+    assignments.insert(EntityId(1), MaterialSeq(1));
+    let mut face_assignments = std::collections::BTreeMap::new();
+    face_assignments.insert((EntityId(1), "face0".to_string()), MaterialSeq(3));
+    builder
+        .set_materials(MaterialDocument::from_parts(
+            vec![
+                Material::new(MaterialSeq(1), "Red", [255, 0, 0]),
+                Material::new(MaterialSeq(2), "Blue", [0, 0, 255]),
+                Material::new(MaterialSeq(3), "Glass", [200, 220, 230]),
+            ],
+            assignments,
+            face_assignments,
+        ))
+        .unwrap();
+
     let mut drawing = builder.finish().unwrap();
     drawing
         .set_layer_attributes(
@@ -151,7 +282,7 @@ fn core_with_purge_fixture() -> HostCore {
 }
 
 #[test]
-fn purge_candidates_list_four_real_categories_in_stable_order_with_reasons() {
+fn purge_candidates_list_seven_real_categories_in_stable_order_with_reasons() {
     let core = core_with_purge_fixture();
     let list = core.purge_candidates();
     assert!(list.revision > 0);
@@ -172,6 +303,14 @@ fn purge_candidates_list_four_real_categories_in_stable_order_with_reasons() {
         vec![
             ("block", "UNUSED_BLOCK", true, None),
             ("block", "USED_BLOCK", false, Some("block.in_use")),
+            ("dimstyle", "ISO", true, None),
+            (
+                "dimstyle",
+                "Standard",
+                false,
+                Some("dimstyle.standard_undeletable")
+            ),
+            ("dimstyle", "USED_DIM", false, Some("dimstyle.in_use")),
             ("layer", "0", false, Some("layer.default_undeletable")),
             ("layer", "UNUSED", true, None),
             ("layer", "WALLS", false, Some("layer.in_use")),
@@ -183,6 +322,22 @@ fn purge_candidates_list_four_real_categories_in_stable_order_with_reasons() {
             ),
             ("linetype", "DASHED", true, None),
             ("linetype", "PHANTOM", false, Some("linetype.in_use")),
+            ("material", "Blue", true, None),
+            ("material", "Glass", false, Some("material.in_use")),
+            ("material", "Red", false, Some("material.in_use")),
+            ("mleaderstyle", "LDR_UNUSED", true, None),
+            (
+                "mleaderstyle",
+                "Standard",
+                false,
+                Some("mleaderstyle.standard_undeletable")
+            ),
+            (
+                "mleaderstyle",
+                "USED_LDR",
+                false,
+                Some("mleaderstyle.in_use")
+            ),
             ("style", "NOTES", true, None),
             (
                 "style",
@@ -192,6 +347,34 @@ fn purge_candidates_list_four_real_categories_in_stable_order_with_reasons() {
             ),
             ("style", "TITLE", false, Some("style.in_use")),
         ]
+    );
+}
+
+#[test]
+fn purge_candidates_refuse_the_current_dimension_and_multileader_styles() {
+    let core = core_with_purge_fixture();
+    {
+        let mut controller = core.controller.borrow_mut();
+        controller.session.current_dim_style = "ISO".into();
+        controller.session.current_mleader_style = "LDR_UNUSED".into();
+    }
+    let list = core.purge_candidates();
+    let dim = list
+        .candidates
+        .iter()
+        .find(|row| row.kind == "dimstyle" && row.name == "ISO")
+        .expect("ISO is listed");
+    assert!(!dim.purgeable);
+    assert_eq!(dim.reason.as_deref(), Some("dimstyle.current_undeletable"));
+    let mleader = list
+        .candidates
+        .iter()
+        .find(|row| row.kind == "mleaderstyle" && row.name == "LDR_UNUSED")
+        .expect("LDR_UNUSED is listed");
+    assert!(!mleader.purgeable);
+    assert_eq!(
+        mleader.reason.as_deref(),
+        Some("mleaderstyle.current_undeletable")
     );
 }
 
@@ -252,4 +435,63 @@ fn named_purge_through_the_host_updates_candidates_and_undo_restores_the_row() {
             .any(|row| row.kind == "style" && row.name == "NOTES" && row.purgeable),
         "undo restores the purged style"
     );
+}
+
+#[test]
+fn named_purge_removes_dim_mleader_and_material_rows_and_keeps_refusals() {
+    let core = core_with_purge_fixture();
+    core.command(
+        CommandId::Purge,
+        CommandPayload::PurgeNamed(PurgeTarget::DimStyle, vec!["ISO".into()]),
+    )
+    .expect("PURGE DIMSTYLE ISO");
+    assert!(
+        core.purge_candidates()
+            .candidates
+            .iter()
+            .all(|row| !(row.kind == "dimstyle" && row.name == "ISO")),
+        "the purged dimension style is gone"
+    );
+    core.command(
+        CommandId::Purge,
+        CommandPayload::PurgeNamed(PurgeTarget::MLeaderStyle, vec!["LDR_UNUSED".into()]),
+    )
+    .expect("PURGE MLEADERSTYLE LDR_UNUSED");
+    assert!(
+        core.purge_candidates()
+            .candidates
+            .iter()
+            .all(|row| !(row.kind == "mleaderstyle" && row.name == "LDR_UNUSED")),
+        "the purged multileader style is gone"
+    );
+    core.command(
+        CommandId::Purge,
+        CommandPayload::PurgeNamed(PurgeTarget::Material, vec!["Blue".into()]),
+    )
+    .expect("PURGE MATERIAL Blue");
+    let after = core.purge_candidates();
+    assert!(
+        after
+            .candidates
+            .iter()
+            .all(|row| !(row.kind == "material" && row.name == "Blue")),
+        "the purged material is gone"
+    );
+    assert!(
+        after
+            .candidates
+            .iter()
+            .any(|row| row.kind == "material" && row.name == "Red" && !row.purgeable),
+        "a painted material stays a refused candidate"
+    );
+    core.command(
+        CommandId::Purge,
+        CommandPayload::PurgeNamed(PurgeTarget::Material, vec!["Red".into()]),
+    )
+    .expect("a refused material is a diagnostic, not a hard error");
+    assert!(core
+        .purge_candidates()
+        .candidates
+        .iter()
+        .any(|row| { row.kind == "material" && row.name == "Red" && !row.purgeable }));
 }

@@ -163,7 +163,7 @@ impl CadSession {
         PageSetupsResponse::from_host(self.core.page_setups())
     }
 
-    /// The open drawing's purge candidates in the four real categories.
+    /// The open drawing's purge candidates in the seven real categories.
     ///
     /// Host content only: no document answers an empty list with `revision: 0`
     /// (the dialog's no-document state), never an error; a carrier with no lane
@@ -600,7 +600,7 @@ pub fn capture_full(reads: &dyn HostReads) -> Result<CaptureResponse, String> {
     }
 }
 
-/// `cad_purge_candidates`: the open drawing's named objects in the four
+/// `cad_purge_candidates`: the open drawing's named objects in the seven
 /// categories `PURGE` can remove, with purgeability and stable refusal codes.
 ///
 /// One request-carrying read over the shared seam; the session's handler is

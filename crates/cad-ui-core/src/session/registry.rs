@@ -227,9 +227,10 @@ macro_rules! cad_wire_registry {
             @row(shared, reads, NoArgs, cad_page_setups, { }, $crate::page_setups::PageSetupsResponse, { $crate::session::host_read::page_setups(reads) })
             // The Purge dialog's candidate read: one request-carrying read
             // (`kind: "purgeCandidates"`, no fields) over the same seam. It
-            // answers the four real purgeable categories (layers, blocks, text
-            // styles, linetypes) with each row's purgeability and stable refusal
-            // code; the eleven unmodelled dialog types are never fabricated.
+            // answers the seven real purgeable categories (blocks, dimension
+            // styles, layers, linetypes, materials, multileader styles, text
+            // styles) with each row's purgeability and stable refusal code; the
+            // eight unmodelled dialog types are never fabricated.
             // Writes go through `PURGE <KIND> [<name>...]`. A carrier with no
             // lane answers `unsupported-runtime: purgeCandidates`.
             @row(shared, reads, NoArgs, cad_purge_candidates, { }, $crate::purge::PurgeCandidatesResponse, { $crate::session::host_read::purge_candidates(reads) })

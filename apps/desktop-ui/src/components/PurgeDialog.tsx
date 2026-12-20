@@ -5,17 +5,18 @@
 // Preview / Options / Purge Unnamed Objects column on the right, and the
 // Purge Checked Items / Purge All / Close / Help footer.
 //
-// The dialog reads the host's real candidates (`cad_purge_candidates`): the four
-// categories the host can purge (Blocks, Layers, Linetypes, Text styles) list
-// their actual unused rows, and every row's checkbox selects that exact stored
-// name. `Purge Checked Items` builds `PURGE <KIND> <name>...` lines (one per
-// category with checked items) through the shared command funnel; bare `PURGE`
-// is never submitted (it is the local dialog selector). The Find Non-Purgeable
-// Items view lists the host's non-purgeable rows with their stable refusal
-// reasons. The eleven unmodelled types, Options and Purge Unnamed Objects stay
-// explicit disabled placeholders; the host remains the authority for what is
-// unused and for every refusal, and its answer stays on the command line /
-// banner — the dialog only reports what it submitted and refreshes the read.
+// The dialog reads the host's real candidates (`cad_purge_candidates`): the
+// seven categories the host can purge (Blocks, Dimension styles, Layers,
+// Linetypes, Materials, Multileader styles, Text styles) list their actual
+// unused rows, and every row's checkbox selects that exact stored name. `Purge
+// Checked Items` builds `PURGE <KIND> <name>...` lines (one per category with
+// checked items) through the shared command funnel; bare `PURGE` is never
+// submitted (it is the local dialog selector). The Find Non-Purgeable Items
+// view lists the host's non-purgeable rows with their stable refusal reasons.
+// The eight unmodelled types, Options and Purge Unnamed Objects stay explicit
+// disabled placeholders; the host remains the authority for what is unused and
+// for every refusal, and its answer stays on the command line / banner — the
+// dialog only reports what it submitted and refreshes the read.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons.tsx';

@@ -2,7 +2,7 @@
 //! `kind: "purgeCandidates"`) and the typed per-name `PURGE <KIND> <name>...`
 //! grammar.
 //!
-//! The candidate read answers the four real categories with purgeability and
+//! The candidate read answers the seven real categories with purgeability and
 //! stable refusal codes; the typed command removes only the named rows (whole
 //! categories keep their syntax). Contract level: no GUI, no GPU.
 
@@ -84,14 +84,45 @@ fn the_session_projects_real_candidates_with_purgeability_and_reasons() {
     assert!(unused.purgeable);
     assert_eq!(unused.reason, None);
 
-    // Order is stable: category rank (block, layer, linetype, style) then name.
+    // The default Standard rows of the DIMSTYLE/MLEADERSTYLE tables are reported
+    // with their own stable refusal codes.
+    let dim_standard = answer
+        .candidates
+        .iter()
+        .find(|row| {
+            row.kind == crate::purge::PurgeCandidateKind::DimStyle && row.name == "Standard"
+        })
+        .expect("the DIMSTYLE Standard row is listed");
+    assert!(!dim_standard.purgeable);
+    assert_eq!(
+        dim_standard.reason.as_deref(),
+        Some("dimstyle.standard_undeletable")
+    );
+    let mleader_standard = answer
+        .candidates
+        .iter()
+        .find(|row| {
+            row.kind == crate::purge::PurgeCandidateKind::MLeaderStyle && row.name == "Standard"
+        })
+        .expect("the MLEADERSTYLE Standard row is listed");
+    assert!(!mleader_standard.purgeable);
+    assert_eq!(
+        mleader_standard.reason.as_deref(),
+        Some("mleaderstyle.standard_undeletable")
+    );
+
+    // Order is stable: category rank (block, dimstyle, layer, linetype, material,
+    // mleaderstyle, style) then name.
     let mut sorted = answer.candidates.clone();
     sorted.sort_by(|left, right| {
         let rank = |kind| match kind {
             crate::purge::PurgeCandidateKind::Block => 0u8,
-            crate::purge::PurgeCandidateKind::Layer => 1,
-            crate::purge::PurgeCandidateKind::Linetype => 2,
-            crate::purge::PurgeCandidateKind::Style => 3,
+            crate::purge::PurgeCandidateKind::DimStyle => 1,
+            crate::purge::PurgeCandidateKind::Layer => 2,
+            crate::purge::PurgeCandidateKind::Linetype => 3,
+            crate::purge::PurgeCandidateKind::Material => 4,
+            crate::purge::PurgeCandidateKind::MLeaderStyle => 5,
+            crate::purge::PurgeCandidateKind::Style => 6,
         };
         rank(left.kind)
             .cmp(&rank(right.kind))
@@ -187,5 +218,14 @@ fn invalid_purge_grammar_stays_refused() {
         .expect("whole-kind stays valid");
     session
         .command("PURGE STYLE")
+        .expect("whole-kind stays valid");
+    session
+        .command("PURGE DIMSTYLE")
+        .expect("whole-kind stays valid");
+    session
+        .command("PURGE MLEADERSTYLE")
+        .expect("whole-kind stays valid");
+    session
+        .command("PURGE MATERIAL")
         .expect("whole-kind stays valid");
 }
