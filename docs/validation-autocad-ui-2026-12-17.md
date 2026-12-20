@@ -5387,3 +5387,45 @@ DYN 4 键行为 pending；viewport ON/OFF、剪裁删除、着色/MAXACTVP pendi
 | 静态门禁：i18n **8912** / file-size **6122** / naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / baseline / diff --check | 全部通过；i18n `AutoCAD`/`2024` 命中 0 |
 
 边界：见各 lane 报告；本轮无新截图；子智能体未运行构建/测试，验证均由 lead 执行；无新格式 minor（保持 68）；`MLeader Style` 22 字段 minor 69 未落地（P0 仅）；plot 旋转修复改变旧镜像出图方向。
+
+## 106. 第一百零三轮（2026-12-21，worktree 广度轮）：VPLAYER 变量/Reset/导入、出图层过滤、XREF Detach、PUBLISH PDF
+
+- **VPLAYEROVERRIDES / VPLAYEROVERRIDESMODE（Rust+TS，无 minor）**：`VPLAYEROVERRIDES` 只读 0/1（当前 paper layout 当前视口是否有 override；VPMAX 优先否则 CVPORT marker；
+  模型/无文档/越界返回 0；SETVAR/SYSVDLG 具名只读拒绝）；`VPLAYEROVERRIDESMODE` 0/1 偏好（preference.json 根级 `vplayerOverridesMode`，初值 1，host validated root-preference
+  路径，失败回滚；MODELLED 45 变量）。display 与 PLOT/EXPORTPDF/CLI 真实门控：mode 0 忽略视口 freeze override（不删除存储），mode 1 生效；切换布局/视口读回真实；
+  系统变量元数据/TS 严格 parse/旧 host 兼容；未新增专门状态栏入口（走系统变量行）。
+- **VPLAYER RESET/REMOVEOVERRIDES + 导入（Rust，无 minor）**：`VPLAYER RESET <layer,...> [index]`、`REMOVEOVERRIDES [ALL|[index]]`（默认当前视口、ALL 当前布局全部视口、
+  单索引；一次 layout patch/一步 undo；保留 FREEZE/THAW；display lock 下允许）；DXF/DWG 导入 `Viewport.frozen_layers`（DXF 331）→ `layer_overrides` 真实 VP Freeze；
+  悬空 handle 不写并 `import.viewport_frozen_layer_unresolved`；`Viewport.style_sheet` 非空→`import.viewport_style_sheet_unsupported` 降 Partial；xrecord 颜色/线型/线宽/
+  透明度覆盖分别稳定诊断并降 Partial；DWG hidden override layer record 诊断；多 reason 逐个诊断；不覆盖已导入 331 freeze。
+- **出图全局 off/frozen 图层过滤修复（Rust）**：新增共享 `cad-representation::visibility`（layer_is_visible/entity_effectively_visible/块成员有效层含 layer 0 继承/
+  layer 0 跟随 INSERT 层）；display 与 picking 复用同一 helper（规则不变）；出图 PLOT/EXPORTPDF/render_plot_svg/pdf/CLI PNG·SVG·PDF 统一按有效可见性过滤；
+  视口 freeze/plottable/off/hide_plot/MAXACTVP 现有行为不变；顺带修复 SVG writer 重复元素标签（`<polyline <polyline`）真实 bug；不升 minor。
+- **XREF 运行时 Detach + REFEDIT 守卫（Rust，无 minor）**：`REFEDIT` 对 xref 块具名拒绝 `refedit.xref_block_unsupported`（在克隆/建 session 前）；
+  `XrefPatch`/`plan_xref_detach`/combined apply（xref_changes 批，单 revision/ChangeSet/scope，行形状不变；undo 回放允许恢复既有 xref 层名含 `|`，普通新建仍拒绝；
+  dangling provenance/unknown delete 在写入前拒绝零写入；空表保留为空表）；`-XREF DETACH <name...>`（逐名/去重/一步 undo/级联删除实例·owned 块·仅该 xref 层；共享/被视口
+  使用层保留、锁定/嵌套/未知/歧义拒绝零写；重开持久）；XREF 裸报告保持；Attach/Reload/Unload/Bind/Change Path 仍拒绝；同步 cad-history step（xref_patches 独占）。
+- **References/Classic XREF 面板 Detach（TS）**：Detach 对可拆离行启用（有文档/非 busy/depth 0/attached|overlay/可引号名）→确认对话框（说明级联/共享层保留/显示命令）→
+  `-XREF DETACH "<name>"` 经命令漏斗→成功后按宿主 references 刷新（目标行消失才成功）、失败保留行显示宿主原话；Attach/Reload/Unload/Bind/Change Path 仍 disabled；
+  `-XREF` TS 语法（`DETACH|D <quoted/token name...>`，大小写保留，非法拒绝）；双语/测试。
+- **PUBLISH PDF 子集（Rust+TS，无 minor）**：`PUBLISH PDF <path.pdf> [layout...]`（quote-aware；`.pdf`；布局精确优先/唯一大小写回退；未知/歧义/空/重复/模型/空布局/选项 token 拒绝；
+  无布局参数=全部非空；复用 export_pdf_layouts → 多页 PDF/原子写/无 FS `unsupported-runtime: publish`/写失败/不改图/不进 undo；成功状态页数/字节/顺序/跳过空布局；
+  DSD/BP3/DWF/DWFx/多文档/后台/日志/绘图仪/裸 PUBLISH/-PUBLISH/AUTOPUBLISH 保持准确拒绝）；chrome Publish Sheets 对话框（真实 layouts 列表/过滤 model/勾选顺序/上下移/全选/清空/
+  路径/发布/失败显示宿主原话）；ARGUMENT_COMMANDS/快照同步；PUBLISH 大小写保留。
+- **调研 44**：XREF Attach/Reload/Unload/Change Path/Bind 计划（最小写路径无需新 minor，阻塞在合并入口；`XrefPatch` 已完成 Detach）；Fields 静态化需模型+新 minor（acadrust
+  fields 引擎可用）；REFPATHTYPE/XREFLAYER/VISRETAINMODE 等；建议 X1/X2/X3/X4。
+- **调研 45**：Quick Properties 调板偏好 P0（无 minor）、DimStyle DELETE current 保护 P0（现缺）、TableStyle Direction/行 Format 需新 minor；DimStyle 49 pending 明细（40 可映射
+  acadrust、8 缺字段/证据、scaleToLayout 派生不可假实现）；Options 剩余页/TableStyle 余项清单。
+
+### 第一百零三轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `cargo check --workspace --all-targets --locked` | **EXIT 0**（回派修复 plot 测试 move、xref 导入、CLI 合并等） |
+| `cargo test --workspace --locked --no-fail-fast -- --test-threads=1` | **EXIT 0**（最终重跑；回派修复 xref 4、plot 2、connector 1、host/ui-core 3、publish 3） |
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | TSC 0；**3603 passed / 0 failed**（回派修复 xref-ui TS 比较/文案快照、publish 测试） |
+| `cargo fmt --all -- --check` | 通过（lead 合并后格式化） |
+| 静态门禁：i18n **8948** / file-size **6146** / naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / baseline / diff --check | 全部通过；i18n `AutoCAD`/`2024` 命中 0 |
+
+边界：见各 lane 报告；本轮无新截图；子智能体未运行构建/测试，验证均由 lead 执行；无新格式 minor（保持 68）；plot SVG writer 真实 bug 修复改变 SVG 元素输出（旧重复标签）；
+XREF Attach/Reload/Unload/Bind/Change Path 仍拒绝/disabled。
