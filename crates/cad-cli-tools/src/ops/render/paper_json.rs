@@ -38,7 +38,7 @@ pub(crate) fn plot_representation_with_mode(
     database: &cad_db::DrawingDatabase,
     layout: cad_domain::LayoutId,
     context: &cad_representation::RepresentationContext,
-    viewport_overrides_mode: i16,
+    viewport_overrides_mode: bool,
 ) -> CadResult<cad_representation::DisplayRepresentation> {
     cad_representation::build_paper_space_plot_with_viewport_overrides(
         registry,
