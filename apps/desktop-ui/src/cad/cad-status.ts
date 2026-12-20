@@ -26,6 +26,7 @@ export type {
 export * from './cad-status-types.ts';
 export * from './cad-status-drawing.ts';
 export * from './cad-status-shape.ts';
+export * from './quick-properties-config.ts';
 export * from './cad-status-parse.ts';
 export * from './cad-status-import.ts';
 export type { CadSceneLoad, SceneLoadView } from './scene-load.ts';

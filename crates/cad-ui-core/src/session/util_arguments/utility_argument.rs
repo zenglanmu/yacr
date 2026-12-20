@@ -370,47 +370,31 @@ impl CadSession {
                 }
                 self.accept_session_mode()
             }
-            // `QPMODE` is the session Quick Properties mode (AutoCAD 2024
-            // initial value -1). Session-only: the write never touches the
-            // drawing, the revision or undo. One strict integer in
-            // -32768..=32767; negative values are stored verbatim with the
-            // behaviour of off and `2` (CUI-supported objects) is stored as-is.
+            // `QPMODE` is the registry-style Quick Properties mode (initial
+            // value -1), persisted as the root `qpMode` preference. The write
+            // never touches the drawing, the revision or undo. One strict
+            // integer in -32768..=32767; negative values are stored verbatim
+            // with the behaviour of off and `2` (CUI-supported objects) is
+            // stored as-is.
             "QPMODE" => {
                 let Some(mode) = cad_app::SessionState::parse_qp_mode(value) else {
                     return self.refuse_argument(format!(
                         "setvar.invalid_value: QPMODE needs one integer in -32768..=32767, got '{value}'; nothing was written"
                     ));
                 };
-                self.core.record_command(SETVAR_SELECTOR);
-                {
-                    let mut controller = self.core.controller.borrow_mut();
-                    if let Err(error) = controller.session.set_qp_mode(i32::from(mode)) {
-                        let text = super::super::diagnostics::cad_error_text(&error);
-                        *self.error.borrow_mut() = Some(text.clone());
-                        return Err(text);
-                    }
-                }
-                self.accept_session_mode()
+                self.write_qp_mode(SETVAR_SELECTOR, mode)
             }
-            // `QPLOCATION` is the session Quick Properties location mode
-            // (AutoCAD 2024 initial value 0): 0 cursor-dependent, 1 static.
-            // Session-only; the closed domain refuses anything else.
+            // `QPLOCATION` is the registry-style Quick Properties location mode
+            // (initial value 0): 0 cursor-dependent, 1 static. Persisted as the
+            // root `qpLocation` preference; the closed domain refuses anything
+            // else.
             "QPLOCATION" => {
                 let Some(location) = cad_app::SessionState::parse_qp_location(value) else {
                     return self.refuse_argument(format!(
                         "setvar.invalid_value: QPLOCATION needs 0 (cursor-dependent) or 1 (static), got '{value}'; nothing was written"
                     ));
                 };
-                self.core.record_command(SETVAR_SELECTOR);
-                {
-                    let mut controller = self.core.controller.borrow_mut();
-                    if let Err(error) = controller.session.set_qp_location(location) {
-                        let text = super::super::diagnostics::cad_error_text(&error);
-                        *self.error.borrow_mut() = Some(text.clone());
-                        return Err(text);
-                    }
-                }
-                self.accept_session_mode()
+                self.write_qp_location(SETVAR_SELECTOR, location)
             }
             // `SELECTIONCYCLING` is the overlapping-object display token Ctrl+W
             // flips: `0` off, `1` badge + candidate list box, `2` opens the

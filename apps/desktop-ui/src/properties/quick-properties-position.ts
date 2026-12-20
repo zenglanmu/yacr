@@ -1,16 +1,21 @@
 // Quick Properties placement for QPLOCATION (pure geometry + one passive
 // pointer-position tracker).
 //
-// AutoCAD's QPLOCATION has two modelled values: 0 (cursor-dependent) shows the
-// Quick Properties palette near the last pointer position, and 1 (static) keeps
-// the existing fixed default placement. A missing/unknown value behaves like
-// static so an older host never gets a surprise move.
+// QPLOCATION has two modelled values: 0 (cursor-dependent) shows the Quick
+// Properties palette in the configured quadrant at the configured pixel
+// distance from the last pointer position, and 1 (static) keeps the existing
+// fixed default placement. A missing/unknown value behaves like static so an
+// older host never gets a surprise move.
 //
 // The palette is a width-only FloatingWindow whose height is content-sized, so
 // the cursor placement reserves a nominal box height (QUICK_PROPERTIES_MAX_HEIGHT)
 // and clamps the whole placement inside the viewport with a margin. FloatingWindow
 // still caps the rendered height to the remaining space.
 import { QP_LOCATION_CURSOR } from '../cad/cad-status-shape.ts';
+import {
+  DEFAULT_QUICK_PROPERTIES_CONFIG,
+  type QuickPropertiesConfig,
+} from '../cad/quick-properties-config.ts';
 import {
   quickPropertiesGeometry,
   quickPropertiesWidth,
@@ -22,9 +27,6 @@ export interface QuickPropertiesPointer {
 }
 
 export type QuickPropertiesPlacementMode = 'cursor' | 'static';
-
-/** Gap between the pointer and the palette edge, in CSS px. */
-export const QUICK_PROPERTIES_CURSOR_OFFSET = 12;
 
 /** Minimum distance from every viewport edge, in CSS px. */
 export const QUICK_PROPERTIES_VIEWPORT_MARGIN = 12;
@@ -67,34 +69,35 @@ function viewportSize(layer: { readonly width?: number; readonly height?: number
 /**
  * Cursor-dependent placement near the pointer, fully clamped to the viewport.
  *
- * Preferred position is down-right of the pointer by QUICK_PROPERTIES_CURSOR_OFFSET.
- * If that would cross the right/bottom margin the box flips to the other side of
- * the pointer, then is clamped to `[margin, viewport - margin - box]`. The width
- * is also capped at the viewport width so a tiny window cannot overflow. A
- * missing/invalid pointer falls back to the static default placement.
+ * The palette is placed in the configured quadrant relative to the pointer, at
+ * the configured distance in CSS pixels (default top-right at 50 px): `top-right`
+ * puts the palette's bottom-left corner at `(x + d, y - d)`, `top-left` its
+ * bottom-right at `(x - d, y - d)`, `bottom-right` its top-left at `(x + d,
+ * y + d)` and `bottom-left` its top-right at `(x - d, y + d)`. The result is
+ * clamped to `[margin, viewport - margin - box]`; the width is also capped at
+ * the viewport width so a tiny window cannot overflow. A missing/invalid
+ * pointer falls back to the static default placement.
  */
 export function quickPropertiesCursorGeometry(
   pointer: QuickPropertiesPointer | null | undefined,
   layer: { readonly width?: number; readonly height?: number } | undefined,
+  config?: QuickPropertiesConfig | null,
 ): { left: number; top: number; width: number } {
   const viewport = viewportSize(layer);
   if (!isQuickPropertiesPointer(pointer)) {
     return quickPropertiesGeometry(viewport.width);
   }
+  const resolved = config ?? DEFAULT_QUICK_PROPERTIES_CONFIG;
   const width = Math.min(quickPropertiesWidth(viewport.width), viewport.width);
   const height = Math.min(QUICK_PROPERTIES_CURSOR_HEIGHT, viewport.height);
   const margin = QUICK_PROPERTIES_VIEWPORT_MARGIN;
-  const offset = QUICK_PROPERTIES_CURSOR_OFFSET;
+  const distance = resolved.distancePx;
+  const toRight = resolved.quadrant === 'top-right' || resolved.quadrant === 'bottom-right';
+  const above = resolved.quadrant === 'top-right' || resolved.quadrant === 'top-left';
   const maxLeft = Math.max(margin, viewport.width - margin - width);
   const maxTop = Math.max(margin, viewport.height - margin - height);
-  const preferredLeft = pointer.x + offset;
-  const preferredTop = pointer.y + offset;
-  const left = preferredLeft + width > viewport.width - margin
-    ? pointer.x - offset - width
-    : preferredLeft;
-  const top = preferredTop + height > viewport.height - margin
-    ? pointer.y - offset - height
-    : preferredTop;
+  const left = toRight ? pointer.x + distance : pointer.x - distance - width;
+  const top = above ? pointer.y - distance - height : pointer.y + distance;
   return {
     left: Math.round(Math.min(Math.max(left, margin), maxLeft)),
     top: Math.round(Math.min(Math.max(top, margin), maxTop)),
@@ -107,9 +110,10 @@ export function quickPropertiesGeometryForLocation(
   location: number | null,
   pointer: QuickPropertiesPointer | null | undefined,
   layer: { readonly width?: number; readonly height?: number } | undefined,
+  config?: QuickPropertiesConfig | null,
 ): { left: number; top: number; width: number } {
   if (quickPropertiesPlacementMode(location) === 'cursor' && isQuickPropertiesPointer(pointer)) {
-    return quickPropertiesCursorGeometry(pointer, layer);
+    return quickPropertiesCursorGeometry(pointer, layer, config);
   }
   const viewport = viewportSize(layer);
   return quickPropertiesGeometry(viewport.width);

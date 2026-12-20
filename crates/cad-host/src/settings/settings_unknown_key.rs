@@ -171,10 +171,22 @@ pub enum CadSettingKey {
     /// `100000..=100000000` (default `16000000`). Read by the **next** open; an
     /// open already in flight captured the previous value.
     ImportMaxMeshEdges,
+    /// Quick Properties cursor quadrant (`ui.quickProperties.quadrant`): one of
+    /// `top-right` (default), `top-left`, `bottom-right`, `bottom-left`.
+    QpQuadrant,
+    /// Quick Properties cursor distance in CSS pixels
+    /// (`ui.quickProperties.distancePx`): `0..=400`, default `50`.
+    QpDistancePx,
+    /// Collapse the Quick Properties palette automatically
+    /// (`ui.quickProperties.autoCollapse`): default `false`.
+    QpAutoCollapse,
+    /// Minimum visible rows while collapsed (`ui.quickProperties.minRows`):
+    /// `1..=30`, default `3`.
+    QpMinRows,
 }
 impl CadSettingKey {
     /// Every writable key, in a stable order.
-    pub const ALL: [Self; 51] = [
+    pub const ALL: [Self; 55] = [
         Self::Grid,
         Self::Axes,
         Self::SelectionHighlight,
@@ -226,6 +238,10 @@ impl CadSettingKey {
         Self::FormatNoticeEnabled,
         Self::MsaaMode,
         Self::ImportMaxMeshEdges,
+        Self::QpQuadrant,
+        Self::QpDistancePx,
+        Self::QpAutoCollapse,
+        Self::QpMinRows,
     ];
 
     /// The stable camelCase wire key (also the `cad_set_setting` key).
@@ -295,6 +311,10 @@ impl CadSettingKey {
             Self::FormatNoticeEnabled => "formatNoticeEnabled",
             Self::MsaaMode => "msaaMode",
             Self::ImportMaxMeshEdges => "importMaxMeshEdges",
+            Self::QpQuadrant => "qpQuadrant",
+            Self::QpDistancePx => "qpDistancePx",
+            Self::QpAutoCollapse => "qpAutoCollapse",
+            Self::QpMinRows => "qpMinRows",
         }
     }
 
@@ -512,6 +532,34 @@ impl CadSettingKey {
                 }
                 _ => Err(SETTINGS_INVALID_VALUE),
             },
+            // Quick Properties palette preferences: the quadrant token set is
+            // closed, the distance/row ranges are refused rather than clamped.
+            Self::QpQuadrant => match value {
+                CadSettingValue::Text(token)
+                    if cad_app::viewer_config::QuickPropertiesQuadrant::parse(token).is_some() =>
+                {
+                    Ok(())
+                }
+                _ => Err(SETTINGS_INVALID_VALUE),
+            },
+            Self::QpDistancePx => match value {
+                CadSettingValue::Number(pixels)
+                    if cad_app::viewer_config::QuickPropertiesConfig::DISTANCE_RANGE
+                        .contains(pixels) =>
+                {
+                    Ok(())
+                }
+                _ => Err(SETTINGS_INVALID_VALUE),
+            },
+            Self::QpMinRows => match value {
+                CadSettingValue::Number(rows)
+                    if cad_app::viewer_config::QuickPropertiesConfig::MIN_ROWS_RANGE
+                        .contains(rows) =>
+                {
+                    Ok(())
+                }
+                _ => Err(SETTINGS_INVALID_VALUE),
+            },
             // `DYNMODE` is the closed AutoCAD 0..=3 set. Out of range is refused,
             // never clamped to a neighbour.
             Self::DynMode => match value {
@@ -572,6 +620,7 @@ impl CadSettingKey {
             | Self::LeftDragPans
             | Self::PinchSwitchChannel
             | Self::DynamicPrompt
+            | Self::QpAutoCollapse
             | Self::NavbarVisible
             | Self::ViewCubeIn2d
             | Self::ViewCubeIn3d

@@ -133,6 +133,8 @@ pub use cad_status::{
     CadStatus, CadSystemVariableStatus, CadUcs,
 };
 mod table_status;
+mod ui_config;
+pub use self::ui_config::{CadQuickPropertiesConfig, CadUiConfig};
 pub(crate) use document_capabilities::{document_capabilities, DocumentCapabilities};
 pub use dyn_input::{CadDynDelta, CadDynFieldKind, CadDynLock, CadDynamicInput};
 pub use table_status::{

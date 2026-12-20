@@ -14,7 +14,7 @@ pub use layout_mode::{
     UserCustomization, DEFAULT_RECOVERY_INTERVAL_SECONDS,
 };
 pub use ui_config::{
-    FeaturesConfig, InteractionConfig, MsaaMode, UiConfig, ViewAperture, ViewBackground,
-    ViewConfig, ViewCrosshair, ViewGpuBudget, ViewGpuStorage, ViewGrip, ViewMsaa, ViewOverlays,
-    ViewPickbox, ViewerConfig,
+    FeaturesConfig, InteractionConfig, MsaaMode, QuickPropertiesConfig, QuickPropertiesQuadrant,
+    UiConfig, ViewAperture, ViewBackground, ViewConfig, ViewCrosshair, ViewGpuBudget,
+    ViewGpuStorage, ViewGrip, ViewMsaa, ViewOverlays, ViewPickbox, ViewerConfig,
 };

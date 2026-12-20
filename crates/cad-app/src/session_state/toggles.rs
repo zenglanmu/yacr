@@ -264,7 +264,7 @@ impl SessionState {
         enabled
     }
 
-    /// AutoCAD 2024's initial `QPMODE` value (`-1`): automatic Quick Properties
+    /// The documented initial `QPMODE` value (`-1`): automatic Quick Properties
     /// display is off but the setting is retained.
     pub const DEFAULT_QP_MODE: i16 = -1;
     /// The smallest accepted `QPMODE` value (signed 16-bit minimum).
@@ -280,7 +280,7 @@ impl SessionState {
     /// This build has no CUI object list, so the chrome treats this value as
     /// "all objects" and says so; the stored value is preserved.
     pub const QP_MODE_CUI_SUPPORTED: i16 = 2;
-    /// AutoCAD 2024's initial `QPLOCATION` value (`0`): cursor-dependent.
+    /// The documented initial `QPLOCATION` value (`0`): cursor-dependent.
     pub const DEFAULT_QP_LOCATION: u8 = 0;
     /// `QPLOCATION` value: display relative to the cursor position.
     pub const QP_LOCATION_CURSOR: u8 = 0;
@@ -326,17 +326,17 @@ impl SessionState {
             .map(|value| value as u8)
     }
 
-    /// The session Quick Properties mode (`QPMODE`).
+    /// The session mirror of the persisted `QPMODE` root preference.
     pub fn qp_mode(&self) -> i16 {
         self.qp_mode
     }
 
-    /// Set the session Quick Properties mode (`SETVAR QPMODE <n>`).
+    /// Set the session mirror of `QPMODE` (the host persists the root leaf and
+    /// keeps this mirror in step for `SETVAR`/`SYSVDLG` writes).
     ///
-    /// Session state only: no database write, no revision bump, no history
-    /// entry and no persisted preference. Every value in `-32768..=32767` is
-    /// stored verbatim (including negative values and `2`); an integer outside
-    /// that range is refused explicitly (never clamped).
+    /// No database write, revision bump or history entry. Every value in
+    /// `-32768..=32767` is stored verbatim (including negative values and `2`);
+    /// an integer outside that range is refused explicitly (never clamped).
     pub fn set_qp_mode(&mut self, mode: i32) -> CadResult<()> {
         if !(Self::QP_MODE_MIN..=Self::QP_MODE_MAX).contains(&mode) {
             return Err(CadError::InvalidInput(format!(
@@ -349,15 +349,16 @@ impl SessionState {
         Ok(())
     }
 
-    /// The session Quick Properties location mode (`QPLOCATION`).
+    /// The session mirror of the persisted `QPLOCATION` root preference.
     pub fn qp_location(&self) -> u8 {
         self.qp_location
     }
 
-    /// Set the session Quick Properties location mode (`SETVAR QPLOCATION <n>`).
+    /// Set the session mirror of `QPLOCATION` (the host persists the root leaf
+    /// and keeps this mirror in step for `SETVAR`/`SYSVDLG` writes).
     ///
-    /// Session state only: `0` (cursor-dependent) and `1` (static) are the
-    /// closed domain; any other value is an explicit refusal (never clamped).
+    /// `0` (cursor-dependent) and `1` (static) are the closed domain; any other
+    /// value is an explicit refusal (never clamped).
     pub fn set_qp_location(&mut self, location: u8) -> CadResult<()> {
         if location > Self::QP_LOCATION_STATIC {
             return Err(CadError::InvalidInput(format!(

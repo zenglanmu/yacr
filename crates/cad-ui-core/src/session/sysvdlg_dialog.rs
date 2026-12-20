@@ -129,6 +129,41 @@ impl CadSession {
                 };
                 self.write_hatch_assoc(SYSVDLG_SELECTOR, enabled)
             }
+            // `QPMODE` (registry-style Quick Properties mode, default `-1`):
+            // the single-edit form writes through the same persisted root
+            // preference path `SETVAR QPMODE <n>` uses.
+            SysVarDialogArgument::Apply(assignments)
+                if assignments.len() == 1
+                    && assignments[0].name.trim().eq_ignore_ascii_case("QPMODE") =>
+            {
+                let value = assignments[0].value.trim();
+                let Some(mode) = cad_app::SessionState::parse_qp_mode(value) else {
+                    return self.refuse_argument(format!(
+                        "sysvdlg.invalid_value: QPMODE needs one integer in -32768..=32767, got \
+                         '{value}'; nothing was written"
+                    ));
+                };
+                self.write_qp_mode(SYSVDLG_SELECTOR, mode)
+            }
+            // `QPLOCATION` (registry-style Quick Properties location, default
+            // `0`): the single-edit form writes through the persisted root
+            // preference path `SETVAR QPLOCATION <0|1>` uses.
+            SysVarDialogArgument::Apply(assignments)
+                if assignments.len() == 1
+                    && assignments[0]
+                        .name
+                        .trim()
+                        .eq_ignore_ascii_case("QPLOCATION") =>
+            {
+                let value = assignments[0].value.trim();
+                let Some(location) = cad_app::SessionState::parse_qp_location(value) else {
+                    return self.refuse_argument(format!(
+                        "sysvdlg.invalid_value: QPLOCATION needs 0 (cursor-dependent) or 1 \
+                         (static), got '{value}'; nothing was written"
+                    ));
+                };
+                self.write_qp_location(SYSVDLG_SELECTOR, location)
+            }
             // `VPLAYEROVERRIDESMODE` (registry-scoped display/plot gate, default
             // 1): the single-edit form writes through the same persisted
             // root-preference path `SETVAR VPLAYEROVERRIDESMODE 0|1` uses.

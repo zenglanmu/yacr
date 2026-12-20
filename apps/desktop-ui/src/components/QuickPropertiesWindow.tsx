@@ -7,8 +7,9 @@
 // palette remains one header button away.
 //
 // Placement follows the host's QPLOCATION: 0 (cursor-dependent) anchors an
-// untouched window near the last pointer position, clamped to the viewport; 1
-// (static) or a host that does not report it keeps the fixed default placement.
+// untouched window in the configured quadrant at the configured pixel distance
+// from the last pointer position, clamped to the viewport; 1 (static) or a host
+// that does not report it keeps the fixed default placement.
 // The pointer tracker lives in `quick-properties-position.ts` and starts at
 // module load, so a pointer move that happens before the first automatic
 // display (window not mounted yet) is already recorded. A user-dragged window
@@ -23,6 +24,7 @@ import {
   QUICK_PROPERTIES_MIN_WIDTH,
 } from '../properties/quick-properties.ts';
 import { statusQpLocation } from '../cad/cad-status-shape.ts';
+import { statusQuickPropertiesConfig } from '../cad/quick-properties-config.ts';
 import {
   lastQuickPropertiesPointer,
   quickPropertiesGeometryForLocation,
@@ -33,10 +35,14 @@ export function QuickPropertiesWindow() {
   const { t } = useI18n();
   const shell = useShell();
   const qpLocation = statusQpLocation(shell.status);
-  // Remounting on a QPLOCATION change lets FloatingWindow re-apply the default
-  // placement while the window is untouched (a user-dragged window keeps its
-  // geometry). Pointer moves themselves never remount.
-  const placementKey = qpLocation === null ? 'unknown' : String(qpLocation);
+  const qpConfig = statusQuickPropertiesConfig(shell.status);
+  // Remounting on a QPLOCATION or quadrant/distance change lets FloatingWindow
+  // re-apply the default placement while the window is untouched (a
+  // user-dragged window keeps its geometry). Pointer moves never remount.
+  const placementKey = [
+    qpLocation === null ? 'unknown' : String(qpLocation),
+    qpConfig === null ? 'default' : `${qpConfig.quadrant}:${qpConfig.distancePx}`,
+  ].join(':');
   return (
     <FloatingWindow
       key={`quick-properties-placement-${placementKey}`}
@@ -54,6 +60,7 @@ export function QuickPropertiesWindow() {
         qpLocation,
         lastQuickPropertiesPointer(),
         { width: layer.width, height: layer.height },
+        qpConfig,
       )}
       resizeLabel={t('palette.resize_width')}
       role="complementary"
