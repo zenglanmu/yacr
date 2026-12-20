@@ -6,7 +6,7 @@
 //! importer — no second writer or reader.
 
 use super::*;
-use acadrust::DxfWriter;
+use acadrust::{CadDocument, DxfWriter};
 use cad_db::{DrawingDatabase, MLeaderStyle};
 use crate::tests_multileader_fixtures::{export_db, import_bytes, read_dxf};
 

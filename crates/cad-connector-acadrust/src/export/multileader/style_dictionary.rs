@@ -132,7 +132,11 @@ fn mleader_style_record(
     record.second_segment_angle = style.second_segment_angle;
     record.break_gap_size = style.break_size;
     record.is_annotative = style.annotative;
-    record.text_attachment_direction = TextAttachmentDirectionType::Horizontal;
+    // The style object's direction enum lives in `acadrust::objects`, a
+    // different type from the entity's `acadrust::entities` mirror imported by
+    // the parent module.
+    record.text_attachment_direction =
+        acadrust::objects::TextAttachmentDirectionType::Horizontal;
     record
 }
 
