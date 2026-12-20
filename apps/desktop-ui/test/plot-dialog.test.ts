@@ -231,7 +231,10 @@ test('the model derives the title space, paper label, plot scale and orientation
   assert.equal(plotUpsideDown(270), true);
   assert.equal(plotUpsideDown(360), false);
   assert.equal(plotUpsideDown(-180), true);
-  assert.equal(plotUpsideDown(-90), false);
+  // -90 normalises to the 270° quarter turn, which is the upside-down
+  // Landscape turn.
+  assert.equal(plotUpsideDown(-90), true);
+  assert.equal(plotUpsideDown(-270), false);
   assert.equal(plotUpsideDown(45), false);
   assert.equal(plotUpsideDown(Number.NaN), false);
   // The radios write the exact quarter turn, preserving the upside-down flag.
@@ -317,12 +320,12 @@ test('paper, scale and rotation are editable and write the real PAGESETUP', () =
   );
   assert.equal(
     plotApplyCommand(sheet, { ...draft, rotation: '180' }),
-    'PAGESETUP Layout2 ISO A3 420 297 1:2 180',
+    'PAGESETUP Layout2 "ISO A3" 420 297 1:2 180',
     'the upside-down Portrait turn is written as 180 degrees',
   );
   assert.equal(
     plotApplyCommand(sheet, { ...draft, rotation: '270' }),
-    'PAGESETUP Layout2 ISO A3 420 297 1:2 270',
+    'PAGESETUP Layout2 "ISO A3" 420 297 1:2 270',
     'the upside-down Landscape turn is written as 270 degrees',
   );
   assert.equal(
