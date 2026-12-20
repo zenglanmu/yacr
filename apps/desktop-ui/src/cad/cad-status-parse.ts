@@ -19,13 +19,7 @@ import { parseRecoveryProgress } from './recovery-progress.ts';
 import type { CadImportProgress } from './open-progress.ts';
 import { isActiveSpace, isDrawingBom, isLayoutTab } from './drawing-status.ts';
 import type {
-  CadCamera,
-  CadPendingPrompt,
-  CadUcs,
-  CadViewExtent,
-  CadViewOrientation,
-  CadViewRange,
-  WorldPoint,
+  CadCamera, CadPendingPrompt, CadUcs, CadViewExtent, CadViewOrientation, CadViewRange, WorldPoint,
 } from './cad-status-types.ts';
 import { type CadStatus } from './cad-status-shape.ts';
 import { parseSelectionCyclingBlock } from './cad-status-parse-selection-cycling.ts';
