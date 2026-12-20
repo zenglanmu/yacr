@@ -58,3 +58,4 @@ probe_status
 cad_page_setups
 cad_purge_candidates
 cad_plot_style_table
+cad_designcenter_folder
