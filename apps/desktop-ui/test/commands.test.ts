@@ -175,12 +175,20 @@ test('the command catalog lists exactly the router-refused dead affordances, and
   assert.equal(admitCommandText('LAYER', { status: loaded }).kind, 'admitted');
   assert.equal(admitCommandText('LAYER', { status: null, pending: true }).kind, 'admitted');
   assert.equal(isLocalChromeCommand('layer'), true, 'the selector is case-insensitive');
+  // `STYLESMANAGER` opens the read-only Plot Style Table inspector through the
+  // chrome's own selector path: it is admitted locally, needs no document and
+  // is no longer a router-refused dead affordance (nor a DOCUMENT_SCOPED one).
+  assert.equal(ROUTER_REFUSED_AFFORDANCES.includes('STYLESMANAGER'), false, 'STYLESMANAGER is chrome-local');
+  assert.equal(isLocalChromeCommand('stylesmanager'), true, 'the selector is case-insensitive');
+  assert.equal(isSupportedCommand('STYLESMANAGER'), true, 'STYLESMANAGER is admitted by the chrome');
+  assert.equal(admitCommandText('STYLESMANAGER', { status: loaded }).kind, 'admitted');
+  assert.equal(admitCommandText('STYLESMANAGER', { status: null, pending: true }).kind, 'admitted');
   // `RESOURCES` opens the References panel from the status rows, so it is a
   // chrome-local selector too (it sends no second host report). `FONTS` opens the
   // read-only Font Manager and owns its report (`cad_fonts`), never a router line.
   assert.equal(isLocalChromeCommand('resources'), true, 'the selector is case-insensitive');
   assert.equal(isLocalChromeCommand('fonts'), true, 'the selector is case-insensitive');
-  assert.deepEqual([...LOCAL_CHROME_COMMANDS].sort(), ['-TOOLBAR', 'ABOUT', 'CLASSICGROUP', 'CLASSICIMAGE', 'CLASSICINSERT', 'CLASSICLAYER', 'CLASSICXREF', 'CLEANSCREENOFF', 'CLEANSCREENON', 'COMMANDLINE', 'COMMANDLINEHIDE', 'DDPTYPE', 'DOMAIN', 'DSETTINGS', 'DYNMODE', 'DYNPROMPT', 'EXTERNALREFERENCES', 'EXTERNALREFERENCESCLOSE', 'FILETAB', 'FILETABCLOSE', 'FONTS', 'HIDEPALETTES', 'LAYER', 'LAYERCLOSE', 'MATBROWSEROPEN', 'MATEDITOROPEN', 'OPTIONS', 'PARAMETERS', 'PARAMETERSCLOSE', 'PERFANALYZER', 'PERFANALYZERCLOSE', 'PMTOGGLE', 'PROPERTIES', 'PROPERTIESCLOSE', 'QCCLOSE', 'QUICKCALC', 'QUICKPROPERTIES', 'QVDRAWING', 'QVDRAWINGCLOSE', 'QVLAYOUT', 'QVLAYOUTCLOSE', 'RESOURCES', 'RIBBON', 'RIBBONCLOSE', 'SHOWPALETTES', 'SQL', 'TOOLBAR', 'TOOLPALETTES', 'TOOLPALETTESCLOSE', 'TPNAVIGATE', 'UPDATETHUMBSNOW', 'WORKSPACE', 'WSSAVE', 'WSSETTINGS', 'XREF']);
+  assert.deepEqual([...LOCAL_CHROME_COMMANDS].sort(), ['-TOOLBAR', 'ABOUT', 'CLASSICGROUP', 'CLASSICIMAGE', 'CLASSICINSERT', 'CLASSICLAYER', 'CLASSICXREF', 'CLEANSCREENOFF', 'CLEANSCREENON', 'COMMANDLINE', 'COMMANDLINEHIDE', 'DDPTYPE', 'DOMAIN', 'DSETTINGS', 'DYNMODE', 'DYNPROMPT', 'EXTERNALREFERENCES', 'EXTERNALREFERENCESCLOSE', 'FILETAB', 'FILETABCLOSE', 'FONTS', 'HIDEPALETTES', 'LAYER', 'LAYERCLOSE', 'MATBROWSEROPEN', 'MATEDITOROPEN', 'OPTIONS', 'PARAMETERS', 'PARAMETERSCLOSE', 'PERFANALYZER', 'PERFANALYZERCLOSE', 'PMTOGGLE', 'PROPERTIES', 'PROPERTIESCLOSE', 'QCCLOSE', 'QUICKCALC', 'QUICKPROPERTIES', 'QVDRAWING', 'QVDRAWINGCLOSE', 'QVLAYOUT', 'QVLAYOUTCLOSE', 'RESOURCES', 'RIBBON', 'RIBBONCLOSE', 'SHOWPALETTES', 'SQL', 'STYLESMANAGER', 'TOOLBAR', 'TOOLPALETTES', 'TOOLPALETTESCLOSE', 'TPNAVIGATE', 'UPDATETHUMBSNOW', 'WORKSPACE', 'WSSAVE', 'WSSETTINGS', 'XREF']);
   // `PLINE` is now a real (draw) selector, so it is neither reserved nor dead:
   // `ANGLE` (not an AutoCAD command) stays absent from the catalog and refused.
   assert.equal(ROUTER_REFUSED_AFFORDANCES.includes('ANGLE'), false, 'ANGLE');
