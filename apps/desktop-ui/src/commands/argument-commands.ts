@@ -803,6 +803,7 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
    * host's authority. Appended last so no shipped row moves.
    */
   ...DASH_XREF_ARGUMENT_COMMANDS,
+  /**
    * `PUBLISH PDF <path.pdf> [layout...]`: publish the selected paper-space
    * layouts, in the given order, to one multi-page PDF through the host file
    * channel. The host owns the grammar and every named refusal (`publish.path`,
