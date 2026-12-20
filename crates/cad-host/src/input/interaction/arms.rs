@@ -253,6 +253,10 @@ impl HostCore {
                         // The capture, not the pointer, decides what is highlighted.
                         self.clear_hover();
                     }
+                    // A tool now owns the pointer: the old selection-cycling
+                    // step belongs to the interrupted overlay, never to the
+                    // capture that replaced it.
+                    self.clear_selection_cycle();
                 } else {
                     // Without a capture the same request is the hover probe
                     // (ADR-0012 §10 S2): it only refreshes the flags overlay.
@@ -261,6 +265,11 @@ impl HostCore {
                 }
                 if let Some(logical) = logical {
                     self.cursor_logical.set(Some(logical));
+                    // A cycling step only describes the overlap under its own
+                    // pickbox: moving the live cursor outside that aperture
+                    // forgets the step so the status/list stop reporting a
+                    // stale index and the next step restarts at candidate 1.
+                    self.clear_selection_cycle_outside_aperture(logical);
                 }
                 InteractionOutcome::CursorMoved
             }

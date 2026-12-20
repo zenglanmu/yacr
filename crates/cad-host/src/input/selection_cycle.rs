@@ -20,6 +20,11 @@
 //! fabricating a selection. A miss never selects: the only write is a real
 //! candidate of a real stack.
 //!
+//! The step only describes the overlap under **one** pickbox. Moving the live
+//! cursor outside that pickbox aperture, starting a capture, or turning the
+//! variable off drops it, so the status projection never keeps reporting a
+//! live index for a stack the cursor no longer picks.
+//!
 //! `Ctrl+W` is **not** an input here: the documented toggle (`1 -> -1 -> 1`,
 //! `2 -> -2 -> 2`, `0 -> 1`) is the ordinary `SETVAR SELECTIONCYCLING <value>`
 //! write, computed from the reported value by the chrome's one helper (the same
@@ -61,12 +66,18 @@ impl HostCore {
     fn live_selection_cycle(&self) -> (usize, Option<usize>, Vec<cad_domain::SelectionRef>) {
         let value = self.controller.borrow().session.selection_cycling();
         if value <= 0 {
+            // Turning cycling off forgets the live step and the recorded
+            // overlap, so switching it back on never resurrects an index or a
+            // stack from the old setting.
+            self.clear_selection_cycle();
+            self.clear_hover_overlap();
             return (0, None, Vec::new());
         }
         if let Some(step) = self.selection_cycle.step.borrow().as_ref() {
-            // A step taken under a different setting is stale: only a step the
-            // current value owns may be reported.
-            if step.value == value {
+            // A step taken under a different setting, drawing/viewport/override
+            // identity is stale: only a step the current session owns may be
+            // reported.
+            if step.value == value && self.selection_cycle_step_is_current(step) {
                 return (step.candidates, Some(step.index), step.stack.clone());
             }
         }
@@ -79,6 +90,40 @@ impl HostCore {
     /// Forget the live cycling step (a click, `Esc`, a tool takeover, a toggle).
     pub(crate) fn clear_selection_cycle(&self) {
         self.selection_cycle.step.borrow_mut().take();
+    }
+
+    /// Drop the live cycling step when `point` lies outside the pickbox
+    /// aperture of the point the step was taken at.
+    ///
+    /// A step is "the overlap under this pickbox"; once the live cursor leaves
+    /// that pickbox the old index no longer names what the cursor is over, so
+    /// the next step starts again from candidate 1 and the status/list stop
+    /// reporting the stale index.
+    pub(super) fn clear_selection_cycle_outside_aperture(&self, point: [f64; 2]) {
+        let aperture = self.tolerance_policy().pickbox_logical_pixels;
+        let stale = self
+            .selection_cycle
+            .step
+            .borrow()
+            .as_ref()
+            .is_some_and(|step| !within_aperture(step.point, point, aperture));
+        if stale {
+            self.clear_selection_cycle();
+        }
+    }
+
+    /// Whether the drawing, viewport, scene identity and layer-override
+    /// fingerprint the step was resolved against are still the live ones.
+    fn selection_cycle_step_is_current(&self, step: &SelectionCycleStep) -> bool {
+        let c = self.controller.borrow();
+        if c.document_id != step.document || c.viewport_id != step.viewport {
+            return false;
+        }
+        let Some(drawing) = c.drawing() else {
+            return false;
+        };
+        drawing.scene_identity() == step.scene
+            && c.session.layer_overrides.fingerprint() == step.overrides
     }
 
     /// Record the overlap stack size the hover query resolved at `point`.

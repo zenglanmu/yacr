@@ -470,8 +470,9 @@ impl ParsedAssignments {
                             invalid_value(
                                 &name,
                                 value,
-                                "-2..=2 (0 off, 1 badge, 2 badge + Windows selection dialog, \
-                                 negative = off but the setting is stored)",
+                                "-2..=2 (0 off, 1 badge + candidate list box, 2 opens the \
+                                 candidate dialog instead of the list box, negative = off but \
+                                 the setting is stored)",
                             )
                         })?)
                 }

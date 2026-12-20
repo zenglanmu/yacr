@@ -146,9 +146,9 @@ export function DraftingSettingsDialog({ onClose }: DraftingSettingsDialogProps)
   const qpOn = qpMode !== null && qpMode > 0;
   // Selection cycling: the sysvar and the **real** overlap stack are projected
   // by the host (`cad_status.selectionCycling`). Only the "Allow selection
-  // cycling" checkbox is a live control; the list box and its location/title-bar
-  // settings stay disabled placeholders, so no control pretends to move a list
-  // box this build does not draw.
+  // cycling" checkbox is a live control; the list box itself is drawn at a
+  // fixed position from the real candidate rows, while its display toggle,
+  // placement and title-bar settings stay disabled placeholders.
   const selectionCycling = statusSelectionCycling(status);
   const scOn = selectionCycling !== null && selectionCycling.value > 0;
   // The polar-tracking token block (AUTOSNAP / POLARANG / POLARADDANG /
