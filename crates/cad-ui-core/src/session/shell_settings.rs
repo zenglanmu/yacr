@@ -250,6 +250,49 @@ impl CadSession {
         }
     }
 
+    /// Write the persisted `QPMODE` mode through the host's validated root
+    /// preference (`qpMode`) and accept the session mirror it keeps in step.
+    ///
+    /// One funnel for `SETVAR QPMODE <n>` and the single-edit `SYSVDLG QPMODE
+    /// <n>`, so the durable preference refusal (rolled back in memory) and the
+    /// session error/command record cannot drift between the two spellings.
+    pub(super) fn write_qp_mode(&self, selector: &'static str, mode: i16) -> Result<(), String> {
+        self.core.record_command(selector);
+        match self.core.apply_qp_mode(mode) {
+            Ok(()) => {
+                *self.error.borrow_mut() = None;
+                Ok(())
+            }
+            Err(error) => {
+                let text = cad_error_text(&error);
+                *self.error.borrow_mut() = Some(text.clone());
+                Err(text)
+            }
+        }
+    }
+
+    /// Write the persisted `QPLOCATION` mode through the host's validated root
+    /// preference (`qpLocation`). One funnel for `SETVAR` and single-edit
+    /// `SYSVDLG` spells.
+    pub(super) fn write_qp_location(
+        &self,
+        selector: &'static str,
+        location: u8,
+    ) -> Result<(), String> {
+        self.core.record_command(selector);
+        match self.core.apply_qp_location(location) {
+            Ok(()) => {
+                *self.error.borrow_mut() = None;
+                Ok(())
+            }
+            Err(error) => {
+                let text = cad_error_text(&error);
+                *self.error.borrow_mut() = Some(text.clone());
+                Err(text)
+            }
+        }
+    }
+
     /// Write the persisted `ZOOMWHEEL` mouse-wheel zoom direction through the
     /// host's validated root preference (`zoomWheel`) and accept the new
     /// session state.

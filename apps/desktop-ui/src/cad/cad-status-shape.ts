@@ -66,6 +66,7 @@ import type {
   CadReferenceStatus,
   CadScaleStatus,
 } from './cad-status-drawing.ts';
+import type { CadUiConfig } from './quick-properties-config.ts';
 
 /**
  * The polar-tracking token block (`cad_status.polar`).
@@ -276,20 +277,24 @@ export interface CadStatus {
   readonly osnapMode?: number;
   /**
    * The session Quick Properties mode (`QPMODE`), an integer
-   * `-32768..=32767`. AutoCAD 2024's initial value is `-1` (automatic display
-   * off but retained). `0` = off for all objects, `1` = on for all objects,
-   * `2` = only objects with CUI-supported quick properties (this host has no
-   * CUI object list, so it behaves as all objects), negative = off but the
-   * value is stored. Optional so an older host payload still parses.
+   * `-32768..=32767`, mirrored from the persisted `qpMode` preference
+   * (initial value `-1`, off but retained). `1` = on for all objects; `2` =
+   * only objects with CUI-supported quick properties (stored verbatim, but this
+   * build has no CUI object list so it does not auto-show); `0`/negative = off.
+   * Optional so an older host payload still parses.
    */
   readonly qpMode?: number;
   /**
    * The session Quick Properties location mode (`QPLOCATION`): `0` =
-   * cursor-dependent (initial value), `1` = static. Optional so an older host
-   * payload still parses; this host stores and projects it but does not yet
-   * move the palette with the pointer.
+   * cursor-dependent (initial value), `1` = static, mirrored from the persisted
+   * `qpLocation` preference. Optional so an older host payload still parses.
    */
   readonly qpLocation?: number;
+  /**
+   * The additive user-profile UI preferences (`cad_status.uiConfig`), absent on
+   * an older host. Strictly validated by `parseCadStatus` when present.
+   */
+  readonly uiConfig?: CadUiConfig;
   readonly gridEnabled: boolean;
   readonly snapGridEnabled: boolean;
   /** Session grid-snap spacing in drawing units (finite, strictly positive). */
@@ -715,6 +720,10 @@ export const QP_MODE_MAX = 32767;
 export const QP_LOCATION_CURSOR = 0;
 /** `QPLOCATION` value: fixed display position. */
 export const QP_LOCATION_STATIC = 1;
+/** `QPMODE` value: automatic display on for all objects. */
+export const QP_MODE_ALL = 1;
+/** `QPMODE` value: only objects with CUI-supported quick properties. */
+export const QP_MODE_CUI_SUPPORTED = 2;
 
 /**
  * The status's real `QPMODE`, or `null` when the host did not report a valid
@@ -745,12 +754,13 @@ export function statusQpLocation(
 }
 
 /**
- * Whether `QPMODE` turns automatic Quick Properties display on: any positive
- * value (1 = all objects, 2 = CUI-supported, which this host treats as all
- * objects). 0 and negative values are off; a negative value stays stored.
+ * Whether `QPMODE` turns automatic Quick Properties display on: only `1` (all
+ * objects). `2` (CUI-supported object types) is stored verbatim but cannot be
+ * evaluated because this build models no CUI object-type list, so it does not
+ * auto-show; `0`, negative and other positive values are off.
  */
 export function qpModeAutoEnabled(mode: number): boolean {
-  return mode > 0;
+  return mode === QP_MODE_ALL;
 }
 
 /**

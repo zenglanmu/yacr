@@ -26,6 +26,7 @@ import { parseSelectionCyclingBlock } from './cad-status-parse-selection-cycling
 import { parsePickAddStatus } from './cad-status-parse-pickadd.ts';
 import { parseViewportStatusBlocks } from './cad-status-parse-viewport.ts';
 import { parseStatusFonts } from './cad-status-parse-fonts.ts';
+import { parseUiConfigBlock } from './quick-properties-config.ts';
 
 // Phase keys the backend reports (`cad_app::import_phase_key`). A phase outside
 // this set is a contract violation, not a runtime surprise.
@@ -758,11 +759,10 @@ export function parseCadStatus(value: unknown): CadStatus {
   // validated by their own modules, so this file stays inside the code-size
   // gate; both tolerate an absent block and refuse a malformed one.
   parseGripSizeBlock(status);
-  // The additive `gripSession` block (a hot handle and its mode) is validated by
-  // the module that reads it: absent is the host's own "no hot handle", and a
-  // present block is strict (an unknown mode token or a capability list that is
-  // not an array of known tokens is a contract violation, never coerced).
+  // The additive `gripSession` block is strict when present; absent means "no hot handle".
   parseGripSessionBlock(status);
+  // The additive `uiConfig` block is strict when present; older hosts omit it.
+  parseUiConfigBlock(status);
   // The additive table blocks (`tableStyle`, `tableCell`) are validated by their
   // own module: both tolerate an absent block and refuse a malformed one, so an
   // address the host could not have validated never reaches the ribbon.

@@ -7,8 +7,8 @@
 use super::*;
 use crate::session::status::{
     CadBimFamilyStatus, CadDynamicInput, CadGripSession, CadGripSize, CadGripSuppression,
-    CadHatchEdit, CadLevelStatus, CadPolarSettings, CadPolarTracking, CadSelectionCycleCandidate,
-    CadSelectionCycling, CadSourceSurfaceStatus,
+    CadHatchEdit, CadLevelStatus, CadPolarSettings, CadPolarTracking, CadQuickPropertiesConfig,
+    CadSelectionCycleCandidate, CadSelectionCycling, CadSourceSurfaceStatus, CadUiConfig,
 };
 use cad_domain::SpaceId;
 
@@ -471,10 +471,19 @@ impl CadSession {
         // The session OSMODE bitcode (AutoCAD 2024 initial value 4133) is live
         // session state; the snap candidate paths filter by its modelled bits.
         status.osnap_mode = self.core.controller.borrow().osnap_mode();
-        // The session Quick Properties tokens (AutoCAD 2024 initial values
-        // -1 and 0): live session state, never a persisted preference.
+        // The Quick Properties tokens (documented initial values -1 and 0):
+        // session mirrors seeded from the persisted root preferences and kept
+        // in step by SETVAR/SYSVDLG writes.
         status.qp_mode = self.core.controller.borrow().qp_mode();
         status.qp_location = self.core.controller.borrow().qp_location();
+        // The additive `uiConfig` projection carries the persisted Quick
+        // Properties palette preferences the chrome consumes for placement and
+        // folding. Older hosts omit the whole block.
+        status.ui_config = Some(CadUiConfig {
+            quick_properties: CadQuickPropertiesConfig::from_config(
+                self.core.quick_properties_config(),
+            ),
+        });
         // Selection cycling: the session owns the stored `SELECTIONCYCLING` value
         // (registry-style, `SETVAR`/Ctrl+W-written) and the host owns the live
         // overlap stack the multi-candidate pick resolved. Both are projected

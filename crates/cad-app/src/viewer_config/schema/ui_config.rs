@@ -13,6 +13,77 @@ pub struct UiConfig {
     pub units: UnitsConfig,
     pub recovery: RecoveryConfig,
     pub paths: UiPaths,
+    pub quick_properties: QuickPropertiesConfig,
+}
+/// The quadrant in which the cursor-dependent Quick Properties palette opens,
+/// relative to the pointer. Tokens are stable strings so the wire, the
+/// preference file and the UI all share one spelling.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum QuickPropertiesQuadrant {
+    #[default]
+    #[serde(rename = "top-right")]
+    TopRight,
+    #[serde(rename = "top-left")]
+    TopLeft,
+    #[serde(rename = "bottom-right")]
+    BottomRight,
+    #[serde(rename = "bottom-left")]
+    BottomLeft,
+}
+impl QuickPropertiesQuadrant {
+    /// Every token, in the schema's declaration order.
+    pub const ALL: [Self; 4] = [
+        Self::TopRight,
+        Self::TopLeft,
+        Self::BottomRight,
+        Self::BottomLeft,
+    ];
+    /// The stable persisted/wire token.
+    pub fn as_token(self) -> &'static str {
+        match self {
+            Self::TopRight => "top-right",
+            Self::TopLeft => "top-left",
+            Self::BottomRight => "bottom-right",
+            Self::BottomLeft => "bottom-left",
+        }
+    }
+    /// Parse an exact token; anything else is `None`, never a default.
+    pub fn parse(token: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|row| row.as_token() == token)
+    }
+}
+/// Quick Properties palette behavior preferences (`ui.quickProperties`).
+///
+/// These are user-profile preferences, not drawing data, so they live in
+/// `preference.json` and never touch `.ymodel`. Out-of-range values are refused
+/// by [`ViewerConfig::validate`], never clamped.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
+pub struct QuickPropertiesConfig {
+    /// Cursor quadrant (default `top-right`).
+    pub quadrant: QuickPropertiesQuadrant,
+    /// Distance in CSS pixels from the pointer (`0..=400`, default `50`).
+    pub distance_px: u32,
+    /// Collapse the palette to `minRows` until the pointer enters it.
+    pub auto_collapse: bool,
+    /// Minimum visible rows while collapsed (`1..=30`, default `3`).
+    pub min_rows: u32,
+}
+impl Default for QuickPropertiesConfig {
+    fn default() -> Self {
+        Self {
+            quadrant: QuickPropertiesQuadrant::TopRight,
+            distance_px: 50,
+            auto_collapse: false,
+            min_rows: 3,
+        }
+    }
+}
+impl QuickPropertiesConfig {
+    /// The accepted distance range in CSS pixels.
+    pub const DISTANCE_RANGE: std::ops::RangeInclusive<u32> = 0..=400;
+    /// The accepted minimum-rows range.
+    pub const MIN_ROWS_RANGE: std::ops::RangeInclusive<u32> = 1..=30;
 }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase", deny_unknown_fields)]

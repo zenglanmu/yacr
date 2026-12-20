@@ -293,6 +293,17 @@ fn setvar_qp_mode_and_location_default_project_and_refuse_invalid_values() {
     let wire = serde_json::to_value(&status).expect("status serializes");
     assert_eq!(wire["qpMode"], -1);
     assert_eq!(wire["qpLocation"], 0);
+    // The additive `uiConfig` projection reports the documented Quick
+    // Properties palette defaults (top-right, 50 px, no collapse, 3 rows).
+    assert_eq!(
+        wire["uiConfig"]["quickProperties"],
+        serde_json::json!({
+            "quadrant": "top-right",
+            "distancePx": 50,
+            "autoCollapse": false,
+            "minRows": 3,
+        })
+    );
     // No selection: the additive selection identity is absent.
     assert!(status.selection_key.is_none());
 
@@ -420,6 +431,47 @@ fn setvar_qp_mode_and_location_default_project_and_refuse_invalid_values() {
     assert_eq!(session.core.controller.borrow().session.qp_mode(), 2);
     assert_eq!(session.core.controller.borrow().session.qp_location(), 1);
     assert_eq!(drawing(&session).revision(), before);
+
+    // The four Quick Properties palette preferences write through the typed
+    // settings path and are projected in `cad_status.uiConfig`.
+    session
+        .core
+        .apply_setting(
+            cad_host::CadSettingKey::QpQuadrant,
+            cad_host::CadSettingValue::Text("top-left".to_string()),
+        )
+        .expect("quadrant setting");
+    session
+        .core
+        .apply_setting(
+            cad_host::CadSettingKey::QpDistancePx,
+            cad_host::CadSettingValue::Number(100),
+        )
+        .expect("distance setting");
+    session
+        .core
+        .apply_setting(
+            cad_host::CadSettingKey::QpAutoCollapse,
+            cad_host::CadSettingValue::Bool(true),
+        )
+        .expect("collapse setting");
+    session
+        .core
+        .apply_setting(
+            cad_host::CadSettingKey::QpMinRows,
+            cad_host::CadSettingValue::Number(5),
+        )
+        .expect("min rows setting");
+    let wire = serde_json::to_value(session.snapshot(None, None, 0)).unwrap();
+    assert_eq!(
+        wire["uiConfig"]["quickProperties"],
+        serde_json::json!({
+            "quadrant": "top-left",
+            "distancePx": 100,
+            "autoCollapse": true,
+            "minRows": 5,
+        })
+    );
 }
 
 #[test]

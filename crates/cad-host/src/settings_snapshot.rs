@@ -181,6 +181,12 @@ pub struct HostSettings {
 }
 
 impl HostCore {
+    /// The effective Quick Properties palette preferences
+    /// (`ui.quickProperties.*`, defaults applied).
+    pub fn quick_properties_config(&self) -> cad_app::viewer_config::QuickPropertiesConfig {
+        self.viewer_config.borrow().effective().ui.quick_properties
+    }
+
     /// The effective settings snapshot (never a guess: config + live session).
     pub fn settings(&self) -> HostSettings {
         let (
