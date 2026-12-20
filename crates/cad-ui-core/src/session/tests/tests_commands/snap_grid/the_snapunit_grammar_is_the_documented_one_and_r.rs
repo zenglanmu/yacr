@@ -86,6 +86,8 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             // The annotation-scale table's typed writes (2026-11-16).
             "SCALELISTEDIT",
             "-SCALELISTEDIT",
+            // `CANNOSCALE <name>`: the active annotation-scale write.
+            "CANNOSCALE",
             // The two vector-header writes (2026-11-16).
             "BASE",
             "LIMITS",
@@ -124,6 +126,8 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             "BOMEXPORT",
             "BIMEXPORT",
             "DATAEXTRACTION",
+            // `EXPORTPDF <path.pdf>`: the multi-page layout PDF destination.
+            "EXPORTPDF",
             // The 2026-11-07 view batch.
             "VIEW",
             "VIEWGO",

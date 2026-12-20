@@ -312,6 +312,13 @@ pub(crate) fn export_pdf_layouts_reports_no_pages_when_only_model_and_empty_shee
         })
         .unwrap();
     builder
+        .insert_layer(cad_db::Layer {
+            id: cad_domain::LayerId(1),
+            name: "WALLS".into(),
+            visible: true,
+        })
+        .unwrap();
+    builder
         .insert_layout(cad_db::Layout {
             id: cad_domain::LayoutId(1),
             name: "Empty".into(),

@@ -320,6 +320,13 @@ fn exportpdf_refuses_a_drawing_with_no_non_empty_paper_layout_and_writes_nothing
         })
         .unwrap();
     builder
+        .insert_layer(cad_db::Layer {
+            id: cad_domain::LayerId(1),
+            name: "WALLS".into(),
+            visible: true,
+        })
+        .unwrap();
+    builder
         .insert_layout(cad_db::Layout {
             id: cad_domain::LayoutId(1),
             name: "Empty".into(),
