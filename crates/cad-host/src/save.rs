@@ -23,9 +23,11 @@ pub use resources::{
 
 mod capture_outcome;
 mod export_ymodel;
+mod pdf_layouts;
 mod plot_outcome;
 mod poll_pending_save;
 pub(crate) use capture_outcome::CaptureOutcome;
+pub use pdf_layouts::PdfLayoutsExport;
 pub(crate) use plot_outcome::{
     unix_seconds_now, PlotOutcome, SaveFailure, SaveOutcome, YmodelSaveOutcome,
 };

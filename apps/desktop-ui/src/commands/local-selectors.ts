@@ -49,6 +49,7 @@ import { isSelectionFilterDialogCommand } from '../cad/selection-filter-dialog.t
 import { isPurgeDialogCommand } from './purge-dialog.ts';
 import { isInputSearchOptionsDialogCommand } from './input-search-options.ts';
 import { isPlotDialogCommand } from '../cad/plot-dialog.ts';
+import { isExportPdfDialogCommand } from '../cad/exportpdf-dialog.ts';
 import { isDrawingPropertiesDialogCommand } from '../properties/drawing-properties.ts';
 import { isDimensionStyleDialogCommand } from '../properties/dimension-style.ts';
 import { isMLeaderStyleDialogCommand } from '../properties/mleader-style.ts';
@@ -137,6 +138,8 @@ export type LocalSelectorResult =
   | { readonly kind: 'purge' }
   /** Open the AutoCAD 2024-style Plot dialog (bare `PLOT` or `PRINT`). */
   | { readonly kind: 'plot' }
+  /** Open the Export PDF path prompt (bare `EXPORTPDF`; argument forms stay the host's). */
+  | { readonly kind: 'exportPdf' }
   /** Open the AutoCAD 2024-style Input Search Options dialog (bare `INPUTSEARCHOPTIONS`). */
   | { readonly kind: 'inputSearchOptions' }
   | { readonly kind: 'drawingProperties' }
@@ -318,6 +321,7 @@ export function localSelectorFor(text: string, layout: LayoutMode): LocalSelecto
   if (isSelectionFilterDialogCommand(text)) return { kind: 'selectionFilter' };
   if (isPurgeDialogCommand(text)) return { kind: 'purge' };
   if (isPlotDialogCommand(text)) return { kind: 'plot' };
+  if (isExportPdfDialogCommand(text)) return { kind: 'exportPdf' };
   if (isInputSearchOptionsDialogCommand(text)) return { kind: 'inputSearchOptions' };
   if (isDrawingPropertiesDialogCommand(text)) return { kind: 'drawingProperties' };
   if (isDimensionStyleDialogCommand(text)) return { kind: 'dimensionStyle' };
@@ -450,6 +454,8 @@ export interface LocalSelectorHost {
   readonly openPurge: () => void;
   /** Open the Plot dialog (bare `PLOT` / `PRINT`; argument forms stay the host's). */
   readonly openPlot: () => void;
+  /** Open the Export PDF path prompt (bare `EXPORTPDF`; argument forms stay the host's). */
+  readonly openExportPdf: () => void;
   /** Open the Input Search Options dialog (bare `INPUTSEARCHOPTIONS`; local preferences). */
   readonly openInputSearchOptions: () => void;
   /** Open the Drawing Properties dialog (bare `DWGPROPS`). */
@@ -578,6 +584,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
     openSelectionFilter,
     openPurge,
     openPlot,
+    openExportPdf,
     openInputSearchOptions,
     openDrawingProperties,
     openDimensionStyle,
@@ -658,6 +665,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
       case 'selectionFilter': openSelectionFilter(); break;
       case 'purge': openPurge(); break;
       case 'plot': openPlot(); break;
+      case 'exportPdf': openExportPdf(); break;
       case 'inputSearchOptions': openInputSearchOptions(); break;
       case 'drawingProperties': openDrawingProperties(); break;
       case 'dimensionStyle': openDimensionStyle(); break;
@@ -754,6 +762,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
     requestOptions,
     openPurge,
     openPlot,
+    openExportPdf,
     openInputSearchOptions,
     openResources,
     closeResources,

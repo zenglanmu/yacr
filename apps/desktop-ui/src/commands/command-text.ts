@@ -71,6 +71,8 @@ export function splitCommandText(text: unknown): SplitCommandText {
  *   so the whole remainder is preserved.
  * * `BIMEXPORT <path.csv>`: the same opaque host-written path for the
  *   document's BIM schedule export; the whole remainder is preserved.
+ * * `EXPORTPDF <path.pdf>`: the same opaque host-written destination for the
+ *   multi-page layout PDF; the whole remainder is preserved.
  * * `ATTOUT <path.csv>` / `ATTIN <path.csv>`: the tail is one opaque host
  *   read/written path with no second argument. A path with spaces is legal, and
  *   upper-casing it would address a different file on a case-sensitive
@@ -94,6 +96,7 @@ const CASE_PRESERVING_ARGUMENTS: Readonly<Record<string, (argument: string) => b
   MLEADEREDIT: (argument) => /^TEXT(?:[ \t]|$)/.test(argument.trim()),
   TABLEEXPORT: () => true,
   BIMEXPORT: () => true,
+  EXPORTPDF: () => true,
   ATTOUT: isAttributeFilePathArgument,
   ATTIN: isAttributeFilePathArgument,
   LINETYPE: linetypeCreateCarriesDescription,

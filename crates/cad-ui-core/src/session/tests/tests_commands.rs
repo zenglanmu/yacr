@@ -26,6 +26,7 @@ mod draw3_arguments;
 mod drawing_symbol_arguments;
 mod dyn_input_settings;
 mod export_arguments;
+mod exportpdf;
 mod extended_vocabulary;
 mod extras_arguments;
 mod feature_history_arguments;

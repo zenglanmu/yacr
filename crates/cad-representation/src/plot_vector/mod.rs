@@ -67,7 +67,7 @@ pub use collect::{build_vector_document, build_vector_document_with_layers};
 pub use entry::{render_plot_pdf, render_plot_svg};
 pub use model::{VectorDocument, VectorPath, PAPER_BACKGROUND};
 pub use page::VectorPage;
-pub use pdf::render_pdf;
+pub use pdf::{render_pdf, render_pdf_pages};
 pub use svg::render_svg;
 
 /// Stable diagnostic codes attached to [`VectorDocument::diagnostics`].

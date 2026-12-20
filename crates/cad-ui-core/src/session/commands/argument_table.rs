@@ -236,6 +236,10 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     TABLEEXPORT_SELECTOR,
     "BOMEXPORT",
     "BIMEXPORT",
+    // `EXPORTPDF <path.pdf>`: every non-empty paper-space layout becomes one
+    // page of a multi-page PDF written through the host file channel. The bare
+    // selector keeps its read-only report (and opens the chrome dialog).
+    "EXPORTPDF",
     VIEW_SELECTOR,
     VIEWGO_SELECTOR,
     VIEWSOURCE_SELECTOR,

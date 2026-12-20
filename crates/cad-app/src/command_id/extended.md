@@ -111,9 +111,12 @@
 //!   writes no log file, so the handler reports the token and says exactly that.
 //! * **Reports and bounded writes** (`DWGPROPS`, `DWFFORMAT`, `EXPORTPDF`):
 //!   `DWGPROPS` reports identity plus the stored summary metadata and writes one
-//!   field in one header revision (`app_extended_file6`); `DWFFORMAT` and
-//!   `EXPORTPDF` are honest capability reports that name the absent export path
-//!   instead of pretending to export. None is an error.
+//!   field in one header revision (`app_extended_file6`); `DWFFORMAT` is an
+//!   honest capability report naming the absent DWF export path; bare
+//!   `EXPORTPDF` reports that the path form does the work, while the typed
+//!   `EXPORTPDF <path.pdf>` session command writes every non-empty paper-space
+//!   layout into one multi-page PDF through the host file channel. The bare
+//!   forms are not errors.
 //! * **Named refusals** (`SAVEALL` through `AUTOPUBLISH`): no multi-document
 //!   model, no reopen-to-source path, no plotter/plot-style/export-settings
 //!   model, no plot preview/stamp, no batch publish/eTransmit/archive packaging.

@@ -43,6 +43,7 @@ import {
   closeLayerWalk,
   closePurge,
   closePlot,
+  closeExportPdf,
   closeInputSearchOptions,
   closeQuickView,
   closeSqlConsole,
@@ -86,6 +87,7 @@ import { HatchEditDialog } from './HatchEditDialog.tsx';
 import { LayerWalkDialog } from './LayerWalkDialog.tsx';
 import { PurgeDialog } from './PurgeDialog.tsx';
 import { PlotDialog } from './PlotDialog.tsx';
+import { ExportPdfDialog } from './ExportPdfDialog.tsx';
 import { InputSearchOptionsDialog } from './InputSearchOptionsDialog.tsx';
 import { FindReplaceDialog } from './FindReplaceDialog.tsx';
 import { NamedViewsDialog } from './NamedViewsDialog.tsx';
@@ -153,6 +155,7 @@ export function ChromeSurfaces() {
       {state.layerWalk ? <LayerWalkDialog onClose={closeLayerWalk} /> : null}
       {state.purge ? <PurgeDialog onClose={closePurge} /> : null}
       {state.plot ? <PlotDialog onClose={closePlot} /> : null}
+      {state.exportPdf ? <ExportPdfDialog onClose={closeExportPdf} /> : null}
       {state.inputSearchOptions ? (
         <InputSearchOptionsDialog
           preferences={inputSearch}

@@ -763,4 +763,22 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
   // placement form; bare `INSERT` keeps the point-then-name capture. Appended
   // last so no shipped row moves.
   ...DASH_INSERT_ARGUMENT_COMMANDS,
+  /**
+   * `EXPORTPDF <path.pdf>`: export every non-empty paper-space layout to one
+   * multi-page PDF through the host file channel. The whole trimmed tail is the
+   * path (it may contain spaces and keeps its typed case through
+   * `CASE_PRESERVING_ARGUMENTS`). The `.pdf` extension, the non-empty layout
+   * rule, a runtime with no filesystem and a failed atomic write are the host's
+   * named refusals (`exportpdf.*`, `unsupported-runtime: exportpdf`); this
+   * predicate mirrors only the local shape. Appended last so no shipped row
+   * moves.
+   */
+  EXPORTPDF: Object.freeze({
+    parse: (argument: string) => {
+      const path = argument.trim();
+      if (path === '') return false;
+      if (/[\u0000-\u001f\u007f-\u009f]/.test(path)) return false;
+      return path.toLowerCase().endsWith('.pdf');
+    },
+  }),
 });

@@ -9,9 +9,13 @@
 //! metadata write: the bare form reads the document id/revision/entity counts
 //! plus every stored title/author/subject/keywords/comments/custom property; a
 //! `CommandPayload::DwgProps` write changes one field in one header revision.
-//! `DWFFORMAT` and `EXPORTPDF` are **read-only capability reports**, not errors:
-//! they state that DWF is not an export format in this build and that PDF export
-//! is host-owned through `PLOT`. No host file I/O is re-implemented in `cad-app`.
+//! `DWFFORMAT` is a **read-only capability report**, not an error: it states
+//! that DWF is not an export format in this build. The bare `EXPORTPDF` form is
+//! also a read-only report: it says that the path form `EXPORTPDF <path.pdf>`
+//! exports every non-empty paper layout to one multi-page PDF through the
+//! session and the host file channel, and points at that form; the typed write
+//! is handled by `cad-ui-core`'s session argument command, so no host file I/O
+//! is re-implemented in `cad-app`.
 //!
 //! The log tokens and the two capability reports open no transaction, bump no
 //! revision, record no `cad-history` entry and publish no `ChangeSet`, so their
@@ -219,14 +223,19 @@ impl Application {
         )]))
     }
 
-    /// `EXPORTPDF`: read-only report — PDF export is host-owned through `PLOT`.
+    /// Bare `EXPORTPDF`: read-only report — the path form does the export.
+    ///
+    /// `EXPORTPDF <path.pdf>` is the typed session argument command that writes
+    /// one multi-page PDF for every non-empty paper-space layout; the bare token
+    /// writes nothing and never opens a picker here.
     fn exportpdf(&self, command: &Command) -> CadResult<CommandOutcome> {
         require_none_payload(command, "EXPORTPDF")?;
         let _drawing = document_drawing(self, command)?;
         Ok(report_outcome(vec![diagnostic(
-            "exportpdf.use_plot",
-            "EXPORTPDF: PDF export is host-owned through PLOT (the platform save picker); this \
-             command writes nothing itself; nothing was changed"
+            "exportpdf.needs_path",
+            "EXPORTPDF: the bare form writes nothing; use `EXPORTPDF <path.pdf>` to write every \
+             non-empty paper-space layout to one multi-page PDF through the host file channel \
+             (the chrome's bare command opens the path prompt); nothing was changed"
                 .into(),
         )]))
     }
