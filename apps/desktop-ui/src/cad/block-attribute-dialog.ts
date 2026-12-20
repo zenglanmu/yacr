@@ -506,7 +506,7 @@ export function enhancedAttributeRowCommand(
     }
   }
 
-  if (!changed) return { kind: 'refused', reasonKey: BLOCK_ATTRIBUTE_REFUSAL.no_change };
+  if (!changed) return { kind: 'refused', reasonKey: BLOCK_ATTRIBUTE_REFUSAL.noChange };
   return { kind: 'command', command: parts.join(' ') };
 }
 
