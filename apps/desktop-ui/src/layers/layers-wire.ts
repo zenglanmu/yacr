@@ -7,8 +7,13 @@
 //                                          color: { aci: number|null,
 //                                                   rgb: "#rrggbb" },
 //                                          linetype, lineweight, transparency,
-//                                          locked, frozen, off, plottable }],
+//                                          locked, frozen, off, plottable,
+//                                          xrefDependent, viewportOverridden }],
 //                                  active: string | null, overridden: number }
+//
+// `xrefDependent` and `viewportOverridden` are additive row facts for the
+// predefined Xref / All non-Xref Layers / Viewport Overrides filters. An older
+// host omits them, which reads as "not reported" (`false`); nothing is inferred.
 //   cad_set_layer_visible  { name, visible } -> { accepted: true }   (queued)
 //   cad_restore_layers                  -> { accepted: true }         (queued)
 //   cad_set_active_layer   { name }     -> { accepted: true }         (queued)
@@ -91,6 +96,18 @@ export interface LayerRow {
   readonly off: boolean;
   /** Whether the layer plots (stored only: plotting is not implemented). */
   readonly plottable: boolean;
+  /**
+   * Whether the stored layer-table row carries the xref-dependent flag (it came
+   * from an external reference). Additive; missing on an older host reads
+   * `false`.
+   */
+  readonly xrefDependent?: boolean;
+  /**
+   * Whether at least one paper viewport of any layout stores this layer as
+   * frozen in its own viewport override map. Additive; missing on an older host
+   * reads `false`. This is not the session temporary visibility `overridden`.
+   */
+  readonly viewportOverridden?: boolean;
 }
 
 /** One normalised `cad_layers` answer. */

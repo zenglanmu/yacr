@@ -34,6 +34,14 @@
 //! only `off`/`frozen` are reflected in `visible` (through the database's own
 //! `visible == !(off || frozen)` rule), and `locked`/`plottable`/colour/linetype/
 //! lineweight/transparency still have no effect anywhere in the build.
+//!
+//! Two additive origin/override facts are projected for the Layer Properties
+//! Manager's predefined filters, and for nothing else: `xref_dependent` is the
+//! stored layer-table flag (DXF group `70` bit `0x10`), and `viewport_overridden`
+//! is true when at least one paper viewport of any layout stores a `true`
+//! (frozen) entry for this layer in its own `layer_overrides` map. Neither
+//! changes visibility, and neither is inferred from the other: a missing flag on
+//! an older row reads `false`.
 
 use cad_app::layer_property;
 use cad_app::layers::LayerRow;
@@ -88,6 +96,15 @@ pub struct CadLayer {
     pub off: bool,
     /// Whether the layer plots (stored only: plotting is not implemented).
     pub plottable: bool,
+    /// The stored xref-dependent layer flag (DXF group `70` bit `0x10`): the
+    /// layer came from an external reference. Read from the layer's own
+    /// attributes, never inferred from reference metadata.
+    pub xref_dependent: bool,
+    /// Whether at least one paper viewport of any layout stores a `true`
+    /// (frozen) entry for this layer in its own `PaperViewport::layer_overrides`.
+    /// This is the per-viewport freeze state, not the session's temporary
+    /// visibility override (`overridden`) and not the global layer-table flag.
+    pub viewport_overridden: bool,
 }
 
 /// The wire form of a layer's colour: the ACI identity (or `null`) plus
@@ -224,6 +241,22 @@ impl CadSession {
             .drawing()
             .map(|drawing| drawing.entities().map(|entity| entity.layer).collect())
             .unwrap_or_default();
+        // Every paper viewport's own override map, across all layouts. Only a
+        // stored `true` (frozen in that viewport) is an override; the map's own
+        // contract says an absent key keeps the global state, and `false` is the
+        // same state as absent.
+        let viewport_overridden_layers: std::collections::BTreeSet<LayerId> = controller
+            .drawing()
+            .map(|drawing| {
+                drawing
+                    .layouts()
+                    .flat_map(|layout| layout.viewports.iter())
+                    .flat_map(|viewport| viewport.layer_overrides.iter())
+                    .filter(|(_, frozen)| **frozen)
+                    .map(|(layer, _)| *layer)
+                    .collect()
+            })
+            .unwrap_or_default();
         drop(controller);
         let active = rows
             .iter()
@@ -255,6 +288,8 @@ impl CadSession {
                     frozen: attributes.frozen,
                     off: attributes.off,
                     plottable: attributes.plottable,
+                    xref_dependent: attributes.xref_dependent,
+                    viewport_overridden: viewport_overridden_layers.contains(&row.id),
                 }
             })
             .collect();

@@ -66,6 +66,8 @@ function row(name, overrides = {}) {
     frozen: false,
     off: false,
     plottable: true,
+    xrefDependent: false,
+    viewportOverridden: false,
     ...overrides,
   };
 }
@@ -128,6 +130,7 @@ test('the answer is normalised row by row, dropping only unaddressable rows', ()
     used: false,
     color: { aci: 7, rgb: '#ffffff' }, linetype: 'Continuous', lineweight: 'ByLayer',
     transparency: '0', locked: false, frozen: false, off: false, plottable: true,
+    xrefDependent: false, viewportOverridden: false,
   });
   assert.equal(parsed.active, 'WALLS');
   assert.equal(parsed.overridden, 1);
@@ -142,6 +145,7 @@ test('missing or non-boolean flags read as false instead of a guessed state', ()
     used: false,
     color: { aci: null, rgb: '' }, linetype: '', lineweight: '', transparency: '',
     locked: false, frozen: false, off: false, plottable: false,
+    xrefDependent: false, viewportOverridden: false,
   });
   // A non-string/empty active layer is "no current layer", not the string "null".
   assert.equal(parseLayersAnswer(answer([row('0')], { active: 42 })).active, null);

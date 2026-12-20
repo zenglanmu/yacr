@@ -23,9 +23,10 @@
 // selected filters, except for the current layer"). They write the same stored
 // `frozen` / `off` flags the Visibility cascade writes, and they skip layers
 // already in the target state. The *layout viewport* half of the official entry
-// (VP Freeze per layout viewport) has no model in this build — the same reason
-// the Viewport cascade stays pending — so a carrier with layout viewports would
-// need more than this menu; nothing here claims otherwise.
+// (VP Freeze per layout viewport) is not wired through this menu — the host
+// stores per-viewport overrides (`PaperViewport::layer_overrides`) and the
+// Viewport Overrides filter reads them, but these menu entries write nothing —
+// so the Viewport cascade stays pending; nothing here claims otherwise.
 //
 // `New Properties Filter` opens the Layer Filter Properties dialog for a new
 // session user filter; `Properties`, `Rename` and `Delete` act on the selected
@@ -33,9 +34,9 @@
 // never in `.ymodel`). Their disabled sentence names *which* kind of filter is
 // selected — a predefined entry is built in, a state entry is this build's own
 // local view — instead of one catch-all sentence. Everything else — xref
-// resets, viewport VP Freeze and group filters — has no persisted filter model
-// in this build and stays disabled with a pending sentence; nothing pretends to
-// succeed.
+// resets (no separate per-layer xref override record), viewport VP Freeze
+// writes and group filters — is unwired in this menu and stays disabled with a
+// pending sentence; nothing pretends to succeed.
 import type { ContextMenuModel, ContextMenuItem, ContextMenuSection } from '../commands/context-menu.ts';
 import type { LayerFilterKind } from './layer-filter.ts';
 import {

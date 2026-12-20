@@ -86,6 +86,8 @@ fn cad_layers_serializes_the_mirrored_snapshot_in_camel_case() {
                     frozen: false,
                     off: false,
                     plottable: true,
+                    xref_dependent: false,
+                    viewport_overridden: false,
                 },
                 CadLayer {
                     name: "WALLS".into(),
@@ -105,6 +107,8 @@ fn cad_layers_serializes_the_mirrored_snapshot_in_camel_case() {
                     frozen: true,
                     off: false,
                     plottable: false,
+                    xref_dependent: true,
+                    viewport_overridden: true,
                 },
             ],
             active: Some("0".into()),
@@ -132,7 +136,9 @@ fn cad_layers_serializes_the_mirrored_snapshot_in_camel_case() {
                     "locked": false,
                     "frozen": false,
                     "off": false,
-                    "plottable": true
+                    "plottable": true,
+                    "xrefDependent": false,
+                    "viewportOverridden": false
                 },
                 {
                     "name": "WALLS",
@@ -148,7 +154,9 @@ fn cad_layers_serializes_the_mirrored_snapshot_in_camel_case() {
                     "locked": true,
                     "frozen": true,
                     "off": false,
-                    "plottable": false
+                    "plottable": false,
+                    "xrefDependent": true,
+                    "viewportOverridden": true
                 }
             ],
             "active": "0",

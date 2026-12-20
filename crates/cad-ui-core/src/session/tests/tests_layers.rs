@@ -12,6 +12,7 @@ use super::super::*;
 use super::test_support::*;
 
 mod fresh_session;
+mod layer_origin_flags;
 mod layerp_restores_the_previous_layer_state_in_a_vi;
 pub(crate) use fresh_session::{
     a_case_insensitive_name_resolves_to_the_drawing_layer,

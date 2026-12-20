@@ -5,12 +5,15 @@
 // The predefined block follows the official order and labels exactly: All,
 // All non-Xref Layers, All Used Layers, Xref, Xref Overrides, Viewport
 // Overrides, Unreconciled New Layers. Only the predicates the host actually
-// models are enabled: All, All Used Layers (the host's `used` projection), and
-// All non-Xref Layers (this build has no xref-layer concept, so every row the
-// host exposes is a non-xref layer and the entry says so in its hint). Xref,
-// Xref Overrides, Viewport Overrides and Unreconciled New Layers are disabled
-// pending placeholders — never a click that promises a filter the host cannot
-// evaluate.
+// models are enabled:
+//   * All, All Used Layers (the host's `used` projection);
+//   * All non-Xref Layers and Xref (the stored xref-dependent layer-table flag,
+//     `xrefDependent`; a host that predates the field reports no row as xref);
+//   * Viewport Overrides (the host's per-viewport freeze maps: a layer frozen
+//     in at least one paper viewport of any layout, `viewportOverridden`).
+// Xref Overrides (no separate per-layer xref override record) and Unreconciled
+// New Layers (no layer notification/reconciliation state) stay disabled pending
+// placeholders — never a click that promises a filter the host cannot evaluate.
 //
 // The secondary group keeps the real stored states the wire carries: off and
 // frozen are the stored flags (both also hide through the visibility path),
@@ -23,6 +26,8 @@ export type LayerFilterKey =
   | 'all'
   | 'non_xref'
   | 'used'
+  | 'xref'
+  | 'viewport_overrides'
   | 'on'
   | 'off'
   | 'frozen'
@@ -37,6 +42,8 @@ export const LAYER_FILTER_KEYS: readonly LayerFilterKey[] = Object.freeze([
   'all',
   'non_xref',
   'used',
+  'xref',
+  'viewport_overrides',
   'on',
   'off',
   'frozen',
@@ -72,9 +79,9 @@ export interface LayerPredefinedFilter {
 /**
  * AutoCAD 2024's seven predefined filters, in official order.
  *
- * `non_xref` is real: the host has no xref-layer concept, so every row in its
- * layer table is already a non-xref layer; its hint states that instead of
- * pretending the host evaluates xref provenance.
+ * `non_xref` and `xref` read the host's stored xref-dependent layer flag;
+ * `viewport_overrides` reads the host's per-viewport freeze maps. The two
+ * entries the host has no data for stay disabled with their pending sentence.
  */
 export const LAYER_PREDEFINED_FILTERS: readonly LayerPredefinedFilter[] = Object.freeze([
   Object.freeze({
@@ -98,10 +105,10 @@ export const LAYER_PREDEFINED_FILTERS: readonly LayerPredefinedFilter[] = Object
   }),
   Object.freeze({
     id: 'xref',
-    key: null,
+    key: 'xref',
     labelKey: 'layers.filter.xref',
-    enabled: false,
-    pendingKey: 'layers.filter.pending.xref',
+    enabled: true,
+    hintKey: 'layers.filter.xref_hint',
   }),
   Object.freeze({
     id: 'xref_overrides',
@@ -112,10 +119,10 @@ export const LAYER_PREDEFINED_FILTERS: readonly LayerPredefinedFilter[] = Object
   }),
   Object.freeze({
     id: 'viewport_overrides',
-    key: null,
+    key: 'viewport_overrides',
     labelKey: 'layers.filter.viewport_overrides',
-    enabled: false,
-    pendingKey: 'layers.filter.pending.viewport_overrides',
+    enabled: true,
+    hintKey: 'layers.filter.viewport_overrides_hint',
   }),
   Object.freeze({
     id: 'unreconciled_new',
@@ -149,12 +156,16 @@ export function layerFilterLabelKey(key: LayerFilterKey): string {
   return `layers.filter.${key}`;
 }
 
-/** Whether a row matches one state filter. `all` and `non_xref` keep every row. */
+/** Whether a row matches one state filter. */
 export function matchesLayerFilter(row: LayerRow, filter: LayerFilterKey): boolean {
   switch (filter) {
     case 'all': return true;
-    // The host models no xref layers, so every row it exposes is non-xref.
-    case 'non_xref': return true;
+    // The stored xref-dependent layer-table flag. An older host that omits the
+    // field reports `false`, so every row stays non-xref (never guessed).
+    case 'non_xref': return row.xrefDependent !== true;
+    case 'xref': return row.xrefDependent === true;
+    // A paper viewport's own layer override map stores `true` = frozen there.
+    case 'viewport_overrides': return row.viewportOverridden === true;
     // AutoCAD's predefined "All Used Layers": the host's usage projection, never
     // inferred from visibility or stored flags.
     case 'used': return row.used === true;
@@ -173,7 +184,7 @@ export function matchesLayerFilter(row: LayerRow, filter: LayerFilterKey): boole
  * hiding every row.
  */
 export function filterLayersByState(rows: readonly LayerRow[], filter: LayerFilterKey): LayerRow[] {
-  if (filter === 'all' || filter === 'non_xref') return [...rows];
+  if (filter === 'all') return [...rows];
   if (!(LAYER_FILTER_KEYS as readonly string[]).includes(filter)) return [...rows];
   return rows.filter(row => matchesLayerFilter(row, filter));
 }

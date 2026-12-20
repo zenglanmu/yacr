@@ -43,6 +43,8 @@ function row(name, overrides = {}) {
     frozen: false,
     off: false,
     plottable: true,
+    xrefDependent: false,
+    viewportOverridden: false,
     ...overrides,
   };
 }
@@ -94,6 +96,7 @@ test('the attribute fields are read verbatim, never inferred', () => {
     used: false,
     color: { aci: 7, rgb: '#ffffff' }, linetype: 'Continuous', lineweight: 'ByLayer',
     transparency: '0', locked: false, frozen: false, off: false, plottable: true,
+    xrefDependent: false, viewportOverridden: false,
   });
   const walls = parsed.layers[1];
   // A true colour keeps `aci: null` — the host's own fact, not a palette guess —
@@ -118,10 +121,35 @@ test('a missing or malformed attribute reads as "not reported", never as a claim
     used: false,
     color: { aci: null, rgb: '' }, linetype: '', lineweight: '', transparency: '',
     locked: false, frozen: false, off: false, plottable: false,
+    xrefDependent: false, viewportOverridden: false,
   });
   // An empty `rgb` is the documented "no colour to paint" value: a consumer falls
   // back to the name-derived tone instead of painting an invented colour.
   assert.equal(parsed.layers[0].color.rgb, '');
+});
+
+test('the additive origin flags are read strictly: only a real true counts', () => {
+  const parsed = parseLayersAnswer(answer([
+    row('PLAIN'),
+    row('XREF_ONLY', { xrefDependent: true }),
+    row('VP_FROZEN', { viewportOverridden: true }),
+    row('BOTH', { xrefDependent: true, viewportOverridden: true }),
+    // An older host omits both fields; malformed non-booleans are not coerced.
+    // (The `row` helper always fills them, so use the raw row shape here.)
+    { name: 'LEGACY' },
+    { name: 'MALFORMED', xrefDependent: 'true', viewportOverridden: 1 },
+  ]));
+  assert.deepEqual(
+    parsed.layers.map(layer => [layer.name, layer.xrefDependent, layer.viewportOverridden]),
+    [
+      ['PLAIN', false, false],
+      ['XREF_ONLY', true, false],
+      ['VP_FROZEN', false, true],
+      ['BOTH', true, true],
+      ['LEGACY', false, false],
+      ['MALFORMED', false, false],
+    ],
+  );
 });
 
 test('the colour object keeps only an ACI index and a real #rrggbb', () => {

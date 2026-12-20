@@ -62,6 +62,11 @@ export function parseLayersAnswer(answer: unknown): LayersAnswer {
       frozen: fields.frozen === true,
       off: fields.off === true,
       plottable: fields.plottable === true,
+      // Additive row facts for the predefined origin/override filters. A host
+      // that predates them omits the field, which reads as `false` rather than
+      // being inferred from the layer name or the other flags.
+      xrefDependent: fields.xrefDependent === true,
+      viewportOverridden: fields.viewportOverridden === true,
     });
   }
   const active = typeof source?.active === 'string' && source.active ? source.active : null;
