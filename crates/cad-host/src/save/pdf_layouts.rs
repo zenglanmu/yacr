@@ -1,4 +1,5 @@
-//! Multi-page PDF export for `EXPORTPDF <path.pdf>`.
+//! Multi-page PDF export for `EXPORTPDF <path.pdf>` and
+//! `PUBLISH PDF <path.pdf> [layout...]`.
 //!
 //! This is the host-owned **bytes** half of the command: it renders every
 //! non-empty paper-space layout of the active drawing through the same vector
@@ -18,6 +19,11 @@
 //!   entity or at least one viewport. A layout with neither is skipped and
 //!   named in [`PdfLayoutsExport::skipped_empty`] rather than silently dropped
 //!   or written as a surprise blank page.
+//! * [`HostCore::export_pdf_layouts`] renders every non-empty paper layout in
+//!   database order (the `EXPORTPDF` rule). [`HostCore::export_pdf_layouts_selected`]
+//!   renders an explicit ordered selection (the `PUBLISH PDF` subset rule): the
+//!   given order is the page order, and an unknown, duplicate, model-row or
+//!   empty layout id is refused before any rendering.
 //! * Every selected layout uses its own `PLOTSETTINGS` record: paper width and
 //!   height, margins, rotation and scale all feed `plan_plot_for_record`, so a
 //!   rotated or differently-sized sheet gets its own `/MediaBox` and geometry.
@@ -55,6 +61,30 @@ impl HostCore {
     /// multi-page PDF. Pure CPU and read-only: no drawing revision, history
     /// entry, file write or picker.
     pub fn export_pdf_layouts(&self) -> CadResult<PdfLayoutsExport> {
+        self.render_pdf_layouts(None)
+    }
+
+    /// Render the explicitly selected paper-space layouts, **in the given
+    /// order**, to one multi-page PDF. Pure CPU and read-only: no drawing
+    /// revision, history entry, file write or picker.
+    ///
+    /// Every id must name an existing non-empty paper layout: the reserved
+    /// model row (`LayoutId(0)`), a duplicate id, an unknown id and an empty
+    /// layout (no paper entity and no viewport) are refused before rendering.
+    /// An empty selection is refused as well — a zero-page PDF is never
+    /// fabricated.
+    pub fn export_pdf_layouts_selected(&self, layouts: &[LayoutId]) -> CadResult<PdfLayoutsExport> {
+        if layouts.is_empty() {
+            return Err(CadError::InvalidInput(
+                "publish.no_layout: no paper-space layout was selected".into(),
+            ));
+        }
+        self.render_pdf_layouts(Some(layouts))
+    }
+
+    /// Shared renderer: `selection = None` is every non-empty paper layout in
+    /// database order; `Some(ids)` is exactly those layouts in that order.
+    fn render_pdf_layouts(&self, selection: Option<&[LayoutId]>) -> CadResult<PdfLayoutsExport> {
         let database = {
             let controller = self.controller.borrow();
             controller
@@ -64,18 +94,55 @@ impl HostCore {
         };
         let mut selected: Vec<(LayoutId, String)> = Vec::new();
         let mut skipped_empty: Vec<String> = Vec::new();
-        for layout in database.layouts() {
-            // The reserved synthetic model row is not a sheet. A paper layout
-            // always has a non-zero id.
-            if layout.id == LayoutId(0) {
-                continue;
+        match selection {
+            None => {
+                for layout in database.layouts() {
+                    // The reserved synthetic model row is not a sheet. A paper
+                    // layout always has a non-zero id.
+                    if layout.id == LayoutId(0) {
+                        continue;
+                    }
+                    let empty = database.layout_entities(layout.id).is_empty()
+                        && layout.viewports.is_empty();
+                    if empty {
+                        skipped_empty.push(layout.name.clone());
+                    } else {
+                        selected.push((layout.id, layout.name.clone()));
+                    }
+                }
             }
-            let empty =
-                database.layout_entities(layout.id).is_empty() && layout.viewports.is_empty();
-            if empty {
-                skipped_empty.push(layout.name.clone());
-            } else {
-                selected.push((layout.id, layout.name.clone()));
+            Some(ids) => {
+                for (index, id) in ids.iter().copied().enumerate() {
+                    if id == LayoutId(0) {
+                        return Err(CadError::InvalidInput(format!(
+                            "publish.model_space: layout id 0 at position {} is the reserved \
+                             model row; model space is not a PDF page",
+                            index + 1
+                        )));
+                    }
+                    if ids[..index].contains(&id) {
+                        return Err(CadError::InvalidInput(format!(
+                            "publish.duplicate_layout: layout id {} was selected more than once",
+                            id.0
+                        )));
+                    }
+                    let Some(layout) = database.layouts().find(|layout| layout.id == id) else {
+                        return Err(CadError::InvalidInput(format!(
+                            "publish.unknown_layout: layout id {} does not exist in this drawing",
+                            id.0
+                        )));
+                    };
+                    let empty =
+                        database.layout_entities(id).is_empty() && layout.viewports.is_empty();
+                    if empty {
+                        return Err(CadError::InvalidInput(format!(
+                            "publish.empty_layout: layout `{}` has no paper entity and no \
+                             viewport, so it has no page to publish",
+                            layout.name
+                        )));
+                    }
+                    selected.push((id, layout.name.clone()));
+                }
             }
         }
         if selected.is_empty() {

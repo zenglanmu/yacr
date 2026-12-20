@@ -76,6 +76,9 @@ export function splitCommandText(text: unknown): SplitCommandText {
  *   top-level INSERT wide-table export; quote-aware and preserved verbatim.
  * * `EXPORTPDF <path.pdf>`: the same opaque host-written destination for the
  *   multi-page layout PDF; the whole remainder is preserved.
+ * * `PUBLISH PDF <path.pdf> [layout...]`: the path and layout names keep their
+ *   typed spelling (the `PDF` keyword stays case-insensitive in the host
+ *   parser); the whole remainder is preserved.
  * * `ATTOUT <path.csv>` / `ATTIN <path.csv>`: the tail is one opaque host
  *   read/written path with no second argument. A path with spaces is legal, and
  *   upper-casing it would address a different file on a case-sensitive
@@ -101,6 +104,7 @@ const CASE_PRESERVING_ARGUMENTS: Readonly<Record<string, (argument: string) => b
   BIMEXPORT: () => true,
   DATAEXTRACTION: isDataExtractionPathArgument,
   EXPORTPDF: () => true,
+  PUBLISH: () => true,
   ATTOUT: isAttributeFilePathArgument,
   ATTIN: isAttributeFilePathArgument,
   LINETYPE: linetypeCreateCarriesDescription,

@@ -94,6 +94,7 @@ mod data_extraction;
 mod exportpdf;
 mod paint_arguments;
 mod protractor_arguments;
+mod publish;
 mod scene_arguments;
 mod set_view;
 mod shape_block_arguments;

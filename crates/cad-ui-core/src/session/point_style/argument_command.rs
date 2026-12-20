@@ -195,6 +195,12 @@ impl CadSession {
             // multi-page PDF; the bytes are host-rendered from the project
             // vector path and written through `HostResources::write_named_file`.
             "EXPORTPDF" => self.exportpdf_argument(argument, text),
+            // `PUBLISH PDF <path.pdf> [layout...]`: the PDF subset of PUBLISH —
+            // the chosen paper layouts, in the requested order, become one
+            // multi-page PDF through the same host renderer and file channel.
+            // Every other PUBLISH form is refused by name inside the parser;
+            // bare PUBLISH keeps its Wave 6 refusal.
+            "PUBLISH" => self.publish_argument(argument, text),
             // `EXPORT <TOKEN>` (ADR-0052): the token fixes the writer (and the
             // picker's suggested extension) for one interaction; the chosen
             // target's extension is still the authority.

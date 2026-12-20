@@ -50,6 +50,7 @@ import { isPurgeDialogCommand } from './purge-dialog.ts';
 import { isInputSearchOptionsDialogCommand } from './input-search-options.ts';
 import { isPlotDialogCommand } from '../cad/plot-dialog.ts';
 import { isExportPdfDialogCommand } from '../cad/exportpdf-dialog.ts';
+import { isPublishDialogCommand } from '../cad/publish-dialog.ts';
 import { isDrawingPropertiesDialogCommand } from '../properties/drawing-properties.ts';
 import { isDimensionStyleDialogCommand } from '../properties/dimension-style.ts';
 import { isMLeaderStyleDialogCommand } from '../properties/mleader-style.ts';
@@ -143,6 +144,8 @@ export type LocalSelectorResult =
   | { readonly kind: 'plot' }
   /** Open the Export PDF path prompt (bare `EXPORTPDF`; argument forms stay the host's). */
   | { readonly kind: 'exportPdf' }
+  /** Open the Publish Sheets dialog (bare `PUBLISH`; argument forms stay the host's). */
+  | { readonly kind: 'publish' }
   /** Open the AutoCAD 2024-style Input Search Options dialog (bare `INPUTSEARCHOPTIONS`). */
   | { readonly kind: 'inputSearchOptions' }
   | { readonly kind: 'drawingProperties' }
@@ -331,6 +334,7 @@ export function localSelectorFor(text: string, layout: LayoutMode): LocalSelecto
   if (isPurgeDialogCommand(text)) return { kind: 'purge' };
   if (isPlotDialogCommand(text)) return { kind: 'plot' };
   if (isExportPdfDialogCommand(text)) return { kind: 'exportPdf' };
+  if (isPublishDialogCommand(text)) return { kind: 'publish' };
   if (isInputSearchOptionsDialogCommand(text)) return { kind: 'inputSearchOptions' };
   if (isDrawingPropertiesDialogCommand(text)) return { kind: 'drawingProperties' };
   if (isDimensionStyleDialogCommand(text)) return { kind: 'dimensionStyle' };
@@ -473,6 +477,11 @@ export interface LocalSelectorHost {
   readonly openPlot: () => void;
   /** Open the Export PDF path prompt (bare `EXPORTPDF`; argument forms stay the host's). */
   readonly openExportPdf: () => void;
+  /**
+   * Open the Publish Sheets dialog (bare `PUBLISH`; `PUBLISH PDF ...` and
+   * `-PUBLISH` stay the host's).
+   */
+  readonly openPublish: () => void;
   /** Open the Input Search Options dialog (bare `INPUTSEARCHOPTIONS`; local preferences). */
   readonly openInputSearchOptions: () => void;
   /** Open the Drawing Properties dialog (bare `DWGPROPS`). */
@@ -608,6 +617,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
     openPurge,
     openPlot,
     openExportPdf,
+    openPublish,
     openInputSearchOptions,
     openDrawingProperties,
     openDimensionStyle,
@@ -692,6 +702,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
       case 'purge': openPurge(); break;
       case 'plot': openPlot(); break;
       case 'exportPdf': openExportPdf(); break;
+      case 'publish': openPublish(); break;
       case 'inputSearchOptions': openInputSearchOptions(); break;
       case 'drawingProperties': openDrawingProperties(); break;
       case 'dimensionStyle': openDimensionStyle(); break;
@@ -792,6 +803,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
     openPurge,
     openPlot,
     openExportPdf,
+    openPublish,
     openInputSearchOptions,
     openResources,
     closeResources,

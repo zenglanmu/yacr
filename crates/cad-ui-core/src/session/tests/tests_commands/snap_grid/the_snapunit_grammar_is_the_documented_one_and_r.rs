@@ -128,6 +128,9 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             "DATAEXTRACTION",
             // `EXPORTPDF <path.pdf>`: the multi-page layout PDF destination.
             "EXPORTPDF",
+            // `PUBLISH PDF <path.pdf> [layout...]`: the selected-layout PDF
+            // subset of PUBLISH (bare `PUBLISH` keeps its named refusal).
+            "PUBLISH",
             // The 2026-11-07 view batch.
             "VIEW",
             "VIEWGO",
