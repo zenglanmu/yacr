@@ -300,6 +300,24 @@ export function textStyleDraft(style: CadTextStyleStatus | null | undefined): Te
   };
 }
 
+/**
+ * Apply one dialog edit to a draft. Unchecking Use Big Font also clears the
+ * big-font token: the host clears `big_font` on `USE_BIG_FONT OFF`, and the
+ * Big Font Name control is hidden while Use Big Font is off, so a stale token
+ * must not keep the "a big font needs a primary font" rule blocking a primary
+ * font clear.
+ */
+export function textStyleDraftEdit(
+  draft: TextStyleDraft,
+  id: keyof TextStyleDraft,
+  value: string | boolean,
+): TextStyleDraft {
+  if (id === 'useBigFont' && value === false) {
+    return { ...draft, useBigFont: false, bigFont: '' };
+  }
+  return { ...draft, [id]: value } as TextStyleDraft;
+}
+
 /** Which control a field is rendered as. */
 export type TextStyleFieldKind = 'text' | 'number' | 'checkbox';
 
@@ -310,6 +328,13 @@ export interface TextStyleFieldDescriptor {
   readonly kind: TextStyleFieldKind;
   /** The `STYLE SET <name> <hostField> <value>` token the host parses. */
   readonly hostField: string;
+  /**
+   * Conditional visibility: the Font group shows the Font Style control while
+   * Use Big Font is off, and the Big Font Name control while it is on. The
+   * hidden control's stored value stays on the row and is never sent unless it
+   * changed.
+   */
+  readonly visibleWhen?: { readonly useBigFont: boolean };
 }
 
 /** One reference grouping of the editable fields (Font / Size / Effects). */
@@ -320,9 +345,11 @@ export interface TextStyleFieldGroup {
 }
 
 /**
- * The dialog's Font / Size / Effects fields in display order. Every field is a
- * real host write: the value shown is the row's stored value and Apply sends one
- * `STYLE SET` pair per changed field.
+ * The dialog's Font / Size / Effects fields. Every field is a real host write:
+ * the value shown is the row's stored value and Apply sends one `STYLE SET` pair
+ * per changed field. The Font group follows the reference order — Font Name →
+ * Use Big Font → Font Style — and the third slot becomes Big Font Name while
+ * Use Big Font is checked.
  */
 export const TEXT_STYLE_FIELD_GROUPS: readonly TextStyleFieldGroup[] = [
   {
@@ -330,9 +357,21 @@ export const TEXT_STYLE_FIELD_GROUPS: readonly TextStyleFieldGroup[] = [
     labelKey: 'text_style.group.font',
     fields: [
       { id: 'fontName', labelKey: 'text_style.field.font_name', kind: 'text', hostField: 'FONTNAME' },
-      { id: 'fontStyle', labelKey: 'text_style.field.font_style', kind: 'text', hostField: 'FONTSTYLE' },
-      { id: 'bigFont', labelKey: 'text_style.field.big_font', kind: 'text', hostField: 'BIGFONT' },
       { id: 'useBigFont', labelKey: 'text_style.field.use_big_font', kind: 'checkbox', hostField: 'USE_BIG_FONT' },
+      {
+        id: 'fontStyle',
+        labelKey: 'text_style.field.font_style',
+        kind: 'text',
+        hostField: 'FONTSTYLE',
+        visibleWhen: { useBigFont: false },
+      },
+      {
+        id: 'bigFont',
+        labelKey: 'text_style.field.big_font_name',
+        kind: 'text',
+        hostField: 'BIGFONT',
+        visibleWhen: { useBigFont: true },
+      },
     ],
   },
   {
@@ -356,6 +395,24 @@ export const TEXT_STYLE_FIELD_GROUPS: readonly TextStyleFieldGroup[] = [
     ],
   },
 ];
+
+/** Whether one field is shown for the current Use Big Font state. */
+export function textStyleFieldVisible(
+  field: TextStyleFieldDescriptor,
+  useBigFont: boolean,
+): boolean {
+  return field.visibleWhen === undefined || field.visibleWhen.useBigFont === useBigFont;
+}
+
+/**
+ * The Font group's controls for one Use Big Font state, in display order:
+ * Font Name → Use Big Font → Font Style (Font Style is replaced by Big Font
+ * Name while Use Big Font is checked).
+ */
+export function textStyleFontFields(useBigFont: boolean): readonly TextStyleFieldDescriptor[] {
+  const font = TEXT_STYLE_FIELD_GROUPS.find(group => group.id === 'font');
+  return (font?.fields ?? []).filter(field => textStyleFieldVisible(field, useBigFont));
+}
 
 const FONT_TOKEN_MAX = 255;
 const HEIGHT_MAX = 1_000_000;

@@ -27,6 +27,8 @@ import {
   textStyleCurrentName,
   textStyleDeleteCommand,
   textStyleDraft,
+  textStyleDraftEdit,
+  textStyleFieldVisible,
   textStyleInitialName,
   textStyleIsCurrent,
   textStyleKeyErrorKey,
@@ -75,15 +77,15 @@ function FieldControl({
   const label = t(field.labelKey);
   const inputId = `text-style-field-${field.id}`;
   const value = draft[field.id];
-  // Two fields depend on another one: a big font needs a name to name, and
-  // matching the layout orientation is defined only for an annotative style.
-  // The host refuses both, so the control is disabled rather than offered and
-  // rejected.
-  const dependencyKey = field.id === 'useBigFont' && draft.bigFont.trim() === ''
-    ? 'text_style.error.use_big_font_requires_name'
-    : field.id === 'matchOrientation' && !draft.annotative
-      ? 'text_style.error.match_orientation_requires_annotative'
-      : null;
+  // Matching the layout orientation is defined only for an annotative style;
+  // the host refuses it otherwise, so the control is disabled rather than
+  // offered and rejected. Use Big Font stays clickable: checking it reveals the
+  // Big Font Name control, and the draft validator keeps Apply disabled until a
+  // big-font name is entered (the command still sends BIGFONT before
+  // USE_BIG_FONT).
+  const dependencyKey = field.id === 'matchOrientation' && !draft.annotative
+    ? 'text_style.error.match_orientation_requires_annotative'
+    : null;
   const fieldDisabled = disabled || dependencyKey !== null;
   const title = dependencyKey === null ? label : t(dependencyKey);
   if (field.kind === 'checkbox') {
@@ -314,7 +316,7 @@ export function TextStyleDialog({ onClose }: TextStyleDialogProps) {
 
   function editField(id: keyof TextStyleDraft, value: string | boolean) {
     if (!selectedStyle) return;
-    setDraft(previous => ({ ...(previous ?? textStyleDraft(selectedStyle)), [id]: value }));
+    setDraft(previous => textStyleDraftEdit(previous ?? textStyleDraft(selectedStyle), id, value));
     setError(null);
   }
 
@@ -597,16 +599,23 @@ export function TextStyleDialog({ onClose }: TextStyleDialogProps) {
                         {t(group.labelKey)}
                       </h3>
                       <div className="text-style__group-body" data-group-body={group.id}>
-                        {group.fields.map(field => (
-                          <FieldControl
-                            key={field.id}
-                            field={field}
-                            draft={fields}
-                            disabled={disabled}
-                            onChange={editField}
-                          />
-                        ))}
-                        {group.id === 'font' ? resourceKeysPanel : null}
+                        {group.fields
+                          .filter(field => textStyleFieldVisible(field, fields.useBigFont))
+                          .map(field => (
+                            <FieldControl
+                              key={field.id}
+                              field={field}
+                              draft={fields}
+                              disabled={disabled}
+                              onChange={editField}
+                            />
+                          ))}
+                        {group.id === 'font' ? (
+                          <>
+                            <p className="text-style__resource-note">{t('text_style.font_tokens.note')}</p>
+                            {resourceKeysPanel}
+                          </>
+                        ) : null}
                       </div>
                     </section>
                   ))}
