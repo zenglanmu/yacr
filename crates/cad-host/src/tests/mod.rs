@@ -23,6 +23,7 @@ mod box_select_edge_cases;
 mod capture_candidate;
 mod chamfer_edge;
 mod compat;
+mod design_center_folder;
 mod display_modes;
 mod document_lifecycle;
 mod dyn_lock;

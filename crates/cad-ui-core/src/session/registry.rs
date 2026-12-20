@@ -241,6 +241,13 @@ macro_rules! cad_wire_registry {
             // the drawing and no table is applied. A carrier with no
             // filesystem answers `unsupported-runtime: plotStyleTable`.
             @row(shared, reads, PlotStyleTableArgs, cad_plot_style_table, { arg(req, path, String) }, $crate::plot_style::PlotStyleTableResponse, { $crate::session::host_read::plot_style_table(reads, &path) })
+            // The DesignCenter Folders read: one request-carrying read
+            // (`kind: "designCenterFolder"`) of one user-named local folder. The
+            // native host lists it read-only and bounded; nothing is written to
+            // the drawing, no content index is built and no file content is
+            // read. A carrier with no filesystem answers
+            // `unsupported-runtime: designCenterFolder`.
+            @row(shared, reads, DesignCenterFolderArgs, cad_designcenter_folder, { arg(req, path, String) }, $crate::design_center::DesignCenterFolderResponse, { $crate::session::host_read::design_center_folder(reads, &path) })
             @row(shared, sink, LayerVisibleArgs, cad_set_layer_visible, { arg(req, name, String) arg(req, visible, bool) }, $crate::session::wire::CadCommandAck, { $crate::session::wire::set_layer_visible(sink, &name, visible) })
             @row(shared, sink, NoArgs, cad_restore_layers, { }, $crate::session::wire::CadCommandAck, { $crate::session::wire::restore_layers(sink) })
             @row(shared, sink, ActiveLayerArgs, cad_set_active_layer, { arg(req, name, String) }, $crate::session::wire::CadCommandAck, { $crate::session::wire::set_active_layer(sink, &name) })

@@ -94,8 +94,10 @@ export const DOCUMENT_SCOPED_COMMANDS_TAIL: readonly string[] = Object.freeze([
   'DGNCLIP',
   'DGNLAYERS',
   'DGNADJUST',
-  // The 2026-11-10 Wave 17-24 named refusals (199 honest command paths; ARRAYPATH
-  // is now a real typed command and stays listed below as a document-scoped name).
+  // The 2026-11-10 Wave 17-24 named refusals (196 honest command paths after the
+  // Action Recorder graduated and ADCENTER/ADCCLOSE/ADCNAVIGATE became the
+  // chrome-local DesignCenter folder browser; ARRAYPATH is a real typed command
+  // and stays listed below as a document-scoped name).
   'ACTBASEPOINT',
   'ACTIVITYINSIGHTSCLOSE',
   'ACTIVITYINSIGHTSOPEN',
@@ -106,9 +108,6 @@ export const DOCUMENT_SCOPED_COMMANDS_TAIL: readonly string[] = Object.freeze([
   'ACTUSERINPUT',
   '-ACTUSERMESSAGE',
   'ACTUSERMESSAGE',
-  'ADCCLOSE',
-  'ADCENTER',
-  'ADCNAVIGATE',
   'ADJUST',
   'AMECONVERT',
   'ANALYSISCURVATURE',

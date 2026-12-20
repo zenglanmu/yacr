@@ -43,6 +43,25 @@ pub trait HostResources {
         Err(NamedFileError::Unavailable)
     }
 
+    /// List one **user-named** host folder for the DesignCenter Folders view.
+    ///
+    /// Bounded and read-only: entry names, whether each entry is a folder, and
+    /// the size when the host can report it without following a symbolic link.
+    /// Nothing is read recursively and no file content is touched.
+    ///
+    /// The default refuses with [`cad_platform::DirectoryError::Unavailable`]: a
+    /// runtime with no filesystem (the browser) must say so instead of answering
+    /// "empty folder". Native hosts override this and list through
+    /// `cad_platform::list_directory`.
+    fn list_directory(
+        &self,
+        path: &Path,
+        limit: usize,
+    ) -> Result<cad_platform::DirectoryListing, cad_platform::DirectoryError> {
+        let _ = (path, limit);
+        Err(cad_platform::DirectoryError::Unavailable)
+    }
+
     /// Whether this strategy has a real user-named file bridge.
     ///
     /// The action recorder (ADR-0056) must know **before** it offers a start/stop
@@ -370,6 +389,20 @@ impl HostResources for DesktopResources {
     /// host writes exactly the same way and a browser cannot claim a write.
     fn write_named_file(&self, path: &Path, bytes: &[u8]) -> Result<(), NamedFileError> {
         cad_platform::write_named_file(path, bytes)
+    }
+
+    /// List one user-named folder for the DesignCenter Folders view through the
+    /// platform carrier.
+    ///
+    /// The policy (a folder, the entry bound, no recursion, no content reads,
+    /// no symlink traversal) lives in `cad_platform::list_directory`, so every
+    /// native host lists the same way and a browser cannot claim a listing.
+    fn list_directory(
+        &self,
+        path: &Path,
+        limit: usize,
+    ) -> Result<cad_platform::DirectoryListing, cad_platform::DirectoryError> {
+        cad_platform::list_directory(path, limit)
     }
 
     fn supports_named_files(&self) -> bool {

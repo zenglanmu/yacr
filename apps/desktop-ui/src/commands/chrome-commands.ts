@@ -7,6 +7,12 @@ import {
   PARAMETERS_CLOSE_COMMAND,
   PARAMETERS_COMMAND,
 } from '../params/params.ts';
+import {
+  ADCENTER_COMMAND,
+  ADCCLOSE_COMMAND,
+  ADCNAVIGATE_COMMAND,
+  designCenterNavigatePath,
+} from '../tools/design-center.ts';
 
 // Chrome-local command-line selectors that reach no router command.
 //
@@ -43,6 +49,11 @@ import {
 // **both** answered here. Only the Blocks tab exists in this build; another tab
 // is therefore refused in words by the dispatch table — never forwarded to the
 // router, which knows no `TPNAVIGATE` selector at all.
+//
+// `ADCENTER` and `ADCCLOSE` open/close the DesignCenter float; `ADCNAVIGATE
+// [path]` opens it and loads the folder. Like `TPNAVIGATE`, the bare
+// `ADCNAVIGATE` and any path are both answered here (the dispatch refuses an
+// empty path in words), so none of the three can fall through to the router.
 
 /** The typed word that opens the existing About dialog. */
 export const ABOUT_COMMAND = 'ABOUT';
@@ -473,6 +484,26 @@ export function isPerfAnalyzerCloseCommand(text: unknown): boolean {
   return normalized(text) === PERFANALYZERCLOSE_COMMAND;
 }
 
+/** Whether typed text is the bare `ADCENTER` selector. */
+export function isDesignCenterCommand(text: unknown): boolean {
+  return normalized(text) === ADCENTER_COMMAND;
+}
+
+/** Whether typed text is the bare `ADCCLOSE` selector. */
+export function isDesignCenterCloseCommand(text: unknown): boolean {
+  return normalized(text) === ADCCLOSE_COMMAND;
+}
+
+/**
+ * Whether typed text is an `ADCNAVIGATE [path]` line.
+ *
+ * Both the bare word (an empty path: the chrome opens the float and asks for a
+ * path) and any path are this selector; a path keeps its original case.
+ */
+export function isDesignCenterNavigateCommand(text: unknown): boolean {
+  return designCenterNavigatePath(text) !== null;
+}
+
 /**
  * The visibility `-TOOLBAR` asks for, or `null` when the line is not that form.
  *
@@ -557,6 +588,11 @@ export const CHROME_COMMANDS: readonly ChromeCommandSelector[] = Object.freeze([
   // shipped row moves.
   { name: MATBROWSEROPEN_COMMAND, matches: isMaterialsBrowserOpenCommand },
   { name: MATEDITOROPEN_COMMAND, matches: isMaterialsEditorOpenCommand },
+  // DesignCenter Folder browser: open, idempotent close and the path-taking
+  // navigation word. Appended last so no shipped row moves.
+  { name: ADCENTER_COMMAND, matches: isDesignCenterCommand },
+  { name: ADCCLOSE_COMMAND, matches: isDesignCenterCloseCommand },
+  { name: ADCNAVIGATE_COMMAND, matches: isDesignCenterNavigateCommand },
 ]);
 
 /** The bare names of [`CHROME_COMMANDS`], for exhaustive admission tests. */
