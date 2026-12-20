@@ -172,12 +172,30 @@ fn an_unreferenced_extended_style_is_written_and_reimported() {
             _ => None,
         })
         .expect("the unreferenced style is written to the ACAD_MLEADERSTYLE dictionary");
-    assert_eq!(exported.line_weight, acadrust::types::LineWeight::ByBlock);
+    // The fixture stores the canonical 0.50 mm lineweight token, which is DXF
+    // code 50 hundredths of a millimetre — not ByBlock.
+    assert_eq!(exported.line_weight, acadrust::types::LineWeight::Value(50));
     let by_block = parsed
         .line_types
         .get("ByBlock")
         .expect("ByBlock linetype entry");
     assert_eq!(exported.line_type_handle, Some(by_block.handle));
+    // The default `Standard` row keeps the declared ByBlock lineweight and the
+    // explicit ByBlock linetype handle.
+    let standard = parsed
+        .objects
+        .values()
+        .find_map(|object| match object {
+            acadrust::objects::ObjectType::MultiLeaderStyle(style)
+                if style.name == "Standard" =>
+            {
+                Some(style)
+            }
+            _ => None,
+        })
+        .expect("the default Standard style is written");
+    assert_eq!(standard.line_weight, acadrust::types::LineWeight::ByBlock);
+    assert_eq!(standard.line_type_handle, Some(by_block.handle));
     assert!(approx(exported.break_gap_size, 0.25));
     assert_eq!(exported.max_leader_points, 4);
     assert_eq!(exported.text_top_attachment as i16, 9);
