@@ -118,9 +118,13 @@ pub struct TableCellBorders {
 /// two formatting fields this build can draw.
 ///
 /// Only the first content is modelled (the importer has always drawn only the
-/// first content). `text` is the *effective* string: `formatted_value` when the
-/// source has one, otherwise the raw value text; an empty string means "no
-/// drawn text" and emits no `Text` child.
+/// first content). `text` is the stored raw string (the source's
+/// `formatted_value` when it has one, otherwise its raw value text); an empty
+/// string means "no drawn text" and emits no `Text` child once the stored
+/// format is applied. The derived display renders `text` through `format`
+/// (`TableCellGeometry::display_text`): the supported data types show the
+/// formatted value, and every other value/type falls back to `text` verbatim.
+/// `text` itself is never rewritten by the display derivation.
 #[derive(Debug, Clone, PartialEq)]
 pub struct TableCellGeometry {
     pub text: String,
