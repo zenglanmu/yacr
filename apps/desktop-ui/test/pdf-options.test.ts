@@ -13,9 +13,9 @@ import {
 import { ARGUMENT_COMMANDS } from '../src/commands/gating.ts';
 import { PLOT_FORMATS } from '../src/options/options-tables.ts';
 import {
-  PDF_OPTIONS_GROUPS,
+  PDF_OPTION_GROUPS,
   PDF_OPTIONS_MODEL,
-  PDF_OPTIONS_ROWS,
+  PDF_OPTION_ROWS,
   PDF_OPTIONS_STATE_KEYS,
   pdfOptionRow,
   pdfOptionsEntry,
@@ -45,16 +45,16 @@ test('the pdf-options module exports every symbol its consumers import', () => {
 });
 
 test('the nine PDF Options rows are pinned in order with fixed truth, n/a and pending reasons', () => {
-  assert.equal(PDF_OPTIONS_ROWS.length, 9);
-  assert.deepEqual(PDF_OPTIONS_ROWS.map(row => row.id), [
+  assert.equal(PDF_OPTION_ROWS.length, 9);
+  assert.deepEqual(PDF_OPTION_ROWS.map(row => row.id), [
     'show_results_in_viewer', 'vector_quality', 'raster_image_quality', 'merge_control',
     'include_layer_information', 'include_hyperlinks', 'create_bookmarks',
     'capture_fonts', 'convert_all_text_to_geometry',
   ]);
-  assert.deepEqual(PDF_OPTIONS_GROUPS.map(group => [group.id, group.rows.length]), [
+  assert.deepEqual(PDF_OPTION_GROUPS.map(group => [group.id, group.rows.length]), [
     ['general', 1], ['quality', 3], ['data', 5],
   ]);
-  assert.deepEqual(PDF_OPTIONS_MODEL.rows, PDF_OPTIONS_ROWS);
+  assert.deepEqual(PDF_OPTIONS_MODEL.rows, PDF_OPTION_ROWS);
   assert.equal(PDF_OPTIONS_MODEL.titleKey, 'pdf_options.title');
   assert.equal(PDF_OPTIONS_MODEL.contextNoteKey, 'pdf_options.context_note');
   assert.equal(PDF_OPTIONS_MODEL.closeKey, 'pdf_options.close');
@@ -96,7 +96,7 @@ test('the nine PDF Options rows are pinned in order with fixed truth, n/a and pe
   }
   assert.equal(pdfOptionRow('missing'), null);
 
-  for (const row of PDF_OPTIONS_ROWS) {
+  for (const row of PDF_OPTION_ROWS) {
     assert.ok(zh[row.labelKey]?.length > 0, `zh-CN ${row.labelKey}`);
     assert.ok(en[row.labelKey]?.length > 0, `en ${row.labelKey}`);
     assert.ok(zh[row.reasonKey]?.length > 0, `zh-CN ${row.reasonKey}`);
