@@ -18,7 +18,7 @@ export const CONCEPT_TRAY: readonly TrayPanel[] = Object.freeze<TrayPanel[]>([
   { id: 'concept.materials', titleKey: 'concept.panel.materials', kind: 'materials' },
   { id: 'concept.components', titleKey: 'concept.panel.components', kind: 'components' },
   { id: 'concept.styles', titleKey: 'concept.panel.styles', kind: 'styles' },
-  { id: 'concept.tags', titleKey: 'concept.panel.tags', kind: 'tags' },
+  { id: 'concept.tags', titleKey: 'concept.panel.tags', kind: 'conceptTags' },
   { id: 'concept.scenes', titleKey: 'concept.panel.scenes', kind: 'scenes' },
   { id: 'concept.shadows', titleKey: 'concept.panel.shadows', kind: 'shadows' },
   { id: 'concept.fog', titleKey: 'concept.panel.fog', kind: 'fog' },

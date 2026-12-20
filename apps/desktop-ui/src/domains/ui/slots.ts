@@ -89,6 +89,7 @@ export type TrayPanelKind =
   | 'components'
   | 'styles'
   | 'tags'
+  | 'conceptTags'
   | 'scenes'
   | 'instructor'
   | 'bimQuery'

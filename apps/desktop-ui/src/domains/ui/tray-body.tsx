@@ -21,6 +21,7 @@ import { DrawingBomBody } from '../drawing/BomPanel.tsx';
 import { ViewPaletteBody } from '../drawing/ViewPalette.tsx';
 import { DrawingTablesPanel } from '../drawing/DrawingTablesPanel.tsx';
 import { Make2dBody } from '../concept/Make2dPanel.tsx';
+import { ConceptTagsPanel } from '../concept/ConceptTagsPanel.tsx';
 import { MatchPhotoBody, MaterialsBody, OutlinerBody, OverlaysBody } from './tray-panels.tsx';
 import {
   BimQueryBody,
@@ -44,6 +45,7 @@ export function Body({ panel }: { readonly panel: TrayPanel }) {
     case 'components': return <ComponentsBody />;
     case 'styles': return <StylesBody />;
     case 'tags': return <TagsBody />;
+    case 'conceptTags': return <ConceptTagsPanel />;
     case 'instructor': return <InstructorBody />;
     case 'bimQuery': return <BimQueryBody />;
     case 'bimProperties': return <BimPropertiesBody />;
