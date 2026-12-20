@@ -174,6 +174,7 @@ fn application_with_layouts() -> (Application, SessionState) {
             source_handle: None,
             locked: false,
             hide_plot: false,
+            off: false,
         }],
     })
     .unwrap();
@@ -189,6 +190,7 @@ fn application_with_layouts() -> (Application, SessionState) {
             source_handle: None,
             locked: false,
             hide_plot: false,
+            off: false,
         }],
     })
     .unwrap();

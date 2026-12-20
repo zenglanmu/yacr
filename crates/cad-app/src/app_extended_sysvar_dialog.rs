@@ -99,6 +99,7 @@ impl Application {
             ));
         }
         patch.linetype_scale = parsed.linetype_scale;
+        patch.max_act_viewports = parsed.max_act_viewports;
         patch.insertion_base = parsed.insertion_base;
         patch.limits_min = parsed.limits_min;
         patch.limits_max = parsed.limits_max;
@@ -333,6 +334,7 @@ struct ParsedAssignments {
     point_mode: Option<i16>,
     point_size: Option<f64>,
     linetype_scale: Option<f64>,
+    max_act_viewports: Option<u16>,
     insertion_base: Option<Point3>,
     limits_min: Option<[f64; 2]>,
     limits_max: Option<[f64; 2]>,
@@ -415,6 +417,21 @@ impl ParsedAssignments {
                 "LTSCALE" => {
                     parsed.linetype_scale =
                         Some(positive(&name, value, "one positive finite decimal")?)
+                }
+                "MAXACTVP" => {
+                    let text = value.trim();
+                    let parsed_value = if !text.is_empty()
+                        && text.bytes().all(|byte| byte.is_ascii_digit())
+                    {
+                        text.parse::<u16>()
+                            .ok()
+                            .filter(|value| (1..=256).contains(value))
+                    } else {
+                        None
+                    };
+                    parsed.max_act_viewports = Some(parsed_value.ok_or_else(|| {
+                        invalid_value(&name, value, "one integer in 1..=256")
+                    })?);
                 }
                 "GRID" | "SNAP" | "ORTHO" => {
                     let enabled = parse_bool(value)

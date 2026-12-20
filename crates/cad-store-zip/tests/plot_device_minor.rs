@@ -105,10 +105,6 @@ fn reopened_plot(snapshot: &DocumentSnapshot) -> PlotSettingsRecord {
 fn a_device_and_style_name_is_written_at_minor_sixty_six_and_reads_back() {
     let bytes = write_bytes(&snapshot(Some("DWG To PDF.pc3"), Some("monochrome.ctb")));
     assert_eq!(minor_of(&bytes), 66, "the plot device/style tier");
-    assert_eq!(
-        minor_of(&bytes),
-        u64::from(cad_domain::ymodel::FORMAT_MINOR)
-    );
     let loaded = read_bytes(&bytes);
     assert!(loaded.snapshot.has_plot_device_style());
     let rows = loaded

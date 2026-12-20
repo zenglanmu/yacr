@@ -297,6 +297,32 @@ impl DocumentSnapshot {
         })
     }
 
+    /// Whether the document carries a minor-67 viewport P2 field: a viewport
+    /// row with `off: true`, or a drawing-header `maxactvp` value.
+    ///
+    /// The writer omits `off` at its default (`false`) and omits `maxactvp` at
+    /// its default (`64`), so a document without either feature keeps its lower
+    /// minor and byte-identical layout/header rows. A present key is the only
+    /// evidence of the tier; a pre-67 reader refuses the archive at the version
+    /// gate instead of dropping the display state.
+    pub fn has_viewport_p2(&self) -> bool {
+        let layout_off = self.tables.get(TableKind::Layouts).is_some_and(|rows| {
+            rows.iter().any(|row| {
+                row.get("viewports")
+                    .and_then(serde_json::Value::as_array)
+                    .is_some_and(|viewports| {
+                        viewports.iter().any(|viewport| viewport.get("off").is_some())
+                    })
+            })
+        });
+        let maxactvp = self
+            .header
+            .variables
+            .get("maxactvp")
+            .is_some_and(|value| !value.is_null());
+        layout_off || maxactvp
+    }
+
     /// Whether any element geometry is a `cad:Hatch` carrying the minor-64
     /// `assoc` record (boundary association paths).
     ///

@@ -65,6 +65,7 @@ fn viewport(frame: Option<EntityId>, hide_plot: bool) -> PaperViewport {
         source_handle: None,
         locked: false,
         hide_plot,
+        off: false,
     }
 }
 
@@ -196,4 +197,190 @@ pub(crate) fn plot_applies_layer_plot_and_hide_plot_only_inside_viewport_frames(
     let (count2, svg2) = svg_paths(&plot2);
     assert_eq!(count2, 1, "hide-plot drops the frame and viewport content");
     assert!(svg2.contains("<polyline"), "the paper line is emitted");
+}
+
+fn off_fixture() -> cad_db::DrawingDatabase {
+    let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
+    builder
+        .insert_layer(Layer {
+            id: LayerId(0),
+            name: "0".into(),
+            visible: true,
+        })
+        .unwrap();
+    let mut off_viewport = viewport(Some(EntityId(103)), false);
+    off_viewport.off = true;
+    builder
+        .insert_layout(Layout {
+            id: LayoutId(3),
+            name: "Off".into(),
+            viewports: vec![off_viewport],
+        })
+        .unwrap();
+    let mut off_hidden = viewport(Some(EntityId(104)), true);
+    off_hidden.off = true;
+    builder
+        .insert_layout(Layout {
+            id: LayoutId(4),
+            name: "OffHidden".into(),
+            viewports: vec![off_hidden],
+        })
+        .unwrap();
+    builder
+        .insert_entity(line(1, 0, SpaceId::Model, 1))
+        .unwrap();
+    builder.insert_entity(frame(103, 3)).unwrap();
+    builder.insert_entity(frame(104, 4)).unwrap();
+    builder.finish().unwrap()
+}
+
+fn viewport_at(frame: Option<EntityId>, min_x: f64) -> PaperViewport {
+    let mut viewport = viewport(frame, false);
+    viewport.clip = vec![
+        paper(min_x, 0.0),
+        paper(min_x + 40.0, 0.0),
+        paper(min_x + 40.0, 40.0),
+        paper(min_x, 40.0),
+    ];
+    viewport
+}
+
+fn cap_fixture(max: u16) -> cad_db::DrawingDatabase {
+    let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
+    builder
+        .insert_layer(Layer {
+            id: LayerId(0),
+            name: "0".into(),
+            visible: true,
+        })
+        .unwrap();
+    builder
+        .insert_layout(Layout {
+            id: LayoutId(5),
+            name: "Cap".into(),
+            viewports: vec![
+                viewport_at(Some(EntityId(104)), 0.0),
+                viewport_at(Some(EntityId(105)), 40.0),
+            ],
+        })
+        .unwrap();
+    builder
+        .insert_entity(line(1, 0, SpaceId::Model, 1))
+        .unwrap();
+    let mut second = line(6, 0, SpaceId::Model, 2);
+    second.geometry = SemanticGeometry::Line {
+        start: paper(45.0, 20.0),
+        end: paper(75.0, 20.0),
+    };
+    builder.insert_entity(second).unwrap();
+    builder.insert_entity(frame(104, 5)).unwrap();
+    builder.insert_entity(frame(105, 5)).unwrap();
+    builder.set_max_act_viewports(max).unwrap();
+    builder.finish().unwrap()
+}
+
+#[test]
+pub(crate) fn off_viewport_hides_model_content_in_display_and_plot_but_keeps_the_frame() {
+    let database = off_fixture();
+    let registry = crate::ProviderRegistry::with_default_provider();
+    let context = context();
+    let visible = |_: &DbEntity| true;
+
+    let display =
+        crate::build_paper_space(&registry, &database, LayoutId(3), &context, &visible).unwrap();
+    let display_ids = plotted_ids(&display);
+    assert!(
+        !display_ids.contains(&1),
+        "off hides the model content in the display: {display_ids:?}"
+    );
+    assert!(
+        display_ids.contains(&103),
+        "off keeps the viewport frame visible: {display_ids:?}"
+    );
+    let plot =
+        crate::build_paper_space_plot(&registry, &database, LayoutId(3), &context, &visible)
+            .unwrap();
+    let plot_ids = plotted_ids(&plot);
+    assert!(
+        !plot_ids.contains(&1),
+        "off hides the model content from the plot: {plot_ids:?}"
+    );
+    assert!(
+        plot_ids.contains(&103),
+        "off keeps the frame in the plot unless hide_plot removes it: {plot_ids:?}"
+    );
+
+    // off + hide_plot: display keeps the frame (hide_plot is a plot flag), while
+    // the plot drops both the frame and the (already hidden) model content.
+    let display_hidden =
+        crate::build_paper_space(&registry, &database, LayoutId(4), &context, &visible).unwrap();
+    assert!(plotted_ids(&display_hidden).contains(&104));
+    assert!(!plotted_ids(&display_hidden).contains(&1));
+    let plot_hidden =
+        crate::build_paper_space_plot(&registry, &database, LayoutId(4), &context, &visible)
+            .unwrap();
+    assert!(
+        plotted_ids(&plot_hidden).is_empty(),
+        "hide_plot removes the frame too: {:?}",
+        plotted_ids(&plot_hidden)
+    );
+}
+
+#[test]
+pub(crate) fn maxactvp_limits_display_active_viewports_but_never_the_plot() {
+    let registry = crate::ProviderRegistry::with_default_provider();
+    let context = context();
+    let visible = |_: &DbEntity| true;
+
+    let limited = cap_fixture(1);
+    let display =
+        crate::build_paper_space(&registry, &limited, LayoutId(5), &context, &visible).unwrap();
+    let display_ids = plotted_ids(&display);
+    assert!(
+        display_ids.contains(&1),
+        "the first on viewport shows model content: {display_ids:?}"
+    );
+    assert!(
+        !display_ids.contains(&6),
+        "the over-limit viewport contributes no model content: {display_ids:?}"
+    );
+    assert!(display_ids.contains(&104) && display_ids.contains(&105));
+    assert!(
+        display
+            .diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.code == "representation.viewport_inactive_maxactvp"),
+        "the display cap is reported by name: {:?}",
+        display.diagnostics
+    );
+
+    let plot =
+        crate::build_paper_space_plot(&registry, &limited, LayoutId(5), &context, &visible)
+            .unwrap();
+    let plot_ids = plotted_ids(&plot);
+    assert!(
+        plot_ids.contains(&1) && plot_ids.contains(&6),
+        "plotting is not limited by MAXACTVP: {plot_ids:?}"
+    );
+    assert!(plot_ids.contains(&104) && plot_ids.contains(&105));
+    assert!(
+        !plot
+            .diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.code == "representation.viewport_inactive_maxactvp"),
+        "the plot does not apply the display cap diagnostic"
+    );
+
+    let roomy = cap_fixture(2);
+    let display_all =
+        crate::build_paper_space(&registry, &roomy, LayoutId(5), &context, &visible).unwrap();
+    let all_ids = plotted_ids(&display_all);
+    assert!(
+        all_ids.contains(&1) && all_ids.contains(&6),
+        "MAXACTVP 2 activates both viewports: {all_ids:?}"
+    );
+    assert!(!display_all
+        .diagnostics
+        .iter()
+        .any(|diagnostic| diagnostic.code == "representation.viewport_inactive_maxactvp"));
 }

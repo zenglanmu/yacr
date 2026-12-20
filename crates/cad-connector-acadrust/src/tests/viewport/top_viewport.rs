@@ -122,16 +122,129 @@ pub(crate) fn view_target_is_the_fallback_anchor_when_view_center_is_zero() {
     assert!((model_centre.y - 20.0).abs() < 1e-9, "{model_centre:?}");
 }
 #[test]
-pub(crate) fn sheet_viewport_and_off_viewport_are_not_content_viewports() {
+pub(crate) fn sheet_viewport_is_not_a_content_viewport_and_off_state_is_imported() {
     let doc = acadrust::CadDocument::new();
     let mut sheet = top_viewport((0.0, 0.0), 100.0, 100.0, 100.0, (0.0, 0.0));
     sheet.id = 1;
     assert!(paper_viewport(&sheet, &doc).is_none(), "id 1 is the sheet");
-    let mut off = top_viewport((0.0, 0.0), 100.0, 100.0, 100.0, (0.0, 0.0));
+
+    // Legacy on bit clear (DXF group 90 `0x8000` clear): off, but still a real
+    // viewport row so its clip/frame survive.
+    let mut off = top_viewport((50.0, 25.0), 100.0, 50.0, 5000.0, (10.0, 20.0));
     off.status.is_on = false;
+    let pv = paper_viewport(&off, &doc).expect("an off viewport is a content row");
+    assert!(pv.off, "the cleared on bit imports as off");
+    assert_eq!(pv.frame, None, "the frame link is resolved by the later pass");
+    assert_eq!(pv.completeness, Completeness::Complete);
+
+    // Explicit off bit (DXF group 90 `0x20000`) while the legacy on bit stays
+    // set: the explicit off flag wins.
+    let mut explicit = top_viewport((50.0, 25.0), 100.0, 50.0, 5000.0, (10.0, 20.0));
+    explicit.status.is_on = true;
+    explicit.status.is_off = true;
     assert!(
-        paper_viewport(&off, &doc).is_none(),
-        "an off viewport draws nothing"
+        paper_viewport(&explicit, &doc)
+            .expect("explicit off is a content row")
+            .off,
+        "the 0x20000 off bit must not be ignored"
+    );
+
+    // DXF group 68 (`dxf_status`): 0 = off, -1 = on but not active, positive =
+    // on/active stacking order.
+    let mut group_68_off = top_viewport((50.0, 25.0), 100.0, 50.0, 5000.0, (10.0, 20.0));
+    group_68_off.dxf_status = Some(0);
+    assert!(
+        paper_viewport(&group_68_off, &doc)
+            .expect("group-68 off is a content row")
+            .off,
+        "group 68 = 0 is off"
+    );
+    let mut group_68_inactive = top_viewport((50.0, 25.0), 100.0, 50.0, 5000.0, (10.0, 20.0));
+    group_68_inactive.dxf_status = Some(-1);
+    assert!(
+        !paper_viewport(&group_68_inactive, &doc)
+            .expect("group-68 -1 is a content row")
+            .off,
+        "group 68 = -1 is on but not active, not off"
+    );
+    let mut group_68_active = top_viewport((50.0, 25.0), 100.0, 50.0, 5000.0, (10.0, 20.0));
+    group_68_active.dxf_status = Some(3);
+    assert!(
+        !paper_viewport(&group_68_active, &doc)
+            .expect("group-68 positive is a content row")
+            .off,
+        "group 68 > 0 is on and active"
+    );
+
+    // HIDEPLOT is independent of off: a hidden-plot on viewport keeps off false
+    // and stores hide_plot true.
+    let mut hidden = top_viewport((50.0, 25.0), 100.0, 50.0, 5000.0, (10.0, 20.0));
+    hidden.status.hide_plot = true;
+    let pv = paper_viewport(&hidden, &doc).expect("hide-plot viewport is a content row");
+    assert!(pv.hide_plot);
+    assert!(!pv.off);
+}
+#[test]
+pub(crate) fn imported_off_viewport_stays_in_the_layout_and_reports_shade_plot() {
+    let mut doc = document_with_viewport(
+        None,
+        top_viewport((50.0, 25.0), 100.0, 50.0, 5000.0, (10.0, 20.0)),
+    );
+    // Mark the only content viewport off through the explicit group-90 bit and
+    // give it a shade plot selection that this build must report, not drop.
+    for entity in doc.entities_mut() {
+        if let EntityType::Viewport(viewport) = entity {
+            if viewport.id != 1 {
+                viewport.status.is_on = true;
+                viewport.status.is_off = true;
+                viewport.shade_plot_mode = 1;
+            }
+        }
+    }
+    let drawing = import_document(&doc);
+    let viewport = only_viewport(&drawing);
+    assert!(viewport.off, "an off viewport is kept as a row");
+    let codes: Vec<&str> = drawing
+        .report
+        .diagnostics
+        .iter()
+        .map(|diagnostic| diagnostic.code.as_str())
+        .collect();
+    assert!(
+        codes.contains(&"import.viewport_shade_plot_unsupported"),
+        "the shade plot selection is reported: {codes:?}"
+    );
+}
+#[test]
+pub(crate) fn imported_maxactvp_is_stored_and_out_of_range_is_reported() {
+    let mut doc = document_with_viewport(
+        None,
+        top_viewport((50.0, 25.0), 100.0, 50.0, 5000.0, (10.0, 20.0)),
+    );
+    doc.header.max_active_viewports = 32;
+    let drawing = import_document(&doc);
+    assert_eq!(drawing.database.max_act_viewports(), 32);
+
+    let mut bad = document_with_viewport(
+        None,
+        top_viewport((50.0, 25.0), 100.0, 50.0, 5000.0, (10.0, 20.0)),
+    );
+    bad.header.max_active_viewports = 300;
+    let drawing = import_document(&bad);
+    assert_eq!(
+        drawing.database.max_act_viewports(),
+        cad_db::DEFAULT_MAX_ACT_VIEWPORTS,
+        "out-of-range source value is not stored"
+    );
+    let codes: Vec<&str> = drawing
+        .report
+        .diagnostics
+        .iter()
+        .map(|diagnostic| diagnostic.code.as_str())
+        .collect();
+    assert!(
+        codes.contains(&"import.maxactvp_out_of_range"),
+        "the invalid header value is reported: {codes:?}"
     );
 }
 #[test]

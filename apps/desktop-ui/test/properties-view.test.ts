@@ -435,7 +435,7 @@ test('a changed value is sent verbatim, with no trimming or normalising', () => 
 });
 
 test('the viewport row boolean properties are editable two-choice rows', () => {
-  for (const key of ['viewport_locked', 'viewport_hide_plot']) {
+  for (const key of ['viewport_locked', 'viewport_hide_plot', 'viewport_off']) {
     const view = propertyRowView(row({ key, value: 'false', kind: 'bool', options: [] }), t);
     assert.equal(view.editable, true, `${key} is writable`);
     assert.equal(view.editor, 'select', `${key} renders a two-choice select`);

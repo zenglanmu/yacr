@@ -50,6 +50,7 @@ fn viewport(frame: Option<EntityId>) -> PaperViewport {
         source_handle: frame.map(|_| "1F".to_string()),
         locked: frame.is_some(),
         hide_plot: false,
+        off: false,
     }
 }
 

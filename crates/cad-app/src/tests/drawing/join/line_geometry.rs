@@ -55,6 +55,7 @@ pub(crate) fn app_with_paper_layout(entities: Vec<DbEntity>) -> (Application, Se
             source_handle: None,
             locked: false,
             hide_plot: false,
+            off: false,
         }],
     })
     .unwrap();

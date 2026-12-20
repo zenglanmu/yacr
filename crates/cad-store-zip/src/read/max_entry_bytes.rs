@@ -1,8 +1,8 @@
 #![allow(unused_imports, unused_macros)]
 use super::*;
 use crate::minor::{
-    FORMAT_MINOR_CAST_SHADOWS, FORMAT_MINOR_MATERIAL_TEXTURES, FORMAT_MINOR_PLOT_DEVICE_STYLE,
-    FORMAT_MINOR_TABLE_CELL_FORMAT_STATE,
+    FORMAT_MINOR_CAST_SHADOWS, FORMAT_MINOR_LAYOUT_VIEWPORT_P2, FORMAT_MINOR_MATERIAL_TEXTURES,
+    FORMAT_MINOR_PLOT_DEVICE_STYLE, FORMAT_MINOR_TABLE_CELL_FORMAT_STATE,
 };
 
 /// The largest logical or stored entry this build will decode: 1 GiB.
@@ -135,6 +135,23 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Parsed, StoreError> {
                 "the archive is stamped minor {}, but a plot-settings row carries a \
                  `device_name` or `plot_style_sheet` field that only minor \
                  {FORMAT_MINOR_PLOT_DEVICE_STYLE} models; refusing rather than silently \
+                 keeping or dropping it",
+                manifest.format.minor
+            ),
+        ));
+    }
+    // A lower-minor archive that carries a layout viewport `off` flag or a
+    // drawing header `maxactvp` value came from a writer that did not model
+    // them: keeping them would silently accept a document no reader of that
+    // minor could have produced, and dropping them would lose the display
+    // state. Refuse instead (ADR-0037 D11/D13).
+    if manifest.format.minor < FORMAT_MINOR_LAYOUT_VIEWPORT_P2 && snapshot.has_viewport_p2() {
+        return Err(StoreError::new(
+            markers::UNSUPPORTED_MINOR,
+            format!(
+                "the archive is stamped minor {}, but it carries a layout viewport `off` flag \
+                 or a drawing header `maxactvp` value that only minor \
+                 {FORMAT_MINOR_LAYOUT_VIEWPORT_P2} models; refusing rather than silently \
                  keeping or dropping it",
                 manifest.format.minor
             ),

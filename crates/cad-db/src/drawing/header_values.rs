@@ -30,6 +30,8 @@ pub struct HeaderValuesPatch {
     pub point_display: Option<(i16, f64)>,
     /// `$LTSCALE` (positive finite).
     pub linetype_scale: Option<f64>,
+    /// `$MAXACTVP` (an integer in `1..=256`).
+    pub max_act_viewports: Option<u16>,
     /// `$INSBASE` (finite point).
     pub insertion_base: Option<Point3>,
     /// `$LIMMIN` (finite corner).
@@ -43,6 +45,7 @@ impl HeaderValuesPatch {
     pub fn is_empty(&self) -> bool {
         self.point_display.is_none()
             && self.linetype_scale.is_none()
+            && self.max_act_viewports.is_none()
             && self.insertion_base.is_none()
             && self.limits_min.is_none()
             && self.limits_max.is_none()
@@ -78,6 +81,16 @@ impl DrawingDatabase {
                 )));
             }
         }
+        if let Some(value) = patch.max_act_viewports {
+            if !(crate::MIN_MAX_ACT_VIEWPORTS..=crate::MAX_MAX_ACT_VIEWPORTS).contains(&value) {
+                return Err(CadError::InvalidInput(format!(
+                    "maxactvp.out_of_range: MAXACTVP must be an integer in \
+                     {}..={}, got {value}; nothing was written",
+                    crate::MIN_MAX_ACT_VIEWPORTS,
+                    crate::MAX_MAX_ACT_VIEWPORTS
+                )));
+            }
+        }
         if let Some(point) = patch.insertion_base {
             for (axis, value) in [("x", point.x), ("y", point.y), ("z", point.z)] {
                 if !value.is_finite() {
@@ -106,6 +119,9 @@ impl DrawingDatabase {
             .linetype_scale
             .is_none_or(|scale| self.linetype_scale == scale)
             && patch
+                .max_act_viewports
+                .is_none_or(|value| self.max_act_viewports == value)
+            && patch
                 .insertion_base
                 .is_none_or(|point| self.insertion_base == Some(point))
             && patch
@@ -132,6 +148,9 @@ impl DrawingDatabase {
         }
         if let Some(scale) = patch.linetype_scale {
             self.linetype_scale = scale;
+        }
+        if let Some(value) = patch.max_act_viewports {
+            self.max_act_viewports = value;
         }
         if let Some(point) = patch.insertion_base {
             self.insertion_base = Some(point);

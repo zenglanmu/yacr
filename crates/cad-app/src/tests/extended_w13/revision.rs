@@ -164,6 +164,7 @@ pub(crate) fn viewport(mpp: f64, tx: f64, ty: f64) -> PaperViewport {
         source_handle: None,
         locked: false,
         hide_plot: false,
+        off: false,
     }
 }
 

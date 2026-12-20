@@ -710,8 +710,7 @@ pub enum CommandPayload {
     /// The target state of `LAYERPMODE ON|OFF` (document header; gates `LAYERP`
     /// snapshots). Bare `LAYERPMODE` carries `None` and reports.
     LayerPmode(bool),
-    /// The value of a typed `LTSCALE <value>` line: finite and strictly positive,
-    /// one header revision bump, no undo entry.
+    /// The value of a typed `LTSCALE <value>` line: finite, positive, one header revision.
     LinetypeScale(f64),
     /// The layer names of a typed `LAYWALK <name>[,<name>...]` line: session
     /// overrides only (plus the active layer), same atomic path as `LAYISO`.
@@ -733,10 +732,11 @@ pub enum CommandPayload {
     },
     Purge(PurgeTarget),
     Rename(RenameCommand),
-    /// One post-import write on a named style table (`STYLE`, `-STYLE`,
-    /// `MLEADERSTYLE`); see [`StyleTableCommand`].
+    /// One post-import write on a named style table (`STYLE`, `-STYLE`, `MLEADERSTYLE`).
     StyleTable(StyleTableCommand),
     SetVar(String),
+    /// `SETVAR MAXACTVP <n>`: one validated `$MAXACTVP` drawing-header write (`1..=256`).
+    MaxActiveViewports(u16),
     /// `JULIAN <date>`: one calendar date; `cad-app` validates it and refuses impossible dates.
     JulianDate(String),
     DwgProps(DwgPropsCommand),

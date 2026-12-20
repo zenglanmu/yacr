@@ -2,7 +2,8 @@ use cad_db::DrawingDatabase;
 use cad_domain::{CadResult, LayoutId};
 
 use crate::{
-    build_paper_space, plan_plot_for_record, PlotTarget, ProviderRegistry, RepresentationContext,
+    build_paper_space_plot, plan_plot_for_record, PlotTarget, ProviderRegistry,
+    RepresentationContext,
 };
 
 use super::collect::build_vector_document;
@@ -18,8 +19,10 @@ use super::svg::render_svg;
 /// This is the stable entry point for vector export: it resolves the layout's
 /// [`cad_db::PlotSettingsRecord`], plans the page (honouring margins, rotation
 /// and scale), builds the paper-space representation through the provider
-/// registry (expanding INSERTs and applying viewport transforms) and serialises
-/// SVG. It neither creates nor touches a GPU device.
+/// registry (expanding INSERTs and applying viewport transforms) with the same
+/// narrow plot rule `build_paper_space_plot` uses (off/hide-plot viewports and
+/// the model layer Plot column), and serialises SVG. It neither creates nor
+/// touches a GPU device.
 pub fn render_plot_svg(
     registry: &ProviderRegistry,
     database: &DrawingDatabase,
@@ -29,7 +32,7 @@ pub fn render_plot_svg(
 ) -> CadResult<Vec<u8>> {
     let record = database.plot_settings_for(layout);
     let page = plan_plot_for_record(&record, target)?;
-    let representation = build_paper_space(registry, database, layout, context, &|_| true)?;
+    let representation = build_paper_space_plot(registry, database, layout, context, &|_| true)?;
     let document = build_vector_document(&representation, &page)?;
     render_svg(&document)
 }
@@ -46,7 +49,7 @@ pub fn render_plot_pdf(
 ) -> CadResult<Vec<u8>> {
     let record = database.plot_settings_for(layout);
     let page = plan_plot_for_record(&record, target)?;
-    let representation = build_paper_space(registry, database, layout, context, &|_| true)?;
+    let representation = build_paper_space_plot(registry, database, layout, context, &|_| true)?;
     let document = build_vector_document(&representation, &page)?;
     render_pdf(&document)
 }

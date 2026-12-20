@@ -532,6 +532,7 @@ pub(crate) fn psetupin_and_mview_grammars_are_exact() {
         layout(LayoutPayload::ViewportState {
             locked: Some(true),
             hide_plot: None,
+            off: None,
             viewport: None,
         })
     );
@@ -540,6 +541,7 @@ pub(crate) fn psetupin_and_mview_grammars_are_exact() {
         layout(LayoutPayload::ViewportState {
             locked: Some(false),
             hide_plot: None,
+            off: None,
             viewport: Some(2),
         })
     );
@@ -548,6 +550,7 @@ pub(crate) fn psetupin_and_mview_grammars_are_exact() {
         layout(LayoutPayload::ViewportState {
             locked: None,
             hide_plot: Some(true),
+            off: None,
             viewport: Some(1),
         })
     );
@@ -556,18 +559,37 @@ pub(crate) fn psetupin_and_mview_grammars_are_exact() {
         layout(LayoutPayload::ViewportState {
             locked: None,
             hide_plot: Some(false),
+            off: None,
             viewport: None,
         })
     );
+    assert_eq!(
+        parse_mview_command("ON").expect("MVIEW ON parses"),
+        layout(LayoutPayload::ViewportState {
+            locked: None,
+            hide_plot: None,
+            off: Some(false),
+            viewport: None,
+        })
+    );
+    assert_eq!(
+        parse_mview_command("OFF 2").expect("MVIEW OFF with index parses"),
+        layout(LayoutPayload::ViewportState {
+            locked: None,
+            hide_plot: None,
+            off: Some(true),
+            viewport: Some(2),
+        })
+    );
     for (argument, code) in [
-        ("ON", "mview.on_off_not_implemented"),
-        ("OFF", "mview.on_off_not_implemented"),
         ("SHADEPLOT", "mview.shadeplot_not_implemented"),
         ("FIT", "mview.fit_not_implemented"),
         ("RESTORE", "mview.restore_not_implemented"),
         ("LAYER", "mview.layer_not_implemented"),
         ("OBJECT", "mview.object_not_implemented"),
         ("LOCK x", "mview.invalid_index"),
+        ("ON x", "mview.invalid_index"),
+        ("OFF 1 2", "mview.invalid_argument"),
         ("HIDEPLOT MAYBE", "mview.invalid_argument"),
         ("POLY 0 0 10", "mview.invalid_polygon"),
     ] {

@@ -94,11 +94,12 @@ pub fn parse_mview_argument(argument: &str) -> Result<(Point3, Point3), String> 
 ///   display-locked flag (`<index>` is the optional zero-based viewport index;
 ///   omitted targets the session `CVPORT` current viewport);
 /// * `HIDEPLOT ON|OFF [<index>]` — write the viewport row's hide-plot flag;
-/// * `ON`, `OFF`, `SHADEPLOT`, `FIT`, `RESTORE`, `LAyer`, `OBJECT` — named
-///   refusals (`mview.*_not_implemented`): this build has no per-viewport
-///   on/off, shade-plot, fit, named-configuration, MVIEW-layer or
-///   MVIEW-object field to store, so the request is refused by name instead of
-///   being mapped onto a different field.
+/// * `ON [<index>]` / `OFF [<index>]` — write the viewport row's display
+///   on/off flag (`off = false` / `off = true`; model content is hidden while
+///   the frame stays visible);
+/// * `SHADEPLOT`, `FIT`, `RESTORE`, `LAyer`, `OBJECT` — named refusals
+///   (`mview.*_not_implemented`): this build has no per-viewport shade-plot,
+///   fit, named-configuration, MVIEW-layer or MVIEW-object model to store.
 pub fn parse_mview_command(argument: &str) -> Result<MViewCommandArgument, String> {
     let trimmed = argument.trim();
     let Some((word, rest)) = split_word(trimmed) else {
@@ -114,6 +115,7 @@ pub fn parse_mview_command(argument: &str) -> Result<MViewCommandArgument, Strin
             Ok(MViewCommandArgument::Layout(LayoutPayload::ViewportState {
                 locked: Some(word.eq_ignore_ascii_case("LOCK")),
                 hide_plot: None,
+                off: None,
                 viewport,
             }))
         }
@@ -140,15 +142,19 @@ pub fn parse_mview_command(argument: &str) -> Result<MViewCommandArgument, Strin
             Ok(MViewCommandArgument::Layout(LayoutPayload::ViewportState {
                 locked: None,
                 hide_plot: Some(hide_plot),
+                off: None,
                 viewport,
             }))
         }
-        "ON" | "OFF" => Err(
-            "mview.on_off_not_implemented: MVIEW ON/OFF controls viewport display on/off, and \
-             this build stores no per-viewport on/off field; nothing was changed (freeze layers \
-             with VPLAYER to hide their content, or use MVIEW HIDEPLOT for plotting)"
-                .into(),
-        ),
+        "ON" | "OFF" => {
+            let viewport = parse_optional_viewport_index(rest, "mview", "MVIEW ON|OFF")?;
+            Ok(MViewCommandArgument::Layout(LayoutPayload::ViewportState {
+                locked: None,
+                hide_plot: None,
+                off: Some(word.eq_ignore_ascii_case("OFF")),
+                viewport,
+            }))
+        }
         "SHADEPLOT" | "SHADE" => Err(
             "mview.shadeplot_not_implemented: MVIEW SHADEPLOT needs a per-viewport visual style \
              field this build does not store; nothing was changed"

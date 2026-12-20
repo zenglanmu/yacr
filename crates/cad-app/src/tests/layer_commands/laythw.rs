@@ -168,6 +168,7 @@ fn layout_app(
                         source_handle: None,
                         locked: false,
                         hide_plot: false,
+                        off: false,
                     })
                     .collect(),
             })

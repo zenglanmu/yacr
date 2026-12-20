@@ -75,6 +75,7 @@ fn paper_viewport() -> PaperViewport {
         source_handle: None,
         locked: false,
         hide_plot: false,
+        off: false,
     }
 }
 

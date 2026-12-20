@@ -162,6 +162,7 @@ impl<'a> ImporterBuilder<'a> {
         // Capture everything we need before the builder is consumed.
         self.read_code_page();
         self.read_point_display_style();
+        self.read_max_act_viewports();
         self.report_format_fidelity();
         let object_xdata = self.read_object_xdata();
         let units = self.read_units();
@@ -257,6 +258,40 @@ impl<'a> ImporterBuilder<'a> {
             .set_point_display_mode(self.acad.header.point_display_mode);
         self.builder
             .set_point_display_size(self.acad.header.point_display_size);
+    }
+
+    /// Carry the source drawing's `$MAXACTVP` header value into the database.
+    ///
+    /// The source value is `i16` in acadrust (initial 64). This build accepts
+    /// the documented range `1..=256`; a value outside it is reported by name
+    /// (`import.maxactvp_out_of_range`) and the database keeps the initial 64
+    /// instead of being silently clamped or failing the whole import. The
+    /// default 64 writes no archive key, so an ordinary source keeps the lower
+    /// minor tier.
+    pub(crate) fn read_max_act_viewports(&mut self) {
+        let raw = self.acad.header.max_active_viewports;
+        let min = cad_db::MIN_MAX_ACT_VIEWPORTS as i16;
+        let max = cad_db::MAX_MAX_ACT_VIEWPORTS as i16;
+        if (min..=max).contains(&raw) {
+            if let Err(error) = self.builder.set_max_act_viewports(raw as u16) {
+                self.diagnostics.push(Diagnostic {
+                    object: None,
+                    code: "import.maxactvp_out_of_range".into(),
+                    message: format!("$MAXACTVP {raw} was not stored: {error}"),
+                });
+            }
+        } else {
+            self.diagnostics.push(Diagnostic {
+                object: None,
+                code: "import.maxactvp_out_of_range".into(),
+                message: format!(
+                    "source $MAXACTVP {raw} is outside the accepted range {min}..={max}; the \
+                     drawing keeps the initial value {} and the source value is reported, not \
+                     clamped",
+                    cad_db::DEFAULT_MAX_ACT_VIEWPORTS
+                ),
+            });
+        }
     }
 
     pub(crate) fn read_units(&self) -> UnitContext {

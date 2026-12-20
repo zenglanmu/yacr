@@ -8440,5 +8440,7 @@
   "layers.states.export_unconfirmed": "The export of {name} to {path} is not confirmed: the host did not report the written bytes and keep the state listed.",
   "layers.states.import_unconfirmed": "The import of {path} is not confirmed: the host did not report the imported state as the newest layer state ({name}).",
   "plot_dialog.style.read_only_note": "The plot style table name is the drawing's stored value, shown read-only. This build applies no CTB/STB pen assignments or colour tables when plotting; the vector writer uses object and layer attributes.",
-  "plot_dialog.device.not_applied": "Not applied"
+  "plot_dialog.device.not_applied": "Not applied",
+  "properties.row.viewport_off": "Viewport off",
+  "system_variables.desc.maxactvp": "Sets the maximum number of active layout viewports shown at one time (initial value 64, accepted 1..=256). Saved in the drawing header; the display build applies the limit and plotting is not affected."
 }

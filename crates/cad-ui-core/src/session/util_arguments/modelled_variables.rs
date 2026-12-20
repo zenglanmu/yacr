@@ -7,6 +7,10 @@ pub(crate) const MODELLED_VARIABLES: &[&str] = &[
     "PDSIZE",
     "SNAPUNIT",
     "LTSCALE",
+    // `MAXACTVP` is Saved in Drawing (initial 64, range 1..=256): the display
+    // side limits active layout viewports, plotting is explicitly unaffected.
+    // `SETVAR MAXACTVP <n>` writes the drawing header through its one setter.
+    "MAXACTVP",
     "GRID",
     "SNAP",
     "ORTHO",

@@ -218,6 +218,7 @@ pub(crate) fn session_with_layouts(layouts: &[(u128, &str, Option<&str>)]) -> Ca
                     source_handle: None,
                     locked: false,
                     hide_plot: false,
+                    off: false,
                 }]
             })
             .unwrap_or_default();

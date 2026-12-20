@@ -65,9 +65,10 @@ impl Application {
                     .into(),
             ));
         };
-        // The two viewport-row flags (`viewport_locked` / `viewport_hide_plot`)
-        // write the linked layout viewport row, not the frame entity: dispatch
-        // them before the entity-property grammar and the frame read-only guard.
+        // The viewport-row flags (`viewport_locked` / `viewport_hide_plot` /
+        // `viewport_off`) write the linked layout viewport row, not the frame
+        // entity: dispatch them before the entity-property grammar and the
+        // frame read-only guard.
         if crate::app_layout_viewport_frames::is_viewport_property_key(key) {
             return self.set_viewport_property(session, command, key, value);
         }

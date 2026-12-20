@@ -87,6 +87,8 @@ pub(crate) fn assemble_status(
         constraint_count: 0,
         layouts,
         active_space,
+        viewport: None,
+        max_active_viewports: None,
         drawing_bom,
         // The session owns the drawing: `CadSession::snapshot` projects the
         // authoritative references onto this field (never inferred here).

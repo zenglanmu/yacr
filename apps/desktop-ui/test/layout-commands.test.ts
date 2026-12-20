@@ -80,9 +80,14 @@ test('the typed layout/viewport grammars mirror the host boundary', () => {
   assert.equal(mview('HIDEPLOT OFF 0'), true);
   assert.equal(mview('HIDEPLOT ON OFF'), false);
   assert.equal(mview('HIDEPLOT'), false);
+  // Viewport P2: ON/OFF target the row's display on/off flag (optional index).
+  assert.equal(mview('ON'), true);
+  assert.equal(mview('OFF 2'), true);
+  assert.equal(mview('ON x'), false);
+  assert.equal(mview('OFF 1 2'), false);
   // Options with no backing field are admitted by word so the host's own
   // `mview.*_not_implemented` refusal can speak.
-  for (const option of ['ON', 'OFF', 'SHADEPLOT', 'FIT', 'RESTORE', 'LAYER', 'OBJECT']) {
+  for (const option of ['SHADEPLOT', 'FIT', 'RESTORE', 'LAYER', 'OBJECT']) {
     assert.equal(mview(option), true, `${option} is admitted for the host refusal`);
   }
   assert.equal(mview('BOGUS'), false);

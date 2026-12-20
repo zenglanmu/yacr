@@ -28,6 +28,7 @@ import type {
 } from './cad-status-types.ts';
 import { type CadStatus } from './cad-status-shape.ts';
 import { parseSelectionCyclingBlock } from './cad-status-parse-selection-cycling.ts';
+import { parseViewportStatusBlocks } from './cad-status-parse-viewport.ts';
 
 // Phase keys the backend reports (`cad_app::import_phase_key`). A phase outside
 // this set is a contract violation, not a runtime surprise.
@@ -819,6 +820,9 @@ export function parseCadStatus(value: unknown): CadStatus {
   if (status.activeSpace !== undefined && !isActiveSpace(status.activeSpace)) {
     throw Error('CAD_STATUS_INVALID');
   }
+  // Additive layout-viewport blocks: absent on older hosts, strictly checked
+  // when present (a malformed `off` or `maxActiveViewports` is never coerced).
+  parseViewportStatusBlocks(status);
   if (status.references !== undefined
     && (!Array.isArray(status.references) || !status.references.every(isReferenceStatus))) {
     throw Error('CAD_STATUS_INVALID');

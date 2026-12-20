@@ -8440,5 +8440,7 @@
   "layers.states.export_unconfirmed": "无法确认将 {name} 导出到 {path}：宿主未报告实际写入字节数，或图层状态未保留在列表中。",
   "layers.states.import_unconfirmed": "无法确认导入 {path}：宿主未将被导入的状态报告为最新的图层状态（{name}）。",
   "plot_dialog.style.read_only_note": "打印样式表名称来自图纸保存的值，只读显示。本构建出图时不应用任何 CTB/STB 笔指定或颜色表；矢量写出器使用对象与图层属性。",
-  "plot_dialog.device.not_applied": "未应用"
+  "plot_dialog.device.not_applied": "未应用",
+  "properties.row.viewport_off": "视口关闭",
+  "system_variables.desc.maxactvp": "设置同一时间显示的活动布局视口上限（初始值 64，接受 1..=256）。保存在图纸头；显示构建应用该上限，出图不受影响。"
 }

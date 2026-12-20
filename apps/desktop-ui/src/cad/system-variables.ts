@@ -41,7 +41,7 @@ export interface SystemVariableMetadata {
 }
 
 /**
- * Reference metadata for the closed 40-variable modelled set, in the host's
+ * Reference metadata for the closed 41-variable modelled set, in the host's
  * `MODELLED_SYSTEM_VARIABLES` report order (`crates/cad-app/src/app_extended_sysvar.rs`).
  * Uncertain manual values are never invented: the two null-capable fields stay
  * null and the UI shows an em dash.
@@ -74,6 +74,13 @@ export const SYSTEM_VARIABLE_METADATA: readonly SystemVariableMetadata[] = [
     savedIn: 'drawing',
     referenceSavedIn: 'drawing',
     descriptionKey: 'system_variables.desc.ltscale',
+  },
+  {
+    name: 'MAXACTVP',
+    initial: '64',
+    savedIn: 'drawing',
+    referenceSavedIn: 'drawing',
+    descriptionKey: 'system_variables.desc.maxactvp',
   },
   {
     name: 'GRID',

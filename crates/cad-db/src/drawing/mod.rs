@@ -46,6 +46,7 @@ mod linetype_edit;
 mod linetype_scale;
 mod lock;
 mod material;
+mod max_act_viewports;
 mod multiline_style;
 mod named_delete;
 mod page_setups;
@@ -92,6 +93,9 @@ pub use layer_states::{
 pub(crate) use layout_edit::{validate_viewport_frames, validate_viewport_frames_after_batch};
 pub use layout_edit::{LayoutPatch, LayoutRow, ILLEGAL_LAYOUT_NAME_CHARS, MAX_LAYOUT_NAME_CHARS};
 pub use linetype_edit::LinetypePatch;
+pub use max_act_viewports::{
+    DEFAULT_MAX_ACT_VIEWPORTS, MAX_MAX_ACT_VIEWPORTS, MIN_MAX_ACT_VIEWPORTS,
+};
 pub use material::MaterialPatch;
 pub use multiline_style::{
     DocumentMultilineStyles, MultilineStyleEntry, DEFAULT_MULTILINE_SPACING,
@@ -231,6 +235,10 @@ pub struct DrawingDatabase {
     /// Drawing-global linetype scale (`$LTSCALE`). `1.0` is the DWG default and
     /// the value used when a database was not built by the importer.
     pub(crate) linetype_scale: f64,
+    /// Drawing-global maximum active layout viewports (`$MAXACTVP`), stored in
+    /// the drawing header. `64` is the documented initial value and the value a
+    /// database not built by the importer gets.
+    pub(crate) max_act_viewports: u16,
     /// Drawing-global POINT display mode (`$PDMODE`), exactly as the source
     /// declared it. `0` (a dot) is the DWG default and the value a database that
     /// was not built by the importer gets.

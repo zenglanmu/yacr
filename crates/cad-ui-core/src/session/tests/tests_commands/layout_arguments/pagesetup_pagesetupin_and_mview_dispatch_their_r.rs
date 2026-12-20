@@ -77,10 +77,28 @@ pub(crate) fn pagesetup_pagesetupin_and_mview_dispatch_their_real_writes() {
             "typed VPCLIP POLY stored the triangle"
         );
     }
-    let on_off = session
+    session
+        .command("MVIEW OFF")
+        .expect("MVIEW OFF writes the display off flag");
+    {
+        let controller = session.core.controller.borrow();
+        let drawing = controller.drawing().expect("the document");
+        let layout = drawing
+            .layout(cad_domain::LayoutId(2))
+            .expect("the paper layout");
+        assert!(layout.viewports[0].off, "MVIEW OFF stored off");
+    }
+    session
         .command("MVIEW ON")
-        .expect_err("MVIEW ON has no backing field");
-    assert!(on_off.contains("mview.on_off_not_implemented"), "{on_off}");
+        .expect("MVIEW ON clears the display off flag");
+    {
+        let controller = session.core.controller.borrow();
+        let drawing = controller.drawing().expect("the document");
+        let layout = drawing
+            .layout(cad_domain::LayoutId(2))
+            .expect("the paper layout");
+        assert!(!layout.viewports[0].off, "MVIEW ON cleared off");
+    }
     let delete = session
         .command("VPCLIP DELETE")
         .expect_err("VPCLIP DELETE is a named refusal");
@@ -231,4 +249,43 @@ pub(crate) fn pagesetup_writes_a_quoted_layout_and_paper_name_verbatim() {
         drawing.plot_settings(cad_domain::LayoutId(2)).cloned()
     };
     assert_eq!(before, after, "the refusal changed nothing");
+}
+
+#[test]
+pub(crate) fn setvar_and_sysvdlg_maxactvp_write_the_drawing_header() {
+    let session = session_with_layouts(&[(2, "SheetOne", None)]);
+    let report = session
+        .command("SETVAR MAXACTVP")
+        .expect("SETVAR MAXACTVP reports the header value");
+    let _ = report;
+    session
+        .command("SETVAR MAXACTVP 2")
+        .expect("SETVAR MAXACTVP writes the header");
+    {
+        let controller = session.core.controller.borrow();
+        let drawing = controller.drawing().expect("the document");
+        assert_eq!(drawing.max_act_viewports(), 2);
+    }
+    session
+        .command("SYSVDLG MAXACTVP 3")
+        .expect("SYSVDLG MAXACTVP writes the same header");
+    {
+        let controller = session.core.controller.borrow();
+        let drawing = controller.drawing().expect("the document");
+        assert_eq!(drawing.max_act_viewports(), 3);
+    }
+    let revision = {
+        let controller = session.core.controller.borrow();
+        controller.drawing().expect("the document").revision()
+    };
+    for invalid in ["SETVAR MAXACTVP 0", "SETVAR MAXACTVP 257", "SETVAR MAXACTVP x"] {
+        let error = session.command(invalid).expect_err("out-of-range MAXACTVP");
+        assert!(error.contains("1..=256"), "{invalid}: {error}");
+    }
+    {
+        let controller = session.core.controller.borrow();
+        let drawing = controller.drawing().expect("the document");
+        assert_eq!(drawing.max_act_viewports(), 3);
+        assert_eq!(drawing.revision(), revision, "refusals change nothing");
+    }
 }

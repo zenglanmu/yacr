@@ -26,7 +26,7 @@ pub(crate) use top_viewport::{
     paper_corner, polygon, polygonal_clip_boundary_imports_as_that_polygon_and_is_drawn, rectangle,
     refusal_code, rotated_clip_boundary_imports_as_a_polygon_not_a_rectangle,
     rotated_viewport_is_partial_with_a_twist_reason,
-    sheet_viewport_and_off_viewport_are_not_content_viewports, top_viewport,
+    sheet_viewport_is_not_a_content_viewport_and_off_state_is_imported, top_viewport,
     view_center_is_used_when_view_target_is_zero,
     view_target_is_the_fallback_anchor_when_view_center_is_zero, viewport_with_dangling_clip,
 };

@@ -42,6 +42,7 @@ fn rect_viewport(scale: f64) -> PaperViewport {
         source_handle: None,
         locked: false,
         hide_plot: false,
+        off: false,
     }
 }
 

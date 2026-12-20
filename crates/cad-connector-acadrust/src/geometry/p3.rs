@@ -19,9 +19,10 @@ pub(crate) fn world_z() -> Point3 {
 }
 /// Convert a paper-space VIEWPORT entity into a database [`PaperViewport`].
 ///
-/// Returns `None` for the sheet viewport (`id == 1`), which frames the paper
-/// sheet itself rather than a model-space window, and for a viewport switched
-/// off: neither has drawable content.
+/// Returns `None` only for the sheet viewport (`id == 1`), which frames the
+/// paper sheet itself rather than a model-space window. An off viewport is a
+/// real viewport row: it is imported with [`PaperViewport::off`] set so the
+/// display/plot rule hides its model content while its frame stays visible.
 ///
 /// The clip is the boundary the file carries. Without a clip-boundary handle it
 /// is the viewport's own paper rectangle (`center ± (width/2, height/2)`); with
@@ -56,7 +57,7 @@ pub(crate) fn paper_viewport(
     v: &acadrust::entities::Viewport,
     acad: &acadrust::CadDocument,
 ) -> Option<PaperViewport> {
-    if v.id == 1 || !v.status.is_on {
+    if v.id == 1 {
         return None;
     }
     let mut reasons: Vec<String> = Vec::new();
@@ -158,7 +159,50 @@ pub(crate) fn paper_viewport(
         // scale lock are applied by their consumers, not guessed here.
         locked: v.status.locked,
         hide_plot: v.status.hide_plot,
+        // Display on/off comes from the explicit group-90 off bit (0x20000)
+        // and the DXF group-68 status field (0 = off, -1 = on but not active,
+        // positive = on/active stacking order). A viewport without a recorded
+        // group-68 value falls back to the legacy on bit.
+        off: viewport_is_off(v),
     })
+}
+/// Whether an imported viewport is switched off (`MVIEW OFF`).
+///
+/// The source carries the state in two places, and both are honoured:
+///
+/// * group 90 bit `0x20000` (`acadrust::ViewportStatusFlags::is_off`) is the
+///   explicit "turns the viewport off" flag and wins over the legacy on bit;
+/// * DXF group 68 (`acadrust::Viewport::dxf_status`) is `0` for off, `-1` for
+///   on but not active (off-screen or over `$MAXACTVP`), and a positive value
+///   for on/active with the viewport's stacking order.
+///
+/// A file without a recorded group-68 value (in-memory viewport, format without
+/// the field) uses the legacy group-90 `0x8000` on bit (`is_on`). `-1` is
+/// **not** off: the viewport is on and only inactive, so its stored state keeps
+/// `off = false`.
+pub(crate) fn viewport_is_off(v: &acadrust::entities::Viewport) -> bool {
+    if v.status.is_off {
+        return true;
+    }
+    match v.dxf_status {
+        Some(0) => true,
+        Some(_) => false,
+        None => !v.status.is_on,
+    }
+}
+/// Whether a viewport carries a shade-plot or render-mode value this build
+/// cannot store (minor 67 stores no per-viewport shade plot).
+///
+/// The importer reports this by name instead of silently dropping it. The
+/// default viewport fields (`shade_plot_mode == 0`, `render_mode ==
+/// Wireframe2D`, null handles) are the pre-existing 2D wireframe state and
+/// need no report. `hidden`/`rendered`/visual-style selections are not faked as
+/// wireframe output.
+pub(crate) fn viewport_shade_plot_unsupported(v: &acadrust::entities::Viewport) -> bool {
+    v.shade_plot_mode != 0
+        || v.render_mode != acadrust::entities::ViewportRenderMode::Wireframe2D
+        || !v.shade_plot_handle.is_null()
+        || !v.visual_style_handle.is_null()
 }
 /// True when an extrusion/direction is parallel to the world Z axis.
 ///

@@ -239,7 +239,14 @@ pub const FORMAT_WRITE: u32 = 2;
 /// when absent, so a document whose page setups name no device or plot style
 /// table keeps its lower tier and byte-identical row; a pre-66 reader refuses
 /// the unknown row fields instead of silently dropping the stored names.
-pub const FORMAT_MINOR: u32 = 66;
+///
+/// `67` adds the layout-viewport display on/off flag (`off` on a viewport row,
+/// written only when the viewport is off) and the drawing-header `$MAXACTVP`
+/// value (`maxactvp`, written only when it differs from the initial `64`). Both
+/// omit their keys at the default, so an ordinary document keeps its lower tier
+/// and byte-identical rows/header; a pre-67 reader refuses the unknown field or
+/// header key instead of silently dropping the display state.
+pub const FORMAT_MINOR: u32 = 67;
 
 /// Stable failure markers.
 ///

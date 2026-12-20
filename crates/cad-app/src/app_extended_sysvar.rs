@@ -21,6 +21,7 @@
 //! |---|---|---|
 //! | `PDMODE`, `PDSIZE` | drawing header (`cad-db`) | `PDMODE`/`PDSIZE` commands |
 //! | `LTSCALE` | drawing header (`cad-db`) | `LTSCALE` command |
+//! | `MAXACTVP` | drawing header (`cad-db`) | `SETVAR MAXACTVP <n>` / `SYSVDLG` (one header revision) |
 //! | `INSBASE` | drawing header (`cad-db`) | `BASE` command |
 //! | `LIMMIN`, `LIMMAX` | drawing header (`cad-db`) | `LIMITS` command |
 //! | `CVPORT` | session (`SessionState`) | `CVPORT` command — **nothing is written to the drawing** |
@@ -69,11 +70,15 @@ use crate::app_utility::document_drawing;
 /// report order. `SETVAR`, `SYSVDLG` and the `SYSVARMONITOR` watch set read
 /// exactly this list, so a report can never advertise a variable the router does
 /// not model.
-pub const MODELLED_SYSTEM_VARIABLES: [&str; 40] = [
+pub const MODELLED_SYSTEM_VARIABLES: [&str; 41] = [
     "PDMODE",
     "PDSIZE",
     "SNAPUNIT",
     "LTSCALE",
+    // The drawing-global maximum number of active layout viewports (Saved in
+    // Drawing, initial 64, range 1..=256). The display builder applies it; the
+    // plot builder explicitly does not.
+    "MAXACTVP",
     "GRID",
     "SNAP",
     "ORTHO",
@@ -175,6 +180,7 @@ pub fn modelled_system_variable(
         "PDSIZE" => ModelledValue::Value(drawing.point_display_size().to_string(), "real"),
         "SNAPUNIT" => ModelledValue::Value(session.snap_spacing().to_string(), "real"),
         "LTSCALE" => ModelledValue::Value(drawing.linetype_scale().to_string(), "real"),
+        "MAXACTVP" => ModelledValue::Value(drawing.max_act_viewports().to_string(), "integer"),
         "GRID" => ModelledValue::Value(session.grid_enabled().to_string(), "boolean"),
         "SNAP" => ModelledValue::Value(session.snap_grid_enabled().to_string(), "boolean"),
         "ORTHO" => ModelledValue::Value(session.ortho_enabled().to_string(), "boolean"),
@@ -359,6 +365,56 @@ impl Application {
                 object: None,
                 code: "setvar.value".into(),
                 message: format!("SETVAR {name} = {value} ({kind})"),
+            }],
+            measurement: None,
+            point_report: None,
+        })
+    }
+
+    /// `SETVAR MAXACTVP <n>`: write the drawing-header `$MAXACTVP` value.
+    ///
+    /// One header-only revision (`ChangeSet` with an empty object change list)
+    /// when the value changes; the already stored value is an authoritative
+    /// no-op. The write records no undo step (`cad-history` has no
+    /// header-variable patch kind), and Viewer mode may report the value but
+    /// not set it.
+    pub(crate) fn set_max_active_viewports_command(
+        &mut self,
+        session: &SessionState,
+        command: &Command,
+        value: u16,
+    ) -> CadResult<CommandOutcome> {
+        if session.app_mode() == AppMode::Viewer {
+            return Err(CadError::PermissionDenied);
+        }
+        let document_id = command.document;
+        let drawing = document_drawing(self, command)?;
+        let mut candidate = drawing.as_ref().clone();
+        let changeset = candidate.set_max_act_viewports(
+            value,
+            crate::app_drawing::next_transaction_id(),
+            "set MAXACTVP",
+        )?;
+        let changed = changeset.before != changeset.after;
+        self.workspace
+            .documents
+            .get_mut(&document_id)
+            .ok_or_else(|| CadError::Invariant("document disappeared while publishing".into()))?
+            .drawing = Arc::new(candidate);
+        Ok(CommandOutcome {
+            objects: Vec::new(),
+            changes: Some(Arc::new(changeset)),
+            diagnostics: vec![Diagnostic {
+                object: None,
+                code: "drawing.maxactvp".into(),
+                message: format!(
+                    "MAXACTVP: drawing header value is now {value}{}",
+                    if changed {
+                        ""
+                    } else {
+                        " (already stored, no change)"
+                    }
+                ),
             }],
             measurement: None,
             point_report: None,

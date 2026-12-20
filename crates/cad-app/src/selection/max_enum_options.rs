@@ -67,6 +67,7 @@ impl PropertyGroup {
             | "viewport_layout"
             | "viewport_locked"
             | "viewport_hide_plot"
+            | "viewport_off"
             | "viewport_source_handle" => PropertyGroup::Entity,
             "text" | "height" | "font" | "shape" | "size" | "style" | "rotation" | "attachment"
             | "wrap_width" | "width_factor" | "line_spacing" => PropertyGroup::Text,
@@ -110,7 +111,12 @@ impl PropertyKind {
     /// pickers over their accepted value sets.
     pub fn for_key(key: &str) -> Self {
         match key {
-            "closed" | "inverted" | "visible" | "viewport_locked" | "viewport_hide_plot" => {
+            "closed"
+            | "inverted"
+            | "visible"
+            | "viewport_locked"
+            | "viewport_hide_plot"
+            | "viewport_off" => {
                 PropertyKind::Bool
             }
             "draw_order" | "length" | "vertices" | "bulges" | "radius" | "start_angle"

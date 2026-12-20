@@ -50,6 +50,7 @@ pub(crate) fn viewport(layer_overrides: BTreeMap<LayerId, bool>) -> PaperViewpor
         source_handle: None,
         locked: false,
         hide_plot: false,
+        off: false,
     }
 }
 

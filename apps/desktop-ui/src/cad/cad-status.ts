@@ -15,7 +15,14 @@ export type {
   CadOpenSummary,
   ImportProgressView,
 } from './open-progress.ts';
-export type { CadActiveSpace, CadBomRow, CadDrawingBom, CadLayoutTab, CadTitleField } from './drawing-status.ts';
+export type {
+  CadActiveSpace,
+  CadBomRow,
+  CadDrawingBom,
+  CadLayoutTab,
+  CadStatusViewport,
+  CadTitleField,
+} from './drawing-status.ts';
 export * from './cad-status-types.ts';
 export * from './cad-status-drawing.ts';
 export * from './cad-status-shape.ts';

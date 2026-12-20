@@ -63,6 +63,7 @@ fn db_with_layout() -> DrawingDatabase {
             source_handle: None,
             locked: false,
             hide_plot: false,
+            off: false,
         }],
     })
     .unwrap();

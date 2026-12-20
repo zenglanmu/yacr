@@ -151,6 +151,11 @@ use super::*;
             if viewport.hide_plot {
                 map.insert("hide_plot".into(), Value::Bool(true));
             }
+            // Minor 67: `off = true` is the only non-default state; an on
+            // viewport writes no key, so a pre-67 layout row keeps its bytes.
+            if viewport.off {
+                map.insert("off".into(), Value::Bool(true));
+            }
         }
         value
     }

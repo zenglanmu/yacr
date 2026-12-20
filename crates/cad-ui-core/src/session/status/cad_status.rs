@@ -499,6 +499,12 @@ pub struct CadStatus {
     pub layouts: Vec<CadLayoutTab>,
     /// The session's real active drawing space (model or one paper layout).
     pub active_space: CadActiveSpace,
+    /// Current paper-layout viewport state; absent without a live paper viewport.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub viewport: Option<CadStatusViewport>,
+    /// Drawing-header `$MAXACTVP` (default 64, range 1..=256); absent without a document.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_active_viewports: Option<u32>,
     /// The editable BOM rows of the active drawing sheet, or `null` when the
     /// document has no inserted BOM.
     pub drawing_bom: Option<CadDrawingBom>,

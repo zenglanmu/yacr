@@ -435,6 +435,7 @@ impl Application {
             source_handle: None,
             locked: false,
             hide_plot: false,
+            off: false,
         });
         let row = LayoutRow {
             layout: Layout {
@@ -704,6 +705,7 @@ impl Application {
             source_handle: None,
             locked: false,
             hide_plot: false,
+            off: false,
         });
         viewports.push(PaperViewport {
             clip: clip(RIGHT_CLIP.0, RIGHT_CLIP.1),
@@ -714,6 +716,7 @@ impl Application {
             source_handle: None,
             locked: false,
             hide_plot: false,
+            off: false,
         });
         let row = LayoutRow {
             layout: Layout {

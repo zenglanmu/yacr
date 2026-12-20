@@ -158,6 +158,7 @@ fn multi_space_app(overrides: [Vec<(LayerId, bool)>; 2]) -> (Application, Sessio
                     source_handle: None,
                     locked: false,
                     hide_plot: false,
+                    off: false,
                 })
                 .collect(),
         })

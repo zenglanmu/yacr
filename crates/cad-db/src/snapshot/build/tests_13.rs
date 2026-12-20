@@ -138,6 +138,7 @@ mod tests {
             source_handle: None,
             locked: false,
             hide_plot: false,
+            off: false,
         };
         b.insert_layout(Layout {
             id: LayoutId(1),
