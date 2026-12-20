@@ -4,15 +4,17 @@
 // `cad_status.references`.
 //
 // The host owns the reference graph and reports it in `cad_status.references`
-// (additive, absent on an older host). Detach is a real host command
-// (`-XREF DETACH "<name>"`, one transaction/one undo step, with instance/block/
-// xref-only-layer cascade on the host); the panels submit it through the one
-// command funnel and re-read the host rows. This module itself never resolves a
-// path, never retries a load, never mutates a row and never invents a detached
-// result: attach, reload, unload, bind and change path still have no write API
-// and stay disabled with their reasons. A row's `status` is a closed machine
-// value; the panel words it from the catalog and keeps the host's stable reason
-// code visible instead of inventing prose.
+// (additive, absent on an older host). Detach (`-XREF DETACH "<name>"`, one
+// transaction/one undo step, with instance/block/xref-only-layer cascade on the
+// host) and Unload (`-XREF UNLOAD "<name>"`, one transaction/one undo step,
+// keeping the row/blocks/layers/members and only marking the reference
+// `unloaded` so its instances stop displaying) are real host commands; the
+// panels submit them through the one command funnel and re-read the host rows.
+// This module itself never resolves a path, never retries a load, never mutates
+// a row and never invents a detached/unloaded result: attach, reload, bind and
+// change path still have no write API and stay disabled with their reasons. A
+// row's `status` is a closed machine value; the panel words it from the catalog
+// and keeps the host's stable reason code visible instead of inventing prose.
 import { referencesOf } from '../cad/cad-status.ts';
 import type { CadReferenceKind, CadReferenceStatus, CadStatus } from '../cad/cad-status.ts';
 
@@ -41,8 +43,8 @@ export function isResourcesCommand(text: string): boolean {
  * Whether typed text is `XREF` or `EXTERNALREFERENCES` (case-insensitive).
  *
  * Both open the existing References panel; `-XREF` stays the router's
- * command-line report (and its DETACH form stays a host command), so it is
- * deliberately not matched here.
+ * command-line report (and its DETACH/UNLOAD forms stay host commands), so it
+ * is deliberately not matched here.
  */
 export function isXrefPanelCommand(text: string): boolean {
   const word = normalizedCommand(text);
@@ -144,8 +146,9 @@ export interface ReferenceAction {
   readonly id: 'attach' | 'detach' | 'reload' | 'unload' | 'bind' | 'change_path';
   readonly labelKey: string;
   /**
-   * The disabled reason; `null` for Detach, which is a real per-row action
-   * that sends `-XREF DETACH "<name>"` through the host command funnel.
+   * The disabled reason; `null` for the live per-row actions: Detach sends
+   * `-XREF DETACH "<name>"` and Unload sends `-XREF UNLOAD "<name>"` through the
+   * host command funnel.
    */
   readonly refusalKey: string | null;
 }
@@ -153,15 +156,15 @@ export interface ReferenceAction {
 /**
  * Every action the References panel knows about.
  *
- * Detach is live on eligible rows (see `xref-detach.ts`); the other five have
- * no host write API in this build and stay disabled with their reason instead
- * of faking an edit.
+ * Detach and Unload are live on eligible rows (see `xref-detach.ts` and
+ * `xref-unload.ts`); the other four have no host write API in this build and
+ * stay disabled with their reason instead of faking an edit.
  */
 export const REFERENCE_ACTIONS: readonly ReferenceAction[] = Object.freeze([
   { id: 'attach', labelKey: 'references.action.attach', refusalKey: 'references.refusal.attach' },
   { id: 'detach', labelKey: 'references.action.detach', refusalKey: null },
   { id: 'reload', labelKey: 'references.action.reload', refusalKey: 'references.refusal.reload' },
-  { id: 'unload', labelKey: 'references.action.unload', refusalKey: 'references.refusal.unload' },
+  { id: 'unload', labelKey: 'references.action.unload', refusalKey: null },
   { id: 'bind', labelKey: 'references.action.bind', refusalKey: 'references.refusal.bind' },
   {
     id: 'change_path',
@@ -170,7 +173,7 @@ export const REFERENCE_ACTIONS: readonly ReferenceAction[] = Object.freeze([
   },
 ]);
 
-/** The footer actions that stay disabled: everything except the live Detach. */
+/** The footer actions that stay disabled: everything except live Detach/Unload. */
 export interface DisabledReferenceAction extends ReferenceAction {
   readonly refusalKey: string;
 }
@@ -181,7 +184,7 @@ export const REFERENCE_DISABLED_ACTIONS: readonly DisabledReferenceAction[] = Ob
 
 /** One classic-panel action that remains disabled in this build. */
 export interface ClassicXrefDisabledAction {
-  readonly id: 'attach' | 'reload' | 'unload' | 'bind' | 'change_path';
+  readonly id: 'attach' | 'reload' | 'bind' | 'change_path';
   readonly labelKey: string;
   readonly refusalKey: string;
   readonly code: string;
@@ -190,8 +193,9 @@ export interface ClassicXrefDisabledAction {
 /**
  * The classic panel's remaining disabled actions and their stable codes.
  *
- * Detach is intentionally absent: it is the real per-row action both panels
- * share (`-XREF DETACH "<name>"`), while these five still lack a host write.
+ * Detach and Unload are intentionally absent: both are the real per-row actions
+ * the two panels share (`-XREF DETACH "<name>"` / `-XREF UNLOAD "<name>"`),
+ * while these four still lack a host write.
  */
 export const CLASSIC_XREF_DISABLED_ACTIONS: readonly ClassicXrefDisabledAction[] = Object.freeze([
   {
@@ -205,12 +209,6 @@ export const CLASSIC_XREF_DISABLED_ACTIONS: readonly ClassicXrefDisabledAction[]
     labelKey: 'classicxref.action.reload',
     refusalKey: 'classicxref.refusal.reload',
     code: 'classicxref.reload_unsupported',
-  },
-  {
-    id: 'unload',
-    labelKey: 'classicxref.action.unload',
-    refusalKey: 'classicxref.refusal.unload',
-    code: 'classicxref.unload_unsupported',
   },
   {
     id: 'bind',

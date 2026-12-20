@@ -4,6 +4,7 @@ use super::test_support::*;
 
 mod plain_session;
 mod session_settings_omit_the_font_directory_fields;
+mod tool_palettes_view;
 pub(crate) use plain_session::{
     plain_session, session_apply_setting_reports_new_values_and_changes_the_live_state,
     session_display_settings_reach_the_live_render_inputs,
@@ -21,4 +22,8 @@ pub(crate) use session_settings_omit_the_font_directory_fields::{
     session_orbit_pole_mode_round_trips_and_reads_the_startup_preference,
     session_settings_omit_the_font_directory_fields_when_unknown,
     session_unknown_keys_are_outside_the_closed_table,
+};
+pub(crate) use tool_palettes_view::{
+    session_tool_palettes_view_refuses_bad_payloads_and_reads_startup_preference,
+    session_tool_palettes_view_reports_the_default_and_round_trips,
 };

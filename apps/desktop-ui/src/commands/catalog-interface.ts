@@ -91,4 +91,11 @@ export const INTERFACE_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.
   // The dynamic-input mode system variable (`DYNMODE <0..3>`). Unlike
   // `DYNPROMPT` it has no bare toggle: AutoCAD's variable needs a value.
   { id: 'DYNMODE', labelKey: 'draw.kind.dynmode', icon: 'snap', group: 'view' },
+  // DesignCenter's read-only folder browser: `ADCENTER` opens the float,
+  // `ADCCLOSE` closes it (idempotent), `ADCNAVIGATE <path>` opens and loads a
+  // local folder. The catalog hint names the real scope and the pending parts
+  // (no content index/Insert/Redefine/Open Drawings/thumbnails/Search/Favorites).
+  { id: 'ADCENTER', labelKey: 'draw.kind.adcenter', icon: 'palette', group: 'view' },
+  { id: 'ADCCLOSE', labelKey: 'draw.kind.adcclose', icon: 'close', group: 'view' },
+  { id: 'ADCNAVIGATE', labelKey: 'draw.kind.adcnavigate', icon: 'palette', group: 'view' },
 ]);

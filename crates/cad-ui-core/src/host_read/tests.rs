@@ -542,3 +542,75 @@ fn the_plot_style_table_kind_round_trips_and_has_its_own_no_seam_word() {
     assert_ne!(error, BIM_UNSUPPORTED);
     assert_ne!(error, "unsupported-runtime: purgeCandidates");
 }
+
+#[test]
+fn the_design_center_folder_kind_round_trips_and_has_its_own_no_seam_word() {
+    use crate::design_center::{
+        DesignCenterEntryRow, DesignCenterFolderResponse, DESIGN_CENTER_FOLDER_KIND,
+        DESIGN_CENTER_FOLDER_UNSUPPORTED,
+    };
+    let request = HostReadRequest::DesignCenterFolder {
+        path: "/work/drawings".into(),
+    };
+    assert_eq!(request.kind(), DESIGN_CENTER_FOLDER_KIND);
+    assert_eq!(DESIGN_CENTER_FOLDER_KIND, "designCenterFolder");
+    let value = serde_json::to_value(&request).expect("serialize");
+    assert_eq!(
+        value,
+        serde_json::json!({ "kind": DESIGN_CENTER_FOLDER_KIND, "path": "/work/drawings" })
+    );
+    let decoded: HostReadRequest = serde_json::from_value(value).expect("decode");
+    assert_eq!(decoded, request);
+    let missing = serde_json::from_str::<HostReadRequest>(r#"{"kind":"designCenterFolder"}"#)
+        .expect_err("a missing path is refused");
+    assert!(missing.to_string().contains("path"), "{missing}");
+
+    let response = DesignCenterFolderResponse {
+        read_only: true,
+        path: "/work/drawings".into(),
+        parent: Some("/work".into()),
+        entries: vec![
+            DesignCenterEntryRow {
+                name: "blocks".into(),
+                is_directory: true,
+                size: None,
+            },
+            DesignCenterEntryRow {
+                name: "plan.dwg".into(),
+                is_directory: false,
+                size: Some(2048),
+            },
+        ],
+        truncated: true,
+    };
+    let answer = HostReadAnswer::DesignCenterFolder(response);
+    let value = serde_json::to_value(&answer).expect("serialize");
+    assert_eq!(value["kind"], DESIGN_CENTER_FOLDER_KIND);
+    assert_eq!(value["readOnly"], true);
+    assert_eq!(value["path"], "/work/drawings");
+    assert_eq!(value["parent"], "/work");
+    assert_eq!(value["truncated"], true);
+    assert_eq!(value["entries"][0]["name"], "blocks");
+    assert_eq!(value["entries"][0]["isDirectory"], true);
+    assert_eq!(value["entries"][0]["size"], serde_json::Value::Null);
+    assert_eq!(value["entries"][1]["isDirectory"], false);
+    assert_eq!(value["entries"][1]["size"], 2048);
+    let decoded: HostReadAnswer = serde_json::from_value(value).expect("decode");
+    assert_eq!(decoded, answer);
+
+    let error = HostReadSeam::default()
+        .read(&request)
+        .expect_err("no seam installed");
+    assert_eq!(error, DESIGN_CENTER_FOLDER_UNSUPPORTED);
+    assert_eq!(error, "unsupported-runtime: designCenterFolder");
+    assert_ne!(error, BIM_UNSUPPORTED);
+    assert_ne!(error, "unsupported-runtime: plotStyleTable");
+
+    // The unknown-kind refusal names the new kind in its accepted list.
+    let unknown = serde_json::from_str::<HostReadRequest>(r#"{"kind":"designCenterIndex"}"#)
+        .expect_err("an unknown kind is refused by name");
+    assert!(unknown
+        .to_string()
+        .starts_with(crate::host_read::HOST_READ_UNKNOWN_KIND));
+    assert!(unknown.to_string().contains("designCenterFolder"));
+}

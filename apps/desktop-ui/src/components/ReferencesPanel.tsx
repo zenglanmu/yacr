@@ -7,12 +7,14 @@
 //
 // Every row is the host's: name, attachment kind (the real `overlay` field),
 // status, stored path, resolved path (only when it really resolved), optional
-// host-reported size, stable reason code and depth. Detach is live on eligible
-// rows: it asks for confirmation, submits `-XREF DETACH "<name>"` through the
-// one command funnel, and reports the host's answer (success only when the
-// host's refreshed rows drop the name; refusals in the host's own words).
-// Attach/reload/unload/bind/change path still have no write API and stay
-// disabled with their reasons; no action is faked.
+// host-reported size, stable reason code and depth. Detach and Unload are live
+// on eligible rows: each asks for confirmation, submits `-XREF DETACH "<name>"`
+// or `-XREF UNLOAD "<name>"` through the one command funnel, and reports the
+// host's answer (Detach succeeds when the host's refreshed rows drop the name;
+// Unload succeeds when the host's refreshed row is still present with status
+// `unloaded`; refusals are shown in the host's own words). Attach/reload/bind/
+// change path still have no write API and stay disabled with their reasons; no
+// action is faked.
 import React from 'react';
 import { Icon } from '../icons.tsx';
 import { IconButton } from './primitives.tsx';
@@ -22,6 +24,9 @@ import type { ReferenceRow } from '../references/references.ts';
 import { XrefDetachDialog } from '../references/XrefDetachDialog.tsx';
 import { useXrefDetach } from '../references/use-xref-detach.ts';
 import { xrefDetachRefusalKey } from '../references/xref-detach.ts';
+import { XrefUnloadDialog } from '../references/XrefUnloadDialog.tsx';
+import { useXrefUnload } from '../references/use-xref-unload.ts';
+import { xrefUnloadRefusalKey } from '../references/xref-unload.ts';
 
 /** The panel's `variant`: the desktop window, or the modal compact sheet. */
 export type ReferencesPanelVariant = 'window' | 'floating';
@@ -34,15 +39,22 @@ function ReferenceCard({
   row,
   detachRefusalKey,
   onDetach,
+  unloadRefusalKey,
+  onUnload,
 }: {
   readonly row: ReferenceRow;
   readonly detachRefusalKey: string | null;
   readonly onDetach: () => void;
+  readonly unloadRefusalKey: string | null;
+  readonly onUnload: () => void;
 }) {
   const { t } = useI18n();
   const detachTitle = detachRefusalKey === null
     ? t('references.action.detach_name', { name: row.name })
     : t(detachRefusalKey, { name: row.name });
+  const unloadTitle = unloadRefusalKey === null
+    ? t('references.action.unload_name', { name: row.name })
+    : t(unloadRefusalKey, { name: row.name });
   return (
     <li className={`references__row is-${row.tone}`} data-status={row.status} data-kind={row.kind}>
       <div className="references__head">
@@ -62,6 +74,16 @@ function ReferenceCard({
           onClick={onDetach}
         >
           {t('references.action.detach')}
+        </button>
+        <button
+          type="button"
+          className="references__row-action"
+          disabled={unloadRefusalKey !== null}
+          title={unloadTitle}
+          aria-label={t('references.action.unload_name', { name: row.name })}
+          onClick={onUnload}
+        >
+          {t('references.action.unload')}
         </button>
       </div>
       <div className="references__field">
@@ -105,6 +127,8 @@ export function ReferencesPanel({ variant = 'window' }: ReferencesPanelProps) {
   const shell = useShell();
   const rows = referenceRows(shell.status);
   const detach = useXrefDetach();
+  const unload = useXrefUnload();
+  const actionBusy = detach.busy || unload.busy;
   const close = () => shell.setReferencesOpen(false);
   const floating = variant === 'floating';
   return (
@@ -127,9 +151,14 @@ export function ReferencesPanel({ variant = 'window' }: ReferencesPanelProps) {
                 row={row}
                 detachRefusalKey={xrefDetachRefusalKey(row, {
                   documentOpen: shell.documentOpen,
-                  busy: detach.busy,
+                  busy: actionBusy,
                 })}
                 onDetach={() => detach.requestDetach(row)}
+                unloadRefusalKey={xrefUnloadRefusalKey(row, {
+                  documentOpen: shell.documentOpen,
+                  busy: actionBusy,
+                })}
+                onUnload={() => unload.requestUnload(row)}
               />
             ))}
           </ul>
@@ -159,6 +188,17 @@ export function ReferencesPanel({ variant = 'window' }: ReferencesPanelProps) {
           pending={shell.pending}
           onConfirm={detach.confirmDetach}
           onClose={detach.closeDetach}
+        />
+      ) : null}
+      {unload.target !== null && unload.phase !== 'idle' ? (
+        <XrefUnloadDialog
+          name={unload.target.name}
+          phase={unload.phase}
+          failure={unload.failure}
+          command={unload.command}
+          pending={shell.pending}
+          onConfirm={unload.confirmUnload}
+          onClose={unload.closeUnload}
         />
       ) : null}
     </section>

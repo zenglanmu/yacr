@@ -193,10 +193,15 @@ pub enum CadSettingKey {
     /// type's property keys plus the shared General key list. Consumed by the
     /// `QPMODE=2` filter and the Quick Properties palette; never a CUIx file.
     QuickPropertiesCustomization,
+    /// Tool Palettes View Options (root `toolPalettesView` leaf): the JSON-text
+    /// object `{style, size, applyTo}` with three closed token sets. Strictly
+    /// parsed and persisted; not drawing data and not a palette/group/tool
+    /// model.
+    ToolPalettesView,
 }
 impl CadSettingKey {
     /// Every writable key, in a stable order.
-    pub const ALL: [Self; 57] = [
+    pub const ALL: [Self; 58] = [
         Self::Grid,
         Self::Axes,
         Self::SelectionHighlight,
@@ -254,6 +259,7 @@ impl CadSettingKey {
         Self::QpMinRows,
         Self::ZoomWheel,
         Self::QuickPropertiesCustomization,
+        Self::ToolPalettesView,
     ];
 
     /// The stable camelCase wire key (also the `cad_set_setting` key).
@@ -330,6 +336,7 @@ impl CadSettingKey {
             Self::QpMinRows => "qpMinRows",
             Self::ZoomWheel => "zoomWheel",
             Self::QuickPropertiesCustomization => "quickPropertiesCustomization",
+            Self::ToolPalettesView => "toolPalettesView",
         }
     }
 
@@ -378,6 +385,18 @@ impl CadSettingKey {
             // bit 2 = 2D class). Out of range is refused, never clamped.
             Self::NavvcubeDisplay => match value {
                 CadSettingValue::Number(display) if *display <= 3 => Ok(()),
+                _ => Err(SETTINGS_INVALID_VALUE),
+            },
+            // The Tool Palettes View Options preference: one strict JSON-text
+            // object with exactly `style`/`size`/`applyTo`, each in its closed
+            // token set. Any other shape or token is refused, never defaulted or
+            // clamped.
+            Self::ToolPalettesView => match value {
+                CadSettingValue::Text(text)
+                    if ToolPalettesViewSettings::parse_json(text).is_some() =>
+                {
+                    Ok(())
+                }
                 _ => Err(SETTINGS_INVALID_VALUE),
             },
             Self::PlotFormat => match value {

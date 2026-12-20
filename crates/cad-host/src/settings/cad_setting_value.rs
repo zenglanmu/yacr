@@ -159,6 +159,7 @@ impl HostCore {
             CadSettingKey::QuickPropertiesCustomization => {
                 self.apply_quick_properties_customization(&value)
             }
+            CadSettingKey::ToolPalettesView => self.apply_tool_palettes_view(&value),
         }
     }
 

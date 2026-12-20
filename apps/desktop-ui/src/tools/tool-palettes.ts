@@ -1,5 +1,5 @@
 // The Tool Palettes' display model, the two read-only tool dialogs' models, and
-// the in-session store the palette's View Options write into.
+// the in-memory mirror of the palette's View Options preference.
 //
 // Three facts live here and nowhere else:
 //
@@ -9,12 +9,14 @@
 //     `All Palettes`) — plus `OK`/`Cancel`. This module owns those three lists,
 //     their order and their sizes, so the dialog is a projection and the tests can
 //     pin the reference shape without mounting React.
-//   * **How the choice survives.** The palette's view style is a *session*
-//     display setting: a module-level store, exactly like the chrome surfaces
-//     store, so closing and reopening the palette keeps the choice while the
-//     process lives. Nothing is written to `localStorage`, to the drawing or to
-//     the host — this build has no palette display-setting channel, so inventing
-//     persistence would be a fabrication the next launch would contradict.
+//   * **How the choice survives.** The view style, image size and `Apply to`
+//     target are a host-backed user preference: the root `toolPalettesView` leaf
+//     of the host's `preference.json`, read through `cad_settings` and written
+//     through `cad_set_setting` (see `tools/tool-palettes-prefs.ts`). The store
+//     below is only the live mirror the palette draws from; it is seeded from the
+//     host snapshot, and nothing is written to `localStorage`, `sessionStorage`,
+//     `indexedDB` or the drawing. An older host whose snapshot omits the field
+//     keeps the module default for the session and says so in the dialog.
 //   * **What the two read-only dialogs may show.** A tool's name is the real
 //     `cad_status.blocks` name of the selected row; its colour and linetype are
 //     the real session `currentProperties` an INSERT will use. Everything else in
@@ -89,9 +91,10 @@ export interface ToolPalettesViewState {
 }
 
 /**
- * The state the palette opens with: the reference dialog's own selection
- * (`List view` is the highlighted style in the reference screenshot) at the
- * middle size.
+ * The state the palette opens with when the user has never chosen one and when
+ * the stored preference is cleared (the host's documented default). The
+ * reference dialog does not document a default in text, so this build keeps the
+ * middle size and `iconWithText`, the values the palette already shipped with.
  */
 export const TOOL_PALETTES_VIEW_DEFAULT: ToolPalettesViewState = Object.freeze({
   style: 'iconWithText',
@@ -153,7 +156,52 @@ export function setToolPalettesView(next: unknown): void {
   publish(normalized);
 }
 
-/** Back to the default state (the session reset the test suite uses). */
+/** The `cad_set_setting` key and persisted root leaf of the view preference. */
+export const TOOL_PALETTES_VIEW_SETTING_KEY = 'toolPalettesView';
+
+function oneOfExact<T extends string>(value: unknown, allowed: readonly T[]): T | null {
+  return typeof value === 'string' && (allowed as readonly string[]).includes(value)
+    ? value as T
+    : null;
+}
+
+/**
+ * Strictly parse the host preference value (`cad_settings.toolPalettesView` or
+ * a persisted leaf): exactly `style`, `size` and `applyTo`, each one of the
+ * three closed token sets. Anything else — a missing field, an extra field, a
+ * wrong type, an unknown token — is `null`, never partially filled or clamped.
+ */
+export function parseToolPalettesViewSetting(value: unknown): ToolPalettesViewState | null {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return null;
+  const fields = value as Record<string, unknown>;
+  const keys = Object.keys(fields);
+  if (keys.length !== 3 || !keys.includes('style') || !keys.includes('size')
+    || !keys.includes('applyTo')) {
+    return null;
+  }
+  const style = oneOfExact(fields.style, TOOL_PALETTES_VIEW_STYLES);
+  const size = oneOfExact(fields.size, TOOL_PALETTES_IMAGE_SIZES);
+  const applyTo = oneOfExact(fields.applyTo, TOOL_PALETTES_APPLY_TO);
+  if (style === null || size === null || applyTo === null) return null;
+  return Object.freeze({ style, size, applyTo });
+}
+
+/** The JSON-text payload sent to `cad_set_setting` for `toolPalettesView`. */
+export function toolPalettesViewSettingPayload(view: ToolPalettesViewState): string {
+  const normalized = normalizeViewState(view);
+  return JSON.stringify({
+    style: normalized.style,
+    size: normalized.size,
+    applyTo: normalized.applyTo,
+  });
+}
+
+/** Whether two view states name the same choice (the read-back comparison). */
+export function toolPalettesViewEquals(a: ToolPalettesViewState, b: ToolPalettesViewState): boolean {
+  return a.style === b.style && a.size === b.size && a.applyTo === b.applyTo;
+}
+
+/** Back to the default state (the test reset; the host clear also resets it). */
 export function resetToolPalettesView(): void {
   if (state === TOOL_PALETTES_VIEW_DEFAULT) return;
   publish(TOOL_PALETTES_VIEW_DEFAULT);
@@ -162,11 +210,13 @@ export function resetToolPalettesView(): void {
 // ---------------------------------------------------------------------------
 // The dialog's draft: what OK writes, and what Cancel throws away.
 //
-// The dialog never writes the store while it is open. `OK` publishes the draft
-// (`viewOptionsOk` → `setToolPalettesView`) and closes; `Cancel` and Escape close
-// without publishing, which is the whole rollback — there is nothing to undo
-// because nothing was applied. `viewOptionsCancel` exists as the named no-op so
-// the cancel path is asserted rather than assumed.
+// The dialog never writes the store while it is open. `OK` hands the draft
+// (`viewOptionsOk`) to the host writer (`tools/tool-palettes-prefs.ts`); only a
+// confirmed host commit updates the store, and a refused commit closes nothing.
+// `Cancel` and Escape close without publishing, which is the whole rollback —
+// there is nothing to undo because nothing was applied or written.
+// `viewOptionsCancel` exists as the named no-op so the cancel path is asserted
+// rather than assumed.
 // ---------------------------------------------------------------------------
 
 /** The draft the dialog edits: a copy of the applied state it opened on. */
@@ -184,7 +234,7 @@ export function viewOptionsDirty(
     || draft.applyTo !== applied.applyTo;
 }
 
-/** What `OK` publishes: the draft, normalized against the three closed lists. */
+/** What `OK` submits: the draft, normalized against the three closed lists. */
 export function viewOptionsOk(draft: ToolPalettesViewState): ToolPalettesViewState {
   return normalizeViewState(draft);
 }

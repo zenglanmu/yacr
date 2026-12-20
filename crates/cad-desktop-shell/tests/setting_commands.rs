@@ -65,6 +65,7 @@ fn snapshot_with_snap_spacing(snap_spacing: f64) -> CadSettings {
         view_cube_in_3d: true,
         format_notice_enabled: true,
         zoom_wheel: false,
+        tool_palettes_view: Default::default(),
         drawing_unit: "drawing".to_string(),
         display_unit: "drawing".to_string(),
         unit_precision: 3,

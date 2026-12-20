@@ -179,6 +179,19 @@ export interface ChromeSurfaceState {
    * silently staying where it is.
    */
   readonly toolPalettesFocus: number;
+  /** The DesignCenter float (`ADCENTER`/`ADCNAVIGATE`); non-modal. */
+  readonly designCenter: boolean;
+  /**
+   * Bumped by every open/navigation request (`ADCENTER`, `ADCNAVIGATE <path>`),
+   * so an already-open float takes the keyboard and loads the requested folder.
+   */
+  readonly designCenterFocus: number;
+  /**
+   * The folder a navigation request asked to load (`ADCNAVIGATE <path>`), or
+   * `null` for the bare `ADCENTER` (keep the current folder, or the idle
+   * prompt). The panel reads it once per `designCenterFocus` revision.
+   */
+  readonly designCenterPath: string | null;
   /** The Performance Analyzer float (`PERFANALYZER`); non-modal. */
   readonly performanceAnalyzer: boolean;
   /** The SQL console (`SQL`); non-modal. */
@@ -240,6 +253,9 @@ const CLOSED: ChromeSurfaceState = Object.freeze({
   workspaceSettings: null,
   toolPalettes: false,
   toolPalettesFocus: 0,
+  designCenter: false,
+  designCenterFocus: 0,
+  designCenterPath: null,
   performanceAnalyzer: false,
   sqlConsole: false,
   traySettings: false,
@@ -754,6 +770,30 @@ export function openToolPalettes(): void {
 export function closeToolPalettes(): void {
   if (!state.toolPalettes) return;
   publish({ ...state, toolPalettes: false });
+}
+
+/**
+ * Open (or re-focus) the DesignCenter float, closing the other floats.
+ *
+ * `path` is the folder `ADCNAVIGATE <path>` asked to load; `null` (bare
+ * `ADCENTER`) keeps whatever folder the panel already shows and, on a fresh
+ * open, shows the idle prompt. Every call bumps the focus revision so a repeat
+ * request takes the keyboard instead of silently doing nothing.
+ */
+export function openDesignCenter(path: string | null = null): void {
+  publish({
+    ...CLOSED,
+    designCenter: true,
+    designCenterFocus: state.designCenterFocus + 1,
+    designCenterPath: path,
+    quickViewRevision: state.quickViewRevision,
+  });
+}
+
+/** Close the DesignCenter float; already closed is a success. */
+export function closeDesignCenter(): void {
+  if (!state.designCenter) return;
+  publish({ ...state, designCenter: false, designCenterPath: null });
 }
 
 /** Open the SQL console. */

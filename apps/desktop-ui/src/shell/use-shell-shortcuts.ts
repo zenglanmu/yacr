@@ -130,7 +130,8 @@ export function useShellShortcuts({
       if (chromeSurfaces.quickCalc || chromeSurfaces.workspaceSettings !== null) return;
       if (event.key === 'Escape'
         && (chromeSurfaces.quickView !== null || chromeSurfaces.workspaceSelector
-          || chromeSurfaces.toolPalettes || chromeSurfaces.performanceAnalyzer)) return;
+          || chromeSurfaces.toolPalettes || chromeSurfaces.performanceAnalyzer
+          || chromeSurfaces.designCenter)) return;
       if (saveGatePending()) return; // the embed question owns Escape while it is open
       // Ctrl+0 is both the app's clean-screen toggle and WebKit's zoom reset.
       // Handle it before the `defaultPrevented` check: the webview-default guard

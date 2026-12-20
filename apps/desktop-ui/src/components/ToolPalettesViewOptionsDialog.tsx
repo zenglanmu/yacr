@@ -8,15 +8,18 @@
 // dialog: the icon views draw the block glyph at the chosen stop's pixel size and
 // the tiles grow with it, `List view` swaps the grid for the shared row list.
 //
-// Nothing in this dialog is a placeholder, and its two facts about scope are
-// stated rather than implied: the choice lives in this session only (there is no
-// palette display-setting channel to persist it through), and with one palette in
-// this build both `Apply to` values name that same palette.
+// The choice is a host-backed user preference (`toolPalettesView` in the host's
+// preference file, read through `cad_settings` and written through
+// `cad_set_setting`). `OK` awaits the write and the read-back confirmation:
+// only an accepted **and** confirmed value closes the dialog; a refusal keeps
+// the dialog and its draft open and shows the host error in place. `Cancel` and
+// Escape close without calling `onOk`, so nothing is written. When the host
+// snapshot omits the preference (an older host), `hostPersists` is false and the
+// dialog says the choice is session-only instead of pretending it was saved.
 //
-// `OK` publishes the draft and closes; `Cancel` and Escape close and drop it —
-// nothing reaches the palette until `OK`, which is what makes the cancel path a
-// rollback instead of a re-run.
-import React, { useRef, useState } from 'react';
+// With one palette in this build both `Apply to` values name that same palette;
+// that scope note stays visible rather than implying a palette-group model.
+import React, { useEffect, useRef, useState } from 'react';
 import { Button } from './primitives.tsx';
 import { ToolPalettesDialogShell } from './ToolPalettesDialogShell.tsx';
 import { useI18n } from '../context.ts';
@@ -28,6 +31,7 @@ import {
   viewOptionsDraft,
   viewOptionsOk,
 } from '../tools/tool-palettes.ts';
+import { toolPalettesWriteErrorCode } from '../tools/tool-palettes-prefs.ts';
 import type {
   ToolPalettesApplyTo,
   ToolPalettesImageSize,
@@ -35,13 +39,23 @@ import type {
   ToolPalettesViewStyle,
 } from '../tools/tool-palettes.ts';
 
+/** The result of one `OK` commit; the dialog closes only on `ok`. */
+export type ToolPalettesViewOptionsCommit =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly error: string };
+
 export interface ToolPalettesViewOptionsDialogProps {
   /** The state the palette is currently drawing with (the draft's seed). */
   readonly applied: ToolPalettesViewState;
-  /** `OK`: apply this state to the palette, then close. */
-  readonly onOk: (next: ToolPalettesViewState) => void;
-  /** `Cancel`, Escape, the title-bar close and a backdrop press. */
+  /**
+   * `OK`: write this state to the host preference (or the session when the host
+   * does not report one) and resolve after the host confirms or refuses.
+   */
+  readonly onOk: (next: ToolPalettesViewState) => Promise<ToolPalettesViewOptionsCommit>;
+  /** `Cancel`, Escape, the title-bar close and a backdrop press (no write). */
   readonly onClose: () => void;
+  /** Whether the host reports and persists `toolPalettesView`. */
+  readonly hostPersists: boolean;
 }
 
 /** The i18n key of each view style's radio label, in the reference order. */
@@ -68,28 +82,73 @@ export function ToolPalettesViewOptionsDialog({
   applied,
   onOk,
   onClose,
+  hostPersists,
 }: ToolPalettesViewOptionsDialogProps) {
   const { t } = useI18n();
   const okRef = useRef<HTMLButtonElement | null>(null);
+  const alive = useRef(true);
+  const busy = useRef(false);
   const [draft, setDraft] = useState<ToolPalettesViewState>(() => viewOptionsDraft(applied));
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const sizeIndex = Math.max(0, TOOL_PALETTES_IMAGE_SIZES.indexOf(draft.size));
   const iconPx = TOOL_PALETTES_ICON_PX[draft.size];
 
+  useEffect(() => {
+    alive.current = true;
+    return () => { alive.current = false; };
+  }, []);
+
+  /**
+   * Close only while no write is in flight. The shell owns Escape, the backdrop
+   * and the title-bar close, so guarding this one callback keeps all three from
+   * abandoning a commit whose host result has not arrived yet.
+   */
+  function requestClose(): void {
+    if (!busy.current) onClose();
+  }
+
   function setStyle(style: ToolPalettesViewStyle): void {
+    setError(null);
     setDraft(current => ({ ...current, style }));
   }
 
   function setSize(index: number): void {
     const size = TOOL_PALETTES_IMAGE_SIZES[index];
     if (size === undefined) return;
+    setError(null);
     setDraft(current => ({ ...current, size }));
   }
 
   function setApplyTo(applyTo: ToolPalettesApplyTo): void {
+    setError(null);
     setDraft(current => ({ ...current, applyTo }));
   }
 
+  async function submit(): Promise<void> {
+    if (busy.current) return;
+    busy.current = true;
+    setPending(true);
+    setError(null);
+    let result: ToolPalettesViewOptionsCommit;
+    try {
+      result = await onOk(viewOptionsOk(draft));
+    } catch (caught) {
+      result = { ok: false, error: String(caught ?? '') };
+    }
+    busy.current = false;
+    if (!alive.current) return;
+    setPending(false);
+    if (!result.ok) {
+      // The dialog stays open with the draft intact and names the host reason.
+      setError(result.error);
+      return;
+    }
+    onClose();
+  }
+
   const okTitle = t('toolpalettes.view.ok_hint', { px: iconPx });
+  const noteKey = hostPersists ? 'toolpalettes.view.note' : 'toolpalettes.view.note_session';
 
   return (
     <ToolPalettesDialogShell
@@ -97,7 +156,7 @@ export function ToolPalettesViewOptionsDialog({
       icon="grid"
       testId="tool-palettes-view-options"
       initialFocus={okRef}
-      onClose={onClose}
+      onClose={requestClose}
       footer={
         <>
           <Button
@@ -105,11 +164,13 @@ export function ToolPalettesViewOptionsDialog({
             variant="solid"
             size="sm"
             title={okTitle}
-            onClick={() => onOk(viewOptionsOk(draft))}
+            disabled={pending}
+            aria-busy={pending}
+            onClick={() => { void submit(); }}
           >
             {t('toolpalettes.view.ok')}
           </Button>
-          <Button variant="ghost" size="sm" onClick={onClose}>
+          <Button variant="ghost" size="sm" disabled={pending} onClick={requestClose}>
             {t('toolpalettes.view.cancel')}
           </Button>
         </>
@@ -177,7 +238,17 @@ export function ToolPalettesViewOptionsDialog({
       </div>
 
       <p className="tool-palettes-dialog__note">{t('toolpalettes.view.one_palette')}</p>
-      <p className="tool-palettes-dialog__note">{t('toolpalettes.view.note')}</p>
+      <p className="tool-palettes-dialog__note">{t(noteKey)}</p>
+      {error !== null ? (
+        <p
+          className="tool-palettes-dialog__error"
+          role="alert"
+          data-error-code={toolPalettesWriteErrorCode(error)}
+          title={error}
+        >
+          {t('toolpalettes.view.write_failed', { error })}
+        </p>
+      ) : null}
     </ToolPalettesDialogShell>
   );
 }

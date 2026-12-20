@@ -15,10 +15,15 @@
 //
 // Nothing here removes a row locally; the panel list is always the host's
 // `referenceRows` projection.
-import { referenceRows } from './references.ts';
 import type { ReferenceRow } from './references.ts';
 import type { CadCommandResult } from '../cad/cad-command.ts';
 import type { CadStatus } from '../cad/cad-status.ts';
+import { quoteXrefName, xrefActionTransition } from './xref-action.ts';
+import type {
+  XrefActionBaseline, XrefActionFailure, XrefActionTransition,
+} from './xref-action.ts';
+
+export { findReferenceRow, quoteXrefName } from './xref-action.ts';
 
 /** Why the Detach action is unavailable for a row (catalog keys). */
 export type DetachRefusalKey =
@@ -27,15 +32,6 @@ export type DetachRefusalKey =
   | 'references.detach.refusal.nested'
   | 'references.detach.refusal.invalid_name'
   | 'references.detach.refusal.missing_row';
-
-/** Whether the host command line can safely carry this reference name. */
-export function quoteXrefName(name: string): string | null {
-  if (name.length === 0) return null;
-  // The host's quote-aware tokenizer has no escape sequence, so a name with a
-  // quote or a control character cannot be sent as one unambiguous token.
-  if (/["\u0000-\u001f\u007f-\u009f]/.test(name)) return null;
-  return `"${name}"`;
-}
 
 /** `-XREF DETACH "<name>"`, or `null` when the name cannot be quoted. */
 export function detachXrefCommand(name: string): string | null {
@@ -60,40 +56,14 @@ export function xrefDetachRefusalKey(
   return null;
 }
 
-/** Find the live host row for one target name (the name is the command key). */
-export function findReferenceRow(
-  status: Partial<CadStatus> | null | undefined,
-  name: string,
-): ReferenceRow | null {
-  return referenceRows(status).find(row => row.name === name) ?? null;
-}
-
 /** A refusal the dialog can render: host words verbatim, or a catalog key. */
-export type DetachFailure =
-  | { readonly kind: 'host'; readonly detail: string }
-  | {
-    readonly kind: 'local';
-    readonly key: string;
-    readonly params: Readonly<Record<string, string>>;
-  };
+export type DetachFailure = XrefActionFailure;
 
 /** What the host showed when the submit started (for change comparison). */
-export interface DetachBaseline {
-  readonly status: Partial<CadStatus> | null | undefined;
-  readonly statusError: string;
-  readonly commandResult: CadCommandResult | null;
-}
+export type DetachBaseline = XrefActionBaseline;
 
 /** What the next host update means for one in-flight detach. */
-export type DetachTransition =
-  | { readonly kind: 'wait' }
-  | { readonly kind: 'succeeded' }
-  | { readonly kind: 'failed'; readonly failure: DetachFailure };
-
-function statusErrorOf(status: Partial<CadStatus> | null | undefined): string {
-  const error = status?.error;
-  return typeof error === 'string' ? error : '';
-}
+export type DetachTransition = XrefActionTransition;
 
 /**
  * Decide the next state from one fresh host snapshot/command answer.
@@ -110,53 +80,8 @@ export function xrefDetachTransition(input: {
   readonly status: Partial<CadStatus> | null | undefined;
   readonly commandResult: CadCommandResult | null;
 }): DetachTransition {
-  const { targetName, baseline, status, commandResult } = input;
-  if (status !== null && status !== undefined) {
-    const rows = referenceRows(status);
-    if (!rows.some(row => row.name === targetName)) return { kind: 'succeeded' };
-  }
-  if (commandResult !== null && commandResult !== baseline.commandResult) {
-    if (commandResult.kind === 'failed') {
-      if (commandResult.reasonKey) {
-        return {
-          kind: 'failed',
-          failure: {
-            kind: 'local',
-            key: commandResult.reasonKey,
-            params: { command: commandResult.command ?? '' },
-          },
-        };
-      }
-      return { kind: 'failed', failure: { kind: 'host', detail: commandResult.error } };
-    }
-    if (commandResult.kind === 'unsupported') {
-      return {
-        kind: 'failed',
-        failure: {
-          kind: 'local',
-          key: commandResult.reasonKey ?? 'command.unsupported',
-          params: { command: commandResult.command },
-        },
-      };
-    }
-    if (commandResult.kind === 'blocked') {
-      return {
-        kind: 'failed',
-        failure: {
-          kind: 'local',
-          key: commandResult.messageKey,
-          params: { command: commandResult.command },
-        },
-      };
-    }
-  }
-  const accepted = commandResult !== null
-    && commandResult !== baseline.commandResult
-    && commandResult.kind === 'accepted';
-  const error = statusErrorOf(status);
-  if (status !== baseline.status && error !== ''
-    && (error !== baseline.statusError || accepted)) {
-    return { kind: 'failed', failure: { kind: 'host', detail: error } };
-  }
-  return { kind: 'wait' };
+  return xrefActionTransition({
+    ...input,
+    succeeded: rows => !rows.some(row => row.name === input.targetName),
+  });
 }

@@ -12,8 +12,11 @@
 //     `ToolPalettesViewOptionsDialog`; its `View style` and `Image size` genuinely
 //     redraw this body. `Icon only` / `Icon with text` render a tile grid at the
 //     chosen glyph size, `List view` mounts the shared `BlockList` rows. The
-//     choice is session state (`tools/tool-palettes.ts`), so closing and reopening
-//     the float keeps it and nothing is faked onto disk.
+//     choice is the host-backed `toolPalettesView` user preference: opening the
+//     dialog re-reads `cad_settings`, `OK` writes through `cad_set_setting` and
+//     confirms by read-back (a refusal keeps the dialog open with the host error),
+//     and an older host without the field says the choice is session-only.
+//     Nothing is written to browser storage or the drawing.
 //   * The tile grid's Insert button is a second door onto the same `onInsert`
 //     callback the list rows use, gated by the same three reasons.
 //   * `Tool Properties...` and `Flyout Options...` open the read-only shells; they
@@ -31,12 +34,14 @@
 // never costs the palette.
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Icon } from '../icons.tsx';
+import { invoke } from '../host/invoke.ts';
 import { Button, IconButton } from './primitives.tsx';
 import { useI18n, useShell } from '../context.ts';
 import { blockRows } from '../classic/classic-rows.ts';
 import { useSurfacePanelFocus } from './surface-focus.ts';
 import { BlockList } from './BlockList.tsx';
 import { ToolPalettesViewOptionsDialog } from './ToolPalettesViewOptionsDialog.tsx';
+import type { ToolPalettesViewOptionsCommit } from './ToolPalettesViewOptionsDialog.tsx';
 import { ToolPalettesToolPropertiesDialog } from './ToolPalettesToolPropertiesDialog.tsx';
 import { ToolPalettesFlyoutOptionsDialog } from './ToolPalettesFlyoutOptionsDialog.tsx';
 import {
@@ -52,7 +57,13 @@ import {
   toolPalettesTileMinWidthPx,
   toolPalettesViewSnapshot,
 } from '../tools/tool-palettes.ts';
-import type { ToolPalettesMenuItem } from '../tools/tool-palettes.ts';
+import type { ToolPalettesMenuItem, ToolPalettesViewState } from '../tools/tool-palettes.ts';
+import {
+  TOOL_PALETTES_READ_ATTEMPTS,
+  TOOL_PALETTES_READ_RETRY_MS,
+  applyToolPalettesViewPreference,
+  readToolPalettesViewPreference,
+} from '../tools/tool-palettes-prefs.ts';
 import './tool-palettes.css';
 
 interface ToolPalettesPanelProps {
@@ -80,6 +91,14 @@ export function ToolPalettesPanel({ focusRevision, onClose, onInsert }: ToolPale
   const [selectedName, setSelectedName] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
+  // Whether the host reports and persists `toolPalettesView` (false on an older
+  // host: the view choice then stays in the session and the dialog says so).
+  const [hostPersists, setHostPersists] = useState(false);
+  const mountedRef = useRef(true);
+  // The host's latest `cad_status.error`, read only when a write was accepted
+  // but never read back: a durable refusal is reported there (the queue
+  // acknowledgement cannot carry it, and the host rolls the value back).
+  const statusErrorRef = useRef<string | null>(null);
   const view = useSyncExternalStore(
     subscribeToolPalettesView,
     toolPalettesViewSnapshot,
@@ -88,6 +107,34 @@ export function ToolPalettesPanel({ focusRevision, onClose, onInsert }: ToolPale
   useEffect(() => {
     tabRef.current?.focus({ preventScroll: true });
   }, [focusRevision]);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
+  useEffect(() => {
+    const error = shell.status?.error;
+    statusErrorRef.current = typeof error === 'string' && error.length > 0 ? error : null;
+  }, [shell.status?.error]);
+
+  // Seed the live mirror from the host at startup (the palette can mount before
+  // the first owner tick mirrors `cad_settings`, so the read has a short retry).
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const read = await readToolPalettesViewPreference(invoke, {
+        attempts: TOOL_PALETTES_READ_ATTEMPTS,
+        delayMs: TOOL_PALETTES_READ_RETRY_MS,
+      });
+      if (cancelled) return;
+      if (read.kind === 'available') {
+        setHostPersists(true);
+        setToolPalettesView(read.view);
+      } else {
+        setHostPersists(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
   // The menu takes the keyboard on open and gives it back to its button when it
   // closes; a press anywhere else dismisses it (the palette itself stays up).
   useEffect(() => {
@@ -147,9 +194,49 @@ export function ToolPalettesPanel({ focusRevision, onClose, onInsert }: ToolPale
     setSelectedName(index >= 0 ? rows[index]?.name ?? null : null);
   }
 
+  /**
+   * Open View Options: read the host value first so the draft always starts
+   * from what the host actually holds (a waiting read retries briefly; an
+   * absent field marks the dialog session-only). The dialog opens after the
+   * read settles, never on a stale local guess.
+   */
+  async function openViewOptions(): Promise<void> {
+    const read = await readToolPalettesViewPreference(invoke, {
+      attempts: TOOL_PALETTES_READ_ATTEMPTS,
+      delayMs: TOOL_PALETTES_READ_RETRY_MS,
+    });
+    if (!mountedRef.current) return;
+    if (read.kind === 'available') {
+      setHostPersists(true);
+      setToolPalettesView(read.view);
+    } else {
+      setHostPersists(false);
+    }
+    setDialog('viewOptions');
+  }
+
+  /**
+   * `OK`: write the draft to the host-backed preference and confirm the
+   * read-back. Only a confirmed (or session-only, on an older host) commit
+   * updates the store and resolves `{ok:true}`; a failure leaves the store and
+   * the dialog untouched and gives the dialog the host reason to show.
+   */
+  async function commitViewOptions(next: ToolPalettesViewState): Promise<ToolPalettesViewOptionsCommit> {
+    const commit = await applyToolPalettesViewPreference(invoke, next, hostPersists, {
+      hostError: () => statusErrorRef.current,
+    });
+    if (commit.kind === 'failed') return { ok: false, error: commit.error };
+    setToolPalettesView(commit.view);
+    return { ok: true };
+  }
+
   function runMenuItem(item: ToolPalettesMenuItem): void {
     if (item.opens === null) return;
     setMenuOpen(false);
+    if (item.opens === 'viewOptions') {
+      void openViewOptions();
+      return;
+    }
     setDialog(item.opens);
   }
 
@@ -211,7 +298,7 @@ export function ToolPalettesPanel({ focusRevision, onClose, onInsert }: ToolPale
           icon="grid"
           size="xs"
           label={t('toolpalettes.view_options')}
-          onClick={() => setDialog('viewOptions')}
+          onClick={() => { void openViewOptions(); }}
         />
         <IconButton
           icon="more"
@@ -347,11 +434,16 @@ export function ToolPalettesPanel({ focusRevision, onClose, onInsert }: ToolPale
           </div>
         </>
       )}
+      {/* The window-state system variables (TPSTATE and friends) are not
+          modelled here; the note stays visible rather than implying a fake
+          constant or a persisted window flag. */}
+      <p className="tool-palettes__pending-note">{t('toolpalettes.tpstate_pending')}</p>
       <footer className="quick-view__foot">{t('toolpalettes.tab.only_blocks')}</footer>
       {dialog === 'viewOptions' ? (
         <ToolPalettesViewOptionsDialog
           applied={view}
-          onOk={next => { setToolPalettesView(next); setDialog(null); }}
+          hostPersists={hostPersists}
+          onOk={commitViewOptions}
           onClose={() => setDialog(null)}
         />
       ) : null}

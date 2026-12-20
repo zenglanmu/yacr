@@ -1,10 +1,9 @@
 //! Typed settings wire surface for the Options dialog.
 //!
-//! The session exposes the same closed fifty-two-key surface the host
-//! persists; it adds no second validation and no raw-JSON entry point. A UI
-//! writes one typed key/value pair, the host validates it against the closed
-//! table, persists the matching preference leaf and applies it to the live
-//! scene/session.
+//! The session exposes the same closed key surface the host persists; it adds
+//! no second validation and no raw-JSON entry point. A UI writes one typed
+//! key/value pair, the host validates it against the closed table, persists the
+//! matching preference leaf and applies it to the live scene/session.
 
 use serde::{Deserialize, Serialize};
 
@@ -12,8 +11,8 @@ use super::diagnostics::cad_error_text;
 use super::CadSession;
 
 pub use cad_host::{
-    CadSettingKey, CadSettingValue, HostSettings, SETTINGS_INVALID_PLOT_FORMAT,
-    SETTINGS_INVALID_VALUE, SETTINGS_UNKNOWN_KEY,
+    CadSettingKey, CadSettingValue, HostSettings, ToolPalettesViewSettings,
+    SETTINGS_INVALID_PLOT_FORMAT, SETTINGS_INVALID_VALUE, SETTINGS_UNKNOWN_KEY,
 };
 pub use cad_host::QuickPropertiesCustomizationView;
 
@@ -23,8 +22,8 @@ pub use cad_host::QuickPropertiesCustomizationView;
 /// the font directory actually used and `fontsDirOverride` the persisted choice
 /// behind it; both are omitted when the carrier cannot answer them (the Web
 /// `dom-canvas` host has no local font directory), which renders the row
-/// disabled rather than inventing a path. The other fifty-two fields correspond
-/// one-to-one with [`CadSettingKey`] (`fontsDir` included), the two
+/// disabled rather than inventing a path. The other fifty-three fields correspond
+/// to [`CadSettingKey`] (`fontsDir` included), the two
 /// backgrounds as canonical `#rrggbb` strings, the crosshair and the GPU memory
 /// budget as integer percentages, the pickbox/aperture as integer pixel counts,
 /// the canvas anti-aliasing as one of `off`/`2x`/`4x`, the grip square size as an
@@ -185,6 +184,11 @@ pub struct CadSettings {
     /// value is the `ZOOMWHEEL` system variable (`SETVAR`/`SYSVDLG`), stored in
     /// the preference file and never in the drawing.
     pub zoom_wheel: bool,
+    /// Tool Palettes View Options (root `toolPalettesView` leaf, default
+    /// `iconWithText` / `medium` / `currentPalette`): the strict
+    /// `{style, size, applyTo}` display preference the palette's View Options
+    /// dialog reads and writes. A user preference, never drawing data.
+    pub tool_palettes_view: ToolPalettesViewSettings,
     /// Drawing unit of the document's coordinates (`ui.units.drawingUnit`):
     /// `drawing` (default), `mm`, `cm`, `m`, `in` or `ft`.
     pub drawing_unit: String,
@@ -280,6 +284,7 @@ impl From<HostSettings> for CadSettings {
             view_cube_in_3d: value.view_cube_in_3d,
             format_notice_enabled: value.format_notice_enabled,
             zoom_wheel: value.zoom_wheel,
+            tool_palettes_view: value.tool_palettes_view,
             drawing_unit: value.drawing_unit,
             display_unit: value.display_unit,
             unit_precision: value.unit_precision,
