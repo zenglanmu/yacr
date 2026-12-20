@@ -1,30 +1,49 @@
-// AutoCAD 2024 Purge dialog contract (bare `PURGE`): the selector route, the
-// pure model (official tabs/types, four modelled categories, per-category
-// `PURGE <KIND>` lines), the chrome surface wiring and the honest placeholders.
+// Purge dialog contract (bare `PURGE`): the selector route, the pure model
+// (two views, four modelled categories with real host candidates, item-level
+// selection and per-name `PURGE <KIND> <name>...` lines), the chrome surface
+// wiring and the honest placeholders.
 //
 // The Rust `PURGE` command remains the authority for every removal and refusal;
-// this suite pins the frontend's selector, its command list (never bare `PURGE`)
-// and its bilingual catalog.
+// this suite pins the frontend's selector, its candidate read, its command lines
+// (never bare `PURGE`) and its bilingual catalog.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readCatalog, readModule } from './helpers.ts';
 import { localSelectorFor } from '../src/commands/local-selectors.ts';
 import { ARGUMENT_COMMANDS } from '../src/commands/argument-commands.ts';
+import { commandTextForHost, splitCommandText } from '../src/commands/command-text.ts';
 import {
+  PURGE_CANDIDATES_COMMAND,
   PURGE_MODELED_KINDS,
   PURGE_MODELED_ROWS,
   PURGE_OPTIONS_ROWS,
+  PURGE_REASON_KEYS,
   PURGE_TABS,
   PURGE_TYPE_ROWS,
   PURGE_UNNAMED_ROWS,
   isPurgeDialogCommand,
+  nonPurgeableCandidates,
+  parsePurgeCandidatesAnswer,
   purgeAllAllowed,
   purgeAllCommands,
+  purgeCandidateKey,
+  purgeCheckAllAllowed,
   purgeCheckedAllowed,
   purgeCheckedCommands,
   purgeCheckedCount,
+  purgeCheckedItems,
+  purgeClearAllAllowed,
+  purgeKindCandidates,
+  purgeKindCheckState,
+  purgeNameToken,
+  purgeReasonCodes,
+  purgeReasonKey,
   purgeRootCheckState,
+  purgeSelectionKeys,
+  purgeableCandidates,
+  readPurgeCandidates,
 } from '../src/commands/purge-dialog.ts';
+import type { PurgeCandidate } from '../src/commands/purge-dialog.ts';
 import {
   chromeSurfaceSnapshot,
   closePurge,
@@ -38,11 +57,30 @@ const en = await readCatalog('en');
 
 const CJK = /[\u3400-\u4dbf\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]/;
 
-test('bare PURGE is the dialog selector while typed PURGE <KIND> stays the host command', () => {
+const CANDIDATES: readonly PurgeCandidate[] = [
+  { kind: 'block', name: 'UNUSED', purgeable: true, reason: null },
+  { kind: 'block', name: 'USED', purgeable: false, reason: 'block.in_use' },
+  { kind: 'layer', name: 'My Layer', purgeable: true, reason: null },
+  { kind: 'layer', name: 'DOORS', purgeable: true, reason: null },
+  { kind: 'layer', name: '0', purgeable: false, reason: 'layer.default_undeletable' },
+  { kind: 'linetype', name: 'DASHED', purgeable: true, reason: null },
+  { kind: 'style', name: 'NOTES', purgeable: true, reason: null },
+];
+
+const PURGEABLE_KEYS = [
+  purgeCandidateKey('block', 'UNUSED'),
+  purgeCandidateKey('layer', 'My Layer'),
+  purgeCandidateKey('layer', 'DOORS'),
+  purgeCandidateKey('linetype', 'DASHED'),
+  purgeCandidateKey('style', 'NOTES'),
+];
+
+test('bare PURGE is the dialog selector while typed PURGE <KIND> [<name>...] stays the host command', () => {
   assert.equal(isPurgeDialogCommand('PURGE'), true);
   assert.equal(isPurgeDialogCommand(' purge '), true);
   assert.equal(isPurgeDialogCommand('PURGE LAYER'), false);
   assert.equal(isPurgeDialogCommand('PURGE BLOCK'), false);
+  assert.equal(isPurgeDialogCommand('PURGE LAYER "My Layer"'), false);
   assert.equal(isPurgeDialogCommand('PURGEAECDATA'), false);
   assert.equal(isPurgeDialogCommand('-PURGE'), false);
   assert.equal(isPurgeDialogCommand(''), false);
@@ -54,26 +92,44 @@ test('bare PURGE is the dialog selector while typed PURGE <KIND> stays the host 
   assert.equal(localSelectorFor('PURGE BLOCK', 'desktop'), null);
   assert.equal(localSelectorFor('PURGE STYLE', 'desktop'), null);
   assert.equal(localSelectorFor('PURGE LINETYPE', 'desktop'), null);
+  assert.equal(localSelectorFor('PURGE LAYER "My Layer"', 'desktop'), null);
   assert.equal(localSelectorFor('PURGEAECDATA', 'desktop'), null);
   assert.equal(localSelectorFor('-PURGE', 'desktop'), null);
 
-  // PURGE remains an argument command with the four host kinds.
+  // PURGE is an argument command with the four host kinds, whole-category and
+  // per-name forms; an unknown kind, empty name or unbalanced quote is refused.
   for (const kind of ['LAYER', 'BLOCK', 'STYLE', 'LINETYPE']) {
     assert.equal(ARGUMENT_COMMANDS.PURGE.parse(kind), true, kind);
     assert.equal(ARGUMENT_COMMANDS.PURGE.parse(` ${kind.toLowerCase()} `), true, kind);
-    assert.equal(ARGUMENT_COMMANDS.PURGE.parse(`${kind} EXTRA`), false, kind);
+    assert.equal(ARGUMENT_COMMANDS.PURGE.parse(`${kind} EXTRA`), true, `${kind} name`);
+    assert.equal(ARGUMENT_COMMANDS.PURGE.parse(`${kind} "My Layer" OTHER`), true, `${kind} quoted`);
   }
   assert.equal(ARGUMENT_COMMANDS.PURGE.parse(''), false);
   assert.equal(ARGUMENT_COMMANDS.PURGE.parse('ALL'), false);
+  assert.equal(ARGUMENT_COMMANDS.PURGE.parse('WIDGET X'), false);
+  assert.equal(ARGUMENT_COMMANDS.PURGE.parse('LAYER ""'), false);
+  assert.equal(ARGUMENT_COMMANDS.PURGE.parse('LAYER "unterminated'), false);
+
+  // Per-name objects are stored case-sensitively: the typed tail is forwarded
+  // unchanged while the selector itself is upper-cased.
+  assert.equal(ARGUMENT_COMMANDS.PURGE.parse('LAYER MixedCase'), true);
+  const typed = 'purge layer "My Layer" DOORS';
+  assert.equal(
+    commandTextForHost(splitCommandText(typed), typed),
+    'PURGE layer "My Layer" DOORS',
+  );
+  assert.equal(
+    commandTextForHost(splitCommandText('PURGE LAYER'), 'PURGE LAYER'),
+    'PURGE LAYER',
+  );
 });
 
-test('the two views and the official 2024 tree order are pinned', () => {
+test('the two views and the fifteen-type tree order are pinned with four modelled categories', () => {
   assert.deepEqual(PURGE_TABS.map(tab => tab.id), ['purgeable', 'nonPurgeable']);
   assert.deepEqual(PURGE_TABS.map(tab => tab.labelKey), [
     'purge.tab.purgeable', 'purge.tab.non_purgeable',
   ]);
 
-  // AutoCAD 2024 `Named Items Not Used` order (r2 screenshot): 15 types.
   assert.deepEqual(PURGE_TYPE_ROWS.map(row => row.key), [
     'blocks', 'detail_view_style', 'dimension_styles', 'groups', 'layers',
     'linetypes', 'materials', 'mline_styles', 'multileader_styles', 'plot_styles',
@@ -93,15 +149,17 @@ test('the two views and the official 2024 tree order are pinned', () => {
   ]);
   assert.deepEqual(PURGE_MODELED_KINDS, ['BLOCK', 'LAYER', 'LINETYPE', 'STYLE']);
   assert.deepEqual(PURGE_MODELED_ROWS.map(row => row.kind), ['BLOCK', 'LAYER', 'LINETYPE', 'STYLE']);
+  assert.deepEqual(PURGE_MODELED_ROWS.map(row => row.candidateKind), ['block', 'layer', 'linetype', 'style']);
   assert.equal(PURGE_TYPE_ROWS.filter(row => row.kind === null).length, 11);
   for (const row of PURGE_TYPE_ROWS) {
     assert.equal(row.status, row.kind === null ? 'unmodeled' : 'modeled', row.key);
+    assert.equal(row.candidateKind === null, row.kind === null, row.key);
     assert.equal(typeof en[row.labelKey], 'string', `en ${row.labelKey}`);
     assert.equal(typeof zh[row.labelKey], 'string', `zh ${row.labelKey}`);
     assert.ok(en[row.labelKey].trim() && zh[row.labelKey].trim(), row.labelKey);
   }
 
-  // Options (2 rows) and Purge Unnamed Objects (3 rows) are all placeholders.
+  // Options (2 rows) and Purge Unnamed Objects (3 rows) stay placeholders.
   assert.deepEqual(PURGE_OPTIONS_ROWS.map(row => row.key), ['confirm_each', 'nested']);
   assert.deepEqual(PURGE_UNNAMED_ROWS.map(row => row.key), ['zero_length', 'empty_text', 'orphaned']);
   assert.equal(PURGE_OPTIONS_ROWS.length, 2);
@@ -113,46 +171,167 @@ test('the two views and the official 2024 tree order are pinned', () => {
   }
 });
 
-test('checked categories build the exact per-category PURGE lines and never bare PURGE', () => {
-  assert.deepEqual(purgeCheckedCommands(['STYLE']), ['PURGE STYLE']);
-  assert.deepEqual(purgeCheckedCommands(new Set(['LAYER'])), ['PURGE LAYER']);
-  assert.deepEqual(purgeCheckedCommands(['LAYER', 'BLOCK']), ['PURGE BLOCK', 'PURGE LAYER']);
-  assert.deepEqual(purgeCheckedCommands(['BLOCK', 'LAYER', 'LINETYPE', 'STYLE']), [
-    'PURGE BLOCK', 'PURGE LAYER', 'PURGE LINETYPE', 'PURGE STYLE',
+test('the candidate read normalises real rows, drops malformed kinds and keeps the host order', async () => {
+  assert.equal(PURGE_CANDIDATES_COMMAND, 'cad_purge_candidates');
+  const parsed = parsePurgeCandidatesAnswer({
+    revision: 12,
+    candidates: [
+      { kind: 'block', name: 'UNUSED', purgeable: true, reason: null },
+      { kind: 'layer', name: 'WALLS', purgeable: false, reason: 'layer.in_use' },
+      { kind: 'dimstyle', name: 'ISO', purgeable: true, reason: null },
+      { kind: 'style', name: '', purgeable: true, reason: null },
+      { kind: 'style', name: 'NOTES', purgeable: 'yes', reason: 5 },
+      { kind: 'block', name: 'UNUSED', purgeable: true, reason: null },
+    ],
+  });
+  assert.equal(parsed.revision, 12);
+  assert.deepEqual(parsed.candidates, [
+    { kind: 'block', name: 'UNUSED', purgeable: true, reason: null },
+    { kind: 'layer', name: 'WALLS', purgeable: false, reason: 'layer.in_use' },
+    { kind: 'style', name: 'NOTES', purgeable: false, reason: null },
   ]);
-  assert.deepEqual(purgeCheckedCommands(PURGE_MODELED_KINDS), [
-    'PURGE BLOCK', 'PURGE LAYER', 'PURGE LINETYPE', 'PURGE STYLE',
+  assert.deepEqual(parsePurgeCandidatesAnswer(null), { revision: 0, candidates: [] });
+  assert.deepEqual(parsePurgeCandidatesAnswer({ revision: -1, candidates: 'no' }), {
+    revision: 0,
+    candidates: [],
+  });
+
+  const source = await readModule('commands/purge-dialog.ts');
+  assert.ok(source.includes('await invoke(PURGE_CANDIDATES_COMMAND)'));
+  let seen: unknown = null;
+  const fakeInvoke = async (command: string, args?: unknown) => {
+    seen = { command, args };
+    return {
+      revision: 3,
+      candidates: [{ kind: 'layer', name: 'DOORS', purgeable: true }],
+    };
+  };
+  const result = await readPurgeCandidates(fakeInvoke as never);
+  assert.deepEqual(seen, { command: 'cad_purge_candidates', args: undefined });
+  assert.deepEqual(result, {
+    revision: 3,
+    candidates: [{ kind: 'layer', name: 'DOORS', purgeable: true, reason: null }],
+  });
+});
+
+test('selection helpers split purgeable and non-purgeable rows and build per-name lines', () => {
+  const purgeable = purgeableCandidates(CANDIDATES);
+  assert.deepEqual(purgeable.map(candidate => candidate.name), [
+    'UNUSED', 'My Layer', 'DOORS', 'DASHED', 'NOTES',
   ]);
-  assert.deepEqual(purgeCheckedCommands([]), []);
-  assert.deepEqual(purgeCheckedCommands(null), []);
-  assert.deepEqual(purgeCheckedCommands(undefined), []);
-  assert.deepEqual(purgeCheckedCommands(['GONE', 'ALL']), []);
+  assert.deepEqual(
+    nonPurgeableCandidates(CANDIDATES).map(candidate => candidate.name),
+    ['USED', '0'],
+  );
+  assert.deepEqual(
+    purgeKindCandidates(CANDIDATES, 'layer').map(candidate => candidate.name),
+    ['My Layer', 'DOORS'],
+  );
+  assert.deepEqual(purgeSelectionKeys(CANDIDATES), PURGEABLE_KEYS);
+
+  // Select part of the four real categories: one line per category with checked
+  // items, in tree order; non-purgeable rows and unknown selections are ignored.
+  assert.deepEqual(
+    purgeCheckedCommands(CANDIDATES, [
+      purgeCandidateKey('style', 'NOTES'),
+      purgeCandidateKey('layer', 'My Layer'),
+      purgeCandidateKey('block', 'USED'),
+      purgeCandidateKey('block', 'UNUSED'),
+      'gone\u0000X',
+    ]),
+    ['PURGE BLOCK UNUSED', 'PURGE LAYER "My Layer"', 'PURGE STYLE NOTES'],
+  );
+  assert.deepEqual(purgeCheckedCommands(CANDIDATES, []), []);
+  assert.deepEqual(purgeCheckedCommands(CANDIDATES, null), []);
+  const invalid: readonly PurgeCandidate[] = [
+    ...CANDIDATES,
+    { kind: 'block', name: 'bad"name', purgeable: true, reason: null },
+  ];
+  assert.equal(
+    purgeCheckedCommands(invalid, [purgeCandidateKey('block', 'bad"name')]),
+    null,
+    'an untokenizable checked name disables submit instead of dropping it',
+  );
+  assert.equal(purgeNameToken('My Layer'), '"My Layer"');
+  assert.equal(purgeNameToken('PLAIN'), 'PLAIN');
+  assert.equal(purgeNameToken(' bad'), '" bad"');
+  assert.equal(purgeNameToken('bad"name'), null);
+  assert.equal(purgeNameToken('bad\nname'), null);
+  assert.equal(purgeNameToken('   '), null);
+  assert.equal(purgeNameToken(7), null);
 
   assert.deepEqual(purgeAllCommands(), [
     'PURGE BLOCK', 'PURGE LAYER', 'PURGE LINETYPE', 'PURGE STYLE',
   ]);
-  for (const line of [...purgeAllCommands(), ...purgeCheckedCommands(PURGE_MODELED_KINDS)]) {
-    assert.match(line, /^PURGE (BLOCK|LAYER|LINETYPE|STYLE)$/);
+  for (const line of [...purgeAllCommands(), ...(purgeCheckedCommands(CANDIDATES, PURGEABLE_KEYS) ?? [])]) {
+    assert.match(line, /^PURGE (BLOCK|LAYER|LINETYPE|STYLE)/);
+    assert.equal(line, line.trim(), 'no trailing whitespace');
+    assert.notEqual(line, 'PURGE');
   }
-  assert.equal(purgeAllCommands().includes('PURGE'), false, 'Purge All never submits the bare dialog word');
-  assert.equal(purgeCheckedCommands(PURGE_MODELED_KINDS).includes('PURGE'), false);
+  assert.equal(purgeAllCommands().includes('PURGE'), false);
 });
 
-test('the root checkbox and footer buttons follow checked state, document and busy', () => {
-  assert.equal(purgeCheckedCount(new Set(['STYLE', 'STYLE'])), 1);
-  assert.equal(purgeCheckedCount([]), 0);
-  assert.equal(purgeRootCheckState([]), 'none');
-  assert.equal(purgeRootCheckState(['BLOCK']), 'partial');
-  assert.equal(purgeRootCheckState(['BLOCK', 'STYLE']), 'partial');
-  assert.equal(purgeRootCheckState(PURGE_MODELED_KINDS), 'all');
+test('checked state, Check All/Clear All and footer gates follow candidates, document and busy', () => {
+  assert.equal(purgeCheckedCount(CANDIDATES, PURGEABLE_KEYS), 5);
+  assert.equal(purgeCheckedItems(CANDIDATES, PURGEABLE_KEYS).length, 5);
+  assert.equal(purgeRootCheckState(CANDIDATES, []), 'none');
+  assert.equal(purgeRootCheckState(CANDIDATES, ['BLOCK']), 'none');
+  assert.equal(purgeRootCheckState(CANDIDATES, [purgeCandidateKey('block', 'UNUSED')]), 'partial');
+  assert.equal(purgeRootCheckState(CANDIDATES, PURGEABLE_KEYS), 'all');
+  assert.equal(purgeRootCheckState(CANDIDATES, purgeSelectionKeys(purgeableCandidates(CANDIDATES))), 'all');
+  assert.equal(purgeKindCheckState(CANDIDATES, 'layer', []), 'none');
+  assert.equal(purgeKindCheckState(CANDIDATES, 'layer', [purgeCandidateKey('layer', 'DOORS')]), 'partial');
+  assert.equal(
+    purgeKindCheckState(CANDIDATES, 'layer', [
+      purgeCandidateKey('layer', 'DOORS'),
+      purgeCandidateKey('layer', 'My Layer'),
+    ]),
+    'all',
+  );
+  assert.equal(purgeKindCheckState(CANDIDATES, 'style', []), 'none');
 
-  assert.equal(purgeCheckedAllowed(['LAYER'], true, false), true);
-  assert.equal(purgeCheckedAllowed([], true, false), false);
-  assert.equal(purgeCheckedAllowed(['LAYER'], false, false), false, 'needs an open drawing');
-  assert.equal(purgeCheckedAllowed(['LAYER'], true, true), false, 'busy blocks re-entry');
+  assert.equal(purgeCheckedAllowed(CANDIDATES, PURGEABLE_KEYS, true, false), true);
+  assert.equal(purgeCheckedAllowed(CANDIDATES, [], true, false), false);
+  assert.equal(purgeCheckedAllowed(CANDIDATES, PURGEABLE_KEYS, false, false), false, 'needs an open drawing');
+  assert.equal(purgeCheckedAllowed(CANDIDATES, PURGEABLE_KEYS, true, true), false, 'busy blocks re-entry');
+  assert.equal(
+    purgeCheckedAllowed(
+      [...CANDIDATES, { kind: 'block', name: 'bad"name', purgeable: true, reason: null }],
+      [purgeCandidateKey('block', 'bad"name')],
+      true,
+      false,
+    ),
+    false,
+    'an untokenizable name disables submit',
+  );
   assert.equal(purgeAllAllowed(true, false), true);
-  assert.equal(purgeAllAllowed(false, false), false, 'needs an open drawing');
-  assert.equal(purgeAllAllowed(true, true), false, 'busy blocks re-entry');
+  assert.equal(purgeAllAllowed(false, false), false);
+  assert.equal(purgeAllAllowed(true, true), false);
+  assert.equal(purgeCheckAllAllowed(CANDIDATES, false), true);
+  assert.equal(purgeCheckAllAllowed(nonPurgeableCandidates(CANDIDATES), false), false);
+  assert.equal(purgeCheckAllAllowed(CANDIDATES, true), false);
+  assert.equal(purgeClearAllAllowed(false), true);
+  assert.equal(purgeClearAllAllowed(true), false);
+});
+
+test('non-purgeable rows expose stable reason codes and catalog explanations', () => {
+  assert.equal(purgeReasonKey('layer.default_undeletable'), 'purge.reason.layer_default_undeletable');
+  assert.equal(purgeReasonKey('layer.in_use'), 'purge.reason.layer_in_use');
+  assert.equal(purgeReasonKey('block.in_use'), 'purge.reason.block_in_use');
+  assert.equal(purgeReasonKey('style.standard_undeletable'), 'purge.reason.style_standard_undeletable');
+  assert.equal(purgeReasonKey('style.in_use'), 'purge.reason.style_in_use');
+  assert.equal(purgeReasonKey('linetype.continuous_undeletable'), 'purge.reason.linetype_continuous_undeletable');
+  assert.equal(purgeReasonKey('linetype.in_use'), 'purge.reason.linetype_in_use');
+  assert.equal(purgeReasonKey('other.code'), 'purge.reason.unknown');
+  assert.equal(purgeReasonKey(null), 'purge.reason.unknown');
+  assert.deepEqual(purgeReasonCodes(CANDIDATES), ['block.in_use', 'layer.default_undeletable']);
+  for (const [code, key] of Object.entries(PURGE_REASON_KEYS)) {
+    assert.equal(typeof en[key], 'string', `en ${code} -> ${key}`);
+    assert.equal(typeof zh[key], 'string', `zh ${code} -> ${key}`);
+    assert.ok(en[key].trim() && zh[key].trim(), key);
+  }
+  assert.equal(typeof en['purge.reason.unknown'], 'string');
+  assert.equal(typeof zh['purge.reason.unknown'], 'string');
 });
 
 test('the chrome surface store opens and closes purge idempotently', () => {
@@ -171,7 +350,7 @@ test('the chrome surface store opens and closes purge idempotently', () => {
   resetChromeSurfaces();
 });
 
-test('the dialog mounts through the shared surface with portal, modal and tab conventions', async () => {
+test('the dialog mounts through the shared surface with candidate rows, selection and reasons', async () => {
   const dialog = await readModule('components/PurgeDialog.tsx');
   assert.ok(dialog.includes('createPortal('));
   assert.ok(dialog.includes('role="dialog"'));
@@ -183,16 +362,27 @@ test('the dialog mounts through the shared surface with portal, modal and tab co
   assert.ok(dialog.includes('useConfirmDialogFocus('));
   assert.ok(dialog.includes('onPointerDown={event => { if (event.target === event.currentTarget) onClose(); }}'));
   assert.ok(dialog.includes("import './purge-dialog.css'"));
-  assert.ok(dialog.includes('purgeCheckedCommands(checked)'));
+  assert.ok(dialog.includes('purgeCheckedCommands(candidates, checked)'));
   assert.ok(dialog.includes('purgeAllCommands()'));
   assert.ok(dialog.includes('await shell.submitCommand(line)'));
   assert.ok(dialog.includes('for (const line of lines)'));
+  assert.ok(dialog.includes('readPurgeCandidates(invoke)'));
   assert.ok(dialog.includes('purge.no_document'));
   assert.ok(dialog.includes('purge.checked'));
   assert.ok(dialog.includes('purge.all'));
   assert.ok(dialog.includes('purge.close'));
   assert.ok(dialog.includes('purge.help_pending'));
+  assert.ok(dialog.includes('purge.check_all'));
+  assert.ok(dialog.includes('purge.clear_all'));
+  assert.ok(dialog.includes('purge.loading'));
+  assert.ok(dialog.includes('purge.retry'));
+  assert.ok(dialog.includes('purgeCandidateKey(candidate.kind, candidate.name)'));
+  assert.ok(dialog.includes('toggleCandidate(candidate)'));
+  assert.ok(dialog.includes('reasonLabel(candidate.reason)'));
+  assert.ok(dialog.includes('purge.candidates_error'));
   assert.equal(CJK.test(dialog), false, 'no hardcoded CJK');
+  assert.equal(dialog.includes('AutoCAD'), false, 'no vendor copy');
+  assert.equal(dialog.includes('2024'), false, 'no year copy');
 
   // The only submitted lines come from the model (never a literal bare PURGE).
   assert.equal(/submitCommand\(\s*['"`]PURGE['"`]\s*\)/.test(dialog), false);
@@ -203,39 +393,44 @@ test('the dialog mounts through the shared surface with portal, modal and tab co
     dialog.indexOf('purge-options-heading'),
     dialog.indexOf('purge-unnamed-heading'),
   );
-  assert.ok(optionsBlock.includes('title={t(\'purge.options.pending\')}'));
+  assert.ok(optionsBlock.includes("title={t('purge.options.pending')}"));
   assert.ok(optionsBlock.includes('disabled'));
   assert.equal(optionsBlock.includes('onClick'), false, 'Options placeholders are not clickable');
   const unnamedBlock = dialog.slice(
     dialog.indexOf('purge-unnamed-heading'),
     dialog.indexOf('purge-dialog__messages'),
   );
-  assert.ok(unnamedBlock.includes('title={t(\'purge.unnamed.pending\')}'));
+  assert.ok(unnamedBlock.includes("title={t('purge.unnamed.pending')}"));
   assert.ok(unnamedBlock.includes('disabled'));
   assert.equal(unnamedBlock.includes('onClick'), false, 'Unnamed-object placeholders are not clickable');
 
-  // The Find Non-Purgeable view is a disabled placeholder (no submit path).
+  // The Find Non-Purgeable view lists the host reasons read-only (no submit path).
   const nonPurgeableBlock = dialog.slice(
     dialog.indexOf('purge-panel-nonPurgeable'),
     dialog.indexOf('purge-dialog__messages'),
   );
   assert.ok(nonPurgeableBlock.includes('purge.tree.named_in_use'));
-  assert.ok(nonPurgeableBlock.includes('purge.nonpurgeable.pending'));
+  assert.ok(nonPurgeableBlock.includes('purge.nonpurgeable.empty'));
   assert.ok(nonPurgeableBlock.includes('purge.nonpurgeable.reasons'));
+  assert.ok(nonPurgeableBlock.includes('purge.nonpurgeable.reasons_pending'));
   assert.ok(nonPurgeableBlock.includes('purge.nonpurgeable.details'));
+  assert.ok(nonPurgeableBlock.includes('reasonLabel(candidate.reason)'));
   assert.ok(nonPurgeableBlock.includes('disabled'));
   assert.equal(nonPurgeableBlock.includes('submitCommand'), false);
 
-  // Unmodelled tree rows render a disabled checkbox and a Not-modelled tag.
+  // Unmodelled tree rows render a disabled checkbox and a Not-modelled tag; the
+  // modeled rows list real candidates with item checkboxes.
   const treeBlock = dialog.slice(
     dialog.indexOf('purge.tree.named_not_used'),
     dialog.indexOf('purge-preview-heading'),
   );
-  assert.ok(treeBlock.includes("row.kind === null ? 'is-unmodeled' : ''"));
   assert.ok(treeBlock.includes("t('purge.unmodeled')"));
   assert.ok(treeBlock.includes("t('purge.type.unmodeled_hint')"));
   assert.ok(treeBlock.includes('<input type="checkbox" disabled aria-label={t(row.labelKey)} />'));
-  assert.equal(treeBlock.includes('onClick'), false, 'tree rows have no click handler; unmodelled rows are inert');
+  assert.ok(treeBlock.includes('purgeKindCandidates(candidates, candidateKind)'));
+  assert.ok(treeBlock.includes('purgeKindCheckState(candidates, candidateKind, checked)'));
+  assert.ok(treeBlock.includes('className="purge-dialog__tree-row is-item"'));
+  assert.ok(treeBlock.includes('purgeCandidateKey(candidate.kind, candidate.name)'));
 
   // Help is disabled with its pending title; footer actions gate on the model.
   assert.match(
@@ -244,9 +439,9 @@ test('the dialog mounts through the shared surface with portal, modal and tab co
   );
   assert.ok(dialog.includes('disabled={!canChecked}'));
   assert.ok(dialog.includes('disabled={!canAll}'));
-  assert.ok(dialog.includes('purgeCheckedAllowed(checked, documentOpen, busy)'));
+  assert.ok(dialog.includes('purgeCheckedAllowed(candidates, checked, documentOpen, busy)'));
   assert.ok(dialog.includes('purgeAllAllowed(documentOpen, busy)'));
-  assert.ok(dialog.includes('view === \'purgeable\' && purgeCheckedAllowed'));
+  assert.ok(dialog.includes('view === \'purgeable\' && readyToCheck'));
   assert.ok(dialog.includes('view === \'purgeable\' && purgeAllAllowed'));
   assert.ok(dialog.includes('if (busy || !documentOpen || lines.length === 0) return;'));
   assert.ok(dialog.includes('setBusy(true)'));
@@ -258,7 +453,11 @@ test('the dialog mounts through the shared surface with portal, modal and tab co
   assert.ok(css.includes('.purge-dialog__backdrop'));
   assert.ok(css.includes('.purge-dialog__split[hidden]'));
   assert.ok(css.includes('.purge-dialog__footer'));
+  assert.ok(css.includes('.purge-dialog__tree-row.is-item'));
+  assert.ok(css.includes('.purge-dialog__reason'));
   assert.equal(CJK.test(css), false, 'no hardcoded CJK in the stylesheet');
+  assert.equal(css.includes('AutoCAD'), false, 'no vendor copy in the stylesheet');
+  assert.equal(css.includes('2024'), false, 'no year copy in the stylesheet');
 });
 
 test('the surface, App, ChromeSurfaces and selector table wire bare PURGE to the dialog', async () => {
@@ -279,11 +478,12 @@ test('the surface, App, ChromeSurfaces and selector table wire bare PURGE to the
   assert.ok(selectors.includes('if (isPurgeDialogCommand(text)) return { kind: \'purge\' };'));
 });
 
-test('the Purge catalog keys exist in both languages with matching placeholders', () => {
+test('the Purge catalog keys exist in both languages with matching placeholders and no vendor copy', () => {
   const keys = [
     'purge.title', 'purge.tabs_label', 'purge.tab.purgeable', 'purge.tab.non_purgeable',
     'purge.tree.named_not_used', 'purge.tree.named_in_use', 'purge.tree.all_items',
-    'purge.tree.hint',
+    'purge.tree.hint', 'purge.check_all', 'purge.clear_all', 'purge.loading', 'purge.retry',
+    'purge.candidates_error', 'purge.item_invalid_name', 'purge.nonpurgeable.empty',
     'purge.type.blocks', 'purge.type.detail_view_style', 'purge.type.dimension_styles',
     'purge.type.groups', 'purge.type.layers', 'purge.type.linetypes', 'purge.type.materials',
     'purge.type.mline_styles', 'purge.type.multileader_styles', 'purge.type.plot_styles',
@@ -299,11 +499,15 @@ test('the Purge catalog keys exist in both languages with matching placeholders'
     'purge.nonpurgeable.reasons_pending', 'purge.nonpurgeable.details',
     'purge.nonpurgeable.named_item', 'purge.nonpurgeable.size',
     'purge.nonpurgeable.usage_count', 'purge.nonpurgeable.select_objects',
+    'purge.reason.layer_default_undeletable', 'purge.reason.layer_in_use',
+    'purge.reason.block_in_use', 'purge.reason.style_standard_undeletable',
+    'purge.reason.style_in_use', 'purge.reason.linetype_continuous_undeletable',
+    'purge.reason.linetype_in_use', 'purge.reason.unknown',
     'purge.no_document', 'purge.checked', 'purge.all', 'purge.close', 'purge.help',
     'purge.help_pending', 'purge.checked_none', 'purge.submitted',
     'purge.submitted_hint', 'purge.error.failed',
   ];
-  assert.equal(keys.length, 55);
+  assert.equal(keys.length, 70);
   for (const key of keys) {
     assert.equal(typeof zh[key], 'string', `zh-CN ${key}`);
     assert.equal(typeof en[key], 'string', `en ${key}`);
@@ -313,7 +517,11 @@ test('the Purge catalog keys exist in both languages with matching placeholders'
     const enPlaceholders = [...en[key].matchAll(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g)].map(m => m[1]).sort();
     assert.deepEqual(zhPlaceholders, enPlaceholders, key);
   }
-  // Official AutoCAD 2024 English labels.
+  for (const key of Object.keys(zh).filter(name => name.startsWith('purge.'))) {
+    assert.equal(/AutoCAD|2024/.test(zh[key]), false, `zh-CN ${key}`);
+    assert.equal(/AutoCAD|2024/.test(en[key]), false, `en ${key}`);
+  }
+  // Shared English labels.
   assert.equal(en['purge.title'], 'Purge');
   assert.equal(en['purge.tab.purgeable'], 'Purgeable Items');
   assert.equal(en['purge.tab.non_purgeable'], 'Find Non-Purgeable Items');
@@ -333,4 +541,6 @@ test('the Purge catalog keys exist in both languages with matching placeholders'
   assert.equal(en['purge.nonpurgeable.reasons'], 'Possible Reasons');
   assert.equal(en['purge.nonpurgeable.details'], 'Details');
   assert.equal(en['purge.nonpurgeable.select_objects'], 'Select Objects');
+  assert.equal(en['purge.check_all'], 'Check All');
+  assert.equal(en['purge.clear_all'], 'Clear All');
 });

@@ -2,12 +2,27 @@
 //! paths (split out of `app_utility` so that file stays inside the code-size
 //! gate).
 //!
+//! Two forms share this handler:
+//!
+//! * the whole-category form (`PURGE`, `PURGE LAYER|BLOCK|STYLE|LINETYPE`)
+//!   attempts every row of the targeted tables;
+//! * the named form (`PURGE <KIND> <name>...`) targets only the queried rows;
+//!   an unknown, ambiguous, in-use or undeletable name becomes a named
+//!   per-object refusal that removes nothing, while the remaining names of the
+//!   same invocation are still processed.
+//!
 //! Layer rows go through the ordinary `DELETELAYER` command path, so PURGE keeps
-//! its documented non-undoable layer behaviour. Block definitions, text styles and
-//! linetypes go through the database's single-purpose delete APIs and are staged
-//! as **one batch / one transaction / one undo step** per invocation, so undo
-//! restores every purged row and every purged block member. Each in-use object is
-//! a named per-object refusal that removes nothing.
+//! its documented non-undoable layer behaviour (it is out of scope for the
+//! one-step layer lane). Block definitions, text styles and linetypes go through
+//! the database's single-purpose delete APIs and are staged as **one batch /
+//! one transaction / one undo step** per invocation, so undo restores every
+//! purged row and every purged block member. Each in-use object is a named
+//! per-object refusal that removes nothing.
+//!
+//! **Declared limits**: an unnamed block-definition row (import-only, not
+//! addressable by name) is not a purge candidate; and a block freed only by
+//! this same invocation deleting the block that referenced it stays until the
+//! next `PURGE` (nested items are not modelled).
 
 use super::*;
 
@@ -17,8 +32,8 @@ use cad_db::DEFAULT_LAYER_NAME;
 use cad_history::DrawingUndoRecord;
 
 impl Application {
-    /// `PURGE` / `-PURGE`: remove unused named objects through the sanctioned
-    /// delete paths.
+    /// `PURGE` / `-PURGE` / `PURGE <KIND> [<name>...]`: remove unused named
+    /// objects through the sanctioned delete paths.
     ///
     /// Layer rows go through [`Self::layer_command_without_history`] with the
     /// ordinary `DELETELAYER` payload, so the active-layer fallback and override
@@ -39,18 +54,32 @@ impl Application {
     /// | style | `style.in_use` (entity / DIMSTYLE / MLEADERSTYLE) or `style.standard_undeletable` |
     /// | linetype | `linetype.in_use` (layer row / entity name) or `linetype.continuous_undeletable` |
     ///
-    /// **Declared limits**: an unnamed block-definition row (import-only, not
-    /// addressable by name) is not a purge candidate; and a block freed only by
-    /// this same invocation deleting the block that referenced it stays until the
-    /// next `PURGE` (AutoCAD's *Purge nested items* is not modelled).
+    /// The named form resolves each name against the drawing's own table with
+    /// the same exact-then-unique case-insensitive rule `RENAME` uses, so an
+    /// unknown (`<kind>.unknown`), ambiguous (`<kind>.ambiguous`) or empty
+    /// (`<kind>.name_empty`) name is a stable refusal rather than a silent skip.
+    /// Duplicate names in one line are applied once.
     pub(crate) fn purge(
         &mut self,
         session: &mut SessionState,
         command: &Command,
     ) -> CadResult<CommandOutcome> {
-        let target = match &command.payload {
-            CommandPayload::None => PurgeTarget::All,
-            CommandPayload::Purge(target) => *target,
+        let (target, requested_names): (PurgeTarget, Option<&[String]>) = match &command.payload {
+            CommandPayload::None => (PurgeTarget::All, None),
+            CommandPayload::Purge(target) => (*target, None),
+            CommandPayload::PurgeNamed(target, names) => {
+                if matches!(*target, PurgeTarget::All) {
+                    return Err(CadError::InvalidInput(
+                        "PURGE named form needs LAYER, BLOCK, STYLE or LINETYPE".into(),
+                    ));
+                }
+                if names.is_empty() {
+                    return Err(CadError::InvalidInput(
+                        "PURGE <KIND> <name>... needs at least one object name".into(),
+                    ));
+                }
+                (*target, Some(names.as_slice()))
+            }
             _ => {
                 return Err(CadError::InvalidInput(
                     "PURGE takes no payload or one named kind".into(),
@@ -64,11 +93,14 @@ impl Application {
         let mut layers_removed = 0usize;
         if matches!(target, PurgeTarget::All | PurgeTarget::Layer) {
             let drawing = document_drawing(self, command)?;
-            let names: Vec<String> = drawing
-                .layers()
-                .filter(|layer| layer.name != DEFAULT_LAYER_NAME)
-                .map(|layer| layer.name.clone())
-                .collect();
+            let names: Vec<String> = match requested_names {
+                Some(names) => unique_names(names),
+                None => drawing
+                    .layers()
+                    .filter(|layer| layer.name != DEFAULT_LAYER_NAME)
+                    .map(|layer| layer.name.clone())
+                    .collect(),
+            };
             for name in names {
                 let inner = with_payload(
                     command,
@@ -93,7 +125,10 @@ impl Application {
                     Err(error) => diagnostics.push(Diagnostic {
                         object: None,
                         code: "purge.layer_refused".into(),
-                        message: format!("PURGE: layer '{name}' was not removed: {error}"),
+                        message: format!(
+                            "PURGE: layer '{name}' was not removed: {}",
+                            refusal_text(&error)
+                        ),
                     }),
                 }
             }
@@ -104,7 +139,7 @@ impl Application {
         let mut tables_removed = 0usize;
         if !kinds.is_empty() {
             let (removed, table_changes, table_diagnostics) =
-                self.purge_named_tables(command, &kinds)?;
+                self.purge_named_tables(command, &kinds, requested_names)?;
             tables_removed = removed;
             if table_changes.is_some() {
                 changes = table_changes;
@@ -145,6 +180,7 @@ impl Application {
         &mut self,
         command: &Command,
         kinds: &[NamedObjectKind],
+        requested_names: Option<&[String]>,
     ) -> CadResult<(usize, Option<Arc<ChangeSet>>, Vec<Diagnostic>)> {
         use cad_db::{BlockPatch, BlockRow, StylePatch, StyleTableChanges};
 
@@ -162,11 +198,26 @@ impl Application {
         let mut removed = 0usize;
 
         if kinds.contains(&NamedObjectKind::Block) {
-            let named: Vec<(cad_domain::BlockId, String)> = drawing
+            let all_named: Vec<(cad_domain::BlockId, String)> = drawing
                 .block_metadata_entries()
                 .map(|(id, metadata)| (id, metadata.name.clone()))
                 .collect();
+            let named = match requested_names {
+                Some(names) => select_named_targets(
+                    &all_named,
+                    "block",
+                    "block",
+                    names,
+                    "purge.block_refused",
+                    &mut diagnostics,
+                ),
+                None => all_named,
+            };
+            let mut staged = std::collections::BTreeSet::new();
             for (id, name) in named {
+                if !staged.insert(id) {
+                    continue;
+                }
                 match drawing.ensure_block_deletable(id) {
                     Ok(()) => {
                         let Some(definition) = drawing.block(id).cloned() else {
@@ -202,18 +253,36 @@ impl Application {
                     Err(error) => diagnostics.push(Diagnostic {
                         object: None,
                         code: "purge.block_refused".into(),
-                        message: format!("PURGE: block '{name}' was not removed: {error}"),
+                        message: format!(
+                            "PURGE: block '{name}' was not removed: {}",
+                            refusal_text(&error)
+                        ),
                     }),
                 }
             }
         }
 
         if kinds.contains(&NamedObjectKind::Style) {
-            let styles: Vec<(cad_domain::StyleId, String)> = drawing
+            let all_styles: Vec<(cad_domain::StyleId, String)> = drawing
                 .styles()
                 .map(|row| (row.id, row.name.clone()))
                 .collect();
+            let styles = match requested_names {
+                Some(names) => select_named_targets(
+                    &all_styles,
+                    "style",
+                    "text style",
+                    names,
+                    "purge.style_refused",
+                    &mut diagnostics,
+                ),
+                None => all_styles,
+            };
+            let mut staged = std::collections::BTreeSet::new();
             for (id, name) in styles {
+                if !staged.insert(id) {
+                    continue;
+                }
                 match drawing.ensure_style_deletable(id) {
                     Ok(()) => {
                         style_patches.push(StylePatch {
@@ -236,18 +305,36 @@ impl Application {
                     Err(error) => diagnostics.push(Diagnostic {
                         object: None,
                         code: "purge.style_refused".into(),
-                        message: format!("PURGE: text style '{name}' was not removed: {error}"),
+                        message: format!(
+                            "PURGE: text style '{name}' was not removed: {}",
+                            refusal_text(&error)
+                        ),
                     }),
                 }
             }
         }
 
         if kinds.contains(&NamedObjectKind::Linetype) {
-            let linetypes: Vec<(cad_domain::LinetypeId, String)> = drawing
+            let all_linetypes: Vec<(cad_domain::LinetypeId, String)> = drawing
                 .linetypes()
                 .map(|row| (row.id, row.name.clone()))
                 .collect();
+            let linetypes = match requested_names {
+                Some(names) => select_named_targets(
+                    &all_linetypes,
+                    "linetype",
+                    "linetype",
+                    names,
+                    "purge.linetype_refused",
+                    &mut diagnostics,
+                ),
+                None => all_linetypes,
+            };
+            let mut staged = std::collections::BTreeSet::new();
             for (id, name) in linetypes {
+                if !staged.insert(id) {
+                    continue;
+                }
                 match drawing.ensure_linetype_deletable(id) {
                     Ok(()) => {
                         linetype_patches.push(cad_history::linetype_patch(
@@ -266,7 +353,10 @@ impl Application {
                     Err(error) => diagnostics.push(Diagnostic {
                         object: None,
                         code: "purge.linetype_refused".into(),
-                        message: format!("PURGE: linetype '{name}' was not removed: {error}"),
+                        message: format!(
+                            "PURGE: linetype '{name}' was not removed: {}",
+                            refusal_text(&error)
+                        ),
                     }),
                 }
             }
@@ -317,4 +407,60 @@ impl Application {
         )?;
         Ok((removed, Some(Arc::new(change_set)), diagnostics))
     }
+}
+
+/// The human-readable message of a refusal, without the `CadError` Debug
+/// wrapper: every `ensure_*`/`resolve_unique` refusal starts with its stable
+/// `code:` prefix, which the diagnostic message preserves verbatim.
+fn refusal_text(error: &CadError) -> String {
+    match error {
+        CadError::InvalidInput(message) | CadError::Unsupported(message) => message.clone(),
+        other => format!("{other:?}"),
+    }
+}
+
+/// Deduplicate requested names by their trimmed spelling, preserving order.
+fn unique_names(names: &[String]) -> Vec<String> {
+    let mut seen = std::collections::BTreeSet::new();
+    let mut unique = Vec::new();
+    for name in names {
+        if seen.insert(name.trim().to_string()) {
+            unique.push(name.clone());
+        }
+    }
+    unique
+}
+
+/// Resolve requested names against one table's `(id, stored name)` rows.
+///
+/// Unresolved names become per-object refusal diagnostics (with the resolver's
+/// stable `code:` prefix); resolved names keep the stored spelling and table
+/// order of the request. Resolved ids are returned in request order.
+fn select_named_targets<K: Copy + Eq + std::fmt::Debug>(
+    rows: &[(K, String)],
+    key: &str,
+    label: &str,
+    names: &[String],
+    refusal_code: &str,
+    diagnostics: &mut Vec<Diagnostic>,
+) -> Vec<(K, String)> {
+    let mut selected = Vec::new();
+    for name in unique_names(names) {
+        match super::resolve_unique(key, label, &name, rows.to_vec()) {
+            Ok(id) => {
+                if let Some((_, stored)) = rows.iter().find(|(row_id, _)| *row_id == id) {
+                    selected.push((id, stored.clone()));
+                }
+            }
+            Err(error) => diagnostics.push(Diagnostic {
+                object: None,
+                code: refusal_code.to_string(),
+                message: format!(
+                    "PURGE: {label} '{name}' was not removed: {}",
+                    refusal_text(&error)
+                ),
+            }),
+        }
+    }
+    selected
 }

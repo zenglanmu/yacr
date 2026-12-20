@@ -168,23 +168,43 @@ pub const DASH_SCALELIST_SELECTOR: &str = "-SCALELISTEDIT";
 pub const MREDO_SELECTOR: &str = "MREDO";
 /// `MULTIPLE [command]`: arm the session repeat flag.
 pub const MULTIPLE_SELECTOR: &str = "MULTIPLE";
-/// Parse the argument of a `PURGE` selector: one full kind word, or none.
+/// One parsed `PURGE` argument line: a full kind word and optional object names.
 ///
-/// `LAYER` is the only kind with a database delete API in this build; `BLOCK`,
-/// `STYLE` and `LINETYPE` are admitted so the application can refuse them **by
-/// name** (never as an unknown word). A partial spelling is refused.
-pub fn parse_purge_argument(argument: &str) -> Option<PurgeTarget> {
-    match argument.trim().to_ascii_uppercase().as_str() {
-        "LAYER" => Some(PurgeTarget::Layer),
-        "BLOCK" => Some(PurgeTarget::Block),
-        "STYLE" => Some(PurgeTarget::Style),
-        "LINETYPE" => Some(PurgeTarget::Linetype),
-        _ => None,
-    }
+/// `PURGE LAYER` (no names) keeps the whole-category form; `PURGE LAYER "My
+/// Layer" OTHER` names the exact rows to target. The names are handed to the
+/// command layer verbatim (quote-aware tokenisation, empty tokens preserved so
+/// the host can refuse them by name); the application resolves them against the
+/// drawing's own tables.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PurgeArgument {
+    pub target: PurgeTarget,
+    pub names: Vec<String>,
+}
+/// Parse the argument of a `PURGE` selector: `<kind>` or `<kind> <name>...`.
+///
+/// The kind word is matched case-insensitively; the remaining tokens are
+/// quote-aware names. A partial/unknown kind or an unbalanced quote is refused.
+pub fn parse_purge_argument(argument: &str) -> Option<PurgeArgument> {
+    let tokens = split_quoted_tokens(argument)?;
+    let first = tokens.first()?;
+    let target = match first.trim().to_ascii_uppercase().as_str() {
+        "LAYER" => PurgeTarget::Layer,
+        "BLOCK" => PurgeTarget::Block,
+        "STYLE" => PurgeTarget::Style,
+        "LINETYPE" => PurgeTarget::Linetype,
+        _ => return None,
+    };
+    Some(PurgeArgument {
+        target,
+        names: tokens[1..].to_vec(),
+    })
 }
 /// The stable refusal for a `PURGE` argument outside the kind grammar.
 pub fn invalid_purge_argument_reason(text: &str) -> String {
-    format!("invalid PURGE argument: '{text}' (expected LAYER, BLOCK, STYLE or LINETYPE)")
+    format!(
+        "invalid PURGE argument: '{text}' (expected LAYER, BLOCK, STYLE or LINETYPE, optionally \
+         followed by quoted object names)"
+    )
 }
 /// Parse the argument of a `RENAME` selector: `<kind> <old> <new>`.
 ///
