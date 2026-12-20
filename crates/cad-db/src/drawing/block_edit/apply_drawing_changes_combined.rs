@@ -183,7 +183,12 @@ impl DrawingDatabase {
                 let staged_layers = if layer_changes.is_empty() {
                     BTreeSet::new()
                 } else {
-                    validate_layer_batch(self, layer_changes, &post_batch)?
+                    validate_layer_batch(
+                        self,
+                        layer_changes,
+                        &post_batch,
+                        geometry_check == EntityGeometryCheck::RestoreStored,
+                    )?
                 };
                 let staged_blocks = if block_changes.is_empty() {
                     BTreeSet::new()
@@ -283,9 +288,10 @@ impl DrawingDatabase {
         // name its own key and its provenance block must exist **after** the
         // batch (the same block view the block/entity validators use), and a
         // delete must name an existing row. The whole post-batch xref table is
-        // then checked for dangling provenance blocks, so a block delete that
-        // another reference still points at is refused all-or-nothing.
-        if !xref_changes.is_empty() {
+        // then checked for dangling provenance blocks whenever the batch
+        // touches blocks or xref rows, so a block delete that another reference
+        // still points at is refused all-or-nothing (no ChangeSet, no revision).
+        if !xref_changes.is_empty() || !block_changes.is_empty() {
             let block_exists_after = |id: BlockId| -> bool {
                 match block_changes.iter().find(|(changed, _)| *changed == id) {
                     Some((_, Some(_))) => true,
@@ -293,49 +299,55 @@ impl DrawingDatabase {
                     None => self.blocks.contains_key(&id),
                 }
             };
-            let mut seen_xrefs = BTreeSet::new();
-            for (name, change) in xref_changes {
-                if !seen_xrefs.insert(name.as_str()) {
-                    return Err(CadError::Invariant(format!(
-                        "transaction {transaction:?} modifies external reference {name:?} twice"
-                    )));
-                }
-                if name.trim().is_empty() {
-                    return Err(CadError::InvalidInput(
-                        "xref.name_empty: an external-reference row cannot have an empty name"
-                            .into(),
-                    ));
-                }
-                match change {
-                    Some(reference) => {
-                        if reference.name != *name {
-                            return Err(CadError::InvalidInput(format!(
-                                "xref.name_mismatch: row key {name:?} does not match the \
-                                 reference name {:?}",
-                                reference.name
-                            )));
-                        }
-                        if let Some(block) = reference.block {
-                            if !block_exists_after(block) {
+            if !xref_changes.is_empty() {
+                let mut seen_xrefs = BTreeSet::new();
+                for (name, change) in xref_changes {
+                    if !seen_xrefs.insert(name.as_str()) {
+                        return Err(CadError::Invariant(format!(
+                            "transaction {transaction:?} modifies external reference {name:?} \
+                             twice"
+                        )));
+                    }
+                    if name.trim().is_empty() {
+                        return Err(CadError::InvalidInput(
+                            "xref.name_empty: an external-reference row cannot have an empty name"
+                                .into(),
+                        ));
+                    }
+                    match change {
+                        Some(reference) => {
+                            if reference.name != *name {
                                 return Err(CadError::InvalidInput(format!(
-                                    "xref.block_missing: external reference '{name}' names block \
-                                     {} which does not exist after this batch",
-                                    block.0
+                                    "xref.name_mismatch: row key {name:?} does not match the \
+                                     reference name {:?}",
+                                    reference.name
+                                )));
+                            }
+                            if let Some(block) = reference.block {
+                                if !block_exists_after(block) {
+                                    return Err(CadError::InvalidInput(format!(
+                                        "xref.block_missing: external reference '{name}' names \
+                                         block {} which does not exist after this batch",
+                                        block.0
+                                    )));
+                                }
+                            }
+                        }
+                        None => {
+                            if !self.external_references.contains_key(name) {
+                                return Err(CadError::InvalidInput(format!(
+                                    "xref.detach_unknown: cannot delete external-reference row \
+                                     '{name}'; it does not exist"
                                 )));
                             }
                         }
                     }
-                    None => {
-                        if !self.external_references.contains_key(name) {
-                            return Err(CadError::InvalidInput(format!(
-                                "xref.detach_unknown: cannot delete external-reference row \
-                                 '{name}'; it does not exist"
-                            )));
-                        }
-                    }
                 }
             }
-            // The final table must have no dangling provenance block.
+            // The final table must have no dangling provenance block. This also
+            // runs for a block-only batch (for example a block purge/replay):
+            // deleting a block an external reference still names is refused
+            // before any mutation.
             for (name, reference) in self.external_references.iter() {
                 let final_row = match xref_changes
                     .iter()

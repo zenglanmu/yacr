@@ -137,6 +137,7 @@ pub(super) fn validate_layer_batch(
     db: &DrawingDatabase,
     layer_changes: &[(LayerId, Option<LayerRow>)],
     post_batch: &[&DbEntity],
+    restore_stored: bool,
 ) -> CadResult<BTreeSet<LayerId>> {
     let mut seen = BTreeSet::new();
     let mut staged = BTreeSet::new();
@@ -153,7 +154,21 @@ pub(super) fn validate_layer_batch(
                     row.layer.id
                 )));
             }
-            validated_layer_name(&row.layer.name)?;
+            if restore_stored {
+                // History replay restores rows the database (or the importer)
+                // itself held: an xref-dependent layer name is namespaced
+                // `<xref>|<layer>` and legitimately contains '|', which a new
+                // layer write refuses. A restored row only has to stay a
+                // non-empty name; the uniqueness rule below still runs.
+                if row.layer.name.trim().is_empty() {
+                    return Err(CadError::InvalidInput(
+                        "layer.name_empty: a layer name must not be empty or whitespace-only"
+                            .into(),
+                    ));
+                }
+            } else {
+                validated_layer_name(&row.layer.name)?;
+            }
             staged.insert(*id);
         }
     }
