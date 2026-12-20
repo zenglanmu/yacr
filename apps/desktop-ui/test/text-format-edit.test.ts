@@ -55,6 +55,8 @@ function charStyles(raw) {
           bold: run.bold,
           italic: run.italic,
           underline: run.underline,
+          overline: run.overline,
+          strike: run.strike,
           color: run.color,
         });
       }
@@ -91,6 +93,28 @@ test('bold, italic and underline toggle on the whole text and back', () => {
     assert.equal(mtextPlainText(serialized), 'Hello');
     const again = parseDoc(serialized);
     const off = editOk(toggle(again, mtextEditFullRange(again)));
+    const offRaw = serializeMtextEdit(off);
+    assert.equal(mtextPlainText(offRaw), 'Hello');
+    assert.deepEqual(parseMtext(offRaw).paragraphs, parseMtext('Hello').paragraphs);
+  }
+});
+
+test('overline and strikethrough toggle on the whole text and back', () => {
+  for (const [attr, field, code] of [
+    ['overline', 'overline', '\\O'],
+    ['strike', 'strike', '\\K'],
+  ]) {
+    const doc = parseDoc('Hello');
+    const on = editOk(applyMtextFormat(doc, mtextEditFullRange(doc), { kind: 'toggle-emphasis', attr }));
+    const serialized = serializeMtextEdit(on);
+    assert.ok(serialized.includes(code), `${field} code`);
+    const parsedOn = parseMtext(serialized);
+    assert.equal(parsedOn.paragraphs.length, 1);
+    assert.equal(parsedOn.paragraphs[0].runs.length, 1);
+    assert.equal(parsedOn.paragraphs[0].runs[0][field], true);
+    assert.equal(mtextPlainText(serialized), 'Hello');
+    const again = parseDoc(serialized);
+    const off = editOk(applyMtextFormat(again, mtextEditFullRange(again), { kind: 'toggle-emphasis', attr }));
     const offRaw = serializeMtextEdit(off);
     assert.equal(mtextPlainText(offRaw), 'Hello');
     assert.deepEqual(parseMtext(offRaw).paragraphs, parseMtext('Hello').paragraphs);
@@ -318,8 +342,8 @@ test('the selection helper never fabricates a selection', () => {
   );
 });
 
-test('clear formatting clears only the four editable attributes', () => {
-  const raw = '\\fArial|b1|i1;\\H2;\\L\\C1;X';
+test('clear formatting clears only the six editable character attributes', () => {
+  const raw = '\\fArial|b1|i1;\\H2;\\L\\O\\K\\C1;X';
   const doc = parseDoc(raw);
   const cleared = editOk(clearMtextFormatting(doc, mtextEditFullRange(doc)));
   const run = parseMtext(serializeMtextEdit(cleared)).paragraphs[0].runs[0];
@@ -327,9 +351,32 @@ test('clear formatting clears only the four editable attributes', () => {
   assert.equal(run.bold, false);
   assert.equal(run.italic, false);
   assert.equal(run.underline, false);
+  assert.equal(run.overline, false);
+  assert.equal(run.strike, false);
   assert.equal(run.color, null);
   assert.equal(run.font, 'Arial');
   assert.deepEqual(run.height, { kind: 'absolute', value: 2 });
+});
+
+test('clear formatting on a subrange leaves the other segment untouched', () => {
+  const raw = '{\\L\\O\\K\\C1;AB}{\\L\\C2;CD}';
+  const doc = parseDoc(raw);
+  assert.equal(mtextEditPlain(doc), 'ABCD');
+  const cleared = editOk(clearMtextFormatting(doc, { start: 2, end: 4 }));
+  const styles = charStyles(serializeMtextEdit(cleared));
+  assert.equal(styles.length, 4);
+  assert.ok(
+    styles.slice(0, 2).every(entry =>
+      entry.underline && entry.overline && entry.strike &&
+      entry.color && entry.color.kind === 'aci' && entry.color.index === 1),
+    'the unselected segment keeps its decoration and colour',
+  );
+  assert.ok(
+    styles.slice(2).every(entry =>
+      !entry.underline && !entry.overline && !entry.strike && entry.color === null),
+    'the selected segment loses only the character attributes',
+  );
+  assert.equal(mtextPlainText(serializeMtextEdit(cleared)), 'ABCD');
 });
 
 test('bold toggle preserves the declared font family', () => {

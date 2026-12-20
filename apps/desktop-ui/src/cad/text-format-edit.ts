@@ -6,9 +6,8 @@
 // item keeps the source token's exact raw spelling, so escapes (`\{`, `\~`,
 // `%%d`, `\U+XXXX`, `^I`) and breaks survive an edit verbatim. Each item's
 // style snapshot mirrors the decoder's `MtextRun` fields; the writer re-emits
-// the whole snapshot so editing one attribute never drops another. The
-// editable surface this round is bold, italic, underline and colour (ACI or
-// true colour).
+// the whole snapshot so editing one attribute never drops another. The editable
+// surface is bold, italic, underline, overline, strike and colour (ACI or rgb).
 //
 // **Roundtrip.** `serializeMtextEdit` emits each same-style stretch inside its
 // own `{}` group with the codes that rebuild its style from the initial state.
@@ -20,19 +19,16 @@
 //
 // **Unknown and malformed codes.** An unrecognised code (`\Z`) stays an atomic
 // text token, is re-emitted verbatim and decodes to the same literal text and
-// `mtext.unknown_code` issue. Malformed markup (bad value, missing `;`, bad
-// `\U+` escape, bad `\S` stack, trailing backslash) is refused by
-// `parseMtextEdit` with `malformed_markup`. Other known codes (`\f`, `\H`,
-// `\W`, `\Q`, `\A`, `\O`, `\K`, `\S`, `\T`, `\B`, `\p`) are carried through
-// the model and re-emitted from the parsed state, never dropped.
+// `mtext.unknown_code` issue. Malformed markup is refused by `parseMtextEdit`
+// with `malformed_markup`; other known codes (`\f`, `\H`, `\W`, `\Q`, `\A`,
+// `\O`, `\K`, `\S`, `\T`, `\B`, `\p`) are carried through and re-emitted,
+// never dropped.
 //
-// **Ranges.** A range addresses the decoded plain text (`mtextPlainText`,
-// paragraphs joined with `\n`) in UTF-16 code units. A boundary inside an
-// indivisible token (`\{`, `^I`, a stack, an unknown code, an astral `\U+…`
-// escape) is refused with `split_atom`; an empty range is refused with
-// `empty_selection`, never submitted. `clearMtextFormatting` clears the four.
+// **Ranges.** A range addresses the decoded plain text in UTF-16 code units;
+// a boundary inside an indivisible token (`\{`, `^I`, a stack, an unknown
+// code, an astral `\U+…` escape) is refused with `split_atom`; an empty range
+// is refused with `empty_selection`. `clearMtextFormatting` clears the six.
 import { MTEXT_ISSUE, parseMtext, type MtextColor, type MtextHeight, type MtextIssue, type MtextStack } from './text-format.ts';
-
 /** The style snapshot carried by one styled item; mirrors `MtextRun`. */
 export interface MtextEditStyle {
   readonly font: string | null;
@@ -97,9 +93,9 @@ export type MtextEditResult =
   | { readonly ok: true; readonly doc: MtextEditDocument; readonly changed: boolean }
   | { readonly ok: false; readonly reason: MtextEditReason; readonly doc: MtextEditDocument };
 
-/** The edit requested on a range. `clear` clears the four editable attributes. */
+/** The edit requested on a range. `clear` clears the six character attributes. */
 export type MtextFormatChange =
-  | { readonly kind: 'toggle-emphasis'; readonly attr: 'bold' | 'italic' | 'underline' }
+  | { readonly kind: 'toggle-emphasis'; readonly attr: 'bold' | 'italic' | 'underline' | 'overline' | 'strike' }
   | { readonly kind: 'toggle-color'; readonly color: MtextColor }
   | { readonly kind: 'set-color'; readonly color: MtextColor | null }
   | { readonly kind: 'clear' };
@@ -883,13 +879,16 @@ function applyChangeToStyle(
       const next = targetFlag === null ? !style[change.attr] : targetFlag;
       if (change.attr === 'bold') return { ...style, bold: next };
       if (change.attr === 'italic') return { ...style, italic: next };
-      return { ...style, underline: next };
+      if (change.attr === 'underline') return { ...style, underline: next };
+      if (change.attr === 'overline') return { ...style, overline: next };
+      return { ...style, strike: next };
     }
     case 'toggle-color':
     case 'set-color':
       return { ...style, color: targetColor };
     case 'clear':
-      return { ...style, bold: false, italic: false, underline: false, color: null };
+      return { ...style, bold: false, italic: false, underline: false,
+        overline: false, strike: false, color: null };
   }
 }
 
@@ -991,7 +990,7 @@ export function toggleMtextColor(
   return applyMtextFormat(doc, range, { kind: 'toggle-color', color });
 }
 
-/** Clear bold, italic, underline and colour on the range (P1 editable attributes). */
+/** Clear bold, italic, underline, overline, strike and colour; font and metrics stay. */
 export function clearMtextFormatting(
   doc: MtextEditDocument,
   range: MtextEditRange,
