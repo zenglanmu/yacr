@@ -305,18 +305,40 @@ impl DrawingDatabase {
         self.blocks.get(&id)?.dynamic_visibility.as_ref()
     }
 
-    /// Whether an entity was baked hidden by the source file
-    /// (`EntityCommon::invisible`).
+    /// Whether an entity is effectively hidden for display.
     ///
-    /// This is the authoritative imported display state for top-level
-    /// model/paper-space entities; display and plot callers must skip such an
-    /// entity. Block members are judged by [`Self::block_member_visible`]
-    /// instead, because a resolved visibility state may override the baked flag.
+    /// Two independent reasons:
+    ///
+    /// 1. The source baked it `invisible` (`EntityCommon::invisible`), recorded
+    ///    in `hidden_entities`.
+    /// 2. The entity is an `INSERT` whose target block belongs to an external
+    ///    reference whose recorded status is **not loaded**. An unloaded (or
+    ///    otherwise non-loaded) reference keeps its row, block definitions and
+    ///    members, but its instances are not displayed as if the content were
+    ///    loaded. `-XREF UNLOAD` therefore needs no entity rewrite: changing
+    ///    the row status to `unloaded` hides the instances, and undo/reopen
+    ///    restore the display through the same rule.
+    ///
+    /// This is the authoritative display predicate for top-level model/paper
+    /// space entities; display and plot callers must skip such an entity.
+    /// Block members are judged by [`Self::block_member_visible`] instead,
+    /// because a resolved visibility state may override the baked flag (the
+    /// non-loaded-reference rule still applies to a member `INSERT`).
     ///
     /// Picking/selection deliberately does **not** consult this: a hidden
     /// entity keeps the pre-existing trade-off of remaining selectable.
     pub fn entity_hidden(&self, id: EntityId) -> bool {
-        self.hidden_entities.contains(&id)
+        if self.hidden_entities.contains(&id) {
+            return true;
+        }
+        let Some(entity) = self.entities.get(&id) else {
+            return false;
+        };
+        let SemanticGeometry::Insert { block, .. } = &entity.geometry else {
+            return false;
+        };
+        self.external_reference_for_block(*block)
+            .is_some_and(|reference| !reference.status.is_loaded())
     }
 
     /// Whether `member` of `block` is visible in the block's display state.
@@ -415,8 +437,9 @@ impl DrawingDatabase {
 
     /// External-reference metadata, in xref-name order.
     ///
-    /// Empty for a drawing with no xrefs. This is read-only import provenance;
-    /// there is no transaction path that mutates it.
+    /// Empty for a drawing with no xrefs. The rows start as import provenance;
+    /// `-XREF DETACH` and `-XREF UNLOAD` update them through the combined
+    /// drawing-changes path (one revision / one ChangeSet per command).
     pub fn external_references(&self) -> impl Iterator<Item = &ExternalReference> {
         self.external_references.values()
     }
