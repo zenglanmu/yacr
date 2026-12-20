@@ -53,6 +53,16 @@ impl Application {
                             "0"
                         }
                     ))
+                } else if name.trim().eq_ignore_ascii_case("ZOOMWHEEL") {
+                    Some(format!(
+                        "SYSVDLG ZOOMWHEEL = {} (integer); no document is open, so the session \
+                         mirror value is reported",
+                        if session.zoom_wheel_reversed() {
+                            "1"
+                        } else {
+                            "0"
+                        }
+                    ))
                 } else {
                     None
                 };
@@ -254,6 +264,12 @@ impl Application {
         if let Some(enabled) = parsed.vplayer_overrides_mode {
             session.set_vplayer_overrides_mode(enabled);
         }
+        // `ZOOMWHEEL`: update the session mirror; the host persists a changed
+        // mirror after the command returns through the one settings path
+        // (`SETVAR`/single-edit `SYSVDLG` already write through it).
+        if let Some(reversed) = parsed.zoom_wheel {
+            session.set_zoom_wheel_reversed(reversed);
+        }
         // The seven dynamic-input preference tokens: the session mirror is
         // updated here; the host persists a changed mirror after the command
         // returns through the one settings path.
@@ -408,6 +424,8 @@ struct ParsedAssignments {
     hatch_assoc: Option<bool>,
     // `VPLAYEROVERRIDESMODE`: the persisted viewport-override display/plot gate (0/1).
     vplayer_overrides_mode: Option<bool>,
+    // `ZOOMWHEEL`: the persisted mouse-wheel zoom direction (0/1).
+    zoom_wheel: Option<bool>,
     // The seven dynamic-input preference tokens (`DYNPIVIS`..`DYNINFOTIPS`).
     dyn_pi_vis: Option<u8>,
     dyn_pi_coords: Option<u8>,
@@ -556,6 +574,12 @@ impl ParsedAssignments {
                 "VPLAYEROVERRIDESMODE" => {
                     parsed.vplayer_overrides_mode = Some(
                         SessionState::parse_vplayer_overrides_mode(value)
+                            .ok_or_else(|| invalid_value(&name, value, "0 or 1"))?,
+                    )
+                }
+                "ZOOMWHEEL" => {
+                    parsed.zoom_wheel = Some(
+                        SessionState::parse_zoom_wheel(value)
                             .ok_or_else(|| invalid_value(&name, value, "0 or 1"))?,
                     )
                 }

@@ -118,6 +118,14 @@ pub struct SessionState {
     /// keeps it in step. Never a drawing value; `0` never prevents storing
     /// overrides.
     pub(crate) vplayer_overrides_mode: bool,
+    /// The `ZOOMWHEEL` switch (`0` default): whether the mouse wheel's zoom
+    /// direction is reversed (wheel forward zooms out, backward zooms in).
+    ///
+    /// Mirrored from the host's persisted `zoomWheel` preference on startup and
+    /// document replacement; the host's wheel handler reads this mirror and the
+    /// settings write (through `SETVAR`/`SYSVDLG`) keeps it in step. Never a
+    /// drawing value.
+    pub(crate) zoom_wheel_reversed: bool,
     /// A block name supplied by the typed `INSERT <name>` / `BLOCK <name>` form.
     ///
     /// Applied as the capture's terminal text as soon as its point complement is complete (one click then places/defines the named block); cleared on every

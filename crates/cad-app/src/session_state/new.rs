@@ -50,6 +50,7 @@ impl SessionState {
             hatch_assoc: crate::session_state::hatch_assoc::DEFAULT_HATCH_ASSOC,
             vplayer_overrides_mode:
                 crate::session_state::viewport_overrides_mode::DEFAULT_VPLAYER_OVERRIDES_MODE,
+            zoom_wheel_reversed: crate::session_state::zoom_wheel::DEFAULT_ZOOM_WHEEL_REVERSED,
             pending_tool_text: None,
             tool_generation: 0,
             generation: 0,

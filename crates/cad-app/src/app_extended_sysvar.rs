@@ -38,6 +38,7 @@
 //! | `HPASSOC` | session mirror of the persisted root `hatchAssoc` preference (default `1`) | `SETVAR HPASSOC 0|1` / `SYSVDLG HPASSOC 0|1` through the host settings write (durable in `preference.json`); the drawing is untouched |
 //! | `VPLAYEROVERRIDESMODE` | session mirror of the persisted root `vplayerOverridesMode` preference (default `1`) | `SETVAR VPLAYEROVERRIDESMODE 0|1` / `SYSVDLG VPLAYEROVERRIDESMODE 0|1` through the host settings write (durable in `preference.json`); the drawing is untouched |
 //! | `VPLAYEROVERRIDES` | read-only query of the active paper layout's current viewport | **read-only**: `SETVAR VPLAYEROVERRIDES <value>` / `SYSVDLG VPLAYEROVERRIDES <value>` are refused; nothing is written |
+//! | `ZOOMWHEEL` | session mirror of the persisted root `zoomWheel` preference (default `0`: forward zooms in) | `SETVAR ZOOMWHEEL 0|1` / `SYSVDLG ZOOMWHEEL 0|1` through the host settings write (durable in `preference.json`); the drawing is untouched |
 //!
 //! Every one of them is readable **and** writable through `SETVAR`, and the write
 //! reuses the ordinary command so there is exactly one setter per value.
@@ -73,7 +74,7 @@ use crate::app_utility::document_drawing;
 /// report order. `SETVAR`, `SYSVDLG` and the `SYSVARMONITOR` watch set read
 /// exactly this list, so a report can never advertise a variable the router does
 /// not model.
-pub const MODELLED_SYSTEM_VARIABLES: [&str; 45] = [
+pub const MODELLED_SYSTEM_VARIABLES: [&str; 46] = [
     "PDMODE",
     "PDSIZE",
     "SNAPUNIT",
@@ -178,6 +179,11 @@ pub const MODELLED_SYSTEM_VARIABLES: [&str; 45] = [
     // layout's current viewport stores any layer override. Model space and a
     // layout without a viewport report `0` (never a fabricated viewport).
     "VPLAYEROVERRIDES",
+    // `ZOOMWHEEL`: registry-scoped mouse-wheel zoom direction (default `0`:
+    // wheel forward zooms in, backward zooms out). Persisted in
+    // `preference.json` as the root `zoomWheel` leaf and mirrored into the
+    // session; `1` reverses the direction. Never a drawing value.
+    "ZOOMWHEEL",
 ];
 
 /// The modelled system variables that are **read-only**: a write through
@@ -319,6 +325,19 @@ pub fn modelled_system_variable(
             .to_string(),
             "integer",
         ),
+        // `ZOOMWHEEL` is the persisted mouse-wheel zoom direction (`1`/`0`).
+        // The session mirror is seeded from the host preference and written
+        // through the settings path, so the report cannot drift from
+        // `preference.json`.
+        "ZOOMWHEEL" => ModelledValue::Value(
+            if session.zoom_wheel_reversed() {
+                "1"
+            } else {
+                "0"
+            }
+            .to_string(),
+            "integer",
+        ),
         "TEXTSIZE" => match session.tool_parameter(ToolParameter::TextHeight) {
             ToolValue::Number(height) => ModelledValue::Value(height.to_string(), "real"),
             ToolValue::Flag(flag) => ModelledValue::Value(flag.to_string(), "boolean"),
@@ -431,6 +450,15 @@ impl Application {
                     "SETVAR VPLAYEROVERRIDESMODE = {} (integer); no document is open, so the \
                      session mirror value is reported",
                     if session.vplayer_overrides_mode() {
+                        "1"
+                    } else {
+                        "0"
+                    }
+                )),
+                "ZOOMWHEEL" => Some(format!(
+                    "SETVAR ZOOMWHEEL = {} (integer); no document is open, so the session mirror \
+                     value is reported",
+                    if session.zoom_wheel_reversed() {
                         "1"
                     } else {
                         "0"

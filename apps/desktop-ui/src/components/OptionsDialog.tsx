@@ -677,8 +677,9 @@ export function OptionsDialog({ onClose, closeFailure }: OptionsDialogProps) {
   const shellTab = tabEntry?.pending === true;
   const pendingEntry = pendingTab(tab);
   // The pending page body is pure disabled reference placeholders: the shells
-  // (`system`, `modeling3d`, `profiles`) render only it, and the mixed `files`
-  // page renders its real fonts rows above it.
+  // (`system`, `profiles`) render only it, and the mixed `files` page renders
+  // its real fonts rows above it. `modeling3d` renders its real ZOOMWHEEL row
+  // above the text-only omitted notice instead.
   const pending = pendingEntry ? (
     <PendingPageView
       page={pendingEntry.page}
@@ -686,7 +687,7 @@ export function OptionsDialog({ onClose, closeFailure }: OptionsDialogProps) {
       t={t}
     />
   ) : null;
-  // The six real pages carry a text-only statement naming the official groups
+  // The seven real pages carry a text-only statement naming the official groups
   // and fields this build omits; it adds no controls and no stored value.
   const omittedEntry = omittedPage(tab);
   const omitted = omittedEntry ? <OmittedNotice page={omittedEntry} t={t} /> : null;

@@ -87,6 +87,7 @@ mod xclip;
 mod xref_status;
 mod zoom_argument;
 mod zoom_object_xp;
+mod zoom_wheel_setting;
 mod zoom_window_previous;
 
 /// A committed synthetic, writer-produced AC1032 DWG with four LINE

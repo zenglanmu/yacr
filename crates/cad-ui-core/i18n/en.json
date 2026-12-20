@@ -8947,5 +8947,20 @@
   "references.detach.refusal.missing_row": "The reference is no longer in the host rows; nothing was sent.",
   "dim_style.current_undeletable": "The current dimension style cannot be deleted.",
   "dim_style.in_use_undeletable": "A dimension style in use cannot be deleted.",
-  "dim_style.pending.alt_postfix": "Prefix/suffix:"
+  "dim_style.pending.alt_postfix": "Prefix/suffix:",
+  "dim_style.pending.alt_prefix": "Prefix:",
+  "dim_style.pending.alt_suffix": "Suffix:",
+  "options.field.zoomWheel": "Reverse Mouse Wheel Zoom",
+  "options.help.zoomWheel": "When checked, rolling the wheel forward zooms out and rolling it backward zooms in; unchecked (the default) rolls the wheel forward to zoom in. The setting is stored in the preference file, not in the drawing.",
+  "options.omitted.modeling3d.note": "The Reverse Mouse Wheel Zoom row above is this build's 3D Modeling setting; the other official 3D Crosshairs, Display Tools in Viewport, 3D Objects, 3D Navigation and Dynamic Input groups below are not modeled.",
+  "options.omitted.modeling3d.group.crosshairs_3d": "3D Crosshairs",
+  "options.omitted.modeling3d.fields.crosshairs_3d": "Show Z Axis in Crosshairs, Label Axes in Standard Crosshairs, Show Labels for Dynamic UCS, Crosshair Labels",
+  "options.omitted.modeling3d.group.display_tools_in_viewport": "Display Tools in Viewport",
+  "options.omitted.modeling3d.fields.display_tools_in_viewport": "Display the ViewCube, Display the UCS Icon, Display the Viewport Controls",
+  "options.omitted.modeling3d.group.objects_3d": "3D Objects",
+  "options.omitted.modeling3d.fields.objects_3d": "Visual Style While Creating 3D Objects, Deletion Control While Creating 3D Objects, Isolines on Surfaces and Meshes, Maximum Point Cloud Points Per Drawing (Legacy), Tessellation, Mesh Primitives, Surface Analysis",
+  "options.omitted.modeling3d.group.navigation_3d": "3D Navigation",
+  "options.omitted.modeling3d.fields.navigation_3d": "Walk and Fly, Animation, ViewCube, SteeringWheel",
+  "options.omitted.modeling3d.group.dynamic_input": "Dynamic Input",
+  "options.omitted.modeling3d.fields.dynamic_input": "Show Z Field for Pointer Input"
 }

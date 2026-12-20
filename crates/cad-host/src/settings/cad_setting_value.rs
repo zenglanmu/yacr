@@ -144,6 +144,12 @@ impl HostCore {
             }
             CadSettingKey::MsaaMode => self.apply_msaa_mode(&value),
             CadSettingKey::ImportMaxMeshEdges => self.apply_import_max_mesh_edges(&value),
+            CadSettingKey::ZoomWheel => {
+                let CadSettingValue::Bool(reversed) = value else {
+                    return Err(CadError::InvalidInput(SETTINGS_INVALID_VALUE.into()));
+                };
+                self.apply_zoom_wheel(reversed)
+            }
         }
     }
 
@@ -513,6 +519,14 @@ impl HostCore {
             .borrow_mut()
             .session
             .set_vplayer_overrides_mode(vplayer_overrides_mode);
+        // `ZOOMWHEEL` is a root preference too: seed its session mirror from the
+        // effective `zoomWheel` leaf (default `0`) so a fresh session and a
+        // document replacement agree with `SETVAR ZOOMWHEEL` and the wheel path.
+        let zoom_wheel = self.zoom_wheel();
+        self.controller
+            .borrow_mut()
+            .session
+            .set_zoom_wheel_reversed(zoom_wheel);
         if snap_enabled.is_none()
             && hover_preview.is_none()
             && grid_snap_enabled.is_none()

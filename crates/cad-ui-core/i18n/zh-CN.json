@@ -8947,5 +8947,20 @@
   "references.detach.refusal.missing_row": "宿主返回的列表行中已没有该引用；未发送命令。",
   "dim_style.current_undeletable": "当前标注样式不能删除。",
   "dim_style.in_use_undeletable": "正在使用的标注样式不能删除。",
-  "dim_style.pending.alt_postfix": "前缀/后缀:"
+  "dim_style.pending.alt_postfix": "前缀/后缀:",
+  "dim_style.pending.alt_prefix": "前缀:",
+  "dim_style.pending.alt_suffix": "后缀:",
+  "options.field.zoomWheel": "反转鼠标滚轮缩放",
+  "options.help.zoomWheel": "勾选后，向前滚动滚轮缩小、向后滚动滚轮放大；默认不勾选时向前滚动滚轮放大。该设置保存在首选项文件中，不写入图形。",
+  "options.omitted.modeling3d.note": "上方的反转鼠标滚轮缩放是本构建的三维建模设置；下方其余官方三维十字光标、视口工具、三维对象、三维导航和动态输入分组未建模。",
+  "options.omitted.modeling3d.group.crosshairs_3d": "三维十字光标",
+  "options.omitted.modeling3d.fields.crosshairs_3d": "在十字光标中显示 Z 轴、在标准十字光标中标记轴、显示动态 UCS 的标签、十字光标标签",
+  "options.omitted.modeling3d.group.display_tools_in_viewport": "视口中显示工具",
+  "options.omitted.modeling3d.fields.display_tools_in_viewport": "显示 ViewCube、显示 UCS 图标、显示视口控件",
+  "options.omitted.modeling3d.group.objects_3d": "三维对象",
+  "options.omitted.modeling3d.fields.objects_3d": "创建三维对象时的视觉样式、创建三维对象时的删除控制、曲面和网格上的素线、每个图形的最大点云点数（传统）、镶嵌、网格基本体、曲面分析",
+  "options.omitted.modeling3d.group.navigation_3d": "三维导航",
+  "options.omitted.modeling3d.fields.navigation_3d": "漫游和飞行、动画、ViewCube、SteeringWheel",
+  "options.omitted.modeling3d.group.dynamic_input": "动态输入",
+  "options.omitted.modeling3d.fields.dynamic_input": "显示指针输入的 Z 字段"
 }
