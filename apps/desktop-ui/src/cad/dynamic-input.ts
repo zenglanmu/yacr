@@ -16,7 +16,7 @@
 // rather than being guessed as on. Absent status fields are the documented
 // defaults, never guessed from a local mirror.
 import type { CadStatus } from './cad-status-shape.ts';
-import type { CadDynDelta, CadDynFieldKind } from './cad-status-shape.ts';
+import type { CadDynDelta, CadDynFieldKind, CadDynLock } from './cad-status-shape.ts';
 import type { DynField, DynFieldKind, DynFieldState } from './dyn-field.ts';
 import { formatAngle, formatLength } from './units-format.ts';
 import type { UnitsFormat } from './units-format.ts';
@@ -138,6 +138,39 @@ export function dynFieldSignature(projection: DynFieldProjection | null): string
   return `${projection.fields.join(',')}|${projection.pickOnly ? 'pick' : 'value'}`;
 }
 
+/** One field the **host** reports as locked (`cad_status.dynamicInput.locked`). */
+export interface DynFieldHostLock {
+  readonly field: DynFieldKind;
+  readonly value: number;
+}
+
+/**
+ * The host's confirmed dynamic-input locks, or `[]` when it reported none.
+ *
+ * This is the only source of the padlock: an older host omits `locked`, and a
+ * lock the host refused (or has not applied yet) simply is not in the returned
+ * list. The reader tolerates a raw/unvalidated payload (strict validation is the
+ * status parser's job) but never invents an entry from the local field machine.
+ */
+export function dynFieldHostLocks(
+  status: Pick<CadStatus, 'dynamicInput'> | null | undefined,
+): readonly DynFieldHostLock[] {
+  const block = status?.dynamicInput;
+  if (block == null || !Array.isArray(block.locked)) return [];
+  const locks: DynFieldHostLock[] = [];
+  const seen = new Set<DynFieldKind>();
+  for (const entry of block.locked as readonly CadDynLock[]) {
+    if (entry == null || typeof entry !== 'object') continue;
+    const field = entry.field;
+    if (field !== 'x' && field !== 'y' && field !== 'distance' && field !== 'angle') continue;
+    if (typeof entry.value !== 'number' || !Number.isFinite(entry.value)) continue;
+    if (seen.has(field)) continue;
+    seen.add(field);
+    locks.push(Object.freeze({ field, value: entry.value }));
+  }
+  return locks;
+}
+
 // ---------------------------------------------------------------------------
 // The overlay's read-only field rows
 // ---------------------------------------------------------------------------
@@ -178,7 +211,13 @@ export function dynFieldLabelKey(kind: DynFieldKind): string {
 }
 
 /** Where one row's value really came from. */
-export type DynFieldRowSource = 'draft' | 'lock' | 'host-cursor' | 'host-delta' | 'none';
+export type DynFieldRowSource =
+  | 'draft'
+  | 'lock'
+  | 'host-cursor'
+  | 'host-delta'
+  | 'host-lock'
+  | 'none';
 
 /** One display-only field box of the near-cursor overlay. */
 export interface DynFieldRow {
@@ -190,7 +229,7 @@ export interface DynFieldRow {
   readonly value: string;
   /** Whether the field machine's focus is on this row. */
   readonly focused: boolean;
-  /** Whether `Tab` committed this row (the lock icon). */
+  /** Whether the **host** reports this row's field locked (the padlock icon). */
   readonly locked: boolean;
   /** Whether the row paints the entry-error state. */
   readonly invalid: boolean;
@@ -215,9 +254,16 @@ export interface DynFieldRowInput {
   readonly units: UnitsFormat;
   /** The host's already-formatted planar readout (`x, y[, z]`, or a placeholder). */
   readonly ordinateText: string;
+  /**
+   * The host's confirmed locks (`dynFieldHostLocks(status)`). The padlock is
+   * painted only for a field listed here; omitted/empty means "no host lock
+   * reported" (an older host or a lock not yet applied), never a local guess.
+   */
+  readonly hostLocked?: readonly DynFieldHostLock[];
 }
 
 const NO_ROWS: readonly DynFieldRow[] = Object.freeze([]);
+const NO_HOST_LOCKS: readonly DynFieldHostLock[] = Object.freeze([]);
 
 /** The em dash the coordinate formatter uses for "no reliable coordinate". */
 const PLACEHOLDER_GLYPH = '\u2014';
@@ -263,6 +309,7 @@ function entryRow(
   at: number,
   entry: DynFieldState,
   units: UnitsFormat,
+  hostLocked: readonly DynFieldHostLock[],
 ): DynFieldRow {
   const committed = field.locked;
   // A locked field shows what `Tab` committed; the draft text it was typed from
@@ -273,7 +320,7 @@ function entryRow(
     labelKey: dynFieldLabelKey(field.kind),
     value: field.text !== '' ? field.text : committedText,
     focused: at === entry.focus,
-    locked: committed !== null,
+    locked: hostLocked.some(lock => lock.field === field.kind),
     invalid: field.invalid,
     source: committed === null ? 'draft' : 'lock',
     relative: entry.polar && field.kind === 'angle',
@@ -281,8 +328,12 @@ function entryRow(
 }
 
 /** The rows of one local entry, in the machine's own order. */
-function entryRows(entry: DynFieldState, units: UnitsFormat): readonly DynFieldRow[] {
-  return entry.fields.map((field, at) => entryRow(field, at, entry, units));
+function entryRows(
+  entry: DynFieldState,
+  units: UnitsFormat,
+  hostLocked: readonly DynFieldHostLock[],
+): readonly DynFieldRow[] {
+  return entry.fields.map((field, at) => entryRow(field, at, entry, units, hostLocked));
 }
 
 /** One row read from the host's own projection (no local entry yet). */
@@ -298,6 +349,21 @@ function hostRow(
     locked: false,
     invalid: false,
   };
+  const hostLock = input.hostLocked?.find(lock => lock.field === kind);
+  if (hostLock !== undefined) {
+    const value = kind === 'angle'
+      ? formatAngle(hostLock.value, input.units) ?? ''
+      : formatLength(hostLock.value, input.units) ?? '';
+    const relative = kind === 'angle'
+      || ((kind === 'x' || kind === 'y') && input.projection?.hasBase === true);
+    return Object.freeze({
+      ...base,
+      locked: true,
+      value,
+      source: 'host-lock',
+      relative,
+    });
+  }
   if (kind === 'distance') {
     const delta = input.delta;
     return Object.freeze({
@@ -343,9 +409,10 @@ function hostRow(
 export function dynFieldRows(input: DynFieldRowInput): readonly DynFieldRow[] {
   const projection = input.projection;
   if (projection === null || projection.pickOnly || projection.fields.length === 0) return NO_ROWS;
+  const hostLocked = input.hostLocked ?? NO_HOST_LOCKS;
   const entry = input.entry;
   if (entry !== null && entryMatchesProjection(projection.fields, entry)) {
-    return entryRows(entry, input.units);
+    return entryRows(entry, input.units, hostLocked);
   }
   const ordinates = dynOrdinateText(input.ordinateText);
   // One row per host-projected field: a `[distance]` prompt (CIRCLE's radius)

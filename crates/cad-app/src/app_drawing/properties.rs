@@ -105,6 +105,18 @@ impl Application {
         for reference in references {
             ensure_addressable(drawing.as_ref(), command, reference)?;
         }
+        // A viewport frame is objectified viewport machinery, not an ordinary
+        // entity: its rows are read-only and every write refuses by name rather
+        // than mutating the frame behind the viewport row's back.
+        if let Some(frame) =
+            crate::app_layout_viewport_frames::selected_viewport_frame(drawing.as_ref(), references)
+        {
+            return Err(CadError::Unsupported(format!(
+                "viewport.read_only: entity {} is an AcDbViewport frame; viewport properties \
+                 are read-only",
+                frame.0
+            )));
+        }
 
         let mut staged_changes: Vec<StagedChange> = Vec::new();
         for reference in references {

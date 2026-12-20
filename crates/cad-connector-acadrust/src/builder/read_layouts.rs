@@ -73,7 +73,7 @@ impl<'a> ImporterBuilder<'a> {
             let id = LayoutId(order + 1);
             order += 1;
             self.layout_ids.insert(block_name.clone(), id);
-            let viewports = self.read_layout_viewports(&block_name);
+            let viewports = self.read_layout_viewports(&block_name, id);
             self.builder.insert_layout(Layout {
                 id,
                 name: display_name,
@@ -100,7 +100,7 @@ impl<'a> ImporterBuilder<'a> {
             let id = LayoutId(order + 1);
             order += 1;
             self.layout_ids.insert(block_name.clone(), id);
-            let viewports = self.read_layout_viewports(&block_name);
+            let viewports = self.read_layout_viewports(&block_name, id);
             self.builder.insert_layout(Layout {
                 id,
                 name: block_name,
@@ -130,7 +130,11 @@ impl<'a> ImporterBuilder<'a> {
     /// the layout (its rectangle, transform and layer state are real data), but
     /// it is `Partial` and its diagnostic names the refusal — see
     /// [`viewport_reason_code`].
-    fn read_layout_viewports(&mut self, block_name: &str) -> Vec<PaperViewport> {
+    fn read_layout_viewports(
+        &mut self,
+        block_name: &str,
+        layout_id: LayoutId,
+    ) -> Vec<PaperViewport> {
         let mut viewports = Vec::new();
         for entity in self.acad.entities_in_block(block_name) {
             let EntityType::Viewport(v) = entity else {
@@ -139,9 +143,13 @@ impl<'a> ImporterBuilder<'a> {
             // The sheet viewport (`id == 1`) frames the paper itself, not
             // a model-space window, and an off viewport draws nothing;
             // neither is a content viewport (audit B22).
-            let Some(viewport) = paper_viewport(v, self.acad) else {
+            let Some(mut viewport) = paper_viewport(v, self.acad) else {
                 continue;
             };
+            let source_handle = entity.common().handle.value();
+            viewport.source_handle = Some(format!("{source_handle:X}"));
+            self.viewport_source_handles
+                .push((layout_id, viewports.len(), source_handle));
             if let Completeness::Partial(reasons) = &viewport.completeness {
                 let why = reasons
                     .first()
@@ -156,6 +164,45 @@ impl<'a> ImporterBuilder<'a> {
             viewports.push(viewport);
         }
         viewports
+    }
+
+    /// Fill every content viewport's 1:1 frame link after the entity walk.
+    ///
+    /// `read_layouts` runs before `read_entities`, so the source
+    /// `AcDbViewport` handle has no imported `EntityId` yet when the layout row
+    /// is built. The handle recorded beside the row is resolved here through
+    /// `entity_by_handle`; a handle that was not imported (for example dropped
+    /// at the entity limit) leaves the link `None` and is reported by name
+    /// instead of inventing an entity id.
+    pub(crate) fn link_layout_viewport_frames(&mut self) -> CadResult<()> {
+        for (layout_id, index, source_handle) in std::mem::take(&mut self.viewport_source_handles) {
+            let Some(entity_id) = self.entity_by_handle.get(&source_handle).copied() else {
+                self.diagnostics.push(Diagnostic {
+                    object: None,
+                    code: "import.viewport_frame_missing".into(),
+                    message: format!(
+                        "layout {} viewport {index}: source viewport handle {source_handle:X} \
+                         was not imported; its frame link stays empty",
+                        layout_id.0
+                    ),
+                });
+                continue;
+            };
+            if let Err(error) = self
+                .builder
+                .set_layout_viewport_frame(layout_id, index, entity_id)
+            {
+                self.diagnostics.push(Diagnostic {
+                    object: None,
+                    code: "import.viewport_frame_failed".into(),
+                    message: format!(
+                        "layout {} viewport {index}: could not link frame entity {}: {error}",
+                        layout_id.0, entity_id.0
+                    ),
+                });
+            }
+        }
+        Ok(())
     }
 
     /// Read each layout's plot configuration into the database.

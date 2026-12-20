@@ -132,6 +132,9 @@ pub(crate) const FORMAT_MINOR_VIEW_HIDDEN: u32 = 61;
 /// A point-cloud entity (`cad:PointCloud`) or `pointcloud` bundled resource
 /// (minor 62).
 pub(crate) const FORMAT_MINOR_POINT_CLOUD: u32 = 62;
+/// A layout viewport carries a minor-63 field: its `AcDbViewport` frame link,
+/// source handle, display-locked flag or hide-plot flag.
+pub(crate) const FORMAT_MINOR_LAYOUT_VIEWPORT_FRAMES: u32 = 63;
 /// Per-target feature rollback markers (minor 52).
 pub(crate) const FORMAT_MINOR_FEATURE_ROLLBACK_MULTI: u32 = 52;
 const _: () = assert!(FORMAT_MINOR_MATERIAL_TEXTURES + 1 == FORMAT_MINOR_CAST_SHADOWS);
@@ -141,6 +144,7 @@ const _: () = assert!(FORMAT_MINOR_SOURCE_SURFACES + 1 == FORMAT_MINOR_SOURCE_VI
 const _: () = assert!(FORMAT_MINOR_SOURCE_VIEW_CAMERAS + 1 == FORMAT_MINOR_VIEW_RANGE);
 const _: () = assert!(FORMAT_MINOR_VIEW_RANGE + 1 == FORMAT_MINOR_VIEW_HIDDEN);
 const _: () = assert!(FORMAT_MINOR_VIEW_HIDDEN + 1 == FORMAT_MINOR_POINT_CLOUD);
+const _: () = assert!(FORMAT_MINOR_POINT_CLOUD + 1 == FORMAT_MINOR_LAYOUT_VIEWPORT_FRAMES);
 const _: () = assert!(FORMAT_MINOR_BOM_TEMPLATES + 1 == FORMAT_MINOR_MATERIAL_TEXTURES);
 const _: () = assert!(FORMAT_MINOR_DRAWING_BOM + 1 == FORMAT_MINOR_DRAWING_BOM_TEMPLATE);
 const _: () = assert!(FORMAT_MINOR_FEATURE_HISTORY + 1 == FORMAT_MINOR_DRAWING_BOM);
@@ -186,6 +190,12 @@ const _: () = assert!(FORMAT_MINOR_PLAIN + 1 == FORMAT_MINOR_RESOURCES);
 /// tier here is about archive entries and the header flag, both of which the
 /// store already models.
 pub(crate) fn document_minor(snapshot: &DocumentSnapshot) -> u32 {
+    // Layout viewport objectification is the newest tier: a minor-62 reader
+    // refuses the unknown viewport key instead of dropping the frame link or
+    // the hide-plot flag.
+    if snapshot.has_viewport_frames() {
+        return FORMAT_MINOR_LAYOUT_VIEWPORT_FRAMES;
+    }
     // A point cloud (element class or `pointcloud` resource kind) is the newest
     // tier: a minor-61 reader refuses the unknown class or resource token.
     if snapshot.has_point_cloud() {

@@ -229,7 +229,13 @@ pub const ALIASEDIT_SELECTOR: &str = "ALIASEDIT";
 /// [`admissible_names`]) without a [`CommandId`], exactly like the shell
 /// settings selectors: `CadSession::command` resolves and applies them before
 /// the command table, so `normalize_command` keeps returning `None`.
-pub const SESSION_SELECTORS: &[&str] = &[UNDEFINE_SELECTOR, REDEFINE_SELECTOR];
+pub const SESSION_SELECTORS: &[&str] = &[
+    UNDEFINE_SELECTOR,
+    REDEFINE_SELECTOR,
+    crate::session::HATCH_BOUNDARY_SET_SELECTOR,
+    crate::session::HATCH_REMOVE_BOUNDARIES_SELECTOR,
+    crate::session::HATCH_ADD_BOUNDARIES_SELECTOR,
+];
 
 /// The commands `UNDEFINE` may never disable (AutoCAD's essential set).
 ///

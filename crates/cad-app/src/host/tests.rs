@@ -19,6 +19,7 @@ mod document;
 mod domain;
 mod draw_pick;
 mod dyn_input;
+mod dyn_lock;
 mod explode;
 mod hatch_pick;
 mod mesh_jobs;

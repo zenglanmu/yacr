@@ -140,5 +140,14 @@ pub(crate) fn authorizing_commands(parameter: ToolParameter) -> &'static [Comman
         // STRETCH's crossing-window mode belongs to the STRETCH edit command, so a
         // Viewer-mode set is refused exactly like every other Work-only parameter.
         ToolParameter::StretchWindow => &[CommandId::StretchEntities],
+        // The transient dynamic-input lock keys are intercepted by
+        // `SessionState::set_tool_parameter` before this table (their own
+        // `apply_dyn_lock_parameter` refuses Viewer mode); the arm keeps the
+        // match total and names a Work-only point command if the order changes.
+        ToolParameter::DynLockX
+        | ToolParameter::DynLockY
+        | ToolParameter::DynLockDistance
+        | ToolParameter::DynLockAngle
+        | ToolParameter::DynLockClear => &[CommandId::CreateLine],
     }
 }

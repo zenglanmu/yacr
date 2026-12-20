@@ -134,3 +134,79 @@ test('DYNMODE bits: 1 pointer input, 2 dimensional input, 3 both; 0 off', () => 
   // one anyway is off (`0`), which is the documented negative behavior.
   assert.equal(statusDynMode({ dynMode: -3 }), 0);
 });
+
+test('the additive locked array parses strictly and stays optional for an older host', () => {
+  // Absent (an older host) and empty are both "nothing locked".
+  const absent = parseCadStatus({ ...baseStatus, dynamicInput: block });
+  assert.deepEqual(absent.dynamicInput, block);
+  assert.equal(absent.dynamicInput?.locked, undefined);
+  const empty = parseCadStatus({ ...baseStatus, dynamicInput: { ...block, locked: [] } });
+  assert.deepEqual(empty.dynamicInput?.locked, []);
+
+  // The pointer pair locks X/Y; with no base the X value is absolute.
+  const pointer = parseCadStatus({
+    ...baseStatus,
+    dynamicInput: { ...block, base: null, locked: [{ field: 'x', value: 4 }] },
+  });
+  assert.deepEqual(pointer.dynamicInput?.locked, [{ field: 'x', value: 4 }]);
+
+  // The dimensional pair locks distance/angle from a base.
+  const dimensional = parseCadStatus({
+    ...baseStatus,
+    dynamicInput: {
+      ...block,
+      fields: ['distance', 'angle'],
+      locked: [{ field: 'distance', value: 5 }, { field: 'angle', value: 90 }],
+    },
+  });
+  assert.deepEqual(dimensional.dynamicInput?.locked, [
+    { field: 'distance', value: 5 },
+    { field: 'angle', value: 90 },
+  ]);
+
+  // A base-bearing pointer pair may also carry a polar lock: the field machine's
+  // `<` switch submits `distance<angle`, and the host accepts the same fields.
+  const polarOnXy = parseCadStatus({
+    ...baseStatus,
+    dynamicInput: { ...block, locked: [{ field: 'distance', value: 5 }] },
+  });
+  assert.deepEqual(polarOnXy.dynamicInput?.locked, [{ field: 'distance', value: 5 }]);
+});
+
+test('a malformed locked array is a contract violation, never a guessed lock', () => {
+  const xyNoBase = { ...block, base: null };
+  const dimensional = { ...block, fields: ['distance', 'angle'] };
+  const distanceOnly = { ...block, fields: ['distance'] };
+  const pick = { fields: [], base: null, delta: null, pickOnly: true };
+  const fieldless = { fields: [], base: [0, 0, 0], delta: null, pickOnly: false };
+  const invalid = [
+    null,
+    'x',
+    { ...block, locked: 5 },
+    { ...block, locked: {} },
+    { ...block, locked: [null] },
+    { ...block, locked: ['x'] },
+    { ...block, locked: [{ field: 'z', value: 1 }] },
+    { ...block, locked: [{ field: 'x' }] },
+    { ...block, locked: [{ field: 'x', value: '4' }] },
+    { ...block, locked: [{ field: 'x', value: Number.NaN }] },
+    { ...block, locked: [{ field: 'x', value: 1 }, { field: 'x', value: 2 }] },
+    // X/Y require the pointer pair.
+    { ...dimensional, locked: [{ field: 'x', value: 1 }] },
+    // A distance/angle lock needs a base and a field that can carry it.
+    { ...xyNoBase, locked: [{ field: 'distance', value: 5 }] },
+    { ...distanceOnly, locked: [{ field: 'angle', value: 45 }] },
+    // A distance must be strictly positive.
+    { ...dimensional, locked: [{ field: 'distance', value: 0 }] },
+    { ...dimensional, locked: [{ field: 'distance', value: -1 }] },
+    // A pick step and a fieldless step offer no lock at all.
+    { ...pick, locked: [{ field: 'x', value: 1 }] },
+    { ...fieldless, locked: [{ field: 'x', value: 1 }] },
+    // Mixing coordinate families is refused by the host too.
+    { ...block, locked: [{ field: 'x', value: 1 }, { field: 'distance', value: 5 }] },
+  ];
+  for (const dynamicInput of invalid) {
+    assert.throws(() => parseCadStatus({ ...baseStatus, dynamicInput }), /CAD_STATUS_INVALID/,
+      JSON.stringify(dynamicInput));
+  }
+});

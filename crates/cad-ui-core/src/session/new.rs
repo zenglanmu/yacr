@@ -255,6 +255,12 @@ impl CadSession {
         if name == GRIP_COPY_SELECTOR || name == GRIP_BASE_SELECTOR {
             return self.grip_option_command(name);
         }
+        // HATCH *Pick points* creation-time boundary options (Boundary Set /
+        // Remove / Add): pure capture-state edits from the current selection,
+        // no CommandId and no transaction.
+        if HATCH_PICK_OPTION_SELECTORS.contains(&name) {
+            return self.hatch_pick_option_command(name);
+        }
         // Interaction-only selectors carry no `CommandId`: dispatch them through
         // the same typed funnel the other tools use, before the `CommandId` path.
         if let Some(kind) = measurement_selector_kind(name) {

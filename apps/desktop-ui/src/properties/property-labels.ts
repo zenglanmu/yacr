@@ -18,6 +18,10 @@ export function propertyRowLabel(t: CatalogTranslate, key: string): string {
     case 'layer': return t('properties.row.layer');
     case 'space': return t('properties.row.space');
     case 'draw_order': return t('properties.row.draw_order');
+    case 'viewport_layout': return t('properties.row.viewport_layout');
+    case 'viewport_locked': return t('properties.row.viewport_locked');
+    case 'viewport_hide_plot': return t('properties.row.viewport_hide_plot');
+    case 'viewport_source_handle': return t('properties.row.viewport_source_handle');
     case 'instance': return t('properties.row.instance');
     case 'vendor_derived': return t('properties.row.vendor_derived');
     case 'vendor_primitives': return t('properties.row.vendor_primitives');

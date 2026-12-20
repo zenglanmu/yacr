@@ -269,6 +269,10 @@ pub(super) fn grid_viewports_on_sheet(
                 model_to_paper: Transform3 { matrix },
                 completeness: Completeness::Complete,
                 layer_overrides: std::collections::BTreeMap::new(),
+                frame: None,
+                source_handle: None,
+                locked: false,
+                hide_plot: false,
             });
         }
     }

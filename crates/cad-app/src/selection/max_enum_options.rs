@@ -55,8 +55,19 @@ impl PropertyGroup {
     /// [`PropertyGroup::Param`].
     pub fn for_key(key: &str) -> Self {
         match key {
-            "id" | "handle" | "type" | "layer" | "space" | "draw_order" | "instance"
-            | "sub_element" | "status" => PropertyGroup::Entity,
+            "id"
+            | "handle"
+            | "type"
+            | "layer"
+            | "space"
+            | "draw_order"
+            | "instance"
+            | "sub_element"
+            | "status"
+            | "viewport_layout"
+            | "viewport_locked"
+            | "viewport_hide_plot"
+            | "viewport_source_handle" => PropertyGroup::Entity,
             "text" | "height" | "font" | "shape" | "size" | "style" | "rotation" | "attachment"
             | "wrap_width" | "width_factor" | "line_spacing" => PropertyGroup::Text,
             "fill" | "visible" | "color" | "linetype" | "lineweight" | "transparency" => {
@@ -99,7 +110,9 @@ impl PropertyKind {
     /// pickers over their accepted value sets.
     pub fn for_key(key: &str) -> Self {
         match key {
-            "closed" | "inverted" | "visible" => PropertyKind::Bool,
+            "closed" | "inverted" | "visible" | "viewport_locked" | "viewport_hide_plot" => {
+                PropertyKind::Bool
+            }
             "draw_order" | "length" | "vertices" | "bulges" | "radius" | "start_angle"
             | "sweep" | "ratio" | "degree" | "control_points" | "triangles" | "height" | "size"
             | "rotation" | "width_factor" | "opaque_version" | "payload_bytes" | "boundary"

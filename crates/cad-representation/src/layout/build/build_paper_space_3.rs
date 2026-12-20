@@ -56,6 +56,42 @@ pub fn build_paper_space(
     context: &RepresentationContext,
     visible: &dyn Fn(&DbEntity) -> bool,
 ) -> CadResult<DisplayRepresentation> {
+    build_paper_space_with(registry, database, layout_id, context, visible, false)
+}
+
+/// The **plot** variant of [`build_paper_space`] for the narrow frame-scoped
+/// layer rules (minor 63).
+///
+/// Display and plot differ in exactly two places, and only for entities seen
+/// **through a viewport frame**:
+///
+/// * a viewport row with `hide_plot` contributes no model content, and its
+///   linked `AcDbViewport` frame entity is omitted from the sheet;
+/// * a model-space layer whose layer row says "do not plot" (`plottable ==
+///   false`) contributes no geometry inside every viewport.
+///
+/// Paper-space entities are **not** filtered by the layer Plot column, and
+/// global layer visibility is not broadened here: the narrow rule stays scoped
+/// to the viewport frames. Per-viewport freeze (`layer_overrides`) remains the
+/// same as display.
+pub fn build_paper_space_plot(
+    registry: &ProviderRegistry,
+    database: &DrawingDatabase,
+    layout_id: LayoutId,
+    context: &RepresentationContext,
+    visible: &dyn Fn(&DbEntity) -> bool,
+) -> CadResult<DisplayRepresentation> {
+    build_paper_space_with(registry, database, layout_id, context, visible, true)
+}
+
+fn build_paper_space_with(
+    registry: &ProviderRegistry,
+    database: &DrawingDatabase,
+    layout_id: LayoutId,
+    context: &RepresentationContext,
+    visible: &dyn Fn(&DbEntity) -> bool,
+    plot: bool,
+) -> CadResult<DisplayRepresentation> {
     let Some(layout) = database.layout(layout_id) else {
         return Ok(DisplayRepresentation {
             fragments: Vec::new(),
@@ -81,8 +117,21 @@ pub fn build_paper_space(
     let mut unsupported_seen: BTreeSet<(String, String)> = BTreeSet::new();
 
     // 1. The sheet's own geometry, already in paper coordinates.
+    let hidden_plot_frames: BTreeSet<EntityId> = if plot {
+        layout
+            .viewports
+            .iter()
+            .filter(|viewport| viewport.hide_plot)
+            .filter_map(|viewport| viewport.frame)
+            .collect()
+    } else {
+        BTreeSet::new()
+    };
     for entity in database.layout_entities(layout_id) {
         if !visible(entity) {
+            continue;
+        }
+        if plot && hidden_plot_frames.contains(&entity.id) {
             continue;
         }
         let rep = registry.build_expanded(database, entity, context)?;
@@ -94,6 +143,11 @@ pub fn build_paper_space(
     // reported once, naming the first such viewport.
     let mut supported_viewports = Vec::new();
     for (index, viewport) in layout.viewports.iter().enumerate() {
+        // A hide-plot viewport contributes neither model content nor its frame
+        // to the plot; its unsupported state is not relevant to the page.
+        if plot && viewport.hide_plot {
+            continue;
+        }
         match viewport_transform(viewport) {
             ViewportState::Supported(t) => supported_viewports.push((index, t)),
             ViewportState::Unsupported(why) => {
@@ -131,6 +185,10 @@ pub fn build_paper_space(
             .model_space()
             .into_iter()
             .filter(|entity| visible(entity))
+            // Narrow Plot rule: only model content seen through a viewport
+            // frame is governed by the layer's Plot column; paper-space
+            // entities above keep their own rule.
+            .filter(|entity| !plot || database.layer_attributes(entity.layer).plottable)
             .filter(|entity| {
                 supported_viewports.iter().any(|(index, _)| {
                     layout.viewports[*index].layer_overrides.get(&entity.layer) != Some(&true)

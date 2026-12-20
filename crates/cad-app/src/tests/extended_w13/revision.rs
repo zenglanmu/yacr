@@ -160,8 +160,13 @@ pub(crate) fn viewport(mpp: f64, tx: f64, ty: f64) -> PaperViewport {
         model_to_paper: Transform3 { matrix },
         completeness: Completeness::Complete,
         layer_overrides: std::collections::BTreeMap::new(),
+        frame: None,
+        source_handle: None,
+        locked: false,
+        hide_plot: false,
     }
 }
+
 /// A document with layer `0` and layout `Sheet1` holding `viewports`.
 pub(crate) fn layout_fixture(viewports: Vec<PaperViewport>) -> (Application, SessionState) {
     let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));

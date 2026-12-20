@@ -40,12 +40,25 @@
 //!   `Copy` on, the same commit goes through the existing `Copy` command instead
 //!   (the source is kept and one translated copy is added, still one
 //!   transaction/undo step).
-//! * [`GripMode::Rotate`], [`GripMode::Scale`], [`GripMode::Mirror`] — **not
-//!   wired**. Their commit needs a preview (a ghost of the transformed geometry)
-//!   and a per-entity exactness preflight; without them the honest answer is a
-//!   named refusal ([`REASON_GRIP_MODE_PENDING`]) and a disabled menu row —
-//!   never a mode that looks armed and then writes nothing, and never a
-//!   fabricated preview.
+//! * [`GripMode::Rotate`] — wired: the whole selection rotates about the session
+//!   base (`base → from` is the reference arm, see `grips::transform::rotate_angle`)
+//!   through the existing `RotateEntities` command, whose `transform_selection`
+//!   preflight refuses the whole selection before any transaction.
+//! * [`GripMode::Scale`] — wired: the whole selection scales about the session
+//!   base by the base→target XY distance in drawing units (see
+//!   `grips::transform::scale_factor`) through `ScaleEntities`, with the same
+//!   whole-selection preflight.
+//! * [`GripMode::Mirror`] — wired: the axis is session base → drag target; the
+//!   default **replaces** the sources (`erase_source = !copy`) and `Copy` keeps
+//!   them, through `MirrorEntities` with the full `MirrorOptions` and the
+//!   existing `mirror_geometry_with_options` preflight. The host writes the new
+//!   entity ids back into the selection so no dead reference survives.
+//!
+//! All five modes are wired today ([`GRIP_MODE_WIRED`] is all `true`); the
+//! pending answer ([`REASON_GRIP_MODE_PENDING`]) remains the capability answer
+//! for a mode a host does not wire. There is still no ghost preview of the
+//! transformed geometry: Rotate/Scale/Mirror commit on release and their grip
+//! markers do not move while the drag is armed.
 //!
 //! [`grip_mode_is_wired`] / [`GRIP_MODE_WIRED`] are that single answer, and every
 //! consumer (the host commit path, `cad_status.gripSession`, the shortcut menu)
@@ -53,16 +66,17 @@
 //!
 //! ## Copy and the base point
 //!
-//! `Copy` is a real option inside the mode state: the host toggles it and Move
-//! commits through `Copy`. It is deliberately **only** wired for Move here:
-//! Stretch's per-handle copy (duplicate the entity and stretch the copy) is a
-//! different edit that no existing single command performs, so a Stretch commit
-//! with Copy on refuses by name ([`REASON_GRIP_COPY_PENDING`]) instead of
-//! silently stretching the source. The base point is a real session value for
+//! `Copy` is a real option inside the mode state: the host toggles it. It is
+//! wired for `Move` (the existing `Copy` command) and for `Mirror` (keep the
+//! source: `erase_source = false`); `Mirror` with Copy off replaces the source.
+//! Stretch's per-handle copy (duplicate the entity and stretch the copy) and the
+//! Rotate/Scale copy forms are not wired: a commit with Copy on in `Stretch`,
+//! `Rotate` or `Scale` refuses by name ([`REASON_GRIP_COPY_PENDING`]) instead of
+//! silently editing the source. The base point is a real session value for
 //! non-stretch modes: it defaults to the hot grip, can be armed for a point pick
 //! ([`GripSession::begin_base_pick`]) and restored to the hot grip
-//! ([`GripSession::reset_base_point`]). Stretch ignores it, exactly as the model
-//! has always stated.
+//! ([`GripSession::reset_base_point`]). `Move`/`Rotate`/`Scale`/`Mirror` use it;
+//! `Stretch` ignores it, exactly as the model has always stated.
 //!
 //! ## The two-level `Esc`
 //!
@@ -87,19 +101,21 @@ pub const REASON_GRIP_MODE_PENDING: &str = "grip.mode_pending";
 
 /// The refusal code for a `Copy` commit that this build cannot perform.
 ///
-/// `Copy` is wired for the `Move` mode (through the ordinary `Copy` command).
-/// A `Stretch` drag with `Copy` on would need a per-handle copy-and-stretch edit
-/// no existing command performs, so it refuses by name rather than silently
-/// editing the source.
+/// `Copy` is wired for `Move` (through the ordinary `Copy` command) and for
+/// `Mirror` (keep the source, `erase_source = false`). A `Stretch` drag with
+/// `Copy` on would need a per-handle copy-and-stretch edit no existing command
+/// performs, and the `Rotate`/`Scale` copy forms are not expressed by one
+/// transaction yet; both refuse by name rather than silently editing the source.
 pub const REASON_GRIP_COPY_PENDING: &str = "grip.copy_pending";
 
 /// Which of the five modes can be **committed** today, in [`super::GRIP_MODE_ORDER`]
 /// order (`Stretch`, `Move`, `Rotate`, `Scale`, `Mirror`).
 ///
-/// `Stretch` and `Move` are true because both reuse a command that already
-/// exists; the three transform-with-preview modes are false until their preview
-/// and exactness preflight land. This array is the single source of that answer.
-pub const GRIP_MODE_WIRED: [bool; 5] = [true, true, false, false, false];
+/// All five are true: every mode reuses an existing command that already owns
+/// its exactness preflight and one-transaction/one-undo shape, and the host
+/// commit path passes the mode's own pure parameters. This array is the single
+/// source of that answer.
+pub const GRIP_MODE_WIRED: [bool; 5] = [true, true, true, true, true];
 
 /// Whether `mode`'s commit is wired (see [`GRIP_MODE_WIRED`]).
 ///
@@ -474,24 +490,19 @@ mod tests {
         assert_ne!(before, after);
     }
 
-    /// Only `Stretch` and `Move` are wired; the three transforms report pending.
+    /// All five modes are wired; none reports pending.
     #[test]
-    fn only_stretch_and_move_can_be_committed_yet() {
-        assert_eq!(GRIP_MODE_WIRED, [true, true, false, false, false]);
+    fn all_five_modes_can_be_committed() {
+        assert_eq!(GRIP_MODE_WIRED, [true, true, true, true, true]);
         for mode in GRIP_MODE_ORDER {
-            assert_eq!(grip_mode_is_wired(mode), mode.index() < 2, "{mode:?}");
-            let pending = grip_mode_pending_reason(mode);
-            if mode.index() < 2 {
-                assert_eq!(pending, None, "{mode:?} is wired");
-            } else {
-                assert_eq!(pending, Some(REASON_GRIP_MODE_PENDING), "{mode:?}");
-            }
+            assert!(grip_mode_is_wired(mode), "{mode:?}");
+            assert_eq!(grip_mode_pending_reason(mode), None, "{mode:?} is wired");
         }
         let mut session = GripSession::new(grip(0, point(0.0, 0.0, 0.0)));
-        session.set_mode(GripMode::Rotate);
-        assert!(!session.mode_is_wired());
-        session.set_mode(GripMode::Move);
-        assert!(session.mode_is_wired());
+        for mode in GRIP_MODE_ORDER {
+            session.set_mode(mode);
+            assert!(session.mode_is_wired(), "{mode:?}");
+        }
     }
 
     /// A stale handle (same id, moved position) does not match the session.

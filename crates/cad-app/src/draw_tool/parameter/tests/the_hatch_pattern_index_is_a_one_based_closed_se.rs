@@ -207,8 +207,12 @@ pub(crate) fn text_rotation_and_mtext_attachment_are_appended_after_the_gradient
     // axis/offset pairs, DRAFTCHECK's axis/minimum, THICKEN's distance,
     // SWEEP's total twist, SWEEP's twist law and CIRCLE's side count were
     // appended.
-    assert_eq!(ToolParameter::COUNT, 65);
-    assert_eq!(ToolParameter::ALL.len(), 65);
+    // 70 once the five transient dynamic-input lock keys (`dynLockX`,
+    // `dynLockY`, `dynLockDistance`, `dynLockAngle`, `dynLockClear`) were
+    // appended last: they ride this one channel and are intercepted by the
+    // session before the retained parameter store.
+    assert_eq!(ToolParameter::COUNT, 70);
+    assert_eq!(ToolParameter::ALL.len(), 70);
     assert_eq!(
         ToolParameter::TextRotation.default_value(),
         ToolValue::Number(TEXT_DEFAULT_ROTATION_DEGREES)

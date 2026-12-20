@@ -43,6 +43,10 @@ fn viewport(y: f64) -> cad_db::PaperViewport {
         model_to_paper: cad_domain::Transform3::translation(point(0.0, 0.0)),
         completeness: cad_domain::Completeness::Complete,
         layer_overrides: std::collections::BTreeMap::new(),
+        frame: None,
+        source_handle: None,
+        locked: false,
+        hide_plot: false,
     }
 }
 
@@ -125,8 +129,10 @@ fn render_sheet(core: &HostCore, layout: cad_domain::LayoutId) -> Vec<u8> {
     )
     .unwrap();
     let representation =
-        cad_representation::build_paper_space(&registry, &database, layout, &context, &|_| true)
-            .unwrap();
+        cad_representation::build_paper_space_plot(&registry, &database, layout, &context, &|_| {
+            true
+        })
+        .unwrap();
     let document = cad_representation::build_vector_document(&representation, &page).unwrap();
     cad_representation::render_svg(&document).unwrap()
 }

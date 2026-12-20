@@ -224,7 +224,9 @@ pub use self::hatch_arguments::{
     hatch_argument_refusal, hatch_fill_not_pattern_reason, hatch_pattern_file_path_reason,
     hatch_pattern_payload, hatch_unknown_pattern_reason, invalid_hatch_argument_reason,
     needs_hatch_pattern_name_reason, parse_hatch_argument, HatchArgumentError,
-    HatchPatternArgument, DASH_HATCH_SELECTOR, HATCH_SELECTOR,
+    HatchPatternArgument, DASH_HATCH_SELECTOR, HATCH_ADD_BOUNDARIES_SELECTOR,
+    HATCH_BOUNDARY_SET_SELECTOR, HATCH_PICK_OPTION_SELECTORS, HATCH_REMOVE_BOUNDARIES_SELECTOR,
+    HATCH_SELECTOR,
 };
 pub use self::hatchedit::{
     invalid_hatchedit_argument_reason, needs_pattern_name_reason, parse_hatchedit_argument,
@@ -272,9 +274,9 @@ pub use self::status::{
     CadCamera, CadCurrentProperties, CadCustomDocumentProperty, CadDimStyleStatus,
     CadDocumentProperties, CadFindOptions, CadGroupMember, CadGroupStatus, CadGuideStyle,
     CadHatchEdit, CadHatchEditColor, CadHatchEditFill, CadHatchEditGradient,
-    CadHatchEditTransparency, CadImageAdjustStatus, CadImageClipStatus, CadImageStatus,
-    CadImportProgress, CadInsertAttributeValueStatus, CadLayoutPaperStatus, CadLayoutTab,
-    CadMLeaderStyleStatus, CadMultilineStyleStatus, CadNamedUcsStatus, CadNavigation,
+    CadHatchEditTransparency, CadHatchPick, CadImageAdjustStatus, CadImageClipStatus,
+    CadImageStatus, CadImportProgress, CadInsertAttributeValueStatus, CadLayoutPaperStatus,
+    CadLayoutTab, CadMLeaderStyleStatus, CadMultilineStyleStatus, CadNamedUcsStatus, CadNavigation,
     CadPolarSettings, CadPolarTracking, CadPopup, CadReferenceStatus, CadRuntimeAliasStatus,
     CadScaleStatus, CadSelectedInsertAttributesStatus, CadSelection, CadSelectionRow,
     CadSpecVisibility, CadStatus, CadSystemVariableStatus, CadTableStyleRowStatus,

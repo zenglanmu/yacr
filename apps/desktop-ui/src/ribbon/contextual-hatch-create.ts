@@ -31,6 +31,7 @@ import type {
   RibbonItem, RibbonPanel, RibbonPendingItem, RibbonTab,
 } from './ribbon-model.ts';
 import { TOOL_PARAMETER_SPECS } from '../tools/tool-parameter-specs.ts';
+import { hatchPickOptionCommand } from '../tools/hatch-pick-options.ts';
 
 /** Stable id of the Hatch Creation tab; never part of `RIBBON_TABS`. */
 export const HATCH_CREATION_TAB_ID = 'contextual-hatch-create';
@@ -389,8 +390,20 @@ const BOUNDARIES_PANEL = panel(
     }),
     pendingItem('HATCHSELECTOBJECTS', 'ribbon.hatch.create.select_objects', 'select',
       'ribbon.hatch.pending.select_objects'),
-    pendingItem('HATCHREMOVEBOUNDARIES', 'ribbon.hatch.create.remove_boundaries', 'erase',
-      'ribbon.hatch.pending.remove_boundaries'),
+    Object.freeze({
+      id: 'HATCHREMOVEBOUNDARIES',
+      labelKey: 'ribbon.hatch.create.remove_boundaries',
+      icon: 'erase',
+      command: hatchPickOptionCommand('removeBoundaries'),
+      hintKey: 'ribbon.hatch.create.remove_boundaries.hint',
+    }),
+    Object.freeze({
+      id: 'HATCHADDBOUNDARIES',
+      labelKey: 'ribbon.hatch.create.add_boundaries',
+      icon: 'hatch',
+      command: hatchPickOptionCommand('addBoundaries'),
+      hintKey: 'ribbon.hatch.create.add_boundaries.hint',
+    }),
     Object.freeze({
       id: 'HATCHGENERATEBOUNDARY',
       labelKey: 'draw.kind.hatchgenerateboundary',
@@ -412,8 +425,14 @@ const BOUNDARY_SET_PANEL = panel(
   [
     pendingItem('HATCHBOUNDARYSETVIEWPORT', 'ribbon.hatch.create.boundary_set_current_viewport', 'view',
       'ribbon.hatch.pending.boundary_set'),
-    pendingItem('HATCHBOUNDARYSETNEW', 'ribbon.hatch.create.boundary_set_new', 'select',
-      'ribbon.hatch.pending.boundary_set', true),
+    Object.freeze({
+      id: 'HATCHBOUNDARYSETNEW',
+      labelKey: 'ribbon.hatch.create.boundary_set_new',
+      icon: 'select',
+      command: hatchPickOptionCommand('boundarySet'),
+      hintKey: 'ribbon.hatch.create.boundary_set_new.hint',
+      large: true,
+    }),
   ],
 );
 

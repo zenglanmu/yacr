@@ -148,6 +148,16 @@ pub(crate) fn paper_viewport(
         // state. A source with VPLAYER data stays `Partial` through
         // `completeness`; this build never invents overrides it did not read.
         layer_overrides: std::collections::BTreeMap::new(),
+        // The frame link is filled by a post-entity pass once every source
+        // handle has an imported entity id (the layout row is created before
+        // the entity walk).
+        frame: None,
+        source_handle: None,
+        // Both flags are real source status bits (DXF group 90): display
+        // locked and hide-plot. They are stored as data; the plot rule and the
+        // scale lock are applied by their consumers, not guessed here.
+        locked: v.status.locked,
+        hide_plot: v.status.hide_plot,
     })
 }
 /// True when an extrusion/direction is parallel to the world Z axis.

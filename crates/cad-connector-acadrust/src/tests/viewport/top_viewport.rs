@@ -231,6 +231,7 @@ pub(crate) fn only_viewport(drawing: &ImportedDrawing) -> &cad_db::PaperViewport
     assert!(viewports.next().is_none(), "exactly one content viewport");
     viewport
 }
+
 #[test]
 pub(crate) fn polygonal_clip_boundary_imports_as_that_polygon_and_is_drawn() {
     // A five-vertex L-shaped VPCLIP boundary: the file's own polygon, not its

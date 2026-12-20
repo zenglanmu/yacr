@@ -38,6 +38,10 @@ fn rect_viewport(scale: f64) -> PaperViewport {
         model_to_paper: Transform3::scale(scale),
         completeness: Completeness::Complete,
         layer_overrides: std::collections::BTreeMap::new(),
+        frame: None,
+        source_handle: None,
+        locked: false,
+        hide_plot: false,
     }
 }
 

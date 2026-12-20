@@ -18,6 +18,7 @@ import assert from 'node:assert/strict';
 import {
   createDynFieldEntryStore,
   dynFieldEntryFor,
+  dynFieldHostLocks,
   dynFieldLabelKey,
   dynFieldProjection,
   dynFieldRows,
@@ -149,8 +150,15 @@ test('a host dimensional entry carries both drafts, the Tab lock and the focus',
   assert.deepEqual(typed.map(row => row.value), ['5', '']);
   assert.deepEqual(typed.map(row => row.focused), [true, false]);
   const locked = dynFieldKeyDown(next, 'Tab').state;
+  // The local machine holds the value, but the padlock is the host's answer:
+  // without a host `locked` entry the row is not painted locked.
+  const unconfirmed = dynFieldRows({
+    projection: projectionOf(DIMENSIONAL), entry: locked, delta: null, units, ordinateText: '',
+  });
+  assert.deepEqual(unconfirmed.map(row => row.locked), [false, false]);
   const committed = dynFieldRows({
     projection: projectionOf(DIMENSIONAL), entry: locked, delta: null, units, ordinateText: '',
+    hostLocked: [{ field: 'distance', value: 5 }],
   });
   assert.deepEqual(committed.map(row => row.locked), [true, false]);
   assert.deepEqual(committed.map(row => row.focused), [false, true]);
@@ -170,14 +178,96 @@ test('a published machine entry supplies the drafts, the focus and the lock', ()
   assert.deepEqual(typed.map(row => row.focused), [true, false]);
   // `Tab` commits the focused value: the lock belongs to that one box.
   const locked = dynFieldKeyDown(next, 'Tab').state;
+  const confirmed = dynFieldRows({
+    projection: projectionOf(XY), entry: locked, delta: null, units, ordinateText: '',
+    hostLocked: [{ field: 'x', value: 12 }],
+  });
+  assert.deepEqual(confirmed.map(row => row.locked), [true, false]);
+  // Without the host's real reply the row is not painted locked, even though
+  // the local machine already committed the value.
   const committed = dynFieldRows({
     projection: projectionOf(XY), entry: locked, delta: null, units, ordinateText: '',
   });
-  assert.deepEqual(committed.map(row => row.locked), [true, false]);
+  assert.deepEqual(committed.map(row => row.locked), [false, false]);
   assert.deepEqual(committed.map(row => row.source), ['lock', 'draft']);
   assert.deepEqual(committed.map(row => row.value), ['12', '']);
   // The focus moved on to the second box, exactly as the machine reports it.
   assert.deepEqual(committed.map(row => row.focused), [false, true]);
+});
+
+test('a host lock alone shows the real locked value, never the empty relative boxes', () => {
+  // Relative X/Y: the host reports the locked X it really returned and the unit
+  // formatter renders it; the unlocked Y keeps the honest empty readout.
+  const rows = hostRows({ ...XY_RELATIVE, base: [1, 2, 0] }, {
+    ordinateText: '12.5000, -3.2500',
+    hostLocked: [{ field: 'x', value: 4 }],
+  });
+  assert.deepEqual(rows.map(row => row.kind), ['x', 'y']);
+  assert.deepEqual(rows.map(row => row.locked), [true, false]);
+  assert.deepEqual(rows.map(row => row.source), ['host-lock', 'none']);
+  assert.deepEqual(rows.map(row => row.value), ['4.0000', '']);
+  assert.deepEqual(rows.map(row => row.relative), [true, true]);
+
+  // Dimensional: a locked distance renders the locked length; the unlocked
+  // angle stays the host's live delta readout.
+  const dimensional = hostRows({
+    ...DIMENSIONAL,
+    base: [0, 0, 0],
+    delta: { distance: 5, angleDegrees: 90 },
+  }, {
+    delta: { distance: 5, angleDegrees: 90 },
+    hostLocked: [{ field: 'distance', value: 5 }],
+  });
+  assert.deepEqual(dimensional.map(row => row.locked), [true, false]);
+  assert.deepEqual(dimensional.map(row => row.source), ['host-lock', 'host-delta']);
+  assert.deepEqual(dimensional.map(row => row.value), ['5.0000', '90.0000\u00B0']);
+
+  // A locked angle renders in degrees from the host's own value.
+  const angle = hostRows({
+    ...DIMENSIONAL,
+    base: [0, 0, 0],
+    delta: { distance: 5, angleDegrees: 90 },
+  }, {
+    delta: { distance: 5, angleDegrees: 90 },
+    hostLocked: [{ field: 'angle', value: 45 }],
+  });
+  assert.deepEqual(angle.map(row => row.locked), [false, true]);
+  assert.deepEqual(angle.map(row => row.source), ['host-delta', 'host-lock']);
+  assert.equal(angle[1].value, '45.0000\u00B0');
+});
+
+test('the host lock reader ignores an older host and malformed entries', () => {
+  // An older host omits `locked`: no padlock is possible.
+  assert.deepEqual(dynFieldHostLocks({
+    dynamicInput: { fields: ['x', 'y'], base: null, delta: null, pickOnly: false },
+  }), []);
+  assert.deepEqual(dynFieldHostLocks(null), []);
+  // A real payload projects each unique finite entry, in wire order.
+  assert.deepEqual(dynFieldHostLocks({
+    dynamicInput: {
+      fields: ['distance', 'angle'],
+      base: [0, 0, 0],
+      delta: null,
+      pickOnly: false,
+      locked: [{ field: 'distance', value: 5 }, { field: 'angle', value: 30 }],
+    },
+  }), [{ field: 'distance', value: 5 }, { field: 'angle', value: 30 }]);
+  // A raw/unvalidated payload cannot inject a lock the strict parser would have
+  // refused: unknown fields, non-finite values and duplicates are dropped.
+  assert.deepEqual(dynFieldHostLocks({
+    dynamicInput: {
+      fields: ['x', 'y'],
+      base: null,
+      delta: null,
+      pickOnly: false,
+      locked: [
+        { field: 'z', value: 1 },
+        { field: 'x', value: Number.NaN },
+        { field: 'x', value: 2 },
+        { field: 'x', value: 3 },
+      ],
+    },
+  }), [{ field: 'x', value: 2 }]);
 });
 
 test('the polar switch turns the pair into distance and angle rows', () => {
@@ -278,6 +368,8 @@ test('the overlay renders read-only boxes and never a DOM input', async () => {
   // The field set comes from the host projection; the rows are its pure model.
   assert.ok(dynamic.includes('dynFieldRows({'));
   assert.ok(dynamic.includes('dynFieldProjection(shell.status)'));
+  assert.ok(dynamic.includes('dynFieldHostLocks(shell.status)'));
+  assert.ok(dynamic.includes('hostLocked,'));
   assert.ok(dynamic.includes('dynInputFieldsEnabled(shell.status, projection?.fields ?? [])'));
   // The local entry is read through the shared store, never re-implemented here.
   assert.ok(dynamic.includes('useSyncExternalStore(\n    dynFieldEntryStore.subscribe'));

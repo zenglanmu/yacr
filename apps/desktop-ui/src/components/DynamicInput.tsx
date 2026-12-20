@@ -40,6 +40,7 @@ import { toolStepPromptKey } from '../cad/cad.ts';
 import {
   dynFieldEntryFor,
   dynFieldEntryStore,
+  dynFieldHostLocks,
   dynFieldProjection,
   dynFieldRows,
   dynFieldSignature,
@@ -162,6 +163,9 @@ export function DynamicInput() {
   // exactly like the keystroke ownership predicate reads it.
   const projection = dynFieldProjection(shell.status);
   const entry = dynFieldEntryFor(dynEntry, dynFieldSignature(projection));
+  // The padlock is the host's confirmation: only fields its `dynamicInput.locked`
+  // projection really returned are marked locked (an older host reports none).
+  const hostLocked = dynFieldHostLocks(shell.status);
   const rows = dynInputFieldsEnabled(shell.status, projection?.fields ?? [])
     ? dynFieldRows({
       projection,
@@ -171,6 +175,7 @@ export function DynamicInput() {
       delta: shell.status?.dynamicInput?.delta ?? null,
       units: unitsFormat(shell.status?.units ?? null),
       ordinateText: cursor.text,
+      hostLocked,
     })
     : [];
   // The live polar tracking vector (F10): the same angle and distance the next

@@ -341,6 +341,11 @@ struct ImporterBuilder<'a> {
     /// name one), and a handle that was not imported is reported rather than
     /// silently dropped from the group.
     entity_by_handle: HashMap<u64, EntityId>,
+    /// Content viewports read from a paper block, awaiting the entity walk:
+    /// `(layout, viewport index, source AcDbViewport handle)`. The layout row
+    /// exists before entities, so the 1:1 frame link is filled afterwards from
+    /// `entity_by_handle` (which is empty while `read_layouts` runs).
+    viewport_source_handles: Vec<(LayoutId, usize, u64)>,
     /// Materialised member ids of each host block, used when an xref block's
     /// definition is replaced with the merged member list.
     block_entities: HashMap<BlockId, Vec<EntityId>>,

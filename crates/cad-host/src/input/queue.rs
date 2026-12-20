@@ -193,6 +193,7 @@ fn tool_generation_checked(request: &EngineRequest) -> bool {
                 | InteractionRequest::CapturePoint(_)
                 | InteractionRequest::Confirm
                 | InteractionRequest::ClearCursor
+                | InteractionRequest::SetHatchPickOption(_)
         )
     )
 }

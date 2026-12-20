@@ -259,6 +259,10 @@ impl Application {
                 }
                 overrides
             },
+            frame: None,
+            source_handle: None,
+            locked: false,
+            hide_plot: false,
         };
         let layout_id = LayoutId(drawing.next_layout_id().0.max(1));
         let row = LayoutRow {

@@ -307,6 +307,27 @@ pub struct PaperViewport {
     /// hidden. A key absent from the map means the layer keeps its global
     /// state; this map is never the global layer authority.
     pub layer_overrides: std::collections::BTreeMap<LayerId, bool>,
+    /// The paper-space frame entity that draws this viewport's boundary, when
+    /// the document has one (minor 63).
+    ///
+    /// The link is **1:1**: the referenced entity is an `AcDbViewport` row in
+    /// the same `SpaceId::Paper(layout)`, no two viewport rows may name the same
+    /// frame, and the frame entity is owned by the viewport row (deleting one
+    /// removes the other in the same write). `None` is the legacy/import state
+    /// for a viewport that has no frame entity; old archives decode to `None`
+    /// and encode no frame key, so their bytes are unchanged.
+    pub frame: Option<EntityId>,
+    /// The source file handle of the `AcDbViewport` entity this viewport was
+    /// imported from (`None` for authored viewports and legacy archives). Kept
+    /// as a token only; the live link is [`Self::frame`].
+    pub source_handle: Option<String>,
+    /// Display-locked flag: the viewport scale is locked for zooming/panning.
+    /// Storage only at P0 — the semantic is recorded, the interaction lock is
+    /// not enforced yet.
+    pub locked: bool,
+    /// Whether this viewport's frame is excluded from plotting (the "Hide plot"
+    /// flag). Applied by the narrow plot rule for frame-scoped content only.
+    pub hide_plot: bool,
 }
 #[derive(Debug, Clone, PartialEq)]
 pub struct Style {

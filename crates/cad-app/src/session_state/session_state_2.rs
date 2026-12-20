@@ -85,6 +85,14 @@ pub struct SessionState {
     pub last_press_pull_distance: Option<f64>,
 
     pub tool: ToolState,
+    /// The dynamic-input lock set for the live drawing step (`cad_status.dynamicInput.locked`).
+    ///
+    /// Session-only and transient: set by the `dynLock*` typed tool-parameter keys
+    /// while a drawing capture projects the matching field, read by
+    /// [`SessionState::dyn_input_hint`] and applied by
+    /// [`SessionState::constrained_point`] to the preview and the commit alike.
+    /// Every tool/step transition clears it, and it never touches the document.
+    pub(crate) dyn_lock: crate::dyn_input::DynLock,
     /// A block name supplied by the typed `INSERT <name>` / `BLOCK <name>` form.
     ///
     /// Applied as the capture's terminal text as soon as its point complement is complete (one click then places/defines the named block); cleared on every

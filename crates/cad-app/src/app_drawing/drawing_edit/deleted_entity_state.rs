@@ -260,12 +260,65 @@ impl Application {
             .collect();
 
         let transaction = next_transaction_id();
-        let change_set = {
+        // Deleting an `AcDbViewport` frame also removes the viewport row(s) that
+        // own it, in the same revision and undo step: the frame and its row are
+        // one lifecycle unit, and a surviving row would point at a missing
+        // entity (refused by `viewport.frame_missing`). Other entity deletes keep
+        // the original transaction path.
+        let deleted_ids: std::collections::BTreeSet<EntityId> =
+            before_states.iter().map(|entity| entity.id).collect();
+        let mut layout_changes: Vec<(LayoutId, Option<cad_db::LayoutRow>)> = Vec::new();
+        let mut layout_patches: Vec<cad_db::LayoutPatch> = Vec::new();
+        for layout in drawing.layouts() {
+            let layout_id = layout.id;
+            if !layout.viewports.iter().any(|viewport| {
+                viewport
+                    .frame
+                    .is_some_and(|frame| deleted_ids.contains(&frame))
+            }) {
+                continue;
+            }
+            let mut before_layout = layout.clone();
+            before_layout.viewports.retain(|viewport| {
+                !viewport
+                    .frame
+                    .is_some_and(|frame| deleted_ids.contains(&frame))
+            });
+            let before_row = cad_db::LayoutRow {
+                layout: layout.clone(),
+                plot: drawing.plot_settings(layout_id).cloned(),
+            };
+            let after_row = cad_db::LayoutRow {
+                layout: before_layout,
+                plot: drawing.plot_settings(layout_id).cloned(),
+            };
+            layout_patches.push(cad_history::layout_patch(
+                layout_id,
+                Some(before_row),
+                Some(after_row.clone()),
+            ));
+            layout_changes.push((layout_id, Some(after_row)));
+        }
+        let change_set = if layout_changes.is_empty() {
             let mut staged = drawing.begin_drawing_transaction("erase entities", transaction)?;
             for before in &before_states {
                 staged.delete_entity(before.id)?;
             }
             staged.commit()?
+        } else {
+            let entity_changes: Vec<(EntityId, Option<DbEntity>)> = before_states
+                .iter()
+                .map(|before| (before.id, None))
+                .collect();
+            drawing.apply_drawing_changes_with_blocks_display_layers_and_layouts(
+                "erase entities",
+                transaction,
+                &[],
+                entity_changes,
+                &[],
+                &[],
+                &layout_changes,
+            )?
         };
         let deleted: Vec<DeletedEntityState> = before_states
             .iter()
@@ -277,11 +330,10 @@ impl Application {
             .zip(display_states)
             .map(|(before, state)| drawing_patch_deleted(before.id, before, state))
             .collect();
-        self.publish_candidate(
-            document_id,
-            candidate,
-            DrawingUndoRecord::entity_only(change_set.transaction, "erase entities", patches),
-        )?;
+        let mut record =
+            DrawingUndoRecord::entity_only(change_set.transaction, "erase entities", patches);
+        record.layout_patches = layout_patches;
+        self.publish_candidate(document_id, candidate, record)?;
 
         Ok((Some(Arc::new(change_set)), diagnostics, deleted))
     }

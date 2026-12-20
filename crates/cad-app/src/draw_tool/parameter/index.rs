@@ -3,7 +3,7 @@ use super::*;
 
 impl ToolParameter {
     /// Every member, in a fixed order (the key round-trip uses it).
-    pub const ALL: [ToolParameter; 65] = [
+    pub const ALL: [ToolParameter; 70] = [
         ToolParameter::PolygonSides,
         ToolParameter::FilletRadius,
         ToolParameter::ChamferDistanceA,
@@ -91,10 +91,17 @@ impl ToolParameter {
         // parameters; appended last for index stability.
         ToolParameter::MoveArrayCount,
         ToolParameter::MoveArrayMode,
+        // The dynamic-input lock keys are appended last (transient interaction
+        // keys, intercepted at the session before the retained parameter store).
+        ToolParameter::DynLockX,
+        ToolParameter::DynLockY,
+        ToolParameter::DynLockDistance,
+        ToolParameter::DynLockAngle,
+        ToolParameter::DynLockClear,
     ];
 
     /// Number of members (the store's fixed width).
-    pub const COUNT: usize = 65;
+    pub const COUNT: usize = 70;
 
     /// The dense index of this member in [`Self::ALL`] (the store's slot).
     pub fn index(self) -> usize {
@@ -166,6 +173,11 @@ impl ToolParameter {
             Self::CircleSides => 62,
             Self::MoveArrayCount => 63,
             Self::MoveArrayMode => 64,
+            Self::DynLockX => 65,
+            Self::DynLockY => 66,
+            Self::DynLockDistance => 67,
+            Self::DynLockAngle => 68,
+            Self::DynLockClear => 69,
         }
     }
 
@@ -241,6 +253,11 @@ impl ToolParameter {
             Self::CircleSides => "circleSides",
             Self::MoveArrayCount => "moveArrayCount",
             Self::MoveArrayMode => "moveArrayMode",
+            Self::DynLockX => "dynLockX",
+            Self::DynLockY => "dynLockY",
+            Self::DynLockDistance => "dynLockDistance",
+            Self::DynLockAngle => "dynLockAngle",
+            Self::DynLockClear => "dynLockClear",
         }
     }
 
@@ -258,6 +275,7 @@ impl ToolParameter {
             Self::BreakFirstPoint | Self::DivideUseBlock | Self::DivideAlignBlock => {
                 ToolValueKind::Flag
             }
+            Self::DynLockClear => ToolValueKind::Flag,
             _ => ToolValueKind::Number,
         }
     }
@@ -408,6 +426,37 @@ impl ToolParameter {
             Self::MoveArrayCount => ToolValue::Number(0.0),
             // `0` = external (`x`/`*`); `1` = internal (`/`).
             Self::MoveArrayMode => ToolValue::Number(0.0),
+            // Transient lock keys: the defaults are never read (the session
+            // routes these keys to the live step's lock before the store).
+            Self::DynLockX | Self::DynLockY | Self::DynLockDistance | Self::DynLockAngle => {
+                ToolValue::Number(0.0)
+            }
+            Self::DynLockClear => ToolValue::Flag(false),
+        }
+    }
+
+    /// Whether this key addresses the transient dynamic-input lock set.
+    pub fn is_dyn_lock(self) -> bool {
+        matches!(
+            self,
+            Self::DynLockX
+                | Self::DynLockY
+                | Self::DynLockDistance
+                | Self::DynLockAngle
+                | Self::DynLockClear
+        )
+    }
+
+    /// The dynamic-input field this key locks, or `None` for a non-lock key and
+    /// for [`Self::DynLockClear`].
+    pub fn dyn_lock_field(self) -> Option<crate::dyn_input::DynFieldKind> {
+        use crate::dyn_input::DynFieldKind;
+        match self {
+            Self::DynLockX => Some(DynFieldKind::X),
+            Self::DynLockY => Some(DynFieldKind::Y),
+            Self::DynLockDistance => Some(DynFieldKind::Distance),
+            Self::DynLockAngle => Some(DynFieldKind::Angle),
+            _ => None,
         }
     }
 }

@@ -35,7 +35,12 @@
 //! ## Creation-time boundary options (`HatchPickOptions`)
 //!
 //! [`HatchPickOptions`] rides the `HatchPoints` payload and is applied inside the
-//! one resolve/create pipeline; the capture itself still only collects points:
+//! one resolve/create pipeline. The interactive `HatchPick` capture carries the
+//! same options in its capture state: the session-only
+//! `HATCHBOUNDARYSET` / `HATCHREMOVEBOUNDARIES` / `HATCHADDBOUNDARIES`
+//! selectors append the **current real selection** to the option lists, and the
+//! confirmed intent hands them to this payload. The capture still collects the
+//! internal points; no object is fabricated:
 //!
 //! * **Boundary set** — `Some(refs)` limits the discovery candidates to exactly
 //!   those visible, directly addressable, model-space sources (whole closed
@@ -70,12 +75,14 @@
 //! `hatch.points_boundary_set`, `hatch.points_removed` and `hatch.points_added`
 //! when the corresponding option was used.
 //!
-//! Deliberate P0 limits: one captured point (the payload is multi-seed, the
-//! capture widens to `AtLeast(1)` in P1), no interactive transient remove/add
-//! state machine (the options arrive on the payload), no current-viewport
-//! default boundary set, **no gap tolerance (`HPGAPTOL`), no associativity
-//! (`HPASSOC`) and no live preview** (the React host cannot paint an overlay
-//! above the native CAD partition). The selection is not read on this form.
+//! Deliberate limits: the capture is open-ended with a one-point minimum
+//! (`AtLeast(1)`), the boundary options are applied from the **existing
+//! selection** through the session option selectors (there is no in-canvas
+//! option pick mode; a click still captures an internal point), no
+//! current-viewport default boundary set, **no gap tolerance (`HPGAPTOL`), no
+//! associativity (`HPASSOC`) and no live preview** (the React host cannot paint
+//! an overlay above the native CAD partition). The selection is read only by
+//! the three option selectors, never as the hatch boundary itself.
 //!
 //! ## Boundary subset
 //!
@@ -153,9 +160,10 @@
 //!
 //! ## NOT IMPLEMENTED
 //!
-//! Gap tolerance (`HPGAPTOL`), associativity (`HPASSOC`), interactive
-//! creation-time Remove/Add selection and the current-viewport boundary-set
-//! default, per-seed undo/remove, the `-HATCH` Draw Boundary polyline form,
+//! Gap tolerance (`HPGAPTOL`), associativity (`HPASSOC`), an in-canvas
+//! creation-time Remove/Add object-pick mode (the option selectors consume the
+//! current selection instead) and the current-viewport boundary-set default,
+//! per-seed undo/remove, the `-HATCH` Draw Boundary polyline form,
 //! self-intersecting boundary loops (refused, never trimmed or repaired), a
 //! pattern picker dialog, gradient creation from `HATCH` (that is
 //! [`crate::CommandId::Gradient`]), a live preview and a per-span dash phase
@@ -200,9 +208,11 @@ pub enum HatchPatternRequest {
 ///
 /// The options ride [`crate::CommandPayload::HatchPoints`] and are applied
 /// inside the one resolve/create pipeline; the interactive `HatchPick` capture
-/// sends the default (it only collects points) and the Select Objects form
-/// (`Hatch { refs }`) never reads them. The default is the pre-option behavior:
-/// whole-drawing discovery, nothing removed, nothing added.
+/// fills them through its session option entry points (`hatch.pick_not_active`
+/// / `hatch.set_empty` / `hatch.remove_empty` / `hatch.add_empty` refusals) and
+/// the Select Objects form (`Hatch { refs }`) never reads them. The default is
+/// still the pre-option behavior: whole-drawing discovery, nothing removed,
+/// nothing added.
 ///
 /// Full contract: the module docs above (`Creation-time boundary options`).
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -226,4 +236,57 @@ pub struct HatchPickOptions {
     /// `hatch.add_conflict`; crossing/touching loops are refused by the
     /// creation validator; invalid refs are `hatch.add_not_candidate`.
     pub additions: Vec<SelectionRef>,
+}
+
+/// One creation-time boundary option requested while a `HatchPick` capture
+/// runs.
+///
+/// The option consumes the session's **current selection** (never a reference
+/// list supplied by a caller): `BoundarySet` replaces the boundary set,
+/// `RemoveBoundaries` appends to `excluded` and `AddBoundaries` appends to
+/// `additions`. Each is a capture-state edit on [`crate::draw_tool::DrawTool`];
+/// the confirmed intent carries the accumulated [`HatchPickOptions`] to the
+/// `HatchPoints` payload. Nothing is written to the document.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HatchPickOption {
+    /// Replace the boundary set with the current selection.
+    BoundarySet,
+    /// Append the current selection to the Remove-boundaries list.
+    RemoveBoundaries,
+    /// Append the current selection to the Add-boundaries list.
+    AddBoundaries,
+}
+
+/// The distinct-entity counts of a capture's [`HatchPickOptions`].
+///
+/// The counts use distinct `EntityId`s, matching how the resolve pipeline
+/// de-duplicates a repeated selection. `boundary_set` is `None` when discovery
+/// is the whole drawing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct HatchPickOptionCounts {
+    /// Distinct named boundary-set entities, or `None` for whole-drawing
+    /// discovery.
+    pub boundary_set: Option<usize>,
+    /// Distinct excluded (Remove) entities.
+    pub removed: usize,
+    /// Distinct added (Add) entities.
+    pub added: usize,
+}
+
+impl HatchPickOptions {
+    /// Count the distinct entities each option currently names.
+    pub fn counts(&self) -> HatchPickOptionCounts {
+        use std::collections::BTreeSet;
+        let distinct = |refs: &[SelectionRef]| {
+            refs.iter()
+                .map(|reference| reference.entity)
+                .collect::<BTreeSet<_>>()
+                .len()
+        };
+        HatchPickOptionCounts {
+            boundary_set: self.boundary_set.as_ref().map(|refs| distinct(refs)),
+            removed: distinct(&self.excluded),
+            added: distinct(&self.additions),
+        }
+    }
 }

@@ -107,6 +107,11 @@ export const HOST_NAMES_HEAD: string[] = [
   // here — the option words live in `ARGUMENT_COMMANDS.HATCHEDIT`. Neither is an
   // alias of HATCH.
   'GRADIENT', 'HATCHEDIT',
+  // HATCH *Pick points* creation-time boundary option selectors
+  // (session-only, no CommandId): Boundary Set / Remove / Add consume the
+  // real current selection on the active HatchPick capture. Mirrors
+  // `cad_ui_core::session::SESSION_SELECTORS`.
+  'HATCHBOUNDARYSET', 'HATCHREMOVEBOUNDARIES', 'HATCHADDBOUNDARIES',
   // MATCHPROP: the selection-based property painter (`CommandId::MatchProp`,
   // `CommandPayload::None` — the selection's first entity is the source). No
   // dedicated IPC; the bare name is the whole input.

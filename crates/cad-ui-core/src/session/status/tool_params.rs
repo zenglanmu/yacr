@@ -6,6 +6,26 @@
 
 use serde::Serialize;
 
+/// The creation-time boundary-option summary of a live `HatchPick` capture
+/// (`cad_status.tool.hatchPick`).
+///
+/// Present **only** while a `draw.hatchpick` capture is active; absent for every
+/// other tool. The counts are the distinct real selection entities named by the
+/// three options, never a fabricated default: `boundarySet: null` means the
+/// boundary discovery is the whole drawing, and `removed`/`added` are `0` until
+/// the corresponding session option is applied from the real selection.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CadHatchPick {
+    /// Distinct entities named as the boundary set, or `null` for whole-drawing
+    /// discovery.
+    pub boundary_set: Option<usize>,
+    /// Distinct entities named in the Remove-boundaries (`excluded`) list.
+    pub removed: usize,
+    /// Distinct entities named in the Add-boundaries (`additions`) list.
+    pub added: usize,
+}
+
 /// The typed tool-parameter block of [`super::CadTool`] (ADR 0015 decision C, extended
 /// by ADR 0016 decisions A/B/C/D/F).
 ///

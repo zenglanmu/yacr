@@ -45,6 +45,7 @@ impl SessionState {
             last_press_pull_distance: None,
 
             tool: ToolState::Idle,
+            dyn_lock: crate::dyn_input::DynLock::default(),
             pending_tool_text: None,
             tool_generation: 0,
             generation: 0,
@@ -150,23 +151,33 @@ impl SessionState {
     /// [`SessionState::set_snap_spacing`] refuses such a value on write, so an
     /// unusable spacing means the switch has no effect (never a fabricated one).
     pub fn constrained_point(&self, previous: Option<Point3>, raw: Point3) -> Point3 {
-        if self.polar_tracking_enabled() {
+        let constrained = if self.polar_tracking_enabled() {
             if let Some(previous) = previous {
                 // Polar tracking owns the point entry: grid snap (unless PolarSnap
                 // replaced it) then the polar ray. Nothing is acquired when the
                 // cursor is not near a tracked angle, so the input point is kept.
                 let input = self.polar_input_point(raw);
-                return crate::polar::polar_constrain(
+                crate::polar::polar_constrain(
                     previous,
                     input,
                     self.polar_settings(),
                     self.polar_additional_effective(),
                 )
-                .point;
+                .point
+            } else {
+                let snapped =
+                    crate::snap::snap_point(self.snap_grid_enabled, self.snap_spacing, raw);
+                crate::ortho::ortho_constrain_point(self.ortho_enabled, previous, snapped)
             }
-        }
-        let snapped = crate::snap::snap_point(self.snap_grid_enabled, self.snap_spacing, raw);
-        crate::ortho::ortho_constrain_point(self.ortho_enabled, previous, snapped)
+        } else {
+            let snapped = crate::snap::snap_point(self.snap_grid_enabled, self.snap_spacing, raw);
+            crate::ortho::ortho_constrain_point(self.ortho_enabled, previous, snapped)
+        };
+        // The host-side dynamic-input lock pins its own field on top of the
+        // constrained point (`tool cursor → grid snap → polar/ORTHO → lock`), so
+        // the preview and the commit below share this one helper and cannot
+        // disagree.
+        self.apply_dyn_lock(previous, constrained)
     }
 
     /// Apply the drafting constraints to a preview cursor.
@@ -225,6 +236,12 @@ impl SessionState {
         parameter: ToolParameter,
         value: ToolValue,
     ) -> CadResult<()> {
+        // Transient dynamic-input lock keys ride this one typed channel but
+        // never enter the retained parameter store: they are validated against
+        // the live drawing step's projected fields and session state only.
+        if parameter.is_dyn_lock() {
+            return self.apply_dyn_lock_parameter(parameter, value);
+        }
         for command in authorizing_commands(parameter) {
             self.authorize(*command)?;
         }
@@ -351,6 +368,7 @@ impl SessionState {
     pub fn switch_mode(&mut self, mode: AppMode) -> CadResult<()> {
         if self.mode != mode {
             self.tool = ToolState::Idle;
+            self.dyn_lock.clear();
             self.bump_tool_generation();
         }
         self.mode = mode;
@@ -364,6 +382,7 @@ impl SessionState {
     pub fn cancel_tool(&mut self) -> CadResult<()> {
         if !matches!(self.tool, ToolState::Idle) {
             self.tool = ToolState::Idle;
+            self.dyn_lock.clear();
             self.pending_tool_text = None;
             self.guide_mode = None;
             self.bump_tool_generation();
@@ -382,6 +401,8 @@ impl SessionState {
     pub fn begin_draw(&mut self, kind: DrawToolKind) -> CadResult<()> {
         // A new capture never inherits a previous typed block name.
         self.pending_tool_text = None;
+        // Nor a previous step's dynamic-input lock.
+        self.dyn_lock.clear();
         // The command this capture belongs to is the one `DrawToolKind::command`
         // records (one mapping shared with the `MULTIPLE` repeat loop): the kind
         // is not always one command — `COPYBASE`/`CUTBASE` share the
@@ -437,6 +458,7 @@ impl SessionState {
     /// Enter selection mode, replacing any active drawing or measurement tool.
     pub fn begin_selecting(&mut self) {
         self.tool = ToolState::Selecting;
+        self.dyn_lock.clear();
         self.bump_tool_generation();
     }
 
@@ -457,10 +479,15 @@ impl SessionState {
     /// `SELECTALL`).
     ///
     /// A capture waiting for its pre-selection **keeps running** and adopts the
-    /// new refs as its own input, so the following Enter confirms it. Every
-    /// other state keeps the historical behaviour: the capture is discarded and
-    /// the session enters ordinary selection mode. That is why selecting during
-    /// a point capture (`LINE`, `MOVE`, …) still cancels it.
+    /// new refs as its own input, so the following Enter confirms it. A HATCH
+    /// *Pick points* capture also keeps running (and adopts the refs as its
+    /// last selection) because its creation-time boundary options
+    /// (`HATCHBOUNDARYSET` / `HATCHREMOVEBOUNDARIES` / `HATCHADDBOUNDARIES`)
+    /// read the **current** selection while the capture is live; a click still
+    /// captures an internal point, so the Select Objects routing is unchanged.
+    /// Every other state keeps the historical behaviour: the capture is
+    /// discarded and the session enters ordinary selection mode. That is why
+    /// selecting during a point capture (`LINE`, `MOVE`, …) still cancels it.
     ///
     /// Replacing the selection always drops the current table cell: a cell
     /// belongs to the table that was clicked, so a window/`SELECTALL` selection
@@ -468,7 +495,11 @@ impl SessionState {
     /// at. The click path re-stamps it right after this command (see
     /// [`crate::table_cell`]).
     pub fn adopt_selection(&mut self, selection: SelectionSet) {
-        let keep = self.selection_waiting();
+        let keep = self.selection_waiting()
+            || matches!(
+                &self.tool,
+                ToolState::Drawing(capture) if capture.tool.kind() == DrawToolKind::HatchPick
+            );
         self.selection = selection;
         self.table_cell = None;
         if keep {
@@ -513,6 +544,7 @@ impl SessionState {
         self.guide_mode = None;
         self.selected_measurement_kind = kind;
         self.tool = ToolState::Measuring(MeasurementTool::new(kind));
+        self.dyn_lock.clear();
         self.bump_tool_generation();
         Ok(())
     }

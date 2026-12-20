@@ -170,6 +170,10 @@ fn application_with_layouts() -> (Application, SessionState) {
             model_to_paper: Transform3::scale(100.0),
             completeness: Completeness::Complete,
             layer_overrides: std::collections::BTreeMap::new(),
+            frame: None,
+            source_handle: None,
+            locked: false,
+            hide_plot: false,
         }],
     })
     .unwrap();
@@ -181,6 +185,10 @@ fn application_with_layouts() -> (Application, SessionState) {
             model_to_paper: Transform3::scale(100.0),
             completeness: Completeness::Partial(vec!["importer dropped height".into()]),
             layer_overrides: std::collections::BTreeMap::new(),
+            frame: None,
+            source_handle: None,
+            locked: false,
+            hide_plot: false,
         }],
     })
     .unwrap();
@@ -298,6 +306,7 @@ mod layout_copy;
 mod layout_cvport;
 mod layout_page_setup;
 mod layout_paper_scale;
+mod layout_viewport_frames;
 mod layout_vports;
 mod layout_wizard;
 mod locked_layers;

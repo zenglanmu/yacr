@@ -36,12 +36,15 @@
 //! document is read, and every refusal above writes nothing.
 
 use cad_app::command_id::hatch::HatchPatternRequest;
+use cad_app::command_id::hatch::HatchPickOption;
+use cad_app::interaction::InteractionRequest;
 use cad_app::{CommandId, CommandPayload, PatternFileText};
 use cad_domain::hatch::predefined_patterns;
 use cad_domain::SelectionRef;
 
 use super::diagnostics::cad_error_text;
 use super::hatchedit::parse_pattern_file_tokens;
+use super::unsupported_command_reason;
 use super::CadSession;
 
 /// `HATCH PATTERN <name>` / `HATCH PATTERNFILE <path.pat> [<name>]`.
@@ -49,6 +52,35 @@ pub const HATCH_SELECTOR: &str = "HATCH";
 
 /// The command-line spelling of the same typed forms (`-HATCH PATTERN …`).
 pub const DASH_HATCH_SELECTOR: &str = "-HATCH";
+
+/// `HATCHBOUNDARYSET`: replace the active `HatchPick` capture's boundary set
+/// with the session's current selection.
+pub const HATCH_BOUNDARY_SET_SELECTOR: &str = "HATCHBOUNDARYSET";
+/// `HATCHREMOVEBOUNDARIES`: append the current selection to the capture's
+/// Remove-boundaries (`excluded`) list.
+pub const HATCH_REMOVE_BOUNDARIES_SELECTOR: &str = "HATCHREMOVEBOUNDARIES";
+/// `HATCHADDBOUNDARIES`: append the current selection to the capture's
+/// Add-boundaries (`additions`) list.
+pub const HATCH_ADD_BOUNDARIES_SELECTOR: &str = "HATCHADDBOUNDARIES";
+
+/// The three session-only creation-time boundary option selectors of the
+/// `HatchPick` capture.
+pub const HATCH_PICK_OPTION_SELECTORS: &[&str] = &[
+    HATCH_BOUNDARY_SET_SELECTOR,
+    HATCH_REMOVE_BOUNDARIES_SELECTOR,
+    HATCH_ADD_BOUNDARIES_SELECTOR,
+];
+
+/// The creation-time boundary option a selector names, or `None` for every
+/// other name.
+pub fn hatch_pick_option_for_selector(selector: &str) -> Option<HatchPickOption> {
+    match selector {
+        HATCH_BOUNDARY_SET_SELECTOR => Some(HatchPickOption::BoundarySet),
+        HATCH_REMOVE_BOUNDARIES_SELECTOR => Some(HatchPickOption::RemoveBoundaries),
+        HATCH_ADD_BOUNDARIES_SELECTOR => Some(HatchPickOption::AddBoundaries),
+        _ => None,
+    }
+}
 
 /// The refusal-code prefix the `HATCH` pattern-file read uses (so the read
 /// refusals answer with the command that owns the typed line).
@@ -233,6 +265,22 @@ pub fn hatch_pattern_payload(
 }
 
 impl CadSession {
+    /// Apply one creation-time boundary option selector (`HATCHBOUNDARYSET` /
+    /// `HATCHREMOVEBOUNDARIES` / `HATCHADDBOUNDARIES`) to the active
+    /// `HatchPick` capture through the one typed interaction funnel.
+    ///
+    /// The option consumes the session's current **real selection**, resolved
+    /// by the host at apply time (no entity ids travel on the command line).
+    /// It is a capture-state edit, never a document write; a refusal
+    /// (`hatch.pick_not_active`, `hatch.set_empty`, `hatch.remove_empty`,
+    /// `hatch.add_empty`) changes nothing.
+    pub(super) fn hatch_pick_option_command(&self, selector: &str) -> Result<(), String> {
+        let Some(option) = hatch_pick_option_for_selector(selector) else {
+            return Err(unsupported_command_reason(selector));
+        };
+        self.submit_interactions(vec![InteractionRequest::SetHatchPickOption(option)])
+    }
+
     /// Apply one typed `HATCH <option>` line (also the `-HATCH` spelling).
     ///
     /// The current selection is the boundary, exactly like the bare tool. A

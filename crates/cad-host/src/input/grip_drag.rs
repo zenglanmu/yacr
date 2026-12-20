@@ -173,8 +173,8 @@
 use super::*;
 use crate::core::GripDrag;
 use cad_app::grips::{
-    grip_hit_planar, grips_for_entity, selection_exceeds_grip_limit, Grip, GripSuppression,
-    REASON_ZERO_DISPLACEMENT,
+    grip_hit_planar, grips_for_entity, selection_exceeds_grip_limit, Grip, GripMode,
+    GripSuppression, REASON_ZERO_DISPLACEMENT,
 };
 use cad_db::DbEntity;
 
@@ -325,6 +325,14 @@ impl HostCore {
     /// (see the refusal list in `cad_app::grips`), and when a selected entity is
     /// hidden under the session's layer overrides.
     ///
+    /// Only a `Stretch` or `Move` drag moves its marker: those modes move a
+    /// handle with the pointer. `Rotate`/`Scale`/`Mirror` have no ghost preview,
+    /// so their markers stay on the real geometry while the drag is armed — a
+    /// marker that slid with the pointer while the drawing stayed put would
+    /// promise a preview this build does not draw. A drag of a **non-hot** handle
+    /// is its own single-handle stretch, so it still moves its marker even while
+    /// the session sits in a transform mode.
+    ///
     /// The display limits apply here exactly as they do to arming (see the
     /// module doc): a selection over `GRIPOBJLIMIT` produces no markers at all,
     /// and a locked-layer entity contributes none while an unlocked one in the
@@ -335,11 +343,24 @@ impl HostCore {
             return Vec::new();
         }
         let drag = *self.navigation.grip_drag.borrow();
+        // Whether the armed drag should surface as a moved marker. A transform
+        // mode on its own hot handle has no ghost channel: keep the real handle
+        // position until the release commits.
+        let transforms_stay_put = {
+            let session = self.navigation.grip_session.borrow();
+            match (drag, session.as_ref()) {
+                (Some(drag), Some(session)) if session.contains(drag.id) => matches!(
+                    session.mode(),
+                    GripMode::Rotate | GripMode::Scale | GripMode::Mirror
+                ),
+                _ => false,
+            }
+        };
         let mut positions = Vec::new();
         for entity in &entities {
             for grip in grips_for_entity(entity) {
                 positions.push(match drag {
-                    Some(drag) if drag.id == grip.id => drag.to,
+                    Some(drag) if drag.id == grip.id && !transforms_stay_put => drag.to,
                     _ => grip.position,
                 });
             }

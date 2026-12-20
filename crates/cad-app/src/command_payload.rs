@@ -474,7 +474,9 @@ pub enum CommandPayload {
         seed: Point3,
     },
     /// HATCH *Pick points*: captured internal points (layer accepts N) + creation-time
-    /// [`crate::command_id::hatch::HatchPickOptions`]; capture sends default, selection never reads them.
+    /// [`crate::command_id::hatch::HatchPickOptions`] filled by the capture's option
+    /// selectors from the real current selection (default when unused); the Select
+    /// Objects payloads never read them.
     HatchPoints { seeds: Vec<Point3>, options: crate::command_id::hatch::HatchPickOptions },
     /// BOUNDARY from one internal point plus the `-BOUNDARY` options; see
     /// [`crate::command_id::boundary`].

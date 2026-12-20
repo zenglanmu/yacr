@@ -52,7 +52,7 @@ pub use self::multiline_style_status::CadMultilineStyleStatus;
 pub use self::scale_status::{CadActiveScaleStatus, CadScaleStatus};
 pub use self::style_status::{CadDimStyleStatus, CadMLeaderStyleStatus, CadTextStyleStatus};
 pub(in crate::session) use self::tool::cad_tool;
-pub use self::tool_params::CadToolParams;
+pub use self::tool_params::{CadHatchPick, CadToolParams};
 pub use self::units::CadUnits;
 
 pub use super::status_view::{CadNavigation, CadViewCrop, CadViewOrientation, CadViewRange};
@@ -131,5 +131,5 @@ pub use cad_status::{
 };
 mod table_status;
 pub(crate) use document_capabilities::{document_capabilities, DocumentCapabilities};
-pub use dyn_input::{CadDynDelta, CadDynFieldKind, CadDynamicInput};
+pub use dyn_input::{CadDynDelta, CadDynFieldKind, CadDynLock, CadDynamicInput};
 pub use table_status::{CadTableCellStatus, CadTableStyleRowStatus, CadTableStyleStatus};

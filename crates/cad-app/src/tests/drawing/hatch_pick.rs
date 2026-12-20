@@ -211,7 +211,8 @@ pub(crate) fn hatchpick_is_the_hatch_command_with_one_or_more_internal_points() 
     assert_eq!(
         tool.intent().unwrap(),
         DrawIntent::HatchPoints {
-            seeds: vec![p3(2.0, 3.0, 0.0)]
+            seeds: vec![p3(2.0, 3.0, 0.0)],
+            options: crate::command_id::hatch::HatchPickOptions::default(),
         }
     );
 
@@ -221,7 +222,8 @@ pub(crate) fn hatchpick_is_the_hatch_command_with_one_or_more_internal_points() 
     assert_eq!(
         tool.intent().unwrap(),
         DrawIntent::HatchPoints {
-            seeds: vec![p3(2.0, 3.0, 0.0), p3(9.0, 9.0, 0.0)]
+            seeds: vec![p3(2.0, 3.0, 0.0), p3(9.0, 9.0, 0.0)],
+            options: crate::command_id::hatch::HatchPickOptions::default(),
         }
     );
 
@@ -368,6 +370,7 @@ pub(crate) fn hatchpick_undo_removes_the_last_internal_point_and_keeps_the_rest(
         tool.intent().unwrap(),
         DrawIntent::HatchPoints {
             seeds: vec![p3(1.0, 2.0, 0.0), p3(5.0, 6.0, 0.0)],
+            options: crate::command_id::hatch::HatchPickOptions::default(),
         },
         "the committed payload is exactly the remaining seeds, in pick order"
     );

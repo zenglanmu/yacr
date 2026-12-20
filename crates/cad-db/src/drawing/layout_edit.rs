@@ -62,6 +62,7 @@ use crate::tables::{Layout, PaperViewport, PlotSettingsRecord};
 mod illegal_layout_name_chars;
 mod next_layout_id;
 mod validate_layout_batch;
+mod viewport_frames;
 pub use illegal_layout_name_chars::{
     LayoutPatch, LayoutRow, ILLEGAL_LAYOUT_NAME_CHARS, MAX_LAYOUT_NAME_CHARS,
 };
@@ -69,3 +70,4 @@ pub(crate) use validate_layout_batch::{
     finite_matrix, finite_point, in_use, paper_entity_count, reserved_layout_id, unknown_layout,
     validate_layout_batch, validated_layout_name,
 };
+pub(crate) use viewport_frames::{validate_viewport_frames, validate_viewport_frames_after_batch};

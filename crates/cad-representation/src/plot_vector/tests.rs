@@ -18,6 +18,7 @@ use crate::{
 mod filled_rings;
 mod paper;
 mod paper_space_plot_of_an_inverted_wipeout_floods_t;
+mod viewport_plot_rule;
 pub(crate) use filled_rings::{
     assert_unclipped_mask_is_named, degenerate_mask_boundary_is_reported_not_dropped,
     degenerate_polyline_is_reported, filled_rings, fully_opaque_pdf_has_no_transparency_objects,
@@ -42,3 +43,4 @@ pub(crate) use paper::{
     unshaped_text_is_reported_not_dropped, vector_page_is_y_up_millimetres,
 };
 pub(crate) use paper_space_plot_of_an_inverted_wipeout_floods_t::paper_space_plot_of_an_inverted_wipeout_floods_the_page_minus_the_boundary;
+pub(crate) use viewport_plot_rule::plot_applies_layer_plot_and_hide_plot_only_inside_viewport_frames;

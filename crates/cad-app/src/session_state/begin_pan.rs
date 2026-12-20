@@ -5,6 +5,7 @@ impl SessionState {
     /// Replace any active capture with pan navigation without dispatching a Pan command.
     pub fn begin_pan(&mut self) {
         self.tool = ToolState::Panning;
+        self.dyn_lock.clear();
         self.bump_tool_generation();
         self.navigation_step = None;
     }
@@ -93,7 +94,7 @@ impl SessionState {
             self.constrained_point(self.ortho_previous_point(), point)
         };
         let pending_text = self.pending_tool_text.clone();
-        match &mut self.tool {
+        let result = match &mut self.tool {
             ToolState::Drawing(capture) => {
                 capture.tool.push_point(point)?;
                 if matches!(
@@ -103,10 +104,13 @@ impl SessionState {
                 {
                     if let Some(name) = pending_text {
                         capture.tool.set_text(&name)?;
-                        return Ok(true);
+                        Ok(true)
+                    } else {
+                        Ok(false)
                     }
+                } else {
+                    Ok(false)
                 }
-                Ok(false)
             }
             ToolState::Measuring(tool) => {
                 tool.push_point_with_snap(point, snap);
@@ -115,7 +119,13 @@ impl SessionState {
             _ => Err(CadError::InvalidInput(
                 "no point-capture tool is active".into(),
             )),
+        };
+        // The lock constrains the point entry that just committed; the next step
+        // (or a ready capture) starts unlocked.
+        if result.is_ok() {
+            self.dyn_lock.clear();
         }
+        result
     }
 
     /// Capture one entity pick (TRIM/EXTEND, CHAMFER/FILLET, the DIM* radial
@@ -126,10 +136,14 @@ impl SessionState {
     /// saw is exactly the one the commit will use. It refuses when no drawing
     /// tool is active or when the active kind is not an entity picker.
     pub fn capture_draw_pick(&mut self, point: Point3, reference: SelectionRef) -> CadResult<()> {
-        match &mut self.tool {
+        let result = match &mut self.tool {
             ToolState::Drawing(capture) => capture.tool.push_pick(point, reference),
             _ => Err(CadError::InvalidInput("no drawing tool is active".into())),
+        };
+        if result.is_ok() {
+            self.dyn_lock.clear();
         }
+        result
     }
 
     /// The active drawing tool's kind, or `None` when no drawing capture is
@@ -147,7 +161,7 @@ impl SessionState {
         if !point.x.is_finite() || !point.y.is_finite() || !point.z.is_finite() {
             return Err(CadError::InvalidInput("tool point must be finite".into()));
         }
-        match &mut self.tool {
+        let result = match &mut self.tool {
             ToolState::Drawing(capture) => {
                 capture.tool.push_point(point)?;
                 Ok(false)
@@ -159,7 +173,11 @@ impl SessionState {
             _ => Err(CadError::InvalidInput(
                 "no point-capture tool is active".into(),
             )),
+        };
+        if result.is_ok() {
+            self.dyn_lock.clear();
         }
+        result
     }
 
     /// The last captured point of the active drawing tool, if any.
@@ -172,10 +190,14 @@ impl SessionState {
 
     /// Close the active LINE capture back to its first point.
     pub fn request_draw_close(&mut self) -> CadResult<()> {
-        match &mut self.tool {
+        let result = match &mut self.tool {
             ToolState::Drawing(capture) => capture.tool.request_line_close(),
             _ => Err(CadError::InvalidInput("no drawing tool is active".into())),
+        };
+        if result.is_ok() {
+            self.dyn_lock.clear();
         }
+        result
     }
 
     /// Undo the most recent capture step: a LINE vertex (dropping the last
@@ -184,10 +206,16 @@ impl SessionState {
     /// This is a capture-state drop only — nothing is written, and the remaining
     /// seeds are what the next Enter applies.
     pub fn undo_draw_point(&mut self) -> CadResult<()> {
-        match &mut self.tool {
+        let result = match &mut self.tool {
             ToolState::Drawing(capture) => capture.tool.undo_last_point(),
             _ => Err(CadError::InvalidInput("no drawing tool is active".into())),
+        };
+        // Undo changes the step's base/fields, so the previous step's lock must
+        // not resurrect when the point count returns to an earlier value.
+        if result.is_ok() {
+            self.dyn_lock.clear();
         }
+        result
     }
 
     pub fn draw_kind(&self) -> Option<DrawToolKind> {
@@ -333,6 +361,7 @@ impl SessionState {
     pub(crate) fn complete_tool(&mut self) {
         if !matches!(self.tool, ToolState::Idle) {
             self.tool = ToolState::Idle;
+            self.dyn_lock.clear();
             self.pending_tool_text = None;
             self.guide_mode = None;
             self.bump_tool_generation();

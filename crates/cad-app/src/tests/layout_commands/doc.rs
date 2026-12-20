@@ -28,8 +28,13 @@ pub(crate) fn viewport() -> PaperViewport {
         model_to_paper: Transform3::scale(100.0),
         completeness: Completeness::Complete,
         layer_overrides: std::collections::BTreeMap::new(),
+        frame: None,
+        source_handle: None,
+        locked: false,
+        hide_plot: false,
     }
 }
+
 /// A stored A4 page setup for one layout (210 x 297 mm, no rotation).
 pub(crate) fn plot_settings(layout: u128) -> cad_db::PlotSettingsRecord {
     cad_db::PlotSettingsRecord {

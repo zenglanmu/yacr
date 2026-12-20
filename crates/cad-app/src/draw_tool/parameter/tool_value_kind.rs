@@ -398,4 +398,19 @@ pub enum ToolParameter {
     /// MOVE array spacing: `0` external (`x`/`*`, spacing = the move delta) or
     /// `1` internal (`/`, copies evenly between the original and the first copy).
     MoveArrayMode,
+    /// Dynamic-input lock on the pointer X field. Transient: the session routes
+    /// this key to the live step's [`crate::dyn_input::DynLock`] instead of the
+    /// retained parameter store; never persisted and never shown in
+    /// `CadToolParams`.
+    DynLockX,
+    /// Dynamic-input lock on the pointer Y field (see [`Self::DynLockX`]).
+    DynLockY,
+    /// Dynamic-input lock on the dimensional `distance` field (see
+    /// [`Self::DynLockX`]).
+    DynLockDistance,
+    /// Dynamic-input lock on the dimensional `angle` field (see
+    /// [`Self::DynLockX`]).
+    DynLockAngle,
+    /// Drop every dynamic-input lock (`flag: true`). See [`Self::DynLockX`].
+    DynLockClear,
 }

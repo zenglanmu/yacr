@@ -88,8 +88,14 @@ pub(crate) fn an_idle_session_omits_the_block_and_a_click_projects_it() {
     assert_eq!(block.mode, "stretch", "a fresh session starts in Stretch");
     assert_eq!(
         block.available_modes,
-        vec!["stretch".to_string(), "move".to_string()],
-        "only the wired modes are advertised, in cycle order"
+        vec![
+            "stretch".to_string(),
+            "move".to_string(),
+            "rotate".to_string(),
+            "scale".to_string(),
+            "mirror".to_string(),
+        ],
+        "all five wired modes are advertised, in cycle order"
     );
     assert!(!block.copy);
     assert_eq!(block.base, None, "no picked base point yet");
@@ -104,7 +110,7 @@ pub(crate) fn an_idle_session_omits_the_block_and_a_click_projects_it() {
     assert_eq!(wire_block["hotCount"], 1);
     assert_eq!(
         wire_block["availableModes"],
-        serde_json::json!(["stretch", "move"]),
+        serde_json::json!(["stretch", "move", "rotate", "scale", "mirror"]),
         "the camelCase capability list must reach the wire: {wire_block}"
     );
 }
@@ -260,13 +266,36 @@ pub(crate) fn the_cycle_and_the_first_escape_reach_the_projection() {
         .drawing()
         .expect("a drawing is open")
         .revision();
-    session.command("CONFIRM").expect("CONFIRM is admitted");
-    let moved = session.snapshot(None, None, 0);
-    assert_eq!(
-        moved.grip_session.expect("still hot").mode,
-        GripMode::Move.token(),
-        "the cycle advanced to Move"
-    );
+    let mut moved = None;
+    for expected in [
+        GripMode::Move,
+        GripMode::Rotate,
+        GripMode::Scale,
+        GripMode::Mirror,
+        GripMode::Stretch,
+    ] {
+        session.command("CONFIRM").expect("CONFIRM is admitted");
+        let snapshot = session.snapshot(None, None, 0);
+        let block = snapshot.grip_session.clone().expect("still hot");
+        assert_eq!(
+            block.mode,
+            expected.token(),
+            "the cycle reaches {expected:?}"
+        );
+        assert_eq!(
+            block.available_modes,
+            vec![
+                "stretch".to_string(),
+                "move".to_string(),
+                "rotate".to_string(),
+                "scale".to_string(),
+                "mirror".to_string(),
+            ],
+            "every wired mode stays advertised across the cycle"
+        );
+        moved = Some(snapshot);
+    }
+    let moved = moved.expect("the cycle produced snapshots");
     assert_eq!(
         session
             .core

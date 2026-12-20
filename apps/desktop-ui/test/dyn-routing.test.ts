@@ -129,3 +129,18 @@ test('the command line submits the polar submit text, never a comma-joined draft
   assert.ok(!file.includes('shell.submitCommand(draft)'),
     'the raw draft must not be the submitted text');
 });
+
+test('the command line sends lock transitions to the host and never displays a local lock', async () => {
+  const file = await readModule('commands/use-command-line.ts');
+  // Tab/Esc/`<` lock transitions are diffed by the pure machine and sent over
+  // the one typed tool-parameter channel; the padlock itself is read back from
+  // the host's `dynamicInput.locked` projection in the overlay.
+  assert.ok(file.includes('dynFieldLockOps(entry, nextState)'));
+  assert.ok(file.includes('sendDynLockOps(dynFieldLockOps(entry, nextState))'));
+  assert.ok(file.includes("invoke('cad_set_tool_parameter'"));
+  assert.ok(file.includes('parameter: op.parameter, number: op.value'));
+  assert.ok(file.includes('parameter: op.parameter, flag: true'));
+  const overlay = await readModule('components/DynamicInput.tsx');
+  assert.ok(overlay.includes('dynFieldHostLocks(shell.status)'));
+  assert.ok(overlay.includes('hostLocked'));
+});

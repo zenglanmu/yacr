@@ -151,7 +151,7 @@
 
 > **2026-11-09 增补（Wave 3）**：`MSPACE`/`PSPACE` 两个会话空间切换（复用现有 `MODEL`/`SPACE` 路径，无第二套空间权威；`PSPACE` 无图纸布局时 `pspace.no_layout`）、`STYLE`/`-STYLE` 文字样式只读列表、`MLEADERSTYLE` 多重引线样式只读列表、`BLOCK?` 块定义只读列表（复用 `XLIST` 的 `drawing.blocks()`），以及 `DIMREASSOC`/`DIMREASSOCIATE` 两个非关联 no-op 报告；另加 `DIMJOGGED`…`CONSTRAINTSETTINGS` 二十二个**具名拒绝**（`CadError::Unsupported` + 稳定原因串，不写库/不升修订/不入历史）计入 **293 已实现（50 完整 + 243 部分）/ 688 未实现**；全部 Viewer-legal。具名拒绝是「命令路径存在且如实拒绝」的部分实现，不是可用功能。
 > **2026-11-09 增补（Wave 4）**：`CENTERMARK`/`CENTERLINE`/`NCOPY`/`COPYTOLAYER`/`-COPYTOLAYER`/`CDORDER`/`FLATTEN`/`XPLODE`/`BTRIM`/`BEXTEND`/`CHANGE`/`CHPROP` 十二个**真实选择式 2D 编辑**（复用既有创建漏斗、`plan_trim`/`plan_extend`、`plan_entity` 与 EXPLODE 路径；均为 Work-only，一条事务/一步撤销；各自写明部分边界），以及 `BSCALE`…`CHSPACE` 十八个**具名拒绝**（`CadError::Unsupported` + 稳定原因串，不写库/不升修订/不入历史）计入 **323 已实现（50 完整 + 273 部分）/ 658 未实现**。具名拒绝是「命令路径存在且如实拒绝」的部分实现，不是可用功能。
-> **2026-11-09 增补（Wave 5）**：`ATTDISP` 一个会话令牌（默认开；本构建无块属性模型，不渲染属性，不写图/不升修订），`BATTMAN`/`BATTORDER` 两个块定义只读列表（复用 `drawing.blocks()`，并明说 `*.attributes_not_modeled`），`XREF`/`-XREF`/`EXTERNALREFERENCES` 三个外部参照**导入期溯源**只读报告（真实读取 `drawing.external_references()`，不虚构行；`EXTERNALREFERENCES` 另报 `palette_not_implemented`），`EXTERNALREFERENCESCLOSE` 一个具名 no-op（无选项板可关）；另加 `ATTDEF`…`CLASSICXREF` 二十三个**具名拒绝**（`CadError::Unsupported` + 稳定原因串，不写库/不升修订/不入历史）计入 **353 已实现（50 完整 + 303 部分）/ 628 未实现**；全部 Viewer-legal。具名拒绝是「命令路径存在且如实拒绝」的部分实现，不是可用功能。
+> **2026-11-09 增补（Wave 5）**：`ATTDISP` 一个会话令牌（默认开；不写图/不升修订；Wave 5 当时无块属性模型，2026-11-24 后已落地，见 `ATTDEF`/`ATTDISP` 当前行），`BATTMAN`/`BATTORDER` 两个块定义只读列表（复用 `drawing.blocks()`，并明说 `*.attributes_not_modeled`），`XREF`/`-XREF`/`EXTERNALREFERENCES` 三个外部参照**导入期溯源**只读报告（真实读取 `drawing.external_references()`，不虚构行；`EXTERNALREFERENCES` 另报 `palette_not_implemented`），`EXTERNALREFERENCESCLOSE` 一个具名 no-op（无选项板可关）；另加 `ATTDEF`…`CLASSICXREF` 二十三个**具名拒绝**（`CadError::Unsupported` + 稳定原因串，不写库/不升修订/不入历史）计入 **353 已实现（50 完整 + 303 部分）/ 628 未实现**；全部 Viewer-legal。具名拒绝是「命令路径存在且如实拒绝」的部分实现，不是可用功能。
 > **2026-11-09 增补（Wave 6）**：`DWGLOG`/`LOGFILEON`/`LOGFILEOFF` 三个名字共用**一个会话图形日志令牌**（默认关；本构建不写日志文件、不写图/不升修订），`DWGPROPS` 一个只读文档报告（文档 id/修订/实体数；标题、作者、自定义特性**未建模**），`DWFFORMAT`/`EXPORTPDF` 两个**只读能力报告**（DWF/DWFx 不导出；PDF 由宿主经 `PLOT` 负责，二者都不是错误）；另加 `SAVEALL`…`AUTOPUBLISH` 二十四个**具名拒绝**（`CadError::Unsupported` + 稳定原因串，不写库/不升修订/不入历史）计入 **383 已实现（50 完整 + 333 部分）/ 598 未实现**；全部 Viewer-legal。具名拒绝是「命令路径存在且如实拒绝」的部分实现，不是可用功能。
 > **2026-11-09 增补（Wave 7）**：`BVSTATE`/`-BVSTATE` 两个**只读动态块可见性报告**（逐选中 INSERT 读取 `DrawingDatabase::block_dynamic_visibility` 的活动状态；无 INSERT 报 `*.no_selection`，无描述符或活动状态未解析报 `*.not_set`，绝不猜测；不设置状态/不写库/不升修订）；另加 `BACTION`…`DCLINEAR` 二十八个**具名拒绝**（`CadError::Unsupported` + 稳定原因串，覆盖动态块动作/参数/查找表/构造几何/按状态隐藏显示、块编写选项板、参数重置与几何/尺寸约束；不写库/不升修订/不入历史）计入 **413 已实现（50 完整 + 363 部分）/ 568 未实现**；全部 Viewer-legal。具名拒绝是「命令路径存在且如实拒绝」的部分实现，不是可用功能。
 > **2026-11-09 增补（Wave 8）**：`ELEV` 一个**只读会话标高令牌报告**（默认 0.0；`ELEV <height>` 设置形式未实现，不按标高创建对象），`UCSICON` 一个会话开关（默认关；不渲染任何 UCS 图标）；另加 `UCS`/`UCSMAN`/`TABLET`/`TASKBAR`/`REINIT`/`SYSWINDOWS`/`MENU`/`RIBBON` 八个**具名拒绝**（`CadError::Unsupported` + 稳定原因串：无 UCS 模型、无数字化仪/设备初始化模型、无菜单文件模型，窗口装饰/布局/功能区可见性由宿主负责；不写库/不升修订/不入历史）计入 **423 已实现（50 完整 + 373 部分）/ 558 未实现**；全部 Viewer-legal。具名拒绝是「命令路径存在且如实拒绝」的部分实现，不是可用功能。
@@ -277,6 +277,30 @@
 > `HATCHEDIT` 对话框、`HATCH` Pick points 捕获、表格单元格选择（`cad_status.tableCell`）、命名页面设置库与 `GRIPSIZE`/`GRIPOBJLIMIT` 保持第九十轮状态。
 > 证据仅 Linux Rust/前端契约测试与构建，GUI/GPU/像素/真机 NOT VERIFIED。
 
+> **2026-12-20 增补（第九十三轮能力同步，不改变 980 已实现计数）**：本批不新增官方命令名，状态计数不变：
+> `ATTDEF`/`-ATTDEF`/`BATTMAN`/`BATTORDER`/`TABLEDIT` 保持完整实现，`PSETUPIN`/`-PSETUPIN`/`TABLE` 保持部分实现。
+> - **HATCH 创建期边界选项**：Pick points 载荷 `HatchPickOptions { boundary_set, excluded, additions }` 接 Rust 创建管线
+>   （边界集只限 Pick Points；Remove 重发现不删源；Add 合并整实体闭形 loop；具名拒绝见 `HATCH` 行）；前端捕获仍发送默认空选项
+>   （无交互 Remove/Add、无当前视口默认边界集）；`HATCHEDIT ADDBOUNDARIES`/`REMOVEBOUNDARIES` 命令级真实，对话框内边界增删仍 pending。
+> - **ATTDEF/BATTMAN**：ATTDEF 对话框接 Lock/Annotative/Width/Oblique/Boundary width；BATTMAN 对话框 Move Up/Down 走真实 `BATTORDER`
+>   （constant 拒绝 `attribute.constant_order`），Sync 走 `ATTSYNC`；`Multiple lines`/`Justification`/`Text style`/`Pick point` 与
+>   BATTMAN 的 Select block/Edit/Remove/Apply/Settings 仍 pending；connector 分开读写 group 70/280 锁位并合并到域 `locked_position`。
+> - **PSETUPIN 跨文件导入**：新增 `PSETUPIN LIST <path>` / `PSETUPIN FROM <path> <name>... [REDEFINE]`（`-PSETUPIN` 同；`*` 选全部），
+>   源仅 `.ymodel`（≤128MiB、路径 ≤4096B），宿主经 PlatformFiles 读取 + DocumentArchive 解码，整批原子合并进当前库头部
+>   `variables.page_setups`（不升 minor、无撤销步），保留旧同一图纸复制；Page Setup Manager `Import...` 真实接线
+>   （路径输入 + 名称勾选 + Redefine/Cancel）。仍 pending：只支持 `.ymodel`、无原生文件选择器、无进度分包/增量解码。
+> - **Table 行列命令**：`TABLEDIT INSERTROW ABOVE|BELOW`、`DELETEROW`、`INSERTCOL LEFT|RIGHT`、`DELETECOL` 真实（锚定当前
+>   `tableCell`，纯 `table_entity::ops` 重建 `TableGeometry`，保留单元内容与格式/合并/边距/宽高，一条事务/一步撤销）；
+>   contextual-table 6 项在有 cell 时真实、无 cell 仍 pending；数据格式/样式对话框、逐行边距、per-table direction/format 写回仍 pending。
+> - **选择循环候选列表**：`cad_status.selectionCycling.candidateRows[]` 投影真实候选行（最多 16、全有或全无）；状态栏徽标在有通道时
+>   可点击循环（无通道只读），`SelectionCycleList` 列表盒显示真实标签/高亮/点击循环（无通道或拒绝时只读说明）；值 `2` 的 Windows
+>   选择对话框与像素呈现仍 pending。
+> - **MTEXT 格式写回纯模型**：新增 `text-format-edit.ts`（Bold/Italic/Underline/Color 可逆编辑、全文/UTF-16 区间、未知码保留、畸形拒绝），
+>   未接 UI（raw textarea 选区不是解码区间）；背景/分栏/字段仍未建模。
+>
+> 第九十一轮增补中「选择循环徽标只读/点击与列表盒未接」「`Import…`/跨文件 `PSETUPIN` 仍 pending」已被本条取代；证据仅 Linux Rust/前端
+> 契约测试与构建，GUI/GPU/像素/真机 **NOT VERIFIED**。
+
 ## 部分实现 → 完整实现 晋升计划（50 条，2026-11-09 起）
 
 > **2026-11-24 范围修订（ADR-0054/ADR-0055）**：二维几何/尺寸约束不再按 ADR-0043 D14 的“不做
@@ -343,7 +367,7 @@
   `HATCHEDIT` 的 `Add/Remove Boundaries` 已实现并计入完整实现（本段历史表述已过期）。
 - P4 **基础完成**（2026-11-10）：`cad-history` 的 `LayerPatch` + 应用器已落地；`LAYDEL`/`-LAYDEL`、`LAYMRG`/`-LAYMRG`、`LAYFRZ`、`LAYLCK`、`LAYULK`、`LAYTHW`、`RENAME`/`-RENAME`、`LAYERSTATE RESTORE` 的图层表写入均纳入 `DrawingUndoRecord`（一条事务/一步撤销）。仍保留图纸空间/块内实体与 Settings 选项边界，故仍为**部分实现**，没有把边界算作完成。
 - P4 **部分推进**（2026-11-15）：`LAYDEL`/`-LAYDEL` 补齐**图纸布局与块定义内实体**（`cad-db` 单一 `entities` 表按 `layer` 过滤）并剪除各图纸视口的该层 `layer_overrides` 键，实体补丁 + 布局补丁 + 层行一条事务/一步撤销 ⇒ 两条晋升为**完整实现**；`laydel.layer_in_use` 拒码随之删除。同一轮 `LAYTHW` 补齐**每个图纸布局/视口的冻结覆盖**（`layer_overrides` 中 `true` 项清除；显式 `false` 覆盖、视口裁剪/矩阵与 `frozen_in_new_viewport` 保留），层补丁 + 布局补丁一条事务/一步撤销 ⇒ 也晋升为**完整实现**（旧文档「本构建无视口模型」的借口经测试证伪：旧实现下 2 个新测试确实失败）。同一轮 `RENAME`/`-RENAME` 补齐 **`LINETYPE` kind**：改名在 `cad-db` 的单次校验写入内把层属性/实体属性的引用一并级联（一次 revision、一次 `ChangeSet`），撤销/重做对称 ⇒ 两条晋升为**完整实现**；`Continuous` 不可改名、创建/删除线型仍不支持。同一轮 `LAYMRG`/`-LAYMRG` 补上**各图纸视口 `layer_overrides` 的源层键剪除**（此前会留下指向已删层的死键，且 `layout_patches` 硬编码为空），与实体/层行同一条记录 ⇒ 两条晋升为**完整实现**（交互 Settings 属全局范围；目标固定为当前层是声明的偏离）。仍保留 `LAYFRZ`/`LAYLCK`/`LAYULK` 的界（视口级冻结标记 + 嵌套/xref 拾取），故 P4 未整体完成。
-- P5 **部分完成**（2026-11-10）：`cad-db` 布局/视口写 API + `LayoutPatch` 已落地；`LAYOUT` 的 `NEW/RENAME/DELETE`、`LAYOUTMERGE`（升为**已实现**）、`LAYOUTWIZARD` 的布局创建、`VPORTS`/`-VPORTS`、`VPCLIP RECT`、`VPSCALE`、`PAGESETUP`/`-PAGESETUP`、`PSETUPIN`/`-PSETUPIN`、`MVIEW`、`LAYOUTWIZARD` 纸张已真实写入并一条事务/一步撤销。`CLIP`/`CLIPIT` 2026-11-15 从具名拒绝改为真实命令（两条晋升为**完整实现**）；`STRETCH` 的多边形/lasso 交互捕获接线（晋升为**完整实现**）；`JOIN` 为 `Spline` 增加 `closed` 标志（DXF 70 bit 1 往返 + 闭环出图）并让 `JOIN CLOSE` 的混合 SPLINE 真正闭合（晋升为**完整实现**）。`LAYOUTWIZARD` 2026-11-15 补齐**等分格视口排列**（`ARRANGE`，复用 `VPORTS` 的网格助手并铺在本次 Authored 纸张上）⇒ 晋升为**完整实现**（打印设备/打印样式/标题栏与交互提示属全局范围，逐条具名报告）。仍保留 `MVSETUP`、跨文件页面设置、视口选择与多边形裁剪边界；`VPMAX`/`VPMIN` 仍是会话标记。每批落地后更新本表、总计与 `docs/compatibility.md`，并单独提交。
+- P5 **部分完成**（2026-11-10）：`cad-db` 布局/视口写 API + `LayoutPatch` 已落地；`LAYOUT` 的 `NEW/RENAME/DELETE`、`LAYOUTMERGE`（升为**已实现**）、`LAYOUTWIZARD` 的布局创建、`VPORTS`/`-VPORTS`、`VPCLIP RECT`、`VPSCALE`、`PAGESETUP`/`-PAGESETUP`、`PSETUPIN`/`-PSETUPIN`、`MVIEW`、`LAYOUTWIZARD` 纸张已真实写入并一条事务/一步撤销。`CLIP`/`CLIPIT` 2026-11-15 从具名拒绝改为真实命令（两条晋升为**完整实现**）；`STRETCH` 的多边形/lasso 交互捕获接线（晋升为**完整实现**）；`JOIN` 为 `Spline` 增加 `closed` 标志（DXF 70 bit 1 往返 + 闭环出图）并让 `JOIN CLOSE` 的混合 SPLINE 真正闭合（晋升为**完整实现**）。`LAYOUTWIZARD` 2026-11-15 补齐**等分格视口排列**（`ARRANGE`，复用 `VPORTS` 的网格助手并铺在本次 Authored 纸张上）⇒ 晋升为**完整实现**（打印设备/打印样式/标题栏与交互提示属全局范围，逐条具名报告）。仍保留 `MVSETUP`、视口选择与多边形裁剪边界（跨文件页面设置已于 2026-12-20 以仅源 `.ymodel` 的 `PSETUPIN LIST|FROM` 落地）；`VPMAX`/`VPMIN` 仍是会话标记。每批落地后更新本表、总计与 `docs/compatibility.md`，并单独提交。
 
 ## 严格完整 wave（2026-11-24 起，进行中）
 
@@ -369,7 +393,7 @@
 | M1j 参照编辑族 | `REFEDIT`/`-REFEDIT`/`REFSET`/`REFCLOSE` 的成员图层/绘图次序/渲染属性回写、动态可见性成员保留与描述符剪除、嵌套引用保留 + 嵌套实例具名拒绝 | **已合并**（+4 complete） |
 | M1k 文本屏幕/托盘/查找大小写 | `TEXTSCR`/`GRAPHSCR` 接共享 chrome 文本屏幕（`cad_status.textScreen`，正文复用命令行历史同一折叠与序列化，无第二套历史）；`TRAYSETTINGS` 接状态栏托盘与托盘设置面（`cad_status.traySettings`，唯一开关即该会话旗标；无状态栏载体按名拒绝）；`FINDMATCH` 接入 `-FIND`/`FIND` 同一匹配器（ON 区分大小写，覆盖 MTEXT/单行 TEXT/MULTILEADER/表格单元格） | **已合并**（+4 complete；无 GUI/像素/真机证据） |
 | M1l 图层历史/漫游 | `LAYP` 恢复层属性 + 覆盖的快照（一次 LayerPatch/一步撤销）、`LAYWALK` 通配符过滤 | **已合并**（+2 complete；`LAYERSTATE` 因无 DWG 命名状态表仍 partial） |
-| M1m 元数据/系统变量/单位/信息/页面设置 | `DWGPROPS` 摘要元数据、`SYSVDLG` 编辑/保存/恢复、`UNITS`/`-UNITS` 单位格式与读数、`ACADINFO` 真实配置、`document_times` 时间戳、`PSETUPIN`/`-PSETUPIN` 边界对账 | **已合并**（+5 complete：`DWGPROPS`、`SYSVDLG`、`ACADINFO`、`UNITS`、`-UNITS`；`-PSETUPIN` 从完整降回 partial：跨文件未实现；`TIME`/`EDITTIME` 已存时间戳但耗时/计时器未跟踪，仍 partial） |
+| M1m 元数据/系统变量/单位/信息/页面设置 | `DWGPROPS` 摘要元数据、`SYSVDLG` 编辑/保存/恢复、`UNITS`/`-UNITS` 单位格式与读数、`ACADINFO` 真实配置、`document_times` 时间戳、`PSETUPIN`/`-PSETUPIN` 边界对账 | **已合并**（+5 complete：`DWGPROPS`、`SYSVDLG`、`ACADINFO`、`UNITS`、`-UNITS`；`-PSETUPIN` 从完整降回 partial：跨文件未实现（2026-12-20 已补仅源 `.ymodel` 的跨文件导入，仍为 partial）；`TIME`/`EDITTIME` 已存时间戳但耗时/计时器未跟踪，仍 partial） |
 | M1n 查找/重复/边框 | `FINDINCLUDE` 块/xref 通道、`MULTIPLE` 捕获重复、`TFRAMES` 图像/遮罩边框开关 | **已合并**（+3 complete；`HIGHLIGHTNEW` 因渲染器无第四标志位仍 partial） |
 | M1o 镜像/分解 | `MIRROR` 的 `MIRRTEXT=1`（`Text.mirrored` + DXF 71 bit2/MTEXT normal）与 `EXPLODE` 的 `EXPLMODE` 会话通道 | **已合并**（+2 complete；`Text.mirrored` 占 minor 15） |
 | M1p XPLODE 属性控制 | `XPLODE` 的 `All`/`Color`/`LAyer`/`LType`/`LWeight`/`Inherit from parent block`/`Explode` typed 控制、属性值回退为块定义 `ATTDEF`、非均匀/冻结层/XREF 具名拒绝；`TOLERANCE` 单元格语法缺口保持 partial | **已合并**（+1 complete） |
@@ -401,9 +425,9 @@
 | `-ARCHIVE` | 部分实现 | 具名拒绝（`-archive.unsupported`）：本构建无图纸集归档打包模型；命令行拼写。 |
 | `-ARRAY` | 部分实现 | `ARRAY` 的命令行拼写，同一实现与边界（含 `RECT`/`POLAR`） |
 | `-ATTACH` | 部分实现 | 具名拒绝（`-attach.unsupported`）：不附着外部参照或底图；命令行拼写。 |
-| `-ATTDEF` | 完整实现 | `ATTDEF` 的命令行拼写，同一实现。 |
+| `-ATTDEF` | 完整实现 | `ATTDEF` 的命令行拼写，同一实现（含 `WIDTH`/`WRAP`/`OBLIQUE`/`LOCK`/`ANNOTATIVE` 语法；bare 对话框为 `ATTDEF`）。 |
 | `-ATTEDIT` | 完整实现 | `ATTEDIT` 的命令行拼写，作用于该块全部 INSERT。 |
-| `-ATTEXT` | 部分实现 | 具名拒绝（`-attext.unsupported`）：本构建无块属性模型；命令行拼写。 |
+| `-ATTEXT` | 部分实现 | 具名拒绝（`-attext.unsupported`）：属性提取到模板/文件未实现（命令行拼写；属性模型已存在）。 |
 | `-BCPARAMETER` | 部分实现 | 具名拒绝（`-bcparameter.unsupported`）：本构建无动态块参数模型；命令行拼写。 |
 | `-BEDIT` | 部分实现 | 具名拒绝（`-bedit.unsupported`）：本构建无块编辑器；命令行拼写。 |
 | `-BLOCK` | 已实现 | `BLOCK` 的命令行拼写；同一实现/写入路径。 |
@@ -420,13 +444,13 @@
 | `-DIMINSPECT` | 部分实现 | 具名拒绝（`-diminspect.unsupported`）：同一具名拒绝的命令行拼写。 |
 | `-DIMSTYLE` | 完整实现 | `DIMSTYLE` 的命令行拼写：同一解析器与同一处理器，七个选项（`LIST`/`CURRENT`/`SET`/`NEW`/`MODIFY`/`RENAME`/`DELETE`）逐项测试证明无第二条路径 |
 | `-DWFATTACH` | 部分实现 | 具名拒绝（`-dwfattach.unsupported: this build has no DWF/DWFx underlay or export model`）。 |
-| `-EATTEXT` | 部分实现 | 具名拒绝（`-eatttext.unsupported`）：本构建无块属性模型；命令行拼写。 |
+| `-EATTEXT` | 部分实现 | 具名拒绝（`-eatttext.unsupported`）：属性提取到模板/文件未实现（命令行拼写；属性模型已存在）。 |
 | `-ETRANSMIT` | 部分实现 | 具名拒绝（`-etransmit.unsupported`）：本构建无 eTransmit/zip 打包模型；命令行拼写。 |
 | `-EXPORT` | 部分实现 | 具名拒绝（`-export.unsupported`）：请用 PLOT/EXPORT；本构建只有一条矢量导出路径；命令行拼写。 |
 | `-FIND` | 完整实现 | `-FIND <needle>`：与 `FIND` 同一遍历与匹配实现（模型空间 + 全部图纸布局，按画出来的文本）；比较方式读取会话 `FINDMATCH`（默认 OFF = ASCII 不区分大小写，ON = 区分大小写）；只报告、不写库 |
 | `-GRAPHICSCONFIG` | 部分实现 | 具名拒绝（`-graphicsconfig.unsupported: renderer/graphics configuration is owned by the host`）。 |
 | `-GROUP` | 完整实现 | `GROUP` 的别名（同一 `CommandId`/持久编组表路径）；建组/改名/增删成员各一条事务一步撤销，DXF/DWG 导入导出 `AcDbGroup` |
-| `-HATCH` | 完整实现 | `HATCH` 的命令行拼写：同一解析器/处理器与同一支持域（整实体闭合边界 + LINE/ARC 边链；solid/user/predefined/gradient 与 `PATTERN`/`PATTERNFILE`）；hatch 写入边界所在空间（模型空间或同一图纸布局，`hatch.block_space`/`hatch.mixed_space` 按名拒绝）；创建期关联性与实时预览属全局范围 |
+| `-HATCH` | 完整实现 | `HATCH` 的命令行拼写：同一解析器/处理器与同一支持域（整实体闭合边界 + LINE/ARC 边链；solid/user/predefined/gradient 与 `PATTERN`/`PATTERNFILE`）；hatch 写入边界所在空间（模型空间或同一图纸布局，`hatch.block_space`/`hatch.mixed_space` 按名拒绝）；创建期关联性与实时预览属全局范围；**2026-12-20** Pick points 载荷接 `HatchPickOptions`（创建期边界集/Remove/Add；前端捕获仍为默认空选项） |
 | `-HATCHEDIT` | 完整实现 | `HATCHEDIT` 的命令行拼写：同一解析器与同一处理器（含 `ORIGIN` 与 `PATTERNFILE`；全局范围的 `Associate`/`Annotative`/`DRAWORDER BOUNDARY` 同样按名拒绝） |
 | `-HYPERLINK` | 部分实现 | 具名拒绝（`-hyperlink.unsupported: this build has no hyperlink storage model`）。 |
 | `-IMAGE` | 部分实现 | 只读报告所有 IMAGE 实体（id/空间/file key/pixels/visible/clip/origin，`-image.*` 诊断码）；Viewer-legal，不写库。 |
@@ -459,7 +483,7 @@
 | `-PLOTSTYLE` | 部分实现 | 具名拒绝（`-plotstyle.unsupported`）：打印样式列表的命令行拼写。 |
 | `-POINTCLOUDATTACH` | 部分实现 | 真实后台附件：`POINTCLOUDATTACH <path> [<x> <y> <z>] [<scale>]`（`-POINTCLOUDATTACH` 同实现）；经宿主 named-file 桥读文件，原生载体后台线程解码（phase `decode`/`finalize`，`cad_status.pointCloudAttachProgress` 投影，终态 done/stale/cancelled/failed 状态行），按活动 UCS `WorkPlane` 的基点/旋转及可选 UCS 局部原点/缩放生成一个 `AcDbPointCloud` 并内嵌内容寻址 `pointcloud` 资源；创建走共享 create 漏斗一条事务/一步撤销。`dom-canvas`/无文件桥按 `unsupported-runtime: pointcloudattach` 拒绝；坏扩展名/无文档/Viewer 在宿主读取前按名拒绝；解码错误保留 `pointcloud.*` 标记。裁剪/样式/颜色映射/管理器/提取未实现（其余 `POINTCLOUD*` 仍具名拒绝）；仅 Linux Rust 契约/后台 worker 测试；真实 GUI/GPU/大文件性能/其它载体运行时 NOT VERIFIED。 |
 | `-POINTCLOUDMANAGER` | 部分实现 | 具名拒绝（`-pointcloudmanager.unsupported: no point-cloud attachment/crop/style model`）。 |
-| `-PSETUPIN` | 部分实现 | `PSETUPIN` 的命令行拼写：同一实现臂（`page_setup_write`），一次 revision 复制**同一图纸内**源布局已存 `PLOTSETTINGS` 的纸张/尺寸/比例/旋转；跨文件导入未实现（无源文档页面设置提取路径） |
+| `-PSETUPIN` | 部分实现 | `PSETUPIN` 的命令行拼写，共用同一解析器：保留同一图纸布局复制，并同样支持跨文件 `LIST <path>` / `FROM <path> <name>... [REDEFINE]`（源仅 `.ymodel`、无原生文件选择器） |
 | `-PUBLISH` | 部分实现 | 具名拒绝（`-publish.unsupported`）：本构建无批量发布模型；命令行拼写。 |
 | `-PURGE` | 完整实现 | `PURGE` 的命令行拼写：别名规范化到同一 `CommandId::Purge` 与同一处理器（裸命令/`Layer`/`Block`/`Style`/`Linetype`），无别名独有缺口 |
 |  `-REFEDIT` | 完整实现 | 真实：`REFEDIT`/`-REFEDIT` 仅接受一个直接可寻址的相似变换（均匀缩放 > 0 + 旋转 + 平移、非镜像）模型空间 INSERT，把可见块成员按 INSERT 变换克隆到模型空间（一条事务），源 INSERT 走会话隐藏；`REFSET ADD|REMOVE`（裸 = ADD）只改会话工作集；`REFCLOSE SAVE` 逆变换写回成员几何、**图层**（取克隆）与**绘图次序**（按克隆相对序在既有成员槽位上置换，未编辑成员不动）以及变更的渲染属性，新增宿主对象移入块、移出成员删除并把其 id 从动态可见性描述符剪除，一条事务/一步撤销；`DISCARD` 删除克隆、块定义不变。嵌套 INSERT 成员按引用保留（提取合成放置、写回合成逆变换），嵌套实例选择按 `refedit.nested` 拒绝；隐藏的动态可见性成员不提取、不改写且描述符保留。全局范围：参照淡显/锁定显示概念、交互拾取提示/对话框、外部参照编辑子系统（本构建无 xref 编辑会话）、会话状态不可撤销（撤销删光克隆会清理会话）；QSAVE 应用层拒绝（`refedit.save_blocked`）。 |
@@ -550,10 +574,10 @@
 | `ASSISTANTOPEN` | 部分实现 | 具名拒绝（`assistantopen.unsupported: this build has no Autodesk Assistant model`）。 |
 | `ATTACH` | 部分实现 | 具名拒绝（`attach.unsupported`）：不附着外部参照或底图。 |
 | `ATTACHURL` | 部分实现 | 具名拒绝（`attachurl.unsupported: this build has no hyperlink storage model`）。 |
-| `ATTDEF` | 完整实现 | 定义作为块成员创建（tag/prompt/default/flags/order/text placement）；裸命令为报告；一条事务/一步撤销。 |
+| `ATTDEF` | 完整实现 | 定义作为块成员创建（tag/prompt/default/flags/order/text placement；语法已接 `WIDTH`/`WRAP`/`OBLIQUE`/`LOCK`/`ANNOTATIVE`）；裸 `ATTDEF` 打开 Attribute Definition 对话框（Lock position/Annotative/Width factor/Oblique/Boundary width 真实；`Multiple lines`/`Justification`/`Text style`/`Pick point`/`Help` 仍 pending）；connector 把 DXF group 70 锁位与 R2007+ group 280 `lock_position` 分开读写并合并到域 `locked_position`（往返测试） |
 | `ATTDISP` | 完整实现 | Normal/On/Off 显示模式；值由实例展开绘制（constant 恒显），不写库/不升修订；出图用 Normal。 |
 | `ATTEDIT` | 完整实现 | 单选 INSERT 的属性值编辑；tag 大小写不敏感，constant/unknown/locked 按名拒绝；一条事务。 |
-| `ATTEXT` | 部分实现 | 具名拒绝（`attext.unsupported`）：本构建无块属性模型。 |
+| `ATTEXT` | 部分实现 | 具名拒绝（`attext.unsupported`）：属性提取到模板/文件未实现（原因串原文 `attribute extraction to a template/file is not implemented`；属性模型已存在，提取未实现）。 |
 | `ATTIN` | 部分实现 | `ATTIN <path.csv>`：经宿主 `read_named_file` 读 RFC4180 CSV（表头 `block,entity,tag,value`），整文件先校验（表头/重复/实体/块名/tag），再以一个 `AttributeCommand::Import` 事务应用全部值（一次修订/一步撤销）；未知实体/块/tag、重复行、坏文件写前拒绝；无文件系统 `unsupported-runtime: attin` | 只写 `INSERT` 上已存在的值 tag（缺 tag 不物化）；不特判 `constant` 标记；只接受 `.csv`（AutoCAD `.txt` 拼写按 `attin.path` 拒绝）；无对话框 |
 | `ATTIPEDIT` | 完整实现 | 单选 INSERT 的值编辑。 |
 | `ATTOUT` | 部分实现 | `ATTOUT <path.csv>`：导出预选顶层 `INSERT` 的全部块属性为 RFC4180 CSV（表头 `block,entity,tag,value`，entity 为十进制实体 id）；经宿主 `write_named_file` 写盘，只读、Viewer-legal；无选择/非 INSERT/无属性/坏路径具名拒绝；无文件系统 `unsupported-runtime: attout` | 只接受 `.csv`（AutoCAD `.txt` 拼写按 `attout.path` 拒绝）；不生成 AutoCAD 属性提取模板格式；无对话框 |
@@ -568,8 +592,8 @@
 | `BACTIONTOOL` | 部分实现 | 具名拒绝（`bactiontool.unsupported`）：本构建无动态块动作模型。 |
 | `BASE` | 完整实现 | `BASE` 报告已存基点，`BASE <x> <y> [<z>]` 写 `$INSBASE`（一条记录/一次修订）并导出回写；`SETVAR INSBASE` 可读；Work-only；无撤销步（`base.no_history`） |
 | `BASSOCIATE` | 部分实现 | 具名拒绝（`bassociate.unsupported`）：本构建无动态块动作模型。 |
-| `BATTMAN` | 完整实现 | 完整块属性管理器报告（定义/值/顺序/stale）；无对话框（全局范围）。 |
-| `BATTORDER` | 完整实现 | 写属性定义顺序并显式重写到引用；裸命令报告。 |
+| `BATTMAN` | 完整实现 | 完整块属性管理器报告（定义/值/顺序/stale）；裸 `BATTMAN` 打开 Block Attribute Manager 对话框（Sync→`ATTSYNC`，Move Up/Down→整序 `BATTORDER`，constant 行禁用并由宿主拒绝；Select block/Edit/Remove/Apply/Settings/Help 仍 pending）。 |
+| `BATTORDER` | 完整实现 | 写属性定义顺序并显式重写到引用；裸命令报告；constant 定义位置固定（移动即 `attribute.constant_order` 拒绝且不写）；一条事务/一步撤销。 |
 | `BAUTHORPALETTE` | 部分实现 | 具名拒绝（`bauthorpalette.unsupported`）：本构建无块编辑器。 |
 | `BAUTHORPALETTECLOSE` | 部分实现 | 具名拒绝（`bauthorpaletteclose.unsupported`）：本构建无块编辑器。 |
 | `BCLOSE` | 部分实现 | 具名拒绝（`bclose.unsupported`）：本构建无块编辑器。 |
@@ -783,7 +807,7 @@
 | `DWGPROPS` | 完整实现 | 报告文档 id/修订/实体数 + 标题/作者/主题/关键字/注释/自定义属性；`DWGPROPS <field> <text>` / `CUSTOM <name> <text>` 写 `document.json` → `variables.metadata`，空值清除，一条 revision / header-only `ChangeSet` / 无 undo patch；`.ymodel` 快照往返有契约；无对话框（全局范围），DXF/DWG 导出器不携带摘要信息。 |
 | `DXBIN` | 部分实现 | 具名拒绝（`dxbin.unsupported: DXB import is not implemented`）。 |
 | `EATTEDIT` | 完整实现 | 多选 INSERT 的值 + 块局部位置/字高/旋转编辑；dialog 属 ADR 全局范围。 |
-| `EATTEXT` | 部分实现 | 具名拒绝（`eatttext.unsupported`）：本构建无块属性模型。 |
+| `EATTEXT` | 部分实现 | 具名拒绝（`eatttext.unsupported`）：属性提取到模板/文件未实现（属性模型已存在，提取未实现）。 |
 | `EDGE` | 部分实现 | 具名拒绝（`edge.unsupported: no 3D face-edge visibility model`）。 |
 | `EDGESURF` | 部分实现 | 具名拒绝（`edgesurf.unsupported: 3D mesh surfaces are not modeled`）。 |
 | `EDITSHOT` | 部分实现 | 具名拒绝（`editshot.unsupported: this build has no ShowMotion named-view/motion model`）。 |
@@ -858,7 +882,7 @@
 | `GRID` | 已实现 | — |
 | `GROUP` | 完整实现 | 持久编组表（`tables/groups.json`，minor 17，上限 64、名字大小写不敏感）；裸命令/`LIST` 只读、`CREATE` 从选择集建组、`DELETE` 只移除名字；一条事务/一步撤销；DXF/DWG 按 `AcDbGroup` 导入导出（名字经 `ACAD_GROUP` 字典） |
 | `GROUPEDIT` | 完整实现 | `ADD`/`REMOVE` 从选择集或键入实体 id 增删、`RENAME`（允许仅改大小写）；持久编组表一条事务/一步撤销；不写实体几何 |
-| `HATCH` | 完整实现 | 整实体闭合边界（`Circle`/完整 `Ellipse`/闭合 `Polyline`）+ `LINE`/`ARC` 边链；**`HATCH PATTERN <name>` 与 `HATCH PATTERNFILE <path.pat> [<name>]`**（文件优先→内置回退；无名的文件须恰好一个图案；组 76 = 2/1）；solid/user/predefined/gradient 四种会话填充与角度/比例/`HPDOUBLE`/样式；hatch 写入边界所在空间（模型空间走共享漏斗、图纸布局走布局自身 draw-order；块定义/混合空间按名拒绝）；空边界 `hatch.selection`、未知/缺名/文件读失败逐条具名拒绝；**裸 `HATCH` 于 2026-12-19 起进入 Pick points 捕获**（`AtLeast(1)` 内部点、Enter 应用、Esc 取消；多种子合并为一个 hatch；预选边界 `Hatch { refs }` 载荷仍存在但裸命令不再走它；`HATCH PATTERN`/`HATCH PATTERNFILE` 的 typed 形式仍以当前选择为边界）。**全局范围**：创建期关联性（`HatchGeometry` 只存派生环，无边界句柄/反应器）、`HPGAPTOL`、实时预览与图案选择对话框 |
+| `HATCH` | 完整实现 | 整实体闭合边界（`Circle`/完整 `Ellipse`/闭合 `Polyline`）+ `LINE`/`ARC` 边链；**`HATCH PATTERN <name>` 与 `HATCH PATTERNFILE <path.pat> [<name>]`**（文件优先→内置回退；无名的文件须恰好一个图案；组 76 = 2/1）；solid/user/predefined/gradient 四种会话填充与角度/比例/`HPDOUBLE`/样式；hatch 写入边界所在空间（模型空间走共享漏斗、图纸布局走布局自身 draw-order；块定义/混合空间按名拒绝）；空边界 `hatch.selection`、未知/缺名/文件读失败逐条具名拒绝；**裸 `HATCH` 于 2026-12-19 起进入 Pick points 捕获**（`AtLeast(1)` 内部点、Enter 应用、Esc 取消；多种子合并为一个 hatch；预选边界 `Hatch { refs }` 载荷仍存在但裸命令不再走它；`HATCH PATTERN`/`HATCH PATTERNFILE` 的 typed 形式仍以当前选择为边界）。**创建期边界选项（2026-12-20）**：Pick points 载荷 `HatchPickOptions { boundary_set, excluded, additions }` 已接管线（边界集只限 Pick Points，空集/非候选 `hatch.set_empty`/`hatch.set_not_candidate`；Remove 先于发现排除源实体再重发现、源保留，非法 ref `hatch.remove_not_candidate`、无界 `hatch.boundary_not_found`；Add 合并种子平面整实体闭形 loop，冲突 `hatch.add_conflict`、非法 ref `hatch.add_not_candidate`；一事务/一步撤销；诊断 `hatch.points_boundary_set`/`hatch.points_removed`/`hatch.points_added`）；**前端捕获仍发送默认空选项**（无交互 Remove/Add、无当前视口默认集）。**全局范围**：创建期关联性（`HatchGeometry` 只存派生环，无边界句柄/反应器；assoc.paths 仅调研）、`HPGAPTOL`、实时预览与图案选择对话框 |
 | `HATCHEDIT` | 完整实现 | 多目标；**模型或图纸布局**（跨空间选择按 `hatchedit.space_mismatch` 拒绝）；`Style`/`PatternType`（含 **CUSTOM 76=2**）/`PATTERN <内置图案名>`/`PATTERNFILE <path.pat> [<name>]`/`ORIGIN <x> <y>`/`Angle`/`Scale`/`Solid`/`Gradient`/`Color`/`Transparency`/`Layer`/`DrawOrder`/`Recreate Boundary`/`Separate`/`Add-Remove Boundaries`；一条事务/一步撤销；`Associate`/`Disassociate`/`Annotative`/`DRAWORDER BOUNDARY` 属全局范围按名拒绝；**裸 `HATCHEDIT` 打开 Hatch Edit 对话框**（chrome-local；字段来自 `cad_status.hatchEdit`，按依赖顺序组装真实 `HATCHEDIT <option>` 行，本地全量校验，失败不半应用；带参形式不被拦截）；对话框内渐变 ramp/shift、经其它对象的边界增删、预览、继承特性仍 pending |
 | `HATCHGENERATEBOUNDARY` | 完整实现 | 预选择 hatch（模型空间或图纸布局）；每个 loop 一条非关联闭合多段线（同层同空间、保留 bulge、含内岛）；源 hatch 保留；无关联性 |
 | `HATCHSETBOUNDARY` | 完整实现 | 恰好一个 hatch + 一条闭合 Polyline/Circle/**完整 Ellipse**（整椭圆采样为单个 64 点环、无 bulge），共面性校验；部分椭圆按 `hatchsetboundary.open_ellipse` 拒绝且不开事务；用 `HatchGeometry::new` 重建、丢弃旧种子 |
@@ -1000,7 +1024,7 @@
 | `MSPACE` | 部分实现 | 会话切换到模型空间，复用现有 `MODEL` 路径（仅会话状态）；已在模型空间时为具名 no-op。 |
 | `MSTRETCH` | 完整实现 | `MSTRETCH <base_x> <base_y> <delta_x> <delta_y> <x1> <y1> <x2> <y2> [<x1> <y1> <x2> <y2> …]` 与载荷一一对应（窗口是逻辑像素，base/delta 是世界点）；奇数 token 按 `mstretch.argument_odd` 拒绝（绝不截断半个窗口）；退化窗口/零位移由规划器在事务前拒绝；一个包络计划、一条事务/一步撤销 |
 | `MTEDIT` | 部分实现 | `TEXTEDIT` 的别名（同一 `CommandId`/路径）；编辑当前单选的 Text/MText/MULTILEADER 字符串；无第二编辑路径 |
-| `MTEXT` | 部分实现 | 两角宽度模型；无行距/分栏/背景填充 |
+| `MTEXT` | 部分实现 | 两角宽度模型；无行距/分栏/背景填充；**2026-12-20**：格式写回纯模型 `text-format-edit.ts`（Bold/Italic/Underline/Color 可逆、全文/UTF-16 区间、未知码保留、畸形拒绝）存在但**未接 UI** |
 | `MULTIPLE` | 完整实现 | 裸命令武装「下一次捕获命令」，`MULTIPLE <捕获命令>` 武装指定命令；每次成功确认后经唯一捕获确认漏斗重开同一捕获（`multiple.repeated`），`Esc`/`CANCEL` 停止（清除武装），重开失败 `multiple.repeat_failed`，512 次守卫 `multiple.repeat_limit`；裸命令首次确认后固定为该命令；一次性/测量命令无捕获可重开，按名 `multiple.not_repeatable` 拒绝且不武装；会话状态 only，无库写/修订/历史。 |
 | `MVIEW` | 完整实现 | 矩形（2 点）与**多边形（≥3 点）视口创建**，两种形状都真实渲染（多边形裁剪对折线/圆锥曲线/网格/图像全支持）；导入的多边形视口边界经组 340 解析后同样渲染；退化/自交/非共面按名拒绝 |
 | `MVSETUP` | 部分实现 | `MVSETUP <rows> <cols> <scale>` 在活动图纸布局建等分视口网格并设比例；非 AutoCAD Standard 配置；无 Align/Create/Options/title-block 提示 |
@@ -1032,7 +1056,7 @@
 | `ORTHO` | 已实现 | — |
 | `OSNAP` | 已实现 | — |
 | `OVERKILL` | 已实现 | 容差（`0`=精确）、忽略 Color/Layer/Linetype/LTScale/Lineweight/Transparency、段优化与 `NOBREAK`、共线部分重叠/端到端合并、弧覆盖圆、重复段删除；保留最低 `(draw_order,id)`；一条事务/一步撤销 |
-| `PAGESETUP` | 完整实现 | 裸命令只读报告每个布局的入库 `PLOTSETTINGS`；`PAGESETUP <layout> <paper> <width> <height> [<num>:<den>] [0|90|180|270]` 写入 Authored 记录，未知布局/空纸名/非正尺寸/非正比例在写前按名拒绝；一条事务/一步撤销；**命名页面设置库（2026-12-19）**：`PAGESETUP SAVE <name> <layout>`（捕获该布局生效页面设置，同名大小写不敏感替换）、`RENAME <old> <new>`、`DELETE <name>`；库行 `{name, paper, width, height, rotation, margins?, scale?, plot_type?, paper_units?}` 写入 `.ymodel` 头部 `variables.page_setups`（opt-in、容量 32、不升 minor、无撤销步），`cad_page_setups` 读取；**2026-12-19 第九十一轮补充**：Plot 对话框 Page setup 下拉（`<None>`+命名库条目；选择只载入字段、**不写盘**、不建名字→布局绑定）与 `Add...`（提交真实 `PAGESETUP SAVE <name> <layout>` 并重读）已真实接线，`PAGESETUP SAVE\|RENAME\|DELETE` 前端准入已接（带引号名规则）；`Import…`（跨图）与跨文件 `PSETUPIN` 仍 pending；绘图仪/CTB/STB 属 ADR 全局范围。 |
+| `PAGESETUP` | 完整实现 | 裸命令只读报告每个布局的入库 `PLOTSETTINGS`；`PAGESETUP <layout> <paper> <width> <height> [<num>:<den>] [0|90|180|270]` 写入 Authored 记录，未知布局/空纸名/非正尺寸/非正比例在写前按名拒绝；一条事务/一步撤销；**命名页面设置库（2026-12-19）**：`PAGESETUP SAVE <name> <layout>`（捕获该布局生效页面设置，同名大小写不敏感替换）、`RENAME <old> <new>`、`DELETE <name>`；库行 `{name, paper, width, height, rotation, margins?, scale?, plot_type?, paper_units?}` 写入 `.ymodel` 头部 `variables.page_setups`（opt-in、容量 32、不升 minor、无撤销步），`cad_page_setups` 读取；**2026-12-19 第九十一轮补充**：Plot 对话框 Page setup 下拉（`<None>`+命名库条目；选择只载入字段、**不写盘**、不建名字→布局绑定）与 `Add...`（提交真实 `PAGESETUP SAVE <name> <layout>` 并重读）已真实接线，`PAGESETUP SAVE\|RENAME\|DELETE` 前端准入已接（带引号名规则）；**2026-12-20**：Page Setup Manager `Import...` 真实接线（`PSETUPIN LIST <path>` 载入源库 + 名称勾选 + `PSETUPIN FROM <path> <name>... [REDEFINE]`，冲突先让选 Redefine/Cancel；路径输入、无原生文件选择器/进度分包；跨文件仅源 `.ymodel`）；绘图仪/CTB/STB 属 ADR 全局范围。 |
 | `PAN` | 已实现 | — |
 | `PARAMETERS` | 完整实现 | chrome-local Parameters Manager 面板：列出用户参数，创建/重命名/删除、值/表达式编辑；一条事务/一步撤销；求解器驱动的二维约束参数未建模。 |
 | `PARAMETERSCLOSE` | 完整实现 | 幂等关闭 Parameters Manager 面板；再次关闭仍成功。 |
@@ -1086,7 +1110,7 @@
 | `PROPERTIESCLOSE` | 已实现 | chrome 本地选择子：关闭特性面板（面板关闭按钮走同一命令） |
 | `PROPULATE` | 部分实现 | 具名拒绝（`propulate.unsupported`）：本构建无特性传播模型。 |
 | `PSBSCALE` | 完整实现 | 同一 paper/model 因子作用于块参照与 **`MULTILEADER`/`TABLE` 文本**（标注文字高 + 宽度边界 + 样式快照高度，使蒙版/非蒙版读法不分歧；根/引线/箭头/平面与列宽/行高/合并/边框不动）；独立 `TEXT` 按 `psbscale.not_block` 拒绝；一条事务/一步撤销 |
-| `PSETUPIN` | 部分实现 | 从**同一图纸**的源布局复制已存 `PLOTSETTINGS` 到目标布局，一条事务/一步撤销；无源记录按名拒绝；跨文件导入未实现（无源文档页面设置提取路径）。 |
+| `PSETUPIN` | 部分实现 | 保留同一图纸布局复制（`PSETUPIN <source-layout> <target-layout>`，一步撤销；无源 `psetupin.no_source`）；跨文件导入（仅源 `.ymodel`）：`PSETUPIN LIST <path>` 只读源命名库，`PSETUPIN FROM <path> <name>... [REDEFINE]` 原子导入（`*` 选全部；同名冲突无 REDEFINE 为 `pagesetupimport.name_exists`，`REDEFINE` 替换；整批校验，只改头部 `variables.page_setups`，无撤销步、不升 minor）；宿主有界读取源 `.ymodel`（≤128MiB、路径 ≤4096B；取消/陈旧/busy/失败具名拒绝）。缺口：仅 `.ymodel`、无原生文件选择器、无进度分包/增量解码。 |
 | `PSOUT` | 部分实现 | 具名拒绝（`psout.unsupported: PostScript output is not implemented; use PLOT for SVG/PDF`）。 |
 | `PSPACE` | 完整实现 | 复用同一 `switch_space_command` 路径，不写库/不升修订/不入历史、不动 `CVPORT` 标记；无图纸布局 `pspace.no_layout`；**已在图纸空间时是 `pspace.noop`**（保留活动布局与相机，位级不变） |
 | `PSTSCALE` | 完整实现 | 同一因子作用于 `TEXT`/`MTEXT`（高度 + MTEXT wrap 宽度）与 **`MULTILEADER`/`TABLE` 文本**（含样式快照高度）；块参照按 `pstscale.not_text` 拒绝；退化存储长度 `*.degenerate`、非法结果 `*.invalid_result`；一条事务/一步撤销 |
@@ -1234,15 +1258,15 @@
 | `SYSVARMONITOR` | 部分实现 | `ADD/REMOVE <name>`、`LIST [<name>]`、bare=LIST；会话监视集 + 查询时快照变化检测；无后台通知、不持久化；仅 SETVAR 闭集变量 |
 | `SYSVDLG` | 完整实现 | 裸命令报告所有已建模变量；`SYSVDLG <name>` 读取单值、`<name> <value>` 编辑、`SAVE|RESTORE <file.json>` 保存/恢复版本化 `yacr.sysvar` 文件（宿主 named-file 桥；不是 `.svf`）；未建模变量按名字拒绝，文件未知变量/重复名/非法值在写入前整体拒绝，多条 header 值一条 revision；无对话框（全局范围） |
 | `SYSWINDOWS` | 部分实现 | 具名拒绝（`syswindows.unsupported`）：应用窗口布局由宿主负责。 |
-| `TABLE` | 部分实现 | 创建面不变（`TABLE <rows> <cols> <col_width> <row_height> <x> <y>`，Standard、+X/+Z，一条事务/一步撤销），诊断改为指向 `TABLEDIT`/`TABLEDIT MERGE| 创建 `TABLE <rows> <cols> <col_width> <row_height> <x> <y>`（Standard、+X/Z，一条事务/一步撤销）；导入模型可 MOVE/ROTATE/SCALE、拾取/显示、FIND 逐格、真实 DXF 导出；逐格**对齐/旋转**已建模并可写（`TABLEDIT FORMAT`）；**逐格颜色/填充/边框线宽仍按名拒绝** —— DXF 有组且旧写入器还会发中性值，但本构建显示模型是「每实体一色、无填充区域」，存了就会静默消失 | 创建 `TABLE <rows> <cols> <col_width> <row_height> <x> <y>`（Standard、+X/Z，一条事务/一步撤销）；导入模型可 MOVE/ROTATE/SCALE、拾取/显示、FIND 逐格、真实 DXF 导出；逐格**对齐（组 170）/文字旋转（组 145）/文字颜色（组 64）/背景填充（组 63+283，填充四边形）**、**逐边边框颜色（65–69）与线宽（275–279，DXF 1/100 mm）**都能存储、绘制、导出并可由 `TABLEDIT FORMAT`/`BORDERCOLOR`/`LINEWEIGHT`/`TABLESTYLE [ROW k]`/`MATCHCELL` 编辑 | 创建 `TABLE <rows> <cols> <col_width> <row_height> <x> <y>`；导入模型可 MOVE/ROTATE/SCALE、拾取/显示、FIND 逐格、真实 DXF 导出；逐格**对齐（170）/文字旋转（145）/文字颜色（64）/背景填充（63+283）/逐边边框颜色（65–69）与线宽（275–279）**、**逐格边距（`TABLECONTENT` 的 171+301 MARGIN+四个 40）**与**逐边双线间距（GRIDFORMAT 91+40）**都能存储、绘制、导出并由 `TABLEDIT FORMAT`/`BORDERCOLOR`/`LINEWEIGHT`/`TABLESTYLE [ROW k]`/`MATCHCELL` 编辑；未设置时几何/显示不变；DXF 侧（acadrust 0.6.9）会额外写一个裸 `TABLECONTENT` 镜像 | **按名拒绝**：逐边框**线型**（组是 LTYPE 句柄而域内无绘图级 LTYPE 表、实体写入器不发逐格线型、`expand.rs` 会用实体线型覆盖片段线型 —— 三重阻塞，存了也画不出）；`TABLEDIT FORMAT BORDER <单边>`（FORMAT 无逐边作用域，接受会静默扩成四边）；**仍未做**：边框线宽渲染器只画 1px、块单元格/`FIELD` 内容、表样式 `annotative`、逐行边距（该写器无组）；互操作注意：边距/间距挂在经扩展字典链接的 `TABLECONTENT` 对象上（名称/描述同时在实体记录上），忽略它的读者只看到旧网格 |
-| `TABLEDIT` | 完整实现 | 文本编辑不变：`TABLEDIT <row> <col> [text]`（1-based 地址）+ `MERGE <row> <col> <height> <width>`、`UNMERGE <row> <col>`、`STYLE <name>`、`FORMAT <row> <col> [ALIGN <TL\|TC\|TR\|ML\|MC\|MR\|BL\|BC\|BR>] [ROTATION <deg>] [COLOR <aci\|BYLAYER>] [FILL <aci\|NONE>] [LINEWEIGHT <mm\|BYLAYER>] [BORDERCOLOR <aci\|BYLAYER>]`；合并保留被覆盖单元格自身文本（诊断明示，绝不拼接），越界/覆盖锚点/重叠/未合并/非法色号与线宽逐条具名拒绝；一条事务/一步撤销；**单元格地址由点击表格拾取（会话态 + `cad_status.tableCell`；合并回锚点、越界不夹取），上下文面板据此启用真实读写**；行/列增删 pending |
+| `TABLE` | 部分实现 | 创建 `TABLE <rows> <cols> <col_width> <row_height> <x> <y>`（Standard、+X/+Z，一条事务/一步撤销）；导入模型可 MOVE/ROTATE/SCALE、拾取/显示、FIND 逐格、真实 DXF 导出；逐格对齐/旋转/文字色/填充、逐边边框颜色与线宽、逐格边距、逐边双线间距都能存储、绘制、导出并可由 `TABLEDIT FORMAT`/`BORDERCOLOR`/`LINEWEIGHT`/`TABLESTYLE [ROW k]`/`MATCHCELL` 编辑；**行/列增删（2026-12-20）**：`TABLEDIT INSERTROW ABOVE\|BELOW`、`DELETEROW`、`INSERTCOL LEFT\|RIGHT`、`DELETECOL` 真实（锚定当前 `tableCell`，经 `table_entity::ops` 重建 `TableGeometry`，保留 text/style/font/alignment/rotation/borders/colors/合并/边距/宽高，一条事务/一步撤销；无 cell `tabledit.no_cell`，越界/最后行列/空表/ragged/too_large 具名拒绝）；contextual-table 6 项在有 cell 时真实、无 cell 仍 pending；未设置时几何/显示不变；DXF 侧（acadrust 0.6.9）会额外写一个裸 `TABLECONTENT` 镜像。**按名拒绝**：逐边框线型（LTYPE 句柄/实体写入器不发/`expand.rs` 覆盖片段线型）、`TABLEDIT FORMAT BORDER <单边>`（FORMAT 无逐边作用域）。**仍未做**：边框线宽渲染器只画 1px、块单元格/`FIELD` 内容、表样式 `annotative`、逐行边距（该写器无组）、单元格数据格式/样式对话框、per-table direction/format 写回；互操作注意：边距/间距挂在经扩展字典链接的 `TABLECONTENT` 对象上（名称/描述同时在实体记录上），忽略它的读者只看到旧网格 |
+| `TABLEDIT` | 完整实现 | 文本编辑不变：`TABLEDIT <row> <col> [text]`（1-based 地址）+ `MERGE <row> <col> <height> <width>`、`UNMERGE <row> <col>`、`STYLE <name>`、`FORMAT <row> <col> [ALIGN <TL\|TC\|TR\|ML\|MC\|MR\|BL\|BC\|BR>] [ROTATION <deg>] [COLOR <aci\|BYLAYER>] [FILL <aci\|NONE>] [LINEWEIGHT <mm\|BYLAYER>] [BORDERCOLOR <aci\|BYLAYER>]`；合并保留被覆盖单元格自身文本（诊断明示，绝不拼接），越界/覆盖锚点/重叠/未合并/非法色号与线宽逐条具名拒绝；一条事务/一步撤销；**单元格地址由点击表格拾取（会话态 + `cad_status.tableCell`；合并回锚点、越界不夹取），上下文面板据此启用真实读写**；**行/列增删（2026-12-20）**：`TABLEDIT INSERTROW ABOVE\|BELOW`、`DELETEROW`、`INSERTCOL LEFT\|RIGHT`、`DELETECOL` 按选中表当前 `tableCell` 增删一行/列（纯 `table_entity::ops` 重建，保留既有单元全文与格式，一条事务/一步撤销；无 cell `tabledit.no_cell`，越界/最后行列/空表/ragged/too_large 具名拒绝）；`FORMAT BORDER <单边>` 与逐边框线型按名拒绝；块内容/字段单元格未建模。仍 pending：交互单元格对话框、数据格式/样式对话框、逐行边距、per-table direction/format 写回 |
 | `TABLEEXPORT` | 完整实现 | `TABLEEXPORT <path.csv>` 经宿主文件通道（`HostResources::write_named_file`，`HATCHEDIT PATTERNFILE` 读通道的写镜像）写出已建模网格：RFC 4180、CRLF、合并区锚点文本+覆盖格留空、临时文件+rename、64 MiB 上限、不创建目录；浏览器/无文件系统宿主报稳定 `unsupported-runtime: table-export`；只读命令（无事务/无修订，Viewer 合法），裸 IPC 形式 `tableexport.needs_path`；未建模的单元格块/字段内容不导出（域无该内容） |
 | `TABLESTYLE` | 完整实现 | 实体上的真样式记录（名称/说明/边距/**数据行、标题行、表头行三套**文字高与对齐/四条边框/标题与表头开关），经 `ACAD_TABLESTYLE` 字典对象 DXF 往返（三条行记录逐条读写）；单元格按**值相等**继承，样式写入只重解析仍等于旧样式的单元格；`TABLESTYLE [ROW DATA|TITLE|HEADER] …` 可只改一套行样式（无 `ROW` 则三套同改）；裸命令报告三套值；一条事务/一步撤销 |
 | `TABLET` | 部分实现 | 具名拒绝（`tablet.unsupported`）：本构建无数字化仪模型。 |
 | `TABSURF` | 部分实现 | 具名拒绝（`tabsurf.unsupported: no 3D surface (NURBS) model`）。 |
 | `TARGETPOINT` | 部分实现 | 具名拒绝（`targetpoint.unsupported: no 3D light model`）。 |
 | `TASKBAR` | 部分实现 | 具名拒绝（`taskbar.unsupported`）：应用窗口装饰由宿主负责。 |
-| `TCASE` | 部分实现 | Express 工具、选择式：只改 Text/MText 的可见字符大小写；裸命令默认 Title，键入 `TCASE UPPER/LOWER/TITLE/SENTENCE/TOGGLE`（或 `U/L/T/S/G`）；MTEXT 格式转义逐字保留；属性/标注文字未建模（`tcase.not_reset`）；MULTILEADER 走 `with_text` |
+| `TCASE` | 部分实现 | Express 工具、选择式：只改 Text/MText 的可见字符大小写；裸命令默认 Title，键入 `TCASE UPPER/LOWER/TITLE/SENTENCE/TOGGLE`（或 `U/L/T/S/G`）；MTEXT 格式转义逐字保留；属性定义/属性值/标注文字不在本命令支持域（`tcase.not_reset`）；MULTILEADER 走 `with_text` |
 | `TCIRCLE` | 完整实现 | `TCIRCLE CIRCLE\|SLOT\|RECTANGLE [OFFSET <factor>] [VARIABLE\|CONSTANT [BOTH\|WIDTH\|HEIGHT]]`；估算文字外框 + 0.35 默认偏移因子；在文字图层建 Circle / 闭合 Polyline（slot 半圆端）；保留文字；无关联性 |
 | `TCOUNT` | 部分实现 | `TCOUNT <start> <step> [prefix] [suffix]`；按上→下/左→右顺序把每个选中 Text/MText 替换为 `prefix+编号+suffix`；`step` 必须 >0；AutoCAD 的逐项前缀/后缀对话框模式未实现 |
 | `TEXT` | 已实现 | — |
@@ -1262,7 +1286,7 @@
 | `TOLERANCE` | 部分实现 | `TOLERANCE <x> <y> <text>`（`|` 分格）→ 闭合边框 LWPOLYLINE + 分隔 LINE + 每格 TEXT，活动图层，一条事务；是独立实体而非单个 `AcDbFcf`；轴对齐、格宽/行高为声明估计、≤6 格。**单元格语法缺口**：未实现对话框的槽位语义（两个公差槽、三个基准槽、投影高度、基准标识）与 GDT 符号字体、`%%v`、`^J`；这些输入按 `tolerance.gdt_symbol`/`tolerance.multiline`/`tolerance.dxf_separator` 具名拒绝 |
 | `TOOLPALETTES` | 部分实现 | chrome 本地选择子：非模态工具选项板浮窗，仅 Blocks 页列出真实块定义并可启动既有 INSERT；无工具内容页，不进入 `cad_command`。 |
 | `TOOLPALETTESCLOSE` | 已实现 | chrome 本地选择子：关闭工具选项板浮窗（幂等成功）。 |
-| `TORIENT` | 已实现 | 裸命令 Most Readable、`TORIENT <角度>` 绝对旋转、`TORIENT REVERSE|R` 再加 180°（**本项目扩展**，AutoCAD 2026 无此选项）；只改 TEXT/MTEXT 的 rotation，位置不变；ATTDEF/带属性块因无属性模型不适用（全局范围） |
+| `TORIENT` | 已实现 | 裸命令 Most Readable、`TORIENT <角度>` 绝对旋转、`TORIENT REVERSE|R` 再加 180°（**本项目扩展**，AutoCAD 2026 无此选项）；只改 TEXT/MTEXT 的 rotation，位置不变；ATTDEF/ATTRIB 与带属性块的旋转不在本命令支持域（只处理 TEXT/MTEXT 的 rotation） |
 | `TORUS` | 完整实现 | 显式三点 + typed plan ring Radius/Diameter/2P + tube Radius/Diameter/2P（plan 基面取会话 `ELEV`）→ `AcDb3dSolid`；次半径须小于主半径；一条事务/一步撤销。 |
 | `TPNAVIGATE` | 部分实现 | chrome 本地选择子：`TPNAVIGATE Blocks` 打开/聚焦 Blocks 页；其它页名或裸词显式拒绝（`toolpalettes.refusal.*`），不转发 `cad_command`。 |
 | `TRACEBACK` | 部分实现 | 具名拒绝（`traceback.unsupported: no collaboration trace model`）。 |
@@ -1458,16 +1482,16 @@
 | 77 | `-ATTACH` | 部分实现 | From the Command prompt, inserts references to external files such as other drawings, raster images, point clouds, coordination models, and underlays. | 具名拒绝（`-attach.unsupported`）：不附着外部参照或底图。 |
 | 78 | `ATTACH` | 部分实现 | Inserts references to external files such as other drawings, raster images, point clouds, coordination models, and underlays. | 具名拒绝（`attach.unsupported`）：不附着外部参照或底图。 |
 | 79 | `ATTACHURL` | 部分实现 | Attaches hyperlinks to objects or areas in a drawing. | 具名拒绝（`attachurl.unsupported: this build has no hyperlink storage model`）。 |
-| 80 | `-ATTDEF` | 完整实现 | At the Command prompt, creates an attribute definition for storing data in a block. | 完整实现：`ATTDEF` 的命令行拼写，同一实现。 |
-| 81 | `ATTDEF` | 完整实现 | Creates an attribute definition for storing data in a block. | 完整实现：定义作为块成员创建（tag/prompt/default/flags/order/text placement）；裸命令为报告；一条事务/一步撤销。 |
+| 80 | `-ATTDEF` | 完整实现 | At the Command prompt, creates an attribute definition for storing data in a block. | 完整实现：`ATTDEF` 的命令行拼写，同一实现（含 `WIDTH`/`WRAP`/`OBLIQUE`/`LOCK`/`ANNOTATIVE` 语法）。 |
+| 81 | `ATTDEF` | 完整实现 | Creates an attribute definition for storing data in a block. | 完整实现：定义作为块成员创建（tag/prompt/default/flags/order/text placement；语法含 `WIDTH`/`WRAP`/`OBLIQUE`/`LOCK`/`ANNOTATIVE`）；裸 `ATTDEF` 打开 Attribute Definition 对话框（Lock/Annotative/Width/Oblique/Boundary width 真实；Multiple lines/Justification/Text style/Pick point/Help pending）；connector 分开读写 DXF 70/280 锁位并合并到域 `locked_position` |
 | 82 | `ATTDISP` | 完整实现 | Controls the visibility overrides for all block attributes in a drawing. | 完整实现：Normal/On/Off 显示模式；值由实例展开绘制（constant 恒显），不写库/不升修订；出图用 Normal。 |
 | 83 | `-ATTEDIT` | 完整实现 | At the Command prompt, changes attribute information in a block. | 完整实现：`ATTEDIT` 的命令行拼写，作用于该块全部 INSERT。 |
 | 84 | `ATTEDIT` | 完整实现 | Changes attribute information in a block. | 完整实现：单选 INSERT 的属性值编辑；tag 大小写不敏感，constant/unknown/locked 按名拒绝；一条事务。 |
-| 85 | `-ATTEXT` | 部分实现 | From the Command prompt, extracts attribute data, informational text associated with a block, into a file. | 具名拒绝（`-attext.unsupported`）：本构建无块属性模型。 |
-| 86 | `ATTEXT` | 部分实现 | Extracts attribute data, informational text associated with a block, into a file. | 具名拒绝（`attext.unsupported`）：本构建无块属性模型。 |
-| 87 | `ATTIN` | 部分实现 | Imports block attribute values from an external, tab-delimited ASCII file. | 具名拒绝（`attin.unsupported`）：本构建无块属性模型。 |
+| 85 | `-ATTEXT` | 部分实现 | From the Command prompt, extracts attribute data, informational text associated with a block, into a file. | 具名拒绝（`-attext.unsupported`）：属性提取到模板/文件未实现（命令行拼写；属性模型已存在）。 |
+| 86 | `ATTEXT` | 部分实现 | Extracts attribute data, informational text associated with a block, into a file. | 具名拒绝（`attext.unsupported`）：属性提取到模板/文件未实现（原因串原文 `attribute extraction to a template/file is not implemented`）。 |
+| 87 | `ATTIN` | 部分实现 | Imports block attribute values from an external, tab-delimited ASCII file. | `ATTIN <path.csv>`：经宿主 `read_named_file` 读 RFC4180 CSV（表头 `block,entity,tag,value`），整文件校验后一个事务应用全部值；未知实体/块/tag、重复行、坏文件写前拒绝；只写已存在值 tag、不特判 constant、只接受 `.csv`；无文件系统 `unsupported-runtime: attin`；无对话框。 |
 | 88 | `ATTIPEDIT` | 完整实现 | Changes the textual content of an attribute within a block. | 完整实现：单选 INSERT 的值编辑。 |
-| 89 | `ATTOUT` | 部分实现 | Exports block attribute values to an external file in tab-delimited ASCII format. | 具名拒绝（`attout.unsupported`）：本构建无块属性模型。 |
+| 89 | `ATTOUT` | 部分实现 | Exports block attribute values to an external file in tab-delimited ASCII format. | `ATTOUT <path.csv>`：导出预选顶层 `INSERT` 的全部属性为 RFC4180 CSV（`block,entity,tag,value`）；经宿主 `write_named_file` 写盘，只读、Viewer-legal；无选择/非 INSERT/无属性/坏路径具名拒绝；只接受 `.csv`、不生成 AutoCAD 提取模板；无文件系统 `unsupported-runtime: attout`；无对话框。 |
 | 90 | `ATTREDEF` | 完整实现 | Redefines a block and updates associated attributes. | 完整实现：重定义块属性并显式重写所有引用值；一条事务/一步撤销。 |
 | 91 | `ATTSYNC` | 完整实现 | Applies attribute changes in a block definition to all block references. | 完整实现：把块定义属性同步到所有引用（显式写值）；裸命令报告/同步选择。 |
 | 92 | `AUDIT` | 已实现 | Evaluates the integrity of a drawing and corrects some errors. | `Fix any errors detected? [Yes/No]`（默认 No）+ 分段报告（头变量/块定义/Pass 1/2/`Total errors found N fixed M`）；只修复 `validate_entity` 可证明可修复的行（ObjectId 归一、非法 TEXT wrap→None），一条事务；修复不可撤销（`audit.repairs_not_undoable`）；`AUDITCTL` 属宿主文件 I/O 全局 |
@@ -1479,8 +1503,8 @@
 | 98 | `BACTIONTOOL` | 部分实现 | Adds an action to a dynamic block definition. | 具名拒绝（`bactiontool.unsupported`）：本构建无动态块动作模型。 |
 | 99 | `BASE` | 完整实现 | Sets the insertion base point for the current drawing. | `BASE` 报告已存基点，`BASE <x> <y> [<z>]` 写 `$INSBASE`（一条记录/一次修订）并导出回写；`SETVAR INSBASE` 可读；Work-only；无撤销步（`base.no_history`） |
 | 100 | `BASSOCIATE` | 部分实现 | Associates an action with a parameter in a dynamic block definition. | 具名拒绝（`bassociate.unsupported`）：本构建无动态块动作模型。 |
-| 101 | `BATTMAN` | 完整实现 | Manages the attributes for a selected block definition. | 完整实现：完整块属性管理器报告（定义/值/顺序/stale）；无对话框（全局范围）。 |
-| 102 | `BATTORDER` | 完整实现 | Specifies the order of attributes for a block. | 完整实现：写属性定义顺序并显式重写到引用；裸命令报告。 |
+| 101 | `BATTMAN` | 完整实现 | Manages the attributes for a selected block definition. | 完整实现：完整块属性管理器报告（定义/值/顺序/stale）；裸 `BATTMAN` 打开 Block Attribute Manager 对话框（Sync→`ATTSYNC`、Move Up/Down→整序 `BATTORDER`，constant 拒绝；Select block/Edit/Remove/Apply/Settings/Help pending） |
+| 102 | `BATTORDER` | 完整实现 | Specifies the order of attributes for a block. | 完整实现：写属性定义顺序并显式重写到引用；裸命令报告；constant 定义位置固定（`attribute.constant_order`）；一条事务/一步撤销。 |
 | 103 | `BAUTHORPALETTE` | 部分实现 | Opens the Block Authoring Palettes window in the Block Editor. | 具名拒绝（`bauthorpalette.unsupported`）：本构建无块编辑器。 |
 | 104 | `BAUTHORPALETTECLOSE` | 部分实现 | Closes the Block Authoring Palettes window in the Block Editor. | 具名拒绝（`bauthorpaletteclose.unsupported`）：本构建无块编辑器。 |
 | 105 | `BCLOSE` | 部分实现 | Closes the Block Editor. | 具名拒绝（`bclose.unsupported`）：无块编辑器。 |
@@ -1710,8 +1734,8 @@
 | 329 | `DWGPROPS` | 完整实现 | Sets and displays the file properties of the current drawing. | 报告文档 id/修订/实体数 + 标题/作者/主题/关键字/注释/自定义属性；`DWGPROPS <field> <text>` / `CUSTOM <name> <text>` 写 `document.json` → `variables.metadata`，空值清除，一条 revision / header-only `ChangeSet` / 无 undo patch；`.ymodel` 快照往返有契约；无对话框（全局范围），DXF/DWG 导出器不携带摘要信息。 |
 | 330 | `DXBIN` | 部分实现 | Imports an AutoCAD DXB (drawing interchange binary) file. | 具名拒绝（`dxbin.unsupported: DXB import is not implemented`）。 |
 | 331 | `EATTEDIT` | 完整实现 | Edits attributes in a block reference. | 完整实现：多选 INSERT 的值 + 块局部位置/字高/旋转编辑；dialog 属 ADR 全局范围。 |
-| 332 | `-EATTEXT` | 部分实现 | From the Command line, extracts data as specified in an existing attribute extraction template (BLK) file or data extraction (DXE or DXEX) file. | 具名拒绝（`-eatttext.unsupported`）：本构建无块属性模型。 |
-| 333 | `EATTEXT` | 部分实现 | Exports block attribute information to a table or to an external file. | 具名拒绝（`eatttext.unsupported`）：本构建无块属性模型。 |
+| 332 | `-EATTEXT` | 部分实现 | From the Command line, extracts data as specified in an existing attribute extraction template (BLK) file or data extraction (DXE or DXEX) file. | 具名拒绝（`-eatttext.unsupported`）：属性提取到模板/文件未实现（命令行拼写；属性模型已存在）。 |
+| 333 | `EATTEXT` | 部分实现 | Exports block attribute information to a table or to an external file. | 具名拒绝（`eatttext.unsupported`）：属性提取到模板/文件未实现（属性模型已存在，提取未实现）。 |
 | 334 | `EDGE` | 部分实现 | Changes the visibility of 3D face edges. | 具名拒绝（`edge.unsupported: no 3D face-edge visibility model`）。 |
 | 335 | `EDGESURF` | 部分实现 | Creates a mesh between four contiguous edges or curves. | 具名拒绝（`edgesurf.unsupported: 3D mesh surfaces are not modeled`）。 |
 | 336 | `EDITSHOT` | 部分实现 | Edits a saved named view with or without motion. | 具名拒绝（`editshot.unsupported: this build has no ShowMotion named-view/motion model`）。 |
@@ -1791,8 +1815,8 @@
 | 410 | `-GROUP` | 完整实现 | Creates and manages saved sets of objects called groups. | `GROUP` 的别名（同一 `CommandId`/持久编组表路径）；建组/改名/增删成员各一条事务一步撤销，DXF/DWG 导入导出 `AcDbGroup` |
 | 411 | `GROUP` | 完整实现 | Creates and manages saved sets of objects called groups. | 持久编组表（`tables/groups.json`，minor 17，上限 64、名字大小写不敏感）；裸命令/`LIST` 只读、`CREATE` 从选择集建组、`DELETE` 只移除名字；一条事务/一步撤销；DXF/DWG 按 `AcDbGroup` 导入导出（名字经 `ACAD_GROUP` 字典） |
 | 412 | `GROUPEDIT` | 完整实现 | Adds and removes objects from the selected group, or renames a selected group. | `ADD`/`REMOVE` 从选择集或键入实体 id 增删、`RENAME`（允许仅改大小写）；持久编组表一条事务/一步撤销；不写实体几何 |
-| 413 | `-HATCH` | 完整实现 | Uses command prompts to fill an enclosed area or selected objects with a hatch pattern, solid fill, or gradient fill. | `HATCH` 的命令行拼写；同一解析器/处理器与同一支持域（整实体闭合边界 + LINE/ARC 边链；solid/user/predefined/gradient 与 `PATTERN`/`PATTERNFILE`）；hatch 写入边界所在空间（模型空间或同一图纸布局，`hatch.block_space`/`hatch.mixed_space` 按名拒绝）；创建期关联性与实时预览属全局范围 |
-| 414 | `HATCH` | 完整实现 | Fills an enclosed area or selected objects with a hatch pattern, solid fill, or gradient fill. | 整实体闭合边界（`Circle`/完整 `Ellipse`/闭合 `Polyline`）+ `LINE`/`ARC` 边链；**`HATCH PATTERN <name>` 与 `HATCH PATTERNFILE <path.pat> [<name>]`**（文件优先→内置回退；无名的文件须恰好一个图案；组 76 = 2/1）；solid/user/predefined/gradient 四种会话填充与角度/比例/`HPDOUBLE`/样式；hatch 写入边界所在空间（模型空间走共享漏斗、图纸布局走布局自身 draw-order；块定义/混合空间按名拒绝）；空边界 `hatch.selection`、未知/缺名/文件读失败逐条具名拒绝；**裸 `HATCH` 现按 Pick points 捕获**（内部点 ≥1、Enter 应用；多种子合并、重复环折叠；无 `HPGAPTOL`/关联性/预览），而 `HATCH PATTERN`/`PATTERNFILE` 的 typed 形式仍以当前选择为边界。**全局范围**：创建期关联性（`HatchGeometry` 只存派生环，无边界句柄/反应器）、实时预览与图案选择对话框 |
+| 413 | `-HATCH` | 完整实现 | Uses command prompts to fill an enclosed area or selected objects with a hatch pattern, solid fill, or gradient fill. | `HATCH` 的命令行拼写；同一解析器/处理器与同一支持域（整实体闭合边界 + LINE/ARC 边链；solid/user/predefined/gradient 与 `PATTERN`/`PATTERNFILE`）；hatch 写入边界所在空间（模型空间或同一图纸布局，`hatch.block_space`/`hatch.mixed_space` 按名拒绝）；创建期关联性与实时预览属全局范围；**2026-12-20** Pick points 载荷接 `HatchPickOptions`（创建期边界集/Remove/Add；前端捕获仍为默认空选项） |
+| 414 | `HATCH` | 完整实现 | Fills an enclosed area or selected objects with a hatch pattern, solid fill, or gradient fill. | 整实体闭合边界（`Circle`/完整 `Ellipse`/闭合 `Polyline`）+ `LINE`/`ARC` 边链；**`HATCH PATTERN <name>` 与 `HATCH PATTERNFILE <path.pat> [<name>]`**（文件优先→内置回退；无名的文件须恰好一个图案；组 76 = 2/1）；solid/user/predefined/gradient 四种会话填充与角度/比例/`HPDOUBLE`/样式；hatch 写入边界所在空间（模型空间走共享漏斗、图纸布局走布局自身 draw-order；块定义/混合空间按名拒绝）；空边界 `hatch.selection`、未知/缺名/文件读失败逐条具名拒绝；**裸 `HATCH` 现按 Pick points 捕获**（内部点 ≥1、Enter 应用；多种子合并、重复环折叠；无 `HPGAPTOL`/关联性/预览），而 `HATCH PATTERN`/`PATTERNFILE` 的 typed 形式仍以当前选择为边界。**创建期边界选项（2026-12-20）**：Pick points 载荷 `HatchPickOptions { boundary_set, excluded, additions }` 已接管线（边界集/Remove/Add 行为与拒绝码同 `HATCH` 行）；前端捕获仍发送默认空选项。**全局范围**：创建期关联性（`HatchGeometry` 只存派生环，无边界句柄/反应器）、实时预览与图案选择对话框 |
 | 415 | `-HATCHEDIT` | 完整实现 | From the Command prompt, modifies existing hatches or fills. | `HATCHEDIT` 的命令行拼写：同一解析器与同一处理器（含 `ORIGIN` 与 `PATTERNFILE`；全局范围的 `Associate`/`Annotative`/`DRAWORDER BOUNDARY` 同样按名拒绝） |
 |  416 | `HATCHEDIT` | 完整实现 | Modifies an existing hatch or fill. | 多目标；`Style`/`PatternType`/`PATTERN <内置图案名>`/`PATTERNFILE <path.pat> [<name>]`（经宿主文件桥读取用户 `.pat`，单图案/文件优先/内置回退，组 76 = 2 Custom；读取失败逐条具名拒绝）/`ORIGIN <x> <y>`（图案相位原点，导入导出按 pattern 行往返）/`Angle`/`Scale`/`Solid`/`Gradient`/`Color`/`Transparency`/`Layer`/`DrawOrder`/`Recreate Boundary`/`Separate Hatches`/`Add**/**Remove Boundaries`，一条事务/一步撤销。**全局范围**：`Associate`/`Disassociate`/`Annotative`（无关联/反应器模型）、`DRAWORDER BOUNDARY`（无边界实体 id，属于同一反应器模型）、逐 loop 原点。**交互对话框自 2026-12-19 起已实现**（裸 `HATCHEDIT`，字段由 `cad_status.hatchEdit` 播种；渐变 ramp/边界增删/预览/继承仍 pending） |
 | 417 | `HATCHGENERATEBOUNDARY` | 完整实现 | Creates a non-associated polyline around a selected hatch. | 预选择 hatch（模型空间或图纸布局）；每个 loop 一条非关联闭合多段线（同层同空间、保留 bulge、含内岛）；源 hatch 保留；无关联性 |
@@ -1988,7 +2012,7 @@
 | 607 | `-OVERKILL` | 完整实现 | Removes duplicate or overlapping lines, arcs, and polylines. Also, combines partially overlapping or contiguous ones. | `OVERKILL` 的命令行拼写：同一语法、同一去重实现，同输入产出字节级相同结果；非法参数由共享语法拒绝且不记录 |
 | 608 | `OVERKILL` | 已实现 | Removes duplicate or overlapping lines, arcs, and polylines. Also, combines those that are partially overlapping or contiguous. | 容差（`0`=精确）、忽略 Color/Layer/Linetype/LTScale/Lineweight/Transparency、段优化与 `NOBREAK`、共线部分重叠/端到端合并、弧覆盖圆、重复段删除；保留最低 `(draw_order,id)`；一条事务/一步撤销 |
 | 609 | `-PAGESETUP` | 完整实现 | Modifies the current page layout settings for the plotting device, paper size, plot scale, and several other settings in the command line. | 裸命令只读报告；typed 形式写入 Authored PLOTSETTINGS（纸张/比例/旋转），未知布局/空纸名/非正尺寸/非正比例在写前按名拒绝；一条事务/一步撤销；同一解析器也接受 `SAVE`/`RENAME`/`DELETE` 三个命名页面设置库首词形式；绘图仪/CTB/STB 属 ADR 全局范围。 |
-| 610 | `PAGESETUP` | 完整实现 | Controls the page layout, plotting device, paper size, and other settings for each new layout. | 裸命令只读报告每个布局的入库 `PLOTSETTINGS`；`PAGESETUP <layout> <paper> <width> <height> [<num>:<den>] [0|90|180|270]` 写入 Authored 记录，未知布局/空纸名/非正尺寸/非正比例在写前按名拒绝；一条事务/一步撤销；命名页面设置库 `SAVE`/`RENAME`/`DELETE`（`variables.page_setups`，不升 minor）；Plot 下拉/Add 已真实接线；`Import…` pending；绘图仪/CTB/STB 属 ADR 全局范围。 |
+| 610 | `PAGESETUP` | 完整实现 | Controls the page layout, plotting device, paper size, and other settings for each new layout. | 裸命令只读报告每个布局的入库 `PLOTSETTINGS`；`PAGESETUP <layout> <paper> <width> <height> [<num>:<den>] [0|90|180|270]` 写入 Authored 记录，未知布局/空纸名/非正尺寸/非正比例在写前按名拒绝；一条事务/一步撤销；命名页面设置库 `SAVE`/`RENAME`/`DELETE`（`variables.page_setups`，不升 minor）；Plot 下拉/Add 已真实接线；Page Setup Manager `Import...` 已真实（跨文件仅源 `.ymodel`，路径输入 + 名称勾选 + Redefine/Cancel；无原生文件选择器/进度分包）；绘图仪/CTB/STB 属 ADR 全局范围。 |
 | 611 | `-PAN` | 完整实现 | Shifts the view by specifying up to two points to determine a distance and direction. | `PAN` 的命令行拼写：同一相机移动实现，只改视图、不写库/不入撤销（按设计，非缺口） |
 | 612 | `PAN` | 已实现 | Shifts the view without changing the viewing direction or magnification. | — |
 | 613 | `-PARAMETERS` | 完整实现 | Opens the Parameters Manager palette that includes all dimensional constraint parameters, reference parameters, and user variables in the current drawing. | 完整实现：命令行列/编辑器 `NEW|SET|RENAME|DELETE` 与表达式语法；读形式输出参数表；名字/引用/循环等错误按名拒绝；一条事务/一步撤销。 |
@@ -2053,8 +2077,8 @@
 | 672 | `PROPERTIESCLOSE` | 已实现 | Closes the Properties palette. | chrome 本地选择子：关闭特性面板（面板关闭按钮走同一命令） |
 | 673 | `PROPULATE` | 部分实现 | Update, list, or clear Drawing Properties data. | 具名拒绝（`propulate.unsupported`）：本构建无特性传播模型。 |
 | 674 | `PSBSCALE` | 完整实现 | Specifies or updates the scale of block objects relative to paper space. | 同一 paper/model 因子作用于块参照与 **`MULTILEADER`/`TABLE` 文本**（标注文字高 + 宽度边界 + 样式快照高度，使蒙版/非蒙版读法不分歧；根/引线/箭头/平面与列宽/行高/合并/边框不动）；独立 `TEXT` 按 `psbscale.not_block` 拒绝；一条事务/一步撤销 |
-| 675 | `-PSETUPIN` | 部分实现 | Imports a user-defined page setup into a new drawing layout using the command line. | `PSETUPIN` 的命令行拼写：同一实现臂（`page_setup_write`），一次 revision 复制**同一图纸内**源布局已存 `PLOTSETTINGS` 的纸张/尺寸/比例/旋转；跨文件导入未实现（无源文档页面设置提取路径） |
-| 676 | `PSETUPIN` | 部分实现 | Imports a user-defined page setup into a new drawing layout. | 从**同一图纸**的源布局复制已存 `PLOTSETTINGS` 到目标布局，一条事务/一步撤销；无源记录按名拒绝；跨文件导入未实现（无源文档页面设置提取路径）。 |
+| 675 | `-PSETUPIN` | 部分实现 | Imports a user-defined page setup into a new drawing layout using the command line. | `PSETUPIN` 的命令行拼写，共用同一解析器：保留同一图纸布局复制，并同样支持跨文件 `LIST <path>` / `FROM <path> <name>... [REDEFINE]`（源仅 `.ymodel`、无原生文件选择器） |
+| 676 | `PSETUPIN` | 部分实现 | Imports a user-defined page setup into a new drawing layout. | 保留同一图纸布局复制；跨文件导入仅源 `.ymodel`：`LIST <path>` 只读源命名库、`FROM <path> <name>... [REDEFINE]` 原子导入（`*` 选全部、同名冲突需 REDEFINE），只改头部 `variables.page_setups`、不升 minor；缺：仅 `.ymodel`、无原生文件选择器、无进度分包/增量解码。 |
 | 677 | `PSOUT` | 部分实现 | Creates a PostScript file from DWG file. | 具名拒绝（`psout.unsupported: PostScript output is not implemented; use PLOT for SVG/PDF`）。 |
 | 678 | `PSPACE` | 完整实现 | In a layout, switches from model space in a layout viewport to paper space. | 复用同一 `switch_space_command` 路径，不写库/不升修订/不入历史、不动 `CVPORT` 标记；无图纸布局 `pspace.no_layout`；**已在图纸空间时是 `pspace.noop`**（保留活动布局与相机，位级不变） |
 | 679 | `PSTSCALE` | 完整实现 | Specifies or updates the scale of text objects relative to paper space. | 同一因子作用于 `TEXT`/`MTEXT`（高度 + MTEXT wrap 宽度）与 **`MULTILEADER`/`TABLE` 文本**（含样式快照高度）；块参照按 `pstscale.not_text` 拒绝；退化存储长度 `*.degenerate`、非法结果 `*.invalid_result`；一条事务/一步撤销 |
@@ -2221,15 +2245,15 @@
 | 840 | `SYSVDLG` | 完整实现 | Allows you to view, edit, save, and restore system variable settings. | 裸命令报告所有已建模变量；`SYSVDLG <name>` 读取单值、`<name> <value>` 编辑、`SAVE|RESTORE <file.json>` 保存/恢复版本化 `yacr.sysvar` 文件（宿主 named-file 桥；不是 `.svf`）；未建模变量按名字拒绝，文件未知变量/重复名/非法值在写入前整体拒绝，多条 header 值一条 revision；无对话框（全局范围） |
 | 841 | `SYSWINDOWS` | 部分实现 | Arranges windows and icons when the application window is shared with external applications. | 具名拒绝（`syswindows.unsupported`）：应用窗口布局由宿主负责。 |
 | 842 | `-TABLE` | 部分实现 | Creates an empty table object. | `TABLE` 的命令行拼写；同一真实创建实现。
-| 843 | `TABLE` | 部分实现 | 创建面不变（`TABLE <rows> <cols> <col_width> <row_height> <x> <y>`，Standard、+X/+Z，一条事务/一步撤销），诊断改为指向 `TABLEDIT`/`TABLEDIT MERGE| 创建 `TABLE <rows> <cols> <col_width> <row_height> <x> <y>`（Standard、+X/Z，一条事务/一步撤销）；导入模型可 MOVE/ROTATE/SCALE、拾取/显示、FIND 逐格、真实 DXF 导出；逐格**对齐/旋转**已建模并可写（`TABLEDIT FORMAT`）；**逐格颜色/填充/边框线宽仍按名拒绝** —— DXF 有组且旧写入器还会发中性值，但本构建显示模型是「每实体一色、无填充区域」，存了就会静默消失 | 创建 `TABLE <rows> <cols> <col_width> <row_height> <x> <y>`（Standard、+X/Z，一条事务/一步撤销）；导入模型可 MOVE/ROTATE/SCALE、拾取/显示、FIND 逐格、真实 DXF 导出；逐格**对齐（组 170）/文字旋转（组 145）/文字颜色（组 64）/背景填充（组 63+283，填充四边形）**、**逐边边框颜色（65–69）与线宽（275–279，DXF 1/100 mm）**都能存储、绘制、导出并可由 `TABLEDIT FORMAT`/`BORDERCOLOR`/`LINEWEIGHT`/`TABLESTYLE [ROW k]`/`MATCHCELL` 编辑 | 创建 `TABLE <rows> <cols> <col_width> <row_height> <x> <y>`；导入模型可 MOVE/ROTATE/SCALE、拾取/显示、FIND 逐格、真实 DXF 导出；逐格**对齐（170）/文字旋转（145）/文字颜色（64）/背景填充（63+283）/逐边边框颜色（65–69）与线宽（275–279）**、**逐格边距（`TABLECONTENT` 的 171+301 MARGIN+四个 40）**与**逐边双线间距（GRIDFORMAT 91+40）**都能存储、绘制、导出并由 `TABLEDIT FORMAT`/`BORDERCOLOR`/`LINEWEIGHT`/`TABLESTYLE [ROW k]`/`MATCHCELL` 编辑；未设置时几何/显示不变；DXF 侧（acadrust 0.6.9）会额外写一个裸 `TABLECONTENT` 镜像 | **按名拒绝**：逐边框**线型**（组是 LTYPE 句柄而域内无绘图级 LTYPE 表、实体写入器不发逐格线型、`expand.rs` 会用实体线型覆盖片段线型 —— 三重阻塞，存了也画不出）；`TABLEDIT FORMAT BORDER <单边>`（FORMAT 无逐边作用域，接受会静默扩成四边）；**仍未做**：边框线宽渲染器只画 1px、块单元格/`FIELD` 内容、表样式 `annotative`、逐行边距（该写器无组）；互操作注意：边距/间距挂在经扩展字典链接的 `TABLECONTENT` 对象上（名称/描述同时在实体记录上），忽略它的读者只看到旧网格 |
-| 844 | `TABLEDIT` | 完整实现 | 文本编辑不变：`TABLEDIT <row> <col> [text]`（1-based 地址）+ `MERGE <row> <col> <height> <width>`、`UNMERGE <row> <col>`、`STYLE <name>`、`FORMAT <row> <col> [ALIGN <TL\|TC\|TR\|ML\|MC\|MR\|BL\|BC\|BR>] [ROTATION <deg>] [COLOR <aci\|BYLAYER>] [FILL <aci\|NONE>] [LINEWEIGHT <mm\|BYLAYER>] [BORDERCOLOR <aci\|BYLAYER>]`；合并保留被覆盖单元格自身文本（诊断明示，绝不拼接），越界/覆盖锚点/重叠/未合并/非法色号与线宽逐条具名拒绝；一条事务/一步撤销；**单元格地址由点击表格拾取（会话态 + `cad_status.tableCell`；合并回锚点、越界不夹取），上下文面板据此启用真实读写**；行/列增删 pending |
+| 843 | `TABLE` | 部分实现 | Creates an empty table object. | 创建 `TABLE <rows> <cols> <col_width> <row_height> <x> <y>`（Standard、+X/+Z，一条事务/一步撤销）；导入模型可 MOVE/ROTATE/SCALE、拾取/显示、FIND 逐格、真实 DXF 导出；逐格对齐/旋转/文字色/填充/边框颜色与线宽/边距/双线间距可存储、绘制、导出与 `TABLEDIT FORMAT`/`TABLESTYLE`/`MATCHCELL` 编辑；**行/列增删（2026-12-20）**：`TABLEDIT INSERTROW ABOVE\|BELOW`、`DELETEROW`、`INSERTCOL LEFT\|RIGHT`、`DELETECOL` 真实（当前 `tableCell` 锚定，`table_entity::ops` 重建，保留既有单元内容/格式/合并/边距/宽高，一条事务/一步撤销；无 cell/越界/最后行列/空表/ragged/too_large 具名拒绝）；contextual-table 6 项在有 cell 时真实、无 cell 仍 pending。仍未做：边框线宽渲染只画 1px、块/FIELD 单元格、`annotative`、逐行边距、数据格式/样式对话框、per-table direction/format 写回；边框线型与 `FORMAT BORDER <单边>` 按名拒绝 |
+| 844 | `TABLEDIT` | 完整实现 | Edits a table cell's text. | 文本编辑：`TABLEDIT <row> <col> [text]`（1-based）+ `MERGE`/`UNMERGE`/`STYLE`/`FORMAT`；**行/列增删（2026-12-20）**：`INSERTROW ABOVE\|BELOW`、`DELETEROW`、`INSERTCOL LEFT\|RIGHT`、`DELETECOL` 按选中表当前 `tableCell` 增删（纯 `table_entity::ops` 重建，保留既有单元全文与格式，一条事务/一步撤销；无 cell `tabledit.no_cell`，越界/最后行列/空表/ragged/too_large 具名拒绝）；单元格地址由点击表格拾取（`cad_status.tableCell`，合并回锚点、越界不夹取），上下文面板据此启用真实读写；`FORMAT BORDER <单边>` 与逐边框线型按名拒绝；块/字段单元格未建模；交互单元格对话框、数据格式/样式对话框、逐行边距、per-table direction/format 写回仍 pending |
 | 845 | `TABLEEXPORT` | 完整实现 | `TABLEEXPORT <path.csv>` 经宿主文件通道（`HostResources::write_named_file`，`HATCHEDIT PATTERNFILE` 读通道的写镜像）写出已建模网格：RFC 4180、CRLF、合并区锚点文本+覆盖格留空、临时文件+rename、64 MiB 上限、不创建目录；浏览器/无文件系统宿主报稳定 `unsupported-runtime: table-export`；只读命令（无事务/无修订，Viewer 合法），裸 IPC 形式 `tableexport.needs_path`；未建模的单元格块/字段内容不导出（域无该内容） |
 | 846 | `TABLESTYLE` | 完整实现 | 实体上的真样式记录（名称/说明/边距/**数据行、标题行、表头行三套**文字高与对齐/四条边框/标题与表头开关），经 `ACAD_TABLESTYLE` 字典对象 DXF 往返（三条行记录逐条读写）；单元格按**值相等**继承，样式写入只重解析仍等于旧样式的单元格；`TABLESTYLE [ROW DATA|TITLE|HEADER] …` 可只改一套行样式（无 `ROW` 则三套同改）；裸命令报告三套值；一条事务/一步撤销 |
 | 847 | `TABLET` | 部分实现 | Calibrates, configures, and turns on and off an attached digitizing tablet. | 具名拒绝（`tablet.unsupported`）：本构建无数字化仪模型。 |
 | 848 | `TABSURF` | 部分实现 | Creates a mesh from a line or curve that is swept along a straight path. | 具名拒绝（`tabsurf.unsupported: no 3D surface (NURBS) model`）。 |
 | 849 | `TARGETPOINT` | 部分实现 | Creates a target point light. | 具名拒绝（`targetpoint.unsupported: no 3D light model`）。 |
 | 850 | `TASKBAR` | 部分实现 | Controls the Peek/Preview behavior of the application's button in the Windows taskbar when multiple drawings are open. | 具名拒绝（`taskbar.unsupported`）：应用窗口装饰由宿主负责。 |
-| 851 | `TCASE` | 部分实现 | Changes the case of selected text, mtext, attributes, and dimension text. | 选择式；只处理 Text/MText（MULTILEADER 走 with_text）；裸命令默认 Title，键入 `TCASE UPPER/LOWER/TITLE/SENTENCE/TOGGLE` 或 `U/L/T/S/G`；MTEXT 格式转义逐字保留；属性/标注文字未建模（`tcase.not_reset`） |
+| 851 | `TCASE` | 部分实现 | Changes the case of selected text, mtext, attributes, and dimension text. | 选择式；只处理 Text/MText（MULTILEADER 走 with_text）；裸命令默认 Title，键入 `TCASE UPPER/LOWER/TITLE/SENTENCE/TOGGLE` 或 `U/L/T/S/G`；MTEXT 格式转义逐字保留；属性定义/属性值/标注文字不在本命令支持域（`tcase.not_reset`） |
 | 852 | `TCIRCLE` | 完整实现 | Creates a circle, a slot, or a rectangle around each selected text or mtext object. | `TCIRCLE CIRCLE\|SLOT\|RECTANGLE [OFFSET <factor>] [VARIABLE\|CONSTANT [BOTH\|WIDTH\|HEIGHT]]`；估算文字外框 + 0.35 默认偏移因子；在文字所在图层建 Circle / 闭合 Polyline（slot 半圆端）；保留文字；无关联性 |
 | 853 | `TCOUNT` | 部分实现 | Adds sequential numbering to text and mtext objects as a prefix, suffix, or replacement text. | `TCOUNT <start> <step> [prefix] [suffix]`；按上→下/左→右顺序把每个选中 Text/MText 替换为 `prefix+编号+suffix`；`step` 必须 >0；AutoCAD 的逐项前缀/后缀对话框模式未实现 |
 | 854 | `TEXT` | 已实现 | Creates a single-line text object. | — |
@@ -2251,7 +2275,7 @@
 | 870 | `TOOLBAR` | 已实现 | Displays, hides, and customizes toolbars. | chrome 本地选择子：显示快速访问工具栏 |
 | 871 | `TOOLPALETTES` | 部分实现 | Opens the Tool Palettes window. | chrome 本地选择子：非模态工具选项板浮窗，仅 Blocks 页列出真实块定义并可启动既有 INSERT；无工具内容页，不进入 `cad_command`。 |
 | 872 | `TOOLPALETTESCLOSE` | 已实现 | Closes the Tool Palettes window. | chrome 本地选择子：关闭工具选项板浮窗（幂等成功）。 |
-| 873 | `TORIENT` | 已实现 | Rotates text, mtext, attribute definitions, and blocks with attributes for readability. | 裸命令 Most Readable、`TORIENT <角度>` 绝对旋转、`TORIENT REVERSE|R` 再加 180°（**本项目扩展**，AutoCAD 2026 无此选项）；只改 TEXT/MTEXT 的 rotation，位置不变；ATTDEF/带属性块因无属性模型不适用（全局范围） |
+| 873 | `TORIENT` | 已实现 | Rotates text, mtext, attribute definitions, and blocks with attributes for readability. | 裸命令 Most Readable、`TORIENT <角度>` 绝对旋转、`TORIENT REVERSE|R` 再加 180°（**本项目扩展**，AutoCAD 2026 无此选项）；只改 TEXT/MTEXT 的 rotation，位置不变；ATTDEF/ATTRIB 与带属性块的旋转不在本命令支持域（只处理 TEXT/MTEXT 的 rotation） |
 | 874 | `TORUS` | 完整实现 | Creates a donut-shaped 3D solid. | 完整实现：显式三点 + typed plan ring Radius/Diameter/2P + tube Radius/Diameter/2P（plan 基面取会话 `ELEV`）→ `AcDb3dSolid`；次半径须小于主半径；一条事务/一步撤销。 |
 | 875 | `TPNAVIGATE` | 部分实现 | Displays a specified tool palette or palette group. | chrome 本地选择子：`TPNAVIGATE Blocks` 打开/聚焦 Blocks 页；其它页名或裸词显式拒绝（`toolpalettes.refusal.*`），不转发 `cad_command`。 |
 | 876 | `TRACE` | 未实现（同名不同义） | Opens and manages traces from the command prompt. | AutoCAD 2026 的 `TRACE` 是协作追踪；本构建同名命令是**旧式宽线带**（闭合 4 顶点 LWPOLYLINE），语义不同，**不计入覆盖** |

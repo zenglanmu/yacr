@@ -28,8 +28,13 @@ pub(crate) fn viewport(scale: f64) -> PaperViewport {
         model_to_paper: Transform3::scale(scale),
         completeness: Completeness::Complete,
         layer_overrides: std::collections::BTreeMap::new(),
+        frame: None,
+        source_handle: None,
+        locked: false,
+        hide_plot: false,
     }
 }
+
 pub(crate) fn plot_settings(layout: u128) -> cad_db::PlotSettingsRecord {
     cad_db::PlotSettingsRecord {
         layout: LayoutId(layout),

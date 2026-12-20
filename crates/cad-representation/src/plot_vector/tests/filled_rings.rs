@@ -216,6 +216,10 @@ pub(crate) fn one_to_one_layout() -> cad_db::Layout {
             model_to_paper: Transform3::identity(),
             completeness: Completeness::Complete,
             layer_overrides: std::collections::BTreeMap::new(),
+            frame: None,
+            source_handle: None,
+            locked: false,
+            hide_plot: false,
         }],
     }
 }

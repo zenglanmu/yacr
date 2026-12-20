@@ -58,6 +58,7 @@ export function parseDynamicInputBlock(status: Record<string, unknown>): void {
   }
   if (block.base !== null && !isFiniteTuple(block.base, 3)) throw Error('CAD_STATUS_INVALID');
   if (block.pickOnly !== true && block.pickOnly !== false) throw Error('CAD_STATUS_INVALID');
+  validateLockedFields(block, fields);
   if (block.delta === null) return;
   if (!isRecord(block.delta)) throw Error('CAD_STATUS_INVALID');
   const { distance, angleDegrees } = block.delta;
@@ -66,4 +67,57 @@ export function parseDynamicInputBlock(status: Record<string, unknown>): void {
     || angleDegrees < 0 || angleDegrees >= 360) {
     throw Error('CAD_STATUS_INVALID');
   }
+}
+
+/** The closed set of lockable field keys (`x`/`y`/`distance`/`angle`). */
+const DYN_LOCK_FIELDS: readonly string[] = Object.freeze(['x', 'y', 'distance', 'angle']);
+
+/**
+ * Validate the additive `locked` array of a dynamic-input block.
+ *
+ * `locked` is optional (an older host omits it, and an unlocked step omits it so
+ * the wire shape stays unchanged). When present it must be an array of
+ * `{field, value}` entries with closed field keys, unique fields, finite values
+ * (strictly positive for `distance`), all inside one coordinate family, and each
+ * applicable to the projected field set/base exactly like the host's own lock
+ * write:
+ *
+ * * a pick step or a fieldless step reports no lock at all;
+ * * `x`/`y` need the pointer pair; `distance`/`angle` need a base and either the
+ *   dimensional/distance field or the pointer pair (the field machine's `<`
+ *   polar form);
+ * * mixing `x`/`y` with `distance`/`angle` is refused (the host refuses it).
+ */
+function validateLockedFields(block: Record<string, unknown>, fields: readonly unknown[]): void {
+  if (block.locked === undefined) return;
+  if (!Array.isArray(block.locked)) throw Error('CAD_STATUS_INVALID');
+  const locked = block.locked;
+  if (locked.length === 0) return;
+  if (fields.length === 0 || block.pickOnly === true) throw Error('CAD_STATUS_INVALID');
+  const has = (kind: string): boolean => fields.includes(kind);
+  const hasBase = block.base !== null && block.base !== undefined;
+  const seen = new Set<string>();
+  let hasXy = false;
+  let hasPolar = false;
+  for (const entry of locked) {
+    if (!isRecord(entry)) throw Error('CAD_STATUS_INVALID');
+    const { field, value } = entry;
+    if (typeof field !== 'string' || !DYN_LOCK_FIELDS.includes(field)) {
+      throw Error('CAD_STATUS_INVALID');
+    }
+    if (seen.has(field)) throw Error('CAD_STATUS_INVALID');
+    seen.add(field);
+    if (typeof value !== 'number' || !Number.isFinite(value)) {
+      throw Error('CAD_STATUS_INVALID');
+    }
+    if (field === 'x' || field === 'y') {
+      if (!has(field)) throw Error('CAD_STATUS_INVALID');
+      hasXy = true;
+    } else {
+      if (!hasBase || !(has(field) || has('x'))) throw Error('CAD_STATUS_INVALID');
+      if (field === 'distance' && value <= 0) throw Error('CAD_STATUS_INVALID');
+      hasPolar = true;
+    }
+  }
+  if (hasXy && hasPolar) throw Error('CAD_STATUS_INVALID');
 }

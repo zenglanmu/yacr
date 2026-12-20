@@ -55,6 +55,115 @@ impl DynFieldKind {
             Self::Angle => "angle",
         }
     }
+
+    /// Resolve a stable field key back to its member, or `None` if unknown.
+    pub fn from_key(key: &str) -> Option<Self> {
+        match key {
+            "x" => Some(Self::X),
+            "y" => Some(Self::Y),
+            "distance" => Some(Self::Distance),
+            "angle" => Some(Self::Angle),
+            _ => None,
+        }
+    }
+}
+
+/// One field value locked by `Tab` for the pending dynamic-input step.
+///
+/// The frontend field machine owns the typed text; this is the **host-side**
+/// lock: the value the pointer is constrained by until the step is cleared,
+/// submitted or advanced. `field` is the same stable key `fields[]` uses.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct DynLockEntry {
+    /// The locked field.
+    pub field: DynFieldKind,
+    /// The locked numeric value (finite; for `distance` strictly positive).
+    pub value: f64,
+}
+
+/// The session's dynamic-input lock set for the live drawing step.
+///
+/// Exactly one coordinate family is active at a time (a step projects either
+/// the pointer pair or the dimensional pair, and the field machine's `<` switch
+/// replaces one with the other), so a set mixing X/Y with distance/angle is
+/// refused on write rather than silently resolved. The values are session state:
+/// they never touch the document, the revision or the undo stack, and every
+/// tool/step transition clears them.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct DynLock {
+    /// Locked absolute/relative X (relative to the base when one exists).
+    pub x: Option<f64>,
+    /// Locked absolute/relative Y (relative to the base when one exists).
+    pub y: Option<f64>,
+    /// Locked planar distance from the base point (strictly positive).
+    pub distance: Option<f64>,
+    /// Locked direction from the base point, in degrees.
+    pub angle_degrees: Option<f64>,
+}
+
+impl DynLock {
+    /// Whether no field is locked.
+    pub fn is_empty(&self) -> bool {
+        self.x.is_none()
+            && self.y.is_none()
+            && self.distance.is_none()
+            && self.angle_degrees.is_none()
+    }
+
+    /// Whether a pointer-family field (`x`/`y`) is locked.
+    pub fn has_xy(&self) -> bool {
+        self.x.is_some() || self.y.is_some()
+    }
+
+    /// Whether a dimensional-family field (`distance`/`angle`) is locked.
+    pub fn has_polar(&self) -> bool {
+        self.distance.is_some() || self.angle_degrees.is_some()
+    }
+
+    /// The value locked for `field`, or `None`.
+    pub fn get(&self, field: DynFieldKind) -> Option<f64> {
+        match field {
+            DynFieldKind::X => self.x,
+            DynFieldKind::Y => self.y,
+            DynFieldKind::Distance => self.distance,
+            DynFieldKind::Angle => self.angle_degrees,
+        }
+    }
+
+    /// Set `field`'s locked value.
+    pub fn set(&mut self, field: DynFieldKind, value: f64) {
+        match field {
+            DynFieldKind::X => self.x = Some(value),
+            DynFieldKind::Y => self.y = Some(value),
+            DynFieldKind::Distance => self.distance = Some(value),
+            DynFieldKind::Angle => self.angle_degrees = Some(value),
+        }
+    }
+
+    /// Drop every lock.
+    pub fn clear(&mut self) {
+        *self = Self::default();
+    }
+
+    /// The locked entries in a fixed canonical order (`x`, `y`, `distance`,
+    /// `angle`) for the wire projection.
+    pub fn entries(&self) -> Vec<DynLockEntry> {
+        const ORDER: [DynFieldKind; 4] = [
+            DynFieldKind::X,
+            DynFieldKind::Y,
+            DynFieldKind::Distance,
+            DynFieldKind::Angle,
+        ];
+        ORDER
+            .iter()
+            .filter_map(|field| {
+                self.get(*field).map(|value| DynLockEntry {
+                    field: *field,
+                    value,
+                })
+            })
+            .collect()
+    }
 }
 
 /// The live offset from [`DynInputHint::base`] to the input cursor.
@@ -84,6 +193,10 @@ pub struct DynInputHint {
     /// Whether the pending step takes an entity pick only (the fields are then
     /// suppressed and only the prompt is meaningful).
     pub pick_only: bool,
+    /// The locked field values the pointer preview and commit obey. Empty on
+    /// every unlocked step and on a pick/fieldless step (a lock is never
+    /// reported where no field is offered).
+    pub locked: Vec<DynLockEntry>,
 }
 
 impl DynInputHint {

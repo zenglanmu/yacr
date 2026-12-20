@@ -14,6 +14,10 @@ fn viewport(clip: Vec<Point3>, scale: f64) -> PaperViewport {
         model_to_paper: Transform3::scale(scale),
         completeness: Completeness::Complete,
         layer_overrides: std::collections::BTreeMap::new(),
+        frame: None,
+        source_handle: None,
+        locked: false,
+        hide_plot: false,
     }
 }
 
@@ -49,8 +53,13 @@ fn four_corner_viewport() -> PaperViewport {
         model_to_paper: stored_view(100.0, translation),
         completeness: Completeness::Complete,
         layer_overrides: std::collections::BTreeMap::new(),
+        frame: None,
+        source_handle: None,
+        locked: false,
+        hide_plot: false,
     }
 }
+
 /// Exactly the shape the importer now writes for a 1:100 top/plan viewport:
 /// paper (0,0)-(100,50), model view target (10,20), model_per_paper = 100.
 fn imported_one_to_one_hundred() -> PaperViewport {
@@ -76,6 +85,10 @@ fn imported_one_to_one_hundred() -> PaperViewport {
         model_to_paper: Transform3 { matrix: m },
         completeness: Completeness::Complete,
         layer_overrides: std::collections::BTreeMap::new(),
+        frame: None,
+        source_handle: None,
+        locked: false,
+        hide_plot: false,
     }
 }
 

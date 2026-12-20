@@ -134,6 +134,10 @@ pub(crate) mod tests {
             model_to_paper: Transform3::translation(point(5.0, 7.0, 0.0)),
             completeness: Completeness::Partial(vec!["viewport.clip_partial".into()]),
             layer_overrides: overrides,
+            frame: None,
+            source_handle: None,
+            locked: false,
+            hide_plot: false,
         };
         b.insert_layout(Layout {
             id: LayoutId(1),

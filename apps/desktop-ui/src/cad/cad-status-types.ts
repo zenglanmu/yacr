@@ -180,6 +180,22 @@ export interface CadSelection {
 /** The typed tool-parameter block (`tool.params`), keyed by machine key. */
 export type CadToolParams = Readonly<Record<string, unknown>>;
 
+/**
+ * The creation-time boundary options of a live HATCH *Pick points* capture
+ * (`cad_status.tool.hatchPick`).
+ *
+ * Present only while `tool.key === 'draw.hatchpick'`. `boundarySet` is the
+ * distinct count of the boundary-set entities, or `null` for the whole-drawing
+ * discovery default; `removed`/`added` are the distinct counts of the Remove /
+ * Add lists. The host projects these from the real selection the option
+ * selectors consumed — never from a UI-side guess.
+ */
+export interface CadHatchPickSummary {
+  readonly boundarySet: number | null;
+  readonly removed: number;
+  readonly added: number;
+}
+
 /** The active interactive tool, projected from the host's real capture state. */
 export interface CadTool {
   /** Stable machine key (`"draw.line"`, `"measure.distance"`, …). */
@@ -196,6 +212,8 @@ export interface CadTool {
   readonly text_prefill?: string | null;
   /** Typed tool parameters; `null` fields for a tool that has no such parameter. */
   readonly params?: CadToolParams;
+  /** Hatch *Pick points* boundary-option summary; absent for every other tool. */
+  readonly hatchPick?: CadHatchPickSummary;
 }
 
 /** Typed measurement echo carried by a `result` command-log entry. */

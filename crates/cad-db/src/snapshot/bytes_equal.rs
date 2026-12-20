@@ -273,6 +273,30 @@ impl DocumentSnapshot {
         elements || resource_rows || resource_payloads
     }
 
+    /// Whether any layout viewport row carries a minor-63 field (`frame`,
+    /// `source_handle`, `locked` or `hide_plot`).
+    ///
+    /// The writer omits every one of those keys when it holds its legacy
+    /// default, so a pre-63 document never pays the minor-63 gate and keeps the
+    /// exact bytes it had. A present key is the only evidence of the tier: a
+    /// minor-62 reader would refuse the unknown viewport field instead of
+    /// dropping the frame link or the hide-plot flag.
+    pub fn has_viewport_frames(&self) -> bool {
+        self.tables.get(TableKind::Layouts).is_some_and(|rows| {
+            rows.iter().any(|row| {
+                row.get("viewports")
+                    .and_then(serde_json::Value::as_array)
+                    .is_some_and(|viewports| {
+                        viewports.iter().any(|viewport| {
+                            ["frame", "source_handle", "locked", "hide_plot"]
+                                .iter()
+                                .any(|key| viewport.get(*key).is_some())
+                        })
+                    })
+            })
+        })
+    }
+
     /// Whether any element payload carries the kernel-record sidecar
     /// (`kernel_record` in a `cad:Body3d` payload, minor 57).
     pub fn has_kernel_record(&self) -> bool {

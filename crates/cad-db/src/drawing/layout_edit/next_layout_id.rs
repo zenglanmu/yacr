@@ -160,6 +160,26 @@ impl DrawingDatabase {
                 )));
             }
         }
+        // Frame links are a 1:1 lifecycle link: every linked frame must already
+        // exist as an `AcDbViewport` in this layout's paper space and no other
+        // viewport (in this or any layout) may name it. The replacement rows are
+        // validated against the current entity table as the effective table.
+        let effective: Vec<(LayoutId, &[PaperViewport])> = self
+            .layouts
+            .iter()
+            .map(|(layout, row)| {
+                if *layout == id {
+                    (*layout, viewports.as_slice())
+                } else {
+                    (*layout, row.viewports.as_slice())
+                }
+            })
+            .collect();
+        let entity_lookup = |entity: EntityId| {
+            self.entity(entity)
+                .map(|row| (row.object.type_key.clone(), row.space.clone()))
+        };
+        validate_viewport_frames(effective, &entity_lookup)?;
 
         // Phase 2: mutate.
         if let Some(layout) = self.layouts.get_mut(&id) {
@@ -268,6 +288,13 @@ impl DrawingDatabase {
         // Phase 1: validate. There are no entity changes in this entry, so the
         // **current** entity table is the post-batch view.
         validate_layout_batch(self, changes, |id| paper_entity_count(self, id))?;
+        {
+            let entity_lookup = |entity: EntityId| {
+                self.entity(entity)
+                    .map(|row| (row.object.type_key.clone(), row.space.clone()))
+            };
+            validate_viewport_frames_after_batch(self, changes, &entity_lookup)?;
+        }
 
         let watermarks_before = self.identity_watermarks();
         let mut scope = self.layout_batch_scope(changes);

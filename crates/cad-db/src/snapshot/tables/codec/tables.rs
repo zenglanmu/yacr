@@ -127,14 +127,32 @@ use super::*;
         }).collect()
     }
     pub(crate) fn encode_viewport(viewport: &PaperViewport) -> Value {
-        row! {
+        let mut value = row! {
             "clip" => Value::Array(viewport.clip.iter().map(|p| encode_point3(*p)).collect()),
             "model_to_paper" => encode_transform3(&viewport.model_to_paper),
             "completeness" => encode_completeness(&viewport.completeness),
             "layer_overrides" => Value::Array(viewport.layer_overrides.iter()
                 .map(|(layer, frozen)| row! {
                     "layer" => pid(layer), "frozen" => Value::Bool(*frozen) }).collect()),
+        };
+        // Minor-63 fields are written only when they differ from the legacy
+        // default, so a document without viewport frames keeps the exact bytes
+        // of a pre-63 archive (and stays on its lower minor tier).
+        if let Value::Object(map) = &mut value {
+            if let Some(frame) = &viewport.frame {
+                map.insert("frame".into(), pid(frame));
+            }
+            if let Some(handle) = &viewport.source_handle {
+                map.insert("source_handle".into(), text(handle));
+            }
+            if viewport.locked {
+                map.insert("locked".into(), Value::Bool(true));
+            }
+            if viewport.hide_plot {
+                map.insert("hide_plot".into(), Value::Bool(true));
+            }
         }
+        value
     }
     pub(crate) fn encode_transform3(transform: &Transform3) -> Value {
         Value::Array(transform.matrix.iter().map(|line| f64s(line)).collect())

@@ -10,6 +10,16 @@
 use super::*;
 use crate::{CommandId, CommandPayload, DrawIntent, PointArity};
 
+use crate::command_id::hatch::{HatchPickOption, HatchPickOptions};
+use crate::selection::model_ref;
+use cad_domain::{DocumentId, EntityId};
+
+fn refs(ids: &[u128]) -> Vec<cad_domain::SelectionRef> {
+    ids.iter()
+        .map(|id| model_ref(DocumentId(1), EntityId(*id)))
+        .collect()
+}
+
 #[test]
 fn hatchpick_confirm_maps_one_internal_point_to_the_hatch_command() {
     let mut controller = HostController::with_demo_document([800.0, 600.0]).unwrap();
@@ -39,7 +49,8 @@ fn hatchpick_confirm_maps_one_internal_point_to_the_hatch_command() {
     assert_eq!(
         intent,
         DrawIntent::HatchPoints {
-            seeds: vec![p(1.0, 2.0)]
+            seeds: vec![p(1.0, 2.0)],
+            options: crate::command_id::hatch::HatchPickOptions::default(),
         }
     );
 
@@ -85,7 +96,8 @@ fn hatchpick_accumulates_every_point_until_enter_applies_them_all() {
     assert_eq!(
         intent,
         DrawIntent::HatchPoints {
-            seeds: vec![p(1.0, 2.0), p(5.0, 6.0), p(9.0, 10.0)]
+            seeds: vec![p(1.0, 2.0), p(5.0, 6.0), p(9.0, 10.0)],
+            options: crate::command_id::hatch::HatchPickOptions::default(),
         },
         "every internal point travels in pick order"
     );
@@ -200,7 +212,8 @@ fn hatchpick_undo_drops_the_last_seed_and_the_remaining_run_is_the_payload() {
     assert_eq!(
         intent,
         DrawIntent::HatchPoints {
-            seeds: vec![p(1.0, 2.0), p(5.0, 6.0)]
+            seeds: vec![p(1.0, 2.0), p(5.0, 6.0)],
+            options: crate::command_id::hatch::HatchPickOptions::default(),
         }
     );
     let command = controller
@@ -251,4 +264,137 @@ fn hatchpick_undo_to_empty_leaves_enter_refusing_and_esc_cancelling() {
     controller.cancel_tool().expect("Esc cancels the capture");
     assert_eq!(controller.session.draw_kind(), None);
     assert_eq!(controller.drawing().unwrap().revision(), revision);
+}
+
+#[test]
+fn hatchpick_boundary_options_ride_the_intent_into_the_hatchpoints_payload() {
+    let mut controller = HostController::with_demo_document([800.0, 600.0]).unwrap();
+    controller.set_snap_enabled(false);
+    controller.begin_draw_tool(DrawToolKind::HatchPick).unwrap();
+    assert_eq!(
+        controller
+            .session
+            .hatch_pick_options()
+            .expect("a HatchPick capture owns options")
+            .counts(),
+        crate::command_id::hatch::HatchPickOptionCounts::default(),
+        "no option applied: whole-drawing discovery, nothing removed or added"
+    );
+
+    // Boundary set: the real current selection (lines 1..=4 of the demo room).
+    controller.set_selection(refs(&[1, 2, 3, 4])).unwrap();
+    controller
+        .session
+        .apply_hatch_pick_option(HatchPickOption::BoundarySet)
+        .expect("Boundary Set applies the current selection");
+    // Remove: the real current selection (the inner circle id 5).
+    controller.set_selection(refs(&[5])).unwrap();
+    controller
+        .session
+        .apply_hatch_pick_option(HatchPickOption::RemoveBoundaries)
+        .expect("Remove Boundaries applies the current selection");
+    // Add: the real current selection (one more demo entity).
+    controller.set_selection(refs(&[6])).unwrap();
+    controller
+        .session
+        .apply_hatch_pick_option(HatchPickOption::AddBoundaries)
+        .expect("Add Boundaries applies the current selection");
+    controller
+        .capture_tool_point(p(100.0, 100.0))
+        .expect("one internal point");
+
+    let options = HatchPickOptions {
+        boundary_set: Some(refs(&[1, 2, 3, 4])),
+        excluded: refs(&[5]),
+        additions: refs(&[6]),
+    };
+    let intent = controller
+        .session
+        .draw_intent()
+        .expect("the capture describes its intent");
+    assert_eq!(
+        intent,
+        DrawIntent::HatchPoints {
+            seeds: vec![p(100.0, 100.0)],
+            options: options.clone(),
+        },
+        "the confirmed intent carries the capture's accumulated options"
+    );
+    let command = controller
+        .command_for_draw_intent(intent, &[])
+        .expect("the HatchPoints intent maps");
+    assert_eq!(command.id, CommandId::Hatch, "still the one HATCH command");
+    match command.payload {
+        CommandPayload::HatchPoints {
+            seeds,
+            options: payload,
+        } => {
+            assert_eq!(seeds, vec![p(100.0, 100.0)]);
+            assert_eq!(
+                payload, options,
+                "the payload carries exactly the capture's options (boundary set / Remove / Add)"
+            );
+        }
+        _ => panic!("expected the HatchPoints payload"),
+    }
+}
+
+#[test]
+fn hatchpick_boundary_options_are_refused_by_name_and_cleared_with_the_capture() {
+    let mut controller = HostController::with_demo_document([800.0, 600.0]).unwrap();
+    // No capture: a named refusal, no state change.
+    let error = controller
+        .session
+        .apply_hatch_pick_option(HatchPickOption::BoundarySet)
+        .expect_err("no capture");
+    assert!(
+        format!("{error:?}").contains("hatch.pick_not_active"),
+        "{error:?}"
+    );
+    // Another active tool is refused by the same name.
+    controller.begin_draw_tool(DrawToolKind::Line).unwrap();
+    let error = controller
+        .session
+        .apply_hatch_pick_option(HatchPickOption::RemoveBoundaries)
+        .expect_err("LINE is not HatchPick");
+    assert!(
+        format!("{error:?}").contains("hatch.pick_not_active"),
+        "{error:?}"
+    );
+
+    // A HatchPick with an empty selection refuses each option by its own name.
+    controller.begin_draw_tool(DrawToolKind::HatchPick).unwrap();
+    controller.set_selection(Vec::new()).unwrap();
+    for (option, code) in [
+        (HatchPickOption::BoundarySet, "hatch.set_empty"),
+        (HatchPickOption::RemoveBoundaries, "hatch.remove_empty"),
+        (HatchPickOption::AddBoundaries, "hatch.add_empty"),
+    ] {
+        let error = controller
+            .session
+            .apply_hatch_pick_option(option)
+            .expect_err("empty selection refuses");
+        assert!(format!("{error:?}").contains(code), "{error:?}");
+        assert_eq!(
+            controller.session.hatch_pick_options().unwrap().counts(),
+            crate::command_id::hatch::HatchPickOptionCounts::default(),
+            "a refusal leaves the capture options untouched"
+        );
+    }
+
+    // Apply one option, then cancel: the options die with the capture.
+    controller.set_selection(refs(&[1, 2])).unwrap();
+    controller
+        .session
+        .apply_hatch_pick_option(HatchPickOption::BoundarySet)
+        .unwrap();
+    controller.cancel_tool().unwrap();
+    assert_eq!(controller.session.draw_kind(), None);
+    assert!(controller.session.hatch_pick_options().is_none());
+    controller.begin_draw_tool(DrawToolKind::HatchPick).unwrap();
+    assert_eq!(
+        controller.session.hatch_pick_options().unwrap().counts(),
+        crate::command_id::hatch::HatchPickOptionCounts::default(),
+        "a fresh capture never inherits the cancelled capture's options"
+    );
 }

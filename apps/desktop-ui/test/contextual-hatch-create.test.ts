@@ -22,6 +22,7 @@ import {
 } from '../src/ribbon/contextual-hatch-create.ts';
 import { RIBBON_TABS } from '../src/ribbon/tabs.ts';
 import { COMMAND_CATALOG } from '../src/commands/catalog.ts';
+import { admitCommandText, setCommandCatalog } from '../src/commands/commands.ts';
 import { ARGUMENT_COMMANDS, DOCUMENT_SCOPED_COMMANDS, SELECTION_REQUIREMENTS } from '../src/commands/gating.ts';
 import { TOOL_PARAMETERS } from '../src/tools/tool-parameter-owners.ts';
 import { TOOL_PARAMETER_SPECS } from '../src/tools/tool-parameter-specs.ts';
@@ -33,6 +34,16 @@ import {
   hatchPickCapturedPoints,
   toolStepPromptKey,
 } from '../src/cad/cad.ts';
+import { formatMessage } from '../src/i18n.ts';
+import {
+  HATCH_PICK_OPTION_COMMANDS,
+  HATCH_PICK_OPTION_SELECTORS,
+  HATCH_PICK_OPTION_SUMMARY_KEY,
+  HATCH_PICK_OPTION_WHOLE_DRAWING_KEY,
+  hatchPickOptionCommand,
+  hatchPickOptionSummary,
+  hatchPickOptionSummaryText,
+} from '../src/tools/hatch-pick-options.ts';
 
 const zh = await readCatalog('zh-CN');
 const en = await readCatalog('en');
@@ -89,16 +100,19 @@ test('every creation row is either live with one token or a labelled pending row
       assert.equal(tokens.length, 0, `${item.id} is pending and must carry no token`);
     }
   }
-  // The four live rows of this build's creation tab.
+  // The live command rows of this build's creation tab.
   assert.deepEqual(
     items.filter(item => item.command !== undefined).map(item => item.command).sort(),
-    ['CANCEL', 'HATCHGENERATEBOUNDARY', 'HATCHPOINT', 'HATCHTOBACK'],
+    [
+      'CANCEL', 'HATCHADDBOUNDARIES', 'HATCHBOUNDARYSET', 'HATCHGENERATEBOUNDARY',
+      'HATCHPOINT', 'HATCHREMOVEBOUNDARIES', 'HATCHTOBACK',
+    ],
   );
   // Every unmodelled reference row is present, disabled and explained.
   const pending = new Set(items.filter(item => item.pendingKey !== undefined).map(item => item.id));
   for (const id of [
-    'HATCHSELECTOBJECTS', 'HATCHREMOVEBOUNDARIES', 'HATCHDISPLAYBOUNDARY', 'HATCHRETAINBOUNDARIES',
-    'HATCHBOUNDARYSETVIEWPORT', 'HATCHBOUNDARYSETNEW', 'HATCHCUSTOMPATTERN',
+    'HATCHSELECTOBJECTS', 'HATCHDISPLAYBOUNDARY', 'HATCHRETAINBOUNDARIES',
+    'HATCHBOUNDARYSETVIEWPORT', 'HATCHCUSTOMPATTERN',
     'HATCHCREATIONHATCHCOLOR', 'HATCHCREATIONBACKGROUND', 'HATCHCREATIONTRANSPARENCY',
     'HATCHCREATIONLAYER', 'HATCHCREATIONPAPERSPACE', 'HATCHCREATIONISOPENWIDTH',
     'HATCHCREATIONSETORIGIN', 'HATCHCREATIONORIGINCORNER', 'HATCHCREATIONUSECURRENTORIGIN',
@@ -118,12 +132,21 @@ test('every creation row is either live with one token or a labelled pending row
 });
 
 test('every live creation command is a name the router advertises', () => {
-  const hostNames = new Set(HOST_NAMES);
-  const catalog = new Set(COMMAND_CATALOG.map(command => command.id));
-  for (const item of allItems()) {
-    if (typeof item.command !== 'string') continue;
-    assert.ok(hostNames.has(item.command), `${item.command} must be in the host vocabulary`);
-    if (item.command === 'CANCEL') {
+    const hostNames = new Set(HOST_NAMES);
+    const catalog = new Set(COMMAND_CATALOG.map(command => command.id));
+    const sessionOptions = new Set(HATCH_PICK_OPTION_SELECTORS);
+    for (const item of allItems()) {
+      if (typeof item.command !== 'string') continue;
+      assert.ok(hostNames.has(item.command), `${item.command} must be in the host vocabulary`);
+      if (sessionOptions.has(item.command)) {
+        // Session-only option selectors: advertised by the host vocabulary,
+        // deliberately absent from the display catalogue (like CANCEL), and
+        // carried whole on `cad_command` (no typed argument grammar).
+        assert.equal(catalog.has(item.command), false, `${item.command} is not a catalog command`);
+        assert.equal(ARGUMENT_COMMANDS[item.command], undefined);
+        continue;
+      }
+      if (item.command === 'CANCEL') {
       // CANCEL is the router's "cancel the started tool" selector: it is in the
       // vocabulary but deliberately absent from the display catalog, so it is
       // asserted against the vocabulary only.
@@ -240,6 +263,123 @@ test('the property rows name real hatch tool parameters, never invented ones', (
     // A property row is not a command: it carries no dispatch token of its own.
     assert.equal(Object.keys(entry).includes('command'), false);
   }
+});
+
+test('Boundary Set / Remove / Add are real option selectors consuming the current selection', () => {
+  assert.deepEqual(
+    [...HATCH_PICK_OPTION_SELECTORS].sort(),
+    ['HATCHADDBOUNDARIES', 'HATCHBOUNDARYSET', 'HATCHREMOVEBOUNDARIES'],
+  );
+  assert.deepEqual(
+    Object.keys(HATCH_PICK_OPTION_COMMANDS).sort(),
+    ['addBoundaries', 'boundarySet', 'removeBoundaries'],
+  );
+  assert.equal(hatchPickOptionCommand('boundarySet'), 'HATCHBOUNDARYSET');
+  assert.equal(hatchPickOptionCommand('removeBoundaries'), 'HATCHREMOVEBOUNDARIES');
+  assert.equal(hatchPickOptionCommand('addBoundaries'), 'HATCHADDBOUNDARIES');
+  const live = new Map(
+    allItems().filter(item => item.pendingKey === undefined).map(item => [item.id, item]),
+  );
+  assert.equal(live.get('HATCHBOUNDARYSETNEW')?.command, hatchPickOptionCommand('boundarySet'));
+  assert.equal(live.get('HATCHREMOVEBOUNDARIES')?.command, hatchPickOptionCommand('removeBoundaries'));
+  assert.equal(live.get('HATCHADDBOUNDARIES')?.command, hatchPickOptionCommand('addBoundaries'));
+  for (const id of ['HATCHBOUNDARYSETNEW', 'HATCHREMOVEBOUNDARIES', 'HATCHADDBOUNDARIES']) {
+    const item = live.get(id);
+    assert.equal(item?.labelKey?.startsWith('ribbon.hatch.create.'), true, `${id} label key`);
+    assert.equal(typeof item?.hintKey, 'string', `${id} has a hint`);
+    assert.equal(item?.pendingKey, undefined, `${id} is live`);
+  }
+  const hostNames = new Set(HOST_NAMES);
+  for (const selector of HATCH_PICK_OPTION_SELECTORS) {
+    assert.ok(hostNames.has(selector), `${selector} is advertised by the host`);
+  }
+  // Each selector is admitted as one whole command line on the shared funnel
+  // (the same `cad_command` path the ribbon row uses).
+  setCommandCatalog(HOST_NAMES);
+  for (const selector of HATCH_PICK_OPTION_SELECTORS) {
+    const admission = admitCommandText(selector, {
+      status: { documentLabel: 'demo', loading: false },
+      pending: false,
+      domain: 'cad2d',
+    });
+    assert.equal(admission.kind, 'admitted', `${selector}: ${admission.reasonKey}`);
+    assert.equal(admission.command, selector);
+  }
+  // The pending boundary stays honest: Select Objects is unchanged and the
+  // current-viewport default boundary set is not modelled.
+  const pending = new Map(
+    allItems().filter(item => item.pendingKey !== undefined).map(item => [item.id, item]),
+  );
+  for (const id of [
+    'HATCHSELECTOBJECTS', 'HATCHBOUNDARYSETVIEWPORT', 'HATCHCREATIONGAP',
+    'HATCHCREATIONASSOCIATIVE', 'HATCHCREATIONSEPARATE', 'HATCHDISPLAYBOUNDARY',
+    'HATCHRETAINBOUNDARIES',
+  ]) {
+    assert.ok(pending.has(id), `${id} stays pending`);
+    assert.equal(pending.get(id)?.command, undefined, `${id} carries no command`);
+  }
+});
+
+test('the creation prompt summary reads the real host hatchPick projection and is bilingual', async () => {
+  const tZh = (key, params) => formatMessage(zh[key] ?? key, params);
+  const tEn = (key, params) => formatMessage(en[key] ?? key, params);
+  const tool = {
+    key: 'draw.hatchpick',
+    points: 1,
+    ready: true,
+    hatchPick: { boundarySet: 4, removed: 1, added: 2 },
+  };
+  assert.deepEqual(hatchPickOptionSummary(tool), { boundarySet: 4, removed: 1, added: 2 });
+  assert.deepEqual(
+    hatchPickOptionSummary({
+      key: 'draw.hatchpick',
+      points: 0,
+      ready: false,
+      hatchPick: { boundarySet: null, removed: 0, added: 0 },
+    }),
+    { boundarySet: null, removed: 0, added: 0 },
+  );
+  // No fabricated summary: other tools, an older host without the block and a
+  // malformed block all yield null (the prompt simply appends nothing).
+  assert.equal(hatchPickOptionSummary({ key: 'draw.line', hatchPick: { boundarySet: 1, removed: 0, added: 0 } }), null);
+  assert.equal(hatchPickOptionSummary({ key: 'draw.hatchpick', points: 1, ready: false }), null);
+  assert.equal(hatchPickOptionSummary({ key: 'draw.hatchpick', hatchPick: { boundarySet: -1, removed: 0, added: 0 } }), null);
+  assert.equal(hatchPickOptionSummary({ key: 'draw.hatchpick', hatchPick: { boundarySet: null, removed: 0.5, added: 0 } }), null);
+  assert.equal(hatchPickOptionSummary(null), null);
+  const zhText = hatchPickOptionSummaryText(tool, tZh);
+  const enText = hatchPickOptionSummaryText(tool, tEn);
+  assert.match(zhText, /边界集：4/);
+  assert.match(zhText, /已移除：1/);
+  assert.match(zhText, /已添加：2/);
+  assert.match(enText, /Boundary set: 4/);
+  assert.match(enText, /removed: 1/);
+  assert.match(enText, /added: 2/);
+  const wholeZh = hatchPickOptionSummaryText(
+    { key: 'draw.hatchpick', points: 0, ready: false, hatchPick: { boundarySet: null, removed: 0, added: 0 } },
+    tZh,
+  );
+  const wholeEn = hatchPickOptionSummaryText(
+    { key: 'draw.hatchpick', points: 0, ready: false, hatchPick: { boundarySet: null, removed: 0, added: 0 } },
+    tEn,
+  );
+  assert.match(wholeZh, /边界集：全图/);
+  assert.match(wholeEn, /Boundary set: whole drawing/);
+  for (const key of [
+    HATCH_PICK_OPTION_SUMMARY_KEY,
+    HATCH_PICK_OPTION_WHOLE_DRAWING_KEY,
+    'ribbon.hatch.create.add_boundaries',
+    'ribbon.hatch.create.remove_boundaries.hint',
+    'ribbon.hatch.create.add_boundaries.hint',
+    'ribbon.hatch.create.boundary_set_new.hint',
+    'ribbon.hatch.pending.boundary_set',
+  ]) {
+    assert.equal(typeof zh[key], 'string', `zh-CN ${key}`);
+    assert.equal(typeof en[key], 'string', `en ${key}`);
+  }
+  // The prompt row wires this summary helper (and only appends when real).
+  const hookSource = await readModule('commands/use-command-line.ts');
+  assert.ok(hookSource.includes('hatchPickOptionSummaryText(tool, t)'));
+  assert.ok(hookSource.includes('${capturedSuffix}${optionSuffix}'));
 });
 
 test('every creation catalog key exists in both languages and names no reference product', () => {

@@ -194,6 +194,30 @@ impl DrawingDatabase {
                 };
                 (staged_layers, staged_blocks, staged_layouts)
             };
+        // Viewport frame links are validated against the **post-batch** entity
+        // view even when no layout row changes: deleting a linked frame without
+        // also removing (or re-pointing) its viewport row would leave a dangling
+        // link, and adding a frame entity in the same batch as its layout row
+        // must be accepted. The lookup stages inserts and deletes over the
+        // current table without cloning the scene.
+        {
+            let entity_lookup =
+                |id: EntityId| match changes.iter().find(|(changed, _)| *changed == id) {
+                    Some((_, Some(entity))) => {
+                        Some((entity.object.type_key.clone(), entity.space.clone()))
+                    }
+                    Some((_, None)) => None,
+                    None => self
+                        .entities
+                        .get(&id)
+                        .map(|entity| (entity.object.type_key.clone(), entity.space.clone())),
+                };
+            crate::drawing::validate_viewport_frames_after_batch(
+                self,
+                layout_changes,
+                &entity_lookup,
+            )?;
+        }
 
         // Phase 1c: entity rows, with the same batch's block, layer **and
         // layout** ids staged as valid references (`SpaceId::Block(new)`,

@@ -211,7 +211,14 @@ pub const FORMAT_WRITE: u32 = 2;
 /// bundled-resource kind. A pre-62 reader refuses the unknown element class or
 /// resource token instead of dropping the cloud, so any document carrying one is
 /// stamped `62`.
-pub const FORMAT_MINOR: u32 = 62;
+///
+/// `63` adds the objectified layout viewport fields on a `PaperViewport` row:
+/// its `AcDbViewport` frame link, source handle, display-locked flag and
+/// hide-plot flag. The writer omits every field at its legacy default, so old
+/// documents keep their lower tier and byte-identical rows; a pre-63 reader
+/// refuses the unknown viewport field instead of silently dropping the link or
+/// the plot flag.
+pub const FORMAT_MINOR: u32 = 63;
 
 /// Stable failure markers.
 ///

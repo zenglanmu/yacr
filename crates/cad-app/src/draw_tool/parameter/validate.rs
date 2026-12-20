@@ -343,6 +343,15 @@ impl ToolParameter {
             (Self::BreakFirstPoint, ToolValue::Flag(_))
             | (Self::DivideUseBlock, ToolValue::Flag(_))
             | (Self::DivideAlignBlock, ToolValue::Flag(_)) => Ok(()),
+            // Transient dynamic-input lock keys: the per-step range and field
+            // applicability (positive distance, offered field, family conflict)
+            // are validated by the session's `set_dyn_lock`; the channel table
+            // only pins the value kind here.
+            (Self::DynLockX, ToolValue::Number(number))
+            | (Self::DynLockY, ToolValue::Number(number))
+            | (Self::DynLockDistance, ToolValue::Number(number))
+            | (Self::DynLockAngle, ToolValue::Number(number)) => finite(self, number),
+            (Self::DynLockClear, ToolValue::Flag(_)) => Ok(()),
             // Any other pairing is a kind mismatch: a `Flag` for a numeric
             // parameter, or a `Number` for a flag parameter.
             _ => Err(CadError::InvalidInput(format!(

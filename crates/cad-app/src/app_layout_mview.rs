@@ -113,7 +113,8 @@ impl Application {
         };
         let document_id = command.document;
         let drawing = self.drawing(document_id)?.clone();
-        let mut viewports = layout_viewports(&drawing, layout_id)?;
+        let old_viewports = layout_viewports(&drawing, layout_id)?;
+        let mut viewports = old_viewports.clone();
         let paper_center = clip_center(&clip).ok_or_else(|| {
             CadError::InvalidInput(
                 "mview.invalid_rect: the MVIEW boundary has no finite paper extent".into(),
@@ -141,23 +142,26 @@ impl Application {
             model_to_paper: Transform3 { matrix },
             completeness: Completeness::Complete,
             layer_overrides: std::collections::BTreeMap::new(),
+            frame: None,
+            source_handle: None,
+            locked: false,
+            hide_plot: false,
         });
         let index = viewports.len() - 1;
-        let before = layout_row(&drawing, layout_id);
         let transaction = next_transaction_id();
-        let mut candidate = drawing;
-        let change_set =
-            candidate.set_layout_viewports(layout_id, viewports, transaction, "mview")?;
-        let after = layout_row(&candidate, layout_id);
-        self.publish_layout_record(
+        let (change_set, frame_ids) = self.publish_layout_viewports_with_frames(
             document_id,
-            candidate,
+            drawing,
+            layout_id,
+            &old_viewports,
+            viewports,
+            session,
             transaction,
             "mview",
-            vec![layout_patch(layout_id, before, after)],
+            &[index],
         )?;
         Ok(CommandOutcome {
-            objects: Vec::new(),
+            objects: frame_ids.iter().map(|id| ObjectId(id.0)).collect(),
             changes: Some(Arc::new(change_set)),
             diagnostics: vec![
                 Diagnostic {

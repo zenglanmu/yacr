@@ -12,6 +12,8 @@
 
 use cad_domain::{Point3, SelectionRef};
 
+use crate::command_id::hatch::HatchPickOptions;
+
 // The catalog constants named by the doc links below are not used at runtime; the
 // links are kept fully qualified so this module needs no import for them.
 
@@ -519,15 +521,22 @@ pub enum DrawIntent {
     /// retained (no associativity).
     HatchPoint { seed: Point3 },
     /// HATCH **Pick points**: fill the boundaries discovered from the captured
-    /// internal points (`seeds`, in pick order).
+    /// internal points (`seeds`, in pick order) with the capture's
+    /// creation-time boundary `options`.
     ///
-    /// P0 captures exactly one point; the command layer already accepts N and
-    /// merges their loop sets into one hatch. The discovery, the island set, the
+    /// The capture is open-ended with a one-point minimum; the command layer
+    /// accepts N seeds and merges their loop sets into one hatch. The discovery,
+    /// the island set, the
     /// single `+Z` plane rule and every refusal live in the command layer
     /// (`create_hatch_from_points`), and the fill parameters are the same session
     /// typed channel [`DrawIntent::Hatch`] reads. This is the **same**
     /// `CommandId::Hatch` the selection form commits, with a different payload.
-    HatchPoints { seeds: Vec<Point3> },
+    HatchPoints {
+        seeds: Vec<Point3>,
+        /// The boundary-set/Remove/Add options accumulated during the capture
+        /// (default = whole-drawing discovery, nothing removed or added).
+        options: HatchPickOptions,
+    },
     /// BOUNDARY: create one closed polyline per boundary loop discovered from the
     /// internal point `seed`.
     ///

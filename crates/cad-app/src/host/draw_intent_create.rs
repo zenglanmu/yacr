@@ -397,14 +397,14 @@ impl HostController {
             // payload; the command discovers the boundary/island loops with the
             // HATCHPOINT pipeline and reads the same fill parameter channel, so no
             // selection is sent and the command id stays `Hatch`.
-            DrawIntent::HatchPoints { seeds } => (
+            DrawIntent::HatchPoints { seeds, options } => (
                 crate::CommandId::Hatch,
                 crate::CommandPayload::HatchPoints {
                     seeds,
-                    // The interactive capture only collects points in P0: the
-                    // creation-time boundary options stay at their default
-                    // (whole-drawing discovery, no remove/add).
-                    options: crate::command_id::hatch::HatchPickOptions::default(),
+                    // The capture's creation-time boundary options (boundary
+                    // set / Remove / Add) set through the session option
+                    // selectors from the real selection; default when unused.
+                    options,
                 },
             ),
             // BOUNDARY: the one captured internal point travels on the payload;

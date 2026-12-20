@@ -5,6 +5,7 @@
 
 use cad_domain::{CadError, CadResult, Point3};
 
+use crate::command_id::hatch::HatchPickOption;
 use crate::draw_tool::{ToolParameter, ToolValue};
 
 pub use crate::{DrawToolKind, MeasurementToolKind};
@@ -153,6 +154,15 @@ pub enum InteractionRequest {
         parameter: ToolParameter,
         value: ToolValue,
     },
+    /// Apply one creation-time boundary option (Boundary Set / Remove / Add) to
+    /// the active `HatchPick` capture from the session's **current selection**.
+    ///
+    /// The request carries only the option kind; the host resolves the real
+    /// selection itself, so a UI can never inject a fabricated object source.
+    /// The option edits capture state only (no document write, no transaction);
+    /// a named refusal (`hatch.pick_not_active`, `hatch.set_empty`,
+    /// `hatch.remove_empty`, `hatch.add_empty`) leaves the capture untouched.
+    SetHatchPickOption(HatchPickOption),
     /// Submit the **terminal** text of a text tool (ADR 0019 decision A.1).
     ///
     /// This is the only string channel. It is deliberately its own request (a

@@ -20,6 +20,8 @@
 
 use cad_domain::{CadError, CadResult, Point3, SelectionRef};
 
+use crate::command_id::hatch::{HatchPickOption, HatchPickOptions};
+
 mod capture;
 mod intent;
 mod intent_points;
@@ -86,6 +88,12 @@ pub struct DrawTool {
     /// the next-point prompt). Only meaningful for [`DrawToolKind::Line`]; the
     /// commit appends the first point once and creates the closing segment.
     line_closed: bool,
+    /// Creation-time boundary options of a `HatchPick` capture (empty/default
+    /// for every other kind). Filled only by
+    /// [`Self::apply_hatch_pick_option`] from the session's real selection; the
+    /// confirmed [`DrawIntent::HatchPoints`] carries them to the command
+    /// payload. A dropped capture drops them with the tool.
+    hatch_options: HatchPickOptions,
     /// Whether a point-capturing, selection-requiring kind (`MOVE`, `COPY`,
     /// `ROTATE`, `SCALE`, `MIRROR`, `OFFSET`, `ARRAYPOLAR`, `ALIGN`,
     /// `LENGTHEN`, `BLOCK`, `COPYBASE`, `CUTBASE`) is still collecting the
@@ -122,6 +130,7 @@ impl DrawTool {
             window_ring: Vec::new(),
             ring_closed: false,
             line_closed: false,
+            hatch_options: HatchPickOptions::default(),
             selection_phase: false,
         }
     }
@@ -363,6 +372,57 @@ impl DrawTool {
         }
     }
 
+    /// The creation-time boundary options of a live `HatchPick` capture, or
+    /// `None` for every other kind.
+    pub fn hatch_pick_options(&self) -> Option<&HatchPickOptions> {
+        (self.kind == DrawToolKind::HatchPick).then_some(&self.hatch_options)
+    }
+
+    /// Apply one creation-time boundary option from `refs` (the session's
+    /// **current selection**) to this `HatchPick` capture.
+    ///
+    /// Named refusals leave the capture untouched: `hatch.pick_not_active`
+    /// when the active kind is not `HatchPick`, and `hatch.set_empty` /
+    /// `hatch.remove_empty` / `hatch.add_empty` for an empty selection.
+    /// `BoundarySet` replaces the set; Remove/Add append unique refs in
+    /// selection order. Candidate/conflict validation stays in the command
+    /// pipeline, so an invalid ref is judged against the real document and
+    /// the seed's plane when the hatch is confirmed (never guessed here).
+    pub fn apply_hatch_pick_option(
+        &mut self,
+        option: HatchPickOption,
+        refs: Vec<SelectionRef>,
+    ) -> CadResult<()> {
+        if self.kind != DrawToolKind::HatchPick {
+            return Err(CadError::InvalidInput(format!(
+                "hatch.pick_not_active: '{}' is not a HATCH pick-points capture; boundary options apply only while picking internal points",
+                self.kind.key()
+            )));
+        }
+        if refs.is_empty() {
+            let code = match option {
+                HatchPickOption::BoundarySet => "hatch.set_empty",
+                HatchPickOption::RemoveBoundaries => "hatch.remove_empty",
+                HatchPickOption::AddBoundaries => "hatch.add_empty",
+            };
+            return Err(CadError::InvalidInput(format!(
+                "{code}: the current selection is empty; select the boundary objects first and keep the selection while the HATCH capture runs"
+            )));
+        }
+        match option {
+            HatchPickOption::BoundarySet => {
+                self.hatch_options.boundary_set = Some(unique_refs(refs));
+            }
+            HatchPickOption::RemoveBoundaries => {
+                append_unique(&mut self.hatch_options.excluded, refs);
+            }
+            HatchPickOption::AddBoundaries => {
+                append_unique(&mut self.hatch_options.additions, refs);
+            }
+        }
+        Ok(())
+    }
+
     /// Whether this LINE capture is closed (only meaningful for LINE).
     pub fn line_closed(&self) -> bool {
         self.line_closed
@@ -437,6 +497,20 @@ pub const MAX_TOOL_TEXT_CHARS: usize = 1024;
 /// Euclidean distance between two points.
 fn distance(a: Point3, b: Point3) -> f64 {
     (a.x - b.x).hypot(a.y - b.y).hypot(a.z - b.z)
+}
+/// Keep the first occurrence of each reference, preserving selection order.
+fn unique_refs(refs: Vec<SelectionRef>) -> Vec<SelectionRef> {
+    let mut unique = Vec::with_capacity(refs.len());
+    append_unique(&mut unique, refs);
+    unique
+}
+/// Append references not already present, preserving order.
+fn append_unique(target: &mut Vec<SelectionRef>, refs: Vec<SelectionRef>) {
+    for reference in refs {
+        if !target.contains(&reference) {
+            target.push(reference);
+        }
+    }
 }
 mod geometry;
 mod parameter;

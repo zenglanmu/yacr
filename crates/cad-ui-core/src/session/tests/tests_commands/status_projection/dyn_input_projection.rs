@@ -168,3 +168,90 @@ pub(crate) fn the_delta_is_volatile_and_the_fields_and_base_are_not() {
     );
     assert!(!same_status_ignoring_volatile(&moved, &stepped));
 }
+
+#[test]
+pub(crate) fn a_host_lock_projects_additively_and_clears_cleanly() {
+    use crate::session::events::same_status_ignoring_volatile;
+    use cad_app::{ToolParameter, ToolValue};
+
+    let session = fresh_session();
+    line_capture(&session);
+    {
+        let mut controller = session.core.controller.borrow_mut();
+        controller
+            .capture_tool_point(point(2.0, 3.0))
+            .expect("captured");
+        controller
+            .move_tool_cursor(point(5.0, 7.0))
+            .expect("a live cursor");
+    }
+    let unlocked = session.snapshot(None, None, 0);
+    let wire = serde_json::to_value(&unlocked).expect("serializes");
+    assert!(
+        wire["dynamicInput"].get("locked").is_none(),
+        "an unlocked step omits the additive array: {wire}"
+    );
+
+    // A distance lock on the dimensional pair: the host reports the value it
+    // constrains the preview/commit by.
+    session
+        .set_tool_parameter(ToolParameter::DynLockDistance, ToolValue::Number(5.0))
+        .expect("the lock is accepted on the live dimensional step");
+    let locked = session.snapshot(None, None, 0);
+    let block = locked.dynamic_input.as_ref().expect("projected");
+    assert_eq!(block.locked.len(), 1);
+    assert_eq!(block.locked[0].field.key(), "distance");
+    assert_eq!(block.locked[0].value, 5.0);
+    let wire = serde_json::to_value(&locked).expect("serializes");
+    assert_eq!(wire["dynamicInput"]["locked"][0]["field"], "distance");
+    assert_eq!(wire["dynamicInput"]["locked"][0]["value"], 5.0);
+    // A lock is a semantic status change, not a volatile cursor readout.
+    assert!(!same_status_ignoring_volatile(&unlocked, &locked));
+
+    // `dynLockClear` drops it and the wire returns to the unlocked shape.
+    session
+        .set_tool_parameter(ToolParameter::DynLockClear, ToolValue::Flag(true))
+        .expect("clear accepted");
+    let cleared = session.snapshot(None, None, 0);
+    assert!(cleared
+        .dynamic_input
+        .as_ref()
+        .expect("projected")
+        .locked
+        .is_empty());
+    let wire = serde_json::to_value(&cleared).expect("serializes");
+    assert!(wire["dynamicInput"].get("locked").is_none());
+}
+
+#[test]
+pub(crate) fn a_capture_step_clears_the_projected_lock() {
+    use cad_app::{ToolParameter, ToolValue};
+
+    let session = fresh_session();
+    line_capture(&session);
+    // First point: pointer pair `[x, y]`, no base. Lock X to its absolute value.
+    session
+        .set_tool_parameter(ToolParameter::DynLockX, ToolValue::Number(5.0))
+        .expect("the first-point X lock is accepted");
+    let locked = session.snapshot(None, None, 0);
+    {
+        let block = locked.dynamic_input.as_ref().expect("projected");
+        assert_eq!(block.locked.len(), 1);
+        assert_eq!(block.locked[0].field.key(), "x");
+        assert_eq!(block.locked[0].value, 5.0);
+    }
+    // Capturing a point advances the step, so the previous step's lock is gone
+    // and the new `[distance, angle]` step starts unlocked.
+    {
+        let mut controller = session.core.controller.borrow_mut();
+        controller
+            .capture_tool_point(point(5.0, 7.0))
+            .expect("captured");
+    }
+    let next = session.snapshot(None, None, 0);
+    let block = next.dynamic_input.as_ref().expect("projected");
+    assert_eq!(keys(block), vec!["distance", "angle"]);
+    assert!(block.locked.is_empty());
+    let wire = serde_json::to_value(&next).expect("serializes");
+    assert!(wire["dynamicInput"].get("locked").is_none());
+}

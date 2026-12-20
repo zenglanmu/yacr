@@ -4908,3 +4908,72 @@ NOT VERIFIED；逐像素 baseline NOT RUN。按要求本轮结束后暂停。
 
 边界：见各 lane 报告；PSETUPIN 仅 `.ymodel` 路径输入、无原生文件选择器/进度分包；MTEXT 写回未接 UI；选择循环无值2对话框；
 HATCH 无前端/关联性；Table 无 per-table direction 与 format 写回；本轮无新截图。
+
+### 第九十三轮文档收口补记（2026-12-20，docs-only）
+
+本节只记录文档同步与门禁；不新增运行/像素/真机证据。同步范围以 HEAD `2f5ce5ea` 的已提交实现为准：
+
+- `docs/compatibility.md`、`docs/autocad-2026-command-coverage.md`：同步 HATCH 创建期
+  `HatchPickOptions { boundary_set, excluded, additions }`（Rust 管线真实；前端捕获仍发送默认空选项，
+  Ribbon 创建面板的 Remove boundaries/边界集仍 pending；`HATCHEDIT ADDBOUNDARIES`/`REMOVEBOUNDARIES`
+  命令级真实、Hatch Edit 对话框内边界增删仍 pending；关联性仍仅调研）；ATTDEF/BATTMAN（ATTDEF 对话框
+  Lock/Annotative/Width/Oblique/Boundary width 真实；BATTMAN Move Up/Down 走真实 `BATTORDER`，
+  constant 拒绝 `attribute.constant_order`；connector 分开读写 DXF group 70/280 锁位并合并到域
+  `locked_position`）；PSETUPIN（`LIST <path>` / `FROM <path> <name>... [REDEFINE]` 跨源 `.ymodel`
+  导入 + Page Setup Manager `Import...`；保留旧同图纸复制；仅 `.ymodel`、无原生文件选择器、无进度分包）；
+  Table 行列命令（`TABLEDIT INSERTROW ABOVE|BELOW`/`DELETEROW`/`INSERTCOL LEFT|RIGHT`/`DELETECOL` 真实，
+  contextual-table 6 项在有 cell 时真实、无 cell 仍 pending）；选择循环 `candidateRows` +
+  `SelectionCycleList` + 徽标按钮/无通道只读（值 2 选择对话框仍 pending）；MTEXT 格式写回纯模型
+  `text-format-edit.ts`（未接 UI）。同时修正 BLOCK/TORIENT/TCASE/EXPLODE、ATTEXT/EATTEXT/ATTIN/ATTOUT
+  的「无属性模型」等 stale 表述；历史轮次小节保留原文并注明以当前行/第九十三轮小节为准。
+- `docs/shortcuts.md`：固定键位表补 `Shift+Space` 选择循环行（与 `SC` 徽标/候选列表点击共用同一
+  `cycle_selection` 输入；文本/工具/夹点期间不接管）。
+- 仍 pending：HATCH 前端交互 Remove/Add 与当前视口默认边界集、关联性；ATTDEF Multiple lines/Justification/
+  Text style/Pick point/Help 与 BATTMAN Select block/Edit/Remove/Apply/Settings/Help；PSETUPIN 源仅
+  `.ymodel`/无原生文件选择器/无进度分包；Table 数据格式/样式对话框、逐行边距、per-table direction/format
+  写回；选择循环值 2 对话框与像素呈现；MTEXT 格式写回 UI 接线。
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `python3 scripts/check-command-docs.py` | **EXIT 0**：`OK: 0 mismatches` |
+| `python3 scripts/check-file-size.py` | **EXIT 0**：`file-size OK: 5979 code file(s), limit 1000 lines` |
+| `python3 scripts/check-file-naming.py` | **EXIT 0**：`file-naming OK` |
+| `git diff --check` | **EXIT 0** |
+
+边界：文档收口只核对 HEAD `2f5ce5ea` 的已提交契约与前端接线；未运行 `cargo test`/`npm test`（NOT RUN，本轮未改代码/测试/UI/i18n）；
+无真机/GPU/像素/性能结论；Windows/macOS/Android/Web 运行时 NOT VERIFIED。
+
+## 97. 第九十四轮（2026-12-20）：Grips R/S/M、布局视口对象化 P0（minor 63）、HATCH 边界集前端、DynLock、选择循环值2、MTEXT 调研、文档
+
+- **Grips Rotate/Scale/Mirror P0（Rust+TS）**：`GRIP_MODE_WIRED` 五模式；Rotate angle=atan2(target-base)-atan2(from-base)（wrap）、Scale factor=|target-base|（单位长度，参考 1）、Mirror base→target 轴线；
+  Mirror 默认替换源（`erase_source=!copy`）、Copy 保留源、selection 回写新 id、不可镜像实体提交前具名拒绝；Rotate/Scale Copy 与 Stretch Copy 具名
+  `grip.copy_pending`；零值 no-op；marker 仅 Stretch/Move 移动；无 ghost；菜单/状态/i18n 五模式真实。
+- **布局视口对象化 P0（Rust+TS，minor 63）**：`PaperViewport` 增 `frame/source_handle/locked/hide_plot`（仅非默认写）；1:1 帧链接校验
+  （`viewport.frame_missing/wrong_type/wrong_space/duplicate`）；`FORMAT_MINOR=63` + `has_viewport_frames`/`FORMAT_MINOR_LAYOUT_VIEWPORT_FRAMES`，
+  旧档 `frame=None` 字节不变；导入 `link_layout_viewport_frames` 回填；MVIEW/VPORTS 一次 combined write 建帧、LAYOUT COPY 克隆、ERASE/LAYOUT DELETE
+  级联；帧选择编辑命令拒绝 `viewport.not_a_polyline`、属性只读 4 行；打印窄规则（hide_plot/Plot 列，headless SVG 断言）；
+  DXF/DWG 导出帧链接/夹点/MVIEW 选项/剪裁/着色/MAXACTVP 留后。
+- **HATCH 边界集前端 P1（Rust+TS）**：DrawTool `apply_hatch_pick_option`（BoundarySet/Remove/Add 去重、具名拒绝）；`DrawIntent::HatchPoints`
+  携带选项；session selectors `HATCHBOUNDARYSET/HATCHREMOVEBOUNDARIES/HATCHADDBOUNDARIES`；`cad_status.tool.hatchPick` 摘要；
+  Ribbon 三行真实、提示行摘要；Select Objects/视口默认边界集/关联性/Gap/live preview 仍 pending。
+- **DynLock P1（Rust+TS）**：`DynInputHint.locked`（x/y/distance/angle）；锁经 `ToolParameter` 瞬态 `dynLock*` 通道；`constrained_point` 统一
+  cursor→grid→polar/ORTHO→锁，preview/提交/dyn_distance 同源；锁在步进/undo/cancel/complete/切模式清除；`dynField`/`DynamicInput` 挂锁
+  只信宿主回传；未做 7 键/持久化/其它 DYNMODE。
+- **选择循环值 2（TS）**：`selectionCyclingModal` 仅 value=2+enabled+candidates≥2+真实 rows 显示浮动对话框；真实标签/高亮/点击按宿主
+  step 语义逐步 `cycle_selection`；Enter 前进一步、Esc/关闭只本地关闭；无 rows 回退不显示；值 0/1 保持原列表盒。
+- **调研 31/32**：BATTMAN Edit/Remove、EATTEDIT Text Options/Properties、ATTDEF 完整字段 P1 清单（tag 改名迁移、payload/状态/UI 缺口）；
+  MTEXT 写回 UI 解码选区映射（raw 映射/Plain 只读 textarea、无选区 typing-state、Clear 三分语义、报告/风险）。
+- **文档收口 3**：docs 同步 round 27 的 HATCH 边界集/ATTDEF/BATTMAN/PSETUPIN/Table 行列/选择候选/MTEXT 写回；修复 TABLE 行表格结构等。
+
+### 第九十四轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `cargo test --workspace --locked --no-fail-fast -- --test-threads=1` | **EXIT 0**（修复 archive FORMAT_MINOR pin 62→63 后重跑） |
+| `(cd apps/desktop-ui && npm test)` | **3355 passed / 0 failed**（移除 tool-prompt-shape 叶子 re-export，改由 use-command-line 直接导入） |
+| `cargo fmt --all -- --check` | 通过 |
+| 静态门禁：i18n **8269** / file-size **5979** / naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / baseline / diff --check | 全部通过；i18n `AutoCAD`/`2024` 命中 0 |
+
+边界：见各 lane 报告；本轮无新截图；viewport DXF/DWG 导出帧链接、MVIEW 选项、夹点/剪裁/着色 pending；Grips R/S Copy、ghost、多夹点 pending；
+HATCH 前端 Select Objects/视口默认边界集/关联性 pending；DynLock 浮层 x/y 步骤 `<` 极坐标无距离/角度行可挂锁；选择值2 为浮动列表非 Windows
+模态；MTEXT 调研未改仓库。清理 target 后重建，`/home` 42G 可用。

@@ -206,10 +206,13 @@ impl HostCore {
             &record,
             cad_representation::PlotTarget::Dpi(96.0),
         )?;
-        let representation =
-            cad_representation::build_paper_space(&registry, &database, layout, &context, &|_| {
-                true
-            })?;
+        let representation = cad_representation::build_paper_space_plot(
+            &registry,
+            &database,
+            layout,
+            &context,
+            &|_| true,
+        )?;
         let document = cad_representation::build_vector_document(&representation, &page)?;
         let dropped = document.diagnostics.len();
         let bytes = if extension == "svg" {

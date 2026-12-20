@@ -43,11 +43,13 @@ import {
   dynFieldDraft,
   dynFieldEmpty,
   dynFieldKeyDown,
+  dynFieldLockOps,
   dynFieldOwnsKey,
   dynFieldState,
   dynFieldSubmitText,
 } from '../cad/dyn-field.ts';
-import type { DynFieldState } from '../cad/dyn-field.ts';
+import type { DynFieldState, DynLockHostOp } from '../cad/dyn-field.ts';
+import { invoke } from '../host/invoke.ts';
 import {
   dynFieldProjection,
   dynFieldSignature,
@@ -76,6 +78,7 @@ import {
   hatchPickCapturedPoints,
   toolStepPromptKey,
 } from '../cad/cad.ts';
+import { hatchPickOptionSummaryText } from '../tools/hatch-pick-options.ts';
 import {
   commandLineCanSubmit,
   commandLineDisabled,
@@ -89,6 +92,25 @@ import {
   commandLineTypeAhead,
   commandLineValue,
 } from './command-line-model.ts';
+
+/**
+ * Send one machine lock transition to the host over the one typed
+ * tool-parameter channel.
+ *
+ * The host is the authority for the pointer constraint, so the lock is not
+ * mirrored in chrome state: the overlay only paints a padlock from the host's
+ * `cad_status.dynamicInput.locked` reply. A refused request (a stale step, an
+ * older host without the keys) is therefore swallowed here and simply never
+ * shows as locked — never a fabricated success.
+ */
+function sendDynLockOps(ops: readonly DynLockHostOp[]): void {
+  for (const op of ops) {
+    const args = op.kind === 'lock'
+      ? { parameter: op.parameter, number: op.value }
+      : { parameter: op.parameter, flag: true };
+    void invoke('cad_set_tool_parameter', args).catch(() => undefined);
+  }
+}
 
 /** Everything a command-line presentation renders from. */
 export interface CommandLineController {
@@ -210,12 +232,17 @@ export function useCommandLine(): CommandLineController {
   const capturedSuffix = capturedPoints !== null && capturedPoints > 0
     ? ` \u00b7 ${t(HATCHPICK_CAPTURED_POINTS_KEY, { count: capturedPoints })}`
     : '';
+  // The creation-time boundary-option summary (Boundary Set / Remove / Add
+  // counts from the host's own `tool.hatchPick`). Omitted outside a HatchPick
+  // capture or when the host reports no summary; never invented.
+  const optionSummary = hatchPickOptionSummaryText(tool, t);
+  const optionSuffix = optionSummary === null ? '' : ` \u00b7 ${optionSummary}`;
   const promptLine = promptMode
     ? (prompt?.message || null)
     : textMode
       ? t(TEXT_STEP_PROMPT_KEY)
       : toolStepKey !== null
-        ? `${t(toolStepKey)}${capturedSuffix}`
+        ? `${t(toolStepKey)}${capturedSuffix}${optionSuffix}`
         : null;
   // The host's prefill for this text step: `TEXTEDIT` sends the selected text so
   // the user edits it instead of retyping; a fresh `TEXT` sends nothing.
@@ -417,11 +444,16 @@ export function useCommandLine(): CommandLineController {
       // `distance<angle`, never as the Cartesian-looking `5,45`.
       const submitText = dynFieldSubmitText(entry);
       const step = dynFieldKeyDown(entry, event.key);
+      const nextState = step.effect === 'submit'
+        ? dynFieldState(dynFieldProjection(status)?.fields ?? [])
+        : step.state;
+      // Tab locks the focused value (and Escape/`<`/Enter clear the locks): the
+      // diff is sent to the host so its preview/commit constraint follows the
+      // machine, and ordinary typing sends nothing.
+      sendDynLockOps(dynFieldLockOps(entry, nextState));
       dynRef.current = {
         signature: dynRef.current.signature,
-        state: step.effect === 'submit'
-          ? dynFieldState(dynFieldProjection(status)?.fields ?? [])
-          : step.state,
+        state: nextState,
       };
       if (step.effect === 'submit') {
         // The host is the only judge: a refusal surfaces through the funnel's

@@ -68,6 +68,17 @@ impl Application {
             record
         });
         let mut candidate = drawing;
+        let mut viewports = source_layout.viewports;
+        // Frame links are cloned 1:1: every source viewport that names a frame
+        // entity gets a fresh `AcDbViewport` entity in the new layout and its
+        // `frame` is re-pointed at that new id, so the copy never aliases the
+        // source layout's frame (or leaves a frame in the source space).
+        let linked_frames: std::collections::BTreeSet<EntityId> = viewports
+            .iter()
+            .filter_map(|viewport| viewport.frame)
+            .collect();
+        let mut cloned_frames: std::collections::BTreeMap<EntityId, EntityId> =
+            std::collections::BTreeMap::new();
         let sources: Vec<cad_db::DbEntity> = candidate
             .entities()
             .filter(|entity| entity.space == SpaceId::Paper(source_id))
@@ -79,25 +90,42 @@ impl Application {
         let mut skipped_viewport_frames = 0usize;
         for before in sources {
             if before.object.type_key == "AcDbViewport" {
-                skipped_viewport_frames += 1;
-                continue;
+                if !linked_frames.contains(&before.id) {
+                    skipped_viewport_frames += 1;
+                    continue;
+                }
             }
             let new_id = candidate.allocate_entity_id();
+            let source_entity_id = before.id;
             let mut after = before;
             after.id = new_id;
             after.object.id = ObjectId(new_id.0);
             after.object.revision = Revision(0);
             after.object.source_handle = None;
             after.space = SpaceId::Paper(id);
+            if after.object.type_key == "AcDbViewport" {
+                cloned_frames.insert(source_entity_id, new_id);
+            }
             inserted.push(after.clone());
             entity_changes.push((new_id, Some(after)));
         }
-        let viewport_count = source_layout.viewports.len();
+        for viewport in &mut viewports {
+            if let Some(frame) = viewport.frame {
+                viewport.frame = Some(*cloned_frames.get(&frame).ok_or_else(|| {
+                    CadError::Invariant(format!(
+                        "LAYOUT COPY: viewport frame entity {} of layout {} has no source row \
+                         to clone",
+                        frame.0, source_id.0
+                    ))
+                })?);
+            }
+        }
+        let viewport_count = viewports.len();
         let row = cad_db::LayoutRow {
             layout: cad_db::Layout {
                 id,
                 name: name.clone(),
-                viewports: source_layout.viewports,
+                viewports,
             },
             plot,
         };
@@ -159,6 +187,18 @@ impl Application {
                      entity/entities of layout {} — the viewport definitions themselves were \
                      copied as layout viewports, so a duplicated frame would be a boundary \
                      without a stored viewport",
+                    source_id.0
+                ),
+            });
+        }
+        if !cloned_frames.is_empty() {
+            diagnostics.push(Diagnostic {
+                object: None,
+                code: "layout.copy.viewport_frames".into(),
+                message: format!(
+                    "LAYOUT COPY: cloned {} AcDbViewport frame entity/entities with fresh ids \
+                     and re-pointed the copied viewport rows at them — no frame aliases layout {}",
+                    cloned_frames.len(),
                     source_id.0
                 ),
             });

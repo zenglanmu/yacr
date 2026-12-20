@@ -66,6 +66,22 @@ pub struct CadDynDelta {
     pub angle_degrees: f64,
 }
 
+/// One field value locked by `Tab` for the pending step
+/// (`cad_status.dynamicInput.locked[]`).
+///
+/// Additive: an unlocked step omits the whole `locked` array (an older host
+/// simply reports no lock), and the chrome shows a padlock only for an entry
+/// the host really returned. `field` is the same stable key `fields[]` uses;
+/// the value is the host-side constraint the preview and commit obey.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CadDynLock {
+    /// The locked field (`x`/`y`/`distance`/`angle`).
+    pub field: CadDynFieldKind,
+    /// The locked value (finite; strictly positive for `distance`).
+    pub value: f64,
+}
+
 /// The dynamic-input fields, base point and live delta (`cad_status.dynamicInput`).
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -78,6 +94,11 @@ pub struct CadDynamicInput {
     pub delta: Option<CadDynDelta>,
     /// Whether the pending step takes an entity pick only (no value field).
     pub pick_only: bool,
+    /// The locked field values the host constrains the pointer by, in a fixed
+    /// canonical order. Omitted when nothing is locked, so the unlocked wire
+    /// shape is unchanged.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub locked: Vec<CadDynLock>,
 }
 
 impl CadDynamicInput {
@@ -100,6 +121,19 @@ impl CadDynamicInput {
                 angle_degrees: delta.angle_degrees,
             }),
             pick_only: hint.pick_only,
+            locked: hint
+                .locked
+                .iter()
+                .map(|entry| CadDynLock {
+                    field: match entry.field {
+                        cad_app::dyn_input::DynFieldKind::X => CadDynFieldKind::X,
+                        cad_app::dyn_input::DynFieldKind::Y => CadDynFieldKind::Y,
+                        cad_app::dyn_input::DynFieldKind::Distance => CadDynFieldKind::Distance,
+                        cad_app::dyn_input::DynFieldKind::Angle => CadDynFieldKind::Angle,
+                    },
+                    value: entry.value,
+                })
+                .collect(),
         }
     }
 }

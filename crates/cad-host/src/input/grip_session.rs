@@ -1,6 +1,7 @@
 //! Host-side **grip session**: the click that makes a handle hot, the
 //! `Space`/`Enter` mode cycle, the `Copy`/`Base point` options, the two-level
-//! `Esc`, and the `Move`/`Copy` commit.
+//! `Esc`, and the five-mode commit (`Stretch`, `Move`, `Rotate`, `Scale`,
+//! `Mirror`; Copy on `Move`/`Mirror`).
 //!
 //! This is the host half of `cad_app::grips::session`. The model owns what a
 //! session *is* ([`GripSession`], the hot set, the mode state, which modes are
@@ -47,9 +48,11 @@
 //! nothing. On a `Move` commit it switches the one command: `CopyEntities` with
 //! the same `Copy { refs, delta }` payload the `COPY` command already uses, so
 //! the source selection stays, one translated copy is inserted, and the edit is
-//! still one transaction / one undo step. `Copy` is wired only for `Move` in this
-//! build; a `Stretch` commit with Copy on refuses by name
-//! (`grip.copy_pending`) instead of silently editing the source.
+//! still one transaction / one undo step. On a `Mirror` commit it chooses the
+//! source policy: `Copy` off **replaces** the source (`erase_source = true`),
+//! `Copy` on keeps it (`erase_source = false`). `Copy` is wired for `Move` and
+//! `Mirror`; a `Stretch`, `Rotate` or `Scale` commit with Copy on refuses by
+//! name (`grip.copy_pending`) instead of silently editing the source.
 //!
 //! [`HostCore::grip_base_point_option`] is the `Base point` option (key `B` /
 //! the shortcut menu's `Base point` row, sent as `GRIPBASE`). With the default
@@ -60,7 +63,7 @@
 //! ignores the base point entirely (it is a per-handle edit), so a picked base
 //! never changes what a stretch drag writes.
 //!
-//! ## Committing: `Stretch` and `Move` are real, the rest refuse by name
+//! ## Committing: all five modes are real; only their Copy forms differ
 //!
 //! * `Stretch` — the existing drag commit (`GripStretch`, one transaction).
 //! * `Move` — [`HostCore::commit_grip_session_move`] translates the **whole
@@ -70,12 +73,27 @@
 //!   transformed exactly. With `Copy` on it sends the same `refs`/`delta` to the
 //!   ordinary `Copy` command instead (one transaction, one undo entry, source
 //!   retained).
-//! * `Rotate`/`Scale`/`Mirror` — `grip_mode_is_wired` is false, so a gesture that
-//!   would commit one is refused by name (`grip.mode_pending`) **before** any
-//!   transaction. Their marker preview would have to show the transformed
-//!   geometry, and this build has no ghost channel yet: a mode that moves the
-//!   handle marker while the drawing stays put would be a lie, so the refusal is
-//!   the honest answer until the preview exists.
+//! * `Rotate` — the whole selection rotates about the session base by the pure
+//!   `grips::transform::rotate_angle(base, from, target)` through `RotateEntities`
+//!   (one transaction / one undo entry, whole-selection preflight). A zero angle
+//!   is a no-op with no transaction; `Copy` is refused by name.
+//! * `Scale` — the whole selection scales about the session base by the pure
+//!   `grips::transform::scale_factor(base, target)` (base→target XY distance in
+//!   drawing units) through `ScaleEntities` (one transaction / one undo entry,
+//!   whole-selection preflight). A zero or identity factor is a no-op with no
+//!   transaction; `Copy` is refused by name.
+//! * `Mirror` — the axis is session base → drag target; `MirrorOptions` carries
+//!   `erase_source = !copy`, `mirrortext` from the session's `MIRRORTEXT`, and
+//!   `MirrorEntities` runs the existing `mirror_geometry_with_options` preflight
+//!   **before** its transaction, so a `Shape`/`Opaque`/`Compound` selection is
+//!   refused by name with nothing written. On success the new entity ids are
+//!   written back into the selection (no dead refs when the source was erased).
+//!   A zero-length axis is a no-op with no transaction.
+//!
+//! All five modes are wired (`GRIP_MODE_WIRED` is all `true`); the pending
+//! refusal (`grip.mode_pending`) remains for a mode a host does not wire. There
+//! is no ghost preview: Rotate/Scale/Mirror commit on release, and their grip
+//! markers do not move while the drag is armed (see `grip_marker_positions`).
 //!
 //! Nothing here re-derives geometry: the mode answer comes from `cad_app`, the
 //! commit goes through the command funnel, and the selection is the session's own.
@@ -83,9 +101,11 @@
 use super::*;
 use crate::core::GripDrag;
 use cad_app::grips::{
-    grip_mode_is_wired, grips_for_entity, Grip, GripSession, REASON_GRIP_COPY_PENDING,
-    REASON_GRIP_MODE_PENDING, REASON_STALE_HANDLE,
+    grip_mode_is_wired, grips_for_entity, mirror_axis_is_degenerate, rotate_angle, rotate_is_noop,
+    scale_factor, scale_is_noop, Grip, GripMode, GripSession, REASON_GRIP_COPY_PENDING,
+    REASON_GRIP_MODE_PENDING, REASON_NON_FINITE_TARGET, REASON_STALE_HANDLE,
 };
+use cad_domain::EntityId;
 
 impl HostCore {
     /// Whether a grip is **hot** right now (a session is open).
@@ -341,12 +361,7 @@ impl HostCore {
         if delta.x == 0.0 && delta.y == 0.0 && delta.z == 0.0 {
             return Ok(());
         }
-        let refs = self.controller.borrow().session.selection.refs().to_vec();
-        if refs.is_empty() {
-            return Err(CadError::InvalidInput(format!(
-                "{REASON_STALE_HANDLE}: the grip session has no selection to move"
-            )));
-        }
+        let refs = self.grip_selection_refs("move")?;
         if copy {
             self.immediate_command(
                 CommandId::CopyEntities,
@@ -360,6 +375,164 @@ impl HostCore {
         }
     }
 
+    /// The current selection refs a non-stretch mode transform applies to, or a
+    /// named refusal when the selection is empty (the session's hot handle
+    /// always belongs to an entity, so an empty selection means it is stale).
+    fn grip_selection_refs(&self, action: &str) -> CadResult<Vec<SelectionRef>> {
+        let refs = self.controller.borrow().session.selection.refs().to_vec();
+        if refs.is_empty() {
+            return Err(CadError::InvalidInput(format!(
+                "{REASON_STALE_HANDLE}: the grip session has no selection to {action}"
+            )));
+        }
+        Ok(refs)
+    }
+
+    /// The named refusal for a `Copy` commit this build cannot perform in one
+    /// transaction. Copy is wired for `Move` and `Mirror` only.
+    fn grip_copy_pending(mode: &str) -> CadError {
+        CadError::Unsupported(format!(
+            "{REASON_GRIP_COPY_PENDING}: Copy is not wired for the {mode} grip mode; \
+             it commits in Move and Mirror"
+        ))
+    }
+
+    /// Commit the hot session's **`Rotate`** mode as one transaction.
+    ///
+    /// The whole selection rotates about the session base by the pure
+    /// [`rotate_angle`] of `base → from` to `base → target` (radians, CCW about
+    /// `+Z`). A zero angle is the documented no-op (no command, no empty
+    /// transaction); the Rotate Copy form is not wired and refuses by name.
+    fn commit_grip_session_rotate(
+        &self,
+        base: Point3,
+        from: Point3,
+        target: Point3,
+        copy: bool,
+    ) -> CadResult<()> {
+        if !is_point_finite(base) || !is_point_finite(from) || !is_point_finite(target) {
+            return Err(CadError::InvalidInput(format!(
+                "{REASON_NON_FINITE_TARGET}: the Rotate grip drag needs a finite base and target"
+            )));
+        }
+        let angle = rotate_angle(base, from, target);
+        if !angle.is_finite() {
+            return Err(CadError::InvalidInput(format!(
+                "{REASON_NON_FINITE_TARGET}: the Rotate grip angle is not finite"
+            )));
+        }
+        if rotate_is_noop(angle) {
+            return Ok(());
+        }
+        if copy {
+            return Err(Self::grip_copy_pending("Rotate"));
+        }
+        let refs = self.grip_selection_refs("rotate")?;
+        self.immediate_command(
+            CommandId::RotateEntities,
+            CommandPayload::Rotate { refs, base, angle },
+        )
+    }
+
+    /// Commit the hot session's **`Scale`** mode as one transaction.
+    ///
+    /// The whole selection scales uniformly about the session base by the pure
+    /// [`scale_factor`]: the base→target XY distance in drawing units (the
+    /// implicit reference length is `1`). A collapsed (zero) or identity (`1`)
+    /// factor is the documented no-op; the Scale Copy form is not wired and
+    /// refuses by name.
+    fn commit_grip_session_scale(&self, base: Point3, target: Point3, copy: bool) -> CadResult<()> {
+        if !is_point_finite(base) || !is_point_finite(target) {
+            return Err(CadError::InvalidInput(format!(
+                "{REASON_NON_FINITE_TARGET}: the Scale grip drag needs a finite base and target"
+            )));
+        }
+        let factor = scale_factor(base, target);
+        if !factor.is_finite() {
+            return Err(CadError::InvalidInput(format!(
+                "{REASON_NON_FINITE_TARGET}: the Scale grip factor is not finite"
+            )));
+        }
+        if scale_is_noop(factor) {
+            return Ok(());
+        }
+        if copy {
+            return Err(Self::grip_copy_pending("Scale"));
+        }
+        let refs = self.grip_selection_refs("scale")?;
+        self.immediate_command(
+            CommandId::ScaleEntities,
+            CommandPayload::Scale { refs, base, factor },
+        )
+    }
+
+    /// Commit the hot session's **`Mirror`** mode as one transaction.
+    ///
+    /// The axis is the session base (first point) → drag target (second point).
+    /// `MirrorOptions` follows the grip contract: with `Copy` off the source is
+    /// **replaced** (`erase_source = true`); with `Copy` on the source is kept
+    /// (`erase_source = false`). `mirrortext` reads the session's stored
+    /// `MIRRTEXT` (the same value the typed `MIRROR TEXT` writes, default `0`).
+    /// `MirrorEntities` runs the existing `mirror_geometry_with_options`
+    /// preflight before its transaction, so an unmirrorable selection is refused
+    /// by name with nothing written. On success the new entity ids are written
+    /// back into the selection, so a replaced source never leaves dead refs.
+    fn commit_grip_session_mirror(
+        &self,
+        base: Point3,
+        target: Point3,
+        copy: bool,
+    ) -> CadResult<()> {
+        if !is_point_finite(base) || !is_point_finite(target) {
+            return Err(CadError::InvalidInput(format!(
+                "{REASON_NON_FINITE_TARGET}: the Mirror grip drag needs a finite axis"
+            )));
+        }
+        if mirror_axis_is_degenerate(base, target) {
+            return Ok(());
+        }
+        let refs = self.grip_selection_refs("mirror")?;
+        let (mirrortext, document, viewport) = {
+            let c = self.controller.borrow();
+            (
+                c.session.modify_options.mirrortext(),
+                c.document_id,
+                c.viewport_id,
+            )
+        };
+        let options = cad_app::MirrorOptions {
+            refs,
+            axis_start: base,
+            axis_end: target,
+            mirrortext,
+            erase_source: !copy,
+        };
+        let command = Command {
+            schema_version: 1,
+            id: CommandId::MirrorEntities,
+            document,
+            viewport,
+            payload: CommandPayload::MirrorOptions(Box::new(options)),
+        };
+        let outcome = self.execute_with_outcome(command)?;
+        let created = outcome
+            .map(|outcome| outcome.objects.clone())
+            .unwrap_or_default();
+        if created.is_empty() {
+            return Err(CadError::Invariant(
+                "grip mirror committed without reporting the mirrored entities".into(),
+            ));
+        }
+        let refs = created
+            .iter()
+            .map(|object| cad_app::selection::model_ref(document, EntityId(object.0)))
+            .collect();
+        // Write the new entity ids back through the ordinary selection command
+        // (read-only, no transaction/undo entry) so the render/status path sees
+        // the replacement exactly like a click-select.
+        self.immediate_command(CommandId::Select, CommandPayload::Selection(refs))
+    }
+
     /// Commit the released drag in the hot session's active mode.
     ///
     /// `stretch` is the drag the existing single-handle commit builds; this is
@@ -369,8 +542,8 @@ impl HostCore {
     ///   stays exactly the documented single-handle drag) → the existing
     ///   `GripStretch`;
     /// * `Move` → [`Self::commit_grip_session_move`] by `to - base`;
-    /// * `Rotate`/`Scale`/`Mirror` → the named pending refusal, before any
-    ///   transaction.
+    /// * `Rotate`/`Scale`/`Mirror` → their own single-transaction commits over
+    ///   the whole selection (see the three helpers above).
     ///
     /// The session's handle is re-validated first: a handle that moved under the
     /// session is `grip.stale_handle`, never a commit against a stale base point.
@@ -386,9 +559,7 @@ impl HostCore {
         // stored position (and every base point derived from it).
         if !session.contains(drag.id) {
             if session.copy() {
-                return Err(CadError::Unsupported(format!(
-                    "{REASON_GRIP_COPY_PENDING}: Copy is only wired for the Move grip mode"
-                )));
+                return Err(Self::grip_copy_pending("Stretch"));
             }
             let result = self.commit_stretch(drag);
             if result.is_ok() {
@@ -404,28 +575,31 @@ impl HostCore {
         let mode = session.mode();
         if !grip_mode_is_wired(mode) {
             return Err(CadError::Unsupported(format!(
-                "{REASON_GRIP_MODE_PENDING}: {mode:?} has no grip preview yet"
+                "{REASON_GRIP_MODE_PENDING}: {mode:?} is not wired by this host"
             )));
         }
-        if mode == cad_app::grips::GripMode::Move {
-            let base = session.base_point().unwrap_or(drag.from);
-            let delta = Point3 {
-                x: drag.to.x - base.x,
-                y: drag.to.y - base.y,
-                z: drag.to.z - base.z,
-            };
-            let result = self.commit_grip_session_move(delta, session.copy());
-            if result.is_ok() {
-                self.dismiss_grip_session();
+        let base = session.base_point().unwrap_or(drag.from);
+        let copy = session.copy();
+        let result = match mode {
+            GripMode::Move => {
+                let delta = Point3 {
+                    x: drag.to.x - base.x,
+                    y: drag.to.y - base.y,
+                    z: drag.to.z - base.z,
+                };
+                self.commit_grip_session_move(delta, copy)
             }
-            return result;
-        }
-        if session.copy() {
-            return Err(CadError::Unsupported(format!(
-                "{REASON_GRIP_COPY_PENDING}: Copy is only wired for the Move grip mode"
-            )));
-        }
-        let result = self.commit_stretch(drag);
+            GripMode::Rotate => self.commit_grip_session_rotate(base, drag.from, drag.to, copy),
+            GripMode::Scale => self.commit_grip_session_scale(base, drag.to, copy),
+            GripMode::Mirror => self.commit_grip_session_mirror(base, drag.to, copy),
+            GripMode::Stretch => {
+                if copy {
+                    Err(Self::grip_copy_pending("Stretch"))
+                } else {
+                    self.commit_stretch(drag)
+                }
+            }
+        };
         if result.is_ok() {
             self.dismiss_grip_session();
         }

@@ -28,7 +28,7 @@ const en = await readCatalog('en');
 /** A live session in `Stretch`, the shape the host sends after a click. */
 const HOT = Object.freeze({
   mode: 'stretch',
-  availableModes: ['stretch', 'move'],
+  availableModes: ['stretch', 'move', 'rotate', 'scale', 'mirror'],
   copy: false,
   base: null,
   basePicking: false,
@@ -78,12 +78,28 @@ test('the badge names the mode and never hides a pending one', () => {
   assert.equal(badge.hotCount, 1);
   assert.equal(badge.pendingKey, null, 'Stretch is wired, so nothing is pending');
 
-  // The cycle can reach a mode this build cannot commit: the badge stays readable
-  // and carries the pending sentence instead of pretending it works.
+  // All five modes are wired by the host: Rotate/Scale/Mirror are no longer
+  // pending, and their badges carry no pending sentence.
   const rotate = gripSessionBadge(statusOf({ ...HOT, mode: 'rotate' }));
   assert.equal(rotate.mode, 'rotate');
   assert.equal(rotate.labelKey, 'grip.mode.rotate');
-  assert.equal(rotate.pendingKey, GRIP_MODE_PENDING_KEY);
+  assert.equal(rotate.pendingKey, null);
+  for (const mode of ['scale', 'mirror'] as const) {
+    const badge = gripSessionBadge(statusOf({ ...HOT, mode }));
+    assert.equal(badge.mode, mode);
+    assert.equal(badge.pendingKey, null, mode);
+  }
+
+  // A mode the host does NOT list in `availableModes` (an older host or a
+  // genuinely unwired one) is still readable and carries the pending sentence:
+  // the key only ever names a real capability gap.
+  const older = gripSessionBadge(statusOf({
+    ...HOT,
+    mode: 'rotate',
+    availableModes: ['stretch', 'move'],
+  }));
+  assert.equal(older.mode, 'rotate');
+  assert.equal(older.pendingKey, GRIP_MODE_PENDING_KEY);
 
   // Copy is an option inside the mode, reported beside it (never a mode).
   const copying = gripSessionBadge(statusOf({ ...HOT, mode: 'move', copy: true }));
@@ -116,8 +132,8 @@ test('the menu lists all five modes and both options with stable ids', () => {
 
   // The active mode is checked and cannot be re-run; the other wired modes are
   // disabled because this build has no "set mode directly" command (the cycle is
-  // the only key path); the modes the host does not implement carry the pending
-  // sentence.
+  // the only key path); a mode the host does not implement carries the pending
+  // sentence instead.
   const byId = Object.fromEntries(rows.map(row => [row.id, row]));
   assert.equal(byId['grip.mode.stretch'].checked, true);
   assert.equal(byId['grip.mode.stretch'].enabled, false);
@@ -126,8 +142,21 @@ test('the menu lists all five modes and both options with stable ids', () => {
   assert.equal(byId['grip.mode.move'].enabled, false);
   assert.equal(byId['grip.mode.move'].pendingKey, undefined, 'Move is wired, nothing to explain');
   for (const mode of ['rotate', 'scale', 'mirror']) {
-    assert.equal(byId[`grip.mode.${mode}`].pendingKey, GRIP_MODE_PENDING_KEY, mode);
+    assert.equal(byId[`grip.mode.${mode}`].pendingKey, undefined, `${mode} is wired`);
+    assert.equal(byId[`grip.mode.${mode}`].enabled, false, mode);
   }
+  // A host that leaves Rotate unwired still gets the pending sentence on that
+  // row only; the wired rows stay clean.
+  const olderRows = Object.fromEntries(
+    gripMenuRows(statusOf({
+      ...HOT,
+      mode: 'rotate',
+      availableModes: ['stretch', 'move', 'scale', 'mirror'],
+    })).map(row => [row.id, row]),
+  );
+  assert.equal(olderRows['grip.mode.rotate'].pendingKey, GRIP_MODE_PENDING_KEY);
+  assert.equal(olderRows['grip.mode.rotate'].checked, true);
+  assert.equal(olderRows['grip.mode.scale'].pendingKey, undefined);
   // The two options are real actions: the same selectors the C/B keys send.
   assert.equal(byId['grip.copy'].command, 'GRIPCOPY');
   assert.equal(byId['grip.copy'].enabled, true);
@@ -247,7 +276,11 @@ test('every mode has a bilingual label and the spec tokens are the documented or
   // Capability is the host's list, never the full token set.
   const session = gripSessionOf({ gripSession: HOT });
   assert.equal(gripModeAvailable(session, 'move'), true);
-  assert.equal(gripModeAvailable(session, 'mirror'), false);
+  assert.equal(gripModeAvailable(session, 'mirror'), true);
+  const olderSession = gripSessionOf({
+    gripSession: { ...HOT, availableModes: ['stretch', 'move'] },
+  });
+  assert.equal(gripModeAvailable(olderSession, 'mirror'), false);
 });
 
 test('the chrome routes the keys from the status block, not from a local copy', async () => {

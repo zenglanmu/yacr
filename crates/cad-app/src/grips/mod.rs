@@ -41,13 +41,17 @@
 //! `session` connects those two surfaces: [`GripSession`] is one **hot** handle
 //! (a clicked, not-yet-dragged handle) plus the mode state beside it, and
 //! [`grip_mode_is_wired`] states once which of the five modes this build can
-//! actually commit (`Stretch` and `Move`; the three transform-with-preview modes
-//! refuse by name, [`REASON_GRIP_MODE_PENDING`]). `Move` with the `Copy` option
-//! commits through the existing `Copy` command; the base point is a real
-//! non-stretch value (ignored by `Stretch`, [`REASON_GRIP_COPY_PENDING`] names
-//! the one copy form this build does not perform). The session is still pure
-//! state: the host owns the click that opens it, the key presses that cycle it /
-//! toggle its options, and the command that commits it.
+//! actually commit (all five: `Stretch`/`Move`/`Rotate`/`Scale`/`Mirror`; the
+//! pending refusal [`REASON_GRIP_MODE_PENDING`] stays as the capability answer
+//! for a mode a host does not wire). `Move` with the `Copy` option commits
+//! through the existing `Copy` command, and `Mirror` with `Copy` keeps its
+//! source; `Rotate`/`Scale`/`Stretch` with `Copy` refuse by name
+//! ([`REASON_GRIP_COPY_PENDING`]) instead of silently editing the source. The
+//! base point is a real non-stretch value (ignored by `Stretch`), and the
+//! `Rotate`/`Scale`/`Mirror` parameters are the pure functions in `transform`.
+//! The session is still pure state: the host owns the click that opens it, the
+//! key presses that cycle it / toggle its options, and the command that commits
+//! it.
 //!
 //! Grip **display** is not part of this model: which handles a selection may
 //! show at all (the `GRIPOBJLIMIT` object limit and the locked-layer rule) is
@@ -67,6 +71,7 @@ mod menu;
 mod mode;
 mod reasons;
 mod session;
+mod transform;
 pub use drag::apply_grip;
 pub use extent::{
     grip_half_extent_world, grip_hit_half_extent_world, grip_size_is_valid,
@@ -88,6 +93,10 @@ pub(crate) use reasons::finite_target;
 pub use session::{
     grip_mode_is_wired, grip_mode_pending_reason, GripSession, GripSessionEnd, GripSet, HotGrip,
     GRIP_MODE_WIRED, REASON_GRIP_COPY_PENDING, REASON_GRIP_MODE_PENDING,
+};
+pub use transform::{
+    mirror_axis_is_degenerate, mirror_axis_length, rotate_angle, rotate_is_noop, scale_factor,
+    scale_is_noop, GRIP_MIRROR_AXIS_EPSILON, GRIP_ROTATE_ANGLE_EPSILON, GRIP_SCALE_FACTOR_EPSILON,
 };
 
 mod reason_unsupported_kind;

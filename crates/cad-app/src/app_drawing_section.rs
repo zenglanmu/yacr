@@ -326,6 +326,10 @@ impl Application {
             ),
             completeness: cad_domain::Completeness::Complete,
             layer_overrides: section_overrides,
+            frame: None,
+            source_handle: None,
+            locked: false,
+            hide_plot: false,
         });
         let row = LayoutRow {
             layout: Layout {

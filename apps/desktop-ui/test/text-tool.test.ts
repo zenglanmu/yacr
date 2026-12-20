@@ -264,7 +264,17 @@ test('typed characters stay in the field and Enter never also runs a command', a
   const app = await readAppSource();
   // The text draft is controller state; typing it never dispatches an IPC.
   assert.ok(commandline.includes('setTextDraft(next)'));
-  assert.ok(!commandline.includes("invoke("), 'the view never talks to the host directly');
+  // The one direct host call in the controller is the dynamic-input lock sync
+  // (`sendDynLockOps` → `cad_set_tool_parameter` for Tab/Esc lock transitions);
+  // no other path in this controller may talk to the host directly.
+  const lockSyncStart = commandline.indexOf('function sendDynLockOps');
+  assert.ok(lockSyncStart !== -1, 'the lock sync helper must stay named');
+  const lockSyncEnd = commandline.indexOf('\n}', lockSyncStart);
+  assert.ok(lockSyncEnd > lockSyncStart);
+  const lockSync = commandline.slice(lockSyncStart, lockSyncEnd);
+  assert.ok(lockSync.includes("invoke('cad_set_tool_parameter'"));
+  const withoutLockSync = commandline.slice(0, lockSyncStart) + commandline.slice(lockSyncEnd);
+  assert.ok(!withoutLockSync.includes('invoke('), 'the view never otherwise talks to the host directly');
   assert.ok(!desktop.includes("invoke("), 'the docked region never talks to the host directly');
   // Three Enter paths in one handler, in one order: the plugin prompt's answer,
   // the command branch, then the text step — each with its own `return`.

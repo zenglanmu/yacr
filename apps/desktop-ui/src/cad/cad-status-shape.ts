@@ -117,6 +117,22 @@ export interface CadDynDelta {
 }
 
 /**
+ * One field value the host has locked for the pending dynamic-input step
+ * (`cad_status.dynamicInput.locked[]`).
+ *
+ * Additive and optional: an unlocked step omits `locked` entirely (an older host
+ * never sends it), and the chrome paints a padlock only for an entry the **host
+ * really returned**. The value is the host-side constraint the preview and the
+ * commit obey, never a chrome-side guess.
+ */
+export interface CadDynLock {
+  /** The locked field. */
+  readonly field: CadDynFieldKind;
+  /** The locked numeric value (finite; strictly positive for `distance`). */
+  readonly value: number;
+}
+
+/**
  * The near-cursor dynamic-input projection (`cad_status.dynamicInput`).
  *
  * Absent while no drawing capture is active or on a host that predates the
@@ -133,6 +149,11 @@ export interface CadDynamicInput {
   readonly delta: CadDynDelta | null;
   /** Whether the pending step takes an entity pick only (no value field). */
   readonly pickOnly: boolean;
+  /**
+   * The locked field values the host constrains the pointer by. Omitted while
+   * nothing is locked, so the unlocked wire shape is unchanged.
+   */
+  readonly locked?: readonly CadDynLock[];
 }
 
 /** One custom document property (`DWGPROPS CUSTOM <name> <value>`). */
@@ -801,6 +822,50 @@ export function selectionCyclingList(
   const rows = block.candidateRows;
   if (!rows || rows.length !== block.candidates || rows.length < 2) return null;
   return { index: block.index, rows };
+}
+
+/**
+ * The candidate dialog for `SELECTIONCYCLING = 2`, or `null` when it must not
+ * render.
+ *
+ * Value `2` is the documented "display options on + Selection dialog" level.
+ * The dialog reads the same real candidate rows as the value-1 list box; a host
+ * that reports only a count (older host) has nothing real to list, so the
+ * dialog stays absent rather than inventing rows. Values `0`, `1` and the
+ * remembered-off negatives never open this dialog — value `1` keeps the
+ * simplified list box.
+ */
+export function selectionCyclingModal(
+  status: Partial<CadStatus> | null | undefined,
+): SelectionCyclingList | null {
+  const block = statusSelectionCycling(status);
+  if (block === null || !block.enabled || block.value !== 2 || block.candidates < 2) return null;
+  const rows = block.candidateRows;
+  if (!rows || rows.length !== block.candidates || rows.length < 2) return null;
+  return { index: block.index, rows };
+}
+
+/**
+ * How many real `cycle_selection` steps reach `target` from the host's reported
+ * candidate state, or `null` when `target` is not a row of this real stack.
+ *
+ * The session exposes only the `Shift+Space` cycle input — there is no direct
+ * candidate-select wire — so activating a row is modelled as the same input
+ * sent the number of times the host's step semantics require
+ * (`crates/cad-host/src/input/selection_cycle.rs`): a first step selects index
+ * `1` (index `0` is what a click already selects), and every following step
+ * advances `(index + 1) % count`. `0` means the host already has that candidate
+ * selected (no input is needed).
+ */
+export function selectionCycleStepsTo(
+  list: SelectionCyclingList,
+  target: number,
+): number | null {
+  const count = list.rows.length;
+  if (count < 2 || !Number.isInteger(target) || target < 0 || target >= count) return null;
+  if (list.index === null) return target === 0 ? count : target;
+  if (!Number.isInteger(list.index) || list.index < 0 || list.index >= count) return null;
+  return (target - list.index + count) % count;
 }
 
 /** Whether `mode` enables the bit for one modelled snap mode. */

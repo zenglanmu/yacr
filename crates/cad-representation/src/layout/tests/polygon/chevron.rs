@@ -274,8 +274,13 @@ pub(crate) fn triangle_viewport() -> PaperViewport {
         model_to_paper: Transform3 { matrix },
         completeness: Completeness::Complete,
         layer_overrides: std::collections::BTreeMap::new(),
+        frame: None,
+        source_handle: None,
+        locked: false,
+        hide_plot: false,
     }
 }
+
 #[test]
 pub(crate) fn a_three_point_clip_with_a_transform_is_a_triangle_viewport() {
     let ViewportState::Supported(t) = viewport_transform(&triangle_viewport()) else {
@@ -378,6 +383,10 @@ pub(crate) fn polygon_layout(clip: Vec<Point3>, translation: [f64; 2]) -> cad_db
             model_to_paper: Transform3 { matrix },
             completeness: Completeness::Complete,
             layer_overrides: std::collections::BTreeMap::new(),
+            frame: None,
+            source_handle: None,
+            locked: false,
+            hide_plot: false,
         }],
     }
 }

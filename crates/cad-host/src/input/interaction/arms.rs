@@ -64,6 +64,16 @@ impl HostCore {
                     .set_tool_parameter(parameter, value)?;
                 InteractionOutcome::SelectionKindChanged
             }
+            // HATCH *Pick points* creation-time boundary options: the session
+            // applies the option from its own current selection (no ref list
+            // travels on the request). Capture state only — no document write.
+            InteractionRequest::SetHatchPickOption(option) => {
+                self.controller
+                    .borrow_mut()
+                    .session
+                    .apply_hatch_pick_option(option)?;
+                InteractionOutcome::SelectionKindChanged
+            }
             // The terminal text of a text tool (ADR 0019 decision A.1). It is
             // stored first (the session validates state/emptiness/length and
             // refuses by name), then the command is completed **immediately**:

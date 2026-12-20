@@ -91,8 +91,13 @@ pub(crate) fn finite_viewport() -> PaperViewport {
         model_to_paper: Transform3::identity(),
         completeness: Completeness::Complete,
         layer_overrides: std::collections::BTreeMap::new(),
+        frame: None,
+        source_handle: None,
+        locked: false,
+        hide_plot: false,
     }
 }
+
 #[test]
 pub(crate) fn create_layout_appends_a_monotonic_id_and_bumps_once() {
     let mut db = layout_db();

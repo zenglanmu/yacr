@@ -154,6 +154,10 @@ fn multi_space_app(overrides: [Vec<(LayerId, bool)>; 2]) -> (Application, Sessio
                     model_to_paper: Transform3::scale(100.0),
                     completeness: Completeness::Complete,
                     layer_overrides: overrides.into_iter().collect(),
+                    frame: None,
+                    source_handle: None,
+                    locked: false,
+                    hide_plot: false,
                 })
                 .collect(),
         })

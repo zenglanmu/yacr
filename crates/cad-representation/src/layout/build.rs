@@ -25,4 +25,4 @@ pub(crate) use build_fragment_like_4::{
     fragment_like, push_unique_diagnostic, report_body_edges_derived, report_clip_degradation,
 };
 pub(crate) use build_merge_4::{merge, weaker};
-pub use build_paper_space_3::build_paper_space;
+pub use build_paper_space_3::{build_paper_space, build_paper_space_plot};

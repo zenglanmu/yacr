@@ -431,6 +431,10 @@ impl Application {
             ),
             completeness: cad_domain::Completeness::Complete,
             layer_overrides: front_overrides,
+            frame: None,
+            source_handle: None,
+            locked: false,
+            hide_plot: false,
         });
         let row = LayoutRow {
             layout: Layout {
@@ -696,12 +700,20 @@ impl Application {
             model_to_paper: fit_transform(front_min, front_max, FRONT_CLIP.0, FRONT_CLIP.1),
             completeness: cad_domain::Completeness::Complete,
             layer_overrides: overrides(front_layer, [top_layer, right_layer]),
+            frame: None,
+            source_handle: None,
+            locked: false,
+            hide_plot: false,
         });
         viewports.push(PaperViewport {
             clip: clip(RIGHT_CLIP.0, RIGHT_CLIP.1),
             model_to_paper: fit_transform(right_min, right_max, RIGHT_CLIP.0, RIGHT_CLIP.1),
             completeness: cad_domain::Completeness::Complete,
             layer_overrides: overrides(right_layer, [top_layer, front_layer]),
+            frame: None,
+            source_handle: None,
+            locked: false,
+            hide_plot: false,
         });
         let row = LayoutRow {
             layout: Layout {

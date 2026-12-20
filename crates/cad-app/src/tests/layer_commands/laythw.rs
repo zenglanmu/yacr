@@ -164,6 +164,10 @@ fn layout_app(
                         model_to_paper: Transform3::scale(100.0),
                         completeness: Completeness::Complete,
                         layer_overrides,
+                        frame: None,
+                        source_handle: None,
+                        locked: false,
+                        hide_plot: false,
                     })
                     .collect(),
             })

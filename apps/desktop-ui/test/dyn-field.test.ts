@@ -6,6 +6,9 @@ import {
   dynFieldEmpty,
   dynFieldFocused,
   dynFieldKeyDown,
+  dynFieldLockOps,
+  dynFieldLocks,
+  dynFieldLockParameter,
   dynFieldOwnsKey,
   dynFieldReset,
   dynFieldState,
@@ -273,4 +276,92 @@ test('ownership: pointer half, live field, no IME and no chord', () => {
   for (const key of ['L', ' ', 'F2', 'Shift']) {
     assert.equal(own({ key, draftEmpty: false }), false, key);
   }
+});
+
+test('Tab locks the focused value, then the next field; the host lock ops follow', () => {
+  // X typed and locked: the value stays fixed while the focus moves to Y.
+  let state = type(xy(), '4');
+  const lockedX = dynFieldKeyDown(state, 'Tab');
+  assert.equal(lockedX.state.fields[0].locked, 4);
+  assert.equal(lockedX.state.focus, 1);
+  // The one lock transition sends the host the pointer X key.
+  assert.deepEqual(dynFieldLocks(lockedX.state), [{ field: 'x', value: 4 }]);
+  assert.deepEqual(dynFieldLockOps(state, lockedX.state), [{
+    kind: 'lock', field: 'x', parameter: 'dynLockX', value: 4,
+  }]);
+  assert.equal(dynFieldLockParameter('x'), 'dynLockX');
+  assert.equal(dynFieldLockParameter('y'), 'dynLockY');
+  assert.equal(dynFieldLockParameter('distance'), 'dynLockDistance');
+  assert.equal(dynFieldLockParameter('angle'), 'dynLockAngle');
+
+  // Typing into the locked field is refused; ordinary typing into the focused
+  // unlocked field changes nothing on the host.
+  const frozen = dynFieldKeyDown(lockedX.state, '9');
+  assert.deepEqual(frozen.state.fields[0], lockedX.state.fields[0]);
+  assert.deepEqual(dynFieldLockOps(lockedX.state, frozen.state), []);
+  const typedY = type(lockedX.state, '7');
+  assert.equal(typedY.fields[1].text, '7');
+  assert.deepEqual(dynFieldLockOps(lockedX.state, typedY), []);
+
+  // Tab on Y locks it too: only the newly locked Y crosses the wire.
+  const both = dynFieldKeyDown(typedY, 'Tab');
+  assert.equal(both.state.fields[1].locked, 7);
+  assert.deepEqual(dynFieldLocks(both.state), [{ field: 'x', value: 4 }, { field: 'y', value: 7 }]);
+  assert.deepEqual(dynFieldLockOps(typedY, both.state), [{
+    kind: 'lock', field: 'y', parameter: 'dynLockY', value: 7,
+  }]);
+
+  // Escape clears every field and releases both locks on the host.
+  const escaped = dynFieldKeyDown(both.state, 'Escape');
+  assert.equal(escaped.effect, 'clear');
+  assert.deepEqual(dynFieldLocks(escaped.state), []);
+  assert.deepEqual(dynFieldLockOps(both.state, escaped.state), [
+    { kind: 'clear', parameter: 'dynLockClear' },
+  ]);
+  // A second Escape on the empty entry asks for nothing.
+  assert.deepEqual(dynFieldLockOps(escaped.state, dynFieldKeyDown(escaped.state, 'Escape').state), []);
+});
+
+test('a locked field is never re-typed, and Enter/`<` clear the locks', () => {
+  // Lock distance, type the angle, submit: the reset releases the lock on the host.
+  let polarState = type(polar(), '5');
+  const lockedDistance = dynFieldKeyDown(polarState, 'Tab').state;
+  assert.equal(lockedDistance.fields[0].locked, 5);
+  assert.deepEqual(dynFieldLockOps(polarState, lockedDistance), [{
+    kind: 'lock', field: 'distance', parameter: 'dynLockDistance', value: 5,
+  }]);
+  const withAngle = type(lockedDistance, '45');
+  const submit = dynFieldKeyDown(withAngle, 'Enter');
+  assert.equal(submit.effect, 'submit');
+  assert.deepEqual(dynFieldLocks(submit.state), []);
+  assert.deepEqual(dynFieldLockOps(withAngle, submit.state), [
+    { kind: 'clear', parameter: 'dynLockClear' },
+  ]);
+
+  // `<` replaces the pointer pair with the dimensional pair and drops the X lock
+  // (the fields it locked no longer exist), which clears the host lock too.
+  const lockedX = dynFieldKeyDown(type(xy(), '3'), 'Tab').state;
+  const switched = dynFieldKeyDown(lockedX, '<').state;
+  assert.equal(switched.polar, true);
+  assert.deepEqual(switched.fields.map(field => field.locked), [null, null]);
+  assert.deepEqual(dynFieldLockOps(lockedX, switched), [
+    { kind: 'clear', parameter: 'dynLockClear' },
+  ]);
+
+  // A locked field keeps its value while the focus moves with the arrows; the
+  // same lock set asks the host for nothing.
+  const focused = dynFieldKeyDown(lockedX, 'ArrowLeft').state;
+  assert.equal(focused.fields[0].locked, 3);
+  assert.deepEqual(dynFieldLockOps(lockedX, focused), []);
+});
+
+test('a value that overflows to infinity is refused by Tab, never locked', () => {
+  const digits = '9'.repeat(400);
+  const huge = type(xy(), digits);
+  assert.equal(isDynFieldValue(digits), true, 'the shared decimal grammar accepts it');
+  const tab = dynFieldKeyDown(huge, 'Tab');
+  assert.equal(tab.state.fields[0].locked, null);
+  assert.equal(tab.state.fields[0].invalid, true);
+  assert.deepEqual(dynFieldLocks(tab.state), []);
+  assert.deepEqual(dynFieldLockOps(xy(), tab.state), []);
 });

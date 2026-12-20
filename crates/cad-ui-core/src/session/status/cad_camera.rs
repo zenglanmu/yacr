@@ -239,6 +239,14 @@ pub struct CadTool {
     /// snake_case name the React contract reads: `tool.text_prefill`).
     #[serde(rename = "text_prefill")]
     pub text_prefill: Option<String>,
+    /// The creation-time boundary options (boundary set / Remove / Add) of a
+    /// live `draw.hatchpick` capture, or absent for every other tool.
+    ///
+    /// Omitted from the wire (byte-identical status) when no HatchPick capture
+    /// is active. When present it carries the real distinct-entity counts from
+    /// the capture state the option selectors filled.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hatch_pick: Option<CadHatchPick>,
     /// Typed tool parameters (see [`CadToolParams`]); always present, with `null`
     /// fields for a tool that has no such parameter.
     pub params: CadToolParams,

@@ -216,6 +216,10 @@ impl Application {
                 // edit that removed entities (ERASE, a deleting TRIM, CUT) leaves
                 // no dangling ref, and an edit that only adds or transforms
                 // entities leaves a still-resolving selection unchanged.
+                if crate::app_layout_viewport_frames::is_viewport_frame_edit_command(command.id)
+                {
+                    self.refuse_viewport_frame_edit(session, command)?;
+                }
                 let outcome = self.drawing_command(session, command)?;
                 self.reconcile_selection(session);
                 Ok(outcome)

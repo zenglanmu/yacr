@@ -68,6 +68,7 @@ impl<'a> ImporterBuilder<'a> {
             xref_layer_names: HashMap::new(),
             block_entities: HashMap::new(),
             entity_by_handle: HashMap::new(),
+            viewport_source_handles: Vec::new(),
         }
     }
 
@@ -122,6 +123,9 @@ impl<'a> ImporterBuilder<'a> {
             Some(self.entity_total_expected()),
         ));
         self.read_entities()?;
+        // Layouts are read before entities; resolve each content viewport's
+        // `AcDbViewport` frame link now that every source handle has an id.
+        self.link_layout_viewport_frames()?;
         // Groups live in the OBJECTS section and name entities by source handle,
         // so they are read after every host entity has an imported id.
         self.read_groups()?;

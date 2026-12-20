@@ -316,10 +316,10 @@ fn move_mode_translates_the_selection_in_one_transaction() {
     );
 }
 
-// --- 5. the preview-less modes refuse by name -------------------------------
+// --- 5. all five modes are wired --------------------------------------------
 
 #[test]
-fn a_transform_mode_without_a_preview_refuses_by_name_and_writes_nothing() {
+fn every_grip_mode_reports_wired_after_a_click() {
     let core = core();
     let (line, _other) = add_two_lines(&core);
     core.controller
@@ -327,56 +327,26 @@ fn a_transform_mode_without_a_preview_refuses_by_name_and_writes_nothing() {
         .fit()
         .expect("the new lines fit");
     select_entity(&core, line);
-    let (start, end) = endpoints(&core, line);
-    let press = screen_of(&core, start);
-    click_on_grip(&core, press);
-    // Walk the cycle to `Rotate` (Stretch → Move → Rotate).
-    dispatch_pointer(&core, InteractionRequest::Confirm);
-    dispatch_pointer(&core, InteractionRequest::Confirm);
-    assert_eq!(
-        core.grip_session().expect("hot").mode(),
-        cad_app::grips::GripMode::Rotate
-    );
-    let revision_before = drawing_revision(&core);
-    let undo_before = undo_depth(&core);
-
-    let release = [
-        press[0] + cad_app::DRAG_THRESHOLD_LOGICAL_PX + 60.0,
-        press[1] + 10.0,
+    let (start, _end) = endpoints(&core, line);
+    click_on_grip(&core, screen_of(&core, start));
+    let order = [
+        cad_app::grips::GripMode::Move,
+        cad_app::grips::GripMode::Rotate,
+        cad_app::grips::GripMode::Scale,
+        cad_app::grips::GripMode::Mirror,
+        cad_app::grips::GripMode::Stretch,
     ];
-    primary(&core, cad_app::interaction::PointerPhase::Down, press);
-    primary(&core, cad_app::interaction::PointerPhase::Move, release);
-    // The gesture is refused at the release: the refusal reaches the contract
-    // directly (the pointer path propagates it), and nothing was written.
-    dispatch_pointer_expecting_error(&core, mouse_up(release));
-
-    assert_eq!(
-        endpoints(&core, line),
-        (start, end),
-        "no geometry was written"
-    );
-    assert_eq!(drawing_revision(&core), revision_before, "no transaction");
-    assert_eq!(undo_depth(&core), undo_before, "no undo entry");
-    assert!(
-        core.grip_session_active(),
-        "the refused commit keeps the session so the user can pick another mode"
-    );
+    for expected in order {
+        dispatch_pointer(&core, InteractionRequest::Confirm);
+        let session = core.grip_session().expect("the session is still open");
+        assert_eq!(session.mode(), expected);
+        assert!(session.mode_is_wired(), "{expected:?} is wired");
+    }
 }
 
 /// The `Pointer Up` request for the primary contact.
 fn mouse_up(position: [f64; 2]) -> InteractionRequest {
     mouse(1, cad_app::interaction::PointerPhase::Up, position, 0)
-}
-
-/// Dispatch a request that is expected to be refused, asserting the named error.
-fn dispatch_pointer_expecting_error(core: &HostCore, request: InteractionRequest) {
-    let result = EngineClient::dispatch(core, EngineRequest::Interaction(request));
-    let error = result.expect_err("the refused transform mode must not silently succeed");
-    let text = format!("{error:?}");
-    assert!(
-        text.contains(cad_app::grips::REASON_GRIP_MODE_PENDING),
-        "the refusal names the pending mode, got {text}"
-    );
 }
 
 /// The model-space entity ids in draw order.

@@ -29,19 +29,20 @@ impl Application {
         let layout_id = require_paper_space(session, "vports")?;
         let document_id = command.document;
         let drawing = self.drawing(document_id)?.clone();
-        let before = layout_row(&drawing, layout_id);
+        let old_viewports = layout_viewports(&drawing, layout_id)?;
         let viewports = grid_viewports(&drawing, layout_id, rows, cols, total);
+        let new_indices: Vec<usize> = (0..viewports.len()).collect();
         let transaction = next_transaction_id();
-        let mut candidate = drawing;
-        let change_set =
-            candidate.set_layout_viewports(layout_id, viewports, transaction, "vports")?;
-        let after = layout_row(&candidate, layout_id);
-        self.publish_layout_record(
+        let (change_set, frame_ids) = self.publish_layout_viewports_with_frames(
             document_id,
-            candidate,
+            drawing,
+            layout_id,
+            &old_viewports,
+            viewports,
+            session,
             transaction,
             "vports",
-            vec![layout_patch(layout_id, before, after)],
+            &new_indices,
         )?;
         let message = match configuration {
             Some(configuration) => format!(
@@ -59,7 +60,7 @@ impl Application {
             ),
         };
         Ok(CommandOutcome {
-            objects: Vec::new(),
+            objects: frame_ids.iter().map(|id| ObjectId(id.0)).collect(),
             changes: Some(Arc::new(change_set)),
             diagnostics: vec![Diagnostic {
                 object: None,

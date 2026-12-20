@@ -109,8 +109,37 @@ use super::*;
                 return Err(format!("layer_overrides: duplicate layer {}", layer.0));
             }
         }
+        // Minor 63 fields are omitted when default; an older archive has none
+        // of these keys and decodes to the same defaults as an explicit one.
+        let frame = reader.optional("frame", |value| value_of_id(value, "frame"))?;
+        let source_handle = reader.optional("source_handle", |value| {
+            value_of_str(value, "source_handle")
+        })?;
+        let locked = reader
+            .optional("locked", |value| {
+                value
+                    .as_bool()
+                    .ok_or_else(|| "locked: expected a boolean".to_string())
+            })?
+            .unwrap_or(false);
+        let hide_plot = reader
+            .optional("hide_plot", |value| {
+                value
+                    .as_bool()
+                    .ok_or_else(|| "hide_plot: expected a boolean".to_string())
+            })?
+            .unwrap_or(false);
         reader.finish()?;
-        Ok(PaperViewport { clip, model_to_paper, completeness, layer_overrides })
+        Ok(PaperViewport {
+            clip,
+            model_to_paper,
+            completeness,
+            layer_overrides,
+            frame,
+            source_handle,
+            locked,
+            hide_plot,
+        })
     }
     pub(crate) fn decode_transform3(value: &Value) -> Result<Transform3, String> {
         let lines = value.as_array().filter(|lines| lines.len() == 4)
@@ -304,6 +333,18 @@ use super::*;
         pub(crate) fn take(&mut self, field: &str) -> Result<Value, String> {
             self.map.remove(field).ok_or_else(|| format!(
                 "{}: required field `{field}` is missing", self.context)) }
+        /// An optional field added after the row's first shape: absent and
+        /// `null` both decode to `None`; a present value must decode cleanly.
+        pub(crate) fn optional<T>(
+            &mut self,
+            field: &str,
+            decode: impl FnOnce(&Value) -> Result<T, String>,
+        ) -> Result<Option<T>, String> {
+            match self.map.remove(field) {
+                None | Some(Value::Null) => Ok(None),
+                Some(value) => decode(&value).map(Some),
+            }
+        }
         pub(crate) fn finish(self) -> Result<(), String> {
             match self.map.keys().next() {
                 Some(key) => Err(format!("{}: unknown field `{key}`", self.context)),

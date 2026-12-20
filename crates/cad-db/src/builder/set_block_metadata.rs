@@ -113,6 +113,33 @@ impl DrawingDatabaseBuilder {
         Ok(())
     }
 
+    /// Link one layout viewport row to its imported `AcDbViewport` frame
+    /// entity.
+    ///
+    /// The importer creates the layout rows before the entity walk (so the
+    /// layout id exists when a paper-space entity is placed), then calls this
+    /// after every entity has an id. Only the link is written here; the
+    /// 1:1/type/space rules are proved by [`Self::finish`].
+    pub fn set_layout_viewport_frame(
+        &mut self,
+        layout: LayoutId,
+        index: usize,
+        frame: EntityId,
+    ) -> CadResult<()> {
+        let viewport = self
+            .database
+            .layouts
+            .get_mut(&layout)
+            .and_then(|row| row.viewports.get_mut(index))
+            .ok_or_else(|| {
+                CadError::Invariant(format!(
+                    "layout viewport frame target {layout:?}[{index}] does not exist"
+                ))
+            })?;
+        viewport.frame = Some(frame);
+        Ok(())
+    }
+
     pub fn insert_style(&mut self, style: Style) -> CadResult<()> {
         self.database.styles.insert(style.id, style);
         Ok(())

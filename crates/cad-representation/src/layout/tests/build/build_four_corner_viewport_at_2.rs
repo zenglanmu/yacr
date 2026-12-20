@@ -21,8 +21,13 @@ pub(crate) fn four_corner_viewport_at(min_x: f64) -> PaperViewport {
         model_to_paper: stored_view(100.0, translation),
         completeness: Completeness::Complete,
         layer_overrides: std::collections::BTreeMap::new(),
+        frame: None,
+        source_handle: None,
+        locked: false,
+        hide_plot: false,
     }
 }
+
 
 // ---- per-viewport layer overrides --------------------------------------
 #[test]

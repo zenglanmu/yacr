@@ -8,6 +8,9 @@ mod accessors;
 mod clipboard;
 mod drafting_extras;
 mod draw_plan;
+// HATCH *Pick points* creation-time boundary options (boundary set / Remove /
+// Add) carried on the active capture and its confirmed `HatchPoints` payload.
+mod draw_hatch_options;
 // The dynamic-input field projection (`cad_status.dynamicInput`): the pending
 // step's fields, their relative base and the constraint-free cursor delta.
 mod dyn_input;

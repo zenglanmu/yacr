@@ -36,9 +36,10 @@ pub struct CadGripSession {
     /// These are the stable names behind `cad_app::grips::GripMode::key`
     /// (`grip.mode.<token>` is the catalog key), never localized text.
     pub mode: String,
-    /// The modes this build can actually commit, in cycle order (`stretch`,
-    /// `move` today; the three transform-with-preview modes are absent until
-    /// their preview and exactness preflight land).
+    /// The modes this build can actually commit, in cycle order. All five are
+    /// wired today (`stretch`, `move`, `rotate`, `scale`, `mirror`); the list is
+    /// still derived from `grip_mode_is_wired`, so a host that leaves a mode
+    /// unwired reports the reduced list instead of advertising a refusal.
     pub available_modes: Vec<String>,
     /// Whether the `Copy` option is on (an option **inside** the mode, never a
     /// mode of its own).

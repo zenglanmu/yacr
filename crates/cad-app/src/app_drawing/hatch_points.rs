@@ -22,22 +22,24 @@
 //! # Declared P0 limits (do not read more into this form)
 //!
 //! * the interactive [`crate::draw_tool::DrawToolKind::HatchPick`] capture is
-//!   `Exact(1)` — one internal point, then **Enter** applies (Esc cancels through
-//!   the generic capture cancel); the payload is already multi-seed and P1 only
-//!   widens the arity to `AtLeast(1)`;
+//!   open-ended with a one-point minimum (`AtLeast(1)`); every additional
+//!   internal point accumulates, then **Enter** applies (Esc cancels through the
+//!   generic capture cancel);
 //! * model space only, exactly like `HATCHPOINT` (`hatch.points_not_model`);
 //! * every seed must share the first seed's elevation (`hatch.points_mixed_plane`);
 //! * boundary candidates and the island rule are the HATCHPOINT v1 set (whole
 //!   visible `Circle`/full `Ellipse`/closed `Polyline` plus stitched `LINE`/`ARC`
-//!   faces in the seed's `+Z` plane); the current selection is **not** read;
+//!   faces in the seed's `+Z` plane); the current selection is read only by the
+//!   creation-time option selectors, never as the boundary itself;
 //! * the creation-time [`HatchPickOptions`] (`boundary_set`, `excluded`,
 //!   `additions`) are applied inside this one pipeline: a boundary set narrows
 //!   the discovery sources, `excluded` removes sources **before** discovery
 //!   (re-discovery, never a forced loop deletion) and `additions` merges whole
 //!   closed loops into the result; the source entities are retained;
 //! * no gap tolerance (`HPGAPTOL`), no associativity (`HPASSOC`), no live
-//!   preview, no interactive transient remove/add state machine and no
-//!   current-viewport boundary-set default — all declared out of P0;
+//!   preview, no in-canvas object-pick mode for Remove/Add (the option
+//!   selectors consume the current selection) and no current-viewport
+//!   boundary-set default — all declared out of scope;
 //! * the boundary entities are **retained**; one transaction / one undo step.
 //!
 //! # Refusals (stable codes, nothing written)
@@ -64,7 +66,9 @@
 //! # Creation-time boundary options (`HatchPickOptions`)
 //!
 //! The options apply only to this **Pick points** payload; the `HatchPick`
-//! capture keeps collecting points only, and the Select Objects payloads
+//! capture carries them from its session option entry points
+//! (`HATCHBOUNDARYSET` / `HATCHREMOVEBOUNDARIES` / `HATCHADDBOUNDARIES`, each
+//! consuming the real current selection), and the Select Objects payloads
 //! (`Hatch`/`HatchPattern`) never read these options.
 //!
 //! * **Boundary set** — `Some(refs)` restricts every seed's discovery sources to

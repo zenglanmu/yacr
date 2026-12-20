@@ -368,7 +368,8 @@ test('SelectionCycleList maps real rows, clicks through Shift+Space and never st
   assert.ok(component.includes('data-active={active ? \'true\' : \'false\'}'));
   // Clicking a row sends the same input as Shift+Space (never a direct select).
   assert.ok(component.includes('const cycleSelection = shell.cycleSelection;'));
-  assert.ok(component.includes('setChannelUnavailable(!cycleSelection())'));
+  assert.ok(component.includes('setChannelUnavailable(!accepted)'));
+  assert.ok(component.includes('selectionCycleStepsTo(list, target)'));
   assert.ok(component.includes('onClick={cycleOnce}'));
   assert.ok(component.includes("t('status.selection_cycling.read_only')"));
   assert.ok(component.includes("t('status.selection_cycling.list_label')"));

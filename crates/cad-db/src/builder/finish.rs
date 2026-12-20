@@ -193,6 +193,24 @@ impl DrawingDatabaseBuilder {
         if let Err(error) = crate::drawing::validate_materials(&self.database) {
             self.errors.push(error.to_string());
         }
+        // Every linked viewport frame must exist, be an `AcDbViewport` in the
+        // same paper space, and be referenced by exactly one viewport row. The
+        // layouts were decoded/inserted before the entity rows, so this is the
+        // post-entity pass that proves the 1:1 link.
+        let entity_lookup = |id: EntityId| {
+            self.database
+                .entity(id)
+                .map(|entity| (entity.object.type_key.clone(), entity.space.clone()))
+        };
+        if let Err(error) = crate::drawing::validate_viewport_frames(
+            self.database
+                .layouts
+                .iter()
+                .map(|(id, layout)| (*id, layout.viewports.as_slice())),
+            &entity_lookup,
+        ) {
+            self.errors.push(error.to_string());
+        }
         if !self.errors.is_empty() {
             let joined = self.errors.join("; ");
             return Err(CadError::Invariant(format!(

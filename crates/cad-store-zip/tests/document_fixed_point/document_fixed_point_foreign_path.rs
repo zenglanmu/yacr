@@ -46,8 +46,13 @@ pub(crate) fn viewport(layer_overrides: BTreeMap<LayerId, bool>) -> PaperViewpor
         model_to_paper: Transform3::translation(point(5.0, 7.0, 0.0)),
         completeness: Completeness::Partial(vec!["viewport.clip_partial".to_string()]),
         layer_overrides,
+        frame: None,
+        source_handle: None,
+        locked: false,
+        hide_plot: false,
     }
 }
+
 /// One database that touches every persisted surface: the ten tables it writes,
 /// a block registered out of id order, two viewports, header variables (including
 /// a non-finite `$PDSIZE`) and the display side tables.

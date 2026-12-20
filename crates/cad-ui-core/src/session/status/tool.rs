@@ -62,6 +62,22 @@ pub(in crate::session) fn cad_tool(
             // The TEXTEDIT prefill, straight from the capture state: `None` for
             // every other kind and before the pick resolves.
             text_prefill: preview.text_prefill.clone(),
+            // The creation-time boundary options of a live HatchPick capture:
+            // real distinct-entity counts filled from the session's current
+            // selection through the option selectors; absent for every other
+            // tool (and on `None` when no capture owns them).
+            hatch_pick: if preview.kind == DrawToolKind::HatchPick {
+                session.hatch_pick_options().map(|options| {
+                    let counts = options.counts();
+                    CadHatchPick {
+                        boundary_set: counts.boundary_set,
+                        removed: counts.removed,
+                        added: counts.added,
+                    }
+                })
+            } else {
+                None
+            },
             params: CadToolParams {
                 // The side count is present **only** for a POLYGON capture; every
                 // other draw tool reports `null`, and the session already clears
@@ -305,6 +321,8 @@ pub(in crate::session) fn cad_tool(
             awaiting_text: false,
             // …and never carries a text prefill.
             text_prefill: None,
+            // A measurement capture has no hatch boundary options.
+            hatch_pick: None,
             params: CadToolParams {
                 sides: None,
                 fillet_radius: None,

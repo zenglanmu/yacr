@@ -77,6 +77,39 @@ export interface DynFieldStep {
   readonly effect: DynFieldEffect;
 }
 
+/** One field value the local machine has locked with `Tab`. */
+export interface DynFieldLock {
+  readonly field: DynFieldKind;
+  readonly value: number;
+}
+
+/**
+ * The typed tool-parameter key each lock field rides to the host.
+ *
+ * The lock is host state (the pointer preview and the commit are constrained by
+ * it), so the command line sends each change over the one typed
+ * `cad_set_tool_parameter` channel rather than keeping a private copy.
+ */
+export const DYN_LOCK_PARAMETERS: Readonly<Record<DynFieldKind, string>> = Object.freeze({
+  x: 'dynLockX',
+  y: 'dynLockY',
+  distance: 'dynLockDistance',
+  angle: 'dynLockAngle',
+});
+
+/** The tool-parameter key that drops every host-side lock. */
+export const DYN_LOCK_CLEAR_PARAMETER = 'dynLockClear';
+
+/** The wire request for one host lock transition. */
+export type DynLockHostOp =
+  | {
+    readonly kind: 'lock';
+    readonly field: DynFieldKind;
+    readonly parameter: string;
+    readonly value: number;
+  }
+  | { readonly kind: 'clear'; readonly parameter: string };
+
 /** Whether `text` is one complete numeric token (the shared grammar). */
 export function isDynFieldValue(text: string): boolean {
   return DYN_DECIMAL.test(text);
@@ -85,6 +118,66 @@ export function isDynFieldValue(text: string): boolean {
 /** Whether one character can seed/continue a numeric field. */
 export function isDynEntryChar(key: string): boolean {
   return key.length === 1 && /[0-9.+-]/.test(key);
+}
+
+/** The tool-parameter key for one lock field. */
+export function dynFieldLockParameter(field: DynFieldKind): string {
+  return DYN_LOCK_PARAMETERS[field];
+}
+
+/**
+ * The field values the local machine currently holds locked, in field order.
+ *
+ * Only finite numbers are reported: a text the decimal grammar accepts but
+ * `Number()` overflows to infinity is never a lock the host could accept.
+ */
+export function dynFieldLocks(state: DynFieldState | null): readonly DynFieldLock[] {
+  if (state === null) return [];
+  return state.fields
+    .filter(field => field.locked !== null && Number.isFinite(field.locked))
+    .map(field => Object.freeze({ field: field.kind, value: field.locked as number }));
+}
+
+function lockOp(lock: DynFieldLock): DynLockHostOp {
+  return Object.freeze({
+    kind: 'lock',
+    field: lock.field,
+    parameter: dynFieldLockParameter(lock.field),
+    value: lock.value,
+  });
+}
+
+/**
+ * The host lock requests one machine transition implies.
+ *
+ * Only two transitions can change the lock set: `Tab` commits one new value
+ * (the others stay), and `Escape`/`Enter`/`<` (or a new step) clears them all.
+ * The diff is general anyway: a removed or changed lock clears first, then the
+ * surviving locks are sent; an unchanged set asks for nothing. The list is empty
+ * for a no-op key, so ordinary typing sends no IPC.
+ */
+export function dynFieldLockOps(
+  previous: DynFieldState | null,
+  next: DynFieldState | null,
+): readonly DynLockHostOp[] {
+  const before = dynFieldLocks(previous);
+  const after = dynFieldLocks(next);
+  if (after.length === 0) {
+    return before.length === 0 ? [] : [Object.freeze({ kind: 'clear', parameter: DYN_LOCK_CLEAR_PARAMETER })];
+  }
+  const changed = before.some(previousLock => {
+    const current = after.find(lock => lock.field === previousLock.field);
+    return current === undefined || current.value !== previousLock.value;
+  });
+  if (changed) {
+    return [
+      Object.freeze({ kind: 'clear', parameter: DYN_LOCK_CLEAR_PARAMETER }),
+      ...after.map(lockOp),
+    ];
+  }
+  return after
+    .filter(lock => !before.some(previousLock => previousLock.field === lock.field))
+    .map(lockOp);
 }
 
 /** The kind sequence for one projected field set (the host's cycle order). */
@@ -249,6 +342,12 @@ export function dynFieldKeyDown(state: DynFieldState, key: string): DynFieldStep
         return { state: replaceField(state, focus, { invalid: true }), effect: 'none' };
       }
       const locked = Number(focused.text);
+      // The decimal grammar accepts exponents that overflow to ±Infinity; such a
+      // lock could never be carried to the host, so it is refused like any other
+      // unparsable value rather than kept as a lock nobody can obey.
+      if (!Number.isFinite(locked)) {
+        return { state: replaceField(state, focus, { invalid: true }), effect: 'none' };
+      }
       const next = replaceField(state, focus, { locked, invalid: false });
       return { state: withFocus(next, focus + 1), effect: 'none' };
     }

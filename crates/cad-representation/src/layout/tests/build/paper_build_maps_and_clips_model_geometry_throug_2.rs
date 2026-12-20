@@ -152,6 +152,10 @@ fn paper_build_draws_a_rotated_viewport_as_a_polygon_not_its_envelope() {
             model_to_paper: Transform3::scale(100.0),
             completeness: Completeness::Complete,
             layer_overrides: std::collections::BTreeMap::new(),
+            frame: None,
+            source_handle: None,
+            locked: false,
+            hide_plot: false,
         }],
     })
     .unwrap();

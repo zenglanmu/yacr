@@ -25,6 +25,7 @@ mod layer_patch;
 mod layers;
 mod layout_edit;
 mod layout_patch;
+mod layout_viewport_frames;
 mod locked_layers;
 mod materials;
 mod named_delete;
