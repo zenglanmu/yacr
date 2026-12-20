@@ -260,7 +260,17 @@ pub const FORMAT_WRITE: u32 = 2;
 /// (`General`/`Unitless`/empty), so an ordinary table keeps its lower tier and
 /// byte-identical payload; a pre-69 reader refuses the unknown ordinary fields
 /// instead of returning the wrong row order or dropping the row format.
-pub const FORMAT_MINOR: u32 = 69;
+///
+/// `70` adds the 22 extended `MLEADERSTYLE` row fields (leader
+/// colour/linetype/lineweight, arrowhead block, break size, maximum leader
+/// points, first/second segment angle, enable-landing, annotative, scale
+/// factor, default text, text colour, always-left, frame-text, right/top/bottom
+/// attachment, and block name/connection/colour/scale). Each key is omitted at
+/// its pinned default, so an ordinary style keeps its lower minor and
+/// byte-identical row; a pre-70 reader refuses the unknown row keys instead of
+/// silently dropping them. `extendLeader` has no 2024 DXF group code and stays
+/// unmodelled (not a key of this tier).
+pub const FORMAT_MINOR: u32 = 70;
 
 /// Stable failure markers.
 ///

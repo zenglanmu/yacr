@@ -10,6 +10,7 @@ import { parseGripSessionBlock } from './grip-session.ts';
 import { parseTableCellBlock } from './cad-status-parse-table.ts';
 import { isInsertAttributeProperties, isInsertAttributeText } from './cad-status-parse-attributes.ts';
 import { isValidStyleUsage } from './cad-status-parse-styles.ts';
+import { isMLeaderStyleStatus } from './cad-status-parse-mleader-style.ts';
 import { parseCadNavigation } from './navigation.ts';
 import { parseOpenProgress, parseOpenSummary } from './open-progress.ts';
 import { parseSceneLoad } from './scene-load.ts';
@@ -523,25 +524,6 @@ function isTextStyleStatus(value: unknown): boolean {
       || (finite(style.obliqueAngle) && Math.abs(style.obliqueAngle as number) <= 85))
     && flag(style.backwards) && flag(style.upsideDown) && flag(style.vertical)
     && flag(style.annotative) && flag(style.matchOrientation);
-}
-
-/** Whether `value` is one well-formed `mleaderStyles[]` row. */
-function isMLeaderStyleStatus(value: unknown): boolean {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
-  const style = value as Record<string, unknown>;
-  const finite = (raw: unknown): boolean => typeof raw === 'number' && Number.isFinite(raw);
-  const path = style.pathType;
-  const angle = style.textAngleType;
-  return typeof style.name === 'string' && style.name.trim().length > 0
-    && typeof style.current === 'boolean'
-    && isValidStyleUsage(style)
-    && (path === 'INVISIBLE' || path === 'STRAIGHT' || path === 'SPLINE')
-    && nonNegativeInteger(style.contentType) && (style.contentType as number) <= 3
-    && finite(style.textHeight) && finite(style.arrowheadSize)
-    && finite(style.landingGap) && finite(style.doglegLength)
-    && typeof style.textStyleName === 'string'
-    && nonNegativeInteger(style.leftAttachment) && (style.leftAttachment as number) <= 10
-    && (angle === 'PARALLEL' || angle === 'HORIZONTAL' || angle === 'OPTIMIZED');
 }
 
 /** Whether `value` is one well-formed `scales[]` row. */

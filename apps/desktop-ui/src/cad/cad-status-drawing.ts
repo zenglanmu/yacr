@@ -323,6 +323,31 @@ export interface CadMLeaderStyleStatus {
   readonly textStyleName: string;
   readonly leftAttachment: number;
   readonly textAngleType: 'PARALLEL' | 'HORIZONTAL' | 'OPTIMIZED' | string;
+  /** Leader-line colour token (`ByBlock`, `ByLayer`, ACI or `#rrggbb`). Absent on an older host. */
+  readonly leaderColor?: string;
+  readonly leaderLinetype?: string;
+  readonly leaderLineweight?: string;
+  readonly arrowheadBlock?: string;
+  readonly breakSize?: number;
+  readonly maxLeaderPoints?: number;
+  readonly firstSegmentAngle?: number;
+  readonly secondSegmentAngle?: number;
+  /** Automatically include landing (DXF `290`). */
+  readonly autoLanding?: boolean;
+  readonly annotative?: boolean;
+  /** Scale factor for the specify-scale control. */
+  readonly scaleFactor?: number;
+  readonly defaultText?: string;
+  readonly textColor?: string;
+  readonly alwaysLeftJustify?: boolean;
+  readonly frameText?: boolean;
+  readonly rightAttachment?: number;
+  readonly topAttachment?: number;
+  readonly bottomAttachment?: number;
+  readonly blockName?: string;
+  readonly blockConnection?: number;
+  readonly blockColor?: string;
+  readonly blockScale?: number;
 }
 
 /** One stored annotation scale (`cad_status.scales[]`, ACAD_SCALELIST). */

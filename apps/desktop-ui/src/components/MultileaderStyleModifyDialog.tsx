@@ -2,14 +2,18 @@
 //
 // Rendered inside MultileaderStyleDialog's portal so the Manager and the
 // Modify dialog share one modal shell (title, backdrop, Escape, focus return).
-// The nine host-backed fields stay editable controls (the vertical landing-gap
-// row binds the same `landingGap` draft field as the horizontal one); the text
-// style browse button opens the Text Style Manager; every other official field
-// is a disabled reference control carrying `data-pending`.
+// The host-backed fields (the base fields plus the 22 extended fields) stay
+// editable controls; the vertical landing-gap row binds the same `landingGap`
+// draft field as the horizontal one; the text style browse button opens the
+// Text Style Manager. `scaleToLayout` and `extendLeader` are the only pending
+// reference controls, and real rows are conditionally disabled by the draft
+// (multileader type, annotative state).
 import React from 'react';
 import { Button } from './primitives.tsx';
 import { useI18n } from '../context.ts';
 import {
+  MLEADER_STYLE_BOOLEAN_FIELDS,
+  MLEADER_STYLE_NUMERIC_FIELDS,
   MLEADER_STYLE_SELECT_FIELDS,
   mleaderStyleFieldErrorKey,
   mleaderStyleOptionKey,
@@ -22,6 +26,7 @@ import type {
 import {
   MLEADER_STYLE_TABS,
   mleaderStyleTab,
+  mleaderStyleRowDisabled,
 } from '../properties/mleader-style-layout.ts';
 import type {
   MLeaderStyleActionRow,
@@ -82,7 +87,32 @@ export function MultileaderStyleModifyDialog({
 
   function renderRealRow(row: MLeaderStyleRealRow) {
     const selectSpec = MLEADER_STYLE_SELECT_FIELDS.find(spec => spec.key === row.field);
+    const booleanSpec = MLEADER_STYLE_BOOLEAN_FIELDS.find(spec => spec.key === row.field);
+    const numericSpec = MLEADER_STYLE_NUMERIC_FIELDS.find(spec => spec.key === row.field);
     const fieldError = mleaderStyleFieldErrorKey(row.field, draft[row.field]);
+    const rowDisabled = disabled || mleaderStyleRowDisabled(row.field, draft);
+    if (booleanSpec) {
+      return (
+        <div key={row.id} className="mleader-style__field-wrap">
+          <label
+            className={['mleader-style__check', fieldError !== null ? 'is-invalid' : ''].filter(Boolean).join(' ')}
+          >
+            <input
+              id={`mleader-style-${row.id.replace(/^real\./, '')}`}
+              type="checkbox"
+              checked={String(draft[row.field]) === 'true'}
+              disabled={rowDisabled}
+              data-disabled-by-state={disabled ? undefined : (rowDisabled ? 'true' : undefined)}
+              onChange={event => onFieldChange(row.field, event.target.checked ? 'true' : 'false')}
+            />
+            <span>{t(row.labelKey)}</span>
+          </label>
+          {row.noteKey ? (
+            <p className="mleader-style__mapnote" data-mapping-note={row.field}>{t(row.noteKey)}</p>
+          ) : null}
+        </div>
+      );
+    }
     return (
       <div key={row.id} className="mleader-style__field-wrap">
         <label
@@ -93,7 +123,8 @@ export function MultileaderStyleModifyDialog({
             <select
               id="mleader-style-textStyleName"
               value={draft.textStyleName}
-              disabled={disabled}
+              disabled={rowDisabled}
+              data-disabled-by-state={disabled ? undefined : (rowDisabled ? 'true' : undefined)}
               onChange={event => onFieldChange(row.field, event.target.value)}
             >
               {textStyleOptions.map(name => (
@@ -104,7 +135,8 @@ export function MultileaderStyleModifyDialog({
             <select
               id={`mleader-style-${row.field}`}
               value={draft[row.field]}
-              disabled={disabled}
+              disabled={rowDisabled}
+              data-disabled-by-state={disabled ? undefined : (rowDisabled ? 'true' : undefined)}
               onChange={event => onFieldChange(row.field, event.target.value)}
             >
               {selectSpec.options.map(value => (
@@ -115,11 +147,14 @@ export function MultileaderStyleModifyDialog({
             <input
               id={`mleader-style-${row.id.replace(/^real\./, '')}`}
               type="text"
-              inputMode={row.field === 'leftAttachment' ? 'numeric' : 'decimal'}
+              inputMode={numericSpec === undefined
+                ? 'text'
+                : (numericSpec.kind === 'integer' ? 'numeric' : 'decimal')}
               value={draft[row.field]}
               autoComplete="off"
               spellCheck={false}
-              disabled={disabled}
+              disabled={rowDisabled}
+              data-disabled-by-state={disabled ? undefined : (rowDisabled ? 'true' : undefined)}
               aria-invalid={fieldError !== null || undefined}
               onChange={event => onFieldChange(row.field, event.target.value)}
             />

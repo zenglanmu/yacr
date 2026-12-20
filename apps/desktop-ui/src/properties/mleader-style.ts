@@ -8,16 +8,30 @@
 import type { CadMLeaderStyleStatus, CadStatus } from '../cad/cad-status.ts';
 
 export type MLeaderStyleNumericField =
-  | 'textHeight' | 'arrowheadSize' | 'landingGap' | 'doglegLength' | 'leftAttachment';
-export type MLeaderStyleSelectField = 'pathType' | 'contentType' | 'textAngleType';
-export type MLeaderStyleField = MLeaderStyleNumericField | MLeaderStyleSelectField | 'textStyleName';
+  | 'textHeight' | 'arrowheadSize' | 'landingGap' | 'doglegLength' | 'leftAttachment'
+  | 'breakSize' | 'maxLeaderPoints' | 'firstSegmentAngle' | 'secondSegmentAngle'
+  | 'scaleFactor' | 'rightAttachment' | 'topAttachment' | 'bottomAttachment' | 'blockScale';
+export type MLeaderStyleSelectField = 'pathType' | 'contentType' | 'textAngleType' | 'blockConnection';
+export type MLeaderStyleBooleanField =
+  | 'autoLanding' | 'annotative' | 'alwaysLeftJustify' | 'frameText';
+export type MLeaderStyleTextField =
+  | 'textStyleName' | 'leaderColor' | 'leaderLinetype' | 'leaderLineweight' | 'arrowheadBlock'
+  | 'defaultText' | 'textColor' | 'blockName' | 'blockColor';
+export type MLeaderStyleField =
+  | MLeaderStyleNumericField
+  | MLeaderStyleSelectField
+  | MLeaderStyleBooleanField
+  | MLeaderStyleTextField;
 
 export interface MLeaderStyleNumericSpec {
   readonly key: MLeaderStyleNumericField;
   /** The host's MLEADERSTYLE variable name. */
   readonly variable: string;
-  readonly kind: 'positive' | 'nonNegative' | 'integer';
+  readonly kind: 'positive' | 'nonNegative' | 'integer' | 'finite';
+  readonly min?: number;
   readonly max?: number;
+  /** Optional catalog key for a range refusal (defaults to integer_range). */
+  readonly rangeKey?: string;
 }
 
 export const MLEADER_STYLE_NUMERIC_FIELDS: readonly MLeaderStyleNumericSpec[] = Object.freeze([
@@ -26,25 +40,141 @@ export const MLEADER_STYLE_NUMERIC_FIELDS: readonly MLeaderStyleNumericSpec[] = 
   Object.freeze({ key: 'landingGap', variable: 'LANDING_GAP', kind: 'nonNegative' }),
   Object.freeze({ key: 'doglegLength', variable: 'DOGLEG_LENGTH', kind: 'nonNegative' }),
   Object.freeze({ key: 'leftAttachment', variable: 'LEFT_ATTACHMENT', kind: 'integer', max: 10 }),
+  Object.freeze({ key: 'breakSize', variable: 'BREAK_SIZE', kind: 'nonNegative' }),
+  Object.freeze({
+    key: 'maxLeaderPoints', variable: 'MAX_LEADER_POINTS', kind: 'integer', max: 2147483647,
+    rangeKey: 'mleader_style.error.integer_nonnegative',
+  }),
+  Object.freeze({ key: 'firstSegmentAngle', variable: 'FIRST_SEGMENT_ANGLE', kind: 'finite' }),
+  Object.freeze({ key: 'secondSegmentAngle', variable: 'SECOND_SEGMENT_ANGLE', kind: 'finite' }),
+  Object.freeze({ key: 'scaleFactor', variable: 'SCALE_FACTOR', kind: 'positive' }),
+  Object.freeze({ key: 'rightAttachment', variable: 'RIGHT_ATTACHMENT', kind: 'integer', max: 10 }),
+  Object.freeze({ key: 'topAttachment', variable: 'TOP_ATTACHMENT', kind: 'integer', max: 10 }),
+  Object.freeze({ key: 'bottomAttachment', variable: 'BOTTOM_ATTACHMENT', kind: 'integer', max: 10 }),
+  Object.freeze({ key: 'blockScale', variable: 'BLOCK_SCALE', kind: 'positive' }),
 ]);
+
+export const MLEADER_STYLE_NUMERIC_DEFAULTS: Readonly<Record<MLeaderStyleNumericField, number>> =
+  Object.freeze({
+    textHeight: 0.18,
+    arrowheadSize: 0.18,
+    landingGap: 0.09,
+    doglegLength: 0.36,
+    leftAttachment: 1,
+    breakSize: 0.125,
+    maxLeaderPoints: 2,
+    firstSegmentAngle: 0,
+    secondSegmentAngle: 0,
+    scaleFactor: 1,
+    rightAttachment: 1,
+    topAttachment: 0,
+    bottomAttachment: 4,
+    blockScale: 1,
+  });
 
 export const MLEADER_PATH_TYPES: readonly string[] = Object.freeze(['INVISIBLE', 'STRAIGHT', 'SPLINE']);
 export const MLEADER_CONTENT_TYPES: readonly string[] = Object.freeze(['0', '1', '2', '3']);
 export const MLEADER_TEXT_ANGLES: readonly string[] = Object.freeze(['PARALLEL', 'HORIZONTAL', 'OPTIMIZED']);
+export const MLEADER_BLOCK_CONNECTIONS: readonly string[] = Object.freeze(['0', '1']);
 
 export const MLEADER_STYLE_SELECT_FIELDS: readonly {
   readonly key: MLeaderStyleSelectField;
   readonly variable: string;
   readonly options: readonly string[];
+  readonly defaultValue: string;
 }[] = Object.freeze([
-  Object.freeze({ key: 'pathType', variable: 'PATH_TYPE', options: MLEADER_PATH_TYPES }),
-  Object.freeze({ key: 'contentType', variable: 'CONTENT_TYPE', options: MLEADER_CONTENT_TYPES }),
-  Object.freeze({ key: 'textAngleType', variable: 'TEXT_ANGLE_TYPE', options: MLEADER_TEXT_ANGLES }),
+  Object.freeze({
+    key: 'pathType', variable: 'PATH_TYPE', options: MLEADER_PATH_TYPES, defaultValue: 'STRAIGHT',
+  }),
+  Object.freeze({
+    key: 'contentType', variable: 'CONTENT_TYPE', options: MLEADER_CONTENT_TYPES, defaultValue: '2',
+  }),
+  Object.freeze({
+    key: 'textAngleType', variable: 'TEXT_ANGLE_TYPE', options: MLEADER_TEXT_ANGLES,
+    defaultValue: 'HORIZONTAL',
+  }),
+  Object.freeze({
+    key: 'blockConnection', variable: 'BLOCK_CONNECTION', options: MLEADER_BLOCK_CONNECTIONS,
+    defaultValue: '0',
+  }),
+]);
+
+export const MLEADER_STYLE_BOOLEAN_FIELDS: readonly {
+  readonly key: MLeaderStyleBooleanField;
+  readonly variable: string;
+  readonly defaultValue: boolean;
+}[] = Object.freeze([
+  Object.freeze({ key: 'autoLanding', variable: 'AUTO_LANDING', defaultValue: true }),
+  Object.freeze({ key: 'annotative', variable: 'ANNOTATIVE', defaultValue: false }),
+  Object.freeze({ key: 'alwaysLeftJustify', variable: 'ALWAYS_LEFT_JUSTIFY', defaultValue: false }),
+  Object.freeze({ key: 'frameText', variable: 'FRAME_TEXT', defaultValue: false }),
+]);
+
+export const MLEADER_STYLE_BOOLEAN_DEFAULTS: Readonly<Record<MLeaderStyleBooleanField, boolean>> =
+  Object.freeze({
+    autoLanding: true,
+    annotative: false,
+    alwaysLeftJustify: false,
+    frameText: false,
+  });
+
+export interface MLeaderStyleTextSpec {
+  readonly key: MLeaderStyleTextField;
+  readonly variable: string;
+  readonly defaultValue: string;
+  /** Required (non-empty) value. */
+  readonly required?: boolean;
+  /** A colour token instead of free text. */
+  readonly color?: boolean;
+  readonly errorKey: string;
+}
+
+export const MLEADER_STYLE_TEXT_FIELDS: readonly MLeaderStyleTextSpec[] = Object.freeze([
+  Object.freeze({
+    key: 'textStyleName', variable: 'TEXT_STYLE', defaultValue: '', required: true,
+    errorKey: 'mleader_style.error.text_style',
+  }),
+  Object.freeze({
+    key: 'leaderColor', variable: 'LEADER_COLOR', defaultValue: 'ByBlock', required: true,
+    color: true, errorKey: 'mleader_style.error.color',
+  }),
+  Object.freeze({
+    key: 'leaderLinetype', variable: 'LEADER_LINETYPE', defaultValue: 'ByBlock', required: true,
+    errorKey: 'mleader_style.error.text',
+  }),
+  Object.freeze({
+    key: 'leaderLineweight', variable: 'LEADER_LINEWEIGHT', defaultValue: 'ByBlock', required: true,
+    errorKey: 'mleader_style.error.text',
+  }),
+  Object.freeze({
+    key: 'arrowheadBlock', variable: 'ARROWHEAD_BLOCK', defaultValue: '',
+    errorKey: 'mleader_style.error.text',
+  }),
+  Object.freeze({
+    key: 'defaultText', variable: 'DEFAULT_TEXT', defaultValue: '',
+    errorKey: 'mleader_style.error.text',
+  }),
+  Object.freeze({
+    key: 'textColor', variable: 'TEXT_COLOR', defaultValue: 'ByBlock', required: true,
+    color: true, errorKey: 'mleader_style.error.color',
+  }),
+  Object.freeze({
+    key: 'blockName', variable: 'BLOCK_NAME', defaultValue: '',
+    errorKey: 'mleader_style.error.text',
+  }),
+  Object.freeze({
+    key: 'blockColor', variable: 'BLOCK_COLOR', defaultValue: 'ByBlock', required: true,
+    color: true, errorKey: 'mleader_style.error.color',
+  }),
 ]);
 
 export const MLEADER_STYLE_FIELDS: readonly MLeaderStyleField[] = Object.freeze([
-  'textHeight', 'arrowheadSize', 'landingGap', 'doglegLength',
-  'pathType', 'contentType', 'leftAttachment', 'textAngleType', 'textStyleName',
+  'pathType', 'leaderColor', 'leaderLinetype', 'leaderLineweight', 'arrowheadBlock',
+  'arrowheadSize', 'breakSize', 'maxLeaderPoints', 'firstSegmentAngle', 'secondSegmentAngle',
+  'autoLanding', 'doglegLength', 'annotative', 'scaleFactor', 'contentType', 'defaultText',
+  'textStyleName', 'textAngleType', 'textColor', 'textHeight', 'alwaysLeftJustify', 'frameText',
+  'leftAttachment', 'rightAttachment', 'landingGap', 'topAttachment', 'bottomAttachment',
+  'blockName', 'blockConnection', 'blockColor', 'blockScale',
 ]);
 
 export type MLeaderStyleDraft = Readonly<Record<MLeaderStyleField, string>>;
@@ -177,6 +307,7 @@ export interface MLeaderStyleModifyPlan {
 
 const CONTROL = /[\u0000-\u001f\u007f]/;
 const NUMBER = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/;
+const COLOR_TOKEN = /^(?:ByBlock|ByLayer|None|\d{1,3}|#[0-9a-fA-F]{6})$/;
 
 /** Whether typed text is the bare `MLEADERSTYLE` dialog selector. */
 export function isMLeaderStyleDialogCommand(text: unknown): boolean {
@@ -261,16 +392,50 @@ export function mleaderStyleIsStandard(rawName: unknown): boolean {
 
 /** The editable draft strings for one style row. */
 export function mleaderStyleDraft(style: CadMLeaderStyleStatus): MLeaderStyleDraft {
+  const number = (key: MLeaderStyleNumericField): string => {
+    const stored = style[key];
+    return String(typeof stored === 'number' ? stored : MLEADER_STYLE_NUMERIC_DEFAULTS[key]);
+  };
+  const flag = (key: MLeaderStyleBooleanField): string => {
+    const stored = style[key];
+    return String(typeof stored === 'boolean' ? stored : MLEADER_STYLE_BOOLEAN_DEFAULTS[key]);
+  };
+  const text = (key: MLeaderStyleTextField, fallback: string): string => {
+    const stored = style[key];
+    return typeof stored === 'string' ? stored : fallback;
+  };
   return {
-    textHeight: String(style.textHeight),
-    arrowheadSize: String(style.arrowheadSize),
-    landingGap: String(style.landingGap),
-    doglegLength: String(style.doglegLength),
-    leftAttachment: String(style.leftAttachment),
+    textHeight: number('textHeight'),
+    arrowheadSize: number('arrowheadSize'),
+    landingGap: number('landingGap'),
+    doglegLength: number('doglegLength'),
+    leftAttachment: number('leftAttachment'),
+    breakSize: number('breakSize'),
+    maxLeaderPoints: number('maxLeaderPoints'),
+    firstSegmentAngle: number('firstSegmentAngle'),
+    secondSegmentAngle: number('secondSegmentAngle'),
+    scaleFactor: number('scaleFactor'),
+    rightAttachment: number('rightAttachment'),
+    topAttachment: number('topAttachment'),
+    bottomAttachment: number('bottomAttachment'),
+    blockScale: number('blockScale'),
     pathType: String(style.pathType).toUpperCase(),
     contentType: String(style.contentType),
     textAngleType: String(style.textAngleType).toUpperCase(),
-    textStyleName: style.textStyleName ?? '',
+    blockConnection: style.blockConnection === undefined ? '0' : String(style.blockConnection),
+    autoLanding: flag('autoLanding'),
+    annotative: flag('annotative'),
+    alwaysLeftJustify: flag('alwaysLeftJustify'),
+    frameText: flag('frameText'),
+    textStyleName: text('textStyleName', ''),
+    leaderColor: text('leaderColor', 'ByBlock'),
+    leaderLinetype: text('leaderLinetype', 'ByBlock'),
+    leaderLineweight: text('leaderLineweight', 'ByBlock'),
+    arrowheadBlock: text('arrowheadBlock', ''),
+    defaultText: text('defaultText', ''),
+    textColor: text('textColor', 'ByBlock'),
+    blockName: text('blockName', ''),
+    blockColor: text('blockColor', 'ByBlock'),
   };
 }
 
@@ -284,20 +449,35 @@ export function mleaderStyleFieldErrorKey(field: MLeaderStyleField, raw: unknown
     if (!Number.isFinite(number)) return 'mleader_style.error.number';
     if (numeric.kind === 'integer') {
       if (!/^[+-]?\d+$/.test(text) || !Number.isInteger(number)) return 'mleader_style.error.integer';
-      if (number < 0 || number > (numeric.max ?? 10)) return 'mleader_style.error.integer_range';
+      const min = numeric.min ?? 0;
+      const max = numeric.max ?? 10;
+      if (number < min || number > max) return numeric.rangeKey ?? 'mleader_style.error.integer_range';
       return null;
     }
     if (numeric.kind === 'positive' && number <= 0) return 'mleader_style.error.positive';
     if (numeric.kind === 'nonNegative' && number < 0) return 'mleader_style.error.nonnegative';
     return null;
   }
-  if (field === 'textStyleName') {
-    if (text.length === 0 || CONTROL.test(text) || text.includes('"')) return 'mleader_style.error.text_style';
+  const boolean = MLEADER_STYLE_BOOLEAN_FIELDS.find(spec => spec.key === field);
+  if (boolean) {
+    return text === 'true' || text === 'false' ? null : 'mleader_style.error.boolean';
+  }
+  const textSpec = MLEADER_STYLE_TEXT_FIELDS.find(spec => spec.key === field);
+  if (textSpec) {
+    if (CONTROL.test(text) || text.includes('"')) return textSpec.errorKey;
+    if (textSpec.color) {
+      if (!COLOR_TOKEN.test(text)) return 'mleader_style.error.color';
+      if (/^\d{1,3}$/.test(text) && Number(text) > 257) return 'mleader_style.error.color';
+      return null;
+    }
+    if (textSpec.required && text.length === 0) return textSpec.errorKey;
     return null;
   }
   const select = MLEADER_STYLE_SELECT_FIELDS.find(spec => spec.key === field);
   if (!select) return 'mleader_style.error.number';
-  const normalized = field === 'contentType' ? text : text.toUpperCase();
+  const normalized = select.key === 'contentType' || select.key === 'blockConnection'
+    ? text
+    : text.toUpperCase();
   return select.options.includes(normalized) ? null : 'mleader_style.error.option';
 }
 
@@ -311,33 +491,43 @@ export function mleaderStyleModifyPlan(
     const raw = String(draft[spec.key] ?? '').trim();
     const errorKey = mleaderStyleFieldErrorKey(spec.key, raw);
     if (errorKey !== null) return { assignments: [], errorKey, changed: false };
-    if (Number(raw) === style[spec.key]) continue;
+    const stored = style[spec.key];
+    const current = typeof stored === 'number' ? stored : MLEADER_STYLE_NUMERIC_DEFAULTS[spec.key];
+    if (Number(raw) === current) continue;
     assignments.push([spec.variable, raw]);
   }
   for (const spec of MLEADER_STYLE_SELECT_FIELDS) {
     const raw = String(draft[spec.key] ?? '').trim();
     const errorKey = mleaderStyleFieldErrorKey(spec.key, raw);
     if (errorKey !== null) return { assignments: [], errorKey, changed: false };
-    if (spec.key === 'contentType') {
-      if (Number(raw) === style.contentType) continue;
-      assignments.push([spec.variable, raw]);
-    } else if (spec.key === 'pathType') {
-      const value = raw.toUpperCase();
-      if (value === String(style.pathType).toUpperCase()) continue;
-      assignments.push([spec.variable, value]);
-    } else {
-      const value = raw.toUpperCase();
-      if (value === String(style.textAngleType).toUpperCase()) continue;
-      assignments.push([spec.variable, value]);
-    }
+    const stored = style[spec.key];
+    const normalize = (value: string): string =>
+      spec.key === 'contentType' || spec.key === 'blockConnection' ? value : value.toUpperCase();
+    const current = stored === undefined ? spec.defaultValue : normalize(String(stored));
+    const value = normalize(raw);
+    if (value === current) continue;
+    assignments.push([spec.variable, value]);
   }
-  const textStyle = String(draft.textStyleName ?? '').trim();
-  const textStyleError = mleaderStyleFieldErrorKey('textStyleName', textStyle);
-  if (textStyleError !== null) return { assignments: [], errorKey: textStyleError, changed: false };
-  if (textStyle !== (style.textStyleName ?? '')) {
-    const token = mleaderStyleNameToken(textStyle);
-    if (token === null) return { assignments: [], errorKey: 'mleader_style.error.text_style', changed: false };
-    assignments.push(['TEXT_STYLE', token]);
+  for (const spec of MLEADER_STYLE_BOOLEAN_FIELDS) {
+    const raw = String(draft[spec.key] ?? '').trim();
+    const errorKey = mleaderStyleFieldErrorKey(spec.key, raw);
+    if (errorKey !== null) return { assignments: [], errorKey, changed: false };
+    const stored = style[spec.key];
+    const current = typeof stored === 'boolean' ? stored : spec.defaultValue;
+    if ((raw === 'true') === current) continue;
+    assignments.push([spec.variable, raw === 'true' ? 'ON' : 'OFF']);
+  }
+  for (const spec of MLEADER_STYLE_TEXT_FIELDS) {
+    const raw = String(draft[spec.key] ?? '').trim();
+    const errorKey = mleaderStyleFieldErrorKey(spec.key, raw);
+    if (errorKey !== null) {
+      return { assignments: [], errorKey, changed: false };
+    }
+    const stored = style[spec.key];
+    const current = typeof stored === 'string' ? stored.trim() : spec.defaultValue;
+    if (raw === current) continue;
+    const token = raw.length === 0 ? '""' : (/\s/.test(raw) ? `"${raw}"` : raw);
+    assignments.push([spec.variable, token]);
   }
   return { assignments, errorKey: null, changed: assignments.length > 0 };
 }
@@ -357,6 +547,11 @@ export function mleaderStyleModifyCommand(
 export function mleaderStyleOptionKey(field: MLeaderStyleSelectField, value: string): string {
   if (field === 'pathType') return `mleader_style.path.${value.toLowerCase()}`;
   if (field === 'textAngleType') return `mleader_style.angle.${value.toLowerCase()}`;
+  if (field === 'blockConnection') {
+    return value === '1'
+      ? 'mleader_style.blockConnection.insertion'
+      : 'mleader_style.blockConnection.center';
+  }
   switch (value) {
     case '0': return 'mleader_style.content.none';
     case '1': return 'mleader_style.content.block';

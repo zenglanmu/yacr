@@ -464,6 +464,8 @@ mod tests_multileader_fixtures;
 #[cfg(test)]
 mod tests_multileader_line_edit_roundtrip;
 #[cfg(test)]
+mod tests_mleader_style_extended;
+#[cfg(test)]
 mod tests_table_export;
 #[cfg(test)]
 mod tests_xclip;

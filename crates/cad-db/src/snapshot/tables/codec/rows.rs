@@ -234,7 +234,10 @@ use super::*;
     }
     pub(crate) fn decode_mleader_style(row: &Value) -> Result<MLeaderStyle, String> {
         let mut reader = Reader::new(row, "multileader style")?;
-        let style = MLeaderStyle { id: reader.id("id")?, name: reader.string("name")?,
+        // The eleven base fields are required; the 22 minor-70 extended fields
+        // are omitted at their default and decode back to the pinned default
+        // when absent (a pre-70 row), so an old archive opens unchanged.
+        let mut style = MLeaderStyle { id: reader.id("id")?, name: reader.string("name")?,
             path_type: read_unit_tag(&reader.take("path_type")?, "path_type", &[
                 ("invisible", MLeaderPathType::Invisible),
                 ("straight-line-segments", MLeaderPathType::StraightLineSegments),
@@ -252,9 +255,115 @@ use super::*;
                      MLeaderTextAngle::ParallelToLastLeaderLine),
                     ("horizontal", MLeaderTextAngle::Horizontal),
                     ("optimized", MLeaderTextAngle::Optimized) ])?,
+            ..MLeaderStyle::standard_metric(MLeaderStyleId(0))
         };
+        if let Some(value) = reader
+            .optional("leader_color", |value| {
+                decode_mleader_color(value, "leader_color")
+            })?
+        {
+            style.leader_color = value;
+        }
+        if let Some(value) = reader.opt_text("leader_linetype")? {
+            style.leader_linetype = value;
+        }
+        if let Some(value) = reader.opt_text("leader_lineweight")? {
+            style.leader_lineweight = value;
+        }
+        if let Some(value) = reader.opt_text("arrowhead_block")? {
+            style.arrowhead_block = value;
+        }
+        if let Some(value) = reader.opt_num("break_size")? {
+            style.break_size = value;
+        }
+        if let Some(value) = reader.optional("max_leader_points", |value| {
+            value_of_i32(value, "max_leader_points")
+        })? {
+            style.max_leader_points = value;
+        }
+        if let Some(value) = reader.opt_num("first_segment_angle")? {
+            style.first_segment_angle = value;
+        }
+        if let Some(value) = reader.opt_num("second_segment_angle")? {
+            style.second_segment_angle = value;
+        }
+        if let Some(value) = reader.opt_flag("enable_landing")? {
+            style.enable_landing = value;
+        }
+        if let Some(value) = reader.opt_flag("annotative")? {
+            style.annotative = value;
+        }
+        if let Some(value) = reader.opt_num("scale_factor")? {
+            style.scale_factor = value;
+        }
+        if let Some(value) = reader.opt_text("default_text")? {
+            style.default_text = value;
+        }
+        if let Some(value) = reader
+            .optional("text_color", |value| {
+                decode_mleader_color(value, "text_color")
+            })?
+        {
+            style.text_color = value;
+        }
+        if let Some(value) = reader.opt_flag("text_always_left")? {
+            style.text_always_left = value;
+        }
+        if let Some(value) = reader.opt_flag("text_frame")? {
+            style.text_frame = value;
+        }
+        if let Some(value) = reader.opt_int("right_attachment")? {
+            style.right_attachment = value;
+        }
+        if let Some(value) = reader.opt_int("top_attachment")? {
+            style.top_attachment = value;
+        }
+        if let Some(value) = reader.opt_int("bottom_attachment")? {
+            style.bottom_attachment = value;
+        }
+        if let Some(value) = reader.opt_text("block_name")? {
+            style.block_name = value;
+        }
+        if let Some(value) = reader.opt_int("block_connection")? {
+            style.block_connection = value;
+        }
+        if let Some(value) = reader
+            .optional("block_color", |value| {
+                decode_mleader_color(value, "block_color")
+            })?
+        {
+            style.block_color = value;
+        }
+        if let Some(value) = reader.opt_num("block_scale")? {
+            style.block_scale = value;
+        }
         reader.finish()?;
         Ok(style)
+    }
+    /// One stored multileader colour: an optional ACI index and an optional
+    /// packed true-colour value, both omitted when null.
+    pub(crate) fn encode_mleader_color(color: &MLeaderColor) -> Value {
+        row! {
+            "index" => color.index.map_or(Value::Null, Value::from),
+            "true_color" => color.true_color.map_or(Value::Null, Value::from),
+        }
+    }
+    pub(crate) fn decode_mleader_color(value: &Value, field: &str) -> Result<MLeaderColor, String> {
+        let mut reader = Reader::new(value, "mleader_color")?;
+        let index = reader.optional("index", |value| {
+            let raw = value
+                .as_u64()
+                .ok_or_else(|| "index: expected an unsigned integer".to_string())?;
+            u16::try_from(raw).map_err(|_| format!("index: {raw} is out of range"))
+        })?;
+        let true_color = reader.optional("true_color", |value| {
+            let raw = value
+                .as_i64()
+                .ok_or_else(|| "true_color: expected an integer".to_string())?;
+            i32::try_from(raw).map_err(|_| format!("true_color: {raw} is out of range"))
+        })?;
+        reader.finish()?;
+        Ok(MLeaderColor { index, true_color })
     }
     pub(crate) fn decode_linetype(row: &Value) -> Result<LineType, String> {
         let mut reader = Reader::new(row, "linetype")?;
@@ -449,6 +558,10 @@ use super::*;
     pub(crate) fn value_of_i16(value: &Value, field: &str) -> Result<i16, String> {
         let raw = value.as_i64().ok_or_else(|| format!("{field}: expected an integer"))?;
         i16::try_from(raw).map_err(|_| format!("{field}: {raw} is out of range"))
+    }
+    pub(crate) fn value_of_i32(value: &Value, field: &str) -> Result<i32, String> {
+        let raw = value.as_i64().ok_or_else(|| format!("{field}: expected an integer"))?;
+        i32::try_from(raw).map_err(|_| format!("{field}: {raw} is out of range"))
     }
     pub(crate) fn value_of_u32(value: &Value, field: &str) -> Result<u32, String> {
         value_of_uint(value, field) }

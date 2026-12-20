@@ -35,7 +35,7 @@ use cad_domain::ymodel::json::{decode_f64, decode_point3, encode_f64, encode_poi
 use cad_domain::ymodel::{PersistentId, PersistentIdOf};
 use cad_domain::{
     BlockId, Completeness, DimStyleId, EntityId, LayerId, LayoutId, LinetypeId, MLeaderPathType,
-    MLeaderStyleId, MLeaderTextAngle, Point3, ScaleId, StyleId, Transform3,
+    MLeaderColor, MLeaderStyleId, MLeaderTextAngle, Point3, ScaleId, StyleId, Transform3,
 };
 pub(crate) use codec::{
     decode, decode_layer_attributes, encode, encode_layer_attributes, pid, value_of_id,

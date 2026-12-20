@@ -224,6 +224,68 @@ pub struct CadMLeaderStyleStatus {
     pub left_attachment: i16,
     /// `PARALLEL`, `HORIZONTAL` or `OPTIMIZED`.
     pub text_angle_type: String,
+    // ── Extended fields (stored-only unless the creation snapshot consumes
+    // them; every value is copied verbatim from `cad_db::MLeaderStyle`).
+    /// Leader-line colour token (`ByBlock`, `ByLayer`, ACI or `#rrggbb`).
+    pub leader_color: String,
+    /// Leader-line linetype token (`ByBlock` by default).
+    pub leader_linetype: String,
+    /// Leader-line lineweight token (`ByBlock` by default).
+    pub leader_lineweight: String,
+    /// Arrowhead block name (`""` = built-in arrow).
+    pub arrowhead_block: String,
+    /// Leader break gap size (`0.125` by default).
+    pub break_size: f64,
+    /// Maximum leader points (`2` by default).
+    pub max_leader_points: i32,
+    /// First segment angle constraint.
+    pub first_segment_angle: f64,
+    /// Second segment angle constraint.
+    pub second_segment_angle: f64,
+    /// Automatically include landing (`enable_landing`, DXF `290`).
+    pub auto_landing: bool,
+    /// Annotative flag (stored-only; no annotation-scaling behaviour yet).
+    pub annotative: bool,
+    /// Scale factor for the specify-scale control (stored-only).
+    pub scale_factor: f64,
+    /// Default MText contents.
+    pub default_text: String,
+    /// Text colour token (`ByBlock`, `ByLayer`, ACI or `#rrggbb`).
+    pub text_color: String,
+    /// Always left justify.
+    pub always_left_justify: bool,
+    /// Frame text.
+    pub frame_text: bool,
+    /// Right text attachment (`0..=10`).
+    pub right_attachment: i16,
+    /// Top text attachment (`0..=10`; stored-only with the Horizontal default).
+    pub top_attachment: i16,
+    /// Bottom text attachment (`0..=10`; stored-only with the Horizontal default).
+    pub bottom_attachment: i16,
+    /// Block content name (`""` = none).
+    pub block_name: String,
+    /// Block content connection (`0` extents, `1` insertion point).
+    pub block_connection: i16,
+    /// Block content colour token.
+    pub block_color: String,
+    /// Block content scale (single value written to all three axes).
+    pub block_scale: f64,
+}
+
+/// One stored multileader colour as the canonical token the dialog edits:
+/// a packed true colour as `#rrggbb`, otherwise `ByBlock`/`ByLayer`/`None`/
+/// the ACI index.
+fn mleader_color_token(color: &cad_domain::MLeaderColor) -> String {
+    if let Some(rgb) = color.true_color {
+        return format!("#{:06x}", (rgb as u32) & 0x00ff_ffff);
+    }
+    match color.index {
+        Some(0) => "ByBlock".to_string(),
+        Some(256) => "ByLayer".to_string(),
+        Some(257) => "None".to_string(),
+        Some(index) => index.to_string(),
+        None => "ByBlock".to_string(),
+    }
 }
 
 impl CadMLeaderStyleStatus {
@@ -252,6 +314,28 @@ impl CadMLeaderStyleStatus {
             text_style_name: style.text_style_name.clone(),
             left_attachment: style.left_attachment,
             text_angle_type: style.text_angle_type.token().to_string(),
+            leader_color: mleader_color_token(&style.leader_color),
+            leader_linetype: style.leader_linetype.clone(),
+            leader_lineweight: style.leader_lineweight.clone(),
+            arrowhead_block: style.arrowhead_block.clone(),
+            break_size: style.break_size,
+            max_leader_points: style.max_leader_points,
+            first_segment_angle: style.first_segment_angle,
+            second_segment_angle: style.second_segment_angle,
+            auto_landing: style.enable_landing,
+            annotative: style.annotative,
+            scale_factor: style.scale_factor,
+            default_text: style.default_text.clone(),
+            text_color: mleader_color_token(&style.text_color),
+            always_left_justify: style.text_always_left,
+            frame_text: style.text_frame,
+            right_attachment: style.right_attachment,
+            top_attachment: style.top_attachment,
+            bottom_attachment: style.bottom_attachment,
+            block_name: style.block_name.clone(),
+            block_connection: style.block_connection,
+            block_color: mleader_color_token(&style.block_color),
+            block_scale: style.block_scale,
         }
     }
 }

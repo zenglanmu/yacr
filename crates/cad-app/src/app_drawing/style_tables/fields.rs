@@ -11,7 +11,7 @@
 //! ASCII case-insensitive.
 
 use cad_db::{DimStyle, MLeaderStyle};
-use cad_domain::{MLeaderPathType, MLeaderTextAngle};
+use cad_domain::{MLeaderColor, MLeaderPathType, MLeaderTextAngle};
 
 /// The drawing-table lookups the [`DimStyle`] field grammar needs.
 ///
@@ -29,6 +29,23 @@ pub(crate) struct DimStyleLookups<'a> {
     pub(crate) lineweight: &'a dyn Fn(&str) -> Result<String, String>,
     /// Resolve a BLOCK-table name to its registered spelling (`None` when the
     /// table has no such block).
+    pub(crate) block: &'a dyn Fn(&str) -> Option<String>,
+}
+
+/// The drawing-table lookups the [`MLeaderStyle`] field grammar needs.
+///
+/// The caller supplies them from the authoritative database, so a name write
+/// can never store a dangling linetype, lineweight, block or text-style
+/// reference. The rules mirror [`DimStyleLookups`].
+pub(crate) struct MLeaderStyleLookups<'a> {
+    /// Whether a STYLE-table entry has this name.
+    pub(crate) text_style: &'a dyn Fn(&str) -> bool,
+    /// Canonicalize a linetype token: `ByLayer`/`ByBlock` or a table name.
+    pub(crate) linetype: &'a dyn Fn(&str) -> Result<String, String>,
+    /// Canonicalize a lineweight token: `ByLayer`/`ByBlock`/`Default` or a
+    /// canonical millimetre value.
+    pub(crate) lineweight: &'a dyn Fn(&str) -> Result<String, String>,
+    /// Resolve a BLOCK-table name to its registered spelling.
     pub(crate) block: &'a dyn Fn(&str) -> Option<String>,
 }
 
@@ -190,7 +207,7 @@ pub(crate) fn apply_mleader_style_field(
     style: &mut MLeaderStyle,
     field: &str,
     value: &str,
-    text_style_known: impl Fn(&str) -> bool,
+    lookups: &MLeaderStyleLookups<'_>,
 ) -> Result<(), String> {
     let key = field.to_ascii_lowercase();
     match key.as_str() {
@@ -199,7 +216,7 @@ pub(crate) fn apply_mleader_style_field(
         "landing_gap" | "42" => style.landing_gap = non_negative(value, field)?,
         "dogleg_length" | "43" => style.dogleg_length = non_negative(value, field)?,
         "text_style" | "text_style_name" | "342" => {
-            if !text_style_known(value) {
+            if !(lookups.text_style)(value) {
                 return Err(format!(
                     "mleaderstyle.unknown_text_style: the drawing has no text style named \
                      '{value}'"
@@ -264,6 +281,56 @@ pub(crate) fn apply_mleader_style_field(
                 ));
             };
         }
+        // ── Extended fields (minor 70): variable name and DXF code aliases ──
+        "leader_color" | "91" => style.leader_color = mleader_color(value, field)?,
+        "leader_linetype" | "340" => style.leader_linetype = (lookups.linetype)(value)?,
+        "leader_lineweight" | "92" => style.leader_lineweight = (lookups.lineweight)(value)?,
+        "arrowhead_block" | "341" => {
+            style.arrowhead_block = block_or_builtin(
+                value,
+                field,
+                lookups.block,
+                "mleaderstyle.unknown_block",
+            )?;
+        }
+        "break_size" | "143" => style.break_size = non_negative(value, field)?,
+        "max_leader_points" | "90" => style.max_leader_points = non_negative_i32(value, field)?,
+        "first_segment_angle" | "40" => style.first_segment_angle = finite(value, field)?,
+        "second_segment_angle" | "41" => style.second_segment_angle = finite(value, field)?,
+        "enable_landing" | "auto_landing" | "290" => {
+            style.enable_landing = boolean(value, field)?
+        }
+        "annotative" | "296" => style.annotative = boolean(value, field)?,
+        "scale_factor" | "142" => style.scale_factor = positive(value, field)?,
+        "default_text" | "300" => style.default_text = plain_text(value, field)?,
+        "text_color" | "93" => style.text_color = mleader_color(value, field)?,
+        "text_always_left" | "always_left_justify" | "297" => {
+            style.text_always_left = boolean(value, field)?
+        }
+        "text_frame" | "frame_text" | "292" => style.text_frame = boolean(value, field)?,
+        "right_attachment" | "178" => style.right_attachment = attachment(value, field)?,
+        "top_attachment" | "273" => style.top_attachment = attachment(value, field)?,
+        "bottom_attachment" | "272" => style.bottom_attachment = attachment(value, field)?,
+        "block_name" | "source_block" | "343" => {
+            style.block_name = block_or_builtin(
+                value,
+                field,
+                lookups.block,
+                "mleaderstyle.unknown_block",
+            )?;
+        }
+        "block_connection" | "block_attachment" | "177" => {
+            let parsed = integer(value, field)?;
+            if !(0..=1).contains(&parsed) {
+                return Err(format!(
+                    "mleaderstyle.value_range: {field} must be 0 (block extents) or 1 \
+                     (insertion point), got {value}"
+                ));
+            }
+            style.block_connection = parsed;
+        }
+        "block_color" | "94" => style.block_color = mleader_color(value, field)?,
+        "block_scale" | "47" => style.block_scale = positive(value, field)?,
         other => {
             return Err(format!(
                 "mleaderstyle.unknown_field: '{other}' is not a stored MLEADERSTYLE variable; the \
@@ -272,6 +339,106 @@ pub(crate) fn apply_mleader_style_field(
         }
     }
     Ok(())
+}
+
+/// One finite non-negative `i32` (the maximum leader-points count).
+fn non_negative_i32(value: &str, field: &str) -> Result<i32, String> {
+    let parsed = value.trim().parse::<i32>().map_err(|_| {
+        format!("mleaderstyle.value_integer: {field} must be an integer that fits i32, got '{value}'")
+    })?;
+    if parsed < 0 {
+        return Err(format!(
+            "mleaderstyle.value_range: {field} must be >= 0, got {value}"
+        ));
+    }
+    Ok(parsed)
+}
+
+/// One text attachment index (`0..=10`), refused rather than clamped.
+fn attachment(value: &str, field: &str) -> Result<i16, String> {
+    let parsed = integer(value, field)?;
+    if !(0..=10).contains(&parsed) {
+        return Err(format!(
+            "mleaderstyle.value_range: {field} must be an integer in 0..=10, got {value}"
+        ));
+    }
+    Ok(parsed)
+}
+
+/// One free-text style value: empty allowed, control characters refused.
+fn plain_text(value: &str, field: &str) -> Result<String, String> {
+    if value.chars().any(char::is_control) {
+        return Err(format!(
+            "mleaderstyle.value_text: {field} cannot contain control characters"
+        ));
+    }
+    Ok(value.to_string())
+}
+
+/// A block name where the empty string means the built-in/absent entry; any
+/// other name must resolve in the drawing's BLOCK table.
+fn block_or_builtin(
+    value: &str,
+    field: &str,
+    resolve: &dyn Fn(&str) -> Option<String>,
+    code: &str,
+) -> Result<String, String> {
+    let name = value.trim();
+    if name.is_empty() {
+        return Ok(String::new());
+    }
+    resolve(name).ok_or_else(|| {
+        format!("{code}: {field}: the drawing has no block named '{name}'")
+    })
+}
+
+/// One MLEADERSTYLE colour token: `ByBlock` (`0`), `ByLayer` (`256`), `None`
+/// (`257`), an ACI index `1..=255`, or `#rrggbb` (packed true colour).
+fn mleader_color(value: &str, field: &str) -> Result<MLeaderColor, String> {
+    let token = value.trim();
+    let describe = || {
+        format!(
+            "mleaderstyle.value_color: {field} must be ByBlock, ByLayer, None, an ACI index \
+             1..=255 or #rrggbb, got '{value}'"
+        )
+    };
+    if token.eq_ignore_ascii_case("BYBLOCK") || token == "0" {
+        return Ok(MLeaderColor {
+            index: Some(0),
+            true_color: None,
+        });
+    }
+    if token.eq_ignore_ascii_case("BYLAYER") || token == "256" {
+        return Ok(MLeaderColor {
+            index: Some(256),
+            true_color: None,
+        });
+    }
+    if token.eq_ignore_ascii_case("NONE") || token == "257" {
+        return Ok(MLeaderColor {
+            index: Some(257),
+            true_color: None,
+        });
+    }
+    if let Some(hex) = token.strip_prefix('#') {
+        if hex.len() == 6 && hex.chars().all(|c| c.is_ascii_hexdigit()) {
+            let rgb = u32::from_str_radix(hex, 16).map_err(|_| describe())?;
+            return Ok(MLeaderColor {
+                index: None,
+                true_color: Some(rgb as i32),
+            });
+        }
+        return Err(describe());
+    }
+    if let Ok(index) = token.parse::<i64>() {
+        if (1..=255).contains(&index) {
+            return Ok(MLeaderColor {
+                index: Some(index as u16),
+                true_color: None,
+            });
+        }
+    }
+    Err(describe())
 }
 
 /// One finite decimal (plain or exponent) for a size/offset field.

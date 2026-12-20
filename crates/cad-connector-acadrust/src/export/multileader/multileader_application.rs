@@ -34,8 +34,9 @@ pub(crate) const REASON_EFFECTIVE_STYLE: &str =
      record; fields the 90 mask suppresses are not a verbatim round-trip (P7b-1 deviation)";
 /// Named deviation: fields with no model home are written as their defaults.
 pub(crate) const REASON_SEEDS: &str =
-    "MULTILEADER seed values (MLEADERSTYLE default text 300, block-content transform matrix 47) \
-     are not modelled and are written empty/identity";
+    "MULTILEADER seed values the entity model does not carry are written empty/identity; the \
+     MLEADERSTYLE row's default text (300) and block scale (47/49/140) are written from the \
+     stored style table row";
 /// Named deviation: `CONTEXT_DATA` properties the model does not carry.
 pub(crate) const REASON_CONTEXT_DEFAULTS: &str =
     "CONTEXT_DATA text colour, flow direction, alignment, line spacing and the text \
@@ -130,7 +131,7 @@ pub(crate) fn emit_multileader(
     reasons.extend(text_reasons);
     let text_style_handle = ensure_style_handle(doc, &text_style_name);
     let (style_handle, style_reasons) =
-        ensure_style_record(doc, acc, &style_name, geometry, text_style_handle);
+        ensure_style_record(doc, acc, ctx.database, &style_name, geometry, text_style_handle);
     reasons.extend(style_reasons);
 
     let (common, common_reasons) = common_for(doc, entity, ctx);

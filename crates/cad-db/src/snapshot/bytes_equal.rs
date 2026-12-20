@@ -481,6 +481,49 @@ impl DocumentSnapshot {
             .any(|element| table_has(&element.payload))
     }
 
+    /// Whether any `MLEADERSTYLE` row carries one of the 22 minor-70 extended
+    /// fields (the Modify-dialog columns).
+    ///
+    /// The writer omits each key at its `standard_metric` default, so a present
+    /// key is the evidence of the tier. A pre-70 reader refuses any unknown
+    /// row key, so a lower-minor archive that carries one is refused instead of
+    /// silently losing the stored value.
+    pub fn has_mleader_style_extended(&self) -> bool {
+        const EXTENDED_KEYS: [&str; 22] = [
+            "leader_color",
+            "leader_linetype",
+            "leader_lineweight",
+            "arrowhead_block",
+            "break_size",
+            "max_leader_points",
+            "first_segment_angle",
+            "second_segment_angle",
+            "enable_landing",
+            "annotative",
+            "scale_factor",
+            "default_text",
+            "text_color",
+            "text_always_left",
+            "text_frame",
+            "right_attachment",
+            "top_attachment",
+            "bottom_attachment",
+            "block_name",
+            "block_connection",
+            "block_color",
+            "block_scale",
+        ];
+        self.tables
+            .get(TableKind::MLeaderStyles)
+            .is_some_and(|rows| {
+                rows.iter().any(|row| {
+                    EXTENDED_KEYS
+                        .iter()
+                        .any(|key| row.get(*key).is_some_and(|value| !value.is_null()))
+                })
+            })
+    }
+
     /// Whether any plot-settings row carries a minor-66 read-only plot name
     /// (`device_name` or `plot_style_sheet`).
     ///

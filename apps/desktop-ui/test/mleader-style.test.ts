@@ -37,6 +37,7 @@ import {
   mleaderStyleGroupRows,
   mleaderStylePendingRows,
   mleaderStyleRealRows,
+  mleaderStyleRowDisabled,
   mleaderStyleTab,
   mleaderStyleTabForField,
   mleaderStyleTabRows,
@@ -177,7 +178,7 @@ test('mleaderStyleModifyPlan emits only changed variables and reports invalid fi
   ]) {
     assert.equal(mleaderStyleFieldErrorKey(field, value), key, `${field}=${value}`);
   }
-  assert.equal(MLEADER_STYLE_FIELDS.length, 9);
+  assert.equal(MLEADER_STYLE_FIELDS.length, 31);
   const textStylePlan = mleaderStyleModifyPlan(style, { ...draft, textStyleName: 'Notes' });
   assert.deepEqual(textStylePlan.assignments, [['TEXT_STYLE', 'Notes']]);
   assert.equal(mleaderStyleFieldErrorKey('textStyleName', ''), 'mleader_style.error.text_style');
@@ -185,6 +186,70 @@ test('mleaderStyleModifyPlan emits only changed variables and reports invalid fi
   assert.equal(mleaderStyleOptionKey('pathType', 'SPLINE'), 'mleader_style.path.spline');
   assert.equal(mleaderStyleOptionKey('contentType', '2'), 'mleader_style.content.mtext');
   assert.equal(mleaderStyleOptionKey('textAngleType', 'OPTIMIZED'), 'mleader_style.angle.optimized');
+  assert.equal(mleaderStyleOptionKey('blockConnection', '1'), 'mleader_style.blockConnection.insertion');
+  // Extended fields: validation refuses bad values instead of clamping.
+  for (const [field, value, key] of [
+    ['breakSize', '-1', 'mleader_style.error.nonnegative'],
+    ['maxLeaderPoints', '-1', 'mleader_style.error.integer_nonnegative'],
+    ['scaleFactor', '0', 'mleader_style.error.positive'],
+    ['blockScale', '0', 'mleader_style.error.positive'],
+    ['rightAttachment', '11', 'mleader_style.error.integer_range'],
+    ['topAttachment', '2.5', 'mleader_style.error.integer'],
+    ['autoLanding', 'yes', 'mleader_style.error.boolean'],
+    ['leaderColor', 'Red', 'mleader_style.error.color'],
+    ['textColor', '300', 'mleader_style.error.color'],
+    ['blockColor', '#12345', 'mleader_style.error.color'],
+    ['blockConnection', '2', 'mleader_style.error.option'],
+    ['leaderLinetype', '', 'mleader_style.error.text'],
+    ['blockName', 'a"b', 'mleader_style.error.text'],
+  ]) {
+    assert.equal(mleaderStyleFieldErrorKey(field, value), key, `${field}=${value}`);
+  }
+  const extendedDraft = {
+    ...draft,
+    leaderColor: '3',
+    leaderLinetype: 'DASHED',
+    leaderLineweight: '0.50',
+    arrowheadBlock: 'ARROW',
+    breakSize: '0.25',
+    maxLeaderPoints: '4',
+    firstSegmentAngle: '15',
+    secondSegmentAngle: '30',
+    autoLanding: 'false',
+    annotative: 'true',
+    scaleFactor: '2',
+    defaultText: 'A note',
+    textColor: '#112233',
+    alwaysLeftJustify: 'true',
+    frameText: 'true',
+    rightAttachment: '2',
+    topAttachment: '9',
+    bottomAttachment: '10',
+    blockName: 'PART',
+    blockConnection: '1',
+    blockColor: 'ByLayer',
+    blockScale: '0.5',
+  };
+  const extendedPlan = mleaderStyleModifyPlan(style, extendedDraft);
+  assert.equal(extendedPlan.errorKey, null);
+  assert.deepEqual(extendedPlan.assignments, [
+    ['BREAK_SIZE', '0.25'], ['MAX_LEADER_POINTS', '4'],
+    ['FIRST_SEGMENT_ANGLE', '15'], ['SECOND_SEGMENT_ANGLE', '30'],
+    ['SCALE_FACTOR', '2'], ['RIGHT_ATTACHMENT', '2'],
+    ['TOP_ATTACHMENT', '9'], ['BOTTOM_ATTACHMENT', '10'], ['BLOCK_SCALE', '0.5'],
+    ['BLOCK_CONNECTION', '1'],
+    ['AUTO_LANDING', 'OFF'], ['ANNOTATIVE', 'ON'],
+    ['ALWAYS_LEFT_JUSTIFY', 'ON'], ['FRAME_TEXT', 'ON'],
+    ['LEADER_COLOR', '3'], ['LEADER_LINETYPE', 'DASHED'],
+    ['LEADER_LINEWEIGHT', '0.50'], ['ARROWHEAD_BLOCK', 'ARROW'],
+    ['DEFAULT_TEXT', '"A note"'], ['TEXT_COLOR', '#112233'],
+    ['BLOCK_NAME', 'PART'], ['BLOCK_COLOR', 'ByLayer'],
+  ]);
+  assert.equal(
+    mleaderStyleModifyPlan({ ...style, annotative: true }, { ...draft, annotative: 'true' }).changed,
+    false,
+    'an unchanged extended value is not re-sent',
+  );
 });
 
 test('mleaderStyles status rows parse strictly and keep current selection readable', () => {
@@ -219,6 +284,48 @@ test('mleaderStyles status rows parse strictly and keep current selection readab
     { ...styleRow, inUse: true, usageCount: 0 },
     { ...styleRow, inUse: false, usageCount: 2 },
     { ...styleRow, inUse: true, usageCount: 1.25 },
+  ]) {
+    assert.throws(() => parseCadStatus({ ...baseStatus, mleaderStyles: [bad] }), /CAD_STATUS_INVALID/);
+  }
+  // Extended minor-70 fields: optional on an older host, strictly validated
+  // when present (never defaulted into a write).
+  const extended = parseCadStatus({
+    ...baseStatus,
+    mleaderStyles: [{
+      ...styleRow,
+      leaderColor: '#112233', leaderLinetype: 'DASHED', leaderLineweight: '0.50',
+      arrowheadBlock: 'ARROW', breakSize: 0.25, maxLeaderPoints: 4,
+      firstSegmentAngle: 15, secondSegmentAngle: 30, autoLanding: false,
+      annotative: true, scaleFactor: 2, defaultText: 'NOTE', textColor: '3',
+      alwaysLeftJustify: true, frameText: true, rightAttachment: 2,
+      topAttachment: 9, bottomAttachment: 10, blockName: 'PART',
+      blockConnection: 1, blockColor: 'ByLayer', blockScale: 0.5,
+    }],
+  });
+  const extendedRow = mleaderStylesOf(extended)[0];
+  assert.equal(extendedRow.leaderColor, '#112233');
+  assert.equal(extendedRow.autoLanding, false);
+  assert.equal(extendedRow.blockConnection, 1);
+  assert.equal(extendedRow.textHeight, 0.18, 'base fields stay intact');
+  const legacyDraft = mleaderStyleDraft(styleRow);
+  assert.equal(legacyDraft.leaderColor, 'ByBlock');
+  assert.equal(legacyDraft.autoLanding, 'true');
+  assert.equal(legacyDraft.rightAttachment, '1');
+  assert.equal(mleaderStyleModifyPlan(styleRow, legacyDraft).changed, false,
+    'opening an older host row emits no extended-field write');
+  for (const bad of [
+    { ...styleRow, leaderColor: 'Red' },
+    { ...styleRow, leaderLinetype: '' },
+    { ...styleRow, breakSize: -1 },
+    { ...styleRow, maxLeaderPoints: -1 },
+    { ...styleRow, scaleFactor: 0 },
+    { ...styleRow, blockScale: 0 },
+    { ...styleRow, autoLanding: 'yes' },
+    { ...styleRow, annotative: 1 },
+    { ...styleRow, rightAttachment: 11 },
+    { ...styleRow, topAttachment: 1.5 },
+    { ...styleRow, blockConnection: 2 },
+    { ...styleRow, blockColor: '#12345' },
   ]) {
     assert.throws(() => parseCadStatus({ ...baseStatus, mleaderStyles: [bad] }), /CAD_STATUS_INVALID/);
   }
@@ -289,7 +396,7 @@ test('the Multileader Style Manager mounts through the shared chrome surface and
   }
 });
 
-test('Modify Multileader Style has three official tabs and maps all nine host fields', () => {
+test('Modify Multileader Style has three official tabs and maps every host field', () => {
   assert.deepEqual(MLEADER_STYLE_TABS.map(tab => tab.id), ['leaderFormat', 'leaderStructure', 'content']);
   assert.deepEqual(MLEADER_STYLE_TABS.map(tab => tab.labelKey), [
     'mleader_style.tab.leaderFormat', 'mleader_style.tab.leaderStructure', 'mleader_style.tab.content',
@@ -305,25 +412,33 @@ test('Modify Multileader Style has three official tabs and maps all nine host fi
   assert.deepEqual(connection.subgroups.map(g => g.id), ['horizontalAttachment', 'verticalAttachment']);
   assert.equal(mleaderStyleGroupRows(connection).every(row => row.kind === 'real' || row.kind === 'pending'), true);
 
-  assert.deepEqual(mleaderStyleRealRows('leaderFormat').map(row => row.field), ['pathType', 'arrowheadSize']);
-  assert.deepEqual(mleaderStyleRealRows('leaderStructure').map(row => row.field), ['doglegLength']);
-  assert.deepEqual(mleaderStyleRealRows('content').map(row => row.field),
-    ['contentType', 'textStyleName', 'textAngleType', 'textHeight', 'leftAttachment', 'landingGap', 'landingGap']);
+  assert.deepEqual(mleaderStyleRealRows('leaderFormat').map(row => row.field), [
+    'pathType', 'leaderColor', 'leaderLinetype', 'leaderLineweight',
+    'arrowheadBlock', 'arrowheadSize', 'breakSize',
+  ]);
+  assert.deepEqual(mleaderStyleRealRows('leaderStructure').map(row => row.field), [
+    'maxLeaderPoints', 'firstSegmentAngle', 'secondSegmentAngle',
+    'autoLanding', 'doglegLength', 'annotative', 'scaleFactor',
+  ]);
+  assert.deepEqual(mleaderStyleRealRows('content').map(row => row.field), [
+    'contentType', 'defaultText', 'textStyleName', 'textAngleType', 'textColor',
+    'textHeight', 'alwaysLeftJustify', 'frameText',
+    'leftAttachment', 'rightAttachment', 'landingGap',
+    'topAttachment', 'bottomAttachment', 'landingGap',
+    'blockName', 'blockConnection', 'blockColor', 'blockScale',
+  ]);
   const mapped = MLEADER_STYLE_TABS.flatMap(tab => mleaderStyleRealRows(tab.id).map(row => row.field));
-  assert.equal(mapped.length, 10, 'the vertical landing-gap row binds the existing landingGap field');
+  assert.equal(mapped.length, 32, 'the vertical landing-gap row binds the existing landingGap field');
   assert.deepEqual([...new Set(mapped)].sort(), [...MLEADER_STYLE_FIELDS].sort());
   for (const field of MLEADER_STYLE_FIELDS) {
     assert.notEqual(mleaderStyleTabForField(field), null, field);
   }
-  assert.equal(mleaderStyleTabForField('pathType'), 'leaderFormat');
-  assert.equal(mleaderStyleTabForField('arrowheadSize'), 'leaderFormat');
-  assert.equal(mleaderStyleTabForField('doglegLength'), 'leaderStructure');
-  assert.equal(mleaderStyleTabForField('contentType'), 'content');
-  assert.equal(mleaderStyleTabForField('textHeight'), 'content');
-  assert.equal(mleaderStyleTabForField('textStyleName'), 'content');
-  assert.equal(mleaderStyleTabForField('textAngleType'), 'content');
-  assert.equal(mleaderStyleTabForField('leftAttachment'), 'content');
-  assert.equal(mleaderStyleTabForField('landingGap'), 'content');
+  assert.equal(mleaderStyleTabForField('leaderColor'), 'leaderFormat');
+  assert.equal(mleaderStyleTabForField('breakSize'), 'leaderFormat');
+  assert.equal(mleaderStyleTabForField('maxLeaderPoints'), 'leaderStructure');
+  assert.equal(mleaderStyleTabForField('scaleFactor'), 'leaderStructure');
+  assert.equal(mleaderStyleTabForField('blockScale'), 'content');
+  assert.equal(mleaderStyleTabForField('blockConnection'), 'content');
 
   const byField = new Map();
   for (const tab of MLEADER_STYLE_TABS) {
@@ -332,7 +447,11 @@ test('Modify Multileader Style has three official tabs and maps all nine host fi
     }
   }
   assert.equal(byField.get('pathType').labelKey, 'mleader_style.row.type');
+  assert.equal(byField.get('leaderColor').labelKey, 'mleader_style.row.color');
+  assert.equal(byField.get('leaderLinetype').labelKey, 'mleader_style.row.linetype');
+  assert.equal(byField.get('arrowheadBlock').labelKey, 'mleader_style.row.arrowheadSymbol');
   assert.equal(byField.get('arrowheadSize').labelKey, 'mleader_style.row.arrowheadSize');
+  assert.equal(byField.get('breakSize').labelKey, 'mleader_style.row.breakSize');
   assert.equal(byField.get('doglegLength').labelKey, 'mleader_style.row.landingDistance');
   assert.equal(byField.get('contentType').labelKey, 'mleader_style.row.multileaderType');
   assert.equal(byField.get('textStyleName').labelKey, 'mleader_style.row.textStyle');
@@ -340,10 +459,20 @@ test('Modify Multileader Style has three official tabs and maps all nine host fi
   assert.equal(byField.get('textHeight').labelKey, 'mleader_style.row.textHeight');
   assert.equal(byField.get('leftAttachment').labelKey, 'mleader_style.row.leftAttachment');
   assert.equal(byField.get('landingGap').labelKey, 'mleader_style.row.landingGap');
+  assert.equal(byField.get('blockName').labelKey, 'mleader_style.row.sourceBlock');
+  assert.equal(byField.get('blockConnection').labelKey, 'mleader_style.row.attachment');
+  assert.equal(byField.get('blockColor').labelKey, 'mleader_style.row.color');
+  assert.equal(byField.get('blockScale').labelKey, 'mleader_style.row.blockScale');
   assert.equal(byField.get('doglegLength').noteKey, 'mleader_style.note.dogleg');
   assert.equal(byField.get('landingGap').noteKey, 'mleader_style.note.landingGap');
   assert.equal(byField.get('leftAttachment').noteKey, 'mleader_style.note.leftAttachment');
   assert.equal(byField.get('textAngleType').noteKey, 'mleader_style.note.textAngle');
+  assert.equal(byField.get('leaderColor').noteKey, 'mleader_style.note.leaderColor');
+  assert.equal(byField.get('annotative').noteKey, 'mleader_style.note.annotative');
+  assert.equal(byField.get('scaleFactor').noteKey, 'mleader_style.note.scaleFactor');
+  assert.equal(byField.get('topAttachment').noteKey, 'mleader_style.note.topBottomAttachment');
+  assert.equal(byField.get('blockColor').noteKey, 'mleader_style.note.blockColor');
+  assert.equal(byField.get('blockScale').noteKey, 'mleader_style.note.blockScale');
   const verticalGap = mleaderStyleRealRows('content').find(row => row.id === 'real.verticalLandingGap');
   assert.ok(verticalGap, 'vertical landing gap is a real row');
   assert.equal(verticalGap.field, 'landingGap');
@@ -353,28 +482,29 @@ test('Modify Multileader Style has three official tabs and maps all nine host fi
     mleaderStyleActionRows('content').map(row => [row.id, row.action, row.labelKey]),
     [['action.textStyleButton', 'openTextStyle', 'mleader_style.row.textStyleButton']],
   );
+
+  // Conditional disabling follows the official dialog: content type decides
+  // MText vs Block options; Specify scale is available only when not annotative.
+  const draft = mleaderStyleDraft(styleRow);
+  assert.equal(mleaderStyleRowDisabled('textHeight', draft), false);
+  assert.equal(mleaderStyleRowDisabled('blockScale', draft), true);
+  assert.equal(mleaderStyleRowDisabled('blockScale', { ...draft, contentType: '1' }), false);
+  assert.equal(mleaderStyleRowDisabled('textHeight', { ...draft, contentType: '1' }), true);
+  assert.equal(mleaderStyleRowDisabled('textHeight', { ...draft, contentType: '3' }), false);
+  assert.equal(mleaderStyleRowDisabled('blockName', { ...draft, contentType: '0' }), true);
+  assert.equal(mleaderStyleRowDisabled('leftAttachment', { ...draft, contentType: '0' }), true);
+  assert.equal(mleaderStyleRowDisabled('leftAttachment', draft), false);
+  assert.equal(mleaderStyleRowDisabled('scaleFactor', draft), false);
+  assert.equal(mleaderStyleRowDisabled('scaleFactor', { ...draft, annotative: 'true' }), true);
 });
 
-test('official fields without a host variable are pending rows with disabled reference controls', () => {
+test('only scaleToLayout and extendLeader remain pending rows with disabled reference controls', () => {
   const pendingIds = id => mleaderStylePendingRows(id).map(row => row.id);
-  assert.deepEqual(pendingIds('leaderFormat'), [
-    'pending.color', 'pending.linetype', 'pending.lineweight',
-    'pending.arrowheadSymbol', 'pending.breakSize',
-  ]);
-  assert.deepEqual(pendingIds('leaderStructure'), [
-    'pending.maxLeaderPoints', 'pending.firstSegmentAngle', 'pending.secondSegmentAngle',
-    'pending.autoLanding', 'pending.annotative', 'pending.scaleToLayout', 'pending.specifyScale',
-  ]);
-  assert.deepEqual(pendingIds('content'), [
-    'pending.defaultText', 'pending.textColor',
-    'pending.alwaysLeftJustify', 'pending.frameText',
-    'pending.rightAttachment', 'pending.extendLeader',
-    'pending.topAttachment', 'pending.bottomAttachment',
-    'pending.sourceBlock', 'pending.blockAttachment', 'pending.blockColor', 'pending.blockScale',
-  ]);
+  assert.deepEqual(pendingIds('leaderFormat'), []);
+  assert.deepEqual(pendingIds('leaderStructure'), ['pending.scaleToLayout']);
+  assert.deepEqual(pendingIds('content'), ['pending.extendLeader']);
   for (const tab of MLEADER_STYLE_TABS) {
     for (const row of mleaderStylePendingRows(tab.id)) {
-      assert.equal(row.pendingKey, 'mleader_style.pending.field', row.id);
       assert.equal(typeof row.labelKey, 'string');
       assert.ok(['text', 'select', 'checkbox', 'button'].includes(row.control), row.id);
     }
@@ -382,12 +512,11 @@ test('official fields without a host variable are pending rows with disabled ref
       assert.equal(typeof row.labelKey, 'string');
     }
   }
-  assert.equal(mleaderStylePendingRows('leaderFormat').find(row => row.id === 'pending.color').referenceKey,
-    'mleader_style.ref.byblock');
-  assert.equal(mleaderStylePendingRows('leaderFormat').find(row => row.id === 'pending.arrowheadSymbol').referenceKey,
-    'mleader_style.ref.closedFilled');
-  assert.equal(mleaderStylePendingRows('leaderStructure').find(row => row.id === 'pending.autoLanding').control,
-    'checkbox');
+  assert.equal(mleaderStylePendingRows('leaderStructure').find(row => row.id === 'pending.scaleToLayout').pendingKey,
+    'mleader_style.pending.scaleToLayout');
+  assert.equal(mleaderStylePendingRows('content').find(row => row.id === 'pending.extendLeader').pendingKey,
+    'mleader_style.pending.extendLeader');
+  assert.equal(mleaderStylePendingRows('leaderFormat').some(row => row.id === 'pending.color'), false);
   assert.equal(mleaderStylePendingRows('content').some(row => row.id === 'pending.textStyleButton'), false);
   assert.equal(mleaderStylePendingRows('content').some(row => row.id === 'pending.verticalLandingGap'), false);
 });
@@ -419,7 +548,7 @@ test('the Manager model keeps the official action order, List filter and preview
     'current/default flags are not treated as usage');
 
   const rows = mleaderStylePreviewRows(mleaderStyleDraft(styleRow));
-  assert.equal(rows.length, 9);
+  assert.equal(rows.length, 31);
   assert.deepEqual(rows.map(row => row.field), MLEADER_STYLE_FIELDS);
   assert.equal(rows.find(row => row.field === 'pathType').optionKey, 'mleader_style.path.straight');
   assert.equal(rows.find(row => row.field === 'contentType').optionKey, 'mleader_style.content.mtext');
@@ -476,7 +605,6 @@ test('Manager and Modify source follow the official layout, pending markers and 
     'form="mleader-style-modify-form"', "t('mleader_style.ok')", "t('mleader_style.cancel')",
     "t('mleader_style.reset')", "t('mleader_style.create_new_title')",
     "t('mleader_style.new_style_name')", "t('mleader_style.start_with')",
-    "t('mleader_style.annotative')", "t('mleader_style.annotative_pending')",
     "t('mleader_style.continue')",
     "window.addEventListener('keydown'", 'onPointerDown', 'data-pending="true"',
   ]) {

@@ -209,6 +209,41 @@ impl Application {
                     .ok_or_else(|| mleader_style_unknown(&name))?;
                 let mut after = before.clone();
                 let mut renamed = None;
+                let text_style = |text: &str| drawing.style_by_name(text).is_some();
+                let linetype = |value: &str| {
+                    crate::property_value::canonical_value(&drawing, "linetype", value).map_err(
+                        |error| {
+                            format!(
+                                "mleaderstyle.unknown_linetype: '{value}' does not resolve in \
+                                 this drawing's linetype table ({error})"
+                            )
+                        },
+                    )
+                };
+                let lineweight = |value: &str| {
+                    crate::property_value::canonical_value(&drawing, "lineweight", value).map_err(
+                        |error| {
+                            format!(
+                                "mleaderstyle.value_lineweight: {value} is not ByLayer, ByBlock, \
+                                 Default or a canonical millimetre lineweight ({error})"
+                            )
+                        },
+                    )
+                };
+                let block = |name: &str| {
+                    drawing.block_by_name(name).map(|definition| {
+                        drawing
+                            .block_name(definition.id)
+                            .unwrap_or_else(|| name.trim())
+                            .to_string()
+                    })
+                };
+                let lookups = fields::MLeaderStyleLookups {
+                    text_style: &text_style,
+                    linetype: &linetype,
+                    lineweight: &lineweight,
+                    block: &block,
+                };
                 for (field, value) in &assignments {
                     if field.eq_ignore_ascii_case("name") {
                         if value.trim() != before.name {
@@ -217,10 +252,8 @@ impl Application {
                         after.name = value.clone();
                         continue;
                     }
-                    fields::apply_mleader_style_field(&mut after, field, value, |text| {
-                        drawing.style_by_name(text).is_some()
-                    })
-                    .map_err(CadError::InvalidInput)?;
+                    fields::apply_mleader_style_field(&mut after, field, value, &lookups)
+                        .map_err(CadError::InvalidInput)?;
                 }
                 if after == before {
                     return Ok(report_outcome(vec![diagnostic(
