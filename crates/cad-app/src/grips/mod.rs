@@ -95,8 +95,9 @@ pub use session::{
     GRIP_MODE_WIRED, REASON_GRIP_COPY_PENDING, REASON_GRIP_MODE_PENDING,
 };
 pub use transform::{
-    mirror_axis_is_degenerate, mirror_axis_length, rotate_angle, rotate_is_noop, scale_factor,
-    scale_is_noop, GRIP_MIRROR_AXIS_EPSILON, GRIP_ROTATE_ANGLE_EPSILON, GRIP_SCALE_FACTOR_EPSILON,
+    ghost_transform, mirror_axis_is_degenerate, mirror_axis_length, rotate_angle, rotate_is_noop,
+    scale_factor, scale_is_noop, GRIP_MIRROR_AXIS_EPSILON, GRIP_ROTATE_ANGLE_EPSILON,
+    GRIP_SCALE_FACTOR_EPSILON,
 };
 
 mod reason_unsupported_kind;

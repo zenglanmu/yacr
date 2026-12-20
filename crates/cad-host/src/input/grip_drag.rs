@@ -139,9 +139,11 @@
 //!
 //! `OverlayInputs::grip_markers` is fed by
 //! [`HostCore::grip_marker_positions`]: one entry per grip of the visible
-//! selected entities, with the dragged entry replaced by `to`. The moved marker
-//! **is** the preview, so no extra overlay input or ghost marker is added and no
-//! wire-protocol change is needed.
+//! selected entities, with the dragged entry replaced by `to` for `Stretch`/
+//! `Move`. The moved marker **is** the drag-target preview for those modes.
+//! `Rotate`/`Scale`/`Mirror` keep their marker on the real handle and publish
+//! the transformed geometry through `OverlayInputs::grip_ghost` instead (see
+//! `input/grip_session.rs`), so the two preview channels never fight.
 //!
 //! ## Display limits: `GRIPOBJLIMIT` and locked layers
 //!

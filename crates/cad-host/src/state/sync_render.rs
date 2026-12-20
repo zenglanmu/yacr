@@ -273,6 +273,11 @@ impl HostCore {
             // is armed the dragged entry is the current drag target, so the moved
             // marker **is** the drag preview.
             grip_markers: self.grip_marker_positions(),
+            // Live ghost preview of the geometry a hot-session grip drag would
+            // commit. `None` outside a 2D drag of the hot handle (and for
+            // copy forms the release refuses); the overlay builder transforms
+            // display copies read-only, never the database.
+            grip_ghost: self.grip_ghost_preview(),
             // The grip square is drawn with the persisted `GRIPSIZE` at this
             // view's scale — the same derivation the press hit radius reads, so
             // the marker and the grab region cannot drift apart.
