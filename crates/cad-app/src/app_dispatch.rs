@@ -426,6 +426,7 @@ impl Application {
             | ExtendedCommandId::ConvertGeneric
             | ExtendedCommandId::TableExport
             | ExtendedCommandId::BimExport
+            | ExtendedCommandId::DataExtraction
             | ExtendedCommandId::TableInsert
             | ExtendedCommandId::Field
             | ExtendedCommandId::RText

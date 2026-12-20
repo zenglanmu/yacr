@@ -12,6 +12,7 @@ mod battman_apply;
 mod bim_expansion_arguments;
 mod bim_export;
 mod bom_export;
+mod data_extraction;
 mod classic_status;
 mod clip_arguments;
 mod color_arguments;

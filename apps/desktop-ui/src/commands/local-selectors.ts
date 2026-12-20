@@ -70,6 +70,7 @@ import {
 import { isAttributeDefinitionDialogCommand } from '../cad/attribute-definition.ts';
 import { isImageAdjustDialogCommand } from '../properties/image-adjust.ts';
 import { isHatchEditDialogCommand } from '../cad/hatch-edit.ts';
+import { isDataExtractionDialogCommand } from '../data-extraction/data-extraction.ts';
 import { isLayerWalkDialogCommand } from '../layers/layer-walk.ts';
 import { isPropertiesCommand } from '../properties/properties.ts';
 import {
@@ -187,6 +188,8 @@ export type LocalSelectorResult =
    * compact layout renders the same modal.
    */
   | { readonly kind: 'hatchEdit' }
+  /** Open the Data Extraction dialog (bare `DATAEXTRACTION`). */
+  | { readonly kind: 'dataExtraction' }
   | { readonly kind: 'layerWalk' }
   /** Open the domain switcher (`domain: null`) or apply one domain. */
   | { readonly kind: 'domain'; readonly domain: DomainId | null }
@@ -343,6 +346,9 @@ export function localSelectorFor(text: string, layout: LayoutMode): LocalSelecto
   if (isImageAdjustDialogCommand(text)) return { kind: 'imageAdjust' };
   // Bare `HATCHEDIT` is the dialog; every option-bearing line is the host's.
   if (isHatchEditDialogCommand(text)) return { kind: 'hatchEdit' };
+  // Bare `DATAEXTRACTION` is the dialog; the typed path form is the host's
+  // export and never intercepted here.
+  if (isDataExtractionDialogCommand(text)) return { kind: 'dataExtraction' };
   if (isQuickPropertiesCommand(text)) {
     return layout === 'mobile' ? { kind: 'properties' } : { kind: 'quickProperties' };
   }
@@ -494,6 +500,8 @@ export interface LocalSelectorHost {
   readonly openImageAdjust: () => void;
   /** Open the Hatch Edit dialog (bare `HATCHEDIT`; option forms stay the host's). */
   readonly openHatchEdit: () => void;
+  /** Open the Data Extraction dialog (bare `DATAEXTRACTION`; the path form stays the host's). */
+  readonly openDataExtraction: () => void;
   /** Open the desktop Quick Properties palette (bare `QUICKPROPERTIES`). */
   readonly openQuickProperties: () => void;
   /** Open the Layer Walk dialog (bare `LAYWALK`). */
@@ -600,6 +608,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
     openDraftingSettings,
     openImageAdjust,
     openHatchEdit,
+    openDataExtraction,
     openQuickProperties,
     openLayerWalk,
     openResources,
@@ -680,6 +689,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
       case 'draftingSettings': openDraftingSettings(); break;
       case 'imageAdjust': openImageAdjust(); break;
       case 'hatchEdit': openHatchEdit(); break;
+      case 'dataExtraction': openDataExtraction(); break;
       case 'quickProperties': openQuickProperties(); break;
       case 'layerWalk': openLayerWalk(); break;
       case 'domain': {
@@ -776,6 +786,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
     openClassicPanel,
     openDraftingSettings,
     openHatchEdit,
+    openDataExtraction,
     openBlockAttributeManager,
     openEnhancedAttributeEditor,
     openAttributeDefinition,

@@ -90,6 +90,7 @@ mod settings;
 // SHAPE/MINSERT/ADDSELECTED typed dispatch (grammar in `commands::shape_block`).
 mod bim_export;
 mod bom_export;
+mod data_extraction;
 mod paint_arguments;
 mod protractor_arguments;
 mod scene_arguments;

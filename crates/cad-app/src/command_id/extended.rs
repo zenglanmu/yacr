@@ -714,6 +714,11 @@ pub enum ExtendedCommandId {
     /// document to a CSV file through the host file channel; the file is
     /// written, the drawing is not.
     BimExport,
+    /// `DATAEXTRACTION <path.csv>`: writes the open document's top-level
+    /// `INSERT` wide table (fixed `EntityId`/`Block`/`Layer` columns plus one
+    /// column per attribute tag) to a CSV file through the host file channel;
+    /// the file is written, the drawing is not.
+    DataExtraction,
     /// `TABLESTYLE`: reports or rewrites the selected table's style snapshot and
     /// re-resolves the cells that inherit it (Work-only).
     TableStyleList,

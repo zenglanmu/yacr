@@ -3,6 +3,7 @@
 import { hatchEditArgumentCarriesPath } from './argument-hatchedit.ts';
 import { linetypeCreateCarriesDescription } from './argument-extras-grammar.ts';
 import { isAttributeFilePathArgument } from './argument-attribute-grammar.ts';
+import { isDataExtractionPathArgument } from '../data-extraction/data-extraction.ts';
 
 /** A typed command line split into its base name and its argument. */
 export interface SplitCommandText {
@@ -71,6 +72,8 @@ export function splitCommandText(text: unknown): SplitCommandText {
  *   so the whole remainder is preserved.
  * * `BIMEXPORT <path.csv>`: the same opaque host-written path for the
  *   document's BIM schedule export; the whole remainder is preserved.
+ * * `DATAEXTRACTION <path.csv>`: the same opaque host-written path for the
+ *   top-level INSERT wide-table export; quote-aware and preserved verbatim.
  * * `ATTOUT <path.csv>` / `ATTIN <path.csv>`: the tail is one opaque host
  *   read/written path with no second argument. A path with spaces is legal, and
  *   upper-casing it would address a different file on a case-sensitive
@@ -94,6 +97,7 @@ const CASE_PRESERVING_ARGUMENTS: Readonly<Record<string, (argument: string) => b
   MLEADEREDIT: (argument) => /^TEXT(?:[ \t]|$)/.test(argument.trim()),
   TABLEEXPORT: () => true,
   BIMEXPORT: () => true,
+  DATAEXTRACTION: isDataExtractionPathArgument,
   ATTOUT: isAttributeFilePathArgument,
   ATTIN: isAttributeFilePathArgument,
   LINETYPE: linetypeCreateCarriesDescription,

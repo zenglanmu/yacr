@@ -83,7 +83,6 @@ export const REFUSAL_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.fr
   { id: 'CVREMOVE', labelKey: 'draw.kind.cvremove', icon: 'settings', group: 'modify' },
   { id: 'CVSHOW', labelKey: 'draw.kind.cvshow', icon: 'settings', group: 'modify' },
   { id: '-DATAEXTRACTION', labelKey: 'draw.kind.dashdataextraction', icon: 'settings', group: 'modify' },
-  { id: 'DATAEXTRACTION', labelKey: 'draw.kind.dataextraction', icon: 'settings', group: 'modify' },
   { id: 'DATALINK', labelKey: 'draw.kind.datalink', icon: 'settings', group: 'modify' },
   { id: 'DATALINKUPDATE', labelKey: 'draw.kind.datalinkupdate', icon: 'settings', group: 'modify' },
   { id: 'DBCCLOSE', labelKey: 'draw.kind.dbcclose', icon: 'settings', group: 'modify' },
