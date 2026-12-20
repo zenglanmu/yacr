@@ -371,19 +371,19 @@ fn style_usage_counts_dimensions_text_mtext_mleaders_and_block_members() {
 
 #[test]
 fn style_usage_keeps_current_and_standard_styles_unused_without_entities() {
-    let session = session(std::rc::Rc::new(FakeFiles {
+    let style_session = session(std::rc::Rc::new(FakeFiles {
         events: RefCell::new(Vec::new()),
     }));
     let mut builder = base_builder();
     insert_table_rows(&mut builder, true, true, true);
     let drawing = builder.finish().expect("unused style fixture builds");
-    install_drawing(&session, drawing);
+    install_drawing(&style_session, drawing);
     {
-        let mut controller = session.core.controller.borrow_mut();
+        let mut controller = style_session.core.controller.borrow_mut();
         controller.session.current_dim_style = "Detail".into();
         controller.session.current_mleader_style = "Callout".into();
     }
-    let status = session.snapshot(None, None, 0);
+    let status = style_session.snapshot(None, None, 0);
     for row in &status.dim_styles {
         assert_eq!(row.usage_count, 0, "dimension style {}", row.name);
         assert!(!row.in_use, "dimension style {}", row.name);

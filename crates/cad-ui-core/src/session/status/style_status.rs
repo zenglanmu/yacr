@@ -200,6 +200,12 @@ pub struct CadMLeaderStyleStatus {
     pub name: String,
     /// Whether the session's current multileader style resolves to this row.
     pub current: bool,
+    /// Whether any stored multileader references this style.
+    pub in_use: bool,
+    /// Number of stored multileaders that name this style (model space, paper
+    /// layouts and block definitions each counted once; never expanded per
+    /// `INSERT`). `0` means unused.
+    pub usage_count: usize,
     /// `INVISIBLE`, `STRAIGHT` or `SPLINE`.
     pub path_type: String,
     /// Stored content type code (`0..=3`).
