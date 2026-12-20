@@ -41,13 +41,13 @@ fn svg_path(path: &VectorPath, height_mm: f64) -> String {
     };
     let geometry = if path.extra_rings.is_empty() {
         // One ring: keep the compact element form (`<polygon>`/`<polyline>`).
-        let element = if path.closed { "polygon" } else { "polyline" };
         let points: Vec<String> = path
             .points
             .iter()
             .map(|point| svg_point(*point, height_mm))
             .collect();
-        format!("<{element} points=\"{}\"", points.join(" "))
+        // Attribute fragment only: the caller prepends the element name once.
+        format!("points=\"{}\"", points.join(" "))
     } else {
         // Several rings: one `<path>` whose subpaths share the even-odd fill, so
         // a ring inside another one really is a hole (an inverted WIPEOUT's page
@@ -56,7 +56,8 @@ fn svg_path(path: &VectorPath, height_mm: f64) -> String {
             .chain(path.extra_rings.iter())
             .map(|ring| svg_subpath(ring, height_mm))
             .collect();
-        format!("<path d=\"{}\"", subpaths.join(" "))
+        // Attribute fragment only: the caller prepends the element name once.
+        format!("d=\"{}\"", subpaths.join(" "))
     };
     let mut attrs = format!("{geometry} fill=\"{fill}\"");
     if path.closed && path.fill.is_some() {
