@@ -15,8 +15,12 @@ import { admitCommandText, setCommandCatalog } from '../src/commands/commands.ts
 import { LOCAL_CHROME_COMMANDS } from '../src/commands/gating.ts';
 import {
   PLOT_GROUP_ORDER,
+  PLOT_OPTION_MUTUAL_EXCLUSIONS,
+  PLOT_OPTION_NOTE_KEY,
   PLOT_OPTION_ROWS,
+  PLOT_OPTION_TAG_KEY,
   PLOT_ORIENTATION_ROWS,
+  PLOT_PRINTER_MODEL,
   PLOT_EDIT_HINT_KEY,
   PLOT_PENDING_HINT_KEY,
   PLOT_PENDING_NOTE_KEY,
@@ -38,6 +42,7 @@ import {
   plotOkAllowed,
   plotOrientation,
   plotOrientationRotation,
+  plotOptionsRespectExclusions,
   plotPaperLabel,
   plotScaleSelection,
 } from '../src/cad/plot-dialog.ts';
@@ -297,7 +302,7 @@ test('paper, scale and rotation are editable and write the real PAGESETUP', () =
   assert.equal(PLOT_EDIT_HINT_KEY, 'plot_dialog.edit.hint');
 });
 
-test('the official 2024 group order and pending rows are pinned', () => {
+test('the reference group order and Plot option rows are pinned', () => {
   assert.deepEqual(PLOT_GROUP_ORDER, [
     'plot_dialog.group.page_setup', 'plot_dialog.group.printer_plotter',
     'plot_dialog.group.paper_size', 'plot_dialog.group.number_of_copies',
@@ -325,6 +330,63 @@ test('the official 2024 group order and pending rows are pinned', () => {
   assert.equal(PLOT_PENDING_NOTE_KEY, 'plot_dialog.pending.note');
   assert.equal(PLOT_PENDING_HINT_KEY, 'plot_dialog.pending.hint');
   assert.equal(PLOT_REAL_HINT_KEY, 'plot_dialog.real.hint');
+  assert.equal(PLOT_OPTION_TAG_KEY, 'plot_dialog.option.tag');
+  assert.equal(PLOT_OPTION_NOTE_KEY, 'plot_dialog.option.note');
+});
+
+test('Plot options report fixed truths and pending reasons, and keep the style/lineweight exclusion', () => {
+  const byId = Object.fromEntries(PLOT_OPTION_ROWS.map(row => [row.id, row]));
+  // Object lineweights and transparency always on; plot styles and background
+  // plotting always off — these are the real facts of the vector writer.
+  assert.equal(byId.plot_object_lineweights.checked, true);
+  assert.equal(byId.plot_transparency.checked, true);
+  assert.equal(byId.plot_with_plot_styles.checked, false);
+  assert.equal(byId.plot_in_background.checked, false);
+  for (const id of [
+    'plot_paperspace_last', 'hide_paperspace_objects', 'plot_stamp_on', 'save_changes_to_layout',
+  ]) {
+    assert.equal(byId[id].checked, null, `${id} stays pending, not a fake truth`);
+  }
+  for (const row of PLOT_OPTION_ROWS) {
+    assert.equal(typeof row.reasonKey, 'string', row.id);
+    assert.ok(zh[row.reasonKey]?.length > 0, `zh-CN ${row.reasonKey}`);
+    assert.ok(en[row.reasonKey]?.length > 0, `en ${row.reasonKey}`);
+    assert.equal(/AutoCAD|2024/i.test(`${zh[row.reasonKey]} ${en[row.reasonKey]}`), false, row.id);
+  }
+  // Reference exclusion: plot styles override object lineweights, so both can
+  // never be on together. The current fixed truth obeys it.
+  assert.deepEqual(PLOT_OPTION_MUTUAL_EXCLUSIONS, [
+    { id: 'plot_with_plot_styles', excludes: ['plot_object_lineweights'] },
+  ]);
+  assert.equal(plotOptionsRespectExclusions(), true);
+  const conflicting = PLOT_OPTION_ROWS.map(row =>
+    row.id === 'plot_with_plot_styles' ? { ...row, checked: true } : row);
+  assert.equal(plotOptionsRespectExclusions(conflicting), false,
+    'turning plot styles on with object lineweights on violates the exclusion');
+});
+
+test('Printer/plotter stays a read-only no-device explanation, not a fabricated PC3 name', async () => {
+  const dialog = await readModule('components/PlotDialog.tsx');
+  assert.equal(PLOT_PRINTER_MODEL.available, false);
+  assert.equal(PLOT_PRINTER_MODEL.reasonKey, 'plot_dialog.printer.not_modelled');
+  assert.deepEqual(PLOT_PRINTER_MODEL.lines.map(line => line.valueKey), [
+    'plot_dialog.value.no_device',
+    'plot_dialog.value.not_applicable',
+    'plot_dialog.value.printer_description',
+  ]);
+  assert.ok(dialog.includes('PLOT_PRINTER_MODEL.lines.map(line =>'));
+  assert.ok(dialog.includes('t(PLOT_PRINTER_MODEL.reasonKey)'));
+  assert.ok(dialog.includes("t('plot_dialog.value.no_device')"));
+  // No fake .pc3 file name and no reference-product name in the printer copy.
+  for (const [key, text] of Object.entries({
+    'no_device': en['plot_dialog.value.no_device'],
+    'printer_description': en['plot_dialog.value.printer_description'],
+    'printer.not_modelled': en['plot_dialog.printer.not_modelled'],
+    'zh printer.not_modelled': zh['plot_dialog.printer.not_modelled'],
+  })) {
+    assert.equal(/\.pc3/i.test(text), false, `${key}: no fabricated PC3 file name`);
+    assert.equal(/AutoCAD|2024/i.test(text), false, `${key}: no product name`);
+  }
 });
 
 test('the chrome surface store opens and closes plot idempotently', () => {
@@ -363,7 +425,6 @@ test('the dialog mounts through the shared surface with portal, modal and focus 
   assert.ok(dialog.includes('String(model.copies)'));
   assert.ok(dialog.includes("t('plot_dialog.value.page_setup_none')"));
   assert.ok(dialog.includes('storedRotation === plotOrientationRotation(row.id)'));
-  assert.ok(dialog.includes('PLOT_OPTION_ROWS.map(row =>'));
   assert.ok(dialog.includes('PLOT_ORIENTATION_ROWS.map(row =>'));
   assert.ok(dialog.includes('model.hasDocument'));
   assert.ok(dialog.includes('plot_dialog.no_document'));
@@ -424,14 +485,60 @@ test('the dialog mounts through the shared surface with portal, modal and focus 
   assert.match(dialog, /disabled\s+title=\{pendingTitle\}[^>]*>\s*\{t\('plot_dialog\.help'\)\}/);
   assert.ok(dialog.includes("label={t('plot_dialog.more_options')}"));
 
-  // Every unmodelled group renders disabled controls with no handlers at all.
+  // The Plot options group moved to its own component (PlotDialog stays under
+  // the 1000-line gate) and its checkboxes are read-only truth/pending rows.
+  assert.ok(dialog.includes("import { PlotOptionsGroup } from './PlotOptionsGroup.tsx'"));
+  assert.ok(dialog.includes('<PlotOptionsGroup />'));
+  const optionsGroup = await readModule('components/PlotOptionsGroup.tsx');
+  assert.ok(optionsGroup.includes('PLOT_OPTION_ROWS.map(row =>'));
+  assert.ok(optionsGroup.includes('t(row.labelKey)'));
+  assert.ok(optionsGroup.includes('t(row.reasonKey)'));
+  assert.ok(optionsGroup.includes('checked={row.checked === true}'));
+  assert.ok(optionsGroup.includes('readOnly'));
+  assert.ok(optionsGroup.includes('disabled'));
+  assert.ok(optionsGroup.includes('data-testid={`plot-option-${row.id}`}'));
+  assert.ok(optionsGroup.includes('t(PLOT_OPTION_NOTE_KEY)'));
+  assert.ok(optionsGroup.includes("t('plot_dialog.pending.tag')"));
+  assert.equal(optionsGroup.includes('onClick'), false);
+  assert.equal(optionsGroup.includes('onChange'), false);
+  assert.equal(optionsGroup.includes('defaultChecked'), false);
+  assert.equal(CJK.test(optionsGroup), false, 'no hardcoded CJK in PlotOptionsGroup');
+
+  // The PDF Options entry lives in the Plot-to-file context and opens the
+  // independent read-only dialog; the Plot dialog itself stays open.
+  assert.ok(dialog.includes("import { PdfOptionsDialog } from './PdfOptionsDialog.tsx'"));
+  assert.ok(dialog.includes("import { pdfOptionsEntry } from '../cad/pdf-options.ts'"));
+  assert.ok(dialog.includes('const [pdfOptionsOpen, setPdfOptionsOpen] = useState(false);'));
+  assert.ok(dialog.includes('pdfOptionsEntry({'));
+  assert.ok(dialog.includes('hasDocument: model.hasDocument'));
+  assert.ok(dialog.includes('plotToFile: controls.plotToFile.checked'));
+  assert.ok(dialog.includes('data-testid="plot-dialog-pdf-options"'));
+  assert.ok(dialog.includes('onClick={() => { setPdfOptionsOpen(true); }}'));
+  assert.ok(dialog.includes('disabled={!pdfEntry.enabled}'));
+  assert.ok(dialog.includes("t('plot_dialog.pdf_options')"));
+  assert.ok(dialog.includes("t('plot_dialog.pdf_options_hint')"));
+  assert.ok(dialog.includes('{pdfOptionsOpen ? ('));
+  assert.ok(dialog.includes('<PdfOptionsDialog onClose={() => setPdfOptionsOpen(false)} />'));
+
+  // The Printer/plotter group has disabled fields and exactly one real
+  // handler: the PDF Options button. The remaining pending groups have none.
+  const printer = dialog.slice(
+    dialog.indexOf('data-testid="plot-dialog-printer"'),
+    dialog.indexOf('data-testid="plot-dialog-paper-size"'),
+  );
+  assert.ok(printer.length > 0);
+  assert.ok(printer.includes('disabled'));
+  assert.equal((printer.match(/onClick=/g) ?? []).length, 1,
+    'only the PDF Options button is clickable in the printer group');
+  assert.equal(printer.includes('onChange'), false);
+  assert.equal(printer.includes('defaultChecked'), false);
+
+  // Every remaining unmodelled group renders disabled controls with no handlers.
   const blocks = [
-    ['data-testid="plot-dialog-printer"', 'data-testid="plot-dialog-paper-size"'],
     ['data-testid="plot-dialog-plot-area"', 'data-testid="plot-dialog-plot-offset"'],
     ['data-testid="plot-dialog-plot-offset"', 'data-testid="plot-dialog-plot-scale"'],
     ['data-testid="plot-dialog-plot-style"', 'data-testid="plot-dialog-shaded"'],
-    ['data-testid="plot-dialog-shaded"', 'data-testid="plot-dialog-plot-options"'],
-    ['data-testid="plot-dialog-plot-options"', 'data-testid="plot-dialog-orientation"'],
+    ['data-testid="plot-dialog-shaded"', 'data-testid="plot-dialog-orientation"'],
   ];
   for (const [start, end] of blocks) {
     const block = dialog.slice(dialog.indexOf(start), dialog.indexOf(end));
@@ -500,6 +607,17 @@ test('the Plot dialog catalog keys exist in both languages with matching placeho
     'plot_dialog.option.plot_transparency', 'plot_dialog.option.plot_with_plot_styles',
     'plot_dialog.option.plot_paperspace_last', 'plot_dialog.option.hide_paperspace_objects',
     'plot_dialog.option.plot_stamp_on', 'plot_dialog.option.save_changes_to_layout',
+    'plot_dialog.option.tag', 'plot_dialog.option.note',
+    'plot_dialog.option.plot_in_background_off',
+    'plot_dialog.option.plot_object_lineweights_on',
+    'plot_dialog.option.plot_transparency_on',
+    'plot_dialog.option.plot_with_plot_styles_off',
+    'plot_dialog.option.plot_paperspace_last_pending',
+    'plot_dialog.option.hide_paperspace_objects_pending',
+    'plot_dialog.option.plot_stamp_pending',
+    'plot_dialog.option.save_changes_pending',
+    'plot_dialog.printer.not_modelled', 'plot_dialog.value.no_device',
+    'plot_dialog.pdf_options', 'plot_dialog.pdf_options_hint',
     'plot_dialog.orientation.portrait', 'plot_dialog.orientation.landscape',
     'plot_dialog.value.none', 'plot_dialog.value.not_applicable',
     'plot_dialog.value.printer_description', 'plot_dialog.value.display',
@@ -513,7 +631,7 @@ test('the Plot dialog catalog keys exist in both languages with matching placeho
     'plot_dialog.edit.hint', 'plot_dialog.applied', 'plot_dialog.apply.unchanged',
     'plot_dialog.error.apply_failed',
   ];
-  assert.equal(keys.length, 85);
+  assert.equal(keys.length, 99);
   for (const key of keys) {
     assert.equal(typeof zh[key], 'string', `zh-CN ${key}`);
     assert.equal(typeof en[key], 'string', `en ${key}`);
@@ -523,7 +641,7 @@ test('the Plot dialog catalog keys exist in both languages with matching placeho
     const enPlaceholders = [...en[key].matchAll(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g)].map(m => m[1]).sort();
     assert.deepEqual(zhPlaceholders, enPlaceholders, key);
   }
-  // Official AutoCAD 2024 English labels and order-bearing strings.
+  // Reference English labels and order-bearing strings.
   assert.equal(en['plot_dialog.title'], 'Plot');
   assert.equal(en['plot_dialog.title_space'], 'Plot - {space}');
   assert.equal(en['plot_dialog.group.page_setup'], 'Page setup');
@@ -544,8 +662,17 @@ test('the Plot dialog catalog keys exist in both languages with matching placeho
   assert.equal(en['plot_dialog.help'], 'Help');
   assert.equal(en['plot_dialog.value.page_setup_none'], '<None>');
   assert.equal(en['plot_dialog.value.printer_description'],
-    'The layout will not be plotted unless a new plotter configuration name is selected.');
+    'PLOT writes the vector file (.svg or .pdf) chosen in the platform save dialog; no plotter device or PC3 configuration is applied.');
   assert.equal(en['plot_dialog.option.plot_paperspace_last'], 'Plot paperspace last');
   assert.equal(en['plot_dialog.option.hide_paperspace_objects'], 'Hide paperspace objects');
   assert.equal(en['plot_dialog.option.save_changes_to_layout'], 'Save changes to layout');
+  assert.equal(en['plot_dialog.pdf_options'], 'PDF Options...');
+  assert.equal(en['plot_dialog.value.no_device'], 'No device');
+  // No product name or version anywhere in this dialog's copy.
+  for (const [locale, catalog] of [['zh-CN', zh], ['en', en]]) {
+    for (const [key, value] of Object.entries(catalog)) {
+      if (!key.startsWith('plot_dialog.')) continue;
+      assert.equal(/AutoCAD|2024/i.test(value), false, `${locale} ${key} must not name the reference product`);
+    }
+  }
 });

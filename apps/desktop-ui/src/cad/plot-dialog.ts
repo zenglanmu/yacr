@@ -10,10 +10,12 @@
 // typed `PAGESETUP` write accepts: paper name/width/height, scale and rotation
 // (`PlotSettingsRecord`'s four facts, written as one undoable step). Everything
 // else the official dialog shows — devices, plot area, offset, plot style,
-// shaded viewport options, plot options, stamp, preview, copies — is either not
-// modelled at all or a documented consequence of a fact this build really has,
-// and is reported as `pending` with its own reason. No control ever shows a
-// fabricated editable value.
+// shaded viewport options, stamp, preview, copies — is either not modelled at
+// all or a documented consequence of a fact this build really has, and is
+// reported as `pending` with its own reason. Plot options report their fixed
+// truth where the vector writer really has one (object lineweights and
+// transparency on; plot styles and background plotting off) and stay pending
+// otherwise. No control ever shows a fabricated editable value.
 import type { CadLayoutPaperStatus, CadLayoutTab } from './drawing-status.ts';
 import type { CadStatus } from './cad-status-shape.ts';
 import {
@@ -94,6 +96,17 @@ export interface PlotDialogModel {
 export interface PlotPendingRow {
   readonly id: string;
   readonly labelKey: string;
+}
+
+/**
+ * One row of the Plot options group: a real read-only checkbox value where the
+ * host has a fixed truth, or `checked: null` with the pending reason.
+ */
+export interface PlotOptionRow extends PlotPendingRow {
+  /** `true`/`false` is the fixed value this build always plots with; `null` = not modelled. */
+  readonly checked: boolean | null;
+  /** Why the checkbox is read-only: the fixed truth or the pending reason. */
+  readonly reasonKey: string;
 }
 
 /**
@@ -561,6 +574,35 @@ export const PLOT_PENDING_HINT_KEY = 'plot_dialog.pending.hint';
 export const PLOT_REAL_HINT_KEY = 'plot_dialog.real.hint';
 /** Catalog key of the visible note explaining what is editable and by which command. */
 export const PLOT_EDIT_HINT_KEY = 'plot_dialog.edit.hint';
+/** Catalog key of the Plot options group's read-only tag. */
+export const PLOT_OPTION_TAG_KEY = 'plot_dialog.option.tag';
+/** Catalog key of the visible note under the Plot options rows. */
+export const PLOT_OPTION_NOTE_KEY = 'plot_dialog.option.note';
+
+/**
+ * The Printer/plotter group's read-only truth: this host stores no device name
+ * (no PC3 field), applies no device and never invents a plotter name. PLOT
+ * writes the vector file chosen in the platform save dialog.
+ */
+export interface PlotPrinterModel {
+  readonly available: boolean;
+  readonly reasonKey: string;
+  readonly lines: readonly {
+    readonly id: string;
+    readonly labelKey: string;
+    readonly valueKey: string;
+  }[];
+}
+
+export const PLOT_PRINTER_MODEL: PlotPrinterModel = Object.freeze({
+  available: false,
+  reasonKey: 'plot_dialog.printer.not_modelled',
+  lines: Object.freeze([
+    { id: 'plotter', labelKey: 'plot_dialog.field.plotter', valueKey: 'plot_dialog.value.no_device' },
+    { id: 'where', labelKey: 'plot_dialog.field.where', valueKey: 'plot_dialog.value.not_applicable' },
+    { id: 'description', labelKey: 'plot_dialog.field.description', valueKey: 'plot_dialog.value.printer_description' },
+  ]),
+});
 
 /**
  * Official `List of Options` order (NOTES-ROUND16 §3): the left column groups
@@ -583,17 +625,93 @@ export const PLOT_GROUP_ORDER: readonly string[] = Object.freeze([
   'plot_dialog.group.drawing_orientation',
 ]);
 
-/** The `Plot options` checkboxes in the official screenshot order (all pending). */
-export const PLOT_OPTION_ROWS: readonly PlotPendingRow[] = Object.freeze([
-  { id: 'plot_in_background', labelKey: 'plot_dialog.option.plot_in_background' },
-  { id: 'plot_object_lineweights', labelKey: 'plot_dialog.option.plot_object_lineweights' },
-  { id: 'plot_transparency', labelKey: 'plot_dialog.option.plot_transparency' },
-  { id: 'plot_with_plot_styles', labelKey: 'plot_dialog.option.plot_with_plot_styles' },
-  { id: 'plot_paperspace_last', labelKey: 'plot_dialog.option.plot_paperspace_last' },
-  { id: 'hide_paperspace_objects', labelKey: 'plot_dialog.option.hide_paperspace_objects' },
-  { id: 'plot_stamp_on', labelKey: 'plot_dialog.option.plot_stamp_on' },
-  { id: 'save_changes_to_layout', labelKey: 'plot_dialog.option.save_changes_to_layout' },
+/**
+ * The `Plot options` checkboxes in the official screenshot order, with the
+ * truth this build really has:
+ *
+ * - Object lineweights are always applied and transparency is always honoured
+ *   by the vector writer (`true`).
+ * - Plot with plot styles and plot in background are always off (`false`):
+ *   there is no PC3/CTB/STB plot style table and PLOT does not run in the
+ *   background.
+ * - Plot paperspace last, Hide paperspace objects, Plot stamp on and Save
+ *   changes to layout are not stored by the page setup, so they stay pending
+ *   (`null`) with their own reason instead of a fake editable checkbox.
+ */
+export const PLOT_OPTION_ROWS: readonly PlotOptionRow[] = Object.freeze([
+  {
+    id: 'plot_in_background',
+    labelKey: 'plot_dialog.option.plot_in_background',
+    checked: false,
+    reasonKey: 'plot_dialog.option.plot_in_background_off',
+  },
+  {
+    id: 'plot_object_lineweights',
+    labelKey: 'plot_dialog.option.plot_object_lineweights',
+    checked: true,
+    reasonKey: 'plot_dialog.option.plot_object_lineweights_on',
+  },
+  {
+    id: 'plot_transparency',
+    labelKey: 'plot_dialog.option.plot_transparency',
+    checked: true,
+    reasonKey: 'plot_dialog.option.plot_transparency_on',
+  },
+  {
+    id: 'plot_with_plot_styles',
+    labelKey: 'plot_dialog.option.plot_with_plot_styles',
+    checked: false,
+    reasonKey: 'plot_dialog.option.plot_with_plot_styles_off',
+  },
+  {
+    id: 'plot_paperspace_last',
+    labelKey: 'plot_dialog.option.plot_paperspace_last',
+    checked: null,
+    reasonKey: 'plot_dialog.option.plot_paperspace_last_pending',
+  },
+  {
+    id: 'hide_paperspace_objects',
+    labelKey: 'plot_dialog.option.hide_paperspace_objects',
+    checked: null,
+    reasonKey: 'plot_dialog.option.hide_paperspace_objects_pending',
+  },
+  {
+    id: 'plot_stamp_on',
+    labelKey: 'plot_dialog.option.plot_stamp_on',
+    checked: null,
+    reasonKey: 'plot_dialog.option.plot_stamp_pending',
+  },
+  {
+    id: 'save_changes_to_layout',
+    labelKey: 'plot_dialog.option.save_changes_to_layout',
+    checked: null,
+    reasonKey: 'plot_dialog.option.save_changes_pending',
+  },
 ]);
+
+/**
+ * The reference exclusion of the Plot options group: Plot with plot styles
+ * overrides object lineweights, so both can never be on together. This build
+ * always plots without plot styles, which is why object lineweights stays on.
+ */
+export const PLOT_OPTION_MUTUAL_EXCLUSIONS: readonly {
+  readonly id: string;
+  readonly excludes: readonly string[];
+}[] = Object.freeze([
+  Object.freeze({ id: 'plot_with_plot_styles', excludes: Object.freeze(['plot_object_lineweights']) }),
+]);
+
+/** Whether a set of Plot options obeys the modelled exclusions. */
+export function plotOptionsRespectExclusions(
+  rows: readonly PlotOptionRow[] = PLOT_OPTION_ROWS,
+): boolean {
+  for (const rule of PLOT_OPTION_MUTUAL_EXCLUSIONS) {
+    const on = rows.find(row => row.id === rule.id)?.checked === true;
+    if (!on) continue;
+    if (rows.some(row => rule.excludes.includes(row.id) && row.checked === true)) return false;
+  }
+  return true;
+}
 
 /** The Drawing orientation radio rows in official order. */
 export const PLOT_ORIENTATION_ROWS: readonly {
