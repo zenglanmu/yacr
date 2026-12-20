@@ -18,7 +18,7 @@ use cad_domain::{
     CadResult, Completeness, EntityId, GeometrySource, InstancePath, Point3, Precision,
     SelectionRef, TaskStamp, TextAlignH, TextAlignV, TolerancePolicy,
 };
-use cad_representation::layout::{build_paper_space, enumerate_layouts};
+use cad_representation::layout::enumerate_layouts;
 use cad_representation::{
     ConicSegment, DisplayFragment, DisplayPrimitive, FontEngine, LayoutDescriptor,
     ProviderRegistry, RepresentationContext, SpaceSelection, DEFAULT_LINEWEIGHT_MM,

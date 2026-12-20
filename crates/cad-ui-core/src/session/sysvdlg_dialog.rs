@@ -129,6 +129,41 @@ impl CadSession {
                 };
                 self.write_hatch_assoc(SYSVDLG_SELECTOR, enabled)
             }
+            // `VPLAYEROVERRIDESMODE` (registry-scoped display/plot gate, default
+            // 1): the single-edit form writes through the same persisted
+            // root-preference path `SETVAR VPLAYEROVERRIDESMODE 0|1` uses.
+            SysVarDialogArgument::Apply(assignments)
+                if assignments.len() == 1
+                    && assignments[0]
+                        .name
+                        .trim()
+                        .eq_ignore_ascii_case("VPLAYEROVERRIDESMODE") =>
+            {
+                let value = assignments[0].value.trim();
+                let Some(enabled) = cad_app::SessionState::parse_vplayer_overrides_mode(value)
+                else {
+                    return self.refuse_argument(format!(
+                        "sysvdlg.invalid_value: VPLAYEROVERRIDESMODE needs 0 or 1, got \
+                         '{value}'; nothing was written"
+                    ));
+                };
+                self.write_vplayer_overrides_mode(SYSVDLG_SELECTOR, enabled)
+            }
+            // `VPLAYEROVERRIDES` is read-only: refuse by name before dispatch.
+            SysVarDialogArgument::Apply(assignments)
+                if assignments.len() == 1
+                    && assignments[0]
+                        .name
+                        .trim()
+                        .eq_ignore_ascii_case("VPLAYEROVERRIDES") =>
+            {
+                self.refuse_argument(format!(
+                    "sysvdlg.read_only_variable: VPLAYEROVERRIDES is read-only (whether the \
+                     current paper layout's current viewport stores a layer override); use \
+                     `SYSVDLG VPLAYEROVERRIDES` to read it and `VPLAYER FREEZE|THAW` to change \
+                     overrides — nothing was written"
+                ))
+            }
             SysVarDialogArgument::Apply(assignments) => self.dispatch_typed_argument(
                 SYSVDLG_SELECTOR,
                 CommandId::Extended(ExtendedCommandId::SysVarDialog),
@@ -151,6 +186,11 @@ impl CadSession {
         };
         let mut variables = BTreeMap::new();
         for name in MODELLED_SYSTEM_VARIABLES {
+            // Read-only live queries are reported by the reader but are never
+            // written into a saved settings file (a restore would refuse them).
+            if cad_app::is_read_only_system_variable(name) {
+                continue;
+            }
             match modelled_system_variable(drawing.as_ref(), &controller.session, name) {
                 Some(ModelledValue::Value(value, _kind)) => {
                     variables.insert(name.to_string(), value);
@@ -233,6 +273,18 @@ impl CadSession {
                  ({}); nothing was applied",
                 unknown.len(),
                 unknown.join(", ")
+            ));
+        }
+        let read_only: Vec<&str> = variables
+            .keys()
+            .map(String::as_str)
+            .filter(|name| cad_app::is_read_only_system_variable(name))
+            .collect();
+        if !read_only.is_empty() {
+            return self.refuse_argument(format!(
+                "sysvdlg.read_only_variable: {path} assigns read-only variable(s) ({}); nothing \
+                 was applied",
+                read_only.join(", ")
             ));
         }
         let assignments: Vec<SysVarAssignment> = variables

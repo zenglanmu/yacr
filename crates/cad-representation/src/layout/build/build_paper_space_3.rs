@@ -62,7 +62,32 @@ pub fn build_paper_space(
     context: &RepresentationContext,
     visible: &dyn Fn(&DbEntity) -> bool,
 ) -> CadResult<DisplayRepresentation> {
-    build_paper_space_with(registry, database, layout_id, context, visible, false)
+    build_paper_space_with(registry, database, layout_id, context, visible, false, true)
+}
+
+/// [`build_paper_space`] with the `VPLAYEROVERRIDESMODE` gate made explicit.
+///
+/// `viewport_layer_overrides` is the resolved `VPLAYEROVERRIDESMODE` value:
+/// `true` (`1`, the default) applies each viewport's per-layer freeze
+/// overrides on top of `visible`; `false` (`0`) ignores the stored overrides
+/// for this display build without deleting them from the drawing.
+pub fn build_paper_space_with_viewport_overrides(
+    registry: &ProviderRegistry,
+    database: &DrawingDatabase,
+    layout_id: LayoutId,
+    context: &RepresentationContext,
+    visible: &dyn Fn(&DbEntity) -> bool,
+    viewport_layer_overrides: bool,
+) -> CadResult<DisplayRepresentation> {
+    build_paper_space_with(
+        registry,
+        database,
+        layout_id,
+        context,
+        visible,
+        false,
+        viewport_layer_overrides,
+    )
 }
 
 /// The **plot** variant of [`build_paper_space`] for the narrow frame-scoped
@@ -90,7 +115,32 @@ pub fn build_paper_space_plot(
     context: &RepresentationContext,
     visible: &dyn Fn(&DbEntity) -> bool,
 ) -> CadResult<DisplayRepresentation> {
-    build_paper_space_with(registry, database, layout_id, context, visible, true)
+    build_paper_space_with(registry, database, layout_id, context, visible, true, true)
+}
+
+/// [`build_paper_space_plot`] with the `VPLAYEROVERRIDESMODE` gate made explicit.
+///
+/// `viewport_layer_overrides` is the resolved `VPLAYEROVERRIDESMODE` value:
+/// `true` (`1`, the default) applies the per-viewport freeze overrides to the
+/// plot; `false` (`0`) plots the layers the viewport would show without the
+/// overrides, while the stored override rows are left untouched.
+pub fn build_paper_space_plot_with_viewport_overrides(
+    registry: &ProviderRegistry,
+    database: &DrawingDatabase,
+    layout_id: LayoutId,
+    context: &RepresentationContext,
+    visible: &dyn Fn(&DbEntity) -> bool,
+    viewport_layer_overrides: bool,
+) -> CadResult<DisplayRepresentation> {
+    build_paper_space_with(
+        registry,
+        database,
+        layout_id,
+        context,
+        visible,
+        true,
+        viewport_layer_overrides,
+    )
 }
 
 fn build_paper_space_with(
@@ -100,6 +150,7 @@ fn build_paper_space_with(
     context: &RepresentationContext,
     visible: &dyn Fn(&DbEntity) -> bool,
     plot: bool,
+    viewport_layer_overrides: bool,
 ) -> CadResult<DisplayRepresentation> {
     let Some(layout) = database.layout(layout_id) else {
         return Ok(DisplayRepresentation {
@@ -235,7 +286,9 @@ fn build_paper_space_with(
             .filter(|entity| !plot || database.layer_attributes(entity.layer).plottable)
             .filter(|entity| {
                 supported_viewports.iter().any(|(index, _)| {
-                    layout.viewports[*index].layer_overrides.get(&entity.layer) != Some(&true)
+                    !viewport_layer_overrides
+                        || layout.viewports[*index].layer_overrides.get(&entity.layer)
+                            != Some(&true)
                 })
             })
             .map(|entity| {
@@ -263,7 +316,7 @@ fn build_paper_space_with(
         let matrix = transform.as_transform3();
         let clip = &transform.paper_clip;
         for (layer, rep) in &model_reps {
-            if overrides.get(layer) == Some(&true) {
+            if viewport_layer_overrides && overrides.get(layer) == Some(&true) {
                 continue;
             }
             for fragment in &rep.fragments {

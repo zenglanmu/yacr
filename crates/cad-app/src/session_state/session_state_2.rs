@@ -109,6 +109,15 @@ pub struct SessionState {
     /// host settings write (through `SETVAR`/`SYSVDLG`) keeps it in step. Never a
     /// drawing value.
     pub(crate) hatch_assoc: bool,
+    /// The `VPLAYEROVERRIDESMODE` switch (`1` default): whether paper viewport
+    /// layer overrides apply to display and plot.
+    ///
+    /// Mirrored from the host's persisted `vplayerOverridesMode` preference on
+    /// startup and document replacement; the display build and plot paths read
+    /// this mirror and the host settings write (through `SETVAR`/`SYSVDLG`)
+    /// keeps it in step. Never a drawing value; `0` never prevents storing
+    /// overrides.
+    pub(crate) vplayer_overrides_mode: bool,
     /// A block name supplied by the typed `INSERT <name>` / `BLOCK <name>` form.
     ///
     /// Applied as the capture's terminal text as soon as its point complement is complete (one click then places/defines the named block); cleared on every

@@ -58,6 +58,11 @@ impl HostCore {
                 self.note_post_commit_error(&error);
             }
         }
+        if result.is_ok() && sync_dyn_preferences {
+            if let Err(error) = self.sync_vplayer_overrides_mode_preference() {
+                self.note_post_commit_error(&error);
+            }
+        }
         result
     }
 
@@ -79,6 +84,29 @@ impl HostCore {
                 .borrow_mut()
                 .session
                 .set_hatch_assoc(effective);
+            return Err(error);
+        }
+        Ok(())
+    }
+
+    /// Persist a `VPLAYEROVERRIDESMODE` session-mirror change made by a
+    /// multi-assignment `SYSVDLG` apply/restore (a single `SETVAR` / `SYSVDLG`
+    /// edit already writes through the host setting directly).
+    ///
+    /// No write happens when the mirror already equals the effective root
+    /// preference. A failed persistence restores the mirror so the session does
+    /// not report a value the preference file never stored.
+    fn sync_vplayer_overrides_mode_preference(&self) -> CadResult<()> {
+        let session_value = self.controller.borrow().session.vplayer_overrides_mode();
+        let effective = self.vplayer_overrides_mode();
+        if session_value == effective {
+            return Ok(());
+        }
+        if let Err(error) = self.apply_vplayer_overrides_mode(session_value) {
+            self.controller
+                .borrow_mut()
+                .session
+                .set_vplayer_overrides_mode(effective);
             return Err(error);
         }
         Ok(())

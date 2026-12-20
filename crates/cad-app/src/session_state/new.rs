@@ -48,6 +48,8 @@ impl SessionState {
             dyn_lock: crate::dyn_input::DynLock::default(),
             dyn_settings: crate::session_state::DynInputSettings::default(),
             hatch_assoc: crate::session_state::hatch_assoc::DEFAULT_HATCH_ASSOC,
+            vplayer_overrides_mode:
+                crate::session_state::viewport_overrides_mode::DEFAULT_VPLAYER_OVERRIDES_MODE,
             pending_tool_text: None,
             tool_generation: 0,
             generation: 0,

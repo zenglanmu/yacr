@@ -41,11 +41,13 @@ export interface SystemVariableMetadata {
   readonly referenceName?: string;
   /** Host alias target when this row is an alias of another modelled variable. */
   readonly aliasOf?: string;
+  /** Whether the host refuses every write to this variable (read-only query). */
+  readonly readOnly?: boolean;
   readonly descriptionKey: string;
 }
 
 /**
- * Reference metadata for the closed 43-variable modelled set, in the host's
+ * Reference metadata for the closed 45-variable modelled set, in the host's
  * `MODELLED_SYSTEM_VARIABLES` report order (`crates/cad-app/src/app_extended_sysvar.rs`).
  * Uncertain manual values are never invented: the two null-capable fields stay
  * null and the UI shows an em dash.
@@ -373,6 +375,27 @@ export const SYSTEM_VARIABLE_METADATA: readonly SystemVariableMetadata[] = [
     savedIn: 'session',
     referenceSavedIn: 'registry',
     descriptionKey: 'system_variables.desc.hpassoc',
+  },
+  // `VPLAYEROVERRIDESMODE`: registry-scoped display/plot gate (`1` default).
+  // Persisted in this build's preference file as the root
+  // `vplayerOverridesMode` leaf and mirrored into the session for
+  // `SETVAR`/`SYSVDLG` and the display/plot build.
+  {
+    name: 'VPLAYEROVERRIDESMODE',
+    initial: '1',
+    savedIn: 'session',
+    referenceSavedIn: 'registry',
+    descriptionKey: 'system_variables.desc.vplayeroverridesmode',
+  },
+  // `VPLAYEROVERRIDES`: read-only `0`/`1` live query of the current paper
+  // layout's current viewport. Not saved in the drawing.
+  {
+    name: 'VPLAYEROVERRIDES',
+    initial: '0',
+    savedIn: 'session',
+    referenceSavedIn: null,
+    readOnly: true,
+    descriptionKey: 'system_variables.desc.vplayeroverrides',
   },
 ];
 

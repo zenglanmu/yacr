@@ -1,7 +1,8 @@
 //! The host-owned appearance/navigation/notice preferences and the UI theme.
 //!
 //! `theme`, `navbarVisible`, `navvcubeDisplay`, `viewCubeIn2d`,
-//! `viewCubeIn3d`, `formatNoticeEnabled` and `hatchAssoc` are **root-level**
+//! `viewCubeIn3d`, `formatNoticeEnabled`, `hatchAssoc` and
+//! `vplayerOverridesMode` are **root-level**
 //! `preference.json` leaves outside the `ViewerConfig` schema (exactly like
 //! `wgpu_backend`). This
 //! module owns their in-memory shape, their extraction/merge helpers and the
@@ -91,14 +92,14 @@ pub const HOST_ALLOWED_PATHS_JSON: &str = r#"{"ui":{"userCustomization":{"allowe
     "ui.paths.fontsDir"
 ]}}}"#;
 
-/// The seven host-owned appearance/navigation/notice/sysvar preference keys.
+/// The eight host-owned appearance/navigation/notice/sysvar preference keys.
 ///
 /// They are **root-level** leaves of `preference.json`, exactly like
 /// [`WGPU_BACKEND_PREFERENCE_KEY`]: they describe the React shell (theme,
 /// navigation bar, ViewCube, reverse-engineering notice), not the `ViewerConfig`
 /// scene schema, so they are not camelCased into a dotted viewer path and are
 /// not in [`HOST_ALLOWED_PATHS_JSON`].
-pub const ROOT_PREFERENCE_KEYS: [&str; 7] = [
+pub const ROOT_PREFERENCE_KEYS: [&str; 8] = [
     "theme",
     "navbarVisible",
     "navvcubeDisplay",
@@ -107,9 +108,11 @@ pub const ROOT_PREFERENCE_KEYS: [&str; 7] = [
     "formatNoticeEnabled",
     // `HPASSOC` (registry-scoped hatch-associativity switch, default `1`).
     "hatchAssoc",
+    // `VPLAYEROVERRIDESMODE` (registry-scoped display/plot gate, default `1`).
+    "vplayerOverridesMode",
 ];
 
-/// The seven host-owned leaves, in the shape the host keeps in memory.
+/// The eight host-owned leaves, in the shape the host keeps in memory.
 ///
 /// `None` means "the user never chose", which is exactly the documented default
 /// ([`HostSettings::theme`] etc.). Keeping `None` present-or-absent lets a real
@@ -125,6 +128,9 @@ pub(crate) struct RootPreferences {
     /// `HPASSOC` (`hatchAssoc`, default `1`): whether a newly created hatch
     /// records its boundary source association.
     pub(crate) hatch_assoc: Option<bool>,
+    /// `VPLAYEROVERRIDESMODE` (`vplayerOverridesMode`, default `1`): whether
+    /// paper viewport layer overrides apply to display and plot.
+    pub(crate) vplayer_overrides_mode: Option<bool>,
 }
 
 impl RootPreferences {
@@ -159,9 +165,15 @@ impl RootPreferences {
     pub(crate) fn hatch_assoc(&self) -> bool {
         self.hatch_assoc.unwrap_or(true)
     }
+
+    /// The `VPLAYEROVERRIDESMODE` gate, or the documented `true` default (`1`:
+    /// display and plot honour per-viewport freeze overrides).
+    pub(crate) fn vplayer_overrides_mode(&self) -> bool {
+        self.vplayer_overrides_mode.unwrap_or(true)
+    }
 }
 
-/// Extract the seven host-owned leaves from a durable preference document.
+/// Extract the eight host-owned leaves from a durable preference document.
 ///
 /// One malformed or absent leaf yields that leaf's default (`None` = "not
 /// chosen"), never an error and never a whole-document rejection: a preference
@@ -195,6 +207,9 @@ pub(crate) fn root_preferences_from_preference(text: &str) -> RootPreferences {
     let hatch_assoc = document
         .get("hatchAssoc")
         .and_then(serde_json::Value::as_bool);
+    let vplayer_overrides_mode = document
+        .get("vplayerOverridesMode")
+        .and_then(serde_json::Value::as_bool);
     RootPreferences {
         theme,
         navbar_visible,
@@ -203,10 +218,11 @@ pub(crate) fn root_preferences_from_preference(text: &str) -> RootPreferences {
         view_cube_in_3d,
         format_notice_enabled,
         hatch_assoc,
+        vplayer_overrides_mode,
     }
 }
 
-/// Remove the seven host-owned leaves from a durable preference document.
+/// Remove the eight host-owned leaves from a durable preference document.
 ///
 /// The store's allowed-path validation is strict, so the leaves are captured
 /// separately ([`root_preferences_from_preference`]) and stripped here before the
@@ -225,7 +241,7 @@ pub(crate) fn without_root_preferences(text: &str) -> String {
     serde_json::to_string(&document).unwrap_or_else(|_| text.to_string())
 }
 
-/// Merge the seven host-owned leaves into the projected preference document.
+/// Merge the eight host-owned leaves into the projected preference document.
 ///
 /// `projected` is the store's allowed-leaf projection (exactly what the host
 /// persists). A chosen leaf is written at the root; an unchosen (`None`) leaf is
@@ -259,6 +275,7 @@ pub(crate) fn merge_root_preferences_into_preference(
         ("viewCubeIn3d", preferences.view_cube_in_3d),
         ("formatNoticeEnabled", preferences.format_notice_enabled),
         ("hatchAssoc", preferences.hatch_assoc),
+        ("vplayerOverridesMode", preferences.vplayer_overrides_mode),
     ] {
         match value {
             Some(enabled) => {
@@ -439,6 +456,38 @@ impl HostCore {
             .borrow_mut()
             .session
             .set_hatch_assoc(enabled);
+        Ok(())
+    }
+
+    /// The persisted `VPLAYEROVERRIDESMODE` gate (root `vplayerOverridesMode`
+    /// leaf, default `true` = `1`).
+    pub fn vplayer_overrides_mode(&self) -> bool {
+        self.root_preferences.borrow().vplayer_overrides_mode()
+    }
+
+    /// Apply `VPLAYEROVERRIDESMODE 0|1`: persist the root
+    /// `vplayerOverridesMode` leaf and keep the session mirror the display
+    /// build reads in step.
+    ///
+    /// All-or-nothing: a failed preference write restores the previous root
+    /// value and leaves the session mirror untouched, so neither a later status
+    /// read nor a display/plot frame sees a value that would disappear on
+    /// restart. `0` only suppresses the effect of viewport overrides; it never
+    /// prevents storing them.
+    pub fn apply_vplayer_overrides_mode(&self, enabled: bool) -> CadResult<()> {
+        let previous = self
+            .root_preferences
+            .borrow_mut()
+            .vplayer_overrides_mode
+            .replace(enabled);
+        if let Err(error) = self.persist_preference() {
+            self.root_preferences.borrow_mut().vplayer_overrides_mode = previous;
+            return Err(preference_persist_refusal(&error));
+        }
+        self.controller
+            .borrow_mut()
+            .session
+            .set_vplayer_overrides_mode(enabled);
         Ok(())
     }
 

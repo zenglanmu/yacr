@@ -831,6 +831,28 @@ impl CadSession {
                 };
                 self.write_hatch_assoc(SETVAR_SELECTOR, enabled)
             }
+            // `VPLAYEROVERRIDES` is a read-only live query; a write is refused
+            // by name and nothing is stored.
+            "VPLAYEROVERRIDES" => self.refuse_argument(format!(
+                "setvar.read_only: VPLAYEROVERRIDES is read-only (whether the current paper \
+                 layout's current viewport stores a layer override); use `SETVAR \
+                 VPLAYEROVERRIDES` to read it and `VPLAYER FREEZE|THAW` to change overrides — \
+                 value {value:?} was not applied"
+            )),
+            // `VPLAYEROVERRIDESMODE` (registry-scoped display/plot gate, default
+            // 1): one strict 0/1 integer, written through the host's validated
+            // root preference so the session mirror and `preference.json` stay
+            // in step; `0` never prevents storing overrides.
+            "VPLAYEROVERRIDESMODE" => {
+                let Some(enabled) = cad_app::SessionState::parse_vplayer_overrides_mode(value)
+                else {
+                    return self.refuse_argument(format!(
+                        "setvar.invalid_value: VPLAYEROVERRIDESMODE needs 0 or 1, got '{value}'; \
+                         nothing was written"
+                    ));
+                };
+                self.write_vplayer_overrides_mode(SETVAR_SELECTOR, enabled)
+            }
             _ => self.refuse_argument(format!("setvar.unknown_variable: '{name}'")),
         }
     }

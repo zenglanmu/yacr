@@ -8427,6 +8427,8 @@
   "block_attribute.refusal.bad_height": "高度必须是正数。",
   "block_attribute.refusal.bad_width": "宽度因子与边界宽度必须是正数。",
   "system_variables.desc.hpassoc": "控制新建填充是否记录边界关联：1（默认）记录每个边界环的源图元，0 创建不关联的填充。它只影响新建填充，不清除已有填充的关联，也不自动更新边界（S5 未实现）。本构建把该值持久化到首选项文件的 hatchAssoc 根键并在会话中镜像；读取和写入经 SETVAR HPASSOC / SYSVDLG HPASSOC。",
+  "system_variables.desc.vplayeroverridesmode": "控制图纸空间视口的逐层冻结替代是否用于显示与打印：1（默认）显示和打印应用视口替代，0 忽略这些替代但不删除它们、也不阻止 VPLAYER/LAYVPI 继续设置。本构建把该值持久化到首选项文件的 vplayerOverridesMode 根键并在会话中镜像；读取和写入经 SETVAR VPLAYEROVERRIDESMODE / SYSVDLG VPLAYEROVERRIDESMODE。",
+  "system_variables.desc.vplayeroverrides": "只读查询：当前图纸布局的当前视口是否存有逐层替代。返回 1 表示有，0 表示没有；模型空间、无文档、或当前布局没有视口时返回 0。读取经 SETVAR VPLAYEROVERRIDES / SYSVDLG VPLAYEROVERRIDES；写入会被拒绝，修改替代请用 VPLAYER FREEZE|THAW 或 LAYVPI。",
   "hatch_edit.field.associative": "关联",
   "hatch_edit.associative.yes": "已保存边界关联",
   "hatch_edit.associative.no": "未保存边界关联",

@@ -73,12 +73,13 @@ pub(crate) fn run_plot_png(invocation: &CliInvocation) -> Result<serde_json::Val
     // Paper-space representation, already mapped through every viewport. The
     // source-baked `invisible` flag is honoured exactly like the GUI scene; layer
     // visibility stays out of the plot decision, as before.
-    let representation = cad_representation::build_paper_space_plot(
+    let representation = cad_representation::build_paper_space_plot_with_viewport_overrides(
         &registry,
         &database,
         layout,
         &context,
         &|entity| !database.entity_hidden(entity.id),
+        controller.session.vplayer_overrides_mode(),
     )?;
 
     // Map paper millimetres onto the renderer's y-up pixel space: the planner's

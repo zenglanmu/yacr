@@ -388,8 +388,14 @@ pub(crate) fn build_scene_stats_with_vendor_indexed(
             let visible = |entity: &cad_db::DbEntity| {
                 !database.entity_hidden(entity.id) && overrides.is_entity_visible(database, entity)
             };
-            let representation =
-                build_paper_space(&registry, database, layout, &context, &visible)?;
+            let representation = cad_representation::build_paper_space_with_viewport_overrides(
+                &registry,
+                database,
+                layout,
+                &context,
+                &visible,
+                display.viewport_layer_overrides,
+            )?;
             stats.fragments_in += representation.fragments.len();
             let delta = cache.build_compact(&representation, stamp.clone())?;
             stats.batches_out += delta.added.len() + delta.images.len() + delta.masks.len();

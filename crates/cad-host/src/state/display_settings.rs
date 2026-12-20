@@ -60,5 +60,9 @@ pub(crate) fn display_settings(
                 (crop.max_y * 1_000_000.0).round() as i64,
             ]
         }),
+        // `VPLAYEROVERRIDESMODE` is a session mirror of the persisted root
+        // preference; `0` ignores stored viewport freeze overrides in the
+        // display build without touching the drawing.
+        viewport_layer_overrides: session.vplayer_overrides_mode(),
     }
 }

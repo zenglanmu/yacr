@@ -20,6 +20,9 @@ mod erase_snapshot;
 mod file_settings;
 // The `HPASSOC` hatch-associativity switch (persisted root preference mirror).
 mod hatch_assoc;
+// The `VPLAYEROVERRIDESMODE` switch (persisted root preference mirror) and
+// the read-only `VPLAYEROVERRIDES` current-viewport query.
+mod viewport_overrides_mode;
 // The bounded named layer-state store's `.ymodel` half
 // (`variables.layer_states`).
 mod layer_states;
@@ -75,6 +78,7 @@ pub use sysvar_monitor::SysVarMonitor;
 pub use ucs::{NamedUcs, UcsState, UCS_NAME_MAX_CHARS, UCS_PREVIOUS_CAP};
 pub use view_extras::{PbrEnvironment, ViewExtras, VisualStyleToken};
 pub use viewport_marker::{LayoutViewportRef, ViewportMarkers};
+pub use viewport_overrides_mode::current_viewport_has_layer_overrides;
 
 // The viewport-targeting resolver the `CVPORT` consumers (`LAYVPI`, `VPSCALE`,
 // `VPCLIP`) share. Crate-internal: it is a command-layer helper, not session API.

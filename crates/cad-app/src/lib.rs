@@ -125,7 +125,10 @@ mod app_extended_session2;
 // The session-only SYSVARMONITOR watch set.
 mod app_extended_sysvar;
 mod app_extended_sysvar_dialog;
-pub use app_extended_sysvar::{modelled_system_variable, ModelledValue, MODELLED_SYSTEM_VARIABLES};
+pub use app_extended_sysvar::{
+    is_read_only_system_variable, modelled_system_variable, ModelledValue,
+    MODELLED_SYSTEM_VARIABLES, READ_ONLY_SYSTEM_VARIABLES,
+};
 // The Wave 3 extended-command handlers (reports/session and refusals).
 mod app_annotation_scale;
 mod app_extended_refusals3;
