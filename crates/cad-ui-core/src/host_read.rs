@@ -141,9 +141,10 @@ pub enum HostReadRequest {
     /// `kind: "pageSetups"` — the drawing's named page-setup library and the
     /// store cap. No fields.
     PageSetups,
-    /// `kind: "purgeCandidates"` — the open drawing's named objects in the seven
-    /// categories `PURGE` can remove (layers, blocks, text styles, linetypes),
-    /// each with its purgeability and stable refusal code. No fields.
+    /// `kind: "purgeCandidates"` — the open drawing's named objects in the eight
+    /// categories `PURGE` can remove (blocks, dimension styles, groups, layers,
+    /// linetypes, materials, multileader styles, text styles), each with its
+    /// purgeability and stable refusal code. No fields.
     PurgeCandidates,
 }
 
@@ -210,7 +211,7 @@ pub enum HostReadAnswer {
     LayerStates(LayerStatesResponse),
     /// `kind: "pageSetups"` — the named page-setup library with the store cap.
     PageSetups(PageSetupsResponse),
-    /// `kind: "purgeCandidates"` — the seven categories' real candidates.
+    /// `kind: "purgeCandidates"` — the eight categories' real candidates.
     PurgeCandidates(PurgeCandidatesResponse),
 }
 

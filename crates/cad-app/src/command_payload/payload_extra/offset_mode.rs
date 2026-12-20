@@ -152,7 +152,7 @@ pub enum NamedObjectKind {
 /// `All` is the bare `PURGE` form: every kind the build can safely purge is
 /// attempted and the kinds without a delete API are reported by name. An
 /// explicit `Layer`/`Block`/`Style`/`Linetype`/`DimStyle`/`MLeaderStyle`/
-/// `Material` narrows the attempt to that kind.
+/// `Material`/`Group` narrows the attempt to that kind.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PurgeTarget {
     All,
@@ -163,6 +163,9 @@ pub enum PurgeTarget {
     DimStyle,
     MLeaderStyle,
     Material,
+    /// Empty persisted groups (`tables/groups.json`); a group with members is
+    /// in use and stays.
+    Group,
 }
 /// The input of a typed `RENAME <kind> <old> <new>` line.
 ///

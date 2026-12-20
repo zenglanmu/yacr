@@ -1,21 +1,23 @@
-//! The Purge dialog's candidate read: the seven real named-object categories
-//! the host can inspect — block definitions, layers, linetypes, text styles,
-//! dimension styles, multileader styles and document materials.
+//! The Purge dialog's candidate read: the eight real named-object categories
+//! the host can inspect — block definitions, dimension styles, groups, layers,
+//! linetypes, materials, multileader styles and text styles.
 //!
 //! Every row is a real table entry from the open drawing. `purgeable` is the
 //! database's own answer: layers follow the layer delete rules (the default layer
 //! and any layer referenced by an entity are refused), blocks/styles/linetypes/
 //! dimension styles/multileader styles ask the same eligibility predicates
-//! `PURGE` itself uses, and materials ask whether any entity or face assignment
-//! names the row, so the dialog and the command can never disagree about what is
-//! "in use". A refused row carries the stable reason code prefix
-//! (`layer.in_use`, `style.standard_undeletable`,
-//! `dimstyle.current_undeletable`, `material.in_use`, …) so the dialog can show
-//! why.
+//! `PURGE` itself uses (the session's current text/dimension/multileader style is
+//! refused by name), materials ask whether any entity or face assignment names
+//! the row, and groups are unused exactly while they hold no members, so the
+//! dialog and the command can never disagree about what is "in use". A refused
+//! row carries the stable reason code prefix (`layer.in_use`,
+//! `style.standard_undeletable`, `style.current_undeletable`,
+//! `dimstyle.current_undeletable`, `material.in_use`, `group.in_use`, …) so the
+//! dialog can show why.
 //!
 //! Unnamed block rows (import-only, not addressable by name) are not candidates.
-//! The eight other object types the dialog lists are not modelled here and are
-//! never invented: this read answers exactly the seven categories above, in a
+//! The seven other object types the dialog lists are not modelled here and are
+//! never invented: this read answers exactly the eight categories above, in a
 //! stable order (category rank, then name). No document answers an empty list
 //! with `revision: 0`; a carrier with no seam still answers the kind's own
 //! refusal at the wire layer.
@@ -27,8 +29,8 @@ use super::HostCore;
 /// One named object the Purge dialog can inspect.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PurgeCandidateSummary {
-    /// The wire category spelling: `"block"`, `"dimstyle"`, `"layer"`,
-    /// `"linetype"`, `"material"`, `"mleaderstyle"` or `"style"`.
+    /// The wire category spelling: `"block"`, `"dimstyle"`, `"group"`,
+    /// `"layer"`, `"linetype"`, `"material"`, `"mleaderstyle"` or `"style"`.
     pub kind: &'static str,
     /// The stored (exact) name of the row.
     pub name: String,
@@ -39,17 +41,17 @@ pub struct PurgeCandidateSummary {
     pub reason: Option<String>,
 }
 
-/// All seven categories' candidates plus the drawing revision they were read at.
+/// All eight categories' candidates plus the drawing revision they were read at.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct PurgeCandidateList {
     /// The drawing revision the rows were read from (`0` with no document).
     pub revision: u64,
-    /// Every named row of the seven categories, in stable order.
+    /// Every named row of the eight categories, in stable order.
     pub candidates: Vec<PurgeCandidateSummary>,
 }
 
 impl HostCore {
-    /// The open drawing's purge candidates across the seven real categories.
+    /// The open drawing's purge candidates across the eight real categories.
     ///
     /// Read-only: nothing here writes, bumps a revision or records history.
     pub fn purge_candidates(&self) -> PurgeCandidateList {
@@ -59,6 +61,7 @@ impl HostCore {
         };
         let current_dim_style = controller.session.current_dim_style_name().to_string();
         let current_mleader_style = controller.session.current_mleader_style_name().to_string();
+        let current_text_style = controller.session.current_text_style_name().to_string();
         let mut candidates = Vec::new();
 
         for (id, metadata) in drawing.block_metadata_entries() {
@@ -66,6 +69,20 @@ impl HostCore {
             candidates.push(PurgeCandidateSummary {
                 kind: "block",
                 name: metadata.name.clone(),
+                purgeable: reason.is_none(),
+                reason,
+            });
+        }
+
+        for group in drawing.groups() {
+            let reason = if group.members.is_empty() {
+                None
+            } else {
+                Some("group.in_use".to_string())
+            };
+            candidates.push(PurgeCandidateSummary {
+                kind: "group",
+                name: group.name.clone(),
                 purgeable: reason.is_none(),
                 reason,
             });
@@ -130,7 +147,11 @@ impl HostCore {
         }
 
         for style in drawing.styles() {
-            let reason = refusal_code(drawing.ensure_style_deletable(style.id));
+            let reason = refusal_code(ensure_text_style_deletable(
+                &drawing,
+                style.id,
+                &current_text_style,
+            ));
             candidates.push(PurgeCandidateSummary {
                 kind: "style",
                 name: style.name.clone(),
@@ -158,17 +179,18 @@ impl HostCore {
 }
 
 /// Category order matches the dialog tree order: blocks, dimension styles,
-/// layers, linetypes, materials, multileader styles, text styles.
+/// groups, layers, linetypes, materials, multileader styles, text styles.
 fn kind_rank(kind: &str) -> u8 {
     match kind {
         "block" => 0,
         "dimstyle" => 1,
-        "layer" => 2,
-        "linetype" => 3,
-        "material" => 4,
-        "mleaderstyle" => 5,
-        "style" => 6,
-        _ => 7,
+        "group" => 2,
+        "layer" => 3,
+        "linetype" => 4,
+        "material" => 5,
+        "mleaderstyle" => 6,
+        "style" => 7,
+        _ => 8,
     }
 }
 
@@ -202,6 +224,30 @@ fn refusal_code(result: CadResult<()>) -> Option<String> {
     } else {
         code.to_string()
     })
+}
+
+/// The text-style delete rules: the database predicate owns `Standard` and the
+/// in-use references; the session's current text style stays.
+fn ensure_text_style_deletable(
+    drawing: &cad_db::DrawingDatabase,
+    id: cad_domain::StyleId,
+    current: &str,
+) -> CadResult<()> {
+    drawing.ensure_style_deletable(id)?;
+    let row = drawing.style(id).ok_or_else(|| {
+        CadError::InvalidInput(format!(
+            "style.unknown_id: this drawing has no text style with id {}",
+            id.0
+        ))
+    })?;
+    if current.trim().eq_ignore_ascii_case(row.name.trim()) {
+        return Err(CadError::InvalidInput(format!(
+            "style.current_undeletable: text style '{}' ({}) is the session's current text \
+             style and cannot be deleted",
+            row.name, id.0
+        )));
+    }
+    Ok(())
 }
 
 /// The DIMSTYLE delete rules: `Standard` stays, a referenced style stays, and

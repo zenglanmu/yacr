@@ -5,7 +5,7 @@
 //! Two forms share this handler:
 //!
 //! * the whole-category form (`PURGE`,
-//!   `PURGE LAYER|BLOCK|STYLE|LINETYPE|DIMSTYLE|MLEADERSTYLE|MATERIAL`)
+//!   `PURGE LAYER|BLOCK|STYLE|LINETYPE|DIMSTYLE|MLEADERSTYLE|MATERIAL|GROUP`)
 //!   attempts every row of the targeted tables;
 //! * the named form (`PURGE <KIND> <name>...`) targets only the queried rows;
 //!   an unknown, ambiguous, in-use or undeletable name becomes a named
@@ -20,8 +20,19 @@
 //! invocation, so undo restores every purged row and every purged block member.
 //! Material rows live in the document material table, which has its own commit
 //! lane: they are staged as their own one-transaction/one-undo-step write when
-//! the invocation targets materials. Each in-use, default or current object is a
-//! named per-object refusal that removes nothing.
+//! the invocation targets materials. Persisted groups (`tables/groups.json`)
+//! use the group table's own commit lane: an **empty** group is unused and is
+//! removed in its own one-transaction/one-undo-step batch, while a group that
+//! still holds members is in use (`group.in_use`) and stays. Each in-use,
+//! default or current object is a named per-object refusal that removes nothing.
+//!
+//! **Pending categories**: named layer states and multiline styles live in the
+//! session-owned header blocks (`document.json` → `variables.layer_states` /
+//! `variables.multiline_styles`), not in a drawing table with a validated delete
+//! batch and history lane. Their "unused" rule cannot be confirmed (a layer
+//! state is a deliberate snapshot rather than a reference, and the live session
+//! store is the authority), so `PURGE` does not touch them and the Purge dialog
+//! keeps them as explicit unmodelled rows.
 //!
 //! **Declared limits**: an unnamed block-definition row (import-only, not
 //! addressable by name) is not a purge candidate; and a block freed only by
@@ -51,18 +62,20 @@ impl Application {
     /// batches, staged as **one batch** so a single invocation is one transaction
     /// / **one undo step** (undo restores the rows and every purged block
     /// member). Material rows use the document material document's own write
-    /// lane, one transaction / one undo step of their own. A row that is in use,
-    /// a protected default or the session's current style is a named per-object
-    /// refusal that removes nothing:
+    /// lane, one transaction / one undo step of their own; empty groups use the
+    /// group table's own commit lane, one transaction / one undo step of their
+    /// own. A row that is in use, a protected default or the session's current
+    /// style is a named per-object refusal that removes nothing:
     ///
     /// | kind | refusal |
     /// | --- | --- |
     /// | block | `block.in_use` — an `INSERT` outside the definition |
-    /// | style | `style.in_use` (entity / DIMSTYLE / MLEADERSTYLE) or `style.standard_undeletable` |
+    /// | style | `style.in_use` (entity / DIMSTYLE / MLEADERSTYLE), `style.standard_undeletable` or `style.current_undeletable` |
     /// | linetype | `linetype.in_use` (layer row / entity name) or `linetype.continuous_undeletable` |
     /// | dimstyle | `dimstyle.in_use` (dimension), `dimstyle.standard_undeletable` or `dimstyle.current_undeletable` |
     /// | mleaderstyle | `mleaderstyle.in_use` (multileader), `mleaderstyle.standard_undeletable` or `mleaderstyle.current_undeletable` |
     /// | material | `material.in_use` (entity or face assignment) |
+    /// | group | `group.in_use` (the group still holds members) |
     ///
     /// The named form resolves each name against the drawing's own table with
     /// the same exact-then-unique case-insensitive rule `RENAME` uses, so an
@@ -81,7 +94,7 @@ impl Application {
                 if matches!(*target, PurgeTarget::All) {
                     return Err(CadError::InvalidInput(
                         "PURGE named form needs LAYER, BLOCK, STYLE, LINETYPE, DIMSTYLE, \
-                         MLEADERSTYLE or MATERIAL"
+                         MLEADERSTYLE, MATERIAL or GROUP"
                             .into(),
                     ));
                 }
@@ -166,9 +179,21 @@ impl Application {
             diagnostics.extend(material_diagnostics);
         }
 
+        // 4. Empty groups: the group table has its own commit lane, so this is
+        // one transaction / one undo step of its own.
+        let mut groups_removed = 0usize;
+        if matches!(target, PurgeTarget::All | PurgeTarget::Group) {
+            let (removed, group_changes, group_diagnostics) =
+                self.purge_groups(command, requested_names)?;
+            groups_removed = removed;
+            changes = merge_changes(changes, group_changes);
+            diagnostics.extend(group_diagnostics);
+        }
+
+        let total_removed = layers_removed + tables_removed + materials_removed + groups_removed;
         diagnostics.push(Diagnostic {
             object: None,
-            code: if layers_removed + tables_removed + materials_removed == 0 {
+            code: if total_removed == 0 {
                 "purge.none".into()
             } else {
                 "purge.summary".into()
@@ -176,7 +201,8 @@ impl Application {
             message: format!(
                 "PURGE: {layers_removed} unused layer row(s) removed (layer deletions are not \
                  undoable), {tables_removed} unused block/style/linetype/dimstyle/mleaderstyle \
-                 row(s) removed in one undo step, and {materials_removed} unused material row(s) \
+                 row(s) removed in one undo step, {materials_removed} unused material row(s) \
+                 removed in their own undo step, and {groups_removed} unused empty group row(s) \
                  removed in their own undo step"
             ),
         });
@@ -314,7 +340,7 @@ impl Application {
                 if !staged.insert(id) {
                     continue;
                 }
-                match drawing.ensure_style_deletable(id) {
+                match ensure_text_style_deletable(&drawing, id, session.current_text_style_name()) {
                     Ok(()) => {
                         style_patches.push(StylePatch {
                             id,
@@ -643,6 +669,83 @@ impl Application {
         document.drawing = Arc::new(candidate);
         Ok((removed, Some(Arc::new(change_set)), diagnostics))
     }
+
+    /// The empty-group half of `PURGE`: one group-table batch / one undo step.
+    ///
+    /// Only a group with no members is unused; a group that still holds members
+    /// is a named per-object refusal (`group.in_use`). The write goes through the
+    /// same validated `apply_group_changes` / history path `GROUP DELETE` uses,
+    /// so a stale group batch refuses the whole write and changes nothing.
+    fn purge_groups(
+        &mut self,
+        command: &Command,
+        requested_names: Option<&[String]>,
+    ) -> CadResult<(usize, Option<Arc<ChangeSet>>, Vec<Diagnostic>)> {
+        let drawing = document_drawing(self, command)?.as_ref().clone();
+        let mut diagnostics = Vec::new();
+        let all_groups: Vec<(cad_db::GroupSeq, String)> = drawing
+            .groups()
+            .map(|row| (row.seq, row.name.clone()))
+            .collect();
+        let groups = match requested_names {
+            Some(names) => select_named_targets(
+                &all_groups,
+                "group",
+                "group",
+                names,
+                "purge.group_refused",
+                &mut diagnostics,
+            ),
+            None => all_groups,
+        };
+        let mut staged = std::collections::BTreeSet::new();
+        let mut patches = Vec::new();
+        let mut removed = 0usize;
+        for (seq, name) in groups {
+            if !staged.insert(seq) {
+                continue;
+            }
+            let Some(row) = drawing.group(seq).cloned() else {
+                continue;
+            };
+            if !row.members.is_empty() {
+                diagnostics.push(Diagnostic {
+                    object: None,
+                    code: "purge.group_refused".into(),
+                    message: format!(
+                        "PURGE: group '{name}' was not removed: group.in_use: group '{}' ({}) \
+                         still contains {} member(s); remove them first",
+                        row.name,
+                        row.seq.0,
+                        row.members.len()
+                    ),
+                });
+                continue;
+            }
+            patches.push(cad_db::GroupPatch {
+                seq,
+                before: Some(row),
+                after: None,
+            });
+            removed += 1;
+            diagnostics.push(Diagnostic {
+                object: None,
+                code: "purge.group_removed".into(),
+                message: format!("PURGE: removed unused group '{name}'"),
+            });
+        }
+        if patches.is_empty() {
+            diagnostics.push(Diagnostic {
+                object: None,
+                code: "purge.groups_none".into(),
+                message: "PURGE: no unused empty group row could be removed".into(),
+            });
+            return Ok((0, None, diagnostics));
+        }
+        let changes =
+            self.commit_group_change(command.document, &drawing, "purge groups", patches)?;
+        Ok((removed, Some(Arc::new(changes)), diagnostics))
+    }
 }
 
 /// The human-readable message of a refusal, without the `CadError` Debug
@@ -653,6 +756,33 @@ fn refusal_text(error: &CadError) -> String {
         CadError::InvalidInput(message) | CadError::Unsupported(message) => message.clone(),
         other => format!("{other:?}"),
     }
+}
+
+/// Refuse a text-style delete that would drop the session's current style.
+///
+/// The database predicate (`ensure_style_deletable`) owns the `Standard` and
+/// in-use rules; the current-style guard is the command layer's, because the
+/// current text style lives in the session.
+fn ensure_text_style_deletable(
+    drawing: &cad_db::DrawingDatabase,
+    id: cad_domain::StyleId,
+    current: &str,
+) -> CadResult<()> {
+    drawing.ensure_style_deletable(id)?;
+    let row = drawing.style(id).ok_or_else(|| {
+        CadError::InvalidInput(format!(
+            "style.unknown_id: this drawing has no text style with id {}",
+            id.0
+        ))
+    })?;
+    if current.trim().eq_ignore_ascii_case(row.name.trim()) {
+        return Err(CadError::InvalidInput(format!(
+            "style.current_undeletable: text style '{}' ({}) is the session's current text \
+             style and cannot be deleted",
+            row.name, id.0
+        )));
+    }
+    Ok(())
 }
 
 /// Refuse a DIMSTYLE delete that would drop a protected default, a referenced

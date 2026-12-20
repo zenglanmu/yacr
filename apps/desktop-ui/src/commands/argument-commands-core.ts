@@ -268,7 +268,7 @@ export const ARGUMENT_COMMANDS_CORE: Readonly<Record<string, ArgumentSpec>> = Ob
       const parts = splitQuotedTokens(argument);
       if (parts === null || parts.length === 0) return false;
       if (
-        !['LAYER', 'BLOCK', 'STYLE', 'LINETYPE', 'DIMSTYLE', 'MLEADERSTYLE', 'MATERIAL']
+        !['LAYER', 'BLOCK', 'STYLE', 'LINETYPE', 'DIMSTYLE', 'MLEADERSTYLE', 'MATERIAL', 'GROUP']
           .includes(parts[0].toUpperCase())
       ) return false;
       return parts.length === 1 || parts.slice(1).every(name => name.trim().length > 0);

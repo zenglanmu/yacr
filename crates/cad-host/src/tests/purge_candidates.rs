@@ -1,16 +1,16 @@
 //! The purge-candidate host read and the named `PURGE` command at the host
 //! boundary.
 //!
-//! The read answers the seven real categories (blocks, dimension styles,
-//! layers, linetypes, materials, multileader styles, text styles) with the same
-//! eligibility rules `PURGE` itself uses and a stable order; no document
-//! answers an empty list with revision 0.
+//! The read answers the eight real categories (blocks, dimension styles,
+//! groups, layers, linetypes, materials, multileader styles, text styles) with
+//! the same eligibility rules `PURGE` itself uses and a stable order; no
+//! document answers an empty list with revision 0.
 
 use super::*;
 use cad_app::PurgeTarget;
 use cad_db::{
-    BlockDefinition, DbEntity, DbObject, DimStyle, DrawingDatabase, DrawingDatabaseBuilder, Layer,
-    LayerAttributes, LineType, LinetypePattern, MLeaderStyle, Style,
+    BlockDefinition, DbEntity, DbObject, DimStyle, DrawingDatabase, DrawingDatabaseBuilder,
+    GroupRow, GroupSeq, Layer, LayerAttributes, LineType, LinetypePattern, MLeaderStyle, Style,
 };
 use cad_domain::material::{Material, MaterialDocument, MaterialSeq};
 use cad_domain::{
@@ -123,8 +123,9 @@ fn mleader_entity(id: u128, style_name: &str) -> DbEntity {
 
 /// Layers `0`/`WALLS` (in use)/`UNUSED`; blocks `USED_BLOCK`/`UNUSED_BLOCK`;
 /// styles `Standard`/`NOTES`/`TITLE`; linetypes `Continuous`/`DASHED`/`PHANTOM`;
-/// dimension styles `Standard`/`ISO`/`USED_DIM`; multileader styles
-/// `Standard`/`LDR_UNUSED`/`USED_LDR`; materials `Red`/`Blue`/`Glass`.
+/// dimension styles `Standard`/`ISO`/`USED_DIM`; groups `EMPTY_GRP`/`USED_GRP`;
+/// multileader styles `Standard`/`LDR_UNUSED`/`USED_LDR`; materials
+/// `Red`/`Blue`/`Glass`.
 fn purge_fixture() -> DrawingDatabase {
     let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
     for (id, name) in [
@@ -249,6 +250,13 @@ fn purge_fixture() -> DrawingDatabase {
         ))
         .unwrap();
 
+    builder
+        .set_groups(vec![
+            GroupRow::new(GroupSeq(1), "EMPTY_GRP", Vec::new()),
+            GroupRow::new(GroupSeq(2), "USED_GRP", vec![EntityId(1)]),
+        ])
+        .unwrap();
+
     let mut drawing = builder.finish().unwrap();
     drawing
         .set_layer_attributes(
@@ -282,7 +290,7 @@ fn core_with_purge_fixture() -> HostCore {
 }
 
 #[test]
-fn purge_candidates_list_seven_real_categories_in_stable_order_with_reasons() {
+fn purge_candidates_list_eight_real_categories_in_stable_order_with_reasons() {
     let core = core_with_purge_fixture();
     let list = core.purge_candidates();
     assert!(list.revision > 0);
@@ -311,6 +319,8 @@ fn purge_candidates_list_seven_real_categories_in_stable_order_with_reasons() {
                 Some("dimstyle.standard_undeletable")
             ),
             ("dimstyle", "USED_DIM", false, Some("dimstyle.in_use")),
+            ("group", "EMPTY_GRP", true, None),
+            ("group", "USED_GRP", false, Some("group.in_use")),
             ("layer", "0", false, Some("layer.default_undeletable")),
             ("layer", "UNUSED", true, None),
             ("layer", "WALLS", false, Some("layer.in_use")),
@@ -375,6 +385,85 @@ fn purge_candidates_refuse_the_current_dimension_and_multileader_styles() {
     assert_eq!(
         mleader.reason.as_deref(),
         Some("mleaderstyle.current_undeletable")
+    );
+}
+
+#[test]
+fn purge_candidates_refuse_the_current_text_style() {
+    let core = core_with_purge_fixture();
+    {
+        let mut controller = core.controller.borrow_mut();
+        controller
+            .session
+            .drafting_extras
+            .set_current_text_style("NOTES".into());
+    }
+    let list = core.purge_candidates();
+    let style = list
+        .candidates
+        .iter()
+        .find(|row| row.kind == "style" && row.name == "NOTES")
+        .expect("NOTES is listed");
+    assert!(!style.purgeable);
+    assert_eq!(style.reason.as_deref(), Some("style.current_undeletable"));
+}
+
+#[test]
+fn named_group_purge_removes_only_empty_groups_and_undo_restores_them() {
+    let core = core_with_purge_fixture();
+    core.command(
+        CommandId::Purge,
+        CommandPayload::PurgeNamed(
+            PurgeTarget::Group,
+            vec![
+                "EMPTY_GRP".into(),
+                "EMPTY_GRP".into(),
+                "USED_GRP".into(),
+                "MISSING".into(),
+            ],
+        ),
+    )
+    .expect("PURGE GROUP is a per-object result");
+    let after = core.purge_candidates();
+    assert!(
+        after
+            .candidates
+            .iter()
+            .all(|row| !(row.kind == "group" && row.name == "EMPTY_GRP")),
+        "the empty group was removed once: {:?}",
+        after.candidates
+    );
+    let used = after
+        .candidates
+        .iter()
+        .find(|row| row.kind == "group" && row.name == "USED_GRP")
+        .expect("the member-holding group stays");
+    assert!(!used.purgeable);
+    assert_eq!(used.reason.as_deref(), Some("group.in_use"));
+    let members: Vec<_> = core
+        .controller
+        .borrow()
+        .drawing()
+        .expect("the demo document is open")
+        .group_by_name("USED_GRP")
+        .expect("USED_GRP stays")
+        .members
+        .clone();
+    assert_eq!(
+        members,
+        vec![EntityId(1)],
+        "a refused group keeps its members"
+    );
+
+    core.command(CommandId::Undo, CommandPayload::None)
+        .expect("undo the group purge");
+    let restored = core.purge_candidates();
+    assert!(
+        restored
+            .candidates
+            .iter()
+            .any(|row| row.kind == "group" && row.name == "EMPTY_GRP" && row.purgeable),
+        "undo restores the empty group"
     );
 }
 

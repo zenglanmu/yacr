@@ -830,7 +830,8 @@ pub enum CommandId {
     /// `SHOWOBJECTS`: remove the current selection from the session's hidden set. Session-only (no document write/undo), so Viewer-legal.
     ShowObjects,
     /// `PURGE` / `-PURGE`: remove unused named objects through the database's sanctioned delete APIs — layers (`DELETELAYER`, not undoable by design),
-    /// block definitions (with their members), text styles and linetypes (one batch / one undo step). Each in-use row is a named per-object refusal that
+    /// block definitions (with their members), text/dimension/multileader styles and linetypes (one batch / one undo step), document materials (their own
+    /// material-document step), and empty groups (their own group-table step). Each in-use, default or current row is a named per-object refusal that
     /// removes nothing. Work-only.
     Purge,
     /// `RENAME` / `-RENAME`: rename one named object. Only layers have a rename API (reusing `RENAMELAYER`, one layer-patch undo step); the other kinds

@@ -88,9 +88,10 @@ fn mleader_row(id: u128, style_name: &str) -> DbEntity {
     row
 }
 
-/// Layers `0`/`WALLS`; text style `Standard`; DIMSTYLE `Standard`/`ISO`/
-/// `USED_DIM`; MLEADERSTYLE `Standard`/`LDR_UNUSED`/`USED_LDR`; materials
-/// `Red` (painted on entity 1)/`Blue` (unused)/`Glass` (painted on face0).
+/// Layers `0`/`WALLS`; text styles `Standard`/`NOTES`/`LABEL`; DIMSTYLE
+/// `Standard`/`ISO`/`USED_DIM`; groups `EMPTY_GRP`/`USED_GRP` (the latter holds
+/// entity 1); MLEADERSTYLE `Standard`/`LDR_UNUSED`/`USED_LDR`; materials `Red`
+/// (painted on entity 1)/`Blue` (unused)/`Glass` (painted on face0).
 fn purge_more_fixture() -> (Application, SessionState) {
     let (mut app, session) = application_with_document();
     let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
@@ -111,6 +112,15 @@ fn purge_more_fixture() -> (Application, SessionState) {
             resource_keys: Vec::new(),
         })
         .unwrap();
+    for (id, name) in [(2u128, "NOTES"), (3, "LABEL")] {
+        builder
+            .insert_style(cad_db::Style {
+                id: StyleId(id),
+                name: name.into(),
+                resource_keys: Vec::new(),
+            })
+            .unwrap();
+    }
 
     builder
         .insert_dim_style(cad_db::DimStyle::standard_metric(cad_domain::DimStyleId(1)))
@@ -167,6 +177,13 @@ fn purge_more_fixture() -> (Application, SessionState) {
             assignments,
             face_assignments,
         ))
+        .unwrap();
+
+    builder
+        .set_groups(vec![
+            cad_db::GroupRow::new(cad_db::GroupSeq(1), "EMPTY_GRP", Vec::new()),
+            cad_db::GroupRow::new(cad_db::GroupSeq(2), "USED_GRP", vec![EntityId(1)]),
+        ])
         .unwrap();
 
     app.workspace
@@ -463,13 +480,17 @@ pub(crate) fn bare_purge_cleans_all_new_categories_and_material_has_its_own_undo
         "{outcome_codes:?}"
     );
     assert!(
+        outcome_codes.contains(&"purge.group_removed"),
+        "{outcome_codes:?}"
+    );
+    assert!(
         outcome_codes.contains(&"purge.summary"),
         "{outcome_codes:?}"
     );
     assert_eq!(
         undo_depth(&app),
-        depth_before + 2,
-        "one batch for the record tables plus one material-table step"
+        depth_before + 3,
+        "one batch for the record tables, one material step and one group step"
     );
     let drawing = &app.workspace.documents[&DocumentId(1)].drawing;
     assert!(drawing.dim_style(cad_domain::DimStyleId(2)).is_none());
@@ -481,9 +502,17 @@ pub(crate) fn bare_purge_cleans_all_new_categories_and_material_has_its_own_undo
         2,
         "Blue is removed; Red and Glass stay"
     );
+    assert!(
+        drawing.group_by_name("EMPTY_GRP").is_none(),
+        "the empty group is removed"
+    );
+    assert!(
+        drawing.group_by_name("USED_GRP").is_some(),
+        "the member-holding group stays"
+    );
 
-    // The material step was recorded last, so the first undo restores Blue;
-    // the record-table rows are the older step and come back second.
+    // The group step was recorded last, so the first undo restores EMPTY_GRP;
+    // the material step comes back second and the record-table rows third.
     execute(
         &mut app,
         &mut session,
@@ -496,7 +525,28 @@ pub(crate) fn bare_purge_cleans_all_new_categories_and_material_has_its_own_undo
     assert!(drawing
         .mleader_style(cad_domain::MLeaderStyleId(2))
         .is_none());
-    assert_eq!(drawing.materials().len(), 3, "first undo restores Blue");
+    assert_eq!(
+        drawing.materials().len(),
+        2,
+        "the material step is still applied"
+    );
+    assert!(
+        drawing.group_by_name("EMPTY_GRP").is_some(),
+        "first undo restores the empty group"
+    );
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::Undo,
+        CommandPayload::None,
+    )
+    .unwrap();
+    let drawing = &app.workspace.documents[&DocumentId(1)].drawing;
+    assert!(drawing.dim_style(cad_domain::DimStyleId(2)).is_none());
+    assert!(drawing
+        .mleader_style(cad_domain::MLeaderStyleId(2))
+        .is_none());
+    assert_eq!(drawing.materials().len(), 3, "second undo restores Blue");
     execute(
         &mut app,
         &mut session,
@@ -512,6 +562,153 @@ pub(crate) fn bare_purge_cleans_all_new_categories_and_material_has_its_own_undo
     assert_eq!(
         drawing.materials().len(),
         3,
-        "second undo restores the table rows"
+        "third undo restores the table rows"
     );
+}
+
+#[test]
+pub(crate) fn named_purge_removes_only_the_named_empty_group_with_undo() {
+    let (mut app, mut session) = purge_more_fixture();
+    let depth_before = undo_depth(&app);
+    let outcome = execute(
+        &mut app,
+        &mut session,
+        CommandId::Purge,
+        CommandPayload::PurgeNamed(
+            PurgeTarget::Group,
+            vec![
+                "EMPTY_GRP".into(),
+                "EMPTY_GRP".into(),
+                "USED_GRP".into(),
+                "MISSING".into(),
+            ],
+        ),
+    )
+    .expect("PURGE GROUP <name>... is implemented");
+    let outcome_codes = codes(&outcome);
+    assert!(
+        outcome_codes.contains(&"purge.group_removed"),
+        "{outcome_codes:?}"
+    );
+    let refused: Vec<&str> = outcome
+        .diagnostics
+        .iter()
+        .filter(|diagnostic| diagnostic.code == "purge.group_refused")
+        .map(|diagnostic| diagnostic.message.as_str())
+        .collect();
+    assert_eq!(refused.len(), 2, "USED_GRP and MISSING: {refused:?}");
+    assert!(refused
+        .iter()
+        .any(|message| message.contains("group.in_use")));
+    assert!(refused
+        .iter()
+        .any(|message| message.contains("group.unknown")));
+    let drawing = &app.workspace.documents[&DocumentId(1)].drawing;
+    assert!(
+        drawing.group_by_name("EMPTY_GRP").is_none(),
+        "the empty group is removed once"
+    );
+    let used = drawing
+        .group_by_name("USED_GRP")
+        .expect("the member-holding group stays");
+    assert_eq!(used.members, vec![EntityId(1)]);
+    assert!(
+        drawing.dim_style(cad_domain::DimStyleId(2)).is_some(),
+        "PURGE GROUP must not touch styles"
+    );
+    assert_eq!(undo_depth(&app), depth_before + 1);
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::Undo,
+        CommandPayload::None,
+    )
+    .unwrap();
+    let drawing = &app.workspace.documents[&DocumentId(1)].drawing;
+    assert!(
+        drawing.group_by_name("EMPTY_GRP").is_some(),
+        "undo restores the empty group"
+    );
+    assert!(drawing.group_by_name("USED_GRP").is_some());
+}
+
+#[test]
+pub(crate) fn purge_style_refuses_the_current_text_style_name() {
+    let (mut app, mut session) = purge_more_fixture();
+    session
+        .drafting_extras
+        .set_current_text_style("NOTES".into());
+    let depth_before = undo_depth(&app);
+    let outcome = execute(
+        &mut app,
+        &mut session,
+        CommandId::Purge,
+        CommandPayload::PurgeNamed(PurgeTarget::Style, vec!["NOTES".into(), "LABEL".into()]),
+    )
+    .expect("PURGE STYLE <name>... is implemented");
+    let outcome_codes = codes(&outcome);
+    assert!(
+        outcome_codes.contains(&"purge.style_removed"),
+        "{outcome_codes:?}"
+    );
+    let refused: Vec<&str> = outcome
+        .diagnostics
+        .iter()
+        .filter(|diagnostic| diagnostic.code == "purge.style_refused")
+        .map(|diagnostic| diagnostic.message.as_str())
+        .collect();
+    assert_eq!(
+        refused.len(),
+        1,
+        "only the current style is refused here: {refused:?}"
+    );
+    assert!(
+        refused[0].contains("style.current_undeletable"),
+        "{}",
+        refused[0]
+    );
+    let drawing = &app.workspace.documents[&DocumentId(1)].drawing;
+    assert!(
+        drawing.style(StyleId(2)).is_some(),
+        "the current NOTES style stays"
+    );
+    assert!(
+        drawing.style(StyleId(3)).is_none(),
+        "the unused LABEL style is removed"
+    );
+    assert_eq!(undo_depth(&app), depth_before + 1);
+
+    // Whole-category PURGE STYLE also keeps the current style and records no
+    // second history step once no other candidate can be removed.
+    let outcome = execute(
+        &mut app,
+        &mut session,
+        CommandId::Purge,
+        CommandPayload::Purge(PurgeTarget::Style),
+    )
+    .expect("PURGE STYLE is implemented");
+    let refused = outcome
+        .diagnostics
+        .iter()
+        .find(|diagnostic| diagnostic.code == "purge.style_refused")
+        .expect("the current style is refused in the whole-category form too");
+    assert!(
+        refused.message.contains("style.current_undeletable"),
+        "{}",
+        refused.message
+    );
+    assert_eq!(undo_depth(&app), depth_before + 1);
+    let drawing = &app.workspace.documents[&DocumentId(1)].drawing;
+    assert!(drawing.style(StyleId(2)).is_some());
+
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::Undo,
+        CommandPayload::None,
+    )
+    .unwrap();
+    let drawing = &app.workspace.documents[&DocumentId(1)].drawing;
+    assert!(drawing.style(StyleId(3)).is_some(), "undo restores LABEL");
+    assert!(drawing.style(StyleId(2)).is_some());
 }

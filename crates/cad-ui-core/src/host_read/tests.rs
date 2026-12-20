@@ -444,6 +444,7 @@ fn the_purge_candidates_kind_round_trips_and_has_its_own_no_seam_word() {
     assert_eq!(decoded, answer);
 
     for (kind, wire) in [
+        (PurgeCandidateKind::Group, "group"),
         (PurgeCandidateKind::DimStyle, "dimstyle"),
         (PurgeCandidateKind::MLeaderStyle, "mleaderstyle"),
         (PurgeCandidateKind::Material, "material"),
