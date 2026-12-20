@@ -103,11 +103,17 @@ pub fn build_paper_space_with_viewport_overrides(
 /// * a model-space layer whose layer row says "do not plot" (`plottable ==
 ///   false`) contributes no geometry inside every viewport.
 ///
-/// Paper-space entities are **not** filtered by the layer Plot column, and
-/// global layer visibility is not broadened here: the narrow rule stays scoped
-/// to the viewport frames. Per-viewport freeze (`layer_overrides`) remains the
-/// same as display. `$MAXACTVP` is deliberately **not** applied here: it limits
-/// the display only and has no effect on the number of plotted viewports.
+/// Paper-space entities are **not** filtered by the layer Plot column. On top of
+/// the caller's predicate, the plot keeps only fragments whose source is
+/// effectively visible from the drawing's own state (the shared
+/// [`crate::entity_effectively_visible`] / [`crate::reference_effectively_visible`]
+/// helpers): global off/frozen layers, baked `invisible` top-level entities and
+/// block members on an effectively hidden layer are dropped, with a layer-`0`
+/// member following its containing `INSERT`'s layer. Display output is
+/// unchanged (`visible` remains display's caller predicate). Per-viewport
+/// freeze (`layer_overrides`) remains the same as display. `$MAXACTVP` is
+/// deliberately **not** applied here: it limits the display only and has no
+/// effect on the number of plotted viewports.
 pub fn build_paper_space_plot(
     registry: &ProviderRegistry,
     database: &DrawingDatabase,
@@ -172,6 +178,15 @@ fn build_paper_space_with(
         completeness: Completeness::Complete,
         diagnostics: Vec::new(),
     };
+    // Resolved once per build: the plot filter walks block-member effective
+    // layers through this scope (one layer-table scan, never per fragment).
+    let root_scope = database.root_layer_scope();
+    // Top-level entities: display keeps the caller's predicate only, while the
+    // plot also requires the shared effective visibility (global off/frozen
+    // layers and baked `invisible`). Block members are filtered per fragment.
+    let visible_entity = |entity: &DbEntity| {
+        visible(entity) && (!plot || crate::entity_effectively_visible(database, entity))
+    };
     let mut diagnostic_seen: BTreeSet<(String, String, Option<ObjectId>)> = BTreeSet::new();
     let mut clip_seen: BTreeSet<(String, String)> = BTreeSet::new();
     let mut unsupported_seen: BTreeSet<(String, String)> = BTreeSet::new();
@@ -188,13 +203,16 @@ fn build_paper_space_with(
         BTreeSet::new()
     };
     for entity in database.layout_entities(layout_id) {
-        if !visible(entity) {
+        if !visible_entity(entity) {
             continue;
         }
         if plot && hidden_plot_frames.contains(&entity.id) {
             continue;
         }
-        let rep = registry.build_expanded(database, entity, context)?;
+        let mut rep = registry.build_expanded(database, entity, context)?;
+        if plot {
+            retain_effectively_visible_fragments(database, root_scope, &mut rep);
+        }
         merge(&mut out, &mut diagnostic_seen, rep);
     }
 
@@ -279,7 +297,7 @@ fn build_paper_space_with(
         database
             .model_space()
             .into_iter()
-            .filter(|entity| visible(entity))
+            .filter(|entity| visible_entity(entity))
             // Narrow Plot rule: only model content seen through a viewport
             // frame is governed by the layer's Plot column; paper-space
             // entities above keep their own rule.
@@ -294,7 +312,12 @@ fn build_paper_space_with(
             .map(|entity| {
                 registry
                     .build_expanded(database, entity, context)
-                    .map(|rep| (entity.layer, rep))
+                    .map(|mut rep| {
+                        if plot {
+                            retain_effectively_visible_fragments(database, root_scope, &mut rep);
+                        }
+                        (entity.layer, rep)
+                    })
             })
             .collect::<CadResult<Vec<_>>>()?
     };
@@ -625,4 +648,22 @@ fn build_paper_space_with(
     }
 
     Ok(out)
+}
+
+/// Plot-only filter: drop fragments whose source reference is not effectively
+/// visible from the drawing's own layer state.
+///
+/// The shared [`crate::reference_effectively_visible`] helper hides global
+/// off/frozen layers, baked `invisible` top-level entities and block members
+/// whose effective layer is hidden (a layer-`0` member follows its containing
+/// `INSERT`'s layer). Display calls this variant with `plot == false`, so its
+/// caller-supplied `visible` closure remains the only display predicate.
+fn retain_effectively_visible_fragments(
+    database: &DrawingDatabase,
+    root: cad_db::LayerScope,
+    representation: &mut DisplayRepresentation,
+) {
+    representation
+        .fragments
+        .retain(|fragment| crate::reference_effectively_visible(database, root, &fragment.source));
 }

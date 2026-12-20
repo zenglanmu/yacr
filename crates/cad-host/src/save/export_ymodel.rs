@@ -211,7 +211,7 @@ impl HostCore {
             &database,
             layout,
             &context,
-            &|_| true,
+            &|entity| cad_representation::entity_effectively_visible(&database, entity),
             self.vplayer_overrides_mode(),
         )?;
         // `Include layer information` is a PDF-only option: when the chosen

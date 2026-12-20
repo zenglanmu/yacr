@@ -102,7 +102,7 @@ impl HostCore {
                     &database,
                     *layout,
                     &context,
-                    &|_| true,
+                    &|entity| cad_representation::entity_effectively_visible(&database, entity),
                     viewport_layer_overrides,
                 )?;
             let document = if include_layers {
