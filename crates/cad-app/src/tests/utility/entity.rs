@@ -469,8 +469,8 @@ pub(crate) fn named_purge_style_and_linetype_refuse_in_use_defaults_and_unknowns
         ),
     )
     .expect("PURGE STYLE <name>... is implemented");
-    let codes = codes(&outcome);
-    assert!(codes.contains(&"purge.style_removed"), "{codes:?}");
+    let style_codes = codes(&outcome);
+    assert!(style_codes.contains(&"purge.style_removed"), "{style_codes:?}");
     let refused: Vec<&str> = outcome
         .diagnostics
         .iter()
@@ -512,8 +512,11 @@ pub(crate) fn named_purge_style_and_linetype_refuse_in_use_defaults_and_unknowns
         ),
     )
     .expect("PURGE LINETYPE <name>... is implemented");
-    let codes = codes(&outcome);
-    assert!(codes.contains(&"purge.linetype_removed"), "{codes:?}");
+    let linetype_codes = codes(&outcome);
+    assert!(
+        linetype_codes.contains(&"purge.linetype_removed"),
+        "{linetype_codes:?}"
+    );
     let refused: Vec<&str> = outcome
         .diagnostics
         .iter()
