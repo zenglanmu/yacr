@@ -6,13 +6,21 @@
 //! path policy lives in `cad-resources::check_xref_path` and the host is the
 //! only layer allowed to read a referenced file.
 //!
-//! The metadata is import-only: it is populated through
-//! [`crate::DrawingDatabaseBuilder::insert_external_reference`], never through a
-//! [`crate::DrawingTransaction`], and therefore never raises the revision or
-//! appears in a [`crate::ChangeSet`]. Once built, the database exposes it
-//! read-only like every other table.
+//! The metadata starts import-only: it is populated through
+//! [`crate::DrawingDatabaseBuilder::insert_external_reference`]. Runtime
+//! **detach** is the one post-import write: it removes the row through the
+//! combined drawing-changes path (same revision / ChangeSet as the block,
+//! entity and layer cascade), and [`XrefPatch`] is the history patch that
+//! restores it on undo. Attach/Reload/Unload/Change Path/Bind are still
+//! unimplemented and refuse by name. The persisted row shape is unchanged.
 
-use cad_domain::BlockId;
+use std::collections::BTreeSet;
+
+use cad_domain::{BlockId, EntityId, LayerId, SemanticGeometry, SpaceId};
+
+use crate::drawing::{BlockRow, LayerRow};
+use crate::entity::DbEntity;
+use crate::tables::LayerAttributes;
 
 /// Outcome of trying to make one external reference available.
 ///
@@ -70,6 +78,57 @@ impl ExternalReferenceStatus {
     }
 }
 
+/// A before/after record of one external-reference table row.
+///
+/// `None` means the row did not exist (`before`) / no longer exists (`after`).
+/// The type is public so `cad-history` carries the exact row shape instead of
+/// inventing a second, divergent one. The row itself (`ExternalReference`) does
+/// not change: detach only deletes it and undo puts it back verbatim.
+#[derive(Debug, Clone, PartialEq)]
+pub struct XrefPatch {
+    pub name: String,
+    pub before: Option<ExternalReference>,
+    pub after: Option<ExternalReference>,
+}
+
+impl XrefPatch {
+    /// The inverse patch (swap the before/after sides).
+    pub fn inverse(&self) -> XrefPatch {
+        XrefPatch {
+            name: self.name.clone(),
+            before: self.after.clone(),
+            after: self.before.clone(),
+        }
+    }
+}
+
+/// The full cascade one `-XREF DETACH <name>` applies, computed **before**
+/// anything is mutated.
+///
+/// Only a direct attachment (`depth == 0`) is detachable. The plan carries the
+/// block definitions owned by the reference (the xref block itself and every
+/// `<name>$0$...` block the splice created), the entities to delete (the
+/// directly referencing INSERT instances and the owned block members), the
+/// xref-dependent layers used by nothing else, and every xref metadata row that
+/// disappears with it (the target plus any nested reference rows owned by the
+/// deleted blocks). A refusal leaves the drawing untouched.
+#[derive(Debug, Clone, PartialEq)]
+pub struct XrefDetachPlan {
+    /// The resolved target reference row.
+    pub reference: ExternalReference,
+    /// Owned block rows to delete.
+    pub block_rows: Vec<(BlockId, BlockRow)>,
+    /// Entities to delete (block members and directly referencing INSERTs).
+    pub entity_rows: Vec<(EntityId, DbEntity)>,
+    /// Xref-dependent layers to delete (shared/locked layers are handled by the
+    /// plan rules: shared rows are skipped, locked rows refuse).
+    pub layer_rows: Vec<(LayerId, LayerRow)>,
+    /// External-reference metadata rows to delete.
+    pub xref_rows: Vec<(String, ExternalReference)>,
+    /// Number of INSERT instances of the target block that are deleted.
+    pub instance_count: usize,
+}
+
 /// Import-time metadata of one external reference.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExternalReference {
@@ -99,4 +158,363 @@ pub struct ExternalReference {
     /// Stable code or host detail for a non-loaded status. Never localized
     /// prose: UI text is produced from the status and this code at the UI layer.
     pub reason: Option<String>,
+}
+
+impl crate::DrawingDatabase {
+    /// Resolve one xref name for detach: exact match first, then a unique ASCII
+    /// case-insensitive match. Unknown and ambiguous names refuse by name.
+    fn resolve_xref_for_detach(&self, name: &str) -> cad_domain::CadResult<ExternalReference> {
+        if name.trim().is_empty() {
+            return Err(cad_domain::CadError::InvalidInput(
+                "xref.detach_name_empty: -XREF DETACH needs at least one non-empty reference name"
+                    .into(),
+            ));
+        }
+        if let Some(reference) = self.external_references.get(name) {
+            return Ok(reference.clone());
+        }
+        let matches: Vec<&ExternalReference> = self
+            .external_references
+            .values()
+            .filter(|reference| reference.name.eq_ignore_ascii_case(name))
+            .collect();
+        match matches.len() {
+            0 => Err(cad_domain::CadError::InvalidInput(format!(
+                "xref.detach_unknown: this drawing has no external reference named '{name}'"
+            ))),
+            1 => Ok(matches[0].clone()),
+            count => Err(cad_domain::CadError::InvalidInput(format!(
+                "xref.detach_ambiguous: {count} external references match '{name}' \
+                 case-insensitively; spell the exact name"
+            ))),
+        }
+    }
+
+    /// Plan the full detach cascade for one external reference name.
+    ///
+    /// All refusals are computed before any mutation:
+    ///
+    /// | code | meaning |
+    /// | --- | --- |
+    /// | `xref.detach_name_empty` | empty name |
+    /// | `xref.detach_unknown` | no reference with that name |
+    /// | `xref.detach_ambiguous` | several case-insensitive matches |
+    /// | `xref.detach_nested` | `depth > 0`, or the reference is inserted inside a block definition |
+    /// | `xref.detach_in_use` | another reference owns the same block / a surviving entity references an owned block |
+    /// | `xref.detach_locked` | the cascade would delete entities or a layer on a locked layer |
+    pub fn plan_xref_detach(&self, name: &str) -> cad_domain::CadResult<XrefDetachPlan> {
+        use cad_domain::CadError;
+        let reference = self.resolve_xref_for_detach(name)?;
+        if reference.depth > 0 {
+            return Err(CadError::InvalidInput(format!(
+                "xref.detach_nested: external reference '{}' is nested (depth {}); only a \
+                 directly attached reference can be detached here",
+                reference.name, reference.depth
+            )));
+        }
+        let Some(block_id) = reference.block else {
+            return Ok(XrefDetachPlan {
+                reference: reference.clone(),
+                block_rows: Vec::new(),
+                entity_rows: Vec::new(),
+                layer_rows: Vec::new(),
+                xref_rows: vec![(reference.name.clone(), reference)],
+                instance_count: 0,
+            });
+        };
+        if !self.blocks.contains_key(&block_id) {
+            return Err(CadError::Invariant(format!(
+                "xref.detach_unknown: external reference '{}' names missing block {}",
+                reference.name, block_id.0
+            )));
+        }
+        let block_name = self
+            .block_metadata(block_id)
+            .map(|metadata| metadata.name.clone())
+            .unwrap_or_else(|| reference.name.clone());
+        let prefixes: Vec<String> = {
+            let mut prefixes = vec![block_name.clone()];
+            if !prefixes.contains(&reference.name) {
+                prefixes.push(reference.name.clone());
+            }
+            prefixes
+        };
+        // Every block this reference owns: the xref block itself plus each
+        // namespaced definition the splice created (`<name>$0$<source name>`).
+        let mut owned_blocks: BTreeSet<BlockId> = BTreeSet::new();
+        owned_blocks.insert(block_id);
+        for (id, metadata) in self.block_metadata_entries() {
+            if id == block_id {
+                continue;
+            }
+            if prefixes
+                .iter()
+                .any(|prefix| metadata.name.starts_with(&format!("{prefix}$0$")))
+            {
+                owned_blocks.insert(id);
+            }
+        }
+        // Xref metadata rows that disappear with this detach: the target plus
+        // nested reference rows whose block lives inside the owned set. A second
+        // direct reference claiming an owned block is malformed state: refuse.
+        let mut xref_rows = vec![(reference.name.clone(), reference.clone())];
+        for other in self.external_references.values() {
+            if other.name == reference.name {
+                continue;
+            }
+            let Some(other_block) = other.block else {
+                continue;
+            };
+            if !owned_blocks.contains(&other_block) {
+                continue;
+            }
+            if other.depth > 0 {
+                xref_rows.push((other.name.clone(), other.clone()));
+            } else {
+                return Err(CadError::InvalidInput(format!(
+                    "xref.detach_in_use: external reference '{}' also owns block {} of '{}'; \
+                     two direct references share one block",
+                    other.name, other_block.0, reference.name
+                )));
+            }
+        }
+        // Entities: every member of an owned block, plus every direct INSERT of
+        // the target block in model/paper space. An INSERT of an owned block
+        // inside another block definition means the xref is nested in a block
+        // the host owns: refused. An INSERT of a *nested* owned block at top
+        // level is not part of the direct attachment: refused as in use.
+        let mut delete_entities: BTreeSet<EntityId> = BTreeSet::new();
+        let mut instance_count = 0usize;
+        for entity in self.entities.values() {
+            let in_owned_block = matches!(
+                &entity.space,
+                SpaceId::Block(owner) if owned_blocks.contains(owner)
+            );
+            if in_owned_block {
+                delete_entities.insert(entity.id);
+                continue;
+            }
+            if let SemanticGeometry::Insert { block, .. } = &entity.geometry {
+                if !owned_blocks.contains(block) {
+                    continue;
+                }
+                match &entity.space {
+                    SpaceId::Block(_) => {
+                        return Err(CadError::InvalidInput(format!(
+                            "xref.detach_nested: external reference '{}' is inserted inside \
+                             block definition space by entity {}; nested references are not \
+                             detached from this drawing",
+                            reference.name, entity.id.0
+                        )));
+                    }
+                    _ => {
+                        if *block == block_id {
+                            delete_entities.insert(entity.id);
+                            instance_count += 1;
+                        } else {
+                            return Err(CadError::InvalidInput(format!(
+                                "xref.detach_in_use: entity {} references owned block {} outside \
+                                 the detach cascade of '{}'",
+                                entity.id.0, block.0, reference.name
+                            )));
+                        }
+                    }
+                }
+            }
+        }
+        // A saved block member list is authoritative too: include any member the
+        // space scan missed (the database invariant keeps them equal, so this is
+        // a defensive union, never an invented delete).
+        for id in &owned_blocks {
+            if let Some(definition) = self.blocks.get(id) {
+                for member in &definition.entities {
+                    if self.entities.contains_key(member) {
+                        delete_entities.insert(*member);
+                    }
+                }
+            }
+        }
+        // Any entity that survives and references an owned block would dangle
+        // after the block rows are deleted: refuse before touching anything.
+        for entity in self.entities.values() {
+            if delete_entities.contains(&entity.id) {
+                continue;
+            }
+            if let SemanticGeometry::Insert { block, .. } = &entity.geometry {
+                if owned_blocks.contains(block) {
+                    return Err(CadError::InvalidInput(format!(
+                        "xref.detach_in_use: entity {} still references block {} owned by '{}'",
+                        entity.id.0, block.0, reference.name
+                    )));
+                }
+            }
+        }
+        // Locked layers refuse the whole detach (zero writes).
+        for id in &delete_entities {
+            if let Some(entity) = self.entities.get(id) {
+                if self.layer_locked(entity.layer) {
+                    let layer_name = self
+                        .layers
+                        .get(&entity.layer)
+                        .map(|layer| layer.name.as_str())
+                        .unwrap_or("<unknown>");
+                    return Err(CadError::InvalidInput(format!(
+                        "xref.detach_locked: detaching '{}' would delete entity {} on locked \
+                         layer '{layer_name}'; unlock the layer first",
+                        reference.name, entity.id.0
+                    )));
+                }
+            }
+        }
+        // Xref-dependent layers owned by this reference: only rows whose name is
+        // in this reference's namespace are candidates. A row still used by a
+        // surviving entity or a layout viewport is shared and is kept. A locked
+        // candidate refuses.
+        let mut layer_rows = Vec::new();
+        for layer in self.layers.values() {
+            let attributes: LayerAttributes = self.layer_attributes(layer.id);
+            if !attributes.xref_dependent {
+                continue;
+            }
+            if !prefixes
+                .iter()
+                .any(|prefix| layer.name.starts_with(&format!("{prefix}|")))
+            {
+                continue;
+            }
+            let used_by_survivor = self
+                .entities
+                .values()
+                .any(|entity| !delete_entities.contains(&entity.id) && entity.layer == layer.id);
+            if used_by_survivor {
+                continue;
+            }
+            let used_by_viewport = self.layouts.values().any(|layout| {
+                layout
+                    .viewports
+                    .iter()
+                    .any(|viewport| viewport.layer_overrides.contains_key(&layer.id))
+            });
+            if used_by_viewport {
+                continue;
+            }
+            if attributes.locked {
+                return Err(CadError::InvalidInput(format!(
+                    "xref.detach_locked: detaching '{}' would delete the locked xref-dependent \
+                     layer '{}'; unlock the layer first",
+                    reference.name, layer.name
+                )));
+            }
+            layer_rows.push((
+                layer.id,
+                LayerRow {
+                    layer: layer.clone(),
+                    attributes,
+                },
+            ));
+        }
+        let mut block_rows = Vec::new();
+        for id in &owned_blocks {
+            if let Some(row_definition) = self.blocks.get(id).cloned() {
+                let metadata = self.block_metadata(*id).cloned();
+                block_rows.push((
+                    *id,
+                    BlockRow {
+                        definition: row_definition,
+                        metadata,
+                    },
+                ));
+            }
+        }
+        let mut entity_rows: Vec<(EntityId, DbEntity)> = delete_entities
+            .iter()
+            .filter_map(|id| self.entities.get(id).cloned().map(|entity| (*id, entity)))
+            .collect();
+        entity_rows.sort_by_key(|(id, _)| id.0);
+        let mut xref_rows_sorted = xref_rows;
+        xref_rows_sorted.sort_by(|left, right| left.0.cmp(&right.0));
+        Ok(XrefDetachPlan {
+            reference,
+            block_rows,
+            entity_rows,
+            layer_rows,
+            xref_rows: xref_rows_sorted,
+            instance_count,
+        })
+    }
+
+    /// The combined write path plus an external-reference table batch.
+    ///
+    /// Used by `-XREF DETACH`: the block/entity/layer cascade and the xref row
+    /// deletions land in **one** revision and **one** `ChangeSet`. All
+    /// validation happens before the first mutation (the batch validators plus
+    /// the xref-name/block-provenance checks in the combined path), so a
+    /// refusal leaves the database untouched.
+    #[allow(clippy::too_many_arguments)]
+    pub fn apply_drawing_changes_with_blocks_display_layers_and_xrefs(
+        &mut self,
+        reason: &str,
+        transaction: cad_domain::TransactionId,
+        block_changes: &[(BlockId, Option<BlockRow>)],
+        entity_changes: Vec<(EntityId, Option<DbEntity>)>,
+        display_changes: &[(EntityId, Option<crate::drawing::EntityDisplayState>)],
+        layer_changes: &[(LayerId, Option<LayerRow>)],
+        xref_changes: &[(String, Option<ExternalReference>)],
+    ) -> cad_domain::CadResult<crate::change::ChangeSet> {
+        let display: Vec<(EntityId, crate::drawing::EntityDisplayState)> = display_changes
+            .iter()
+            .filter_map(|(id, state)| state.clone().map(|state| (*id, state)))
+            .collect();
+        self.apply_drawing_changes_combined(
+            reason,
+            transaction,
+            block_changes,
+            entity_changes,
+            &display,
+            layer_changes,
+            &[],
+            crate::drawing::StyleTableChanges::default(),
+            &[],
+            &[],
+            xref_changes,
+            crate::drawing::EntityGeometryCheck::NewWrite,
+        )
+    }
+
+    /// The history-replay sibling of
+    /// [`Self::apply_drawing_changes_with_blocks_display_layers_and_xrefs`].
+    ///
+    /// Same batch, same one-revision semantics, with the entity rows restored
+    /// verbatim (see the replay entry point in `drawing::block_edit`). Every
+    /// reference and xref-name/provenance rule still runs.
+    #[allow(clippy::too_many_arguments)]
+    pub fn replay_drawing_changes_with_blocks_display_layers_and_xrefs(
+        &mut self,
+        reason: &str,
+        transaction: cad_domain::TransactionId,
+        block_changes: &[(BlockId, Option<BlockRow>)],
+        entity_changes: Vec<(EntityId, Option<DbEntity>)>,
+        display_changes: &[(EntityId, Option<crate::drawing::EntityDisplayState>)],
+        layer_changes: &[(LayerId, Option<LayerRow>)],
+        xref_changes: &[(String, Option<ExternalReference>)],
+    ) -> cad_domain::CadResult<crate::change::ChangeSet> {
+        let display: Vec<(EntityId, crate::drawing::EntityDisplayState)> = display_changes
+            .iter()
+            .filter_map(|(id, state)| state.clone().map(|state| (*id, state)))
+            .collect();
+        self.apply_drawing_changes_combined(
+            reason,
+            transaction,
+            block_changes,
+            entity_changes,
+            &display,
+            layer_changes,
+            &[],
+            crate::drawing::StyleTableChanges::default(),
+            &[],
+            &[],
+            xref_changes,
+            crate::drawing::EntityGeometryCheck::RestoreStored,
+        )
+    }
 }

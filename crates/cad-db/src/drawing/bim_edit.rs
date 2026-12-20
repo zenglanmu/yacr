@@ -68,6 +68,7 @@ impl DrawingDatabase {
             super::style_edit::StyleTableChanges::default(),
             &[],
             &changes,
+            &[],
             super::EntityGeometryCheck::NewWrite,
         )
     }
@@ -98,6 +99,7 @@ impl DrawingDatabase {
             super::style_edit::StyleTableChanges::default(),
             &[],
             bim_changes,
+            &[],
             super::EntityGeometryCheck::NewWrite,
         )
     }
@@ -126,6 +128,7 @@ impl DrawingDatabase {
             super::style_edit::StyleTableChanges::default(),
             &[],
             bim_changes,
+            &[],
             super::EntityGeometryCheck::RestoreStored,
         )
     }

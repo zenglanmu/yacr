@@ -403,4 +403,11 @@ pub struct DrawingHistoryStep {
     /// Reversible section-plane writes (`tables/sections.json`, minor 32): the
     /// whole optional plane before and after one `SECTIONPLANE` write.
     pub section_patches: Vec<cad_db::SectionPatch>,
+    /// Reversible external-reference table rows (`tables/external-references`
+    /// side table): one row per referenced xref name. Unlike the exclusive
+    /// lanes above, these may ride **with** the record's entity/block/layer
+    /// batches: `-XREF DETACH` deletes the xref row together with its INSERT
+    /// instances, its block definitions and its xref-dependent layers in one
+    /// revision, and undo restores them all in one step.
+    pub xref_patches: Vec<cad_db::XrefPatch>,
 }

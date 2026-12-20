@@ -55,6 +55,16 @@ impl DrawingHistoryStep {
                 bytes += std::mem::size_of::<cad_domain::WorkPlane>();
             }
         }
+        for patch in &self.xref_patches {
+            bytes += std::mem::size_of::<cad_db::XrefPatch>() + patch.name.len();
+            for row in patch.before.iter().chain(patch.after.iter()) {
+                bytes += std::mem::size_of::<cad_db::ExternalReference>()
+                    + row.name.len()
+                    + row.raw_path.len()
+                    + row.resolved_path.as_deref().map_or(0, str::len)
+                    + row.reason.as_deref().map_or(0, str::len);
+            }
+        }
         bytes
     }
 }

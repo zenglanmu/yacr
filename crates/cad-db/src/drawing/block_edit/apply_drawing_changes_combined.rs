@@ -34,6 +34,7 @@ impl DrawingDatabase {
         style_changes: StyleTableChanges<'_>,
         linetype_changes: &[(LinetypeId, Option<LineType>)],
         bim_changes: &[(EntityId, Option<BimElement>)],
+        xref_changes: &[(String, Option<crate::ExternalReference>)],
         geometry_check: EntityGeometryCheck,
     ) -> CadResult<ChangeSet> {
         let before = self.revision;
@@ -45,6 +46,7 @@ impl DrawingDatabase {
             && style_changes.is_empty()
             && linetype_changes.is_empty()
             && bim_changes.is_empty()
+            && xref_changes.is_empty()
         {
             // Nothing staged: no revision bump, no fabricated change.
             return Ok(ChangeSet {
@@ -277,6 +279,86 @@ impl DrawingDatabase {
             super::super::linetype_edit::validate_linetype_batch(self, linetype_changes)?;
         }
 
+        // Phase 1b''': the external-reference table batch. A row upsert must
+        // name its own key and its provenance block must exist **after** the
+        // batch (the same block view the block/entity validators use), and a
+        // delete must name an existing row. The whole post-batch xref table is
+        // then checked for dangling provenance blocks, so a block delete that
+        // another reference still points at is refused all-or-nothing.
+        if !xref_changes.is_empty() {
+            let block_exists_after = |id: BlockId| -> bool {
+                match block_changes.iter().find(|(changed, _)| *changed == id) {
+                    Some((_, Some(_))) => true,
+                    Some((_, None)) => false,
+                    None => self.blocks.contains_key(&id),
+                }
+            };
+            let mut seen_xrefs = BTreeSet::new();
+            for (name, change) in xref_changes {
+                if !seen_xrefs.insert(name.as_str()) {
+                    return Err(CadError::Invariant(format!(
+                        "transaction {transaction:?} modifies external reference {name:?} twice"
+                    )));
+                }
+                if name.trim().is_empty() {
+                    return Err(CadError::InvalidInput(
+                        "xref.name_empty: an external-reference row cannot have an empty name"
+                            .into(),
+                    ));
+                }
+                match change {
+                    Some(reference) => {
+                        if reference.name != *name {
+                            return Err(CadError::InvalidInput(format!(
+                                "xref.name_mismatch: row key {name:?} does not match the \
+                                 reference name {:?}",
+                                reference.name
+                            )));
+                        }
+                        if let Some(block) = reference.block {
+                            if !block_exists_after(block) {
+                                return Err(CadError::InvalidInput(format!(
+                                    "xref.block_missing: external reference '{name}' names block \
+                                     {} which does not exist after this batch",
+                                    block.0
+                                )));
+                            }
+                        }
+                    }
+                    None => {
+                        if !self.external_references.contains_key(name) {
+                            return Err(CadError::InvalidInput(format!(
+                                "xref.detach_unknown: cannot delete external-reference row \
+                                 '{name}'; it does not exist"
+                            )));
+                        }
+                    }
+                }
+            }
+            // The final table must have no dangling provenance block.
+            for (name, reference) in self.external_references.iter() {
+                let final_row = match xref_changes
+                    .iter()
+                    .find(|(changed, _)| changed == name)
+                {
+                    Some((_, change)) => change.as_ref(),
+                    None => Some(reference),
+                };
+                let Some(final_reference) = final_row else {
+                    continue;
+                };
+                if let Some(block) = final_reference.block {
+                    if !block_exists_after(block) {
+                        return Err(CadError::InvalidInput(format!(
+                            "xref.block_missing: external reference '{name}' would keep a \
+                             dangling provenance block {} after this batch",
+                            block.0
+                        )));
+                    }
+                }
+            }
+        }
+
         // Phase 1d: the insert-only bounds fast path.
         //
         // Insertion is monotone, so a batch that only adds model-space rows can
@@ -304,6 +386,9 @@ impl DrawingDatabase {
             style_changes,
             linetype_changes,
         );
+        if !xref_changes.is_empty() {
+            scope.table(crate::scope::TableKind::ExternalReferences);
+        }
 
         // Phase 2: mutate. The batch is known-valid; keep the caller's order.
         let mut ordered = Vec::with_capacity(changes.len());
@@ -464,6 +549,21 @@ impl DrawingDatabase {
         for (id, change) in layout_changes {
             if change.is_none() {
                 self.remove_layout_row(*id);
+            }
+        }
+
+        // 2h-2: external-reference table rows last, after the structural rows
+        // they describe. The batch was validated against the post-batch block
+        // view, so a deleted xref row and its deleted block land together.
+        for (name, change) in xref_changes {
+            match change {
+                Some(reference) => {
+                    self.external_references
+                        .insert(name.clone(), reference.clone());
+                }
+                None => {
+                    self.external_references.remove(name);
+                }
             }
         }
 

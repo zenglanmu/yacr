@@ -31,6 +31,7 @@ impl History {
             Vec::new(),
             Vec::new(),
             Vec::new(),
+            Vec::new(),
         )
     }
 
@@ -48,6 +49,7 @@ impl History {
         self.record_drawing_step(
             record,
             linetype_patches,
+            Vec::new(),
             Vec::new(),
             Vec::new(),
             Vec::new(),
@@ -78,6 +80,7 @@ impl History {
             record,
             Vec::new(),
             bim_patches,
+            Vec::new(),
             Vec::new(),
             Vec::new(),
             Vec::new(),
@@ -120,6 +123,7 @@ impl History {
             Vec::new(),
             Vec::new(),
             Vec::new(),
+            Vec::new(),
         )
     }
 
@@ -136,6 +140,7 @@ impl History {
             Vec::new(),
             Vec::new(),
             group_patches,
+            Vec::new(),
             Vec::new(),
             Vec::new(),
             Vec::new(),
@@ -164,6 +169,7 @@ impl History {
             Vec::new(),
             Vec::new(),
             Vec::new(),
+            Vec::new(),
         )
     }
 
@@ -182,6 +188,7 @@ impl History {
             Vec::new(),
             Vec::new(),
             material_patches,
+            Vec::new(),
             Vec::new(),
             Vec::new(),
             Vec::new(),
@@ -208,6 +215,7 @@ impl History {
             Vec::new(),
             Vec::new(),
             Vec::new(),
+            Vec::new(),
         )
     }
 
@@ -228,6 +236,7 @@ impl History {
             Vec::new(),
             Vec::new(),
             display_patches,
+            Vec::new(),
             Vec::new(),
             Vec::new(),
         )
@@ -252,6 +261,7 @@ impl History {
             Vec::new(),
             guide_patches,
             Vec::new(),
+            Vec::new(),
         )
     }
 
@@ -274,6 +284,35 @@ impl History {
             Vec::new(),
             Vec::new(),
             section_patches,
+            Vec::new(),
+        )
+    }
+
+    /// Record a committed external-reference write (`-XREF DETACH`) plus its
+    /// row patches.
+    ///
+    /// The xref rows may ride **with** the record's entity/block/layer batches:
+    /// the detach cascade is one database revision, so undo/redo must replay
+    /// it as one step. The step is never coalesced into a previous drag.
+    pub fn record_drawing_with_xrefs(
+        &mut self,
+        record: DrawingUndoRecord,
+        xref_patches: Vec<cad_db::XrefPatch>,
+    ) -> CadResult<()> {
+        self.record_drawing_step(
+            record,
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            xref_patches,
         )
     }
 
@@ -296,6 +335,7 @@ impl History {
         display_patches: Vec<cad_db::DisplayPatch>,
         guide_patches: Vec<cad_db::GuidePatch>,
         section_patches: Vec<cad_db::SectionPatch>,
+        xref_patches: Vec<cad_db::XrefPatch>,
     ) -> CadResult<()> {
         self.ensure_no_pending_drawing()?;
         let mut step = DrawingHistoryStep {
@@ -311,6 +351,7 @@ impl History {
             display_patches,
             guide_patches,
             section_patches,
+            xref_patches,
         };
         step.validate()?;
         if let Some(key) = step.record.merge_key.clone() {

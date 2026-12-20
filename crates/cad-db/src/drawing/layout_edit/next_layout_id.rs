@@ -360,6 +360,7 @@ impl DrawingDatabase {
             super::super::style_edit::StyleTableChanges::default(),
             &[],
             &[],
+            &[],
             super::super::EntityGeometryCheck::NewWrite,
         )
     }
