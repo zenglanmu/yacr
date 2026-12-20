@@ -92,14 +92,14 @@ pub const HOST_ALLOWED_PATHS_JSON: &str = r#"{"ui":{"userCustomization":{"allowe
     "ui.paths.fontsDir"
 ]}}}"#;
 
-/// The eight host-owned appearance/navigation/notice/sysvar preference keys.
+/// The nine host-owned appearance/navigation/notice/sysvar preference keys.
 ///
 /// They are **root-level** leaves of `preference.json`, exactly like
 /// [`WGPU_BACKEND_PREFERENCE_KEY`]: they describe the React shell (theme,
 /// navigation bar, ViewCube, reverse-engineering notice), not the `ViewerConfig`
 /// scene schema, so they are not camelCased into a dotted viewer path and are
 /// not in [`HOST_ALLOWED_PATHS_JSON`].
-pub const ROOT_PREFERENCE_KEYS: [&str; 8] = [
+pub const ROOT_PREFERENCE_KEYS: [&str; 9] = [
     "theme",
     "navbarVisible",
     "navvcubeDisplay",
@@ -110,9 +110,11 @@ pub const ROOT_PREFERENCE_KEYS: [&str; 8] = [
     "hatchAssoc",
     // `VPLAYEROVERRIDESMODE` (registry-scoped display/plot gate, default `1`).
     "vplayerOverridesMode",
+    // `ZOOMWHEEL` (registry-scoped mouse-wheel zoom direction, default `0`).
+    "zoomWheel",
 ];
 
-/// The eight host-owned leaves, in the shape the host keeps in memory.
+/// The nine host-owned leaves, in the shape the host keeps in memory.
 ///
 /// `None` means "the user never chose", which is exactly the documented default
 /// ([`HostSettings::theme`] etc.). Keeping `None` present-or-absent lets a real
@@ -131,6 +133,9 @@ pub(crate) struct RootPreferences {
     /// `VPLAYEROVERRIDESMODE` (`vplayerOverridesMode`, default `1`): whether
     /// paper viewport layer overrides apply to display and plot.
     pub(crate) vplayer_overrides_mode: Option<bool>,
+    /// `ZOOMWHEEL` (`zoomWheel`, default `false` = `0`): whether wheel-forward
+    /// zooms out and wheel-backward zooms in.
+    pub(crate) zoom_wheel: Option<bool>,
 }
 
 impl RootPreferences {
@@ -171,9 +176,15 @@ impl RootPreferences {
     pub(crate) fn vplayer_overrides_mode(&self) -> bool {
         self.vplayer_overrides_mode.unwrap_or(true)
     }
+
+    /// The `ZOOMWHEEL` direction, or the documented `false` (`0`) default:
+    /// wheel forward zooms in, backward zooms out.
+    pub(crate) fn zoom_wheel(&self) -> bool {
+        self.zoom_wheel.unwrap_or(false)
+    }
 }
 
-/// Extract the eight host-owned leaves from a durable preference document.
+/// Extract the nine host-owned leaves from a durable preference document.
 ///
 /// One malformed or absent leaf yields that leaf's default (`None` = "not
 /// chosen"), never an error and never a whole-document rejection: a preference
@@ -210,6 +221,9 @@ pub(crate) fn root_preferences_from_preference(text: &str) -> RootPreferences {
     let vplayer_overrides_mode = document
         .get("vplayerOverridesMode")
         .and_then(serde_json::Value::as_bool);
+    let zoom_wheel = document
+        .get("zoomWheel")
+        .and_then(serde_json::Value::as_bool);
     RootPreferences {
         theme,
         navbar_visible,
@@ -219,10 +233,11 @@ pub(crate) fn root_preferences_from_preference(text: &str) -> RootPreferences {
         format_notice_enabled,
         hatch_assoc,
         vplayer_overrides_mode,
+        zoom_wheel,
     }
 }
 
-/// Remove the eight host-owned leaves from a durable preference document.
+/// Remove the nine host-owned leaves from a durable preference document.
 ///
 /// The store's allowed-path validation is strict, so the leaves are captured
 /// separately ([`root_preferences_from_preference`]) and stripped here before the
@@ -241,7 +256,7 @@ pub(crate) fn without_root_preferences(text: &str) -> String {
     serde_json::to_string(&document).unwrap_or_else(|_| text.to_string())
 }
 
-/// Merge the eight host-owned leaves into the projected preference document.
+/// Merge the nine host-owned leaves into the projected preference document.
 ///
 /// `projected` is the store's allowed-leaf projection (exactly what the host
 /// persists). A chosen leaf is written at the root; an unchosen (`None`) leaf is
@@ -276,6 +291,7 @@ pub(crate) fn merge_root_preferences_into_preference(
         ("formatNoticeEnabled", preferences.format_notice_enabled),
         ("hatchAssoc", preferences.hatch_assoc),
         ("vplayerOverridesMode", preferences.vplayer_overrides_mode),
+        ("zoomWheel", preferences.zoom_wheel),
     ] {
         match value {
             Some(enabled) => {
@@ -488,6 +504,36 @@ impl HostCore {
             .borrow_mut()
             .session
             .set_vplayer_overrides_mode(enabled);
+        Ok(())
+    }
+
+    /// The persisted `ZOOMWHEEL` direction (root `zoomWheel` leaf, default
+    /// `false` = `0`: wheel forward zooms in, backward zooms out).
+    pub fn zoom_wheel(&self) -> bool {
+        self.root_preferences.borrow().zoom_wheel()
+    }
+
+    /// Apply `ZOOMWHEEL 0|1`: persist the root `zoomWheel` leaf and keep the
+    /// session mirror the host's wheel handler reads in step.
+    ///
+    /// All-or-nothing: a failed preference write restores the previous root
+    /// value and leaves the session mirror untouched, so neither a later
+    /// `SETVAR` read nor the next wheel notch sees a value that would disappear
+    /// on restart. The drawing is never touched.
+    pub fn apply_zoom_wheel(&self, reversed: bool) -> CadResult<()> {
+        let previous = self
+            .root_preferences
+            .borrow_mut()
+            .zoom_wheel
+            .replace(reversed);
+        if let Err(error) = self.persist_preference() {
+            self.root_preferences.borrow_mut().zoom_wheel = previous;
+            return Err(preference_persist_refusal(&error));
+        }
+        self.controller
+            .borrow_mut()
+            .session
+            .set_zoom_wheel_reversed(reversed);
         Ok(())
     }
 

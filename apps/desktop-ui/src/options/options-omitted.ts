@@ -2,16 +2,17 @@
 // settings pages.
 //
 // `options-pending-fields.ts` carries the disabled reference placeholders for
-// pages this build does not model at all (`system`, `modeling3d`, `profiles`)
-// and for the rest of `files`. The six pages below do own real `cad_settings`
-// rows, but the official dialog also lists groups and fields this build has no
-// setting for. Those are silently absent; this module names them so the dialog
-// can state the boundary without inventing controls or stored values.
+// pages this build does not model at all (`system`, `profiles`) and for the
+// rest of `files`. The seven pages below do own real `cad_settings` rows, but
+// the official dialog also lists groups and fields this build has no setting
+// for. Those are silently absent; this module names them so the dialog can
+// state the boundary without inventing controls or stored values.
 //
 // Pure data: no settings key, wire name, write callback or control descriptor.
 // Every entry is a catalog key; the dialog renders the text as a notice only.
 
-export type OmittedTabId = 'display' | 'openSave' | 'plot' | 'user' | 'drafting' | 'selection';
+export type OmittedTabId =
+  | 'display' | 'openSave' | 'plot' | 'user' | 'drafting' | 'modeling3d' | 'selection';
 
 /** The real settings pages with omitted official content, in tab order. */
 export const OMITTED_PAGE_ORDER: readonly OmittedTabId[] = Object.freeze([
@@ -20,6 +21,7 @@ export const OMITTED_PAGE_ORDER: readonly OmittedTabId[] = Object.freeze([
   'plot',
   'user',
   'drafting',
+  'modeling3d',
   'selection',
 ]);
 
@@ -131,6 +133,17 @@ const SELECTION_GROUPS: readonly OmittedGroup[] = Object.freeze([
   group('selection', 'ribbon_options'),
 ]);
 
+// Official 3D Modeling page. `Reverse Mouse Wheel Zoom` is the real `zoomWheel`
+// row (ZOOMWHEEL); the field list for the 3D Navigation group therefore names
+// only its remaining official rows. The other four groups have no setting.
+const MODELING3D_GROUPS: readonly OmittedGroup[] = Object.freeze([
+  group('modeling3d', 'crosshairs_3d'),
+  group('modeling3d', 'display_tools_in_viewport'),
+  group('modeling3d', 'objects_3d'),
+  group('modeling3d', 'navigation_3d'),
+  group('modeling3d', 'dynamic_input'),
+]);
+
 /** The omitted-content notice for each real page, keyed by tab id. */
 export const OMITTED_PAGES: Readonly<Record<OmittedTabId, OmittedPage>> = Object.freeze({
   display: Object.freeze({
@@ -157,6 +170,11 @@ export const OMITTED_PAGES: Readonly<Record<OmittedTabId, OmittedPage>> = Object
     tab: 'drafting',
     noteKey: 'options.omitted.drafting.note',
     groups: DRAFTING_GROUPS,
+  }),
+  modeling3d: Object.freeze({
+    tab: 'modeling3d',
+    noteKey: 'options.omitted.modeling3d.note',
+    groups: MODELING3D_GROUPS,
   }),
   selection: Object.freeze({
     tab: 'selection',

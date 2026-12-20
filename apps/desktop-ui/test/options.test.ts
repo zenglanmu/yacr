@@ -171,10 +171,11 @@ test('every field sits on a declared tab exactly once and nothing else exists', 
   assert.deepEqual(fieldsForTab('files').map(field => field.id), [
     'fontsDir', 'fontsDirEffective',
   ]);
+  assert.deepEqual(fieldsForTab('modeling3d').map(field => field.id), ['zoomWheel']);
   assert.deepEqual(fieldsForTab('user').map(field => field.id), [
     'drawingUnit', 'displayUnit', 'unitPrecision', 'language', 'wgpuBackend', 'formatNoticeEnabled',
   ]);
-  for (const shell of ['system', 'modeling3d', 'profiles']) {
+  for (const shell of ['system', 'profiles']) {
     assert.deepEqual(fieldsForTab(shell), [], `${shell} must stay an unmodelled shell`);
   }
 });
@@ -216,6 +217,7 @@ test('each control is the editor its backend value really needs', () => {
     recoveryInterval: 'number',
     fontsDir: 'path', fontsDirEffective: 'readonly',
     language: 'locale', wgpuBackend: 'select', formatNoticeEnabled: 'bool',
+    zoomWheel: 'bool',
   });
   // Number controls carry the host's own range and a unit suffix, never a clamp.
   assert.deepEqual(

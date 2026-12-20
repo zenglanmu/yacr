@@ -120,9 +120,10 @@ export interface OptionTab {
  *
  * Plugins sits last, after the official settings tabs: it is the only tab whose
  * changes are not staged and restart-gated, so it must not read as one more
- * settings page. `system`, `modeling3d` and `profiles` are unmodelled shells;
- * `files` keeps the fonts rows and shows the pending statement for the rest of
- * its official groups.
+ * settings page. `system` and `profiles` are unmodelled shells; `files` keeps
+ * the fonts rows and shows the pending statement for the rest of its official
+ * groups, while `modeling3d` keeps the real ZOOMWHEEL row and states its
+ * remaining official groups as an omitted notice.
  */
 export const OPTIONS_TABS: readonly OptionTab[] = Object.freeze<OptionTab[]>([
   { id: 'files', labelKey: 'options.tab.files', icon: 'open' },
@@ -132,7 +133,7 @@ export const OPTIONS_TABS: readonly OptionTab[] = Object.freeze<OptionTab[]>([
   { id: 'system', labelKey: 'options.tab.system', icon: 'settings', pending: true },
   { id: 'user', labelKey: 'options.tab.user', icon: 'language' },
   { id: 'drafting', labelKey: 'options.tab.drafting', icon: 'snap' },
-  { id: 'modeling3d', labelKey: 'options.tab.modeling3d', icon: 'view', pending: true },
+  { id: 'modeling3d', labelKey: 'options.tab.modeling3d', icon: 'view' },
   { id: 'selection', labelKey: 'options.tab.selection', icon: 'select' },
   { id: 'profiles', labelKey: 'options.tab.profiles', icon: 'properties', pending: true },
   { id: 'plugins', labelKey: 'options.tab.plugins', icon: 'settings', selfRendered: true },
@@ -447,6 +448,23 @@ export const OPTIONS_FIELDS: readonly OptionField[] = Object.freeze<OptionField[
     key: 'pinchSwitchChannel',
     labelKey: 'options.field.pinchSwitchChannel',
     helpKey: 'options.help.pinchSwitchChannel',
+  },
+  {
+    // The official 3D Modeling > 3D Navigation > Reverse Mouse Wheel Zoom row
+    // (`ZOOMWHEEL`, saved in the registry in the reference, persisted here in
+    // `preference.json` as the root `zoomWheel` leaf and mirrored into the
+    // session). The wire field, the `cad_set_setting` key and the persisted leaf
+    // are the same camelCase spelling. Unchecked (false) = `0`: rolling the
+    // wheel forward zooms in and rolling it backward zooms out; checked (true) =
+    // `1` reverses that direction. The host re-validates the boolean and a
+    // failed persistence rolls the session mirror back.
+    id: 'zoomWheel',
+    tab: 'modeling3d',
+    kind: 'bool',
+    wire: 'zoomWheel',
+    key: 'zoomWheel',
+    labelKey: 'options.field.zoomWheel',
+    helpKey: 'options.help.zoomWheel',
   },
   {
     id: 'plotFormat',

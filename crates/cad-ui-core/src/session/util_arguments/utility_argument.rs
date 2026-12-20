@@ -853,6 +853,18 @@ impl CadSession {
                 };
                 self.write_vplayer_overrides_mode(SETVAR_SELECTOR, enabled)
             }
+            // `ZOOMWHEEL` (registry-scoped mouse-wheel zoom direction, default
+            // 0): one strict 0/1 integer, written through the host's validated
+            // root preference so the session mirror and `preference.json` stay
+            // in step; the drawing is untouched.
+            "ZOOMWHEEL" => {
+                let Some(reversed) = cad_app::SessionState::parse_zoom_wheel(value) else {
+                    return self.refuse_argument(format!(
+                        "setvar.invalid_value: ZOOMWHEEL needs 0 or 1, got '{value}'; nothing was written"
+                    ));
+                };
+                self.write_zoom_wheel(SETVAR_SELECTOR, reversed)
+            }
             _ => self.refuse_argument(format!("setvar.unknown_variable: '{name}'")),
         }
     }
