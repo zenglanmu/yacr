@@ -133,7 +133,7 @@ test('the format toolbar acts only on a real selection through the one draft wri
   // Typing still writes through commitDraft; the plain textarea only reports
   // its selection. No contenteditable anywhere.
   assert.ok(dialog.includes('onChange={event => commitDraft(event.target.value)}'));
-  assert.ok(dialog.includes('<PlainView plain={plain} textareaRef={plainRef} onSelect={syncSelection} />'));
+  assert.ok(dialog.includes('<PlainView plain={plain} textareaRef={plainRef} onSelect={syncSelection} onKeyDown={handleHistoryKey} />'));
   assert.equal(dialog.includes('contentEditable'), false);
 });
 

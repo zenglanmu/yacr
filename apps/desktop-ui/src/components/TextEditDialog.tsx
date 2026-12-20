@@ -17,8 +17,9 @@
 // reports as not fully applied). Switching views costs the draft nothing — the
 // draft is this component's state and the plain view is derived from it.
 //
-// **Selection formatting.** Bold, Italic, Underline, Color (ACI) and Clear act
-// on the real selection of whichever view is active: the plain selection is
+// **Selection formatting.** Bold, Italic, Underline, Overline, Strikethrough,
+// Color (ACI or true colour from the shared chooser) and character-level Clear
+// act on the real selection of whichever view is active: the plain selection is
 // mapped back to raw tokens, and a raw selection is mapped through the same
 // source map (`cad/text-format-map.ts`). The result rewrites the draft through
 // the one `commitDraft` path (still bounded by the 1024-character limit) and
@@ -26,7 +27,18 @@
 // Apply (`cad_set_selected_text`). No selection, single-line TEXT, malformed
 // markup and ranges that cut a control code/escape/stack/opaque token or a
 // surrogate pair are refused by name; the buttons stay disabled. The plain
-// textarea has no `onChange`: typing and editing remain in Raw markup.
+// textarea has no `onChange`: typing and editing remain in Raw markup. Clear
+// removes only those six character attributes; font metrics and paragraphs are
+// left alone, and paragraph clearing stays pending.
+//
+// **Local edit history.** Typing and formatting both land in one session-local
+// Undo/Redo history over the raw draft (content and formatting together). It is
+// not the drawing's undo stack: nothing is sent to the host, and closing the
+// dialog discards it. Ctrl+Z / Ctrl+Y (and Ctrl+Shift+Z) are handled only on
+// the two draft surfaces, never in the ACI field, and an IME composition owns
+// every key it reports. An open dialog starts with an empty history; typing
+// bursts and an IME composition coalesce, formatting is its own step, and the
+// past is bounded.
 //
 // Keyboard rules (see `textEditKeyAction`), deliberately different per mode:
 //
@@ -56,8 +68,13 @@ import type { MtextPlainView } from '../cad/text-format-summary.ts';
 import {
   TEXT_FORMAT_DIALOG_KEYS,
   applyMtextFormatAtSelection,
+  mtextColorFromWire,
+  mtextColorPayload,
+  mtextColorWire,
   mtextFormatAciIndex,
   mtextFormatSelectionState,
+  restoreMtextSelection,
+  MTEXT_COLOR_SYMBOLS,
 } from '../cad/text-format-dialog.ts';
 import type {
   MtextFormatButtonState,
@@ -65,6 +82,18 @@ import type {
   MtextFormatSelectionRestore,
 } from '../cad/text-format-dialog.ts';
 import type { MtextFormatChange } from '../cad/text-format-edit.ts';
+import type { MtextColor } from '../cad/text-format.ts';
+import {
+  createMtextDraftHistory,
+  mtextHistoryCanRedo,
+  mtextHistoryCanUndo,
+  recordMtextDraftHistory,
+  redoMtextDraftHistory,
+  textEditHistoryKeyAction,
+  undoMtextDraftHistory,
+} from '../cad/text-format-history.ts';
+import type { MtextDraftHistory, MtextHistoryKind } from '../cad/text-format-history.ts';
+import { ColorField } from './ColorChooser.tsx';
 import {
   POPUP_TEXT_KEYS,
   POPUP_TEXT_MAX,
@@ -118,6 +147,20 @@ const VIEW_ROW = Object.freeze({
   gap: 6,
   alignItems: 'center',
   flexWrap: 'wrap',
+  minWidth: 0,
+});
+const TOP_ROW = Object.freeze({
+  display: 'flex',
+  gap: 6,
+  alignItems: 'center',
+  flexWrap: 'wrap',
+  minWidth: 0,
+});
+const HISTORY_GROUP = Object.freeze({
+  display: 'flex',
+  gap: 6,
+  alignItems: 'center',
+  marginLeft: 'auto',
   minWidth: 0,
 });
 
@@ -208,9 +251,10 @@ interface PlainViewProps {
   readonly plain: MtextPlainView;
   readonly textareaRef: React.RefObject<HTMLTextAreaElement | null>;
   readonly onSelect: React.ReactEventHandler<HTMLTextAreaElement>;
+  readonly onKeyDown: React.KeyboardEventHandler<HTMLTextAreaElement>;
 }
 
-function PlainView({ plain, textareaRef, onSelect }: PlainViewProps) {
+function PlainView({ plain, textareaRef, onSelect, onKeyDown }: PlainViewProps) {
   const { t } = useI18n();
   const text = plain.paragraphs.map(line => line.join('')).join('\n');
   return (
@@ -227,6 +271,7 @@ function PlainView({ plain, textareaRef, onSelect }: PlainViewProps) {
         spellCheck={false}
         autoComplete="off"
         onSelect={onSelect}
+        onKeyDown={onKeyDown}
       />
       <div style={SUMMARY}>
         <p style={SUMMARY_TITLE}>{t(TEXT_FORMAT_KEYS.summary)}</p>
@@ -280,15 +325,16 @@ interface FormatToolbarProps {
   readonly busy: boolean;
   readonly aciText: string;
   readonly onAciText: (value: string) => void;
+  readonly color: MtextColor | null;
+  readonly onPickColor: (color: MtextColor) => void;
   readonly onFormat: (change: MtextFormatChange) => void;
 }
 
-function FormatToolbar({ state, busy, aciText, onAciText, onFormat }: FormatToolbarProps) {
+function FormatToolbar({ state, busy, aciText, onAciText, color, onPickColor, onFormat }: FormatToolbarProps) {
   const { t } = useI18n();
-  const aci = mtextFormatAciIndex(aciText);
   const disabled = busy || !state.ready;
   const hint = t(state.hintKey, state.hintParams);
-  const colorHint = aci === null ? t(TEXT_FORMAT_DIALOG_KEYS.blockInvalidColor) : hint;
+  const colorHint = color === null ? t(TEXT_FORMAT_DIALOG_KEYS.blockInvalidColor) : hint;
   return (
     <div style={FORMAT_SHELL}>
       <div style={FORMAT_GROUP} role="group" aria-label={t(TEXT_FORMAT_DIALOG_KEYS.group)}>
@@ -314,32 +360,58 @@ function FormatToolbar({ state, busy, aciText, onAciText, onFormat }: FormatTool
           onClick={() => onFormat({ kind: 'toggle-emphasis', attr: 'underline' })}
         />
         <FormatToggleButton
+          label={t(TEXT_FORMAT_DIALOG_KEYS.overline)}
+          state={state.states.overline}
+          disabled={disabled}
+          hint={hint}
+          onClick={() => onFormat({ kind: 'toggle-emphasis', attr: 'overline' })}
+        />
+        <FormatToggleButton
+          label={t(TEXT_FORMAT_DIALOG_KEYS.strike)}
+          state={state.states.strike}
+          disabled={disabled}
+          hint={hint}
+          onClick={() => onFormat({ kind: 'toggle-emphasis', attr: 'strike' })}
+        />
+        <FormatToggleButton
           label={t(TEXT_FORMAT_DIALOG_KEYS.color)}
           state={state.states.color}
-          disabled={disabled || aci === null}
+          disabled={disabled || color === null}
           hint={colorHint}
           onClick={() => {
-            if (aci === null) return;
-            onFormat({ kind: 'toggle-color', color: { kind: 'aci', index: aci } });
+            if (color === null) return;
+            onFormat({ kind: 'toggle-color', color });
           }}
         />
-        <span style={ACI_LABEL}>{t(TEXT_FORMAT_DIALOG_KEYS.aci)}</span>
-        <input
-          type="number"
-          min={0}
-          max={256}
-          step={1}
-          inputMode="numeric"
-          style={ACI_INPUT}
-          value={aciText}
-          aria-label={t(TEXT_FORMAT_DIALOG_KEYS.aciLabel)}
-          data-testid="textedit-format-aci"
-          onChange={event => onAciText(event.target.value)}
-        />
+        <ColorField
+          value={mtextColorWire(color)}
+          label={t(TEXT_FORMAT_DIALOG_KEYS.colorPicker)}
+          symbols={MTEXT_COLOR_SYMBOLS}
+          custom={mtextColorPayload}
+          busy={disabled}
+          onPick={picked => {
+            const next = mtextColorFromWire(picked);
+            if (next) onPickColor(next);
+          }}
+        >
+          <span style={ACI_LABEL}>{t(TEXT_FORMAT_DIALOG_KEYS.aci)}</span>
+          <input
+            type="number"
+            min={0}
+            max={256}
+            step={1}
+            inputMode="numeric"
+            style={ACI_INPUT}
+            value={aciText}
+            aria-label={t(TEXT_FORMAT_DIALOG_KEYS.aciLabel)}
+            data-testid="textedit-format-aci"
+            onChange={event => onAciText(event.target.value)}
+          />
+        </ColorField>
         <Button
           size="sm"
           disabled={disabled}
-          title={hint}
+          title={t(TEXT_FORMAT_DIALOG_KEYS.clearPending)}
           onClick={() => onFormat({ kind: 'clear' })}
         >
           {t(TEXT_FORMAT_DIALOG_KEYS.clear)}
@@ -380,6 +452,13 @@ export function TextEditDialog({ view, onClose, closeFailure }: TextEditDialogPr
   // `compositionend` sends what the field really shows rather than a render
   // behind.
   const draftRef = useRef(draft);
+  // Dialog-local undo/redo: a fresh baseline each time the dialog opens (the
+  // overlay mounts it per open), never the drawing's undo stack.
+  const historyRef = useRef<MtextDraftHistory | null>(null);
+  if (historyRef.current === null) historyRef.current = createMtextDraftHistory(draftRef.current);
+  const [, setHistoryTick] = useState(0);
+  const changeKindRef = useRef<MtextHistoryKind>('typing');
+  const historyReplayRef = useRef(false);
   const fieldRef = useRef<HTMLTextAreaElement | null>(null);
   const plainRef = useRef<HTMLTextAreaElement | null>(null);
   // The current selection offsets on the active surface. Selection itself is
@@ -388,6 +467,9 @@ export function TextEditDialog({ view, onClose, closeFailure }: TextEditDialogPr
   // The ACI index the Color button applies, kept as text so an incomplete
   // entry is an explicit invalid state rather than NaN.
   const [aciText, setAciText] = useState('1');
+  // A true-colour choice from the shared chooser; `null` means the ACI input
+  // is the colour source (the default ACI 1).
+  const [pickedColor, setPickedColor] = useState<MtextColor | null>(null);
   // Where the selection must go once the formatted draft has rendered.
   const pendingSelectionRef = useRef<MtextFormatSelectionRestore | null>(null);
   const submitter = useMemo(
@@ -400,6 +482,15 @@ export function TextEditDialog({ view, onClose, closeFailure }: TextEditDialogPr
     draftRef.current = next;
     setDraft(next);
     setNotice(null);
+    if (!historyReplayRef.current) {
+      historyRef.current = recordMtextDraftHistory(
+        historyRef.current ?? createMtextDraftHistory(next),
+        next,
+        changeKindRef.current,
+        Date.now(),
+      );
+      setHistoryTick(tick => tick + 1);
+    }
   }, []);
 
   const syncSelection = useCallback((event: React.SyntheticEvent<HTMLTextAreaElement>) => {
@@ -457,6 +548,10 @@ export function TextEditDialog({ view, onClose, closeFailure }: TextEditDialogPr
 
   const state = textEditDraftView(draft, multiline);
   const aciIndex = useMemo(() => mtextFormatAciIndex(aciText), [aciText]);
+  const colorChoice = useMemo<MtextColor | null>(() => {
+    if (pickedColor !== null) return pickedColor;
+    return aciIndex === null ? null : { kind: 'aci', index: aciIndex };
+  }, [aciIndex, pickedColor]);
   const formatState = useMemo(
     () => mtextFormatSelectionState(
       draft,
@@ -464,10 +559,25 @@ export function TextEditDialog({ view, onClose, closeFailure }: TextEditDialogPr
       showPlain ? 'plain' : 'raw',
       selection.start,
       selection.end,
-      aciIndex,
+      colorChoice,
     ),
-    [draft, multiline, showPlain, selection.start, selection.end, aciIndex],
+    [draft, multiline, showPlain, selection.start, selection.end, colorChoice],
   );
+
+  const chooseAciText = useCallback((value: string) => {
+    setAciText(value);
+    setPickedColor(null);
+  }, []);
+
+  const pickColor = useCallback((next: MtextColor) => {
+    if (next.kind === 'aci') {
+      setAciText(String(next.index));
+      setPickedColor(null);
+    } else {
+      setAciText('');
+      setPickedColor(next);
+    }
+  }, []);
 
   const runFormat = useCallback((change: MtextFormatChange) => {
     const view = showPlain ? 'plain' : 'raw';
@@ -492,8 +602,60 @@ export function TextEditDialog({ view, onClose, closeFailure }: TextEditDialogPr
       return;
     }
     pendingSelectionRef.current = result.selection;
+    const previousKind = changeKindRef.current;
+    changeKindRef.current = 'format';
     commitDraft(result.raw);
+    changeKindRef.current = previousKind;
   }, [commitDraft, multiline, selection.end, selection.start, showPlain, t]);
+
+  // Undo/redo replay one snapshot into the same draft writer. The selection is
+  // mapped onto the restored markup and put back by the pending-selection
+  // effect, so a keyboard undo keeps the caret where the edit was.
+  const replayDraft = useCallback((next: string) => {
+    const view = showPlain ? 'plain' : 'raw';
+    const field = showPlain ? plainRef.current : fieldRef.current;
+    const start = field ? field.selectionStart : selection.start;
+    const end = field ? field.selectionEnd : selection.end;
+    pendingSelectionRef.current = restoreMtextSelection(next, view, start, end);
+    historyReplayRef.current = true;
+    changeKindRef.current = 'typing';
+    commitDraft(next);
+    historyReplayRef.current = false;
+  }, [commitDraft, selection.end, selection.start, showPlain]);
+
+  const undo = useCallback(() => {
+    const current = historyRef.current;
+    if (!current) return;
+    const result = undoMtextDraftHistory(current);
+    if (!result.changed) return;
+    historyRef.current = result.history;
+    setHistoryTick(tick => tick + 1);
+    replayDraft(result.raw);
+  }, [replayDraft]);
+
+  const redo = useCallback(() => {
+    const current = historyRef.current;
+    if (!current) return;
+    const result = redoMtextDraftHistory(current);
+    if (!result.changed) return;
+    historyRef.current = result.history;
+    setHistoryTick(tick => tick + 1);
+    replayDraft(result.raw);
+  }, [replayDraft]);
+
+  /** Ctrl+Z / Ctrl+Y on a draft surface only; an IME composition owns its keys. */
+  const handleHistoryKey = useCallback(
+    (event: React.KeyboardEvent<HTMLTextAreaElement>): boolean => {
+      const action = textEditHistoryKeyAction(event);
+      if (action === 'none') return false;
+      event.preventDefault();
+      if (busy) return true;
+      if (action === 'undo') undo();
+      else redo();
+      return true;
+    },
+    [busy, redo, undo],
+  );
 
   const apply = useCallback(() => {
     const current = textEditDraftView(draftRef.current, multiline);
@@ -540,27 +702,60 @@ export function TextEditDialog({ view, onClose, closeFailure }: TextEditDialogPr
   // field's content cannot be sent; empty stays clickable so the refusal is
   // shown instead of a mysteriously dead button.
   const applyDisabled = busy || state.tooLong || state.singleLineBreak;
+  const history = historyRef.current;
+  const canUndo = history !== null && mtextHistoryCanUndo(history);
+  const canRedo = history !== null && mtextHistoryCanRedo(history);
 
   return (
     <>
       <div style={DIALOG_TEXT_BODY}>
-        <div style={VIEW_ROW} role="group" aria-label={t(TEXT_FORMAT_KEYS.viewLabel)}>
-          <Button size="sm" pressed={!showPlain} onClick={() => setShowPlain(false)}>
-            {t(TEXT_FORMAT_KEYS.viewRaw)}
-          </Button>
-          <Button size="sm" pressed={showPlain} onClick={() => setShowPlain(true)}>
-            {t(TEXT_FORMAT_KEYS.viewPlain)}
-          </Button>
+        <div style={TOP_ROW}>
+          <div style={VIEW_ROW} role="group" aria-label={t(TEXT_FORMAT_KEYS.viewLabel)}>
+            <Button size="sm" pressed={!showPlain} onClick={() => setShowPlain(false)}>
+              {t(TEXT_FORMAT_KEYS.viewRaw)}
+            </Button>
+            <Button size="sm" pressed={showPlain} onClick={() => setShowPlain(true)}>
+              {t(TEXT_FORMAT_KEYS.viewPlain)}
+            </Button>
+          </div>
+          <div
+            style={HISTORY_GROUP}
+            role="group"
+            aria-label={t(TEXT_FORMAT_DIALOG_KEYS.historyGroup)}
+            title={t(TEXT_FORMAT_DIALOG_KEYS.historyHint)}
+          >
+            <Button
+              size="sm"
+              disabled={busy || !canUndo}
+              title={t(TEXT_FORMAT_DIALOG_KEYS.undoHint)}
+              onClick={undo}
+            >
+              {t(TEXT_FORMAT_DIALOG_KEYS.undo)}
+            </Button>
+            <Button
+              size="sm"
+              disabled={busy || !canRedo}
+              title={t(TEXT_FORMAT_DIALOG_KEYS.redoHint)}
+              onClick={redo}
+            >
+              {t(TEXT_FORMAT_DIALOG_KEYS.redo)}
+            </Button>
+          </div>
         </div>
+        <p style={HINT} data-testid="textedit-history-hint">
+          {t(TEXT_FORMAT_DIALOG_KEYS.historyHint)}
+        </p>
         <FormatToolbar
           state={formatState}
           busy={busy}
           aciText={aciText}
-          onAciText={setAciText}
+          onAciText={chooseAciText}
+          color={colorChoice}
+          onPickColor={pickColor}
           onFormat={runFormat}
         />
         {showPlain && plain ? (
-          <PlainView plain={plain} textareaRef={plainRef} onSelect={syncSelection} />
+          <PlainView plain={plain} textareaRef={plainRef} onSelect={syncSelection} onKeyDown={handleHistoryKey} />
         ) : (
           <textarea
             id={FIELD_ID}
@@ -580,7 +775,14 @@ export function TextEditDialog({ view, onClose, closeFailure }: TextEditDialogPr
             onBlur={() => setFocused(false)}
             onSelect={syncSelection}
             onChange={event => commitDraft(event.target.value)}
+            onCompositionStart={() => {
+              changeKindRef.current = 'composition';
+            }}
+            onCompositionEnd={() => {
+              changeKindRef.current = 'typing';
+            }}
             onKeyDown={event => {
+              if (handleHistoryKey(event)) return;
               const action = textEditKeyAction(event, multiline);
               if (action === 'none') return;
               event.preventDefault();

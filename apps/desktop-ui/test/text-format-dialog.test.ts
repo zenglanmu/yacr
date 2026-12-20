@@ -9,14 +9,18 @@
 //   * no selection / single-line TEXT / malformed markup / atom cuts are
 //     refused with explicit reasons and leave the draft untouched;
 //   * the buttons' on/off/mixed state reflects the selected characters;
-//   * Clear touches only bold, italic, underline and color;
+//   * Clear touches only bold, italic, underline, overline, strike and color;
 //   * a format that would exceed the 1024-character bound is refused.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readCatalog, readModule } from './helpers.ts';
 import { mtextPlainText, parseMtext } from '../src/cad/text-format.ts';
 import {
+  MTEXT_COLOR_SYMBOLS,
   applyMtextFormatAtSelection,
+  mtextColorFromWire,
+  mtextColorPayload,
+  mtextColorWire,
   mtextFormatAciIndex,
   mtextFormatSelectionState,
   restoreMtextSelection,
@@ -39,6 +43,8 @@ function charStyles(raw) {
           bold: run.bold,
           italic: run.italic,
           underline: run.underline,
+          overline: run.overline,
+          strike: run.strike,
           color: run.color,
         });
       }
@@ -172,7 +178,10 @@ test('no selection disables formatting and names the typing-state limit', () => 
     assert.equal(state.ready, false, JSON.stringify([start, end]));
     assert.equal(state.reason, 'no_selection');
     assert.equal(state.hintKey, TEXT_FORMAT_DIALOG_KEYS.blockNoSelection);
-    assert.deepEqual(state.states, { bold: 'off', italic: 'off', underline: 'off', color: 'off' });
+    assert.deepEqual(state.states, {
+      bold: 'off', italic: 'off', underline: 'off',
+      overline: 'off', strike: 'off', color: 'off',
+    });
     assert.equal(state.plainRange, null);
     assert.equal(state.rawRange, null);
   }
@@ -256,6 +265,35 @@ test('the toolbar state reports on, off and mixed across a selection', () => {
 
   const underlined = mtextFormatSelectionState('\\LA', true, 'plain', 0, 1, 1);
   assert.equal(underlined.states.underline, 'on');
+  const decorated = '\\O\\KA\\o\\kB';
+  const firstDecorated = mtextFormatSelectionState(decorated, true, 'plain', 0, 1, 1);
+  assert.equal(firstDecorated.states.overline, 'on');
+  assert.equal(firstDecorated.states.strike, 'on');
+  const mixedDecorated = mtextFormatSelectionState(decorated, true, 'plain', 0, 2, 1);
+  assert.equal(mixedDecorated.states.overline, 'mixed');
+  assert.equal(mixedDecorated.states.strike, 'mixed');
+  const secondDecorated = mtextFormatSelectionState(decorated, true, 'plain', 1, 2, 1);
+  assert.equal(secondDecorated.states.overline, 'off');
+  assert.equal(secondDecorated.states.strike, 'off');
+});
+
+test('overline and strikethrough toggle through the dialog on a selection', () => {
+  const draft = 'Hello world';
+  for (const [attr, field] of [['overline', 'overline'], ['strike', 'strike']]) {
+    const on = applyOk(draft, true, 'plain', 6, 11, { kind: 'toggle-emphasis', attr });
+    assert.equal(on.changed, true);
+    assert.deepEqual(on.selection, { view: 'plain', start: 6, end: 11, cleared: false });
+    assert.deepEqual(
+      charStyles(on.raw).map(entry => entry[field]),
+      [false, false, false, false, false, false, true, true, true, true, true],
+    );
+    const state = mtextFormatSelectionState(on.raw, true, 'plain', 6, 11, 1);
+    assert.equal(state.states[field], 'on');
+    const off = applyOk(on.raw, true, 'plain', 6, 11, { kind: 'toggle-emphasis', attr });
+    assert.equal(off.changed, true);
+    assert.deepEqual(parseMtext(off.raw).paragraphs, parseMtext(draft).paragraphs);
+    assert.equal(mtextFormatSelectionState(off.raw, true, 'plain', 6, 11, 1).states[field], 'off');
+  }
 });
 
 test('ACI color toggles on a range and invalid colors are refused', () => {
@@ -299,14 +337,48 @@ test('ACI input parsing accepts only integers 0..256', () => {
   }
 });
 
-test('Clear removes only bold, italic, underline and color', () => {
-  const raw = '\\fArial|b1|i1;\\H2;\\L\\C1;X';
+test('the colour chooser wire spelling maps to and from MTEXT colours', () => {
+  assert.equal(mtextColorWire({ kind: 'aci', index: 2 }), 'aci:2');
+  assert.equal(mtextColorWire({ kind: 'aci', index: 256 }), 'aci:256');
+  assert.equal(mtextColorWire({ kind: 'rgb', red: 10, green: 20, blue: 30 }), '#0a141e');
+  assert.equal(mtextColorWire(null), '');
+  assert.equal(mtextColorWire({ kind: 'aci', index: 300 }), '');
+  assert.equal(mtextColorWire({ kind: 'rgb', red: 256, green: 0, blue: 0 }), '');
+  for (const wire of ['aci:0', 'aci:1', 'aci:256', '#0a141e', '#FF0000']) {
+    assert.equal(mtextColorPayload(wire), mtextColorWire(mtextColorFromWire(wire)), wire);
+  }
+  assert.deepEqual(mtextColorFromWire('aci:7'), { kind: 'aci', index: 7 });
+  assert.deepEqual(mtextColorFromWire('ByLayer'), { kind: 'aci', index: 256 });
+  assert.deepEqual(mtextColorFromWire('byblock'), { kind: 'aci', index: 0 });
+  assert.deepEqual(mtextColorFromWire('#ff0000'), { kind: 'rgb', red: 255, green: 0, blue: 0 });
+  for (const bad of ['', 'aci:300', 'aci:-1', '#ff00', 'red', null, undefined]) {
+    assert.equal(mtextColorFromWire(bad), null, String(bad));
+    assert.equal(mtextColorPayload(bad), '', String(bad));
+  }
+  assert.deepEqual(MTEXT_COLOR_SYMBOLS, ['ByLayer', 'ByBlock']);
+
+  // A true-colour choice sets and clears through the same range button state.
+  const rgb = { kind: 'rgb', red: 255, green: 0, blue: 0 };
+  const set = applyOk('Hello world', true, 'plain', 6, 11, { kind: 'toggle-color', color: rgb });
+  assert.equal(mtextFormatSelectionState(set.raw, true, 'plain', 6, 11, rgb).states.color, 'on');
+  assert.equal(
+    mtextFormatSelectionState(set.raw, true, 'plain', 6, 11, { kind: 'aci', index: 1 }).states.color,
+    'off',
+  );
+  const cleared = applyOk(set.raw, true, 'plain', 6, 11, { kind: 'toggle-color', color: rgb });
+  assert.equal(charStyles(cleared.raw).every(entry => entry.color === null), true);
+});
+
+test('Clear removes only bold, italic, underline, overline, strike and color', () => {
+  const raw = '\\fArial|b1|i1;\\H2;\\L\\O\\K\\C1;X';
   const result = applyOk(raw, true, 'plain', 0, 1, { kind: 'clear' });
   const run = parseMtext(result.raw).paragraphs[0].runs[0];
   assert.equal(run.text, 'X');
   assert.equal(run.bold, false);
   assert.equal(run.italic, false);
   assert.equal(run.underline, false);
+  assert.equal(run.overline, false);
+  assert.equal(run.strike, false);
   assert.equal(run.color, null);
   // Attributes this build does not edit are carried through.
   assert.equal(run.font, 'Arial');
@@ -377,16 +449,28 @@ test('every formatting toolbar key is a bilingual catalog entry', () => {
     assert.equal(/autocad|2024/i.test(en[key]), false, `${key} must stay product-neutral`);
     assert.equal(/autocad|2024/i.test(zh[key]), false, `${key} must stay product-neutral`);
   }
-  // The Clear copy names exactly the four attributes it clears; it never
-  // claims to be "Clear All" or to touch paragraph formatting.
+  // The Clear copy names exactly the six character attributes it clears; it
+  // never claims to be "Clear All" or to touch paragraph formatting.
   const clearEn = en[TEXT_FORMAT_DIALOG_KEYS.clear];
   const clearZh = zh[TEXT_FORMAT_DIALOG_KEYS.clear];
-  for (const word of ['bold', 'italic', 'underline', 'color']) {
+  for (const word of ['bold', 'italic', 'underline', 'overline', 'strikethrough', 'color']) {
     assert.ok(clearEn.toLowerCase().includes(word), word);
   }
-  for (const word of ['粗体', '斜体', '下划线', '颜色']) {
+  for (const word of ['粗体', '斜体', '下划线', '上划线', '删除线', '颜色']) {
     assert.ok(clearZh.includes(word), word);
   }
   assert.equal(/remove all|clear all|paragraph/i.test(clearEn), false, clearEn);
   assert.equal(/全部|段落/.test(clearZh), false, clearZh);
+  // Paragraph clearing stays explicitly pending in its own copy (the Clear
+  // button's title), never silently claimed as done.
+  const pendingEn = en[TEXT_FORMAT_DIALOG_KEYS.clearPending];
+  const pendingZh = zh[TEXT_FORMAT_DIALOG_KEYS.clearPending];
+  assert.match(pendingEn, /paragraph/i);
+  assert.match(pendingEn, /pending/i);
+  assert.match(pendingZh, /段落/);
+  assert.match(pendingZh, /尚未接入/);
+  // New controls and dialog-local undo/redo have bilingual keys too.
+  for (const key of ['bold', 'italic', 'underline', 'overline', 'strike', 'color', 'undo', 'redo', 'historyHint']) {
+    assert.ok(keys.includes(TEXT_FORMAT_DIALOG_KEYS[key]), key);
+  }
 });

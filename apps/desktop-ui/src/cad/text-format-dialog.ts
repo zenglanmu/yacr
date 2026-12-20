@@ -4,11 +4,13 @@
 // owns raw/plain offset translation. This module joins them for the dialog:
 //
 //   * given a draft, a view (`raw` markup or `plain` text), the selection on
-//     that surface and the chosen ACI index, report whether the Bold / Italic /
-//     Underline / Color / Clear buttons are live, and whether each attribute is
-//     on, off or mixed across the selection;
+//     that surface and the chosen colour (ACI or true colour), report whether
+//     the Bold / Italic / Underline / Overline / Strike / Color / Clear buttons
+//     are live, and whether each attribute is on, off or mixed;
 //   * apply one formatting change to that selection, returning the new raw
-//     markup (plain text unchanged) plus where the selection goes back.
+//     markup (plain text unchanged) plus where the selection goes back;
+//   * map the shared colour chooser's wire spelling (`aci:N` / `#rrggbb`) to
+//     and from the model's colour type;
 //
 // No selection means no formatting: the buttons stay disabled with an explicit
 // "typing-state pending" hint rather than formatting a guessed caret span.
@@ -17,7 +19,9 @@
 // inside a control code, escape, stack, opaque token or surrogate pair is
 // refused by the map, never expanded or shrunk. The resulting raw markup is
 // still bounded by the dialog's 1024-character limit; a format that would
-// exceed it is refused without touching the draft.
+// exceed it is refused without touching the draft. Clear touches only the six
+// character attributes (bold, italic, underline, overline, strike, color);
+// font, metrics and paragraph codes are left alone.
 //
 // Pure: no React, no host, no catalog text.
 import { applyMtextFormat, mtextEditPlain, parseMtextEdit, serializeMtextEdit } from './text-format-edit.ts';
@@ -40,12 +44,22 @@ export const TEXT_FORMAT_DIALOG_KEYS = Object.freeze({
   bold: 'dialog.textedit.format.bold',
   italic: 'dialog.textedit.format.italic',
   underline: 'dialog.textedit.format.underline',
+  overline: 'dialog.textedit.format.overline',
+  strike: 'dialog.textedit.format.strike',
   color: 'dialog.textedit.format.color',
   aci: 'dialog.textedit.format.aci',
   aciLabel: 'dialog.textedit.format.aci_label',
+  colorPicker: 'dialog.textedit.format.color_picker',
   clear: 'dialog.textedit.format.clear',
+  clearPending: 'dialog.textedit.format.clear_pending',
   mixed: 'dialog.textedit.format.mixed',
   hintReady: 'dialog.textedit.format.hint_ready',
+  undo: 'dialog.textedit.format.undo',
+  redo: 'dialog.textedit.format.redo',
+  undoHint: 'dialog.textedit.format.undo_hint',
+  redoHint: 'dialog.textedit.format.redo_hint',
+  historyGroup: 'dialog.textedit.format.history_group',
+  historyHint: 'dialog.textedit.format.history_hint',
   blockSingleLine: 'dialog.textedit.format.block.single_line',
   blockMalformed: 'dialog.textedit.format.block.malformed',
   blockNoSelection: 'dialog.textedit.format.block.no_selection',
@@ -80,6 +94,8 @@ export interface MtextFormatButtonStates {
   readonly bold: MtextFormatButtonState;
   readonly italic: MtextFormatButtonState;
   readonly underline: MtextFormatButtonState;
+  readonly overline: MtextFormatButtonState;
+  readonly strike: MtextFormatButtonState;
   readonly color: MtextFormatButtonState;
 }
 
@@ -122,6 +138,8 @@ const OFF_STATES: MtextFormatButtonStates = Object.freeze({
   bold: 'off',
   italic: 'off',
   underline: 'off',
+  overline: 'off',
+  strike: 'off',
   color: 'off',
 });
 
@@ -261,22 +279,84 @@ function resolveTarget(
 
 function flagState(
   styled: readonly (MtextTextItem | MtextStackItem)[],
-  attr: 'bold' | 'italic' | 'underline',
+  attr: 'bold' | 'italic' | 'underline' | 'overline' | 'strike',
 ): MtextFormatButtonState {
   if (styled.every(item => item.style[attr])) return 'on';
   if (styled.some(item => item.style[attr])) return 'mixed';
   return 'off';
 }
 
+/** Accept the legacy numeric ACI shorthand or a full `MtextColor` choice. */
+function normalizeColorChoice(choice: MtextColor | number | null | undefined): MtextColor | null {
+  if (choice === null || choice === undefined) return null;
+  if (typeof choice === 'number') {
+    return Number.isInteger(choice) && choice >= 0 && choice <= 256
+      ? { kind: 'aci', index: choice }
+      : null;
+  }
+  return choice;
+}
+
 function colorState(
   styled: readonly (MtextTextItem | MtextStackItem)[],
-  aci: number | null,
+  choice: MtextColor | null,
 ): MtextFormatButtonState {
   const keys = new Set(styled.map(item => colorKey(item.style.color)));
   if (keys.size > 1) return 'mixed';
   const only = styled[0].style.color;
-  if (aci === null || only === null) return 'off';
-  return only.kind === 'aci' && only.index === aci ? 'on' : 'off';
+  if (choice === null || only === null) return 'off';
+  return colorKey(only) === colorKey(choice) ? 'on' : 'off';
+}
+
+/** The symbolic entries the text colour chooser offers (ACI 256 / 0). */
+export const MTEXT_COLOR_SYMBOLS: readonly string[] = Object.freeze(['ByLayer', 'ByBlock']);
+
+function hexPair(value: number): string {
+  return value.toString(16).padStart(2, '0');
+}
+
+/** The shared ColorField/ColorChooser wire spelling of one MTEXT colour. */
+export function mtextColorWire(color: MtextColor | null | undefined): string {
+  if (!color) return '';
+  if (color.kind === 'aci') {
+    return Number.isInteger(color.index) && color.index >= 0 && color.index <= 256
+      ? `aci:${color.index}`
+      : '';
+  }
+  const channels = [color.red, color.green, color.blue];
+  if (!channels.every(channel => Number.isInteger(channel) && channel >= 0 && channel <= 255)) {
+    return '';
+  }
+  return `#${hexPair(color.red)}${hexPair(color.green)}${hexPair(color.blue)}`;
+}
+
+/** Parse one chooser pick or free-form entry into an MTEXT colour, or `null`. */
+export function mtextColorFromWire(value: unknown): MtextColor | null {
+  const text = typeof value === 'string' ? value.trim() : '';
+  if (!text) return null;
+  const lower = text.toLowerCase();
+  if (lower === 'bylayer') return { kind: 'aci', index: 256 };
+  if (lower === 'byblock') return { kind: 'aci', index: 0 };
+  const aci = /^aci:(\d{1,3})$/i.exec(text);
+  if (aci) {
+    const index = Number(aci[1]);
+    return Number.isInteger(index) && index >= 0 && index <= 256
+      ? { kind: 'aci', index }
+      : null;
+  }
+  const rgb = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(text);
+  if (!rgb) return null;
+  return {
+    kind: 'rgb',
+    red: Number.parseInt(rgb[1], 16),
+    green: Number.parseInt(rgb[2], 16),
+    blue: Number.parseInt(rgb[3], 16),
+  };
+}
+
+/** The chooser's free-form grammar: one canonical MTEXT colour spelling, or `''`. */
+export function mtextColorPayload(text: unknown): string {
+  return mtextColorWire(mtextColorFromWire(text));
 }
 
 /**
@@ -291,7 +371,7 @@ export function mtextFormatSelectionState(
   view: MtextFormatTargetView,
   selectionStart: unknown,
   selectionEnd: unknown,
-  aci: number | null,
+  colorChoice: MtextColor | number | null,
 ): MtextFormatSelectionState {
   const source = typeof draft === 'string' ? draft : '';
   const resolved = resolveTarget(source, multiline, view, selectionStart, selectionEnd);
@@ -308,11 +388,14 @@ export function mtextFormatSelectionState(
     };
   }
   const { target } = resolved;
+  const choice = normalizeColorChoice(colorChoice);
   const states: MtextFormatButtonStates = Object.freeze({
     bold: flagState(target.styled, 'bold'),
     italic: flagState(target.styled, 'italic'),
     underline: flagState(target.styled, 'underline'),
-    color: colorState(target.styled, aci),
+    overline: flagState(target.styled, 'overline'),
+    strike: flagState(target.styled, 'strike'),
+    color: colorState(target.styled, choice),
   });
   return {
     ready: true,
