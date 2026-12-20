@@ -3,6 +3,10 @@ use super::*;
 
 pub(crate) fn decode_row_style(value: &Value) -> Result<TableRowStyle, PayloadError> {
     let mut reader = ObjectReader::new(value, "row_style")?;
+    let format = match reader.raw_if_present("format") {
+        None | Some(Value::Null) => TableCellFormat::general(),
+        Some(value) => decode_cell_format(&value)?,
+    };
     let row = TableRowStyle {
         text_height: reader.f64("text_height")?,
         text_style_name: reader.string("text_style_name")?,
@@ -10,6 +14,7 @@ pub(crate) fn decode_row_style(value: &Value) -> Result<TableRowStyle, PayloadEr
         borders: decode_borders(&reader.take("borders")?)?,
         text_color: reader.opt_u8x3("text_color")?,
         fill_color: reader.opt_u8x3("fill_color")?,
+        format,
     };
     reader.finish()?;
     Ok(row)

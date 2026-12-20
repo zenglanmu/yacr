@@ -131,12 +131,12 @@ test('the draft maps the live style and emits only changed TABLESTYLE fields', (
   };
   assert.equal(
     tableStylePlan(style, renamed).command,
-    'TABLESTYLE Report MARGIN 0.2 0.3 TITLE ON HEADER OFF '
-    + 'ROW DATA HEIGHT 2.5 TEXTSTYLE Standard ALIGN MC COLOR BYLAYER FILL NONE BORDERCOLOR BYLAYER '
+    'TABLESTYLE Report MARGIN 0.2 0.3 DIRECTION DOWN TITLE ON HEADER OFF '
+    + 'ROW DATA HEIGHT 2.5 TEXTSTYLE Standard ALIGN MC FORMAT DATATYPE General UNIT Unitless COLOR BYLAYER FILL NONE BORDERCOLOR BYLAYER '
     + 'LINEWEIGHT BYLAYER BORDER TOP SINGLE BORDER RIGHT SINGLE BORDER BOTTOM SINGLE BORDER LEFT SINGLE '
-    + 'ROW TITLE HEIGHT 6 TEXTSTYLE Standard ALIGN TL COLOR BYLAYER FILL NONE BORDERCOLOR BYLAYER '
+    + 'ROW TITLE HEIGHT 6 TEXTSTYLE Standard ALIGN TL FORMAT DATATYPE General UNIT Unitless COLOR BYLAYER FILL NONE BORDERCOLOR BYLAYER '
     + 'LINEWEIGHT BYLAYER BORDER TOP SINGLE BORDER RIGHT SINGLE BORDER BOTTOM SINGLE BORDER LEFT SINGLE '
-    + 'ROW HEADER HEIGHT 2.5 TEXTSTYLE Standard ALIGN MC COLOR BYLAYER FILL NONE BORDERCOLOR BYLAYER '
+    + 'ROW HEADER HEIGHT 2.5 TEXTSTYLE Standard ALIGN MC FORMAT DATATYPE General UNIT Unitless COLOR BYLAYER FILL NONE BORDERCOLOR BYLAYER '
     + 'LINEWEIGHT BYLAYER BORDER TOP SINGLE BORDER RIGHT SINGLE BORDER BOTTOM SINGLE BORDER LEFT SINGLE '
     + 'DESC BOM style',
   );
@@ -481,4 +481,69 @@ test('the Table Style dialog mounts through the shared chrome surface and keys e
   }
   assert.match(en['draw.kind.tablestyle.hint'], /Table Style dialog/i);
   assert.doesNotMatch(en['draw.kind.tablestyle.hint'], /not implemented/i);
+});
+
+test('table direction and row data format are real draft fields and typed TABLESTYLE writes', () => {
+  const upFormat: CadTableStyleStatus = {
+    ...style,
+    direction: 'up',
+    dataRow: {
+      ...style.dataRow,
+      format: { dataType: 'Decimal Number', unitType: 'Unitless', formatString: '%lu2%pr2' },
+    },
+  };
+  const draft = tableStyleDraft(upFormat);
+  assert.equal(draft.direction, 'up');
+  assert.deepEqual(draft.rows.data.format, {
+    dataType: 'Decimal Number',
+    unitType: 'Unitless',
+    formatString: '%lu2%pr2',
+  });
+  assert.deepEqual(tableStylePlan(upFormat, draft), { command: null, errorKey: null, changed: false });
+
+  assert.equal(
+    tableStylePlan(upFormat, { ...draft, direction: 'down' }).command,
+    'TABLESTYLE DIRECTION DOWN',
+  );
+  const whole = {
+    ...draft,
+    rows: {
+      ...draft.rows,
+      data: {
+        ...draft.rows.data,
+        format: { dataType: 'Whole Number', unitType: 'Unitless', formatString: '%lu2' },
+      },
+    },
+  };
+  assert.equal(
+    tableStylePlan(upFormat, whole).command,
+    'TABLESTYLE ROW DATA FORMAT DATATYPE Whole Number UNIT Unitless FMT %lu2',
+  );
+  // Clearing the format string omits FMT; the host defaults it to empty.
+  const cleared = {
+    ...draft,
+    rows: {
+      ...draft.rows,
+      data: {
+        ...draft.rows.data,
+        format: { dataType: 'General', unitType: 'Unitless', formatString: '' },
+      },
+    },
+  };
+  assert.equal(
+    tableStylePlan(upFormat, cleared).command,
+    'TABLESTYLE ROW DATA FORMAT DATATYPE General UNIT Unitless',
+  );
+  // An invalid data-type/unit pair is refused before any command is assembled.
+  const invalid = {
+    ...draft,
+    rows: {
+      ...draft.rows,
+      data: {
+        ...draft.rows.data,
+        format: { dataType: 'General', unitType: 'Distance', formatString: '' },
+      },
+    },
+  };
+  assert.equal(tableStylePlan(upFormat, invalid).errorKey, 'table_cell_format.error.unit_mismatch');
 });

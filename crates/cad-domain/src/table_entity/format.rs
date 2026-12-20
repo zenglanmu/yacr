@@ -39,9 +39,58 @@
 //! [`TableGeometry::transformed`](crate::TableGeometry::transformed) unchanged
 //! while the frame's rotation moves.
 
-use crate::{TableBorder, TableCellBorders, DEFAULT_CELL_TEXT_HEIGHT};
+use crate::{TableBorder, TableCellBorders, TableCellFormat, DEFAULT_CELL_TEXT_HEIGHT};
 
 use super::DEFAULT_TABLE_STYLE_NAME;
+
+/// Which way a table's rows read (the `TABLESTYLE` flow direction, DXF group 70).
+///
+/// Rows are stored in **reading order** (row 0 is the first row a reader
+/// meets: the title row when the style shows one). `Down` — the official
+/// default — draws row 0 at the top of the table and reads top to bottom; `Up`
+/// draws row 0 at the bottom and reads bottom to top. The display derivation
+/// and the current-cell pick both consume it, and the row/column grid
+/// operators map a visual `ABOVE`/`BELOW` insert onto the reading index using
+/// the same value.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum TableDirection {
+    /// Reading order top to bottom; the title/header rows are at the top.
+    #[default]
+    Down,
+    /// Reading order bottom to top; the title/header rows are at the bottom.
+    Up,
+}
+
+impl TableDirection {
+    /// The stable lowercase token the status projection and typed grammar use.
+    pub fn label(self) -> &'static str {
+        match self {
+            TableDirection::Down => "down",
+            TableDirection::Up => "up",
+        }
+    }
+
+    /// Parse one [`Self::label`] / [`Self::dxf_code`]-style token
+    /// case-insensitively; `None` for anything else.
+    pub fn from_label(text: &str) -> Option<Self> {
+        let token = text.trim();
+        if token.eq_ignore_ascii_case("down") {
+            Some(TableDirection::Down)
+        } else if token.eq_ignore_ascii_case("up") {
+            Some(TableDirection::Up)
+        } else {
+            None
+        }
+    }
+
+    /// The DXF group-70 code (`Down` 0, `Up` 1).
+    pub fn dxf_code(self) -> i16 {
+        match self {
+            TableDirection::Down => 0,
+            TableDirection::Up => 1,
+        }
+    }
+}
 
 /// Horizontal placement of a cell's text inside its cell.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -208,6 +257,12 @@ pub struct TableRowStyle {
     /// The row's cell background fill, sRGB (row groups 63 + 283). `None` means
     /// the row enables no fill.
     pub fill_color: Option<[u8; 3]>,
+    /// The row's cell data format (row groups 90/91/1), the same triple a cell
+    /// carries ([`TableCellFormat`]). The default `General`/`Unitless`/empty
+    /// triple means "no row-level format"; a cell whose own format still equals
+    /// its row's old value is an inheriting cell and follows a style edit
+    /// (value identity, exactly like alignment and colours).
+    pub format: TableCellFormat,
 }
 
 impl Default for TableRowStyle {
@@ -224,6 +279,7 @@ impl Default for TableRowStyle {
             },
             text_color: None,
             fill_color: None,
+            format: TableCellFormat::general(),
         }
     }
 }

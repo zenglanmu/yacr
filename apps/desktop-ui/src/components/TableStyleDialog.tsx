@@ -26,6 +26,7 @@ import type { TableRowDraft, TableRowKey, TableStyleDraft } from '../cad/table-s
 import {
   TABLE_STYLE_LIST_FILTERS,
   TABLE_STYLE_MANAGER_ACTIONS,
+  TABLE_STYLE_TABLE_DIRECTION,
 } from '../cad/table-style-layout.ts';
 import type { TableStyleTabId } from '../cad/table-style-layout.ts';
 import type { CadTableStyleStatus } from '../cad/cad-status.ts';
@@ -81,6 +82,14 @@ function TableStylePreview({
             <dd>{draft.horizontalMargin} × {draft.verticalMargin}</dd>
           </div>
           <div className="table-style__summary-row">
+            <dt>{t(TABLE_STYLE_TABLE_DIRECTION.labelKey)}</dt>
+            <dd>
+              {t(draft.direction === 'up'
+                ? 'table_style.ref.up'
+                : 'table_style.ref.down')}
+            </dd>
+          </div>
+          <div className="table-style__summary-row">
             <dt>{t('table_style.titles_section')}</dt>
             <dd>
               {/* One clause per unbreakable span: the narrow Modify column breaks
@@ -97,8 +106,8 @@ function TableStylePreview({
           {TABLE_ROW_KEYS.map(kind => (
             <div key={kind} className="table-style__summary-row">
               <dt>{t(`table_style.row.${kind}`)}</dt>
-              <dd title={`${rows[kind].textHeight} / ${rows[kind].textStyleName} / ${rows[kind].alignment}`}>
-                {rows[kind].textHeight} / {rows[kind].textStyleName} / {rows[kind].alignment}
+              <dd title={`${rows[kind].textHeight} / ${rows[kind].textStyleName} / ${rows[kind].alignment} / ${rows[kind].format.dataType} ${rows[kind].format.unitType}`}>
+                {rows[kind].textHeight} / {rows[kind].textStyleName} / {rows[kind].alignment} / {rows[kind].format.dataType}
               </dd>
             </div>
           ))}

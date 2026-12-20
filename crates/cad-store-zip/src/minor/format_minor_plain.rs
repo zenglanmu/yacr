@@ -147,6 +147,9 @@ pub(crate) const FORMAT_MINOR_LAYOUT_VIEWPORT_P2: u32 = 67;
 /// An attribute's text carries a minor-68 `backwards` or `upside_down`
 /// generation flag (DXF group 71 bits 2/4).
 pub(crate) const FORMAT_MINOR_ATTRIBUTE_TEXT_GENERATION: u32 = 68;
+/// A `cad:Table` style snapshot carries the minor-69 `direction` or a row-level
+/// `format` triple (title/header row `format`, data row `data_row_format`).
+pub(crate) const FORMAT_MINOR_TABLE_STYLE_FIELDS: u32 = 69;
 /// Per-target feature rollback markers (minor 52).
 pub(crate) const FORMAT_MINOR_FEATURE_ROLLBACK_MULTI: u32 = 52;
 const _: () = assert!(FORMAT_MINOR_MATERIAL_TEXTURES + 1 == FORMAT_MINOR_CAST_SHADOWS);
@@ -163,6 +166,8 @@ const _: () = assert!(FORMAT_MINOR_TABLE_CELL_FORMAT_STATE + 1 == FORMAT_MINOR_P
 const _: () = assert!(FORMAT_MINOR_PLOT_DEVICE_STYLE + 1 == FORMAT_MINOR_LAYOUT_VIEWPORT_P2);
 const _: () =
     assert!(FORMAT_MINOR_LAYOUT_VIEWPORT_P2 + 1 == FORMAT_MINOR_ATTRIBUTE_TEXT_GENERATION);
+const _: () =
+    assert!(FORMAT_MINOR_ATTRIBUTE_TEXT_GENERATION + 1 == FORMAT_MINOR_TABLE_STYLE_FIELDS);
 const _: () = assert!(FORMAT_MINOR_BOM_TEMPLATES + 1 == FORMAT_MINOR_MATERIAL_TEXTURES);
 const _: () = assert!(FORMAT_MINOR_DRAWING_BOM + 1 == FORMAT_MINOR_DRAWING_BOM_TEMPLATE);
 const _: () = assert!(FORMAT_MINOR_FEATURE_HISTORY + 1 == FORMAT_MINOR_DRAWING_BOM);
@@ -208,6 +213,13 @@ const _: () = assert!(FORMAT_MINOR_PLAIN + 1 == FORMAT_MINOR_RESOURCES);
 /// tier here is about archive entries and the header flag, both of which the
 /// store already models.
 pub(crate) fn document_minor(snapshot: &DocumentSnapshot) -> u32 {
+    // TableStyle direction / row format is the newest tier: a minor-68 reader
+    // refuses the unknown style/row fields instead of returning the old row
+    // order or dropping the row format. The writer omits each key at its
+    // default, so ordinary tables keep their lower minor.
+    if snapshot.has_table_style_fields() {
+        return FORMAT_MINOR_TABLE_STYLE_FIELDS;
+    }
     // Attribute text generation flags are the newest tier: a minor-67 reader
     // refuses the unknown `backwards`/`upside_down` text keys instead of
     // dropping them. The writer omits both at their default, so ordinary

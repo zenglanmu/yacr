@@ -16,6 +16,10 @@ pub(crate) fn table_style_record(
     record.vertical_margin = style.vertical_margin;
     record.title_suppressed = style.title_suppressed;
     record.header_suppressed = style.header_suppressed;
+    record.flow_direction = match style.direction {
+        TableDirection::Up => acadrust::objects::TableFlowDirection::Up,
+        TableDirection::Down => acadrust::objects::TableFlowDirection::Down,
+    };
     let data = &mut record.data_row_style;
     write_row_style(data, &style.data_row(), &text_styles[0]);
     // The inside borders are the separators between cells of a range; the model
@@ -62,6 +66,10 @@ pub(crate) fn write_row_style(
     target.text_color = dxf_color(row.text_color);
     target.fill_color = dxf_color(row.fill_color);
     target.fill_enabled = row.fill_color.is_some();
+    let format = crate::table_cell_format_dxf::cell_format_to_dxf(&row.format);
+    target.data_type = format.data_type;
+    target.unit_type = format.unit_type;
+    target.format_string = format.format_string;
 }
 /// One style-object border from the resolved edge.
 pub(crate) fn table_cell_border(border: TableBorder) -> TableCellBorder {
@@ -114,6 +122,11 @@ pub(crate) fn table_style_matches(
     text_styles: &[RowTextStyle],
 ) -> bool {
     existing.name.eq_ignore_ascii_case(&style.name)
+        && existing.flow_direction
+            == match style.direction {
+                TableDirection::Up => acadrust::objects::TableFlowDirection::Up,
+                TableDirection::Down => acadrust::objects::TableFlowDirection::Down,
+            }
         && existing.horizontal_margin == style.horizontal_margin
         && existing.vertical_margin == style.vertical_margin
         && existing.title_suppressed == style.title_suppressed
@@ -142,6 +155,12 @@ pub(crate) fn row_style_matches(
             .eq_ignore_ascii_case(&text_style.style_name)
         && i32::from(existing.alignment as i16) == row.alignment.dxf_code()
         && existing.text_color == dxf_color(row.text_color)
+        && {
+            let format = crate::table_cell_format_dxf::cell_format_to_dxf(&row.format);
+            existing.data_type == format.data_type
+                && existing.unit_type == format.unit_type
+                && existing.format_string == format.format_string
+        }
         && (existing.fill_enabled, existing.fill_color)
             == (row.fill_color.is_some(), dxf_color(row.fill_color))
         && border_matches(&existing.top_border, row.borders.top)
@@ -169,6 +188,7 @@ pub(crate) fn is_document_default_style(style: &AcadTableStyle) -> bool {
     let default = AcadTableStyle::standard();
     style.name.eq_ignore_ascii_case(&default.name)
         && style.description.is_empty()
+        && style.flow_direction == default.flow_direction
         && style.horizontal_margin == default.horizontal_margin
         && style.vertical_margin == default.vertical_margin
         && !style.title_suppressed
@@ -198,6 +218,9 @@ pub(crate) fn row_is_record_default(
         && row.right_border.color == default.right_border.color
         && row.bottom_border.color == default.bottom_border.color
         && row.left_border.color == default.left_border.color
+        && row.data_type == default.data_type
+        && row.unit_type == default.unit_type
+        && row.format_string == default.format_string
 }
 /// Copy one cell into the acadrust cell record.
 ///

@@ -435,6 +435,51 @@ impl DocumentSnapshot {
             .any(|element| table_has(&element.payload))
     }
 
+    /// Whether any `cad:Table` style snapshot carries a minor-69 field: a
+    /// non-default table `direction` (`up`) or a row-level `format` triple
+    /// (`data_row_format` on the style, or `format` on a title/header row).
+    ///
+    /// The writer omits each key at its default (`Down`, `General`/`Unitless`/
+    /// empty), so an ordinary table keeps its exact pre-69 payload and lower
+    /// minor. A present non-null key is the evidence of the tier, and a pre-69
+    /// reader refuses the unknown field instead of ignoring the direction or
+    /// the row format.
+    pub fn has_table_style_fields(&self) -> bool {
+        fn row_has_format(row: &serde_json::Value) -> bool {
+            row.as_object().is_some_and(|row| {
+                row.get("format").is_some_and(|value| !value.is_null())
+            })
+        }
+        fn style_has_fields(style: &serde_json::Value) -> bool {
+            let Some(object) = style.as_object() else {
+                return false;
+            };
+            let direction = object
+                .get("direction")
+                .is_some_and(|value| value.as_str().is_some_and(|token| !token.eq_ignore_ascii_case("down")));
+            let data_format = object
+                .get("data_row_format")
+                .is_some_and(|value| !value.is_null());
+            let row_format = ["title_row", "header_row"]
+                .iter()
+                .any(|key| object.get(*key).is_some_and(row_has_format));
+            direction || data_format || row_format
+        }
+        fn table_has(value: &serde_json::Value) -> bool {
+            let Some(object) = value.as_object() else {
+                return false;
+            };
+            if object.get("class").and_then(serde_json::Value::as_str) == Some("cad:Table") {
+                return object.get("style").is_some_and(style_has_fields);
+            }
+            object.values().any(table_has)
+        }
+        self.shards
+            .iter()
+            .flat_map(|shard| &shard.elements)
+            .any(|element| table_has(&element.payload))
+    }
+
     /// Whether any plot-settings row carries a minor-66 read-only plot name
     /// (`device_name` or `plot_style_sheet`).
     ///

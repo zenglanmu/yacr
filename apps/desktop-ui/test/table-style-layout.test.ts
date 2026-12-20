@@ -50,7 +50,7 @@ test('Table Style tabs follow the reference order and map every real field', () 
   );
   assert.deepEqual(
     tableStyleRealRows(tableStyleTab('general')).map(row => row.field),
-    ['fillColor', 'alignment', 'horizontalMargin', 'verticalMargin', 'titleShown', 'headerShown'],
+    ['fillColor', 'alignment', 'format', 'horizontalMargin', 'verticalMargin', 'titleShown', 'headerShown'],
   );
   assert.deepEqual(
     tableStyleRealRows(tableStyleTab('text')).map(row => row.field),
@@ -61,6 +61,7 @@ test('Table Style tabs follow the reference order and map every real field', () 
     ['lineweight', 'borderColor', 'doubleLine', 'doubleSpacing'],
   );
   assert.equal(tableStyleTabForField('alignment')?.id, 'general');
+  assert.equal(tableStyleTabForField('format')?.id, 'general');
   assert.equal(tableStyleTabForField('horizontalMargin')?.id, 'general');
   assert.equal(tableStyleTabForField('fillColor')?.id, 'general');
   assert.equal(tableStyleTabForField('textStyleName')?.id, 'text');
@@ -88,7 +89,6 @@ test('unmodelled Table Style controls are pending rows in the right groups', () 
   assert.deepEqual(
     general.map(row => row.id),
     [
-      'pending.format',
       'pending.formatButton',
       'pending.type',
       'pending.mergeCells',
@@ -96,10 +96,9 @@ test('unmodelled Table Style controls are pending rows in the right groups', () 
   );
   assert.deepEqual(
     general.map(row => row.control),
-    ['text', 'button-icon', 'select', 'checkbox'],
+    ['button-icon', 'select', 'checkbox'],
   );
   assert.ok(general.every(row => row.pendingKey === 'table_style.pending.field'));
-  assert.equal(general.find(row => row.id === 'pending.format')?.referenceKey, 'table_style.ref.general');
   assert.equal(general.find(row => row.id === 'pending.type')?.referenceKey, 'table_style.row.data');
 
   const text = tableStylePendingRows(tableStyleTab('text'));
@@ -127,8 +126,13 @@ test('unmodelled Table Style controls are pending rows in the right groups', () 
 
   assert.equal(TABLE_STYLE_STARTING_TABLE.pendingKey, 'table_style.pending.starting_table');
   assert.deepEqual(TABLE_STYLE_STARTING_TABLE.actions.map(action => action.id), ['select', 'remove']);
-  assert.equal(TABLE_STYLE_TABLE_DIRECTION.pendingKey, 'table_style.pending.table_direction');
-  assert.equal(TABLE_STYLE_TABLE_DIRECTION.referenceKey, 'table_style.ref.down');
+  assert.deepEqual(TABLE_STYLE_TABLE_DIRECTION.options.map(option => option.value), ['down', 'up']);
+  assert.deepEqual(
+    TABLE_STYLE_TABLE_DIRECTION.options.map(option => option.labelKey),
+    ['table_style.ref.down', 'table_style.ref.up'],
+  );
+  const generalReal = tableStyleRealRows(tableStyleTab('general'));
+  assert.equal(generalReal.find(row => row.field === 'format')?.control, 'format');
   assert.equal(TABLE_STYLE_CELL_STYLES.pendingKey, 'table_style.pending.cell_styles');
   assert.deepEqual(TABLE_STYLE_CELL_STYLES.actions.map(action => action.id), ['create', 'manage']);
   assert.ok(tableStyleTabRows(tableStyleTab('general')).length > 0);
@@ -264,8 +268,7 @@ test('all Table Style layout keys exist in both catalogs without a product name'
   for (const action of TABLE_STYLE_STARTING_TABLE.actions) add(action.labelKey);
   add(TABLE_STYLE_TABLE_DIRECTION.titleKey);
   add(TABLE_STYLE_TABLE_DIRECTION.labelKey);
-  add(TABLE_STYLE_TABLE_DIRECTION.referenceKey);
-  add(TABLE_STYLE_TABLE_DIRECTION.pendingKey);
+  for (const option of TABLE_STYLE_TABLE_DIRECTION.options) add(option.labelKey);
   add(TABLE_STYLE_CELL_STYLES.labelKey);
   add(TABLE_STYLE_CELL_STYLES.referenceKey);
   add(TABLE_STYLE_CELL_STYLES.pendingKey);

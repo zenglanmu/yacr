@@ -147,7 +147,20 @@ pub fn table_cell_at(
         table.columns().iter().map(|column| column.width),
         "column",
     )?;
-    let row = index_along(v, table.rows().iter().map(|row| row.height), "row")?;
+    // `Down` stores row 0 at the top, so the row nearest the origin along the
+    // frame's +vertical axis is the last stored row; `Up` stores row 0 at the
+    // bottom and ascending v maps directly.
+    let row = match table.style().direction {
+        cad_domain::TableDirection::Up => {
+            index_along(v, table.rows().iter().map(|row| row.height), "row")?
+        }
+        cad_domain::TableDirection::Down => {
+            let mut extents: Vec<f64> = table.rows().iter().map(|row| row.height).collect();
+            extents.reverse();
+            let visual = index_along(v, extents.into_iter(), "row")?;
+            table.rows().len() - 1 - visual
+        }
+    };
     // A point inside a merged span names the span's anchor: that is the cell the
     // model stores the text on and the one `TABLEDIT UNMERGE` resolves.
     let (row, column) = table.merge_anchor(row, column).unwrap_or((row, column));

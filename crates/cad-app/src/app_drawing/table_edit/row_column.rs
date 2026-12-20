@@ -4,8 +4,8 @@
 //! text, merge spans and margins); the pure operators work on
 //! [`crate::table_entity::TableGrid`]. This module is the one adapter:
 //!
-//! 1. project the stored table into a `Down`-reading `TableGrid` (text, merge
-//!    spans, margins, row heights and column widths);
+//! 1. project the stored table into a `TableGrid` reading in the style's own
+//!    `direction` (text, merge spans, margins, row heights and column widths);
 //! 2. apply exactly one pure operator anchored on the **current cell**
 //!    (0-based row/column index) so the merge/margin remap rules live in one
 //!    place (`table_entity::ops`);
@@ -28,8 +28,7 @@
 use super::*;
 use crate::table_entity::ops::{MergeRemapKind, TableGridChange, TableGridOperation};
 use crate::table_entity::{
-    TableCell as GridCell, TableCellMargins as GridMargins, TableColumn, TableDirection, TableGrid,
-    TableRow,
+    TableCell as GridCell, TableCellMargins as GridMargins, TableColumn, TableGrid, TableRow,
 };
 use cad_domain::{
     TableCellGeometry, TableCellMargins as DomainMargins, TableColumnGeometry, TableGeometry,
@@ -96,7 +95,7 @@ fn grid_from_table(table: &TableGeometry) -> CadResult<TableGrid> {
         }
         rows.push(TableRow::new(row.height, cells));
     }
-    TableGrid::new(TableDirection::Down, columns, rows)
+    TableGrid::new(table.style().direction, columns, rows)
         .map_err(|error| CadError::InvalidInput(error.to_string()))
 }
 

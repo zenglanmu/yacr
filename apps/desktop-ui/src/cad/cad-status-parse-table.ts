@@ -84,6 +84,14 @@ export function isTableStyleBorders(value: unknown): boolean {
     && isTableStyleBorder(borders.left);
 }
 
+/** Whether `value` is one well-formed stored data-format triple. */
+export function isTableStyleFormat(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  return typeof value.dataType === 'string' && value.dataType.trim().length > 0
+    && typeof value.unitType === 'string' && value.unitType.trim().length > 0
+    && typeof value.formatString === 'string';
+}
+
 /** Whether `value` is one well-formed table-style row value set. */
 export function isTableStyleRow(value: unknown): boolean {
   if (!isRecord(value)) return false;
@@ -94,7 +102,8 @@ export function isTableStyleRow(value: unknown): boolean {
     && ['TL', 'TC', 'TR', 'ML', 'MC', 'MR', 'BL', 'BC', 'BR'].includes(row.alignment)
     && (row.textColor === undefined || row.textColor === null || isTableStyleColor(row.textColor))
     && (row.fillColor === undefined || row.fillColor === null || isTableStyleColor(row.fillColor))
-    && (row.borders === undefined || row.borders === null || isTableStyleBorders(row.borders));
+    && (row.borders === undefined || row.borders === null || isTableStyleBorders(row.borders))
+    && (row.format === undefined || row.format === null || isTableStyleFormat(row.format));
 }
 
 /** Whether `value` is one well-formed `tableStyle` block. */
@@ -111,7 +120,9 @@ export function isTableStyleStatus(value: unknown): boolean {
     && (style.titleRow === undefined || style.titleRow === null || isTableStyleRow(style.titleRow))
     && (style.headerRow === undefined || style.headerRow === null || isTableStyleRow(style.headerRow))
     && typeof style.titleSuppressed === 'boolean'
-    && typeof style.headerSuppressed === 'boolean';
+    && typeof style.headerSuppressed === 'boolean'
+    && (style.direction === undefined
+      || style.direction === 'down' || style.direction === 'up');
 }
 
 /** Whether `value` is one well-formed `tableCell` block. */

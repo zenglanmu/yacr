@@ -142,6 +142,7 @@ pub(crate) fn table_row_style_sample() -> TableRowStyle {
         },
         text_color: Some([7, 8, 9]),
         fill_color: None,
+        format: crate::TableCellFormat::general(),
     }
 }
 pub(crate) fn table_style_sample() -> TableStyleValues {
@@ -165,6 +166,8 @@ pub(crate) fn table_style_sample() -> TableStyleValues {
         header_row: None,
         title_suppressed: false,
         header_suppressed: true,
+        data_row_format: crate::TableCellFormat::general(),
+        direction: crate::TableDirection::Down,
     }
 }
 pub(crate) fn table_sample() -> TableGeometry {

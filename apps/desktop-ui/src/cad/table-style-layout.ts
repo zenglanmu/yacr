@@ -7,10 +7,10 @@
 // modelled snapshot field is mapped into the closest official groups and stays
 // editable: name, description, margins, title/header visibility, and each row
 // set's alignment, text style/height/colour, fill, border colour/lineweight,
-// double-line flag/spacing and the six real border-pattern buttons. Controls
-// with no model field (format, type, text angle, border linetype, table
-// direction, annotative, outside/inside border patterns, named style tables)
-// remain disabled `pending` rows.
+// double-line flag/spacing, the row data format triple, the table direction and
+// the six real border-pattern buttons. Controls with no model field (type, the
+// format chooser button, text angle, border linetype, annotative, outside/inside
+// border patterns, named style tables) remain disabled `pending` rows.
 /** The fixed official tab order of the Modify form. */
 export type TableStyleTabId = 'general' | 'text' | 'borders';
 
@@ -30,14 +30,16 @@ export type TableStyleRealField =
   | 'borderColor'
   | 'lineweight'
   | 'doubleLine'
-  | 'doubleSpacing';
+  | 'doubleSpacing'
+  | 'format'
+  | 'direction';
 
 export type TableStylePendingControl = 'text' | 'select' | 'checkbox' | 'button-icon';
 
 export interface TableStyleRealRow {
   readonly id: string;
   readonly kind: 'real';
-  readonly control: 'input' | 'select' | 'checkbox' | 'color';
+  readonly control: 'input' | 'select' | 'checkbox' | 'color' | 'format';
   readonly scope: 'style' | 'row';
   readonly field: TableStyleRealField;
   readonly labelKey: string;
@@ -107,7 +109,7 @@ const GENERAL_GROUPS: readonly TableStyleGroup[] = Object.freeze([
   group('properties', 'table_style.group.properties', [
     realRow('color', 'row', 'fillColor', 'table_style.fill_color', 'table_style.note.color_palette'),
     realRow('select', 'row', 'alignment', 'table_style.row_alignment', 'table_style.note.alignment_map'),
-    pendingRow('format', 'text', 'table_style.format', { referenceKey: 'table_style.ref.general' }),
+    realRow('format', 'row', 'format', 'table_style.format'),
     pendingRow('formatButton', 'button-icon', 'table_style.format_button'),
     pendingRow('type', 'select', 'table_style.type', { referenceKey: 'table_style.row.data' }),
   ]),
@@ -336,12 +338,14 @@ export const TABLE_STYLE_STARTING_TABLE = Object.freeze({
   ]),
 });
 
-/** Left column: `General` > `Table direction:` (pending). */
+/** Left column: `General` > `Table direction:` (real `down`/`up` control). */
 export const TABLE_STYLE_TABLE_DIRECTION = Object.freeze({
   titleKey: 'table_style.general',
   labelKey: 'table_style.table_direction',
-  referenceKey: 'table_style.ref.down',
-  pendingKey: 'table_style.pending.table_direction',
+  options: Object.freeze([
+    Object.freeze({ value: 'down', labelKey: 'table_style.ref.down' }),
+    Object.freeze({ value: 'up', labelKey: 'table_style.ref.up' }),
+  ]),
 });
 
 /** Left column: host-backed style identity fields. */

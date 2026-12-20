@@ -39,8 +39,8 @@ impl Application {
                     object: Some(ObjectId(selection.before.id.0)),
                     code: "tablestyle.report".into(),
                     message: format!(
-                        "TABLESTYLE: table {} uses style `{}` ({}, margins {} x {}; {}; title row \
-                         {}, header row {}){}",
+                        "TABLESTYLE: table {} uses style `{}` ({}, margins {} x {}; direction {}; \
+                         {}; title row {}, header row {}){}",
                         selection.before.id.0,
                         style.name,
                         if style.description.is_empty() {
@@ -50,6 +50,7 @@ impl Application {
                         },
                         style.horizontal_margin,
                         style.vertical_margin,
+                        style.direction.label(),
                         row_sets_label(style),
                         suppression_label(style.title_suppressed),
                         suppression_label(style.header_suppressed),
@@ -166,6 +167,9 @@ pub(crate) fn apply_style_command(
     if let Some(suppressed) = command.header_suppressed {
         style.header_suppressed = suppressed;
     }
+    if let Some(direction) = command.direction {
+        style.direction = direction;
+    }
     for group in &command.rows {
         apply_row_style_command(style, group)?;
     }
@@ -207,6 +211,21 @@ pub(crate) fn apply_row_style_command(
         }
         if let Some(choice) = group.fill_color {
             row.fill_color = resolve_color_choice(choice)?;
+        }
+        if let Some(format) = &group.format {
+            format.resolve_kinds().map_err(|error| {
+                table_refusal(
+                    "tablestyle.invalid",
+                    format!(
+                        "the {} row format `{}`/`{}` is not a valid data-type/unit pair: {}",
+                        kind.label(),
+                        format.data_type,
+                        format.unit_type,
+                        error.detail
+                    ),
+                )
+            })?;
+            row.format = format.clone();
         }
         if group.border_color.is_some() || group.border_lineweight.is_some() {
             let color = match group.border_color {
@@ -330,6 +349,7 @@ pub(crate) fn re_resolved_cells(before: &TableGeometry, after: &TableGeometry) -
                     || updated.alignment != cell.alignment
                     || updated.text_color != cell.text_color
                     || updated.fill_color != cell.fill_color
+                    || updated.format != cell.format
             }) {
                 changed += 1;
             }

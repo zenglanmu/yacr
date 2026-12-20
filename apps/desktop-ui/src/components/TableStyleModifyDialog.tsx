@@ -29,6 +29,18 @@ import type {
   TableStyleDraft,
 } from '../cad/table-style.ts';
 import {
+  TABLE_CELL_DATA_TYPES,
+  TABLE_CELL_DATA_TYPE_LABEL_KEYS,
+  TABLE_CELL_UNIT_LABEL_KEYS,
+  TABLE_CELL_UNIT_TYPES,
+  allowedUnitsForDataType,
+  parseTableCellDataType,
+  parseTableUnitType,
+  tableCellFormatSetDataType,
+  tableCellFormatSetFormatString,
+  tableCellFormatSetUnit,
+} from '../cad/table-cell-format.ts';
+import {
   TABLE_STYLE_BORDER_BUTTONS,
   TABLE_STYLE_CELL_STYLES,
   TABLE_STYLE_STARTING_TABLE,
@@ -147,6 +159,60 @@ export function TableStyleModifyDialog({
         );
       }
       return null;
+    }
+    if (row.field === 'format') {
+      const format = activeRow.format;
+      const dataType = parseTableCellDataType(format.dataType);
+      const unitType = parseTableUnitType(format.unitType);
+      const unitOptions = dataType !== null ? allowedUnitsForDataType(dataType) : TABLE_CELL_UNIT_TYPES;
+      return (
+        <div key={row.id} className="table-style__field">
+          <span>{t(row.labelKey)}</span>
+          <div className="table-style__format">
+            <select
+              id="table-style-row-format-type"
+              value={dataType ?? ''}
+              disabled={disabled}
+              aria-label={t('table_cell_format.field.data_type')}
+              onChange={event => onPatchRow(rowKey, {
+                format: tableCellFormatSetDataType(format, event.target.value as Parameters<typeof tableCellFormatSetDataType>[1]),
+              })}
+            >
+              {dataType === null ? <option value="">{format.dataType}</option> : null}
+              {TABLE_CELL_DATA_TYPES.map(type => (
+                <option key={type} value={type}>{t(TABLE_CELL_DATA_TYPE_LABEL_KEYS[type])}</option>
+              ))}
+            </select>
+            <select
+              id="table-style-row-format-unit"
+              value={unitType ?? ''}
+              disabled={disabled || dataType === null}
+              aria-label={t('table_cell_format.field.unit')}
+              onChange={event => onPatchRow(rowKey, {
+                format: tableCellFormatSetUnit(format, event.target.value as Parameters<typeof tableCellFormatSetUnit>[1]),
+              })}
+            >
+              {unitType === null ? <option value="">{format.unitType}</option> : null}
+              {unitOptions.map(unit => (
+                <option key={unit} value={unit}>{t(TABLE_CELL_UNIT_LABEL_KEYS[unit])}</option>
+              ))}
+            </select>
+            <input
+              id="table-style-row-format-string"
+              type="text"
+              value={format.formatString}
+              spellCheck={false}
+              autoComplete="off"
+              disabled={disabled}
+              aria-label={t('table_cell_format.field.format')}
+              placeholder={t('table_cell_format.format_placeholder')}
+              onChange={event => onPatchRow(rowKey, {
+                format: tableCellFormatSetFormatString(format, event.target.value),
+              })}
+            />
+          </div>
+        </div>
+      );
     }
     if (row.field === 'alignment') {
       return (
@@ -426,28 +492,22 @@ export function TableStyleModifyDialog({
           </fieldset>
           <fieldset className="table-style__group">
             <legend>{t(TABLE_STYLE_TABLE_DIRECTION.titleKey)}</legend>
-            <label
-              className="table-style__field table-style__pending"
-              data-pending="true"
-              title={t(TABLE_STYLE_TABLE_DIRECTION.pendingKey)}
-            >
+            <label className="table-style__field">
               <span>{t(TABLE_STYLE_TABLE_DIRECTION.labelKey)}</span>
               <select
-                value={t(TABLE_STYLE_TABLE_DIRECTION.referenceKey)}
-                disabled
-                data-pending="true"
-                title={t(TABLE_STYLE_TABLE_DIRECTION.pendingKey)}
+                id="table-style-direction"
+                value={draft.direction}
+                disabled={disabled}
                 aria-label={t(TABLE_STYLE_TABLE_DIRECTION.labelKey)}
-                onChange={() => undefined}
+                onChange={event => onPatch({
+                  direction: event.target.value === 'up' ? 'up' : 'down',
+                })}
               >
-                <option value={t(TABLE_STYLE_TABLE_DIRECTION.referenceKey)}>
-                  {t(TABLE_STYLE_TABLE_DIRECTION.referenceKey)}
-                </option>
+                {TABLE_STYLE_TABLE_DIRECTION.options.map(option => (
+                  <option key={option.value} value={option.value}>{t(option.labelKey)}</option>
+                ))}
               </select>
             </label>
-            <p className="table-style__pending-note" role="status" data-pending="true">
-              {t(TABLE_STYLE_TABLE_DIRECTION.pendingKey)}
-            </p>
           </fieldset>
           <fieldset className="table-style__group">
             <legend>{t(TABLE_STYLE_STYLE_GROUP.titleKey)}</legend>

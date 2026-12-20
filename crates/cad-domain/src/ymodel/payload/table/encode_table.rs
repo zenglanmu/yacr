@@ -193,7 +193,7 @@ pub(crate) fn encode_cell_format(format: &TableCellFormat) -> Value {
         ("format_string", Value::String(format.format_string.clone())),
     ])
 }
-fn decode_cell_format(value: &Value) -> Result<TableCellFormat, PayloadError> {
+pub(crate) fn decode_cell_format(value: &Value) -> Result<TableCellFormat, PayloadError> {
     let mut reader = ObjectReader::new(value, "cell format")?;
     let format = TableCellFormat::new(
         reader.string("data_type")?,
@@ -351,7 +351,7 @@ pub(crate) fn encode_color(color: Option<[u8; 3]>) -> Value {
 // Style snapshot and row value sets.
 // ---------------------------------------------------------------------------
 pub(crate) fn encode_style(style: &TableStyleValues) -> Value {
-    fields(vec![
+    let mut out = vec![
         ("name", Value::String(style.name.clone())),
         ("description", Value::String(style.description.clone())),
         (
@@ -387,7 +387,16 @@ pub(crate) fn encode_style(style: &TableStyleValues) -> Value {
         ),
         ("title_suppressed", Value::Bool(style.title_suppressed)),
         ("header_suppressed", Value::Bool(style.header_suppressed)),
-    ])
+    ]);
+    // Minor 69: both keys are sparse — omitted at their default so an ordinary
+    // table keeps its exact pre-69 payload and minor.
+    if style.direction != TableDirection::Down {
+        out.push(("direction", Value::String(style.direction.label().to_string())));
+    }
+    if style.data_row_format != TableCellFormat::default() {
+        out.push(("data_row_format", encode_cell_format(&style.data_row_format)));
+    }
+    fields(out)
 }
 pub(crate) fn decode_style(value: &Value) -> Result<TableStyleValues, PayloadError> {
     let mut reader = ObjectReader::new(value, "style")?;
@@ -411,6 +420,22 @@ pub(crate) fn decode_style(value: &Value) -> Result<TableStyleValues, PayloadErr
     };
     let title_suppressed = reader.bool("title_suppressed")?;
     let header_suppressed = reader.bool("header_suppressed")?;
+    // Minor 69: absent (or null) direction/format default to Down/General.
+    let direction = match reader.raw_if_present("direction") {
+        None | Some(Value::Null) => TableDirection::Down,
+        Some(Value::String(token)) => TableDirection::from_label(&token).ok_or_else(|| {
+            PayloadError::new(format!(
+                "style.direction: unknown table direction {token:?} (expected `down` or `up`)"
+            ))
+        })?,
+        Some(_) => {
+            return Err(PayloadError::new("style.direction: expected a string token"));
+        }
+    };
+    let data_row_format = match reader.raw_if_present("data_row_format") {
+        None | Some(Value::Null) => TableCellFormat::general(),
+        Some(value) => decode_cell_format(&value)?,
+    };
     reader.finish()?;
     Ok(TableStyleValues {
         name,
@@ -423,14 +448,16 @@ pub(crate) fn decode_style(value: &Value) -> Result<TableStyleValues, PayloadErr
         data_row_alignment,
         text_color,
         fill_color,
+        data_row_format,
         title_row,
         header_row,
         title_suppressed,
         header_suppressed,
+        direction,
     })
 }
 pub(crate) fn encode_row_style(row: &TableRowStyle) -> Value {
-    fields(vec![
+    let mut out = vec![
         ("text_height", json::encode_f64(row.text_height)),
         (
             "text_style_name",
@@ -440,5 +467,10 @@ pub(crate) fn encode_row_style(row: &TableRowStyle) -> Value {
         ("borders", encode_borders(&row.borders)),
         ("text_color", encode_color(row.text_color)),
         ("fill_color", encode_color(row.fill_color)),
-    ])
+    ];
+    // Minor 69: the row's data format is sparse.
+    if row.format != TableCellFormat::default() {
+        out.push(("format", encode_cell_format(&row.format)));
+    }
+    fields(out)
 }

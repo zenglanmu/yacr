@@ -137,28 +137,30 @@ fn refusal(table: &TableGeometry, point: Point3) -> String {
 #[test]
 fn a_point_inside_a_cell_resolves_its_1_based_address() {
     let table = square_table(p3(0.0, 0.0, 0.0));
-    // The frame's rows run along +Y from the origin, columns along +X.
+    // The frame's rows run along +Y from the origin and read top to bottom
+    // (`Down` is the default): stored row 0 is the top band (y = 3..6) and row
+    // 2 the bottom band (y = 0..3), columns along +X.
     assert_eq!(
         resolved(&table, p3(1.0, 1.0, 0.0)),
-        TableCellSelection::new(EntityId(1), 1, 1)
-    );
-    assert_eq!(
-        resolved(&table, p3(7.0, 1.0, 0.0)),
-        TableCellSelection::new(EntityId(1), 1, 2)
-    );
-    assert_eq!(
-        resolved(&table, p3(1.0, 5.0, 0.0)),
         TableCellSelection::new(EntityId(1), 2, 1)
     );
     assert_eq!(
-        resolved(&table, p3(7.0, 5.0, 0.0)),
+        resolved(&table, p3(7.0, 1.0, 0.0)),
         TableCellSelection::new(EntityId(1), 2, 2)
+    );
+    assert_eq!(
+        resolved(&table, p3(1.0, 5.0, 0.0)),
+        TableCellSelection::new(EntityId(1), 1, 1)
+    );
+    assert_eq!(
+        resolved(&table, p3(7.0, 5.0, 0.0)),
+        TableCellSelection::new(EntityId(1), 1, 2)
     );
     // The origin-relative rule also follows a moved table.
     let moved = square_table(p3(1000.0, -500.0, 0.0));
     assert_eq!(
         resolved(&moved, p3(1007.0, -495.0, 0.0)),
-        TableCellSelection::new(EntityId(1), 2, 2)
+        TableCellSelection::new(EntityId(1), 1, 2)
     );
 }
 
@@ -172,9 +174,11 @@ fn an_interior_grid_line_belongs_to_the_cell_after_it() {
         resolved(&table, p3(4.0, 1.5, 0.0)),
         TableCellSelection::new(EntityId(1), 1, 2)
     );
+    // Under the default `Down` direction, the cell after the row line toward
+    // the top is reading row 1 (the stored top row).
     assert_eq!(
         resolved(&table, p3(1.5, 3.0, 0.0)),
-        TableCellSelection::new(EntityId(1), 2, 1)
+        TableCellSelection::new(EntityId(1), 1, 1)
     );
 }
 

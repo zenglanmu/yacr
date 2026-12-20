@@ -12,8 +12,9 @@ use super::*;
 use cad_app::table_cell::TableCellSelection;
 use cad_app::{ExtendedCommandId, TableCreateCommand};
 
-/// The table's origin corner: it is drawn grid geometry, so it is pickable, and
-/// the corner belongs to the first cell on both axes.
+/// The table's origin corner: it is drawn grid geometry, so it is pickable. Under
+/// the default `Down` direction rows are stored top to bottom, so the corner
+/// nearest the origin is the last stored row (reading row 2 of a 2 x 2 table).
 const TABLE_ORIGIN: cad_domain::Point3 = cad_domain::Point3 {
     x: 1000.0,
     y: 1000.0,
@@ -86,8 +87,8 @@ fn a_click_on_a_table_stamps_the_cell_the_pick_funnel_resolves() {
     let expected = expected_cell(&core, pixel).expect("the table corner resolves a cell");
     assert_eq!(
         expected,
-        TableCellSelection::new(table, 1, 1),
-        "the origin corner is cell (1, 1) of the created table"
+        TableCellSelection::new(table, 2, 1),
+        "the origin corner is the last reading row's first column of the created table"
     );
     assert_eq!(
         stored_cell(&core),

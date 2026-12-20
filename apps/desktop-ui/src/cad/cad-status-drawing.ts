@@ -392,6 +392,12 @@ export interface CadTableStyleRowStatus {
    * project them; when present every edge is required.
    */
   readonly borders?: CadTableStyleBordersStatus;
+  /**
+   * The row's data format triple. A new host always reports it; an older host
+   * omits the key and the chrome treats the row format as the default
+   * `General`/`Unitless`/empty triple.
+   */
+  readonly format?: CadTableCellFormatStatus;
 }
 
 /** The selected TABLE's style snapshot (`cad_status.tableStyle`). */
@@ -408,6 +414,12 @@ export interface CadTableStyleStatus {
   readonly headerRow?: CadTableStyleRowStatus | null;
   readonly titleSuppressed: boolean;
   readonly headerSuppressed: boolean;
+  /**
+   * Flow direction token (`down` or `up`). A new host always reports it; an
+   * older host omits the key and the chrome treats it as the official default
+   * `down`.
+   */
+  readonly direction?: string;
 }
 
 /**

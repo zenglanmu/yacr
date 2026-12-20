@@ -217,7 +217,7 @@ fn split_fmt_remainder(rest: &str) -> (&str, Option<&str>) {
 /// Parse the `DATATYPE <type>` value: a two-token canonical name
 /// (`Decimal Number`, `Whole Number`) is matched first so the second word is
 /// not mistaken for the next field; otherwise one token is parsed.
-fn parse_data_type_token(tokens: &[&str]) -> Option<(cad_domain::TableCellDataType, usize)> {
+pub(crate) fn parse_data_type_token(tokens: &[&str]) -> Option<(cad_domain::TableCellDataType, usize)> {
     let first = *tokens.first()?;
     if let Some(second) = tokens.get(1) {
         if let Some(kind) = cad_domain::TableCellDataType::parse(&format!("{first} {second}")) {
@@ -228,7 +228,7 @@ fn parse_data_type_token(tokens: &[&str]) -> Option<(cad_domain::TableCellDataTy
 }
 /// Parse the `UNIT <unit>` value with the same two-token rule (`No Units`), and
 /// never consuming the next keyword as a unit word.
-fn parse_unit_token(tokens: &[&str]) -> Option<(cad_domain::TableUnitType, usize)> {
+pub(crate) fn parse_unit_token(tokens: &[&str]) -> Option<(cad_domain::TableUnitType, usize)> {
     let first = *tokens.first()?;
     if let Some(second) = tokens.get(1) {
         if !is_format_field(second)

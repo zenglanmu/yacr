@@ -119,6 +119,10 @@ pub struct CadTableStyleRowStatus {
     pub fill_color: Option<CadTableStyleColorStatus>,
     /// The row's four border edges.
     pub borders: CadTableStyleBordersStatus,
+    /// The row's data format triple (groups 90/91/1). New hosts always project
+    /// it (the default row is `General`/`Unitless`/empty); an older host omits
+    /// the key and the chrome keeps the default triple.
+    pub format: CadTableCellFormatStatus,
 }
 
 /// The selected TABLE's style snapshot (`cad_status.tableStyle`).
@@ -150,6 +154,10 @@ pub struct CadTableStyleStatus {
     pub title_suppressed: bool,
     /// Whether the header row is suppressed.
     pub header_suppressed: bool,
+    /// The table's flow direction token (`down` or `up`). New hosts always
+    /// project it; an older host omits the field and the chrome treats the
+    /// direction as the official default `down`.
+    pub direction: String,
 }
 
 impl CadTableStyleRowStatus {
@@ -161,6 +169,11 @@ impl CadTableStyleRowStatus {
             text_color: row.text_color.map(CadTableStyleColorStatus::from_rgb),
             fill_color: row.fill_color.map(CadTableStyleColorStatus::from_rgb),
             borders: CadTableStyleBordersStatus::from_borders(&row.borders),
+            format: CadTableCellFormatStatus {
+                data_type: row.format.data_type.clone(),
+                unit_type: row.format.unit_type.clone(),
+                format_string: row.format.format_string.clone(),
+            },
         }
     }
 }

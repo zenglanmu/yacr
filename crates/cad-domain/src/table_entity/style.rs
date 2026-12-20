@@ -51,9 +51,9 @@
 //! could never round-trip and is not modelled. A cell's rotation is always its
 //! own.
 
-use crate::{CadResult, TableBorder, TableCellBorders};
+use crate::{CadResult, TableBorder, TableCellBorders, TableCellFormat};
 
-use super::format::{TableCellAlignment, TableRowKind, TableRowStyle};
+use super::format::{TableCellAlignment, TableDirection, TableRowKind, TableRowStyle};
 
 /// The default table style name (`TABLESTYLE` dictionary's `Standard`).
 pub const DEFAULT_TABLE_STYLE_NAME: &str = "Standard";
@@ -91,6 +91,9 @@ pub struct TableStyleValues {
     /// Data-row cell background fill, sRGB (row style groups 63 + 283). `None`
     /// means the row enables no fill.
     pub fill_color: Option<[u8; 3]>,
+    /// Data-row cell data format (row style groups 90/91/1); the default
+    /// `General`/`Unitless`/empty triple.
+    pub data_row_format: TableCellFormat,
     /// The title row's value set; `None` means "the data row's values".
     pub title_row: Option<TableRowStyle>,
     /// The header row's value set; `None` means "the data row's values".
@@ -99,6 +102,10 @@ pub struct TableStyleValues {
     pub title_suppressed: bool,
     /// Whether the header row is suppressed (DXF group 281).
     pub header_suppressed: bool,
+    /// The table's flow direction (DXF group 70). `Down` is the official
+    /// default: row 0 (the title row when shown) is drawn at the top. See
+    /// [`TableDirection`].
+    pub direction: TableDirection,
 }
 
 impl Default for TableStyleValues {
@@ -139,10 +146,12 @@ impl TableStyleValues {
             data_row_alignment: TableCellAlignment::DEFAULT,
             text_color: None,
             fill_color: None,
+            data_row_format: TableCellFormat::general(),
             title_row: None,
             header_row: None,
             title_suppressed: false,
             header_suppressed: false,
+            direction: TableDirection::Down,
         }
     }
 
@@ -155,6 +164,7 @@ impl TableStyleValues {
             borders: self.borders,
             text_color: self.text_color,
             fill_color: self.fill_color,
+            format: self.data_row_format.clone(),
         }
     }
 
@@ -200,6 +210,7 @@ impl TableStyleValues {
                 self.data_row_alignment = row.alignment;
                 self.text_color = row.text_color;
                 self.fill_color = row.fill_color;
+                self.data_row_format = row.format;
                 // A row that already held exactly the old data-row values was
                 // indistinguishable from "follows the data row"; keep it linked
                 // when the data row has caught up with it.
@@ -278,6 +289,7 @@ impl TableStyleValues {
             alignment: cell.alignment == row.alignment,
             text_color: cell.text_color == row.text_color,
             fill_color: cell.fill_color == row.fill_color,
+            format: cell.format == row.format,
         }
     }
 
@@ -299,10 +311,12 @@ impl TableStyleValues {
             data_row_alignment: self.data_row_alignment,
             text_color: self.text_color,
             fill_color: self.fill_color,
+            data_row_format: self.data_row_format.clone(),
             title_row: self.title_row.as_ref().map(|row| scale_row(row, factor)),
             header_row: self.header_row.as_ref().map(|row| scale_row(row, factor)),
             title_suppressed: self.title_suppressed,
             header_suppressed: self.header_suppressed,
+            direction: self.direction,
         }
     }
 }
@@ -316,6 +330,7 @@ pub(crate) struct CellInheritance {
     pub alignment: bool,
     pub text_color: bool,
     pub fill_color: bool,
+    pub format: bool,
 }
 
 fn scale_row(row: &TableRowStyle, factor: f64) -> TableRowStyle {
@@ -331,6 +346,7 @@ fn scale_row(row: &TableRowStyle, factor: f64) -> TableRowStyle {
         },
         text_color: row.text_color,
         fill_color: row.fill_color,
+        format: row.format.clone(),
     }
 }
 
