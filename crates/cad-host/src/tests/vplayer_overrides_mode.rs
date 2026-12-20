@@ -339,14 +339,18 @@ fn plot_honours_the_vplayer_overrides_mode_gate() {
 #[test]
 fn display_settings_carry_the_session_mirror_into_the_scene_build() {
     let core = core();
-    let session = &core.controller.borrow().session;
-    let enabled = crate::state::display_settings(session, None);
+    let enabled = {
+        let controller = core.controller.borrow();
+        crate::state::display_settings(&controller.session, None)
+    };
     assert!(enabled.viewport_layer_overrides);
     core.controller
         .borrow_mut()
         .session
         .set_vplayer_overrides_mode(false);
-    let session = &core.controller.borrow().session;
-    let disabled = crate::state::display_settings(session, None);
+    let disabled = {
+        let controller = core.controller.borrow();
+        crate::state::display_settings(&controller.session, None)
+    };
     assert!(!disabled.viewport_layer_overrides);
 }
