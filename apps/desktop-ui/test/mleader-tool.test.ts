@@ -277,8 +277,10 @@ test('the text step keeps its generic semantics for MLEADER — no special case'
     'MultileaderStyleModifyDialog.tsx',
     // The Ribbon imports the contextual Multileader tab module.
     'Ribbon.tsx',
-    // The argument grammars of the separate MLEDIT/MLEADER* commands.
-    'argument-commands.ts', 'argument-mleader-grammar.ts',
+    // The shared argument-command table (its PURGE kind list names the
+    // MLEADERSTYLE table; no MLEADER tool logic) and the argument grammars of
+    // the separate MLEDIT/MLEADER* commands.
+    'argument-commands-core.ts', 'argument-commands.ts', 'argument-mleader-grammar.ts',
     // The status projection/parser rows for `mleaderStyles`, the Styles in Use
     // pair validator split out of the parser, and the selector routing for the
     // style manager.
