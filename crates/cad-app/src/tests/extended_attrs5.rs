@@ -228,6 +228,16 @@ fn xref_reports_real_provenance_under_its_own_codes() {
     assert!(diagnostic(&xref, "xref.summary")
         .message
         .contains("-XREF DETACH"));
+    assert!(diagnostic(&xref, "xref.summary")
+        .message
+        .contains("-XREF UNLOAD"));
+    assert!(
+        !diagnostic(&xref, "xref.summary")
+            .message
+            .contains("reloading, unloading"),
+        "unload is no longer reported as unimplemented: {}",
+        diagnostic(&xref, "xref.summary").message
+    );
     assert_eq!(count_code(&xref, "-xref.entry"), 0);
 
     let dash =
@@ -291,11 +301,14 @@ fn classicxref_lists_the_same_rows_and_names_the_unsupported_actions() {
     assert!(diagnostic(&outcome, "classicxref.detach_command")
         .message
         .contains("-XREF DETACH"));
+    assert!(diagnostic(&outcome, "classicxref.unload_command")
+        .message
+        .contains("-XREF UNLOAD"));
     assert!(diagnostic(&outcome, "classicxref.reload_unsupported")
         .message
         .contains("reloading"));
     for code in [
-        "classicxref.unload_unsupported",
+        "classicxref.attach_unsupported",
         "classicxref.bind_unsupported",
         "classicxref.change_path_unsupported",
     ] {
@@ -303,6 +316,16 @@ fn classicxref_lists_the_same_rows_and_names_the_unsupported_actions() {
             .message
             .contains("NOT IMPLEMENTED"));
     }
+    assert!(
+        !outcome
+            .diagnostics
+            .iter()
+            .any(|entry| entry.code == "classicxref.unload_unsupported"),
+        "unload now has a real write path"
+    );
+    assert!(diagnostic(&outcome, "classicxref.change_path_unsupported")
+        .message
+        .contains("changing the path of"));
     assert_eq!(revision(&app), before, "CLASSICXREF writes nothing");
     assert!(!app.can_undo(&DocumentId(1)));
 }
