@@ -6945,8 +6945,6 @@
   "dim_style.pending.alt_precision": "Precision:",
   "dim_style.pending.alt_multiplier": "Multiplier for alt units:",
   "dim_style.pending.alt_round": "Round distances to:",
-  "dim_style.pending.alt_prefix": "Prefix:",
-  "dim_style.pending.alt_suffix": "Suffix:",
   "dim_style.pending.tol_method": "Method:",
   "dim_style.pending.tol_precision": "Precision:",
   "dim_style.pending.tol_upper": "Upper value:",
@@ -8946,5 +8944,8 @@
   "references.detach.refusal.busy": "Detach is unavailable while another command is running.",
   "references.detach.refusal.nested": "This is a nested reference. Detach its parent reference instead.",
   "references.detach.refusal.invalid_name": "This reference name cannot be quoted for the host command.",
-  "references.detach.refusal.missing_row": "The reference is no longer in the host rows; nothing was sent."
+  "references.detach.refusal.missing_row": "The reference is no longer in the host rows; nothing was sent.",
+  "dim_style.current_undeletable": "The current dimension style cannot be deleted.",
+  "dim_style.in_use_undeletable": "A dimension style in use cannot be deleted.",
+  "dim_style.pending.alt_postfix": "Prefix/suffix:"
 }

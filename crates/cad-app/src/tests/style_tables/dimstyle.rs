@@ -99,6 +99,33 @@ fn dimstyle_new_modify_delete_round_trip_and_standard_is_undeletable() {
         "{error}"
     );
 
+    // `NEW` made `Detail` the session's current style. Deleting it is refused
+    // by name and leaves the revision, undo stack, current style and row
+    // unchanged; only after another row becomes current can it be removed.
+    assert_eq!(session.current_dim_style_name(), "Detail");
+    let current_revision = revision(&app);
+    let current_depth = undo_depth(&app);
+    let error = dimstyle_command(
+        &mut app,
+        &mut session,
+        DimStyleCommand::Delete("Detail".into()),
+    )
+    .unwrap_err();
+    assert!(
+        format!("{error}").contains("dimstyle.current_undeletable"),
+        "{error}"
+    );
+    assert_eq!(revision(&app), current_revision, "refusal bumps no revision");
+    assert_eq!(undo_depth(&app), current_depth, "refusal records no undo");
+    assert_eq!(session.current_dim_style_name(), "Detail");
+    assert!(drawing(&app).dim_style(id).is_some());
+
+    dimstyle_command(
+        &mut app,
+        &mut session,
+        DimStyleCommand::Set("Standard".into()),
+    )
+    .expect("DIMSTYLE SET Standard");
     dimstyle_command(
         &mut app,
         &mut session,
@@ -106,7 +133,10 @@ fn dimstyle_new_modify_delete_round_trip_and_standard_is_undeletable() {
     )
     .expect("DIMSTYLE DELETE");
     assert!(drawing(&app).dim_style(id).is_none());
+    assert_eq!(session.current_dim_style_name(), "Standard");
 
+    // `Standard` is current here too, and its permanent protection still wins
+    // over the current-style guard.
     let error = dimstyle_command(
         &mut app,
         &mut session,
@@ -259,15 +289,33 @@ fn dimstyle_set_only_changes_new_dimensions_and_edits_do_not_retroact() {
 #[test]
 fn dimstyle_refusals_are_named_and_write_nothing() {
     let (mut app, mut session) = style_app();
-    // Make `Fancy` referenced by a stored dimension.
+    // Make `Fancy` referenced by a stored dimension, then create a second
+    // non-current style that a dimension references for the in-use case.
     dimstyle_command(&mut app, &mut session, DimStyleCommand::Set("Fancy".into()))
         .expect("DIMSTYLE SET Fancy");
     let (dimension, _) = create_dimension(&mut app, &mut session);
+    dimstyle_command(
+        &mut app,
+        &mut session,
+        DimStyleCommand::New {
+            name: "Used".into(),
+            from: Some("Fancy".into()),
+        },
+    )
+    .expect("DIMSTYLE NEW Used");
+    let (used_dimension, _) = create_dimension(&mut app, &mut session);
+    dimstyle_command(&mut app, &mut session, DimStyleCommand::Set("Fancy".into()))
+        .expect("DIMSTYLE SET Fancy");
     let fancy_before = drawing(&app)
         .dim_style_by_name("Fancy")
         .cloned()
         .expect("Fancy");
+    let used_before = drawing(&app)
+        .dim_style_by_name("Used")
+        .cloned()
+        .expect("Used");
     let snapshot_before = dimension_snapshot(&app, dimension);
+    let used_snapshot_before = dimension_snapshot(&app, used_dimension);
     let start = revision(&app);
     let depth = undo_depth(&app);
 
@@ -281,7 +329,13 @@ fn dimstyle_refusals_are_named_and_write_nothing() {
             DimStyleCommand::Delete("Standard".into()),
             "dimstyle.standard_undeletable",
         ),
-        (DimStyleCommand::Delete("Fancy".into()), "dimstyle.in_use"),
+        // Current and referenced: the current-style guard comes before in-use.
+        (
+            DimStyleCommand::Delete("Fancy".into()),
+            "dimstyle.current_undeletable",
+        ),
+        // Referenced but not current: the database in-use rule still refuses.
+        (DimStyleCommand::Delete("Used".into()), "dimstyle.in_use"),
         (
             DimStyleCommand::Rename {
                 old: "Fancy".into(),
@@ -329,9 +383,24 @@ fn dimstyle_refusals_are_named_and_write_nothing() {
             "{code}: the row is unchanged (a partial MODIFY must not land)"
         );
         assert_eq!(
+            drawing(&app).dim_style_by_name("Used").cloned(),
+            Some(used_before.clone()),
+            "{code}: the non-current in-use row is unchanged"
+        );
+        assert_eq!(
             dimension_snapshot(&app, dimension),
             snapshot_before,
             "{code}: the dimension snapshot is unchanged"
+        );
+        assert_eq!(
+            dimension_snapshot(&app, used_dimension),
+            used_snapshot_before,
+            "{code}: the second dimension snapshot is unchanged"
+        );
+        assert_eq!(
+            session.current_dim_style_name(),
+            "Fancy",
+            "{code}: the session's current style is unchanged"
         );
     }
 

@@ -584,3 +584,41 @@ fn named_purge_removes_dim_mleader_and_material_rows_and_keeps_refusals() {
         .iter()
         .any(|row| { row.kind == "material" && row.name == "Red" && !row.purgeable }));
 }
+
+#[test]
+fn purge_candidates_report_current_before_in_use_for_a_referenced_dimstyle() {
+    let core = core_with_purge_fixture();
+    {
+        let mut controller = core.controller.borrow_mut();
+        controller.session.current_dim_style = "USED_DIM".into();
+    }
+    let list = core.purge_candidates();
+    let row = list
+        .candidates
+        .iter()
+        .find(|row| row.kind == "dimstyle" && row.name == "USED_DIM")
+        .expect("USED_DIM is a candidate");
+    assert!(!row.purgeable);
+    assert_eq!(
+        row.reason.as_deref(),
+        Some("dimstyle.current_undeletable"),
+        "the current guard precedes the in-use guard for a referenced style"
+    );
+    let standard = list
+        .candidates
+        .iter()
+        .find(|row| row.kind == "dimstyle" && row.name == "Standard")
+        .expect("Standard is a candidate");
+    assert_eq!(
+        standard.reason.as_deref(),
+        Some("dimstyle.standard_undeletable"),
+        "Standard keeps its permanent protection when it is not current"
+    );
+    let iso = list
+        .candidates
+        .iter()
+        .find(|row| row.kind == "dimstyle" && row.name == "ISO")
+        .expect("ISO is a candidate");
+    assert!(iso.purgeable, "the unused non-current row stays purgeable");
+    assert_eq!(iso.reason.as_deref(), None);
+}

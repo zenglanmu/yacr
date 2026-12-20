@@ -171,9 +171,28 @@ impl Application {
                     .dim_style(id)
                     .cloned()
                     .ok_or_else(|| dim_style_unknown(&name))?;
-                let follows_current = session
+                // Standard protection takes precedence over the current-style
+                // guard, matching the database validator and the Manager UI.
+                // The current-style guard comes before the database's in-use
+                // check, so a style that is both current and referenced names
+                // the current-style refusal (Standard -> current -> in-use).
+                if before.name == cad_db::DEFAULT_DIM_STYLE_NAME {
+                    return Err(CadError::InvalidInput(format!(
+                        "dimstyle.standard_undeletable: dimension style '{}' is the style \
+                         dimension creation resolves and cannot be deleted",
+                        before.name
+                    )));
+                }
+                if session
                     .current_dim_style
-                    .eq_ignore_ascii_case(before.name.trim());
+                    .eq_ignore_ascii_case(before.name.trim())
+                {
+                    return Err(CadError::InvalidInput(format!(
+                        "dimstyle.current_undeletable: dimension style '{}' ({}) is the \
+                         session's current dimension style and cannot be deleted",
+                        before.name, id.0
+                    )));
+                }
                 let outcome = self.commit_style_write(
                     command,
                     "dimstyle delete",
@@ -192,11 +211,6 @@ impl Application {
                         ))
                     },
                 )?;
-                // A refused delete changes nothing, including the session's
-                // current style.
-                if follows_current {
-                    session.current_dim_style = cad_db::DEFAULT_DIM_STYLE_NAME.to_string();
-                }
                 let mut outcome = outcome;
                 outcome.diagnostics.push(diagnostic(
                     "dimstyle.deleted",
