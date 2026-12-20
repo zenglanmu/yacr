@@ -50,6 +50,7 @@ pub struct CadGripSession {
     /// primary click in the drawing supplies it). Pure session state: no command
     /// and no transaction.
     pub base_picking: bool,
-    /// How many handles are hot (one while a single click is the only way in).
+    /// How many handles are hot (one after a plain click; more after the host's
+    /// `Shift`-click toggles add handles). Always `>= 1` while the block exists.
     pub hot_count: u32,
 }

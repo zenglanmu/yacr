@@ -23,6 +23,21 @@
 //! also re-select the entity (which would clear the very selection the grips come
 //! from).
 //!
+//! ## `Shift`-click toggles additional hot handles
+//!
+//! With a session **open**, a `Shift` + primary click on a handle of the
+//! selection toggles that handle in the hot set: an absent handle is added
+//! ([`HostCore::toggle_grip_session`]) and an already hot one is removed. The
+//! toggle is keyed by `GripId` only, so several handles of the same entity (and
+//! handles of different selected entities) can be hot at once; a coincident
+//! vertex at another index is a different id. Removing the primary handle
+//! promotes the next member as the base, and removing the last hot handle ends
+//! the session. **With no session open**, `Shift` + click keeps its ordinary
+//! selection semantics: the press does not arm a grip drag and no session is
+//! opened, so the selection adjust or toggle the chrome sends runs unchanged.
+//! Window-selecting handles is not implemented (the reference interaction does
+//! not offer it either).
+//!
 //! ## 2. `Space`/`Enter` cycle the mode; the cycle is never blocked
 //!
 //! [`HostCore::cycle_grip_mode`] is what `InteractionRequest::Confirm` becomes
@@ -66,6 +81,10 @@
 //! ## Committing: all five modes are real; only their Copy forms differ
 //!
 //! * `Stretch` — the existing drag commit (`GripStretch`, one transaction).
+//!   With more than one hot handle the same command moves every hot handle by
+//!   the drag displacement, each addressed by its own `kind`/`index` (a
+//!   coincident vertex at another index is untouched), still one transaction /
+//!   one undo entry with the whole preflight before the transaction.
 //! * `Move` — [`HostCore::commit_grip_session_move`] translates the **whole
 //!   selection** by `target - base` through the ordinary `Move` command: one
 //!   transaction, one undo entry, and `transform_selection`'s own preflight
@@ -97,6 +116,13 @@
 //! Rotate/Scale/Mirror grip markers still do not move while the drag is armed
 //! (see `grip_marker_positions`), and the ghost never writes the database.
 //!
+//! **Multi-hot scope**: `Stretch` and `Move` are wired for multiple hot handles;
+//! `Rotate`, `Scale` and `Mirror` are single-hot only, so a multi-hot drag in one
+//! of them refuses by name (`grip.multi_mode_pending`) with nothing written.
+//! A multi-hot `Stretch` drag publishes no ghost (the single-handle ghost would
+//! promise only one handle's move) and a multi-hot transform publishes none
+//! either; `Move` keeps its whole-selection ghost.
+//!
 //! Nothing here re-derives geometry: the mode answer comes from `cad_app`, the
 //! commit goes through the command funnel, and the selection is the session's own.
 
@@ -105,7 +131,8 @@ use crate::core::GripDrag;
 use cad_app::grips::{
     grip_mode_is_wired, grips_for_entity, mirror_axis_is_degenerate, rotate_angle, rotate_is_noop,
     scale_factor, scale_is_noop, Grip, GripMode, GripSession, REASON_GRIP_COPY_PENDING,
-    REASON_GRIP_MODE_PENDING, REASON_NON_FINITE_TARGET, REASON_STALE_HANDLE,
+    REASON_GRIP_MODE_PENDING, REASON_GRIP_MULTI_MODE_PENDING, REASON_NON_FINITE_TARGET,
+    REASON_STALE_HANDLE,
 };
 use cad_app::render_scene::GripGhostPreview;
 use cad_domain::EntityId;
@@ -135,6 +162,10 @@ impl HostCore {
     /// session**; no session, no drag, a drag of another handle, a 3D view, or
     /// a mode whose `Copy` form the release commit refuses all return `None`.
     /// That keeps the preview from promising a write the release would reject.
+    /// A multi-hot `Stretch` (whose single-handle ghost would promise only one
+    /// handle's move) and a multi-hot `Rotate`/`Scale`/`Mirror` (refused by
+    /// name) also return `None`; a multi-hot `Move` keeps its whole-selection
+    /// ghost.
     ///
     /// Pure state read: nothing is written, no transaction is opened, and the
     /// release still commits through the ordinary command preflight. The grip
@@ -150,11 +181,15 @@ impl HostCore {
         }
         // A stale hot handle (something else moved the geometry) would make the
         // release refuse with `grip.stale_handle`; do not promise its preview.
-        if self.live_session_grip(&session).is_none() {
+        if self.live_session_grips(&session).is_none() {
             return None;
         }
         let mode = session.mode();
         let copy = session.copy();
+        if session.hot_count() > 1 && (!session.mode_is_multi_wired() || mode == GripMode::Stretch)
+        {
+            return None;
+        }
         if copy && matches!(mode, GripMode::Stretch | GripMode::Rotate | GripMode::Scale) {
             return None;
         }
@@ -338,6 +373,37 @@ impl HostCore {
         }
     }
 
+    /// Toggle one handle in the open session's hot set (`Shift`-click).
+    ///
+    /// An absent id is added ([`GripSession::add_hot`]) and an already hot id is
+    /// removed ([`GripSession::remove_hot`]); the set is keyed by `GripId`, so
+    /// another handle of the same entity and a handle of another selected entity
+    /// both work. Removing the last hot handle drops the session (an empty
+    /// session has no base point or key context). The mode, `Copy` and a picked
+    /// base point survive a toggle while at least one handle stays hot. No
+    /// session open is an ordinary `Shift`-click selection and never reaches this
+    /// path (the press does not arm a grip drag with no session).
+    pub(super) fn toggle_grip_session(&self, grip: Grip) {
+        let mut slot = self.navigation.grip_session.borrow_mut();
+        let empty = match slot.as_mut() {
+            Some(session) => {
+                if session.contains(grip.id) {
+                    session.remove_hot(grip.id);
+                } else {
+                    session.add_hot(grip);
+                }
+                session.hot_count() == 0
+            }
+            None => {
+                *slot = Some(GripSession::new(grip));
+                false
+            }
+        };
+        if empty {
+            *slot = None;
+        }
+    }
+
     /// End the session: the first `Esc`'s whole effect. Writes nothing, keeps
     /// every committed edit (they are ordinary undo entries in the drawing's
     /// history, which this never touches).
@@ -371,21 +437,29 @@ impl HostCore {
         }
     }
 
-    /// The live session's handle, re-resolved against the entity's **current**
-    /// geometry.
+    /// Every hot handle of the session, re-resolved against its entity's
+    /// **current** geometry.
     ///
-    /// `None` when the session's entity no longer exists or no longer exposes
-    /// that handle at that position: the session is stale, and a commit must not
-    /// apply a base point that describes a handle which moved without it.
-    fn live_session_grip(&self, session: &GripSession) -> Option<Grip> {
-        let hot = session.primary()?;
+    /// `None` when any hot entity no longer exists or no longer exposes that
+    /// handle at the stored position: the whole session is stale, and a commit
+    /// must not apply a base point or a displacement that describes a handle
+    /// which moved without it. All members are validated, so a stale second hot
+    /// handle refuses the multi-grip commit too.
+    fn live_session_grips(&self, session: &GripSession) -> Option<Vec<Grip>> {
         let c = self.controller.borrow();
         let drawing = c.drawing()?;
-        let entity = drawing.entity(hot.id.entity)?;
-        let grip = grips_for_entity(entity)
-            .into_iter()
-            .find(|grip| grip.id == hot.id)?;
-        session.matches(grip).then_some(grip)
+        let mut live = Vec::with_capacity(session.hot_count());
+        for hot in session.hot() {
+            let entity = drawing.entity(hot.id.entity)?;
+            let grip = grips_for_entity(entity)
+                .into_iter()
+                .find(|grip| grip.id == hot.id)?;
+            if !hot.matches(grip) {
+                return None;
+            }
+            live.push(grip);
+        }
+        Some(live)
     }
 
     /// Commit the hot session's **`Move`** mode by `delta`, as one transaction.
@@ -583,12 +657,15 @@ impl HostCore {
     ///
     /// * `Stretch` (or no session at all — a drag that began before any click
     ///   stays exactly the documented single-handle drag) → the existing
-    ///   `GripStretch`;
+    ///   `GripStretch`; with more than one hot handle the same command moves
+    ///   every hot handle by the drag displacement
+    ///   ([`Self::commit_multi_stretch`]);
     /// * `Move` → [`Self::commit_grip_session_move`] by `to - base`;
     /// * `Rotate`/`Scale`/`Mirror` → their own single-transaction commits over
-    ///   the whole selection (see the three helpers above).
+    ///   the whole selection (see the three helpers above), single-hot only: a
+    ///   multi-hot drag refuses by name (`grip.multi_mode_pending`).
     ///
-    /// The session's handle is re-validated first: a handle that moved under the
+    /// Every hot handle is re-validated first: a handle that moved under the
     /// session is `grip.stale_handle`, never a commit against a stale base point.
     pub(super) fn commit_grip_drag_in_mode(&self, drag: GripDrag) -> CadResult<()> {
         let session = self.navigation.grip_session.borrow().clone();
@@ -610,7 +687,7 @@ impl HostCore {
             }
             return result;
         }
-        if self.live_session_grip(&session).is_none() {
+        if self.live_session_grips(&session).is_none() {
             return Err(CadError::InvalidInput(format!(
                 "{REASON_STALE_HANDLE}: the hot grip no longer matches the geometry"
             )));
@@ -619,6 +696,13 @@ impl HostCore {
         if !grip_mode_is_wired(mode) {
             return Err(CadError::Unsupported(format!(
                 "{REASON_GRIP_MODE_PENDING}: {mode:?} is not wired by this host"
+            )));
+        }
+        if !session.mode_is_multi_wired() {
+            return Err(CadError::Unsupported(format!(
+                "{REASON_GRIP_MULTI_MODE_PENDING}: {mode:?} with {} hot grips is not \
+                 wired; multi-hot commits in Stretch and Move only",
+                session.hot_count()
             )));
         }
         let base = session.base_point().unwrap_or(drag.from);
@@ -638,6 +722,8 @@ impl HostCore {
             GripMode::Stretch => {
                 if copy {
                     Err(Self::grip_copy_pending("Stretch"))
+                } else if session.hot_count() > 1 {
+                    self.commit_multi_stretch(&session, drag)
                 } else {
                     self.commit_stretch(drag)
                 }
@@ -649,6 +735,40 @@ impl HostCore {
         result
     }
 
+    /// Commit a multi-hot `Stretch`: one `GripStretch` carrying the dragged
+    /// handle plus every other hot handle id as `others`.
+    ///
+    /// The command re-resolves each id against the current geometry and moves
+    /// every hot handle by `to - the dragged handle's live position`, each
+    /// addressed by its own `kind`/`index`; the whole preflight runs before one
+    /// transaction / one undo entry, and a refusal writes nothing. A zero
+    /// displacement is the model's documented no-op, mapped to `Ok` exactly like
+    /// the single-handle path.
+    fn commit_multi_stretch(&self, session: &GripSession, drag: GripDrag) -> CadResult<()> {
+        let others = session
+            .hot()
+            .iter()
+            .map(|hot| hot.id)
+            .filter(|id| *id != drag.id)
+            .collect();
+        let result = self.immediate_command(
+            CommandId::GripStretch,
+            CommandPayload::GripStretch(Box::new(cad_app::GripStretchCommand {
+                id: drag.id,
+                to: drag.to,
+                others,
+            })),
+        );
+        match result {
+            Err(CadError::InvalidInput(message))
+                if message.starts_with(cad_app::grips::REASON_ZERO_DISPLACEMENT) =>
+            {
+                Ok(())
+            }
+            other => other,
+        }
+    }
+
     /// The existing single-handle `GripStretch` commit, unchanged.
     fn commit_stretch(&self, drag: GripDrag) -> CadResult<()> {
         let result = self.immediate_command(
@@ -656,6 +776,7 @@ impl HostCore {
             CommandPayload::GripStretch(Box::new(cad_app::GripStretchCommand {
                 id: drag.id,
                 to: drag.to,
+                others: Vec::new(),
             })),
         );
         match result {

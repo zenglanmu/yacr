@@ -377,6 +377,19 @@ pub struct OverlayInputs {
     /// [`Self::grip_world_per_px`] (the same derivation the press path hits
     /// with). Empty by default.
     pub grip_markers: Vec<Point3>,
+    /// Positions of the **hot** handles of the live grip session, drawn as
+    /// screen-relative hollow squares in the hot colour
+    /// (`grip_hot_marker_overlay`).
+    ///
+    /// One entry per hot handle (single click or `Shift`-selected), host-fed
+    /// from `cad_host`'s hot marker list; empty outside a live session and in
+    /// carriers with no grip path. It is a highlight of the session's own
+    /// members, never a second capability answer or a write: the normal
+    /// [`Self::grip_markers`] list still draws every grip. A dragged hot handle
+    /// follows the drag target in `Stretch`/`Move`, exactly like its normal
+    /// marker; `Rotate`/`Scale`/`Mirror` keep the marker on the real geometry.
+    /// Participates in [`overlay_fingerprint`]. Empty by default.
+    pub hot_grip_markers: Vec<Point3>,
     /// Live ghost preview of the selected geometry during a hot-session grip
     /// drag (`Stretch`/`Move`/`Rotate`/`Scale`/`Mirror`).
     ///
@@ -441,6 +454,7 @@ impl OverlayInputs {
             && self.snap_hints_input.is_empty()
             && self.point_markers.is_empty()
             && self.grip_markers.is_empty()
+            && self.hot_grip_markers.is_empty()
             && self.grip_ghost.is_none()
     }
 }

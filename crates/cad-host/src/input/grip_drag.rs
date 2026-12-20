@@ -260,7 +260,12 @@ impl HostCore {
     ///   status). That is the documented click behaviour: a click selects a grip,
     ///   it does not edit the geometry. The caller still swallows the session's
     ///   follow-up `SelectAt`, because a click on a handle must not re-select the
-    ///   object whose grips are being shown.
+    ///   object whose grips are being shown. With `Shift` held **and a session
+    ///   already open** the click toggles that handle in the hot set instead
+    ///   ([`HostCore::toggle_grip_session`]): an absent handle is added, an
+    ///   already hot one is removed. `Shift` with **no** session never arms a
+    ///   grip drag (the press gate keeps ordinary selection semantics), so the
+    ///   shift-selection click runs unchanged.
     /// * **any movement** is a drag, and commits in the hot session's active mode
     ///   ([`HostCore::commit_grip_drag_in_mode`]): `Stretch` is the existing
     ///   single `GripStretch`, `Move` is one `Move` of the whole selection, and
@@ -277,18 +282,24 @@ impl HostCore {
         &self,
         release: [f64; 2],
         anchor: Option<[f64; 2]>,
+        shift: bool,
     ) -> CadResult<()> {
         let Some(drag) = self.navigation.grip_drag.borrow_mut().take() else {
             return Ok(());
         };
         let still = anchor == Some(release) || drag.to == drag.from;
         if still {
-            // A click on a handle: the handle becomes hot and the drawing is
-            // untouched.
-            self.begin_grip_session(Grip {
+            // A click on a handle: the handle becomes hot (or, with Shift in an
+            // open session, toggles in the hot set) and the drawing is untouched.
+            let grip = Grip {
                 id: drag.id,
                 position: drag.from,
-            });
+            };
+            if shift {
+                self.toggle_grip_session(grip);
+            } else {
+                self.begin_grip_session(grip);
+            }
             return Ok(());
         }
         self.commit_grip_drag_in_mode(drag)
@@ -361,6 +372,48 @@ impl HostCore {
         let mut positions = Vec::new();
         for entity in &entities {
             for grip in grips_for_entity(entity) {
+                positions.push(match drag {
+                    Some(drag) if drag.id == grip.id && !transforms_stay_put => drag.to,
+                    _ => grip.position,
+                });
+            }
+        }
+        positions
+    }
+
+    /// The **hot** handle positions reaching `OverlayInputs::hot_grip_markers`.
+    ///
+    /// One entry per hot handle of the open session that is still a grip of the
+    /// visible selection, so every hot handle (single or `Shift`-selected) is
+    /// drawn in the hot marker channel. A dragged hot handle is substituted with
+    /// the current drag target in `Stretch`/`Move` (the same moved-marker preview
+    /// [`Self::grip_marker_positions`] emits), while `Rotate`/`Scale`/`Mirror`
+    /// keep it on the real geometry. No session means an empty list: the hot
+    /// channel is only a highlight of the session's own members, never a second
+    /// guess of what is hot.
+    pub(crate) fn hot_grip_marker_positions(&self) -> Vec<Point3> {
+        let session = self.navigation.grip_session.borrow();
+        let Some(session) = session.as_ref() else {
+            return Vec::new();
+        };
+        let entities = self.grip_candidates();
+        if entities.is_empty() {
+            return Vec::new();
+        }
+        let drag = *self.navigation.grip_drag.borrow();
+        let transforms_stay_put = match drag {
+            Some(drag) if session.contains(drag.id) => matches!(
+                session.mode(),
+                GripMode::Rotate | GripMode::Scale | GripMode::Mirror
+            ),
+            _ => false,
+        };
+        let mut positions = Vec::new();
+        for entity in &entities {
+            for grip in grips_for_entity(entity) {
+                if !session.contains(grip.id) {
+                    continue;
+                }
                 positions.push(match drag {
                     Some(drag) if drag.id == grip.id && !transforms_stay_put => drag.to,
                     _ => grip.position,

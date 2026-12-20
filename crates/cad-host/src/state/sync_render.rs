@@ -273,6 +273,9 @@ impl HostCore {
             // is armed the dragged entry is the current drag target, so the moved
             // marker **is** the drag preview.
             grip_markers: self.grip_marker_positions(),
+            // Hot handles of the live session, drawn in the hot colour above the
+            // normal markers (empty when no handle is hot).
+            hot_grip_markers: self.hot_grip_marker_positions(),
             // Live ghost preview of the geometry a hot-session grip drag would
             // commit. `None` outside a 2D drag of the hot handle (and for
             // copy forms the release refuses); the overlay builder transforms

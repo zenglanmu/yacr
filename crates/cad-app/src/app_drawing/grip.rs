@@ -1,4 +1,5 @@
-//! `GRIPSTRETCH`: apply **one** grip drag to **one** entity.
+//! `GRIPSTRETCH`: apply one grip drag to one handle, or (multi-hot `Stretch`)
+//! to every hot handle by the same displacement.
 //!
 //! This is the command half of the grip model in [`crate::grips`]. The model
 //! decides which handles an entity exposes, which handle a pick hits and what
@@ -6,6 +7,20 @@
 //! re-reads the addressed entity from the authoritative drawing, hands its
 //! **current** geometry to that drag rule and, only on `Ok`, stages exactly one
 //! `update_entity` in one transaction / one undo step.
+//!
+//! ## Multi-hot `Stretch` (`others`)
+//!
+//! A multi-hot grip session (`Shift`-selected handles) moves every hot handle by
+//! the same displacement as the dragged one. The payload's `others` lists the
+//! extra hot handles; each is re-resolved by its [`crate::grips::GripId`]
+//! (`entity`, `kind`, **`index`**) against the current geometry and receives
+//! `original_handle_position + (to - dragged_handle_position)`. Index addressing
+//! is what keeps a coincident vertex at another index untouched: no rule here
+//! ever selects a vertex by comparing positions. Every affected entity is
+//! preflighted in memory before the transaction; the transaction then stages one
+//! `update_entity` per changed entity and still records **one** undo entry, so a
+//! refusal at any handle writes nothing. An empty `others` is the existing
+//! single-handle path.
 //!
 //! ## The payload is a gesture's data, not a gesture
 //!
@@ -48,11 +63,13 @@
 //!
 //! This never routes through [`CommandId::StretchEntities`] / the crossing-window
 //! stretch: that command moves every vertex inside a rectangle (or whole
-//! entities) and has its own refusal set. A grip drag moves exactly one handle,
-//! and the model's `apply_grip` output is what gets stored.
+//! entities) and has its own refusal set. A grip drag moves only the addressed
+//! handle(s), by index, and the model's `apply_grip` output is what gets stored.
 
 use super::*;
-use crate::grips::{apply_grip, finite_target, REASON_TARGET_MISSING};
+use crate::grips::{
+    apply_grip, finite_target, grips_for_entity, GripId, REASON_STALE_HANDLE, REASON_TARGET_MISSING,
+};
 
 impl Application {
     /// Apply one grip drag as one `update_entity` in one transaction.
@@ -84,51 +101,132 @@ impl Application {
             .drawing
             .clone();
 
-        // Re-read the target: the id is a caller-held reference, so a deleted or
-        // replaced entity is a named refusal, never a staged write.
-        let before = drawing.entity(grip.id.entity).cloned().ok_or_else(|| {
-            CadError::InvalidInput(format!(
-                "{REASON_TARGET_MISSING}: GRIPSTRETCH target {} does not exist",
-                grip.id.entity.0
-            ))
-        })?;
-        if before.space != SpaceId::Model {
-            return Err(CadError::Unsupported(format!(
-                "property.not_addressable: GRIPSTRETCH target {} is a {} entity; grip \
-                 editing addresses model-space entities only",
-                before.id.0,
-                space_kind(&before.space)
-            )));
+        // The dragged handle first, then the extra hot handles of a multi-hot
+        // Stretch (duplicates and the primary id itself are ignored).
+        let mut handles: Vec<GripId> = Vec::with_capacity(1 + grip.others.len());
+        handles.push(grip.id);
+        for other in &grip.others {
+            if *other != grip.id && !handles.contains(other) {
+                handles.push(*other);
+            }
         }
 
-        // Re-validate the handle against the current geometry. An `Err` here
-        // skips the transaction entirely, which is why a zero displacement is an
-        // error in the model rather than an `Ok` with unchanged geometry.
-        let geometry = apply_grip(&before.geometry, &grip.id, grip.to)?;
+        // Preflight every addressed handle against the **current** geometry
+        // before any transaction exists: a deleted/moved/non-model entity or a
+        // stale kind/index is a named refusal and leaves the drawing untouched.
+        // Each handle's original live position is read here (never inferred from
+        // a position predicate) so the shared displacement is exact.
+        let mut starts: Vec<(GripId, Point3)> = Vec::with_capacity(handles.len());
+        let mut originals: Vec<(EntityId, DbEntity)> = Vec::new();
+        for id in &handles {
+            let entity = drawing.entity(id.entity).ok_or_else(|| {
+                CadError::InvalidInput(format!(
+                    "{REASON_TARGET_MISSING}: GRIPSTRETCH target {} does not exist",
+                    id.entity.0
+                ))
+            })?;
+            if entity.space != SpaceId::Model {
+                return Err(CadError::Unsupported(format!(
+                    "property.not_addressable: GRIPSTRETCH target {} is a {} entity; grip \
+                     editing addresses model-space entities only",
+                    entity.id.0,
+                    space_kind(&entity.space)
+                )));
+            }
+            let handle = match grips_for_entity(entity)
+                .into_iter()
+                .find(|handle| handle.id == *id)
+            {
+                Some(handle) => handle,
+                None => {
+                    // Let the drag rule itself name the refusal for a geometry
+                    // with no grip model (`grip.unsupported_kind`,
+                    // `grip.unsupported_table`, `grip.partial_ellipse`, …) or a
+                    // handle id that no longer exists (`grip.stale_handle`), so
+                    // the refusal set is exactly the single-handle one.
+                    let _ = apply_grip(&entity.geometry, id, grip.to)?;
+                    return Err(CadError::InvalidInput(format!(
+                        "{REASON_STALE_HANDLE}: GRIPSTRETCH handle {id:?} no longer matches \
+                         the current geometry"
+                    )));
+                }
+            };
+            starts.push((*id, handle.position));
+            if !originals
+                .iter()
+                .any(|(existing, _)| existing.0 == id.entity.0)
+            {
+                originals.push((id.entity, entity.clone()));
+            }
+        }
+        let from = starts[0].1;
+        let delta = Point3 {
+            x: grip.to.x - from.x,
+            y: grip.to.y - from.y,
+            z: grip.to.z - from.z,
+        };
 
-        let mut after = before.clone();
-        after.geometry = geometry;
+        // Apply each addressed handle to its entity's working geometry in id
+        // order. `apply_grip` is index-addressed; a vertex coincident with a hot
+        // one but at another index is never touched. Any `Err` here has staged
+        // nothing, so the whole multi-handle command is refused atomically.
+        let mut working: Vec<(EntityId, DbEntity, SemanticGeometry)> = originals
+            .into_iter()
+            .map(|(entity_id, entity)| {
+                let geometry = entity.geometry.clone();
+                (entity_id, entity, geometry)
+            })
+            .collect();
+        for (index, (id, start)) in starts.iter().enumerate() {
+            let target = if index == 0 {
+                grip.to
+            } else {
+                Point3 {
+                    x: start.x + delta.x,
+                    y: start.y + delta.y,
+                    z: start.z + delta.z,
+                }
+            };
+            let entry = working
+                .iter_mut()
+                .find(|(entity_id, _, _)| entity_id.0 == id.entity.0)
+                .ok_or_else(|| {
+                    CadError::Invariant("grip entity vanished during preflight".into())
+                })?;
+            entry.2 = apply_grip(&entry.2, id, target)?;
+        }
 
         let transaction = next_transaction_id();
         let mut candidate = drawing.as_ref().clone();
         let change_set = {
             let mut staged = candidate.begin_drawing_transaction("stretch grip", transaction)?;
-            staged.update_entity(after)?;
+            for (_, before, geometry) in &working {
+                let mut after = before.clone();
+                after.geometry = geometry.clone();
+                staged.update_entity(after)?;
+            }
             staged.commit()?
         };
-        // Read the committed entity back so the undo patch's `after` is the exact
-        // stored value, never a re-derivation.
-        let after = candidate.entity(before.id).cloned().ok_or_else(|| {
-            CadError::Invariant("grip-stretched entity vanished after commit".into())
-        })?;
-        let object = ObjectId(before.id.0);
+        // Read every committed entity back so each undo patch's `after` is the
+        // exact stored value, never a re-derivation; one transaction covers the
+        // whole hot set, so Undo restores all of it in one step.
+        let mut patches = Vec::with_capacity(working.len());
+        let mut objects = Vec::with_capacity(working.len());
+        for (_, before, _) in &working {
+            let after = candidate.entity(before.id).cloned().ok_or_else(|| {
+                CadError::Invariant("grip-stretched entity vanished after commit".into())
+            })?;
+            patches.push(drawing_patch(before.id, Some(before.clone()), Some(after)));
+            objects.push(ObjectId(before.id.0));
+        }
+        let diagnostic_object = objects.first().copied();
         self.publish_candidate(
             document_id,
             candidate,
             DrawingUndoRecord {
                 transaction: change_set.transaction,
                 label: "stretch grip".into(),
-                patches: vec![drawing_patch(before.id, Some(before), Some(after))],
+                patches,
                 block_patches: Vec::new(),
                 layer_patches: Vec::new(),
                 style_patches: Vec::new(),
@@ -139,12 +237,12 @@ impl Application {
             },
         )?;
         Ok(CommandOutcome {
-            objects: vec![object],
+            objects,
             changes: Some(Arc::new(change_set)),
             diagnostics: vec![Diagnostic {
-                object: Some(object),
+                object: diagnostic_object,
                 code: "drawing.gripstretch".into(),
-                message: "GRIPSTRETCH: moved one grip handle".into(),
+                message: "GRIPSTRETCH: moved one or more grip handles".into(),
             }],
             measurement: None,
             point_report: None,

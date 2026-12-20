@@ -1,4 +1,5 @@
-//! The live **grip session**: one (P0) hot grip plus the mode state the five
+//! The live **grip session**: the hot grip set (one handle, or several added by
+//! the host's `Shift`-click toggle) plus the mode state the five
 //! `Stretch → Move → Rotate → Scale → Mirror` modes and their options live in.
 //!
 //! ## What a session is, and what it is not
@@ -14,17 +15,22 @@
 //! job, through the ordinary command funnel (one command = one transaction = one
 //! undo step).
 //!
-//! ## One member for now (`P0`)
+//! ## Multiple hot handles (`P1`)
 //!
-//! [`GripSet`] is a set because multiple hot grips (`Shift`-select) are the
-//! documented next step, and a set with one member is the same value as that
-//! member. Every accessor is written against the set
-//! ([`GripSession::hot_count`], [`GripSession::contains`],
-//! [`GripSession::primary`]), so the multi-member path is a host-policy change
-//! and not a rewrite of this model. [`GripSession::new`] takes exactly one handle
-//! and that is today's only constructor: a *second* hot member cannot be
-//! expressed yet, which is the honest P0 boundary rather than a set that silently
-//! drops members.
+//! [`GripSet`] holds **every** hot handle (same entity or several entities), in
+//! the order they became hot. A plain click opens a single-member set
+//! ([`GripSession::new`]); the host's `Shift`-click policy adds or removes one
+//! member through [`GripSession::add_hot`] / [`GripSession::remove_hot`] /
+//! [`GripSession::toggle_hot`], and never through a second set rule. The first
+//! member ([`GripSet::primary`]) is the **base** handle (`base_point` defaults to
+//! it); removing the primary promotes the next member, and an empty set is the
+//! host's signal to dismiss the session (this model itself never panics on an
+//! empty set). A coincident vertex at another index is a distinct [`GripId`], so
+//! it is a distinct member: the set is keyed by id, never by position.
+//!
+//! Window-selecting grips is **not** implemented (the reference interaction does
+//! not offer it either); the only way to add a second hot member is the host's
+//! explicit `Shift`-click toggle.
 //!
 //! ## Which modes can actually be committed
 //!
@@ -34,12 +40,17 @@
 //! menu each guess:
 //!
 //! * [`GripMode::Stretch`] — wired: the existing single-handle drag
-//!   (`GripStretch`) already commits it.
+//!   (`GripStretch`) already commits it. With **more than one** hot handle the
+//!   same `GripStretch` command carries the extra hot ids (`others`) and moves
+//!   every hot handle by the same displacement, addressed by its own
+//!   `kind`/`index` (never by a position predicate), in one transaction / one
+//!   undo step; a failed preflight writes nothing.
 //! * [`GripMode::Move`] — wired: a real translation of the selection, through
 //!   the existing `Move` command (one transaction for the whole selection); with
 //!   `Copy` on, the same commit goes through the existing `Copy` command instead
 //!   (the source is kept and one translated copy is added, still one
-//!   transaction/undo step).
+//!   transaction/undo step). It applies to the whole selection for any number of
+//!   hot handles (the base defaults to the primary hot handle).
 //! * [`GripMode::Rotate`] — wired: the whole selection rotates about the session
 //!   base (`base → from` is the reference arm, see `grips::transform::rotate_angle`)
 //!   through the existing `RotateEntities` command, whose `transform_selection`
@@ -54,7 +65,14 @@
 //!   existing `mirror_geometry_with_options` preflight. The host writes the new
 //!   entity ids back into the selection so no dead reference survives.
 //!
-//! All five modes are wired today ([`GRIP_MODE_WIRED`] is all `true`); the
+//! Single-hot-only modes (`Rotate`/`Scale`/`Mirror`) are **not** wired for more
+//! than one hot handle: a multi-hot commit in one of them refuses by name
+//! ([`REASON_GRIP_MULTI_MODE_PENDING`]) rather than rotating/scaling/mirroring
+//! only one handle's meaning. [`grip_mode_multi_is_wired`] /
+//! [`GRIP_MODE_MULTI_WIRED`] is that answer next to the single-hot one.
+//!
+//! All five modes are wired for a single hot handle ([`GRIP_MODE_WIRED`] is all
+//! `true`); the
 //! pending answer ([`REASON_GRIP_MODE_PENDING`]) remains the capability answer
 //! for a mode a host does not wire. A live ghost preview of the transformed
 //! geometry is supplied separately by the host (`OverlayInputs::grip_ghost`) and
@@ -110,6 +128,15 @@ pub const REASON_GRIP_MODE_PENDING: &str = "grip.mode_pending";
 /// transaction yet; both refuse by name rather than silently editing the source.
 pub const REASON_GRIP_COPY_PENDING: &str = "grip.copy_pending";
 
+/// The refusal code for `Rotate`/`Scale`/`Mirror` committed with more than one
+/// hot handle.
+///
+/// Those modes have no multi-hot semantics wired yet (only `Stretch` moves every
+/// hot handle and `Move` translates the whole selection); refusing by name keeps
+/// a multi-hot drag from silently treating the set as one handle. No transaction
+/// is opened and no geometry is written.
+pub const REASON_GRIP_MULTI_MODE_PENDING: &str = "grip.multi_mode_pending";
+
 /// Which of the five modes can be **committed** today, in [`super::GRIP_MODE_ORDER`]
 /// order (`Stretch`, `Move`, `Rotate`, `Scale`, `Mirror`).
 ///
@@ -118,6 +145,15 @@ pub const REASON_GRIP_COPY_PENDING: &str = "grip.copy_pending";
 /// commit path passes the mode's own pure parameters. This array is the single
 /// source of that answer.
 pub const GRIP_MODE_WIRED: [bool; 5] = [true, true, true, true, true];
+
+/// Which modes have a wired **multi-hot** (more than one hot handle) commit, in
+/// [`super::GRIP_MODE_ORDER`] order.
+///
+/// `Stretch` moves every hot handle by the same displacement (index-addressed)
+/// and `Move` translates the whole selection; `Rotate`, `Scale` and `Mirror` are
+/// single-hot only and refuse by name
+/// ([`REASON_GRIP_MULTI_MODE_PENDING`]) when more than one handle is hot.
+pub const GRIP_MODE_MULTI_WIRED: [bool; 5] = [true, true, false, false, false];
 
 /// Whether `mode`'s commit is wired (see [`GRIP_MODE_WIRED`]).
 ///
@@ -128,6 +164,13 @@ pub const GRIP_MODE_WIRED: [bool; 5] = [true, true, true, true, true];
 #[must_use]
 pub const fn grip_mode_is_wired(mode: GripMode) -> bool {
     GRIP_MODE_WIRED[mode.index()]
+}
+
+/// Whether `mode` has a wired commit with **more than one** hot handle (see
+/// [`GRIP_MODE_MULTI_WIRED`]).
+#[must_use]
+pub const fn grip_mode_multi_is_wired(mode: GripMode) -> bool {
+    GRIP_MODE_MULTI_WIRED[mode.index()]
 }
 
 /// The pending-mode refusal text for `mode`, or `None` when it is wired.
@@ -179,11 +222,11 @@ impl HotGrip {
     }
 }
 
-/// The set of hot handles of one session.
+/// The set of hot handles of one session (one or more, ordered by becoming hot).
 ///
-/// P0 stores exactly one member; the type exists so a later multi-grip step
-/// changes this file only, and so every consumer already asks the set questions
-/// (`count`, `contains`, `primary`) rather than assuming a lone handle.
+/// Members are keyed by [`GripId`]: a coincident vertex at another index is
+/// another member, and adding an id already present is a no-op rather than a
+/// duplicate. See the module doc for the multi-hot contract.
 #[derive(Debug, Clone, PartialEq)]
 pub struct GripSet {
     hot: Vec<HotGrip>,
@@ -198,20 +241,28 @@ impl GripSet {
         }
     }
 
+    /// An empty set (no hot handle). The host dismisses a session whose set
+    /// becomes empty; the model keeps the accessors total either way.
+    #[must_use]
+    pub fn empty() -> Self {
+        Self { hot: Vec::new() }
+    }
+
     /// The hot handles, in the order they became hot.
     #[must_use]
     pub fn hot(&self) -> &[HotGrip] {
         &self.hot
     }
 
-    /// How many handles are hot (`1` while P0 is the only constructor).
+    /// How many handles are hot (one after a plain click, more after the host's
+    /// `Shift`-click toggles; zero only after the last member was removed).
     #[must_use]
     pub fn len(&self) -> usize {
         self.hot.len()
     }
 
-    /// Whether the set is empty. Always `false` for a constructed set; it exists
-    /// so a caller does not have to assume a member.
+    /// Whether the set is empty (possible after removing the last hot handle;
+    /// the host then drops the session).
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.hot.is_empty()
@@ -220,8 +271,9 @@ impl GripSet {
     /// The **base** handle: the one a non-stretch mode measures from and whose
     /// drag the gesture tracks (the first member, which is the clicked handle).
     ///
-    /// `None` only for a set that holds no member, which the constructors never
-    /// produce; the accessor is total rather than panicking.
+    /// Removing it promotes the next member; `None` only for an empty set, which
+    /// the host treats as the end of the session. The accessor is total rather
+    /// than panicking.
     #[must_use]
     pub fn primary(&self) -> Option<HotGrip> {
         self.hot.first().copied()
@@ -231,6 +283,36 @@ impl GripSet {
     #[must_use]
     pub fn contains(&self, id: GripId) -> bool {
         self.hot.iter().any(|hot| hot.id == id)
+    }
+
+    /// Add `grip` if its id is not hot yet; returns whether it was added.
+    ///
+    /// An id already present is left untouched (no duplicate, no repositioning)
+    /// — callers that need the "remove" half call [`GripSet::toggle`].
+    pub fn insert(&mut self, grip: Grip) -> bool {
+        if self.contains(grip.id) {
+            return false;
+        }
+        self.hot.push(HotGrip::new(grip));
+        true
+    }
+
+    /// Remove the handle with `id`; returns whether it was hot.
+    pub fn remove(&mut self, id: GripId) -> bool {
+        let before = self.hot.len();
+        self.hot.retain(|hot| hot.id != id);
+        self.hot.len() != before
+    }
+
+    /// Add `grip` when its id is not hot, otherwise remove it; returns whether
+    /// the handle is hot afterwards (`true` = added, `false` = removed).
+    pub fn toggle(&mut self, grip: Grip) -> bool {
+        if self.remove(grip.id) {
+            false
+        } else {
+            self.hot.push(HotGrip::new(grip));
+            true
+        }
     }
 }
 
@@ -277,6 +359,30 @@ impl GripSession {
         self.set.len()
     }
 
+    /// The hot handles, in the order they became hot (the first is the primary /
+    /// base handle). Empty only after the last hot handle was removed.
+    #[must_use]
+    pub fn hot(&self) -> &[HotGrip] {
+        self.set.hot()
+    }
+
+    /// Add a second/next hot handle (`Shift`-click); returns whether it was
+    /// added. An id already hot is left unchanged.
+    pub fn add_hot(&mut self, grip: Grip) -> bool {
+        self.set.insert(grip)
+    }
+
+    /// Remove one hot handle by id; returns whether it was hot.
+    pub fn remove_hot(&mut self, id: GripId) -> bool {
+        self.set.remove(id)
+    }
+
+    /// Toggle a hot handle (`Shift`-click): add when absent, remove when
+    /// present; returns whether it is hot afterwards.
+    pub fn toggle_hot(&mut self, grip: Grip) -> bool {
+        self.set.toggle(grip)
+    }
+
     /// Whether `id` is hot in this session.
     #[must_use]
     pub fn contains(&self, id: GripId) -> bool {
@@ -321,6 +427,14 @@ impl GripSession {
     #[must_use]
     pub const fn mode_is_wired(&self) -> bool {
         grip_mode_is_wired(self.mode.mode())
+    }
+
+    /// Whether the active mode's commit is wired for the **current hot count**
+    /// (`GripMode::Move`/`Stretch` for one or more hot handles; the transform
+    /// modes only while exactly one handle is hot).
+    #[must_use]
+    pub fn mode_is_multi_wired(&self) -> bool {
+        self.set.len() <= 1 || grip_mode_multi_is_wired(self.mode.mode())
     }
 
     /// Whether the `Base point` option is waiting for a point pick.
@@ -398,8 +512,10 @@ impl GripSession {
         }
     }
 
-    /// Whether this session's hot handle still names `grip` (identity **and**
-    /// position), i.e. whether a commit may use it.
+    /// Whether this session's **primary** (base) hot handle still names `grip`
+    /// (identity **and** position). The host validates every hot member through
+    /// [`GripSet::hot`] before a multi-hot commit; this single check is the click
+    /// path's "same handle keeps the mode" predicate.
     ///
     /// A false answer is [`super::REASON_STALE_HANDLE`]'s situation: the geometry
     /// changed under the session, so the base point and the stored position no
@@ -584,5 +700,107 @@ mod tests {
     fn the_copy_pending_reason_is_a_stable_grip_code() {
         assert_eq!(REASON_GRIP_COPY_PENDING, "grip.copy_pending");
         assert!(REASON_GRIP_COPY_PENDING.starts_with("grip."));
+    }
+
+    /// `Shift`-click adds and removes hot handles by id; a second handle of the
+    /// same entity and a handle of another entity are both distinct members.
+    #[test]
+    fn toggle_hot_adds_and_removes_members_across_entities_and_kinds() {
+        let first = grip(0, point(0.0, 0.0, 0.0));
+        let mut session = GripSession::new(first);
+        let second = Grip {
+            id: GripId {
+                entity: EntityId(7),
+                kind: GripKind::Vertex,
+                index: 3,
+            },
+            position: point(4.0, 5.0, 0.0),
+        };
+        let other_entity = Grip {
+            id: GripId {
+                entity: EntityId(8),
+                kind: GripKind::Endpoint,
+                index: 1,
+            },
+            position: point(-2.0, 1.0, 0.0),
+        };
+
+        assert!(session.add_hot(second), "a new id becomes hot");
+        assert!(
+            !session.add_hot(second),
+            "an already hot id is not duplicated"
+        );
+        assert!(session.add_hot(other_entity));
+        assert_eq!(session.hot_count(), 3);
+        assert_eq!(session.hot().len(), 3);
+        assert_eq!(session.hot()[0], HotGrip::new(first));
+        assert_eq!(session.hot()[1], HotGrip::new(second));
+        assert_eq!(session.hot()[2], HotGrip::new(other_entity));
+        assert!(session.contains(second.id));
+        assert!(session.contains(other_entity.id));
+        assert_eq!(
+            session.primary(),
+            Some(HotGrip::new(first)),
+            "first stays base"
+        );
+
+        // Toggling another hot id off removes only that member.
+        assert!(!session.toggle_hot(other_entity));
+        assert_eq!(session.hot_count(), 2);
+        assert!(!session.contains(other_entity.id));
+        // Toggling an absent id adds it back.
+        assert!(session.toggle_hot(other_entity));
+        assert_eq!(session.hot_count(), 3);
+    }
+
+    /// Removing the primary promotes the next member as the base and a removed
+    /// handle is no longer hot; an emptied set is the host's dismissal signal.
+    #[test]
+    fn removing_the_primary_promotes_the_next_hot_handle() {
+        let at = point(1.0, 2.0, 0.0);
+        let mut session = GripSession::new(grip(0, at));
+        let second = grip(1, point(3.0, 4.0, 0.0));
+        session.add_hot(second);
+
+        assert!(session.remove_hot(grip(0, at).id));
+        assert_eq!(session.hot_count(), 1);
+        assert_eq!(session.primary(), Some(HotGrip::new(second)));
+        assert_eq!(session.base_point(), Some(second.position));
+        assert!(!session.matches(grip(0, at)), "the removed handle is gone");
+        assert!(session.matches(second));
+
+        assert!(session.remove_hot(second.id));
+        assert!(session.set().is_empty());
+        assert_eq!(session.hot_count(), 0);
+        assert_eq!(session.primary(), None);
+        assert_eq!(session.base_point(), None);
+    }
+
+    /// The multi-hot capability answer: Stretch and Move are wired for any hot
+    /// count; Rotate/Scale/Mirror only while one handle is hot.
+    #[test]
+    fn multi_hot_capability_is_wired_only_for_stretch_and_move() {
+        assert_eq!(GRIP_MODE_MULTI_WIRED, [true, true, false, false, false]);
+        let mut session = GripSession::new(grip(0, point(0.0, 0.0, 0.0)));
+        session.add_hot(grip(1, point(1.0, 1.0, 0.0)));
+        assert_eq!(session.hot_count(), 2);
+        for mode in GRIP_MODE_ORDER {
+            session.set_mode(mode);
+            let expected = matches!(mode, GripMode::Stretch | GripMode::Move);
+            assert_eq!(grip_mode_multi_is_wired(mode), expected, "{mode:?}");
+            assert_eq!(session.mode_is_multi_wired(), expected, "{mode:?}");
+            assert!(session.mode_is_wired(), "single-hot wiring is unchanged");
+        }
+        assert_eq!(REASON_GRIP_MULTI_MODE_PENDING, "grip.multi_mode_pending");
+    }
+
+    /// Dismissing a multi-hot session reports the real hot count.
+    #[test]
+    fn dismissing_reports_every_hot_handle() {
+        let mut session = GripSession::new(grip(0, point(0.0, 0.0, 0.0)));
+        session.add_hot(grip(1, point(2.0, 0.0, 0.0)));
+        session.add_hot(grip(2, point(2.0, 2.0, 0.0)));
+        let end = session.dismiss();
+        assert_eq!(end.hot_count, 3);
     }
 }

@@ -8,12 +8,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  GRIP_HOT_COUNT_KEY,
   GRIP_MODE_PENDING_KEY,
+  GRIP_MODE_MULTI_PENDING_KEY,
+  GRIP_MULTI_MODE_TOKENS,
   GRIP_MODE_TOKENS,
   GRIP_OPTION_KEYS,
   gripMenuRows,
   gripModeAvailable,
   gripModeLabelKey,
+  gripModeSupportsMulti,
   gripSessionBadge,
   gripSessionOf,
   parseGripSessionBlock,
@@ -296,5 +300,56 @@ test('the chrome routes the keys from the status block, not from a local copy', 
   assert.match(statusBar, /gripSessionBadge\(shell\.status\)/, 'the badge reads the status');
   assert.match(statusBar, /data-grip-mode/, 'the badge exposes the mode token');
   assert.match(statusBar, /data-grip-base/, 'the badge exposes the base-point state');
+  assert.match(statusBar, /data-grip-hot-count/, 'the badge exposes the real hot count');
+  assert.match(statusBar, /status\.grip_session\.count/, 'the badge shows a count chip for multiple hot grips');
   assert.match(shortcuts, /ctrlKey: event\.ctrlKey/, 'the modifiers reach the key table');
+});
+
+test('multiple hot grips report their count and only Stretch/Move stay committable', () => {
+  const multi = { ...HOT, hotCount: 3 };
+  parseGripSessionBlock({ gripSession: multi });
+  const badge = gripSessionBadge(statusOf(multi));
+  assert.equal(badge.hotCount, 3);
+  assert.equal(badge.pendingKey, null, 'Stretch commits with multiple hot grips');
+  assert.equal(gripSessionBadge(statusOf({ ...multi, mode: 'move' })).pendingKey, null);
+  for (const mode of ['rotate', 'scale', 'mirror'] as const) {
+    const blocked = gripSessionBadge(statusOf({ ...multi, mode }));
+    assert.equal(blocked.mode, mode);
+    assert.equal(blocked.pendingKey, GRIP_MODE_MULTI_PENDING_KEY, mode);
+  }
+  // One hot grip keeps the single-hot answer: Rotate/Scale/Mirror are wired.
+  assert.equal(gripSessionBadge(statusOf({ ...HOT, mode: 'rotate' })).pendingKey, null);
+
+  // The menu keeps every single-hot row unchanged and adds one multi-hot count
+  // row plus the multi pending sentence on the single-hot-only modes.
+  const single = gripMenuRows(statusOf()).map(row => row.id);
+  assert.ok(!single.includes('grip.hotCount'), 'no count row for one hot grip');
+  const rows = gripMenuRows(statusOf(multi));
+  const byId = Object.fromEntries(rows.map(row => [row.id, row]));
+  assert.equal(byId['grip.hotCount'].key, GRIP_HOT_COUNT_KEY);
+  assert.equal(byId['grip.hotCount'].enabled, false);
+  assert.equal(byId['grip.hotCount'].command, null);
+  assert.equal(byId['grip.mode.stretch'].pendingKey, undefined);
+  assert.equal(byId['grip.mode.move'].pendingKey, undefined);
+  for (const mode of ['rotate', 'scale', 'mirror'] as const) {
+    assert.equal(byId[`grip.mode.${mode}`].pendingKey, GRIP_MODE_MULTI_PENDING_KEY, mode);
+  }
+
+  // Capability helper is the same set the host names.
+  assert.deepEqual([...GRIP_MULTI_MODE_TOKENS], ['stretch', 'move']);
+  assert.equal(gripModeSupportsMulti('stretch'), true);
+  assert.equal(gripModeSupportsMulti('move'), true);
+  for (const mode of ['rotate', 'scale', 'mirror'] as const) {
+    assert.equal(gripModeSupportsMulti(mode), false, mode);
+  }
+  // New bilingual keys exist and never name a product or a year.
+  for (const key of [GRIP_MODE_MULTI_PENDING_KEY, GRIP_HOT_COUNT_KEY, 'status.grip_session.count']) {
+    assert.equal(typeof en[key], 'string', `${key} (en)`);
+    assert.equal(typeof zh[key], 'string', `${key} (zh)`);
+    assert.doesNotMatch(en[key], /AutoCAD|2024/i);
+    assert.doesNotMatch(zh[key], /AutoCAD|2024/i);
+  }
+  // The badge count chip is formatted with the real count.
+  assert.match(en['status.grip_session.count'], /\{count\}/);
+  assert.match(zh['status.grip_session.count'], /\{count\}/);
 });
