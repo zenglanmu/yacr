@@ -288,8 +288,8 @@ impl History {
         )
     }
 
-    /// Record a committed external-reference write (`-XREF DETACH`) plus its
-    /// row patches.
+    /// Record a committed external-reference write (`-XREF DETACH` /
+    /// `-XREF UNLOAD`) plus its row patches.
     ///
     /// The xref rows may ride **with** the record's entity/block/layer batches:
     /// the detach cascade is one database revision, so undo/redo must replay

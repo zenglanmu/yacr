@@ -292,4 +292,31 @@ impl CadSession {
             }
         }
     }
+
+    /// Write the persisted `ZOOMWHEEL` mouse-wheel zoom direction through the
+    /// host's validated root preference (`zoomWheel`) and accept the new
+    /// session state.
+    ///
+    /// One funnel for `SETVAR ZOOMWHEEL 0|1` and the single-edit `SYSVDLG
+    /// ZOOMWHEEL 0|1`, so the durable preference refusal (rolled back in memory)
+    /// and the session error/command record cannot drift between the two
+    /// spellings.
+    pub(super) fn write_zoom_wheel(
+        &self,
+        selector: &'static str,
+        reversed: bool,
+    ) -> Result<(), String> {
+        self.core.record_command(selector);
+        match self.core.apply_zoom_wheel(reversed) {
+            Ok(()) => {
+                *self.error.borrow_mut() = None;
+                Ok(())
+            }
+            Err(error) => {
+                let text = cad_error_text(&error);
+                *self.error.borrow_mut() = Some(text.clone());
+                Err(text)
+            }
+        }
+    }
 }

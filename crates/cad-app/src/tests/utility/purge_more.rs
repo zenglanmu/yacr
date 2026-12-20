@@ -384,6 +384,123 @@ pub(crate) fn purge_refuses_the_current_dimension_and_multileader_styles() {
 }
 
 #[test]
+pub(crate) fn dimstyle_purge_guards_are_standard_then_current_then_in_use() {
+    let (mut app, mut session) = purge_more_fixture();
+    // Whole-category PURGE DIMSTYLE with a current, unused row: `Standard`
+    // keeps its name protection, the current row is refused before its usage
+    // state, and the referenced row keeps the in-use refusal. Nothing is
+    // removed, so revision and undo depth stay put.
+    session.current_dim_style = "ISO".into();
+    let revision_before = revision(&app);
+    let depth_before = undo_depth(&app);
+    let outcome = execute(
+        &mut app,
+        &mut session,
+        CommandId::Purge,
+        CommandPayload::Purge(PurgeTarget::DimStyle),
+    )
+    .expect("whole-category PURGE DIMSTYLE is implemented");
+    let codes_seen = codes(&outcome);
+    assert!(
+        !codes_seen.contains(&"purge.dimstyle_removed"),
+        "no row qualifies while ISO is current: {codes_seen:?}"
+    );
+    let refused: Vec<&str> = outcome
+        .diagnostics
+        .iter()
+        .filter(|diagnostic| diagnostic.code == "purge.dimstyle_refused")
+        .map(|diagnostic| diagnostic.message.as_str())
+        .collect();
+    assert!(
+        refused.iter().any(|message| {
+            message.contains("'Standard'") && message.contains("dimstyle.standard_undeletable")
+        }),
+        "{refused:?}"
+    );
+    assert!(
+        refused.iter().any(|message| {
+            message.contains("'ISO'") && message.contains("dimstyle.current_undeletable")
+        }),
+        "{refused:?}"
+    );
+    assert!(
+        refused
+            .iter()
+            .any(|message| message.contains("'USED_DIM'") && message.contains("dimstyle.in_use")),
+        "{refused:?}"
+    );
+    assert_eq!(revision(&app), revision_before);
+    assert_eq!(undo_depth(&app), depth_before, "a refusal writes nothing");
+
+    // A style that is both current and referenced names current first, on the
+    // named path too.
+    session.current_dim_style = "USED_DIM".into();
+    let revision_before = revision(&app);
+    let depth_before = undo_depth(&app);
+    let outcome = execute(
+        &mut app,
+        &mut session,
+        CommandId::Purge,
+        CommandPayload::PurgeNamed(PurgeTarget::DimStyle, vec!["USED_DIM".into()]),
+    )
+    .expect("a protected current style is a per-object refusal");
+    let refused = outcome
+        .diagnostics
+        .iter()
+        .find(|diagnostic| diagnostic.code.ends_with("_refused"))
+        .unwrap_or_else(|| panic!("USED_DIM should be refused: {:?}", codes(&outcome)));
+    assert!(
+        refused.message.contains("dimstyle.current_undeletable")
+            && !refused.message.contains("dimstyle.in_use"),
+        "current wins over in-use: {}",
+        refused.message
+    );
+    assert_eq!(revision(&app), revision_before);
+    assert_eq!(undo_depth(&app), depth_before);
+
+    // The whole-category path keeps current-before-in-use as well: ISO (unused,
+    // not current) is the only row removed; USED_DIM is refused as current.
+    let depth_before = undo_depth(&app);
+    let outcome = execute(
+        &mut app,
+        &mut session,
+        CommandId::Purge,
+        CommandPayload::Purge(PurgeTarget::DimStyle),
+    )
+    .expect("whole-category PURGE DIMSTYLE is implemented");
+    assert!(
+        codes(&outcome).contains(&"purge.dimstyle_removed"),
+        "{:?}",
+        codes(&outcome)
+    );
+    let refused = outcome
+        .diagnostics
+        .iter()
+        .find(|diagnostic| {
+            diagnostic.code == "purge.dimstyle_refused" && diagnostic.message.contains("'USED_DIM'")
+        })
+        .unwrap_or_else(|| panic!("USED_DIM should be refused: {:?}", codes(&outcome)));
+    assert!(
+        refused.message.contains("dimstyle.current_undeletable"),
+        "{}",
+        refused.message
+    );
+    let drawing = &app.workspace.documents[&DocumentId(1)].drawing;
+    assert!(drawing.dim_style(cad_domain::DimStyleId(2)).is_none());
+    assert!(drawing.dim_style(cad_domain::DimStyleId(3)).is_some());
+    assert_eq!(undo_depth(&app), depth_before + 1);
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::Undo,
+        CommandPayload::None,
+    )
+    .unwrap();
+    let drawing = &app.workspace.documents[&DocumentId(1)].drawing;
+    assert!(drawing.dim_style(cad_domain::DimStyleId(2)).is_some());
+}
+
+#[test]
 pub(crate) fn named_purge_removes_only_the_named_unused_material_with_undo() {
     let (mut app, mut session) = purge_more_fixture();
     let depth_before = undo_depth(&app);

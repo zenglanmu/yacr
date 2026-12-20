@@ -8,11 +8,16 @@
 //!
 //! The metadata starts import-only: it is populated through
 //! [`crate::DrawingDatabaseBuilder::insert_external_reference`]. Runtime
-//! **detach** is the one post-import write: it removes the row through the
-//! combined drawing-changes path (same revision / ChangeSet as the block,
-//! entity and layer cascade), and [`XrefPatch`] is the history patch that
-//! restores it on undo. Attach/Reload/Unload/Change Path/Bind are still
-//! unimplemented and refuse by name. The persisted row shape is unchanged.
+//! **detach** removes the row through the combined drawing-changes path (same
+//! revision / ChangeSet as the block, entity and layer cascade), and
+//! [`XrefPatch`] is the history patch that restores it on undo. Runtime
+//! **unload** keeps the row, its owned blocks and its xref-dependent layers and
+//! only changes the recorded status to [`ExternalReferenceStatus::Unloaded`];
+//! the top-level `INSERT` instances of an unloaded reference are not displayed
+//! (see [`crate::DrawingDatabase::entity_hidden`]), so the materialized content
+//! is kept for a later reload instead of being faked as loaded. Attach, Reload,
+//! Change Path and Bind are still unimplemented and refuse by name. The
+//! persisted row shape is unchanged.
 
 use std::collections::BTreeSet;
 
@@ -129,6 +134,25 @@ pub struct XrefDetachPlan {
     pub instance_count: usize,
 }
 
+/// The plan of one `-XREF UNLOAD <name>`.
+///
+/// Unload is not detach: the external-reference row, the blocks it owns, its
+/// xref-dependent layers and every member entity stay in the database. The
+/// plan only captures the row's new status and the top-level `INSERT` instances
+/// whose display follows that status. No entity row is deleted or rewritten.
+#[derive(Debug, Clone, PartialEq)]
+pub struct XrefUnloadPlan {
+    /// The resolved reference row before the write.
+    pub reference: ExternalReference,
+    /// The same row with status [`ExternalReferenceStatus::Unloaded`] and no
+    /// non-loaded reason (unload is intentional, not an import failure).
+    pub unloaded: ExternalReference,
+    /// Top-level model/paper-space `INSERT` instances of the reference block,
+    /// sorted by id. They are hidden through the status-derived display rule,
+    /// never deleted.
+    pub instance_entities: Vec<EntityId>,
+}
+
 /// Import-time metadata of one external reference.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExternalReference {
@@ -161,14 +185,20 @@ pub struct ExternalReference {
 }
 
 impl crate::DrawingDatabase {
-    /// Resolve one xref name for detach: exact match first, then a unique ASCII
-    /// case-insensitive match. Unknown and ambiguous names refuse by name.
-    fn resolve_xref_for_detach(&self, name: &str) -> cad_domain::CadResult<ExternalReference> {
+    /// Resolve one xref name for a runtime write (`detach`/`unload`): exact
+    /// match first, then a unique ASCII case-insensitive match. Unknown and
+    /// ambiguous names refuse by name with the operation's stable code prefix.
+    fn resolve_xref_named(
+        &self,
+        name: &str,
+        operation: &str,
+    ) -> cad_domain::CadResult<ExternalReference> {
         if name.trim().is_empty() {
-            return Err(cad_domain::CadError::InvalidInput(
-                "xref.detach_name_empty: -XREF DETACH needs at least one non-empty reference name"
-                    .into(),
-            ));
+            return Err(cad_domain::CadError::InvalidInput(format!(
+                "xref.{operation}_name_empty: -XREF {} needs at least one non-empty reference \
+                 name",
+                operation.to_ascii_uppercase()
+            )));
         }
         if let Some(reference) = self.external_references.get(name) {
             return Ok(reference.clone());
@@ -180,11 +210,11 @@ impl crate::DrawingDatabase {
             .collect();
         match matches.len() {
             0 => Err(cad_domain::CadError::InvalidInput(format!(
-                "xref.detach_unknown: this drawing has no external reference named '{name}'"
+                "xref.{operation}_unknown: this drawing has no external reference named '{name}'"
             ))),
             1 => Ok(matches[0].clone()),
             count => Err(cad_domain::CadError::InvalidInput(format!(
-                "xref.detach_ambiguous: {count} external references match '{name}' \
+                "xref.{operation}_ambiguous: {count} external references match '{name}' \
                  case-insensitively; spell the exact name"
             ))),
         }
@@ -204,7 +234,7 @@ impl crate::DrawingDatabase {
     /// | `xref.detach_locked` | the cascade would delete entities or a layer on a locked layer |
     pub fn plan_xref_detach(&self, name: &str) -> cad_domain::CadResult<XrefDetachPlan> {
         use cad_domain::CadError;
-        let reference = self.resolve_xref_for_detach(name)?;
+        let reference = self.resolve_xref_named(name, "detach")?;
         if reference.depth > 0 {
             return Err(CadError::InvalidInput(format!(
                 "xref.detach_nested: external reference '{}' is nested (depth {}); only a \
@@ -440,6 +470,193 @@ impl crate::DrawingDatabase {
             layer_rows,
             xref_rows: xref_rows_sorted,
             instance_count,
+        })
+    }
+
+    /// Plan one `-XREF UNLOAD <name>` without mutating the database.
+    ///
+    /// Unload keeps the reference row, every block it owns (`<name>` plus the
+    /// namespaced `<name>$0$...` definitions), every xref-dependent layer and
+    /// every member entity. Only the row status changes to `Unloaded`; the
+    /// top-level `INSERT` instances that target the reference block become
+    /// effectively hidden because a non-loaded reference is not displayed.
+    ///
+    /// All refusals are decided before any write:
+    ///
+    /// | code | meaning |
+    /// | --- | --- |
+    /// | `xref.unload_name_empty` | empty name |
+    /// | `xref.unload_unknown` | no reference with that name |
+    /// | `xref.unload_ambiguous` | several case-insensitive matches |
+    /// | `xref.unload_already` | the reference is already `Unloaded` |
+    /// | `xref.unload_nested` | `depth > 0`, or the reference is inserted inside a block definition / an owned block escapes the target block |
+    /// | `xref.unload_in_use` | another direct reference owns the same block (ambiguous provenance) |
+    /// | `xref.unload_locked` | the reference would hide content on a locked layer |
+    pub fn plan_xref_unload(&self, name: &str) -> cad_domain::CadResult<XrefUnloadPlan> {
+        use cad_domain::CadError;
+        let reference = self.resolve_xref_named(name, "unload")?;
+        if reference.depth > 0 {
+            return Err(CadError::InvalidInput(format!(
+                "xref.unload_nested: external reference '{}' is nested (depth {}); only a \
+                 directly attached reference can be unloaded here",
+                reference.name, reference.depth
+            )));
+        }
+        if reference.status == ExternalReferenceStatus::Unloaded {
+            return Err(CadError::InvalidInput(format!(
+                "xref.unload_already: external reference '{}' is already unloaded; nothing was \
+                 changed",
+                reference.name
+            )));
+        }
+        let mut instance_entities = Vec::new();
+        if let Some(block_id) = reference.block {
+            if !self.blocks.contains_key(&block_id) {
+                return Err(CadError::Invariant(format!(
+                    "xref.unload_block_missing: external reference '{}' names missing block {}",
+                    reference.name, block_id.0
+                )));
+            }
+            let block_name = self
+                .block_metadata(block_id)
+                .map(|metadata| metadata.name.clone())
+                .unwrap_or_else(|| reference.name.clone());
+            let mut prefixes = vec![block_name.clone()];
+            if !prefixes.contains(&reference.name) {
+                prefixes.push(reference.name.clone());
+            }
+            // The blocks this reference owns: the reference block itself plus
+            // every namespaced definition the import splice created.
+            let mut owned_blocks: BTreeSet<BlockId> = BTreeSet::new();
+            owned_blocks.insert(block_id);
+            for (id, metadata) in self.block_metadata_entries() {
+                if id == block_id {
+                    continue;
+                }
+                if prefixes
+                    .iter()
+                    .any(|prefix| metadata.name.starts_with(&format!("{prefix}$0$")))
+                {
+                    owned_blocks.insert(id);
+                }
+            }
+            // Two direct references claiming one owned block would make the
+            // status-derived display rule ambiguous (which row decides the
+            // INSERT's visibility?): refuse instead of guessing, exactly like
+            // detach's shared-block refusal.
+            for other in self.external_references.values() {
+                if other.name == reference.name {
+                    continue;
+                }
+                let Some(other_block) = other.block else {
+                    continue;
+                };
+                if owned_blocks.contains(&other_block) && other.depth == 0 {
+                    return Err(CadError::InvalidInput(format!(
+                        "xref.unload_in_use: external reference '{}' also owns block {} of '{}'; \
+                         two direct references share one block",
+                        other.name, other_block.0, reference.name
+                    )));
+                }
+            }
+            // Classify every reference to the owned blocks. Members inside the
+            // owned blocks are xref content: they stay and are hidden with the
+            // outer INSERT. A direct top-level INSERT of the reference block is
+            // an unload instance. Any other placement means the reference is
+            // nested (or an owned block escapes the target block): refuse.
+            for entity in self.entities.values() {
+                if matches!(
+                    &entity.space,
+                    SpaceId::Block(owner) if owned_blocks.contains(owner)
+                ) {
+                    continue;
+                }
+                let SemanticGeometry::Insert { block, .. } = &entity.geometry else {
+                    continue;
+                };
+                if !owned_blocks.contains(block) {
+                    continue;
+                }
+                match &entity.space {
+                    SpaceId::Block(_) => {
+                        return Err(CadError::InvalidInput(format!(
+                            "xref.unload_nested: external reference '{}' is inserted inside \
+                             block definition space by entity {}; nested references are not \
+                             unloaded from this drawing",
+                            reference.name, entity.id.0
+                        )));
+                    }
+                    _ => {
+                        if *block == block_id {
+                            instance_entities.push(entity.id);
+                        } else {
+                            return Err(CadError::InvalidInput(format!(
+                                "xref.unload_nested: entity {} references owned block {} of '{}' \
+                                 outside the target reference block; nested references are not \
+                                 unloaded from this drawing",
+                                entity.id.0, block.0, reference.name
+                            )));
+                        }
+                    }
+                }
+            }
+            // Locked layers refuse the unload with zero writes: the INSERT
+            // instances to hide, the owned block members whose display follows
+            // the reference, and any locked xref-dependent layer in this
+            // reference's namespace.
+            let mut checked_entities: BTreeSet<EntityId> =
+                instance_entities.iter().copied().collect();
+            for id in &owned_blocks {
+                if let Some(definition) = self.blocks.get(id) {
+                    checked_entities.extend(definition.entities.iter().copied());
+                }
+            }
+            for id in &checked_entities {
+                let Some(entity) = self.entities.get(id) else {
+                    continue;
+                };
+                if !self.layer_locked(entity.layer) {
+                    continue;
+                }
+                let layer_name = self
+                    .layers
+                    .get(&entity.layer)
+                    .map(|layer| layer.name.as_str())
+                    .unwrap_or("<unknown>");
+                return Err(CadError::InvalidInput(format!(
+                    "xref.unload_locked: unloading '{}' would hide entity {} on locked layer \
+                     '{layer_name}'; unlock the layer first",
+                    reference.name, entity.id.0
+                )));
+            }
+            for layer in self.layers.values() {
+                let attributes: LayerAttributes = self.layer_attributes(layer.id);
+                if !attributes.xref_dependent || !attributes.locked {
+                    continue;
+                }
+                if !prefixes
+                    .iter()
+                    .any(|prefix| layer.name.starts_with(&format!("{prefix}|")))
+                {
+                    continue;
+                }
+                return Err(CadError::InvalidInput(format!(
+                    "xref.unload_locked: unloading '{}' would hide content on the locked \
+                     xref-dependent layer '{}'; unlock the layer first",
+                    reference.name, layer.name
+                )));
+            }
+        }
+        instance_entities.sort_by_key(|id| id.0);
+        let unloaded = ExternalReference {
+            status: ExternalReferenceStatus::Unloaded,
+            reason: None,
+            ..reference.clone()
+        };
+        Ok(XrefUnloadPlan {
+            reference,
+            unloaded,
+            instance_entities,
         })
     }
 

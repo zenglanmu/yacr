@@ -47,6 +47,7 @@ import {
   openMaterialsBrowser,
   closePurge,
   closePlot,
+  closePlotStyleTable,
   closeExportPdf,
   closePublish,
   closeInputSearchOptions,
@@ -95,6 +96,7 @@ import { MaterialsBrowserDialog } from './MaterialsBrowserDialog.tsx';
 import { MaterialsEditorDialog } from './MaterialsEditorDialog.tsx';
 import { PurgeDialog } from './PurgeDialog.tsx';
 import { PlotDialog } from './PlotDialog.tsx';
+import { PlotStyleTableDialog } from './PlotStyleTableDialog.tsx';
 import { ExportPdfDialog } from './ExportPdfDialog.tsx';
 import { PublishDialog } from './PublishDialog.tsx';
 import { InputSearchOptionsDialog } from './InputSearchOptionsDialog.tsx';
@@ -165,6 +167,12 @@ export function ChromeSurfaces() {
       {state.layerWalk ? <LayerWalkDialog onClose={closeLayerWalk} /> : null}
       {state.purge ? <PurgeDialog onClose={closePurge} /> : null}
       {state.plot ? <PlotDialog onClose={closePlot} /> : null}
+      {state.plotStyleTable !== null ? (
+        <PlotStyleTableDialog
+          initialPath={state.plotStyleTable}
+          onClose={closePlotStyleTable}
+        />
+      ) : null}
       {state.exportPdf ? <ExportPdfDialog onClose={closeExportPdf} /> : null}
       {state.publish ? <PublishDialog onClose={closePublish} /> : null}
       {state.inputSearchOptions ? (

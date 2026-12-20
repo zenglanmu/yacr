@@ -100,6 +100,7 @@ mod settings_orbit;
 mod settings_paths;
 mod settings_pinch;
 mod settings_units;
+mod settings_zoom_wheel;
 mod snap_marker;
 mod solid_boolean;
 mod split_solid;

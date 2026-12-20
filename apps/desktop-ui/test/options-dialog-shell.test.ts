@@ -67,10 +67,11 @@ test('the tab bar is the official 2024 order plus the Plugins extension', () => 
     assert.equal(en[`options.tab.${id}`], labels[0], `en ${id}`);
     assert.equal(zh[`options.tab.${id}`], labels[1], `zh-CN ${id}`);
   }
-  // The three unmodelled shells are flagged; Files and the real pages are not.
+  // The two unmodelled shells are flagged; Files, 3D Modeling and the real
+  // pages are not.
   assert.deepEqual(
     OPTIONS_TABS.filter(tab => tab.pending === true).map(tab => tab.id),
-    ['system', 'modeling3d', 'profiles'],
+    ['system', 'profiles'],
   );
   // No tab disappears from the rendered list: pending shells are kept for their
   // statement, Plugins for its self-rendered content.
@@ -153,7 +154,7 @@ test('the footer is OK / Cancel / Apply / Help, with Help disabled and pending',
 });
 
 test('the unmodelled shells render official disabled placeholders plus the pending notice', async () => {
-  for (const id of ['system', 'modeling3d', 'profiles']) {
+  for (const id of ['system', 'profiles']) {
     const tab = tabById(id);
     assert.equal(tab.pending, true, `${id} must be flagged pending`);
     assert.deepEqual(fieldsForTab(id), [], `${id} must not own a settings field`);
@@ -237,7 +238,7 @@ test('every pre-2024 field is still editable on an official page', () => {
     'orbitSensitivity', 'orbitPoleMode', 'pinchPanDeadzone', 'pinchZoomDeadzone', 'pinchSwitchChannel',
     'plotFormat', 'dxfVersion', 'acisVersion', 'importMaxMeshEdges', 'drawingUnit', 'displayUnit',
     'unitPrecision', 'recoveryInterval', 'fontsDir', 'fontsDirEffective', 'language', 'wgpuBackend',
-    'formatNoticeEnabled',
+    'formatNoticeEnabled', 'zoomWheel',
   ];
   assert.deepEqual(OPTIONS_FIELDS.map(field => field.id).sort(), [...retained].sort());
   for (const field of OPTIONS_FIELDS) {
@@ -258,6 +259,7 @@ test('every pre-2024 field is still editable on an official page', () => {
     'drawingUnit', 'displayUnit', 'unitPrecision', 'language', 'wgpuBackend', 'formatNoticeEnabled',
   ]);
   assert.deepEqual(fieldsForTab('plot').map(field => field.id), ['plotFormat']);
+  assert.deepEqual(fieldsForTab('modeling3d').map(field => field.id), ['zoomWheel']);
   assert.deepEqual(fieldsForTab('files').map(field => field.id), ['fontsDir', 'fontsDirEffective']);
 });
 

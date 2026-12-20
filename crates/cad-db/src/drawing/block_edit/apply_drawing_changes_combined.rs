@@ -377,11 +377,12 @@ impl DrawingDatabase {
         // then stays invalid and the next `bounds()` recomputes. Computed before
         // the mutation because it needs the batch's rows; the block table it
         // expands against is unchanged by this path.
-        let incremental_bounds = if block_changes.is_empty() && display.is_empty() {
-            self.insert_only_bounds(before, &changes)
-        } else {
-            None
-        };
+        let incremental_bounds =
+            if block_changes.is_empty() && display.is_empty() && xref_changes.is_empty() {
+                self.insert_only_bounds(before, &changes)
+            } else {
+                None
+            };
 
         // Phase 1e: the dirty scope of this batch, read **before** the first
         // mutation (a moved entity needs its stored shard as well as its new
@@ -592,6 +593,7 @@ impl DrawingDatabase {
             || !layout_changes.is_empty()
             || !style_changes.is_empty()
             || !linetype_changes.is_empty()
+            || !xref_changes.is_empty()
         {
             self.invalidate_bounds_cache();
         }

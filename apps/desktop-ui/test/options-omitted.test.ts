@@ -1,4 +1,4 @@
-// The honest "not modeled, not shown" notices on the six real Options pages:
+// The honest "not modeled, not shown" notices on the seven real Options pages:
 // which official groups/fields each page omits, that no existing real row is
 // mislabelled as omitted, that the shell pages stay whole-page pending with a
 // stated reason, and that the notice renders text only (no fake controls).
@@ -12,7 +12,7 @@ import {
   omittedPage,
   omittedPageKeys,
 } from '../src/options/options-omitted.ts';
-import { PENDING_PAGES } from '../src/options/options-pending.ts';
+import { PENDING_PAGES, PENDING_TABS } from '../src/options/options-pending.ts';
 import { OPTIONS_FIELDS, fieldsForTab, tabById } from '../src/options/options.ts';
 import { readCatalog, readModule } from './helpers.ts';
 
@@ -50,6 +50,9 @@ const OMITTED_GROUP_IDS = {
     'alignment_point_acquisition', 'drafting_tooltip_appearance', 'lights_glyph_settings',
     'cameras_glyph_settings',
   ],
+  modeling3d: [
+    'crosshairs_3d', 'display_tools_in_viewport', 'objects_3d', 'navigation_3d', 'dynamic_input',
+  ],
   selection: ['selection_modes', 'preview', 'grips', 'ribbon_options'],
 };
 
@@ -61,6 +64,7 @@ const MODELLED_OFFICIAL_ROWS = {
   plot: ['Default plot format'],
   user: ['Drawing units', 'Display units', 'Unit precision', 'Interface language', 'WGPU backend'],
   drafting: ['Aperture Size'],
+  modeling3d: ['Reverse Mouse Wheel Zoom'],
   selection: ['Pickbox Size', 'Grip Size', 'Object Selection Limit for Display of Grips'],
 };
 
@@ -69,9 +73,9 @@ function fieldItems(text) {
   return text.split(/[,，、]/).map(item => item.trim()).filter(Boolean);
 }
 
-test('omitted notices cover the six real pages in tab order and stay pure data', () => {
+test('omitted notices cover the seven real pages in tab order and stay pure data', () => {
   assert.deepEqual(OMITTED_PAGE_ORDER, [
-    'display', 'openSave', 'plot', 'user', 'drafting', 'selection',
+    'display', 'openSave', 'plot', 'user', 'drafting', 'modeling3d', 'selection',
   ]);
   assert.deepEqual(Object.keys(OMITTED_PAGES).sort(), [...OMITTED_PAGE_ORDER].sort());
   for (const tab of OMITTED_PAGE_ORDER) {
@@ -91,9 +95,9 @@ test('omitted notices cover the six real pages in tab order and stay pure data',
     }
     assert.deepEqual(JSON.parse(JSON.stringify(page)), page, 'plain data round-trip');
   }
-  // Pages that never carry this notice: the mixed Files page, the three shell
+  // Pages that never carry this notice: the mixed Files page, the two shell
   // pages, the Plugins extension, and unknown/empty ids.
-  for (const tab of ['files', 'system', 'modeling3d', 'profiles', 'plugins', 'nope', '']) {
+  for (const tab of ['files', 'system', 'profiles', 'plugins', 'nope', '']) {
     assert.equal(omittedPage(tab), null, tab);
   }
   assert.equal(omittedPage(null), null);
@@ -125,6 +129,19 @@ test('each page lists exactly its official omitted groups', () => {
     .map(group => en[group.fieldsKey])
     .join(' ');
   assert.equal(/aperture size/i.test(draftFields), false);
+  // 3D Modeling's real ZOOMWHEEL row is not repeated in the omitted 3D
+  // Navigation field list, while its remaining official rows are listed.
+  const modelFields = OMITTED_PAGES.modeling3d.groups
+    .map(group => en[group.fieldsKey])
+    .join(' ');
+  assert.equal(/reverse mouse wheel zoom/i.test(modelFields), false);
+  assert.ok(modelFields.includes('Walk and Fly'));
+  assert.ok(modelFields.includes('Animation'));
+  assert.ok(modelFields.includes('ViewCube'));
+  assert.ok(modelFields.includes('SteeringWheel'));
+  assert.ok(OMITTED_PAGES.modeling3d.groups.some(group => group.id === 'crosshairs_3d'));
+  assert.ok(en[OMITTED_PAGES.modeling3d.noteKey].includes('Reverse Mouse Wheel Zoom'));
+  assert.ok(zh[OMITTED_PAGES.modeling3d.noteKey].includes('反转鼠标滚轮缩放'));
 });
 
 test('Plot and Publish names every official group and its official fields', () => {
@@ -156,7 +173,7 @@ test('Plot and Publish names every official group and its official fields', () =
   assert.equal(/default plot format/i.test(omittedText), false);
 });
 
-test('no real field on the six pages is mislabelled as omitted', () => {
+test('no real field on the seven pages is mislabelled as omitted', () => {
   for (const tab of OMITTED_PAGE_ORDER) {
     const page = OMITTED_PAGES[tab];
     const enItems = new Set(
@@ -212,8 +229,8 @@ test('every omitted-notice key exists in both catalogs and names no product', ()
   }
 });
 
-test('System, 3D Modeling and Profiles stay whole-page pending with a stated reason', () => {
-  for (const tab of ['system', 'modeling3d', 'profiles']) {
+test('System and Profiles stay whole-page pending; 3D Modeling is a real page with an omitted notice', () => {
+  for (const tab of ['system', 'profiles']) {
     assert.equal(tabById(tab).pending, true, `${tab} stays a pending shell`);
     assert.deepEqual(fieldsForTab(tab), [], `${tab} owns no settings field`);
     const page = PENDING_PAGES[tab];
@@ -227,7 +244,14 @@ test('System, 3D Modeling and Profiles stay whole-page pending with a stated rea
     // The shell is not also duplicated as an omitted-content page.
     assert.equal(omittedPage(tab), null);
   }
-  // Files remains the mixed page: real fonts rows plus its official placeholders.
+  // 3D Modeling is no longer a pending shell: its real ZOOMWHEEL row plus the
+  // text-only omitted notice replace the disabled placeholder layout.
+  assert.equal(tabById('modeling3d').pending, undefined);
+  assert.deepEqual(fieldsForTab('modeling3d').map(field => field.id), ['zoomWheel']);
+  assert.equal(PENDING_TABS.modeling3d, undefined);
+  assert.ok(omittedPage('modeling3d'), '3D Modeling carries the omitted-content notice');
+  assert.equal(omittedPage('modeling3d').noteKey, 'options.omitted.modeling3d.note');
+  // Files remains the mixed pending page: real fonts rows plus placeholders.
   assert.equal(PENDING_PAGES.files.noticeKey, 'options.pending.files.note');
   assert.equal(omittedPage('files'), null);
 });

@@ -184,6 +184,22 @@ impl CadSession {
                 };
                 self.write_vplayer_overrides_mode(SYSVDLG_SELECTOR, enabled)
             }
+            // `ZOOMWHEEL` (registry-scoped mouse-wheel zoom direction, default
+            // 0): the single-edit form writes through the same persisted
+            // root-preference path `SETVAR ZOOMWHEEL 0|1` uses.
+            SysVarDialogArgument::Apply(assignments)
+                if assignments.len() == 1
+                    && assignments[0].name.trim().eq_ignore_ascii_case("ZOOMWHEEL") =>
+            {
+                let value = assignments[0].value.trim();
+                let Some(reversed) = cad_app::SessionState::parse_zoom_wheel(value) else {
+                    return self.refuse_argument(format!(
+                        "sysvdlg.invalid_value: ZOOMWHEEL needs 0 or 1, got '{value}'; nothing \
+                         was written"
+                    ));
+                };
+                self.write_zoom_wheel(SYSVDLG_SELECTOR, reversed)
+            }
             // `VPLAYEROVERRIDES` is read-only: refuse by name before dispatch.
             SysVarDialogArgument::Apply(assignments)
                 if assignments.len() == 1

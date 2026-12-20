@@ -77,6 +77,11 @@ pub(crate) const MODELLED_VARIABLES: &[&str] = &[
     // it is listed so `SETVAR VPLAYEROVERRIDES` reports, while a write is
     // refused by name in `setvar_write`.
     "VPLAYEROVERRIDES",
+    // `ZOOMWHEEL` (registry-scoped mouse-wheel zoom direction, default `0`:
+    // forward zooms in): persisted in the host's `preference.json` root
+    // `zoomWheel` leaf and mirrored into the session. `SETVAR ZOOMWHEEL 0|1`
+    // writes through that settings path; the drawing is untouched.
+    "ZOOMWHEEL",
     "TEXTSIZE",
     "WIPEOUTFRAME",
     // Wave 31: four values whose storage already existed but that `SETVAR` did

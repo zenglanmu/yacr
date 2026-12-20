@@ -110,6 +110,7 @@ impl HostCore {
             self.controller.borrow().session.vplayer_overrides_mode();
         let previous_qp_mode = self.controller.borrow().session.qp_mode();
         let previous_qp_location = self.controller.borrow().session.qp_location();
+        let previous_zoom_wheel = self.controller.borrow().session.zoom_wheel_reversed();
         self.viewer_config.borrow_mut().clear_user_preference();
         // The seven dynamic-input session mirrors follow the cleared preference
         // (their documented defaults), so a later status/`SETVAR` read cannot
@@ -128,6 +129,12 @@ impl HostCore {
             .borrow_mut()
             .session
             .set_vplayer_overrides_mode(true);
+        // `ZOOMWHEEL` is a persisted root preference too: a real clear drops
+        // the leaf and returns the session mirror to its `0` default.
+        self.controller
+            .borrow_mut()
+            .session
+            .set_zoom_wheel_reversed(false);
         // `QPMODE`/`QPLOCATION` are persisted registry-style root preferences:
         // a real clear drops both leaves and returns the session mirrors to
         // their documented `-1`/`0` defaults.
@@ -171,6 +178,10 @@ impl HostCore {
                 .borrow_mut()
                 .session
                 .set_vplayer_overrides_mode(previous_vplayer_overrides_mode);
+            self.controller
+                .borrow_mut()
+                .session
+                .set_zoom_wheel_reversed(previous_zoom_wheel);
             self.controller
                 .borrow_mut()
                 .session

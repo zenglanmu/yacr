@@ -344,3 +344,166 @@ fn xref_batch_refuses_dangling_provenance_and_unknown_deletes_without_writing() 
     );
     assert_eq!(db.revision(), before);
 }
+
+#[test]
+fn xref_unload_keeps_every_row_and_hides_the_instances_by_status() {
+    let (mut db, reference) = detach_db();
+    assert!(!db.entity_hidden(EntityId(1)));
+    let plan = db.plan_xref_unload("XREF-A").expect("unload plan");
+    assert_eq!(plan.reference, reference);
+    assert_eq!(plan.unloaded.status, ExternalReferenceStatus::Unloaded);
+    assert_eq!(plan.unloaded.reason, None);
+    assert_eq!(plan.unloaded.raw_path, reference.raw_path);
+    assert_eq!(plan.unloaded.resolved_path, reference.resolved_path);
+    assert_eq!(plan.unloaded.block, reference.block);
+    assert_eq!(plan.instance_entities, vec![EntityId(1)]);
+
+    let before = db.revision();
+    let changes = db
+        .apply_drawing_changes_with_blocks_display_layers_and_xrefs(
+            "XREF UNLOAD",
+            TransactionId(1),
+            &[],
+            Vec::new(),
+            &[],
+            &[],
+            &[("XREF-A".to_string(), Some(plan.unloaded.clone()))],
+        )
+        .expect("unload apply");
+    assert_eq!(changes.before, before);
+    assert_eq!(changes.after, Revision(before.0 + 1));
+    assert!(changes
+        .scope
+        .tables
+        .contains(&TableKind::ExternalReferences));
+
+    // Unload keeps the row, block, member, layer and INSERT row.
+    assert_eq!(
+        db.external_reference("XREF-A").unwrap().status,
+        ExternalReferenceStatus::Unloaded
+    );
+    assert!(db.block(BlockId(3)).is_some());
+    assert!(db.entity(EntityId(4)).is_some());
+    assert!(db.entity(EntityId(1)).is_some());
+    assert!(db.layers().any(|layer| layer.name == "XREF-A|WALLS"));
+    // Only the INSERT of the non-loaded reference is hidden; the member row
+    // inside the owned block is untouched and the block member list still
+    // returns it to a direct block query.
+    assert!(db.entity_hidden(EntityId(1)));
+    assert!(!db.entity_hidden(EntityId(4)));
+    assert_eq!(db.block_entities(BlockId(3)).len(), 1);
+
+    // The status row shape did not change: a reopen decodes it and derives the
+    // same display hiding.
+    let hydrated = DrawingDatabase::from_snapshot(&snapshot(&db)).expect("reopen");
+    assert_eq!(
+        hydrated.external_reference("XREF-A").unwrap().status,
+        ExternalReferenceStatus::Unloaded
+    );
+    assert!(hydrated.entity_hidden(EntityId(1)));
+    assert!(!hydrated.entity_hidden(EntityId(4)));
+    assert!(hydrated.block(BlockId(3)).is_some());
+    assert!(hydrated.entity(EntityId(1)).is_some());
+
+    // Restoring the previous row restores the display without any entity
+    // rewrite (the same row swap undo replays).
+    let loaded = ExternalReference {
+        status: ExternalReferenceStatus::Loaded,
+        ..plan.unloaded.clone()
+    };
+    let before_restore = db.revision();
+    let restore = db
+        .apply_drawing_changes_with_blocks_display_layers_and_xrefs(
+            "undo unload",
+            TransactionId(2),
+            &[],
+            Vec::new(),
+            &[],
+            &[],
+            &[("XREF-A".to_string(), Some(loaded))],
+        )
+        .expect("restore apply");
+    assert_eq!(restore.after, Revision(before_restore.0 + 1));
+    assert!(!db.entity_hidden(EntityId(1)));
+}
+
+#[test]
+fn xref_unload_plan_refuses_unknown_empty_and_already_without_writing() {
+    let (mut db, _) = detach_db();
+    let before = db.revision();
+    let error = db.plan_xref_unload("NOPE").expect_err("unknown");
+    assert!(
+        format!("{error:?}").contains("xref.unload_unknown"),
+        "{error:?}"
+    );
+    let error = db.plan_xref_unload("  ").expect_err("empty");
+    assert!(
+        format!("{error:?}").contains("xref.unload_name_empty"),
+        "{error:?}"
+    );
+    assert_eq!(db.revision(), before);
+
+    // Already unloaded refuses by name.
+    let plan = db.plan_xref_unload("XREF-A").expect("plan");
+    db.apply_drawing_changes_with_blocks_display_layers_and_xrefs(
+        "XREF UNLOAD",
+        TransactionId(1),
+        &[],
+        Vec::new(),
+        &[],
+        &[],
+        &[("XREF-A".to_string(), Some(plan.unloaded.clone()))],
+    )
+    .expect("unload apply");
+    let after_unload = db.revision();
+    let error = db.plan_xref_unload("XREF-A").expect_err("already");
+    assert!(
+        format!("{error:?}").contains("xref.unload_already"),
+        "{error:?}"
+    );
+    assert_eq!(db.revision(), after_unload);
+    assert_eq!(
+        db.external_reference("XREF-A").unwrap().status,
+        ExternalReferenceStatus::Unloaded
+    );
+}
+
+#[test]
+fn xref_unload_plan_refuses_two_direct_references_sharing_a_block() {
+    let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
+    builder
+        .insert_layer(Layer {
+            id: LayerId(0),
+            name: "0".into(),
+            visible: true,
+        })
+        .unwrap();
+    builder
+        .insert_block(BlockDefinition {
+            id: BlockId(3),
+            entities: Vec::new(),
+            dynamic_visibility: None,
+        })
+        .unwrap();
+    builder
+        .set_block_metadata(BlockId(3), "XREF-A", point3(0.0, 0.0, 0.0))
+        .unwrap();
+    builder
+        .insert_external_reference(reference("XREF-A", Some(BlockId(3))))
+        .unwrap();
+    builder
+        .insert_external_reference(reference("XREF-B", Some(BlockId(3))))
+        .unwrap();
+    let db = builder.finish().expect("valid fixture");
+    let before = db.revision();
+    let error = db.plan_xref_unload("XREF-A").expect_err("shared block");
+    assert!(
+        format!("{error:?}").contains("xref.unload_in_use"),
+        "{error:?}"
+    );
+    assert_eq!(db.revision(), before);
+    assert_eq!(
+        db.external_reference("XREF-A").unwrap().status,
+        ExternalReferenceStatus::Loaded
+    );
+}

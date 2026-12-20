@@ -132,29 +132,6 @@ const SYSTEM_FIELD_LABELS = [
   'Store Links Index in Drawing File', 'Open Tables in Read-Only Mode',
 ];
 
-const MODELING3D_GROUPS = [
-  'crosshairs_3d', 'display_tools_in_viewport', 'objects_3d', 'navigation_3d', 'dynamic_input',
-];
-
-const MODELING3D_GROUP_LABELS = [
-  '3D Crosshairs', 'Display Tools in Viewport', '3D Objects', '3D Navigation', 'Dynamic Input',
-];
-
-const MODELING3D_FIELD_LABELS = [
-  'Show Z Axis in Crosshairs', 'Label Axes in Standard Crosshairs',
-  'Show Labels for Dynamic UCS', 'Crosshair Labels',
-  'Display the ViewCube', 'Display the UCS Icon', 'Display the Viewport Controls',
-  'Visual Style While Creating 3D Objects',
-  'Deletion Control While Creating 3D Objects',
-  'Isolines on Surfaces and Meshes',
-  'Maximum Point Cloud Points Per Drawing (Legacy)',
-  'Tessellation', 'Mesh Primitives', 'Surface Analysis',
-  'Reverse Mouse Wheel Zoom', 'Walk and Fly', 'Animation', 'ViewCube', 'SteeringWheel',
-  'Show Z Field for Pointer Input',
-];
-
-const MODELING3D_CHOICES = ['Use X, Y, Z', 'Use N, E, z', 'Use Custom Labels'];
-
 const FILES_ACTIONS = ['Browse', 'Add', 'Remove', 'Move Up', 'Move Down', 'Set Current'];
 const PROFILES_ACTIONS = [
   'Set Current', 'Add to List...', 'Rename...', 'Delete', 'Export...', 'Import...', 'Reset',
@@ -169,8 +146,8 @@ function labelList(labels) {
   return labels.map(label => label);
 }
 
-test('pending pages are the four unmodelled official tabs, in model order', () => {
-  assert.deepEqual(PENDING_PAGE_ORDER, ['files', 'system', 'modeling3d', 'profiles']);
+test('pending pages are the three remaining unmodelled official tabs, in model order', () => {
+  assert.deepEqual(PENDING_PAGE_ORDER, ['files', 'system', 'profiles']);
   assert.deepEqual(Object.keys(PENDING_TABS).sort(), [...PENDING_PAGE_ORDER].sort());
   for (const tab of PENDING_PAGE_ORDER) {
     assert.ok(PENDING_PAGES[tab], `${tab} page exists`);
@@ -178,6 +155,7 @@ test('pending pages are the four unmodelled official tabs, in model order', () =
     assert.equal(PENDING_TABS[tab].page.tab, tab);
   }
   assert.equal(pendingTab('display'), null);
+  assert.equal(pendingTab('modeling3d'), null, '3D Modeling is a real page now');
   assert.equal(pendingTab(null), null);
   assert.equal(pendingTab(''), null);
 });
@@ -248,28 +226,17 @@ test('system keeps the official 2024 group and field order', () => {
   assert.equal(zh['options.pending.system.field.beep_on_error_in_user_input'], '用户输入时出错发出提示音');
 });
 
-test('modeling3d keeps the official 2024 fields without repeating the real 3D draft rows', () => {
-  const page = PENDING_PAGES.modeling3d;
-  assert.deepEqual(page.groups.map(group => group.id), MODELING3D_GROUPS);
-  assert.equal(page.groups.reduce((count, group) => count + group.fields.length, 0), 20);
-  assert.deepEqual(page.groups.map(group => en[group.labelKey]), MODELING3D_GROUP_LABELS);
-  const fieldLabels = page.groups.flatMap(group => group.fields.map(field => en[field.labelKey]));
-  assert.deepEqual(fieldLabels, MODELING3D_FIELD_LABELS);
-  const crosshairLabels = page.groups
-    .find(group => group.id === 'crosshairs_3d')
-    .fields.find(field => field.id === 'crosshair_labels');
-  assert.equal(crosshairLabels.kind, 'radio_group');
-  assert.deepEqual(crosshairLabels.choices.map(choice => en[choice.labelKey]), MODELING3D_CHOICES);
-  assert.equal(zh['options.pending.modeling3d.choice.use_custom_labels'], '使用自定义标签');
-  assert.equal(page.noticeKey, 'options.pending.modeling3d.note');
-  assert.match(en[page.noticeKey], /not modeled/i);
-  assert.ok(zh[page.noticeKey].trim().length > 0);
-  // The real 3D orbit/gesture fields belong to the Drafting page, not here.
-  const ids = new Set(page.groups.flatMap(group => group.fields.map(field => field.id)));
-  for (const realId of ['orbit_sensitivity', 'orbit_pole_mode', 'pinch_pan_deadzone']) {
-    assert.equal(ids.has(realId), false, `modeling3d repeats real field ${realId}`);
+test('modeling3d is no longer a pending page and keeps no placeholder layout', () => {
+  assert.equal(PENDING_PAGES.modeling3d, undefined);
+  assert.equal(pendingTab('modeling3d'), null);
+  assert.equal(pendingPageKeys('modeling3d').length, 0);
+  // Its real ZOOMWHEEL row and omitted notice are pinned by the Options tests;
+  // the removed pending keys must not survive in either catalog.
+  for (const catalog of [zh, en]) {
+    for (const key of Object.keys(catalog)) {
+      assert.equal(key.startsWith('options.pending.modeling3d'), false, `${key} is stale`);
+    }
   }
-  assert.ok(ids.has('show_z_field_for_pointer_input'));
 });
 
 test('profiles keeps the official profile manager and action order', () => {

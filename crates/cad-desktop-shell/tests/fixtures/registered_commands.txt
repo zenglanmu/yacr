@@ -57,3 +57,4 @@ probe_input
 probe_status
 cad_page_setups
 cad_purge_candidates
+cad_plot_style_table

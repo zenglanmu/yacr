@@ -1,15 +1,16 @@
 // Pending official 2024 Options pages this build does not model.
 //
 // Pure data/model glue: `options-pending-fields.ts` carries the transcribed
-// official groups/fields for `files` (rest of the page), `system`, `modeling3d`
-// and `profiles`. The dialog renders them as disabled reference placeholders
-// under one pending notice; this module exposes the lookup and the list of
-// catalog keys a page points at so tests can check both catalogs.
+// official groups/fields for `files` (rest of the page), `system` and
+// `profiles`. The dialog renders them as disabled reference placeholders under
+// one pending notice; this module exposes the lookup and the list of catalog
+// keys a page points at so tests can check both catalogs.
 //
 // `files` is a mixed page: it owns the real fonts rows and also shows the
-// pending layout for the rest of the official Files groups. `system`,
-// `modeling3d` and `profiles` own no settings field at all, so their pending
-// layout is their whole page.
+// pending layout for the rest of the official Files groups. `system` and
+// `profiles` own no settings field at all, so their pending layout is their
+// whole page. `modeling3d` is a real page now (ZOOMWHEEL row plus the omitted
+// notice), not a pending shell.
 import {
   PENDING_PAGES,
   PENDING_PAGE_ORDER,
@@ -46,7 +47,6 @@ export interface PendingTab {
 export const PENDING_TABS: Readonly<Record<string, PendingTab>> = Object.freeze({
   files: Object.freeze({ page: PENDING_PAGES.files }),
   system: Object.freeze({ page: PENDING_PAGES.system }),
-  modeling3d: Object.freeze({ page: PENDING_PAGES.modeling3d }),
   profiles: Object.freeze({ page: PENDING_PAGES.profiles }),
 });
 

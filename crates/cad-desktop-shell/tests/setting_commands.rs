@@ -64,6 +64,7 @@ fn snapshot_with_snap_spacing(snap_spacing: f64) -> CadSettings {
         view_cube_in_2d: true,
         view_cube_in_3d: true,
         format_notice_enabled: true,
+        zoom_wheel: false,
         drawing_unit: "drawing".to_string(),
         display_unit: "drawing".to_string(),
         unit_precision: 3,
@@ -359,4 +360,39 @@ fn the_grip_limit_wire_accepts_the_whole_system_variable_range() {
             "{value} must not be a legal grip limit"
         );
     }
+}
+
+#[test]
+fn the_zoom_wheel_wire_is_a_strict_boolean_and_reads_back() {
+    // ZOOMWHEEL is the 0/1 direction, but the `cad_set_setting` wire is a real
+    // JSON boolean. Numbers, strings and null are refused, never coerced.
+    for value in [json!(1), json!(0), json!("1"), json!("true"), Value::Null] {
+        assert_eq!(
+            parse_setting_request("zoomWheel", &value).map(|_| ()),
+            Err(SETTINGS_INVALID_VALUE.to_string()),
+            "{value} must not be a legal zoomWheel"
+        );
+    }
+    let shared = new_shared(LaunchOptions::default());
+    for value in [json!(1), json!("true"), Value::Null] {
+        let error = cad_set_setting_impl(&shared, "zoomWheel", &value)
+            .expect_err("a non-boolean zoomWheel is refused");
+        assert_eq!(error.as_str(), SETTINGS_INVALID_VALUE);
+    }
+    assert!(queued_settings(&shared).is_empty());
+
+    cad_set_setting_impl(&shared, "zoomWheel", &json!(true)).expect("a boolean is admitted");
+    assert_eq!(
+        queued_settings(&shared),
+        vec![(CadSettingKey::ZoomWheel, CadSettingValue::Bool(true))]
+    );
+    {
+        let mut state = lock(&shared);
+        let mut snapshot = snapshot_with_snap_spacing(10.0);
+        snapshot.zoom_wheel = true;
+        state.cad_settings = Some(snapshot);
+    }
+    let settings = cad_settings_impl(&shared).expect("the mirrored snapshot");
+    let wire = serde_json::to_value(&settings).expect("settings serialize");
+    assert_eq!(wire.get("zoomWheel"), Some(&json!(true)));
 }

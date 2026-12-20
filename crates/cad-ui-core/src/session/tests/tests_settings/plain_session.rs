@@ -63,6 +63,10 @@ pub(crate) fn session_settings_report_the_effective_defaults() {
         settings.format_notice_enabled,
         "the reverse-engineering notice is on by default"
     );
+    assert!(
+        !settings.zoom_wheel,
+        "ZOOMWHEEL defaults to 0: wheel forward zooms in"
+    );
 }
 #[test]
 pub(crate) fn session_apply_setting_reports_new_values_and_changes_the_live_state() {

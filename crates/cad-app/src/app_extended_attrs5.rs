@@ -21,10 +21,13 @@
 //! owns no palette state, so `EXTERNALREFERENCESCLOSE` keeps a named host-side
 //! no-op answer (the chrome-local selector closes the panel itself).
 //!
-//! `-XREF DETACH <name...>` is the one write form: it detaches directly
-//! attached references (cascade + one transaction + one undo step) through
-//! [`crate::app_xref`]. The reports above stay read-only; `Attach`, `Reload`,
-//! `Unload`, `Change Path` and `Bind` remain accurate named refusals.
+//! `-XREF DETACH <name...>` and `-XREF UNLOAD <name...>` are the write forms:
+//! detach removes a directly attached reference with its cascade, while unload
+//! keeps the row, blocks, layers, members and instances and changes the stored
+//! status to `unloaded` (the instances stop being displayed) — both in one
+//! transaction / one undo step through [`crate::app_xref`]. The reports above
+//! stay read-only; `Attach`, `Reload`, `Change Path` and `Bind` remain accurate
+//! named refusals.
 
 use super::*;
 use crate::app_reports_ext::{diagnostic, report_outcome};
@@ -45,8 +48,10 @@ impl Application {
             ExtendedCommandId::DashXRef => match &command.payload {
                 CommandPayload::None => self.xref_report(command, XrefReport::DashXRef),
                 CommandPayload::XrefDetach(names) => self.xref_detach(session, command, names),
+                CommandPayload::XrefUnload(names) => self.xref_unload(session, command, names),
                 _ => Err(CadError::InvalidInput(
-                    "-XREF takes no payload, or one detach names payload (-XREF DETACH <name...>)"
+                    "-XREF takes no payload, or one DETACH/UNLOAD names payload (-XREF DETACH \
+                     <name...> / -XREF UNLOAD <name...>)"
                         .into(),
                 )),
             },
@@ -138,10 +143,13 @@ impl Application {
         diagnostics.push(diagnostic(
             report.summary_code(),
             format!(
-                "{}: {count} external reference(s) from the drawing's import provenance; \
-                 detaching a directly attached reference is available through \
-                 `-XREF DETACH <name...>` (one transaction / one undo step); attaching, \
-                 reloading, unloading, binding or changing a path is NOT IMPLEMENTED in this build",
+                "{}: {count} external reference(s) from the drawing's external-reference \
+                 table; detaching a directly attached reference is available through \
+                 `-XREF DETACH <name...>` and unloading it through `-XREF UNLOAD <name...>` \
+                 (each one transaction / one undo step); attaching, reloading, binding or \
+                 changing a path is NOT IMPLEMENTED in this build (changing a path needs the \
+                 attach/reload merge entry to read and re-splice the source file, so no path \
+                 write is performed)",
                 report.selector()
             ),
         ));
@@ -149,29 +157,39 @@ impl Application {
             diagnostics.push(diagnostic(
                 "classicxref.detach_command",
                 "CLASSICXREF: detaching a directly attached external reference is available \
-                 through `-XREF DETACH <name...>`; nested references are refused by name"
+                 through `-XREF DETACH <name...>` and unloading it through `-XREF UNLOAD \
+                 <name...>`; nested references are refused by name"
+                    .into(),
+            ));
+            diagnostics.push(diagnostic(
+                "classicxref.unload_command",
+                "CLASSICXREF: unloading keeps the external-reference row, block definitions, \
+                 xref-dependent layers and member entities and hides the instances; undo \
+                 restores the previous status and display"
                     .into(),
             ));
             for (code, action) in [
                 ("classicxref.attach_unsupported", "attaching"),
                 ("classicxref.reload_unsupported", "reloading"),
-                ("classicxref.unload_unsupported", "unloading"),
                 ("classicxref.bind_unsupported", "binding"),
-                (
-                    "classicxref.change_path_unsupported",
-                    "changing the path of",
-                ),
             ] {
                 diagnostics.push(diagnostic(
                     code,
                     format!(
                         "CLASSICXREF: {action} an external reference is NOT IMPLEMENTED in this \
-                         build; only direct detach (`-XREF DETACH <name...>`) has a write path, \
-                         and the classic \
-                         panel lists the existing rows and changes nothing"
+                         build; only direct detach/unload (`-XREF DETACH <name...>` / `-XREF \
+                         UNLOAD <name...>`) have write paths, and the classic panel lists the \
+                         existing rows and changes nothing"
                     ),
                 ));
             }
+            diagnostics.push(diagnostic(
+                "classicxref.change_path_unsupported",
+                "CLASSICXREF: changing the path of an external reference is NOT IMPLEMENTED in \
+                 this build; it needs the attach/reload merge entry to read and re-splice the \
+                 source file, and the classic panel lists the existing rows and changes nothing"
+                    .into(),
+            ));
         }
         Ok(report_outcome(diagnostics))
     }

@@ -495,9 +495,9 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     // default; a bare `REFCLOSE` is `refclose.needs_option`.
     REFSET_SELECTOR,
     REFCLOSE_SELECTOR,
-    // `-XREF DETACH <name...>`: the runtime external-reference detach form (the
-    // bare `-XREF` keeps its read-only report and never reaches the argument
-    // dispatch).
+    // `-XREF DETACH|UNLOAD <name...>`: the runtime external-reference write
+    // forms (the bare `-XREF` keeps its read-only report and never reaches the
+    // argument dispatch).
     crate::session::xref_arguments::DASH_XREF_SELECTOR,
     // The session-only vocabulary controls (2026-11-12): `UNDEFINE <name>`,
     // `REDEFINE <name>` and `ALIASEDIT ADD|REMOVE|LIST`. They carry no

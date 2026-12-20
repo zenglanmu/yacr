@@ -148,6 +148,12 @@ impl HostCore {
             CadSettingKey::QpDistancePx => self.apply_quick_properties_number("distancePx", &value),
             CadSettingKey::QpAutoCollapse => self.apply_quick_properties_flag("autoCollapse", &value),
             CadSettingKey::QpMinRows => self.apply_quick_properties_number("minRows", &value),
+            CadSettingKey::ZoomWheel => {
+                let CadSettingValue::Bool(reversed) = value else {
+                    return Err(CadError::InvalidInput(SETTINGS_INVALID_VALUE.into()));
+                };
+                self.apply_zoom_wheel(reversed)
+            }
         }
     }
 
@@ -547,6 +553,14 @@ impl HostCore {
             .borrow_mut()
             .session
             .set_vplayer_overrides_mode(vplayer_overrides_mode);
+        // `ZOOMWHEEL` is a root preference too: seed its session mirror from the
+        // effective `zoomWheel` leaf (default `0`) so a fresh session and a
+        // document replacement agree with `SETVAR ZOOMWHEEL` and the wheel path.
+        let zoom_wheel = self.zoom_wheel();
+        self.controller
+            .borrow_mut()
+            .session
+            .set_zoom_wheel_reversed(zoom_wheel);
         // `QPMODE`/`QPLOCATION` are persisted root preferences (registry-style):
         // seed their session mirrors from the effective leaves (defaults `-1`
         // and `0`) so a fresh session/replaced document agrees with `SETVAR`.

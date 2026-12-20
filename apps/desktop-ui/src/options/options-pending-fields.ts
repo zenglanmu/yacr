@@ -7,16 +7,17 @@
 // wire name or write callback, so the page can never pretend to edit or apply.
 //
 // `files` is a mixed page: its real fonts rows live in OPTIONS_FIELDS and this
-// module only carries the remaining official Files groups. `system`,
-// `modeling3d` and `profiles` own no host settings field at all.
+// module only carries the remaining official Files groups. `system` and
+// `profiles` own no host settings field at all; `modeling3d` is now a real page
+// (the ZOOMWHEEL row in OPTIONS_FIELDS) whose remaining official groups are
+// stated by the text-only omitted notice in `options-omitted.ts`.
 
-export type PendingTabId = 'files' | 'system' | 'modeling3d' | 'profiles';
+export type PendingTabId = 'files' | 'system' | 'profiles';
 
 /** The pending page ids, in the official tab order. */
 export const PENDING_PAGE_ORDER: readonly PendingTabId[] = Object.freeze([
   'files',
   'system',
-  'modeling3d',
   'profiles',
 ]);
 
@@ -88,10 +89,6 @@ function actionKey(tab: PendingTabId, id: string): string {
   return `options.pending.${tab}.action.${id}`;
 }
 
-function choiceKey(tab: PendingTabId, id: string): string {
-  return `options.pending.${tab}.choice.${id}`;
-}
-
 /** The reference-only placeholder catalog key for one field kind. */
 export function pendingReferenceKey(kind: PendingFieldKind): string {
   return `options.pending.ref.${kind}`;
@@ -151,10 +148,6 @@ function group(
 
 function action(tab: PendingTabId, id: string): PendingAction {
   return Object.freeze({ id, labelKey: actionKey(tab, id) });
-}
-
-function choices(tab: PendingTabId, ids: readonly string[]): readonly PendingChoice[] {
-  return Object.freeze(ids.map(id => Object.freeze({ id, labelKey: choiceKey(tab, id) })));
 }
 
 // Official 2024 Files tab order (NOTES-ROUND6 1.4.1). The two real fonts rows
@@ -276,43 +269,9 @@ const SYSTEM_GROUPS: readonly PendingGroup[] = Object.freeze([
   ]),
 ]);
 
-// Official 2024 3D Modeling tab order (NOTES-ROUND6 1.4.8). The 3D orbit and
-// gesture preferences stay on the real Drafting page; this page lists only the
-// official 3D Modeling fields.
-const MODELING3D_GROUPS: readonly PendingGroup[] = Object.freeze([
-  group('modeling3d', 'crosshairs_3d', [
-    field('modeling3d', 'show_z_axis_in_crosshairs', 'checkbox'),
-    field('modeling3d', 'label_axes_in_standard_crosshairs', 'checkbox'),
-    field('modeling3d', 'show_labels_for_dynamic_ucs', 'checkbox'),
-    field('modeling3d', 'crosshair_labels', 'radio_group', {
-      choices: choices('modeling3d', ['use_x_y_z', 'use_n_e_z', 'use_custom_labels']),
-    }),
-  ]),
-  group('modeling3d', 'display_tools_in_viewport', [
-    field('modeling3d', 'display_the_viewcube', 'checkbox'),
-    field('modeling3d', 'display_the_ucs_icon', 'checkbox'),
-    field('modeling3d', 'display_the_viewport_controls', 'checkbox'),
-  ]),
-  group('modeling3d', 'objects_3d', [
-    field('modeling3d', 'visual_style_while_creating_3d_objects', 'select'),
-    field('modeling3d', 'deletion_control_while_creating_3d_objects', 'select'),
-    field('modeling3d', 'isolines_on_surfaces_and_meshes', 'text'),
-    field('modeling3d', 'maximum_point_cloud_points_per_drawing_legacy', 'text'),
-    field('modeling3d', 'tessellation', 'button'),
-    field('modeling3d', 'mesh_primitives', 'button'),
-    field('modeling3d', 'surface_analysis', 'button'),
-  ]),
-  group('modeling3d', 'navigation_3d', [
-    field('modeling3d', 'reverse_mouse_wheel_zoom', 'checkbox'),
-    field('modeling3d', 'walk_and_fly', 'button'),
-    field('modeling3d', 'animation', 'button'),
-    field('modeling3d', 'viewcube', 'button'),
-    field('modeling3d', 'steeringwheel', 'button'),
-  ]),
-  group('modeling3d', 'dynamic_input', [
-    field('modeling3d', 'show_z_field_for_pointer_input', 'checkbox'),
-  ]),
-]);
+// Official 2024 3D Modeling tab order (NOTES-ROUND6 1.4.8) is no longer a
+// pending page: the `zoomWheel` row lives in OPTIONS_FIELDS and the remaining
+// official groups are stated by the text-only omitted notice.
 
 // Official 2024 Profiles tab order (NOTES-ROUND6 1.4.10).
 const PROFILES_GROUPS: readonly PendingGroup[] = Object.freeze([
@@ -345,11 +304,6 @@ export const PENDING_PAGES: Readonly<Record<PendingTabId, PendingPage>> = Object
     tab: 'system',
     noticeKey: 'options.pending.system.note',
     groups: SYSTEM_GROUPS,
-  }),
-  modeling3d: Object.freeze({
-    tab: 'modeling3d',
-    noticeKey: 'options.pending.modeling3d.note',
-    groups: MODELING3D_GROUPS,
   }),
   profiles: Object.freeze({
     tab: 'profiles',

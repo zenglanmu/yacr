@@ -183,10 +183,15 @@ pub enum CadSettingKey {
     /// Minimum visible rows while collapsed (`ui.quickProperties.minRows`):
     /// `1..=30`, default `3`.
     QpMinRows,
+    /// `ZOOMWHEEL` mouse-wheel zoom direction (root `zoomWheel` leaf, default
+    /// `false` = `0`: wheel forward zooms in, backward zooms out; `true` = `1`
+    /// reverses the direction). Read per wheel notch, so a write is live on the
+    /// next scroll and the drawing is untouched.
+    ZoomWheel,
 }
 impl CadSettingKey {
     /// Every writable key, in a stable order.
-    pub const ALL: [Self; 55] = [
+    pub const ALL: [Self; 56] = [
         Self::Grid,
         Self::Axes,
         Self::SelectionHighlight,
@@ -242,16 +247,18 @@ impl CadSettingKey {
         Self::QpDistancePx,
         Self::QpAutoCollapse,
         Self::QpMinRows,
+        Self::ZoomWheel,
     ];
 
     /// The stable camelCase wire key (also the `cad_set_setting` key).
     ///
     /// Every key but [`Self::WgpuBackend`], [`Self::GpuBudgetPercent`],
     /// [`Self::GpuStorageDisabled`], [`Self::MsaaMode`],
-    /// [`Self::ImportMaxMeshEdges`] and the six [`ROOT_PREFERENCE_KEYS`] leaves
+    /// [`Self::ImportMaxMeshEdges`] and the [`ROOT_PREFERENCE_KEYS`] leaves
     /// is the final segment of a camelCase `ViewerConfig` path. The backend and
-    /// the appearance/navigation/notice keys are root-level host preferences, so
-    /// their wire key, `cad_set_setting` key and persisted key are identical; the
+    /// the appearance/navigation/notice and registry-sysvar keys are root-level
+    /// host preferences, so their wire key, `cad_set_setting` key and persisted
+    /// key are identical; the
     /// GPU budget is persisted under `view.gpuBudget.percent` and the storage
     /// opt-out under `view.gpuStorage.disabled`, whose leaves are
     /// `percent`/`disabled`; the MSAA choice is persisted under `view.msaa.mode`,
@@ -315,6 +322,7 @@ impl CadSettingKey {
             Self::QpDistancePx => "qpDistancePx",
             Self::QpAutoCollapse => "qpAutoCollapse",
             Self::QpMinRows => "qpMinRows",
+            Self::ZoomWheel => "zoomWheel",
         }
     }
 
@@ -625,7 +633,8 @@ impl CadSettingKey {
             | Self::ViewCubeIn2d
             | Self::ViewCubeIn3d
             | Self::GpuStorageDisabled
-            | Self::FormatNoticeEnabled => match value {
+            | Self::FormatNoticeEnabled
+            | Self::ZoomWheel => match value {
                 CadSettingValue::Bool(_) => Ok(()),
                 CadSettingValue::Text(_)
                 | CadSettingValue::Number(_)

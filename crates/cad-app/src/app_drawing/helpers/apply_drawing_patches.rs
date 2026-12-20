@@ -388,9 +388,9 @@ pub(crate) fn apply_drawing_patches(
             )
         })
         .collect();
-    // An `-XREF DETACH` step carries the xref metadata rows beside the block/
-    // entity/layer cascade it deleted; the xref-aware replay path applies all
-    // of it in the same single revision.
+    // An `-XREF DETACH` / `-XREF UNLOAD` step carries the xref metadata rows
+    // beside any block/entity/layer cascade it deleted; the xref-aware replay
+    // path applies all of it in the same single revision.
     if !step.xref_patches.is_empty() {
         let xref_changes: Vec<(String, Option<cad_db::ExternalReference>)> = step
             .xref_patches

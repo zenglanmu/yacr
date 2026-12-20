@@ -41,6 +41,8 @@ pub use solid::{
 
 pub mod export;
 pub use export::{DESCRIPTOR_DWG, DESCRIPTOR_DXF};
+/// Read-only CTB/STB plot style table inspection (acadrust `plot_style`).
+pub mod plot_style;
 pub mod vendor;
 pub use vendor::{VendorExtraction, VendorRecord, VendorSource, VendorXData};
 

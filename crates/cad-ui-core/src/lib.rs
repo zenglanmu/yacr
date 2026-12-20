@@ -28,6 +28,7 @@ pub mod outliner;
 pub mod overlays;
 pub mod page_setups;
 pub mod param;
+pub mod plot_style;
 pub mod popup;
 pub mod protocol;
 pub mod purge;
@@ -62,6 +63,9 @@ pub use mechanical::{
 };
 pub use param::{
     ParamConfigRow, ParamListResponse, ParamListRow, PARAM_LIST_KIND, PARAM_LIST_UNSUPPORTED,
+};
+pub use plot_style::{
+    PlotStyleEntryRow, PlotStyleTableResponse, PLOT_STYLE_TABLE_KIND, PLOT_STYLE_TABLE_UNSUPPORTED,
 };
 pub use purge::{
     PurgeCandidateKind, PurgeCandidateRow, PurgeCandidatesResponse, PURGE_CANDIDATES_KIND,
