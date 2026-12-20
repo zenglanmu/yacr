@@ -9,7 +9,8 @@
 //   * no selection / single-line TEXT / malformed markup / atom cuts are
 //     refused with explicit reasons and leave the draft untouched;
 //   * the buttons' on/off/mixed state reflects the selected characters;
-//   * Clear touches only bold, italic, underline, overline, strike and color;
+//   * the character Clear scope touches only bold, italic, underline,
+//     overline, strike and color (paragraph/all scopes live in their own test);
 //   * a format that would exceed the 1024-character bound is refused.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -449,26 +450,25 @@ test('every formatting toolbar key is a bilingual catalog entry', () => {
     assert.equal(/autocad|2024/i.test(en[key]), false, `${key} must stay product-neutral`);
     assert.equal(/autocad|2024/i.test(zh[key]), false, `${key} must stay product-neutral`);
   }
-  // The Clear copy names exactly the six character attributes it clears; it
-  // never claims to be "Clear All" or to touch paragraph formatting.
-  const clearEn = en[TEXT_FORMAT_DIALOG_KEYS.clear];
-  const clearZh = zh[TEXT_FORMAT_DIALOG_KEYS.clear];
+  // The Clear menu names three real scopes: character, paragraph and all.
+  const clearEn = en[TEXT_FORMAT_DIALOG_KEYS.clearHint];
+  const clearZh = zh[TEXT_FORMAT_DIALOG_KEYS.clearHint];
   for (const word of ['bold', 'italic', 'underline', 'overline', 'strikethrough', 'color']) {
     assert.ok(clearEn.toLowerCase().includes(word), word);
   }
   for (const word of ['粗体', '斜体', '下划线', '上划线', '删除线', '颜色']) {
     assert.ok(clearZh.includes(word), word);
   }
-  assert.equal(/remove all|clear all|paragraph/i.test(clearEn), false, clearEn);
-  assert.equal(/全部|段落/.test(clearZh), false, clearZh);
-  // Paragraph clearing stays explicitly pending in its own copy (the Clear
-  // button's title), never silently claimed as done.
-  const pendingEn = en[TEXT_FORMAT_DIALOG_KEYS.clearPending];
-  const pendingZh = zh[TEXT_FORMAT_DIALOG_KEYS.clearPending];
-  assert.match(pendingEn, /paragraph/i);
-  assert.match(pendingEn, /pending/i);
-  assert.match(pendingZh, /段落/);
-  assert.match(pendingZh, /尚未接入/);
+  assert.match(clearEn, /character/i);
+  assert.match(clearEn, /paragraph/i);
+  assert.match(clearEn, /all/i);
+  assert.match(clearZh, /字符/);
+  assert.match(clearZh, /段落/);
+  assert.match(clearZh, /所有/);
+  for (const key of ['clear', 'clearCharacter', 'clearParagraph', 'clearAll', 'clearHint']) {
+    assert.equal(typeof en[TEXT_FORMAT_DIALOG_KEYS[key]], 'string', `en ${key}`);
+    assert.equal(typeof zh[TEXT_FORMAT_DIALOG_KEYS[key]], 'string', `zh ${key}`);
+  }
   // New controls and dialog-local undo/redo have bilingual keys too.
   for (const key of ['bold', 'italic', 'underline', 'overline', 'strike', 'color', 'undo', 'redo', 'historyHint']) {
     assert.ok(keys.includes(TEXT_FORMAT_DIALOG_KEYS[key]), key);
