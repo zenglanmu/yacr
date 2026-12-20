@@ -73,20 +73,20 @@ test('bare SYSVARMONITOR opens the monitor surface over watched rows', () => {
   assert.deepEqual(watchedSystemVariableRows([live, absent]), [live]);
 });
 
-test('the metadata table mirrors the host 42-variable set in report order', async () => {
-  assert.equal(SYSTEM_VARIABLE_METADATA.length, 42);
+test('the metadata table mirrors the host 43-variable set in report order', async () => {
+  assert.equal(SYSTEM_VARIABLE_METADATA.length, 43);
   const rust = await readFile(
     new URL('../../../crates/cad-app/src/app_extended_sysvar.rs', import.meta.url),
     'utf8',
   );
   const block = rust.match(
-    /pub const MODELLED_SYSTEM_VARIABLES: \[&str; 42\] = \[([\s\S]*?)\];/,
+    /pub const MODELLED_SYSTEM_VARIABLES: \[&str; 43\] = \[([\s\S]*?)\];/,
   );
   assert.ok(block, 'host modelled variable table exists');
   const hostNames = [...block[1].matchAll(/"([A-Z0-9]+)"/g)].map(match => match[1]);
-  assert.equal(hostNames.length, 42);
+  assert.equal(hostNames.length, 43);
   assert.deepEqual(SYSTEM_VARIABLE_METADATA.map(metadata => metadata.name), hostNames);
-  assert.equal(new Set(hostNames).size, 42);
+  assert.equal(new Set(hostNames).size, 43);
 });
 
 test('metadata separates host storage from the reference column', () => {
@@ -94,7 +94,7 @@ test('metadata separates host storage from the reference column', () => {
     .filter(metadata => metadata.savedIn === 'drawing')
     .map(metadata => metadata.name);
   assert.deepEqual(drawing, [
-    'PDMODE', 'PDSIZE', 'SNAPUNIT', 'LTSCALE', 'MAXACTVP', 'GRID', 'SNAP', 'ORTHO', 'TEXTSIZE',
+    'PDMODE', 'PDSIZE', 'SNAPUNIT', 'LTSCALE', 'CANNOSCALE', 'MAXACTVP', 'GRID', 'SNAP', 'ORTHO', 'TEXTSIZE',
     'WIPEOUTFRAME', 'CVPORT', 'INSBASE', 'LIMMIN', 'LIMMAX', 'ELEV', 'CECOLOR',
     'CELTYPE', 'CELWEIGHT', 'CETRANSPARENCY', 'TEXTSTYLE',
   ]);
@@ -131,6 +131,11 @@ test('metadata separates host storage from the reference column', () => {
   assert.equal(systemVariableMetadata('pdmode')?.initial, '0');
   assert.equal(systemVariableMetadata(' PDSIZE ')?.initial, '0.0000');
   assert.equal(systemVariableMetadata('LTSCALE')?.initial, '1.0000');
+  assert.equal(systemVariableMetadata('CANNOSCALE')?.initial, '1:1');
+  assert.equal(systemVariableMetadata('CANNOSCALE')?.savedIn, 'drawing');
+  assert.equal(systemVariableMetadata('CANNOSCALE')?.referenceSavedIn, 'drawing');
+  assert.match(en[systemVariableMetadata('CANNOSCALE').descriptionKey], /\.ymodel/);
+  assert.match(zh[systemVariableMetadata('CANNOSCALE').descriptionKey], /\.ymodel/);
   assert.equal(systemVariableMetadata('OSMODE')?.initial, '4133');
   assert.equal(systemVariableMetadata('OSMODE')?.savedIn, 'session');
   assert.equal(systemVariableMetadata('OSMODE')?.referenceSavedIn, 'registry');
