@@ -171,6 +171,7 @@ fn sample_status(error: Option<&str>) -> CadStatus {
         dim_styles: Vec::new(),
         mleader_styles: Vec::new(),
         text_styles: Vec::new(),
+        fonts: None,
         scales: Vec::new(),
         active_scale: None,
         multiline_styles: Vec::new(),

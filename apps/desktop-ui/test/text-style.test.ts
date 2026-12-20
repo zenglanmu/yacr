@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readCatalog, readModule } from './helpers.ts';
 import { parseCadStatus } from '../src/cad/cad-status.ts';
-import { textStylesOf } from '../src/cad/cad-status-shape.ts';
+import { fontsOf, textStylesOf } from '../src/cad/cad-status-shape.ts';
 import { localSelectorFor } from '../src/commands/local-selectors.ts';
 import { ARGUMENT_COMMANDS } from '../src/commands/argument-commands.ts';
 import { commandTextForHost, splitCommandText } from '../src/commands/command-text.ts';
@@ -19,8 +19,10 @@ import {
   textStyleAttributes,
   textStyleDraft,
   textStyleDraftEdit,
+  textStyleFieldChoices,
   textStyleDraftErrorKey,
   textStyleFieldVisible,
+  textStyleFontList,
   textStyleFontFields,
   textStyleFontTokenErrorKey,
   isTextStyleDialogCommand,
@@ -38,6 +40,7 @@ import {
   textStyleNewCommand,
   textStyleRenameCommand,
   textStyleRows,
+  textStyleSelectValues,
   textStyleSetCurrentPlan,
   textStyleUsageCountsKnown,
 } from '../src/properties/text-style.ts';
@@ -47,6 +50,20 @@ const en = await readCatalog('en');
 
 const styleRow = { name: 'Standard', resourceKeys: [] };
 const titled = { name: 'Title', resourceKeys: ['fonts/noto-sans.ttf', 'fonts/noto-bold.ttf'] };
+
+const fontAnswer = (overrides = {}) => ({
+  available: true,
+  reason: null,
+  fontsDir: '/opt/yacr/fonts',
+  catalogEntries: 0,
+  locale: 'latin',
+  defaultFace: null,
+  localeMissing: null,
+  requested: [],
+  textNeeded: false,
+  faces: [],
+  ...overrides,
+});
 
 const baseStatus = {
   documentLabel: 'plan.dwg', entityCount: 1, loading: false, importProgress: null,
@@ -634,4 +651,168 @@ test('the Text Style dialog mounts through the shared chrome surface', async () 
   const selectors = await readModule('commands/local-selectors.ts');
   assert.ok(selectors.includes("case 'textStyle': openTextStyle(); break;"));
   assert.equal(en['text_style.title'], 'Text Style');
+});
+
+test('the additive status.fonts block parses strictly and stays optional for older hosts', () => {
+  const answer = fontAnswer({
+    catalogEntries: 2,
+    defaultFace: 'osifont.ttf',
+    requested: ['osifont'],
+    textNeeded: true,
+    faces: [{
+      key: 'osifont', file: 'osifont.ttf', kind: 'mesh', source: 'package', status: 'loaded', detail: null,
+    }],
+  });
+  const status = parseCadStatus({ ...baseStatus, fonts: answer });
+  assert.deepEqual(fontsOf(status), answer);
+  assert.equal(fontsOf(parseCadStatus({ ...baseStatus })), null, 'an older host omits the block');
+  assert.equal(fontsOf(parseCadStatus({ ...baseStatus, fonts: null })), null);
+  for (const bad of [
+    { ...answer, available: 'yes' },
+    { ...answer, available: false, reason: null },
+    { ...answer, faces: [{ ...answer.faces[0], status: 'maybe' }] },
+    { ...answer, faces: [{ ...answer.faces[0] }, { ...answer.faces[0] }] },
+    { ...answer, requested: [7] },
+    { ...answer, faces: 'none' },
+  ]) {
+    assert.throws(() => parseCadStatus({ ...baseStatus, fonts: bad }), /CAD_STATUS_INVALID/);
+  }
+});
+
+test('the host font report projects only loaded real faces into font choices', () => {
+  const faces = [
+    { key: 'osifont', file: 'osifont.ttf', kind: 'mesh', source: 'package', status: 'loaded', detail: null },
+    { key: 'bar', file: 'bar.shx', kind: 'shx', source: 'package', status: 'loaded', detail: null },
+    { key: 'BAR', file: 'bar2.shx', kind: 'shx', source: 'explicit', status: 'loaded', detail: null },
+    { key: '__yacr_default__', file: 'DejaVuSans.ttf', kind: 'system', source: 'system', status: 'loaded', detail: null },
+    { key: 'missing', file: null, kind: 'unknown', source: 'package', status: 'unresolved', detail: null },
+    { key: 'broken', file: 'broken.shx', kind: 'shx', source: 'package', status: 'failed', detail: 'bad bytes' },
+    { key: 'fonts/evil.ttf', file: 'dir/evil.ttf', kind: 'mesh', source: 'package', status: 'loaded', detail: null },
+  ];
+  const status = parseCadStatus({
+    ...baseStatus,
+    fonts: fontAnswer({ catalogEntries: 7, faces }),
+  });
+  const list = textStyleFontList(status);
+  assert.equal(list.state, 'available');
+  assert.equal(list.noteKey, 'text_style.fonts.note.loaded');
+  assert.equal(list.reason, null);
+  assert.deepEqual(list.names, ['osifont', 'bar', 'DejaVuSans.ttf'],
+    'loaded only, real case-deduped tokens; failed/unresolved/path tokens are never offered');
+  assert.deepEqual(list.bigFonts, ['bar'], 'only loaded SHX faces are Big Font candidates');
+  assert.deepEqual(textStyleFieldChoices('fontName', list), list.names);
+  assert.deepEqual(textStyleFieldChoices('bigFont', list), ['bar']);
+  assert.equal(textStyleFieldChoices('fontStyle', list), null,
+    'the host report carries no per-face style, so Font Style stays free text');
+  assert.deepEqual(textStyleSelectValues('', list.names), list.names);
+  assert.deepEqual(textStyleSelectValues('bar', list.names), list.names);
+  assert.deepEqual(textStyleSelectValues('BAR', list.names), ['BAR', ...list.names],
+    'a stored token differing only in case is still shown');
+  assert.deepEqual(textStyleSelectValues('Stored Font', list.names), ['Stored Font', ...list.names],
+    'a stored token missing from the report is kept visible');
+});
+
+test('no loaded faces, an unavailable host or an older host never fabricate font choices', () => {
+  const absent = textStyleFontList({});
+  assert.equal(absent.state, 'absent');
+  assert.deepEqual(absent.names, []);
+  assert.deepEqual(absent.bigFonts, []);
+  assert.equal(absent.noteKey, 'text_style.fonts.note.absent');
+
+  const unavailable = textStyleFontList({
+    fonts: fontAnswer({ available: false, reason: 'host.fonts_unavailable' }),
+  });
+  assert.equal(unavailable.state, 'unavailable');
+  assert.equal(unavailable.reason, 'host.fonts_unavailable');
+  assert.equal(unavailable.noteKey, 'text_style.fonts.note.unavailable');
+  assert.deepEqual(unavailable.names, []);
+
+  const empty = textStyleFontList({ fonts: fontAnswer() });
+  assert.equal(empty.state, 'empty');
+  assert.equal(empty.noteKey, 'text_style.fonts.note.empty');
+  assert.deepEqual(empty.names, []);
+
+  const onlyFailed = textStyleFontList({
+    fonts: fontAnswer({
+      faces: [
+        { key: 'broken', file: 'broken.shx', kind: 'shx', source: 'package', status: 'failed', detail: 'bad bytes' },
+        { key: 'mesh', file: 'mesh.otf', kind: 'mesh', source: 'package', status: 'unsupported', detail: 'no woff2' },
+      ],
+    }),
+  });
+  assert.equal(onlyFailed.state, 'empty');
+  assert.equal(textStyleFieldChoices('fontName', onlyFailed), null);
+
+  const meshOnly = textStyleFontList({
+    fonts: fontAnswer({
+      faces: [{ key: 'osifont', file: 'osifont.ttf', kind: 'mesh', source: 'package', status: 'loaded', detail: null }],
+    }),
+  });
+  assert.equal(meshOnly.state, 'available');
+  assert.deepEqual(meshOnly.names, ['osifont']);
+  assert.deepEqual(meshOnly.bigFonts, []);
+  assert.equal(textStyleFieldChoices('bigFont', meshOnly), null,
+    'with no loaded SHX face, Big Font Name stays free text');
+});
+
+test('a dropdown selection still travels through the existing STYLE SET grammar and read-back', () => {
+  const list = textStyleFontList({
+    fonts: fontAnswer({
+      faces: [
+        { key: 'osifont', file: 'osifont.ttf', kind: 'mesh', source: 'package', status: 'loaded', detail: null },
+        { key: 'gbcbig', file: 'gbcbig.shx', kind: 'shx', source: 'package', status: 'loaded', detail: null },
+      ],
+    }),
+  });
+  const style = { ...styleRow, fontName: 'osifont', useBigFont: false };
+  const chosen = textStyleSelectValues('osifont', textStyleFieldChoices('fontName', list) ?? []);
+  assert.ok(chosen.includes('gbcbig'));
+  const draft = {
+    ...textStyleDraft(style),
+    fontName: 'gbcbig',
+    useBigFont: true,
+    bigFont: 'gbcbig',
+  };
+  const plan = textStyleApplyPlan(style, draft, []);
+  assert.equal(plan.errorKey, null);
+  assert.equal(plan.changed, true);
+  assert.equal(plan.command, 'STYLE SET Standard FONTNAME gbcbig BIGFONT gbcbig USE_BIG_FONT ON');
+  // The dependency rules still hold for a selected Big Font Name: a big font
+  // needs a primary font, and Use Big Font needs a big-font token.
+  const clearedPrimary = { ...draft, fontName: '' };
+  assert.equal(textStyleDraftErrorKey(clearedPrimary), 'text_style.error.big_font_requires_font');
+  const missingBig = { ...draft, bigFont: '' };
+  assert.equal(textStyleDraftErrorKey(missingBig), 'text_style.error.use_big_font_requires_name');
+});
+
+test('the Text Style dialog renders the host font dropdown with free-text fallback and honest notes', async () => {
+  const dialog = await readModule('components/TextStyleDialog.tsx');
+  assert.ok(dialog.includes('textStyleFontList(shell.status)'));
+  assert.ok(dialog.includes('textStyleFieldChoices(field.id, fontList)'));
+  assert.ok(dialog.includes('textStyleSelectValues(current, choices)'));
+  assert.ok(dialog.includes('data-font-source="host"'));
+  assert.ok(dialog.includes("<option value=\"\">{t('text_style.fonts.none')}</option>"));
+  assert.ok(dialog.includes('type="text"'), 'the free-text fallback input remains');
+  assert.ok(dialog.includes('data-font-list={fontList.state}'));
+  assert.ok(dialog.includes('t(fontList.noteKey)'));
+  assert.ok(dialog.includes("t('text_style.fonts.note.big_font_fallback')"));
+  // Round 33's Font order and Use Big Font conditional swap stay untouched.
+  assert.deepEqual(textStyleFontFields(false).map(field => field.id), ['fontName', 'useBigFont', 'fontStyle']);
+  assert.deepEqual(textStyleFontFields(true).map(field => field.id), ['fontName', 'useBigFont', 'bigFont']);
+  for (const key of [
+    'text_style.fonts.none',
+    'text_style.fonts.note.absent',
+    'text_style.fonts.note.unavailable',
+    'text_style.fonts.note.empty',
+    'text_style.fonts.note.loaded',
+    'text_style.fonts.note.big_font_fallback',
+  ]) {
+    for (const catalog of [zh, en]) {
+      assert.equal(typeof catalog[key], 'string', key);
+      assert.ok(catalog[key].trim().length > 0, key);
+      assert.equal(/AutoCAD|2024/.test(catalog[key]), false, `${key} must not name the reference product`);
+    }
+  }
+  assert.ok(zh['text_style.font_tokens.note'].includes('字体清单'));
+  assert.ok(en['text_style.font_tokens.note'].includes('font list'));
 });

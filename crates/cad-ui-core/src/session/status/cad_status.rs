@@ -951,6 +951,10 @@ pub struct CadStatus {
     /// `cad_db::Style` with its stored font resource keys.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub text_styles: Vec<CadTextStyleStatus>,
+    /// The host's real font report (`cad_fonts` shape), additive; absent on an
+    /// older host, which leaves the dialog's font fields free-text.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fonts: Option<super::super::CadFonts>,
     /// The drawing's stored annotation scales (`ACAD_SCALELIST`), omitted when
     /// empty.
     ///
@@ -962,9 +966,6 @@ pub struct CadStatus {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub active_scale: Option<CadActiveScaleStatus>,
     /// The session-only `MLSTYLE` store rows, omitted when empty.
-    ///
-    /// Additive optional projection for the Multiline Style dialog; the store
-    /// is session state (never persisted) and feeds `MLINE`'s spacing.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub multiline_styles: Vec<CadMultilineStyleStatus>,
     /// The host's real navigation/ViewCube switches (see [`CadNavigation`]);

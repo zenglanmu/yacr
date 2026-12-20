@@ -25,6 +25,7 @@ import { type CadStatus } from './cad-status-shape.ts';
 import { parseSelectionCyclingBlock } from './cad-status-parse-selection-cycling.ts';
 import { parsePickAddStatus } from './cad-status-parse-pickadd.ts';
 import { parseViewportStatusBlocks } from './cad-status-parse-viewport.ts';
+import { parseStatusFonts } from './cad-status-parse-fonts.ts';
 
 // Phase keys the backend reports (`cad_app::import_phase_key`). A phase outside
 // this set is a contract violation, not a runtime surprise.
@@ -859,6 +860,7 @@ export function parseCadStatus(value: unknown): CadStatus {
     && (!Array.isArray(status.textStyles) || !status.textStyles.every(isTextStyleStatus))) {
     throw Error('CAD_STATUS_INVALID');
   }
+  if (status.fonts !== undefined && status.fonts !== null) parseStatusFonts(status.fonts);
   if (status.scales !== undefined
     && (!Array.isArray(status.scales) || !status.scales.every(isScaleStatus))) {
     throw Error('CAD_STATUS_INVALID');

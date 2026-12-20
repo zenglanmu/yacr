@@ -8,9 +8,11 @@
 //! [`CadFonts::empty`] — the explicit "registry answered with nothing", never a
 //! fabricated row.
 //!
-//! The answer is a read-only IPC projection, deliberately **not** a `cad_status`
-//! field: the frozen status contract is untouched, and the Font Manager owns its
-//! own report.
+//! The answer is a read-only IPC projection (`cad_fonts`). The same report is
+//! also projected onto `cad_status.fonts` as an additive optional block so the
+//! Text Style dialog can offer the host's real loaded faces without a second
+//! IPC call; an older host omits the block and the dialog keeps free-text font
+//! entry.
 //!
 //! Two fields are not report-derived: `requested`/`text_needed` answer what the
 //! **open drawing** needs even before any host strategy ran. A lazily loading

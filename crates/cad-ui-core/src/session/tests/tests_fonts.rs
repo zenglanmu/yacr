@@ -397,3 +397,74 @@ fn a_successful_reinstall_refreshes_the_report_and_marks_the_guard() {
         "the freshly installed engine belongs to this generation"
     );
 }
+
+#[test]
+fn status_projects_the_host_font_report_as_an_additive_block() {
+    let session = fresh_session();
+    let report = FontLoadReport {
+        catalog_entries: 2,
+        requested: vec!["gbcbig".into(), "arial".into()],
+        locale: TextLocale::SimplifiedChinese,
+        default_face: Some("arial".into()),
+        faces: vec![
+            face(
+                "gbcbig",
+                Some("gbcbig.shx"),
+                "shx",
+                FontFaceSource::Package,
+                FontFaceStatus::Loaded,
+                None,
+            ),
+            face(
+                "arial",
+                Some("arial.ttf"),
+                "mesh",
+                FontFaceSource::Package,
+                FontFaceStatus::Loaded,
+                None,
+            ),
+            face(
+                "HZTXT",
+                Some("hztxt.shx"),
+                "shx",
+                FontFaceSource::Explicit,
+                FontFaceStatus::Failed,
+                Some("bad bytes"),
+            ),
+        ],
+        ..FontLoadReport::default()
+    };
+    session.core.set_last_font_report(report);
+    let status = session.snapshot(None, None, 0);
+    let fonts = status
+        .fonts
+        .as_ref()
+        .expect("the snapshot carries the host report");
+    assert!(fonts.available);
+    assert_eq!(fonts.faces.len(), 3);
+    assert_eq!(fonts.faces[0].key, "gbcbig");
+    assert_eq!(fonts.faces[0].status, "loaded");
+    assert_eq!(fonts.faces[2].status, "failed");
+    let wire = serde_json::to_value(&status).expect("the status serializes");
+    assert_eq!(wire["fonts"]["faces"][0]["key"], serde_json::json!("gbcbig"));
+    assert_eq!(wire["fonts"]["faces"][0]["kind"], serde_json::json!("shx"));
+    assert_eq!(wire["fonts"]["faces"][0]["status"], serde_json::json!("loaded"));
+    assert_eq!(wire["fonts"]["catalogEntries"], serde_json::json!(2));
+}
+
+#[test]
+fn status_fonts_is_an_honest_empty_report_or_absent() {
+    let session = fresh_session();
+    let status = session.snapshot(None, None, 0);
+    let fonts = status
+        .fonts
+        .as_ref()
+        .expect("an unloaded host still reports the empty projection");
+    assert!(fonts.available);
+    assert!(fonts.faces.is_empty(), "nothing is invented");
+    let wire = serde_json::to_value(unsupported_status(None)).expect("serializes");
+    assert!(
+        wire.get("fonts").is_none(),
+        "a no-session status keeps the additive key absent"
+    );
+}
