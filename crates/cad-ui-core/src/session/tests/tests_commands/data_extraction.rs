@@ -196,10 +196,24 @@ fn block(
 
 /// Two blocks (TITLE on layer 0 in model space, NOTE on the TAGS layer in a
 /// paper layout), a nested INSERT inside a block definition, a LINE and an
-/// unregistered block reference. The nested INSERT and the LINE must not become
-/// rows.
+/// unregistered block reference on the MISC layer. The nested INSERT and the
+/// LINE must not become rows.
 fn wide_database() -> DrawingDatabase {
     let mut builder = base_builder(11);
+    builder
+        .insert_layer(Layer {
+            id: LayerId(55),
+            name: "MISC".into(),
+            visible: true,
+        })
+        .expect("layer 55");
+    builder
+        .insert_layout(cad_db::Layout {
+            id: cad_domain::LayoutId(1),
+            name: "Sheet1".into(),
+            viewports: Vec::new(),
+        })
+        .expect("layout 1");
     let nested = insert(5, BlockId(2), SpaceId::Block(BlockId(1)), LayerId(0), &[("INNER", "x")]);
     builder.insert_entity(nested).expect("nested");
     block(&mut builder, 1, "TITLE", vec![EntityId(5)]);
@@ -232,7 +246,8 @@ fn wide_database() -> DrawingDatabase {
             &[("room", "B\n2")],
         ))
         .expect("insert 22");
-    // Unregistered block: the row keeps its EntityId and leaves Block empty.
+    // Unregistered block: the row keeps its EntityId and leaves Block empty;
+    // the Layer cell still comes from the registered MISC layer.
     builder
         .insert_entity(insert(
             23,
@@ -394,7 +409,7 @@ fn dataextraction_writes_the_wide_table_and_never_touches_the_drawing() {
             "20,TITLE,0,\"A,101\",2\r\n",
             "21,TITLE,0,\"a \"\"quoted\"\" value\",\r\n",
             "22,NOTE,TAGS,\"B\n2\",\r\n",
-            "23,,,,\r\n",
+            "23,,MISC,,\r\n",
         ),
         "nested INSERTs and LINEs are not rows; missing values stay empty"
     );
