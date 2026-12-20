@@ -89,9 +89,11 @@ export function materialsSelectionContext(
  * Filter document materials by the active Browser filter.
  *
  * Applied = at least one entity or face paint; Unused = neither. Selected uses
- * the conservative single-object context above: a face selection prefers the
- * material painted on that exact face, otherwise the object's own material;
- * both the entity and face assignment tables are consulted.
+ * the conservative single-object context above: a face selection uses the
+ * material painted on that exact face, and when that face has no face paint it
+ * falls back to the object's whole-entity paint (paints on other faces of the
+ * same object do not apply). A whole-entity selection matches materials painted
+ * on the entity or on any of its faces.
  */
 export function filterDocumentMaterials(
   materials: readonly DocumentMaterial[],
@@ -112,6 +114,9 @@ export function filterDocumentMaterials(
     const onFace = materials.filter(material =>
       material.faces.some(faceRow => faceRow.entity === entity && faceRow.face === face));
     if (onFace.length > 0) return onFace;
+    // No face paint on the selected face: the entity's own paint is what the
+    // face renders; a paint stored on a different face is unrelated to it.
+    return materials.filter(material => material.entities.includes(entity));
   }
   return materials.filter(material =>
     material.entities.includes(entity) || material.faces.some(faceRow => faceRow.entity === entity));
