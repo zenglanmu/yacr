@@ -734,7 +734,7 @@ fn battman_apply_propagates_definition_changes_to_existing_references_in_one_tra
         ..flags()
     };
     let mut pinned = attribute_value("PIN", "kept", locked_flags);
-    pinned.text.position = point(9.0, 8.0, 0.0);
+    pinned.text.position = point(9.0, 8.0);
     let (mut app, mut session) = application_with_manager_attributes(
         &[
             ("ROOM", "A", flags(), 0),
@@ -803,7 +803,7 @@ fn battman_apply_propagates_definition_changes_to_existing_references_in_one_tra
     assert!(values0[1].flags.constant);
     assert_eq!(
         values0[2].text.position,
-        point(9.0, 8.0, 0.0),
+        point(9.0, 8.0),
         "a locked-position value keeps its stored placement"
     );
 
