@@ -98,6 +98,10 @@ canonical 选择子（`work-only` 表示仅在工作模式可用，Viewer 模式
 | `FILLET POLYLINE` | 编辑（AutoCAD 的 **Polyline 模式**，独立选择子：**恰好 1 个**选中实体，每个**内顶点**用会话参数 `filletRadius` 换成两切点 + 一段圆弧；实体**原地重写**、一条事务/一步撤销；两线 `FILLET` 不变） | 是 | — |
 | `CHAMFER POLYLINE` | 编辑（同上选择式：`chamferDistanceA` 量在**入边**、`chamferDistanceB` 量在**出边**——**我们的规则**，不是 AutoCAD 提示顺序的复刻） | 是 | — |
 | `HATCHPOINT` | 绘制（**本项目选择子**：按内部点填充。在可见的**整实体闭合** `Circle` / 完整 `Ellipse` / 闭合 `Polyline` **以及 `LINE`/`ARC` 边链**中取**最小包含边界**，嵌套环作岛屿；`LINE`/`ARC` 用平面半边面行走、弧存**精确 bulge**；**不**使用当前选择、只认 `+Z` 同标高、只支持模型空间；填充参数与 `HATCH` 完全相同） | 是 | — |
+| `TABLEDIT` | 编辑（`TABLEDIT <row> <col> [text]`、`MERGE`/`UNMERGE`/`STYLE`/`FORMAT`（含 `DATATYPE`/`UNIT`/`FMT`）与 `LOCK\|UNLOCK <row> <col> [CONTENT\|FORMAT\|ALL]`；内容锁/格式锁保护，UNLOCK 保留只读/关联；行列增删；一条事务/一步撤销） | 是 | — |
+| `MATCHCELL` | 编辑（`MATCHCELL <src_r> <src_c> <dst_r> <dst_c> …` 复制源单元格格式（含数据格式/边距/颜色/填充），**不复制 state**；目标格式锁/只读拒绝；一条事务/一步撤销） | 是 | — |
+| `HATCHEDIT` | 填充编辑（样式/图案/原点/颜色/透明度/图层/绘制顺序/边界增删/分离；`ASSOCIATE`/`DISASSOCIATE` 真实（仅记录、不自动重建）；裸命令打开 Hatch Edit 对话框；一条事务/一步撤销） | 是 | — |
+| `EATTEDIT` | 块属性编辑（多选 INSERT 的值 + Text Options（样式/对正/字高/旋转/宽度/倾斜/换行/注释性）+ Properties（图层/颜色/线型/线宽）；`locked_position` 只锁位置；裸命令打开 Enhanced Attribute Editor；一条事务/一步撤销） | 是 | — |
 | `REVCLOUD` | 绘制（**对象模式 v1**：恰好 1 条选中的**闭合直线段** LWPOLYLINE，把每条边换成一段向外弧（bulge 幅度 0.5）；无矩形/多边形绘制、无 Arc length、无拾取；实体原地重写、一条事务/一步撤销） | 是 | — |
 | `WIPEOUT` | 绘制（**多边形遮罩 v1**：依次拾取边界点，**≥3 点**后回车结束 → 一个 `SemanticGeometry::Mask`（type-key `AcDbWipeout`、`inverted: false`、隐式闭合环不重复首点）；拒绝非有限点/非 `+Z` 共面/重复相邻点/零面积；`Frames ON/OFF/DISPLAY` 真实（ON=填充+边框且出图；OFF=仅填充；DISPLAY=显示边框但出图不画）、**无** `FRAME` 覆盖、**无** `Polyline`/`Erase Polyline`、**不检查**自交、不能拾取已有遮罩） | 是 | — |
 | `POLYGON CIRCUMSCRIBED` | 绘制（`POLYGON` 的 **外切于圆**（`C`）构造，独立**多词**选择子、非别名：第二点落在**内切（相切）圆**上，拾取方向为**第一条边中点**，顶点半径 `R = r / cos(π/n)`，边心距恒为 `r`；n 取会话 `POLYSIDES`（3–1024）；闭合 `n` 顶点 LWPOLYLINE、零 bulge、逆时针、`+Z`；拒绝非有限点/零半径/非共面/边数越界；无 Edge、无数字半径定向 | 是 | — |
@@ -137,7 +141,7 @@ canonical 选择子（`work-only` 表示仅在工作模式可用，Viewer 模式
 | `CLOSE` | 宿主（关闭当前图纸并回到开始页；无未保存提示/多文档） | 否 | — |
 | `SAVE` | 宿主（保存为原生 `.ymodel`） | 否 | `QSAVE`、`SAVEAS` |
 | `EXPORT` | 宿主（导出为其它格式；目标扩展名决定写出器。参数形式 `EXPORT <token>`（ADR-0052）：`DXF` `DWG` `STL` `OBJ` `PLY` `OFF` `COFF` `IFC` `SKP` `GLB` `GLTF`，建议该格式的名字；目标扩展名不符按 `export.format_mismatch` 拒绝） | 否 | — |
-| `PLOT` | 宿主（矢量导出 SVG/PDF；`.png` 目标改为当前 CAD 画面截图） | 否 | `PRINT` |
+| `PLOT` | 宿主（矢量导出 SVG/PDF；`.png` 目标改为当前 CAD 画面截图；Plot Options 8 项只读真值/pending（对象线宽/透明度 true、plot styles/background false，其余 pending 带原因）、Printer/Plotter 只读（无 device/PC3）、`PDF Options...` 打开 9 项只读 PDF Options 对话框；DWF/DWFx 明确拒绝；无 CTB/STB） | 否 | `PRINT` |
 | `CAPTURE` | 宿主（当前 CAD 层画面导出 PNG；需 `canPlot`/已打开图纸；同一保存对话框） | 否 | — |
 | `SWITCH2D3D` | 观察（2D 俯视 ↔ 3D 透视切换；切回 2D 恢复保存的相机） | 否 | — |
 | `PROJECTION` | 观察（透视/正交切换） | 否 | — |
@@ -346,6 +350,10 @@ canonical 选择子（`work-only` 表示仅在工作模式可用，Viewer 模式
 
 动态输入锁：`dyn-field` 字段机拥有按键时（绘图捕获、非文本输入/宿主弹窗），`Tab` 提交当前字段的锁定值并经 `cad_set_tool_parameter` 发 `dynLockX`/`dynLockY`/`dynLockDistance`/`dynLockAngle`（清除发 `dynLockClear`）；`Esc`/`<`/Enter 或步进/取消/完成清锁；近光标浮层只按宿主 `dynamicInput.locked` 回传画挂锁，不承载输入；详见 `docs/compatibility.md` 第九十四轮小节。动态输入 7 键（`DYNPIVIS`…`DYNINFOTIPS`）经 `SETVAR`/`SYSVDLG` 读写并持久化到偏好（`DYNPIVIS`/`DYNPICOORDS`/`DYNPIFORMAT` 影响显示/读数，其余 4 键仅存取，见 `docs/compatibility.md` 第九十五轮小节）。命令行的 `Tab` 补全行为见 §1。
 
+**MTEXT 对话框本地 Undo/Redo（第九十六轮）**：TextEditDialog 的两个草稿 surface（Raw markup / Plain text）上 `Ctrl+Z` / `Ctrl+Y` / `Ctrl+Shift+Z` 只撤销/重做对话框草稿（内容+格式同一历史、最多 100 步、连续输入合并、IME 组合成一步、格式修改独立成步）；它**不是**图纸撤销（不调用宿主、`UNDO`/`REDO` 仍由 §3 表与 `Ctrl+Z`/`Ctrl+Y` 的图纸路径负责）；ACI 输入框与 IME 组合期间不接管；关闭对话框丢弃历史。Strikethrough/Overline/Clear 6 属性/ColorChooser（ACI/ByLayer/ByBlock/真彩）作用于真实选区；Ribbon 格式开关仍 pending。详见 `docs/compatibility.md` 第九十六轮小节。
+
+**Grips ghost 预览（第九十六轮）**：仅 `native-below` 的 2D 热夹点会话中拖动**热夹点**时，宿主以只读方式把当前选择（Stretch 用热夹点几何，Move/Rotate/Scale/Mirror 用整选择仿射）显示为半透明青色 overlay 批；`OverlayInputs::grip_ghost` 进入 `overlay_fingerprint`（拖动目标变化即重建）。仅在预算内绘制（64 实体/256 批/20_000 顶点），超限、缺字体、不支持表示或 image/mask → 整幅不画并给单条 `overlay.grip-ghost-*` 诊断；3D 视图、非热夹点、`Copy` 被拒模式不出 ghost；每帧重建、无驻留缓存；只读无事务，释放仍按 §3/§2 的命令路径提交。热夹点颜色、多夹点/多实体、3D 夹点仍 pending。
+
 **`concept` 域（SketchUp 参考）的固定键位（2026-11-25）**：只在渲染
 `application_domain = concept` 时生效，表在 `apps/desktop-ui/src/domains/concept/shortcuts.ts`，
 唯一调用点是 `ConceptShortcuts`（`Workspace` 挂载）。它仍走 `shell.canCommand` + `submitCommand`
@@ -462,7 +470,7 @@ ERASE 等的空选择/多选拒绝都是显式反馈。
   **一条事务/一步撤销**，边界实体保留。
   **v1 上限**：**不**使用当前选择、只认 `+Z` 同标高、仅模型空间；`SPLINE`/椭圆弧边、块成员边仍不支持；
   点落在边界上 / 找不到包含边界 / 两个等面积包含边界都是**具名拒绝**。
-  **HATCH 仍未实现**：**关联性的自动重建/降级**（创建期来源记录已实现，minor 64，仅记录不重建；`ASSOCIATE`/`DISASSOCIATE` 仍按名拒绝）、实时预览、`HPGAPTOL`、AutoCAD 式模态图案选择对话框
+  **HATCH 仍未实现**：**关联性的自动重建/降级**（创建期来源记录已实现，minor 64，仅记录不重建；第九十六轮起 `HPASSOC` 系统变量与 `HATCHEDIT ASSOCIATE`/`DISASSOCIATE` 已真实，仍不自动重建）、实时预览、`HPGAPTOL`、AutoCAD 式模态图案选择对话框
   （自定义 `76=2` 图案名与 `.pat` 加载已由 `HATCH PATTERN`/`HATCH PATTERNFILE` 提供，见
   `docs/compatibility.md` 的 HATCH 行）。
 - **`TEXT`/`MTEXT` 创建的两个参数（2026-10-28）**：**`textRotation`**（通道**度**，任意有限、**不 wrap**、
@@ -470,8 +478,8 @@ ERASE 等的空选择/多选拒绝都是显式反馈。
   （闭集 **`1..=9`**，默认 `1`，**只给 MTEXT**：`1..=3` top / `4..=6` middle / `7..=9` bottom，每行左/中/右——
   `h = (code−1) % 3`、`row = (code−1)/3`，**永不产出 `TextAlignV::Baseline`**）。越界 code 与非有限旋转**按名拒绝**，
   不钳制、不折到邻居；`0` 度是合法值，默认值永不触发提交期拒绝。两个参数都经 `cad_set_tool_parameter`
-  （**不新增选择子**）。**仍未实现**：MTEXT 的行距、分栏、背景填充、绘制方向、绘制流程内的
-  MTEXT 对话框；`TEXT` 仍是**单行、在插入点**。
+  （**不新增选择子**）。**仍未实现**（编辑面更新）：MTEXT 的行距、分栏、背景填充、绘制方向、绘制流程内的
+  MTEXT 对话框；`TEXT` 仍是**单行、在插入点**。**第九十六轮已实现**：TextEditDialog 本地 Undo/Redo、Strikethrough/Overline、字符级 Clear 6 属性、ColorChooser（ACI/ByLayer/ByBlock/真彩）；Ribbon 格式开关仍 pending。
 - **`OFFSET` 的多边形范围**：支持 **LINE / CIRCLE / ARC / LWPOLYLINE（直线段与含弧段）**；拾取点同时决定
   **侧**与**距离**。**ARC 与 CIRCLE 共用同一距离模型**（新半径 = `|拾取点 − 圆心|`，`center`/`normal`/
   `start`/`sweep` **逐位保留**，顺时针 sweep 仍为负，只改半径）；`LINE` 取到无限直线的垂距。**折线**：整条

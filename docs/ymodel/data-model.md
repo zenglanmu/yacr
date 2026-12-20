@@ -220,6 +220,12 @@ Mask, AttributeDefinition, PointCloud
   not rejected.
 - `Insert.attributes` is the block-attribute value array;
   `cad:AttributeDefinition` is a block member entity.
+- `Table` cell rows may carry an optional `format` object (minor 65):
+  `{"data_type":"...","unit_type":"...","format_string":"..."}` and an optional
+  `state` integer (`0..=255` bitmask: content lock, format lock, read-only,
+  linked). Both are sparse — a cell with the General format and state `0` omits
+  both keys, keeping the pre-65 field set byte-identical; they are stored only
+  (rendering the locked state is not wired).
 - `Hatch` may carry an optional `assoc` record (minor 64):
   `{"paths":[{"loop_index":0,"boundaries":[<entity id>, ...]}]}`. It records,
   for each stored loop that came from drawing entities, the source entity ids it

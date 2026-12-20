@@ -12,7 +12,7 @@ kinds and stable markers. Semantics are explained on the other pages.
 | `FORMAT_NAME` | `"ymodel"` | `cad-domain::ymodel` |
 | `FORMAT_READ` | `2` | same |
 | `FORMAT_WRITE` | `2` | same |
-| `FORMAT_MINOR` | `64` | same |
+| `FORMAT_MINOR` | `65` | same |
 | `SEQ_BITS` | `45` | same |
 | `MAX_SEQ` | `2^45 - 1` | same |
 | `MAX_ID` | `2^53 - 1` | same |

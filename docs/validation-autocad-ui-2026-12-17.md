@@ -5121,3 +5121,48 @@ DYN 4 键行为 pending；viewport ON/OFF、剪裁删除、着色/MAXACTVP pendi
 | 静态门禁：i18n **8415** / file-size **6038** / naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / baseline / diff --check | 全部通过；i18n `AutoCAD`/`2024` 命中 0 |
 
 边界：见各 lane 报告；本轮无新截图；所有子智能体未运行构建/测试，验证均由 lead 执行；合并冲突仅 i18n（union + 保留双方新值）与测试钉表；清理 target/debug 后重建，`/home` 约 100G 可用。
+
+### 第九十六轮文档收口补记（2026-12-20，docs-only）
+
+本节只记录文档同步与只读门禁；不新增运行/像素/真机证据。同步范围以 HEAD `3e3c83b5` 的已提交实现为准；
+上节「第九十六轮验证（已运行）」的 cargo/npm 数字来自实现/lead 的执行记录，**本 docs-only lane 未重跑
+`cargo`/`npm`/`tsc`（NOT RUN，按任务约束）**。
+
+- `docs/ymodel/README.md`、`reference.md`、`versioning.md`、`data-model.md` 及 `zh-CN/` 对应四页：同步
+  `FORMAT_MINOR = 65`；补 minor 65 条目（`cad:Table` 单元行可选 `format` 对象 `data_type`/`unit_type`/
+  `format_string` 与可选 `state` 整数 `0..=255` 位掩码；默认 General/0 省略键、pre-65 字段集逐字节一致；
+  锁定状态显示渲染未接）。minor 66/67 不写（当前 HEAD 仅到 65）。
+- `docs/compatibility.md`：新增「2026-12-20 第九十六轮能力同步」小节，覆盖 Table 单元格格式/锁 P0（minor 65：
+  `TableCellFormat`/`TableCellState`、稀疏编码、`TABLEDIT LOCK/UNLOCK`、`FORMAT DATATYPE/UNIT/FMT`、
+  内容/格式锁保护、`MATCHCELL` 不复制 state、行列保留、`cad_status.tableCell.state`、显示渲染未接）、
+  HATCH 关联编辑（`HPASSOC` 偏好/SETVAR/SYSVDLG、`HATCHEDIT ASSOCIATE`/`DISASSOCIATE`、对话框/上下文关联行、
+  不自动重建）、Plot Options/PDF Options（真值/pending、Printer 只读、9 项只读、DWF 拒绝、无 PC3/CTB/STB）、
+  EATTEDIT Text Options/Properties（真实写入、`locked_position` 仅锁位置、ATTSYNC 重置、状态/UI、ATTDEF
+  STYLE/JUSTIFY、未建模项 pending）、Grips ghost（`ghost_transform`、overlay 预算/诊断、仅 2D 热会话、无驻留
+  缓存、只读无事务）、MTEXT UI P1（本地 Undo/Redo、Strike/Overline、Clear 6 属性、ColorChooser、Ribbon
+  pending）、调研 35（`.las` 只调研不实现）。同步修正当前行/旧轮次 stale：HATCH 关联编辑不再按名拒绝、
+  MTEXT 对话框 Undo/Redo 与 ColorChooser、Grips ghost 预览、EATTEDIT 对话框、Table 数据格式无模型、
+  ATTDEF Justification/Text style pending、MATCHCELL 格式/状态规则。
+- `docs/autocad-2026-command-coverage.md`：新增「第九十六轮增补」（不改变 980 已实现计数：289 完整 + 691
+  部分 / 1 未实现），并更新 `ATTDEF`/`ATTSYNC`/`EATTEDIT`/`HATCH`/`-HATCH`/`HATCHEDIT`/`-HATCHEDIT`/
+  `MATCHCELL`/`MTEXT`/`PLOT`/`TABLE`/`TABLEDIT`/`LAYERSTATE`/`LAYERSTATESAVE` 主行与索引行；修正旧轮次
+  增补中的 stale pending 表述。
+- `docs/shortcuts.md`：§2 新增 `TABLEDIT`/`MATCHCELL`/`HATCHEDIT`/`EATTEDIT` 行，`PLOT` 行补 Plot/PDF
+  Options 只读边界与 DWF 拒绝；§3 补 MTEXT 对话框本地 Undo/Redo 键（仅草稿，不是图纸撤销）与 Grips ghost
+  预览边界；§4 更新 HATCH/MTEXT 仍 pending 清单。
+- 仍 pending（本轮未写成完成）：Table 锁定状态显示渲染、数据格式/样式对话框、per-table direction/format
+  写回、逐行边距；HATCH 自动重建/降级（S5）、反应器、`DRAWORDER BOUNDARY`、实时预览、`HPGAPTOL`、创建面板
+  关联开关、内部点式 `ASSOCIATE`；Plot PC3/CTB/STB、PDF 字体/图像/OCG/链接/书签、Plot Options 可编辑；
+  EATTEDIT `Select block`/`Backwards`/`Upside down`/`Plot style`/`Help`、ATTDEF `Multiple lines`/`Pick
+  point`/`Help`；Grips 热夹点颜色、多夹点/多实体、3D 夹点、`GRIPMULTIFUNCTIONAL`；MTEXT Ribbon、段落清除/
+  背景/分栏/字段；`.las` 全部实现。以上无真机/GPU/像素证据。
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `python3 scripts/check-command-docs.py` | **EXIT 0**：`OK: 0 mismatches`（778/5/2/216 selectors, 72 aliases, 785 canonical selectors；§2 rows 94） |
+| `python3 scripts/check-file-size.py` | **EXIT 0**：`file-size OK: 6038 code file(s), limit 1000 lines` |
+| `python3 scripts/check-file-naming.py` | **EXIT 0**：`file-naming OK` |
+| `git diff --check` | **EXIT 0** |
+
+边界：文档收口只核对 HEAD `3e3c83b5` 的已提交契约与前端接线；未运行 `cargo test`/`npm test`/`tsc`（NOT RUN，
+本轮未改代码/测试/UI/i18n）；无真机/GPU/像素/性能结论；Windows/macOS/Android/Web 运行时 NOT VERIFIED。

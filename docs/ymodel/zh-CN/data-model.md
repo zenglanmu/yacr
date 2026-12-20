@@ -198,6 +198,10 @@ Mask, AttributeDefinition, PointCloud
 - `Dimension`/`Hatch`/`MultiLeader`/`Table` 当前把 `display`（以及 `measurement`）原样持久化；
   打开时走 `from_persisted`，不重新合成，避免改变已存数据或拒绝历史非有限值。
 - `Insert.attributes` 是块属性值数组；`cad:AttributeDefinition` 是块成员实体。
+- `Table` 单元行可带可选的 `format` 对象（minor 65）：
+  `{"data_type":"...","unit_type":"...","format_string":"..."}` 与可选 `state`
+  整数（`0..=255` 位掩码：内容锁、格式锁、只读、关联）。两者都是稀疏的——General
+  格式且 state `0` 的单元省略两个键，与 pre-65 字段集逐字节一致；当前仅持久化（锁定状态的显示渲染未接）。
 - `Hatch` 可带可选的 `assoc` 记录（minor 64）：
   `{"paths":[{"loop_index":0,"boundaries":[<entity id>, ...]}]}`。它按存储环记录该环
   的来源实体 id（`loop_index` 严格升序且在界内，实体列表非空且不重复）；仅为来源记录——
