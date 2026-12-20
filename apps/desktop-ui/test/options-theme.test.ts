@@ -219,5 +219,5 @@ test('the Options dialog applies a written theme only after the read-back confir
   // The shared select editor carries the field: no per-field branch.
   const control = await readModule('components/OptionControl.tsx');
   assert.equal(control.includes('theme'), false, 'Color theme uses the shared select editor');
-  assert.ok(dialog.includes('choiceKeyPrefix'), 'the select labels come from the catalog');
+  assert.ok(control.includes('field.choiceKeyPrefix'), 'the select labels come from the catalog');
 });
