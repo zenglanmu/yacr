@@ -99,12 +99,17 @@ test('the dialog lists the host paper layouts, filters the model row and orders 
   assert.deepEqual(publishLayoutsOf(null), []);
   assert.deepEqual(publishLayoutsOf({ layouts: [] }), []);
 
-  assert.deepEqual(publishDefaultSelection(rows), [1, 2]);
-  const cleared = publishDefaultSelection(rows).reduce(
+  const all = publishDefaultSelection(rows);
+  assert.deepEqual(all, [1, 2]);
+  const cleared = all.reduce(
     (selected, id) => togglePublishSelection(selected, id),
-    [],
+    all,
   );
-  assert.deepEqual(cleared, []);
+  assert.deepEqual(cleared, [], 'unchecking every selected layout clears the selection');
+  const picked = rows
+    .map(row => row.id)
+    .reduce((selected, id) => togglePublishSelection(selected, id), []);
+  assert.deepEqual(picked, [1, 2], 'checking layouts from empty appends them in status order');
   let selected = togglePublishSelection([1], 2);
   assert.deepEqual(selected, [1, 2], 'a newly checked layout is appended');
   selected = movePublishSelection(selected, 2, -1);
@@ -209,12 +214,15 @@ test('the Publish Sheets dialog, wiring and bilingual catalogs state the real pu
   }
   for (const catalog of [zh, en]) {
     assert.match(catalog['draw.kind.publish.hint'], /PUBLISH PDF <path\.pdf> \[layout\.\.\.\]/);
-    assert.match(catalog['draw.kind.publish.hint'], /named refusal/i);
     assert.match(catalog['draw.kind.exportpdf.hint'], /EXPORTPDF <path\.pdf>/);
     assert.match(catalog['draw.kind.exportpdf.hint'], /PUBLISH/);
     assert.equal(/AutoCAD|2024/.test(catalog['draw.kind.publish.hint']), false);
     assert.equal(/AutoCAD|2024/.test(catalog['draw.kind.exportpdf.hint']), false);
   }
+  // The boundary sentence is localized: English says "named refusal", Chinese
+  // says "具名拒绝"; both must stay present in their own wording.
+  assert.match(en['draw.kind.publish.hint'], /named refusal/i);
+  assert.match(zh['draw.kind.publish.hint'], /具名拒绝/);
 
   const component = await readModule('components/PublishDialog.tsx');
   assert.match(component, /data-testid="publish-dialog"/);
