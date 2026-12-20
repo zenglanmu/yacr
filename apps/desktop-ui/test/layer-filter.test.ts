@@ -33,6 +33,8 @@ function row(name, overrides = {}) {
     frozen: false,
     off: false,
     plottable: true,
+    xrefDependent: false,
+    viewportOverridden: false,
     ...overrides,
   };
 }
@@ -51,9 +53,9 @@ test('the seven official predefined filters appear in official order with honest
     ['all', 'layers.filter.all', 'All', true],
     ['non_xref', 'layers.filter.non_xref', 'All non-Xref Layers', true],
     ['used', 'layers.filter.used', 'All Used Layers', true],
-    ['xref', 'layers.filter.xref', 'Xref', false],
+    ['xref', 'layers.filter.xref', 'Xref', true],
     ['xref_overrides', 'layers.filter.xref_overrides', 'Xref Overrides', false],
-    ['viewport_overrides', 'layers.filter.viewport_overrides', 'Viewport Overrides', false],
+    ['viewport_overrides', 'layers.filter.viewport_overrides', 'Viewport Overrides', true],
     ['unreconciled_new', 'layers.filter.unreconciled_new', 'Unreconciled New Layers', false],
   ];
   assert.deepEqual(LAYER_PREDEFINED_FILTERS.map(entry => entry.id), official.map(entry => entry[0]));
@@ -61,7 +63,7 @@ test('the seven official predefined filters appear in official order with honest
   assert.deepEqual(LAYER_PREDEFINED_FILTERS.map(entry => entry.enabled), official.map(entry => entry[3]));
   assert.deepEqual(
     LAYER_PREDEFINED_FILTERS.map(entry => entry.key),
-    ['all', 'non_xref', 'used', null, null, null, null],
+    ['all', 'non_xref', 'used', 'xref', null, 'viewport_overrides', null],
   );
   for (const [id, labelKey, label, enabled] of official) {
     assert.equal(en[labelKey], label, `official English label for ${id}`);
@@ -80,19 +82,34 @@ test('the seven official predefined filters appear in official order with honest
       assert.equal(typeof zh[entry.pendingKey], 'string', `zh-CN ${entry.pendingKey}`);
     }
   }
-  // All non-Xref Layers is real because the host has no xref-layer concept, and
-  // its hint must say so instead of pretending the host evaluates xref origin.
+  // All non-Xref Layers and Xref read the host's stored xref-dependent flag;
+  // their hints must name that source, not claim the flag is unmodelled.
   const nonXref = LAYER_PREDEFINED_FILTERS[1];
   assert.equal(typeof nonXref.hintKey, 'string');
   assert.equal(typeof en[nonXref.hintKey], 'string');
   assert.equal(typeof zh[nonXref.hintKey], 'string');
-  assert.ok(/xref/i.test(en[nonXref.hintKey]), 'the hint names the unmodelled xref concept');
+  assert.ok(/xref/i.test(en[nonXref.hintKey]), 'the hint names the xref-dependent flag');
+  assert.equal(/not modeled|未建模/.test(en[nonXref.hintKey] + zh[nonXref.hintKey]), false);
+  const xref = LAYER_PREDEFINED_FILTERS[3];
+  assert.equal(typeof xref.hintKey, 'string');
+  assert.ok(/xref/i.test(en[xref.hintKey]), 'the Xref hint names the xref-dependent flag');
+  assert.equal(typeof zh[xref.hintKey], 'string');
+  const viewportOverrides = LAYER_PREDEFINED_FILTERS[5];
+  assert.equal(typeof viewportOverrides.hintKey, 'string');
+  assert.ok(/viewport/i.test(en[viewportOverrides.hintKey]), 'the Viewport Overrides hint names viewports');
+  assert.equal(typeof zh[viewportOverrides.hintKey], 'string');
+  // Only the two entries with no host data remain disabled placeholders.
+  assert.deepEqual(
+    LAYER_PREDEFINED_FILTERS.filter(entry => !entry.enabled).map(entry => entry.id),
+    ['xref_overrides', 'unreconciled_new'],
+  );
 });
 
 test('the secondary state group keeps the real stored-state filters without duplicating used', () => {
   assert.deepEqual(LAYER_STATE_FILTER_KEYS, ['on', 'off', 'frozen', 'locked', 'overridden']);
   assert.deepEqual(LAYER_FILTER_KEYS, [
-    'all', 'non_xref', 'used', 'on', 'off', 'frozen', 'locked', 'overridden',
+    'all', 'non_xref', 'used', 'xref', 'viewport_overrides',
+    'on', 'off', 'frozen', 'locked', 'overridden',
   ]);
   assert.equal(LAYER_STATE_FILTER_KEYS.includes('used'), false);
   assert.equal(LAYER_STATE_FILTER_KEYS.includes('all'), false);
@@ -134,6 +151,55 @@ test('All used layers selects the host usage projection, never visibility', () =
     ],
   });
   assert.deepEqual(parsed.layers.map(layer => layer.used), [true, false, false]);
+});
+
+test('Xref, All non-Xref Layers and Viewport Overrides read the host flags exactly', () => {
+  const rows = [
+    row('0'),
+    row('XREF_A', { xrefDependent: true }),
+    row('XREF_VP', { xrefDependent: true, viewportOverridden: true }),
+    row('VP_ONLY', { viewportOverridden: true }),
+    row('LEGACY'),
+  ];
+  assert.deepEqual(filterLayersByState(rows, 'xref').map(r => r.name), ['XREF_A', 'XREF_VP']);
+  assert.deepEqual(filterLayersByState(rows, 'non_xref').map(r => r.name), ['0', 'VP_ONLY', 'LEGACY']);
+  assert.deepEqual(
+    filterLayersByState(rows, 'viewport_overrides').map(r => r.name),
+    ['XREF_VP', 'VP_ONLY'],
+  );
+  // The three predicates stay independent: an xref layer is not a viewport
+  // override unless its own flag says so, and vice versa.
+  assert.deepEqual(matchesLayerFilter(rows[1], 'viewport_overrides'), false);
+  assert.deepEqual(matchesLayerFilter(rows[3], 'xref'), false);
+  // An empty match is an honest empty list, not the whole table.
+  assert.deepEqual(filterLayersByState([row('0')], 'xref'), []);
+  assert.deepEqual(filterLayersByState([row('0')], 'viewport_overrides'), []);
+});
+
+test('an older host without the additive flags reads non-xref and no viewport override', () => {
+  const parsed = parseLayersAnswer({
+    layers: [
+      { name: 'OLD_ONLY', used: true },
+      { name: 'MALFORMED', xrefDependent: 'yes', viewportOverridden: 1 },
+      { name: 'NEW_FLAGS', xrefDependent: true, viewportOverridden: true },
+    ],
+  });
+  assert.deepEqual(
+    parsed.layers.map(layer => [layer.name, layer.xrefDependent, layer.viewportOverridden]),
+    [
+      ['OLD_ONLY', false, false],
+      ['MALFORMED', false, false],
+      ['NEW_FLAGS', true, true],
+    ],
+  );
+  // On a host that predates the flags, the Xref filter is empty (no row claims
+  // the flag) and every row remains a non-xref layer — never inferred.
+  assert.deepEqual(filterLayersByState(parsed.layers.slice(0, 2), 'xref'), []);
+  assert.deepEqual(
+    filterLayersByState(parsed.layers.slice(0, 2), 'non_xref').map(layer => layer.name),
+    ['OLD_ONLY', 'MALFORMED'],
+  );
+  assert.deepEqual(filterLayersByState(parsed.layers.slice(0, 2), 'viewport_overrides'), []);
 });
 
 test('filtering is non-mutating and an unknown state keeps the whole list', () => {
@@ -211,11 +277,11 @@ test('the filter pane, view-filter hook and palette wire the state filter before
 });
 
 test('the selected filter classifies as predefined or as this build\'s own state group', () => {
-  // Exactly the three real official keys are predefined; the remaining five are
+  // Exactly the five real official keys are predefined; the remaining five are
   // the state group this build adds, so the Filter List menu can name the right
   // reason for a disabled Rename/Delete/Properties.
   const predefined = LAYER_FILTER_KEYS.filter(isPredefinedFilterKey);
-  assert.deepEqual(predefined, ['all', 'non_xref', 'used']);
+  assert.deepEqual(predefined, ['all', 'non_xref', 'used', 'xref', 'viewport_overrides']);
   assert.deepEqual(
     LAYER_PREDEFINED_FILTERS.filter(entry => entry.enabled).map(entry => entry.key),
     predefined,
@@ -223,6 +289,9 @@ test('the selected filter classifies as predefined or as this build\'s own state
   for (const key of LAYER_STATE_FILTER_KEYS) {
     assert.equal(isPredefinedFilterKey(key), false, `${key} is a state filter, not a predefined one`);
   }
-  assert.equal(isPredefinedFilterKey('xref'), false, 'a pending predefined entry has no runnable key');
+  assert.equal(isPredefinedFilterKey('xref'), true);
+  assert.equal(isPredefinedFilterKey('viewport_overrides'), true);
+  // `xref_overrides` is a pending predefined entry and has no runnable key.
+  assert.equal(isPredefinedFilterKey('xref_overrides'), false);
   assert.equal(isPredefinedFilterKey('future_state'), false);
 });

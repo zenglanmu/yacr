@@ -1,10 +1,11 @@
 // The Layer Properties Manager's collapsible Filters pane (AutoCAD 2024's
 // left-hand filter list). It shows the seven official predefined filters in
-// official order first (the evaluable ones are real, the unmodelled xref /
-// viewport / unreconciled entries are disabled pending placeholders), then this
-// build's own stored-state filters, then the session-only user filters created
-// by the Layer Filter Properties dialog. Choosing a runnable row sets the state
-// filter (clearing the user filter) or applies a user filter (clearing the state
+// official order first (the evaluable ones are real — including the xref flag
+// and per-viewport override filters — while the unmodelled xref-override /
+// unreconciled entries are disabled pending placeholders), then this build's
+// own stored-state filters, then the session-only user filters created by the
+// Layer Filter Properties dialog. Choosing a runnable row sets the state filter
+// (clearing the user filter) or applies a user filter (clearing the state
 // filter); the "Invert filter" checkbox complements the matched rows.
 //
 // The header carries the official Filters toolbar entries: New Property Filter
