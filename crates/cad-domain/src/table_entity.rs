@@ -28,6 +28,12 @@
 //! what it was before the channel existed. The cell's `GRIDFORMAT` **margins** are
 //! a second, sparse channel ([`TableCellMargins`]): an override insets the cell's
 //! text anchor, and a cell that sets none draws at the anchor it always had.
+//! Cell text in the derived display is rendered through the cell's stored
+//! [`TableCellFormat`] for the supported data types (`General`, `Text`,
+//! `Decimal Number`, `Whole Number`) and falls back to the stored raw text with
+//! a reported refusal otherwise ([`TableCellDisplayText`],
+//! [`TableGeometry::cell_format_fallbacks`]); the stored raw text itself is
+//! never rewritten.
 //! What still cannot be carried: a **border linetype** (the only DXF group is an
 //! `LTYPE` handle, this writer emits no per-cell border line type, and the
 //! fragment expansion has no per-primitive dash source — a stored value could
@@ -47,6 +53,9 @@ pub use cell_format::{
     TableCellDataType, TableCellFormat, TableCellValue, TableFormatError, TableFormatReason,
     TableUnitType, FORMAT_CONFLICT_CODE,
 };
+pub use cell_format_display::{
+    render_cell_display_text, TableCellDisplayText, TableCellFormatFallback,
+};
 pub use cell_state::TableCellState;
 pub use format::{
     TableCellAlignH, TableCellAlignV, TableCellAlignment, TableRowKind, TableRowStyle,
@@ -58,6 +67,7 @@ use grid::CellMarginTable;
 
 mod appearance;
 mod cell_format;
+mod cell_format_display;
 mod cell_state;
 mod csv;
 mod display;

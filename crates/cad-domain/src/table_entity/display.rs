@@ -28,6 +28,15 @@
 //! pre-margin geometry byte for byte. A margin larger than the cell cannot
 //! invert the box: the inset is clamped so the two edges meet at the cell centre
 //! at worst, which keeps the text inside its own cell.
+//!
+//! # Cell text
+//!
+//! Each drawing cell's `Text` carries the cell's display text
+//! ([`TableCellGeometry::display_text`](super::TableCellGeometry::display_text)):
+//! the stored raw text rendered through the stored cell format for the
+//! supported data types, and the raw text verbatim when the format refuses the
+//! value. The stored raw text is never modified; a cell whose display text is
+//! empty (an empty cell, or a format rendering an empty value) emits no `Text`.
 
 use super::{CellMarginTable, TableCellBorders, TableCellMargins, TableFrame, TableRowGeometry};
 use crate::dimension_synthesis::{add, length, line_between, normalize, scale};
@@ -178,7 +187,8 @@ pub(super) fn build(
             // visible; a double border adds a second parallel line.
             push_cell_borders(&mut out, &corner, x, y, span_w, span_h, &cell.borders);
 
-            if !cell.text.is_empty() {
+            let display_text = cell.display_text();
+            if !display_text.text.is_empty() {
                 // The alignment decides both where the text anchors and which
                 // `Text` justification it carries, so the drawn result is the
                 // same rectangle a user sees in AutoCAD: a left-aligned cell
@@ -213,7 +223,7 @@ pub(super) fn build(
                 };
                 out.push(
                     SemanticGeometry::Text {
-                        text: cell.text.clone(),
+                        text: display_text.text,
                         position: corner(anchor_x, anchor_y),
                         style: cell.style,
                         height: if cell.text_height > 0.0 {

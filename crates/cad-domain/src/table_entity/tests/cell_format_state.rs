@@ -36,8 +36,13 @@ fn the_data_format_writer_stores_the_triple_verbatim_and_refuses_bad_addresses()
     assert_eq!(
         updated.display(),
         before_display.as_slice(),
-        "the derived display does not depend on the stored format yet"
+        "`id` is not numeric, so the Decimal Number format falls back to the raw text"
     );
+    assert_eq!(updated.cell(0, 0).expect("cell").text, "id");
+    let fallbacks = updated.cell_format_fallbacks();
+    assert_eq!(fallbacks.len(), 1, "{fallbacks:?}");
+    assert_eq!((fallbacks[0].row, fallbacks[0].column), (0, 0));
+    assert_eq!(fallbacks[0].raw_text, "id");
     assert!(table.with_cell_data_format(9, 0, format).is_err());
     assert!(table
         .with_cell_data_format(0, 9, TableCellFormat::general())

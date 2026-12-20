@@ -3,8 +3,9 @@
 //! Split out of `default.rs` for the file-size ceiling (`check-file-size.py`).
 //! Everything here is one table build: recursing over the table's derived
 //! display, stamping each primitive's own appearance onto the fragments it
-//! produced, and reporting the one thing the display cannot honour (a stored
-//! per-cell border lineweight that this build draws one pixel wide).
+//! produced, and reporting the things the display could not honour: a stored
+//! per-cell border lineweight that this build draws one pixel wide, and a cell
+//! whose stored format fell back to its raw text.
 
 use crate::*;
 
@@ -103,6 +104,24 @@ impl DefaultRepresentationProvider {
                 code: "representation.table_lineweight_not_drawn".into(),
                 message: "per-cell table border lineweights reach the batch but the renderer draws                           every line one pixel wide"
                     .into(),
+            });
+        }
+        // A cell whose stored format is unsupported (or cannot render the raw
+        // value) is drawn with its raw text on purpose. Report each one by cell
+        // address and the stable format refusal instead of pretending the
+        // format was applied.
+        for fallback in table.cell_format_fallbacks() {
+            let reason = format!(
+                "table cell ({}, {}) keeps its raw text: the stored `{}` format was not rendered",
+                fallback.row, fallback.column, fallback.format.data_type
+            );
+            representation.completeness = representation
+                .completeness
+                .combine(Completeness::Partial(vec![reason.clone()]));
+            representation.diagnostics.push(Diagnostic {
+                object: Some(ObjectId(entity.id.0)),
+                code: "representation.table_cell_format_fallback".into(),
+                message: format!("{reason}: {}", fallback.error),
             });
         }
         representation

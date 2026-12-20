@@ -239,3 +239,95 @@ fn a_cell_colour_wins_over_the_entity_provenance_but_only_for_that_primitive() {
     assert_color(border, [255, 0, 0]);
     assert!(!border.color_unresolved);
 }
+
+/// The text of the single `Text` fragment a one-cell table produces.
+fn drawn_text(representation: &DisplayRepresentation) -> String {
+    representation
+        .fragments
+        .iter()
+        .find_map(|fragment| match &fragment.primitive {
+            DisplayPrimitive::Text { text, .. } => Some(text.to_string()),
+            _ => None,
+        })
+        .expect("the cell text")
+}
+
+#[test]
+fn a_supported_cell_format_reaches_the_text_fragment_and_keeps_the_raw_cell() {
+    let table = one_cell_table()
+        .with_cell_text(0, 0, "1234.5")
+        .expect("in grid")
+        .with_cell_data_format(
+            0,
+            0,
+            cad_domain::TableCellFormat::new("Decimal Number", "Unitless", "%lu2%pr2"),
+        )
+        .expect("in grid");
+    assert_eq!(
+        table.cell(0, 0).expect("cell").text,
+        "1234.5",
+        "the stored raw value is not rewritten"
+    );
+    let representation = build(table);
+    assert_eq!(drawn_text(&representation), "1234.50");
+    assert_eq!(representation.completeness, Completeness::Complete);
+    assert!(representation
+        .diagnostics
+        .iter()
+        .all(|diagnostic| diagnostic.code != "representation.table_cell_format_fallback"));
+}
+
+#[test]
+fn an_unsupported_cell_format_draws_the_raw_text_and_reports_the_fallback() {
+    let table = one_cell_table()
+        .with_cell_text(0, 0, "50")
+        .expect("in grid")
+        .with_cell_data_format(
+            0,
+            0,
+            cad_domain::TableCellFormat::new("Percentage", "Percentage", ""),
+        )
+        .expect("in grid");
+    assert_eq!(table.cell(0, 0).expect("cell").text, "50");
+    let representation = build(table);
+    assert_eq!(drawn_text(&representation), "50");
+    let diagnostic = representation
+        .diagnostics
+        .iter()
+        .find(|diagnostic| diagnostic.code == "representation.table_cell_format_fallback")
+        .expect("the fallback is reported by name");
+    assert!(
+        diagnostic.message.contains("(0, 0)"),
+        "{}",
+        diagnostic.message
+    );
+    assert!(
+        diagnostic.message.contains("tabledit.format_conflict"),
+        "{}",
+        diagnostic.message
+    );
+    assert!(matches!(
+        representation.completeness,
+        Completeness::Partial(_)
+    ));
+}
+
+#[test]
+fn a_non_numeric_value_under_a_numeric_format_falls_back_to_the_raw_text() {
+    let table = one_cell_table()
+        .with_cell_text(0, 0, "n/a")
+        .expect("in grid")
+        .with_cell_data_format(
+            0,
+            0,
+            cad_domain::TableCellFormat::new("Decimal Number", "Unitless", "%lu2%pr2"),
+        )
+        .expect("in grid");
+    assert_eq!(table.cell(0, 0).expect("cell").text, "n/a");
+    let representation = build(table);
+    assert_eq!(drawn_text(&representation), "n/a");
+    assert!(representation
+        .diagnostics
+        .iter()
+        .any(|diagnostic| diagnostic.code == "representation.table_cell_format_fallback"));
+}
