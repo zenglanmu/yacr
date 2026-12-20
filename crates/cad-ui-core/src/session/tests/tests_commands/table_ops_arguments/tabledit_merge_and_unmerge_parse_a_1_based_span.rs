@@ -135,6 +135,17 @@ pub(crate) fn tablestyle_refuses_unknown_words_and_bad_values() {
     assert_eq!(parse_tablestyle_argument("BORDER TOP MAYBE"), None);
     assert_eq!(parse_tablestyle_argument("TITLE 7"), None);
     assert_eq!(parse_tablestyle_argument("BORDER LEFT DOUBLE -1"), None);
+    // Fields with no model (text angle, border linetype, format, table
+    // direction, annotative) and out-of-palette colour tokens are refused as a
+    // whole line rather than parsed and dropped.
+    assert_eq!(parse_tablestyle_argument("TEXTANGLE 30"), None);
+    assert_eq!(parse_tablestyle_argument("LINETYPE Continuous"), None);
+    assert_eq!(parse_tablestyle_argument("Report FORMAT General"), None);
+    assert_eq!(parse_tablestyle_argument("ROW DATA LINETYPE Continuous"), None);
+    assert_eq!(parse_tablestyle_argument("ROW DATA ANNOTATIVE ON"), None);
+    assert_eq!(parse_tablestyle_argument("ROW DATA COLOR 0"), None);
+    assert_eq!(parse_tablestyle_argument("ROW DATA COLOR 256"), None);
+    assert_eq!(parse_tablestyle_argument("ROW DATA FILL BYLAYER"), None);
 }
 #[test]
 pub(crate) fn the_post_creation_table_selectors_are_argument_forms() {

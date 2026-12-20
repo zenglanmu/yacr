@@ -24,13 +24,15 @@ pub(super) fn row_sets_label(style: &TableStyleValues) -> String {
             ""
         };
         parts.push(format!(
-            "{} row: text height {}, text style `{}`, alignment {}, borders {}, text colour {}, \
-             fill {}{linked}",
+            "{} row: text height {}, text style `{}`, alignment {}, borders {} (colour {}, \
+             lineweight {}), text colour {}, fill {}{linked}",
             kind.label(),
             row.text_height,
             row.text_style_name,
             row.alignment.label(),
             borders_label(&row.borders),
+            borders_color_label(&row.borders),
+            borders_lineweight_label(&row.borders),
             color_label(row.text_color, "BYLAYER"),
             color_label(row.fill_color, "NONE")
         ));

@@ -12,11 +12,96 @@
 
 use serde::Serialize;
 
+/// One stored table-style colour override (`cad_status.tableStyle.*.textColor`,
+/// `fillColor` or `borders.*.color`).
+///
+/// The model stores only the sRGB triple; `aci` is the canonical (lowest) ACI
+/// index whose triple equals `rgb`, and `None` for a true colour the typed
+/// `TABLESTYLE … COLOR/FILL/BORDERCOLOR <aci|BYLAYER|NONE>` grammar cannot
+/// express. The dialog keeps such a colour while it is unchanged and never
+/// invents an index for it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CadTableStyleColorStatus {
+    /// Stored sRGB triple.
+    pub rgb: [u8; 3],
+    /// Canonical ACI index (`1..=255`) of `rgb`, or `None` for a true colour.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub aci: Option<u16>,
+}
+
+impl CadTableStyleColorStatus {
+    pub(crate) fn from_rgb(rgb: [u8; 3]) -> Self {
+        Self {
+            rgb,
+            aci: cad_app::property_value::canonical_aci_index(rgb),
+        }
+    }
+}
+
+/// One border edge of one row value set (`cad_status.tableStyle.*.borders.*`).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CadTableStyleBorderStatus {
+    /// Whether the edge is drawn at all.
+    pub visible: bool,
+    /// Inward offset of the second line of a double border, drawing units;
+    /// `0.0` is a single line.
+    pub double_spacing: f64,
+    /// The edge's own colour override; absent means the entity's resolved colour.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub color: Option<CadTableStyleColorStatus>,
+    /// The edge's own lineweight in 1/100 mm; absent means the entity's
+    /// resolved lineweight.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lineweight_hundredths: Option<u16>,
+}
+
+impl CadTableStyleBorderStatus {
+    pub(crate) fn from_border(border: &cad_domain::TableBorder) -> Self {
+        Self {
+            visible: border.visible,
+            double_spacing: border.double_spacing,
+            color: border.color.map(CadTableStyleColorStatus::from_rgb),
+            lineweight_hundredths: border.lineweight_hundredths,
+        }
+    }
+}
+
+/// The four resolved edges of one row value set's border
+/// (`cad_status.tableStyle.*.borders`).
+///
+/// Additive: an older host omits the whole `borders` block, and the chrome then
+/// keeps border editing on the model defaults instead of guessing a hidden or
+/// dashed state. A new host always projects all four edges.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CadTableStyleBordersStatus {
+    pub top: CadTableStyleBorderStatus,
+    pub right: CadTableStyleBorderStatus,
+    pub bottom: CadTableStyleBorderStatus,
+    pub left: CadTableStyleBorderStatus,
+}
+
+impl CadTableStyleBordersStatus {
+    pub(crate) fn from_borders(borders: &cad_domain::TableCellBorders) -> Self {
+        Self {
+            top: CadTableStyleBorderStatus::from_border(&borders.top),
+            right: CadTableStyleBorderStatus::from_border(&borders.right),
+            bottom: CadTableStyleBorderStatus::from_border(&borders.bottom),
+            left: CadTableStyleBorderStatus::from_border(&borders.left),
+        }
+    }
+}
+
 /// One row value set of the selected table's style snapshot.
 ///
-/// Additive optional block (`cad_status.tableStyle`): copied verbatim from the
-/// selected `TableGeometry`'s `TableStyleValues`; per-row colours/borders stay
-/// on the model and are not projected here.
+/// Additive block (`cad_status.tableStyle`): copied from the selected
+/// `TableGeometry`'s `TableStyleValues` — the row's text height, text style,
+/// alignment, text colour, fill, and four border edges (visibility, double-line
+/// spacing, colour and lineweight). The optional colour blocks are omitted for
+/// "no override" (ByLayer / no fill); `borders` is always present on a new host
+/// and optional for an older one.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CadTableStyleRowStatus {
@@ -26,6 +111,14 @@ pub struct CadTableStyleRowStatus {
     pub text_style_name: String,
     /// Canonical alignment code (`TL`..`BR`).
     pub alignment: String,
+    /// Row text colour override; absent inherits the entity colour.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub text_color: Option<CadTableStyleColorStatus>,
+    /// Row background fill; absent means the row enables no fill.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fill_color: Option<CadTableStyleColorStatus>,
+    /// The row's four border edges.
+    pub borders: CadTableStyleBordersStatus,
 }
 
 /// The selected TABLE's style snapshot (`cad_status.tableStyle`).
@@ -65,6 +158,9 @@ impl CadTableStyleRowStatus {
             text_height: row.text_height,
             text_style_name: row.text_style_name.clone(),
             alignment: row.alignment.label().to_string(),
+            text_color: row.text_color.map(CadTableStyleColorStatus::from_rgb),
+            fill_color: row.fill_color.map(CadTableStyleColorStatus::from_rgb),
+            borders: CadTableStyleBordersStatus::from_borders(&row.borders),
         }
     }
 }

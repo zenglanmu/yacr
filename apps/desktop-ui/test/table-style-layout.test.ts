@@ -50,17 +50,26 @@ test('Table Style tabs follow the reference order and map every real field', () 
   );
   assert.deepEqual(
     tableStyleRealRows(tableStyleTab('general')).map(row => row.field),
-    ['alignment', 'horizontalMargin', 'verticalMargin', 'titleShown', 'headerShown'],
+    ['fillColor', 'alignment', 'horizontalMargin', 'verticalMargin', 'titleShown', 'headerShown'],
   );
   assert.deepEqual(
     tableStyleRealRows(tableStyleTab('text')).map(row => row.field),
-    ['textStyleName', 'textHeight'],
+    ['textStyleName', 'textHeight', 'textColor'],
   );
-  assert.deepEqual(tableStyleRealRows(tableStyleTab('borders')), []);
+  assert.deepEqual(
+    tableStyleRealRows(tableStyleTab('borders')).map(row => row.field),
+    ['lineweight', 'borderColor', 'doubleLine', 'doubleSpacing'],
+  );
   assert.equal(tableStyleTabForField('alignment')?.id, 'general');
   assert.equal(tableStyleTabForField('horizontalMargin')?.id, 'general');
+  assert.equal(tableStyleTabForField('fillColor')?.id, 'general');
   assert.equal(tableStyleTabForField('textStyleName')?.id, 'text');
   assert.equal(tableStyleTabForField('textHeight')?.id, 'text');
+  assert.equal(tableStyleTabForField('textColor')?.id, 'text');
+  assert.equal(tableStyleTabForField('lineweight')?.id, 'borders');
+  assert.equal(tableStyleTabForField('borderColor')?.id, 'borders');
+  assert.equal(tableStyleTabForField('doubleLine')?.id, 'borders');
+  assert.equal(tableStyleTabForField('doubleSpacing')?.id, 'borders');
   assert.equal(tableStyleTabForField('name'), null, 'style identity lives in the left column');
   assert.equal(tableStyleTabForField('description'), null);
   assert.deepEqual(
@@ -79,7 +88,6 @@ test('unmodelled Table Style controls are pending rows in the right groups', () 
   assert.deepEqual(
     general.map(row => row.id),
     [
-      'pending.fillColor',
       'pending.format',
       'pending.formatButton',
       'pending.type',
@@ -88,30 +96,19 @@ test('unmodelled Table Style controls are pending rows in the right groups', () 
   );
   assert.deepEqual(
     general.map(row => row.control),
-    ['select', 'text', 'button-icon', 'select', 'checkbox'],
+    ['text', 'button-icon', 'select', 'checkbox'],
   );
   assert.ok(general.every(row => row.pendingKey === 'table_style.pending.field'));
-  assert.equal(general.find(row => row.id === 'pending.fillColor')?.referenceKey, 'table_style.ref.none');
+  assert.equal(general.find(row => row.id === 'pending.format')?.referenceKey, 'table_style.ref.general');
   assert.equal(general.find(row => row.id === 'pending.type')?.referenceKey, 'table_style.row.data');
 
   const text = tableStylePendingRows(tableStyleTab('text'));
-  assert.deepEqual(text.map(row => row.id), ['pending.textStyleButton', 'pending.textColor', 'pending.textAngle']);
-  assert.equal(text.find(row => row.id === 'pending.textColor')?.referenceKey, 'table_style.ref.byblock');
+  assert.deepEqual(text.map(row => row.id), ['pending.textStyleButton', 'pending.textAngle']);
   assert.equal(text.find(row => row.id === 'pending.textAngle')?.referenceValue, '0');
 
   const borders = tableStylePendingRows(tableStyleTab('borders'));
-  assert.deepEqual(
-    borders.map(row => row.id),
-    [
-      'pending.lineweight',
-      'pending.linetype',
-      'pending.color',
-      'pending.doubleLine',
-      'pending.borderSpacing',
-    ],
-  );
-  assert.equal(borders.find(row => row.id === 'pending.doubleLine')?.control, 'checkbox');
-  assert.equal(borders.find(row => row.id === 'pending.borderSpacing')?.referenceValue, '0.0450');
+  assert.deepEqual(borders.map(row => row.id), ['pending.linetype']);
+  assert.equal(borders.find(row => row.id === 'pending.linetype')?.referenceKey, 'table_style.ref.byblock');
 
   assert.equal(tableStyleTab('general').showCellPreview, true);
   assert.equal(tableStyleTab('borders').showBorderButtons, true);
@@ -120,6 +117,13 @@ test('unmodelled Table Style controls are pending rows in the right groups', () 
     ['all', 'outside', 'inside', 'bottom', 'left', 'top', 'right', 'none'],
   );
   assert.equal(TABLE_STYLE_BORDER_BUTTONS.length, 8);
+  assert.deepEqual(
+    TABLE_STYLE_BORDER_BUTTONS.filter(button => button.kind === 'real').map(button => button.id),
+    ['all', 'bottom', 'left', 'top', 'right', 'none'],
+  );
+  const pendingButtons = TABLE_STYLE_BORDER_BUTTONS.filter(button => button.kind === 'pending');
+  assert.deepEqual(pendingButtons.map(button => button.id), ['outside', 'inside']);
+  assert.ok(pendingButtons.every(button => button.pendingKey === 'table_style.pending.border_buttons'));
 
   assert.equal(TABLE_STYLE_STARTING_TABLE.pendingKey, 'table_style.pending.starting_table');
   assert.deepEqual(TABLE_STYLE_STARTING_TABLE.actions.map(action => action.id), ['select', 'remove']);
@@ -161,6 +165,11 @@ test('Create New copies the snapshot into a whitespace-free style name', () => {
   assert.ok(copy.command?.startsWith('TABLESTYLE Standard_Copy '));
   assert.ok(copy.command?.includes('MARGIN 0.06 0.06'));
   assert.ok(copy.command?.includes('ROW DATA HEIGHT 2.5 TEXTSTYLE Standard ALIGN MC'));
+  assert.ok(copy.command?.includes('COLOR BYLAYER'));
+  assert.ok(copy.command?.includes('FILL NONE'));
+  assert.ok(copy.command?.includes('BORDERCOLOR BYLAYER'));
+  assert.ok(copy.command?.includes('LINEWEIGHT BYLAYER'));
+  assert.ok(copy.command?.includes('BORDER TOP SINGLE'));
   for (const kind of TABLE_ROW_KEYS) {
     assert.ok(copy.command?.includes(`ROW ${kind.toUpperCase()} `), kind);
   }
@@ -213,6 +222,12 @@ test('the Table Style dialog source renders manager, Modify tabs and pending pla
   assert.ok(modify.includes('data-pending="true"'));
   assert.ok(modify.includes('table-style__cell-preview'));
   assert.ok(modify.includes('TABLE_ALIGNMENT_CODES'));
+  assert.ok(modify.includes('ColorField'));
+  assert.ok(modify.includes('tableBorderButtonPatch'));
+  assert.ok(modify.includes('tableBorderButtonPressed'));
+  assert.ok(modify.includes('tableRowSetDoubleLine'));
+  assert.ok(modify.includes('tableRowSetBorderSpacing'));
+  assert.ok(modify.includes('data-border-button'));
 });
 
 test('all Table Style layout keys exist in both catalogs without a product name', () => {
@@ -269,7 +284,10 @@ test('all Table Style layout keys exist in both catalogs without a product name'
       }
     }
   }
-  for (const button of TABLE_STYLE_BORDER_BUTTONS) add(button.labelKey);
+  for (const button of TABLE_STYLE_BORDER_BUTTONS) {
+    add(button.labelKey);
+    if (button.kind === 'pending' && button.pendingKey) add(button.pendingKey);
+  }
   for (const action of TABLE_STYLE_MANAGER_ACTIONS) {
     add(action.labelKey);
     if (action.pendingKey) add(action.pendingKey);

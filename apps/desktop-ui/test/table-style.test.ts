@@ -10,9 +10,18 @@ import { commandTextForHost, splitCommandText } from '../src/commands/command-te
 import { isTableStyleArgument } from '../src/commands/argument-command-predicates.ts';
 import {
   TABLE_ALIGNMENT_CODES,
+  TABLE_BORDER_DEFAULT_DOUBLE_SPACING,
+  TABLE_BORDER_EDGES,
+  TABLE_LINEWEIGHT_OPTIONS,
   effectiveTableRow,
   isTableStyleDialogCommand,
+  tableBorderButtonPatch,
+  tableBorderButtonPressed,
+  tableRowBorderSpacing,
+  tableRowDoubleLine,
   tableRowLinked,
+  tableRowSetBorderSpacing,
+  tableRowSetDoubleLine,
   tableStyleDraft,
   tableStyleDraftErrorKey,
   tableStylePlan,
@@ -34,6 +43,32 @@ const style: CadTableStyleStatus = {
   dataRow: { textHeight: 2.5, textStyleName: 'Standard', alignment: 'MC' },
   titleSuppressed: false,
   headerSuppressed: false,
+};
+
+const fullBorder = (overrides = {}) => ({
+  visible: true,
+  doubleSpacing: 0.25,
+  color: { rgb: [0, 0, 255] as const, aci: 5 },
+  lineweightHundredths: 50,
+  ...overrides,
+});
+
+/** A snapshot carrying every additive appearance field the host projects. */
+const styled: CadTableStyleStatus = {
+  ...style,
+  dataRow: {
+    textHeight: 2.5,
+    textStyleName: 'Standard',
+    alignment: 'MC',
+    textColor: { rgb: [255, 0, 0], aci: 1 },
+    fillColor: { rgb: [255, 255, 0], aci: 2 },
+    borders: {
+      top: fullBorder(),
+      right: fullBorder(),
+      bottom: fullBorder(),
+      left: fullBorder(),
+    },
+  },
 };
 const baseStatus = {
   documentLabel: 'plan.dwg', entityCount: 1, loading: false, importProgress: null,
@@ -96,8 +131,13 @@ test('the draft maps the live style and emits only changed TABLESTYLE fields', (
   };
   assert.equal(
     tableStylePlan(style, renamed).command,
-    'TABLESTYLE Report MARGIN 0.2 0.3 TITLE ON HEADER OFF ROW DATA HEIGHT 2.5 TEXTSTYLE Standard ALIGN MC '
-    + 'ROW TITLE HEIGHT 6 TEXTSTYLE Standard ALIGN TL ROW HEADER HEIGHT 2.5 TEXTSTYLE Standard ALIGN MC '
+    'TABLESTYLE Report MARGIN 0.2 0.3 TITLE ON HEADER OFF '
+    + 'ROW DATA HEIGHT 2.5 TEXTSTYLE Standard ALIGN MC COLOR BYLAYER FILL NONE BORDERCOLOR BYLAYER '
+    + 'LINEWEIGHT BYLAYER BORDER TOP SINGLE BORDER RIGHT SINGLE BORDER BOTTOM SINGLE BORDER LEFT SINGLE '
+    + 'ROW TITLE HEIGHT 6 TEXTSTYLE Standard ALIGN TL COLOR BYLAYER FILL NONE BORDERCOLOR BYLAYER '
+    + 'LINEWEIGHT BYLAYER BORDER TOP SINGLE BORDER RIGHT SINGLE BORDER BOTTOM SINGLE BORDER LEFT SINGLE '
+    + 'ROW HEADER HEIGHT 2.5 TEXTSTYLE Standard ALIGN MC COLOR BYLAYER FILL NONE BORDERCOLOR BYLAYER '
+    + 'LINEWEIGHT BYLAYER BORDER TOP SINGLE BORDER RIGHT SINGLE BORDER BOTTOM SINGLE BORDER LEFT SINGLE '
     + 'DESC BOM style',
   );
   assert.equal(tableStylePlan(style, renamed).changed, true);
@@ -130,6 +170,14 @@ test('linked title/header rows inherit data until edited; invalid drafts are ref
     [{ rows: { ...draft.rows, data: { ...draft.rows.data, textStyleName: '' } } }, 'table_style.error.text_style_required'],
     [{ rows: { ...draft.rows, data: { ...draft.rows.data, textStyleName: 'Bad Name' } } }, 'table_style.error.text_style_invalid'],
     [{ rows: { ...draft.rows, data: { ...draft.rows.data, alignment: 'XX' as never } } }, 'table_style.error.alignment_invalid'],
+    [{ rows: { ...draft.rows, data: { ...draft.rows.data, textColor: 'aci:0' } } }, 'table_style.error.color_invalid'],
+    [{ rows: { ...draft.rows, data: { ...draft.rows.data, fillColor: 'aci:256' } } }, 'table_style.error.color_invalid'],
+    [{ rows: { ...draft.rows, data: { ...draft.rows.data, fillColor: 'NOPE' } } }, 'table_style.error.color_invalid'],
+    [{ rows: { ...draft.rows, data: { ...draft.rows.data, borderColor: 'MIXED' } } }, 'table_style.error.color_invalid'],
+    [{ rows: { ...draft.rows, data: { ...draft.rows.data, lineweight: '0.37' } } }, 'table_style.error.lineweight_invalid'],
+    [{ rows: { ...draft.rows, data: { ...draft.rows.data, borders: { ...draft.rows.data.borders, top: { visible: true, spacing: '' } } } } }, 'table_style.error.spacing_required'],
+    [{ rows: { ...draft.rows, data: { ...draft.rows.data, borders: { ...draft.rows.data.borders, top: { visible: true, spacing: '-1' } } } } }, 'table_style.error.spacing_negative'],
+    [{ rows: { ...draft.rows, data: { ...draft.rows.data, borders: { ...draft.rows.data.borders, top: { visible: true, spacing: 'abc' } } } } }, 'table_style.error.spacing_invalid'],
   ] as const) {
     const bad = { ...draft, ...patch } as TableStyleDraft;
     assert.equal(tableStyleDraftErrorKey(style, bad), key, JSON.stringify(patch));
@@ -147,12 +195,205 @@ test('linked title/header rows inherit data until edited; invalid drafts are ref
   assert.equal(TABLE_ALIGNMENT_CODES.length, 9);
 });
 
+test('the draft maps the modelled row appearance and emits only changed TABLESTYLE fields', () => {
+  const draft = tableStyleDraft(styled);
+  assert.equal(draft.rows.data.textColor, 'aci:1');
+  assert.equal(draft.rows.data.fillColor, 'aci:2');
+  assert.equal(draft.rows.data.borderColor, 'aci:5');
+  assert.equal(draft.rows.data.lineweight, '0.50');
+  assert.equal(draft.rows.data.borders.top.visible, true);
+  assert.equal(draft.rows.data.borders.top.spacing, '0.25');
+  assert.equal(tableRowDoubleLine(draft.rows.data), true);
+  assert.equal(tableRowBorderSpacing(draft.rows.data), '0.25');
+  assert.deepEqual(tableStylePlan(styled, draft), { command: null, errorKey: null, changed: false });
+
+  const changed = {
+    ...draft,
+    rows: {
+      ...draft.rows,
+      data: {
+        ...draft.rows.data,
+        textColor: 'aci:3',
+        fillColor: 'NONE',
+        borderColor: 'BYLAYER',
+        lineweight: '0.25',
+        borders: {
+          ...draft.rows.data.borders,
+          top: { visible: false, spacing: '0.25' },
+        },
+      },
+    },
+  };
+  assert.equal(
+    tableStylePlan(styled, changed).command,
+    'TABLESTYLE ROW DATA COLOR 3 FILL NONE BORDERCOLOR BYLAYER LINEWEIGHT 0.25 BORDER TOP OFF',
+  );
+  // Clearing a fill sends the symbolic `NONE` and clearing a colour `BYLAYER`.
+  const cleared = {
+    ...draft,
+    rows: { ...draft.rows, data: { ...draft.rows.data, fillColor: 'NONE', textColor: 'BYLAYER' } },
+  };
+  assert.equal(
+    tableStylePlan(styled, cleared).command,
+    'TABLESTYLE ROW DATA COLOR BYLAYER FILL NONE',
+  );
+  // A new double-line spacing on a visible edge is sent with its value.
+  const spaced = {
+    ...draft,
+    rows: {
+      ...draft.rows,
+      data: {
+        ...draft.rows.data,
+        borders: {
+          ...draft.rows.data.borders,
+          top: { visible: true, spacing: '0.4' },
+        },
+      },
+    },
+  };
+  assert.equal(
+    tableStylePlan(styled, spaced).command,
+    'TABLESTYLE ROW DATA BORDER TOP DOUBLE 0.4',
+  );
+  // Hiding an edge with a stored double spacing and changing that spacing in
+  // one write keeps the spacing: the plan states it before `OFF`.
+  const hiddenSpaced = {
+    ...draft,
+    rows: {
+      ...draft.rows,
+      data: {
+        ...draft.rows.data,
+        borders: {
+          ...draft.rows.data.borders,
+          top: { visible: false, spacing: '0.4' },
+        },
+      },
+    },
+  };
+  assert.equal(
+    tableStylePlan(styled, hiddenSpaced).command,
+    'TABLESTYLE ROW DATA BORDER TOP DOUBLE 0.4 BORDER TOP OFF',
+  );
+});
+
+test('double-line and border-pattern helpers update all four edges or one edge', () => {
+  const draft = tableStyleDraft(style);
+  const row = draft.rows.data;
+  assert.equal(TABLE_BORDER_EDGES.length, 4);
+  assert.equal(TABLE_BORDER_EDGES.every(edge => row.borders[edge].visible), true);
+  assert.equal(tableBorderButtonPressed(row, 'all'), true);
+  assert.equal(tableBorderButtonPressed(row, 'none'), false);
+
+  const none = { ...row, ...tableBorderButtonPatch(row, 'none') };
+  assert.equal(TABLE_BORDER_EDGES.every(edge => !none.borders[edge].visible), true);
+  assert.equal(tableBorderButtonPressed(none, 'none'), true);
+  assert.equal(tableBorderButtonPressed(none, 'all'), false);
+  const top = { ...none, ...tableBorderButtonPatch(none, 'top') };
+  assert.equal(top.borders.top.visible, true);
+  assert.equal(top.borders.right.visible, false);
+  assert.equal(tableBorderButtonPressed(top, 'top'), true);
+  const all = { ...top, ...tableBorderButtonPatch(top, 'all') };
+  assert.equal(TABLE_BORDER_EDGES.every(edge => all.borders[edge].visible), true);
+  assert.deepEqual(tableBorderButtonPatch(row, 'outside'), {});
+  assert.deepEqual(tableBorderButtonPatch(row, 'inside'), {});
+  assert.equal(tableBorderButtonPressed(row, 'outside'), false);
+
+  const off = { ...row, ...tableRowSetDoubleLine(row, false) };
+  assert.equal(tableRowDoubleLine(off), false);
+  assert.equal(TABLE_BORDER_EDGES.every(edge => off.borders[edge].spacing === '0'), true);
+  const on = { ...off, ...tableRowSetDoubleLine(off, true) };
+  assert.equal(tableRowDoubleLine(on), true);
+  assert.equal(
+    TABLE_BORDER_EDGES.every(edge => on.borders[edge].spacing === TABLE_BORDER_DEFAULT_DOUBLE_SPACING),
+    true,
+  );
+  const overridden = { ...on, ...tableRowSetBorderSpacing(on, '0.3') };
+  assert.equal(TABLE_BORDER_EDGES.every(edge => overridden.borders[edge].spacing === '0.3'), true);
+  assert.equal(tableRowBorderSpacing(overridden), '0.3');
+  assert.equal(TABLE_LINEWEIGHT_OPTIONS.includes('0.25'), true);
+  assert.equal(TABLE_LINEWEIGHT_OPTIONS.includes('0.37'), false);
+});
+
+test('stored true colours and per-edge differences are kept until replaced, and blocked on rename', () => {
+  const trueColor: CadTableStyleStatus = {
+    ...styled,
+    dataRow: {
+      ...styled.dataRow,
+      textColor: { rgb: [12, 34, 56] },
+      borders: {
+        ...styled.dataRow.borders,
+        top: { ...styled.dataRow.borders.top, color: { rgb: [12, 34, 56] } },
+      },
+    },
+  };
+  const draft = tableStyleDraft(trueColor);
+  assert.equal(draft.rows.data.textColor, '#0c2236');
+  assert.equal(draft.rows.data.borderColor, 'MIXED');
+  assert.equal(tableStylePlan(trueColor, draft).changed, false);
+
+  // Changing another field leaves the true colour and mixed border colour alone.
+  const heightOnly = {
+    ...draft,
+    rows: { ...draft.rows, data: { ...draft.rows.data, textHeight: '4' } },
+  };
+  assert.equal(
+    tableStylePlan(trueColor, heightOnly).command,
+    'TABLESTYLE ROW DATA HEIGHT 4 TEXTSTYLE Standard ALIGN MC',
+  );
+  // A palette pick replaces the true colour through the typed field.
+  const palette = {
+    ...heightOnly,
+    rows: { ...heightOnly.rows, data: { ...heightOnly.rows.data, textColor: 'aci:7' } },
+  };
+  assert.equal(
+    tableStylePlan(trueColor, palette).command,
+    'TABLESTYLE ROW DATA HEIGHT 4 TEXTSTYLE Standard ALIGN MC COLOR 7',
+  );
+  // A non-writable token cannot be written on its own.
+  const badPick = {
+    ...draft,
+    rows: { ...draft.rows, data: { ...draft.rows.data, textColor: '#112233' } },
+  };
+  assert.equal(tableStylePlan(trueColor, badPick).errorKey, 'table_style.error.color_invalid');
+  // Renaming cannot preserve a true colour or a mixed border colour.
+  assert.equal(
+    tableStylePlan(trueColor, { ...draft, name: 'Report' }).errorKey,
+    'table_style.error.appearance_unexpressible',
+  );
+  // Once every row set's values are writable, the rename plan resends every field.
+  const fixed = { ...draft.rows.data, textColor: 'aci:7', borderColor: 'aci:5' };
+  const unified = {
+    ...draft,
+    name: 'Report',
+    rows: {
+      ...draft.rows,
+      data: fixed,
+      title: { ...draft.rows.title, textColor: 'aci:7', borderColor: 'aci:5' },
+      header: { ...draft.rows.header, textColor: 'aci:7', borderColor: 'aci:5' },
+    },
+  };
+  const copy = tableStylePlan(trueColor, unified);
+  assert.equal(copy.errorKey, null);
+  assert.ok(copy.command?.startsWith('TABLESTYLE Report '));
+  assert.ok(copy.command?.includes('COLOR 7'));
+  assert.ok(copy.command?.includes('BORDERCOLOR 5'));
+});
+
 test('tableStyle status parses strictly and is optional for older hosts', () => {
   const status = parseCadStatus({ ...baseStatus, tableStyle: style });
   assert.equal(tableStyleOf(status)?.name, 'Standard');
   assert.equal(tableStyleOf(parseCadStatus({ ...baseStatus })), null);
   const distinct = { ...style, titleRow: { textHeight: 6, textStyleName: 'Standard', alignment: 'TL' }, titleSuppressed: true };
   assert.equal(tableStyleOf(parseCadStatus({ ...baseStatus, tableStyle: distinct }))?.titleRow?.textHeight, 6);
+  // The additive appearance fields parse strictly when present.
+  const parsed = parseCadStatus({ ...baseStatus, tableStyle: styled });
+  assert.equal(tableStyleOf(parsed)?.dataRow.textColor?.aci, 1);
+  assert.equal(tableStyleOf(parsed)?.dataRow.fillColor?.rgb[2], 0);
+  assert.equal(tableStyleOf(parsed)?.dataRow.borders?.top.lineweightHundredths, 50);
+  assert.equal(tableStyleOf(parsed)?.dataRow.borders?.left.doubleSpacing, 0.25);
+  // A true colour has no canonical ACI index and is still a valid colour.
+  const trueColor = { ...styled, dataRow: { ...styled.dataRow, textColor: { rgb: [12, 34, 56], aci: null } } };
+  assert.equal(tableStyleOf(parseCadStatus({ ...baseStatus, tableStyle: trueColor }))?.dataRow.textColor?.rgb[1], 34);
   for (const bad of [
     { ...style, tableId: '' },
     { ...style, name: '' },
@@ -161,6 +402,19 @@ test('tableStyle status parses strictly and is optional for older hosts', () => 
     { ...style, dataRow: { ...style.dataRow, textHeight: 0 } },
     { ...style, titleRow: { textHeight: '6', textStyleName: 'Standard', alignment: 'TL' } },
     { ...style, headerSuppressed: 'no' },
+    { ...styled, dataRow: { ...styled.dataRow, textColor: { rgb: [255, 0] } } },
+    { ...styled, dataRow: { ...styled.dataRow, textColor: { rgb: [255, 0, 0.5], aci: 1 } } },
+    { ...styled, dataRow: { ...styled.dataRow, textColor: { rgb: [255, 0, 0], aci: 0 } } },
+    { ...styled, dataRow: { ...styled.dataRow, fillColor: { rgb: [256, 0, 0], aci: 1 } } },
+    { ...styled, dataRow: { ...styled.dataRow, fillColor: { rgb: [255, 255, 0], aci: 256 } } },
+    { ...styled, dataRow: { ...styled.dataRow, textColor: { rgb: [0, 0, 0], aci: 1 } } },
+    { ...styled, dataRow: { ...styled.dataRow, borders: { top: fullBorder(), right: fullBorder(), bottom: fullBorder() } } },
+    { ...styled, dataRow: { ...styled.dataRow, borders: { ...styled.dataRow.borders, top: fullBorder({ visible: 'yes' }) } } },
+    { ...styled, dataRow: { ...styled.dataRow, borders: { ...styled.dataRow.borders, top: fullBorder({ doubleSpacing: -0.1 }) } } },
+    { ...styled, dataRow: { ...styled.dataRow, borders: { ...styled.dataRow.borders, top: fullBorder({ color: { rgb: [0, 0, 255], aci: 999 } }) } } },
+    { ...styled, dataRow: { ...styled.dataRow, borders: { ...styled.dataRow.borders, top: fullBorder({ lineweightHundredths: 1.5 }) } } },
+    { ...styled, dataRow: { ...styled.dataRow, borders: { ...styled.dataRow.borders, top: fullBorder({ lineweightHundredths: -1 }) } } },
+    { ...styled, dataRow: { ...styled.dataRow, borders: { ...styled.dataRow.borders, top: fullBorder({ lineweightHundredths: 70000 }) } } },
   ]) {
     assert.throws(() => parseCadStatus({ ...baseStatus, tableStyle: bad }), /CAD_STATUS_INVALID/);
   }
@@ -213,6 +467,13 @@ test('the Table Style dialog mounts through the shared chrome surface and keys e
       'table_style.error.height_invalid', 'table_style.error.height_positive',
       'table_style.error.text_style_required', 'table_style.error.text_style_invalid',
       'table_style.error.alignment_invalid', 'table_style.error.failed',
+      'table_style.mixed', 'table_style.error.spacing_required',
+      'table_style.error.spacing_invalid', 'table_style.error.spacing_negative',
+      'table_style.error.color_invalid', 'table_style.error.lineweight_invalid',
+      'table_style.error.appearance_unexpressible',
+      'table_style.note.color_palette', 'table_style.note.border_color_palette',
+      'table_style.note.border_lineweight', 'table_style.note.border_spacing',
+      'table_style.pending.border_buttons',
       'draw.kind.tablestyle', 'draw.kind.tablestyle.hint']) {
       assert.equal(typeof catalog[key], 'string', key);
       assert.ok(catalog[key].trim().length > 0, key);
