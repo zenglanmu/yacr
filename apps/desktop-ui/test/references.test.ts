@@ -18,6 +18,9 @@ import { commandTextForHost, splitCommandText } from '../src/commands/command-te
 import {
   detachXrefCommand, findReferenceRow, quoteXrefName, xrefDetachRefusalKey, xrefDetachTransition,
 } from '../src/references/xref-detach.ts';
+import {
+  unloadXrefCommand, xrefUnloadRefusalKey, xrefUnloadTransition,
+} from '../src/references/xref-unload.ts';
 import { readCatalog, readModule } from './helpers.ts';
 
 const base = {
@@ -159,23 +162,25 @@ test('the References panel and the classic panel share the one referenceRows pro
   assert.ok(classic.includes('const rows = referenceRows(shell.status);'));
 });
 
-test('detach is a live per-row action while the other five stay disabled with accurate reasons', async () => {
+test('detach and unload are live per-row actions while the other four stay disabled with accurate reasons', async () => {
   assert.deepEqual(REFERENCE_ACTIONS.map(action => action.id), [
     'attach', 'detach', 'reload', 'unload', 'bind', 'change_path',
   ]);
   const detach = REFERENCE_ACTIONS.find(action => action.id === 'detach');
   assert.ok(detach, 'detach is declared');
   assert.equal(detach.refusalKey, null, 'detach has no disabled refusal');
+  const unload = REFERENCE_ACTIONS.find(action => action.id === 'unload');
+  assert.ok(unload, 'unload is declared');
+  assert.equal(unload.refusalKey, null, 'unload has no disabled refusal');
   assert.deepEqual(REFERENCE_DISABLED_ACTIONS.map(action => action.id), [
-    'attach', 'reload', 'unload', 'bind', 'change_path',
+    'attach', 'reload', 'bind', 'change_path',
   ]);
   assert.deepEqual(CLASSIC_XREF_DISABLED_ACTIONS.map(action => action.id), [
-    'attach', 'reload', 'unload', 'bind', 'change_path',
+    'attach', 'reload', 'bind', 'change_path',
   ]);
   assert.deepEqual(CLASSIC_XREF_DISABLED_ACTIONS.map(action => action.code), [
     'classicxref.attach_unsupported', 'classicxref.reload_unsupported',
-    'classicxref.unload_unsupported', 'classicxref.bind_unsupported',
-    'classicxref.change_path_unsupported',
+    'classicxref.bind_unsupported', 'classicxref.change_path_unsupported',
   ]);
   const en = await readCatalog('en');
   const zh = await readCatalog('zh-CN');
@@ -189,38 +194,71 @@ test('detach is a live per-row action while the other five stay disabled with ac
     }
   }
   assert.match(en['references.actions.note'], /Detach/i);
+  assert.match(en['references.actions.note'], /Unload/i);
   assert.match(en['references.actions.note'], /no write API/i);
   assert.match(en['references.actions.note'], /-XREF DETACH/);
+  assert.match(en['references.actions.note'], /-XREF UNLOAD/);
   assert.match(zh['references.actions.note'], /拆离/);
+  assert.match(zh['references.actions.note'], /卸载/);
   assert.match(zh['references.actions.note'], /写 API/);
+  assert.match(zh['references.actions.note'], /-XREF UNLOAD/);
   for (const action of REFERENCE_DISABLED_ACTIONS) {
     for (const [locale, catalog] of [['en', en], ['zh-CN', zh]]) {
       assert.equal(typeof catalog[action.labelKey], 'string', `${locale} missing ${action.labelKey}`);
       assert.equal(typeof catalog[action.refusalKey], 'string', `${locale} missing ${action.refusalKey}`);
       assert.doesNotMatch(catalog[action.refusalKey], /autocad|2024/i, `${locale} ${action.refusalKey}`);
     }
-    assert.match(en[action.refusalKey], /builder-only|no write API/i, action.refusalKey);
-    assert.match(zh[action.refusalKey], /builder-only/, action.refusalKey);
+    assert.match(en[action.refusalKey], /no write API|merge entry/i, action.refusalKey);
+    assert.match(zh[action.refusalKey], /写 API|合并入口/, action.refusalKey);
   }
   for (const action of CLASSIC_XREF_DISABLED_ACTIONS) {
     for (const [locale, catalog] of [['en', en], ['zh-CN', zh]]) {
       assert.equal(typeof catalog[action.labelKey], 'string', `${locale} missing ${action.labelKey}`);
       assert.equal(typeof catalog[action.refusalKey], 'string', `${locale} missing ${action.refusalKey}`);
-      assert.match(catalog[action.refusalKey], /builder-only|no write API/i, `${locale} ${action.refusalKey}`);
+      assert.match(catalog[action.refusalKey], /no write API|merge entry|写 API|合并入口/,
+        `${locale} ${action.refusalKey}`);
       assert.doesNotMatch(catalog[action.refusalKey], /autocad|2024/i, `${locale} ${action.refusalKey}`);
     }
-    assert.match(en[action.refusalKey], /builder-only|no write API/i, action.refusalKey);
-    assert.match(zh[action.refusalKey], /builder-only/, action.refusalKey);
+    assert.match(en[action.refusalKey], /no write API|merge entry/i, action.refusalKey);
+    assert.match(zh[action.refusalKey], /写 API|合并入口/, action.refusalKey);
+    assert.ok(en[action.refusalKey].startsWith(`${action.code}:`),
+      `${action.refusalKey} keeps its stable code`);
+    assert.ok(zh[action.refusalKey].startsWith(`${action.code}：`),
+      `${action.refusalKey} keeps its stable code`);
   }
+  assert.match(en['references.refusal.change_path'], /merge entry/i,
+    'Change Path names the missing attach/reload merge entry');
+  assert.match(zh['references.refusal.change_path'], /合并入口/,
+    'Change Path names the missing attach/reload merge entry');
+  assert.match(en['classicxref.refusal.change_path'], /merge entry/i);
+  assert.match(zh['classicxref.refusal.change_path'], /合并入口/);
   for (const locale of ['en', 'zh-CN']) {
     const catalog = locale === 'en' ? en : zh;
     assert.equal(catalog['references.refusal.detach'], undefined,
       `${locale} no longer claims detach is unavailable`);
     assert.equal(catalog['classicxref.refusal.detach'], undefined,
       `${locale} no longer claims classic detach is unavailable`);
+    assert.equal(catalog['references.refusal.unload'], undefined,
+      `${locale} no longer claims unload is unavailable`);
+    assert.equal(catalog['classicxref.refusal.unload'], undefined,
+      `${locale} no longer claims classic unload is unavailable`);
+    assert.equal(catalog['classicxref.action.unload'], undefined,
+      `${locale} no longer keeps the classic-only unload label`);
     assert.doesNotMatch(catalog['references.actions.note'], /autocad|2024/i);
     assert.doesNotMatch(catalog['classicxref.refusal.note'], /autocad|2024/i);
   }
+  for (const modulePath of [
+    'references/references.ts', 'components/ReferencesPanel.tsx', 'components/ClassicXrefPanel.tsx',
+  ]) {
+    const text = await readModule(modulePath);
+    assert.equal(text.includes('unload_unsupported'), false,
+      `${modulePath} no longer references the removed classicxref.unload_unsupported code`);
+  }
+  assert.equal(
+    CLASSIC_XREF_DISABLED_ACTIONS.some(action => action.code === 'classicxref.unload_unsupported'),
+    false,
+    'the host no longer emits classicxref.unload_unsupported',
+  );
   assert.deepEqual(Object.keys(REFERENCE_KIND_KEYS).sort(), ['attached', 'overlay']);
 });
 
@@ -229,8 +267,8 @@ test('the XREF command copy describes the real panel and the removed contradicti
   const zh = await readCatalog('zh-CN');
   assert.match(en['draw.kind.externalreferences.hint'], /References panel/i);
   assert.match(en['draw.kind.externalreferences.hint'], /RESOURCES/);
-  assert.match(en['draw.kind.externalreferences.hint'], /builder-only/);
   assert.match(en['draw.kind.externalreferences.hint'], /no write API/i);
+  assert.match(en['draw.kind.externalreferences.hint'], /-XREF UNLOAD/);
   assert.doesNotMatch(en['draw.kind.externalreferences.hint'], /no External References palette/i);
   assert.match(en['draw.kind.externalreferencesclose.hint'], /closes the References panel/i);
   assert.match(zh['draw.kind.externalreferences.hint'], /外部引用面板/);
@@ -241,6 +279,12 @@ test('the XREF command copy describes the real panel and the removed contradicti
   ]) {
     assert.doesNotMatch(en[key], /autocad|2024/i, key);
     assert.doesNotMatch(zh[key], /autocad|2024/i, key);
+  }
+  for (const key of ['draw.kind.xref.hint', 'draw.kind.classicxref.hint']) {
+    assert.match(en[key], /-XREF DETACH/);
+    assert.match(en[key], /-XREF UNLOAD/);
+    assert.match(zh[key], /-XREF DETACH/);
+    assert.match(zh[key], /-XREF UNLOAD/);
   }
   const rust = await readFile(
     new URL('../../../crates/cad-app/src/app_extended_attrs5.rs', import.meta.url),
@@ -298,6 +342,10 @@ test('the panel renders the shared rows and disables only the still-unsupported 
   assert.ok(panel.includes('XrefDetachDialog'), 'confirmation is dialog-backed');
   assert.ok(panel.includes('xrefDetachRefusalKey'), 'row eligibility is explicit');
   assert.ok(panel.includes('detach.requestDetach(row)'), 'a row asks for Detach confirmation');
+  assert.ok(panel.includes('useXrefUnload'), 'Unload uses the shared controller');
+  assert.ok(panel.includes('XrefUnloadDialog'), 'Unload confirmation is dialog-backed');
+  assert.ok(panel.includes('xrefUnloadRefusalKey'), 'Unload row eligibility is explicit');
+  assert.ok(panel.includes('unload.requestUnload(row)'), 'a row asks for Unload confirmation');
   assert.equal(panel.includes('invoke('), false, 'a disabled action dispatches nothing');
   assert.equal(panel.includes('RELOAD'), false, 'no invented reload action');
   assert.equal(panel.includes('LOCATE'), false, 'no invented locate action');
@@ -337,6 +385,36 @@ test('Detach is offered only for a top-level named row with an open drawing and 
   assert.equal(findReferenceRow(status({ references: [] }), 'plan-base'), null);
 });
 
+test('Unload is offered only for a loaded direct named row with an open drawing and no busy command', () => {
+  const rows = referenceRows(status({
+    documentLabel: 'plan.dwg',
+    references: [
+      reference(),
+      reference({ name: 'overlay-site', overlay: true }),
+      reference({ name: 'nested-detail', depth: 1 }),
+      reference({ name: 'already-unloaded', status: 'unloaded', resolvedPath: null }),
+      reference({ name: 'not-found', status: 'missing', resolvedPath: null }),
+      reference({ name: 'bad"name' }),
+    ],
+  }));
+  assert.equal(rows.length, 6);
+  assert.equal(xrefUnloadRefusalKey(rows[0], { documentOpen: true }), null);
+  assert.equal(xrefUnloadRefusalKey(rows[0], { documentOpen: false }),
+    'references.unload.refusal.no_document');
+  assert.equal(xrefUnloadRefusalKey(rows[0], { documentOpen: true, busy: true }),
+    'references.unload.refusal.busy');
+  assert.equal(xrefUnloadRefusalKey(rows[1], { documentOpen: true }), null,
+    'a loaded overlay is a direct reference and can be unloaded');
+  assert.equal(xrefUnloadRefusalKey(rows[2], { documentOpen: true }),
+    'references.unload.refusal.nested', 'nested references are unloaded via their parent');
+  assert.equal(xrefUnloadRefusalKey(rows[3], { documentOpen: true }),
+    'references.unload.refusal.not_loaded', 'an already unloaded row stays disabled');
+  assert.equal(xrefUnloadRefusalKey(rows[4], { documentOpen: true }),
+    'references.unload.refusal.not_loaded', 'a missing row is not loaded content');
+  assert.equal(xrefUnloadRefusalKey(rows[5], { documentOpen: true }),
+    'references.unload.refusal.invalid_name');
+});
+
 test('Detach builds the exact quoted -XREF DETACH host command', () => {
   assert.equal(quoteXrefName('plan-base'), '"plan-base"');
   assert.equal(detachXrefCommand('plan-base'), '-XREF DETACH "plan-base"');
@@ -344,6 +422,14 @@ test('Detach builds the exact quoted -XREF DETACH host command', () => {
   assert.equal(detachXrefCommand(''), null);
   assert.equal(detachXrefCommand('bad"name'), null);
   assert.equal(detachXrefCommand('bad\nname'), null);
+});
+
+test('Unload builds the exact quoted -XREF UNLOAD host command', () => {
+  assert.equal(unloadXrefCommand('plan-base'), '-XREF UNLOAD "plan-base"');
+  assert.equal(unloadXrefCommand('Base Plan'), '-XREF UNLOAD "Base Plan"');
+  assert.equal(unloadXrefCommand(''), null);
+  assert.equal(unloadXrefCommand('bad"name'), null);
+  assert.equal(unloadXrefCommand('bad\nname'), null);
 });
 
 test('-XREF admits DETACH with quote-aware names and preserves the typed name spelling', () => {
@@ -368,6 +454,42 @@ test('-XREF admits DETACH with quote-aware names and preserves the typed name sp
     commandTextForHost(splitCommandText(lowercaseKeyword), lowercaseKeyword),
     '-XREF detach "Base Plan"',
     'the tail is forwarded byte for byte; the host matches the keyword case-insensitively',
+  );
+});
+
+test('-XREF admits UNLOAD and U with quote-aware names and preserves the typed tail', () => {
+  const spec = ARGUMENT_COMMANDS['-XREF'];
+  assert.ok(spec, '-XREF has a local argument grammar');
+  assert.equal(spec.parse('UNLOAD "plan-base"'), true);
+  assert.equal(spec.parse('unload "Base Plan" "Other"'), true);
+  assert.equal(spec.parse('U "plan-base"'), true, 'the host accepts the U abbreviation');
+  assert.equal(spec.parse('UNLOAD "Base Plan" UNLOAD'), true, 'names are data, not keywords');
+  assert.equal(spec.parse('unload "plan-base"'), true, 'the keyword is case-insensitive');
+  assert.equal(spec.parse('UNLOAD'), false, 'UNLOAD needs at least one name');
+  assert.equal(spec.parse('U'), false, 'the abbreviation still needs a name');
+  assert.equal(spec.parse('UNLOAD ""'), false, 'empty names are refused');
+  assert.equal(spec.parse('UNLOAD " "'), false, 'whitespace-only names are refused by the host');
+  assert.equal(spec.parse('UNLOAD "unbalanced'), false, 'unbalanced quotes are refused');
+  assert.equal(spec.parse('UNLOAD "bad\nname"'), false, 'control characters are refused');
+  assert.equal(spec.parse('UPLOAD "plan-base"'), false, 'other options stay outside this grammar');
+  assert.equal(spec.parse('DETACH "plan-base"'), true, 'DETACH stays admitted');
+  assert.equal(spec.parse('D "plan-base"'), true, 'the D abbreviation stays admitted');
+  assert.equal(spec.requiresArgument, undefined, 'bare -XREF remains the read-only report');
+
+  const typed = ' -xref UNLOAD "Base Plan" ';
+  assert.equal(commandTextForHost(splitCommandText(typed), typed), '-XREF UNLOAD "Base Plan"',
+    'the selector is upper-cased but the reference name keeps its typed case');
+  const lowercaseKeyword = '-XREF unload "Base Plan"';
+  assert.equal(
+    commandTextForHost(splitCommandText(lowercaseKeyword), lowercaseKeyword),
+    '-XREF unload "Base Plan"',
+    'the tail is forwarded byte for byte; the host matches the keyword case-insensitively',
+  );
+  const abbreviation = '-xref u "base plan"';
+  assert.equal(
+    commandTextForHost(splitCommandText(abbreviation), abbreviation),
+    '-XREF u "base plan"',
+    'the U abbreviation and the name spelling are kept in the tail',
   );
 });
 
@@ -440,29 +562,144 @@ test('a failed Detach keeps the row and shows the host words; success requires r
   );
 });
 
+test('a failed Unload keeps the row and shows the host words; success requires the host row to become unloaded', () => {
+  const withRow = status({ documentLabel: 'plan.dwg', references: [reference()] });
+  const baseline = { status: withRow, statusError: '', commandResult: null };
+  const accepted = { kind: 'accepted', command: '-XREF UNLOAD "plan-base"' };
+  const unloaded = status({
+    documentLabel: 'plan.dwg',
+    references: [reference({ status: 'unloaded', resolvedPath: null })],
+  });
+
+  assert.deepEqual(
+    xrefUnloadTransition({ targetName: 'plan-base', baseline, status: withRow, commandResult: accepted }),
+    { kind: 'wait' },
+    'an accepted queue entry is not completion while the host row is still loaded',
+  );
+  assert.deepEqual(
+    xrefUnloadTransition({ targetName: 'plan-base', baseline, status: unloaded, commandResult: accepted }),
+    { kind: 'succeeded' },
+    'the row status becoming unloaded is the unload success signal',
+  );
+  const refreshedRows = referenceRows(unloaded);
+  assert.equal(refreshedRows.length, 1, 'unload keeps the reference row');
+  assert.equal(refreshedRows[0].name, 'plan-base');
+  assert.equal(refreshedRows[0].status, 'unloaded');
+  assert.equal(refreshedRows[0].statusKey, 'references.status.unloaded');
+  assert.equal(refreshedRows[0].tone, 'muted');
+
+  const vanished = status({ documentLabel: 'plan.dwg', references: [] });
+  assert.deepEqual(
+    xrefUnloadTransition({ targetName: 'plan-base', baseline, status: vanished, commandResult: accepted }),
+    { kind: 'wait' },
+    'a disappearing row is not unload success; the host keeps the row',
+  );
+
+  const hostError = 'xref.unload_locked: external reference plan-base is locked';
+  const failedStatus = status({
+    documentLabel: 'plan.dwg',
+    references: [reference()],
+    error: hostError,
+  });
+  assert.deepEqual(
+    xrefUnloadTransition({
+      targetName: 'plan-base',
+      baseline,
+      status: failedStatus,
+      commandResult: accepted,
+    }),
+    { kind: 'failed', failure: { kind: 'host', detail: hostError } },
+    'host refusal prose is carried verbatim',
+  );
+  assert.equal(referenceRows(failedStatus).some(row => row.name === 'plan-base' && row.status === 'loaded'),
+    true, 'failure leaves the host row in place and loaded; nothing is changed locally');
+
+  const alreadyError = 'xref.unload_already: external reference plan-base is already unloaded; nothing was changed';
+  assert.deepEqual(
+    xrefUnloadTransition({
+      targetName: 'plan-base',
+      baseline,
+      status: withRow,
+      commandResult: { kind: 'failed', command: '-XREF UNLOAD "plan-base"', error: alreadyError },
+    }),
+    { kind: 'failed', failure: { kind: 'host', detail: alreadyError } },
+    'a host command failure keeps the host words',
+  );
+  assert.deepEqual(
+    xrefUnloadTransition({
+      targetName: 'plan-base',
+      baseline,
+      status: withRow,
+      commandResult: { kind: 'unsupported', command: '-XREF UNLOAD "plan-base"', reasonKey: 'command.unsupported' },
+    }),
+    {
+      kind: 'failed',
+      failure: {
+        kind: 'local',
+        key: 'command.unsupported',
+        params: { command: '-XREF UNLOAD "plan-base"' },
+      },
+    },
+  );
+  assert.deepEqual(
+    xrefUnloadTransition({
+      targetName: 'plan-base',
+      baseline,
+      status: withRow,
+      commandResult: { kind: 'blocked', command: '-XREF UNLOAD "plan-base"', messageKey: 'plugin.veto' },
+    }),
+    {
+      kind: 'failed',
+      failure: {
+        kind: 'local',
+        key: 'plugin.veto',
+        params: { command: '-XREF UNLOAD "plan-base"' },
+      },
+    },
+  );
+});
+
 test('both panels share the confirmation, the command funnel and the host-row refresh', async () => {
   const panel = await readModule('components/ReferencesPanel.tsx');
   const classic = await readModule('components/ClassicXrefPanel.tsx');
   const hook = await readModule('references/use-xref-detach.ts');
   const dialog = await readModule('references/XrefDetachDialog.tsx');
+  const unloadHook = await readModule('references/use-xref-unload.ts');
+  const unloadDialog = await readModule('references/XrefUnloadDialog.tsx');
   for (const text of [panel, classic]) {
     assert.ok(text.includes('useXrefDetach'));
     assert.ok(text.includes('XrefDetachDialog'));
     assert.ok(text.includes('xrefDetachRefusalKey'));
+    assert.ok(text.includes('useXrefUnload'));
+    assert.ok(text.includes('XrefUnloadDialog'));
+    assert.ok(text.includes('xrefUnloadRefusalKey'));
+    assert.ok(text.includes('unload.requestUnload(row)'));
     assert.ok(text.includes('const rows = referenceRows(shell.status);'));
   }
   assert.ok(hook.includes('shell.submitCommand(command)'), 'the one command funnel sends the line');
   assert.ok(hook.includes('detachXrefCommand'));
   assert.ok(hook.includes('xrefDetachTransition'));
   assert.equal(hook.includes('setStatus'), false, 'the chrome never writes its own host rows');
+  assert.ok(unloadHook.includes('shell.submitCommand(command)'),
+    'the one command funnel sends the unload line');
+  assert.ok(unloadHook.includes('unloadXrefCommand'));
+  assert.ok(unloadHook.includes('xrefUnloadTransition'));
+  assert.equal(unloadHook.includes('setStatus'), false,
+    'the chrome never writes its own unload host rows');
   assert.ok(dialog.includes("t('references.detach.confirm', { name })"));
   assert.ok(dialog.includes('useConfirmDialogFocus'));
   assert.ok(dialog.includes("failure.kind === 'host' ? failure.detail : t(failure.key, failure.params)"),
     'host refusal prose is rendered as-is');
+  assert.ok(unloadDialog.includes("t('references.unload.confirm', { name })"));
+  assert.ok(unloadDialog.includes('useConfirmDialogFocus'));
+  assert.ok(unloadDialog.includes("failure.kind === 'host' ? failure.detail : t(failure.key, failure.params)"),
+    'host refusal prose is rendered as-is in the unload dialog');
   assert.ok(classic.includes('CLASSIC_XREF_DISABLED_ACTIONS.map'));
   assert.ok(classic.includes('panelClose'), 'Escape closes the confirmation before the panel');
   assert.equal(classic.includes('classicxref.detach_unsupported'), false,
     'the classic panel no longer claims Detach is unsupported');
+  assert.equal(classic.includes('unload_unsupported'), false,
+    'the classic panel no longer claims Unload is unsupported');
 });
 
 test('Detach dialog copy explains the cascade and shared layers in both languages', async () => {
@@ -499,6 +736,54 @@ test('Detach dialog copy explains the cascade and shared layers in both language
   assert.match(zh['references.detach.success'], /\{name\}/);
   assert.match(en['classicxref.subtitle'], /Detach/i);
   assert.match(zh['classicxref.subtitle'], /拆离/);
+  assert.match(zh['classicxref.subtitle'], /卸载/);
+  assert.match(en['classicxref.subtitle'], /Unload/i);
+});
+
+test('Unload dialog copy explains the kept row/blocks/layers, hidden instances and undo in both languages', async () => {
+  const en = await readCatalog('en');
+  const zh = await readCatalog('zh-CN');
+  const keys = [
+    'references.unload.title', 'references.unload.confirm', 'references.unload.command_label',
+    'references.unload.submitting', 'references.unload.submitting_button',
+    'references.unload.success', 'references.unload.retry', 'references.unload.confirm_button',
+    'references.unload.cancel', 'references.unload.close', 'references.action.unload_name',
+    'references.unload.refusal.no_document', 'references.unload.refusal.busy',
+    'references.unload.refusal.nested', 'references.unload.refusal.not_loaded',
+    'references.unload.refusal.invalid_name', 'references.unload.refusal.missing_row',
+  ];
+  for (const key of keys) {
+    assert.equal(typeof en[key], 'string', `en missing ${key}`);
+    assert.equal(typeof zh[key], 'string', `zh-CN missing ${key}`);
+    assert.doesNotMatch(en[key], /autocad|2024/i, key);
+    assert.doesNotMatch(zh[key], /autocad|2024/i, key);
+  }
+  assert.match(en['references.unload.confirm'], /\{name\}/);
+  assert.match(zh['references.unload.confirm'], /\{name\}/);
+  assert.match(en['references.unload.confirm'], /row/i);
+  assert.match(en['references.unload.confirm'], /block definitions?/i);
+  assert.match(en['references.unload.confirm'], /layers?/i);
+  assert.match(en['references.unload.confirm'], /keeps/i);
+  assert.match(en['references.unload.confirm'], /hides/i);
+  assert.match(en['references.unload.confirm'], /instances/i);
+  assert.match(en['references.unload.confirm'], /undo/i);
+  assert.match(en['references.unload.confirm'], /restores/i);
+  assert.match(zh['references.unload.confirm'], /保留/);
+  assert.match(zh['references.unload.confirm'], /行/);
+  assert.match(zh['references.unload.confirm'], /块定义/);
+  assert.match(zh['references.unload.confirm'], /图层/);
+  assert.match(zh['references.unload.confirm'], /隐藏/);
+  assert.match(zh['references.unload.confirm'], /实例/);
+  assert.match(zh['references.unload.confirm'], /撤销/);
+  assert.match(zh['references.unload.confirm'], /恢复/);
+  assert.match(en['references.unload.success'], /\{name\}/);
+  assert.match(zh['references.unload.success'], /\{name\}/);
+  assert.match(en['references.unload.submitting'], /\{name\}/);
+  assert.match(zh['references.unload.submitting'], /\{name\}/);
+  assert.match(en['references.action.unload_name'], /\{name\}/);
+  assert.match(zh['references.action.unload_name'], /\{name\}/);
+  assert.match(en['classicxref.refusal.note'], /-XREF UNLOAD/);
+  assert.match(zh['classicxref.refusal.note'], /-XREF UNLOAD/);
 });
 
 test('the browser limitation copy is grounded and mentions the desktop app', async () => {
