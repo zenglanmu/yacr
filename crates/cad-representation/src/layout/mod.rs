@@ -95,7 +95,10 @@ mod polygon;
 mod selection;
 mod view;
 
-pub use build::{build_paper_space, build_paper_space_plot};
+pub use build::{
+    build_paper_space, build_paper_space_plot, build_paper_space_plot_with_viewport_overrides,
+    build_paper_space_with_viewport_overrides,
+};
 pub use clip::{
     clip_conic_to_rect, clip_mesh_to_polygon, clip_mesh_to_rect, clip_polygon_to_rect,
     clip_polyline_to_rect,

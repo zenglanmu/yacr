@@ -85,6 +85,13 @@ pub struct DisplaySettings {
     pub plan_depth_micrometres: Option<i64>,
     /// The plan view's crop rectangle in world XY, quantised.
     pub plan_crop_micrometres: Option<[i64; 4]>,
+    /// Whether paper-space viewports apply their stored per-layer freeze
+    /// overrides (`VPLAYEROVERRIDESMODE` 1, the default) or ignore them (0).
+    ///
+    /// Part of `SceneVersion`, so a mode flip rebuilds the paper base and the
+    /// frozen layers appear/disappear without any `cad-db` write; the stored
+    /// overrides stay in the drawing and `VPLAYER`/`LAYVPI` keep writing them.
+    pub viewport_layer_overrides: bool,
 }
 
 impl Default for DisplaySettings {
@@ -112,6 +119,7 @@ impl Default for DisplaySettings {
             plan_cut_micrometres: None,
             plan_depth_micrometres: None,
             plan_crop_micrometres: None,
+            viewport_layer_overrides: true,
         }
     }
 }

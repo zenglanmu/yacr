@@ -13,6 +13,7 @@ mod layvpi_targeted_form_freezes_only_the_named_view;
 mod library;
 mod mview_appends_a_four_corner_viewport_and_one_und;
 mod viewport_state_and_object_clip;
+mod vplayer_overrides;
 pub(crate) use doc::{
     codes, command, drawing, fixture, layout_payload,
     pagesetup_dash_alias_writes_the_same_record_and_refuses_invalid_input,

@@ -89,19 +89,22 @@ impl HostCore {
         let registry = cad_representation::ProviderRegistry::with_default_provider();
         let context = self.plot_context()?;
         let include_layers = self.pdf_include_layers();
+        let viewport_layer_overrides = self.vplayer_overrides_mode();
         let target = cad_representation::PlotTarget::Dpi(96.0);
         let mut documents = Vec::with_capacity(selected.len());
         let mut dropped = 0usize;
         for (layout, _name) in &selected {
             let record = database.plot_settings_for(*layout);
             let page = cad_representation::plan_plot_for_record(&record, target)?;
-            let representation = cad_representation::build_paper_space_plot(
-                &registry,
-                &database,
-                *layout,
-                &context,
-                &|_| true,
-            )?;
+            let representation =
+                cad_representation::build_paper_space_plot_with_viewport_overrides(
+                    &registry,
+                    &database,
+                    *layout,
+                    &context,
+                    &|_| true,
+                    viewport_layer_overrides,
+                )?;
             let document = if include_layers {
                 cad_representation::build_vector_document_with_layers(
                     &representation,

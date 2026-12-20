@@ -36,6 +36,8 @@
 //! | `PICKADD` | session click-selection add/replace token (0..=3, initial 2) | `SETVAR PICKADD <value>` and the Properties palette toggle — **nothing is written to the drawing** |
 //! | `DYNPIVIS`, `DYNPICOORDS`, `DYNPIFORMAT`, `DYNDIGRIP`, `DYNDIVIS`, `DYNTOOLTIPS`, `DYNINFOTIPS` | session mirror of the persisted `interaction.dyn*` preferences | `SETVAR <name> <value>` / `SYSVDLG <name> <value>` through the host settings write (durable in `preference.json`); the drawing is untouched |
 //! | `HPASSOC` | session mirror of the persisted root `hatchAssoc` preference (default `1`) | `SETVAR HPASSOC 0|1` / `SYSVDLG HPASSOC 0|1` through the host settings write (durable in `preference.json`); the drawing is untouched |
+//! | `VPLAYEROVERRIDESMODE` | session mirror of the persisted root `vplayerOverridesMode` preference (default `1`) | `SETVAR VPLAYEROVERRIDESMODE 0|1` / `SYSVDLG VPLAYEROVERRIDESMODE 0|1` through the host settings write (durable in `preference.json`); the drawing is untouched |
+//! | `VPLAYEROVERRIDES` | read-only query of the active paper layout's current viewport | **read-only**: `SETVAR VPLAYEROVERRIDES <value>` / `SYSVDLG VPLAYEROVERRIDES <value>` are refused; nothing is written |
 //!
 //! Every one of them is readable **and** writable through `SETVAR`, and the write
 //! reuses the ordinary command so there is exactly one setter per value.
@@ -71,7 +73,7 @@ use crate::app_utility::document_drawing;
 /// report order. `SETVAR`, `SYSVDLG` and the `SYSVARMONITOR` watch set read
 /// exactly this list, so a report can never advertise a variable the router does
 /// not model.
-pub const MODELLED_SYSTEM_VARIABLES: [&str; 43] = [
+pub const MODELLED_SYSTEM_VARIABLES: [&str; 45] = [
     "PDMODE",
     "PDSIZE",
     "SNAPUNIT",
@@ -167,7 +169,25 @@ pub const MODELLED_SYSTEM_VARIABLES: [&str; 43] = [
     // the session. `1` (default) records the boundary source association on a
     // newly created hatch; `0` creates it non-associative.
     "HPASSOC",
+    // `VPLAYEROVERRIDESMODE`: registry-scoped switch (default `1`), persisted
+    // in `preference.json` as the root `vplayerOverridesMode` leaf and mirrored
+    // into the session; `0` makes display and plot ignore viewport layer
+    // overrides without preventing `VPLAYER`/`LAYVPI` from storing them.
+    "VPLAYEROVERRIDESMODE",
+    // `VPLAYEROVERRIDES`: read-only `0`/`1` reporting whether the current paper
+    // layout's current viewport stores any layer override. Model space and a
+    // layout without a viewport report `0` (never a fabricated viewport).
+    "VPLAYEROVERRIDES",
 ];
+
+/// The modelled system variables that are **read-only**: a write through
+/// `SETVAR` or `SYSVDLG` is refused by name and nothing is stored.
+pub const READ_ONLY_SYSTEM_VARIABLES: [&str; 1] = ["VPLAYEROVERRIDES"];
+
+/// Whether `name` (already upper-cased) is a read-only modelled system variable.
+pub fn is_read_only_system_variable(name: &str) -> bool {
+    READ_ONLY_SYSTEM_VARIABLES.contains(&name)
+}
 
 /// What a modelled variable reads as right now.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -274,6 +294,31 @@ pub fn modelled_system_variable(
             if session.hatch_assoc() { "1" } else { "0" }.to_string(),
             "integer",
         ),
+        // `VPLAYEROVERRIDESMODE` is the persisted display/plot gate (`1`/`0`).
+        // The session mirror is seeded from the host preference and written
+        // through the settings path, so the report cannot drift from
+        // `preference.json`.
+        "VPLAYEROVERRIDESMODE" => ModelledValue::Value(
+            if session.vplayer_overrides_mode() {
+                "1"
+            } else {
+                "0"
+            }
+            .to_string(),
+            "integer",
+        ),
+        // `VPLAYEROVERRIDES` is the read-only live query of the current paper
+        // layout's current viewport. Model space, no layout/viewport, or a
+        // stale marker answers `0`; it never fabricates a current viewport.
+        "VPLAYEROVERRIDES" => ModelledValue::Value(
+            if crate::session_state::current_viewport_has_layer_overrides(drawing, session) {
+                "1"
+            } else {
+                "0"
+            }
+            .to_string(),
+            "integer",
+        ),
         "TEXTSIZE" => match session.tool_parameter(ToolParameter::TextHeight) {
             ToolValue::Number(height) => ModelledValue::Value(height.to_string(), "real"),
             ToolValue::Flag(flag) => ModelledValue::Value(flag.to_string(), "boolean"),
@@ -370,8 +415,44 @@ impl Application {
                 "setvar.needs_name: SETVAR needs a variable name, e.g. `SETVAR PDMODE`".into(),
             ));
         };
-        let drawing = document_drawing(self, command)?;
         let name = name.trim().to_ascii_uppercase();
+        if self.workspace.documents.get(&command.document).is_none() {
+            // No document means no paper layout and no current viewport: the
+            // documented `VPLAYEROVERRIDES` read is `0`, never a fabricated
+            // viewport. `VPLAYEROVERRIDESMODE` is a session mirror and reports
+            // its persisted value with the same no-document note.
+            let message = match name.as_str() {
+                "VPLAYEROVERRIDES" => Some(
+                    "SETVAR VPLAYEROVERRIDES = 0 (integer); no document is open, so there is \
+                     no paper layout or current viewport"
+                        .to_string(),
+                ),
+                "VPLAYEROVERRIDESMODE" => Some(format!(
+                    "SETVAR VPLAYEROVERRIDESMODE = {} (integer); no document is open, so the \
+                     session mirror value is reported",
+                    if session.vplayer_overrides_mode() {
+                        "1"
+                    } else {
+                        "0"
+                    }
+                )),
+                _ => None,
+            };
+            if let Some(message) = message {
+                return Ok(CommandOutcome {
+                    objects: Vec::new(),
+                    changes: None,
+                    diagnostics: vec![Diagnostic {
+                        object: None,
+                        code: "setvar.value".into(),
+                        message,
+                    }],
+                    measurement: None,
+                    point_report: None,
+                });
+            }
+        }
+        let drawing = document_drawing(self, command)?;
         let value = modelled_system_variable(&drawing, session, &name).ok_or_else(|| {
             CadError::InvalidInput(format!(
                 "setvar.unknown_variable: SETVAR does not model '{name}'; the closed set is {}",

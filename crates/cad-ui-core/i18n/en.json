@@ -8427,6 +8427,8 @@
   "block_attribute.refusal.bad_height": "The height must be a positive number.",
   "block_attribute.refusal.bad_width": "The width factor and boundary width must be positive numbers.",
   "system_variables.desc.hpassoc": "Controls whether a newly created hatch records its boundary association: 1 (default) records the source entities of each boundary loop, 0 creates a non-associative hatch. It affects new hatches only; it never clears an existing association and never updates a boundary automatically (S5 is not implemented). This build persists the value under the root hatchAssoc key of the preference file and mirrors it in the session; read and write it with SETVAR HPASSOC / SYSVDLG HPASSOC.",
+  "system_variables.desc.vplayeroverridesmode": "Controls whether per-viewport layer freeze overrides apply to display and plot: 1 (default) applies them, 0 ignores them in display and plot without deleting them or preventing VPLAYER/LAYVPI from storing them. This build persists the value under the root vplayerOverridesMode key of the preference file and mirrors it in the session; read and write it with SETVAR VPLAYEROVERRIDESMODE / SYSVDLG VPLAYEROVERRIDESMODE.",
+  "system_variables.desc.vplayeroverrides": "Read-only query: whether the current viewport of the current paper layout stores any per-layer override. Returns 1 when it does and 0 when it does not; model space, no document, or a layout with no viewport reports 0. Read it with SETVAR VPLAYEROVERRIDES / SYSVDLG VPLAYEROVERRIDES; writes are refused, and overrides are changed with VPLAYER FREEZE|THAW or LAYVPI.",
   "hatch_edit.field.associative": "Associative",
   "hatch_edit.associative.yes": "Boundary association stored",
   "hatch_edit.associative.no": "No boundary association stored",

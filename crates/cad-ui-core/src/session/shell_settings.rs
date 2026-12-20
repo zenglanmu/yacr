@@ -222,4 +222,31 @@ impl CadSession {
             }
         }
     }
+
+    /// Write the persisted `VPLAYEROVERRIDESMODE` gate through the host's
+    /// validated root preference (`vplayerOverridesMode`) and accept the new
+    /// session state.
+    ///
+    /// One funnel for `SETVAR VPLAYEROVERRIDESMODE 0|1` and the single-edit
+    /// `SYSVDLG VPLAYEROVERRIDESMODE 0|1`, so the durable preference refusal
+    /// (rolled back in memory) and the session error/command record cannot
+    /// drift between the two spellings.
+    pub(super) fn write_vplayer_overrides_mode(
+        &self,
+        selector: &'static str,
+        enabled: bool,
+    ) -> Result<(), String> {
+        self.core.record_command(selector);
+        match self.core.apply_vplayer_overrides_mode(enabled) {
+            Ok(()) => {
+                *self.error.borrow_mut() = None;
+                Ok(())
+            }
+            Err(error) => {
+                let text = cad_error_text(&error);
+                *self.error.borrow_mut() = Some(text.clone());
+                Err(text)
+            }
+        }
+    }
 }

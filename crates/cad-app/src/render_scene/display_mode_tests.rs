@@ -300,6 +300,7 @@ fn display_settings_batch_is_one_rebuild_and_a_repeat_is_a_no_op() {
         plan_cut_micrometres: None,
         plan_depth_micrometres: None,
         plan_crop_micrometres: None,
+        viewport_layer_overrides: true,
     };
     assert!(controller.set_display_settings(changed));
     prepare(&mut controller, &db);

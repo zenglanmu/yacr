@@ -310,12 +310,13 @@ pub(crate) fn run_plot_vector(invocation: &CliInvocation) -> CadResult<serde_jso
     let page = cad_representation::plan_plot_for_record(&record, target)?;
     let plan_ms = plan_started.elapsed().as_secs_f64() * 1000.0;
 
-    let representation = cad_representation::build_paper_space_plot(
+    let representation = cad_representation::build_paper_space_plot_with_viewport_overrides(
         &registry,
         &database,
         layout,
         &context,
         &|entity| !database.entity_hidden(entity.id),
+        controller.session.vplayer_overrides_mode(),
     )?;
     let document = cad_representation::build_vector_document(&representation, &page)?;
     let path_count = document.paths.len();

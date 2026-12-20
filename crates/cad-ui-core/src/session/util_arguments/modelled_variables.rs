@@ -68,6 +68,15 @@ pub(crate) const MODELLED_VARIABLES: &[&str] = &[
     // the host's `preference.json` root `hatchAssoc` leaf and mirrored into the
     // session. `SETVAR HPASSOC 0|1` writes through that settings path.
     "HPASSOC",
+    // `VPLAYEROVERRIDESMODE` (registry-scoped display/plot gate, default `1`):
+    // persisted in the host's `preference.json` root `vplayerOverridesMode`
+    // leaf and mirrored into the session. `SETVAR VPLAYEROVERRIDESMODE 0|1`
+    // writes through that settings path.
+    "VPLAYEROVERRIDESMODE",
+    // `VPLAYEROVERRIDES` is read-only (current paper viewport override query);
+    // it is listed so `SETVAR VPLAYEROVERRIDES` reports, while a write is
+    // refused by name in `setvar_write`.
+    "VPLAYEROVERRIDES",
     "TEXTSIZE",
     "WIPEOUTFRAME",
     // Wave 31: four values whose storage already existed but that `SETVAR` did

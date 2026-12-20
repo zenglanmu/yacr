@@ -504,6 +504,15 @@ impl HostCore {
             .borrow_mut()
             .session
             .set_hatch_assoc(hatch_assoc);
+        // `VPLAYEROVERRIDESMODE` is a root preference too: seed its session
+        // mirror from the effective `vplayerOverridesMode` leaf (default `1`)
+        // so a fresh session and a document replacement agree with
+        // `SETVAR VPLAYEROVERRIDESMODE` and the display/plot gate.
+        let vplayer_overrides_mode = self.vplayer_overrides_mode();
+        self.controller
+            .borrow_mut()
+            .session
+            .set_vplayer_overrides_mode(vplayer_overrides_mode);
         if snap_enabled.is_none()
             && hover_preview.is_none()
             && grid_snap_enabled.is_none()

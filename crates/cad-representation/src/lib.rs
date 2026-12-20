@@ -34,7 +34,8 @@ pub mod shx;
 pub mod layout;
 
 pub use layout::{
-    build_paper_space, build_paper_space_plot, clip_image_quad_to_rect, clip_mesh_to_rect,
+    build_paper_space, build_paper_space_plot, build_paper_space_plot_with_viewport_overrides,
+    build_paper_space_with_viewport_overrides, clip_image_quad_to_rect, clip_mesh_to_rect,
     clip_polygon_to_rect, clip_polyline_to_rect, clip_reason, enumerate_layouts,
     paper_per_model_from_view, viewport_reason, viewport_transform, ClipRefusal, LayoutDescriptor,
     SpaceSelection, ViewportState, ViewportTransform, ViewportUnsupported,

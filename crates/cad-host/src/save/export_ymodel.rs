@@ -206,12 +206,13 @@ impl HostCore {
             &record,
             cad_representation::PlotTarget::Dpi(96.0),
         )?;
-        let representation = cad_representation::build_paper_space_plot(
+        let representation = cad_representation::build_paper_space_plot_with_viewport_overrides(
             &registry,
             &database,
             layout,
             &context,
             &|_| true,
+            self.vplayer_overrides_mode(),
         )?;
         // `Include layer information` is a PDF-only option: when the chosen
         // target is `.pdf` and the persisted `ui.export.pdfIncludeLayers`

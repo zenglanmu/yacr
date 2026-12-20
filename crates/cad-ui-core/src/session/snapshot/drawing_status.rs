@@ -334,9 +334,8 @@ impl CadSession {
             .into_iter()
             .map(|(alias, command)| CadRuntimeAliasStatus { alias, command })
             .collect();
-        let system_variables = drawing
-            .as_deref()
-            .map(|database| {
+        let system_variables = match drawing.as_deref() {
+            Some(database) => {
                 let session = &c.session;
                 cad_app::MODELLED_SYSTEM_VARIABLES
                     .iter()
@@ -360,8 +359,19 @@ impl CadSession {
                         })
                     })
                     .collect()
-            })
-            .unwrap_or_default();
+            }
+            // No document: `VPLAYEROVERRIDES` is still a documented `0`
+            // (there is no paper layout or current viewport to inspect), so it
+            // is projected rather than omitted; every drawing-bound variable
+            // stays absent with the empty projection.
+            None => vec![CadSystemVariableStatus {
+                name: "VPLAYEROVERRIDES".to_string(),
+                value: Some("0".to_string()),
+                kind: Some("integer".to_string()),
+                absent: None,
+                watched: c.session.sysvar_monitor.contains("VPLAYEROVERRIDES"),
+            }],
+        };
         let table_style = drawing.as_deref().and_then(|database| {
             let refs = c.session.selection.refs();
             if refs.len() != 1 {

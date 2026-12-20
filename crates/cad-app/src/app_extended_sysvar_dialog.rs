@@ -35,6 +35,32 @@ impl Application {
         session: &mut SessionState,
         command: &Command,
     ) -> CadResult<CommandOutcome> {
+        if let CommandPayload::SysVarDialog(SysVarDialogCommand::Read(name)) = &command.payload {
+            if self.workspace.documents.get(&command.document).is_none() {
+                let message = if name.trim().eq_ignore_ascii_case("VPLAYEROVERRIDES") {
+                    Some(
+                        "SYSVDLG VPLAYEROVERRIDES = 0 (integer); no document is open, so there \
+                         is no paper layout or current viewport"
+                            .to_string(),
+                    )
+                } else if name.trim().eq_ignore_ascii_case("VPLAYEROVERRIDESMODE") {
+                    Some(format!(
+                        "SYSVDLG VPLAYEROVERRIDESMODE = {} (integer); no document is open, so \
+                         the session mirror value is reported",
+                        if session.vplayer_overrides_mode() {
+                            "1"
+                        } else {
+                            "0"
+                        }
+                    ))
+                } else {
+                    None
+                };
+                if let Some(message) = message {
+                    return Ok(report_outcome(vec![diagnostic("sysvdlg.value", message)]));
+                }
+            }
+        }
         let drawing = document_drawing(self, command)?;
         match &command.payload {
             CommandPayload::None => Ok(report_outcome(sysvdlg_report(&drawing, session))),
@@ -222,6 +248,12 @@ impl Application {
         if let Some(enabled) = parsed.hatch_assoc {
             session.set_hatch_assoc(enabled);
         }
+        // `VPLAYEROVERRIDESMODE`: update the session mirror; the host persists
+        // a changed mirror after the command returns through the one settings
+        // path (`SETVAR`/single-edit `SYSVDLG` already write through it).
+        if let Some(enabled) = parsed.vplayer_overrides_mode {
+            session.set_vplayer_overrides_mode(enabled);
+        }
         // The seven dynamic-input preference tokens: the session mirror is
         // updated here; the host persists a changed mirror after the command
         // returns through the one settings path.
@@ -374,6 +406,8 @@ struct ParsedAssignments {
     text_style: Option<String>,
     // `HPASSOC`: the persisted hatch-associativity switch (0/1).
     hatch_assoc: Option<bool>,
+    // `VPLAYEROVERRIDESMODE`: the persisted viewport-override display/plot gate (0/1).
+    vplayer_overrides_mode: Option<bool>,
     // The seven dynamic-input preference tokens (`DYNPIVIS`..`DYNINFOTIPS`).
     dyn_pi_vis: Option<u8>,
     dyn_pi_coords: Option<u8>,
@@ -508,6 +542,20 @@ impl ParsedAssignments {
                 "HPASSOC" => {
                     parsed.hatch_assoc = Some(
                         SessionState::parse_hatch_assoc(value)
+                            .ok_or_else(|| invalid_value(&name, value, "0 or 1"))?,
+                    )
+                }
+                "VPLAYEROVERRIDES" => {
+                    return Err(CadError::InvalidInput(format!(
+                        "sysvdlg.read_only_variable: {name} is read-only (whether the current \
+                         paper layout's current viewport stores a layer override); use \
+                         `SYSVDLG {name}` to read it and `VPLAYER FREEZE|THAW` to change \
+                         overrides — nothing was written"
+                    )));
+                }
+                "VPLAYEROVERRIDESMODE" => {
+                    parsed.vplayer_overrides_mode = Some(
+                        SessionState::parse_vplayer_overrides_mode(value)
                             .ok_or_else(|| invalid_value(&name, value, "0 or 1"))?,
                     )
                 }
