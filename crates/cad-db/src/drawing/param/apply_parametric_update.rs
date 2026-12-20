@@ -45,6 +45,19 @@ impl DrawingDatabase {
     /// [`cad_domain::param::affected_entities`]), in ascending `EntityId` order,
     /// so the result is deterministic.
     ///
+    /// # Dependent HATCH rebuild (S5 P0)
+    ///
+    /// The parameter/binding write is a validated new write, so it reuses the
+    /// same [`crate::drawing::hatch_rebind::append_hatch_updates`] hook as
+    /// `apply_drawing_changes_combined`: the derived geometry updates are
+    /// staged as boundary changes **before** the hook runs, every affected
+    /// hatch is rebuilt or degraded from the post-write boundaries, and its row
+    /// lands in this same revision / `ChangeSet` / undo step. The hook skips a
+    /// hatch that is itself part of this batch and hatches on locked/frozen
+    /// layers, so there is no duplicate write and no recursion. All static and
+    /// lock refusals happen before the hook, so a refused batch writes nothing
+    /// (hatch rows included).
+    ///
     /// An empty batch is a no-op: same revision, no changes, an empty scope.
     /// Any content change raises the revision by exactly one.
     ///
@@ -339,6 +352,35 @@ impl DrawingDatabase {
             }
         }
 
+        // Dependent HATCH rebuild (S5 P0): stage the derived geometry writes as
+        // boundary changes and let the one shared hook append rebuilt/degraded
+        // hatch rows. It runs after every static/lock preflight above and before
+        // phase 3 mutates anything, so a refused batch leaves the database
+        // untouched. The staged list is local: the hook never mutates `self`.
+        let mut staged: Vec<(EntityId, Option<crate::DbEntity>)> =
+            Vec::with_capacity(geometry_writes.len());
+        for (id, geometry) in &geometry_writes {
+            if let Some(entity) = self.entities.get(id) {
+                let mut after = entity.clone();
+                after.geometry = geometry.clone();
+                staged.push((*id, Some(after)));
+            }
+        }
+        let geometry_len = staged.len();
+        crate::drawing::hatch_rebind::append_hatch_updates(self, &mut staged);
+        let mut hatch_writes: Vec<(EntityId, crate::DbEntity)> = Vec::new();
+        for (id, change) in staged.into_iter().skip(geometry_len) {
+            if let Some(entity) = change {
+                hatch_writes.push((id, entity));
+            }
+        }
+        for (id, _) in &hatch_writes {
+            if !updated.contains(id) {
+                updated.push(*id);
+            }
+        }
+        updated.sort();
+
         // ---- Phase 3: mutate, then publish one ChangeSet. -----------------------
 
         let table_changed = self.parameters != next_table;
@@ -358,6 +400,11 @@ impl DrawingDatabase {
         for (id, geometry) in &geometry_writes {
             if let Some(entity) = self.entities.get_mut(id) {
                 entity.geometry = geometry.clone();
+            }
+        }
+        for (id, update) in &hatch_writes {
+            if let Some(entity) = self.entities.get_mut(id) {
+                *entity = update.clone();
             }
         }
 

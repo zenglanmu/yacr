@@ -130,11 +130,46 @@ impl DrawingDatabase {
             geometry_writes.push((*id, geometry));
         }
 
+        // Dependent HATCH rebuild (S5 P0): the configuration overlay rewrites
+        // bound geometry directly, so stage those writes as boundary changes
+        // and reuse the shared hook. It runs after every lock preflight and
+        // before the commit mutates anything, so a refused switch writes
+        // nothing. The hook never mutates `self` and skips hatches on locked or
+        // frozen layers and any hatch that is itself staged.
+        let mut staged: Vec<(EntityId, Option<crate::DbEntity>)> =
+            Vec::with_capacity(geometry_writes.len());
+        for (id, geometry) in &geometry_writes {
+            if let Some(entity) = self.entities.get(id) {
+                let mut after = entity.clone();
+                after.geometry = geometry.clone();
+                staged.push((*id, Some(after)));
+            }
+        }
+        let geometry_len = staged.len();
+        crate::drawing::hatch_rebind::append_hatch_updates(self, &mut staged);
+        let mut hatch_writes: Vec<(EntityId, crate::DbEntity)> = Vec::new();
+        for (id, change) in staged.into_iter().skip(geometry_len) {
+            if let Some(entity) = change {
+                hatch_writes.push((id, entity));
+            }
+        }
+        for (id, _) in &hatch_writes {
+            if !updated.contains(id) {
+                updated.push(*id);
+            }
+        }
+        updated.sort();
+
         // ---- commit: selection + derived geometry, one revision. -----------------
         self.active_configuration = name;
         for (id, geometry) in &geometry_writes {
             if let Some(entity) = self.entities.get_mut(id) {
                 entity.geometry = geometry.clone();
+            }
+        }
+        for (id, update) in &hatch_writes {
+            if let Some(entity) = self.entities.get_mut(id) {
+                *entity = update.clone();
             }
         }
         let mut scope = ChangeScope::default();
