@@ -324,7 +324,8 @@ pub enum ExtendedCommandId {
     DwgProps,
     /// `DWFFORMAT`: report that DWF is not an export format here.
     DwfFormat,
-    /// `EXPORTPDF`: report that PDF export is host-owned through PLOT.
+    /// `EXPORTPDF`: bare read-only report; `EXPORTPDF <path.pdf>` exports all
+    /// non-empty paper layouts to one multi-page PDF.
     ExportPdf,
 
     // -- Wave 6: named refusals (app_extended_refusals6) --------------------

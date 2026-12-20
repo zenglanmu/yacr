@@ -2,11 +2,13 @@
 //! `DWGPROPS`, `DWFFORMAT`, `EXPORTPDF`.
 //!
 //! The three log commands flip one session token and write nothing (this build
-//! has no log file). The three reports are pure reads: `DWGPROPS` reads the
-//! document/revision/entity count, while `DWFFORMAT` and `EXPORTPDF` are
-//! read-only capability reports that name the absent export paths. Each test
-//! pins the diagnostic codes so a report can never silently invent a value, and
-//! asserts no revision bump, no undo step and no `ChangeSet`.
+//! has no log file). The reports are pure reads: `DWGPROPS` reads the
+//! document/revision/entity count, `DWFFORMAT` is a read-only capability report
+//! naming the absent DWF export path, and bare `EXPORTPDF` is a read-only report
+//! pointing at its `EXPORTPDF <path.pdf>` session form (which writes the
+//! multi-page PDF through the host file channel). Each test pins the diagnostic
+//! codes so a report can never silently invent a value, and asserts no revision
+//! bump, no undo step and no `ChangeSet`.
 
 use super::*;
 
@@ -360,15 +362,28 @@ fn dwfformat_is_a_read_only_report_naming_plot_as_the_vector_path() {
 }
 
 #[test]
-fn exportpdf_is_a_read_only_report_pointing_at_host_owned_plot() {
+fn bare_exportpdf_is_a_read_only_report_pointing_at_the_path_form() {
     let (mut app, mut session) = application_with_document();
     let before = revision(&app);
     let outcome = execute(&mut app, &mut session, ExtendedCommandId::ExportPdf)
         .expect("EXPORTPDF is a report, not an error");
     assert!(outcome.changes.is_none());
-    let report = diagnostic(&outcome, "exportpdf.use_plot");
-    assert!(report.message.contains("host-owned"), "{}", report.message);
-    assert!(report.message.contains("PLOT"), "{}", report.message);
+    let report = diagnostic(&outcome, "exportpdf.needs_path");
+    assert!(
+        report.message.contains("EXPORTPDF <path.pdf>"),
+        "{}",
+        report.message
+    );
+    assert!(
+        report.message.contains("multi-page PDF"),
+        "{}",
+        report.message
+    );
+    assert!(
+        report.message.contains("nothing was changed"),
+        "{}",
+        report.message
+    );
     assert_eq!(revision(&app), before);
     assert!(!app.can_undo(&DocumentId(1)));
 }

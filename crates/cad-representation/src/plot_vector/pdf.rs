@@ -1,4 +1,4 @@
-use cad_domain::CadResult;
+use cad_domain::{CadError, CadResult};
 
 use crate::MM_PER_INCH;
 
@@ -11,158 +11,210 @@ use super::model::{VectorDocument, VectorPath};
 
 /// Serialise a document as a minimal single-page PDF (bytes).
 ///
-/// Paths are stroked/filled at their resolved colour; the page is scaled so
+/// This is the historical one-page writer: it is exactly
+/// `render_pdf_pages(std::slice::from_ref(document))`, so the single-page PLOT
+/// output keeps its object numbering and bytes unchanged. See
+/// [`render_pdf_pages`] for the shared writer and its optional-content layers.
+pub fn render_pdf(document: &VectorDocument) -> CadResult<Vec<u8>> {
+    render_pdf_pages(std::slice::from_ref(document))
+}
+
+/// Serialise one or more documents as one multi-page PDF (bytes).
+///
+/// The documents become the pages in the order given: the page tree object 2
+/// lists every page object in a `/Kids` array with one `/Count`, and each page
+/// keeps its own `/MediaBox`, `/Contents` stream and `/Resources` dictionary.
+/// Paths are stroked/filled at their resolved colour; each page is scaled so
 /// user units are millimetres. There is no font or image resource and no
-/// plot-style handling. Per-path opacity below 1 is applied through a PDF
+/// plot-style handling. Per-page opacity below 1 is applied through that page's
 /// ExtGState `/ca` (fill) and `/CA` (stroke) constant alpha, emitted before each
-/// path with `gs` and reset to opaque again, so no other content is affected.
+/// path with `gs` and reset to opaque again, so no other content on the page is
+/// affected. A later page never shares one page's resources or content stream.
 ///
 /// ## Optional-content layers
 ///
 /// Paths collected with [`super::build_vector_document_with_layers`] carry a
-/// layer name ([`VectorPath::layer`]). When any path carries one, the document
-/// is written as PDF 1.5 with one Optional Content Group per distinct layer name
-/// (in first-use order): each OCG is `<< /Type /OCG /Name (name) >>`, the
-/// catalog exposes `/OCProperties` (`/OCGs`, `/D << /Order ... /ON ... >>`), the
-/// page resources map `/Properties /L<n>` to the OCG, and the path's content is
-/// wrapped in `/OC /L<n> BDC ... EMC`. A path without a layer name (including
-/// every document from the layer-free collector) is written outside any BDC/EMC
-/// wrapper, so the historical PDF byte output is unchanged when no layer
-/// information is requested. SVG ignores the extra field.
-pub fn render_pdf(document: &VectorDocument) -> CadResult<Vec<u8>> {
-    validate_document(document)?;
+/// layer name ([`VectorPath::layer`]). When any path on any page carries one,
+/// the document is written as PDF 1.5: each page gets one Optional Content
+/// Group per distinct layer name used on that page (in first-use order), each
+/// OCG is `<< /Type /OCG /Name (name) >>`, the catalog's `/OCProperties` lists
+/// every page's OCGs in page order (`/OCGs`, `/D << /Order ... /ON ... >>`),
+/// each page's resources map `/Properties /L<n>` to that page's OCGs, and the
+/// path's content is wrapped in `/OC /L<n> BDC ... EMC`. A path without a layer
+/// name (including every document from the layer-free collector) is written
+/// outside any BDC/EMC wrapper, and a layer-free document keeps PDF 1.4 with no
+/// optional-content objects. For a single layer-free document the bytes are
+/// identical to the historical writer. SVG ignores the extra field.
+///
+/// An empty slice is refused explicitly: a PDF with no page object is not a
+/// valid output and must not be fabricated.
+pub fn render_pdf_pages(documents: &[VectorDocument]) -> CadResult<Vec<u8>> {
+    if documents.is_empty() {
+        return Err(CadError::InvalidInput(
+            "a PDF must contain at least one page".into(),
+        ));
+    }
+    for document in documents {
+        validate_document(document)?;
+    }
     let points_per_mm = 72.0 / MM_PER_INCH;
-    let width_pt = document.width_mm * points_per_mm;
-    let height_pt = document.height_mm * points_per_mm;
 
-    // One ExtGState per distinct alpha actually used, keyed on the quantised
-    // value so the writer stays deterministic and does not emit unused objects.
-    let mut alphas: Vec<f32> = Vec::new();
-    // One Optional Content Group per distinct layer name, in first-use order.
-    let mut layers: Vec<&str> = Vec::new();
-    for path in &document.paths {
-        let alpha = quantised_alpha(path.opacity);
-        if alpha < 1.0 && !alphas.contains(&alpha) {
-            alphas.push(alpha);
-        }
-        if let Some(layer) = path.layer.as_deref() {
-            if !layers.contains(&layer) {
-                layers.push(layer);
+    // Object 1 is the catalog and object 2 the page tree; both are filled once
+    // every page has been numbered. Each page then owns, in order, its page
+    // object, content stream, ExtGStates (and opaque restore state when any
+    // alpha was used) and OCGs. For one page this numbering is 1 catalog,
+    // 2 pages, 3 page, 4 content, 5.. resources, matching the historical writer.
+    let mut objects: Vec<Vec<u8>> = vec![Vec::new(), Vec::new()];
+    let mut page_refs: Vec<usize> = Vec::with_capacity(documents.len());
+    let mut all_ocgs: Vec<usize> = Vec::new();
+
+    for document in documents {
+        // One ExtGState per distinct alpha actually used, keyed on the
+        // quantised value so the writer stays deterministic and does not emit
+        // unused objects.
+        let mut alphas: Vec<f32> = Vec::new();
+        // One Optional Content Group per distinct layer name on this page.
+        let mut layers: Vec<&str> = Vec::new();
+        for path in &document.paths {
+            let alpha = quantised_alpha(path.opacity);
+            if alpha < 1.0 && !alphas.contains(&alpha) {
+                alphas.push(alpha);
+            }
+            if let Some(layer) = path.layer.as_deref() {
+                if !layers.contains(&layer) {
+                    layers.push(layer);
+                }
             }
         }
-    }
-    alphas.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+        alphas.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
 
-    // Objects: 1 catalog, 2 pages, 3 page, 4 content, 5.. the ExtGStates (and
-    // the opaque restore state when any alpha was used), then the OCGs.
-    let opaque_object = 5 + alphas.len();
-    let ocg_base = opaque_object + if alphas.is_empty() { 0 } else { 1 };
+        let page_object = objects.len() + 1;
+        let content_object = page_object + 1;
+        let gs_base = content_object + 1;
+        let opaque_object = gs_base + alphas.len();
+        let ocg_base = opaque_object + if alphas.is_empty() { 0 } else { 1 };
 
-    let mut content: Vec<u8> = Vec::new();
-    content.extend_from_slice(
-        format!(
-            "q\n{} 0 0 {} 0 0 cm\n",
-            number(points_per_mm),
-            number(points_per_mm)
-        )
-        .as_bytes(),
-    );
-    for path in &document.paths {
-        match path.layer.as_deref() {
-            Some(layer) => {
-                let index = layers
-                    .iter()
-                    .position(|candidate| *candidate == layer)
-                    .expect("layer collected during the pre-pass");
-                content.extend_from_slice(format!("/OC /L{index} BDC\n").as_bytes());
-                push_pdf_path(&mut content, path, &alphas);
-                content.extend_from_slice(b"EMC\n");
+        let mut content: Vec<u8> = Vec::new();
+        content.extend_from_slice(
+            format!(
+                "q\n{} 0 0 {} 0 0 cm\n",
+                number(points_per_mm),
+                number(points_per_mm)
+            )
+            .as_bytes(),
+        );
+        for path in &document.paths {
+            match path.layer.as_deref() {
+                Some(layer) => {
+                    let index = layers
+                        .iter()
+                        .position(|candidate| *candidate == layer)
+                        .expect("layer collected during the pre-pass");
+                    content.extend_from_slice(format!("/OC /L{index} BDC\n").as_bytes());
+                    push_pdf_path(&mut content, path, &alphas);
+                    content.extend_from_slice(b"EMC\n");
+                }
+                None => push_pdf_path(&mut content, path, &alphas),
             }
-            None => push_pdf_path(&mut content, path, &alphas),
         }
-    }
-    content.extend_from_slice(b"Q\n");
+        content.extend_from_slice(b"Q\n");
 
-    // Object 4 is the page content; objects 5.. are the ExtGState resources and
-    // the OCGs. The page object references them through `/Resources`, so the
-    // transparency and optional-content layers are real PDF resources rather
-    // than ignored content operators.
-    let ext_entries: Vec<String> = alphas
-        .iter()
-        .enumerate()
-        .map(|(index, _alpha)| format!("/GS{index} {} 0 R", 5 + index))
-        .collect();
-    let mut resource_parts: Vec<String> = Vec::new();
-    if !ext_entries.is_empty() {
-        let mut entries = ext_entries.clone();
-        entries.push(format!("/GS_opaque {opaque_object} 0 R"));
-        resource_parts.push(format!("/ExtGState << {} >>", entries.join(" ")));
-    }
-    if !layers.is_empty() {
-        let entries: Vec<String> = layers
+        // The content stream references the page-local ExtGState and OCG
+        // objects; `/Resources` maps them, so transparency and optional-content
+        // layers are real PDF resources rather than ignored content operators.
+        let ext_entries: Vec<String> = alphas
             .iter()
             .enumerate()
-            .map(|(index, _layer)| format!("/L{index} {} 0 R", ocg_base + index))
+            .map(|(index, _alpha)| format!("/GS{index} {} 0 R", gs_base + index))
             .collect();
-        resource_parts.push(format!("/Properties << {} >>", entries.join(" ")));
-    }
-    let resources = if resource_parts.is_empty() {
-        "<< >>".to_string()
-    } else {
-        format!("<< {} >>", resource_parts.join(" "))
-    };
+        let mut resource_parts: Vec<String> = Vec::new();
+        if !ext_entries.is_empty() {
+            let mut entries = ext_entries.clone();
+            entries.push(format!("/GS_opaque {opaque_object} 0 R"));
+            resource_parts.push(format!("/ExtGState << {} >>", entries.join(" ")));
+        }
+        if !layers.is_empty() {
+            let entries: Vec<String> = layers
+                .iter()
+                .enumerate()
+                .map(|(index, _layer)| format!("/L{index} {} 0 R", ocg_base + index))
+                .collect();
+            resource_parts.push(format!("/Properties << {} >>", entries.join(" ")));
+        }
+        let resources = if resource_parts.is_empty() {
+            "<< >>".to_string()
+        } else {
+            format!("<< {} >>", resource_parts.join(" "))
+        };
 
-    let ocg_refs: String = (0..layers.len())
-        .map(|index| format!("{} 0 R", ocg_base + index))
+        let width_pt = document.width_mm * points_per_mm;
+        let height_pt = document.height_mm * points_per_mm;
+        debug_assert_eq!(objects.len() + 1, page_object);
+        objects.push(
+            format!(
+                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {} {}] /Contents {} 0 R /Resources {resources} >>",
+                number(width_pt),
+                number(height_pt),
+                content_object
+            )
+            .into_bytes(),
+        );
+        let mut stream = format!("<< /Length {} >>\nstream\n", content.len()).into_bytes();
+        stream.extend_from_slice(&content);
+        stream.extend_from_slice(b"endstream");
+        objects.push(stream);
+        for alpha in &alphas {
+            objects.push(
+                format!(
+                    "<< /Type /ExtGState /ca {} /CA {} >>",
+                    number(*alpha as f64),
+                    number(*alpha as f64)
+                )
+                .into_bytes(),
+            );
+        }
+        if !alphas.is_empty() {
+            // The final resource restores fully opaque alpha after a translucent path.
+            objects.push(b"<< /Type /ExtGState /ca 1 /CA 1 >>".to_vec());
+        }
+        for layer in &layers {
+            let object = objects.len() + 1;
+            objects.push(format!("<< /Type /OCG /Name {} >>", pdf_text_string(layer)).into_bytes());
+            all_ocgs.push(object);
+        }
+        page_refs.push(page_object);
+    }
+
+    let page_refs_text: String = page_refs
+        .iter()
+        .map(|reference| format!("{reference} 0 R"))
         .collect::<Vec<_>>()
         .join(" ");
-    let catalog = if layers.is_empty() {
+    let catalog = if all_ocgs.is_empty() {
         b"<< /Type /Catalog /Pages 2 0 R >>".to_vec()
     } else {
+        let ocg_refs: String = all_ocgs
+            .iter()
+            .map(|reference| format!("{reference} 0 R"))
+            .collect::<Vec<_>>()
+            .join(" ");
         format!(
             "<< /Type /Catalog /Pages 2 0 R /OCProperties << /OCGs [{ocg_refs}] \
              /D << /Order [{ocg_refs}] /ON [{ocg_refs}] >> >> >>"
         )
         .into_bytes()
     };
-    let mut objects: Vec<Vec<u8>> = vec![
-        catalog,
-        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_vec(),
-    ];
-    objects.push(
-        format!(
-            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {} {}] /Contents 4 0 R /Resources {resources} >>",
-            number(width_pt),
-            number(height_pt)
-        )
-        .into_bytes(),
-    );
-    let mut stream = format!("<< /Length {} >>\nstream\n", content.len()).into_bytes();
-    stream.extend_from_slice(&content);
-    stream.extend_from_slice(b"endstream");
-    objects.push(stream);
-    for alpha in &alphas {
-        objects.push(
-            format!(
-                "<< /Type /ExtGState /ca {} /CA {} >>",
-                number(*alpha as f64),
-                number(*alpha as f64)
-            )
-            .into_bytes(),
-        );
-    }
-    if !alphas.is_empty() {
-        // The final resource restores fully opaque alpha after a translucent path.
-        objects.push(b"<< /Type /ExtGState /ca 1 /CA 1 >>".to_vec());
-    }
-    for layer in &layers {
-        objects.push(format!("<< /Type /OCG /Name {} >>", pdf_text_string(layer)).into_bytes());
-    }
+    objects[0] = catalog;
+    objects[1] = format!(
+        "<< /Type /Pages /Kids [{page_refs_text}] /Count {} >>",
+        documents.len()
+    )
+    .into_bytes();
 
     let mut buffer: Vec<u8> = Vec::new();
     // Optional content requires PDF 1.5; a layer-free document keeps 1.4 so its
     // bytes stay identical to the historical writer.
-    let version = if layers.is_empty() { "1.4" } else { "1.5" };
+    let version = if all_ocgs.is_empty() { "1.4" } else { "1.5" };
     buffer.extend_from_slice(format!("%PDF-{version}\n").as_bytes());
     buffer.extend_from_slice(b"%\xE2\xE3\xCF\xD3\n");
     let mut offsets: Vec<usize> = Vec::with_capacity(objects.len());

@@ -145,6 +145,11 @@ export interface ChromeSurfaceState {
   /** The Plot dialog (bare `PLOT` / `PRINT`; argument forms stay the host's). */
   readonly plot: boolean;
   /**
+   * The Export PDF path prompt (bare `EXPORTPDF`; `EXPORTPDF <path.pdf>` stays
+   * the host's typed export command).
+   */
+  readonly exportPdf: boolean;
+  /**
    * The Input Search Options dialog (bare `INPUTSEARCHOPTIONS` or the command
    * line's right-click menu). A local-preference dialog: no document needed.
    */
@@ -214,6 +219,7 @@ const CLOSED: ChromeSurfaceState = Object.freeze({
   layerWalk: false,
   purge: false,
   plot: false,
+  exportPdf: false,
   inputSearchOptions: false,
   classicXref: false,
   classicPanel: null,
@@ -609,6 +615,17 @@ export function openPlot(): void {
 export function closePlot(): void {
   if (!state.plot) return;
   publish({ ...state, plot: false });
+}
+
+/** Open the Export PDF path prompt, closing other chrome floats. */
+export function openExportPdf(): void {
+  publish({ ...CLOSED, exportPdf: true, quickViewRevision: state.quickViewRevision });
+}
+
+/** Close the Export PDF path prompt; already closed is a success. */
+export function closeExportPdf(): void {
+  if (!state.exportPdf) return;
+  publish({ ...state, exportPdf: false });
 }
 
 /** Open the Input Search Options dialog, closing other chrome floats. */

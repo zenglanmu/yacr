@@ -91,6 +91,7 @@ mod settings;
 mod bim_export;
 mod bom_export;
 mod data_extraction;
+mod exportpdf;
 mod paint_arguments;
 mod protractor_arguments;
 mod scene_arguments;

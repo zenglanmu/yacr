@@ -51,9 +51,9 @@ pub use plot::{
 pub mod plot_vector;
 
 pub use plot_vector::{
-    build_vector_document, build_vector_document_with_layers, render_pdf, render_plot_pdf,
-    render_plot_svg, render_svg, vector_diagnostic, VectorDocument, VectorPage, VectorPath,
-    PAPER_BACKGROUND,
+    build_vector_document, build_vector_document_with_layers, render_pdf, render_pdf_pages,
+    render_plot_pdf, render_plot_svg, render_svg, vector_diagnostic, VectorDocument, VectorPage,
+    VectorPath, PAPER_BACKGROUND,
 };
 pub use text::{
     mtext_projection, parse_mtext, sanitize_text, text_issue, FontEngine, MTextProjection,

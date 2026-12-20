@@ -187,6 +187,10 @@ impl CadSession {
             "BOMEXPORT" => self.bom_export_argument(argument, text),
             "BIMEXPORT" => self.bim_export_argument(argument, text),
             "DATAEXTRACTION" => self.data_extraction_argument(argument, text),
+            // `EXPORTPDF <path.pdf>`: every non-empty paper layout to one
+            // multi-page PDF; the bytes are host-rendered from the project
+            // vector path and written through `HostResources::write_named_file`.
+            "EXPORTPDF" => self.exportpdf_argument(argument, text),
             // `EXPORT <TOKEN>` (ADR-0052): the token fixes the writer (and the
             // picker's suggested extension) for one interaction; the chosen
             // target's extension is still the authority.

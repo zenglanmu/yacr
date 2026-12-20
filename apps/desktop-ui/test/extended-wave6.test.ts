@@ -1,8 +1,9 @@
 // The 2026-11-09 Wave 6 batch of command-line names.
 //
 // Thirty names are wired into the chrome so the command line can complete them:
-// three **session tokens** (DWGLOG, LOGFILEON, LOGFILEOFF), three **read-only
-// reports** (DWGPROPS, DWFFORMAT, EXPORTPDF) and twenty-four **named refusals**
+// three **session tokens** (DWGLOG, LOGFILEON, LOGFILEOFF), two **read-only
+// reports** (DWGPROPS, DWFFORMAT), the real multi-page **EXPORTPDF** export
+// (bare command opens the path prompt) and twenty-four **named refusals**
 // (SAVEALL through AUTOPUBLISH). The Rust lane is the behaviour authority; this
 // suite pins only the user-facing surface: one catalog row each, real label and
 // hint keys in both catalogs, membership in the host vocabulary mirror, and the
@@ -18,7 +19,7 @@ import { HOST_NAMES, readCatalog, readModule } from './helpers.ts';
 
 const TOKENS = ['DWGLOG', 'LOGFILEON', 'LOGFILEOFF'];
 
-const REPORTS = ['DWGPROPS', 'DWFFORMAT', 'EXPORTPDF'];
+const REPORTS = ['DWGPROPS', 'DWFFORMAT'];
 
 const REFUSALS = [
   'SAVEALL', 'QNEW', 'REVERT', 'CLOSEALL', 'CLOSEALLOTHER', 'QQUIT', 'QUIT',
@@ -67,7 +68,7 @@ test('every Wave 6 command is catalogued exactly once with real label and hint k
   }
 });
 
-test('the three tokens and three reports state their read-only boundaries', async () => {
+test('the three tokens and two reports state their read-only boundaries', async () => {
   const en = await readCatalog('en');
   const zh = await readCatalog('zh-CN');
   for (const id of [...TOKENS, ...REPORTS]) {
@@ -102,5 +103,59 @@ test('the Wave 6 names are disabled on the start page with the no-document sente
     const admission = admitCommandText(id, { status: NO_DOC });
     assert.equal(admission.kind, 'unavailable', id);
     assert.equal(admission.reasonKey, 'plot.no_document', `${id} says a drawing must be open`);
+  }
+});
+
+test('EXPORTPDF is a real multi-page export with its own path prompt', async () => {
+  const zh = await readCatalog('zh-CN');
+  const en = await readCatalog('en');
+  const rows = COMMAND_CATALOG.filter(command => command.id === 'EXPORTPDF');
+  assert.equal(rows.length, 1, 'EXPORTPDF appears exactly once in the catalog');
+  const [row] = rows;
+  assert.equal(row.labelKey, 'draw.kind.exportpdf');
+  assert.equal(HOST_NAMES.includes('EXPORTPDF'), true);
+  assert.equal(DOCUMENT_SCOPED_COMMANDS.includes('EXPORTPDF'), true);
+  assert.equal(CAPABILITY_GATES.EXPORTPDF, undefined);
+
+  for (const [locale, catalog] of [['zh-CN', zh], ['en', en]]) {
+    assert.match(catalog['draw.kind.exportpdf.hint'], /EXPORTPDF <path\.pdf>/, locale);
+    for (const key of [
+      'title', 'close', 'note', 'path_label', 'path_placeholder', 'export_action',
+      'path_invalid', 'unavailable', 'failed', 'submitted',
+    ]) {
+      assert.equal(
+        typeof catalog[`exportpdf_dialog.${key}`],
+        'string',
+        `${locale} missing exportpdf_dialog.${key}`,
+      );
+    }
+  }
+
+  // Bare EXPORTPDF is admitted with a drawing (the chrome opens its path
+  // prompt); the typed form is admitted with its typed-case path intact.
+  assert.deepEqual(admitCommandText('EXPORTPDF', { status: DOC }), {
+    kind: 'admitted', command: 'EXPORTPDF', reasonKey: null,
+  });
+  assert.deepEqual(admitCommandText('EXPORTPDF /tmp/My Sheets.PDF', { status: DOC }), {
+    kind: 'admitted', command: 'EXPORTPDF /tmp/My Sheets.PDF', reasonKey: null,
+  });
+  // A non-PDF destination is outside the local grammar and never reaches IPC.
+  assert.deepEqual(admitCommandText('EXPORTPDF /tmp/sheets.txt', { status: DOC }), {
+    kind: 'unsupported', command: 'EXPORTPDF /tmp/sheets.txt', reasonKey: 'command.unsupported',
+  });
+  // It is a shared-base command: every application domain admits it.
+  for (const domain of ['cad2d', 'bim', 'concept', 'mechanical']) {
+    assert.equal(
+      admitCommandText('EXPORTPDF /tmp/sheets.pdf', { status: DOC, domain }).kind,
+      'admitted',
+      domain,
+    );
+  }
+  // The batch publisher stays a named refusal: EXPORTPDF is not a publish
+  // command and must not claim DSD/multi-document/DWF support.
+  for (const id of ['PUBLISH', '-PUBLISH']) {
+    const [refusal] = COMMAND_CATALOG.filter(command => command.id === id);
+    assert.match(en[`${refusal.labelKey}.hint`], /named refusal/i, id);
+    assert.ok(zh[`${refusal.labelKey}.hint`].length > 10, id);
   }
 });
