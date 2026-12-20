@@ -40,6 +40,7 @@ import { storeLocale } from '../i18n.ts';
 import type { Locale, Translator } from '../i18n.ts';
 import { surfaceModeFromShell } from '../cad/surface.ts';
 import { fontsDirKnown, fontsDirMissing, pickDirectory, pickerAvailable } from '../options/fonts-dir.ts';
+import { THEME_SETTING_KEY, applyConfirmedTheme } from '../theme/theme.ts';
 import {
   OPTIONS_FIELDS,
   OPTIONS_KEYS,
@@ -76,6 +77,12 @@ import type {
   PendingGroup,
   PendingPage,
 } from '../options/options-pending.ts';
+import {
+  OMITTED_BODY_KEY,
+  OMITTED_TITLE_KEY,
+  omittedPage,
+} from '../options/options-omitted.ts';
+import type { OmittedPage } from '../options/options-omitted.ts';
 import {
   DIALOG_FOOT,
   OPTIONS_CONTENT,
@@ -373,6 +380,43 @@ function PendingPageView({ page, tabLabel, t }: {
   );
 }
 
+/**
+ * The omitted-content notice for a real settings page: the official groups and
+ * fields this build has no setting for. It renders text only (no disabled
+ * controls, no stored values); the rows above it are the page's real settings.
+ */
+function OmittedNotice({ page, t }: {
+  readonly page: OmittedPage;
+  readonly t: Translator;
+}) {
+  return (
+    <section
+      className="options-pending options-omitted"
+      aria-label={t(OMITTED_TITLE_KEY)}
+      data-pending="true"
+      data-omitted="true"
+      data-omitted-page={page.tab}
+    >
+      <p className="options-pending__title">
+        <Icon name="info" size={13} />
+        <span>{t(OMITTED_TITLE_KEY)}</span>
+      </p>
+      <p className="options-pending__body">{t(OMITTED_BODY_KEY)}</p>
+      <p className="options-pending__note">{t(page.noteKey)}</p>
+      {page.groups.map(group => (
+        <section
+          key={group.id}
+          className="options-pending__group"
+          data-omitted-group={group.id}
+        >
+          <h4 className="options-pending__group-title">{t(group.labelKey)}</h4>
+          <p className="options-pending__body">{t(group.fieldsKey)}</p>
+        </section>
+      ))}
+    </section>
+  );
+}
+
 /** The three load states of the dialog (the snapshot is the fourth, via `draft`). */
 type Phase =
   | { readonly kind: 'loading' }
@@ -563,6 +607,13 @@ export function OptionsDialog({ onClose, closeFailure }: OptionsDialogProps) {
       return;
     }
     setSettings(settled.settings);
+    // A confirmed theme write is applied now through the same DOM/cache
+    // mechanism the shell and the theme toggle use. Staging, a refused write or
+    // an invisible read-back never reaches this point, so the interface cannot
+    // switch before the host has confirmed the value.
+    if (entries.some(entry => entry.key === THEME_SETTING_KEY)) {
+      applyConfirmedTheme(settled.settings.theme);
+    }
     setDraft(draftFromSettings(settled.settings, language ?? baselineLocale));
     setFieldErrors({});
     setNotice(null);
@@ -635,6 +686,10 @@ export function OptionsDialog({ onClose, closeFailure }: OptionsDialogProps) {
       t={t}
     />
   ) : null;
+  // The six real pages carry a text-only statement naming the official groups
+  // and fields this build omits; it adds no controls and no stored value.
+  const omittedEntry = omittedPage(tab);
+  const omitted = omittedEntry ? <OmittedNotice page={omittedEntry} t={t} /> : null;
   const drawingName = typeof documentLabel === 'string' && documentLabel.trim().length > 0
     ? documentLabel
     : null;
@@ -756,6 +811,7 @@ export function OptionsDialog({ onClose, closeFailure }: OptionsDialogProps) {
                 );
               })}
               {pending}
+              {omitted}
             </>
           )}
         </div>

@@ -343,14 +343,17 @@ export const PENDING_PAGES: Readonly<Record<PendingTabId, PendingPage>> = Object
   }),
   system: Object.freeze({
     tab: 'system',
+    noticeKey: 'options.pending.system.note',
     groups: SYSTEM_GROUPS,
   }),
   modeling3d: Object.freeze({
     tab: 'modeling3d',
+    noticeKey: 'options.pending.modeling3d.note',
     groups: MODELING3D_GROUPS,
   }),
   profiles: Object.freeze({
     tab: 'profiles',
+    noticeKey: 'options.pending.profiles.note',
     groups: PROFILES_GROUPS,
     actions: PROFILES_ACTIONS,
   }),

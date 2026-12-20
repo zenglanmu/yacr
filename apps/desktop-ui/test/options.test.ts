@@ -154,8 +154,8 @@ test('every field sits on a declared tab exactly once and nothing else exists', 
   }
   assert.equal(fieldById('nope'), null);
   assert.deepEqual(fieldsForTab('display').map(field => field.id), [
-    'backgroundModel', 'backgroundPaper', 'crosshairSize', 'grid', 'axes', 'selectionHighlight',
-    'snapHints', 'gpuStorageDisabled', 'gpuBudgetPercent', 'msaaMode',
+    'theme', 'backgroundModel', 'backgroundPaper', 'crosshairSize', 'grid', 'axes',
+    'selectionHighlight', 'snapHints', 'gpuStorageDisabled', 'gpuBudgetPercent', 'msaaMode',
   ]);
   assert.deepEqual(fieldsForTab('drafting').map(field => field.id), [
     'snapEnabled', 'snapSpacing', 'orbitSensitivity', 'orbitPoleMode',
@@ -182,6 +182,7 @@ test('every field sits on a declared tab exactly once and nothing else exists', 
 test('each control is the editor its backend value really needs', () => {
   const kinds = Object.fromEntries(OPTIONS_FIELDS.map(field => [field.id, field.kind]));
   assert.deepEqual(kinds, {
+    theme: 'select',
     backgroundModel: 'color',
     backgroundPaper: 'color',
     crosshairSize: 'number',
