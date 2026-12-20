@@ -387,7 +387,7 @@ pub(crate) fn encode_style(style: &TableStyleValues) -> Value {
         ),
         ("title_suppressed", Value::Bool(style.title_suppressed)),
         ("header_suppressed", Value::Bool(style.header_suppressed)),
-    ]);
+    ];
     // Minor 69: both keys are sparse — omitted at their default so an ordinary
     // table keeps its exact pre-69 payload and minor.
     if style.direction != TableDirection::Down {
