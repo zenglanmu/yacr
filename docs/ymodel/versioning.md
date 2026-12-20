@@ -104,6 +104,7 @@ wins.
 | 62 | A point-cloud entity (`cad:PointCloud`) or a `pointcloud` bundled resource (`resources/pointcloud/<key>`) | The `cad:PointCloud` geometry and the embedded point-cloud bytes; older readers refuse the unknown class/resource kind |
 | 63 | Objectified layout viewport fields on a `PaperViewport` row: its `AcDbViewport` frame link (`frame`), imported `source_handle`, `locked` and `hide_plot` flags (each omitted at its legacy default) | The frame link and plot/lock flags; older readers refuse the unknown viewport field instead of dropping the link or flag |
 | 64 | Hatch boundary association: the optional `assoc` block on `cad:Hatch` (`paths`: per-loop `loop_index` + source entity `boundaries`) | The recorded source entity ids; older readers refuse the unknown field (omitted = non-associative, the pre-64 field set) |
+| 65 | Table cell data format and state: an optional `format` object (`data_type`/`unit_type`/`format_string`) and an optional `state` integer (`0..=255` bitmask) on a `cad:Table` cell row | The cell format triple and lock/read-only/linked state bits; each key is omitted at its default (General format / `0`), keeping the pre-65 field set byte-identical, and older readers refuse the unknown fields |
 
 Rules:
 

@@ -98,6 +98,7 @@ manifest 增加 `codec`/`len_c`/`sha256_c`，`crc` 重新定义为存储 payload
 | 62 | 点云实体（`cad:PointCloud`）或 `pointcloud` 内嵌资源（`resources/pointcloud/<key>`） | `cad:PointCloud` 几何与内嵌点云字节；旧读取器拒绝未知 class/资源 kind |
 | 63 | 布局视口对象化的 `PaperViewport` 行字段：`AcDbViewport` 帧链接（`frame`）、导入 `source_handle`、`locked` 与 `hide_plot` 标志（默认值均省略） | 帧链接与打印/锁定标志；旧读取器拒绝未知视口字段而不是丢弃链接或标志 |
 | 64 | 填充边界关联：`cad:Hatch` 可选 `assoc` 块（`paths`：逐环 `loop_index` + 来源实体 `boundaries`） | 记录的来源实体 id；旧读取器拒绝未知字段（省略 = 非关联，保持 pre-64 字段集） |
+| 65 | 表格单元格数据格式与状态：`cad:Table` 单元行可选 `format` 对象（`data_type`/`unit_type`/`format_string`）与可选 `state` 整数（`0..=255` 位掩码） | 单元格格式三元组与锁/只读/关联状态位；默认值（General 格式 / `0`）时省略键，保持 pre-65 字段集逐字节一致，旧读取器拒绝未知字段 |
 
 规则：
 
