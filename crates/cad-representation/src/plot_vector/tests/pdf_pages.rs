@@ -137,6 +137,61 @@ pub(crate) fn multi_page_pdf_keeps_layers_and_alpha_resources_per_page() {
 }
 
 #[test]
+pub(crate) fn multi_page_pdf_writes_180_and_270_pages_with_their_own_size_and_direction() {
+    let page_180 = crate::plan_plot(
+        &a4(PlotRotation::Degrees180),
+        PlotScale::ONE_TO_ONE,
+        PlotTarget::Dpi(254.0),
+    )
+    .unwrap();
+    let page_270 = crate::plan_plot(
+        &a4(PlotRotation::Degrees270),
+        PlotScale::ONE_TO_ONE,
+        PlotTarget::Dpi(254.0),
+    )
+    .unwrap();
+    let line = || representation(vec![lines(vec![paper(10.0, 20.0), paper(30.0, 20.0)])]);
+    let documents = vec![
+        build_vector_document(&line(), &page_180).unwrap(),
+        build_vector_document(&line(), &page_270).unwrap(),
+    ];
+    let bytes = render_pdf_pages(&documents).unwrap();
+    let text = String::from_utf8_lossy(&bytes).into_owned();
+    assert!(text.starts_with("%PDF-1.4\n"), "{text}");
+    assert!(
+        text.contains("/Type /Pages /Kids [3 0 R 5 0 R] /Count 2"),
+        "{text}"
+    );
+    assert_eq!(
+        text.matches("/Type /Page /Parent 2 0 R").count(),
+        2,
+        "exactly two page objects: {text}"
+    );
+    // 180° keeps portrait A4 (210 x 297 mm); 270° is the landscape sheet
+    // (297 x 210 mm), each derived from its own stored rotation.
+    assert!(
+        text.contains("/MediaBox [0 0 595.275591 841.889764]"),
+        "180° page box: {text}"
+    );
+    assert!(
+        text.contains("/MediaBox [0 0 841.889764 595.275591]"),
+        "270° page box: {text}"
+    );
+    // Content directions differ: 180° sends (10,20)/(30,20) to
+    // (200,277)/(180,277); 270° sends them to (20,200)/(20,180).
+    let first_marker = text.find("200 277 m\n180 277 l\n").expect("180° path");
+    let second_marker = text.find("20 200 m\n20 180 l\n").expect("270° path");
+    assert!(first_marker < second_marker, "{text}");
+    assert!(text.contains("/Contents 4 0 R"), "{text}");
+    assert!(text.contains("/Contents 6 0 R"), "{text}");
+    assert!(
+        text.contains("xref\n0 7\n"),
+        "6 objects + free entry: {text}"
+    );
+    assert!(text.trim_end().ends_with("%%EOF"), "{text}");
+}
+
+#[test]
 pub(crate) fn single_page_render_pdf_matches_the_one_element_writer_byte_for_byte() {
     let page = VectorPage::from_plot_page(&simple_page()).unwrap();
     let document = stroked_document(&page, [2.0, 3.0], [12.0, 3.0]);

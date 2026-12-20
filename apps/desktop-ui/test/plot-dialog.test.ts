@@ -45,6 +45,8 @@ import {
   plotOkAllowed,
   plotOrientation,
   plotOrientationRotation,
+  plotUpsideDown,
+  plotUpsideDownRotation,
   plotOptionsRespectExclusions,
   plotPaperLabel,
   plotScaleSelection,
@@ -127,6 +129,7 @@ test('the model derives the title space, paper label, plot scale and orientation
   assert.equal(none.paper, null);
   assert.equal(none.scaleLabel, null);
   assert.equal(none.orientation, null);
+  assert.equal(none.upsideDown, false);
   assert.equal(none.copies, 1);
   assert.equal(none.pageSetupName, null);
   assert.equal(none.target, null);
@@ -154,6 +157,7 @@ test('the model derives the title space, paper label, plot scale and orientation
   assert.equal(model.paper.provenance, 'default');
   assert.equal(model.scaleLabel, '1:1');
   assert.equal(model.orientation, 'portrait');
+  assert.equal(model.upsideDown, false);
   assert.equal(model.copies, 1);
   assert.equal(model.pageSetupName, null);
   assert.equal(model.target, null);
@@ -171,11 +175,24 @@ test('the model derives the title space, paper label, plot scale and orientation
   assert.equal(paper.paper.label, 'ISO A3 (420.00 x 297.00 MM)');
   assert.equal(paper.scaleLabel, '1:2');
   assert.equal(paper.orientation, 'landscape');
+  assert.equal(paper.upsideDown, false);
   assert.deepEqual(paper.target, { id: 2, name: 'Layout2' });
   assert.equal(paper.editable, true);
   assert.deepEqual(plotDialogDraft(paper), {
     paperName: 'ISO A3', width: '420', height: '297', scale: '1:2', rotation: '90',
   });
+
+  // A stored 180° or 270° turn seeds the same Portrait/Landscape orientation
+  // plus Plot upside-down; the seed draft keeps the exact quarter turn.
+  for (const [rotation, orientation] of [[180, 'portrait'], [270, 'landscape']]) {
+    const turned = plotDialogModel(status({
+      layouts: [{ ...LAYOUT_A4, paper: { ...PAPER_A4, rotation } }],
+      activeSpace: { kind: 'paper', id: 1 },
+    }));
+    assert.equal(turned.orientation, orientation);
+    assert.equal(turned.upsideDown, true);
+    assert.equal(plotDialogDraft(turned)?.rotation, String(rotation));
+  }
 
   // Model space with no stored paper reports no paper data instead of guessing.
   const bare = plotDialogModel(status({
@@ -184,6 +201,7 @@ test('the model derives the title space, paper label, plot scale and orientation
   assert.equal(bare.paper, null);
   assert.equal(bare.scaleLabel, null);
   assert.equal(bare.orientation, null);
+  assert.equal(bare.upsideDown, false);
   assert.equal(bare.editable, false);
 
   // A current layout whose page setup the host did not report cannot be edited
@@ -193,6 +211,7 @@ test('the model derives the title space, paper label, plot scale and orientation
   }));
   assert.deepEqual(noRecord.target, { id: 1, name: 'Layout1' });
   assert.equal(noRecord.paper, null);
+  assert.equal(noRecord.upsideDown, false);
   assert.equal(noRecord.editable, false);
 
   // Orientation mapping: only the four quarter turns are modelled.
@@ -204,9 +223,29 @@ test('the model derives the title space, paper label, plot scale and orientation
   assert.equal(plotOrientation(360), 'portrait');
   assert.equal(plotOrientation(45), null);
   assert.equal(plotOrientation(Number.NaN), null);
-  // The radios write the two modelled quarter turns.
+  // `Plot upside-down` is the 180° turn inside the stored rotation: 180/270
+  // are the upside-down Portrait/Landscape turns; nothing else is.
+  assert.equal(plotUpsideDown(0), false);
+  assert.equal(plotUpsideDown(90), false);
+  assert.equal(plotUpsideDown(180), true);
+  assert.equal(plotUpsideDown(270), true);
+  assert.equal(plotUpsideDown(360), false);
+  assert.equal(plotUpsideDown(-180), true);
+  assert.equal(plotUpsideDown(-90), false);
+  assert.equal(plotUpsideDown(45), false);
+  assert.equal(plotUpsideDown(Number.NaN), false);
+  // The radios write the exact quarter turn, preserving the upside-down flag.
   assert.equal(plotOrientationRotation('portrait'), '0');
   assert.equal(plotOrientationRotation('landscape'), '90');
+  assert.equal(plotOrientationRotation('portrait', true), '180');
+  assert.equal(plotOrientationRotation('landscape', true), '270');
+  // The checkbox toggles the 180° turn while keeping the base orientation.
+  assert.equal(plotUpsideDownRotation(0, true), '180');
+  assert.equal(plotUpsideDownRotation(180, false), '0');
+  assert.equal(plotUpsideDownRotation(90, true), '270');
+  assert.equal(plotUpsideDownRotation(270, false), '90');
+  assert.equal(plotUpsideDownRotation('270', false), '90');
+  assert.equal(plotUpsideDownRotation(45, true), '180');
 });
 
 test('OK is allowed only with a ready document and an idle shell', () => {
@@ -228,6 +267,7 @@ test('paper, scale and rotation are editable and write the real PAGESETUP', () =
   assert.deepEqual(controls.paperSize, { enabled: true, pendingKey: null });
   assert.deepEqual(controls.scale, { enabled: true, pendingKey: null });
   assert.deepEqual(controls.orientation, { enabled: true, pendingKey: null });
+  assert.deepEqual(controls.upsideDown, { enabled: true, pendingKey: null });
   // Official exclusion 1: Plot to File is always in effect here (this build
   // writes a vector file), so the number of copies is unavailable.
   assert.deepEqual(controls.plotToFile, {
@@ -254,7 +294,7 @@ test('paper, scale and rotation are editable and write the real PAGESETUP', () =
     layouts: [{ ...LAYOUT_A4, paper: null }], activeSpace: { kind: 'paper', id: 1 },
   }))]) {
     const pending = plotDialogControls(readOnly);
-    for (const control of [pending.paperSize, pending.scale, pending.orientation]) {
+    for (const control of [pending.paperSize, pending.scale, pending.orientation, pending.upsideDown]) {
       assert.deepEqual(control, {
         enabled: false, pendingKey: 'plot_dialog.pending.no_page_setup',
       });
@@ -274,6 +314,16 @@ test('paper, scale and rotation are editable and write the real PAGESETUP', () =
   assert.equal(
     plotApplyCommand(sheet, edited),
     'PAGESETUP Layout2 "ISO A2" 420 594 1:5 270',
+  );
+  assert.equal(
+    plotApplyCommand(sheet, { ...draft, rotation: '180' }),
+    'PAGESETUP Layout2 ISO A3 420 297 1:2 180',
+    'the upside-down Portrait turn is written as 180 degrees',
+  );
+  assert.equal(
+    plotApplyCommand(sheet, { ...draft, rotation: '270' }),
+    'PAGESETUP Layout2 ISO A3 420 297 1:2 270',
+    'the upside-down Landscape turn is written as 270 degrees',
   );
   assert.equal(
     plotApplyCommand(sheet, { ...draft, paperName: 'A2' }),
@@ -501,7 +551,10 @@ test('the dialog mounts through the shared surface with portal, modal and focus 
   assert.ok(dialog.includes('model.scaleLabel'));
   assert.ok(dialog.includes('String(model.copies)'));
   assert.ok(dialog.includes("t('plot_dialog.value.page_setup_none')"));
-  assert.ok(dialog.includes('storedRotation === plotOrientationRotation(row.id)'));
+  assert.ok(dialog.includes('checked={shownOrientation === row.id}'));
+  assert.ok(dialog.includes('plotOrientationRotation(row.id, upsideDown)'));
+  assert.ok(dialog.includes('checked={upsideDown}'));
+  assert.ok(dialog.includes('plotUpsideDownRotation(shownRotation ?? 0, event.target.checked)'));
   assert.ok(dialog.includes('PLOT_ORIENTATION_ROWS.map(row =>'));
   assert.ok(dialog.includes('model.hasDocument'));
   assert.ok(dialog.includes('plot_dialog.no_document'));
@@ -552,6 +605,7 @@ test('the dialog mounts through the shared surface with portal, modal and focus 
   assert.ok(dialog.includes('controls.paperSize.enabled'));
   assert.ok(dialog.includes('controls.scale.enabled'));
   assert.ok(dialog.includes('controls.orientation.enabled'));
+  assert.ok(dialog.includes('controls.upsideDown.enabled'));
   assert.ok(dialog.includes('t(PLOT_EDIT_HINT_KEY)'));
 
   // Cancel closes, Apply to Layout is real (and says why it is idle), and
@@ -756,6 +810,13 @@ test('the Plot dialog catalog keys exist in both languages with matching placeho
   assert.equal(en['plot_dialog.option.save_changes_to_layout'], 'Save changes to layout');
   assert.equal(en['plot_dialog.pdf_options'], 'PDF Options...');
   assert.equal(en['plot_dialog.value.no_device'], 'No device');
+  // Plot upside-down is the real 180° turn of the stored rotation, documented
+  // in both languages rather than reported as unmodelled.
+  assert.equal(en['plot_dialog.field.upside_down'], 'Plot upside-down');
+  assert.ok(en['plot_dialog.orientation.upside_down'].includes('180'));
+  assert.ok(zh['plot_dialog.orientation.upside_down'].includes('180'));
+  assert.ok(zh['plot_dialog.pending.note'].includes('上下颠倒'));
+  assert.ok(en['plot_dialog.pending.note'].includes('Plot upside-down'));
   // No product name or version anywhere in this dialog's copy.
   for (const [locale, catalog] of [['zh-CN', zh], ['en', en]]) {
     for (const [key, value] of Object.entries(catalog)) {

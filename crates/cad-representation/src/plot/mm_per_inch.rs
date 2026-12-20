@@ -230,23 +230,24 @@ pub fn plan_plot_rotated(
     }
 
     // The printable region is centred on the canvas. Compose the affine map:
-    // translate paper so the printable centre is at the origin, apply the scale
-    // and rotation, then translate to the canvas centre. Paper coordinates are
-    // y-up (the drawing convention), so the y axis is flipped into the y-down
-    // canvas.
+    // translate paper so the printable centre is at the origin, rotate the
+    // centred y-up paper coordinates counter-clockwise, scale, then flip y into
+    // the y-down canvas and translate to the canvas centre.
     //
-    //   px = ppm * R(θ) * (x - cx, cy - y) · (1, 0) + canvas_cx
-    //   py = ppm * R(θ) * (x - cx, cy - y) · (0,-1) + canvas_cy
+    //   u = x - cx, v = y - cy                      (paper, y-up)
+    //   u' = cos*u - sin*v, v' = sin*u + cos*v      (R(θ), counter-clockwise)
+    //   px = ppm * s * u' + canvas_cx               (canvas, y-down)
+    //   py = -ppm * s * v' + canvas_cy
     let center_x = (margins[0] + (width_mm - margins[2])) / 2.0;
     let center_y = (margins[1] + (height_mm - margins[3])) / 2.0;
     let canvas_cx = width_px as f64 / 2.0;
     let canvas_cy = height_px as f64 / 2.0;
     let a = pixels_per_mm * cos * factor;
-    let c = pixels_per_mm * sin * factor;
+    let c = -pixels_per_mm * sin * factor;
     let b = -pixels_per_mm * sin * factor;
-    let d = pixels_per_mm * cos * factor;
-    let e = canvas_cx - pixels_per_mm * (cos * center_x + sin * center_y) * factor;
-    let f = canvas_cy - pixels_per_mm * (cos * center_y - sin * center_x) * factor;
+    let d = -pixels_per_mm * cos * factor;
+    let e = canvas_cx - pixels_per_mm * (cos * center_x - sin * center_y) * factor;
+    let f = canvas_cy + pixels_per_mm * (sin * center_x + cos * center_y) * factor;
 
     Ok(PlotPage {
         width: width_px,

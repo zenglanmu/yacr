@@ -72,6 +72,8 @@ export interface PlotDialogModel {
   readonly paper: PlotDialogPaper | null;
   readonly scaleLabel: string | null;
   readonly orientation: PlotOrientation | null;
+  /** Whether the stored rotation carries the 180° `Plot upside-down` turn. */
+  readonly upsideDown: boolean;
   /** This build always plots one copy; the field is real and read-only. */
   readonly copies: number;
   /**
@@ -163,16 +165,44 @@ export function plotOrientation(rotation: number): PlotOrientation | null {
 }
 
 /**
- * The quarter turn an orientation radio writes: Portrait is `0`, Landscape is
- * `90`.
+ * Whether a stored rotation carries the `Plot upside-down` turn.
  *
- * The official dialog's orientation also covers `Plot upside-down`, which this
- * build's page setup does not model; the dialog therefore only reports
- * `portrait`/`landscape` and leaves a stored `180`/`270` rotation visible as
- * its own value (`plotOrientation` maps it to portrait/landscape).
+ * The official dialog's Drawing orientation is two facts over the stored
+ * `PlotRotation`: Portrait/Landscape (0/90) and `Plot upside-down` (the extra
+ * 180°). The drawing stores only the four exact quarter turns, so 180° is
+ * Portrait + upside-down and 270° is Landscape + upside-down; any other angle
+ * has no modelled orientation and is not upside-down.
  */
-export function plotOrientationRotation(orientation: PlotOrientation): string {
-  return orientation === 'landscape' ? '90' : '0';
+export function plotUpsideDown(rotation: number): boolean {
+  if (typeof rotation !== 'number' || !Number.isFinite(rotation)) return false;
+  const normalized = ((rotation % 360) + 360) % 360;
+  return normalized === 180 || normalized === 270;
+}
+
+/**
+ * The quarter turn an orientation radio writes, preserving the upside-down
+ * flag: Portrait is `0`/`180`, Landscape is `90`/`270`.
+ */
+export function plotOrientationRotation(
+  orientation: PlotOrientation,
+  upsideDown = false,
+): string {
+  const base = orientation === 'landscape' ? 90 : 0;
+  return String(upsideDown ? base + 180 : base);
+}
+
+/**
+ * The quarter turn the `Plot upside-down` checkbox writes from the current
+ * draft rotation: toggling keeps the base orientation and adds or removes the
+ * 180° turn (0↔180, 90↔270). An unrecognised angle falls back to Portrait for
+ * the base instead of guessing a quarter turn from it.
+ */
+export function plotUpsideDownRotation(rawRotation: unknown, upsideDown: boolean): string {
+  const rotation = typeof rawRotation === 'number'
+    ? rawRotation
+    : Number(String(rawRotation ?? '').trim());
+  const base = plotOrientation(rotation) === 'landscape' ? 90 : 0;
+  return String(upsideDown ? base + 180 : base);
 }
 
 function layoutsOf(status: Partial<CadStatus> | null | undefined): readonly CadLayoutTab[] {
@@ -247,6 +277,7 @@ export function plotDialogModel(
       paper: null,
       scaleLabel: null,
       orientation: null,
+      upsideDown: false,
       copies: 1,
       pageSetupName: null,
       target: null,
@@ -275,6 +306,7 @@ export function plotDialogModel(
       ? null
       : `${formatPlotScaleNumber(paper.scaleNumerator)}:${formatPlotScaleNumber(paper.scaleDenominator)}`,
     orientation: paper === null ? null : plotOrientation(paper.rotation),
+    upsideDown: paper === null ? false : plotUpsideDown(paper.rotation),
     copies: 1,
     pageSetupName: null,
     target,
@@ -327,6 +359,7 @@ export interface PlotControls {
   readonly paperSize: PlotControl;
   readonly scale: PlotControl;
   readonly orientation: PlotControl;
+  readonly upsideDown: PlotControl;
   readonly copies: PlotControl;
   readonly plotToFile: PlotCheckControl;
   readonly fitToPaper: PlotControl;
@@ -349,6 +382,7 @@ export function plotDialogControls(model: PlotDialogModel): PlotControls {
     paperSize: pageSetup,
     scale: pageSetup,
     orientation: pageSetup,
+    upsideDown: pageSetup,
     // Exclusion 1: Plot to File is always in effect here.
     copies: pendingControl('plot_dialog.copies_hint'),
     plotToFile: {

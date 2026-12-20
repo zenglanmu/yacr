@@ -76,8 +76,123 @@ mod tests {
         let record = a4(PlotRotation::Degrees90, PlotMargins::default());
         let page = plan_plot(&record, PlotScale::ONE_TO_ONE, PlotTarget::Dpi(72.0)).unwrap();
         // Paper is y-up; the canvas is y-down. A counter-clockwise 90° rotation
-        // sends the paper's origin (0,0) to the canvas's bottom-left and the
-        // paper's top-right (210,297) to the canvas's top-right.
+        // of the portrait sheet into a landscape canvas sends the paper's
+        // bottom-left origin (0,0) to the canvas's bottom-right corner and the
+        // paper's top-right (210,297) to the canvas's top-left corner.
+        let (x, y) = page.map_paper_point(Point3 {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        });
+        assert!((x - page.width as f64).abs() < 1.0, "x={x}");
+        assert!((y - page.height as f64).abs() < 1.0, "y={y}");
+        let (x, y) = page.map_paper_point(Point3 {
+            x: 210.0,
+            y: 297.0,
+            z: 0.0,
+        });
+        assert!(x.abs() < 1.0, "x={x}");
+        assert!(y.abs() < 1.0, "y={y}");
+        // The sheet centre maps to the canvas centre at any rotation.
+        let (cx, cy) = page.map_paper_point(Point3 {
+            x: 105.0,
+            y: 148.5,
+            z: 0.0,
+        });
+        assert!((cx - page.width as f64 / 2.0).abs() < 1.0, "cx={cx}");
+        assert!((cy - page.height as f64 / 2.0).abs() < 1.0, "cy={cy}");
+    }
+
+    #[test]
+    fn a4_rotation_180_keeps_the_sheet_size_and_turns_content_half_way_round() {
+        let record = a4(PlotRotation::Degrees180, PlotMargins::default());
+        let page = plan_plot(&record, PlotScale::ONE_TO_ONE, PlotTarget::Dpi(300.0)).unwrap();
+        // A half turn keeps portrait A4 at 210 x 297 mm: 2480 x 3508 px.
+        assert_eq!((page.width, page.height), (2480, 3508));
+        assert_eq!(page.rotation_degrees, 180.0);
+        // Bottom-left goes to top-right and top-right to bottom-left (y-down
+        // canvas).
+        let (x, y) = page.map_paper_point(Point3 {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        });
+        assert!((x - page.width as f64).abs() < 1.0, "x={x}");
+        assert!(y.abs() < 1.0, "y={y}");
+        let (x, y) = page.map_paper_point(Point3 {
+            x: 210.0,
+            y: 297.0,
+            z: 0.0,
+        });
+        assert!(x.abs() < 1.0, "x={x}");
+        assert!((y - page.height as f64).abs() < 1.0, "y={y}");
+        let (cx, cy) = page.map_paper_point(Point3 {
+            x: 105.0,
+            y: 148.5,
+            z: 0.0,
+        });
+        assert!((cx - page.width as f64 / 2.0).abs() < 1.0, "cx={cx}");
+        assert!((cy - page.height as f64 / 2.0).abs() < 1.0, "cy={cy}");
+    }
+
+    #[test]
+    fn a4_rotation_270_swaps_the_canvas_and_turns_content_clockwise() {
+        let record = a4(PlotRotation::Degrees270, PlotMargins::default());
+        let page = plan_plot(&record, PlotScale::ONE_TO_ONE, PlotTarget::Dpi(300.0)).unwrap();
+        // 270° is the landscape canvas like 90°, but the content turns the
+        // other way: paper bottom-left (0,0) lands at the canvas top-left.
+        assert_eq!((page.width, page.height), (3508, 2480));
+        assert_eq!(page.rotation_degrees, 270.0);
+        let (x, y) = page.map_paper_point(Point3 {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        });
+        assert!(x.abs() < 1.0, "x={x}");
+        assert!(y.abs() < 1.0, "y={y}");
+        let (x, y) = page.map_paper_point(Point3 {
+            x: 210.0,
+            y: 297.0,
+            z: 0.0,
+        });
+        assert!((x - page.width as f64).abs() < 1.0, "x={x}");
+        assert!((y - page.height as f64).abs() < 1.0, "y={y}");
+        // The 270° frame is the 90° frame rotated half a turn: every paper
+        // point lands at the opposite corner of the same landscape canvas.
+        let (x90, y90) = plan_plot(
+            &a4(PlotRotation::Degrees90, PlotMargins::default()),
+            PlotScale::ONE_TO_ONE,
+            PlotTarget::Dpi(300.0),
+        )
+        .unwrap()
+        .map_paper_point(Point3 {
+            x: 10.0,
+            y: 20.0,
+            z: 0.0,
+        });
+        let (x270, y270) = page.map_paper_point(Point3 {
+            x: 10.0,
+            y: 20.0,
+            z: 0.0,
+        });
+        assert!(
+            (x270 - (page.width as f64 - x90)).abs() < 1.0,
+            "x270={x270}, x90={x90}"
+        );
+        assert!(
+            (y270 - (page.height as f64 - y90)).abs() < 1.0,
+            "y270={y270}, y90={y90}"
+        );
+    }
+
+    #[test]
+    fn rotation_zero_keeps_the_paper_y_axis_flipped_into_the_y_down_canvas() {
+        let record = a4(PlotRotation::None, PlotMargins::default());
+        let page = plan_plot(&record, PlotScale::ONE_TO_ONE, PlotTarget::Dpi(300.0)).unwrap();
+        assert_eq!((page.width, page.height), (2480, 3508));
+        assert_eq!(page.rotation_degrees, 0.0);
+        // Paper is y-up: its bottom-left origin is the canvas bottom-left
+        // (y-down row height), and its top-right is the canvas top-right.
         let (x, y) = page.map_paper_point(Point3 {
             x: 0.0,
             y: 0.0,
@@ -92,14 +207,19 @@ mod tests {
         });
         assert!((x - page.width as f64).abs() < 1.0, "x={x}");
         assert!(y.abs() < 1.0, "y={y}");
-        // The sheet centre maps to the canvas centre at any rotation.
-        let (cx, cy) = page.map_paper_point(Point3 {
-            x: 105.0,
-            y: 148.5,
+        let (low_x, low_y) = page.map_paper_point(Point3 {
+            x: 10.0,
+            y: 20.0,
             z: 0.0,
         });
-        assert!((cx - page.width as f64 / 2.0).abs() < 1.0, "cx={cx}");
-        assert!((cy - page.height as f64 / 2.0).abs() < 1.0, "cy={cy}");
+        let (high_x, high_y) = page.map_paper_point(Point3 {
+            x: 10.0,
+            y: 40.0,
+            z: 0.0,
+        });
+        // Increasing paper y moves *up* the page: smaller canvas row.
+        assert!((low_x - high_x).abs() < 1e-6);
+        assert!(high_y < low_y, "low_y={low_y}, high_y={high_y}");
     }
 
     #[test]
@@ -294,7 +414,7 @@ mod tests {
     #[test]
     fn arbitrary_rotation_is_supported() {
         let record = a4(PlotRotation::None, PlotMargins::default());
-        // 45°: the x-axis unit direction is (cos45, -sin45) in the y-down
+        // 45°: the paper x-axis unit direction is (cos45, -sin45) in the y-down
         // canvas, so one paper mm moves by ~0.707 px_per_mm in both axes.
         let page =
             plan_plot_rotated(&record, PlotScale::ONE_TO_ONE, PlotTarget::Dpi(72.0), 45.0).unwrap();

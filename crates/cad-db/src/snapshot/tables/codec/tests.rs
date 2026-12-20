@@ -230,6 +230,55 @@ fn non_finite_f64_survives_bit_exactly() {
 }
 
 #[test]
+fn plot_rotation_quarter_turns_round_trip_through_the_table_codec() {
+    use crate::tables::{
+        PlotMargins, PlotPaperUnits, PlotProvenance, PlotRotation, PlotSettingsRecord, PlotType,
+    };
+    for (rotation, tag) in [
+        (PlotRotation::None, "none"),
+        (PlotRotation::Degrees90, "degrees-90"),
+        (PlotRotation::Degrees180, "degrees-180"),
+        (PlotRotation::Degrees270, "degrees-270"),
+    ] {
+        let mut b = DrawingDatabaseBuilder::new(DatabaseId(1));
+        b.insert_layout(Layout {
+            id: LayoutId(1),
+            name: "S".into(),
+            viewports: vec![],
+        })
+        .unwrap();
+        b.set_plot_settings(PlotSettingsRecord {
+            layout: LayoutId(1),
+            paper_size_name: "ISO_A4".into(),
+            paper_width: 210.0,
+            paper_height: 297.0,
+            margins: PlotMargins::default(),
+            rotation,
+            scale_numerator: 1.0,
+            scale_denominator: 1.0,
+            plot_type: PlotType::Layout,
+            paper_units: PlotPaperUnits::Millimeters,
+            device_name: None,
+            plot_style_sheet: None,
+            provenance: PlotProvenance::Authored,
+        })
+        .unwrap();
+        let tables = encode(&b.finish().unwrap()).unwrap();
+        let text = serde_json::to_string(tables.get(TableKind::PlotSettings).unwrap()).unwrap();
+        assert!(
+            text.contains(&format!("\"kind\":\"{tag}\"")),
+            "rotation {rotation:?} must write the {tag:?} tag: {text}"
+        );
+        let decoded = decode(&tables).unwrap();
+        assert_eq!(
+            decoded.plot_settings[&LayoutId(1)].rotation,
+            rotation,
+            "rotation {rotation:?} must decode back unchanged"
+        );
+    }
+}
+
+#[test]
 fn malformed_rows_are_refused_with_table_and_id() {
     let mutate = |kind: TableKind, edit: &dyn Fn(&mut Map<String, Value>)| {
         let mut tables = encode(&fixture()).unwrap();
