@@ -35,6 +35,7 @@ import { DimensionStyleModify } from './DimensionStyleModify.tsx';
 import { DimensionStyleCompare } from './DimensionStyleCompare.tsx';
 import { textStyleRows } from '../properties/text-style.ts';
 import { blocksOf } from '../cad/cad-status-shape.ts';
+import { openTextStyle } from '../chrome/surfaces.ts';
 import './dimension-style.css';
 
 export interface DimensionStyleDialogProps {
@@ -335,6 +336,7 @@ export function DimensionStyleDialog({ onClose }: DimensionStyleDialogProps) {
               canReset={draft !== null}
               error={error}
               onDraftChange={changeDraft}
+              onOpenTextStyle={openTextStyle}
               onOk={() => { void submitModify(); }}
               onCancel={cancelModify}
               onReset={() => { setDraft(null); setError(null); }}

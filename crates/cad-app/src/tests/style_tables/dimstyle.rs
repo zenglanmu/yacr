@@ -542,3 +542,56 @@ fn extended_dimstyle_refusals_are_named_and_write_nothing() {
         "{error}"
     );
 }
+
+#[test]
+fn dimstyle_modify_stores_negative_lfac_gap_and_all_dimzin_bits() {
+    // The Dimension Style Modify form maps "Apply to layout dimensions only"
+    // to a negative DIMLFAC, "Draw frame around text" to a negative DIMGAP,
+    // the four zero-suppression checkboxes to the official DIMZIN values
+    // (leading 4, trailing 8, and the 0..=3 feet/inch combination), and the
+    // prefix/suffix pair to one `prefix<>suffix` DIMPOST template. The table
+    // write accepts and preserves each of those stored forms.
+    let (mut app, mut session) = style_app();
+    dimstyle_command(
+        &mut app,
+        &mut session,
+        DimStyleCommand::Modify {
+            name: "Standard".into(),
+            assignments: vec![
+                ("DIMLFAC".into(), "-2.5".into()),
+                ("DIMGAP".into(), "-0.75".into()),
+                ("DIMZIN".into(), "15".into()),
+                ("DIMPOST".into(), "R<> mm".into()),
+            ],
+        },
+    )
+    .expect("negative DIMLFAC/DIMGAP and combined DIMZIN bits are stored");
+    let row = drawing(&app)
+        .dim_style_by_name("Standard")
+        .expect("the Standard row");
+    assert_eq!(row.linear_factor, -2.5);
+    assert_eq!(row.text_gap, -0.75);
+    assert_eq!(row.zero_suppression, 15);
+    assert_eq!(row.postfix, "R<> mm");
+
+    // Every individual bit combination the four checkboxes can produce is
+    // admitted (0 feet = 1, 0 inches = 2, leading = 4, trailing = 8).
+    for bits in [0_i16, 1, 2, 4, 8, 5, 12, 15] {
+        dimstyle_command(
+            &mut app,
+            &mut session,
+            DimStyleCommand::Modify {
+                name: "Standard".into(),
+                assignments: vec![("DIMZIN".into(), bits.to_string())],
+            },
+        )
+        .expect("one DIMZIN bit combination");
+        assert_eq!(
+            drawing(&app)
+                .dim_style_by_name("Standard")
+                .expect("Standard")
+                .zero_suppression,
+            bits
+        );
+    }
+}

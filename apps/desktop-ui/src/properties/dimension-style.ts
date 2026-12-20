@@ -42,7 +42,9 @@ export const DIM_STYLE_FIELDS: readonly DimStyleFieldSpec[] = Object.freeze([
   Object.freeze({ key: 'decimals', variable: 'DIMDEC', kind: 'integer' }),
   Object.freeze({ key: 'extOffset', variable: 'DIMEXO', kind: 'nonNegative' }),
   Object.freeze({ key: 'extBeyond', variable: 'DIMEXE', kind: 'nonNegative' }),
-  Object.freeze({ key: 'textGap', variable: 'DIMGAP', kind: 'nonNegative' }),
+  // Negative DIMGAP is the official "draw frame around text" flag, so the
+  // local grammar admits any finite number and keeps the sign.
+  Object.freeze({ key: 'textGap', variable: 'DIMGAP', kind: 'finite' }),
   Object.freeze({ key: 'rounding', variable: 'DIMRND', kind: 'nonNegative' }),
   Object.freeze({ key: 'centerMark', variable: 'DIMCEN', kind: 'finite' }),
   Object.freeze({ key: 'linearFactor', variable: 'DIMLFAC', kind: 'nonzero' }),
@@ -294,6 +296,146 @@ export function dimStyleApplyCenterMarkKind(
   const value = Number(String(draft.centerMark ?? '').trim());
   const magnitude = Number.isFinite(value) && value !== 0 ? Math.abs(value) : 2.5;
   return { ...draft, centerMark: String(kind === 'line' ? -magnitude : magnitude) };
+}
+
+/**
+ * The four official `DIMZIN` zero-suppression checkboxes in the Primary Units
+ * tab. `leading` (4) and `trailing` (8) are independent bits. The low two bits
+ * (`0..=3`) are the official feet-and-inch combination: `0` suppresses zero
+ * feet and zero inches, `1` includes both, `2` includes zero feet and
+ * suppresses zero inches, `3` suppresses zero feet and includes zero inches.
+ */
+export type DimStyleZeroSuppressionBit = 'leading' | 'trailing' | 'zeroFeet' | 'zeroInches';
+
+export const DIM_STYLE_ZERO_SUPPRESSION_OPTIONS: readonly {
+  readonly bit: DimStyleZeroSuppressionBit;
+  readonly labelKey: string;
+}[] = Object.freeze([
+  Object.freeze({ bit: 'leading', labelKey: 'dim_style.zero.leading' }),
+  Object.freeze({ bit: 'trailing', labelKey: 'dim_style.zero.trailing' }),
+  Object.freeze({ bit: 'zeroFeet', labelKey: 'dim_style.zero.feet' }),
+  Object.freeze({ bit: 'zeroInches', labelKey: 'dim_style.zero.inches' }),
+]);
+
+function dimStyleZeroSuppressionCode(draft: DimStyleDraft): number {
+  const text = String(draft.zeroSuppression ?? '').trim();
+  if (!/^[+-]?\d+$/.test(text)) return 0;
+  const code = Number(text);
+  return Number.isInteger(code) ? code : 0;
+}
+
+/** Read the four official zero-suppression checkboxes from `DIMZIN`. */
+export function dimStyleZeroSuppressionBits(
+  draft: DimStyleDraft,
+): Readonly<Record<DimStyleZeroSuppressionBit, boolean>> {
+  const code = dimStyleZeroSuppressionCode(draft);
+  const low = code & 3;
+  return Object.freeze({
+    leading: (code & 4) !== 0,
+    trailing: (code & 8) !== 0,
+    zeroFeet: low === 0 || low === 3,
+    zeroInches: low === 0 || low === 2,
+  });
+}
+
+/**
+ * Toggle one zero-suppression checkbox, preserving every other bit (including
+ * a stored bit this build does not label). The feet/inch pair is encoded as
+ * the official low two-bit combination rather than two independent bits.
+ */
+export function dimStyleApplyZeroSuppressionBit(
+  draft: DimStyleDraft,
+  bit: DimStyleZeroSuppressionBit,
+  checked: boolean,
+): DimStyleDraft {
+  const code = dimStyleZeroSuppressionCode(draft);
+  if (bit === 'leading') {
+    return { ...draft, zeroSuppression: String(checked ? code | 4 : code & ~4) };
+  }
+  if (bit === 'trailing') {
+    return { ...draft, zeroSuppression: String(checked ? code | 8 : code & ~8) };
+  }
+  const current = dimStyleZeroSuppressionBits(draft);
+  const zeroFeet = bit === 'zeroFeet' ? checked : current.zeroFeet;
+  const zeroInches = bit === 'zeroInches' ? checked : current.zeroInches;
+  const low = zeroFeet ? (zeroInches ? 0 : 3) : (zeroInches ? 2 : 1);
+  const next = (code & ~3) | low;
+  return { ...draft, zeroSuppression: String(next) };
+}
+
+/**
+ * The official `DIMPOST` template split around its single `<>` measurement
+ * placeholder. A stored value without exactly one placeholder is literal text
+ * (the measurement is suppressed), so it stays a read-only custom value
+ * instead of being squeezed into a prefix/suffix pair that would change what
+ * the renderer prints.
+ */
+export type DimStylePostfixView =
+  | { readonly kind: 'template'; readonly prefix: string; readonly suffix: string }
+  | { readonly kind: 'custom'; readonly text: string };
+
+/** Read one stored `DIMPOST` value as a prefix/suffix template or custom text. */
+export function dimStylePostfixView(raw: unknown): DimStylePostfixView {
+  const text = String(raw ?? '');
+  if (text === '') return { kind: 'template', prefix: '', suffix: '' };
+  const first = text.indexOf('<>');
+  if (first < 0 || text.indexOf('<>', first + 2) >= 0) return { kind: 'custom', text };
+  return { kind: 'template', prefix: text.slice(0, first), suffix: text.slice(first + 2) };
+}
+
+/** Compose the stored `DIMPOST` template from a prefix and suffix. */
+export function dimStyleComposePostfix(prefix: string, suffix: string): string {
+  return `${prefix}<>${suffix}`;
+}
+
+/** Edit the prefix of a parseable template; custom text is left untouched. */
+export function dimStyleApplyPostfixPrefix(draft: DimStyleDraft, prefix: string): DimStyleDraft {
+  const view = dimStylePostfixView(draft.postfix);
+  if (view.kind !== 'template') return draft;
+  return { ...draft, postfix: dimStyleComposePostfix(prefix, view.suffix) };
+}
+
+/** Edit the suffix of a parseable template; custom text is left untouched. */
+export function dimStyleApplyPostfixSuffix(draft: DimStyleDraft, suffix: string): DimStyleDraft {
+  const view = dimStylePostfixView(draft.postfix);
+  if (view.kind !== 'template') return draft;
+  return { ...draft, postfix: dimStyleComposePostfix(view.prefix, suffix) };
+}
+
+/** Whether `DIMLFAC` is negative (the official layout-only measurement flag). */
+export function dimStyleLayoutOnly(draft: DimStyleDraft): boolean {
+  const value = Number(String(draft.linearFactor ?? '').trim());
+  return Number.isFinite(value) && value < 0;
+}
+
+/**
+ * Set or clear the `DIMLFAC` layout-only flag by flipping the sign while
+ * preserving the scale factor's magnitude. A zero/missing stored value uses the
+ * documented default magnitude `1`.
+ */
+export function dimStyleApplyLayoutOnly(draft: DimStyleDraft, checked: boolean): DimStyleDraft {
+  const value = Number(String(draft.linearFactor ?? '').trim());
+  const magnitude = Number.isFinite(value) && value !== 0 ? Math.abs(value) : 1;
+  return { ...draft, linearFactor: String(checked ? -magnitude : magnitude) };
+}
+
+/** Whether `DIMGAP` is negative (the official draw-frame-around-text flag). */
+export function dimStyleTextFrame(draft: DimStyleDraft): boolean {
+  const value = Number(String(draft.textGap ?? '').trim());
+  return Number.isFinite(value) && value < 0;
+}
+
+/**
+ * Set or clear the `DIMGAP` frame flag by flipping the sign while preserving
+ * the gap magnitude. A zero stored gap uses the documented default `0.625`
+ * when the frame is switched on.
+ */
+export function dimStyleApplyTextFrame(draft: DimStyleDraft, checked: boolean): DimStyleDraft {
+  const value = Number(String(draft.textGap ?? '').trim());
+  const valid = Number.isFinite(value);
+  const magnitude = valid && value !== 0 ? Math.abs(value) : 0.625;
+  if (!checked && valid && value >= 0) return draft;
+  return { ...draft, textGap: String(checked ? -magnitude : valid && value !== 0 ? Math.abs(value) : 0) };
 }
 
 /** Manager `List:` choices; only `all` has a host projection in this build. */
@@ -569,11 +711,17 @@ export function dimStyleModifyPlan(
   if (verticalError !== null) return { assignments: [], errorKey: verticalError, changed: false };
   if (Number(vertical) !== (style.textVertical ?? 1)) assignments.push(['DIMTAD', vertical]);
 
+  // An empty stored template and `<>` print the same bare measurement. Compare
+  // the normalized forms so merely opening the dialog never emits DIMPOST, and
+  // an unchanged custom (no `<>`) value is preserved byte for byte.
   const postfix = String(draft.postfix ?? '');
-  const postfixError = dimStyleFieldErrorKey('postfix', postfix);
-  if (postfixError !== null) return { assignments: [], errorKey: postfixError, changed: false };
-  if (postfix !== (style.postfix ?? '')) {
-    assignments.push(['DIMPOST', postfix.length === 0 ? '""' : dimStyleQuotedToken(postfix)]);
+  const storedPostfix = String(style.postfix ?? '');
+  const normalizedPostfix = postfix === '' ? '<>' : postfix;
+  const normalizedStored = storedPostfix === '' ? '<>' : storedPostfix;
+  if (normalizedPostfix !== normalizedStored) {
+    const postfixError = dimStyleFieldErrorKey('postfix', postfix);
+    if (postfixError !== null) return { assignments: [], errorKey: postfixError, changed: false };
+    assignments.push(['DIMPOST', dimStyleQuotedToken(normalizedPostfix)]);
   }
 
   const textStyle = String(draft.textStyleName ?? '').trim();
