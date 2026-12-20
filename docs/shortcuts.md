@@ -156,9 +156,10 @@ canonical 选择子（`work-only` 表示仅在工作模式可用，Viewer 模式
 | `LAYOUTMERGE` | 布局（`<source> <target>`：把源布局图纸空间实体移入目标并删除源布局、级联页面设置，一条事务/一步撤销；缺失/相同按名拒绝） | 是 | — |
 | `LAYOUTWIZARD` | 布局（`<name> [<paper> <width> <height>] [ARRANGE ...]`：创建布局 + Authored 纸张 + 等分格视口（含 `AcDbViewport` 帧实体）；打印设备/打印样式/标题栏按名拒绝） | 是 | — |
 | `VPORTS` | 视口（`<rows> <cols>` 或对称标准配置；在活动图纸布局创建等分格视口并链接 `AcDbViewport` 帧实体（minor 63），一条事务/一步撤销；非纸空间/命名配置/非对称配置按名拒绝） | 是 | `-VPORTS` |
+| `MVIEW` | 视口（矩形两角或 `POLY <x> <y> ...` 创建并链接 `AcDbViewport` 帧；`LOCK\|UNLOCK [<index>]`、`HIDEPLOT ON\|OFF [<index>]` 写视口行（显式 0 基索引或 `CVPORT` 当前视口），`hide_plot` 走打印窄规则；`ON`/`OFF`/`SHADEPLOT`/`FIT`/`RESTORE`/`LAyer`/`OBJECT` 按名拒绝） | 是 | — |
 | `VPMAX` | 视口（无载荷；仅在活动纸布局中把**首个**视口标记为最大化——纯会话显示状态，无图纸写入） | 否 | — |
 | `VPMIN` | 视口（无载荷；清除 `VPMAX` 标记；空状态是**具名 no-op**，不是错误） | 否 | — |
-| `VPCLIP` | 视口（`RECT` 矩形与多边形 clip 都写入并真实渲染；无索引作用于 `CVPORT` 当前视口，显式索引优先；退化/自交/非共面按名拒绝；一条事务/一步撤销） | 是 | — |
+| `VPCLIP` | 视口（`RECT` 矩形、`POLY <x> <y> ...` 多边形与 `OBJECT`（单个纸空间闭合直段 polyline）clip 都写入并真实渲染，并同步链接帧几何；无索引作用于 `CVPORT` 当前视口，显式索引优先；`DELETE` 按名拒绝 `vpclip.delete_not_implemented`（无 pre-clip 字段）；退化/自交/非共面按名拒绝；一条事务/一步撤销） | 是 | — |
 | `VPSCALE` | 视口（`<scale>`：标准比例名或有限比例；写目标视口比例并保留模型锚点；零/非有限/未知比例/越界索引按名拒绝；一条事务/一步撤销） | 是 | — |
 | `LAYVPI` | 视口图层（`<layer>[,<layer>...]`：在除当前视口外的全部视口写 `layer_overrides` 冻结；当前视口是唯一视口为 `layvpi.no_other_viewport`；绝不全局冻结） | 是 | — |
 
@@ -343,7 +344,7 @@ canonical 选择子（`work-only` 表示仅在工作模式可用，Viewer 模式
 | 可打印字符 | 绘图区没有文本框/`aria-modal` 焦点且命令行可用时，自动聚焦命令行并输入该字符（AutoCAD 习惯）；多步命令的提示同此，无需先点命令行。命令行在所有应用域都渲染，命令名按域过滤（跨域命令按 `command.domain` 拒绝）；空格不触发自动聚焦（留给工具/域快捷键） | `commandLineTypeAhead` + `use-command-line.ts` |
 | `Esc` | 有**热夹点会话**时发 `CANCEL`（宿主第一级结束会话；下一次 `Esc` 才走普通取消）；有活动工具、夹点拖拽或插件提示时发 `CANCEL`；否则关闭历史/诊断面板、让聚焦输入框失焦（**不清除选择**） | `App.tsx` + `toolCommandForKey` |
 
-动态输入锁：`dyn-field` 字段机拥有按键时（绘图捕获、非文本输入/宿主弹窗），`Tab` 提交当前字段的锁定值并经 `cad_set_tool_parameter` 发 `dynLockX`/`dynLockY`/`dynLockDistance`/`dynLockAngle`（清除发 `dynLockClear`）；`Esc`/`<`/Enter 或步进/取消/完成清锁；近光标浮层只按宿主 `dynamicInput.locked` 回传画挂锁，不承载输入；详见 `docs/compatibility.md` 第九十四轮小节。命令行的 `Tab` 补全行为见 §1。
+动态输入锁：`dyn-field` 字段机拥有按键时（绘图捕获、非文本输入/宿主弹窗），`Tab` 提交当前字段的锁定值并经 `cad_set_tool_parameter` 发 `dynLockX`/`dynLockY`/`dynLockDistance`/`dynLockAngle`（清除发 `dynLockClear`）；`Esc`/`<`/Enter 或步进/取消/完成清锁；近光标浮层只按宿主 `dynamicInput.locked` 回传画挂锁，不承载输入；详见 `docs/compatibility.md` 第九十四轮小节。动态输入 7 键（`DYNPIVIS`…`DYNINFOTIPS`）经 `SETVAR`/`SYSVDLG` 读写并持久化到偏好（`DYNPIVIS`/`DYNPICOORDS`/`DYNPIFORMAT` 影响显示/读数，其余 4 键仅存取，见 `docs/compatibility.md` 第九十五轮小节）。命令行的 `Tab` 补全行为见 §1。
 
 **`concept` 域（SketchUp 参考）的固定键位（2026-11-25）**：只在渲染
 `application_domain = concept` 时生效，表在 `apps/desktop-ui/src/domains/concept/shortcuts.ts`，
@@ -461,7 +462,7 @@ ERASE 等的空选择/多选拒绝都是显式反馈。
   **一条事务/一步撤销**，边界实体保留。
   **v1 上限**：**不**使用当前选择、只认 `+Z` 同标高、仅模型空间；`SPLINE`/椭圆弧边、块成员边仍不支持；
   点落在边界上 / 找不到包含边界 / 两个等面积包含边界都是**具名拒绝**。
-  **HATCH 仍未实现**：**关联性**、实时预览、`HPGAPTOL`、AutoCAD 式模态图案选择对话框
+  **HATCH 仍未实现**：**关联性的自动重建/降级**（创建期来源记录已实现，minor 64，仅记录不重建；`ASSOCIATE`/`DISASSOCIATE` 仍按名拒绝）、实时预览、`HPGAPTOL`、AutoCAD 式模态图案选择对话框
   （自定义 `76=2` 图案名与 `.pat` 加载已由 `HATCH PATTERN`/`HATCH PATTERNFILE` 提供，见
   `docs/compatibility.md` 的 HATCH 行）。
 - **`TEXT`/`MTEXT` 创建的两个参数（2026-10-28）**：**`textRotation`**（通道**度**，任意有限、**不 wrap**、

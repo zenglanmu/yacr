@@ -220,6 +220,13 @@ Mask, AttributeDefinition, PointCloud
   not rejected.
 - `Insert.attributes` is the block-attribute value array;
   `cad:AttributeDefinition` is a block member entity.
+- `Hatch` may carry an optional `assoc` record (minor 64):
+  `{"paths":[{"loop_index":0,"boundaries":[<entity id>, ...]}]}`. It records,
+  for each stored loop that came from drawing entities, the source entity ids it
+  was built from (strictly ascending in-bounds loop indices, non-empty distinct
+  entity lists). It is provenance only — boundary edits do not rebuild the hatch
+  automatically — and a non-associative hatch omits the key, keeping the pre-64
+  field set byte-identical.
 - `Mesh` carries `uvs`/`texture` (minor 3) and `pbr` (minor 4); `texture` is a
   document-owned texture key.
 - `Body3d` may carry a `kernel_record` sidecar (minor 57) with exact kernel

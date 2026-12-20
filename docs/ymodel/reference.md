@@ -12,7 +12,7 @@ kinds and stable markers. Semantics are explained on the other pages.
 | `FORMAT_NAME` | `"ymodel"` | `cad-domain::ymodel` |
 | `FORMAT_READ` | `2` | same |
 | `FORMAT_WRITE` | `2` | same |
-| `FORMAT_MINOR` | `63` | same |
+| `FORMAT_MINOR` | `64` | same |
 | `SEQ_BITS` | `45` | same |
 | `MAX_SEQ` | `2^45 - 1` | same |
 | `MAX_ID` | `2^53 - 1` | same |
@@ -177,7 +177,7 @@ text_align_h     text_align_v      text_line_spacing
 body_kind        body_exact        body_display
 dimension_definition               dimension_style_values
 display_source   hatch_loops       hatch_plane       hatch_style
-hatch_fill       hatch_pattern_type
+hatch_fill       hatch_pattern_type  hatch_assoc
 mleader_style_values               mleader_content   mleader_text
 mleader_roots    mleader_lines     mleader_reserved
 plane_frame      table_frame       table_columns     table_rows
