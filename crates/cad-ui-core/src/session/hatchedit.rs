@@ -309,7 +309,7 @@ pub fn invalid_hatchedit_argument_reason(text: &str) -> String {
         "unsupported CAD command: {} (HATCHEDIT needs STYLE, ANGLE, SCALE, PATTERN, \
          PATTERNFILE <path.pat> [<name>], PATTERNTYPE, SOLID, GRADIENT, COLOR, TRANSPARENCY, \
          LAYER, ORIGIN <x> <y>, DRAWORDER, RECREATEBOUNDARY, SEPARATE, ADDBOUNDARIES or \
-         REMOVEBOUNDARIES, ASSOCIATE or DISASSOCIATE; ANNOTATIVE is a named refusal)",
+         REMOVEBOUNDARIES, ASSOCIATE or DISASSOCIATE; named refusals: ANNOTATIVE)",
         text.trim()
     )
 }
