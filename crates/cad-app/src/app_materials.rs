@@ -13,7 +13,13 @@
 //!   the first paint that changes nothing is refused as `paint.no_change`.
 //! * `MATERIALS` is the read-only report (the command-level Materials Browser):
 //!   the document's materials with their colours and painted-entity counts, plus
-//!   the built-in palette names. It never writes.
+//!   the built-in palette names. `MATBROWSEROPEN`/`MATEDITOROPEN` are the
+//!   chrome-local dialog entry words and answer the same read-only report over
+//!   IPC. None of them writes.
+//! * `MATERIAL <name> RENAME|COLOR|TRANSPARENCY|TEXTURE|DELETE|NEW|COPY` edits
+//!   or creates one row (one whole-table write and one undo step). `NEW` refuses
+//!   a duplicate name instead of reusing a row; `COPY` copies values (and the
+//!   texture key) from a document row or built-in into a fresh unassigned row.
 //!
 //! # Refusals
 //!
@@ -287,21 +293,29 @@ impl Application {
         })
     }
 
-    /// `MATERIAL <name> RENAME|COLOR|TRANSPARENCY|TEXTURE|DELETE`: edit one
-    /// table row.
+    /// `MATERIAL <name> RENAME|COLOR|TRANSPARENCY|TEXTURE|DELETE|NEW|COPY`:
+    /// edit or create one table row.
     ///
     /// One whole-table `tables/materials.json` write/revision/undo step. Rename
     /// keeps the sequence, so assignments follow; delete drops the row and every
     /// entity/face assignment to it. A `TEXTURE <key>` names one entry of the
     /// open document's texture library (`material.texture_unknown` when it does
-    /// not). Refusals: `material.unknown`, `material.texture_unknown`,
-    /// `material.no_change`, the domain's name/transparency/texture rules and the
-    /// command layer's Work-only gate.
+    /// not). `NEW <r> <g> <b> [<transparency>]` adds a fresh row (never the
+    /// `ensure` "reuse an existing name" path: a duplicate is refused with
+    /// `material.duplicate_name`, and the table cap with
+    /// `material.cap_exceeded`). `COPY <new>` copies the addressed document row
+    /// (colour, transparency, texture) — or a built-in palette entry when no
+    /// document row has that name — into a fresh, unassigned row named `<new>`.
+    /// Refusals: `material.unknown`, `material.duplicate_name`,
+    /// `material.cap_exceeded`, `material.texture_unknown`, `material.no_change`,
+    /// the domain's name/transparency/texture rules and the command layer's
+    /// Work-only gate.
     pub(crate) fn edit_material(&mut self, command: &Command) -> CadResult<CommandOutcome> {
         let CommandPayload::Material(edit) = &command.payload else {
             return Err(invalid(
                 "material.payload",
-                "MATERIAL needs <name> RENAME|COLOR|TRANSPARENCY|TEXTURE|DELETE",
+                "MATERIAL needs <name> RENAME|COLOR|TRANSPARENCY|TEXTURE|DELETE|NEW <r> <g> <b> \
+                 [<transparency>]|COPY <new>",
             ));
         };
         let before = self.drawing(command.document)?.materials().clone();
@@ -376,6 +390,91 @@ impl Application {
                 })?;
                 next.remove(row.seq);
                 (row.name.clone(), format!("MATERIAL DELETE {}", row.name))
+            }
+            MaterialCommand::New {
+                name,
+                color,
+                transparency,
+            } => {
+                if next.resolve(name).is_some() {
+                    return Err(invalid(
+                        markers::MATERIAL_DUPLICATE_NAME,
+                        format!(
+                            "a material named `{name}` already exists; MATERIAL NEW never \
+                             reuses an existing row"
+                        ),
+                    ));
+                }
+                if next.len() >= MATERIAL_CAP {
+                    return Err(invalid(
+                        markers::MATERIAL_CAP_EXCEEDED,
+                        format!(
+                            "`{name}` would be material {}, but the table holds at most \
+                             {MATERIAL_CAP} rows",
+                            next.len() + 1
+                        ),
+                    ));
+                }
+                let seq = next
+                    .ensure(name, *color, *transparency)
+                    .map_err(|error| CadError::InvalidInput(error.to_string()))?;
+                let row = next.get(seq).cloned().ok_or_else(|| {
+                    invalid(
+                        markers::MATERIAL_UNKNOWN,
+                        format!("material {} disappeared while creating", seq.0),
+                    )
+                })?;
+                (row.name.clone(), format!("MATERIAL NEW {}", row.name))
+            }
+            MaterialCommand::Copy { name, new_name } => {
+                let (color, transparency, texture) = match next.resolve(name) {
+                    Some(row) => (row.color, row.transparency, row.texture.clone()),
+                    None => match builtin_material(name) {
+                        Some((_, color, transparency)) => (color, transparency, None),
+                        None => {
+                            return Err(invalid(
+                                "material.unknown",
+                                format!("no document material or built-in named `{name}` to copy"),
+                            ))
+                        }
+                    },
+                };
+                if next.resolve(new_name).is_some() {
+                    return Err(invalid(
+                        markers::MATERIAL_DUPLICATE_NAME,
+                        format!(
+                            "a material named `{new_name}` already exists; MATERIAL COPY never \
+                             reuses an existing row"
+                        ),
+                    ));
+                }
+                if next.len() >= MATERIAL_CAP {
+                    return Err(invalid(
+                        markers::MATERIAL_CAP_EXCEEDED,
+                        format!(
+                            "`{new_name}` would be material {}, but the table holds at most \
+                             {MATERIAL_CAP} rows",
+                            next.len() + 1
+                        ),
+                    ));
+                }
+                let seq = next
+                    .ensure(new_name, color, transparency)
+                    .map_err(|error| CadError::InvalidInput(error.to_string()))?;
+                if let Some(key) = texture {
+                    next.set_texture(seq, Some(key))
+                        .map_err(|error| CadError::InvalidInput(error.to_string()))?;
+                }
+                let row = next.get(seq).cloned().ok_or_else(|| {
+                    invalid(
+                        markers::MATERIAL_UNKNOWN,
+                        format!("material {} disappeared while copying", seq.0),
+                    )
+                })?;
+                (
+                    row.name.clone(),
+                    format!("MATERIAL COPY {} -> {}", name.trim(), row.name),
+                )
             }
         };
         if next == before {

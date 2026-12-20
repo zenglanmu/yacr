@@ -188,6 +188,12 @@ export const TOOL_PALETTES_BLOCKS_TAB = 'BLOCKS';
 /** The typed word that opens the SQL console. */
 export const SQL_COMMAND = 'SQL';
 
+/** The typed word that opens the Materials Browser (chrome-local dialog). */
+export const MATBROWSEROPEN_COMMAND = 'MATBROWSEROPEN';
+
+/** The typed word that opens the Materials Editor (chrome-local dialog). */
+export const MATEDITOROPEN_COMMAND = 'MATEDITOROPEN';
+
 /** The typed word that opens the Performance Analyzer float. */
 export const PERFANALYZER_COMMAND = 'PERFANALYZER';
 
@@ -447,6 +453,16 @@ export function isSqlCommand(text: unknown): boolean {
   return normalized(text) === SQL_COMMAND;
 }
 
+/** Whether typed text is the bare `MATBROWSEROPEN` selector. */
+export function isMaterialsBrowserOpenCommand(text: unknown): boolean {
+  return normalized(text) === MATBROWSEROPEN_COMMAND;
+}
+
+/** Whether typed text is the bare `MATEDITOROPEN` selector. */
+export function isMaterialsEditorOpenCommand(text: unknown): boolean {
+  return normalized(text) === MATEDITOROPEN_COMMAND;
+}
+
 /** Whether typed text is the bare `PERFANALYZER` selector. */
 export function isPerfAnalyzerCommand(text: unknown): boolean {
   return normalized(text) === PERFANALYZER_COMMAND;
@@ -535,6 +551,12 @@ export const CHROME_COMMANDS: readonly ChromeCommandSelector[] = Object.freeze([
   { name: DYNPROMPT_COMMAND, matches: isDynPromptCommand },
   // The dynamic-input mode system variable: only `DYNMODE <0..3>` is a selector.
   { name: DYNMODE_COMMAND, matches: isDynModeCommand },
+  // Materials Browser/Editor entry words: bare chrome-local dialog selectors,
+  // never forwarded to the router (the host answers the same read-only report
+  // as MATERIALS if a caller invokes them over IPC). Appended last so no
+  // shipped row moves.
+  { name: MATBROWSEROPEN_COMMAND, matches: isMaterialsBrowserOpenCommand },
+  { name: MATEDITOROPEN_COMMAND, matches: isMaterialsEditorOpenCommand },
 ]);
 
 /** The bare names of [`CHROME_COMMANDS`], for exhaustive admission tests. */

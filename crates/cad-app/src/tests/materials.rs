@@ -9,6 +9,7 @@ use super::*;
 use cad_db::{BlockDefinition, DbEntity, DbObject, DrawingDatabaseBuilder, Layer};
 
 mod app_with;
+mod new_and_copy_commands;
 mod renaming_a_material_keeps_its_assignments_and_is;
 mod texture_key_edits_land_on_the_row;
 pub(crate) use app_with::{
@@ -25,6 +26,13 @@ pub(crate) use app_with::{
     painting_the_same_material_twice_is_refused_as_no_change, ref_of, refusal_text, revision,
     select, select_face, the_materials_report_counts_entity_and_face_paints, two_face_mesh,
     undo_and_redo_round_trip_the_material_document,
+};
+pub(crate) use new_and_copy_commands::{
+    copy_material_accepts_a_builtin_palette_source,
+    copy_material_copies_values_and_texture_without_assignments,
+    matbrowseropen_and_mateditoropen_report_materials_without_writing,
+    new_and_copy_refusals_are_named_and_write_nothing, new_material_at_the_table_cap_is_refused_by_name,
+    new_material_creates_a_fresh_row_in_one_undo_step,
 };
 pub(crate) use renaming_a_material_keeps_its_assignments_and_is::{
     color_and_transparency_edits_change_the_row_and_share_assignments,

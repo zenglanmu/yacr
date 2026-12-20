@@ -344,6 +344,8 @@ impl ExtendedCommandId {
             Self::Pie => "PIE",
             Self::Paint => "PAINT",
             Self::Materials => "MATERIALS",
+            Self::Matbrowseropen => "MATBROWSEROPEN",
+            Self::Mateditoropen => "MATEDITOROPEN",
             Self::Revolve => "REVOLVE",
             Self::Sweep => "SWEEP",
             Self::Loft => "LOFT",

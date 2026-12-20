@@ -71,6 +71,8 @@ import {
   openImageAdjust,
   openHatchEdit,
   openLayerWalk,
+  openMaterialsBrowser,
+  openMaterialsEditor,
   openPerformanceAnalyzer,
   openQuickCalc,
   openQuickView,
@@ -430,6 +432,8 @@ function Shell() {
     openSqlConsole,
     openToolPalettes, closeToolPalettes,
     setPerformanceAnalyzer: (open: boolean) => { if (open) openPerformanceAnalyzer(); else closePerformanceAnalyzer(); },
+    openMaterialsBrowser,
+    openMaterialsEditor: () => openMaterialsEditor({ mode: 'auto', material: null, fromBrowser: false }),
     reportError: setError,
   });
 

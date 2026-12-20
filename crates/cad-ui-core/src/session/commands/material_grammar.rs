@@ -1,12 +1,15 @@
 //! The `MATERIAL` typed grammar.
 //!
 //! `MATERIAL <name> RENAME <new>`, `... COLOR <r> <g> <b>`, `...
-//! TRANSPARENCY <0..=1>`, `... TEXTURE <key|NONE>` and `... DELETE`. A name
-//! with spaces is double-quoted (same rule as the group grammar); the command
-//! layer resolves and validates the row itself. `TEXTURE` takes exactly one
-//! token and does not validate the key form here: the domain row's
-//! `Material::validate` owns that, and the command layer checks existence
-//! against the document texture library.
+//! TRANSPARENCY <0..=1>`, `... TEXTURE <key|NONE>`, `... DELETE`,
+//! `... NEW <r> <g> <b> [<transparency>]` and `... COPY <new>`. A name with
+//! spaces is double-quoted (same rule as the group grammar); the command layer
+//! resolves and validates the row itself. `NEW` creates a fresh row (a
+//! duplicate name is refused by the command layer, never reused); `COPY` copies
+//! the addressed document material (or built-in palette entry) into a fresh row
+//! named `<new>`. `TEXTURE` takes exactly one token and does not validate the
+//! key form here: the domain row's `Material::validate` owns that, and the
+//! command layer checks existence against the document texture library.
 
 use cad_app::MaterialCommand;
 
@@ -67,6 +70,39 @@ pub fn parse_material_argument(argument: &str) -> Option<MaterialCommand> {
     if verb.eq_ignore_ascii_case("DELETE") && rest.trim().is_empty() {
         return Some(MaterialCommand::Delete { name });
     }
+    if verb.eq_ignore_ascii_case("NEW") {
+        // `NEW <r> <g> <b> [<transparency>]`: the colour is mandatory, the
+        // transparency optional (0.0 opaque when omitted). Every value is
+        // range-checked here; the command layer remains the authority for the
+        // name, the cap and the duplicate refusal.
+        let mut tokens = rest.split_whitespace();
+        let mut color = [0_u8; 3];
+        for channel in &mut color {
+            *channel = tokens.next()?.parse::<u8>().ok()?;
+        }
+        let transparency = match tokens.next() {
+            Some(token) => {
+                let value = token.parse::<f64>().ok()?;
+                if !value.is_finite() || !(0.0..=1.0).contains(&value) {
+                    return None;
+                }
+                value
+            }
+            None => 0.0,
+        };
+        if tokens.next().is_some() {
+            return None;
+        }
+        return Some(MaterialCommand::New {
+            name,
+            color,
+            transparency,
+        });
+    }
+    if verb.eq_ignore_ascii_case("COPY") {
+        let new_name = parse_name(rest)?;
+        return Some(MaterialCommand::Copy { name, new_name });
+    }
     None
 }
 
@@ -74,7 +110,8 @@ pub fn parse_material_argument(argument: &str) -> Option<MaterialCommand> {
 pub fn invalid_material_argument_reason(text: &str) -> String {
     format!(
         "unsupported CAD command: {} (MATERIAL takes <name> RENAME <new>, COLOR <r> <g> <b>, \
-         TRANSPARENCY <0..=1>, TEXTURE <key|NONE> or DELETE)",
+         TRANSPARENCY <0..=1>, TEXTURE <key|NONE>, DELETE, NEW <r> <g> <b> [<transparency>] \
+         or COPY <new>)",
         text.trim()
     )
 }

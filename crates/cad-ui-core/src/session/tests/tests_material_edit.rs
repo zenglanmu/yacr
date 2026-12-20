@@ -1,5 +1,5 @@
-//! `MATERIAL <name> RENAME|COLOR|TRANSPARENCY|TEXTURE|DELETE` grammar and
-//! dispatch.
+//! `MATERIAL <name> RENAME|COLOR|TRANSPARENCY|TEXTURE|DELETE|NEW|COPY` grammar
+//! and dispatch.
 //!
 //! The command layer resolves the row and validates values; this module only
 //! pins the typed grammar and the dispatch path.
@@ -55,6 +55,44 @@ fn the_material_grammar_covers_rename_color_transparency_and_delete() {
             texture: None,
         })
     );
+    assert_eq!(
+        parse_material_argument("Red NEW 10 20 30"),
+        Some(cad_app::MaterialCommand::New {
+            name: "Red".into(),
+            color: [10, 20, 30],
+            transparency: 0.0,
+        })
+    );
+    assert_eq!(
+        parse_material_argument("Glass NEW 10 20 30 0.5"),
+        Some(cad_app::MaterialCommand::New {
+            name: "Glass".into(),
+            color: [10, 20, 30],
+            transparency: 0.5,
+        })
+    );
+    assert_eq!(
+        parse_material_argument("\"Dark Wood\" NEW 1 2 3 1"),
+        Some(cad_app::MaterialCommand::New {
+            name: "Dark Wood".into(),
+            color: [1, 2, 3],
+            transparency: 1.0,
+        })
+    );
+    assert_eq!(
+        parse_material_argument("Red COPY Blue"),
+        Some(cad_app::MaterialCommand::Copy {
+            name: "Red".into(),
+            new_name: "Blue".into(),
+        })
+    );
+    assert_eq!(
+        parse_material_argument("\"Dark Red\" COPY \"Dark Blue\""),
+        Some(cad_app::MaterialCommand::Copy {
+            name: "Dark Red".into(),
+            new_name: "Dark Blue".into(),
+        })
+    );
     for refused in [
         "Red",
         "Red RENAME",
@@ -65,6 +103,17 @@ fn the_material_grammar_covers_rename_color_transparency_and_delete() {
         "Red TEXTURE a b",
         "Red TEXTURE \"quoted\"",
         "Red DELETE NOW",
+        "Red NEW",
+        "Red NEW 1 2",
+        "Red NEW 1 2 300",
+        "Red NEW 1 2 3 2",
+        "Red NEW 1 2 3 0.5 1",
+        "Red NEW 1 2 3 NaN",
+        "Red NEW 1 2 3 inf",
+        "Red COPY",
+        "Red COPY a b",
+        "Red COPY \"quoted\" extra",
+        "Red COPY Blue extra",
     ] {
         assert_eq!(parse_material_argument(refused), None, "{refused:?}");
     }

@@ -1,7 +1,9 @@
-//! The Wave 17-24 + Wave 27 + Wave 28 named-refusal vocabulary rows (311 rows:
-//! 197 existing + 91 Wave 27 + 39 Wave 28 − 4 in-place refedit names − 3
-//! Parameter Manager names − `XCLIP` (now a real display clip) − `XEDGES` (now
-//! a real display-edge extraction) − the seven ADR-0056 action-recorder names.
+//! The Wave 17-24 + Wave 27 + Wave 28 named-refusal vocabulary rows (304 rows:
+//! the numbered batches minus the names that graduated to real commands:
+//! the four in-place refedit names, the three Parameter Manager names, `XCLIP`,
+//! `XEDGES`, the seven ADR-0056 action-recorder names, `MATERIALS`,
+//! `POINTCLOUDATTACH`/`-POINTCLOUDATTACH`, the graduated `MATBROWSEROPEN` and
+//! `MATEDITOROPEN` report commands, and the earlier wave graduations.)
 //!
 //! Kept in a sibling table (not `COMMAND_TABLE`) so `commands.rs` stays inside
 //! the 1000-line code gate. `normalize_command`, `canonical_command_name`,
@@ -177,9 +179,7 @@ pub const REFUSAL_TABLE: &[(&str, CommandId)] = &[
     ("-MARKUPIMPORT", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::DashMarkupimport))),
     ("MARKUPIMPORT", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Markupimport))),
     ("MATBROWSERCLOSE", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Matbrowserclose))),
-    ("MATBROWSEROPEN", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Matbrowseropen))),
     ("MATEDITORCLOSE", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Mateditorclose))),
-    ("MATEDITOROPEN", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Mateditoropen))),
     ("MATERIALASSIGN", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Materialassign))),
     ("MATERIALATTACH", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Materialattach))),
     ("MATERIALMAP", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Materialmap))),

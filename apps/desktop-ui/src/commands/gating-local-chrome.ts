@@ -6,6 +6,8 @@ import {
   DYNMODE_COMMAND,
   DYNPROMPT_COMMAND,
   LAYERCLOSE_COMMAND,
+  MATBROWSEROPEN_COMMAND,
+  MATEDITOROPEN_COMMAND,
   PROPERTIESCLOSE_COMMAND,
   SQL_COMMAND,
 } from './chrome-commands.ts';
@@ -114,4 +116,10 @@ export const LOCAL_CHROME_COMMANDS: readonly string[] = Object.freeze([
   // `SQL` opens the SQL console; the console sends its statements through the
   // plugin-API submit lane, never through `cad_command`.
   SQL_COMMAND,
+  // `MATBROWSEROPEN`/`MATEDITOROPEN` open the chrome-local Materials
+  // Browser/Editor dialogs. They touch no CAD state directly: the dialogs read
+  // `cad_materials`/`cad_textures` and dispatch typed `MATERIAL`/`PAINT` lines,
+  // so the two words are admitted like the other dialog selectors.
+  MATBROWSEROPEN_COMMAND,
+  MATEDITOROPEN_COMMAND,
 ]);

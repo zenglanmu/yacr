@@ -24,6 +24,21 @@ export type ClassicPanelKind = 'insert' | 'group' | 'image';
 /** Which workspace dialog `WSSAVE`/`WSSETTINGS` opened. */
 export type WorkspaceDialogMode = 'settings' | 'save';
 
+/**
+ * What the Materials Editor should edit when it opens.
+ *
+ * `create` starts a blank `MATERIAL NEW`; `copy` duplicates `material` with a
+ * fresh target name; `edit` edits the document row named `material`; `auto`
+ * (the bare `MATEDITOROPEN` word) edits the first document row, or opens the
+ * create form when the document has none. `fromBrowser` makes Cancel/close
+ * return to the Browser instead of closing both surfaces.
+ */
+export interface MaterialsEditorRequest {
+  readonly mode: 'create' | 'copy' | 'edit' | 'auto';
+  readonly material: string | null;
+  readonly fromBrowser: boolean;
+}
+
 /** The surfaces' state. */
 export interface ChromeSurfaceState {
   readonly quickView: QuickViewKind | null;
@@ -145,6 +160,10 @@ export interface ChromeSurfaceState {
   readonly performanceAnalyzer: boolean;
   /** The SQL console (`SQL`); non-modal. */
   readonly sqlConsole: boolean;
+  /** The chrome-local Materials Browser dialog (`MATBROWSEROPEN`). */
+  readonly materialsBrowser: boolean;
+  /** The chrome-local Materials Editor dialog (`MATEDITOROPEN` or Browser Create/Duplicate/Edit). */
+  readonly materialsEditor: MaterialsEditorRequest | null;
   /**
    * The Tray Settings surface (`TRAYSETTINGS`); non-modal.
    *
@@ -197,6 +216,8 @@ const CLOSED: ChromeSurfaceState = Object.freeze({
   performanceAnalyzer: false,
   sqlConsole: false,
   traySettings: false,
+  materialsBrowser: false,
+  materialsEditor: null,
 });
 
 let state: ChromeSurfaceState = CLOSED;
@@ -675,6 +696,51 @@ export function openPerformanceAnalyzer(): void {
 export function closePerformanceAnalyzer(): void {
   if (!state.performanceAnalyzer) return;
   publish({ ...state, performanceAnalyzer: false });
+}
+
+/** Open the chrome-local Materials Browser dialog, closing other floats. */
+export function openMaterialsBrowser(): void {
+  publish({ ...CLOSED, materialsBrowser: true, quickViewRevision: state.quickViewRevision });
+}
+
+/** Close the Materials Browser; already closed is a success. */
+export function closeMaterialsBrowser(): void {
+  if (!state.materialsBrowser) return;
+  publish({ ...state, materialsBrowser: false });
+}
+
+/**
+ * Open the chrome-local Materials Editor directly (`MATEDITOROPEN` or the
+ * Browser's Create/Duplicate/Edit), closing other floats. The Browser is not
+ * kept behind it: `fromBrowser` lets the Editor's close return to the Browser.
+ */
+export function openMaterialsEditor(request: MaterialsEditorRequest): void {
+  publish({
+    ...CLOSED,
+    materialsEditor: request,
+    quickViewRevision: state.quickViewRevision,
+  });
+}
+
+/**
+ * Hand off from an open Materials Browser to the Editor, keeping the return
+ * path. `request` is the Create/Duplicate/Edit intent; the Browser closes so
+ * only one modal is mounted.
+ */
+export function openMaterialsEditorFromBrowser(
+  request: Pick<MaterialsEditorRequest, 'mode' | 'material'>,
+): void {
+  publish({
+    ...state,
+    materialsBrowser: false,
+    materialsEditor: { ...request, fromBrowser: true },
+  });
+}
+
+/** Close the Materials Editor; already closed is a success. */
+export function closeMaterialsEditor(): void {
+  if (state.materialsEditor === null) return;
+  publish({ ...state, materialsEditor: null });
 }
 
 /**

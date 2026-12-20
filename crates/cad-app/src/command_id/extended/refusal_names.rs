@@ -1,4 +1,4 @@
-//! The Wave 17-24 + Wave 27 + Wave 28 named-refusal registry (308 AutoCAD 2026
+//! The Wave 17-24 + Wave 27 + Wave 28 named-refusal registry (304 AutoCAD 2026
 //! names: the numbered batches less the names that graduated to real commands
 //! (`CAMERA`, `XCLIP`, `XEDGES`, the refedit set) and ADR-0056's seven
 //! action-recorder names: `REFEDIT`, `-REFEDIT`, `REFSET` and `REFCLOSE` are now the bounded
@@ -7,7 +7,10 @@
 //! display-edge extraction in `cad_app::app_drawing::xedges`; and `PARAMETERS`,
 //! `-PARAMETERS` and `PARAMETERSCLOSE` to the Parameter Manager — the
 //! chrome-local panel plus the `-PARAMETERS` command-line list/editor, see
-//! [`crate::app_drawing::param_command`]).
+//! [`crate::app_drawing::param_command`]); and `MATBROWSEROPEN`/`MATEDITOROPEN`
+//! to real read-only report commands (the chrome opens the local Materials
+//! Browser/Editor, and the host answers the same document-material report as
+//! `MATERIALS`).
 //!
 //! Every name in this batch describes a feature with no model or API in this
 //! build: action macros, palettes, OLE/hyperlinks, LISP, 3D lights/materials/
@@ -29,9 +32,10 @@
 
 macro_rules! refusal_names {
     ($($variant:ident => $name:literal => $reason:literal),+ $(,)?) => {
-        /// One named-refusal command (308 names: the numbered batches minus the
+        /// One named-refusal command (304 names: the numbered batches minus the
         /// names that graduated to real commands, including
-        /// `POINTCLOUDATTACH`/`-POINTCLOUDATTACH`).
+        /// `POINTCLOUDATTACH`/`-POINTCLOUDATTACH`, `MATBROWSEROPEN` and
+        /// `MATEDITOROPEN`).
         #[derive(Debug, Clone, Copy, PartialEq, Eq)]
         pub enum RefusalId {
             $($variant),+
@@ -99,7 +103,7 @@ refusal_names! {
     Compareinfo => "COMPAREINFO" => "compareinfo.unsupported: this build has no drawing-compare/diff model",
     Compile => "COMPILE" => "compile.unsupported: this build has no SHX shape/font compiler or loader",
     Convertoldlights => "CONVERTOLDLIGHTS" => "convertoldlights.unsupported: this build has no legacy light/material conversion model",
-    Convertoldmaterials => "CONVERTOLDMATERIALS" => "convertoldmaterials.unsupported: this build has no legacy light/material conversion model",
+    Convertoldmaterials => "CONVERTOLDMATERIALS" => "convertoldmaterials.unsupported: this build has no legacy material-library conversion model",
     Convtomesh => "CONVTOMESH" => "convtomesh.unsupported: 3D solids, surfaces and meshes are not modeled",
     Convtonurbs => "CONVTONURBS" => "convtonurbs.unsupported: 3D solids, surfaces and meshes are not modeled",
     Convtosolid => "CONVTOSOLID" => "convtosolid.unsupported: 3D solids, surfaces and meshes are not modeled",
@@ -221,15 +225,13 @@ refusal_names! {
     Markupclose => "MARKUPCLOSE" => "markupclose.unsupported: this build has no collaboration markup/trace model",
     DashMarkupimport => "-MARKUPIMPORT" => "-markupimport.unsupported: this build has no collaboration markup/trace model",
     Markupimport => "MARKUPIMPORT" => "markupimport.unsupported: this build has no collaboration markup/trace model",
-    Matbrowserclose => "MATBROWSERCLOSE" => "matbrowserclose.unsupported: this build has no material/texture model",
-    Matbrowseropen => "MATBROWSEROPEN" => "matbrowseropen.unsupported: this build has no material/texture model",
-    Mateditorclose => "MATEDITORCLOSE" => "mateditorclose.unsupported: this build has no material/texture model",
-    Mateditoropen => "MATEDITOROPEN" => "mateditoropen.unsupported: this build has no material/texture model",
-    Materialassign => "MATERIALASSIGN" => "materialassign.unsupported: this build has no material/texture model",
-    Materialattach => "MATERIALATTACH" => "materialattach.unsupported: this build has no material/texture model",
-    Materialmap => "MATERIALMAP" => "materialmap.unsupported: this build has no material/texture model",
-    Materialsclose => "MATERIALSCLOSE" => "materialsclose.unsupported: this build has no material/texture model",
-    Migratematerials => "MIGRATEMATERIALS" => "migratematerials.unsupported: this build has no material/texture model",
+    Matbrowserclose => "MATBROWSERCLOSE" => "matbrowserclose.unsupported: the Materials Browser is a chrome-local dialog with no host session; use MATERIALS for the document material report",
+    Mateditorclose => "MATEDITORCLOSE" => "mateditorclose.unsupported: the Materials Editor is a chrome-local dialog with no host session; use MATERIALS for the document material report",
+    Materialassign => "MATERIALASSIGN" => "materialassign.unsupported: this build has no material-library assignment model; paint document or built-in materials by name with PAINT",
+    Materialattach => "MATERIALATTACH" => "materialattach.unsupported: this build has no material-library image or attachment model",
+    Materialmap => "MATERIALMAP" => "materialmap.unsupported: this build has no texture-mapping model (Planar/Box/Spherical/Cylindrical)",
+    Materialsclose => "MATERIALSCLOSE" => "materialsclose.unsupported: MATERIALS is a read-only report and the Materials Browser is a chrome-local dialog, so there is no host session to close",
+    Migratematerials => "MIGRATEMATERIALS" => "migratematerials.unsupported: this build has no legacy material-library migration model",
     Mkltype => "MKLTYPE" => "mkltype.unsupported: this build has no .lin definition-file writer",
     Mkshape => "MKSHAPE" => "mkshape.unsupported: this build has no SHX shape compiler",
     Movebak => "MOVEBAK" => "movebak.unsupported: the backup-folder location is owned by the host filesystem",

@@ -782,6 +782,14 @@ pub enum ExtendedCommandId {
     Paint,
     /// `MATERIALS`: the read-only material report (the command-level browser).
     Materials,
+    /// `MATBROWSEROPEN`: the client opens the chrome-local Materials Browser;
+    /// over IPC this answers the same read-only document-material report as
+    /// `MATERIALS` (never a write).
+    Matbrowseropen,
+    /// `MATEDITOROPEN`: the client opens the chrome-local Materials Editor;
+    /// over IPC this answers the same read-only document-material report as
+    /// `MATERIALS` (never a write).
+    Mateditoropen,
     /// `REVOLVE`: one selected closed profile revolved into a new exact solid.
     Revolve,
     /// `SWEEP`: 3D sweep is not implemented.
