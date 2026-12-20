@@ -158,6 +158,9 @@ test('the palette and material edits pass chrome admission as typed', () => {
     'MATERIAL "Red" TEXTURE NONE',
     'MATERIAL "Red" RENAME "Dark Red"',
     'MATERIAL "Red" DELETE',
+    'MATERIAL "Steel" NEW 10 20 30',
+    'MATERIAL "Glass" NEW 10 20 30 0.5',
+    'MATERIAL "Red" COPY "Dark Red"',
   ]) {
     const admission = admitCommandText(line, { status: LOADED });
     assert.equal(admission.kind, 'admitted', line);

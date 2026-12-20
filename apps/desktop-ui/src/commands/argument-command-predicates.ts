@@ -710,10 +710,10 @@ export function isPaintArgument(argument: string): boolean {
 
 /**
  * `MATERIAL <name> RENAME <new>|COLOR <r> <g> <b>|TRANSPARENCY <0..1>|
- * TEXTURE <key|NONE>|DELETE`.
+ * TEXTURE <key|NONE>|DELETE|NEW <r> <g> <b> [<transparency>]|COPY <new>`.
  *
  * Mirrors the host grammar's shape only: a single-token or double-quoted name
- * followed by one of the five verbs. The row's existence, the colour and
+ * followed by one of the seven verbs. The row's existence, the colour and
  * transparency ranges, the texture key and its lower-case form are all the
  * command layer's refusals; this predicate only decides whether the line looks
  * like the typed argument form.
@@ -723,7 +723,7 @@ export function isMaterialArgument(argument: string): boolean {
   const name = /^(?:"[^"]+"|[^\s"]+)/.exec(text);
   if (name === null) return false;
   const rest = text.slice(name[0].length).trim();
-  return /^(RENAME|COLOR|TRANSPARENCY|TEXTURE|DELETE)(?:\s|$)/i.test(rest);
+  return /^(RENAME|COLOR|TRANSPARENCY|TEXTURE|DELETE|NEW|COPY)(?:\s|$)/i.test(rest);
 }
 
 /**

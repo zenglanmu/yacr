@@ -11,6 +11,7 @@ import { ACTION_RECORDER_COMMAND_CATALOG } from './catalog-recorder.ts';
 import { TABLE_COMMAND_CATALOG } from './catalog-tables.ts';
 import { VIEW_FILE_COMMAND_CATALOG } from './catalog-view-file.ts';
 import { VIEW_LAYOUT_COMMAND_CATALOG } from './catalog-view-layout.ts';
+import { MATERIALS_DIALOG_COMMAND_CATALOG } from './catalog-materials.ts';
 /**
  * Every command name the app exposes in the chrome, in AutoCAD-style listing
  * order (file, draw, modify, view, measure, annotate, classify). `labelKey` is a
@@ -188,4 +189,8 @@ export const COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.freeze([
   // the host file channel (`DATAEXTRACTION <path.csv>`), opened by the bare
   // command's minimal dialog. Appended last so no shipped row moves.
   { id: 'DATAEXTRACTION', labelKey: 'draw.kind.dataextraction', icon: 'table', group: 'annotate' },
+  // The Materials Browser/Editor entry words graduated from the named-refusal
+  // catalogue to chrome-local dialog selectors; appended last so no shipped row
+  // moves.
+  ...MATERIALS_DIALOG_COMMAND_CATALOG,
 ]);

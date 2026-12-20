@@ -127,4 +127,15 @@ pub enum MaterialCommand {
     },
     /// Remove one material and every assignment to it.
     Delete { name: String },
+    /// Create a new document material row. A duplicate name is refused
+    /// (`material.duplicate_name`), never reused like `PAINT`'s `ensure`.
+    New {
+        name: String,
+        color: [u8; 3],
+        transparency: f64,
+    },
+    /// Copy one document row (or built-in palette entry) into a fresh row
+    /// named `new_name`; the source keeps its assignments and the copy starts
+    /// with none.
+    Copy { name: String, new_name: String },
 }

@@ -88,6 +88,9 @@ test('every concept tray action reaches cad_command exactly once', async () => {
     `MATERIAL "Red" TEXTURE ${key}`,
     `MATERIAL "Red" TEXTURE NONE`,
     `MATERIAL "Red" RENAME "Dark Red"`,
+    `MATERIAL "Steel" NEW 10 20 30`,
+    `MATERIAL "Glass" NEW 10 20 30 0.5`,
+    `MATERIAL "Red" COPY "Dark Red"`,
     materialDeleteCommand(material.name),
     // Components.
     componentInsertCommand('Widget'),

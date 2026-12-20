@@ -107,10 +107,10 @@ fn xclip_is_an_argument_selector_of_the_real_extended_command() {
         "the clip write is Work-only"
     );
     // The refusal registry no longer owns the name (XCLIP, XEDGES, CAMERA,
-    // SECTIONPLANE and DATAEXTRACTION graduated to real commands), so the
-    // count tracks it.
+    // SECTIONPLANE, DATAEXTRACTION, MATBROWSEROPEN and MATEDITOROPEN graduated to
+    // real commands), so the count tracks it.
     assert!(!RefusalId::ALL.iter().any(|name| name.selector() == "XCLIP"));
-    assert_eq!(RefusalId::ALL.len(), 305);
+    assert_eq!(RefusalId::ALL.len(), 303);
 }
 
 #[test]

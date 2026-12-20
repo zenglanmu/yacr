@@ -17,6 +17,7 @@ import type { MaterialDraft } from '../concept/materials.ts';
 import type { DocumentMaterial } from '../concept/materials.ts';
 import type { MaterialsAnswer } from '../concept/materials.ts';
 import type { MatchPhotoAnswer, OverlaysAnswer } from '../concept/panels.ts';
+import { openMaterialsBrowser } from '../../chrome/surfaces.ts';
 
 /**
  * The Match Photo panel.
@@ -358,6 +359,13 @@ export function MaterialsBody() {
           </li>
         ))}
       </ul>
+      <button
+        type="button"
+        className="concept-panel__action"
+        onClick={() => openMaterialsBrowser()}
+      >
+        {t('concept.materials.browser')}
+      </button>
       <button
         type="button"
         className="concept-panel__action"

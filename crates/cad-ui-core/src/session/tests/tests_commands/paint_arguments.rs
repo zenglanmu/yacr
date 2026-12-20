@@ -35,6 +35,20 @@ fn paint_has_one_name_grammar_and_the_rest_of_the_line_is_the_name() {
         Some("MATERIALS")
     );
     assert!(!CommandId::Extended(cad_app::ExtendedCommandId::Materials).requires_work_mode());
+    // The Materials Browser/Editor entry words are real read-only report
+    // commands over IPC (the client opens the chrome-local dialog); they are
+    // not the old "no material/texture model" refusals.
+    for (selector, variant) in [
+        (
+            "MATBROWSEROPEN",
+            cad_app::ExtendedCommandId::Matbrowseropen,
+        ),
+        ("MATEDITOROPEN", cad_app::ExtendedCommandId::Mateditoropen),
+    ] {
+        assert_eq!(normalize_command(selector), Some(CommandId::Extended(variant)), "{selector}");
+        assert_eq!(canonical_command_name(selector), Some(selector), "{selector}");
+        assert!(!CommandId::Extended(variant).requires_work_mode(), "{selector}");
+    }
 }
 
 #[test]

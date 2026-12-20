@@ -42,6 +42,9 @@ import {
   closeHatchEdit,
   closeDataExtraction,
   closeLayerWalk,
+  closeMaterialsBrowser,
+  closeMaterialsEditor,
+  openMaterialsBrowser,
   closePurge,
   closePlot,
   closeInputSearchOptions,
@@ -86,6 +89,8 @@ import { ImageAdjustDialog } from './ImageAdjustDialog.tsx';
 import { HatchEditDialog } from './HatchEditDialog.tsx';
 import { DataExtractionDialog } from './DataExtractionDialog.tsx';
 import { LayerWalkDialog } from './LayerWalkDialog.tsx';
+import { MaterialsBrowserDialog } from './MaterialsBrowserDialog.tsx';
+import { MaterialsEditorDialog } from './MaterialsEditorDialog.tsx';
 import { PurgeDialog } from './PurgeDialog.tsx';
 import { PlotDialog } from './PlotDialog.tsx';
 import { InputSearchOptionsDialog } from './InputSearchOptionsDialog.tsx';
@@ -196,6 +201,13 @@ export function ChromeSurfaces() {
         />
       ) : null}
       {state.sqlConsole ? <SqlConsole onClose={closeSqlConsole} /> : null}
+      {state.materialsBrowser ? <MaterialsBrowserDialog onClose={closeMaterialsBrowser} /> : null}
+      {state.materialsEditor !== null ? (
+        <MaterialsEditorDialog
+          request={state.materialsEditor}
+          onClose={state.materialsEditor.fromBrowser ? openMaterialsBrowser : closeMaterialsEditor}
+        />
+      ) : null}
       {state.traySettings ? <TraySettingsSurface /> : null}
       {/* The text screen is opened by the **host** session flag, not by this
           store: one window, both spellings, and the close path is `GRAPHSCR`. */}

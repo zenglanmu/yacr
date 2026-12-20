@@ -115,7 +115,7 @@ async function iconNames() {
 }
 
 test('the selector table is append-only and every row matches its documented word or argument', () => {
-  assert.equal(CHROME_COMMANDS.length, 43);
+  assert.equal(CHROME_COMMANDS.length, 45);
   assert.deepEqual([...CHROME_COMMAND_NAMES], [
     'ABOUT', 'CLEANSCREENON', 'CLEANSCREENOFF', 'PROPERTIESCLOSE', 'LAYERCLOSE', 'DSETTINGS',
     'QUICKPROPERTIES', 'CLASSICLAYER', 'COMMANDLINE', 'COMMANDLINEHIDE',
@@ -127,6 +127,7 @@ test('the selector table is append-only and every row matches its documented wor
     'QCCLOSE', 'UPDATETHUMBSNOW', 'TOOLBAR', '-TOOLBAR',
     'TOOLPALETTES', 'TOOLPALETTESCLOSE', 'TPNAVIGATE', 'SQL', 'PERFANALYZER', 'PERFANALYZERCLOSE',
     'PARAMETERS', 'PARAMETERSCLOSE', 'DYNPROMPT', 'DYNMODE',
+    'MATBROWSEROPEN', 'MATEDITOROPEN',
   ]);
   for (const name of EXACT_WORD_WAVE) {
     const row = CHROME_COMMANDS.find(selector => selector.name === name);

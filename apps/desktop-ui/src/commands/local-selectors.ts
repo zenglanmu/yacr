@@ -98,6 +98,8 @@ import {
   isFileTabCommand,
   isHidePalettesCommand,
   isLayerCloseCommand,
+  isMaterialsBrowserOpenCommand,
+  isMaterialsEditorOpenCommand,
   isPerfAnalyzerCloseCommand,
   isPerfAnalyzerCommand,
   isSqlCommand,
@@ -266,6 +268,10 @@ export type LocalSelectorResult =
   | { readonly kind: 'toolPalettesTab'; readonly tab: string }
   /** Open (`true`) or close (`false`) the Performance Analyzer float. */
   | { readonly kind: 'performanceAnalyzer'; readonly value: boolean }
+  /** Open the chrome-local Materials Browser (`MATBROWSEROPEN`). */
+  | { readonly kind: 'materialsBrowser' }
+  /** Open the chrome-local Materials Editor (`MATEDITOROPEN`). */
+  | { readonly kind: 'materialsEditor' }
   | { readonly kind: 'refused'; readonly panelKey: string };
 
 /** The panel labels the layout refusal names (the docked palettes with no sheet). */
@@ -430,6 +436,11 @@ export function localSelectorFor(text: string, layout: LayoutMode): LocalSelecto
   const tab = toolPalettesTab(text);
   if (tab !== null) return { kind: 'toolPalettesTab', tab };
   if (isSqlCommand(text)) return { kind: 'sqlConsole' };
+  // Materials Browser/Editor entry words: chrome-local dialogs that read
+  // `cad_materials`/`cad_textures` and dispatch typed MATERIAL/PAINT lines, so
+  // they never reach the router.
+  if (isMaterialsBrowserOpenCommand(text)) return { kind: 'materialsBrowser' };
+  if (isMaterialsEditorOpenCommand(text)) return { kind: 'materialsEditor' };
   if (isPerfAnalyzerCommand(text)) return { kind: 'performanceAnalyzer', value: true };
   if (isPerfAnalyzerCloseCommand(text)) return { kind: 'performanceAnalyzer', value: false };
   return null;
@@ -560,6 +571,10 @@ export interface LocalSelectorHost {
   readonly closeToolPalettes: () => void;
   /** Open (`true`) or close (`false`) the Performance Analyzer float. */
   readonly setPerformanceAnalyzer: (open: boolean) => void;
+  /** Open the chrome-local Materials Browser (`MATBROWSEROPEN`). */
+  readonly openMaterialsBrowser: () => void;
+  /** Open the chrome-local Materials Editor (`MATEDITOROPEN`). */
+  readonly openMaterialsEditor: () => void;
   /** Put a refusal sentence on the chrome's one error line. */
   readonly reportError: (message: string) => void;
 }
@@ -640,6 +655,8 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
     openToolPalettes,
     closeToolPalettes,
     setPerformanceAnalyzer,
+    openMaterialsBrowser,
+    openMaterialsEditor,
     reportError,
   } = host;
   return useCallback((text: string, fromInput: boolean): boolean => {
@@ -753,6 +770,8 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
       }
       case 'performanceAnalyzer': setPerformanceAnalyzer(result.value); break;
       case 'sqlConsole': host.openSqlConsole(); break;
+      case 'materialsBrowser': openMaterialsBrowser(); break;
+      case 'materialsEditor': openMaterialsEditor(); break;
     }
     return true;
   }, [
@@ -801,6 +820,8 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
     openToolPalettes,
     closeToolPalettes,
     setPerformanceAnalyzer,
+    openMaterialsBrowser,
+    openMaterialsEditor,
     reportError,
   ]);
 }

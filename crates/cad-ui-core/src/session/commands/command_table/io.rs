@@ -193,6 +193,14 @@ pub(super) const ROWS: &[Row] = &[
         "MATERIALS",
         CommandId::Extended(ExtendedCommandId::Materials),
     ),
+    (
+        "MATBROWSEROPEN",
+        CommandId::Extended(ExtendedCommandId::Matbrowseropen),
+    ),
+    (
+        "MATEDITOROPEN",
+        CommandId::Extended(ExtendedCommandId::Mateditoropen),
+    ),
     ("SCENE", CommandId::Scene),
     ("SOFTENEDGES", CommandId::SoftenEdges),
     ("SHADOWS", CommandId::Shadows),
