@@ -12,10 +12,10 @@
 //
 // Pending (visible, disabled): `Multiple lines` — the build stores no multi-line
 // flag, so it is a disabled placeholder with its own pending sentence. The
-// reference manager's "Apply changes to existing references" toggle is not
-// modelled either; the note below states what really happens (a tag rename
+// manager's real session switch "Apply changes to existing references" gates
+// `BATTMAN APPLY`; the note below states what really happens here (a tag rename
 // migrates every reference value in the same transaction; prompt/default/mode
-// live on the definition and reach references through ATTSYNC).
+// live on the definition and reach references through Apply or ATTSYNC).
 import React, { useState } from 'react';
 import { Icon } from '../icons.tsx';
 import { Button, IconButton } from './primitives.tsx';

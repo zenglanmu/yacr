@@ -13,6 +13,7 @@ import { blockAttributesOf } from '../src/cad/cad-status-shape.ts';
 import { localSelectorFor } from '../src/commands/local-selectors.ts';
 import { admitCommandText, setCommandCatalog } from '../src/commands/commands.ts';
 import {
+  isBattmanArgument,
   isAttributeOrderArgument,
   isAttributeSyncArgument,
   isEnhancedAttributeEditArgument,
@@ -28,10 +29,14 @@ import {
   attributeOrderMoveCommand,
   attributeSyncCommand,
   attributeValueEditable,
+  battmanApplyCommand,
+  battmanApplySettingsCommand,
   blockAttributeBlockLabel,
   blockAttributeBlockOptions,
+  blockAttributeApplyExistingSetting,
   blockAttributeModes,
   blockAttributeModel,
+  blockAttributeSelectedBlockId,
   duplicateAttributeTags,
   enhancedAttributeDraftFor,
   enhancedAttributeEditCommand,
@@ -102,6 +107,7 @@ const REPORT: CadBlockAttributes = {
       { tag: 'CONST', prompt: null, value: 'fixed', flags: { ...NO_FLAGS, constant: true } },
     ],
   },
+  applyChangesToExistingReferences: true,
 };
 
 const baseStatus = {
@@ -150,9 +156,29 @@ test('the projection is parsed strictly and stays optional for an older host', (
     { blocks: [{ ...REPORT.blocks[0], attributes: [{ ...REPORT.blocks[0].attributes[0], flags: { ...NO_FLAGS, verify: 'yes' } }] }] },
     { blocks: [], selectedInsert: { ...REPORT.selectedInsert, entityId: '' } },
     { blocks: [], selectedInsert: { ...REPORT.selectedInsert, attributes: [{ ...REPORT.selectedInsert!.attributes[0], prompt: 7 }] } },
+    { blocks: [], applyChangesToExistingReferences: 'yes' },
+    { blocks: [], applyChangesToExistingReferences: 1 },
   ]) {
     assert.throws(() => parseCadStatus({ ...baseStatus, blockAttributes: bad }), /CAD_STATUS_INVALID/);
   }
+  // An older host that omits the switch is an honest unknown, not `false`.
+  const noSwitch = parseCadStatus({
+    ...baseStatus,
+    blockAttributes: { blocks: REPORT.blocks },
+  });
+  assert.equal(blockAttributeApplyExistingSetting(blockAttributeModel(noSwitch)), null);
+  assert.equal(
+    blockAttributeApplyExistingSetting(blockAttributeModel({
+      ...baseStatus,
+      blockAttributes: REPORT,
+    })),
+    true,
+  );
+  const offSwitch = parseCadStatus({
+    ...baseStatus,
+    blockAttributes: { blocks: REPORT.blocks, applyChangesToExistingReferences: false },
+  });
+  assert.equal(blockAttributeApplyExistingSetting(blockAttributeModel(offSwitch)), false);
 });
 
 test('the manager model reads the real rows, labels and modes', () => {
@@ -187,6 +213,18 @@ test('the manager model reads the real rows, labels and modes', () => {
   assert.equal(blockAttributeModel(null).hasDocument, false);
   assert.equal(blockAttributeModel({ documentLabel: null }).report, null);
   assert.deepEqual(blockAttributeModel(null).blocks, []);
+  // Select block reads the one selected INSERT's real block id only when that
+  // block is in the manager's real list.
+  assert.equal(blockAttributeSelectedBlockId(model), '1');
+  assert.equal(blockAttributeSelectedBlockId(blockAttributeModel({ ...baseStatus })), null);
+  const unknownBlock = blockAttributeModel({
+    ...baseStatus,
+    blockAttributes: {
+      blocks: REPORT.blocks,
+      selectedInsert: { ...REPORT.selectedInsert!, blockId: 'missing' },
+    },
+  });
+  assert.equal(blockAttributeSelectedBlockId(unknownBlock), null);
 });
 
 test('the editor rows mark duplicate tags and keep constant rows read-only', () => {
@@ -446,7 +484,7 @@ test('BATTORDER Move Up/Down sends the complete reordered definition list', () =
   }
 });
 
-test('the settings shell has every reference field, all disabled', async () => {
+test('the settings shell keeps display rows pending and wires the real Apply switch', async () => {
   const ids = BLOCK_ATTRIBUTE_SETTINGS_FIELDS.map(field => field.id);
   assert.deepEqual(ids, [
     'tag', 'prompt', 'default', 'modes', 'annotative', 'style', 'justification', 'height',
@@ -455,10 +493,44 @@ test('the settings shell has every reference field, all disabled', async () => {
   ]);
   assert.equal(BLOCK_ATTRIBUTE_SETTINGS_FIELDS[0].locked, true, 'Tag is always shown');
   const settings = await readModule('components/BlockAttributeSettingsDialog.tsx');
-  assert.equal(settings.includes('disabled'), true);
-  assert.equal(settings.includes('data-pending="true"'), true);
-  assert.equal(settings.includes('submitCommand'), false, 'the settings shell writes nothing');
+  // The per-column display fields stay disabled placeholders.
+  assert.ok(settings.includes('<fieldset className="block-attribute-settings__group" disabled>'));
+  assert.ok(settings.includes('data-pending="true"'));
+  // Apply changes to existing references is a real typed session write.
+  assert.ok(settings.includes('battmanApplySettingsCommand(next)'));
+  assert.ok(settings.includes('blockAttributeApplyExistingSetting(model)'));
+  assert.ok(settings.includes('await shell.submitCommand(command)'));
+  assert.ok(settings.includes('data-testid="block-attribute-settings-apply-existing"'));
+  assert.ok(settings.includes('block_attribute.settings.apply_existing_session_note'));
   assert.equal(/[\u3400-\u9fff]/.test(settings), false, 'no hardcoded CJK');
+});
+
+test('BATTMAN APPLY and the session Apply switch are exactly the host grammar', () => {
+  assert.deepEqual(battmanApplyCommand('door'), {
+    kind: 'command', command: 'BATTMAN APPLY door',
+  });
+  assert.deepEqual(battmanApplyCommand('My Block'), {
+    kind: 'command', command: 'BATTMAN APPLY "My Block"',
+  });
+  assert.deepEqual(battmanApplyCommand(null), {
+    kind: 'refused', reasonKey: 'block_attribute.refusal.no_block_name',
+  });
+  assert.deepEqual(battmanApplyCommand('a"b'), {
+    kind: 'refused', reasonKey: 'block_attribute.refusal.unrepresentable',
+  });
+  assert.equal(battmanApplySettingsCommand(true), 'BATTMAN SETTINGS APPLY ON');
+  assert.equal(battmanApplySettingsCommand(false), 'BATTMAN SETTINGS APPLY OFF');
+  for (const text of ['APPLY door', 'APPLY "My Block"', 'SETTINGS APPLY ON', 'settings apply off']) {
+    assert.equal(isBattmanArgument(text), true, text);
+    assert.equal(admitCommandText(`BATTMAN ${text}`, { status: baseStatus }).kind, 'admitted', text);
+  }
+  for (const text of [
+    'APPLY', 'APPLY door EXTRA', 'APPLY ""',
+    'SETTINGS', 'SETTINGS APPLY', 'SETTINGS APPLY MAYBE', 'SETTINGS NOPE ON',
+  ]) {
+    assert.equal(isBattmanArgument(text), false, text);
+    assert.equal(admitCommandText(`BATTMAN ${text}`, { status: baseStatus }).kind, 'unsupported', text);
+  }
 });
 
 test('the dialogs mount through the shared chrome surfaces and the one funnel', async () => {
@@ -484,9 +556,14 @@ test('the dialogs mount through the shared chrome surfaces and the one funnel', 
   assert.ok(manager.includes('data-selected='));
   assert.ok(manager.includes('block_attribute.manager.row_select_hint'));
   // Edit.../Remove now submit the typed BATTMAN EDIT/REMOVE writes; Select
-  // block, Apply and Help stay disabled placeholders.
+  // block and Apply read real state and Help stays a disabled placeholder.
   assert.ok(manager.includes("{t('block_attribute.manager.edit')}"));
   assert.ok(manager.includes("{t('block_attribute.manager.remove')}"));
+  assert.ok(manager.includes('battmanApplyCommand(active.name)'));
+  assert.ok(manager.includes('blockAttributeSelectedBlockId(model)'));
+  assert.ok(manager.includes('blockAttributeApplyExistingSetting(model)'));
+  assert.ok(manager.includes('onClick={() => { void apply(); }}'));
+  assert.ok(manager.includes('onClick={selectBlock}'));
   assert.ok(manager.includes('<BlockAttributeSettingsDialog'));
   assert.ok(manager.includes("import './block-attribute-dialogs.css'"));
   assert.equal(/[\u3400-\u9fff]/.test(manager), false, 'no hardcoded CJK');

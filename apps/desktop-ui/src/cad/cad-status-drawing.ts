@@ -127,6 +127,12 @@ export interface CadBlockAttributes {
   readonly blocks: readonly CadBlockAttributeBlockStatus[];
   /** Absent/`null` when the selection is not exactly one direct top-level `INSERT`. */
   readonly selectedInsert?: CadSelectedInsertAttributesStatus | null;
+  /**
+   * The session-only `BATTMAN SETTINGS APPLY ON|OFF` switch (default `true`),
+   * which gates the manager's Apply action (`BATTMAN APPLY`). Absent on an
+   * older host that does not model the switch; `ATTSYNC` ignores it.
+   */
+  readonly applyChangesToExistingReferences?: boolean;
 }
 
 /** One persisted member reference of a document group. */

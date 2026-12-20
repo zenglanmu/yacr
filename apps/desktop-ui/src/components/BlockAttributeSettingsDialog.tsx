@@ -1,28 +1,72 @@
 // Block Attribute Settings dialog (the manager's `Settings...` layer).
 //
-// A presentational shell: it renders the reference dialog's fields (the
-// `Display in list` checkboxes, `Select All`/`Clear All`, `Emphasize duplicate
-// tags`, `Apply changes to existing references` and the footer) with the
-// reference's default checked state, and nothing else.
+// The `Apply changes to existing references` checkbox is a **real** session
+// switch: it reads the host's `cad_status.blockAttributes.applyChangesToExistingReferences`
+// value and writes the typed `BATTMAN SETTINGS APPLY ON|OFF` line through the
+// same command funnel as every other command. The host stores it in the
+// session only (nothing is written to the drawing or persisted to disk), and
+// `BATTMAN APPLY` refuses while it is off; `ATTSYNC` ignores the switch. An
+// older host that omits the value leaves the checkbox disabled with its pending
+// sentence instead of guessing a state.
 //
-// Every control is a **disabled placeholder** in this build: no per-column
-// display state, no duplicate-tag emphasis switch and no apply-to-existing
-// references flag is modelled or stored, so there is nothing honest to write.
-// Attribute visibility is the separate session `ATTDISP` setting, which this
-// dialog does not own. `OK`/`Cancel` only close the layer; `Help` is pending.
-import React from 'react';
+// The `Display in list` checkboxes, `Select All`/`Clear All`, `Emphasize
+// duplicate tags` and `Help` remain disabled placeholders: no per-column
+// display state, duplicate-tag emphasis switch or help content is modelled.
+// `OK`/`Cancel` only close the layer; the Apply-changes write is immediate.
+import React, { useState } from 'react';
 import { Icon } from '../icons.tsx';
 import { Button, IconButton } from './primitives.tsx';
-import { useI18n } from '../context.ts';
-import { BLOCK_ATTRIBUTE_SETTINGS_FIELDS } from '../cad/block-attribute-dialog.ts';
+import { useI18n, useShell } from '../context.ts';
+import type { CadStatus } from '../cad/cad-status.ts';
+import {
+  BLOCK_ATTRIBUTE_SETTINGS_FIELDS,
+  battmanApplySettingsCommand,
+  blockAttributeApplyExistingSetting,
+  blockAttributeModel,
+} from '../cad/block-attribute-dialog.ts';
 
 export interface BlockAttributeSettingsDialogProps {
   readonly onClose: () => void;
 }
 
+function reasonText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error ?? '');
+}
+
 export function BlockAttributeSettingsDialog({ onClose }: BlockAttributeSettingsDialogProps) {
   const { t } = useI18n();
+  const shell = useShell();
   const pendingTitle = t('block_attribute.settings.disabled_hint');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const model = blockAttributeModel(shell.status as CadStatus | null);
+  const applySetting = blockAttributeApplyExistingSetting(model);
+  const shellBusy = busy || shell.pending;
+  const applyTitle = applySetting === null
+    ? t('block_attribute.settings.apply_existing_unavailable')
+    : shellBusy
+      ? t('linux.busy')
+      : t('block_attribute.settings.apply_existing_hint');
+
+  async function toggleApply(next: boolean): Promise<void> {
+    if (applySetting === null || shellBusy) return;
+    const command = battmanApplySettingsCommand(next);
+    if (!shell.canCommand(command)) {
+      setError(t('block_attribute.error.not_admitted'));
+      return;
+    }
+    setError(null);
+    setBusy(true);
+    try {
+      // The one funnel: the host stores the session switch and the next status
+      // poll projects the new value; this dialog keeps no local mirror.
+      await shell.submitCommand(command);
+    } catch (reason) {
+      setError(t('block_attribute.error.failed', { reason: reasonText(reason) }));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
     <div
@@ -81,14 +125,26 @@ export function BlockAttributeSettingsDialog({ onClose }: BlockAttributeSettings
           <input type="checkbox" checked disabled readOnly />
           <span>{t('block_attribute.settings.emphasize')}</span>
         </label>
-        <label className="block-attribute-settings__check" title={pendingTitle} data-pending="true">
-          <input type="checkbox" checked disabled readOnly />
+        <label className="block-attribute-settings__check" title={applyTitle}>
+          <input
+            type="checkbox"
+            checked={applySetting ?? false}
+            disabled={applySetting === null || shellBusy}
+            data-testid="block-attribute-settings-apply-existing"
+            onChange={event => { void toggleApply(event.target.checked); }}
+          />
           <span>{t('block_attribute.settings.apply_existing')}</span>
         </label>
+        <p className="block-attribute-dialog__note">
+          {t('block_attribute.settings.apply_existing_session_note')}
+        </p>
 
         <p className="block-attribute-dialog__pending">
           {t('block_attribute.settings.pending')}
         </p>
+        {error !== null ? (
+          <p className="block-attribute-dialog__error" role="alert">{error}</p>
+        ) : null}
       </div>
 
       <div className="block-attribute-dialog__footer">

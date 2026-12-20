@@ -392,10 +392,11 @@ impl Application {
             }
             ExtendedCommandId::BattMan => match &command.payload {
                 // The bare selector stays the read-only report (and the chrome's
-                // manager dialog); the two typed forms are definition writes.
+                // manager dialog); the typed forms are the manager writes.
                 CommandPayload::None => report::battman_report(self, command),
                 CommandPayload::Attribute(AttributeCommand::ManagerEdit(_))
-                | CommandPayload::Attribute(AttributeCommand::ManagerRemove(_)) => {
+                | CommandPayload::Attribute(AttributeCommand::ManagerRemove(_))
+                | CommandPayload::Attribute(AttributeCommand::ManagerApply(_)) => {
                     if session.app_mode() == AppMode::Viewer {
                         return Err(CadError::PermissionDenied);
                     }
@@ -403,7 +404,10 @@ impl Application {
                         CommandPayload::Attribute(AttributeCommand::ManagerEdit(_)) => {
                             manager::edit(self, command)
                         }
-                        _ => manager::remove(self, command),
+                        CommandPayload::Attribute(AttributeCommand::ManagerRemove(_)) => {
+                            manager::remove(self, command)
+                        }
+                        _ => manager::apply(self, command),
                     }
                 }
                 _ => Err(refusal("report_payload", "BATTMAN takes no payload")),

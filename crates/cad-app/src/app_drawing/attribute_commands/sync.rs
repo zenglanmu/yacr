@@ -155,7 +155,7 @@ pub(super) fn attsync(
     )
 }
 
-fn block_name(drawing: &DrawingDatabase, block: BlockId) -> String {
+pub(super) fn block_name(drawing: &DrawingDatabase, block: BlockId) -> String {
     drawing
         .block_name(block)
         .map(str::to_string)

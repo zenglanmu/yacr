@@ -12,7 +12,9 @@
 //   * the typed writes this build really has are assembled here —
 //     `ATTSYNC <block>`, `BATTORDER <block> <tag>,<tag>,...` (the manager's
 //     Move Up/Move Down), `BATTMAN EDIT ...` / `BATTMAN REMOVE ...` (the
-//     manager's Edit.../Remove) and `EATTEDIT <block> <TAG>=<value>` — with
+//     manager's Edit.../Remove), `BATTMAN APPLY <block>` (the manager's
+//     Apply), `BATTMAN SETTINGS APPLY ON|OFF` (the session switch) and
+//     `EATTEDIT <block> <TAG>=<value>` — with
 //     quoting the host's own tokenizer accepts and an explicit refusal when a
 //     name/value cannot be represented at all (a `"` would be stripped by the
 //     tokenizer).
@@ -673,6 +675,48 @@ export function battmanRemoveCommand(
     return { kind: 'refused', reasonKey: BLOCK_ATTRIBUTE_REFUSAL.unrepresentable };
   }
   return { kind: 'command', command: `BATTMAN REMOVE ${blockToken} ${tagToken}` };
+}
+
+/**
+ * The typed `BATTMAN APPLY <block>` line (the manager's Apply action), or an
+ * explicit refusal.
+ *
+ * The host propagates the block's current attribute definitions to every
+ * existing reference in one transaction while keeping each matching stored
+ * value. The session's "Apply changes to existing references" switch gates
+ * this command (`block_attribute.apply_disabled`); `ATTSYNC` ignores it.
+ */
+export function battmanApplyCommand(block: string | null | undefined): AttributeCommandPlan {
+  const name = (block ?? '').trim();
+  if (name === '') return { kind: 'refused', reasonKey: BLOCK_ATTRIBUTE_REFUSAL.noBlockName };
+  const token = editToken(name, false);
+  if (token === null) return { kind: 'refused', reasonKey: BLOCK_ATTRIBUTE_REFUSAL.unrepresentable };
+  return { kind: 'command', command: `BATTMAN APPLY ${token}` };
+}
+
+/** The typed `BATTMAN SETTINGS APPLY ON|OFF` session switch write. */
+export function battmanApplySettingsCommand(enabled: boolean): string {
+  return `BATTMAN SETTINGS APPLY ${enabled ? 'ON' : 'OFF'}`;
+}
+
+/**
+ * The session's real "Apply changes to existing references" switch, or `null`
+ * when an older host does not report it (the Settings checkbox stays disabled).
+ */
+export function blockAttributeApplyExistingSetting(model: BlockAttributeModel): boolean | null {
+  const value = model.report?.applyChangesToExistingReferences;
+  return typeof value === 'boolean' ? value : null;
+}
+
+/**
+ * The block id the manager's Select block action can adopt: the one selected
+ * top-level `INSERT`'s block when that block is in the real block list, else
+ * `null` (no single `INSERT` selected, or its block owns no definitions).
+ */
+export function blockAttributeSelectedBlockId(model: BlockAttributeModel): string | null {
+  const blockId = model.selectedInsert?.blockId ?? null;
+  if (blockId === null) return null;
+  return model.blocks.some(block => block.blockId === blockId) ? blockId : null;
 }
 
 /** Whether one value row's text can be edited (a constant is fixed by definition). */

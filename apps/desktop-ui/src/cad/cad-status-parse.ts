@@ -306,7 +306,9 @@ function isBlockAttributes(value: unknown): boolean {
     && attributes.blocks.every(isBlockAttributeBlock)
     && (attributes.selectedInsert === undefined
       || attributes.selectedInsert === null
-      || isSelectedInsertAttributes(attributes.selectedInsert));
+      || isSelectedInsertAttributes(attributes.selectedInsert))
+    && (attributes.applyChangesToExistingReferences === undefined
+      || typeof attributes.applyChangesToExistingReferences === 'boolean');
 }
 
 /** Whether `value` is one well-formed group member row. */

@@ -248,6 +248,21 @@ pub struct AttributeManagerRemoveCommand {
     pub tag: String,
 }
 
+/// `BATTMAN APPLY <block>`: apply the block's attribute definition changes to
+/// every existing reference (the manager's Apply action).
+///
+/// This is the manager-side propagation distinct from `ATTSYNC`: it rewrites
+/// every referencing `INSERT` from the current definitions in one transaction,
+/// preserving each stored value (constant definitions reset to their default,
+/// a missing tag is materialized, a `locked_position` placement is kept) and
+/// reports stale values. The session's "Apply changes to existing references"
+/// switch gates this command; `ATTSYNC` deliberately ignores that switch.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AttributeManagerApplyCommand {
+    /// The target block **name**, resolved with the database's one name rule.
+    pub block: String,
+}
+
 /// The `ATTDISP` display mode (AutoCAD's `Normal`/`On`/`Off`).
 ///
 /// This is a **session display setting**, not document data: it never writes the
@@ -294,6 +309,8 @@ pub enum AttributeCommand {
     ManagerEdit(AttributeManagerEditCommand),
     /// `BATTMAN REMOVE`: remove one definition tag and its stored values.
     ManagerRemove(AttributeManagerRemoveCommand),
+    /// `BATTMAN APPLY`: apply definition changes to existing references.
+    ManagerApply(AttributeManagerApplyCommand),
     /// `ATTDISP`.
     Display(AttributeDisplayMode),
 }

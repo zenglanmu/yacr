@@ -1,5 +1,5 @@
-//! `BATTMAN EDIT` and `BATTMAN REMOVE`: definition-level patches of one
-//! `ATTDEF` member (the Block Attribute Manager's Edit.../Remove actions).
+//! `BATTMAN EDIT`, `BATTMAN REMOVE` and `BATTMAN APPLY`: the Block Attribute
+//! Manager's definition-level writes and its Apply action.
 //!
 //! Both commands write **one** transaction / **one** revision / **one** undo
 //! step through the database's combined block+entity path:
@@ -11,14 +11,21 @@
 //!   flags and layer are preserved. Values whose tag matches no current
 //!   definition stay untouched and are reported (`battman.edit.unmatched_value`).
 //!   `prompt`/`default_value`/flag changes live on the definition only; the
-//!   references receive them through the existing real `ATTSYNC` (the reference
-//!   manager's "Apply changes to existing references" toggle is not modelled and
-//!   stays pending in the chrome).
+//!   references receive them through the real `ATTSYNC`, or through `BATTMAN
+//!   APPLY` while the session's "Apply changes to existing references" switch
+//!   is on.
 //! * `BATTMAN REMOVE` deletes the definition member, updates the block row's
 //!   member list and drops every referencing `INSERT`'s stored value for that tag
 //!   in the same batch. The last attribute definition of a block is refused
 //!   (`attribute.last_attribute`); a block with no attributes left would make the
 //!   manager meaningless.
+//! * `BATTMAN APPLY` propagates the block's current definitions to every
+//!   referencing `INSERT` in one transaction / one undo step. Stored values are
+//!   preserved (a tag rename already migrated them in `BATTMAN EDIT`), missing
+//!   tags are materialized from the definition, constants take the definition's
+//!   default, a `locked_position` placement is kept and a stale value with no
+//!   current definition is dropped and reported. `ATTSYNC` deliberately ignores
+//!   the session switch.
 //!
 //! A `constant` definition refuses a tag or mode change (`attribute.constant_tag`
 //! / `attribute.constant_mode`) before any write, matching the reference
@@ -28,6 +35,7 @@
 
 use super::*;
 use cad_db::BlockDefinition;
+use cad_domain::AttributeDefinition;
 
 /// The block row for `block` after removing one member from its member list.
 ///
@@ -444,6 +452,124 @@ pub(super) fn remove(app: &mut Application, command: &Command) -> CadResult<Comm
             before: Some(before_row),
             after: Some(after_row),
         }],
+        changed,
+        before,
+        diagnostics,
+    )
+}
+
+/// `BATTMAN APPLY <block>`: apply the block's attribute definition changes to
+/// every existing reference (the manager's Apply action).
+///
+/// The propagation rules are the same explicit reconciliation `ATTSYNC` uses
+/// (ADR-0055 D3): every referencing `INSERT` is rewritten in one transaction,
+/// a stored value is preserved, a missing tag is materialized from the
+/// definition, a constant takes the definition's default, a `locked_position`
+/// placement is kept, prompt/default/mode/text updates reach the reference and
+/// a stale value with no current definition is dropped and reported. Unlike
+/// `ATTSYNC`, this command is the manager's Apply action; the session's
+/// "Apply changes to existing references" switch decides whether the shell
+/// admits it (see `cad-ui-core`), while `ATTSYNC` always propagates.
+pub(super) fn apply(app: &mut Application, command: &Command) -> CadResult<CommandOutcome> {
+    let CommandPayload::Attribute(AttributeCommand::ManagerApply(payload)) = &command.payload
+    else {
+        return Err(refusal(
+            "manager_apply_payload",
+            "BATTMAN APPLY needs a typed attribute manager apply",
+        ));
+    };
+    let (_, candidate) = drawing_of(app, command)?;
+    let block = resolve_block(&candidate, &payload.block)?;
+    let definitions = definitions(&candidate, block)?;
+    let layers: Vec<LayerId> = definitions
+        .iter()
+        .map(|(id, _)| {
+            candidate
+                .entity(*id)
+                .map(|entity| entity.layer)
+                .unwrap_or(LayerId(0))
+        })
+        .collect();
+    let reference_ids = references(&candidate, block);
+    let mut before = Vec::new();
+    let mut changed = Vec::new();
+    let mut unmatched = 0usize;
+    for id in reference_ids {
+        let Some(entity) = candidate.entity(id).cloned() else {
+            continue;
+        };
+        let SemanticGeometry::Insert {
+            block: referenced,
+            transform,
+            attributes,
+        } = entity.geometry.clone()
+        else {
+            continue;
+        };
+        if referenced != block {
+            continue;
+        }
+        let known: Vec<&AttributeDefinition> = definitions
+            .iter()
+            .map(|(_, definition)| definition)
+            .collect();
+        unmatched += attributes
+            .iter()
+            .filter(|value| {
+                !known
+                    .iter()
+                    .any(|definition| tags_equal(&definition.tag, &value.tag))
+            })
+            .count();
+        let next = sync_values(&definitions, &layers, &attributes);
+        if next == attributes {
+            continue;
+        }
+        let mut after = entity.clone();
+        after.geometry = SemanticGeometry::Insert {
+            block: referenced,
+            transform,
+            attributes: next,
+        };
+        before.push((id, Some(entity)));
+        changed.push((id, Some(after)));
+    }
+    if changed.is_empty() {
+        return Ok(unchanged(format!(
+            "BATTMAN APPLY: block '{}' has {} definition(s) and every existing reference \
+             already matches; nothing was written",
+            sync::block_name(&candidate, block),
+            definitions.len()
+        )));
+    }
+    let written = changed.len();
+    let mut diagnostics = vec![Diagnostic {
+        object: None,
+        code: "battman.apply.changed".into(),
+        message: format!(
+            "BATTMAN APPLY: applied {} attribute definition(s) of block '{}' to {written} \
+             existing reference(s); stored values preserved; one transaction, one undo step",
+            definitions.len(),
+            sync::block_name(&candidate, block)
+        ),
+    }];
+    if unmatched > 0 {
+        diagnostics.push(Diagnostic {
+            object: None,
+            code: "battman.apply.unmatched_value".into(),
+            message: format!(
+                "BATTMAN APPLY: dropped {unmatched} stored value(s) whose tag no current \
+                 definition declares, so no reference retains a stale value"
+            ),
+        });
+    }
+    commit_attribute_write(
+        app,
+        command,
+        candidate,
+        "apply attribute changes",
+        Vec::new(),
+        Vec::new(),
         changed,
         before,
         diagnostics,

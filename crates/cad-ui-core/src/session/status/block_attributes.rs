@@ -10,6 +10,10 @@
 //! * `selectedInsert` — the one selected top-level `INSERT`, its block name and
 //!   its stored values, with the prompt and flags resolved from the matching
 //!   definition (the edit authority).
+//! * `applyChangesToExistingReferences` — the session's real
+//!   `BATTMAN SETTINGS APPLY ON|OFF` switch (default `true`), which gates
+//!   `BATTMAN APPLY`. It is session state only: it is not persisted to disk and
+//!   `ATTSYNC` ignores it.
 //!
 //! Nothing here invents a row, a prompt or a flag: `multiple lines` is absent
 //! because this build's `AttributeFlags` has no such bit, and a value with no
@@ -152,6 +156,10 @@ pub struct CadBlockAttributes {
     /// exactly one direct `INSERT`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub selected_insert: Option<CadSelectedInsertAttributesStatus>,
+    /// The session's `BATTMAN SETTINGS APPLY ON|OFF` switch: whether the
+    /// manager's Apply action (`BATTMAN APPLY`) propagates definition changes
+    /// to existing references. Session-only; `ATTSYNC` ignores it.
+    pub apply_changes_to_existing_references: bool,
 }
 
 impl CadBlockAttributes {
@@ -159,6 +167,7 @@ impl CadBlockAttributes {
     pub(crate) fn from_projection(
         blocks: Vec<cad_app::block_attribute_status::BlockAttributeBlockRow>,
         selected: Option<cad_app::block_attribute_status::SelectedInsertAttributes>,
+        apply_changes_to_existing_references: bool,
     ) -> Self {
         Self {
             blocks: blocks
@@ -212,6 +221,7 @@ impl CadBlockAttributes {
                     })
                     .collect(),
             }),
+            apply_changes_to_existing_references,
         }
     }
 }

@@ -188,11 +188,13 @@ function isAttributeModesArgument(token: string): boolean {
 
 /**
  * `BATTMAN EDIT <block> <tag> [TAG <new>] [PROMPT <text>] [DEFAULT <text>]
- * [MODES <list>]` or `BATTMAN REMOVE <block> <tag>`.
+ * [MODES <list>]`, `BATTMAN REMOVE <block> <tag>`, `BATTMAN APPLY <block>`
+ * or `BATTMAN SETTINGS APPLY ON|OFF`.
  *
- * The argument starts with the subcommand; only the edit/remove forms are in
- * the grammar. Duplicate fields, an empty tag and unmodelled options are
- * refused before IPC, exactly like the host parser refuses them.
+ * The argument starts with the subcommand; only the edit/remove/apply forms
+ * and the exact settings-switch form are in the grammar. Duplicate fields, an
+ * empty tag and unmodelled options are refused before IPC, exactly like the
+ * host parser refuses them.
  */
 export function isBattmanArgument(text: string): boolean {
   const tokens = splitQuotedTokens(text);
@@ -200,6 +202,14 @@ export function isBattmanArgument(text: string): boolean {
   const subcommand = tokens[0].toUpperCase();
   if (subcommand === 'REMOVE') {
     return tokens.length === 3 && !!tokens[1].trim() && !!tokens[2].trim();
+  }
+  if (subcommand === 'APPLY') {
+    return tokens.length === 2 && !!tokens[1].trim();
+  }
+  if (subcommand === 'SETTINGS') {
+    return tokens.length === 3
+      && tokens[1].trim().toUpperCase() === 'APPLY'
+      && ['ON', 'OFF'].includes(tokens[2].trim().toUpperCase());
   }
   if (subcommand !== 'EDIT') return false;
   if (tokens.length < 3 || !tokens[1].trim() || !tokens[2].trim()) return false;

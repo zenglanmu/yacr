@@ -11,10 +11,10 @@ use cad_app::{AttributeCommand, CommandId, CommandPayload, ExtendedCommandId};
 use super::commands::{
     invalid_attribute_argument_reason, parse_attribute_definition, parse_attribute_display,
     parse_attribute_edit, parse_attribute_order, parse_attribute_sync, parse_battman,
-    parse_eattedit, ATTDEF_SELECTOR, ATTDISP_SELECTOR, ATTEDIT_SELECTOR, ATTIN_SELECTOR,
-    ATTIPEDIT_SELECTOR, ATTOUT_SELECTOR, ATTREDEF_SELECTOR, ATTSYNC_SELECTOR, BATTMAN_SELECTOR,
-    BATTORDER_SELECTOR, DASH_ATTDEF_SELECTOR, DASH_ATTEDIT_SELECTOR, EATTEDIT_SELECTOR,
-    GATTE_SELECTOR,
+    parse_battman_settings, parse_eattedit, ATTDEF_SELECTOR, ATTDISP_SELECTOR, ATTEDIT_SELECTOR,
+    ATTIN_SELECTOR, ATTIPEDIT_SELECTOR, ATTOUT_SELECTOR, ATTREDEF_SELECTOR, ATTSYNC_SELECTOR,
+    BATTMAN_SELECTOR, BATTORDER_SELECTOR, DASH_ATTDEF_SELECTOR, DASH_ATTEDIT_SELECTOR,
+    EATTEDIT_SELECTOR, GATTE_SELECTOR,
 };
 use super::diagnostics::cad_error_text;
 use super::CadSession;
@@ -39,6 +39,17 @@ impl CadSession {
             };
         }
         let refused = || invalid_attribute_argument_reason(selector, text);
+        // `BATTMAN SETTINGS APPLY ON|OFF`: the session-only switch behind the
+        // manager's "Apply changes to existing references" checkbox. It writes
+        // no drawing data; the next status poll projects the new value.
+        if selector == BATTMAN_SELECTOR {
+            if let Some(enabled) = parse_battman_settings(argument) {
+                self.attribute_apply_existing.set(enabled);
+                self.core.record_command(selector);
+                *self.error.borrow_mut() = None;
+                return Ok(());
+            }
+        }
         let (ext, payload) = match selector {
             ATTDEF_SELECTOR => (
                 ExtendedCommandId::AttDef,
@@ -100,14 +111,25 @@ impl CadSession {
                     .map(|payload| CommandPayload::Attribute(AttributeCommand::Order(payload)))
                     .ok_or_else(refused)?,
             ),
-            // `BATTMAN EDIT ...` / `BATTMAN REMOVE ...`: the manager writes. The
-            // bare `BATTMAN` keeps its report/dialog path.
-            BATTMAN_SELECTOR => (
-                ExtendedCommandId::BattMan,
-                parse_battman(argument)
-                    .map(CommandPayload::Attribute)
-                    .ok_or_else(refused)?,
-            ),
+            // `BATTMAN EDIT ...` / `BATTMAN REMOVE ...` / `BATTMAN APPLY ...`:
+            // the manager writes. The bare `BATTMAN` keeps its report/dialog
+            // path. `APPLY` is the manager action gated by the session switch;
+            // `ATTSYNC` ignores that switch.
+            BATTMAN_SELECTOR => {
+                let payload = parse_battman(argument).ok_or_else(refused)?;
+                if matches!(payload, AttributeCommand::ManagerApply(_))
+                    && !self.attribute_apply_existing.get()
+                {
+                    let reason = "attribute.apply_disabled: Apply changes to existing references \
+                                  is OFF in this session; existing references were not changed. \
+                                  Turn the setting on in Block Attribute Settings or run \
+                                  ATTSYNC <block> to propagate once."
+                        .to_string();
+                    *self.error.borrow_mut() = Some(reason.clone());
+                    return Err(reason);
+                }
+                (ExtendedCommandId::BattMan, CommandPayload::Attribute(payload))
+            }
             ATTDISP_SELECTOR => (
                 ExtendedCommandId::AttDisp,
                 parse_attribute_display(argument)
