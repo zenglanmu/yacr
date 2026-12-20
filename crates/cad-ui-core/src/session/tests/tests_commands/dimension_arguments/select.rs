@@ -144,6 +144,16 @@ pub(crate) fn dim_style_names(session: &CadSession) -> Vec<String> {
         .map(|style| style.name.clone())
         .collect()
 }
+/// The authoritative drawing revision the dimension-style writes bump.
+pub(crate) fn dim_style_revision(session: &CadSession) -> Revision {
+    session
+        .core
+        .controller
+        .borrow()
+        .drawing()
+        .expect("the document")
+        .revision()
+}
 #[test]
 pub(crate) fn dash_dimstyle_shares_every_option_with_the_canonical_selector() {
     // `-DIMSTYLE` is a pure alias row (`COMMAND_ALIASES`), so the typed line must
@@ -185,6 +195,22 @@ pub(crate) fn dash_dimstyle_shares_every_option_with_the_canonical_selector() {
         vec!["Standard".to_string(), "DashRenamed".to_string()]
     );
 
+    // `RENAME` keeps the session on the renamed row, so the same alias path
+    // must refuse deleting the current style without bumping the revision.
+    let revision_before = dim_style_revision(&session);
+    let error = session.command("-DIMSTYLE DELETE DashRenamed").unwrap_err();
+    assert!(error.contains("dimstyle.current_undeletable"), "{error}");
+    assert_eq!(dim_style_revision(&session), revision_before);
+    assert_eq!(
+        dim_style_names(&session),
+        vec!["Standard".to_string(), "DashRenamed".to_string()],
+        "-DIMSTYLE DELETE keeps the current row"
+    );
+
+    // Once another row is current, the same alias delete removes the row.
+    session
+        .command("-DIMSTYLE SET Standard")
+        .expect("-DIMSTYLE SET moves the current style");
     session
         .command("-DIMSTYLE DELETE DashRenamed")
         .expect("-DIMSTYLE DELETE removes an unreferenced row");
@@ -198,7 +224,7 @@ pub(crate) fn dash_dimstyle_shares_every_option_with_the_canonical_selector() {
         .iter()
         .filter_map(|entry| entry.command.clone())
         .collect();
-    assert_eq!(recorded, vec!["DIMSTYLE".to_string(); 7], "{recorded:?}");
+    assert_eq!(recorded, vec!["DIMSTYLE".to_string(); 9], "{recorded:?}");
 }
 #[test]
 pub(crate) fn typed_dimedit_rotates_and_homes_the_text_of_the_selection() {

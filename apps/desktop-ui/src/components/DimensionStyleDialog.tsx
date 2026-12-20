@@ -4,9 +4,9 @@
 //
 // Reads the stored `cad_status.dimStyles[]` rows and dispatches the existing
 // DIMSTYLE argument commands (SET / NEW / RENAME / DELETE / MODIFY). The host
-// remains the authority for name rules, ranges, Standard/in-use protection and
-// the non-retroactive snapshot rule; this dialog only owns its selection, local
-// draft and client-shaped validation.
+// remains the authority for name rules, ranges, Standard/current/in-use
+// protection and the non-retroactive snapshot rule; this dialog only owns its
+// selection, local draft and client-shaped validation.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons.tsx';
@@ -17,10 +17,11 @@ import {
   DIM_STYLE_PREVIEW_FIELDS,
   currentDimensionStyle,
   dimensionStyleRows,
+  dimStyleDeleteBlockReason,
   dimStyleDeleteCommand,
+  dimStyleDeleteReasonKey,
   dimStyleDraft,
   dimStyleFieldLabelKey,
-  dimStyleIsStandard,
   dimStyleListFilterPending,
   dimStyleModifyCommand,
   dimStyleModifyPlan,
@@ -79,6 +80,7 @@ export function DimensionStyleDialog({ onClose }: DimensionStyleDialogProps) {
   const visibleStyles = useMemo(() => filterDimStyleRows(styles, listFilter), [styles, listFilter]);
   const inUseFilterPending = useMemo(() => dimStyleListFilterPending('inUse', styles), [styles]);
   const selectedStyle = visibleStyles.find(style => style.name === selected) ?? null;
+  const deleteBlockReason = selectedStyle ? dimStyleDeleteBlockReason(selectedStyle) : null;
   const draftValues = draft ?? (selectedStyle ? dimStyleDraft(selectedStyle) : null);
   const plan = selectedStyle && draftValues ? dimStyleModifyPlan(selectedStyle, draftValues) : null;
   const textStyleOptions = useMemo(() => {
@@ -207,7 +209,7 @@ export function DimensionStyleDialog({ onClose }: DimensionStyleDialogProps) {
   }
 
   function openDelete() {
-    if (!selectedStyle || dimStyleIsStandard(selectedStyle.name)) return;
+    if (!selectedStyle || deleteBlockReason !== null) return;
     setMode('delete');
     setError(null);
   }
@@ -269,7 +271,7 @@ export function DimensionStyleDialog({ onClose }: DimensionStyleDialogProps) {
   }
 
   async function confirmDelete() {
-    if (!selectedStyle || dimStyleIsStandard(selectedStyle.name)) return;
+    if (!selectedStyle || deleteBlockReason !== null) return;
     await run(dimStyleDeleteCommand(selectedStyle.name), null);
   }
 
@@ -394,12 +396,15 @@ export function DimensionStyleDialog({ onClose }: DimensionStyleDialogProps) {
                             size="xs"
                             icon="trash"
                             iconSize={13}
-                            disabled={disabled || !selectedStyle || dimStyleIsStandard(selectedStyle?.name)}
-                            title={dimStyleIsStandard(selectedStyle?.name) ? t('dim_style.standard_undeletable') : undefined}
+                            disabled={disabled || !selectedStyle || deleteBlockReason !== null}
+                            title={deleteBlockReason !== null ? t(dimStyleDeleteReasonKey(deleteBlockReason)) : undefined}
                             onClick={openDelete}
                           >
                             {t('dim_style.delete')}
                           </Button>
+                          {deleteBlockReason !== null ? (
+                            <p className="dim-style__hint" role="status">{t(dimStyleDeleteReasonKey(deleteBlockReason))}</p>
+                          ) : null}
                         </div>
                         {mode === 'new' ? (
                           <form className="dim-style__inline" onSubmit={event => { void submitNew(event); }}>
@@ -472,12 +477,15 @@ export function DimensionStyleDialog({ onClose }: DimensionStyleDialogProps) {
                         {mode === 'delete' && selectedStyle ? (
                           <div className="dim-style__confirm" role="alert">
                             <span>{t('dim_style.delete_confirm', { name: selectedStyle.name })}</span>
+                            {deleteBlockReason !== null ? (
+                              <span role="status">{t(dimStyleDeleteReasonKey(deleteBlockReason))}</span>
+                            ) : null}
                             <Button
                               size="xs"
                               variant="solid"
                               icon="trash"
                               iconSize={13}
-                              disabled={busy}
+                              disabled={busy || deleteBlockReason !== null}
                               onClick={() => { void confirmDelete(); }}
                             >
                               {t('dim_style.delete')}

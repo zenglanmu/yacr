@@ -17,7 +17,7 @@
 //! | `DIMSTYLE SET <name>` | make the row the session's current style (no table write) |
 //! | `DIMSTYLE NEW <name> [<base>]` | create a row from `<base>` or the stored `Standard` |
 //! | `DIMSTYLE RENAME <old> <new>` | rename an unreferenced row |
-//! | `DIMSTYLE DELETE <name>` | delete an unreferenced row (`Standard` is undeletable) |
+//! | `DIMSTYLE DELETE <name>` | delete an unreferenced non-current row (`Standard`, the session's current style, then in-use are protected in that order) |
 //! | `DIMSTYLE MODIFY <name> <var> <value> …` | write stored `DimStyle` fields |
 //!
 //! `-DIMSTYLE` is an alias in
@@ -35,9 +35,13 @@
 //!
 //! Every style edit is **non-retroactive** (ADR 0017): a stored dimension keeps
 //! its resolved `DimensionStyleValues` snapshot, so `MODIFY` changes what new
-//! dimensions use, never an existing dimension's geometry. A row still named by
-//! a dimension is refused for `DELETE` and `RENAME`/`MODIFY NAME`
-//! (`dimstyle.in_use`) rather than leaving a dangling snapshot name. A variable
+//! dimensions use, never an existing dimension's geometry. `DELETE` refuses
+//! `Standard` first (`dimstyle.standard_undeletable`), then the session's
+//! current row (`dimstyle.current_undeletable`), then a row still named by a
+//! dimension (`dimstyle.in_use`); `RENAME`/`MODIFY NAME` also refuse a
+//! referenced row (`dimstyle.in_use`) rather than leaving a dangling snapshot
+//! name, and every refusal writes nothing (revision, undo and current style
+//! stay unchanged). A variable
 //! the stored [`cad_db::DimStyle`] does not carry is refused by name
 //! (`dimstyle.unknown_field`) instead of being silently dropped.
 //!

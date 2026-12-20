@@ -6945,8 +6945,6 @@
   "dim_style.pending.alt_precision": "精度:",
   "dim_style.pending.alt_multiplier": "换算单位乘数:",
   "dim_style.pending.alt_round": "舍入到:",
-  "dim_style.pending.alt_prefix": "前缀:",
-  "dim_style.pending.alt_suffix": "后缀:",
   "dim_style.pending.tol_method": "方式:",
   "dim_style.pending.tol_precision": "精度:",
   "dim_style.pending.tol_upper": "上偏差:",
@@ -8946,5 +8944,8 @@
   "references.detach.refusal.busy": "另一条命令正在运行，暂时无法拆离。",
   "references.detach.refusal.nested": "这是嵌套引用，请改为拆离它的父引用。",
   "references.detach.refusal.invalid_name": "该引用名称无法为主机命令加引号。",
-  "references.detach.refusal.missing_row": "宿主返回的列表行中已没有该引用；未发送命令。"
+  "references.detach.refusal.missing_row": "宿主返回的列表行中已没有该引用；未发送命令。",
+  "dim_style.current_undeletable": "当前标注样式不能删除。",
+  "dim_style.in_use_undeletable": "正在使用的标注样式不能删除。",
+  "dim_style.pending.alt_postfix": "前缀/后缀:"
 }

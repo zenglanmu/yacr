@@ -620,6 +620,32 @@ export function dimStyleIsStandard(rawName: unknown): boolean {
   return String(rawName ?? '').trim().toLowerCase() === 'standard';
 }
 
+/**
+ * Why the Manager's Delete action is blocked for one row, in the host's
+ * protection order (`Standard` -> current -> in-use). `null` means the client
+ * has no known block; the host still refuses any remaining real rules.
+ * An older host that omits `inUse` is not guessed: without a reported usage
+ * count only `Standard`/current block locally.
+ */
+export type DimStyleDeleteBlockReason = 'standard' | 'current' | 'inUse';
+
+export function dimStyleDeleteBlockReason(
+  style: Pick<CadDimStyleStatus, 'name' | 'current' | 'inUse'> | null | undefined,
+): DimStyleDeleteBlockReason | null {
+  if (!style) return null;
+  if (dimStyleIsStandard(style.name)) return 'standard';
+  if (style.current) return 'current';
+  if (style.inUse === true) return 'inUse';
+  return null;
+}
+
+/** Catalog key for one Delete block reason. */
+export function dimStyleDeleteReasonKey(reason: DimStyleDeleteBlockReason): string {
+  if (reason === 'standard') return 'dim_style.standard_undeletable';
+  if (reason === 'current') return 'dim_style.current_undeletable';
+  return 'dim_style.in_use_undeletable';
+}
+
 /** The editable draft strings for one style row. */
 export function dimStyleDraft(style: CadDimStyleStatus): DimStyleDraft {
   return {
