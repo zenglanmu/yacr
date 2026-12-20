@@ -14,6 +14,7 @@
 // one undo step and refuses an out-of-range value without writing.
 import { textStyleSetCommand } from '../ribbon/gallery.ts';
 import type { CadStatus, CadTextStyleStatus } from '../cad/cad-status.ts';
+import { fontsOf } from '../cad/cad-status-shape.ts';
 
 export interface TextStyleModifyPlan {
   readonly keys: readonly string[];
@@ -497,6 +498,130 @@ export function textStyleFontTokenErrorKey(rawToken: unknown): string | null {
   if (CONTROL.test(token)) return 'text_style.error.font_invalid';
   if (token.includes('/') || token.includes('\\')) return 'text_style.error.font_invalid';
   return null;
+}
+
+/** Engine sentinel for the host's system default face; not a font-name token. */
+const DEFAULT_FALLBACK_FACE_KEY = '__yacr_default__';
+
+/** How the host font list can drive the dialog's font-name controls. */
+export type TextStyleFontListState = 'absent' | 'unavailable' | 'empty' | 'available';
+
+/** The real, usable font choices projected from `cad_status.fonts`. */
+export interface TextStyleFontList {
+  readonly state: TextStyleFontListState;
+  /** Loaded face names usable as a `FONTNAME` font token. */
+  readonly names: readonly string[];
+  /** Loaded SHX shape faces usable as a `BIGFONT` token. */
+  readonly bigFonts: readonly string[];
+  /** The host's machine reason when `available` is false, else `null`. */
+  readonly reason: string | null;
+  /** Catalog key for the honest note the dialog shows for this state. */
+  readonly noteKey: string;
+}
+
+function faceFontName(face: { readonly key: string; readonly file: string | null }): string | null {
+  const key = face.key.trim();
+  if (key.length > 0 && key !== DEFAULT_FALLBACK_FACE_KEY
+    && textStyleFontTokenErrorKey(key) === null) {
+    return key;
+  }
+  const file = String(face.file ?? '').trim();
+  if (file.length > 0 && textStyleFontTokenErrorKey(file) === null) return file;
+  return null;
+}
+
+/**
+ * Project the host's real font report (`cad_status.fonts`) into choices.
+ *
+ * Only `loaded` faces are offered: failed, unresolved and unsupported rows are
+ * never presented as usable fonts. The system-default sentinel key is internal,
+ * so its resolved file name (a real font) is used instead. Loaded SHX faces are
+ * the Big Font choices; Font Style has no per-face style field in the report, so
+ * it stays free text rather than inventing a style list.
+ */
+export function textStyleFontList(
+  status: Partial<CadStatus> | null | undefined,
+): TextStyleFontList {
+  const answer = fontsOf(status);
+  if (answer === null) {
+    return {
+      state: 'absent',
+      names: [],
+      bigFonts: [],
+      reason: null,
+      noteKey: 'text_style.fonts.note.absent',
+    };
+  }
+  if (!answer.available) {
+    return {
+      state: 'unavailable',
+      names: [],
+      bigFonts: [],
+      reason: answer.reason,
+      noteKey: 'text_style.fonts.note.unavailable',
+    };
+  }
+  const names: string[] = [];
+  const bigFonts: string[] = [];
+  const seen = new Set<string>();
+  const seenBig = new Set<string>();
+  for (const face of answer.faces) {
+    if (face.status !== 'loaded') continue;
+    const name = faceFontName(face);
+    if (name === null) continue;
+    const lower = name.toLowerCase();
+    if (!seen.has(lower)) {
+      seen.add(lower);
+      names.push(name);
+    }
+    if (face.kind === 'shx' && !seenBig.has(lower)) {
+      seenBig.add(lower);
+      bigFonts.push(name);
+    }
+  }
+  if (names.length === 0) {
+    return {
+      state: 'empty',
+      names: [],
+      bigFonts: [],
+      reason: null,
+      noteKey: 'text_style.fonts.note.empty',
+    };
+  }
+  return {
+    state: 'available',
+    names,
+    bigFonts,
+    reason: null,
+    noteKey: 'text_style.fonts.note.loaded',
+  };
+}
+
+/**
+ * The select choices for one field, or `null` when the control stays free text.
+ * Only the font-name slots have a real host source; Font Style has none.
+ */
+export function textStyleFieldChoices(
+  id: keyof TextStyleDraft,
+  list: TextStyleFontList,
+): readonly string[] | null {
+  if (id === 'fontName') return list.names.length > 0 ? list.names : null;
+  if (id === 'bigFont') return list.bigFonts.length > 0 ? list.bigFonts : null;
+  return null;
+}
+
+/**
+ * Select options for the current draft value: real candidates plus the stored
+ * token when the report lacks it, so a style never displays a blank select.
+ */
+export function textStyleSelectValues(
+  current: string,
+  choices: readonly string[],
+): readonly string[] {
+  const value = current.trim();
+  if (value.length === 0) return choices;
+  if (choices.some(choice => choice.trim() === value)) return choices;
+  return [value, ...choices];
 }
 
 function parseNumber(raw: unknown): number | null {

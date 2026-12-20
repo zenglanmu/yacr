@@ -818,6 +818,9 @@ impl CadSession {
                     .collect()
             })
             .unwrap_or_default();
+        // The host's real font report for the Text Style dialog's font list:
+        // additive optional block, absent only when the session cannot report.
+        status.fonts = self.fonts().ok();
         // The authoritative xref rows projected above: always carried, never
         // omitted, and empty for a document that declares none.
         status.references = references;

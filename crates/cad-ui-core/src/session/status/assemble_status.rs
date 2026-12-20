@@ -200,6 +200,7 @@ pub(crate) fn assemble_status(
         dim_styles: Vec::new(),
         mleader_styles: Vec::new(),
         text_styles: Vec::new(),
+        fonts: None,
         scales: Vec::new(),
         active_scale: None,
         multiline_styles: Vec::new(),

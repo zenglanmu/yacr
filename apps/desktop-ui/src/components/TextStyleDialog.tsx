@@ -31,7 +31,9 @@ import {
   textStyleDeleteCommand,
   textStyleDraft,
   textStyleDraftEdit,
+  textStyleFieldChoices,
   textStyleFieldVisible,
+  textStyleFontList,
   textStyleInitialName,
   textStyleIsCurrent,
   textStyleKeyErrorKey,
@@ -40,11 +42,13 @@ import {
   textStyleNewCommand,
   textStyleRenameCommand,
   textStyleRows,
+  textStyleSelectValues,
   textStyleSetCurrentPlan,
 } from '../properties/text-style.ts';
 import type {
   TextStyleDraft,
   TextStyleFieldDescriptor,
+  TextStyleFontList,
   TextStyleListFilterId,
 } from '../properties/text-style.ts';
 import type { CadTextStyleStatus } from '../cad/cad-status.ts';
@@ -74,11 +78,13 @@ function FieldControl({
   field,
   draft,
   disabled,
+  choices,
   onChange,
 }: {
   readonly field: TextStyleFieldDescriptor;
   readonly draft: TextStyleDraft;
   readonly disabled: boolean;
+  readonly choices: readonly string[] | null;
   readonly onChange: (id: keyof TextStyleDraft, value: string | boolean) => void;
 }) {
   const { t } = useI18n();
@@ -112,6 +118,29 @@ function FieldControl({
       </label>
     );
   }
+  if (choices !== null && choices.length > 0) {
+    const current = String(value ?? '').trim();
+    const options = textStyleSelectValues(current, choices);
+    return (
+      <label className="text-style__pending-field" data-field={field.id} data-font-source="host">
+        <span className="text-style__field-label">{label}</span>
+        <select
+          id={inputId}
+          className="text-style__pending-input"
+          value={current}
+          disabled={fieldDisabled}
+          aria-label={label}
+          title={title}
+          onChange={event => onChange(field.id, event.target.value)}
+        >
+          <option value="">{t('text_style.fonts.none')}</option>
+          {options.map(choice => (
+            <option key={choice} value={choice}>{choice}</option>
+          ))}
+        </select>
+      </label>
+    );
+  }
   return (
     <label className="text-style__pending-field" data-field={field.id}>
       <span className="text-style__field-label">{label}</span>
@@ -136,6 +165,10 @@ export function TextStyleDialog({ onClose }: TextStyleDialogProps) {
   const { t } = useI18n();
   const shell = useShell();
   const styles = useMemo(() => textStyleRows(shell.status), [shell.status?.textStyles]);
+  const fontList: TextStyleFontList = useMemo(
+    () => textStyleFontList(shell.status),
+    [shell.status?.fonts],
+  );
   const current = textStyleCurrentName(shell.status);
   const [selected, setSelected] = useState<string | null>(() => textStyleInitialName(styles, current));
   const [draftKeys, setDraftKeys] = useState<string[] | null>(null);
@@ -645,12 +678,30 @@ export function TextStyleDialog({ onClose }: TextStyleDialogProps) {
                               field={field}
                               draft={fields}
                               disabled={disabled}
+                              choices={field.kind === 'text'
+                                ? textStyleFieldChoices(field.id, fontList)
+                                : null}
                               onChange={editField}
                             />
                           ))}
                         {group.id === 'font' ? (
                           <>
                             <p className="text-style__resource-note">{t('text_style.font_tokens.note')}</p>
+                            <p
+                              className="text-style__resource-note"
+                              data-font-list={fontList.state}
+                            >
+                              {t(fontList.noteKey)}
+                            </p>
+                            {fontList.state === 'available' && fields.useBigFont
+                              && fontList.bigFonts.length === 0 ? (
+                              <p
+                                className="text-style__resource-note"
+                                data-font-list="big-font-fallback"
+                              >
+                                {t('text_style.fonts.note.big_font_fallback')}
+                              </p>
+                            ) : null}
                             {resourceKeysPanel}
                           </>
                         ) : null}

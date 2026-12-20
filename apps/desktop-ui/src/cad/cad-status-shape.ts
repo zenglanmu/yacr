@@ -4,6 +4,7 @@ import type { CadSceneLoad } from './scene-load.ts';
 import type { CadMake2DProgress } from './make2d-progress.ts';
 import type { CadPointCloudAttachProgress } from './pointcloud-progress.ts';
 import type { CadRecoveryProgress } from './recovery-progress.ts';
+import type { FontsAnswer } from '../fonts/fonts.ts';
 import type { CadNavigationSettings } from './navigation.ts';
 import { parseCadUnits } from './units-format.ts';
 import type {
@@ -494,6 +495,8 @@ export interface CadStatus {
   readonly mleaderStyles?: readonly CadMLeaderStyleStatus[];
   /** Stored text-style rows; absent means `[]` (older host). */
   readonly textStyles?: readonly CadTextStyleStatus[];
+  /** Host font report (`cad_fonts` shape); absent on an older host. */
+  readonly fonts?: FontsAnswer | null;
   /** Stored annotation scales (`ACAD_SCALELIST`); absent means `[]`. */
   readonly scales?: readonly CadScaleStatus[];
   /** Active `CANNOSCALE` header value; absent when unset (older host). */
@@ -601,6 +604,13 @@ export function textStylesOf(
   status: Partial<CadStatus> | null | undefined,
 ): readonly CadTextStyleStatus[] {
   return status?.textStyles ?? [];
+}
+
+/** The host font report, or `null` when absent (older host / no report). */
+export function fontsOf(
+  status: Partial<CadStatus> | null | undefined,
+): FontsAnswer | null {
+  return status?.fonts ?? null;
 }
 
 /**
