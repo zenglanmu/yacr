@@ -18,6 +18,8 @@ mod dyn_input;
 mod dyn_settings;
 mod erase_snapshot;
 mod file_settings;
+// The `HPASSOC` hatch-associativity switch (persisted root preference mirror).
+mod hatch_assoc;
 // The bounded named layer-state store's `.ymodel` half
 // (`variables.layer_states`).
 mod layer_states;

@@ -483,6 +483,14 @@ impl HostCore {
             .borrow_mut()
             .session
             .set_dyn_input_settings(dyn_settings);
+        // `HPASSOC` is a root preference: seed its session mirror from the
+        // effective `hatchAssoc` leaf (default `1`) so a fresh session and a
+        // document replacement agree with `SETVAR HPASSOC` and the creation path.
+        let hatch_assoc = self.hatch_assoc();
+        self.controller
+            .borrow_mut()
+            .session
+            .set_hatch_assoc(hatch_assoc);
         if snap_enabled.is_none()
             && hover_preview.is_none()
             && grid_snap_enabled.is_none()

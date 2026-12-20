@@ -27,7 +27,12 @@ impl Application {
         candidate: DrawingDatabase,
         option: &HatchEditOption,
     ) -> CadResult<CommandOutcome> {
-        let (target, sources) = resolve_boundary_edit(before_drawing, command, references)?;
+        let (target, sources) = resolve_boundary_edit(
+            before_drawing,
+            command,
+            references,
+            "ADDBOUNDARIES/REMOVEBOUNDARIES",
+        )?;
         let mut source_loops = Vec::with_capacity(sources.len());
         for entity in &sources {
             source_loops.push(boundary_loop(entity, Some(&target.hatch))?);
@@ -108,10 +113,11 @@ impl Application {
 /// directly addressable hatch plus every other selected entity as a boundary
 /// source (each is validated by `boundary_loop` when converted). The hatch and
 /// every source must live in the same space — model space or one paper layout.
-fn resolve_boundary_edit(
+pub(super) fn resolve_boundary_edit(
     drawing: &DrawingDatabase,
     command: &Command,
     references: &[SelectionRef],
+    operation: &str,
 ) -> CadResult<(Target, Vec<DbEntity>)> {
     let mut seen = std::collections::BTreeSet::new();
     let mut hatch: Option<Target> = None;
@@ -164,8 +170,9 @@ fn resolve_boundary_edit(
             if hatch.is_some() {
                 return Err(invalid(
                     "multiple_hatches",
-                    "ADDBOUNDARIES/REMOVEBOUNDARIES edit exactly one hatch, but more than one \
-                     hatch is selected",
+                    format!(
+                        "{operation} edit exactly one hatch, but more than one hatch is selected"
+                    ),
                 ));
             }
             let hatch_geometry = hatch_geometry.as_ref().clone();
@@ -180,14 +187,13 @@ fn resolve_boundary_edit(
     let Some(target) = hatch else {
         return Err(invalid(
             "selection",
-            "ADDBOUNDARIES/REMOVEBOUNDARIES need exactly one selected hatch plus boundary \
-             entities",
+            format!("{operation} need exactly one selected hatch plus boundary entities"),
         ));
     };
     if sources.is_empty() {
         return Err(invalid(
             "no_boundary_source",
-            "ADDBOUNDARIES/REMOVEBOUNDARIES need at least one selected closed boundary entity",
+            format!("{operation} need at least one selected closed boundary entity"),
         ));
     }
     Ok((target, sources))
@@ -248,7 +254,7 @@ fn remove_boundary_loops(
 
 /// Whether two loops are the same boundary for add/remove: same vertex count and
 /// equal points + bulges within `1e-9` (flags and analytic source edges ignored).
-fn loops_match(a: &HatchLoop, b: &HatchLoop) -> bool {
+pub(super) fn loops_match(a: &HatchLoop, b: &HatchLoop) -> bool {
     const TOLERANCE: f64 = 1e-9;
     if a.points.len() != b.points.len() {
         return false;

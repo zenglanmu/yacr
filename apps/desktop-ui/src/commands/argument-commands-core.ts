@@ -100,8 +100,8 @@ export const ARGUMENT_COMMANDS_CORE: Readonly<Record<string, ArgumentSpec>> = Ob
    * `SOLID`, `GRADIENT`, `COLOR <aci>|BYLAYER`,
    * `TRANSPARENCY <0..=90>|BYLAYER`, `LAYER <name>`,
    * `ORIGIN <x> <y>`, `DRAWORDER BEHIND|FRONT|BOUNDARY`, `RECREATEBOUNDARY`,
-   * `SEPARATE`, `ADDBOUNDARIES`, `REMOVEBOUNDARIES`, plus the named-refusal forms
-   * `ASSOCIATE`/`DISASSOCIATE`/`ANNOTATIVE` (forwarded so the **host** names the
+   * `SEPARATE`, `ADDBOUNDARIES`, `REMOVEBOUNDARIES`, `ASSOCIATE`, `DISASSOCIATE`,
+   * plus the named-refusal form `ANNOTATIVE` (forwarded so the **host** names the
    * missing model). The bare `HATCHEDIT` is admitted by the base name and refused
    * by the host with `hatchedit.needs_option`.
    *

@@ -10,6 +10,9 @@
 //
 //   * `HATCH_EDIT_FIELDS` are the fields this build can really write. Each one
 //     names the option it assembles, so a field cannot exist without a command.
+//   * `HATCH_EDIT_ASSOCIATION` carries the two typed association commands the
+//     dialog's real association row uses (`HATCHEDIT DISASSOCIATE`, and the
+//     hint pointing at the pre-selection `HATCHEDIT ASSOCIATE` form).
 //   * `HATCH_EDIT_PENDING` are the reference controls this build has no model
 //     for. Every row carries the reason (and, where the host answers the typed
 //     form with a named refusal, that refusal is quoted), so the dialog shows a
@@ -157,11 +160,6 @@ export const HATCH_EDIT_PENDING: readonly HatchEditPendingRow[] = Object.freeze(
     reasonKey: 'hatch_edit.pending.boundaries.reason',
   }),
   Object.freeze({
-    id: 'associative',
-    labelKey: 'ribbon.hatch.create.associative',
-    reasonKey: 'ribbon.hatch.pending.associative',
-  }),
-  Object.freeze({
     id: 'annotative',
     labelKey: 'ribbon.hatch.create.annotative',
     reasonKey: 'ribbon.hatch.pending.annotative',
@@ -177,6 +175,28 @@ export const HATCH_EDIT_PENDING: readonly HatchEditPendingRow[] = Object.freeze(
     reasonKey: 'ribbon.hatch.pending.match_properties',
   }),
 ]);
+
+/**
+ * The two typed association commands the dialog and the contextual ribbon
+ * submit. `ASSOCIATE` needs the hatch plus its boundary objects in the current
+ * selection, so the single-hatch dialog can only offer `DISASSOCIATE` directly
+ * and points at the command form for associating.
+ */
+export const HATCH_EDIT_ASSOCIATION = Object.freeze({
+  associate: 'HATCHEDIT ASSOCIATE',
+  disassociate: 'HATCHEDIT DISASSOCIATE',
+});
+
+/** The real association state of the seeded hatch. */
+export type HatchEditAssociationState = 'associated' | 'unassociated' | 'missing';
+
+/** Whether the seeded hatch stores an association record (or has no seed). */
+export function hatchEditAssociationState(
+  edit: CadHatchEditStatus | null,
+): HatchEditAssociationState {
+  if (edit === null) return 'missing';
+  return edit.associative ? 'associated' : 'unassociated';
+}
 
 /** Whether typed text is the bare `HATCHEDIT` dialog selector. */
 export function isHatchEditDialogCommand(text: unknown): boolean {

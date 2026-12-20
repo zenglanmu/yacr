@@ -446,8 +446,23 @@ impl Application {
                     }
                 }
             }
+            // DISASSOCIATE clears the stored provenance record on every selected
+            // hatch (the record does not affect the derived display). A run that
+            // cleared nothing is the `hatchedit.unchanged` outcome.
+            HatchEditOption::Disassociate => {
+                for target in targets {
+                    if target.hatch.assoc().is_none() {
+                        continue;
+                    }
+                    let rebuilt = target.hatch.with_associativity(None)?;
+                    push_geometry_change(
+                        &mut changes,
+                        target,
+                        SemanticGeometry::Hatch(Box::new(rebuilt)),
+                    );
+                }
+            }
             HatchEditOption::Associate
-            | HatchEditOption::Disassociate
             | HatchEditOption::Annotative
             | HatchEditOption::AddBoundaries
             | HatchEditOption::RemoveBoundaries => unreachable!("handled above"),

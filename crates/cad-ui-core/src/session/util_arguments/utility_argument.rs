@@ -739,6 +739,18 @@ impl CadSession {
                     CadSettingValue::Number(u32::from(parsed)),
                 )
             }
+            // `HPASSOC` (registry-scoped hatch associativity, default 1): one
+            // strict 0/1 integer, written through the host's validated root
+            // preference so the session mirror and `preference.json` stay in
+            // step; the drawing is untouched.
+            "HPASSOC" => {
+                let Some(enabled) = cad_app::SessionState::parse_hatch_assoc(value) else {
+                    return self.refuse_argument(format!(
+                        "setvar.invalid_value: HPASSOC needs 0 or 1, got '{value}'; nothing was written"
+                    ));
+                };
+                self.write_hatch_assoc(SETVAR_SELECTOR, enabled)
+            }
             _ => self.refuse_argument(format!("setvar.unknown_variable: '{name}'")),
         }
     }

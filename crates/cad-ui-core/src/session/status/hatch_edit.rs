@@ -79,7 +79,7 @@ pub struct CadHatchEditGradient {
 /// `NORMAL`), so a select's value can be sent back without a translation table.
 /// `associative` is the stored association record: `true` when the hatch carries
 /// one (the record is provenance only; boundary edits do not update the hatch
-/// automatically), and `HATCHEDIT ASSOCIATE` remains a named refusal.
+/// automatically), and `HATCHEDIT ASSOCIATE`/`DISASSOCIATE` edit that record.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CadHatchEdit {

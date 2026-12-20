@@ -114,6 +114,21 @@ impl CadSession {
                     CadSettingValue::Number(u32::from(value)),
                 )
             }
+            // `HPASSOC` (registry-scoped hatch associativity, default 1): the
+            // single-edit form writes through the same persisted root-preference
+            // path `SETVAR HPASSOC 0|1` uses.
+            SysVarDialogArgument::Apply(assignments)
+                if assignments.len() == 1
+                    && assignments[0].name.trim().eq_ignore_ascii_case("HPASSOC") =>
+            {
+                let value = assignments[0].value.trim();
+                let Some(enabled) = cad_app::SessionState::parse_hatch_assoc(value) else {
+                    return self.refuse_argument(format!(
+                        "sysvdlg.invalid_value: HPASSOC needs 0 or 1, got '{value}'; nothing was written"
+                    ));
+                };
+                self.write_hatch_assoc(SYSVDLG_SELECTOR, enabled)
+            }
             SysVarDialogArgument::Apply(assignments) => self.dispatch_typed_argument(
                 SYSVDLG_SELECTOR,
                 CommandId::Extended(ExtendedCommandId::SysVarDialog),

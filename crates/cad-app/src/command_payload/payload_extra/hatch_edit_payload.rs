@@ -118,9 +118,12 @@ pub enum HatchEditOption {
     /// Only a [`Pattern`](Self::Pattern) fill draws rows, so a solid/gradient
     /// fill is `hatchedit.not_pattern`, exactly like `ANGLE`/`SCALE`.
     Origin { x: f64, y: f64 },
-    /// `ASSOCIATE`: named refusal — association editing is not wired.
+    /// `ASSOCIATE`: rebuild the one target hatch's boundary association from the
+    /// other selected closed boundary entities (pre-selection form; the
+    /// internal-point form is not modelled).
     Associate,
-    /// `DISASSOCIATE`: named refusal — association editing is not wired.
+    /// `DISASSOCIATE`: clear the stored boundary association on every selected
+    /// hatch (one transaction).
     Disassociate,
     /// `ANNOTATIVE`: named refusal — there is no annotative-scale model.
     Annotative,

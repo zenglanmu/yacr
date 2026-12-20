@@ -13,7 +13,8 @@
 // here (`Boundaries`, `Pattern`, `Properties`, `Origin`, `Options`, `Close`).
 // Only the commands the router really runs are live: the payload-free
 // `HATCHEDIT <option>` forms (`STYLE`, `DRAWORDER`, `SEPARATE`,
-// `ADDBOUNDARIES`, `REMOVEBOUNDARIES`, `SOLID`, `GRADIENT`), `HATCHTOBACK`,
+// `ADDBOUNDARIES`, `REMOVEBOUNDARIES`, `ASSOCIATE`, `DISASSOCIATE`, `SOLID`,
+// `GRADIENT`), `HATCHTOBACK`,
 // `HATCHGENERATEBOUNDARY`, `HATCHSETBOUNDARY`, `HATCHSETORIGIN` and the
 // properties palette. A reference control whose edit needs a typed value (angle,
 // scale, colour, transparency, layer, pattern name, custom pattern file) has no
@@ -207,8 +208,20 @@ export const CONTEXTUAL_HATCH_TAB: RibbonTab = Object.freeze({
         command: 'HATCHEDIT SEPARATE',
         hintKey: 'ribbon.hatch.edit.separate.hint',
       }),
-      pendingItem('HATCHEDITASSOCIATIVE', 'ribbon.hatch.create.associative', 'reference',
-        'ribbon.hatch.pending.associative'),
+      Object.freeze({
+        id: 'HATCHEDITASSOCIATE',
+        labelKey: 'ribbon.hatch.edit.associate',
+        icon: 'reference',
+        command: 'HATCHEDIT ASSOCIATE',
+        hintKey: 'ribbon.hatch.edit.associate.hint',
+      }),
+      Object.freeze({
+        id: 'HATCHEDITDISASSOCIATE',
+        labelKey: 'ribbon.hatch.edit.disassociate',
+        icon: 'reference',
+        command: 'HATCHEDIT DISASSOCIATE',
+        hintKey: 'ribbon.hatch.edit.disassociate.hint',
+      }),
       pendingItem('HATCHEDITANNOTATIVE', 'ribbon.hatch.create.annotative', 'text',
         'ribbon.hatch.pending.annotative'),
       pendingItem('HATCHEDITGAP', 'ribbon.hatch.create.gap_tolerance', 'offset',

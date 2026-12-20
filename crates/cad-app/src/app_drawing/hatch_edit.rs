@@ -51,9 +51,17 @@
 //! * `SEPARATE` — split a multi-loop hatch into one hatch per loop;
 //! * `ADDBOUNDARIES` / `REMOVEBOUNDARIES` — edit the stored loop set from the
 //!   selected closed entities (see below).
+//! * `ASSOCIATE` / `DISASSOCIATE` — edit the recorded boundary association.
+//!   `DISASSOCIATE` clears the record on every selected hatch (one transaction);
+//!   `ASSOCIATE` rebuilds the record for exactly one selected hatch from the
+//!   other selected closed boundary entities, matching each converted boundary
+//!   loop against the hatch's stored loops by points + bulges (`1e-9`). A
+//!   source that matches no stored loop is `hatchedit.associate_no_match`: the
+//!   command records provenance and never rewrites the boundary geometry (use
+//!   `ADDBOUNDARIES` first). The internal-point form is not modelled; the
+//!   pre-selection hatch + boundary entities is the declared project form.
 //!
-//! Named refusals (global scope, before the selection is read): `ASSOCIATE` /
-//! `DISASSOCIATE` (`hatchedit.no_association`) and `ANNOTATIVE`
+//! Named refusals (global scope, before the selection is read): `ANNOTATIVE`
 //! (`hatchedit.annotative_unsupported`). `PATTERN <name>` resolves its name
 //! against the built-in `.pat` library there too: an empty name is
 //! `hatchedit.needs_pattern_name`, an unknown name is
@@ -149,7 +157,7 @@ pub(super) fn space_mismatch(entity: EntityId, next: &SpaceId, existing: &SpaceI
 
 /// The named no-op outcome (`hatchedit.unchanged`): no transaction, no revision
 /// bump and no undo entry.
-fn unchanged(option: &HatchEditOption) -> CommandOutcome {
+pub(super) fn unchanged(option: &HatchEditOption) -> CommandOutcome {
     CommandOutcome {
         objects: Vec::new(),
         changes: None,
@@ -263,7 +271,8 @@ impl Application {
                     "needs_option",
                     "HATCHEDIT needs an option: STYLE, ANGLE, SCALE, ORIGIN, PATTERN, \
                      PATTERNFILE, PATTERNTYPE, SOLID, GRADIENT, COLOR, TRANSPARENCY, LAYER, \
-                     DRAWORDER, RECREATEBOUNDARY or SEPARATE",
+                     DRAWORDER, RECREATEBOUNDARY, SEPARATE, ADDBOUNDARIES, REMOVEBOUNDARIES, \
+                     ASSOCIATE or DISASSOCIATE",
                 ));
             }
             _ => {
@@ -276,14 +285,6 @@ impl Application {
         // Global refusals: the same answer for every selection (and before it is
         // read), because the missing model is global.
         match &option {
-            HatchEditOption::Associate | HatchEditOption::Disassociate => {
-                return Err(unsupported(
-                    "no_association",
-                    "HATCHEDIT ASSOCIATE/DISASSOCIATE is not wired: a hatch records its boundary \
-                     association at creation/import, and boundary edits do not update the hatch \
-                     automatically",
-                ))
-            }
             HatchEditOption::Annotative => {
                 return Err(unsupported(
                     "annotative_unsupported",
@@ -345,6 +346,18 @@ impl Application {
             HatchEditOption::AddBoundaries | HatchEditOption::RemoveBoundaries
         ) {
             return self.hatch_edit_boundaries(
+                command,
+                references,
+                drawing.as_ref(),
+                candidate,
+                &option,
+            );
+        }
+        // ASSOCIATE takes exactly one target hatch plus the selected boundary
+        // entities (the same pre-selection model as ADDBOUNDARIES), so it also
+        // cannot go through `resolve_targets`.
+        if matches!(option, HatchEditOption::Associate) {
+            return self.hatch_edit_associate(
                 command,
                 references,
                 drawing.as_ref(),

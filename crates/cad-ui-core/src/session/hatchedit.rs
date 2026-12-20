@@ -45,9 +45,11 @@
 //! * `ADDBOUNDARIES`, `REMOVEBOUNDARIES` — the pre-selection boundary edit:
 //!   exactly one hatch plus the other selected closed entities, rewritten as one
 //!   transaction / one undo step;
-//! * the named-refusal forms `ASSOCIATE`, `DISASSOCIATE`, `ANNOTATIVE` (they
-//!   parse so the application can name the missing model instead of pretending
-//!   the option word is invalid).
+//! * `ASSOCIATE` — rebuild the one hatch's boundary association from the other
+//!   selected closed boundary entities; `DISASSOCIATE` — clear the stored
+//!   association on every selected hatch;
+//! * the named-refusal form `ANNOTATIVE` (it parses so the application can name
+//!   the missing model instead of pretending the option word is invalid).
 //!
 //! A bare `HATCHEDIT` never reaches here (it keeps the name-only funnel and the
 //! application refuses it with `hatchedit.needs_option`). An argument outside
@@ -307,7 +309,7 @@ pub fn invalid_hatchedit_argument_reason(text: &str) -> String {
         "unsupported CAD command: {} (HATCHEDIT needs STYLE, ANGLE, SCALE, PATTERN, \
          PATTERNFILE <path.pat> [<name>], PATTERNTYPE, SOLID, GRADIENT, COLOR, TRANSPARENCY, \
          LAYER, ORIGIN <x> <y>, DRAWORDER, RECREATEBOUNDARY, SEPARATE, ADDBOUNDARIES or \
-         REMOVEBOUNDARIES; ASSOCIATE/DISASSOCIATE/ANNOTATIVE are named refusals)",
+         REMOVEBOUNDARIES, ASSOCIATE or DISASSOCIATE; ANNOTATIVE is a named refusal)",
         text.trim()
     )
 }

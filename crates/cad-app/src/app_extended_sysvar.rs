@@ -33,6 +33,7 @@
 //! | `POLARANG`, `POLARADDANG`, `POLARMODE`, `POLARDIST`, `SNAPTYPE` | session polar tokens | `SETVAR <name> <value>` through the session setters |
 //! | `SELECTIONCYCLING` | session selection-cycling token | `SETVAR SELECTIONCYCLING <value>`, the Ctrl+W toggle and the status-bar chip — **nothing is written to the drawing** |
 //! | `DYNPIVIS`, `DYNPICOORDS`, `DYNPIFORMAT`, `DYNDIGRIP`, `DYNDIVIS`, `DYNTOOLTIPS`, `DYNINFOTIPS` | session mirror of the persisted `interaction.dyn*` preferences | `SETVAR <name> <value>` / `SYSVDLG <name> <value>` through the host settings write (durable in `preference.json`); the drawing is untouched |
+//! | `HPASSOC` | session mirror of the persisted root `hatchAssoc` preference (default `1`) | `SETVAR HPASSOC 0|1` / `SYSVDLG HPASSOC 0|1` through the host settings write (durable in `preference.json`); the drawing is untouched |
 //!
 //! Every one of them is readable **and** writable through `SETVAR`, and the write
 //! reuses the ordinary command so there is exactly one setter per value.
@@ -68,7 +69,7 @@ use crate::app_utility::document_drawing;
 /// report order. `SETVAR`, `SYSVDLG` and the `SYSVARMONITOR` watch set read
 /// exactly this list, so a report can never advertise a variable the router does
 /// not model.
-pub const MODELLED_SYSTEM_VARIABLES: [&str; 39] = [
+pub const MODELLED_SYSTEM_VARIABLES: [&str; 40] = [
     "PDMODE",
     "PDSIZE",
     "SNAPUNIT",
@@ -144,6 +145,11 @@ pub const MODELLED_SYSTEM_VARIABLES: [&str; 39] = [
     "DYNDIVIS",
     "DYNTOOLTIPS",
     "DYNINFOTIPS",
+    // The HATCH associativity switch: registry-scoped in the reference, persisted
+    // here in `preference.json` as the root `hatchAssoc` leaf and mirrored into
+    // the session. `1` (default) records the boundary source association on a
+    // newly created hatch; `0` creates it non-associative.
+    "HPASSOC",
 ];
 
 /// What a modelled variable reads as right now.
@@ -230,6 +236,13 @@ pub fn modelled_system_variable(
         "TEXTSTYLE" => ModelledValue::Value(
             session.drafting_extras.current_text_style().to_string(),
             "string",
+        ),
+        // `HPASSOC` is the persisted hatch-associativity switch (`1`/`0`). The
+        // session mirror is seeded from the host preference and written through
+        // the settings path, so the report cannot drift from `preference.json`.
+        "HPASSOC" => ModelledValue::Value(
+            if session.hatch_assoc() { "1" } else { "0" }.to_string(),
+            "integer",
         ),
         "TEXTSIZE" => match session.tool_parameter(ToolParameter::TextHeight) {
             ToolValue::Number(height) => ModelledValue::Value(height.to_string(), "real"),

@@ -7,8 +7,8 @@
 // plain signed decimal, a `u8`-shaped index, one keyword, the `PATTERNFILE`
 // `<path> [<name>]` split). What the host decides and this suite pins as
 // *forwarded*: the pattern-name table, the pattern-fill requirement, layer
-// existence, `DRAWORDER BOUNDARY`'s missing boundary record, the three
-// named-refusal forms, and reading a `PATTERNFILE` path (the chrome never touches
+// existence, `DRAWORDER BOUNDARY`'s missing boundary record, the named refusal
+// form, and reading a `PATTERNFILE` path (the chrome never touches
 // a file).
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -88,9 +88,11 @@ test('every shipped HATCHEDIT option is admitted by the local grammar', () => {
     'PATTERNFILE /tmp/acad.pat',
     'PATTERNFILE /tmp/acadiso.pat MINE',
     'PATTERNFILE C:\\data\\acad.pat LADDER',
-    // Named-refusal forms: forwarded so the **host** names the missing model.
+    // Association edits: forwarded so the **host** edits the stored record
+    // (`ASSOCIATE` needs the hatch plus its boundary objects selected).
     'ASSOCIATE',
     'DISASSOCIATE',
+    // Named-refusal form: forwarded so the **host** names the missing model.
     'ANNOTATIVE',
   ];
   for (const argument of admitted) {

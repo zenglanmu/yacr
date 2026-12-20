@@ -49,6 +49,10 @@ pub(crate) const MODELLED_VARIABLES: &[&str] = &[
     "DYNDIVIS",
     "DYNTOOLTIPS",
     "DYNINFOTIPS",
+    // `HPASSOC` (registry-scoped hatch associativity, default `1`): persisted in
+    // the host's `preference.json` root `hatchAssoc` leaf and mirrored into the
+    // session. `SETVAR HPASSOC 0|1` writes through that settings path.
+    "HPASSOC",
     "TEXTSIZE",
     "WIPEOUTFRAME",
     // Wave 31: four values whose storage already existed but that `SETVAR` did

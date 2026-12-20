@@ -423,6 +423,14 @@ impl Application {
 
         // The unique creation-path constructor: every boundary defect (A.3) is a
         // whole-command refusal here, before a transaction exists.
+        // `HPASSOC` 0 creates a non-associative hatch (no source record).
+        let record_assoc = session.hatch_assoc();
+        let assoc = if record_assoc {
+            super::hatch::associativity_from_loop_sources(&picked.sources)
+        } else {
+            None
+        };
+        let assoc_recorded = assoc.is_some();
         let hatch = HatchGeometry::new(
             picked.loops,
             picked.plane,
@@ -433,9 +441,7 @@ impl Application {
             pattern_type,
         )
         .map_err(hatch_creation_refusal)?
-        .with_associativity(super::hatch::associativity_from_loop_sources(
-            &picked.sources,
-        ))
+        .with_associativity(assoc)
         .map_err(hatch_creation_refusal)?;
         let geometry = SemanticGeometry::Hatch(Box::new(hatch));
 
@@ -458,16 +464,23 @@ impl Application {
                 style,
                 &parameters,
                 None,
+                assoc_recorded,
             ));
             let first = &picked.per_seed[0];
+            let assoc_note = if record_assoc {
+                "boundary association recorded for the final source entities (record only, \
+                 no automatic update)"
+            } else {
+                "HPASSOC is 0: no boundary association was recorded (the source entities are \
+                 retained; no automatic update)"
+            };
             let message = if pick_points {
                 format!(
                     "HATCH pick points: {} internal point(s) selected {loop_count} unique \
                      boundary loop(s) (first seed outer area {}, {} island(s), {edge_count} \
                      LINE/ARC edge(s) total); whole visible closed entities plus stitched \
                      LINE/ARC edge faces in the first seed's +Z plane, model space only; \
-                     boundary association recorded for the final source entities (record only, \
-                     no automatic update)",
+                     {assoc_note}",
                     seeds.len(),
                     first.outer_area,
                     first.island_count,
@@ -478,8 +491,7 @@ impl Application {
                     "HATCHPOINT: seed ({}, {}, {}) selected the smallest visible closed boundary \
                      (outer area {}, {} island(s), {edge_count} LINE/ARC edge(s)); whole visible \
                      closed entities plus stitched LINE/ARC edge faces in the seed's +Z plane, \
-                     model space only; boundary association recorded for the final source \
-                     entities (record only, no automatic update)",
+                     model space only; {assoc_note}",
                     seed.x, seed.y, seed.z, first.outer_area, first.island_count,
                 )
             };

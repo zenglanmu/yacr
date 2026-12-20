@@ -366,14 +366,10 @@ pub(crate) fn hatchedit_global_capability_refusals_are_named_and_write_nothing()
     select(&mut session, &[id]);
     let revision_before = revision(&app);
     let undo_before = undo_depth(&app);
-    for (option, code) in [
-        (HatchEditOption::Associate, "hatchedit.no_association"),
-        (HatchEditOption::Disassociate, "hatchedit.no_association"),
-        (
-            HatchEditOption::Annotative,
-            "hatchedit.annotative_unsupported",
-        ),
-    ] {
+    for (option, code) in [(
+        HatchEditOption::Annotative,
+        "hatchedit.annotative_unsupported",
+    )] {
         let error = execute(
             &mut app,
             &mut session,

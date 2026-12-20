@@ -23,9 +23,9 @@
 //     an unknown name is the host's `hatchedit.unknown_pattern`, so the chrome
 //     owns no second name list);
 //   * the pattern-fill requirement of `ANGLE`/`SCALE`/`ORIGIN`/`PATTERN`;
-//   * the named refusals `ASSOCIATE`/`DISASSOCIATE`/`ANNOTATIVE` (association
-//     editing and the annotative model are not wired) and `DRAWORDER BOUNDARY`
-//     (no per-loop boundary draw-order record) — all option words are forwarded so the **host**
+//   * the named refusal `ANNOTATIVE` (the annotative model is not wired) and
+//     `DRAWORDER BOUNDARY` (no per-loop boundary draw-order record) — all option
+//     words are forwarded so the **host**
 //     names the missing model instead of the chrome pretending the word is not
 //     part of the grammar;
 //   * reading a `PATTERNFILE` path: the chrome never touches a file and never
@@ -40,7 +40,8 @@ import { isSignedDecimal, tokens } from './argument-clip-grammar.ts';
 
 /**
  * The option forms that take **no** argument: the fill switches, the two
- * boundary edits, and the three named refusals the host answers by name.
+ * boundary edits, the two association edits, and the named refusal the host
+ * answers by name.
  *
  * `ORIGIN`, `PATTERNFILE` and every other form carry a value and are handled
  * below.
@@ -52,10 +53,12 @@ const STANDALONE: ReadonlySet<string> = new Set([
   'SEPARATE',
   'ADDBOUNDARIES',
   'REMOVEBOUNDARIES',
-  // Named refusals: the host names the missing model
-  // (`hatchedit.no_association` / `hatchedit.annotative_unsupported`).
+  // Association edits: the host edits the stored record (`HATCHEDIT ASSOCIATE`
+  // needs the hatch plus its boundary objects in the selection).
   'ASSOCIATE',
   'DISASSOCIATE',
+  // Named refusal: the host names the missing annotative model
+  // (`hatchedit.annotative_unsupported`).
   'ANNOTATIVE',
 ]);
 

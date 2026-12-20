@@ -137,7 +137,7 @@ pub(crate) fn sysvar_dialog_lists_every_exposed_variable_and_marks_the_rest_not_
     // document, so they add no `sysvdlg.value` row. The seven dynamic-input
     // preference tokens always have a value (the documented defaults), so they
     // each add one row.
-    assert_eq!(count_code(&outcome, "sysvdlg.value"), 35);
+    assert_eq!(count_code(&outcome, "sysvdlg.value"), 36);
     assert_eq!(count_code(&outcome, "sysvarmonitor.value"), 0);
     for name in [
         "PDMODE",
@@ -175,6 +175,7 @@ pub(crate) fn sysvar_dialog_lists_every_exposed_variable_and_marks_the_rest_not_
         "DYNDIVIS",
         "DYNTOOLTIPS",
         "DYNINFOTIPS",
+        "HPASSOC",
     ] {
         assert!(
             outcome

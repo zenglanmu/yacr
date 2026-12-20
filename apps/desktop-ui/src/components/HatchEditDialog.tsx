@@ -15,9 +15,11 @@
 // `cad/hatch-edit.ts`: a control with a real command is live, and a control this
 // build cannot write is disabled with the sentence that says why (a gradient
 // ramp/shift, a custom `.pat` path from a file picker, the boundary edits that
-// take other selected objects as input, association editing (the host records
-// the boundary sources but does not update the hatch automatically),
-// annotativeness, a pattern preview and inherited properties).
+// take other selected objects as input, annotativeness, a pattern preview and
+// inherited properties). The association row is real: a stored association is
+// cleared with `HATCHEDIT DISASSOCIATE`; associating needs the hatch plus its
+// boundary objects selected and is pointed at as the typed `HATCHEDIT ASSOCIATE`
+// form (the dialog edits one hatch and never infers its boundaries).
 //
 // A line that the grammar cannot express (a pattern name with spaces, a
 // non-positive scale, a colour outside `1..=255`) is refused **here**, before any
@@ -30,6 +32,7 @@ import { Button, IconButton } from './primitives.tsx';
 import { useI18n, useShell } from '../context.ts';
 import { aciHex } from '../color/aci-palette.ts';
 import {
+  HATCH_EDIT_ASSOCIATION,
   HATCH_EDIT_FIELDS,
   HATCH_EDIT_PENDING,
   hatchEditDraftFrom,
@@ -177,6 +180,25 @@ export function HatchEditDialog({ onClose }: HatchEditDialogProps) {
       return;
     }
     setNotice(t('hatch_edit.applied', { count: done }));
+  }
+
+  async function disassociate() {
+    if (edit === null || busy || !edit.associative) return;
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      await shell.submitCommand(HATCH_EDIT_ASSOCIATION.disassociate);
+    } catch (reason) {
+      setBusy(false);
+      setError(t('hatch_edit.error.failed', {
+        line: HATCH_EDIT_ASSOCIATION.disassociate,
+        reason: reasonText(reason),
+      }));
+      return;
+    }
+    setBusy(false);
+    setNotice(t('hatch_edit.applied', { count: 1 }));
   }
 
   const colorDraft: HatchEditColorDraft = values?.color ?? { kind: 'keep' };
@@ -388,6 +410,28 @@ export function HatchEditDialog({ onClose }: HatchEditDialogProps) {
                         <option key={style} value={style}>{t(STYLE_LABELS[style])}</option>
                       ))}
                     </select>
+                  </Row>
+
+                  <Row label={t('hatch_edit.field.associative')}>
+                    <span className="hatch-edit__associative-state">
+                      {t(edit.associative
+                        ? 'hatch_edit.associative.yes'
+                        : 'hatch_edit.associative.no')}
+                    </span>
+                    {edit.associative ? (
+                      <Button
+                        type="button"
+                        size="xs"
+                        disabled={busy || !hasDocument}
+                        onClick={() => { void disassociate(); }}
+                      >
+                        {t('hatch_edit.disassociate')}
+                      </Button>
+                    ) : (
+                      <span className="hatch-edit__associative-hint">
+                        {t('hatch_edit.associate.hint')}
+                      </span>
+                    )}
                   </Row>
 
                   {patternOnly ? (
