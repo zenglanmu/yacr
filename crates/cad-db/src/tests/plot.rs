@@ -101,3 +101,48 @@ fn plot_settings_for_an_unknown_layout_are_rejected() {
     });
     assert!(result.is_err());
 }
+
+#[test]
+fn plot_rotation_quarter_turns_report_degrees_and_rotated_size() {
+    use crate::tables::{
+        PlotMargins, PlotPaperUnits, PlotProvenance, PlotRotation, PlotSettingsRecord, PlotType,
+    };
+    let record = |rotation| PlotSettingsRecord {
+        layout: LayoutId(1),
+        paper_size_name: "ISO_A4".into(),
+        paper_width: 210.0,
+        paper_height: 297.0,
+        margins: PlotMargins::default(),
+        rotation,
+        scale_numerator: 1.0,
+        scale_denominator: 1.0,
+        plot_type: PlotType::Layout,
+        paper_units: PlotPaperUnits::Millimeters,
+        device_name: None,
+        plot_style_sheet: None,
+        provenance: PlotProvenance::Authored,
+    };
+    let cases = [
+        (PlotRotation::None, 0.0, (210.0, 297.0)),
+        (PlotRotation::Degrees90, 90.0, (297.0, 210.0)),
+        (PlotRotation::Degrees180, 180.0, (210.0, 297.0)),
+        (PlotRotation::Degrees270, 270.0, (297.0, 210.0)),
+    ];
+    for (rotation, degrees, size) in cases {
+        assert_eq!(rotation.to_degrees(), degrees);
+        let stored = record(rotation);
+        assert_eq!(stored.rotated_size(), size, "{rotation:?}");
+        let mut b = DrawingDatabaseBuilder::new(DatabaseId(1));
+        b.insert_layout(crate::Layout {
+            id: LayoutId(1),
+            name: "L1".into(),
+            viewports: Vec::new(),
+        })
+        .unwrap();
+        b.set_plot_settings(stored).unwrap();
+        let db = b.finish().unwrap();
+        let read = db.plot_settings(LayoutId(1)).expect("stored row");
+        assert_eq!(read.rotation, rotation);
+        assert_eq!(read.rotated_size(), size);
+    }
+}

@@ -109,6 +109,85 @@ pub(crate) fn rotation_90_swaps_the_document_size() {
     assert!(vector.width_mm > vector.height_mm);
 }
 #[test]
+pub(crate) fn rotation_quarter_turns_map_svg_and_pdf_content_direction() {
+    // One paper-space line at y = 20 mm, from x = 10 to x = 30. At 254 dpi the
+    // planner is exactly 10 px/mm, so the vector page is exact (no pixel
+    // rounding) and the expected millimetre coordinates are unambiguous.
+    let line = || representation(vec![lines(vec![paper(10.0, 20.0), paper(30.0, 20.0)])]);
+    let cases = [
+        (
+            PlotRotation::None,
+            (210.0, 297.0),
+            "10,277 30,277",
+            "10 20 m\n30 20 l\n",
+        ),
+        (
+            PlotRotation::Degrees90,
+            (297.0, 210.0),
+            "277,200 277,180",
+            "277 10 m\n277 30 l\n",
+        ),
+        (
+            PlotRotation::Degrees180,
+            (210.0, 297.0),
+            "200,20 180,20",
+            "200 277 m\n180 277 l\n",
+        ),
+        (
+            PlotRotation::Degrees270,
+            (297.0, 210.0),
+            "20,10 20,30",
+            "20 200 m\n20 180 l\n",
+        ),
+    ];
+    for (rotation, (width_mm, height_mm), svg_points, pdf_path) in cases {
+        let page =
+            crate::plan_plot(&a4(rotation), PlotScale::ONE_TO_ONE, PlotTarget::Dpi(254.0)).unwrap();
+        let document = build_vector_document(&line(), &page).unwrap();
+        assert!(
+            (document.width_mm - width_mm).abs() < 1e-9
+                && (document.height_mm - height_mm).abs() < 1e-9,
+            "{rotation:?}: {}x{} mm",
+            document.width_mm,
+            document.height_mm
+        );
+        let svg = String::from_utf8(render_svg(&document).unwrap()).unwrap();
+        assert!(
+            svg.contains(&format!(
+                "width=\"{}mm\" height=\"{}mm\"",
+                width_mm, height_mm
+            )),
+            "{rotation:?} SVG page size: {svg}"
+        );
+        assert!(
+            svg.contains(&format!("points=\"{svg_points}\"")),
+            "{rotation:?} SVG content direction: {svg}"
+        );
+        let pdf = String::from_utf8_lossy(&render_pdf(&document).unwrap()).into_owned();
+        assert!(
+            pdf.contains(pdf_path),
+            "{rotation:?} PDF content direction: {pdf}"
+        );
+    }
+}
+#[test]
+pub(crate) fn rotation_180_and_270_keep_their_physical_page_size_in_pdf() {
+    let cases = [
+        (PlotRotation::Degrees180, "595.275591", "841.889764"),
+        (PlotRotation::Degrees270, "841.889764", "595.275591"),
+    ];
+    for (rotation, width_pt, height_pt) in cases {
+        let page =
+            crate::plan_plot(&a4(rotation), PlotScale::ONE_TO_ONE, PlotTarget::Dpi(254.0)).unwrap();
+        let document = build_vector_document(&representation(Vec::new()), &page).unwrap();
+        let pdf = String::from_utf8_lossy(&render_pdf(&document).unwrap()).into_owned();
+        assert!(
+            pdf.contains(&format!("/MediaBox [0 0 {width_pt} {height_pt}]")),
+            "{rotation:?}: {pdf}"
+        );
+    }
+}
+#[test]
 pub(crate) fn physical_size_is_dpi_independent() {
     let at_100 = VectorPage::from_plot_page(
         &crate::plan_plot(

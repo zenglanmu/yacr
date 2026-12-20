@@ -50,7 +50,10 @@ import {
   plotDraftChanged,
   plotDraftError,
   plotOkAllowed,
+  plotOrientation,
   plotOrientationRotation,
+  plotUpsideDown,
+  plotUpsideDownRotation,
   plotScaleSelection,
 } from '../cad/plot-dialog.ts';
 import { pdfOptionsEntry } from '../cad/pdf-options.ts';
@@ -295,7 +298,11 @@ export function PlotDialog({ onClose }: PlotDialogProps) {
   const previewHeight = values !== null
     ? draftNumber(values.height, model.paper?.height ?? Number.NaN)
     : model.paper?.height ?? Number.NaN;
-  const storedRotation = values?.rotation ?? null;
+  const shownRotation = values === null
+    ? model.paper?.rotation ?? null
+    : Number(values.rotation.trim() || Number.NaN);
+  const shownOrientation = shownRotation === null ? null : plotOrientation(shownRotation);
+  const upsideDown = shownRotation !== null && plotUpsideDown(shownRotation);
 
   return createPortal(
     <div
@@ -886,27 +893,25 @@ export function PlotDialog({ onClose }: PlotDialogProps) {
                         <input
                           type="radio"
                           name="plot-dialog-orientation"
-                          checked={storedRotation !== null
-                            ? storedRotation === plotOrientationRotation(row.id)
-                            : model.orientation === row.id}
+                          checked={shownOrientation === row.id}
                           disabled={!controls.orientation.enabled}
-                          onChange={() => updateField('rotation', plotOrientationRotation(row.id))}
+                          onChange={() => updateField('rotation', plotOrientationRotation(row.id, upsideDown))}
                         />
                         <span>{t(row.labelKey)}</span>
                       </label>
                     ))}
-                    {model.orientation === null ? (
+                    {shownOrientation === null ? (
                       <span className="plot-dialog__notice">
                         {t('plot_dialog.orientation_none')}
                       </span>
                     ) : null}
-                    {storedRotation === '180' || storedRotation === '270' ? (
-                      <span className="plot-dialog__notice" role="note">
-                        {t('plot_dialog.orientation.upside_down')}
-                      </span>
-                    ) : null}
-                    <label className="plot-dialog__check" title={pendingTitle}>
-                      <input type="checkbox" disabled aria-describedby="plot-dialog-pending-note" />
+                    <label className="plot-dialog__check" title={controls.upsideDown.enabled ? t('plot_dialog.orientation.upside_down') : realTitle}>
+                      <input
+                        type="checkbox"
+                        checked={upsideDown}
+                        disabled={!controls.upsideDown.enabled}
+                        onChange={event => updateField('rotation', plotUpsideDownRotation(shownRotation ?? 0, event.target.checked))}
+                      />
                       <span>{t('plot_dialog.field.upside_down')}</span>
                     </label>
                   </div>

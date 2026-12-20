@@ -392,6 +392,27 @@ pub(crate) fn pagesetup_grammar_parses_paper_and_optional_scale_and_rotation() {
             rotation: PlotRotation::Degrees270,
         }
     );
+    assert_eq!(
+        parse_pagesetup_argument("SheetOne A4 210 297 1:1 180").expect("upside-down turn"),
+        LayoutPayload::PageSetup {
+            layout: "SheetOne".into(),
+            paper: PaperSetup {
+                name: "A4".into(),
+                width: 210.0,
+                height: 297.0,
+            },
+            scale: Some((1.0, 1.0)),
+            rotation: PlotRotation::Degrees180,
+        }
+    );
+    // The quarter turns are exact: a value between them is refused by name.
+    for invalid in ["SheetOne A4 210 297 180.5", "SheetOne A4 210 297 -180"] {
+        let error = parse_pagesetup_argument(invalid).expect_err(invalid);
+        assert!(
+            error.contains("pagesetup.invalid_rotation"),
+            "{invalid}: {error}"
+        );
+    }
 
     for (argument, expected) in [
         ("SheetOne A4 0 297", "finite numbers > 0"),

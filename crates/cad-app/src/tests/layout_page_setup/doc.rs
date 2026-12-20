@@ -159,6 +159,48 @@ pub(crate) fn pagesetup_payload_writes_one_revision_and_undo_restores_the_previo
         Some(stored)
     );
 }
+
+#[test]
+pub(crate) fn pagesetup_writes_180_and_270_as_exact_quarter_turns() {
+    let (mut app, mut session) = fixture(&[(1, "Sheet1")], true);
+    for (rotation, degrees, rotated_size) in [
+        (PlotRotation::Degrees180, 180.0, (210.0, 297.0)),
+        (PlotRotation::Degrees270, 270.0, (297.0, 210.0)),
+    ] {
+        let outcome = app
+            .execute(
+                &mut session,
+                command(
+                    CommandId::Extended(ExtendedCommandId::PageSetup),
+                    layout_payload(LayoutPayload::PageSetup {
+                        layout: "Sheet1".into(),
+                        paper: PaperSetup {
+                            name: "A4".into(),
+                            width: 210.0,
+                            height: 297.0,
+                        },
+                        scale: Some((1.0, 1.0)),
+                        rotation,
+                    }),
+                ),
+            )
+            .expect("PAGESETUP writes 180 and 270");
+        assert!(codes(&outcome).contains(&"pagesetup.applied"));
+        let stored = drawing(&app)
+            .plot_settings(LayoutId(1))
+            .expect("the row exists");
+        assert_eq!(stored.rotation, rotation);
+        assert_eq!(stored.rotation.to_degrees(), degrees);
+        assert_eq!(stored.rotated_size(), rotated_size);
+        // The applied diagnostic reports the sheet size after rotation, so a
+        // 270° write visibly swaps the presented axes.
+        let message = &outcome.diagnostics[0].message;
+        assert!(
+            message.contains(&format!("{} x {}", rotated_size.0, rotated_size.1)),
+            "{rotation:?}: {message}"
+        );
+    }
+}
 #[test]
 pub(crate) fn pagesetup_dash_alias_writes_the_same_record_and_refuses_invalid_input() {
     let (mut app, mut session) = fixture(&[(1, "Sheet1")], true);

@@ -94,6 +94,8 @@ test('PAGESETUP admits SAVE / RENAME / DELETE as well as the record form', () =>
     'Sheet1 A4 210 297',
     'SheetOne A4 210 297 1:2',
     'SheetOne A4 210 297 1:2 90',
+    'SheetOne A4 210 297 1:2 180',
+    'SheetOne A4 210 297 270',
     '"Sheet One" "ISO A4" 210 297 1:2 90',
     '"SAVE" "ISO A4" 210 297',
   ]) {
@@ -110,6 +112,8 @@ test('the admitted library lines really reach the host funnel as admitted', () =
     'PAGESETUP RENAME Old New',
     'PAGESETUP DELETE "Plot A3"',
     'PAGESETUP Sheet1 "ISO A4" 210 297 1:1 0',
+    'PAGESETUP Sheet1 "ISO A4" 210 297 1:1 180',
+    'PAGESETUP Sheet1 "ISO A4" 210 297 1:1 270',
   ]) {
     assert.equal(admitCommandText(text, { status: DOC_STATUS }).kind, 'admitted', text);
   }
@@ -202,6 +206,16 @@ test('selecting an entry loads its values; the write is the ordinary record line
   const apply = plotApplyCommand(model, draft);
   assert.equal(apply, 'PAGESETUP Sheet1 "ISO A3 (420.00 x 297.00 MM)" 420 297 1:2 90');
   assert.equal(admitCommandText(apply, { status: DOC_STATUS }).kind, 'admitted');
+  // A library entry stored with an upside-down turn loads and writes the exact
+  // 180°/270° quarter turn through the same record line.
+  const turned = { ...ENTRY_A3, name: 'Upside Down', rotation: 270 };
+  const turnedSetup = plotPageSetupModel(model, { setups: [turned], cap: 32 }, 'Upside Down');
+  const turnedDraft = plotPageSetupDraft(turnedSetup.entry);
+  assert.equal(turnedDraft.rotation, '270');
+  assert.equal(
+    plotApplyCommand(model, turnedDraft),
+    'PAGESETUP Sheet1 "ISO A3 (420.00 x 297.00 MM)" 420 297 1:2 270',
+  );
   // `<None>` seeds nothing, so the dialog falls back to the layout's own record.
   assert.equal(plotPageSetupDraft(null), null);
   // A layout name that cannot be represented refuses both writes locally.

@@ -39,10 +39,11 @@ pub(crate) use paper::{
     packed_segment_export_keeps_gaps_and_reports_unmatched_endpoint, paper,
     pdf_document_has_header_xref_and_eof, pdf_media_box_matches_the_physical_page,
     pdf_writes_path_operators_and_length, physical_size_is_dpi_independent,
-    points_are_reported_not_dropped, representation, rotation_90_swaps_the_document_size,
-    simple_page, svg_document_has_xml_header_and_svg_root,
-    svg_flips_y_and_writes_points_in_millimetres, svg_is_self_contained,
-    unshaped_text_is_reported_not_dropped, vector_page_is_y_up_millimetres,
+    points_are_reported_not_dropped, representation,
+    rotation_180_and_270_keep_their_physical_page_size_in_pdf, rotation_90_swaps_the_document_size,
+    rotation_quarter_turns_map_svg_and_pdf_content_direction, simple_page,
+    svg_document_has_xml_header_and_svg_root, svg_flips_y_and_writes_points_in_millimetres,
+    svg_is_self_contained, unshaped_text_is_reported_not_dropped, vector_page_is_y_up_millimetres,
 };
 pub(crate) use paper_space_plot_of_an_inverted_wipeout_floods_t::paper_space_plot_of_an_inverted_wipeout_floods_the_page_minus_the_boundary;
 pub(crate) use viewport_plot_rule::plot_applies_layer_plot_and_hide_plot_only_inside_viewport_frames;
