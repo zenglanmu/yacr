@@ -12,7 +12,10 @@ use super::Row;
 pub(super) const ROWS: &[Row] = &[
     // Wave 5 (2026-11-09): attribute and external-reference surfaces. ATTDISP is
     // a session token; BATTMAN/BATTORDER/XREF/-XREF/EXTERNALREFERENCES(/CLOSE)
-    // are read-only reports; the rest are stable named refusals. All Viewer-legal.
+    // are read-only reports in the router, while the React chrome intercepts
+    // XREF/EXTERNALREFERENCES(/CLOSE) as chrome-local selectors that open/close
+    // the one References panel on the same `cad_status.references` rows; the
+    // rest are stable named refusals. All Viewer-legal.
     ("ATTDISP", CommandId::Extended(ExtendedCommandId::AttDisp)),
     ("BATTMAN", CommandId::Extended(ExtendedCommandId::BattMan)),
     (

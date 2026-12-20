@@ -13,10 +13,13 @@
 //! report the import-time external-reference provenance through
 //! `drawing.external_references()` — the database **does** expose that
 //! enumeration, so no `xref.not_modeled` fallback is reachable; a drawing with no
-//! xrefs reports zero rows rather than inventing any. `CLASSICXREF` additionally
-//! names attach/detach/reload as unsupported; its panel is a chrome surface.
-//! `EXTERNALREFERENCESCLOSE` is a named no-op because this build has no palette
-//! to close.
+//! xrefs reports zero rows rather than inventing any. `XREF`,
+//! `EXTERNALREFERENCES` and `CLASSICXREF` are also chrome-local panel selectors
+//! in the React UI: they open the one References panel (or the classic panel),
+//! which reads the same `cad_status.references` rows. `CLASSICXREF` additionally
+//! names attach/detach/reload/unload/bind/change-path as unsupported. The host
+//! owns no palette state, so `EXTERNALREFERENCESCLOSE` keeps a named host-side
+//! no-op answer (the chrome-local selector closes the panel itself).
 //!
 //! None of these opens a transaction, bumps the revision, records a
 //! `cad-history` entry or publishes a `ChangeSet`; all eight are Viewer-legal.
@@ -127,30 +130,26 @@ impl Application {
             report.summary_code(),
             format!(
                 "{}: {count} external reference(s) from the drawing's import provenance; \
-                 attaching, unloading, reloading, binding or editing xrefs is NOT IMPLEMENTED in \
-                 this build",
+                 the xref table is builder-only and has no write API, so attaching, detaching, \
+                 unloading, reloading, binding or changing a path is NOT IMPLEMENTED in this build",
                 report.selector()
             ),
         ));
-        if matches!(report, XrefReport::ExternalReferences) {
-            diagnostics.push(diagnostic(
-                "externalreferences.palette_not_implemented",
-                "EXTERNALREFERENCES: this build has no External References palette; the report \
-                 above is the whole surface and nothing was opened"
-                    .into(),
-            ));
-        }
         if matches!(report, XrefReport::ClassicXRef) {
             for (code, action) in [
                 ("classicxref.attach_unsupported", "attaching"),
                 ("classicxref.detach_unsupported", "detaching"),
                 ("classicxref.reload_unsupported", "reloading"),
+                ("classicxref.unload_unsupported", "unloading"),
+                ("classicxref.bind_unsupported", "binding"),
+                ("classicxref.change_path_unsupported", "changing the path of"),
             ] {
                 diagnostics.push(diagnostic(
                     code,
                     format!(
                         "CLASSICXREF: {action} an external reference is NOT IMPLEMENTED in this \
-                         build; the classic panel lists the existing rows and changes nothing"
+                         build; the xref table is builder-only with no write API, and the classic \
+                         panel lists the existing rows and changes nothing"
                     ),
                 ));
             }
@@ -158,14 +157,19 @@ impl Application {
         Ok(report_outcome(diagnostics))
     }
 
-    /// `EXTERNALREFERENCESCLOSE`: named no-op — there is no palette to close.
+    /// `EXTERNALREFERENCESCLOSE`: host-side named no-op.
+    ///
+    /// The References panel is a chrome-local surface (`EXTERNALREFERENCES`,
+    /// `XREF` and `RESOURCES` open it); the host keeps no palette state, so the
+    /// router answer records the no-op and changes nothing. The UI selector
+    /// closes the panel before any router line is sent.
     fn externalreferences_close(&self, command: &Command) -> CadResult<CommandOutcome> {
         require_none_payload(command, "EXTERNALREFERENCESCLOSE")?;
         let _drawing = document_drawing(self, command)?;
         Ok(report_outcome(vec![diagnostic(
-            "externalreferences.close_not_implemented",
-            "EXTERNALREFERENCESCLOSE: this build has no External References palette, so there is \
-             nothing to close; nothing changed"
+            "externalreferences.close",
+            "EXTERNALREFERENCESCLOSE: the References panel is a chrome-local surface and the host \
+             holds no palette state; the drawing is unchanged"
                 .into(),
         )]))
     }
@@ -178,7 +182,8 @@ enum XrefReport {
     XRef,
     /// `-XREF`: `-xref.entry` / `-xref.summary`.
     DashXRef,
-    /// `EXTERNALREFERENCES`: `externalreferences.entry` / `.summary`.
+    /// `EXTERNALREFERENCES`: `externalreferences.entry` / `.summary` (the UI
+    /// word is a chrome-local selector that opens the References panel).
     ExternalReferences,
     /// `CLASSICXREF`: `classicxref.entry` / `.summary` plus explicit
     /// attach/detach/reload refusals; the UI panel is a chrome surface.

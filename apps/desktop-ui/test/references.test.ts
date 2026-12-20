@@ -3,11 +3,15 @@
 // validation. No screenshot and no invented host action.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { parseCadStatus } from '../src/cad/cad-status.ts';
 import {
-  isResourcesCommand, referenceHintKey, referenceReasonCode, referenceRows, referenceTone,
-  REFERENCE_STATUS_KEYS, RESOURCES_COMMAND,
+  EXTERNALREFERENCESCLOSE_COMMAND, EXTERNALREFERENCES_COMMAND,
+  isExternalReferencesCloseCommand, isResourcesCommand, isXrefPanelCommand,
+  REFERENCE_ACTIONS, REFERENCE_KIND_KEYS, REFERENCE_STATUS_KEYS, referenceHintKey,
+  referenceReasonCode, referenceRows, referenceTone, RESOURCES_COMMAND, XREF_COMMAND,
 } from '../src/references/references.ts';
+import { localSelectorFor } from '../src/commands/local-selectors.ts';
 import { readCatalog, readModule } from './helpers.ts';
 
 const base = {
@@ -50,7 +54,21 @@ test('a loaded reference exposes the real resolved path and no warning hint', ()
   assert.equal(rows[0].tone, 'ok');
   assert.equal(rows[0].hintKey, null);
   assert.equal(rows[0].overlay, false);
+  assert.equal(rows[0].kind, 'attached');
+  assert.equal(rows[0].kindKey, 'references.kind.attached');
   assert.equal(rows[0].depth, 0);
+  assert.equal(rows[0].size, null, 'the frozen wire carries no size; absent stays absent');
+});
+
+test('attachment kind and an optional host size come only from real wire fields', () => {
+  const rows = referenceRows(status({
+    references: [reference({ overlay: true, size: 4096 })],
+  }));
+  assert.equal(rows[0].kind, 'overlay');
+  assert.equal(rows[0].kindKey, 'references.kind.overlay');
+  assert.equal(rows[0].size, 4096);
+  const absent = referenceRows(status({ references: [reference({ size: null })] }));
+  assert.equal(absent[0].size, null);
 });
 
 test('a missing reference keeps the saved path and says it was not found', () => {
@@ -101,6 +119,95 @@ test('RESOURCES is one local selector, case-insensitive, and never a forwarded c
   assert.equal(isResourcesCommand(''), false);
 });
 
+test('XREF and EXTERNALREFERENCES open the References panel; EXTERNALREFERENCESCLOSE closes it', async () => {
+  assert.equal(XREF_COMMAND, 'XREF');
+  assert.equal(EXTERNALREFERENCES_COMMAND, 'EXTERNALREFERENCES');
+  assert.equal(EXTERNALREFERENCESCLOSE_COMMAND, 'EXTERNALREFERENCESCLOSE');
+  assert.equal(isXrefPanelCommand('xref'), true);
+  assert.equal(isXrefPanelCommand('  ExternalReferences '), true);
+  assert.equal(isXrefPanelCommand('-XREF'), false, 'the dashed report stays on the router');
+  assert.equal(isXrefPanelCommand('XREF 1'), false);
+  assert.equal(isExternalReferencesCloseCommand('externalreferencesclose'), true);
+  assert.equal(isExternalReferencesCloseCommand('EXTERNALREFERENCES'), false);
+
+  assert.deepEqual(localSelectorFor('XREF', 'desktop'), { kind: 'resources' });
+  assert.deepEqual(localSelectorFor('EXTERNALREFERENCES', 'mobile'), { kind: 'resources' });
+  assert.deepEqual(localSelectorFor('EXTERNALREFERENCESCLOSE', 'desktop'), { kind: 'resourcesClose' });
+  assert.equal(localSelectorFor('-XREF', 'desktop'), null, '-XREF never opens the panel');
+
+  const selectors = await readModule('commands/local-selectors.ts');
+  assert.ok(selectors.includes("case 'resources': openResources(); break;"));
+  assert.ok(selectors.includes("case 'resourcesClose': closeResources(); break;"));
+  const app = await readModule('App.tsx');
+  assert.ok(app.includes('closeResources: () => setReferencesOpen(false)'));
+  const gating = await readModule('commands/gating-local-chrome.ts');
+  for (const id of ['XREF', 'EXTERNALREFERENCES', 'EXTERNALREFERENCESCLOSE']) {
+    assert.ok(gating.includes(`'${id}'`), `${id} is chrome-local`);
+  }
+});
+
+test('the References panel and the classic panel share the one referenceRows projection', async () => {
+  const panel = await readModule('components/ReferencesPanel.tsx');
+  const classic = await readModule('components/ClassicXrefPanel.tsx');
+  assert.ok(panel.includes('const rows = referenceRows(shell.status);'));
+  assert.ok(classic.includes('const rows = referenceRows(shell.status);'));
+});
+
+test('all six reference write actions stay disabled and explain the builder-only table', async () => {
+  assert.deepEqual(REFERENCE_ACTIONS.map(action => action.id), [
+    'attach', 'detach', 'reload', 'unload', 'bind', 'change_path',
+  ]);
+  const en = await readCatalog('en');
+  const zh = await readCatalog('zh-CN');
+  for (const catalog of [en, zh]) {
+    assert.equal(typeof catalog['references.actions.note'], 'string');
+    for (const key of [
+      'references.label.kind', 'references.label.status', 'references.label.size',
+      'references.kind.attached', 'references.kind.overlay',
+    ]) {
+      assert.equal(typeof catalog[key], 'string', key);
+    }
+  }
+  assert.match(en['references.actions.note'], /builder-only|no write API/i);
+  assert.match(zh['references.actions.note'], /builder-only/);
+  for (const action of REFERENCE_ACTIONS) {
+    for (const [locale, catalog] of [['en', en], ['zh-CN', zh]]) {
+      assert.equal(typeof catalog[action.labelKey], 'string', `${locale} missing ${action.labelKey}`);
+      assert.equal(typeof catalog[action.refusalKey], 'string', `${locale} missing ${action.refusalKey}`);
+      assert.doesNotMatch(catalog[action.refusalKey], /autocad|2024/i, `${locale} ${action.refusalKey}`);
+    }
+    assert.match(en[action.refusalKey], /builder-only|no write API/i, action.refusalKey);
+    assert.match(zh[action.refusalKey], /builder-only/, action.refusalKey);
+  }
+  assert.deepEqual(Object.keys(REFERENCE_KIND_KEYS).sort(), ['attached', 'overlay']);
+});
+
+test('the XREF command copy describes the real panel and the removed contradiction', async () => {
+  const en = await readCatalog('en');
+  const zh = await readCatalog('zh-CN');
+  assert.match(en['draw.kind.externalreferences.hint'], /References panel/i);
+  assert.match(en['draw.kind.externalreferences.hint'], /RESOURCES/);
+  assert.match(en['draw.kind.externalreferences.hint'], /builder-only/);
+  assert.match(en['draw.kind.externalreferences.hint'], /no write API/i);
+  assert.doesNotMatch(en['draw.kind.externalreferences.hint'], /no External References palette/i);
+  assert.match(en['draw.kind.externalreferencesclose.hint'], /closes the References panel/i);
+  assert.match(zh['draw.kind.externalreferences.hint'], /外部引用面板/);
+  assert.doesNotMatch(zh['draw.kind.externalreferences.hint'], /本构建没有外部参照选项板/);
+  for (const key of [
+    'draw.kind.xref.hint', 'draw.kind.dashxref.hint', 'draw.kind.externalreferences.hint',
+    'draw.kind.externalreferencesclose.hint', 'draw.kind.classicxref.hint',
+  ]) {
+    assert.doesNotMatch(en[key], /autocad|2024/i, key);
+    assert.doesNotMatch(zh[key], /autocad|2024/i, key);
+  }
+  const rust = await readFile(
+    new URL('../../../crates/cad-app/src/app_extended_attrs5.rs', import.meta.url),
+    'utf8',
+  );
+  assert.equal(rust.includes('palette' + '_not_implemented'), false,
+    'the host no longer emits the contradictory palette diagnostic');
+});
+
 test('malformed reference rows are rejected instead of coerced', () => {
   const bad = [
     { references: {} },
@@ -112,6 +219,9 @@ test('malformed reference rows are rejected instead of coerced', () => {
     { references: [{ ...reference(), overlay: 'true' }] },
     { references: [{ ...reference(), depth: -1 }] },
     { references: [{ ...reference(), depth: 1.5 }] },
+    { references: [{ ...reference(), size: 'big' }] },
+    { references: [{ ...reference(), size: -1 }] },
+    { references: [{ ...reference(), size: 1.5 }] },
   ];
   for (const block of bad) {
     assert.throws(() => parseCadStatus(status(block)), /CAD_STATUS_INVALID/, JSON.stringify(block));
@@ -119,6 +229,10 @@ test('malformed reference rows are rejected instead of coerced', () => {
   // Null reason/resolved path are real wire values, not malformed ones.
   const good = status({ references: [reference({ status: 'unloaded', resolvedPath: null, reason: null })] });
   assert.equal(parseCadStatus(good), good);
+  const sized = status({ references: [reference({ size: 128 })] });
+  assert.equal(parseCadStatus(sized), sized);
+  const nullSize = status({ references: [reference({ size: null })] });
+  assert.equal(parseCadStatus(nullSize), nullSize);
 });
 
 test('the panel renders the shared rows and offers no unsupported action', async () => {
@@ -129,12 +243,21 @@ test('the panel renders the shared rows and offers no unsupported action', async
   assert.ok(panel.includes('t(row.hintKey)'));
   assert.ok(panel.includes('references__reason'), 'the stable reason code is visible');
   assert.ok(panel.includes('references__badge'));
+  assert.ok(panel.includes("t('references.label.kind')"));
+  assert.ok(panel.includes("t('references.label.size')"));
+  assert.ok(panel.includes('row.size === null'), 'missing size stays absent');
+  assert.ok(panel.includes('REFERENCE_ACTIONS.map'));
+  assert.ok(panel.includes('disabled'), 'write actions stay disabled');
+  assert.ok(panel.includes('t(action.refusalKey)'), 'the disabled reason is shown');
+  assert.ok(panel.includes('t(action.labelKey)'));
+  assert.equal(panel.includes('invoke('), false, 'a disabled action dispatches nothing');
   assert.equal(panel.includes('RELOAD'), false, 'no invented reload action');
   assert.equal(panel.includes('LOCATE'), false, 'no invented locate action');
 
   const app = await readModule('App.tsx');
   const selectors = await readModule('commands/local-selectors.ts');
-  assert.ok(selectors.includes('if (isResourcesCommand(text))'), 'RESOURCES is a chrome-local selector');
+  assert.ok(selectors.includes('if (isResourcesCommand(text) || isXrefPanelCommand(text))'),
+    'RESOURCES and the XREF panel words are chrome-local selectors');
   assert.ok(app.includes('openResources: () => setReferencesOpen(true)'), 'it opens the panel');
   const drawer = await readModule('components/MobileRibbonDrawer.tsx');
   assert.ok(drawer.includes('shell.setReferencesOpen(true)'), 'the compact layout reaches the same panel');

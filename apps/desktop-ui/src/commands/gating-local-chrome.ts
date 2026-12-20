@@ -22,7 +22,10 @@ import { PARAMETERS_CLOSE_COMMAND, PARAMETERS_COMMAND } from '../params/params.t
  * `CLEANSCREENON` sets the chrome's existing clean-screen state (the same state
  * the File tab's `cleanScreen` toggle flips; it sets, never toggles).
  * `CLEANSCREENOFF` clears that same state and is likewise an explicit set, never
- * a toggle. `DYNPROMPT` is the near-cursor prompt switch (bare toggles; the
+ * a toggle. `XREF` and `EXTERNALREFERENCES` open the same References panel as
+ * `RESOURCES` (the one `cad_status.references` row source), and
+ * `EXTERNALREFERENCESCLOSE` closes it (an idempotent success when already
+ * closed); none sends a router report. `DYNPROMPT` is the near-cursor prompt switch (bare toggles; the
  * `0|OFF` / `1|ON` forms set), entirely chrome-local like the two clean-screen
  * words. `PROPERTIESCLOSE` closes the properties window (an idempotent
  * success when it is already closed), so it is not gated by layout either.
@@ -39,6 +42,9 @@ import { PARAMETERS_CLOSE_COMMAND, PARAMETERS_COMMAND } from '../params/params.t
  * `RESOURCES` is a router name (it builds a host-side report), but the References
  * panel reads the references the status already carries, so the UI selector
  * opens that panel and sends nothing: no second source and no fabricated load.
+ * `XREF`, `EXTERNALREFERENCES` and `EXTERNALREFERENCESCLOSE` are the same
+ * chrome-local open/close words for that one panel (the host keeps its read-only
+ * report selectors for direct callers).
  * `FONTS` owns its own report command (`cad_fonts`), which the panel reads
  * directly; the selector only opens the panel. `ABOUT` sends nothing at all: the
  * host-owned dialog already exists, and the selector only opens it.
@@ -50,7 +56,8 @@ import { PARAMETERS_CLOSE_COMMAND, PARAMETERS_COMMAND } from '../params/params.t
  */
 export const LOCAL_CHROME_COMMANDS: readonly string[] = Object.freeze([
   'OPTIONS',
-  'PROPERTIES', 'LAYER', 'FONTS', 'RESOURCES', ABOUT_COMMAND, CLEANSCREENON_COMMAND,
+  'PROPERTIES', 'LAYER', 'FONTS', 'RESOURCES', 'XREF', 'EXTERNALREFERENCES',
+  'EXTERNALREFERENCESCLOSE', ABOUT_COMMAND, CLEANSCREENON_COMMAND,
   CLEANSCREENOFF_COMMAND, PROPERTIESCLOSE_COMMAND, LAYERCLOSE_COMMAND,
   'DSETTINGS',
   // `DDPTYPE` is the reference spelling of the Point Style dialog (Format ▸

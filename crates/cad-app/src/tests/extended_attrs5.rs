@@ -254,10 +254,15 @@ fn xref_reports_real_provenance_under_its_own_codes() {
         .message
         .contains("2 external reference(s)"));
     assert!(
-        diagnostic(&external, "externalreferences.palette_not_implemented")
-            .message
-            .contains("no External References palette")
+        !external
+            .diagnostics
+            .iter()
+            .any(|entry| entry.code.starts_with("externalreferences.palette")),
+        "the References panel exists, so the contradictory palette diagnostic is gone"
     );
+    assert!(diagnostic(&external, "externalreferences.summary")
+        .message
+        .contains("builder-only"));
 
     assert_eq!(revision(&app), before, "xref reports write no drawing");
     assert!(!app.can_undo(&DocumentId(1)));
@@ -286,6 +291,15 @@ fn classicxref_lists_the_same_rows_and_names_the_unsupported_actions() {
     assert!(diagnostic(&outcome, "classicxref.reload_unsupported")
         .message
         .contains("reloading"));
+    for code in [
+        "classicxref.unload_unsupported",
+        "classicxref.bind_unsupported",
+        "classicxref.change_path_unsupported",
+    ] {
+        assert!(diagnostic(&outcome, code)
+            .message
+            .contains("builder-only"));
+    }
     assert_eq!(revision(&app), before, "CLASSICXREF writes nothing");
     assert!(!app.can_undo(&DocumentId(1)));
 }
@@ -313,7 +327,7 @@ fn xref_on_a_drawing_without_references_reports_zero_rows() {
 }
 
 #[test]
-fn externalreferencesclose_is_a_named_noop() {
+fn externalreferencesclose_reports_host_no_palette_state() {
     let (mut app, mut session) = application_with_document();
     let before = revision(&app);
     let outcome = execute(
@@ -324,10 +338,15 @@ fn externalreferencesclose_is_a_named_noop() {
     .expect("EXTERNALREFERENCESCLOSE is admitted");
     assert!(outcome.changes.is_none());
     assert!(
-        diagnostic(&outcome, "externalreferences.close_not_implemented")
-            .message
-            .contains("nothing to close")
+        !outcome
+            .diagnostics
+            .iter()
+            .any(|entry| entry.code.contains("close_not_implemented")),
+        "the close answer no longer claims there is no palette"
     );
+    let close = diagnostic(&outcome, "externalreferences.close");
+    assert!(close.message.contains("chrome-local"), "{}", close.message);
+    assert!(close.message.contains("unchanged"), "{}", close.message);
     assert_eq!(revision(&app), before);
     assert!(!app.can_undo(&DocumentId(1)));
 }

@@ -395,6 +395,7 @@ function Shell() {
     openQuickProperties: openQuickPropertiesPanel,
     openLayerWalk,
     openResources: () => setReferencesOpen(true),
+    closeResources: () => setReferencesOpen(false),
     openProperties,
     openLayers: () => { setLayersOpen(true); setLayersFocus(value => value + 1); },
     openFonts: () => setFontsOpen(true),
