@@ -5166,3 +5166,27 @@ DYN 4 键行为 pending；viewport ON/OFF、剪裁删除、着色/MAXACTVP pendi
 
 边界：文档收口只核对 HEAD `3e3c83b5` 的已提交契约与前端接线；未运行 `cargo test`/`npm test`/`tsc`（NOT RUN，
 本轮未改代码/测试/UI/i18n）；无真机/GPU/像素/性能结论；Windows/macOS/Android/Web 运行时 NOT VERIFIED。
+
+## 100. 第九十七轮（2026-12-20，worktree 并行）：Table 格式渲染、HATCH 自动重建 S5、BATTMAN Apply、.las 导入导出、Plot 设备名 minor66、Grips 多夹点
+
+- **Table 单元格格式渲染 P1**：`cell_format_display::render_cell_display_text`/`TableCellGeometry::display_text` 对已支持类型（General/Text/Decimal/Whole）输出格式化显示；
+  不支持/非法/非数字回退原文并在 representation 诊断 `representation.table_cell_format_fallback`（Completeness::Partial）；原值/属性/编辑/FIND/CSV/DXF 不变；显示缓存随 revision 重建；`TABLEDIT FORMAT` 失效边界缓存。
+- **HATCH 关联自动重建 S5 P0**：cad-db 统一 NewWrite 入口 `append_hatch_updates` 对边界变化重建关联 hatch（闭合更新保持关联/失联保留旧几何+诊断）；HATCH 自身 locked/frozen 层跳过、边界层 off/frozen 仍重建；同 batch/同 revision/一步 undo（app 追加 undo patches 与 `hatch.rebuilt`/`hatch.association_lost` 诊断）；未覆盖 parametric 直写路径；S5 仅 MOVE/ERASE/EXPLODE/TRIM/拼接测试覆盖。
+- **BATTMAN APPLY / Select block / Settings**：`BATTMAN APPLY <block>` 定义传播到现有 INSERT（值保留/缺失默认/constant 默认/locked_position 保留/陈旧值报告/一事务 undo）；`BATTMAN SETTINGS APPLY ON|OFF` 会话开关（OFF 拒绝 APPLY，ATTSYNC 不受限；不落盘）；`blockAttributes.applyChangesToExistingReferences` 状态；UI Apply/Select block/Settings 真实（Select block 取当前单个顶层 INSERT 的真实块）；其余 Settings/Help pending。
+- **Layer States `.las` P0**：layer state 行可选 description/restore_mask/space_raw（仅非默认写，不升 minor）；严格单状态 2022+ `.las` 编解码（行号错误、未知/畸形/多状态/非 UTF-8 拒绝、`LASF` 嗅探、290 原样、440 仅 0、4096 层上限）；`LAYERSTATE EXPORT/IMPORT [REPLACE]`（HostResources 原子/失败无写、全量校验后一次写、未知层/线型拒绝、不创建缺失层）；Manager Import/Export 真实（路径/REPLACE/读回确认）；Rename 仍 pending。
+- **Plot 设备名/Plot Style 只读（minor 66）**：`PlotSettingsRecord` 可选 `device_name`/`plot_style_sheet`（仅非默认写、旧档 None、FORMAT_MINOR 66 推导/读档门禁、普通文档不抬）；DXF/DWG 导入 acadrust printer/plot style 映射；导出不写回（测试钉住）；`layouts[].paper.plotDevice/plotStyle` 状态严格 parse；Plot 对话框只读显示真实值/No device/None 并标注 not applied；不改输出器/PC3/CTB。
+- **Grips 多夹点 P1**：`GripSet` 多 hot（Shift+点击添加/移除，不实现窗口选夹点）；hot markers 橙色 overlay 全显示；多夹点 Stretch 按 index 精确顶点移动（重合不同 index 不动、一事务/预检/undo）；多夹点 Move 整选择（Copy 复制）；多 hot Rotate/Scale/Mirror 具名 `grip.multi_mode_pending`；Stretch+Copy 拒绝；热夹点多模式不发布 ghost（Move 保留）；状态 hotCount/徽标/菜单/i18n。
+- **调研 36**：视口 P2 清单（ON/OFF、MAXACTVP 为 drawing-saved 且不影响出图、OFF 隐藏 model 内容但边框仍可见、Shade plot、VPCLIP 无官方多环规范、VPLAYER 可覆盖属性无 VP On/Off/Plot、VPLAYEROVERRIDES/MODE；建议视口 P2 用 minor 67；导入 is_off/组68 当前忽略是真 bug）。
+- **文档收口 6**：docs-sync6 同步第九十六轮能力；ymodel 文档 minor65。
+
+### 第九十七轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `cargo check --workspace --all-targets --locked` | **EXIT 0**（回派修复 plot-device/layerstate/battman 测试编译错误） |
+| `cargo test --workspace --locked --no-fail-fast -- --test-threads=1` | **EXIT 0** |
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | TSC 0；**3437 passed / 0 failed** |
+| `cargo fmt --all -- --check` | 通过（lead 合并后格式化） |
+| 静态门禁：i18n **8442** / file-size **6052** / naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / baseline / diff --check | 全部通过；i18n `AutoCAD`/`2024` 命中 0 |
+
+边界：见各 lane 报告；本轮无新截图；子智能体未运行构建/测试，验证均由 lead 执行；合并冲突仅 i18n（union + 新值优先）与测试/类型钉点；未碰 `plugin/tch`。
