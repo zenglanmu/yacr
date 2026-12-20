@@ -328,6 +328,8 @@ export interface EnhancedAttributeDraft {
   readonly oblique: string;
   readonly wrapWidth: string;
   readonly annotative: boolean;
+  readonly backwards: boolean;
+  readonly upsideDown: boolean;
   readonly layer: string;
   readonly color: string;
   readonly linetype: string;
@@ -349,6 +351,8 @@ export function enhancedAttributeDraftFor(row: CadInsertAttributeValueStatus): E
     oblique: text === null ? '' : String(text.oblique),
     wrapWidth: text === null || text.wrapWidth === null ? '' : String(text.wrapWidth),
     annotative: row.flags.annotative,
+    backwards: text?.backwards ?? false,
+    upsideDown: text?.upsideDown ?? false,
     layer: properties?.layer ?? '',
     color: properties?.color ?? '',
     linetype: properties?.linetype ?? '',
@@ -472,6 +476,14 @@ export function enhancedAttributeRowCommand(
     }
     if (draft.annotative !== row.flags.annotative) {
       parts.push('ANNOTATIVE', draft.annotative ? 'ON' : 'OFF');
+      changed = true;
+    }
+    if (draft.backwards !== text.backwards) {
+      parts.push('BACKWARDS', draft.backwards ? 'ON' : 'OFF');
+      changed = true;
+    }
+    if (draft.upsideDown !== text.upsideDown) {
+      parts.push('UPSIDEDOWN', draft.upsideDown ? 'ON' : 'OFF');
       changed = true;
     }
   }
@@ -790,16 +802,12 @@ export const ATTRIBUTE_ALIGN_V_OPTIONS: readonly { readonly value: CadAttributeA
   ]);
 
 /**
- * The Text Options fields that stay disabled placeholders.
+ * Text Options fields that stay disabled placeholders.
  *
- * `Backwards` and `Upside down` have no field on `AttributeText` (the attribute
- * text model carries no mirrored run); every other Text Options field is a real
- * editor driven by the host-projected `text` row.
+ * Empty: `Backwards` and `Upside down` are now real boolean writes backed by
+ * `AttributeText` (minor 68), so no Text Options control remains unmodelled.
  */
-export const ATTRIBUTE_TEXT_OPTION_FIELDS: readonly PendingAttributeField[] = Object.freeze([
-  { id: 'backwards', labelKey: 'block_attribute.field.backwards', pendingKey: 'block_attribute.pending.text_options' },
-  { id: 'upsideDown', labelKey: 'block_attribute.field.upside_down', pendingKey: 'block_attribute.pending.text_options' },
-]);
+export const ATTRIBUTE_TEXT_OPTION_FIELDS: readonly PendingAttributeField[] = Object.freeze([]);
 
 /** The Properties field that stays a disabled placeholder (`Plot style` is unmodelled). */
 export const ATTRIBUTE_PROPERTY_FIELDS: readonly PendingAttributeField[] = Object.freeze([

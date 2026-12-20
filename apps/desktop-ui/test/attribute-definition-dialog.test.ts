@@ -289,6 +289,13 @@ test('every generated line parses with the host mirror and is admitted', () => {
     const admission = admitCommandText(line, { status: DOC });
     assert.equal(admission.kind, 'admitted', `${line}: ${JSON.stringify(admission)}`);
   }
+  // The generation flags are optional definition switches on the same line.
+  assert.equal(isAttributeDefinitionArgument('TITLE ROOM A BACKWARDS UPSIDE_DOWN'), true);
+  assert.equal(isAttributeDefinitionArgument('TITLE ROOM A UPSIDEDOWN'), true);
+  assert.equal(
+    admitCommandText('ATTDEF TITLE ROOM A BACKWARDS UPSIDE_DOWN', { status: DOC }).kind,
+    'admitted',
+  );
 });
 
 test('the dialog mounts the official layout, writes through the one funnel', async () => {

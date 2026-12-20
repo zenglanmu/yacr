@@ -6,17 +6,17 @@
 //
 // Real: the `Attribute` tab edits the value, the `Text Options` tab edits the
 // host-projected text style/justification/height/rotation/width factor/oblique
-// angle/boundary width/annotative flag, and the `Properties` tab edits layer/
-// color/linetype/lineweight. `Apply`/`OK` submit one typed `EATTEDIT` line
-// through the one command funnel; the host re-validates the block, the tag, the
-// constant/locked rules, the style/justify tokens and the selection, and its
-// verdict is what appears on the command line — this dialog reports no success
-// of its own.
+// angle/boundary width/annotative flag/backwards/upside-down flag, and the
+// `Properties` tab edits layer/color/linetype/lineweight. `Apply`/`OK` submit
+// one typed `EATTEDIT` line through the one command funnel; the host
+// re-validates the block, the tag, the constant/locked rules, the
+// style/justify tokens and the selection, and its verdict is what appears on
+// the command line — this dialog reports no success of its own.
 //
-// Pending (visible, disabled): `Select block`, `Backwards`/`Upside down` (no
-// model field), `Plot style`, and `Help`. A constant attribute's row is listed
-// but stays read-only with the host's own reason. When an older host omits the
-// `text`/`properties` row, those tabs stay a disabled pending state.
+// Pending (visible, disabled): `Select block`, `Plot style`, and `Help`. A
+// constant attribute's row is listed but stays read-only with the host's own
+// reason. When an older host omits the `text`/`properties` row, those tabs stay
+// a disabled pending state.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons.tsx';
@@ -33,7 +33,6 @@ import {
   ATTRIBUTE_ALIGN_H_OPTIONS,
   ATTRIBUTE_ALIGN_V_OPTIONS,
   ATTRIBUTE_PROPERTY_FIELDS,
-  ATTRIBUTE_TEXT_OPTION_FIELDS,
   ENHANCED_ATTRIBUTE_EDITOR_TABS,
   attributeValueEditable,
   blockAttributeBlockLabel,
@@ -340,10 +339,6 @@ export function EnhancedAttributeEditorDialog({ onClose }: EnhancedAttributeEdit
                   {t('block_attribute.editor.no_text_data')}
                 </p>
               )}
-              <PendingFieldGrid fields={ATTRIBUTE_TEXT_OPTION_FIELDS} />
-              <p className="block-attribute-dialog__pending">
-                {t('block_attribute.editor.pending.text_options')}
-              </p>
             </>
           ) : (
             <>
@@ -545,6 +540,26 @@ function TextOptionsEditor({
           checked={draft.annotative}
           disabled={disabled}
           onChange={event => onChange({ annotative: event.target.checked })}
+        />
+      </label>
+      <label className="block-attribute-editor__field block-attribute-editor__check">
+        <span>{t('block_attribute.field.backwards')}</span>
+        <input
+          id="enhanced-attribute-editor-backwards"
+          type="checkbox"
+          checked={draft.backwards}
+          disabled={disabled}
+          onChange={event => onChange({ backwards: event.target.checked })}
+        />
+      </label>
+      <label className="block-attribute-editor__field block-attribute-editor__check">
+        <span>{t('block_attribute.field.upside_down')}</span>
+        <input
+          id="enhanced-attribute-editor-upside-down"
+          type="checkbox"
+          checked={draft.upsideDown}
+          disabled={disabled}
+          onChange={event => onChange({ upsideDown: event.target.checked })}
         />
       </label>
       <p className="block-attribute-dialog__note" title={t('block_attribute.field.boundary_width')}>

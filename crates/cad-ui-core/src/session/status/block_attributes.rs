@@ -115,6 +115,10 @@ pub struct CadInsertAttributeTextStatus {
     pub v_align: String,
     pub wrap_width: Option<f64>,
     pub oblique: f64,
+    /// Whole-run X mirror (`Backwards`, DXF group 71 bit 2).
+    pub backwards: bool,
+    /// Whole-run Y mirror (`Upside down`, DXF group 71 bit 4).
+    pub upside_down: bool,
 }
 
 /// The layer and display-property tokens of one attribute value.
@@ -211,6 +215,8 @@ impl CadBlockAttributes {
                             v_align: align_v_token(row.text.v_align),
                             wrap_width: row.text.wrap_width,
                             oblique: row.text.oblique,
+                            backwards: row.text.backwards,
+                            upside_down: row.text.upside_down,
                         },
                         properties: CadInsertAttributePropertiesStatus {
                             layer: row.properties.layer,

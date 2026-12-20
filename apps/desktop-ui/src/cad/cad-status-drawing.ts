@@ -109,6 +109,10 @@ export interface CadInsertAttributeTextStatus {
   readonly vAlign: CadAttributeAlignV;
   readonly wrapWidth: number | null;
   readonly oblique: number;
+  /** Whole-run X mirror (`Backwards`, DXF group 71 bit 2). */
+  readonly backwards: boolean;
+  /** Whole-run Y mirror (`Upside down`, DXF group 71 bit 4). */
+  readonly upsideDown: boolean;
 }
 
 /** The Properties fields of one stored value (canonical host tokens). */

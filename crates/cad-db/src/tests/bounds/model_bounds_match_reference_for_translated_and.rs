@@ -377,5 +377,7 @@ pub(crate) fn attribute_text(x: f64, y: f64, height: f64) -> AttributeText {
         line_spacing: TextLineSpacing::default(),
         font: None,
         oblique: 0.0,
+        backwards: false,
+        upside_down: false,
     }
 }

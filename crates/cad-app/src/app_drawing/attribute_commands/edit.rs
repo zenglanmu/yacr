@@ -379,6 +379,18 @@ pub(super) fn edit_values(
                     touched = true;
                 }
             }
+            if let Some(backwards) = payload.backwards {
+                if value.text.backwards != backwards {
+                    value.text.backwards = backwards;
+                    touched = true;
+                }
+            }
+            if let Some(upside_down) = payload.upside_down {
+                if value.text.upside_down != upside_down {
+                    value.text.upside_down = upside_down;
+                    touched = true;
+                }
+            }
             if let Some(wrap_width) = payload.wrap_width {
                 // `WRAP 0` is the documented "no boundary" value.
                 let next_wrap = (wrap_width > 0.0).then_some(wrap_width);

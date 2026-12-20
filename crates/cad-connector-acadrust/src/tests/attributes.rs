@@ -648,3 +648,129 @@ fn a_mirrored_reference_reports_dropped_attribute_values_by_name() {
     // Internal consistency only: the exploded members are still written.
     assert!(!bytes.is_empty());
 }
+
+#[test]
+fn backwards_and_upside_down_map_to_and_from_dxf_group_71_and_roundtrip() {
+    fn export(db: &cad_db::DrawingDatabase) -> Vec<u8> {
+        let (bytes, report) = crate::export::export(&crate::export::ExportRequest {
+            database: db,
+            document_id: DocumentId(1),
+            space: crate::export::ExportSpace::Model,
+            format: crate::export::ExportFormat::DxfText,
+            acis_version: crate::export::AcisVersion::default(),
+            dxf_target: crate::export::DxfTarget::default(),
+            limits: crate::export::ExportLimits::default(),
+            units: None,
+        })
+        .expect("the drawing exports");
+        assert!(
+            report
+                .entries
+                .iter()
+                .all(|entry| entry.code != "attribute_definition"),
+            "the ATTDEF is written, not dropped: {:?}",
+            report.entries
+        );
+        bytes
+    }
+
+    // 1) A source with both generation bits set imports into the two domain
+    //    booleans on the definition and on the value.
+    let mut doc = fixture_document();
+    for entity in doc.entities_mut() {
+        match entity {
+            EntityType::AttributeDefinition(definition) => {
+                definition.text_generation_flags = 0x2 | 0x4;
+            }
+            EntityType::Insert(insert) => {
+                for value in &mut insert.attributes {
+                    value.text_generation_flags = 0x2 | 0x4;
+                }
+            }
+            _ => {}
+        }
+    }
+    let source = acadrust::DxfWriter::new(&doc)
+        .write_to_vec()
+        .expect("acadrust writes the generation-flag fixture");
+    let db = import(source);
+    let block = db.block_by_name("TAGGED").expect("the block imports");
+    let (definition, _) = definition_of(&db, block.id);
+    assert!(definition.text.backwards);
+    assert!(definition.text.upside_down);
+    let (_, values) = insert_of(&db);
+    assert_eq!(values.len(), 1);
+    assert!(values[0].text.backwards);
+    assert!(values[0].text.upside_down);
+
+    // 2) The export writes both bits into group 71 of the ATTDEF and the ATTRIB
+    //    records, and a re-import preserves the two booleans exactly.
+    let bytes = export(&db);
+    let acad = acadrust::DxfReader::from_reader(std::io::Cursor::new(bytes.clone()))
+        .expect("the exported DXF opens")
+        .read()
+        .expect("the exported DXF parses");
+    let mut saw_definition = false;
+    let mut saw_value = false;
+    for entity in acad.entities() {
+        match entity {
+            EntityType::AttributeDefinition(definition) => {
+                saw_definition = true;
+                assert_eq!(definition.text_generation_flags, 0x6);
+            }
+            EntityType::Insert(insert) => {
+                for value in &insert.attributes {
+                    saw_value = true;
+                    assert_eq!(value.text_generation_flags, 0x6);
+                }
+            }
+            _ => {}
+        }
+    }
+    assert!(saw_definition, "the exported ATTDEF record exists");
+    assert!(saw_value, "the exported ATTRIB record exists");
+
+    let round_trip = import(bytes);
+    let block = round_trip
+        .block_by_name("TAGGED")
+        .expect("the block survives");
+    let (definition_again, _) = definition_of(&round_trip, block.id);
+    assert!(definition_again.text.backwards);
+    assert!(definition_again.text.upside_down);
+    assert_eq!(
+        AttributeDefinition {
+            source_handle: None,
+            ..definition_again.clone()
+        },
+        AttributeDefinition {
+            source_handle: None,
+            ..definition.clone()
+        }
+    );
+    let (_, values_again) = insert_of(&round_trip);
+    assert_eq!(
+        AttributeValue {
+            source_handle: None,
+            ..values_again[0].clone()
+        },
+        AttributeValue {
+            source_handle: None,
+            ..values[0].clone()
+        }
+    );
+
+    // 3) The default source (group 71 = 0) imports both flags as false; the
+    //    fixture's existing round-trip test also asserts full equality.
+    let plain = import(
+        acadrust::DxfWriter::new(&fixture_document())
+            .write_to_vec()
+            .expect("write plain fixture"),
+    );
+    let block = plain.block_by_name("TAGGED").expect("plain block");
+    let (plain_definition, _) = definition_of(&plain, block.id);
+    assert!(!plain_definition.text.backwards);
+    assert!(!plain_definition.text.upside_down);
+    let (_, plain_values) = insert_of(&plain);
+    assert!(!plain_values[0].text.backwards);
+    assert!(!plain_values[0].text.upside_down);
+}

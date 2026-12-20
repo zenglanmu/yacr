@@ -1,7 +1,8 @@
 #![allow(unused_imports, unused_macros)]
 use super::*;
 use crate::minor::{
-    FORMAT_MINOR_CAST_SHADOWS, FORMAT_MINOR_LAYOUT_VIEWPORT_P2, FORMAT_MINOR_MATERIAL_TEXTURES,
+    FORMAT_MINOR_ATTRIBUTE_TEXT_GENERATION, FORMAT_MINOR_CAST_SHADOWS,
+    FORMAT_MINOR_LAYOUT_VIEWPORT_P2, FORMAT_MINOR_MATERIAL_TEXTURES,
     FORMAT_MINOR_PLOT_DEVICE_STYLE, FORMAT_MINOR_TABLE_CELL_FORMAT_STATE,
 };
 
@@ -153,6 +154,24 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Parsed, StoreError> {
                  or a drawing header `maxactvp` value that only minor \
                  {FORMAT_MINOR_LAYOUT_VIEWPORT_P2} models; refusing rather than silently \
                  keeping or dropping it",
+                manifest.format.minor
+            ),
+        ));
+    }
+    // A lower-minor archive whose attribute text carries a `backwards` or
+    // `upside_down` generation flag came from a writer that did not model them:
+    // keeping them would silently accept a document no reader of that minor
+    // could have produced, and dropping them would lose the text orientation.
+    // Refuse instead (ADR-0037 D11/D13).
+    if manifest.format.minor < FORMAT_MINOR_ATTRIBUTE_TEXT_GENERATION
+        && snapshot.has_attribute_text_generation()
+    {
+        return Err(StoreError::new(
+            markers::UNSUPPORTED_MINOR,
+            format!(
+                "the archive is stamped minor {}, but an attribute text carries a `backwards` \
+                 or `upside_down` flag that only minor {FORMAT_MINOR_ATTRIBUTE_TEXT_GENERATION} \
+                 models; refusing rather than silently keeping or dropping it",
                 manifest.format.minor
             ),
         ));

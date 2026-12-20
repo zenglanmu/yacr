@@ -55,6 +55,14 @@ fn v_align_to_dxf(align: TextAlignV) -> DxfVAlign {
     }
 }
 
+/// Encode the two modelled DXF group-71 generation bits.
+///
+/// `2` is "backward" (mirror in X) and `4` is "upside down" (mirror in Y); the
+/// importer decodes exactly these bits back into [`AttributeText`].
+fn text_generation_flags(text: &AttributeText) -> i16 {
+    (if text.backwards { 0x2 } else { 0x0 }) | (if text.upside_down { 0x4 } else { 0x0 })
+}
+
 /// The text style name a placement resolves through.
 fn style_name(ctx: &EntityContext, style: StyleId) -> String {
     ctx.database
@@ -104,6 +112,7 @@ pub(super) fn emit_definition(
     dxf.horizontal_alignment = h_align_to_dxf(definition.text.h_align);
     dxf.vertical_alignment = v_align_to_dxf(definition.text.v_align);
     dxf.flags = flags_to_dxf(definition.flags);
+    dxf.text_generation_flags = text_generation_flags(&definition.text);
     // The separate R2007+ lock-position field (DXF group 280) is written from
     // the domain's one `locked_position` flag alongside the group-70 bit; the
     // reader maps either carrier back into that flag.
@@ -201,6 +210,7 @@ pub(super) fn attributes_for(
         attrib.horizontal_alignment = h_align_to_dxf(text.h_align);
         attrib.vertical_alignment = v_align_to_dxf(text.v_align);
         attrib.flags = flags_to_dxf(value.flags);
+        attrib.text_generation_flags = text_generation_flags(&text);
         attrib.lock_position = value.flags.locked_position;
         attrib.normal = Vector3::UNIT_Z;
         attrib.common = common_for_appearance(doc, value, ctx);

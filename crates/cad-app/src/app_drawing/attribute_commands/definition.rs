@@ -50,6 +50,8 @@ fn resolved_text(
         line_spacing: TextLineSpacing::default(),
         font,
         oblique: payload.oblique,
+        backwards: payload.backwards,
+        upside_down: payload.upside_down,
     })
 }
 

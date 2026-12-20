@@ -192,6 +192,46 @@ impl DocumentSnapshot {
             })
     }
 
+    /// Whether any attribute text carries a minor-68 generation flag
+    /// (`backwards` or `upside_down` on an `ATTDEF` or `INSERT` value text).
+    ///
+    /// The writer omits both keys at their default (`false`), so a document
+    /// with ordinary attributes keeps its minor-14 payload and lower minor. A
+    /// present `true` is the only evidence of the tier: a pre-68 reader refuses
+    /// the unknown text field instead of drawing the run unmirrored.
+    pub fn has_attribute_text_generation(&self) -> bool {
+        fn text_has_generation(value: Option<&serde_json::Value>) -> bool {
+            let Some(text) = value else {
+                return false;
+            };
+            ["backwards", "upside_down"].iter().any(|key| {
+                text.get(*key)
+                    .and_then(serde_json::Value::as_bool)
+                    .unwrap_or(false)
+            })
+        }
+        self.shards
+            .iter()
+            .flat_map(|shard| shard.elements.iter())
+            .any(|element| {
+                let Some(geometry) = element.payload.get("geometry") else {
+                    return false;
+                };
+                match geometry.get("class").and_then(serde_json::Value::as_str) {
+                    Some("cad:AttributeDefinition") => text_has_generation(geometry.get("text")),
+                    Some("cad:Insert") => geometry
+                        .get("attributes")
+                        .and_then(serde_json::Value::as_array)
+                        .is_some_and(|values| {
+                            values
+                                .iter()
+                                .any(|value| text_has_generation(value.get("text")))
+                        }),
+                    _ => false,
+                }
+            })
+    }
+
     /// Whether this document carries persisted named views (`tables/views.json`,
     /// minor 18).
     ///

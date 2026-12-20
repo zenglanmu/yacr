@@ -74,6 +74,12 @@ pub struct AttributeText {
     pub font: Option<String>,
     /// DXF group 51 oblique angle in radians (`0.0` is upright).
     pub oblique: f64,
+    /// `Backwards`: DXF group 71 bit `2` (mirror in X). The whole run is
+    /// reflected, not individual characters (unlike MTEXT inline formatting).
+    pub backwards: bool,
+    /// `Upside down`: DXF group 71 bit `4` (mirror in Y). Independent of
+    /// [`Self::backwards`]; the whole run is flipped vertically.
+    pub upside_down: bool,
 }
 
 impl Default for AttributeText {
@@ -90,6 +96,8 @@ impl Default for AttributeText {
             line_spacing: TextLineSpacing::default(),
             font: None,
             oblique: 0.0,
+            backwards: false,
+            upside_down: false,
         }
     }
 }
@@ -97,11 +105,14 @@ impl Default for AttributeText {
 impl AttributeText {
     /// The flat-text geometry for a run with `text`, in the same placement.
     ///
-    /// `oblique` has no field on [`SemanticGeometry::Text`]: it is kept on the
-    /// attribute and intentionally **not** folded into the synthesized text, so a
-    /// display consumer that only knows `TEXT` renders an upright run instead of
-    /// silently approximating a slant. Bounds and plain-text extraction can use
-    /// this image; slanted rendering is the representation lane's decision.
+    /// `backwards` uses the flat text's own `mirrored` field (the same DXF
+    /// group-71 bit 2). `oblique` has no field on [`SemanticGeometry::Text`] and
+    /// `upside_down` (bit 4) has no flat-text field: both are intentionally
+    /// **not** folded into the synthesized text, so a display consumer that
+    /// only knows `TEXT` renders an upright run instead of silently
+    /// approximating a slant or a vertical flip. Bounds and plain-text
+    /// extraction can use this image; slanted/flipped rendering is the
+    /// representation lane's decision.
     pub fn as_text(&self, text: impl Into<String>) -> SemanticGeometry {
         SemanticGeometry::Text {
             text: text.into(),
@@ -115,7 +126,12 @@ impl AttributeText {
             wrap_width: self.wrap_width,
             width_factor: self.width_factor,
             line_spacing: self.line_spacing,
-            mirrored: false,
+            // DXF group 71 bit 2 ("backward") is the same whole-run reflection
+            // the flat text model calls `mirrored`. `upside_down` (bit 4) has
+            // no flat-text field, just like `oblique`: it is intentionally not
+            // folded into `mirrored` so a text-only consumer draws an upright
+            // run instead of silently approximating a vertical flip.
+            mirrored: self.backwards,
         }
     }
 }

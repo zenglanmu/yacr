@@ -144,6 +144,9 @@ pub(crate) const FORMAT_MINOR_PLOT_DEVICE_STYLE: u32 = 66;
 /// A layout viewport carries the minor-67 `off` display flag, or the drawing
 /// header carries a non-default `maxactvp`.
 pub(crate) const FORMAT_MINOR_LAYOUT_VIEWPORT_P2: u32 = 67;
+/// An attribute's text carries a minor-68 `backwards` or `upside_down`
+/// generation flag (DXF group 71 bits 2/4).
+pub(crate) const FORMAT_MINOR_ATTRIBUTE_TEXT_GENERATION: u32 = 68;
 /// Per-target feature rollback markers (minor 52).
 pub(crate) const FORMAT_MINOR_FEATURE_ROLLBACK_MULTI: u32 = 52;
 const _: () = assert!(FORMAT_MINOR_MATERIAL_TEXTURES + 1 == FORMAT_MINOR_CAST_SHADOWS);
@@ -158,6 +161,8 @@ const _: () = assert!(FORMAT_MINOR_LAYOUT_VIEWPORT_FRAMES + 1 == FORMAT_MINOR_HA
 const _: () = assert!(FORMAT_MINOR_HATCH_ASSOC + 1 == FORMAT_MINOR_TABLE_CELL_FORMAT_STATE);
 const _: () = assert!(FORMAT_MINOR_TABLE_CELL_FORMAT_STATE + 1 == FORMAT_MINOR_PLOT_DEVICE_STYLE);
 const _: () = assert!(FORMAT_MINOR_PLOT_DEVICE_STYLE + 1 == FORMAT_MINOR_LAYOUT_VIEWPORT_P2);
+const _: () =
+    assert!(FORMAT_MINOR_LAYOUT_VIEWPORT_P2 + 1 == FORMAT_MINOR_ATTRIBUTE_TEXT_GENERATION);
 const _: () = assert!(FORMAT_MINOR_BOM_TEMPLATES + 1 == FORMAT_MINOR_MATERIAL_TEXTURES);
 const _: () = assert!(FORMAT_MINOR_DRAWING_BOM + 1 == FORMAT_MINOR_DRAWING_BOM_TEMPLATE);
 const _: () = assert!(FORMAT_MINOR_FEATURE_HISTORY + 1 == FORMAT_MINOR_DRAWING_BOM);
@@ -203,10 +208,17 @@ const _: () = assert!(FORMAT_MINOR_PLAIN + 1 == FORMAT_MINOR_RESOURCES);
 /// tier here is about archive entries and the header flag, both of which the
 /// store already models.
 pub(crate) fn document_minor(snapshot: &DocumentSnapshot) -> u32 {
-    // Layout viewport on/off and the drawing-header MAXACTVP are the newest
-    // tier: a minor-66 reader refuses the unknown viewport key or header
-    // variable instead of dropping the display state. The writer omits both
-    // keys at their defaults, so ordinary documents keep their lower minor.
+    // Attribute text generation flags are the newest tier: a minor-67 reader
+    // refuses the unknown `backwards`/`upside_down` text keys instead of
+    // dropping them. The writer omits both at their default, so ordinary
+    // attributes keep their lower minor.
+    if snapshot.has_attribute_text_generation() {
+        return FORMAT_MINOR_ATTRIBUTE_TEXT_GENERATION;
+    }
+    // Layout viewport on/off and the drawing-header MAXACTVP are the next tier:
+    // a minor-66 reader refuses the unknown viewport key or header variable
+    // instead of dropping the display state. The writer omits both keys at
+    // their defaults, so ordinary documents keep their lower minor.
     if snapshot.has_viewport_p2() {
         return FORMAT_MINOR_LAYOUT_VIEWPORT_P2;
     }

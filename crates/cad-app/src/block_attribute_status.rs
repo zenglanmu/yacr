@@ -99,6 +99,10 @@ pub struct InsertAttributeTextRow {
     pub wrap_width: Option<f64>,
     /// Oblique angle in degrees (the domain stores radians).
     pub oblique: f64,
+    /// Whole-run X mirror (`Backwards`, DXF group 71 bit 2).
+    pub backwards: bool,
+    /// Whole-run Y mirror (`Upside down`, DXF group 71 bit 4).
+    pub upside_down: bool,
 }
 
 /// The layer/appearance fields of one stored value (`EATTEDIT` Properties).
@@ -290,6 +294,8 @@ fn value_row(
             v_align: value.text.v_align,
             wrap_width: value.text.wrap_width,
             oblique: value.text.oblique.to_degrees(),
+            backwards: value.text.backwards,
+            upside_down: value.text.upside_down,
         },
         properties: InsertAttributePropertiesRow {
             layer: drawing.layer(value.layer).map(|layer| layer.name.clone()),

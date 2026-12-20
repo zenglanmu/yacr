@@ -284,9 +284,10 @@ impl ObjectReader {
     /// A boolean whose **key may be absent** (absent → `false`).
     ///
     /// This is the documented absent-means-`false` exception for
-    /// `cad:Text.mirrored` (minor 15): a minor-14 payload has no key at all, and
-    /// the writer omits it when the flag is false so an ordinary document keeps
-    /// the older minor. Any present non-boolean value is still an error.
+    /// `cad:Text.mirrored` (minor 15) and the attribute text generation flags
+    /// (`backwards`/`upside_down`, minor 68): an older payload has no key at all,
+    /// and the writer omits it when the flag is false so an ordinary document
+    /// keeps the older minor. Any present non-boolean value is still an error.
     pub(crate) fn boolean_if_present(&mut self, field: &'static str) -> Result<bool, JsonError> {
         match self.map.remove(field) {
             None => Ok(false),

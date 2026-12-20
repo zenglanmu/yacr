@@ -12,12 +12,14 @@
 //!   [HEIGHT <h>] [ROTATION <degrees>] [STYLE <name>]
 //!   [JUSTIFY <left|center|right> <baseline|bottom|middle|top>] [ORDER <n>]
 //!   [WIDTH <factor>] [WRAP <width>] [OBLIQUE <degrees>] [CONSTANT]
-//!   [INVISIBLE] [VERIFY] [PRESET] [LOCK] [ANNOTATIVE]`
+//!   [INVISIBLE] [VERIFY] [PRESET] [LOCK] [ANNOTATIVE] [BACKWARDS]
+//!   [UPSIDE_DOWN]`
 //! * `ATTEDIT` / `-ATTEDIT` / `ATTIPEDIT` / `GATTE <block> <tag> <value>`
 //! * `EATTEDIT <block> <tag>=<value> [<tag>=<value> ...]
 //!   [POSITION <x> <y> [<z>]] [HEIGHT <h>] [ROTATION <degrees>]
 //!   [STYLE <name>] [JUSTIFY <h> <v>] [WIDTH <factor>]
 //!   [OBLIQUE <degrees>] [WRAP <width>] [ANNOTATIVE ON|OFF]
+//!   [BACKWARDS ON|OFF] [UPSIDE_DOWN ON|OFF]
 //!   [LAYER <name>] [COLOR <token>] [LINETYPE <token>] [LINEWEIGHT <token>]`
 //! * `ATTSYNC <block>`
 //! * `BATTORDER <block> <tag>,<tag>,...`
@@ -124,6 +126,12 @@ pub fn parse_attribute_definition(argument: &str) -> Option<AttributeDefinitionC
             "OBLIQUE" => {
                 payload.oblique = parse_number(tokens.get(index)?)?.to_radians();
                 index += 1;
+            }
+            "BACKWARDS" => {
+                payload.backwards = true;
+            }
+            "UPSIDE_DOWN" | "UPSIDEDOWN" => {
+                payload.upside_down = true;
             }
             "STYLE" => {
                 let name = tokens.get(index)?.clone();
@@ -269,6 +277,14 @@ pub fn parse_eattedit(argument: &str) -> Option<AttributeEditCommand> {
             }
             "ANNOTATIVE" => {
                 edit.annotative = Some(parse_boolean(tokens.get(index + 1)?)?);
+                index += 2;
+            }
+            "BACKWARDS" => {
+                edit.backwards = Some(parse_boolean(tokens.get(index + 1)?)?);
+                index += 2;
+            }
+            "UPSIDE_DOWN" | "UPSIDEDOWN" => {
+                edit.upside_down = Some(parse_boolean(tokens.get(index + 1)?)?);
                 index += 2;
             }
             "LAYER" => {
@@ -597,6 +613,9 @@ fn is_option(token: &str) -> bool {
             | "WIDTH"
             | "WRAP"
             | "OBLIQUE"
+            | "BACKWARDS"
+            | "UPSIDE_DOWN"
+            | "UPSIDEDOWN"
             | "STYLE"
             | "JUSTIFY"
             | "ANNOTATIVE"
@@ -757,7 +776,7 @@ mod tests {
         let edit = parse_eattedit(
             "TITLE ROOM=B STYLE Header JUSTIFY RIGHT TOP HEIGHT 3.5 ROTATION 45 WIDTH 0.8 \
              OBLIQUE 15 WRAP 10 ANNOTATIVE ON LAYER DETAIL COLOR #ff0000 LINETYPE DASHED \
-             LINEWEIGHT 0.35",
+             LINEWEIGHT 0.35 BACKWARDS ON UPSIDE_DOWN OFF",
         )
         .expect("enhanced grammar");
         assert_eq!(edit.style.as_deref(), Some("Header"));
@@ -773,6 +792,8 @@ mod tests {
         assert_eq!(edit.color.as_deref(), Some("#ff0000"));
         assert_eq!(edit.linetype.as_deref(), Some("DASHED"));
         assert_eq!(edit.lineweight.as_deref(), Some("0.35"));
+        assert_eq!(edit.backwards, Some(true));
+        assert_eq!(edit.upside_down, Some(false));
         assert!(edit.has_option_edits());
 
         // WRAP 0 is the documented clear form; the parser accepts it.
@@ -793,9 +814,25 @@ mod tests {
             "TITLE ROOM=B COLOR",
             "TITLE ROOM=B LINETYPE",
             "TITLE ROOM=B LINEWEIGHT",
+            "TITLE ROOM=B BACKWARDS",
+            "TITLE ROOM=B BACKWARDS MAYBE",
+            "TITLE ROOM=B UPSIDE_DOWN",
+            "TITLE ROOM=B UPSIDE_DOWN MAYBE",
+            "TITLE ROOM=B UPSIDEDOWN MAYBE",
         ] {
             assert_eq!(parse_eattedit(text), None, "{text}");
         }
+        // Both generation-flag spellings parse an ON/OFF boolean.
+        let generation = parse_eattedit("TITLE ROOM=B BACKWARDS OFF UPSIDEDOWN ON")
+            .expect("generation-flag grammar");
+        assert_eq!(generation.backwards, Some(false));
+        assert_eq!(generation.upside_down, Some(true));
+        assert!(generation.has_option_edits());
+        let definition_generation =
+            parse_attribute_definition("TITLE ROOM A BACKWARDS UPSIDE_DOWN")
+                .expect("definition generation flags");
+        assert!(definition_generation.backwards);
+        assert!(definition_generation.upside_down);
         assert_eq!(
             parse_attribute_definition("TITLE ROOM A JUSTIFY SIDEWAYS MIDDLE"),
             None

@@ -36,6 +36,8 @@ pub(crate) fn attribute_text(x: f64, y: f64, height: f64) -> AttributeText {
         line_spacing: TextLineSpacing::default(),
         font: None,
         oblique: 0.0,
+        backwards: false,
+        upside_down: false,
     }
 }
 pub(crate) fn definition_geometry(
@@ -295,6 +297,8 @@ pub(crate) fn definition_payload(tag: &str, default_value: &str) -> AttributeDef
         width_factor: 1.0,
         wrap_width: None,
         oblique: 0.0,
+        backwards: false,
+        upside_down: false,
         style: None,
         h_align: TextAlignH::Left,
         v_align: TextAlignV::Baseline,
@@ -546,6 +550,8 @@ pub(crate) fn attdef_writes_on_a_blank_document_that_carries_the_standard_style(
                     width_factor: 1.0,
                     wrap_width: None,
                     oblique: 0.0,
+                    backwards: false,
+                    upside_down: false,
                     style: None,
                     h_align: TextAlignH::Left,
                     v_align: TextAlignV::Baseline,

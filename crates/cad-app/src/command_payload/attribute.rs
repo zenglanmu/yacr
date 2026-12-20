@@ -34,6 +34,10 @@ pub struct AttributeDefinitionCommand {
     pub width_factor: f64,
     pub wrap_width: Option<f64>,
     pub oblique: f64,
+    /// `BACKWARDS`: DXF group 71 bit 2, mirror the whole run in X.
+    pub backwards: bool,
+    /// `UPSIDE_DOWN`: DXF group 71 bit 4, mirror the whole run in Y.
+    pub upside_down: bool,
     /// `STYLE <name>`: the text style the definition resolves through; `None`
     /// keeps the session's current text style (the historical behaviour).
     pub style: Option<String>,
@@ -57,6 +61,8 @@ impl Default for AttributeDefinitionCommand {
             width_factor: 1.0,
             wrap_width: None,
             oblique: 0.0,
+            backwards: false,
+            upside_down: false,
             style: None,
             h_align: TextAlignH::Left,
             v_align: TextAlignV::Baseline,
@@ -108,6 +114,12 @@ pub struct AttributeEditCommand {
     pub width_factor: Option<f64>,
     /// `EATTEDIT OBLIQUE <degrees>`: oblique angle in radians.
     pub oblique: Option<f64>,
+    /// `EATTEDIT BACKWARDS ON|OFF`: mirror the text run in X (DXF group 71
+    /// bit 2); `None` keeps the stored flag.
+    pub backwards: Option<bool>,
+    /// `EATTEDIT UPSIDEDOWN ON|OFF`: mirror the text run in Y (DXF group 71
+    /// bit 4); `None` keeps the stored flag.
+    pub upside_down: Option<bool>,
     /// `EATTEDIT WRAP <width>`: linear wrap boundary; `Some(0.0)` clears it.
     pub wrap_width: Option<f64>,
     /// `EATTEDIT ANNOTATIVE ON|OFF`: the value's own annotative flag.
@@ -136,6 +148,8 @@ impl Default for AttributeEditCommand {
             v_align: None,
             width_factor: None,
             oblique: None,
+            backwards: None,
+            upside_down: None,
             wrap_width: None,
             annotative: None,
             layer: None,
@@ -157,6 +171,8 @@ impl AttributeEditCommand {
             || self.v_align.is_some()
             || self.width_factor.is_some()
             || self.oblique.is_some()
+            || self.backwards.is_some()
+            || self.upside_down.is_some()
             || self.wrap_width.is_some()
             || self.annotative.is_some()
             || self.layer.is_some()

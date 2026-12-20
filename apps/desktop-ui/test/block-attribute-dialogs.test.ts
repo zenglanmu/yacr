@@ -255,6 +255,8 @@ test('the editor Text Options and Properties command is real and diff-only', () 
       vAlign: 'baseline' as const,
       wrapWidth: null,
       oblique: 0,
+      backwards: false,
+      upsideDown: false,
     },
     properties: { layer: '0', color: 'ByLayer', linetype: 'ByLayer', lineweight: 'ByLayer' },
   };
@@ -273,6 +275,8 @@ test('the editor Text Options and Properties command is real and diff-only', () 
     hAlign: 'center' as const,
     vAlign: 'middle' as const,
     annotative: true,
+    backwards: true,
+    upsideDown: true,
     layer: 'DETAIL',
     color: '#ff0000',
     linetype: 'DASHED',
@@ -284,7 +288,8 @@ test('the editor Text Options and Properties command is real and diff-only', () 
   assert.equal(
     command,
     'EATTEDIT door DOOR1=DOOR2 HEIGHT 3.5 ROTATION 45 WIDTH 0.8 OBLIQUE 15 WRAP 10 '
-      + 'STYLE Header JUSTIFY CENTER MIDDLE ANNOTATIVE ON LAYER DETAIL COLOR #ff0000 '
+      + 'STYLE Header JUSTIFY CENTER MIDDLE ANNOTATIVE ON BACKWARDS ON UPSIDEDOWN ON '
+      + 'LAYER DETAIL COLOR #ff0000 '
       + 'LINETYPE DASHED LINEWEIGHT 0.35',
   );
   assert.equal(isEnhancedAttributeEditArgument(command.slice('EATTEDIT '.length)), true);
@@ -317,6 +322,33 @@ test('the editor Text Options and Properties command is real and diff-only', () 
     }),
     { kind: 'command', command: 'EATTEDIT door DOOR1=DOOR3' },
   );
+  // The generation flags are real diff-only writes; turning a stored flag off
+  // sends the explicit OFF token, and the local grammar admits the line.
+  const biasedRow = {
+    ...row,
+    text: { ...row.text, backwards: true, upsideDown: true },
+  };
+  const unbiased = enhancedAttributeDraftFor(biasedRow);
+  assert.equal(unbiased.backwards, true);
+  assert.equal(unbiased.upsideDown, true);
+  const cleared = enhancedAttributeRowCommand('door', 'DOOR1', biasedRow, {
+    ...unbiased, backwards: false, upsideDown: false,
+  });
+  assert.deepEqual(cleared, {
+    kind: 'command', command: 'EATTEDIT door DOOR1=DOOR2 BACKWARDS OFF UPSIDEDOWN OFF',
+  });
+  if (cleared.kind === 'command') {
+    assert.equal(isEnhancedAttributeEditArgument(cleared.command.slice('EATTEDIT '.length)), true);
+  }
+  const turnedOn = enhancedAttributeRowCommand('door', 'DOOR1', row, {
+    ...clean, backwards: true, upsideDown: true,
+  });
+  assert.deepEqual(turnedOn, {
+    kind: 'command', command: 'EATTEDIT door DOOR1=DOOR2 BACKWARDS ON UPSIDEDOWN ON',
+  });
+  // Both spelling variants are admitted by the local grammar.
+  assert.equal(isEnhancedAttributeEditArgument('door DOOR1=DOOR2 UPSIDE_DOWN ON'), true);
+  assert.equal(isEnhancedAttributeEditArgument('door DOOR1=DOOR2 BACKWARDS maybe'), false);
 });
 
 test('the strict status parser accepts the additive text/properties rows and rejects malformed ones', () => {
@@ -336,6 +368,8 @@ test('the strict status parser accepts the additive text/properties rows and rej
             vAlign: 'middle',
             wrapWidth: 10,
             oblique: 5,
+            backwards: false,
+            upsideDown: true,
           },
           properties: {
             layer: '0',
@@ -355,6 +389,8 @@ test('the strict status parser accepts the additive text/properties rows and rej
   for (const bad of [
     { ...withText, selectedInsert: { ...withText.selectedInsert, attributes: [{ ...withText.selectedInsert.attributes[0], text: { ...withText.selectedInsert.attributes[0].text, height: 0 } }] } },
     { ...withText, selectedInsert: { ...withText.selectedInsert, attributes: [{ ...withText.selectedInsert.attributes[0], text: { ...withText.selectedInsert.attributes[0].text, hAlign: 'justify' } }] } },
+    { ...withText, selectedInsert: { ...withText.selectedInsert, attributes: [{ ...withText.selectedInsert.attributes[0], text: { ...withText.selectedInsert.attributes[0].text, backwards: 'yes' } }] } },
+    { ...withText, selectedInsert: { ...withText.selectedInsert, attributes: [{ ...withText.selectedInsert.attributes[0], text: { ...withText.selectedInsert.attributes[0].text, upsideDown: 1 } }] } },
     { ...withText, selectedInsert: { ...withText.selectedInsert, attributes: [{ ...withText.selectedInsert.attributes[0], properties: { ...withText.selectedInsert.attributes[0].properties, color: 7 } }] } },
     { ...withText, selectedInsert: { ...withText.selectedInsert, attributes: [{ ...withText.selectedInsert.attributes[0], text: 'bad' }] } },
   ]) {
@@ -574,7 +610,9 @@ test('the dialogs mount through the shared chrome surfaces and the one funnel', 
   assert.ok(editor.includes('enhancedAttributeRowCommand('));
   assert.ok(editor.includes('enhancedAttributeDraftFor('));
   assert.ok(editor.includes('await shell.submitCommand(plan.command)'));
-  assert.ok(editor.includes('ATTRIBUTE_TEXT_OPTION_FIELDS'));
+  assert.ok(editor.includes('id="enhanced-attribute-editor-backwards"'));
+  assert.ok(editor.includes('id="enhanced-attribute-editor-upside-down"'));
+  assert.equal(editor.includes('pending.text_options'), false, 'no pending Text Options sentence remains');
   assert.ok(editor.includes('ATTRIBUTE_PROPERTY_FIELDS'));
   for (const id of ['enhanced-attribute-editor-height', 'enhanced-attribute-editor-style',
     'enhanced-attribute-editor-align-h', 'enhanced-attribute-editor-align-v',

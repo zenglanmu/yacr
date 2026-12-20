@@ -178,7 +178,8 @@ pub enum FieldKind {
     Params,
     /// `AttributeFlags` (the six `ATTDEF` behaviour booleans, ADR-0055).
     AttributeFlags,
-    /// `AttributeText` (an attribute's placement, plus the oblique angle).
+    /// `AttributeText` (an attribute's placement, the oblique angle and the
+    /// DXF group-71 `backwards`/`upside_down` generation flags).
     AttributeText,
     /// `Vec<AttributeValue>` on `cad:Insert`: the values one block reference
     /// carries (ADR-0055).
