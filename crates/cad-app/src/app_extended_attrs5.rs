@@ -163,9 +163,9 @@ impl Application {
             ));
             diagnostics.push(diagnostic(
                 "classicxref.unload_command",
-                "CLASSICXREF: unloading keeps the external-reference row, block definitions, \
-                 xref-dependent layers and member entities and hides the instances; undo \
-                 restores the previous status and display"
+                "CLASSICXREF: `-XREF UNLOAD <name...>` keeps the external-reference row, block \
+                 definitions, xref-dependent layers and member entities and hides the \
+                 instances; undo restores the previous status and display"
                     .into(),
             ));
             for (code, action) in [
