@@ -146,6 +146,17 @@ impl Application {
                     .mleader_style(id)
                     .cloned()
                     .ok_or_else(|| mleader_style_unknown(&name))?;
+                // Standard protection takes precedence over the current-style
+                // guard, matching the database validator and the Manager UI:
+                // deleting Standard while it is current still names the
+                // permanent `standard_undeletable` refusal.
+                if before.name == MLeaderStyle::STANDARD_NAME {
+                    return Err(CadError::InvalidInput(format!(
+                        "mleaderstyle.standard_undeletable: multileader style '{}' is the \
+                         style MLEADER creation resolves and cannot be deleted",
+                        before.name
+                    )));
+                }
                 if session
                     .current_mleader_style
                     .eq_ignore_ascii_case(before.name.trim())

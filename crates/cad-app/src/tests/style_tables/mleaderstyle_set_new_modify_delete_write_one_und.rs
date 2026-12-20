@@ -38,6 +38,7 @@ pub(crate) fn mleaderstyle_set_new_modify_delete_write_one_undo_each() {
     let row = drawing(&app).mleader_style_by_name("Callout").unwrap();
     assert_eq!(row.text_height, 3.5);
     assert_eq!(row.path_type, cad_domain::MLeaderPathType::Spline);
+    assert_eq!(undo_depth(&app), 2, "MODIFY is one undo step");
 
     // The new style became current; the Manager Delete guard and the host both
     // refuse to delete the session's current style.
@@ -56,6 +57,7 @@ pub(crate) fn mleaderstyle_set_new_modify_delete_write_one_undo_each() {
     );
     assert_eq!(revision(&app), before_current_delete);
     assert_eq!(session.current_mleader_style_name(), "Callout");
+    assert_eq!(undo_depth(&app), 2, "a refused delete writes no undo step");
 
     mleader_command(
         &mut app,
@@ -66,6 +68,7 @@ pub(crate) fn mleaderstyle_set_new_modify_delete_write_one_undo_each() {
     )
     .expect("MLEADERSTYLE SET");
     assert_eq!(session.current_mleader_style_name(), "Standard");
+    assert_eq!(undo_depth(&app), 2, "SET is session state only");
 
     mleader_command(
         &mut app,
@@ -76,7 +79,10 @@ pub(crate) fn mleaderstyle_set_new_modify_delete_write_one_undo_each() {
     )
     .expect("MLEADERSTYLE DELETE");
     assert!(drawing(&app).mleader_style_by_name("Callout").is_none());
+    assert_eq!(undo_depth(&app), 3, "DELETE is one undo step");
 
+    // Standard is still current here; its permanent protection is reported
+    // before the current-style guard.
     let error = mleader_command(
         &mut app,
         &mut session,
@@ -89,6 +95,7 @@ pub(crate) fn mleaderstyle_set_new_modify_delete_write_one_undo_each() {
         format!("{error}").contains("mleaderstyle.standard_undeletable"),
         "{error}"
     );
+    assert_eq!(undo_depth(&app), 3, "a refused Standard delete writes no undo step");
 }
 
 // ---------------------------------------------------------------------------
