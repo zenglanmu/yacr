@@ -291,7 +291,14 @@ fn xref_patch_combined_apply_is_one_revision_and_the_row_shape_round_trips() {
     assert!(db.layers().all(|layer| layer.name != "XREF-A|WALLS"));
 
     let after = snapshot(&db);
-    assert!(after.tables.get(TableKind::ExternalReferences).is_none());
+    // The snapshot always writes all ten row tables, including empty ones (so
+    // a reader never guesses "missing" vs "not modelled"); the detached xref
+    // table is therefore present and empty.
+    let rows = after
+        .tables
+        .get(TableKind::ExternalReferences)
+        .expect("the empty xref table is still written");
+    assert!(rows.is_empty(), "the detached xref row is gone: {rows:?}");
     let hydrated = DrawingDatabase::from_snapshot(&after).expect("post-detach reopen");
     assert!(hydrated.external_reference("XREF-A").is_none());
     assert!(hydrated.block(BlockId(3)).is_none());
