@@ -733,6 +733,19 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
       return path.toLowerCase().endsWith('.csv');
     },
   }),
+  /**
+   * `BIMEXPORT <path.csv>`: export every BIM component of the open document to
+   * a CSV file. The whole trimmed tail is the path (it may contain spaces); the
+   * host owns the write.
+   */
+  BIMEXPORT: Object.freeze({
+    parse: (argument: string) => {
+      const path = argument.trim();
+      if (path === '') return false;
+      if (/[\u0000-\u001f\u007f-\u009f]/.test(path)) return false;
+      return path.toLowerCase().endsWith('.csv');
+    },
+  }),
   // The UCS family (`UCS`, `UCSMAN`, `PLAN`, `UCSICON`) shares one grammar
   // module. Appended last so no shipped row moves.
   ...UCS_ARGUMENT_COMMANDS,

@@ -134,7 +134,7 @@ export const HOST_NAMES_HEAD: string[] = [
   // (2026-12-14): the feature-history and paper-table typed writes. The Rust lane
   // adds the same names; this mirror stands in for the loaded vocabulary and
   // never proves the host advertises them.
-  'FEATUREDELETE', 'FEATUREREORDER', 'WELDCUTLIST', 'SHEETLIST', 'MATLIST', 'BOMEXPORT',
+  'FEATUREDELETE', 'FEATUREREORDER', 'WELDCUTLIST', 'SHEETLIST', 'MATLIST', 'BOMEXPORT', 'BIMEXPORT',
   // SLOT (2026-12-14): the mechanical sketch slot's typed five-value line.
   'SLOT',
   // BLOCK (2026-11-01): the block **definition** command. It starts from the

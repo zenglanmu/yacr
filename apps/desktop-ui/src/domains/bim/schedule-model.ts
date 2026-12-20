@@ -153,3 +153,50 @@ export function scheduleRows(
     };
   });
 }
+
+/**
+ * Whether a typed destination is inside the `BIMEXPORT` path grammar.
+ *
+ * The path is one opaque tail (it may contain spaces) ending in `.csv`; control
+ * characters and an empty path are refused locally. Every semantic refusal
+ * (missing directory, unwritable carrier, empty document) stays the host's.
+ */
+export function bimExportPathValid(path: string): boolean {
+  const trimmed = path.trim();
+  if (trimmed === '') return false;
+  if (/[\u0000-\u001f\u007f-\u009f]/.test(trimmed)) return false;
+  return trimmed.toLowerCase().endsWith('.csv');
+}
+
+/**
+ * The typed `BIMEXPORT <path.csv>` line, or `null` outside the grammar.
+ *
+ * The tail keeps the spelling the user typed (the command-text table preserves
+ * the `BIMEXPORT` path tail), so a case-sensitive filesystem path is not
+ * upper-cased on the way to the host.
+ */
+export function bimExportCommand(path: string): string | null {
+  const trimmed = path.trim();
+  return bimExportPathValid(trimmed) ? `BIMEXPORT ${trimmed}` : null;
+}
+
+/**
+ * Whether the Schedules panel's Export action may dispatch one line.
+ *
+ * A drawing must be open, the host must admit `BIMEXPORT`, the document must
+ * have at least one BIM component (the export is document-wide, not the current
+ * group) and the destination must be inside the path grammar. When this is
+ * false the button is disabled instead of firing a line that can only fail.
+ */
+export function bimExportReady(input: {
+  readonly path: string;
+  readonly documentOpen: boolean;
+  readonly commandAdmitted: boolean;
+  readonly componentTotal: number | null;
+}): boolean {
+  return input.documentOpen
+    && input.commandAdmitted
+    && input.componentTotal !== null
+    && input.componentTotal > 0
+    && bimExportCommand(input.path) !== null;
+}

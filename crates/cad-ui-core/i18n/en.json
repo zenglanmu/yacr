@@ -8745,5 +8745,14 @@
   "properties.topbar.pickadd_on": "Adds to the current selection set (PICKADD = {value})",
   "properties.topbar.pickadd_off": "Replaces the current selection set (PICKADD = {value})",
   "system_variables.reference.user_settings": "User-settings",
-  "system_variables.desc.pickadd": "Controls whether subsequent click selections replace the current selection set or add to it: 0 turns PICKADD off (selected objects replace the selection set; hold Shift to add), 1 turns PICKADD on (each selected object is added to the selection set; hold Shift to remove), 2 (initial value) turns PICKADD on and keeps objects selected after the SELECT command (hold Shift to remove), and 3 turns PICKADD off (selected objects replace the selection set; hold Shift to add). This build stores the value as session state (the reference column is User-settings), never writes it into the drawing and records no revision or undo step; read and write it with SETVAR PICKADD / SYSVDLG PICKADD, and the Properties palette top-bar toggle switches between on (1) and off (0)."
+  "system_variables.desc.pickadd": "Controls whether subsequent click selections replace the current selection set or add to it: 0 turns PICKADD off (selected objects replace the selection set; hold Shift to add), 1 turns PICKADD on (each selected object is added to the selection set; hold Shift to remove), 2 (initial value) turns PICKADD on and keeps objects selected after the SELECT command (hold Shift to remove), and 3 turns PICKADD off (selected objects replace the selection set; hold Shift to add). This build stores the value as session state (the reference column is User-settings), never writes it into the drawing and records no revision or undo step; read and write it with SETVAR PICKADD / SYSVDLG PICKADD, and the Properties palette top-bar toggle switches between on (1) and off (0).",
+  "draw.kind.bimexport": "Export BIM schedule (CSV)",
+  "bim.schedule.export": "Export CSV",
+  "bim.schedule.export_path": "CSV file path",
+  "bim.schedule.export_placeholder": "path/to/schedule.csv",
+  "bim.schedule.export_hint": "Writes every BIM component in the open drawing to a CSV file through the host file channel (columns: Category, Name, Level, Type, Material, EntityIds; missing values are left blank and EntityIds are joined with `;`). The export covers the whole document, not just the current group; the drawing itself is not modified. Carriers without a writable filesystem refuse with unsupported-runtime: bim-export.",
+  "bim.schedule.export_no_document": "Open a drawing to export its BIM schedule.",
+  "bim.schedule.export_empty": "This drawing has no BIM components to export.",
+  "bim.schedule.export_path_invalid": "Enter a destination path ending in .csv.",
+  "bim.schedule.export_unavailable": "This host does not admit BIMEXPORT, so nothing can be exported."
 }

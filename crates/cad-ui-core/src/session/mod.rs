@@ -88,6 +88,7 @@ mod select_entities;
 mod select_filter;
 mod settings;
 // SHAPE/MINSERT/ADDSELECTED typed dispatch (grammar in `commands::shape_block`).
+mod bim_export;
 mod bom_export;
 mod paint_arguments;
 mod protractor_arguments;

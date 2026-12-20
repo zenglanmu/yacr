@@ -294,4 +294,7 @@ export const DOCUMENT_SCOPED_COMMANDS_TAIL: readonly string[] = Object.freeze([
   'OLERESET',
   'OLESCALE',
   'OPENDWFMARKUP',
+  // The BIM schedule export reads the open document's BIM components before
+  // writing the file; the start page has nothing to export.
+  'BIMEXPORT',
 ]);

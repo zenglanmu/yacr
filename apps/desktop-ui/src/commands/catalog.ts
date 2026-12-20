@@ -181,4 +181,7 @@ export const COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.freeze([
   { id: 'SHEETLIST', labelKey: 'draw.kind.sheetlist', icon: 'table', group: 'annotate' },
   { id: 'MATLIST', labelKey: 'draw.kind.matlist', icon: 'table', group: 'annotate' },
   { id: 'BOMEXPORT', labelKey: 'draw.kind.bomexport', icon: 'table', group: 'annotate' },
+  // The BIM schedule CSV export: a real read-only export through the host file
+  // channel (`BIMEXPORT <path.csv>`), dispatched by the Schedules tray panel.
+  { id: 'BIMEXPORT', labelKey: 'draw.kind.bimexport', icon: 'table', group: 'annotate' },
 ]);

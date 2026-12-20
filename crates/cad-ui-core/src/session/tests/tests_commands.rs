@@ -10,6 +10,7 @@ mod assembly_arguments;
 mod attribute_file;
 mod battman_apply;
 mod bim_expansion_arguments;
+mod bim_export;
 mod bom_export;
 mod classic_status;
 mod clip_arguments;

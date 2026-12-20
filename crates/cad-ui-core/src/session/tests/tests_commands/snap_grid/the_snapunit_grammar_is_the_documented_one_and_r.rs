@@ -122,6 +122,7 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             "TABLESTYLE",
             "TABLEEXPORT",
             "BOMEXPORT",
+            "BIMEXPORT",
             // The 2026-11-07 view batch.
             "VIEW",
             "VIEWGO",
