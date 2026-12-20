@@ -198,6 +198,10 @@ Mask, AttributeDefinition, PointCloud
 - `Dimension`/`Hatch`/`MultiLeader`/`Table` 当前把 `display`（以及 `measurement`）原样持久化；
   打开时走 `from_persisted`，不重新合成，避免改变已存数据或拒绝历史非有限值。
 - `Insert.attributes` 是块属性值数组；`cad:AttributeDefinition` 是块成员实体。
+- `Hatch` 可带可选的 `assoc` 记录（minor 64）：
+  `{"paths":[{"loop_index":0,"boundaries":[<entity id>, ...]}]}`。它按存储环记录该环
+  的来源实体 id（`loop_index` 严格升序且在界内，实体列表非空且不重复）；仅为来源记录——
+  边界编辑不会自动重建 hatch；非关联 hatch 省略该键，与 pre-64 字段集逐字节一致。
 - `Mesh` 带 `uvs`/`texture`（minor 3）与 `pbr`（minor 4）；`texture` 是文档自有纹理键。
 - `Body3d` 可有 `kernel_record` sidecar（minor 57），保存内核精确 pcurve。
 - `PointCloud`（minor 62）存储本地到世界的 `transform`、可选的 `pointcloud` 内容寻址资源键、包围盒、`point_count` 与 `visible`；点字节位于 `resources/pointcloud/<key>`，不在元素内重复。

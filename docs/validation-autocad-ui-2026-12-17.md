@@ -5053,3 +5053,46 @@ HATCH 前端 Select Objects/视口默认边界集/关联性 pending；DynLock �
 
 边界：见各 lane 报告；HATCH 关联仅记录不自动重建；BATTMAN Apply/Select block/Settings pending；MTEXT Ribbon 仍 pending、Undo/Redo 未做；
 DYN 4 键行为 pending；viewport ON/OFF、剪裁删除、着色/MAXACTVP pending；本轮无新截图。
+
+
+### 第九十五轮文档收口补记（2026-12-20，docs-only）
+
+本节只记录文档同步与只读门禁；不新增运行/像素/真机证据。同步范围以 HEAD `02ec3ad5` 的已提交实现为准；
+上节「第九十五轮验证（已运行）」的 cargo/npm 数字来自实现 lane 的执行记录，**本 docs-only lane 未重跑
+`cargo`/`npm`/`tsc`（NOT RUN，按任务约束）**。
+
+- `docs/ymodel/README.md`、`reference.md`、`versioning.md`、`data-model.md` 及 `zh-CN/` 对应四页：同步
+  `FORMAT_MINOR = 64`；补 minor 64 条目（`cad:Hatch` 可选 `assoc` 的 `paths`：逐环 `loop_index` +
+  来源实体 `boundaries`，严格升序/在界/非空不重复；非关联/旧档省略该键，pre-64 字段集逐字节不变；
+  `FieldKind::HatchAssoc` → `hatch_assoc`）；说明该记录仅为来源记录（边界编辑不自动重建/降级）。
+- `docs/compatibility.md`：新增「第九十五轮能力同步」小节（HATCH 关联性 P0/minor 64：assoc.paths、
+  DXF 71/97/330、创建/编辑保留/重排、仅记录不重建；BATTMAN EDIT/REMOVE：tag 改名迁移值、constant/
+  最后属性/未知/重复/空编辑拒绝、Manager Edit/Remove、Apply/Select block/Settings/Help pending；
+  MTEXT 写回 UI P0：raw/plain 源映射、只读可选 textarea、B/I/U/Color（ACI）/Clear 真实选区、Ribbon
+  pending；DYN 7 键：持久化/SETVAR/SYSVDLG/SYSVARMONITOR、DYNPIVIS/DYNPICOORDS/DYNPIFORMAT 行为、
+  其余 4 键仅读写下行为 pending；布局视口 P1：MVIEW LOCK/HIDEPLOT/POLY、VPCLIP OBJECT/POLY、属性写
+  `viewport_locked`/`viewport_hide_plot`、MVSETUP/LAYOUTWIZARD 建帧、`ON/OFF`/`VPCLIP DELETE` 等具名拒绝）。
+  同时修正当前行/旧轮次行的 stale：HATCH 关联性「仅调研/未建模」、BATTMAN「Edit/Remove 无写」、
+  MTEXT「未接 UI」、DYN「7 键未做」、MVIEW/VPCLIP/MVSETUP/LAYOUTWIZARD 的旧选项/属性只读表述、
+  SYSVDLG「仅 15 个变量」（现闭集 39）；第 94 轮小节中已被落地的 pending 表述由第九十五轮小节显式取代。
+- `docs/autocad-2026-command-coverage.md`：新增「第九十五轮增补」（不改变 980 已实现计数），并更新
+  `HATCH`/`-HATCH`/`HATCHEDIT`、`BATTMAN`、`MTEXT`、`MVIEW`、`MVSETUP`、`VPCLIP`、`LAYOUTWIZARD`、
+  `SYSVDLG` 主行与索引行；修正 HATCH 关联性未来工作项（自动重建/失效规则仍缺）与旧审计行的过期表述。
+- `docs/shortcuts.md`：`VPCLIP` 行补 `POLY`/`OBJECT`/`DELETE` 拒绝；新增 `MVIEW` 行（创建 + LOCK/
+  HIDEPLOT + 具名拒绝选项）；修正 §4「HATCH 仍未实现：关联性」为「仅自动重建/降级仍缺（来源记录已实现，
+  minor 64）」；动态输入锁段补 7 键持久化/SETVAR 说明。
+- 仍 pending（本轮未写成已完成）：HATCH 边界编辑后的自动重建/降级（S5）、反应器、`ASSOCIATE`/
+  `DISASSOCIATE`、`DRAWORDER BOUNDARY`、实时预览、图案选择对话框、`HPGAPTOL`；BATTMAN `Apply changes
+  to existing references`/`Select block`/`Settings`/`Help`；MTEXT Ribbon 格式开关、对话框 Undo/Redo、
+  背景/分栏/字段；DYN 4 键行为与 `DYNMODE` 负值语义；视口显示 `ON/OFF`、`SHADEPLOT`、`MAXACTVP`、
+  `VPCLIP DELETE`（pre-clip 字段）、交互视口锁/拖拽；以上无真机/GPU/像素证据。
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `python3 scripts/check-command-docs.py` | **EXIT 0**：`OK: 0 mismatches`（778/5/2/216 selectors, 72 aliases, 785 canonical selectors；§2 rows 91） |
+| `python3 scripts/check-file-size.py` | **EXIT 0**：`file-size OK: 6013 code file(s), limit 1000 lines` |
+| `python3 scripts/check-file-naming.py` | **EXIT 0**：`file-naming OK` |
+| `git diff --check` | **EXIT 0** |
+
+边界：文档收口只核对 HEAD `02ec3ad5` 的已提交契约与前端接线；未运行 `cargo test`/`npm test`/`tsc`（NOT RUN，
+本轮未改代码/测试/UI/i18n）；无真机/GPU/像素/性能结论；Windows/macOS/Android/Web 运行时 NOT VERIFIED。
