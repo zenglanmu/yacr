@@ -127,9 +127,9 @@ fn refused_as_lower_minor(bytes: &[u8]) -> cad_db::StoreError {
 fn an_off_viewport_is_written_at_minor_sixty_seven_and_reads_back() {
     let bytes = write_bytes(&snapshot(true, None));
     assert_eq!(minor_of(&bytes), 67, "the viewport P2 tier");
-    assert_eq!(
-        minor_of(&bytes),
-        u64::from(cad_domain::ymodel::FORMAT_MINOR)
+    assert!(
+        u64::from(cad_domain::ymodel::FORMAT_MINOR) >= 67,
+        "the build ceiling includes the viewport P2 tier; newer feature tiers may sit above it"
     );
     let loaded = read_bytes(&bytes);
     assert!(loaded.snapshot.has_viewport_p2());
