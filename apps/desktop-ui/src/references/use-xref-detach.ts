@@ -93,10 +93,11 @@ export function useXrefDetach(): XrefDetachController {
 
   const requestDetach = useCallback((row: ReferenceRow) => {
     const current = stateRef.current;
+    // An in-flight submit owns the dialog; never open a second confirmation.
     if (current.phase === 'submitting') return;
     const refusal = xrefDetachRefusalKey(row, {
       documentOpen: latest.current.documentOpen,
-      busy: latest.current.pending || current.phase === 'submitting',
+      busy: latest.current.pending,
     });
     // A disabled row never opens a confirmation that pretends to be actionable.
     if (refusal !== null) return;

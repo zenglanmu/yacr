@@ -1,10 +1,11 @@
 // `-XREF DETACH "<name>"...` local admission.
 //
-// Mirrors the host's quote-aware `DETACH` shape: the keyword plus one or more
-// non-empty names (a name with spaces is one `"quoted"` token). Semantics stay
-// on the host: whether the name exists, whether it is nested, the cascade delete
-// and every refusal are the Rust lane's named answers. Bare `-XREF` keeps its
-// existing report funnel and never reaches this predicate.
+// Mirrors the host's quote-aware `DETACH` shape: `DETACH` (or its `D`
+// abbreviation) plus one or more non-empty names (a name with spaces is one
+// `"quoted"` token). Semantics stay on the host: whether the name exists,
+// whether it is nested, the cascade delete and every refusal are the Rust
+// lane's named answers. Bare `-XREF` keeps its existing report funnel and never
+// reaches this predicate.
 import { splitQuotedTokens } from './argument-extras-grammar.ts';
 import type { ArgumentSpec } from './argument-spec.ts';
 
@@ -13,8 +14,10 @@ export function isDashXrefArgument(argument: string): boolean {
   if (trimmed === '' || /[\u0000-\u001f\u007f-\u009f]/.test(trimmed)) return false;
   const parts = splitQuotedTokens(trimmed);
   if (parts === null || parts.length < 2) return false;
-  if (parts[0]?.toUpperCase() !== 'DETACH') return false;
-  return parts.slice(1).every(name => name.length > 0 && !/["\u0000-\u001f\u007f-\u009f]/.test(name));
+  const option = parts[0]?.toUpperCase();
+  if (option !== 'DETACH' && option !== 'D') return false;
+  return parts.slice(1).every(name =>
+    name.trim().length > 0 && !/["\u0000-\u001f\u007f-\u009f]/.test(name));
 }
 
 /** The `-XREF` typed-argument row for `ARGUMENT_COMMANDS`. */

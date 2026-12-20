@@ -351,9 +351,11 @@ test('-XREF admits DETACH with quote-aware names and preserves the typed name sp
   assert.ok(spec, '-XREF has a local argument grammar');
   assert.equal(spec.parse('DETACH "plan-base"'), true);
   assert.equal(spec.parse('detach "Base Plan" "Other"'), true);
+  assert.equal(spec.parse('D "plan-base"'), true, 'the host accepts the D abbreviation');
   assert.equal(spec.parse('DETACH "Base Plan" DETACH'), true, 'names are data, not keywords');
   assert.equal(spec.parse('DETACH'), false, 'DETACH needs at least one name');
   assert.equal(spec.parse('DETACH ""'), false, 'empty names are refused');
+  assert.equal(spec.parse('DETACH " "'), false, 'whitespace-only names are refused by the host');
   assert.equal(spec.parse('DETACH "unbalanced'), false, 'unbalanced quotes are refused');
   assert.equal(spec.parse('ATTACH "plan-base"'), false, 'other options stay outside this grammar');
   assert.equal(spec.requiresArgument, undefined, 'bare -XREF remains the read-only report');
