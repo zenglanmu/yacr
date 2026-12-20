@@ -77,7 +77,7 @@ export function isTableCellStatus(value: unknown): boolean {
 }
 
 /**
- * Validate `cad_status.tableCell` in place.
+ * Validate `cad_status.tableStyle` and `cad_status.tableCell` in place.
  *
  * Absent (or `null`, the host's own "no cell is picked") is tolerated: the
  * ribbon then keeps every cell-addressed row pending. A present block must be one
@@ -86,6 +86,10 @@ export function isTableCellStatus(value: unknown): boolean {
  * user never picked.
  */
 export function parseTableCellBlock(status: Record<string, unknown>): void {
+  if (status.tableStyle !== undefined && status.tableStyle !== null
+    && !isTableStyleStatus(status.tableStyle)) {
+    throw Error('CAD_STATUS_INVALID');
+  }
   if (status.tableCell === undefined || status.tableCell === null) return;
   if (!isTableCellStatus(status.tableCell)) throw Error('CAD_STATUS_INVALID');
 }
