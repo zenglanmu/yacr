@@ -5190,3 +5190,44 @@ DYN 4 键行为 pending；viewport ON/OFF、剪裁删除、着色/MAXACTVP pendi
 | 静态门禁：i18n **8442** / file-size **6052** / naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / baseline / diff --check | 全部通过；i18n `AutoCAD`/`2024` 命中 0 |
 
 边界：见各 lane 报告；本轮无新截图；子智能体未运行构建/测试，验证均由 lead 执行；合并冲突仅 i18n（union + 新值优先）与测试/类型钉点；未碰 `plugin/tch`。
+
+## 101. 第九十八轮（2026-12-20，worktree 广度轮）：视口 P2、Layer States P1、Table Cell Format 对话框、MLEADER 文本编辑、PDF OCG、MTEXT 段落清除
+
+- **视口 P2 P0（minor 67）**：导入修复：paper_viewport 不再因 off 丢视口，识别 `0x20000`/组 68（0 off/-1 on non-active/正值 active）；shade plot 非默认发诊断
+  `import.viewport_shade_plot_unsupported`；导入 `header.max_active_viewports`（1..=256，默认 64，越界诊断）。`PaperViewport.off` 仅非默认写；
+  `MAXACTVP` 作为 drawing header（setter/header patch/import，`variables.maxactvp` 仅非默认写），`FORMAT_MINOR=67`/`has_viewport_p2`/读档门禁。
+  `MVIEW ON|OFF [index]` 真写/undo；`viewport_off` 属性可写；显示按布局顺序限制 active 视口并诊断 `representation.viewport_inactive_maxactvp`，
+  **打印不应用上限**；`render_plot_svg/pdf` 改走 `build_paper_space_plot` 防绕过打印窄规则；`MAXACTVP` SETVAR/SYSVDLG/状态/元数据 41 项。
+- **Layer States P1**：`LAYERSTATE RENAME <old> <new>`（原位/冲突/空/控制字符拒绝/大小写重命名/同名 unchanged/无 undo 报告）；Manager Rename 真实
+  内联+读回；`LAYERSTATE SAVE/UPDATE ... DESCRIPTION ... MASK ...`；`cad_layer_states` 增 description/restoreMask/spaceRaw/layers；Manager 显示
+  Description/Space(raw) 列 + 11 属性 mask 复选（未知高位保留，Restore 仍整份、逐属性门控未建模）；Edit 只读层表对话框；前端 LAYERSTATE 准入
+  SAVE/UPDATE/RENAME/EXPORT/IMPORT 与大小写保留。
+- **Table Cell Format 对话框 P1**：`cad_status.tableCell.format` 真实投影 dataType/unitType/formatString（默认也显式，旧 host 缺省兼容）；新
+  `TableCellFormatDialog`（9 类型/单位/Format/Precision/List Separator/Decimal Separator/Zero Suppression/Conversion Factor/前后缀/Examples 预览；
+  未支持明确禁用/说明）；OK/Apply 组装真实 `TABLEDIT FORMAT ... DATATYPE ... UNIT ... FMT ...`；contextual Data Format 开对话框；锁/只读/旧 host 禁用。
+- **MLEADER 编辑 P1**：`MLEADEREDIT TEXT <text>` 真实文本替换（换行策略/空/超长/非 MText 内容拒绝/no-op/一事务 undo/全选原子/Viewer 拒绝）；
+  `MLeader` 属性补只读 content；前端语法补 PATHTYPE/ARROWSIZE/BYSTYLE/TEXT；command-text 保留 TEXT 尾大小写；修正 MLEADERALIGN/EDIT/COLLECT
+  过期拒绝文案；ADD/REMOVE leader 已有；landing/多顶点/块内容未做。
+- **PDF Options 真写 P1**：`VectorPath.layer` + `build_vector_document_with_layers`（effective layer，含块 0 层继承）；PDF writer 在 layer 信息存在时写
+  PDF 1.5 `/OCProperties` OCG/`/OC /L<n> BDC`；无 layer 保持 1.4 字节回退；`ExportConfig.pdf_include_layers`（`ui.export.pdfIncludeLayers`）+
+  `CadSettingKey::PdfIncludeLayers`（50→51）；`export_ymodel` 仅 PDF 开设置时走 layer-aware；PdfOptionsDialog Include layer information 真实可编辑
+  并经宿主设置读回确认，其余 8 项只读；SVG 忽略；不升 minor、不改 PC3/CTB/DWF。
+- **MTEXT Paragraph Formatting P1**：新 `text-format-paragraph.ts` 解析官方 `\p...;`（对齐/缩进/段落间距/行距/制表位/前导 x 列表），未知保持
+  opaque；`clearMtextParagraphFormatting`/`clearMtextAllFormatting`；Clear 三分下拉 Character/Paragraph/All；保留字符格式/文本/换行；选区/1024/Undo/
+  无选区禁用；Ribbon 仍 pending；`text-format-edit.ts` 未增行。
+- **调研 37**：XREF/External References 面板、DesignCenter、Tool Palettes、LayerWalk、Purge 缺口与 P0（Purge 候选清单、INSERT 比例/旋转、
+  XREF 命令收敛到现有面板、LayerWalk restoreOnExit 默认 true）。
+- **调研 38**：Options/Properties/Quick Properties/DimStyle/TextStyle/MLeader Style/Layer Filters 剩余 pending；P0 建议（DimStyle 官方对齐/派生开关、
+  Options Color theme、TextStyle 顺序/条件化、Styles in Use 计数）。
+
+### 第九十八轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `cargo check --workspace --all-targets --locked` | **EXIT 0**（回派修复 viewport StoreError、table status 借用） |
+| `cargo test --workspace --locked --no-fail-fast -- --test-threads=1` | **EXIT 0**（回派修复 mleader undo 基线、layerstate 大小写断言） |
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | TSC 0；**3477 passed / 0 failed**（回派修复 PDF catalog 死键、wave9 hint 分组、LAYERSTATESAVE 大小写期望） |
+| `cargo fmt --all -- --check` | 通过（lead 合并后格式化） |
+| 静态门禁：i18n **8581** / file-size **6067** / naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / baseline / diff --check | 全部通过；i18n `AutoCAD`/`2024` 命中 0 |
+
+边界：见各 lane 报告；本轮无新截图；子智能体未运行构建/测试，验证均由 lead 执行；合并冲突仅 i18n（union + 新值优先）；清理 target/debug 后重建。
