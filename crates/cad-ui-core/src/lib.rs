@@ -30,6 +30,7 @@ pub mod page_setups;
 pub mod param;
 pub mod popup;
 pub mod protocol;
+pub mod purge;
 pub mod scene;
 pub mod session;
 pub mod shell;
@@ -61,6 +62,10 @@ pub use mechanical::{
 };
 pub use param::{
     ParamConfigRow, ParamListResponse, ParamListRow, PARAM_LIST_KIND, PARAM_LIST_UNSUPPORTED,
+};
+pub use purge::{
+    PurgeCandidateKind, PurgeCandidateRow, PurgeCandidatesResponse, PURGE_CANDIDATES_KIND,
+    PURGE_CANDIDATES_UNSUPPORTED,
 };
 
 pub use i18n::{

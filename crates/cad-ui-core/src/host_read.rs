@@ -68,6 +68,9 @@ use crate::outliner::{OutlinerResponse, OUTLINER_KIND, OUTLINER_UNSUPPORTED};
 use crate::overlays::{OverlaysResponse, OVERLAYS_KIND, OVERLAYS_UNSUPPORTED};
 use crate::page_setups::{PageSetupsResponse, PAGE_SETUPS_KIND, PAGE_SETUPS_UNSUPPORTED};
 use crate::param::{ParamListResponse, PARAM_LIST_KIND, PARAM_LIST_UNSUPPORTED};
+use crate::purge::{
+    PurgeCandidatesResponse, PURGE_CANDIDATES_KIND, PURGE_CANDIDATES_UNSUPPORTED,
+};
 use crate::scene::{ScenesResponse, SCENES_KIND, SCENES_UNSUPPORTED};
 use crate::texture::{TexturesResponse, TEXTURES_KIND, TEXTURES_UNSUPPORTED};
 
@@ -140,6 +143,10 @@ pub enum HostReadRequest {
     /// `kind: "pageSetups"` — the drawing's named page-setup library and the
     /// store cap. No fields.
     PageSetups,
+    /// `kind: "purgeCandidates"` — the open drawing's named objects in the four
+    /// categories `PURGE` can remove (layers, blocks, text styles, linetypes),
+    /// each with its purgeability and stable refusal code. No fields.
+    PurgeCandidates,
 }
 
 impl HostReadRequest {
@@ -161,6 +168,7 @@ impl HostReadRequest {
             Self::FullCapture => FULL_CAPTURE_KIND,
             Self::LayerStates => LAYER_STATES_KIND,
             Self::PageSetups => PAGE_SETUPS_KIND,
+            Self::PurgeCandidates => PURGE_CANDIDATES_KIND,
         }
     }
 }
@@ -204,6 +212,8 @@ pub enum HostReadAnswer {
     LayerStates(LayerStatesResponse),
     /// `kind: "pageSetups"` — the named page-setup library with the store cap.
     PageSetups(PageSetupsResponse),
+    /// `kind: "purgeCandidates"` — the four categories' real candidates.
+    PurgeCandidates(PurgeCandidatesResponse),
 }
 
 /// Serialize a request as `{"kind": ..., <fields>}`.
@@ -295,6 +305,11 @@ impl Serialize for HostReadRequest {
                 state.serialize_field("kind", PAGE_SETUPS_KIND)?;
                 state.end()
             }
+            Self::PurgeCandidates => {
+                let mut state = serializer.serialize_struct("HostReadRequest", 1)?;
+                state.serialize_field("kind", PURGE_CANDIDATES_KIND)?;
+                state.end()
+            }
         }
     }
 }
@@ -344,12 +359,14 @@ impl<'de> Deserialize<'de> for HostReadRequest {
             FULL_CAPTURE_KIND => Ok(Self::FullCapture),
             LAYER_STATES_KIND => Ok(Self::LayerStates),
             PAGE_SETUPS_KIND => Ok(Self::PageSetups),
+            PURGE_CANDIDATES_KIND => Ok(Self::PurgeCandidates),
             other => Err(serde::de::Error::custom(format!(
                 "{HOST_READ_UNKNOWN_KIND}: `kind` {other:?} is not one of [{BIM_QUERY_KIND:?}, \
                  {PARAM_LIST_KIND:?}, {MECHANICAL_TREE_KIND:?}, {ACTION_RECORDER_KIND:?}, \
                  {SCENES_KIND:?}, {DISPLAY_KIND:?}, {OUTLINER_KIND:?}, {MATCH_PHOTO_KIND:?}, \
                  {OVERLAYS_KIND:?}, {MATERIALS_KIND:?}, {TEXTURES_KIND:?}, {CAPTURE_KIND:?}, \
-                 {FULL_CAPTURE_KIND:?}, {LAYER_STATES_KIND:?}, {PAGE_SETUPS_KIND:?}]"
+                 {FULL_CAPTURE_KIND:?}, {LAYER_STATES_KIND:?}, {PAGE_SETUPS_KIND:?}, \
+                 {PURGE_CANDIDATES_KIND:?}]"
             ))),
         }
     }
@@ -429,6 +446,7 @@ pub fn no_seam_refusal(request: &HostReadRequest) -> String {
         HostReadRequest::FullCapture => FULL_CAPTURE_UNSUPPORTED.to_string(),
         HostReadRequest::LayerStates => LAYER_STATES_UNSUPPORTED.to_string(),
         HostReadRequest::PageSetups => PAGE_SETUPS_UNSUPPORTED.to_string(),
+        HostReadRequest::PurgeCandidates => PURGE_CANDIDATES_UNSUPPORTED.to_string(),
     }
 }
 

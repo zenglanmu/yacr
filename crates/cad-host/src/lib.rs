@@ -78,6 +78,7 @@ mod page_setup_import;
 mod page_setups;
 pub mod param;
 pub mod policy;
+mod purge;
 mod recent;
 mod recovery;
 pub mod save;
@@ -106,6 +107,7 @@ pub use outliner::{OutlinerRow, OutlinerTree, OUTLINER_MAX_ROWS};
 pub use overlays::{OverlayList, OverlayRow, OVERLAY_ROW_KEYS};
 pub use page_setups::{PageSetupImportStatus, PageSetupList, PageSetupSummary};
 pub use param::{ParamList, ParamListRow};
+pub use purge::{PurgeCandidateList, PurgeCandidateSummary};
 pub use recent::{
     recent_files_from_preference, RecentEntry, RECENT_FILES_CAP, RECENT_FILES_PREFERENCE_KEY,
 };

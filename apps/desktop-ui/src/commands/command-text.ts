@@ -114,6 +114,10 @@ const CASE_PRESERVING_ARGUMENTS: Readonly<Record<string, (argument: string) => b
   SCALELISTEDIT: () => true,
   '-SCALELISTEDIT': () => true,
   MLSTYLE: () => true,
+  // `PURGE <KIND> <name>...`: object names are stored verbatim; the kind word
+  // is matched case-insensitively by the host parser, so the tail keeps its
+  // typed spelling byte for byte.
+  PURGE: () => true,
   SYSVDLG: () => true,
   TABLESTYLE: () => true,
   // ADR-0056: a macro name/path and a user message are opaque content tails

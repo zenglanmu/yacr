@@ -398,3 +398,56 @@ fn the_mechanical_tree_kind_round_trips_and_has_its_own_no_seam_word() {
     assert_ne!(error, BIM_UNSUPPORTED);
     assert_ne!(error, PARAM_LIST_UNSUPPORTED);
 }
+
+#[test]
+fn the_purge_candidates_kind_round_trips_and_has_its_own_no_seam_word() {
+    use crate::purge::{
+        PurgeCandidateKind, PurgeCandidateRow, PurgeCandidatesResponse, PURGE_CANDIDATES_KIND,
+        PURGE_CANDIDATES_UNSUPPORTED,
+    };
+    let request = HostReadRequest::PurgeCandidates;
+    assert_eq!(request.kind(), PURGE_CANDIDATES_KIND);
+    assert_eq!(PURGE_CANDIDATES_KIND, "purgeCandidates");
+    let value = serde_json::to_value(&request).expect("serialize");
+    assert_eq!(value, serde_json::json!({ "kind": PURGE_CANDIDATES_KIND }));
+    let decoded: HostReadRequest = serde_json::from_value(value).expect("decode");
+    assert_eq!(decoded, request);
+
+    let answer = HostReadAnswer::PurgeCandidates(PurgeCandidatesResponse {
+        revision: 12,
+        candidates: vec![
+            PurgeCandidateRow {
+                kind: PurgeCandidateKind::Block,
+                name: "UNUSED".into(),
+                purgeable: true,
+                reason: None,
+            },
+            PurgeCandidateRow {
+                kind: PurgeCandidateKind::Style,
+                name: "Standard".into(),
+                purgeable: false,
+                reason: Some("style.standard_undeletable".into()),
+            },
+        ],
+    });
+    let value = serde_json::to_value(&answer).expect("serialize");
+    assert_eq!(value["kind"], PURGE_CANDIDATES_KIND);
+    assert_eq!(value["revision"], 12);
+    assert_eq!(value["candidates"][0]["kind"], "block");
+    assert_eq!(value["candidates"][0]["purgeable"], true);
+    assert!(value["candidates"][0].get("reason").is_none());
+    assert_eq!(
+        value["candidates"][1]["reason"],
+        "style.standard_undeletable"
+    );
+    let decoded: HostReadAnswer = serde_json::from_value(value).expect("decode");
+    assert_eq!(decoded, answer);
+
+    let error = HostReadSeam::default()
+        .read(&HostReadRequest::PurgeCandidates)
+        .expect_err("no seam installed");
+    assert_eq!(error, PURGE_CANDIDATES_UNSUPPORTED);
+    assert_eq!(error, "unsupported-runtime: purgeCandidates");
+    assert_ne!(error, BIM_UNSUPPORTED);
+    assert_ne!(error, PARAM_LIST_UNSUPPORTED);
+}
