@@ -5429,3 +5429,46 @@ DYN 4 键行为 pending；viewport ON/OFF、剪裁删除、着色/MAXACTVP pendi
 
 边界：见各 lane 报告；本轮无新截图；子智能体未运行构建/测试，验证均由 lead 执行；无新格式 minor（保持 68）；plot SVG writer 真实 bug 修复改变 SVG 元素输出（旧重复标签）；
 XREF Attach/Reload/Unload/Bind/Change Path 仍拒绝/disabled。
+
+## 107. 第一百零四轮（2026-12-21，worktree 广度轮）：Quick Properties 偏好、DimStyle current、TableStyle minor 69、XREF Unload、Options ZOOMWHEEL、Plot Style 只读检视
+
+- **Quick Properties 调板偏好（Rust+TS，无 minor）**：`QPMODE`/`QPLOCATION` 持久化到 preference.json 根（`qpMode` 初值 -1、`qpLocation` 0；host 启动/文档替换播种、
+  SETVAR/SYSVDLG 单/多赋值写回、失败回滚、清除回落默认）；新增 `ui.quickProperties`（quadrant 默认 top-right、distancePx 0–400 默认 50、autoCollapse 默认 false、
+  minRows 1–30 默认 3）4 个 `CadSettingKey`（ALL 56 与 ZOOMWHEEL 合并后）、ViewerConfig 校验、`cad_status.uiConfig.quickProperties` additive 投影/严格 parse/旧 host；
+  调板真实四象限定位+clamp、折叠/悬停展开、QPMODE=2 不再按“所有对象”自动显示（需 CUI 对象列表 pending）；Drafting Settings 四控件+QPMODE/QPLOCATION 真编辑；
+  CUI/Customize/PICKFIRST 仍 pending。
+- **DimStyle DELETE current 保护 + 元数据（Rust+TS，无 minor）**：Standard→current→in_use 顺序，`dimstyle.current_undeletable` 拒绝零写（revision/undo/current 不变），
+  整类/逐名/`-DIMSTYLE DELETE` 一致；Manager Delete/确认按原因禁用+提示；Purge DIMSTYLE 候选/逐名同序；元数据 `DIMALUNIT`→`DIMALTU`、`DIMALTPRE/POST`→单模板 `DIMAPOST`
+  （pending 49→48）。
+- **TableStyle Direction + 行级 Format（Rust+TS，minor 69 唯一占用）**：`TableDirection{Down(default),Up}` 与 `TableRowStyle.format`（data/title/header 行集格式，
+  title/header 默认继承 data）；稀疏写（Up/非默认 format 才写）、严格解码、`FORMAT_MINOR=69` + `has_table_style_fields` + document_minor/store-zip gate（旧档 68 可开、
+  低档带新键拒读）；Direction 真实消费（显示 row0 顶/底含合并跨行、拾取行映射、行/列操作、预览）；格式优先级 content>cell style>entity row>base style>TABLESTYLE row>默认；
+  TABLESTYLE 70 与行 90/91/1 DXF 读写；`TABLESTYLE DIRECTION`/`[ROW k] FORMAT` 命令；General Direction/行 Format 真实内联字段，Text Angle/边框 Linetype/Annotative/
+  图纸级样式表仍 pending；默认 Down 改变旧显示/拾取断言（已同步）。
+- **XREF Unload（Rust，无 minor）**：`-XREF UNLOAD <name...>`（U 缩写、引号、多名字、去重）只把 xref 行状态改 unloaded、保留行/owned 块/依赖层/成员/INSERT；
+  实例显示经 `entity_hidden` 对非 loaded xref 的 INSERT 隐藏（不改实体/不伪造加载）；未知/歧义/已卸载/嵌套/锁定/在用例拒绝零写；一步事务/undo/redo/重开持久；
+  清理选择/隐藏陈旧引用；报告不再称 unload 未实现；**Change Path 未做**（缺 NeedsReload 状态/合并入口，仍拒绝）；Attach/Reload/Bind 仍拒绝；UI Unload 按钮仍 disabled（待后续 UI lane 同步）。
+- **Options 3D Modeling ZOOMWHEEL（Rust+TS，无 minor）**：官方 ZOOMWHEEL 为 Registry 初值 0；preference.json 根 `zoomWheel` bool + session 镜像；SETVAR/SYSVDLG（单/多/RESTORE）
+  真写/回滚；滚轮缩放方向真实翻转（默认与既有一致，1 反转；不影响 pinch/按钮）；MODELLED 46 变量、前端元数据/严格 parse；3D Modeling 页变混合页：ZOOMWHEEL 真控件 +
+  其余 omitted 诚实说明；System/Profiles 仍 pending。
+- **Plot Style Table 只读检视（Rust+TS，无 minor）**：acadrust `plot_style` 真实解析 CTB/STB（metadata + 255 CTB entries / STB named entries：aci/color/lineweight/screening/
+  colorPolicy/grayscale/pen/fill/end/join；dithering 无字段未伪造）；host read `plotStyleTable`（native 读文件；缺失/不可读/格式/无 FS 稳定拒绝；响应固定 readOnly/applied:false）；
+  不改图不进 undo；`STYLESMANAGER` chrome-local 只读对话框（General/TableView、路径输入、真实 entries、明确仅检视不应用、失败宿主原话、无假保存/应用按钮），
+  PlotDialog 命名表行可打开检视（不启用应用）；命令准入/快照同步。
+- **调研 46**：QP CUI 自定义（需新 host 偏好对象/无 minor）、Tool Palettes View Options 持久化（无 minor）、DesignCenter Folders/History 只读最小片（需新 host 目录能力，
+  无 minor）；palette/group/tool、ATC/XTP/XPG、DesignCenter 内容索引/多文档另案。
+- **调研 47**：MLeaderStyle 22 字段（minor 70 首选，acadrust 全支持；extendLeader pending；默认 top/bottom 冲突需 golden）、DimStyle Batch A1（minor 71，12 控件）、
+  A2（minor 72，25 控件）；TableStyle 剩余仅 Direction/行 Format 有可靠 DXF；相邻缺口 dim_line_linetype/leader_arrow_block DXF 不往返。
+
+### 第一百零四轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `cargo check --workspace --all-targets --locked` | **EXIT 0**（回派修复 tablestyle 语法/导入、qp 合并、xref 等） |
+| `cargo test --workspace --locked --no-fail-fast -- --test-threads=1` | **EXIT 0**（最终重跑；回派修复 table_cell/domain row format/archive/attribute minor、classicxref 文案） |
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | TSC 0；**3622 passed / 0 failed**（回派修复 commands/options/system-vars/qp-position 测试） |
+| `cargo fmt --all -- --check` | 通过（lead 合并后格式化） |
+| 静态门禁：i18n **8985** / file-size **6164** / naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / baseline / diff --check | 全部通过；i18n `AutoCAD`/`2024` 命中 0 |
+
+边界：见各 lane 报告；本轮无新截图；子智能体未运行构建/测试，验证均由 lead 执行；**FORMAT_MINOR 由 68 升到 69（TableStyle Direction/行 Format）**；XREF Change Path、UI Unload、
+plot style 应用/编辑、QP CUI/PICKFIRST 仍 pending/拒绝。
