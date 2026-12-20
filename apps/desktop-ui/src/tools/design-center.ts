@@ -174,13 +174,23 @@ export function parseDesignCenterFolderAnswer(value: unknown): DesignCenterFolde
  * A host refusal (missing path, not a folder, permission denied, unreadable,
  * or `unsupported-runtime: designCenterFolder` on a carrier without a
  * filesystem) is thrown with the host's verbatim reason so the panel can show
- * it unchanged. A malformed answer is refused too.
+ * it unchanged. The reason is re-thrown as the host's raw text (without the
+ * `Error: ` wrapper `String(error)` would add), so callers and tests see exactly
+ * the host's message. A malformed answer is refused too.
  */
 export async function readDesignCenterFolder(
   invoke: Invoke,
   path: string,
 ): Promise<DesignCenterFolderAnswer> {
-  const answer = await invoke(DESIGN_CENTER_FOLDER_COMMAND, { path });
+  let answer: unknown;
+  try {
+    answer = await invoke(DESIGN_CENTER_FOLDER_COMMAND, { path });
+  } catch (error) {
+    // Keep only the host's own words: strip the `Error: ` prefix that an
+    // `Error` instance would add, never rewriting or neutralizing the message.
+    const text = error instanceof Error ? error.message : String(error ?? '');
+    throw text;
+  }
   const parsed = parseDesignCenterFolderAnswer(answer);
   if (parsed === null || parsed.readOnly !== true) {
     throw new Error(

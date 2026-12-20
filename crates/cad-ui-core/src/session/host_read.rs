@@ -761,6 +761,7 @@ pub fn purge_candidates(reads: &dyn HostReads) -> Result<PurgeCandidatesResponse
         | HostReadAnswer::FullCapture(_)
         | HostReadAnswer::LayerStates(_)
         | HostReadAnswer::PageSetups(_)
+        | HostReadAnswer::DesignCenterFolder(_)
         | HostReadAnswer::PlotStyleTable(_) => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a purge-candidates read"
         )),
