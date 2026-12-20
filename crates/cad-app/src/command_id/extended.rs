@@ -710,6 +710,10 @@ pub enum ExtendedCommandId {
     /// `BOMEXPORT <path.csv>`: writes the active sheet BOM rows to a CSV file
     /// through the host file channel; the file is written, the drawing is not.
     BomExport,
+    /// `BIMEXPORT <path.csv>`: writes every BIM component row of the open
+    /// document to a CSV file through the host file channel; the file is
+    /// written, the drawing is not.
+    BimExport,
     /// `TABLESTYLE`: reports or rewrites the selected table's style snapshot and
     /// re-resolves the cells that inherit it (Work-only).
     TableStyleList,

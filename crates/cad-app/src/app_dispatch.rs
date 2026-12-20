@@ -425,6 +425,7 @@ impl Application {
             | ExtendedCommandId::ConvertCtb
             | ExtendedCommandId::ConvertGeneric
             | ExtendedCommandId::TableExport
+            | ExtendedCommandId::BimExport
             | ExtendedCommandId::TableInsert
             | ExtendedCommandId::Field
             | ExtendedCommandId::RText

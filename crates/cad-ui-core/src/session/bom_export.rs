@@ -47,7 +47,7 @@ pub fn bomexport_path_reason(text: &str) -> String {
 }
 
 /// One CSV record with RFC 4180 quoting.
-fn push_record(out: &mut String, fields: &[String]) {
+pub(super) fn push_record(out: &mut String, fields: &[String]) {
     for (index, field) in fields.iter().enumerate() {
         if index > 0 {
             out.push(',');

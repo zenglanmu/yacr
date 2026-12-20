@@ -23,6 +23,8 @@ import { BIM_UNSET_KEY, bimTotalsView } from '../../bim/bim-view.ts';
 import type { BimFacetGroupKind } from '../../bim/bim-query.ts';
 import {
   SCHEDULE_GROUPS,
+  bimExportCommand,
+  bimExportReady,
   scheduleActiveKey,
   scheduleFilter,
   scheduleGroupLabelKey,
@@ -43,6 +45,7 @@ export function BimScheduleBody() {
   const store = storeRef.current;
   const state = useSyncExternalStore(store.subscribe, store.getState);
   const [kind, setKind] = useState<BimFacetGroupKind>('category');
+  const [exportPath, setExportPath] = useState('');
 
   useEffect(() => {
     void store.load();
@@ -83,6 +86,25 @@ export function BimScheduleBody() {
     if (!busy) void store.refresh();
   };
 
+  // The export is document-wide (empty filter, every BIM component), so the
+  // disabled reason uses the document summary total, never the drill-down's
+  // matched rows. The button only builds the typed line; the one command funnel
+  // owns admission and the host owns the write and its refusal.
+  const exportCommand = bimExportCommand(exportPath);
+  const exportTotal = state.summary?.total ?? null;
+  const exportAdmitted = shell.canCommand('BIMEXPORT');
+  const canExport = bimExportReady({
+    path: exportPath,
+    documentOpen: documentLabel !== null,
+    commandAdmitted: exportAdmitted,
+    componentTotal: exportTotal,
+  });
+  const exportPathInvalid = exportPath.trim() !== '' && exportCommand === null;
+  const runExport = () => {
+    if (!canExport || exportCommand === null) return;
+    shell.runCommand(exportCommand);
+  };
+
   return (
     <div className="bim-schedule">
       <div className="bim-schedule__head">
@@ -108,6 +130,46 @@ export function BimScheduleBody() {
           {t('bim.refresh')}
         </button>
       </div>
+
+      <div className="bim-schedule__export">
+        <label className="bim-schedule__export-path">
+          <span>{t('bim.schedule.export_path')}</span>
+          <input
+            type="text"
+            className="bim-schedule__input"
+            value={exportPath}
+            placeholder={t('bim.schedule.export_placeholder')}
+            aria-label={t('bim.schedule.export_path')}
+            onChange={event => setExportPath(event.currentTarget.value)}
+            onKeyDown={event => {
+              if (event.key !== 'Enter') return;
+              event.preventDefault();
+              runExport();
+            }}
+          />
+        </label>
+        <button
+          type="button"
+          className="concept-panel__action"
+          disabled={!canExport}
+          onClick={runExport}
+        >
+          {t('bim.schedule.export')}
+        </button>
+      </div>
+      <p className="concept-panel__hint">{t('bim.schedule.export_hint')}</p>
+      {documentLabel === null ? (
+        <p className="concept-panel__hint">{t('bim.schedule.export_no_document')}</p>
+      ) : null}
+      {documentLabel !== null && !exportAdmitted ? (
+        <p className="concept-panel__hint">{t('bim.schedule.export_unavailable')}</p>
+      ) : null}
+      {documentLabel !== null && exportPathInvalid ? (
+        <p className="concept-panel__hint" role="alert">{t('bim.schedule.export_path_invalid')}</p>
+      ) : null}
+      {documentLabel !== null && exportTotal === 0 ? (
+        <p className="concept-panel__hint">{t('bim.schedule.export_empty')}</p>
+      ) : null}
 
       {state.phase === 'unsupported' ? (
         <p className="concept-panel__hint" role="status">

@@ -420,6 +420,30 @@
   justify-content: space-between;
   gap: 4px;
 }
+.bim-schedule__export {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+}
+.bim-schedule__export-path {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: 10.5px;
+}
+.bim-schedule__input {
+  height: 20px;
+  min-width: 0;
+  padding: 0 4px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: var(--field);
+  color: var(--text);
+  font-size: 10.5px;
+}
 
 /* The BIM level manager (`LEVEL`/`LEVELEDIT`). */
 .bim-levels { display: flex; flex-direction: column; gap: 6px; }

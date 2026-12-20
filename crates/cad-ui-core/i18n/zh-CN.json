@@ -8726,5 +8726,14 @@
   "purge.reason.style_in_use": "正在被文字、标注、多重引线对象或样式行引用。",
   "purge.reason.linetype_continuous_undeletable": "Continuous 线型不能删除。",
   "purge.reason.linetype_in_use": "正在被图层行或图元引用。",
-  "purge.reason.unknown": "其他原因：{code}"
+  "purge.reason.unknown": "其他原因：{code}",
+  "draw.kind.bimexport": "导出 BIM 明细表（CSV）",
+  "bim.schedule.export": "导出 CSV",
+  "bim.schedule.export_path": "CSV 文件路径",
+  "bim.schedule.export_placeholder": "路径/明细表.csv",
+  "bim.schedule.export_hint": "通过宿主文件通道把当前图纸中的全部 BIM 构件写入 CSV 文件（列：Category、Name、Level、Type、Material、EntityIds；缺失值留空，EntityIds 以 `;` 连接）。导出范围是整份文档，不只是当前分组；图纸本身不会被修改。没有可写文件系统的载具会以 unsupported-runtime: bim-export 拒绝。",
+  "bim.schedule.export_no_document": "打开图纸后才能导出 BIM 明细表。",
+  "bim.schedule.export_empty": "当前图纸没有可导出的 BIM 构件。",
+  "bim.schedule.export_path_invalid": "请输入以 .csv 结尾的目标路径。",
+  "bim.schedule.export_unavailable": "当前宿主不允许 BIMEXPORT，无法导出。"
 }

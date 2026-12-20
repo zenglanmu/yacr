@@ -42,6 +42,8 @@ const BIM_COMMANDS = set([
   'VIEWRANGE',
   // Revit-style walkthrough; the concept profile exposes the same selector.
   'WALK',
+  // The BIM schedule CSV export (document-wide component rows).
+  'BIMEXPORT',
 ]);
 
 /**
