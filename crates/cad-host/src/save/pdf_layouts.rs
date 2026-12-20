@@ -100,7 +100,7 @@ impl HostCore {
                 &database,
                 *layout,
                 &context,
-                &|_| true,
+                &|entity| cad_representation::entity_effectively_visible(&database, entity),
             )?;
             let document = if include_layers {
                 cad_representation::build_vector_document_with_layers(

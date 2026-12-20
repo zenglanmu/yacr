@@ -62,6 +62,7 @@ mod page_setups;
 mod panels;
 mod param_list;
 mod pdf_layouts;
+mod plot_layer_visibility;
 mod plot_target_layout;
 mod point_cloud_attach;
 mod point_style;

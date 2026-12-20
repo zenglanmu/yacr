@@ -104,7 +104,9 @@ impl LayerOverrideSet {
     /// here, so the visibility answer and the `ByLayer` style resolution always
     /// come from one resolution.
     pub fn is_layer_visible(&self, database: &DrawingDatabase, layer: LayerId) -> bool {
-        let base = database.layer(layer).map(|l| l.visible).unwrap_or(true);
+        // The base flag is the shared effective-visibility predicate (also used
+        // by every plot path), never a second copy of the layer rule.
+        let base = cad_representation::layer_is_visible(database, layer);
         self.effective(layer, base)
     }
 

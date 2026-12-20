@@ -2,6 +2,32 @@
 use super::*;
 use crate::ops::resources::document_texture_sources;
 
+/// The plot's per-entity visibility predicate: the shared effective-visibility
+/// helper (global off/frozen layers and baked `invisible` hide a top-level
+/// entity; block members are filtered against their effective layer by the
+/// plot builder). Used by the raster (PNG) and vector (SVG/PDF) paths alike.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn plot_visible(database: &cad_db::DrawingDatabase, entity: &cad_db::DbEntity) -> bool {
+    cad_representation::entity_effectively_visible(database, entity)
+}
+
+/// Build the paper-space representation shared by every CLI plot format.
+///
+/// One call site for the effective-visibility predicate means PNG, SVG and PDF
+/// cannot disagree about global off/frozen layers, baked `invisible` entities
+/// or block members on an effectively hidden layer.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn plot_representation(
+    registry: &cad_representation::ProviderRegistry,
+    database: &cad_db::DrawingDatabase,
+    layout: cad_domain::LayoutId,
+    context: &cad_representation::RepresentationContext,
+) -> CadResult<cad_representation::DisplayRepresentation> {
+    cad_representation::build_paper_space_plot(registry, database, layout, context, &|entity| {
+        plot_visible(database, entity)
+    })
+}
+
 /// The stable `paper` object of the plot result JSON.
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn paper_json(
@@ -70,16 +96,10 @@ pub(crate) fn run_plot_png(invocation: &CliInvocation) -> Result<serde_json::Val
     let page = cad_representation::plan_plot_for_record(&record, target)?;
     let plan_ms = plan_started.elapsed().as_secs_f64() * 1000.0;
 
-    // Paper-space representation, already mapped through every viewport. The
-    // source-baked `invisible` flag is honoured exactly like the GUI scene; layer
-    // visibility stays out of the plot decision, as before.
-    let representation = cad_representation::build_paper_space_plot(
-        &registry,
-        &database,
-        layout,
-        &context,
-        &|entity| !database.entity_hidden(entity.id),
-    )?;
+    // Paper-space representation, already mapped through every viewport.
+    // Effective visibility (global off/frozen layers, baked `invisible`, block
+    // members on an effectively hidden layer) matches the display scene.
+    let representation = plot_representation(&registry, &database, layout, &context)?;
 
     // Map paper millimetres onto the renderer's y-up pixel space: the planner's
     // affine is y-down (image convention), so flip y about the canvas height.

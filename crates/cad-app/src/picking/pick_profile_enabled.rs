@@ -187,20 +187,11 @@ pub(crate) fn walk_ref_chain(
     database: &DrawingDatabase,
     root: LayerScope,
     reference: &SelectionRef,
-    mut visit: impl FnMut(LayerId),
+    visit: impl FnMut(LayerId),
 ) -> Option<()> {
-    let mut scope = root;
-    for id in reference
-        .instance
-        .0
-        .iter()
-        .chain(std::iter::once(&reference.entity))
-    {
-        let effective = scope.effective_layer(database.entity(*id)?.layer);
-        visit(effective);
-        scope = scope.child_scope(effective);
-    }
-    Some(())
+    // The plot paths use the same walk/helper; reusing it here keeps display
+    // picking and plotting on one effective-layer answer.
+    cad_representation::walk_reference_effective_layers(database, root, reference, visit)
 }
 /// Collect the model-space pick items of a drawing.
 ///

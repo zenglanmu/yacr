@@ -12,6 +12,8 @@ mod texture_images;
 mod benchmark_json_is_deterministic_for_an_unchanged;
 mod gpu_memory_report_line_has_exact_field_order_and;
 mod gpu_test_guard;
+#[cfg(not(target_arch = "wasm32"))]
+mod plot_layer_visibility;
 pub(crate) use benchmark_json_is_deterministic_for_an_unchanged::atomic_write_leaves_no_temp_on_failure;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use benchmark_json_is_deterministic_for_an_unchanged::{

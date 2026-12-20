@@ -55,10 +55,17 @@ pub use plot_vector::{
     render_plot_pdf, render_plot_svg, render_svg, vector_diagnostic, VectorDocument, VectorPage,
     VectorPath, PAPER_BACKGROUND,
 };
+
+pub mod visibility;
+
 pub use text::{
     mtext_projection, parse_mtext, sanitize_text, text_issue, FontEngine, MTextProjection,
     ParsedText, ProjectedChar, ShapedText, StackedFraction, TextColor, TextFormatIssue, TextLine,
     TextRun,
+};
+pub use visibility::{
+    entity_effectively_visible, layer_is_visible, reference_effectively_visible,
+    walk_reference_effective_layers,
 };
 mod primitive;
 mod provider;

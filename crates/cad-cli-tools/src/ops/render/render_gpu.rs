@@ -310,13 +310,10 @@ pub(crate) fn run_plot_vector(invocation: &CliInvocation) -> CadResult<serde_jso
     let page = cad_representation::plan_plot_for_record(&record, target)?;
     let plan_ms = plan_started.elapsed().as_secs_f64() * 1000.0;
 
-    let representation = cad_representation::build_paper_space_plot(
-        &registry,
-        &database,
-        layout,
-        &context,
-        &|entity| !database.entity_hidden(entity.id),
-    )?;
+    // Effective visibility (global off/frozen layers, baked `invisible`, block
+    // members on an effectively hidden layer) matches the display scene and the
+    // raster plot path — one shared helper.
+    let representation = plot_representation(&registry, &database, layout, &context)?;
     let document = cad_representation::build_vector_document(&representation, &page)?;
     let path_count = document.paths.len();
 

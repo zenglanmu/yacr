@@ -20,6 +20,7 @@ mod paper;
 mod paper_space_plot_of_an_inverted_wipeout_floods_t;
 mod pdf_layers;
 mod pdf_pages;
+mod plot_layer_visibility;
 mod viewport_plot_rule;
 pub(crate) use filled_rings::{
     assert_unclipped_mask_is_named, degenerate_mask_boundary_is_reported_not_dropped,
@@ -46,4 +47,8 @@ pub(crate) use paper::{
     svg_is_self_contained, unshaped_text_is_reported_not_dropped, vector_page_is_y_up_millimetres,
 };
 pub(crate) use paper_space_plot_of_an_inverted_wipeout_floods_t::paper_space_plot_of_an_inverted_wipeout_floods_the_page_minus_the_boundary;
+pub(crate) use plot_layer_visibility::{
+    plot_hides_off_and_frozen_layers_and_block_members_but_display_does_not_change,
+    viewport_freeze_override_keeps_its_existing_rule_under_global_visibility,
+};
 pub(crate) use viewport_plot_rule::plot_applies_layer_plot_and_hide_plot_only_inside_viewport_frames;
