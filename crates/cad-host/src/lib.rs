@@ -79,6 +79,7 @@ mod page_setups;
 pub mod param;
 pub mod policy;
 mod purge;
+mod quick_properties_customization;
 mod recent;
 mod recovery;
 pub mod save;
@@ -108,6 +109,11 @@ pub use overlays::{OverlayList, OverlayRow, OVERLAY_ROW_KEYS};
 pub use page_setups::{PageSetupImportStatus, PageSetupList, PageSetupSummary};
 pub use param::{ParamList, ParamListRow};
 pub use purge::{PurgeCandidateList, PurgeCandidateSummary};
+pub use quick_properties_customization::{
+    QuickPropertiesCustomization, QuickPropertiesCustomizationView,
+    QUICK_PROPERTIES_CANDIDATE_KEYS, QUICK_PROPERTIES_CUSTOMIZATION_PREFERENCE_KEY,
+    QUICK_PROPERTIES_GENERAL_KEYS, QUICK_PROPERTIES_SUPPORTED_TYPES,
+};
 pub use recent::{
     recent_files_from_preference, RecentEntry, RECENT_FILES_CAP, RECENT_FILES_PREFERENCE_KEY,
 };

@@ -755,12 +755,15 @@ export function statusQpLocation(
 
 /**
  * Whether `QPMODE` turns automatic Quick Properties display on: only `1` (all
- * objects). `2` (CUI-supported object types) is stored verbatim but cannot be
- * evaluated because this build models no CUI object-type list, so it does not
- * auto-show; `0`, negative and other positive values are off.
+ * objects). `2` (only the object types enabled in the local Quick Properties
+ * customization) is eligible too, but its runtime gate additionally needs the
+ * host customization projection and a single enabled type with a property key
+ * (`quick-properties-auto.ts` decides that); without the projection (an older
+ * host) `2` still never auto-shows. `0`, negative and other positive values are
+ * off.
  */
 export function qpModeAutoEnabled(mode: number): boolean {
-  return mode === QP_MODE_ALL;
+  return mode === QP_MODE_ALL || mode === 2;
 }
 
 /**

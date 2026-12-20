@@ -12,6 +12,9 @@
 // chrome can fall back to defaults (palette behavior) or disable controls
 // (Drafting Settings), never invent a mixed value.
 
+import { parseQuickPropertiesCustomization } from '../properties/quick-properties-custom.ts';
+import type { QuickPropertiesCustomizationProjection } from '../properties/quick-properties-custom.ts';
+
 export type QuickPropertiesQuadrant =
   | 'top-right'
   | 'top-left'
@@ -41,6 +44,7 @@ export interface QuickPropertiesConfig {
 
 export interface CadUiConfig {
   readonly quickProperties?: QuickPropertiesConfig;
+  readonly quickPropertiesCustomization?: QuickPropertiesCustomizationProjection;
 }
 
 export const DEFAULT_QUICK_PROPERTIES_CONFIG: QuickPropertiesConfig = Object.freeze({
@@ -112,6 +116,12 @@ export function parseUiConfigBlock(status: Record<string, unknown>): void {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw Error(INVALID);
   const ui = raw as Record<string, unknown>;
   if (parseQuickPropertiesConfig(ui.quickProperties) === null) throw Error(INVALID);
+  // The local customization block is additive: an older host that predates it
+  // omits the field, but a present field must be strictly valid.
+  if (ui.quickPropertiesCustomization !== undefined
+    && parseQuickPropertiesCustomization(ui.quickPropertiesCustomization) === null) {
+    throw Error(INVALID);
+  }
 }
 
 /** The status's Quick Properties palette preferences, or `null` when absent/invalid. */
@@ -122,4 +132,18 @@ export function statusQuickPropertiesConfig(
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const ui = raw as Record<string, unknown>;
   return parseQuickPropertiesConfig(ui.quickProperties);
+}
+
+/**
+ * The status's local Quick Properties customization projection, or `null` when
+ * an older host omits it or the block is malformed. `null` keeps the previous
+ * static-subset palette and the QPMODE=2 "not auto-shown" boundary.
+ */
+export function statusQuickPropertiesCustomization(
+  status: { readonly uiConfig?: unknown } | null | undefined,
+): QuickPropertiesCustomizationProjection | null {
+  const raw = status?.uiConfig;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const ui = raw as Record<string, unknown>;
+  return parseQuickPropertiesCustomization(ui.quickPropertiesCustomization);
 }

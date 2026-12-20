@@ -76,6 +76,9 @@ fn snapshot_with_snap_spacing(snap_spacing: f64) -> CadSettings {
         fonts_dir_override: None,
         // The row-state flag is always a boolean, never omitted.
         fonts_dir_missing: false,
+        // This fixture pins the missing-customization wire (the field is
+        // additive and omitted when the carrier does not provide it).
+        quick_properties_customization: None,
     }
 }
 

@@ -25,6 +25,11 @@ pub struct CadQuickPropertiesConfig {
 #[serde(rename_all = "camelCase")]
 pub struct CadUiConfig {
     pub quick_properties: CadQuickPropertiesConfig,
+    /// Local Quick Properties customization (the same host-owned projection
+    /// `cad_settings.quickPropertiesCustomization` carries). Consumed by the
+    /// `QPMODE=2` automatic-display filter and the compact palette's row subset;
+    /// an older host omits it and keeps the previous static-subset behavior.
+    pub quick_properties_customization: cad_host::QuickPropertiesCustomizationView,
 }
 
 impl CadQuickPropertiesConfig {

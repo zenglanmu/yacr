@@ -64,6 +64,8 @@ import {
   quickPropertiesView,
 } from '../properties/quick-properties.ts';
 import { statusQuickPropertiesConfig } from '../cad/quick-properties-config.ts';
+import { statusQuickPropertiesCustomization } from '../cad/quick-properties-config.ts';
+import { QuickPropertiesCustomizeDialog } from './QuickPropertiesCustomizeDialog.tsx';
 import { pickAddAdds, pickAddStatus, pickAddToggleCommand } from '../properties/pickadd.ts';
 import type { PropertiesView, PropertyRowView } from '../properties/properties-view.ts';
 import type { CadSelectionRow } from '../cad/cad-status.ts';
@@ -115,13 +117,19 @@ export function PropertiesPalette({ variant = 'window', onClose }: PropertiesPal
   // An older host omits the block: `null` means no auto-collapse and the
   // default compact limit, never a guessed fold.
   const quickConfig = quick ? statusQuickPropertiesConfig(shell.status) : null;
+  const quickCustomization = quick ? statusQuickPropertiesCustomization(shell.status) : null;
   const [quickHovered, setQuickHovered] = useState(false);
+  const [quickCustomizeOpen, setQuickCustomizeOpen] = useState(false);
   const quickFolded = quick && quickPropertiesFolded(quickConfig, quickHovered);
   const quickRowLimit = quick
     ? quickPropertiesRowLimit(quickConfig, quickHovered)
     : QUICK_PROPERTY_LIMIT;
-  const quickFullView = quick ? quickPropertiesView(fullView, QUICK_PROPERTY_LIMIT) : fullView;
-  const view = quick ? quickPropertiesView(fullView, quickRowLimit) : fullView;
+  const quickFullView = quick
+    ? quickPropertiesView(fullView, QUICK_PROPERTY_LIMIT, quickCustomization)
+    : fullView;
+  const view = quick
+    ? quickPropertiesView(fullView, quickRowLimit, quickCustomization)
+    : fullView;
   const rowCount = (candidate: PropertiesView): number => candidate.kind === 'empty'
     ? 0
     : candidate.sections.reduce((count, section) => count + section.rows.length, 0);
@@ -424,20 +432,17 @@ export function PropertiesPalette({ variant = 'window', onClose }: PropertiesPal
               <span className="properties__context-label">{contextLabel}</span>
             </output>
             <span className="properties__head-actions">
-              {/* CUI Customize is pending: the host models no CUI object/property
-                  customisation list, so the button stays disabled and says so
-                  through its title and described-by note. */}
+              {/* Local Quick Properties customization: opens this build's
+                  object-type/property dialog. It is not a CUIx editor. */}
               <Button
                 className="properties__cui"
                 variant="ghost"
                 size="xs"
                 icon="launcher"
                 iconSize={12}
-                disabled
-                data-pending="true"
                 aria-label={t('quick_properties.customize')}
-                aria-describedby="quick-properties-customize-pending"
-                title={t('quick_properties.customize_pending')}
+                title={t('quick_properties.customize')}
+                onClick={() => setQuickCustomizeOpen(true)}
               >
                 {t('quick_properties.customize_short')}
               </Button>
@@ -455,9 +460,6 @@ export function PropertiesPalette({ variant = 'window', onClose }: PropertiesPal
                 onClick={closePalette}
               />
             </span>
-            <p id="quick-properties-customize-pending" className="sr-only">
-              {t('quick_properties.customize_pending')}
-            </p>
           </>
         ) : (
           <>
@@ -473,6 +475,9 @@ export function PropertiesPalette({ variant = 'window', onClose }: PropertiesPal
           </>
         )}
       </header>
+      {quick && quickCustomizeOpen ? (
+        <QuickPropertiesCustomizeDialog onClose={() => setQuickCustomizeOpen(false)} />
+      ) : null}
       {/* The compact Quick Properties header already shows Object Type at the
           official position, so the full topbar belongs to the full Properties
           palette only. Official 2024 order, left to right: Object Type

@@ -8,12 +8,14 @@
 // can never disagree. The compact layout keeps the full Properties sheet, so
 // this desktop-only surface is never mounted there.
 import { statusQpMode } from '../cad/cad-status-shape.ts';
+import { statusQuickPropertiesCustomization } from '../cad/quick-properties-config.ts';
 import type { CadStatus } from '../cad/cad-status-shape.ts';
 import {
   initialQuickPropertiesAutoState,
   manualCloseQuickProperties,
   manualOpenQuickProperties,
   quickPropertiesSelectionKey,
+  quickPropertiesSelectionType,
   quickPropertiesVisible,
   withQuickPropertiesStatus,
 } from './quick-properties-auto.ts';
@@ -59,9 +61,15 @@ export function resetQuickPropertiesPanel(): void {
 export function syncQuickPropertiesStatus(
   status: Partial<CadStatus> | null | undefined,
 ): void {
+  const selectionType = quickPropertiesSelectionType(status?.selection);
   setState(withQuickPropertiesStatus(
     state,
     statusQpMode(status),
     quickPropertiesSelectionKey(status?.selection, status?.selectionKey),
+    {
+      customization: statusQuickPropertiesCustomization(status),
+      selectionType: selectionType.type,
+      selectionTypeMixed: selectionType.mixed,
+    },
   ));
 }

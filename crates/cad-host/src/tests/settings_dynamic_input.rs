@@ -12,7 +12,7 @@ use super::*;
 fn the_dynamic_input_keys_are_in_the_closed_table() {
     assert_eq!(
         CadSettingKey::ALL.len(),
-        56,
+        57,
         "one writable key per contract"
     );
     for (key, wire, path) in [

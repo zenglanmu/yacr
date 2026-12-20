@@ -178,6 +178,12 @@ pub struct HostSettings {
     /// value. The directory in use is still [`Self::fonts_dir`] (the CLI value or
     /// the discovered default). `false` when nothing was ever chosen.
     pub fonts_dir_missing: bool,
+    /// Local Quick Properties customization (root `quickPropertiesCustomization`
+    /// object, default applied when uncustomised). The projection carries the
+    /// effective `general`/`types` plus the host-owned closed vocabularies so
+    /// the React dialog and the `QPMODE=2` filter never keep a second list.
+    pub quick_properties_customization:
+        crate::quick_properties_customization::QuickPropertiesCustomizationView,
 }
 
 impl HostCore {
@@ -391,6 +397,7 @@ impl HostCore {
                 .map(|path| path.display().to_string()),
             fonts_dir_override: self.fonts_dir_override(),
             fonts_dir_missing: self.fonts_dir_is_missing(),
+            quick_properties_customization: self.quick_properties_customization_view(),
         }
     }
 

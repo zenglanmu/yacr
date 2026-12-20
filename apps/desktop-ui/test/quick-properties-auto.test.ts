@@ -49,7 +49,7 @@ const selectionA = {
   empty: false,
   rows: [
     { key: 'id', value: '1', group: 'entity', mixed: false, editable: false, kind: 'text', options: [] },
-    { key: 'type', value: 'line', group: 'entity', mixed: false, editable: false, kind: 'text', options: [] },
+    { key: 'type', value: 'AcDbLine', group: 'entity', mixed: false, editable: false, kind: 'text', options: [] },
   ],
   mixedKeys: [],
 };
@@ -59,9 +59,24 @@ const selectionB = {
   empty: false,
   rows: [
     { key: 'id', value: '2', group: 'entity', mixed: false, editable: false, kind: 'text', options: [] },
-    { key: 'type', value: 'line', group: 'entity', mixed: false, editable: false, kind: 'text', options: [] },
+    { key: 'type', value: 'AcDbLine', group: 'entity', mixed: false, editable: false, kind: 'text', options: [] },
   ],
   mixedKeys: [],
+};
+
+// The host-owned customization projection shape used by the QPMODE=2 tests:
+// AcDbLine is enabled, AcDbCircle is disabled (absent from `types`), and
+// AcDbUnknown is outside supportedTypes.
+const customization = {
+  general: ['layer', 'color', 'linetype', 'lineweight', 'transparency'],
+  types: { AcDbLine: ['layer', 'color', 'start', 'end', 'length'] },
+  supportedTypes: ['AcDbLine', 'AcDbCircle'],
+  candidateKeys: [
+    'layer', 'color', 'linetype', 'lineweight', 'transparency',
+    'start', 'end', 'center', 'length',
+  ],
+  generalKeys: ['layer', 'color', 'linetype', 'lineweight', 'transparency'],
+  rejected: false,
 };
 
 test('statusQpMode and statusQpLocation tolerate older hosts and validate strictly', () => {
@@ -79,12 +94,12 @@ test('statusQpMode and statusQpLocation tolerate older hosts and validate strict
   }
   assert.equal(statusQpLocation({ qpLocation: QP_LOCATION_CURSOR }), 0);
   assert.equal(statusQpLocation({ qpLocation: QP_LOCATION_STATIC }), 1);
-  // Only QPMODE 1 turns automatic display on; 0, negatives and 2 are off (2 is
-  // CUI-supported object types, which this build cannot evaluate).
+  // QPMODE 1 and 2 are the auto-eligible positive modes; 2 is additionally
+  // gated at runtime by the local customization and the selected object type.
   assert.equal(qpModeAutoEnabled(-1), false);
   assert.equal(qpModeAutoEnabled(0), false);
   assert.equal(qpModeAutoEnabled(1), true);
-  assert.equal(qpModeAutoEnabled(2), false);
+  assert.equal(qpModeAutoEnabled(2), true);
 });
 
 test('parseCadStatus validates cad_status.qpMode and qpLocation strictly and optionally', () => {
@@ -167,7 +182,16 @@ test('QPMODE > 0 auto-shows on selection, clears with the selection and keeps ma
   // not auto-show without a CUI object list.
   assert.equal(quickPropertiesAutoEligible(-1), false);
   assert.equal(quickPropertiesAutoEligible(1), true);
+  // QPMODE 2 without a host customization projection (an older host) stays off.
   assert.equal(quickPropertiesAutoEligible(2), false);
+  // With the projection: an enabled type with keys auto-shows; a disabled,
+  // unsupported or mixed selection does not.
+  assert.equal(quickPropertiesAutoEligible(2, customization, 'AcDbLine', false), true);
+  assert.equal(quickPropertiesAutoEligible(2, customization, 'AcDbCircle', false), false);
+  assert.equal(quickPropertiesAutoEligible(2, customization, 'AcDbUnknown', false), false);
+  assert.equal(quickPropertiesAutoEligible(2, customization, null, true), false);
+  assert.equal(quickPropertiesAutoEligible(2, customization, null, false), false);
+  assert.equal(quickPropertiesAutoEligible(2, null, 'AcDbLine', false), false);
 
   // QPMODE 1 with a real selection shows automatically; clearing hides it.
   let auto = withQuickPropertiesStatus(initialQuickPropertiesAutoState(), 1, 'A');
@@ -179,6 +203,37 @@ test('QPMODE > 0 auto-shows on selection, clears with the selection and keeps ma
   // QPMODE 2 (CUI-supported) cannot be evaluated here and stays off.
   const two = withQuickPropertiesStatus(initialQuickPropertiesAutoState(), 2, 'A');
   assert.equal(quickPropertiesAutoVisible(two), false);
+  // With a projection and an enabled type, QPMODE 2 auto-shows.
+  const twoEnabled = withQuickPropertiesStatus(
+    initialQuickPropertiesAutoState(), 2, 'A',
+    { customization, selectionType: 'AcDbLine', selectionTypeMixed: false },
+  );
+  assert.equal(quickPropertiesAutoVisible(twoEnabled), true);
+  // Mixed-type selection (type row mixed, no single type) does not auto-show.
+  const twoMixed = withQuickPropertiesStatus(
+    initialQuickPropertiesAutoState(), 2, 'A',
+    { customization, selectionType: null, selectionTypeMixed: true },
+  );
+  assert.equal(quickPropertiesAutoVisible(twoMixed), false);
+  // Disabling the selected type or dropping its keys hides the automatic palette.
+  const disabled = withQuickPropertiesStatus(
+    twoEnabled, 2, 'A',
+    {
+      customization: { ...customization, types: {} },
+      selectionType: 'AcDbLine',
+      selectionTypeMixed: false,
+    },
+  );
+  assert.equal(quickPropertiesAutoVisible(disabled), false);
+  const noKeys = withQuickPropertiesStatus(
+    twoEnabled, 2, 'A',
+    {
+      customization: { ...customization, types: { AcDbLine: [] } },
+      selectionType: 'AcDbLine',
+      selectionTypeMixed: false,
+    },
+  );
+  assert.equal(quickPropertiesAutoVisible(noKeys), false);
 });
 
 test('manual close dismisses only the current selection; a new selection reopens', () => {
@@ -214,6 +269,20 @@ test('the store folds status into visibility and keeps manual opens independent'
   // QPMODE 2 does not auto-show without a CUI object list; manual open works.
   syncQuickPropertiesStatus({ qpMode: 2, selection: selectionA });
   assert.equal(quickPropertiesPanelSnapshot(), false);
+  // QPMODE 2 with the host customization projection auto-shows for the
+  // enabled, single AcDbLine type.
+  syncQuickPropertiesStatus({
+    qpMode: 2, selection: selectionA,
+    uiConfig: { quickPropertiesCustomization: customization },
+  });
+  assert.equal(quickPropertiesPanelSnapshot(), true);
+  // Clearing the selection hides the automatic palette again.
+  syncQuickPropertiesStatus({
+    qpMode: 2, selection: empty.selection,
+    uiConfig: { quickPropertiesCustomization: customization },
+  });
+  assert.equal(quickPropertiesPanelSnapshot(), false);
+  resetQuickPropertiesPanel();
   openQuickPropertiesPanel();
   assert.equal(quickPropertiesPanelSnapshot(), true);
   closeQuickPropertiesPanel();
@@ -284,6 +353,11 @@ test('the Quick Properties page wires real QPMODE controls and disables unmodell
   assert.ok(component.includes('checked={qpLocation === 1}'));
   assert.ok(component.includes('data-pending="true"'));
   assert.ok(component.includes("t('drafting_settings.qp.mode_two_note')"));
+  // Only objects with specified properties is a real QPMODE 2 writer now,
+  // gated by the host's local customization projection rather than pending.
+  assert.ok(component.includes('statusQuickPropertiesCustomization(status)'));
+  assert.ok(component.includes("await runCommand('SETVAR QPMODE 2')"));
+  assert.ok(component.includes('qpSpecifiedDisabled'));
   assert.ok(component.includes("t('drafting_settings.qp.location_note')"));
   // Palette Location: Cursor-dependent and Static are live QPLOCATION
   // writers; Quadrant and Distance in pixels stay disabled placeholders.

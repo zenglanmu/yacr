@@ -36,6 +36,7 @@ import {
   parseQuickPropertiesDistanceText,
   parseQuickPropertiesMinRowsText,
   statusQuickPropertiesConfig,
+  statusQuickPropertiesCustomization,
 } from '../cad/quick-properties-config.ts';
 import { SnapGridTab } from './drafting-settings-snap-grid-tab.tsx';
 import { PolarTrackingTab } from './drafting-settings-polar-tracking-tab.tsx';
@@ -157,15 +158,17 @@ export function DraftingSettingsDialog({ onClose }: DraftingSettingsDialogProps)
   const pointerInput = (mode & 1) !== 0;
   const dimensionInput = (mode & 2) !== 0;
   const dynamicPrompt = statusDynamicPrompt(status);
-  // Quick Properties tokens and preferences: the checkbox mirrors QPMODE 1
-  // (2 is stored but cannot be evaluated without a CUI object list, so it is
-  // not shown as on), QPLOCATION 0/1 writes placement, and the four palette
-  // preferences come from the additive `cad_status.uiConfig` projection (an
-  // older host omits it, disabling those controls).
+  // Quick Properties tokens and preferences: the checkbox mirrors "on" (QPMODE
+  // 1 or 2), the two radios write QPMODE 1 (all objects) / 2 (only the object
+  // types enabled in the local customization), QPLOCATION 0/1 writes placement,
+  // and the four palette preferences come from the additive
+  // `cad_status.uiConfig` projection (an older host omits it, disabling those
+  // controls).
   const qpMode = statusQpMode(status);
   const qpLocation = statusQpLocation(status);
-  const qpOn = qpMode === 1;
+  const qpOn = qpMode !== null && qpMode > 0;
   const qpConfig = statusQuickPropertiesConfig(status);
+  const qpCustomization = statusQuickPropertiesCustomization(status);
   const qpDistanceText = qpDistanceInput
     ?? String(qpConfig?.distancePx ?? DEFAULT_QUICK_PROPERTIES_CONFIG.distancePx);
   const qpDistanceErrorKey = qpDistanceInput !== null
@@ -227,6 +230,7 @@ export function DraftingSettingsDialog({ onClose }: DraftingSettingsDialogProps)
   const osnapModeDisabled = busy || !hasDocument || osnapMode === null || !osnapModeAdmitted;
   const dynamicDisabled = busy || !hasStatus;
   const qpDisabled = busy || !hasDocument || qpMode === null || !qpAdmitted;
+  const qpSpecifiedDisabled = qpDisabled || qpCustomization === null;
   const qpLocationDisabled = busy || !hasDocument || qpLocation === null || !qpLocationAdmitted;
   const qpPrefsDisabled = busy || !hasDocument || qpConfig === null;
   const qpPlacementDisabled = qpPrefsDisabled || qpLocation !== 0;
@@ -337,10 +341,9 @@ export function DraftingSettingsDialog({ onClose }: DraftingSettingsDialogProps)
   }
 
   async function toggleQuickProperties(next: boolean) {
-    // One real SETVAR write per click: checking turns automatic display on
-    // with QPMODE 1, unchecking writes QPMODE 0. The next cad_status.qpMode
-    // echo is the only checked state; an existing QPMODE 2 stays stored until
-    // the user changes it.
+    // One real SETVAR write per click: unchecking writes QPMODE 0 (off), and
+    // checking turns automatic display on for all objects with QPMODE 1. The
+    // next cad_status.qpMode echo is the only checked state.
     if (qpDisabled || next === qpOn) return;
     await runCommand(`SETVAR QPMODE ${next ? 1 : 0}`);
   }
@@ -356,11 +359,17 @@ export function DraftingSettingsDialog({ onClose }: DraftingSettingsDialogProps)
   }
 
   async function selectAllQuickObjects() {
-    // The All objects radio is QPMODE 1. QPMODE 2 (CUI-supported objects) is
-    // shown as checked-disabled on the second radio and is normalised to 1
-    // only when the user picks All objects.
+    // The All objects radio is QPMODE 1.
     if (qpDisabled || qpMode === 1) return;
     await runCommand('SETVAR QPMODE 1');
+  }
+
+  async function selectSpecifiedQuickObjects() {
+    // Only objects with specified properties is QPMODE 2: the runtime filter
+    // reads the local Quick Properties customization. A host without the
+    // customization projection keeps the radio disabled with a boundary note.
+    if (qpDisabled || qpCustomization === null || qpMode === 2) return;
+    await runCommand('SETVAR QPMODE 2');
   }
 
   async function selectQuickPropertiesLocation(location: 0 | 1) {
@@ -773,14 +782,16 @@ export function DraftingSettingsDialog({ onClose }: DraftingSettingsDialogProps)
                         onChange={() => { void selectAllQuickObjects(); }} />
                       <span>{t('drafting_settings.qp.all_objects')}</span>
                     </label>
-                    <label className="drafting-settings__radio-row" data-pending="true">
+                    <label className="drafting-settings__radio-row">
                       <input id="drafting-settings-qp-specified" type="radio" name="drafting-settings-qp-display"
-                        checked={qpMode === 2} disabled data-pending="true" onChange={() => {}} />
+                        checked={qpMode === 2} disabled={qpSpecifiedDisabled}
+                        onChange={() => { void selectSpecifiedQuickObjects(); }} />
                       <span>{t('drafting_settings.qp.specified_properties')}</span>
-                      <span className="drafting-settings__pending-tag">{t('drafting_settings.pending_tag')}</span>
                     </label>
-                    <p className="drafting-settings__note">{t('drafting_settings.qp.pending_display')}</p>
-                    {qpMode === 2 ? (
+                    {qpCustomization === null ? (
+                      <p className="drafting-settings__note">{t('drafting_settings.qp.pending_display')}</p>
+                    ) : null}
+                    {qpMode === 2 && qpCustomization !== null ? (
                       <p className="drafting-settings__note">{t('drafting_settings.qp.mode_two_note')}</p>
                     ) : null}
                     <h3 className="drafting-settings__section">{t('drafting_settings.qp.palette_location')}</h3>

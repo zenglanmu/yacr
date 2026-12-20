@@ -135,7 +135,7 @@ test('the Quick Properties float mounts through the shared properties palette an
   }
 });
 
-test('the Quick Properties header follows 2024: grip, Object Type, pending CUI, open full, close, no title row', async () => {
+test('the Quick Properties header: grip, Object Type, local Customize, open full, close, no title row', async () => {
   const palette = await readModule('components/PropertiesPalette.tsx');
   const headerStart = palette.indexOf('<header className="palette__head">');
   assert.ok(headerStart > 0, 'the header keeps the palette__head drag-handle class');
@@ -168,19 +168,20 @@ test('the Quick Properties header follows 2024: grip, Object Type, pending CUI, 
   assert.equal(strip.includes('onClick'), false);
   assert.equal(strip.includes('chevronDown'), false);
   assert.equal(strip.includes('aria-haspopup'), false);
-  // CUI Customize is disabled pending, with a title and described-by note and
-  // no click handler (the CUI object/property model is not modelled).
+  // Customize is a real enabled button opening this build's local Quick
+  // Properties customization dialog (not a CUIx editor).
   const cuiStart = quickHead.indexOf('properties__cui');
   const openFullAt = quickHead.indexOf("quick_properties.open_full");
   assert.ok(cuiStart > 0 && openFullAt > cuiStart, 'Customize precedes Open Properties');
   const cui = quickHead.slice(cuiStart, openFullAt);
-  assert.ok(cui.includes('disabled'));
-  assert.ok(cui.includes('data-pending="true"'));
+  assert.equal(cui.includes('disabled'), false, 'Customize is enabled');
+  assert.equal(cui.includes('data-pending'), false, 'Customize is not pending');
   assert.ok(cui.includes("t('quick_properties.customize')"));
-  assert.ok(cui.includes("t('quick_properties.customize_pending')"));
-  assert.ok(cui.includes('aria-describedby="quick-properties-customize-pending"'));
-  assert.equal(cui.includes('onClick'), false, 'Customize never pretends to open the CUI editor');
-  assert.ok(quickHead.includes('id="quick-properties-customize-pending"'));
+  assert.ok(cui.includes('onClick={() => setQuickCustomizeOpen(true)}'));
+  assert.ok(quickHead.includes('aria-label={t(\'quick_properties.customize\')}'));
+  assert.ok(palette.includes(
+    '<QuickPropertiesCustomizeDialog onClose={() => setQuickCustomizeOpen(false)} />',
+  ));
   // Open Properties (this build's extension) and Close stay real controls.
   const openFullBlock = quickHead.slice(openFullAt, quickHead.indexOf('closePalette', openFullAt));
   assert.ok(openFullBlock.includes("onClick={() => { onClose?.(); shell.runCommand('PROPERTIES'); }}"));
@@ -206,7 +207,6 @@ test('the Quick Properties header follows 2024: grip, Object Type, pending CUI, 
     for (const key of [
       'quick_properties.customize',
       'quick_properties.customize_short',
-      'quick_properties.customize_pending',
     ]) {
       assert.equal(typeof catalog[key], 'string', key);
       assert.ok(catalog[key].trim().length > 0, key);

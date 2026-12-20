@@ -15,6 +15,7 @@ pub use cad_host::{
     CadSettingKey, CadSettingValue, HostSettings, SETTINGS_INVALID_PLOT_FORMAT,
     SETTINGS_INVALID_VALUE, SETTINGS_UNKNOWN_KEY,
 };
+pub use cad_host::QuickPropertiesCustomizationView;
 
 /// The effective settings an Options dialog reads and writes.
 ///
@@ -221,6 +222,14 @@ pub struct CadSettings {
     /// no saved local directory at all); the font-directory row there is disabled
     /// by the omitted [`Self::fonts_dir`], not by this flag.
     pub fonts_dir_missing: bool,
+    /// Local Quick Properties customization (root `quickPropertiesCustomization`
+    /// preference, default applied when uncustomised). Omitted when the carrier
+    /// does not provide the local customization model (an older host), which the
+    /// React dialog reads as "not supported here" and never writes back as an
+    /// empty configuration. Carries the effective `general`/`types` plus the
+    /// host-owned closed type/key vocabularies.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub quick_properties_customization: Option<QuickPropertiesCustomizationView>,
 }
 
 impl From<HostSettings> for CadSettings {
@@ -278,6 +287,7 @@ impl From<HostSettings> for CadSettings {
             fonts_dir: value.fonts_dir,
             fonts_dir_override: value.fonts_dir_override,
             fonts_dir_missing: value.fonts_dir_missing,
+            quick_properties_customization: Some(value.quick_properties_customization),
         }
     }
 }

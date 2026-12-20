@@ -103,7 +103,7 @@ pub const HOST_ALLOWED_PATHS_JSON: &str = r#"{"ui":{"userCustomization":{"allowe
 /// navigation bar, ViewCube, reverse-engineering notice), not the `ViewerConfig`
 /// scene schema, so they are not camelCased into a dotted viewer path and are
 /// not in [`HOST_ALLOWED_PATHS_JSON`].
-pub const ROOT_PREFERENCE_KEYS: [&str; 11] = [
+pub const ROOT_PREFERENCE_KEYS: [&str; 12] = [
     "theme",
     "navbarVisible",
     "navvcubeDisplay",
@@ -120,6 +120,9 @@ pub const ROOT_PREFERENCE_KEYS: [&str; 11] = [
     "qpLocation",
     // `ZOOMWHEEL` (registry-scoped mouse-wheel zoom direction, default `0`).
     "zoomWheel",
+    // Local Quick Properties customization object (default applied when absent;
+    // untrusted leaves are rejected at startup and fall back to the default).
+    crate::quick_properties_customization::QUICK_PROPERTIES_CUSTOMIZATION_PREFERENCE_KEY,
 ];
 
 /// The nine host-owned leaves, in the shape the host keeps in memory.
@@ -150,6 +153,13 @@ pub(crate) struct RootPreferences {
     /// `QPLOCATION` (`qpLocation`, default `0`): `0` cursor-dependent or `1`
     /// static.
     pub(crate) qp_location: Option<u8>,
+    /// Local Quick Properties customization (root `quickPropertiesCustomization`
+    /// object). `None` means "not customised": the default configuration applies.
+    pub(crate) quick_properties_customization:
+        Option<crate::quick_properties_customization::QuickPropertiesCustomization>,
+    /// Whether the persisted `quickPropertiesCustomization` leaf was rejected
+    /// at startup and the default is being shown instead.
+    pub(crate) quick_properties_customization_rejected: bool,
 }
 
 impl RootPreferences {
@@ -274,6 +284,8 @@ pub(crate) fn root_preferences_from_preference(text: &str) -> RootPreferences {
         zoom_wheel,
         qp_mode,
         qp_location,
+        quick_properties_customization: None,
+        quick_properties_customization_rejected: false,
     }
 }
 
@@ -373,6 +385,25 @@ pub(crate) fn merge_root_preferences_into_preference(
         }
         None => {
             object.remove("qpLocation");
+        }
+    }
+    match &preferences.quick_properties_customization {
+        Some(customization) => {
+            let value = serde_json::to_value(customization).map_err(|error| {
+                CadError::InvalidInput(format!(
+                    "quick properties customization is not JSON: {error}"
+                ))
+            })?;
+            object.insert(
+                crate::quick_properties_customization::QUICK_PROPERTIES_CUSTOMIZATION_PREFERENCE_KEY
+                    .to_string(),
+                value,
+            );
+        }
+        None => {
+            object.remove(
+                crate::quick_properties_customization::QUICK_PROPERTIES_CUSTOMIZATION_PREFERENCE_KEY,
+            );
         }
     }
     serde_json::to_string(&document)

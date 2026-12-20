@@ -156,6 +156,9 @@ impl HostCore {
                 };
                 self.apply_zoom_wheel(reversed)
             }
+            CadSettingKey::QuickPropertiesCustomization => {
+                self.apply_quick_properties_customization(&value)
+            }
         }
     }
 

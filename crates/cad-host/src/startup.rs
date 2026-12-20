@@ -43,8 +43,32 @@ impl HostCore {
                 // outside the `ViewerConfig` schema for the same reason: capture
                 // them here (absent/malformed -> documented default) so the
                 // settings snapshot reports them and every later write keeps them.
-                *self.root_preferences.borrow_mut() =
+                let mut root_preferences =
                     settings_root::root_preferences_from_preference(&text);
+                // Local Quick Properties customization: a present leaf must be
+                // the exact shape this build writes. An untrusted leaf makes
+                // the whole customization untrusted — fall back to the default,
+                // record a startup diagnostic and project `rejected: true`.
+                match quick_properties_customization::quick_properties_customization_from_preference(
+                    &text,
+                ) {
+                    Ok(Some(customization)) => {
+                        root_preferences.quick_properties_customization = Some(customization);
+                        root_preferences.quick_properties_customization_rejected = false;
+                    }
+                    Ok(None) => {
+                        root_preferences.quick_properties_customization = None;
+                        root_preferences.quick_properties_customization_rejected = false;
+                    }
+                    Err(reason) => {
+                        root_preferences.quick_properties_customization = None;
+                        root_preferences.quick_properties_customization_rejected = true;
+                        diagnostics.push(format!(
+                            "preferences {path} rejected quickPropertiesCustomization: {reason}"
+                        ));
+                    }
+                }
+                *self.root_preferences.borrow_mut() = root_preferences;
                 // Recent drawings are user data in the same document: the array
                 // is captured before the strict allowed-path projection strips
                 // it, so the list survives every later preference write.

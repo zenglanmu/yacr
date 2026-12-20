@@ -483,6 +483,7 @@ impl CadSession {
             quick_properties: CadQuickPropertiesConfig::from_config(
                 self.core.quick_properties_config(),
             ),
+            quick_properties_customization: self.core.quick_properties_customization_view(),
         });
         // Selection cycling: the session owns the stored `SELECTIONCYCLING` value
         // (registry-style, `SETVAR`/Ctrl+W-written) and the host owns the live

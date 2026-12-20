@@ -188,10 +188,15 @@ pub enum CadSettingKey {
     /// reverses the direction). Read per wheel notch, so a write is live on the
     /// next scroll and the drawing is untouched.
     ZoomWheel,
+    /// Local Quick Properties customization (root `quickPropertiesCustomization`
+    /// object, written as a JSON string): enables object types and selects each
+    /// type's property keys plus the shared General key list. Consumed by the
+    /// `QPMODE=2` filter and the Quick Properties palette; never a CUIx file.
+    QuickPropertiesCustomization,
 }
 impl CadSettingKey {
     /// Every writable key, in a stable order.
-    pub const ALL: [Self; 56] = [
+    pub const ALL: [Self; 57] = [
         Self::Grid,
         Self::Axes,
         Self::SelectionHighlight,
@@ -248,6 +253,7 @@ impl CadSettingKey {
         Self::QpAutoCollapse,
         Self::QpMinRows,
         Self::ZoomWheel,
+        Self::QuickPropertiesCustomization,
     ];
 
     /// The stable camelCase wire key (also the `cad_set_setting` key).
@@ -323,6 +329,7 @@ impl CadSettingKey {
             Self::QpAutoCollapse => "qpAutoCollapse",
             Self::QpMinRows => "qpMinRows",
             Self::ZoomWheel => "zoomWheel",
+            Self::QuickPropertiesCustomization => "quickPropertiesCustomization",
         }
     }
 
@@ -535,6 +542,21 @@ impl CadSettingKey {
             Self::MsaaMode => match value {
                 CadSettingValue::Text(token)
                     if cad_app::viewer_config::MsaaMode::parse(token).is_some() =>
+                {
+                    Ok(())
+                }
+                _ => Err(SETTINGS_INVALID_VALUE),
+            },
+            // Local Quick Properties customization: the wire value is a JSON
+            // string carrying `{ general, types }`; the dedicated model rejects
+            // bad JSON, unknown/duplicate keys, unsupported types and an empty
+            // `types` object before anything is persisted.
+            Self::QuickPropertiesCustomization => match value {
+                CadSettingValue::Text(text)
+                    if crate::quick_properties_customization::QuickPropertiesCustomization::parse_json(
+                        text,
+                    )
+                    .is_ok() =>
                 {
                     Ok(())
                 }

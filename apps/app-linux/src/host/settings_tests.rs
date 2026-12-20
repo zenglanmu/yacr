@@ -58,6 +58,7 @@ fn cad_settings_wire_shape_is_a_flat_camel_case_object() {
         fonts_dir: Some("/tmp/yacr-fonts".to_string()),
         fonts_dir_override: Some("/tmp/yacr-user-fonts".to_string()),
         fonts_dir_missing: true,
+        quick_properties_customization: None,
     };
     let wire = serde_json::to_value(&settings).expect("settings serialize");
     // Two literals merged: one `json!` over all fifty-two keys exceeds the
