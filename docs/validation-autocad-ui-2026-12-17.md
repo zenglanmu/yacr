@@ -5096,3 +5096,28 @@ DYN 4 键行为 pending；viewport ON/OFF、剪裁删除、着色/MAXACTVP pendi
 
 边界：文档收口只核对 HEAD `02ec3ad5` 的已提交契约与前端接线；未运行 `cargo test`/`npm test`/`tsc`（NOT RUN，
 本轮未改代码/测试/UI/i18n）；无真机/GPU/像素/性能结论；Windows/macOS/Android/Web 运行时 NOT VERIFIED。
+
+## 99. 第九十六轮（2026-12-20，git worktree 并行）：Table 格式/锁 minor65、HATCH 关联编辑、Plot/PDF 选项、EATTEDIT 选项、Grips ghost、MTEXT UI P1
+
+本轮按新协作方式：8 个 subagent 在独立 git worktree 只编辑文件/测试（不运行构建测试），lead 合并、验收、派发修复。
+
+- **Table 单元格格式/锁 P0（minor 65）**：TableCellFormat 下沉 cad-domain、`TableCellState(u8)`（content/format lock/read-only/linked）、cell format/state 只在非默认写出、`FORMAT_MINOR=65`/`has_table_cell_format_state`/store-zip 读档门禁；DXF state/format 往返；`TABLEDIT LOCK/UNLOCK [CONTENT|FORMAT|ALL]`、`TABLEDIT FORMAT DATATYPE/UNIT/FMT`、内容/格式锁保护、MATCHCELL 复制 format 不复制 state、行列保留 format/state、`cad_status.tableCell.state`；未接显示渲染/完整对话框。
+- **HATCH 关联编辑（Rust+TS）**：`HPASSOC` sysvar/root preference（默认 1，0/1，SETVAR/SYSVDLG，MODELLED_SYSTEM_VARIABLES 40；创建关联尊重 0/1）；`HATCHEDIT DISASSOCIATE`（清 assoc/undo/不变拒绝）、`HATCHEDIT ASSOCIATE`（预选 hatch+闭合边界对象，按已存环重建，不匹配/多 hatch/无源/块成员拒绝，内部点形式未建模）；HatchEdit 对话框/上下文真实关联行；仍不自动重建（S5）。
+- **Plot Options/PDF Options（TS）**：Plot Options 真值/pending 原因（object lineweights/transparency true、plot styles/background false、其余 null 说明），Printer/Plotter 只读真实说明（无 device，不伪造 PC3）；新 `PdfOptionsDialog` + `cad/pdf-options.ts` 9 项只读真值/原因，Plot 对话框 PDF Options... 入口；DWF/DWFx 拒绝测试钉住；未改输出器/PC3/CTB/STB。
+- **EATTEDIT Text Options/Properties（Rust+TS）**：payload/语法支持 style/justify/width/oblique/wrap/annotative/layer/color/linetype/lineweight；写入一事务/undo；locked_position 仅锁位置；保留 value-level annotative；value.layer 锁检查；未知 style/justify 拒绝；ATTSYNC 重置实例覆盖；状态值行 text/properties 投影；Enhanced Attribute Editor Text Options/Properties 真实可编辑；ATTDEF STYLE/JUSTIFY 真实；未建模项 pending。
+- **Grips ghost 预览 P1（Rust+TS）**：`ghost_transform`（Move/Rotate/Scale/Mirror；Stretch 走热夹点几何预览；Mirror 交换三角 winding）；`grip_ghost` overlay 用显示表示构建批（实体/批/顶点预算 64/256/20k），超限/缺字体/不支持表示 → 不画 + 单条诊断；OverlayInputs/fingerprint/prepare_publish 接线；仅 2D 热会话拖动、Copy 被拒不出 ghost；只读无事务；每帧重建显示表示（未驻留缓存），3D/多夹点跳过。
+- **MTEXT 写回 UI P1（TS）**：对话框本地 Undo/Redo（内容+格式，IME 安全、最多 100 步、独立于图纸撤销）；Strikethrough/Overline；字符级 Clear 6 属性（保留字体/字高/段落）；ColorChooser ACI/ByLayer/ByBlock/真彩色；Ribbon 仍 pending（无选区通道），文案修正；`text-format-edit.ts` 999 行。
+- **调研 35**：Layer States `.las` 导入/导出清单（官方 Help 无 .las 文本规范；社区样例 2022+ 结构、290 语义冲突、编码/夹具需求；P0 模型字段/严格编解码/命令/UI；`.las` 与点云扩展名冲突需嗅探）。
+- **文档收口**：docs-sync5 同步第九十五轮能力与 ymodel minor 64。
+
+### 第九十六轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `cargo check --workspace --all-targets --locked` | **EXIT 0**（修复 eattedit noChange、grip_session Ref、hatch 测试借用、table/hatch 测试与 archive pin 65） |
+| `cargo test --workspace --locked --no-fail-fast -- --test-threads=1` | **EXIT 0** |
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | TSC 0；**3432 passed / 0 failed**（修 PDF_OPTION_* 单数导出、mtext 测试括号、BATTMAN selector 钉表等） |
+| `cargo fmt --all -- --check` | 通过（lead 合并后 `cargo fmt --all` 一次） |
+| 静态门禁：i18n **8415** / file-size **6038** / naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / baseline / diff --check | 全部通过；i18n `AutoCAD`/`2024` 命中 0 |
+
+边界：见各 lane 报告；本轮无新截图；所有子智能体未运行构建/测试，验证均由 lead 执行；合并冲突仅 i18n（union + 保留双方新值）与测试钉表；清理 target/debug 后重建，`/home` 约 100G 可用。
