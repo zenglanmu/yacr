@@ -19,6 +19,8 @@ import { LOCAL_CHROME_COMMANDS } from '../src/commands/gating.ts';
 import { SHELL_ACTIONS } from '../src/ribbon/actions.ts';
 import { STANDARD_VIEW_KEYS } from '../src/cad/view3d.ts';
 import { DOMAIN_PROFILES } from '../src/domains/domains.ts';
+import { PANEL_ACTIONS } from '../src/chrome/panel-actions.ts';
+import { domainStoreSnapshot, resetDomainStore } from '../src/domains/store.ts';
 import {
   pluginUiIds,
   registerDomainUi,
@@ -68,6 +70,18 @@ test('Window > Panels > Outliner is the live tray panel action, not a pending ro
   const item = allItems(CONCEPT_MENUS, CONCEPT_TOOLBAR).find(entry => entry.id === 'OUTLINER');
   assert.equal(item?.action, SHELL_ACTIONS.outliner);
   assert.equal(item?.pendingKey, undefined);
+});
+
+test('Camera > Match Photo opens the live tray panel action, not a pending row', () => {
+  const item = allItems(CONCEPT_MENUS, CONCEPT_TOOLBAR).find(entry => entry.id === 'MATCHPHOTO');
+  assert.equal(item?.action, SHELL_ACTIONS.matchPhoto);
+  assert.equal(item?.pendingKey, undefined, 'Match Photo is no longer a pending menu row');
+  assert.equal(item?.command, undefined, 'the panel owns the refusing MATCHPHOTO dispatch');
+  resetDomainStore();
+  PANEL_ACTIONS.matchPhoto();
+  assert.equal(domainStoreSnapshot().focusedPanel, 'concept.match_photo');
+  assert.equal(domainStoreSnapshot().trayHidden, false);
+  resetDomainStore();
 });
 
 test('the File menu reaches the application-domain switcher', () => {

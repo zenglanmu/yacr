@@ -10,9 +10,11 @@ import assert from 'node:assert/strict';
 import { slotCommand } from '../src/domains/mechanical/slot.ts';
 import { MECHANICAL_TRAY } from '../src/domains/mechanical/tray.ts';
 import { MECHANICAL_RIBBON_TABS } from '../src/domains/mechanical/ribbon.ts';
+import { MECHANICAL_MENU } from '../src/domains/mechanical/menu.ts';
 import { SHELL_ACTIONS } from '../src/ribbon/actions.ts';
 
 const items = MECHANICAL_RIBBON_TABS.flatMap(tab => tab.panels).flatMap(panel => [...panel.items]);
+const menuItems = MECHANICAL_MENU.flatMap(tab => tab.panels).flatMap(panel => [...panel.items]);
 
 test('the slot line is the exact five-value typed form', () => {
   assert.equal(slotCommand(0, 0, 50, 0, 10), 'SLOT 0 0 50 0 10');
@@ -52,4 +54,14 @@ test('the slot ribbon row opens the tray panel through the shell action', () => 
   assert.equal(item.icon, 'rectang');
   assert.equal(item.command, undefined, 'the panel owns the typed command');
   assert.equal(item.pendingKey, undefined);
+});
+
+test('the Insert menu Slot row opens the same tray panel instead of staying pending', () => {
+  const item = menuItems.find(entry => entry.id === 'mechanical.menu.slot');
+  assert.ok(item, 'the Insert menu Slot row exists');
+  assert.equal(item.action, SHELL_ACTIONS.slot);
+  assert.equal(item.labelKey, 'mechanical.item.slot');
+  assert.equal(item.icon, 'rectang');
+  assert.equal(item.command, undefined, 'the panel owns the typed command');
+  assert.equal(item.pendingKey, undefined, 'the menu row is no longer a pending placeholder');
 });

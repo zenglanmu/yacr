@@ -1,9 +1,15 @@
 # Mechanical real-command target
 
-**Baseline (2026-12-14):** 107 distinct real commands are surfaced by the
+**Baseline (2026-12-20):** 108 distinct real commands are surfaced by the
 mechanical ribbon, menu and heads-up toolbar (`test/mechanical-entrypoints.test.ts`).
+The 2026-12-14 baseline was 107; the shared File utilities panel gained the
+existing `DWGPROPS` entry on 2026-12-18, so the baseline moved by one shared
+command and no new mechanical tranche is counted here. The `mechanical.menu.slot`
+row now opens the real Sketch Slot panel (`SHELL_ACTIONS.slot`) instead of
+being pending; `SLOT` is dispatched by that panel and is not a direct
+ribbon/menu command item, so this entry-point count is unchanged.
 
-**Target:** add **100 new real commands**, reaching 207 distinct real commands.
+**Target:** add **100 new real commands**, reaching 208 distinct real commands.
 
 ## What counts
 
@@ -46,14 +52,15 @@ These are real capability areas, not yet committed names; each tranche must pass
 the counting rules above before it is listed as delivered.
 
 - Sketch: hole, rib, draft, sketch patterns, construction geometry.
-- Part features: partial roll-forward, surface features, body operations,
-  feature pattern/mirror.
+- Part features: surface features, body operations (delete/move face) and
+  history feature pattern/mirror.
 - Assembly: tangent/concentric mates, component patterns, mirror components,
   interference volume.
 - Drawing: projected/auxiliary/rotated views, view alignment, view scale,
   view break/crop, annotation sets, revision tables, sheet formats.
 - BOM: per-source quantities.
 - Weldment: profile trim, cut-list file export, weld symbol library.
-- Evaluation: volume/mass properties for exact bodies, clearance checks,
-  curvature/draft reports with real geometry.
+- Evaluation: exact boolean interference volume (current `INTERFERENCECHECK`
+  is AABB screening only) and curvature reports; exact `Body3d` mass properties
+  and `DRAFTCHECK` are already real commands.
 - Configurations: per-configuration feature suppression, description editing.

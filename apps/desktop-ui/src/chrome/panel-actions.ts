@@ -30,6 +30,10 @@ export const PANEL_ACTIONS: Readonly<Record<string, () => void>> = Object.freeze
   // The concept Window > Panels > Outliner row: show the tray and open the
   // document tree panel.
   outliner: () => focusTrayPanel('concept.outliner'),
+  // The concept Camera > Match Photo row: show the tray and open the real
+  // capability-report panel; the panel's action button dispatches `MATCHPHOTO`,
+  // which the host answers with its stable refusal.
+  matchPhoto: () => focusTrayPanel('concept.match_photo'),
   // The mechanical assembly "More mates" row: show the tray and open the mate
   // list rather than firing a value-less `MATE`.
   assemblyMates: () => focusTrayPanel('mechanical.mates'),

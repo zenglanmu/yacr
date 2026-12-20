@@ -1,0 +1,88 @@
+// Three-domain pending and hint copy must state the real remaining gaps.
+//
+// The rows stay pending (they still cannot run), but their shared sentence must
+// not deny capability the kernel already has: BIM walls/doors/windows/floors/
+// roofs/rooms/family library, the 2D sketch constraint solver (pierce only is
+// pending), assembly components/mates (New Part only is pending), and exact
+// Body3d mass properties through the injected modeler. Region boundaries and
+// the still-unmodelled Add/Subtract and .mpr paths stay explicit, and the copy
+// names no reference product or release year.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readCatalog } from './helpers.ts';
+
+const KEYS = [
+  'bim.pending.kernel',
+  'mechanical.pending.constraint',
+  'mechanical.pending.assembly',
+  'draw.kind.massprop.hint',
+] as const;
+
+const PRODUCT_NAME = /AutoCAD|2024|SolidWorks|SketchUp|Revit/i;
+
+test('domain pending copy is non-empty, bilingual and free of reference product names', async () => {
+  const zh = await readCatalog('zh-CN');
+  const en = await readCatalog('en');
+  for (const locale of [zh, en]) {
+    for (const key of KEYS) {
+      assert.equal(typeof locale[key], 'string', `${key} must exist`);
+      assert.ok(locale[key].length > 0, `${key} must not be empty`);
+      assert.doesNotMatch(locale[key], PRODUCT_NAME, `${key} names a reference product`);
+    }
+  }
+});
+
+test('bim.pending.kernel names what stays unimplemented instead of denying live BIM commands', async () => {
+  const zh = await readCatalog('zh-CN');
+  const en = await readCatalog('en');
+  assert.match(zh['bim.pending.kernel'], /墙体、门窗、楼板、屋顶、房间与族库浏览已有真实命令/);
+  assert.match(zh['bim.pending.kernel'], /栏杆、洞口/);
+  assert.match(zh['bim.pending.kernel'], /仍未实现/);
+  assert.match(
+    en['bim.pending.kernel'],
+    /walls, doors\/windows, floors, roofs, rooms and family-library browse\/select have real commands/i,
+  );
+  assert.match(en['bim.pending.kernel'], /railings, openings/i);
+  assert.match(en['bim.pending.kernel'], /are not implemented/i);
+  assert.doesNotMatch(
+    en['bim.pending.kernel'],
+    /the BIM element kernel \(walls, doors\/windows, families, rebar, rooms, worksharing\) is not implemented/i,
+  );
+  assert.doesNotMatch(zh['bim.pending.kernel'], /墙体、门窗、族、钢筋、房间与工作共享等 BIM 构件内核尚未实现/);
+});
+
+test('mechanical pending copy keeps pending while naming the one missing tool', async () => {
+  const zh = await readCatalog('zh-CN');
+  const en = await readCatalog('en');
+  assert.match(zh['mechanical.pending.constraint'], /约束求解器/);
+  assert.match(zh['mechanical.pending.constraint'], /穿透.*尚未实现/);
+  assert.match(en['mechanical.pending.constraint'], /constraint solver/i);
+  assert.match(en['mechanical.pending.constraint'], /pierce constraint is not implemented/i);
+  assert.doesNotMatch(en['mechanical.pending.constraint'], /no sketch constraint solver/i);
+  assert.doesNotMatch(zh['mechanical.pending.constraint'], /没有草图约束求解器/);
+
+  assert.match(zh['mechanical.pending.assembly'], /装配与配合/);
+  assert.match(zh['mechanical.pending.assembly'], /新建零件.*尚未建模/);
+  assert.match(en['mechanical.pending.assembly'], /assembly components and mates/i);
+  assert.match(en['mechanical.pending.assembly'], /New Part is not modelled/i);
+  assert.doesNotMatch(en['mechanical.pending.assembly'], /no assembly model/i);
+  assert.doesNotMatch(zh['mechanical.pending.assembly'], /没有装配模型/);
+});
+
+test('massprop hint keeps region boundaries while promising exact Body3d properties', async () => {
+  const zh = await readCatalog('zh-CN');
+  const en = await readCatalog('en');
+  assert.match(zh['draw.kind.massprop.hint'], /精确 Body3d 实体/);
+  assert.match(zh['draw.kind.massprop.hint'], /体积、表面积、形心与 3D 惯性张量/);
+  assert.match(zh['draw.kind.massprop.hint'], /区域仍无体积、质量、密度与 3D 惯性矩/);
+  assert.match(zh['draw.kind.massprop.hint'], /Add\/Subtract 区域组合与 \.mpr 输出仍未建模/);
+  assert.match(en['draw.kind.massprop.hint'], /exact Body3d solid/i);
+  assert.match(en['draw.kind.massprop.hint'], /volume, surface area, centroid and the 3D inertia tensor/i);
+  assert.match(en['draw.kind.massprop.hint'], /regions still have no volume, mass, density or 3D inertia/i);
+  assert.match(en['draw.kind.massprop.hint'], /Add\/Subtract region composition and \.mpr output remain unmodelled/i);
+  assert.doesNotMatch(
+    en['draw.kind.massprop.hint'],
+    /Volume, mass, density, 3D inertia, Add\/Subtract and \.mpr files are not modelled\./i,
+  );
+  assert.match(en['draw.kind.massprop.hint'], /moments of inertia|inertia/i);
+});

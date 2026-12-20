@@ -13,7 +13,6 @@
 // capability instead of hiding. Labels are our own catalog strings and glyphs
 // our own line icons.
 import type { RibbonItem, RibbonPanel, RibbonTab } from '../../ribbon/ribbon-model.ts';
-import type { RibbonPendingItem } from '../../ribbon/ribbon-model.ts';
 import { STANDARD_VIEWS } from '../../cad/view3d.ts';
 import { DOMAIN_PANEL } from '../../ribbon/domain-entry.ts';
 import { FILE_PANEL, FILE_UTILITIES_PANEL } from '../../ribbon/panel-items.ts';
@@ -26,14 +25,6 @@ function panel(id: string, titleKey: string, items: readonly RibbonItem[]): Ribb
 function tab(id: string, labelKey: string, panels: readonly RibbonPanel[]): RibbonTab {
   return Object.freeze({ id, labelKey, panels: Object.freeze([...panels]) });
 }
-
-/** A reference tool this build cannot run; the row says so and is disabled. */
-function pending(id: string, labelKey: string, icon: string, pendingKey: string): RibbonPendingItem {
-  return { id, labelKey, icon, pendingKey };
-}
-
-const NO_KERNEL = 'mechanical.pending.kernel';
-const NO_ASSEMBLY = 'mechanical.pending.assembly';
 
 /** The seven standard views, shared with the band (same typed IPC). */
 function standardViewItems(): readonly RibbonItem[] {
@@ -78,7 +69,7 @@ const INSERT_SKETCH = panel('mechanical.menu.insert_sketch', 'mechanical.panel.s
   { id: 'mechanical.menu.circle', labelKey: 'draw.kind.circle', icon: 'circle', command: 'CIRCLE' },
   { id: 'mechanical.menu.arc', labelKey: 'draw.kind.arc', icon: 'arc', command: 'ARC' },
   { id: 'mechanical.menu.spline', labelKey: 'draw.kind.spline', icon: 'spline', command: 'SPLINE' },
-  pending('mechanical.menu.slot', 'mechanical.item.slot', 'rectang', NO_KERNEL),
+  { id: 'mechanical.menu.slot', labelKey: 'mechanical.item.slot', icon: 'rectang', action: SHELL_ACTIONS.slot },
   { id: 'mechanical.menu.smart_dimension', labelKey: 'mechanical.item.smart_dimension', icon: 'dimlinear', command: 'DIMCONSTRAINT' },
 ]);
 
