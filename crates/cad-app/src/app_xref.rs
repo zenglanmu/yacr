@@ -30,9 +30,10 @@ use super::*;
 use crate::app_drawing::next_transaction_id;
 use crate::app_utility::document_drawing;
 use cad_db::{
-    BlockId, BlockPatch, BlockRow, DbEntity, EntityId, ExternalReference, LayerId, LayerPatch,
-    LayerRow, XrefDetachPlan, XrefPatch,
+    BlockPatch, BlockRow, DbEntity, ExternalReference, LayerPatch, LayerRow, XrefDetachPlan,
+    XrefPatch,
 };
+use cad_domain::{BlockId, EntityId, LayerId};
 use cad_history::DrawingUndoRecord;
 use std::collections::BTreeSet;
 
