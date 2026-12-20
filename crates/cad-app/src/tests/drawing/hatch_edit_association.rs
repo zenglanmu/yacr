@@ -239,9 +239,8 @@ pub(crate) fn hpassoc_zero_creates_non_associative_hatches_and_one_records_them(
         .expect("HATCH with HPASSOC 1")
         .objects[0]
         .0;
-    let assoc = stored_hatch(&app, on)
-        .assoc()
-        .expect("HPASSOC 1 records it");
+    let stored_on = stored_hatch(&app, on);
+    let assoc = stored_on.assoc().expect("HPASSOC 1 records it");
     assert_eq!(assoc.paths()[0].boundaries, vec![EntityId(2)]);
     assert!(stored_hatch(&app, off).assoc().is_none());
 }
