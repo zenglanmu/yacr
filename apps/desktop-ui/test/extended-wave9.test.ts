@@ -1,12 +1,15 @@
 // The 2026-11-09 Wave 9 batch of command-line names.
 //
-// Twenty-five names are wired into the chrome: eleven Work-only commands
-// (`ARRAY`/`-ARRAY`/`ARRAYCLASSIC` routers, `BLEND`, `BREAKLINE` and the six
-// command-line aliases) and fourteen Viewer-legal reports/refusals. The Rust
-// lane is the behaviour authority; this suite pins only the user-facing
-// surface: one catalog row each, real label and hint keys in both catalogs,
-// vocabulary membership, the "needs an open drawing" rule, and no capability
-// gate.
+// Twenty-five names are wired into the chrome: eleven Work-only router/edit
+// commands (`ARRAY`/`-ARRAY`/`ARRAYCLASSIC` routers, `BLEND`, `BREAKLINE` and
+// the six command-line aliases), six further Work-only real drawing edits
+// (`ARCTEXT`, `MLEADERALIGN`, `MLEADEREDIT`, `MLEADERCOLLECT`, `TOLERANCE`,
+// `TXTEXP`) and eight reports/refusals/dialog selectors (`UNITS` is the dialog
+// over the real header and keeps its own branch below). The Rust lane is the
+// behaviour authority; this suite pins only the user-facing surface: one catalog
+// row each, real label and hint keys in both catalogs, the honest edit/refusal
+// wording of each group, vocabulary membership, the "needs an open drawing"
+// rule, and no capability gate.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { COMMAND_CATALOG } from '../src/commands/catalog.ts';
@@ -21,13 +24,20 @@ const WORK = [
   '-BLOCK', '-BOUNDARY', '-INSERT', '-HATCH', '-HATCHEDIT', 'EXOFFSET',
 ];
 
-const READ_ONLY = [
-  'ARCTEXT', 'MLEADERALIGN', 'MLEADEREDIT', 'MLEADERCOLLECT', 'TOLERANCE',
-  'DIM', 'DIMARC', 'CAL', 'DIMEX', 'DIMIM', 'SPACETRANS', 'TXTEXP',
-  'UPDATEFIELD', 'UNITS',
+// Work-only drawing edits in this batch: real commands whose hint must name the
+// one-transaction / one-undo-step edit and the nothing-written-on-refusal
+// boundary, never a stale "not implemented"/"named refusal" sentence.
+const REAL_EDITS = [
+  'ARCTEXT', 'MLEADERALIGN', 'MLEADEREDIT', 'MLEADERCOLLECT', 'TOLERANCE', 'TXTEXP',
 ];
 
-const BATCH = [...WORK, ...READ_ONLY];
+// Genuine Viewer-legal reports/refusals; `UNITS` is the real Drawing Units
+// dialog (and typed header write) and keeps its own branch in the test below.
+const READ_ONLY = [
+  'DIM', 'DIMARC', 'CAL', 'DIMEX', 'DIMIM', 'SPACETRANS', 'UPDATEFIELD', 'UNITS',
+];
+
+const BATCH = [...WORK, ...REAL_EDITS, ...READ_ONLY];
 
 const DOC = { documentLabel: 'drawing.dwg', loading: false };
 const NO_DOC = { documentLabel: null, loading: false };
@@ -74,6 +84,26 @@ test('the real 2D edits state their declared boundaries', async () => {
   }
   assert.match(en['draw.kind.array.hint'], /ARRAYRECT\/ARRAYPOLAR/);
   assert.match(en['draw.kind.exoffset.hint'], /OFFSET planner/);
+});
+
+test('the real edits name their undo step and refusal boundary, never as refusals', async () => {
+  const en = await readCatalog('en');
+  const zh = await readCatalog('zh-CN');
+  for (const id of REAL_EDITS) {
+    const slug = labelSlug(id);
+    const key = `${slug}.hint`;
+    // The label promises a real command, not a stub.
+    assert.doesNotMatch(en[slug], /not implemented/i, `${id} label: ${en[slug]}`);
+    assert.doesNotMatch(zh[slug], /未实现/, `${id} zh label: ${zh[slug]}`);
+    // The hint describes the real edit and its boundary; a refusal sentence is
+    // reserved for the truly unimplemented names in `READ_ONLY`.
+    assert.doesNotMatch(en[key], /Named refusal|not implemented/i, `${id} hint: ${en[key]}`);
+    assert.match(en[key], /one undo step/i, `${id} hint names the undo step: ${en[key]}`);
+    assert.match(en[key], /nothing written on refusal/i, `${id} hint names the refusal boundary: ${en[key]}`);
+    assert.ok(zh[key].length > 8, `zh ${key}`);
+    assert.match(zh[key], /一步撤销/, `${id} zh hint names the undo step: ${zh[key]}`);
+    assert.match(zh[key], /零写入/, `${id} zh hint names the refusal boundary: ${zh[key]}`);
+  }
 });
 
 test('the reports and refusals promise no drawing effect', async () => {
