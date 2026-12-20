@@ -61,12 +61,32 @@ impl ToolPalettesViewSettings {
             && TOOL_PALETTES_APPLY_TO.contains(&self.apply_to.as_str())
     }
 
+    /// Strictly parse a JSON **value**: it must be an object with exactly the
+    /// three string fields `style`, `size` and `applyTo`, each a closed token.
+    ///
+    /// The key set is checked on the `Value` before deserialization, so an
+    /// extra field can never be silently ignored (and a missing or mistyped
+    /// field can never be filled with a default). Any other shape is `None`,
+    /// never a partial fill or a clamp.
+    pub fn from_value_strict(value: &serde_json::Value) -> Option<Self> {
+        let object = value.as_object()?;
+        if object.len() != 3
+            || !object.contains_key("style")
+            || !object.contains_key("size")
+            || !object.contains_key("applyTo")
+        {
+            return None;
+        }
+        let parsed: Self = serde_json::from_value(value.clone()).ok()?;
+        parsed.is_valid().then_some(parsed)
+    }
+
     /// Strictly parse the JSON-text payload of `cad_set_setting` (or a durable
     /// leaf value): exactly the three fields, each a closed token. Any other
     /// shape — bad JSON, a missing field, an extra field, an unknown token — is
     /// `None`, never a partial fill or a clamp.
     pub fn parse_json(text: &str) -> Option<Self> {
-        let parsed: Self = serde_json::from_str(text).ok()?;
-        parsed.is_valid().then_some(parsed)
+        let value: serde_json::Value = serde_json::from_str(text).ok()?;
+        Self::from_value_strict(&value)
     }
 }

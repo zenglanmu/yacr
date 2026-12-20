@@ -296,9 +296,7 @@ pub(crate) fn root_preferences_from_preference(text: &str) -> RootPreferences {
     // documented default applies — never partially applied or clamped.
     let tool_palettes_view = document
         .get("toolPalettesView")
-        .cloned()
-        .and_then(|value| serde_json::from_value::<ToolPalettesViewSettings>(value).ok())
-        .filter(ToolPalettesViewSettings::is_valid);
+        .and_then(ToolPalettesViewSettings::from_value_strict);
     RootPreferences {
         theme,
         navbar_visible,
