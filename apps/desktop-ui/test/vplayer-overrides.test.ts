@@ -95,10 +95,10 @@ test('SETVAR and SYSVDLG admit reads and 0/1 writes for both variables', () => {
 });
 
 test('metadata order follows the host closed set and older hosts still render', () => {
-  assert.equal(SYSTEM_VARIABLE_METADATA.length, 45);
+  assert.equal(SYSTEM_VARIABLE_METADATA.length, 46);
   assert.deepEqual(
-    SYSTEM_VARIABLE_METADATA.slice(-2).map(metadata => metadata.name),
-    ['VPLAYEROVERRIDESMODE', 'VPLAYEROVERRIDES'],
+    SYSTEM_VARIABLE_METADATA.slice(-3).map(metadata => metadata.name),
+    ['VPLAYEROVERRIDESMODE', 'VPLAYEROVERRIDES', 'ZOOMWHEEL'],
   );
   // An older host's status array has no rows for the new variables: the
   // tolerant reader returns the rows it has and the filter never throws.

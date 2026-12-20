@@ -73,20 +73,20 @@ test('bare SYSVARMONITOR opens the monitor surface over watched rows', () => {
   assert.deepEqual(watchedSystemVariableRows([live, absent]), [live]);
 });
 
-test('the metadata table mirrors the host 45-variable set in report order', async () => {
-  assert.equal(SYSTEM_VARIABLE_METADATA.length, 45);
+test('the metadata table mirrors the host 46-variable set in report order', async () => {
+  assert.equal(SYSTEM_VARIABLE_METADATA.length, 46);
   const rust = await readFile(
     new URL('../../../crates/cad-app/src/app_extended_sysvar.rs', import.meta.url),
     'utf8',
   );
   const block = rust.match(
-    /pub const MODELLED_SYSTEM_VARIABLES: \[&str; 45\] = \[([\s\S]*?)\];/,
+    /pub const MODELLED_SYSTEM_VARIABLES: \[&str; 46\] = \[([\s\S]*?)\];/,
   );
   assert.ok(block, 'host modelled variable table exists');
   const hostNames = [...block[1].matchAll(/"([A-Z0-9]+)"/g)].map(match => match[1]);
-  assert.equal(hostNames.length, 45);
+  assert.equal(hostNames.length, 46);
   assert.deepEqual(SYSTEM_VARIABLE_METADATA.map(metadata => metadata.name), hostNames);
-  assert.equal(new Set(hostNames).size, 45);
+  assert.equal(new Set(hostNames).size, 46);
 });
 
 test('metadata separates host storage from the reference column', () => {
@@ -107,9 +107,20 @@ test('metadata separates host storage from the reference column', () => {
       'POLARDIST', 'SNAPTYPE',
       'DYNPIVIS', 'DYNPICOORDS', 'DYNPIFORMAT', 'DYNDIGRIP', 'DYNDIVIS',
       'DYNTOOLTIPS', 'DYNINFOTIPS', 'HPASSOC',
-      'VPLAYEROVERRIDESMODE', 'VPLAYEROVERRIDES',
+      'VPLAYEROVERRIDESMODE', 'VPLAYEROVERRIDES', 'ZOOMWHEEL',
     ],
   );
+  // `ZOOMWHEEL`: registry-scoped mouse-wheel zoom direction, initial 0,
+  // persisted in this build's preference file and mirrored in the session.
+  assert.equal(systemVariableMetadata('ZOOMWHEEL')?.initial, '0');
+  assert.equal(systemVariableMetadata('ZOOMWHEEL')?.savedIn, 'session');
+  assert.equal(systemVariableMetadata('ZOOMWHEEL')?.referenceSavedIn, 'registry');
+  assert.equal(
+    systemVariableMetadata('ZOOMWHEEL')?.descriptionKey,
+    'system_variables.desc.zoomwheel',
+  );
+  assert.match(en[systemVariableMetadata('ZOOMWHEEL')!.descriptionKey], /preference|registry/i);
+  assert.match(zh[systemVariableMetadata('ZOOMWHEEL')!.descriptionKey], /首选项|注册表/);
   for (const name of PERSISTED_DRAWING_VARIABLES) {
     const metadata = systemVariableMetadata(name);
     assert.equal(metadata?.savedIn, 'drawing', `${name} is saved with the drawing`);

@@ -47,7 +47,7 @@ export interface SystemVariableMetadata {
 }
 
 /**
- * Reference metadata for the closed 45-variable modelled set, in the host's
+ * Reference metadata for the closed 46-variable modelled set, in the host's
  * `MODELLED_SYSTEM_VARIABLES` report order (`crates/cad-app/src/app_extended_sysvar.rs`).
  * Uncertain manual values are never invented: the two null-capable fields stay
  * null and the UI shows an em dash.
@@ -396,6 +396,16 @@ export const SYSTEM_VARIABLE_METADATA: readonly SystemVariableMetadata[] = [
     referenceSavedIn: null,
     readOnly: true,
     descriptionKey: 'system_variables.desc.vplayeroverrides',
+  },
+  // `ZOOMWHEEL`: registry-scoped mouse-wheel zoom direction (`0` default).
+  // Persisted in this build's preference file as the root `zoomWheel` leaf and
+  // mirrored into the session for `SETVAR`/`SYSVDLG` and the wheel-zoom path.
+  {
+    name: 'ZOOMWHEEL',
+    initial: '0',
+    savedIn: 'session',
+    referenceSavedIn: 'registry',
+    descriptionKey: 'system_variables.desc.zoomwheel',
   },
 ];
 
