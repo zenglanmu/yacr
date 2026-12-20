@@ -73,6 +73,16 @@ export function isTableCellStatus(value: unknown): boolean {
   if (state !== undefined) {
     if (typeof state !== 'number' || !Number.isInteger(state) || state < 0 || state > 255) return false;
   }
+  // The stored data-format triple is optional (an older host omits the key), but
+  // when present all three members must be real strings: a missing or non-string
+  // token would become a guessed format in the dialog, so it is refused instead.
+  if (cell.format !== undefined) {
+    const format = cell.format;
+    if (!isRecord(format)) return false;
+    if (typeof format.dataType !== 'string' || format.dataType.trim().length === 0) return false;
+    if (typeof format.unitType !== 'string' || format.unitType.trim().length === 0) return false;
+    if (typeof format.formatString !== 'string') return false;
+  }
   return true;
 }
 

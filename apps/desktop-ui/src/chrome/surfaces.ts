@@ -78,6 +78,12 @@ export interface ChromeSurfaceState {
   /** The Table Style dialog (bare TABLESTYLE for one selected table). */
   readonly tableStyle: boolean;
   /**
+   * The Table Cell Format dialog (contextual Table > Cell Format > Data Format
+   * with a picked cell whose format the host reports). It reads the real
+   * `cad_status.tableCell.format` and writes through `TABLEDIT FORMAT`.
+   */
+  readonly tableCellFormat: boolean;
+  /**
    * The Insert Table dialog (bare `TABLE`).
    *
    * Every argument form (`TABLE <rows> …`, `-TABLE …`) and the neighbouring
@@ -172,6 +178,7 @@ const CLOSED: ChromeSurfaceState = Object.freeze({
   pointStyle: false,
   systemVariableMonitor: false,
   tableStyle: false,
+  tableCellFormat: false,
   insertTable: false,
   blockAttributeManager: false,
   enhancedAttributeEditor: false,
@@ -463,6 +470,17 @@ export function openTableStyleDialog(): void {
 export function closeTableStyleDialog(): void {
   if (!state.tableStyle) return;
   publish({ ...state, tableStyle: false });
+}
+
+/** Open the Table Cell Format dialog, closing other chrome floats. */
+export function openTableCellFormatDialog(): void {
+  publish({ ...CLOSED, tableCellFormat: true, quickViewRevision: state.quickViewRevision });
+}
+
+/** Close the Table Cell Format dialog; already closed is a success. */
+export function closeTableCellFormatDialog(): void {
+  if (!state.tableCellFormat) return;
+  publish({ ...state, tableCellFormat: false });
 }
 
 /** Open the Insert Table dialog, closing other chrome floats. */

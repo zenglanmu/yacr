@@ -8,7 +8,7 @@ import { openBimPanel } from '../bim/panel.ts';
 import { focusTrayPanel, toggleSwitcher, toggleTray } from '../domains/store.ts';
 import { openParamsPanel } from '../params/panel.ts';
 import { openRecorderPanel } from '../recorder/panel.ts';
-import { openFindReplace, openSqlConsole } from './surfaces.ts';
+import { openFindReplace, openSqlConsole, openTableCellFormatDialog } from './surfaces.ts';
 
 /** Shell action token → the panel it opens (a repeat press re-focuses). */
 export const PANEL_ACTIONS: Readonly<Record<string, () => void>> = Object.freeze({
@@ -56,4 +56,7 @@ export const PANEL_ACTIONS: Readonly<Record<string, () => void>> = Object.freeze
   // so their ribbon/menu entries are the in-profile path to it.
   domainSwitcher: toggleSwitcher,
   findReplace: openFindReplace,
+  // The contextual Table > Cell Format > Data Format row: a chrome-local dialog
+  // that reads `cad_status.tableCell.format` and assembles `TABLEDIT FORMAT`.
+  tableCellFormat: openTableCellFormatDialog,
 });

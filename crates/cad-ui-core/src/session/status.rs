@@ -133,4 +133,6 @@ pub use cad_status::{
 mod table_status;
 pub(crate) use document_capabilities::{document_capabilities, DocumentCapabilities};
 pub use dyn_input::{CadDynDelta, CadDynFieldKind, CadDynLock, CadDynamicInput};
-pub use table_status::{CadTableCellStatus, CadTableStyleRowStatus, CadTableStyleStatus};
+pub use table_status::{
+    CadTableCellFormatStatus, CadTableCellStatus, CadTableStyleRowStatus, CadTableStyleStatus,
+};

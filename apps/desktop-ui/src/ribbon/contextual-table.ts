@@ -40,9 +40,12 @@
 //   and the six current-cell row/column edits `TABLEDIT INSERTROW ABOVE|BELOW`,
 //   `DELETEROW`, `INSERTCOL LEFT|RIGHT`, `DELETECOL` — the host anchors those
 //   on the same `tableCell`, so their command lines need no typed address).
-//   A row whose command still needs a value the chrome cannot know (a cell style
-//   name, a data format, a row-level text style/height, a margin, a block, a
-//   field, a symbol, a CSV path typed by hand) stays pending in both variants.
+//   The Data Format row is a shell action that opens the Table Cell Format
+//   dialog seeded from the host's real `tableCell.format` (and stays pending
+//   when an older host omits that block). A row whose command still needs a
+//   value the chrome cannot know (a cell style name, a row-level text
+//   style/height, a margin, a block, a field, a symbol, a CSV path typed by
+//   hand) stays pending.
 //
 // The cell-addressed rows that take a **value** offer their real alternatives as
 // split-button `variants` (the same mechanism `CIRCLE`/`PEDIT` use), and each
@@ -69,10 +72,12 @@
 //
 // Row/column insertion and deletion are real host writes anchored on the
 // reported cell: the six rows stay pending only in the no-cell tab (where there
-// is no address to anchor them). Data formats, named cell styles, data links and
-// extraction still have no model in this build at all: those rows name the real
-// typed command line (or the absence of one) instead of pretending. Nothing here
-// is a local mirror of host state and no item invents a command id.
+// is no address to anchor them). The Data Format row opens the Table Cell
+// Format dialog (its write is the existing `TABLEDIT FORMAT … DATATYPE … UNIT …
+// FMT …` line); named cell styles, data links and extraction still have no
+// model in this build at all: those rows name the real typed command line (or
+// the absence of one) instead of pretending. Nothing here is a local mirror of
+// host state and no item invents a command id.
 import type { CadSelection } from '../cad/cad-status-types.ts';
 import type { CadTableCellStatus } from '../cad/cad-status-drawing.ts';
 import type { RibbonCommandItem, RibbonItem, RibbonPanel, RibbonTab } from './ribbon-model.ts';
@@ -133,6 +138,13 @@ export const TABLE_CELL_PENDING_KEYS = Object.freeze({
   dataExtraction: 'ribbon.table.pending.data_extraction',
 });
 
+/**
+ * The old-host cell sentence: `tableCell` is reported but its `format` triple
+ * is not, so the format dialog has no real values to seed from and stays
+ * disabled while the typed command line remains the write path.
+ */
+export const TABLE_CELL_DATA_FORMAT_UNREPORTED_KEY = 'ribbon.table.pending.data_format_unreported';
+
 /** One labelled placeholder: no dispatch token, one stable sentence. */
 function pendingItem(id: string, labelKey: string, icon: string, pendingKey: string): RibbonItem {
   return Object.freeze({ id, labelKey, icon, pendingKey });
@@ -158,8 +170,20 @@ function commandItem(
 }
 
 /** A live shell action that never touches the CAD protocol. */
-function actionItem(id: string, labelKey: string, icon: string, action: string): RibbonItem {
-  return Object.freeze({ id, labelKey, icon, action });
+function actionItem(
+  id: string,
+  labelKey: string,
+  icon: string,
+  action: string,
+  hintKey?: string,
+): RibbonItem {
+  return Object.freeze({
+    id,
+    labelKey,
+    icon,
+    action,
+    ...(hintKey ? { hintKey } : {}),
+  });
 }
 
 /** One panel of the tab. */
@@ -183,6 +207,8 @@ interface TableCellAddress {
   readonly col: number;
   readonly rows: number | null;
   readonly cols: number | null;
+  /** Whether the host reported the cell's real format triple (new hosts). */
+  readonly formatReported: boolean;
 }
 
 /** A positive integer, or `null` for anything the 1-based address space excludes. */
@@ -210,7 +236,13 @@ function cellAddress(cell: CadTableCellStatus | null | undefined): TableCellAddr
   if (cols === null && cell.cols !== undefined) return null;
   if (rows !== null && row > rows) return null;
   if (cols !== null && col > cols) return null;
-  return { row, col, rows, cols };
+  const format = cell.format;
+  const formatReported = format !== undefined && format !== null
+    && typeof format === 'object'
+    && typeof format.dataType === 'string'
+    && typeof format.unitType === 'string'
+    && typeof format.formatString === 'string';
+  return { row, col, rows, cols, formatReported };
 }
 
 /** Whether a span of `height` rows x `width` columns fits at the address. */
@@ -279,20 +311,6 @@ const BORDER_CHOICES: readonly FormatChoice[] = Object.freeze([
   Object.freeze({ key: 'OFF', labelKey: 'ribbon.table.border.off', field: 'BORDER OFF' }),
   Object.freeze({ key: 'SINGLE', labelKey: 'ribbon.table.border.single', field: 'BORDER SINGLE' }),
   Object.freeze({ key: 'DOUBLE', labelKey: 'ribbon.table.border.double', field: 'BORDER DOUBLE' }),
-]);
-
-/** The rendered data-format subset offered by the Data Format row. */
-const DATATYPE_CHOICES: readonly FormatChoice[] = Object.freeze([
-  Object.freeze({ key: 'General', labelKey: 'ribbon.table.datatype.general', field: 'DATATYPE General' }),
-  Object.freeze({ key: 'Text', labelKey: 'ribbon.table.datatype.text', field: 'DATATYPE Text' }),
-  Object.freeze({
-    key: 'DecimalNumber', labelKey: 'ribbon.table.datatype.decimal_number',
-    field: 'DATATYPE Decimal Number',
-  }),
-  Object.freeze({
-    key: 'WholeNumber', labelKey: 'ribbon.table.datatype.whole_number',
-    field: 'DATATYPE Whole Number',
-  }),
 ]);
 
 /** The six cell lock/unlock lines on the picked cell. */
@@ -634,16 +652,21 @@ function lockRow(address: TableCellAddress): RibbonItem {
 /**
  * Cell Format with the picked address: every field whose whole command the
  * address determines becomes a real `TABLEDIT FORMAT` row with its value
- * alternatives. Text style and text height stay pending — the host scopes them to
- * the row (`TABLESTYLE … ROW …`), not to one cell — and so does the data format,
- * which this build does not model.
+ * alternatives. The Data Format row opens the Table Cell Format dialog when the
+ * host reported the cell's real `format` triple; an old host that omits it
+ * keeps the row pending with its sentence. Text style and text height stay
+ * pending — the host scopes them to the row (`TABLESTYLE … ROW …`), not to one
+ * cell.
  */
 function cellFormatPanel(address: TableCellAddress): RibbonPanel {
   return panel('contextual_table_cell_format', 'ribbon.panel.table_cell_format', [
     commandItem('TABLEDIT', 'draw.kind.tabledit', 'properties', 'TABLEDIT',
       'draw.kind.tabledit.hint', true),
-    formatRow('TABLEDITFORMATDATA', 'ribbon.table.data_format', 'properties', address,
-      DATATYPE_CHOICES, TABLE_CELL_PENDING_KEYS.dataFormat),
+    address.formatReported
+      ? actionItem('TABLEDITFORMATDATA', 'ribbon.table.data_format', 'properties',
+        SHELL_ACTIONS.tableCellFormat, 'table_cell_format.hint')
+      : pendingItem('TABLEDITFORMATDATA', 'ribbon.table.data_format', 'properties',
+        TABLE_CELL_DATA_FORMAT_UNREPORTED_KEY),
     formatRow('TABLEDITFORMATALIGN', 'ribbon.table.alignment', 'align', address,
       ALIGN_CHOICES, TABLE_CELL_PENDING_KEYS.alignment),
     formatRow('TABLEDITFORMATROTATION', 'ribbon.table.text_rotation', 'angle', address,
