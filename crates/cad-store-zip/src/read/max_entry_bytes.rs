@@ -164,8 +164,7 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Parsed, StoreError> {
     // them would silently accept a document no reader of that minor could have
     // produced (and draw/label the row order or format wrong), while dropping
     // them would lose the data. Refuse instead (ADR-0037 D11/D13).
-    if manifest.format.minor < FORMAT_MINOR_TABLE_STYLE_FIELDS
-        && snapshot.has_table_style_fields()
+    if manifest.format.minor < FORMAT_MINOR_TABLE_STYLE_FIELDS && snapshot.has_table_style_fields()
     {
         return Err(StoreError::new(
             markers::UNSUPPORTED_MINOR,

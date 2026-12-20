@@ -362,7 +362,6 @@ pub(crate) fn a_tablestyle_row_scope_writes_only_that_row_value_set() {
     );
 }
 
-
 #[test]
 pub(crate) fn tablestyle_direction_and_row_format_are_applied_and_inherited() {
     use cad_domain::{TableDirection, TableRowKind};

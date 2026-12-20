@@ -47,11 +47,8 @@ fn quick_properties_writes_persist_and_reload_into_the_session() {
     .expect("quadrant persists");
     core.apply_setting(CadSettingKey::QpDistancePx, CadSettingValue::Number(120))
         .expect("distance persists");
-    core.apply_setting(
-        CadSettingKey::QpAutoCollapse,
-        CadSettingValue::Bool(true),
-    )
-    .expect("auto-collapse persists");
+    core.apply_setting(CadSettingKey::QpAutoCollapse, CadSettingValue::Bool(true))
+        .expect("auto-collapse persists");
     core.apply_setting(CadSettingKey::QpMinRows, CadSettingValue::Number(5))
         .expect("minimum rows persists");
 
@@ -103,7 +100,10 @@ fn invalid_quick_properties_values_are_refused_without_writing() {
     let error = core
         .apply_qp_location(2)
         .expect_err("QPLOCATION 2 is refused");
-    assert!(error.to_string().contains("qp_location.invalid_value"), "{error}");
+    assert!(
+        error.to_string().contains("qp_location.invalid_value"),
+        "{error}"
+    );
     for (key, value) in [
         (
             CadSettingKey::QpQuadrant,
@@ -116,10 +116,7 @@ fn invalid_quick_properties_values_are_refused_without_writing() {
         (CadSettingKey::QpDistancePx, CadSettingValue::Number(401)),
         (CadSettingKey::QpMinRows, CadSettingValue::Number(0)),
         (CadSettingKey::QpMinRows, CadSettingValue::Number(31)),
-        (
-            CadSettingKey::QpAutoCollapse,
-            CadSettingValue::Number(1),
-        ),
+        (CadSettingKey::QpAutoCollapse, CadSettingValue::Number(1)),
     ] {
         let error = core
             .apply_setting(key, value)
@@ -140,19 +137,28 @@ fn a_failed_persistence_rolls_back_the_root_and_session_mirrors() {
     let error = core
         .apply_qp_mode(1)
         .expect_err("the read-only store refuses the write");
-    assert!(error.to_string().contains("settings.not_persisted"), "{error}");
+    assert!(
+        error.to_string().contains("settings.not_persisted"),
+        "{error}"
+    );
     assert_eq!(core.qp_mode(), -1);
     assert_eq!(core.controller.borrow().session.qp_mode(), -1);
     let error = core
         .apply_qp_location(1)
         .expect_err("the read-only store refuses the write");
-    assert!(error.to_string().contains("settings.not_persisted"), "{error}");
+    assert!(
+        error.to_string().contains("settings.not_persisted"),
+        "{error}"
+    );
     assert_eq!(core.qp_location(), 0);
     assert_eq!(core.controller.borrow().session.qp_location(), 0);
     let error = core
         .apply_setting(CadSettingKey::QpMinRows, CadSettingValue::Number(7))
         .expect_err("the read-only store refuses the write");
-    assert!(error.to_string().contains("settings.not_persisted"), "{error}");
+    assert!(
+        error.to_string().contains("settings.not_persisted"),
+        "{error}"
+    );
     assert_eq!(core.quick_properties_config().min_rows, 3);
 }
 

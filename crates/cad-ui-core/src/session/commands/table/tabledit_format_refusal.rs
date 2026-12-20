@@ -1,6 +1,6 @@
 #![allow(unused_imports, unused_macros)]
-use super::*;
 use super::table_selector::{parse_data_type_token, parse_unit_token};
+use super::*;
 
 /// The named refusal for a `TABLEDIT FORMAT` field this build cannot store.
 ///

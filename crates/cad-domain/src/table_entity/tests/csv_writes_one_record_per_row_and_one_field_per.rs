@@ -408,7 +408,10 @@ pub(crate) fn the_default_style_is_down_with_general_row_formats() {
         TableCellFormat::general()
     );
     assert_eq!(TableDirection::from_label("UP"), Some(TableDirection::Up));
-    assert_eq!(TableDirection::from_label("down"), Some(TableDirection::Down));
+    assert_eq!(
+        TableDirection::from_label("down"),
+        Some(TableDirection::Down)
+    );
     assert_eq!(TableDirection::from_label("sideways"), None);
 }
 

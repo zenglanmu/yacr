@@ -86,7 +86,10 @@ impl HostCore {
     fn sync_qp_preferences(&self) -> CadResult<()> {
         let (session_mode, session_location) = {
             let controller = self.controller.borrow();
-            (controller.session.qp_mode(), controller.session.qp_location())
+            (
+                controller.session.qp_mode(),
+                controller.session.qp_location(),
+            )
         };
         let effective_mode = self.qp_mode();
         if session_mode != effective_mode {

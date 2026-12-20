@@ -446,17 +446,18 @@ impl DocumentSnapshot {
     /// the row format.
     pub fn has_table_style_fields(&self) -> bool {
         fn row_has_format(row: &serde_json::Value) -> bool {
-            row.as_object().is_some_and(|row| {
-                row.get("format").is_some_and(|value| !value.is_null())
-            })
+            row.as_object()
+                .is_some_and(|row| row.get("format").is_some_and(|value| !value.is_null()))
         }
         fn style_has_fields(style: &serde_json::Value) -> bool {
             let Some(object) = style.as_object() else {
                 return false;
             };
-            let direction = object
-                .get("direction")
-                .is_some_and(|value| value.as_str().is_some_and(|token| !token.eq_ignore_ascii_case("down")));
+            let direction = object.get("direction").is_some_and(|value| {
+                value
+                    .as_str()
+                    .is_some_and(|token| !token.eq_ignore_ascii_case("down"))
+            });
             let data_format = object
                 .get("data_row_format")
                 .is_some_and(|value| !value.is_null());

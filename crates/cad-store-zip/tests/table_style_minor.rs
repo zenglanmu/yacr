@@ -167,7 +167,11 @@ fn a_table_style_with_direction_or_row_format_is_written_at_minor_sixty_nine() {
 #[test]
 fn an_ordinary_table_keeps_the_plain_minor_and_omits_the_style_keys() {
     let bytes = write_bytes(&snapshot(false, false));
-    assert_eq!(minor_of(&bytes), 4, "an ordinary table stays at the plain minor");
+    assert_eq!(
+        minor_of(&bytes),
+        4,
+        "an ordinary table stays at the plain minor"
+    );
     let loaded = read_bytes(&bytes);
     assert!(!loaded.snapshot.has_table_style_fields());
 }

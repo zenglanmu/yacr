@@ -115,7 +115,11 @@ fn dimstyle_new_modify_delete_round_trip_and_standard_is_undeletable() {
         format!("{error}").contains("dimstyle.current_undeletable"),
         "{error}"
     );
-    assert_eq!(revision(&app), current_revision, "refusal bumps no revision");
+    assert_eq!(
+        revision(&app),
+        current_revision,
+        "refusal bumps no revision"
+    );
     assert_eq!(undo_depth(&app), current_depth, "refusal records no undo");
     assert_eq!(session.current_dim_style_name(), "Detail");
     assert!(drawing(&app).dim_style(id).is_some());

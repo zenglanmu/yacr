@@ -273,15 +273,18 @@ impl<'a> ImporterBuilder<'a> {
                         )
                     })
                     .or_else(|| {
-                        cell.style.as_ref().map(|style| {
-                            (
-                                style.value_data_type,
-                                style.value_unit_type,
-                                style.value_format.as_str(),
-                            )
-                        }).filter(|(data_type, unit_type, format)| {
-                            explicit(*data_type, *unit_type, format)
-                        })
+                        cell.style
+                            .as_ref()
+                            .map(|style| {
+                                (
+                                    style.value_data_type,
+                                    style.value_unit_type,
+                                    style.value_format.as_str(),
+                                )
+                            })
+                            .filter(|(data_type, unit_type, format)| {
+                                explicit(*data_type, *unit_type, format)
+                            })
                     })
                     .or_else(|| {
                         row_format.filter(|(data_type, unit_type, format)| {

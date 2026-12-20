@@ -146,7 +146,9 @@ impl HostCore {
             CadSettingKey::ImportMaxMeshEdges => self.apply_import_max_mesh_edges(&value),
             CadSettingKey::QpQuadrant => self.apply_quick_properties_text("quadrant", &value),
             CadSettingKey::QpDistancePx => self.apply_quick_properties_number("distancePx", &value),
-            CadSettingKey::QpAutoCollapse => self.apply_quick_properties_flag("autoCollapse", &value),
+            CadSettingKey::QpAutoCollapse => {
+                self.apply_quick_properties_flag("autoCollapse", &value)
+            }
             CadSettingKey::QpMinRows => self.apply_quick_properties_number("minRows", &value),
             CadSettingKey::ZoomWheel => {
                 let CadSettingValue::Bool(reversed) = value else {

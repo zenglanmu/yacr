@@ -287,9 +287,7 @@ fn an_up_direction_and_row_formats_write_and_round_trip() {
         TableCellFormat::new("Decimal Number", "Distance", "%lu2%pr2")
     );
     assert_eq!(
-        table.style()
-            .row_style(crate::TableRowKind::Title)
-            .format,
+        table.style().row_style(crate::TableRowKind::Title).format,
         TableCellFormat::new("Whole Number", "Unitless", "%lu2%th44")
     );
     // The single row is the title row (title/header shown), so its inheriting
@@ -308,7 +306,10 @@ fn an_unknown_direction_is_refused_and_absent_keys_default() {
         .as_object_mut()
         .expect("style object")
         .insert("direction".into(), Value::String("sideways".into()));
-    assert!(decode(&bad).is_err(), "an unknown direction must be refused");
+    assert!(
+        decode(&bad).is_err(),
+        "an unknown direction must be refused"
+    );
 
     let mut with_nulls = value.clone();
     {

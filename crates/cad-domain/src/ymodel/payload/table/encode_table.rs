@@ -391,10 +391,16 @@ pub(crate) fn encode_style(style: &TableStyleValues) -> Value {
     // Minor 69: both keys are sparse — omitted at their default so an ordinary
     // table keeps its exact pre-69 payload and minor.
     if style.direction != TableDirection::Down {
-        out.push(("direction", Value::String(style.direction.label().to_string())));
+        out.push((
+            "direction",
+            Value::String(style.direction.label().to_string()),
+        ));
     }
     if style.data_row_format != TableCellFormat::default() {
-        out.push(("data_row_format", encode_cell_format(&style.data_row_format)));
+        out.push((
+            "data_row_format",
+            encode_cell_format(&style.data_row_format),
+        ));
     }
     fields(out)
 }
@@ -429,7 +435,9 @@ pub(crate) fn decode_style(value: &Value) -> Result<TableStyleValues, PayloadErr
             ))
         })?,
         Some(_) => {
-            return Err(PayloadError::new("style.direction: expected a string token"));
+            return Err(PayloadError::new(
+                "style.direction: expected a string token",
+            ));
         }
     };
     let data_row_format = match reader.raw_if_present("data_row_format") {
