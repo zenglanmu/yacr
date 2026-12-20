@@ -91,9 +91,11 @@ fn vplayer_overrides_defaults_track_the_current_paper_viewport() {
     );
 
     // Target the second viewport explicitly, then switch the current viewport
-    // with CVPORT: the read-only query follows the marker.
+    // with CVPORT: the read-only query follows the marker. VPLAYER viewport
+    // indices are zero-based (`[1]` is the second viewport, `CVPORT 2` selects
+    // it with the command line's one-based numbering).
     session
-        .command("VPLAYER FREEZE 0 [2]")
+        .command("VPLAYER FREEZE 0 [1]")
         .expect("freeze layer 0 in viewport 2");
     assert_eq!(
         row_value(&session, "VPLAYEROVERRIDES").as_deref(),
