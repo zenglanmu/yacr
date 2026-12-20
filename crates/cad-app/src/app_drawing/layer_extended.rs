@@ -25,11 +25,13 @@
 //!   per-viewport overrides naming the removed layers as [`cad_db::LayoutPatch`]
 //!   rows of that same record; `LAYDEL` also deletes entities in **every** space
 //!   (model, paper, block member — one `entities` table).
-//! * `LAYERSTATE RESTORE` applies stored attributes with `set_layer_attributes`
-//!   (one revision bump per changed layer) and records all changed rows as one
-//!   layer-patch undo step; the same rows are pushed as one `LAYERP` step before
-//!   the session overrides are replaced. The restored active layer and override
-//!   set are session state and are not part of history.
+//! * `LAYERSTATE RESTORE` applies only the stored attributes checked by the
+//!   state's restore mask with `set_layer_attributes` (one revision bump per
+//!   changed layer) and records all changed rows as one layer-patch undo step;
+//!   the same rows are pushed as one `LAYERP` step before the session overrides
+//!   are replaced. Missing saved rows are skipped and reported; the restored
+//!   active layer, override set and written-back mask are session/store state
+//!   and are not part of history.
 //! * `LTSCALE` writes the drawing header (`$LTSCALE`): one revision bump, **no**
 //!   undo entry (there is no header-variable patch kind).
 //! * `LAYERPMODE` writes the document header (`document.json` →

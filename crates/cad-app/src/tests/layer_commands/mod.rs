@@ -303,6 +303,7 @@ mod laydel;
 mod layerpmode;
 mod layerstate;
 mod layerstate_las;
+mod layerstate_mask;
 mod layfrz;
 mod laylck;
 mod laymch;

@@ -249,7 +249,7 @@ fn las_codec_refuses_unrepresentable_attributes_instead_of_dropping_them() {
 }
 
 #[test]
-fn layerstate_import_validates_stores_once_and_restores_the_imported_attributes() {
+fn layerstate_import_validates_stores_once_and_restores_the_masked_imported_attributes() {
     let (mut app, mut session) = app_with(layers(), Vec::new());
     let before = state(&app);
     let outcome = import(&mut app, &mut session, sample_state(), false).expect("import");
@@ -282,7 +282,30 @@ fn layerstate_import_validates_stores_once_and_restores_the_imported_attributes(
         CommandPayload::LayerState(LayerStateCommand::Restore("Plan A".into())),
     )
     .expect("restore the imported state");
-    assert_eq!(layer_attributes(&app, LayerId(3)), sample_attributes());
+    // The stored mask 363 is applied bit by bit: On/Off (0x001), Frozen
+    // (0x002), Plot (0x008), Color (0x020), Linetype (0x040) and Plot Style
+    // (0x100). Locked, new-viewport freeze, lineweight and transparency are not
+    // checked, so those properties keep the current (default) values.
+    let restored = layer_attributes(&app, LayerId(3));
+    assert!(restored.off);
+    assert!(!restored.plottable);
+    assert_eq!(restored.color, sample_attributes().color);
+    assert_eq!(restored.linetype, "Continuous");
+    assert_eq!(restored.plot_style, Some("Normal".into()));
+    assert!(!restored.locked, "mask 363 excludes Locked (0x004)");
+    assert!(
+        !restored.frozen_in_new_viewport,
+        "mask 363 excludes New VP Frozen (0x010)"
+    );
+    assert_eq!(
+        restored.lineweight,
+        LayerLineWeight::ByLayer,
+        "mask 363 excludes Lineweight (0x080)"
+    );
+    assert_eq!(
+        restored.opacity, 1.0,
+        "mask 363 excludes Transparency (0x400)"
+    );
 }
 
 #[test]

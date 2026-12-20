@@ -37,9 +37,13 @@
 //! [`cad_db::DrawingDatabase::set_layer_attributes`] (one revision bump per
 //! changed row) and records every changed before/after row as one layer-patch
 //! undo step. The same changed rows are pushed as one `LAYERP` snapshot (with
-//! the pre-restore override set) before the session half is replaced. The
-//! restored active layer and override set are session state and are not part of
-//! history.
+//! the pre-restore override set) before the session half is replaced. Only the
+//! properties checked in the state's restore mask (or the supplied
+//! `RESTORE ... MASK`) are applied; unchecked properties keep their current
+//! value, saved rows whose layer is gone are skipped and reported, and a
+//! supplied mask is written back to the state preserving unknown bits. The
+//! restored active layer, override set and written-back mask are session/store
+//! state and are not part of history.
 
 use std::collections::{BTreeMap, VecDeque};
 
@@ -265,6 +269,26 @@ impl LayerStates {
             overrides,
         });
         false
+    }
+
+    /// Replace one stored state's restore mask **in place** without touching its
+    /// captured rows, active layer, overrides, description, space value, name or
+    /// save order.
+    ///
+    /// `LAYERSTATE RESTORE "<name>" MASK <mask>` uses this to keep the mask the
+    /// user restored with as the state's stored mask (the Manager checkboxes are
+    /// the state's restore mask). Returns whether the stored value changed; an
+    /// unknown name changes nothing. The caller passes the already-merged value
+    /// so unknown upper bits are preserved.
+    pub fn set_restore_mask(&mut self, name: &str, restore_mask: i32) -> bool {
+        let Some(index) = self.resolve_index(name) else {
+            return false;
+        };
+        if self.snapshots[index].restore_mask == restore_mask {
+            return false;
+        }
+        self.snapshots[index].restore_mask = restore_mask;
+        true
     }
 
     /// Remove one named state, returning whether it existed.

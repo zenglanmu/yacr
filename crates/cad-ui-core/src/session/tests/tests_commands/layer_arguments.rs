@@ -20,6 +20,18 @@ fn layerstate_has_one_typed_grammar_and_no_second_selector() {
         Some(LayerStateOption::Restore("plan a".into()))
     );
     assert_eq!(
+        parse_layerstate_argument("RESTORE \"Plan A\" MASK 32"),
+        Some(LayerStateOption::RestoreWithMask {
+            name: "Plan A".into(),
+            restore_mask: 32,
+        })
+    );
+    assert_eq!(
+        parse_layerstate_argument("RESTORE \"Plan A\""),
+        Some(LayerStateOption::Restore("Plan A".into())),
+        "a quoted name without metadata is the plain RESTORE"
+    );
+    assert_eq!(
         parse_layerstate_argument("LIST"),
         Some(LayerStateOption::List)
     );
@@ -125,6 +137,11 @@ fn layerstate_has_one_typed_grammar_and_no_second_selector() {
         "UPDATE \"Plan A\" MASK",
         "UPDATE \"Plan A\" MASK nope",
         "UPDATE \"Plan A\" MASK 1 MASK 2",
+        "RESTORE \"Plan A\" DESCRIPTION \"note\"",
+        "RESTORE \"Plan A\" MASK",
+        "RESTORE \"Plan A\" MASK nope",
+        "RESTORE \"Plan A\" MASK 1 MASK 2",
+        "RESTORE \"Plan A\" BOGUS",
         "RENAME",
         "RENAME Old",
         "RENAME Old New Extra",

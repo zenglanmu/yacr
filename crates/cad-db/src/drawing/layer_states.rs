@@ -35,9 +35,10 @@
 //! is refused by the decoder rather than read back as a different state.
 //!
 //! A state may name a layer the drawing no longer has: deleting a layer after a
-//! state was saved is a real user action, and `LAYERSTATE RESTORE` already
-//! refuses such a snapshot with `layerstate.dangling_layer` at restore time. The
-//! codec therefore validates the block's own structure, not the live layer table.
+//! state was saved is a real user action. `LAYERSTATE RESTORE` skips the missing
+//! rows and reports them (a missing saved active layer leaves the current layer
+//! unchanged), while `LAYERSTATE EXPORT` still refuses to write them. The codec
+//! therefore validates the block's own structure, not the live layer table.
 
 use std::collections::BTreeMap;
 
@@ -54,10 +55,45 @@ use crate::DrawingDatabaseBuilder;
 pub const LAYER_STATE_CAP: usize = 32;
 
 /// The restore-property mask a state saved by `LAYERSTATE SAVE` reports: all
-/// eleven bounded layer properties (bits `0..=10`, `0x7FF`). `LAYERSTATE
-/// RESTORE` always applies the whole snapshot, so this is the mask of a native
-/// state; a `.las` import keeps the mask it read verbatim.
+/// eleven bounded layer properties (`0x7FF`). A `.las` import keeps the mask it
+/// read verbatim.
+///
+/// The bits are the documented `LayerStateMask` values (group `91`):
+/// `0x001` On/Off, `0x002` Frozen/Thawed, `0x004` Locked/Unlocked,
+/// `0x008` Plot/No Plot, `0x010` New-viewport frozen, `0x020` Color,
+/// `0x040` Linetype, `0x080` Lineweight, `0x100` Plot style,
+/// `0x200` Current-viewport visibility, `0x400` Transparency. This build has
+/// no captured current-viewport visibility, so that bit is kept verbatim but
+/// restores nothing (a `LAYERSTATE` row stores no per-viewport freeze).
 pub const LAYER_STATE_RESTORE_MASK_ALL: i32 = 2047;
+
+/// Restore-mask bit for a layer's On/Off state (`off`).
+pub const LAYER_STATE_MASK_ON_OFF: i32 = 0x001;
+/// Restore-mask bit for a layer's Frozen/Thawed state (`frozen`).
+pub const LAYER_STATE_MASK_FROZEN: i32 = 0x002;
+/// Restore-mask bit for a layer's Locked/Unlocked state (`locked`).
+pub const LAYER_STATE_MASK_LOCKED: i32 = 0x004;
+/// Restore-mask bit for a layer's Plot/No Plot flag (`plottable`).
+pub const LAYER_STATE_MASK_PLOT: i32 = 0x008;
+/// Restore-mask bit for a layer's new-viewport Frozen/Thawed state
+/// (`frozen_in_new_viewport`).
+pub const LAYER_STATE_MASK_NEW_VIEWPORT: i32 = 0x010;
+/// Restore-mask bit for a layer's color.
+pub const LAYER_STATE_MASK_COLOR: i32 = 0x020;
+/// Restore-mask bit for a layer's linetype name.
+pub const LAYER_STATE_MASK_LINETYPE: i32 = 0x040;
+/// Restore-mask bit for a layer's lineweight.
+pub const LAYER_STATE_MASK_LINEWEIGHT: i32 = 0x080;
+/// Restore-mask bit for a layer's plot-style name.
+pub const LAYER_STATE_MASK_PLOT_STYLE: i32 = 0x100;
+/// Restore-mask bit for a layer's visibility in the current viewport.
+///
+/// A captured layer-state row stores no per-viewport visibility (the session's
+/// `overrides` are temporary visibility overrides, not viewport freeze), so
+/// this bit is kept verbatim and restores nothing.
+pub const LAYER_STATE_MASK_CURRENT_VIEWPORT: i32 = 0x200;
+/// Restore-mask bit for a layer's transparency (stored as opacity).
+pub const LAYER_STATE_MASK_TRANSPARENCY: i32 = 0x400;
 
 /// The raw `290` space value of a state saved by `LAYERSTATE SAVE` (`0`, the
 /// value every observed export uses). The value is stored verbatim, never

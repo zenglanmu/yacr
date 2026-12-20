@@ -59,6 +59,9 @@ impl CadSession {
             },
             super::LayerStateOption::Rename { old, new } => LayerStateCommand::Rename { old, new },
             super::LayerStateOption::Restore(name) => LayerStateCommand::Restore(name),
+            super::LayerStateOption::RestoreWithMask { name, restore_mask } => {
+                LayerStateCommand::RestoreWithMask { name, restore_mask }
+            }
             super::LayerStateOption::List => LayerStateCommand::List,
             super::LayerStateOption::Delete(name) => LayerStateCommand::Delete(name),
             super::LayerStateOption::Export { name, path } => {
@@ -90,6 +93,7 @@ impl CadSession {
             super::LayerStateOption::List => LayerStateCommand::List,
             // The grammar above can only produce these two variants.
             super::LayerStateOption::Restore(_)
+            | super::LayerStateOption::RestoreWithMask { .. }
             | super::LayerStateOption::SaveWithMetadata { .. }
             | super::LayerStateOption::Update { .. }
             | super::LayerStateOption::Rename { .. }

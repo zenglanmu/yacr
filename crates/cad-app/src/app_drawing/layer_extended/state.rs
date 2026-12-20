@@ -34,8 +34,8 @@ impl Application {
                 "needs_option",
                 "LAYERSTATE needs SAVE <name>, SAVE \"<name>\" [DESCRIPTION \"<text>\"] [MASK \
                  <mask>], UPDATE <name> [DESCRIPTION \"<text>\"] [MASK <mask>], RENAME <old> \
-                 <new>, RESTORE <name>, LIST, DELETE <name>, EXPORT <name> <path.las> or \
-                 IMPORT <path.las> [REPLACE]",
+                 <new>, RESTORE <name>, RESTORE \"<name>\" MASK <mask>, LIST, DELETE <name>, \
+                 EXPORT <name> <path.las> or IMPORT <path.las> [REPLACE]",
             )),
             CommandPayload::LayerState(LayerStateCommand::Save(name)) => {
                 let name = validate_state_name(name)?;
@@ -258,127 +258,13 @@ impl Application {
                 })
             }
             CommandPayload::LayerState(LayerStateCommand::Restore(name)) => {
-                let snapshot = session.layer_states.resolve(name).cloned().ok_or_else(|| {
-                    invalid(
-                        "layerstate",
-                        "unknown_name",
-                        format!("no named layer state is called '{name}'"),
-                    )
-                })?;
-                // Validate **every** stored row before touching the candidate.
-                for layer in snapshot.attributes.keys() {
-                    if drawing.layer(*layer).is_none() {
-                        return Err(invalid(
-                            "layerstate",
-                            "dangling_layer",
-                            format!(
-                                "the saved state '{name}' names layer {} which no longer exists; \
-                                 delete the state or recreate the layer first",
-                                layer.0
-                            ),
-                        ));
-                    }
-                }
-                if drawing.layer(snapshot.active_layer).is_none() {
-                    return Err(invalid(
-                        "layerstate",
-                        "dangling_active_layer",
-                        format!(
-                            "the saved state '{name}' names active layer {} which no longer exists",
-                            snapshot.active_layer.0
-                        ),
-                    ));
-                }
-                if let Some(attributes) = snapshot.attributes.get(&snapshot.active_layer) {
-                    if !attributes.is_visible() {
-                        return Err(invalid(
-                            "layerstate",
-                            "active_layer_hidden",
-                            format!(
-                                "the saved state '{name}' stores its active layer {} as off or \
-                                 frozen; restoring it would receive invisible new geometry",
-                                snapshot.active_layer.0
-                            ),
-                        ));
-                    }
-                }
-
-                let transaction = next_transaction_id();
-                let before_revision = drawing.revision();
-                let mut candidate = drawing.as_ref().clone();
-                let mut patches = Vec::new();
-                let mut previous_attributes = BTreeMap::new();
-                let mut scope = ChangeScope::default();
-                for (layer, attributes) in &snapshot.attributes {
-                    if drawing.layer_attributes(*layer) != *attributes {
-                        let before = layer_row(drawing.as_ref(), *layer);
-                        previous_attributes.insert(*layer, drawing.layer_attributes(*layer));
-                        let write = candidate.set_layer_attributes(
-                            *layer,
-                            attributes.clone(),
-                            transaction,
-                            "restore layer state",
-                        )?;
-                        scope.merge(&write.scope);
-                        patches.push(cad_history::layer_patch(
-                            *layer,
-                            before,
-                            layer_row(&candidate, *layer),
-                        ));
-                    }
-                }
-                let changed = patches.len();
-                let changes = (changed > 0).then(|| {
-                    Arc::new(ChangeSet {
-                        database: candidate.id(),
-                        before: before_revision,
-                        after: candidate.revision(),
-                        transaction,
-                        reason: "restore layer state".to_string(),
-                        changes: Vec::new(),
-                        scope,
-                    })
-                });
-                if changed > 0 {
-                    self.publish_layer_record(
-                        document_id,
-                        candidate,
-                        transaction,
-                        "layerstate restore",
-                        patches,
-                    )?;
-                }
-                // Session half: the saved active layer and override set replace the
-                // current ones. This is session state, not a layer-table patch, so
-                // undo restores the attributes but not the active-layer/override
-                // choice. The attribute rows and the override set are still one
-                // `LAYERP` step (pushed before the session override replacement so
-                // the snapshot holds the pre-restore set); a restore that only
-                // changes the active layer pushes nothing.
-                if changed > 0 || snapshot.overrides != session.layer_overrides {
-                    session
-                        .push_layer_previous_snapshot(previous_attributes, drawing.layer_pmode());
-                }
-                session.active_layer = snapshot.active_layer;
-                session.layer_overrides = snapshot.overrides.clone();
-                Ok(CommandOutcome {
-                    objects: Vec::new(),
-                    changes,
-                    diagnostics: vec![Diagnostic {
-                        object: None,
-                        code: "layerstate.restored".into(),
-                        message: format!(
-                            "LAYERSTATE: restored '{name}' ({changed} layer row(s) changed in one \
-                             transaction / one undo step, active layer {}; {} override(s) \
-                             replaced; the active-layer/override choice is session state and is \
-                             not undone)",
-                            snapshot.active_layer.0,
-                            snapshot.overrides.len()
-                        ),
-                    }],
-                    measurement: None,
-                    point_report: None,
-                })
+                self.restore_layer_state(session, document_id, &drawing, name, None)
+            }
+            CommandPayload::LayerState(LayerStateCommand::RestoreWithMask {
+                name,
+                restore_mask,
+            }) => {
+                self.restore_layer_state(session, document_id, &drawing, name, Some(*restore_mask))
             }
             CommandPayload::LayerState(LayerStateCommand::Import(import)) => {
                 super::state_import::import_layer_state(session, drawing.as_ref(), import)
@@ -390,6 +276,166 @@ impl Application {
                  DELETE/EXPORT/IMPORT argument",
             )),
         }
+    }
+
+    /// Restore one named layer state with mask-aware per-property application.
+    ///
+    /// Only the documented restore-mask bits this build models are applied;
+    /// every unchecked property keeps its current value. `xref_dependent` and
+    /// the unmodelled current-viewport visibility bit are never restored. Saved
+    /// rows whose layer no longer exists are skipped and reported; the saved
+    /// active layer is restored independently of the mask only when it still
+    /// exists and is visible after the masked merge, otherwise the current
+    /// active layer is left unchanged (reported). All changed rows remain one
+    /// transaction / one undo step; the active layer, restore-mask choice and
+    /// temporary override set are session/store state and are not undone.
+    fn restore_layer_state(
+        &mut self,
+        session: &mut SessionState,
+        document_id: cad_domain::DocumentId,
+        drawing: &std::sync::Arc<cad_db::DrawingDatabase>,
+        name: &str,
+        mask_override: Option<i32>,
+    ) -> CadResult<CommandOutcome> {
+        let snapshot = session.layer_states.resolve(name).cloned().ok_or_else(|| {
+            invalid(
+                "layerstate",
+                "unknown_name",
+                format!("no named layer state is called '{name}'"),
+            )
+        })?;
+        let stored_mask = snapshot.restore_mask;
+        let mask = mask_override.unwrap_or(stored_mask);
+        let unknown_bits = mask & !cad_db::LAYER_STATE_RESTORE_MASK_ALL;
+        let unmodelled_viewport = mask & cad_db::LAYER_STATE_MASK_CURRENT_VIEWPORT != 0;
+
+        let transaction = next_transaction_id();
+        let before_revision = drawing.revision();
+        let mut candidate = drawing.as_ref().clone();
+        let mut patches = Vec::new();
+        let mut previous_attributes = BTreeMap::new();
+        let mut scope = ChangeScope::default();
+        let mut skipped_missing = Vec::new();
+        for (layer, saved) in &snapshot.attributes {
+            if drawing.layer(*layer).is_none() {
+                skipped_missing.push(layer.0);
+                continue;
+            }
+            let current = drawing.layer_attributes(*layer);
+            let merged = merge_restored_layer_attributes(&current, saved, mask);
+            if current != merged {
+                let before = layer_row(drawing.as_ref(), *layer);
+                previous_attributes.insert(*layer, current);
+                let write = candidate.set_layer_attributes(
+                    *layer,
+                    merged,
+                    transaction,
+                    "restore layer state",
+                )?;
+                scope.merge(&write.scope);
+                patches.push(cad_history::layer_patch(
+                    *layer,
+                    before,
+                    layer_row(&candidate, *layer),
+                ));
+            }
+        }
+        let changed = patches.len();
+        let active_exists = drawing.layer(snapshot.active_layer).is_some();
+        let active_visible = active_exists.then(|| {
+            let current = drawing.layer_attributes(snapshot.active_layer);
+            match snapshot.attributes.get(&snapshot.active_layer) {
+                Some(saved) => merge_restored_layer_attributes(&current, saved, mask).is_visible(),
+                None => current.is_visible(),
+            }
+        });
+        let changes = (changed > 0).then(|| {
+            Arc::new(ChangeSet {
+                database: candidate.id(),
+                before: before_revision,
+                after: candidate.revision(),
+                transaction,
+                reason: "restore layer state".to_string(),
+                changes: Vec::new(),
+                scope,
+            })
+        });
+        if changed > 0 {
+            self.publish_layer_record(
+                document_id,
+                candidate,
+                transaction,
+                "layerstate restore",
+                patches,
+            )?;
+        }
+        let active_result = if !active_exists {
+            format!(
+                "saved active layer {} is missing; current layer unchanged",
+                snapshot.active_layer.0
+            )
+        } else if active_visible == Some(false) {
+            format!(
+                "saved active layer {} would be off or frozen; current layer unchanged",
+                snapshot.active_layer.0
+            )
+        } else {
+            session.active_layer = snapshot.active_layer;
+            format!("active layer {}", snapshot.active_layer.0)
+        };
+        if changed > 0 || snapshot.overrides != session.layer_overrides {
+            session.push_layer_previous_snapshot(previous_attributes, drawing.layer_pmode());
+        }
+        session.layer_overrides = snapshot.overrides.clone();
+        let mask_updated = match mask_override {
+            Some(_) => {
+                let preserved = mask | (stored_mask & !cad_db::LAYER_STATE_RESTORE_MASK_ALL);
+                session
+                    .layer_states
+                    .set_restore_mask(&snapshot.name, preserved)
+            }
+            None => false,
+        };
+        let mut message = format!(
+            "LAYERSTATE: restored '{name}' with restore mask {mask} ({}); {changed} layer row(s) \
+             changed in one transaction / one undo step; {active_result}; {} override(s) \
+             replaced; {} missing saved layer row(s) skipped",
+            if mask_override.is_some() {
+                "supplied"
+            } else {
+                "stored"
+            },
+            snapshot.overrides.len(),
+            skipped_missing.len(),
+        );
+        if !skipped_missing.is_empty() {
+            message.push_str(&format!(" (layer ids {skipped_missing:?})"));
+        }
+        if unknown_bits != 0 {
+            message.push_str(&format!(
+                "; unknown mask bits {unknown_bits:#x} ignored and kept in the stored mask"
+            ));
+        }
+        if unmodelled_viewport {
+            message.push_str(
+                "; current-viewport visibility bit ignored (no per-viewport freeze is captured)",
+            );
+        }
+        if mask_updated {
+            message.push_str("; the supplied mask was saved on the state");
+        }
+        message.push_str("; the active-layer/override choice is session state and is not undone");
+        Ok(CommandOutcome {
+            objects: Vec::new(),
+            changes,
+            diagnostics: vec![Diagnostic {
+                object: None,
+                code: "layerstate.restored".into(),
+                message,
+            }],
+            measurement: None,
+            point_report: None,
+        })
     }
 
     /// `LAYERPMODE [ON|OFF]`: the document's `LAYERP` snapshot gate.
@@ -530,4 +576,50 @@ impl Application {
             point_report: None,
         })
     }
+}
+
+/// Merge a saved layer attribute row into the current row according to the
+/// restore-property `mask`.
+///
+/// Only the documented bits this build models are applied; unchecked fields
+/// keep their current value. `xref_dependent` has no mask bit and the
+/// current-viewport visibility bit is not captured by a layer state, so neither
+/// is ever rewritten from the snapshot; unknown bits have no effect.
+fn merge_restored_layer_attributes(
+    current: &LayerAttributes,
+    saved: &LayerAttributes,
+    mask: i32,
+) -> LayerAttributes {
+    let mut merged = current.clone();
+    if mask & cad_db::LAYER_STATE_MASK_ON_OFF != 0 {
+        merged.off = saved.off;
+    }
+    if mask & cad_db::LAYER_STATE_MASK_FROZEN != 0 {
+        merged.frozen = saved.frozen;
+    }
+    if mask & cad_db::LAYER_STATE_MASK_LOCKED != 0 {
+        merged.locked = saved.locked;
+    }
+    if mask & cad_db::LAYER_STATE_MASK_PLOT != 0 {
+        merged.plottable = saved.plottable;
+    }
+    if mask & cad_db::LAYER_STATE_MASK_NEW_VIEWPORT != 0 {
+        merged.frozen_in_new_viewport = saved.frozen_in_new_viewport;
+    }
+    if mask & cad_db::LAYER_STATE_MASK_COLOR != 0 {
+        merged.color = saved.color.clone();
+    }
+    if mask & cad_db::LAYER_STATE_MASK_LINETYPE != 0 {
+        merged.linetype = saved.linetype.clone();
+    }
+    if mask & cad_db::LAYER_STATE_MASK_LINEWEIGHT != 0 {
+        merged.lineweight = saved.lineweight;
+    }
+    if mask & cad_db::LAYER_STATE_MASK_PLOT_STYLE != 0 {
+        merged.plot_style = saved.plot_style.clone();
+    }
+    if mask & cad_db::LAYER_STATE_MASK_TRANSPARENCY != 0 {
+        merged.opacity = saved.opacity;
+    }
+    merged
 }
