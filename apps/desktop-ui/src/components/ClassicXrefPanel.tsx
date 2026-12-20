@@ -6,11 +6,13 @@
 //
 // The panel is non-modal: no backdrop and no focus trap. It takes the keyboard on
 // open, focuses a row on demand, closes on Escape and restores the previous
-// focus. Detach is the real per-row action shared with the References panel:
-// confirm, then submit `-XREF DETACH "<name>"` through the one command funnel;
-// success comes only from the host's refreshed rows, failures show the host's
-// own words. Attach, reload, unload, bind and change path stay disabled with
-// their stable refusal codes because they still have no host write.
+// focus. Detach and Unload are the real per-row actions shared with the
+// References panel: confirm, then submit `-XREF DETACH "<name>"` or
+// `-XREF UNLOAD "<name>"` through the one command funnel; success comes only
+// from the host's refreshed rows (Detach drops the row, Unload keeps it with
+// status `unloaded`), failures show the host's own words. Attach, reload, bind
+// and change path stay disabled with their stable refusal codes because they
+// still have no host write.
 import React, { useCallback, useRef, useState } from 'react';
 import { Icon } from '../icons.tsx';
 import { IconButton } from './primitives.tsx';
@@ -20,6 +22,9 @@ import type { ReferenceRow } from '../references/references.ts';
 import { XrefDetachDialog } from '../references/XrefDetachDialog.tsx';
 import { useXrefDetach } from '../references/use-xref-detach.ts';
 import { xrefDetachRefusalKey } from '../references/xref-detach.ts';
+import { XrefUnloadDialog } from '../references/XrefUnloadDialog.tsx';
+import { useXrefUnload } from '../references/use-xref-unload.ts';
+import { xrefUnloadRefusalKey } from '../references/xref-unload.ts';
 import { useSurfacePanelFocus } from './surface-focus.ts';
 
 interface ClassicXrefPanelProps {
@@ -31,20 +36,27 @@ function ClassicRow({
   row,
   focused,
   detachRefusalKey,
+  unloadRefusalKey,
   onFocus,
   onDetach,
+  onUnload,
 }: {
   readonly row: ReferenceRow;
   readonly focused: boolean;
   readonly detachRefusalKey: string | null;
+  readonly unloadRefusalKey: string | null;
   readonly onFocus: () => void;
   readonly onDetach: () => void;
+  readonly onUnload: () => void;
 }) {
   const { t } = useI18n();
   const rowRef = useRef<HTMLLIElement | null>(null);
   const detachTitle = detachRefusalKey === null
     ? t('references.action.detach_name', { name: row.name })
     : t(detachRefusalKey, { name: row.name });
+  const unloadTitle = unloadRefusalKey === null
+    ? t('references.action.unload_name', { name: row.name })
+    : t(unloadRefusalKey, { name: row.name });
   return (
     <li
       ref={rowRef}
@@ -65,6 +77,16 @@ function ClassicRow({
           onClick={() => { onFocus(); onDetach(); }}
         >
           {t('references.action.detach')}
+        </button>
+        <button
+          type="button"
+          className="quick-view__badge is-muted"
+          disabled={unloadRefusalKey !== null}
+          title={unloadTitle}
+          aria-label={t('references.action.unload_name', { name: row.name })}
+          onClick={() => { onFocus(); onUnload(); }}
+        >
+          {t('references.action.unload')}
         </button>
         <button
           type="button"
@@ -104,12 +126,15 @@ export function ClassicXrefPanel({ onClose }: ClassicXrefPanelProps) {
   const { t } = useI18n();
   const shell = useShell();
   const detach = useXrefDetach();
+  const unload = useXrefUnload();
+  const actionBusy = detach.busy || unload.busy;
   // Escape while the confirmation is open closes only the confirmation; the
   // panel's own Escape handling resumes once the dialog is gone.
   const panelClose = useCallback(() => {
     if (detach.target !== null) detach.closeDetach();
+    else if (unload.target !== null) unload.closeUnload();
     else onClose();
-  }, [detach.target, detach.closeDetach, onClose]);
+  }, [detach.target, detach.closeDetach, unload.target, unload.closeUnload, onClose]);
   const { panelRef } = useSurfacePanelFocus(panelClose);
   const [focusedKey, setFocusedKey] = useState<string | null>(null);
   const rows = referenceRows(shell.status);
@@ -143,10 +168,15 @@ export function ClassicXrefPanel({ onClose }: ClassicXrefPanelProps) {
                   focused={focusedKey === key}
                   detachRefusalKey={xrefDetachRefusalKey(row, {
                     documentOpen: shell.documentOpen,
-                    busy: detach.busy,
+                    busy: actionBusy,
+                  })}
+                  unloadRefusalKey={xrefUnloadRefusalKey(row, {
+                    documentOpen: shell.documentOpen,
+                    busy: actionBusy,
                   })}
                   onFocus={() => setFocusedKey(key)}
                   onDetach={() => detach.requestDetach(row)}
+                  onUnload={() => unload.requestUnload(row)}
                 />
               );
             })}
@@ -175,6 +205,17 @@ export function ClassicXrefPanel({ onClose }: ClassicXrefPanelProps) {
           pending={shell.pending}
           onConfirm={detach.confirmDetach}
           onClose={detach.closeDetach}
+        />
+      ) : null}
+      {unload.target !== null && unload.phase !== 'idle' ? (
+        <XrefUnloadDialog
+          name={unload.target.name}
+          phase={unload.phase}
+          failure={unload.failure}
+          command={unload.command}
+          pending={shell.pending}
+          onConfirm={unload.confirmUnload}
+          onClose={unload.closeUnload}
         />
       ) : null}
     </aside>
