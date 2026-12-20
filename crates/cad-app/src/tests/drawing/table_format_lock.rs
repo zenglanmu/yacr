@@ -341,8 +341,6 @@ fn content_lock_blocks_tabledit_text_and_format_lock_blocks_tabledit_format() {
 fn matchcell_copies_format_but_not_state_and_refuses_a_format_locked_target() {
     let (mut app, mut session) = application_with_document();
     let id = create_table(&mut app, &mut session, 1, 2);
-    text_edit(&mut app, &mut session, 1, 1, "a");
-    text_edit(&mut app, &mut session, 1, 2, "b");
     table_command(
         &mut app,
         &mut session,
@@ -425,6 +423,8 @@ fn matchcell_copies_format_but_not_state_and_refuses_a_format_locked_target() {
 fn row_and_column_operators_keep_format_and_state_and_inserted_cells_are_default() {
     let (mut app, mut session) = application_with_document();
     let id = create_table(&mut app, &mut session, 1, 2);
+    text_edit(&mut app, &mut session, 1, 1, "a");
+    text_edit(&mut app, &mut session, 1, 2, "b");
     table_command(
         &mut app,
         &mut session,
