@@ -74,7 +74,6 @@ test('the dialog has local undo/redo buttons bound to the local history', () => 
 });
 
 test('the history shortcuts are IME safe and limited to the two draft surfaces', () => {
-  assert.ok(dialog.includes("import {");
   assert.ok(dialog.includes('textEditHistoryKeyAction,'));
   assert.ok(dialog.includes('const action = textEditHistoryKeyAction(event);'));
   assert.ok(dialog.includes('if (handleHistoryKey(event)) return;'));
