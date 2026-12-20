@@ -337,6 +337,9 @@ const TABLEDIT_FORMAT_FIELDS: Readonly<Record<string, number>> = Object.freeze({
   BORDERCOLOUR: 1,
   BORDER: 1,
   MARGIN: 1,
+  DATATYPE: 1,
+  UNIT: 1,
+  FMT: 0,
 });
 
 /**
@@ -373,6 +376,29 @@ function isTableEditFormatFields(parts: readonly string[]): boolean {
       // A `SINGLE`/`DOUBLE` may be followed by the double-line spacing.
       if (isSignedDecimal(parts[index] ?? '')) index += 1;
       continue;
+    }
+    if (word === 'DATATYPE') {
+      if (parts[index] === undefined) return false;
+      const first = parts[index].toUpperCase();
+      index += 1;
+      // The two canonical names `Decimal Number` / `Whole Number` carry a
+      // second word; `DecimalNumber` / `WholeNumber` are one token.
+      if ((first === 'DECIMAL' || first === 'WHOLE') && parts[index]?.toUpperCase() === 'NUMBER') {
+        index += 1;
+      }
+      continue;
+    }
+    if (word === 'UNIT') {
+      if (parts[index] === undefined) return false;
+      const first = parts[index].toUpperCase();
+      index += 1;
+      if (first === 'NO' && parts[index]?.toUpperCase() === 'UNITS') index += 1;
+      continue;
+    }
+    if (word === 'FMT') {
+      // `FMT` takes the rest of the line verbatim (including spaces and an
+      // empty format string), so nothing after it is a field token.
+      return true;
     }
     const value = parts[index];
     if (value === undefined) return false;
@@ -425,6 +451,15 @@ export function isTableEditArgument(argument: string): boolean {
     return parts.length >= 4
       && isCellCoordinate(parts[1]) && isCellCoordinate(parts[2])
       && isTableEditFormatFields(parts.slice(3));
+  }
+  if (head === 'LOCK' || head === 'UNLOCK') {
+    if (parts.length !== 3 && parts.length !== 4) return false;
+    if (!isCellCoordinate(parts[1]) || !isCellCoordinate(parts[2])) return false;
+    if (parts.length === 4) {
+      const scope = parts[3].toUpperCase();
+      if (scope !== 'CONTENT' && scope !== 'FORMAT' && scope !== 'ALL') return false;
+    }
+    return true;
   }
   // The cell-text form: the address, then the (optional) text remainder.
   const match = /^\s*([0-9]+)[ \t]+([0-9]+)(?:[ \t]+[\s\S]*)?$/.exec(argument);

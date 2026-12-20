@@ -17,6 +17,7 @@ impl Application {
                 CommandPayload::Table(payload) => match payload.as_ref() {
                     TablePayload::Style(_) => self.table_style(session, command),
                     TablePayload::Format { .. } => self.table_edit_format(session, command),
+                    TablePayload::Lock { .. } => self.table_edit_lock(session, command),
                     TablePayload::Grid(_) => self.table_edit_grid(session, command),
                     _ => self.table_edit_merge(session, command),
                 },
@@ -212,6 +213,7 @@ impl Application {
             border_color,
             border,
             margin,
+            data_format,
         } = payload.as_ref()
         else {
             return Err(table_refusal(
@@ -230,13 +232,14 @@ impl Application {
             && border_color.is_none()
             && border.is_none()
             && margin.is_none()
+            && data_format.is_none()
         {
             return Err(table_refusal(
                 "tabledit.format_empty",
                 "TABLEDIT FORMAT needs at least one of ALIGN <code>, ROTATION <degrees>, \
                  COLOR <aci|BYLAYER>, FILL <aci|NONE>, LINEWEIGHT <mm|BYLAYER>, \
                  BORDERCOLOR <aci|BYLAYER>, BORDER <ON|OFF|SINGLE|DOUBLE> [<spacing>] or \
-                 MARGIN <l> <t> <r> <b>|INHERIT",
+                 MARGIN <l> <t> <r> <b>|INHERIT, DATATYPE <type> [UNIT <unit>] or FMT <text>",
             ));
         }
         // Resolve every colour/lineweight/margin **before** the write: an ACI
@@ -265,6 +268,18 @@ impl Application {
                 format!("the cell {} does not exist", address_label(*cell)),
             )
         })?;
+        if before.state.blocks_format_edit() {
+            return Err(table_refusal(
+                "tabledit.format_locked",
+                format!(
+                    "cell {} of table {} has a locked or read-only format ({}) and TABLEDIT \
+                     FORMAT does not change its formatting",
+                    address_label(*cell),
+                    selection.before.id.0,
+                    before.state.label()
+                ),
+            ));
+        }
         // The state the write would produce, so an identical re-write is
         // `tabledit.unchanged` and opens no transaction.
         let mut wanted = before.clone();
@@ -274,6 +289,51 @@ impl Application {
         if let Some(value) = rotation {
             wanted.rotation = *value;
         }
+        if let Some(data_format) = data_format {
+            let mut next_format = before.format.clone();
+            if let Some(kind) = data_format.data_type {
+                next_format.data_type = kind.canonical_name().to_string();
+            }
+            if let Some(kind) = data_format.unit_type {
+                next_format.unit_type = kind.canonical_name().to_string();
+            }
+            if let Some(text) = &data_format.format_string {
+                next_format.format_string = text.clone();
+            }
+            // When the data type changes without an explicit UNIT, the stored
+            // unit is kept only when the new type still accepts it; otherwise it
+            // falls back to Unitless (the default the dialog offers). An
+            // explicitly typed incompatible pair is refused, never stored.
+            if data_format.data_type.is_some() && data_format.unit_type.is_none() {
+                let compatible = match (
+                    cad_domain::TableCellDataType::parse(&next_format.data_type),
+                    cad_domain::TableUnitType::parse(&next_format.unit_type),
+                ) {
+                    (Some(data_type), Some(unit_type)) => data_type.allows_unit(unit_type),
+                    _ => false,
+                };
+                if !compatible {
+                    next_format.unit_type = cad_domain::TableUnitType::Unitless
+                        .canonical_name()
+                        .to_string();
+                }
+            }
+            next_format.resolve_kinds().map_err(|error| {
+                table_refusal(
+                    "tabledit.format_conflict",
+                    format!(
+                        "cell {} of table {} cannot store the data format `{}`/`{}`: {}",
+                        address_label(*cell),
+                        selection.before.id.0,
+                        next_format.data_type,
+                        next_format.unit_type,
+                        error.detail
+                    ),
+                )
+            })?;
+            wanted.format = next_format;
+        }
+        let format_changed = wanted.format != before.format;
         appearance.text_color.apply(&mut wanted.text_color);
         appearance.fill.apply(&mut wanted.fill_color);
         appearance.apply_borders(&mut wanted.borders);
@@ -308,6 +368,9 @@ impl Application {
         if alignment.is_some() || rotation.is_some() {
             updated = updated.with_cell_format(row, column, *alignment, *rotation)?;
         }
+        if format_changed {
+            updated = updated.with_cell_data_format(row, column, wanted.format.clone())?;
+        }
         if !margin_edit.is_keep() || !wanted_margins.is_inherit() {
             updated = updated.with_cell_margins(row, column, margin_edit)?;
         }
@@ -325,7 +388,8 @@ impl Application {
             format!(
                 "TABLEDIT FORMAT: cell {} of table {} now has alignment {}, rotation {}° \
                  (relative to the table frame), text colour {}, fill {}, border colour {}, border \
-                 lineweight {}, borders {}, margins {}; one transaction / one undo step",
+                 lineweight {}, borders {}, margins {}, data format `{}`/`{}`/`{}` (state: {}); \
+                 one transaction / one undo step",
                 address_label(*cell),
                 selection.before.id.0,
                 after.alignment.label(),
@@ -335,7 +399,95 @@ impl Application {
                 borders_color_label(&after.borders),
                 borders_lineweight_label(&after.borders),
                 borders_label(&after.borders),
-                after_margins.label()
+                after_margins.label(),
+                after.format.data_type,
+                after.format.unit_type,
+                after.format.format_string,
+                after.state.label()
+            ),
+        )
+    }
+
+    /// `TABLEDIT LOCK|UNLOCK <row> <col> [CONTENT|FORMAT|ALL]`.
+    ///
+    /// Sets or clears one cell's lock bit(s) in the cell state byte. The
+    /// content and format classes are strictly separate: `CONTENT` touches only
+    /// the content lock bit, `FORMAT` only the format lock bit, and `ALL`
+    /// both. `UNLOCK` clears only the lock bit; the read-only and linked status
+    /// bits are preserved, so a read-only cell stays read-only after an unlock.
+    /// The command is a project extension (the ribbon has no such row); a
+    /// no-op lock state is `tabledit.unchanged` and opens no transaction.
+    fn table_edit_lock(
+        &mut self,
+        session: &SessionState,
+        command: &Command,
+    ) -> CadResult<CommandOutcome> {
+        let CommandPayload::Table(payload) = &command.payload else {
+            return Err(table_refusal(
+                "tabledit.payload",
+                "TABLEDIT LOCK|UNLOCK needs a table payload (cell, lock, scope)",
+            ));
+        };
+        let TablePayload::Lock { cell, lock, scope } = payload.as_ref() else {
+            return Err(table_refusal(
+                "tabledit.payload",
+                format!(
+                    "TABLEDIT LOCK/UNLOCK does not accept the {} form",
+                    payload_name(payload)
+                ),
+            ));
+        };
+        let selection = select_table(self, session, command, "tabledit")?;
+        let (row, column) = resolve_cell(*cell, &selection, "tabledit")?;
+        let before = selection.table.cell(row, column).cloned().ok_or_else(|| {
+            table_refusal(
+                "tabledit.out_of_range",
+                format!("the cell {} does not exist", address_label(*cell)),
+            )
+        })?;
+        let mut next_state = before.state;
+        match scope {
+            crate::TableCellLockScope::Content => {
+                next_state = next_state.with_content_locked(*lock)
+            }
+            crate::TableCellLockScope::Format => next_state = next_state.with_format_locked(*lock),
+            crate::TableCellLockScope::All => {
+                next_state = next_state
+                    .with_content_locked(*lock)
+                    .with_format_locked(*lock)
+            }
+        }
+        if next_state == before.state {
+            return Err(table_refusal(
+                "tabledit.unchanged",
+                format!(
+                    "cell {} of table {} already has state {}; nothing was written",
+                    address_label(*cell),
+                    selection.before.id.0,
+                    before.state.label()
+                ),
+            ));
+        }
+        let updated = selection.table.with_cell_state(row, column, next_state)?;
+        let verb = if *lock { "LOCK" } else { "UNLOCK" };
+        commit_table_geometry(
+            self,
+            command.document,
+            &selection,
+            updated,
+            "lock table cell",
+            "tabledit.lock",
+            format!(
+                "TABLEDIT {verb}: cell {} of table {} now has {} lock state {} (content lock {}, \
+                 format lock {}, state {}); UNLOCK clears only the lock bit and keeps read-only/\
+                 linked bits; one transaction / one undo step",
+                address_label(*cell),
+                selection.before.id.0,
+                scope.label(),
+                next_state.label(),
+                next_state.contains(cad_domain::TableCellState::CONTENT_LOCKED),
+                next_state.contains(cad_domain::TableCellState::FORMAT_LOCKED),
+                next_state.label()
             ),
         )
     }
@@ -448,6 +600,25 @@ impl Application {
         for target in targets {
             target_cells.push(resolve_cell(*target, &selection, "matchcell")?);
         }
+        // A target with a locked or read-only format refuses MATCHCELL: the
+        // command must not overwrite its format. A content lock does not matter
+        // here because MATCHCELL copies format only, never text.
+        for (target, (row, column)) in targets.iter().zip(target_cells.iter()) {
+            if let Some(cell) = selection.table.cell(*row, *column) {
+                if cell.state.blocks_format_edit() {
+                    return Err(table_refusal(
+                        "matchcell.format_locked",
+                        format!(
+                            "the target cell {} of table {} has a locked or read-only format \
+                             ({}); MATCHCELL does not overwrite it",
+                            address_label(*target),
+                            selection.before.id.0,
+                            cell.state.label()
+                        ),
+                    ));
+                }
+            }
+        }
         // The whole per-cell format this build models — text height, text style
         // identity/name/font, the four border edges (visibility, spacing, colour
         // and lineweight), the text alignment, the text rotation, the cell's text
@@ -476,6 +647,11 @@ impl Application {
                 )
             })?;
         let source_margins = selection.table.cell_margins(source_row, source_column);
+        let source_format = selection
+            .table
+            .cell(source_row, source_column)
+            .map(|cell| cell.format.clone())
+            .unwrap_or_default();
         let unchanged = target_cells.iter().all(|(row, column)| {
             selection.table.cell(*row, *column).is_some_and(|cell| {
                 (
@@ -489,6 +665,7 @@ impl Application {
                     cell.text_color,
                     cell.fill_color,
                 ) == source_style
+                    && cell.format == source_format
                     && selection.table.cell_margins(*row, *column) == source_margins
             })
         });
@@ -519,8 +696,8 @@ impl Application {
             format!(
                 "MATCHCELL: copied the format of {} (text height {}, style `{}`, border \
                  visibility/spacing/colour/lineweight, alignment {}, rotation {}°, text colour \
-                 {}, fill {}, margins {}) onto {addresses} of table {}; one transaction / one undo \
-                 step",
+                 {}, fill {}, margins {}, data format `{}`/`{}`/`{}`; the target cell state is \
+                 not copied) onto {addresses} of table {}; one transaction / one undo step",
                 address_label(*source),
                 source_style.0,
                 source_style.1,
@@ -529,6 +706,9 @@ impl Application {
                 color_label(source_style.7, "BYLAYER"),
                 color_label(source_style.8, "NONE"),
                 source_margins.unwrap_or(TableCellMargins::INHERIT).label(),
+                source_format.data_type,
+                source_format.unit_type,
+                source_format.format_string,
                 selection.before.id.0
             ),
         )

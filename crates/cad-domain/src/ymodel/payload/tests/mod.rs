@@ -36,6 +36,7 @@ use samples::*;
 
 mod a_hand_written_minor_three_mesh_payload_decodes;
 mod hatch_assoc;
+mod table_cell_format;
 mod texture_key;
 pub(crate) use a_hand_written_minor_three_mesh_payload_decodes::{
     a_hand_written_minor_three_mesh_payload_decodes_with_no_pbr,

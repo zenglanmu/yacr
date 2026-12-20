@@ -178,8 +178,15 @@ impl TableGeometry {
             ));
         }
         for (row, column) in targets {
-            if self.cell(*row, *column).is_none() {
+            let Some(target) = self.cell(*row, *column) else {
                 return Err(out_of_range(*row, *column, self));
+            };
+            if target.state.blocks_format_edit() {
+                return Err(CadError::InvalidInput(format!(
+                    "table.matchcell_format_locked: the target cell ({row}, {column}) has a \
+                     locked or read-only format ({}); MATCHCELL does not overwrite it",
+                    target.state.label()
+                )));
             }
         }
         let mut geometry = self.clone();
@@ -200,6 +207,10 @@ impl TableGeometry {
             target.rotation = style_source.rotation;
             target.text_color = style_source.text_color;
             target.fill_color = style_source.fill_color;
+            // The stored data-format triple is part of the cell format and is
+            // copied; the cell **state** (locks and linked flags) is not — a
+            // MATCHCELL never locks or unlocks the target.
+            target.format = style_source.format.clone();
             geometry.store_margins(*row, *column, margin_source);
         }
         geometry.rebuild_display();
@@ -234,6 +245,13 @@ impl TableGeometry {
                 "table.cell_out_of_range: column {column} is outside row {row}'s {cell_count} cells"
             ))
         })?;
+        if cell.state.blocks_format_edit() {
+            return Err(CadError::InvalidInput(format!(
+                "table.cell_format_locked: cell ({row}, {column}) has a locked or read-only \
+                 format ({})",
+                cell.state.label()
+            )));
+        }
         edit.text_color.apply(&mut cell.text_color);
         edit.fill.apply(&mut cell.fill_color);
         edit.apply_borders(&mut cell.borders);
@@ -271,6 +289,20 @@ impl TableGeometry {
             return Err(out_of_range(row, column, self));
         }
         let mut geometry = self.clone();
+        if geometry
+            .cell(row, column)
+            .is_some_and(|cell| cell.state.blocks_format_edit())
+        {
+            let state = geometry
+                .cell(row, column)
+                .map(|cell| cell.state)
+                .unwrap_or(TableCellState::NONE);
+            return Err(CadError::InvalidInput(format!(
+                "table.cell_format_locked: cell ({row}, {column}) has a locked or read-only \
+                 format ({})",
+                state.label()
+            )));
+        }
         let mut margins = self
             .margins
             .get(&(row, column))
@@ -360,6 +392,13 @@ impl TableGeometry {
                 "table.cell_out_of_range: column {column} is outside row {row}'s {cell_count} cells"
             ))
         })?;
+        if cell.state.blocks_format_edit() {
+            return Err(CadError::InvalidInput(format!(
+                "table.cell_format_locked: cell ({row}, {column}) has a locked or read-only \
+                 format ({})",
+                cell.state.label()
+            )));
+        }
         if let Some(rotation) = rotation {
             if !rotation.is_finite() {
                 return Err(CadError::InvalidInput(
@@ -371,6 +410,78 @@ impl TableGeometry {
         if let Some(alignment) = alignment {
             cell.alignment = alignment;
         }
+        geometry.rebuild_display();
+        Ok(geometry)
+    }
+
+    /// Replace one cell's stored data-format triple (`data_type` / `unit_type` /
+    /// `format_string`) and rebuild the display once (`TABLEDIT FORMAT
+    /// DATATYPE|UNIT|FMT`).
+    ///
+    /// The triple is stored verbatim (the render subset in
+    /// [`TableCellFormat::render`](crate::TableCellFormat::render) decides what
+    /// can be displayed, not what can be stored). A format lock or read-only
+    /// bit refuses the write (`table.cell_format_locked`); an address outside
+    /// the grid is `table.cell_out_of_range`. On a refusal the receiver is
+    /// unchanged.
+    pub fn with_cell_data_format(
+        &self,
+        row: usize,
+        column: usize,
+        format: TableCellFormat,
+    ) -> CadResult<Self> {
+        let mut geometry = self.clone();
+        let row_count = geometry.rows.len();
+        let row_geometry = geometry.rows.get_mut(row).ok_or_else(|| {
+            CadError::InvalidInput(format!(
+                "table.cell_out_of_range: row {row} is outside the table's {row_count} rows"
+            ))
+        })?;
+        let cell_count = row_geometry.cells.len();
+        let cell = row_geometry.cells.get_mut(column).ok_or_else(|| {
+            CadError::InvalidInput(format!(
+                "table.cell_out_of_range: column {column} is outside row {row}'s {cell_count} cells"
+            ))
+        })?;
+        if cell.state.blocks_format_edit() {
+            return Err(CadError::InvalidInput(format!(
+                "table.cell_format_locked: cell ({row}, {column}) has a locked or read-only \
+                 format ({})",
+                cell.state.label()
+            )));
+        }
+        cell.format = format;
+        geometry.rebuild_display();
+        Ok(geometry)
+    }
+
+    /// Replace one cell's state byte and rebuild the display once (`TABLEDIT
+    /// LOCK|UNLOCK`).
+    ///
+    /// Setting or clearing a state bit is always allowed (otherwise a locked
+    /// cell could never be unlocked); the caller computes the new byte from the
+    /// current one so unlocking clears only the lock bit. An address outside the
+    /// grid is `table.cell_out_of_range`; on a refusal the receiver is unchanged.
+    pub fn with_cell_state(
+        &self,
+        row: usize,
+        column: usize,
+        state: TableCellState,
+    ) -> CadResult<Self> {
+        let mut geometry = self.clone();
+        let row_count = geometry.rows.len();
+        let row_geometry = geometry.rows.get_mut(row).ok_or_else(|| {
+            CadError::InvalidInput(format!(
+                "table.cell_out_of_range: row {row} is outside the table's {row_count} rows"
+            ))
+        })?;
+        let cell_count = row_geometry.cells.len();
+        let cell = row_geometry.cells.get_mut(column).ok_or_else(|| {
+            CadError::InvalidInput(format!(
+                "table.cell_out_of_range: column {column} is outside row {row}'s {cell_count} cells"
+            ))
+        })?;
+        cell.state = state;
         geometry.rebuild_display();
         Ok(geometry)
     }

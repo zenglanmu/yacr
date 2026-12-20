@@ -3,6 +3,7 @@ use crate::table_entity::grid::{
     TableCell, TableCellMargins, TableColumn, TableDirection, TableGrid, TableGridError, TableRow,
 };
 use crate::table_entity::ops::{MergeRemapKind, TableGridOperation};
+use cad_domain::TableCellState;
 
 fn grid(direction: TableDirection, rows: usize, columns: usize) -> TableGrid {
     TableGrid::uniform(direction, rows, columns, 10.0, 1.0).unwrap()
@@ -760,4 +761,60 @@ fn two_step_insert_delete_round_trips_the_grid_shape_and_keeps_valid_merges() {
     assert_eq!(restored.rows()[0].cells[0].text, "anchor");
     assert_eq!(change.merge_remaps[0].kind, MergeRemapKind::Shrunk);
     assert_eq!(restored.validate(), Ok(()));
+}
+
+#[test]
+fn operators_keep_format_and_state_on_moved_cells_and_insert_defaults() {
+    let format = TableCellFormat::new("Decimal Number", "Distance", "%lu2%pr2");
+    let cell = TableCell::text("a")
+        .with_format(format.clone())
+        .with_state(TableCellState::CONTENT_LOCKED);
+    let base = TableGrid::new(
+        TableDirection::Down,
+        vec![TableColumn::sized(10.0), TableColumn::sized(10.0)],
+        vec![TableRow::new(1.0, vec![cell.clone(), TableCell::empty()])],
+    )
+    .unwrap();
+    let (inserted_column, _) = base.insert_column_right(0).unwrap();
+    assert_eq!(inserted_column.rows()[0].cells[0].format, format);
+    assert_eq!(
+        inserted_column.rows()[0].cells[0].state,
+        TableCellState::CONTENT_LOCKED
+    );
+    assert_eq!(
+        inserted_column.rows()[0].cells[1].format,
+        TableCellFormat::default(),
+        "the inserted column cell keeps the default format"
+    );
+    assert_eq!(
+        inserted_column.rows()[0].cells[1].state,
+        TableCellState::NONE
+    );
+    let (inserted_row, _) = base.insert_row_below(0).unwrap();
+    assert_eq!(inserted_row.rows()[0].cells[0].format, format);
+    assert_eq!(
+        inserted_row.rows()[0].cells[0].state,
+        TableCellState::CONTENT_LOCKED
+    );
+    assert_eq!(
+        inserted_row.rows()[1].cells[0].format,
+        TableCellFormat::default()
+    );
+    assert_eq!(inserted_row.rows()[1].cells[0].state, TableCellState::NONE);
+    // A re-anchored merged cell carries its whole cell (format and state too).
+    let merged = TableGrid::new(
+        TableDirection::Down,
+        vec![TableColumn::sized(10.0), TableColumn::sized(10.0)],
+        vec![
+            TableRow::new(1.0, vec![cell.with_merge(1, 2), TableCell::empty()]),
+            TableRow::new(1.0, vec![TableCell::empty(), TableCell::empty()]),
+        ],
+    )
+    .unwrap();
+    let (deleted, _) = merged.delete_column(0).unwrap();
+    assert_eq!(deleted.rows()[0].cells[0].format, format);
+    assert_eq!(
+        deleted.rows()[0].cells[0].state,
+        TableCellState::CONTENT_LOCKED
+    );
 }

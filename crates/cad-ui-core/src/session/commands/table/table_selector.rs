@@ -146,6 +146,23 @@ pub fn parse_tabledit_option_argument(argument: &str) -> Option<TablePayload> {
             width: parse_positive_integer(tokens[3])?,
         });
     }
+    if word.eq_ignore_ascii_case("LOCK") || word.eq_ignore_ascii_case("UNLOCK") {
+        let lock = word.eq_ignore_ascii_case("LOCK");
+        let tokens: Vec<&str> = rest.split_whitespace().collect();
+        if tokens.len() < 2 || tokens.len() > 3 {
+            return None;
+        }
+        let cell = TableCellAddress {
+            row: parse_positive_integer(tokens[0])?,
+            col: parse_positive_integer(tokens[1])?,
+        };
+        let scope = if tokens.len() == 3 {
+            TableCellLockScope::parse(tokens[2])?
+        } else {
+            TableCellLockScope::All
+        };
+        return Some(TablePayload::Lock { cell, lock, scope });
+    }
     if word.eq_ignore_ascii_case("FORMAT") {
         return parse_tabledit_format(rest);
     }
@@ -175,25 +192,81 @@ pub fn parse_tabledit_option_argument(argument: &str) -> Option<TablePayload> {
     }
     None
 }
+/// Split the field text at the first standalone `FMT` word: everything before it
+/// is parsed as field tokens and everything after it (leading whitespace
+/// dropped, internal and trailing spaces kept) is the format string to EOL.
+fn split_fmt_remainder(rest: &str) -> (&str, Option<&str>) {
+    let mut cursor = 0usize;
+    while cursor < rest.len() {
+        let slice = &rest[cursor..];
+        let trimmed = slice.trim_start();
+        if trimmed.is_empty() {
+            break;
+        }
+        let offset = slice.len() - trimmed.len();
+        let start = cursor + offset;
+        let end_rel = trimmed.find(char::is_whitespace).unwrap_or(trimmed.len());
+        let end = start + end_rel;
+        if rest[start..end].eq_ignore_ascii_case("FMT") {
+            return (&rest[..start], Some(rest[end..].trim_start()));
+        }
+        cursor = end;
+    }
+    (rest, None)
+}
+/// Parse the `DATATYPE <type>` value: a two-token canonical name
+/// (`Decimal Number`, `Whole Number`) is matched first so the second word is
+/// not mistaken for the next field; otherwise one token is parsed.
+fn parse_data_type_token(tokens: &[&str]) -> Option<(cad_domain::TableCellDataType, usize)> {
+    let first = *tokens.first()?;
+    if let Some(second) = tokens.get(1) {
+        if let Some(kind) = cad_domain::TableCellDataType::parse(&format!("{first} {second}")) {
+            return Some((kind, 2));
+        }
+    }
+    Some((cad_domain::TableCellDataType::parse(first)?, 1))
+}
+/// Parse the `UNIT <unit>` value with the same two-token rule (`No Units`), and
+/// never consuming the next keyword as a unit word.
+fn parse_unit_token(tokens: &[&str]) -> Option<(cad_domain::TableUnitType, usize)> {
+    let first = *tokens.first()?;
+    if let Some(second) = tokens.get(1) {
+        if !is_format_field(second)
+            && !second.eq_ignore_ascii_case("DATATYPE")
+            && !second.eq_ignore_ascii_case("UNIT")
+        {
+            if let Some(kind) = cad_domain::TableUnitType::parse(&format!("{first} {second}")) {
+                return Some((kind, 2));
+            }
+        }
+    }
+    Some((cad_domain::TableUnitType::parse(first)?, 1))
+}
 /// Parse `FORMAT <row> <col> [ALIGN <code>] [ROTATION <degrees>]
 /// [COLOR <aci|BYLAYER>] [FILL <aci|NONE>] [LINEWEIGHT <mm|BYLAYER>]
 /// [BORDERCOLOR <aci|BYLAYER>] [BORDER <ON|OFF|SINGLE|DOUBLE> [<spacing>]]
-/// [MARGIN <l> <t> <r> <b>|INHERIT]`.
+/// [MARGIN <l> <t> <r> <b>|INHERIT] [DATATYPE <type> [UNIT <unit>]
+/// [FMT <to-EOL>]]`.
 ///
 /// Every field may appear once, in any order; a repeated field, an unknown word
 /// or a malformed value is `None` (the caller refuses the whole line by name,
 /// never a partially applied write). The rotation is converted to the model's
 /// radians here; an ACI index and a canonical lineweight are validated by the
-/// command, which owns the drawing-independent value sets.
+/// command, which owns the drawing-independent value sets. The data-type and
+/// unit tokens are canonicalised through the domain enums here, so an unknown
+/// token is refused by the parser; `FMT` takes the rest of the line verbatim
+/// (including spaces and an empty string, which clears the format string).
 pub(crate) fn parse_tabledit_format(rest: &str) -> Option<TablePayload> {
-    let tokens: Vec<&str> = rest.split_whitespace().collect();
-    if tokens.len() < 4 {
-        return None;
-    }
+    // Re-tokenise with positions so the `FMT` remainder can keep its spacing.
+    let rest = rest.trim_start();
+    let (row_token, after_row) = split_first_token(rest)?;
+    let (col_token, after_col) = split_first_token(after_row)?;
     let cell = TableCellAddress {
-        row: parse_positive_integer(tokens[0])?,
-        col: parse_positive_integer(tokens[1])?,
+        row: parse_positive_integer(row_token)?,
+        col: parse_positive_integer(col_token)?,
     };
+    let (field_text, fmt_value) = split_fmt_remainder(after_col);
+    let tokens: Vec<&str> = field_text.split_whitespace().collect();
     let mut alignment = None;
     let mut rotation = None;
     let mut color = None;
@@ -202,7 +275,9 @@ pub(crate) fn parse_tabledit_format(rest: &str) -> Option<TablePayload> {
     let mut border_color = None;
     let mut border = None;
     let mut margin = None;
-    let mut index = 2;
+    let mut data_type = None;
+    let mut unit_type = None;
+    let mut index = 0;
     while index < tokens.len() {
         let word = tokens[index];
         index += 1;
@@ -218,7 +293,7 @@ pub(crate) fn parse_tabledit_format(rest: &str) -> Option<TablePayload> {
             if rotation.is_some() {
                 return None;
             }
-            // Degrees on the wire (what a user types and what AutoCAD shows);
+            // Degrees on the wire (what a user types and what the UI shows);
             // the model stores radians like every other rotation.
             rotation = Some(parse_signed_decimal(tokens.get(index)?)?.to_radians());
             index += 1;
@@ -279,8 +354,40 @@ pub(crate) fn parse_tabledit_format(rest: &str) -> Option<TablePayload> {
             index += consumed;
             continue;
         }
+        if word.eq_ignore_ascii_case("DATATYPE") {
+            if data_type.is_some() {
+                return None;
+            }
+            let (kind, consumed) = parse_data_type_token(&tokens[index..])?;
+            data_type = Some(kind);
+            index += consumed;
+            continue;
+        }
+        if word.eq_ignore_ascii_case("UNIT") {
+            if unit_type.is_some() {
+                return None;
+            }
+            let (kind, consumed) = parse_unit_token(&tokens[index..])?;
+            unit_type = Some(kind);
+            index += consumed;
+            continue;
+        }
+        if word.eq_ignore_ascii_case("FMT") {
+            // A second `FMT` after the first is a repeated field; the first one
+            // was already split off with the rest of the line.
+            return None;
+        }
         return None;
     }
+    let data_format = if data_type.is_some() || unit_type.is_some() || fmt_value.is_some() {
+        Some(TableDataFormatCommand {
+            data_type,
+            unit_type,
+            format_string: fmt_value.map(str::to_string),
+        })
+    } else {
+        None
+    };
     if alignment.is_none()
         && rotation.is_none()
         && color.is_none()
@@ -289,6 +396,7 @@ pub(crate) fn parse_tabledit_format(rest: &str) -> Option<TablePayload> {
         && border_color.is_none()
         && border.is_none()
         && margin.is_none()
+        && data_format.is_none()
     {
         return None;
     }
@@ -302,6 +410,7 @@ pub(crate) fn parse_tabledit_format(rest: &str) -> Option<TablePayload> {
         border_color,
         border,
         margin,
+        data_format,
     })
 }
 /// One `TABLEDIT FORMAT … BORDER [ALL] <ON|OFF|SINGLE|DOUBLE> [<spacing>]`
@@ -383,7 +492,7 @@ pub(crate) fn parse_cell_margin(tokens: &[&str]) -> Option<(TableMarginValue, us
 /// The field words a `TABLEDIT FORMAT` line can carry, so a `DOUBLE` without an
 /// explicit spacing does not swallow the next field.
 pub(crate) fn is_format_field(token: &str) -> bool {
-    const FIELDS: [&str; 10] = [
+    const FIELDS: [&str; 13] = [
         "ALIGN",
         "ROTATION",
         "COLOR",
@@ -394,6 +503,9 @@ pub(crate) fn is_format_field(token: &str) -> bool {
         "BORDERCOLOUR",
         "BORDER",
         "MARGIN",
+        "DATATYPE",
+        "UNIT",
+        "FMT",
     ];
     FIELDS.iter().any(|field| token.eq_ignore_ascii_case(field))
 }

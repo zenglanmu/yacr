@@ -463,9 +463,9 @@ pub use command_payload::{PlanCommand, UcsCommand, UcsIconCommand};
 
 pub use app_audit::AuditRequest;
 pub use app_drawing::table_payload::{
-    TableCellAddress, TableCellBorderCommand, TableColorValue, TableLineweightValue,
-    TableMarginValue, TablePayload, TableRowStyleCommand, TableStyleCommand, TableStyleEdge,
-    TableStyleRowScope,
+    TableCellAddress, TableCellBorderCommand, TableCellLockScope, TableColorValue,
+    TableDataFormatCommand, TableLineweightValue, TableMarginValue, TablePayload,
+    TableRowStyleCommand, TableStyleCommand, TableStyleEdge, TableStyleRowScope,
 };
 pub use app_drawing::OverkillSettings;
 pub use ssx::{SsxCriterion, SsxCriterionKind, SsxFilter, SsxRequest};

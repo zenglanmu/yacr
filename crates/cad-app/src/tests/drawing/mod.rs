@@ -495,6 +495,7 @@ mod table_appearance;
 // The current table cell: the 1-based address a click on a table resolves to.
 mod table_cell;
 mod table_edit;
+mod table_format_lock;
 mod table_grid;
 mod table_ops;
 mod text;

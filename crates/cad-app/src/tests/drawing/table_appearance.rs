@@ -38,6 +38,7 @@ fn tabledit_format_sets_every_appearance_field_in_one_undo_step() {
             border_color: Some(TableColorValue::Aci(5)), // blue
             border: None,
             margin: None,
+            data_format: None,
         })),
     )
     .expect("the appearance write");
@@ -103,6 +104,7 @@ fn tabledit_format_sets_every_appearance_field_in_one_undo_step() {
             border_color: Some(TableColorValue::None),
             border: None,
             margin: None,
+            data_format: None,
         })),
     )
     .expect("the clearing write");
@@ -133,6 +135,7 @@ fn a_table_appearance_write_combines_with_alignment_in_one_step() {
             border_color: None,
             border: None,
             margin: None,
+            data_format: None,
         })),
     )
     .expect("alignment + colour is one write");
@@ -163,6 +166,7 @@ fn a_non_canonical_appearance_value_is_refused_by_name_and_writes_nothing() {
                 border_color: None,
                 border: None,
                 margin: None,
+                data_format: None,
             },
             "tabledit.format_lineweight",
         ),
@@ -177,6 +181,7 @@ fn a_non_canonical_appearance_value_is_refused_by_name_and_writes_nothing() {
                 border_color: None,
                 border: None,
                 margin: None,
+                data_format: None,
             },
             "tabledit.format_color",
         ),
@@ -206,6 +211,7 @@ fn a_non_canonical_appearance_value_is_refused_by_name_and_writes_nothing() {
         border_color: None,
         border: None,
         margin: None,
+        data_format: None,
     };
     execute(
         &mut app,

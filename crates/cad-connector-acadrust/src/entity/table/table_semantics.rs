@@ -79,6 +79,8 @@ impl<'a> ImporterBuilder<'a> {
         let mut styled = false;
         let mut unresolved_style = false;
         let mut dropped_extra_contents = false;
+        let mut unmodelled_cell_format = false;
+        let mut unmodelled_cell_state = false;
         let row_count = t.rows.len();
         let mut rows: Vec<TableRowGeometry> = Vec::with_capacity(row_count);
         for (row_index, row) in t.rows.iter().enumerate() {
@@ -225,6 +227,45 @@ impl<'a> ImporterBuilder<'a> {
                         }
                     })
                     .unwrap_or_default();
+                // The cell data format lives on the first content (group 92/93
+                // and 300 inside `CONTENTFORMAT`); when the content carries no
+                // format block, the cell's style override is the next source
+                // and the all-zero triple is the pre-format default.
+                let format_source = content
+                    .filter(|content| {
+                        content.format_value_data_type != 0
+                            || content.format_value_unit_type != 0
+                            || !content.value_format.is_empty()
+                    })
+                    .map(|content| {
+                        (
+                            content.format_value_data_type,
+                            content.format_value_unit_type,
+                            content.value_format.as_str(),
+                        )
+                    })
+                    .or_else(|| {
+                        cell.style.as_ref().map(|style| {
+                            (
+                                style.value_data_type,
+                                style.value_unit_type,
+                                style.value_format.as_str(),
+                            )
+                        })
+                    })
+                    .unwrap_or((0, 0, ""));
+                let (format, format_recognised) =
+                    crate::table_cell_format_dxf::cell_format_from_dxf(
+                        format_source.0,
+                        format_source.1,
+                        format_source.2,
+                    );
+                if !format_recognised {
+                    unmodelled_cell_format = true;
+                }
+                let (state, state_unmodelled) =
+                    crate::table_cell_format_dxf::state_from_dxf(cell.state.bits());
+                unmodelled_cell_state |= state_unmodelled;
                 cells.push(TableCellGeometry {
                     text,
                     text_height,
@@ -246,6 +287,8 @@ impl<'a> ImporterBuilder<'a> {
                     borders: cell_borders,
                     text_color,
                     fill_color,
+                    format,
+                    state,
                 });
             }
             rows.push(TableRowGeometry {
@@ -382,6 +425,21 @@ impl<'a> ImporterBuilder<'a> {
             reasons.push(
                 "cell text style name(s) not in the drawing's STYLE table are kept by name only; \
                  no style id or font is invented"
+                    .to_string(),
+            );
+        }
+        if unmodelled_cell_format {
+            reasons.push(
+                "a cell content format code outside the modelled data-type/unit-type table was \
+                 kept as its decimal token instead of being guessed; the recognised codes cover \
+                 General/Text/Date/Point and the numeric types"
+                    .to_string(),
+            );
+        }
+        if unmodelled_cell_state {
+            reasons.push(
+                "a cell state carried flag bits above the stored 8-bit state byte; the low eight \
+                 bits are kept and the higher bits are dropped"
                     .to_string(),
             );
         }

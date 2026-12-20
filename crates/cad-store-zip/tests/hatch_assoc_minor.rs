@@ -151,10 +151,9 @@ fn an_associative_hatch_is_written_at_minor_sixty_four_and_reads_back() {
     let bytes = write_bytes(&snapshot(true));
     assert_eq!(
         minor_of(&bytes),
-        u64::from(cad_domain::ymodel::FORMAT_MINOR),
-        "an associative hatch takes the top minor (64)"
+        64,
+        "an associative hatch keeps the hatch tier (64), below the cell format tier (65)"
     );
-    assert_eq!(minor_of(&bytes), 64);
     let loaded = read_bytes(&bytes);
     assert!(loaded.snapshot.has_hatch_assoc());
     let reopened = DrawingDatabase::from_snapshot(&loaded.snapshot).expect("reopen");

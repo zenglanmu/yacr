@@ -1,6 +1,8 @@
 #![allow(unused_imports, unused_macros)]
 use super::*;
-use crate::minor::{FORMAT_MINOR_CAST_SHADOWS, FORMAT_MINOR_MATERIAL_TEXTURES};
+use crate::minor::{
+    FORMAT_MINOR_CAST_SHADOWS, FORMAT_MINOR_MATERIAL_TEXTURES, FORMAT_MINOR_TABLE_CELL_FORMAT_STATE,
+};
 
 /// The largest logical or stored entry this build will decode: 1 GiB.
 ///
@@ -98,6 +100,24 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Parsed, StoreError> {
                 "the archive is stamped minor {}, but a material row carries a `texture` \
                  field that only minor {FORMAT_MINOR_MATERIAL_TEXTURES} models; refusing \
                  rather than silently keeping or dropping it",
+                manifest.format.minor
+            ),
+        ));
+    }
+    // A lower-minor archive whose table cells carry a `format` or `state` field
+    // came from a writer that did not model them: keeping them would silently
+    // accept a document no reader of that minor could have produced, and
+    // dropping them would lose the data format or the lock state. Refuse instead
+    // (ADR-0037 D11/D13).
+    if manifest.format.minor < FORMAT_MINOR_TABLE_CELL_FORMAT_STATE
+        && snapshot.has_table_cell_format_state()
+    {
+        return Err(StoreError::new(
+            markers::UNSUPPORTED_MINOR,
+            format!(
+                "the archive is stamped minor {}, but a table cell carries a `format` or \
+                 `state` field that only minor {FORMAT_MINOR_TABLE_CELL_FORMAT_STATE} models; \
+                 refusing rather than silently keeping or dropping it",
                 manifest.format.minor
             ),
         ));

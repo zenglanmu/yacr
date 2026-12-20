@@ -171,6 +171,9 @@ impl TableGeometry {
                         // Colours are invariant under a similarity.
                         text_color: cell.text_color,
                         fill_color: cell.fill_color,
+                        // The format triple and the state byte are not geometric.
+                        format: cell.format.clone(),
+                        state: cell.state,
                     })
                     .collect(),
             })
@@ -222,6 +225,13 @@ impl TableGeometry {
                     "table.cell_out_of_range: column {column} is outside row {row}'s {cell_count} cells"
                 ))
             })?;
+            if cell.state.blocks_content_edit() {
+                return Err(CadError::InvalidInput(format!(
+                    "table.cell_content_locked: cell ({row}, {column}) has a locked or read-only \
+                     content state ({})",
+                    cell.state.label()
+                )));
+            }
             cell.text = text;
         }
         geometry.rebuild_display();

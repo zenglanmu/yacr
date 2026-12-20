@@ -36,7 +36,8 @@
 
 #![allow(unused_imports, unused_macros)]
 use acadrust::entities::{
-    CellEdgeFlags, CellStyle, CellStylePropertyFlags, EntityType, Table as AcadTable, TableCell,
+    CellEdgeFlags, CellStateFlags, CellStyle, CellStylePropertyFlags, EntityType,
+    Table as AcadTable, TableCell,
 };
 use acadrust::objects::{ObjectType, TableCellBorder, TableStyle as AcadTableStyle};
 use acadrust::{CadDocument, Handle};

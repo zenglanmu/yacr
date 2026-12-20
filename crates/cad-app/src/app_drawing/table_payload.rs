@@ -13,7 +13,7 @@
 //! already uses (`0` is outside the address space and becomes the ordinary
 //! out-of-range refusal).
 
-use cad_domain::{TableCellAlignment, TableRowKind};
+use cad_domain::{TableCellAlignment, TableCellDataType, TableRowKind, TableUnitType};
 
 use crate::table_entity::TableGridOperation;
 
@@ -86,6 +86,65 @@ pub enum TableMarginValue {
 pub struct TableCellBorderCommand {
     pub visible: Option<bool>,
     pub spacing: Option<f64>,
+}
+
+/// Which of a cell's two lock classes `TABLEDIT LOCK|UNLOCK` reaches.
+///
+/// The two classes are strictly separate: `Content` locks only content edits
+/// (cell text) and `Format` locks only format edits (alignment, appearance,
+/// margins and the data-format triple). `All` sets or clears both lock bits;
+/// unlock never clears the read-only or linked status bits.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TableCellLockScope {
+    Content,
+    Format,
+    All,
+}
+
+impl TableCellLockScope {
+    /// The typed token (`CONTENT`, `FORMAT`, `ALL`).
+    pub fn label(self) -> &'static str {
+        match self {
+            TableCellLockScope::Content => "CONTENT",
+            TableCellLockScope::Format => "FORMAT",
+            TableCellLockScope::All => "ALL",
+        }
+    }
+
+    /// Parse one scope token case-insensitively; `None` for anything else (the
+    /// parser refuses an unknown scope rather than defaulting it).
+    pub fn parse(token: &str) -> Option<Self> {
+        if token.eq_ignore_ascii_case("CONTENT") {
+            Some(TableCellLockScope::Content)
+        } else if token.eq_ignore_ascii_case("FORMAT") {
+            Some(TableCellLockScope::Format)
+        } else if token.eq_ignore_ascii_case("ALL") {
+            Some(TableCellLockScope::All)
+        } else {
+            None
+        }
+    }
+}
+
+/// The data-format assignment of `TABLEDIT FORMAT … DATATYPE <type>
+/// [UNIT <unit>] [FMT <to-EOL>]`.
+///
+/// Every field is optional so "not written" stays distinguishable from a
+/// written value; `format_string: Some("")` clears the format string. The
+/// parser converts the typed data-type/unit tokens into the canonical domain
+/// enums, so an unknown token is refused before the command sees it.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct TableDataFormatCommand {
+    pub data_type: Option<TableCellDataType>,
+    pub unit_type: Option<TableUnitType>,
+    pub format_string: Option<String>,
+}
+
+impl TableDataFormatCommand {
+    /// Whether the command carries any field.
+    pub fn is_empty(&self) -> bool {
+        self.data_type.is_none() && self.unit_type.is_none() && self.format_string.is_none()
+    }
 }
 
 /// Which edge of a table-style cell border an assignment addresses.
@@ -223,7 +282,8 @@ pub enum TablePayload {
     /// `TABLEDIT FORMAT <row> <col> [ALIGN <code>] [ROTATION <degrees>]
     /// [COLOR <aci|BYLAYER>] [FILL <aci|NONE>] [LINEWEIGHT <mm|BYLAYER>]
     /// [BORDERCOLOR <aci|BYLAYER>] [BORDER <ON|OFF|SINGLE|DOUBLE> [<spacing>]]
-    /// [MARGIN <l> <t> <r> <b>|INHERIT]`: set the cell's own alignment, text
+    /// [MARGIN <l> <t> <r> <b>|INHERIT] [DATATYPE <type> [UNIT <unit>]
+    /// [FMT <to-EOL>]]`: set the cell's own alignment, text
     /// rotation and appearance (text colour, background fill, border
     /// colour/lineweight/visibility/type on all four edges) plus its
     /// `GRIDFORMAT` margins.
@@ -245,6 +305,15 @@ pub enum TablePayload {
         border: Option<TableCellBorderCommand>,
         /// The cell's `GRIDFORMAT` margin override.
         margin: Option<TableMarginValue>,
+        /// The cell's stored data-format triple (`DATATYPE` / `UNIT` / `FMT`).
+        data_format: Option<TableDataFormatCommand>,
+    },
+    /// `TABLEDIT LOCK|UNLOCK <row> <col> [CONTENT|FORMAT|ALL]`: set or clear
+    /// one cell's content/format lock bit(s).
+    Lock {
+        cell: TableCellAddress,
+        lock: bool,
+        scope: TableCellLockScope,
     },
     /// `MATCHCELL <src_row> <src_col> <dst_row> <dst_col> [...]`: copy the first
     /// cell's format onto every other cell.

@@ -374,6 +374,7 @@ pub(crate) fn payload_name(payload: &TablePayload) -> &'static str {
         TablePayload::Merge { .. } => "MERGE",
         TablePayload::Unmerge { .. } => "UNMERGE",
         TablePayload::Format { .. } => "FORMAT",
+        TablePayload::Lock { .. } => "LOCK/UNLOCK",
         TablePayload::MatchCell { .. } => "MATCHCELL",
         TablePayload::Style(_) => "STYLE",
         TablePayload::Grid(operation) => operation.label(),

@@ -33,6 +33,7 @@
 //! | a point-cloud entity or `pointcloud` resource | `62` | `cad:PointCloud`, the resource kind |
 //! | layout viewport frame/source-handle/lock/hide-plot fields | `63` | the viewport link and plot flag |
 //! | hatch boundary association (`assoc` on `cad:Hatch`) | `64` | the recorded source entity ids |
+//! | table cell format/state (`format`/`state` on a cell) | `65` | the data format triple and lock state |
 //! | kernel-record sidecar (`kernel_record` in a body) | `57` | the exact pcurves |
 //! | cast shadows (`cast` in `tables/display.json`) | `56` | the cast-shadow request |
 //! | assembly mates (`tables/mates.json`) | `37` | the mate graph |
@@ -93,7 +94,14 @@ mod tests {
     /// The top tier is the format constant, not an independent number.
     #[test]
     fn the_top_tier_is_the_format_minor() {
-        assert_eq!(FORMAT_MINOR_HATCH_ASSOC, cad_domain::ymodel::FORMAT_MINOR);
+        assert_eq!(
+            FORMAT_MINOR_TABLE_CELL_FORMAT_STATE,
+            cad_domain::ymodel::FORMAT_MINOR
+        );
+        assert_eq!(
+            FORMAT_MINOR_HATCH_ASSOC,
+            FORMAT_MINOR_TABLE_CELL_FORMAT_STATE - 1
+        );
         assert_eq!(
             FORMAT_MINOR_LAYOUT_VIEWPORT_FRAMES,
             FORMAT_MINOR_HATCH_ASSOC - 1
@@ -240,9 +248,9 @@ pub(crate) use format_minor_plain::{
     FORMAT_MINOR_SCENES, FORMAT_MINOR_SCENE_DISPLAY, FORMAT_MINOR_SCENE_HIDDEN,
     FORMAT_MINOR_SCENE_SOFTEN, FORMAT_MINOR_SCENE_SOFTEN_CLEARED, FORMAT_MINOR_SCENE_TAGS,
     FORMAT_MINOR_SECTION, FORMAT_MINOR_SOFTEN, FORMAT_MINOR_SOURCE_SURFACES,
-    FORMAT_MINOR_SOURCE_VIEW_CAMERAS, FORMAT_MINOR_TEXT_MIRROR, FORMAT_MINOR_VENDOR,
-    FORMAT_MINOR_VIEW_HIDDEN, FORMAT_MINOR_VIEW_RANGE, FORMAT_MINOR_WELDMENT,
-    FORMAT_MINOR_WELDMENT_CUTLIST, FORMAT_MINOR_WELDMENT_END_TRIM, FORMAT_MINOR_WELDMENT_FEATURES,
-    FORMAT_MINOR_WELDMENT_GUSSETS, FORMAT_MINOR_WELDMENT_PROFILES, FORMAT_MINOR_WELDMENT_SYMBOLS,
-    FORMAT_MINOR_WELDMENT_WELDS,
+    FORMAT_MINOR_SOURCE_VIEW_CAMERAS, FORMAT_MINOR_TABLE_CELL_FORMAT_STATE,
+    FORMAT_MINOR_TEXT_MIRROR, FORMAT_MINOR_VENDOR, FORMAT_MINOR_VIEW_HIDDEN,
+    FORMAT_MINOR_VIEW_RANGE, FORMAT_MINOR_WELDMENT, FORMAT_MINOR_WELDMENT_CUTLIST,
+    FORMAT_MINOR_WELDMENT_END_TRIM, FORMAT_MINOR_WELDMENT_FEATURES, FORMAT_MINOR_WELDMENT_GUSSETS,
+    FORMAT_MINOR_WELDMENT_PROFILES, FORMAT_MINOR_WELDMENT_SYMBOLS, FORMAT_MINOR_WELDMENT_WELDS,
 };

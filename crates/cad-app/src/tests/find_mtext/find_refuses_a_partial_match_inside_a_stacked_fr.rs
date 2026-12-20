@@ -265,6 +265,8 @@ pub(crate) fn cell(text: &str) -> TableCellGeometry {
         borders: TableCellBorders::default(),
         text_color: None,
         fill_color: None,
+        format: cad_domain::TableCellFormat::default(),
+        state: cad_domain::TableCellState::NONE,
     }
 }
 /// A 1×1 table whose cell stores `20%%d hot` (drawn `20° hot`).

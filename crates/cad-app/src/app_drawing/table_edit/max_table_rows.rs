@@ -180,6 +180,17 @@ impl Application {
         let Some(cell) = table.cell(row_index, column_index) else {
             return Err(table_out_of_range(row, col, table));
         };
+        if cell.state.blocks_content_edit() {
+            return Err(table_refusal(
+                "tabledit.content_locked",
+                format!(
+                    "cell ({row}, {col}) of table {} has a locked or read-only content state \
+                     ({}) and TABLEDIT does not change its text",
+                    selection.before.id.0,
+                    cell.state.label()
+                ),
+            ));
+        }
         if cell.text == *text {
             return Ok(CommandOutcome {
                 objects: Vec::new(),

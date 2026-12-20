@@ -17,6 +17,7 @@ pub(crate) fn tabledit_format_parses_alignment_and_rotation_in_degrees() {
             border_color: None,
             border: None,
             margin: None,
+            data_format: None,
         }
     );
     // Each field alone is legal...
@@ -65,6 +66,7 @@ pub(crate) fn tabledit_format_parses_the_cell_appearance_fields() {
             border_color: Some(TableColorValue::None),
             border: None,
             margin: None,
+            data_format: None,
         }
     );
     // `BYLAYER` clears a text colour, `NONE` clears a fill; a lineweight may be
@@ -228,6 +230,7 @@ pub(crate) fn tabledit_format_parses_the_cell_border_type_and_margins() {
             margin: Some(TableMarginValue::Values(TableCellMargins::new(
                 1.0, 1.0, 1.0, 1.0
             ))),
+            data_format: None,
         }
     );
     assert_eq!(

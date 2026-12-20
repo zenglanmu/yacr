@@ -43,6 +43,11 @@ use crate::dimension_synthesis::{is_finite_point, length, normalize};
 use crate::{CadError, CadResult, Point3, SemanticGeometry, StyleId, Transform3};
 
 pub use appearance::{TableCellAppearanceEdit, TableDisplayAppearance, TableFieldEdit};
+pub use cell_format::{
+    TableCellDataType, TableCellFormat, TableCellValue, TableFormatError, TableFormatReason,
+    TableUnitType, FORMAT_CONFLICT_CODE,
+};
+pub use cell_state::TableCellState;
 pub use format::{
     TableCellAlignH, TableCellAlignV, TableCellAlignment, TableRowKind, TableRowStyle,
 };
@@ -52,6 +57,8 @@ pub use style::{TableStyleValues, DEFAULT_TABLE_MARGIN, DEFAULT_TABLE_STYLE_NAME
 use grid::CellMarginTable;
 
 mod appearance;
+mod cell_format;
+mod cell_state;
 mod csv;
 mod display;
 mod edit;

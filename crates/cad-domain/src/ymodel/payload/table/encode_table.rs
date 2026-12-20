@@ -153,7 +153,7 @@ pub(crate) fn decode_row(value: &Value) -> Result<TableRowGeometry, PayloadError
     Ok(TableRowGeometry { height, cells })
 }
 pub(crate) fn encode_cell(cell: &TableCellGeometry) -> Value {
-    fields(vec![
+    let mut out = vec![
         ("text", Value::String(cell.text.clone())),
         ("text_height", json::encode_f64(cell.text_height)),
         ("style_name", Value::String(cell.style_name.clone())),
@@ -174,7 +174,44 @@ pub(crate) fn encode_cell(cell: &TableCellGeometry) -> Value {
         ("borders", encode_borders(&cell.borders)),
         ("text_color", encode_color(cell.text_color)),
         ("fill_color", encode_color(cell.fill_color)),
+    ];
+    // Minor 65: the format triple and the state byte are sparse — omitted when
+    // they hold their pre-format defaults so an ordinary table keeps its exact
+    // pre-65 bytes and minor.
+    if cell.format != TableCellFormat::default() {
+        out.push(("format", encode_cell_format(&cell.format)));
+    }
+    if cell.state.bits() != 0 {
+        out.push(("state", Value::from(cell.state.bits())));
+    }
+    fields(out)
+}
+pub(crate) fn encode_cell_format(format: &TableCellFormat) -> Value {
+    fields(vec![
+        ("data_type", Value::String(format.data_type.clone())),
+        ("unit_type", Value::String(format.unit_type.clone())),
+        ("format_string", Value::String(format.format_string.clone())),
     ])
+}
+fn decode_cell_format(value: &Value) -> Result<TableCellFormat, PayloadError> {
+    let mut reader = ObjectReader::new(value, "cell format")?;
+    let format = TableCellFormat::new(
+        reader.string("data_type")?,
+        reader.string("unit_type")?,
+        reader.string("format_string")?,
+    );
+    reader.finish()?;
+    Ok(format)
+}
+fn decode_cell_state(value: &Value) -> Result<TableCellState, PayloadError> {
+    match value {
+        Value::Number(number) => number
+            .as_u64()
+            .and_then(|bits| u8::try_from(bits).ok())
+            .map(TableCellState::from_bits),
+        _ => None,
+    }
+    .ok_or_else(|| PayloadError::new("cell.state: expected an integer 0..=255"))
 }
 pub(crate) fn decode_cell(value: &Value) -> Result<TableCellGeometry, PayloadError> {
     let mut reader = ObjectReader::new(value, "cell")?;
@@ -191,6 +228,14 @@ pub(crate) fn decode_cell(value: &Value) -> Result<TableCellGeometry, PayloadErr
         borders: decode_borders(&reader.take("borders")?)?,
         text_color: reader.opt_u8x3("text_color")?,
         fill_color: reader.opt_u8x3("fill_color")?,
+        format: match reader.raw_if_present("format") {
+            None | Some(Value::Null) => TableCellFormat::default(),
+            Some(value) => decode_cell_format(&value)?,
+        },
+        state: match reader.raw_if_present("state") {
+            None | Some(Value::Null) => TableCellState::NONE,
+            Some(value) => decode_cell_state(&value)?,
+        },
     };
     reader.finish()?;
     Ok(cell)

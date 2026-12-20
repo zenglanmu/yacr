@@ -14,6 +14,7 @@ use super::*;
 use crate::tests_multileader_fixtures::{db_with_block, export_db, export_one, import_bytes};
 
 mod cell;
+mod format_state;
 mod styled_table;
 pub(crate) use cell::{
     a_block_embedded_table_is_exported_at_its_placed_frame,

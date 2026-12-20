@@ -97,4 +97,10 @@ pub struct CadTableCellStatus {
     /// The table's column count, when the projection could read the grid.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cols: Option<u32>,
+    /// The cell's stored state byte (`TableCellState` bits: content/format lock
+    /// and the recorded linked flags), when any bit is set. Optional: an older
+    /// host omits it and an unlocked cell carries no block, so the chrome treats
+    /// "not reported" and "state 0" the same and never invents a lock.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub state: Option<u8>,
 }

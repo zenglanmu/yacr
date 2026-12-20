@@ -153,6 +153,31 @@ pub(crate) fn emit_table(
     reasons.push(REASON_CONTENT_KINDS.to_string());
     reasons.push(REASON_CELL_APPEARANCE.to_string());
     reasons.push(REASON_CELL_LINEWEIGHT.to_string());
+    // Cell data format (content format groups 92/93/300; cell style override)
+    // and cell state (group 90) are written for the declared code table; the
+    // mapping is canonical, so the reason names the corner where a stored
+    // triple reads back differently.
+    reasons.push(
+        "cell data format is written as the DXF content-format data-type/unit-type codes plus \
+         the format string, and the cell state byte as the cell state flags; Angle, Currency \
+         and Percentage are Double with their unit type and Point writes Point2D, so a stored \
+         triple whose data type and unit type are not the canonical pair is canonicalised on \
+         re-import"
+            .to_string(),
+    );
+    if table
+        .rows()
+        .iter()
+        .flat_map(|row| row.cells.iter())
+        .any(|cell| crate::table_cell_format_dxf::dxf_round_trip_changes(&cell.format))
+    {
+        reasons.push(
+            "at least one cell's stored format triple is not the canonical DXF data-type/unit-type \
+             pair; the file carries the canonical pair and a re-import yields that pair, not the \
+             original spelling"
+                .to_string(),
+        );
+    }
     if content_written {
         reasons.push(REASON_CELL_GRID.to_string());
     }

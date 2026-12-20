@@ -149,6 +149,8 @@ mod tests {
             borders: TableCellBorders::default(),
             text_color: None,
             fill_color: None,
+            format: cad_domain::TableCellFormat::default(),
+            state: cad_domain::TableCellState::NONE,
         };
         let geometry = TableGeometry::from_import(TableParts {
             frame: TableFrame::default(),

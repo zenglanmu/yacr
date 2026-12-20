@@ -67,6 +67,12 @@ export function isTableCellStatus(value: unknown): boolean {
   if (cols !== undefined) {
     if (!isPositiveInteger(cols) || (cell.col as number) > (cols as number)) return false;
   }
+  // The lock/state byte is optional; when present it must be one whole byte,
+  // never a string, fraction or out-of-range number.
+  const state = cell.state;
+  if (state !== undefined) {
+    if (typeof state !== 'number' || !Number.isInteger(state) || state < 0 || state > 255) return false;
+  }
   return true;
 }
 

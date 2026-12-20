@@ -15,6 +15,8 @@ pub(crate) fn cell(text: &str) -> TableCellGeometry {
         borders: TableCellBorders::default(),
         text_color: None,
         fill_color: None,
+        format: cad_domain::TableCellFormat::default(),
+        state: cad_domain::TableCellState::NONE,
     }
 }
 /// A 2x2 table whose first row is one merged 2-column anchor with text.
