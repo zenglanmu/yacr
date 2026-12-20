@@ -24,8 +24,9 @@
 //!   the selected leaders' text;
 //! * `MLEADEREDIT ADD <x> <y>` / `REMOVE <index>`, `PATHTYPE <index>
 //!   LINE|SPLINE|INVISIBLE`, `ARROWSIZE <index> <size>`, `BYSTYLE <index>
-//!   PATH|ARROW` — add a leader line at the typed arrow, remove one by its 0-based
-//!   index, or set/clear one line's own path type and arrowhead size;
+//!   PATH|ARROW`, `TEXT <text…>` — add a leader line at the typed arrow, remove
+//!   one by its 0-based index, set/clear one line's own path type and arrowhead
+//!   size, or replace the MTEXT annotation string;
 //! * `TOLERANCE <x> <y> <text>` — the frame's lower-left corner plus the
 //!   `|`-separated compartment text (spaces inside the text are preserved).
 //!
@@ -362,16 +363,28 @@ impl MLeaderTextAngleError {
 }
 
 /// `MLEADEREDIT ADD <x> <y>` / `REMOVE <index>` / `PATHTYPE <index> <type>` /
-/// `ARROWSIZE <index> <size>` / `BYSTYLE <index> <field>`.
+/// `ARROWSIZE <index> <size>` / `BYSTYLE <index> <field>` / `TEXT <text…>`.
 ///
 /// The index is a plain non-negative `usize` (0-based) and the arrowhead size a
 /// strictly positive plain decimal; the command layer checks the index against the
 /// leader's stored line list and validates the size, so an out-of-range index or an
-/// unusable size is its named refusal, not a grammar error.
+/// unusable size is its named refusal, not a grammar error. `TEXT` takes the
+/// whole remainder verbatim (internal spaces preserved, only the leading
+/// separator dropped), like the `MLEADER` creation tail and `TOLERANCE`'s frame
+/// text; an empty remainder is admitted here so the command layer answers with
+/// its own `mleaderedit.text` refusal.
 pub fn parse_mleaderedit_argument(argument: &str) -> Option<MLeaderEditCommand> {
     let tokens = tokens(argument);
     let (word, rest) = tokens.split_first()?;
-    let action = if word.eq_ignore_ascii_case("ADD") {
+    let action = if word.eq_ignore_ascii_case("TEXT") {
+        // The annotation string is content, not grammar: keep its spelling and
+        // its internal separators exactly as typed. Only the whitespace after
+        // the keyword is a separator.
+        let (_, tail) = split_first_token(argument.trim_start())?;
+        MLeaderEditAction::SetText {
+            text: tail.trim_start().to_string(),
+        }
+    } else if word.eq_ignore_ascii_case("ADD") {
         if rest.len() != 2 {
             return None;
         }

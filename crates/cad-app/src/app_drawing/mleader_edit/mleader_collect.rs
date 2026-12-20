@@ -344,7 +344,7 @@ pub(crate) fn move_annotation(
     parts.text.location = target;
     MultiLeaderGeometry::new(parts)
 }
-/// Apply one typed action to one leader's stored line list.
+/// Apply one typed action to one stored multileader definition.
 ///
 /// `Ok(None)` is the declared **no-op**: the stored data already carries exactly
 /// the requested state, so staging it would bump the revision and the undo stack
@@ -369,5 +369,6 @@ pub(crate) fn edit_leader_lines(
         MLeaderEditAction::ClearOverride { line_index, field } => {
             clear_line_override(leader, *line_index, *field)
         }
+        MLeaderEditAction::SetText { text } => set_leader_text(leader, text),
     }
 }

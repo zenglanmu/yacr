@@ -252,6 +252,15 @@ pub(crate) fn geometry_property_rows(geometry: &SemanticGeometry) -> Vec<Propert
                 multileader.style_name().to_string(),
                 PropertyGroup::Text,
             ),
+            // The stored annotation content kind (`172`/style `170`): MTEXT,
+            // BLOCK, TOLERANCE or NONE. It is read-only here — the editable text
+            // stays the selection's text capability (TEXTEDIT / MLEADEREDIT
+            // TEXT), and the block/tolerance models have no editable field.
+            PropertyRow::in_group(
+                "content",
+                multileader.content().kind().token(),
+                PropertyGroup::Text,
+            ),
             PropertyRow::new("roots", multileader.roots().len().to_string()),
             PropertyRow::new("lines", multileader.lines().len().to_string()),
             PropertyRow::new("display", multileader.display().len().to_string()),

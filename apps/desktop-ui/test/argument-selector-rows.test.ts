@@ -119,10 +119,21 @@ const CASES = [
       ['MLEADEREDIT ADD 1 2', 'MLEADEREDIT ADD 1 2'],
       ['mleaderedit remove 0', 'MLEADEREDIT REMOVE 0'],
       ['MLEADEREDIT REMOVE 12', 'MLEADEREDIT REMOVE 12'],
+      ['MLEADEREDIT PATHTYPE 0 SPLINE', 'MLEADEREDIT PATHTYPE 0 SPLINE'],
+      ['MLEADEREDIT ARROWSIZE 1 2.5', 'MLEADEREDIT ARROWSIZE 1 2.5'],
+      ['mleaderedit bystyle 0 arrow', 'MLEADEREDIT BYSTYLE 0 ARROW'],
+      // The annotation text is content: its tail keeps the typed spelling.
+      ['MLEADEREDIT TEXT Ground Floor', 'MLEADEREDIT TEXT Ground Floor'],
+      ['mleaderedit text Hello  World', 'MLEADEREDIT text Hello  World'],
+      // An empty tail is inside the grammar: the host answers `mleaderedit.text`.
+      ['MLEADEREDIT TEXT', 'MLEADEREDIT TEXT'],
     ],
     refused: [
       'MLEADEREDIT ADD 1', 'MLEADEREDIT ADD a b', 'MLEADEREDIT REMOVE -1',
       'MLEADEREDIT REMOVE 1.5', 'MLEADEREDIT MOVE 1 2',
+      'MLEADEREDIT TEXTUAL A', 'MLEADEREDIT PATHTYPE 0 CURVE',
+      'MLEADEREDIT ARROWSIZE 0 0', 'MLEADEREDIT ARROWSIZE 0 -1',
+      'MLEADEREDIT BYSTYLE 0 COLOR', 'MLEADEREDIT LANDING 0',
     ],
   },
   {
@@ -222,6 +233,25 @@ test('TOLERANCE keeps the frame text exactly as typed, the selector upper-cased'
   assert.equal(
     admitCommandText('tolerance 1 2 Mixed Case Text', { status: loaded }).command,
     'TOLERANCE 1 2 Mixed Case Text',
+  );
+});
+
+test('MLEADEREDIT TEXT keeps the annotation text exactly as typed, the selector upper-cased', () => {
+  // The annotation string is stored content: upper-casing the tail would rewrite
+  // what the user typed. The other MLEADEREDIT options are keywords/numbers whose
+  // spelling the host reads case-insensitively, so they keep the normal form.
+  assert.deepEqual(
+    splitCommandText('mleaderedit TEXT Mixed Case Text'),
+    { name: 'MLEADEREDIT', argument: 'TEXT MIXED CASE TEXT', text: 'MLEADEREDIT TEXT MIXED CASE TEXT' },
+  );
+  assert.equal(
+    admitCommandText('mleaderedit TEXT Mixed Case Text', { status: loaded }).command,
+    'MLEADEREDIT TEXT Mixed Case Text',
+  );
+  assert.equal(
+    admitCommandText('mleaderedit ADD 1 2', { status: loaded }).command,
+    'MLEADEREDIT ADD 1 2',
+    'the non-text options keep the shared normal form',
   );
 });
 

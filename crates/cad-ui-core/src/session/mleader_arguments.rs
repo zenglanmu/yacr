@@ -58,7 +58,8 @@ pub(crate) fn invalid_mleader_edit_argument_reason(selector: &str, text: &str) -
             "mleaderedit.argument",
             "`MLEADEREDIT ADD <x> <y>`, `MLEADEREDIT REMOVE <0-based line index>`, `MLEADEREDIT \
              PATHTYPE <index> LINE|SPLINE|INVISIBLE`, `MLEADEREDIT ARROWSIZE <index> <positive \
-             size>` or `MLEADEREDIT BYSTYLE <index> PATH|ARROW`",
+             size>`, `MLEADEREDIT BYSTYLE <index> PATH|ARROW` or `MLEADEREDIT TEXT <annotation \
+             text>`",
         )
     };
     format!(

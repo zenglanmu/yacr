@@ -204,3 +204,85 @@ pub(crate) fn typed_selectors_reach_the_command_layer_with_named_refusals() {
         .expect_err("empty frame text is refused by the command layer");
     assert!(error.contains("tolerance.text"), "{error}");
 }
+#[test]
+pub(crate) fn typed_mleaderedit_text_replaces_the_annotation_in_one_undo_step() {
+    let session = fresh_session();
+    session
+        .command("MLEADER 0 0 10 2 Old")
+        .expect("the typed MLEADER creates one leader");
+    let (leader_id, before) = {
+        let controller = session.core.controller.borrow();
+        let drawing = controller.drawing().expect("a drawing is open");
+        let entity = drawing
+            .model_space()
+            .into_iter()
+            .find(|entity| {
+                matches!(
+                    &entity.geometry,
+                    SemanticGeometry::MultiLeader(leader) if leader.text().string == "Old"
+                )
+            })
+            .expect("the created leader");
+        (entity.id, drawing.revision())
+    };
+    session
+        .select_entities(&[leader_id])
+        .expect("select the created leader");
+
+    // The typed line keeps the annotation's spelling (the frontend forwards the
+    // `TEXT` tail verbatim; the parser keeps internal spaces).
+    session
+        .command("MLEADEREDIT TEXT Ground Floor")
+        .expect("the typed text edit is admitted");
+    {
+        let controller = session.core.controller.borrow();
+        let drawing = controller.drawing().expect("a drawing is open");
+        let entity = drawing.entity(leader_id).expect("the leader still exists");
+        let SemanticGeometry::MultiLeader(leader) = &entity.geometry else {
+            panic!("the entity is still a MULTILEADER");
+        };
+        assert_eq!(leader.text().string, "Ground Floor");
+        assert!(
+            leader.display().iter().any(|child| matches!(
+                child,
+                SemanticGeometry::Text { text, .. } if text == "Ground Floor"
+            )),
+            "the derived display follows the new annotation"
+        );
+        assert_eq!(
+            drawing.revision(),
+            cad_domain::Revision(before.0 + 1),
+            "one transaction"
+        );
+    }
+    let after_edit = {
+        let controller = session.core.controller.borrow();
+        controller.drawing().expect("a drawing is open").revision()
+    };
+
+    // The same string again is the declared no-op: no revision bump.
+    session
+        .command("MLEADEREDIT TEXT Ground Floor")
+        .expect("the no-op report is admitted");
+    {
+        let controller = session.core.controller.borrow();
+        assert_eq!(
+            controller.drawing().expect("a drawing is open").revision(),
+            after_edit,
+            "a no-op opens no transaction"
+        );
+    }
+
+    // An empty draft reaches the command layer's named refusal (the parser keeps
+    // the empty remainder).
+    let error = session
+        .command("MLEADEREDIT TEXT")
+        .expect_err("an empty annotation text is refused");
+    assert!(error.contains("mleaderedit.text"), "{error}");
+    let controller = session.core.controller.borrow();
+    assert_eq!(
+        controller.drawing().expect("a drawing is open").revision(),
+        after_edit,
+        "the refusal wrote nothing"
+    );
+}

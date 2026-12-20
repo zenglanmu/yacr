@@ -34,12 +34,14 @@ pub(crate) use fresh_session::{
     mleaderalign_argument_is_a_mode_and_an_optional_positive_spacing,
     mleaderedit_argument_adds_at_a_point_or_removes_a_zero_based_index,
     mleaderedit_argument_sets_and_clears_one_lines_own_overrides,
+    mleaderedit_argument_text_takes_the_annotation_remainder,
     mledit_argument_is_an_option_plus_the_pick_or_the_band, point,
     tolerance_argument_is_a_corner_and_the_text_remainder,
 };
 pub(crate) use typed_tolerance_dispatches_a_real_frame::{
     typed_mleader_content_selects_the_tolerance_kind_and_refuses_an_unknown_block,
     typed_mleader_creates_a_leader_and_refuses_an_unstorable_angle,
+    typed_mleaderedit_text_replaces_the_annotation_in_one_undo_step,
     typed_selectors_reach_the_command_layer_with_named_refusals,
     typed_tolerance_dispatches_a_real_frame,
 };

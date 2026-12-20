@@ -203,15 +203,16 @@ impl Application {
         Ok(outcome)
     }
 
-    /// `MLEADEREDIT`: add, remove or re-override one leader line on every
-    /// selected leader.
+    /// `MLEADEREDIT`: add, remove or re-override one leader line, or replace
+    /// the annotation text, on every selected leader.
     ///
     /// Refusals (named, nothing written): `mleaderedit.payload`,
     /// `mleaderedit.selection`, `mleaderedit.not_addressable`,
     /// `mleaderedit.target_missing`, `mleaderedit.space`,
     /// `mleaderedit.not_mleader`, `mleaderedit.arrow`, `mleaderedit.degenerate`,
     /// `mleaderedit.path_type`, `mleaderedit.index`, `mleaderedit.last_line`,
-    /// `mleaderedit.arrowhead_size`. No-op: `mleaderedit.unchanged` (no
+    /// `mleaderedit.arrowhead_size`, `mleaderedit.content`, `mleaderedit.text`,
+    /// `mleaderedit.text_too_long`. No-op: `mleaderedit.unchanged` (no
     /// transaction).
     pub(crate) fn mleader_edit(
         &mut self,

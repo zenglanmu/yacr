@@ -232,11 +232,14 @@ pub struct MLeaderAlignCommand {
 }
 /// The action of `MLEADEREDIT`.
 ///
-/// The four addressable fields of one leader line in this model are its two
-/// per-line overrides (path type `LEADER_LINE 170` behind override word `93` bit
-/// `1`, arrowhead size `40` behind bit `16`) and its vertices (written by `ADD`,
-/// moved by `MLEADERALIGN`). Every action below writes **one** stored definition,
-/// rebuilt through `MultiLeaderGeometry::new`, in one transaction / one undo step.
+/// The addressable fields of a multileader in this model are its annotation
+/// string (MTEXT content, written by `TEXT` through the same
+/// `MultiLeaderGeometry::with_text` owner `TEXTEDIT` uses) and, per leader line,
+/// its two per-line overrides (path type `LEADER_LINE 170` behind override word
+/// `93` bit `1`, arrowhead size `40` behind bit `16`) and its vertices (written
+/// by `ADD`, moved by `MLEADERALIGN`). Every action below writes **one** stored
+/// definition, rebuilt through `MultiLeaderGeometry::new` (or `with_text`, which
+/// rebuilds the derived display), in one transaction / one undo step.
 #[derive(Debug, Clone, PartialEq)]
 pub enum MLeaderEditAction {
     /// `MLEADEREDIT ADD <x> <y>`: add one leader line to root 0, from the typed
@@ -266,6 +269,13 @@ pub enum MLeaderEditAction {
         line_index: usize,
         field: MLeaderLineOverrideField,
     },
+    /// `MLEADEREDIT TEXT <text…>`: replace the annotation string of an
+    /// MTEXT-content leader. Only `MLeaderContent::Text` stores a replaceable
+    /// string — content-less, block and tolerance content have no editable text
+    /// field and are refused by name (`mleaderedit.content`). The newline policy
+    /// is the shared `text_policy` rule (`\r\n`/`\r`/`\n` → `\P`), an empty draft
+    /// is `mleaderedit.text` and the length bound is `mleaderedit.text_too_long`.
+    SetText { text: String },
 }
 impl MLeaderEditAction {
     /// The upper-case token the typed line used (echoed in diagnostics).
@@ -276,6 +286,7 @@ impl MLeaderEditAction {
             Self::SetPathType { .. } => "PATHTYPE",
             Self::SetArrowheadSize { .. } => "ARROWSIZE",
             Self::ClearOverride { .. } => "BYSTYLE",
+            Self::SetText { .. } => "TEXT",
         }
     }
 }
