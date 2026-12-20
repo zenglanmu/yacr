@@ -151,6 +151,9 @@ impl Application {
         if let Some(value) = parsed.selection_cycling {
             session.set_selection_cycling(i32::from(value))?;
         }
+        if let Some(value) = parsed.pickadd {
+            session.set_pickadd(i32::from(value))?;
+        }
         // The polar-tracking tokens are session-only; `set_autosnap` applies the
         // same `ORTHO` exclusion the `SETVAR` writer does.
         if let Some(bits) = parsed.autosnap {
@@ -347,6 +350,8 @@ struct ParsedAssignments {
     qp_location: Option<u8>,
     /// `SELECTIONCYCLING` (session/registry token; `-2..=2`).
     selection_cycling: Option<i16>,
+    /// `PICKADD` (User-settings / session token; `0..=3`).
+    pickadd: Option<i16>,
     // The polar-tracking tokens (registry-style, session-only).
     autosnap: Option<u16>,
     polar_increment: Option<f64>,
@@ -469,6 +474,16 @@ impl ParsedAssignments {
                                  negative = off but the setting is stored)",
                             )
                         })?)
+                }
+                "PICKADD" => {
+                    parsed.pickadd = Some(SessionState::parse_pickadd(value).ok_or_else(|| {
+                        invalid_value(
+                            &name,
+                            value,
+                            "0..=3 (0 replace, 1 add, 2 add and keep objects selected after \
+                             SELECT, 3 replace)",
+                        )
+                    })?)
                 }
                 "HPASSOC" => {
                     parsed.hatch_assoc = Some(

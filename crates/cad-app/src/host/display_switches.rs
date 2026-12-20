@@ -86,6 +86,21 @@ impl HostController {
         self.session.set_qp_location(location)
     }
 
+    /// The session `PICKADD` token (User-settings style, session state only).
+    ///
+    /// Defaults to 2 (add mode); 0/3 replace on an ordinary click, 1/2 add.
+    pub fn pickadd(&self) -> i16 {
+        self.session.pickadd()
+    }
+
+    /// Set the session `PICKADD` token (`SETVAR PICKADD <n>`).
+    ///
+    /// Session state only: no database write, no revision bump, no history entry
+    /// and no change to any persisted preference. One integer in `0..=3`.
+    pub fn set_pickadd(&mut self, value: i32) -> CadResult<()> {
+        self.session.set_pickadd(value)
+    }
+
     /// Whether the display grid overlay is enabled for this session (`GRID`,
     /// F7).
     ///

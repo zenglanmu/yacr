@@ -32,6 +32,9 @@ mod navigation;
 // `POLARDIST`/`SNAPTYPE`) and the `ORTHO` exclusion, split out so this file stays
 // inside the code-size gate.
 mod polar_tracking;
+// The `PICKADD` session variable (click selection add/replace), split out so
+// this file stays inside the code-size ceiling.
+mod pickadd;
 // The bounded session-only in-place block edit (`REFEDIT`), split out so this
 // file stays inside the code-size ceiling.
 mod refedit;

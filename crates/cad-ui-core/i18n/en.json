@@ -5914,11 +5914,11 @@
   "color.books.pending": "Color books are not modeled by this build yet: no book or swatch is listed and nothing can be picked here.",
   "properties.topbar.object_type": "Object Type",
   "properties.topbar.pickadd": "Toggle Value of PICKADD Sysvar",
-  "properties.topbar.pickadd_pending": "Not modelled in this build: the host does not expose the PICKADD system variable, so this toggle is disabled.",
+  "properties.topbar.pickadd_pending": "This host does not report the PICKADD system variable, so this toggle is disabled.",
   "properties.topbar.select_objects": "Select Objects",
-  "properties.topbar.select_objects_pending": "Not modelled in this build: the host has no palette selection mode, so Select Objects is disabled.",
+  "properties.topbar.select_objects_pending": "Not modelled in this build: select objects in the drawing (click or drag a box); this button stays disabled.",
   "properties.topbar.quick_select_tip": "Displays the Quick Select dialog box. Use Quick Select to create selection sets based on filtering criteria.",
-  "properties.topbar.pending_note": "PICKADD and Select Objects are not modelled in this build; both controls are disabled.",
+  "properties.topbar.pending_note": "Select Objects is not modelled in this build: there is no palette selection mode, so select in the drawing and this button stays disabled.",
   "layers.filter.non_xref": "All non-Xref Layers",
   "layers.filter.non_xref_hint": "Xref layers are not modeled in this build; every layer in the table is a non-xref layer (local view only)",
   "layers.filter.xref": "Xref",
@@ -8726,5 +8726,9 @@
   "purge.reason.style_in_use": "Referenced by text, dimension or multileader objects or style rows.",
   "purge.reason.linetype_continuous_undeletable": "The Continuous linetype cannot be deleted.",
   "purge.reason.linetype_in_use": "Referenced by a layer row or an entity.",
-  "purge.reason.unknown": "Other reason: {code}"
+  "purge.reason.unknown": "Other reason: {code}",
+  "properties.topbar.pickadd_on": "Adds to the current selection set (PICKADD = {value})",
+  "properties.topbar.pickadd_off": "Replaces the current selection set (PICKADD = {value})",
+  "system_variables.reference.user_settings": "User-settings",
+  "system_variables.desc.pickadd": "Controls whether subsequent click selections replace the current selection set or add to it: 0 turns PICKADD off (selected objects replace the selection set; hold Shift to add), 1 turns PICKADD on (each selected object is added to the selection set; hold Shift to remove), 2 (initial value) turns PICKADD on and keeps objects selected after the SELECT command (hold Shift to remove), and 3 turns PICKADD off (selected objects replace the selection set; hold Shift to add). This build stores the value as session state (the reference column is User-settings), never writes it into the drawing and records no revision or undo step; read and write it with SETVAR PICKADD / SYSVDLG PICKADD, and the Properties palette top-bar toggle switches between on (1) and off (0)."
 }

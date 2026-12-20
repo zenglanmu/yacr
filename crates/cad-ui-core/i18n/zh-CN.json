@@ -5914,11 +5914,11 @@
   "color.books.pending": "本构建尚未建模颜色簿：此处不列出颜色簿或色卡，也无法选取。",
   "properties.topbar.object_type": "对象类型",
   "properties.topbar.pickadd": "切换 PICKADD 系统变量值",
-  "properties.topbar.pickadd_pending": "本构建未建模：宿主未提供 PICKADD 系统变量，此开关已禁用。",
+  "properties.topbar.pickadd_pending": "本宿主未报告 PICKADD 系统变量，此开关已禁用。",
   "properties.topbar.select_objects": "选择对象",
-  "properties.topbar.select_objects_pending": "本构建未建模：宿主未提供面板内选择模式，“选择对象”已禁用。",
+  "properties.topbar.select_objects_pending": "本构建未建模“选择对象”入口：请在绘图区点击或拖框选择，按钮保持禁用。",
   "properties.topbar.quick_select_tip": "显示快速选择对话框，按过滤条件创建选择集。",
-  "properties.topbar.pending_note": "本构建未建模 PICKADD 与“选择对象”，两个控件均禁用。",
+  "properties.topbar.pending_note": "“选择对象”未建模：本构建没有面板内选择模式，请在绘图区选择对象，按钮保持禁用。",
   "layers.filter.non_xref": "所有非外部参照图层",
   "layers.filter.non_xref_hint": "本构建未建模外部参照图层，图层表中的所有图层均为非外部参照图层（仅本地视图）",
   "layers.filter.xref": "外部参照",
@@ -8726,5 +8726,9 @@
   "purge.reason.style_in_use": "正在被文字、标注、多重引线对象或样式行引用。",
   "purge.reason.linetype_continuous_undeletable": "Continuous 线型不能删除。",
   "purge.reason.linetype_in_use": "正在被图层行或图元引用。",
-  "purge.reason.unknown": "其他原因：{code}"
+  "purge.reason.unknown": "其他原因：{code}",
+  "properties.topbar.pickadd_on": "添加到当前选择集（PICKADD = {value}）",
+  "properties.topbar.pickadd_off": "替换当前选择集（PICKADD = {value}）",
+  "system_variables.reference.user_settings": "用户设置",
+  "system_variables.desc.pickadd": "控制后续点击选择是加入当前选择集还是替换它：0 关闭（选中的对象替换当前选择集，按住 Shift 选择则加入）；1 打开（每个选中的对象加入当前选择集，按住 Shift 则移除）；2（初始值）打开并保留 SELECT 命令结束后的已选对象（按住 Shift 则移除）；3 关闭（选中的对象替换当前选择集，按住 Shift 加入）。本构建把该值存为会话状态（参考列为用户设置），不写入图形、不产生修订或撤销步骤；可用 SETVAR PICKADD / SYSVDLG PICKADD 读写，属性面板顶栏开关在开(1)/关(0)之间切换。"
 }

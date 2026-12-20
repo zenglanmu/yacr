@@ -39,16 +39,19 @@ impl PointerPress {
 ///
 /// A point/entity capture turns the click into a capture point; a capture
 /// waiting for its **pre-selection** (HATCH/DIVIDE/SCALETEXT) turns it into an
-/// additive selection, exactly like AutoCAD's "Select objects" phase; every
-/// other state keeps the ordinary replace/add selection rule.
+/// additive selection, exactly like the "Select objects" phase. Outside a
+/// capture, `PICKADD` picks the ordinary click rule: `1`/`2` add (`SelectAdd`,
+/// Shift removes) and `0`/`3` replace (`SelectReplace`, Shift adds).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ClickIntent {
     /// The click supplies the tool's current point/entity pick.
     CapturePoint,
-    /// The click replaces the current selection (Shift adds).
+    /// The click replaces the current selection (Shift adds). Used by an
+    /// ordinary click while `PICKADD` is off (`0`/`3`).
     SelectReplace,
-    /// The click adds to the pre-selection the waiting command will consume
-    /// (Shift removes).
+    /// The click adds to the selection set (Shift removes). Used by a command's
+    /// pre-selection phase and by an ordinary click while `PICKADD` is on
+    /// (`1`/`2`).
     SelectAdd,
 }
 /// Map one wire button report to the typed pointer button.
@@ -165,8 +168,10 @@ pub(crate) fn cancel_target(capturing: bool) -> CancelTarget {
 ///   capture owns the pointer (`ClickIntent::CapturePoint`), otherwise
 ///   [`InteractionRequest::SelectAt`]. A capture waiting for its pre-selection
 ///   selects **additively** (`ClickIntent::SelectAdd`), so clicks accumulate
-///   boundary objects; every other selection is `Replace` (or `Add` with
-///   Shift). Never both an explicit capture and a selection;
+///   boundary objects. Outside a capture, `PICKADD` selects the ordinary click
+///   rule: `SelectAdd` for add mode (`1`/`2`, Shift removes) and
+///   `SelectReplace` for replace mode (`0`/`3`, Shift adds). Never both an
+///   explicit capture and a selection;
 /// * a drag or a non-primary button never captures a point and never selects;
 /// * `pointer_cancel`/`blur` end any press without capturing or selecting;
 /// * every pointer phase carries the device kind from the optional wire

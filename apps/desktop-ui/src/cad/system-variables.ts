@@ -16,7 +16,11 @@ export const SYSVAR_CONTROL = /[\u0000-\u001f\u007f]/;
 export type SystemVariableSavedIn = 'drawing' | 'session';
 
 /** AutoCAD 2024's `Saved in` reference column. */
-export type SystemVariableReferenceSavedIn = 'drawing' | 'registry' | 'not-saved';
+export type SystemVariableReferenceSavedIn =
+  | 'drawing'
+  | 'registry'
+  | 'not-saved'
+  | 'user-settings';
 
 /**
  * Read-only reference metadata for one modelled variable.
@@ -41,7 +45,7 @@ export interface SystemVariableMetadata {
 }
 
 /**
- * Reference metadata for the closed 41-variable modelled set, in the host's
+ * Reference metadata for the closed 42-variable modelled set, in the host's
  * `MODELLED_SYSTEM_VARIABLES` report order (`crates/cad-app/src/app_extended_sysvar.rs`).
  * Uncertain manual values are never invented: the two null-capable fields stay
  * null and the UI shows an em dash.
@@ -245,6 +249,17 @@ export const SYSTEM_VARIABLE_METADATA: readonly SystemVariableMetadata[] = [
     referenceSavedIn: 'registry',
     descriptionKey: 'system_variables.desc.selectioncycling',
   },
+  // `PICKADD`: controls whether ordinary clicks add to or replace the selection
+  // set. Initial 2 (add mode); 0/3 replace, 1/2 add, Shift inverts. The manual
+  // reference column is `User-settings`; this build keeps it in the session
+  // (never written into the drawing).
+  {
+    name: 'PICKADD',
+    initial: '2',
+    savedIn: 'session',
+    referenceSavedIn: 'user-settings',
+    descriptionKey: 'system_variables.desc.pickadd',
+  },
   // The polar-tracking tokens: registry-scoped session state, never saved with
   // the drawing.
   {
@@ -369,7 +384,7 @@ export function systemVariableSavedInKey(savedIn: SystemVariableSavedIn): string
 export function systemVariableReferenceSavedInKey(
   savedIn: SystemVariableReferenceSavedIn,
 ): string {
-  return `system_variables.reference.${savedIn.replace('-', '_')}`;
+  return `system_variables.reference.${savedIn.replace(/-/g, '_')}`;
 }
 
 /** Text resolver for the localized metadata strings (the i18n `t` function). */
