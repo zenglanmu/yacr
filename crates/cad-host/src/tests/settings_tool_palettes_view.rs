@@ -68,16 +68,9 @@ fn tool_palettes_view_is_one_closed_key_with_the_documented_default() {
     assert_eq!(settings.tool_palettes_view.size, "medium");
     assert_eq!(settings.tool_palettes_view.apply_to, "currentPalette");
     // The report is the documented default even before any write; a valid
-    // preference is written to a root leaf, not to the drawing.
-    let wire = serde_json::to_value(&settings).expect("settings serialize");
-    assert_eq!(
-        wire["toolPalettesView"],
-        serde_json::json!({
-            "style": "iconWithText",
-            "size": "medium",
-            "applyTo": "currentPalette",
-        })
-    );
+    // preference is written to a root leaf, not to the drawing. The emitted
+    // `cad_settings` wire shape (`toolPalettesView` with camelCase `applyTo`) is
+    // `CadSettings`'s serde projection, asserted in cad-ui-core's session test.
 }
 
 #[test]
