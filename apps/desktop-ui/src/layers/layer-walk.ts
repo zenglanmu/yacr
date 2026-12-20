@@ -19,6 +19,9 @@ import { layerStateCommand } from './layer-states.ts';
 /** The one command that clears every temporary visibility override. */
 export const LAYER_WALK_RESTORE_COMMAND = 'LAYUNISO';
 
+/** Official default for the `Restore on Exit` checkbox (checked). */
+export const LAYER_WALK_RESTORE_ON_EXIT_DEFAULT = true;
+
 /** The real host purge line for the Layer Walk `Purge` action. */
 export const LAYER_WALK_PURGE_COMMAND = 'PURGE LAYER';
 
@@ -84,6 +87,47 @@ export function layerWalkRowKept(
   selected: ReadonlySet<string> | null | undefined,
 ): boolean {
   return layer.current === true || (selected instanceof Set && selected.has(layer.name));
+}
+
+export interface LayerWalkCloseState {
+  readonly restoreOnExit: boolean;
+  readonly ready: boolean;
+  readonly overridden: number;
+  readonly busy: boolean;
+}
+
+export type LayerWalkCloseAction = 'close' | 'restore' | 'blocked';
+
+/**
+ * Decide what closing the dialog does. With `Restore on Exit` (the default)
+ * and real temporary overrides present, the close runs the host Restore path
+ * (`LAYUNISO`) first and only closes after the read-back confirms
+ * `overridden === 0`; a write already in flight blocks the close instead of
+ * skipping that promised restore. With the checkbox cleared, or when there is
+ * nothing to restore, the dialog closes directly and keeps session overrides.
+ */
+export function layerWalkCloseAction(state: LayerWalkCloseState): LayerWalkCloseAction {
+  if (!(state.restoreOnExit && state.ready && state.overridden > 0)) return 'close';
+  if (state.busy) return 'blocked';
+  return 'restore';
+}
+
+/**
+ * Whether Apply must clear existing temporary overrides first.
+ *
+ * The host `LAYWALK` command only adds hides for layers outside the keep-set;
+ * it never removes an override from a previous walk. Re-applying with a layer
+ * the previous walk hid would therefore leave that kept layer hidden. In that
+ * case the dialog runs the real Restore command (`LAYUNISO`) before submitting
+ * the new `LAYWALK`, so Apply matches the keep-set the user sees.
+ */
+export function layerWalkApplyNeedsRestore(
+  layers: readonly LayerRow[] | null | undefined,
+  names: readonly string[] | null | undefined,
+): boolean {
+  if (!Array.isArray(layers) || !Array.isArray(names) || names.length === 0) return false;
+  const keep = new Set(names);
+  return layers.some(layer => keep.has(layer.name) && layer.overridden && !layer.visible);
 }
 
 /**

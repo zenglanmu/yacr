@@ -12,9 +12,13 @@
 // filters live in the session store, never in the drawing), the Layer List
 // right-click menu exposes the twelve official entries — all real in this
 // build — double-click toggles Always Show (the `*` marker and the checked box
-// both mean "kept visible"), and `Restore on Exit` runs the existing Restore
-// path before closing. `Purge` submits the real `PURGE LAYER` command; `Select
-// Objects` has no host model and stays a disabled pending placeholder.
+// both mean "kept visible"), and `Restore on Exit` (checked by default) runs
+// the existing Restore path before closing. Clicking a layer name only
+// highlights the row: `Apply` stays the explicit commit because the host
+// `LAYWALK` command cannot safely replace the walk state from a click. Inspect
+// shows host layer-table attributes only (no object reference count), `Purge`
+// submits the real `PURGE LAYER` command, and `Select Objects` plus paper-space
+// current-viewport freezing have no host model and stay pending.
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons.tsx';
@@ -30,6 +34,9 @@ import {
   LAYER_WALK_MENU_IDS,
   LAYER_WALK_PURGE_COMMAND,
   LAYER_WALK_RESTORE_COMMAND,
+  LAYER_WALK_RESTORE_ON_EXIT_DEFAULT,
+  layerWalkApplyNeedsRestore,
+  layerWalkCloseAction,
   layerWalkCommand,
   layerWalkContextMenu,
   layerWalkCopyFilterText,
@@ -93,7 +100,7 @@ export function LayerWalkDialog({ onClose }: LayerWalkDialogProps) {
   const [saveStateOpen, setSaveStateOpen] = useState(false);
   const [stateName, setStateName] = useState('');
   const [purgeConfirm, setPurgeConfirm] = useState(false);
-  const [restoreOnExit, setRestoreOnExit] = useState(false);
+  const [restoreOnExit, setRestoreOnExit] = useState(LAYER_WALK_RESTORE_ON_EXIT_DEFAULT);
   const [menu, setMenu] = useState<{ readonly x: number; readonly y: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -382,6 +389,15 @@ export function LayerWalkDialog({ onClose }: LayerWalkDialogProps) {
       return;
     }
     const keep = new Set(keepNames);
+    // `LAYWALK` only adds hide overrides; a kept layer that an earlier walk hid
+    // would stay hidden. Run the real Restore first when that would happen.
+    if (layerWalkApplyNeedsRestore(state.layers, keepNames)) {
+      const cleared = await run(LAYER_WALK_RESTORE_COMMAND, () => store.getState().overridden === 0);
+      if (!cleared) {
+        setError(current => current ?? t('layer_walk.restore_failed'));
+        return;
+      }
+    }
     await run(command, () => {
       const latest = store.getState();
       return latest.layers.every(layer => keep.has(layer.name) || !layer.visible);
@@ -508,21 +524,32 @@ export function LayerWalkDialog({ onClose }: LayerWalkDialogProps) {
 
   async function requestClose() {
     if (closingRef.current) return;
-    if (restoreOnExit && ready && state.overridden > 0) {
-      // A write is in flight: do not close without the Restore this checkbox
-      // promises. The user can close again once the write settles.
-      if (busy) return;
-      closingRef.current = true;
-      try {
-        const restored = await restoreNow();
-        if (!restored) return;
-        onClose();
-      } finally {
-        closingRef.current = false;
-      }
+    const action = layerWalkCloseAction({
+      restoreOnExit,
+      ready,
+      overridden: state.overridden,
+      busy,
+    });
+    if (action === 'close') {
+      onClose();
       return;
     }
-    onClose();
+    // A write is in flight: do not close without the Restore this checkbox
+    // promises. The user can close again once the write settles.
+    if (action === 'blocked') return;
+    closingRef.current = true;
+    try {
+      const restored = await restoreNow();
+      if (!restored) {
+        // A read-back that never reached zero overrides keeps the dialog open
+        // and reports the failure instead of closing with the Restore missing.
+        setError(current => current ?? t('layer_walk.restore_failed'));
+        return;
+      }
+      onClose();
+    } finally {
+      closingRef.current = false;
+    }
   }
   requestCloseRef.current = () => { void requestClose(); };
 
@@ -754,13 +781,6 @@ export function LayerWalkDialog({ onClose }: LayerWalkDialogProps) {
                   />
                 </header>
                 <p className="layer-walk__inspect-badges">
-                  <span className="layer-walk__badge">
-                    {t('layer_walk.inspect_reference')}
-                    {': '}
-                    {inspectLayer.used === true
-                      ? t('layer_walk.inspect_used')
-                      : t('layer_walk.inspect_unreferenced')}
-                  </span>
                   {inspectLayer.current ? (
                     <span className="layer-walk__badge is-current">{t('layers.current')}</span>
                   ) : null}

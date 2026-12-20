@@ -15,8 +15,11 @@ import {
   LAYER_WALK_MENU_PENDING_IDS,
   LAYER_WALK_PURGE_COMMAND,
   LAYER_WALK_RESTORE_COMMAND,
+  LAYER_WALK_RESTORE_ON_EXIT_DEFAULT,
   LAYER_WALK_SAVE_STATE_PREFIX,
   isLayerWalkDialogCommand,
+  layerWalkApplyNeedsRestore,
+  layerWalkCloseAction,
   layerWalkCommand,
   layerWalkContextMenu,
   layerWalkCopyFilterText,
@@ -105,6 +108,44 @@ test('layerWalkCommand joins names with commas and refuses unrepresentable entri
   assert.equal(layerWalkErrorKey(['A,B']), 'layer_walk.error.name');
   assert.equal(layerWalkErrorKey(['A', 'B']), null);
   assert.equal(LAYER_WALK_RESTORE_COMMAND, 'LAYUNISO');
+  assert.equal(LAYER_WALK_RESTORE_ON_EXIT_DEFAULT, true);
+});
+
+test('Restore on Exit defaults to true and the close decision follows the real restore path', () => {
+  assert.equal(LAYER_WALK_RESTORE_ON_EXIT_DEFAULT, true);
+  // Default (checked): closing with temporary overrides restores first.
+  assert.equal(layerWalkCloseAction({
+    restoreOnExit: true, ready: true, overridden: 2, busy: false,
+  }), 'restore');
+  // Toggling the option off closes directly and keeps the session overrides.
+  assert.equal(layerWalkCloseAction({
+    restoreOnExit: false, ready: true, overridden: 2, busy: false,
+  }), 'close');
+  // Nothing to restore closes directly.
+  assert.equal(layerWalkCloseAction({
+    restoreOnExit: true, ready: true, overridden: 0, busy: false,
+  }), 'close');
+  // A write in flight blocks closing instead of skipping the promised restore.
+  assert.equal(layerWalkCloseAction({
+    restoreOnExit: true, ready: true, overridden: 1, busy: true,
+  }), 'blocked');
+});
+
+test('Apply restores first only when a kept layer is still hidden by an earlier override', () => {
+  const layers = [
+    layer('0', { current: true }),
+    layer('WALLS', { visible: false, databaseVisible: true, overridden: true }),
+    layer('DIMS', { visible: false, databaseVisible: true, overridden: true }),
+    layer('ROOF', { visible: false, databaseVisible: false }),
+  ];
+  assert.equal(layerWalkApplyNeedsRestore(layers, ['0', 'WALLS']), true);
+  assert.equal(layerWalkApplyNeedsRestore(layers, ['0', 'DIMS']), true);
+  assert.equal(layerWalkApplyNeedsRestore(layers, ['0']), false);
+  assert.equal(layerWalkApplyNeedsRestore(layers, ['0', 'ROOF']), false);
+  assert.equal(layerWalkApplyNeedsRestore([layer('0', { current: true })], ['0']), false);
+  assert.equal(layerWalkApplyNeedsRestore(layers, []), false);
+  assert.equal(layerWalkApplyNeedsRestore(null, ['0']), false);
+  assert.equal(layerWalkApplyNeedsRestore(layers, null), false);
 });
 
 test('Layer Walk invert, hold, release and Always Show keep-set helpers pin the current layer', () => {
@@ -408,6 +449,12 @@ test('the Layer Walk dialog mounts through the shared chrome surface and keys ex
   assert.ok(dialog.includes("'*'"));
   assert.ok(dialog.includes('restoreOnExit'));
   assert.ok(dialog.includes("t('layer_walk.restore_on_exit')"));
+  assert.ok(dialog.includes('useState(LAYER_WALK_RESTORE_ON_EXIT_DEFAULT)'));
+  assert.ok(dialog.includes('setRestoreOnExit(event.target.checked)'));
+  assert.ok(dialog.includes('layerWalkCloseAction({'));
+  assert.ok(dialog.includes('layerWalkApplyNeedsRestore(state.layers, keepNames)'));
+  assert.ok(dialog.includes('LAYER_WALK_RESTORE_COMMAND'));
+  assert.ok(dialog.includes("t('layer_walk.restore_failed')"));
   assert.ok(dialog.includes('requestClose'));
   assert.ok(dialog.includes('restoreNow'));
   assert.ok(dialog.includes("t('layer_walk.invert_selection')"));
@@ -435,9 +482,25 @@ test('the Layer Walk dialog mounts through the shared chrome surface and keys ex
   assert.ok(dialog.includes('layerWalkSelectUnreferenced'));
   assert.ok(dialog.includes('layerWalkUnreferencedNames'));
   assert.ok(dialog.includes('layerWalkInspectTarget'));
+  assert.equal(dialog.includes("t('layer_walk.inspect_reference')"), false);
+  assert.equal(dialog.includes("t('layer_walk.inspect_used')"), false);
+  assert.equal(dialog.includes("t('layer_walk.inspect_unreferenced')"), false);
+  assert.ok(dialog.includes('layerAttributes(inspectLayer)'));
+  assert.ok(dialog.includes("t('layer_walk.inspect_hint')"));
   assert.ok(dialog.includes("t('layer_walk.select_objects_pending')"));
   assert.ok(dialog.includes("t('layer_walk.pending_placeholders')"));
+  assert.match(
+    dialog,
+    /disabled\s+data-pending="true"\s+title=\{t\('layer_walk\.select_objects_pending'\)\}/,
+  );
   assert.equal(dialog.includes("t('layer_walk.filter_pending')"), false);
+  // Clicking a row name only highlights the row; Apply stays the explicit commit.
+  const rowButtonStart = dialog.indexOf('className="layer-walk__name-button"');
+  assert.ok(rowButtonStart >= 0);
+  const rowButton = dialog.slice(rowButtonStart, dialog.indexOf('</button>', rowButtonStart));
+  assert.ok(rowButton.includes('onClick={event => selectRow(layer.name, event)}'));
+  assert.equal(rowButton.includes('apply()'), false);
+  assert.equal(rowButton.includes('submitCommand'), false);
   assert.ok(model.includes("export const LAYER_WALK_PURGE_COMMAND = 'PURGE LAYER';"));
   assert.ok(model.includes("export const LAYER_WALK_SAVE_STATE_PREFIX = 'LAYERSTATE SAVE ';"));
   assert.ok(filterModel.includes('export function createLayerWalkFilterStore'));
@@ -471,8 +534,8 @@ test('the Layer Walk dialog mounts through the shared chrome surface and keys ex
       'layer_walk.layer_state_name_label', 'layer_walk.layer_state_name_placeholder',
       'layer_walk.layer_state_name_invalid', 'layer_walk.layer_state_unavailable',
       'layer_walk.copy_filter_done', 'layer_walk.copy_filter_failed', 'layer_walk.copy_filter_empty',
-      'layer_walk.inspect_title', 'layer_walk.inspect_close', 'layer_walk.inspect_reference',
-      'layer_walk.inspect_used', 'layer_walk.inspect_unreferenced', 'layer_walk.inspect_hint',
+      'layer_walk.inspect_title', 'layer_walk.inspect_close', 'layer_walk.inspect_hint',
+      'layer_walk.restore_failed',
       'layer_walk.select_objects', 'layer_walk.select_objects_pending',
       'layer_walk.pending_placeholders',
       'layer_walk.menu.hold_selection', 'layer_walk.menu.release_selection',
@@ -499,4 +562,40 @@ test('the Layer Walk dialog mounts through the shared chrome surface and keys ex
   assert.match(en['layer_walk.filter_apply_aria'], /\{pattern\}/);
   assert.match(zh['layer_walk.filter_apply_aria'], /\{name\}/);
   assert.match(zh['layer_walk.filter_apply_aria'], /\{pattern\}/);
+});
+
+test('Inspect aligns to official layer-table attributes without the non-official object count', async () => {
+  const dialog = await readModule('components/LayerWalkDialog.tsx');
+  assert.ok(dialog.includes('layerAttributes(inspectLayer)'));
+  assert.equal(dialog.includes("t('layer_walk.inspect_reference')"), false);
+  assert.equal(dialog.includes("t('layer_walk.inspect_used')"), false);
+  assert.equal(dialog.includes("t('layer_walk.inspect_unreferenced')"), false);
+  for (const catalog of [zh, en]) {
+    for (const key of [
+      'layer_walk.inspect_reference',
+      'layer_walk.inspect_used',
+      'layer_walk.inspect_unreferenced',
+    ]) {
+      assert.equal(key in catalog, false, key);
+    }
+  }
+  assert.match(zh['layer_walk.inspect_hint'], /不含对象引用计数/);
+  assert.match(en['layer_walk.inspect_hint'], /no object reference count/i);
+});
+
+test('Layer Walk copy keeps the reference-name ban and documents the pending and dynamic deviations', () => {
+  for (const catalog of [zh, en]) {
+    for (const [key, value] of Object.entries(catalog)) {
+      if (!key.startsWith('layer_walk.')) continue;
+      assert.equal(/auto\s*cad|2024/i.test(value), false, key);
+    }
+  }
+  assert.match(zh['layer_walk.hint'], /应用/);
+  assert.match(en['layer_walk.hint'], /Apply/);
+  assert.match(zh['layer_walk.restore_on_exit_hint'], /LAYUNISO/);
+  assert.match(en['layer_walk.restore_on_exit_hint'], /LAYUNISO/);
+  assert.match(zh['layer_walk.pending_placeholders'], /图纸空间/);
+  assert.match(en['layer_walk.pending_placeholders'], /paper-space/i);
+  assert.match(zh['layer_walk.select_objects_pending'], /选择对象/);
+  assert.match(en['layer_walk.select_objects_pending'], /Select Objects/i);
 });
