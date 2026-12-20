@@ -5,7 +5,13 @@
 //! **before** validation, so every
 //! command that edits, moves, trims, deletes or explodes a boundary entity
 //! through the shared transaction/write path gets the same dependent update —
-//! no command carries its own hatch logic.
+//! no command carries its own hatch logic. The two parametric write paths that
+//! rewrite bound element geometry directly (not through
+//! `apply_drawing_changes_combined`), `apply_parametric_update` and
+//! `set_active_configuration`, stage their derived geometry updates and call
+//! this same hook before mutating, so a parameter/binding/config-driven
+//! boundary change rebuilds or degrades an associated hatch in that same
+//! revision and `ChangeSet`.
 //!
 //! The rules implemented here:
 //!
@@ -26,9 +32,13 @@
 //!   already own the hatch row, so there is no duplicate write or recursion;
 //! * a non-associative hatch (`assoc == None`) is never touched.
 //!
-//! History replay uses `EntityGeometryCheck::RestoreStored` and is
-//! therefore **not** run through this hook: undo/redo restore the exact stored
-//! hatch before/after rows (the app layer records them in the same undo step).
+//! Entity-row history replay uses `EntityGeometryCheck::RestoreStored` and is
+//! therefore **not** run through the combined-write hook: undo/redo restore the
+//! exact stored hatch before/after rows (the app layer records them in the same
+//! undo step). Parametric replay swaps the parameter/binding patches and
+//! replays through `apply_parametric_update`, whose derived geometry calls the
+//! hook again; the rebuilt hatch is therefore derived from the restored rows
+//! in the same undo step.
 //!
 //! Geometry conversion / stitching mirrors the HATCH creation path
 //! (`cad-app::app_drawing::hatch_boundary`): a closed `Polyline`/`Circle`/full

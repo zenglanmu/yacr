@@ -14,6 +14,10 @@
 //!   `EntityGeometryCheck::RestoreStored` and never re-runs the rebuild hook.
 //!   A hatch whose id is already patched by the command (HATCHEDIT, creation,
 //!   deletion) is left alone, so a record never carries a duplicate id.
+//!   Parametric steps (`apply_parametric_update` replay) derive their geometry
+//!   from the restored parameter/binding rows and re-run the same database hook
+//!   during replay, so their hatch row is restored in the same undo step
+//!   without an entity patch.
 //! * [`extend_outcome_diagnostics`] reports the stable codes
 //!   `hatch.rebuilt` (the hatch was rebuilt and kept associated) and
 //!   `hatch.association_lost` (a boundary is missing or no longer closes a
