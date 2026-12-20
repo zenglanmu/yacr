@@ -9,7 +9,7 @@
 #![allow(unused_imports, unused_macros)]
 use super::*;
 
-fn viewport(overrides: &[(u64, bool)]) -> cad_db::PaperViewport {
+fn viewport(overrides: &[(u128, bool)]) -> cad_db::PaperViewport {
     cad_db::PaperViewport {
         clip: vec![
             cad_domain::Point3 {
@@ -46,7 +46,7 @@ fn session_with_origin_flags() -> CadSession {
     let session = fresh_session();
     let mut builder = cad_db::DrawingDatabaseBuilder::new(cad_domain::DatabaseId(1));
     for (id, name) in [
-        (0u64, "0"),
+        (0u128, "0"),
         (1, "XREF_WALLS"),
         (2, "VP_THAWED"),
         (3, "SECOND_LAYOUT"),
