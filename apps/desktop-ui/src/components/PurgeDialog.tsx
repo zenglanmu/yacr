@@ -51,7 +51,6 @@ import type {
   PurgeCandidateKind,
   PurgeCandidatesAnswer,
   PurgeTabId,
-  PurgeTypeRow,
 } from '../commands/purge-dialog.ts';
 import './purge-dialog.css';
 
@@ -250,91 +249,6 @@ export function PurgeDialog({ onClose }: PurgeDialogProps) {
     return t(key);
   }
 
-  function renderUnmodeledRow(row: PurgeTypeRow) {
-    return (
-      <div
-        key={row.key}
-        className="purge-dialog__tree-row is-type is-unmodeled"
-        role="treeitem"
-        aria-level={2}
-        aria-disabled="true"
-        title={t('purge.type.unmodeled_hint')}
-      >
-        <span className="purge-dialog__twisty" aria-hidden="true">
-          <Icon name="chevronRight" size={10} />
-        </span>
-        <label className="purge-dialog__check">
-          <input type="checkbox" disabled aria-label={t(row.labelKey)} />
-          <span className="purge-dialog__row-label">{t(row.labelKey)}</span>
-        </label>
-        <span className="purge-dialog__tag">{t('purge.unmodeled')}</span>
-      </div>
-    );
-  }
-
-  function renderPurgeableRow(row: PurgeTypeRow) {
-    const candidateKind = row.candidateKind;
-    if (row.kind === null || candidateKind === null) return renderUnmodeledRow(row);
-    const rows = purgeKindCandidates(candidates, candidateKind);
-    const kindState = purgeKindCheckState(candidates, candidateKind, checked);
-    const empty = rows.length === 0;
-    return (
-      <React.Fragment key={row.key}>
-        <div
-          className="purge-dialog__tree-row is-type"
-          role="treeitem"
-          aria-level={2}
-          aria-expanded={empty ? false : true}
-        >
-          <span className="purge-dialog__twisty" aria-hidden="true">
-            <Icon name={empty ? 'chevronRight' : 'chevronDown'} size={10} />
-          </span>
-          <label
-            className="purge-dialog__check"
-            title={t('purge.type.command_hint', { kind: row.kind })}
-          >
-            <input
-              type="checkbox"
-              checked={kindState === 'all'}
-              disabled={busy || empty || loading}
-              aria-checked={kindState === 'partial' ? 'mixed' : kindState === 'all'}
-              aria-label={t(row.labelKey)}
-              ref={element => {
-                if (element) element.indeterminate = kindState === 'partial';
-              }}
-              onChange={() => toggleKind(candidateKind, kindState !== 'all')}
-            />
-            <span className="purge-dialog__row-label">{t(row.labelKey)}</span>
-          </label>
-          <span className="purge-dialog__count">{rows.length}</span>
-        </div>
-        {rows.map(candidate => {
-          const key = purgeCandidateKey(candidate.kind, candidate.name);
-          return (
-            <div
-              key={key}
-              className="purge-dialog__tree-row is-item"
-              role="treeitem"
-              aria-level={3}
-              title={candidate.name}
-            >
-              <label className="purge-dialog__check">
-                <input
-                  type="checkbox"
-                  checked={checked.has(key)}
-                  disabled={busy}
-                  aria-label={candidate.name}
-                  onChange={() => toggleCandidate(candidate)}
-                />
-                <span className="purge-dialog__row-label">{candidate.name}</span>
-              </label>
-            </div>
-          );
-        })}
-      </React.Fragment>
-    );
-  }
-
   const nonPurgeable = nonPurgeableCandidates(candidates);
   const reasonCodes = purgeReasonCodes(candidates);
   const showingInitialLoad = loading && candidates.length === 0;
@@ -452,7 +366,88 @@ export function PurgeDialog({ onClose }: PurgeDialogProps) {
                       </button>
                     </div>
                   ) : null}
-                  {showingInitialError ? null : PURGE_TYPE_ROWS.map(row => renderPurgeableRow(row))}
+                  {showingInitialError ? null : PURGE_TYPE_ROWS.map(row => {
+                    const candidateKind = row.candidateKind;
+                    if (row.kind === null || candidateKind === null) {
+                      return (
+                        <div
+                          key={row.key}
+                          className="purge-dialog__tree-row is-type is-unmodeled"
+                          role="treeitem"
+                          aria-level={2}
+                          aria-disabled="true"
+                          title={t('purge.type.unmodeled_hint')}
+                        >
+                          <span className="purge-dialog__twisty" aria-hidden="true">
+                            <Icon name="chevronRight" size={10} />
+                          </span>
+                          <label className="purge-dialog__check">
+                            <input type="checkbox" disabled aria-label={t(row.labelKey)} />
+                            <span className="purge-dialog__row-label">{t(row.labelKey)}</span>
+                          </label>
+                          <span className="purge-dialog__tag">{t('purge.unmodeled')}</span>
+                        </div>
+                      );
+                    }
+                    const rows = purgeKindCandidates(candidates, candidateKind);
+                    const kindState = purgeKindCheckState(candidates, candidateKind, checked);
+                    const empty = rows.length === 0;
+                    return (
+                      <React.Fragment key={row.key}>
+                        <div
+                          className="purge-dialog__tree-row is-type"
+                          role="treeitem"
+                          aria-level={2}
+                          aria-expanded={empty ? false : true}
+                        >
+                          <span className="purge-dialog__twisty" aria-hidden="true">
+                            <Icon name={empty ? 'chevronRight' : 'chevronDown'} size={10} />
+                          </span>
+                          <label
+                            className="purge-dialog__check"
+                            title={t('purge.type.command_hint', { kind: row.kind })}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={kindState === 'all'}
+                              disabled={busy || empty || loading}
+                              aria-checked={kindState === 'partial' ? 'mixed' : kindState === 'all'}
+                              aria-label={t(row.labelKey)}
+                              ref={element => {
+                                if (element) element.indeterminate = kindState === 'partial';
+                              }}
+                              onChange={() => toggleKind(candidateKind, kindState !== 'all')}
+                            />
+                            <span className="purge-dialog__row-label">{t(row.labelKey)}</span>
+                          </label>
+                          <span className="purge-dialog__count">{rows.length}</span>
+                        </div>
+                        {rows.map(candidate => {
+                          const key = purgeCandidateKey(candidate.kind, candidate.name);
+                          return (
+                            <div
+                              key={key}
+                              className="purge-dialog__tree-row is-item"
+                              role="treeitem"
+                              aria-level={3}
+                              title={candidate.name}
+                            >
+                              <label className="purge-dialog__check">
+                                <input
+                                  type="checkbox"
+                                  checked={checked.has(key)}
+                                  disabled={busy}
+                                  aria-label={candidate.name}
+                                  onChange={() => toggleCandidate(candidate)}
+                                />
+                                <span className="purge-dialog__row-label">{candidate.name}</span>
+                              </label>
+                            </div>
+                          );
+                        })}
+                      </React.Fragment>
+                    );
+                  })}
                 </div>
                 <p className="purge-dialog__tree-hint">{t('purge.tree.hint')}</p>
               </div>
