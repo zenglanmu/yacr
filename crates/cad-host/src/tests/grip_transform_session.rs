@@ -709,7 +709,11 @@ fn ghost_preview_requires_a_hot_session_and_an_armed_drag() {
         revision_before,
         "no write before release"
     );
-    assert_eq!(undo_depth(&core), undo_before, "no undo entry before release");
+    assert_eq!(
+        undo_depth(&core),
+        undo_before,
+        "no undo entry before release"
+    );
 
     core.cancel_grip_drag();
     core.dismiss_grip_session();
@@ -767,7 +771,11 @@ fn ghost_preview_follows_each_mode_while_markers_stay_gated() {
                 &format!("{mode:?} marker stays on the real handle"),
             );
         }
-        assert_eq!(drawing_revision(&core), revision_before, "{mode:?}: no write");
+        assert_eq!(
+            drawing_revision(&core),
+            revision_before,
+            "{mode:?}: no write"
+        );
         assert_eq!(undo_depth(&core), undo_before, "{mode:?}: no undo");
         core.cancel_grip_drag();
         core.dismiss_grip_session();
@@ -782,7 +790,9 @@ fn a_copy_refused_mode_publishes_no_ghost_and_move_copy_does() {
     select_entities(&core, &[line]);
     let (start, _end) = endpoints(&core, line);
     let press = click_on_grip_and_cycle(&core, start, GripMode::Rotate);
-    assert!(core.toggle_grip_copy().expect("Copy toggles on a hot session"));
+    assert!(core
+        .toggle_grip_copy()
+        .expect("Copy toggles on a hot session"));
     primary(&core, cad_app::interaction::PointerPhase::Down, press);
     primary(
         &core,

@@ -34,10 +34,7 @@ fn resolved_text(
                     format!("this drawing has no text style named '{trimmed}'"),
                 )
             })?;
-            (
-                resolved.id,
-                resolved.resource_keys.first().cloned(),
-            )
+            (resolved.id, resolved.resource_keys.first().cloned())
         }
         None => super::super::resolve_created_text_style(drawing, session),
     };

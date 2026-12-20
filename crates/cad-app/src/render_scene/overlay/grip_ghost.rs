@@ -256,8 +256,7 @@ pub fn grip_ghost_overlay(
             }
             // No-op/degenerate drags draw nothing (matching the release no-op)
             // before any budget diagnostic is considered.
-            let Some(transform) =
-                ghost_transform(mode, ghost.base, ghost.from, ghost.target)
+            let Some(transform) = ghost_transform(mode, ghost.base, ghost.from, ghost.target)
             else {
                 return VisualOverlay::default();
             };
@@ -283,12 +282,11 @@ pub fn grip_ghost_overlay(
         let entity = database
             .entity(*id)
             .expect("ghost targets were validated against the drawing");
-        let modified: Option<cad_db::DbEntity> = stretch_geometry.as_ref().map(|geometry| {
-            cad_db::DbEntity {
+        let modified: Option<cad_db::DbEntity> =
+            stretch_geometry.as_ref().map(|geometry| cad_db::DbEntity {
                 geometry: geometry.clone(),
                 ..entity.clone()
-            }
-        });
+            });
         let source = modified.as_ref().unwrap_or(entity);
         let mut representation = match registry.build_expanded(database, source, &context) {
             Ok(representation) => representation,
@@ -340,9 +338,8 @@ pub fn grip_ghost_overlay(
                 Some(transform) => transform_ghost_batch(batch, transform),
                 None => batch.clone(),
             };
-            vertex_total += transformed.vertices.len()
-                + transformed.edges.len()
-                + transformed.conics.len();
+            vertex_total +=
+                transformed.vertices.len() + transformed.edges.len() + transformed.conics.len();
             batches.push(transformed);
             if over_ghost_budget(batches.len(), vertex_total) {
                 return rejected(
@@ -379,9 +376,7 @@ fn representation_refusal(
         if diagnostic.code == "text.font_unavailable" || diagnostic.code == "text.empty_outline" {
             return Some((
                 DIAGNOSTIC_GHOST_FONT,
-                format!(
-                    "grip ghost preview: missing font ({})", diagnostic.message
-                ),
+                format!("grip ghost preview: missing font ({})", diagnostic.message),
             ));
         }
     }
@@ -411,9 +406,10 @@ fn representation_refusal(
         ));
     }
     if let Completeness::Missing(reasons) = &representation.completeness {
-        let message = reasons.first().cloned().unwrap_or_else(|| {
-            "grip ghost preview: the representation is missing geometry".into()
-        });
+        let message = reasons
+            .first()
+            .cloned()
+            .unwrap_or_else(|| "grip ghost preview: the representation is missing geometry".into());
         return Some((DIAGNOSTIC_GHOST_REPRESENTATION, message));
     }
     None
@@ -441,12 +437,12 @@ fn rejected(code: &'static str, message: String) -> VisualOverlay {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::grips::{GripId, GripKind};
     use cad_db::{DbEntity, DbObject, DrawingDatabase, DrawingDatabaseBuilder, Layer};
     use cad_domain::{
-        DatabaseId, EntityId, InstancePath, LayerId, ObjectId, Revision, SemanticGeometry,
-        SpaceId, TextAlignH, TextAlignV, Transform3,
+        DatabaseId, EntityId, InstancePath, LayerId, ObjectId, Revision, SemanticGeometry, SpaceId,
+        TextAlignH, TextAlignV, Transform3,
     };
-    use crate::grips::{GripId, GripKind};
 
     fn p(x: f64, y: f64) -> Point3 {
         Point3 { x, y, z: 0.0 }
@@ -580,14 +576,8 @@ mod tests {
         let before = db.entity(EntityId(1)).unwrap().geometry.clone();
         let selection = SelectionSet::from_refs([model_ref(1)]);
         let ghost = ghost(GripMode::Move, p(0.0, 0.0), p(0.0, 0.0), p(5.0, 3.0));
-        let overlay = grip_ghost_overlay(
-            &db,
-            &selection,
-            Some(&ghost),
-            DocumentId(1),
-            stamp(),
-            None,
-        );
+        let overlay =
+            grip_ghost_overlay(&db, &selection, Some(&ghost), DocumentId(1), stamp(), None);
         assert!(overlay.diagnostics.is_empty(), "{:?}", overlay.diagnostics);
         assert_eq!(overlay.completeness, Completeness::Complete);
         assert!(!overlay.batches.is_empty());
@@ -603,7 +593,11 @@ mod tests {
         let points = world_points(&overlay);
         assert!(has_point(&points, 5.0, 3.0), "{points:?}");
         assert!(has_point(&points, 7.0, 3.0), "{points:?}");
-        assert_eq!(db.revision(), revision, "the ghost never writes the database");
+        assert_eq!(
+            db.revision(),
+            revision,
+            "the ghost never writes the database"
+        );
         assert_eq!(db.entity(EntityId(1)).unwrap().geometry, before);
     }
 
@@ -634,7 +628,10 @@ mod tests {
         let points = world_points(&overlay);
         assert!(has_point(&points, 0.0, 0.0), "{points:?}");
         assert!(has_point(&points, 4.0, 1.0), "{points:?}");
-        assert!(!has_point(&points, 2.0, 0.0), "the moved endpoint is previewed");
+        assert!(
+            !has_point(&points, 2.0, 0.0),
+            "the moved endpoint is previewed"
+        );
         assert_eq!(db.revision(), revision);
         assert_eq!(
             db.entity(EntityId(1)).unwrap().geometry,
@@ -651,14 +648,7 @@ mod tests {
     fn no_ghost_and_noop_drags_draw_nothing() {
         let db = line_drawing();
         let selection = SelectionSet::from_refs([model_ref(1)]);
-        let absent = grip_ghost_overlay(
-            &db,
-            &selection,
-            None,
-            DocumentId(1),
-            stamp(),
-            None,
-        );
+        let absent = grip_ghost_overlay(&db, &selection, None, DocumentId(1), stamp(), None);
         assert!(absent.is_empty());
         assert!(absent.diagnostics.is_empty());
         assert_eq!(absent.completeness, Completeness::Complete);
@@ -668,14 +658,8 @@ mod tests {
             ghost(GripMode::Scale, p(0.0, 0.0), p(0.0, 0.0), p(0.0, 0.0)),
             ghost(GripMode::Mirror, p(0.0, 0.0), p(0.0, 0.0), p(0.0, 0.0)),
         ] {
-            let overlay = grip_ghost_overlay(
-                &db,
-                &selection,
-                Some(&ghost),
-                DocumentId(1),
-                stamp(),
-                None,
-            );
+            let overlay =
+                grip_ghost_overlay(&db, &selection, Some(&ghost), DocumentId(1), stamp(), None);
             assert!(overlay.is_empty(), "{ghost:?}");
             assert!(overlay.diagnostics.is_empty(), "{ghost:?}");
         }
@@ -767,13 +751,15 @@ mod tests {
             sources: Vec::new(),
             draw_order: 0,
         };
-        let mirror =
-            ghost_transform(GripMode::Mirror, p(0.0, 0.0), p(0.0, 0.0), p(0.0, 1.0))
-                .expect("Y-axis reflection");
+        let mirror = ghost_transform(GripMode::Mirror, p(0.0, 0.0), p(0.0, 0.0), p(0.0, 1.0))
+            .expect("Y-axis reflection");
         assert!(mirror.determinant() < 0.0);
         let transformed = transform_ghost_batch(&batch, &mirror);
         assert_eq!(transformed.indices, vec![[0, 2, 1]]);
-        assert!(!transformed.mirrored, "the explicit swap is the winding fix");
+        assert!(
+            !transformed.mirrored,
+            "the explicit swap is the winding fix"
+        );
         assert!(transformed.vertices[0][0] < 0.0);
         assert!(transformed.normals[0][0] < 0.0);
 
@@ -809,11 +795,17 @@ mod tests {
         }
         let db = builder.finish().unwrap();
         let revision = db.revision();
-        let selection = SelectionSet::from_refs((0..count).map(|index| model_ref(index as u128 + 1)));
+        let selection =
+            SelectionSet::from_refs((0..count).map(|index| model_ref(index as u128 + 1)));
         let overlay = grip_ghost_overlay(
             &db,
             &selection,
-            Some(&ghost(GripMode::Move, p(0.0, 0.0), p(0.0, 0.0), p(1.0, 0.0))),
+            Some(&ghost(
+                GripMode::Move,
+                p(0.0, 0.0),
+                p(0.0, 0.0),
+                p(1.0, 0.0),
+            )),
             DocumentId(1),
             stamp(),
             None,
@@ -841,7 +833,12 @@ mod tests {
         let overlay = grip_ghost_overlay(
             &db,
             &selection,
-            Some(&ghost(GripMode::Move, p(0.0, 0.0), p(0.0, 0.0), p(2.0, 1.0))),
+            Some(&ghost(
+                GripMode::Move,
+                p(0.0, 0.0),
+                p(0.0, 0.0),
+                p(2.0, 1.0),
+            )),
             DocumentId(1),
             stamp(),
             None,
@@ -872,7 +869,12 @@ mod tests {
         };
         assert_ne!(hashed, overlay_fingerprint(&moved));
         let rotated = OverlayInputs {
-            grip_ghost: Some(ghost(GripMode::Rotate, p(0.0, 0.0), p(1.0, 0.0), p(0.0, 1.0))),
+            grip_ghost: Some(ghost(
+                GripMode::Rotate,
+                p(0.0, 0.0),
+                p(1.0, 0.0),
+                p(0.0, 1.0),
+            )),
             ..with.clone()
         };
         assert_ne!(hashed, overlay_fingerprint(&rotated));

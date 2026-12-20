@@ -384,7 +384,11 @@ fn insert_attributes(drawing: &DrawingDatabase, id: EntityId) -> Vec<AttributeVa
 pub(crate) fn eattedit_writes_text_options_and_properties_in_one_transaction() {
     let (mut app, mut session) = application_with_rich_attributes(
         &[("ROOM", "A", AttributeFlags::default(), 0)],
-        &[vec![attribute_value("ROOM", "A", AttributeFlags::default())]],
+        &[vec![attribute_value(
+            "ROOM",
+            "A",
+            AttributeFlags::default(),
+        )]],
     );
     let insert = drawing(&app).model_space()[0].id;
     session.selection = SelectionSet::from_refs([ref_of(insert.0)]);
@@ -426,13 +430,19 @@ pub(crate) fn eattedit_writes_text_options_and_properties_in_one_transaction() {
     assert_eq!(value.text.h_align, TextAlignH::Center);
     assert_eq!(value.text.v_align, TextAlignV::Middle);
     assert_eq!(value.text.wrap_width, Some(10.0));
-    assert!(value.flags.annotative, "the value-level annotative edit is kept");
+    assert!(
+        value.flags.annotative,
+        "the value-level annotative edit is kept"
+    );
     assert_eq!(value.layer, LayerId(1));
     assert_eq!(
         value.appearance.color,
         cad_domain::EntityColor::Explicit([255, 0, 0])
     );
-    assert_eq!(value.appearance.linetype, cad_domain::EntityLineType::ByBlock);
+    assert_eq!(
+        value.appearance.linetype,
+        cad_domain::EntityLineType::ByBlock
+    );
     assert_eq!(
         value.appearance.lineweight,
         cad_domain::EntityLineWeight::Explicit(0.35)
@@ -447,7 +457,10 @@ pub(crate) fn eattedit_writes_text_options_and_properties_in_one_transaction() {
         CommandPayload::Attribute(AttributeCommand::Edit(clear)),
     )
     .expect("WRAP 0 clears the boundary");
-    assert_eq!(insert_attributes(drawing(&app), insert)[0].text.wrap_width, None);
+    assert_eq!(
+        insert_attributes(drawing(&app), insert)[0].text.wrap_width,
+        None
+    );
 }
 
 #[test]
@@ -487,7 +500,10 @@ pub(crate) fn eattedit_locked_position_locks_only_the_position_override() {
         CommandPayload::Attribute(AttributeCommand::Edit(placement)),
     )
     .expect_err("the position stays locked");
-    assert!(error.to_string().contains("attribute.locked_position"), "{error}");
+    assert!(
+        error.to_string().contains("attribute.locked_position"),
+        "{error}"
+    );
     assert_eq!(revision_of(&app), before);
 }
 
@@ -513,13 +529,20 @@ pub(crate) fn eattedit_refuses_unknown_style_and_locked_layers_without_writing()
         CommandPayload::Attribute(AttributeCommand::Edit(height)),
     )
     .expect_err("locked value layer");
-    assert!(error.to_string().contains("attribute.layer_locked"), "{error}");
+    assert!(
+        error.to_string().contains("attribute.layer_locked"),
+        "{error}"
+    );
     assert_eq!(revision_of(&app), before);
 
     // Reset the fixture to an unlocked value and check the other refusals.
     let (mut app, mut session) = application_with_rich_attributes(
         &[("ROOM", "A", AttributeFlags::default(), 0)],
-        &[vec![attribute_value("ROOM", "A", AttributeFlags::default())]],
+        &[vec![attribute_value(
+            "ROOM",
+            "A",
+            AttributeFlags::default(),
+        )]],
     );
     let insert = drawing(&app).model_space()[0].id;
     session.selection = SelectionSet::from_refs([ref_of(insert.0)]);
@@ -534,7 +557,10 @@ pub(crate) fn eattedit_refuses_unknown_style_and_locked_layers_without_writing()
         CommandPayload::Attribute(AttributeCommand::Edit(unknown)),
     )
     .expect_err("unknown style");
-    assert!(error.to_string().contains("attribute.unknown_style"), "{error}");
+    assert!(
+        error.to_string().contains("attribute.unknown_style"),
+        "{error}"
+    );
 
     let mut locked_layer = edit_payload("ROOM", "A", AttributeEditScope::Selection);
     locked_layer.layer = Some("LOCKED".into());
@@ -545,7 +571,10 @@ pub(crate) fn eattedit_refuses_unknown_style_and_locked_layers_without_writing()
         CommandPayload::Attribute(AttributeCommand::Edit(locked_layer)),
     )
     .expect_err("locked target layer");
-    assert!(error.to_string().contains("attribute.layer_locked"), "{error}");
+    assert!(
+        error.to_string().contains("attribute.layer_locked"),
+        "{error}"
+    );
     assert_eq!(revision_of(&app), before);
     assert!(!app.can_undo(&DocumentId(1)));
 }
@@ -597,7 +626,11 @@ pub(crate) fn attsync_resets_eattedit_overrides_and_keeps_values() {
         cad_domain::AttributeAppearance::default(),
         "appearance overrides are reset"
     );
-    assert_eq!(value.flags, AttributeFlags::default(), "flag overrides are reset");
+    assert_eq!(
+        value.flags,
+        AttributeFlags::default(),
+        "flag overrides are reset"
+    );
 }
 
 #[test]
@@ -638,7 +671,10 @@ pub(crate) fn attdef_writes_style_and_justification_and_refuses_unknown_style() 
         CommandPayload::Attribute(AttributeCommand::Definition(unknown)),
     )
     .expect_err("unknown style");
-    assert!(error.to_string().contains("attribute.unknown_style"), "{error}");
+    assert!(
+        error.to_string().contains("attribute.unknown_style"),
+        "{error}"
+    );
     assert_eq!(revision_of(&app), Revision(before.0 + 1));
 }
 
@@ -646,7 +682,11 @@ pub(crate) fn attdef_writes_style_and_justification_and_refuses_unknown_style() 
 pub(crate) fn block_attribute_status_projects_the_text_and_property_rows() {
     let (mut app, mut session) = application_with_rich_attributes(
         &[("ROOM", "A", AttributeFlags::default(), 0)],
-        &[vec![attribute_value("ROOM", "A", AttributeFlags::default())]],
+        &[vec![attribute_value(
+            "ROOM",
+            "A",
+            AttributeFlags::default(),
+        )]],
     );
     let insert = drawing(&app).model_space()[0].id;
     session.selection = SelectionSet::from_refs([ref_of(insert.0)]);
@@ -694,7 +734,11 @@ pub(crate) fn block_attribute_status_projects_the_text_and_property_rows() {
 pub(crate) fn eattedit_is_refused_in_viewer_mode() {
     let (mut app, mut session) = application_with_rich_attributes(
         &[("ROOM", "A", AttributeFlags::default(), 0)],
-        &[vec![attribute_value("ROOM", "A", AttributeFlags::default())]],
+        &[vec![attribute_value(
+            "ROOM",
+            "A",
+            AttributeFlags::default(),
+        )]],
     );
     let insert = drawing(&app).model_space()[0].id;
     session.selection = SelectionSet::from_refs([ref_of(insert.0)]);

@@ -712,7 +712,10 @@ mod tests {
         assert_eq!(definition.style.as_deref(), Some("Header"));
         assert_eq!(definition.h_align, TextAlignH::Center);
         assert_eq!(definition.v_align, TextAlignV::Middle);
-        assert_eq!(definition.position.z, 0.0, "a following option is not a z coordinate");
+        assert_eq!(
+            definition.position.z, 0.0,
+            "a following option is not a z coordinate"
+        );
 
         let edit = parse_eattedit(
             "TITLE ROOM=B STYLE Header JUSTIFY RIGHT TOP HEIGHT 3.5 ROTATION 45 WIDTH 0.8 \
@@ -760,10 +763,7 @@ mod tests {
             parse_attribute_definition("TITLE ROOM A JUSTIFY SIDEWAYS MIDDLE"),
             None
         );
-        assert_eq!(
-            parse_attribute_definition("TITLE ROOM A STYLE"),
-            None
-        );
+        assert_eq!(parse_attribute_definition("TITLE ROOM A STYLE"), None);
     }
 
     #[test]

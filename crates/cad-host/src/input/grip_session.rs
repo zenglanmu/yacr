@@ -102,12 +102,12 @@
 
 use super::*;
 use crate::core::GripDrag;
-use cad_app::render_scene::GripGhostPreview;
 use cad_app::grips::{
     grip_mode_is_wired, grips_for_entity, mirror_axis_is_degenerate, rotate_angle, rotate_is_noop,
     scale_factor, scale_is_noop, Grip, GripMode, GripSession, REASON_GRIP_COPY_PENDING,
     REASON_GRIP_MODE_PENDING, REASON_NON_FINITE_TARGET, REASON_STALE_HANDLE,
 };
+use cad_app::render_scene::GripGhostPreview;
 use cad_domain::EntityId;
 
 impl HostCore {

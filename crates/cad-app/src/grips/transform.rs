@@ -147,9 +147,7 @@ pub fn ghost_transform(
     from: Point3,
     target: Point3,
 ) -> Option<Transform3> {
-    let finite = |point: Point3| {
-        point.x.is_finite() && point.y.is_finite() && point.z.is_finite()
-    };
+    let finite = |point: Point3| point.x.is_finite() && point.y.is_finite() && point.z.is_finite();
     if !finite(base) || !finite(from) || !finite(target) {
         return None;
     }
@@ -320,13 +318,8 @@ mod tests {
     #[test]
     fn ghost_transform_matches_the_mode_parameters_and_skips_noops() {
         let base = point(1.0, 2.0, 0.0);
-        let moved = ghost_transform(
-            GripMode::Move,
-            base,
-            base,
-            point(4.0, 6.0, 0.0),
-        )
-        .expect("a real move");
+        let moved =
+            ghost_transform(GripMode::Move, base, base, point(4.0, 6.0, 0.0)).expect("a real move");
         let mapped = moved.apply_point(point(0.0, 0.0, 0.0));
         assert!(close(mapped.x, 3.0) && close(mapped.y, 4.0), "{mapped:?}");
 
@@ -366,8 +359,6 @@ mod tests {
         assert!(ghost_transform(GripMode::Scale, base, base, point(2.0, 2.0, 0.0)).is_none());
         assert!(ghost_transform(GripMode::Mirror, base, base, base).is_none());
         assert!(ghost_transform(GripMode::Stretch, base, base, point(5.0, 5.0, 0.0)).is_none());
-        assert!(
-            ghost_transform(GripMode::Move, base, base, point(f64::NAN, 0.0, 0.0)).is_none()
-        );
+        assert!(ghost_transform(GripMode::Move, base, base, point(f64::NAN, 0.0, 0.0)).is_none());
     }
 }

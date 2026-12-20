@@ -106,7 +106,9 @@ pub(super) fn edit_values(
         if !width_factor.is_finite() || width_factor <= 0.0 {
             return Err(refusal(
                 "invalid_text",
-                format!("the attribute width factor must be positive and finite, got {width_factor}"),
+                format!(
+                    "the attribute width factor must be positive and finite, got {width_factor}"
+                ),
             ));
         }
     }
@@ -155,19 +157,32 @@ pub(super) fn edit_values(
                 if candidate.layer_locked(id) {
                     return Err(refusal(
                         "layer_locked",
-                        format!("layer '{}' is locked and cannot receive an attribute value", name.trim()),
+                        format!(
+                            "layer '{}' is locked and cannot receive an attribute value",
+                            name.trim()
+                        ),
                     ));
                 }
                 Some(id)
             }
-            _ => return Err(unsupported("layer_resolution", "layer did not resolve to a layer id")),
+            _ => {
+                return Err(unsupported(
+                    "layer_resolution",
+                    "layer did not resolve to a layer id",
+                ))
+            }
         },
         None => None,
     };
     let resolved_color = match &payload.color {
         Some(token) => match parse_property(&candidate, "color", token.trim())? {
             PropertyValue::Color(color) => Some(color),
-            _ => return Err(unsupported("color_resolution", "color did not resolve to a colour")),
+            _ => {
+                return Err(unsupported(
+                    "color_resolution",
+                    "color did not resolve to a colour",
+                ))
+            }
         },
         None => None,
     };
