@@ -18,8 +18,8 @@ use crate::{
 mod filled_rings;
 mod paper;
 mod paper_space_plot_of_an_inverted_wipeout_floods_t;
-mod pdf_pages;
 mod pdf_layers;
+mod pdf_pages;
 mod viewport_plot_rule;
 pub(crate) use filled_rings::{
     assert_unclipped_mask_is_named, degenerate_mask_boundary_is_reported_not_dropped,

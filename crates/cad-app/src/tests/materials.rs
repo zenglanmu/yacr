@@ -31,7 +31,8 @@ pub(crate) use new_and_copy_commands::{
     copy_material_accepts_a_builtin_palette_source,
     copy_material_copies_values_and_texture_without_assignments,
     matbrowseropen_and_mateditoropen_report_materials_without_writing,
-    new_and_copy_refusals_are_named_and_write_nothing, new_material_at_the_table_cap_is_refused_by_name,
+    new_and_copy_refusals_are_named_and_write_nothing,
+    new_material_at_the_table_cap_is_refused_by_name,
     new_material_creates_a_fresh_row_in_one_undo_step,
 };
 pub(crate) use renaming_a_material_keeps_its_assignments_and_is::{

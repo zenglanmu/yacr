@@ -97,7 +97,10 @@ fn set_active_annotation_scale_rejects_empty_and_unknown_names() {
     let empty = db
         .set_active_annotation_scale("   ", TransactionId(1), "set CANNOSCALE")
         .unwrap_err();
-    assert!(empty.to_string().contains("cannoscale.name_empty"), "{empty}");
+    assert!(
+        empty.to_string().contains("cannoscale.name_empty"),
+        "{empty}"
+    );
     let unknown = db
         .set_active_annotation_scale("1:50", TransactionId(1), "set CANNOSCALE")
         .unwrap_err();

@@ -446,9 +446,15 @@ fn status_projects_the_host_font_report_as_an_additive_block() {
     assert_eq!(fonts.faces[0].status, "loaded");
     assert_eq!(fonts.faces[2].status, "failed");
     let wire = serde_json::to_value(&status).expect("the status serializes");
-    assert_eq!(wire["fonts"]["faces"][0]["key"], serde_json::json!("gbcbig"));
+    assert_eq!(
+        wire["fonts"]["faces"][0]["key"],
+        serde_json::json!("gbcbig")
+    );
     assert_eq!(wire["fonts"]["faces"][0]["kind"], serde_json::json!("shx"));
-    assert_eq!(wire["fonts"]["faces"][0]["status"], serde_json::json!("loaded"));
+    assert_eq!(
+        wire["fonts"]["faces"][0]["status"],
+        serde_json::json!("loaded")
+    );
     assert_eq!(wire["fonts"]["catalogEntries"], serde_json::json!(2));
 }
 

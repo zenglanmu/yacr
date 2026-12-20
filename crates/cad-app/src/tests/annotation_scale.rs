@@ -50,9 +50,7 @@ fn annotation_scale_command(payload: CommandPayload) -> Command {
 #[test]
 fn cannoscale_write_accepts_a_stored_scale_and_updates_the_header() {
     let (mut app, mut session) = app_with_scales(AppMode::Work);
-    let before = app.workspace.documents[&DocumentId(1)]
-        .drawing
-        .revision();
+    let before = app.workspace.documents[&DocumentId(1)].drawing.revision();
 
     // Bare report before any write: the drawing stores no CANNOSCALE.
     let report = app
@@ -64,9 +62,7 @@ fn cannoscale_write_accepts_a_stored_scale_and_updates_the_header() {
         .iter()
         .any(|row| row.code == "cannoscale.unset"));
     assert_eq!(
-        app.workspace.documents[&DocumentId(1)]
-            .drawing
-            .revision(),
+        app.workspace.documents[&DocumentId(1)].drawing.revision(),
         before
     );
 
@@ -96,7 +92,10 @@ fn cannoscale_write_accepts_a_stored_scale_and_updates_the_header() {
     assert_eq!(active.name, "1:100");
     assert!((active.value - 0.01).abs() < 1e-12);
     assert!(active.named);
-    assert!(!app.can_undo(&DocumentId(1)), "header writes are not undoable");
+    assert!(
+        !app.can_undo(&DocumentId(1)),
+        "header writes are not undoable"
+    );
 
     // Reporting after the write sees the stored value.
     let report = app
@@ -111,9 +110,7 @@ fn cannoscale_write_accepts_a_stored_scale_and_updates_the_header() {
 #[test]
 fn cannoscale_refuses_empty_and_unknown_names_without_a_write() {
     let (mut app, mut session) = app_with_scales(AppMode::Work);
-    let before = app.workspace.documents[&DocumentId(1)]
-        .drawing
-        .revision();
+    let before = app.workspace.documents[&DocumentId(1)].drawing.revision();
 
     let error = app
         .execute(
@@ -121,14 +118,20 @@ fn cannoscale_refuses_empty_and_unknown_names_without_a_write() {
             annotation_scale_command(CommandPayload::AnnotationScale("1:50".into())),
         )
         .expect_err("an unknown scale name is refused");
-    assert!(format!("{error}").contains("cannoscale.unknown_scale"), "{error}");
+    assert!(
+        format!("{error}").contains("cannoscale.unknown_scale"),
+        "{error}"
+    );
     let error = app
         .execute(
             &mut session,
             annotation_scale_command(CommandPayload::AnnotationScale("  ".into())),
         )
         .expect_err("an empty scale name is refused");
-    assert!(format!("{error}").contains("cannoscale.name_empty"), "{error}");
+    assert!(
+        format!("{error}").contains("cannoscale.name_empty"),
+        "{error}"
+    );
     let drawing = &app.workspace.documents[&DocumentId(1)].drawing;
     assert_eq!(drawing.revision(), before, "a refusal changes nothing");
     assert!(drawing.active_annotation_scale().is_none());
@@ -179,9 +182,8 @@ fn scene_annotation_scale_is_applied_to_model_space_only() {
     builder.set_active_annotation_scale("1:100", 0.01).unwrap();
     let db = builder.finish().unwrap();
 
-    let model =
-        crate::render_scene::scene_annotation_scale_for_space(&db, &SpaceSelection::Model)
-            .expect("model space receives the active annotation scale");
+    let model = crate::render_scene::scene_annotation_scale_for_space(&db, &SpaceSelection::Model)
+        .expect("model space receives the active annotation scale");
     assert_eq!(model.name, "1:100");
     assert!((model.factor - 0.01).abs() < 1e-12);
     assert!(

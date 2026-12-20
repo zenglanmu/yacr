@@ -2,7 +2,7 @@
 use super::*;
 
 use crate::plot_vector::render_pdf_pages;
-use crate::{VectorDocument, VectorPath, VectorPage};
+use crate::{VectorDocument, VectorPage, VectorPath};
 
 fn stroked_document(page: &VectorPage, from: [f64; 2], to: [f64; 2]) -> VectorDocument {
     let mut document = VectorDocument::empty(page);
@@ -71,7 +71,10 @@ pub(crate) fn a_multi_page_pdf_has_one_page_object_per_document_in_order() {
     let first_marker = text.find("1 2 m\n").expect("first page path");
     let second_marker = text.find("3 4 m\n").expect("second page path");
     assert!(first_marker < second_marker, "{text}");
-    assert!(text.contains("xref\n0 7\n"), "6 objects + free entry: {text}");
+    assert!(
+        text.contains("xref\n0 7\n"),
+        "6 objects + free entry: {text}"
+    );
     assert!(text.trim_end().ends_with("%%EOF"), "{text}");
 }
 
@@ -80,9 +83,18 @@ pub(crate) fn multi_page_pdf_keeps_an_empty_page_as_a_valid_blank_page() {
     let page = VectorPage::from_plot_page(&simple_page()).unwrap();
     let empty = VectorDocument::empty(&page);
     let with_line = stroked_document(&page, [0.0, 0.0], [10.0, 0.0]);
-    let text = String::from_utf8_lossy(&render_pdf_pages(&[empty, with_line]).unwrap()).into_owned();
-    assert!(text.contains("/Type /Pages /Kids [3 0 R 5 0 R] /Count 2"), "{text}");
-    assert_eq!(text.matches("/MediaBox [0 0 283.464567 283.464567]").count(), 2, "{text}");
+    let text =
+        String::from_utf8_lossy(&render_pdf_pages(&[empty, with_line]).unwrap()).into_owned();
+    assert!(
+        text.contains("/Type /Pages /Kids [3 0 R 5 0 R] /Count 2"),
+        "{text}"
+    );
+    assert_eq!(
+        text.matches("/MediaBox [0 0 283.464567 283.464567]")
+            .count(),
+        2,
+        "{text}"
+    );
     assert!(text.contains("0 0 m\n"), "{text}");
     assert!(text.contains("10 0 l\n"), "{text}");
 }
@@ -100,8 +112,7 @@ pub(crate) fn multi_page_pdf_keeps_layers_and_alpha_resources_per_page() {
         VectorPath::polyline(vec![[0.0, 5.0], [10.0, 5.0]], [0.0, 0.0, 0.0], 0.25, 0.5)
             .with_layer("GRID"),
     );
-    let text =
-        String::from_utf8_lossy(&render_pdf_pages(&[first, second]).unwrap()).into_owned();
+    let text = String::from_utf8_lossy(&render_pdf_pages(&[first, second]).unwrap()).into_owned();
     assert!(text.starts_with("%PDF-1.5\n"), "{text}");
     // Page 1: 3 page, 4 content, 5 alpha, 6 opaque, 7 OCG.
     // Page 2: 8 page, 9 content, 10 alpha, 11 opaque, 12 OCG.
@@ -133,7 +144,10 @@ pub(crate) fn single_page_render_pdf_matches_the_one_element_writer_byte_for_byt
     let one_page = render_pdf_pages(std::slice::from_ref(&document)).unwrap();
     assert_eq!(single, one_page);
     let text = String::from_utf8_lossy(&single).into_owned();
-    assert!(text.contains("/Type /Pages /Kids [3 0 R] /Count 1"), "{text}");
+    assert!(
+        text.contains("/Type /Pages /Kids [3 0 R] /Count 1"),
+        "{text}"
+    );
     assert!(text.contains("4 0 obj\n<< /Length "), "{text}");
     assert!(text.contains("xref\n0 5\n"), "{text}");
 }

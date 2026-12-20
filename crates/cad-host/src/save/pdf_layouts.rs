@@ -70,8 +70,8 @@ impl HostCore {
             if layout.id == LayoutId(0) {
                 continue;
             }
-            let empty = database.layout_entities(layout.id).is_empty()
-                && layout.viewports.is_empty();
+            let empty =
+                database.layout_entities(layout.id).is_empty() && layout.viewports.is_empty();
             if empty {
                 skipped_empty.push(layout.name.clone());
             } else {
@@ -117,10 +117,7 @@ impl HostCore {
         let bytes = cad_representation::render_pdf_pages(&documents)?;
         Ok(PdfLayoutsExport {
             bytes,
-            page_names: selected
-                .into_iter()
-                .map(|(_layout, name)| name)
-                .collect(),
+            page_names: selected.into_iter().map(|(_layout, name)| name).collect(),
             skipped_empty,
             dropped,
         })

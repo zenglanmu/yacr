@@ -45,8 +45,8 @@ pub(crate) use build_scene::{
 pub use build_scene::{
     build_scene, build_scene_stats, build_scene_stats_with_vendor, build_scene_with_fonts,
     build_scene_with_overrides, build_scene_with_space, build_scene_with_space_and_images,
-    build_scene_with_space_and_images_and_vendor, model_scene_merge_stats, SceneAssemblyStats,
-    scene_annotation_scale_for_space,
+    build_scene_with_space_and_images_and_vendor, model_scene_merge_stats,
+    scene_annotation_scale_for_space, SceneAssemblyStats,
 };
 pub use line_merge_extent_ok::layout_descriptors;
 pub(crate) use line_merge_extent_ok::{

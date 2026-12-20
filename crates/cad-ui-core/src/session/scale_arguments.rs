@@ -204,11 +204,7 @@ impl CadSession {
     /// The parsed name rides the one application write handler
     /// (`CommandId::SetAnnotationScale`); the host validates it against the
     /// drawing's scale table and refuses unknown or empty names without a write.
-    pub(super) fn cannoscale_argument(
-        &self,
-        argument: &str,
-        text: &str,
-    ) -> Result<(), String> {
+    pub(super) fn cannoscale_argument(&self, argument: &str, text: &str) -> Result<(), String> {
         let Some(name) = parse_cannoscale_argument(argument) else {
             return self.refuse_argument(invalid_cannoscale_argument_reason(text));
         };

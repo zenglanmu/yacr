@@ -15,7 +15,7 @@ use crate::session::commands::{
 };
 use crate::session::scale_arguments::{
     invalid_cannoscale_argument_reason, invalid_scale_list_argument_reason,
-    parse_cannoscale_argument, parse_scale_list_argument, CANNOSCALE_SELECTOR, ScaleListAction,
+    parse_cannoscale_argument, parse_scale_list_argument, ScaleListAction, CANNOSCALE_SELECTOR,
 };
 use cad_app::{CommandId, ExtendedCommandId, ScaleListCommand};
 

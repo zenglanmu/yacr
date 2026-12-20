@@ -220,12 +220,8 @@ fn install_multi_sheet_drawing(core: &HostCore) {
             cad_db::PlotRotation::None,
         ))
         .unwrap();
-    builder
-        .insert_entity(paper_line(101, 1, 1, 40.0))
-        .unwrap();
-    builder
-        .insert_entity(paper_line(102, 2, 2, 60.0))
-        .unwrap();
+    builder.insert_entity(paper_line(101, 1, 1, 40.0)).unwrap();
+    builder.insert_entity(paper_line(102, 2, 2, 60.0)).unwrap();
     builder.insert_entity(model_line(201, 20.0)).unwrap();
     install_drawing(core, builder.finish().unwrap());
 }
@@ -340,11 +336,8 @@ pub(crate) fn export_pdf_layouts_applies_the_pdf_include_layers_preference_to_ev
     let files = Rc::new(SyncSaveFiles::default());
     let core = core_with_caps(files, capabilities(false));
     install_multi_sheet_drawing(&core);
-    core.apply_setting(
-        CadSettingKey::PdfIncludeLayers,
-        CadSettingValue::Bool(true),
-    )
-    .unwrap();
+    core.apply_setting(CadSettingKey::PdfIncludeLayers, CadSettingValue::Bool(true))
+        .unwrap();
     let export = core.export_pdf_layouts().unwrap();
     let text = String::from_utf8_lossy(&export.bytes).into_owned();
     assert!(text.starts_with("%PDF-1.5\n"), "{text}");

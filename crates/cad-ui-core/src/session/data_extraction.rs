@@ -169,7 +169,10 @@ pub(super) fn data_extraction_csv(document: &DrawingDatabase) -> (String, usize,
     push_record(&mut out, &header);
 
     for entity in &entities {
-        let SemanticGeometry::Insert { block, attributes, .. } = &entity.geometry else {
+        let SemanticGeometry::Insert {
+            block, attributes, ..
+        } = &entity.geometry
+        else {
             continue;
         };
         let block_name = document.block_name(*block).unwrap_or("");

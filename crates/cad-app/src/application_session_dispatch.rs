@@ -118,9 +118,7 @@ impl Application {
             | CommandId::LayWalk => self.layer_extended_command(session, command),
             // `CANNOSCALE`: report or one header write validated against the
             // drawing's scale table; never undoable.
-            CommandId::SetAnnotationScale => {
-                self.annotation_scale_command(session, command)
-            }
+            CommandId::SetAnnotationScale => self.annotation_scale_command(session, command),
             CommandId::SwitchSpace => {
                 if let CommandPayload::Space(space) = &command.payload {
                     self.switch_space_command(session, command, space.clone())

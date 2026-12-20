@@ -8,7 +8,9 @@
 
 use std::path::{Path, PathBuf};
 
-use cad_db::{BlockDefinition, DbEntity, DbObject, DrawingDatabase, DrawingDatabaseBuilder, Layer, Style};
+use cad_db::{
+    BlockDefinition, DbEntity, DbObject, DrawingDatabase, DrawingDatabaseBuilder, Layer, Style,
+};
 use cad_domain::{
     AttributeFlags, AttributeText, AttributeValue, BlockId, DatabaseId, EntityId, LayerId,
     ObjectId, Revision, SemanticGeometry, SpaceId, StyleId, TextAlignH, TextAlignV,
@@ -168,12 +170,7 @@ fn base_builder(id: u128) -> DrawingDatabaseBuilder {
     builder
 }
 
-fn block(
-    builder: &mut DrawingDatabaseBuilder,
-    id: u128,
-    name: &str,
-    members: Vec<EntityId>,
-) {
+fn block(builder: &mut DrawingDatabaseBuilder, id: u128, name: &str, members: Vec<EntityId>) {
     builder
         .insert_block(BlockDefinition {
             id: BlockId(id),
@@ -214,7 +211,13 @@ fn wide_database() -> DrawingDatabase {
             viewports: Vec::new(),
         })
         .expect("layout 1");
-    let nested = insert(5, BlockId(2), SpaceId::Block(BlockId(1)), LayerId(0), &[("INNER", "x")]);
+    let nested = insert(
+        5,
+        BlockId(2),
+        SpaceId::Block(BlockId(1)),
+        LayerId(0),
+        &[("INNER", "x")],
+    );
     builder.insert_entity(nested).expect("nested");
     block(&mut builder, 1, "TITLE", vec![EntityId(5)]);
     block(&mut builder, 2, "NOTE", Vec::new());
@@ -249,13 +252,7 @@ fn wide_database() -> DrawingDatabase {
     // Unregistered block: the row keeps its EntityId and leaves Block empty;
     // the Layer cell still comes from the registered MISC layer.
     builder
-        .insert_entity(insert(
-            23,
-            BlockId(99),
-            SpaceId::Model,
-            LayerId(55),
-            &[],
-        ))
+        .insert_entity(insert(23, BlockId(99), SpaceId::Model, LayerId(55), &[]))
         .expect("insert 23");
     builder.finish().expect("database")
 }
@@ -357,7 +354,9 @@ fn can_undo(session: &CadSession) -> bool {
 fn dataextraction_typed_form_admits_quote_aware_csv_paths() {
     assert_eq!(
         normalize_command("DATAEXTRACTION"),
-        Some(CommandId::Extended(cad_app::ExtendedCommandId::DataExtraction))
+        Some(CommandId::Extended(
+            cad_app::ExtendedCommandId::DataExtraction
+        ))
     );
     assert!(ARGUMENT_SELECTORS.contains(&"DATAEXTRACTION"));
     assert_eq!(
@@ -372,7 +371,10 @@ fn dataextraction_typed_form_admits_quote_aware_csv_paths() {
         parse_data_extraction_argument("  /tmp/a b/out.csv  ").as_deref(),
         Some("/tmp/a b/out.csv")
     );
-    assert_eq!(parse_data_extraction_argument("a.csv").as_deref(), Some("a.csv"));
+    assert_eq!(
+        parse_data_extraction_argument("a.csv").as_deref(),
+        Some("a.csv")
+    );
     for refused in [
         "",
         "   ",
@@ -482,7 +484,10 @@ fn dataextraction_uses_the_runtime_marker_without_a_filesystem() {
     let error = session
         .command(&format!("DATAEXTRACTION {}", path.display()))
         .expect_err("no filesystem");
-    assert!(error.contains("unsupported-runtime: data-extraction"), "{error}");
+    assert!(
+        error.contains("unsupported-runtime: data-extraction"),
+        "{error}"
+    );
     assert!(!path.exists());
 }
 

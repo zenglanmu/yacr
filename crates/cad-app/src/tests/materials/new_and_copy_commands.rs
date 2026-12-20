@@ -32,7 +32,11 @@ pub(crate) fn new_material_creates_a_fresh_row_in_one_undo_step() {
         .iter()
         .find(|diagnostic| diagnostic.code == "material.edited")
         .expect("the write is named");
-    assert!(diagnostic.message.contains("MATERIAL NEW Steel"), "{}", diagnostic.message);
+    assert!(
+        diagnostic.message.contains("MATERIAL NEW Steel"),
+        "{}",
+        diagnostic.message
+    );
     app.execute(&mut session, command(CommandId::Undo, CommandPayload::None))
         .expect("undo");
     assert!(materials(&app).resolve("Steel").is_none());
@@ -297,7 +301,9 @@ pub(crate) fn matbrowseropen_and_mateditoropen_report_materials_without_writing(
     .expect("fixture row");
     let before = revision(&app);
     let depth = app.history[&DocumentId(1)].undo_depth();
-    session.switch_mode(AppMode::Viewer).expect("Viewer is legal");
+    session
+        .switch_mode(AppMode::Viewer)
+        .expect("Viewer is legal");
     for ext in [
         ExtendedCommandId::Matbrowseropen,
         ExtendedCommandId::Mateditoropen,

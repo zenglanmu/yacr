@@ -196,17 +196,18 @@ fn install_multi_sheet_drawing(session: &CadSession) {
         .set_plot_settings(plot_record(1, 210.0, 297.0, cad_db::PlotRotation::None))
         .unwrap();
     builder
-        .set_plot_settings(plot_record(2, 210.0, 297.0, cad_db::PlotRotation::Degrees90))
+        .set_plot_settings(plot_record(
+            2,
+            210.0,
+            297.0,
+            cad_db::PlotRotation::Degrees90,
+        ))
         .unwrap();
     builder
         .set_plot_settings(plot_record(4, 210.0, 297.0, cad_db::PlotRotation::None))
         .unwrap();
-    builder
-        .insert_entity(paper_line(101, 1, 1, 40.0))
-        .unwrap();
-    builder
-        .insert_entity(paper_line(102, 2, 2, 60.0))
-        .unwrap();
+    builder.insert_entity(paper_line(101, 1, 1, 40.0)).unwrap();
+    builder.insert_entity(paper_line(102, 2, 2, 60.0)).unwrap();
     builder.insert_entity(model_line(201, 20.0)).unwrap();
     install_drawing(session, builder.finish().unwrap());
 }
@@ -296,13 +297,20 @@ fn exportpdf_writes_every_non_empty_paper_layout_as_pages_without_modifying_the_
             assert!(line.contains("3 page(s)"), "{line}");
             assert!(line.contains(&path.display().to_string()), "{line}");
             assert!(line.contains("Layout1, Layout2, ViewportOnly"), "{line}");
-            assert!(line.contains("skipped 1 empty paper layout(s): Empty"), "{line}");
+            assert!(
+                line.contains("skipped 1 empty paper layout(s): Empty"),
+                "{line}"
+            );
             assert!(line.contains("drawing was not modified"), "{line}");
         }
         _ => panic!("expected an external status line for the export"),
     }
     assert_eq!(drawing_revision(&session), before, "no revision bump");
-    assert_eq!(can_undo(&session), undo_before, "the export is not an undo step");
+    assert_eq!(
+        can_undo(&session),
+        undo_before,
+        "the export is not an undo step"
+    );
     assert!(session.core.last_status().is_some());
 }
 

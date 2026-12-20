@@ -60,7 +60,9 @@ pub fn parse_exportpdf_argument(argument: &str) -> Option<String> {
         return None;
     }
     let extension = Path::new(path).extension()?.to_str()?;
-    extension.eq_ignore_ascii_case("pdf").then(|| path.to_string())
+    extension
+        .eq_ignore_ascii_case("pdf")
+        .then(|| path.to_string())
 }
 
 /// The stable refusal for an argument outside the `EXPORTPDF` grammar.
