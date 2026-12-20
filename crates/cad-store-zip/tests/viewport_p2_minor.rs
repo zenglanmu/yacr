@@ -116,7 +116,7 @@ fn with_minor(bytes: &[u8], minor: u64) -> Vec<u8> {
     })
 }
 
-fn refused_as_lower_minor(bytes: &[u8]) -> cad_store_zip::StoreError {
+fn refused_as_lower_minor(bytes: &[u8]) -> cad_db::StoreError {
     let mut source = MemorySource::new(bytes.to_vec());
     ZipDocumentStore::new()
         .read(&mut source)
