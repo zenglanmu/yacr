@@ -16,7 +16,10 @@ import {
   textStyleAttributeAssignments,
   textStyleAttributes,
   textStyleDraft,
+  textStyleDraftEdit,
   textStyleDraftErrorKey,
+  textStyleFieldVisible,
+  textStyleFontFields,
   textStyleFontTokenErrorKey,
   isTextStyleDialogCommand,
   normalizeTextStyleKeys,
@@ -174,14 +177,14 @@ test('the Font / Size / Effects fields follow the reference order and are real h
   assert.deepEqual(TEXT_STYLE_FIELD_GROUPS.map(group => group.id), ['font', 'size', 'effects']);
   assert.deepEqual(
     TEXT_STYLE_FIELD_GROUPS.flatMap(group => group.fields.map(field => field.id)),
-    ['fontName', 'fontStyle', 'bigFont', 'useBigFont', 'annotative', 'matchOrientation', 'height',
+    ['fontName', 'useBigFont', 'fontStyle', 'bigFont', 'annotative', 'matchOrientation', 'height',
       'upsideDown', 'backwards', 'vertical', 'widthFactor', 'obliqueAngle'],
   );
   // Every field names the host token the typed grammar parses, so the dialog and
   // `STYLE SET` cannot drift apart.
   assert.deepEqual(
     TEXT_STYLE_FIELD_GROUPS.flatMap(group => group.fields.map(field => field.hostField)),
-    ['FONTNAME', 'FONTSTYLE', 'BIGFONT', 'USE_BIG_FONT', 'ANNOTATIVE', 'MATCHORIENTATION',
+    ['FONTNAME', 'USE_BIG_FONT', 'FONTSTYLE', 'BIGFONT', 'ANNOTATIVE', 'MATCHORIENTATION',
       'HEIGHT', 'UPSIDEDOWN', 'BACKWARDS', 'VERTICAL', 'WIDTHFACTOR', 'OBLIQUE'],
   );
   const kinds = Object.fromEntries(
@@ -216,6 +219,59 @@ test('the Font / Size / Effects fields follow the reference order and are real h
   assert.equal(draft.widthFactor, '1');
   assert.equal(draft.obliqueAngle, '0');
   assert.equal(TEXT_STYLE_ATTRIBUTE_DEFAULTS.widthFactor, 1);
+});
+
+test('the Font group is Font Name -> Use Big Font -> Font Style and swaps in Big Font Name', () => {
+  const off = textStyleFontFields(false);
+  assert.deepEqual(off.map(field => field.id), ['fontName', 'useBigFont', 'fontStyle']);
+  assert.deepEqual(off.map(field => field.hostField), ['FONTNAME', 'USE_BIG_FONT', 'FONTSTYLE']);
+  assert.deepEqual(off.map(field => field.labelKey), [
+    'text_style.field.font_name', 'text_style.field.use_big_font', 'text_style.field.font_style',
+  ]);
+  const on = textStyleFontFields(true);
+  assert.deepEqual(on.map(field => field.id), ['fontName', 'useBigFont', 'bigFont']);
+  assert.deepEqual(on.map(field => field.hostField), ['FONTNAME', 'USE_BIG_FONT', 'BIGFONT']);
+  assert.deepEqual(on.map(field => field.labelKey), [
+    'text_style.field.font_name', 'text_style.field.use_big_font', 'text_style.field.big_font_name',
+  ]);
+  // The conditional pair stays in the model: every one of the 12 real host
+  // fields remains represented even though only one of the two is visible.
+  const font = TEXT_STYLE_FIELD_GROUPS.find(group => group.id === 'font');
+  assert.ok(font);
+  assert.deepEqual(font.fields.map(field => field.visibleWhen?.useBigFont), [
+    undefined, undefined, false, true,
+  ]);
+  for (const field of font.fields) {
+    assert.equal(textStyleFieldVisible(field, false), field.id !== 'bigFont');
+    assert.equal(textStyleFieldVisible(field, true), field.id !== 'fontStyle');
+  }
+  for (const group of TEXT_STYLE_FIELD_GROUPS.filter(group => group.id !== 'font')) {
+    for (const field of group.fields) {
+      assert.equal(textStyleFieldVisible(field, false), true, field.id);
+      assert.equal(textStyleFieldVisible(field, true), true, field.id);
+    }
+  }
+  assert.equal(textStyleFieldVisible(font.fields[2], false), true);
+  assert.equal(textStyleFieldVisible(font.fields[2], true), false);
+  assert.equal(textStyleFieldVisible(font.fields[3], false), false);
+  assert.equal(textStyleFieldVisible(font.fields[3], true), true);
+  // The conditional labels are bilingual and distinct from Font Style.
+  assert.equal(en['text_style.field.big_font_name'], 'Big Font Name:');
+  assert.equal(zh['text_style.field.big_font_name'], '大字体名:');
+  assert.notEqual(en['text_style.field.big_font_name'], en['text_style.field.font_style']);
+  assert.notEqual(zh['text_style.field.big_font_name'], zh['text_style.field.font_style']);
+  for (const catalog of [zh, en]) {
+    assert.equal(typeof catalog['text_style.field.big_font_name'], 'string');
+    assert.equal(typeof catalog['text_style.font_tokens.note'], 'string');
+    assert.ok(catalog['text_style.font_tokens.note'].length > 0);
+    assert.equal(/AutoCAD|2024/.test(catalog['text_style.font_tokens.note']), false);
+  }
+  // The honest note says the font values are typed free text because the host
+  // does not project a font list into the dialog.
+  assert.match(en['text_style.font_tokens.note'], /free-text/);
+  assert.match(en['text_style.font_tokens.note'], /font list/);
+  assert.match(zh['text_style.font_tokens.note'], /手动输入/);
+  assert.match(zh['text_style.font_tokens.note'], /字体清单/);
 });
 
 test('the attribute model reads the projected row and defaults an older host', () => {
@@ -292,6 +348,65 @@ test('one Apply sends every changed field plus the keys as one STYLE SET line', 
   assert.equal(unchanged.changed, false);
   assert.equal(unchanged.command, null);
   assert.equal(unchanged.errorKey, null);
+});
+
+test('the Use Big Font toggle keeps the STYLE SET grammar and only swaps the Font control', () => {
+  // Checking Use Big Font with a big-font name sends BIGFONT before USE_BIG_FONT
+  // and never involves FONTSTYLE.
+  const enablingDraft = {
+    ...textStyleDraft(styleRow),
+    fontName: 'romans.shx',
+    bigFont: 'gbcbig.shx',
+    useBigFont: true,
+  };
+  assert.equal(textStyleDraftErrorKey(enablingDraft), null);
+  const enabling = textStyleApplyPlan(styleRow, enablingDraft, []);
+  assert.equal(enabling.errorKey, null);
+  assert.equal(enabling.changed, true);
+  assert.equal(
+    enabling.command,
+    'STYLE SET Standard FONTNAME romans.shx BIGFONT gbcbig.shx USE_BIG_FONT ON',
+  );
+  assert.ok(enabling.command !== null
+    && enabling.command.indexOf('BIGFONT') < enabling.command.indexOf('USE_BIG_FONT'));
+  // Checking it without a name is refused locally (Apply stays disabled) rather
+  // than sending a command the host would reject.
+  const unnamed = { ...textStyleDraft(styleRow), fontName: 'romans.shx', useBigFont: true };
+  assert.equal(textStyleDraftErrorKey(unnamed), 'text_style.error.use_big_font_requires_name');
+  const unnamedPlan = textStyleApplyPlan(styleRow, unnamed, []);
+  assert.equal(unnamedPlan.command, null);
+  assert.equal(unnamedPlan.changed, false);
+  // With Use Big Font off the Font Style token is written and BIGFONT/USE_BIG_FONT
+  // are untouched.
+  const offDraft = { ...textStyleDraft(styleRow), fontName: 'romans.shx', fontStyle: 'Italic' };
+  const offPlan = textStyleApplyPlan(styleRow, offDraft, []);
+  assert.equal(offPlan.command, 'STYLE SET Standard FONTNAME romans.shx FONTSTYLE Italic');
+  // Turning it off on a stored big-font row clears the draft big-font token (the
+  // hidden Big Font Name input cannot keep a stale value blocking a font clear)
+  // and sends BIGFONT "" before USE_BIG_FONT OFF.
+  const stored = {
+    name: 'Note',
+    resourceKeys: [],
+    fontName: 'romans.shx',
+    bigFont: 'big.shx',
+    useBigFont: true,
+  };
+  const offBig = textStyleDraftEdit(textStyleDraft(stored), 'useBigFont', false);
+  assert.equal(offBig.useBigFont, false);
+  assert.equal(offBig.bigFont, '');
+  assert.deepEqual(textStyleAttributeAssignments(stored, offBig), [
+    ['BIGFONT', ''], ['USE_BIG_FONT', 'OFF'],
+  ]);
+  assert.equal(textStyleApplyPlan(stored, offBig, []).command,
+    'STYLE SET Note BIGFONT "" USE_BIG_FONT OFF');
+  // Editing any other field leaves the draft alone; checking Use Big Font keeps
+  // the existing big-font name so the conditional label shows it.
+  assert.deepEqual(
+    textStyleDraftEdit(textStyleDraft(stored), 'fontStyle', 'Bold').fontStyle,
+    'Bold',
+  );
+  assert.equal(textStyleDraftEdit(textStyleDraft(stored), 'useBigFont', true).bigFont, 'big.shx');
+  assert.equal(textStyleDraftEdit(textStyleDraft(stored), 'useBigFont', false).bigFont, '');
 });
 
 test('the draft validator mirrors the host ranges before anything is sent', () => {
@@ -388,6 +503,11 @@ test('the Text Style dialog follows the reference layout with real and pending f
   assert.ok(dialog.includes("import './text-style.css'"));
   assert.ok(dialog.includes('TEXT_STYLE_FIELD_GROUPS.map'));
   assert.ok(dialog.includes('<FieldControl'));
+  assert.ok(dialog.includes('textStyleFieldVisible(field, fields.useBigFont)'));
+  assert.equal(dialog.includes("field.id === 'useBigFont'"), false,
+    'Use Big Font stays clickable so the Big Font Name control can appear');
+  assert.ok(dialog.includes("field.id === 'matchOrientation' && !draft.annotative"));
+  assert.ok(dialog.includes("t('text_style.font_tokens.note')"));
   assert.ok(dialog.includes('void applyChanges()'));
   assert.ok(dialog.includes('TEXT_STYLE_PREVIEW_SAMPLE'));
   assert.ok(dialog.includes('data-pending="true"'));
@@ -431,7 +551,8 @@ test('the Text Style dialog follows the reference layout with real and pending f
     'text_style.field.font_name', 'text_style.field.font_style', 'text_style.field.use_big_font',
     'text_style.field.annotative', 'text_style.field.match_orientation', 'text_style.field.height',
     'text_style.field.upside_down', 'text_style.field.backwards', 'text_style.field.vertical',
-    'text_style.field.width_factor', 'text_style.field.oblique_angle', 'text_style.field.big_font',
+    'text_style.field.width_factor', 'text_style.field.oblique_angle', 'text_style.field.big_font_name',
+    'text_style.font_tokens.note',
     'text_style.pending.note', 'text_style.pending.help', 'text_style.help',
     'text_style.attributes.note', 'text_style.error.font_invalid', 'text_style.error.height_invalid',
     'text_style.error.width_factor_invalid', 'text_style.error.oblique_invalid',
