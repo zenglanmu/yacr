@@ -53,7 +53,35 @@ impl HostCore {
                 self.note_post_commit_error(&error);
             }
         }
+        if result.is_ok() && sync_dyn_preferences {
+            if let Err(error) = self.sync_hatch_assoc_preference() {
+                self.note_post_commit_error(&error);
+            }
+        }
         result
+    }
+
+    /// Persist a `HPASSOC` session-mirror change made by a multi-assignment
+    /// `SYSVDLG` apply/restore (a single `SETVAR HPASSOC` / `SYSVDLG HPASSOC`
+    /// edit already writes through the host setting directly).
+    ///
+    /// No write happens when the mirror already equals the effective root
+    /// preference. A failed persistence restores the mirror so the session does
+    /// not report a value the preference file never stored.
+    fn sync_hatch_assoc_preference(&self) -> CadResult<()> {
+        let session_value = self.controller.borrow().session.hatch_assoc();
+        let effective = self.hatch_assoc();
+        if session_value == effective {
+            return Ok(());
+        }
+        if let Err(error) = self.apply_hatch_assoc(session_value) {
+            self.controller
+                .borrow_mut()
+                .session
+                .set_hatch_assoc(effective);
+            return Err(error);
+        }
+        Ok(())
     }
 
     /// Persist the seven dynamic-input session mirrors when a command changed

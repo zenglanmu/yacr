@@ -12,6 +12,7 @@ use cad_db::{BlockDefinition, DbEntity, DbObject, DrawingDatabaseBuilder, Layer}
 
 mod dyn_input_sysvar;
 mod entity;
+mod hpassoc_sysvar;
 mod mredo_applies_each_requested_step_and_refuses_an;
 mod rename_of_an_unknown_name_is_a_named_refusal;
 mod selection_cycling_sysvar;

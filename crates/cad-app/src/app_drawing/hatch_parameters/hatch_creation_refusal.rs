@@ -42,6 +42,7 @@ pub(crate) fn hatch_diagnostic(
     style: HatchStyle,
     parameters: &HatchParameters,
     typed_pattern: Option<&PatternChoice>,
+    assoc_recorded: bool,
 ) -> Diagnostic {
     let fill = if let Some(choice) = typed_pattern {
         let source = if choice.pattern_type() == HatchPatternType::Custom {
@@ -87,13 +88,19 @@ pub(crate) fn hatch_diagnostic(
             parameters.spacing, parameters.angle_degrees, parameters.double
         )
     };
+    let assoc_note = if assoc_recorded {
+        "boundary association recorded as a record only, boundary edits do not update the hatch \
+         automatically"
+    } else {
+        "HPASSOC is 0: no boundary association was recorded (the source entities are retained), \
+         boundary edits do not update the hatch automatically"
+    };
     Diagnostic {
         object: Some(object),
         code: "drawing.hatch".into(),
         message: format!(
             "{}: one entity with {loop_count} boundary loop(s) inserted (style {style:?}, \
-             {fill}; {}boundary association recorded as a record only, boundary edits do not \
-             update the hatch automatically)",
+             {fill}; {}{assoc_note})",
             if parameters.force_gradient {
                 "GRADIENT"
             } else {

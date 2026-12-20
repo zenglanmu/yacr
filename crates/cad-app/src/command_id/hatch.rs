@@ -82,7 +82,9 @@
 //! selection** through the session option selectors (there is no in-canvas
 //! option pick mode; a click still captures an internal point), no
 //! current-viewport default boundary set, **no gap tolerance (`HPGAPTOL`), no
-//! `HPASSOC` toggle/editing command and no live preview** (the React host cannot paint
+//! `HPASSOC`-specific toggle here and no live preview** (the persisted `HPASSOC`
+//! system variable controls whether creation records the association: `SETVAR
+//! HPASSOC 0|1`; the React host cannot paint
 //! an overlay above the native CAD partition). The selection is read only by
 //! the three option selectors, never as the hatch boundary itself.
 //!
@@ -162,8 +164,9 @@
 //!
 //! ## NOT IMPLEMENTED
 //!
-//! Gap tolerance (`HPGAPTOL`), an `HPASSOC` toggle/editing command, automatic
-//! boundary updates, an in-canvas
+//! Gap tolerance (`HPGAPTOL`), an `HPASSOC`-specific toggle command (use the
+//! modelled system variable `SETVAR HPASSOC 0|1`; `HATCHEDIT ASSOCIATE`/
+//! `DISASSOCIATE` edit the recorded association), automatic boundary updates, an in-canvas
 //! creation-time Remove/Add object-pick mode (the option selectors consume the
 //! current selection instead) and the current-viewport boundary-set default,
 //! per-seed undo/remove, the `-HATCH` Draw Boundary polyline form,
@@ -174,7 +177,8 @@
 //! [`crate::CommandId::HatchPoint`]; the HATCH command's own pick-points form is
 //! `HatchPoints` above. The boundary association is recorded (loop index plus
 //! source entity ids, persisted as `assoc.paths` in minor 64 and DXF groups
-//! `71`/`97`/`330`), but it is provenance only: this build has no reactor or
+//! `71`/`97`/`330`) when `HPASSOC` is `1` (the default; `0` creates the hatch
+//! non-associative), but it is provenance only: this build has no reactor or
 //! automatic rebuild model, so editing a boundary entity never updates the
 //! hatch.
 

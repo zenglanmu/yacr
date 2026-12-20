@@ -28,6 +28,7 @@ mod extended_vocabulary;
 mod extras_arguments;
 mod feature_history_arguments;
 mod gradient;
+mod hatch_assoc_setting;
 mod hatchedit;
 mod hatchedit_pattern_file;
 mod header_arguments;

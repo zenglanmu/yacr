@@ -9,9 +9,9 @@
 //!
 //! The projection is deliberately **narrow**: it reports what this build can
 //! also *write* through the typed `HATCHEDIT` grammar, plus the handful of real
-//! facts the dialog's disabled rows explain themselves with (`loopCount` for the
-//! boundary edits, `associative` for the named `hatchedit.no_association`
-//! refusal). It never invents a field:
+//! facts the dialog's rows explain themselves with (`loopCount` for the
+//! boundary edits, `associative` for the stored association record the
+//! `HATCHEDIT ASSOCIATE`/`DISASSOCIATE` edits act on). It never invents a field:
 //!
 //! * `angle`/`scale`/`pattern` are only present for a [`HatchFill::Pattern`] (a
 //!   solid or gradient fill stores neither, and `HATCHEDIT ANGLE`/`SCALE`/
@@ -25,7 +25,7 @@
 //! * `associative` is `true` when the stored hatch carries a boundary
 //!   association record (`HatchGeometry::assoc`): the record is provenance only
 //!   (this build does not rebuild a hatch when its boundary entities change),
-//!   and `HATCHEDIT ASSOCIATE`/`DISASSOCIATE` remain named refusals;
+//!   and `HATCHEDIT ASSOCIATE`/`DISASSOCIATE` edit that record;
 //! * an empty pattern name projects `None` (there is no name to show).
 //!
 //! The projection never mutates the database, never opens a transaction and never

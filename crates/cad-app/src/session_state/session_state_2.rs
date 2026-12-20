@@ -101,6 +101,14 @@ pub struct SessionState {
     /// the host syncs a changed value back to the preference store. Never a
     /// drawing value.
     pub(crate) dyn_settings: crate::session_state::DynInputSettings,
+    /// The `HPASSOC` hatch-associativity switch (`1` default): whether newly
+    /// created hatches record their boundary source association.
+    ///
+    /// Mirrored from the host's persisted `hatchAssoc` preference on startup and
+    /// document replacement; the HATCH creation paths read this mirror and the
+    /// host settings write (through `SETVAR`/`SYSVDLG`) keeps it in step. Never a
+    /// drawing value.
+    pub(crate) hatch_assoc: bool,
     /// A block name supplied by the typed `INSERT <name>` / `BLOCK <name>` form.
     ///
     /// Applied as the capture's terminal text as soon as its point complement is complete (one click then places/defines the named block); cleared on every

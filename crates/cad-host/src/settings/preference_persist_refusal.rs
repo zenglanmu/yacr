@@ -105,6 +105,7 @@ impl HostCore {
         let previous_root = self.root_preferences.borrow().clone();
         let previous_recent = self.recent_files.borrow().clone();
         let previous_dyn = self.controller.borrow().session.dyn_input_settings();
+        let previous_hatch_assoc = self.controller.borrow().session.hatch_assoc();
         self.viewer_config.borrow_mut().clear_user_preference();
         // The seven dynamic-input session mirrors follow the cleared preference
         // (their documented defaults), so a later status/`SETVAR` read cannot
@@ -114,6 +115,9 @@ impl HostCore {
             .borrow_mut()
             .session
             .set_dyn_input_settings(cleared_dyn);
+        // `HPASSOC` is a persisted root preference too: a real clear drops the
+        // leaf and returns the session mirror to its documented `1` default.
+        self.controller.borrow_mut().session.set_hatch_assoc(true);
         // The renderer backend choice is a user preference too, even though it
         // is not a `ViewerConfig` leaf: a real clear resets it to the `auto`
         // default and removes the leaf from the durable document. The five
@@ -136,6 +140,10 @@ impl HostCore {
                 .borrow_mut()
                 .session
                 .set_dyn_input_settings(previous_dyn);
+            self.controller
+                .borrow_mut()
+                .session
+                .set_hatch_assoc(previous_hatch_assoc);
             return Err(preference_persist_refusal(&error));
         }
         self.sync_render()

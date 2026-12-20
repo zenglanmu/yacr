@@ -15,9 +15,9 @@
 //! bare selector and is refused as `hatchedit.needs_option`; any other payload is
 //! `hatchedit.payload`.
 //!
-//! The two boundary options are the exception to "one or more hatches": their
-//! selection is exactly one hatch plus the closed entities that supply or remove
-//! loops (see below).
+//! `ADDBOUNDARIES`/`REMOVEBOUNDARIES` and `ASSOCIATE` are the exception to "one
+//! or more hatches": their selection is exactly one hatch plus the closed
+//! entities that supply, remove or associate the loops (see below).
 //!
 //! ## Typed option grammar
 //!
@@ -42,6 +42,8 @@
 //! | `SEPARATE` | split a multi-loop hatch into one hatch per loop |
 //! | `ADDBOUNDARIES` | append the other selected closed boundaries as loops |
 //! | `REMOVEBOUNDARIES` | remove stored loops matching the other selected boundaries |
+//! | `ASSOCIATE` | rebuild the one hatch's association from the other selected boundaries |
+//! | `DISASSOCIATE` | clear the stored association on every selected hatch |
 //!
 //! A bare `HATCHEDIT` is admitted by name and refused by the application with
 //! `hatchedit.needs_option`. An argument outside the grammar is refused before
@@ -49,9 +51,6 @@
 //!
 //! ## Named refusals (global scope)
 //!
-//! * `ASSOCIATE` / `DISASSOCIATE` — `hatchedit.no_association`: association
-//!   editing is not wired (hatches record boundary source entities at
-//!   creation/import, but boundary edits do not update them automatically);
 //! * `ANNOTATIVE` — `hatchedit.annotative_unsupported`: no annotative-scale
 //!   model.
 //!
@@ -122,6 +121,24 @@
 //! pixel size, pattern type and pattern origin are preserved, and the edit is
 //! one transaction / one undo step.
 //!
+//! ## Association edits
+//!
+//! `DISASSOCIATE` clears the stored association record (`HatchGeometry::assoc`)
+//! on every selected directly addressable hatch in one transaction / one undo
+//! step; a hatch that stores no record is left alone, and a run that clears
+//! nothing is `hatchedit.unchanged` with no transaction. `ASSOCIATE` uses the
+//! same pre-selection model as `ADDBOUNDARIES`: exactly one hatch plus one or
+//! more closed boundary entities (`hatchedit.multiple_hatches` /
+//! `hatchedit.selection` / `hatchedit.no_boundary_source`). Every selected
+//! source is converted with the shared `HATCHSETBOUNDARY` projection and matched
+//! against the stored loops by points + bulges (`1e-9`); a source that matches
+//! no stored loop is `hatchedit.associate_no_match` because `ASSOCIATE` records
+//! provenance and never rewrites the boundary geometry (use `ADDBOUNDARIES`
+//! first). The rebuild keeps every stored hatch field and only replaces the
+//! record; a record already equal to the rebuilt one is `hatchedit.unchanged`.
+//! The reference "select boundary objects" prompt is the pre-selection here;
+//! its internal-point form is not modelled and is never fabricated.
+//!
 //! ## Rebuild
 //!
 //! ANGLE/SCALE/ORIGIN/PATTERN/PATTERNTYPE/STYLE and SOLID/GRADIENT keep the
@@ -147,8 +164,8 @@
 //!
 //! ## NOT IMPLEMENTED
 //!
-//! The interactive dialog, association/disassociation, annotative scaling, draw
-//! order relative to a boundary (the recorded association is provenance only;
-//! it is not a per-loop draw-order record), automatic boundary updates and a
-//! per-loop pattern origin.
+//! The in-command pick prompts (the pre-selection is the input), the
+//! `ASSOCIATE` internal-point form, annotative scaling, draw order relative to a
+//! boundary (the recorded association is provenance only; it is not a per-loop
+//! draw-order record), automatic boundary updates and a per-loop pattern origin.
 //! Work-only (Viewer mode refuses it at the command layer).

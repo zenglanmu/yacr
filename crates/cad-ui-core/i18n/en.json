@@ -7747,7 +7747,7 @@
   "ribbon.hatch.pending.relative_paper_space": "Not modelled: scaling a pattern relative to paper space needs a paper-space model this build does not have.",
   "ribbon.hatch.pending.iso_pen_width": "Not modelled: ISO pen width scaling needs the ISO pattern families this build does not carry.",
   "ribbon.hatch.pending.origin": "Not modelled: the hatch origin (HPORIGIN) does not exist here, so pattern generation starts at the drawing origin. HATCHSETORIGIN moves an existing hatch's origin.",
-  "ribbon.hatch.pending.associative": "Association is recorded only: creation/import stores the boundary source entities, and boundary edits do not update the hatch automatically; HATCHEDIT ASSOCIATE/DISASSOCIATE is not wired in this build.",
+  "ribbon.hatch.pending.associative": "Whether a new hatch records its association is controlled by the HPASSOC system variable (default 1; run SETVAR HPASSOC 0/1). The association is provenance only: boundary edits never update the hatch automatically.",
   "ribbon.hatch.pending.annotative": "Not modelled: annotative hatching (HPANNOTATIVE) does not exist here.",
   "ribbon.hatch.pending.separate_hatches": "Not modelled at creation: HATCHEDIT SEPARATE splits an existing hatch instead.",
   "ribbon.hatch.pending.gap_tolerance": "Not modelled: gap tolerance (HPGAPTOL) does not exist here, so a boundary must already be closed.",
@@ -8316,5 +8316,15 @@
   "system_variables.desc.dyndigrip": "Controls which dynamic dimensions are displayed during grip stretch editing (bitcode: 1 resulting dimension, 2 length change, 4 absolute angle, 8 angle change, 16 arc radius; default 31). This build only stores and reports the value; grip dynamic-dimension behaviour is not wired yet. The reference implementation stores it in the registry; this build persists it in the preference file.",
   "system_variables.desc.dyndivis": "Controls how many dynamic dimensions are displayed during grip stretch editing: 0 only the first in the cycle order, 1 only the first two (default), 2 all of them as controlled by DYNDIGRIP. This build only stores and reports the value; grip dynamic-dimension behaviour is not wired yet. The reference implementation stores it in the registry; this build persists it in the preference file.",
   "system_variables.desc.dyntooltips": "Controls which tooltips follow the tooltip appearance settings: 0 only dynamic-input value fields, 1 all drafting tooltips (default). This build only stores and reports the value; tooltip appearance behaviour is not wired yet. The reference implementation stores it in the registry; this build persists it in the preference file.",
-  "system_variables.desc.dyninfotips": "Controls whether the Shift/Ctrl tips are displayed while editing with grips: 0 hides them, 1 displays them (default). This build only stores and reports the value; grip tip behaviour is not wired yet. The reference implementation stores it in the registry; this build persists it in the preference file."
+  "system_variables.desc.dyninfotips": "Controls whether the Shift/Ctrl tips are displayed while editing with grips: 0 hides them, 1 displays them (default). This build only stores and reports the value; grip tip behaviour is not wired yet. The reference implementation stores it in the registry; this build persists it in the preference file.",
+  "system_variables.desc.hpassoc": "Controls whether a newly created hatch records its boundary association: 1 (default) records the source entities of each boundary loop, 0 creates a non-associative hatch. It affects new hatches only; it never clears an existing association and never updates a boundary automatically (S5 is not implemented). This build persists the value under the root hatchAssoc key of the preference file and mirrors it in the session; read and write it with SETVAR HPASSOC / SYSVDLG HPASSOC.",
+  "hatch_edit.field.associative": "Associative",
+  "hatch_edit.associative.yes": "Boundary association stored",
+  "hatch_edit.associative.no": "No boundary association stored",
+  "hatch_edit.disassociate": "Disassociate",
+  "hatch_edit.associate.hint": "To associate, select this hatch together with its closed boundary objects and run HATCHEDIT ASSOCIATE; this dialog edits one hatch and never infers its boundaries.",
+  "ribbon.hatch.edit.associate": "Associate",
+  "ribbon.hatch.edit.disassociate": "Disassociate",
+  "ribbon.hatch.edit.associate.hint": "With one hatch and its closed boundary objects selected, runs HATCHEDIT ASSOCIATE: rebuilds the association record from the stored loops; a boundary that matches no stored loop is refused by name.",
+  "ribbon.hatch.edit.disassociate.hint": "Runs HATCHEDIT DISASSOCIATE: clears the stored boundary association on the selected hatch (one undo step)."
 }

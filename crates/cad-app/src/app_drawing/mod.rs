@@ -100,6 +100,7 @@ mod grip;
 mod hatch;
 mod hatch_boundary;
 mod hatch_edit;
+mod hatch_edit_association;
 mod hatch_edit_boundaries;
 mod hatch_edit_draw_order;
 mod hatch_edit_labels;

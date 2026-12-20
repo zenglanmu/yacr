@@ -212,6 +212,11 @@ impl Application {
         if let Some(text_style) = parsed.text_style {
             session.drafting_extras.set_current_text_style(text_style);
         }
+        // `HPASSOC`: update the session mirror; the host persists a changed
+        // mirror after the command returns through the one settings path.
+        if let Some(enabled) = parsed.hatch_assoc {
+            session.set_hatch_assoc(enabled);
+        }
         // The seven dynamic-input preference tokens: the session mirror is
         // updated here; the host persists a changed mirror after the command
         // returns through the one settings path.
@@ -358,6 +363,8 @@ struct ParsedAssignments {
     lineweight: Option<String>,
     transparency: Option<String>,
     text_style: Option<String>,
+    // `HPASSOC`: the persisted hatch-associativity switch (0/1).
+    hatch_assoc: Option<bool>,
     // The seven dynamic-input preference tokens (`DYNPIVIS`..`DYNINFOTIPS`).
     dyn_pi_vis: Option<u8>,
     dyn_pi_coords: Option<u8>,
@@ -445,6 +452,12 @@ impl ParsedAssignments {
                                  negative = off but the setting is stored)",
                             )
                         })?)
+                }
+                "HPASSOC" => {
+                    parsed.hatch_assoc = Some(
+                        SessionState::parse_hatch_assoc(value)
+                            .ok_or_else(|| invalid_value(&name, value, "0 or 1"))?,
+                    )
                 }
                 // The polar-tracking tokens: the same strict grammars `SETVAR`
                 // uses, so a restore can never store a value the writer refuses.

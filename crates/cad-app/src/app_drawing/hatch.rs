@@ -361,9 +361,17 @@ impl Application {
 
         // The unique creation-path constructor: every boundary defect (A.3) is a
         // whole-command refusal here, before a transaction exists.
+        // `HPASSOC` 0 creates a non-associative hatch: the boundary entities are
+        // still what built the loops, but no source association is recorded.
+        let assoc = if session.hatch_assoc() {
+            associativity_from_loop_sources(&loop_sources)
+        } else {
+            None
+        };
+        let assoc_recorded = assoc.is_some();
         let hatch = HatchGeometry::new(loops, plane, style, fill, Vec::new(), None, pattern_type)
             .map_err(|error| mode.relabel(hatch_creation_refusal(error)))?
-            .with_associativity(associativity_from_loop_sources(&loop_sources))
+            .with_associativity(assoc)
             .map_err(|error| mode.relabel(hatch_creation_refusal(error)))?;
         let geometry = SemanticGeometry::Hatch(Box::new(hatch));
 
@@ -386,6 +394,7 @@ impl Application {
                 style,
                 &parameters,
                 pattern.as_ref(),
+                assoc_recorded,
             ));
         }
         Ok(outcome)

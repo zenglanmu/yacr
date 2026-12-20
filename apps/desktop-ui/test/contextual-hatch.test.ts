@@ -127,6 +127,8 @@ test('every editor row is either live with one token or a labelled pending row',
     'HATCHEDITDRAWORDER',
     'HATCHTOBACK',
     'HATCHEDITSEPARATE',
+    'HATCHEDITASSOCIATE',
+    'HATCHEDITDISASSOCIATE',
   ]) {
     assert.ok(liveIds.has(id), `missing live editor row ${id}`);
   }
@@ -134,8 +136,14 @@ test('every editor row is either live with one token or a labelled pending row',
   const pending = pendingItems();
   assert.ok(pending.length >= 12, 'the unmodelled reference rows are kept as pending rows');
   for (const id of ['HATCHEDITPATTERNNAME', 'HATCHEDITCOLOR', 'HATCHEDITANGLE', 'HATCHEDITSCALE',
-    'HATCHEDITORIGIN', 'HATCHEDITASSOCIATIVE', 'HATCHEDITANNOTATIVE', 'HATCHEDITCLOSE']) {
+    'HATCHEDITORIGIN', 'HATCHEDITANNOTATIVE', 'HATCHEDITCLOSE']) {
     assert.ok(pending.some(item => item.id === id), `missing pending editor row ${id}`);
+  }
+  // Association editing is wired now: the two real command rows replace the old
+  // pending row.
+  for (const item of live) {
+    if (item.id === 'HATCHEDITASSOCIATE') assert.equal(item.command, 'HATCHEDIT ASSOCIATE');
+    if (item.id === 'HATCHEDITDISASSOCIATE') assert.equal(item.command, 'HATCHEDIT DISASSOCIATE');
   }
 });
 

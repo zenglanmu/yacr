@@ -12,10 +12,12 @@ import assert from 'node:assert/strict';
 import { readCatalog, readModule } from './helpers.ts';
 import { localSelectorFor } from '../src/commands/local-selectors.ts';
 import {
+  HATCH_EDIT_ASSOCIATION,
   HATCH_EDIT_FIELDS,
   HATCH_EDIT_PENDING,
   decimal,
   hatchEditDraftFrom,
+  hatchEditAssociationState,
   hatchEditFieldKey,
   hatchEditFieldState,
   hatchEditPlan,
@@ -254,7 +256,7 @@ test('every real field names the option it writes and every pending row carries 
   assert.equal(hatchEditFieldKey('scale'), 'hatch_edit.field.scale');
   const ids = HATCH_EDIT_PENDING.map(row => row.id);
   assert.deepEqual(ids, [
-    'gradient', 'customPatternFile', 'boundaries', 'associative', 'annotative', 'preview',
+    'gradient', 'customPatternFile', 'boundaries', 'annotative', 'preview',
     'inheritProperties',
   ]);
   for (const row of HATCH_EDIT_PENDING) {
@@ -347,6 +349,11 @@ test('the dialog copy is bilingual and free of reference-product wording', () =>
     'hatch_edit.error.color',
     'hatch_edit.error.transparency',
     'hatch_edit.error.layer',
+    'hatch_edit.field.associative',
+    'hatch_edit.associative.yes',
+    'hatch_edit.associative.no',
+    'hatch_edit.disassociate',
+    'hatch_edit.associate.hint',
     ...HATCH_EDIT_FIELDS.map(field => field.labelKey),
     ...HATCH_EDIT_PENDING.flatMap(row => [row.labelKey, row.reasonKey]).filter(key => key.startsWith('hatch_edit.')),
     'hatch_edit.pattern_type.user',
@@ -363,4 +370,14 @@ test('the dialog copy is bilingual and free of reference-product wording', () =>
   // The English copy is English and the Chinese copy is Chinese.
   assert.equal(CJK.test(en['hatch_edit.title']), false);
   assert.equal(CJK.test(zh['hatch_edit.title']), true);
+});
+
+test('the association row is real: DISASSOCIATE is submitted and no pending row claims otherwise', () => {
+  assert.equal(hatchEditAssociationState(null), 'missing');
+  assert.equal(hatchEditAssociationState(PATTERN_EDIT), 'unassociated');
+  assert.equal(hatchEditAssociationState({ ...PATTERN_EDIT, associative: true }), 'associated');
+  assert.equal(HATCH_EDIT_ASSOCIATION.associate, 'HATCHEDIT ASSOCIATE');
+  assert.equal(HATCH_EDIT_ASSOCIATION.disassociate, 'HATCHEDIT DISASSOCIATE');
+  assert.equal(HATCH_EDIT_PENDING.some(row => row.id === 'associative'), false,
+    'association editing is no longer a pending row');
 });

@@ -73,20 +73,20 @@ test('bare SYSVARMONITOR opens the monitor surface over watched rows', () => {
   assert.deepEqual(watchedSystemVariableRows([live, absent]), [live]);
 });
 
-test('the metadata table mirrors the host 39-variable set in report order', async () => {
-  assert.equal(SYSTEM_VARIABLE_METADATA.length, 39);
+test('the metadata table mirrors the host 40-variable set in report order', async () => {
+  assert.equal(SYSTEM_VARIABLE_METADATA.length, 40);
   const rust = await readFile(
     new URL('../../../crates/cad-app/src/app_extended_sysvar.rs', import.meta.url),
     'utf8',
   );
   const block = rust.match(
-    /pub const MODELLED_SYSTEM_VARIABLES: \[&str; 39\] = \[([\s\S]*?)\];/,
+    /pub const MODELLED_SYSTEM_VARIABLES: \[&str; 40\] = \[([\s\S]*?)\];/,
   );
   assert.ok(block, 'host modelled variable table exists');
   const hostNames = [...block[1].matchAll(/"([A-Z0-9]+)"/g)].map(match => match[1]);
-  assert.equal(hostNames.length, 39);
+  assert.equal(hostNames.length, 40);
   assert.deepEqual(SYSTEM_VARIABLE_METADATA.map(metadata => metadata.name), hostNames);
-  assert.equal(new Set(hostNames).size, 39);
+  assert.equal(new Set(hostNames).size, 40);
 });
 
 test('metadata separates host storage from the reference column', () => {
@@ -106,7 +106,7 @@ test('metadata separates host storage from the reference column', () => {
       'SELECTIONCYCLING', 'AUTOSNAP', 'POLARANG', 'POLARADDANG', 'POLARMODE',
       'POLARDIST', 'SNAPTYPE',
       'DYNPIVIS', 'DYNPICOORDS', 'DYNPIFORMAT', 'DYNDIGRIP', 'DYNDIVIS',
-      'DYNTOOLTIPS', 'DYNINFOTIPS',
+      'DYNTOOLTIPS', 'DYNINFOTIPS', 'HPASSOC',
     ],
   );
   for (const name of PERSISTED_DRAWING_VARIABLES) {

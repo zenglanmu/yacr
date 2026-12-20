@@ -47,6 +47,7 @@ impl SessionState {
             tool: ToolState::Idle,
             dyn_lock: crate::dyn_input::DynLock::default(),
             dyn_settings: crate::session_state::DynInputSettings::default(),
+            hatch_assoc: crate::session_state::hatch_assoc::DEFAULT_HATCH_ASSOC,
             pending_tool_text: None,
             tool_generation: 0,
             generation: 0,
