@@ -4338,6 +4338,7 @@
   "mechanical.panel.sketch_modify": "Modify",
   "mechanical.panel.sketch_relations": "Relations",
   "mechanical.panel.feature_base": "Boss/Base",
+  "mechanical.panel.feature_primitives": "Primitives",
   "mechanical.panel.feature_cut": "Cut",
   "mechanical.panel.feature_fillet": "Detail Features",
   "mechanical.panel.feature_pattern": "Pattern",

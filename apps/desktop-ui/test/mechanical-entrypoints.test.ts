@@ -80,6 +80,23 @@ test('every surfaced command is admitted in the mechanical domain', () => {
   }
 });
 
+test('the seven Primitive rows are surfaced and admitted through the shared base', () => {
+  const primitives = ['BOX', 'CONE', 'CYLINDER', 'SPHERE', 'TORUS', 'WEDGE', 'PYRAMID'] as const;
+  const commands = new Set(
+    usableItems()
+      .map(item => (typeof item.command === 'string' ? item.command : null))
+      .filter((command): command is string => command !== null),
+  );
+  for (const command of primitives) {
+    assert.ok(commands.has(command), `${command} is a usable ribbon entrypoint`);
+    assert.deepEqual(
+      [...commandOwnerDomains(command)],
+      [],
+      `${command} is shared base, so the mechanical domain admits it`,
+    );
+  }
+});
+
 test('every surfaced action and standard view is a known token', () => {
   const actions = new Set<string>(Object.values(SHELL_ACTIONS));
   for (const item of usableItems()) {

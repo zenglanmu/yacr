@@ -23,6 +23,7 @@
     ],
     "mechanical.features": [
       "mechanical.feature.base",
+      "mechanical.feature.primitives",
       "mechanical.feature.cut",
       "mechanical.feature.fillet",
       "mechanical.feature.pattern",

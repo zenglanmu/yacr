@@ -129,6 +129,19 @@ const FEATURE_BASE = panel('mechanical.feature.base', 'mechanical.panel.feature_
   { id: 'mechanical.thicken', labelKey: 'mechanical.item.thicken', icon: 'offset', command: 'THICKEN', hintKey: 'mechanical.item.thicken.hint' },
 ]);
 
+// The seven exact-kernel 3D primitives. Each row is a real command token (its
+// catalog label/icon and the shared argument grammar own the explicit-point
+// input; there is no interactive prompt yet), so none of them is a pending row.
+const FEATURE_PRIMITIVES = panel('mechanical.feature.primitives', 'mechanical.panel.feature_primitives', [
+  { id: 'mechanical.box', labelKey: 'draw.kind.box', icon: 'rectang', command: 'BOX', hintKey: 'draw.kind.box.hint' },
+  { id: 'mechanical.cone', labelKey: 'draw.kind.cone', icon: 'dot', command: 'CONE', hintKey: 'draw.kind.cone.hint' },
+  { id: 'mechanical.cylinder', labelKey: 'draw.kind.cylinder', icon: 'dot', command: 'CYLINDER', hintKey: 'draw.kind.cylinder.hint' },
+  { id: 'mechanical.sphere', labelKey: 'draw.kind.sphere', icon: 'circle', command: 'SPHERE', hintKey: 'draw.kind.sphere.hint' },
+  { id: 'mechanical.torus', labelKey: 'draw.kind.torus', icon: 'circle', command: 'TORUS', hintKey: 'draw.kind.torus.hint' },
+  { id: 'mechanical.wedge', labelKey: 'draw.kind.wedge', icon: 'dot', command: 'WEDGE', hintKey: 'draw.kind.wedge.hint' },
+  { id: 'mechanical.pyramid', labelKey: 'draw.kind.pyramid', icon: 'dot', command: 'PYRAMID', hintKey: 'draw.kind.pyramid.hint' },
+]);
+
 const FEATURE_CUT = panel('mechanical.feature.cut', 'mechanical.panel.feature_cut', [
   { id: 'mechanical.subtract', labelKey: 'draw.kind.subtract', icon: 'dot', command: 'SUBTRACT', hintKey: 'draw.kind.subtract.hint', large: true },
   { id: 'mechanical.union', labelKey: 'draw.kind.union', icon: 'dot', command: 'UNION', hintKey: 'draw.kind.union.hint' },
@@ -289,7 +302,7 @@ export const MECHANICAL_RIBBON_TABS: readonly RibbonTab[] = Object.freeze([
   { id: 'mechanical.file', labelKey: 'mechanical.tab.file', accent: true, icon: 'new', panels: [FILE_PANEL, FILE_UTILITIES_PANEL, DOMAIN_PANEL] },
   // A part opens on Features, not Sketch: the first working tab is the feature
   // history. The rest follows the part → assembly → drawing workflow.
-  tab('mechanical.features', 'mechanical.tab.features', [FEATURE_BASE, FEATURE_CUT, FEATURE_FILLET, FEATURE_PATTERN, FEATURE_REFERENCE], 'pushPull'),
+  tab('mechanical.features', 'mechanical.tab.features', [FEATURE_BASE, FEATURE_PRIMITIVES, FEATURE_CUT, FEATURE_FILLET, FEATURE_PATTERN, FEATURE_REFERENCE], 'pushPull'),
   tab('mechanical.sketch', 'mechanical.tab.sketch', [SKETCH_DRAW, SKETCH_MODIFY, SKETCH_RELATIONS], 'pencil'),
   tab('mechanical.assembly', 'mechanical.tab.assembly', [ASSEMBLY_COMPONENTS, ASSEMBLY_MATES, ASSEMBLY_MOVE], 'copy'),
   tab('mechanical.drawing', 'mechanical.tab.drawing', [DRAWING_VIEWS, DRAWING_ANNOTATE, DRAWING_BOM], 'drawing'),

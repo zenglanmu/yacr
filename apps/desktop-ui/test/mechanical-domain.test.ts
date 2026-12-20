@@ -39,6 +39,7 @@ import {
   weldProfileRenameCommand,
 } from '../src/domains/mechanical/weldment.ts';
 import { COMMAND_CATALOG } from '../src/commands/catalog.ts';
+import { commandOwnerDomains } from '../src/commands/command-domains.ts';
 import { LOCAL_CHROME_COMMANDS } from '../src/commands/gating.ts';
 import { SHELL_ACTIONS } from '../src/ribbon/actions.ts';
 import { STANDARD_VIEW_KEYS } from '../src/cad/view3d.ts';
@@ -235,6 +236,85 @@ test('the mechanical Thicken entry dispatches THICKEN', () => {
   assert.ok(item, 'the Thicken entry exists');
   assert.equal(item.command, 'THICKEN');
   assert.equal(item.pendingKey, undefined);
+});
+
+const PRIMITIVE_ENTRIES = [
+  ['BOX', 'mechanical.box', 'draw.kind.box', 'rectang'],
+  ['CONE', 'mechanical.cone', 'draw.kind.cone', 'dot'],
+  ['CYLINDER', 'mechanical.cylinder', 'draw.kind.cylinder', 'dot'],
+  ['SPHERE', 'mechanical.sphere', 'draw.kind.sphere', 'circle'],
+  ['TORUS', 'mechanical.torus', 'draw.kind.torus', 'circle'],
+  ['WEDGE', 'mechanical.wedge', 'draw.kind.wedge', 'dot'],
+  ['PYRAMID', 'mechanical.pyramid', 'draw.kind.pyramid', 'dot'],
+] as const;
+
+function primitivePanel(): RibbonPanel {
+  const features = MECHANICAL_RIBBON_TABS.find(tab => tab.id === 'mechanical.features');
+  assert.ok(features, 'the Features tab exists');
+  const panel = features.panels.find(entry => entry.id === 'mechanical.feature.primitives');
+  assert.ok(panel, 'the Primitives panel exists');
+  return panel;
+}
+
+test('the Features tab exposes the seven primitive solids in the Primitives panel', () => {
+  const features = MECHANICAL_RIBBON_TABS.find(tab => tab.id === 'mechanical.features');
+  assert.ok(features, 'the Features tab exists');
+  assert.equal(
+    features.panels.findIndex(entry => entry.id === 'mechanical.feature.primitives'),
+    1,
+    'the Primitives panel follows Boss/Base and precedes Cut',
+  );
+  const primitives = primitivePanel();
+  assert.equal(primitives.titleKey, 'mechanical.panel.feature_primitives');
+  assert.equal(primitives.items.length, 7, 'exactly the seven primitive commands');
+  assert.deepEqual(
+    primitives.items.map(item => item.command),
+    PRIMITIVE_ENTRIES.map(([command]) => command),
+    'the panel order matches the catalog primitive order',
+  );
+  for (const [index, [command, id, labelKey, icon]] of PRIMITIVE_ENTRIES.entries()) {
+    const item = primitives.items[index];
+    assert.equal(item.id, id);
+    assert.equal(item.command, command);
+    assert.equal(item.pendingKey, undefined, `${command} is a real row, not pending`);
+    assert.equal(item.action, undefined);
+    assert.equal(item.labelKey, labelKey);
+    assert.equal(item.icon, icon);
+    assert.equal(item.hintKey, `${labelKey}.hint`);
+    const row = COMMAND_CATALOG.find(entry => entry.id === command);
+    assert.ok(row, `${command} is a catalog row`);
+    assert.equal(item.labelKey, row.labelKey, `${command} takes its label from the catalog`);
+    assert.equal(item.icon, row.icon, `${command} takes its glyph from the catalog`);
+    const ribbonRows = allItems(MECHANICAL_RIBBON_TABS).filter(entry => entry.command === command);
+    assert.equal(ribbonRows.length, 1, `${command} has exactly one ribbon entry`);
+  }
+});
+
+test('the Primitives panel copy resolves in both catalogs without product names', async () => {
+  const primitives = primitivePanel();
+  const keys = [
+    primitives.titleKey,
+    ...primitives.items.flatMap(item => [item.labelKey, ...(item.hintKey ? [item.hintKey] : [])]),
+  ];
+  for (const locale of ['zh-CN', 'en']) {
+    const catalog = await readCatalog(locale);
+    for (const key of keys) {
+      const value = catalog[key];
+      assert.equal(typeof value, 'string', `${locale} is missing ${key}`);
+      assert.ok(value.trim().length > 0, `${locale} ${key} is empty`);
+      assert.doesNotMatch(value, /autocad|2024/i, `${locale} ${key} must not name a reference product or year`);
+    }
+  }
+});
+
+test('the seven primitive commands stay shared-base and are admitted in mechanical', () => {
+  for (const [command] of PRIMITIVE_ENTRIES) {
+    assert.deepEqual(
+      [...commandOwnerDomains(command)],
+      [],
+      `${command} is a shared-base command (admitted in every profile)`,
+    );
+  }
 });
 
 test('the mechanical Loft entry dispatches the LOFT tool', () => {
