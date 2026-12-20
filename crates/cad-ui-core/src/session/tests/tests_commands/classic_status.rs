@@ -791,8 +791,14 @@ fn table_style_projects_the_selected_table_snapshot_and_tracks_tablestyle_writes
         "an absent colour override is omitted, not serialized as null"
     );
     assert!(value["tableStyle"]["dataRow"].get("fillColor").is_none());
-    assert_eq!(value["tableStyle"]["dataRow"]["borders"]["top"]["visible"], true);
-    assert_eq!(value["tableStyle"]["dataRow"]["borders"]["top"]["doubleSpacing"], 0.0);
+    assert_eq!(
+        value["tableStyle"]["dataRow"]["borders"]["top"]["visible"],
+        true
+    );
+    assert_eq!(
+        value["tableStyle"]["dataRow"]["borders"]["top"]["doubleSpacing"],
+        0.0
+    );
 
     session
         .command(
@@ -857,10 +863,22 @@ fn table_style_projects_the_selected_table_snapshot_and_tracks_tablestyle_writes
     );
     assert_eq!(value["tableStyle"]["dataRow"]["textColor"]["aci"], 1);
     assert_eq!(value["tableStyle"]["dataRow"]["fillColor"]["aci"], 2);
-    assert_eq!(value["tableStyle"]["dataRow"]["borders"]["top"]["doubleSpacing"], 0.25);
-    assert_eq!(value["tableStyle"]["dataRow"]["borders"]["top"]["lineweightHundredths"], 50);
-    assert_eq!(value["tableStyle"]["dataRow"]["borders"]["top"]["color"]["aci"], 5);
-    assert_eq!(value["tableStyle"]["dataRow"]["borders"]["left"]["visible"], false);
+    assert_eq!(
+        value["tableStyle"]["dataRow"]["borders"]["top"]["doubleSpacing"],
+        0.25
+    );
+    assert_eq!(
+        value["tableStyle"]["dataRow"]["borders"]["top"]["lineweightHundredths"],
+        50
+    );
+    assert_eq!(
+        value["tableStyle"]["dataRow"]["borders"]["top"]["color"]["aci"],
+        5
+    );
+    assert_eq!(
+        value["tableStyle"]["dataRow"]["borders"]["left"]["visible"],
+        false
+    );
     assert_eq!(value["tableStyle"]["titleRow"]["textColor"]["aci"], 3);
 
     // A field this build does not model is refused as a whole line before any

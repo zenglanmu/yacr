@@ -488,12 +488,18 @@ pub(crate) fn a_tablestyle_border_state_write_keeps_each_edges_own_appearance() 
     }
     assert_eq!(hidden.top.color, Some([255, 0, 0]));
     assert_eq!(hidden.top.lineweight_hundredths, Some(25));
-    assert!((hidden.top.double_spacing - 0.25).abs() < 1e-9, "OFF keeps top spacing");
+    assert!(
+        (hidden.top.double_spacing - 0.25).abs() < 1e-9,
+        "OFF keeps top spacing"
+    );
     assert_eq!(hidden.right.color, Some([0, 255, 0]));
     assert_eq!(hidden.right.lineweight_hundredths, Some(50));
     assert_eq!(hidden.bottom.color, Some([0, 0, 255]));
     assert_eq!(hidden.bottom.lineweight_hundredths, Some(70));
-    assert!((hidden.bottom.double_spacing - 0.1).abs() < 1e-9, "OFF keeps bottom spacing");
+    assert!(
+        (hidden.bottom.double_spacing - 0.1).abs() < 1e-9,
+        "OFF keeps bottom spacing"
+    );
     assert_eq!(hidden.left.color, Some([255, 255, 0]));
     assert_eq!(hidden.left.lineweight_hundredths, Some(25));
 
@@ -526,12 +532,18 @@ pub(crate) fn a_tablestyle_border_state_write_keeps_each_edges_own_appearance() 
     }
     assert_eq!(shown.top.color, Some([255, 0, 0]));
     assert_eq!(shown.top.lineweight_hundredths, Some(25));
-    assert!((shown.top.double_spacing - 0.25).abs() < 1e-9, "ON keeps top spacing");
+    assert!(
+        (shown.top.double_spacing - 0.25).abs() < 1e-9,
+        "ON keeps top spacing"
+    );
     assert_eq!(shown.right.color, Some([0, 255, 0]));
     assert_eq!(shown.right.lineweight_hundredths, Some(50));
     assert_eq!(shown.bottom.color, Some([0, 0, 255]));
     assert_eq!(shown.bottom.lineweight_hundredths, Some(70));
-    assert!((shown.bottom.double_spacing - 0.1).abs() < 1e-9, "ON keeps bottom spacing");
+    assert!(
+        (shown.bottom.double_spacing - 0.1).abs() < 1e-9,
+        "ON keeps bottom spacing"
+    );
     assert_eq!(shown.left.color, Some([255, 255, 0]));
     assert_eq!(shown.left.lineweight_hundredths, Some(25));
     // The write keeps the table's derived display: the border re-resolution

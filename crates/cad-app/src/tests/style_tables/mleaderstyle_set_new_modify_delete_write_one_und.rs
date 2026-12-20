@@ -95,7 +95,11 @@ pub(crate) fn mleaderstyle_set_new_modify_delete_write_one_undo_each() {
         format!("{error}").contains("mleaderstyle.standard_undeletable"),
         "{error}"
     );
-    assert_eq!(undo_depth(&app), 3, "a refused Standard delete writes no undo step");
+    assert_eq!(
+        undo_depth(&app),
+        3,
+        "a refused Standard delete writes no undo step"
+    );
 }
 
 // ---------------------------------------------------------------------------

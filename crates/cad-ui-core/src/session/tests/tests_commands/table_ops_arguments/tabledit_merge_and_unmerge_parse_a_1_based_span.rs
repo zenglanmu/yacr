@@ -141,7 +141,10 @@ pub(crate) fn tablestyle_refuses_unknown_words_and_bad_values() {
     assert_eq!(parse_tablestyle_argument("TEXTANGLE 30"), None);
     assert_eq!(parse_tablestyle_argument("LINETYPE Continuous"), None);
     assert_eq!(parse_tablestyle_argument("Report FORMAT General"), None);
-    assert_eq!(parse_tablestyle_argument("ROW DATA LINETYPE Continuous"), None);
+    assert_eq!(
+        parse_tablestyle_argument("ROW DATA LINETYPE Continuous"),
+        None
+    );
     assert_eq!(parse_tablestyle_argument("ROW DATA ANNOTATIVE ON"), None);
     assert_eq!(parse_tablestyle_argument("ROW DATA COLOR 0"), None);
     assert_eq!(parse_tablestyle_argument("ROW DATA COLOR 256"), None);

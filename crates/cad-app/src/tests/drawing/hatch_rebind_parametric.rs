@@ -187,10 +187,7 @@ fn two_layer_circle_app(radius: f64, parameter: Option<f64>) -> (Application, Se
 
 /// Create a HATCH on `ids` and return its entity id.
 fn make_hatch(app: &mut Application, session: &mut SessionState, ids: &[u128]) -> u128 {
-    hatch::run(app, session, ids)
-        .expect("HATCH")
-        .objects[0]
-        .0
+    hatch::run(app, session, ids).expect("HATCH").objects[0].0
 }
 
 // ---------------------------------------------------------------------------
@@ -202,7 +199,10 @@ fn param_bind_and_value_edit_rebuild_the_circle_hatch_and_undo_redo_rederive() {
     let (mut app, mut session) = param::param_app(vec![hatch::circle(1, 0.0, 0.0, 0.0, 10.0)]);
     let hatch_id = make_hatch(&mut app, &mut session, &[1]);
     let created = stored_hatch(&app, hatch_id);
-    assert!(created.assoc().is_some(), "creation records the association");
+    assert!(
+        created.assoc().is_some(),
+        "creation records the association"
+    );
     assert_loop_radius(&created, 10.0);
 
     param::create(&mut app, &mut session, "r", ParamKind::Length, 20.0);
@@ -219,7 +219,11 @@ fn param_bind_and_value_edit_rebuild_the_circle_hatch_and_undo_redo_rederive() {
         vec![("radius".into(), Expr::Ref(seq))],
     )
     .expect("bind");
-    assert_eq!(revision(&app), Revision(before.0 + 1), "bind is one revision");
+    assert_eq!(
+        revision(&app),
+        Revision(before.0 + 1),
+        "bind is one revision"
+    );
     assert_eq!(undo_depth(&app), depth + 1, "bind is one undo step");
     assert_eq!(param::radius(&app, 1), 20.0);
     let after_bind = stored_hatch(&app, hatch_id);
@@ -241,7 +245,11 @@ fn param_bind_and_value_edit_rebuild_the_circle_hatch_and_undo_redo_rederive() {
     let before = revision(&app);
     let depth = undo_depth(&app);
     let outcome = param::set_property(&mut app, &mut session, "param.r", "30").expect("edit");
-    assert_eq!(revision(&app), Revision(before.0 + 1), "edit is one revision");
+    assert_eq!(
+        revision(&app),
+        Revision(before.0 + 1),
+        "edit is one revision"
+    );
     assert_eq!(undo_depth(&app), depth + 1, "edit is one undo step");
     assert_eq!(param::radius(&app, 1), 30.0);
     assert_loop_radius(&stored_hatch(&app, hatch_id), 30.0);
@@ -433,7 +441,11 @@ fn param_config_switch_rebuilds_the_hatch_without_an_undo_step() {
         }),
     )
     .expect("config small");
-    assert_eq!(param::radius(&app, 1), 5.0, "the overlay re-derives the circle");
+    assert_eq!(
+        param::radius(&app, 1),
+        5.0,
+        "the overlay re-derives the circle"
+    );
     let after = stored_hatch(&app, hatch_id);
     assert_eq!(after.assoc(), before.assoc(), "the association is kept");
     assert_ne!(
@@ -505,7 +517,11 @@ fn constraint_radius_rebuilds_the_circle_hatch_and_undo_restores_both() {
         other => panic!("expected a circle, got {other:?}"),
     }
     let after = stored_hatch(&app, hatch_id);
-    assert_eq!(after.assoc(), before.assoc(), "the closed circle keeps association");
+    assert_eq!(
+        after.assoc(),
+        before.assoc(),
+        "the closed circle keeps association"
+    );
     assert_loop_radius(&after, 7.0);
     assert!(has_diagnostic(&outcome, "hatch.rebuilt"));
     assert!(!has_diagnostic(&outcome, "hatch.association_lost"));
@@ -536,7 +552,10 @@ fn constraint_radius_rebuilds_the_circle_hatch_and_undo_restores_both() {
 fn constraint_length_with_a_coincident_ring_rebuilds_the_rectangle_hatch_and_undo_restores_it() {
     let (mut app, mut session, hatch_id) = rectangle_hatch_app();
     let before = stored_hatch(&app, hatch_id);
-    assert!(before.assoc().is_some(), "the stitched rectangle is associated");
+    assert!(
+        before.assoc().is_some(),
+        "the stitched rectangle is associated"
+    );
     coincident_ring(&mut app, &mut session).expect("the ring stays closed");
     // The coincident relations solve to a zero residual, so the geometry (and
     // therefore the hatch) is unchanged by adding them.
@@ -554,7 +573,11 @@ fn constraint_length_with_a_coincident_ring_rebuilds_the_rectangle_hatch_and_und
     )
     .expect("DIMCONSTRAINT LENGTH 12");
     let after = stored_hatch(&app, hatch_id);
-    assert_eq!(after.assoc(), before.assoc(), "the closed loop keeps association");
+    assert_eq!(
+        after.assoc(),
+        before.assoc(),
+        "the closed loop keeps association"
+    );
     assert_ne!(
         after.loops(),
         hatch_before_length.loops(),
@@ -661,7 +684,11 @@ fn constraint_skips_a_hatch_on_a_locked_or_frozen_layer() {
             before,
             "the locked/frozen hatch layer skips the rebuild and keeps its association"
         );
-        assert_eq!(undo_depth(&app), depth + 1, "the constraint is one undo step");
+        assert_eq!(
+            undo_depth(&app),
+            depth + 1,
+            "the constraint is one undo step"
+        );
         assert_eq!(
             update_ids(&outcome),
             vec![1],
