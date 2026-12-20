@@ -26,10 +26,10 @@ pub fn invalid_pdsize_argument_reason(text: &str) -> String {
 /// The stable rejection reason for a `LAYERSTATE` argument outside the grammar.
 pub fn invalid_layerstate_argument_reason(text: &str) -> String {
     format!(
-        "unsupported CAD command: {} (LAYERSTATE needs SAVE <name>, RESTORE <name>, LIST, \
-         DELETE <name>, EXPORT <name> <path.las>, IMPORT <path.las> [REPLACE], UPDATE <name> \
-         [DESCRIPTION \"<text>\"] [MASK <mask>] or RENAME <old> <new>; quote a name, path or \
-         description that contains spaces)",
+        "unsupported CAD command: {} (LAYERSTATE needs SAVE <name>, RESTORE <name>, \
+         RESTORE \"<name>\" MASK <mask>, LIST, DELETE <name>, EXPORT <name> <path.las>, \
+         IMPORT <path.las> [REPLACE], UPDATE <name> [DESCRIPTION \"<text>\"] [MASK <mask>] or \
+         RENAME <old> <new>; quote a name, path or description that contains spaces)",
         text.trim()
     )
 }

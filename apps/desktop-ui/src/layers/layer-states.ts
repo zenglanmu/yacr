@@ -19,7 +19,13 @@
 // replacing its description/restore mask. `Rename` is
 // `LAYERSTATE RENAME <old> <new>` (in place, order and metadata kept).
 // [`confirmLayerStateUpdate`] and [`confirmLayerStateRename`] check the host's
-// read-back instead of trusting the queued write.
+// read-back instead of trusting the queued write. `RESTORE` applies only the
+// checked bits of the state's restore mask (or an explicitly supplied mask) and
+// leaves unchecked properties at their current values; the dialog verifies the
+// result against the live layer table with [`confirmLayerStateRestore`].
+
+import { refreshLayers } from './layers-commands.ts';
+import type { LayerRow as LiveLayerRow } from './layers-wire.ts';
 
 /** The request-carrying host read for the saved layer states. */
 export const LAYER_STATES_COMMAND = 'cad_layer_states';
@@ -70,7 +76,11 @@ export interface LayerStateRow {
   readonly layerCount: number;
   /** Stored description; absent on a legacy/partial answer means the default. */
   readonly description?: string;
-  /** Stored raw `91` restore mask; absent means the full mask. */
+  /**
+   * Stored raw `91` restore mask. Absent on an older host that reports no mask:
+   * the UI shows all properties checked (the full mask) but sends only the
+   * older host's plain restore instead of the `RESTORE MASK` form.
+   */
   readonly restoreMask?: number;
   /** Raw `290` space value; absent means 0. Never interpreted as a layout. */
   readonly spaceRaw?: number;
@@ -139,10 +149,11 @@ export const LAYER_STATE_MANAGER_ACTIONS: readonly LayerStateManagerAction[] = [
 ];
 
 /**
- * The official `Layer properties to restore` order (11 checkboxes). Bit `i`
- * (`1 << i`) of the stored restore mask corresponds to entry `i`; the manager
- * shows and edits those bits, while `LAYERSTATE RESTORE` still applies the
- * whole snapshot (per-property gating is not modelled).
+ * The official `Layer properties to restore` order (11 checkboxes). The bits are
+ * the documented restore-property mask values, **not** the display order:
+ * `LAYER_STATE_PROPERTY_BITS[index]` is the bit entry `index` controls. The
+ * manager shows and edits those bits and `LAYERSTATE RESTORE` applies only the
+ * checked ones; unchecked properties keep their current value.
  */
 export const LAYER_STATE_PROPERTY_LABEL_KEYS: readonly string[] = [
   'layers.states.prop.on_off',
@@ -156,6 +167,19 @@ export const LAYER_STATE_PROPERTY_LABEL_KEYS: readonly string[] = [
   'layers.states.prop.transparency',
   'layers.states.prop.plot_style',
   'layers.states.prop.new_vp_frozen',
+];
+
+/**
+ * The restore-mask bit for each entry of [`LAYER_STATE_PROPERTY_LABEL_KEYS`] in
+ * the same order: On/Off `0x001`, Frozen `0x002`, current-VP visibility
+ * `0x200`, Locked `0x004`, Plot `0x008`, Color `0x020`, Linetype `0x040`,
+ * Lineweight `0x080`, Transparency `0x400`, Plot style `0x100`, New-VP frozen
+ * `0x010`. The current-VP visibility bit is stored verbatim, but a captured
+ * layer-state row has no per-viewport visibility, so restoring it applies
+ * nothing.
+ */
+export const LAYER_STATE_PROPERTY_BITS: readonly number[] = [
+  0x001, 0x002, 0x200, 0x004, 0x008, 0x020, 0x040, 0x080, 0x400, 0x100, 0x010,
 ];
 
 /** The official `Restore options` order (2 checkboxes); both stay disabled pending. */
@@ -248,6 +272,21 @@ function parseLayerStateLayerRow(value: unknown): LayerStateLayerRow | null {
   };
 }
 
+/** Rows whose host answer omitted `restoreMask` (legacy host shape). */
+const LEGACY_MASK_ROWS = new WeakSet<LayerStateRow>();
+
+/**
+ * Whether the host answer that produced this row reported a restore mask.
+ *
+ * A legacy answer that omits the field still normalises to the full mask
+ * ([`LAYER_STATE_MASK_ALL`], the documented default), but the dialog must not
+ * send that host the new `RESTORE ... MASK` form: it falls back to the plain
+ * full-snapshot restore (or reports that only-all is supported).
+ */
+export function layerStateRowReportsMask(row: LayerStateRow): boolean {
+  return !LEGACY_MASK_ROWS.has(row);
+}
+
 /**
  * Normalise one `cad_layer_states` answer.
  *
@@ -255,8 +294,10 @@ function parseLayerStateLayerRow(value: unknown): LayerStateLayerRow | null {
  * non-negative integer layer count are dropped instead of invented, repeated
  * names keep their first occurrence, and the cap is the host's own number (or
  * `0` when absent/malformed). The optional metadata block keeps the documented
- * defaults when a legacy/partial answer omits it; a present malformed field
- * drops the row rather than inventing a value. `states` is always a fresh array.
+ * defaults when a legacy/partial answer omits it (`restoreMask` defaults to the
+ * full mask, tracked with [`layerStateRowReportsMask`] so the dialog can tell
+ * an older host apart); a present malformed field drops the row rather than
+ * inventing a value. `states` is always a fresh array.
  */
 export function parseLayerStatesAnswer(answer: unknown): LayerStatesAnswer {
   const source = recordOf(answer);
@@ -275,7 +316,10 @@ export function parseLayerStatesAnswer(answer: unknown): LayerStatesAnswer {
     if (layerCount === null) continue;
     const description = fields.description === undefined ? '' : fields.description;
     if (typeof description !== 'string') continue;
-    const restoreMask = fields.restoreMask === undefined ? LAYER_STATE_MASK_ALL : fields.restoreMask;
+    // An older host that omits the mask restores the whole snapshot: normalise
+    // to the documented full mask but remember the field was not reported.
+    const maskReported = fields.restoreMask !== undefined;
+    const restoreMask = maskReported ? fields.restoreMask : LAYER_STATE_MASK_ALL;
     if (!isInt32(restoreMask)) continue;
     const rawSpace = fields.spaceRaw === undefined ? 0 : fields.spaceRaw;
     if (rawSpace !== 0 && rawSpace !== 1) continue;
@@ -297,7 +341,16 @@ export function parseLayerStatesAnswer(answer: unknown): LayerStatesAnswer {
       layers = parsed;
     }
     seen.add(name);
-    states.push({ name, layerCount, description, restoreMask, spaceRaw, layers });
+    const stateRow: LayerStateRow = {
+      name,
+      layerCount,
+      description,
+      restoreMask,
+      spaceRaw,
+      layers,
+    };
+    if (!maskReported) LEGACY_MASK_ROWS.add(stateRow);
+    states.push(stateRow);
   }
   const rawCap = source?.cap;
   const cap = typeof rawCap === 'number' && Number.isSafeInteger(rawCap) && rawCap >= 0 ? rawCap : 0;
@@ -327,6 +380,21 @@ export function layerStateCommand(action: LayerStateAction, name: unknown): stri
   return null;
 }
 
+/**
+ * The real mask-carrying restore line:
+ * `LAYERSTATE RESTORE "<name>" MASK <mask>`.
+ *
+ * The host applies only the checked properties and writes the supplied mask
+ * back to the state (preserving unknown upper bits). `null` means the name or
+ * mask cannot be carried by the typed grammar; an older host whose answer has
+ * no restore mask must keep using the plain [`layerStateCommand`] restore.
+ */
+export function layerStateRestoreCommand(name: unknown, restoreMask: unknown): string | null {
+  const state = stateNameToken(name);
+  if (state === null || !isInt32(restoreMask)) return null;
+  return `${LAYERSTATE_COMMAND} RESTORE ${quotedToken(state)} MASK ${restoreMask}`;
+}
+
 /** Trim and validate a state name carried by a quoted command token. */
 function stateNameToken(name: unknown): string | null {
   if (typeof name !== 'string') return null;
@@ -353,23 +421,30 @@ export function normalizeLayerStateDescription(description: unknown): string | n
   return description.trim();
 }
 
-/** Whether bit `index` (0..10, matching the 11 property labels) is set in `mask`. */
+/**
+ * Whether the bit for property label `index` (0..10, official display order)
+ * is set in `mask`. The bit comes from [`LAYER_STATE_PROPERTY_BITS`], not the
+ * display index.
+ */
 export function layerStateMaskHasBit(mask: number, index: number): boolean {
   if (!isInt32(mask) || !Number.isInteger(index) || index < 0 || index >= LAYER_STATE_PROPERTY_COUNT) {
     return false;
   }
-  return ((mask >> index) & 1) === 1;
+  const bit = LAYER_STATE_PROPERTY_BITS[index] ?? 0;
+  return (mask & bit) === bit;
 }
 
 /**
- * Toggle bit `index` of a stored restore mask, preserving the other 31 bits and
- * returning a signed 32-bit integer (the wire/store spelling of `i32`).
+ * Toggle the bit for property label `index` of a stored restore mask,
+ * preserving the other 31 bits and returning a signed 32-bit integer (the
+ * wire/store spelling of `i32`).
  */
 export function toggleLayerStateMaskBit(mask: number, index: number): number {
   if (!isInt32(mask) || !Number.isInteger(index) || index < 0 || index >= LAYER_STATE_PROPERTY_COUNT) {
     return mask;
   }
-  return (mask ^ (1 << index)) | 0;
+  const bit = LAYER_STATE_PROPERTY_BITS[index] ?? 0;
+  return (mask ^ bit) | 0;
 }
 
 /** The bits of `mask` outside the 11 exposed properties (`0` when none). */
@@ -703,6 +778,190 @@ export function confirmLayerStateRename(
     return { kind: 'metadata_mismatch', layerCount: newRow.layerCount };
   }
   return { kind: 'ok', name: newRow.name, layerCount: newRow.layerCount };
+}
+
+/** The text of one thrown value, never empty (`unknown` fallback). */
+export function reasonText(error: unknown): string {
+  const text = error instanceof Error ? error.message : String(error ?? '');
+  return text || 'unknown';
+}
+
+/** Wait one tick (the dialog's read-back polling step). */
+export function sleep(ms: number): Promise<void> {
+  return new Promise(resolve => { setTimeout(resolve, ms); });
+}
+
+/** Read the latest host layer-state answer once, tolerating a just-queued write. */
+export async function pollLayerStates(
+  invoke: Invoke,
+  settled: (answer: LayerStatesAnswer) => boolean,
+  attempts = 5,
+): Promise<LayerStatesAnswer | null> {
+  let latest: LayerStatesAnswer | null = null;
+  for (let attempt = 0; attempt < Math.max(1, attempts); attempt += 1) {
+    await sleep(70);
+    try {
+      latest = await readLayerStates(invoke);
+    } catch {
+      latest = null;
+    }
+    if (latest && settled(latest)) break;
+  }
+  return latest;
+}
+
+/** The open drawing's own layer-row count, or `null` when `cad_layers` refuses. */
+export async function liveLayerCount(invoke: Invoke): Promise<number | null> {
+  const answer = await refreshLayers(invoke);
+  return answer.kind === 'ok' ? answer.layers.length : null;
+}
+
+/** The result of checking one `LAYERSTATE RESTORE` against the live layer read. */
+export type LayerStateRestoreVerdict =
+  | {
+    readonly kind: 'ok';
+    readonly checked: number;
+    readonly layers: number;
+  }
+  | {
+    readonly kind: 'unverified';
+    readonly checked: number;
+    readonly reason: 'no_layers' | 'no_checkable_property';
+  }
+  | {
+    readonly kind: 'property_mismatch';
+    readonly layer: string;
+    /** i18n key of the mismatching property label. */
+    readonly propertyKey: string;
+    readonly expected: string;
+    readonly actual: string;
+  }
+  | { readonly kind: 'missing_layer'; readonly layer: string };
+
+/** The properties the live `cad_layers` read exposes, with their label index. */
+const RESTORE_CHECKABLE: readonly (readonly [number, string])[] = [
+  [0, 'layers.states.prop.on_off'],
+  [1, 'layers.states.prop.frozen'],
+  [3, 'layers.states.prop.locked'],
+  [4, 'layers.states.prop.plot'],
+  [5, 'layers.states.prop.color'],
+  [6, 'layers.states.prop.linetype'],
+  [7, 'layers.states.prop.lineweight'],
+  [8, 'layers.states.prop.transparency'],
+];
+
+/** Canonical wire spelling of a saved layer lineweight. */
+function savedLineweightText(lineweight: number): string {
+  if (lineweight === -1) return 'ByLayer';
+  if (lineweight === -3) return 'Default';
+  return String(lineweight);
+}
+
+/** Canonical `cad_layers` transparency spelling of a saved opacity. */
+function savedTransparencyText(opacity: number): string {
+  if (Number.isFinite(opacity) && opacity >= 0 && opacity <= 1) {
+    return String(Math.round((1 - opacity) * 100));
+  }
+  return `opacity:${opacity}`;
+}
+
+function savedColorHex(rgb: readonly number[]): string {
+  return `#${rgb.slice(0, 3).map(value => value.toString(16).padStart(2, '0')).join('')}`;
+}
+
+/**
+ * Check the live layer table after a restore against the saved rows and the
+ * effective restore mask.
+ *
+ * Only the checked properties that the live `cad_layers` read exposes are
+ * compared (On/Off, Frozen, Locked, Plot, Color, Linetype, Lineweight,
+ * Transparency). A saved row whose layer no longer exists (`name: null`) is
+ * skipped like the host does; a saved row with a live name missing from the
+ * read is a `missing_layer`. When no checkable property is checked, or no
+ * saved row names a live layer, the result is `unverified` — never an assumed
+ * success. Current-VP visibility, plot style and new-viewport freeze are not
+ * exposed by the live read.
+ */
+export function confirmLayerStateRestore(
+  row: LayerStateRow,
+  liveLayers: readonly LiveLayerRow[],
+  restoreMask: number,
+): LayerStateRestoreVerdict {
+  const savedLayers = row.layers ?? [];
+  const checkable = RESTORE_CHECKABLE.filter(([index]) => layerStateMaskHasBit(restoreMask, index));
+  if (checkable.length === 0) {
+    return { kind: 'unverified', checked: 0, reason: 'no_checkable_property' };
+  }
+  if (savedLayers.length === 0) {
+    return { kind: 'unverified', checked: 0, reason: 'no_layers' };
+  }
+  const byName = new Map<string, LiveLayerRow>();
+  for (const live of liveLayers) byName.set(live.name, live);
+  let layers = 0;
+  for (const saved of savedLayers) {
+    if (saved.name === null) continue;
+    const live = byName.get(saved.name);
+    if (!live) return { kind: 'missing_layer', layer: saved.name };
+    for (const [index, propertyKey] of checkable) {
+      let expected: string | null = null;
+      let actual: string | null = null;
+      if (index === 0) {
+        expected = String(saved.off); actual = String(live.off);
+      } else if (index === 1) {
+        expected = String(saved.frozen); actual = String(live.frozen);
+      } else if (index === 3) {
+        expected = String(saved.locked); actual = String(live.locked);
+      } else if (index === 4) {
+        expected = String(saved.plottable); actual = String(live.plottable);
+      } else if (index === 5) {
+        expected = `${saved.colorAci ?? 'none'}:${savedColorHex(saved.colorRgb)}`;
+        actual = `${live.color.aci ?? 'none'}:${live.color.rgb.toLowerCase()}`;
+      } else if (index === 6) {
+        expected = saved.linetype; actual = live.linetype;
+      } else if (index === 7) {
+        expected = savedLineweightText(saved.lineweight); actual = live.lineweight;
+      } else if (index === 8) {
+        expected = savedTransparencyText(saved.opacity); actual = live.transparency;
+      }
+      if (expected !== null && actual !== null && expected !== actual) {
+        return { kind: 'property_mismatch', layer: saved.name, propertyKey, expected, actual };
+      }
+    }
+    layers += 1;
+  }
+  if (layers === 0) return { kind: 'unverified', checked: checkable.length, reason: 'no_layers' };
+  return { kind: 'ok', checked: checkable.length, layers };
+}
+
+/**
+ * Read the host answer and the live layer table after a restore, retrying a few
+ * ticks while the change settles, and verify it. The returned `latest` is the
+ * last states answer read (possibly `null` when the read failed).
+ */
+export async function restoreLayerStateAndConfirm(
+  invoke: Invoke,
+  row: LayerStateRow,
+  restoreMask: number,
+  attempts = 5,
+): Promise<{ readonly latest: LayerStatesAnswer | null; readonly verdict: LayerStateRestoreVerdict }> {
+  let latest: LayerStatesAnswer | null = null;
+  let verdict: LayerStateRestoreVerdict = { kind: 'unverified', checked: 0, reason: 'no_layers' };
+  for (let attempt = 0; attempt < Math.max(1, attempts); attempt += 1) {
+    await new Promise<void>(resolve => { setTimeout(resolve, 70); });
+    try {
+      latest = await readLayerStates(invoke);
+    } catch {
+      // keep the previous answer; the live read below decides the verdict
+    }
+    const live = await refreshLayers(invoke);
+    if (live.kind !== 'ok') {
+      verdict = { kind: 'unverified', checked: 0, reason: 'no_layers' };
+      continue;
+    }
+    verdict = confirmLayerStateRestore(row, live.layers, restoreMask);
+    if (verdict.kind === 'ok' || verdict.kind === 'unverified') break;
+  }
+  return { latest, verdict };
 }
 
 /** Whether a host error sentence is a layer-state refusal worth showing in the dialog. */

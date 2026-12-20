@@ -13,8 +13,8 @@
 //! The block is the archive seed only: `new`/import build a fresh session (an
 //! empty store) and never inherit the previous document's states. A state whose
 //! layer was deleted after it was saved stays stored — `LAYERSTATE RESTORE`
-//! refuses it with `layerstate.dangling_layer`, which is the honest report, so
-//! the conversion here does not filter rows.
+//! skips the missing rows and reports them (a missing saved active layer leaves
+//! the current layer unchanged), so the conversion here does not filter rows.
 
 use super::*;
 

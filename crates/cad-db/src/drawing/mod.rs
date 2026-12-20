@@ -87,8 +87,11 @@ pub use layer_edit::{DEFAULT_LAYER_NAME, ILLEGAL_LAYER_NAME_CHARS};
 pub use layer_inherit::LayerScope;
 pub use layer_patch::{LayerPatch, LayerRow};
 pub use layer_states::{
-    DocumentLayerStates, NamedLayerStateRecord, LAYER_STATE_CAP, LAYER_STATE_RESTORE_MASK_ALL,
-    LAYER_STATE_SPACE_MODEL,
+    DocumentLayerStates, NamedLayerStateRecord, LAYER_STATE_CAP, LAYER_STATE_MASK_COLOR,
+    LAYER_STATE_MASK_CURRENT_VIEWPORT, LAYER_STATE_MASK_FROZEN, LAYER_STATE_MASK_LINETYPE,
+    LAYER_STATE_MASK_LINEWEIGHT, LAYER_STATE_MASK_LOCKED, LAYER_STATE_MASK_NEW_VIEWPORT,
+    LAYER_STATE_MASK_ON_OFF, LAYER_STATE_MASK_PLOT, LAYER_STATE_MASK_PLOT_STYLE,
+    LAYER_STATE_MASK_TRANSPARENCY, LAYER_STATE_RESTORE_MASK_ALL, LAYER_STATE_SPACE_MODEL,
 };
 pub(crate) use layout_edit::{validate_viewport_frames, validate_viewport_frames_after_batch};
 pub use layout_edit::{LayoutPatch, LayoutRow, ILLEGAL_LAYOUT_NAME_CHARS, MAX_LAYOUT_NAME_CHARS};

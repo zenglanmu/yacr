@@ -178,10 +178,10 @@ pub struct RenameCommand {
 }
 /// The option of a typed `LAYERSTATE <option>` line: `SAVE <name>`,
 /// `SAVE "<name>" [DESCRIPTION "<text>"] [MASK <mask>]`, `UPDATE <name>`,
-/// `RENAME <old> <new>`, `RESTORE <name>`, `LIST`, `DELETE <name>`,
-/// `EXPORT <name> <path.las>` or `IMPORT <path.las> [REPLACE]` (grammar in
-/// `cad-ui-core`; the two file options are handled by the session's
-/// host-file bridge).
+/// `RENAME <old> <new>`, `RESTORE <name>`, `RESTORE "<name>" MASK <mask>`,
+/// `LIST`, `DELETE <name>`, `EXPORT <name> <path.las>` or
+/// `IMPORT <path.las> [REPLACE]` (grammar in `cad-ui-core`; the two file
+/// options are handled by the session's host-file bridge).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LayerStateCommand {
     /// Snapshot the layer attributes, active layer and overrides.
@@ -204,8 +204,14 @@ pub enum LayerStateCommand {
     /// Rename one stored state in place (order, layers and metadata kept).
     Rename { old: String, new: String },
     /// Apply a saved snapshot (layer-table write; records one layer-patch undo
-    /// step for the changed rows).
+    /// step for the changed rows). The stored `restore_mask` decides which
+    /// properties are applied; the active layer is restored independently of the
+    /// mask when it still exists and would be visible.
     Restore(String),
+    /// Apply a saved snapshot with an explicit restore mask instead of the
+    /// stored one (`RESTORE "<name>" MASK <mask>`); the reported mask is also
+    /// written back to the state, preserving unknown upper bits.
+    RestoreWithMask { name: String, restore_mask: i32 },
     /// Report the saved names; writes nothing.
     List,
     /// Drop one saved snapshot.

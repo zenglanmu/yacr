@@ -1,13 +1,9 @@
 // Layer States Manager: reads `cad_layer_states` and writes through the shared
-// command funnel with the typed `LAYERSTATE` grammar.
-//
-// Real host work: New/Update (Save current layer table with description and
-// restore mask), Rename (in place), Delete, Restore, Import/Export (.las).
-// Every success is confirmed by a read-back of the host's own answer.
-// `Edit...` opens the read-only Layer State dialog showing the captured layer
-// table. Remaining disabled controls are named pending items: the Xref filter,
-// the two Restore options, Help and Select layers to add. The 11 restore-mask
-// checkboxes are real stored bits, but Restore still applies the whole snapshot.
+// `LAYERSTATE` command funnel. New/Update, Rename, Delete, Restore and
+// Import/Export are real host writes; Restore applies only the checked
+// restore-mask bits (unchecked properties keep their values) and is confirmed by
+// reading the live layer table back. `Edit...` is a read-only view. The Xref
+// filter, the two Restore options, Help and Select layers to add stay pending.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons.tsx';
@@ -32,32 +28,32 @@ import {
   layerStateMaskHasBit,
   layerStateMaskUnknownBits,
   layerStateRenameCommand,
+  layerStateRestoreCommand,
+  layerStateRowReportsMask,
   layerStateSaveCommand,
   layerStateUpdateCommand,
+  liveLayerCount,
   normalizeLayerStateDescription,
+  pollLayerStates,
   readLayerStates,
+  reasonText,
+  restoreLayerStateAndConfirm,
+  sleep,
   toggleLayerStateMaskBit,
 } from '../layers/layer-states.ts';
 import type {
   LayerStateRenameVerdict,
+  LayerStateRestoreVerdict,
   LayerStateRow,
   LayerStatesAnswer,
   LayerStateUpdateVerdict,
 } from '../layers/layer-states.ts';
-import { refreshLayers } from '../layers/layers-commands.ts';
 import { LayerStateEditDialog } from './LayerStateEditDialog.tsx';
 import './layer-states.css';
 export interface LayerStatesDialogProps {
   readonly onClose: () => void;
   /** Called after a successful restore so the layer table is re-read. */
   readonly onChanged?: () => void;
-}
-function reasonText(error: unknown): string {
-  const text = error instanceof Error ? error.message : String(error ?? '');
-  return text || 'unknown';
-}
-function sleep(ms: number): Promise<void> {
-  return new Promise(resolve => { setTimeout(resolve, ms); });
 }
 export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps) {
   const { t } = useI18n();
@@ -181,30 +177,20 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [confirmDelete, editName, onClose, renameOld]);
-  async function pollStates(
-    settled: (answer: LayerStatesAnswer) => boolean,
-  ): Promise<LayerStatesAnswer | null> {
-    let latest: LayerStatesAnswer | null = null;
-    for (let attempt = 0; attempt < 5; attempt += 1) {
-      await sleep(70);
-      try {
-        latest = await readLayerStates(invoke);
-      } catch {
-        latest = null;
-      }
-      if (latest && settled(latest)) break;
-    }
-    return latest;
-  }
-  /** The drawing's own layer-row count, or `null` when `cad_layers` refuses. */
-  async function liveLayerCount(): Promise<number | null> {
-    const answer = await refreshLayers(invoke);
-    return answer.kind === 'ok' ? answer.layers.length : null;
-  }
   async function runRestoreOrDelete(action: 'restore' | 'delete', rawName: string): Promise<void> {
     if (busy) return;
     const name = rawName.trim();
-    const line = layerStateCommand(action, name);
+    const row = action === 'restore' ? findLayerStateRow({ states, cap }, name) : null;
+    let line: string | null;
+    if (action === 'restore' && row && layerStateRowReportsMask(row)) {
+      line = layerStateRestoreCommand(name, maskDraft);
+    } else if (action === 'restore' && maskDraft !== LAYER_STATE_MASK_ALL) {
+      setError(t('layers.states.restore_mask_unsupported_host', { name }));
+      setNotice(null);
+      return;
+    } else {
+      line = layerStateCommand(action, name);
+    }
     if (!line) {
       setError(t('layers.states.name_empty'));
       setNotice(null);
@@ -216,10 +202,18 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
     const beforeStatus = statusErrorRef.current;
     try {
       await shell.submitCommand(line);
-      const latest = await pollStates(next => {
-        const has = next.states.some(row => row.name === name);
-        return action === 'delete' ? !has : true;
-      });
+      let latest: LayerStatesAnswer | null;
+      let restoreVerdict: LayerStateRestoreVerdict | null = null;
+      if (action === 'restore' && row) {
+        const confirmed = await restoreLayerStateAndConfirm(invoke, row, maskDraft);
+        latest = confirmed.latest;
+        restoreVerdict = confirmed.verdict;
+      } else {
+        latest = await pollLayerStates(invoke, next => {
+          const has = next.states.some(stateRow => stateRow.name === name);
+          return action === 'delete' ? !has : true;
+        });
+      }
       const hostReason = statusErrorRef.current;
       const hostRefused = hostReason !== null && hostReason !== beforeStatus && isLayerStateError(hostReason);
       if (latest) applyAnswer(latest);
@@ -228,16 +222,26 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
         return;
       }
       if (action === 'restore') {
-        setNotice(t('layers.states.restored', { name }));
-        onChanged?.();
-      } else {
-        if (latest && latest.states.some(row => row.name === name)) {
-          setError(t('layers.states.write_failed'));
-          return;
+        if (restoreVerdict?.kind === 'ok') {
+          setNotice(t('layers.states.restored', { name }));
+          onChanged?.();
+        } else if (restoreVerdict?.kind === 'property_mismatch') {
+          setError(t('layers.states.restore_mismatch', {
+            name, layer: restoreVerdict.layer, property: t(restoreVerdict.propertyKey),
+          }));
+        } else if (restoreVerdict?.kind === 'missing_layer') {
+          setError(t('layers.states.restore_missing_layer', { name, layer: restoreVerdict.layer }));
+        } else {
+          setError(t('layers.states.restore_unconfirmed', { name }));
         }
-        setConfirmDelete(null);
-        setNotice(t('layers.states.deleted', { name }));
+        return;
       }
+      if (latest && latest.states.some(stateRow => stateRow.name === name)) {
+        setError(t('layers.states.write_failed'));
+        return;
+      }
+      setConfirmDelete(null);
+      setNotice(t('layers.states.deleted', { name }));
     } catch (writeError) {
       const reason = reasonText(writeError);
       setError(isLayerStateError(reason) ? reason : t('layers.states.write_failed'));
@@ -284,7 +288,7 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
           latest = null;
         }
         if (!latest) continue;
-        verdict = confirmLayerStateUpdate(name, await liveLayerCount(), latest, description, maskDraft);
+        verdict = confirmLayerStateUpdate(name, await liveLayerCount(invoke), latest, description, maskDraft);
         if (verdict.kind === 'ok') break;
       }
       if (latest) applyAnswer(latest);
@@ -868,7 +872,7 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
               </fieldset>
             </div>
             {/* The 11 restore-mask bits are real stored values: checked from the
-                selected state's mask and written by New/Update. */}
+                selected state's mask, gate Restore, and are written by New/Update or RESTORE MASK. */}
             <fieldset
               id="layer-states-properties"
               className="layer-states__group layer-states__properties"

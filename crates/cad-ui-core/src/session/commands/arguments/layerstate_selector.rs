@@ -429,8 +429,12 @@ pub enum LayerStateOption {
     },
     /// Rename one stored state in place (order, layers and metadata kept).
     Rename { old: String, new: String },
-    /// Apply a saved snapshot.
+    /// Apply a saved snapshot using its stored restore mask.
     Restore(String),
+    /// Apply a saved snapshot with an explicit restore mask
+    /// (`RESTORE "<name>" MASK <mask>`); the mask is also written back to the
+    /// state so later plain restores keep the choice.
+    RestoreWithMask { name: String, restore_mask: i32 },
     /// Report every saved name.
     List,
     /// Drop one saved snapshot.
@@ -476,8 +480,8 @@ fn parse_quoted_state_metadata(rest: &str) -> Option<(String, Option<String>, Op
 }
 
 /// Parse the argument of a `LAYERSTATE` selector:
-/// `SAVE <name>`, `RESTORE <name>`, `LIST`, `DELETE <name>`,
-/// `EXPORT <name> <path.las>`, `IMPORT <path.las> [REPLACE]`,
+/// `SAVE <name>`, `RESTORE <name>`, `RESTORE "<name>" MASK <mask>`, `LIST`,
+/// `DELETE <name>`, `EXPORT <name> <path.las>`, `IMPORT <path.las> [REPLACE]`,
 /// `UPDATE <name> [DESCRIPTION <text>] [MASK <mask>]` or
 /// `RENAME <old> <new>`.
 ///
@@ -487,7 +491,9 @@ fn parse_quoted_state_metadata(rest: &str) -> Option<(String, Option<String>, Op
 /// keyword are refused with `None`, which the caller turns into
 /// [`invalid_layerstate_argument_reason`]. A quoted `SAVE`/`UPDATE` remainder
 /// may carry optional `DESCRIPTION "<text>"` and `MASK <i32>` pairs; a
-/// description is carried verbatim (including an explicit empty `""`). `EXPORT`,
+/// quoted `RESTORE` remainder may carry only `MASK <i32>` (a description is
+/// refused because restore does not write metadata). A description is carried
+/// verbatim (including an explicit empty `""`). `EXPORT`,
 /// `IMPORT` and `RENAME` split their remainder with [`split_quoted_tokens`]
 /// because they carry two arguments (quote a name or path that contains
 /// spaces); `IMPORT` accepts one optional case-insensitive `REPLACE`. Nothing
@@ -544,7 +550,22 @@ pub fn parse_layerstate_argument(argument: &str) -> Option<LayerStateOption> {
                 _ => None,
             }
         }
-        "RESTORE" if !rest.is_empty() => Some(LayerStateOption::Restore(rest.to_string())),
+        "RESTORE" if !rest.is_empty() => {
+            if rest.starts_with('"') {
+                let (name, description, restore_mask) = parse_quoted_state_metadata(rest)?;
+                if description.is_some() {
+                    return None;
+                }
+                match restore_mask {
+                    Some(restore_mask) => {
+                        Some(LayerStateOption::RestoreWithMask { name, restore_mask })
+                    }
+                    None => Some(LayerStateOption::Restore(name)),
+                }
+            } else {
+                Some(LayerStateOption::Restore(rest.to_string()))
+            }
+        }
         "DELETE" if !rest.is_empty() => Some(LayerStateOption::Delete(rest.to_string())),
         "EXPORT" => {
             let tokens = split_quoted_tokens(rest)?;

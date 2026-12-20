@@ -6,8 +6,9 @@
 //! header-only without writing a drawing row); `RESTORE` writes
 //! the layer table and records **one** undo step with every changed row (undo
 //! restores the attributes; the restored active layer/overrides are session state
-//! and are not undone). Refusals: an unknown name, a bare selector, and a snapshot
-//! naming a layer that no longer exists.
+//! and are not undone). Refusals: an unknown name and a bare selector. A saved
+//! row whose layer no longer exists is skipped and reported; a missing saved
+//! active layer leaves the current layer unchanged.
 
 use super::*;
 use cad_db::DrawingDatabaseBuilder;
@@ -204,11 +205,11 @@ fn layerstate_refuses_an_unknown_name_and_a_bare_selector() {
 }
 
 #[test]
-fn layerstate_refuses_restoring_a_snapshot_whose_layer_is_gone() {
+fn layerstate_restore_skips_snapshot_rows_whose_layers_are_gone() {
     let (mut app, mut session) = app_with(layers(), vec![line(1, LayerId(3), 0.0)]);
     save(&mut app, &mut session, "S1").expect("SAVE");
 
-    // Replace the drawing with one that lost layer 3.
+    // Replace the drawing with one that lost layers 3 and 5.
     let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
     builder
         .insert_layer(Layer {
@@ -224,9 +225,24 @@ fn layerstate_refuses_restoring_a_snapshot_whose_layer_is_gone() {
         .drawing = Arc::new(builder.finish().unwrap());
 
     let before = state(&app);
-    let error = restore(&mut app, &mut session, "S1").expect_err("dangling layer");
-    assert!(refusal(error).starts_with("layerstate.dangling_layer:"));
-    assert_untouched(&app, before);
+    let outcome = restore(&mut app, &mut session, "S1").expect("missing rows are skipped");
+    assert_eq!(diagnostic_codes(&outcome), vec!["layerstate.restored"]);
+    let message = &outcome.diagnostics[0].message;
+    assert!(
+        message.contains("2 missing saved layer row(s) skipped"),
+        "{message}"
+    );
+    assert!(message.contains("layer ids [3, 5]"), "{message}");
+    assert_eq!(
+        state(&app),
+        before,
+        "no existing row changed, so no revision or undo step is recorded"
+    );
+    assert_eq!(
+        session.active_layer,
+        LayerId(0),
+        "the saved active layer 0 still exists and is restored"
+    );
 }
 
 #[test]
