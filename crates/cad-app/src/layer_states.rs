@@ -56,6 +56,13 @@ pub const LAYER_STATE_CAP: usize = 32;
 pub struct NamedLayerState {
     /// Stored name, trimmed (never empty: the command line parser refuses that).
     pub name: String,
+    /// Optional description (empty for a state saved by `LAYERSTATE SAVE`).
+    pub description: String,
+    /// The `91` restore-property mask (full mask for a native save; verbatim
+    /// for a `.las` import).
+    pub restore_mask: i32,
+    /// The raw `290` space value (`0` for a native save; verbatim on import).
+    pub space_raw: u8,
     /// The attributes of every layer row at save time, keyed by layer id.
     pub attributes: BTreeMap<LayerId, LayerAttributes>,
     /// The session's active layer at save time.
@@ -129,6 +136,33 @@ impl LayerStates {
         active_layer: LayerId,
         overrides: LayerOverrideSet,
     ) -> bool {
+        self.save_with_metadata(
+            name,
+            String::new(),
+            cad_db::LAYER_STATE_RESTORE_MASK_ALL,
+            cad_db::LAYER_STATE_SPACE_MODEL,
+            attributes,
+            active_layer,
+            overrides,
+        )
+    }
+
+    /// Save one named state with its full metadata block.
+    ///
+    /// `LAYERSTATE SAVE` uses the documented defaults through [`Self::save`];
+    /// `LAYERSTATE IMPORT` carries the description, restore mask and raw space
+    /// value read from the `.las` file. The replacement/cap rules are identical.
+    #[allow(clippy::too_many_arguments)]
+    pub fn save_with_metadata(
+        &mut self,
+        name: &str,
+        description: String,
+        restore_mask: i32,
+        space_raw: u8,
+        attributes: BTreeMap<LayerId, LayerAttributes>,
+        active_layer: LayerId,
+        overrides: LayerOverrideSet,
+    ) -> bool {
         let name = name.trim();
         if let Some(index) = self
             .snapshots
@@ -138,6 +172,9 @@ impl LayerStates {
             self.snapshots.remove(index);
             self.snapshots.push_back(NamedLayerState {
                 name: name.to_string(),
+                description,
+                restore_mask,
+                space_raw,
                 attributes,
                 active_layer,
                 overrides,
@@ -149,6 +186,9 @@ impl LayerStates {
         }
         self.snapshots.push_back(NamedLayerState {
             name: name.to_string(),
+            description,
+            restore_mask,
+            space_raw,
             attributes,
             active_layer,
             overrides,

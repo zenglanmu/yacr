@@ -45,6 +45,9 @@ fn fixture_with_layer_states() -> (DrawingDatabase, crate::DocumentLayerStates) 
     captured.insert(LayerId(1), walls);
     let block = crate::DocumentLayerStates::new(vec![crate::NamedLayerStateRecord {
         name: "Plan A".into(),
+        description: String::new(),
+        restore_mask: crate::LAYER_STATE_RESTORE_MASK_ALL,
+        space_raw: crate::LAYER_STATE_SPACE_MODEL,
         attributes: captured,
         active_layer: LayerId(1),
         overrides: BTreeMap::from([(LayerId(0), false)]),
@@ -85,6 +88,9 @@ fn named_layer_states_round_trip_through_the_header_block() {
         2
     );
     assert_eq!(rows[0]["overrides"][0]["visible"], Value::Bool(false));
+    assert!(rows[0].get("description").is_none(), "default description not written");
+    assert!(rows[0].get("restore_mask").is_none(), "default mask not written");
+    assert!(rows[0].get("space_raw").is_none(), "default space not written");
 
     let loaded = DrawingDatabase::from_snapshot(&snapshot).expect("hydrate");
     assert_eq!(
@@ -98,6 +104,54 @@ fn named_layer_states_round_trip_through_the_header_block() {
         resaved.header.variables["layer_states"],
         snapshot.header.variables["layer_states"]
     );
+}
+
+#[test]
+fn layer_state_metadata_is_optional_and_round_trips_only_when_non_default() {
+    let mut b = DrawingDatabaseBuilder::new(DatabaseId(8));
+    b.insert_layer(Layer {
+        id: LayerId(0),
+        name: "0".into(),
+        visible: true,
+    })
+    .unwrap();
+    let block = crate::DocumentLayerStates::new(vec![crate::NamedLayerStateRecord {
+        name: "Imported".into(),
+        description: "from a .las export".into(),
+        restore_mask: 363,
+        space_raw: 1,
+        attributes: BTreeMap::from([(LayerId(0), LayerAttributes::default())]),
+        active_layer: LayerId(0),
+        overrides: BTreeMap::new(),
+    }])
+    .unwrap();
+    b.set_layer_states(block.clone()).unwrap();
+    let snapshot = snapshot_of(&b.finish().unwrap());
+    let row = &snapshot.header.variables["layer_states"][0];
+    assert_eq!(row["description"], Value::from("from a .las export"));
+    assert_eq!(row["restore_mask"], Value::from(363));
+    assert_eq!(row["space_raw"], Value::from(1));
+    let loaded = DrawingDatabase::from_snapshot(&snapshot).expect("hydrate");
+    assert_eq!(loaded.layer_states(), &block);
+
+    // Optional fields are strict: wrong types and out-of-range values refuse.
+    let mut bad_type = snapshot.clone();
+    bad_type.header.variables["layer_states"][0]["description"] = Value::from(7);
+    let error = DrawingDatabase::from_snapshot(&bad_type).expect_err("description type");
+    assert!(error.detail.contains("description"), "{}", error.detail);
+    let mut bad_space = snapshot.clone();
+    bad_space.header.variables["layer_states"][0]["space_raw"] = Value::from(2);
+    let error = DrawingDatabase::from_snapshot(&bad_space).expect_err("space value");
+    assert!(error.detail.contains("space_raw"), "{}", error.detail);
+    let mut bad_mask = snapshot.clone();
+    bad_mask.header.variables["layer_states"][0]["restore_mask"] = Value::from(1u64 << 40);
+    let error = DrawingDatabase::from_snapshot(&bad_mask).expect_err("mask range");
+    assert!(error.detail.contains("restore_mask"), "{}", error.detail);
+    let mut bad_description = snapshot.clone();
+    bad_description.header.variables["layer_states"][0]["description"] =
+        Value::from("line\nbreak");
+    let error = DrawingDatabase::from_snapshot(&bad_description).expect_err("description break");
+    assert!(error.detail.contains("description_control"), "{}", error.detail);
 }
 
 #[test]

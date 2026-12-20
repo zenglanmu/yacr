@@ -5652,7 +5652,7 @@
   "layers.states.clear_all": "清除全部",
   "layers.states.current_state": "当前图层状态：本构建不追踪",
   "layers.states.columns_omitted": "未显示“空间”、“与图形相同”和“说明”列：宿主图层状态读取不提供这些列的数据。",
-  "layers.states.pending_note": "本构建未建模“重命名”、“导入...”、“导出...”、“帮助”、外部参照过滤以及恢复选项/逐特性复选框：宿主没有对应命令，且 LAYERSTATE 会一次性恢复整份快照。",
+  "layers.states.pending_note": "本构建未建模“重命名”、“帮助”、外部参照过滤以及恢复选项/逐特性复选框：宿主没有对应命令，且 LAYERSTATE 会一次性恢复整份快照。“导入...”和“导出...”使用宿主的单状态 .las 文件桥。",
   "layers.states.pending_edit": "本构建未建模：宿主没有编辑图层状态中逐层快照数值的命令。",
   "layers.states.pending_rename": "本构建未建模：宿主没有重命名图层状态的命令。",
   "layers.states.pending_import": "本构建未建模：图层状态导入（LAS/DWG/DWS/DWT）没有宿主命令。",
@@ -8422,5 +8422,18 @@
   "block_attribute.manager.select_block_none": "请先在图形中选择一个块参照，再使用选择块。",
   "block_attribute.settings.apply_existing_hint": "管理器执行应用时把定义变更应用到现有参照（BATTMAN APPLY）。仅当前会话有效，不写入磁盘。",
   "block_attribute.settings.apply_existing_session_note": "仅当前会话：该开关在会话结束前有效。应用（BATTMAN APPLY）遵守它；同步（ATTSYNC）不受其限制。",
-  "block_attribute.settings.apply_existing_unavailable": "此宿主未上报“将更改应用到现有参照”开关。"
+  "block_attribute.settings.apply_existing_unavailable": "此宿主未上报“将更改应用到现有参照”开关。",
+  "layers.states.export_hint": "把选中的图层状态导出为单状态 .las 文件；不修改图纸。",
+  "layers.states.import_hint": "导入单状态 .las 文件作为图层状态；图纸缺少的图层或线型会被拒绝，不会创建图层。",
+  "layers.states.export_path_label": "目标 .las 路径",
+  "layers.states.import_path_label": "源 .las 路径",
+  "layers.states.path_placeholder": "/路径/状态.las",
+  "layers.states.replace_existing": "替换同名图层状态",
+  "layers.states.export_action": "导出",
+  "layers.states.import_action": "导入",
+  "layers.states.path_invalid": "请输入以 .las 结尾的路径（不能包含控制字符或双引号）。",
+  "layers.states.exported": "已将图层状态 {name} 导出到 {path}（{bytes} 字节）。",
+  "layers.states.imported": "已导入图层状态 {name}（{count} 个图层）。",
+  "layers.states.export_unconfirmed": "无法确认将 {name} 导出到 {path}：宿主未报告实际写入字节数，或图层状态未保留在列表中。",
+  "layers.states.import_unconfirmed": "无法确认导入 {path}：宿主未将被导入的状态报告为最新的图层状态（{name}）。"
 }

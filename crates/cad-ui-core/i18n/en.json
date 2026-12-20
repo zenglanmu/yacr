@@ -5652,7 +5652,7 @@
   "layers.states.clear_all": "Clear All",
   "layers.states.current_state": "Current layer state: not tracked in this build",
   "layers.states.columns_omitted": "Space, Same as DWG and Description are not shown: the host layer-state read provides no data for those columns.",
-  "layers.states.pending_note": "Rename, Import..., Export..., Help, the Xref filter and the restore/property checkboxes are not modelled in this build: the host has no command for them, and LAYERSTATE restores the whole snapshot at once.",
+  "layers.states.pending_note": "Rename, Help, the Xref filter and the restore/property checkboxes are not modelled in this build: the host has no command for them, and LAYERSTATE restores the whole snapshot at once. Import... and Export... use the host's single-state .las file bridge.",
   "layers.states.pending_edit": "Not modelled in this build: no host command edits a layer state's captured per-layer values.",
   "layers.states.pending_rename": "Not modelled in this build: no host command renames a layer state.",
   "layers.states.pending_import": "Not modelled in this build: layer-state import (LAS/DWG/DWS/DWT) has no host command.",
@@ -8422,5 +8422,18 @@
   "block_attribute.manager.select_block_none": "Select exactly one block reference in the drawing, then use Select block.",
   "block_attribute.settings.apply_existing_hint": "Apply definition changes to existing references when the manager runs Apply (BATTMAN APPLY). Session-only: not persisted to disk.",
   "block_attribute.settings.apply_existing_session_note": "Session-only: this switch lasts until the session ends. Apply (BATTMAN APPLY) respects it; Sync (ATTSYNC) propagates regardless.",
-  "block_attribute.settings.apply_existing_unavailable": "This host does not report the Apply changes to existing references switch."
+  "block_attribute.settings.apply_existing_unavailable": "This host does not report the Apply changes to existing references switch.",
+  "layers.states.export_hint": "Export the selected layer state to a single-state .las file; the drawing is not modified.",
+  "layers.states.import_hint": "Import a single-state .las file as a layer state; missing drawing layers or linetypes are refused and no layer is created.",
+  "layers.states.export_path_label": "Destination .las path",
+  "layers.states.import_path_label": "Source .las path",
+  "layers.states.path_placeholder": "/path/to/state.las",
+  "layers.states.replace_existing": "Replace an existing state with the same name",
+  "layers.states.export_action": "Export",
+  "layers.states.import_action": "Import",
+  "layers.states.path_invalid": "Enter a path ending in .las (without control characters or double quotes).",
+  "layers.states.exported": "Exported layer state {name} to {path} ({bytes} bytes).",
+  "layers.states.imported": "Imported layer state {name} ({count} layer(s)).",
+  "layers.states.export_unconfirmed": "The export of {name} to {path} is not confirmed: the host did not report the written bytes and keep the state listed.",
+  "layers.states.import_unconfirmed": "The import of {path} is not confirmed: the host did not report the imported state as the newest layer state ({name})."
 }

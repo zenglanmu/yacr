@@ -85,7 +85,10 @@ pub use header_values::HeaderValuesPatch;
 pub use layer_edit::{DEFAULT_LAYER_NAME, ILLEGAL_LAYER_NAME_CHARS};
 pub use layer_inherit::LayerScope;
 pub use layer_patch::{LayerPatch, LayerRow};
-pub use layer_states::{DocumentLayerStates, NamedLayerStateRecord, LAYER_STATE_CAP};
+pub use layer_states::{
+    DocumentLayerStates, NamedLayerStateRecord, LAYER_STATE_CAP, LAYER_STATE_RESTORE_MASK_ALL,
+    LAYER_STATE_SPACE_MODEL,
+};
 pub(crate) use layout_edit::{validate_viewport_frames, validate_viewport_frames_after_batch};
 pub use layout_edit::{LayoutPatch, LayoutRow, ILLEGAL_LAYOUT_NAME_CHARS, MAX_LAYOUT_NAME_CHARS};
 pub use linetype_edit::LinetypePatch;

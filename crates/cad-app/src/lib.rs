@@ -184,6 +184,7 @@ mod app_view;
 mod app_view_extras;
 mod app_zoom;
 mod layer_history;
+pub mod layer_state_las;
 mod layer_states;
 mod page_setups;
 mod persistence;
@@ -284,6 +285,10 @@ pub use input::{
     PointerPhase, PointerUpdate, StatusModel, ToolStatus, ViewMetrics, DRAG_THRESHOLD_LOGICAL_PX,
 };
 pub use layer_history::{LayerOverrideHistory, LayerPreviousState, LAYER_OVERRIDE_HISTORY_CAP};
+pub use layer_state_las::{
+    decode_layer_state_las, encode_layer_state_las, LayerStateImportCommand, LasEncodeError,
+    LasError, LasLayerData, LasLayerRow, LasLayerState, LAS_MAX_LAYERS,
+};
 pub use layer_states::{LayerStates, NamedLayerState, LAYER_STATE_CAP};
 pub use measure_tool::{GuideMode, MeasurementPreview, MeasurementTool, MeasurementToolKind};
 pub use ortho::{ortho_constrain, ortho_constrain_point};

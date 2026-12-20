@@ -26,6 +26,9 @@ impl SessionState {
             .snapshots()
             .map(|snapshot| cad_db::NamedLayerStateRecord {
                 name: snapshot.name.clone(),
+                description: snapshot.description.clone(),
+                restore_mask: snapshot.restore_mask,
+                space_raw: snapshot.space_raw,
                 attributes: snapshot.attributes.clone(),
                 active_layer: snapshot.active_layer,
                 overrides: snapshot.overrides.iter().collect(),
@@ -51,6 +54,9 @@ impl SessionState {
                 .iter()
                 .map(|state| crate::NamedLayerState {
                     name: state.name.clone(),
+                    description: state.description.clone(),
+                    restore_mask: state.restore_mask,
+                    space_raw: state.space_raw,
                     attributes: state.attributes.clone(),
                     active_layer: state.active_layer,
                     overrides: crate::layers::LayerOverrideSet::from_map(state.overrides.clone()),

@@ -11,10 +11,16 @@ import {
   LAYER_STATE_PROPERTY_LABEL_KEYS,
   LAYER_STATE_RESTORE_OPTION_LABEL_KEYS,
   LAYERSTATE_COMMAND,
+  confirmLayerStateExportStatus,
+  confirmLayerStateImport,
+  confirmLayerStateImportStatus,
   confirmLayerStateUpdate,
   findLayerStateRow,
   isLayerStateError,
+  layerStateExportCommand,
+  layerStateImportCommand,
   layerStateCommand,
+  parseLayerStateFileStatus,
   parseLayerStatesAnswer,
   updateLayerStateCommand,
 } from '../src/layers/layer-states.ts';
@@ -65,6 +71,10 @@ test('only layer-state host reasons are treated as dialog errors', () => {
   assert.equal(isLayerStateError('layerstate.unknown_name: no named layer state is called X'), true);
   assert.equal(isLayerStateError('layerstate.dangling_layer: ...'), true);
   assert.equal(isLayerStateError('unsupported-runtime: layerStates'), true);
+  assert.equal(isLayerStateError('unsupported-runtime: layerstate-export ...'), true);
+  assert.equal(isLayerStateError('unsupported-runtime: layerstate-import ...'), true);
+  assert.equal(isLayerStateError('layerstate.exported: {"name":"A","path":"/x.las","bytes":3}'), false);
+  assert.equal(isLayerStateError('layerstate.imported: {"name":"A","path":"/x.las","replace":false}'), false);
   assert.equal(isLayerStateError('layer.in_use: ...'), false);
   assert.equal(isLayerStateError(''), false);
   assert.equal(isLayerStateError(null), false);
@@ -80,11 +90,11 @@ test('the manager lists the official buttons in order and marks real, shell and 
     LAYER_STATE_MANAGER_ACTIONS.map(action => en[action.labelKey]),
     ['New...', 'Update', 'Edit...', 'Rename', 'Delete', 'Import...', 'Export...'],
   );
-  // New... / Update / Delete dispatch real host writes; Edit... opens the honest
-  // read-only shell; Rename / Import... / Export... stay pending.
+  // New... / Update / Delete / Import... / Export... dispatch real host work;
+  // Edit... opens the honest read-only shell; Rename stays pending.
   assert.deepEqual(
     LAYER_STATE_MANAGER_ACTIONS.filter(action => action.kind === 'real').map(action => action.id),
-    ['new', 'update', 'delete'],
+    ['new', 'update', 'delete', 'import', 'export'],
   );
   assert.deepEqual(
     LAYER_STATE_MANAGER_ACTIONS.filter(action => action.kind === 'shell').map(action => action.id),
@@ -92,7 +102,7 @@ test('the manager lists the official buttons in order and marks real, shell and 
   );
   assert.deepEqual(
     LAYER_STATE_MANAGER_ACTIONS.filter(action => action.kind === 'pending').map(action => action.id),
-    ['rename', 'import', 'export'],
+    ['rename'],
   );
   for (const action of LAYER_STATE_MANAGER_ACTIONS) {
     assert.ok(zh[action.labelKey]?.trim(), `zh label ${action.labelKey}`);
@@ -153,6 +163,110 @@ test('Update re-saves under the selected name and is confirmed by the read-back'
   assert.deepEqual(
     confirmLayerStateUpdate('Plan A', Number.NaN, answer([{ name: 'Plan A', layerCount: 5 }])),
     { kind: 'ok', layerCount: 5 },
+  );
+});
+
+test('Import/Export build one quoted LAYERSTATE line and require the host status + read-back', () => {
+  assert.equal(
+    layerStateExportCommand('Plan A', '/tmp/plan a.las'),
+    'LAYERSTATE EXPORT "Plan A" "/tmp/plan a.las"',
+  );
+  assert.equal(
+    layerStateImportCommand('/tmp/plan.las', false),
+    'LAYERSTATE IMPORT "/tmp/plan.las"',
+  );
+  assert.equal(
+    layerStateImportCommand('/tmp/plan.las', true),
+    'LAYERSTATE IMPORT "/tmp/plan.las" REPLACE',
+  );
+  for (const bad of ['', '   ', 'plan.txt', 'a\nb.las', 'a"b.las', null, undefined, 42]) {
+    assert.equal(layerStateExportCommand('Plan A', bad), null, String(bad));
+    assert.equal(layerStateImportCommand(bad, false), null, String(bad));
+  }
+  assert.equal(layerStateExportCommand('A"B', '/tmp/x.las'), null);
+
+  // The host status is JSON after a stable prefix; malformed/partial text is
+  // never treated as a success.
+  assert.deepEqual(
+    parseLayerStateFileStatus('layerstate.exported: {"name":"Plan A","path":"/tmp/a.las","bytes":123}'),
+    { kind: 'exported', name: 'Plan A', path: '/tmp/a.las', bytes: 123 },
+  );
+  assert.deepEqual(
+    parseLayerStateFileStatus('layerstate.imported: {"name":"Plan A","path":"/tmp/a.las","replace":true}'),
+    { kind: 'imported', name: 'Plan A', path: '/tmp/a.las', replace: true },
+  );
+  for (const bad of [
+    '', 'layerstate.exported: {', 'layerstate.exported: {"name":"A"}',
+    'layerstate.exported: {"name":"A","path":"/x","bytes":-1}',
+    'layerstate.imported: {"name":"A","path":"/x","replace":"yes"}',
+    'layerstate.exported: []', null,
+  ]) {
+    assert.equal(parseLayerStateFileStatus(bad), null, String(bad));
+  }
+  assert.deepEqual(
+    confirmLayerStateExportStatus(
+      'layerstate.exported: {"name":"Plan A","path":"/tmp/a.las","bytes":9}',
+      'Plan A',
+      '/tmp/a.las',
+    ),
+    { kind: 'ok', bytes: 9 },
+  );
+  assert.deepEqual(
+    confirmLayerStateExportStatus(
+      'layerstate.exported: {"name":"Other","path":"/tmp/a.las","bytes":9}',
+      'Plan A',
+      '/tmp/a.las',
+    ),
+    { kind: 'none' },
+  );
+  assert.deepEqual(
+    confirmLayerStateImportStatus(
+      'layerstate.imported: {"name":"Plan A","path":"/tmp/a.las","replace":false}',
+      '/tmp/a.las',
+      false,
+    ),
+    { kind: 'ok', name: 'Plan A' },
+  );
+  assert.deepEqual(
+    confirmLayerStateImportStatus(
+      'layerstate.imported: {"name":"Plan A","path":"/tmp/a.las","replace":true}',
+      '/tmp/a.las',
+      false,
+    ),
+    { kind: 'none' },
+  );
+
+  const before = { states: [{ name: 'Plan B', layerCount: 2 }], cap: 32 };
+  // A new state is confirmed only when it is listed last (the store appends it).
+  assert.deepEqual(
+    confirmLayerStateImport(before, {
+      states: [{ name: 'Plan B', layerCount: 2 }, { name: 'Plan A', layerCount: 3 }],
+      cap: 32,
+    }, 'Plan A', false),
+    { kind: 'ok', layerCount: 3 },
+  );
+  // Without REPLACE a pre-existing name is a conflict, never success.
+  const beforeWithA = {
+    states: [{ name: 'Plan A', layerCount: 2 }, { name: 'Plan B', layerCount: 2 }],
+    cap: 32,
+  };
+  assert.deepEqual(
+    confirmLayerStateImport(beforeWithA, {
+      states: [{ name: 'Plan A', layerCount: 2 }, { name: 'Plan B', layerCount: 2 }],
+      cap: 32,
+    }, 'Plan A', false),
+    { kind: 'conflict' },
+  );
+  assert.deepEqual(
+    confirmLayerStateImport(before, {
+      states: [{ name: 'Plan A', layerCount: 2 }, { name: 'Plan B', layerCount: 2 }],
+      cap: 32,
+    }, 'Plan A', true),
+    { kind: 'not_newest', layerCount: 2 },
+  );
+  assert.deepEqual(
+    confirmLayerStateImport(before, { states: [{ name: 'Plan B', layerCount: 2 }], cap: 32 }, 'Plan A', true),
+    { kind: 'missing' },
   );
 });
 
@@ -325,6 +439,37 @@ test('Update is a real write confirmed by a read-back and Edit... opens the hone
   assert.ok(shell.includes('onClick={onClose}'));
 });
 
+test('Import.../Export... are real: path form, status confirmation and read-back, never ack-only', async () => {
+  const dialog = await readModule('components/LayerStatesDialog.tsx');
+  const wire = await readModule('layers/layer-states.ts');
+  assert.ok(wire.includes('export function layerStateExportCommand('));
+  assert.ok(wire.includes('export function layerStateImportCommand('));
+  assert.ok(dialog.includes('layerStateExportCommand(name, path)'));
+  assert.ok(dialog.includes('layerStateImportCommand(path, replace)'));
+  assert.ok(dialog.includes("runExport(pathDraft)"));
+  assert.ok(dialog.includes("runImport(pathDraft, replaceExisting)"));
+  // Both use the one shared command funnel.
+  assert.ok(dialog.includes('await shell.submitCommand(line)'));
+  // Success is confirmed by the host's own status line and then the state
+  // read-back; the queued ack alone is never reported as success.
+  assert.ok(dialog.includes('confirmLayerStateExportStatus(status, name, path)'));
+  assert.ok(dialog.includes('confirmLayerStateImportStatus(status, path, replace)'));
+  assert.ok(dialog.includes('confirmLayerStateImport(before, latest, importedName, replace)'));
+  assert.ok(dialog.includes("t('layers.states.export_unconfirmed'"));
+  assert.ok(dialog.includes("t('layers.states.import_unconfirmed'"));
+  assert.ok(dialog.includes("t('layers.states.exported'"));
+  assert.ok(dialog.includes("t('layers.states.imported'"));
+  assert.ok(dialog.includes("t('layers.states.path_invalid'"));
+  // The import form carries the explicit REPLACE checkbox (not disabled).
+  assert.ok(dialog.includes("t('layers.states.replace_existing')"));
+  assert.ok(dialog.includes('checked={replaceExisting}'));
+  assert.ok(dialog.includes('id="layer-states-path"'));
+  assert.ok(dialog.includes("action.id === 'export'"));
+  assert.ok(dialog.includes("action.id === 'import'"));
+  assert.ok(dialog.includes("setFileForm('export')"));
+  assert.ok(dialog.includes("setFileForm('import')"));
+});
+
 test('the Layers palette exposes the manager trigger and reloads its table after a restore', async () => {
   const tools = await readModule('components/LayersPaletteTools.tsx');
   const palette = await readModule('components/LayersPalette.tsx');
@@ -391,13 +536,24 @@ test('all Layer States Manager copy exists in both catalogs and the sources carr
     'layers.states.ok',
     'layers.states.pending_edit',
     'layers.states.pending_rename',
-    'layers.states.pending_import',
-    'layers.states.pending_export',
     'layers.states.pending_help',
     'layers.states.pending_restore_scope',
     'layers.states.pending_xref',
     'layers.states.collapse_properties',
     'layers.states.expand_properties',
+    'layers.states.export_hint',
+    'layers.states.import_hint',
+    'layers.states.export_path_label',
+    'layers.states.import_path_label',
+    'layers.states.path_placeholder',
+    'layers.states.replace_existing',
+    'layers.states.export_action',
+    'layers.states.import_action',
+    'layers.states.path_invalid',
+    'layers.states.exported',
+    'layers.states.imported',
+    'layers.states.export_unconfirmed',
+    'layers.states.import_unconfirmed',
     ...LAYER_STATE_PROPERTY_LABEL_KEYS,
     ...LAYER_STATE_RESTORE_OPTION_LABEL_KEYS,
   ];
@@ -418,6 +574,8 @@ test('all Layer States Manager copy exists in both catalogs and the sources carr
     'layers.states.saved', 'layers.states.restored', 'layers.states.deleted',
     'layers.states.updated', 'layers.states.update_unconfirmed',
     'layers.states.update_count_mismatch',
+    'layers.states.exported', 'layers.states.imported',
+    'layers.states.export_unconfirmed', 'layers.states.import_unconfirmed',
   ]) {
     const placeholders = value => (String(value).match(/\{[a-z]+\}/gi) ?? []).sort().join(',');
     assert.equal(placeholders(zh[key]), placeholders(en[key]), key);

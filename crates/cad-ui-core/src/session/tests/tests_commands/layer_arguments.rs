@@ -27,6 +27,27 @@ fn layerstate_has_one_typed_grammar_and_no_second_selector() {
         parse_layerstate_argument("delete  Old  "),
         Some(LayerStateOption::Delete("Old".into()))
     );
+    assert_eq!(
+        parse_layerstate_argument("EXPORT \"Plan A\" \"/tmp/plan a.las\""),
+        Some(LayerStateOption::Export {
+            name: "Plan A".into(),
+            path: "/tmp/plan a.las".into(),
+        })
+    );
+    assert_eq!(
+        parse_layerstate_argument("IMPORT /tmp/plan.las"),
+        Some(LayerStateOption::Import {
+            path: "/tmp/plan.las".into(),
+            replace: false,
+        })
+    );
+    assert_eq!(
+        parse_layerstate_argument("import \"/tmp/plan a.las\" replace"),
+        Some(LayerStateOption::Import {
+            path: "/tmp/plan a.las".into(),
+            replace: true,
+        })
+    );
     for refused in [
         "",
         "SAVE",
@@ -35,6 +56,15 @@ fn layerstate_has_one_typed_grammar_and_no_second_selector() {
         "LIST extra",
         "BOGUS",
         "SAVE ",
+        "EXPORT",
+        "EXPORT Plan",
+        "EXPORT Plan A /tmp/x.las",
+        "EXPORT \"Plan\"",
+        "EXPORT \"Plan\" \"x.las\" extra",
+        "IMPORT",
+        "IMPORT /tmp/x.las extra",
+        "IMPORT /tmp/x.las BOGUS",
+        "IMPORT /tmp/x.las REPLACE EXTRA",
     ] {
         assert_eq!(parse_layerstate_argument(refused), None, "{refused:?}");
     }

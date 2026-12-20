@@ -31,7 +31,8 @@ impl Application {
             CommandPayload::None => Err(invalid(
                 "layerstate",
                 "needs_option",
-                "LAYERSTATE needs SAVE <name>, RESTORE <name>, LIST or DELETE <name>",
+                "LAYERSTATE needs SAVE <name>, RESTORE <name>, LIST, DELETE <name>, EXPORT \
+                 <name> <path.las> or IMPORT <path.las> [REPLACE]",
             )),
             CommandPayload::LayerState(LayerStateCommand::Save(name)) => {
                 let attributes: BTreeMap<LayerId, LayerAttributes> = drawing
@@ -239,10 +240,13 @@ impl Application {
                     point_report: None,
                 })
             }
+            CommandPayload::LayerState(LayerStateCommand::Import(import)) => {
+                super::state_import::import_layer_state(session, drawing.as_ref(), import)
+            }
             _ => Err(invalid(
                 "layerstate",
                 "invalid_payload",
-                "LAYERSTATE takes one typed SAVE/RESTORE/LIST/DELETE argument",
+                "LAYERSTATE takes one typed SAVE/RESTORE/LIST/DELETE/EXPORT/IMPORT argument",
             )),
         }
     }

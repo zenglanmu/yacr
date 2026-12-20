@@ -42,6 +42,12 @@ impl CadSession {
             super::LayerStateOption::Restore(name) => LayerStateCommand::Restore(name),
             super::LayerStateOption::List => LayerStateCommand::List,
             super::LayerStateOption::Delete(name) => LayerStateCommand::Delete(name),
+            super::LayerStateOption::Export { name, path } => {
+                return self.layer_state_export(&name, &path)
+            }
+            super::LayerStateOption::Import { path, replace } => {
+                return self.layer_state_import(&path, replace)
+            }
         };
         self.dispatch_typed_argument(
             LAYERSTATE_SELECTOR,
@@ -64,7 +70,10 @@ impl CadSession {
             super::LayerStateOption::Save(name) => LayerStateCommand::Save(name),
             super::LayerStateOption::List => LayerStateCommand::List,
             // The grammar above can only produce these two variants.
-            super::LayerStateOption::Restore(_) | super::LayerStateOption::Delete(_) => {
+            super::LayerStateOption::Restore(_)
+            | super::LayerStateOption::Delete(_)
+            | super::LayerStateOption::Export { .. }
+            | super::LayerStateOption::Import { .. } => {
                 return self.refuse_argument(invalid_layerstatesave_argument_reason(text))
             }
         };
