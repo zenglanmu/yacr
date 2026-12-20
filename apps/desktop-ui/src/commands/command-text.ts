@@ -62,6 +62,10 @@ export function splitCommandText(text: unknown): SplitCommandText {
  * * `TOLERANCE <x> <y> <text…>`: the whole tail is the frame text, preserved
  *   verbatim by the host (`parse_tolerance_argument`). The two coordinates are
  *   numbers, so preserving their spelling is a no-op.
+ * * `MLEADEREDIT TEXT <text…>`: the annotation string is stored verbatim, so its
+ *   case is content. The other options (`ADD`/`REMOVE`/`PATHTYPE`/`ARROWSIZE`/
+ *   `BYSTYLE`) are keywords and numbers the host reads case-insensitively, so
+ *   preserving them is a no-op.
  * * `TABLEEXPORT <path.csv>`: the tail is one opaque host-written path (the host
  *   resolves the one selected table and writes the CSV). It may contain spaces,
  *   so the whole remainder is preserved.
@@ -85,6 +89,7 @@ const CASE_PRESERVING_ARGUMENTS: Readonly<Record<string, (argument: string) => b
   '-POINTCLOUDATTACH': () => true,
   HATCHEDIT: hatchEditArgumentCarriesPath,
   TOLERANCE: () => true,
+  MLEADEREDIT: (argument) => /^TEXT(?:[ \t]|$)/.test(argument.trim()),
   TABLEEXPORT: () => true,
   ATTOUT: isAttributeFilePathArgument,
   ATTIN: isAttributeFilePathArgument,

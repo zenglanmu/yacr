@@ -108,6 +108,8 @@ pub(crate) fn mleaderedit_argument_adds_at_a_point_or_removes_a_zero_based_index
         "REMOVE 1.0",
         "REMOVE 1 2",
         "DELETE 1",
+        // Markers/landing toggles are not modelled options.
+        "LANDING 0",
         // The per-line override forms are strict too: one index, one value.
         "PATHTYPE",
         "PATHTYPE 0",
@@ -166,6 +168,45 @@ pub(crate) fn mleaderedit_argument_sets_and_clears_one_lines_own_overrides() {
                 },
             })
         );
+    }
+}
+#[test]
+pub(crate) fn mleaderedit_argument_text_takes_the_annotation_remainder() {
+    // `TEXT` is the annotation-content action: everything after the keyword is
+    // the stored string, so internal and trailing spaces survive and only the
+    // leading separator is dropped (the `MLEADER` / `TOLERANCE` remainder rule).
+    assert_eq!(
+        parse_mleaderedit_argument("TEXT Ground floor"),
+        Some(MLeaderEditCommand {
+            action: MLeaderEditAction::SetText {
+                text: "Ground floor".into(),
+            },
+        })
+    );
+    assert_eq!(
+        parse_mleaderedit_argument("text  two  words "),
+        Some(MLeaderEditCommand {
+            action: MLeaderEditAction::SetText {
+                text: "two  words ".into(),
+            },
+        })
+    );
+    // No text is *not* a grammar error: the parser hands over an empty string so
+    // the command layer answers with its own `mleaderedit.text` refusal.
+    for empty in ["TEXT", "TEXT   "] {
+        assert_eq!(
+            parse_mleaderedit_argument(empty),
+            Some(MLeaderEditCommand {
+                action: MLeaderEditAction::SetText {
+                    text: String::new(),
+                },
+            }),
+            "{empty:?}"
+        );
+    }
+    // A word that merely starts with TEXT is not the option.
+    for refused in ["TEXTUAL A", "TEXTURE 0"] {
+        assert_eq!(parse_mleaderedit_argument(refused), None, "{refused}");
     }
 }
 #[test]

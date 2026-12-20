@@ -70,6 +70,7 @@ export function propertyRowLabel(t: CatalogTranslate, key: string): string {
     case 'display': return t('properties.row.display');
     case 'loops': return t('properties.row.loops');
     case 'style': return t('properties.row.style');
+    case 'content': return t('properties.row.content');
     case 'style_name': return t('properties.row.style_name');
     case 'name': return t('properties.row.name');
     case 'rows': return t('properties.row.rows');

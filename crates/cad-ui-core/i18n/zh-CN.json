@@ -2173,12 +2173,12 @@
   "draw.kind.blend.hint": "真实 2D 编辑：在两条开放 LINE/ARC/折线的最近端点间创建一条三次 SPLINE；内部控制点沿源切线取间隙的三分之一（声明规则）。",
   "draw.kind.breakline": "折断线符号",
   "draw.kind.breakline.hint": "真实 2D 编辑：两点之间创建一条带锯齿折断符号的开放折线；符号宽 15%、深 5% 为本项目声明规则。",
-  "draw.kind.mleaderalign": "对齐多重引线（未实现）",
-  "draw.kind.mleaderalign.hint": "具名拒绝：无多重引线对齐模型。",
-  "draw.kind.mleaderedit": "编辑多重引线（未实现）",
-  "draw.kind.mleaderedit.hint": "具名拒绝：无增删引线 API。",
-  "draw.kind.mleadercollect": "收集多重引线（未实现）",
-  "draw.kind.mleadercollect.hint": "具名拒绝：无多重引线收集/表格模型。",
+  "draw.kind.mleaderalign": "对齐多重引线",
+  "draw.kind.mleaderalign.hint": "先选中至少两条模型空间多重引线（MTEXT 内容），再执行 MLEADERALIGN LEFT|RIGHT|CENTER [间距]：按现有文字 X 坐标对齐文本，可选按给定间距重排；引线箭头保持不动；整条命令一步撤销，失败时零写入。",
+  "draw.kind.mleaderedit": "编辑多重引线",
+  "draw.kind.mleaderedit.hint": "先选中模型空间多重引线，再键入选项：ADD <x> <y> 追加一条引线、REMOVE <序号> 删除一条引线、TEXT <注释文字> 修改注释文本、PATHTYPE <序号> LINE|SPLINE|INVISIBLE、ARROWSIZE <序号> <正数> 或 BYSTYLE <序号> PATH|ARROW；一步撤销，失败时零写入；块、公差与无内容的多重引线不支持 TEXT，按名称拒绝。",
+  "draw.kind.mleadercollect": "合并多重引线",
+  "draw.kind.mleadercollect.hint": "先选中至少两条模型空间 MTEXT 多重引线，再执行 MLEADERCOLLECT：合并根与引线，注释文字以段落分隔符连接，每条引线的落点重定向到合并后的文字位置；一步撤销，失败时零写入。",
   "draw.kind.tolerance": "公差框（未实现）",
   "draw.kind.tolerance.hint": "具名拒绝：无特征控制框（公差）对象模型。",
   "draw.kind.dim": "标注路由（报告）",
@@ -8440,5 +8440,6 @@
   "layers.states.export_unconfirmed": "无法确认将 {name} 导出到 {path}：宿主未报告实际写入字节数，或图层状态未保留在列表中。",
   "layers.states.import_unconfirmed": "无法确认导入 {path}：宿主未将被导入的状态报告为最新的图层状态（{name}）。",
   "plot_dialog.style.read_only_note": "打印样式表名称来自图纸保存的值，只读显示。本构建出图时不应用任何 CTB/STB 笔指定或颜色表；矢量写出器使用对象与图层属性。",
-  "plot_dialog.device.not_applied": "未应用"
+  "plot_dialog.device.not_applied": "未应用",
+  "properties.row.content": "内容"
 }

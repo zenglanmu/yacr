@@ -473,10 +473,10 @@ pub enum ExtendedCommandId {
     /// `MLEADERALIGN`: align/space the selected MULTILEADERs' text
     /// (`app_drawing::mleader_edit`).
     MLeaderAlign,
-    /// `MLEADEREDIT`: add/remove a leader line, and set/clear one line's own
-    /// path type (`LEADER_LINE 170`) and arrowhead size (`40`) behind the `93`
-    /// override word (`app_drawing::mleader_edit`,
-    /// `app_drawing::mleader_line_override`).
+    /// `MLEADEREDIT`: add/remove a leader line, replace the MTEXT annotation
+    /// text, and set/clear one line's own path type (`LEADER_LINE 170`) and
+    /// arrowhead size (`40`) behind the `93` override word
+    /// (`app_drawing::mleader_edit`, `app_drawing::mleader_line_override`).
     MLeaderEdit,
     /// `MLEADERCOLLECT`: collect the selected MULTILEADERs into one
     /// (`app_drawing::mleader_edit`).

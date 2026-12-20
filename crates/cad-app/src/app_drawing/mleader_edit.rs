@@ -57,6 +57,19 @@
 //! field never keeps a stale value. Without it the override word would be
 //! one-way: a line forced to `SPLINE` could never follow its style again.
 //!
+//! ## `MLEADEREDIT TEXT <text…>`
+//!
+//! Replaces the annotation string of every selected leader's MTEXT content through
+//! the same single write path `TEXTEDIT` uses
+//! (`MultiLeaderGeometry::with_text`), which rebuilds the derived display from
+//! the new string. The newline policy is the shared `text_policy` rule
+//! (`\r\n`/`\r`/`\n` → `\P`, every other code verbatim), an empty/whitespace
+//! draft is `mleaderedit.text`, the length bound is the shared
+//! `MAX_TOOL_TEXT_CHARS` (`mleaderedit.text_too_long`) and a string the leader
+//! already stores is the declared no-op. Content-less, block and tolerance
+//! leaders have no replaceable string model and are refused by name
+//! (`mleaderedit.content`).
+//!
 //! Every action edits **one stored definition per selected leader** and stages all
 //! of them in one transaction / one undo step; a refusal on any selected leader
 //! refuses the whole command and writes nothing. An action whose requested state
@@ -120,8 +133,10 @@ use cad_domain::{
 mod add_leader_line;
 mod mleader_collect;
 mod mleader_edit_eps;
+mod set_leader_text;
 pub(crate) use add_leader_line::{
     add_leader_line, has_reserved_breaks, parts_of, remove_leader_line, reserved_is_empty,
 };
 pub(crate) use mleader_collect::{edit_leader_lines, move_annotation, resolve_leader};
 pub(crate) use mleader_edit_eps::{invalid, unsupported, ResolvedLeader, MLEADER_EDIT_EPS};
+pub(crate) use set_leader_text::set_leader_text;

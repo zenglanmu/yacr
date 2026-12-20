@@ -16,11 +16,22 @@ use super::*;
 use cad_db::{DbEntity, DbObject, DrawingDatabaseBuilder, Layer};
 
 mod mleader_creation_options_land_in_the_stored_geom;
+mod mleader_text_edit;
 mod p3;
 pub(crate) use mleader_creation_options_land_in_the_stored_geom::{
     mleader_creation_options_land_in_the_stored_geometry,
     mleader_creation_refuses_an_unusable_option_by_name,
     mleader_creation_stays_on_the_style_values_when_no_option_is_typed,
+};
+pub(crate) use mleader_text_edit::{
+    create_leader, leader_display_texts,
+    mleaderedit_text_converts_line_breaks_like_the_shared_text_policy,
+    mleaderedit_text_is_all_or_nothing_across_the_selection,
+    mleaderedit_text_no_ops_when_the_leader_already_stores_the_string,
+    mleaderedit_text_refuses_a_viewer_session_and_an_empty_selection_without_writing,
+    mleaderedit_text_refuses_an_empty_or_too_long_string_by_name,
+    mleaderedit_text_refuses_non_text_content_by_name_and_writes_nothing,
+    mleaderedit_text_replaces_the_annotation_and_rebuilds_the_display_in_one_undo_step,
 };
 pub(crate) use p3::{
     app_with, approx, create_payload, edit_payload, execute, fixture_leader, leader, leader_of,

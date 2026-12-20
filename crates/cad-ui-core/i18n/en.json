@@ -2173,12 +2173,12 @@
   "draw.kind.blend.hint": "Real 2D edit: one cubic SPLINE between the nearest ends of two open LINE/ARC/POLYLINE entities; inner control points sit one third of the gap along the source tangents (declared rule).",
   "draw.kind.breakline": "Breakline symbol",
   "draw.kind.breakline.hint": "Real 2D edit: one open polyline with a declared zigzag break symbol between two points; symbol width 15% and depth 5% of the span is our declared rule.",
-  "draw.kind.mleaderalign": "Align multileaders (not implemented)",
-  "draw.kind.mleaderalign.hint": "Named refusal: no multileader alignment model.",
-  "draw.kind.mleaderedit": "Edit multileaders (not implemented)",
-  "draw.kind.mleaderedit.hint": "Named refusal: no add/remove leader-line API.",
-  "draw.kind.mleadercollect": "Collect multileaders (not implemented)",
-  "draw.kind.mleadercollect.hint": "Named refusal: no multileader collection/table model.",
+  "draw.kind.mleaderalign": "Align multileaders",
+  "draw.kind.mleaderalign.hint": "Select at least two model-space multileaders with MText content, then run MLEADERALIGN LEFT|RIGHT|CENTER [spacing]: aligns the annotation texts on their existing X positions and optionally re-spaces them by the given pitch; leader arrowheads stay fixed; one undo step and nothing written on refusal.",
+  "draw.kind.mleaderedit": "Edit multileaders",
+  "draw.kind.mleaderedit.hint": "Select a model-space multileader, then type an option: ADD <x> <y> appends a leader line, REMOVE <index> drops one, TEXT <annotation text> replaces the MText annotation, PATHTYPE <index> LINE|SPLINE|INVISIBLE, ARROWSIZE <index> <size> or BYSTYLE <index> PATH|ARROW; one undo step and nothing written on refusal; TEXT is refused by name for block, tolerance and content-less leaders.",
+  "draw.kind.mleadercollect": "Collect multileaders",
+  "draw.kind.mleadercollect.hint": "Select at least two model-space MText multileaders, then run MLEADERCOLLECT: merges their roots and leader lines, joins the annotation strings with a paragraph break and retargets every root landing to the merged text position; one undo step and nothing written on refusal.",
   "draw.kind.tolerance": "Tolerance frame (not implemented)",
   "draw.kind.tolerance.hint": "Named refusal: no feature-control-frame (tolerance) object model.",
   "draw.kind.dim": "Dimension router (report)",
@@ -8440,5 +8440,6 @@
   "layers.states.export_unconfirmed": "The export of {name} to {path} is not confirmed: the host did not report the written bytes and keep the state listed.",
   "layers.states.import_unconfirmed": "The import of {path} is not confirmed: the host did not report the imported state as the newest layer state ({name}).",
   "plot_dialog.style.read_only_note": "The plot style table name is the drawing's stored value, shown read-only. This build applies no CTB/STB pen assignments or colour tables when plotting; the vector writer uses object and layer attributes.",
-  "plot_dialog.device.not_applied": "Not applied"
+  "plot_dialog.device.not_applied": "Not applied",
+  "properties.row.content": "Content"
 }
