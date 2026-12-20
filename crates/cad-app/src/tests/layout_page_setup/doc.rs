@@ -346,14 +346,14 @@ pub(crate) fn pagesetup_keeps_stored_plot_device_and_style_names() {
     imported.device_name = Some("DWG To PDF.pc3".into());
     imported.plot_style_sheet = Some("monochrome.ctb".into());
     builder.set_plot_settings(imported).unwrap();
-    let drawing = builder.finish().unwrap();
+    let built = builder.finish().unwrap();
 
     let (mut app, mut session) = fixture(&[(1, "Sheet1")], false);
     app.workspace
         .documents
         .get_mut(&DOC)
         .expect("the fixture document")
-        .drawing = Arc::new(drawing);
+        .drawing = Arc::new(built);
 
     app.execute(
         &mut session,

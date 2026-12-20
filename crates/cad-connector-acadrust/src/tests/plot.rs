@@ -262,7 +262,7 @@ fn dxf_export_does_not_write_or_fabricate_the_stored_plot_names() {
     let mut builder = cad_db::DrawingDatabaseBuilder::new(cad_domain::DatabaseId(1));
     builder
         .insert_layer(cad_db::Layer {
-            id: LayoutId(0),
+            id: cad_domain::LayerId(0),
             name: "0".into(),
             visible: true,
         })
