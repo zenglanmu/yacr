@@ -466,3 +466,79 @@ fn the_purge_candidates_kind_round_trips_and_has_its_own_no_seam_word() {
     assert_ne!(error, BIM_UNSUPPORTED);
     assert_ne!(error, PARAM_LIST_UNSUPPORTED);
 }
+
+#[test]
+fn the_plot_style_table_kind_round_trips_and_has_its_own_no_seam_word() {
+    use crate::plot_style::{
+        PlotStyleEntryRow, PlotStyleTableResponse, PLOT_STYLE_TABLE_KIND,
+        PLOT_STYLE_TABLE_UNSUPPORTED,
+    };
+    let request = HostReadRequest::PlotStyleTable {
+        path: "/tmp/monochrome.ctb".into(),
+    };
+    assert_eq!(request.kind(), PLOT_STYLE_TABLE_KIND);
+    assert_eq!(PLOT_STYLE_TABLE_KIND, "plotStyleTable");
+    let value = serde_json::to_value(&request).expect("serialize");
+    assert_eq!(
+        value,
+        serde_json::json!({ "kind": PLOT_STYLE_TABLE_KIND, "path": "/tmp/monochrome.ctb" })
+    );
+    let decoded: HostReadRequest = serde_json::from_value(value).expect("decode");
+    assert_eq!(decoded, request);
+    let missing = serde_json::from_str::<HostReadRequest>(r#"{"kind":"plotStyleTable"}"#)
+        .expect_err("a missing path is refused");
+    assert!(missing.to_string().contains("path"), "{missing}");
+
+    let response = PlotStyleTableResponse {
+        read_only: true,
+        applied: false,
+        path: "/tmp/monochrome.ctb".into(),
+        name: "monochrome.ctb".into(),
+        is_stb: false,
+        description: "Mono".into(),
+        scale_factor: 1.0,
+        apply_factor: false,
+        custom_lineweight_display_units: 0,
+        lineweights: vec![0.0, 0.25],
+        entries: vec![PlotStyleEntryRow {
+            aci: Some(7),
+            name: "Color_7".into(),
+            localized_name: "Color_7".into(),
+            description: String::new(),
+            color: Some([0, 0, 0]),
+            resolved_color: Some([0, 0, 0]),
+            lineweight: 0,
+            lineweight_mm: None,
+            screening: 100,
+            screening_factor: 1.0,
+            color_policy: 1,
+            grayscale: false,
+            physical_pen_number: 0,
+            virtual_pen_number: 0,
+            linepattern_size: 0.5,
+            linetype: 31,
+            adaptive_linetype: true,
+            fill_style: 73,
+            end_style: 4,
+            join_style: 5,
+        }],
+        load_warnings: Vec::new(),
+    };
+    let answer = HostReadAnswer::PlotStyleTable(response);
+    let value = serde_json::to_value(&answer).expect("serialize");
+    assert_eq!(value["kind"], PLOT_STYLE_TABLE_KIND);
+    assert_eq!(value["readOnly"], true);
+    assert_eq!(value["applied"], false);
+    assert_eq!(value["entries"][0]["aci"], 7);
+    assert_eq!(value["entries"][0]["lineweightMm"], serde_json::Value::Null);
+    let decoded: HostReadAnswer = serde_json::from_value(value).expect("decode");
+    assert_eq!(decoded, answer);
+
+    let error = HostReadSeam::default()
+        .read(&request)
+        .expect_err("no seam installed");
+    assert_eq!(error, PLOT_STYLE_TABLE_UNSUPPORTED);
+    assert_eq!(error, "unsupported-runtime: plotStyleTable");
+    assert_ne!(error, BIM_UNSUPPORTED);
+    assert_ne!(error, "unsupported-runtime: purgeCandidates");
+}

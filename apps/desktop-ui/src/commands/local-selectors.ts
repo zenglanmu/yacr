@@ -49,6 +49,7 @@ import { isSelectionFilterDialogCommand } from '../cad/selection-filter-dialog.t
 import { isPurgeDialogCommand } from './purge-dialog.ts';
 import { isInputSearchOptionsDialogCommand } from './input-search-options.ts';
 import { isPlotDialogCommand } from '../cad/plot-dialog.ts';
+import { isPlotStyleTableDialogCommand } from '../cad/plot-style-table.ts';
 import { isExportPdfDialogCommand } from '../cad/exportpdf-dialog.ts';
 import { isPublishDialogCommand } from '../cad/publish-dialog.ts';
 import { isDrawingPropertiesDialogCommand } from '../properties/drawing-properties.ts';
@@ -142,6 +143,8 @@ export type LocalSelectorResult =
   | { readonly kind: 'purge' }
   /** Open the AutoCAD 2024-style Plot dialog (bare `PLOT` or `PRINT`). */
   | { readonly kind: 'plot' }
+  /** Open the read-only Plot Style Table inspector (bare `STYLESMANAGER`). */
+  | { readonly kind: 'plotStyleTable' }
   /** Open the Export PDF path prompt (bare `EXPORTPDF`; argument forms stay the host's). */
   | { readonly kind: 'exportPdf' }
   /** Open the Publish Sheets dialog (bare `PUBLISH`; argument forms stay the host's). */
@@ -333,6 +336,7 @@ export function localSelectorFor(text: string, layout: LayoutMode): LocalSelecto
   if (isSelectionFilterDialogCommand(text)) return { kind: 'selectionFilter' };
   if (isPurgeDialogCommand(text)) return { kind: 'purge' };
   if (isPlotDialogCommand(text)) return { kind: 'plot' };
+  if (isPlotStyleTableDialogCommand(text)) return { kind: 'plotStyleTable' };
   if (isExportPdfDialogCommand(text)) return { kind: 'exportPdf' };
   if (isPublishDialogCommand(text)) return { kind: 'publish' };
   if (isInputSearchOptionsDialogCommand(text)) return { kind: 'inputSearchOptions' };
@@ -590,6 +594,8 @@ export interface LocalSelectorHost {
   readonly openMaterialsBrowser: () => void;
   /** Open the chrome-local Materials Editor (`MATEDITOROPEN`). */
   readonly openMaterialsEditor: () => void;
+  /** Open the read-only Plot Style Table inspector (`STYLESMANAGER`). */
+  readonly openPlotStyleTable: () => void;
   /** Put a refusal sentence on the chrome's one error line. */
   readonly reportError: (message: string) => void;
 }
@@ -616,6 +622,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
     openSelectionFilter,
     openPurge,
     openPlot,
+    openPlotStyleTable,
     openExportPdf,
     openPublish,
     openInputSearchOptions,
@@ -701,6 +708,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
       case 'selectionFilter': openSelectionFilter(); break;
       case 'purge': openPurge(); break;
       case 'plot': openPlot(); break;
+      case 'plotStyleTable': openPlotStyleTable(); break;
       case 'exportPdf': openExportPdf(); break;
       case 'publish': openPublish(); break;
       case 'inputSearchOptions': openInputSearchOptions(); break;
@@ -802,6 +810,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
     requestOptions,
     openPurge,
     openPlot,
+    openPlotStyleTable,
     openExportPdf,
     openPublish,
     openInputSearchOptions,

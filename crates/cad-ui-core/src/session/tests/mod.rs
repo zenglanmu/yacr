@@ -45,6 +45,7 @@ mod tests_outershell;
 mod tests_outliner;
 mod tests_panels;
 mod tests_param;
+mod tests_plot_style_table;
 mod tests_polyline_width;
 mod tests_properties;
 mod tests_protractor;

@@ -122,4 +122,8 @@ export const LOCAL_CHROME_COMMANDS: readonly string[] = Object.freeze([
   // so the two words are admitted like the other dialog selectors.
   MATBROWSEROPEN_COMMAND,
   MATEDITOROPEN_COMMAND,
+  // `STYLESMANAGER` opens the read-only Plot Style Table inspector. It needs
+  // no drawing and no router selector: the dialog's read is the host's
+  // `cad_plot_style_table` row and it never applies or edits a table.
+  'STYLESMANAGER',
 ]);

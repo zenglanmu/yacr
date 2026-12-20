@@ -1,0 +1,190 @@
+/* Plot Style Table inspector modal (read-only). Portalled to body; chrome
+   tokens keep both themes. No edit/apply controls exist by design. */
+.plot-style-table__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 61;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(var(--shadow-rgb), .42);
+}
+.plot-style-table {
+  display: flex;
+  flex-direction: column;
+  width: min(880px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  min-height: 0;
+  background: var(--chrome-2);
+  border: 1px solid var(--line-soft);
+  border-radius: 6px;
+  box-shadow: 0 18px 46px -12px rgba(var(--shadow-rgb), .58);
+  overflow: hidden;
+}
+.plot-style-table:focus { outline: none; }
+.plot-style-table__head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 30px;
+  padding: 0 6px 0 10px;
+  background: var(--chrome-3);
+  border-bottom: 1px solid var(--line);
+}
+.plot-style-table__head h2 {
+  margin: 0;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.plot-style-table__body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  padding: 10px 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.plot-style-table__notice {
+  margin: 0;
+  padding: 5px 8px;
+  border-left: 2px solid var(--line-strong, var(--line));
+  border-radius: var(--radius);
+  background: var(--chrome);
+  color: var(--text-muted);
+  font-size: 10.5px;
+  line-height: 1.45;
+}
+.plot-style-table__path {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.plot-style-table__path label {
+  flex: 0 0 auto;
+  color: var(--text);
+  font-size: 11px;
+}
+.plot-style-table__path input {
+  flex: 1 1 260px;
+  min-width: 180px;
+  height: 24px;
+  padding: 0 6px;
+  color: var(--text);
+  background: var(--chrome);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  font-size: 11px;
+}
+.plot-style-table__status {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 10.5px;
+}
+.plot-style-table__error {
+  margin: 0;
+  padding: 6px 8px;
+  border-left: 2px solid var(--danger, #c0392b);
+  border-radius: var(--radius);
+  background: var(--chrome);
+  color: var(--text);
+  font-size: 10.5px;
+  line-height: 1.45;
+}
+.plot-style-table__error p { margin: 0 0 4px; }
+.plot-style-table__reason {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: var(--font-mono, monospace);
+  font-size: 10.5px;
+}
+.plot-style-table__tabs {
+  display: flex;
+  gap: 2px;
+  border-bottom: 1px solid var(--line);
+}
+.plot-style-table__tabs button {
+  padding: 4px 10px;
+  color: var(--text-muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-bottom: none;
+  border-radius: var(--radius) var(--radius) 0 0;
+  font-size: 11px;
+  cursor: pointer;
+}
+.plot-style-table__tabs button.is-active {
+  color: var(--text);
+  background: var(--chrome);
+  border-color: var(--line);
+}
+.plot-style-table__facts {
+  display: grid;
+  grid-template-columns: minmax(140px, max-content) minmax(0, 1fr);
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 11px;
+}
+.plot-style-table__facts dt { color: var(--text-muted); }
+.plot-style-table__facts dd { margin: 0; color: var(--text); word-break: break-word; }
+.plot-style-table__warnings { margin: 0; padding-left: 16px; }
+.plot-style-table__count { margin: 0; color: var(--text-muted); font-size: 10.5px; }
+.plot-style-table__grid-wrap {
+  max-height: 46vh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.plot-style-table__grid {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 10.5px;
+}
+.plot-style-table__grid th,
+.plot-style-table__grid td {
+  padding: 3px 6px;
+  text-align: left;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--line-soft, var(--line));
+}
+.plot-style-table__grid thead th {
+  position: sticky;
+  top: 0;
+  background: var(--chrome-3);
+  color: var(--text);
+  font-weight: 600;
+}
+.plot-style-table__grid tbody th { font-weight: 500; }
+.plot-style-table__color {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-mono, monospace);
+}
+.plot-style-table__swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+}
+.plot-style-table__footer {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--line);
+  background: var(--chrome);
+}
