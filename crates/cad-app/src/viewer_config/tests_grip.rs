@@ -172,7 +172,8 @@ fn a_leaf_outside_the_allowed_paths_is_refused() {
         "the refusal names the leaf: {error:?}"
     );
     assert_eq!(
-        store.effective().view.grip.size, 5,
+        store.effective().view.grip.size,
+        5,
         "the refused write never changed the effective size"
     );
 }

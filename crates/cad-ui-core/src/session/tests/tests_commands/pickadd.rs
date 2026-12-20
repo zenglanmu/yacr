@@ -70,13 +70,7 @@ fn line_pixel(session: &CadSession) -> [f64; 2] {
     )
 }
 
-fn click_at(
-    session: &CadSession,
-    pixel: [f64; 2],
-    sequence: u64,
-    shift: bool,
-    control: bool,
-) {
+fn click_at(session: &CadSession, pixel: [f64; 2], sequence: u64, shift: bool, control: bool) {
     let mut down = pointer_at(InputKind::PointerDown, sequence, pixel, None);
     let mut up = pointer_at(InputKind::PointerUp, sequence + 1, pixel, None);
     down.shift = Some(shift);
@@ -103,13 +97,19 @@ fn pickadd_defaults_to_two_and_projects_the_modelled_row() {
         session.core.controller.borrow().session.pickadd_adds(),
         "the documented initial value 2 is add mode"
     );
-    assert_eq!(status_row(&session), ("2".to_string(), "integer".to_string()));
+    assert_eq!(
+        status_row(&session),
+        ("2".to_string(), "integer".to_string())
+    );
 
     // The report form is admitted and reads the stored value.
     session
         .command("SETVAR PICKADD")
         .expect("the report form is admitted");
-    assert_eq!(status_row(&session), ("2".to_string(), "integer".to_string()));
+    assert_eq!(
+        status_row(&session),
+        ("2".to_string(), "integer".to_string())
+    );
 
     // The wire row is the same modelled `systemVariables[]` entry the System
     // Variables dialog reads.

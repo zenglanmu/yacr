@@ -40,11 +40,7 @@ pub(crate) fn pickadd_is_modelled_once_and_reports_its_default_two() {
         .iter()
         .find(|diagnostic| diagnostic.code == "setvar.value")
         .expect("setvar.value diagnostic");
-    assert!(
-        report.message.contains("PICKADD = 2"),
-        "{}",
-        report.message
-    );
+    assert!(report.message.contains("PICKADD = 2"), "{}", report.message);
     assert!(report.message.contains("integer"), "{}", report.message);
     assert_eq!(revision(&app), before, "a report writes nothing");
     assert!(!app.can_undo(&DocumentId(1)));
@@ -151,7 +147,9 @@ pub(crate) fn pickadd_parser_is_a_strict_integer_domain() {
             "{text:?}"
         );
     }
-    for bad in ["", " ", "-1", "+1", "4", "10", "1.0", "1e0", "on", "true", "2x"] {
+    for bad in [
+        "", " ", "-1", "+1", "4", "10", "1.0", "1e0", "on", "true", "2x",
+    ] {
         assert_eq!(SessionState::parse_pickadd(bad), None, "{bad:?}");
     }
 }

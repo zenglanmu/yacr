@@ -434,17 +434,20 @@ fn a_drag_armed_through_an_enlarged_square_still_commits_and_undoes_once() {
     let undo_before = undo_depth(&core);
 
     primary(&core, cad_app::interaction::PointerPhase::Down, press);
-    assert!(
-        core.grip_drag_active(),
-        "the enlarged square arms the drag"
-    );
+    assert!(core.grip_drag_active(), "the enlarged square arms the drag");
     primary(&core, cad_app::interaction::PointerPhase::Move, release);
     primary(&core, cad_app::interaction::PointerPhase::Up, release);
     assert!(!core.grip_drag_active(), "the release consumes the drag");
 
     let (new_start, new_end) = line_endpoints(&core, line);
-    assert!((new_start.x - expected.x).abs() < 1e-9, "x moved to the release");
-    assert!((new_start.y - expected.y).abs() < 1e-9, "y moved to the release");
+    assert!(
+        (new_start.x - expected.x).abs() < 1e-9,
+        "x moved to the release"
+    );
+    assert!(
+        (new_start.y - expected.y).abs() < 1e-9,
+        "y moved to the release"
+    );
     assert_eq!(new_start.z, start.z, "a plan-view drag keeps the elevation");
     assert_eq!(new_end, end, "the other endpoint is untouched");
     assert_eq!(

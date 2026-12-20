@@ -104,8 +104,8 @@ fn multileader_entity(
     space: SpaceId,
     text_style: StyleId,
 ) -> cad_db::DbEntity {
-    let (geometry, _reasons) = cad_domain::MultiLeaderGeometry::from_import(
-        cad_domain::MultiLeaderParts {
+    let (geometry, _reasons) =
+        cad_domain::MultiLeaderGeometry::from_import(cad_domain::MultiLeaderParts {
             style: cad_domain::MLeaderStyleValues {
                 path_type: cad_domain::MLeaderPathType::StraightLineSegments,
                 enable_landing: true,
@@ -149,8 +149,7 @@ fn multileader_entity(
             }],
             reserved: cad_domain::MLeaderReserved::default(),
             plane: cad_domain::PlaneFrame::default(),
-        },
-    );
+        });
     db_entity(
         id,
         "AcDbMLeader",
@@ -234,20 +233,10 @@ fn style_usage_counts_dimensions_text_mtext_mleaders_and_block_members() {
         .insert_entity(text_entity(2, "AcDbMText", SpaceId::Model, StyleId(2)))
         .unwrap();
     builder
-        .insert_entity(dimension_entity(
-            3,
-            "Detail",
-            SpaceId::Model,
-            StyleId(0),
-        ))
+        .insert_entity(dimension_entity(3, "Detail", SpaceId::Model, StyleId(0)))
         .unwrap();
     builder
-        .insert_entity(multileader_entity(
-            4,
-            "Callout",
-            SpaceId::Model,
-            StyleId(2),
-        ))
+        .insert_entity(multileader_entity(4, "Callout", SpaceId::Model, StyleId(2)))
         .unwrap();
 
     // Nested block definitions: the inner block carries a text entity and the
@@ -503,12 +492,7 @@ fn style_usage_recounts_after_erasing_the_referencing_entity() {
     let mut builder = base_builder();
     insert_table_rows(&mut builder, true, false, false);
     builder
-        .insert_entity(dimension_entity(
-            1,
-            "Detail",
-            SpaceId::Model,
-            StyleId(0),
-        ))
+        .insert_entity(dimension_entity(1, "Detail", SpaceId::Model, StyleId(0)))
         .unwrap();
     let drawing = builder.finish().expect("erase fixture builds");
     install_drawing(&session, drawing);

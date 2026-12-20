@@ -23,9 +23,9 @@ pub mod acad_info;
 pub mod api;
 /// The read-only block-attribute projection behind `cad_status.blockAttributes`.
 pub mod block_attribute_status;
+pub mod camera;
 /// Read-only style usage counts behind `cad_status` (`Styles in Use` filters).
 pub mod style_usage;
-pub mod camera;
 pub mod view_placement;
 // The ordered import/export connector table (Phase 1: contract + registry only).
 mod connector;
