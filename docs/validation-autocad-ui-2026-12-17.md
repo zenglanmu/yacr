@@ -5266,3 +5266,45 @@ DYN 4 键行为 pending；viewport ON/OFF、剪裁删除、着色/MAXACTVP pendi
 | 静态门禁：i18n **8728** / file-size **6077** / naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / baseline / diff --check | 全部通过；i18n `AutoCAD`/`2024` 命中 0 |
 
 边界：见各 lane 报告；本轮无新截图；子智能体未运行构建/测试，验证均由 lead 执行；合并冲突主要为 i18n（union + 分支新值优先，事后恢复被旧分支覆盖的 xref/dash-insert 键）；`command_payload.rs` 通过精简注释回到 1000 行以内。
+
+## 103. 第一百轮（2026-12-20，worktree 广度轮 + 补任务板 96/97）：域广度、PICKADD、Styles in Use、属性生成标志、任务板两项收口
+
+- **Mechanical Primitives 面板（TS）**：Mechanical 域 Features 加 `mechanical.feature.primitives` 面板（BOX/CONE/CYLINDER/SPHERE/TORUS/WEDGE/PYRAMID 7 真实命令，
+  catalog 标签/icon/hint 对齐，无 pending/mock）；fixture/契约/测试/双语。
+- **三域 pending 真值清理（TS/i18n/docs）**：`mechanical.menu.slot` 改真实 SLOT 面板入口、concept `MATCHPHOTO` 改真实面板 action（fixture pending 4→3）；
+  修正 `bim.pending.kernel`（列出真正未实现项，38 条 pending 保留）、`mechanical.pending.constraint/assembly`（求解器/装配已落地，仅 pierce/new_part 未做）、
+  `draw.kind.massprop.hint`（精确 Body3d 质量属性已实现）；docs/application-domains、concept-sketchup、mechanical-command-target 同步。
+- **Concept Tags 面板（TS）**：独立 `conceptTags` body 复用 layers store（cad_layers 读、setVisible→cad_set_layer_visible、读回确认）；显示真实层/标签、
+  可见性/当前层；loading/waiting/empty/read_failed/无文档；与 Layers 面板独立、不改 BIM TagsBody；入口改开新面板；测试/双语。
+- **BIMEXPORT（Rust+TS）**：`BIMEXPORT <path.csv>` 经 `CadSession::bim_query`（cad_bim_query 语义）分页读完所有 BIM 构件（不稳定/总数不符不截断）；
+  固定列 Category/Name/Level/Type/Material/EntityIds；RFC4180/UTF-8 无 BOM；HostResources 原子写/无 FS `unsupported-runtime: bim-export`；
+  空结果只写表头；不改图纸/不进 undo；Schedules 面板路径+Export 真实；BIM 域独占/大小写保留/快照/i18n；无 `-BIMEXPORT`；文档未改。
+- **PICKADD（Rust+TS）**：官方值域 0..=3、默认 2、User-settings（session-only，按现有机制未落 preference；报告）；SETVAR/SYSVDLG/MODELLED_SYSTEM_VARIABLES 42；
+  idle 点击按 PICKADD 选 SelectAdd(1/2)/SelectReplace(0/3)，Shift 在两种模式分别移除/加入；框选/全部/Command 预选不变；Properties 顶栏 PICKADD 真实可编辑
+  （读回无本地镜像），Select Objects 仍 disabled 并说明；`cad-status-parse.ts` 精简回 996 行。
+- **Styles in Use（Rust+TS）**：新 `style_usage.rs` 单次遍历统计 TEXT/MTEXT、DIMENSION（dim+text style）、MULTILEADER（mleader+text style）使用计数
+  （模型/布局/块定义，不按 INSERT 展开；dangling 不归其它行）；`Cad*StyleStatus` 加 inUse/usageCount（含 MLeader），旧 host 缺省兼容；三对话框
+  Styles in Use 过滤真实/旧 host pending/空结果提示；严格 parse 拆分。
+- **Attribute Backwards/Upside Down（Rust+TS，minor 68）**：语义为整段生成标志（DXF group 71 bit2/bit4），字段放 `AttributeText`（非 AttributeFlags）；
+  仅 true 写 `backwards`/`upside_down`，旧档 false；`FORMAT_MINOR=68` + `has_attribute_text_generation`/读档门禁；DXF/DWG 导入导出 text_generation_flags
+  （未知位具名诊断）；ATTDEF/-ATTDEF/ATTREDEF/EATTEDIT 语法 `BACKWARDS`/`UPSIDE_DOWN`；ATTSYNC/BATTMAN APPLY 传播/重置；状态/UI Text Options 双复选框；
+  ATTDEF 对话框按官方不加；BURST `upside_down` 具名诊断；渲染镜像未接线（报告）。
+- **调研 40**：Materials/Visual Styles/Fields/DataExtraction/Sheet Set/Publish/Annotation Scale 缺口与 P0（Annotation scale CANNOSCALE/场景接线、
+  Materials Browser/Editor、DATAEXTRACTION 最小版、多布局多页 PDF；Sheet Set/Fields/VisualStyles 需模型/minor）。
+- **任务板补收口**：`task-96`（GRIPSIZE）审计确认 main 已完整实现，补 3 个测试（PICKBOX 不扩大夹点命中、扩大方框拖拽 1 事务/undo、默认策略未授权路径拒绝），
+  已 complete；`task-97`（选择循环 P1）审计确认核心已实现，补真实 bug 修复（移出 aperture/改图/Esc/关闭后旧 selectionCycling step/stack 清理），
+  严格 parse 拒绝 value≤0 带 candidates 等，文案与值2浮动对话框对齐，新增 host/TS 测试，已 complete。
+- **插件镜像**：`plugins/ai-agent` 本地提交 `0121116` 镜像 `BIMEXPORT` ownership（superproject gitlink 同步；未 push）；`plugins/tch` 指针在并行期间更新到
+  42baabe（merge plugin snapshot history into main），需按子模块推送契约处理。
+
+### 第一百轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `cargo check --workspace --all-targets --locked` | **EXIT 0**（回派修复 styles-in-use MLeader 字段/测试遮蔽、attdef minor pin、grip_size fixture） |
+| `cargo test --workspace --locked --no-fail-fast -- --test-threads=1` | **EXIT 0**（修 archive pin 68、viewport p2 minor 断言、grip_size 夹具后重跑） |
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | TSC 0；**3545 passed / 0 failed**（回派修复 BIMEXPORT ownership 镜像、MLEADER 扫描列表、pickadd 状态行数） |
+| `cargo fmt --all -- --check` | 通过（lead 合并后格式化） |
+| 静态门禁：i18n **8755** / file-size **6096** / naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / baseline / diff --check | 全部通过；i18n `AutoCAD`/`2024` 命中 0 |
+
+边界：见各 lane 报告；本轮无新截图；子智能体未运行构建/测试，验证均由 lead 执行；合并冲突仅 i18n（union + 新值优先）；task-96/97 已按用户要求在本轮分配、审计并 complete；`plugins/ai-agent` 新提交未 push。
