@@ -208,7 +208,10 @@ impl Application {
             }
             tx.commit()?
         };
-        let record = DrawingUndoRecord {
+        // The shared transaction commit may have rebuilt/degraded dependent
+        // HATCH rows in the same revision; carry their shards and undo patches.
+        scope.merge(&changes.scope);
+        let mut record = DrawingUndoRecord {
             transaction: changes.transaction,
             label: "SQL transaction".to_string(),
             patches,
@@ -220,6 +223,11 @@ impl Application {
             layout_patches: Vec::new(),
             merge_key: None,
         };
+        crate::app_drawing::hatch_rebind::append_undo_patches(
+            drawing.as_ref(),
+            &candidate,
+            &mut record,
+        );
         self.history
             .entry(document_id)
             .or_default()

@@ -1,11 +1,12 @@
-//! HATCH boundary associativity (record only, P0).
+//! HATCH boundary associativity.
 //!
 //! A hatch may carry a [`HatchAssociativity`] record naming, for each stored
 //! boundary loop that came from drawing entities, the source entity ids it was
-//! built from. The record is **provenance**, not a live link: this build does
-//! not rebuild a hatch when its boundary entities are edited (that reactor /
-//! invalidation model is a separate work item). The stored association is still
-//! real data: it survives `.ymodel` save/load and DXF groups `71`/`97`/`330`,
+//! built from. The domain type is data only; the shared drawing write path
+//! (`cad-db`'s `drawing::hatch_rebind`) rebuilds an associated hatch from its
+//! post-edit boundary entities when the boundary stays closed, and clears the
+//! record (keeping the stored hatch geometry) when it no longer does. The
+//! stored association survives `.ymodel` save/load and DXF groups `71`/`97`/`330`,
 //! and `cad_status.hatchEdit.associative` projects it.
 //!
 //! Paths are keyed by the **loop index** into [`super::HatchGeometry::loops`]

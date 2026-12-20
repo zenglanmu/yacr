@@ -385,6 +385,7 @@ mod hatch_pattern_name;
 mod hatch_pick;
 mod hatch_pick_options;
 mod hatch_predefined;
+mod hatch_rebind;
 mod hatch_set_origin;
 mod hatch_stitch;
 mod hatch_supported;

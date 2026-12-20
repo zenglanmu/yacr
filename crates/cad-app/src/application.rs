@@ -210,22 +210,41 @@ impl Application {
         {
             session.end_navigation_step();
         }
-        if let Some(outcome) = self.dispatch_extended(session, &command)? {
-            return Ok(outcome);
+        // Cheap Arc snapshot of the pre-command drawing: used after a
+        // successful command to report the dependent HATCH rebuild/loss
+        // diagnostics (the database layer already performed the update inside
+        // the command's own transaction).
+        let before = self
+            .workspace
+            .documents
+            .get(&command.document)
+            .map(|document| document.drawing.clone());
+        let mut outcome = if let Some(outcome) = self.dispatch_extended(session, &command)? {
+            outcome
+        } else if let Some(result) = self.dispatch_session_commands(session, &command)? {
+            result
+        } else if let Some(result) = self.dispatch_view_commands(session, &command)? {
+            result
+        } else if let Some(result) = self.dispatch_edit_commands(session, &command)? {
+            result
+        } else {
+            return Err(CadError::Invariant(format!(
+                "unhandled command {:?}",
+                command.id
+            )));
+        };
+        if !matches!(command.id, CommandId::Undo | CommandId::Redo) {
+            if let (Some(before), Some(document)) =
+                (before, self.workspace.documents.get(&command.document))
+            {
+                crate::app_drawing::hatch_rebind::extend_outcome_diagnostics(
+                    before.as_ref(),
+                    document.drawing.as_ref(),
+                    &mut outcome,
+                );
+            }
         }
-        if let Some(result) = self.dispatch_session_commands(session, &command)? {
-            return Ok(result);
-        }
-        if let Some(result) = self.dispatch_view_commands(session, &command)? {
-            return Ok(result);
-        }
-        if let Some(result) = self.dispatch_edit_commands(session, &command)? {
-            return Ok(result);
-        }
-        Err(CadError::Invariant(format!(
-            "unhandled command {:?}",
-            command.id
-        )))
+        Ok(outcome)
     }
 }
 

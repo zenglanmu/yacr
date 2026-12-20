@@ -265,8 +265,9 @@ impl HatchGeometry {
 
     /// The recorded boundary association, or `None` for a non-associative hatch.
     ///
-    /// The record is provenance only: this build does not rebuild the hatch when
-    /// the associated boundary entities change.
+    /// The shared drawing write path rebuilds the hatch (or clears this record
+    /// while keeping the stored geometry) when an associated boundary entity
+    /// changes.
     pub fn assoc(&self) -> Option<&HatchAssociativity> {
         self.assoc.as_ref()
     }

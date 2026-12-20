@@ -303,7 +303,7 @@ impl Application {
             tx.commit()?
         };
 
-        let record = DrawingUndoRecord {
+        let mut record = DrawingUndoRecord {
             transaction: changes.transaction,
             label: "controlled API edits".into(),
             patches,
@@ -315,6 +315,13 @@ impl Application {
             layout_patches: Vec::new(),
             merge_key: None,
         };
+        // The shared write path rebuilt/degraded dependent HATCH rows in the
+        // same commit; record their patches so undo restores them as well.
+        crate::app_drawing::hatch_rebind::append_undo_patches(
+            document.drawing.as_ref(),
+            &candidate,
+            &mut record,
+        );
         self.history
             .entry(document_id)
             .or_default()
