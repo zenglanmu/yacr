@@ -156,10 +156,6 @@ fn a_formatted_or_locked_cell_is_written_at_minor_sixty_five_and_reads_back() {
         .union(TableCellState::LINKED);
     let bytes = write_bytes(&snapshot(non_default_format(), state));
     assert_eq!(minor_of(&bytes), 65, "the cell format/state tier");
-    assert_eq!(
-        minor_of(&bytes),
-        u64::from(cad_domain::ymodel::FORMAT_MINOR)
-    );
     let loaded = read_bytes(&bytes);
     assert!(loaded.snapshot.has_table_cell_format_state());
     let cell = reopened_cell(&loaded.snapshot);

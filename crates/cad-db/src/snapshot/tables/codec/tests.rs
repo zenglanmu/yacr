@@ -106,6 +106,8 @@ fn fixture() -> DrawingDatabase {
         scale_denominator: 100.0,
         plot_type: PlotType::Layout,
         paper_units: PlotPaperUnits::Millimeters,
+        device_name: None,
+        plot_style_sheet: None,
         provenance: PlotProvenance::DefaultPage {
             reason: "plot.default_page".into(),
         },
@@ -211,6 +213,8 @@ fn non_finite_f64_survives_bit_exactly() {
         scale_denominator: f64::NAN,
         plot_type: PlotType::Window,
         paper_units: PlotPaperUnits::Millimeters,
+        device_name: None,
+        plot_style_sheet: None,
         provenance: PlotProvenance::Authored,
     })
     .unwrap();
@@ -421,4 +425,77 @@ fn dim_style_extended_variables_are_additive_row_fields() {
         "{}",
         error.detail
     );
+}
+
+#[test]
+fn plot_device_and_style_names_are_sparse_optional_row_fields() {
+    let record = |device: Option<&str>, style: Option<&str>| PlotSettingsRecord {
+        layout: LayoutId(1),
+        paper_size_name: "ISO_A4".into(),
+        paper_width: 210.0,
+        paper_height: 297.0,
+        margins: PlotMargins::default(),
+        rotation: PlotRotation::None,
+        scale_numerator: 1.0,
+        scale_denominator: 1.0,
+        plot_type: PlotType::Layout,
+        paper_units: PlotPaperUnits::Millimeters,
+        device_name: device.map(str::to_string),
+        plot_style_sheet: style.map(str::to_string),
+        provenance: PlotProvenance::Imported,
+    };
+    let encode_one = |record: PlotSettingsRecord| {
+        let mut b = DrawingDatabaseBuilder::new(DatabaseId(1));
+        b.insert_layout(Layout {
+            id: LayoutId(1),
+            name: "Sheet".into(),
+            viewports: vec![],
+        })
+        .unwrap();
+        b.set_plot_settings(record).unwrap();
+        encode(&b.finish().unwrap()).unwrap()
+    };
+
+    // Non-default names are written and round-trip verbatim.
+    let tables = encode_one(record(Some("DWG To PDF.pc3"), Some("monochrome.ctb")));
+    let rows = tables.get(TableKind::PlotSettings).unwrap();
+    assert_eq!(rows[0]["device_name"], "DWG To PDF.pc3");
+    assert_eq!(rows[0]["plot_style_sheet"], "monochrome.ctb");
+    let decoded = decode(&tables).unwrap();
+    let plot = &decoded.plot_settings[&LayoutId(1)];
+    assert_eq!(plot.device_name.as_deref(), Some("DWG To PDF.pc3"));
+    assert_eq!(plot.plot_style_sheet.as_deref(), Some("monochrome.ctb"));
+
+    // One name alone writes only its own key.
+    let tables = encode_one(record(None, Some("acad.ctb")));
+    let rows = tables.get(TableKind::PlotSettings).unwrap();
+    assert!(rows[0].get("device_name").is_none());
+    assert_eq!(rows[0]["plot_style_sheet"], "acad.ctb");
+
+    // Defaults omit both keys (a pre-66 row decodes to None, never a guess).
+    let tables = encode_one(record(None, None));
+    let rows = tables.get(TableKind::PlotSettings).unwrap();
+    assert!(rows[0].get("device_name").is_none());
+    assert!(rows[0].get("plot_style_sheet").is_none());
+    let decoded = decode(&tables).unwrap();
+    let plot = &decoded.plot_settings[&LayoutId(1)];
+    assert_eq!(plot.device_name, None);
+    assert_eq!(plot.plot_style_sheet, None);
+
+    // A present name must be a non-empty string: an empty one and a non-string
+    // are malformed rows, refused instead of silently dropped.
+    for (key, value) in [("device_name", Value::from("")), ("plot_style_sheet", Value::from("  "))] {
+        let mut bad = tables.clone();
+        let mut rows = bad.get(TableKind::PlotSettings).unwrap().to_vec();
+        rows[0].as_object_mut().unwrap().insert(key.into(), value);
+        bad.set(TableKind::PlotSettings, rows);
+        decode(&bad).expect_err("empty plot name must be refused");
+    }
+    for (key, value) in [("device_name", Value::from(7)), ("plot_style_sheet", Value::Bool(true))] {
+        let mut bad = tables.clone();
+        let mut rows = bad.get(TableKind::PlotSettings).unwrap().to_vec();
+        rows[0].as_object_mut().unwrap().insert(key.into(), value);
+        bad.set(TableKind::PlotSettings, rows);
+        decode(&bad).expect_err("non-string plot name must be refused");
+    }
 }

@@ -58,6 +58,8 @@ fn plot_settings_are_optional_and_default_to_an_explicit_page() {
         scale_denominator: 100.0,
         plot_type: PlotType::Layout,
         paper_units: PlotPaperUnits::Millimeters,
+        device_name: None,
+        plot_style_sheet: None,
         provenance: PlotProvenance::Imported,
     })
     .unwrap();
@@ -93,6 +95,8 @@ fn plot_settings_for_an_unknown_layout_are_rejected() {
         scale_denominator: 1.0,
         plot_type: PlotType::Layout,
         paper_units: PlotPaperUnits::Millimeters,
+        device_name: None,
+        plot_style_sheet: None,
         provenance: PlotProvenance::Imported,
     });
     assert!(result.is_err());

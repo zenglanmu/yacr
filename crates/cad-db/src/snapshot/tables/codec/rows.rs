@@ -165,6 +165,14 @@ use super::*;
         };
         reader.finish()?; Ok(completeness)
     }
+    fn plot_name_field(name: String, field: &str) -> Result<String, String> {
+        if name.trim().is_empty() {
+            return Err(format!(
+                "{field}: must not be empty (the key is omitted when no value is stored)"
+            ));
+        }
+        Ok(name)
+    }
     pub(crate) fn decode_plot_row(row: &Value) -> Result<PlotSettingsRecord, String> {
         let mut reader = Reader::new(row, "plot settings")?;
         let layout: LayoutId = reader.id("layout")?;
@@ -199,9 +207,20 @@ use super::*;
                 reason: provenance_reader.string("reason")? },
             other => return Err(format!("provenance: unknown kind tag {other:?}")),
         };
-        provenance_reader.finish()?; reader.finish()?;
+        provenance_reader.finish()?;
+        // Minor-66 read-only plot names: absent on an older row; a present
+        // value must be a non-empty string (the writer omits the key at its
+        // default rather than writing an empty name).
+        let device_name = reader.optional("device_name", |value| {
+            plot_name_field(value_of_str(value, "device_name")?, "device_name")
+        })?;
+        let plot_style_sheet = reader.optional("plot_style_sheet", |value| {
+            plot_name_field(value_of_str(value, "plot_style_sheet")?, "plot_style_sheet")
+        })?;
+        reader.finish()?;
         Ok(PlotSettingsRecord { layout, paper_size_name, paper_width, paper_height, margins,
-            rotation, scale_numerator, scale_denominator, plot_type, paper_units, provenance })
+            rotation, scale_numerator, scale_denominator, plot_type, paper_units,
+            device_name, plot_style_sheet, provenance })
     }
     pub(crate) fn decode_mleader_style(row: &Value) -> Result<MLeaderStyle, String> {
         let mut reader = Reader::new(row, "multileader style")?;

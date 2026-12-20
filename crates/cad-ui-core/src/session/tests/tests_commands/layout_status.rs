@@ -131,6 +131,8 @@ fn layout_paper_status_projects_pagesetup_defaults_and_authored_writes() {
     assert_eq!(paper.scale_denominator, 1.0);
     assert_eq!(paper.rotation, 0);
     assert_eq!(paper.provenance, "default");
+    assert_eq!(paper.plot_device, None);
+    assert_eq!(paper.plot_style, None);
 
     session
         .command("PAGESETUP Sheet1 A3 420 297 1:2 90")
@@ -150,4 +152,64 @@ fn layout_paper_status_projects_pagesetup_defaults_and_authored_writes() {
     let value = serde_json::to_value(&after).unwrap();
     assert_eq!(value["layouts"][0]["paper"]["name"], "A3");
     assert_eq!(value["layouts"][0]["paper"]["rotation"], 90);
+    // No stored device/style: the additive keys are omitted, not written null.
+    assert!(value["layouts"][0]["paper"].get("plotDevice").is_none());
+    assert!(value["layouts"][0]["paper"].get("plotStyle").is_none());
+
+    // A stored record with real read-only names projects them verbatim.
+    let mut builder = cad_db::DrawingDatabaseBuilder::new(cad_domain::DatabaseId(1));
+    builder
+        .insert_layer(cad_db::Layer {
+            id: LayoutId(0),
+            name: "0".into(),
+            visible: true,
+        })
+        .unwrap();
+    builder
+        .insert_layout(cad_db::Layout {
+            id: LayoutId(1),
+            name: "Sheet1".into(),
+            viewports: Vec::new(),
+        })
+        .unwrap();
+    builder
+        .set_plot_settings(cad_db::PlotSettingsRecord {
+            layout: LayoutId(1),
+            paper_size_name: "ISO_A4".into(),
+            paper_width: 210.0,
+            paper_height: 297.0,
+            margins: cad_db::PlotMargins::default(),
+            rotation: cad_db::PlotRotation::None,
+            scale_numerator: 1.0,
+            scale_denominator: 1.0,
+            plot_type: cad_db::PlotType::Layout,
+            paper_units: cad_db::PlotPaperUnits::Millimeters,
+            device_name: Some("DWG To PDF.pc3".into()),
+            plot_style_sheet: Some("monochrome.ctb".into()),
+            provenance: cad_db::PlotProvenance::Imported,
+        })
+        .unwrap();
+    let drawing = builder.finish().unwrap();
+    let session = session_with_layouts(&[(0, "Model", None), (1, "Sheet1", None)]);
+    {
+        let mut controller = session.core.controller.borrow_mut();
+        let document_id = controller.document_id;
+        controller
+            .application
+            .workspace
+            .documents
+            .get_mut(&document_id)
+            .expect("the session's document")
+            .drawing = std::sync::Arc::new(drawing);
+    }
+    let status = session.snapshot(None, None, 0);
+    let paper = status.layouts[0]
+        .paper
+        .as_ref()
+        .expect("stored page setup is reported");
+    assert_eq!(paper.plot_device.as_deref(), Some("DWG To PDF.pc3"));
+    assert_eq!(paper.plot_style.as_deref(), Some("monochrome.ctb"));
+    let value = serde_json::to_value(&status).unwrap();
+    assert_eq!(value["layouts"][0]["paper"]["plotDevice"], "DWG To PDF.pc3");
+    assert_eq!(value["layouts"][0]["paper"]["plotStyle"], "monochrome.ctb");
 }

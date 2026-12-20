@@ -367,6 +367,25 @@ impl DocumentSnapshot {
             .any(|element| table_has(&element.payload))
     }
 
+    /// Whether any plot-settings row carries a minor-66 read-only plot name
+    /// (`device_name` or `plot_style_sheet`).
+    ///
+    /// The writer omits both keys at their default, so a document whose page
+    /// setups name no device/table keeps its lower tier and byte-identical row.
+    /// A present non-empty string is the evidence of the tier, and a pre-66
+    /// reader refuses the unknown row field instead of dropping it.
+    pub fn has_plot_device_style(&self) -> bool {
+        self.tables.get(TableKind::PlotSettings).is_some_and(|rows| {
+            rows.iter().any(|row| {
+                ["device_name", "plot_style_sheet"].iter().any(|key| {
+                    row.get(*key)
+                        .and_then(serde_json::Value::as_str)
+                        .is_some_and(|value| !value.trim().is_empty())
+                })
+            })
+        })
+    }
+
     /// Whether any element payload carries the kernel-record sidecar
     /// (`kernel_record` in a `cad:Body3d` payload, minor 57).
     pub fn has_kernel_record(&self) -> bool {

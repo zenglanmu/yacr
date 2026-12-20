@@ -33,6 +33,8 @@ pub(crate) fn authored_plot_record(
         scale_denominator: denominator,
         plot_type: cad_db::PlotType::Layout,
         paper_units: cad_db::PlotPaperUnits::Millimeters,
+        device_name: None,
+        plot_style_sheet: None,
         provenance: cad_db::PlotProvenance::Authored,
     })
 }

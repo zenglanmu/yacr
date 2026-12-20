@@ -5652,7 +5652,7 @@
   "layers.states.clear_all": "Clear All",
   "layers.states.current_state": "Current layer state: not tracked in this build",
   "layers.states.columns_omitted": "Space, Same as DWG and Description are not shown: the host layer-state read provides no data for those columns.",
-  "layers.states.pending_note": "Rename, Help, the Xref filter and the restore/property checkboxes are not modelled in this build: the host has no command for them, and LAYERSTATE restores the whole snapshot at once. Import... and Export... use the host's single-state .las file bridge.",
+  "layers.states.pending_note": "Rename, Import..., Export..., Help, the Xref filter and the restore/property checkboxes are not modelled in this build: the host has no command for them, and LAYERSTATE restores the whole snapshot at once.",
   "layers.states.pending_edit": "Not modelled in this build: no host command edits a layer state's captured per-layer values.",
   "layers.states.pending_rename": "Not modelled in this build: no host command renames a layer state.",
   "layers.states.pending_import": "Not modelled in this build: layer-state import (LAS/DWG/DWS/DWT) has no host command.",
@@ -8318,7 +8318,7 @@
   "system_variables.desc.dyntooltips": "Controls which tooltips follow the tooltip appearance settings: 0 only dynamic-input value fields, 1 all drafting tooltips (default). This build only stores and reports the value; tooltip appearance behaviour is not wired yet. The reference implementation stores it in the registry; this build persists it in the preference file.",
   "system_variables.desc.dyninfotips": "Controls whether the Shift/Ctrl tips are displayed while editing with grips: 0 hides them, 1 displays them (default). This build only stores and reports the value; grip tip behaviour is not wired yet. The reference implementation stores it in the registry; this build persists it in the preference file.",
   "plot_dialog.value.no_device": "No device",
-  "plot_dialog.printer.not_modelled": "No printer/plotter device is modelled: this build stores no device or PC3 name and applies none; PLOT writes the vector file (.svg or .pdf) chosen in the platform save dialog.",
+  "plot_dialog.printer.not_modelled": "The printer/plotter name is the drawing's stored device name, shown read-only. This build applies no printer/plotter or PC3 configuration; PLOT writes the vector file (.svg or .pdf) chosen in the platform save dialog.",
   "plot_dialog.pdf_options": "PDF Options...",
   "plot_dialog.pdf_options_hint": "Open the read-only PDF Options: they report what a .pdf plot target does in this build or why an option is not modelled.",
   "plot_dialog.option.tag": "Read-only",
@@ -8435,5 +8435,7 @@
   "layers.states.exported": "Exported layer state {name} to {path} ({bytes} bytes).",
   "layers.states.imported": "Imported layer state {name} ({count} layer(s)).",
   "layers.states.export_unconfirmed": "The export of {name} to {path} is not confirmed: the host did not report the written bytes and keep the state listed.",
-  "layers.states.import_unconfirmed": "The import of {path} is not confirmed: the host did not report the imported state as the newest layer state ({name})."
+  "layers.states.import_unconfirmed": "The import of {path} is not confirmed: the host did not report the imported state as the newest layer state ({name}).",
+  "plot_dialog.style.read_only_note": "The plot style table name is the drawing's stored value, shown read-only. This build applies no CTB/STB pen assignments or colour tables when plotting; the vector writer uses object and layer attributes.",
+  "plot_dialog.device.not_applied": "Not applied"
 }

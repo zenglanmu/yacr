@@ -10,6 +10,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readCatalog, readModule } from './helpers.ts';
+import { parseCadStatus } from '../src/cad/cad-status.ts';
 import { localSelectorFor } from '../src/commands/local-selectors.ts';
 import { admitCommandText, setCommandCatalog } from '../src/commands/commands.ts';
 import { LOCAL_CHROME_COMMANDS } from '../src/commands/gating.ts';
@@ -20,7 +21,9 @@ import {
   PLOT_OPTION_ROWS,
   PLOT_OPTION_TAG_KEY,
   PLOT_ORIENTATION_ROWS,
-  PLOT_PRINTER_MODEL,
+  PLOT_DEVICE_TAG_KEY,
+  PLOT_PRINTER_NOTE_KEY,
+  PLOT_STYLE_NOTE_KEY,
   PLOT_EDIT_HINT_KEY,
   PLOT_PENDING_HINT_KEY,
   PLOT_PENDING_NOTE_KEY,
@@ -128,6 +131,8 @@ test('the model derives the title space, paper label, plot scale and orientation
   assert.equal(none.pageSetupName, null);
   assert.equal(none.target, null);
   assert.equal(none.editable, false);
+  assert.equal(none.plotDevice, null);
+  assert.equal(none.plotStyle, null);
   assert.equal(plotDialogSpace(null), null);
   assert.equal(plotDialogTarget(null), null);
   assert.equal(plotDialogHasDocument(status()), true);
@@ -153,6 +158,8 @@ test('the model derives the title space, paper label, plot scale and orientation
   assert.equal(model.pageSetupName, null);
   assert.equal(model.target, null);
   assert.equal(model.editable, false);
+  assert.equal(model.plotDevice, null);
+  assert.equal(model.plotStyle, null);
   assert.equal(plotDialogDraft(model), null, 'no sheet means no draft to edit');
 
   // Paper space uses the active layout's own name and its own paper (never the
@@ -365,27 +372,97 @@ test('Plot options report fixed truths and pending reasons, and keep the style/l
     'turning plot styles on with object lineweights on violates the exclusion');
 });
 
-test('Printer/plotter stays a read-only no-device explanation, not a fabricated PC3 name', async () => {
+test('Printer/plotter and plot style show stored names read-only and never fabricate a device', async () => {
   const dialog = await readModule('components/PlotDialog.tsx');
-  assert.equal(PLOT_PRINTER_MODEL.available, false);
-  assert.equal(PLOT_PRINTER_MODEL.reasonKey, 'plot_dialog.printer.not_modelled');
-  assert.deepEqual(PLOT_PRINTER_MODEL.lines.map(line => line.valueKey), [
-    'plot_dialog.value.no_device',
-    'plot_dialog.value.not_applicable',
-    'plot_dialog.value.printer_description',
-  ]);
-  assert.ok(dialog.includes('PLOT_PRINTER_MODEL.lines.map(line =>'));
-  assert.ok(dialog.includes('t(PLOT_PRINTER_MODEL.reasonKey)'));
-  assert.ok(dialog.includes("t('plot_dialog.value.no_device')"));
-  // No fake .pc3 file name and no reference-product name in the printer copy.
+  assert.equal(PLOT_PRINTER_NOTE_KEY, 'plot_dialog.printer.not_modelled');
+  assert.equal(PLOT_STYLE_NOTE_KEY, 'plot_dialog.style.read_only_note');
+  assert.equal(PLOT_DEVICE_TAG_KEY, 'plot_dialog.device.not_applied');
+
+  // Default state: no stored name -> localized No device / None, never a
+  // fabricated .pc3/.ctb value.
+  const bare = plotDialogModel(status());
+  assert.equal(bare.plotDevice, null);
+  assert.equal(bare.plotStyle, null);
+  assert.ok(dialog.includes("model.plotDevice ?? t('plot_dialog.value.no_device')"));
+  assert.ok(dialog.includes("model.plotStyle ?? t('plot_dialog.value.none')"));
+
+  // Real names travel from the layout's stored page setup verbatim.
+  const namedPaper = {
+    ...PAPER_A4, plotDevice: 'DWG To PDF.pc3', plotStyle: 'monochrome.ctb',
+  };
+  const named = plotDialogModel(status({
+    layouts: [{ ...LAYOUT_A4, paper: namedPaper }],
+  }));
+  assert.equal(named.plotDevice, 'DWG To PDF.pc3');
+  assert.equal(named.plotStyle, 'monochrome.ctb');
+
+  // The device/style groups are read-only and explicitly tagged not applied.
+  assert.ok(dialog.includes('t(PLOT_DEVICE_TAG_KEY)'));
+  assert.ok(dialog.includes('t(PLOT_PRINTER_NOTE_KEY)'));
+  assert.ok(dialog.includes('t(PLOT_STYLE_NOTE_KEY)'));
+  // No fabricated values in the copy, and no reference-product name.
   for (const [key, text] of Object.entries({
-    'no_device': en['plot_dialog.value.no_device'],
-    'printer_description': en['plot_dialog.value.printer_description'],
-    'printer.not_modelled': en['plot_dialog.printer.not_modelled'],
-    'zh printer.not_modelled': zh['plot_dialog.printer.not_modelled'],
+    'printer.note': en[PLOT_PRINTER_NOTE_KEY],
+    'style.note': en[PLOT_STYLE_NOTE_KEY],
+    'device.tag': en[PLOT_DEVICE_TAG_KEY],
+    'zh style.note': zh[PLOT_STYLE_NOTE_KEY],
+    'zh device.tag': zh[PLOT_DEVICE_TAG_KEY],
   })) {
-    assert.equal(/\.pc3/i.test(text), false, `${key}: no fabricated PC3 file name`);
+    assert.equal(/\.pc3\s*\./i.test(text), false, `${key}: no fabricated PC3 file name`);
     assert.equal(/AutoCAD|2024/i.test(text), false, `${key}: no product name`);
+  }
+});
+
+test('layout paper plotDevice/plotStyle are optional but strictly parsed', () => {
+  const base = {
+    documentLabel: 'plan.dwg', entityCount: 0, loading: false, importProgress: null,
+    error: null, canOpen: true, canNew: true, gridEnabled: true, snapGridEnabled: false,
+    snapSpacing: 10, orthoEnabled: false, iblEnabled: false, canSave: true, canPlot: true, canFit: true,
+    backend: null, adapter: null, camera: null, importCount: 0, frameCount: 0,
+    cursorWorld: null,
+    selection: { count: 0, empty: true, rows: [], mixedKeys: [] },
+    activeSpace: { kind: 'paper', id: 1 },
+  };
+  const layout = (paper) => ({
+    id: 1, name: 'Sheet1', supported: true, reason: null, viewportCount: 0,
+    paper: {
+      ...PAPER_A4, ...paper,
+    },
+  });
+
+  // Absent keys (an older host) keep parsing; null is "not reported".
+  const absent = parseCadStatus({ ...base, layouts: [layout({})] });
+  assert.equal(absent.layouts[0].paper.plotDevice, undefined);
+  assert.equal(absent.layouts[0].paper.plotStyle, undefined);
+  const nulled = parseCadStatus({
+    ...base, layouts: [layout({ plotDevice: null, plotStyle: null })],
+  });
+  assert.equal(nulled.layouts[0].paper.plotDevice, null);
+  assert.equal(nulled.layouts[0].paper.plotStyle, null);
+
+  // Present names are carried verbatim from the wire.
+  const named = parseCadStatus({
+    ...base,
+    layouts: [layout({ plotDevice: 'DWG To PDF.pc3', plotStyle: 'monochrome.ctb' })],
+  });
+  assert.equal(named.layouts[0].paper.plotDevice, 'DWG To PDF.pc3');
+  assert.equal(named.layouts[0].paper.plotStyle, 'monochrome.ctb');
+  const model = plotDialogModel(named);
+  assert.equal(model.plotDevice, 'DWG To PDF.pc3');
+  assert.equal(model.plotStyle, 'monochrome.ctb');
+
+  // A malformed present name is a parse refusal, never a fabricated value.
+  for (const paper of [
+    { plotDevice: '' }, { plotDevice: '   ' }, { plotDevice: 42 },
+    { plotDevice: true }, { plotDevice: [] }, { plotDevice: {} },
+    { plotStyle: '' }, { plotStyle: '   ' }, { plotStyle: 42 },
+    { plotStyle: false }, { plotStyle: [] },
+  ]) {
+    assert.throws(
+      () => parseCadStatus({ ...base, layouts: [layout(paper)] }),
+      /CAD_STATUS_INVALID/,
+      JSON.stringify(paper),
+    );
   }
 });
 
@@ -520,18 +597,28 @@ test('the dialog mounts through the shared surface with portal, modal and focus 
   assert.ok(dialog.includes('{pdfOptionsOpen ? ('));
   assert.ok(dialog.includes('<PdfOptionsDialog onClose={() => setPdfOptionsOpen(false)} />'));
 
-  // The Printer/plotter group has disabled fields and exactly one real
-  // handler: the PDF Options button. The remaining pending groups have none.
+  // The Printer/plotter group has disabled fields, a real read-only device
+  // value and exactly one handler: the PDF Options button.
   const printer = dialog.slice(
     dialog.indexOf('data-testid="plot-dialog-printer"'),
     dialog.indexOf('data-testid="plot-dialog-paper-size"'),
   );
   assert.ok(printer.length > 0);
   assert.ok(printer.includes('disabled'));
+  assert.ok(printer.includes('model.plotDevice ?? t(\'plot_dialog.value.no_device\')'));
+  assert.ok(printer.includes('t(PLOT_DEVICE_TAG_KEY)'));
   assert.equal((printer.match(/onClick=/g) ?? []).length, 1,
     'only the PDF Options button is clickable in the printer group');
   assert.equal(printer.includes('onChange'), false);
   assert.equal(printer.includes('defaultChecked'), false);
+  const styleBlock = dialog.slice(
+    dialog.indexOf('data-testid="plot-dialog-plot-style"'),
+    dialog.indexOf('data-testid="plot-dialog-shaded"'),
+  );
+  assert.ok(styleBlock.includes("model.plotStyle ?? t('plot_dialog.value.none')"));
+  assert.ok(styleBlock.includes('t(PLOT_STYLE_NOTE_KEY)'));
+  assert.equal(styleBlock.includes('onChange'), false);
+  assert.equal(styleBlock.includes('defaultChecked'), false);
 
   // Every remaining unmodelled group renders disabled controls with no handlers.
   const blocks = [
@@ -617,6 +704,7 @@ test('the Plot dialog catalog keys exist in both languages with matching placeho
     'plot_dialog.option.plot_stamp_pending',
     'plot_dialog.option.save_changes_pending',
     'plot_dialog.printer.not_modelled', 'plot_dialog.value.no_device',
+    'plot_dialog.style.read_only_note', 'plot_dialog.device.not_applied',
     'plot_dialog.pdf_options', 'plot_dialog.pdf_options_hint',
     'plot_dialog.orientation.portrait', 'plot_dialog.orientation.landscape',
     'plot_dialog.value.none', 'plot_dialog.value.not_applicable',
@@ -631,7 +719,7 @@ test('the Plot dialog catalog keys exist in both languages with matching placeho
     'plot_dialog.edit.hint', 'plot_dialog.applied', 'plot_dialog.apply.unchanged',
     'plot_dialog.error.apply_failed',
   ];
-  assert.equal(keys.length, 99);
+  assert.equal(keys.length, 101);
   for (const key of keys) {
     assert.equal(typeof zh[key], 'string', `zh-CN ${key}`);
     assert.equal(typeof en[key], 'string', `en ${key}`);

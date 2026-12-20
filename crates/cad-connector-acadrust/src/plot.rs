@@ -174,6 +174,22 @@ fn plot_type_from_code(code: i16) -> PlotType {
     }
 }
 
+/// A stored plot name is kept verbatim only when the file names one.
+///
+/// Empty/whitespace values and acadrust's canonical `none_device` device
+/// sentinel are the file's "no value" forms, so the record stores `None`
+/// instead of a fabricated name. These names are read-only provenance: the
+/// importer stores them and the UI shows them, but this build applies no
+/// device/PC3 configuration or CTB/STB pen assignments.
+fn plot_name_or_none(raw: &str) -> Option<String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("none_device") {
+        None
+    } else {
+        Some(raw.to_string())
+    }
+}
+
 /// Build a database record from a standalone PLOTSETTINGS object.
 fn record_from_plot_settings(
     layout: LayoutId,
@@ -195,6 +211,8 @@ fn record_from_plot_settings(
         scale_denominator: settings.scale_denominator,
         plot_type: plot_type_from_code(settings.plot_type.to_code()),
         paper_units: resolve_paper_units(&settings.paper_size, settings.paper_units.to_code()),
+        device_name: plot_name_or_none(&settings.printer_name),
+        plot_style_sheet: plot_name_or_none(&settings.current_style_sheet),
         provenance: PlotProvenance::Imported,
     }
 }
@@ -217,6 +235,8 @@ fn record_from_layout(layout: LayoutId, object: &acadrust::objects::Layout) -> P
         scale_denominator: object.plot_scale_denominator,
         plot_type: plot_type_from_code(object.plot_type),
         paper_units: resolve_paper_units(&object.paper_size, object.plot_paper_units),
+        device_name: plot_name_or_none(&object.plot_printer_name),
+        plot_style_sheet: plot_name_or_none(&object.plot_style_sheet),
         provenance: PlotProvenance::Imported,
     }
 }
@@ -370,6 +390,47 @@ mod tests {
         let record = record_from_layout(LayoutId(1), &layout);
         assert_eq!(record.paper_units, PlotPaperUnits::Millimeters);
         assert_eq!(record.rotation, PlotRotation::Degrees90);
+        // Empty plot names decode to None, never to a fabricated device/table.
+        assert_eq!(record.device_name, None);
+        assert_eq!(record.plot_style_sheet, None);
+    }
+
+    #[test]
+    fn layout_embedded_printer_and_style_names_are_read_verbatim() {
+        let mut layout = acadrust::objects::Layout::new("Layout1");
+        layout.paper_size = "ISO_A4_(210.00_x_297.00_MM)".into();
+        layout.paper_width = 210.0;
+        layout.paper_height = 297.0;
+        layout.plot_printer_name = "DWG To PDF.pc3".into();
+        layout.plot_style_sheet = "monochrome.ctb".into();
+        let record = record_from_layout(LayoutId(1), &layout);
+        assert_eq!(record.device_name.as_deref(), Some("DWG To PDF.pc3"));
+        assert_eq!(record.plot_style_sheet.as_deref(), Some("monochrome.ctb"));
+    }
+
+    #[test]
+    fn a_standalone_plotsettings_printer_and_style_are_read_verbatim() {
+        let mut settings = acadrust::objects::PlotSettings::new("Layout1");
+        settings.paper_size = "ISO_A3_(297.00_x_420.00_MM)".into();
+        settings.paper_width = 297.0;
+        settings.paper_height = 420.0;
+        settings.printer_name = "HP DesignJet.pc3".into();
+        settings.current_style_sheet = "acad.ctb".into();
+        let record = record_from_plot_settings(LayoutId(1), &settings);
+        assert_eq!(record.device_name.as_deref(), Some("HP DesignJet.pc3"));
+        assert_eq!(record.plot_style_sheet.as_deref(), Some("acad.ctb"));
+    }
+
+    #[test]
+    fn default_or_whitespace_plot_names_are_stored_as_none() {
+        for raw in ["", "   ", "none_device", "NONE_DEVICE"] {
+            assert_eq!(plot_name_or_none(raw), None, "raw {raw:?}");
+        }
+        assert_eq!(
+            plot_name_or_none("  monochrome.ctb  ").as_deref(),
+            Some("  monochrome.ctb  "),
+            "a real name is kept verbatim"
+        );
     }
 
     #[test]
@@ -468,6 +529,8 @@ mod tests {
             scale_denominator: 1.0,
             plot_type: PlotType::Layout,
             paper_units: PlotPaperUnits::Millimeters,
+            device_name: None,
+            plot_style_sheet: None,
             provenance: PlotProvenance::Imported,
         };
         assert!(!has_paper(&record));

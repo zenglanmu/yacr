@@ -139,6 +139,8 @@ pub(crate) const FORMAT_MINOR_LAYOUT_VIEWPORT_FRAMES: u32 = 63;
 pub(crate) const FORMAT_MINOR_HATCH_ASSOC: u32 = 64;
 /// A `cad:Table` cell carries the minor-65 `format` triple or `state` byte.
 pub(crate) const FORMAT_MINOR_TABLE_CELL_FORMAT_STATE: u32 = 65;
+/// A plot-settings row carries the minor-66 `device_name` or `plot_style_sheet`.
+pub(crate) const FORMAT_MINOR_PLOT_DEVICE_STYLE: u32 = 66;
 /// Per-target feature rollback markers (minor 52).
 pub(crate) const FORMAT_MINOR_FEATURE_ROLLBACK_MULTI: u32 = 52;
 const _: () = assert!(FORMAT_MINOR_MATERIAL_TEXTURES + 1 == FORMAT_MINOR_CAST_SHADOWS);
@@ -151,6 +153,7 @@ const _: () = assert!(FORMAT_MINOR_VIEW_HIDDEN + 1 == FORMAT_MINOR_POINT_CLOUD);
 const _: () = assert!(FORMAT_MINOR_POINT_CLOUD + 1 == FORMAT_MINOR_LAYOUT_VIEWPORT_FRAMES);
 const _: () = assert!(FORMAT_MINOR_LAYOUT_VIEWPORT_FRAMES + 1 == FORMAT_MINOR_HATCH_ASSOC);
 const _: () = assert!(FORMAT_MINOR_HATCH_ASSOC + 1 == FORMAT_MINOR_TABLE_CELL_FORMAT_STATE);
+const _: () = assert!(FORMAT_MINOR_TABLE_CELL_FORMAT_STATE + 1 == FORMAT_MINOR_PLOT_DEVICE_STYLE);
 const _: () = assert!(FORMAT_MINOR_BOM_TEMPLATES + 1 == FORMAT_MINOR_MATERIAL_TEXTURES);
 const _: () = assert!(FORMAT_MINOR_DRAWING_BOM + 1 == FORMAT_MINOR_DRAWING_BOM_TEMPLATE);
 const _: () = assert!(FORMAT_MINOR_FEATURE_HISTORY + 1 == FORMAT_MINOR_DRAWING_BOM);
@@ -196,10 +199,17 @@ const _: () = assert!(FORMAT_MINOR_PLAIN + 1 == FORMAT_MINOR_RESOURCES);
 /// tier here is about archive entries and the header flag, both of which the
 /// store already models.
 pub(crate) fn document_minor(snapshot: &DocumentSnapshot) -> u32 {
-    // Table cell data format / lock state is the newest tier: a minor-64
-    // reader refuses the unknown cell fields instead of dropping them. The
-    // writer omits both keys on a default cell, so ordinary tables keep their
+    // Stored plot device/style names are the newest tier: a minor-65 reader
+    // refuses the unknown plot-settings row fields instead of dropping them. The
+    // writer omits both keys when absent, so ordinary page setups keep their
     // lower minor.
+    if snapshot.has_plot_device_style() {
+        return FORMAT_MINOR_PLOT_DEVICE_STYLE;
+    }
+    // Table cell data format / lock state is the next tier: a minor-64 reader
+    // refuses the unknown cell fields instead of dropping them. The writer
+    // omits both keys on a default cell, so ordinary tables keep their lower
+    // minor.
     if snapshot.has_table_cell_format_state() {
         return FORMAT_MINOR_TABLE_CELL_FORMAT_STATE;
     }

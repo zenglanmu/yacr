@@ -55,6 +55,15 @@ pub struct CadLayoutPaperStatus {
     pub rotation: u16,
     /// `imported`, `authored` or `default`.
     pub provenance: String,
+    /// Stored printer/plotter device name, omitted when the drawing names none.
+    ///
+    /// Read-only provenance: this build applies no device or PC3 configuration.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub plot_device: Option<String>,
+    /// Stored plot style sheet name (CTB/STB), omitted when the drawing names
+    /// none. Read-only provenance: no pen assignments are applied.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub plot_style: Option<String>,
 }
 
 /// One title-block text field on the status wire.
