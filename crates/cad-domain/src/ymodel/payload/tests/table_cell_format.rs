@@ -230,7 +230,12 @@ fn table_with_style(style: crate::TableStyleValues) -> TableGeometry {
         description: String::new(),
     };
     parts.rows[0].cells[0].format = TableCellFormat::general();
-    TableGeometry::from_import_with_style(parts, style)
+    // The importer resolves cell formats from the row style before it stores
+    // the table; `from_import_with_style` keeps the cells verbatim, so apply
+    // the snapshot through the same style-resolution path the command uses.
+    let base = TableGeometry::new(parts).expect("fixture table");
+    base.with_style_resolved(style, |_| (StyleId(0), None))
+        .expect("valid style")
 }
 
 #[test]

@@ -169,10 +169,12 @@ fn an_interior_grid_line_belongs_to_the_cell_after_it() {
     let table = square_table(p3(0.0, 0.0, 0.0));
     // `u = 4` is the border between the two columns and `v = 3` the border
     // between the two rows: the half-open interval makes the answer the cell
-    // after each line, deterministically, on both axes.
+    // after each line, deterministically, on both axes. Under the default
+    // `Down` direction the band at `v = 1.5` is the bottom (last) reading row,
+    // so the column line at `u = 4` resolves to row 2, column 2.
     assert_eq!(
         resolved(&table, p3(4.0, 1.5, 0.0)),
-        TableCellSelection::new(EntityId(1), 1, 2)
+        TableCellSelection::new(EntityId(1), 2, 2)
     );
     // Under the default `Down` direction, the cell after the row line toward
     // the top is reading row 1 (the stored top row).
