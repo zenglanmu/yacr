@@ -145,7 +145,7 @@ test('DIMPOST splits around <> and preserves unparseable custom text', () => {
   assert.equal(dimStyleFieldErrorKey('postfix', 'a"b'), 'dim_style.error.value');
 });
 
-test('DIMZIN checkboxes map to the official 1/2/4/8 bits and preserve unknown bits', () => {
+test('DIMZIN checkboxes map to the official 0..3 and 4/8 combination and preserve unknown bits', () => {
   assert.deepEqual(DIM_STYLE_ZERO_SUPPRESSION_OPTIONS.map(option => option.bit), [
     'leading', 'trailing', 'zeroFeet', 'zeroInches',
   ]);
@@ -168,7 +168,9 @@ test('DIMZIN checkboxes map to the official 1/2/4/8 bits and preserve unknown bi
   assert.equal(dimStyleApplyZeroSuppressionBit({ ...draft, zeroSuppression: '0' }, 'leading', true).zeroSuppression, '4');
   assert.equal(dimStyleApplyZeroSuppressionBit({ ...draft, zeroSuppression: '12' }, 'trailing', false).zeroSuppression, '4');
   assert.equal(dimStyleApplyZeroSuppressionBit({ ...draft, zeroSuppression: '4' }, 'zeroInches', false).zeroSuppression, '7');
-  assert.equal(dimStyleApplyZeroSuppressionBit({ ...draft, zeroSuppression: '0' }, 'zeroInches', false).zeroSuppression, '2');
+  // 0 suppresses zero feet and zero inches; unchecking only `0 inches` moves
+  // to the official state 3 (include zero inches, suppress zero feet).
+  assert.equal(dimStyleApplyZeroSuppressionBit({ ...draft, zeroSuppression: '0' }, 'zeroInches', false).zeroSuppression, '3');
   assert.equal(dimStyleApplyZeroSuppressionBit({ ...draft, zeroSuppression: '2' }, 'zeroFeet', true).zeroSuppression, '0');
   assert.equal(dimStyleApplyZeroSuppressionBit({ ...draft, zeroSuppression: '1' }, 'zeroFeet', true).zeroSuppression, '3');
   // A bit this build has no checkbox for stays in the stored value.
