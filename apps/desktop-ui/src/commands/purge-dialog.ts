@@ -1,19 +1,23 @@
-// AutoCAD 2024 Purge dialog model (pure data + helpers, no React/DOM).
+// Purge dialog model (pure data + helpers, no React/DOM).
 //
 // The host's PURGE command (`crates/cad-app/src/app_drawing/purge_named.rs`)
 // clears exactly four unused named-object categories: Layers, Block definitions,
 // Text styles and Linetypes. Bare `PURGE` is a chrome-local selector that opens
-// this dialog; the typed `PURGE <KIND>` command line stays the host's
-// (`ARGUMENT_COMMANDS.PURGE`: `LAYER|BLOCK|STYLE|LINETYPE`). The dialog submits
-// one explicit `PURGE <KIND>` per purged category and never a bare `PURGE`, so a
-// submit can never reopen the dialog by accident.
+// this dialog; the typed `PURGE <KIND> [<name>...]` command line stays the
+// host's (`ARGUMENT_COMMANDS.PURGE`: `LAYER|BLOCK|STYLE|LINETYPE`, optionally
+// followed by quoted object names).
 //
-// Everything else the AutoCAD 2024 dialog shows is not modelled by this host
-// (per-item candidates/counts, preview, options, unnamed objects, and the
-// non-purgeable query). Those rows are explicit disabled placeholders; the host
-// remains the authority for what is unused and for every refusal.
+// The dialog reads the host's real candidates through the `cad_purge_candidates`
+// host read: each row carries its exact stored name, whether the host can remove
+// it now and the stable refusal code when it cannot. Checking items submits
+// `PURGE <KIND> <name>...` lines (one per category with checked items), never a
+// bare `PURGE`, so a submit can never reopen the dialog by accident. The eleven
+// other dialog types, Options and Purge Unnamed Objects are not modelled by this
+// host and stay explicit disabled placeholders; the host remains the authority
+// for what is unused and for every refusal.
+import type { Invoke } from '../host/invoke.ts';
 
-/** The two AutoCAD 2024 Purge views, in the official tab order. */
+/** The two dialog views, in tab order. */
 export type PurgeTabId = 'purgeable' | 'nonPurgeable';
 
 /** One view tab. */
@@ -22,7 +26,7 @@ export interface PurgeTab {
   readonly labelKey: string;
 }
 
-/** The official tab order: Purgeable Items, then Find Non-Purgeable Items. */
+/** The tab order: Purgeable Items, then Find Non-Purgeable Items. */
 export const PURGE_TABS: readonly PurgeTab[] = Object.freeze([
   Object.freeze({ id: 'purgeable', labelKey: 'purge.tab.purgeable' }),
   Object.freeze({ id: 'nonPurgeable', labelKey: 'purge.tab.non_purgeable' }),
@@ -30,9 +34,12 @@ export const PURGE_TABS: readonly PurgeTab[] = Object.freeze([
 
 /**
  * The host's per-category PURGE argument for the four modelled named-object
- * types. `PURGE <KIND>` is the only write path the dialog uses.
+ * types.
  */
 export type PurgeKind = 'BLOCK' | 'LAYER' | 'LINETYPE' | 'STYLE';
+
+/** The lower-case category spelling of the `cad_purge_candidates` wire rows. */
+export type PurgeCandidateKind = 'block' | 'layer' | 'linetype' | 'style';
 
 /** One object-type row of the `Named Items Not Used` tree. */
 export interface PurgeTypeRow {
@@ -42,33 +49,35 @@ export interface PurgeTypeRow {
   readonly labelKey: string;
   /** The host PURGE argument this row submits, or `null` when unmodelled. */
   readonly kind: PurgeKind | null;
+  /** The candidate-read category for a modelled row, or `null` when unmodelled. */
+  readonly candidateKind: PurgeCandidateKind | null;
   readonly status: 'modeled' | 'unmodeled';
 }
 
 /**
- * The official AutoCAD 2024 tree order (fifteen types).
+ * The dialog tree order (fifteen types).
  *
  * Four rows are modelled and checkable: Blocks (`PURGE BLOCK`), Layers
  * (`PURGE LAYER`), Linetypes (`PURGE LINETYPE`) and Text styles
- * (`PURGE STYLE`). The other eleven keep the official order as disabled
- * placeholders: the host has no purge path for them.
+ * (`PURGE STYLE`). The other eleven keep the order as disabled placeholders:
+ * the host has no purge path for them.
  */
 export const PURGE_TYPE_ROWS: readonly PurgeTypeRow[] = Object.freeze([
-  Object.freeze({ key: 'blocks', labelKey: 'purge.type.blocks', kind: 'BLOCK', status: 'modeled' }),
-  Object.freeze({ key: 'detail_view_style', labelKey: 'purge.type.detail_view_style', kind: null, status: 'unmodeled' }),
-  Object.freeze({ key: 'dimension_styles', labelKey: 'purge.type.dimension_styles', kind: null, status: 'unmodeled' }),
-  Object.freeze({ key: 'groups', labelKey: 'purge.type.groups', kind: null, status: 'unmodeled' }),
-  Object.freeze({ key: 'layers', labelKey: 'purge.type.layers', kind: 'LAYER', status: 'modeled' }),
-  Object.freeze({ key: 'linetypes', labelKey: 'purge.type.linetypes', kind: 'LINETYPE', status: 'modeled' }),
-  Object.freeze({ key: 'materials', labelKey: 'purge.type.materials', kind: null, status: 'unmodeled' }),
-  Object.freeze({ key: 'mline_styles', labelKey: 'purge.type.mline_styles', kind: null, status: 'unmodeled' }),
-  Object.freeze({ key: 'multileader_styles', labelKey: 'purge.type.multileader_styles', kind: null, status: 'unmodeled' }),
-  Object.freeze({ key: 'plot_styles', labelKey: 'purge.type.plot_styles', kind: null, status: 'unmodeled' }),
-  Object.freeze({ key: 'section_view_style', labelKey: 'purge.type.section_view_style', kind: null, status: 'unmodeled' }),
-  Object.freeze({ key: 'shapes', labelKey: 'purge.type.shapes', kind: null, status: 'unmodeled' }),
-  Object.freeze({ key: 'table_styles', labelKey: 'purge.type.table_styles', kind: null, status: 'unmodeled' }),
-  Object.freeze({ key: 'text_styles', labelKey: 'purge.type.text_styles', kind: 'STYLE', status: 'modeled' }),
-  Object.freeze({ key: 'visual_styles', labelKey: 'purge.type.visual_styles', kind: null, status: 'unmodeled' }),
+  Object.freeze({ key: 'blocks', labelKey: 'purge.type.blocks', kind: 'BLOCK', candidateKind: 'block', status: 'modeled' }),
+  Object.freeze({ key: 'detail_view_style', labelKey: 'purge.type.detail_view_style', kind: null, candidateKind: null, status: 'unmodeled' }),
+  Object.freeze({ key: 'dimension_styles', labelKey: 'purge.type.dimension_styles', kind: null, candidateKind: null, status: 'unmodeled' }),
+  Object.freeze({ key: 'groups', labelKey: 'purge.type.groups', kind: null, candidateKind: null, status: 'unmodeled' }),
+  Object.freeze({ key: 'layers', labelKey: 'purge.type.layers', kind: 'LAYER', candidateKind: 'layer', status: 'modeled' }),
+  Object.freeze({ key: 'linetypes', labelKey: 'purge.type.linetypes', kind: 'LINETYPE', candidateKind: 'linetype', status: 'modeled' }),
+  Object.freeze({ key: 'materials', labelKey: 'purge.type.materials', kind: null, candidateKind: null, status: 'unmodeled' }),
+  Object.freeze({ key: 'mline_styles', labelKey: 'purge.type.mline_styles', kind: null, candidateKind: null, status: 'unmodeled' }),
+  Object.freeze({ key: 'multileader_styles', labelKey: 'purge.type.multileader_styles', kind: null, candidateKind: null, status: 'unmodeled' }),
+  Object.freeze({ key: 'plot_styles', labelKey: 'purge.type.plot_styles', kind: null, candidateKind: null, status: 'unmodeled' }),
+  Object.freeze({ key: 'section_view_style', labelKey: 'purge.type.section_view_style', kind: null, candidateKind: null, status: 'unmodeled' }),
+  Object.freeze({ key: 'shapes', labelKey: 'purge.type.shapes', kind: null, candidateKind: null, status: 'unmodeled' }),
+  Object.freeze({ key: 'table_styles', labelKey: 'purge.type.table_styles', kind: null, candidateKind: null, status: 'unmodeled' }),
+  Object.freeze({ key: 'text_styles', labelKey: 'purge.type.text_styles', kind: 'STYLE', candidateKind: 'style', status: 'modeled' }),
+  Object.freeze({ key: 'visual_styles', labelKey: 'purge.type.visual_styles', kind: null, candidateKind: null, status: 'unmodeled' }),
 ]);
 
 /** The modelled rows only, in tree order. */
@@ -87,13 +96,13 @@ export interface PurgePendingRow {
   readonly labelKey: string;
 }
 
-/** The official `Options` group, both unmodelled. */
+/** The `Options` group, both unmodelled. */
 export const PURGE_OPTIONS_ROWS: readonly PurgePendingRow[] = Object.freeze([
   Object.freeze({ key: 'confirm_each', labelKey: 'purge.options.confirm_each' }),
   Object.freeze({ key: 'nested', labelKey: 'purge.options.nested' }),
 ]);
 
-/** The official `Purge Unnamed Objects` group, all three unmodelled. */
+/** The `Purge Unnamed Objects` group, all three unmodelled. */
 export const PURGE_UNNAMED_ROWS: readonly PurgePendingRow[] = Object.freeze([
   Object.freeze({ key: 'zero_length', labelKey: 'purge.unnamed.zero_length' }),
   Object.freeze({ key: 'empty_text', labelKey: 'purge.unnamed.empty_text' }),
@@ -103,28 +112,199 @@ export const PURGE_UNNAMED_ROWS: readonly PurgePendingRow[] = Object.freeze([
 /**
  * Whether typed text is the bare `PURGE` dialog selector.
  *
- * Strict whole-token match (trim + upper-case): `PURGE LAYER` stays the host's
- * typed-argument command, and near names (`PURGEAECDATA`, `-PURGE`) are not
- * intercepted here.
+ * Strict whole-token match (trim + upper-case): `PURGE LAYER` and
+ * `PURGE LAYER "name"` stay the host's typed-argument command, and near names
+ * (`PURGEAECDATA`, `-PURGE`) are not intercepted here.
  */
 export function isPurgeDialogCommand(text: unknown): boolean {
   return String(text ?? '').trim().toUpperCase() === 'PURGE';
 }
 
-/** Normalize a checked set/array to the modelled kinds, in tree order. */
-function purgeCheckedKinds(checked: ReadonlySet<string> | readonly string[] | null | undefined): PurgeKind[] {
-  const present = new Set<string>(checked ?? []);
-  return PURGE_MODELED_KINDS.filter(kind => present.has(kind));
+// ---------------------------------------------------------------------------
+// The host candidate read (`cad_purge_candidates` / `kind: "purgeCandidates"`)
+// ---------------------------------------------------------------------------
+
+/** The request-carrying host read for the real purge candidates. */
+export const PURGE_CANDIDATES_COMMAND = 'cad_purge_candidates';
+
+/** One real named-object candidate reported by the host. */
+export interface PurgeCandidate {
+  readonly kind: PurgeCandidateKind;
+  readonly name: string;
+  readonly purgeable: boolean;
+  readonly reason: string | null;
+}
+
+/** One normalised `cad_purge_candidates` answer. */
+export interface PurgeCandidatesAnswer {
+  readonly revision: number;
+  readonly candidates: readonly PurgeCandidate[];
+}
+
+const CANDIDATE_KINDS: readonly PurgeCandidateKind[] = Object.freeze([
+  'block', 'layer', 'linetype', 'style',
+]);
+
+function isCandidateKind(value: unknown): value is PurgeCandidateKind {
+  return typeof value === 'string' && (CANDIDATE_KINDS as readonly string[]).includes(value);
+}
+
+/** The React/selection key of one candidate row. */
+export function purgeCandidateKey(kind: PurgeCandidateKind, name: string): string {
+  return `${kind}\u0000${name}`;
+}
+
+/** Normalise one `cad_purge_candidates` answer; malformed rows are dropped. */
+export function parsePurgeCandidatesAnswer(answer: unknown): PurgeCandidatesAnswer {
+  const source = answer as { revision?: unknown; candidates?: unknown } | null | undefined;
+  const rawRevision = source?.revision;
+  const revision = typeof rawRevision === 'number'
+    && Number.isSafeInteger(rawRevision) && rawRevision >= 0
+    ? rawRevision
+    : 0;
+  const candidates: PurgeCandidate[] = [];
+  const seen = new Set<string>();
+  const rawRows = Array.isArray(source?.candidates) ? source.candidates : [];
+  for (const raw of rawRows) {
+    const item = raw as {
+      kind?: unknown;
+      name?: unknown;
+      purgeable?: unknown;
+      reason?: unknown;
+    } | null | undefined;
+    if (item === null || item === undefined) continue;
+    if (!isCandidateKind(item.kind)) continue;
+    if (typeof item.name !== 'string' || item.name.length === 0) continue;
+    const key = purgeCandidateKey(item.kind, item.name);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const reason = typeof item.reason === 'string' && item.reason.trim().length > 0
+      ? item.reason
+      : null;
+    candidates.push({
+      kind: item.kind,
+      name: item.name,
+      purgeable: item.purgeable === true,
+      reason,
+    });
+  }
+  return { revision, candidates };
+}
+
+/** Read `cad_purge_candidates`; a refusal is thrown with the host's verbatim reason. */
+export async function readPurgeCandidates(invoke: Invoke): Promise<PurgeCandidatesAnswer> {
+  return parsePurgeCandidatesAnswer(await invoke(PURGE_CANDIDATES_COMMAND));
+}
+
+/** Every purgeable candidate, in the host's stable order. */
+export function purgeableCandidates(
+  candidates: readonly PurgeCandidate[],
+): readonly PurgeCandidate[] {
+  return candidates.filter(candidate => candidate.purgeable);
+}
+
+/** Every non-purgeable candidate (the `Find Non-Purgeable Items` view). */
+export function nonPurgeableCandidates(
+  candidates: readonly PurgeCandidate[],
+): readonly PurgeCandidate[] {
+  return candidates.filter(candidate => !candidate.purgeable);
+}
+
+/** The purgeable candidates of one modelled category. */
+export function purgeKindCandidates(
+  candidates: readonly PurgeCandidate[],
+  kind: PurgeCandidateKind,
+): readonly PurgeCandidate[] {
+  return candidates.filter(candidate => candidate.kind === kind && candidate.purgeable);
+}
+
+/** The selection keys of every purgeable candidate (Check All). */
+export function purgeSelectionKeys(candidates: readonly PurgeCandidate[]): string[] {
+  return purgeableCandidates(candidates).map(candidate => purgeCandidateKey(candidate.kind, candidate.name));
+}
+
+/** The candidate kind for each modelled `PurgeKind` argument. */
+export const PURGE_CANDIDATE_BY_KIND: Readonly<Record<PurgeKind, PurgeCandidateKind>> = Object.freeze({
+  BLOCK: 'block',
+  LAYER: 'layer',
+  LINETYPE: 'linetype',
+  STYLE: 'style',
+});
+
+/** The `PurgeKind` argument for each candidate kind. */
+export const PURGE_KIND_BY_CANDIDATE: Readonly<Record<PurgeCandidateKind, PurgeKind>> = Object.freeze({
+  block: 'BLOCK',
+  layer: 'LAYER',
+  linetype: 'LINETYPE',
+  style: 'STYLE',
+});
+
+// ---------------------------------------------------------------------------
+// Selection and command building
+// ---------------------------------------------------------------------------
+
+function checkedSet(
+  checked: ReadonlySet<string> | readonly string[] | null | undefined,
+): Set<string> {
+  return new Set<string>(checked ?? []);
+}
+
+/** The checked purgeable candidates, in candidate order. */
+export function purgeCheckedItems(
+  candidates: readonly PurgeCandidate[],
+  checked: ReadonlySet<string> | readonly string[] | null | undefined,
+): readonly PurgeCandidate[] {
+  const selected = checkedSet(checked);
+  return purgeableCandidates(candidates)
+    .filter(candidate => selected.has(purgeCandidateKey(candidate.kind, candidate.name)));
+}
+
+/** How many purgeable candidates are checked. */
+export function purgeCheckedCount(
+  candidates: readonly PurgeCandidate[],
+  checked: ReadonlySet<string> | readonly string[] | null | undefined,
+): number {
+  return purgeCheckedItems(candidates, checked).length;
 }
 
 /**
- * The exact per-category command lines for the checked categories, in tree
- * order. An empty or unknown-only selection yields no line.
+ * One name token in the `PURGE <KIND> <name>...` grammar: the stored name,
+ * double-quoted when it contains whitespace, `null` when it cannot be carried
+ * by the command line (empty/whitespace-only, a control character or a double
+ * quote).
+ */
+export function purgeNameToken(name: unknown): string | null {
+  if (typeof name !== 'string') return null;
+  if (name.trim().length === 0) return null;
+  if (/[\u0000-\u001f\u007f]/.test(name)) return null;
+  if (name.includes('"')) return null;
+  return /\s/.test(name) ? `"${name}"` : name;
+}
+
+/**
+ * The exact per-category command lines for the checked candidate items, in tree
+ * order. One line per category with at least one checked item:
+ * `PURGE LAYER "My Layer" DOORS`. Never the bare `PURGE`. `null` means a checked
+ * name cannot be represented in the typed grammar (the dialog disables submit
+ * instead of silently dropping it); empty selection yields `[]`.
  */
 export function purgeCheckedCommands(
+  candidates: readonly PurgeCandidate[],
   checked: ReadonlySet<string> | readonly string[] | null | undefined,
-): string[] {
-  return purgeCheckedKinds(checked).map(kind => `PURGE ${kind}`);
+): string[] | null {
+  const items = purgeCheckedItems(candidates, checked);
+  const lines: string[] = [];
+  for (const kind of PURGE_MODELED_KINDS) {
+    const tokens: string[] = [];
+    for (const item of items) {
+      if (PURGE_KIND_BY_CANDIDATE[item.kind] !== kind) continue;
+      const token = purgeNameToken(item.name);
+      if (token === null) return null;
+      tokens.push(token);
+    }
+    if (tokens.length > 0) lines.push(`PURGE ${kind} ${tokens.join(' ')}`);
+  }
+  return lines;
 }
 
 /**
@@ -136,32 +316,95 @@ export function purgeAllCommands(): string[] {
   return PURGE_MODELED_KINDS.map(kind => `PURGE ${kind}`);
 }
 
-/** How many of the four modelled categories are checked. */
-export function purgeCheckedCount(
-  checked: ReadonlySet<string> | readonly string[] | null | undefined,
-): number {
-  return purgeCheckedKinds(checked).length;
-}
-
-/** The `All items` root checkbox state: none, some (indeterminate), or all. */
+/** The root `All items` checkbox state: none, some (indeterminate), or all. */
 export function purgeRootCheckState(
+  candidates: readonly PurgeCandidate[],
   checked: ReadonlySet<string> | readonly string[] | null | undefined,
 ): 'none' | 'partial' | 'all' {
-  const count = purgeCheckedCount(checked);
+  const rows = purgeableCandidates(candidates);
+  if (rows.length === 0) return 'none';
+  const selected = checkedSet(checked);
+  const count = rows
+    .filter(candidate => selected.has(purgeCandidateKey(candidate.kind, candidate.name))).length;
   if (count === 0) return 'none';
-  return count === PURGE_MODELED_KINDS.length ? 'all' : 'partial';
+  return count === rows.length ? 'all' : 'partial';
 }
 
-/** Whether `Purge Checked Items` has work and a drawing to act on. */
+/** One category row's checkbox state: none, some (indeterminate), or all. */
+export function purgeKindCheckState(
+  candidates: readonly PurgeCandidate[],
+  kind: PurgeCandidateKind,
+  checked: ReadonlySet<string> | readonly string[] | null | undefined,
+): 'none' | 'partial' | 'all' {
+  const rows = purgeKindCandidates(candidates, kind);
+  if (rows.length === 0) return 'none';
+  const selected = checkedSet(checked);
+  const count = rows
+    .filter(candidate => selected.has(purgeCandidateKey(candidate.kind, candidate.name))).length;
+  if (count === 0) return 'none';
+  return count === rows.length ? 'all' : 'partial';
+}
+
+/** Whether `Purge Checked Items` has representable work and a drawing to act on. */
 export function purgeCheckedAllowed(
+  candidates: readonly PurgeCandidate[],
   checked: ReadonlySet<string> | readonly string[] | null | undefined,
   documentOpen: boolean,
   busy: boolean,
 ): boolean {
-  return documentOpen && !busy && purgeCheckedCount(checked) > 0;
+  if (!documentOpen || busy) return false;
+  const lines = purgeCheckedCommands(candidates, checked);
+  return lines !== null && lines.length > 0;
 }
 
 /** Whether `Purge All` has a drawing to act on and is not already submitting. */
 export function purgeAllAllowed(documentOpen: boolean, busy: boolean): boolean {
   return documentOpen && !busy;
+}
+
+/** Whether `Check All` has at least one purgeable candidate and is not busy. */
+export function purgeCheckAllAllowed(
+  candidates: readonly PurgeCandidate[],
+  busy: boolean,
+): boolean {
+  return !busy && purgeableCandidates(candidates).length > 0;
+}
+
+/** Whether `Clear All` is usable (not while a submit is in flight). */
+export function purgeClearAllAllowed(busy: boolean): boolean {
+  return !busy;
+}
+
+// ---------------------------------------------------------------------------
+// Refusal reasons (Find Non-Purgeable Items)
+// ---------------------------------------------------------------------------
+
+/** Stable refusal code → catalog key. */
+export const PURGE_REASON_KEYS: Readonly<Record<string, string>> = Object.freeze({
+  'layer.default_undeletable': 'purge.reason.layer_default_undeletable',
+  'layer.in_use': 'purge.reason.layer_in_use',
+  'block.in_use': 'purge.reason.block_in_use',
+  'style.standard_undeletable': 'purge.reason.style_standard_undeletable',
+  'style.in_use': 'purge.reason.style_in_use',
+  'linetype.continuous_undeletable': 'purge.reason.linetype_continuous_undeletable',
+  'linetype.in_use': 'purge.reason.linetype_in_use',
+});
+
+/** The catalog key explaining one stable refusal code (unknown codes fall back). */
+export function purgeReasonKey(reason: string | null | undefined): string {
+  return (reason !== null && reason !== undefined && PURGE_REASON_KEYS[reason]) || 'purge.reason.unknown';
+}
+
+/** The distinct known reasons present in the non-purgeable rows, in candidate order. */
+export function purgeReasonCodes(candidates: readonly PurgeCandidate[]): readonly string[] {
+  const seen = new Set<string>();
+  const reasons: string[] = [];
+  for (const candidate of nonPurgeableCandidates(candidates)) {
+    const code = candidate.reason ?? '';
+    if (code.length > 0 && !seen.has(code)) {
+      seen.add(code);
+      reasons.push(code);
+    }
+  }
+  return reasons;
 }

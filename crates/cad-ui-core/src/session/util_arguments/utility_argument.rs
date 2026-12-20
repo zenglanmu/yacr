@@ -25,16 +25,22 @@ impl CadSession {
         }
     }
 
-    /// `PURGE <kind>`: dispatch the one named kind (a bare `PURGE` goes through
-    /// the name-only path and purges every kind it can).
+    /// `PURGE <kind> [<name>...]`: a bare kind keeps the whole-category form;
+    /// names target only those rows (`PURGE LAYER "My Layer" OTHER`). A bare
+    /// `PURGE` goes through the name-only path and purges every kind it can.
     fn purge_argument(&self, argument: &str, text: &str) -> Result<(), String> {
-        let Some(target) = parse_purge_argument(argument) else {
+        let Some(purge) = parse_purge_argument(argument) else {
             return self.refuse_argument(invalid_purge_argument_reason(text));
+        };
+        let payload = if purge.names.is_empty() {
+            CommandPayload::Purge(purge.target)
+        } else {
+            CommandPayload::PurgeNamed(purge.target, purge.names)
         };
         self.dispatch_typed_argument(
             PURGE_SELECTOR,
             CommandId::Purge,
-            CommandPayload::Purge(target),
+            payload,
         )
     }
 

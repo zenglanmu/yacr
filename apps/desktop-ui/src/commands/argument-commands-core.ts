@@ -10,7 +10,7 @@ import {
 } from './argument-session-grammar.ts';
 import { isPositiveDecimal, isSignedDecimal, tokens } from './argument-clip-grammar.ts';
 import { isLayerStateArgument, isLayerStateSaveArgument } from './argument-3d-and-leader-grammar.ts';
-import { isMlineArgument } from './argument-extras-grammar.ts';
+import { isMlineArgument, splitQuotedTokens } from './argument-extras-grammar.ts';
 import { isRevCloudArgument } from './argument-revcloud.ts';
 import type { ArgumentSpec } from './argument-spec.ts';
 import {
@@ -258,8 +258,18 @@ export const ARGUMENT_COMMANDS_CORE: Readonly<Record<string, ArgumentSpec>> = Ob
     parse: (argument: string) => isFindArgument(argument) && !argument.includes('=>'),
   }),
   PURGE: Object.freeze({
-    parse: (argument: string) => ['LAYER', 'BLOCK', 'STYLE', 'LINETYPE']
-      .includes(argument.trim().toUpperCase()),
+    /**
+     * `PURGE <KIND>` keeps the whole-category form; `PURGE <KIND> <name>...`
+     * names exact rows (quote-aware, empty names refused locally). The host
+     * resolves the names against the drawing's tables and stays the semantic
+     * authority for unknown/ambiguous/in-use refusals.
+     */
+    parse: (argument: string) => {
+      const parts = splitQuotedTokens(argument);
+      if (parts === null || parts.length === 0) return false;
+      if (!['LAYER', 'BLOCK', 'STYLE', 'LINETYPE'].includes(parts[0].toUpperCase())) return false;
+      return parts.length === 1 || parts.slice(1).every(name => name.trim().length > 0);
+    },
   }),
   RENAME: Object.freeze({
     parse: isRenameArgument,

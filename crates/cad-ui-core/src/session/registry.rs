@@ -225,6 +225,14 @@ macro_rules! cad_wire_registry {
             // applying an entry through `PAGESETUP <layout> <paper> …`. A
             // carrier with no lane answers `unsupported-runtime: pageSetups`.
             @row(shared, reads, NoArgs, cad_page_setups, { }, $crate::page_setups::PageSetupsResponse, { $crate::session::host_read::page_setups(reads) })
+            // The Purge dialog's candidate read: one request-carrying read
+            // (`kind: "purgeCandidates"`, no fields) over the same seam. It
+            // answers the four real purgeable categories (layers, blocks, text
+            // styles, linetypes) with each row's purgeability and stable refusal
+            // code; the eleven unmodelled dialog types are never fabricated.
+            // Writes go through `PURGE <KIND> [<name>...]`. A carrier with no
+            // lane answers `unsupported-runtime: purgeCandidates`.
+            @row(shared, reads, NoArgs, cad_purge_candidates, { }, $crate::purge::PurgeCandidatesResponse, { $crate::session::host_read::purge_candidates(reads) })
             @row(shared, sink, LayerVisibleArgs, cad_set_layer_visible, { arg(req, name, String) arg(req, visible, bool) }, $crate::session::wire::CadCommandAck, { $crate::session::wire::set_layer_visible(sink, &name, visible) })
             @row(shared, sink, NoArgs, cad_restore_layers, { }, $crate::session::wire::CadCommandAck, { $crate::session::wire::restore_layers(sink) })
             @row(shared, sink, ActiveLayerArgs, cad_set_active_layer, { arg(req, name, String) }, $crate::session::wire::CadCommandAck, { $crate::session::wire::set_active_layer(sink, &name) })

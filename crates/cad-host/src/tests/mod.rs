@@ -68,6 +68,7 @@ mod position_camera;
 mod press_pull_repeat;
 mod properties;
 mod protractor;
+mod purge_candidates;
 mod queue;
 mod recent_files;
 mod recovery;

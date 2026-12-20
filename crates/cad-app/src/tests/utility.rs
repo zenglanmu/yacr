@@ -18,6 +18,12 @@ mod rename_of_an_unknown_name_is_a_named_refusal;
 mod selection_cycling_sysvar;
 pub(crate) use entity::{
     app_with_purge_fixture, codes, entity, entity_count, execute, layer_names,
+    named_purge_block_removes_unused_refuses_used_and_undoes_in_one_step,
+    named_purge_does_not_clear_or_add_layer_undo_history,
+    named_purge_layer_refuses_unknown_in_use_and_default_layers,
+    named_purge_layer_removes_only_the_named_unused_layer,
+    named_purge_style_and_linetype_refuse_in_use_defaults_and_unknowns,
+    named_purge_with_no_names_is_an_invalid_payload,
     purge_layer_narrows_to_the_layer_kind, purge_of_a_named_kind_touches_only_that_table,
     purge_removes_only_unused_layers_and_refuses_referenced_ones,
     purge_removes_unused_block_style_and_linetype_rows_in_one_undo_step, purge_table_fixture,
