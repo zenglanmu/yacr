@@ -6,14 +6,15 @@
 // Purge Checked Items / Purge All / Close / Help footer.
 //
 // The dialog reads the host's real candidates (`cad_purge_candidates`): the
-// seven categories the host can purge (Blocks, Dimension styles, Layers,
+// eight categories the host can purge (Blocks, Dimension styles, Groups, Layers,
 // Linetypes, Materials, Multileader styles, Text styles) list their actual
-// unused rows, and every row's checkbox selects that exact stored name. `Purge
-// Checked Items` builds `PURGE <KIND> <name>...` lines (one per category with
+// unused rows (only empty groups are unused), and every row's checkbox selects
+// that exact stored name. `Purge Checked Items` builds `PURGE <KIND> <name>...`
+// lines (one per category with
 // checked items) through the shared command funnel; bare `PURGE` is never
 // submitted (it is the local dialog selector). The Find Non-Purgeable Items
 // view lists the host's non-purgeable rows with their stable refusal reasons.
-// The eight unmodelled types, Options and Purge Unnamed Objects stay explicit
+// The seven unmodelled types, Options and Purge Unnamed Objects stay explicit
 // disabled placeholders; the host remains the authority for what is unused and
 // for every refusal, and its answer stays on the command line / banner — the
 // dialog only reports what it submitted and refreshes the read.

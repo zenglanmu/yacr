@@ -222,9 +222,10 @@ impl Application {
     }
 }
 /// The named-object kinds one `PURGE` target covers in the block/style table
-/// half. `PURGE LAYER` and `PURGE MATERIAL` touch no block/style table; the bare
-/// `PURGE` covers every table the build can delete from. Material rows use their
-/// own material-document write lane and are handled beside this list.
+/// half. `PURGE LAYER`, `PURGE MATERIAL` and `PURGE GROUP` touch no
+/// block/style table; the bare `PURGE` covers every table the build can delete
+/// from. Material rows and empty groups use their own table write lanes and are
+/// handled beside this list.
 pub(crate) fn purge_table_kinds(target: PurgeTarget) -> Vec<NamedObjectKind> {
     match target {
         PurgeTarget::All => vec![
@@ -239,7 +240,7 @@ pub(crate) fn purge_table_kinds(target: PurgeTarget) -> Vec<NamedObjectKind> {
         PurgeTarget::Linetype => vec![NamedObjectKind::Linetype],
         PurgeTarget::DimStyle => vec![NamedObjectKind::DimStyle],
         PurgeTarget::MLeaderStyle => vec![NamedObjectKind::MLeaderStyle],
-        PurgeTarget::Layer | PurgeTarget::Material => Vec::new(),
+        PurgeTarget::Layer | PurgeTarget::Material | PurgeTarget::Group => Vec::new(),
     }
 }
 pub(crate) fn with_payload(command: &Command, id: CommandId, payload: CommandPayload) -> Command {

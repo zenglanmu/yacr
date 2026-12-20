@@ -2,7 +2,7 @@
 //! `kind: "purgeCandidates"`) and the typed per-name `PURGE <KIND> <name>...`
 //! grammar.
 //!
-//! The candidate read answers the seven real categories with purgeability and
+//! The candidate read answers the eight real categories with purgeability and
 //! stable refusal codes; the typed command removes only the named rows (whole
 //! categories keep their syntax). Contract level: no GUI, no GPU.
 
@@ -111,18 +111,19 @@ fn the_session_projects_real_candidates_with_purgeability_and_reasons() {
         Some("mleaderstyle.standard_undeletable")
     );
 
-    // Order is stable: category rank (block, dimstyle, layer, linetype, material,
-    // mleaderstyle, style) then name.
+    // Order is stable: category rank (block, dimstyle, group, layer, linetype,
+    // material, mleaderstyle, style) then name.
     let mut sorted = answer.candidates.clone();
     sorted.sort_by(|left, right| {
         let rank = |kind| match kind {
             crate::purge::PurgeCandidateKind::Block => 0u8,
             crate::purge::PurgeCandidateKind::DimStyle => 1,
-            crate::purge::PurgeCandidateKind::Layer => 2,
-            crate::purge::PurgeCandidateKind::Linetype => 3,
-            crate::purge::PurgeCandidateKind::Material => 4,
-            crate::purge::PurgeCandidateKind::MLeaderStyle => 5,
-            crate::purge::PurgeCandidateKind::Style => 6,
+            crate::purge::PurgeCandidateKind::Group => 2,
+            crate::purge::PurgeCandidateKind::Layer => 3,
+            crate::purge::PurgeCandidateKind::Linetype => 4,
+            crate::purge::PurgeCandidateKind::Material => 5,
+            crate::purge::PurgeCandidateKind::MLeaderStyle => 6,
+            crate::purge::PurgeCandidateKind::Style => 7,
         };
         rank(left.kind)
             .cmp(&rank(right.kind))
@@ -228,4 +229,39 @@ fn invalid_purge_grammar_stays_refused() {
     session
         .command("PURGE MATERIAL")
         .expect("whole-kind stays valid");
+    session
+        .command("PURGE GROUP")
+        .expect("whole-kind stays valid");
+}
+
+#[test]
+fn typed_group_purge_refuses_a_group_that_holds_members() {
+    let session = fresh_session();
+    session
+        .command("SELECTALL")
+        .expect("the demo document's entities are selectable");
+    session
+        .command("GROUP CREATE USED_GRP")
+        .expect("SELECTALL captures a non-empty group");
+    let answer = session.purge_candidates();
+    let group = answer
+        .candidates
+        .iter()
+        .find(|row| row.kind == crate::purge::PurgeCandidateKind::Group && row.name == "USED_GRP")
+        .expect("the new group is listed as a purge candidate");
+    assert!(!group.purgeable);
+    assert_eq!(group.reason.as_deref(), Some("group.in_use"));
+
+    // A named refusal is a diagnostic, not a hard error: the group and its
+    // members stay.
+    session
+        .command("PURGE GROUP USED_GRP")
+        .expect("a member-holding group is a per-object refusal");
+    let drawing = session
+        .core
+        .controller
+        .borrow()
+        .drawing()
+        .expect("the demo document is open");
+    assert!(drawing.group_by_name("USED_GRP").is_some());
 }
