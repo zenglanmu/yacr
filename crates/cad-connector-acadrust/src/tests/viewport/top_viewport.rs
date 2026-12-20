@@ -784,6 +784,16 @@ pub(crate) fn dwg_round_trip_reports_the_same_unmodeled_viewport_overrides() {
     let walls_handle = walls.handle;
     doc.layers.add_or_replace(walls);
 
+    // DWG keeps no viewport IDs; acadrust numbers the overall paper-space
+    // viewport as 1 and the authored viewports after it. A synthetic file needs
+    // that overall sheet viewport too, otherwise the lone content viewport is
+    // renumbered to 1 on read and the importer rightly treats it as the sheet
+    // rather than a model window (leaving its override with no target content
+    // viewport, reported as `import.viewport_layer_override_unresolved`).
+    let mut sheet = top_viewport((0.0, 0.0), 100.0, 100.0, 100.0, (0.0, 0.0));
+    sheet.id = 1;
+    doc.add_entity_to_layout(EntityType::Viewport(Box::new(sheet)), "Layout1")
+        .expect("overall paper-space viewport");
     let mut viewport = top_viewport((50.0, 25.0), 100.0, 50.0, 5000.0, (10.0, 20.0));
     viewport.id = 2;
     let viewport_handle = doc
