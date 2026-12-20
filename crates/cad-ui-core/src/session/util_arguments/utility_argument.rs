@@ -414,6 +414,31 @@ impl CadSession {
                 }
                 self.accept_session_mode()
             }
+            // `PICKADD` controls whether an ordinary click adds to or replaces
+            // the current selection set: `0` replace (Shift adds), `1` add
+            // (Shift removes), `2` add and keep objects selected after SELECT
+            // (initial), `3` replace. User-settings / session state only: the
+            // write never touches the drawing, a revision or undo. One strict
+            // integer in 0..=3; nothing is clamped.
+            "PICKADD" => {
+                let Some(value) = cad_app::SessionState::parse_pickadd(value) else {
+                    return self.refuse_argument(format!(
+                        "setvar.invalid_value: PICKADD needs one integer in 0..=3 (0 replace, \
+                         1 add, 2 add and keep objects selected after SELECT, 3 replace), got \
+                         '{value}'; nothing was written"
+                    ));
+                };
+                self.core.record_command(SETVAR_SELECTOR);
+                {
+                    let mut controller = self.core.controller.borrow_mut();
+                    if let Err(error) = controller.session.set_pickadd(i32::from(value)) {
+                        let text = super::super::diagnostics::cad_error_text(&error);
+                        *self.error.borrow_mut() = Some(text.clone());
+                        return Err(text);
+                    }
+                }
+                self.accept_session_mode()
+            }
             // The polar-tracking tokens. All six are session-only (registry-style
             // variables): the writes go through the host's setters, which also own
             // the `ORTHO` exclusion (`AUTOSNAP` bit `8` on clears `ORTHO`, and

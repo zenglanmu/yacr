@@ -198,6 +198,16 @@ pub struct SessionState {
     /// negative value is the documented "off, but the setting is stored". The
     /// chrome reads this token; it never mirrors it locally.
     pub(crate) selection_cycling: i16,
+    /// The session `PICKADD` value (`PICKADD`), default
+    /// [`SessionState::DEFAULT_PICKADD`] = **2** (add mode; the documented
+    /// initial value).
+    ///
+    /// User-settings / registry-style state only: writing it never touches the
+    /// drawing, the revision or `cad-history`. `0`/`3` replace the selection set
+    /// on an ordinary click, `1`/`2` add to it; Shift inverts the mode. The
+    /// chrome reads this token and the host's `cad_status.systemVariables`
+    /// projection; it never mirrors it locally.
+    pub(crate) pickadd: i16,
     /// Whether the display grid overlay is enabled for this session (`GRID`,
     /// F7).
     ///

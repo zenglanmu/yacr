@@ -31,6 +31,12 @@ pub(crate) const MODELLED_VARIABLES: &[&str] = &[
     // and a negative value = off but the setting is stored (Ctrl+W's toggle).
     // Session-only: the write never touches the drawing, a revision or undo.
     "SELECTIONCYCLING",
+    // `PICKADD` controls whether an ordinary click adds to or replaces the
+    // current selection set: `0` replace (Shift adds), `1` add (Shift removes),
+    // `2` add and keep objects selected after SELECT (initial), `3` replace.
+    // User-settings / registry-style session state only: the write never touches
+    // the drawing, a revision or undo.
+    "PICKADD",
     // The polar-tracking tokens (registry-style, session-only): `AUTOSNAP` (the
     // F10/F11 bitcode, 63 initially), `POLARANG` (increment, 90),
     // `POLARADDANG` (additional angles, `""`), `POLARMODE` (bitcode, 0),

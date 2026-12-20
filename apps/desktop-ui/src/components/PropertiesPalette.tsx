@@ -58,6 +58,7 @@ import { useI18n, useShell } from '../context.ts';
 import { openQuickSelect } from '../chrome/surfaces.ts';
 import { propertiesView } from '../properties/properties-view.ts';
 import { quickPropertiesView } from '../properties/quick-properties.ts';
+import { pickAddAdds, pickAddStatus, pickAddToggleCommand } from '../properties/pickadd.ts';
 import type { PropertyRowView } from '../properties/properties-view.ts';
 import type { CadSelectionRow } from '../cad/cad-status.ts';
 import type { CadCurrentProperties } from '../cad/cad-status-types.ts';
@@ -105,6 +106,18 @@ export function PropertiesPalette({ variant = 'window', onClose }: PropertiesPal
   const layersState = useSyncExternalStore(layersStore.subscribe, layersStore.getState);
   const documentLabel = shell.documentLabel ?? null;
   const view = quick ? quickPropertiesView(fullView) : fullView;
+  // `PICKADD` is a real host session variable projected in
+  // `cad_status.systemVariables[]`; the top-bar toggle reads it live and writes
+  // the documented `SETVAR PICKADD <next>` line. No local mirror: the next
+  // status echo is the only displayed state.
+  const pickAdd = pickAddStatus(shell.status);
+  const pickAddCommand = pickAddToggleCommand(pickAdd);
+  const pickAddAdmitted = pickAddCommand !== null && shell.canCommand(pickAddCommand);
+  const pickAddTitle = pickAdd === null
+    ? t('properties.topbar.pickadd_pending')
+    : t(pickAddAdds(pickAdd)
+      ? 'properties.topbar.pickadd_on'
+      : 'properties.topbar.pickadd_off', { value: pickAdd });
   const [edits, setEdits] = useState<Record<string, EditEntry>>({});
   // Which sections the user folded away, by backend group. Purely local: a
   // collapsed section is a view preference, not a drawing fact, and nothing in
@@ -429,10 +442,11 @@ export function PropertiesPalette({ variant = 'window', onClose }: PropertiesPal
           (read-only combobox display), Toggle Value of PICKADD Sysvar, Select
           Objects, Quick Select. The Object Type field shows the host's own
           context label and opens no dropdown — no options, no chevron. PICKADD
-          and Select Objects are disabled pending buttons: the host models
-          neither the PICKADD system variable nor a palette selection mode, so
-          they carry a title/description instead of a click handler. Quick
-          Select is the single real trigger. */}
+          is a real toggle over the host's `PICKADD` system variable (reads the
+          live `systemVariables` row, writes `SETVAR PICKADD <next>` and shows
+          the echoed value); Select Objects stays disabled because this build
+          models no palette selection mode (selection happens in the drawing).
+          Quick Select is the other real trigger. */}
       {!quick ? (
         <div className="properties__topbar">
           <output
@@ -455,9 +469,13 @@ export function PropertiesPalette({ variant = 'window', onClose }: PropertiesPal
               icon="copy"
               size="xs"
               label={t('properties.topbar.pickadd')}
-              title={t('properties.topbar.pickadd_pending')}
-              disabled
-              aria-describedby="properties-topbar-pending"
+              title={pickAddTitle}
+              pressed={pickAdd === null ? undefined : pickAddAdds(pickAdd)}
+              disabled={!pickAddAdmitted}
+              aria-describedby={pickAdd === null ? 'properties-topbar-pending' : undefined}
+              onClick={pickAddCommand === null
+                ? undefined
+                : () => { if (pickAddCommand !== null) void shell.submitCommand(pickAddCommand); }}
             />
             <IconButton
               icon="selectAll"

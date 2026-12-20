@@ -374,7 +374,7 @@ test('the Object Type display is a read-only combobox, not a fake dropdown', asy
   assert.ok(!strip.includes('chevronDown'), 'a non-interactive strip draws no dropdown chevron');
 });
 
-test('the topbar carries the official 2024 controls in order, honest about what is pending', async () => {
+test('the topbar carries the official 2024 controls in order with a real PICKADD toggle', async () => {
   const source = await readModule('components/PropertiesPalette.tsx');
   const topbarStart = source.indexOf('<div className="properties__topbar">');
   const topbarEnd = source.indexOf('className="palette__body properties__body"', topbarStart);
@@ -390,13 +390,25 @@ test('the topbar carries the official 2024 controls in order, honest about what 
   assert.ok(pickadd > objectType, 'PICKADD follows Object Type');
   assert.ok(selectObjects > pickadd, 'Select Objects follows PICKADD');
   assert.ok(quickSelect > selectObjects, 'Quick Select last');
-  // The two unmodelled controls are disabled pending buttons with a described
-  // pending reason and no click handler.
+  // PICKADD is a real host-backed toggle: it reads the live systemVariables row,
+  // writes the documented SETVAR line, shows the echoed value and only falls
+  // back to pending/disabled when the host reports no valid value or the line
+  // is not admitted.
+  assert.ok(source.includes("import { pickAddAdds, pickAddStatus, pickAddToggleCommand } from '../properties/pickadd.ts';"));
+  assert.ok(source.includes('const pickAdd = pickAddStatus(shell.status);'));
+  assert.ok(source.includes('const pickAddCommand = pickAddToggleCommand(pickAdd);'));
+  assert.ok(source.includes('const pickAddAdmitted = pickAddCommand !== null && shell.canCommand(pickAddCommand);'));
   const pickaddBlock = topbar.slice(pickadd, selectObjects);
-  assert.ok(pickaddBlock.includes('disabled'));
-  assert.ok(!pickaddBlock.includes('onClick'), 'PICKADD never pretends to toggle');
-  assert.ok(pickaddBlock.includes('aria-describedby="properties-topbar-pending"'));
-  assert.ok(pickaddBlock.includes("title={t('properties.topbar.pickadd_pending')}"));
+  assert.ok(pickaddBlock.includes('onClick={pickAddCommand === null'));
+  assert.ok(pickaddBlock.includes('shell.submitCommand(pickAddCommand)'), 'writes the real SETVAR line');
+  assert.ok(pickaddBlock.includes('disabled={!pickAddAdmitted}'));
+  assert.ok(pickaddBlock.includes('pressed={pickAdd === null ? undefined : pickAddAdds(pickAdd)}'));
+  assert.ok(pickaddBlock.includes('title={pickAddTitle}'));
+  assert.ok(pickaddBlock.includes("aria-describedby={pickAdd === null ? 'properties-topbar-pending' : undefined}"));
+  assert.ok(source.includes("'properties.topbar.pickadd_on'"));
+  assert.ok(source.includes("'properties.topbar.pickadd_off'"));
+  // Select Objects stays an honest disabled placeholder: no palette selection
+  // mode exists in this build, so no click handler pretends to select.
   const quickBlock = topbar.slice(quickSelect - 260, quickSelect + 120);
   const selectBlock = topbar.slice(selectObjects, quickSelect);
   assert.ok(selectBlock.includes('disabled'));
@@ -408,25 +420,31 @@ test('the topbar carries the official 2024 controls in order, honest about what 
   assert.equal(source.split('onClick={openQuickSelect}').length - 1, 1);
   assert.equal(source.split("t('draw.kind.qselect')").length - 1, 1);
   assert.ok(quickBlock.includes('onClick={openQuickSelect}'));
-  // One shared accessible pending description for the disabled buttons.
+  // The shared accessible pending description remains for the disabled control.
   assert.ok(topbar.includes('id="properties-topbar-pending"'));
   assert.ok(topbar.includes("t('properties.topbar.pending_note')"));
+  const topbarKeys = [
+    'properties.topbar.object_type',
+    'properties.topbar.pickadd',
+    'properties.topbar.pickadd_pending',
+    'properties.topbar.pickadd_on',
+    'properties.topbar.pickadd_off',
+    'properties.topbar.select_objects',
+    'properties.topbar.select_objects_pending',
+    'properties.topbar.quick_select_tip',
+    'properties.topbar.pending_note',
+  ];
   for (const catalog of [zh, en]) {
-    for (const key of [
-      'properties.topbar.object_type',
-      'properties.topbar.pickadd',
-      'properties.topbar.select_objects',
-      'properties.topbar.quick_select_tip',
-      'properties.topbar.pickadd_pending',
-      'properties.topbar.select_objects_pending',
-      'properties.topbar.pending_note',
-    ]) {
+    for (const key of topbarKeys) {
       assert.equal(typeof catalog[key], 'string', key);
       assert.ok(catalog[key].trim().length > 0, key);
+      assert.ok(!/AutoCAD|2024/i.test(catalog[key]), `${key} names no reference product/year`);
     }
   }
   assert.equal(en['properties.topbar.object_type'], 'Object Type');
   assert.equal(en['properties.topbar.pickadd'], 'Toggle Value of PICKADD Sysvar');
+  assert.equal(en['properties.topbar.pickadd_on'], 'Adds to the current selection set (PICKADD = {value})');
+  assert.equal(en['properties.topbar.pickadd_off'], 'Replaces the current selection set (PICKADD = {value})');
   assert.equal(en['properties.topbar.select_objects'], 'Select Objects');
   assert.equal(en['draw.kind.qselect'], 'Quick Select');
   assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(source), false, 'no hardcoded CJK');

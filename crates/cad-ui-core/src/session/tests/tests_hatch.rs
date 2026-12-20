@@ -186,7 +186,12 @@ fn the_hatch_capture_routes_clicks_as_capture_points_not_a_selection_sweep() {
         "ARRAYRECT waits for its objects, so a click must select"
     );
 
+    // `PICKADD` defaults to 2 (add mode): an ordinary idle click adds to the
+    // selection set, and setting PICKADD 0 switches the same state to replace.
     let idle = fresh_session();
+    assert_eq!(idle.click_intent(), ClickIntent::SelectAdd);
+    idle.command("SETVAR PICKADD 0")
+        .expect("PICKADD 0 is a valid session write");
     assert_eq!(idle.click_intent(), ClickIntent::SelectReplace);
 }
 

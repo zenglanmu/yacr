@@ -33,6 +33,7 @@
 //! | `AUTOSNAP` | session bitcode | `SETVAR AUTOSNAP <mask>` (also clears `ORTHO` while polar tracking is on) |
 //! | `POLARANG`, `POLARADDANG`, `POLARMODE`, `POLARDIST`, `SNAPTYPE` | session polar tokens | `SETVAR <name> <value>` through the session setters |
 //! | `SELECTIONCYCLING` | session selection-cycling token | `SETVAR SELECTIONCYCLING <value>`, the Ctrl+W toggle and the status-bar chip — **nothing is written to the drawing** |
+//! | `PICKADD` | session click-selection add/replace token (0..=3, initial 2) | `SETVAR PICKADD <value>` and the Properties palette toggle — **nothing is written to the drawing** |
 //! | `DYNPIVIS`, `DYNPICOORDS`, `DYNPIFORMAT`, `DYNDIGRIP`, `DYNDIVIS`, `DYNTOOLTIPS`, `DYNINFOTIPS` | session mirror of the persisted `interaction.dyn*` preferences | `SETVAR <name> <value>` / `SYSVDLG <name> <value>` through the host settings write (durable in `preference.json`); the drawing is untouched |
 //! | `HPASSOC` | session mirror of the persisted root `hatchAssoc` preference (default `1`) | `SETVAR HPASSOC 0|1` / `SYSVDLG HPASSOC 0|1` through the host settings write (durable in `preference.json`); the drawing is untouched |
 //!
@@ -70,7 +71,7 @@ use crate::app_utility::document_drawing;
 /// report order. `SETVAR`, `SYSVDLG` and the `SYSVARMONITOR` watch set read
 /// exactly this list, so a report can never advertise a variable the router does
 /// not model.
-pub const MODELLED_SYSTEM_VARIABLES: [&str; 41] = [
+pub const MODELLED_SYSTEM_VARIABLES: [&str; 42] = [
     "PDMODE",
     "PDSIZE",
     "SNAPUNIT",
@@ -128,6 +129,12 @@ pub const MODELLED_SYSTEM_VARIABLES: [&str; 41] = [
     // the dialog itself is not implemented here) and a negative value = off but
     // the setting is stored (Ctrl+W's toggle). Session/registry state only.
     "SELECTIONCYCLING",
+    // `PICKADD` controls whether an ordinary click adds to or replaces the
+    // current selection set: `0` replace (Shift adds), `1` add (Shift removes),
+    // `2` add and keep objects selected after SELECT (initial), `3` replace.
+    // User-settings / registry-style session state only: nothing is written to
+    // the drawing.
+    "PICKADD",
     // The polar-tracking tokens (registry-style, session-only): `AUTOSNAP` is the
     // bitcode F10/F11 flip (`63` initially), `POLARANG` the increment (`90`),
     // `POLARADDANG` the additional angles (`""`), `POLARMODE` the measurement/
@@ -193,6 +200,9 @@ pub fn modelled_system_variable(
         "SELECTIONCYCLING" => {
             ModelledValue::Value(session.selection_cycling().to_string(), "integer")
         }
+        // `PICKADD`: the session click-selection add/replace token (0..=3,
+        // initial 2), reported verbatim as an integer.
+        "PICKADD" => ModelledValue::Value(session.pickadd().to_string(), "integer"),
         // The polar-tracking tokens: `AUTOSNAP`/`POLARMODE` are bitcodes
         // (`integer`), `POLARANG`/`POLARDIST` are reals, `POLARADDANG` is the
         // canonical `;`-separated list string and `SNAPTYPE` the `0`/`1` style.

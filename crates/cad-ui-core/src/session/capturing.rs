@@ -23,7 +23,16 @@ impl CadSession {
             ToolSnapshot::Drawing(preview) if preview.awaits_selection() => ClickIntent::SelectAdd,
             ToolSnapshot::Drawing(_) | ToolSnapshot::Measuring(_) => ClickIntent::CapturePoint,
             ToolSnapshot::Idle | ToolSnapshot::Selecting | ToolSnapshot::Panning => {
-                ClickIntent::SelectReplace
+                // `PICKADD` (User-settings / session token, initial 2): an
+                // ordinary click adds to the selection set for `1`/`2` and
+                // replaces it for `0`/`3`. `SelectAdd` also carries the Shift
+                // removes rule; `SelectReplace` carries the Shift adds rule, so
+                // Shift keeps its existing modifier role in both modes.
+                if self.core.controller.borrow().session.pickadd_adds() {
+                    ClickIntent::SelectAdd
+                } else {
+                    ClickIntent::SelectReplace
+                }
             }
         }
     }

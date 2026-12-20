@@ -73,20 +73,20 @@ test('bare SYSVARMONITOR opens the monitor surface over watched rows', () => {
   assert.deepEqual(watchedSystemVariableRows([live, absent]), [live]);
 });
 
-test('the metadata table mirrors the host 41-variable set in report order', async () => {
-  assert.equal(SYSTEM_VARIABLE_METADATA.length, 41);
+test('the metadata table mirrors the host 42-variable set in report order', async () => {
+  assert.equal(SYSTEM_VARIABLE_METADATA.length, 42);
   const rust = await readFile(
     new URL('../../../crates/cad-app/src/app_extended_sysvar.rs', import.meta.url),
     'utf8',
   );
   const block = rust.match(
-    /pub const MODELLED_SYSTEM_VARIABLES: \[&str; 41\] = \[([\s\S]*?)\];/,
+    /pub const MODELLED_SYSTEM_VARIABLES: \[&str; 42\] = \[([\s\S]*?)\];/,
   );
   assert.ok(block, 'host modelled variable table exists');
   const hostNames = [...block[1].matchAll(/"([A-Z0-9]+)"/g)].map(match => match[1]);
-  assert.equal(hostNames.length, 41);
+  assert.equal(hostNames.length, 42);
   assert.deepEqual(SYSTEM_VARIABLE_METADATA.map(metadata => metadata.name), hostNames);
-  assert.equal(new Set(hostNames).size, 41);
+  assert.equal(new Set(hostNames).size, 42);
 });
 
 test('metadata separates host storage from the reference column', () => {
@@ -103,7 +103,7 @@ test('metadata separates host storage from the reference column', () => {
       .map(metadata => metadata.name),
     [
       'FSMODE', 'EXPLMODE', 'EXPMODE', 'OSMODE', 'QPMODE', 'QPLOCATION',
-      'SELECTIONCYCLING', 'AUTOSNAP', 'POLARANG', 'POLARADDANG', 'POLARMODE',
+      'SELECTIONCYCLING', 'PICKADD', 'AUTOSNAP', 'POLARANG', 'POLARADDANG', 'POLARMODE',
       'POLARDIST', 'SNAPTYPE',
       'DYNPIVIS', 'DYNPICOORDS', 'DYNPIFORMAT', 'DYNDIGRIP', 'DYNDIVIS',
       'DYNTOOLTIPS', 'DYNINFOTIPS', 'HPASSOC',
@@ -150,6 +150,11 @@ test('metadata separates host storage from the reference column', () => {
   assert.equal(systemVariableMetadata('FSMODE')?.initial, 'OFF');
   assert.equal(systemVariableMetadata('FSMODE')?.savedIn, 'session');
   assert.equal(systemVariableMetadata('FSMODE')?.referenceSavedIn, null);
+  // `PICKADD`: initial 2; the reference column is User-settings (distinct from
+  // the Registry-scoped session tokens) while this build keeps it in-session.
+  assert.equal(systemVariableMetadata('PICKADD')?.initial, '2');
+  assert.equal(systemVariableMetadata('PICKADD')?.savedIn, 'session');
+  assert.equal(systemVariableMetadata('PICKADD')?.referenceSavedIn, 'user-settings');
   // The seven dynamic-input preference tokens: official initial values, stored
   // in this build's preference file (session wire) with the registry reference.
   for (const [name, initial] of [
@@ -180,6 +185,7 @@ test('metadata separates host storage from the reference column', () => {
     systemVariableSavedInKey('drawing'), systemVariableSavedInKey('session'),
     systemVariableReferenceSavedInKey('drawing'), systemVariableReferenceSavedInKey('registry'),
     systemVariableReferenceSavedInKey('not-saved'),
+    systemVariableReferenceSavedInKey('user-settings'),
   ]) {
     assert.equal(typeof en[key], 'string', key);
     assert.equal(typeof zh[key], 'string', key);
@@ -216,6 +222,15 @@ test('Saved In shows the reference only when it differs from this build', () => 
   assert.equal(
     systemVariableSavedInLabel(systemVariableMetadata('EXPLMODE'), tr),
     'Session (reference: Not saved)',
+  );
+  // `PICKADD` is User-settings in the reference column.
+  assert.equal(
+    systemVariableSavedInLabel(systemVariableMetadata('PICKADD'), tr),
+    'Session (reference: User-settings)',
+  );
+  assert.equal(
+    systemVariableSavedInLabel(systemVariableMetadata('PICKADD'), zhTr),
+    '会话（参考：用户设置）',
   );
   // null reference (FSMODE/EXPMODE): the build class only.
   assert.equal(systemVariableSavedInLabel(systemVariableMetadata('FSMODE'), tr), 'Session');

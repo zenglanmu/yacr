@@ -62,6 +62,8 @@ impl SessionState {
             qp_location: Self::DEFAULT_QP_LOCATION,
             // Selection cycling starts off (AutoCAD's documented initial `0`).
             selection_cycling: Self::DEFAULT_SELECTION_CYCLING,
+            // PICKADD starts on (the documented initial `2`: clicks add).
+            pickadd: Self::DEFAULT_PICKADD,
             // The display grid starts hidden: AutoCAD-style grid chrome is an
             // opt-in aid, and a fresh session must not paint reference lines
             // before the user asks for them. `GRID`/F7 opens the session gate;

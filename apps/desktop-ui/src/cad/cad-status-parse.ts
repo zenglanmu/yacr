@@ -29,6 +29,7 @@ import type {
 } from './cad-status-types.ts';
 import { type CadStatus } from './cad-status-shape.ts';
 import { parseSelectionCyclingBlock } from './cad-status-parse-selection-cycling.ts';
+import { parsePickAddStatus } from './cad-status-parse-pickadd.ts';
 import { parseViewportStatusBlocks } from './cad-status-parse-viewport.ts';
 
 // Phase keys the backend reports (`cad_app::import_phase_key`). A phase outside
@@ -882,6 +883,7 @@ export function parseCadStatus(value: unknown): CadStatus {
       || !status.systemVariables.every(isSystemVariableStatus))) {
     throw Error('CAD_STATUS_INVALID');
   }
+  parsePickAddStatus(status.systemVariables);
   if (status.views !== undefined
     && (!Array.isArray(status.views) || !status.views.every(isViewStatus))) {
     throw Error('CAD_STATUS_INVALID');
