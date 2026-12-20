@@ -215,9 +215,10 @@ impl SessionState {
     /// disagree.
     ///
     /// * X/Y: an absolute ordinate before the first point; a **relative offset**
-    ///   from the base point once one exists (the same convention the typed
-    ///   `x,y` pair uses after the first point). The unlocked ordinate follows
-    ///   the constrained cursor.
+    ///   from the base point once one exists while `DYNPICOORDS` is `0`
+    ///   (relative, the default), or an absolute ordinate while `DYNPICOORDS`
+    ///   is `1` (the same convention the typed `x,y` pair uses). The unlocked
+    ///   ordinate follows the constrained cursor.
     /// * distance: the planar length from the base; the direction follows the
     ///   constrained cursor (or the locked angle). A lone `distance` prompt
     ///   (CIRCLE's radius) falls back to `+X` when the cursor sits on the base,
@@ -231,16 +232,20 @@ impl SessionState {
         }
         let mut point = constrained;
         if self.dyn_lock.has_xy() {
+            // `DYNPICOORDS` selects the second/next point convention: `0`
+            // relative to the base, `1` absolute. The first point has no base,
+            // so it is always absolute.
+            let absolute = self.dyn_pi_coords() == 1;
             if let Some(x) = self.dyn_lock.x {
                 point.x = match previous {
-                    Some(base) => base.x + x,
-                    None => x,
+                    Some(base) if !absolute => base.x + x,
+                    _ => x,
                 };
             }
             if let Some(y) = self.dyn_lock.y {
                 point.y = match previous {
-                    Some(base) => base.y + y,
-                    None => y,
+                    Some(base) if !absolute => base.y + y,
+                    _ => y,
                 };
             }
             return point;

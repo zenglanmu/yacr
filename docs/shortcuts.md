@@ -152,15 +152,15 @@ canonical 选择子（`work-only` 表示仅在工作模式可用，Viewer 模式
 | `OSNAP` | 显示（对象捕捉开关） | 否 | `OS` |
 | `ORTHO` | 显示（正交约束开关；会话状态，不写库，经 `interaction.orthoEnabled` 持久化） | 否 | `OR` |
 | `HOVERPREVIEW` | 显示（悬停预览开关） | 否 | — |
-| `LAYOUT` | 布局（参数形式：`LIST`/`NEW <name>`/`RENAME <old> <new>`/`DELETE <name>`/`SET <name>`；**LIST 与 SET 真实可用**，SET 走同一条 `SPACE` 会话切换；NEW/RENAME/DELETE 因 `cad-db` 无导入后布局写 API 而**按名拒绝**） | 否（写形式无论如何拒绝） | — |
-| `LAYOUTMERGE` | 布局（`<source> <target>`；缺失/相同按名拒绝；实体移动与布局删除因无写 API 而**按名拒绝**） | 是 | — |
-| `LAYOUTWIZARD` | 布局（`<name> [<paper> <width> <height>]`；名称/纸张数值校验后因无布局/页面设置写 API 而**按名拒绝**） | 是 | — |
-| `VPORTS` | 视口（`<rows> <cols>`，均为 ≥1 整数；非纸空间按名拒绝；有效的矩形网格因无 `PaperViewport` 写 API 而**按名拒绝**） | 是 | `-VPORTS` |
+| `LAYOUT` | 布局（参数形式：`LIST`/`NEW <name>`/`RENAME <old> <new>`/`DELETE <name>`/`SET <name>`/`COPY <source> <new-name>`；写形式走真实布局事务，`SET` 经同一 `SPACE` 会话切换；`COPY` 复制视口并克隆/重指 `AcDbViewport` 帧实体（minor 63），删除布局级联帧；`TEMPLATE` 按名拒绝） | 否（写形式自行校验 Work 模式） | — |
+| `LAYOUTMERGE` | 布局（`<source> <target>`：把源布局图纸空间实体移入目标并删除源布局、级联页面设置，一条事务/一步撤销；缺失/相同按名拒绝） | 是 | — |
+| `LAYOUTWIZARD` | 布局（`<name> [<paper> <width> <height>] [ARRANGE ...]`：创建布局 + Authored 纸张 + 等分格视口（含 `AcDbViewport` 帧实体）；打印设备/打印样式/标题栏按名拒绝） | 是 | — |
+| `VPORTS` | 视口（`<rows> <cols>` 或对称标准配置；在活动图纸布局创建等分格视口并链接 `AcDbViewport` 帧实体（minor 63），一条事务/一步撤销；非纸空间/命名配置/非对称配置按名拒绝） | 是 | `-VPORTS` |
 | `VPMAX` | 视口（无载荷；仅在活动纸布局中把**首个**视口标记为最大化——纯会话显示状态，无图纸写入） | 否 | — |
 | `VPMIN` | 视口（无载荷；清除 `VPMAX` 标记；空状态是**具名 no-op**，不是错误） | 否 | — |
-| `VPCLIP` | 视口（仅 `RECT <minx> <miny> <maxx> <maxy>`；退化矩形按名拒绝；多边形/对象裁剪 **NOT IMPLEMENTED**；因无选中视口/裁剪写 API 而按名拒绝） | 是 | — |
-| `VPSCALE` | 视口（`<scale>`：标准比例名或有限比例；零/非有限/未知按名拒绝；解析成功仍因无视口比例写 API 而按名拒绝） | 是 | — |
-| `LAYVPI` | 视口图层（`<layer>[,<layer>...]`；本构建**没有**逐视口图层状态，按名拒绝；**绝不**退化为全局冻结） | 是 | — |
+| `VPCLIP` | 视口（`RECT` 矩形与多边形 clip 都写入并真实渲染；无索引作用于 `CVPORT` 当前视口，显式索引优先；退化/自交/非共面按名拒绝；一条事务/一步撤销） | 是 | — |
+| `VPSCALE` | 视口（`<scale>`：标准比例名或有限比例；写目标视口比例并保留模型锚点；零/非有限/未知比例/越界索引按名拒绝；一条事务/一步撤销） | 是 | — |
+| `LAYVPI` | 视口图层（`<layer>[,<layer>...]`：在除当前视口外的全部视口写 `layer_overrides` 冻结；当前视口是唯一视口为 `layvpi.no_other_viewport`；绝不全局冻结） | 是 | — |
 
 说明：
 - `ZOOM <factor>` 是 AutoCAD 的**比例因子**缩放（2026-10-25 起可用）：`factor > 1` 放大，`factor < 1`
@@ -328,7 +328,7 @@ canonical 选择子（`work-only` 表示仅在工作模式可用，Viewer 模式
 | `Ctrl+S` / `Ctrl+Shift+S` | `SAVE`（保存为 `.ymodel`；需 `canSave`） | 加速器表 |
 | `Ctrl+P` | `PLOT`（矢量 SVG/PDF；需 `canPlot`） | 加速器表 |
 | `Ctrl+W` | 切换选择循环（`SETVAR SELECTIONCYCLING <next>`，与状态栏芯片同一映射；宿主不报告该块时不拦截） | `use-shell-shortcuts.ts` 直接分支（在 webview 默认守卫之前，`selectionCyclingCommand`） |
-| `Shift+Space` | 选择循环：在 `SELECTIONCYCLING` 开启且光标处有 ≥2 个重叠候选时选下一个候选；与状态栏 `SC i/n` 徽标按钮、`SelectionCycleList` 候选行点击共用同一 `cycle_selection` 会话输入（宿主在实时光标处解析真实候选）；文本输入/工具/夹点期间不接管；候选行与 `selectionCycling.candidateRows` 契约见 `docs/compatibility.md` 2026-12-20 第九十三轮小节 | `use-shell-shortcuts.ts` 分支（`cycleSelection`） |
+| `Shift+Space` | 选择循环：在 `SELECTIONCYCLING` 开启且光标处有 ≥2 个重叠候选时选下一个候选；与状态栏 `SC i/n` 徽标按钮、`SelectionCycleList` 候选行点击共用同一 `cycle_selection` 会话输入（宿主在实时光标处解析真实候选）；文本输入/工具/夹点期间不接管；`SELECTIONCYCLING=2` 时以浮动候选对话框呈现（非 Windows 模态；`Enter` 前进、`Esc` 本地关闭、不接管焦点）；候选行与 `selectionCycling.candidateRows` 契约见 `docs/compatibility.md` 第九十三/九十四轮小节 | `use-shell-shortcuts.ts` 分支（`cycleSelection`） |
 | `Ctrl+0` | 切换 clean screen（隐藏 chrome） | `App.tsx` 直接分支 |
 | `Ctrl+1` | 切换属性面板 | `App.tsx` 直接分支 |
 | `Ctrl+9` | 切换命令行展开 | `App.tsx` 直接分支 |
@@ -342,6 +342,8 @@ canonical 选择子（`work-only` 表示仅在工作模式可用，Viewer 模式
 | `Space` | 有**热夹点会话**且焦点不在输入框：发 `CONFIRM`（宿主模式循环，与 `Enter` 同一路径）；否则交给输入控件/工具/域键（命令行本身无特殊行为） | `toolCommandForKey` |
 | 可打印字符 | 绘图区没有文本框/`aria-modal` 焦点且命令行可用时，自动聚焦命令行并输入该字符（AutoCAD 习惯）；多步命令的提示同此，无需先点命令行。命令行在所有应用域都渲染，命令名按域过滤（跨域命令按 `command.domain` 拒绝）；空格不触发自动聚焦（留给工具/域快捷键） | `commandLineTypeAhead` + `use-command-line.ts` |
 | `Esc` | 有**热夹点会话**时发 `CANCEL`（宿主第一级结束会话；下一次 `Esc` 才走普通取消）；有活动工具、夹点拖拽或插件提示时发 `CANCEL`；否则关闭历史/诊断面板、让聚焦输入框失焦（**不清除选择**） | `App.tsx` + `toolCommandForKey` |
+
+动态输入锁：`dyn-field` 字段机拥有按键时（绘图捕获、非文本输入/宿主弹窗），`Tab` 提交当前字段的锁定值并经 `cad_set_tool_parameter` 发 `dynLockX`/`dynLockY`/`dynLockDistance`/`dynLockAngle`（清除发 `dynLockClear`）；`Esc`/`<`/Enter 或步进/取消/完成清锁；近光标浮层只按宿主 `dynamicInput.locked` 回传画挂锁，不承载输入；详见 `docs/compatibility.md` 第九十四轮小节。命令行的 `Tab` 补全行为见 §1。
 
 **`concept` 域（SketchUp 参考）的固定键位（2026-11-25）**：只在渲染
 `application_domain = concept` 时生效，表在 `apps/desktop-ui/src/domains/concept/shortcuts.ts`，

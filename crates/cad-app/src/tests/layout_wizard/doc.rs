@@ -389,3 +389,73 @@ pub(crate) fn layoutwizard_refuses_an_unknown_arrangement_by_name_and_writes_not
     );
     assert!(!app.can_undo(&DOC), "a refusal records nothing");
 }
+
+/// The arrangement viewports are linked `AcDbViewport` frames in the same
+/// revision/undo step as the layout row, and undo removes the pair together.
+#[test]
+pub(crate) fn layoutwizard_links_a_frame_to_each_arrangement_viewport_and_undo_removes_them() {
+    let (mut app, mut session) = fixture();
+    let before_entities = drawing(&app).entities().count();
+    let before = revision(&app);
+    let outcome = app
+        .execute(
+            &mut session,
+            wizard("Sheet6", Some(a4()), Some("TwoVertical")),
+        )
+        .expect("the wizard creates the layout and its arrangement");
+    assert_eq!(
+        codes(&outcome),
+        vec![
+            "layout.created",
+            "layoutwizard.paper_applied",
+            "layoutwizard.arrangement_applied",
+        ]
+    );
+    assert_eq!(revision(&app), Revision(before.0 + 1), "one revision");
+    let layout = drawing(&app).layout(LayoutId(3)).expect("the new layout");
+    assert_eq!(layout.viewports.len(), 2);
+    let mut frames = Vec::new();
+    for viewport in &layout.viewports {
+        let frame = viewport
+            .frame
+            .expect("the wizard links a frame to every cell");
+        frames.push(frame);
+        let entity = drawing(&app).entity(frame).expect("frame entity exists");
+        assert_eq!(entity.object.type_key, "AcDbViewport");
+        assert_eq!(entity.space, SpaceId::Paper(LayoutId(3)));
+        assert_eq!(
+            entity.geometry,
+            SemanticGeometry::Polyline {
+                points: viewport.clip.clone(),
+                bulges: Vec::new(),
+                closed: true,
+                width: 0.0,
+            }
+        );
+        assert!(outcome.objects.contains(&ObjectId(frame.0)));
+    }
+    assert_eq!(outcome.objects.len(), 2);
+    assert_eq!(
+        drawing(&app).entities().count(),
+        before_entities + 2,
+        "two frame entities were inserted with the layout row"
+    );
+
+    undo(&mut app, &mut session);
+    assert!(drawing(&app).layout(LayoutId(3)).is_none());
+    assert_eq!(
+        drawing(&app).entities().count(),
+        before_entities,
+        "undo removes the frames with the layout"
+    );
+    for frame in frames {
+        assert!(drawing(&app).entity(frame).is_none());
+    }
+    redo(&mut app, &mut session);
+    let layout = drawing(&app).layout(LayoutId(3)).expect("redo restores it");
+    assert_eq!(layout.viewports.len(), 2);
+    assert!(layout
+        .viewports
+        .iter()
+        .all(|viewport| viewport.frame.is_some()));
+}

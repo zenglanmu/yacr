@@ -65,6 +65,75 @@ export function dynamicInputVisibility(
   };
 }
 
+/** The documented `DYNPIVIS` value: `0` typing-only, `1` automatic at a point prompt, `2` always. */
+export function statusDynPiVis(
+  status: Pick<CadStatus, 'dynPiVis'> | null | undefined,
+): 0 | 1 | 2 {
+  const value = status?.dynPiVis;
+  return value === 0 || value === 2 ? value : 1;
+}
+
+/** The documented `DYNPICOORDS` value: `0` relative, `1` absolute. */
+export function statusDynPiCoords(
+  status: Pick<CadStatus, 'dynPiCoords'> | null | undefined,
+): 0 | 1 {
+  return status?.dynPiCoords === 1 ? 1 : 0;
+}
+
+/** The documented `DYNPIFORMAT` value: `0` polar, `1` Cartesian. */
+export function statusDynPiFormat(
+  status: Pick<CadStatus, 'dynPiFormat'> | null | undefined,
+): 0 | 1 {
+  return status?.dynPiFormat === 1 ? 1 : 0;
+}
+
+/**
+ * How pointer input is formatted for a second or next point.
+ *
+ * `DYNPICOORDS=1` selects absolute coordinates (which take precedence over the
+ * polar/Cartesian choice: this build has no absolute-polar entry lane, so an
+ * absolute readout is Cartesian). With relative coordinates, `DYNPIFORMAT=0`
+ * (the documented default) shows the host's distance/angle delta and `1` keeps
+ * the per-axis Cartesian pair. The setting applies only to a second or next
+ * point; the first point is always the host's absolute readout.
+ */
+export type DynPointerFormat = 'relative-polar' | 'relative-cartesian' | 'absolute';
+
+/** Resolve the pointer-input format from the status's `DYNPICOORDS`/`DYNPIFORMAT`. */
+export function dynPointerFormat(
+  status: Pick<CadStatus, 'dynPiCoords' | 'dynPiFormat'> | null | undefined,
+): DynPointerFormat {
+  if (statusDynPiCoords(status) === 1) return 'absolute';
+  return statusDynPiFormat(status) === 1 ? 'relative-cartesian' : 'relative-polar';
+}
+
+/** Inputs for `DYNPIVIS` visibility: whether a tool prompt is active and the user is typing. */
+export interface DynPointerInputContext {
+  /** Whether the host reports an active tool capture (a prompt is live). */
+  readonly activeTool: boolean;
+  /** Whether the user has started typing at the prompt (command-line draft or field text). */
+  readonly typing: boolean;
+}
+
+/**
+ * Whether pointer input is displayed right now (`DYNPIVIS`, plus the pointer half
+ * of `DYNMODE`).
+ *
+ * * `2` always: even with no active prompt;
+ * * `1` (default): automatically while a tool prompt is active;
+ * * `0`: only while typing at an active point prompt.
+ */
+export function dynPointerInputVisible(
+  status: Pick<CadStatus, 'dynMode' | 'dynPiVis'> | null | undefined,
+  context: DynPointerInputContext,
+): boolean {
+  if (!dynPointerInputEnabled(status)) return false;
+  const visibility = statusDynPiVis(status);
+  if (visibility === 2) return true;
+  if (visibility === 0) return context.activeTool && context.typing;
+  return context.activeTool;
+}
+
 /** Whether the pointer-input half (`DYNMODE` bit `1`) is on. */
 export function dynPointerInputEnabled(
   status: Pick<CadStatus, 'dynMode'> | null | undefined,
@@ -260,6 +329,12 @@ export interface DynFieldRowInput {
    * reported" (an older host or a lock not yet applied), never a local guess.
    */
   readonly hostLocked?: readonly DynFieldHostLock[];
+  /**
+   * The second/next-point format (`DYNPICOORDS`/`DYNPIFORMAT`). Omitted keeps
+   * the historical relative-Cartesian readout; the overlay passes
+   * `dynPointerFormat(status)`.
+   */
+  readonly format?: DynPointerFormat;
 }
 
 const NO_ROWS: readonly DynFieldRow[] = Object.freeze([]);
@@ -341,6 +416,7 @@ function hostRow(
   kind: CadDynFieldKind,
   input: DynFieldRowInput,
   ordinates: { readonly x: string; readonly y: string } | null,
+  absolute: boolean,
 ): DynFieldRow {
   const base: Pick<DynFieldRow, 'kind' | 'labelKey' | 'focused' | 'locked' | 'invalid'> = {
     kind,
@@ -355,7 +431,7 @@ function hostRow(
       ? formatAngle(hostLock.value, input.units) ?? ''
       : formatLength(hostLock.value, input.units) ?? '';
     const relative = kind === 'angle'
-      || ((kind === 'x' || kind === 'y') && input.projection?.hasBase === true);
+      || ((kind === 'x' || kind === 'y') && input.projection?.hasBase === true && !absolute);
     return Object.freeze({
       ...base,
       locked: true,
@@ -383,7 +459,7 @@ function hostRow(
     });
   }
   const hasBase = input.projection?.hasBase === true;
-  if (hasBase) {
+  if (hasBase && !absolute) {
     // A relative pair: the host reports distance/angle, never the per-axis pair.
     return Object.freeze({ ...base, value: '', source: 'none', relative: true });
   }
@@ -419,7 +495,25 @@ export function dynFieldRows(input: DynFieldRowInput): readonly DynFieldRow[] {
   // shows only its distance box; an `angle` box exists only when the host really
   // projected the dimensional `[distance, angle]` pair. No row or value is
   // appended or defaulted to `0` on the chrome's side.
-  return Object.freeze(projection.fields.map(kind => hostRow(kind, input, ordinates)));
+  //
+  // The second/next-point pointer format (`DYNPIFORMAT`/`DYNPICOORDS`) changes
+  // how the existing pointer pair is read out: relative-polar shows the host's
+  // distance/angle delta, absolute shows the host's absolute ordinates, and
+  // relative-cartesian keeps the honest empty per-axis boxes. The field set
+  // itself is still the host's projection.
+  const format = input.format ?? 'relative-cartesian';
+  let kinds: readonly CadDynFieldKind[] = projection.fields;
+  let absolute = false;
+  if (
+    projection.hasBase
+    && projection.fields.length === 2
+    && projection.fields[0] === 'x'
+    && projection.fields[1] === 'y'
+  ) {
+    if (format === 'relative-polar') kinds = ['distance', 'angle'];
+    else if (format === 'absolute') absolute = true;
+  }
+  return Object.freeze(kinds.map(kind => hostRow(kind, input, ordinates, absolute)));
 }
 
 // ---------------------------------------------------------------------------

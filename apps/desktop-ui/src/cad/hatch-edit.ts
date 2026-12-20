@@ -72,7 +72,7 @@ export interface CadHatchEditStatus {
   readonly gradient: CadHatchEditGradientStatus | null;
   /** The number of stored boundary loops. */
   readonly loopCount: number;
-  /** Always `false` in this build: there is no associativity record. */
+  /** Whether the hatch carries a recorded boundary association (record only). */
   readonly associative: boolean;
 }
 

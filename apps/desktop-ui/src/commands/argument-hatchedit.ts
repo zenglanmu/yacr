@@ -23,9 +23,9 @@
 //     an unknown name is the host's `hatchedit.unknown_pattern`, so the chrome
 //     owns no second name list);
 //   * the pattern-fill requirement of `ANGLE`/`SCALE`/`ORIGIN`/`PATTERN`;
-//   * the named refusals `ASSOCIATE`/`DISASSOCIATE`/`ANNOTATIVE` (no
-//     associativity/annotative model) and `DRAWORDER BOUNDARY` (no stored
-//     boundary record) — all three option words are forwarded so the **host**
+//   * the named refusals `ASSOCIATE`/`DISASSOCIATE`/`ANNOTATIVE` (association
+//     editing and the annotative model are not wired) and `DRAWORDER BOUNDARY`
+//     (no per-loop boundary draw-order record) — all option words are forwarded so the **host**
 //     names the missing model instead of the chrome pretending the word is not
 //     part of the grammar;
 //   * reading a `PATTERNFILE` path: the chrome never touches a file and never

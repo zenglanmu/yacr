@@ -32,6 +32,10 @@ impl HatchGeometry {
             // caller supplies are the definition, so the pattern starts at their
             // own origin.
             pattern_origin: [0.0, 0.0],
+            // Creation never reads a source handle: the caller attaches the
+            // recorded association with `with_associativity` once it knows the
+            // entity ids it built the loops from.
+            assoc: None,
             display: Vec::new(),
         };
         let (display, reasons) = hatch.build_display();
@@ -71,6 +75,9 @@ impl HatchGeometry {
             // The source rows already carry the file's pattern phase (there is no
             // separate origin group), so an imported hatch needs no displacement.
             pattern_origin: [0.0, 0.0],
+            // Import attaches the resolved association in a post-pass once every
+            // source handle has an imported entity id.
+            assoc: None,
             display: Vec::new(),
         };
         let (display, reasons) = if plane_is_usable(&hatch.plane) {
@@ -174,6 +181,10 @@ impl HatchGeometry {
                 let y = self.pattern_origin[1] * scale;
                 [cos * x - sin * y, sin * x + cos * y]
             },
+            // Source entity ids do not change when the hatch itself is moved:
+            // the recorded association describes which entities built the loops,
+            // so it follows the transformed hatch verbatim.
+            assoc: self.assoc.clone(),
             display: Vec::new(),
         };
         // Degradations already present before the transform are not new and must
@@ -221,6 +232,7 @@ impl HatchGeometry {
             pixel_size: self.pixel_size,
             pattern_type,
             pattern_origin: self.pattern_origin,
+            assoc: self.assoc.clone(),
             display: Vec::new(),
         };
         hatch.display = hatch.build_display().0;
@@ -244,10 +256,34 @@ impl HatchGeometry {
             pixel_size: self.pixel_size,
             pattern_type: self.pattern_type,
             pattern_origin: origin,
+            assoc: self.assoc.clone(),
             display: Vec::new(),
         };
         hatch.display = hatch.build_display().0;
         hatch
+    }
+
+    /// The recorded boundary association, or `None` for a non-associative hatch.
+    ///
+    /// The record is provenance only: this build does not rebuild the hatch when
+    /// the associated boundary entities change.
+    pub fn assoc(&self) -> Option<&HatchAssociativity> {
+        self.assoc.as_ref()
+    }
+
+    /// Attach (or clear) the recorded boundary association.
+    ///
+    /// The record is validated against the stored loop set before it is
+    /// accepted (strict: in-range, unique, ascending loop indices and non-empty
+    /// distinct boundary lists). Nothing else on the hatch changes; the derived
+    /// display does not depend on association.
+    pub fn with_associativity(&self, assoc: Option<HatchAssociativity>) -> CadResult<Self> {
+        if let Some(assoc) = &assoc {
+            assoc.validate(self.loops.len())?;
+        }
+        let mut hatch = self.clone();
+        hatch.assoc = assoc;
+        Ok(hatch)
     }
 
     pub fn seeds(&self) -> &[[f64; 2]] {

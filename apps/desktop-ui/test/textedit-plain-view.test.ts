@@ -6,10 +6,14 @@
 //
 //   1. the plain view is derived from the **draft**, so it can only ever show
 //      what the user typed, and switching views touches no other state;
-//   2. the plain view is read-only — no field, no contentEditable, no onChange,
-//      no IPC — so it cannot become a second writer of the entity's text;
-//   3. the copy says what the summary is (declared values) and what the raw
-//      field is (the only place to change anything).
+//   2. the plain view is a read-only selectable textarea — no onChange, no
+//      contentEditable, no IPC — so it cannot become a second writer of the
+//      entity's text; its selection is read by the format toolbar through the
+//      source map, and every formatting result lands in the draft via the one
+//      `commitDraft` writer;
+//   3. the copy says what the summary is (declared values) and that typing and
+//      editing stay in Raw markup while the format buttons act on a selection
+//      in either view.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readCatalog, readModule } from './helpers.ts';
@@ -31,8 +35,9 @@ test('the plain view is decoded from the draft and from nothing else', () => {
     'the decode takes the draft, never the boot payload',
   );
   assert.ok(dialog.includes('[draft, showPlain, t]'), 'the memo re-runs when either changes');
-  // The draft keeps the single writer it always had: typing.
-  assert.equal((dialog.match(/setDraft\(/g) ?? []).length, 1, 'only typing touches the draft');
+  // The draft keeps its single writer: `commitDraft` (typing and selection
+  // formatting both call it), with `setDraft` nowhere else.
+  assert.equal((dialog.match(/setDraft\(/g) ?? []).length, 1, 'the draft write lives only in commitDraft');
   assert.equal((dialog.match(/onClose\(\)/g) ?? []).length, 1, 'only a successful apply closes');
   assert.ok(dialog.includes('value={draft}'));
   // Switching is two calls on the view state and nothing else.
@@ -61,19 +66,30 @@ test('coming back to the raw view restores the caret at the end', () => {
   assert.ok(effectAt !== -1 && effectAt < applyAt, 'focus is restored before any typing path');
 });
 
-test('the plain view cannot write: it is a reader, not a second editor', () => {
+test('the plain view is a read-only selectable textarea, not a second editor', () => {
   const start = dialog.indexOf('function PlainView(');
   assert.ok(start !== -1, 'the plain view is its own component');
-  const plain = code(dialog.slice(start, dialog.indexOf('/** The text-edit modal')));
-  for (const forbidden of ['<textarea', '<input', 'contentEditable', 'onChange', 'invoke(', 'submitter']) {
+  const end = dialog.indexOf('interface FormatToggleProps');
+  assert.ok(end > start, 'PlainView is bounded before the formatting toolbar');
+  const plain = code(dialog.slice(start, end));
+  // The plain text is shown in a textarea so its selection can be read and
+  // copied. It is `readOnly` (not `disabled`, so it stays selectable) and has
+  // no write path: no onChange, no contentEditable, no IPC, no submitter.
+  assert.ok(plain.includes('<textarea'));
+  assert.ok(plain.includes('readOnly'));
+  assert.ok(plain.includes('value={text}'));
+  assert.ok(plain.includes('onSelect={onSelect}'), 'selection is read, never written');
+  for (const forbidden of ['<input', 'contentEditable', 'onChange', 'invoke(', 'submitter', 'disabled']) {
     assert.equal(plain.includes(forbidden), false, `PlainView must not contain ${forbidden}`);
   }
   // It renders text nodes; markup in the stored string is never re-interpreted
   // as HTML in either view.
   assert.equal(dialog.includes('dangerouslySetInnerHTML'), false);
-  // The paragraphs come from the decoder, one `<p>` per paragraph.
+  // The text comes from the decoder; paragraphs are joined with a newline, the
+  // same projection `mtextEditPlain` uses for the formatting model.
   assert.ok(plain.includes('plain.paragraphs.map('));
   assert.ok(plain.includes('line.join(\'\')'), 'each paragraph is its decoded text');
+  assert.ok(plain.includes(".join('\\n')"), 'paragraphs join with a newline');
   // The rows are pre-translated by the pure module, so the component stays a
   // renderer and the mapping stays testable without a renderer.
   assert.ok(plain.includes('plain.rows.map('));
@@ -88,6 +104,37 @@ test('the switch is an accessible pair of toggles on the body’s own edge', () 
   assert.ok(dialog.includes('size="sm" pressed={showPlain}'));
   assert.ok(dialog.includes('{t(TEXT_FORMAT_KEYS.viewRaw)}'));
   assert.ok(dialog.includes('{t(TEXT_FORMAT_KEYS.viewPlain)}'));
+});
+
+test('the format toolbar acts only on a real selection through the one draft writer', () => {
+  // The toolbar state is computed from the draft/selection; a non-ready state
+  // keeps every button disabled.
+  assert.ok(dialog.includes('mtextFormatSelectionState('));
+  assert.ok(dialog.includes('const disabled = busy || !state.ready;'));
+  // Mixed selections show the ARIA mixed state and a visible "Mixed" tag.
+  assert.ok(dialog.includes("state === 'mixed'"));
+  assert.ok(dialog.includes("'aria-pressed': 'mixed' as const"));
+  assert.ok(dialog.includes("trailing={state === 'mixed' ? t(TEXT_FORMAT_DIALOG_KEYS.mixed) : undefined}"));
+  for (const key of ['bold', 'italic', 'underline', 'color', 'clear', 'mixed', 'aci', 'aciLabel']) {
+    assert.ok(dialog.includes(`TEXT_FORMAT_DIALOG_KEYS.${key}`), key);
+  }
+  // A real apply is bounded by the dialog's 1024 limit and lands in the draft
+  // only through the single `commitDraft` writer.
+  assert.ok(dialog.includes('applyMtextFormatAtSelection('));
+  assert.ok(dialog.includes('{ limit: POPUP_TEXT_MAX }'));
+  assert.ok(dialog.includes('const commitDraft = useCallback((next: string) => {'));
+  assert.equal((dialog.match(/setDraft\(/g) ?? []).length, 1, 'setDraft lives only in commitDraft');
+  assert.ok(dialog.includes('if (!result.ok) {'));
+  assert.ok(dialog.includes('setNotice(t(result.hintKey, result.hintParams));'));
+  // The selection is put back after the formatted draft renders.
+  assert.ok(dialog.includes('pendingSelectionRef.current = result.selection;'));
+  assert.ok(dialog.includes('field.setSelectionRange(pending.start, pending.end);'));
+  assert.ok(dialog.includes('setSelection({ start: pending.start, end: pending.end });'));
+  // Typing still writes through commitDraft; the plain textarea only reports
+  // its selection. No contenteditable anywhere.
+  assert.ok(dialog.includes('onChange={event => commitDraft(event.target.value)}'));
+  assert.ok(dialog.includes('<PlainView plain={plain} textareaRef={plainRef} onSelect={syncSelection} />'));
+  assert.equal(dialog.includes('contentEditable'), false);
 });
 
 test('the meta line states the read-only rule while the plain view is open', () => {

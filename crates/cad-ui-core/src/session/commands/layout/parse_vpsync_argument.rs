@@ -31,7 +31,22 @@ pub fn parse_vpsync_argument(argument: &str) -> Result<u32, String> {
         )
     })
 }
-/// Parse one `MVIEW <minx> <miny> <maxx> <maxy>` argument.
+/// The parsed payload of one `MVIEW` command line.
+///
+/// The creation forms carry point coordinates (`Points`, the same channel the
+/// interactive two-corner rectangle uses); the state options carry a
+/// [`LayoutPayload::ViewportState`] that the application writes onto the
+/// linked viewport row.
+#[derive(Debug, Clone, PartialEq)]
+pub enum MViewCommandArgument {
+    /// `MVIEW <minx> <miny> <maxx> <maxy>` (two corners) or
+    /// `MVIEW POLY <x> <y> ...` (three or more points).
+    Points(Vec<Point3>),
+    /// `MVIEW LOCK|UNLOCK [<index>]` / `MVIEW HIDEPLOT ON|OFF [<index>]`.
+    Layout(LayoutPayload),
+}
+
+/// Parse one `MVIEW <minx> <miny> <maxx> <maxy>` rectangle argument.
 ///
 /// Four signed finite decimals with `minx < maxx` and `miny < maxy`; the
 /// rectangle is paper-space and not canonicalised.
@@ -66,6 +81,192 @@ pub fn parse_mview_argument(argument: &str) -> Result<(Point3, Point3), String> 
         return Err("mview.invalid_rect: MVIEW needs finite minx < maxx and miny < maxy".into());
     }
     Ok((min, max))
+}
+
+/// Parse one full `MVIEW` argument: corners, polygon or a viewport-state option.
+///
+/// * `<minx> <miny> <maxx> <maxy>` — a rectangular paper-space viewport
+///   (the historical form; [`parse_mview_argument`] holds the rectangle rules);
+/// * `POLY <x> <y> <x> <y> <x> <y> [...]` — a polygonal boundary (three or more
+///   points; whitespace-separated pairs or `x,y` tokens). The application
+///   validates coplanarity/simplicity/area and stores the points verbatim;
+/// * `LOCK [<index>]` / `UNLOCK [<index>]` — write the viewport row's
+///   display-locked flag (`<index>` is the optional zero-based viewport index;
+///   omitted targets the session `CVPORT` current viewport);
+/// * `HIDEPLOT ON|OFF [<index>]` — write the viewport row's hide-plot flag;
+/// * `ON`, `OFF`, `SHADEPLOT`, `FIT`, `RESTORE`, `LAyer`, `OBJECT` — named
+///   refusals (`mview.*_not_implemented`): this build has no per-viewport
+///   on/off, shade-plot, fit, named-configuration, MVIEW-layer or
+///   MVIEW-object field to store, so the request is refused by name instead of
+///   being mapped onto a different field.
+pub fn parse_mview_command(argument: &str) -> Result<MViewCommandArgument, String> {
+    let trimmed = argument.trim();
+    let Some((word, rest)) = split_word(trimmed) else {
+        return Err("mview.invalid_rect: MVIEW needs <minx> <miny> <maxx> <maxy>".to_string());
+    };
+    match word.to_ascii_uppercase().as_str() {
+        "POLY" | "POLYGONAL" => {
+            let points = parse_clip_points(rest, "mview")?;
+            Ok(MViewCommandArgument::Points(points))
+        }
+        "LOCK" | "UNLOCK" => {
+            let viewport = parse_optional_viewport_index(rest, "mview", "MVIEW LOCK|UNLOCK")?;
+            Ok(MViewCommandArgument::Layout(LayoutPayload::ViewportState {
+                locked: Some(word.eq_ignore_ascii_case("LOCK")),
+                hide_plot: None,
+                viewport,
+            }))
+        }
+        "HIDEPLOT" => {
+            let Some((flag, tail)) = split_word(rest) else {
+                return Err(
+                    "mview.invalid_argument: MVIEW HIDEPLOT needs ON or OFF, e.g. \
+                     `MVIEW HIDEPLOT ON`; nothing was changed"
+                        .into(),
+                );
+            };
+            let hide_plot = match flag.to_ascii_uppercase().as_str() {
+                "ON" => true,
+                "OFF" => false,
+                _ => {
+                    return Err(format!(
+                        "mview.invalid_argument: MVIEW HIDEPLOT needs ON or OFF, got {:?}; \
+                         nothing was changed",
+                        flag
+                    ))
+                }
+            };
+            let viewport = parse_optional_viewport_index(tail, "mview", "MVIEW HIDEPLOT ON|OFF")?;
+            Ok(MViewCommandArgument::Layout(LayoutPayload::ViewportState {
+                locked: None,
+                hide_plot: Some(hide_plot),
+                viewport,
+            }))
+        }
+        "ON" | "OFF" => Err(
+            "mview.on_off_not_implemented: MVIEW ON/OFF controls viewport display on/off, and \
+             this build stores no per-viewport on/off field; nothing was changed (freeze layers \
+             with VPLAYER to hide their content, or use MVIEW HIDEPLOT for plotting)"
+                .into(),
+        ),
+        "SHADEPLOT" | "SHADE" => Err(
+            "mview.shadeplot_not_implemented: MVIEW SHADEPLOT needs a per-viewport visual style \
+             field this build does not store; nothing was changed"
+                .into(),
+        ),
+        "FIT" => Err(
+            "mview.fit_not_implemented: MVIEW FIT needs model extents and a view-fitting scale \
+             policy this command does not implement; specify the corners explicitly or use \
+             MVIEW POLY"
+                .into(),
+        ),
+        "RESTORE" => Err(
+            "mview.restore_not_implemented: MVIEW RESTORE needs a persisted named-viewport \
+             configuration table and `.ymodel` has none; nothing was changed"
+                .into(),
+        ),
+        "LAYER" | "LA" => Err(
+            "mview.layer_not_implemented: the MVIEW LAyer option is not implemented; after \
+             creating the viewport use VPLAYER FREEZE <layer,...> [<index>] (or LAYVPI) to \
+             freeze layers in it; nothing was changed"
+                .into(),
+        ),
+        "OBJECT" => Err(
+            "mview.object_not_implemented: using a selected object as the boundary of a new \
+             viewport is not implemented; create the viewport with MVIEW POLY <x> <y> ... or \
+             clip an existing viewport with VPCLIP OBJECT; nothing was changed"
+                .into(),
+        ),
+        _ => {
+            let (min, max) = parse_mview_argument(trimmed)?;
+            Ok(MViewCommandArgument::Points(vec![min, max]))
+        }
+    }
+}
+
+/// Parse an optional zero-based viewport index (empty = the session current
+/// viewport; anything else must be one non-negative plain decimal).
+pub(crate) fn parse_optional_viewport_index(
+    rest: &str,
+    prefix: &str,
+    usage: &str,
+) -> Result<Option<usize>, String> {
+    let tokens: Vec<&str> = rest.split_whitespace().collect();
+    match tokens.as_slice() {
+        [] => Ok(None),
+        [index] => {
+            if index.is_empty() || !index.bytes().all(|byte| byte.is_ascii_digit()) {
+                return Err(format!(
+                    "{prefix}.invalid_index: {usage} takes an optional zero-based viewport index \
+                     (a non-negative integer), got {:?}; nothing was changed",
+                    index
+                ));
+            }
+            index.parse::<usize>().map(Some).map_err(|_| {
+                format!(
+                    "{prefix}.invalid_index: the viewport index {:?} does not fit this build's \
+                     index type; nothing was changed",
+                    index
+                )
+            })
+        }
+        _ => Err(format!(
+            "{prefix}.invalid_argument: {usage} takes at most one optional zero-based viewport \
+             index, got {:?}; nothing was changed",
+            rest.trim()
+        )),
+    }
+}
+
+/// Parse polygon coordinates for `MVIEW POLY` / `VPCLIP POLY`.
+///
+/// Each token may be an `x`/`y` decimal or an `x,y` pair; whitespace and commas
+/// are separators. The result has at least three finite `z = 0` points and an
+/// even coordinate count. Geometry (coplanarity, simplicity, area, the legacy
+/// three-point ambiguity) is validated by the application, not here.
+pub(crate) fn parse_clip_points(rest: &str, prefix: &str) -> Result<Vec<Point3>, String> {
+    let mut numbers = Vec::new();
+    for token in rest.split_whitespace() {
+        for part in token.split(',') {
+            let text = part.trim();
+            if text.is_empty() {
+                return Err(format!(
+                    "{prefix}.invalid_polygon: empty coordinate near {:?}; expected finite \
+                     numbers separated by spaces or commas",
+                    token
+                ));
+            }
+            let value = text.parse::<f64>().map_err(|_| {
+                format!(
+                    "{prefix}.invalid_polygon: {:?} is not a number; expected finite x/y \
+                     decimals",
+                    text
+                )
+            })?;
+            if !value.is_finite() {
+                return Err(format!(
+                    "{prefix}.invalid_polygon: {:?} is not finite; expected finite x/y decimals",
+                    text
+                ));
+            }
+            numbers.push(value);
+        }
+    }
+    if numbers.len() < 6 || numbers.len() % 2 != 0 {
+        return Err(format!(
+            "{prefix}.invalid_polygon: a polygon needs at least three <x> <y> pairs and an even \
+             coordinate count; got {} number(s)",
+            numbers.len()
+        ));
+    }
+    Ok(numbers
+        .chunks_exact(2)
+        .map(|pair| Point3 {
+            x: pair[0],
+            y: pair[1],
+            z: 0.0,
+        })
+        .collect())
 }
 /// Parse one `VPORTS` argument.
 ///
@@ -210,65 +411,96 @@ pub(crate) fn named_configuration_refusal(text: &str) -> String {
         text.trim()
     )
 }
-/// Parse one `VPCLIP RECT <minx> <miny> <maxx> <maxy>` argument.
+/// Parse one `VPCLIP` argument.
+///
+/// * `RECT <minx> <miny> <maxx> <maxy>` — a rectangular clip boundary;
+/// * `POLY <x> <y> <x> <y> <x> <y> [...]` — a polygonal clip boundary (three or
+///   more points; whitespace pairs or `x,y` tokens), validated by the
+///   application with the same simple-polygon rules as `RECT`;
+/// * `OBJECT` — use one selected closed straight-segment paper-space polyline
+///   as the clip boundary (`vpclip.object_*` refusals for any other selection);
+/// * `DELETE` — always a named refusal (`vpclip.delete_not_implemented`): the
+///   stored row has one current clip ring and no pre-clip rectangle to restore.
 pub fn parse_vpclip_argument(argument: &str) -> Result<LayoutPayload, String> {
     let Some((kind, rest)) = split_word(argument) else {
         return Err(invalid(
             "vpclip",
-            "VPCLIP needs RECT <minx> <miny> <maxx> <maxy>",
+            "VPCLIP needs RECT <minx> <miny> <maxx> <maxy>, POLY <x> <y> ..., OBJECT or DELETE",
         ));
     };
-    if !kind.eq_ignore_ascii_case("RECT") {
-        return Err(format!(
-            "vpclip.polygonal_not_implemented: VPCLIP only supports RECT <minx> <miny> <maxx> \
-             <maxy>; polygonal and object clip boundaries are NOT IMPLEMENTED (got {:?})",
+    match kind.to_ascii_uppercase().as_str() {
+        "RECT" => {
+            let tokens: Vec<&str> = rest.split_whitespace().collect();
+            let [minx, miny, maxx, maxy] = tokens.as_slice() else {
+                return Err(invalid(
+                    "vpclip",
+                    "VPCLIP RECT needs <minx> <miny> <maxx> <maxy>",
+                ));
+            };
+            let value = |text: &str| {
+                text.parse::<f64>().map_err(|_| {
+                    invalid(
+                        "vpclip",
+                        "VPCLIP RECT needs four finite numbers <minx> <miny> <maxx> <maxy>",
+                    )
+                })
+            };
+            let min = Point3 {
+                x: value(minx)?,
+                y: value(miny)?,
+                z: 0.0,
+            };
+            let max = Point3 {
+                x: value(maxx)?,
+                y: value(maxy)?,
+                z: 0.0,
+            };
+            if !min.x.is_finite()
+                || !min.y.is_finite()
+                || !max.x.is_finite()
+                || !max.y.is_finite()
+                || min.x >= max.x
+                || min.y >= max.y
+            {
+                return Err(
+                    "vpclip.degenerate_rect: VPCLIP RECT needs finite minx < maxx and miny < maxy"
+                        .into(),
+                );
+            }
+            Ok(LayoutPayload::ClipRect {
+                min,
+                max,
+                // The command line has no viewport argument: the session `CVPORT`
+                // current viewport is the target. The explicit-index form is the
+                // payload's `viewport: Some(index)` channel.
+                viewport: None,
+            })
+        }
+        "POLY" | "POLYGONAL" => {
+            let points = parse_clip_points(rest, "vpclip")?;
+            Ok(LayoutPayload::ClipPolygon {
+                points,
+                viewport: None,
+            })
+        }
+        "OBJECT" => {
+            if !rest.is_empty() {
+                return Err(invalid("vpclip", "VPCLIP OBJECT takes no argument"));
+            }
+            Ok(LayoutPayload::ClipObject { viewport: None })
+        }
+        "DELETE" => {
+            if !rest.is_empty() {
+                return Err(invalid("vpclip", "VPCLIP DELETE takes no argument"));
+            }
+            Ok(LayoutPayload::ClipDelete { viewport: None })
+        }
+        _ => Err(format!(
+            "vpclip.unknown_option: VPCLIP supports RECT, POLY, OBJECT or DELETE; got {:?}, \
+             and nothing was changed",
             kind
-        ));
+        )),
     }
-    let tokens: Vec<&str> = rest.split_whitespace().collect();
-    let [minx, miny, maxx, maxy] = tokens.as_slice() else {
-        return Err(invalid(
-            "vpclip",
-            "VPCLIP RECT needs <minx> <miny> <maxx> <maxy>",
-        ));
-    };
-    let value = |text: &str| {
-        text.parse::<f64>().map_err(|_| {
-            invalid(
-                "vpclip",
-                "VPCLIP RECT needs four finite numbers <minx> <miny> <maxx> <maxy>",
-            )
-        })
-    };
-    let min = Point3 {
-        x: value(minx)?,
-        y: value(miny)?,
-        z: 0.0,
-    };
-    let max = Point3 {
-        x: value(maxx)?,
-        y: value(maxy)?,
-        z: 0.0,
-    };
-    if !min.x.is_finite()
-        || !min.y.is_finite()
-        || !max.x.is_finite()
-        || !max.y.is_finite()
-        || min.x >= max.x
-        || min.y >= max.y
-    {
-        return Err(
-            "vpclip.degenerate_rect: VPCLIP RECT needs finite minx < maxx and miny < maxy".into(),
-        );
-    }
-    Ok(LayoutPayload::ClipRect {
-        min,
-        max,
-        // The command line has no viewport argument: the session `CVPORT`
-        // current viewport is the target. The explicit-index form is the
-        // payload's `viewport: Some(index)` channel.
-        viewport: None,
-    })
 }
 /// Parse one `VPSCALE <scale>` argument.
 ///

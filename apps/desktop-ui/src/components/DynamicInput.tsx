@@ -45,9 +45,12 @@ import {
   dynFieldRows,
   dynFieldSignature,
   dynInputFieldsEnabled,
+  dynPointerFormat,
+  dynPointerInputVisible,
   dynamicInputVisibility,
 } from '../cad/dynamic-input.ts';
 import type { DynFieldRow } from '../cad/dynamic-input.ts';
+import { dynFieldEmpty } from '../cad/dyn-field.ts';
 import { unitsFormat } from '../cad/units-format.ts';
 import { polarTrackingView } from '../cad/polar-tracking.ts';
 
@@ -150,23 +153,36 @@ export function DynamicInput() {
     dynFieldEntryStore.getSnapshot,
   );
   const tool = shell.status?.tool ?? null;
-  if (pointer === null || tool === null) return null;
-  // A placeholder readout is not a coordinate; showing the em dash next to the
-  // crosshair would be noise, so the overlay stays absent until the host has a
-  // real 2D world point.
-  if (cursor.text.trim() === '' || cursor.text.includes('\u2014')) return null;
-  const promptKey = toolStepPromptKey(tool);
-  const prompt = promptKey ? t(promptKey) : '';
-  const visibility = dynamicInputVisibility(shell.status);
+  if (pointer === null) return null;
   // The value fields belong to the input half the host projected: pointer fields
   // need `DYNMODE` bit 1 (`1`/`3`), dimensional fields need bit 2 (`2`/`3`),
   // exactly like the keystroke ownership predicate reads it.
   const projection = dynFieldProjection(shell.status);
   const entry = dynFieldEntryFor(dynEntry, dynFieldSignature(projection));
+  // `DYNPIVIS` decides when pointer input is displayed: `0` only while typing
+  // at a point prompt, `1` (default) automatically at a point prompt, `2`
+  // always. The user is typing when the command line carries a draft or the
+  // field machine owns non-empty text.
+  const typing = shell.command.trim() !== '' || (entry !== null && !dynFieldEmpty(entry));
+  const pointerVisible = dynPointerInputVisible(shell.status, {
+    activeTool: tool !== null,
+    typing,
+  });
+  if (tool === null && !pointerVisible) return null;
+  // A placeholder readout is not a coordinate; showing the em dash next to the
+  // crosshair would be noise, so the overlay stays absent until the host has a
+  // real 2D world point.
+  if (cursor.text.trim() === '' || cursor.text.includes('\u2014')) return null;
+  const promptKey = tool === null ? null : toolStepPromptKey(tool);
+  const prompt = promptKey ? t(promptKey) : '';
+  const visibility = dynamicInputVisibility(shell.status);
   // The padlock is the host's confirmation: only fields its `dynamicInput.locked`
   // projection really returned are marked locked (an older host reports none).
   const hostLocked = dynFieldHostLocks(shell.status);
+  const projectedFields = projection?.fields ?? [];
+  const pointerFields = projectedFields.includes('x') || projectedFields.includes('y');
   const rows = dynInputFieldsEnabled(shell.status, projection?.fields ?? [])
+    && (pointerVisible || !pointerFields)
     ? dynFieldRows({
       projection,
       entry,
@@ -176,6 +192,8 @@ export function DynamicInput() {
       units: unitsFormat(shell.status?.units ?? null),
       ordinateText: cursor.text,
       hostLocked,
+      // The second/next-point pointer format (`DYNPIFORMAT`/`DYNPICOORDS`).
+      format: dynPointerFormat(shell.status),
     })
     : [];
   // The live polar tracking vector (F10): the same angle and distance the next
@@ -183,7 +201,8 @@ export function DynamicInput() {
   // tracking tooltip belongs to polar tracking, not to dynamic input — so the
   // overlay stays present when only the hint exists.
   const polar = polarTrackingView(shell.status);
-  if (!visibility.prompt && !visibility.coordinates && polar === null && rows.length === 0) {
+  const showPrompt = visibility.prompt && tool !== null && prompt !== '';
+  if (!showPrompt && !pointerVisible && polar === null && rows.length === 0) {
     return null;
   }
   // Without a published entry every row is a host readout, not an editable draft:
@@ -196,7 +215,7 @@ export function DynamicInput() {
       style={{ left: pointer.x + 18, top: pointer.y + 18 }}
       aria-live="off"
     >
-      {visibility.prompt && prompt !== ''
+      {showPrompt
         ? <span className="dynamic-input__prompt">{prompt}</span>
         : null}
       {rows.length > 0
@@ -221,7 +240,7 @@ export function DynamicInput() {
           </span>
         )
         : null}
-      {visibility.coordinates
+      {pointerVisible
         ? <span className="dynamic-input__coords mono">{cursor.text}</span>
         : null}
       {polar !== null

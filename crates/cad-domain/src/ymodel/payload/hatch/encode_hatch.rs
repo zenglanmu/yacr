@@ -1,41 +1,77 @@
 #![allow(unused_imports, unused_macros)]
 use super::*;
+use crate::ymodel::id::{IdKind, PersistentId};
+use crate::{EntityId, HatchAssocPath, HatchAssociativity};
 
 pub(crate) fn encode_hatch(hatch: &HatchGeometry) -> Value {
-    object(
-        "cad:Hatch",
-        vec![
-            (
-                "loops",
-                Value::Array(hatch.loops().iter().map(encode_loop).collect()),
+    let mut entries = vec![
+        (
+            "loops",
+            Value::Array(hatch.loops().iter().map(encode_loop).collect()),
+        ),
+        ("plane", encode_plane(hatch.plane())),
+        ("style", encode_style(hatch.style())),
+        ("fill", encode_fill(hatch.fill())),
+        (
+            "seeds",
+            Value::Array(
+                hatch
+                    .seeds()
+                    .iter()
+                    .map(|seed| json::encode_f64x2(*seed))
+                    .collect(),
             ),
-            ("plane", encode_plane(hatch.plane())),
-            ("style", encode_style(hatch.style())),
-            ("fill", encode_fill(hatch.fill())),
-            (
-                "seeds",
-                Value::Array(
-                    hatch
-                        .seeds()
-                        .iter()
-                        .map(|seed| json::encode_f64x2(*seed))
-                        .collect(),
-                ),
-            ),
-            ("pixel_size", json::encode_opt_f64(hatch.pixel_size())),
-            ("pattern_type", encode_pattern_type(hatch.pattern_type())),
-            ("pattern_origin", json::encode_f64x2(hatch.pattern_origin())),
-            (
-                "display",
-                Value::Array(hatch.display().iter().map(super::super::encode).collect()),
-            ),
-        ],
-    )
+        ),
+        ("pixel_size", json::encode_opt_f64(hatch.pixel_size())),
+        ("pattern_type", encode_pattern_type(hatch.pattern_type())),
+        ("pattern_origin", json::encode_f64x2(hatch.pattern_origin())),
+        (
+            "display",
+            Value::Array(hatch.display().iter().map(super::super::encode).collect()),
+        ),
+    ];
+    // Only an associative hatch writes `assoc`; a non-associative hatch keeps the
+    // exact field set it had before minor 64 (omitted = no association).
+    if let Some(assoc) = hatch.assoc() {
+        entries.push(("assoc", encode_assoc(assoc)));
+    }
+    object("cad:Hatch", entries)
+}
+
+/// Encode the recorded boundary association as `{"paths":[{"loop_index":0,
+/// "boundaries":[<entity id>, …]}]}`.
+///
+/// Boundary entity ids use the persistent entity identifier family, like every
+/// other entity reference in the format.
+fn encode_assoc(assoc: &HatchAssociativity) -> Value {
+    fields(vec![(
+        "paths",
+        Value::Array(
+            assoc
+                .paths()
+                .iter()
+                .map(|path| {
+                    fields(vec![
+                        ("loop_index", Value::from(path.loop_index as u64)),
+                        (
+                            "boundaries",
+                            Value::Array(
+                                path.boundaries
+                                    .iter()
+                                    .map(|id| super::super::id_ref_value(IdKind::Entity, id.0))
+                                    .collect(),
+                            ),
+                        ),
+                    ])
+                })
+                .collect(),
+        ),
+    )])
 }
 pub(crate) fn decode_hatch(value: &Value) -> Result<SemanticGeometry, PayloadError> {
     let mut reader = ObjectReader::payload(value, "cad:Hatch")?;
     let raw_loops = reader.take("loops")?;
-    let loops = match &raw_loops {
+    let loops: Vec<HatchLoop> = match &raw_loops {
         Value::Array(items) => items.iter().map(decode_loop).collect::<Result<_, _>>()?,
         _ => {
             return Err(PayloadError::new("cad:Hatch.loops: expected an array"));
@@ -48,6 +84,13 @@ pub(crate) fn decode_hatch(value: &Value) -> Result<SemanticGeometry, PayloadErr
     let pixel_size = reader.opt_f64("pixel_size")?;
     let pattern_type = decode_pattern_type(&reader.take("pattern_type")?)?;
     let pattern_origin = reader.f64x2("pattern_origin")?;
+    // Minor 64: the key is absent on a pre-64 / non-associative hatch. A present
+    // value is strict (unknown fields, bad ids and invalid loop indices are
+    // refused).
+    let assoc: Option<HatchAssociativity> = match reader.raw_if_present("assoc") {
+        None | Some(Value::Null) => None,
+        Some(value) => Some(decode_assoc(&value, loops.len())?),
+    };
     let display = reader.vec_geometry("display")?;
     reader.finish()?;
     Ok(SemanticGeometry::Hatch(Box::new(
@@ -60,9 +103,55 @@ pub(crate) fn decode_hatch(value: &Value) -> Result<SemanticGeometry, PayloadErr
             pixel_size,
             pattern_type,
             pattern_origin,
+            assoc,
             display,
         ),
     )))
+}
+
+/// Decode a minor-64 `assoc` object and validate it against the hatch loops.
+fn decode_assoc(value: &Value, loop_count: usize) -> Result<HatchAssociativity, PayloadError> {
+    let mut reader = ObjectReader::new(value, "cad:Hatch.assoc")?;
+    let raw_paths = reader.take("paths")?;
+    let Value::Array(items) = &raw_paths else {
+        return Err(PayloadError::new(
+            "cad:Hatch.assoc.paths: expected an array",
+        ));
+    };
+    let mut paths = Vec::with_capacity(items.len());
+    for item in items {
+        let mut path_reader = ObjectReader::new(item, "cad:Hatch.assoc.path")?;
+        let loop_index = path_reader.usize("loop_index")?;
+        let raw_boundaries = path_reader.take("boundaries")?;
+        let Value::Array(entries) = &raw_boundaries else {
+            return Err(PayloadError::new(
+                "cad:Hatch.assoc.path.boundaries: expected an array",
+            ));
+        };
+        let mut boundaries = Vec::with_capacity(entries.len());
+        for entry in entries {
+            let raw = entry.as_i64().ok_or_else(|| {
+                PayloadError::new("cad:Hatch.assoc.path.boundaries: expected entity identifiers")
+            })?;
+            let persistent = PersistentId::from_raw(raw).ok_or_else(|| {
+                PayloadError::new("cad:Hatch.assoc.path.boundaries: not an identifier")
+            })?;
+            if persistent.kind() != IdKind::Entity {
+                return Err(PayloadError::new(
+                    "cad:Hatch.assoc.path.boundaries: not an entity identifier",
+                ));
+            }
+            boundaries.push(EntityId(persistent.seq()));
+        }
+        path_reader.finish()?;
+        paths.push(HatchAssocPath::new(loop_index, boundaries));
+    }
+    reader.finish()?;
+    let assoc = HatchAssociativity::new(paths);
+    assoc
+        .validate(loop_count)
+        .map_err(|error| PayloadError::new(format!("cad:Hatch.assoc: {error}")))?;
+    Ok(assoc)
 }
 
 // ---------------------------------------------------------------------------

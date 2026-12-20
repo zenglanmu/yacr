@@ -41,7 +41,7 @@ export interface SystemVariableMetadata {
 }
 
 /**
- * Reference metadata for the closed 32-variable modelled set, in the host's
+ * Reference metadata for the closed 39-variable modelled set, in the host's
  * `MODELLED_SYSTEM_VARIABLES` report order (`crates/cad-app/src/app_extended_sysvar.rs`).
  * Uncertain manual values are never invented: the two null-capable fields stay
  * null and the UI shows an em dash.
@@ -281,6 +281,58 @@ export const SYSTEM_VARIABLE_METADATA: readonly SystemVariableMetadata[] = [
     savedIn: 'session',
     referenceSavedIn: 'registry',
     descriptionKey: 'system_variables.desc.snaptype',
+  },
+  // The seven dynamic-input preference tokens: registry-scoped in the
+  // reference; persisted in this build's preference file as the
+  // `interaction.dyn*` leaves and mirrored into the session for SETVAR/SYSVDLG.
+  {
+    name: 'DYNPIVIS',
+    initial: '1',
+    savedIn: 'session',
+    referenceSavedIn: 'registry',
+    descriptionKey: 'system_variables.desc.dynpivis',
+  },
+  {
+    name: 'DYNPICOORDS',
+    initial: '0',
+    savedIn: 'session',
+    referenceSavedIn: 'registry',
+    descriptionKey: 'system_variables.desc.dynpicoords',
+  },
+  {
+    name: 'DYNPIFORMAT',
+    initial: '0',
+    savedIn: 'session',
+    referenceSavedIn: 'registry',
+    descriptionKey: 'system_variables.desc.dynpiformat',
+  },
+  {
+    name: 'DYNDIGRIP',
+    initial: '31',
+    savedIn: 'session',
+    referenceSavedIn: 'registry',
+    descriptionKey: 'system_variables.desc.dyndigrip',
+  },
+  {
+    name: 'DYNDIVIS',
+    initial: '1',
+    savedIn: 'session',
+    referenceSavedIn: 'registry',
+    descriptionKey: 'system_variables.desc.dyndivis',
+  },
+  {
+    name: 'DYNTOOLTIPS',
+    initial: '1',
+    savedIn: 'session',
+    referenceSavedIn: 'registry',
+    descriptionKey: 'system_variables.desc.dyntooltips',
+  },
+  {
+    name: 'DYNINFOTIPS',
+    initial: '1',
+    savedIn: 'session',
+    referenceSavedIn: 'registry',
+    descriptionKey: 'system_variables.desc.dyninfotips',
   },
 ];
 

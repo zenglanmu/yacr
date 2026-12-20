@@ -340,6 +340,7 @@ mod tests {
                 | FieldKind::HatchStyle
                 | FieldKind::HatchFill
                 | FieldKind::HatchPatternType
+                | FieldKind::HatchAssoc
                 | FieldKind::MLeaderStyleValues
                 | FieldKind::MLeaderContent
                 | FieldKind::MLeaderText
@@ -400,6 +401,7 @@ mod tests {
             FieldKind::HatchStyle,
             FieldKind::HatchFill,
             FieldKind::HatchPatternType,
+            FieldKind::HatchAssoc,
             FieldKind::MLeaderStyleValues,
             FieldKind::MLeaderContent,
             FieldKind::MLeaderText,

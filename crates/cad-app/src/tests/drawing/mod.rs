@@ -371,6 +371,7 @@ mod gradient;
 mod grip;
 mod grip_fixture;
 mod hatch;
+mod hatch_assoc;
 mod hatch_edit;
 mod hatch_edit_boundaries;
 mod hatch_edit_origin;

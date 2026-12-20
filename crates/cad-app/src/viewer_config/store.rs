@@ -140,6 +140,27 @@ impl ViewerConfig {
                 ));
             }
         }
+        // The seven dynamic-input preference tokens each have a closed
+        // integer domain; out-of-range values are refused by name, never
+        // clamped to a neighbour.
+        for (path, value, max) in [
+            ("interaction.dynPiVis", self.interaction.dyn_pi_vis, 2u8),
+            ("interaction.dynPiCoords", self.interaction.dyn_pi_coords, 1),
+            ("interaction.dynPiFormat", self.interaction.dyn_pi_format, 1),
+            ("interaction.dynDigrip", self.interaction.dyn_digrip, 31),
+            ("interaction.dynDiVis", self.interaction.dyn_di_vis, 2),
+            ("interaction.dynTooltips", self.interaction.dyn_tooltips, 1),
+            ("interaction.dynInfoTips", self.interaction.dyn_info_tips, 1),
+        ] {
+            if let Some(value) = value {
+                if value > max {
+                    return Err(ConfigError::new(
+                        path,
+                        format!("dynamic-input value must be an integer from 0 to {max}"),
+                    ));
+                }
+            }
+        }
         // The units preference has one cross-field rule and two bounds; all are
         // refusals by name, never clamps. `drawing → drawing` is the shipped
         // default and keeps untyped coordinates untyped; a typed display unit

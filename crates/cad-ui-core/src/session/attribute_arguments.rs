@@ -10,10 +10,11 @@ use cad_app::{AttributeCommand, CommandId, CommandPayload, ExtendedCommandId};
 
 use super::commands::{
     invalid_attribute_argument_reason, parse_attribute_definition, parse_attribute_display,
-    parse_attribute_edit, parse_attribute_order, parse_attribute_sync, parse_eattedit,
-    ATTDEF_SELECTOR, ATTDISP_SELECTOR, ATTEDIT_SELECTOR, ATTIN_SELECTOR, ATTIPEDIT_SELECTOR,
-    ATTOUT_SELECTOR, ATTREDEF_SELECTOR, ATTSYNC_SELECTOR, BATTORDER_SELECTOR, DASH_ATTDEF_SELECTOR,
-    DASH_ATTEDIT_SELECTOR, EATTEDIT_SELECTOR, GATTE_SELECTOR,
+    parse_attribute_edit, parse_attribute_order, parse_attribute_sync, parse_battman,
+    parse_eattedit, ATTDEF_SELECTOR, ATTDISP_SELECTOR, ATTEDIT_SELECTOR, ATTIN_SELECTOR,
+    ATTIPEDIT_SELECTOR, ATTOUT_SELECTOR, ATTREDEF_SELECTOR, ATTSYNC_SELECTOR, BATTMAN_SELECTOR,
+    BATTORDER_SELECTOR, DASH_ATTDEF_SELECTOR, DASH_ATTEDIT_SELECTOR, EATTEDIT_SELECTOR,
+    GATTE_SELECTOR,
 };
 use super::diagnostics::cad_error_text;
 use super::CadSession;
@@ -97,6 +98,14 @@ impl CadSession {
                 ExtendedCommandId::BattOrder,
                 parse_attribute_order(argument)
                     .map(|payload| CommandPayload::Attribute(AttributeCommand::Order(payload)))
+                    .ok_or_else(refused)?,
+            ),
+            // `BATTMAN EDIT ...` / `BATTMAN REMOVE ...`: the manager writes. The
+            // bare `BATTMAN` keeps its report/dialog path.
+            BATTMAN_SELECTOR => (
+                ExtendedCommandId::BattMan,
+                parse_battman(argument)
+                    .map(CommandPayload::Attribute)
                     .ok_or_else(refused)?,
             ),
             ATTDISP_SELECTOR => (

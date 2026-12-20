@@ -31,6 +31,8 @@
 //! | a named-view/scene plan view range (`view_range`) | `60` | the plan cut range |
 //! | a named-view hidden snapshot (`hidden` in `tables/views.json`) | `61` | the per-view hidden ids |
 //! | a point-cloud entity or `pointcloud` resource | `62` | `cad:PointCloud`, the resource kind |
+//! | layout viewport frame/source-handle/lock/hide-plot fields | `63` | the viewport link and plot flag |
+//! | hatch boundary association (`assoc` on `cad:Hatch`) | `64` | the recorded source entity ids |
 //! | kernel-record sidecar (`kernel_record` in a body) | `57` | the exact pcurves |
 //! | cast shadows (`cast` in `tables/display.json`) | `56` | the cast-shadow request |
 //! | assembly mates (`tables/mates.json`) | `37` | the mate graph |
@@ -91,9 +93,10 @@ mod tests {
     /// The top tier is the format constant, not an independent number.
     #[test]
     fn the_top_tier_is_the_format_minor() {
+        assert_eq!(FORMAT_MINOR_HATCH_ASSOC, cad_domain::ymodel::FORMAT_MINOR);
         assert_eq!(
             FORMAT_MINOR_LAYOUT_VIEWPORT_FRAMES,
-            cad_domain::ymodel::FORMAT_MINOR
+            FORMAT_MINOR_HATCH_ASSOC - 1
         );
         assert_eq!(
             FORMAT_MINOR_POINT_CLOUD,
@@ -229,10 +232,10 @@ pub(crate) use format_minor_plain::{
     FORMAT_MINOR_ENDPOINT_COORDINATES, FORMAT_MINOR_EXPRESSIONS, FORMAT_MINOR_FEATURES,
     FORMAT_MINOR_FEATURE_HISTORY, FORMAT_MINOR_FEATURE_ROLLBACK,
     FORMAT_MINOR_FEATURE_ROLLBACK_MULTI, FORMAT_MINOR_GROUPS, FORMAT_MINOR_GUIDES,
-    FORMAT_MINOR_GUIDE_POINTS, FORMAT_MINOR_GUIDE_STYLE, FORMAT_MINOR_KERNEL_RECORD,
-    FORMAT_MINOR_LAYOUT_VIEWPORT_FRAMES, FORMAT_MINOR_MATERIALS, FORMAT_MINOR_MATERIAL_FACES,
-    FORMAT_MINOR_MATERIAL_TEXTURES, FORMAT_MINOR_MATES, FORMAT_MINOR_NAMED_VIEWS,
-    FORMAT_MINOR_PARAMS, FORMAT_MINOR_PLAIN, FORMAT_MINOR_POINT_CLOUD,
+    FORMAT_MINOR_GUIDE_POINTS, FORMAT_MINOR_GUIDE_STYLE, FORMAT_MINOR_HATCH_ASSOC,
+    FORMAT_MINOR_KERNEL_RECORD, FORMAT_MINOR_LAYOUT_VIEWPORT_FRAMES, FORMAT_MINOR_MATERIALS,
+    FORMAT_MINOR_MATERIAL_FACES, FORMAT_MINOR_MATERIAL_TEXTURES, FORMAT_MINOR_MATES,
+    FORMAT_MINOR_NAMED_VIEWS, FORMAT_MINOR_PARAMS, FORMAT_MINOR_PLAIN, FORMAT_MINOR_POINT_CLOUD,
     FORMAT_MINOR_POINT_COORDINATES, FORMAT_MINOR_RELATIONS, FORMAT_MINOR_RESOURCES,
     FORMAT_MINOR_SCENES, FORMAT_MINOR_SCENE_DISPLAY, FORMAT_MINOR_SCENE_HIDDEN,
     FORMAT_MINOR_SCENE_SOFTEN, FORMAT_MINOR_SCENE_SOFTEN_CLEARED, FORMAT_MINOR_SCENE_TAGS,

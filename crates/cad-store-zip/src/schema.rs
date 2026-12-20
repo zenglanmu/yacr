@@ -103,6 +103,7 @@ fn field_kind_spelling(kind: FieldKind) -> String {
         FieldKind::HatchStyle => "hatch_style",
         FieldKind::HatchFill => "hatch_fill",
         FieldKind::HatchPatternType => "hatch_pattern_type",
+        FieldKind::HatchAssoc => "hatch_assoc",
         FieldKind::MLeaderStyleValues => "mleader_style_values",
         FieldKind::MLeaderContent => "mleader_content",
         FieldKind::MLeaderText => "mleader_text",

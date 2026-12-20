@@ -89,8 +89,10 @@ pub fn build_scene_with_space(
 
 ## 2. 视口几何：四角矩形 + 视图变换
 
-`cad-db::PaperViewport` 只携带 `clip: Vec<Point3>`、`model_to_paper: Transform3` 与
-`completeness`。本层从中重建**真实的四角纸面矩形**与**带视图中心的视图变换**，
+`cad-db::PaperViewport` 携带 `clip: Vec<Point3>`、`model_to_paper: Transform3`、
+`completeness`、`layer_overrides`，以及 minor 63 的对象化字段 `frame`/`source_handle`/
+`locked`/`hide_plot`（见 `docs/ymodel/versioning.md`；本层视口几何仍只用 clip 与变换）。
+本层从中重建**真实的四角纸面矩形**与**带视图中心的视图变换**，
 并把变换作用到模型几何上。`viewport_transform(&PaperViewport) -> ViewportState`。
 
 ### 2.1 裁剪编码

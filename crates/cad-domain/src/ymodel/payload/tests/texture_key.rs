@@ -52,6 +52,11 @@ pub(crate) fn assert_keys_match(type_key: &str, value: &Value) {
     if type_key == "cad:Text" && !object.contains_key("mirrored") {
         expected.remove("mirrored");
     }
+    // Minor 64: `cad:Hatch.assoc` is omitted on a non-associative hatch, so an
+    // ordinary hatch keeps the pre-64 nine-field object.
+    if type_key == "cad:Hatch" && !object.contains_key("assoc") {
+        expected.remove("assoc");
+    }
     assert_eq!(
         actual, expected,
         "{type_key} payload fields disagree with its descriptor"
@@ -217,6 +222,7 @@ pub(crate) fn nested_alternatives_round_trip() {
         None,
         HatchPatternType::Predefined,
         [0.0, 0.0],
+        None,
         Vec::new(),
     );
     assert_round_trips(&SemanticGeometry::Hatch(Box::new(pattern)));

@@ -218,7 +218,15 @@ pub const FORMAT_WRITE: u32 = 2;
 /// documents keep their lower tier and byte-identical rows; a pre-63 reader
 /// refuses the unknown viewport field instead of silently dropping the link or
 /// the plot flag.
-pub const FORMAT_MINOR: u32 = 63;
+///
+/// `64` adds the optional `assoc` field on a `cad:Hatch` payload: the recorded
+/// boundary association (`assoc.paths`: loop index plus the source entity ids).
+/// The writer omits the key on a non-associative hatch, so old documents keep
+/// their lower tier and byte-identical payloads; a pre-64 reader refuses the
+/// unknown field instead of silently dropping the record. The record is
+/// provenance only: this build does not rebuild the hatch when its boundary
+/// entities change.
+pub const FORMAT_MINOR: u32 = 64;
 
 /// Stable failure markers.
 ///

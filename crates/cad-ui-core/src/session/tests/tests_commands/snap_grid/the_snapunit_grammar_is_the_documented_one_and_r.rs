@@ -233,6 +233,9 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             "ATTSYNC",
             "ATTREDEF",
             "BATTORDER",
+            // `BATTMAN EDIT ...` / `BATTMAN REMOVE ...`: the manager's typed
+            // definition writes. The bare `BATTMAN` stays the report/dialog.
+            "BATTMAN",
             "ATTDISP",
             // Attribute export/import (`ATTOUT`/`ATTIN`): present in the table,
             // missing from this golden list until the 2026-12-06 audit.

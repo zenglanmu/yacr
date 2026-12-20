@@ -179,6 +179,47 @@ pub enum LayoutPayload {
         points: Vec<Point3>,
         viewport: Option<usize>,
     },
+    /// `MVIEW LOCK|UNLOCK [<index>]` / `MVIEW HIDEPLOT ON|OFF [<index>]`:
+    /// write the targeted viewport row's display-locked or hide-plot flag.
+    ///
+    /// `viewport` is the zero-based `cad_db::Layout::viewports` index; `None`
+    /// means the session `CVPORT` current viewport of the active paper layout
+    /// (the same targeting contract as [`Self::ClipRect::viewport`]). The write
+    /// goes to [`cad_db::PaperViewport::locked`] /
+    /// [`cad_db::PaperViewport::hide_plot`] through one validated
+    /// `set_layout_viewports` call: one revision and one undo step, and the
+    /// linked `AcDbViewport` frame stays linked. A value that already matches
+    /// is a named no-op (`mview.unchanged`) with no revision.
+    ///
+    /// The hide-plot flag is the one the plot narrow rule reads: a viewport
+    /// with `hide_plot` contributes neither its model content nor its frame to
+    /// `build_paper_space_plot`. Options with no backing field (`ON`/`OFF`,
+    /// `SHADEPLOT`, `FIT`, `RESTORE`, `LAyer`, `OBJECT`) are named refusals in
+    /// the parser, never stored guesses.
+    ViewportState {
+        locked: Option<bool>,
+        hide_plot: Option<bool>,
+        viewport: Option<usize>,
+    },
+    /// `VPCLIP OBJECT`: replace the targeted viewport's clip boundary with the
+    /// ring of one selected **closed straight-segment paper-space polyline**.
+    ///
+    /// This is a declared subset of the reference Object option: arcs, circles,
+    /// ellipses, splines, bulged polylines and entities in another space are
+    /// refused by name (`vpclip.object_*`), never approximated. The selected
+    /// boundary entity is kept (the command is non-destructive). The boundary
+    /// passes the same coplanar/simple/non-degenerate checks as the rectangular
+    /// and polygonal forms and is written with them, including the linked
+    /// frame entity's boundary geometry.
+    ClipObject { viewport: Option<usize> },
+    /// `VPCLIP DELETE`: a named refusal in this build.
+    ///
+    /// A [`cad_db::PaperViewport`] row stores exactly one current clip ring and
+    /// no pre-clip rectangle to restore, so "delete the clipping boundary"
+    /// would require inventing one (or adding a stored field, which would raise
+    /// the archive minor). Nothing is written; the refusal code is
+    /// `vpclip.delete_not_implemented`.
+    ClipDelete { viewport: Option<usize> },
     /// `VPSCALE <scale>`: a standard scale name or ratio, resolved against the
     /// drawing's scale table and applied to the targeted viewport.
     ///

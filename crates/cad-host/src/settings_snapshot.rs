@@ -62,6 +62,28 @@ pub struct HostSettings {
     /// whether the near-cursor prompt is shown while dynamic input is on. The
     /// pointer and dimensional halves are governed by [`Self::dyn_mode`] alone.
     pub dynamic_prompt: bool,
+    /// AutoCAD `DYNPIVIS` (`interaction.dynPiVis`, default `1`): `0` only
+    /// while typing at a point prompt, `1` automatically at a point prompt,
+    /// `2` always.
+    pub dyn_pi_vis: u8,
+    /// AutoCAD `DYNPICOORDS` (`interaction.dynPiCoords`, default `0`): `0`
+    /// relative, `1` absolute coordinates for the second/next pointer point.
+    pub dyn_pi_coords: u8,
+    /// AutoCAD `DYNPIFORMAT` (`interaction.dynPiFormat`, default `0`): `0`
+    /// polar, `1` Cartesian for the second/next pointer point.
+    pub dyn_pi_format: u8,
+    /// AutoCAD `DYNDIGRIP` (`interaction.dynDigrip`, default `31`): bitcode of
+    /// the dynamic dimensions shown while stretching grips.
+    pub dyn_digrip: u8,
+    /// AutoCAD `DYNDIVIS` (`interaction.dynDiVis`, default `1`): how many
+    /// dynamic dimensions are shown while stretching grips.
+    pub dyn_di_vis: u8,
+    /// AutoCAD `DYNTOOLTIPS` (`interaction.dynTooltips`, default `1`): `0`
+    /// only dynamic-input value fields, `1` all drafting tooltips.
+    pub dyn_tooltips: u8,
+    /// AutoCAD `DYNINFOTIPS` (`interaction.dynInfoTips`, default `1`): `0`
+    /// hides the Shift/Ctrl grip tips, `1` displays them.
+    pub dyn_info_tips: u8,
     /// Canonical lower-case `#rrggbb` of the model-space background.
     pub background_model: String,
     /// Canonical lower-case `#rrggbb` of the paper-space background.
@@ -214,6 +236,10 @@ impl HostCore {
                 interaction.dynamic_prompt.unwrap_or(true),
             )
         };
+        let dyn_input = {
+            let store = self.viewer_config.borrow();
+            store.effective().interaction.dyn_input_settings()
+        };
         let (acis_version, dxf_version) = {
             let store = self.viewer_config.borrow();
             let export = &store.effective().ui.export;
@@ -304,6 +330,13 @@ impl HostCore {
             pinch_switch_channel,
             dyn_mode,
             dynamic_prompt,
+            dyn_pi_vis: dyn_input.pi_vis,
+            dyn_pi_coords: dyn_input.pi_coords,
+            dyn_pi_format: dyn_input.pi_format,
+            dyn_digrip: dyn_input.digrip,
+            dyn_di_vis: dyn_input.di_vis,
+            dyn_tooltips: dyn_input.tooltips,
+            dyn_info_tips: dyn_input.info_tips,
             background_model,
             background_paper,
             crosshair_percent,
@@ -361,5 +394,21 @@ impl HostCore {
             .interaction
             .dynamic_prompt
             .unwrap_or(true)
+    }
+
+    /// The seven dynamic-input preference values with their documented defaults
+    /// (`DYNPIVIS`/`DYNPICOORDS`/`DYNPIFORMAT`/`DYNDIGRIP`/`DYNDIVIS`/
+    /// `DYNTOOLTIPS`/`DYNINFOTIPS`).
+    ///
+    /// Read from the effective preference, like [`Self::dyn_mode`]: the session
+    /// mirror is seeded from these values and `SETVAR`/`SYSVDLG` writes sync back
+    /// through the same settings path, so the status projection and
+    /// `cad_settings` report one authority.
+    pub fn dyn_input_settings(&self) -> cad_app::DynInputSettings {
+        self.viewer_config
+            .borrow()
+            .effective()
+            .interaction
+            .dyn_input_settings()
     }
 }

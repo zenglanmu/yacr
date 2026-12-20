@@ -14,6 +14,8 @@ mod draw_hatch_options;
 // The dynamic-input field projection (`cad_status.dynamicInput`): the pending
 // step's fields, their relative base and the constraint-free cursor delta.
 mod dyn_input;
+// The seven dynamic-input preference tokens (`DYNPIVIS`..`DYNINFOTIPS`).
+mod dyn_settings;
 mod erase_snapshot;
 mod file_settings;
 // The bounded named layer-state store's `.ymodel` half
@@ -59,6 +61,7 @@ use crate::view_states::ViewStates;
 use crate::{AppMode, CommandId};
 pub use clipboard::ClipboardEntry;
 pub use drafting_extras::{ChamferMethod, DraftingExtras, IsoPlane, WipeoutFrames};
+pub use dyn_settings::{parse_dyn_input_setting, DynInputSetting, DynInputSettings};
 pub use erase_snapshot::{EraseEntry, EraseSnapshot};
 pub use modify_options::ModifyOptions;
 pub(crate) use navigation::NavigationStepKind;

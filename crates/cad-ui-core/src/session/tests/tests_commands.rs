@@ -22,6 +22,7 @@ mod dimension_arguments;
 mod draw2_arguments;
 mod draw3_arguments;
 mod drawing_symbol_arguments;
+mod dyn_input_settings;
 mod export_arguments;
 mod extended_vocabulary;
 mod extras_arguments;

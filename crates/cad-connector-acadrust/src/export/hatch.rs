@@ -25,13 +25,14 @@ use acadrust::CadDocument;
 use cad_db::DbEntity;
 use cad_domain::hatch::GradientStop;
 use cad_domain::{
-    CadResult, HatchBoundaryEdge, HatchFill, HatchGeometry, HatchGradient, HatchLoop,
+    CadResult, EntityId, HatchBoundaryEdge, HatchFill, HatchGeometry, HatchGradient, HatchLoop,
     HatchPatternType, HatchStyle,
 };
 
+use super::accumulator::PendingHatchAssoc;
 use super::common::{common_for, v3};
 use super::entity::{EntityContext, ExportAccumulator};
-use super::report::MappingOutcome;
+use super::report::{ExportDiagnostic, ExportOutcome, ExportReport, MappingOutcome};
 
 /// Write one hatch as a real `HATCH` and record every conversion it makes.
 pub(super) fn emit_hatch(
@@ -51,8 +52,8 @@ pub(super) fn emit_hatch(
     // always 0 and group 30 carries the elevation (ADR A.1).
     dxf.elevation = hatch.plane().elevation;
     dxf.normal = v3(hatch.plane().normal);
-    // Associativity needs resolvable boundary handles, which the domain model
-    // does not keep; the writer also clears `71` in that case (§0.4).
+    // The output handles are allocated after emission; the post-pass fills
+    // groups 71/97/330 when the recorded boundary entities have written handles.
     dxf.is_associative = false;
     dxf.style = dxf_style(hatch.style());
     dxf.pattern_type = dxf_pattern_type(hatch.pattern_type());
@@ -129,12 +130,122 @@ pub(super) fn emit_hatch(
         "the fill is recomputed from the definition; no clipped pattern segments are written"
             .into(),
     );
-    reasons.push("associativity is not preserved; group 71 is written as 0".into());
+    if let Some(assoc) = hatch.assoc() {
+        acc.hatch_assoc.push(PendingHatchAssoc {
+            source: entity.id,
+            paths: assoc.paths().to_vec(),
+        });
+        reasons.push(
+            "boundary association is recorded and written as DXF groups 71/97/330 for boundary \
+             entities with an exported handle (record only: boundary edits do not update the \
+             hatch)"
+                .into(),
+        );
+    } else {
+        reasons.push("associativity is not preserved; group 71 is written as 0".into());
+    }
     reasons.push(pixel_size_reason(hatch));
 
     acc.push(acadrust::EntityType::Hatch(Box::new(dxf)), ctx)?;
     acc.record(object, "hatch", MappingOutcome::Converted(reasons));
     Ok(())
+}
+
+/// Fill DXF groups `71`/`97`/`330` for hatches with a recorded association.
+///
+/// Runs after every mapped entity has been added to the output document, so
+/// each source `EntityId` can be resolved through the exported handle map.
+/// Only boundary entities with a real output handle are written; a missing
+/// handle is reported and never replaced by a fabricated one. When no path of a
+/// hatch resolves, `71` stays `0`.
+pub(super) fn write_hatch_associations(
+    doc: &mut CadDocument,
+    group_handles: &std::collections::BTreeMap<EntityId, acadrust::types::Handle>,
+    pending: Vec<PendingHatchAssoc>,
+    report: &mut ExportReport,
+) {
+    for item in pending {
+        let Some(&hatch_handle) = group_handles.get(&item.source) else {
+            report.counts.dropped += 1;
+            report.entries.push(ExportDiagnostic {
+                object: None,
+                code: "export.hatch_association_not_written".into(),
+                outcome: ExportOutcome::Dropped,
+                message: format!(
+                    "HATCH boundary association for entity {} is not written: the hatch record \
+                     has no top-level output handle (for example it was emitted inside a block \
+                     definition), so groups 71/97/330 are omitted",
+                    item.source.0
+                ),
+            });
+            continue;
+        };
+        let mut missing: Vec<u128> = Vec::new();
+        let mut resolved: Vec<(usize, Vec<acadrust::types::Handle>)> = Vec::new();
+        for path in &item.paths {
+            let mut handles = Vec::new();
+            for boundary in &path.boundaries {
+                match group_handles.get(boundary) {
+                    Some(handle) if *handle != acadrust::types::Handle::NULL => {
+                        if !handles.contains(handle) {
+                            handles.push(*handle);
+                        }
+                    }
+                    _ => missing.push(boundary.0),
+                }
+            }
+            if !handles.is_empty() {
+                resolved.push((path.loop_index, handles));
+            }
+        }
+        let Some(acadrust::EntityType::Hatch(dxf_hatch)) = doc.get_entity_mut(hatch_handle) else {
+            report.counts.dropped += 1;
+            report.entries.push(ExportDiagnostic {
+                object: None,
+                code: "export.hatch_association_not_written".into(),
+                outcome: ExportOutcome::Dropped,
+                message: format!(
+                    "HATCH boundary association for entity {} is not written: the output record \
+                     at handle {:X} is not a HATCH",
+                    item.source.0,
+                    hatch_handle.value()
+                ),
+            });
+            continue;
+        };
+        let mut written_paths = 0usize;
+        for (loop_index, handles) in &resolved {
+            let Some(path) = dxf_hatch.paths.get_mut(*loop_index) else {
+                continue;
+            };
+            path.boundary_handles = handles.clone();
+            written_paths += 1;
+        }
+        if written_paths > 0 {
+            dxf_hatch.is_associative = true;
+        }
+        if !missing.is_empty() || written_paths < item.paths.len() {
+            report.counts.dropped += 1;
+            report.entries.push(ExportDiagnostic {
+                object: None,
+                code: "export.hatch_association_partial".into(),
+                outcome: ExportOutcome::Dropped,
+                message: format!(
+                    "HATCH boundary association for entity {}: {written_paths} of {} associated \
+                     loop(s) write boundary handles (groups 97/330); boundary entity(ies) [{}] \
+                     have no exported handle and were not written, and group 71 is {}",
+                    item.source.0,
+                    item.paths.len(),
+                    missing
+                        .iter()
+                        .map(|id| id.to_string())
+                        .collect::<Vec<_>>()
+                        .join(", "),
+                    if written_paths > 0 { 1 } else { 0 }
+                ),
+            });
+        }
+    }
 }
 
 /// The group-47 declaration: presence is coupled to a `DERIVED` loop (ADR B3).

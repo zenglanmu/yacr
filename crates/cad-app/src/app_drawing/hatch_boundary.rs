@@ -22,7 +22,7 @@ pub(crate) use ellipse_segments::{
     StitchedBoundary, ELLIPSE_SEGMENTS,
 };
 pub(crate) use non_finite_refusal::{
-    add, boundary_loop, boundary_loops, coplanar_refusal, cross, dot, length, newell_normal,
-    non_finite_refusal, plane_projection, resolve_plane, scale, segment_bulge, stitched_loop, sub,
-    unit,
+    add, boundary_loop, boundary_loops, boundary_loops_and_sources, coplanar_refusal, cross, dot,
+    length, newell_normal, non_finite_refusal, plane_projection, resolve_plane, scale,
+    segment_bulge, stitched_loop, sub, unit,
 };

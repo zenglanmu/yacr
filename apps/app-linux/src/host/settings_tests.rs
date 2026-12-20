@@ -24,6 +24,13 @@ fn cad_settings_wire_shape_is_a_flat_camel_case_object() {
         pinch_switch_channel: false,
         dyn_mode: 2,
         dynamic_prompt: false,
+        dyn_pi_vis: 2,
+        dyn_pi_coords: 1,
+        dyn_pi_format: 1,
+        dyn_digrip: 17,
+        dyn_di_vis: 2,
+        dyn_tooltips: 0,
+        dyn_info_tips: 0,
         background_model: "#000000".to_string(),
         background_paper: "#ffffff".to_string(),
         crosshair_percent: 25,
@@ -51,7 +58,7 @@ fn cad_settings_wire_shape_is_a_flat_camel_case_object() {
         fonts_dir_missing: true,
     };
     let wire = serde_json::to_value(&settings).expect("settings serialize");
-    // Two literals merged: one `json!` over all forty-three keys exceeds the
+    // Two literals merged: one `json!` over all fifty keys exceeds the
     // macro's default recursion budget in this crate, and splitting it changes
     // nothing about the comparison (object equality ignores insertion order).
     let mut expected = serde_json::json!({
@@ -73,6 +80,13 @@ fn cad_settings_wire_shape_is_a_flat_camel_case_object() {
         "pinchSwitchChannel": false,
         "dynMode": 2,
         "dynamicPrompt": false,
+        "dynPiVis": 2,
+        "dynPiCoords": 1,
+        "dynPiFormat": 1,
+        "dynDigrip": 17,
+        "dynDiVis": 2,
+        "dynTooltips": 0,
+        "dynInfoTips": 0,
     });
     expected
         .as_object_mut()
@@ -110,8 +124,8 @@ fn cad_settings_wire_shape_is_a_flat_camel_case_object() {
             .clone(),
         );
     assert_eq!(wire, expected);
-    // Exactly the forty-three documented fields; no unrelated Options fields.
-    assert_eq!(wire.as_object().expect("object").len(), 43);
+    // Exactly the fifty documented fields; no unrelated Options fields.
+    assert_eq!(wire.as_object().expect("object").len(), 50);
     // The backend choice keeps the shared snake_case key on the snapshot wire
     // (`settings.wgpu_backend` in the UI), never camelCased into `wgpuBackend`.
     assert!(

@@ -534,8 +534,9 @@ pub struct CadStatus {
     /// pattern name/angle(degrees)/scale, the pattern type and island style in
     /// their `HATCHEDIT` token spelling, the stored colour (with the canonical ACI
     /// index when the sRGB triple has one) and opacity, the gradient block, the
-    /// stored loop count and the association flag — which is always `false`,
-    /// because this build stores no associativity record.
+    /// stored loop count and the association flag — `true` when the hatch
+    /// carries a recorded boundary association (record only: boundary edits do
+    /// not update the hatch automatically).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub hatch_edit: Option<CadHatchEdit>,
     /// One row per **session-only** entity group; always present, never `null`.
@@ -669,6 +670,28 @@ pub struct CadStatus {
     /// whether the near-cursor prompt text is shown while dynamic input is on.
     /// It is independent of [`Self::dyn_mode`]'s pointer and dimensional halves.
     pub dynamic_prompt: bool,
+    /// AutoCAD `DYNPIVIS` (`interaction.dynPiVis`, default `1`): `0` only while
+    /// typing at a point prompt, `1` automatically at a point prompt, `2`
+    /// always. The overlay gates pointer input display on it.
+    pub dyn_pi_vis: u8,
+    /// AutoCAD `DYNPICOORDS` (`interaction.dynPiCoords`, default `0`): `0`
+    /// relative, `1` absolute coordinates for the second/next pointer point.
+    pub dyn_pi_coords: u8,
+    /// AutoCAD `DYNPIFORMAT` (`interaction.dynPiFormat`, default `0`): `0`
+    /// polar, `1` Cartesian for the second/next pointer point.
+    pub dyn_pi_format: u8,
+    /// AutoCAD `DYNDIGRIP` (`interaction.dynDigrip`, default `31`): dynamic
+    /// dimension bitcode for grip stretching (stored; no grip consumer yet).
+    pub dyn_digrip: u8,
+    /// AutoCAD `DYNDIVIS` (`interaction.dynDiVis`, default `1`): how many
+    /// dynamic dimensions are shown for grip stretching (stored).
+    pub dyn_di_vis: u8,
+    /// AutoCAD `DYNTOOLTIPS` (`interaction.dynTooltips`, default `1`): tooltip
+    /// appearance scope (stored).
+    pub dyn_tooltips: u8,
+    /// AutoCAD `DYNINFOTIPS` (`interaction.dynInfoTips`, default `1`): Shift/Ctrl
+    /// grip tips (stored).
+    pub dyn_info_tips: u8,
     /// The near-cursor dynamic-input value fields, their base point and the live
     /// constraint-free delta ([`CadDynamicInput`]); omitted while no drawing
     /// capture is active.

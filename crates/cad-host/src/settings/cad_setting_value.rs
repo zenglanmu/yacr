@@ -83,6 +83,35 @@ impl HostCore {
             }
             CadSettingKey::DynMode => self.apply_interaction_number("dynMode", &value),
             CadSettingKey::DynamicPrompt => self.apply_interaction_flag("dynamicPrompt", &value),
+            CadSettingKey::DynPiVis => {
+                self.apply_dyn_input_number(cad_app::DynInputSetting::PiVis, "dynPiVis", &value)
+            }
+            CadSettingKey::DynPiCoords => self.apply_dyn_input_number(
+                cad_app::DynInputSetting::PiCoords,
+                "dynPiCoords",
+                &value,
+            ),
+            CadSettingKey::DynPiFormat => self.apply_dyn_input_number(
+                cad_app::DynInputSetting::PiFormat,
+                "dynPiFormat",
+                &value,
+            ),
+            CadSettingKey::DynDigrip => {
+                self.apply_dyn_input_number(cad_app::DynInputSetting::DiGrip, "dynDigrip", &value)
+            }
+            CadSettingKey::DynDiVis => {
+                self.apply_dyn_input_number(cad_app::DynInputSetting::DiVis, "dynDiVis", &value)
+            }
+            CadSettingKey::DynTooltips => self.apply_dyn_input_number(
+                cad_app::DynInputSetting::Tooltips,
+                "dynTooltips",
+                &value,
+            ),
+            CadSettingKey::DynInfoTips => self.apply_dyn_input_number(
+                cad_app::DynInputSetting::InfoTips,
+                "dynInfoTips",
+                &value,
+            ),
             CadSettingKey::BackgroundModel => self.apply_background_preference("model", &value),
             CadSettingKey::BackgroundPaper => self.apply_background_preference("paper", &value),
             CadSettingKey::CrosshairSize => self.apply_crosshair_size(&value),
@@ -382,6 +411,32 @@ impl HostCore {
         self.apply_user_preference_json(&format!(r#"{{"interaction":{{"{leaf}":{enabled}}}}}"#))
     }
 
+    /// Persist one of the seven dynamic-input preference tokens and keep the
+    /// session mirror the command layer reads in step.
+    ///
+    /// The key table already bounded the value against the token's closed
+    /// domain. The preference write is all-or-nothing, so the session mirror is
+    /// updated only after it succeeded; a failed persistence leaves both
+    /// untouched.
+    fn apply_dyn_input_number(
+        &self,
+        setting: cad_app::DynInputSetting,
+        leaf: &str,
+        value: &CadSettingValue,
+    ) -> CadResult<()> {
+        let CadSettingValue::Number(number) = value else {
+            return Err(CadError::InvalidInput(SETTINGS_INVALID_VALUE.into()));
+        };
+        let parsed = u8::try_from(*number)
+            .map_err(|_| CadError::InvalidInput(SETTINGS_INVALID_VALUE.into()))?;
+        self.apply_interaction_number(leaf, &CadSettingValue::Number(u32::from(parsed)))?;
+        self.controller
+            .borrow_mut()
+            .session
+            .set_dyn_input_setting(setting, parsed)?;
+        Ok(())
+    }
+
     /// Persist one unsigned `interaction.<leaf>` number
     /// (`pinchPanDeadzonePx` / `pinchZoomDeadzonePx`).
     ///
@@ -414,6 +469,20 @@ impl HostCore {
                 interaction.snap_spacing,
             )
         };
+        // The seven dynamic-input preference tokens (`DYNPIVIS`..`DYNINFOTIPS`)
+        // are always seeded from the effective preference (defaults applied), so
+        // a fresh session mirror and `SETVAR`/`SYSVDLG` reads agree with
+        // `cad_settings`/`cad_status` even when the user never chose a value.
+        let dyn_settings = self
+            .viewer_config
+            .borrow()
+            .effective()
+            .interaction
+            .dyn_input_settings();
+        self.controller
+            .borrow_mut()
+            .session
+            .set_dyn_input_settings(dyn_settings);
         if snap_enabled.is_none()
             && hover_preview.is_none()
             && grid_snap_enabled.is_none()

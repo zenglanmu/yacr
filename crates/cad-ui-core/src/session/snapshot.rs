@@ -394,6 +394,18 @@ impl CadSession {
         // status poll and a `cad_set_setting` write is visible on the next one.
         status.dyn_mode = self.core.dyn_mode();
         status.dynamic_prompt = self.core.dynamic_prompt();
+        // The seven dynamic-input preference tokens are plain persisted
+        // preferences (the effective config is the authority), so every status
+        // poll reports them and a `cad_set_setting`/`SETVAR`/`SYSVDLG` write is
+        // visible on the next one.
+        let dyn_input = self.core.dyn_input_settings();
+        status.dyn_pi_vis = dyn_input.pi_vis;
+        status.dyn_pi_coords = dyn_input.pi_coords;
+        status.dyn_pi_format = dyn_input.pi_format;
+        status.dyn_digrip = dyn_input.digrip;
+        status.dyn_di_vis = dyn_input.di_vis;
+        status.dyn_tooltips = dyn_input.tooltips;
+        status.dyn_info_tips = dyn_input.info_tips;
         // The grip display rules are the host's: the additive block is absent
         // while every selected object draws its grips, and otherwise carries the
         // effective `GRIPOBJLIMIT`, the counted selection and the lock-suppressed

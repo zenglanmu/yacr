@@ -184,6 +184,7 @@ pub const CLASSES: &[ClassDescriptor] = &[
             field("pixel_size", FieldKind::OptF64),
             field("pattern_type", FieldKind::HatchPatternType),
             field("pattern_origin", FieldKind::F64x2),
+            field("assoc", FieldKind::HatchAssoc),
             field("display", FieldKind::VecGeometry),
         ],
     },

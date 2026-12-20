@@ -186,12 +186,12 @@ DefinitionElement 元素行。`tables/models.json` 仍描述 Model 本身；`Cha
 | `bim` | 可选，仅元素有 BIM 数据时写；`null` 不是合法写法 |
 | `params` | 可选，仅元素有参数绑定时写；`null` 不是合法写法 |
 
-`geometry` 支持 21 个 class（ordinal 1–21，见 [reference.md](reference.md)）：
+`geometry` 支持 22 个 class（ordinal 1–22，见 [reference.md](reference.md)）：
 
 ```text
 Line, Polyline, Circle, Arc, Ellipse, Spline, Point, Mesh, Body3d, Insert,
 Text, Shape, Opaque, Compound, Dimension, Hatch, MultiLeader, Table, Image,
-Mask, AttributeDefinition
+Mask, AttributeDefinition, PointCloud
 ```
 
 - `Opaque` 是未建模源对象的保留通道：`type_key` + `version` + hex 字节 payload。
@@ -263,6 +263,11 @@ Code 当前没有独立的持久化行（也没有 `IdKind::Code`）。设计目
 | 宿主元数据 | `sources`、`compat`、`resources` |
 
 行形状由各自的 codec 拥有；完整路径与所属 minor 见 [reference.md](reference.md)。几个代表性例子：
+
+`tables/layouts.json` 行携带布局 `name` 与 `viewports` 数组。视口行还可带 minor 63 的
+对象化键：`frame`（同图纸空间的 `AcDbViewport` 帧实体 id）、`source_handle`（导入源
+标记）、`locked` / `hide_plot` 布尔。各键在旧默认值时省略；帧链接 1:1、同图纸空间，并在
+写入时校验。
 
 ```json
 // tables/sources.json：一次导入一行

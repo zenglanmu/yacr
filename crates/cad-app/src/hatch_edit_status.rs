@@ -22,9 +22,10 @@
 //!   when the sRGB triple has one, because `HATCHEDIT COLOR` is an ACI-only
 //!   grammar: a true colour with no palette index is reported with `aci: None`
 //!   instead of a nearest-index approximation;
-//! * `associative` is always `false` in this build — there is no associativity
-//!   record, so a hatch is never associated (it is `false`, not "unknown"), and
-//!   `HATCHEDIT ASSOCIATE` is a named refusal;
+//! * `associative` is `true` when the stored hatch carries a boundary
+//!   association record (`HatchGeometry::assoc`): the record is provenance only
+//!   (this build does not rebuild a hatch when its boundary entities change),
+//!   and `HATCHEDIT ASSOCIATE`/`DISASSOCIATE` remain named refusals;
 //! * an empty pattern name projects `None` (there is no name to show).
 //!
 //! The projection never mutates the database, never opens a transaction and never
@@ -114,8 +115,8 @@ pub struct SelectedHatchEdit {
     pub gradient: Option<HatchEditGradientRow>,
     /// The number of stored boundary loops (the scope of the boundary edits).
     pub loop_count: u64,
-    /// Whether the hatch is associated with its boundary — always `false` here,
-    /// because this build stores no associativity record.
+    /// Whether the hatch carries a recorded boundary association. The record
+    /// is provenance only: boundary edits do not update the hatch automatically.
     pub associative: bool,
 }
 
@@ -163,9 +164,7 @@ pub fn selected_hatch_edit(
         transparency: transparency_row(attributes.transparency),
         gradient: gradient_row(hatch),
         loop_count: hatch.loops().len() as u64,
-        // No associativity record exists in this build: a hatch is never
-        // associated, and `HATCHEDIT ASSOCIATE` is a named refusal.
-        associative: false,
+        associative: hatch.assoc().is_some(),
     })
 }
 

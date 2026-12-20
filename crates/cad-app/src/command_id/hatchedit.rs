@@ -49,8 +49,9 @@
 //!
 //! ## Named refusals (global scope)
 //!
-//! * `ASSOCIATE` / `DISASSOCIATE` — `hatchedit.no_association`: this build has
-//!   no hatch/boundary association record;
+//! * `ASSOCIATE` / `DISASSOCIATE` — `hatchedit.no_association`: association
+//!   editing is not wired (hatches record boundary source entities at
+//!   creation/import, but boundary edits do not update them automatically);
 //! * `ANNOTATIVE` — `hatchedit.annotative_unsupported`: no annotative-scale
 //!   model.
 //!
@@ -147,7 +148,7 @@
 //! ## NOT IMPLEMENTED
 //!
 //! The interactive dialog, association/disassociation, annotative scaling, draw
-//! order relative to a boundary (the hatch stores no boundary entity ids, and
-//! modelling them is the associativity/reactor model above) and a per-loop
-//! pattern origin.
+//! order relative to a boundary (the recorded association is provenance only;
+//! it is not a per-loop draw-order record), automatic boundary updates and a
+//! per-loop pattern origin.
 //! Work-only (Viewer mode refuses it at the command layer).

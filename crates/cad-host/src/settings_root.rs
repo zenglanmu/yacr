@@ -34,8 +34,8 @@ pub const THEME_LIGHT_BACKGROUND: &str = "#ffffff";
 /// values — object snap, hover preview, `SNAP` grid snap, `ORTHO` and the
 /// `SNAPUNIT` spacing —, the 2D left-drag input scheme, the 3D orbit
 /// sensitivity/pole policy, the two-finger gesture policy (pan/zoom deadzones
-/// and mid-gesture switching), the dynamic-input `DYNMODE`/`DYNPROMPT` pair, the
-/// model/paper backgrounds, the crosshair size and the pickbox/aperture sizes,
+/// and mid-gesture switching), the dynamic-input `DYNMODE`/`DYNPROMPT` pair plus the seven
+/// `DYNPIVIS`..`DYNINFOTIPS` tokens, the model/paper backgrounds, the crosshair size and the pickbox/aperture sizes,
 /// the grip display limit and grip square size, and the CAD font directory). A
 /// host `config.json` replaces this policy wholesale.
 ///
@@ -75,6 +75,13 @@ pub const HOST_ALLOWED_PATHS_JSON: &str = r#"{"ui":{"userCustomization":{"allowe
     "interaction.pinchSwitchChannel",
     "interaction.dynMode",
     "interaction.dynamicPrompt",
+    "interaction.dynPiVis",
+    "interaction.dynPiCoords",
+    "interaction.dynPiFormat",
+    "interaction.dynDigrip",
+    "interaction.dynDiVis",
+    "interaction.dynTooltips",
+    "interaction.dynInfoTips",
     "ui.units.drawingUnit",
     "ui.units.displayUnit",
     "ui.units.decimalPlaces",

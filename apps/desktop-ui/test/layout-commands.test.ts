@@ -67,6 +67,25 @@ test('the typed layout/viewport grammars mirror the host boundary', () => {
   assert.equal(mview('10 20 60 20'), false);
   assert.equal(mview('10 20 60'), false);
   assert.equal(mview('10 20 NaN 80'), false);
+  // Viewport P1: polygon creation and the stored state options.
+  assert.equal(mview('POLY 0 0 10 0 10 10'), true);
+  assert.equal(mview('POLYGONAL 0,0 10,0 10,10'), true);
+  assert.equal(mview('POLY 0 0 x 0 10 10'), false);
+  assert.equal(mview('POLY'), true, 'an empty polygon tail reaches the host refusal');
+  assert.equal(mview('LOCK'), true);
+  assert.equal(mview('UNLOCK 2'), true);
+  assert.equal(mview('LOCK -1'), false);
+  assert.equal(mview('LOCK 1 2'), false);
+  assert.equal(mview('HIDEPLOT ON'), true);
+  assert.equal(mview('HIDEPLOT OFF 0'), true);
+  assert.equal(mview('HIDEPLOT ON OFF'), false);
+  assert.equal(mview('HIDEPLOT'), false);
+  // Options with no backing field are admitted by word so the host's own
+  // `mview.*_not_implemented` refusal can speak.
+  for (const option of ['ON', 'OFF', 'SHADEPLOT', 'FIT', 'RESTORE', 'LAYER', 'OBJECT']) {
+    assert.equal(mview(option), true, `${option} is admitted for the host refusal`);
+  }
+  assert.equal(mview('BOGUS'), false);
 
   const vports = ARGUMENT_COMMANDS.VPORTS.parse;
   assert.equal(vports('2 3'), true);
@@ -85,9 +104,17 @@ test('the typed layout/viewport grammars mirror the host boundary', () => {
 
   const vpclip = ARGUMENT_COMMANDS.VPCLIP.parse;
   assert.equal(vpclip('RECT 0 0 100 50'), true);
-  // A non-RECT boundary is admitted here so the host's own
-  // `vpclip.polygonal_not_implemented` refusal can speak.
+  // Polygonal boundaries, the selected-object subset and the Delete refusal
+  // are admitted so the host's own stable answers speak.
   assert.equal(vpclip('POLY 0 0 100 50'), true);
+  assert.equal(vpclip('POLY 0 0 10 0 10 10'), true);
+  assert.equal(vpclip('POLY 0,0 10,0 10,10'), true);
+  assert.equal(vpclip('POLY 0 0 x 0 10 10'), false);
+  assert.equal(vpclip('OBJECT'), true);
+  assert.equal(vpclip('DELETE'), true);
+  assert.equal(vpclip('OBJECT 0'), false);
+  assert.equal(vpclip('DELETE now'), false);
+  assert.equal(vpclip('BOGUS 0 0 100 50'), true, 'unknown option reaches the host refusal');
   assert.equal(vpclip('RECT 0 0'), false);
 
   assert.equal(ARGUMENT_COMMANDS.VPSCALE.parse('1:100'), true);

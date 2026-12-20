@@ -15,8 +15,9 @@
 // `cad/hatch-edit.ts`: a control with a real command is live, and a control this
 // build cannot write is disabled with the sentence that says why (a gradient
 // ramp/shift, a custom `.pat` path from a file picker, the boundary edits that
-// take other selected objects as input, associativity, annotativeness, a pattern
-// preview and inherited properties).
+// take other selected objects as input, association editing (the host records
+// the boundary sources but does not update the hatch automatically),
+// annotativeness, a pattern preview and inherited properties).
 //
 // A line that the grammar cannot express (a pattern name with spaces, a
 // non-positive scale, a colour outside `1..=255`) is refused **here**, before any

@@ -1,6 +1,6 @@
 //! Typed settings wire surface for the Options dialog.
 //!
-//! The session exposes the same closed forty-three-key surface the host
+//! The session exposes the same closed fifty-key surface the host
 //! persists; it adds no second validation and no raw-JSON entry point. A UI
 //! writes one typed key/value pair, the host validates it against the closed
 //! table, persists the matching preference leaf and applies it to the live
@@ -22,7 +22,7 @@ pub use cad_host::{
 /// the font directory actually used and `fontsDirOverride` the persisted choice
 /// behind it; both are omitted when the carrier cannot answer them (the Web
 /// `dom-canvas` host has no local font directory), which renders the row
-/// disabled rather than inventing a path. The other forty-three fields correspond
+/// disabled rather than inventing a path. The other fifty fields correspond
 /// one-to-one with [`CadSettingKey`] (`fontsDir` included), the two
 /// backgrounds as canonical `#rrggbb` strings, the crosshair and the GPU memory
 /// budget as integer percentages, the pickbox/aperture as integer pixel counts,
@@ -88,6 +88,28 @@ pub struct CadSettings {
     /// (`DYNMODE` 1, 2 or 3). Independent of [`Self::dyn_mode`]'s pointer and
     /// dimensional halves.
     pub dynamic_prompt: bool,
+    /// AutoCAD `DYNPIVIS` (`interaction.dynPiVis`, default `1`): `0` only
+    /// while typing at a point prompt, `1` automatically at a point prompt,
+    /// `2` always.
+    pub dyn_pi_vis: u8,
+    /// AutoCAD `DYNPICOORDS` (`interaction.dynPiCoords`, default `0`): `0`
+    /// relative, `1` absolute for the second/next pointer point.
+    pub dyn_pi_coords: u8,
+    /// AutoCAD `DYNPIFORMAT` (`interaction.dynPiFormat`, default `0`): `0`
+    /// polar, `1` Cartesian for the second/next pointer point.
+    pub dyn_pi_format: u8,
+    /// AutoCAD `DYNDIGRIP` (`interaction.dynDigrip`, default `31`): bitcode of
+    /// the dynamic dimensions shown while stretching grips.
+    pub dyn_digrip: u8,
+    /// AutoCAD `DYNDIVIS` (`interaction.dynDiVis`, default `1`): how many
+    /// dynamic dimensions are shown while stretching grips.
+    pub dyn_di_vis: u8,
+    /// AutoCAD `DYNTOOLTIPS` (`interaction.dynTooltips`, default `1`): `0`
+    /// only dynamic-input value fields, `1` all drafting tooltips.
+    pub dyn_tooltips: u8,
+    /// AutoCAD `DYNINFOTIPS` (`interaction.dynInfoTips`, default `1`): `0`
+    /// hides the Shift/Ctrl grip tips, `1` displays them.
+    pub dyn_info_tips: u8,
     /// Model-space canvas background, canonical lower-case `#rrggbb`.
     pub background_model: String,
     /// Paper-space canvas background, canonical lower-case `#rrggbb`.
@@ -213,6 +235,13 @@ impl From<HostSettings> for CadSettings {
             pinch_switch_channel: value.pinch_switch_channel,
             dyn_mode: value.dyn_mode,
             dynamic_prompt: value.dynamic_prompt,
+            dyn_pi_vis: value.dyn_pi_vis,
+            dyn_pi_coords: value.dyn_pi_coords,
+            dyn_pi_format: value.dyn_pi_format,
+            dyn_digrip: value.dyn_digrip,
+            dyn_di_vis: value.dyn_di_vis,
+            dyn_tooltips: value.dyn_tooltips,
+            dyn_info_tips: value.dyn_info_tips,
             background_model: value.background_model,
             background_paper: value.background_paper,
             crosshair_percent: value.crosshair_percent,

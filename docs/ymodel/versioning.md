@@ -102,6 +102,7 @@ wins.
 | 60 | A named view/scene plan range: the optional `view_range` block (top/cut/bottom/depth + crop) | A saved plan range restores with `VIEW RESTORE` / `SCENE RESTORE`; older readers refuse the unknown field |
 | 61 | A named-view session-hidden snapshot: the optional `hidden` id list in `tables/views.json` | `VIEW RESTORE` replaces the view's top-level hidden set; older readers refuse the unknown field |
 | 62 | A point-cloud entity (`cad:PointCloud`) or a `pointcloud` bundled resource (`resources/pointcloud/<key>`) | The `cad:PointCloud` geometry and the embedded point-cloud bytes; older readers refuse the unknown class/resource kind |
+| 63 | Objectified layout viewport fields on a `PaperViewport` row: its `AcDbViewport` frame link (`frame`), imported `source_handle`, `locked` and `hide_plot` flags (each omitted at its legacy default) | The frame link and plot/lock flags; older readers refuse the unknown viewport field instead of dropping the link or flag |
 
 Rules:
 

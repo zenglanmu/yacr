@@ -390,7 +390,7 @@ impl Application {
                 // The arrangement is the same equal-cell grid `VPORTS` writes,
                 // built on the sheet this run is about to author (or the
                 // documented A4 default page when no paper setup is supplied).
-                let viewports = match arrangement {
+                let mut viewports = match arrangement {
                     Some(arrangement) => {
                         let (rows, cols) = arrangement.grid();
                         let (width, height) = match paper {
@@ -401,6 +401,32 @@ impl Application {
                     }
                     None => Vec::new(),
                 };
+                // Every arrangement viewport owns a linked `AcDbViewport` frame
+                // (minor 63), created in the same combined batch as the layout
+                // row and its plot settings: one revision, one undo step.
+                let mut entity_changes: Vec<(EntityId, Option<cad_db::DbEntity>)> = Vec::new();
+                let mut frame_patches = Vec::new();
+                let mut frame_objects: Vec<ObjectId> = Vec::new();
+                if let Some(layer) =
+                    crate::app_layout_viewport_frames::frame_layer(&candidate, session)
+                {
+                    let mut draw_order =
+                        crate::app_layout_viewport_frames::next_paper_draw_order(&candidate, id);
+                    for viewport in &mut viewports {
+                        let frame = crate::app_layout_viewport_frames::new_viewport_frame_entity(
+                            &mut candidate,
+                            id,
+                            layer,
+                            draw_order,
+                            &viewport.clip,
+                        );
+                        draw_order = draw_order.saturating_add(1);
+                        viewport.frame = Some(frame.id);
+                        frame_objects.push(ObjectId(frame.id.0));
+                        entity_changes.push((frame.id, Some(frame.clone())));
+                        frame_patches.push(drawing_patch(frame.id, None, Some(frame)));
+                    }
+                }
                 let row = cad_db::LayoutRow {
                     layout: cad_db::Layout {
                         id,
@@ -409,18 +435,32 @@ impl Application {
                     },
                     plot,
                 };
-                let change_set = candidate.apply_layout_changes(
-                    "layoutwizard",
-                    transaction,
-                    &[(id, Some(row))],
-                )?;
+                let change_set = candidate
+                    .apply_drawing_changes_with_blocks_display_layers_and_layouts(
+                        "layoutwizard",
+                        transaction,
+                        &[],
+                        entity_changes,
+                        &[],
+                        &[],
+                        &[(id, Some(row))],
+                    )?;
                 let after = layout_row(&candidate, id);
-                self.publish_layout_record(
+                self.publish_candidate(
                     document_id,
                     candidate,
-                    transaction,
-                    "layoutwizard",
-                    vec![layout_patch(id, None, after)],
+                    DrawingUndoRecord {
+                        transaction,
+                        label: "layoutwizard".to_string(),
+                        patches: frame_patches,
+                        block_patches: Vec::new(),
+                        layer_patches: Vec::new(),
+                        style_patches: Vec::new(),
+                        dim_style_patches: Vec::new(),
+                        mleader_style_patches: Vec::new(),
+                        layout_patches: vec![layout_patch(id, None, after)],
+                        merge_key: None,
+                    },
                 )?;
                 let mut diagnostics = vec![Diagnostic {
                     object: None,
@@ -473,7 +513,7 @@ impl Application {
                     });
                 }
                 Ok(CommandOutcome {
-                    objects: Vec::new(),
+                    objects: frame_objects,
                     changes: Some(Arc::new(change_set)),
                     diagnostics,
                     measurement: None,
@@ -499,6 +539,16 @@ impl Application {
             LayoutPayload::ClipPolygon { points, viewport } => {
                 self.clip_polygon(session, command, points, *viewport)
             }
+            LayoutPayload::ClipObject { viewport } => self.clip_object(session, command, *viewport),
+            LayoutPayload::ClipDelete { viewport } => self.clip_delete(session, command, *viewport),
+            // `MVIEW` options ride the `MVIEW` command (`ExtendedCommandId::MView`),
+            // never the `LAYOUT` payload channel; keep the match exhaustive without
+            // inventing a second write path here.
+            LayoutPayload::ViewportState { .. } => Err(CadError::InvalidInput(
+                "layout.invalid_payload: MVIEW viewport-state options belong to the MVIEW \
+                 command, not the LAYOUT command"
+                    .into(),
+            )),
             LayoutPayload::FreezeViewportLayersIn { layers, viewport } => {
                 self.freeze_viewport_layers_at(session, command, layers, *viewport)
             }

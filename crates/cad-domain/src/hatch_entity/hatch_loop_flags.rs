@@ -234,5 +234,8 @@ pub struct HatchGeometry {
     pub(crate) pixel_size: Option<f64>,
     pub(crate) pattern_type: HatchPatternType,
     pub(crate) pattern_origin: [f64; 2],
+    /// The recorded boundary association (record only: edits to the boundary
+    /// entities do not rebuild the hatch automatically).
+    pub(crate) assoc: Option<HatchAssociativity>,
     pub(crate) display: Vec<SemanticGeometry>,
 }

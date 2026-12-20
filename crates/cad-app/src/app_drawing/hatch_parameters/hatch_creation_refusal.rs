@@ -92,7 +92,8 @@ pub(crate) fn hatch_diagnostic(
         code: "drawing.hatch".into(),
         message: format!(
             "{}: one entity with {loop_count} boundary loop(s) inserted (style {style:?}, \
-             {fill}; {}associative hatch NOT IMPLEMENTED)",
+             {fill}; {}boundary association recorded as a record only, boundary edits do not \
+             update the hatch automatically)",
             if parameters.force_gradient {
                 "GRADIENT"
             } else {

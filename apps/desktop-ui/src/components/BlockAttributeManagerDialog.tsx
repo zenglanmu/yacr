@@ -12,27 +12,34 @@
 // host's own reference counts, `Sync` submits the typed `ATTSYNC <block>`, and a
 // selected row's `Move Up`/`Move Down` submits the typed
 // `BATTORDER <block> <tag>,<tag>,...` with the whole projected definition order.
-// Both go through the one command funnel — the host's verdict (one transaction,
-// or its named refusal) lands on the command line exactly like a typed line.
-// Constant attributes keep their position: their Move Up/Move Down is disabled
-// here and refused by the host.
+// `Edit...` opens the Edit Attribute form seeded from the selected definition
+// row and submits the typed `BATTMAN EDIT ...` (tag rename migrates every
+// reference value in the host's one transaction); `Remove` asks for a second
+// confirmation and then submits `BATTMAN REMOVE ...` (the last definition is
+// refused here and by the host). All of them go through the one command funnel —
+// the host's verdict (one transaction, or its named refusal) lands on the
+// command line exactly like a typed line. Constant attributes keep their
+// position: their Move Up/Move Down is disabled here and refused by the host,
+// and the Edit form locks their Tag/Mode controls.
 //
 // Pending (visible, disabled): `Select block` (a host-driven pick this chrome
-// cannot request), `Edit...`/`Remove` (no modelled definition write), `Apply`
-// (no modelled pending change), `Settings...` opens the Settings shell whose
-// controls are all pending, and `Help`. No control ever pretends to rename or
-// delete an attribute.
+// cannot request), `Apply`/"Apply changes to existing references" (no modelled
+// pending change; ATTSYNC is the real propagation command), `Settings...`
+// opens the Settings shell whose controls are all pending, and `Help`. No
+// control ever pretends to rename or delete an attribute without the host write.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons.tsx';
 import { Button, IconButton } from './primitives.tsx';
 import { useI18n, useShell } from '../context.ts';
-import type { CadStatus } from '../cad/cad-status.ts';
+import type { CadBlockAttributeDefinitionStatus, CadStatus } from '../cad/cad-status.ts';
 import { useConfirmDialogFocus } from './confirm-focus.ts';
 import {
   BLOCK_ATTRIBUTE_MANAGER_COLUMNS,
+  BLOCK_ATTRIBUTE_REFUSAL,
   attributeOrderMoveCommand,
   attributeSyncCommand,
+  battmanRemoveCommand,
   blockAttributeBlock,
   blockAttributeBlockOptions,
   blockAttributeModes,
@@ -44,6 +51,7 @@ import type {
   BlockAttributeMoveDirection,
 } from '../cad/block-attribute-dialog.ts';
 import { BlockAttributeSettingsDialog } from './BlockAttributeSettingsDialog.tsx';
+import { EditAttributeDialog } from './EditAttributeDialog.tsx';
 import './block-attribute-dialogs.css';
 
 export interface BlockAttributeManagerDialogProps {
@@ -76,13 +84,21 @@ export function BlockAttributeManagerDialog({ onClose }: BlockAttributeManagerDi
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
+  const [editTarget, setEditTarget] = useState<CadBlockAttributeDefinitionStatus | null>(null);
+  const [confirmRemoveTag, setConfirmRemoveTag] = useState<string | null>(null);
   // The focus hook installs one keydown handler at mount, so its cancel callback
-  // must read the live state through a ref: Escape closes the Settings layer
-  // first and only then the manager itself.
+  // must read the live state through a ref: Escape closes the Edit/Remove layer
+  // first, then Settings, and only then the manager itself.
   const settingsOpenRef = useRef(settingsOpen);
   useEffect(() => { settingsOpenRef.current = settingsOpen; }, [settingsOpen]);
+  const editTargetRef = useRef(editTarget);
+  useEffect(() => { editTargetRef.current = editTarget; }, [editTarget]);
+  const confirmRemoveRef = useRef(confirmRemoveTag);
+  useEffect(() => { confirmRemoveRef.current = confirmRemoveTag; }, [confirmRemoveTag]);
   const cancel = useCallback(() => {
-    if (settingsOpenRef.current) setSettingsOpen(false);
+    if (editTargetRef.current !== null) setEditTarget(null);
+    else if (confirmRemoveRef.current !== null) setConfirmRemoveTag(null);
+    else if (settingsOpenRef.current) setSettingsOpen(false);
     else onClose();
   }, [onClose]);
   useConfirmDialogFocus({ dialog: dialogRef, initial: closeRef }, cancel);
@@ -103,15 +119,35 @@ export function BlockAttributeManagerDialog({ onClose }: BlockAttributeManagerDi
     ? -1
     : definitions.findIndex(row => row.tag === selectedTag);
   const effectiveIndex = selectedIndex >= 0 ? selectedIndex : null;
+  const selectedDefinition = effectiveIndex === null
+    ? null
+    : definitions[effectiveIndex] ?? null;
+  const activeName = active?.name ?? null;
 
   // A block switch or a fresh host projection can drop the selected tag; never
   // keep a selection that is no longer a real definition row.
-  useEffect(() => { setSelectedTag(null); }, [selectedId]);
+  useEffect(() => {
+    setSelectedTag(null);
+    setEditTarget(null);
+    setConfirmRemoveTag(null);
+  }, [selectedId]);
   useEffect(() => {
     if (selectedTag !== null && !definitions.some(row => row.tag === selectedTag)) {
       setSelectedTag(null);
     }
   }, [definitions, selectedTag]);
+  // A host poll can also drop the row an open Edit/Remove layer was seeded
+  // from; close the layer instead of submitting whatever is selected now.
+  useEffect(() => {
+    if (editTarget !== null && !definitions.some(row => row.tag === editTarget.tag)) {
+      setEditTarget(null);
+    }
+  }, [definitions, editTarget]);
+  useEffect(() => {
+    if (confirmRemoveTag !== null && !definitions.some(row => row.tag === confirmRemoveTag)) {
+      setConfirmRemoveTag(null);
+    }
+  }, [definitions, confirmRemoveTag]);
 
   const syncPlan = active === null ? null : attributeSyncCommand(active.name);
   const syncAdmitted = syncPlan?.kind === 'command' && shell.canCommand(syncPlan.command);
@@ -185,6 +221,69 @@ export function BlockAttributeManagerDialog({ onClose }: BlockAttributeManagerDi
       // The one funnel; the host's BATTORDER rewrite (one transaction) and its
       // verdict are what the command line reports.
       await shell.submitCommand(plan.command);
+    } catch (reason) {
+      setError(t('block_attribute.error.failed', { reason: reasonText(reason) }));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function editTitle(): string {
+    if (selectedDefinition === null) return t(BLOCK_ATTRIBUTE_REFUSAL.noSelection);
+    if (activeName === null) return t(BLOCK_ATTRIBUTE_REFUSAL.noBlockName);
+    if (shellBusy) return t('linux.busy');
+    return t('block_attribute.manager.edit_hint');
+  }
+
+  function openEdit(): void {
+    if (selectedDefinition === null || activeName === null || shellBusy) return;
+    setError(null);
+    setEditTarget(selectedDefinition);
+  }
+
+  function removeTitle(): string {
+    if (selectedDefinition === null) return t(BLOCK_ATTRIBUTE_REFUSAL.noSelection);
+    if (activeName === null) return t(BLOCK_ATTRIBUTE_REFUSAL.noBlockName);
+    if (definitions.length <= 1) return t(BLOCK_ATTRIBUTE_REFUSAL.lastAttribute);
+    if (shellBusy) return t('linux.busy');
+    return t('block_attribute.manager.remove_hint');
+  }
+
+  function openRemove(): void {
+    if (selectedDefinition === null || activeName === null || shellBusy) return;
+    if (definitions.length <= 1) {
+      setError(t(BLOCK_ATTRIBUTE_REFUSAL.lastAttribute));
+      return;
+    }
+    const plan = battmanRemoveCommand(activeName, selectedDefinition.tag);
+    if (plan.kind === 'refused') {
+      setError(t(plan.reasonKey));
+      return;
+    }
+    setError(null);
+    // Removal is destructive: show the confirmation layer with the safe Cancel
+    // action focused; only the explicit Remove button submits the command.
+    setConfirmRemoveTag(selectedDefinition.tag);
+  }
+
+  async function confirmRemove(): Promise<void> {
+    if (activeName === null || confirmRemoveTag === null || shellBusy) return;
+    const plan = battmanRemoveCommand(activeName, confirmRemoveTag);
+    if (plan.kind === 'refused') {
+      setError(t(plan.reasonKey));
+      return;
+    }
+    if (!shell.canCommand(plan.command)) {
+      setError(t('block_attribute.error.not_admitted'));
+      return;
+    }
+    setError(null);
+    setBusy(true);
+    try {
+      // The one funnel: the host deletes the definition member and every
+      // reference's stored value for this tag in one transaction / one undo step.
+      await shell.submitCommand(plan.command);
+      setConfirmRemoveTag(null);
     } catch (reason) {
       setError(t('block_attribute.error.failed', { reason: reasonText(reason) }));
     } finally {
@@ -336,12 +435,25 @@ export function BlockAttributeManagerDialog({ onClose }: BlockAttributeManagerDi
                 >
                   {t('block_attribute.manager.move_down')}
                 </Button>
-                <Button size="xs" disabled data-pending="true" title={pendingTitle}
-                  aria-describedby="block-attribute-manager-pending">
+                <Button
+                  size="xs"
+                  disabled={selectedDefinition === null || activeName === null || shellBusy}
+                  title={editTitle()}
+                  onClick={openEdit}
+                >
                   {t('block_attribute.manager.edit')}
                 </Button>
-                <Button size="xs" disabled data-pending="true" title={pendingTitle}
-                  aria-describedby="block-attribute-manager-pending">
+                <Button
+                  size="xs"
+                  disabled={
+                    selectedDefinition === null
+                    || activeName === null
+                    || definitions.length <= 1
+                    || shellBusy
+                  }
+                  title={removeTitle()}
+                  onClick={openRemove}
+                >
                   {t('block_attribute.manager.remove')}
                 </Button>
               </div>
@@ -406,6 +518,82 @@ export function BlockAttributeManagerDialog({ onClose }: BlockAttributeManagerDi
             }}
           >
             <BlockAttributeSettingsDialog onClose={() => setSettingsOpen(false)} />
+          </div>
+        ) : null}
+
+        {editTarget !== null && activeName !== null ? (
+          <div
+            className="block-attribute-manager__settings-layer"
+            onPointerDown={event => {
+              if (event.target === event.currentTarget) setEditTarget(null);
+            }}
+          >
+            <EditAttributeDialog
+              block={activeName}
+              definition={editTarget}
+              onClose={() => setEditTarget(null)}
+            />
+          </div>
+        ) : null}
+
+        {confirmRemoveTag !== null && activeName !== null ? (
+          <div
+            className="block-attribute-manager__settings-layer"
+            onPointerDown={event => {
+              if (event.target === event.currentTarget) setConfirmRemoveTag(null);
+            }}
+          >
+            <div
+              className="block-attribute-confirm"
+              role="alertdialog"
+              aria-modal="true"
+              aria-labelledby="block-attribute-remove-heading"
+              aria-describedby="block-attribute-remove-message"
+              data-testid="block-attribute-remove-confirm"
+            >
+              <div className="block-attribute-dialog__head">
+                <h2 id="block-attribute-remove-heading">
+                  <Icon name="properties" size={13} />
+                  <span>{t('block_attribute.manager.remove_confirm_title')}</span>
+                </h2>
+                <IconButton
+                  icon="close"
+                  size="xs"
+                  label={t('block_attribute.cancel')}
+                  onClick={() => setConfirmRemoveTag(null)}
+                />
+              </div>
+              <div className="block-attribute-settings__body">
+                <p id="block-attribute-remove-message" className="block-attribute-dialog__note">
+                  {t('block_attribute.manager.remove_confirm_message', {
+                    tag: confirmRemoveTag,
+                    block: activeName,
+                  })}
+                </p>
+                {error !== null ? (
+                  <p className="block-attribute-dialog__error" role="alert">{error}</p>
+                ) : null}
+              </div>
+              <div className="block-attribute-dialog__footer">
+                <span className="block-attribute-dialog__footer-gap" />
+                <Button
+                  size="xs"
+                  disabled={shellBusy}
+                  title={shellBusy ? t('linux.busy') : t('block_attribute.manager.remove_hint')}
+                  onClick={() => { void confirmRemove(); }}
+                >
+                  {t('block_attribute.manager.remove')}
+                </Button>
+                <Button
+                  size="xs"
+                  autoFocus
+                  title={t('block_attribute.cancel')}
+                  onClick={() => setConfirmRemoveTag(null)}
+                >
+                  {t('block_attribute.cancel')}
+                </Button>
+              </div>
+            </div>
           </div>
         ) : null}
       </div>

@@ -17,16 +17,20 @@
 //!   [POSITION <x> <y> [<z>]] [HEIGHT <h>] [ROTATION <degrees>]`
 //! * `ATTSYNC <block>`
 //! * `BATTORDER <block> <tag>,<tag>,...`
+//! * `BATTMAN EDIT <block> <tag> [TAG <new-tag>] [PROMPT <text>]
+//!   [DEFAULT <text>] [MODES <mode>[,<mode>...]]` and
+//!   `BATTMAN REMOVE <block> <tag>`
 //! * `ATTDISP NORMAL|ON|OFF`
 //!
 //! Blocks, tags and values may be double-quoted when they contain whitespace;
 //! an unbalanced quote is outside the grammar.
 
 use cad_app::{
-    AttributeAssignment, AttributeDefinitionCommand, AttributeDisplayMode, AttributeEditCommand,
-    AttributeEditScope, AttributeOrderCommand, AttributeSyncCommand,
+    AttributeAssignment, AttributeCommand, AttributeDefinitionCommand, AttributeDisplayMode,
+    AttributeEditCommand, AttributeEditScope, AttributeManagerEditCommand,
+    AttributeManagerRemoveCommand, AttributeOrderCommand, AttributeSyncCommand,
 };
-use cad_domain::Point3;
+use cad_domain::{AttributeFlags, Point3};
 
 pub const ATTDEF_SELECTOR: &str = "ATTDEF";
 pub const DASH_ATTDEF_SELECTOR: &str = "-ATTDEF";
@@ -38,6 +42,9 @@ pub const GATTE_SELECTOR: &str = "GATTE";
 pub const ATTSYNC_SELECTOR: &str = "ATTSYNC";
 pub const ATTREDEF_SELECTOR: &str = "ATTREDEF";
 pub const BATTORDER_SELECTOR: &str = "BATTORDER";
+/// `BATTMAN EDIT|REMOVE ...`: the typed definition-level manager writes. A bare
+/// `BATTMAN` stays the read-only report and the chrome's manager dialog.
+pub const BATTMAN_SELECTOR: &str = "BATTMAN";
 pub const ATTDISP_SELECTOR: &str = "ATTDISP";
 /// `ATTOUT <path.csv>`: export the selected `INSERT`s' attribute values.
 pub const ATTOUT_SELECTOR: &str = "ATTOUT";
@@ -273,6 +280,141 @@ pub fn parse_attribute_order(argument: &str) -> Option<AttributeOrderCommand> {
     })
 }
 
+/// Parse `BATTMAN EDIT ...` / `BATTMAN REMOVE ...`.
+///
+/// The bare selector keeps the report/dialog path; only the two subcommand
+/// spellings are a typed payload. Every unmodelled option or mode token is
+/// outside the grammar (`None`), so it can never reach a write.
+pub fn parse_battman(argument: &str) -> Option<AttributeCommand> {
+    let tokens = split_quoted_tokens(argument)?;
+    let first = tokens.first()?;
+    let rest = &tokens[1..];
+    match first.to_ascii_uppercase().as_str() {
+        "EDIT" => parse_battman_edit_tokens(rest).map(AttributeCommand::ManagerEdit),
+        "REMOVE" => parse_battman_remove_tokens(rest).map(AttributeCommand::ManagerRemove),
+        _ => None,
+    }
+}
+
+/// Parse the subcommand part of `BATTMAN EDIT <block> <tag> [options]`.
+pub fn parse_battman_edit(argument: &str) -> Option<AttributeManagerEditCommand> {
+    let tokens = split_quoted_tokens(argument)?;
+    parse_battman_edit_tokens(&tokens)
+}
+
+/// Parse `BATTMAN REMOVE <block> <tag>`.
+pub fn parse_battman_remove(argument: &str) -> Option<AttributeManagerRemoveCommand> {
+    let tokens = split_quoted_tokens(argument)?;
+    parse_battman_remove_tokens(&tokens)
+}
+
+fn parse_battman_edit_tokens(tokens: &[String]) -> Option<AttributeManagerEditCommand> {
+    if tokens.len() < 2 {
+        return None;
+    }
+    if tokens[0].trim().is_empty() || tokens[1].trim().is_empty() {
+        return None;
+    }
+    let mut edit = AttributeManagerEditCommand {
+        block: tokens[0].clone(),
+        tag: tokens[1].clone(),
+        new_tag: None,
+        prompt: None,
+        default_value: None,
+        flags: None,
+    };
+    let mut index = 2;
+    let mut saw_field = false;
+    while index < tokens.len() {
+        let option = tokens[index].to_ascii_uppercase();
+        index += 1;
+        match option.as_str() {
+            "TAG" => {
+                if edit.new_tag.is_some() {
+                    return None;
+                }
+                let tag = tokens.get(index)?.trim();
+                if tag.is_empty() {
+                    return None;
+                }
+                edit.new_tag = Some(tokens[index].clone());
+                index += 1;
+                saw_field = true;
+            }
+            "PROMPT" => {
+                if edit.prompt.is_some() {
+                    return None;
+                }
+                // An explicit `""` token clears the prompt; it is a real value,
+                // not a missing one.
+                edit.prompt = Some(tokens.get(index)?.clone());
+                index += 1;
+                saw_field = true;
+            }
+            "DEFAULT" => {
+                if edit.default_value.is_some() {
+                    return None;
+                }
+                edit.default_value = Some(tokens.get(index)?.clone());
+                index += 1;
+                saw_field = true;
+            }
+            "MODES" => {
+                if edit.flags.is_some() {
+                    return None;
+                }
+                edit.flags = Some(parse_attribute_modes(tokens.get(index)?)?);
+                index += 1;
+                saw_field = true;
+            }
+            _ => return None,
+        }
+    }
+    saw_field.then_some(edit)
+}
+
+fn parse_battman_remove_tokens(tokens: &[String]) -> Option<AttributeManagerRemoveCommand> {
+    if tokens.len() != 2 {
+        return None;
+    }
+    if tokens[0].trim().is_empty() || tokens[1].trim().is_empty() {
+        return None;
+    }
+    Some(AttributeManagerRemoveCommand {
+        block: tokens[0].clone(),
+        tag: tokens[1].clone(),
+    })
+}
+
+/// Decode the complete `MODES` list into the six real flag bits.
+///
+/// `NONE` alone clears every mode; otherwise the listed modes are exactly the
+/// ones set. `MULTILINE`/`MULTIPLE` (and any other unmodelled token) is outside
+/// the grammar: the build stores no multi-line flag, so it is refused instead of
+/// being ignored.
+fn parse_attribute_modes(list: &str) -> Option<AttributeFlags> {
+    let parts: Vec<&str> = list.split(',').map(str::trim).collect();
+    if parts.is_empty() || parts.iter().any(|part| part.is_empty()) {
+        return None;
+    }
+    if parts.len() == 1 && parts[0].eq_ignore_ascii_case("NONE") {
+        return Some(AttributeFlags::default());
+    }
+    let mut flags = AttributeFlags::default();
+    for part in parts {
+        match part.to_ascii_uppercase().as_str() {
+            "INVISIBLE" => flags.invisible = true,
+            "CONSTANT" => flags.constant = true,
+            "VERIFY" => flags.verify = true,
+            "PRESET" => flags.preset = true,
+            "LOCK" | "LOCKPOSITION" => flags.locked_position = true,
+            "ANNOTATIVE" => flags.annotative = true,
+            _ => return None,
+        }
+    }
+    Some(flags)
+}
+
 /// Parse `ATTDISP NORMAL|ON|OFF`.
 pub fn parse_attribute_display(argument: &str) -> Option<AttributeDisplayMode> {
     match argument.trim().to_ascii_uppercase().as_str() {
@@ -434,6 +576,7 @@ mod tests {
             ATTSYNC_SELECTOR,
             ATTREDEF_SELECTOR,
             BATTORDER_SELECTOR,
+            BATTMAN_SELECTOR,
             ATTDISP_SELECTOR,
             ATTOUT_SELECTOR,
             ATTIN_SELECTOR,
@@ -443,5 +586,89 @@ mod tests {
                 "{selector}"
             );
         }
+    }
+
+    #[test]
+    fn battman_edit_and_remove_grammars_decode_the_definition_patch() {
+        let edit = parse_battman_edit(
+            "TITLE ROOM TAG \"ROOM NAME\" PROMPT \"Which room?\" DEFAULT \"A 101\" \
+             MODES INVISIBLE,VERIFY,LOCK,ANNOTATIVE",
+        )
+        .expect("edit grammar");
+        assert_eq!(edit.block, "TITLE");
+        assert_eq!(edit.tag, "ROOM");
+        assert_eq!(edit.new_tag.as_deref(), Some("ROOM NAME"));
+        assert_eq!(edit.prompt.as_deref(), Some("Which room?"));
+        assert_eq!(edit.default_value.as_deref(), Some("A 101"));
+        let flags = edit.flags.expect("modes decoded");
+        assert!(flags.invisible && flags.verify && flags.locked_position && flags.annotative);
+        assert!(!flags.constant && !flags.preset);
+
+        // Explicit empty prompt/default clear the stored text; `MODES NONE`
+        // clears every flag.
+        let cleared = parse_battman_edit("TITLE ROOM PROMPT \"\" DEFAULT \"\" MODES NONE")
+            .expect("clearing grammar");
+        assert_eq!(cleared.prompt.as_deref(), Some(""));
+        assert_eq!(cleared.default_value.as_deref(), Some(""));
+        assert_eq!(cleared.flags, Some(AttributeFlags::default()));
+        assert_eq!(cleared.new_tag, None);
+
+        let remove = parse_battman_remove("TITLE \"ROOM NAME\"").expect("remove grammar");
+        assert_eq!(remove.block, "TITLE");
+        assert_eq!(remove.tag, "ROOM NAME");
+        assert!(matches!(
+            parse_battman("REMOVE TITLE ROOM"),
+            Some(AttributeCommand::ManagerRemove(_))
+        ));
+        assert!(matches!(
+            parse_battman("EDIT TITLE ROOM TAG ROOM2"),
+            Some(AttributeCommand::ManagerEdit(_))
+        ));
+    }
+
+    #[test]
+    fn battman_grammar_refuses_unmodelled_or_malformed_forms() {
+        for text in [
+            "",
+            "EDIT",
+            "EDIT TITLE",
+            "EDIT TITLE ROOM",
+            "EDIT \"\" ROOM TAG X",
+            "EDIT TITLE ROOM TAG",
+            "EDIT TITLE \"\" TAG X",
+            "EDIT TITLE ROOM TAG A TAG B",
+            "EDIT TITLE ROOM PROMPT A PROMPT B",
+            "EDIT TITLE ROOM MODES",
+            "EDIT TITLE ROOM MODES NONE,VERIFY",
+            "EDIT TITLE ROOM MODES MULTILINE",
+            "EDIT TITLE ROOM MULTILINE",
+            "EDIT TITLE ROOM UNKNOWN X",
+            "REMOVE",
+            "REMOVE TITLE",
+            "REMOVE TITLE ROOM EXTRA",
+            "REMOVE \"\" ROOM",
+            "REMOVE TITLE \"\"",
+            "LIST TITLE ROOM",
+        ] {
+            assert_eq!(parse_battman(text), None, "{text}");
+        }
+        // An unbalanced quote is outside every grammar.
+        assert_eq!(parse_battman("EDIT TITLE ROOM PROMPT \"oops"), None);
+    }
+
+    #[test]
+    fn battman_typed_lines_reach_the_argument_splitter_while_bare_battman_stays_name_only() {
+        // The selector is admitted as an argument-taking base name; the tail
+        // (including subcommand case) reaches `parse_battman` verbatim.
+        assert_eq!(
+            crate::session::typed_command_argument("BATTMAN EDIT TITLE ROOM TAG ROOM2"),
+            Some(("BATTMAN", "EDIT TITLE ROOM TAG ROOM2"))
+        );
+        assert_eq!(
+            crate::session::typed_command_argument("battman REMOVE title room"),
+            Some(("BATTMAN", "REMOVE title room"))
+        );
+        // The bare selector stays the report/dialog path, never an argument.
+        assert_eq!(crate::session::typed_command_argument("BATTMAN"), None);
     }
 }

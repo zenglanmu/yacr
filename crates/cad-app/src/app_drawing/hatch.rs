@@ -10,7 +10,7 @@
 //! internal point(s) as `CommandPayload::HatchPoints { seeds, options }` through this
 //! **same** command, and [`super::hatch_points`] resolves them with the shared
 //! HATCHPOINT discovery pipeline (same candidate kinds, same `HatchGeometry::new`
-//! validation, no associativity).
+//! validation, same recorded boundary association).
 //!
 //! * `Circle` → an **exact** arc loop: four quadrant vertices with a
 //!   `tan(pi/8)` bulge on every segment, i.e. four quarter-circle arcs. The
@@ -49,7 +49,9 @@
 //! is a chord-sampling blind spot, not a silent acceptance of a crossing.
 //!
 //! The selected boundary entities are **retained**: the hatch is a derived
-//! annotation over them (no associativity, no `DELOBJ` gating).
+//! annotation over them and records which source entities built each loop in
+//! its boundary association (record only: boundary edits do not update the
+//! hatch automatically; no `DELOBJ` gating).
 //!
 //! The typed parameters are read from the session (the POLYGON precedent): the
 //! fill kind, spacing, angle (degrees on the channel, radians in the domain), the
@@ -103,7 +105,9 @@
 
 use super::*;
 
-use super::hatch_boundary::{boundary_loops, boundary_shapes, resolve_plane, stitch_boundary};
+use super::hatch_boundary::{
+    boundary_loops_and_sources, boundary_shapes, resolve_plane, stitch_boundary,
+};
 use super::hatch_edit_pattern_file::{resolve_file_pattern, PatternChoice};
 use super::hatch_edit_pattern_name::resolve_builtin_pattern;
 use super::hatch_parameters::{
@@ -137,8 +141,9 @@ impl Application {
     /// written into the **common space of its boundaries**: model space through
     /// the shared funnel, a paper layout through that layout's own draw-order
     /// sequence. The selected boundary entities are **retained**: the hatch is a
-    /// derived annotation over them, exactly like an AutoCAD "select objects"
-    /// hatch (no associativity).
+    /// derived annotation over them and records which source entities built each
+    /// loop in its boundary association (a record only: later boundary edits do
+    /// not update the hatch automatically).
     ///
     /// Refusals (nothing written, no transaction):
     ///
@@ -291,7 +296,7 @@ impl Application {
         };
 
         let document_id = command.document;
-        let (loops, plane, stitched_edges, space) = {
+        let (loops, plane, stitched_edges, space, loop_sources) = {
             let document = self
                 .workspace
                 .documents
@@ -330,10 +335,10 @@ impl Application {
                     plane.normal.x, plane.normal.y, plane.normal.z
                 )));
             }
-            let loops =
-                boundary_loops(&shapes, &stitched, &plane).map_err(|error| mode.relabel(error))?;
+            let (loops, loop_sources) = boundary_loops_and_sources(&shapes, &stitched, &plane)
+                .map_err(|error| mode.relabel(error))?;
             let edge_count = stitched.edge_count();
-            (loops, plane, edge_count, space)
+            (loops, plane, edge_count, space, loop_sources)
         };
         let loop_count = loops.len();
         let style = hatch_style(parameters.style)?;
@@ -357,6 +362,8 @@ impl Application {
         // The unique creation-path constructor: every boundary defect (A.3) is a
         // whole-command refusal here, before a transaction exists.
         let hatch = HatchGeometry::new(loops, plane, style, fill, Vec::new(), None, pattern_type)
+            .map_err(|error| mode.relabel(hatch_creation_refusal(error)))?
+            .with_associativity(associativity_from_loop_sources(&loop_sources))
             .map_err(|error| mode.relabel(hatch_creation_refusal(error)))?;
         let geometry = SemanticGeometry::Hatch(Box::new(hatch));
 
@@ -383,6 +390,30 @@ impl Application {
         }
         Ok(outcome)
     }
+}
+
+/// Build the boundary association record from per-loop source entity lists.
+///
+/// Loops without sources are omitted; within a loop duplicate source ids are
+/// collapsed (a stitched loop can name the same entity twice only through
+/// malformed input). An empty result is `None`: the hatch stays non-associative
+/// rather than writing an empty association.
+pub(crate) fn associativity_from_loop_sources(
+    loop_sources: &[Vec<EntityId>],
+) -> Option<HatchAssociativity> {
+    let mut paths = Vec::new();
+    for (loop_index, sources) in loop_sources.iter().enumerate() {
+        let mut boundaries: Vec<EntityId> = Vec::new();
+        for source in sources {
+            if !boundaries.contains(source) {
+                boundaries.push(*source);
+            }
+        }
+        if !boundaries.is_empty() {
+            paths.push(HatchAssocPath::new(loop_index, boundaries));
+        }
+    }
+    (!paths.is_empty()).then(|| HatchAssociativity::new(paths))
 }
 
 /// The one space a new hatch may be written into: every boundary entity must

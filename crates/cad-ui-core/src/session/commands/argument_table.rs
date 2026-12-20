@@ -375,6 +375,9 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     ATTSYNC_SELECTOR,
     ATTREDEF_SELECTOR,
     BATTORDER_SELECTOR,
+    // `BATTMAN EDIT ...` / `BATTMAN REMOVE ...`: the manager's typed writes.
+    // The bare `BATTMAN` keeps the read-only report and the chrome dialog.
+    BATTMAN_SELECTOR,
     ATTDISP_SELECTOR,
     // `ATTOUT <path.csv>` / `ATTIN <path.csv>`: the file half of the attribute
     // family. The path rides the typed line and the session's host strategy

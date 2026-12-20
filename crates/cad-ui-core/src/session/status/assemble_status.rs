@@ -130,6 +130,16 @@ pub(crate) fn assemble_status(
         // dynamic-input halves on).
         dyn_mode: 3,
         dynamic_prompt: true,
+        // The seven dynamic-input preference tokens: the documented defaults for
+        // a status assembled without a session; `CadSession::snapshot` overlays
+        // the effective preference.
+        dyn_pi_vis: 1,
+        dyn_pi_coords: 0,
+        dyn_pi_format: 0,
+        dyn_digrip: 31,
+        dyn_di_vis: 1,
+        dyn_tooltips: 1,
+        dyn_info_tips: 1,
         // No capture is active in an assembled status, so the near-cursor fields
         // have nothing to project: `CadSession::snapshot` overlays the real block.
         dynamic_input: None,

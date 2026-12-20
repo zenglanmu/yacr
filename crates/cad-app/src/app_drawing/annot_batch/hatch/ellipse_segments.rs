@@ -113,6 +113,7 @@ impl Application {
         // guaranteed present, so rebuild every loop once more with its plane and
         // validate coplanarity against that exact plane.
         let mut checked = Vec::with_capacity(loops.len());
+        let mut checked_sources = Vec::with_capacity(loops.len());
         for reference in &references {
             if reference.entity == before.id {
                 continue;
@@ -124,8 +125,21 @@ impl Application {
                 )
             })?;
             checked.push(boundary_loop(&entity, Some(&hatch))?);
+            checked_sources.push(entity.id);
         }
         let loops = checked;
+        // The rebuilt boundary comes from these selected entities. An associative
+        // hatch records the new source→loop mapping; a non-associative hatch
+        // stays non-associative.
+        let assoc = hatch.assoc().map(|_| {
+            HatchAssociativity::new(
+                checked_sources
+                    .iter()
+                    .enumerate()
+                    .map(|(index, source)| HatchAssocPath::new(index, vec![*source]))
+                    .collect(),
+            )
+        });
         let rebuilt = HatchGeometry::new(
             loops.clone(),
             hatch.plane(),
@@ -146,7 +160,8 @@ impl Application {
         // The creation path starts at the zero pattern origin; a boundary edit
         // must not move the pattern phase, so the stored displacement is applied
         // back (`HatchGeometry::pattern_origin`, the HATCHEDIT ORIGIN value).
-        .with_pattern_origin(hatch.pattern_origin());
+        .with_pattern_origin(hatch.pattern_origin())
+        .with_associativity(assoc)?;
         if rebuilt.loops() == hatch.loops() {
             return Ok(unchanged(
                 "hatchsetboundary.unchanged",

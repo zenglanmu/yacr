@@ -23,6 +23,21 @@ pub(crate) struct WrittenBlock {
     pub visibility_applied: bool,
 }
 
+/// A hatch boundary association recorded during entity emission, awaiting the
+/// post-pass that allocates output handles.
+///
+/// The domain hatch names boundary entities by `EntityId`; the DXF writer needs
+/// the handles `CadDocument::add_entity` allocates, which exist only after all
+/// entities have been emitted. The post-pass resolves each source entity here
+/// to its written handle and fills groups `71`/`97`/`330`.
+#[derive(Debug, Clone)]
+pub(crate) struct PendingHatchAssoc {
+    /// The hatch entity the association belongs to.
+    pub source: EntityId,
+    /// The recorded association paths (loop index + source entity ids).
+    pub paths: Vec<HatchAssocPath>,
+}
+
 /// Mutable output accumulated while mapping.
 pub(crate) struct ExportAccumulator {
     /// Mapped output entities plus the source entity they came from.
@@ -65,6 +80,8 @@ pub(crate) struct ExportAccumulator {
     /// was emitted; reading this flag on `entities` alone would miss a body
     /// written inside a block definition.
     pub written_solid3d: bool,
+    /// Hatch associations awaiting the output-handle post-pass.
+    pub hatch_assoc: Vec<PendingHatchAssoc>,
     /// Source objects whose `XCLIP` boundary was already reported. A clipped
     /// reference reaches the entity mapper once per array cell and once per
     /// block-member walk with the same source object, so the loss is recorded
@@ -88,6 +105,7 @@ impl ExportAccumulator {
             suppress_records: false,
             mleader_styles: BTreeMap::new(),
             written_solid3d: false,
+            hatch_assoc: Vec::new(),
             reported_clips: BTreeSet::new(),
         }
     }

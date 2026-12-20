@@ -143,6 +143,9 @@ const CASE_PRESERVING_ARGUMENTS: Readonly<Record<string, (argument: string) => b
   EATTEDIT: () => true,
   ATTSYNC: () => true,
   BATTORDER: () => true,
+  // `BATTMAN EDIT ...`: the manager's typed definition patch. Tags, prompts and
+  // defaults are user text, so the tail keeps its typed spelling byte for byte.
+  BATTMAN: () => true,
 });
 
 /**

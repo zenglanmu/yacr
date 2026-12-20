@@ -77,8 +77,9 @@ pub struct CadHatchEditGradient {
 /// `patternType` uses the `HATCHEDIT PATTERNTYPE` tokens (`USER`, `PREDEFINED`,
 /// `CUSTOM`) and `style` the `HATCHEDIT STYLE` tokens (`IGNORE`, `OUTER`,
 /// `NORMAL`), so a select's value can be sent back without a translation table.
-/// `associative` is always `false`: this build stores no associativity record, and
-/// `HATCHEDIT ASSOCIATE` is a named refusal.
+/// `associative` is the stored association record: `true` when the hatch carries
+/// one (the record is provenance only; boundary edits do not update the hatch
+/// automatically), and `HATCHEDIT ASSOCIATE` remains a named refusal.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CadHatchEdit {
@@ -104,7 +105,7 @@ pub struct CadHatchEdit {
     pub gradient: Option<CadHatchEditGradient>,
     /// The number of stored boundary loops.
     pub loop_count: u64,
-    /// Whether the hatch is associated with its boundary (always `false`).
+    /// Whether the hatch carries a recorded boundary association (record only).
     pub associative: bool,
 }
 

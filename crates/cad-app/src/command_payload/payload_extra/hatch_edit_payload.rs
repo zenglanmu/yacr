@@ -118,9 +118,9 @@ pub enum HatchEditOption {
     /// Only a [`Pattern`](Self::Pattern) fill draws rows, so a solid/gradient
     /// fill is `hatchedit.not_pattern`, exactly like `ANGLE`/`SCALE`.
     Origin { x: f64, y: f64 },
-    /// `ASSOCIATE`: named refusal — there is no associativity model.
+    /// `ASSOCIATE`: named refusal — association editing is not wired.
     Associate,
-    /// `DISASSOCIATE`: named refusal — dimensions/hatches are non-associative.
+    /// `DISASSOCIATE`: named refusal — association editing is not wired.
     Disassociate,
     /// `ANNOTATIVE`: named refusal — there is no annotative-scale model.
     Annotative,

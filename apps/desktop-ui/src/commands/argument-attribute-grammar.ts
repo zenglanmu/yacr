@@ -118,6 +118,82 @@ export function isAttributeDisplayArgument(text: string): boolean {
   return ['NORMAL', 'N', 'ON', 'OFF'].includes(text.trim().toUpperCase());
 }
 
+// The mode tokens the host's `MODES` grammar really decodes. `MULTILINE` (and
+// every other unmodelled mode) is absent on purpose: the build stores no
+// multi-line flag, so such a line is outside the grammar and never admitted.
+const BATTMAN_MODE_TOKENS = new Set([
+  'INVISIBLE', 'CONSTANT', 'VERIFY', 'PRESET', 'LOCK', 'LOCKPOSITION', 'ANNOTATIVE',
+]);
+
+function isAttributeModesArgument(token: string): boolean {
+  const parts = token.split(',').map(part => part.trim());
+  if (parts.length === 0 || parts.some(part => part.length === 0)) return false;
+  if (parts.length === 1 && parts[0].toUpperCase() === 'NONE') return true;
+  return parts.every(part => BATTMAN_MODE_TOKENS.has(part.toUpperCase()));
+}
+
+/**
+ * `BATTMAN EDIT <block> <tag> [TAG <new>] [PROMPT <text>] [DEFAULT <text>]
+ * [MODES <list>]` or `BATTMAN REMOVE <block> <tag>`.
+ *
+ * The argument starts with the subcommand; only the edit/remove forms are in
+ * the grammar. Duplicate fields, an empty tag and unmodelled options are
+ * refused before IPC, exactly like the host parser refuses them.
+ */
+export function isBattmanArgument(text: string): boolean {
+  const tokens = splitQuotedTokens(text);
+  if (!tokens || tokens.length < 2) return false;
+  const subcommand = tokens[0].toUpperCase();
+  if (subcommand === 'REMOVE') {
+    return tokens.length === 3 && !!tokens[1].trim() && !!tokens[2].trim();
+  }
+  if (subcommand !== 'EDIT') return false;
+  if (tokens.length < 3 || !tokens[1].trim() || !tokens[2].trim()) return false;
+  let index = 3;
+  let fields = 0;
+  let seenTag = false;
+  let seenPrompt = false;
+  let seenDefault = false;
+  let seenModes = false;
+  while (index < tokens.length) {
+    const option = tokens[index].toUpperCase();
+    index += 1;
+    switch (option) {
+      case 'TAG':
+        if (seenTag) return false;
+        if (index >= tokens.length || !tokens[index].trim()) return false;
+        seenTag = true;
+        index += 1;
+        fields += 1;
+        break;
+      case 'PROMPT':
+        if (seenPrompt || index >= tokens.length) return false;
+        seenPrompt = true;
+        index += 1;
+        fields += 1;
+        break;
+      case 'DEFAULT':
+        if (seenDefault || index >= tokens.length) return false;
+        seenDefault = true;
+        index += 1;
+        fields += 1;
+        break;
+      case 'MODES': {
+        if (seenModes) return false;
+        const list = tokens[index];
+        if (list === undefined || !isAttributeModesArgument(list)) return false;
+        seenModes = true;
+        index += 1;
+        fields += 1;
+        break;
+      }
+      default:
+        return false;
+    }
+  }
+  return fields > 0;
+}
+
 /**
  * `ATTOUT <path.csv>` / `ATTIN <path.csv>`: the whole remainder is one path.
  *
@@ -148,6 +224,9 @@ export const ATTRIBUTE_ARGUMENT_COMMANDS = Object.freeze({
   ATTSYNC: Object.freeze({ parse: isAttributeSyncArgument }),
   BATTORDER: Object.freeze({ parse: isAttributeOrderArgument }),
   ATTDISP: Object.freeze({ parse: isAttributeDisplayArgument }),
+  // `BATTMAN EDIT|REMOVE ...`: the manager's typed definition writes. A bare
+  // `BATTMAN` keeps the report/dialog path and is not intercepted here.
+  BATTMAN: Object.freeze({ parse: isBattmanArgument }),
   // The file half of the family. The typed path is the only form; a bare
   // selector keeps the Wave-5 named refusal, so `requiresArgument` makes
   // admission answer the shared `command.unsupported` before IPC.

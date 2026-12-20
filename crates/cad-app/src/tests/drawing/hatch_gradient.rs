@@ -143,8 +143,8 @@ fn a_created_gradient_writes_two_stops_linear_radians_and_76_one() {
         "diagnostic must echo the gradient: {message}"
     );
     assert!(
-        message.contains("associative hatch NOT IMPLEMENTED"),
-        "the deferral must stay: {message}"
+        message.contains("boundary association recorded as a record only"),
+        "the recorded association must be declared: {message}"
     );
 }
 

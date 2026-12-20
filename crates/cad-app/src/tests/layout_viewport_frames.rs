@@ -338,10 +338,15 @@ fn a_selected_frame_is_refused_as_polyline_geometry_and_its_properties_are_read_
     assert_eq!(find("viewport_locked").value.as_deref(), Some("false"));
     assert_eq!(find("viewport_hide_plot").value.as_deref(), Some("false"));
     assert_eq!(find("viewport_source_handle").value.as_deref(), Some("B"));
-    assert!(
-        properties.rows.iter().all(|row| !row.editable),
-        "frame rows are read-only"
-    );
+    // Only the two viewport-row flags are writable through the properties
+    // palette; every other frame row stays read-only.
+    let editable: Vec<&str> = properties
+        .rows
+        .iter()
+        .filter(|row| row.editable)
+        .map(|row| row.key.as_ref())
+        .collect();
+    assert_eq!(editable, vec!["viewport_locked", "viewport_hide_plot"]);
     assert!(properties
         .rows
         .iter()

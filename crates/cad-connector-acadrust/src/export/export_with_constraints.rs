@@ -206,6 +206,12 @@ pub fn export_with_constraints(
         }
     }
     write_groups(&mut doc, request.database, &group_handles, &mut report);
+    super::hatch::write_hatch_associations(
+        &mut doc,
+        &group_handles,
+        std::mem::take(&mut acc.hatch_assoc),
+        &mut report,
+    );
     constraints::write_constraints(
         &mut doc,
         request.database,

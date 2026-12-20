@@ -346,6 +346,10 @@ struct ImporterBuilder<'a> {
     /// exists before entities, so the 1:1 frame link is filled afterwards from
     /// `entity_by_handle` (which is empty while `read_layouts` runs).
     viewport_source_handles: Vec<(LayoutId, usize, u64)>,
+    /// HATCH boundary associations read from the source record (`71`/`97`/`330`),
+    /// awaiting the post-pass that resolves each boundary handle to an imported
+    /// `EntityId`: `(source hatch handle, [(loop index, boundary handles)])`.
+    hatch_assoc_pending: Vec<(u64, Vec<(usize, Vec<u64>)>)>,
     /// Materialised member ids of each host block, used when an xref block's
     /// definition is replaced with the merged member list.
     block_entities: HashMap<BlockId, Vec<EntityId>>,

@@ -11,9 +11,11 @@
 //     stored values, with the prompt/definition flags resolved by the host;
 //   * the typed writes this build really has are assembled here —
 //     `ATTSYNC <block>`, `BATTORDER <block> <tag>,<tag>,...` (the manager's
-//     Move Up/Move Down) and `EATTEDIT <block> <TAG>=<value>` — with quoting the
-//     host's own tokenizer accepts and an explicit refusal when a name/value
-//     cannot be represented at all (a `"` would be stripped by the tokenizer).
+//     Move Up/Move Down), `BATTMAN EDIT ...` / `BATTMAN REMOVE ...` (the
+//     manager's Edit.../Remove) and `EATTEDIT <block> <TAG>=<value>` — with
+//     quoting the host's own tokenizer accepts and an explicit refusal when a
+//     name/value cannot be represented at all (a `"` would be stripped by the
+//     tokenizer).
 //
 // Nothing here invents a row, a flag or a text option: everything the host does
 // not model stays a disabled placeholder in the components.
@@ -176,6 +178,11 @@ export const BLOCK_ATTRIBUTE_REFUSAL = Object.freeze({
   noSelection: 'block_attribute.refusal.no_selection',
   noMove: 'block_attribute.refusal.no_move',
   constantAttribute: 'block_attribute.refusal.constant_attribute',
+  noChange: 'block_attribute.refusal.no_change',
+  constantTag: 'block_attribute.refusal.constant_tag',
+  constantMode: 'block_attribute.refusal.constant_mode',
+  lastAttribute: 'block_attribute.refusal.last_attribute',
+  invalidTag: 'block_attribute.refusal.invalid_tag',
 } as const);
 
 /**
@@ -298,6 +305,171 @@ export function enhancedAttributeEditCommand(
     return { kind: 'refused', reasonKey: BLOCK_ATTRIBUTE_REFUSAL.unrepresentable };
   }
   return { kind: 'command', command: `EATTEDIT ${blockToken} ${assignmentToken}` };
+}
+
+/** One real `BATTMAN EDIT` mode checkbox, in the dialog's order. */
+export interface BlockAttributeEditModeField {
+  readonly id:
+    | 'invisible'
+    | 'constant'
+    | 'verify'
+    | 'preset'
+    | 'lockedPosition'
+    | 'annotative';
+  readonly labelKey: string;
+  /** The token the host's `MODES` grammar accepts. */
+  readonly token:
+    | 'INVISIBLE'
+    | 'CONSTANT'
+    | 'VERIFY'
+    | 'PRESET'
+    | 'LOCK'
+    | 'ANNOTATIVE';
+}
+
+/**
+ * The six modes `AttributeFlags` really stores, in the dialog's order.
+ *
+ * `Multiple lines` has no flag in this build, so it is not in this list; the
+ * edit dialog renders it as a disabled placeholder instead.
+ */
+export const BLOCK_ATTRIBUTE_EDIT_MODES: readonly BlockAttributeEditModeField[] = Object.freeze([
+  { id: 'invisible', labelKey: 'block_attribute.field.invisible', token: 'INVISIBLE' },
+  { id: 'constant', labelKey: 'block_attribute.field.constant', token: 'CONSTANT' },
+  { id: 'verify', labelKey: 'block_attribute.field.verify', token: 'VERIFY' },
+  { id: 'preset', labelKey: 'block_attribute.field.preset', token: 'PRESET' },
+  { id: 'lockedPosition', labelKey: 'block_attribute.field.lock_position', token: 'LOCK' },
+  { id: 'annotative', labelKey: 'block_attribute.field.annotative', token: 'ANNOTATIVE' },
+]);
+
+/** The Edit Attribute form's draft; every field is the user's text or a flag. */
+export interface BlockAttributeEditDraft {
+  readonly tag: string;
+  readonly prompt: string;
+  readonly defaultValue: string;
+  readonly invisible: boolean;
+  readonly constant: boolean;
+  readonly verify: boolean;
+  readonly preset: boolean;
+  readonly lockedPosition: boolean;
+  readonly annotative: boolean;
+}
+
+/** The draft seeded from the host's real definition row (nothing invented). */
+export function blockAttributeEditDraftFor(
+  definition: CadBlockAttributeDefinitionStatus,
+): BlockAttributeEditDraft {
+  return {
+    tag: definition.tag,
+    prompt: definition.prompt,
+    defaultValue: definition.defaultValue,
+    invisible: definition.flags.invisible,
+    constant: definition.flags.constant,
+    verify: definition.flags.verify,
+    preset: definition.flags.preset,
+    lockedPosition: definition.flags.lockedPosition,
+    annotative: definition.flags.annotative,
+  };
+}
+
+/**
+ * One `BATTMAN EDIT` token, or `null` when the tokenizer cannot carry it.
+ *
+ * A double quote and a line break are refused (the host tokenizer would drop
+ * the quote or split the line). An empty prompt/default is a real value and is
+ * sent as an explicit `""` token; an empty tag is not representable.
+ */
+function editToken(token: string, allowEmpty: boolean): string | null {
+  if (token.includes('"') || /[\r\n]/.test(token)) return null;
+  if (token === '') return allowEmpty ? '""' : null;
+  return /\s/.test(token) ? `"${token}"` : token;
+}
+
+/** Whether the draft's flags differ from the stored definition flags. */
+function editFlags(draft: BlockAttributeEditDraft): string {
+  const tokens = BLOCK_ATTRIBUTE_EDIT_MODES
+    .filter(mode => draft[mode.id])
+    .map(mode => mode.token);
+  return tokens.length === 0 ? 'NONE' : tokens.join(',');
+}
+
+/**
+ * The typed `BATTMAN EDIT <block> <tag> [TAG <new>] [PROMPT <text>]
+ * [DEFAULT <text>] [MODES <list>]` line, or an explicit refusal.
+ *
+ * Only the fields that actually changed are sent, so an unchanged form is
+ * refused as `no_change` instead of sending a no-op. A `constant` definition
+ * refuses a tag or mode change before IPC (the host refuses the same two
+ * changes by name). The host still re-validates the block, the tag's
+ * uniqueness and the reference migration; those verdicts are its own.
+ */
+export function battmanEditCommand(
+  block: string | null | undefined,
+  original: Pick<CadBlockAttributeDefinitionStatus, 'tag' | 'prompt' | 'defaultValue' | 'flags'>,
+  draft: BlockAttributeEditDraft,
+): AttributeCommandPlan {
+  const name = (block ?? '').trim();
+  if (name === '') return { kind: 'refused', reasonKey: BLOCK_ATTRIBUTE_REFUSAL.noBlockName };
+  const blockToken = editToken(name, false);
+  if (blockToken === null) return { kind: 'refused', reasonKey: BLOCK_ATTRIBUTE_REFUSAL.unrepresentable };
+  const oldTagToken = editToken(original.tag, false);
+  if (oldTagToken === null) return { kind: 'refused', reasonKey: BLOCK_ATTRIBUTE_REFUSAL.unrepresentable };
+
+  const newTag = draft.tag.trim();
+  if (newTag === '') return { kind: 'refused', reasonKey: BLOCK_ATTRIBUTE_REFUSAL.invalidTag };
+  const tagChanged = newTag !== original.tag;
+  const promptChanged = draft.prompt !== original.prompt;
+  const defaultChanged = draft.defaultValue !== original.defaultValue;
+  const flagsChanged = (['invisible', 'constant', 'verify', 'preset', 'lockedPosition', 'annotative'] as const)
+    .some(key => draft[key] !== original.flags[key]);
+
+  if (original.flags.constant) {
+    if (tagChanged) return { kind: 'refused', reasonKey: BLOCK_ATTRIBUTE_REFUSAL.constantTag };
+    if (flagsChanged) return { kind: 'refused', reasonKey: BLOCK_ATTRIBUTE_REFUSAL.constantMode };
+  }
+  if (!tagChanged && !promptChanged && !defaultChanged && !flagsChanged) {
+    return { kind: 'refused', reasonKey: BLOCK_ATTRIBUTE_REFUSAL.noChange };
+  }
+
+  const parts: string[] = ['BATTMAN', 'EDIT', blockToken, oldTagToken];
+  if (tagChanged) {
+    const tagToken = editToken(newTag, false);
+    if (tagToken === null) return { kind: 'refused', reasonKey: BLOCK_ATTRIBUTE_REFUSAL.unrepresentable };
+    parts.push('TAG', tagToken);
+  }
+  if (promptChanged) {
+    const promptToken = editToken(draft.prompt, true);
+    if (promptToken === null) return { kind: 'refused', reasonKey: BLOCK_ATTRIBUTE_REFUSAL.unrepresentable };
+    parts.push('PROMPT', promptToken);
+  }
+  if (defaultChanged) {
+    const defaultToken = editToken(draft.defaultValue, true);
+    if (defaultToken === null) return { kind: 'refused', reasonKey: BLOCK_ATTRIBUTE_REFUSAL.unrepresentable };
+    parts.push('DEFAULT', defaultToken);
+  }
+  if (flagsChanged) {
+    const modesToken = editToken(editFlags(draft), false);
+    if (modesToken === null) return { kind: 'refused', reasonKey: BLOCK_ATTRIBUTE_REFUSAL.unrepresentable };
+    parts.push('MODES', modesToken);
+  }
+  return { kind: 'command', command: parts.join(' ') };
+}
+
+/** The typed `BATTMAN REMOVE <block> <tag>` line, or an explicit refusal. */
+export function battmanRemoveCommand(
+  block: string | null | undefined,
+  tag: string | null | undefined,
+): AttributeCommandPlan {
+  const name = (block ?? '').trim();
+  if (name === '') return { kind: 'refused', reasonKey: BLOCK_ATTRIBUTE_REFUSAL.noBlockName };
+  const trimmedTag = (tag ?? '').trim();
+  if (trimmedTag === '') return { kind: 'refused', reasonKey: BLOCK_ATTRIBUTE_REFUSAL.noTag };
+  const blockToken = editToken(name, false);
+  const tagToken = editToken(trimmedTag, false);
+  if (blockToken === null || tagToken === null) {
+    return { kind: 'refused', reasonKey: BLOCK_ATTRIBUTE_REFUSAL.unrepresentable };
+  }
+  return { kind: 'command', command: `BATTMAN REMOVE ${blockToken} ${tagToken}` };
 }
 
 /** Whether one value row's text can be edited (a constant is fixed by definition). */

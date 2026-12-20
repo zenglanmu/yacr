@@ -50,7 +50,7 @@ impl Application {
                             &target.hatch,
                             HatchFill::Pattern(changed),
                             target.hatch.pattern_type(),
-                        ),
+                        )?,
                     );
                 }
             }
@@ -85,7 +85,7 @@ impl Application {
                             &target.hatch,
                             HatchFill::Pattern(changed),
                             target.hatch.pattern_type(),
-                        ),
+                        )?,
                     );
                 }
             }
@@ -154,7 +154,7 @@ impl Application {
                             &target.hatch,
                             HatchFill::Pattern(replaced),
                             choice.pattern_type(),
-                        ),
+                        )?,
                     );
                 }
             }
@@ -204,7 +204,7 @@ impl Application {
                             &target.hatch,
                             HatchFill::Solid,
                             HatchPatternType::Predefined,
-                        ),
+                        )?,
                     );
                 }
             }
@@ -220,7 +220,7 @@ impl Application {
                             &target.hatch,
                             HatchFill::Gradient(default_gradient()),
                             HatchPatternType::Predefined,
-                        ),
+                        )?,
                     );
                 }
             }
@@ -401,13 +401,15 @@ impl Application {
                         target.hatch.pattern_type(),
                     );
                     let rebuilt = rebuilt.with_pattern_origin(target.hatch.pattern_origin());
+                    let rebuilt = rebuilt
+                        .with_associativity(remap_association(target.hatch.assoc(), &[0]))?;
                     push_geometry_change(
                         &mut changes,
                         target,
                         SemanticGeometry::Hatch(Box::new(rebuilt)),
                     );
                     let display = candidate.entity_render_attributes(target.entity.id);
-                    for loop_ in rest {
+                    for (rest_index, loop_) in rest.iter().enumerate() {
                         let (rebuilt, _reasons) = HatchGeometry::from_import(
                             vec![loop_.clone()],
                             target.hatch.plane(),
@@ -419,6 +421,10 @@ impl Application {
                         );
                         // Every split part keeps the pattern phase of the original.
                         let rebuilt = rebuilt.with_pattern_origin(target.hatch.pattern_origin());
+                        let rebuilt = rebuilt.with_associativity(remap_association(
+                            target.hatch.assoc(),
+                            &[rest_index + 1],
+                        ))?;
                         let entity_id = candidate.allocate_entity_id();
                         inserts.push(NewEntity {
                             entity: DbEntity {

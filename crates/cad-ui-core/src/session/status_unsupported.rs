@@ -94,6 +94,15 @@ pub fn unsupported_status(error: Option<String>) -> CadStatus {
         // defaults (both halves off/no prompt) are reported.
         dyn_mode: 0,
         dynamic_prompt: false,
+        // No session means no preference was read: the assembler reports the
+        // documented initial values rather than an invented user choice.
+        dyn_pi_vis: 1,
+        dyn_pi_coords: 0,
+        dyn_pi_format: 0,
+        dyn_digrip: 31,
+        dyn_di_vis: 1,
+        dyn_tooltips: 1,
+        dyn_info_tips: 1,
         // No session means no capture, hence no dynamic-input field block: it is
         // absent rather than an empty field list claiming a live prompt.
         dynamic_input: None,

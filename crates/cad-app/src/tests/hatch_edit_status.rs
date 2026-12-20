@@ -17,8 +17,9 @@ use crate::hatch_edit_status::{
 use cad_db::{DbEntity, DbObject, DrawingDatabaseBuilder, EntityRenderAttributes};
 use cad_domain::hatch::GradientStop;
 use cad_domain::{
-    HatchFill, HatchGeometry, HatchGradient, HatchLoop, HatchLoopFlags, HatchPattern,
-    HatchPatternLine, HatchPatternType, HatchPlane, HatchStyle, SubElementId,
+    HatchAssocPath, HatchAssociativity, HatchFill, HatchGeometry, HatchGradient, HatchLoop,
+    HatchLoopFlags, HatchPattern, HatchPatternLine, HatchPatternType, HatchPlane, HatchStyle,
+    SubElementId,
 };
 
 fn p3(x: f64, y: f64, z: f64) -> Point3 {
@@ -116,6 +117,22 @@ fn line(id: u128) -> DbEntity {
     }
 }
 
+fn associative_hatch(id: u128) -> DbEntity {
+    let mut entity = hatch(id, LayerId(0), SpaceId::Model, HatchFill::Solid);
+    if let SemanticGeometry::Hatch(hatch) = &entity.geometry {
+        let updated = hatch
+            .as_ref()
+            .clone()
+            .with_associativity(Some(HatchAssociativity::new(vec![HatchAssocPath::new(
+                0,
+                vec![EntityId(3)],
+            )])))
+            .expect("valid association");
+        entity.geometry = SemanticGeometry::Hatch(Box::new(updated));
+    }
+    entity
+}
+
 /// One drawing with the "WALLS" layer, a pattern hatch on it with an explicit
 /// colour/opacity, a second (paper) hatch and a non-hatch line.
 fn fixture() -> DrawingDatabase {
@@ -153,6 +170,7 @@ fn fixture() -> DrawingDatabase {
         ))
         .unwrap();
     builder.insert_entity(line(3)).unwrap();
+    builder.insert_entity(associative_hatch(4)).unwrap();
     builder
         .set_entity_render_attributes(
             EntityId(1),
@@ -205,7 +223,18 @@ fn the_selected_pattern_hatch_projects_its_real_stored_fields() {
     );
     assert!(row.gradient.is_none(), "a pattern fill stores no gradient");
     assert_eq!(row.loop_count, 1);
-    assert!(!row.associative, "this build stores no association record");
+    assert!(!row.associative, "no association record is stored");
+}
+
+#[test]
+fn an_associative_hatch_projects_associative_true() {
+    let drawing = fixture();
+    let row = selected_hatch_edit(&drawing, DocumentId(1), &[selected(4)])
+        .expect("one selected hatch projects");
+    assert!(
+        row.associative,
+        "the recorded boundary association is projected"
+    );
 }
 
 #[test]

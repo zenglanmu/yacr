@@ -23,6 +23,7 @@ mod burst;
 mod definition;
 mod edit;
 mod import;
+mod manager;
 mod report;
 mod sync;
 
@@ -386,13 +387,24 @@ impl Application {
                     sync::battorder(self, command)
                 }
             }
-            ExtendedCommandId::BattMan => {
-                if matches!(command.payload, CommandPayload::None) {
-                    report::battman_report(self, command)
-                } else {
-                    Err(refusal("report_payload", "BATTMAN takes no payload"))
+            ExtendedCommandId::BattMan => match &command.payload {
+                // The bare selector stays the read-only report (and the chrome's
+                // manager dialog); the two typed forms are definition writes.
+                CommandPayload::None => report::battman_report(self, command),
+                CommandPayload::Attribute(AttributeCommand::ManagerEdit(_))
+                | CommandPayload::Attribute(AttributeCommand::ManagerRemove(_)) => {
+                    if session.app_mode() == AppMode::Viewer {
+                        return Err(CadError::PermissionDenied);
+                    }
+                    match &command.payload {
+                        CommandPayload::Attribute(AttributeCommand::ManagerEdit(_)) => {
+                            manager::edit(self, command)
+                        }
+                        _ => manager::remove(self, command),
+                    }
                 }
-            }
+                _ => Err(refusal("report_payload", "BATTMAN takes no payload")),
+            },
             ExtendedCommandId::Burst => burst::burst(self, session, command),
             other => Err(unsupported(
                 "dispatch",

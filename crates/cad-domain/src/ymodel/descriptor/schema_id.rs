@@ -119,6 +119,9 @@ pub enum FieldKind {
     HatchFill,
     /// `HatchPatternType` (`"user" | "predefined" | "custom"`).
     HatchPatternType,
+    /// `Option<HatchAssociativity>` (`null`/absent or the minor-64 boundary
+    /// association object `{"paths":[{"loop_index","boundaries"}]}`).
+    HatchAssoc,
     /// `MLeaderStyleValues` (the resolved MLEADERSTYLE snapshot).
     MLeaderStyleValues,
     /// `MLeaderContent` (none / block / text / tolerance, with its payload).

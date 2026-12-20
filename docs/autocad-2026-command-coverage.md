@@ -266,12 +266,12 @@
 > **部分实现**计入：`WHOHAS` 是单文档只读报告，`MVIEW`/`MVSETUP` 是具名拒绝（`Unsupported` +
 > 稳定原因串）。「部分实现」只表示命令路径存在并如实回答，不等于功能可用。
 
-> **2026-12-19 增补（第九十轮能力同步：`MEASURE` 真实化 + 交互层收口）**：`MEASURE` 不再按「同名不同义」排除——typed `MEASURE <interval>` 现按官方语义在**当前选择的一条曲线**上按固定**弧长**间距放 `POINT`（`LINE`/`ARC`/开放 `LWPOLYLINE`/`SPLINE`/椭圆弧；`CIRCLE`/整圈 `ARC`/完整 `ELLIPSE`/周期闭合折线含起点 mark；开放曲线不在端点之外放点、余量如实保留；每个 mark 是活动层模型空间新 `POINT`，源曲线保留；一条事务/一步撤销），裸命令 `measure.needs_interval`，`MEASURE B …` 不在文法内（块放置走 `DIVIDE`）⇒ 状态为**部分实现**（无块放置）；测量入口的真实名字仍是 `DIST`（`CommandId::Measure`）。计入 **980 已实现（289 完整 + 691 部分）/ 1 未实现（`TRACE` 同名不同义）**。同一批的交互层能力已写进对应行：裸 `HATCHEDIT` 打开 Hatch Edit 对话框（字段来自 `cad_status.hatchEdit`，仍写真实 `HATCHEDIT <option>` 行）、裸 `HATCH` 进入 Pick points 捕获、`PAGESETUP SAVE|RENAME|DELETE` 命名页面设置库（`.ymodel` `variables.page_setups`，不升 minor）、表格单元格选择 + 上下文面板（`cad_status.tableCell`）、`UCS`/`UCSMAN` 具名表与 `MLSTYLE`/`LAYERSTATE` 表落到 `.ymodel` 头部、动态输入 P0（`cad_status.dynamicInput`，无 7 键/负值/标注输入）、拾取候选与 `SELECTIONCYCLING`/Shift+Space、`GRIPSIZE`/`GRIPOBJLIMIT` 为真实 Options 字段。证据仅 Linux Rust/前端契约与构建，GUI/GPU/像素/真机 NOT VERIFIED。
+> **2026-12-19 增补（第九十轮能力同步：`MEASURE` 真实化 + 交互层收口）**：`MEASURE` 不再按「同名不同义」排除——typed `MEASURE <interval>` 现按官方语义在**当前选择的一条曲线**上按固定**弧长**间距放 `POINT`（`LINE`/`ARC`/开放 `LWPOLYLINE`/`SPLINE`/椭圆弧；`CIRCLE`/整圈 `ARC`/完整 `ELLIPSE`/周期闭合折线含起点 mark；开放曲线不在端点之外放点、余量如实保留；每个 mark 是活动层模型空间新 `POINT`，源曲线保留；一条事务/一步撤销），裸命令 `measure.needs_interval`，`MEASURE B …` 不在文法内（块放置走 `DIVIDE`）⇒ 状态为**部分实现**（无块放置）；测量入口的真实名字仍是 `DIST`（`CommandId::Measure`）。计入 **980 已实现（289 完整 + 691 部分）/ 1 未实现（`TRACE` 同名不同义）**。同一批的交互层能力已写进对应行：裸 `HATCHEDIT` 打开 Hatch Edit 对话框（字段来自 `cad_status.hatchEdit`，仍写真实 `HATCHEDIT <option>` 行）、裸 `HATCH` 进入 Pick points 捕获、`PAGESETUP SAVE|RENAME|DELETE` 命名页面设置库（`.ymodel` `variables.page_setups`，不升 minor）、表格单元格选择 + 上下文面板（`cad_status.tableCell`）、`UCS`/`UCSMAN` 具名表与 `MLSTYLE`/`LAYERSTATE` 表落到 `.ymodel` 头部、动态输入 P0（`cad_status.dynamicInput`，无 7 键/负值；标注输入与 DynLock 后由第九十二/九十四轮接线）、拾取候选与 `SELECTIONCYCLING`/Shift+Space、`GRIPSIZE`/`GRIPOBJLIMIT` 为真实 Options 字段。证据仅 Linux Rust/前端契约与构建，GUI/GPU/像素/真机 NOT VERIFIED。
 
 > **2026-12-19 增补（第九十一轮交互层同步，不改变 980 已实现计数）**：本批不新增官方命令名，只落交互层：
 > Grips 会话 P0（点击夹点→hot 不写；`Space`/`Enter` 循环 `Stretch→Move→Rotate→Scale→Mirror`；首 `Esc` 结束会话、次 `Esc` 取消；
 > `Move` 走 `MoveEntities` 一条事务/一步撤销；`cad_status.gripSession` 状态投影、状态栏只读徽标与右键 `grip` 段；`Rotate`/`Scale`/`Mirror`
-> 提交、`Copy`/`Base point`、多夹点、ghost 预览、热夹点颜色仍 pending）；动态输入浮层**只读**字段（`dynFieldRows`；entry 生产者未接、
+> 提交与 `Copy`/`Base point` 后由第九十二/九十四轮接线（见对应增补）、多夹点、ghost 预览、热夹点颜色仍 pending）；动态输入浮层**只读**字段（`dynFieldRows`；entry 生产者未接、
 > 不建 DOM input、无浮层内编辑）；选择循环 `SC i/n` 状态栏徽标（只读、点击/列表盒未接）；Plot 对话框 Page setup 下拉与 `Add...`
 > （选择只载入字段不写盘、无名字→布局绑定；`Import…`/跨文件 `PSETUPIN` 仍 pending）与 `PAGESETUP SAVE|RENAME|DELETE` 前端准入。
 > `HATCHEDIT` 对话框、`HATCH` Pick points 捕获、表格单元格选择（`cad_status.tableCell`）、命名页面设置库与 `GRIPSIZE`/`GRIPOBJLIMIT` 保持第九十轮状态。
@@ -280,8 +280,8 @@
 > **2026-12-20 增补（第九十三轮能力同步，不改变 980 已实现计数）**：本批不新增官方命令名，状态计数不变：
 > `ATTDEF`/`-ATTDEF`/`BATTMAN`/`BATTORDER`/`TABLEDIT` 保持完整实现，`PSETUPIN`/`-PSETUPIN`/`TABLE` 保持部分实现。
 > - **HATCH 创建期边界选项**：Pick points 载荷 `HatchPickOptions { boundary_set, excluded, additions }` 接 Rust 创建管线
->   （边界集只限 Pick Points；Remove 重发现不删源；Add 合并整实体闭形 loop；具名拒绝见 `HATCH` 行）；前端捕获仍发送默认空选项
->   （无交互 Remove/Add、无当前视口默认边界集）；`HATCHEDIT ADDBOUNDARIES`/`REMOVEBOUNDARIES` 命令级真实，对话框内边界增删仍 pending。
+>   （边界集只限 Pick Points；Remove 重发现不删源；Add 合并整实体闭形 loop；具名拒绝见 `HATCH` 行）；前端捕获当时尚未接选项
+>   （第九十四轮已接会话选择子/Ribbon 三行并投影摘要；仍无交互对象点选式 Remove/Add、无当前视口默认边界集）；`HATCHEDIT ADDBOUNDARIES`/`REMOVEBOUNDARIES` 命令级真实，对话框内边界增删仍 pending。
 > - **ATTDEF/BATTMAN**：ATTDEF 对话框接 Lock/Annotative/Width/Oblique/Boundary width；BATTMAN 对话框 Move Up/Down 走真实 `BATTORDER`
 >   （constant 拒绝 `attribute.constant_order`），Sync 走 `ATTSYNC`；`Multiple lines`/`Justification`/`Text style`/`Pick point` 与
 >   BATTMAN 的 Select block/Edit/Remove/Apply/Settings 仍 pending；connector 分开读写 group 70/280 锁位并合并到域 `locked_position`。
@@ -293,13 +293,33 @@
 >   `tableCell`，纯 `table_entity::ops` 重建 `TableGeometry`，保留单元内容与格式/合并/边距/宽高，一条事务/一步撤销）；
 >   contextual-table 6 项在有 cell 时真实、无 cell 仍 pending；数据格式/样式对话框、逐行边距、per-table direction/format 写回仍 pending。
 > - **选择循环候选列表**：`cad_status.selectionCycling.candidateRows[]` 投影真实候选行（最多 16、全有或全无）；状态栏徽标在有通道时
->   可点击循环（无通道只读），`SelectionCycleList` 列表盒显示真实标签/高亮/点击循环（无通道或拒绝时只读说明）；值 `2` 的 Windows
->   选择对话框与像素呈现仍 pending。
+>   可点击循环（无通道只读），`SelectionCycleList` 列表盒显示真实标签/高亮/点击循环（无通道或拒绝时只读说明）；值 `2` 的浮动候选对话框已于第九十四轮接线（非 Windows 模态；像素呈现仍 pending）。
 > - **MTEXT 格式写回纯模型**：新增 `text-format-edit.ts`（Bold/Italic/Underline/Color 可逆编辑、全文/UTF-16 区间、未知码保留、畸形拒绝），
 >   未接 UI（raw textarea 选区不是解码区间）；背景/分栏/字段仍未建模。
 >
 > 第九十一轮增补中「选择循环徽标只读/点击与列表盒未接」「`Import…`/跨文件 `PSETUPIN` 仍 pending」已被本条取代；证据仅 Linux Rust/前端
 > 契约测试与构建，GUI/GPU/像素/真机 **NOT VERIFIED**。
+
+
+> **2026-12-20 增补（第九十四轮能力同步，不改变 980 已实现计数）**：本批不新增官方命令名，状态计数不变。
+> - **Grips R/S/M（P0）**：`GRIP_MODE_WIRED` 五模式全 true（Stretch/Move/Rotate/Scale/Mirror）；Rotate/Scale/Mirror 走既有
+>   `RotateEntities`/`ScaleEntities`/`MirrorEntities` 整选择预检，一条事务/一步撤销；Mirror 默认替换源、Copy 保留源并把新 id 回写选择；
+>   Rotate/Scale Copy 与 Stretch Copy 按名拒绝 `grip.copy_pending`；零/恒等为 no-op；无 ghost；多夹点/3D 夹点/热夹点颜色仍 pending。
+> - **布局视口对象化 P0（`.ymodel` minor 63）**：`PaperViewport` 增 `frame`/`source_handle`/`locked`/`hide_plot`（旧默认省略，旧档字节不变）；
+>   1:1 同纸空间 `AcDbViewport` 帧链接校验（`viewport.frame_missing`/`wrong_type`/`wrong_space`/`duplicate`）；`FORMAT_MINOR=63`；
+>   `MVIEW`/`VPORTS` 同一 combined write 建帧；`LAYOUT COPY` 克隆并重指帧（`layout.copy.viewport_frames`），`ERASE`/`LAYOUT DELETE` 级联；
+>   选中帧属性只读 4 行，几何编辑 `viewport.not_a_polyline`、属性写 `viewport.read_only`；`hide_plot`/图层 Plot 列走打印窄规则。
+>   `locked` 仅存储（P0 未强制交互锁）；DXF/DWG 帧导出/夹点、MVIEW 选项、剪裁/着色/MAXACTVP/视口锁交互仍 pending。
+> - **HATCH 边界集前端**：`DrawTool::apply_hatch_pick_option` 从当前真实选择写 BoundarySet/Remove/Add；会话选择子
+>   `HATCHBOUNDARYSET`/`HATCHREMOVEBOUNDARIES`/`HATCHADDBOUNDARIES`；Ribbon 三行真实；`cad_status.tool.hatchPick` 计数摘要。
+>   仍无画布内对象点选式 Remove/Add、当前视口默认边界集、Select Objects、HPGAPTOL、关联性、实时预览。
+> - **DynLock**：`cad_status.dynamicInput.locked[]`（x/y/distance/angle）经瞬态 `dynLock*` ToolParameter 通道；`constrained_point`
+>   在 snap→polar/ORTHO 后应用锁，预览与提交同源；锁在步进/undo/cancel/complete/切模式清除；浮层挂锁只认宿主回传；未做 7 键/持久化/其它 DYNMODE。
+> - **选择循环值 2**：`selectionCyclingModal` 在 value=2 + enabled + candidates≥2 + 真实 `candidateRows` 时渲染浮动候选对话框
+>   （非 Windows 模态；行点击/Enter 走同一 `cycle_selection`，Esc 本地关闭；不接管焦点）；值 0/1 仍列表盒。
+> - **MTEXT 写回现状**：纯模型 `text-format-edit.ts` 仍在但**未接 UI**；第九十四轮仅调研写回 UI 解码选区映射，未改仓库。
+> - 第九十三轮增补中 HATCH 前端捕获与选择循环值 2 对话框的旧 pending 表述、第九十一轮中
+>   Rotate/Scale/Mirror 提交与 Copy/Base point 的旧 pending 表述已被本条取代。证据仅 Linux Rust/前端契约测试与构建，GUI/GPU/像素/真机 **NOT VERIFIED**。
 
 ## 部分实现 → 完整实现 晋升计划（50 条，2026-11-09 起）
 
@@ -450,7 +470,7 @@
 | `-FIND` | 完整实现 | `-FIND <needle>`：与 `FIND` 同一遍历与匹配实现（模型空间 + 全部图纸布局，按画出来的文本）；比较方式读取会话 `FINDMATCH`（默认 OFF = ASCII 不区分大小写，ON = 区分大小写）；只报告、不写库 |
 | `-GRAPHICSCONFIG` | 部分实现 | 具名拒绝（`-graphicsconfig.unsupported: renderer/graphics configuration is owned by the host`）。 |
 | `-GROUP` | 完整实现 | `GROUP` 的别名（同一 `CommandId`/持久编组表路径）；建组/改名/增删成员各一条事务一步撤销，DXF/DWG 导入导出 `AcDbGroup` |
-| `-HATCH` | 完整实现 | `HATCH` 的命令行拼写：同一解析器/处理器与同一支持域（整实体闭合边界 + LINE/ARC 边链；solid/user/predefined/gradient 与 `PATTERN`/`PATTERNFILE`）；hatch 写入边界所在空间（模型空间或同一图纸布局，`hatch.block_space`/`hatch.mixed_space` 按名拒绝）；创建期关联性与实时预览属全局范围；**2026-12-20** Pick points 载荷接 `HatchPickOptions`（创建期边界集/Remove/Add；前端捕获仍为默认空选项） |
+| `-HATCH` | 完整实现 | `HATCH` 的命令行拼写：同一解析器/处理器与同一支持域（整实体闭合边界 + LINE/ARC 边链；solid/user/predefined/gradient 与 `PATTERN`/`PATTERNFILE`）；hatch 写入边界所在空间（模型空间或同一图纸布局，`hatch.block_space`/`hatch.mixed_space` 按名拒绝）；创建期关联性与实时预览属全局范围；**2026-12-20 第九十四轮**：Pick points 载荷与前端捕获/会话选择子/Ribbon 三行均接 `HatchPickOptions`（边界集/Remove/Add 从当前真实选择取 refs；`cad_status.tool.hatchPick` 计数摘要） |
 | `-HATCHEDIT` | 完整实现 | `HATCHEDIT` 的命令行拼写：同一解析器与同一处理器（含 `ORIGIN` 与 `PATTERNFILE`；全局范围的 `Associate`/`Annotative`/`DRAWORDER BOUNDARY` 同样按名拒绝） |
 | `-HYPERLINK` | 部分实现 | 具名拒绝（`-hyperlink.unsupported: this build has no hyperlink storage model`）。 |
 | `-IMAGE` | 部分实现 | 只读报告所有 IMAGE 实体（id/空间/file key/pixels/visible/clip/origin，`-image.*` 诊断码）；Viewer-legal，不写库。 |
@@ -497,7 +517,7 @@
 | `-UNITS` | 完整实现 | 与 `UNITS` 同一实现臂：裸命令报告实时单位/精度/长度格式/角度设置；`<unit> <precision>`、`LENGTH <format>`、`ANGLE <format> <precision>`、`ANGLE DIRECTION ...` 写同一 `document.json` 头部（一条 revision、无 undo patch）；存储设置驱动状态栏坐标、命令窗口回显与测量诊断排版；`$INSUNITS` 插入缩放与 Units 对话框属全局范围。 |
 | `-VIEW` | 部分实现 | `VIEW` 的别名，同一实现 |
 | `-VISUALSTYLES` | 部分实现 | 具名拒绝（`-visualstyles.unsupported: no visual-style/3D display model; VSCURRENT owns the 2D display token`）。 |
-| `-VPORTS` | 部分实现 | `VPORTS` 的别名，同一实现（显式网格 + 对称标准配置）；同一边界 |
+| `-VPORTS` | 部分实现 | `VPORTS` 的别名，同一实现（显式网格 + 对称标准配置；同一次写入建链接的 `AcDbViewport` 帧实体）；同一边界 |
 | `-WBLOCK` | 部分实现 | 具名拒绝（`-wblock.unsupported`）：将块定义写入独立图形文件未实现。 |
 | `-XBIND` | 部分实现 | 具名拒绝（`-xbind.unsupported`）：本构建无外部参照绑定/插入模型；命令行拼写。 |
 | `-XREF` | 部分实现 | 只读：外部参照导入溯源报告（`-xref.entry`/`-xref.summary`）；附着/卸载/重载/绑定未实现。 |
@@ -882,7 +902,7 @@
 | `GRID` | 已实现 | — |
 | `GROUP` | 完整实现 | 持久编组表（`tables/groups.json`，minor 17，上限 64、名字大小写不敏感）；裸命令/`LIST` 只读、`CREATE` 从选择集建组、`DELETE` 只移除名字；一条事务/一步撤销；DXF/DWG 按 `AcDbGroup` 导入导出（名字经 `ACAD_GROUP` 字典） |
 | `GROUPEDIT` | 完整实现 | `ADD`/`REMOVE` 从选择集或键入实体 id 增删、`RENAME`（允许仅改大小写）；持久编组表一条事务/一步撤销；不写实体几何 |
-| `HATCH` | 完整实现 | 整实体闭合边界（`Circle`/完整 `Ellipse`/闭合 `Polyline`）+ `LINE`/`ARC` 边链；**`HATCH PATTERN <name>` 与 `HATCH PATTERNFILE <path.pat> [<name>]`**（文件优先→内置回退；无名的文件须恰好一个图案；组 76 = 2/1）；solid/user/predefined/gradient 四种会话填充与角度/比例/`HPDOUBLE`/样式；hatch 写入边界所在空间（模型空间走共享漏斗、图纸布局走布局自身 draw-order；块定义/混合空间按名拒绝）；空边界 `hatch.selection`、未知/缺名/文件读失败逐条具名拒绝；**裸 `HATCH` 于 2026-12-19 起进入 Pick points 捕获**（`AtLeast(1)` 内部点、Enter 应用、Esc 取消；多种子合并为一个 hatch；预选边界 `Hatch { refs }` 载荷仍存在但裸命令不再走它；`HATCH PATTERN`/`HATCH PATTERNFILE` 的 typed 形式仍以当前选择为边界）。**创建期边界选项（2026-12-20）**：Pick points 载荷 `HatchPickOptions { boundary_set, excluded, additions }` 已接管线（边界集只限 Pick Points，空集/非候选 `hatch.set_empty`/`hatch.set_not_candidate`；Remove 先于发现排除源实体再重发现、源保留，非法 ref `hatch.remove_not_candidate`、无界 `hatch.boundary_not_found`；Add 合并种子平面整实体闭形 loop，冲突 `hatch.add_conflict`、非法 ref `hatch.add_not_candidate`；一事务/一步撤销；诊断 `hatch.points_boundary_set`/`hatch.points_removed`/`hatch.points_added`）；**前端捕获仍发送默认空选项**（无交互 Remove/Add、无当前视口默认集）。**全局范围**：创建期关联性（`HatchGeometry` 只存派生环，无边界句柄/反应器；assoc.paths 仅调研）、`HPGAPTOL`、实时预览与图案选择对话框 |
+| `HATCH` | 完整实现 | 整实体闭合边界（`Circle`/完整 `Ellipse`/闭合 `Polyline`）+ `LINE`/`ARC` 边链；**`HATCH PATTERN <name>` 与 `HATCH PATTERNFILE <path.pat> [<name>]`**（文件优先→内置回退；无名的文件须恰好一个图案；组 76 = 2/1）；solid/user/predefined/gradient 四种会话填充与角度/比例/`HPDOUBLE`/样式；hatch 写入边界所在空间（模型空间走共享漏斗、图纸布局走布局自身 draw-order；块定义/混合空间按名拒绝）；空边界 `hatch.selection`、未知/缺名/文件读失败逐条具名拒绝；**裸 `HATCH` 于 2026-12-19 起进入 Pick points 捕获**（`AtLeast(1)` 内部点、Enter 应用、Esc 取消；多种子合并为一个 hatch；预选边界 `Hatch { refs }` 载荷仍存在但裸命令不再走它；`HATCH PATTERN`/`HATCH PATTERNFILE` 的 typed 形式仍以当前选择为边界）。**创建期边界选项（2026-12-20）**：Pick points 载荷 `HatchPickOptions { boundary_set, excluded, additions }` 已接管线（边界集只限 Pick Points，空集/非候选 `hatch.set_empty`/`hatch.set_not_candidate`；Remove 先于发现排除源实体再重发现、源保留，非法 ref `hatch.remove_not_candidate`、无界 `hatch.boundary_not_found`；Add 合并种子平面整实体闭形 loop，冲突 `hatch.add_conflict`、非法 ref `hatch.add_not_candidate`；一事务/一步撤销；诊断 `hatch.points_boundary_set`/`hatch.points_removed`/`hatch.points_added`）；**前端捕获与 Ribbon 已接线（2026-12-20 第九十四轮）**：`HATCHBOUNDARYSET`/`HATCHREMOVEBOUNDARIES`/`HATCHADDBOUNDARIES` 从当前真实选择写捕获选项，Ribbon Boundary Set New / Remove Boundaries / Add Boundaries 三行真实，`cad_status.tool.hatchPick` 投影计数摘要；仍无画布内对象点选式 Remove/Add、无当前视口默认集、无 Select Objects。**全局范围**：创建期关联性（`HatchGeometry` 只存派生环，无边界句柄/反应器；assoc.paths 仅调研）、`HPGAPTOL`、实时预览与图案选择对话框 |
 | `HATCHEDIT` | 完整实现 | 多目标；**模型或图纸布局**（跨空间选择按 `hatchedit.space_mismatch` 拒绝）；`Style`/`PatternType`（含 **CUSTOM 76=2**）/`PATTERN <内置图案名>`/`PATTERNFILE <path.pat> [<name>]`/`ORIGIN <x> <y>`/`Angle`/`Scale`/`Solid`/`Gradient`/`Color`/`Transparency`/`Layer`/`DrawOrder`/`Recreate Boundary`/`Separate`/`Add-Remove Boundaries`；一条事务/一步撤销；`Associate`/`Disassociate`/`Annotative`/`DRAWORDER BOUNDARY` 属全局范围按名拒绝；**裸 `HATCHEDIT` 打开 Hatch Edit 对话框**（chrome-local；字段来自 `cad_status.hatchEdit`，按依赖顺序组装真实 `HATCHEDIT <option>` 行，本地全量校验，失败不半应用；带参形式不被拦截）；对话框内渐变 ramp/shift、经其它对象的边界增删、预览、继承特性仍 pending |
 | `HATCHGENERATEBOUNDARY` | 完整实现 | 预选择 hatch（模型空间或图纸布局）；每个 loop 一条非关联闭合多段线（同层同空间、保留 bulge、含内岛）；源 hatch 保留；无关联性 |
 | `HATCHSETBOUNDARY` | 完整实现 | 恰好一个 hatch + 一条闭合 Polyline/Circle/**完整 Ellipse**（整椭圆采样为单个 64 点环、无 bulge），共面性校验；部分椭圆按 `hatchsetboundary.open_ellipse` 拒绝且不开事务；用 `HatchGeometry::new` 重建、丢弃旧种子 |
@@ -939,7 +959,7 @@
 | `LAYMRG` | 完整实现 | 选择式：选中对象的层合并到当前层（重写模型/图纸/块内实体 + 删除源层行 + 剪除各图纸视口该层 `layer_overrides` 键），实体补丁 + 布局补丁 + 层行一条事务/一步撤销，重做再次合并；当前层/`0` 层不能作源（与 AutoCAD 一致），**声明的偏离**：目标固定为当前层、无交互 source/target 提示，目标可以是 `0` 层（AutoCAD 是否拒绝未查证）；会话 `LAYERSTATE` 不重写，恢复悬空层仍按 `layerstate.dangling_layer` 拒绝 |
 | `LAYOFF` | 已实现 | — |
 | `LAYON` | 已实现 | — |
-| `LAYOUT` | 完整实现 | `NEW`/`SET`/`DELETE`/`RENAME` 不变；`COPY <source> <new-name>` 在一个校验批次里复制布局行、其全部视口（clip 含旧 3 点形、`model_to_paper` 比例、`layer_overrides`）、图纸空间实体（新 id）与存储的页面设置（标 Authored）；`AcDbViewport` 边框实体不复制并具名报告；`TEMPLATE` 为解析期具名拒绝（本构建无跨图纸模板导入，绝不映射成 `COPY`） |
+| `LAYOUT` | 完整实现 | `NEW`/`SET`/`DELETE`/`RENAME` 不变；`COPY <source> <new-name>` 在一个校验批次里复制布局行、其全部视口（clip 含旧 3 点形、`model_to_paper` 比例、`layer_overrides`）、图纸空间实体（新 id）与存储的页面设置（标 Authored）；`AcDbViewport` 帧实体随视口以新 id 克隆并重指（无别名，诊断 `layout.copy.viewport_frames`；2026-12-20 第九十四轮）；`TEMPLATE` 为解析期具名拒绝（本构建无跨图纸模板导入，绝不映射成 `COPY`） |
 | `LAYOUTMERGE` | 已实现 | 把源布局的图纸空间实体移入目标并删除源布局（plot settings 级联），同一事务/一步撤销；同一布局拒绝 |
 | `LAYOUTWIZARD` | 完整实现 | `LAYOUTWIZARD <name> [<paper> <width> <height>] [ARRANGE <Single|TwoVertical|TwoHorizontal|ThreeVertical|ThreeHorizontal|Four>] [PLOTDEVICE|PLOTSTYLE|TITLEBLOCK <name>]`：创建布局 + 应用 Authored 纸张 + 按该纸张生成等分格视口（复用 `VPORTS` 的 `grid_viewports_on_sheet`），布局行/视口/页面设置同一条 `LayoutPatch`/一步撤销；未知排列/未知键/重复键/缺值逐条具名拒绝且不写；打印设备、打印样式表与标题栏按请求逐条 `layoutwizard.*_not_implemented`（明说未应用），交互式向导提示属全局范围 |
 | `LAYTHW` | 完整实现 | 无选择输入（载荷即拒绝）；解冻全部图层——绘图级 `frozen` 标志与**每个图纸布局、每个视口**的冻结覆盖（`PaperViewport.layer_overrides` 中值为 `true` 的项；显式 `false` 覆盖、视口裁剪/矩阵与 `frozen_in_new_viewport` 保留）一次清除；层补丁 + 布局补丁同一事务/一步撤销，重做再次清除 |
@@ -1026,7 +1046,7 @@
 | `MTEDIT` | 部分实现 | `TEXTEDIT` 的别名（同一 `CommandId`/路径）；编辑当前单选的 Text/MText/MULTILEADER 字符串；无第二编辑路径 |
 | `MTEXT` | 部分实现 | 两角宽度模型；无行距/分栏/背景填充；**2026-12-20**：格式写回纯模型 `text-format-edit.ts`（Bold/Italic/Underline/Color 可逆、全文/UTF-16 区间、未知码保留、畸形拒绝）存在但**未接 UI** |
 | `MULTIPLE` | 完整实现 | 裸命令武装「下一次捕获命令」，`MULTIPLE <捕获命令>` 武装指定命令；每次成功确认后经唯一捕获确认漏斗重开同一捕获（`multiple.repeated`），`Esc`/`CANCEL` 停止（清除武装），重开失败 `multiple.repeat_failed`，512 次守卫 `multiple.repeat_limit`；裸命令首次确认后固定为该命令；一次性/测量命令无捕获可重开，按名 `multiple.not_repeatable` 拒绝且不武装；会话状态 only，无库写/修订/历史。 |
-| `MVIEW` | 完整实现 | 矩形（2 点）与**多边形（≥3 点）视口创建**，两种形状都真实渲染（多边形裁剪对折线/圆锥曲线/网格/图像全支持）；导入的多边形视口边界经组 340 解析后同样渲染；退化/自交/非共面按名拒绝 |
+| `MVIEW` | 完整实现 | 矩形（2 点）与**多边形（≥3 点）视口创建**，两种形状都真实渲染（多边形裁剪对折线/圆锥曲线/网格/图像全支持）；导入的多边形视口边界经组 340 解析后同样渲染；退化/自交/非共面按名拒绝；同一次写入链接一个 `AcDbViewport` 帧实体（minor 63；选中帧属性只读 4 行，几何编辑 `viewport.not_a_polyline`，属性写 `viewport.read_only`），`hide_plot`/图层 Plot 列走打印窄规则 |
 | `MVSETUP` | 部分实现 | `MVSETUP <rows> <cols> <scale>` 在活动图纸布局建等分视口网格并设比例；非 AutoCAD Standard 配置；无 Align/Create/Options/title-block 提示 |
 | `NAVBAR` | 部分实现 | 真实设置写入 `NAVBAR [ON\|OFF]`（持久化导航栏可见性）；无 SteeringWheels/ShowMotion/3Dconnexion。 |
 | `NAVSMOTION` | 部分实现 | 具名拒绝（`navsmotion.unsupported: this build has no 3D navigation/ViewCube model`）。 |
@@ -1349,7 +1369,7 @@
 | `VPMAX` | 完整实现 | 真实最大化编辑态：保存相机+视图模式+工作平面+空间的 `ViewSnapshot`，`VPMIN` 位级恢复；一次一个视口；无宿主差异化渲染（全局宿主/像素边界，不计命令缺口） |
 | `VPMIN` | 完整实现 | 位级恢复 `VPMAX` 快照并清标记；空状态 `vpmin.nothing_to_restore` 是可重入 no-op，不是缺口 |
 | `VPOINT` | 部分实现 | 向量或 `TOP/BOTTOM/FRONT/BACK/LEFT/RIGHT`；零/非有限向量拒绝；不改模型；向量形式进入 3D 透视 |
-| `VPORTS` | 部分实现 | 在活动图纸布局创建等分格视口网格：显式 `rows×cols`（四角 clip、`model_per_paper=1`）或**对称标准配置** `SINGLE`/`2 VERTICAL 或 HORIZONTAL`/`3 VERTICAL 或 HORIZONTAL`/`4 [EQUAL]`（同一网格助手），一条事务/一步撤销；模型空间按 `vports.paper_space_required` 拒绝（无模型空间视口配置模型）；命名配置（`SAVE`/`RESTORE`/`DELETE`/`JOIN`）按 `vports.named_configuration_not_implemented` 拒绝（无持久化命名视口表，新 `.ymodel` table/minor 不在本切片），非对称标准配置（`Three:Left` 等）按 `vports.asymmetric_configuration_not_implemented` 拒绝且不近似 |
+| `VPORTS` | 部分实现 | 在活动图纸布局创建等分格视口网格：显式 `rows×cols`（四角 clip、`model_per_paper=1`）或**对称标准配置** `SINGLE`/`2 VERTICAL 或 HORIZONTAL`/`3 VERTICAL 或 HORIZONTAL`/`4 [EQUAL]`（同一网格助手），同一 combined write 建配置视口及其 `AcDbViewport` 帧实体（minor 63），一条事务/一步撤销；模型空间按 `vports.paper_space_required` 拒绝（无模型空间视口配置模型）；命名配置（`SAVE`/`RESTORE`/`DELETE`/`JOIN`）按 `vports.named_configuration_not_implemented` 拒绝（无持久化命名视口表，新 `.ymodel` table/minor 不在本切片），非对称标准配置（`Three:Left` 等）按 `vports.asymmetric_configuration_not_implemented` 拒绝且不近似 |
 | `VPSCALE` | 完整实现 | 设置 **`CVPORT` 当前视口**的比例（无索引），显式索引可指定视口；存储对角线 `1/factor` 并重算平移以保留模型锚点；越界索引 `vpscale.unknown_viewport`；一条事务/一步撤销 |
 | `VPSYNC` | 完整实现 | `VPSYNC [<master>]`：把 **0 基** 主视口（默认 `0`）的 `model_to_paper` 复制到同布局其余视口；索引按视口数校验（越界 `vpsync.master_out_of_range`、不 clamp），主视口自身不改写；一条事务/一步撤销，已同步为 `vpsync.unchanged` 空操作 |
 | `VSCURRENT` | 部分实现 | 会话级 **3D body 视觉样式**（**默认 SHADED**，与 AutoCAD 的 2D-wireframe 初始值**有意偏离**，以保留 token 前的填充网格显示）；接受 `WIREFRAME`/`2DWIREFRAME`/`2D` → wireframe（有存储 body 边线用边线，否则用去重三角形边段），`SHADED`/`SHADEDWITHEDGES` → 填充；其余样式 `vscurrent.style_not_implemented` | **仅 body**（只切 `RepresentationContext::body_wireframe`，其它几何不变）；无库写/无 revision/无历史；保存与矢量出图**不接收**该标志（出图仍为阴影/填充）；契约证据 only，像素/GPU NOT VERIFIED |
@@ -1815,8 +1835,8 @@
 | 410 | `-GROUP` | 完整实现 | Creates and manages saved sets of objects called groups. | `GROUP` 的别名（同一 `CommandId`/持久编组表路径）；建组/改名/增删成员各一条事务一步撤销，DXF/DWG 导入导出 `AcDbGroup` |
 | 411 | `GROUP` | 完整实现 | Creates and manages saved sets of objects called groups. | 持久编组表（`tables/groups.json`，minor 17，上限 64、名字大小写不敏感）；裸命令/`LIST` 只读、`CREATE` 从选择集建组、`DELETE` 只移除名字；一条事务/一步撤销；DXF/DWG 按 `AcDbGroup` 导入导出（名字经 `ACAD_GROUP` 字典） |
 | 412 | `GROUPEDIT` | 完整实现 | Adds and removes objects from the selected group, or renames a selected group. | `ADD`/`REMOVE` 从选择集或键入实体 id 增删、`RENAME`（允许仅改大小写）；持久编组表一条事务/一步撤销；不写实体几何 |
-| 413 | `-HATCH` | 完整实现 | Uses command prompts to fill an enclosed area or selected objects with a hatch pattern, solid fill, or gradient fill. | `HATCH` 的命令行拼写；同一解析器/处理器与同一支持域（整实体闭合边界 + LINE/ARC 边链；solid/user/predefined/gradient 与 `PATTERN`/`PATTERNFILE`）；hatch 写入边界所在空间（模型空间或同一图纸布局，`hatch.block_space`/`hatch.mixed_space` 按名拒绝）；创建期关联性与实时预览属全局范围；**2026-12-20** Pick points 载荷接 `HatchPickOptions`（创建期边界集/Remove/Add；前端捕获仍为默认空选项） |
-| 414 | `HATCH` | 完整实现 | Fills an enclosed area or selected objects with a hatch pattern, solid fill, or gradient fill. | 整实体闭合边界（`Circle`/完整 `Ellipse`/闭合 `Polyline`）+ `LINE`/`ARC` 边链；**`HATCH PATTERN <name>` 与 `HATCH PATTERNFILE <path.pat> [<name>]`**（文件优先→内置回退；无名的文件须恰好一个图案；组 76 = 2/1）；solid/user/predefined/gradient 四种会话填充与角度/比例/`HPDOUBLE`/样式；hatch 写入边界所在空间（模型空间走共享漏斗、图纸布局走布局自身 draw-order；块定义/混合空间按名拒绝）；空边界 `hatch.selection`、未知/缺名/文件读失败逐条具名拒绝；**裸 `HATCH` 现按 Pick points 捕获**（内部点 ≥1、Enter 应用；多种子合并、重复环折叠；无 `HPGAPTOL`/关联性/预览），而 `HATCH PATTERN`/`PATTERNFILE` 的 typed 形式仍以当前选择为边界。**创建期边界选项（2026-12-20）**：Pick points 载荷 `HatchPickOptions { boundary_set, excluded, additions }` 已接管线（边界集/Remove/Add 行为与拒绝码同 `HATCH` 行）；前端捕获仍发送默认空选项。**全局范围**：创建期关联性（`HatchGeometry` 只存派生环，无边界句柄/反应器）、实时预览与图案选择对话框 |
+| 413 | `-HATCH` | 完整实现 | Uses command prompts to fill an enclosed area or selected objects with a hatch pattern, solid fill, or gradient fill. | `HATCH` 的命令行拼写；同一解析器/处理器与同一支持域（整实体闭合边界 + LINE/ARC 边链；solid/user/predefined/gradient 与 `PATTERN`/`PATTERNFILE`）；hatch 写入边界所在空间（模型空间或同一图纸布局，`hatch.block_space`/`hatch.mixed_space` 按名拒绝）；创建期关联性与实时预览属全局范围；**2026-12-20 第九十四轮**：Pick points 载荷与前端捕获/会话选择子/Ribbon 三行均接 `HatchPickOptions`（边界集/Remove/Add 从当前真实选择取 refs；`cad_status.tool.hatchPick` 计数摘要） |
+| 414 | `HATCH` | 完整实现 | Fills an enclosed area or selected objects with a hatch pattern, solid fill, or gradient fill. | 整实体闭合边界（`Circle`/完整 `Ellipse`/闭合 `Polyline`）+ `LINE`/`ARC` 边链；**`HATCH PATTERN <name>` 与 `HATCH PATTERNFILE <path.pat> [<name>]`**（文件优先→内置回退；无名的文件须恰好一个图案；组 76 = 2/1）；solid/user/predefined/gradient 四种会话填充与角度/比例/`HPDOUBLE`/样式；hatch 写入边界所在空间（模型空间走共享漏斗、图纸布局走布局自身 draw-order；块定义/混合空间按名拒绝）；空边界 `hatch.selection`、未知/缺名/文件读失败逐条具名拒绝；**裸 `HATCH` 现按 Pick points 捕获**（内部点 ≥1、Enter 应用；多种子合并、重复环折叠；无 `HPGAPTOL`/关联性/预览），而 `HATCH PATTERN`/`PATTERNFILE` 的 typed 形式仍以当前选择为边界。**创建期边界选项（2026-12-20）**：Pick points 载荷 `HatchPickOptions { boundary_set, excluded, additions }` 已接管线（边界集/Remove/Add 行为与拒绝码同 `HATCH` 行）；**2026-12-20 第九十四轮**：前端捕获与 Ribbon 三行已发送真实选项并投影 `tool.hatchPick` 摘要。**全局范围**：创建期关联性（`HatchGeometry` 只存派生环，无边界句柄/反应器）、实时预览与图案选择对话框 |
 | 415 | `-HATCHEDIT` | 完整实现 | From the Command prompt, modifies existing hatches or fills. | `HATCHEDIT` 的命令行拼写：同一解析器与同一处理器（含 `ORIGIN` 与 `PATTERNFILE`；全局范围的 `Associate`/`Annotative`/`DRAWORDER BOUNDARY` 同样按名拒绝） |
 |  416 | `HATCHEDIT` | 完整实现 | Modifies an existing hatch or fill. | 多目标；`Style`/`PatternType`/`PATTERN <内置图案名>`/`PATTERNFILE <path.pat> [<name>]`（经宿主文件桥读取用户 `.pat`，单图案/文件优先/内置回退，组 76 = 2 Custom；读取失败逐条具名拒绝）/`ORIGIN <x> <y>`（图案相位原点，导入导出按 pattern 行往返）/`Angle`/`Scale`/`Solid`/`Gradient`/`Color`/`Transparency`/`Layer`/`DrawOrder`/`Recreate Boundary`/`Separate Hatches`/`Add**/**Remove Boundaries`，一条事务/一步撤销。**全局范围**：`Associate`/`Disassociate`/`Annotative`（无关联/反应器模型）、`DRAWORDER BOUNDARY`（无边界实体 id，属于同一反应器模型）、逐 loop 原点。**交互对话框自 2026-12-19 起已实现**（裸 `HATCHEDIT`，字段由 `cad_status.hatchEdit` 播种；渐变 ramp/边界增删/预览/继承仍 pending） |
 | 417 | `HATCHGENERATEBOUNDARY` | 完整实现 | Creates a non-associated polyline around a selected hatch. | 预选择 hatch（模型空间或图纸布局）；每个 loop 一条非关联闭合多段线（同层同空间、保留 bulge、含内岛）；源 hatch 保留；无关联性 |
@@ -1885,7 +1905,7 @@
 | 480 | `LAYMRG` | 完整实现 | Merges selected layers into a target layer, removing them from the drawing. | 选择式：选中对象的层合并到当前层（重写模型/图纸/块内实体 + 删除源层行 + 剪除各图纸视口该层覆盖键），实体/布局/层行一条事务/一步撤销；当前层与 `0` 层不能作源；目标固定为当前层（声明的偏离）。 |
 | 481 | `LAYOFF` | 已实现 | Turns off the layer of a selected object. | — |
 | 482 | `LAYON` | 已实现 | Turns on all layers in the drawing. | — |
-| 483 | `LAYOUT` | 完整实现 | Creates and modifies drawing layouts. | `NEW`/`SET`/`DELETE`/`RENAME` 不变；`COPY <source> <new-name>` 在一个校验批次里复制布局行、其全部视口（clip 含旧 3 点形、`model_to_paper` 比例、`layer_overrides`）、图纸空间实体（新 id）与存储的页面设置（标 Authored）；`AcDbViewport` 边框实体不复制并具名报告；`TEMPLATE` 为解析期具名拒绝（本构建无跨图纸模板导入，绝不映射成 `COPY`） |
+| 483 | `LAYOUT` | 完整实现 | Creates and modifies drawing layouts. | `NEW`/`SET`/`DELETE`/`RENAME` 不变；`COPY <source> <new-name>` 在一个校验批次里复制布局行、其全部视口（clip 含旧 3 点形、`model_to_paper` 比例、`layer_overrides`）、图纸空间实体（新 id）与存储的页面设置（标 Authored）；`AcDbViewport` 帧实体随视口以新 id 克隆并重指（无别名，诊断 `layout.copy.viewport_frames`；2026-12-20 第九十四轮）；`TEMPLATE` 为解析期具名拒绝（本构建无跨图纸模板导入，绝不映射成 `COPY`） |
 | 484 | `LAYOUTMERGE` | 已实现 | Combines specified layouts into a single layout. | 把源布局的图纸空间实体移入目标并删除源布局（plot settings 级联），同一事务/一步撤销；同一布局拒绝 |
 | 485 | `LAYOUTWIZARD` | 完整实现 | Creates a new layout tab and specifies page and plot settings. | 创建布局 + Authored 纸张 + 等分格视口排列（复用 `VPORTS` 网格助手），一条 `LayoutPatch`/一步撤销；未知排列/键具名拒绝；打印设备/打印样式/标题栏按请求逐条明说未实现，交互提示属全局范围。 |
 | 486 | `LAYTHW` | 完整实现 | Thaws all layers in the drawing. | 无选择输入（载荷即拒绝）；解冻全部图层：绘图级 `frozen` 标志 + 每个图纸布局/视口的冻结覆盖（保留显式 `false` 覆盖、视口裁剪/矩阵与 `frozen_in_new_viewport`）；层补丁 + 布局补丁一条事务/一步撤销。 |
@@ -1979,7 +1999,7 @@
 | 574 | `-MTEXT` | 部分实现 | Creates a multiline text object. | `MTEXT` 创建工具的别名（同一两角 + 终端文本捕获）；无第二实现 |
 | 575 | `MTEXT` | 部分实现 | Creates a multiline text object. | 两角宽度模型；无行距/分栏/背景填充 |
 | 576 | `MULTIPLE` | 完整实现 | Repeats the next command until canceled. | 裸命令/`MULTIPLE <捕获命令>` 武装捕获重复：每次成功确认后经唯一确认漏斗重开同一捕获（`multiple.repeated`），`Esc`/`CANCEL` 停止，重开失败 `multiple.repeat_failed`，512 次守卫 `multiple.repeat_limit`；一次性/测量命令按名 `multiple.not_repeatable` 拒绝且不武装；无库写/修订/历史。 |
-| 577 | `MVIEW` | 完整实现 | Creates and controls layout viewports. | 矩形（2 点）与多边形（≥3 点）视口创建并真实渲染；导入的多边形边界（DXF 组 340 → 边界实体）解析为真多边形；退化/自交/非共面按 `mview.*`/`viewport.polygon_*` 拒绝 |
+| 577 | `MVIEW` | 完整实现 | Creates and controls layout viewports. | 矩形（2 点）与多边形（≥3 点）视口创建并真实渲染；导入的多边形边界（DXF 组 340 → 边界实体）解析为真多边形；退化/自交/非共面按 `mview.*`/`viewport.polygon_*` 拒绝；同一次写入链接一个 `AcDbViewport` 帧实体（minor 63；选中帧属性只读 4 行，几何编辑 `viewport.not_a_polyline`，属性写 `viewport.read_only`），`hide_plot`/图层 Plot 列走打印窄规则 |
 | 578 | `MVSETUP` | 部分实现 | Sets up the specifications of a drawing. | `MVSETUP <rows> <cols> <scale>` 在活动图纸布局建等分视口网格并设比例；非 AutoCAD Standard 配置；无 Align/Create/Options/title-block 提示 |
 | 579 | `NAVBAR` | 部分实现 | Provides access to viewing tools from a unified interface. | 真实设置写入 `NAVBAR [ON\|OFF]`（持久化导航栏可见性）；无 SteeringWheels/ShowMotion/3Dconnexion。 |
 | 580 | `NAVSMOTION` | 部分实现 | Provides an on-screen display for creating and playing back cinematic camera animations for design review, presentation, and bookmark-style navigation. | 具名拒绝（`navsmotion.unsupported: this build has no 3D navigation/ViewCube model`）。 |
@@ -2345,7 +2365,7 @@
 | 940 | `VPMIN` | 部分实现 | Restores the current layout viewport. | 恢复会话标记；空状态 `vpmin.nothing_to_restore` |
 | 941 | `VPOINT` | 部分实现 | Sets the viewing direction for a 3D visualization of the drawing. | 向量或 `TOP/BOTTOM/FRONT/BACK/LEFT/RIGHT`；零/非有限向量拒绝；不改模型；向量形式进入 3D 透视 |
 | 942 | `-VPORTS` | 部分实现 | Creates multiple viewports in model space or paper space. | `VPORTS` 的别名，同一实现；同一边界（显式网格 + 对称标准配置；命名/非对称配置具名拒绝） |
-| 943 | `VPORTS` | 部分实现 | Creates multiple viewports in model space or in a layout (paper space). | 在活动图纸布局创建等分格视口网格：显式 `rows×cols` 或对称标准配置 `SINGLE`/`2`/`3`/`4`（同一网格助手），一条事务/一步撤销；模型空间按 `vports.paper_space_required` 拒绝（无模型空间视口配置模型）；命名配置按 `vports.named_configuration_not_implemented` 拒绝（无持久化命名视口表，新 `.ymodel` table/minor 不在本切片），非对称标准配置按 `vports.asymmetric_configuration_not_implemented` 拒绝且不近似 |
+| 943 | `VPORTS` | 部分实现 | Creates multiple viewports in model space or in a layout (paper space). | 在活动图纸布局创建等分格视口网格：显式 `rows×cols` 或对称标准配置 `SINGLE`/`2`/`3`/`4`（同一网格助手），同一 combined write 建配置视口及其 `AcDbViewport` 帧实体（minor 63），一条事务/一步撤销；模型空间按 `vports.paper_space_required` 拒绝（无模型空间视口配置模型）；命名配置按 `vports.named_configuration_not_implemented` 拒绝（无持久化命名视口表，新 `.ymodel` table/minor 不在本切片），非对称标准配置按 `vports.asymmetric_configuration_not_implemented` 拒绝且不近似 |
 | 944 | `VPSCALE` | 完整实现 | On a layout, displays the scale of the current viewport or of a selected layout viewport. | 目标为 `CVPORT` 当前视口（无索引）或显式索引；写对角线 `1/factor` 并保留模型锚点；越界 `vpscale.unknown_viewport`；一条事务/一步撤销 |
 | 945 | `VPSYNC` | 完整实现 | Aligns the views in one or more adjacent layout viewports with a master layout viewport. | `VPSYNC [<master>]`：把**0 基**主视口（默认 `0`）的 `model_to_paper` 复制到同布局其余视口；索引按视口数校验（越界 `vpsync.master_out_of_range`、不 clamp），主视口自身不改写；一条事务/一步撤销，已同步为 `vpsync.unchanged` 空操作 |
 | 946 | `VSCURRENT` | 部分实现 | Sets the visual style in the current viewport. | 会话级 **3D body 视觉样式**（**默认 SHADED**，与 AutoCAD 的 2D-wireframe 初始值**有意偏离**，以保留 token 前的填充网格显示）；接受 `WIREFRAME`/`2DWIREFRAME`/`2D` → wireframe（有存储 body 边线用边线，否则用去重三角形边段），`SHADED`/`SHADEDWITHEDGES` → 填充，其余样式 `vscurrent.style_not_implemented`；**仅 body**（只切 `RepresentationContext::body_wireframe`，其它几何不变），无库写/无 revision/无历史，保存与矢量出图不接收该标志；契约证据 only，像素/GPU NOT VERIFIED |

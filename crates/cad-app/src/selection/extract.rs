@@ -198,11 +198,13 @@ pub fn entity_property_rows(
     }
     rows.extend(geometry_property_rows(&entity.geometry));
     rows.extend(display_property_rows(database, reference, entity));
-    // An `AcDbViewport` frame is objectified viewport machinery: its rows are
-    // read-only and the real viewport row contributes its locked / hide-plot /
-    // source-handle fields. The lookup is by the 1:1 `frame` link; an unlinked
-    // imported frame (sheet viewport, off viewport) keeps only the identity and
-    // geometry rows, all read-only.
+    // An `AcDbViewport` frame is objectified viewport machinery: the real
+    // viewport row contributes its locked / hide-plot / source-handle fields.
+    // The two row flags (`viewport_locked`, `viewport_hide_plot`) are writable
+    // through `SETENTITYPROPERTY` (they land on the linked `PaperViewport` row);
+    // every other frame row stays read-only. The lookup is by the 1:1 `frame`
+    // link; an unlinked imported frame (sheet viewport, off viewport) keeps
+    // only the identity and geometry rows, all read-only.
     if entity.object.type_key == "AcDbViewport" {
         if let Some((layout, viewport)) = database.layouts().find_map(|layout| {
             layout
@@ -232,7 +234,7 @@ pub fn entity_property_rows(
             ));
         }
         for row in &mut rows {
-            row.editable = false;
+            row.editable = matches!(row.key.as_ref(), "viewport_locked" | "viewport_hide_plot");
         }
     }
     // BIM semantics (ADR-0042 D4) come last: an element without a `bim` block

@@ -17,12 +17,12 @@ use cad_app::{CommandId, CommandPayload, ExtendedCommandId};
 
 use super::commands::{
     parse_alignspace_argument, parse_layout_argument, parse_layoutmerge_argument,
-    parse_layoutwizard_argument, parse_layvpi_argument, parse_mview_argument,
+    parse_layoutwizard_argument, parse_layvpi_argument, parse_mview_command,
     parse_pagesetup_argument, parse_psetupin_argument, parse_vpclip_argument,
-    parse_vports_argument, parse_vpscale_argument, parse_vpsync_argument, ALIGNSPACE_SELECTOR,
-    DASH_PAGESETUP_SELECTOR, DASH_PSETUPIN_SELECTOR, LAYOUTMERGE_SELECTOR, LAYOUTWIZARD_SELECTOR,
-    LAYOUT_SELECTOR, LAYVPI_SELECTOR, MVIEW_SELECTOR, PAGESETUP_SELECTOR, PSETUPIN_SELECTOR,
-    VPCLIP_SELECTOR, VPORTS_SELECTOR, VPSCALE_SELECTOR, VPSYNC_SELECTOR,
+    parse_vports_argument, parse_vpscale_argument, parse_vpsync_argument, MViewCommandArgument,
+    ALIGNSPACE_SELECTOR, DASH_PAGESETUP_SELECTOR, DASH_PSETUPIN_SELECTOR, LAYOUTMERGE_SELECTOR,
+    LAYOUTWIZARD_SELECTOR, LAYOUT_SELECTOR, LAYVPI_SELECTOR, MVIEW_SELECTOR, PAGESETUP_SELECTOR,
+    PSETUPIN_SELECTOR, VPCLIP_SELECTOR, VPORTS_SELECTOR, VPSCALE_SELECTOR, VPSYNC_SELECTOR,
 };
 use super::CadSession;
 
@@ -100,20 +100,24 @@ impl CadSession {
         self.dispatch_payload(id, CommandPayload::Layout(Box::new(payload)))
     }
 
-    /// Dispatch one typed `MVIEW <minx> <miny> <maxx> <maxy>` line.
+    /// Dispatch one typed `MVIEW` line.
     ///
-    /// The four corners ride the ordinary [`CommandPayload::Points`] channel the
-    /// other two-corner commands use; the application validates the paper space
-    /// and the rectangle ordering again before writing one viewport.
+    /// The rectangle corners and `MVIEW POLY` points ride the ordinary
+    /// [`CommandPayload::Points`] channel the other two-corner commands use;
+    /// `MVIEW LOCK|UNLOCK` and `MVIEW HIDEPLOT ON|OFF` ride a
+    /// `LayoutPayload::ViewportState` on the same `MVIEW` command. The
+    /// application validates paper space, the viewport target and the
+    /// geometry again before writing one viewport/row.
     pub(super) fn mview_argument(&self, argument: &str, _text: &str) -> Result<(), String> {
-        let (min, max) = match parse_mview_argument(argument) {
-            Ok(pair) => pair,
+        let parsed = match parse_mview_command(argument) {
+            Ok(parsed) => parsed,
             Err(reason) => return self.refuse_argument(reason),
         };
         self.core.record_command(MVIEW_SELECTOR);
-        self.dispatch_payload(
-            CommandId::Extended(ExtendedCommandId::MView),
-            CommandPayload::Points(vec![min, max]),
-        )
+        let payload = match parsed {
+            MViewCommandArgument::Points(points) => CommandPayload::Points(points),
+            MViewCommandArgument::Layout(payload) => CommandPayload::Layout(Box::new(payload)),
+        };
+        self.dispatch_payload(CommandId::Extended(ExtendedCommandId::MView), payload)
     }
 }

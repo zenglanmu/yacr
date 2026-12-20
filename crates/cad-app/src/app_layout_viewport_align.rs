@@ -135,6 +135,14 @@ impl Application {
                 layout_id.0
             ))
         })?;
+        if viewport.locked {
+            return Err(CadError::Unsupported(format!(
+                "alignspace.viewport_locked: layout {} viewport 0 is display-locked; unlock it \
+                 with MVIEW UNLOCK (or the viewport_locked property) before aligning; nothing \
+                 was changed",
+                layout_id.0
+            )));
+        }
         // paper = (model - t) * paper_per_model, so `model_a` lands on `paper_a`
         // when t = model_a - paper_a * model_per_paper.
         let translation_x = model_a.x - paper_a.x * model_per_paper;
@@ -251,6 +259,16 @@ impl Application {
                 "vpsync.invalid_master: viewport {master_index} of layout {} stores a non-finite \
                  or non-uniform model_to_paper scale ({scale_x}, {scale_y}); only a uniform \
                  pan+zoom alignment can be copied",
+                layout_id.0
+            )));
+        }
+        if let Some(index) = viewports.iter().enumerate().find_map(|(index, viewport)| {
+            (index != master_index as usize && viewport.locked && viewport.model_to_paper != master)
+                .then_some(index)
+        }) {
+            return Err(CadError::Unsupported(format!(
+                "vpsync.viewport_locked: layout {} viewport {index} is display-locked and would \
+                 change; unlock it with MVIEW UNLOCK before VPSYNC; nothing was changed",
                 layout_id.0
             )));
         }

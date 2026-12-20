@@ -212,6 +212,22 @@ impl Application {
         if let Some(text_style) = parsed.text_style {
             session.drafting_extras.set_current_text_style(text_style);
         }
+        // The seven dynamic-input preference tokens: the session mirror is
+        // updated here; the host persists a changed mirror after the command
+        // returns through the one settings path.
+        for (setting, value) in [
+            (DynInputSetting::PiVis, parsed.dyn_pi_vis),
+            (DynInputSetting::PiCoords, parsed.dyn_pi_coords),
+            (DynInputSetting::PiFormat, parsed.dyn_pi_format),
+            (DynInputSetting::DiGrip, parsed.dyn_digrip),
+            (DynInputSetting::DiVis, parsed.dyn_di_vis),
+            (DynInputSetting::Tooltips, parsed.dyn_tooltips),
+            (DynInputSetting::InfoTips, parsed.dyn_info_tips),
+        ] {
+            if let Some(value) = value {
+                session.set_dyn_input_setting(setting, value)?;
+            }
+        }
 
         let mut rows: Vec<Diagnostic> = assignments
             .iter()
@@ -342,6 +358,14 @@ struct ParsedAssignments {
     lineweight: Option<String>,
     transparency: Option<String>,
     text_style: Option<String>,
+    // The seven dynamic-input preference tokens (`DYNPIVIS`..`DYNINFOTIPS`).
+    dyn_pi_vis: Option<u8>,
+    dyn_pi_coords: Option<u8>,
+    dyn_pi_format: Option<u8>,
+    dyn_digrip: Option<u8>,
+    dyn_di_vis: Option<u8>,
+    dyn_tooltips: Option<u8>,
+    dyn_info_tips: Option<u8>,
 }
 
 impl ParsedAssignments {
@@ -602,6 +626,23 @@ impl ParsedAssignments {
                         ))
                     })?;
                     parsed.text_style = Some(style.name.clone());
+                }
+                name if DynInputSetting::from_name(name).is_some() => {
+                    let setting = DynInputSetting::from_name(name)
+                        .expect("the guarded token resolves to its dynamic-input setting");
+                    let expected = format!("one integer in {}", setting.range_text());
+                    let parsed_value = setting
+                        .parse_value(value)
+                        .ok_or_else(|| invalid_value(&name, value, &expected))?;
+                    match setting {
+                        DynInputSetting::PiVis => parsed.dyn_pi_vis = Some(parsed_value),
+                        DynInputSetting::PiCoords => parsed.dyn_pi_coords = Some(parsed_value),
+                        DynInputSetting::PiFormat => parsed.dyn_pi_format = Some(parsed_value),
+                        DynInputSetting::DiGrip => parsed.dyn_digrip = Some(parsed_value),
+                        DynInputSetting::DiVis => parsed.dyn_di_vis = Some(parsed_value),
+                        DynInputSetting::Tooltips => parsed.dyn_tooltips = Some(parsed_value),
+                        DynInputSetting::InfoTips => parsed.dyn_info_tips = Some(parsed_value),
+                    }
                 }
                 _ => unreachable!("the closed set was checked above"),
             }

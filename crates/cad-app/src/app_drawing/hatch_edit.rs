@@ -195,7 +195,7 @@ fn rebuild(
     hatch: &HatchGeometry,
     fill: HatchFill,
     pattern_type: HatchPatternType,
-) -> SemanticGeometry {
+) -> CadResult<SemanticGeometry> {
     let (rebuilt, _reasons) = HatchGeometry::from_import(
         hatch.loops().to_vec(),
         hatch.plane(),
@@ -206,7 +206,31 @@ fn rebuild(
         pattern_type,
     );
     let rebuilt = rebuilt.with_pattern_origin(hatch.pattern_origin());
-    SemanticGeometry::Hatch(Box::new(rebuilt))
+    let rebuilt = rebuilt.with_associativity(hatch.assoc().cloned())?;
+    Ok(SemanticGeometry::Hatch(Box::new(rebuilt)))
+}
+
+/// Remap an association record when the loop set is split or filtered.
+///
+/// `new_to_old[i]` is the old loop index that becomes loop `i`; a new loop with
+/// no old path simply stays unassociated. Returns `None` when nothing remains
+/// (no association on the source, or no surviving associated loop).
+pub(super) fn remap_association(
+    assoc: Option<&HatchAssociativity>,
+    new_to_old: &[usize],
+) -> Option<HatchAssociativity> {
+    let assoc = assoc?;
+    let mut paths = Vec::new();
+    for (new_index, old_index) in new_to_old.iter().enumerate() {
+        if let Some(path) = assoc
+            .paths()
+            .iter()
+            .find(|path| path.loop_index == *old_index)
+        {
+            paths.push(HatchAssocPath::new(new_index, path.boundaries.clone()));
+        }
+    }
+    (!paths.is_empty()).then(|| HatchAssociativity::new(paths))
 }
 
 impl Application {
@@ -255,8 +279,9 @@ impl Application {
             HatchEditOption::Associate | HatchEditOption::Disassociate => {
                 return Err(unsupported(
                     "no_association",
-                    "this build stores non-associative hatches; there is no association record to \
-                     add or remove",
+                    "HATCHEDIT ASSOCIATE/DISASSOCIATE is not wired: a hatch records its boundary \
+                     association at creation/import, and boundary edits do not update the hatch \
+                     automatically",
                 ))
             }
             HatchEditOption::Annotative => {
@@ -273,11 +298,10 @@ impl Application {
             HatchEditOption::DrawOrder(HatchDrawOrder::BehindBoundary) => {
                 return Err(unsupported(
                     "draw_order_boundary",
-                    "DRAWORDER BOUNDARY needs the hatch's boundary entities, and this build \
-                     stores none: the HATCH record's boundary handles (group 97/330) are read by \
-                     the importer but not kept in the domain hatch (only the derived loops are), \
-                     and an entity-id record would need the invalidation/reactor model this build \
-                     refuses. Use BEHIND or FRONT",
+                    "DRAWORDER BOUNDARY is not derived from the recorded boundary association: \
+                     the hatch stores its boundary entity ids (for identification/provenance \
+                     only), not the per-loop draw-order block the boundary edit would need. Use \
+                     BEHIND or FRONT",
                 ))
             }
             _ => {}

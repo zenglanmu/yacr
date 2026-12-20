@@ -39,8 +39,9 @@
 //! * a self-intersecting face is refused by the `HatchGeometry::new` validator
 //!   (never repaired); the walk itself only refuses an inconsistent fan
 //!   (`hatch.boundary_face_degenerate`), which no valid input can trigger;
-//! * boundary entities are retained (no associativity), one transaction / one
-//!   undo step on the active layer;
+//! * boundary entities are retained with a recorded boundary association
+//!   (record only: boundary edits do not update the hatch automatically), one
+//!   transaction / one undo step on the active layer;
 //! * the existing `HatchGeometry::new` creation-path validator measures the
 //!   loop's **chords**, so its chord/bulge blind spot still applies here.
 //!

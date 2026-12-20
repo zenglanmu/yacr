@@ -106,6 +106,19 @@ function isPsetupinArgument(argument: string): boolean {
 
 /** The parser for the one typed-argument form a selector accepts. */
 export type { ArgumentSpec } from './argument-spec.ts';
+
+/**
+ * Whether a `POLY` tail is coordinate tokens (`x y` pairs or `x,y` tokens).
+ * Only the shape/finiteness is checked locally; the host validates the pair
+ * count and the polygon geometry (`mview.invalid_polygon` /
+ * `vpclip.invalid_polygon`, then `*.degenerate_polygon` / `*.self_intersecting`
+ * / `*.non_coplanar`), so a malformed-but-numeric tail still reaches that
+ * stable refusal.
+ */
+function isPolygonCoordinateTail(argument: string): boolean {
+  return tokens(argument).every(token =>
+    token.split(',').every(part => isSignedDecimal(part.trim())));
+}
 /**
  * The selectors that take a typed argument, with the **local syntax** predicate
  * for that argument.
@@ -246,10 +259,33 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
   '-PSETUPIN': Object.freeze({
     parse: isPsetupinArgument,
   }),
-  /** `MVIEW <minx> <miny> <maxx> <maxy>`: one non-degenerate rectangle. */
+  /**
+   * `MVIEW <minx> <miny> <maxx> <maxy>` (one non-degenerate rectangle),
+   * `MVIEW POLY <x> <y> ...` (polygonal boundary),
+   * `MVIEW LOCK|UNLOCK [<index>]` and `MVIEW HIDEPLOT ON|OFF [<index>]`
+   * (viewport-row state). The named-refusal options (`ON`/`OFF`, `SHADEPLOT`,
+   * `FIT`, `RESTORE`, `LAyer`, `OBJECT`) are admitted by word alone so the
+   * host's own `mview.*_not_implemented` refusal can speak.
+   */
   MVIEW: Object.freeze({
     parse: (argument: string) => {
       const parts = tokens(argument);
+      if (parts.length === 0) return false;
+      const head = parts[0].toUpperCase();
+      if (head === 'POLY' || head === 'POLYGONAL') {
+        return isPolygonCoordinateTail(parts.slice(1).join(' '));
+      }
+      if (head === 'LOCK' || head === 'UNLOCK') {
+        return parts.length === 1 || (parts.length === 2 && /^\d+$/.test(parts[1]));
+      }
+      if (head === 'HIDEPLOT') {
+        const flag = (parts[1] ?? '').toUpperCase();
+        if (flag !== 'ON' && flag !== 'OFF') return false;
+        return parts.length === 2 || (parts.length === 3 && /^\d+$/.test(parts[2]));
+      }
+      if (['ON', 'OFF', 'SHADEPLOT', 'SHADE', 'FIT', 'RESTORE', 'LAYER', 'LA', 'OBJECT'].includes(head)) {
+        return true;
+      }
       if (parts.length !== 4 || !parts.every(isSignedDecimal)) return false;
       return Number(parts[0]) < Number(parts[2]) && Number(parts[1]) < Number(parts[3]);
     },
@@ -260,8 +296,17 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
   VPCLIP: Object.freeze({
     parse: (argument: string) => {
       const parts = tokens(argument);
-      // The host names a non-RECT boundary (`vpclip.polygonal_not_implemented`),
-      // so the chrome admits the shape and lets that refusal speak.
+      if (parts.length === 0) return false;
+      const head = parts[0].toUpperCase();
+      // `OBJECT` uses the selected boundary polyline; `DELETE` is a named host
+      // refusal (`vpclip.delete_not_implemented`), admitted so it can speak.
+      if (head === 'OBJECT' || head === 'DELETE') return parts.length === 1;
+      if (head === 'POLY' || head === 'POLYGONAL') {
+        return isPolygonCoordinateTail(parts.slice(1).join(' '));
+      }
+      // Any other option word with four numeric tokens is admitted so the
+      // host's own `vpclip.unknown_option` / `vpclip.degenerate_rect` refusal
+      // speaks instead of a generic chrome answer.
       return parts.length === 5 && parts.slice(1).every(isSignedDecimal);
     },
   }),

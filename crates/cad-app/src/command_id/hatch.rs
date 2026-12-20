@@ -29,8 +29,10 @@
 //! pipeline (`discover_candidates` → `choose_boundary` → outer loop plus all
 //! nested islands) in the first seed's `+Z` plane; a loop contributed twice is
 //! collapsed, so picking the same region again is not a duplicate-ring refusal.
-//! The discovered boundary entities are retained (no associativity) and the
-//! hatch is one entity in one transaction / one undo step.
+//! The discovered boundary entities are retained with a recorded boundary
+//! association (record only: boundary edits do not update the hatch
+//! automatically), and the hatch is one entity in one transaction / one undo
+//! step.
 //!
 //! ## Creation-time boundary options (`HatchPickOptions`)
 //!
@@ -80,7 +82,7 @@
 //! selection** through the session option selectors (there is no in-canvas
 //! option pick mode; a click still captures an internal point), no
 //! current-viewport default boundary set, **no gap tolerance (`HPGAPTOL`), no
-//! associativity (`HPASSOC`) and no live preview** (the React host cannot paint
+//! `HPASSOC` toggle/editing command and no live preview** (the React host cannot paint
 //! an overlay above the native CAD partition). The selection is read only by
 //! the three option selectors, never as the hatch boundary itself.
 //!
@@ -160,7 +162,8 @@
 //!
 //! ## NOT IMPLEMENTED
 //!
-//! Gap tolerance (`HPGAPTOL`), associativity (`HPASSOC`), an in-canvas
+//! Gap tolerance (`HPGAPTOL`), an `HPASSOC` toggle/editing command, automatic
+//! boundary updates, an in-canvas
 //! creation-time Remove/Add object-pick mode (the option selectors consume the
 //! current selection instead) and the current-viewport boundary-set default,
 //! per-seed undo/remove, the `-HATCH` Draw Boundary polyline form,
@@ -169,9 +172,11 @@
 //! [`crate::CommandId::Gradient`]), a live preview and a per-span dash phase
 //! reset. Work-only. The standalone internal-point selector remains
 //! [`crate::CommandId::HatchPoint`]; the HATCH command's own pick-points form is
-//! `HatchPoints` above. Associativity is the one remaining **model** gap: a
-//! hatch stores its derived loops only, with no boundary-handle/reactor record
-//! to rebuild from.
+//! `HatchPoints` above. The boundary association is recorded (loop index plus
+//! source entity ids, persisted as `assoc.paths` in minor 64 and DXF groups
+//! `71`/`97`/`330`), but it is provenance only: this build has no reactor or
+//! automatic rebuild model, so editing a boundary entity never updates the
+//! hatch.
 
 use crate::PatternFileText;
 use cad_domain::SelectionRef;

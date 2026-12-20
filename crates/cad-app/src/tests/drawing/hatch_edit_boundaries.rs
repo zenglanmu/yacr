@@ -47,6 +47,51 @@ fn edit_selection(
 }
 
 #[test]
+fn hatchedit_add_and_remove_boundaries_keep_and_reorder_the_association() {
+    let (mut app, mut session) =
+        hatch_app(vec![square(1, 0.0, 10.0, 0.0), square(2, 3.0, 7.0, 0.0)]);
+    let id = run(&mut app, &mut session, &[1]).expect("HATCH").objects[0].0;
+    let before = stored_hatch(&app, id);
+    let assoc = before.assoc().expect("creation records the association");
+    assert_eq!(assoc.paths()[0].boundaries, vec![EntityId(1)]);
+
+    edit_selection(
+        &mut app,
+        &mut session,
+        &[id, 2],
+        HatchEditOption::AddBoundaries,
+    )
+    .expect("ADDBOUNDARIES appends loop 1");
+    let added = stored_hatch(&app, id);
+    let assoc = added.assoc().expect("association survives ADDBOUNDARIES");
+    assert_eq!(assoc.paths().len(), 2);
+    assert_eq!(assoc.paths()[0].loop_index, 0);
+    assert_eq!(assoc.paths()[0].boundaries, vec![EntityId(1)]);
+    assert_eq!(assoc.paths()[1].loop_index, 1);
+    assert_eq!(assoc.paths()[1].boundaries, vec![EntityId(2)]);
+
+    edit_selection(
+        &mut app,
+        &mut session,
+        &[id, 1],
+        HatchEditOption::RemoveBoundaries,
+    )
+    .expect("REMOVEBOUNDARIES removes loop 0");
+    let removed = stored_hatch(&app, id);
+    assert_eq!(removed.loops().len(), 1);
+    let assoc = removed
+        .assoc()
+        .expect("association survives REMOVEBOUNDARIES");
+    assert_eq!(assoc.paths().len(), 1);
+    assert_eq!(
+        assoc.paths()[0].loop_index,
+        0,
+        "former loop 1 is remapped to loop 0"
+    );
+    assert_eq!(assoc.paths()[0].boundaries, vec![EntityId(2)]);
+}
+
+#[test]
 fn hatchedit_add_boundaries_appends_a_loop_in_one_undo_step() {
     let (mut app, mut session) = hatch_app(vec![
         square(1, 0.0, 10.0, 0.0),

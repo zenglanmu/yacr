@@ -218,13 +218,28 @@ pub(crate) fn vports_standard_configurations_are_typed_and_unmodelled_forms_refu
 #[test]
 pub(crate) fn vpclip_rect_is_the_only_grammar_and_degenerate_rects_are_named() {
     let session = session_with_layouts(&[(2, "Sheet One", None)]);
+    // Outside paper space every accepted clip form reaches the space check;
+    // a malformed polygon is refused by the parser before dispatch.
+    let malformed = session
+        .command("VPCLIP POLY 0 0 100 50")
+        .expect_err("two polygon points are not a boundary");
+    assert!(malformed.contains("vpclip.invalid_polygon"), "{malformed}");
     let polygon = session
         .command("VPCLIP POLY 0,0 10,0 10,10")
-        .expect_err("a polygonal clip is NOT IMPLEMENTED");
-    assert!(
-        polygon.contains("vpclip.polygonal_not_implemented"),
-        "{polygon}"
-    );
+        .expect_err("a polygonal clip in model space needs paper space");
+    assert!(polygon.contains("vpclip.paper_space_required"), "{polygon}");
+    let object = session
+        .command("VPCLIP OBJECT")
+        .expect_err("VPCLIP OBJECT in model space needs paper space");
+    assert!(object.contains("vpclip.paper_space_required"), "{object}");
+    let delete = session
+        .command("VPCLIP DELETE")
+        .expect_err("VPCLIP DELETE in model space needs paper space");
+    assert!(delete.contains("vpclip.paper_space_required"), "{delete}");
+    let unknown = session
+        .command("VPCLIP BOGUS 0 0 100 50")
+        .expect_err("an unknown VPCLIP option is refused by name");
+    assert!(unknown.contains("vpclip.unknown_option"), "{unknown}");
     let degenerate = session
         .command("VPCLIP RECT 0 0 0 10")
         .expect_err("a zero-width rectangle is degenerate");
@@ -238,6 +253,21 @@ pub(crate) fn vpclip_rect_is_the_only_grammar_and_degenerate_rects_are_named() {
         .command("VPCLIP RECT 0 0 100 50")
         .expect_err("the fixture layout has no viewport to clip");
     assert!(valid.contains("vpclip.no_viewport"), "{valid}");
+    let polygon = session
+        .command("VPCLIP POLY 0 0 10 0 10 10")
+        .expect_err("the fixture layout has no viewport to clip");
+    assert!(polygon.contains("vpclip.no_viewport"), "{polygon}");
+    let object = session
+        .command("VPCLIP OBJECT")
+        .expect_err("the empty fixture has no viewport to clip");
+    assert!(
+        object.contains("vpclip.object_no_selection") || object.contains("vpclip.no_viewport"),
+        "{object}"
+    );
+    let delete = session
+        .command("VPCLIP DELETE")
+        .expect_err("VPCLIP DELETE is a named refusal");
+    assert!(delete.contains("vpclip.delete_not_implemented"), "{delete}");
 }
 #[test]
 pub(crate) fn vpscale_refuses_zero_non_finite_and_unknown_before_the_write() {
@@ -469,5 +499,79 @@ pub(crate) fn psetupin_and_mview_grammars_are_exact() {
     for argument in ["10 20 60", "10 20 10 80", "10 20 60 20", "10 20 NaN 80"] {
         let error = parse_mview_argument(argument).expect_err(argument);
         assert!(error.contains("mview.invalid_rect"), "{argument}: {error}");
+    }
+
+    use crate::session::commands::{parse_mview_command, MViewCommandArgument};
+    let layout = |payload| MViewCommandArgument::Layout(payload);
+    assert_eq!(
+        parse_mview_command("10 20 60.5 80").expect("rectangle parses"),
+        MViewCommandArgument::Points(vec![min, max])
+    );
+    assert_eq!(
+        parse_mview_command("POLY 0,0 10,0 10,10").expect("polygon parses"),
+        MViewCommandArgument::Points(vec![
+            Point3 {
+                x: 0.0,
+                y: 0.0,
+                z: 0.0
+            },
+            Point3 {
+                x: 10.0,
+                y: 0.0,
+                z: 0.0
+            },
+            Point3 {
+                x: 10.0,
+                y: 10.0,
+                z: 0.0
+            },
+        ])
+    );
+    assert_eq!(
+        parse_mview_command("LOCK").expect("LOCK parses"),
+        layout(LayoutPayload::ViewportState {
+            locked: Some(true),
+            hide_plot: None,
+            viewport: None,
+        })
+    );
+    assert_eq!(
+        parse_mview_command("UNLOCK 2").expect("UNLOCK with index parses"),
+        layout(LayoutPayload::ViewportState {
+            locked: Some(false),
+            hide_plot: None,
+            viewport: Some(2),
+        })
+    );
+    assert_eq!(
+        parse_mview_command("HIDEPLOT ON 1").expect("HIDEPLOT ON parses"),
+        layout(LayoutPayload::ViewportState {
+            locked: None,
+            hide_plot: Some(true),
+            viewport: Some(1),
+        })
+    );
+    assert_eq!(
+        parse_mview_command("HIDEPLOT OFF").expect("HIDEPLOT OFF parses"),
+        layout(LayoutPayload::ViewportState {
+            locked: None,
+            hide_plot: Some(false),
+            viewport: None,
+        })
+    );
+    for (argument, code) in [
+        ("ON", "mview.on_off_not_implemented"),
+        ("OFF", "mview.on_off_not_implemented"),
+        ("SHADEPLOT", "mview.shadeplot_not_implemented"),
+        ("FIT", "mview.fit_not_implemented"),
+        ("RESTORE", "mview.restore_not_implemented"),
+        ("LAYER", "mview.layer_not_implemented"),
+        ("OBJECT", "mview.object_not_implemented"),
+        ("LOCK x", "mview.invalid_index"),
+        ("HIDEPLOT MAYBE", "mview.invalid_argument"),
+        ("POLY 0 0 10", "mview.invalid_polygon"),
+    ] {
+        let error = parse_mview_command(argument).expect_err(argument);
+        assert!(error.contains(code), "{argument}: {error}");
     }
 }

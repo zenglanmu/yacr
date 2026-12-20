@@ -16,7 +16,10 @@
 //! The fields stay private: this module is a child of `hatch_entity`, so it can
 //! reach them without widening them to `pub`.
 
-use super::{HatchFill, HatchGeometry, HatchLoop, HatchPatternType, HatchPlane, HatchStyle};
+use super::{
+    HatchAssociativity, HatchFill, HatchGeometry, HatchLoop, HatchPatternType, HatchPlane,
+    HatchStyle,
+};
 use crate::SemanticGeometry;
 
 impl HatchGeometry {
@@ -34,6 +37,7 @@ impl HatchGeometry {
         pixel_size: Option<f64>,
         pattern_type: HatchPatternType,
         pattern_origin: [f64; 2],
+        assoc: Option<HatchAssociativity>,
         display: Vec<SemanticGeometry>,
     ) -> Self {
         HatchGeometry {
@@ -45,6 +49,7 @@ impl HatchGeometry {
             pixel_size,
             pattern_type,
             pattern_origin,
+            assoc,
             display,
         }
     }

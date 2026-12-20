@@ -219,8 +219,8 @@ pub(crate) fn a_line_and_arc_capsule_stitches_with_exact_bulges_and_area() {
         "the stitching tolerance must be named: {message}"
     );
     assert!(
-        message.contains("associative hatch NOT IMPLEMENTED"),
-        "the existing deferral must stay: {message}"
+        message.contains("boundary association recorded as a record only"),
+        "the recorded association must be declared: {message}"
     );
 }
 #[test]

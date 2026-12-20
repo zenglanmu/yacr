@@ -17,7 +17,28 @@ impl<'a> ImporterBuilder<'a> {
     /// the rows were actually used: a solid or gradient fill draws no pattern
     /// rows, so it gets no provenance claim.
     pub(crate) fn hatch_semantics(&mut self, h: &Hatch) -> (SemanticGeometry, Completeness) {
-        let out = Self::hatch_geometry(h);
+        let (out_geometry, completeness, assoc_handles) = Self::hatch_geometry_with_assoc(h);
+        if h.is_associative {
+            if assoc_handles.is_empty() {
+                if self
+                    .reported_reasons
+                    .insert("import.hatch_assoc_no_handles".to_string())
+                {
+                    self.diagnostics.push(Diagnostic {
+                        object: None,
+                        code: "import.hatch_assoc_no_handles".into(),
+                        message: "one or more HATCH records set the associative flag (group 71) \
+                                  but carry no boundary handles (group 97/330); those hatches \
+                                  import as non-associative because no source entity can be bound"
+                            .into(),
+                    });
+                }
+            } else {
+                self.hatch_assoc_pending
+                    .push((h.common.handle.value(), assoc_handles));
+            }
+        }
+        let out = (out_geometry, completeness);
         self.report_boundary_gap(&out);
         let (SemanticGeometry::Hatch(hatch), _) = &out else {
             return out;
@@ -85,13 +106,29 @@ impl<'a> ImporterBuilder<'a> {
     /// gradient) is derived by [`HatchGeometry::from_import`]; a fill that
     /// cannot be generated is reported as `Partial` with the boundaries still
     /// present, never faked and never rejected (ADR B6).
+    #[cfg(test)]
     pub(crate) fn hatch_geometry(h: &Hatch) -> (SemanticGeometry, Completeness) {
+        let (out, completeness, _) = Self::hatch_geometry_with_assoc(h);
+        (out, completeness)
+    }
+
+    /// Convert a HATCH and return the per-loop source boundary handles the
+    /// post-pass resolves after every entity has an imported id.
+    ///
+    /// Only a path that produced a stored loop is recorded, keyed by that
+    /// loop's domain index; the raw source handles are preserved verbatim (a
+    /// handle whose entity is never imported is reported by the post-pass, not
+    /// guessed away).
+    pub(crate) fn hatch_geometry_with_assoc(
+        h: &Hatch,
+    ) -> (SemanticGeometry, Completeness, Vec<(usize, Vec<u64>)>) {
         let plane = HatchPlane::new(p3(h.normal), h.elevation);
         let params = TessellationParams {
             tolerance: hatch_tolerance(h),
             ..TessellationParams::default()
         };
         let mut loops: Vec<HatchLoop> = Vec::new();
+        let mut path_loops: Vec<Option<usize>> = Vec::with_capacity(h.paths.len());
         let mut join = BoundaryJoinReport::default();
         for path in &h.paths {
             let mut points: Vec<[f64; 2]> = Vec::new();
@@ -103,11 +140,13 @@ impl<'a> ImporterBuilder<'a> {
             join.extent = join.extent.max(report.extent);
             dedup_loop(&mut points);
             if points.len() < 3 {
+                path_loops.push(None);
                 continue;
             }
             // The edges above are sampled into the loop, so the stored bulges are
             // zero; the analytic source edges are kept separately for export.
             let bulges = vec![0.0; points.len()];
+            path_loops.push(Some(loops.len()));
             loops.push(HatchLoop {
                 points,
                 bulges,
@@ -123,8 +162,31 @@ impl<'a> ImporterBuilder<'a> {
                     payload: Vec::new(),
                 },
                 Completeness::Partial(vec!["hatch has no usable boundary".into()]),
+                Vec::new(),
             );
         }
+        let assoc_handles: Vec<(usize, Vec<u64>)> = if h.is_associative {
+            path_loops
+                .iter()
+                .enumerate()
+                .filter_map(|(path_index, loop_index)| {
+                    let loop_index = (*loop_index)?;
+                    let handles = &h.paths[path_index].boundary_handles;
+                    if handles.is_empty() {
+                        return None;
+                    }
+                    Some((
+                        loop_index,
+                        handles
+                            .iter()
+                            .map(|handle| handle.value())
+                            .collect::<Vec<_>>(),
+                    ))
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
         let solid = h.is_solid || h.pattern.name.eq_ignore_ascii_case("SOLID");
         // A gradient is checked before the solid flag: a gradient HATCH is
         // stored as a "solid" hatch with gradient metadata, so testing `solid`
@@ -179,7 +241,11 @@ impl<'a> ImporterBuilder<'a> {
         } else {
             Completeness::Partial(reasons)
         };
-        (SemanticGeometry::Hatch(Box::new(geometry)), completeness)
+        (
+            SemanticGeometry::Hatch(Box::new(geometry)),
+            completeness,
+            assoc_handles,
+        )
     }
 }
 

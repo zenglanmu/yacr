@@ -15,11 +15,11 @@ pub const DASH_PAGESETUP_SELECTOR: &str = "-PAGESETUP";
 pub const PSETUPIN_SELECTOR: &str = "PSETUPIN";
 /// `-PSETUPIN`: the distinct extended selector with the same grammar.
 pub const DASH_PSETUPIN_SELECTOR: &str = "-PSETUPIN";
-/// `MVIEW`: create one rectangular paper-space viewport.
+/// `MVIEW`: create a paper-space viewport or write one viewport row's state.
 pub const MVIEW_SELECTOR: &str = "MVIEW";
 /// `VPORTS`: create a rectangular viewport grid.
 pub const VPORTS_SELECTOR: &str = "VPORTS";
-/// `VPCLIP`: set a viewport clip boundary (RECT only in this build).
+/// `VPCLIP`: set a viewport clip boundary (RECT/POLY/OBJECT; DELETE refuses).
 pub const VPCLIP_SELECTOR: &str = "VPCLIP";
 /// `VPSCALE`: set the selected viewport's scale.
 pub const VPSCALE_SELECTOR: &str = "VPSCALE";

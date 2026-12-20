@@ -143,6 +143,33 @@ impl DrawingDatabaseBuilder {
         Ok(())
     }
 
+    /// Read an inserted entity's semantic geometry (for a post-pass that
+    /// derives a replacement from the stored value).
+    pub fn entity_geometry(&self, id: EntityId) -> Option<&SemanticGeometry> {
+        self.database
+            .entities
+            .get(&id)
+            .map(|entity| &entity.geometry)
+    }
+
+    /// Replace an inserted entity's semantic geometry.
+    ///
+    /// Used by the importer's post-pass that resolves deferred source handles
+    /// (e.g. a hatch's boundary association) after every entity has an id. The
+    /// entity must already exist; an unknown id is rejected rather than
+    /// silently ignored.
+    pub fn set_entity_geometry(
+        &mut self,
+        id: EntityId,
+        geometry: SemanticGeometry,
+    ) -> CadResult<()> {
+        let entity = self.database.entities.get_mut(&id).ok_or_else(|| {
+            CadError::Invariant(format!("geometry update for unknown entity {id:?}"))
+        })?;
+        entity.geometry = geometry;
+        Ok(())
+    }
+
     /// Record the display attributes the importer resolved for an entity.
     ///
     /// The entity must already have been inserted; recording attributes for an

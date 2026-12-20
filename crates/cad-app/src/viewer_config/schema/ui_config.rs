@@ -395,8 +395,49 @@ pub struct InteractionConfig {
     /// and dimensional halves: `false` hides only the prompt, never the fields
     /// or the coordinate. `None` keeps the default (`true`).
     pub dynamic_prompt: Option<bool>,
+    /// AutoCAD `DYNPIVIS` (`interaction.dynPiVis`, default `1`): when pointer
+    /// input is displayed. `0` only while typing at a point prompt, `1`
+    /// automatically at a point prompt, `2` always. A value outside `0..=2` is
+    /// refused by [`ViewerConfig::validate`], never clamped.
+    pub dyn_pi_vis: Option<u8>,
+    /// AutoCAD `DYNPICOORDS` (`interaction.dynPiCoords`, default `0`): `0`
+    /// relative, `1` absolute coordinates for the second/next pointer point.
+    /// The closed set is `0..=1`.
+    pub dyn_pi_coords: Option<u8>,
+    /// AutoCAD `DYNPIFORMAT` (`interaction.dynPiFormat`, default `0`): `0`
+    /// polar, `1` Cartesian format for the second/next pointer point. The
+    /// closed set is `0..=1`.
+    pub dyn_pi_format: Option<u8>,
+    /// AutoCAD `DYNDIGRIP` (`interaction.dynDigrip`, default `31`): bitcode of
+    /// the dynamic dimensions shown while stretching grips. The closed set is
+    /// `0..=31`.
+    pub dyn_digrip: Option<u8>,
+    /// AutoCAD `DYNDIVIS` (`interaction.dynDiVis`, default `1`): how many
+    /// dynamic dimensions are shown while stretching grips (`0..=2`).
+    pub dyn_di_vis: Option<u8>,
+    /// AutoCAD `DYNTOOLTIPS` (`interaction.dynTooltips`, default `1`): `0`
+    /// only dynamic-input value fields, `1` all drafting tooltips.
+    pub dyn_tooltips: Option<u8>,
+    /// AutoCAD `DYNINFOTIPS` (`interaction.dynInfoTips`, default `1`): `0`
+    /// hides the Shift/Ctrl grip tips, `1` displays them.
+    pub dyn_info_tips: Option<u8>,
 }
 impl InteractionConfig {
+    /// The seven dynamic-input preference values with their documented
+    /// defaults applied (`None` means the user never chose one).
+    pub fn dyn_input_settings(&self) -> crate::DynInputSettings {
+        let defaults = crate::DynInputSettings::default();
+        crate::DynInputSettings {
+            pi_vis: self.dyn_pi_vis.unwrap_or(defaults.pi_vis),
+            pi_coords: self.dyn_pi_coords.unwrap_or(defaults.pi_coords),
+            pi_format: self.dyn_pi_format.unwrap_or(defaults.pi_format),
+            digrip: self.dyn_digrip.unwrap_or(defaults.digrip),
+            di_vis: self.dyn_di_vis.unwrap_or(defaults.di_vis),
+            tooltips: self.dyn_tooltips.unwrap_or(defaults.tooltips),
+            info_tips: self.dyn_info_tips.unwrap_or(defaults.info_tips),
+        }
+    }
+
     /// The accepted pinch-deadzone range in CSS pixels (both channels).
     ///
     /// Zero would commit on the first jittery sample and a large value would
@@ -423,6 +464,13 @@ impl Default for InteractionConfig {
             pinch_switch_channel: false,
             dyn_mode: None,
             dynamic_prompt: None,
+            dyn_pi_vis: None,
+            dyn_pi_coords: None,
+            dyn_pi_format: None,
+            dyn_digrip: None,
+            dyn_di_vis: None,
+            dyn_tooltips: None,
+            dyn_info_tips: None,
         }
     }
 }

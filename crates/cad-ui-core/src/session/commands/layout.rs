@@ -16,11 +16,15 @@
 //! * `PAGESETUP|-PAGESETUP <layout> <paper> <width> <height> [<num>:<den>]
 //!   [0|90|180|270]`;
 //! * `PSETUPIN|-PSETUPIN <source-layout> <target-layout>`;
-//! * `MVIEW <minx> <miny> <maxx> <maxy>`;
+//! * `MVIEW <minx> <miny> <maxx> <maxy>`, `MVIEW POLY <x> <y> ...`,
+//!   `MVIEW LOCK|UNLOCK [<index>]`, `MVIEW HIDEPLOT ON|OFF [<index>]` (the
+//!   remaining `MVIEW` options are named refusals);
 //! * `VPORTS <rows> <cols>|SINGLE|2 VERTICAL|HORIZONTAL|3 VERTICAL|HORIZONTAL|
 //!   4 [EQUAL]` (`-VPORTS` normalizes here); named configurations and the
 //!   asymmetric Standard arrangements are named refusals;
-//! * `VPCLIP RECT <minx> <miny> <maxx> <maxy>`;
+//! * `VPCLIP RECT <minx> <miny> <maxx> <maxy>`, `VPCLIP POLY <x> <y> ...`,
+//!   `VPCLIP OBJECT` (one selected closed straight paper-space polyline) and
+//!   `VPCLIP DELETE` (named refusal);
 //! * `VPSCALE <scale-name-or-ratio>`;
 //! * `LAYVPI <layer>[,<layer>...]`.
 //!
@@ -61,6 +65,6 @@ pub(crate) use parse_vpsync_argument::{
     standard_viewport_configuration, VPORTS_USAGE,
 };
 pub use parse_vpsync_argument::{
-    parse_layvpi_argument, parse_mview_argument, parse_vpclip_argument, parse_vports_argument,
-    parse_vpscale_argument, parse_vpsync_argument,
+    parse_layvpi_argument, parse_mview_argument, parse_mview_command, parse_vpclip_argument,
+    parse_vports_argument, parse_vpscale_argument, parse_vpsync_argument, MViewCommandArgument,
 };

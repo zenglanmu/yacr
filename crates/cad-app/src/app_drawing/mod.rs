@@ -286,7 +286,7 @@ pub(crate) fn utility_payload(
 // The Wave 4 extended edits reuse the existing planner/write surfaces rather
 // than a second copy: these re-exports are crate-wide only.
 pub(crate) use draw2_edit::CurveChange;
-pub(crate) use properties::plan_entity;
+pub(crate) use properties::{ensure_addressable, plan_entity};
 pub(crate) use trim_boundary::{collect_boundaries, BoundarySet};
 pub(crate) use trim_curves::{cut_tolerance, plan_trim, TargetCurve, TrimPlan};
 // The shared TRIM/EXTEND target dispatch (and its named gap predicates) that

@@ -41,6 +41,7 @@ use serde::{Deserialize, Serialize};
 
 use super::commands::split_quoted_tokens;
 use super::CadSession;
+use super::{CadSettingKey, CadSettingValue};
 
 /// `SYSVDLG <name>` / `<name> <value>` / `SAVE|RESTORE <file.json>`: the
 /// command-line forms of the system-variable dialog selector.
@@ -78,6 +79,41 @@ impl CadSession {
                 CommandId::Extended(ExtendedCommandId::SysVarDialog),
                 cad_app::CommandPayload::SysVarDialog(SysVarDialogCommand::Read(name)),
             ),
+            // One of the seven dynamic-input preference tokens: write through
+            // the settings path directly, exactly like `SETVAR`, so the
+            // preference write and its refusal semantics are the command's own
+            // (no post-command reconciliation needed for this single edit).
+            SysVarDialogArgument::Apply(assignments)
+                if assignments.len() == 1
+                    && cad_app::DynInputSetting::from_name(assignments[0].name.trim())
+                        .is_some() =>
+            {
+                let assignment = &assignments[0];
+                let name = assignment.name.trim().to_ascii_uppercase();
+                let setting = cad_app::DynInputSetting::from_name(&name)
+                    .expect("the guard resolved the dynamic-input setting");
+                let Some(value) = setting.parse_value(assignment.value.trim()) else {
+                    return self.refuse_argument(format!(
+                        "sysvdlg.invalid_value: {name} needs one integer in {}, got '{}'; nothing was written",
+                        setting.range_text(),
+                        assignment.value.trim()
+                    ));
+                };
+                let key = match setting {
+                    cad_app::DynInputSetting::PiVis => CadSettingKey::DynPiVis,
+                    cad_app::DynInputSetting::PiCoords => CadSettingKey::DynPiCoords,
+                    cad_app::DynInputSetting::PiFormat => CadSettingKey::DynPiFormat,
+                    cad_app::DynInputSetting::DiGrip => CadSettingKey::DynDigrip,
+                    cad_app::DynInputSetting::DiVis => CadSettingKey::DynDiVis,
+                    cad_app::DynInputSetting::Tooltips => CadSettingKey::DynTooltips,
+                    cad_app::DynInputSetting::InfoTips => CadSettingKey::DynInfoTips,
+                };
+                self.write_shell_setting(
+                    SYSVDLG_SELECTOR,
+                    key,
+                    CadSettingValue::Number(u32::from(value)),
+                )
+            }
             SysVarDialogArgument::Apply(assignments) => self.dispatch_typed_argument(
                 SYSVDLG_SELECTOR,
                 CommandId::Extended(ExtendedCommandId::SysVarDialog),

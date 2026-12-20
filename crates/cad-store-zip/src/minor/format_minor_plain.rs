@@ -135,6 +135,8 @@ pub(crate) const FORMAT_MINOR_POINT_CLOUD: u32 = 62;
 /// A layout viewport carries a minor-63 field: its `AcDbViewport` frame link,
 /// source handle, display-locked flag or hide-plot flag.
 pub(crate) const FORMAT_MINOR_LAYOUT_VIEWPORT_FRAMES: u32 = 63;
+/// A `cad:Hatch` carries the minor-64 `assoc` boundary-association record.
+pub(crate) const FORMAT_MINOR_HATCH_ASSOC: u32 = 64;
 /// Per-target feature rollback markers (minor 52).
 pub(crate) const FORMAT_MINOR_FEATURE_ROLLBACK_MULTI: u32 = 52;
 const _: () = assert!(FORMAT_MINOR_MATERIAL_TEXTURES + 1 == FORMAT_MINOR_CAST_SHADOWS);
@@ -145,6 +147,7 @@ const _: () = assert!(FORMAT_MINOR_SOURCE_VIEW_CAMERAS + 1 == FORMAT_MINOR_VIEW_
 const _: () = assert!(FORMAT_MINOR_VIEW_RANGE + 1 == FORMAT_MINOR_VIEW_HIDDEN);
 const _: () = assert!(FORMAT_MINOR_VIEW_HIDDEN + 1 == FORMAT_MINOR_POINT_CLOUD);
 const _: () = assert!(FORMAT_MINOR_POINT_CLOUD + 1 == FORMAT_MINOR_LAYOUT_VIEWPORT_FRAMES);
+const _: () = assert!(FORMAT_MINOR_LAYOUT_VIEWPORT_FRAMES + 1 == FORMAT_MINOR_HATCH_ASSOC);
 const _: () = assert!(FORMAT_MINOR_BOM_TEMPLATES + 1 == FORMAT_MINOR_MATERIAL_TEXTURES);
 const _: () = assert!(FORMAT_MINOR_DRAWING_BOM + 1 == FORMAT_MINOR_DRAWING_BOM_TEMPLATE);
 const _: () = assert!(FORMAT_MINOR_FEATURE_HISTORY + 1 == FORMAT_MINOR_DRAWING_BOM);
@@ -190,6 +193,13 @@ const _: () = assert!(FORMAT_MINOR_PLAIN + 1 == FORMAT_MINOR_RESOURCES);
 /// tier here is about archive entries and the header flag, both of which the
 /// store already models.
 pub(crate) fn document_minor(snapshot: &DocumentSnapshot) -> u32 {
+    // Hatch boundary association is the newest tier: a minor-63 reader refuses
+    // the unknown `assoc` hatch field instead of dropping the record. The writer
+    // omits the key on a non-associative hatch, so ordinary hatches keep their
+    // lower minor.
+    if snapshot.has_hatch_assoc() {
+        return FORMAT_MINOR_HATCH_ASSOC;
+    }
     // Layout viewport objectification is the newest tier: a minor-62 reader
     // refuses the unknown viewport key instead of dropping the frame link or
     // the hide-plot flag.

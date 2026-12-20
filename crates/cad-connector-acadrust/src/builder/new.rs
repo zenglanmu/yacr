@@ -69,6 +69,7 @@ impl<'a> ImporterBuilder<'a> {
             block_entities: HashMap::new(),
             entity_by_handle: HashMap::new(),
             viewport_source_handles: Vec::new(),
+            hatch_assoc_pending: Vec::new(),
         }
     }
 
@@ -126,6 +127,9 @@ impl<'a> ImporterBuilder<'a> {
         // Layouts are read before entities; resolve each content viewport's
         // `AcDbViewport` frame link now that every source handle has an id.
         self.link_layout_viewport_frames()?;
+        // HATCH boundary handles (groups 97/330) are read verbatim and resolved
+        // here, once every imported entity has a source-handle entry.
+        self.link_hatch_associations()?;
         // Groups live in the OBJECTS section and name entities by source handle,
         // so they are read after every host entity has an imported id.
         self.read_groups()?;

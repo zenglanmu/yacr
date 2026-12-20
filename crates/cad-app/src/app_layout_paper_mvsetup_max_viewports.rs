@@ -131,21 +131,22 @@ impl Application {
             viewport.model_to_paper.matrix[0][3] = -model_per_paper * centre.x;
             viewport.model_to_paper.matrix[1][3] = -model_per_paper * centre.y;
         }
-        let before = layout_row(&drawing, layout_id);
+        let old_viewports = layout_viewports(&drawing, layout_id)?;
+        let new_indices: Vec<usize> = (0..viewports.len()).collect();
         let transaction = next_transaction_id();
-        let mut candidate = drawing;
-        let change_set =
-            candidate.set_layout_viewports(layout_id, viewports, transaction, "mvsetup")?;
-        let after = layout_row(&candidate, layout_id);
-        self.publish_layout_record(
+        let (change_set, frame_ids) = self.publish_layout_viewports_with_frames(
             document_id,
-            candidate,
+            drawing,
+            layout_id,
+            &old_viewports,
+            viewports,
+            session,
             transaction,
             "mvsetup",
-            vec![layout_patch(layout_id, before, after)],
+            &new_indices,
         )?;
         Ok(CommandOutcome {
-            objects: Vec::new(),
+            objects: frame_ids.iter().map(|id| ObjectId(id.0)).collect(),
             changes: Some(Arc::new(change_set)),
             diagnostics: vec![Diagnostic {
                 object: None,

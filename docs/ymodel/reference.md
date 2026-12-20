@@ -12,7 +12,7 @@ kinds and stable markers. Semantics are explained on the other pages.
 | `FORMAT_NAME` | `"ymodel"` | `cad-domain::ymodel` |
 | `FORMAT_READ` | `2` | same |
 | `FORMAT_WRITE` | `2` | same |
-| `FORMAT_MINOR` | `62` | same |
+| `FORMAT_MINOR` | `63` | same |
 | `SEQ_BITS` | `45` | same |
 | `MAX_SEQ` | `2^45 - 1` | same |
 | `MAX_ID` | `2^53 - 1` | same |
@@ -48,7 +48,7 @@ with the `elements/` entries.
 | `TableKind` | Entry | Owner | Introduced minor |
 |---|---|---|---:|
 | Layers | `tables/layers.json` | `cad-db` | 4 |
-| Layouts | `tables/layouts.json` | `cad-db` | 4 |
+| Layouts | `tables/layouts.json` | `cad-db` | 4 (viewport objectification fields 63) |
 | Styles | `tables/styles.json` | `cad-db` | 4 |
 | DimStyles | `tables/dimstyles.json` | `cad-db` | 4 |
 | MLeaderStyles | `tables/mleaderstyles.json` | `cad-db` | 4 |

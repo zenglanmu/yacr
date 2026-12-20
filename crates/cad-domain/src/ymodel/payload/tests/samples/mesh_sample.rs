@@ -403,6 +403,7 @@ pub(crate) fn hatch_sample() -> HatchGeometry {
         Some(0.001),
         HatchPatternType::Custom,
         [0.125, 0.25],
+        None,
         display_child(),
     )
 }

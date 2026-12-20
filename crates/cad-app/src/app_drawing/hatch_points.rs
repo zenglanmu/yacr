@@ -36,10 +36,11 @@
 //!   the discovery sources, `excluded` removes sources **before** discovery
 //!   (re-discovery, never a forced loop deletion) and `additions` merges whole
 //!   closed loops into the result; the source entities are retained;
-//! * no gap tolerance (`HPGAPTOL`), no associativity (`HPASSOC`), no live
-//!   preview, no in-canvas object-pick mode for Remove/Add (the option
-//!   selectors consume the current selection) and no current-viewport
-//!   boundary-set default — all declared out of scope;
+//! * no gap tolerance (`HPGAPTOL`), no live preview, no in-canvas object-pick
+//!   mode for Remove/Add (the option selectors consume the current selection)
+//!   and no current-viewport boundary-set default — all declared out of scope.
+//!   A boundary association IS recorded for the final source entities (a
+//!   record only: boundary edits do not update the hatch automatically);
 //! * the boundary entities are **retained**; one transaction / one undo step.
 //!
 //! # Refusals (stable codes, nothing written)
@@ -122,6 +123,10 @@ pub(crate) struct SeedBoundary {
 pub(crate) struct PickedBoundaries {
     /// The unique loops (outer + islands), in seed order.
     pub(crate) loops: Vec<HatchLoop>,
+    /// Source entity ids for each loop (parallel to `loops`): the discovered /
+    /// added candidate's own sources; boundary-set/excluded filtering has
+    /// already been applied by discovery, so an excluded source never appears.
+    pub(crate) sources: Vec<Vec<EntityId>>,
     /// The first seed's `+Z` plane frame (every loop lives in it).
     pub(crate) plane: HatchPlane,
     /// Every seed projected into that plane, in pick order (the stored seeds).
@@ -249,6 +254,7 @@ pub(crate) fn resolve_picked_boundaries(
         additions.push(candidate);
     }
     let mut loops: Vec<HatchLoop> = Vec::new();
+    let mut sources: Vec<Vec<EntityId>> = Vec::new();
     let mut seeds_2d = Vec::with_capacity(seeds.len());
     let mut per_seed = Vec::with_capacity(seeds.len());
     for seed in seeds.iter().copied() {
@@ -264,6 +270,7 @@ pub(crate) fn resolve_picked_boundaries(
                 continue;
             }
             loops.push(candidate.loop_.clone());
+            sources.push(candidate.sources.clone());
             edge_count += candidate.edge_count;
         }
         per_seed.push(SeedBoundary {
@@ -286,10 +293,12 @@ pub(crate) fn resolve_picked_boundaries(
             )));
         }
         loops.push(candidate.loop_.clone());
+        sources.push(candidate.sources.clone());
         added_count += 1;
     }
     Ok(PickedBoundaries {
         loops,
+        sources,
         plane,
         seeds_2d,
         per_seed,
@@ -361,8 +370,10 @@ impl Application {
     /// One transaction / one undo step through the shared create funnel, on the
     /// active layer, with `type_key`/`class_name` = `AcDbHatch`. The captured
     /// seeds are stored in the hatch's own plane frame; the boundary entities are
-    /// retained (no associativity). See the module docs for the stable refusal
-    /// codes and the declared P0 limits.
+    /// retained and the final source entities are recorded as the boundary
+    /// association (record only: boundary edits do not update the hatch
+    /// automatically). See the module docs for the stable refusal codes and the
+    /// declared P0 limits.
     pub(crate) fn create_hatch_from_points(
         &mut self,
         session: &SessionState,
@@ -421,6 +432,10 @@ impl Application {
             None,
             pattern_type,
         )
+        .map_err(hatch_creation_refusal)?
+        .with_associativity(super::hatch::associativity_from_loop_sources(
+            &picked.sources,
+        ))
         .map_err(hatch_creation_refusal)?;
         let geometry = SemanticGeometry::Hatch(Box::new(hatch));
 
@@ -450,7 +465,9 @@ impl Application {
                     "HATCH pick points: {} internal point(s) selected {loop_count} unique \
                      boundary loop(s) (first seed outer area {}, {} island(s), {edge_count} \
                      LINE/ARC edge(s) total); whole visible closed entities plus stitched \
-                     LINE/ARC edge faces in the first seed's +Z plane, model space only",
+                     LINE/ARC edge faces in the first seed's +Z plane, model space only; \
+                     boundary association recorded for the final source entities (record only, \
+                     no automatic update)",
                     seeds.len(),
                     first.outer_area,
                     first.island_count,
@@ -461,7 +478,8 @@ impl Application {
                     "HATCHPOINT: seed ({}, {}, {}) selected the smallest visible closed boundary \
                      (outer area {}, {} island(s), {edge_count} LINE/ARC edge(s)); whole visible \
                      closed entities plus stitched LINE/ARC edge faces in the seed's +Z plane, \
-                     model space only",
+                     model space only; boundary association recorded for the final source \
+                     entities (record only, no automatic update)",
                     seed.x, seed.y, seed.z, first.outer_area, first.island_count,
                 )
             };

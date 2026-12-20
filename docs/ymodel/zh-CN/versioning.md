@@ -96,6 +96,7 @@ manifest 增加 `codec`/`len_c`/`sha256_c`，`crc` 重新定义为存储 payload
 | 60 | 命名视图/场景的平面视图范围：可选 `view_range` 块（top/cut/bottom/depth + crop） | `VIEW RESTORE` / `SCENE RESTORE` 恢复视图范围；旧读取器拒绝未知字段 |
 | 61 | 命名视图隐藏实体快照：`tables/views.json` 行可选 `hidden` id 列表 | `VIEW RESTORE` 恢复视图的顶层隐藏集；旧读取器拒绝未知字段 |
 | 62 | 点云实体（`cad:PointCloud`）或 `pointcloud` 内嵌资源（`resources/pointcloud/<key>`） | `cad:PointCloud` 几何与内嵌点云字节；旧读取器拒绝未知 class/资源 kind |
+| 63 | 布局视口对象化的 `PaperViewport` 行字段：`AcDbViewport` 帧链接（`frame`）、导入 `source_handle`、`locked` 与 `hide_plot` 标志（默认值均省略） | 帧链接与打印/锁定标志；旧读取器拒绝未知视口字段而不是丢弃链接或标志 |
 
 规则：
 

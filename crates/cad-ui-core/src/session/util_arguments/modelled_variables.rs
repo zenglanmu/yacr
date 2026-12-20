@@ -38,6 +38,17 @@ pub(crate) const MODELLED_VARIABLES: &[&str] = &[
     "POLARMODE",
     "POLARDIST",
     "SNAPTYPE",
+    // The seven dynamic-input preference tokens: persisted in the host's
+    // `preference.json` (`interaction.dyn*`) and mirrored into the session for
+    // the command layer. `SETVAR <name> <value>` writes through the settings
+    // path, so the choice survives a restart.
+    "DYNPIVIS",
+    "DYNPICOORDS",
+    "DYNPIFORMAT",
+    "DYNDIGRIP",
+    "DYNDIVIS",
+    "DYNTOOLTIPS",
+    "DYNINFOTIPS",
     "TEXTSIZE",
     "WIPEOUTFRAME",
     // Wave 31: four values whose storage already existed but that `SETVAR` did

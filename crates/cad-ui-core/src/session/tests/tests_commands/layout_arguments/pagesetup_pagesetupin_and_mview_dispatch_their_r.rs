@@ -34,6 +34,62 @@ pub(crate) fn pagesetup_pagesetupin_and_mview_dispatch_their_real_writes() {
         .expect("the paper layout tab");
     assert_eq!(sheet.viewport_count, 1, "one real viewport was appended");
 
+    // Typed `MVIEW LOCK|UNLOCK` and `MVIEW HIDEPLOT ON|OFF` write the row's
+    // stored flags; the typed polygonal `VPCLIP POLY` writes a real clip.
+    session
+        .command("MVIEW LOCK")
+        .expect("MVIEW LOCK writes the viewport row");
+    session
+        .command("MVIEW HIDEPLOT ON 0")
+        .expect("MVIEW HIDEPLOT ON writes hide_plot");
+    {
+        let controller = session.core.controller.borrow();
+        let drawing = controller.drawing().expect("the document");
+        let layout = drawing
+            .layout(cad_domain::LayoutId(2))
+            .expect("the paper layout");
+        assert!(layout.viewports[0].locked, "MVIEW LOCK stored locked");
+        assert!(
+            layout.viewports[0].hide_plot,
+            "MVIEW HIDEPLOT ON stored hide_plot"
+        );
+    }
+    session
+        .command("MVIEW UNLOCK")
+        .expect("MVIEW UNLOCK clears the locked flag");
+    session
+        .command("VPCLIP POLY 0,0 10,0 10,10")
+        .expect("VPCLIP POLY writes the triangle clip");
+    session
+        .command("MVIEW HIDEPLOT OFF")
+        .expect("MVIEW HIDEPLOT OFF clears hide_plot");
+    {
+        let controller = session.core.controller.borrow();
+        let drawing = controller.drawing().expect("the document");
+        let layout = drawing
+            .layout(cad_domain::LayoutId(2))
+            .expect("the paper layout");
+        assert!(!layout.viewports[0].locked);
+        assert!(!layout.viewports[0].hide_plot);
+        assert_eq!(
+            layout.viewports[0].clip.len(),
+            3,
+            "typed VPCLIP POLY stored the triangle"
+        );
+    }
+    let on_off = session
+        .command("MVIEW ON")
+        .expect_err("MVIEW ON has no backing field");
+    assert!(on_off.contains("mview.on_off_not_implemented"), "{on_off}");
+    let delete = session
+        .command("VPCLIP DELETE")
+        .expect_err("VPCLIP DELETE is a named refusal");
+    assert!(delete.contains("vpclip.delete_not_implemented"), "{delete}");
+    let object = session
+        .command("VPCLIP OBJECT")
+        .expect_err("VPCLIP OBJECT needs one selected boundary object");
+    assert!(object.contains("vpclip.object_no_selection"), "{object}");
+
     let degenerate = session
         .command("MVIEW 10 10 10 50")
         .expect_err("a degenerate rectangle is refused");

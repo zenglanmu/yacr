@@ -434,6 +434,16 @@ test('a changed value is sent verbatim, with no trimming or normalising', () => 
   assert.deepEqual(propertyCommit(color, ' #ff0000'), { kind: 'invalid', code: PROPERTY_ERRORS.invalidValue });
 });
 
+test('the viewport row boolean properties are editable two-choice rows', () => {
+  for (const key of ['viewport_locked', 'viewport_hide_plot']) {
+    const view = propertyRowView(row({ key, value: 'false', kind: 'bool', options: [] }), t);
+    assert.equal(view.editable, true, `${key} is writable`);
+    assert.equal(view.editor, 'select', `${key} renders a two-choice select`);
+    assert.equal(view.label, zh[`properties.row.${key}`]);
+    assert.deepEqual(propertyCommit(view, 'true'), { kind: 'send', key, value: 'true' });
+  }
+});
+
 test('an emptied field is a real draft and is refused, not ignored', () => {
   assert.deepEqual(propertyCommit(row(), ''), { kind: 'invalid', code: PROPERTY_ERRORS.invalidValue });
 });

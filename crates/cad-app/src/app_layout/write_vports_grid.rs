@@ -119,6 +119,14 @@ impl Application {
             "vpscale",
         )?;
         let viewport = &mut viewports[index];
+        if viewport.locked {
+            return Err(CadError::Unsupported(format!(
+                "vpscale.viewport_locked: layout {} viewport {index} is display-locked; unlock \
+                 it with MVIEW UNLOCK (or the viewport_locked property) before changing its \
+                 scale; nothing was changed",
+                layout_id.0
+            )));
+        }
         // `factor` is paper/drawing, so the stored paper→model diagonal is its
         // reciprocal (model units per paper unit).
         let new_scale = 1.0 / factor;

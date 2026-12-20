@@ -364,3 +364,56 @@ pub(crate) fn view_state(app: &Application) -> (Camera, ViewMode2d3d, WorkPlane)
     let viewport = &app.workspace.viewports[&ViewportId(1)];
     (viewport.camera, viewport.view_mode, viewport.work_plane)
 }
+
+#[test]
+pub(crate) fn mvsetup_links_a_frame_to_every_grid_viewport_and_undo_removes_them() {
+    let (mut app, mut session) = empty_fixture(1);
+    let restore_point = viewports(&app);
+    let before = revision(&app);
+    let outcome = app
+        .execute(
+            &mut session,
+            command(
+                CommandId::Extended(ExtendedCommandId::MvSetup),
+                tokens(&["2", "2", "1:100"]),
+            ),
+        )
+        .expect("MVSETUP writes a real grid");
+    assert_eq!(codes(&outcome), vec!["mvsetup.applied"]);
+    assert_eq!(revision(&app), Revision(before.0 + 1), "one revision");
+    let stored = viewports(&app);
+    assert_eq!(stored.len(), 4);
+    let mut frames = Vec::new();
+    for viewport in &stored {
+        let frame = viewport.frame.expect("MVSETUP links a frame to every cell");
+        frames.push(frame);
+        let entity = drawing(&app).entity(frame).expect("frame entity exists");
+        assert_eq!(entity.object.type_key, "AcDbViewport");
+        assert_eq!(entity.space, SpaceId::Paper(LayoutId(1)));
+        assert_eq!(
+            entity.geometry,
+            SemanticGeometry::Polyline {
+                points: viewport.clip.clone(),
+                bulges: Vec::new(),
+                closed: true,
+                width: 0.0,
+            }
+        );
+        assert!(outcome.objects.contains(&ObjectId(frame.0)));
+    }
+    assert_eq!(outcome.objects.len(), 4);
+
+    undo(&mut app, &mut session);
+    assert_eq!(viewports(&app), restore_point, "undo restores the old rows");
+    for frame in frames {
+        assert!(
+            drawing(&app).entity(frame).is_none(),
+            "undo removes the frames created with the grid"
+        );
+    }
+    redo(&mut app, &mut session);
+    assert_eq!(viewports(&app).len(), 4);
+    assert!(viewports(&app)
+        .iter()
+        .all(|viewport| viewport.frame.is_some()));
+}

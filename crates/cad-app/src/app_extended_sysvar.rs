@@ -32,6 +32,7 @@
 //! | `AUTOSNAP` | session bitcode | `SETVAR AUTOSNAP <mask>` (also clears `ORTHO` while polar tracking is on) |
 //! | `POLARANG`, `POLARADDANG`, `POLARMODE`, `POLARDIST`, `SNAPTYPE` | session polar tokens | `SETVAR <name> <value>` through the session setters |
 //! | `SELECTIONCYCLING` | session selection-cycling token | `SETVAR SELECTIONCYCLING <value>`, the Ctrl+W toggle and the status-bar chip — **nothing is written to the drawing** |
+//! | `DYNPIVIS`, `DYNPICOORDS`, `DYNPIFORMAT`, `DYNDIGRIP`, `DYNDIVIS`, `DYNTOOLTIPS`, `DYNINFOTIPS` | session mirror of the persisted `interaction.dyn*` preferences | `SETVAR <name> <value>` / `SYSVDLG <name> <value>` through the host settings write (durable in `preference.json`); the drawing is untouched |
 //!
 //! Every one of them is readable **and** writable through `SETVAR`, and the write
 //! reuses the ordinary command so there is exactly one setter per value.
@@ -67,7 +68,7 @@ use crate::app_utility::document_drawing;
 /// report order. `SETVAR`, `SYSVDLG` and the `SYSVARMONITOR` watch set read
 /// exactly this list, so a report can never advertise a variable the router does
 /// not model.
-pub const MODELLED_SYSTEM_VARIABLES: [&str; 32] = [
+pub const MODELLED_SYSTEM_VARIABLES: [&str; 39] = [
     "PDMODE",
     "PDSIZE",
     "SNAPUNIT",
@@ -132,6 +133,17 @@ pub const MODELLED_SYSTEM_VARIABLES: [&str; 32] = [
     "POLARMODE",
     "POLARDIST",
     "SNAPTYPE",
+    // The seven dynamic-input preference tokens: registry-style in the
+    // reference, persisted in this build's `preference.json` as the
+    // `interaction.dyn*` leaves. The session mirror is seeded from the effective
+    // preference; only `DYNPIVIS` and `DYNPICOORDS` have a live consumer today.
+    "DYNPIVIS",
+    "DYNPICOORDS",
+    "DYNPIFORMAT",
+    "DYNDIGRIP",
+    "DYNDIVIS",
+    "DYNTOOLTIPS",
+    "DYNINFOTIPS",
 ];
 
 /// What a modelled variable reads as right now.
@@ -178,6 +190,14 @@ pub fn modelled_system_variable(
         "POLARMODE" => ModelledValue::Value(session.polar_mode().to_string(), "integer"),
         "POLARDIST" => ModelledValue::Value(session.polar_distance().to_string(), "real"),
         "SNAPTYPE" => ModelledValue::Value(session.snap_type().to_string(), "integer"),
+        // The seven dynamic-input preference tokens: stored as persisted
+        // `interaction.*` leaves and mirrored into the session for the command
+        // layer. Reported one integer each; nothing is fabricated.
+        name if DynInputSetting::from_name(name).is_some() => {
+            let setting = DynInputSetting::from_name(name)
+                .expect("the guarded token resolves to its dynamic-input setting");
+            ModelledValue::Value(session.dyn_input_setting(setting).to_string(), "integer")
+        }
         // `ELEV` is the session elevation the create funnel applies to every new
         // entity; `FSMODE` is the `FS` chain mode. Neither is drawing state: the
         // values live in `SessionState::drafting_extras`.

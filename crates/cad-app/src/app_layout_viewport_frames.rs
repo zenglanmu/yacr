@@ -10,10 +10,35 @@
 #![allow(unused_imports, unused_macros)]
 use super::*;
 
-use crate::app_drawing::layout_row;
+use crate::app_drawing::{layout_row, next_transaction_id};
 use cad_db::{DbEntity, DbObject, DrawingDatabase, Layout, LayoutRow, PaperViewport};
 use cad_history::{drawing_patch, layout_patch, DrawingPatch, DrawingUndoRecord};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
+
+/// The two viewport-row properties the properties palette may write through
+/// `SETENTITYPROPERTY` on a selected `AcDbViewport` frame.
+pub(crate) const VIEWPORT_LOCKED_PROPERTY: &str = "viewport_locked";
+pub(crate) const VIEWPORT_HIDE_PLOT_PROPERTY: &str = "viewport_hide_plot";
+
+/// Whether `key` is one of the two writable viewport-row property rows.
+pub(crate) fn is_viewport_property_key(key: &str) -> bool {
+    matches!(key, VIEWPORT_LOCKED_PROPERTY | VIEWPORT_HIDE_PLOT_PROPERTY)
+}
+
+/// Parse the canonical `true`/`false` grammar of a viewport boolean row.
+///
+/// Only the two strings the row itself prints are accepted (trimmed, ASCII
+/// case-insensitive); anything else is `property.invalid_value`, never a
+/// truthy fallback.
+fn parse_viewport_property_flag(key: &str, value: &str) -> CadResult<bool> {
+    match value.trim().to_ascii_lowercase().as_str() {
+        "true" => Ok(true),
+        "false" => Ok(false),
+        _ => Err(CadError::InvalidInput(format!(
+            "property.invalid_value: {key} expects `true` or `false`, got {value:?}"
+        ))),
+    }
+}
 
 /// The layer a newly created viewport frame is placed on: the session's current
 /// layer when it exists in the drawing, otherwise the drawing's default layer 0.
@@ -279,5 +304,196 @@ impl Application {
             ))),
             None => Ok(()),
         }
+    }
+
+    /// Write the `viewport_locked` / `viewport_hide_plot` property row of one
+    /// or more selected `AcDbViewport` frame entities.
+    ///
+    /// The value lands on the linked [`PaperViewport`] row (never on the frame
+    /// entity), so the properties palette and the command line write the same
+    /// field the representation and plot narrow rule read. Every selected ref
+    /// must be a linked frame in this document; a non-frame, an unlinked frame,
+    /// a bad value or an empty selection refuses the whole command before any
+    /// transaction (no partial write). The changed layouts are written in one
+    /// combined batch: one revision, one undo step, one layout patch per
+    /// changed layout. A value that already matches every selected viewport is
+    /// `property.unchanged` with no revision and no undo entry.
+    pub(crate) fn set_viewport_property(
+        &mut self,
+        session: &SessionState,
+        command: &Command,
+        key: &str,
+        value: &str,
+    ) -> CadResult<CommandOutcome> {
+        let flag = parse_viewport_property_flag(key, value)?;
+        let document_id = command.document;
+        let drawing = self.drawing(document_id)?.clone();
+        let references = session.selection.refs();
+        if references.is_empty() {
+            return Err(CadError::InvalidInput(format!(
+                "property.selection_empty: select at least one AcDbViewport frame to change {key}"
+            )));
+        }
+        for reference in references {
+            crate::app_drawing::ensure_addressable(&drawing, command, reference)?;
+        }
+        let mut targets: Vec<(LayoutId, usize, EntityId)> = Vec::new();
+        for reference in references {
+            let entity = drawing
+                .entity(reference.entity)
+                .ok_or_else(|| {
+                    CadError::InvalidInput(format!(
+                        "property.target_missing: entity {} does not exist in this drawing",
+                        reference.entity.0
+                    ))
+                })?
+                .clone();
+            if entity.object.type_key != "AcDbViewport" {
+                return Err(CadError::InvalidInput(format!(
+                    "property.viewport_target: {key} writes a layout viewport row flag and \
+                     applies only to an AcDbViewport frame entity; entity {} is {}",
+                    entity.id.0, entity.object.type_key
+                )));
+            }
+            let Some((layout_id, index)) = drawing.layouts().find_map(|layout| {
+                layout
+                    .viewports
+                    .iter()
+                    .position(|viewport| viewport.frame == Some(entity.id))
+                    .map(|index| (layout.id, index))
+            }) else {
+                return Err(CadError::Unsupported(format!(
+                    "viewport.frame_unlinked: AcDbViewport entity {} is not linked to any layout \
+                     viewport row, so {key} has no row to write",
+                    entity.id.0
+                )));
+            };
+            if !targets
+                .iter()
+                .any(|(layout, position, _)| *layout == layout_id && *position == index)
+            {
+                targets.push((layout_id, index, entity.id));
+            }
+        }
+        let mut staged: BTreeMap<LayoutId, Vec<PaperViewport>> = BTreeMap::new();
+        let mut changed_layouts: Vec<LayoutId> = Vec::new();
+        let mut changed_objects: Vec<ObjectId> = Vec::new();
+        for (layout_id, index, frame_id) in &targets {
+            let viewports = staged.entry(*layout_id).or_insert_with(|| {
+                drawing
+                    .layout(*layout_id)
+                    .map(|layout| layout.viewports.clone())
+                    .unwrap_or_default()
+            });
+            let Some(viewport) = viewports.get_mut(*index) else {
+                continue;
+            };
+            let changed = if key == VIEWPORT_LOCKED_PROPERTY {
+                if viewport.locked == flag {
+                    false
+                } else {
+                    viewport.locked = flag;
+                    true
+                }
+            } else if viewport.hide_plot == flag {
+                false
+            } else {
+                viewport.hide_plot = flag;
+                true
+            };
+            if changed {
+                changed_objects.push(ObjectId(frame_id.0));
+                if !changed_layouts.contains(layout_id) {
+                    changed_layouts.push(*layout_id);
+                }
+            }
+        }
+        if changed_objects.is_empty() {
+            return Ok(CommandOutcome {
+                objects: Vec::new(),
+                changes: None,
+                diagnostics: vec![Diagnostic {
+                    object: None,
+                    code: "property.unchanged".into(),
+                    message: format!(
+                        "SETENTITYPROPERTY: {key} already has the requested value on every \
+                         selected viewport"
+                    ),
+                }],
+                measurement: None,
+                point_report: None,
+            });
+        }
+        let transaction = next_transaction_id();
+        let mut candidate = drawing;
+        let mut before_rows: BTreeMap<LayoutId, Option<LayoutRow>> = BTreeMap::new();
+        let mut layout_changes: Vec<(LayoutId, Option<LayoutRow>)> =
+            Vec::with_capacity(changed_layouts.len());
+        for layout_id in &changed_layouts {
+            let Some(viewports) = staged.remove(layout_id) else {
+                continue;
+            };
+            before_rows.insert(*layout_id, layout_row(&candidate, *layout_id));
+            let name = candidate
+                .layout(*layout_id)
+                .map(|layout| layout.name.clone())
+                .ok_or_else(|| {
+                    CadError::InvalidInput(format!(
+                        "layout.unknown_id: this drawing has no layout with id {}",
+                        layout_id.0
+                    ))
+                })?;
+            let row = LayoutRow {
+                layout: Layout {
+                    id: *layout_id,
+                    name,
+                    viewports,
+                },
+                plot: candidate.plot_settings(*layout_id).cloned(),
+            };
+            layout_changes.push((*layout_id, Some(row)));
+        }
+        let change_set = candidate.apply_drawing_changes_with_blocks_display_layers_and_layouts(
+            "set viewport property",
+            transaction,
+            &[],
+            Vec::new(),
+            &[],
+            &[],
+            &layout_changes,
+        )?;
+        let mut layout_patches = Vec::with_capacity(changed_layouts.len());
+        for layout_id in &changed_layouts {
+            let before = before_rows.remove(layout_id).ok_or_else(|| {
+                CadError::Invariant(format!(
+                    "SETENTITYPROPERTY: missing before row for layout {}",
+                    layout_id.0
+                ))
+            })?;
+            let after = layout_row(&candidate, *layout_id);
+            layout_patches.push(layout_patch(*layout_id, before, after));
+        }
+        let count = changed_objects.len();
+        self.publish_layout_record(
+            document_id,
+            candidate,
+            transaction,
+            &format!("set {key}"),
+            layout_patches,
+        )?;
+        Ok(CommandOutcome {
+            objects: changed_objects,
+            changes: Some(Arc::new(change_set)),
+            diagnostics: vec![Diagnostic {
+                object: None,
+                code: "drawing.property.set".into(),
+                message: format!(
+                    "SETENTITYPROPERTY: set {key} on {count} viewport(s); the flag is stored on \
+                     the layout viewport row and the frame entity stays linked"
+                ),
+            }],
+            measurement: None,
+            point_report: None,
+        })
     }
 }

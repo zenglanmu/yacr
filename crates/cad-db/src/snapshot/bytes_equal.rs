@@ -297,6 +297,33 @@ impl DocumentSnapshot {
         })
     }
 
+    /// Whether any element geometry is a `cad:Hatch` carrying the minor-64
+    /// `assoc` record (boundary association paths).
+    ///
+    /// The writer omits `assoc` on a non-associative hatch, so an ordinary
+    /// hatch keeps its lower minor and byte-identical payload. A present non-null
+    /// `assoc` on a `cad:Hatch` geometry (top-level or inside a compound) is the
+    /// evidence of the tier, and a pre-64 reader refuses the unknown field instead
+    /// of dropping the association.
+    pub fn has_hatch_assoc(&self) -> bool {
+        fn hit(value: &serde_json::Value) -> bool {
+            match value {
+                serde_json::Value::Object(map) => {
+                    if map.get("class").and_then(serde_json::Value::as_str) == Some("cad:Hatch") {
+                        return map.get("assoc").is_some_and(|value| !value.is_null());
+                    }
+                    map.values().any(hit)
+                }
+                serde_json::Value::Array(items) => items.iter().any(hit),
+                _ => false,
+            }
+        }
+        self.shards
+            .iter()
+            .flat_map(|shard| shard.elements.iter())
+            .any(|element| hit(&element.payload))
+    }
+
     /// Whether any element payload carries the kernel-record sidecar
     /// (`kernel_record` in a `cad:Body3d` payload, minor 57).
     pub fn has_kernel_record(&self) -> bool {

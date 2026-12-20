@@ -65,6 +65,12 @@ impl Application {
                     .into(),
             ));
         };
+        // The two viewport-row flags (`viewport_locked` / `viewport_hide_plot`)
+        // write the linked layout viewport row, not the frame entity: dispatch
+        // them before the entity-property grammar and the frame read-only guard.
+        if crate::app_layout_viewport_frames::is_viewport_property_key(key) {
+            return self.set_viewport_property(session, command, key, value);
+        }
 
         let document_id = command.document;
         let drawing = self
@@ -236,7 +242,7 @@ pub(crate) struct StagedChange {
 }
 
 /// Refuse a ref that has no directly addressable entity identity.
-pub(super) fn ensure_addressable(
+pub(crate) fn ensure_addressable(
     drawing: &DrawingDatabase,
     command: &Command,
     reference: &SelectionRef,

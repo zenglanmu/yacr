@@ -4977,3 +4977,79 @@ HATCH 无前端/关联性；Table 无 per-table direction 与 format 写回；�
 边界：见各 lane 报告；本轮无新截图；viewport DXF/DWG 导出帧链接、MVIEW 选项、夹点/剪裁/着色 pending；Grips R/S Copy、ghost、多夹点 pending；
 HATCH 前端 Select Objects/视口默认边界集/关联性 pending；DynLock 浮层 x/y 步骤 `<` 极坐标无距离/角度行可挂锁；选择值2 为浮动列表非 Windows
 模态；MTEXT 调研未改仓库。清理 target 后重建，`/home` 42G 可用。
+
+### 第九十四轮文档收口补记（2026-12-20，docs-only）
+
+本节只记录文档同步与门禁；不新增运行/像素/真机证据。同步范围以 HEAD `bd1a8cd4` 的已提交实现为准：
+
+- `docs/ymodel/README.md`、`versioning.md`、`reference.md`、`data-model.md` 及 `zh-CN/` 对应四页：同步
+  `FORMAT_MINOR = 63`（`FORMAT_MINOR_LAYOUT_VIEWPORT_FRAMES`）；补 minor 63 条目（`PaperViewport` 的
+  `frame`/`source_handle`/`locked`/`hide_plot`，旧默认省略、旧档字节不变、旧读取器拒绝未知字段）；更新
+  `tables/layouts.json` minor 标注与布局行说明；顺带修正中文 data-model 的几何 class 数 21→22 并补
+  `PointCloud`（minor 62）。
+- `docs/compatibility.md`、`docs/autocad-2026-command-coverage.md`：新增「第九十四轮能力同步」小节，记录
+  Grips R/S/M（五模式全 wired；Rotate/Scale/Mirror 提交、Mirror 默认替换/Copy 保留、selection 回写、
+  Rotate/Scale/Stretch Copy 拒绝 `grip.copy_pending`、无 ghost）、布局视口对象化 P0（minor 63、帧链接
+  1:1 校验、MVIEW/VPORTS 建帧、LAYOUT COPY 克隆重指、ERASE/LAYOUT DELETE 级联、属性只读 4 行与
+  `viewport.read_only`/`viewport.not_a_polyline`、打印窄规则；`locked` 仅存储）、HATCH 边界集前端
+  （捕获选项从当前真实选择写入、会话选择子、Ribbon 三行、`tool.hatchPick` 摘要）、DynLock（`locked[]`
+  投影 + `dynLock*` 瞬态通道 + `constrained_point` 预览=提交 + 挂锁只认宿主回传）、选择循环值 2
+  （浮动候选对话框，非 Windows 模态）、MTEXT 写回现状（纯模型仍在但未接 UI；第九十四轮仅调研）。
+  同时修正当前行的 stale：HATCH 前端「默认空选项」、Grips R/S/M 与 Copy/Base point pending 的当前行
+  表述、LAYOUT/VPORTS/MVIEW 的旧「无写 API/边框不复制/按名拒绝」、选择循环值 2 pending、动态输入
+  「无标注输入」等；历史轮次小节保留原文并注明以当前行/第九十四轮小节为准。
+- `docs/shortcuts.md`：更新 LAYOUT/LAYOUTMERGE/LAYOUTWIZARD/VPORTS/VPCLIP/VPSCALE/LAYVPI 的过期
+  「无写 API 按名拒绝」描述；`Shift+Space` 行补值 2 浮动对话框 Enter/Esc 行为；补动态输入锁（Tab →
+  `dynLock*` 瞬态通道、浮层挂锁只认宿主）说明。
+- `docs/layouts.md`：修正 `PaperViewport` 字段清单（补 `layer_overrides` 与 minor 63 的四个字段）。
+- 仍 pending（本轮未写成已完成）：Grips 多夹点/多实体、3D 夹点编辑、ghost、热夹点颜色、
+  `GRIPMULTIFUNCTIONAL`；视口 DXF/DWG 帧导出/夹点、MVIEW 选项、剪裁/着色/MAXACTVP/交互视口锁；
+  HATCH 画布内对象点选式 Remove/Add、当前视口默认边界集、Select Objects、HPGAPTOL、关联性、实时预览；
+  DynLock 7 键/持久化/其它 DYNMODE、浮层可编辑输入与 entry 发布；选择循环像素/真机证据；
+  MTEXT 格式写回 UI 接线；以及既有命令覆盖缺口（不属本轮）。
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `python3 scripts/check-command-docs.py` | **EXIT 0**：`OK: 0 mismatches`（785 canonical selectors / 72 aliases） |
+| `python3 scripts/check-file-size.py` | **EXIT 0**：`file-size OK: 5993 code file(s), limit 1000 lines` |
+| `python3 scripts/check-file-naming.py` | **EXIT 0**：`file-naming OK` |
+| `git diff --check` | **EXIT 0** |
+
+边界：文档收口只核对 HEAD `bd1a8cd4` 的已提交契约与前端接线；未运行 `cargo test`/`npm test`（NOT RUN，
+本轮未改代码/测试/UI/i18n）；无真机/GPU/像素/性能结论；Windows/macOS/Android/Web 运行时 NOT VERIFIED。
+
+## 98. 第九十五轮（2026-12-20）：HATCH 关联性 P0（minor 64）、BATTMAN Edit/Remove、MTEXT 写回 UI P0、DYN 7 键、视口 P1、调研
+
+- **HATCH 关联性 P0（Rust+TS）**：`HatchAssociativity`（paths: loop_index/boundaries，严格校验）挂 `HatchGeometry.assoc`，5 个构造器同步；`.ymodel`
+  仅关联写 `assoc.paths`、非关联/旧档不抬 minor；`FORMAT_MINOR=64`、`has_hatch_assoc()`、store-zip 档位；DXF 读 71/97/330 后置绑定 handle
+  （缺 handle 诊断、不伪造），导出有效 handle 写 71/97/330；创建（拾点/选对象）按最终成环源记录 assoc；HATCHEDIT ADD/REMOVE、SEPARATE、
+  HATCHSETBOUNDARY 保留/重排；`hatchEdit.associative` 真实；规则明确仅记录、不自动重建/降级（S5 未做），`DISASSOCIATE/ASSOCIATE` 仍拒绝。
+- **BATTMAN Edit/Remove（Rust+TS）**：`BATTMAN EDIT <block> <tag> [TAG/PROMPT/DEFAULT/MODES]`、`BATTMAN REMOVE <block> <tag>`；定义级 patch
+  一条事务/undo；tag 改名迁移所有引用 value.tag（保留值；未匹配报告）；constant/最后属性/未知/重复/空编辑拒绝；constant tag 不可改；
+  Manager Edit 对话框（Tag/Prompt/Default/6 modes，constant 锁定）+ Remove 二次确认；Apply changes to existing references/Select block/
+  Settings/Help 仍 pending；Viewer typed 写入拒绝；tag 改名语义官方核实。
+- **MTEXT 写回 UI P0（TS）**：新 `text-format-map.ts`（raw/plain token 源映射、禁止切控制码/转义/堆叠/opaque/代理对）+ `text-format-dialog.ts`
+  （选区格式化模型/1024 上限/明文不变/选区还原）；TextEditDialog Plain 改只读可选 textarea，Bold/Italic/Underline/Color/Clear 作用于真实选区
+  （无选区禁用 typing pending、单行 TEXT 禁用、mixed、Clear 仅清 B/I/U/Color）；`text-format-edit.ts` 未改；Ribbon 仍 pending（无在位会话）。
+- **DYN 7 键（Rust+TS）**：DYNPIVIS(1,0..2)/DYNPICOORDS(0,0..1)/DYNPIFORMAT(0,0..1)/DYNDIGRIP(31,0..31)/DYNDIVIS(1,0..2)/DYNTOOLTIPS(1,0..1)/
+  DYNINFOTIPS(1,0..1) 入 ViewerConfig 持久化、CadSettingKey 50 键、MODELLED_SYSTEM_VARIABLES 39、SETVAR/SYSVDLG/SYSVARMONITOR、前端元数据；
+  DYNPIVIS/DYNPICOORDS/DYNPIFORMAT 接真实显示/输入语义；其余 4 键仅真实读写、行为 pending；`DYNMODE` 0..3 未动。
+- **布局视口 P1（Rust+TS）**：`MVIEW LOCK|UNLOCK`、`HIDEPLOT ON|OFF`（当前/显式索引，真实写 row、一条事务/undo）、`MVIEW POLY`；`MVIEW ON|OFF/
+  SHADEPLOT/FIT/RESTORE/LAyer/OBJECT` 具名拒绝；`VPCLIP OBJECT`（单个闭合直段 polyline 作为 clip，同步 frame 几何）、`VPCLIP POLY` 接线、
+  `VPCLIP DELETE` 具名拒绝（无 pre-clip 字段）；`SETENTITYPROPERTY` 可写 `viewport_locked/viewport_hide_plot`，其余只读；locked 参与
+  VPSCALE/ALIGNSPACE/VPSYNC 拒绝；MVSETUP/LAYOUTWIZARD 建帧；打印窄规则随 hide_plot 变化；不升 minor。
+- **调研 33/34**：Table Cell Format/CellState/minor 65 清单（官方无 TABLEDIT LOCK，锁入口 ribbon；格式锁不影响解锁）；Plot PC3/PDF Options/DWF/
+  CTB-STB 清单（PlotDialog 979 行需拆组件、PDF OCG 设计、minor 64 已被 HATCH 占用的协调）。
+- **文档收口 4**：docs 同步视口 P0/minor63、Grips RSM、HATCH 边界集前端、DynLock、选择循环 value2、MTEXT 现状；ymodel 文档 minor 62→63。
+
+### 第九十五轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `cargo test --workspace --locked --no-fail-fast -- --test-threads=1` | **EXIT 0**（修复 archive minor pin 63→64、重新生成 wire goldens） |
+| `(cd apps/desktop-ui && npm test)` | **3398 passed / 0 failed**（更新 BATTMAN argument selector 三处钉表） |
+| `cargo fmt --all -- --check` | 通过 |
+| 静态门禁：i18n **8318** / file-size **5993** / naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / baseline / diff --check | 全部通过；i18n `AutoCAD`/`2024` 命中 0 |
+
+边界：见各 lane 报告；HATCH 关联仅记录不自动重建；BATTMAN Apply/Select block/Settings pending；MTEXT Ribbon 仍 pending、Undo/Redo 未做；
+DYN 4 键行为 pending；viewport ON/OFF、剪裁删除、着色/MAXACTVP pending；本轮无新截图。

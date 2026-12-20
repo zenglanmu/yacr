@@ -397,3 +397,47 @@ fn lock_keys_are_transient_and_never_enter_the_retained_parameter_store() {
         );
     }
 }
+
+#[test]
+fn dynpicoords_absolute_makes_locked_xy_absolute() {
+    // RECTANG's second corner projects the pointer pair `[x, y]` from a base, so
+    // the X/Y lock is admitted there. With `DYNPICOORDS 1` the locked values are
+    // absolute coordinates; with the default `0` they stay offsets from the base.
+    let mut controller = HostController::with_demo_document([800.0, 600.0]).unwrap();
+    controller.set_snap_enabled(false);
+    controller.set_polar_tracking_enabled(false);
+    controller.begin_draw_tool(DrawToolKind::Rectang).unwrap();
+    controller.capture_tool_point(p(2.0, 3.0)).unwrap();
+    assert_eq!(
+        controller
+            .session
+            .dyn_input_setting(crate::DynInputSetting::PiCoords),
+        0,
+        "relative coordinates are the documented default"
+    );
+    lock(&mut controller, ToolParameter::DynLockX, 10.0);
+    lock(&mut controller, ToolParameter::DynLockY, 20.0);
+
+    controller.move_tool_cursor(p(50.0, 60.0)).unwrap();
+    assert_eq!(
+        preview_cursor(&controller),
+        Some(p(12.0, 23.0)),
+        "relative (default): the locked X/Y are offsets from the base"
+    );
+
+    controller
+        .session
+        .set_dyn_input_setting(crate::DynInputSetting::PiCoords, 1)
+        .unwrap();
+    controller.move_tool_cursor(p(50.0, 60.0)).unwrap();
+    assert_eq!(
+        preview_cursor(&controller),
+        Some(p(10.0, 20.0)),
+        "absolute: the locked X/Y are the coordinates themselves, not offsets"
+    );
+
+    // The commit follows the same helper, so preview and commit agree.
+    let preview = preview_cursor(&controller).expect("a live preview");
+    controller.capture_tool_point(p(50.0, 60.0)).unwrap();
+    assert_eq!(controller.last_draw_point(), Some(preview));
+}

@@ -18,6 +18,7 @@ mod dimension;
 mod dxf;
 mod format_report;
 mod hatch;
+mod hatch_assoc;
 mod hatch_boundary_arcs;
 mod hatch_pattern_table;
 mod insert;

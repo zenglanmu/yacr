@@ -1,4 +1,5 @@
-//! `MVIEW`: append one paper viewport to the active layout.
+//! `MVIEW`: append one paper viewport to the active layout, or change one
+//! existing viewport's stored state.
 //!
 //! Two shapes are supported and both are one `set_layout_viewports` write, one
 //! revision and one undo step:
@@ -24,6 +25,24 @@
 //! (`mview.ambiguous_triangle`) instead of storing a clip that reads back as a
 //! rectangle.
 //!
+//! # Viewport state options (`MVIEW LOCK|UNLOCK`, `MVIEW HIDEPLOT ON|OFF`)
+//!
+//! `MVIEW LOCK [<index>]` / `MVIEW UNLOCK [<index>]` write
+//! [`cad_db::PaperViewport::locked`] and `MVIEW HIDEPLOT ON|OFF [<index>]`
+//! writes [`cad_db::PaperViewport::hide_plot`] on the targeted viewport row
+//! (the session `CVPORT` current viewport, or the explicit zero-based index).
+//! `hide_plot` is the flag the plot narrow rule already reads, so a
+//! `MVIEW HIDEPLOT ON` viewport contributes neither its model content nor its
+//! frame to `build_paper_space_plot`; `locked` is enforced by `VPSCALE` /
+//! `ALIGNSPACE`. Each write is one validated `set_layout_viewports` call (one
+//! revision, one undo step) and an already-matching value is `mview.unchanged`
+//! with no revision.
+//!
+//! Options with no backing field in this build (`ON`/`OFF` display on/off,
+//! `SHADEPLOT`, `Fit`, `Restore`, `LAyer`, `OBJECT`) are named refusals from
+//! the argument parser rather than stored guesses — see
+//! `parse_mview_command` in `cad-ui-core`.
+//!
 //! # Residual
 //!
 //! Viewport **holes** are still not modeled (one boundary per viewport); the
@@ -36,10 +55,11 @@ use cad_db::PaperViewport;
 use crate::app_drawing::{layout_row, next_transaction_id};
 use crate::app_layout::{layout_viewports, require_paper_space};
 use crate::app_layout_geometry::{clip_center, validate_clip_polygon};
+use crate::session_state::target_viewport;
 
 impl Application {
-    /// Create one paper viewport from a typed two-corner rectangle **or** a
-    /// polygonal boundary.
+    /// Dispatch one `MVIEW` payload: a `Points` payload creates a viewport,
+    /// while `Layout(ViewportState { .. })` writes the stored state options.
     ///
     /// The rectangle is a paper-space axis-aligned `min`/`max` pair (not
     /// canonicalised: the caller must give `minx < maxx` and `miny < maxy`).
@@ -49,15 +69,38 @@ impl Application {
         session: &SessionState,
         command: &Command,
     ) -> CadResult<CommandOutcome> {
-        let layout_id = require_paper_space(session, "mview")?;
-        let CommandPayload::Points(points) = &command.payload else {
-            return Err(CadError::InvalidInput(
+        match &command.payload {
+            CommandPayload::Layout(payload) => match payload.as_ref() {
+                LayoutPayload::ViewportState {
+                    locked,
+                    hide_plot,
+                    viewport,
+                } => self.mview_viewport_state(session, command, *locked, *hide_plot, *viewport),
+                _ => Err(CadError::InvalidInput(
+                    "mview.invalid_payload: MVIEW takes viewport corners or a ViewportState \
+                     layout payload"
+                        .into(),
+                )),
+            },
+            CommandPayload::Points(points) => self.mview_create(session, command, points),
+            _ => Err(CadError::InvalidInput(
                 "mview.invalid_rect: MVIEW needs exactly two corner points or three or more \
-                 polygon points"
+                 polygon points (or LOCK|UNLOCK|HIDEPLOT ON|OFF)"
                     .into(),
-            ));
-        };
-        let (clip, description, created_code) = match points.as_slice() {
+            )),
+        }
+    }
+
+    /// Create one paper viewport from a typed two-corner rectangle **or** a
+    /// polygonal boundary.
+    fn mview_create(
+        &mut self,
+        session: &SessionState,
+        command: &Command,
+        points: &[Point3],
+    ) -> CadResult<CommandOutcome> {
+        let layout_id = require_paper_space(session, "mview")?;
+        let (clip, description, created_code) = match points {
             [min, max] => {
                 if !min.x.is_finite()
                     || !min.y.is_finite()
@@ -101,7 +144,7 @@ impl Application {
             _ if points.len() >= 3 => {
                 validate_clip_polygon(points, "mview")?;
                 let description = format!("a {}-point polygonal boundary", points.len());
-                (points.clone(), description, "mview.created_polygon")
+                (points.to_vec(), description, "mview.created_polygon")
             }
             _ => {
                 return Err(CadError::InvalidInput(
@@ -181,6 +224,120 @@ impl Application {
                     ),
                 },
             ],
+            measurement: None,
+            point_report: None,
+        })
+    }
+
+    /// `MVIEW LOCK|UNLOCK` / `MVIEW HIDEPLOT ON|OFF`: write one stored
+    /// viewport-row state flag.
+    ///
+    /// The target is the explicit zero-based index when the payload carries
+    /// one, otherwise the session `CVPORT` current viewport of the active paper
+    /// layout (a stale marker is refused by name, never clamped). Nothing is
+    /// written when the value would not change (`mview.unchanged`, no revision
+    /// and no undo entry).
+    fn mview_viewport_state(
+        &mut self,
+        session: &SessionState,
+        command: &Command,
+        locked: Option<bool>,
+        hide_plot: Option<bool>,
+        explicit: Option<usize>,
+    ) -> CadResult<CommandOutcome> {
+        if locked.is_none() && hide_plot.is_none() {
+            return Err(CadError::InvalidInput(
+                "mview.invalid_payload: MVIEW viewport state needs a locked or hide_plot value"
+                    .into(),
+            ));
+        }
+        let layout_id = require_paper_space(session, "mview")?;
+        let document_id = command.document;
+        let drawing = self.drawing(document_id)?.clone();
+        let mut viewports = layout_viewports(&drawing, layout_id)?;
+        if viewports.is_empty() {
+            return Err(CadError::Unsupported(format!(
+                "mview.no_viewport: layout {} has no viewport to configure",
+                layout_id.0
+            )));
+        }
+        let index = target_viewport(
+            layout_id,
+            explicit,
+            session.viewport_marker(layout_id),
+            viewports.len(),
+            "mview",
+        )?;
+        let viewport = &mut viewports[index];
+        let mut changed = false;
+        if let Some(value) = locked {
+            if viewport.locked != value {
+                viewport.locked = value;
+                changed = true;
+            }
+        }
+        if let Some(value) = hide_plot {
+            if viewport.hide_plot != value {
+                viewport.hide_plot = value;
+                changed = true;
+            }
+        }
+        if !changed {
+            return Ok(CommandOutcome {
+                objects: Vec::new(),
+                changes: None,
+                diagnostics: vec![Diagnostic {
+                    object: None,
+                    code: "mview.unchanged".into(),
+                    message: format!(
+                        "MVIEW: viewport {index} of layout {} already stores the requested \
+                         state; no transaction was opened",
+                        layout_id.0
+                    ),
+                }],
+                measurement: None,
+                point_report: None,
+            });
+        }
+        let frame = viewport.frame;
+        let (code, description) = match (locked, hide_plot) {
+            (Some(true), None) => ("mview.locked", "display locked"),
+            (Some(false), None) => ("mview.unlocked", "display unlocked"),
+            (None, Some(true)) => ("mview.hide_plot_set", "hide plot set"),
+            (None, Some(false)) => ("mview.hide_plot_cleared", "hide plot cleared"),
+            _ => ("mview.viewport_state", "viewport state updated"),
+        };
+        let before = layout_row(&drawing, layout_id);
+        let transaction = next_transaction_id();
+        let mut candidate = drawing;
+        let change_set =
+            candidate.set_layout_viewports(layout_id, viewports, transaction, "mview")?;
+        let after = layout_row(&candidate, layout_id);
+        self.publish_layout_record(
+            document_id,
+            candidate,
+            transaction,
+            "mview",
+            vec![layout_patch(layout_id, before, after)],
+        )?;
+        Ok(CommandOutcome {
+            objects: frame.map(|id| vec![ObjectId(id.0)]).unwrap_or_default(),
+            changes: Some(Arc::new(change_set)),
+            diagnostics: vec![Diagnostic {
+                object: None,
+                code: code.into(),
+                message: format!(
+                    "MVIEW: {description} on viewport {index} of layout {} (target came from {}); \
+                     the flag is stored on the viewport row and the linked AcDbViewport frame was \
+                     left linked",
+                    layout_id.0,
+                    if explicit.is_some() {
+                        "the explicit payload index, which overrides CVPORT"
+                    } else {
+                        "the session CVPORT current viewport"
+                    }
+                ),
+            }],
             measurement: None,
             point_report: None,
         })

@@ -320,9 +320,9 @@ test('the dialog closes only on success, and a failed close never traps the user
   assert.ok(doneAt !== -1 && closeAt > doneAt, 'onClose is called from the success branch');
   // The refusal branch sets the notice and nothing else: no draft reset, no
   // close, no truncation. Both are pinned globally: `setDraft` has exactly one
-  // call site (typing) and `onClose()` exactly one (success).
+  // call site (inside `commitDraft`) and `onClose()` exactly one (success).
   assert.ok(dialog.includes('setNotice(outcome.message);'));
-  assert.equal((dialog.match(/setDraft\(/g) ?? []).length, 1, 'only typing touches the draft');
+  assert.equal((dialog.match(/setDraft\(/g) ?? []).length, 1, 'the draft write lives only in commitDraft');
   assert.equal((dialog.match(/onClose\(\)/g) ?? []).length, 1, 'only a successful apply closes');
   // Esc and Close both go through the root's idempotent close; a failure is
   // shown in the footer and both buttons stay live for a retry.

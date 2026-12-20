@@ -10,7 +10,9 @@
 //! named refusals) and the edit is one transaction / one undo step.
 
 use super::annot_batch::boundary_loop;
-use super::hatch_edit::{edit_space, invalid, space_mismatch, unsupported, Change, Target};
+use super::hatch_edit::{
+    edit_space, invalid, remap_association, space_mismatch, unsupported, Change, Target,
+};
 use super::*;
 use crate::HatchEditOption;
 
@@ -35,10 +37,27 @@ impl Application {
             HatchEditOption::RemoveBoundaries => "remove_boundaries_invalid",
             _ => unreachable!("only ADDBOUNDARIES/REMOVEBOUNDARIES reach here"),
         };
-        let loops = match option {
-            HatchEditOption::AddBoundaries => add_boundary_loops(&target.hatch, source_loops)?,
+        let (loops, assoc) = match option {
+            HatchEditOption::AddBoundaries => {
+                let loops = add_boundary_loops(&target.hatch, source_loops)?;
+                // An associative hatch keeps its existing paths and records the
+                // newly appended loops' source entities; a non-associative hatch
+                // stays non-associative (the edit does not silently turn
+                // association on).
+                let assoc = target.hatch.assoc().map(|existing| {
+                    let mut paths = existing.paths().to_vec();
+                    let base = target.hatch.loops().len();
+                    for (offset, source) in sources.iter().enumerate() {
+                        paths.push(HatchAssocPath::new(base + offset, vec![source.id]));
+                    }
+                    HatchAssociativity::new(paths)
+                });
+                (loops, assoc)
+            }
             HatchEditOption::RemoveBoundaries => {
-                remove_boundary_loops(&target.hatch, &source_loops)?
+                let (loops, new_to_old) = remove_boundary_loops(&target.hatch, &source_loops)?;
+                let assoc = remap_association(target.hatch.assoc(), &new_to_old);
+                (loops, assoc)
             }
             _ => unreachable!("only ADDBOUNDARIES/REMOVEBOUNDARIES reach here"),
         };
@@ -60,7 +79,14 @@ impl Application {
         // The creation path starts at the zero pattern origin; a boundary edit
         // must not move the pattern phase, so the stored displacement is applied
         // back.
-        .with_pattern_origin(target.hatch.pattern_origin());
+        .with_pattern_origin(target.hatch.pattern_origin())
+        .with_associativity(assoc)
+        .map_err(|error| {
+            invalid(
+                invalid_code,
+                format!("the boundary association could not be recorded: {error}"),
+            )
+        })?;
         let mut after = target.entity.clone();
         after.geometry = SemanticGeometry::Hatch(Box::new(rebuilt));
         self.commit_hatch_edits(
@@ -192,14 +218,16 @@ fn add_boundary_loops(
 fn remove_boundary_loops(
     hatch: &HatchGeometry,
     incoming: &[HatchLoop],
-) -> CadResult<Vec<HatchLoop>> {
+) -> CadResult<(Vec<HatchLoop>, Vec<usize>)> {
     let mut removed = 0usize;
     let mut remaining = Vec::new();
-    for stored in hatch.loops() {
+    let mut new_to_old = Vec::new();
+    for (old_index, stored) in hatch.loops().iter().enumerate() {
         if incoming.iter().any(|source| loops_match(stored, source)) {
             removed += 1;
         } else {
             remaining.push(stored.clone());
+            new_to_old.push(old_index);
         }
     }
     if removed == 0 {
@@ -215,7 +243,7 @@ fn remove_boundary_loops(
             "removing the selected boundaries would leave the hatch with no boundary loop",
         ));
     }
-    Ok(remaining)
+    Ok((remaining, new_to_old))
 }
 
 /// Whether two loops are the same boundary for add/remove: same vertex count and

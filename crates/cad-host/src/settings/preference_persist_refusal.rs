@@ -104,7 +104,16 @@ impl HostCore {
         let previous_backend = self.wgpu_backend.borrow().clone();
         let previous_root = self.root_preferences.borrow().clone();
         let previous_recent = self.recent_files.borrow().clone();
+        let previous_dyn = self.controller.borrow().session.dyn_input_settings();
         self.viewer_config.borrow_mut().clear_user_preference();
+        // The seven dynamic-input session mirrors follow the cleared preference
+        // (their documented defaults), so a later status/`SETVAR` read cannot
+        // report a value the preference file no longer holds.
+        let cleared_dyn = self.dyn_input_settings();
+        self.controller
+            .borrow_mut()
+            .session
+            .set_dyn_input_settings(cleared_dyn);
         // The renderer backend choice is a user preference too, even though it
         // is not a `ViewerConfig` leaf: a real clear resets it to the `auto`
         // default and removes the leaf from the durable document. The five
@@ -123,6 +132,10 @@ impl HostCore {
             *self.wgpu_backend.borrow_mut() = previous_backend;
             *self.root_preferences.borrow_mut() = previous_root;
             *self.recent_files.borrow_mut() = previous_recent;
+            self.controller
+                .borrow_mut()
+                .session
+                .set_dyn_input_settings(previous_dyn);
             return Err(preference_persist_refusal(&error));
         }
         self.sync_render()

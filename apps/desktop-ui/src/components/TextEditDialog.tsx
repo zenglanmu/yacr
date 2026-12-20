@@ -10,14 +10,23 @@
 //
 // **Two views of that one string** (`showPlain`). "Raw markup" is the editor and
 // stays exactly what it was: a controlled textarea over the stored string, the
-// only surface that can change it. "Plain text" is a **reader**: the same draft
-// decoded through `cad/text-format.ts` into the text the drawing draws, plus a
-// read-only summary of the values the markup declares (font, height, colour,
-// decorations, stacks, paragraphs and the codes the host reports as not fully
-// applied). Switching views costs the draft nothing — the draft is this
-// component's state and the plain view is derived from it — so there is no path
-// here that can lose or rewrite a user's text, and the plain view never sends a
-// formatting run anywhere.
+// only surface where the person types. "Plain text" is a read-only selectable
+// textarea of the same draft decoded through `cad/text-format.ts` into the text
+// the drawing draws, plus a read-only summary of the values the markup declares
+// (font, height, colour, decorations, stacks, paragraphs and the codes the host
+// reports as not fully applied). Switching views costs the draft nothing — the
+// draft is this component's state and the plain view is derived from it.
+//
+// **Selection formatting.** Bold, Italic, Underline, Color (ACI) and Clear act
+// on the real selection of whichever view is active: the plain selection is
+// mapped back to raw tokens, and a raw selection is mapped through the same
+// source map (`cad/text-format-map.ts`). The result rewrites the draft through
+// the one `commitDraft` path (still bounded by the 1024-character limit) and
+// keeps the plain text identical; the only host write remains the dialog's
+// Apply (`cad_set_selected_text`). No selection, single-line TEXT, malformed
+// markup and ranges that cut a control code/escape/stack/opaque token or a
+// surrogate pair are refused by name; the buttons stay disabled. The plain
+// textarea has no `onChange`: typing and editing remain in Raw markup.
 //
 // Keyboard rules (see `textEditKeyAction`), deliberately different per mode:
 //
@@ -45,7 +54,20 @@ import type { PopupView } from '../popup/popup.ts';
 import { TEXT_FORMAT_KEYS, mtextPlainView } from '../cad/text-format-summary.ts';
 import type { MtextPlainView } from '../cad/text-format-summary.ts';
 import {
+  TEXT_FORMAT_DIALOG_KEYS,
+  applyMtextFormatAtSelection,
+  mtextFormatAciIndex,
+  mtextFormatSelectionState,
+} from '../cad/text-format-dialog.ts';
+import type {
+  MtextFormatButtonState,
+  MtextFormatSelectionState,
+  MtextFormatSelectionRestore,
+} from '../cad/text-format-dialog.ts';
+import type { MtextFormatChange } from '../cad/text-format-edit.ts';
+import {
   POPUP_TEXT_KEYS,
+  POPUP_TEXT_MAX,
   createTextEditSubmitter,
   textEditApplyOutcome,
   textEditDraftView,
@@ -112,6 +134,8 @@ const PLAIN_SHELL = Object.freeze({
 });
 const PLAIN_TEXT = Object.freeze({
   flex: '1 1 auto',
+  width: '100%',
+  boxSizing: 'border-box',
   minHeight: 96,
   maxHeight: 220,
   overflow: 'auto',
@@ -124,8 +148,9 @@ const PLAIN_TEXT = Object.freeze({
   lineHeight: 1.5,
   whiteSpace: 'pre-wrap',
   overflowWrap: 'anywhere',
+  resize: 'none',
+  fontFamily: 'inherit',
 });
-const PLAIN_LINE = Object.freeze({ margin: 0 });
 const SUMMARY = Object.freeze({
   flex: '0 0 auto',
   display: 'flex',
@@ -146,30 +171,63 @@ const SUMMARY_GRID = Object.freeze({
 const SUMMARY_LABEL = Object.freeze({ margin: 0 });
 const SUMMARY_VALUE = Object.freeze({ margin: 0, overflowWrap: 'anywhere' });
 const SUMMARY_NOTE = Object.freeze({ margin: 0, fontSize: 11, lineHeight: 1.4 });
+const FORMAT_SHELL = Object.freeze({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 4,
+  minWidth: 0,
+});
+const FORMAT_GROUP = Object.freeze({
+  display: 'flex',
+  gap: 6,
+  alignItems: 'center',
+  flexWrap: 'wrap',
+  minWidth: 0,
+});
+const ACI_LABEL = Object.freeze({ margin: 0, fontSize: 11 });
+const ACI_INPUT = Object.freeze({
+  width: 56,
+  padding: '3px 4px',
+  border: '1px solid var(--line-soft)',
+  borderRadius: 'var(--radius)',
+  background: 'var(--field)',
+  color: 'var(--text)',
+  fontSize: 12,
+});
 
 /**
  * The read-only half of the dialog.
  *
- * Nothing here is editable on purpose: the field is the only writer, so a
- * reader can never produce a string the host did not receive from the editor.
- * `plain.rows` are already translated (see `textFormatSummaryRows`), which keeps
- * this component a renderer and the mapping testable without a renderer.
+ * Nothing here types or writes: the textarea only reports its selection, and
+ * the draft writer stays `commitDraft`, so the plain view can never become a
+ * second editor. `plain.rows` are already translated (see
+ * `textFormatSummaryRows`), which keeps this component a renderer and the
+ * mapping testable without a renderer.
  */
-function PlainView({ plain }: { readonly plain: MtextPlainView }) {
+interface PlainViewProps {
+  readonly plain: MtextPlainView;
+  readonly textareaRef: React.RefObject<HTMLTextAreaElement | null>;
+  readonly onSelect: React.ReactEventHandler<HTMLTextAreaElement>;
+}
+
+function PlainView({ plain, textareaRef, onSelect }: PlainViewProps) {
   const { t } = useI18n();
+  const text = plain.paragraphs.map(line => line.join('')).join('\n');
   return (
     <div style={PLAIN_SHELL}>
-      <div
+      <textarea
+        ref={textareaRef}
         style={PLAIN_TEXT}
         data-testid="textedit-plain"
         aria-label={t(TEXT_FORMAT_KEYS.viewPlain)}
-      >
-        {plain.paragraphs.map((line, index) => (
-          // An empty paragraph keeps its line: a paragraph break with nothing
-          // after it is a real, visible blank line in the drawing.
-          <p key={index} style={PLAIN_LINE}>{line.join('') || '\u00a0'}</p>
-        ))}
-      </div>
+        value={text}
+        rows={8}
+        readOnly
+        autoFocus
+        spellCheck={false}
+        autoComplete="off"
+        onSelect={onSelect}
+      />
       <div style={SUMMARY}>
         <p style={SUMMARY_TITLE}>{t(TEXT_FORMAT_KEYS.summary)}</p>
         <dl style={SUMMARY_GRID}>
@@ -182,6 +240,112 @@ function PlainView({ plain }: { readonly plain: MtextPlainView }) {
         </dl>
         <p style={SUMMARY_NOTE}>{t(TEXT_FORMAT_KEYS.note)}</p>
       </div>
+    </div>
+  );
+}
+
+interface FormatToggleProps {
+  readonly label: string;
+  readonly state: MtextFormatButtonState;
+  readonly disabled: boolean;
+  readonly hint: string;
+  readonly onClick: () => void;
+}
+
+/**
+ * One formatting toggle: a boolean `aria-pressed` for on/off and the ARIA
+ * `mixed` state (with a visible "Mixed" tag) when the selection disagrees.
+ */
+function FormatToggleButton({ label, state, disabled, hint, onClick }: FormatToggleProps) {
+  const { t } = useI18n();
+  const toggleProps = state === 'mixed'
+    ? { 'aria-pressed': 'mixed' as const, className: 'is-mixed' }
+    : { pressed: state === 'on' };
+  return (
+    <Button
+      size="sm"
+      disabled={disabled}
+      title={hint}
+      onClick={onClick}
+      trailing={state === 'mixed' ? t(TEXT_FORMAT_DIALOG_KEYS.mixed) : undefined}
+      {...toggleProps}
+    >
+      {label}
+    </Button>
+  );
+}
+
+interface FormatToolbarProps {
+  readonly state: MtextFormatSelectionState;
+  readonly busy: boolean;
+  readonly aciText: string;
+  readonly onAciText: (value: string) => void;
+  readonly onFormat: (change: MtextFormatChange) => void;
+}
+
+function FormatToolbar({ state, busy, aciText, onAciText, onFormat }: FormatToolbarProps) {
+  const { t } = useI18n();
+  const aci = mtextFormatAciIndex(aciText);
+  const disabled = busy || !state.ready;
+  const hint = t(state.hintKey, state.hintParams);
+  const colorHint = aci === null ? t(TEXT_FORMAT_DIALOG_KEYS.blockInvalidColor) : hint;
+  return (
+    <div style={FORMAT_SHELL}>
+      <div style={FORMAT_GROUP} role="group" aria-label={t(TEXT_FORMAT_DIALOG_KEYS.group)}>
+        <FormatToggleButton
+          label={t(TEXT_FORMAT_DIALOG_KEYS.bold)}
+          state={state.states.bold}
+          disabled={disabled}
+          hint={hint}
+          onClick={() => onFormat({ kind: 'toggle-emphasis', attr: 'bold' })}
+        />
+        <FormatToggleButton
+          label={t(TEXT_FORMAT_DIALOG_KEYS.italic)}
+          state={state.states.italic}
+          disabled={disabled}
+          hint={hint}
+          onClick={() => onFormat({ kind: 'toggle-emphasis', attr: 'italic' })}
+        />
+        <FormatToggleButton
+          label={t(TEXT_FORMAT_DIALOG_KEYS.underline)}
+          state={state.states.underline}
+          disabled={disabled}
+          hint={hint}
+          onClick={() => onFormat({ kind: 'toggle-emphasis', attr: 'underline' })}
+        />
+        <FormatToggleButton
+          label={t(TEXT_FORMAT_DIALOG_KEYS.color)}
+          state={state.states.color}
+          disabled={disabled || aci === null}
+          hint={colorHint}
+          onClick={() => {
+            if (aci === null) return;
+            onFormat({ kind: 'toggle-color', color: { kind: 'aci', index: aci } });
+          }}
+        />
+        <span style={ACI_LABEL}>{t(TEXT_FORMAT_DIALOG_KEYS.aci)}</span>
+        <input
+          type="number"
+          min={0}
+          max={256}
+          step={1}
+          inputMode="numeric"
+          style={ACI_INPUT}
+          value={aciText}
+          aria-label={t(TEXT_FORMAT_DIALOG_KEYS.aciLabel)}
+          data-testid="textedit-format-aci"
+          onChange={event => onAciText(event.target.value)}
+        />
+        <Button
+          size="sm"
+          disabled={disabled}
+          title={hint}
+          onClick={() => onFormat({ kind: 'clear' })}
+        >
+          {t(TEXT_FORMAT_DIALOG_KEYS.clear)}
+        </Button>
+      </div>
+      <p style={HINT} data-testid="textedit-format-hint">{hint}</p>
     </div>
   );
 }
@@ -211,15 +375,37 @@ export function TextEditDialog({ view, onClose, closeFailure }: TextEditDialogPr
   // switch touches; `draft` is untouched in both directions, so a user can look
   // at the decoded text and come back to exactly what they typed.
   const [showPlain, setShowPlain] = useState(false);
-  // The field's latest value. `onChange` is the only writer, so an Apply that
-  // lands in the same task as an IME `compositionend` sends what the field
-  // really shows rather than a render behind.
+  // The field's latest value. `commitDraft` is the only writer (typing and
+  // selection formatting), so an Apply that lands in the same task as an IME
+  // `compositionend` sends what the field really shows rather than a render
+  // behind.
   const draftRef = useRef(draft);
   const fieldRef = useRef<HTMLTextAreaElement | null>(null);
+  const plainRef = useRef<HTMLTextAreaElement | null>(null);
+  // The current selection offsets on the active surface. Selection itself is
+  // not data — only the buttons' live state — so it resets on a view switch.
+  const [selection, setSelection] = useState(() => ({ start: 0, end: 0 }));
+  // The ACI index the Color button applies, kept as text so an incomplete
+  // entry is an explicit invalid state rather than NaN.
+  const [aciText, setAciText] = useState('1');
+  // Where the selection must go once the formatted draft has rendered.
+  const pendingSelectionRef = useRef<MtextFormatSelectionRestore | null>(null);
   const submitter = useMemo(
     () => createTextEditSubmitter(text => setSelectedText(invoke, text)),
     [],
   );
+
+  /** The one draft writer: typing and formatting both land here. */
+  const commitDraft = useCallback((next: string) => {
+    draftRef.current = next;
+    setDraft(next);
+    setNotice(null);
+  }, []);
+
+  const syncSelection = useCallback((event: React.SyntheticEvent<HTMLTextAreaElement>) => {
+    const field = event.currentTarget;
+    setSelection({ start: field.selectionStart, end: field.selectionEnd });
+  }, []);
   // Decoded only while the plain view is on screen: typing in the raw field must
   // not pay for a parse on every keystroke, and the decode is a pure function of
   // the draft, so there is nothing to keep in sync.
@@ -249,7 +435,65 @@ export function TextEditDialog({ view, onClose, closeFailure }: TextEditDialogPr
     field.setSelectionRange(end, end);
   }, [showPlain]);
 
+  // A selection from one surface's offsets means nothing on the other.
+  useEffect(() => {
+    setSelection({ start: 0, end: 0 });
+  }, [showPlain]);
+
+  // Put the selection back after a formatting edit rewrote the raw markup.
+  // The draft change is the trigger: the effect runs once React has committed
+  // the new textarea value, so setSelectionRange is not overwritten by the
+  // browser's own value update.
+  useEffect(() => {
+    const pending = pendingSelectionRef.current;
+    if (!pending) return;
+    const field = pending.view === 'plain' ? plainRef.current : fieldRef.current;
+    if (!field) return;
+    pendingSelectionRef.current = null;
+    field.focus();
+    field.setSelectionRange(pending.start, pending.end);
+    setSelection({ start: pending.start, end: pending.end });
+  }, [draft, showPlain]);
+
   const state = textEditDraftView(draft, multiline);
+  const aciIndex = useMemo(() => mtextFormatAciIndex(aciText), [aciText]);
+  const formatState = useMemo(
+    () => mtextFormatSelectionState(
+      draft,
+      multiline,
+      showPlain ? 'plain' : 'raw',
+      selection.start,
+      selection.end,
+      aciIndex,
+    ),
+    [draft, multiline, showPlain, selection.start, selection.end, aciIndex],
+  );
+
+  const runFormat = useCallback((change: MtextFormatChange) => {
+    const view = showPlain ? 'plain' : 'raw';
+    const field = showPlain ? plainRef.current : fieldRef.current;
+    const start = field ? field.selectionStart : selection.start;
+    const end = field ? field.selectionEnd : selection.end;
+    const result = applyMtextFormatAtSelection(
+      draftRef.current,
+      multiline,
+      view,
+      start,
+      end,
+      change,
+      { limit: POPUP_TEXT_MAX },
+    );
+    if (!result.ok) {
+      setNotice(t(result.hintKey, result.hintParams));
+      return;
+    }
+    if (!result.changed) {
+      setNotice(null);
+      return;
+    }
+    pendingSelectionRef.current = result.selection;
+    commitDraft(result.raw);
+  }, [commitDraft, multiline, selection.end, selection.start, showPlain, t]);
 
   const apply = useCallback(() => {
     const current = textEditDraftView(draftRef.current, multiline);
@@ -308,8 +552,15 @@ export function TextEditDialog({ view, onClose, closeFailure }: TextEditDialogPr
             {t(TEXT_FORMAT_KEYS.viewPlain)}
           </Button>
         </div>
+        <FormatToolbar
+          state={formatState}
+          busy={busy}
+          aciText={aciText}
+          onAciText={setAciText}
+          onFormat={runFormat}
+        />
         {showPlain && plain ? (
-          <PlainView plain={plain} />
+          <PlainView plain={plain} textareaRef={plainRef} onSelect={syncSelection} />
         ) : (
           <textarea
             id={FIELD_ID}
@@ -327,11 +578,8 @@ export function TextEditDialog({ view, onClose, closeFailure }: TextEditDialogPr
             aria-invalid={state.tooLong || state.singleLineBreak || undefined}
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}
-            onChange={event => {
-              draftRef.current = event.target.value;
-              setDraft(event.target.value);
-              setNotice(null);
-            }}
+            onSelect={syncSelection}
+            onChange={event => commitDraft(event.target.value)}
             onKeyDown={event => {
               const action = textEditKeyAction(event, multiline);
               if (action === 'none') return;

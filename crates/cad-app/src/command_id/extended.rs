@@ -247,8 +247,8 @@ pub enum ExtendedCommandId {
     // -- Wave 5: session token / reports (app_extended_attrs5) --------------
     /// `ATTDISP`: set/toggle the session attribute-display mode (default Normal).
     AttDisp,
-    /// `BATTMAN`: read-only block attribute manager report (definitions,
-    /// values, reference counts).
+    /// `BATTMAN`: block attribute manager report (definitions, values,
+    /// reference counts); the typed `EDIT`/`REMOVE` forms patch one definition.
     BattMan,
     /// `BATTORDER`: report the stored attribute order, or (typed) rewrite it.
     BattOrder,

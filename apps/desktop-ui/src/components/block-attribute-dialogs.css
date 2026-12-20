@@ -423,3 +423,46 @@
   text-align: right;
 }
 .block-attribute-editor__field input { flex: 1 1 auto; }
+
+/* --- Block Attribute Manager: Edit layer and Remove confirmation ------- */
+.block-attribute-edit {
+  width: min(470px, 100%);
+  max-height: 100%;
+}
+.block-attribute-edit__identity {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  color: var(--text-muted);
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+}
+.block-attribute-edit__identity strong {
+  color: var(--text);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.block-attribute-edit__identity span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.block-attribute-edit .block-attribute-editor__fields {
+  grid-template-columns: minmax(0, 1fr);
+}
+.block-attribute-confirm {
+  display: flex;
+  flex-direction: column;
+  width: min(430px, 100%);
+  max-height: 100%;
+  min-height: 0;
+  background: var(--chrome-2);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  box-shadow: 0 12px 30px -10px rgba(var(--shadow-rgb), .52);
+  overflow: hidden;
+}

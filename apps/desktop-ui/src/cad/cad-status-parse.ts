@@ -4,6 +4,7 @@ import { parseOrbitCapability } from './host-profile.ts';
 import { parseCadUnits } from './units-format.ts';
 import { parsePolarBlocks } from './cad-status-parse-polar.ts';
 import { parseDynamicInputBlock } from './cad-status-parse-dyn-input.ts';
+import { parseDynSettingFields } from './cad-status-parse-dyn-settings.ts';
 import { parseGripSizeBlock } from './cad-status-parse-grip.ts';
 import { parseGripSessionBlock } from './grip-session.ts';
 import { isTableStyleStatus, parseTableCellBlock } from './cad-status-parse-table.ts';
@@ -712,6 +713,9 @@ export function parseCadStatus(value: unknown): CadStatus {
   if (status.selectionCycling !== undefined && parseSelectionCyclingBlock(status.selectionCycling) === null) throw Error('CAD_STATUS_INVALID');
   parsePolarBlocks(status);
   parseDynamicInputBlock(status);
+  // The seven dynamic-input preference fields are validated by their own
+  // module: absent is tolerated, a malformed value is a contract violation.
+  parseDynSettingFields(status);
   // The FIND dialog switches are optional for older hosts (and omitted without
   // a document), but when present both booleans must be real: the checkboxes
   // paint their checked state from this block, so a malformed value is a

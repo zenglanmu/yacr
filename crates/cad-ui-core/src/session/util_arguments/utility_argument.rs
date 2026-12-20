@@ -710,6 +710,35 @@ impl CadSession {
                 };
                 self.write_shell_setting(SETVAR_SELECTOR, key, CadSettingValue::Bool(enabled))
             }
+            // The seven dynamic-input preference tokens write through the same
+            // validated/persisted settings path `cad_set_setting` uses, so the
+            // session mirror and the durable `preference.json` leaf stay in step.
+            // Each value is one strict integer in its closed domain (never
+            // clamped), and the drawing is untouched.
+            name if cad_app::DynInputSetting::from_name(name).is_some() => {
+                let setting = cad_app::DynInputSetting::from_name(name)
+                    .expect("the guarded name resolves to its dynamic-input setting");
+                let Some(parsed) = setting.parse_value(value) else {
+                    return self.refuse_argument(format!(
+                        "setvar.invalid_value: {name} needs one integer in {}, got '{value}'; nothing was written",
+                        setting.range_text()
+                    ));
+                };
+                let key = match setting {
+                    cad_app::DynInputSetting::PiVis => CadSettingKey::DynPiVis,
+                    cad_app::DynInputSetting::PiCoords => CadSettingKey::DynPiCoords,
+                    cad_app::DynInputSetting::PiFormat => CadSettingKey::DynPiFormat,
+                    cad_app::DynInputSetting::DiGrip => CadSettingKey::DynDigrip,
+                    cad_app::DynInputSetting::DiVis => CadSettingKey::DynDiVis,
+                    cad_app::DynInputSetting::Tooltips => CadSettingKey::DynTooltips,
+                    cad_app::DynInputSetting::InfoTips => CadSettingKey::DynInfoTips,
+                };
+                self.write_shell_setting(
+                    SETVAR_SELECTOR,
+                    key,
+                    CadSettingValue::Number(u32::from(parsed)),
+                )
+            }
             _ => self.refuse_argument(format!("setvar.unknown_variable: '{name}'")),
         }
     }

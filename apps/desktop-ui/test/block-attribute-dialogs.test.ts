@@ -357,7 +357,8 @@ test('the dialogs mount through the shared chrome surfaces and the one funnel', 
   assert.ok(manager.includes('onClick={() => { void move(moveDownPlan); }}'));
   assert.ok(manager.includes('data-selected='));
   assert.ok(manager.includes('block_attribute.manager.row_select_hint'));
-  // Edit.../Remove stay disabled placeholders; only Move Up/Down and Sync write.
+  // Edit.../Remove now submit the typed BATTMAN EDIT/REMOVE writes; Select
+  // block, Apply and Help stay disabled placeholders.
   assert.ok(manager.includes("{t('block_attribute.manager.edit')}"));
   assert.ok(manager.includes("{t('block_attribute.manager.remove')}"));
   assert.ok(manager.includes('<BlockAttributeSettingsDialog'));

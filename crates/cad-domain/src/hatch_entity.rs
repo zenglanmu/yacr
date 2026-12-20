@@ -33,12 +33,14 @@ mod geometry;
 mod persist;
 mod validate;
 
+pub use associativity::{HatchAssocPath, HatchAssociativity};
 pub use fill::{HatchFill, HatchGradient, HatchPattern, HatchPatternLine};
 
 // ---------------------------------------------------------------------------
 // Boundary loops and their source edges (ADR 0018 A.1/A.2, B4).
 // ---------------------------------------------------------------------------
 
+mod associativity;
 mod build_display;
 mod hatch_loop_flags;
 mod new;

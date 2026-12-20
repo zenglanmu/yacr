@@ -134,7 +134,8 @@ export function propertyEditor(row: SelectionPropertyRow | null | undefined): Pr
     case 'number':
       return 'number';
     // A boolean has two named states, so it reads as a two-choice select (the
-    // wire string is still `true`/`false`). No boolean key is writable today.
+    // wire string is still `true`/`false`). The writable boolean rows are the
+    // AcDbViewport frame's `viewport_locked` / `viewport_hide_plot`.
     case 'bool':
       return 'select';
     case 'text':

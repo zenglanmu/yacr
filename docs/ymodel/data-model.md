@@ -303,6 +303,13 @@ By purpose:
 Row shapes are owned by their codecs; the complete path/minor list is in
 [reference.md](reference.md). Representative examples:
 
+`tables/layouts.json` rows carry the layout `name` and its `viewports` array. A
+viewport row may also carry the minor-63 objectification keys: `frame` (the
+linked `AcDbViewport` frame entity id in the same paper space), `source_handle`
+(imported source token), and the `locked` / `hide_plot` booleans. Each key is
+omitted at its legacy default; the frame link is 1:1, same paper space, and
+validated on write.
+
 ```json
 // tables/sources.json: one row per import
 {"source_id":"<sha256 or uuid:...>","identifier":"drawing","kind":"drawing",

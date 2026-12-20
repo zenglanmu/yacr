@@ -22,6 +22,7 @@ use cad_domain::{
 
 mod attedit_refuses_unknown_constant_and_locked_posi;
 mod import;
+mod manager;
 mod ref_of;
 pub(crate) use attedit_refuses_unknown_constant_and_locked_posi::{
     attdef_bare_is_the_read_only_definition_report, attdef_writes_lock_annotative_and_text_options,

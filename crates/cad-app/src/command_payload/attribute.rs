@@ -130,6 +130,49 @@ pub struct AttributeOrderCommand {
     pub tags: Vec<String>,
 }
 
+/// `BATTMAN EDIT`: one definition-level patch of a single `ATTDEF` member.
+///
+/// Each `Some` field replaces the stored definition value; `None` leaves the
+/// stored value untouched. The fields are exactly the ones the definition model
+/// stores (`tag`, `prompt`, `default_value`, the six real flag bits): `Multiple
+/// lines` has no field here, so it cannot be smuggled through this payload.
+///
+/// A tag rename also migrates every referencing `INSERT`'s stored value tag; the
+/// command layer owns that migration and never relies on a display cache. A
+/// `constant` definition refuses a tag or mode change (`attribute.constant_tag`
+/// / `attribute.constant_mode`), as the reference manager does.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AttributeManagerEditCommand {
+    /// The target block **name**, resolved with the database's one name rule.
+    pub block: String,
+    /// The definition tag addressed by the edit (ASCII case-insensitive).
+    pub tag: String,
+    /// `TAG <new-tag>`: the new stored tag; `None` keeps the current one.
+    pub new_tag: Option<String>,
+    /// `PROMPT <text>`: the new insertion prompt; `None` keeps the current one.
+    pub prompt: Option<String>,
+    /// `DEFAULT <text>`: the new default value; `None` keeps the current one.
+    pub default_value: Option<String>,
+    /// `MODES <list>`: the complete new flag set; `None` keeps the current
+    /// flags. The grammar decodes the list into all six stored bits, so a
+    /// payload always carries a complete set rather than a partial toggle.
+    pub flags: Option<AttributeFlags>,
+}
+
+/// `BATTMAN REMOVE <block> <tag>`: remove one attribute definition.
+///
+/// The last attribute definition of a block cannot be removed
+/// (`attribute.last_attribute`); a successful removal drops the definition
+/// member and every referencing `INSERT`'s stored value for that tag in one
+/// transaction.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AttributeManagerRemoveCommand {
+    /// The target block **name**, resolved with the database's one name rule.
+    pub block: String,
+    /// The definition tag to remove (ASCII case-insensitive).
+    pub tag: String,
+}
+
 /// The `ATTDISP` display mode (AutoCAD's `Normal`/`On`/`Off`).
 ///
 /// This is a **session display setting**, not document data: it never writes the
@@ -172,6 +215,10 @@ pub enum AttributeCommand {
     Sync(AttributeSyncCommand),
     /// `BATTORDER`.
     Order(AttributeOrderCommand),
+    /// `BATTMAN EDIT`: a definition-level tag/prompt/default/mode patch.
+    ManagerEdit(AttributeManagerEditCommand),
+    /// `BATTMAN REMOVE`: remove one definition tag and its stored values.
+    ManagerRemove(AttributeManagerRemoveCommand),
     /// `ATTDISP`.
     Display(AttributeDisplayMode),
 }

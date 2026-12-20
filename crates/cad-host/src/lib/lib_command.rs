@@ -27,13 +27,81 @@ impl HostCore {
     /// A public synchronous write entry with the same Busy/RAII semantics as
     /// [`Self::command`], traced as a `Ui`-origin engine request.
     pub fn execute(&self, command: Command) -> CadResult<()> {
-        match self.dispatch_with_origin_impl(RequestOrigin::Ui, EngineRequest::Command(command)) {
+        // A `SYSVDLG` apply/restore can change the seven dynamic-input session
+        // mirrors (`DYNPIVIS`..`DYNINFOTIPS`). They are persisted preferences, so
+        // after a successful command the changed values are written back through
+        // the one settings path. The settings call must run after the dispatch
+        // guard is released (it refuses while the engine request is active).
+        let sync_dyn_preferences = matches!(
+            command.id,
+            CommandId::Extended(cad_app::ExtendedCommandId::SysVarDialog)
+        ) && matches!(
+            &command.payload,
+            CommandPayload::SysVarDialog(cad_app::SysVarDialogCommand::Apply(_))
+        );
+        let result = match self
+            .dispatch_with_origin_impl(RequestOrigin::Ui, EngineRequest::Command(command))
+        {
             Ok(completion) => match completion.result {
                 Ok(_) => Ok(()),
                 Err(error) => Err(p4::request_error_to_cad(error)),
             },
             Err(error) => Err(p4::request_error_to_cad(error)),
+        };
+        if result.is_ok() && sync_dyn_preferences {
+            if let Err(error) = self.sync_dyn_input_preferences() {
+                self.note_post_commit_error(&error);
+            }
         }
+        result
+    }
+
+    /// Persist the seven dynamic-input session mirrors when a command changed
+    /// them, through the same validated preference path `cad_set_setting` uses.
+    ///
+    /// No write happens when the mirrors already equal the effective preference
+    /// (the common case, and every `SETVAR` write, which persists directly). A
+    /// failed persistence restores the mirrors to the effective preference and
+    /// returns the refusal for the caller's post-commit diagnostic.
+    fn sync_dyn_input_preferences(&self) -> CadResult<()> {
+        let session_settings = self.controller.borrow().session.dyn_input_settings();
+        let effective = self.dyn_input_settings();
+        if session_settings == effective {
+            return Ok(());
+        }
+        let mut leaves: Vec<String> = Vec::new();
+        if session_settings.pi_vis != effective.pi_vis {
+            leaves.push(format!("\"dynPiVis\":{}", session_settings.pi_vis));
+        }
+        if session_settings.pi_coords != effective.pi_coords {
+            leaves.push(format!("\"dynPiCoords\":{}", session_settings.pi_coords));
+        }
+        if session_settings.pi_format != effective.pi_format {
+            leaves.push(format!("\"dynPiFormat\":{}", session_settings.pi_format));
+        }
+        if session_settings.digrip != effective.digrip {
+            leaves.push(format!("\"dynDigrip\":{}", session_settings.digrip));
+        }
+        if session_settings.di_vis != effective.di_vis {
+            leaves.push(format!("\"dynDiVis\":{}", session_settings.di_vis));
+        }
+        if session_settings.tooltips != effective.tooltips {
+            leaves.push(format!("\"dynTooltips\":{}", session_settings.tooltips));
+        }
+        if session_settings.info_tips != effective.info_tips {
+            leaves.push(format!("\"dynInfoTips\":{}", session_settings.info_tips));
+        }
+        let patch = format!("{{\"interaction\":{{{}}}}}", leaves.join(","));
+        if let Err(error) = self.apply_user_preference_json(&patch) {
+            // Keep the command-layer mirror consistent with the durable
+            // preference when the write was refused/rolled back.
+            self.controller
+                .borrow_mut()
+                .session
+                .set_dyn_input_settings(effective);
+            return Err(error);
+        }
+        Ok(())
     }
 
     /// Build and run a command with no admission/guard of its own.

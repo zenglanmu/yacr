@@ -24,6 +24,7 @@
 // rotated/translated UCS the two differ. That difference is a known P0 boundary,
 // not a silent redefinition — the host still applies the one absolute path.
 import type { CadStatus } from '../cad/cad-status.ts';
+import { statusDynPiCoords } from '../cad/dynamic-input.ts';
 import { DYN_DECIMAL_SOURCE as DECIMAL } from '../cad/dyn-field.ts';
 
 /** One typed tool input the shell can send on its dedicated lane. */
@@ -64,6 +65,9 @@ function toolOf(status: Partial<CadStatus> | null | undefined) {
  * invent.
  */
 function directDistancePrompt(status: Partial<CadStatus> | null | undefined): boolean {
+  // `DYNPICOORDS 1` (absolute coordinates) disables direct distance entry: a
+  // bare number can no longer be interpreted as an offset from the base point.
+  if (statusDynPiCoords(status) === 1) return false;
   const block = status?.dynamicInput;
   if (block == null || block.pickOnly === true) return false;
   if (block.base == null) return false;
@@ -82,13 +86,18 @@ function directDistancePrompt(status: Partial<CadStatus> | null | undefined): bo
  * * `#x,y[,z]` is absolute, `@x,y[,z]` is relative and `*x,y[,z]` is the WCS
  *   absolute form (resolved in the active UCS, see the module note).
  * * A bare coordinate is absolute before the first point and relative after it
- *   (the documented dynamic-input convention). This keeps the first picked point
- *   exact and makes a following `2,1` an offset.
+ *   while `DYNPICOORDS` is `0` (the default); `DYNPICOORDS 1` makes the bare
+ *   coordinate after the first point absolute as well. Explicit `@`/`#`/`*`
+ *   still override the default. This keeps the first picked point exact and
+ *   makes a following `2,1` an offset in the default mode.
  * * `d<a` (and `@d<a`) is polar: the offset is `(d·cos a, d·sin a)` in the active
  *   UCS plane, submitted on the same relative-point lane, so the host still owns
  *   the UCS mapping. A **negative** distance is the documented opposite ray. The
  *   absolute prefixes are not an accepted polar form (`#d<a`/`*d<a` are refused),
  *   because the host has no absolute-polar lane to send them on.
+ * * A bare positive number at a free-point prompt with a base is the direct
+ *   distance while `DYNPICOORDS` is `0`; with absolute pointer coordinates
+ *   (`DYNPICOORDS 1`) it is not a direct distance at all.
  * * `C`/`Close` and `U`/`Undo` are LINE's next-point options, only while a LINE
  *   capture is live.
  * * `U`/`Undo` is also HATCH's *Pick points* undo — the official `-HATCH`
@@ -125,7 +134,12 @@ export function toolInputFor(
     const y = Number(yText);
     const z = zText === undefined ? 0 : Number(zText);
     if (![x, y, z].every(Number.isFinite)) return null;
-    const relative = marker === '@' || (marker === undefined && tool.points >= 1);
+    // A bare coordinate follows `DYNPICOORDS` after the first point: `0`
+    // relative (the default), `1` absolute. The explicit `@`/`#`/`*` prefixes
+    // keep overriding that default, and the setting applies only to the second
+    // or next point (the first point is always absolute).
+    const relative = marker === '@'
+      || (marker === undefined && tool.points >= 1 && statusDynPiCoords(status) === 0);
     return { kind: 'point', x, y, z, relative };
   }
   const polar = POLAR.exec(line);

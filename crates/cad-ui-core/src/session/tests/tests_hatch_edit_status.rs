@@ -18,8 +18,8 @@ use cad_db::{
 use cad_domain::hatch::GradientStop;
 use cad_domain::{DatabaseId, LayerId, ObjectId, Revision, SpaceId};
 use cad_domain::{
-    HatchFill, HatchGeometry, HatchGradient, HatchLoop, HatchLoopFlags, HatchPattern,
-    HatchPatternLine, HatchPatternType, HatchPlane, HatchStyle,
+    HatchAssocPath, HatchAssociativity, HatchFill, HatchGeometry, HatchGradient, HatchLoop,
+    HatchLoopFlags, HatchPattern, HatchPatternLine, HatchPatternType, HatchPlane, HatchStyle,
 };
 
 const HATCH_ID: u128 = 41;
@@ -104,6 +104,25 @@ fn hatch_entity(id: u128, layer: LayerId, fill: HatchFill) -> DbEntity {
     entity(id, geometry, layer)
 }
 
+fn associative_hatch_entity(id: u128, layer: LayerId) -> DbEntity {
+    let geometry = HatchGeometry::new(
+        vec![square_loop()],
+        HatchPlane::new(p3(0.0, 0.0, 1.0), 0.0),
+        HatchStyle::Normal,
+        HatchFill::Solid,
+        Vec::new(),
+        None,
+        HatchPatternType::Predefined,
+    )
+    .expect("fixture hatch")
+    .with_associativity(Some(HatchAssociativity::new(vec![HatchAssocPath::new(
+        0,
+        vec![EntityId(LINE_ID)],
+    )])))
+    .expect("valid association");
+    entity(id, SemanticGeometry::Hatch(Box::new(geometry)), layer)
+}
+
 fn drawing_with_hatches() -> DrawingDatabase {
     let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
     for (id, name) in [(LayerId(0), "0"), (LayerId(7), "WALLS")] {
@@ -120,6 +139,9 @@ fn drawing_with_hatches() -> DrawingDatabase {
         .unwrap();
     builder
         .insert_entity(hatch_entity(43, LayerId(0), gradient_fill()))
+        .unwrap();
+    builder
+        .insert_entity(associative_hatch_entity(44, LayerId(0)))
         .unwrap();
     builder
         .insert_entity(entity(
@@ -203,10 +225,7 @@ fn one_selected_pattern_hatch_projects_its_stored_state_on_the_wire() {
     assert_eq!(edit.transparency.percent, Some(75));
     assert!(edit.gradient.is_none());
     assert_eq!(edit.loop_count, 1);
-    assert!(
-        !edit.associative,
-        "this build stores no associativity record"
-    );
+    assert!(!edit.associative, "no association record is stored");
 
     // Wire shape: camelCase keys, the token spellings, the nested rows.
     let wire = serde_json::to_value(&status).unwrap();
@@ -223,6 +242,20 @@ fn one_selected_pattern_hatch_projects_its_stored_state_on_the_wire() {
     assert!(block
         .get("gradient")
         .is_some_and(serde_json::Value::is_null));
+}
+
+#[test]
+fn an_associative_hatch_projects_associative_true_on_the_wire() {
+    let session = session_with_hatches();
+    select(&session, &[44]);
+    let status = session.snapshot(None, None, 0);
+    let edit = status.hatch_edit.as_ref().expect("one hatch selected");
+    assert!(
+        edit.associative,
+        "the recorded boundary association is projected"
+    );
+    let wire = serde_json::to_value(&status).unwrap();
+    assert_eq!(wire["hatchEdit"]["associative"], true);
 }
 
 #[test]

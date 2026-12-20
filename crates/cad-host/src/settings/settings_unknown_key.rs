@@ -72,6 +72,28 @@ pub enum CadSettingKey {
     /// prompt is shown while dynamic input is on. Default `true`; independent of
     /// [`Self::DynMode`]'s pointer and dimensional halves.
     DynamicPrompt,
+    /// AutoCAD `DYNPIVIS` (`interaction.dynPiVis`, default `1`): `0` only while
+    /// typing at a point prompt, `1` automatically at a point prompt, `2`
+    /// always. Closed range `0..=2`.
+    DynPiVis,
+    /// AutoCAD `DYNPICOORDS` (`interaction.dynPiCoords`, default `0`): `0`
+    /// relative, `1` absolute for the second/next pointer point. Range `0..=1`.
+    DynPiCoords,
+    /// AutoCAD `DYNPIFORMAT` (`interaction.dynPiFormat`, default `0`): `0`
+    /// polar, `1` Cartesian for the second/next pointer point. Range `0..=1`.
+    DynPiFormat,
+    /// AutoCAD `DYNDIGRIP` (`interaction.dynDigrip`, default `31`): bitcode of
+    /// the dynamic dimensions shown while stretching grips. Range `0..=31`.
+    DynDigrip,
+    /// AutoCAD `DYNDIVIS` (`interaction.dynDiVis`, default `1`): how many
+    /// dynamic dimensions are shown while stretching grips. Range `0..=2`.
+    DynDiVis,
+    /// AutoCAD `DYNTOOLTIPS` (`interaction.dynTooltips`, default `1`): `0`
+    /// only dynamic-input value fields, `1` all drafting tooltips. Range `0..=1`.
+    DynTooltips,
+    /// AutoCAD `DYNINFOTIPS` (`interaction.dynInfoTips`, default `1`): `0`
+    /// hides the Shift/Ctrl grip tips, `1` displays them. Range `0..=1`.
+    DynInfoTips,
     BackgroundModel,
     BackgroundPaper,
     CrosshairSize,
@@ -147,7 +169,7 @@ pub enum CadSettingKey {
 }
 impl CadSettingKey {
     /// Every writable key, in a stable order.
-    pub const ALL: [Self; 43] = [
+    pub const ALL: [Self; 50] = [
         Self::Grid,
         Self::Axes,
         Self::SelectionHighlight,
@@ -168,6 +190,13 @@ impl CadSettingKey {
         Self::PinchSwitchChannel,
         Self::DynMode,
         Self::DynamicPrompt,
+        Self::DynPiVis,
+        Self::DynPiCoords,
+        Self::DynPiFormat,
+        Self::DynDigrip,
+        Self::DynDiVis,
+        Self::DynTooltips,
+        Self::DynInfoTips,
         Self::BackgroundModel,
         Self::BackgroundPaper,
         Self::CrosshairSize,
@@ -229,6 +258,13 @@ impl CadSettingKey {
             Self::PinchSwitchChannel => "pinchSwitchChannel",
             Self::DynMode => "dynMode",
             Self::DynamicPrompt => "dynamicPrompt",
+            Self::DynPiVis => "dynPiVis",
+            Self::DynPiCoords => "dynPiCoords",
+            Self::DynPiFormat => "dynPiFormat",
+            Self::DynDigrip => "dynDigrip",
+            Self::DynDiVis => "dynDiVis",
+            Self::DynTooltips => "dynTooltips",
+            Self::DynInfoTips => "dynInfoTips",
             Self::BackgroundModel => "backgroundModel",
             Self::BackgroundPaper => "backgroundPaper",
             Self::CrosshairSize => "crosshairSize",
@@ -473,6 +509,37 @@ impl CadSettingKey {
             // never clamped to a neighbour.
             Self::DynMode => match value {
                 CadSettingValue::Number(mode) if *mode <= 3 => Ok(()),
+                _ => Err(SETTINGS_INVALID_VALUE),
+            },
+            // The seven dynamic-input preference tokens: each a closed integer
+            // range (DYNDIGRIP is the 0..=31 bitcode). Out-of-range, fractional
+            // and wrong-shape values are refused, never clamped.
+            Self::DynPiVis => match value {
+                CadSettingValue::Number(vis) if *vis <= 2 => Ok(()),
+                _ => Err(SETTINGS_INVALID_VALUE),
+            },
+            Self::DynPiCoords => match value {
+                CadSettingValue::Number(coords) if *coords <= 1 => Ok(()),
+                _ => Err(SETTINGS_INVALID_VALUE),
+            },
+            Self::DynPiFormat => match value {
+                CadSettingValue::Number(format) if *format <= 1 => Ok(()),
+                _ => Err(SETTINGS_INVALID_VALUE),
+            },
+            Self::DynDigrip => match value {
+                CadSettingValue::Number(bits) if *bits <= 31 => Ok(()),
+                _ => Err(SETTINGS_INVALID_VALUE),
+            },
+            Self::DynDiVis => match value {
+                CadSettingValue::Number(vis) if *vis <= 2 => Ok(()),
+                _ => Err(SETTINGS_INVALID_VALUE),
+            },
+            Self::DynTooltips => match value {
+                CadSettingValue::Number(tips) if *tips <= 1 => Ok(()),
+                _ => Err(SETTINGS_INVALID_VALUE),
+            },
+            Self::DynInfoTips => match value {
+                CadSettingValue::Number(tips) if *tips <= 1 => Ok(()),
                 _ => Err(SETTINGS_INVALID_VALUE),
             },
             // The two-finger gesture deadzones: the schema's own CSS-pixel range,

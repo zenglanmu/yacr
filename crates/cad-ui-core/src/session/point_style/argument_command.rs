@@ -104,6 +104,7 @@ impl CadSession {
             | super::super::commands::ATTSYNC_SELECTOR
             | super::super::commands::ATTREDEF_SELECTOR
             | super::super::commands::BATTORDER_SELECTOR
+            | super::super::commands::BATTMAN_SELECTOR
             | super::super::commands::ATTDISP_SELECTOR
             | super::super::commands::ATTOUT_SELECTOR
             | super::super::commands::ATTIN_SELECTOR => {

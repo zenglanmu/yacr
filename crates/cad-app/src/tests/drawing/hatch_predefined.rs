@@ -128,8 +128,8 @@ fn ansi31_stores_the_transcribed_rows_and_renders_113_diagonal_lines() {
         "diagnostic must name the pattern: {message}"
     );
     assert!(
-        message.contains("associative hatch NOT IMPLEMENTED"),
-        "the deferral must stay: {message}"
+        message.contains("boundary association recorded as a record only"),
+        "the recorded association must be declared: {message}"
     );
 }
 

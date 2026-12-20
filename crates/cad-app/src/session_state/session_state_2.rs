@@ -93,6 +93,14 @@ pub struct SessionState {
     /// [`SessionState::constrained_point`] to the preview and the commit alike.
     /// Every tool/step transition clears it, and it never touches the document.
     pub(crate) dyn_lock: crate::dyn_input::DynLock,
+    /// The seven dynamic-input preference tokens (`DYNPIVIS`, `DYNPICOORDS`,
+    /// `DYNPIFORMAT`, `DYNDIGRIP`, `DYNDIVIS`, `DYNTOOLTIPS`, `DYNINFOTIPS`).
+    ///
+    /// Mirrored from the host's persisted `interaction.*` preferences on
+    /// startup and document replacement; the command layer reads this mirror and
+    /// the host syncs a changed value back to the preference store. Never a
+    /// drawing value.
+    pub(crate) dyn_settings: crate::session_state::DynInputSettings,
     /// A block name supplied by the typed `INSERT <name>` / `BLOCK <name>` form.
     ///
     /// Applied as the capture's terminal text as soon as its point complement is complete (one click then places/defines the named block); cleared on every

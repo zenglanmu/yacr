@@ -320,6 +320,30 @@ export interface CadStatus {
    */
   readonly dynamicPrompt?: boolean;
   /**
+   * AutoCAD `DYNPIVIS`: when pointer input is displayed (`0` only while typing
+   * at a point prompt, `1` automatically at a point prompt, `2` always). Absent
+   * on an older host, which reads as the documented default `1`.
+   */
+  readonly dynPiVis?: number;
+  /**
+   * AutoCAD `DYNPICOORDS`: `0` relative, `1` absolute coordinates for the
+   * second or next pointer point. Absent on an older host, default `0`.
+   */
+  readonly dynPiCoords?: number;
+  /**
+   * AutoCAD `DYNPIFORMAT`: `0` polar, `1` Cartesian format for the second or
+   * next pointer point. Absent on an older host, default `0`.
+   */
+  readonly dynPiFormat?: number;
+  /** AutoCAD `DYNDIGRIP` (`interaction.dynDigrip`, default `31`). */
+  readonly dynDigrip?: number;
+  /** AutoCAD `DYNDIVIS` (`interaction.dynDiVis`, default `1`). */
+  readonly dynDiVis?: number;
+  /** AutoCAD `DYNTOOLTIPS` (`interaction.dynTooltips`, default `1`). */
+  readonly dynTooltips?: number;
+  /** AutoCAD `DYNINFOTIPS` (`interaction.dynInfoTips`, default `1`). */
+  readonly dynInfoTips?: number;
+  /**
    * The near-cursor dynamic-input value fields (`cad_status.dynamicInput`):
    * which fields the pending step really accepts, their relative base point and
    * the constraint-free live delta from it.

@@ -73,20 +73,20 @@ test('bare SYSVARMONITOR opens the monitor surface over watched rows', () => {
   assert.deepEqual(watchedSystemVariableRows([live, absent]), [live]);
 });
 
-test('the metadata table mirrors the host 32-variable set in report order', async () => {
-  assert.equal(SYSTEM_VARIABLE_METADATA.length, 32);
+test('the metadata table mirrors the host 39-variable set in report order', async () => {
+  assert.equal(SYSTEM_VARIABLE_METADATA.length, 39);
   const rust = await readFile(
     new URL('../../../crates/cad-app/src/app_extended_sysvar.rs', import.meta.url),
     'utf8',
   );
   const block = rust.match(
-    /pub const MODELLED_SYSTEM_VARIABLES: \[&str; 32\] = \[([\s\S]*?)\];/,
+    /pub const MODELLED_SYSTEM_VARIABLES: \[&str; 39\] = \[([\s\S]*?)\];/,
   );
   assert.ok(block, 'host modelled variable table exists');
   const hostNames = [...block[1].matchAll(/"([A-Z0-9]+)"/g)].map(match => match[1]);
-  assert.equal(hostNames.length, 32);
+  assert.equal(hostNames.length, 39);
   assert.deepEqual(SYSTEM_VARIABLE_METADATA.map(metadata => metadata.name), hostNames);
-  assert.equal(new Set(hostNames).size, 32);
+  assert.equal(new Set(hostNames).size, 39);
 });
 
 test('metadata separates host storage from the reference column', () => {
@@ -105,6 +105,8 @@ test('metadata separates host storage from the reference column', () => {
       'FSMODE', 'EXPLMODE', 'EXPMODE', 'OSMODE', 'QPMODE', 'QPLOCATION',
       'SELECTIONCYCLING', 'AUTOSNAP', 'POLARANG', 'POLARADDANG', 'POLARMODE',
       'POLARDIST', 'SNAPTYPE',
+      'DYNPIVIS', 'DYNPICOORDS', 'DYNPIFORMAT', 'DYNDIGRIP', 'DYNDIVIS',
+      'DYNTOOLTIPS', 'DYNINFOTIPS',
     ],
   );
   for (const name of PERSISTED_DRAWING_VARIABLES) {
@@ -148,6 +150,18 @@ test('metadata separates host storage from the reference column', () => {
   assert.equal(systemVariableMetadata('FSMODE')?.initial, 'OFF');
   assert.equal(systemVariableMetadata('FSMODE')?.savedIn, 'session');
   assert.equal(systemVariableMetadata('FSMODE')?.referenceSavedIn, null);
+  // The seven dynamic-input preference tokens: official initial values, stored
+  // in this build's preference file (session wire) with the registry reference.
+  for (const [name, initial] of [
+    ['DYNPIVIS', '1'], ['DYNPICOORDS', '0'], ['DYNPIFORMAT', '0'], ['DYNDIGRIP', '31'],
+    ['DYNDIVIS', '1'], ['DYNTOOLTIPS', '1'], ['DYNINFOTIPS', '1'],
+  ] as const) {
+    assert.equal(systemVariableMetadata(name)?.initial, initial, name);
+    assert.equal(systemVariableMetadata(name)?.savedIn, 'session', name);
+    assert.equal(systemVariableMetadata(name)?.referenceSavedIn, 'registry', name);
+    assert.match(en[systemVariableMetadata(name)!.descriptionKey], /preference|registry/i, name);
+    assert.match(zh[systemVariableMetadata(name)!.descriptionKey], /首选项|注册表/, name);
+  }
   assert.equal(systemVariableMetadata('UNKNOWN'), null);
   assert.equal(systemVariableMetadata(''), null);
   assert.equal(systemVariableMetadata(null), null);

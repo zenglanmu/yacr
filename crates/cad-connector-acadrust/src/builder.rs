@@ -6,6 +6,7 @@ use super::*;
 mod builder_support;
 
 mod entity_progress_batch;
+mod link_hatch_assoc;
 pub(crate) mod new;
 mod read_entities;
 mod read_layouts;

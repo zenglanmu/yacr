@@ -76,8 +76,8 @@ pub use dimension_synthesis::{
 /// [`hatch_entity::BoundaryEdge`].
 pub use hatch_entity::BoundaryEdge as HatchBoundaryEdge;
 pub use hatch_entity::{
-    HatchFill, HatchGeometry, HatchGradient, HatchLoop, HatchLoopFlags, HatchPattern,
-    HatchPatternLine, HatchPatternType, HatchPlane, HatchStyle,
+    HatchAssocPath, HatchAssociativity, HatchFill, HatchGeometry, HatchGradient, HatchLoop,
+    HatchLoopFlags, HatchPattern, HatchPatternLine, HatchPatternType, HatchPlane, HatchStyle,
 };
 macro_rules! ids {
     ($($name:ident),*) => {$(

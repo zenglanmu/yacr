@@ -196,21 +196,45 @@ pub(crate) fn boundary_loops(
     stitched: &StitchedBoundary,
     plane: &HatchPlane,
 ) -> CadResult<Vec<HatchLoop>> {
+    Ok(boundary_loops_and_sources(shapes, stitched, plane)?.0)
+}
+/// Build the OCS-2D loops together with the source entity ids each loop was
+/// built from (the association record creation writes).
+///
+/// A closed shape contributes its one entity; a stitched loop contributes every
+/// edge entity it consumed, in segment order and deduplicated. Sources carry
+/// the same identity the selection named, so an association never guesses an
+/// entity that was not part of the boundary.
+pub(crate) fn boundary_loops_and_sources(
+    shapes: &[BoundaryShape],
+    stitched: &StitchedBoundary,
+    plane: &HatchPlane,
+) -> CadResult<(Vec<HatchLoop>, Vec<Vec<EntityId>>)> {
     let mut loops = Vec::new();
+    let mut sources = Vec::new();
     let mut stitched_pushed = false;
     for shape in shapes {
         if shape.is_stitch_edge() {
             if !stitched_pushed {
                 for loop_ in &stitched.loops {
                     loops.push(stitched_loop(loop_, shapes, stitched, plane)?);
+                    let mut loop_sources: Vec<EntityId> = Vec::new();
+                    for segment in &loop_.segments {
+                        let source = shapes[stitched.edge_shape[segment.edge]].object();
+                        if !loop_sources.contains(&source) {
+                            loop_sources.push(source);
+                        }
+                    }
+                    sources.push(loop_sources);
                 }
                 stitched_pushed = true;
             }
             continue;
         }
         loops.push(boundary_loop(shape, plane)?);
+        sources.push(vec![shape.object()]);
     }
-    Ok(loops)
+    Ok((loops, sources))
 }
 /// Convert one stitched edge loop into a closed bulged `HatchLoop`.
 ///
