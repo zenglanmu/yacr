@@ -41,8 +41,7 @@ pub enum CommandPayload {
     StandardView(StandardView),
     /// Absolute or host-fitted camera placement (`cad_set_view`; view state).
     SetView(ViewPlacement),
-    /// One `VIEWRANGE` field edit (`TOP`/`CUT`/`BOTTOM`/`DEPTH`/`CROP`/`OFF`) on
-    /// the active 2D viewport's plan range. View state only, never a document write.
+    /// One `VIEWRANGE` field edit (`TOP`/`CUT`/`BOTTOM`/`DEPTH`/`CROP`/`OFF`) on the active 2D viewport's plan range. View state only, never a document write.
     ViewRange(ViewRangeCommand),
     Backend(BackendChoice),
     /// Start (or restart) a measurement tool with an explicit algorithm.
@@ -114,8 +113,7 @@ pub enum CommandPayload {
         axis_start: Point3,
         axis_end: Point3,
     },
-    /// The full MIRROR option set (`MIRRTEXT` + erase source); the typed
-    /// `MIRROR TEXT`/`ERASE` lines store these session defaults.
+    /// The full MIRROR option set (`MIRRTEXT` + erase source); the typed `MIRROR TEXT`/`ERASE` lines store these session defaults.
     MirrorOptions(Box<MirrorOptions>),
     /// Offset a single selected LINE, CIRCLE, ARC or LWPOLYLINE (straight or
     /// bulged) by the distance and side defined by `side_point` (OFFSET, spec
@@ -711,8 +709,7 @@ pub enum CommandPayload {
     LayerPmode(bool),
     /// The value of a typed `LTSCALE <value>` line: finite, positive, one header revision.
     LinetypeScale(f64),
-    /// The scale name of a typed `CANNOSCALE <name>` / `SETVAR CANNOSCALE <name>` line:
-    /// validated against the drawing's `ACAD_SCALELIST`; one header revision.
+    /// The scale name of `CANNOSCALE <name>` / `SETVAR CANNOSCALE <name>`: validated against `ACAD_SCALELIST`; one header revision.
     AnnotationScale(String),
     /// The layer names of a typed `LAYWALK <name>[,<name>...]` line: session
     /// overrides only (plus the active layer), same atomic path as `LAYISO`.
