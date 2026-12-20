@@ -3,7 +3,7 @@
 // Thirty names are wired into the chrome so the command line can complete them:
 // three **session tokens** (DWGLOG, LOGFILEON, LOGFILEOFF), two **read-only
 // reports** (DWGPROPS, DWFFORMAT), the real multi-page **EXPORTPDF** export
-// (bare command opens the path prompt) and twenty-four **named refusals**
+// (bare command opens the path prompt) and twenty-three **named refusals**
 // (SAVEALL through AUTOPUBLISH). The Rust lane is the behaviour authority; this
 // suite pins only the user-facing surface: one catalog row each, real label and
 // hint keys in both catalogs, membership in the host vocabulary mirror, and the
@@ -23,7 +23,8 @@ const REPORTS = ['DWGPROPS', 'DWFFORMAT'];
 
 const REFUSALS = [
   'SAVEALL', 'QNEW', 'REVERT', 'CLOSEALL', 'CLOSEALLOTHER', 'QQUIT', 'QUIT',
-  'PROPULATE', 'PLOTTERMANAGER', 'STYLESMANAGER', 'EXPORTSETTINGS', 'PREVIEW',
+  // STYLESMANAGER moved to a chrome-local read-only inspector (see plot-style-table.test.ts).
+  'PROPULATE', 'PLOTTERMANAGER', 'EXPORTSETTINGS', 'PREVIEW',
   'EXPORTLAYOUT', 'PLOTSTAMP', '-PLOTSTAMP', '-PLOT', '-EXPORT', 'ETRANSMIT',
   '-ETRANSMIT', 'ARCHIVE', '-ARCHIVE', 'PUBLISH', '-PUBLISH', 'AUTOPUBLISH',
 ];
@@ -80,7 +81,7 @@ test('the three tokens and two reports state their read-only boundaries', async 
   }
 });
 
-test('the twenty-four refusals say they are named refusals and promise no effect', async () => {
+test('the Wave 6 named refusals say they are named refusals and promise no effect', async () => {
   const en = await readCatalog('en');
   const zh = await readCatalog('zh-CN');
   for (const id of REFUSALS) {

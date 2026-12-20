@@ -59,6 +59,7 @@ import {
 import { pdfOptionsEntry } from '../cad/pdf-options.ts';
 import { pageSetupLibraryNameToken, readPageSetupLibrary } from '../cad/page-setup.ts';
 import type { PageSetupDraft, PageSetupLibrary } from '../cad/page-setup.ts';
+import { openPlotStyleTableFromPlot } from '../chrome/surfaces.ts';
 import './plot-dialog.css';
 
 export interface PlotDialogProps {
@@ -793,29 +794,12 @@ export function PlotDialog({ onClose }: PlotDialogProps) {
                   <span className="plot-dialog__tag">{t(PLOT_DEVICE_TAG_KEY)}</span>
                 </h3>
                 <div className="plot-dialog__row">
-                  <select
-                    className="plot-dialog__control"
-                    disabled
-                    title={t(PLOT_STYLE_NOTE_KEY)}
-                    aria-describedby="plot-dialog-pending-note"
-                    aria-label={t('plot_dialog.group.plot_style_table')}
-                  >
+                  <select className="plot-dialog__control" disabled title={t(PLOT_STYLE_NOTE_KEY)} aria-describedby="plot-dialog-pending-note" aria-label={t('plot_dialog.group.plot_style_table')}>
                     <option>{model.plotStyle ?? t('plot_dialog.value.none')}</option>
                   </select>
-                  <IconButton
-                    icon="pencil"
-                    size="xs"
-                    disabled
-                    label={t('plot_dialog.field.plot_style_edit')}
-                    title={t(PLOT_STYLE_NOTE_KEY)}
-                    aria-describedby="plot-dialog-pending-note"
-                  />
+                  <IconButton icon="pencil" size="xs" disabled={model.plotStyle === null} label={t('plot_dialog.field.plot_style_edit')} title={model.plotStyle === null ? t(PLOT_STYLE_NOTE_KEY) : t('plot_dialog.style.inspect_hint')} aria-describedby={model.plotStyle === null ? 'plot-dialog-pending-note' : undefined} onClick={() => { if (model.plotStyle !== null) openPlotStyleTableFromPlot(model.plotStyle); }} />
                 </div>
-                <p
-                  className="plot-dialog__notice"
-                  role="note"
-                  title={t(PLOT_STYLE_NOTE_KEY)}
-                >
+                <p className="plot-dialog__notice" role="note" title={t(PLOT_STYLE_NOTE_KEY)}>
                   {t(PLOT_STYLE_NOTE_KEY)}
                 </p>
               </section>

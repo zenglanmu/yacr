@@ -145,6 +145,12 @@ export interface ChromeSurfaceState {
   /** The Plot dialog (bare `PLOT` / `PRINT`; argument forms stay the host's). */
   readonly plot: boolean;
   /**
+   * The read-only Plot Style Table inspector (bare `STYLESMANAGER`, or the
+   * Plot dialog's pencil). `null` = closed; a string (possibly empty) is the
+   * prefilled path. It never applies or edits a table.
+   */
+  readonly plotStyleTable: string | null;
+  /**
    * The Export PDF path prompt (bare `EXPORTPDF`; `EXPORTPDF <path.pdf>` stays
    * the host's typed export command).
    */
@@ -224,6 +230,7 @@ const CLOSED: ChromeSurfaceState = Object.freeze({
   layerWalk: false,
   purge: false,
   plot: false,
+  plotStyleTable: null,
   exportPdf: false,
   publish: false,
   inputSearchOptions: false,
@@ -621,6 +628,26 @@ export function openPlot(): void {
 export function closePlot(): void {
   if (!state.plot) return;
   publish({ ...state, plot: false });
+}
+
+/** Open the read-only Plot Style Table inspector, closing other chrome floats. */
+export function openPlotStyleTable(initialPath = ''): void {
+  publish({ ...CLOSED, plotStyleTable: initialPath, quickViewRevision: state.quickViewRevision });
+}
+
+/**
+ * Open the inspector over the open Plot dialog, keeping Plot mounted behind
+ * it (the Plot style table row's pencil path). The stored table name prefills
+ * the path field; nothing is applied to the plot.
+ */
+export function openPlotStyleTableFromPlot(initialPath: string): void {
+  publish({ ...state, plotStyleTable: initialPath });
+}
+
+/** Close the Plot Style Table inspector; already closed (or the Plot dialog) is a success. */
+export function closePlotStyleTable(): void {
+  if (state.plotStyleTable === null) return;
+  publish({ ...state, plotStyleTable: null });
 }
 
 /** Open the Export PDF path prompt, closing other chrome floats. */

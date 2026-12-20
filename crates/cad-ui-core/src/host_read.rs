@@ -68,6 +68,9 @@ use crate::outliner::{OutlinerResponse, OUTLINER_KIND, OUTLINER_UNSUPPORTED};
 use crate::overlays::{OverlaysResponse, OVERLAYS_KIND, OVERLAYS_UNSUPPORTED};
 use crate::page_setups::{PageSetupsResponse, PAGE_SETUPS_KIND, PAGE_SETUPS_UNSUPPORTED};
 use crate::param::{ParamListResponse, PARAM_LIST_KIND, PARAM_LIST_UNSUPPORTED};
+use crate::plot_style::{
+    PlotStyleTableResponse, PLOT_STYLE_TABLE_KIND, PLOT_STYLE_TABLE_UNSUPPORTED,
+};
 use crate::purge::{PurgeCandidatesResponse, PURGE_CANDIDATES_KIND, PURGE_CANDIDATES_UNSUPPORTED};
 use crate::scene::{ScenesResponse, SCENES_KIND, SCENES_UNSUPPORTED};
 use crate::texture::{TexturesResponse, TEXTURES_KIND, TEXTURES_UNSUPPORTED};
@@ -146,6 +149,13 @@ pub enum HostReadRequest {
     /// linetypes, materials, multileader styles, text styles), each with its
     /// purgeability and stable refusal code. No fields.
     PurgeCandidates,
+    /// `kind: "plotStyleTable"` — read-only inspection of one user-named
+    /// `.ctb`/`.stb` plot style table file through the host filesystem bridge
+    /// and acadrust's `plot_style` parser. No fields beyond the path.
+    PlotStyleTable {
+        /// The `.ctb`/`.stb` path exactly as the user typed it.
+        path: String,
+    },
 }
 
 impl HostReadRequest {
@@ -168,6 +178,7 @@ impl HostReadRequest {
             Self::LayerStates => LAYER_STATES_KIND,
             Self::PageSetups => PAGE_SETUPS_KIND,
             Self::PurgeCandidates => PURGE_CANDIDATES_KIND,
+            Self::PlotStyleTable { .. } => PLOT_STYLE_TABLE_KIND,
         }
     }
 }
@@ -213,6 +224,8 @@ pub enum HostReadAnswer {
     PageSetups(PageSetupsResponse),
     /// `kind: "purgeCandidates"` — the eight categories' real candidates.
     PurgeCandidates(PurgeCandidatesResponse),
+    /// `kind: "plotStyleTable"` — the read-only table inspection.
+    PlotStyleTable(PlotStyleTableResponse),
 }
 
 /// Serialize a request as `{"kind": ..., <fields>}`.
@@ -309,6 +322,12 @@ impl Serialize for HostReadRequest {
                 state.serialize_field("kind", PURGE_CANDIDATES_KIND)?;
                 state.end()
             }
+            Self::PlotStyleTable { path } => {
+                let mut state = serializer.serialize_struct("HostReadRequest", 2)?;
+                state.serialize_field("kind", PLOT_STYLE_TABLE_KIND)?;
+                state.serialize_field("path", path)?;
+                state.end()
+            }
         }
     }
 }
@@ -330,6 +349,8 @@ impl<'de> Deserialize<'de> for HostReadRequest {
             offset: Option<usize>,
             #[serde(default)]
             limit: Option<usize>,
+            #[serde(default)]
+            path: Option<String>,
         }
 
         let raw = Raw::deserialize(deserializer)?;
@@ -359,13 +380,19 @@ impl<'de> Deserialize<'de> for HostReadRequest {
             LAYER_STATES_KIND => Ok(Self::LayerStates),
             PAGE_SETUPS_KIND => Ok(Self::PageSetups),
             PURGE_CANDIDATES_KIND => Ok(Self::PurgeCandidates),
+            PLOT_STYLE_TABLE_KIND => {
+                let path = raw
+                    .path
+                    .ok_or_else(|| serde::de::Error::missing_field("path"))?;
+                Ok(Self::PlotStyleTable { path })
+            }
             other => Err(serde::de::Error::custom(format!(
                 "{HOST_READ_UNKNOWN_KIND}: `kind` {other:?} is not one of [{BIM_QUERY_KIND:?}, \
                  {PARAM_LIST_KIND:?}, {MECHANICAL_TREE_KIND:?}, {ACTION_RECORDER_KIND:?}, \
                  {SCENES_KIND:?}, {DISPLAY_KIND:?}, {OUTLINER_KIND:?}, {MATCH_PHOTO_KIND:?}, \
                  {OVERLAYS_KIND:?}, {MATERIALS_KIND:?}, {TEXTURES_KIND:?}, {CAPTURE_KIND:?}, \
                  {FULL_CAPTURE_KIND:?}, {LAYER_STATES_KIND:?}, {PAGE_SETUPS_KIND:?}, \
-                 {PURGE_CANDIDATES_KIND:?}]"
+                 {PURGE_CANDIDATES_KIND:?}, {PLOT_STYLE_TABLE_KIND:?}]"
             ))),
         }
     }
@@ -446,6 +473,7 @@ pub fn no_seam_refusal(request: &HostReadRequest) -> String {
         HostReadRequest::LayerStates => LAYER_STATES_UNSUPPORTED.to_string(),
         HostReadRequest::PageSetups => PAGE_SETUPS_UNSUPPORTED.to_string(),
         HostReadRequest::PurgeCandidates => PURGE_CANDIDATES_UNSUPPORTED.to_string(),
+        HostReadRequest::PlotStyleTable { .. } => PLOT_STYLE_TABLE_UNSUPPORTED.to_string(),
     }
 }
 

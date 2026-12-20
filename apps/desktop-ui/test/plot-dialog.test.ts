@@ -676,12 +676,16 @@ test('the dialog mounts through the shared surface with portal, modal and focus 
   assert.ok(styleBlock.includes('t(PLOT_STYLE_NOTE_KEY)'));
   assert.equal(styleBlock.includes('onChange'), false);
   assert.equal(styleBlock.includes('defaultChecked'), false);
+  // The one handler in the style group is the inspect pencil, enabled only when
+  // a stored table name exists; it opens the read-only inspector, never an apply.
+  assert.equal((styleBlock.match(/onClick=/g) ?? []).length, 1);
+  assert.ok(styleBlock.includes('openPlotStyleTableFromPlot(model.plotStyle)'));
+  assert.ok(styleBlock.includes('disabled={model.plotStyle === null}'));
 
   // Every remaining unmodelled group renders disabled controls with no handlers.
   const blocks = [
     ['data-testid="plot-dialog-plot-area"', 'data-testid="plot-dialog-plot-offset"'],
     ['data-testid="plot-dialog-plot-offset"', 'data-testid="plot-dialog-plot-scale"'],
-    ['data-testid="plot-dialog-plot-style"', 'data-testid="plot-dialog-shaded"'],
     ['data-testid="plot-dialog-shaded"', 'data-testid="plot-dialog-orientation"'],
   ];
   for (const [start, end] of blocks) {
