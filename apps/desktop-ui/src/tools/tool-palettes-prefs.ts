@@ -33,6 +33,14 @@ export const TOOL_PALETTES_READ_RETRY_MS = 100;
 const defaultSleep = (ms: number): Promise<void> =>
   new Promise<void>(resolve => { setTimeout(resolve, ms); });
 
+/**
+ * The host error text without the JavaScript `Error:` wrapper a thrown IPC
+ * carries. The dialog shows the host's own reason, not `Error: <reason>`.
+ */
+export function toolPalettesHostErrorText(error: unknown): string {
+  return String(error ?? '').replace(/^Error:\s*/, '');
+}
+
 /** Retry knobs shared by the read, the write confirmation and tests. */
 export interface ToolPalettesRetryOptions {
   readonly attempts?: number;
@@ -85,7 +93,9 @@ export async function readToolPalettesViewPreference(
     if (round > 0) await sleep(delayMs);
     const read = await readSettings(invoke);
     if (read.kind === 'ok') return readToolPalettesViewFromSnapshot(read.settings);
-    if (read.kind === 'failed') return { kind: 'failed', error: read.error };
+    if (read.kind === 'failed') {
+      return { kind: 'failed', error: toolPalettesHostErrorText(read.error) };
+    }
   }
   return { kind: 'waiting' };
 }
@@ -144,7 +154,7 @@ export async function writeToolPalettesViewPreference(
       // write, so further retries would only repeat the same answer.
       break;
     }
-    if (read.kind === 'failed') readError = read.error;
+    if (read.kind === 'failed') readError = toolPalettesHostErrorText(read.error);
   }
   const hostError = options.hostError?.();
   if (typeof hostError === 'string' && hostError.trim().length > 0) {

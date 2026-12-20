@@ -345,9 +345,12 @@ test('the View Options dialog is the reference form: slider, three radios, targe
   // Cancel is the no-write path: it only requests close, and the dialog never
   // imports the invoke/settings write seam itself.
   assert.ok(dialog.includes('onClick={requestClose}'));
-  assert.equal(dialog.includes('host/invoke'), false);
-  assert.equal(dialog.includes('writeSetting'), false);
-  assert.equal(dialog.includes('cad_set_setting'), false);
+  // The dialog does not call a host write seam itself: no invoke import/call and
+  // no writeSetting call. (Its prose may name `cad_set_setting` to explain where
+  // the panel writes; the scan is about calls/imports, not comments.)
+  assert.equal(dialog.includes("from '../host/invoke.ts'"), false);
+  assert.equal(/\binvoke\s*\(/.test(dialog), false);
+  assert.equal(dialog.includes('writeSetting('), false);
   // The saved/session-only copy is selected from the host capability flag.
   assert.ok(dialog.includes('hostPersists ? \'toolpalettes.view.note\' : \'toolpalettes.view.note_session\''));
 });
