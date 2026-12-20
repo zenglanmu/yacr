@@ -11,8 +11,8 @@ use cad_domain::Point3;
 
 use super::commands::{
     invalid_block_name_argument_reason, invalid_dash_insert_argument_reason,
-    parse_block_name_argument, parse_dash_insert_argument, BLOCK_SELECTOR,
-    DASH_INSERT_SELECTOR, INSERT_SELECTOR,
+    parse_block_name_argument, parse_dash_insert_argument, BLOCK_SELECTOR, DASH_INSERT_SELECTOR,
+    INSERT_SELECTOR,
 };
 
 impl super::CadSession {

@@ -39,8 +39,7 @@ fn the_purge_candidates_request_round_trips_and_has_its_own_no_lane_marker() {
     let decoded: HostReadRequest =
         serde_json::from_value(serde_json::json!({ "kind": "purgeCandidates" })).expect("decode");
     assert_eq!(decoded, HostReadRequest::PurgeCandidates);
-    let answer =
-        HostReadAnswer::PurgeCandidates(crate::purge::PurgeCandidatesResponse::default());
+    let answer = HostReadAnswer::PurgeCandidates(crate::purge::PurgeCandidatesResponse::default());
     assert!(matches!(answer, HostReadAnswer::PurgeCandidates(_)));
     assert_eq!(
         no_seam_refusal(&HostReadRequest::PurgeCandidates),
@@ -114,7 +113,9 @@ fn the_session_projects_real_candidates_with_purgeability_and_reasons() {
 fn typed_named_purge_removes_only_the_named_unused_layer() {
     let session = fresh_session();
     session.command("-LAYER MAKE UNUSED").expect("create layer");
-    session.command("-LAYER MAKE UNUSED_TWO").expect("create layer");
+    session
+        .command("-LAYER MAKE UNUSED_TWO")
+        .expect("create layer");
     let before = layer_names(&session);
     assert!(before.contains(&"UNUSED".to_string()));
     assert!(before.contains(&"UNUSED_TWO".to_string()));
@@ -178,7 +179,13 @@ fn invalid_purge_grammar_stays_refused() {
         assert!(error.contains("invalid PURGE argument"), "{line}: {error}");
     }
     // The whole-kind syntax stays admitted (the fresh demo removes nothing here).
-    session.command("PURGE BLOCK").expect("whole-kind stays valid");
-    session.command("PURGE LINETYPE").expect("whole-kind stays valid");
-    session.command("PURGE STYLE").expect("whole-kind stays valid");
+    session
+        .command("PURGE BLOCK")
+        .expect("whole-kind stays valid");
+    session
+        .command("PURGE LINETYPE")
+        .expect("whole-kind stays valid");
+    session
+        .command("PURGE STYLE")
+        .expect("whole-kind stays valid");
 }

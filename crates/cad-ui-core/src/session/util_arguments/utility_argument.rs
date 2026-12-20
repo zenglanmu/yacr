@@ -37,11 +37,7 @@ impl CadSession {
         } else {
             CommandPayload::PurgeNamed(purge.target, purge.names)
         };
-        self.dispatch_typed_argument(
-            PURGE_SELECTOR,
-            CommandId::Purge,
-            payload,
-        )
+        self.dispatch_typed_argument(PURGE_SELECTOR, CommandId::Purge, payload)
     }
 
     /// `RENAME <kind> <old> <new>`.

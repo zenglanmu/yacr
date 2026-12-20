@@ -68,9 +68,7 @@ use crate::outliner::{OutlinerResponse, OUTLINER_KIND, OUTLINER_UNSUPPORTED};
 use crate::overlays::{OverlaysResponse, OVERLAYS_KIND, OVERLAYS_UNSUPPORTED};
 use crate::page_setups::{PageSetupsResponse, PAGE_SETUPS_KIND, PAGE_SETUPS_UNSUPPORTED};
 use crate::param::{ParamListResponse, PARAM_LIST_KIND, PARAM_LIST_UNSUPPORTED};
-use crate::purge::{
-    PurgeCandidatesResponse, PURGE_CANDIDATES_KIND, PURGE_CANDIDATES_UNSUPPORTED,
-};
+use crate::purge::{PurgeCandidatesResponse, PURGE_CANDIDATES_KIND, PURGE_CANDIDATES_UNSUPPORTED};
 use crate::scene::{ScenesResponse, SCENES_KIND, SCENES_UNSUPPORTED};
 use crate::texture::{TexturesResponse, TEXTURES_KIND, TEXTURES_UNSUPPORTED};
 

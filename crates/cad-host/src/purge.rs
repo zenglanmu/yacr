@@ -125,15 +125,14 @@ fn kind_rank(kind: &str) -> u8 {
 
 /// The layer delete rules, repeated from `cad-db`'s `delete_layer` predicate so
 /// the dialog and `DELETELAYER`/`PURGE` agree on what is in use.
-fn layer_refusal(
-    drawing: &cad_db::DrawingDatabase,
-    id: LayerId,
-    name: &str,
-) -> Option<String> {
+fn layer_refusal(drawing: &cad_db::DrawingDatabase, id: LayerId, name: &str) -> Option<String> {
     if name == cad_db::DEFAULT_LAYER_NAME {
         return Some("layer.default_undeletable".to_string());
     }
-    let referencing = drawing.entities().filter(|entity| entity.layer == id).count();
+    let referencing = drawing
+        .entities()
+        .filter(|entity| entity.layer == id)
+        .count();
     if referencing > 0 {
         Some("layer.in_use".to_string())
     } else {

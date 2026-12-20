@@ -142,7 +142,10 @@ impl Application {
                 ("classicxref.reload_unsupported", "reloading"),
                 ("classicxref.unload_unsupported", "unloading"),
                 ("classicxref.bind_unsupported", "binding"),
-                ("classicxref.change_path_unsupported", "changing the path of"),
+                (
+                    "classicxref.change_path_unsupported",
+                    "changing the path of",
+                ),
             ] {
                 diagnostics.push(diagnostic(
                     code,

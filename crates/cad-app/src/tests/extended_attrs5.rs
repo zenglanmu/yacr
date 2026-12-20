@@ -296,9 +296,7 @@ fn classicxref_lists_the_same_rows_and_names_the_unsupported_actions() {
         "classicxref.bind_unsupported",
         "classicxref.change_path_unsupported",
     ] {
-        assert!(diagnostic(&outcome, code)
-            .message
-            .contains("builder-only"));
+        assert!(diagnostic(&outcome, code).message.contains("builder-only"));
     }
     assert_eq!(revision(&app), before, "CLASSICXREF writes nothing");
     assert!(!app.can_undo(&DocumentId(1)));

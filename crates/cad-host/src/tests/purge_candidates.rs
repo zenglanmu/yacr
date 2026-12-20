@@ -13,7 +13,7 @@ use cad_db::{
 };
 use cad_domain::{
     BlockId, DatabaseId, EntityId, LayerId, LinetypeId, ObjectId, Revision, SemanticGeometry,
-    SpaceId, StyleId, TextAlignH, TextAlignV, TextLineSpacing, Transform3, TransactionId,
+    SpaceId, StyleId, TextAlignH, TextAlignV, TextLineSpacing, TransactionId, Transform3,
 };
 
 fn entity(id: u128, layer: LayerId) -> DbEntity {
@@ -184,7 +184,12 @@ fn purge_candidates_list_four_real_categories_in_stable_order_with_reasons() {
             ("linetype", "DASHED", true, None),
             ("linetype", "PHANTOM", false, Some("linetype.in_use")),
             ("style", "NOTES", true, None),
-            ("style", "Standard", false, Some("style.standard_undeletable")),
+            (
+                "style",
+                "Standard",
+                false,
+                Some("style.standard_undeletable")
+            ),
             ("style", "TITLE", false, Some("style.in_use")),
         ]
     );
@@ -221,7 +226,10 @@ fn named_purge_through_the_host_updates_candidates_and_undo_restores_the_row() {
     .expect("PURGE STYLE NOTES");
     let after = core.purge_candidates();
     assert!(
-        after.candidates.iter().all(|row| !(row.kind == "style" && row.name == "NOTES")),
+        after
+            .candidates
+            .iter()
+            .all(|row| !(row.kind == "style" && row.name == "NOTES")),
         "the removed style is no longer a candidate: {:?}",
         after.candidates
     );

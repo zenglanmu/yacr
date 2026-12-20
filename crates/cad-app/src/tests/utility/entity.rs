@@ -328,7 +328,11 @@ pub(crate) fn named_purge_layer_removes_only_the_named_unused_layer() {
     )
     .expect("PURGE LAYER <name> is implemented");
     assert_eq!(layer_names(&app), vec!["0", "WALLS"]);
-    assert!(codes(&outcome).contains(&"purge.layer_removed"), "{:?}", codes(&outcome));
+    assert!(
+        codes(&outcome).contains(&"purge.layer_removed"),
+        "{:?}",
+        codes(&outcome)
+    );
     assert_eq!(
         undo_depth(&app),
         0,
@@ -406,7 +410,12 @@ pub(crate) fn named_purge_block_removes_unused_refuses_used_and_undoes_in_one_st
         CommandId::Purge,
         CommandPayload::PurgeNamed(
             PurgeTarget::Block,
-            vec!["UNUSED".into(), "USED".into(), "UNUSED".into(), "MISSING".into()],
+            vec![
+                "UNUSED".into(),
+                "USED".into(),
+                "UNUSED".into(),
+                "MISSING".into(),
+            ],
         ),
     )
     .expect("PURGE BLOCK <name>... is implemented");
@@ -419,13 +428,24 @@ pub(crate) fn named_purge_block_removes_unused_refuses_used_and_undoes_in_one_st
         .filter(|diagnostic| diagnostic.code == "purge.block_refused")
         .map(|diagnostic| diagnostic.message.as_str())
         .collect();
-    assert_eq!(refused.len(), 2, "USED and MISSING are refused: {refused:?}");
-    assert!(refused.iter().any(|message| message.contains("block.in_use")));
-    assert!(refused.iter().any(|message| message.contains("block.unknown")));
+    assert_eq!(
+        refused.len(),
+        2,
+        "USED and MISSING are refused: {refused:?}"
+    );
+    assert!(refused
+        .iter()
+        .any(|message| message.contains("block.in_use")));
+    assert!(refused
+        .iter()
+        .any(|message| message.contains("block.unknown")));
 
     let drawing = &app.workspace.documents[&DocumentId(1)].drawing;
     assert!(drawing.block(BlockId(7)).is_none(), "UNUSED is removed");
-    assert!(drawing.entity(EntityId(5)).is_none(), "its member went with it");
+    assert!(
+        drawing.entity(EntityId(5)).is_none(),
+        "its member went with it"
+    );
     assert!(drawing.block(BlockId(8)).is_some(), "USED stays");
     assert!(
         drawing.style(StyleId(2)).is_some(),
@@ -435,7 +455,11 @@ pub(crate) fn named_purge_block_removes_unused_refuses_used_and_undoes_in_one_st
         drawing.linetype(LinetypeId(2)).is_some(),
         "PURGE BLOCK must not touch linetypes"
     );
-    assert_eq!(undo_depth(&app), depth_before + 1, "one transaction, one undo step");
+    assert_eq!(
+        undo_depth(&app),
+        depth_before + 1,
+        "one transaction, one undo step"
+    );
 
     execute(
         &mut app,
@@ -470,17 +494,30 @@ pub(crate) fn named_purge_style_and_linetype_refuse_in_use_defaults_and_unknowns
     )
     .expect("PURGE STYLE <name>... is implemented");
     let style_codes = codes(&outcome);
-    assert!(style_codes.contains(&"purge.style_removed"), "{style_codes:?}");
+    assert!(
+        style_codes.contains(&"purge.style_removed"),
+        "{style_codes:?}"
+    );
     let refused: Vec<&str> = outcome
         .diagnostics
         .iter()
         .filter(|diagnostic| diagnostic.code == "purge.style_refused")
         .map(|diagnostic| diagnostic.message.as_str())
         .collect();
-    assert_eq!(refused.len(), 3, "Standard, TITLE and MISSING refuse: {refused:?}");
-    assert!(refused.iter().any(|message| message.contains("style.standard_undeletable")));
-    assert!(refused.iter().any(|message| message.contains("style.in_use")));
-    assert!(refused.iter().any(|message| message.contains("style.unknown")));
+    assert_eq!(
+        refused.len(),
+        3,
+        "Standard, TITLE and MISSING refuse: {refused:?}"
+    );
+    assert!(refused
+        .iter()
+        .any(|message| message.contains("style.standard_undeletable")));
+    assert!(refused
+        .iter()
+        .any(|message| message.contains("style.in_use")));
+    assert!(refused
+        .iter()
+        .any(|message| message.contains("style.unknown")));
     let drawing = &app.workspace.documents[&DocumentId(1)].drawing;
     assert!(drawing.style(StyleId(2)).is_none(), "NOTES is removed once");
     assert!(drawing.style(StyleId(1)).is_some(), "Standard stays");
@@ -523,17 +560,34 @@ pub(crate) fn named_purge_style_and_linetype_refuse_in_use_defaults_and_unknowns
         .filter(|diagnostic| diagnostic.code == "purge.linetype_refused")
         .map(|diagnostic| diagnostic.message.as_str())
         .collect();
-    assert_eq!(refused.len(), 3, "PHANTOM, Continuous and MISSING refuse: {refused:?}");
-    assert!(refused.iter().any(|message| message.contains("linetype.in_use")));
+    assert_eq!(
+        refused.len(),
+        3,
+        "PHANTOM, Continuous and MISSING refuse: {refused:?}"
+    );
+    assert!(refused
+        .iter()
+        .any(|message| message.contains("linetype.in_use")));
     assert!(refused
         .iter()
         .any(|message| message.contains("linetype.continuous_undeletable")));
-    assert!(refused.iter().any(|message| message.contains("linetype.unknown")));
+    assert!(refused
+        .iter()
+        .any(|message| message.contains("linetype.unknown")));
     let drawing = &app.workspace.documents[&DocumentId(1)].drawing;
-    assert!(drawing.linetype(LinetypeId(2)).is_none(), "DASHED is removed");
-    assert!(drawing.linetype(LinetypeId(1)).is_some(), "Continuous stays");
+    assert!(
+        drawing.linetype(LinetypeId(2)).is_none(),
+        "DASHED is removed"
+    );
+    assert!(
+        drawing.linetype(LinetypeId(1)).is_some(),
+        "Continuous stays"
+    );
     assert!(drawing.linetype(LinetypeId(3)).is_some(), "PHANTOM stays");
-    assert!(drawing.style(StyleId(2)).is_some(), "PURGE LINETYPE must not touch styles");
+    assert!(
+        drawing.style(StyleId(2)).is_some(),
+        "PURGE LINETYPE must not touch styles"
+    );
     assert_eq!(undo_depth(&app), depth_before + 1);
     execute(
         &mut app,
@@ -556,7 +610,10 @@ pub(crate) fn named_purge_with_no_names_is_an_invalid_payload() {
         CommandPayload::PurgeNamed(PurgeTarget::Layer, Vec::new()),
     )
     .expect_err("the named form needs at least one name");
-    assert!(error.to_string().contains("at least one object name"), "{error:?}");
+    assert!(
+        error.to_string().contains("at least one object name"),
+        "{error:?}"
+    );
     assert_eq!(layer_names(&app), vec!["0", "DOORS", "WALLS"]);
 }
 

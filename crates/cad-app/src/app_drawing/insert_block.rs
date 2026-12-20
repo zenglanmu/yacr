@@ -152,7 +152,11 @@ impl Application {
             .matrix_mul(&scale_transform)
             .matrix_mul(&to_origin);
         let determinant = transform.determinant();
-        if !transform.matrix.iter().flatten().all(|value| value.is_finite())
+        if !transform
+            .matrix
+            .iter()
+            .flatten()
+            .all(|value| value.is_finite())
             || !determinant.is_finite()
             || determinant.abs() < INSERT_MIN_DETERMINANT
         {
