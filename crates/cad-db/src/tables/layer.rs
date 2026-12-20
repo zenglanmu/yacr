@@ -328,6 +328,14 @@ pub struct PaperViewport {
     /// Whether this viewport's frame is excluded from plotting (the "Hide plot"
     /// flag). Applied by the narrow plot rule for frame-scoped content only.
     pub hide_plot: bool,
+    /// Whether model-space content is switched off in this viewport (minor 67).
+    ///
+    /// The default is `false` (the viewport is on) and the key is omitted from
+    /// the archive at that default, so an old viewport row keeps its bytes and
+    /// its lower minor. `true` hides only the model content seen through the
+    /// viewport; the linked frame entity stays visible and plots unless
+    /// [`Self::hide_plot`] (or the frame's own layer) removes it.
+    pub off: bool,
 }
 #[derive(Debug, Clone, PartialEq)]
 pub struct Style {

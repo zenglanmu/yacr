@@ -342,6 +342,7 @@ pub(crate) fn spaces_app(overrides: Vec<(LayerId, bool)>) -> (Application, Sessi
                 source_handle: None,
                 locked: false,
                 hide_plot: false,
+                off: false,
             }],
         })
         .unwrap();

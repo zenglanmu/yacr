@@ -76,6 +76,16 @@ pub struct CadTitleField {
     pub value: String,
 }
 
+/// The active paper layout's current layout viewport state
+/// (`cad_status.viewport`).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CadStatusViewport {
+    /// Whether the current layout viewport's model content is switched off
+    /// (`MVIEW OFF`). The frame stays visible; `hide_plot` is a separate flag.
+    pub off: bool,
+}
+
 impl CadLayoutTab {
     /// Project one authored layout descriptor; the caller has already filtered
     /// the synthetic model-space descriptor.

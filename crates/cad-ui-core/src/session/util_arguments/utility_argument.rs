@@ -268,6 +268,36 @@ impl CadSession {
                     CommandPayload::LinetypeScale(scale),
                 )
             }
+            // `MAXACTVP` is a drawing-header value (Saved in Drawing, initial
+            // 64, range 1..=256): ASCII digits only, never clamped; the write
+            // goes through `CommandId::SetVar` with the validated value and
+            // records one header revision (no undo step).
+            "MAXACTVP" => {
+                let text = value.trim();
+                let parsed = if !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit())
+                {
+                    text.parse::<u16>()
+                        .ok()
+                        .filter(|value| (1..=256).contains(value))
+                } else {
+                    None
+                };
+                let Some(value) = parsed else {
+                    return invalid("one integer in 1..=256");
+                };
+                if self.core.controller.borrow().session.app_mode() == cad_app::AppMode::Viewer {
+                    return self.refuse_argument(
+                        "setvar.viewer_write: MAXACTVP is a drawing-header value; Viewer mode \
+                         may report it but not set it"
+                            .into(),
+                    );
+                }
+                self.dispatch_typed_argument(
+                    SETVAR_SELECTOR,
+                    CommandId::SetVar,
+                    CommandPayload::MaxActiveViewports(value),
+                )
+            }
             // The three switches only have toggle commands. `SETVAR` needs
             // set-to-value semantics, so compare the current session state and
             // dispatch the ordinary toggle only when the requested value differs;

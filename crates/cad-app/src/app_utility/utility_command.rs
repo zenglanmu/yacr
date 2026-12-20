@@ -21,12 +21,17 @@ impl Application {
 
     /// Dispatch the read-only half of the utility batch.
     pub(crate) fn utility_report(
-        &self,
+        &mut self,
         session: &mut SessionState,
         command: &Command,
     ) -> CadResult<CommandOutcome> {
         match command.id {
-            CommandId::SetVar => self.setvar_report(session, command),
+            CommandId::SetVar => match &command.payload {
+                CommandPayload::MaxActiveViewports(value) => {
+                    self.set_max_active_viewports_command(session, command, *value)
+                }
+                _ => self.setvar_report(session, command),
+            },
             CommandId::Time => self.time_report(command),
             CommandId::DbList => self.dblist_report(command),
             CommandId::TreeStat => self.treestat_report(command),

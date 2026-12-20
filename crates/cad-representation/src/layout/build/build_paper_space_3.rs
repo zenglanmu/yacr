@@ -36,6 +36,12 @@ use super::*;
 /// exist is `Missing`. `visible` is the caller's layer-visibility predicate
 /// (kept as a closure so this crate stays independent of `cad-app`).
 ///
+/// An **off** viewport (`PaperViewport::off`) contributes no model content but
+/// keeps its paper-space frame visible. The display build also applies the
+/// drawing's `$MAXACTVP` limit to the number of on viewports that show model
+/// content (in layout order); over-limit viewports keep their frames and are
+/// named by one `representation.viewport_inactive_maxactvp` diagnostic.
+///
 /// For **line/fill** geometry each segment is clipped exactly (Liang–Barsky);
 /// for a **mesh** each triangle is clipped exactly (Sutherland–Hodgman) with
 /// per-vertex position, z, normal and colour interpolated at the new vertices;
@@ -67,13 +73,16 @@ pub fn build_paper_space(
 ///
 /// * a viewport row with `hide_plot` contributes no model content, and its
 ///   linked `AcDbViewport` frame entity is omitted from the sheet;
+/// * an off viewport (`off`) contributes no model content (its frame stays
+///   visible unless `hide_plot`/its layer removes it);
 /// * a model-space layer whose layer row says "do not plot" (`plottable ==
 ///   false`) contributes no geometry inside every viewport.
 ///
 /// Paper-space entities are **not** filtered by the layer Plot column, and
 /// global layer visibility is not broadened here: the narrow rule stays scoped
 /// to the viewport frames. Per-viewport freeze (`layer_overrides`) remains the
-/// same as display.
+/// same as display. `$MAXACTVP` is deliberately **not** applied here: it limits
+/// the display only and has no effect on the number of plotted viewports.
 pub fn build_paper_space_plot(
     registry: &ProviderRegistry,
     database: &DrawingDatabase,
@@ -142,11 +151,29 @@ fn build_paper_space_with(
     // model geometry; identical unsupported reasons across viewports are
     // reported once, naming the first such viewport.
     let mut supported_viewports = Vec::new();
+    // Display-only active-viewport budget (`$MAXACTVP`): the first N on
+    // viewports (layout order) show model content; the rest stay framed but
+    // blank. Plotting is explicitly not limited by `$MAXACTVP`.
+    let max_active = usize::from(database.max_act_viewports());
+    let mut active_count = 0usize;
+    let mut inactive_over_cap: Vec<usize> = Vec::new();
     for (index, viewport) in layout.viewports.iter().enumerate() {
+        // An off viewport hides only the model content seen through it; its
+        // paper-space frame is drawn above like every other sheet entity.
+        if viewport.off {
+            continue;
+        }
         // A hide-plot viewport contributes neither model content nor its frame
         // to the plot; its unsupported state is not relevant to the page.
         if plot && viewport.hide_plot {
             continue;
+        }
+        if !plot {
+            if active_count >= max_active {
+                inactive_over_cap.push(index);
+                continue;
+            }
+            active_count += 1;
         }
         match viewport_transform(viewport) {
             ViewportState::Supported(t) => supported_viewports.push((index, t)),
@@ -170,6 +197,23 @@ fn build_paper_space_with(
                 }
             }
         }
+    }
+    if !inactive_over_cap.is_empty() {
+        let indices = inactive_over_cap
+            .iter()
+            .map(|index| index.to_string())
+            .collect::<Vec<_>>()
+            .join(", ");
+        out.diagnostics.push(Diagnostic {
+            object: None,
+            code: "representation.viewport_inactive_maxactvp".into(),
+            message: format!(
+                "layout {}: MAXACTVP {max_active} limits the display to the first {max_active} \
+                 on viewport(s); viewport(s) {indices} contribute no model content (their frames \
+                 remain, and plotting is not limited by MAXACTVP)",
+                layout_id.0
+            ),
+        });
     }
 
     // 3. Build each visible model entity once, only when at least one supported

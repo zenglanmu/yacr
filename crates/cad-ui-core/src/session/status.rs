@@ -12,7 +12,9 @@ use serde::Serialize;
 
 use cad_app::ToolSnapshot;
 
-pub use super::layout_tabs::{CadActiveSpace, CadLayoutPaperStatus, CadLayoutTab, CadTitleField};
+pub use super::layout_tabs::{
+    CadActiveSpace, CadLayoutPaperStatus, CadLayoutTab, CadStatusViewport, CadTitleField,
+};
 
 use super::command_log::CadCommandLogEntry;
 use super::performance::CadPerformance;

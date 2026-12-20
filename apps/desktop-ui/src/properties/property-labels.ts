@@ -21,6 +21,7 @@ export function propertyRowLabel(t: CatalogTranslate, key: string): string {
     case 'viewport_layout': return t('properties.row.viewport_layout');
     case 'viewport_locked': return t('properties.row.viewport_locked');
     case 'viewport_hide_plot': return t('properties.row.viewport_hide_plot');
+    case 'viewport_off': return t('properties.row.viewport_off');
     case 'viewport_source_handle': return t('properties.row.viewport_source_handle');
     case 'instance': return t('properties.row.instance');
     case 'vendor_derived': return t('properties.row.vendor_derived');

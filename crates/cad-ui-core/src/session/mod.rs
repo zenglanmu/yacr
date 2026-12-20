@@ -282,7 +282,8 @@ pub use self::status::{
     CadPolarSettings, CadPolarTracking, CadPopup, CadReferenceStatus, CadRuntimeAliasStatus,
     CadScaleStatus, CadSelectedInsertAttributesStatus, CadSelection, CadSelectionRow,
     CadSpecVisibility, CadStatus, CadSystemVariableStatus, CadTableStyleRowStatus,
-    CadTableStyleStatus, CadTextStyleStatus, CadTitleField, CadTool, CadToolParams, CadUcs,
+    CadStatusViewport, CadTableStyleStatus, CadTextStyleStatus, CadTitleField, CadTool,
+    CadToolParams, CadUcs,
     CadUnits, CadViewCrop, CadViewOrientation, CadViewRange, CadViewStatus, OpenedSource,
 };
 pub use self::text_batch::*;

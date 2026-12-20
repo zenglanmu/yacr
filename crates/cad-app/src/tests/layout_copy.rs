@@ -42,6 +42,7 @@ fn rect_viewport(scale: f64) -> PaperViewport {
         source_handle: None,
         locked: false,
         hide_plot: false,
+        off: false,
     }
 }
 
@@ -110,6 +111,7 @@ fn fixture() -> (Application, SessionState) {
         source_handle: None,
         locked: false,
         hide_plot: false,
+        off: false,
     };
     builder
         .insert_layout(Layout {

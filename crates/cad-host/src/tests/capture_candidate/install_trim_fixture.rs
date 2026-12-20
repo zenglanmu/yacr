@@ -56,6 +56,7 @@ pub(crate) fn install_trim_fixture(core: &HostCore) {
                 source_handle: None,
                 locked: false,
                 hide_plot: false,
+                off: false,
             }],
         })
         .unwrap();

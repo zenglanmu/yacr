@@ -25,6 +25,7 @@ pub(crate) fn four_corner_viewport_at(min_x: f64) -> PaperViewport {
         source_handle: None,
         locked: false,
         hide_plot: false,
+        off: false,
     }
 }
 

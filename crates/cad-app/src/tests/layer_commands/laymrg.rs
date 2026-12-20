@@ -138,6 +138,7 @@ fn sheet_app(overrides: Vec<(LayerId, bool)>) -> (Application, SessionState) {
                 source_handle: None,
                 locked: false,
                 hide_plot: false,
+                off: false,
             }],
         })
         .unwrap();

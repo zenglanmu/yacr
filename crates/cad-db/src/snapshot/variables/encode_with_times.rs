@@ -61,6 +61,15 @@ pub(crate) fn encode_with_times(
     if !db.layer_pmode {
         map.insert("layer_pmode".to_string(), Value::Bool(false));
     }
+    // `$MAXACTVP` is Saved in Drawing with initial value 64; only a non-default
+    // value writes the key, so an ordinary document keeps its lower minor and
+    // byte-identical header (the key is gated at minor 67).
+    if db.max_act_viewports != crate::DEFAULT_MAX_ACT_VIEWPORTS {
+        map.insert(
+            "maxactvp".to_string(),
+            Value::from(db.max_act_viewports),
+        );
+    }
     // File-level drawing settings and named UCS are opt-in too: a default
     // document writes neither key, so old archives stay byte-identical to the
     // pre-settings header and decode to the documented defaults.
@@ -448,6 +457,21 @@ pub(crate) fn apply_to(
     let metadata = reader.take_document_metadata("metadata")?;
     let units_display = reader.take_units_display("units_display")?;
     let layer_pmode = reader.take_bool_or("layer_pmode", true)?;
+    let max_act_viewports = match reader.opt_integer_if_present("maxactvp")? {
+        None => crate::DEFAULT_MAX_ACT_VIEWPORTS,
+        Some(raw) => {
+            let value = u16::try_from(raw).ok().filter(|value| {
+                (crate::MIN_MAX_ACT_VIEWPORTS..=crate::MAX_MAX_ACT_VIEWPORTS).contains(value)
+            });
+            value.ok_or_else(|| {
+                SnapshotError::invalid(format!(
+                    "{ROOT} maxactvp: {raw} is outside the accepted range {}..={}",
+                    crate::MIN_MAX_ACT_VIEWPORTS,
+                    crate::MAX_MAX_ACT_VIEWPORTS
+                ))
+            })?
+        }
+    };
     let document_times = reader.take_document_times("document_times")?;
     let file_settings = reader.take_file_settings("file_settings")?;
     let named_ucs = reader.take_named_ucs("named_ucs")?;
@@ -467,6 +491,7 @@ pub(crate) fn apply_to(
     db.document_metadata = metadata;
     db.units_display = units_display;
     db.layer_pmode = layer_pmode;
+    db.max_act_viewports = max_act_viewports;
     db.document_times = document_times;
     db.file_settings = file_settings;
     db.named_ucs = named_ucs;

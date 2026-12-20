@@ -15,14 +15,18 @@ use cad_db::{DbEntity, DbObject, DrawingDatabase, Layout, LayoutRow, PaperViewpo
 use cad_history::{drawing_patch, layout_patch, DrawingPatch, DrawingUndoRecord};
 use std::collections::{BTreeMap, BTreeSet};
 
-/// The two viewport-row properties the properties palette may write through
+/// The viewport-row properties the properties palette may write through
 /// `SETENTITYPROPERTY` on a selected `AcDbViewport` frame.
 pub(crate) const VIEWPORT_LOCKED_PROPERTY: &str = "viewport_locked";
 pub(crate) const VIEWPORT_HIDE_PLOT_PROPERTY: &str = "viewport_hide_plot";
+pub(crate) const VIEWPORT_OFF_PROPERTY: &str = "viewport_off";
 
-/// Whether `key` is one of the two writable viewport-row property rows.
+/// Whether `key` is one of the writable viewport-row property rows.
 pub(crate) fn is_viewport_property_key(key: &str) -> bool {
-    matches!(key, VIEWPORT_LOCKED_PROPERTY | VIEWPORT_HIDE_PLOT_PROPERTY)
+    matches!(
+        key,
+        VIEWPORT_LOCKED_PROPERTY | VIEWPORT_HIDE_PLOT_PROPERTY | VIEWPORT_OFF_PROPERTY
+    )
 }
 
 /// Parse the canonical `true`/`false` grammar of a viewport boolean row.
@@ -306,7 +310,8 @@ impl Application {
         }
     }
 
-    /// Write the `viewport_locked` / `viewport_hide_plot` property row of one
+    /// Write the `viewport_locked` / `viewport_hide_plot` / `viewport_off`
+    /// property row of one
     /// or more selected `AcDbViewport` frame entities.
     ///
     /// The value lands on the linked [`PaperViewport`] row (never on the frame
@@ -388,18 +393,31 @@ impl Application {
             let Some(viewport) = viewports.get_mut(*index) else {
                 continue;
             };
-            let changed = if key == VIEWPORT_LOCKED_PROPERTY {
-                if viewport.locked == flag {
-                    false
-                } else {
-                    viewport.locked = flag;
-                    true
+            let changed = match key {
+                VIEWPORT_LOCKED_PROPERTY => {
+                    if viewport.locked == flag {
+                        false
+                    } else {
+                        viewport.locked = flag;
+                        true
+                    }
                 }
-            } else if viewport.hide_plot == flag {
-                false
-            } else {
-                viewport.hide_plot = flag;
-                true
+                VIEWPORT_HIDE_PLOT_PROPERTY => {
+                    if viewport.hide_plot == flag {
+                        false
+                    } else {
+                        viewport.hide_plot = flag;
+                        true
+                    }
+                }
+                _ => {
+                    if viewport.off == flag {
+                        false
+                    } else {
+                        viewport.off = flag;
+                        true
+                    }
+                }
             };
             if changed {
                 changed_objects.push(ObjectId(frame_id.0));

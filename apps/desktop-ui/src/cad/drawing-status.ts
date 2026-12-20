@@ -37,6 +37,12 @@ export type CadActiveSpace =
   | { readonly kind: 'model' }
   | { readonly kind: 'paper'; readonly id: number };
 
+/** The active paper layout's current layout viewport state (`cad_status.viewport`). */
+export interface CadStatusViewport {
+  /** Whether the viewport's model content is switched off (`MVIEW OFF`); the frame stays visible. */
+  readonly off: boolean;
+}
+
 function nonNegativeInteger(raw: unknown): boolean {
   return typeof raw === 'number' && Number.isSafeInteger(raw) && raw >= 0;
 }

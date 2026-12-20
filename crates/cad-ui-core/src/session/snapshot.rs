@@ -82,6 +82,26 @@ impl CadSession {
         let selection = projected.selection;
         let layouts = projected.layouts;
         let active_space = projected.active_space;
+        // The active paper layout's current layout viewport (`CVPORT` marker in
+        // the session) and the drawing header's `$MAXACTVP` value. Both are
+        // additive optional blocks: no document/layout/viewport means absent,
+        // never a fabricated state.
+        let viewport_status = {
+            let controller = self.core.controller.borrow();
+            drawing.as_ref().and_then(|database| {
+                let SpaceId::Paper(layout) = controller.active_space() else {
+                    return None;
+                };
+                database
+                    .layout(layout)?
+                    .viewports
+                    .get(controller.session.viewport_marker(layout))
+                    .map(|viewport| CadStatusViewport { off: viewport.off })
+            })
+        };
+        let max_active_viewports = drawing
+            .as_ref()
+            .map(|database| u32::from(database.max_act_viewports()));
         let drawing_bom = projected.drawing_bom;
         let view = projected.view;
         let view_range = projected.view_range;
@@ -375,6 +395,8 @@ impl CadSession {
             document_ready,
             None,
         );
+        status.viewport = viewport_status;
+        status.max_active_viewports = max_active_viewports;
         // The plan range is a viewport setting projected onto the additive
         // `viewRange` key; absent when no range is set (or the view is 3D).
         status.view_range = view_range.map(|range| CadViewRange {

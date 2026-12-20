@@ -112,6 +112,19 @@ fn mview_state(locked: Option<bool>, hide_plot: Option<bool>, viewport: Option<u
         layout_payload(LayoutPayload::ViewportState {
             locked,
             hide_plot,
+            off: None,
+            viewport,
+        }),
+    )
+}
+
+fn mview_on_off(off: bool, viewport: Option<usize>) -> Command {
+    command(
+        CommandId::Extended(ExtendedCommandId::MView),
+        layout_payload(LayoutPayload::ViewportState {
+            locked: None,
+            hide_plot: None,
+            off: Some(off),
             viewport,
         }),
     )
@@ -179,6 +192,96 @@ fn plotted_ids(app: &Application) -> std::collections::BTreeSet<u128> {
         .iter()
         .map(|fragment| fragment.source.entity.0)
         .collect()
+}
+
+/// The source entity ids the display builder emits for one layout.
+fn displayed_ids(app: &Application) -> std::collections::BTreeSet<u128> {
+    let registry = cad_representation::ProviderRegistry::with_default_provider();
+    let context = cad_representation::RepresentationContext::new(
+        DOC,
+        cad_domain::TolerancePolicy::default(),
+        cad_domain::TaskStamp::new(DOC, 0),
+    );
+    let representation = cad_representation::build_paper_space(
+        &registry,
+        drawing(app),
+        LayoutId(1),
+        &context,
+        &|_| true,
+    )
+    .expect("display representation");
+    representation
+        .fragments
+        .iter()
+        .map(|fragment| fragment.source.entity.0)
+        .collect()
+}
+
+#[test]
+pub(crate) fn mview_off_hides_model_content_keeps_the_frame_and_undoes_as_one_step() {
+    let (mut app, mut session) = simple_sheet();
+    app.execute(
+        &mut session,
+        mview(vec![point(10.0, 20.0), point(60.0, 80.0)]),
+    )
+    .expect("MVIEW creates");
+    let frame = viewports(&app)[0].frame.expect("MVIEW links a frame");
+    assert!(displayed_ids(&app).contains(&1));
+    assert!(plotted_ids(&app).contains(&1));
+    assert!(displayed_ids(&app).contains(&frame.0));
+    let before = revision(&app);
+
+    let off = app
+        .execute(&mut session, mview_on_off(true, None))
+        .expect("MVIEW OFF");
+    assert_eq!(codes(&off), vec!["mview.off"]);
+    assert_eq!(revision(&app), Revision(before.0 + 1), "one revision");
+    assert!(viewports(&app)[0].off);
+    assert_eq!(viewports(&app)[0].frame, Some(frame), "frame stays linked");
+    let display = displayed_ids(&app);
+    assert!(
+        !display.contains(&1),
+        "off hides the model content from display: {display:?}"
+    );
+    assert!(
+        display.contains(&frame.0),
+        "the off viewport's frame stays visible: {display:?}"
+    );
+    let plot = plotted_ids(&app);
+    assert!(
+        !plot.contains(&1),
+        "off hides the model content from plot: {plot:?}"
+    );
+    assert!(
+        plot.contains(&frame.0),
+        "the off viewport's frame still plots unless hidden separately: {plot:?}"
+    );
+
+    let depth = undo_depth(&app);
+    let repeat = app
+        .execute(&mut session, mview_on_off(true, None))
+        .expect("repeating MVIEW OFF is a no-op");
+    assert_eq!(codes(&repeat), vec!["mview.unchanged"]);
+    assert_eq!(revision(&app), Revision(before.0 + 1));
+    assert_eq!(undo_depth(&app), depth);
+
+    undo(&mut app, &mut session);
+    assert!(!viewports(&app)[0].off, "undo restores the on state");
+    assert!(displayed_ids(&app).contains(&1));
+    redo(&mut app, &mut session);
+    assert!(viewports(&app)[0].off, "redo restores off");
+
+    let on = app
+        .execute(&mut session, mview_on_off(false, Some(0)))
+        .expect("MVIEW ON with an explicit index");
+    assert_eq!(codes(&on), vec!["mview.on"]);
+    assert!(!viewports(&app)[0].off);
+    assert!(displayed_ids(&app).contains(&1));
+    assert!(plotted_ids(&app).contains(&1));
+
+    let unknown = refusal(app.execute(&mut session, mview_on_off(true, Some(9))));
+    assert!(unknown.contains("mview.unknown_viewport"), "{unknown}");
+    assert!(!viewports(&app)[0].off, "a refusal changes nothing");
 }
 
 #[test]
@@ -270,6 +373,63 @@ pub(crate) fn mview_lock_and_hide_plot_write_the_row_undo_and_change_the_plot() 
 }
 
 #[test]
+pub(crate) fn maxactvp_sysvar_reports_and_writes_the_drawing_header_without_undo() {
+    let (mut app, mut session) = simple_sheet();
+    let report = app
+        .execute(
+            &mut session,
+            command(
+                CommandId::SetVar,
+                CommandPayload::SetVar("MAXACTVP".into()),
+            ),
+        )
+        .expect("SETVAR MAXACTVP reports");
+    assert_eq!(codes(&report), vec!["setvar.value"]);
+    assert!(
+        report.diagnostics[0]
+            .message
+            .contains("MAXACTVP = 64 (integer)"),
+        "{}",
+        report.diagnostics[0].message
+    );
+
+    let before = revision(&app);
+    let depth = undo_depth(&app);
+    let write = app
+        .execute(
+            &mut session,
+            command(CommandId::SetVar, CommandPayload::MaxActiveViewports(1)),
+        )
+        .expect("SETVAR MAXACTVP 1 writes the header");
+    assert_eq!(codes(&write), vec!["drawing.maxactvp"]);
+    assert_eq!(drawing(&app).max_act_viewports(), 1);
+    assert_eq!(revision(&app), Revision(before.0 + 1), "one header revision");
+    assert_eq!(undo_depth(&app), depth, "header writes record no undo step");
+
+    let repeat = app
+        .execute(
+            &mut session,
+            command(CommandId::SetVar, CommandPayload::MaxActiveViewports(1)),
+        )
+        .expect("matching MAXACTVP is a no-op");
+    assert_eq!(codes(&repeat), vec!["drawing.maxactvp"]);
+    assert!(
+        repeat.diagnostics[0].message.contains("already stored"),
+        "{}",
+        repeat.diagnostics[0].message
+    );
+    assert_eq!(revision(&app), Revision(before.0 + 1));
+
+    let bad = refusal(app.execute(
+        &mut session,
+        command(CommandId::SetVar, CommandPayload::MaxActiveViewports(0)),
+    ));
+    assert!(bad.contains("maxactvp.out_of_range"), "{bad}");
+    assert_eq!(drawing(&app).max_act_viewports(), 1, "refusal writes nothing");
+    assert_eq!(revision(&app), Revision(before.0 + 1));
+}
+
+#[test]
 pub(crate) fn mview_state_options_target_current_or_explicit_and_refuse_stale_or_missing() {
     let (mut app, mut session) = simple_sheet();
     app.execute(
@@ -346,6 +506,7 @@ pub(crate) fn property_rows_edit_locked_and_hide_plot_on_the_viewport_row() {
     };
     assert!(find("viewport_locked").editable);
     assert!(find("viewport_hide_plot").editable);
+    assert!(find("viewport_off").editable);
     assert!(!find("viewport_layout").editable);
     assert!(!find("layer").editable);
 
@@ -375,6 +536,11 @@ pub(crate) fn property_rows_edit_locked_and_hide_plot_on_the_viewport_row() {
     undo(&mut app, &mut session);
     assert!(!viewports(&app)[0].hide_plot);
     assert!(plotted_ids(&app).contains(&frame.0));
+    app.execute(&mut session, set_prop("viewport_off", "true"))
+        .expect("property write stores off");
+    assert!(viewports(&app)[0].off);
+    undo(&mut app, &mut session);
+    assert!(!viewports(&app)[0].off);
     undo(&mut app, &mut session);
     assert!(!viewports(&app)[0].locked, "undo restores the locked flag");
 

@@ -47,6 +47,7 @@ fn viewport(y: f64) -> cad_db::PaperViewport {
         source_handle: None,
         locked: false,
         hide_plot: false,
+        off: false,
     }
 }
 

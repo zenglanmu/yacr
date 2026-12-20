@@ -156,7 +156,10 @@ impl Reader {
         }
     }
 
-    fn opt_integer_if_present(&mut self, field: &str) -> Result<Option<i64>, SnapshotError> {
+    pub(crate) fn opt_integer_if_present(
+        &mut self,
+        field: &str,
+    ) -> Result<Option<i64>, SnapshotError> {
         match self.map.remove(field) {
             None | Some(Value::Null) => Ok(None),
             Some(value) => value

@@ -50,6 +50,7 @@ mod text_transform;
 mod textures;
 mod validate_geometry;
 mod views;
+mod viewport_p2;
 mod visibility;
 mod xref;
 

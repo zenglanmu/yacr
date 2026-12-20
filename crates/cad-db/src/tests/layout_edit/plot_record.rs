@@ -97,6 +97,7 @@ pub(crate) fn finite_viewport() -> PaperViewport {
         source_handle: None,
         locked: false,
         hide_plot: false,
+        off: false,
     }
 }
 

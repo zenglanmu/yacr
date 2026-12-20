@@ -36,7 +36,12 @@ export {
   SELECTION_CYCLING_MAX,
   SELECTION_CYCLING_MIN,
 } from './cad-status-parse-selection-cycling.ts';
-import type { CadActiveSpace, CadDrawingBom, CadLayoutTab } from './drawing-status.ts';
+import type {
+  CadActiveSpace,
+  CadDrawingBom,
+  CadLayoutTab,
+  CadStatusViewport,
+} from './drawing-status.ts';
 import type {
   CadBimFamilyStatus,
   CadBlockAttributes,
@@ -448,6 +453,18 @@ export interface CadStatus {
   readonly layouts?: readonly CadLayoutTab[];
   /** The active drawing space; absent on an older host means model space. */
   readonly activeSpace?: CadActiveSpace;
+  /**
+   * The active paper layout's current layout viewport state, or absent when the
+   * active space is model space, the layout has no viewport, or the host is
+   * older. Additive: a present block must carry a real boolean `off`.
+   */
+  readonly viewport?: CadStatusViewport | null;
+  /**
+   * The drawing header's `$MAXACTVP` value (`1..=256`), or absent without a
+   * document / on an older host. Additive: a present value must be a whole
+   * integer in range; `null` is tolerated as "not reported".
+   */
+  readonly maxActiveViewports?: number | null;
   /** Editable BOM rows of the active sheet, omitted when none is inserted. */
   readonly drawingBom?: CadDrawingBom | null;
   /** External references of the open drawing; absent means `[]`. */

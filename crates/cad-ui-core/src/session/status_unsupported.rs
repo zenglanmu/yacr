@@ -47,6 +47,10 @@ pub fn unsupported_status(error: Option<String>) -> CadStatus {
         // honest space is model space (never an invented "current" tab).
         layouts: Vec::new(),
         active_space: CadActiveSpace::Model,
+        // No document means no layout viewport state and no drawing header
+        // MAXACTVP value: both additive keys are absent rather than fabricated.
+        viewport: None,
+        max_active_viewports: None,
         drawing_bom: None,
         pending_prompt: None,
         // A session without a document declares no xrefs: the honest empty

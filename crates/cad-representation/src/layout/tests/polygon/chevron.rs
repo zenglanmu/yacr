@@ -278,6 +278,7 @@ pub(crate) fn triangle_viewport() -> PaperViewport {
         source_handle: None,
         locked: false,
         hide_plot: false,
+        off: false,
     }
 }
 
@@ -387,6 +388,7 @@ pub(crate) fn polygon_layout(clip: Vec<Point3>, translation: [f64; 2]) -> cad_db
             source_handle: None,
             locked: false,
             hide_plot: false,
+            off: false,
         }],
     }
 }

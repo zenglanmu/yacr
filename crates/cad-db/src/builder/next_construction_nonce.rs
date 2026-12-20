@@ -39,6 +39,7 @@ impl DrawingDatabaseBuilder {
                 style_attributes: BTreeMap::new(),
                 linetypes: BTreeMap::new(),
                 linetype_scale: 1.0,
+                max_act_viewports: crate::DEFAULT_MAX_ACT_VIEWPORTS,
                 point_display_mode: 0,
                 point_display_size: 0.0,
                 plot_settings: BTreeMap::new(),

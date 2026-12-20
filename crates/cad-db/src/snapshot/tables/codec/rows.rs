@@ -129,6 +129,15 @@ use super::*;
                     .ok_or_else(|| "hide_plot: expected a boolean".to_string())
             })?
             .unwrap_or(false);
+        // Minor 67: the display on/off flag is omitted at its default (`on`),
+        // so an older archive without the key decodes to the pre-67 state.
+        let off = reader
+            .optional("off", |value| {
+                value
+                    .as_bool()
+                    .ok_or_else(|| "off: expected a boolean".to_string())
+            })?
+            .unwrap_or(false);
         reader.finish()?;
         Ok(PaperViewport {
             clip,
@@ -139,6 +148,7 @@ use super::*;
             source_handle,
             locked,
             hide_plot,
+            off,
         })
     }
     pub(crate) fn decode_transform3(value: &Value) -> Result<Transform3, String> {

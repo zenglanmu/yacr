@@ -18,6 +18,7 @@ fn viewport(clip: Vec<Point3>, scale: f64) -> PaperViewport {
         source_handle: None,
         locked: false,
         hide_plot: false,
+        off: false,
     }
 }
 
@@ -57,6 +58,7 @@ fn four_corner_viewport() -> PaperViewport {
         source_handle: None,
         locked: false,
         hide_plot: false,
+        off: false,
     }
 }
 
@@ -89,6 +91,7 @@ fn imported_one_to_one_hundred() -> PaperViewport {
         source_handle: None,
         locked: false,
         hide_plot: false,
+        off: false,
     }
 }
 

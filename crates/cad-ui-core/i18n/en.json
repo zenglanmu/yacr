@@ -8578,5 +8578,7 @@
   "pdf_options.reason.layers_setting": "Saved as a global PDF option: when checked, the next .pdf plot writes one optional-content group per layer (PDF optional content) and wraps that layer's paths in /OC /L<n> BDC ... EMC; when unchecked the PDF carries no layer information. It does not affect SVG or change drawing data.",
   "pdf_options.reason.layers_unavailable": "The layer-information setting is unavailable: the host did not report this preference, so the control stays disabled and shows no guessed value.",
   "pdf_options.error.not_saved": "The layer-information setting was not saved ({reason}); the checkbox keeps the value the host confirmed.",
-  "pdf_options.error.not_reported": "The layer-information setting could not be confirmed: the host snapshot did not report this preference; the checkbox keeps the value the host confirmed."
+  "pdf_options.error.not_reported": "The layer-information setting could not be confirmed: the host snapshot did not report this preference; the checkbox keeps the value the host confirmed.",
+  "properties.row.viewport_off": "Viewport off",
+  "system_variables.desc.maxactvp": "Sets the maximum number of active layout viewports shown at one time (initial value 64, accepted 1..=256). Saved in the drawing header; the display build applies the limit and plotting is not affected."
 }

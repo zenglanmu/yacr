@@ -262,10 +262,10 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
   /**
    * `MVIEW <minx> <miny> <maxx> <maxy>` (one non-degenerate rectangle),
    * `MVIEW POLY <x> <y> ...` (polygonal boundary),
-   * `MVIEW LOCK|UNLOCK [<index>]` and `MVIEW HIDEPLOT ON|OFF [<index>]`
-   * (viewport-row state). The named-refusal options (`ON`/`OFF`, `SHADEPLOT`,
-   * `FIT`, `RESTORE`, `LAyer`, `OBJECT`) are admitted by word alone so the
-   * host's own `mview.*_not_implemented` refusal can speak.
+   * `MVIEW LOCK|UNLOCK [<index>]`, `MVIEW HIDEPLOT ON|OFF [<index>]` and
+   * `MVIEW ON|OFF [<index>]` (viewport-row state). The named-refusal options
+   * (`SHADEPLOT`, `FIT`, `RESTORE`, `LAyer`, `OBJECT`) are admitted by word
+   * alone so the host's own `mview.*_not_implemented` refusal can speak.
    */
   MVIEW: Object.freeze({
     parse: (argument: string) => {
@@ -283,7 +283,10 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
         if (flag !== 'ON' && flag !== 'OFF') return false;
         return parts.length === 2 || (parts.length === 3 && /^\d+$/.test(parts[2]));
       }
-      if (['ON', 'OFF', 'SHADEPLOT', 'SHADE', 'FIT', 'RESTORE', 'LAYER', 'LA', 'OBJECT'].includes(head)) {
+      if (head === 'ON' || head === 'OFF') {
+        return parts.length === 1 || (parts.length === 2 && /^\d+$/.test(parts[1]));
+      }
+      if (['SHADEPLOT', 'SHADE', 'FIT', 'RESTORE', 'LAYER', 'LA', 'OBJECT'].includes(head)) {
         return true;
       }
       if (parts.length !== 4 || !parts.every(isSignedDecimal)) return false;

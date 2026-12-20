@@ -179,8 +179,9 @@ pub enum LayoutPayload {
         points: Vec<Point3>,
         viewport: Option<usize>,
     },
-    /// `MVIEW LOCK|UNLOCK [<index>]` / `MVIEW HIDEPLOT ON|OFF [<index>]`:
-    /// write the targeted viewport row's display-locked or hide-plot flag.
+    /// `MVIEW LOCK|UNLOCK [<index>]` / `MVIEW HIDEPLOT ON|OFF [<index>]` /
+    /// `MVIEW ON|OFF [<index>]`: write the targeted viewport row's
+    /// display-locked, hide-plot or display on/off flag.
     ///
     /// `viewport` is the zero-based `cad_db::Layout::viewports` index; `None`
     /// means the session `CVPORT` current viewport of the active paper layout
@@ -193,12 +194,15 @@ pub enum LayoutPayload {
     ///
     /// The hide-plot flag is the one the plot narrow rule reads: a viewport
     /// with `hide_plot` contributes neither its model content nor its frame to
-    /// `build_paper_space_plot`. Options with no backing field (`ON`/`OFF`,
-    /// `SHADEPLOT`, `FIT`, `RESTORE`, `LAyer`, `OBJECT`) are named refusals in
-    /// the parser, never stored guesses.
+    /// `build_paper_space_plot`. `off` hides only the model content seen through
+    /// the viewport; the linked frame stays visible and plots unless
+    /// `hide_plot` (or the frame's layer) removes it. Options with no backing
+    /// field (`SHADEPLOT`, `FIT`, `RESTORE`, `LAyer`, `OBJECT`) are named
+    /// refusals in the parser, never stored guesses.
     ViewportState {
         locked: Option<bool>,
         hide_plot: Option<bool>,
+        off: Option<bool>,
         viewport: Option<usize>,
     },
     /// `VPCLIP OBJECT`: replace the targeted viewport's clip boundary with the

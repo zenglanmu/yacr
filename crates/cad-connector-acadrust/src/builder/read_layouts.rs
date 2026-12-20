@@ -140,9 +140,12 @@ impl<'a> ImporterBuilder<'a> {
             let EntityType::Viewport(v) = entity else {
                 continue;
             };
-            // The sheet viewport (`id == 1`) frames the paper itself, not
-            // a model-space window, and an off viewport draws nothing;
-            // neither is a content viewport (audit B22).
+            // The sheet viewport (`id == 1`) frames the paper itself, not a
+            // model-space window, so it is not a content viewport (audit B22).
+            // An off viewport **is** imported as a real row with `off = true`:
+            // its model content is hidden by the display/plot rule while its
+            // frame stays visible, and keeping the row preserves its clip,
+            // transform and frame link for editing.
             let Some(mut viewport) = paper_viewport(v, self.acad) else {
                 continue;
             };
@@ -150,6 +153,21 @@ impl<'a> ImporterBuilder<'a> {
             viewport.source_handle = Some(format!("{source_handle:X}"));
             self.viewport_source_handles
                 .push((layout_id, viewports.len(), source_handle));
+            // Per-viewport shade plot is not stored by this build (minor 67
+            // models ON/OFF only): report the non-default source value by name
+            // instead of silently dropping it.
+            if viewport_shade_plot_unsupported(v) {
+                self.diagnostics.push(Diagnostic {
+                    object: None,
+                    code: "import.viewport_shade_plot_unsupported".into(),
+                    message: format!(
+                        "layout {block_name} viewport {}: per-viewport shade plot / render \
+                         mode is not stored by this build; the viewport keeps its 2D \
+                         wireframe content and the source selection is reported, not applied",
+                        v.id
+                    ),
+                });
+            }
             if let Completeness::Partial(reasons) = &viewport.completeness {
                 let why = reasons
                     .first()

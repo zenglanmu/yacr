@@ -409,6 +409,7 @@ impl Application {
             source_handle: None,
             locked: false,
             hide_plot: false,
+            off: false,
         });
         let row = LayoutRow {
             layout: Layout {

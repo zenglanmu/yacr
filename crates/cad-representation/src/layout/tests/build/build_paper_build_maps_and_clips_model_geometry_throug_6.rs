@@ -156,6 +156,7 @@ pub(crate) fn paper_build_draws_a_rotated_viewport_as_a_polygon_not_its_envelope
             source_handle: None,
             locked: false,
             hide_plot: false,
+            off: false,
         }],
     })
     .unwrap();

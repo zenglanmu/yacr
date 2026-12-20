@@ -88,8 +88,11 @@ fn no_document_reports_no_layout_tabs_and_model_space() {
     let status = unsupported_status(None);
     assert!(status.layouts.is_empty(), "no drawing means no paper tabs");
     assert_eq!(status.active_space, CadActiveSpace::Model);
-
+    assert!(status.viewport.is_none());
+    assert!(status.max_active_viewports.is_none());
     let value = serde_json::to_value(&status).expect("the status serializes");
+    assert!(value.get("viewport").is_none(), "absent key is omitted");
+    assert!(value.get("maxActiveViewports").is_none(), "absent key is omitted");
     assert_eq!(value["layouts"], serde_json::json!([]));
     assert_eq!(value["activeSpace"], serde_json::json!({"kind": "model"}));
 }
@@ -213,4 +216,41 @@ fn layout_paper_status_projects_pagesetup_defaults_and_authored_writes() {
     let value = serde_json::to_value(&status).unwrap();
     assert_eq!(value["layouts"][0]["paper"]["plotDevice"], "DWG To PDF.pc3");
     assert_eq!(value["layouts"][0]["paper"]["plotStyle"], "monochrome.ctb");
+}
+
+#[test]
+fn status_projects_the_current_viewport_off_and_max_active_viewports() {
+    let session = session_with_layouts(&[(0, "Model", None), (5, "Sheet5", None)]);
+    let model = session.snapshot(None, None, 0);
+    assert_eq!(model.max_active_viewports, Some(64));
+    assert!(
+        model.viewport.is_none(),
+        "model space has no layout viewport to report"
+    );
+
+    session
+        .command("SPACE #5")
+        .expect("switch to the paper layout");
+    session
+        .command("MVIEW 0 0 10 10")
+        .expect("create one viewport");
+    let on = session.snapshot(None, None, 0);
+    assert_eq!(on.viewport, Some(CadStatusViewport { off: false }));
+
+    session.command("MVIEW OFF").expect("MVIEW OFF stores off");
+    let off = session.snapshot(None, None, 0);
+    assert_eq!(off.viewport, Some(CadStatusViewport { off: true }));
+    let value = serde_json::to_value(&off).unwrap();
+    assert_eq!(value["viewport"], serde_json::json!({"off": true}));
+    assert_eq!(value["maxActiveViewports"], serde_json::json!(64));
+
+    session
+        .command("SETVAR MAXACTVP 2")
+        .expect("SETVAR writes the drawing header");
+    let after = session.snapshot(None, None, 0);
+    assert_eq!(after.max_active_viewports, Some(2));
+    assert_eq!(
+        serde_json::to_value(&after).unwrap()["maxActiveViewports"],
+        serde_json::json!(2)
+    );
 }

@@ -220,6 +220,7 @@ pub(crate) fn one_to_one_layout() -> cad_db::Layout {
             source_handle: None,
             locked: false,
             hide_plot: false,
+            off: false,
         }],
     }
 }

@@ -8578,5 +8578,7 @@
   "pdf_options.reason.layers_setting": "保存为全局 PDF 选项：勾选后，下一份 .pdf 为每个图层写一个可选内容组（PDF 可选内容），并在内容流中用 /OC /L<n> BDC ... EMC 包裹该图层的路径；取消勾选则保持不带图层信息的 PDF。不影响 SVG，也不修改图形数据。",
   "pdf_options.reason.layers_unavailable": "无法读取图层信息设置：宿主未报告该首选项，因此控件保持禁用，也不显示猜测值。",
   "pdf_options.error.not_saved": "图层信息设置未能保存（{reason}）；复选框保持宿主已确认的值。",
-  "pdf_options.error.not_reported": "图层信息设置未能确认：宿主快照未报告该首选项；复选框保持宿主已确认的值。"
+  "pdf_options.error.not_reported": "图层信息设置未能确认：宿主快照未报告该首选项；复选框保持宿主已确认的值。",
+  "properties.row.viewport_off": "视口关闭",
+  "system_variables.desc.maxactvp": "设置同一时间显示的活动布局视口上限（初始值 64，接受 1..=256）。保存在图纸头；显示构建应用该上限，出图不受影响。"
 }
