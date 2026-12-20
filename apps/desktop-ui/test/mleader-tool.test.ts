@@ -279,9 +279,11 @@ test('the text step keeps its generic semantics for MLEADER — no special case'
     'Ribbon.tsx',
     // The argument grammars of the separate MLEDIT/MLEADER* commands.
     'argument-commands.ts', 'argument-mleader-grammar.ts',
-    // The status projection/parser rows for `mleaderStyles` and the selector
-    // routing for the style manager.
-    'cad-status-drawing.ts', 'cad-status-parse.ts', 'cad-status-shape.ts',
+    // The status projection/parser rows for `mleaderStyles`, the Styles in Use
+    // pair validator split out of the parser, and the selector routing for the
+    // style manager.
+    'cad-status-drawing.ts', 'cad-status-parse-styles.ts', 'cad-status-parse.ts',
+    'cad-status-shape.ts',
     // The display catalog, split by group (`MLEADER` in draw, `MLEADERSTYLE` in
     // the table reports) and the document-scoped capability list.
     'catalog-draw-annotate.ts', 'catalog-extended.ts', 'catalog-view-file.ts',
