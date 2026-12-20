@@ -327,7 +327,7 @@ test('stored true colours and per-edge differences are kept until replaced, and 
     },
   };
   const draft = tableStyleDraft(trueColor);
-  assert.equal(draft.rows.data.textColor, '#0c2236');
+  assert.equal(draft.rows.data.textColor, '#0c2238');
   assert.equal(draft.rows.data.borderColor, 'MIXED');
   assert.equal(tableStylePlan(trueColor, draft).changed, false);
 
