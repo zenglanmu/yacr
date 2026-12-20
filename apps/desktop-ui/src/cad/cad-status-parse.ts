@@ -228,7 +228,8 @@ function isReferenceStatus(value: unknown): boolean {
     && REFERENCE_KINDS.has(reference.status)
     && (reference.reason === null || typeof reference.reason === 'string')
     && typeof reference.overlay === 'boolean'
-    && nonNegativeInteger(reference.depth);
+    && nonNegativeInteger(reference.depth)
+    && (reference.size === undefined || reference.size === null || nonNegativeInteger(reference.size));
 }
 
 /** Whether `value` is one well-formed `blocks[]` row. */

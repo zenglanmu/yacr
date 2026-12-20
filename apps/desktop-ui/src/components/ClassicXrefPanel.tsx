@@ -125,9 +125,15 @@ export function ClassicXrefPanel({ onClose }: ClassicXrefPanelProps) {
           <button type="button" disabled title={t('classicxref.refusal.attach')}>{t('classicxref.action.attach')}</button>
           <button type="button" disabled title={t('classicxref.refusal.detach')}>{t('classicxref.action.detach')}</button>
           <button type="button" disabled title={t('classicxref.refusal.reload')}>{t('classicxref.action.reload')}</button>
+          <button type="button" disabled title={t('classicxref.refusal.unload')}>{t('classicxref.action.unload')}</button>
+          <button type="button" disabled title={t('classicxref.refusal.bind')}>{t('classicxref.action.bind')}</button>
+          <button type="button" disabled title={t('classicxref.refusal.change_path')}>{t('classicxref.action.change_path')}</button>
           <code className="references__reason">classicxref.attach_unsupported</code>
           <code className="references__reason">classicxref.detach_unsupported</code>
           <code className="references__reason">classicxref.reload_unsupported</code>
+          <code className="references__reason">classicxref.unload_unsupported</code>
+          <code className="references__reason">classicxref.bind_unsupported</code>
+          <code className="references__reason">classicxref.change_path_unsupported</code>
         </div>
       </footer>
     </aside>

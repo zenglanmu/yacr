@@ -29,6 +29,12 @@ export interface CadReferenceStatus {
   readonly overlay: boolean;
   /** Nesting depth of the reference in the drawing's reference graph. */
   readonly depth: number;
+  /**
+   * Referenced-file size in bytes when a newer host reports it (additive,
+   * optional). The frozen wire does not derive one, so an older/current host
+   * omits it and the panel renders no size row rather than guessing.
+   */
+  readonly size?: number | null;
 }
 
 /** One drawing block definition (`cad_status.blocks[]`). */

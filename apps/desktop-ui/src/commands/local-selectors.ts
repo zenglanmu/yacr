@@ -72,7 +72,11 @@ import { isImageAdjustDialogCommand } from '../properties/image-adjust.ts';
 import { isHatchEditDialogCommand } from '../cad/hatch-edit.ts';
 import { isLayerWalkDialogCommand } from '../layers/layer-walk.ts';
 import { isPropertiesCommand } from '../properties/properties.ts';
-import { isResourcesCommand } from '../references/references.ts';
+import {
+  isExternalReferencesCloseCommand,
+  isResourcesCommand,
+  isXrefPanelCommand,
+} from '../references/references.ts';
 import { isFontsCommand } from '../fonts/fonts.ts';
 import {
   dashToolbarVisibility,
@@ -189,6 +193,8 @@ export type LocalSelectorResult =
   /** A typed `DOMAIN <token>` this build does not know; `token` is verbatim. */
   | { readonly kind: 'domainUnknown'; readonly token: string }
   | { readonly kind: 'resources' }
+  /** Close the References panel (`EXTERNALREFERENCESCLOSE`; already closed is a success). */
+  | { readonly kind: 'resourcesClose' }
   | { readonly kind: 'properties' }
   /** Open the Parameters Manager panel (`PARAMETERS`). */
   | { readonly kind: 'parameters' }
@@ -368,7 +374,11 @@ export function localSelectorFor(text: string, layout: LayoutMode): LocalSelecto
   if (isWorkspaceCommand(text)) return { kind: 'workspace' };
   if (isWorkspaceSaveCommand(text)) return { kind: 'workspaceSettings', mode: 'save' };
   if (isWorkspaceSettingsCommand(text)) return { kind: 'workspaceSettings', mode: 'settings' };
-  if (isResourcesCommand(text)) return { kind: 'resources' };
+  // `RESOURCES`, `XREF` and `EXTERNALREFERENCES` open the one References panel on
+  // the same `cad_status.references` rows (no second report is sent); the
+  // close word closes that panel and is an idempotent success when already shut.
+  if (isResourcesCommand(text) || isXrefPanelCommand(text)) return { kind: 'resources' };
+  if (isExternalReferencesCloseCommand(text)) return { kind: 'resourcesClose' };
   if (isFontsCommand(text)) return { kind: 'fonts' };
   if (isPropertiesCommand(text)) return { kind: 'properties' };
   // The Parameters Manager is a document-wide panel with no router command of its
@@ -489,6 +499,8 @@ export interface LocalSelectorHost {
   /** Open the Layer Walk dialog (bare `LAYWALK`). */
   readonly openLayerWalk: () => void;
   readonly openResources: () => void;
+  /** Close the References panel (`EXTERNALREFERENCESCLOSE`; a no-op when already closed). */
+  readonly closeResources: () => void;
   readonly openProperties: () => void;
   /** Open the layers palette and take the keyboard (a repeat `LAYER` re-reads). */
   readonly openLayers: () => void;
@@ -591,6 +603,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
     openQuickProperties,
     openLayerWalk,
     openResources,
+    closeResources,
     openProperties,
     openLayers,
     openFonts,
@@ -687,6 +700,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
         reportError(translate('domain.unknown', { token: result.token }));
         break;
       case 'resources': openResources(); break;
+      case 'resourcesClose': closeResources(); break;
       case 'properties': openProperties(); break;
       case 'layers': openLayers(); break;
       case 'parameters': openParamsPanel(); break;
@@ -742,6 +756,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
     openPlot,
     openInputSearchOptions,
     openResources,
+    closeResources,
     openProperties,
     openLayers,
     openFonts,

@@ -90,11 +90,14 @@
 //!   `EXTERNALREFERENCES`, `EXTERNALREFERENCESCLOSE`): block definitions/member
 //!   counts from `drawing.blocks()` and external-reference provenance from
 //!   `drawing.external_references()`. Absent data is named
-//!   (`*.attributes_not_modeled`, `externalreferences.palette_not_implemented`),
-//!   never invented.
+//!   (`*.attributes_not_modeled`), never invented. `XREF`, `EXTERNALREFERENCES`
+//!   and `EXTERNALREFERENCESCLOSE` are also chrome-local panel selectors in the
+//!   React UI (open/close the References panel reading `cad_status.references`);
+//!   `EXTERNALREFERENCESCLOSE` keeps a host-side no-op diagnostic because the
+//!   host holds no palette state.
 //! * **Named refusals** (`ATTDEF` through `CLASSICXREF`): no block-attribute
-//!   model, no entity XDATA store, no xref bind/attach/edit/palette API. Each is
-//!   `CadError::Unsupported` with a stable reason.
+//!   model, no entity XDATA store, no xref write API (the xref table is
+//!   builder-only). Each is `CadError::Unsupported` with a stable reason.
 //!
 //! Every Wave 5 variant stays Viewer-legal: no database write, no revision bump,
 //! no `cad-history` entry.

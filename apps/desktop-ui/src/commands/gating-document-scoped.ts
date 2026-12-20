@@ -94,13 +94,15 @@ export const DOCUMENT_SCOPED_COMMANDS_HEAD: readonly string[] = Object.freeze([
   'MLEDIT', '-MLEDIT', 'BURST', 'REGION', 'ADDSELECTED',
   'WBLOCK', '-WBLOCK', 'BSAVE', 'BSAVEAS', 'CHSPACE',
 
-  // The 2026-11-09 Wave 5 batch: the ATTDISP token, the six read-only
-  // attribute/xref reports and the twenty-three named refusals all read the
-  // open drawing, so the start page disables them with the catalog's own "no
-  // drawing is open" sentence. None takes a capability gate: no file I/O is
-  // performed (the xref report reads import provenance already in the database).
-  'ATTDISP', 'BATTMAN', 'BATTORDER', 'XREF', '-XREF', 'EXTERNALREFERENCES',
-  'EXTERNALREFERENCESCLOSE', 'ATTDEF', '-ATTDEF', 'ATTEDIT', '-ATTEDIT',
+  // The 2026-11-09 Wave 5 batch: the ATTDISP token, the remaining read-only
+  // reports (BATTMAN/BATTORDER/-XREF) and the named refusals all read the open
+  // drawing, so the start page disables them with the catalog's own "no drawing
+  // is open" sentence. `XREF`, `EXTERNALREFERENCES` and
+  // `EXTERNALREFERENCESCLOSE` moved to the chrome-local selectors that
+  // open/close the References panel. None takes a capability gate: no file I/O
+  // is performed (the xref report reads import provenance already in the
+  // database).
+  'ATTDISP', 'BATTMAN', 'BATTORDER', '-XREF', 'ATTDEF', '-ATTDEF', 'ATTEDIT', '-ATTEDIT',
   'ATTIPEDIT', 'ATTIN', 'ATTOUT', 'ATTEXT', '-ATTEXT', 'EATTEDIT', 'EATTEXT',
   '-EATTEXT', 'ATTREDEF', 'ATTSYNC', 'GATTE', 'XDATA', 'XBIND', '-XBIND',
   'XATTACH', 'ATTACH', '-ATTACH', 'XOPEN',

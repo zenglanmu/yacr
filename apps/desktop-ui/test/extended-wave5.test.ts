@@ -1,12 +1,14 @@
 // The 2026-11-09 Wave 5 batch of command-line names.
 //
 // Thirty names are wired into the chrome so the command line can complete them:
-// one **session token** (ATTDISP), six **read-only reports** (BATTMAN,
-// BATTORDER, XREF, -XREF, EXTERNALREFERENCES, EXTERNALREFERENCESCLOSE),
+// one **session token** (ATTDISP), three **read-only reports** (BATTMAN,
+// BATTORDER, -XREF), three **chrome-local xref panel words** (XREF,
+// EXTERNALREFERENCES, EXTERNALREFERENCESCLOSE),
 // eleven **real attribute commands** (ATTDEF through GATTE plus the typed
 // ATTOUT/ATTIN CSV file lanes), eleven **named refusals** (ATTEXT/EATTEXT and
-// XDATA/xref attachment) and one **chrome-local panel** (CLASSICXREF). The Rust
-// lane is the behaviour authority; this suite pins only the user-facing
+// XDATA/xref attachment) and one **chrome-local classic panel** (CLASSICXREF)
+// beside the three References panel words above. The Rust lane is the behaviour
+// authority; this suite pins only the user-facing
 // surface: one
 // catalog row each, real label and hint keys in both catalogs, membership in the
 // host vocabulary mirror, and the "needs an open drawing" rule with no capability
@@ -25,9 +27,11 @@ import { HOST_NAMES, readCatalog, readModule } from './helpers.ts';
 const TOKEN = ['ATTDISP'];
 
 const REPORTS = [
-  'BATTMAN', 'BATTORDER', 'XREF', '-XREF', 'EXTERNALREFERENCES',
-  'EXTERNALREFERENCESCLOSE',
+  'BATTMAN', 'BATTORDER', '-XREF',
 ];
+
+/** The XREF/EXTERNALREFERENCES panel words; they open/close the References panel. */
+const XREF_PANEL = ['XREF', 'EXTERNALREFERENCES', 'EXTERNALREFERENCESCLOSE'];
 
 // ADR-0055 M3: the in-drawing attribute family is real now. Each name is a
 // canonical selector; the bare form is a report/sync and the typed line writes.
@@ -44,8 +48,8 @@ const REFUSALS = [
   'XBIND', '-XBIND', 'XATTACH', 'ATTACH', '-ATTACH', 'XOPEN',
 ];
 
-/** `CLASSICXREF` is answered by the chrome before the router. */
-const LOCAL = ['CLASSICXREF'];
+/** `CLASSICXREF` and the References panel words are answered by the chrome. */
+const LOCAL = ['CLASSICXREF', ...XREF_PANEL];
 
 const BATCH = [...TOKEN, ...REPORTS, ...ATTRIBUTE_COMMANDS, ...REFUSALS, ...LOCAL];
 
@@ -99,10 +103,10 @@ test('every Wave 5 command is catalogued exactly once with real label and hint k
   }
 });
 
-test('the token and the six reports state their read-only, not-modeled boundaries', async () => {
+test('the token, reports and panel words state their read-only boundaries', async () => {
   const en = await readCatalog('en');
   const zh = await readCatalog('zh-CN');
-  for (const id of [...TOKEN, ...REPORTS]) {
+  for (const id of [...TOKEN, ...REPORTS, ...LOCAL]) {
     const key = `${labelSlug(id)}.hint`;
     assert.ok(en[key].length > 20, `en ${key} must say something specific`);
     assert.ok(zh[key].length > 10, `zh ${key} must say something specific`);
@@ -147,7 +151,7 @@ test('the Wave 5 names are advertised and admitted with a drawing', () => {
   }
 });
 
-test('the Wave 5 router names are disabled on the start page; CLASSICXREF is chrome-local', () => {
+test('the remaining Wave 5 router names are disabled on the start page; the xref/panel words are chrome-local', () => {
   for (const id of BATCH) {
     const admission = admitCommandText(id, { status: NO_DOC });
     if (LOCAL.includes(id)) {
