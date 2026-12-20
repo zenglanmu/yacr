@@ -126,4 +126,10 @@ export const LOCAL_CHROME_COMMANDS: readonly string[] = Object.freeze([
   // no drawing and no router selector: the dialog's read is the host's
   // `cad_plot_style_table` row and it never applies or edits a table.
   'STYLESMANAGER',
+  // DesignCenter's read-only folder browser: `ADCENTER` opens the chrome-local
+  // float, `ADCCLOSE` closes it (idempotent), `ADCNAVIGATE <path>` opens it and
+  // loads one local folder through the host's `cad_designcenter_folder` read.
+  // None of the three reaches the router; the host keeps its own named refusal
+  // for non-UI callers, and no drawing is needed to browse folders.
+  'ADCENTER', 'ADCCLOSE', 'ADCNAVIGATE',
 ]);

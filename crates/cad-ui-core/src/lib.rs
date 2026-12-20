@@ -15,6 +15,7 @@
 pub mod action_recorder;
 pub mod bim;
 pub mod capture;
+pub mod design_center;
 pub mod display;
 pub mod host_read;
 pub mod i18n;
@@ -53,6 +54,10 @@ pub use bim::{
 pub use host_read::{
     HostReadAnswer, HostReadHost, HostReadRequest, HostReadSeam, HostReads, ACTION_RECORDER_KIND,
     BIM_QUERY_KIND, HOST_READ_UNKNOWN_KIND,
+};
+pub use design_center::{
+    DesignCenterEntryRow, DesignCenterFolderResponse, DESIGN_CENTER_FOLDER_KIND,
+    DESIGN_CENTER_FOLDER_UNSUPPORTED,
 };
 pub use layer_state::{
     LayerStateLayerRow, LayerStateRow, LayerStatesResponse, LAYER_STATES_KIND,

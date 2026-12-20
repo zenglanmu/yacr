@@ -39,6 +39,7 @@ import { isLayersCommand } from '../layers/layers.ts';
 import { isParametersCloseCommand, isParametersCommand } from '../params/params.ts';
 import { closeParamsPanel, openParamsPanel } from '../params/panel.ts';
 import { openDraftingSettings, openTraySettings } from '../chrome/surfaces.ts';
+import { designCenterNavigatePath } from '../tools/design-center.ts';
 import { openRecorderPanel } from '../recorder/panel.ts';
 import { isActionManagerOpenCommand } from '../recorder/recorder.ts';
 import { isOptionsCommand } from '../options/options.ts';
@@ -126,6 +127,8 @@ import {
   isWorkspaceCommand,
   isWorkspaceSaveCommand,
   isWorkspaceSettingsCommand,
+  isDesignCenterCommand,
+  isDesignCenterCloseCommand,
   TOOL_PALETTES_BLOCKS_TAB,
   toolPalettesTab,
 } from './chrome-commands.ts';
@@ -275,6 +278,16 @@ export type LocalSelectorResult =
   | { readonly kind: 'toolPalettesClose' }
   /** Show one Tool Palettes tab (`TPNAVIGATE <tab>`); the dispatch refuses any but Blocks. */
   | { readonly kind: 'toolPalettesTab'; readonly tab: string }
+  /** Open (or re-focus) the DesignCenter folder browser (`ADCENTER`). */
+  | { readonly kind: 'designCenter' }
+  /** Close the DesignCenter float; already closed is a success (`ADCCLOSE`). */
+  | { readonly kind: 'designCenterClose' }
+  /**
+   * Open the DesignCenter float and load one local folder (`ADCNAVIGATE [path]`).
+   * An empty path opens the float and asks for a path instead of succeeding
+   * silently; the host read decides whether the path exists.
+   */
+  | { readonly kind: 'designCenterNavigate'; readonly path: string }
   /** Open (`true`) or close (`false`) the Performance Analyzer float. */
   | { readonly kind: 'performanceAnalyzer'; readonly value: boolean }
   /** Open the chrome-local Materials Browser (`MATBROWSEROPEN`). */
@@ -453,6 +466,13 @@ export function localSelectorFor(text: string, layout: LayoutMode): LocalSelecto
   // they never reach the router.
   if (isMaterialsBrowserOpenCommand(text)) return { kind: 'materialsBrowser' };
   if (isMaterialsEditorOpenCommand(text)) return { kind: 'materialsEditor' };
+  // DesignCenter's read-only folder browser: open, idempotent close, and the
+  // path-taking navigation word. The path keeps its case; existence is the
+  // host read's decision, not a local guess.
+  if (isDesignCenterCommand(text)) return { kind: 'designCenter' };
+  if (isDesignCenterCloseCommand(text)) return { kind: 'designCenterClose' };
+  const designCenterPath = designCenterNavigatePath(text);
+  if (designCenterPath !== null) return { kind: 'designCenterNavigate', path: designCenterPath };
   if (isPerfAnalyzerCommand(text)) return { kind: 'performanceAnalyzer', value: true };
   if (isPerfAnalyzerCloseCommand(text)) return { kind: 'performanceAnalyzer', value: false };
   return null;
@@ -596,6 +616,13 @@ export interface LocalSelectorHost {
   readonly openMaterialsEditor: () => void;
   /** Open the read-only Plot Style Table inspector (`STYLESMANAGER`). */
   readonly openPlotStyleTable: () => void;
+  /**
+   * Open (or re-focus) the DesignCenter folder browser (`ADCENTER`), or load
+   * the given folder when `ADCNAVIGATE <path>` asked for one.
+   */
+  readonly openDesignCenter: (path: string | null) => void;
+  /** Close the DesignCenter float (`ADCCLOSE`; a no-op when already closed). */
+  readonly closeDesignCenter: () => void;
   /** Put a refusal sentence on the chrome's one error line. */
   readonly reportError: (message: string) => void;
 }
@@ -682,6 +709,8 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
     openMaterialsBrowser,
     openMaterialsEditor,
     reportError,
+    openDesignCenter,
+    closeDesignCenter,
   } = host;
   return useCallback((text: string, fromInput: boolean): boolean => {
     const result = localSelectorFor(text, layout);
@@ -799,6 +828,18 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
       case 'sqlConsole': host.openSqlConsole(); break;
       case 'materialsBrowser': openMaterialsBrowser(); break;
       case 'materialsEditor': openMaterialsEditor(); break;
+      case 'designCenter': openDesignCenter(null); break;
+      case 'designCenterClose': closeDesignCenter(); break;
+      case 'designCenterNavigate':
+        if (result.path === '') {
+          // Bare `ADCNAVIGATE`: open the float and ask for a path. Never a
+          // silent success, and never forwarded to the router.
+          openDesignCenter(null);
+          reportError(translate('design_center.refusal.no_path'));
+        } else {
+          openDesignCenter(result.path);
+        }
+        break;
     }
     return true;
   }, [
@@ -853,5 +894,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
     openMaterialsBrowser,
     openMaterialsEditor,
     reportError,
+    openDesignCenter,
+    closeDesignCenter,
   ]);
 }

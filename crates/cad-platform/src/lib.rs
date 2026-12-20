@@ -55,11 +55,15 @@ pub trait FontLoader {
 }
 
 mod font_keys;
+pub mod directory;
 pub mod fonts;
 pub mod images;
 pub mod named_file;
 pub mod xref_loader;
 
+pub use directory::{
+    list_directory, DirectoryEntry, DirectoryError, DirectoryListing, DIRECTORY_MAX_ENTRIES,
+};
 pub use named_file::{
     read_named_file, write_named_file, NamedFileError, NAMED_FILE_MAX_BYTES,
     NAMED_FILE_WRITE_MAX_BYTES,

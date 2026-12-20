@@ -54,6 +54,7 @@ import {
   closeQuickView,
   closeSqlConsole,
   closeToolPalettes,
+  closeDesignCenter,
   closeWorkspaceSelector,
   closeWorkspaceSettings,
 } from '../chrome/surfaces.ts';
@@ -65,6 +66,7 @@ import { ClassicInsertPanel } from './ClassicInsertPanel.tsx';
 import { ClassicGroupPanel } from './ClassicGroupPanel.tsx';
 import { ClassicImagePanel } from './ClassicImagePanel.tsx';
 import { ToolPalettesPanel } from './ToolPalettesPanel.tsx';
+import { DesignCenterPanel } from './DesignCenterPanel.tsx';
 import { PerformanceAnalyzerPanel } from './PerformanceAnalyzerPanel.tsx';
 import { QuickCalcDialog } from './QuickCalcDialog.tsx';
 import { QuickSelectDialog } from './QuickSelectDialog.tsx';
@@ -202,6 +204,13 @@ export function ChromeSurfaces() {
           focusRevision={state.toolPalettesFocus}
           onClose={closeToolPalettes}
           onInsert={insertBlock}
+        />
+      ) : null}
+      {state.designCenter ? (
+        <DesignCenterPanel
+          focusRevision={state.designCenterFocus}
+          requestPath={state.designCenterPath}
+          onClose={closeDesignCenter}
         />
       ) : null}
       {state.performanceAnalyzer ? (

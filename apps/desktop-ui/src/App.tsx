@@ -36,6 +36,7 @@ import { appliedWorkspace } from './chrome/workspaces.ts';
 import { DEFAULT_CHROME_VISIBILITY, paletteChrome, withFileTabs, withRibbon } from './chrome/visibility.ts';
 import { applyStatusBarItems } from './chrome/statusbar-items.ts';
 import {
+  closeDesignCenter,
   closePerformanceAnalyzer,
   closeQuickCalc,
   closeQuickView,
@@ -74,6 +75,7 @@ import {
   openImageAdjust,
   openHatchEdit,
   openDataExtraction,
+  openDesignCenter,
   openLayerWalk,
   openMaterialsBrowser,
   openMaterialsEditor,
@@ -439,6 +441,7 @@ function Shell() {
     openWorkspaceSettings,
     openSqlConsole,
     openToolPalettes, closeToolPalettes,
+    openDesignCenter, closeDesignCenter,
     setPerformanceAnalyzer: (open: boolean) => { if (open) openPerformanceAnalyzer(); else closePerformanceAnalyzer(); },
     openMaterialsBrowser,
     openMaterialsEditor: () => openMaterialsEditor({ mode: 'auto', material: null, fromBrowser: false }),
