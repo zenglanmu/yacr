@@ -383,3 +383,162 @@ pub(crate) fn matchcell_refuses_a_missing_target_or_an_out_of_range_cell() {
     );
     assert_no_write(&app, before_revision, before_undo);
 }
+
+/// A 2x2 table whose style carries a different colour, lineweight and
+/// double-line spacing on every border edge, so a `BORDER ALL …` write has to
+/// keep each edge's own appearance instead of copying the top edge.
+pub(crate) fn table_with_divergent_style_app() -> (Application, SessionState) {
+    let style = cad_domain::TableStyleValues {
+        borders: TableCellBorders {
+            top: cad_domain::TableBorder {
+                visible: true,
+                double_spacing: 0.25,
+                color: Some([255, 0, 0]),
+                lineweight_hundredths: Some(25),
+            },
+            right: cad_domain::TableBorder {
+                visible: true,
+                double_spacing: 0.0,
+                color: Some([0, 255, 0]),
+                lineweight_hundredths: Some(50),
+            },
+            bottom: cad_domain::TableBorder {
+                visible: true,
+                double_spacing: 0.1,
+                color: Some([0, 0, 255]),
+                lineweight_hundredths: Some(70),
+            },
+            left: cad_domain::TableBorder {
+                visible: true,
+                double_spacing: 0.0,
+                color: Some([255, 255, 0]),
+                lineweight_hundredths: Some(25),
+            },
+        },
+        ..cad_domain::TableStyleValues::standard()
+    };
+    let geometry = TableGeometry::from_import_with_style(cell_parts(), style);
+
+    let mut b = DrawingDatabaseBuilder::new(DatabaseId(1));
+    b.insert_layer(Layer {
+        id: LayerId(0),
+        name: "0".into(),
+        visible: true,
+    })
+    .unwrap();
+    b.insert_entity(ent(1, SemanticGeometry::Table(Box::new(geometry)), 0))
+        .unwrap();
+    let drawing = b.finish().unwrap();
+    let mut app = Application::new();
+    app.workspace.documents.insert(
+        DocumentId(1),
+        Document {
+            id: DocumentId(1),
+            drawing: Arc::new(drawing),
+            identity: DocumentIdentity::Sha256([11u8; 32]),
+            units: UnitContext::drawing_units(),
+            resource_keys: Vec::new(),
+            compat: Vec::new(),
+            sources: Vec::new(),
+            persistence: crate::PersistenceState::untitled(),
+        },
+    );
+    app.workspace.viewports.insert(
+        ViewportId(1),
+        Viewport::new(ViewportId(1), DocumentId(1), [800.0, 600.0]),
+    );
+    let mut session = SessionState::new(DocumentId(1), AppMode::Work);
+    session.selection.replace([ref_of(1)]);
+    (app, session)
+}
+
+#[test]
+pub(crate) fn a_tablestyle_border_state_write_keeps_each_edges_own_appearance() {
+    let (mut app, mut session) = table_with_divergent_style_app();
+    let id = EntityId(1);
+    let before = revision(&app);
+    let undo_before = undo_depth(&app);
+
+    // Hide every edge; each edge keeps its own colour, lineweight and spacing.
+    let command = TableStyleCommand {
+        rows: vec![TableRowStyleCommand {
+            scope: Some(TableStyleRowScope::One(TableRowKind::Data)),
+            borders: vec![(TableStyleEdge::All, false, None)],
+            ..TableRowStyleCommand::default()
+        }],
+        ..TableStyleCommand::default()
+    };
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::Extended(ExtendedCommandId::TableStyleList),
+        CommandPayload::Table(Box::new(TablePayload::Style(Box::new(command)))),
+    )
+    .expect("BORDER ALL OFF writes");
+    assert!(revision(&app).0 > before.0, "the write bumps the revision");
+    assert_eq!(undo_depth(&app), undo_before + 1, "one undo step");
+    let hidden = stored_table_of(&app, id).style().borders;
+    for (edge, border) in [
+        ("top", hidden.top),
+        ("right", hidden.right),
+        ("bottom", hidden.bottom),
+        ("left", hidden.left),
+    ] {
+        assert!(!border.visible, "{edge} is hidden");
+    }
+    assert_eq!(hidden.top.color, Some([255, 0, 0]));
+    assert_eq!(hidden.top.lineweight_hundredths, Some(25));
+    assert!((hidden.top.double_spacing - 0.25).abs() < 1e-9, "OFF keeps top spacing");
+    assert_eq!(hidden.right.color, Some([0, 255, 0]));
+    assert_eq!(hidden.right.lineweight_hundredths, Some(50));
+    assert_eq!(hidden.bottom.color, Some([0, 0, 255]));
+    assert_eq!(hidden.bottom.lineweight_hundredths, Some(70));
+    assert!((hidden.bottom.double_spacing - 0.1).abs() < 1e-9, "OFF keeps bottom spacing");
+    assert_eq!(hidden.left.color, Some([255, 255, 0]));
+    assert_eq!(hidden.left.lineweight_hundredths, Some(25));
+
+    // Show every edge again: `BORDER ALL ON` keeps each edge's own appearance
+    // and spacing instead of copying the top edge onto all four.
+    let command = TableStyleCommand {
+        rows: vec![TableRowStyleCommand {
+            scope: Some(TableStyleRowScope::One(TableRowKind::Data)),
+            borders: vec![(TableStyleEdge::All, true, None)],
+            ..TableRowStyleCommand::default()
+        }],
+        ..TableStyleCommand::default()
+    };
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::Extended(ExtendedCommandId::TableStyleList),
+        CommandPayload::Table(Box::new(TablePayload::Style(Box::new(command)))),
+    )
+    .expect("BORDER ALL ON writes");
+    assert_eq!(undo_depth(&app), undo_before + 2, "one more undo step");
+    let shown = stored_table_of(&app, id).style().borders;
+    for (edge, border) in [
+        ("top", shown.top),
+        ("right", shown.right),
+        ("bottom", shown.bottom),
+        ("left", shown.left),
+    ] {
+        assert!(border.visible, "{edge} is shown");
+    }
+    assert_eq!(shown.top.color, Some([255, 0, 0]));
+    assert_eq!(shown.top.lineweight_hundredths, Some(25));
+    assert!((shown.top.double_spacing - 0.25).abs() < 1e-9, "ON keeps top spacing");
+    assert_eq!(shown.right.color, Some([0, 255, 0]));
+    assert_eq!(shown.right.lineweight_hundredths, Some(50));
+    assert_eq!(shown.bottom.color, Some([0, 0, 255]));
+    assert_eq!(shown.bottom.lineweight_hundredths, Some(70));
+    assert!((shown.bottom.double_spacing - 0.1).abs() < 1e-9, "ON keeps bottom spacing");
+    assert_eq!(shown.left.color, Some([255, 255, 0]));
+    assert_eq!(shown.left.lineweight_hundredths, Some(25));
+    // The write keeps the table's derived display: the border re-resolution
+    // still renders (a style write must not drop the table geometry).
+    let table = stored_table_of(&app, id);
+    assert!(
+        table.display().iter().count() > 0,
+        "the table still derives a display after the border-state write"
+    );
+}

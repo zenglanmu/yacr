@@ -232,41 +232,40 @@ pub(crate) fn apply_row_style_command(
             }
         }
         for (edge, visible, spacing) in &group.borders {
-            let spacing = spacing.unwrap_or(0.0);
-            if !spacing.is_finite() || spacing < 0.0 {
+            let spacing = *spacing;
+            if let Some(bad) = spacing.filter(|value| !value.is_finite() || *value < 0.0) {
                 return Err(table_refusal(
                     "tablestyle.invalid",
-                    format!(
-                        "the double-line spacing must be finite and non-negative, got {spacing}"
-                    ),
+                    format!("the double-line spacing must be finite and non-negative, got {bad}"),
                 ));
             }
             // A visibility/spacing assignment keeps the edge's stored colour and
             // lineweight: the geometry command does not clear an appearance.
-            let template = match edge {
-                TableStyleEdge::Top => row.borders.top,
-                TableStyleEdge::Right => row.borders.right,
-                TableStyleEdge::Bottom => row.borders.bottom,
-                TableStyleEdge::Left => row.borders.left,
-                TableStyleEdge::All => row.borders.top,
-            };
-            let border = cad_domain::TableBorder {
+            // `ON`/`OFF` (and `DOUBLE` without an explicit spacing) keep the
+            // edge's own double-line spacing; only `SINGLE` clears it, and each
+            // edge of `ALL` keeps its own colour, lineweight and spacing rather
+            // than copying the top edge.
+            let with_state = |template: cad_domain::TableBorder| cad_domain::TableBorder {
                 visible: *visible,
-                double_spacing: spacing,
+                double_spacing: spacing.unwrap_or(template.double_spacing),
                 ..template
             };
             match edge {
-                TableStyleEdge::Top => row.borders.top = border,
-                TableStyleEdge::Right => row.borders.right = border,
-                TableStyleEdge::Bottom => row.borders.bottom = border,
-                TableStyleEdge::Left => row.borders.left = border,
+                TableStyleEdge::Top => row.borders.top = with_state(row.borders.top),
+                TableStyleEdge::Right => row.borders.right = with_state(row.borders.right),
+                TableStyleEdge::Bottom => row.borders.bottom = with_state(row.borders.bottom),
+                TableStyleEdge::Left => row.borders.left = with_state(row.borders.left),
                 TableStyleEdge::All => {
+                    let top = with_state(row.borders.top);
+                    let right = with_state(row.borders.right);
+                    let bottom = with_state(row.borders.bottom);
+                    let left = with_state(row.borders.left);
                     row.borders = cad_domain::TableCellBorders {
-                        top: border,
-                        right: border,
-                        bottom: border,
-                        left: border,
-                    }
+                        top,
+                        right,
+                        bottom,
+                        left,
+                    };
                 }
             }
         }

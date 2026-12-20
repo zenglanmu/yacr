@@ -3,10 +3,14 @@
 // The reference dialog is a style manager plus a three-tab Modify form and a
 // Create New form. This build's host only reports the selected table's style
 // snapshot (`cad_status.tableStyle`), so the manager lists that one snapshot and
-// every named-style-table control is modelled as a disabled `pending` row. The
-// existing snapshot fields (name, description, margins, title/header visibility
-// and the three row sets' height/text style/alignment) are mapped into the
-// closest official groups and stay editable.
+// every named-style-table control is modelled as a disabled `pending` row. Every
+// modelled snapshot field is mapped into the closest official groups and stays
+// editable: name, description, margins, title/header visibility, and each row
+// set's alignment, text style/height/colour, fill, border colour/lineweight,
+// double-line flag/spacing and the six real border-pattern buttons. Controls
+// with no model field (format, type, text angle, border linetype, table
+// direction, annotative, outside/inside border patterns, named style tables)
+// remain disabled `pending` rows.
 /** The fixed official tab order of the Modify form. */
 export type TableStyleTabId = 'general' | 'text' | 'borders';
 
@@ -20,14 +24,20 @@ export type TableStyleRealField =
   | 'headerShown'
   | 'alignment'
   | 'textStyleName'
-  | 'textHeight';
+  | 'textHeight'
+  | 'fillColor'
+  | 'textColor'
+  | 'borderColor'
+  | 'lineweight'
+  | 'doubleLine'
+  | 'doubleSpacing';
 
 export type TableStylePendingControl = 'text' | 'select' | 'checkbox' | 'button-icon';
 
 export interface TableStyleRealRow {
   readonly id: string;
   readonly kind: 'real';
-  readonly control: 'input' | 'select' | 'checkbox';
+  readonly control: 'input' | 'select' | 'checkbox' | 'color';
   readonly scope: 'style' | 'row';
   readonly field: TableStyleRealField;
   readonly labelKey: string;
@@ -95,7 +105,7 @@ function group(id: string, titleKey: string, rows: readonly TableStyleFormRow[])
 /** General tab: Properties (Fill/Alignment/Format/Type), Margins, merge and row visibility. */
 const GENERAL_GROUPS: readonly TableStyleGroup[] = Object.freeze([
   group('properties', 'table_style.group.properties', [
-    pendingRow('fillColor', 'select', 'table_style.fill_color', { referenceKey: 'table_style.ref.none' }),
+    realRow('color', 'row', 'fillColor', 'table_style.fill_color', 'table_style.note.color_palette'),
     realRow('select', 'row', 'alignment', 'table_style.row_alignment', 'table_style.note.alignment_map'),
     pendingRow('format', 'text', 'table_style.format', { referenceKey: 'table_style.ref.general' }),
     pendingRow('formatButton', 'button-icon', 'table_style.format_button'),
@@ -120,7 +130,7 @@ const TEXT_GROUPS: readonly TableStyleGroup[] = Object.freeze([
     realRow('select', 'row', 'textStyleName', 'table_style.row_text_style', 'table_style.note.text_map'),
     pendingRow('textStyleButton', 'button-icon', 'table_style.text_style_button'),
     realRow('input', 'row', 'textHeight', 'table_style.row_height'),
-    pendingRow('textColor', 'select', 'table_style.text_color', { referenceKey: 'table_style.ref.byblock' }),
+    realRow('color', 'row', 'textColor', 'table_style.text_color', 'table_style.note.color_palette'),
     pendingRow('textAngle', 'text', 'table_style.text_angle', { referenceValue: '0' }),
   ]),
 ]);
@@ -128,11 +138,11 @@ const TEXT_GROUPS: readonly TableStyleGroup[] = Object.freeze([
 /** Borders tab: Lineweight, Linetype, Color, Double line, Spacing + eight border buttons. */
 const BORDERS_GROUPS: readonly TableStyleGroup[] = Object.freeze([
   group('properties', 'table_style.group.properties', [
-    pendingRow('lineweight', 'select', 'table_style.lineweight', { referenceKey: 'table_style.ref.byblock' }),
+    realRow('select', 'row', 'lineweight', 'table_style.lineweight', 'table_style.note.border_lineweight'),
     pendingRow('linetype', 'select', 'table_style.linetype', { referenceKey: 'table_style.ref.byblock' }),
-    pendingRow('color', 'select', 'table_style.color', { referenceKey: 'table_style.ref.byblock' }),
-    pendingRow('doubleLine', 'checkbox', 'table_style.double_line', { referenceChecked: false }),
-    pendingRow('borderSpacing', 'text', 'table_style.spacing', { referenceValue: '0.0450' }),
+    realRow('color', 'row', 'borderColor', 'table_style.color', 'table_style.note.border_color_palette'),
+    realRow('checkbox', 'row', 'doubleLine', 'table_style.double_line'),
+    realRow('input', 'row', 'doubleSpacing', 'table_style.spacing', 'table_style.note.border_spacing'),
   ]),
 ]);
 
@@ -190,16 +200,41 @@ export function tableStyleTabForField(field: TableStyleRealField): TableStyleTab
   return null;
 }
 
-/** The eight official border-pattern buttons (all pending, fixed order). */
-export const TABLE_STYLE_BORDER_BUTTONS = Object.freeze([
-  Object.freeze({ id: 'all', labelKey: 'table_style.border.all' }),
-  Object.freeze({ id: 'outside', labelKey: 'table_style.border.outside' }),
-  Object.freeze({ id: 'inside', labelKey: 'table_style.border.inside' }),
-  Object.freeze({ id: 'bottom', labelKey: 'table_style.border.bottom' }),
-  Object.freeze({ id: 'left', labelKey: 'table_style.border.left' }),
-  Object.freeze({ id: 'top', labelKey: 'table_style.border.top' }),
-  Object.freeze({ id: 'right', labelKey: 'table_style.border.right' }),
-  Object.freeze({ id: 'none', labelKey: 'table_style.border.none' }),
+/** One border-pattern button: real toggles an edge of the row set, pending has no model. */
+export interface TableStyleBorderButtonSpec {
+  readonly id: 'all' | 'outside' | 'inside' | 'bottom' | 'left' | 'top' | 'right' | 'none';
+  readonly labelKey: string;
+  readonly kind: 'real' | 'pending';
+  readonly pendingKey?: string;
+}
+
+/**
+ * The eight official border-pattern buttons in fixed order.
+ *
+ * All/Top/Right/Bottom/Left/None toggle the selected row set's edge visibility
+ * through the row's `BORDER <edge> …` fields; Outside/Inside depend on a cell's
+ * position in the table grid, which the style snapshot does not model, so they
+ * stay pending.
+ */
+export const TABLE_STYLE_BORDER_BUTTONS: readonly TableStyleBorderButtonSpec[] = Object.freeze([
+  Object.freeze({ id: 'all', labelKey: 'table_style.border.all', kind: 'real' } as const),
+  Object.freeze({
+    id: 'outside',
+    labelKey: 'table_style.border.outside',
+    kind: 'pending',
+    pendingKey: 'table_style.pending.border_buttons',
+  } as const),
+  Object.freeze({
+    id: 'inside',
+    labelKey: 'table_style.border.inside',
+    kind: 'pending',
+    pendingKey: 'table_style.pending.border_buttons',
+  } as const),
+  Object.freeze({ id: 'bottom', labelKey: 'table_style.border.bottom', kind: 'real' } as const),
+  Object.freeze({ id: 'left', labelKey: 'table_style.border.left', kind: 'real' } as const),
+  Object.freeze({ id: 'top', labelKey: 'table_style.border.top', kind: 'real' } as const),
+  Object.freeze({ id: 'right', labelKey: 'table_style.border.right', kind: 'real' } as const),
+  Object.freeze({ id: 'none', labelKey: 'table_style.border.none', kind: 'real' } as const),
 ]);
 
 export interface TableStyleManagerAction {

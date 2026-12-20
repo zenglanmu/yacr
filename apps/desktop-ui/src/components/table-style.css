@@ -378,6 +378,27 @@
   font-size: 10px;
   line-height: 1.4;
 }
+.table-style__color {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.table-style__color .color-field {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.table-style__color-value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+}
 .table-style__pending-button {
   display: flex;
   align-items: center;

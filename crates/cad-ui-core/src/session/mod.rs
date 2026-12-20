@@ -285,6 +285,7 @@ pub use self::status::{
     CadPolarSettings, CadPolarTracking, CadPopup, CadReferenceStatus, CadRuntimeAliasStatus,
     CadScaleStatus, CadSelectedInsertAttributesStatus, CadSelection, CadSelectionRow,
     CadSpecVisibility, CadStatus, CadStatusViewport, CadSystemVariableStatus,
+    CadTableStyleBorderStatus, CadTableStyleBordersStatus, CadTableStyleColorStatus,
     CadTableStyleRowStatus, CadTableStyleStatus, CadTextStyleStatus, CadTitleField, CadTool,
     CadToolParams, CadUcs, CadUnits, CadViewCrop, CadViewOrientation, CadViewRange, CadViewStatus,
     OpenedSource,

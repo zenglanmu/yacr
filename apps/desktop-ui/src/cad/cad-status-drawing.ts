@@ -344,12 +344,54 @@ export interface CadActiveScaleStatus {
   readonly named: boolean;
 }
 
+/**
+ * One stored table-style colour override (`tableStyle.*.textColor`,
+ * `fillColor` or `borders.*.color`).
+ *
+ * `rgb` is the stored sRGB triple. `aci` is its canonical palette index
+ * (`1..=255`) when the host could name one; absent/`null` means a true colour
+ * the typed `TABLESTYLE … COLOR/FILL/BORDERCOLOR` grammar cannot write, so the
+ * dialog keeps it while unchanged and never invents an index for it.
+ */
+export interface CadTableStyleColorStatus {
+  readonly rgb: readonly [number, number, number];
+  readonly aci?: number | null;
+}
+
+/** One border edge of one row value set (`tableStyle.*.borders.*`). */
+export interface CadTableStyleBorderStatus {
+  readonly visible: boolean;
+  /** Inward offset of a double line in drawing units; `0` is single. */
+  readonly doubleSpacing: number;
+  /** The edge's own colour override; absent means the entity colour. */
+  readonly color?: CadTableStyleColorStatus | null;
+  /** The edge's own lineweight in 1/100 mm; absent means the entity weight. */
+  readonly lineweightHundredths?: number | null;
+}
+
+/** The four resolved edges of one row value set's border. */
+export interface CadTableStyleBordersStatus {
+  readonly top: CadTableStyleBorderStatus;
+  readonly right: CadTableStyleBorderStatus;
+  readonly bottom: CadTableStyleBorderStatus;
+  readonly left: CadTableStyleBorderStatus;
+}
+
 /** One row value set of the selected table's style snapshot. */
 export interface CadTableStyleRowStatus {
   readonly textHeight: number;
   readonly textStyleName: string;
   /** Canonical alignment code (`TL`..`BR`). */
   readonly alignment: string;
+  /** Row text colour override; absent inherits the entity colour (ByLayer). */
+  readonly textColor?: CadTableStyleColorStatus | null;
+  /** Row background fill; absent means no fill. */
+  readonly fillColor?: CadTableStyleColorStatus | null;
+  /**
+   * The row's four border edges. Optional for an older host, which did not
+   * project them; when present every edge is required.
+   */
+  readonly borders?: CadTableStyleBordersStatus;
 }
 
 /** The selected TABLE's style snapshot (`cad_status.tableStyle`). */

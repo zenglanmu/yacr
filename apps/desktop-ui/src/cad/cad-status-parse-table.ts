@@ -14,6 +14,8 @@
 // an address beyond the reported grid is exactly the "wrong cell" case the block
 // exists to prevent — each is a contract violation, never a value to clamp.
 
+import { aciHex } from '../color/aci-palette.ts';
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
@@ -23,6 +25,65 @@ function isPositiveInteger(raw: unknown): boolean {
   return typeof raw === 'number' && Number.isInteger(raw) && raw > 0;
 }
 
+/** Whether `raw` is one stored sRGB triple with three byte components. */
+function isRgbTriple(raw: unknown): raw is [number, number, number] {
+  return Array.isArray(raw)
+    && raw.length === 3
+    && raw.every(channel => typeof channel === 'number'
+      && Number.isInteger(channel) && channel >= 0 && channel <= 255);
+}
+
+function rgbHex(rgb: readonly [number, number, number]): string {
+  return `#${rgb.map(channel => channel.toString(16).padStart(2, '0')).join('')}`;
+}
+
+/** Whether `value` is one well-formed table-style colour override. */
+export function isTableStyleColor(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  const color = value;
+  const rgb = color.rgb;
+  if (!isRgbTriple(rgb)) return false;
+  // The canonical ACI index is optional (a true colour has none), but when the
+  // host reports one it must be a real palette entry: `0`/`256` are symbolic,
+  // not colours, an index outside `1..=255` is not a palette entry, and the
+  // index must name exactly the stored sRGB triple (the host computes the
+  // canonical lowest index from the one palette table).
+  if (color.aci !== undefined && color.aci !== null) {
+    if (typeof color.aci !== 'number' || !Number.isInteger(color.aci)
+      || color.aci < 1 || color.aci > 255) return false;
+    if (aciHex(color.aci) !== rgbHex(rgb)) return false;
+  }
+  return true;
+}
+
+/** Whether `value` is one well-formed table-style border edge. */
+export function isTableStyleBorder(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  const border = value;
+  if (typeof border.visible !== 'boolean') return false;
+  if (typeof border.doubleSpacing !== 'number' || !Number.isFinite(border.doubleSpacing)
+    || border.doubleSpacing < 0) return false;
+  if (border.color !== undefined && border.color !== null && !isTableStyleColor(border.color)) {
+    return false;
+  }
+  if (border.lineweightHundredths !== undefined && border.lineweightHundredths !== null) {
+    const lineweight = border.lineweightHundredths;
+    if (typeof lineweight !== 'number' || !Number.isInteger(lineweight)
+      || lineweight < 0 || lineweight > 65535) return false;
+  }
+  return true;
+}
+
+/** Whether `value` is one well-formed four-edge table-style border set. */
+export function isTableStyleBorders(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  const borders = value;
+  return isTableStyleBorder(borders.top)
+    && isTableStyleBorder(borders.right)
+    && isTableStyleBorder(borders.bottom)
+    && isTableStyleBorder(borders.left);
+}
+
 /** Whether `value` is one well-formed table-style row value set. */
 export function isTableStyleRow(value: unknown): boolean {
   if (!isRecord(value)) return false;
@@ -30,7 +91,10 @@ export function isTableStyleRow(value: unknown): boolean {
   return typeof row.textHeight === 'number' && Number.isFinite(row.textHeight) && row.textHeight > 0
     && typeof row.textStyleName === 'string'
     && typeof row.alignment === 'string'
-    && ['TL', 'TC', 'TR', 'ML', 'MC', 'MR', 'BL', 'BC', 'BR'].includes(row.alignment);
+    && ['TL', 'TC', 'TR', 'ML', 'MC', 'MR', 'BL', 'BC', 'BR'].includes(row.alignment)
+    && (row.textColor === undefined || row.textColor === null || isTableStyleColor(row.textColor))
+    && (row.fillColor === undefined || row.fillColor === null || isTableStyleColor(row.fillColor))
+    && (row.borders === undefined || row.borders === null || isTableStyleBorders(row.borders));
 }
 
 /** Whether `value` is one well-formed `tableStyle` block. */

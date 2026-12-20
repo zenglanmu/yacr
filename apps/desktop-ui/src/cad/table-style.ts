@@ -1,29 +1,84 @@
 // Table Style editor model (pure data, no React/DOM).
 //
-// AutoCAD's TABLESTYLE edits the selected TABLE's style snapshot. This build
+// The Table Style dialog edits the selected TABLE's style snapshot. This build
 // projects that snapshot from the one selected table (`cad_status.tableStyle`)
-// and writes the exposed fields through the existing typed
-// `TABLESTYLE [<name>] [DESC ...] [MARGIN ...] [ROW ...] [TITLE|HEADER ...]`
-// command. Per-row colours, fills, border colour/lineweight and double-line
-// spacing stay on the host model and typed grammar; this dialog does not invent
-// maps for them. A style-name change starts from the host's named defaults, so
-// the plan resends every exposed field to preserve the draft.
+// and writes every modelled field through the existing typed
+// `TABLESTYLE [<name>] [DESC ...] [MARGIN ...] [ROW <kind> HEIGHT ... TEXTSTYLE
+// ... ALIGN ... COLOR ... FILL ... BORDERCOLOR ... LINEWEIGHT ... BORDER <edge>
+// ...] [TITLE|HEADER ...]` command: text height/style/alignment, text colour,
+// fill, four-edge border colour/lineweight, per-edge visibility/double-line
+// spacing and the three row value sets. A style-name change starts from the
+// host's named defaults, so the plan resends every exposed field to preserve
+// the draft.
+//
+// Colour and lineweight draft tokens are the wire spellings the shared
+// `ColorField` chooser emits (`BYLAYER`/`aci:N`/`#rrggbb`, or `NONE` for a fill)
+// plus `MIXED`/`BYLAYER` sentinels for the uniform row fields:
+//
+//   * a stored true colour (`#rrggbb`, no canonical ACI index) is shown and
+//     kept verbatim while unchanged — the typed grammar cannot write it, so a
+//     pick of a palette colour is what replaces it;
+//   * per-edge border colours/lineweights that differ across the four edges
+//     show as `MIXED`; the `BORDERCOLOR`/`LINEWEIGHT` fields address all four
+//     edges at once, so nothing is written until the user picks one value;
+//   * renaming resends every modelled field, so a draft that still carries a
+//     non-writable stored value (true colour, mixed edges or a non-canonical
+//     lineweight) is refused locally instead of silently losing it.
 import { tableStyleOf } from './cad-status.ts';
-import type { CadStatus, CadTableStyleRowStatus, CadTableStyleStatus } from './cad-status.ts';
+import type {
+  CadStatus,
+  CadTableStyleBorderStatus,
+  CadTableStyleColorStatus,
+  CadTableStyleRowStatus,
+  CadTableStyleStatus,
+} from './cad-status.ts';
 
 export type TableRowKey = 'data' | 'title' | 'header';
 export type TableAlignmentCode = 'TL' | 'TC' | 'TR' | 'ML' | 'MC' | 'MR' | 'BL' | 'BC' | 'BR';
+export type TableBorderEdge = 'top' | 'right' | 'bottom' | 'left';
 
 export const TABLE_ALIGNMENT_CODES: readonly TableAlignmentCode[] = Object.freeze([
   'TL', 'TC', 'TR', 'ML', 'MC', 'MR', 'BL', 'BC', 'BR',
 ]);
 
 export const TABLE_ROW_KEYS: readonly TableRowKey[] = Object.freeze(['data', 'title', 'header']);
+export const TABLE_BORDER_EDGES: readonly TableBorderEdge[] = Object.freeze([
+  'top', 'right', 'bottom', 'left',
+]);
+
+/** The canonical lineweights (millimetres) the typed `LINEWEIGHT` field accepts. */
+export const TABLE_LINEWEIGHT_OPTIONS: readonly string[] = Object.freeze([
+  '0.00', '0.05', '0.09', '0.13', '0.15', '0.18', '0.20', '0.25', '0.30', '0.35', '0.40',
+  '0.50', '0.53', '0.60', '0.70', '0.80', '0.90', '1.00', '1.06', '1.20', '1.40', '1.58',
+  '2.00', '2.11',
+]);
+
+/** The spacing a double-line border gets when the checkbox turns on and none is stored. */
+export const TABLE_BORDER_DEFAULT_DOUBLE_SPACING = '0.045';
+
+export interface TableBorderDraft {
+  /** Whether the edge is drawn (planned through the row's `BORDER <edge> …` fields). */
+  readonly visible: boolean;
+  /** Double-line spacing in drawing units; `'0'` is a single line. */
+  readonly spacing: string;
+}
+
+export type TableBordersDraft = Readonly<Record<TableBorderEdge, TableBorderDraft>>;
 
 export interface TableRowDraft {
   readonly textHeight: string;
   readonly textStyleName: string;
   readonly alignment: TableAlignmentCode;
+  /** Row text colour: `'BYLAYER'`, `'aci:N'`, or a stored true colour `'#rrggbb'`. */
+  readonly textColor: string;
+  /** Row fill: `'NONE'`, `'aci:N'`, or a stored true colour `'#rrggbb'`. */
+  readonly fillColor: string;
+  /** Four-edge border colour: `'BYLAYER'`, `'aci:N'`, `'#rrggbb'` or `'MIXED'`. */
+  readonly borderColor: string;
+  /** Four-edge lineweight: `'BYLAYER'`, canonical millimetres or `'MIXED'`. */
+  readonly lineweight: string;
+  /** The four edges' own visibility and double-line spacing. */
+  readonly borders: TableBordersDraft;
 }
 
 export interface TableStyleDraft {
@@ -44,6 +99,7 @@ export interface TableStylePlan {
 
 const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
 const DECIMAL = /^\d+(?:\.\d+)?$/;
+const ACI_TOKEN = /^aci:(\d+)$/;
 
 /** Whether typed text is the bare `TABLESTYLE` dialog selector. */
 export function isTableStyleDialogCommand(text: unknown): boolean {
@@ -64,11 +120,71 @@ export function formatTableNumber(value: number): string {
   return String(Number(clean.toPrecision(12)));
 }
 
+function rgbHex(rgb: readonly number[]): string {
+  return `#${rgb
+    .map(channel => Math.max(0, Math.min(255, Math.round(channel))).toString(16).padStart(2, '0'))
+    .join('')}`;
+}
+
+function statusColorToken(
+  color: CadTableStyleColorStatus | null | undefined,
+  absent: string,
+): string {
+  if (color === null || color === undefined) return absent;
+  if (typeof color.aci === 'number') return `aci:${color.aci}`;
+  return rgbHex(color.rgb);
+}
+
+function lineweightToken(hundredths: number | null | undefined): string {
+  if (hundredths === null || hundredths === undefined) return 'BYLAYER';
+  return (hundredths / 100).toFixed(2);
+}
+
+function borderDraft(border: CadTableStyleBorderStatus | undefined): TableBorderDraft {
+  if (!border) return { visible: true, spacing: '0' };
+  return { visible: border.visible, spacing: formatTableNumber(border.doubleSpacing) };
+}
+
+interface TableRowAppearance {
+  readonly textColor: string;
+  readonly fillColor: string;
+  readonly borderColor: string;
+  readonly lineweight: string;
+  readonly borders: TableBordersDraft;
+}
+
+/** The stored row fields in draft-token form (old hosts fall back to defaults). */
+function rowAppearance(row: CadTableStyleRowStatus): TableRowAppearance {
+  const borders = row.borders;
+  const colors = TABLE_BORDER_EDGES.map(edge =>
+    statusColorToken(borders ? borders[edge].color : undefined, 'BYLAYER'));
+  const weights = TABLE_BORDER_EDGES.map(edge =>
+    lineweightToken(borders ? borders[edge].lineweightHundredths : undefined));
+  return {
+    textColor: statusColorToken(row.textColor, 'BYLAYER'),
+    fillColor: statusColorToken(row.fillColor, 'NONE'),
+    borderColor: colors.every(token => token === colors[0]) ? colors[0] : 'MIXED',
+    lineweight: weights.every(token => token === weights[0]) ? weights[0] : 'MIXED',
+    borders: {
+      top: borderDraft(borders?.top),
+      right: borderDraft(borders?.right),
+      bottom: borderDraft(borders?.bottom),
+      left: borderDraft(borders?.left),
+    },
+  };
+}
+
 function rowDraft(row: CadTableStyleRowStatus): TableRowDraft {
+  const appearance = rowAppearance(row);
   return {
     textHeight: formatTableNumber(row.textHeight),
     textStyleName: row.textStyleName,
     alignment: (TABLE_ALIGNMENT_CODES.find(code => code === row.alignment) ?? 'MC'),
+    textColor: appearance.textColor,
+    fillColor: appearance.fillColor,
+    borderColor: appearance.borderColor,
+    lineweight: appearance.lineweight,
+    borders: appearance.borders,
   };
 }
 
@@ -118,6 +234,149 @@ function parsePositive(raw: unknown): number | null {
   return value !== null && value > 0 ? value : null;
 }
 
+function spacingNumber(text: string): number | null {
+  return parseNonNegative(text);
+}
+
+function aciIndexOf(token: string): number | null {
+  const match = ACI_TOKEN.exec(token.trim());
+  if (!match) return null;
+  const index = Number(match[1]);
+  return Number.isInteger(index) && index >= 1 && index <= 255 ? index : null;
+}
+
+function mapBorders(
+  borders: TableBordersDraft,
+  update: (border: TableBorderDraft, edge: TableBorderEdge) => TableBorderDraft,
+): TableBordersDraft {
+  return {
+    top: update(borders.top, 'top'),
+    right: update(borders.right, 'right'),
+    bottom: update(borders.bottom, 'bottom'),
+    left: update(borders.left, 'left'),
+  };
+}
+
+/** Whether the row draft has a double-line border on any edge. */
+export function tableRowDoubleLine(row: TableRowDraft): boolean {
+  return TABLE_BORDER_EDGES.some(edge => (spacingNumber(row.borders[edge].spacing) ?? 0) > 0);
+}
+
+/** The spacing shown for the row set: the first double-line edge, else the top edge. */
+export function tableRowBorderSpacing(row: TableRowDraft): string {
+  const doubled = TABLE_BORDER_EDGES.find(edge =>
+    (spacingNumber(row.borders[edge].spacing) ?? 0) > 0);
+  return row.borders[doubled ?? 'top'].spacing;
+}
+
+/** Toggle the double-line state, applying one spacing to all four edges. */
+export function tableRowSetDoubleLine(row: TableRowDraft, on: boolean): Partial<TableRowDraft> {
+  const current = tableRowBorderSpacing(row);
+  const chosen = on
+    ? ((spacingNumber(current) ?? 0) > 0 ? current.trim() : TABLE_BORDER_DEFAULT_DOUBLE_SPACING)
+    : '0';
+  return { borders: mapBorders(row.borders, border => ({ ...border, spacing: chosen })) };
+}
+
+/** Change the double-line spacing on all four edges of the row set. */
+export function tableRowSetBorderSpacing(row: TableRowDraft, spacing: string): Partial<TableRowDraft> {
+  return { borders: mapBorders(row.borders, border => ({ ...border, spacing })) };
+}
+
+export type TableBorderButtonId =
+  | 'all'
+  | 'outside'
+  | 'inside'
+  | 'bottom'
+  | 'left'
+  | 'top'
+  | 'right'
+  | 'none';
+
+/** The draft patch one real border-pattern button applies. */
+export function tableBorderButtonPatch(
+  row: TableRowDraft,
+  id: TableBorderButtonId,
+): Partial<TableRowDraft> {
+  if (id === 'all') {
+    return { borders: mapBorders(row.borders, border => ({ ...border, visible: true })) };
+  }
+  if (id === 'none') {
+    return { borders: mapBorders(row.borders, border => ({ ...border, visible: false })) };
+  }
+  if (id === 'top' || id === 'right' || id === 'bottom' || id === 'left') {
+    const edge: TableBorderEdge = id;
+    return {
+      borders: mapBorders(row.borders, (border, key) => (
+        key === edge ? { ...border, visible: !border.visible } : border
+      )),
+    };
+  }
+  return {};
+}
+
+/** Whether a real border-pattern button is currently pressed for this row. */
+export function tableBorderButtonPressed(row: TableRowDraft, id: TableBorderButtonId): boolean {
+  if (id === 'all') return TABLE_BORDER_EDGES.every(edge => row.borders[edge].visible);
+  if (id === 'none') return TABLE_BORDER_EDGES.every(edge => !row.borders[edge].visible);
+  if (id === 'top' || id === 'right' || id === 'bottom' || id === 'left') {
+    return row.borders[id].visible;
+  }
+  return false;
+}
+
+type ColorField = 'textColor' | 'fillColor' | 'borderColor';
+
+/** The typed `COLOR`/`FILL`/`BORDERCOLOR` token for a writable draft value. */
+function colorCommandToken(field: ColorField, token: string): string | null {
+  const symbolic = field === 'fillColor' ? 'NONE' : 'BYLAYER';
+  if (token === symbolic) return symbolic;
+  const index = aciIndexOf(token);
+  return index === null ? null : String(index);
+}
+
+function colorFieldErrorKey(
+  field: ColorField,
+  draftToken: string,
+  baselineToken: string,
+  forceAll: boolean,
+): string | null {
+  if (draftToken === baselineToken) {
+    // An unchanged stored value (including a true colour or a mixed border set)
+    // is kept verbatim: the plan does not write it unless the style is renamed.
+    if (!forceAll) return null;
+    return colorCommandToken(field, draftToken) === null
+      ? 'table_style.error.appearance_unexpressible'
+      : null;
+  }
+  return colorCommandToken(field, draftToken) === null
+    ? 'table_style.error.color_invalid'
+    : null;
+}
+
+function lineweightFieldErrorKey(
+  draftToken: string,
+  baselineToken: string,
+  forceAll: boolean,
+): string | null {
+  const writable = draftToken === 'BYLAYER' || TABLE_LINEWEIGHT_OPTIONS.includes(draftToken);
+  if (draftToken === baselineToken) {
+    if (!forceAll) return null;
+    return writable ? null : 'table_style.error.appearance_unexpressible';
+  }
+  return writable ? null : 'table_style.error.lineweight_invalid';
+}
+
+function spacingErrorKey(text: string): string | null {
+  const trimmed = text.trim();
+  if (trimmed.length === 0) return 'table_style.error.spacing_required';
+  if (/^-\d+(?:\.\d+)?$/.test(trimmed)) return 'table_style.error.spacing_negative';
+  if (!DECIMAL.test(trimmed) || !Number.isFinite(Number(trimmed))) {
+    return 'table_style.error.spacing_invalid';
+  }
+  return null;
+}
+
 /** Local validation key for the draft, or `null` when every field is usable. */
 export function tableStyleDraftErrorKey(
   style: CadTableStyleStatus,
@@ -154,8 +413,60 @@ export function tableStyleDraftErrorKey(
       return 'table_style.error.text_style_invalid';
     }
     if (!TABLE_ALIGNMENT_CODES.includes(row.alignment)) return 'table_style.error.alignment_invalid';
+    const baseline = rowAppearance(effectiveTableRow(style, kind));
+    const colorError = colorFieldErrorKey('textColor', row.textColor, baseline.textColor, nameChanged)
+      ?? colorFieldErrorKey('fillColor', row.fillColor, baseline.fillColor, nameChanged)
+      ?? colorFieldErrorKey('borderColor', row.borderColor, baseline.borderColor, nameChanged);
+    if (colorError !== null) return colorError;
+    const lineweightError = lineweightFieldErrorKey(
+      row.lineweight,
+      baseline.lineweight,
+      nameChanged,
+    );
+    if (lineweightError !== null) return lineweightError;
+    for (const edge of TABLE_BORDER_EDGES) {
+      const draftEdge = row.borders[edge];
+      const baseEdge = baseline.borders[edge];
+      const unchanged = draftEdge.visible === baseEdge.visible
+        && draftEdge.spacing.trim() === baseEdge.spacing.trim();
+      if (unchanged && !nameChanged) continue;
+      const spacingError = spacingErrorKey(draftEdge.spacing);
+      if (spacingError !== null) {
+        return unchanged ? 'table_style.error.appearance_unexpressible' : spacingError;
+      }
+    }
   }
   return null;
+}
+
+function borderFieldsFor(
+  edge: TableBorderEdge,
+  draftEdge: TableBorderDraft,
+  baseEdge: TableBorderDraft,
+  forceAll: boolean,
+): string[] {
+  const draftSpacing = parseNonNegative(draftEdge.spacing) as number;
+  const baseSpacing = parseNonNegative(baseEdge.spacing) ?? 0;
+  const visibleChanged = draftEdge.visible !== baseEdge.visible;
+  const spacingChanged = draftSpacing !== baseSpacing;
+  if (!forceAll && !visibleChanged && !spacingChanged) return [];
+  const edgeWord = edge.toUpperCase();
+  const spacingText = draftEdge.spacing.trim();
+  if (!draftEdge.visible) {
+    const fields: string[] = [];
+    if (forceAll || spacingChanged) {
+      // `OFF` alone keeps a stored spacing, so state the spacing explicitly
+      // before hiding when the style is re-sent or the spacing changed.
+      fields.push(draftSpacing > 0
+        ? `BORDER ${edgeWord} DOUBLE ${spacingText}`
+        : `BORDER ${edgeWord} SINGLE`);
+    }
+    fields.push(`BORDER ${edgeWord} OFF`);
+    return fields;
+  }
+  return [draftSpacing > 0
+    ? `BORDER ${edgeWord} DOUBLE ${spacingText}`
+    : `BORDER ${edgeWord} SINGLE`];
 }
 
 /** Build the one real `TABLESTYLE` write for the draft's changed fields. */
@@ -184,18 +495,58 @@ export function tableStylePlan(
     fields.push(`HEADER ${headerSuppressed ? 'OFF' : 'ON'}`);
   }
   for (const kind of TABLE_ROW_KEYS) {
-    const baseline = effectiveTableRow(style, kind);
+    const baselineRow = effectiveTableRow(style, kind);
+    const baseline = rowAppearance(baselineRow);
     const row = draft.rows[kind];
     const height = parsePositive(row.textHeight) as number;
     const textStyle = row.textStyleName.trim();
-    const differs = height !== baseline.textHeight
-      || textStyle !== baseline.textStyleName
-      || row.alignment !== baseline.alignment;
+    const rowFields: string[] = [];
+    const differs = height !== baselineRow.textHeight
+      || textStyle !== baselineRow.textStyleName
+      || row.alignment !== baselineRow.alignment;
     if (forceAll || differs) {
-      fields.push(
-        `ROW ${kind.toUpperCase()} HEIGHT ${row.textHeight.trim()} TEXTSTYLE ${textStyle} ALIGN ${row.alignment}`,
+      rowFields.push(
+        `HEIGHT ${row.textHeight.trim()} TEXTSTYLE ${textStyle} ALIGN ${row.alignment}`,
       );
     }
+    if (forceAll || row.textColor !== baseline.textColor) {
+      const token = colorCommandToken('textColor', row.textColor);
+      if (token === null) {
+        return { command: null, errorKey: 'table_style.error.color_invalid', changed: false };
+      }
+      rowFields.push(`COLOR ${token}`);
+    }
+    if (forceAll || row.fillColor !== baseline.fillColor) {
+      const token = colorCommandToken('fillColor', row.fillColor);
+      if (token === null) {
+        return { command: null, errorKey: 'table_style.error.color_invalid', changed: false };
+      }
+      rowFields.push(`FILL ${token}`);
+    }
+    if (forceAll || row.borderColor !== baseline.borderColor) {
+      const token = colorCommandToken('borderColor', row.borderColor);
+      if (token === null) {
+        return { command: null, errorKey: 'table_style.error.color_invalid', changed: false };
+      }
+      rowFields.push(`BORDERCOLOR ${token}`);
+    }
+    if (forceAll || row.lineweight !== baseline.lineweight) {
+      const token = row.lineweight === 'BYLAYER' || TABLE_LINEWEIGHT_OPTIONS.includes(row.lineweight)
+        ? row.lineweight
+        : null;
+      if (token === null) {
+        return {
+          command: null,
+          errorKey: 'table_style.error.lineweight_invalid',
+          changed: false,
+        };
+      }
+      rowFields.push(`LINEWEIGHT ${token}`);
+    }
+    for (const edge of TABLE_BORDER_EDGES) {
+      rowFields.push(...borderFieldsFor(edge, row.borders[edge], baseline.borders[edge], forceAll));
+    }
+    if (rowFields.length > 0) fields.push(`ROW ${kind.toUpperCase()}`, ...rowFields);
   }
   const description = draft.description.trim();
   const descriptionChanged = description !== style.description.trim();

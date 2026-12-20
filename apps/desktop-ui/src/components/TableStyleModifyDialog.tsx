@@ -2,14 +2,27 @@
 //
 // Rendered inside TableStyleDialog's portal so the Manager, Create New and
 // Modify views share one modal shell (title, backdrop, Escape, focus return).
-// The host snapshot fields stay editable controls; every other official control
-// (Starting table, Table direction, Cell styles, Fill/Format/Type, Text color,
-// Text angle, Borders properties and the eight border buttons) is a disabled
-// reference control carrying `data-pending`.
+// Every modelled host snapshot field stays an editable control for the selected
+// row set (alignment, text style/height/colour, fill, border colour/lineweight,
+// double line/spacing, and the six real border-pattern buttons). Only controls
+// with no model field (Starting table, Table direction, Cell styles, Format/Type,
+// text style chooser, Text angle, border Linetype and the Outside/Inside border
+// buttons) remain disabled reference controls carrying `data-pending`.
 import React from 'react';
 import { Button, IconButton } from './primitives.tsx';
+import { ColorField } from './ColorChooser.tsx';
 import { useI18n } from '../context.ts';
-import { TABLE_ALIGNMENT_CODES, TABLE_ROW_KEYS } from '../cad/table-style.ts';
+import {
+  TABLE_ALIGNMENT_CODES,
+  TABLE_LINEWEIGHT_OPTIONS,
+  TABLE_ROW_KEYS,
+  tableBorderButtonPatch,
+  tableBorderButtonPressed,
+  tableRowBorderSpacing,
+  tableRowDoubleLine,
+  tableRowSetBorderSpacing,
+  tableRowSetDoubleLine,
+} from '../cad/table-style.ts';
 import type {
   TableRowDraft,
   TableRowKey,
@@ -171,6 +184,94 @@ export function TableStyleModifyDialog({
               <option key={name} value={name}>{name}</option>
             ))}
           </select>
+          {row.noteKey ? <span className="table-style__mapnote">{t(row.noteKey)}</span> : null}
+        </label>
+      );
+    }
+    if (row.field === 'fillColor' || row.field === 'textColor' || row.field === 'borderColor') {
+      const field = row.field;
+      const value = activeRow[field];
+      const symbolic = field === 'fillColor' ? 'NONE' : 'BYLAYER';
+      const inputId = field === 'fillColor' ? 'table-style-row-fill-color'
+        : field === 'textColor' ? 'table-style-row-text-color' : 'table-style-row-border-color';
+      const patchFor = (picked: string): Partial<TableRowDraft> => (
+        field === 'fillColor' ? { fillColor: picked }
+          : field === 'textColor' ? { textColor: picked }
+            : { borderColor: picked }
+      );
+      return (
+        <div key={row.id} className="table-style__field">
+          <span>{t(row.labelKey)}</span>
+          <div className="table-style__color">
+            <ColorField
+              value={value === 'MIXED' ? '' : value}
+              label={t(row.labelKey)}
+              symbols={[symbolic]}
+              busy={disabled}
+              onPick={picked => onPatchRow(rowKey, patchFor(picked))}
+            />
+            <span id={inputId} className="table-style__color-value">
+              {value === 'MIXED' ? t('table_style.mixed') : value}
+            </span>
+          </div>
+          {row.noteKey ? <span className="table-style__mapnote">{t(row.noteKey)}</span> : null}
+        </div>
+      );
+    }
+    if (row.field === 'lineweight') {
+      const options: string[] = [];
+      if (activeRow.lineweight === 'MIXED') options.push('MIXED');
+      else if (!TABLE_LINEWEIGHT_OPTIONS.includes(activeRow.lineweight)) {
+        options.push(activeRow.lineweight);
+      }
+      options.push('BYLAYER', ...TABLE_LINEWEIGHT_OPTIONS);
+      return (
+        <label key={row.id} className="table-style__field">
+          <span>{t(row.labelKey)}</span>
+          <select
+            id="table-style-row-lineweight"
+            value={activeRow.lineweight}
+            disabled={disabled}
+            onChange={event => onPatchRow(rowKey, { lineweight: event.target.value })}
+          >
+            {options.map(option => (
+              <option key={option} value={option} disabled={option === 'MIXED'}>
+                {option === 'MIXED' ? t('table_style.mixed') : option}
+              </option>
+            ))}
+          </select>
+          {row.noteKey ? <span className="table-style__mapnote">{t(row.noteKey)}</span> : null}
+        </label>
+      );
+    }
+    if (row.field === 'doubleLine') {
+      return (
+        <label key={row.id} className="table-style__check">
+          <input
+            id="table-style-row-double-line"
+            type="checkbox"
+            checked={tableRowDoubleLine(activeRow)}
+            disabled={disabled}
+            onChange={event => onPatchRow(rowKey, tableRowSetDoubleLine(activeRow, event.target.checked))}
+          />
+          <span>{t(row.labelKey)}</span>
+        </label>
+      );
+    }
+    if (row.field === 'doubleSpacing') {
+      return (
+        <label key={row.id} className="table-style__field">
+          <span>{t(row.labelKey)}</span>
+          <input
+            id="table-style-row-border-spacing"
+            type="text"
+            inputMode="decimal"
+            value={tableRowBorderSpacing(activeRow)}
+            autoComplete="off"
+            spellCheck={false}
+            disabled={disabled}
+            onChange={event => onPatchRow(rowKey, tableRowSetBorderSpacing(activeRow, event.target.value))}
+          />
           {row.noteKey ? <span className="table-style__mapnote">{t(row.noteKey)}</span> : null}
         </label>
       );
@@ -460,30 +561,49 @@ export function TableStyleModifyDialog({
           >
             {tab.groups.map(renderGroup)}
             {tab.showBorderButtons ? (
-              <div className="table-style__border-wrap" data-pending="true">
+              <div className="table-style__border-wrap">
                 <div
                   className="table-style__border-buttons"
                   role="group"
                   aria-label={t('table_style.borders')}
-                  data-pending="true"
                 >
-                  {TABLE_STYLE_BORDER_BUTTONS.map(item => (
-                    <Button
-                      key={item.id}
-                      size="xs"
-                      disabled
-                      data-pending="true"
-                      title={t('table_style.pending.field')}
-                      aria-label={t(item.labelKey)}
-                    >
-                      {t(item.labelKey)}
-                    </Button>
-                  ))}
+                  {TABLE_STYLE_BORDER_BUTTONS.map(item => {
+                    if (item.kind === 'pending') {
+                      const pending = t(item.pendingKey ?? 'table_style.pending.field');
+                      return (
+                        <Button
+                          key={item.id}
+                          size="xs"
+                          disabled
+                          data-pending="true"
+                          data-border-button={item.id}
+                          title={pending}
+                          aria-label={t(item.labelKey)}
+                        >
+                          {t(item.labelKey)}
+                        </Button>
+                      );
+                    }
+                    const pressed = tableBorderButtonPressed(activeRow, item.id);
+                    return (
+                      <Button
+                        key={item.id}
+                        size="xs"
+                        disabled={disabled || busy}
+                        data-border-button={item.id}
+                        pressed={pressed}
+                        aria-label={t(item.labelKey)}
+                        onClick={() => onPatchRow(rowKey, tableBorderButtonPatch(activeRow, item.id))}
+                      >
+                        {t(item.labelKey)}
+                      </Button>
+                    );
+                  })}
                 </div>
-                <p className="table-style__pending-note" role="status" data-pending="true">
+                <p className="table-style__mapnote" role="status">
                   {t('table_style.border_hint')}
                 </p>
-                <p className="table-style__pending-note" role="status" data-pending="true">
+                <p className="table-style__mapnote" role="status">
                   {t('table_style.boundary_note')}
                 </p>
               </div>

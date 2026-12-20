@@ -764,6 +764,21 @@ fn table_style_projects_the_selected_table_snapshot_and_tracks_tablestyle_writes
     assert!((style.data_row.text_height - 2.5).abs() < 1e-9);
     assert_eq!(style.data_row.text_style_name, "Standard");
     assert_eq!(style.data_row.alignment, "MC");
+    // The new additive row blocks: no colour override, no fill, visible single
+    // borders with no colour/lineweight override, and the same on every edge.
+    assert!(style.data_row.text_color.is_none());
+    assert!(style.data_row.fill_color.is_none());
+    for edge in [
+        &style.data_row.borders.top,
+        &style.data_row.borders.right,
+        &style.data_row.borders.bottom,
+        &style.data_row.borders.left,
+    ] {
+        assert!(edge.visible);
+        assert_eq!(edge.double_spacing, 0.0);
+        assert!(edge.color.is_none());
+        assert!(edge.lineweight_hundredths.is_none());
+    }
     assert!(style.title_row.is_none());
     assert!(style.header_row.is_none());
     assert!(!style.title_suppressed);
@@ -771,6 +786,13 @@ fn table_style_projects_the_selected_table_snapshot_and_tracks_tablestyle_writes
     let value = serde_json::to_value(&status).unwrap();
     assert_eq!(value["tableStyle"]["name"], "Standard");
     assert_eq!(value["tableStyle"]["dataRow"]["alignment"], "MC");
+    assert!(
+        value["tableStyle"]["dataRow"].get("textColor").is_none(),
+        "an absent colour override is omitted, not serialized as null"
+    );
+    assert!(value["tableStyle"]["dataRow"].get("fillColor").is_none());
+    assert_eq!(value["tableStyle"]["dataRow"]["borders"]["top"]["visible"], true);
+    assert_eq!(value["tableStyle"]["dataRow"]["borders"]["top"]["doubleSpacing"], 0.0);
 
     session
         .command(
@@ -789,6 +811,66 @@ fn table_style_projects_the_selected_table_snapshot_and_tracks_tablestyle_writes
     assert!((title.text_height - 6.0).abs() < 1e-9);
     assert_eq!(title.alignment, "TL");
     assert!(style.title_suppressed);
+
+    // The row appearance fields are projected too: text colour, fill, per-edge
+    // border colour/lineweight, visibility and double-line spacing.
+    session
+        .command(
+            "TABLESTYLE ROW DATA COLOR 1 FILL 2 BORDERCOLOR 5 LINEWEIGHT 0.50 \
+             BORDER TOP DOUBLE 0.25 BORDER LEFT OFF ROW TITLE COLOR 3",
+        )
+        .expect("TABLESTYLE writes the row appearance");
+    let with_appearance = session.snapshot(None, None, 0);
+    let style = with_appearance
+        .table_style
+        .as_ref()
+        .expect("style after the appearance write");
+    let text_color = style.data_row.text_color.expect("data text colour");
+    assert_eq!(text_color.rgb, [255, 0, 0]);
+    assert_eq!(text_color.aci, Some(1));
+    let fill = style.data_row.fill_color.expect("data fill");
+    assert_eq!(fill.rgb, [255, 255, 0]);
+    assert_eq!(fill.aci, Some(2));
+    let borders = &style.data_row.borders;
+    assert!(borders.top.visible);
+    assert!((borders.top.double_spacing - 0.25).abs() < 1e-9);
+    let border_color = borders.top.color.expect("border colour");
+    assert_eq!(border_color.rgb, [0, 0, 255]);
+    assert_eq!(border_color.aci, Some(5));
+    assert_eq!(borders.top.lineweight_hundredths, Some(50));
+    assert!(!borders.left.visible);
+    assert_eq!(
+        borders.left.color.map(|color| color.rgb),
+        Some([0, 0, 255]),
+        "the four-edge border colour reaches the hidden edge too"
+    );
+    let title = style.title_row.as_ref().expect("distinct title row");
+    assert_eq!(
+        title.text_color.map(|color| color.aci),
+        Some(Some(3)),
+        "the title row's own text colour is a distinct row set"
+    );
+    let value = serde_json::to_value(&with_appearance).unwrap();
+    assert_eq!(
+        value["tableStyle"]["dataRow"]["textColor"]["rgb"],
+        serde_json::json!([255, 0, 0])
+    );
+    assert_eq!(value["tableStyle"]["dataRow"]["textColor"]["aci"], 1);
+    assert_eq!(value["tableStyle"]["dataRow"]["fillColor"]["aci"], 2);
+    assert_eq!(value["tableStyle"]["dataRow"]["borders"]["top"]["doubleSpacing"], 0.25);
+    assert_eq!(value["tableStyle"]["dataRow"]["borders"]["top"]["lineweightHundredths"], 50);
+    assert_eq!(value["tableStyle"]["dataRow"]["borders"]["top"]["color"]["aci"], 5);
+    assert_eq!(value["tableStyle"]["dataRow"]["borders"]["left"]["visible"], false);
+    assert_eq!(value["tableStyle"]["titleRow"]["textColor"]["aci"], 3);
+
+    // A field this build does not model is refused as a whole line before any
+    // write: the projection stays exactly as it was.
+    let error = session
+        .command("TABLESTYLE ROW DATA LINETYPE Continuous")
+        .unwrap_err();
+    assert!(error.contains("tablestyle.argument"), "{error}");
+    let unchanged = session.snapshot(None, None, 0);
+    assert_eq!(unchanged.table_style, with_appearance.table_style);
 
     // Clearing the selection removes the selected-table projection.
     session.select_entities(&[]).expect("clear selection");
