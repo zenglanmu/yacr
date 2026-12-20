@@ -5308,3 +5308,42 @@ DYN 4 键行为 pending；viewport ON/OFF、剪裁删除、着色/MAXACTVP pendi
 | 静态门禁：i18n **8755** / file-size **6096** / naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / baseline / diff --check | 全部通过；i18n `AutoCAD`/`2024` 命中 0 |
 
 边界：见各 lane 报告；本轮无新截图；子智能体未运行构建/测试，验证均由 lead 执行；合并冲突仅 i18n（union + 新值优先）；task-96/97 已按用户要求在本轮分配、审计并 complete；`plugins/ai-agent` 新提交未 push。
+
+## 104. 第一百零一轮（2026-12-20/21，worktree 广度轮）：Annotation Scale、Materials Browser、DATAEXTRACTION、EXPORTPDF、Purge 扩展、Layer Filters、TextStyle 字体清单
+
+- **Annotation Scale（Rust+TS）**：`DrawingDatabase::set_active_annotation_scale`（只接受比例表已有比例，大小写回退；空/未知拒绝；同值 no-op；header-only 修订、
+  no undo）；`CANNOSCALE` 命令与 `SETVAR CANNOSCALE`/SYSVDLG（MODELLED 43、前端元数据 43 含 `system_variables.desc.cannoscale`）；build_scene 仅在模型空间把
+  `database.annotation_scale()` 送入 `RepresentationContext::with_annotation_scale`（paper None）；状态栏比例真实 `<select>` 读 host status 读回/失败不伪造；
+  纸空间 per-layout/ANNOALLVISIBLE/ANNOAUTOSCALE 未做；`ids.rs`/`command_payload.rs` 精简回 ≤1000。
+- **Materials Browser/Editor（Rust+TS）**：`MATERIAL <name> NEW r g b [transparency]`、`MATERIAL <name> COPY <new>`（重名/表满/非法名/透明度拒绝，一条事务/undo）；
+  `MATBROWSEROPEN`/`MATEDITOROPEN` 变本地对话框入口（裸 IPC 返回只读材质报告，不再称无模型）；共享 Browser（All/Applied/Selected/Unused、搜索、Create/
+  Duplicate/Edit/Apply/Delete、PC 真值）与 Editor（Appearance/Information，真实 name/color/transparency/texture，PBR/UV/缩略图 pending）；`Selected` 面选择
+  修正为精确面涂刷优先、仅回退整实体涂刷；concept Materials tray 可打开；无文档/空库/失败状态。
+- **DATAEXTRACTION 最小版（Rust+TS）**：`DATAEXTRACTION <path.csv>` 导出顶层 INSERT 宽表（固定 EntityId/Block/Layer + 动态 tag 列，重复 tag `#2`、缺值空、
+  未注册块/层留空、RFC4180/UTF-8 无 BOM、空仅表头）；HostResources 原子写/无 FS `unsupported-runtime: data-extraction`；不改图/不进 undo；最小对话框
+  路径+Export；DXE/BLK/向导/非块对象/图内表格 pending；`-DATAEXTRACTION` 保持拒绝；RefusalId 计数同步 305/303。
+- **EXPORTPDF 多布局多页 PDF（Rust+TS）**：`render_pdf_pages` 多页 writer（页树/每页 MediaBox/资源/OCG；单页字节回归）；`EXPORTPDF <path.pdf>` 导出所有
+  非空纸空间 layout（模型行/空布局排除并报告；每布局纸张/比例/旋转；HostResources 原子；无 FS `unsupported-runtime: exportpdf`；不改图/不进 undo；
+  成功状态页数/字节/布局/跳过）；裸 EXPORTPDF 保持只读报告但指向路径；chrome 最小 ExportPdfDialog；PUBLISH 仍具名拒绝；同步无进度/取消为风险。
+- **Purge 更多类别（Rust+TS）**：新增 DIMSTYLE / MLEADERSTYLE / MATERIAL 三类真实候选/逐名与整类 PURGE（默认 Standard、在用、session 当前拒绝；
+  MATERIAL 无实体/面无涂刷才可清；表类一步 undo，MATERIAL 独立一步，裸 PURGE 两步并测试）；对话框三类从 pending→真实，其余仍 pending；fixture/测试/i18n。
+- **Layer Filters 预定义（Rust+TS）**：`CadLayer` 投影 `xrefDependent`（xref_dependent）与 `viewportOverridden`（PaperViewport.layer_overrides 真实 true）；
+  Xref 与 Viewport Overrides 预定义过滤器真实、All non-Xref 改为真正过滤；Xref Overrides/Unreconciled New Layers 保持 disabled+pending 并说明（无模型）；
+  旧 host 缺字段兼容；测试/双语。
+- **TextStyle 字体清单（Rust+TS）**：`cad_status.fonts` 复用真实字体加载报告 `faces`（严格 parse/旧 host 兼容）；Font Name 与 SHX Big Font Name 在有已加载
+  face 时变真实下拉（当前存储值不在清单保留选项、`(none)` 项），清单不可用/空回退自由文本；Font Style 无真实清单保持自由文本；选择走既有 `STYLE SET`/
+  依赖校验/读回；只含已加载字体（非完整目录）已报告。
+- **调研 41**：MLeader Style 26 pending 拆分（22 需新字段+minor 69 原子落地、2 无 minor、1 缺 DXF 证据）；TableStyle 已有字段可无 minor 接入；
+  DimStyle 49 pending 独立 minor；建议 P0（verticalLandingGap/textStyleButton/Create New/Delete 保护/TableStyle/删除保护）与 P1 minor69 清单。
+
+### 第一百零一轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `cargo check --workspace --all-targets --locked` | **EXIT 0**（回派修复 annot ScaleId、data-extraction 借用、layer-filters LayerId、materials/测试） |
+| `cargo test --workspace --locked --no-fail-fast -- --test-threads=1` | **EXIT 0**（最终重跑；修 exportpdf/data-extraction fixture 缺 layer、snap_grid golden） |
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | TSC 0；**3579 passed / 0 failed**（回派修复 materials Selected/view3d、annot 43 变量、purge MLEADER 扫描列表） |
+| `cargo fmt --all -- --check` | 通过（lead 合并后格式化） |
+| 静态门禁：i18n **8892** / file-size **6120** / naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / baseline / diff --check | 全部通过；i18n `AutoCAD`/`2024` 命中 0 |
+
+边界：见各 lane 报告；本轮无新截图；子智能体未运行构建/测试，验证均由 lead 执行；合并冲突较多（materials 的 refusal/catalog/测试计数、exportpdf 的命令表/测试数组、annot 的变量元数据），均按两 lane 真实语义合并并复核；`command_id/ids.rs`/`command_payload.rs` 通过精简注释回到 ≤1000。
