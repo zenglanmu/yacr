@@ -57,6 +57,9 @@ test('cursor placement consumes the configured quadrant and pixel distance', () 
   const pointer = { x: 500, y: 600 };
   const width = 268;
   const height = QUICK_PROPERTIES_CURSOR_HEIGHT;
+  // A tall viewport so none of the four placements is clamped: this pins the
+  // real quadrant/distance consumption itself.
+  const tallLayer = { width: 1200, height: 1200 };
   const expected: Record<string, { left: number; top: number }> = {
     'top-right': { left: 500 + 40, top: 600 - 40 - height },
     'top-left': { left: 500 - 40 - width, top: 600 - 40 - height },
@@ -64,9 +67,17 @@ test('cursor placement consumes the configured quadrant and pixel distance', () 
     'bottom-left': { left: 500 - 40 - width, top: 600 + 40 },
   };
   for (const quadrant of ['top-right', 'top-left', 'bottom-right', 'bottom-left'] as const) {
-    const placed = quickPropertiesCursorGeometry(pointer, layer, config(quadrant, 40));
+    const placed = quickPropertiesCursorGeometry(pointer, tallLayer, config(quadrant, 40));
     assert.deepEqual({ left: placed.left, top: placed.top }, expected[quadrant], quadrant);
   }
+  // On the 1200x800 viewport the bottom quadrants would put the palette past
+  // the bottom reserve, so they clamp to `viewport - margin - height` while the
+  // left/right edges still come from the quadrant and distance.
+  const maxTop = 800 - QUICK_PROPERTIES_VIEWPORT_MARGIN - height;
+  const bottomRight = quickPropertiesCursorGeometry(pointer, layer, config('bottom-right', 40));
+  assert.deepEqual({ left: bottomRight.left, top: bottomRight.top }, { left: 500 + 40, top: maxTop });
+  const bottomLeft = quickPropertiesCursorGeometry(pointer, layer, config('bottom-left', 40));
+  assert.deepEqual({ left: bottomLeft.left, top: bottomLeft.top }, { left: 500 - 40 - width, top: maxTop });
   // Distance 0 puts the palette edge exactly at the pointer.
   const zero = quickPropertiesCursorGeometry({ x: 300, y: 500 }, layer, config('top-right', 0));
   assert.equal(zero.left, 300);
