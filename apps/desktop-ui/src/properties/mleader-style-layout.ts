@@ -1,16 +1,15 @@
 // Modify Multileader Style dialog layout (pure data, no React/DOM).
 //
 // The Modify Multileader Style dialog has three tabs in a fixed order (Leader
-// Format, Leader Structure, Content) and a long official field list. The host
-// `MLeaderStyle` row stores nine fields, so this module maps those nine
-// existing fields into the official groups. The vertical attachment landing-gap
-// control binds the same host `landingGap` field as the horizontal one, and the
-// text-style browse button is an `action` row that opens the Text Style Manager
-// (the shared chrome surface is exclusive, so the manager replaces this dialog).
-// Every other official control is a `pending` row (rendered disabled +
-// data-pending). Nothing here invents a host write: the dialog still sends only
-// the nine MLSTYLE variables through `mleaderStyleModifyPlan`.
-import type { MLeaderStyleField } from './mleader-style.ts';
+// Format, Leader Structure, Content). The host `MLeaderStyle` row stores the
+// base fields plus the 22 extended minor-70 fields, so every official control
+// except `scaleToLayout` and `extendLeader` is a real editable row. `scaleToLayout`
+// stays pending because the layout-scale encoding is unverified and this build
+// has no layout scale model; `extendLeader` has no 2024 DXF group code. The
+// vertical attachment landing-gap control binds the same host `landingGap` field
+// as the horizontal one, and the text-style browse button is an `action` row
+// that opens the Text Style Manager.
+import type { MLeaderStyleDraft, MLeaderStyleField } from './mleader-style.ts';
 
 /** The fixed official tab order. */
 export type MLeaderStyleTabId = 'leaderFormat' | 'leaderStructure' | 'content';
@@ -69,7 +68,6 @@ export interface MLeaderStyleTabSpec {
 }
 
 const PENDING_KEY = 'mleader_style.pending.field';
-const BYBLOCK = 'mleader_style.ref.byblock';
 
 function realRow(
   field: MLeaderStyleField,
@@ -92,15 +90,24 @@ function pendingRow(
   id: string,
   labelKey: string,
   control: MLeaderStylePendingControl,
-  reference: { readonly referenceKey?: string; readonly referenceValue?: string; readonly referenceChecked?: boolean } = {},
+  reference: {
+    readonly referenceKey?: string;
+    readonly referenceValue?: string;
+    readonly referenceChecked?: boolean;
+    readonly pendingKey?: string;
+  } = {},
 ): MLeaderStylePendingRow {
   return Object.freeze({
     id: `pending.${id}`,
     kind: 'pending',
     labelKey,
     control,
-    pendingKey: PENDING_KEY,
-    ...reference,
+    pendingKey: reference.pendingKey ?? PENDING_KEY,
+    ...(reference.referenceKey === undefined ? {} : { referenceKey: reference.referenceKey }),
+    ...(reference.referenceValue === undefined ? {} : { referenceValue: reference.referenceValue }),
+    ...(reference.referenceChecked === undefined
+      ? {}
+      : { referenceChecked: reference.referenceChecked }),
   });
 }
 
@@ -118,42 +125,41 @@ function group(
   });
 }
 
-/** Leader Format: General (Type real, Color/Linetype/Lineweight pending), Arrowhead, Leader break. */
+/** Leader Format: General, Arrowhead, Leader break. */
 const LEADER_FORMAT_GROUPS: readonly MLeaderStyleFormGroup[] = Object.freeze([
   group('general', 'mleader_style.group.general', [
     realRow('pathType', 'mleader_style.row.type'),
-    pendingRow('color', 'mleader_style.row.color', 'select', { referenceKey: BYBLOCK }),
-    pendingRow('linetype', 'mleader_style.row.linetype', 'select', { referenceKey: BYBLOCK }),
-    pendingRow('lineweight', 'mleader_style.row.lineweight', 'select', { referenceKey: BYBLOCK }),
+    realRow('leaderColor', 'mleader_style.row.color', 'mleader_style.note.leaderColor'),
+    realRow('leaderLinetype', 'mleader_style.row.linetype'),
+    realRow('leaderLineweight', 'mleader_style.row.lineweight'),
   ]),
   group('arrowhead', 'mleader_style.group.arrowhead', [
-    pendingRow('arrowheadSymbol', 'mleader_style.row.arrowheadSymbol', 'select', {
-      referenceKey: 'mleader_style.ref.closedFilled',
-    }),
+    realRow('arrowheadBlock', 'mleader_style.row.arrowheadSymbol', 'mleader_style.note.arrowhead'),
     realRow('arrowheadSize', 'mleader_style.row.arrowheadSize'),
   ]),
   group('leaderBreak', 'mleader_style.group.leaderBreak', [
-    pendingRow('breakSize', 'mleader_style.row.breakSize', 'text', { referenceValue: '0.1250' }),
+    realRow('breakSize', 'mleader_style.row.breakSize'),
   ]),
 ]);
 
 /** Leader Structure: Constraints, Landing settings, Scale. */
 const LEADER_STRUCTURE_GROUPS: readonly MLeaderStyleFormGroup[] = Object.freeze([
   group('constraints', 'mleader_style.group.constraints', [
-    pendingRow('maxLeaderPoints', 'mleader_style.row.maxLeaderPoints', 'text', { referenceValue: '2' }),
-    pendingRow('firstSegmentAngle', 'mleader_style.row.firstSegmentAngle', 'text', { referenceValue: '0' }),
-    pendingRow('secondSegmentAngle', 'mleader_style.row.secondSegmentAngle', 'text', { referenceValue: '0' }),
+    realRow('maxLeaderPoints', 'mleader_style.row.maxLeaderPoints'),
+    realRow('firstSegmentAngle', 'mleader_style.row.firstSegmentAngle'),
+    realRow('secondSegmentAngle', 'mleader_style.row.secondSegmentAngle'),
   ]),
   group('landing', 'mleader_style.group.landing', [
-    pendingRow('autoLanding', 'mleader_style.row.autoLanding', 'checkbox', { referenceChecked: true }),
+    realRow('autoLanding', 'mleader_style.row.autoLanding'),
     realRow('doglegLength', 'mleader_style.row.landingDistance', 'mleader_style.note.dogleg'),
   ]),
   group('scale', 'mleader_style.group.scale', [
-    pendingRow('annotative', 'mleader_style.row.annotative', 'checkbox', { referenceChecked: false }),
-    pendingRow('scaleToLayout', 'mleader_style.row.scaleToLayout', 'checkbox', { referenceChecked: false }),
-    pendingRow('specifyScale', 'mleader_style.row.specifyScale', 'select', {
-      referenceKey: 'mleader_style.ref.scale',
+    realRow('annotative', 'mleader_style.row.annotative', 'mleader_style.note.annotative'),
+    pendingRow('scaleToLayout', 'mleader_style.row.scaleToLayout', 'checkbox', {
+      referenceChecked: false,
+      pendingKey: 'mleader_style.pending.scaleToLayout',
     }),
+    realRow('scaleFactor', 'mleader_style.row.specifyScale', 'mleader_style.note.scaleFactor'),
   ]),
 ]);
 
@@ -163,43 +169,36 @@ const CONTENT_GROUPS: readonly MLeaderStyleFormGroup[] = Object.freeze([
     realRow('contentType', 'mleader_style.row.multileaderType'),
   ]),
   group('textOptions', 'mleader_style.group.textOptions', [
-    pendingRow('defaultText', 'mleader_style.row.defaultText', 'text', {
-      referenceKey: 'mleader_style.ref.defaultText',
-    }),
+    realRow('defaultText', 'mleader_style.row.defaultText'),
     realRow('textStyleName', 'mleader_style.row.textStyle'),
     actionRow('textStyleButton', 'mleader_style.row.textStyleButton', 'openTextStyle'),
     realRow('textAngleType', 'mleader_style.row.textAngle', 'mleader_style.note.textAngle'),
-    pendingRow('textColor', 'mleader_style.row.textColor', 'select', { referenceKey: BYBLOCK }),
+    realRow('textColor', 'mleader_style.row.textColor'),
     realRow('textHeight', 'mleader_style.row.textHeight'),
-    pendingRow('alwaysLeftJustify', 'mleader_style.row.alwaysLeftJustify', 'checkbox', { referenceChecked: false }),
-    pendingRow('frameText', 'mleader_style.row.frameText', 'checkbox', { referenceChecked: false }),
+    realRow('alwaysLeftJustify', 'mleader_style.row.alwaysLeftJustify'),
+    realRow('frameText', 'mleader_style.row.frameText'),
   ]),
   group('leaderConnection', 'mleader_style.group.leaderConnection', [], [
     group('horizontalAttachment', 'mleader_style.group.horizontalAttachment', [
       realRow('leftAttachment', 'mleader_style.row.leftAttachment', 'mleader_style.note.leftAttachment'),
-      pendingRow('rightAttachment', 'mleader_style.row.rightAttachment', 'select', {
-        referenceKey: 'mleader_style.ref.middleTopLine',
-      }),
+      realRow('rightAttachment', 'mleader_style.row.rightAttachment'),
       realRow('landingGap', 'mleader_style.row.landingGap', 'mleader_style.note.landingGap'),
-      pendingRow('extendLeader', 'mleader_style.row.extendLeader', 'checkbox', { referenceChecked: false }),
+      pendingRow('extendLeader', 'mleader_style.row.extendLeader', 'checkbox', {
+        referenceChecked: false,
+        pendingKey: 'mleader_style.pending.extendLeader',
+      }),
     ]),
     group('verticalAttachment', 'mleader_style.group.verticalAttachment', [
-      pendingRow('topAttachment', 'mleader_style.row.topAttachment', 'select', {
-        referenceKey: 'mleader_style.ref.middleTopLine',
-      }),
-      pendingRow('bottomAttachment', 'mleader_style.row.bottomAttachment', 'select', {
-        referenceKey: 'mleader_style.ref.middleBottomLine',
-      }),
+      realRow('topAttachment', 'mleader_style.row.topAttachment', 'mleader_style.note.topBottomAttachment'),
+      realRow('bottomAttachment', 'mleader_style.row.bottomAttachment'),
       realRow('landingGap', 'mleader_style.row.landingGap', 'mleader_style.note.landingGap', 'verticalLandingGap'),
     ]),
   ]),
   group('blockOptions', 'mleader_style.group.blockOptions', [
-    pendingRow('sourceBlock', 'mleader_style.row.sourceBlock', 'text', { referenceValue: '' }),
-    pendingRow('blockAttachment', 'mleader_style.row.attachment', 'select', {
-      referenceKey: 'mleader_style.ref.middleTopLine',
-    }),
-    pendingRow('blockColor', 'mleader_style.row.color', 'select', { referenceKey: BYBLOCK }),
-    pendingRow('blockScale', 'mleader_style.row.blockScale', 'text', { referenceValue: '1.0000' }),
+    realRow('blockName', 'mleader_style.row.sourceBlock'),
+    realRow('blockConnection', 'mleader_style.row.attachment'),
+    realRow('blockColor', 'mleader_style.row.color', 'mleader_style.note.blockColor'),
+    realRow('blockScale', 'mleader_style.row.blockScale', 'mleader_style.note.blockScale'),
   ]),
 ]);
 
@@ -259,10 +258,40 @@ export function mleaderStyleActionRows(id: MLeaderStyleTabId): readonly MLeaderS
   return mleaderStyleTabRows(id).filter((row): row is MLeaderStyleActionRow => row.kind === 'action');
 }
 
-/** Which tab owns one host field (the nine fields; landingGap appears twice). */
+/** Which tab owns one host field (the base fields plus the 22 extended fields). */
 export function mleaderStyleTabForField(field: MLeaderStyleField): MLeaderStyleTabId | null {
   for (const tab of MLEADER_STYLE_TABS) {
     if (mleaderStyleTabRows(tab.id).some(row => row.kind === 'real' && row.field === field)) return tab.id;
   }
   return null;
+}
+
+const TEXT_OPTION_FIELDS: readonly MLeaderStyleField[] = Object.freeze([
+  'defaultText', 'textStyleName', 'textAngleType', 'textColor', 'textHeight',
+  'alwaysLeftJustify', 'frameText',
+]);
+const BLOCK_OPTION_FIELDS: readonly MLeaderStyleField[] = Object.freeze([
+  'blockName', 'blockConnection', 'blockColor', 'blockScale',
+]);
+const ATTACHMENT_FIELDS: readonly MLeaderStyleField[] = Object.freeze([
+  'leftAttachment', 'rightAttachment', 'landingGap', 'topAttachment', 'bottomAttachment',
+]);
+
+/**
+ * Whether a real row is conditionally disabled for the current draft, following
+ * the official dialog: the multileader type decides whether the MText or block
+ * options are available; a leader connection needs some content; `Specify
+ * scale` is available only when Annotative is unchecked.
+ */
+export function mleaderStyleRowDisabled(
+  field: MLeaderStyleField,
+  draft: MLeaderStyleDraft,
+): boolean {
+  const content = Number(String(draft.contentType ?? '').trim());
+  const annotative = String(draft.annotative ?? '').trim() === 'true';
+  if (field === 'scaleFactor') return annotative;
+  if (TEXT_OPTION_FIELDS.includes(field)) return content !== 2 && content !== 3;
+  if (BLOCK_OPTION_FIELDS.includes(field)) return content !== 1;
+  if (ATTACHMENT_FIELDS.includes(field)) return content === 0;
+  return false;
 }

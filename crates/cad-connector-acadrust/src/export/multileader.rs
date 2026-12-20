@@ -33,14 +33,17 @@
 //! migrated entity's `Completeness` instead. (Preserving `342` in `reserved` is
 //! a declared follow-up, not a current capability.)
 //!
-//! Further reported deviations: MULTILEADER seed values (`MLEADERSTYLE` default
-//! text `300`, the block-content transform matrix `47`) are not modelled and
-//! are written empty/identity; a raw per-line arrowhead/linetype handle is
+//! Further reported deviations: MULTILEADER seed values the entity model does
+//! not carry are written empty/identity, while the `MLEADERSTYLE` row's default
+//! text (`300`) and block scale (`47`/`49`/`140`) come from the stored style
+//! table; a raw per-line arrowhead/linetype handle is
 //! written verbatim even though the handle is not remapped to an exported
 //! object; and `CONTEXT_DATA`'s text colour, flow direction, alignment and line
-//! spacing have no model field, so they are written from defaults. acadrust's
-//! `MLEADERSTYLE` writer also emits no style-level attachment
-//! direction/top/bottom (`271`–`273`), which this build never modelled anyway.
+//! spacing have no model field, so they are written from defaults. The
+//! `MLEADERSTYLE` table pass writes every stored style row (referenced or not)
+//! and the entity pass updates only the creation-read values of the record it
+//! names, keeping its extended minor-70 columns; `271`/`291` are not stored and
+//! the writer emits the horizontal/true defaults.
 //! The text normal and direction are derived from the plane frame and the
 //! rotation because the model stores neither.
 //!
@@ -88,5 +91,5 @@ pub(crate) use style_dictionary::{
     acad_color, acad_path_type, acad_text_angle, attachment_direction, build_context, build_roots,
     content_type, ensure_style_record, existing_style_handle, has_breaks, pair, plane_normal,
     reserved_root, style_content_type, style_dictionary, style_path_type, style_record,
-    style_text_angle, text_direction,
+    style_text_angle, text_direction, write_mleader_styles,
 };

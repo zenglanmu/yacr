@@ -216,24 +216,132 @@ use super::*;
         }).collect()
     }
     pub(crate) fn encode_mleader_styles(db: &DrawingDatabase) -> Vec<Value> {
-        db.mleader_styles.values().map(|s| row! {
-            "id" => pid(&s.id), "name" => text(&s.name),
-            "path_type" => kind_tag(match s.path_type {
-                MLeaderPathType::Invisible => "invisible",
-                MLeaderPathType::StraightLineSegments => "straight-line-segments",
-                MLeaderPathType::Spline => "spline" }),
-            "content_type" => Value::from(s.content_type),
-            "text_height" => encode_f64(s.text_height),
-            "arrowhead_size" => encode_f64(s.arrowhead_size),
-            "landing_gap" => encode_f64(s.landing_gap),
-            "dogleg_length" => encode_f64(s.dogleg_length),
-            "text_style_name" => text(&s.text_style_name),
-            "left_attachment" => Value::from(s.left_attachment),
-            "text_angle_type" => kind_tag(match s.text_angle_type {
-                MLeaderTextAngle::ParallelToLastLeaderLine => "parallel-to-last-leader-line",
-                MLeaderTextAngle::Horizontal => "horizontal",
-                MLeaderTextAngle::Optimized => "optimized" }),
-        }).collect()
+        // The eleven base keys are always written; each minor-70 extended key
+        // is written only when it differs from `standard_metric`, so a row
+        // with no extended value stays byte-identical to the pre-70 shape and
+        // an ordinary document keeps its lower minor.
+        let defaults = MLeaderStyle::standard_metric(MLeaderStyleId(0));
+        db.mleader_styles
+            .values()
+            .map(|s| {
+                let mut map = Map::new();
+                map.insert("id".into(), pid(&s.id));
+                map.insert("name".into(), text(&s.name));
+                map.insert(
+                    "path_type".into(),
+                    kind_tag(match s.path_type {
+                        MLeaderPathType::Invisible => "invisible",
+                        MLeaderPathType::StraightLineSegments => "straight-line-segments",
+                        MLeaderPathType::Spline => "spline",
+                    }),
+                );
+                map.insert("content_type".into(), Value::from(s.content_type));
+                map.insert("text_height".into(), encode_f64(s.text_height));
+                map.insert("arrowhead_size".into(), encode_f64(s.arrowhead_size));
+                map.insert("landing_gap".into(), encode_f64(s.landing_gap));
+                map.insert("dogleg_length".into(), encode_f64(s.dogleg_length));
+                map.insert("text_style_name".into(), text(&s.text_style_name));
+                map.insert("left_attachment".into(), Value::from(s.left_attachment));
+                map.insert(
+                    "text_angle_type".into(),
+                    kind_tag(match s.text_angle_type {
+                        MLeaderTextAngle::ParallelToLastLeaderLine => {
+                            "parallel-to-last-leader-line"
+                        }
+                        MLeaderTextAngle::Horizontal => "horizontal",
+                        MLeaderTextAngle::Optimized => "optimized",
+                    }),
+                );
+                if s.leader_color != defaults.leader_color {
+                    map.insert(
+                        "leader_color".into(),
+                        encode_mleader_color(&s.leader_color),
+                    );
+                }
+                if s.leader_linetype != defaults.leader_linetype {
+                    map.insert("leader_linetype".into(), text(&s.leader_linetype));
+                }
+                if s.leader_lineweight != defaults.leader_lineweight {
+                    map.insert("leader_lineweight".into(), text(&s.leader_lineweight));
+                }
+                if s.arrowhead_block != defaults.arrowhead_block {
+                    map.insert("arrowhead_block".into(), text(&s.arrowhead_block));
+                }
+                if s.break_size != defaults.break_size {
+                    map.insert("break_size".into(), encode_f64(s.break_size));
+                }
+                if s.max_leader_points != defaults.max_leader_points {
+                    map.insert(
+                        "max_leader_points".into(),
+                        Value::from(s.max_leader_points),
+                    );
+                }
+                if s.first_segment_angle != defaults.first_segment_angle {
+                    map.insert(
+                        "first_segment_angle".into(),
+                        encode_f64(s.first_segment_angle),
+                    );
+                }
+                if s.second_segment_angle != defaults.second_segment_angle {
+                    map.insert(
+                        "second_segment_angle".into(),
+                        encode_f64(s.second_segment_angle),
+                    );
+                }
+                if s.enable_landing != defaults.enable_landing {
+                    map.insert("enable_landing".into(), Value::Bool(s.enable_landing));
+                }
+                if s.annotative != defaults.annotative {
+                    map.insert("annotative".into(), Value::Bool(s.annotative));
+                }
+                if s.scale_factor != defaults.scale_factor {
+                    map.insert("scale_factor".into(), encode_f64(s.scale_factor));
+                }
+                if s.default_text != defaults.default_text {
+                    map.insert("default_text".into(), text(&s.default_text));
+                }
+                if s.text_color != defaults.text_color {
+                    map.insert("text_color".into(), encode_mleader_color(&s.text_color));
+                }
+                if s.text_always_left != defaults.text_always_left {
+                    map.insert(
+                        "text_always_left".into(),
+                        Value::Bool(s.text_always_left),
+                    );
+                }
+                if s.text_frame != defaults.text_frame {
+                    map.insert("text_frame".into(), Value::Bool(s.text_frame));
+                }
+                if s.right_attachment != defaults.right_attachment {
+                    map.insert("right_attachment".into(), Value::from(s.right_attachment));
+                }
+                if s.top_attachment != defaults.top_attachment {
+                    map.insert("top_attachment".into(), Value::from(s.top_attachment));
+                }
+                if s.bottom_attachment != defaults.bottom_attachment {
+                    map.insert(
+                        "bottom_attachment".into(),
+                        Value::from(s.bottom_attachment),
+                    );
+                }
+                if s.block_name != defaults.block_name {
+                    map.insert("block_name".into(), text(&s.block_name));
+                }
+                if s.block_connection != defaults.block_connection {
+                    map.insert(
+                        "block_connection".into(),
+                        Value::from(s.block_connection),
+                    );
+                }
+                if s.block_color != defaults.block_color {
+                    map.insert("block_color".into(), encode_mleader_color(&s.block_color));
+                }
+                if s.block_scale != defaults.block_scale {
+                    map.insert("block_scale".into(), encode_f64(s.block_scale));
+                }
+                Value::Object(map)
+            })
+            .collect()
     }
     pub(crate) fn encode_linetypes(db: &DrawingDatabase) -> Vec<Value> {
         // `LinetypePattern` is flattened into the row, its field names kept.

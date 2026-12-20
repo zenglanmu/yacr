@@ -60,6 +60,10 @@ pub fn export_with_constraints(
     write_header_points(&mut doc, request.database, &mut report);
     write_scale_list(&mut doc, request.database, &mut report);
     tables::write_tables(&mut doc, request.database, &mut report);
+    // Every stored MLEADERSTYLE row is written before entities, so a style no
+    // MULTILEADER references still survives SAVE → OPEN. The entity pass then
+    // updates only the creation-read values of the record it names.
+    multileader::write_mleader_styles(&mut doc, request.database, &mut report);
     let view_counts = views::write_views(&mut doc, request.database, &mut report);
 
     // Colour, lineweight, linetype and transparency **provenance** is preserved

@@ -1,5 +1,234 @@
 #![allow(unused_imports, unused_macros)]
 use super::*;
+use acadrust::objects::{BlockContentConnectionType as StyleBlockConnection, Dictionary};
+use cad_db::{DrawingDatabase, MLeaderStyle as DbMLeaderStyle};
+use crate::export::report::{ExportDiagnostic, ExportOutcome, ExportReport};
+use crate::export::tables::lineweight_code;
+
+/// Write every stored `MLEADERSTYLE` row as a real `MLEADERSTYLE` object in the
+/// `ACAD_MLEADERSTYLE` dictionary — including rows no MULTILEADER references, so
+/// a style created by `MLEADERSTYLE NEW` or edited by `MLEADERSTYLE MODIFY`
+/// survives SAVE → OPEN.
+///
+/// An entity later updates only the creation-read values of the record it
+/// names ([`ensure_style_record`]); the extended columns written here stay
+/// untouched. Unresolved block/linetype/text-style references are reported with
+/// stable `export.mleader_style_*` codes and fall back to the declared default,
+/// never written as a dangling handle.
+pub(crate) fn write_mleader_styles(
+    doc: &mut CadDocument,
+    database: &DrawingDatabase,
+    report: &mut ExportReport,
+) {
+    let styles: Vec<DbMLeaderStyle> = database.mleader_styles().cloned().collect();
+    if styles.is_empty() {
+        return;
+    }
+    ensure_classes(doc);
+    let dictionary = ensure_style_dictionary(doc);
+    for style in styles {
+        let name = style.name.trim().to_string();
+        if name.is_empty() {
+            continue;
+        }
+        let font = database
+            .style_by_name(style.text_style_name.trim())
+            .and_then(|text| text.resource_keys.first().map(String::as_str));
+        let (text_style, reasons) = ensure_text_style(doc, &style.text_style_name, font);
+        let text_style_handle = ensure_style_handle(doc, &text_style);
+        for reason in reasons {
+            report.notes.push(ExportDiagnostic {
+                object: None,
+                code: "export.mleader_style_text_style".into(),
+                outcome: ExportOutcome::Note,
+                message: format!(
+                    "multileader style '{name}': {reason}; group 342 names '{text_style}'"
+                ),
+            });
+        }
+        let handle = match existing_style_handle(doc, &name) {
+            Some(handle) => handle,
+            None => {
+                let handle = doc.allocate_handle();
+                if let Some(ObjectType::Dictionary(dict)) = doc.objects.get_mut(&dictionary) {
+                    dict.add_entry(name.clone(), handle);
+                }
+                handle
+            }
+        };
+        let mut record = mleader_style_record(doc, &style, text_style_handle, report);
+        record.handle = handle;
+        record.owner_handle = dictionary;
+        doc.objects
+            .insert(handle, ObjectType::MultiLeaderStyle(record));
+    }
+}
+
+/// The `ACAD_MLEADERSTYLE` dictionary handle, created under the named-objects
+/// root when the document has none.
+fn ensure_style_dictionary(doc: &mut CadDocument) -> Handle {
+    if let Some(handle) = style_dictionary(doc) {
+        return handle;
+    }
+    let root = doc.header.named_objects_dict_handle;
+    let handle = doc.allocate_handle();
+    let mut dict = Dictionary::new();
+    dict.handle = handle;
+    dict.owner = root;
+    doc.objects.insert(handle, ObjectType::Dictionary(dict));
+    if let Some(ObjectType::Dictionary(root_dict)) = doc.objects.get_mut(&root) {
+        root_dict.add_entry("ACAD_MLEADERSTYLE", handle);
+    }
+    handle
+}
+
+/// Build one DXF `MLEADERSTYLE` object from a stored row, field for field.
+///
+/// The single stored block scale is written to all three axes; a non-uniform
+/// source was collapsed on import with a diagnostic. The block-scale-enable
+/// flag (`293`), `enable_dogleg` (`291`) and the text attachment direction
+/// (`271`) are not stored columns: the declared defaults (`false`, `true`,
+/// horizontal) are written. `extendLeader` has no group code and is not written.
+fn mleader_style_record(
+    doc: &mut CadDocument,
+    style: &DbMLeaderStyle,
+    text_style_handle: Handle,
+    report: &mut ExportReport,
+) -> MultiLeaderStyle {
+    let mut record = MultiLeaderStyle::new(style.name.trim());
+    record.path_type = style_path_type(style.path_type);
+    record.line_color = acad_color(&style.leader_color);
+    record.line_type_handle =
+        resolve_linetype_handle(doc, &style.leader_linetype, &style.name, report);
+    record.line_weight = LineWeight::from_value(lineweight_code(&style.leader_lineweight));
+    record.enable_landing = style.enable_landing;
+    record.enable_dogleg = true;
+    record.landing_distance = style.dogleg_length;
+    record.landing_gap = style.landing_gap;
+    record.arrowhead_handle =
+        resolve_block_handle(doc, &style.arrowhead_block, &style.name, "arrowhead", report);
+    record.arrowhead_size = style.arrowhead_size;
+    record.content_type = StyleContentType::from(style.content_type);
+    record.text_style_handle = Some(text_style_handle);
+    record.text_left_attachment = StyleTextAttachment::from(style.left_attachment);
+    record.text_right_attachment = StyleTextAttachment::from(style.right_attachment);
+    record.text_top_attachment = StyleTextAttachment::from(style.top_attachment);
+    record.text_bottom_attachment = StyleTextAttachment::from(style.bottom_attachment);
+    record.text_angle_type = style_text_angle(style.text_angle_type);
+    record.text_color = acad_color(&style.text_color);
+    record.text_height = style.text_height;
+    record.text_frame = style.text_frame;
+    record.text_always_left = style.text_always_left;
+    record.default_text = style.default_text.clone();
+    record.block_content_handle =
+        resolve_block_handle(doc, &style.block_name, &style.name, "block-content", report);
+    record.block_content_color = acad_color(&style.block_color);
+    record.block_content_connection = StyleBlockConnection::from(style.block_connection);
+    record.set_block_scale(style.block_scale);
+    record.enable_block_scale = false;
+    record.scale_factor = style.scale_factor;
+    record.max_leader_points = style.max_leader_points;
+    record.first_segment_angle = style.first_segment_angle;
+    record.second_segment_angle = style.second_segment_angle;
+    record.break_gap_size = style.break_size;
+    record.is_annotative = style.annotative;
+    record.text_attachment_direction = TextAttachmentDirectionType::Horizontal;
+    record
+}
+
+/// The LTYPE handle for a stored token; `ByBlock`/`ByLayer` resolve to their
+/// table entries (allocating a handle if the entry has none), a named linetype
+/// to its entry. An unknown name is reported and written as the explicit
+/// `ByBlock` handle (never acadrust's `None` → ByLayer fallback).
+fn resolve_linetype_handle(
+    doc: &mut CadDocument,
+    token: &str,
+    style_name: &str,
+    report: &mut ExportReport,
+) -> Option<Handle> {
+    let token = token.trim();
+    let standard = if token.is_empty() || token.eq_ignore_ascii_case("ByBlock") {
+        Some("ByBlock")
+    } else if token.eq_ignore_ascii_case("ByLayer") {
+        Some("ByLayer")
+    } else {
+        None
+    };
+    if let Some(name) = standard {
+        return Some(ensure_linetype_handle(doc, name));
+    }
+    let found = doc
+        .line_types
+        .iter()
+        .find(|linetype| linetype.name.eq_ignore_ascii_case(token))
+        .map(|linetype| linetype.name.clone());
+    match found {
+        Some(name) => Some(ensure_linetype_handle(doc, &name)),
+        None => {
+            report.notes.push(ExportDiagnostic {
+                object: None,
+                code: "export.mleader_style_unknown_linetype".into(),
+                outcome: ExportOutcome::Note,
+                message: format!(
+                    "multileader style '{style_name}': linetype '{token}' is not in the exported \
+                     LINETYPE table; the explicit ByBlock handle is written instead of a dangling \
+                     reference"
+                ),
+            });
+            Some(ensure_linetype_handle(doc, "ByBlock"))
+        }
+    }
+}
+
+/// Ensure a linetype entry exists with a non-null handle and return it.
+fn ensure_linetype_handle(doc: &mut CadDocument, name: &str) -> Handle {
+    if let Some(linetype) = doc.line_types.get(name) {
+        if !linetype.handle.is_null() {
+            return linetype.handle;
+        }
+    }
+    let handle = doc.allocate_handle();
+    match doc.line_types.get_mut(name) {
+        Some(linetype) => linetype.handle = handle,
+        None => {
+            let mut linetype = acadrust::tables::LineType::new(name);
+            linetype.handle = handle;
+            doc.line_types.add_or_replace(linetype);
+        }
+    }
+    handle
+}
+
+/// The BLOCK_RECORD handle for a stored block name; empty is `None`, and an
+/// unknown name is reported and left `None` (never a dangling handle).
+fn resolve_block_handle(
+    doc: &CadDocument,
+    name: &str,
+    style_name: &str,
+    role: &str,
+    report: &mut ExportReport,
+) -> Option<Handle> {
+    let name = name.trim();
+    if name.is_empty() {
+        return None;
+    }
+    match doc.block_records.get(name) {
+        Some(record) => Some(record.handle),
+        None => {
+            report.notes.push(ExportDiagnostic {
+                object: None,
+                code: "export.mleader_style_unknown_block".into(),
+                outcome: ExportOutcome::Note,
+                message: format!(
+                    "multileader style '{style_name}': {role} block '{name}' is not in the \
+                     exported BLOCK_RECORD table; no handle is written (the default is used on \
+                     reload)"
+                ),
+            });
+            None
+        }
+    }
+}
 
 /// The ACAD_MLEADERSTYLE dictionary handle.
 pub(crate) fn style_dictionary(doc: &CadDocument) -> Option<Handle> {
@@ -34,6 +263,7 @@ pub(crate) fn existing_style_handle(doc: &CadDocument, name: &str) -> Option<Han
 pub(crate) fn ensure_style_record(
     doc: &mut CadDocument,
     acc: &mut ExportAccumulator,
+    database: &DrawingDatabase,
     style_name: &str,
     geometry: &MultiLeaderGeometry,
     text_style_handle: Handle,
@@ -52,14 +282,15 @@ pub(crate) fn ensure_style_record(
         return (handle, reasons);
     }
 
-    let record = style_record(style_name, geometry, text_style_handle);
     let mut reasons = Vec::new();
 
     let handle = match existing_style_handle(doc, style_name) {
         Some(handle) => {
-            // The document already carries this style (the initial `Standard`
-            // object): keep its identity and replace only the values, so the
-            // name still has exactly one record.
+            // The table pass (or an earlier object) already wrote this style.
+            // Keep its identity and its extended minor-70 columns, and update
+            // only the creation-read values from the entity's resolved
+            // snapshot so a mask-unset field re-resolves to what the entity
+            // shows. A stored row that differs from the snapshot is reported.
             let owner = doc
                 .objects
                 .get(&handle)
@@ -69,7 +300,30 @@ pub(crate) fn ensure_style_record(
                 })
                 .or_else(|| style_dictionary(doc))
                 .unwrap_or(Handle::NULL);
-            let mut record = record;
+            let mut record = match doc.objects.get(&handle) {
+                Some(ObjectType::MultiLeaderStyle(existing)) => existing.clone(),
+                _ => style_record(style_name, geometry, text_style_handle),
+            };
+            if let Some(stored) = database.mleader_style_by_name(style_name) {
+                let mismatch = stored.path_type != geometry.style().path_type
+                    || stored.content_type != content_type_code(geometry.content())
+                    || stored.enable_landing != geometry.style().enable_landing
+                    || stored.dogleg_length != geometry.style().landing_distance
+                    || stored.landing_gap != geometry.style().landing_gap
+                    || stored.arrowhead_size != geometry.style().arrowhead_size
+                    || stored.text_height != geometry.text().height
+                    || stored.left_attachment != geometry.text().left_attachment
+                    || stored.text_angle_type != geometry.style().text_angle_type;
+                if mismatch {
+                    reasons.push(format!(
+                        "MLEADERSTYLE record '{style_name}' was stored with different \
+                         creation values than this entity's resolved snapshot; the DXF has one \
+                         record per name, so the creation-read fields are written from the \
+                         entity's snapshot while the stored extended fields are kept"
+                    ));
+                }
+            }
+            apply_entity_style_values(&mut record, geometry, text_style_handle);
             record.handle = handle;
             record.owner_handle = owner;
             doc.objects
@@ -78,7 +332,7 @@ pub(crate) fn ensure_style_record(
         }
         None => {
             let handle = doc.allocate_handle();
-            let mut record = record;
+            let mut record = style_record(style_name, geometry, text_style_handle);
             record.handle = handle;
             match style_dictionary(doc) {
                 Some(owner) => {
@@ -105,6 +359,39 @@ pub(crate) fn ensure_style_record(
         .insert(key, (style_name.to_string(), geometry.style().clone()));
     (handle, reasons)
 }
+
+/// The `content_type` code of a content kind, mirroring `style_content_type`.
+fn content_type_code(content: &MLeaderContent) -> i16 {
+    match content.kind() {
+        MLeaderContentKind::None => 0,
+        MLeaderContentKind::Block => 1,
+        MLeaderContentKind::Text => 2,
+        MLeaderContentKind::Tolerance => 3,
+    }
+}
+
+/// Copy the creation-read values of one entity snapshot onto an existing style
+/// record, leaving every extended column (colour, linetype, attachment, block,
+/// scale, annotative, default text, …) as stored.
+fn apply_entity_style_values(
+    record: &mut MultiLeaderStyle,
+    geometry: &MultiLeaderGeometry,
+    text_style_handle: Handle,
+) {
+    let style = geometry.style();
+    let text = geometry.text();
+    record.path_type = style_path_type(style.path_type);
+    record.enable_landing = style.enable_landing;
+    record.enable_dogleg = style.enable_dogleg;
+    record.landing_distance = style.landing_distance;
+    record.landing_gap = style.landing_gap;
+    record.arrowhead_size = style.arrowhead_size;
+    record.content_type = style_content_type(geometry.content());
+    record.text_style_handle = Some(text_style_handle);
+    record.text_left_attachment = StyleTextAttachment::from(text.left_attachment);
+    record.text_angle_type = style_text_angle(style.text_angle_type);
+    record.text_height = text.height;
+}
 /// Build the `MLEADERSTYLE` object from the resolved snapshot.
 ///
 /// Values that the entity also writes are derived from the same placeholders as
@@ -118,11 +405,12 @@ pub(crate) fn style_record(
     let text = geometry.text();
     let mut record = MultiLeaderStyle::new(name);
     record.path_type = style_path_type(style.path_type);
-    // `91`/`340`/`92` are the style's own colour/linetype/lineweight, which the
-    // model does not carry; the entity writes the same defaults.
+    // A style with no stored row (the entity names an unknown style): the
+    // declared defaults are ByBlock colour, an explicit ByBlock linetype and
+    // the ByBlock lineweight.
     record.line_color = Color::ByBlock;
     record.line_type_handle = None;
-    record.line_weight = LineWeight::ByLayer;
+    record.line_weight = LineWeight::ByBlock;
     record.enable_landing = style.enable_landing;
     record.enable_dogleg = style.enable_dogleg;
     record.landing_distance = style.landing_distance;
@@ -141,9 +429,9 @@ pub(crate) fn style_record(
     // snapshot field so the record and the entity never disagree when the mask
     // leaves TEXT_HEIGHT to the style.
     record.text_height = text.height;
-    // The style's 142 scale is not in the snapshot (only the entity's tail `45`
-    // is); leave the acadrust default rather than invent a second value.
-    record.scale_factor = 1.0;
+    // The resolved snapshot carries the effective scale factor (`142`); write
+    // it so a mask-unset field re-resolves to what the entity shows.
+    record.scale_factor = style.scale_factor;
     record
 }
 /// The entity `172` code of a content kind (`0` none, `1` block, `2` MText,

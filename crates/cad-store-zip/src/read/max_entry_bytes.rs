@@ -3,8 +3,8 @@ use super::*;
 use crate::minor::{
     FORMAT_MINOR_ATTRIBUTE_TEXT_GENERATION, FORMAT_MINOR_CAST_SHADOWS,
     FORMAT_MINOR_LAYOUT_VIEWPORT_P2, FORMAT_MINOR_MATERIAL_TEXTURES,
-    FORMAT_MINOR_PLOT_DEVICE_STYLE, FORMAT_MINOR_TABLE_CELL_FORMAT_STATE,
-    FORMAT_MINOR_TABLE_STYLE_FIELDS,
+    FORMAT_MINOR_MLEADER_STYLE_EXTENDED, FORMAT_MINOR_PLOT_DEVICE_STYLE,
+    FORMAT_MINOR_TABLE_CELL_FORMAT_STATE, FORMAT_MINOR_TABLE_STYLE_FIELDS,
 };
 
 /// The largest logical or stored entry this build will decode: 1 GiB.
@@ -164,6 +164,19 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Parsed, StoreError> {
     // them would silently accept a document no reader of that minor could have
     // produced (and draw/label the row order or format wrong), while dropping
     // them would lose the data. Refuse instead (ADR-0037 D11/D13).
+    if manifest.format.minor < FORMAT_MINOR_MLEADER_STYLE_EXTENDED
+        && snapshot.has_mleader_style_extended()
+    {
+        return Err(StoreError::new(
+            markers::UNSUPPORTED_MINOR,
+            format!(
+                "the archive is stamped minor {}, but a multileader style row carries an \
+                 extended field that only minor {FORMAT_MINOR_MLEADER_STYLE_EXTENDED} \
+                 models; refusing rather than silently keeping or dropping it",
+                manifest.format.minor
+            ),
+        ));
+    }
     if manifest.format.minor < FORMAT_MINOR_TABLE_STYLE_FIELDS && snapshot.has_table_style_fields()
     {
         return Err(StoreError::new(

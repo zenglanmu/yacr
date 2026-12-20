@@ -5,8 +5,9 @@
 // host remains the authority for names, ranges, Standard/in-use protection and
 // the non-retroactive snapshot rule; this dialog only owns its selection,
 // local draft and client-shaped validation. The Manager keeps the official
-// list/preview/actions layout; Modify edits the nine host fields in the three
-// official tabs (layout model in `properties/mleader-style-layout.ts`).
+// list/preview/actions layout; Modify edits the host fields (base plus the 22
+// extended columns) in the three official tabs (layout model in
+// `properties/mleader-style-layout.ts`).
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons.tsx';
@@ -439,15 +440,6 @@ export function MultileaderStyleDialog({ onClose }: MultileaderStyleDialogProps)
                               ))}
                             </select>
                           </label>
-                          <div className="mleader-style__create-pending" data-pending="true" title={t('mleader_style.annotative_pending')}>
-                            <label className="mleader-style__check">
-                              <input type="checkbox" disabled data-pending="true" />
-                              <span>{t('mleader_style.annotative')}</span>
-                            </label>
-                          </div>
-                          <p className="mleader-style__pending-note" role="status" data-pending="true">
-                            {t('mleader_style.annotative_pending')}
-                          </p>
                           <div className="mleader-style__inline-actions">
                             <Button type="submit" variant="solid" size="xs" disabled={busy}>{t('mleader_style.continue')}</Button>
                             <Button size="xs" disabled={busy} onClick={() => setMode('none')}>{t('mleader_style.cancel')}</Button>
