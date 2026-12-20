@@ -293,6 +293,9 @@ test('the text step keeps its generic semantics for MLEADER — no special case'
     'contextual-mleader.ts',
     'gating-document-scoped.ts',
     'icons.tsx', 'local-selectors.ts', 'mleader-style-layout.ts', 'mleader-style.ts', 'panel-items.ts',
+    // The Purge dialog model lists the MLEADERSTYLE purge category; no leader
+    // tool path.
+    'purge-dialog.ts',
     // The BIM domain ribbon lists the generic MLEADER/QLEADER commands in its
     // annotation panel; it is a listing, not a leader-specific code path.
     'ribbon.ts', 'surfaces.ts',
