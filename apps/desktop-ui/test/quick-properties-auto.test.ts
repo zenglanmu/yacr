@@ -79,11 +79,12 @@ test('statusQpMode and statusQpLocation tolerate older hosts and validate strict
   }
   assert.equal(statusQpLocation({ qpLocation: QP_LOCATION_CURSOR }), 0);
   assert.equal(statusQpLocation({ qpLocation: QP_LOCATION_STATIC }), 1);
-  // Any positive QPMODE turns automatic display on; 0 and negatives are off.
+  // Only QPMODE 1 turns automatic display on; 0, negatives and 2 are off (2 is
+  // CUI-supported object types, which this build cannot evaluate).
   assert.equal(qpModeAutoEnabled(-1), false);
   assert.equal(qpModeAutoEnabled(0), false);
   assert.equal(qpModeAutoEnabled(1), true);
-  assert.equal(qpModeAutoEnabled(2), true);
+  assert.equal(qpModeAutoEnabled(2), false);
 });
 
 test('parseCadStatus validates cad_status.qpMode and qpLocation strictly and optionally', () => {
@@ -102,6 +103,23 @@ test('parseCadStatus validates cad_status.qpMode and qpLocation strictly and opt
   for (const qpLocation of [-1, 2, 0.5, '0', null, Number.NaN]) {
     assert.throws(() => parseCadStatus({ ...empty, qpLocation }), /CAD_STATUS_INVALID/,
       `qpLocation ${String(qpLocation)}`);
+  }
+  // The additive `uiConfig` block is optional (older hosts omit it) but strict
+  // when present.
+  const quickProperties = { quadrant: 'top-right', distancePx: 50, autoCollapse: false, minRows: 3 };
+  assert.deepEqual(parseCadStatus({ ...empty, uiConfig: { quickProperties } }).uiConfig,
+    { quickProperties });
+  for (const uiConfig of [
+    null, 'x', [], {}, { quickProperties: null }, { quickProperties: { ...quickProperties, quadrant: 'Top-Right' } },
+    { quickProperties: { ...quickProperties, distancePx: 401 } },
+    { quickProperties: { ...quickProperties, distancePx: -1 } },
+    { quickProperties: { ...quickProperties, distancePx: 1.5 } },
+    { quickProperties: { ...quickProperties, autoCollapse: 1 } },
+    { quickProperties: { ...quickProperties, minRows: 0 } },
+    { quickProperties: { ...quickProperties, minRows: 31 } },
+  ]) {
+    assert.throws(() => parseCadStatus({ ...empty, uiConfig }), /CAD_STATUS_INVALID/,
+      JSON.stringify(uiConfig));
   }
   // selectionKey is optional but must be a non-empty string when present.
   assert.equal(parseCadStatus({ ...empty, selectionKey: '1:' }).selectionKey, '1:');
@@ -145,10 +163,11 @@ test('QPMODE > 0 auto-shows on selection, clears with the selection and keeps ma
   assert.equal(quickPropertiesVisible(state), true, 'manual open survives selection clear');
   state = manualCloseQuickProperties(state);
   assert.equal(quickPropertiesVisible(state), false);
-  // Negative QPMODE is stored but behaves as off.
+  // Negative QPMODE is stored but behaves as off; QPMODE 2 is stored but does
+  // not auto-show without a CUI object list.
   assert.equal(quickPropertiesAutoEligible(-1), false);
   assert.equal(quickPropertiesAutoEligible(1), true);
-  assert.equal(quickPropertiesAutoEligible(2), true);
+  assert.equal(quickPropertiesAutoEligible(2), false);
 
   // QPMODE 1 with a real selection shows automatically; clearing hides it.
   let auto = withQuickPropertiesStatus(initialQuickPropertiesAutoState(), 1, 'A');
@@ -157,9 +176,9 @@ test('QPMODE > 0 auto-shows on selection, clears with the selection and keeps ma
   auto = withQuickPropertiesStatus(auto, 1, null);
   assert.equal(quickPropertiesAutoVisible(auto), false);
   assert.equal(quickPropertiesVisible(auto), false);
-  // QPMODE 2 (CUI-supported, treated as all objects) is also on.
+  // QPMODE 2 (CUI-supported) cannot be evaluated here and stays off.
   const two = withQuickPropertiesStatus(initialQuickPropertiesAutoState(), 2, 'A');
-  assert.equal(quickPropertiesAutoVisible(two), true);
+  assert.equal(quickPropertiesAutoVisible(two), false);
 });
 
 test('manual close dismisses only the current selection; a new selection reopens', () => {
@@ -192,16 +211,23 @@ test('the store folds status into visibility and keeps manual opens independent'
   // Clearing the selection hides the automatic palette.
   syncQuickPropertiesStatus({ qpMode: 1, selection: empty.selection });
   assert.equal(quickPropertiesPanelSnapshot(), false);
-  // QPMODE 2 behaves as all objects here.
+  // QPMODE 2 does not auto-show without a CUI object list; manual open works.
   syncQuickPropertiesStatus({ qpMode: 2, selection: selectionA });
+  assert.equal(quickPropertiesPanelSnapshot(), false);
+  openQuickPropertiesPanel();
+  assert.equal(quickPropertiesPanelSnapshot(), true);
+  closeQuickPropertiesPanel();
+  assert.equal(quickPropertiesPanelSnapshot(), false);
+  // QPMODE 1 auto-shows; manual close is keyed to the selection.
+  syncQuickPropertiesStatus({ qpMode: 1, selection: selectionA });
   assert.equal(quickPropertiesPanelSnapshot(), true);
   // Manual close is keyed to the selection: same selection stays closed,
   // another selection opens automatically.
   closeQuickPropertiesPanel();
   assert.equal(quickPropertiesPanelSnapshot(), false);
-  syncQuickPropertiesStatus({ qpMode: 2, selection: selectionA });
+  syncQuickPropertiesStatus({ qpMode: 1, selection: selectionA });
   assert.equal(quickPropertiesPanelSnapshot(), false);
-  syncQuickPropertiesStatus({ qpMode: 2, selection: selectionB });
+  syncQuickPropertiesStatus({ qpMode: 1, selection: selectionB });
   assert.equal(quickPropertiesPanelSnapshot(), true);
   // QPMODE 0 with no selection: manual open still works and is not hidden by
   // a selection clear.
@@ -258,7 +284,7 @@ test('the Quick Properties page wires real QPMODE controls and disables unmodell
   assert.ok(component.includes('checked={qpLocation === 1}'));
   assert.ok(component.includes('data-pending="true"'));
   assert.ok(component.includes("t('drafting_settings.qp.mode_two_note')"));
-  assert.ok(component.includes("t('drafting_settings.qp.pending_location')"));
+  assert.ok(component.includes("t('drafting_settings.qp.location_note')"));
   // Palette Location: Cursor-dependent and Static are live QPLOCATION
   // writers; Quadrant and Distance in pixels stay disabled placeholders.
   assert.ok(component.includes("shell.canCommand('SETVAR QPLOCATION 0')"));
@@ -271,8 +297,14 @@ test('the Quick Properties page wires real QPMODE controls and disables unmodell
   assert.ok(component.includes('id="drafting-settings-qp-static"'));
   assert.ok(component.includes('id="drafting-settings-qp-quadrant"'));
   assert.ok(component.includes('id="drafting-settings-qp-distance"'));
-  assert.ok(component.includes('value="Top-Right"'));
-  assert.ok(component.includes('value="50"'));
+  assert.ok(component.includes('QUICK_PROPERTIES_QUADRANT_OPTIONS.map'));
+  assert.ok(component.includes('DEFAULT_QUICK_PROPERTIES_CONFIG.quadrant'));
+  assert.ok(component.includes('id="drafting-settings-qp-collapse"'));
+  assert.ok(component.includes('id="drafting-settings-qp-min-rows"'));
+  assert.ok(component.includes("'qpQuadrant'"));
+  assert.ok(component.includes("'qpDistancePx'"));
+  assert.ok(component.includes("'qpAutoCollapse'"));
+  assert.ok(component.includes("'qpMinRows'"));
   // The Selection Cycling page is a separate real control now; the Quick
   // Properties page still owns no SELECTIONCYCLING write of its own.
   assert.equal(component.includes('selectionCyclingAllowCommand'), true);
@@ -373,8 +405,14 @@ test('the new Quick Properties/Drafting Settings keys exist in both catalogs', a
     'drafting_settings.qp.minimum_rows',
     'drafting_settings.qp.pending_display',
     'drafting_settings.qp.mode_two_note',
-    'drafting_settings.qp.pending_location',
-    'drafting_settings.qp.pending_behavior',
+    'drafting_settings.qp.location_note',
+    'drafting_settings.qp.preferences_unavailable',
+    'drafting_settings.qp.quadrant.top_right',
+    'drafting_settings.qp.quadrant.top_left',
+    'drafting_settings.qp.quadrant.bottom_right',
+    'drafting_settings.qp.quadrant.bottom_left',
+    'drafting_settings.error.qp_distance_invalid',
+    'drafting_settings.error.qp_min_rows_invalid',
     'drafting_settings.qp.hint',
     'drafting_settings.sc.allow',
     'drafting_settings.sc.status',

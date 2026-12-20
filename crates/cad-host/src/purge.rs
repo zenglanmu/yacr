@@ -270,6 +270,13 @@ fn ensure_dim_style_deletable(
             cad_db::DEFAULT_DIM_STYLE_NAME
         )));
     }
+    if current.trim().eq_ignore_ascii_case(row.name.trim()) {
+        return Err(CadError::InvalidInput(format!(
+            "dimstyle.current_undeletable: dimension style '{}' ({}) is the session's current \
+             dimension style and cannot be deleted",
+            row.name, id.0
+        )));
+    }
     let referencing = drawing
         .entities()
         .filter(|entity| match &entity.geometry {
@@ -283,13 +290,6 @@ fn ensure_dim_style_deletable(
         return Err(CadError::InvalidInput(format!(
             "dimstyle.in_use: dimension style '{}' ({}) is still referenced by {referencing} \
              dimension(s); retarget or delete them first",
-            row.name, id.0
-        )));
-    }
-    if current.trim().eq_ignore_ascii_case(row.name.trim()) {
-        return Err(CadError::InvalidInput(format!(
-            "dimstyle.current_undeletable: dimension style '{}' ({}) is the session's current \
-             dimension style and cannot be deleted",
             row.name, id.0
         )));
     }

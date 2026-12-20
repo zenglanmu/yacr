@@ -241,6 +241,10 @@ pub(crate) use feature_history::{reconcile_extrude_values, reconcile_suppression
 pub use app_extended_w9_reports::install_outline_fonts;
 pub use app_measure_object::FULL_TURN_TOLERANCE_RADIANS;
 pub use app_zoom::{canonical_logical_rect, FIT_MARGIN, WINDOW_MARGIN};
+/// Read-only CTB/STB plot style table inspection (acadrust's `plot_style`
+/// codec). Re-exported so the shared UI layer can parse a user-named table
+/// without a new manifest edge; it writes no document and applies no table.
+pub use cad_connector_acadrust::plot_style;
 pub use cad_connector_acadrust::{VendorRecord, VendorSource, VendorXData};
 pub use cad_spatial::{
     BackFacePolicy, GeometryHit, PickItem, PickOptions, PickOutcome, PickReport, SkippedGeometry,

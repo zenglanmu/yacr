@@ -21,7 +21,10 @@
 //! name, arguments and reply shape are unchanged, and
 //! [`bim_query`] is the adapter from its three decoded fields.
 
+use std::path::Path;
 use std::sync::Arc;
+
+use cad_platform::NamedFileError;
 
 use crate::action_recorder::ActionRecorderSnapshot;
 use crate::bim::{BimFilterWire, BimQueryRequest, BimQueryResponse};
@@ -38,6 +41,7 @@ use crate::outliner::OutlinerResponse;
 use crate::overlays::OverlaysResponse;
 use crate::page_setups::PageSetupsResponse;
 use crate::param::ParamListResponse;
+use crate::plot_style::{PlotStyleTableResponse, PLOT_STYLE_TABLE_UNSUPPORTED};
 use crate::purge::PurgeCandidatesResponse;
 use crate::scene::ScenesResponse;
 use crate::texture::TexturesResponse;
@@ -83,6 +87,9 @@ impl CadSession {
             HostReadRequest::PageSetups => Ok(HostReadAnswer::PageSetups(self.page_setups())),
             HostReadRequest::PurgeCandidates => {
                 Ok(HostReadAnswer::PurgeCandidates(self.purge_candidates()))
+            }
+            HostReadRequest::PlotStyleTable { path } => {
+                Ok(HostReadAnswer::PlotStyleTable(self.plot_style_table(path)?))
             }
         }
     }
@@ -172,6 +179,49 @@ impl CadSession {
         PurgeCandidatesResponse::from_host(self.core.purge_candidates())
     }
 
+    /// Inspect one user-named `.ctb`/`.stb` plot style table, read-only.
+    ///
+    /// The session owns the path check and the stable refusal codes but stays
+    /// filesystem-free: [`cad_host::HostResources::read_named_file`] supplies
+    /// the bytes (a browser carrier answers `Unavailable`, reported as
+    /// [`PLOT_STYLE_TABLE_UNSUPPORTED`]), and `cad_app::plot_style` parses them
+    /// with acadrust's `plot_style` codec. Nothing is written to the drawing,
+    /// its revision/history is untouched, and the answer states `readOnly:
+    /// true`, `applied: false`.
+    pub fn plot_style_table(&self, path: &str) -> Result<PlotStyleTableResponse, String> {
+        let trimmed = path.trim();
+        if trimmed.is_empty() {
+            return Err("plotstyle.invalid_path: no plot style table path was given".into());
+        }
+        let has_plot_style_extension = {
+            let name = trimmed.rsplit(['/', '\\']).next().unwrap_or(trimmed);
+            let lower = name.to_ascii_lowercase();
+            lower.ends_with(".ctb") || lower.ends_with(".stb")
+        };
+        if !has_plot_style_extension {
+            return Err(format!(
+                "plotstyle.unsupported_format: `{trimmed}` is not a .ctb or .stb file path"
+            ));
+        }
+        let bytes = match self.core.resources.read_named_file(Path::new(trimmed)) {
+            Ok(bytes) => bytes,
+            Err(NamedFileError::Unavailable) => {
+                return Err(format!(
+                    "{PLOT_STYLE_TABLE_UNSUPPORTED} (this host has no filesystem for a \
+                     user-named file; no plot style table was read)"
+                ))
+            }
+            Err(NamedFileError::Missing(reason)) => {
+                return Err(format!("plotstyle.not_found: {trimmed}: {reason}"))
+            }
+            Err(NamedFileError::Unreadable(reason)) => {
+                return Err(format!("plotstyle.unreadable: {trimmed}: {reason}"))
+            }
+        };
+        let inspection = cad_app::plot_style::inspect_plot_style_table(trimmed, &bytes)?;
+        Ok(PlotStyleTableResponse::from_inspection(trimmed, inspection))
+    }
+
     /// The current CAD-layer frame as lossless PNG bytes.
     ///
     /// One explicit readback on the owner thread: it publishes any prepared
@@ -242,7 +292,8 @@ pub fn bim_query(
         | HostReadAnswer::FullCapture(_)
         | HostReadAnswer::LayerStates(_)
         | HostReadAnswer::PageSetups(_)
-        | HostReadAnswer::PurgeCandidates(_) => Err(format!(
+        | HostReadAnswer::PurgeCandidates(_)
+        | HostReadAnswer::PlotStyleTable(_) => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a BIM query"
         )),
     }
@@ -271,7 +322,8 @@ pub fn param_list(reads: &dyn HostReads) -> Result<ParamListResponse, String> {
         | HostReadAnswer::FullCapture(_)
         | HostReadAnswer::LayerStates(_)
         | HostReadAnswer::PageSetups(_)
-        | HostReadAnswer::PurgeCandidates(_) => Err(format!(
+        | HostReadAnswer::PurgeCandidates(_)
+        | HostReadAnswer::PlotStyleTable(_) => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a parameter list"
         )),
     }
@@ -300,7 +352,8 @@ pub fn action_recorder(reads: &dyn HostReads) -> Result<ActionRecorderSnapshot, 
         | HostReadAnswer::FullCapture(_)
         | HostReadAnswer::LayerStates(_)
         | HostReadAnswer::PageSetups(_)
-        | HostReadAnswer::PurgeCandidates(_) => Err(format!(
+        | HostReadAnswer::PurgeCandidates(_)
+        | HostReadAnswer::PlotStyleTable(_) => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to an action-recorder read"
         )),
     }
@@ -330,7 +383,8 @@ pub fn scenes(reads: &dyn HostReads) -> Result<ScenesResponse, String> {
         | HostReadAnswer::FullCapture(_)
         | HostReadAnswer::LayerStates(_)
         | HostReadAnswer::PageSetups(_)
-        | HostReadAnswer::PurgeCandidates(_) => Err(format!(
+        | HostReadAnswer::PurgeCandidates(_)
+        | HostReadAnswer::PlotStyleTable(_) => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a scenes read"
         )),
     }
@@ -353,7 +407,8 @@ pub fn mechanical_tree(reads: &dyn HostReads) -> Result<MechanicalTreeResponse, 
         | HostReadAnswer::FullCapture(_)
         | HostReadAnswer::LayerStates(_)
         | HostReadAnswer::PageSetups(_)
-        | HostReadAnswer::PurgeCandidates(_) => Err(format!(
+        | HostReadAnswer::PurgeCandidates(_)
+        | HostReadAnswer::PlotStyleTable(_) => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a mechanical tree"
         )),
     }
@@ -381,7 +436,8 @@ pub fn display(reads: &dyn HostReads) -> Result<DisplayResponse, String> {
         | HostReadAnswer::FullCapture(_)
         | HostReadAnswer::LayerStates(_)
         | HostReadAnswer::PageSetups(_)
-        | HostReadAnswer::PurgeCandidates(_) => Err(format!(
+        | HostReadAnswer::PurgeCandidates(_)
+        | HostReadAnswer::PlotStyleTable(_) => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a display read"
         )),
     }
@@ -409,7 +465,8 @@ pub fn outliner(reads: &dyn HostReads) -> Result<OutlinerResponse, String> {
         | HostReadAnswer::FullCapture(_)
         | HostReadAnswer::LayerStates(_)
         | HostReadAnswer::PageSetups(_)
-        | HostReadAnswer::PurgeCandidates(_) => Err(format!(
+        | HostReadAnswer::PurgeCandidates(_)
+        | HostReadAnswer::PlotStyleTable(_) => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to an outliner read"
         )),
     }
@@ -437,7 +494,8 @@ pub fn match_photo(reads: &dyn HostReads) -> Result<MatchPhotoResponse, String> 
         | HostReadAnswer::FullCapture(_)
         | HostReadAnswer::LayerStates(_)
         | HostReadAnswer::PageSetups(_)
-        | HostReadAnswer::PurgeCandidates(_) => Err(format!(
+        | HostReadAnswer::PurgeCandidates(_)
+        | HostReadAnswer::PlotStyleTable(_) => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a match-photo read"
         )),
     }
@@ -465,7 +523,8 @@ pub fn overlays(reads: &dyn HostReads) -> Result<OverlaysResponse, String> {
         | HostReadAnswer::FullCapture(_)
         | HostReadAnswer::LayerStates(_)
         | HostReadAnswer::PageSetups(_)
-        | HostReadAnswer::PurgeCandidates(_) => Err(format!(
+        | HostReadAnswer::PurgeCandidates(_)
+        | HostReadAnswer::PlotStyleTable(_) => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to an overlays read"
         )),
     }
@@ -507,7 +566,8 @@ pub fn materials(reads: &dyn HostReads) -> Result<MaterialsResponse, String> {
         | HostReadAnswer::FullCapture(_)
         | HostReadAnswer::LayerStates(_)
         | HostReadAnswer::PageSetups(_)
-        | HostReadAnswer::PurgeCandidates(_) => Err(format!(
+        | HostReadAnswer::PurgeCandidates(_)
+        | HostReadAnswer::PlotStyleTable(_) => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a materials read"
         )),
     }
@@ -550,7 +610,8 @@ pub fn layer_states(reads: &dyn HostReads) -> Result<LayerStatesResponse, String
         | HostReadAnswer::Capture(_)
         | HostReadAnswer::FullCapture(_)
         | HostReadAnswer::PageSetups(_)
-        | HostReadAnswer::PurgeCandidates(_) => Err(format!(
+        | HostReadAnswer::PurgeCandidates(_)
+        | HostReadAnswer::PlotStyleTable(_) => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a layer-states read"
         )),
     }
@@ -579,7 +640,8 @@ pub fn page_setups(reads: &dyn HostReads) -> Result<PageSetupsResponse, String> 
         | HostReadAnswer::Capture(_)
         | HostReadAnswer::FullCapture(_)
         | HostReadAnswer::LayerStates(_)
-        | HostReadAnswer::PurgeCandidates(_) => Err(format!(
+        | HostReadAnswer::PurgeCandidates(_)
+        | HostReadAnswer::PlotStyleTable(_) => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a page-setups read"
         )),
     }
@@ -624,8 +686,45 @@ pub fn purge_candidates(reads: &dyn HostReads) -> Result<PurgeCandidatesResponse
         | HostReadAnswer::Capture(_)
         | HostReadAnswer::FullCapture(_)
         | HostReadAnswer::LayerStates(_)
-        | HostReadAnswer::PageSetups(_) => Err(format!(
+        | HostReadAnswer::PageSetups(_)
+        | HostReadAnswer::PlotStyleTable(_) => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a purge-candidates read"
+        )),
+    }
+}
+
+/// `cad_plot_style_table`: read-only inspection of one user-named `.ctb`/`.stb`
+/// plot style table file.
+///
+/// One request-carrying read over the shared seam; the session's handler is
+/// [`CadSession::plot_style_table`]. A carrier with no filesystem answers its
+/// own `unsupported-runtime: plotStyleTable` refusal, never an empty table
+/// that would read as "the file has no entries".
+pub fn plot_style_table(
+    reads: &dyn HostReads,
+    path: &str,
+) -> Result<PlotStyleTableResponse, String> {
+    match reads.host_read(&HostReadRequest::PlotStyleTable {
+        path: path.to_string(),
+    })? {
+        HostReadAnswer::PlotStyleTable(response) => Ok(response),
+        HostReadAnswer::BimQuery(_)
+        | HostReadAnswer::ParamList(_)
+        | HostReadAnswer::MechanicalTree(_)
+        | HostReadAnswer::ActionRecorder(_)
+        | HostReadAnswer::Scenes(_)
+        | HostReadAnswer::Display(_)
+        | HostReadAnswer::Outliner(_)
+        | HostReadAnswer::MatchPhoto(_)
+        | HostReadAnswer::Overlays(_)
+        | HostReadAnswer::Materials(_)
+        | HostReadAnswer::Textures(_)
+        | HostReadAnswer::Capture(_)
+        | HostReadAnswer::FullCapture(_)
+        | HostReadAnswer::LayerStates(_)
+        | HostReadAnswer::PageSetups(_)
+        | HostReadAnswer::PurgeCandidates(_) => Err(format!(
+            "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a plot-style-table read"
         )),
     }
 }

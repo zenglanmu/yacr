@@ -174,6 +174,22 @@ impl ViewerConfig {
             ));
         }
         units.unit_context()?;
+        // Quick Properties palette preferences: the distance and row ranges are
+        // refusals by name, never clamped. The quadrant is a closed enum whose
+        // kebab-case tokens are enforced by serde at decode time.
+        let quick_properties = &self.ui.quick_properties;
+        if !QuickPropertiesConfig::DISTANCE_RANGE.contains(&quick_properties.distance_px) {
+            return Err(ConfigError::new(
+                "ui.quickProperties.distancePx",
+                "Quick Properties distance must be an integer pixel count from 0 to 400",
+            ));
+        }
+        if !QuickPropertiesConfig::MIN_ROWS_RANGE.contains(&quick_properties.min_rows) {
+            return Err(ConfigError::new(
+                "ui.quickProperties.minRows",
+                "Quick Properties minimum rows must be an integer from 1 to 30",
+            ));
+        }
         // The recovery interval: `0` disables the writes, one hour is the
         // documented ceiling. Anything above it is refused by name.
         if self.ui.recovery.interval_seconds > RecoveryConfig::MAX_INTERVAL_SECONDS {

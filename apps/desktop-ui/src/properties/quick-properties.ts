@@ -27,12 +27,20 @@ export const QUICK_PROPERTY_KEYS: readonly string[] = Object.freeze([
   'closed', 'vertices', 'visible', 'file', 'pixels',
 ]);
 
-/** Filter a full inspector view down to the compact Quick Properties subset. */
-export function quickPropertiesView(view: PropertiesView): PropertiesView {
+/**
+ * Filter a full inspector view down to the compact Quick Properties subset,
+ * keeping at most `limit` rows (default `QUICK_PROPERTY_LIMIT`). The collapse
+ * preference lowers the limit to the configured minimum rows.
+ */
+export function quickPropertiesView(
+  view: PropertiesView,
+  limit: number = QUICK_PROPERTY_LIMIT,
+): PropertiesView {
   if (view.kind === 'empty') return view;
+  const cap = Math.max(1, Math.min(QUICK_PROPERTY_LIMIT, Math.trunc(limit)));
   const wanted = new Set(QUICK_PROPERTY_KEYS);
   const sections: PropertiesView['sections'][number][] = [];
-  let remaining = QUICK_PROPERTY_LIMIT;
+  let remaining = cap;
   for (const section of view.sections) {
     if (remaining <= 0) break;
     const rows = section.rows.filter(row => wanted.has(row.key)).slice(0, remaining);
@@ -43,7 +51,7 @@ export function quickPropertiesView(view: PropertiesView): PropertiesView {
   if (sections.length === 0) {
     // An entity whose keys are all outside the default subset still gets a
     // compact view of its first rows rather than a blank palette.
-    let fallback = Math.min(6, QUICK_PROPERTY_LIMIT);
+    let fallback = Math.min(6, cap);
     for (const section of view.sections) {
       if (fallback <= 0) break;
       const rows = section.rows.slice(0, fallback);
@@ -53,6 +61,31 @@ export function quickPropertiesView(view: PropertiesView): PropertiesView {
     }
   }
   return { ...view, sections };
+}
+
+/**
+ * Whether the Quick Properties palette is currently folded to `minRows`.
+ * `autoCollapse` off or an older host (`config === null`) never folds; the
+ * pointer entering the palette expands it until it leaves.
+ */
+export function quickPropertiesFolded(
+  config: { readonly autoCollapse: boolean } | null,
+  hovered: boolean,
+): boolean {
+  return config !== null && config.autoCollapse && !hovered;
+}
+
+/**
+ * The visible row limit for the compact view. Folded shows at most
+ * `minRows` rows (capped at `QUICK_PROPERTY_LIMIT`); expanded shows the normal
+ * compact limit.
+ */
+export function quickPropertiesRowLimit(
+  config: { readonly autoCollapse: boolean; readonly minRows: number } | null,
+  hovered: boolean,
+): number {
+  if (!quickPropertiesFolded(config, hovered) || config === null) return QUICK_PROPERTY_LIMIT;
+  return Math.max(1, Math.min(QUICK_PROPERTY_LIMIT, config.minRows));
 }
 
 /** The compact palette width for a viewport width (desktop default 268 px). */

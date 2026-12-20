@@ -24,7 +24,9 @@ import {
   dimStyleApplyFitOption,
   dimStyleApplyTextAlignment,
   dimStyleCenterMarkKind,
+  dimStyleDeleteBlockReason,
   dimStyleDeleteCommand,
+  dimStyleDeleteReasonKey,
   dimStyleDraft,
   dimStyleFieldDescriptionKey,
   dimStyleFieldErrorKey,
@@ -370,7 +372,8 @@ test('the Dimension Style Manager mounts through the shared chrome surface and k
   for (const catalog of [zh, en]) {
     for (const key of ['dim_style.title', 'dim_style.hint', 'dim_style.styles', 'dim_style.current',
       'dim_style.set_current', 'dim_style.new', 'dim_style.rename', 'dim_style.delete',
-      'dim_style.delete_confirm', 'dim_style.standard_undeletable', 'dim_style.new_name',
+      'dim_style.delete_confirm', 'dim_style.standard_undeletable',
+      'dim_style.current_undeletable', 'dim_style.in_use_undeletable', 'dim_style.new_name',
       'dim_style.base_style', 'dim_style.create', 'dim_style.rename_name', 'dim_style.apply_rename',
       'dim_style.text_style', 'dim_style.apply', 'dim_style.reset', 'dim_style.no_document',
       'dim_style.empty', 'dim_style.error.required', 'dim_style.error.invalid_name',
@@ -498,8 +501,8 @@ test('the seven official tabs keep 2024 order and map all 42 stored fields once'
 });
 
 test('unmodeled official fields are pending placeholders in official tab order', () => {
-  assert.equal(DIM_STYLE_PENDING_ENTRIES.length, 49);
-  assert.equal(new Set(DIM_STYLE_PENDING_ENTRIES.map(entry => entry.id)).size, 49);
+  assert.equal(DIM_STYLE_PENDING_ENTRIES.length, 48);
+  assert.equal(new Set(DIM_STYLE_PENDING_ENTRIES.map(entry => entry.id)).size, 48);
   for (const entry of DIM_STYLE_PENDING_ENTRIES) {
     assert.equal(typeof entry.labelKey, 'string', entry.id);
     assert.ok(en[entry.labelKey]?.trim().length > 0, `en:${entry.labelKey}`);
@@ -528,10 +531,53 @@ test('unmodeled official fields are pending placeholders in official tab order',
     ['breakSize', 'radiusJogAngle', 'linearJogHeight'],
   );
   assert.equal(dimStyleTabPending('primaryUnits').length, 6);
-  assert.equal(dimStyleTabPending('alternateUnits').length, 14);
+  assert.equal(dimStyleTabPending('alternateUnits').length, 13);
   assert.equal(dimStyleTabPending('tolerances').length, 15);
   assert.ok(dimStyleTabPending('alternateUnits').some(entry => entry.id === 'displayAlternateUnits'));
   assert.ok(dimStyleTabPending('tolerances').some(entry => entry.id === 'toleranceMethod'));
+  // Official variable keys for the alternate-units placeholders are the real
+  // ones: DIMALTU is the alternate unit format and DIMAPOST is the single
+  // alternate prefix/suffix template (there is no DIMALUNIT/DIMALTPRE/DIMALTPOST).
+  const altUnitFormat = DIM_STYLE_PENDING_ENTRIES.find(entry => entry.id === 'altUnitFormat');
+  assert.equal(altUnitFormat?.variable, 'DIMALTU');
+  const altPostfix = DIM_STYLE_PENDING_ENTRIES.find(entry => entry.id === 'altPostfix');
+  assert.equal(altPostfix?.variable, 'DIMAPOST');
+  assert.equal(altPostfix?.labelKey, 'dim_style.pending.alt_postfix');
+  assert.ok(en[altPostfix.labelKey].trim().length > 0);
+  assert.ok(zh[altPostfix.labelKey].trim().length > 0);
+  assert.equal(DIM_STYLE_PENDING_ENTRIES.some(entry => entry.id === 'altPrefix' || entry.id === 'altSuffix'), false,
+    'one DIMAPOST template replaces the two nonexistent prefix/suffix variables');
+  const pendingVariables = DIM_STYLE_PENDING_ENTRIES
+    .map(entry => entry.variable)
+    .filter((variable): variable is string => typeof variable === 'string');
+  for (const drifted of ['DIMALUNIT', 'DIMALTPRE', 'DIMALTPOST']) {
+    assert.equal(pendingVariables.includes(drifted), false, drifted);
+  }
+});
+
+test('Delete is blocked for Standard, current and in-use rows in host order', () => {
+  const row = { name: 'Detail', current: false, inUse: false };
+  assert.equal(dimStyleDeleteBlockReason(null), null);
+  assert.equal(dimStyleDeleteBlockReason(undefined), null);
+  assert.equal(dimStyleDeleteBlockReason(row), null);
+  assert.equal(dimStyleDeleteBlockReason({ ...row, name: 'standard' }), 'standard');
+  assert.equal(dimStyleDeleteBlockReason({ ...row, name: 'Standard', current: true, inUse: true }), 'standard',
+    'Standard wins over current and in-use');
+  assert.equal(dimStyleDeleteBlockReason({ ...row, current: true }), 'current');
+  assert.equal(dimStyleDeleteBlockReason({ ...row, current: true, inUse: true }), 'current',
+    'current wins over in-use');
+  assert.equal(dimStyleDeleteBlockReason({ ...row, inUse: true }), 'inUse');
+  assert.equal(dimStyleDeleteBlockReason({ ...row, inUse: undefined }), null,
+    'an older host without usage counts is not guessed');
+  assert.equal(dimStyleDeleteReasonKey('standard'), 'dim_style.standard_undeletable');
+  assert.equal(dimStyleDeleteReasonKey('current'), 'dim_style.current_undeletable');
+  assert.equal(dimStyleDeleteReasonKey('inUse'), 'dim_style.in_use_undeletable');
+  for (const catalog of [zh, en]) {
+    for (const key of ['dim_style.standard_undeletable', 'dim_style.current_undeletable',
+      'dim_style.in_use_undeletable']) {
+      assert.ok(catalog[key]?.trim().length > 0, key);
+    }
+  }
 });
 
 test('derived official radios map to real host variables without losing stored values', () => {
@@ -654,6 +700,9 @@ test('manager, modify tabs and compare sources match the official layout contrac
   assert.ok(dialog.includes("t('dim_style.modify')"));
   assert.ok(dialog.includes("t('dim_style.override')"));
   assert.ok(dialog.includes("t('dim_style.compare')"));
+  assert.ok(dialog.includes('dimStyleDeleteBlockReason'));
+  assert.ok(dialog.includes('dimStyleDeleteReasonKey'));
+  assert.ok(dialog.includes('deleteBlockReason !== null'));
   assert.ok(dialog.includes("t('dim_style.preview_of'"));
   assert.ok(dialog.includes("t('dim_style.description')"));
   assert.ok(dialog.includes("t('dim_style.list')"));

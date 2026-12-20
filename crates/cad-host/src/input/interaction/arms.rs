@@ -478,7 +478,17 @@ impl HostCore {
                 };
                 // A wheel notch is **continuous** navigation: it runs the same
                 // `ZoomAt` command but must not record a `ZOOM PREVIOUS` step.
-                self.zoom_continuously((1.0 + delta_logical[1] * 0.0015).clamp(0.2, 5.0), point)?;
+                //
+                // `ZOOMWHEEL`: 0 (default) zooms in on a positive host delta
+                // (wheel forward), 1 reverses the direction. The setting is a
+                // persisted registry-style preference mirrored into the session;
+                // read per notch so a write is live on the next scroll.
+                let scroll = if self.zoom_wheel() {
+                    -delta_logical[1]
+                } else {
+                    delta_logical[1]
+                };
+                self.zoom_continuously((1.0 + scroll * 0.0015).clamp(0.2, 5.0), point)?;
                 InteractionOutcome::ScrollObserved
             }
             // Two-finger pinch: a navigation takeover, never a capture and never a

@@ -205,6 +205,7 @@ pub(crate) fn assemble_status(
         active_scale: None,
         multiline_styles: Vec::new(),
         navigation,
+        ui_config: None,
         pending_prompt,
         // The host owns no Make 2D job here: `CadSession::snapshot` projects the
         // live job progress (never inferred).

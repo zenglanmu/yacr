@@ -108,6 +108,9 @@ impl HostCore {
         let previous_hatch_assoc = self.controller.borrow().session.hatch_assoc();
         let previous_vplayer_overrides_mode =
             self.controller.borrow().session.vplayer_overrides_mode();
+        let previous_qp_mode = self.controller.borrow().session.qp_mode();
+        let previous_qp_location = self.controller.borrow().session.qp_location();
+        let previous_zoom_wheel = self.controller.borrow().session.zoom_wheel_reversed();
         self.viewer_config.borrow_mut().clear_user_preference();
         // The seven dynamic-input session mirrors follow the cleared preference
         // (their documented defaults), so a later status/`SETVAR` read cannot
@@ -126,6 +129,25 @@ impl HostCore {
             .borrow_mut()
             .session
             .set_vplayer_overrides_mode(true);
+        // `ZOOMWHEEL` is a persisted root preference too: a real clear drops
+        // the leaf and returns the session mirror to its `0` default.
+        self.controller
+            .borrow_mut()
+            .session
+            .set_zoom_wheel_reversed(false);
+        // `QPMODE`/`QPLOCATION` are persisted registry-style root preferences:
+        // a real clear drops both leaves and returns the session mirrors to
+        // their documented `-1`/`0` defaults.
+        self.controller
+            .borrow_mut()
+            .session
+            .set_qp_mode(i32::from(cad_app::SessionState::DEFAULT_QP_MODE))
+            .expect("the documented QPMODE default is in range");
+        self.controller
+            .borrow_mut()
+            .session
+            .set_qp_location(cad_app::SessionState::DEFAULT_QP_LOCATION)
+            .expect("the documented QPLOCATION default is valid");
         // The renderer backend choice is a user preference too, even though it
         // is not a `ViewerConfig` leaf: a real clear resets it to the `auto`
         // default and removes the leaf from the durable document. The five
@@ -156,6 +178,20 @@ impl HostCore {
                 .borrow_mut()
                 .session
                 .set_vplayer_overrides_mode(previous_vplayer_overrides_mode);
+            self.controller
+                .borrow_mut()
+                .session
+                .set_zoom_wheel_reversed(previous_zoom_wheel);
+            self.controller
+                .borrow_mut()
+                .session
+                .set_qp_mode(i32::from(previous_qp_mode))
+                .expect("a stored QPMODE is in range");
+            self.controller
+                .borrow_mut()
+                .session
+                .set_qp_location(previous_qp_location)
+                .expect("a stored QPLOCATION is valid");
             return Err(preference_persist_refusal(&error));
         }
         self.sync_render()

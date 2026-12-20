@@ -587,21 +587,17 @@ pub struct CadStatus {
     /// bits are stored and preserved verbatim but take no part in filtering.
     /// Written with `SETVAR OSMODE <n>`; independent of [`Self::snap_enabled`].
     pub osnap_mode: u16,
-    /// The session Quick Properties mode (`QPMODE`), always present.
-    ///
-    /// Session/display state only; the AutoCAD 2024 initial value is `-1`
-    /// (off but retained). `0` = off for all objects, `1` = on for all objects,
-    /// `2` = only objects with CUI-supported quick properties (this build has
-    /// no CUI object list, so the chrome treats it as all objects and says
-    /// so), negative = off but the value is stored. Written with
-    /// `SETVAR QPMODE <n>`.
+    /// The Quick Properties mode (`QPMODE`), always present, mirrored from the
+    /// persisted `qpMode` preference (initial value `-1`, off but retained).
+    /// `1` auto-shows for all objects; `2` (CUI-supported object types) is
+    /// stored but does not auto-show because this build has no CUI object list.
+    /// Written with `SETVAR QPMODE <n>`.
     pub qp_mode: i16,
-    /// The session Quick Properties location mode (`QPLOCATION`), always
-    /// present. `0` = cursor-dependent (initial value), `1` = static.
-    ///
-    /// Session state only; written with `SETVAR QPLOCATION <n>`. Stored and
-    /// projected verbatim; this build does not yet move the floating palette
-    /// with the pointer.
+    /// The Quick Properties location mode (`QPLOCATION`), always present,
+    /// mirrored from the persisted `qpLocation` preference: `0` =
+    /// cursor-dependent (initial value), `1` = static. Written with
+    /// `SETVAR QPLOCATION <n>`; the chrome moves the palette with the pointer
+    /// for `0` and uses the fixed default placement for `1`.
     pub qp_location: u8,
     /// The session selection-cycling block (`SELECTIONCYCLING` and the live
     /// overlap stack), or `null` when the host reports no session.
@@ -971,6 +967,11 @@ pub struct CadStatus {
     /// The host's real navigation/ViewCube switches (see [`CadNavigation`]);
     /// always present, never `null`.
     pub navigation: CadNavigation,
+    /// The additive user-profile UI preference projection (Quick Properties
+    /// quadrant, distance, auto-collapse and minimum rows); absent on an older
+    /// host.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ui_config: Option<CadUiConfig>,
     /// Screen-normalized constraint anchors (empty omitted).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub constraint_glyphs: Vec<CadConstraintGlyph>,

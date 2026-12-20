@@ -77,6 +77,7 @@ pub fn unsupported_status(error: Option<String>) -> CadStatus {
         // session: QPMODE -1 (off, retained) and QPLOCATION 0.
         qp_mode: cad_app::SessionState::DEFAULT_QP_MODE,
         qp_location: cad_app::SessionState::DEFAULT_QP_LOCATION,
+        ui_config: None,
         // No session means no SELECTIONCYCLING value and no overlap stack: the
         // additive block is absent rather than a fabricated off state.
         selection_cycling: None,

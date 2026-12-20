@@ -31,6 +31,12 @@ import {
   statusOsnapMode,
 } from '../cad/cad-status-shape.ts';
 import { DraftingSettingsBoundary } from './drafting-settings-placeholders.tsx';
+import {
+  DEFAULT_QUICK_PROPERTIES_CONFIG,
+  parseQuickPropertiesDistanceText,
+  parseQuickPropertiesMinRowsText,
+  statusQuickPropertiesConfig,
+} from '../cad/quick-properties-config.ts';
 import { SnapGridTab } from './drafting-settings-snap-grid-tab.tsx';
 import { PolarTrackingTab } from './drafting-settings-polar-tracking-tab.tsx';
 import {
@@ -77,6 +83,17 @@ export const DRAFTING_SETTINGS_TABS: readonly DraftingSettingsTab[] = Object.fre
   { id: 'selectionCycling', labelKey: 'drafting_settings.tab.selection_cycling', icon: 'select' },
 ]);
 
+/** The four Quick Properties quadrant tokens with their catalog labels. */
+export const QUICK_PROPERTIES_QUADRANT_OPTIONS: readonly {
+  readonly token: string;
+  readonly labelKey: string;
+}[] = Object.freeze([
+  { token: 'top-right', labelKey: 'drafting_settings.qp.quadrant.top_right' },
+  { token: 'top-left', labelKey: 'drafting_settings.qp.quadrant.top_left' },
+  { token: 'bottom-right', labelKey: 'drafting_settings.qp.quadrant.bottom_right' },
+  { token: 'bottom-left', labelKey: 'drafting_settings.qp.quadrant.bottom_left' },
+]);
+
 const PANEL_ID = 'drafting-settings-panel';
 const TAB_ID_PREFIX = 'drafting-settings-tab-';
 
@@ -108,6 +125,8 @@ export function DraftingSettingsDialog({ onClose }: DraftingSettingsDialogProps)
   const [polarDistanceInput, setPolarDistanceInput] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [qpDistanceInput, setQpDistanceInput] = useState<string | null>(null);
+  const [qpMinRowsInput, setQpMinRowsInput] = useState<string | null>(null);
 
   // Every control below reads the host report; nothing is seeded from a local
   // mirror. An absent field disables its control (or the page) instead of
@@ -138,12 +157,27 @@ export function DraftingSettingsDialog({ onClose }: DraftingSettingsDialogProps)
   const pointerInput = (mode & 1) !== 0;
   const dimensionInput = (mode & 2) !== 0;
   const dynamicPrompt = statusDynamicPrompt(status);
-  // Quick Properties session tokens: the checkbox mirrors QPMODE > 0 (so 2,
-  // the CUI-supported mode, reads as on for all objects here), and QPLOCATION
-  // is only echoed into the disabled placement radios.
+  // Quick Properties tokens and preferences: the checkbox mirrors QPMODE 1
+  // (2 is stored but cannot be evaluated without a CUI object list, so it is
+  // not shown as on), QPLOCATION 0/1 writes placement, and the four palette
+  // preferences come from the additive `cad_status.uiConfig` projection (an
+  // older host omits it, disabling those controls).
   const qpMode = statusQpMode(status);
   const qpLocation = statusQpLocation(status);
-  const qpOn = qpMode !== null && qpMode > 0;
+  const qpOn = qpMode === 1;
+  const qpConfig = statusQuickPropertiesConfig(status);
+  const qpDistanceText = qpDistanceInput
+    ?? String(qpConfig?.distancePx ?? DEFAULT_QUICK_PROPERTIES_CONFIG.distancePx);
+  const qpDistanceErrorKey = qpDistanceInput !== null
+    && parseQuickPropertiesDistanceText(qpDistanceText) === null
+    ? 'drafting_settings.error.qp_distance_invalid'
+    : null;
+  const qpMinRowsText = qpMinRowsInput
+    ?? String(qpConfig?.minRows ?? DEFAULT_QUICK_PROPERTIES_CONFIG.minRows);
+  const qpMinRowsErrorKey = qpMinRowsInput !== null
+    && parseQuickPropertiesMinRowsText(qpMinRowsText) === null
+    ? 'drafting_settings.error.qp_min_rows_invalid'
+    : null;
   // Selection cycling: the sysvar and the **real** overlap stack are projected
   // by the host (`cad_status.selectionCycling`). Only the "Allow selection
   // cycling" checkbox is a live control; the list box itself is drawn at a
@@ -194,6 +228,8 @@ export function DraftingSettingsDialog({ onClose }: DraftingSettingsDialogProps)
   const dynamicDisabled = busy || !hasStatus;
   const qpDisabled = busy || !hasDocument || qpMode === null || !qpAdmitted;
   const qpLocationDisabled = busy || !hasDocument || qpLocation === null || !qpLocationAdmitted;
+  const qpPrefsDisabled = busy || !hasDocument || qpConfig === null;
+  const qpPlacementDisabled = qpPrefsDisabled || qpLocation !== 0;
   const polarTrackingDisabled = busy || !hasDocument || !polarKnown || !polarAdmitted;
   const polarIncrementDisabled = busy || !hasDocument || !polarKnown || !polarIncrementAdmitted;
   const polarAdditionalDisabled = busy || !hasDocument || !polarKnown || !polarModeAdmitted;
@@ -333,6 +369,65 @@ export function DraftingSettingsDialog({ onClose }: DraftingSettingsDialogProps)
     // optimistic mirror exists.
     if (qpLocationDisabled || qpLocation === location) return;
     await runCommand(`SETVAR QPLOCATION ${location}`);
+  }
+
+  async function writeQuickPropertiesSetting(
+    key: 'qpQuadrant' | 'qpDistancePx' | 'qpAutoCollapse' | 'qpMinRows',
+    value: string | number | boolean,
+  ): Promise<boolean> {
+    if (qpPrefsDisabled) return false;
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await writeSetting(invoke, key, value);
+      if (result.kind !== 'accepted') {
+        setError(t('drafting_settings.error.settings_refused', { reason: result.code }));
+        return false;
+      }
+      return true;
+    } catch (reason) {
+      setError(t('drafting_settings.error.settings_refused', { reason: reasonText(reason) }));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function selectQuickPropertiesQuadrant(token: string) {
+    if (qpPlacementDisabled || qpConfig === null || qpConfig.quadrant === token) return;
+    await writeQuickPropertiesSetting('qpQuadrant', token);
+  }
+
+  async function commitQuickPropertiesDistance() {
+    if (qpDistanceInput === null || qpConfig === null) return;
+    const parsed = parseQuickPropertiesDistanceText(qpDistanceInput);
+    if (parsed === null) return;
+    if (parsed === qpConfig.distancePx) {
+      setQpDistanceInput(null);
+      return;
+    }
+    if (qpPlacementDisabled) return;
+    if (await writeQuickPropertiesSetting('qpDistancePx', parsed)) {
+      setQpDistanceInput(null);
+    }
+  }
+
+  async function commitQuickPropertiesMinRows() {
+    if (qpMinRowsInput === null || qpConfig === null) return;
+    const parsed = parseQuickPropertiesMinRowsText(qpMinRowsInput);
+    if (parsed === null) return;
+    if (parsed === qpConfig.minRows) {
+      setQpMinRowsInput(null);
+      return;
+    }
+    if (await writeQuickPropertiesSetting('qpMinRows', parsed)) {
+      setQpMinRowsInput(null);
+    }
+  }
+
+  async function toggleQuickPropertiesCollapse(next: boolean) {
+    if (qpPrefsDisabled || qpConfig === null || qpConfig.autoCollapse === next) return;
+    await writeQuickPropertiesSetting('qpAutoCollapse', next);
   }
 
   // Polar tracking: F10 through the same `SETVAR AUTOSNAP <mask>` write the
@@ -696,25 +791,35 @@ export function DraftingSettingsDialog({ onClose }: DraftingSettingsDialogProps)
                         onChange={() => { void selectQuickPropertiesLocation(0); }} />
                       <span>{t('drafting_settings.qp.cursor_dependent')}</span>
                     </label>
-                    <label className="drafting-settings__radio-row" data-pending="true">
-                      <input id="drafting-settings-qp-quadrant" type="radio"
-                        name="drafting-settings-qp-location" checked={false}
-                        disabled readOnly data-pending="true" />
-                      <span>{t('drafting_settings.qp.quadrant')}</span>
-                      <input className="drafting-settings__inline-input" type="text" value="Top-Right"
-                        readOnly disabled aria-label={t('drafting_settings.qp.quadrant')} data-pending="true" />
-                      <span className="drafting-settings__pending-tag">{t('drafting_settings.pending_tag')}</span>
-                    </label>
-                    <label className="drafting-settings__radio-row" data-pending="true">
-                      <input id="drafting-settings-qp-distance" type="radio"
-                        name="drafting-settings-qp-location" checked={false}
-                        disabled readOnly data-pending="true" />
-                      <span>{t('drafting_settings.qp.distance_pixels')}</span>
-                      <input className="drafting-settings__inline-input" type="text" value="50"
-                        readOnly disabled aria-label={t('drafting_settings.qp.distance_pixels')}
-                        data-pending="true" />
-                      <span className="drafting-settings__pending-tag">{t('drafting_settings.pending_tag')}</span>
-                    </label>
+                    <div className="drafting-settings__qp-subrow">
+                      <label htmlFor="drafting-settings-qp-quadrant">{t('drafting_settings.qp.quadrant')}</label>
+                      <select id="drafting-settings-qp-quadrant" className="drafting-settings__inline-input"
+                        value={qpConfig?.quadrant ?? DEFAULT_QUICK_PROPERTIES_CONFIG.quadrant}
+                        disabled={qpPlacementDisabled}
+                        onChange={event => { void selectQuickPropertiesQuadrant(event.target.value); }}>
+                        {QUICK_PROPERTIES_QUADRANT_OPTIONS.map(option => (
+                          <option key={option.token} value={option.token}>{t(option.labelKey)}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="drafting-settings__qp-subrow">
+                      <label htmlFor="drafting-settings-qp-distance">{t('drafting_settings.qp.distance_pixels')}</label>
+                      <input id="drafting-settings-qp-distance" className="drafting-settings__inline-input"
+                        type="text" inputMode="numeric" value={qpDistanceText}
+                        disabled={qpPlacementDisabled}
+                        aria-invalid={qpDistanceErrorKey !== null}
+                        onChange={event => setQpDistanceInput(event.target.value)}
+                        onKeyDown={event => {
+                          if (event.key === 'Enter') {
+                            event.preventDefault();
+                            void commitQuickPropertiesDistance();
+                          } else if (event.key === 'Escape') setQpDistanceInput(null);
+                        }}
+                        onBlur={() => { void commitQuickPropertiesDistance(); }} />
+                      {qpDistanceErrorKey ? (
+                        <p className="drafting-settings__error" role="alert">{t(qpDistanceErrorKey)}</p>
+                      ) : null}
+                    </div>
                     <label className="drafting-settings__radio-row">
                       <input id="drafting-settings-qp-static" type="radio"
                         name="drafting-settings-qp-location" checked={qpLocation === 1}
@@ -722,22 +827,37 @@ export function DraftingSettingsDialog({ onClose }: DraftingSettingsDialogProps)
                         onChange={() => { void selectQuickPropertiesLocation(1); }} />
                       <span>{t('drafting_settings.qp.static')}</span>
                     </label>
-                    <p className="drafting-settings__note">{t('drafting_settings.qp.pending_location')}</p>
+                    <p className="drafting-settings__note">{t('drafting_settings.qp.location_note')}</p>
                     <h3 className="drafting-settings__section">{t('drafting_settings.qp.palette_behavior')}</h3>
-                    <div className="drafting-settings__pending-group" data-pending="true">
-                      <label className="drafting-settings__check" data-pending="true">
-                        <input type="checkbox" checked={false} disabled data-pending="true" onChange={() => {}} />
-                        <span>{t('drafting_settings.qp.collapse_automatically')}</span>
-                      </label>
-                      <label className="drafting-settings__radio-row" data-pending="true">
-                        <span>{t('drafting_settings.qp.minimum_rows')}</span>
-                        <input className="drafting-settings__inline-input" type="text" value="3"
-                          readOnly disabled aria-label={t('drafting_settings.qp.minimum_rows')}
-                          data-pending="true" />
-                      </label>
-                      <span className="drafting-settings__pending-tag">{t('drafting_settings.pending_tag')}</span>
+                    <label className="drafting-settings__check">
+                      <input id="drafting-settings-qp-collapse" type="checkbox"
+                        checked={qpConfig?.autoCollapse ?? false} disabled={qpPrefsDisabled}
+                        onChange={event => { void toggleQuickPropertiesCollapse(event.target.checked); }} />
+                      <span>{t('drafting_settings.qp.collapse_automatically')}</span>
+                    </label>
+                    <div className="drafting-settings__qp-subrow">
+                      <label htmlFor="drafting-settings-qp-min-rows">{t('drafting_settings.qp.minimum_rows')}</label>
+                      <input id="drafting-settings-qp-min-rows" className="drafting-settings__inline-input"
+                        type="text" inputMode="numeric" value={qpMinRowsText}
+                        disabled={qpPrefsDisabled}
+                        aria-invalid={qpMinRowsErrorKey !== null}
+                        onChange={event => setQpMinRowsInput(event.target.value)}
+                        onKeyDown={event => {
+                          if (event.key === 'Enter') {
+                            event.preventDefault();
+                            void commitQuickPropertiesMinRows();
+                          } else if (event.key === 'Escape') setQpMinRowsInput(null);
+                        }}
+                        onBlur={() => { void commitQuickPropertiesMinRows(); }} />
+                      {qpMinRowsErrorKey ? (
+                        <p className="drafting-settings__error" role="alert">{t(qpMinRowsErrorKey)}</p>
+                      ) : null}
                     </div>
-                    <p className="drafting-settings__note">{t('drafting_settings.qp.pending_behavior')}</p>
+                    {qpConfig === null ? (
+                      <p className="drafting-settings__notice" role="status">
+                        {t('drafting_settings.qp.preferences_unavailable')}
+                      </p>
+                    ) : null}
                     <p className="drafting-settings__note">{t('drafting_settings.qp.hint')}</p>
                   </section>
                 )}

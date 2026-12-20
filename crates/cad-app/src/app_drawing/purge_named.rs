@@ -785,8 +785,9 @@ fn ensure_text_style_deletable(
     Ok(())
 }
 
-/// Refuse a DIMSTYLE delete that would drop a protected default, a referenced
-/// style or the session's current style.
+/// Refuse a DIMSTYLE delete that would drop a protected default, the session's
+/// current style or a referenced style, in that order (`Standard -> current ->
+/// in-use`, matching the DIMSTYLE DELETE command path and the Manager UI).
 ///
 /// The rules mirror `cad-db`'s `validate_dim_style_batch` delete checks
 /// (`Standard` and a dimension snapshot naming the style); the current-style
@@ -808,6 +809,13 @@ fn ensure_dim_style_deletable(
              style dimension creation resolves and cannot be deleted"
         )));
     }
+    if current.trim().eq_ignore_ascii_case(row.name.trim()) {
+        return Err(CadError::InvalidInput(format!(
+            "dimstyle.current_undeletable: dimension style '{}' ({}) is the session's current \
+             dimension style and cannot be deleted",
+            row.name, id.0
+        )));
+    }
     let referencing = drawing
         .entities()
         .filter(|entity| match &entity.geometry {
@@ -821,13 +829,6 @@ fn ensure_dim_style_deletable(
         return Err(CadError::InvalidInput(format!(
             "dimstyle.in_use: dimension style '{}' ({}) is still referenced by {referencing} \
              dimension(s); retarget or delete them first",
-            row.name, id.0
-        )));
-    }
-    if current.trim().eq_ignore_ascii_case(row.name.trim()) {
-        return Err(CadError::InvalidInput(format!(
-            "dimstyle.current_undeletable: dimension style '{}' ({}) is the session's current \
-             dimension style and cannot be deleted",
             row.name, id.0
         )));
     }

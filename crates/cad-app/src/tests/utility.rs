@@ -19,6 +19,7 @@ mod purge_more;
 mod rename_of_an_unknown_name_is_a_named_refusal;
 mod selection_cycling_sysvar;
 mod vplayer_overrides_sysvar;
+mod zoomwheel_sysvar;
 pub(crate) use entity::{
     app_with_purge_fixture, codes, entity, entity_count, execute, layer_names,
     named_purge_block_removes_unused_refuses_used_and_undoes_in_one_step,

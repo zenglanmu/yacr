@@ -234,6 +234,13 @@ macro_rules! cad_wire_registry {
             // Writes go through `PURGE <KIND> [<name>...]`. A carrier with no
             // lane answers `unsupported-runtime: purgeCandidates`.
             @row(shared, reads, NoArgs, cad_purge_candidates, { }, $crate::purge::PurgeCandidatesResponse, { $crate::session::host_read::purge_candidates(reads) })
+            // The Plot Style Table inspector's read: one request-carrying read
+            // (`kind: "plotStyleTable"`) of one user-named `.ctb`/`.stb` file.
+            // The native host reads the file through its user-named-file
+            // bridge and acadrust parses it read-only; nothing is written to
+            // the drawing and no table is applied. A carrier with no
+            // filesystem answers `unsupported-runtime: plotStyleTable`.
+            @row(shared, reads, PlotStyleTableArgs, cad_plot_style_table, { arg(req, path, String) }, $crate::plot_style::PlotStyleTableResponse, { $crate::session::host_read::plot_style_table(reads, &path) })
             @row(shared, sink, LayerVisibleArgs, cad_set_layer_visible, { arg(req, name, String) arg(req, visible, bool) }, $crate::session::wire::CadCommandAck, { $crate::session::wire::set_layer_visible(sink, &name, visible) })
             @row(shared, sink, NoArgs, cad_restore_layers, { }, $crate::session::wire::CadCommandAck, { $crate::session::wire::restore_layers(sink) })
             @row(shared, sink, ActiveLayerArgs, cad_set_active_layer, { arg(req, name, String) }, $crate::session::wire::CadCommandAck, { $crate::session::wire::set_active_layer(sink, &name) })

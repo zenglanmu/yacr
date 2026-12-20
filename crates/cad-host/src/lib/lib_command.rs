@@ -63,7 +63,54 @@ impl HostCore {
                 self.note_post_commit_error(&error);
             }
         }
+        if result.is_ok() && sync_dyn_preferences {
+            if let Err(error) = self.sync_qp_preferences() {
+                self.note_post_commit_error(&error);
+            }
+        }
+        if result.is_ok() && sync_dyn_preferences {
+            if let Err(error) = self.sync_zoom_wheel_preference() {
+                self.note_post_commit_error(&error);
+            }
+        }
         result
+    }
+
+    /// Persist a `QPMODE`/`QPLOCATION` mirror change made by a multi-assignment
+    /// `SYSVDLG` apply/restore (a single `SETVAR` or `SYSVDLG` edit already
+    /// writes through the host setting directly).
+    ///
+    /// No write happens when both mirrors already equal the effective root
+    /// preferences. A failed persistence restores the mirrors so the session
+    /// never reports a value the preference file did not store.
+    fn sync_qp_preferences(&self) -> CadResult<()> {
+        let (session_mode, session_location) = {
+            let controller = self.controller.borrow();
+            (controller.session.qp_mode(), controller.session.qp_location())
+        };
+        let effective_mode = self.qp_mode();
+        if session_mode != effective_mode {
+            if let Err(error) = self.apply_qp_mode(session_mode) {
+                self.controller
+                    .borrow_mut()
+                    .session
+                    .set_qp_mode(i32::from(effective_mode))
+                    .expect("a stored QPMODE is in range");
+                return Err(error);
+            }
+        }
+        let effective_location = self.qp_location();
+        if session_location != effective_location {
+            if let Err(error) = self.apply_qp_location(session_location) {
+                self.controller
+                    .borrow_mut()
+                    .session
+                    .set_qp_location(effective_location)
+                    .expect("a stored QPLOCATION is valid");
+                return Err(error);
+            }
+        }
+        Ok(())
     }
 
     /// Persist a `HPASSOC` session-mirror change made by a multi-assignment
@@ -107,6 +154,29 @@ impl HostCore {
                 .borrow_mut()
                 .session
                 .set_vplayer_overrides_mode(effective);
+            return Err(error);
+        }
+        Ok(())
+    }
+
+    /// Persist a `ZOOMWHEEL` session-mirror change made by a multi-assignment
+    /// `SYSVDLG` apply/restore (a single `SETVAR` / `SYSVDLG` edit already
+    /// writes through the host setting directly).
+    ///
+    /// No write happens when the mirror already equals the effective root
+    /// preference. A failed persistence restores the mirror so the session does
+    /// not report a value the preference file never stored.
+    fn sync_zoom_wheel_preference(&self) -> CadResult<()> {
+        let session_value = self.controller.borrow().session.zoom_wheel_reversed();
+        let effective = self.zoom_wheel();
+        if session_value == effective {
+            return Ok(());
+        }
+        if let Err(error) = self.apply_zoom_wheel(session_value) {
+            self.controller
+                .borrow_mut()
+                .session
+                .set_zoom_wheel_reversed(effective);
             return Err(error);
         }
         Ok(())

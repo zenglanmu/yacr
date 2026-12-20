@@ -1,11 +1,14 @@
 // Quick Properties automatic display state machine (pure, no React/DOM).
 //
-// AutoCAD's QPMODE controls whether the Quick Properties palette appears on
-// selection: 0 and negative values are off (negative retained), 1 is on for all
-// objects and 2 is "only objects with CUI-supported properties" (this build has
-// no CUI object list, so 2 behaves like 1 for all objects). The palette is
-// opened automatically only when QPMODE > 0 and the real selection is
-// non-empty; clearing the selection hides the automatic palette again.
+// QPMODE controls whether the Quick Properties palette appears on selection:
+// 0 and negative values are off (negative retained), 1 is on for all objects
+// and 2 is "only objects with CUI-supported properties". This build has no CUI
+// object-type list, so 2 is stored verbatim but does NOT auto-show (treating it
+// as all objects would be the wrong semantics); it stays pending. The palette
+// is opened automatically only when QPMODE is 1 and the real selection is
+// non-empty; clearing the selection hides the automatic palette again. This
+// build also does not model PICKFIRST, so automatic display is gated only by
+// QPMODE 1 and the selection.
 //
 // Ownership is split explicitly so automatic display never fights the manual
 // `QUICKPROPERTIES` toggle:
@@ -50,9 +53,9 @@ export function initialQuickPropertiesAutoState(): QuickPropertiesAutoState {
   };
 }
 
-/** Whether a reported QPMODE turns automatic display on. */
+/** Whether a reported QPMODE turns automatic display on (only `1`). */
 export function quickPropertiesAutoEligible(qpMode: number | null): boolean {
-  return qpMode !== null && qpMode > 0;
+  return qpMode === 1;
 }
 
 /**

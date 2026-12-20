@@ -144,6 +144,16 @@ impl HostCore {
             }
             CadSettingKey::MsaaMode => self.apply_msaa_mode(&value),
             CadSettingKey::ImportMaxMeshEdges => self.apply_import_max_mesh_edges(&value),
+            CadSettingKey::QpQuadrant => self.apply_quick_properties_text("quadrant", &value),
+            CadSettingKey::QpDistancePx => self.apply_quick_properties_number("distancePx", &value),
+            CadSettingKey::QpAutoCollapse => self.apply_quick_properties_flag("autoCollapse", &value),
+            CadSettingKey::QpMinRows => self.apply_quick_properties_number("minRows", &value),
+            CadSettingKey::ZoomWheel => {
+                let CadSettingValue::Bool(reversed) = value else {
+                    return Err(CadError::InvalidInput(SETTINGS_INVALID_VALUE.into()));
+                };
+                self.apply_zoom_wheel(reversed)
+            }
         }
     }
 
@@ -464,6 +474,36 @@ impl HostCore {
         self.apply_user_preference_json(&format!(r#"{{"interaction":{{"{leaf}":{number}}}}}"#))
     }
 
+    /// Persist one `ui.quickProperties.<leaf>` text preference.
+    fn apply_quick_properties_text(&self, leaf: &str, value: &CadSettingValue) -> CadResult<()> {
+        let CadSettingValue::Text(token) = value else {
+            return Err(CadError::InvalidInput(SETTINGS_INVALID_VALUE.into()));
+        };
+        self.apply_user_preference_json(&format!(
+            r#"{{"ui":{{"quickProperties":{{"{leaf}":"{token}"}}}}}}"#
+        ))
+    }
+
+    /// Persist one `ui.quickProperties.<leaf>` integer preference.
+    fn apply_quick_properties_number(&self, leaf: &str, value: &CadSettingValue) -> CadResult<()> {
+        let CadSettingValue::Number(number) = value else {
+            return Err(CadError::InvalidInput(SETTINGS_INVALID_VALUE.into()));
+        };
+        self.apply_user_preference_json(&format!(
+            r#"{{"ui":{{"quickProperties":{{"{leaf}":{number}}}}}}}"#
+        ))
+    }
+
+    /// Persist one `ui.quickProperties.<leaf>` boolean preference.
+    fn apply_quick_properties_flag(&self, leaf: &str, value: &CadSettingValue) -> CadResult<()> {
+        let CadSettingValue::Bool(enabled) = value else {
+            return Err(CadError::InvalidInput(SETTINGS_INVALID_VALUE.into()));
+        };
+        self.apply_user_preference_json(&format!(
+            r#"{{"ui":{{"quickProperties":{{"{leaf}":{enabled}}}}}}}"#
+        ))
+    }
+
     /// Apply the persisted interaction values to the live session.
     ///
     /// Called after startup config load and after every authoritative document
@@ -513,6 +553,29 @@ impl HostCore {
             .borrow_mut()
             .session
             .set_vplayer_overrides_mode(vplayer_overrides_mode);
+        // `ZOOMWHEEL` is a root preference too: seed its session mirror from the
+        // effective `zoomWheel` leaf (default `0`) so a fresh session and a
+        // document replacement agree with `SETVAR ZOOMWHEEL` and the wheel path.
+        let zoom_wheel = self.zoom_wheel();
+        self.controller
+            .borrow_mut()
+            .session
+            .set_zoom_wheel_reversed(zoom_wheel);
+        // `QPMODE`/`QPLOCATION` are persisted root preferences (registry-style):
+        // seed their session mirrors from the effective leaves (defaults `-1`
+        // and `0`) so a fresh session/replaced document agrees with `SETVAR`.
+        let qp_mode = self.qp_mode();
+        self.controller
+            .borrow_mut()
+            .session
+            .set_qp_mode(i32::from(qp_mode))
+            .expect("a stored QPMODE is in range");
+        let qp_location = self.qp_location();
+        self.controller
+            .borrow_mut()
+            .session
+            .set_qp_location(qp_location)
+            .expect("a stored QPLOCATION is valid");
         if snap_enabled.is_none()
             && hover_preview.is_none()
             && grid_snap_enabled.is_none()

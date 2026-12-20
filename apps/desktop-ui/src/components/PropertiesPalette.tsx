@@ -57,9 +57,15 @@ import type { EditEntry } from './PropertiesRowEditor.tsx';
 import { useI18n, useShell } from '../context.ts';
 import { openQuickSelect } from '../chrome/surfaces.ts';
 import { propertiesView } from '../properties/properties-view.ts';
-import { quickPropertiesView } from '../properties/quick-properties.ts';
+import {
+  QUICK_PROPERTY_LIMIT,
+  quickPropertiesFolded,
+  quickPropertiesRowLimit,
+  quickPropertiesView,
+} from '../properties/quick-properties.ts';
+import { statusQuickPropertiesConfig } from '../cad/quick-properties-config.ts';
 import { pickAddAdds, pickAddStatus, pickAddToggleCommand } from '../properties/pickadd.ts';
-import type { PropertyRowView } from '../properties/properties-view.ts';
+import type { PropertiesView, PropertyRowView } from '../properties/properties-view.ts';
 import type { CadSelectionRow } from '../cad/cad-status.ts';
 import type { CadCurrentProperties } from '../cad/cad-status-types.ts';
 import {
@@ -105,7 +111,22 @@ export function PropertiesPalette({ variant = 'window', onClose }: PropertiesPal
   const layersStore = sharedLayersStore();
   const layersState = useSyncExternalStore(layersStore.subscribe, layersStore.getState);
   const documentLabel = shell.documentLabel ?? null;
-  const view = quick ? quickPropertiesView(fullView) : fullView;
+  // The persisted Quick Properties palette preferences (`cad_status.uiConfig`).
+  // An older host omits the block: `null` means no auto-collapse and the
+  // default compact limit, never a guessed fold.
+  const quickConfig = quick ? statusQuickPropertiesConfig(shell.status) : null;
+  const [quickHovered, setQuickHovered] = useState(false);
+  const quickFolded = quick && quickPropertiesFolded(quickConfig, quickHovered);
+  const quickRowLimit = quick
+    ? quickPropertiesRowLimit(quickConfig, quickHovered)
+    : QUICK_PROPERTY_LIMIT;
+  const quickFullView = quick ? quickPropertiesView(fullView, QUICK_PROPERTY_LIMIT) : fullView;
+  const view = quick ? quickPropertiesView(fullView, quickRowLimit) : fullView;
+  const rowCount = (candidate: PropertiesView): number => candidate.kind === 'empty'
+    ? 0
+    : candidate.sections.reduce((count, section) => count + section.rows.length, 0);
+  const quickFoldHint = quick && quickFolded && quickRowLimit < QUICK_PROPERTY_LIMIT
+    && rowCount(quickFullView) > rowCount(view);
   // `PICKADD` is a real host session variable projected in
   // `cad_status.systemVariables[]`; the top-bar toggle reads it live and writes
   // the documented `SETVAR PICKADD <next>` line. No local mirror: the next
@@ -138,6 +159,13 @@ export function PropertiesPalette({ variant = 'window', onClose }: PropertiesPal
   useEffect(() => {
     if (view.kind === 'empty' && !quick) void layersStore.load();
   }, [view.kind, quick, layersStore, documentLabel]);
+
+  // A preference change (or leaving the quick variant) clears the hover-expand
+  // state so a stale expansion never outlives the auto-collapse setting.
+  const quickAutoCollapse = quick && quickConfig !== null && quickConfig.autoCollapse;
+  useEffect(() => {
+    setQuickHovered(false);
+  }, [quickAutoCollapse, shell.status?.selectionKey, selection?.count]);
 
   function writeEdits(next: Record<string, EditEntry>) {
     editsRef.current = next;
@@ -356,10 +384,19 @@ export function PropertiesPalette({ variant = 'window', onClose }: PropertiesPal
 
   return (
     <section
-      className={['palette', 'properties', floating ? 'properties--floating' : '', quick ? 'properties--quick' : ''].filter(Boolean).join(' ')}
+      className={[
+        'palette',
+        'properties',
+        floating ? 'properties--floating' : '',
+        quick ? 'properties--quick' : '',
+        quickFoldHint ? 'is-folded' : '',
+      ].filter(Boolean).join(' ')}
       aria-label={quick ? t('quick_properties.title') : t('properties.panel')}
       role={floating ? 'dialog' : undefined}
       aria-modal={floating ? true : undefined}
+      data-folded={quickFoldHint ? 'true' : undefined}
+      onPointerEnter={quick && quickConfig?.autoCollapse ? () => setQuickHovered(true) : undefined}
+      onPointerLeave={quick && quickConfig?.autoCollapse ? () => setQuickHovered(false) : undefined}
     >
       <header className="palette__head">
         {quick ? (
@@ -860,6 +897,11 @@ export function PropertiesPalette({ variant = 'window', onClose }: PropertiesPal
                 );
               })}
             </div>
+            {quickFoldHint ? (
+              <p className="properties__hint properties__quick-fold-hint">
+                {t('quick_properties.collapsed_hint', { rows: quickRowLimit })}
+              </p>
+            ) : null}
             {/* The selected-object palette states the official properties this
                 build does not model as one visible note under the sections,
                 instead of drawing fabricated placeholder rows. */}

@@ -24,7 +24,7 @@
 //! | `STYLE DELETE` | — | refused while any text/dimension/leader row references it |
 //! | `STYLE SET` | `Style.resource_keys` | fields `FONT`, `KEYS`, `ADDKEY`, `REMOVEKEY` |
 //! | `STYLE SET` | `StyleAttributes` | font tokens, `HEIGHT`, `WIDTHFACTOR`, `OBLIQUE`, the generation/annotative flags — grammar in [`text_attributes`] |
-//! | `DIMSTYLE NEW/RENAME/DELETE` | `DimStyle` | rename/delete refused while a dimension still names the row |
+//! | `DIMSTYLE NEW/RENAME/DELETE` | `DimStyle` | rename/delete refused while a dimension still names the row; `DELETE` also protects `Standard` and the current row |
 //! | `DIMSTYLE MODIFY` | one stored `DimStyle` field per pair | grammar in [`fields`] |
 //! | `MLEADERSTYLE NEW/RENAME/DELETE` | `MLeaderStyle` | same reference rule |
 //! | `MLEADERSTYLE MODIFY` | one stored `MLeaderStyle` field per pair | grammar in [`fields`] |

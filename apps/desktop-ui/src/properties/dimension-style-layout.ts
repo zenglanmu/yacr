@@ -386,12 +386,13 @@ export const DIM_STYLE_TAB_LAYOUT: readonly DimStyleTabLayout[] = Object.freeze(
         labelKey: 'dim_style.group.alternate_units',
         entries: Object.freeze([
           pending('displayAlternateUnits', 'dim_style.pending.display_alt_units', 'checkbox', { variable: 'DIMALT' }),
-          pending('altUnitFormat', 'dim_style.pending.alt_unit_format', 'select', { variable: 'DIMALUNIT', reference: 'Decimal' }),
+          // Official alternate-units variables: DIMALTU is the format and
+          // DIMAPOST the single prefix/suffix template.
+          pending('altUnitFormat', 'dim_style.pending.alt_unit_format', 'select', { variable: 'DIMALTU', reference: 'Decimal' }),
           pending('altPrecision', 'dim_style.pending.alt_precision', 'input', { variable: 'DIMALTD', reference: '2' }),
           pending('altMultiplier', 'dim_style.pending.alt_multiplier', 'input', { variable: 'DIMALTF', reference: '25.4000' }),
           pending('altRound', 'dim_style.pending.alt_round', 'input', { variable: 'DIMALTRND', reference: '0.0000' }),
-          pending('altPrefix', 'dim_style.pending.alt_prefix', 'input', { variable: 'DIMALTPRE' }),
-          pending('altSuffix', 'dim_style.pending.alt_suffix', 'input', { variable: 'DIMALTPOST' }),
+          pending('altPostfix', 'dim_style.pending.alt_postfix', 'input', { variable: 'DIMAPOST' }),
         ]),
       }),
       Object.freeze({

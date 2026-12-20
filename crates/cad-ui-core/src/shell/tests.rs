@@ -123,6 +123,7 @@ fn sample_status(error: Option<&str>) -> CadStatus {
         osnap_mode: 0,
         qp_mode: -1,
         qp_location: 0,
+        ui_config: None,
         selection_cycling: None,
         grid_enabled: false,
         snap_grid_enabled: false,

@@ -23,6 +23,8 @@ mod hatch_assoc;
 // The `VPLAYEROVERRIDESMODE` switch (persisted root preference mirror) and
 // the read-only `VPLAYEROVERRIDES` current-viewport query.
 mod viewport_overrides_mode;
+// The `ZOOMWHEEL` mouse-wheel zoom direction (persisted root preference mirror).
+mod zoom_wheel;
 // The bounded named layer-state store's `.ymodel` half
 // (`variables.layer_states`).
 mod layer_states;

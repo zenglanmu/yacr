@@ -89,17 +89,21 @@ pub const HOST_ALLOWED_PATHS_JSON: &str = r#"{"ui":{"userCustomization":{"allowe
     "ui.units.displayUnit",
     "ui.units.decimalPlaces",
     "ui.recovery.intervalSeconds",
-    "ui.paths.fontsDir"
+    "ui.paths.fontsDir",
+    "ui.quickProperties.quadrant",
+    "ui.quickProperties.distancePx",
+    "ui.quickProperties.autoCollapse",
+    "ui.quickProperties.minRows"
 ]}}}"#;
 
-/// The eight host-owned appearance/navigation/notice/sysvar preference keys.
+/// The nine host-owned appearance/navigation/notice/sysvar preference keys.
 ///
 /// They are **root-level** leaves of `preference.json`, exactly like
 /// [`WGPU_BACKEND_PREFERENCE_KEY`]: they describe the React shell (theme,
 /// navigation bar, ViewCube, reverse-engineering notice), not the `ViewerConfig`
 /// scene schema, so they are not camelCased into a dotted viewer path and are
 /// not in [`HOST_ALLOWED_PATHS_JSON`].
-pub const ROOT_PREFERENCE_KEYS: [&str; 8] = [
+pub const ROOT_PREFERENCE_KEYS: [&str; 11] = [
     "theme",
     "navbarVisible",
     "navvcubeDisplay",
@@ -110,9 +114,15 @@ pub const ROOT_PREFERENCE_KEYS: [&str; 8] = [
     "hatchAssoc",
     // `VPLAYEROVERRIDESMODE` (registry-scoped display/plot gate, default `1`).
     "vplayerOverridesMode",
+    // `QPMODE` (registry-scoped Quick Properties mode, default `-1`).
+    "qpMode",
+    // `QPLOCATION` (registry-scoped Quick Properties location, default `0`).
+    "qpLocation",
+    // `ZOOMWHEEL` (registry-scoped mouse-wheel zoom direction, default `0`).
+    "zoomWheel",
 ];
 
-/// The eight host-owned leaves, in the shape the host keeps in memory.
+/// The nine host-owned leaves, in the shape the host keeps in memory.
 ///
 /// `None` means "the user never chose", which is exactly the documented default
 /// ([`HostSettings::theme`] etc.). Keeping `None` present-or-absent lets a real
@@ -131,6 +141,15 @@ pub(crate) struct RootPreferences {
     /// `VPLAYEROVERRIDESMODE` (`vplayerOverridesMode`, default `1`): whether
     /// paper viewport layer overrides apply to display and plot.
     pub(crate) vplayer_overrides_mode: Option<bool>,
+    /// `ZOOMWHEEL` (`zoomWheel`, default `false` = `0`): whether wheel-forward
+    /// zooms out and wheel-backward zooms in.
+    pub(crate) zoom_wheel: Option<bool>,
+    /// `QPMODE` (`qpMode`, default `-1`): the registry-scoped Quick Properties
+    /// mode stored verbatim in `-32768..=32767`.
+    pub(crate) qp_mode: Option<i16>,
+    /// `QPLOCATION` (`qpLocation`, default `0`): `0` cursor-dependent or `1`
+    /// static.
+    pub(crate) qp_location: Option<u8>,
 }
 
 impl RootPreferences {
@@ -171,9 +190,26 @@ impl RootPreferences {
     pub(crate) fn vplayer_overrides_mode(&self) -> bool {
         self.vplayer_overrides_mode.unwrap_or(true)
     }
+
+    /// The `ZOOMWHEEL` direction, or the documented `false` (`0`) default:
+    /// wheel forward zooms in, backward zooms out.
+    pub(crate) fn zoom_wheel(&self) -> bool {
+        self.zoom_wheel.unwrap_or(false)
+    }
+
+    /// The `QPMODE` preference, or the documented `-1` initial value.
+    pub(crate) fn qp_mode(&self) -> i16 {
+        self.qp_mode.unwrap_or(-1)
+    }
+
+    /// The `QPLOCATION` preference, or the documented `0` (cursor) initial
+    /// value.
+    pub(crate) fn qp_location(&self) -> u8 {
+        self.qp_location.unwrap_or(0)
+    }
 }
 
-/// Extract the eight host-owned leaves from a durable preference document.
+/// Extract the nine host-owned leaves from a durable preference document.
 ///
 /// One malformed or absent leaf yields that leaf's default (`None` = "not
 /// chosen"), never an error and never a whole-document rejection: a preference
@@ -210,6 +246,22 @@ pub(crate) fn root_preferences_from_preference(text: &str) -> RootPreferences {
     let vplayer_overrides_mode = document
         .get("vplayerOverridesMode")
         .and_then(serde_json::Value::as_bool);
+    let zoom_wheel = document
+        .get("zoomWheel")
+        .and_then(serde_json::Value::as_bool);
+    // `QPMODE` is stored verbatim in the signed 16-bit domain; anything else
+    // (non-integer, out of range) is ignored as absent so the default applies.
+    let qp_mode = document
+        .get("qpMode")
+        .and_then(serde_json::Value::as_i64)
+        .and_then(|value| i16::try_from(value).ok());
+    // `QPLOCATION` is the closed domain `0`/`1`; another value is ignored as
+    // absent, never coerced.
+    let qp_location = document
+        .get("qpLocation")
+        .and_then(serde_json::Value::as_u64)
+        .and_then(|value| u8::try_from(value).ok())
+        .filter(|value| *value <= 1);
     RootPreferences {
         theme,
         navbar_visible,
@@ -219,10 +271,13 @@ pub(crate) fn root_preferences_from_preference(text: &str) -> RootPreferences {
         format_notice_enabled,
         hatch_assoc,
         vplayer_overrides_mode,
+        zoom_wheel,
+        qp_mode,
+        qp_location,
     }
 }
 
-/// Remove the eight host-owned leaves from a durable preference document.
+/// Remove the nine host-owned leaves from a durable preference document.
 ///
 /// The store's allowed-path validation is strict, so the leaves are captured
 /// separately ([`root_preferences_from_preference`]) and stripped here before the
@@ -241,7 +296,7 @@ pub(crate) fn without_root_preferences(text: &str) -> String {
     serde_json::to_string(&document).unwrap_or_else(|_| text.to_string())
 }
 
-/// Merge the eight host-owned leaves into the projected preference document.
+/// Merge the nine host-owned leaves into the projected preference document.
 ///
 /// `projected` is the store's allowed-leaf projection (exactly what the host
 /// persists). A chosen leaf is written at the root; an unchosen (`None`) leaf is
@@ -276,6 +331,7 @@ pub(crate) fn merge_root_preferences_into_preference(
         ("formatNoticeEnabled", preferences.format_notice_enabled),
         ("hatchAssoc", preferences.hatch_assoc),
         ("vplayerOverridesMode", preferences.vplayer_overrides_mode),
+        ("zoomWheel", preferences.zoom_wheel),
     ] {
         match value {
             Some(enabled) => {
@@ -295,6 +351,28 @@ pub(crate) fn merge_root_preferences_into_preference(
         }
         None => {
             object.remove("navvcubeDisplay");
+        }
+    }
+    match preferences.qp_mode {
+        Some(mode) => {
+            object.insert(
+                "qpMode".to_string(),
+                serde_json::Value::Number(serde_json::Number::from(i64::from(mode))),
+            );
+        }
+        None => {
+            object.remove("qpMode");
+        }
+    }
+    match preferences.qp_location {
+        Some(location) => {
+            object.insert(
+                "qpLocation".to_string(),
+                serde_json::Value::Number(serde_json::Number::from(u64::from(location))),
+            );
+        }
+        None => {
+            object.remove("qpLocation");
         }
     }
     serde_json::to_string(&document)
@@ -402,6 +480,63 @@ pub(crate) fn merge_wgpu_backend_into_preference(
 }
 
 impl HostCore {
+    /// The persisted `QPMODE` preference (root `qpMode` leaf, default `-1`).
+    pub fn qp_mode(&self) -> i16 {
+        self.root_preferences.borrow().qp_mode()
+    }
+
+    /// The persisted `QPLOCATION` preference (root `qpLocation` leaf, default
+    /// `0`, cursor-dependent).
+    pub fn qp_location(&self) -> u8 {
+        self.root_preferences.borrow().qp_location()
+    }
+
+    /// Apply `QPMODE <mode>`: persist the root `qpMode` leaf and keep the
+    /// session mirror in step.
+    ///
+    /// All-or-nothing: a failed preference write restores the previous root
+    /// value and leaves the session mirror untouched, so neither a later status
+    /// read nor `SETVAR QPMODE` sees a value the next start would lose.
+    pub fn apply_qp_mode(&self, mode: i16) -> CadResult<()> {
+        let previous = self.root_preferences.borrow_mut().qp_mode.replace(mode);
+        if let Err(error) = self.persist_preference() {
+            self.root_preferences.borrow_mut().qp_mode = previous;
+            return Err(preference_persist_refusal(&error));
+        }
+        self.controller
+            .borrow_mut()
+            .session
+            .set_qp_mode(i32::from(mode))
+            .expect("an i16 QPMODE is always in the accepted range");
+        Ok(())
+    }
+
+    /// Apply `QPLOCATION <0|1>`: persist the root `qpLocation` leaf and keep the
+    /// session mirror in step. All-or-nothing like [`Self::apply_qp_mode`].
+    pub fn apply_qp_location(&self, location: u8) -> CadResult<()> {
+        if location > 1 {
+            return Err(CadError::InvalidInput(
+                "qp_location.invalid_value: QPLOCATION needs 0 (cursor-dependent) or 1 (static)"
+                    .into(),
+            ));
+        }
+        let previous = self
+            .root_preferences
+            .borrow_mut()
+            .qp_location
+            .replace(location);
+        if let Err(error) = self.persist_preference() {
+            self.root_preferences.borrow_mut().qp_location = previous;
+            return Err(preference_persist_refusal(&error));
+        }
+        self.controller
+            .borrow_mut()
+            .session
+            .set_qp_location(location)
+            .expect("a validated QPLOCATION cannot be refused");
+        Ok(())
+    }
+
     /// Persist one boolean root preference (`navbarVisible`, `viewCubeIn2d`,
     /// `viewCubeIn3d`, `formatNoticeEnabled`).
     ///
@@ -488,6 +623,36 @@ impl HostCore {
             .borrow_mut()
             .session
             .set_vplayer_overrides_mode(enabled);
+        Ok(())
+    }
+
+    /// The persisted `ZOOMWHEEL` direction (root `zoomWheel` leaf, default
+    /// `false` = `0`: wheel forward zooms in, backward zooms out).
+    pub fn zoom_wheel(&self) -> bool {
+        self.root_preferences.borrow().zoom_wheel()
+    }
+
+    /// Apply `ZOOMWHEEL 0|1`: persist the root `zoomWheel` leaf and keep the
+    /// session mirror the host's wheel handler reads in step.
+    ///
+    /// All-or-nothing: a failed preference write restores the previous root
+    /// value and leaves the session mirror untouched, so neither a later
+    /// `SETVAR` read nor the next wheel notch sees a value that would disappear
+    /// on restart. The drawing is never touched.
+    pub fn apply_zoom_wheel(&self, reversed: bool) -> CadResult<()> {
+        let previous = self
+            .root_preferences
+            .borrow_mut()
+            .zoom_wheel
+            .replace(reversed);
+        if let Err(error) = self.persist_preference() {
+            self.root_preferences.borrow_mut().zoom_wheel = previous;
+            return Err(preference_persist_refusal(&error));
+        }
+        self.controller
+            .borrow_mut()
+            .session
+            .set_zoom_wheel_reversed(reversed);
         Ok(())
     }
 

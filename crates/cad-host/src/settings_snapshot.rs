@@ -148,6 +148,12 @@ pub struct HostSettings {
     /// `true`): `true` shows the post-open hint for reverse-engineered formats,
     /// `false` silences it. The React shell is the only consumer.
     pub format_notice_enabled: bool,
+    /// `ZOOMWHEEL` mouse-wheel zoom direction (root `zoomWheel` leaf, default
+    /// `false` = `0`): `false` zooms in when the wheel rolls forward and zooms
+    /// out when it rolls backward; `true` reverses the direction. The host's
+    /// wheel handler reads the session mirror, so a write is live on the next
+    /// notch; the drawing is untouched.
+    pub zoom_wheel: bool,
     /// Drawing unit token (`ui.units.drawingUnit`): `drawing` (default), `mm`,
     /// `cm`, `m`, `in` or `ft`.
     pub drawing_unit: String,
@@ -175,6 +181,12 @@ pub struct HostSettings {
 }
 
 impl HostCore {
+    /// The effective Quick Properties palette preferences
+    /// (`ui.quickProperties.*`, defaults applied).
+    pub fn quick_properties_config(&self) -> cad_app::viewer_config::QuickPropertiesConfig {
+        self.viewer_config.borrow().effective().ui.quick_properties
+    }
+
     /// The effective settings snapshot (never a guess: config + live session).
     pub fn settings(&self) -> HostSettings {
         let (
@@ -366,6 +378,7 @@ impl HostCore {
             view_cube_in_2d: self.root_preferences.borrow().view_cube_in_2d(),
             view_cube_in_3d: self.root_preferences.borrow().view_cube_in_3d(),
             format_notice_enabled: self.root_preferences.borrow().format_notice_enabled(),
+            zoom_wheel: self.root_preferences.borrow().zoom_wheel(),
             drawing_unit,
             display_unit,
             unit_precision,
