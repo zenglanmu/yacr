@@ -27,7 +27,7 @@ impl DrawingDatabase {
         reason: &str,
         transaction: TransactionId,
         block_changes: &[(BlockId, Option<BlockRow>)],
-        changes: Vec<(EntityId, Option<DbEntity>)>,
+        mut changes: Vec<(EntityId, Option<DbEntity>)>,
         display: &[(EntityId, EntityDisplayState)],
         layer_changes: &[(LayerId, Option<LayerRow>)],
         layout_changes: &[(LayoutId, Option<LayoutRow>)],
@@ -56,6 +56,16 @@ impl DrawingDatabase {
                 changes: Vec::new(),
                 scope: ChangeScope::default(),
             });
+        }
+
+        // Associative HATCH rebuild (S5 P0): a real write (never a history
+        // replay, which uses `RestoreStored`) that edits/moves/trims/deletes or
+        // explodes an associated boundary entity appends the rebuilt or
+        // degraded hatch rows to this same batch, so the whole update lands in
+        // one revision / ChangeSet (and one undo step by construction). A hatch
+        // that is itself part of the batch is skipped by the hook.
+        if geometry_check == EntityGeometryCheck::NewWrite {
+            super::super::hatch_rebind::append_hatch_updates(self, &mut changes);
         }
 
         // Phase 1a: entity identity + the layer-lock chokepoint. The lock rule

@@ -50,8 +50,10 @@
 //!
 //! The selected boundary entities are **retained**: the hatch is a derived
 //! annotation over them and records which source entities built each loop in
-//! its boundary association (record only: boundary edits do not update the
-//! hatch automatically; no `DELOBJ` gating).
+//! its boundary association. The shared drawing write path rebuilds the hatch
+//! when an associated boundary stays closed, and clears the association while
+//! keeping the stored hatch geometry when it stops closing a loop (no `DELOBJ`
+//! gating).
 //!
 //! The typed parameters are read from the session (the POLYGON precedent): the
 //! fill kind, spacing, angle (degrees on the channel, radians in the domain), the
@@ -142,8 +144,9 @@ impl Application {
     /// the shared funnel, a paper layout through that layout's own draw-order
     /// sequence. The selected boundary entities are **retained**: the hatch is a
     /// derived annotation over them and records which source entities built each
-    /// loop in its boundary association (a record only: later boundary edits do
-    /// not update the hatch automatically).
+    /// loop in its boundary association (later boundary edits rebuild the hatch
+    /// through the shared write path, or clear the association and keep the
+    /// stored geometry when the boundary no longer closes).
     ///
     /// Refusals (nothing written, no transaction):
     ///

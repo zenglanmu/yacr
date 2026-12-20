@@ -177,8 +177,23 @@ impl Application {
         &mut self,
         document_id: DocumentId,
         candidate: DrawingDatabase,
-        record: DrawingUndoRecord,
+        mut record: DrawingUndoRecord,
     ) -> CadResult<()> {
+        // The shared database write path already rebuilt/degraded any
+        // associated HATCH inside the candidate. Record the hatch patch beside
+        // the command's own patches so one undo step restores both rows.
+        if let Some(before) = self
+            .workspace
+            .documents
+            .get(&document_id)
+            .map(|document| document.drawing.clone())
+        {
+            crate::app_drawing::hatch_rebind::append_undo_patches(
+                before.as_ref(),
+                &candidate,
+                &mut record,
+            );
+        }
         let document = self
             .workspace
             .documents
@@ -202,9 +217,21 @@ impl Application {
         &mut self,
         document_id: DocumentId,
         candidate: DrawingDatabase,
-        record: DrawingUndoRecord,
+        mut record: DrawingUndoRecord,
         linetype_patches: Vec<cad_db::LinetypePatch>,
     ) -> CadResult<()> {
+        if let Some(before) = self
+            .workspace
+            .documents
+            .get(&document_id)
+            .map(|document| document.drawing.clone())
+        {
+            crate::app_drawing::hatch_rebind::append_undo_patches(
+                before.as_ref(),
+                &candidate,
+                &mut record,
+            );
+        }
         let document = self
             .workspace
             .documents

@@ -32,6 +32,7 @@ mod edit;
 mod file_settings;
 mod group;
 mod guide;
+pub(crate) mod hatch_rebind;
 mod header_geometry;
 mod header_meta;
 mod header_values;

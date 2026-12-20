@@ -109,6 +109,9 @@ mod hatch_edit_pattern_name;
 mod hatch_internal_point;
 mod hatch_parameters;
 mod hatch_points;
+// S5 P0: undo-patch/diagnostic companion of the `cad-db` associative HATCH
+// rebuild hook (one implementation shared by every command's publish funnel).
+pub(crate) mod hatch_rebind;
 pub(crate) mod xplode;
 // The AutoCAD `.pat` pattern library (HATCH predefined/custom definitions).
 mod hatch_pattern;
