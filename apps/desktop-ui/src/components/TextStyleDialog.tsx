@@ -12,8 +12,9 @@
 // local mirror is kept. The Font / Size / Effects controls edit the stored row:
 // Apply sends one `STYLE SET <name> <field> <value> ...` line carrying every
 // changed field plus the font resource keys, so the host records one transaction
-// and one undo step. Only the Styles-list filter and the preview stay unmodelled
-// placeholders (`data-pending`).
+// and one undo step. The Styles-list filter uses the host's real usage counts
+// (and stays a pending disabled option on an older host without counts); only
+// the preview stays an unmodelled placeholder (`data-pending`).
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons.tsx';
@@ -21,7 +22,9 @@ import { Button, IconButton } from './primitives.tsx';
 import { useI18n, useShell } from '../context.ts';
 import {
   TEXT_STYLE_FIELD_GROUPS,
+  TEXT_STYLE_LIST_FILTERS,
   TEXT_STYLE_PREVIEW_SAMPLE,
+  filterTextStyleRows,
   normalizeTextStyleKeys,
   textStyleApplyPlan,
   textStyleCurrentName,
@@ -32,13 +35,18 @@ import {
   textStyleInitialName,
   textStyleIsCurrent,
   textStyleKeyErrorKey,
+  textStyleListFilterPending,
   textStyleNameErrorKey,
   textStyleNewCommand,
   textStyleRenameCommand,
   textStyleRows,
   textStyleSetCurrentPlan,
 } from '../properties/text-style.ts';
-import type { TextStyleDraft, TextStyleFieldDescriptor } from '../properties/text-style.ts';
+import type {
+  TextStyleDraft,
+  TextStyleFieldDescriptor,
+  TextStyleListFilterId,
+} from '../properties/text-style.ts';
 import type { CadTextStyleStatus } from '../cad/cad-status.ts';
 import './text-style.css';
 
@@ -137,6 +145,7 @@ export function TextStyleDialog({ onClose }: TextStyleDialogProps) {
   const [newName, setNewName] = useState('');
   const [newBase, setNewBase] = useState('');
   const [renameName, setRenameName] = useState('');
+  const [listFilter, setListFilter] = useState<TextStyleListFilterId>('all');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const pendingRef = useRef<string | null>(null);
@@ -145,7 +154,16 @@ export function TextStyleDialog({ onClose }: TextStyleDialogProps) {
   const renameNameRef = useRef<HTMLInputElement | null>(null);
   const hasDocument = Boolean(shell.status?.documentLabel) && !shell.status?.loading;
 
-  const selectedStyle: CadTextStyleStatus | null = styles.find(style => style.name === selected) ?? null;
+  const visibleStyles = useMemo(
+    () => filterTextStyleRows(styles, listFilter),
+    [styles, listFilter],
+  );
+  const inUseFilterPending = useMemo(
+    () => textStyleListFilterPending('inUse', styles),
+    [styles],
+  );
+  const selectedStyle: CadTextStyleStatus | null =
+    visibleStyles.find(style => style.name === selected) ?? null;
   const currentKeys = selectedStyle ? normalizeTextStyleKeys(selectedStyle.resourceKeys) : [];
   const keys = draftKeys ?? currentKeys;
   // The draft opens at the row's stored values and is replaced when the
@@ -164,10 +182,10 @@ export function TextStyleDialog({ onClose }: TextStyleDialogProps) {
       setSelected(pendingStyle.name);
       return;
     }
-    if (selected !== null && styles.some(style => style.name === selected)) return;
-    const fallback = textStyleInitialName(styles, current);
+    if (selected !== null && visibleStyles.some(style => style.name === selected)) return;
+    const fallback = textStyleInitialName(visibleStyles, current);
     if (selected !== fallback) setSelected(fallback);
-  }, [styles, selected]);
+  }, [styles, visibleStyles, selected]);
 
   useEffect(() => {
     setDraftKeys(null);
@@ -249,6 +267,7 @@ export function TextStyleDialog({ onClose }: TextStyleDialogProps) {
   function openNew() {
     setNewBase(selectedStyle?.name ?? styles[0]?.name ?? '');
     setNewName('');
+    setListFilter('all');
     setMode('new');
     setError(null);
   }
@@ -443,7 +462,7 @@ export function TextStyleDialog({ onClose }: TextStyleDialogProps) {
                   </Button>
                 </div>
                 <ul className="text-style__list" role="list">
-                  {styles.map(style => {
+                  {visibleStyles.map(style => {
                     const isCurrent = textStyleIsCurrent(style.name, current);
                     return (
                       <li key={style.name}>
@@ -473,26 +492,45 @@ export function TextStyleDialog({ onClose }: TextStyleDialogProps) {
                     );
                   })}
                 </ul>
+                {visibleStyles.length === 0 && listFilter === 'inUse' && !inUseFilterPending ? (
+                  <p className="text-style__notice" role="status">
+                    {t('text_style.filter.in_use_empty')}
+                  </p>
+                ) : null}
                 <label className="text-style__filter">
                   <select
                     id="text-style-filter"
-                    defaultValue="all"
-                    disabled
-                    data-pending="true"
-                    title={t('text_style.pending.filter')}
+                    value={listFilter}
+                    disabled={disabled}
+                    title={inUseFilterPending ? t('text_style.pending.filter') : undefined}
                     aria-label={t('text_style.filter.label')}
-                    aria-describedby="text-style-filter-note"
+                    aria-describedby={inUseFilterPending ? 'text-style-filter-note' : undefined}
+                    onChange={event => setListFilter(event.target.value as TextStyleListFilterId)}
                   >
-                    <option value="all">{t('text_style.filter.all')}</option>
+                    {TEXT_STYLE_LIST_FILTERS.map(filter => {
+                      const pending = textStyleListFilterPending(filter.id, styles);
+                      return (
+                        <option
+                          key={filter.id}
+                          value={filter.id}
+                          disabled={pending}
+                          data-pending={pending ? 'true' : undefined}
+                        >
+                          {t(filter.labelKey)}
+                        </option>
+                      );
+                    })}
                   </select>
                 </label>
-                <p
-                  id="text-style-filter-note"
-                  className="text-style__pending-note text-style__pending-note--tight"
-                  data-pending="true"
-                >
-                  {t('text_style.pending.filter')}
-                </p>
+                {inUseFilterPending ? (
+                  <p
+                    id="text-style-filter-note"
+                    className="text-style__pending-note text-style__pending-note--tight"
+                    data-pending="true"
+                  >
+                    {t('text_style.pending.filter')}
+                  </p>
+                ) : null}
                 {mode === 'new' ? (
                   <form className="text-style__inline" onSubmit={event => { void submitNew(event); }}>
                     <label className="text-style__inline-field">

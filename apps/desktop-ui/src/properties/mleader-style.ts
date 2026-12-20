@@ -57,20 +57,75 @@ export const MLEADER_STYLE_MANAGER_ACTIONS = Object.freeze([
   Object.freeze({ id: 'delete', labelKey: 'mleader_style.delete' }),
 ]);
 
+/** Manager `List:` filters. */
+export type MLeaderStyleListFilterId = 'all' | 'inUse';
+
+export interface MLeaderStyleListFilterSpec {
+  readonly id: MLeaderStyleListFilterId;
+  readonly labelKey: string;
+  /** Catalog key explaining why the filter is pending on an older host. */
+  readonly pendingKey: string | null;
+}
+
+export const MLEADER_STYLE_LIST_FILTERS: readonly MLeaderStyleListFilterSpec[] =
+  Object.freeze([
+    Object.freeze({
+      id: 'all',
+      labelKey: 'mleader_style.list_all',
+      pendingKey: null,
+    }),
+    Object.freeze({
+      id: 'inUse',
+      labelKey: 'mleader_style.list_in_use',
+      pendingKey: 'mleader_style.list_pending',
+    }),
+  ]);
+
+/** Whether one row carries a complete, consistent `inUse`/`usageCount` pair. */
+function hasCompleteUsage(row: {
+  readonly inUse?: boolean;
+  readonly usageCount?: number;
+}): boolean {
+  return typeof row.inUse === 'boolean'
+    && typeof row.usageCount === 'number'
+    && Number.isSafeInteger(row.usageCount)
+    && row.usageCount >= 0
+    && row.inUse === (row.usageCount > 0);
+}
+
 /**
- * Manager `List:` filters. `All Styles` is the only real filter: the host
- * stores no per-style usage counts, so `Styles in Use` stays a disabled
- * reference option with a pending explanation.
+ * Whether the host reported real usage counts for every stored row. An older
+ * host omits `inUse`/`usageCount`, so the Styles in Use filter stays pending
+ * rather than guessing from names or the current flag.
  */
-export const MLEADER_STYLE_LIST_FILTERS = Object.freeze([
-  Object.freeze({ id: 'all', labelKey: 'mleader_style.list_all', enabled: true, pendingKey: null }),
-  Object.freeze({
-    id: 'inUse',
-    labelKey: 'mleader_style.list_in_use',
-    enabled: false,
-    pendingKey: 'mleader_style.list_pending',
-  }),
-]);
+export function mleaderStyleUsageCountsKnown(
+  styles: readonly CadMLeaderStyleStatus[],
+): boolean {
+  return styles.length > 0 && styles.every(hasCompleteUsage);
+}
+
+/** Whether a manager list filter is unavailable because the host reports no counts. */
+export function mleaderStyleListFilterPending(
+  filter: MLeaderStyleListFilterId,
+  styles: readonly CadMLeaderStyleStatus[] = [],
+): boolean {
+  return filter === 'inUse' && !mleaderStyleUsageCountsKnown(styles);
+}
+
+/**
+ * Apply the manager list filter. `inUse` lists only rows whose real host
+ * usage is positive; a current or default (`Standard`) row is included only
+ * when it is actually referenced. On an older host without usage counts the
+ * filter stays a pending no-op and the manager keeps the option disabled.
+ */
+export function filterMLeaderStyleRows(
+  styles: readonly CadMLeaderStyleStatus[],
+  filter: MLeaderStyleListFilterId,
+): readonly CadMLeaderStyleStatus[] {
+  if (filter !== 'inUse') return styles;
+  if (!mleaderStyleUsageCountsKnown(styles)) return styles;
+  return styles.filter(style => style.inUse === true);
+}
 
 export interface MLeaderStylePreviewRow {
   readonly field: MLeaderStyleField;

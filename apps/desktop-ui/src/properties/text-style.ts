@@ -36,6 +36,76 @@ export function textStyleRows(
   return Array.isArray(status?.textStyles) ? status.textStyles : [];
 }
 
+/** Styles-list filter choices. */
+export type TextStyleListFilterId = 'all' | 'inUse';
+
+export interface TextStyleListFilterSpec {
+  readonly id: TextStyleListFilterId;
+  readonly labelKey: string;
+  /** Catalog key explaining why the filter is pending on an older host. */
+  readonly pendingKey: string | null;
+}
+
+export const TEXT_STYLE_LIST_FILTERS: readonly TextStyleListFilterSpec[] =
+  Object.freeze([
+    Object.freeze({
+      id: 'all',
+      labelKey: 'text_style.filter.all',
+      pendingKey: null,
+    }),
+    Object.freeze({
+      id: 'inUse',
+      labelKey: 'text_style.filter.in_use',
+      pendingKey: 'text_style.pending.filter',
+    }),
+  ]);
+
+/** Whether one row carries a complete, consistent `inUse`/`usageCount` pair. */
+function hasCompleteUsage(row: {
+  readonly inUse?: boolean;
+  readonly usageCount?: number;
+}): boolean {
+  return typeof row.inUse === 'boolean'
+    && typeof row.usageCount === 'number'
+    && Number.isSafeInteger(row.usageCount)
+    && row.usageCount >= 0
+    && row.inUse === (row.usageCount > 0);
+}
+
+/**
+ * Whether the host reported real usage counts for every stored row. An older
+ * host omits `inUse`/`usageCount`, so the Styles in use filter stays pending
+ * rather than guessing from names or the current style token.
+ */
+export function textStyleUsageCountsKnown(
+  styles: readonly CadTextStyleStatus[],
+): boolean {
+  return styles.length > 0 && styles.every(hasCompleteUsage);
+}
+
+/** Whether a Styles-list filter is unavailable because the host reports no counts. */
+export function textStyleListFilterPending(
+  filter: TextStyleListFilterId,
+  styles: readonly CadTextStyleStatus[] = [],
+): boolean {
+  return filter === 'inUse' && !textStyleUsageCountsKnown(styles);
+}
+
+/**
+ * Apply the Styles-list filter. `inUse` lists only rows whose real host usage
+ * is positive; the current style is included only when it is actually
+ * referenced, never merely because it is current. On an older host without
+ * usage counts the filter stays a pending no-op and the option is disabled.
+ */
+export function filterTextStyleRows(
+  styles: readonly CadTextStyleStatus[],
+  filter: TextStyleListFilterId,
+): readonly CadTextStyleStatus[] {
+  if (filter !== 'inUse') return styles;
+  if (!textStyleUsageCountsKnown(styles)) return styles;
+  return styles.filter(style => style.inUse === true);
+}
+
 /** Local validation key for a style name, or `null` when it can be sent. */
 export function textStyleNameErrorKey(
   rawName: unknown,

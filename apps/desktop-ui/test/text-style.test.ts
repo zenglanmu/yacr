@@ -11,7 +11,9 @@ import { textStyleSetCommand } from '../src/ribbon/gallery.ts';
 import {
   TEXT_STYLE_ATTRIBUTE_DEFAULTS,
   TEXT_STYLE_FIELD_GROUPS,
+  TEXT_STYLE_LIST_FILTERS,
   TEXT_STYLE_PREVIEW_SAMPLE,
+  filterTextStyleRows,
   textStyleApplyPlan,
   textStyleAttributeAssignments,
   textStyleAttributes,
@@ -29,6 +31,7 @@ import {
   textStyleInitialName,
   textStyleIsCurrent,
   textStyleKeyErrorKey,
+  textStyleListFilterPending,
   textStyleKeysCommand,
   textStyleModifyPlan,
   textStyleNameErrorKey,
@@ -36,6 +39,7 @@ import {
   textStyleRenameCommand,
   textStyleRows,
   textStyleSetCurrentPlan,
+  textStyleUsageCountsKnown,
 } from '../src/properties/text-style.ts';
 
 const zh = await readCatalog('zh-CN');
@@ -461,11 +465,16 @@ test('the status parser accepts the projected fields and refuses a malformed row
       name: 'Title', resourceKeys: [], fontName: 'romans.shx', bigFont: 'big.shx',
       useBigFont: true, height: 2.5, widthFactor: 0.8, obliqueAngle: 12,
       backwards: true, upsideDown: false, vertical: true, annotative: true,
-      matchOrientation: true,
+      matchOrientation: true, inUse: true, usageCount: 4,
     }],
   });
   const rows = textStylesOf(ok);
   assert.equal(rows.length, 1);
+  assert.equal(rows[0].inUse, true);
+  assert.equal(rows[0].usageCount, 4);
+  const legacy = parseCadStatus({ ...baseStatus, textStyles: [styleRow] });
+  assert.equal(textStylesOf(legacy)[0].inUse, undefined);
+  assert.equal(textStylesOf(legacy)[0].usageCount, undefined);
   const rejects = [
     { name: 'A', resourceKeys: [], height: -1 },
     { name: 'A', resourceKeys: [], widthFactor: 0 },
@@ -476,6 +485,12 @@ test('the status parser accepts the projected fields and refuses a malformed row
     { name: 'A', resourceKeys: [], useBigFont: true },
     { name: 'A', resourceKeys: [], matchOrientation: true },
     { name: 'A', resourceKeys: [], fontName: '' },
+    { name: 'A', resourceKeys: [], inUse: true },
+    { name: 'A', resourceKeys: [], usageCount: 0 },
+    { name: 'A', resourceKeys: [], inUse: 'yes', usageCount: 0 },
+    { name: 'A', resourceKeys: [], inUse: true, usageCount: 0 },
+    { name: 'A', resourceKeys: [], inUse: false, usageCount: 1 },
+    { name: 'A', resourceKeys: [], inUse: true, usageCount: -1 },
   ];
   for (const row of rejects) {
     assert.throws(
@@ -484,6 +499,29 @@ test('the status parser accepts the projected fields and refuses a malformed row
       JSON.stringify(row),
     );
   }
+});
+
+test('Styles list filter uses real counts and stays pending on an older host', () => {
+  assert.deepEqual(TEXT_STYLE_LIST_FILTERS.map(filter => filter.id), ['all', 'inUse']);
+  assert.equal(en[TEXT_STYLE_LIST_FILTERS[0].labelKey], 'All styles');
+  assert.equal(en[TEXT_STYLE_LIST_FILTERS[1].labelKey], 'Styles in use');
+  const legacy = [styleRow, titled];
+  assert.equal(textStyleUsageCountsKnown(legacy), false);
+  assert.equal(textStyleListFilterPending('all', legacy), false);
+  assert.equal(textStyleListFilterPending('inUse', legacy), true);
+  assert.equal(filterTextStyleRows(legacy, 'inUse').length, 2,
+    'older host filter is a pending no-op');
+  const rows = [
+    { ...styleRow, inUse: false, usageCount: 0 },
+    { ...styleRow, name: 'Note', inUse: true, usageCount: 3 },
+    { ...styleRow, name: 'Title', inUse: false, usageCount: 0 },
+  ];
+  assert.equal(textStyleUsageCountsKnown(rows), true);
+  assert.equal(textStyleListFilterPending('inUse', rows), false);
+  assert.deepEqual(filterTextStyleRows(rows, 'all').map(row => row.name),
+    ['Standard', 'Note', 'Title']);
+  assert.deepEqual(filterTextStyleRows(rows, 'inUse').map(row => row.name), ['Note'],
+    'the default/current Standard row is not included without real usage');
 });
 
 test('the Text Style dialog follows the reference layout with real and pending fields', async () => {
@@ -496,6 +534,10 @@ test('the Text Style dialog follows the reference layout with real and pending f
   assert.ok(dialog.includes('aria-labelledby="text-style-heading"'));
   assert.ok(dialog.includes('textStyleRows(shell.status)'));
   assert.ok(dialog.includes('textStyleCurrentName(shell.status)'));
+  assert.ok(dialog.includes('filterTextStyleRows(styles, listFilter)'));
+  assert.ok(dialog.includes('textStyleListFilterPending'));
+  assert.ok(dialog.includes("t('text_style.pending.filter')"));
+  assert.ok(dialog.includes("t('text_style.filter.in_use_empty')"));
   assert.ok(dialog.includes('textStyleApplyPlan(selectedStyle, fields, keys)'));
   assert.ok(dialog.includes('await shell.submitCommand(line)'));
   assert.ok(dialog.includes('await shell.submitCommand(currentPlan.command)'));
@@ -546,6 +588,7 @@ test('the Text Style dialog follows the reference layout with real and pending f
     'text_style.current_badge', 'text_style.set_current', 'text_style.set_current.no_selection',
     'text_style.set_current.invalid_name', 'text_style.set_current.no_current',
     'text_style.set_current.already_current', 'text_style.filter.all', 'text_style.filter.label',
+    'text_style.filter.in_use', 'text_style.filter.in_use_empty',
     'text_style.pending.filter', 'text_style.preview', 'text_style.preview.pending',
     'text_style.group.font', 'text_style.group.size', 'text_style.group.effects',
     'text_style.field.font_name', 'text_style.field.font_style', 'text_style.field.use_big_font',

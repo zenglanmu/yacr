@@ -12,11 +12,13 @@ import {
   MLEADER_STYLE_LIST_FILTERS,
   MLEADER_STYLE_MANAGER_ACTIONS,
   currentMLeaderStyle,
+  filterMLeaderStyleRows,
   isMLeaderStyleDialogCommand,
   mleaderStyleDeleteCommand,
   mleaderStyleDraft,
   mleaderStyleFieldErrorKey,
   mleaderStyleIsStandard,
+  mleaderStyleListFilterPending,
   mleaderStyleModifyCommand,
   mleaderStyleModifyPlan,
   mleaderStyleNameErrorKey,
@@ -25,6 +27,7 @@ import {
   mleaderStylePreviewRows,
   mleaderStyleRenameCommand,
   mleaderStyleRows,
+  mleaderStyleUsageCountsKnown,
   mleaderStyleSetCommand,
 } from '../src/properties/mleader-style.ts';
 import {
@@ -162,6 +165,16 @@ test('mleaderStyles status rows parse strictly and keep current selection readab
   assert.equal(mleaderStyleRows({ mleaderStyles: [styleRow] }).length, 1);
   assert.equal(mleaderStyleRows(null).length, 0);
   assert.equal(mleaderStylesOf(parseCadStatus({ ...baseStatus })).length, 0);
+  // An older host omits the optional usage pair; a newer host carries both.
+  const legacy = parseCadStatus({ ...baseStatus, mleaderStyles: [styleRow] });
+  assert.equal(mleaderStylesOf(legacy)[0].inUse, undefined);
+  assert.equal(mleaderStylesOf(legacy)[0].usageCount, undefined);
+  const counted = parseCadStatus({
+    ...baseStatus,
+    mleaderStyles: [{ ...styleRow, inUse: true, usageCount: 3 }],
+  });
+  assert.equal(mleaderStylesOf(counted)[0].inUse, true);
+  assert.equal(mleaderStylesOf(counted)[0].usageCount, 3);
   for (const bad of [
     { ...styleRow, pathType: 'CURVED' },
     { ...styleRow, textAngleType: 'VERTICAL' },
@@ -169,6 +182,11 @@ test('mleaderStyles status rows parse strictly and keep current selection readab
     { ...styleRow, contentType: -1 },
     { ...styleRow, textHeight: '0.18' },
     { ...styleRow, current: 'yes' },
+    { ...styleRow, inUse: true },
+    { ...styleRow, usageCount: 0 },
+    { ...styleRow, inUse: true, usageCount: 0 },
+    { ...styleRow, inUse: false, usageCount: 2 },
+    { ...styleRow, inUse: true, usageCount: 1.25 },
   ]) {
     assert.throws(() => parseCadStatus({ ...baseStatus, mleaderStyles: [bad] }), /CAD_STATUS_INVALID/);
   }
@@ -204,7 +222,8 @@ test('the Multileader Style Manager mounts through the shared chrome surface and
       'mleader_style.error.positive', 'mleader_style.error.nonnegative', 'mleader_style.error.integer',
       'mleader_style.error.integer_range', 'mleader_style.error.option', 'mleader_style.error.failed',
       'mleader_style.current_style', 'mleader_style.list', 'mleader_style.list_all',
-      'mleader_style.list_in_use', 'mleader_style.list_pending', 'mleader_style.preview_of',
+      'mleader_style.list_in_use', 'mleader_style.list_pending',
+      'mleader_style.list_in_use_empty', 'mleader_style.preview_of',
       'mleader_style.preview_summary', 'mleader_style.preview_note', 'mleader_style.modify',
       'mleader_style.rename_extension', 'mleader_style.help', 'mleader_style.help_pending',
       'mleader_style.close', 'mleader_style.create_new_title', 'mleader_style.new_style_name',
@@ -336,10 +355,23 @@ test('the Manager model keeps the official action order, List filter and preview
   ]);
   assert.equal(MLEADER_STYLE_LIST_FILTERS.length, 2);
   assert.equal(MLEADER_STYLE_LIST_FILTERS[0].id, 'all');
-  assert.equal(MLEADER_STYLE_LIST_FILTERS[0].enabled, true);
   assert.equal(MLEADER_STYLE_LIST_FILTERS[0].pendingKey, null);
-  assert.equal(MLEADER_STYLE_LIST_FILTERS[1].enabled, false);
+  assert.equal(MLEADER_STYLE_LIST_FILTERS[1].id, 'inUse');
   assert.equal(MLEADER_STYLE_LIST_FILTERS[1].pendingKey, 'mleader_style.list_pending');
+  const legacyRows = [styleRow];
+  assert.equal(mleaderStyleUsageCountsKnown(legacyRows), false);
+  assert.equal(mleaderStyleListFilterPending('all', legacyRows), false);
+  assert.equal(mleaderStyleListFilterPending('inUse', legacyRows), true);
+  assert.equal(filterMLeaderStyleRows(legacyRows, 'inUse').length, 1,
+    'older host filter is a pending no-op');
+  const countedRows = [
+    { ...styleRow, current: true, inUse: false, usageCount: 0 },
+    { ...styleRow, name: 'Callout', current: false, inUse: true, usageCount: 3 },
+  ];
+  assert.equal(mleaderStyleUsageCountsKnown(countedRows), true);
+  assert.equal(mleaderStyleListFilterPending('inUse', countedRows), false);
+  assert.deepEqual(filterMLeaderStyleRows(countedRows, 'inUse').map(row => row.name), ['Callout'],
+    'current/default flags are not treated as usage');
 
   const rows = mleaderStylePreviewRows(mleaderStyleDraft(styleRow));
   assert.equal(rows.length, 9);
@@ -393,6 +425,8 @@ test('Manager and Modify source follow the official layout, pending markers and 
     "t('mleader_style.delete')", "t('mleader_style.close')", "t('mleader_style.help')",
     "t('mleader_style.help_pending')", "t('mleader_style.modify_title'", 'openModify', 'cancelModify',
     'MultileaderStyleModifyDialog', 'data-mode=', 'tabIndex={-1}', 'restoreFocusRef',
+    'filterMLeaderStyleRows(styles, listFilter)', 'mleaderStyleListFilterPending',
+    "t('mleader_style.list_in_use_empty')",
     'dialogRef.current?.focus', 'role="dialog"', 'aria-modal="true"', 'aria-labelledby="mleader-style-heading"',
     'form="mleader-style-modify-form"', "t('mleader_style.ok')", "t('mleader_style.cancel')",
     "t('mleader_style.reset')", "t('mleader_style.create_new_title')",

@@ -181,6 +181,17 @@ export interface CadImageAdjustStatus {
 export interface CadDimStyleStatus {
   readonly name: string;
   readonly current: boolean;
+  /**
+   * Whether any stored dimension references this style; absent on an older
+   * host, which keeps the Styles in use filter pending instead of guessing.
+   */
+  readonly inUse?: boolean;
+  /**
+   * Number of stored entities whose dimension snapshot names this style
+   * (model space, paper layouts and block definitions each counted once);
+   * absent on an older host.
+   */
+  readonly usageCount?: number;
   readonly textHeight: number;
   readonly arrowSize: number;
   readonly extOffset: number;
@@ -246,6 +257,18 @@ export interface CadDimStyleStatus {
  */
 export interface CadTextStyleStatus {
   readonly name: string;
+  /**
+   * Whether any stored entity references this text style; absent on an older
+   * host, which keeps the Styles in use filter pending instead of guessing.
+   */
+  readonly inUse?: boolean;
+  /**
+   * Number of stored entity records referencing this text style (TEXT, MTEXT
+   * and the resolved text style of DIMENSION/MULTILEADER records; block
+   * definitions are counted once, never expanded per INSERT); absent on an
+   * older host.
+   */
+  readonly usageCount?: number;
   readonly resourceKeys: readonly string[];
   /** Primary font file/family token (`null`/absent = none declared). */
   readonly fontName?: string | null;
@@ -277,6 +300,16 @@ export interface CadTextStyleStatus {
 export interface CadMLeaderStyleStatus {
   readonly name: string;
   readonly current: boolean;
+  /**
+   * Whether any stored multileader references this style; absent on an older
+   * host, which keeps the Styles in use filter pending instead of guessing.
+   */
+  readonly inUse?: boolean;
+  /**
+   * Number of stored multileaders that name this style (model space, paper
+   * layouts and block definitions each counted once); absent on an older host.
+   */
+  readonly usageCount?: number;
   readonly pathType: 'INVISIBLE' | 'STRAIGHT' | 'SPLINE' | string;
   readonly contentType: number;
   readonly textHeight: number;

@@ -438,37 +438,63 @@ export function dimStyleApplyTextFrame(draft: DimStyleDraft, checked: boolean): 
   return { ...draft, textGap: String(checked ? -magnitude : valid && value !== 0 ? Math.abs(value) : 0) };
 }
 
-/** Manager `List:` choices; only `all` has a host projection in this build. */
+/** Manager `List:` choices. */
 export type DimStyleListFilterId = 'all' | 'inUse';
 
 export interface DimStyleListFilterSpec {
   readonly id: DimStyleListFilterId;
   readonly labelKey: string;
-  /** True when the host reports no projection to derive the filter. */
-  readonly pending: boolean;
 }
 
 export const DIM_STYLE_LIST_FILTERS: readonly DimStyleListFilterSpec[] = Object.freeze([
-  Object.freeze({ id: 'all', labelKey: 'dim_style.list.all', pending: false }),
-  Object.freeze({ id: 'inUse', labelKey: 'dim_style.list.in_use', pending: true }),
+  Object.freeze({ id: 'all', labelKey: 'dim_style.list.all' }),
+  Object.freeze({ id: 'inUse', labelKey: 'dim_style.list.in_use' }),
 ]);
 
-/** Whether a manager list filter is unavailable in this build. */
-export function dimStyleListFilterPending(filter: DimStyleListFilterId): boolean {
-  return DIM_STYLE_LIST_FILTERS.find(spec => spec.id === filter)?.pending ?? true;
+/** Whether one row carries a complete, consistent `inUse`/`usageCount` pair. */
+function hasCompleteUsage(row: {
+  readonly inUse?: boolean;
+  readonly usageCount?: number;
+}): boolean {
+  return typeof row.inUse === 'boolean'
+    && typeof row.usageCount === 'number'
+    && Number.isSafeInteger(row.usageCount)
+    && row.usageCount >= 0
+    && row.inUse === (row.usageCount > 0);
 }
 
 /**
- * Apply the manager list filter. `inUse` is a pending host projection (no
- * per-style usage count exists), so it is a no-op and the manager never lets
- * the user select it.
+ * Whether the host reported real usage counts for every stored row. An older
+ * host omits `inUse`/`usageCount`, so the Styles in use filter stays pending
+ * rather than guessing from names or the current flag.
+ */
+export function dimStyleUsageCountsKnown(
+  styles: readonly CadDimStyleStatus[],
+): boolean {
+  return styles.length > 0 && styles.every(hasCompleteUsage);
+}
+
+/** Whether a manager list filter is unavailable because the host reports no counts. */
+export function dimStyleListFilterPending(
+  filter: DimStyleListFilterId,
+  styles: readonly CadDimStyleStatus[] = [],
+): boolean {
+  return filter === 'inUse' && !dimStyleUsageCountsKnown(styles);
+}
+
+/**
+ * Apply the manager list filter. `inUse` lists only rows whose real host
+ * usage is positive; a current or default (`Standard`) row is included only
+ * when it is actually referenced. On an older host without usage counts the
+ * filter stays a pending no-op and the manager keeps the option disabled.
  */
 export function filterDimStyleRows(
   styles: readonly CadDimStyleStatus[],
   filter: DimStyleListFilterId,
 ): readonly CadDimStyleStatus[] {
-  if (dimStyleListFilterPending(filter)) return styles;
-  return styles;
+  if (filter !== 'inUse') return styles;
+  if (!dimStyleUsageCountsKnown(styles)) return styles;
+  return styles.filter(style => style.inUse === true);
 }
 
 /** Defaults for the additive fields when an older host omits them. */

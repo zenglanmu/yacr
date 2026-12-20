@@ -15,9 +15,11 @@ import { useI18n, useShell } from '../context.ts';
 import {
   MLEADER_STYLE_LIST_FILTERS,
   currentMLeaderStyle,
+  filterMLeaderStyleRows,
   mleaderStyleDeleteCommand,
   mleaderStyleDraft,
   mleaderStyleIsStandard,
+  mleaderStyleListFilterPending,
   mleaderStyleModifyCommand,
   mleaderStyleModifyPlan,
   mleaderStyleNameErrorKey,
@@ -27,7 +29,11 @@ import {
   mleaderStyleRows,
   mleaderStyleSetCommand,
 } from '../properties/mleader-style.ts';
-import type { MLeaderStyleDraft, MLeaderStyleField } from '../properties/mleader-style.ts';
+import type {
+  MLeaderStyleDraft,
+  MLeaderStyleField,
+  MLeaderStyleListFilterId,
+} from '../properties/mleader-style.ts';
 import type { MLeaderStyleTabId } from '../properties/mleader-style-layout.ts';
 import type { CadMLeaderStyleStatus } from '../cad/cad-status.ts';
 import { MultileaderStyleModifyDialog } from './MultileaderStyleModifyDialog.tsx';
@@ -89,7 +95,7 @@ export function MultileaderStyleDialog({ onClose }: MultileaderStyleDialogProps)
   const [mode, setMode] = useState<InlineMode>('none');
   const [editing, setEditing] = useState(false);
   const [tab, setTab] = useState<MLeaderStyleTabId>('leaderFormat');
-  const [listFilter, setListFilter] = useState('all');
+  const [listFilter, setListFilter] = useState<MLeaderStyleListFilterId>('all');
   const [newName, setNewName] = useState('');
   const [newBase, setNewBase] = useState('');
   const [renameName, setRenameName] = useState('');
@@ -105,7 +111,15 @@ export function MultileaderStyleDialog({ onClose }: MultileaderStyleDialogProps)
   const wasEditingRef = useRef(false);
   const hasDocument = Boolean(shell.status?.documentLabel) && !shell.status?.loading;
 
-  const selectedStyle = styles.find(style => style.name === selected) ?? null;
+  const visibleStyles = useMemo(
+    () => filterMLeaderStyleRows(styles, listFilter),
+    [styles, listFilter],
+  );
+  const inUseFilterPending = useMemo(
+    () => mleaderStyleListFilterPending('inUse', styles),
+    [styles],
+  );
+  const selectedStyle = visibleStyles.find(style => style.name === selected) ?? null;
   const draftValues = draft ?? (selectedStyle ? mleaderStyleDraft(selectedStyle) : null);
   const plan = selectedStyle && draftValues ? mleaderStyleModifyPlan(selectedStyle, draftValues) : null;
   const textStyleOptions = useMemo(() => {
@@ -127,10 +141,12 @@ export function MultileaderStyleDialog({ onClose }: MultileaderStyleDialogProps)
       setSelected(pendingStyle.name);
       return;
     }
-    if (selected !== null && styles.some(style => style.name === selected)) return;
-    const fallback = current?.name ?? styles[0]?.name ?? null;
+    if (selected !== null && visibleStyles.some(style => style.name === selected)) return;
+    const fallback = visibleStyles.find(style => style.current)?.name
+      ?? visibleStyles[0]?.name
+      ?? null;
     if (selected !== fallback) setSelected(fallback);
-  }, [styles, selected, current?.name]);
+  }, [styles, visibleStyles, selected]);
 
   useEffect(() => {
     setDraft(null);
@@ -200,6 +216,7 @@ export function MultileaderStyleDialog({ onClose }: MultileaderStyleDialogProps)
     setNewBase(selectedStyle?.name ?? current?.name ?? styles[0]?.name ?? '');
     setNewName('');
     setEditing(false);
+    setListFilter('all');
     setMode('new');
     setError(null);
   }
@@ -340,7 +357,7 @@ export function MultileaderStyleDialog({ onClose }: MultileaderStyleDialogProps)
                     <div className="mleader-style__left">
                       <h3 className="mleader-style__section">{t('mleader_style.styles')}</h3>
                       <ul className="mleader-style__list" role="list">
-                        {styles.map(style => (
+                        {visibleStyles.map(style => (
                           <li key={style.name}>
                             <button
                               type="button"
@@ -357,30 +374,40 @@ export function MultileaderStyleDialog({ onClose }: MultileaderStyleDialogProps)
                           </li>
                         ))}
                       </ul>
+                      {visibleStyles.length === 0 && listFilter === 'inUse' && !inUseFilterPending ? (
+                        <p className="mleader-style__notice" role="status">
+                          {t('mleader_style.list_in_use_empty')}
+                        </p>
+                      ) : null}
                       <label className="mleader-style__list-filter">
                         <span>{t('mleader_style.list')}</span>
                         <select
                           id="mleader-style-list-filter"
                           value={listFilter}
                           disabled={disabled}
-                          onChange={event => setListFilter(event.target.value)}
+                          onChange={event => setListFilter(event.target.value as MLeaderStyleListFilterId)}
                         >
-                          {MLEADER_STYLE_LIST_FILTERS.map(filter => (
-                            <option
-                              key={filter.id}
-                              value={filter.id}
-                              disabled={!filter.enabled}
-                              data-pending={filter.enabled ? undefined : 'true'}
-                              title={filter.pendingKey !== null ? t(filter.pendingKey) : undefined}
-                            >
-                              {t(filter.labelKey)}
-                            </option>
-                          ))}
+                          {MLEADER_STYLE_LIST_FILTERS.map(filter => {
+                            const pending = mleaderStyleListFilterPending(filter.id, styles);
+                            return (
+                              <option
+                                key={filter.id}
+                                value={filter.id}
+                                disabled={pending}
+                                data-pending={pending ? 'true' : undefined}
+                                title={filter.pendingKey !== null && pending ? t(filter.pendingKey) : undefined}
+                              >
+                                {t(filter.labelKey)}
+                              </option>
+                            );
+                          })}
                         </select>
                       </label>
-                      <p className="mleader-style__pending-note" role="status" data-pending="true">
-                        {t('mleader_style.list_pending')}
-                      </p>
+                      {inUseFilterPending ? (
+                        <p className="mleader-style__pending-note" role="status" data-pending="true">
+                          {t('mleader_style.list_pending')}
+                        </p>
+                      ) : null}
                       {mode === 'new' ? (
                         <fieldset className="mleader-style__inline mleader-style__create-new">
                           <legend>{t('mleader_style.create_new_title')}</legend>
