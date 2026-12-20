@@ -28,8 +28,8 @@
 use super::*;
 use crate::table_entity::ops::{MergeRemapKind, TableGridChange, TableGridOperation};
 use crate::table_entity::{
-    TableCell as GridCell, TableCellFormat, TableCellMargins as GridMargins, TableColumn,
-    TableDirection, TableGrid, TableRow,
+    TableCell as GridCell, TableCellMargins as GridMargins, TableColumn, TableDirection, TableGrid,
+    TableRow,
 };
 use cad_domain::{
     TableCellGeometry, TableCellMargins as DomainMargins, TableColumnGeometry, TableGeometry,
@@ -88,7 +88,10 @@ fn grid_from_table(table: &TableGeometry) -> CadResult<TableGrid> {
                 merge_height: cell.merge_height,
                 merge_width: cell.merge_width,
                 margins: grid_margins(margins),
-                format: TableCellFormat::default(),
+                // The cell format and state travel with the cell through the
+                // pure operators; inserted cells get the empty defaults.
+                format: cell.format.clone(),
+                state: cell.state,
             });
         }
         rows.push(TableRow::new(row.height, cells));
@@ -191,7 +194,16 @@ fn table_from_grid(
             height: grid_row.height,
             cells: row_cells
                 .into_iter()
-                .map(|cell| cell.expect("every result cell was filled above"))
+                .zip(grid_row.cells.iter())
+                .map(|(cell, grid_cell)| {
+                    let mut cell = cell.expect("every result cell was filled above");
+                    // The pure operator result is the authority for the moved
+                    // format/state (a re-anchored merge moved its whole cell;
+                    // an inserted row/column cell keeps the empty defaults).
+                    cell.format = grid_cell.format.clone();
+                    cell.state = grid_cell.state;
+                    cell
+                })
                 .collect(),
         })
         .collect();

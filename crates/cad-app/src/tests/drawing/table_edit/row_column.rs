@@ -141,6 +141,7 @@ pub(crate) fn insert_row_above_and_below_keep_cell_definitions_in_one_undo_step(
             margin: Some(TableMarginValue::Values(TableCellMargins::new(
                 1.0, 2.0, 3.0, 4.0,
             ))),
+            data_format: None,
         },
     )
     .expect("TABLEDIT FORMAT stores the anchor style");
@@ -265,6 +266,7 @@ pub(crate) fn insert_column_left_and_right_shift_cells_and_copy_the_anchor_width
             border_color: None,
             border: None,
             margin: Some(TableMarginValue::Values(TableCellMargins::uniform(0.5))),
+            data_format: None,
         },
     )
     .expect("style the right-hand cell");
@@ -393,6 +395,7 @@ pub(crate) fn delete_row_and_column_keep_survivors_and_follow_the_merge_rules() 
             border_color: None,
             border: None,
             margin: Some(TableMarginValue::Values(TableCellMargins::uniform(0.25))),
+            data_format: None,
         },
     )
     .expect("style the merge anchor");

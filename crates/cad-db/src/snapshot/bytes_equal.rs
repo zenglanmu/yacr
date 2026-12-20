@@ -324,6 +324,49 @@ impl DocumentSnapshot {
             .any(|element| hit(&element.payload))
     }
 
+    /// Whether any `cad:Table` cell carries the minor-65 `format` or `state`
+    /// field (a cell data-format triple or a cell state byte).
+    ///
+    /// The writer omits both keys when they hold their pre-format defaults
+    /// (`General`/`Unitless`/empty and state `0`), so an ordinary table keeps its
+    /// exact pre-65 payload and lower minor. A present key on any cell of a
+    /// `cad:Table` geometry (top-level or nested) is the evidence of the tier,
+    /// and a pre-65 reader refuses the unknown cell field instead of dropping the
+    /// format or the lock state.
+    pub fn has_table_cell_format_state(&self) -> bool {
+        fn cell_has(value: &serde_json::Value) -> bool {
+            value.as_object().is_some_and(|cell| {
+                cell.get("format").is_some_and(|value| !value.is_null())
+                    || cell
+                        .get("state")
+                        .and_then(serde_json::Value::as_u64)
+                        .is_some_and(|state| state != 0)
+            })
+        }
+        fn table_has(value: &serde_json::Value) -> bool {
+            let Some(object) = value.as_object() else {
+                return false;
+            };
+            if object.get("class").and_then(serde_json::Value::as_str) == Some("cad:Table") {
+                return object
+                    .get("rows")
+                    .and_then(serde_json::Value::as_array)
+                    .is_some_and(|rows| {
+                        rows.iter().any(|row| {
+                            row.get("cells")
+                                .and_then(serde_json::Value::as_array)
+                                .is_some_and(|cells| cells.iter().any(cell_has))
+                        })
+                    });
+            }
+            object.values().any(table_has)
+        }
+        self.shards
+            .iter()
+            .flat_map(|shard| &shard.elements)
+            .any(|element| table_has(&element.payload))
+    }
+
     /// Whether any element payload carries the kernel-record sidecar
     /// (`kernel_record` in a `cad:Body3d` payload, minor 57).
     pub fn has_kernel_record(&self) -> bool {

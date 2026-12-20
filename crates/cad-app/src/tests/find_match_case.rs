@@ -67,6 +67,8 @@ fn cell(value: &str) -> TableCellGeometry {
         borders: TableCellBorders::default(),
         text_color: None,
         fill_color: None,
+        format: cad_domain::TableCellFormat::default(),
+        state: cad_domain::TableCellState::NONE,
     }
 }
 

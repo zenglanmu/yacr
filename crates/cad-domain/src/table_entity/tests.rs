@@ -3,6 +3,7 @@ use super::tests_support::*;
 use super::*;
 use crate::{TextAlignH, TextAlignV};
 
+mod cell_format_state;
 mod csv_writes_one_record_per_row_and_one_field_per;
 mod display_is_one_rectangle_per_visible_cell_plus_t;
 pub(crate) use csv_writes_one_record_per_row_and_one_field_per::{

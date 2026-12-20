@@ -116,6 +116,7 @@ export const TABLE_CELL_PENDING_KEYS = Object.freeze({
   borders: 'ribbon.table.pending.borders',
   margin: 'ribbon.table.pending.margin',
   dataFormat: 'ribbon.table.pending.data_format',
+  cellLocking: 'ribbon.table.pending.cell_locking',
   alignment: 'ribbon.table.pending.alignment',
   rotation: 'ribbon.table.pending.rotation',
   textStyle: 'ribbon.table.pending.text_style',
@@ -280,6 +281,37 @@ const BORDER_CHOICES: readonly FormatChoice[] = Object.freeze([
   Object.freeze({ key: 'DOUBLE', labelKey: 'ribbon.table.border.double', field: 'BORDER DOUBLE' }),
 ]);
 
+/** The rendered data-format subset offered by the Data Format row. */
+const DATATYPE_CHOICES: readonly FormatChoice[] = Object.freeze([
+  Object.freeze({ key: 'General', labelKey: 'ribbon.table.datatype.general', field: 'DATATYPE General' }),
+  Object.freeze({ key: 'Text', labelKey: 'ribbon.table.datatype.text', field: 'DATATYPE Text' }),
+  Object.freeze({
+    key: 'DecimalNumber', labelKey: 'ribbon.table.datatype.decimal_number',
+    field: 'DATATYPE Decimal Number',
+  }),
+  Object.freeze({
+    key: 'WholeNumber', labelKey: 'ribbon.table.datatype.whole_number',
+    field: 'DATATYPE Whole Number',
+  }),
+]);
+
+/** The six cell lock/unlock lines on the picked cell. */
+function lockChoices(address: TableCellAddress): readonly FormatChoice[] {
+  const scopes: readonly (readonly [string, string, string])[] = Object.freeze([
+    Object.freeze(['LOCK', 'CONTENT', 'ribbon.table.lock.content'] as const),
+    Object.freeze(['LOCK', 'FORMAT', 'ribbon.table.lock.format'] as const),
+    Object.freeze(['LOCK', 'ALL', 'ribbon.table.lock.all'] as const),
+    Object.freeze(['UNLOCK', 'CONTENT', 'ribbon.table.unlock.content'] as const),
+    Object.freeze(['UNLOCK', 'FORMAT', 'ribbon.table.unlock.format'] as const),
+    Object.freeze(['UNLOCK', 'ALL', 'ribbon.table.unlock.all'] as const),
+  ]);
+  return Object.freeze(scopes.map(([verb, scope, labelKey]) => Object.freeze({
+    key: `${verb} ${scope}`,
+    labelKey,
+    field: `TABLEDIT ${verb} ${address.row} ${address.col} ${scope}`,
+  })));
+}
+
 /** One `TABLEDIT FORMAT` choice, with `BYLAYER`/`NONE` prepended when named. */
 function colorChoices(fieldName: string, clearWord: string, clearLabelKey: string): readonly FormatChoice[] {
   return Object.freeze([
@@ -370,6 +402,8 @@ const CELL_STYLES_PANEL: RibbonPanel = panel(
       TABLE_CELL_PENDING_KEYS.borders),
     pendingItem('TABLEDITMARGIN', 'ribbon.table.cell_margin', 'offset',
       TABLE_CELL_PENDING_KEYS.margin),
+    pendingItem('TABLEDITLOCK', 'ribbon.table.cell_locking', 'lock',
+      TABLE_CELL_PENDING_KEYS.cellLocking),
   ],
 );
 
@@ -573,7 +607,28 @@ function cellStylesPanel(address: TableCellAddress): RibbonPanel {
       BORDER_CHOICES, TABLE_CELL_PENDING_KEYS.borders),
     pendingItem('TABLEDITMARGIN', 'ribbon.table.cell_margin', 'offset',
       TABLE_CELL_PENDING_KEYS.margin),
+    lockRow(address),
   ]);
+}
+
+/** The `TABLEDIT LOCK|UNLOCK` split button for the picked cell. */
+function lockRow(address: TableCellAddress): RibbonItem {
+  const choices = lockChoices(address);
+  const [first, ...rest] = choices;
+  if (!first) return pendingItem('TABLEDITLOCK', 'ribbon.table.cell_locking', 'lock',
+    TABLE_CELL_PENDING_KEYS.cellLocking);
+  return Object.freeze({
+    id: 'TABLEDITLOCK',
+    labelKey: 'ribbon.table.cell_locking',
+    icon: 'lock',
+    command: first.field,
+    variants: Object.freeze(choices.map(choice => Object.freeze({
+      id: `TABLEDITLOCK ${choice.key}`,
+      labelKey: choice.labelKey,
+      icon: 'lock',
+      command: choice.field,
+    }))),
+  });
 }
 
 /**
@@ -587,8 +642,8 @@ function cellFormatPanel(address: TableCellAddress): RibbonPanel {
   return panel('contextual_table_cell_format', 'ribbon.panel.table_cell_format', [
     commandItem('TABLEDIT', 'draw.kind.tabledit', 'properties', 'TABLEDIT',
       'draw.kind.tabledit.hint', true),
-    pendingItem('TABLEDITFORMATDATA', 'ribbon.table.data_format', 'properties',
-      TABLE_CELL_PENDING_KEYS.dataFormat),
+    formatRow('TABLEDITFORMATDATA', 'ribbon.table.data_format', 'properties', address,
+      DATATYPE_CHOICES, TABLE_CELL_PENDING_KEYS.dataFormat),
     formatRow('TABLEDITFORMATALIGN', 'ribbon.table.alignment', 'align', address,
       ALIGN_CHOICES, TABLE_CELL_PENDING_KEYS.alignment),
     formatRow('TABLEDITFORMATROTATION', 'ribbon.table.text_rotation', 'angle', address,

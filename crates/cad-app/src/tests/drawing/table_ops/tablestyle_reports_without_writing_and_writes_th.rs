@@ -202,6 +202,7 @@ pub(crate) fn tabledit_format_sets_alignment_and_rotation_in_one_undo_step() {
             border_color: None,
             border: None,
             margin: None,
+            data_format: None,
         })),
     )
     .expect("TABLEDIT FORMAT writes");
@@ -237,6 +238,7 @@ pub(crate) fn tabledit_format_sets_alignment_and_rotation_in_one_undo_step() {
             border_color: None,
             border: None,
             margin: None,
+            data_format: None,
         })),
     )
     .expect("a rotation-only write");
@@ -264,6 +266,7 @@ pub(crate) fn a_tabledit_format_refusal_writes_nothing() {
                 border_color: None,
                 border: None,
                 margin: None,
+                data_format: None,
             },
             "tabledit.format_empty",
         ),
@@ -278,6 +281,7 @@ pub(crate) fn a_tabledit_format_refusal_writes_nothing() {
                 border_color: None,
                 border: None,
                 margin: None,
+                data_format: None,
             },
             "tabledit.out_of_range",
         ),
@@ -292,6 +296,7 @@ pub(crate) fn a_tabledit_format_refusal_writes_nothing() {
                 border_color: None,
                 border: None,
                 margin: None,
+                data_format: None,
             },
             "tabledit.unchanged",
         ),

@@ -213,6 +213,10 @@ pub(crate) fn row_is_record_default(
 /// looks at the record sees the values this build resolved — the DXF **writer**
 /// emits no per-cell `GRIDFORMAT`, which the entity's conversion reason states.
 pub(crate) fn apply_cell(target: &mut TableCell, cell: &TableCellGeometry) {
+    let dxf_format = crate::table_cell_format_dxf::cell_format_to_dxf(&cell.format);
+    // A default `General`/`Unitless`/empty triple writes no format block, so an
+    // ordinary cell keeps the pre-format DXF record exactly.
+    let has_format = cell.format != TableCellFormat::default();
     if !cell.text.is_empty() {
         target.set_text(&cell.text);
         if let Some(content) = target.contents.first_mut() {
@@ -220,14 +224,31 @@ pub(crate) fn apply_cell(target: &mut TableCell, cell: &TableCellGeometry) {
             content.text_style_name = cell.style_name.clone();
         }
     }
+    // The content format block (groups 92/93/300) is only emitted when the
+    // content carries a format; set it on the first content when one exists and
+    // always on the cell style override so an empty cell keeps its format too.
+    if has_format {
+        if let Some(content) = target.contents.first_mut() {
+            content.format_value_data_type = dxf_format.data_type;
+            content.format_value_unit_type = dxf_format.unit_type;
+            content.value_format = dxf_format.format_string.clone();
+        }
+    }
     target.merge_width = cell.merge_width.max(1) as i32;
     target.merge_height = cell.merge_height.max(1) as i32;
     target.rotation = cell.rotation;
+    target.state =
+        CellStateFlags::from_bits_retain(crate::table_cell_format_dxf::state_to_dxf(cell.state));
 
     let mut style = CellStyle::new();
     style.text_style_name = cell.style_name.clone();
     style.text_height = cell.text_height;
     style.alignment = cell.alignment.dxf_code();
+    if has_format {
+        style.value_data_type = dxf_format.data_type;
+        style.value_unit_type = dxf_format.unit_type;
+        style.value_format = dxf_format.format_string;
+    }
     style.content_color = dxf_color(cell.text_color);
     style.background_color = dxf_color(cell.fill_color);
     style.fill_enabled = cell.fill_color.is_some();

@@ -68,6 +68,8 @@ pub(crate) fn empty_cell() -> TableCellGeometry {
         // per-cell colours existed.
         text_color: None,
         fill_color: None,
+        format: cad_domain::TableCellFormat::default(),
+        state: cad_domain::TableCellState::NONE,
     }
 }
 /// The `tabledit.out_of_range` refusal for a 1-based address.

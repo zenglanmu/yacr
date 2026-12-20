@@ -18,6 +18,8 @@ pub(super) fn cell(text: &str) -> TableCellGeometry {
         borders: TableCellBorders::default(),
         text_color: None,
         fill_color: None,
+        format: TableCellFormat::default(),
+        state: TableCellState::NONE,
     }
 }
 

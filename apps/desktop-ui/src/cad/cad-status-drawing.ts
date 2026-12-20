@@ -339,6 +339,14 @@ export interface CadTableCellStatus {
   readonly rows?: number;
   /** The table's column count, when the host reported it. */
   readonly cols?: number;
+  /**
+   * The cell state byte (content/format lock and recorded linked flags), when
+   * any bit is set; absent on an older host or an unlocked cell. The bits are
+   * the stored `TableCellState` byte: `0x01` content locked, `0x02` content
+   * read-only, `0x04` linked, `0x08` content modified, `0x10` format locked,
+   * `0x20` format read-only, `0x40` format modified.
+   */
+  readonly state?: number;
 }
 
 /** One modelled system variable (`cad_status.systemVariables[]`). */

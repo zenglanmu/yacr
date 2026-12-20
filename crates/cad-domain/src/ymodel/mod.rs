@@ -226,7 +226,14 @@ pub const FORMAT_WRITE: u32 = 2;
 /// unknown field instead of silently dropping the record. The record is
 /// provenance only: this build does not rebuild the hatch when its boundary
 /// entities change.
-pub const FORMAT_MINOR: u32 = 64;
+///
+/// `65` adds the optional `format` (the `data_type`/`unit_type`/`format_string`
+/// triple) and `state` (the content/format lock and linked-flag byte) fields on
+/// a `cad:Table` cell. Both are omitted at their defaults (`General`/`Unitless`/
+/// empty and `0`), so an ordinary table keeps its lower tier and byte-identical
+/// payload; a pre-65 reader refuses the unknown cell fields instead of dropping
+/// the format or the lock state.
+pub const FORMAT_MINOR: u32 = 65;
 
 /// Stable failure markers.
 ///

@@ -41,6 +41,7 @@ fn tabledit_format_sets_the_border_type_and_margins_in_one_undo_step() {
             margin: Some(TableMarginValue::Values(TableCellMargins::new(
                 0.2, 0.3, 0.4, 0.5,
             ))),
+            data_format: None,
         })),
     )
     .expect("the GRIDFORMAT write");
@@ -95,6 +96,7 @@ fn tabledit_format_sets_the_border_type_and_margins_in_one_undo_step() {
                 spacing: Some(0.0),
             }),
             margin: Some(TableMarginValue::Inherit),
+            data_format: None,
         })),
     )
     .expect("the clearing write");
@@ -129,6 +131,7 @@ fn a_non_finite_or_negative_margin_is_refused_by_name_and_writes_nothing() {
             margin: Some(TableMarginValue::Values(TableCellMargins::new(
                 -1.0, 0.0, 0.0, 0.0,
             ))),
+            data_format: None,
         })),
     )
     .unwrap_err();
@@ -157,6 +160,7 @@ fn matchcell_copies_the_margin_override_onto_every_target() {
             border_color: None,
             border: None,
             margin: Some(TableMarginValue::Values(TableCellMargins::uniform(0.6))),
+            data_format: None,
         })),
     )
     .expect("the margin write");
@@ -223,6 +227,7 @@ fn a_margin_override_moves_the_displayed_cell_text() {
             margin: Some(TableMarginValue::Values(TableCellMargins::new(
                 1.0, 1.0, 0.0, 0.0,
             ))),
+            data_format: None,
         })),
     )
     .expect("the margin write");

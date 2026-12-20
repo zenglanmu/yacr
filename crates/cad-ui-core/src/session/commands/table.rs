@@ -59,9 +59,10 @@
 
 #![allow(unused_imports, unused_macros)]
 use cad_app::{
-    table_entity::TableGridOperation, TableCellAddress, TableCellBorderCommand, TableColorValue,
-    TableCreateCommand, TableEditCommand, TableLineweightValue, TableMarginValue, TablePayload,
-    TableRowStyleCommand, TableStyleCommand, TableStyleEdge, TableStyleRowScope,
+    table_entity::TableGridOperation, TableCellAddress, TableCellBorderCommand, TableCellLockScope,
+    TableColorValue, TableCreateCommand, TableDataFormatCommand, TableEditCommand,
+    TableLineweightValue, TableMarginValue, TablePayload, TableRowStyleCommand, TableStyleCommand,
+    TableStyleEdge, TableStyleRowScope,
 };
 use cad_domain::{Point3, TableCellAlignment, TableCellMargins, TableRowKind};
 

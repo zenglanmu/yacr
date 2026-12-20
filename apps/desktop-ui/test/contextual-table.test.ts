@@ -57,6 +57,7 @@ const PENDING_COMMAND_FORMS = {
   TABLEDITFORMATLINEWEIGHT: 'TABLEDIT FORMAT',
   TABLEDITBORDER: 'TABLEDIT FORMAT',
   TABLEDITMARGIN: 'TABLEDIT FORMAT',
+  TABLEDITLOCK: 'TABLEDIT LOCK',
   TABLEROWINSERTABOVE: 'TABLEDIT INSERTROW',
   TABLEROWINSERTBELOW: 'TABLEDIT INSERTROW',
   TABLEROWDELETE: 'TABLEDIT DELETEROW',
@@ -279,13 +280,14 @@ const CELL_LIVE_IDS = [
   'TABLEROWINSERTABOVE', 'TABLEROWINSERTBELOW', 'TABLEROWDELETE',
   'TABLECOLUMNINSERTLEFT', 'TABLECOLUMNINSERTRIGHT', 'TABLECOLUMNDELETE',
   'TABLEDITMERGE', 'TABLEDITUNMERGE', 'MATCHCELL', 'TABLEDITBORDER',
+  'TABLEDITLOCK', 'TABLEDITFORMATDATA',
   'TABLEDITFORMATALIGN', 'TABLEDITFORMATROTATION', 'TABLEDITFORMATCOLOR',
   'TABLEDITFORMATFILL', 'TABLEDITFORMATBORDERCOLOR', 'TABLEDITFORMATLINEWEIGHT',
 ];
 
 /** The rows that stay pending even with a cell: the model/value still lacks. */
 const CELL_PENDING_IDS = [
-  'TABLEDITSTYLE', 'TABLEDITMARGIN', 'TABLEDITFORMATDATA',
+  'TABLEDITSTYLE', 'TABLEDITMARGIN',
   'TABLEDITFORMATTEXTSTYLE', 'TABLEDITFORMATHEIGHT',
   'TINSERT', 'FIELD', 'TABLECELLSYMBOL',
   'TABLEDATALINK', 'TABLEDATADOWNLOAD', 'TABLEDATAEXTRACTION',
@@ -330,11 +332,44 @@ test('a reported cell turns its own rows real and keeps the rest pending', () =>
     ['TABLEDITFORMATFILL', 'FILL'],
     ['TABLEDITFORMATBORDERCOLOR', 'BORDERCOLOR'],
     ['TABLEDITFORMATLINEWEIGHT', 'LINEWEIGHT'],
+    ['TABLEDITFORMATDATA', 'DATATYPE'],
   ]) {
     const command = itemById(tab, id).command;
     assert.ok(command.startsWith(`TABLEDIT FORMAT 2 1 ${word} `),
       `${id}: the picked cell leads the line, got ${command}`);
   }
+  // The cell lock row is a real `TABLEDIT LOCK|UNLOCK` extension with all six
+  // lock/unlock choices on the picked cell.
+  const lock = itemById(tab, 'TABLEDITLOCK');
+  assert.equal(lock.command, 'TABLEDIT LOCK 2 1 CONTENT');
+  assert.deepEqual(
+    lock.variants.map(variant => variant.command),
+    [
+      'TABLEDIT LOCK 2 1 CONTENT',
+      'TABLEDIT LOCK 2 1 FORMAT',
+      'TABLEDIT LOCK 2 1 ALL',
+      'TABLEDIT UNLOCK 2 1 CONTENT',
+      'TABLEDIT UNLOCK 2 1 FORMAT',
+      'TABLEDIT UNLOCK 2 1 ALL',
+    ],
+  );
+  for (const variant of lock.variants) {
+    assert.equal(typeof en[variant.labelKey], 'string', variant.labelKey);
+    assert.equal(typeof zh[variant.labelKey], 'string', variant.labelKey);
+  }
+  // The Data Format row now offers the rendered data-type subset as real
+  // `TABLEDIT FORMAT … DATATYPE …` lines on the same cell.
+  const dataFormat = itemById(tab, 'TABLEDITFORMATDATA');
+  assert.equal(dataFormat.command, 'TABLEDIT FORMAT 2 1 DATATYPE General');
+  assert.deepEqual(
+    dataFormat.variants.map(variant => variant.command),
+    [
+      'TABLEDIT FORMAT 2 1 DATATYPE General',
+      'TABLEDIT FORMAT 2 1 DATATYPE Text',
+      'TABLEDIT FORMAT 2 1 DATATYPE Decimal Number',
+      'TABLEDIT FORMAT 2 1 DATATYPE Whole Number',
+    ],
+  );
   // A value row offers its alternatives as split-button variants, and every
   // variant is a complete line on the same cell.
   const align = itemById(tab, 'TABLEDITFORMATALIGN');

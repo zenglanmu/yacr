@@ -39,6 +39,8 @@
 
 use std::fmt;
 
+use cad_domain::TableCellState;
+
 use super::format::TableCellFormat;
 
 /// Which way the table reads.
@@ -118,6 +120,8 @@ pub struct TableCell {
     pub merge_width: u32,
     pub margins: TableCellMargins,
     pub format: TableCellFormat,
+    /// The cell's state byte (locks / linked flags); moves with the cell.
+    pub state: TableCellState,
 }
 
 impl Default for TableCell {
@@ -135,6 +139,7 @@ impl TableCell {
             merge_width: 1,
             margins: TableCellMargins::INHERIT,
             format: TableCellFormat::default(),
+            state: TableCellState::NONE,
         }
     }
 
@@ -162,6 +167,12 @@ impl TableCell {
     /// Set the format triple.
     pub fn with_format(mut self, format: TableCellFormat) -> Self {
         self.format = format;
+        self
+    }
+
+    /// Set the cell state byte.
+    pub fn with_state(mut self, state: TableCellState) -> Self {
+        self.state = state;
         self
     }
 }

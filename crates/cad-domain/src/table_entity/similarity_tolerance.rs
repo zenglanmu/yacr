@@ -164,6 +164,15 @@ pub struct TableCellGeometry {
     /// The cell's background fill colour, sRGB (DXF groups 63 + 283). `None`
     /// means "no background": no filled primitive is derived for the cell.
     pub fill_color: Option<[u8; 3]>,
+    /// The cell's stored data format triple (`data_type` / `unit_type` /
+    /// `format_string`). Defaults to `General` / `Unitless` / empty, which is
+    /// the pre-format state and what every cell carried before the format engine
+    /// was persisted; a default triple is omitted from `.ymodel` and does not
+    /// raise the format minor.
+    pub format: TableCellFormat,
+    /// The cell's state byte (content/format locking and the recorded linked
+    /// flags). Defaults to [`TableCellState::NONE`].
+    pub state: TableCellState,
 }
 /// One table row.
 #[derive(Debug, Clone, PartialEq)]

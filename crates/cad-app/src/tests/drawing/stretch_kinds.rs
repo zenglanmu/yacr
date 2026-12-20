@@ -82,6 +82,8 @@ fn table_geometry() -> SemanticGeometry {
         borders: TableCellBorders::default(),
         text_color: None,
         fill_color: None,
+        format: cad_domain::TableCellFormat::default(),
+        state: cad_domain::TableCellState::NONE,
     };
     let table = TableGeometry::new(TableParts {
         frame: TableFrame::default(),

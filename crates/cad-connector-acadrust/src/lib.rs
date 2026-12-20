@@ -416,6 +416,7 @@ mod plot;
 mod primitives;
 mod style;
 mod support;
+mod table_cell_format_dxf;
 mod xref;
 
 use xref::{xref_current_depth, xref_support_status};

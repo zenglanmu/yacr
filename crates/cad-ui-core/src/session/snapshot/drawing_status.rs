@@ -422,12 +422,15 @@ impl CadSession {
             if cell.row == 0 || cell.column == 0 || cell.row > rows || cell.column > cols {
                 return None;
             }
+            let picked = table.cell((cell.row - 1) as usize, (cell.column - 1) as usize)?;
+            let state = picked.state.bits();
             Some(CadTableCellStatus {
                 entity_id: entity.id.0.to_string(),
                 row: cell.row,
                 col: cell.column,
                 rows: Some(rows),
                 cols: Some(cols),
+                state: (state != 0).then_some(state),
             })
         });
         DrawingStatus {

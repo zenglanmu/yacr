@@ -14,7 +14,10 @@
 #![allow(unused_imports, unused_macros)]
 use std::collections::HashSet;
 
-use crate::{CadError, CadResult, StyleId, TableCellAlignment, TableGeometry, TableStyleValues};
+use crate::{
+    CadError, CadResult, StyleId, TableCellAlignment, TableCellFormat, TableCellState,
+    TableGeometry, TableStyleValues,
+};
 
 use super::{TableCellAppearanceEdit, TableCellMargins, TableCellMarginsEdit};
 

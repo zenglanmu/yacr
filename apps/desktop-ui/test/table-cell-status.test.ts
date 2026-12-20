@@ -73,3 +73,27 @@ test('a malformed tableCell block is a parse refusal, never a clamped address', 
     assert.throws(() => parseCadStatus({ ...baseStatus, tableCell: block }), /CAD_STATUS_INVALID/);
   }
 });
+
+test('a reported tableCell state byte is optional and strictly one whole byte', () => {
+  // Absent keeps the pre-lock shape; a present byte is carried verbatim.
+  const locked = parseCadStatus({
+    ...baseStatus,
+    tableCell: { entityId: '42', row: 2, col: 3, rows: 5, cols: 4, state: 0x11 },
+  });
+  assert.equal(locked.tableCell.state, 0x11, 'content+format lock bits survive the parse');
+  const unlocked = parseCadStatus({
+    ...baseStatus,
+    tableCell: { entityId: '42', row: 2, col: 3, state: 0 },
+  });
+  assert.equal(unlocked.tableCell.state, 0);
+  for (const state of [256, -1, 1.5, '17', null, true]) {
+    assert.throws(
+      () => parseCadStatus({
+        ...baseStatus,
+        tableCell: { entityId: '42', row: 1, col: 1, state },
+      }),
+      /CAD_STATUS_INVALID/,
+      `state ${JSON.stringify(state)} must be refused`,
+    );
+  }
+});

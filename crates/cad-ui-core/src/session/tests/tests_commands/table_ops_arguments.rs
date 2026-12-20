@@ -36,8 +36,14 @@ use cad_domain::{TableCellAlignment, TableCellMargins, TableRowKind};
 // Grammars.
 // ---------------------------------------------------------------------------
 
+mod table_cell_format_lock_arguments;
 mod tabledit_format_parses_alignment_and_rotation_in;
 mod tabledit_merge_and_unmerge_parse_a_1_based_span;
+pub(crate) use table_cell_format_lock_arguments::{
+    tabledit_format_parses_datatype_unit_and_fmt_to_eol,
+    tabledit_format_refuses_unknown_or_repeated_data_format_fields,
+    tabledit_lock_and_unlock_parse_the_cell_scope_and_default_all,
+};
 pub(crate) use tabledit_format_parses_alignment_and_rotation_in::{
     format_border, format_margin, tabledit_format_parses_alignment_and_rotation_in_degrees,
     tabledit_format_parses_the_cell_appearance_fields,

@@ -125,6 +125,8 @@ pub(crate) fn table_cell_sample() -> TableCellGeometry {
         },
         text_color: Some([10, 20, 30]),
         fill_color: Some([40, 50, 60]),
+        format: crate::TableCellFormat::default(),
+        state: crate::TableCellState::NONE,
     }
 }
 pub(crate) fn table_row_style_sample() -> TableRowStyle {
