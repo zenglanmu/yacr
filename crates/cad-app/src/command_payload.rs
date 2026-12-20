@@ -966,9 +966,7 @@ pub enum CommandPayload {
     /// `-XREF DETACH <name...>`: detach directly attached references with their
     /// INSERT/block/layer cascade in one transaction / one undo step (Work-only).
     XrefDetach(Vec<String>),
-    /// `-XREF UNLOAD <name...>`: unload directly attached references (keep the
-    /// row, blocks, layers and members; hide the instances through the stored
-    /// status) in one transaction / one undo step (Work-only).
+    /// `-XREF UNLOAD <name...>`: keep rows/blocks/layers/members, hide instances via status.
     XrefUnload(Vec<String>),
     /// Solid-edit payloads (exact body + pick seed; edge for `CHAMFEREDGE`/`FILLETEDGE`, face for `PRESSPULL`).
     SolidEdgeSeed {
