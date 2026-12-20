@@ -467,6 +467,9 @@ pub enum CommandId {
     LayerPmode,
     /// `LTSCALE <value>`: write the drawing-global linetype scale (`$LTSCALE`).
     SetLinetypeScale,
+    /// `CANNOSCALE <name>`: set the drawing's active annotation scale (`$CANNOSCALE`)
+    /// to one stored `ACAD_SCALELIST` scale; the bare form reports the stored value.
+    SetAnnotationScale,
     /// `LAYWALK <name>[,<name>...]`: keep only the named layers plus the active layer visible.
     LayWalk,
     /// `PDMODE <n>`: write the drawing-global POINT display mode `$PDMODE`; full contract in [`crate::command_id::point_style`].

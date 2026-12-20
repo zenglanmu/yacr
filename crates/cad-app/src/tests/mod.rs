@@ -204,6 +204,7 @@ fn application_with_layouts() -> (Application, SessionState) {
 }
 
 mod area_object;
+mod annotation_scale;
 mod assembly;
 mod attribute_commands;
 mod audit;

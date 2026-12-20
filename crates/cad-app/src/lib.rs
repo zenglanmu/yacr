@@ -130,6 +130,7 @@ pub use app_extended_sysvar::{modelled_system_variable, ModelledValue, MODELLED_
 mod app_extended_refusals3;
 mod app_extended_reports3;
 mod app_extended_scale_list;
+mod app_annotation_scale;
 // The Wave 4 extended-command handlers (real selection edits and refusals).
 mod app_extended_edit4;
 mod app_extended_refusals4;

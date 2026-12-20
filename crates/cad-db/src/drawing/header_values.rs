@@ -17,6 +17,7 @@ use cad_domain::*;
 use super::DrawingDatabase;
 use crate::change::ChangeSet;
 use crate::scope::ChangeScope;
+use crate::tables::ActiveAnnotationScale;
 
 /// A validated set of header values to write in one revision.
 ///
@@ -38,6 +39,8 @@ pub struct HeaderValuesPatch {
     pub limits_min: Option<[f64; 2]>,
     /// `$LIMMAX` (finite corner).
     pub limits_max: Option<[f64; 2]>,
+    /// `CANNOSCALE`: one stored `ACAD_SCALELIST` scale name.
+    pub active_annotation_scale: Option<String>,
 }
 
 impl HeaderValuesPatch {
@@ -49,6 +52,7 @@ impl HeaderValuesPatch {
             && self.insertion_base.is_none()
             && self.limits_min.is_none()
             && self.limits_max.is_none()
+            && self.active_annotation_scale.is_none()
     }
 }
 
@@ -111,8 +115,28 @@ impl DrawingDatabase {
                 }
             }
         }
+        if let Some(name) = &patch.active_annotation_scale {
+            let lookup = name.trim();
+            if lookup.is_empty() {
+                return Err(CadError::InvalidInput(
+                    "cannoscale.name_empty: CANNOSCALE needs the name of a scale in the \
+                     drawing's ACAD_SCALELIST; nothing was written"
+                        .into(),
+                ));
+            }
+            if self.scale_by_name(lookup).is_none() {
+                return Err(CadError::InvalidInput(format!(
+                    "cannoscale.unknown_scale: '{lookup}' is not in the drawing's \
+                     ACAD_SCALELIST; nothing was written"
+                )));
+            }
+        }
 
         let before = self.revision;
+        let active_target = patch
+            .active_annotation_scale
+            .as_deref()
+            .and_then(|name| self.scale_by_name(name.trim()).cloned());
         let unchanged = patch.point_display.is_none_or(|pair| {
             self.point_display_mode == pair.0 && self.point_display_size == pair.1
         }) && patch
@@ -129,7 +153,16 @@ impl DrawingDatabase {
                 .is_none_or(|corner| self.limits_min == Some(corner))
             && patch
                 .limits_max
-                .is_none_or(|corner| self.limits_max == Some(corner));
+                .is_none_or(|corner| self.limits_max == Some(corner))
+            && patch.active_annotation_scale.as_deref().is_none_or(|_| {
+                active_target.as_ref().is_some_and(|stored| {
+                    self.active_annotation_scale.as_ref().is_some_and(|active| {
+                        active.name == stored.name
+                            && active.value == stored.factor()
+                            && active.named
+                    })
+                })
+            });
         if unchanged {
             return Ok(ChangeSet {
                 database: self.id,
@@ -160,6 +193,13 @@ impl DrawingDatabase {
         }
         if let Some(corner) = patch.limits_max {
             self.limits_max = Some(corner);
+        }
+        if let Some(stored) = active_target {
+            self.active_annotation_scale = Some(ActiveAnnotationScale {
+                name: stored.name.clone(),
+                value: stored.factor(),
+                named: true,
+            });
         }
         self.invalidate_bounds_cache();
         let after = Revision(before.0 + 1);

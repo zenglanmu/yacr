@@ -61,6 +61,55 @@ fn create_scale_adds_one_row_and_bumps_the_revision_once() {
 }
 
 #[test]
+fn set_active_annotation_scale_writes_a_table_row_and_bumps_once() {
+    let mut db = scale_db();
+    let before = db.revision();
+    let changeset = db
+        .set_active_annotation_scale(" 1:100 ", TransactionId(8), "set CANNOSCALE")
+        .expect("a stored scale name is accepted");
+    assert_eq!(db.revision().0, before.0 + 1);
+    assert_eq!(changeset.before, before);
+    assert_eq!(changeset.after, db.revision());
+    assert!(changeset.changes.is_empty());
+    let active = db.active_annotation_scale().expect("active scale written");
+    assert_eq!(active.name, "1:100");
+    assert!((active.value - 0.01).abs() < 1e-12);
+    assert!(active.named);
+    assert_eq!(db.annotation_scale(), (Some("1:100".into()), 0.01, true));
+    assert_eq!(db.scales().count(), 2, "the table itself is unchanged");
+
+    // The same value is an authoritative no-op: no revision bump.
+    let revision = db.revision();
+    let noop = db
+        .set_active_annotation_scale("1:100", TransactionId(9), "set CANNOSCALE")
+        .expect("same value is accepted");
+    assert_eq!(noop.before, revision);
+    assert_eq!(noop.after, revision);
+    assert!(noop.is_empty());
+    assert_eq!(noop.before, noop.after);
+    assert_eq!(db.revision(), revision);
+}
+
+#[test]
+fn set_active_annotation_scale_rejects_empty_and_unknown_names() {
+    let mut db = scale_db();
+    let before = db.revision();
+    let empty = db
+        .set_active_annotation_scale("   ", TransactionId(1), "set CANNOSCALE")
+        .unwrap_err();
+    assert!(empty.to_string().contains("cannoscale.name_empty"), "{empty}");
+    let unknown = db
+        .set_active_annotation_scale("1:50", TransactionId(1), "set CANNOSCALE")
+        .unwrap_err();
+    assert!(
+        unknown.to_string().contains("cannoscale.unknown_scale"),
+        "{unknown}"
+    );
+    assert!(db.active_annotation_scale().is_none());
+    assert_eq!(db.revision(), before, "a refusal changes nothing");
+}
+
+#[test]
 fn create_scale_refuses_an_empty_duplicate_or_non_positive_row() {
     let mut db = scale_db();
     let revision = db.revision();

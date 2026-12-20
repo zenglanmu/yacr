@@ -27,19 +27,23 @@ const REFUSALS: [(ExtendedCommandId, &str); 22] = [
     ),
     (
         ExtendedCommandId::AnnoReset,
-        "annoreset.unsupported: this build has no annotative-object model",
+        "annoreset.unsupported: only imported model-space TEXT/MTEXT carries annotative \
+         scaling; resetting per-scale alternate representations is not implemented",
     ),
     (
         ExtendedCommandId::AnnoUpdate,
-        "annoupdate.unsupported: this build has no annotative-object model",
+        "annoupdate.unsupported: only imported model-space TEXT/MTEXT carries annotative \
+         scaling; updating annotative objects by style is not implemented",
     ),
     (
         ExtendedCommandId::ObjectScale,
-        "objectscale.unsupported: this build has no annotative-object model",
+        "objectscale.unsupported: only imported model-space TEXT/MTEXT carries annotative \
+         scaling; adding or removing supported scales per object is not implemented",
     ),
     (
         ExtendedCommandId::DashObjectScale,
-        "-objectscale.unsupported: this build has no annotative-object model",
+        "-objectscale.unsupported: only imported model-space TEXT/MTEXT carries annotative \
+         scaling; adding or removing supported scales per object is not implemented",
     ),
     (
         ExtendedCommandId::QlAttach,

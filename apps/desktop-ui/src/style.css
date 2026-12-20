@@ -2539,7 +2539,7 @@ button, input, select { font: inherit; color: inherit; }
 .statusbar__scale {
   display: inline-flex; align-items: center; gap: 5px;
   flex: 0 0 auto;
-  width: 11ch;
+  width: 18ch;
   height: 20px; padding: 0 6px;
   border: 1px solid var(--line-soft); border-radius: 4px;
   color: var(--text-dim);
@@ -2551,6 +2551,19 @@ button, input, select { font: inherit; color: inherit; }
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   color: var(--text);
 }
+.statusbar__scale select {
+  height: 18px; padding: 0; margin: 0;
+  background: transparent; border: 0;
+  color: var(--text); font: inherit; font-variant-numeric: tabular-nums;
+}
+.statusbar__scale select:disabled { opacity: 0.55; cursor: not-allowed; }
+.statusbar__scale-hint { color: var(--text-dim); font-size: 11px; white-space: nowrap; }
+.statusbar__scale-open {
+  display: inline-flex; align-items: center; justify-content: center;
+  flex: 0 0 auto; width: 16px; height: 16px; padding: 0;
+  background: transparent; border: 0; color: var(--text-dim); cursor: pointer;
+}
+.statusbar__scale-open:hover { color: var(--text); }
 /* Active-tool chip: the tool name and the captured count / open-ended notice.
    The **full prompt is deliberately absent**: it lives in the command window's
    prompt row (and the near-cursor dynamic input), because a 26px status-bar row

@@ -79,6 +79,79 @@ export function scaleTypedEditable(rawName: unknown): boolean {
   return scaleToken(rawName) !== null;
 }
 
+/** `CANNOSCALE <name>`, or `null` when the typed grammar cannot spell the name. */
+export function cannoScaleCommand(rawName: unknown): string | null {
+  const token = scaleToken(rawName);
+  return token === null ? null : `CANNOSCALE ${token}`;
+}
+
+
+/**
+ * `CANNOSCALE <name>` argument shape: one scale name. The whole argument is
+ * the name so an unquoted name with spaces works; a double-quoted token is
+ * unwrapped. Empty text, a control character, an unterminated quote or a quote
+ * inside an unquoted token is refused here (the host remains the authority for
+ * whether the name exists in the drawing's scale table).
+ */
+export function isCannoscaleArgument(argument: string): boolean {
+  const text = argument.trim();
+  if (text.length === 0 || /[\u0000-\u001f\u007f]/.test(text)) return false;
+  if (text.startsWith('"')) {
+    if (text.length < 3 || !text.endsWith('"')) return false;
+    const inner = text.slice(1, -1);
+    return inner.trim().length > 0 && !inner.includes('"');
+  }
+  return !text.includes('"');
+}
+
+/** One selectable entry in the status-bar annotation-scale selector. */
+export interface ScaleChoice {
+  /** The stored scale-table row name (verbatim). */
+  readonly name: string;
+  /** `CANNOSCALE <token>`, or `null` when the typed grammar cannot type it. */
+  readonly command: string | null;
+  /** Whether this row is the drawing's stored active CANNOSCALE. */
+  readonly selected: boolean;
+  /** A name the typed grammar cannot spell is shown but cannot be chosen. */
+  readonly disabled: boolean;
+}
+
+/**
+ * The status-bar selector choices: only the drawing's real `cad_status.scales`
+ * rows, in host order, with the active name matched case-insensitively like the
+ * host. A name that cannot be spelled by the typed grammar (a double quote) is
+ * disabled with its real label instead of silently rewritten; an active header
+ * name that is not in the table is never invented as a row.
+ */
+export function activeScaleChoices(
+  status: Partial<CadStatus> | null | undefined,
+): readonly ScaleChoice[] {
+  const rows = scaleListRows(status);
+  const active = activeScaleStatus(status);
+  const activeKey = active?.name?.trim().toLowerCase() ?? '';
+  return rows.map(row => {
+    const command = cannoScaleCommand(row.name);
+    return {
+      name: row.name,
+      command,
+      selected: activeKey.length > 0 && row.name.trim().toLowerCase() === activeKey,
+      disabled: command === null,
+    };
+  });
+}
+
+/** The stored row name selected in the selector, or `''` when none matches. */
+export function selectedScaleChoice(choices: readonly ScaleChoice[]): string {
+  return choices.find(choice => choice.selected)?.name ?? '';
+}
+
+/** Whether the active CANNOSCALE name resolves to a stored scale row. */
+export function activeScaleIsNamed(
+  status: Partial<CadStatus> | null | undefined,
+): boolean {
+  return activeScaleStatus(status)?.named === true;
+}
+
 /** `SCALELISTEDIT ADD <name> <paper_units> <drawing_units>`, or `null`. */
 export function scaleAddCommand(rawName: unknown, paper: unknown, drawing: unknown): string | null {
   const token = scaleToken(rawName);

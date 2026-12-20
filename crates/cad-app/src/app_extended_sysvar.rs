@@ -71,11 +71,15 @@ use crate::app_utility::document_drawing;
 /// report order. `SETVAR`, `SYSVDLG` and the `SYSVARMONITOR` watch set read
 /// exactly this list, so a report can never advertise a variable the router does
 /// not model.
-pub const MODELLED_SYSTEM_VARIABLES: [&str; 42] = [
+pub const MODELLED_SYSTEM_VARIABLES: [&str; 43] = [
     "PDMODE",
     "PDSIZE",
     "SNAPUNIT",
     "LTSCALE",
+    // The drawing's active annotation scale (`CANNOSCALE`, Saved in Drawing):
+    // only a name already stored in `ACAD_SCALELIST` is accepted (official
+    // rule), written by the one `CANNOSCALE` / `SETVAR CANNOSCALE` handler.
+    "CANNOSCALE",
     // The drawing-global maximum number of active layout viewports (Saved in
     // Drawing, initial 64, range 1..=256). The display builder applies it; the
     // plot builder explicitly does not.
@@ -188,6 +192,15 @@ pub fn modelled_system_variable(
         "PDSIZE" => ModelledValue::Value(drawing.point_display_size().to_string(), "real"),
         "SNAPUNIT" => ModelledValue::Value(session.snap_spacing().to_string(), "real"),
         "LTSCALE" => ModelledValue::Value(drawing.linetype_scale().to_string(), "real"),
+        "CANNOSCALE" => match drawing.active_annotation_scale() {
+            Some(active) => ModelledValue::Value(active.name.clone(), "string"),
+            None => ModelledValue::Absent(
+                "setvar.not_stored: CANNOSCALE is modelled but this drawing stores no active \
+                 annotation scale; set one with `CANNOSCALE <name>` using a scale from the \
+                 drawing's scale list (SCALELISTEDIT lists and adds rows)"
+                    .into(),
+            ),
+        },
         "MAXACTVP" => ModelledValue::Value(drawing.max_act_viewports().to_string(), "integer"),
         "GRID" => ModelledValue::Value(session.grid_enabled().to_string(), "boolean"),
         "SNAP" => ModelledValue::Value(session.snap_grid_enabled().to_string(), "boolean"),
