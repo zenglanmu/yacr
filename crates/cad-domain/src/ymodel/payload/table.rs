@@ -23,8 +23,8 @@ use crate::ymodel::json::{self, ObjectReader};
 use crate::{
     SemanticGeometry, TableBorder, TableCellAlignH, TableCellAlignV, TableCellAlignment,
     TableCellBorders, TableCellFormat, TableCellGeometry, TableCellMargins, TableCellState,
-    TableColumnGeometry, TableDisplayAppearance, TableFrame, TableGeometry, TableRowGeometry,
-    TableRowStyle, TableStyleValues,
+    TableColumnGeometry, TableDirection, TableDisplayAppearance, TableFrame, TableGeometry,
+    TableRowGeometry, TableRowStyle, TableStyleValues,
 };
 
 // ---------------------------------------------------------------------------
