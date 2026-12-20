@@ -14,6 +14,7 @@ import {
   currentMLeaderStyle,
   filterMLeaderStyleRows,
   isMLeaderStyleDialogCommand,
+  mleaderStyleDeleteBlockKey,
   mleaderStyleDeleteCommand,
   mleaderStyleDraft,
   mleaderStyleFieldErrorKey,
@@ -32,6 +33,7 @@ import {
 } from '../src/properties/mleader-style.ts';
 import {
   MLEADER_STYLE_TABS,
+  mleaderStyleActionRows,
   mleaderStyleGroupRows,
   mleaderStylePendingRows,
   mleaderStyleRealRows,
@@ -104,6 +106,36 @@ test('multileader style name validation and command builders mirror the host gra
   assert.equal(mleaderStyleDeleteCommand('a"b'), null);
   assert.equal(mleaderStyleIsStandard('standard'), true);
   assert.equal(mleaderStyleIsStandard('Callout'), false);
+});
+
+test('the Manager Delete guard protects Standard, the current style and real in-use rows only', () => {
+  assert.equal(
+    mleaderStyleDeleteBlockKey({ ...styleRow, current: false, name: 'standard' }),
+    'mleader_style.standard_undeletable',
+    'Standard wins over every other reason',
+  );
+  assert.equal(
+    mleaderStyleDeleteBlockKey({ ...styleRow, current: true, name: 'Callout' }),
+    'mleader_style.current_undeletable',
+  );
+  assert.equal(
+    mleaderStyleDeleteBlockKey({ ...styleRow, current: false, name: 'Callout', inUse: true, usageCount: 2 }),
+    'mleader_style.in_use_undeletable',
+  );
+  assert.equal(
+    mleaderStyleDeleteBlockKey({ ...styleRow, current: false, name: 'Callout', inUse: false, usageCount: 0 }),
+    null,
+  );
+  assert.equal(
+    mleaderStyleDeleteBlockKey({ ...styleRow, current: false, name: 'Callout' }),
+    null,
+    'an older host that omits the usage pair is not guessed at',
+  );
+  assert.equal(
+    mleaderStyleDeleteBlockKey({ ...styleRow, current: false, name: 'Callout', inUse: true }),
+    null,
+    'an incomplete usage pair is not trusted',
+  );
 });
 
 test('mleaderStyleModifyPlan emits only changed variables and reports invalid fields', () => {
@@ -227,16 +259,20 @@ test('the Multileader Style Manager mounts through the shared chrome surface and
       'mleader_style.preview_summary', 'mleader_style.preview_note', 'mleader_style.modify',
       'mleader_style.rename_extension', 'mleader_style.help', 'mleader_style.help_pending',
       'mleader_style.close', 'mleader_style.create_new_title', 'mleader_style.new_style_name',
-      'mleader_style.start_with', 'mleader_style.annotative', 'mleader_style.use_for',
-      'mleader_style.use_for_pending', 'mleader_style.continue', 'mleader_style.modify_title',
+      'mleader_style.start_with', 'mleader_style.annotative',
+      'mleader_style.annotative_pending', 'mleader_style.continue', 'mleader_style.modify_title',
       'mleader_style.tabs_label', 'mleader_style.ok', 'mleader_style.cancel',
       'mleader_style.pending.field', 'mleader_style.pending.notice',
       'mleader_style.note.dogleg', 'mleader_style.note.landingGap',
       'mleader_style.note.leftAttachment', 'mleader_style.note.textAngle',
+      'mleader_style.current_undeletable', 'mleader_style.in_use_undeletable',
+      'mleader_style.text_style_button_title',
       'draw.kind.mleaderstyle.hint']) {
       assert.equal(typeof catalog[key], 'string', key);
       assert.ok(catalog[key].trim().length > 0, key);
     }
+    assert.equal('mleader_style.use_for' in catalog, false, 'the Create New Use for field is not official');
+    assert.equal('mleader_style.use_for_pending' in catalog, false);
     for (const field of MLEADER_STYLE_FIELDS) {
       const key = `mleader_style.field.${field}`;
       assert.equal(typeof catalog[key], 'string', key);
@@ -272,10 +308,10 @@ test('Modify Multileader Style has three official tabs and maps all nine host fi
   assert.deepEqual(mleaderStyleRealRows('leaderFormat').map(row => row.field), ['pathType', 'arrowheadSize']);
   assert.deepEqual(mleaderStyleRealRows('leaderStructure').map(row => row.field), ['doglegLength']);
   assert.deepEqual(mleaderStyleRealRows('content').map(row => row.field),
-    ['contentType', 'textStyleName', 'textAngleType', 'textHeight', 'leftAttachment', 'landingGap']);
+    ['contentType', 'textStyleName', 'textAngleType', 'textHeight', 'leftAttachment', 'landingGap', 'landingGap']);
   const mapped = MLEADER_STYLE_TABS.flatMap(tab => mleaderStyleRealRows(tab.id).map(row => row.field));
-  assert.equal(mapped.length, 9);
-  assert.deepEqual([...mapped].sort(), [...MLEADER_STYLE_FIELDS].sort());
+  assert.equal(mapped.length, 10, 'the vertical landing-gap row binds the existing landingGap field');
+  assert.deepEqual([...new Set(mapped)].sort(), [...MLEADER_STYLE_FIELDS].sort());
   for (const field of MLEADER_STYLE_FIELDS) {
     assert.notEqual(mleaderStyleTabForField(field), null, field);
   }
@@ -308,6 +344,15 @@ test('Modify Multileader Style has three official tabs and maps all nine host fi
   assert.equal(byField.get('landingGap').noteKey, 'mleader_style.note.landingGap');
   assert.equal(byField.get('leftAttachment').noteKey, 'mleader_style.note.leftAttachment');
   assert.equal(byField.get('textAngleType').noteKey, 'mleader_style.note.textAngle');
+  const verticalGap = mleaderStyleRealRows('content').find(row => row.id === 'real.verticalLandingGap');
+  assert.ok(verticalGap, 'vertical landing gap is a real row');
+  assert.equal(verticalGap.field, 'landingGap');
+  assert.equal(verticalGap.labelKey, 'mleader_style.row.landingGap');
+  assert.equal(verticalGap.noteKey, 'mleader_style.note.landingGap');
+  assert.deepEqual(
+    mleaderStyleActionRows('content').map(row => [row.id, row.action, row.labelKey]),
+    [['action.textStyleButton', 'openTextStyle', 'mleader_style.row.textStyleButton']],
+  );
 });
 
 test('official fields without a host variable are pending rows with disabled reference controls', () => {
@@ -321,10 +366,10 @@ test('official fields without a host variable are pending rows with disabled ref
     'pending.autoLanding', 'pending.annotative', 'pending.scaleToLayout', 'pending.specifyScale',
   ]);
   assert.deepEqual(pendingIds('content'), [
-    'pending.defaultText', 'pending.textStyleButton', 'pending.textColor',
+    'pending.defaultText', 'pending.textColor',
     'pending.alwaysLeftJustify', 'pending.frameText',
     'pending.rightAttachment', 'pending.extendLeader',
-    'pending.topAttachment', 'pending.bottomAttachment', 'pending.verticalLandingGap',
+    'pending.topAttachment', 'pending.bottomAttachment',
     'pending.sourceBlock', 'pending.blockAttachment', 'pending.blockColor', 'pending.blockScale',
   ]);
   for (const tab of MLEADER_STYLE_TABS) {
@@ -343,8 +388,8 @@ test('official fields without a host variable are pending rows with disabled ref
     'mleader_style.ref.closedFilled');
   assert.equal(mleaderStylePendingRows('leaderStructure').find(row => row.id === 'pending.autoLanding').control,
     'checkbox');
-  assert.equal(mleaderStylePendingRows('content').find(row => row.id === 'pending.textStyleButton').control,
-    'button');
+  assert.equal(mleaderStylePendingRows('content').some(row => row.id === 'pending.textStyleButton'), false);
+  assert.equal(mleaderStylePendingRows('content').some(row => row.id === 'pending.verticalLandingGap'), false);
 });
 
 test('the Manager model keeps the official action order, List filter and preview summary', () => {
@@ -431,11 +476,25 @@ test('Manager and Modify source follow the official layout, pending markers and 
     'form="mleader-style-modify-form"', "t('mleader_style.ok')", "t('mleader_style.cancel')",
     "t('mleader_style.reset')", "t('mleader_style.create_new_title')",
     "t('mleader_style.new_style_name')", "t('mleader_style.start_with')",
-    "t('mleader_style.annotative')", "t('mleader_style.use_for')", "t('mleader_style.continue')",
+    "t('mleader_style.annotative')", "t('mleader_style.annotative_pending')",
+    "t('mleader_style.continue')",
     "window.addEventListener('keydown'", 'onPointerDown', 'data-pending="true"',
   ]) {
     assert.ok(dialog.includes(token), `dialog missing ${token}`);
   }
+  assert.equal(dialog.includes("t('mleader_style.use_for')"), false,
+    'Create New must not show the non-official Use for field');
+  for (const token of [
+    'mleaderStyleDeleteBlockKey',
+    "import { openTextStyle } from '../chrome/surfaces.ts';",
+    'onOpenTextStyle={openTextStyle}',
+  ]) {
+    assert.ok(dialog.includes(token), `dialog missing ${token}`);
+  }
+  assert.match(dialog, /disabled=\{disabled \|\| !selectedStyle \|\| deleteBlockKey !== null\}/,
+    'Delete is disabled for Standard, current and real in-use rows');
+  assert.match(dialog, /function openDelete\(\) \{\s*if \(!selectedStyle \|\| deleteBlockKey !== null\) return;/);
+  assert.match(dialog, /async function confirmDelete\(\) \{\s*if \(!selectedStyle \|\| deleteBlockKey !== null\) return;/);
   const actionBlock = dialog.slice(dialog.indexOf('mleader-style__actions--column'));
   const actionOrder = ['set_current', 'new', 'modify', 'delete', 'rename']
     .map(key => actionBlock.indexOf(`t('mleader_style.${key}')`));
@@ -455,6 +514,7 @@ test('Manager and Modify source follow the official layout, pending markers and 
     'id="mleader-style-modify-form"', 'data-pending="true"', 'disabled',
     'mleaderStyleFieldErrorKey', 'mleaderStyleOptionKey', 'textStyleOptions', 'onFieldChange',
     'aria-invalid', 'role="alert"', 'mleader-style__mapnote', 'mleader-style__pending-note',
+    'onOpenTextStyle', 'renderActionRow', "t('mleader_style.text_style_button_title')",
   ]) {
     assert.ok(modify.includes(token), `modify body missing ${token}`);
   }

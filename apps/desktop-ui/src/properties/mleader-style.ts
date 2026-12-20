@@ -113,6 +113,22 @@ export function mleaderStyleListFilterPending(
 }
 
 /**
+ * The reason the Manager Delete button is blocked for one row, or `null`.
+ *
+ * `Standard` and the current style are protected by name/flag; an in-use style
+ * is protected only when the host reported a complete, real
+ * `inUse`/`usageCount` pair marking it referenced. An older host that omits the
+ * pair is not guessed at: it has no usage evidence, so the delete guard does not
+ * fabricate an in-use block (the list filter still reports pending).
+ */
+export function mleaderStyleDeleteBlockKey(style: CadMLeaderStyleStatus): string | null {
+  if (mleaderStyleIsStandard(style.name)) return 'mleader_style.standard_undeletable';
+  if (style.current === true) return 'mleader_style.current_undeletable';
+  if (hasCompleteUsage(style) && style.inUse === true) return 'mleader_style.in_use_undeletable';
+  return null;
+}
+
+/**
  * Apply the manager list filter. `inUse` lists only rows whose real host
  * usage is positive; a current or default (`Standard`) row is included only
  * when it is actually referenced. On an older host without usage counts the

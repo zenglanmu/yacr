@@ -39,6 +39,24 @@ pub(crate) fn mleaderstyle_set_new_modify_delete_write_one_undo_each() {
     assert_eq!(row.text_height, 3.5);
     assert_eq!(row.path_type, cad_domain::MLeaderPathType::Spline);
 
+    // The new style became current; the Manager Delete guard and the host both
+    // refuse to delete the session's current style.
+    let before_current_delete = revision(&app);
+    let error = mleader_command(
+        &mut app,
+        &mut session,
+        StyleTableOp::Delete {
+            name: "Callout".into(),
+        },
+    )
+    .unwrap_err();
+    assert!(
+        format!("{error}").contains("mleaderstyle.current_undeletable"),
+        "{error}"
+    );
+    assert_eq!(revision(&app), before_current_delete);
+    assert_eq!(session.current_mleader_style_name(), "Callout");
+
     mleader_command(
         &mut app,
         &mut session,
