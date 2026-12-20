@@ -5,6 +5,7 @@ use cad_domain::param::{Expr, ParamBindings, ParamKind, ParamRow, ParamSeq, Para
 use cad_domain::*;
 
 mod attribute;
+mod attribute_text_generation;
 mod bim_edit;
 mod block_edit;
 mod bounds;

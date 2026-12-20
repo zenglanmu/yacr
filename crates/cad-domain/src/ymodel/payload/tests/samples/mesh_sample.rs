@@ -199,6 +199,8 @@ pub(crate) fn attribute_definition_sample() -> SemanticGeometry {
             },
             font: Some("arial.ttf".to_string()),
             oblique: 0.25,
+            backwards: true,
+            upside_down: true,
         },
         source_handle: Some("2A".to_string()),
     }))
@@ -224,6 +226,8 @@ pub(crate) fn insert_with_attributes_sample() -> SemanticGeometry {
                 line_spacing: TextLineSpacing::default(),
                 font: None,
                 oblique: 0.0,
+                backwards: true,
+                upside_down: false,
             },
             layer: crate::LayerId(1),
             appearance: crate::AttributeAppearance {

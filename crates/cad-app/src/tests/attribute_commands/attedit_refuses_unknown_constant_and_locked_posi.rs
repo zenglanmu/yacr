@@ -303,6 +303,44 @@ pub(crate) fn attdef_writes_lock_annotative_and_text_options() {
     assert_eq!(definition.text.wrap_width, Some(12.0));
     assert!((definition.text.oblique - 0.25).abs() < 1e-12);
 }
+
+#[test]
+pub(crate) fn attdef_writes_backwards_and_upside_down_generation_flags() {
+    let (mut app, mut session) = application_with_attributes(&[], &[]);
+    let before = revision_of(&app);
+    let mut payload = definition_payload("TAG", "D");
+    payload.backwards = true;
+    payload.upside_down = true;
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::Extended(ExtendedCommandId::AttDef),
+        CommandPayload::Attribute(AttributeCommand::Definition(payload)),
+    )
+    .expect("ATTDEF writes the generation flags");
+    assert_eq!(revision_of(&app), Revision(before.0 + 1));
+    let definition = drawing(&app)
+        .block_entities(BlockId(1))
+        .into_iter()
+        .find_map(|member| match &member.geometry {
+            SemanticGeometry::AttributeDefinition(definition) => Some(definition.as_ref().clone()),
+            _ => None,
+        })
+        .expect("the block owns the new ATTDEF");
+    assert!(definition.text.backwards);
+    assert!(definition.text.upside_down);
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::Undo,
+        CommandPayload::None,
+    )
+    .expect("undo");
+    assert!(drawing(&app)
+        .block_entities(BlockId(1))
+        .into_iter()
+        .all(|member| !matches!(member.geometry, SemanticGeometry::AttributeDefinition(_))));
+}
 #[test]
 pub(crate) fn burst_converts_values_including_constants_to_text_and_deletes_the_source() {
     let constant = AttributeFlags {
@@ -398,6 +436,8 @@ pub(crate) fn eattedit_writes_text_options_and_properties_in_one_transaction() {
     payload.rotation = Some(45.0_f64.to_radians());
     payload.width_factor = Some(0.8);
     payload.oblique = Some(15.0_f64.to_radians());
+    payload.backwards = Some(true);
+    payload.upside_down = Some(true);
     payload.wrap_width = Some(10.0);
     payload.style = Some("Header".into());
     payload.h_align = Some(TextAlignH::Center);
@@ -427,6 +467,8 @@ pub(crate) fn eattedit_writes_text_options_and_properties_in_one_transaction() {
     assert_eq!(value.text.font.as_deref(), Some("header.shx"));
     assert_eq!(value.text.width_factor, 0.8);
     assert!((value.text.oblique - 15.0_f64.to_radians()).abs() < 1e-12);
+    assert!(value.text.backwards);
+    assert!(value.text.upside_down);
     assert_eq!(value.text.h_align, TextAlignH::Center);
     assert_eq!(value.text.v_align, TextAlignV::Middle);
     assert_eq!(value.text.wrap_width, Some(10.0));
@@ -447,6 +489,37 @@ pub(crate) fn eattedit_writes_text_options_and_properties_in_one_transaction() {
         value.appearance.lineweight,
         cad_domain::EntityLineWeight::Explicit(0.35)
     );
+    // The generation flags can be cleared individually in a later edit; the
+    // value-level row reflects the host projection.
+    let row = crate::block_attribute_status::selected_insert_attributes(
+        drawing(&app),
+        DocumentId(1),
+        session.selection.refs(),
+    )
+    .expect("selected insert projection");
+    assert!(row.attributes[0].text.backwards);
+    assert!(row.attributes[0].text.upside_down);
+    let mut clear_backwards = edit_payload("ROOM", "A", AttributeEditScope::Selection);
+    clear_backwards.backwards = Some(false);
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::Extended(ExtendedCommandId::EAttEdit),
+        CommandPayload::Attribute(AttributeCommand::Edit(clear_backwards)),
+    )
+    .expect("clearing Backwards writes");
+    let value = &insert_attributes(drawing(&app), insert)[0];
+    assert!(!value.text.backwards);
+    assert!(value.text.upside_down, "the untouched flag stays set");
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::Undo,
+        CommandPayload::None,
+    )
+    .expect("undo the flag clear");
+    let value = &insert_attributes(drawing(&app), insert)[0];
+    assert!(value.text.backwards && value.text.upside_down);
     // A clear (`WRAP 0`) removes the boundary.
     let mut clear = edit_payload("ROOM", "A", AttributeEditScope::Selection);
     clear.wrap_width = Some(0.0);
@@ -595,6 +668,8 @@ pub(crate) fn attsync_resets_eattedit_overrides_and_keeps_values() {
     value.text.v_align = TextAlignV::Top;
     value.text.wrap_width = Some(7.0);
     value.text.oblique = 0.5;
+    value.text.backwards = true;
+    value.text.upside_down = true;
     let (mut app, mut session) = application_with_rich_attributes(
         &[("ROOM", "A", AttributeFlags::default(), 0)],
         &[vec![value]],
@@ -698,6 +773,8 @@ pub(crate) fn block_attribute_status_projects_the_text_and_property_rows() {
     payload.v_align = Some(TextAlignV::Bottom);
     payload.wrap_width = Some(12.0);
     payload.oblique = Some(5.0_f64.to_radians());
+    payload.backwards = Some(true);
+    payload.upside_down = Some(true);
     payload.layer = Some("DETAIL".into());
     payload.color = Some("#102030".into());
     payload.linetype = Some("ByLayer".into());
@@ -724,6 +801,8 @@ pub(crate) fn block_attribute_status_projects_the_text_and_property_rows() {
     assert_eq!(row.text.v_align, TextAlignV::Bottom);
     assert_eq!(row.text.wrap_width, Some(12.0));
     assert!((row.text.oblique - 5.0).abs() < 1e-9);
+    assert!(row.text.backwards);
+    assert!(row.text.upside_down);
     assert_eq!(row.properties.layer.as_deref(), Some("DETAIL"));
     assert_eq!(row.properties.color, "#102030");
     assert_eq!(row.properties.linetype, "ByLayer");

@@ -31,6 +31,11 @@
 //          [HEIGHT <h>] [ROTATION <degrees>] [STYLE <name>] [JUSTIFY <h> <v>]
 //          [ORDER <n>] [WIDTH <factor>] [WRAP <width>] [OBLIQUE <degrees>]
 //          [CONSTANT] [INVISIBLE] [VERIFY] [PRESET] [LOCK] [ANNOTATIVE]
+//          [BACKWARDS] [UPSIDE_DOWN]
+//
+// The reference Attribute Definition form has no Backwards/Upside down
+// controls (those live in the Enhanced Attribute Editor Text Options), so this
+// dialog does not render them; the host grammar accepts them for `-ATTDEF`.
 import { blockAttributesOf, blocksOf } from './cad-status.ts';
 import type { CadAttributeAlignH, CadAttributeAlignV, CadStatus } from './cad-status.ts';
 

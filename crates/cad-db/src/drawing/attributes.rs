@@ -80,6 +80,8 @@ mod tests {
                 line_spacing: TextLineSpacing::default(),
                 font: None,
                 oblique: 0.0,
+                backwards: false,
+                upside_down: false,
             },
             source_handle: None,
         }))

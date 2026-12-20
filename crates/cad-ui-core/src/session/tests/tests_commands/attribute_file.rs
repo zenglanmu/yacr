@@ -115,6 +115,8 @@ fn attribute_text() -> AttributeText {
         line_spacing: TextLineSpacing::default(),
         font: None,
         oblique: 0.0,
+        backwards: false,
+        upside_down: false,
     }
 }
 
@@ -655,6 +657,26 @@ fn block_attributes_project_definitions_and_the_selected_insert() {
         .and_then(|rows| rows.selected_insert.as_ref())
         .expect("still selected");
     assert_eq!(selected.attributes[0].value, "C");
+    session
+        .command("EATTEDIT TITLE ROOM=C BACKWARDS ON UPSIDEDOWN ON")
+        .expect("the generation flags are writable from the typed line");
+    let flagged = session.snapshot(None, None, 0);
+    let selected = flagged
+        .block_attributes
+        .as_ref()
+        .and_then(|rows| rows.selected_insert.as_ref())
+        .expect("still selected");
+    assert!(selected.attributes[0].text.backwards);
+    assert!(selected.attributes[0].text.upside_down);
+    let wire = serde_json::to_value(&flagged).unwrap();
+    assert_eq!(
+        wire["blockAttributes"]["selectedInsert"]["attributes"][0]["text"]["backwards"].as_bool(),
+        Some(true)
+    );
+    assert_eq!(
+        wire["blockAttributes"]["selectedInsert"]["attributes"][0]["text"]["upsideDown"].as_bool(),
+        Some(true)
+    );
 
     // No selection: the block rows stay, `selectedInsert` is omitted (never an
     // empty object that could be mistaken for a selected reference).

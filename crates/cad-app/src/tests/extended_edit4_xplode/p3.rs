@@ -31,6 +31,8 @@ pub(crate) fn attribute_text() -> AttributeText {
         line_spacing: TextLineSpacing::default(),
         font: None,
         oblique: 0.0,
+        backwards: false,
+        upside_down: false,
     }
 }
 pub(crate) fn definition(tag: &str, default_value: &str) -> SemanticGeometry {

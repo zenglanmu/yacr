@@ -246,7 +246,13 @@ pub const FORMAT_WRITE: u32 = 2;
 /// omit their keys at the default, so an ordinary document keeps its lower tier
 /// and byte-identical rows/header; a pre-67 reader refuses the unknown field or
 /// header key instead of silently dropping the display state.
-pub const FORMAT_MINOR: u32 = 67;
+///
+/// `68` adds the optional `backwards` and `upside_down` booleans to an
+/// attribute's `AttributeText` (`ATTDEF` / `ATTRIB`, DXF group 71 bits `2` and
+/// `4`). The writer omits each key when `false`, so ordinary attributes keep
+/// their minor-14 payload and an older document stays byte-identical; a pre-68
+/// reader refuses the unknown field instead of drawing the run unmirrored.
+pub const FORMAT_MINOR: u32 = 68;
 
 /// Stable failure markers.
 ///

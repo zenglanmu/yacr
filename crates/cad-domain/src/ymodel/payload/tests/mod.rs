@@ -35,6 +35,7 @@ use crate::{
 use samples::*;
 
 mod a_hand_written_minor_three_mesh_payload_decodes;
+mod attribute_text_generation;
 mod hatch_assoc;
 mod table_cell_format;
 mod texture_key;

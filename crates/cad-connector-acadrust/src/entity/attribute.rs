@@ -20,6 +20,9 @@ const ATTRIBUTE_HEIGHT_DEGENERATE: &str = "attribute.height_degenerate";
 const ATTRIBUTE_TEXT_NONFINITE: &str = "attribute.text_nonfinite";
 const ATTRIBUTE_WIDTH_FACTOR_DEGENERATE: &str = "attribute.width_factor_degenerate";
 const ATTRIBUTE_INSTANCE_TRANSFORM_DEGENERATE: &str = "attribute.instance_transform_degenerate";
+/// DXF group 71 bits other than `2` (backward) and `4` (upside down) have no
+/// domain field; the known bits are stored, the rest is reported.
+const ATTRIBUTE_GENERATION_FLAG_REASON: &str = "attribute.generation_flags_unmodelled";
 
 /// Map acadrust's `ATTDEF`/`ATTRIB` flags onto the domain's named flags.
 ///
@@ -84,6 +87,7 @@ impl<'a> ImporterBuilder<'a> {
         oblique: f64,
         h_align: DxfHAlign,
         v_align: DxfVAlign,
+        text_generation_flags: i16,
     ) -> (AttributeText, Vec<String>) {
         let mut losses = Vec::new();
         let h = map_attribute_h_align(h_align);
@@ -119,6 +123,14 @@ impl<'a> ImporterBuilder<'a> {
         };
         let rotation = if rotation.is_finite() { rotation } else { 0.0 };
         let oblique = if oblique.is_finite() { oblique } else { 0.0 };
+        // DXF group 71: 2 = backward (mirror in X), 4 = upside down (mirror in
+        // Y). Both are whole-run transforms. Any other bit has no field here
+        // and is reported rather than discarded silently.
+        let backwards = text_generation_flags & 0x2 != 0;
+        let upside_down = text_generation_flags & 0x4 != 0;
+        if text_generation_flags & !0x6 != 0 {
+            losses.push(ATTRIBUTE_GENERATION_FLAG_REASON.to_string());
+        }
         (
             AttributeText {
                 position,
@@ -132,6 +144,8 @@ impl<'a> ImporterBuilder<'a> {
                 line_spacing: TextLineSpacing::default(),
                 font: self.style_font(style),
                 oblique,
+                backwards,
+                upside_down,
             },
             losses,
         )
@@ -157,6 +171,7 @@ impl<'a> ImporterBuilder<'a> {
             a.oblique_angle,
             a.horizontal_alignment,
             a.vertical_alignment,
+            a.text_generation_flags,
         );
         let order = self.next_attribute_order;
         self.next_attribute_order += 1;
@@ -261,6 +276,7 @@ impl<'a> ImporterBuilder<'a> {
             a.oblique_angle,
             a.horizontal_alignment,
             a.vertical_alignment,
+            a.text_generation_flags,
         );
         if let Some(reason) = Self::attribute_text_to_block_local(&mut text, transform) {
             losses.push(reason.to_string());
@@ -343,11 +359,17 @@ fn attribute_completeness(
             diagnostics.push(Diagnostic {
                 object: None,
                 code: "import.attribute_partial".into(),
-                message: format!(
-                    "attribute (handle {:X}) has a {reason} placement; the neutral value is used \
-                     instead",
-                    handle
-                ),
+                message: if reason == ATTRIBUTE_GENERATION_FLAG_REASON {
+                    format!(
+                        "attribute (handle {handle:X}) has DXF group-71 generation-flag bits this \
+                         build does not model; the backwards and upside-down bits were kept"
+                    )
+                } else {
+                    format!(
+                        "attribute (handle {handle:X}) has a {reason} placement; the neutral value \
+                         is used instead"
+                    )
+                },
             });
         }
     }

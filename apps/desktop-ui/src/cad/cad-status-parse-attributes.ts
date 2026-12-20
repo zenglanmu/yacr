@@ -7,7 +7,9 @@
 // Both blocks are optional on an insert attribute row (absent or `null` means
 // not stored), but a present value is strict: a non-object, a missing/non-finite
 // or non-positive height, rotation or width factor, an unknown alignment word
-// or a wrong-typed token is a contract violation, never a coerced default.
+// or a wrong-typed token is a contract violation, never a coerced default. The
+// minor-68 `backwards`/`upsideDown` generation flags are required booleans once
+// the `text` row is present.
 
 /** Whether `value` is one well-formed stored text-option row. */
 export function isInsertAttributeText(value: unknown): boolean {
@@ -24,7 +26,9 @@ export function isInsertAttributeText(value: unknown): boolean {
       || text.vAlign === 'middle' || text.vAlign === 'top')
     && (text.wrapWidth === null
       || (finite(text.wrapWidth) && (text.wrapWidth as number) > 0))
-    && finite(text.oblique);
+    && finite(text.oblique)
+    && typeof text.backwards === 'boolean'
+    && typeof text.upsideDown === 'boolean';
 }
 
 /** Whether `value` is one well-formed stored property-token row. */

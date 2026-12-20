@@ -23,6 +23,8 @@ fn text() -> AttributeText {
         line_spacing: TextLineSpacing::default(),
         font: Some("arial.ttf".into()),
         oblique: 0.125,
+        backwards: true,
+        upside_down: true,
     }
 }
 
@@ -86,6 +88,7 @@ fn an_attribute_definition_transforms_like_text() {
     assert!((moved.text.height - 5.0).abs() < 1e-9);
     assert!((moved.text.rotation - 0.25).abs() < 1e-9);
     assert!((moved.text.oblique - 0.125).abs() < 1e-9);
+    assert!(moved.text.backwards && moved.text.upside_down);
     assert_eq!(moved.text.width_factor, 1.5);
     assert_eq!(moved.text.wrap_width, Some(16.0));
     assert_eq!(moved.text.style, StyleId(3));

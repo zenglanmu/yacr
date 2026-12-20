@@ -2,9 +2,10 @@
 //!
 //! The definition is a top-level payload class; a value is a nested object inside
 //! the `cad:Insert` array, so it carries no `class` key. Both are strict: a
-//! missing or unknown field is an error, and the only relaxation is the
-//! documented one on the array itself — an absent key means "no values" (a
-//! minor-13 `INSERT`).
+//! missing or unknown field is an error. The documented relaxations are the
+//! array itself — an absent key means "no values" (a minor-13 `INSERT`) — and
+//! the minor-68 `backwards`/`upside_down` text booleans, where an absent key
+//! means `false` so ordinary attributes keep their minor-14 payload.
 //!
 //! The appearance object mirrors the element `render_attributes` shape for the
 //! subset an attribute owns (transparency/colour/lineweight/linetype + scale), so
@@ -174,7 +175,7 @@ fn decode_flags(value: &Value) -> Result<AttributeFlags, PayloadError> {
 }
 
 fn encode_text(text: &AttributeText) -> Value {
-    fields(vec![
+    let mut entries = vec![
         ("position", json::encode_point3(text.position)),
         ("height", json::encode_f64(text.height)),
         ("rotation", json::encode_f64(text.rotation)),
@@ -194,7 +195,17 @@ fn encode_text(text: &AttributeText) -> Value {
                 .map_or(Value::Null, |font| Value::String(font.clone())),
         ),
         ("oblique", json::encode_f64(text.oblique)),
-    ])
+    ];
+    // Minor 68: the DXF group-71 text generation flags. Omitted at their
+    // defaults (`false`) so an ordinary attribute keeps the minor-14 payload,
+    // and the reader below treats an absent key as `false`.
+    if text.backwards {
+        entries.push(("backwards", Value::Bool(true)));
+    }
+    if text.upside_down {
+        entries.push(("upside_down", Value::Bool(true)));
+    }
+    fields(entries)
 }
 
 fn decode_text(value: &Value) -> Result<AttributeText, PayloadError> {
@@ -210,6 +221,8 @@ fn decode_text(value: &Value) -> Result<AttributeText, PayloadError> {
     let line_spacing = super::basic::decode_line_spacing(&reader.take("line_spacing")?)?;
     let font = reader.opt_string("font")?;
     let oblique = reader.f64("oblique")?;
+    let backwards = reader.boolean_if_present("backwards")?;
+    let upside_down = reader.boolean_if_present("upside_down")?;
     reader.finish()?;
     Ok(AttributeText {
         position,
@@ -223,6 +236,8 @@ fn decode_text(value: &Value) -> Result<AttributeText, PayloadError> {
         line_spacing,
         font,
         oblique,
+        backwards,
+        upside_down,
     })
 }
 

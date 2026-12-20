@@ -11,13 +11,14 @@ import { splitQuotedTokens } from './argument-extras-grammar.ts';
 const DEFINITION_OPTIONS = new Set([
   'PROMPT', 'POSITION', 'HEIGHT', 'ROTATION', 'ORDER', 'WIDTH', 'WRAP', 'OBLIQUE',
   'STYLE', 'JUSTIFY', 'CONSTANT', 'INVISIBLE', 'VERIFY', 'PRESET', 'LOCK', 'LOCKPOSITION',
-  'ANNOTATIVE',
+  'ANNOTATIVE', 'BACKWARDS', 'UPSIDE_DOWN', 'UPSIDEDOWN',
 ]);
 const ALIGN_H = new Set(['LEFT', 'L', 'CENTER', 'CENTRE', 'CENTERED', 'C', 'RIGHT', 'R']);
 const ALIGN_V = new Set(['BASELINE', 'BASE', 'B', 'BOTTOM', 'MIDDLE', 'MID', 'M', 'TOP', 'T']);
 const ENHANCED_OPTIONS = new Set([
   'POSITION', 'HEIGHT', 'ROTATION', 'WIDTH', 'OBLIQUE', 'WRAP', 'STYLE', 'JUSTIFY',
-  'ANNOTATIVE', 'LAYER', 'COLOR', 'LINETYPE', 'LINEWEIGHT',
+  'ANNOTATIVE', 'BACKWARDS', 'UPSIDE_DOWN', 'UPSIDEDOWN', 'LAYER', 'COLOR',
+  'LINETYPE', 'LINEWEIGHT',
 ]);
 
 function number(token: string | undefined): boolean {
@@ -72,6 +73,9 @@ export function isAttributeDefinitionArgument(text: string): boolean {
       case 'LOCK':
       case 'LOCKPOSITION':
       case 'ANNOTATIVE':
+      case 'BACKWARDS':
+      case 'UPSIDE_DOWN':
+      case 'UPSIDEDOWN':
         break;
       default:
         return false;
@@ -135,7 +139,8 @@ export function isEnhancedAttributeEditArgument(text: string): boolean {
       index += 3;
       continue;
     }
-    if (option === 'ANNOTATIVE') {
+    if (option === 'ANNOTATIVE' || option === 'BACKWARDS'
+      || option === 'UPSIDE_DOWN' || option === 'UPSIDEDOWN') {
       const next = (tokens[index + 1] ?? '').toUpperCase();
       if (!['ON', 'OFF', 'TRUE', 'FALSE', '1', '0', 'YES', 'NO'].includes(next)) return false;
       index += 2;

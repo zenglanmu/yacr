@@ -328,6 +328,17 @@ fn burst_insert(
             });
             continue;
         }
+        if value.text.upside_down {
+            diagnostics.push(Diagnostic {
+                object: None,
+                code: "burst.upside_down_unmodelled".into(),
+                message: format!(
+                    "BURST: attribute '{}' has Upside down set; the produced TEXT cannot store \
+                     the vertical mirror and is written upright vertically",
+                    value.tag
+                ),
+            });
+        }
         let local = value.text.as_text(value.value.clone());
         let placed = match transform_geometry(&local, transform) {
             Ok(placed) => placed,

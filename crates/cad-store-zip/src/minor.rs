@@ -36,6 +36,7 @@
 //! | table cell format/state (`format`/`state` on a cell) | `65` | the data format triple and lock state |
 //! | plot device/style names (`device_name`/`plot_style_sheet` on a plot row) | `66` | the stored read-only device and plot-style names |
 //! | layout viewport `off`/drawing header `maxactvp` | `67` | the display on/off flag and active-viewport limit |
+//! | attribute text `backwards`/`upside_down` | `68` | the DXF group-71 generation flags |
 //! | kernel-record sidecar (`kernel_record` in a body) | `57` | the exact pcurves |
 //! | cast shadows (`cast` in `tables/display.json`) | `56` | the cast-shadow request |
 //! | assembly mates (`tables/mates.json`) | `37` | the mate graph |
@@ -97,8 +98,12 @@ mod tests {
     #[test]
     fn the_top_tier_is_the_format_minor() {
         assert_eq!(
-            FORMAT_MINOR_LAYOUT_VIEWPORT_P2,
+            FORMAT_MINOR_ATTRIBUTE_TEXT_GENERATION,
             cad_domain::ymodel::FORMAT_MINOR
+        );
+        assert_eq!(
+            FORMAT_MINOR_LAYOUT_VIEWPORT_P2,
+            FORMAT_MINOR_ATTRIBUTE_TEXT_GENERATION - 1
         );
         assert_eq!(
             FORMAT_MINOR_PLOT_DEVICE_STYLE,
@@ -242,13 +247,13 @@ mod tests {
 }
 mod format_minor_plain;
 pub(crate) use format_minor_plain::{
-    document_minor, FORMAT_MINOR_APPLICATION_DOMAIN, FORMAT_MINOR_BIM, FORMAT_MINOR_BIM_ELEMENTS,
-    FORMAT_MINOR_BLOCK_ATTRIBUTES, FORMAT_MINOR_BOM_ROLLUP, FORMAT_MINOR_BOM_TEMPLATES,
-    FORMAT_MINOR_CAST_SHADOWS, FORMAT_MINOR_CONSTRAINTS, FORMAT_MINOR_COORDINATE_DIMENSIONS,
-    FORMAT_MINOR_DISPLAY, FORMAT_MINOR_DRAWING_BOM, FORMAT_MINOR_DRAWING_BOM_COLUMNS,
-    FORMAT_MINOR_DRAWING_BOM_DERIVED, FORMAT_MINOR_DRAWING_BOM_TEMPLATE,
-    FORMAT_MINOR_ENDPOINT_COORDINATES, FORMAT_MINOR_EXPRESSIONS, FORMAT_MINOR_FEATURES,
-    FORMAT_MINOR_FEATURE_HISTORY, FORMAT_MINOR_FEATURE_ROLLBACK,
+    document_minor, FORMAT_MINOR_APPLICATION_DOMAIN, FORMAT_MINOR_ATTRIBUTE_TEXT_GENERATION,
+    FORMAT_MINOR_BIM, FORMAT_MINOR_BIM_ELEMENTS, FORMAT_MINOR_BLOCK_ATTRIBUTES,
+    FORMAT_MINOR_BOM_ROLLUP, FORMAT_MINOR_BOM_TEMPLATES, FORMAT_MINOR_CAST_SHADOWS,
+    FORMAT_MINOR_CONSTRAINTS, FORMAT_MINOR_COORDINATE_DIMENSIONS, FORMAT_MINOR_DISPLAY,
+    FORMAT_MINOR_DRAWING_BOM, FORMAT_MINOR_DRAWING_BOM_COLUMNS, FORMAT_MINOR_DRAWING_BOM_DERIVED,
+    FORMAT_MINOR_DRAWING_BOM_TEMPLATE, FORMAT_MINOR_ENDPOINT_COORDINATES, FORMAT_MINOR_EXPRESSIONS,
+    FORMAT_MINOR_FEATURES, FORMAT_MINOR_FEATURE_HISTORY, FORMAT_MINOR_FEATURE_ROLLBACK,
     FORMAT_MINOR_FEATURE_ROLLBACK_MULTI, FORMAT_MINOR_GROUPS, FORMAT_MINOR_GUIDES,
     FORMAT_MINOR_GUIDE_POINTS, FORMAT_MINOR_GUIDE_STYLE, FORMAT_MINOR_HATCH_ASSOC,
     FORMAT_MINOR_KERNEL_RECORD, FORMAT_MINOR_LAYOUT_VIEWPORT_FRAMES,
