@@ -5231,3 +5231,38 @@ DYN 4 键行为 pending；viewport ON/OFF、剪裁删除、着色/MAXACTVP pendi
 | 静态门禁：i18n **8581** / file-size **6067** / naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / baseline / diff --check | 全部通过；i18n `AutoCAD`/`2024` 命中 0 |
 
 边界：见各 lane 报告；本轮无新截图；子智能体未运行构建/测试，验证均由 lead 执行；合并冲突仅 i18n（union + 新值优先）；清理 target/debug 后重建。
+
+## 102. 第九十九轮（2026-12-20，worktree 广度轮）：Purge v2、INSERT 变换、XREF 面板、DimStyle、Options 主题、TextStyle、LayerWalk
+
+- **Purge v2（Rust+TS）**：host read `purgeCandidates`（四类 layer/block/style/linetype 真实候选、purgeable、原因码，稳定排序，未实现 11 类不伪造）；
+  `PURGE <KIND> <name>...` 逐名清理（保留整类语法；quote-aware；不存在/歧义/在用/默认不可删拒绝；block/style/linetype 一事务/一步 undo；layer 沿既有不可撤销路径）；
+  新 `cad_purge_candidates` 只读行；Purge 对话框候选树逐项勾选/Check All/Clear All/Find Non-Purgeable 真实原因；11 类/嵌套/未命名 pending；PURGE case-preserving。
+- **INSERT 变换（Rust+TS）**：`InsertBlock` 扩 `scale:[f64;3]` + `rotation_deg`（默认 1/0，不改 .ymodel minor）；矩阵 `T(insertion)·Rz·S·T(-base)`；
+  拒绝零/负/非有限/过大/奇异；`-INSERT <name> <x> <y> [SCALE s] [ROTATE deg]` 真入口（裸 INSERT 不变；`-INSERT` 转发保留块名大小写）；
+  反射未实现（按名拒绝）、块单位换算无元数据未做。
+- **XREF/External References 收敛（Rust+TS）**：`XREF`/`EXTERNALREFERENCES` 打开现有 References 面板（同 `RESOURCES`/`CLASSICXREF` 数据源），`EXTERNALREFERENCESCLOSE` 关闭；
+  移除 `externalreferences.palette_not_implemented` 矛盾诊断；References 面板显示 name/kind/status/path/resolvedPath/reason/depth（size 仅 host 给时显示）；
+  Attach/Detach/Reload/Unload/Bind/Change Path 仍 disabled 并说明 xref 表 builder-only（无写 API，不伪造）。
+- **DimStyle Modify 对齐（Rust+TS）**：字段标签去 `(DIMxxx)`；Text/Fit 去重（派生 radio/选项唯一）；`DIMPOST` Prefix/Suffix（`<>` round-trip；自定义不可解析只读报告）；
+  `DIMZIN` 四零抑制复选（leading=4/trailing=8/0 feet-inch 低两位 0..3，保留未知高位）；`Apply to layout` ↔ 负 DIMLFAC、`Draw frame` ↔ 负 DIMGAP（宿主 DIMGAP 校验放宽 finite）；
+  Text Style `...` 入口；负值渲染语义/英制格式未实现报告。
+- **Options Color theme + 诚实提示（TS）**：Display Color theme（`theme` 设置读/写/回读确认后 applyConfirmedTheme，失败不乐观切换）；六页新增“官方组/字段未建模”
+  可见提示（Plot and Publish 等；不误标真实字段）；System/3D/Profiles 整页 pending 原因；Files 保持混合页。
+- **TextStyle Font 组（TS）**：顺序 Font Name → Use Big Font → Font Style；Use Big Font 开启显示 Big Font Name（`text_style.field.big_font_name`）；
+  取消勾选清草稿 bigFont；字体 token 自由文本诚实说明（不伪造下拉）；Styles in use/Preview/Help pending。
+- **LayerWalk P1（TS）**：`restoreOnExit` 默认 true；关闭前真实 `LAYUNISO` 恢复（失败保持打开+诊断，确认 overridden=0 才关闭）；Apply 前按需先恢复再 `LAYWALK`；
+  点击即时显示偏差保留并说明（宿主无原子替换命令）；移除非官方 Inspect 对象计数/目录键；Select Objects/纸空间 VP 冻结 pending；Filter/Purge 保持。
+- **调研 39**：mechanical/bim/concept 域广度盘点（三域已有真实功能；过时 pending 文案：bim kernel、mechanical constraint/assembly、massprop hint；
+  建议 P0：mechanical Primitives 面板、三域 pending 真值清理、concept Tags 面板、BIM 明细表导出）。
+
+### 第九十九轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `cargo check --workspace --all-targets --locked` | **EXIT 0**（回派修复 purge test `codes` 遮蔽） |
+| `cargo test --workspace --locked --no-fail-fast -- --test-threads=1` | **EXIT 0** |
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | TSC 0；**3511 passed / 0 failed**（回派修复 DIMZIN 期望、LayerWalk 残留键、Options 文案/断言、Purge 切片、xref/insert i18n 恢复） |
+| `cargo fmt --all -- --check` | 通过（lead 合并后格式化） |
+| 静态门禁：i18n **8728** / file-size **6077** / naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / baseline / diff --check | 全部通过；i18n `AutoCAD`/`2024` 命中 0 |
+
+边界：见各 lane 报告；本轮无新截图；子智能体未运行构建/测试，验证均由 lead 执行；合并冲突主要为 i18n（union + 分支新值优先，事后恢复被旧分支覆盖的 xref/dash-insert 键）；`command_payload.rs` 通过精简注释回到 1000 行以内。
