@@ -221,7 +221,7 @@ impl CadSession {
         let table = {
             let controller = self.core.controller.borrow();
             match controller.drawing() {
-                Some(document) => Ok(data_extraction_csv(document)),
+                Some(document) => Ok(data_extraction_csv(&document)),
                 None => Err(
                     "dataextraction.no_document: DATAEXTRACTION exports the open document's \
                      top-level INSERTs; no drawing is open"
