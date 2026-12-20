@@ -218,7 +218,12 @@ impl HostController {
             // write and no selection are involved.
             DrawIntent::InsertBlock { insertion, name } => (
                 crate::CommandId::InsertBlock,
-                crate::CommandPayload::InsertBlock { insertion, name },
+                crate::CommandPayload::InsertBlock {
+                    insertion,
+                    name,
+                    scale: [1.0, 1.0, 1.0],
+                    rotation_deg: 0.0,
+                },
             ),
             // TEXT: the insertion point and the terminal text travel on the
             // payload; the height is the session typed channel

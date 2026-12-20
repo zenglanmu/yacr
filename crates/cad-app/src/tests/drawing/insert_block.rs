@@ -104,10 +104,30 @@ fn block_count(app: &Application) -> usize {
 }
 
 fn insert(insertion: Point3, name: &str) -> CommandPayload {
+    insert_transformed(insertion, name, [1.0, 1.0, 1.0], 0.0)
+}
+
+fn insert_transformed(
+    insertion: Point3,
+    name: &str,
+    scale: [f64; 3],
+    rotation_deg: f64,
+) -> CommandPayload {
     CommandPayload::InsertBlock {
         insertion,
         name: name.into(),
+        scale,
+        rotation_deg,
     }
+}
+
+fn assert_point_close(actual: Point3, expected: Point3, what: &str) {
+    assert!(
+        (actual.x - expected.x).abs() < 1e-9
+            && (actual.y - expected.y).abs() < 1e-9
+            && (actual.z - expected.z).abs() < 1e-9,
+        "{what}: got {actual:?}, expected {expected:?}"
+    );
 }
 
 #[test]
@@ -180,6 +200,97 @@ fn insert_places_a_reference_with_the_base_point_on_the_pick() {
 }
 
 #[test]
+fn insert_applies_scale_then_rotation_about_the_block_base() {
+    // `T(insertion) · Rz(rotation) · S(scale) · T(−base)`:
+    // the non-uniform scale runs in block axes *before* the in-plane rotation,
+    // so `S` and `Rz` cannot be swapped without changing the result.
+    let (mut app, mut session) = insert_app();
+    let outcome = execute(
+        &mut app,
+        &mut session,
+        CommandId::InsertBlock,
+        insert_transformed(p3(10.0, 5.0, 0.0), "B", [2.0, 3.0, 4.0], 90.0),
+    )
+    .unwrap();
+    assert_eq!(outcome.objects.len(), 1);
+    let entity = drawing(&app)
+        .entity(EntityId(outcome.objects[0].0))
+        .expect("the stored reference");
+    let SemanticGeometry::Insert { transform, .. } = &entity.geometry else {
+        panic!("expected an INSERT");
+    };
+    // Base (1,0,0) lands on the insertion point.
+    assert_point_close(
+        transform.apply_point(point(1.0, 0.0)),
+        p3(10.0, 5.0, 0.0),
+        "base -> insertion",
+    );
+    // Member (0,0,0): delta (−1,0,0) → S (−2,0,0) → Rz90 (0,−2,0) → (10,3,0).
+    assert_point_close(
+        transform.apply_point(point(0.0, 0.0)),
+        p3(10.0, 3.0, 0.0),
+        "member start",
+    );
+    // Member (2,0,0): delta (1,0,0) → S (2,0,0) → Rz90 (0,2,0) → (10,7,0).
+    assert_point_close(
+        transform.apply_point(point(2.0, 0.0)),
+        p3(10.0, 7.0, 0.0),
+        "member end",
+    );
+    // Non-uniform Y/Z scale and rotation order: (1,1,1) → delta (0,1,1) →
+    // S (0,3,4) → Rz90 (−3,0,4) → (7,5,4).
+    assert_point_close(
+        transform.apply_point(p3(1.0, 1.0, 1.0)),
+        p3(7.0, 5.0, 4.0),
+        "non-uniform scale then rotation",
+    );
+    assert_eq!(app.history[&DocumentId(1)].undo_depth(), 1, "one undo step");
+}
+
+#[test]
+fn dash_insert_alias_reaches_the_same_transform_and_undo_path() {
+    let (mut app, mut session) = insert_app();
+    let before = revision(&app);
+    let outcome = execute(
+        &mut app,
+        &mut session,
+        CommandId::Extended(ExtendedCommandId::DashInsert),
+        insert_transformed(p3(10.0, 5.0, 0.0), "B", [2.0, 2.0, 2.0], 90.0),
+    )
+    .unwrap();
+    assert_eq!(outcome.objects.len(), 1, "one reference entity");
+    let changes = outcome.changes.expect("change set");
+    assert_eq!(changes.before, before);
+    assert_eq!(changes.before.0 + 1, changes.after.0, "one revision bump");
+    let entity_id = EntityId(outcome.objects[0].0);
+    let SemanticGeometry::Insert { transform, .. } =
+        &drawing(&app).entity(entity_id).unwrap().geometry
+    else {
+        panic!("expected an INSERT");
+    };
+    assert_point_close(
+        transform.apply_point(point(1.0, 0.0)),
+        p3(10.0, 5.0, 0.0),
+        "base -> insertion",
+    );
+    assert_point_close(
+        transform.apply_point(point(0.0, 0.0)),
+        p3(10.0, 3.0, 0.0),
+        "member start",
+    );
+    assert_eq!(app.history[&DocumentId(1)].undo_depth(), 1, "one undo step");
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::Undo,
+        CommandPayload::None,
+    )
+    .unwrap();
+    assert!(drawing(&app).entity(entity_id).is_none());
+    assert_eq!(app.history[&DocumentId(1)].undo_depth(), 0);
+}
+
+#[test]
 fn insert_resolves_trimmed_case_insensitive_names() {
     let (mut app, mut session) = insert_app();
     let outcome = execute(
@@ -212,6 +323,42 @@ fn insert_refusals_change_nothing() {
         (insert(p3(0.0, 0.0, 0.0), "B\nX"), "insert.invalid_name"),
         (insert(p3(0.0, 0.0, 0.0), &long_name), "insert.invalid_name"),
         (insert(p3(f64::NAN, 0.0, 0.0), "B"), "insert.invalid_point"),
+        (
+            insert_transformed(p3(0.0, 0.0, 0.0), "B", [0.0, 1.0, 1.0], 0.0),
+            "insert.invalid_scale",
+        ),
+        (
+            insert_transformed(p3(0.0, 0.0, 0.0), "B", [-1.0, 1.0, 1.0], 0.0),
+            "insert.invalid_scale",
+        ),
+        (
+            insert_transformed(p3(0.0, 0.0, 0.0), "B", [f64::NAN, 1.0, 1.0], 0.0),
+            "insert.invalid_scale",
+        ),
+        (
+            insert_transformed(p3(0.0, 0.0, 0.0), "B", [f64::INFINITY, 1.0, 1.0], 0.0),
+            "insert.invalid_scale",
+        ),
+        (
+            insert_transformed(p3(0.0, 0.0, 0.0), "B", [1.0e6 + 1.0, 1.0, 1.0], 0.0),
+            "insert.scale_too_large",
+        ),
+        (
+            insert_transformed(p3(0.0, 0.0, 0.0), "B", [1.0e-20; 3], 0.0),
+            "insert.degenerate_transform",
+        ),
+        (
+            insert_transformed(p3(0.0, 0.0, 0.0), "B", [1.0, 1.0, 1.0], f64::NAN),
+            "insert.invalid_rotation",
+        ),
+        (
+            insert_transformed(p3(0.0, 0.0, 0.0), "B", [1.0, 1.0, 1.0], f64::INFINITY),
+            "insert.invalid_rotation",
+        ),
+        (
+            insert_transformed(p3(0.0, 0.0, 0.0), "B", [1.0, 1.0, 1.0], 1.0e6 + 1.0),
+            "insert.invalid_rotation",
+        ),
     ];
     for (payload, code) in cases {
         let error = execute(&mut app, &mut session, CommandId::InsertBlock, payload).unwrap_err();

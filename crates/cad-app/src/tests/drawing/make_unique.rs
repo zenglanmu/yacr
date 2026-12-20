@@ -516,6 +516,8 @@ pub(crate) fn makeunique_derived_name_is_insertable() {
         CommandPayload::InsertBlock {
             insertion: point(40.0, 1.0),
             name: "Widget unique".into(),
+            scale: [1.0, 1.0, 1.0],
+            rotation_deg: 0.0,
         },
     )
     .expect("INSERT of the derived name works");

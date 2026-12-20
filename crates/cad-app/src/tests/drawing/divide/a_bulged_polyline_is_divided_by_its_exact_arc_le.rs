@@ -303,6 +303,8 @@ pub(crate) fn the_block_align_option_rotates_each_block_to_the_curve_tangent() {
         CommandPayload::InsertBlock {
             insertion: point(0.0, 0.0),
             name: "MARK".into(),
+            scale: [1.0, 1.0, 1.0],
+            rotation_deg: 0.0,
         },
     )
     .expect("the aligned block option divides");

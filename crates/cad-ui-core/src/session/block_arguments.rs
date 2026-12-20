@@ -6,16 +6,47 @@
 //! captured (one click then places/defines the named block). The create command
 //! still owns every semantic refusal.
 
-use cad_app::DrawToolKind;
+use cad_app::{CommandId, CommandPayload, DrawToolKind, ExtendedCommandId};
+use cad_domain::Point3;
 
 use super::commands::{
-    invalid_block_name_argument_reason, parse_block_name_argument, BLOCK_SELECTOR, INSERT_SELECTOR,
+    invalid_block_name_argument_reason, invalid_dash_insert_argument_reason,
+    parse_block_name_argument, parse_dash_insert_argument, BLOCK_SELECTOR,
+    DASH_INSERT_SELECTOR, INSERT_SELECTOR,
 };
 
 impl super::CadSession {
     /// Apply one typed `INSERT <name>` line.
     pub(super) fn insert_argument(&self, argument: &str, text: &str) -> Result<(), String> {
         self.block_capture_argument(INSERT_SELECTOR, DrawToolKind::InsertBlock, argument, text)
+    }
+
+    /// Apply one typed `-INSERT <name> <x> <y> [SCALE <s>] [ROTATE <deg>]` line.
+    ///
+    /// The parsed placement travels straight to the one `insert_block` handler
+    /// (through the `-INSERT` alias id), so the command layer owns the block
+    /// resolution, scale/rotation validation and the single transaction/undo.
+    pub(super) fn dash_insert_argument(&self, argument: &str, text: &str) -> Result<(), String> {
+        let Some(parsed) = parse_dash_insert_argument(argument) else {
+            return self.refuse_argument(invalid_dash_insert_argument_reason(
+                DASH_INSERT_SELECTOR,
+                text,
+            ));
+        };
+        self.dispatch_typed_argument(
+            DASH_INSERT_SELECTOR,
+            CommandId::Extended(ExtendedCommandId::DashInsert),
+            CommandPayload::InsertBlock {
+                insertion: Point3 {
+                    x: parsed.x,
+                    y: parsed.y,
+                    z: 0.0,
+                },
+                name: parsed.name,
+                scale: parsed.scale,
+                rotation_deg: parsed.rotation_deg,
+            },
+        )
     }
 
     /// Apply one typed `BLOCK <name>` line.

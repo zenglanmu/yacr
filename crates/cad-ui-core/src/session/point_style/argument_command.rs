@@ -223,6 +223,11 @@ impl CadSession {
             // `PROTRACTOR GUIDE`: the guide mode is a named refusal (the bare
             // selector is a measurement selector and never reaches this arm).
             super::super::commands::PROTRACTOR_SELECTOR => self.protractor_argument(argument, text),
+            // `-INSERT <name> <x> <y> [SCALE <s>] [ROTATE <deg>]`: the bounded
+            // one-line placement form, straight to the one insert handler.
+            super::super::commands::DASH_INSERT_SELECTOR => {
+                self.dash_insert_argument(argument, text)
+            }
             // `INSERT <name>` / `BLOCK <name>`: start the capture with a pending
             // block name.
             super::super::commands::INSERT_SELECTOR => self.insert_argument(argument, text),

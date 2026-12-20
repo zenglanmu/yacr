@@ -429,7 +429,9 @@ fn divide_block_option_prompts_for_the_name_and_inserts_the_block() {
         .unwrap();
     assert_eq!(command.id, crate::CommandId::Divide);
     match command.payload {
-        CommandPayload::InsertBlock { name, insertion } => {
+        CommandPayload::InsertBlock {
+            name, insertion, ..
+        } => {
             assert_eq!(name, "MARK");
             assert!(insertion.x.is_finite() && insertion.y.is_finite() && insertion.z.is_finite());
         }

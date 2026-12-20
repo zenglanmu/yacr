@@ -245,6 +245,9 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     SCENE_SELECTOR,
     // `SOFTENEDGES [<angle>]`: SketchUp soften edges.
     SOFTENEDGES_SELECTOR,
+    // `-INSERT <name> <x> <y> [SCALE <s>] [ROTATE <deg>]`: the bounded one-line
+    // placement form (the interactive capture stays on `INSERT`).
+    DASH_INSERT_SELECTOR,
     // `INSERT <name>` / `BLOCK <name>`: the typed block-name forms.
     INSERT_SELECTOR,
     BLOCK_SELECTOR,

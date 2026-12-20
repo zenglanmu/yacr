@@ -2192,7 +2192,7 @@
   "draw.kind.dashboundary": "Boundary, command-line spelling",
   "draw.kind.dashboundary.hint": "The command-line spelling of BOUNDARY; calls the one existing boundary planner.",
   "draw.kind.dashinsert": "Insert, command-line spelling",
-  "draw.kind.dashinsert.hint": "The command-line spelling of INSERT; calls the one existing block-insert path.",
+  "draw.kind.dashinsert.hint": "The command-line spelling of INSERT; calls the one existing block-insert path. -INSERT <name> <x> <y> [SCALE <s>] [ROTATE <deg>] places a block in one line, with default scale 1 and rotation 0 degrees; bare INSERT keeps the point-then-name capture.",
   "draw.kind.dashhatch": "Hatch, command-line spelling",
   "draw.kind.dashhatch.hint": "The command-line spelling of HATCH; calls the one existing hatch path.",
   "draw.kind.dashhatchedit": "Hatch edit, command-line spelling",
