@@ -507,7 +507,20 @@ fn layerstate_rename_keeps_the_position_layers_and_metadata_and_writes_no_table_
     // unchanged diagnostic, never an error.
     let outcome = rename(&mut app, &mut session, "Plan C", "PLAN C").expect("case rename");
     assert_eq!(diagnostic_codes(&outcome), vec!["layerstate.renamed"]);
-    assert!(session.layer_states.resolve("Plan C").is_none());
+    assert!(
+        session
+            .layer_states
+            .snapshots()
+            .all(|snapshot| snapshot.name != "Plan C"),
+        "the old spelling is no longer a stored name"
+    );
+    assert!(
+        session
+            .layer_states
+            .snapshots()
+            .any(|snapshot| snapshot.name == "PLAN C"),
+        "the stored name has the new spelling"
+    );
     assert!(session.layer_states.resolve("PLAN C").is_some());
     let outcome = rename(&mut app, &mut session, "PLAN C", "PLAN C").expect("unchanged");
     assert_eq!(
