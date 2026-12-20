@@ -8318,7 +8318,7 @@
   "system_variables.desc.dyntooltips": "Controls which tooltips follow the tooltip appearance settings: 0 only dynamic-input value fields, 1 all drafting tooltips (default). This build only stores and reports the value; tooltip appearance behaviour is not wired yet. The reference implementation stores it in the registry; this build persists it in the preference file.",
   "system_variables.desc.dyninfotips": "Controls whether the Shift/Ctrl tips are displayed while editing with grips: 0 hides them, 1 displays them (default). This build only stores and reports the value; grip tip behaviour is not wired yet. The reference implementation stores it in the registry; this build persists it in the preference file.",
   "plot_dialog.value.no_device": "No device",
-  "plot_dialog.printer.not_modelled": "No printer/plotter device is modelled: this build stores no device or PC3 name and applies none; PLOT writes the vector file (.svg or .pdf) chosen in the platform save dialog.",
+  "plot_dialog.printer.not_modelled": "The printer/plotter name is the drawing's stored device name, shown read-only. This build applies no printer/plotter or PC3 configuration; PLOT writes the vector file (.svg or .pdf) chosen in the platform save dialog.",
   "plot_dialog.pdf_options": "PDF Options...",
   "plot_dialog.pdf_options_hint": "Open the read-only PDF Options: they report what a .pdf plot target does in this build or why an option is not modelled.",
   "plot_dialog.option.tag": "Read-only",
@@ -8413,5 +8413,7 @@
   "ribbon.table.datatype.general": "General",
   "ribbon.table.datatype.text": "Text",
   "ribbon.table.datatype.decimal_number": "Decimal Number",
-  "ribbon.table.datatype.whole_number": "Whole Number"
+  "ribbon.table.datatype.whole_number": "Whole Number",
+  "plot_dialog.style.read_only_note": "The plot style table name is the drawing's stored value, shown read-only. This build applies no CTB/STB pen assignments or colour tables when plotting; the vector writer uses object and layer attributes.",
+  "plot_dialog.device.not_applied": "Not applied"
 }

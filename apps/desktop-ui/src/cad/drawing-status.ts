@@ -22,6 +22,10 @@ export interface CadLayoutPaperStatus {
   readonly scaleDenominator: number;
   readonly rotation: number;
   readonly provenance: 'imported' | 'authored' | 'default';
+  /** Stored printer/plotter device name; absent on a host that reports none. */
+  readonly plotDevice?: string | null;
+  /** Stored plot style sheet name; absent on a host that reports none. */
+  readonly plotStyle?: string | null;
 }
 
 export interface CadTitleField {
@@ -48,6 +52,13 @@ function isFiniteNumber(raw: unknown): boolean {
   return typeof raw === 'number' && Number.isFinite(raw);
 }
 
+/** An additive read-only plot name: absent/null is "not reported", a present
+ * value must be a non-empty string (the host omits the key at its default). */
+function isOptionalPlotName(raw: unknown): boolean {
+  return raw === undefined || raw === null
+    || (typeof raw === 'string' && raw.trim() !== '');
+}
+
 function isLayoutPaper(value: unknown): boolean {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
   const paper = value as Record<string, unknown>;
@@ -57,7 +68,9 @@ function isLayoutPaper(value: unknown): boolean {
     && isFiniteNumber(paper.scaleNumerator) && (paper.scaleNumerator as number) > 0
     && isFiniteNumber(paper.scaleDenominator) && (paper.scaleDenominator as number) > 0
     && (paper.rotation === 0 || paper.rotation === 90 || paper.rotation === 180 || paper.rotation === 270)
-    && (paper.provenance === 'imported' || paper.provenance === 'authored' || paper.provenance === 'default');
+    && (paper.provenance === 'imported' || paper.provenance === 'authored' || paper.provenance === 'default')
+    && isOptionalPlotName(paper.plotDevice)
+    && isOptionalPlotName(paper.plotStyle);
 }
 
 export function isLayoutTab(value: unknown): boolean {

@@ -168,7 +168,8 @@ use super::*;
         }
     }
     pub(crate) fn encode_plot_settings(db: &DrawingDatabase) -> Vec<Value> {
-        db.plot_settings.values().map(|s| row! {
+        db.plot_settings.values().map(|s| {
+            let mut value = row! {
             "layout" => pid(&s.layout), "paper_size_name" => text(&s.paper_size_name),
             "paper_width" => encode_f64(s.paper_width),
             "paper_height" => encode_f64(s.paper_height),
@@ -195,6 +196,18 @@ use super::*;
                 PlotProvenance::DefaultPage { reason } => row! {
                     "kind" => text("default-page"), "reason" => text(reason) },
             },
+            };
+            // Minor-66 read-only plot names: omitted at their default so an
+            // ordinary document keeps its lower tier and byte-identical row.
+            if let Value::Object(map) = &mut value {
+                if let Some(device) = &s.device_name {
+                    map.insert("device_name".into(), text(device));
+                }
+                if let Some(style) = &s.plot_style_sheet {
+                    map.insert("plot_style_sheet".into(), text(style));
+                }
+            }
+            value
         }).collect()
     }
     pub(crate) fn encode_mleader_styles(db: &DrawingDatabase) -> Vec<Value> {

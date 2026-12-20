@@ -261,7 +261,14 @@ impl Application {
                 let document_id = command.document;
                 let drawing = self.drawing(document_id)?.clone();
                 let (id, resolved, _) = resolve_layout_name(&drawing, layout)?;
-                let record = authored_plot_record(id, paper, *scale, *rotation, "pagesetup")?;
+                let mut record = authored_plot_record(id, paper, *scale, *rotation, "pagesetup")?;
+                // The typed grammar writes paper/scale/rotation only: the stored
+                // read-only device and plot-style names are not part of it, so
+                // keep them instead of silently dropping imported names.
+                if let Some(existing) = drawing.plot_settings(id) {
+                    record.device_name = existing.device_name.clone();
+                    record.plot_style_sheet = existing.plot_style_sheet.clone();
+                }
                 let before = layout_row(&drawing, id);
                 let transaction = next_transaction_id();
                 let mut candidate = drawing;

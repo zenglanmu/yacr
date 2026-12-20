@@ -42,6 +42,8 @@ mod tests {
             scale_denominator: 1.0,
             plot_type: PlotType::Layout,
             paper_units: PlotPaperUnits::Millimeters,
+            device_name: None,
+            plot_style_sheet: None,
             provenance: PlotProvenance::Imported,
         }
     }

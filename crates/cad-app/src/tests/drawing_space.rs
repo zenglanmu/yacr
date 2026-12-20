@@ -131,6 +131,8 @@ fn application_with_unframable_layout() -> (Application, SessionState) {
         scale_denominator: 1.0,
         plot_type: cad_db::PlotType::Layout,
         paper_units: cad_db::PlotPaperUnits::Millimeters,
+        device_name: None,
+        plot_style_sheet: None,
         provenance: cad_db::PlotProvenance::Imported,
     })
     .unwrap();

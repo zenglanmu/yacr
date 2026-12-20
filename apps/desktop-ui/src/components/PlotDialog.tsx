@@ -34,7 +34,9 @@ import {
   PLOT_ORIENTATION_ROWS,
   PLOT_PENDING_HINT_KEY,
   PLOT_PENDING_NOTE_KEY,
-  PLOT_PRINTER_MODEL,
+  PLOT_DEVICE_TAG_KEY,
+  PLOT_PRINTER_NOTE_KEY,
+  PLOT_STYLE_NOTE_KEY,
   PLOT_REAL_HINT_KEY,
   PLOT_SCALE_PRESETS,
   formatPlotPreviewNumber,
@@ -437,7 +439,7 @@ export function PlotDialog({ onClose }: PlotDialogProps) {
               >
                 <h3 id="plot-dialog-printer-heading" className="plot-dialog__group-title">
                   {t('plot_dialog.group.printer_plotter')}
-                  <span className="plot-dialog__tag">{t('plot_dialog.pending.tag')}</span>
+                  <span className="plot-dialog__tag">{t(PLOT_DEVICE_TAG_KEY)}</span>
                 </h3>
                 <div className="plot-dialog__row">
                   <label className="plot-dialog__label" htmlFor="plot-dialog-printer-name">
@@ -447,30 +449,27 @@ export function PlotDialog({ onClose }: PlotDialogProps) {
                     id="plot-dialog-printer-name"
                     className="plot-dialog__control"
                     disabled
-                    title={t(PLOT_PRINTER_MODEL.reasonKey)}
+                    title={t(PLOT_PRINTER_NOTE_KEY)}
                     aria-describedby="plot-dialog-pending-note"
                   >
-                    <option>{t('plot_dialog.value.no_device')}</option>
+                    <option>{model.plotDevice ?? t('plot_dialog.value.no_device')}</option>
                   </select>
                   <Button
                     size="xs"
                     disabled
-                    title={t(PLOT_PRINTER_MODEL.reasonKey)}
+                    title={t(PLOT_PRINTER_NOTE_KEY)}
                     aria-describedby="plot-dialog-pending-note"
                   >
                     {t('plot_dialog.field.properties')}
                   </Button>
                 </div>
-                {PLOT_PRINTER_MODEL.lines.map(line => (
-                  <p
-                    key={line.id}
-                    className="plot-dialog__field-line"
-                    title={t(PLOT_PRINTER_MODEL.reasonKey)}
-                  >
-                    <span className="plot-dialog__label">{t(line.labelKey)}</span>
-                    <span className="plot-dialog__pending-value">{t(line.valueKey)}</span>
-                  </p>
-                ))}
+                <p
+                  className="plot-dialog__notice"
+                  role="note"
+                  title={t(PLOT_PRINTER_NOTE_KEY)}
+                >
+                  {t(PLOT_PRINTER_NOTE_KEY)}
+                </p>
                 <label
                   className="plot-dialog__check"
                   title={t(controls.plotToFile.pendingKey ?? PLOT_PENDING_HINT_KEY)}
@@ -784,27 +783,34 @@ export function PlotDialog({ onClose }: PlotDialogProps) {
               >
                 <h3 id="plot-dialog-plot-style-heading" className="plot-dialog__group-title">
                   {t('plot_dialog.group.plot_style_table')}
-                  <span className="plot-dialog__tag">{t('plot_dialog.pending.tag')}</span>
+                  <span className="plot-dialog__tag">{t(PLOT_DEVICE_TAG_KEY)}</span>
                 </h3>
                 <div className="plot-dialog__row">
                   <select
                     className="plot-dialog__control"
                     disabled
-                    title={pendingTitle}
+                    title={t(PLOT_STYLE_NOTE_KEY)}
                     aria-describedby="plot-dialog-pending-note"
                     aria-label={t('plot_dialog.group.plot_style_table')}
                   >
-                    <option>{t('plot_dialog.value.none')}</option>
+                    <option>{model.plotStyle ?? t('plot_dialog.value.none')}</option>
                   </select>
                   <IconButton
                     icon="pencil"
                     size="xs"
                     disabled
                     label={t('plot_dialog.field.plot_style_edit')}
-                    title={pendingTitle}
+                    title={t(PLOT_STYLE_NOTE_KEY)}
                     aria-describedby="plot-dialog-pending-note"
                   />
                 </div>
+                <p
+                  className="plot-dialog__notice"
+                  role="note"
+                  title={t(PLOT_STYLE_NOTE_KEY)}
+                >
+                  {t(PLOT_STYLE_NOTE_KEY)}
+                </p>
               </section>
 
               <section

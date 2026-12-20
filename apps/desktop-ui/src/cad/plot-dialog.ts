@@ -90,6 +90,10 @@ export interface PlotDialogModel {
   readonly target: PlotDialogTarget | null;
   /** Whether paper/scale/rotation can be written to `target` right now. */
   readonly editable: boolean;
+  /** The stored read-only printer/plotter device name, or `null` when none. */
+  readonly plotDevice: string | null;
+  /** The stored read-only plot style table name, or `null` when none. */
+  readonly plotStyle: string | null;
 }
 
 /** One disabled pending row in a modelled official group. */
@@ -247,6 +251,8 @@ export function plotDialogModel(
       pageSetupName: null,
       target: null,
       editable: false,
+      plotDevice: null,
+      plotStyle: null,
     };
   }
   const paper = plotPaperForStatus(status);
@@ -275,6 +281,8 @@ export function plotDialogModel(
     // A stored record seeds the draft; without one there is nothing real to
     // edit, so the fields stay read-only instead of starting from invented A4.
     editable: target !== null && paper !== null,
+    plotDevice: paper?.plotDevice ?? null,
+    plotStyle: paper?.plotStyle ?? null,
   };
 }
 
@@ -580,29 +588,22 @@ export const PLOT_OPTION_TAG_KEY = 'plot_dialog.option.tag';
 export const PLOT_OPTION_NOTE_KEY = 'plot_dialog.option.note';
 
 /**
- * The Printer/plotter group's read-only truth: this host stores no device name
- * (no PC3 field), applies no device and never invents a plotter name. PLOT
- * writes the vector file chosen in the platform save dialog.
+ * The Printer/plotter group's read-only truth: the stored device name (from
+ * `cad_status.layouts[].paper.plotDevice`) is shown verbatim or as `No device`,
+ * but this build applies no device/PC3 configuration. PLOT writes the vector
+ * file chosen in the platform save dialog.
  */
-export interface PlotPrinterModel {
-  readonly available: boolean;
-  readonly reasonKey: string;
-  readonly lines: readonly {
-    readonly id: string;
-    readonly labelKey: string;
-    readonly valueKey: string;
-  }[];
-}
+export const PLOT_PRINTER_NOTE_KEY = 'plot_dialog.printer.not_modelled';
 
-export const PLOT_PRINTER_MODEL: PlotPrinterModel = Object.freeze({
-  available: false,
-  reasonKey: 'plot_dialog.printer.not_modelled',
-  lines: Object.freeze([
-    { id: 'plotter', labelKey: 'plot_dialog.field.plotter', valueKey: 'plot_dialog.value.no_device' },
-    { id: 'where', labelKey: 'plot_dialog.field.where', valueKey: 'plot_dialog.value.not_applicable' },
-    { id: 'description', labelKey: 'plot_dialog.field.description', valueKey: 'plot_dialog.value.printer_description' },
-  ]),
-});
+/**
+ * The Plot style table group's read-only truth: the stored table name (from
+ * `cad_status.layouts[].paper.plotStyle`) is shown verbatim or as `None`, but
+ * this build applies no CTB/STB pen assignments when plotting.
+ */
+export const PLOT_STYLE_NOTE_KEY = 'plot_dialog.style.read_only_note';
+
+/** Tag on both read-only groups: the stored name is recorded, not applied. */
+export const PLOT_DEVICE_TAG_KEY = 'plot_dialog.device.not_applied';
 
 /**
  * Official `List of Options` order (NOTES-ROUND16 §3): the left column groups

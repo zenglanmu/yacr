@@ -8318,7 +8318,7 @@
   "system_variables.desc.dyntooltips": "控制受工具提示外观设置影响的工具提示：0 仅动态输入值字段，1 所有绘图工具提示（默认）。本构建仅存储和显示该值，工具提示外观行为尚未接入。参考实现保存于注册表，本构建保存在首选项文件。",
   "system_variables.desc.dyninfotips": "控制编辑夹点时是否显示 Shift/Ctrl 操作提示：0 隐藏，1 显示（默认）。本构建仅存储和显示该值，夹点提示行为尚未接入。参考实现保存于注册表，本构建保存在首选项文件。",
   "plot_dialog.value.no_device": "无设备",
-  "plot_dialog.printer.not_modelled": "未建模打印机/绘图仪设备：本构建不保存、也不应用任何设备或 PC3 名称；PLOT 写出在平台保存对话框中选择的矢量文件（.svg 或 .pdf）。",
+  "plot_dialog.printer.not_modelled": "打印机/绘图仪名称来自图纸保存的设备名，只读显示。本构建不应用任何打印机/绘图仪或 PC3 配置；PLOT 写出在平台保存对话框中选择的矢量文件（.svg 或 .pdf）。",
   "plot_dialog.pdf_options": "PDF 选项...",
   "plot_dialog.pdf_options_hint": "打开只读的 PDF 选项：说明本构建对 .pdf 打印目标实际做什么，或某项为何未建模。",
   "plot_dialog.option.tag": "只读",
@@ -8413,5 +8413,7 @@
   "ribbon.table.datatype.general": "常规",
   "ribbon.table.datatype.text": "文字",
   "ribbon.table.datatype.decimal_number": "小数",
-  "ribbon.table.datatype.whole_number": "整数"
+  "ribbon.table.datatype.whole_number": "整数",
+  "plot_dialog.style.read_only_note": "打印样式表名称来自图纸保存的值，只读显示。本构建出图时不应用任何 CTB/STB 笔指定或颜色表；矢量写出器使用对象与图层属性。",
+  "plot_dialog.device.not_applied": "未应用"
 }

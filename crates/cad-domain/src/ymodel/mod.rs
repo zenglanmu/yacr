@@ -233,7 +233,13 @@ pub const FORMAT_WRITE: u32 = 2;
 /// empty and `0`), so an ordinary table keeps its lower tier and byte-identical
 /// payload; a pre-65 reader refuses the unknown cell fields instead of dropping
 /// the format or the lock state.
-pub const FORMAT_MINOR: u32 = 65;
+///
+/// `66` adds the optional `device_name` and `plot_style_sheet` read-only names
+/// on a plot-settings table row (`tables/plot-settings.json`). Both are omitted
+/// when absent, so a document whose page setups name no device or plot style
+/// table keeps its lower tier and byte-identical row; a pre-66 reader refuses
+/// the unknown row fields instead of silently dropping the stored names.
+pub const FORMAT_MINOR: u32 = 66;
 
 /// Stable failure markers.
 ///

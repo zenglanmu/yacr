@@ -30,6 +30,8 @@ pub(crate) fn plot_settings(layout: u128) -> cad_db::PlotSettingsRecord {
         scale_denominator: 1.0,
         plot_type: cad_db::PlotType::Layout,
         paper_units: cad_db::PlotPaperUnits::Millimeters,
+        device_name: None,
+        plot_style_sheet: None,
         provenance: cad_db::PlotProvenance::Imported,
     }
 }
@@ -318,4 +320,63 @@ pub(crate) fn psetupin_copies_a_stored_record_and_refuses_a_source_without_one()
     assert_eq!(revision(&app), start);
     assert!(!app.can_undo(&DOC));
     assert!(drawing(&app).plot_settings(LayoutId(2)).is_none());
+}
+
+#[test]
+pub(crate) fn pagesetup_keeps_stored_plot_device_and_style_names() {
+    // A PAGESETUP write changes paper/scale/rotation only. The read-only device
+    // and plot-style names stored on the row are not part of that grammar, so
+    // they must survive instead of being silently dropped.
+    let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
+    builder
+        .insert_layer(Layer {
+            id: LayerId(0),
+            name: "0".into(),
+            visible: true,
+        })
+        .unwrap();
+    builder
+        .insert_layout(Layout {
+            id: LayoutId(1),
+            name: "Sheet1".into(),
+            viewports: Vec::new(),
+        })
+        .unwrap();
+    let mut imported = plot_settings(1);
+    imported.device_name = Some("DWG To PDF.pc3".into());
+    imported.plot_style_sheet = Some("monochrome.ctb".into());
+    builder.set_plot_settings(imported).unwrap();
+    let drawing = builder.finish().unwrap();
+
+    let (mut app, mut session) = fixture(&[(1, "Sheet1")], false);
+    app.workspace
+        .documents
+        .get_mut(&DOC)
+        .expect("the fixture document")
+        .drawing = Arc::new(drawing);
+
+    app.execute(
+        &mut session,
+        command(
+            CommandId::Extended(ExtendedCommandId::PageSetup),
+            layout_payload(LayoutPayload::PageSetup {
+                layout: "Sheet1".into(),
+                paper: PaperSetup {
+                    name: "A3".into(),
+                    width: 420.0,
+                    height: 297.0,
+                },
+                scale: Some((1.0, 50.0)),
+                rotation: PlotRotation::Degrees90,
+            }),
+        ),
+    )
+    .expect("PAGESETUP writes the typed page setup");
+
+    let stored = drawing(&app)
+        .plot_settings(LayoutId(1))
+        .expect("the row exists");
+    assert_eq!(stored.paper_size_name, "A3");
+    assert_eq!(stored.device_name.as_deref(), Some("DWG To PDF.pc3"));
+    assert_eq!(stored.plot_style_sheet.as_deref(), Some("monochrome.ctb"));
 }

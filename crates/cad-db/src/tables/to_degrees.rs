@@ -102,6 +102,21 @@ pub struct PlotSettingsRecord {
     pub scale_denominator: f64,
     pub plot_type: PlotType,
     pub paper_units: PlotPaperUnits,
+    /// Stored printer/plotter device name (`printer_name`/`plot_printer_name`
+    /// on import), when the drawing carries a non-default one.
+    ///
+    /// Read-only provenance: this build applies no device or PC3 configuration
+    /// and never inventories a plotter. `None` means the file named no device;
+    /// the serialized row omits the key so an ordinary document keeps its lower
+    /// minor tier.
+    pub device_name: Option<String>,
+    /// Stored plot style sheet name (`current_style_sheet`/`plot_style_sheet` on
+    /// import), when non-default.
+    ///
+    /// Read-only provenance: no CTB/STB pen assignments are applied when
+    /// plotting, and a non-default name is reported as unsupported on import.
+    /// `None` means no table was named; the row omits the key at its default.
+    pub plot_style_sheet: Option<String>,
     /// Whether these values were read from the file or are a documented default.
     pub provenance: PlotProvenance,
 }

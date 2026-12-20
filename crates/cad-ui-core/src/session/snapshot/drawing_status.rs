@@ -117,6 +117,8 @@ impl CadSession {
                             scale_denominator: plot.scale_denominator,
                             rotation,
                             provenance: provenance.to_string(),
+                            plot_device: plot.device_name,
+                            plot_style: plot.plot_style_sheet,
                         })
                     })
                     .collect()

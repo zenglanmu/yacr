@@ -23,6 +23,8 @@ fn plot_settings(layout: u128) -> cad_db::PlotSettingsRecord {
         scale_denominator: 1.0,
         plot_type: cad_db::PlotType::Layout,
         paper_units: cad_db::PlotPaperUnits::Millimeters,
+        device_name: None,
+        plot_style_sheet: None,
         provenance: cad_db::PlotProvenance::Imported,
     }
 }
