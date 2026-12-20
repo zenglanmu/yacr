@@ -92,6 +92,15 @@ fn world_of(core: &HostCore, pixel: [f64; 2]) -> Point3 {
         .expect("the pixel resolves onto the work plane")
 }
 
+/// Create a model-space LINE and return its entity id.
+fn create_line_at(core: &HostCore, start: Point3, end: Point3) -> cad_domain::EntityId {
+    let mut controller = core.controller.borrow_mut();
+    let outcome = controller
+        .create_line(start, end)
+        .expect("the LINE is created");
+    cad_domain::EntityId(outcome.objects[0].0)
+}
+
 #[test]
 fn the_grip_size_defaults_to_five_and_is_reported_by_the_settings_snapshot() {
     let core = core();
@@ -347,12 +356,51 @@ fn a_large_pickbox_does_not_widen_the_grip_hit_region() {
 #[test]
 fn a_drag_armed_through_an_enlarged_square_still_commits_and_undoes_once() {
     let core = core();
-    let (line, other) = add_two_lines(&core);
+    // A long line whose start/midpoint/end grips are separated by hundreds of
+    // logical pixels in the fitted view. `add_two_lines` is a 1-unit line inside
+    // the 4000x3000 demo room: at that fit its three grips collapse onto one
+    // pixel, so a press to the right of `start` would grab the *end* handle.
+    let line = create_line_at(
+        &core,
+        Point3 {
+            x: 100.0,
+            y: 100.0,
+            z: 0.0,
+        },
+        Point3 {
+            x: 1100.0,
+            y: 100.0,
+            z: 0.0,
+        },
+    );
+    let other = create_line_at(
+        &core,
+        Point3 {
+            x: 100.0,
+            y: 900.0,
+            z: 0.0,
+        },
+        Point3 {
+            x: 1100.0,
+            y: 900.0,
+            z: 0.0,
+        },
+    );
     core.controller
         .borrow_mut()
         .fit()
         .expect("the new lines fit");
     select_entity(&core, line);
+    // Isolate the grip-drag + undo path from the drafting constraints: polar
+    // tracking, OSNAP, grid snap and ORTHO are off, so the committed target is
+    // exactly the released pixel.
+    {
+        let mut controller = core.controller.borrow_mut();
+        controller.set_snap_enabled(false);
+        controller.set_polar_tracking_enabled(false);
+        controller.set_snap_grid_enabled(false);
+        controller.set_ortho_enabled(false);
+    }
     let (start, end) = line_endpoints(&core, line);
     let (other_start, other_end) = line_endpoints(&core, other);
     // 30 DIP: the hit half-extent is 15 logical pixels, so a press 10 pixels from
@@ -361,6 +409,21 @@ fn a_drag_armed_through_an_enlarged_square_still_commits_and_undoes_once() {
     grip_size(&core, 30);
     let scale = world_per_px(&core);
     let press = screen_of(&core, offset_x(start, 10.0 * scale));
+    // Pin that the press really names the start handle, not one of its
+    // neighbours: its midpoint is far outside the enlarged square.
+    assert!(
+        cad_app::grips::grip_hit_planar(
+            core.controller
+                .borrow()
+                .drawing()
+                .expect("a drawing is open")
+                .entities(),
+            world_of(&core, press),
+            press_radius(&core),
+        )
+        .is_some(),
+        "the enlarged square covers the press"
+    );
     // Well beyond the drag threshold, so the release commits instead of clicking.
     let release = [
         press[0] + cad_app::DRAG_THRESHOLD_LOGICAL_PX + 40.0,
