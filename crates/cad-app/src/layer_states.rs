@@ -44,12 +44,63 @@
 use std::collections::{BTreeMap, VecDeque};
 
 use cad_db::LayerAttributes;
-use cad_domain::LayerId;
+use cad_domain::{CadError, CadResult, LayerId};
 
 use crate::layers::LayerOverrideSet;
 
 /// How many named layer states a session retains (`LAYERSTATE SAVE`).
 pub const LAYER_STATE_CAP: usize = 32;
+
+/// Validate and trim one state name for a `LAYERSTATE` store write.
+///
+/// The stored header block keeps trimmed, non-empty, single-line names; a name
+/// carrying control characters is refused here before it could make the header
+/// codec refuse the whole drawing on save.
+pub(crate) fn validate_state_name(name: &str) -> CadResult<String> {
+    let trimmed = name.trim();
+    if trimmed.is_empty() {
+        return Err(CadError::InvalidInput(
+            "layerstate.name_empty: a named layer state needs a non-empty name".into(),
+        ));
+    }
+    if trimmed.chars().any(char::is_control) {
+        return Err(CadError::InvalidInput(
+            "layerstate.name_control: a layer-state name cannot contain control characters".into(),
+        ));
+    }
+    Ok(trimmed.to_string())
+}
+
+/// Validate and trim one optional state description.
+///
+/// Empty is the documented default and is omitted from `document.json`; leading
+/// and trailing whitespace is dropped so the stored value and the `.las`
+/// description agree. Control characters are refused because the header codec
+/// refuses a multi-line description.
+pub(crate) fn validate_description(description: &str) -> CadResult<String> {
+    if description.chars().any(char::is_control) {
+        return Err(CadError::InvalidInput(
+            "layerstate.description_control: a layer-state description cannot contain control \
+             characters"
+                .into(),
+        ));
+    }
+    Ok(description.trim().to_string())
+}
+
+/// The result of renaming one stored state.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum LayerStateRename {
+    /// The state now has `new`; its order, layers, active layer, overrides and
+    /// metadata are unchanged.
+    Renamed {
+        old: String,
+        new: String,
+        layer_count: usize,
+    },
+    /// `new` is exactly the stored name; nothing was written.
+    Unchanged { name: String, layer_count: usize },
+}
 
 /// One saved named layer state.
 #[derive(Debug, Clone, PartialEq)]
@@ -98,6 +149,26 @@ impl LayerStates {
     /// Whether no snapshot is retained.
     pub fn is_empty(&self) -> bool {
         self.snapshots.is_empty()
+    }
+
+    /// The index of the snapshot `name` addresses (exact first, then unique
+    /// case-insensitive), matching [`Self::resolve`].
+    fn resolve_index(&self, name: &str) -> Option<usize> {
+        let name = name.trim();
+        if let Some(index) = self
+            .snapshots
+            .iter()
+            .position(|snapshot| snapshot.name == name)
+        {
+            return Some(index);
+        }
+        let mut matches = self
+            .snapshots
+            .iter()
+            .enumerate()
+            .filter(|(_, snapshot)| snapshot.name.eq_ignore_ascii_case(name));
+        let (index, _) = matches.next()?;
+        matches.next().is_none().then_some(index)
     }
 
     /// The retained snapshots in save order, oldest first (for reports/tests).
@@ -207,6 +278,53 @@ impl LayerStates {
         };
         self.snapshots.remove(index);
         true
+    }
+
+    /// Rename one stored state **in place**.
+    ///
+    /// The old name resolves exactly first and then by a unique case-insensitive
+    /// match, like [`Self::resolve`]. Refusals are named:
+    ///
+    /// * `layerstate.unknown_name` — no state has the old name;
+    /// * `layerstate.name_empty` — the trimmed new name is empty;
+    /// * `layerstate.name_control` — the trimmed new name contains a control
+    ///   character;
+    /// * `layerstate.name_conflict` — a different state already has the new name
+    ///   (case-insensitively).
+    ///
+    /// A rename to the same stored spelling is [`LayerStateRename::Unchanged`];
+    /// a case-only change is a real rename that keeps the stored position, the
+    /// layer rows, the active layer, the overrides and the metadata block
+    /// untouched. Nothing else is mutated on a refusal.
+    pub fn rename(&mut self, old: &str, new: &str) -> CadResult<LayerStateRename> {
+        let old_name = old.trim();
+        let Some(index) = self.resolve_index(old_name) else {
+            return Err(CadError::InvalidInput(format!(
+                "layerstate.unknown_name: no named layer state is called '{old}'"
+            )));
+        };
+        let new_name = validate_state_name(new)?;
+        let stored_name = self.snapshots[index].name.clone();
+        let layer_count = self.snapshots[index].attributes.len();
+        if new_name == stored_name {
+            return Ok(LayerStateRename::Unchanged {
+                name: stored_name,
+                layer_count,
+            });
+        }
+        if self.snapshots.iter().enumerate().any(|(other, snapshot)| {
+            other != index && snapshot.name.eq_ignore_ascii_case(&new_name)
+        }) {
+            return Err(CadError::InvalidInput(format!(
+                "layerstate.name_conflict: a layer state named '{new_name}' already exists"
+            )));
+        }
+        self.snapshots[index].name = new_name.clone();
+        Ok(LayerStateRename::Renamed {
+            old: stored_name,
+            new: new_name,
+            layer_count,
+        })
     }
 
     /// Replace the whole store with the states decoded from an archive.

@@ -48,9 +48,61 @@ fn layerstate_has_one_typed_grammar_and_no_second_selector() {
             replace: true,
         })
     );
+    assert_eq!(
+        parse_layerstate_argument("SAVE \"Plan A\" DESCRIPTION \"note one\" MASK 5"),
+        Some(LayerStateOption::SaveWithMetadata {
+            name: "Plan A".into(),
+            description: Some("note one".into()),
+            restore_mask: Some(5),
+        })
+    );
+    assert_eq!(
+        parse_layerstate_argument("SAVE \"Plan A\" DESCRIPTION \"\" MASK 0"),
+        Some(LayerStateOption::SaveWithMetadata {
+            name: "Plan A".into(),
+            description: Some(String::new()),
+            restore_mask: Some(0),
+        })
+    );
+    assert_eq!(
+        parse_layerstate_argument("SAVE \"Plan A\""),
+        Some(LayerStateOption::Save("Plan A".into())),
+        "a quoted name without metadata is the plain SAVE"
+    );
+    assert_eq!(
+        parse_layerstate_argument("UPDATE Plan A"),
+        Some(LayerStateOption::Update {
+            name: "Plan A".into(),
+            description: None,
+            restore_mask: None,
+        })
+    );
+    assert_eq!(
+        parse_layerstate_argument("update \"Plan A\" mask 7 description \"kept\""),
+        Some(LayerStateOption::Update {
+            name: "Plan A".into(),
+            description: Some("kept".into()),
+            restore_mask: Some(7),
+        })
+    );
+    assert_eq!(
+        parse_layerstate_argument("RENAME \"Plan A\" \"Plan B\""),
+        Some(LayerStateOption::Rename {
+            old: "Plan A".into(),
+            new: "Plan B".into(),
+        })
+    );
+    assert_eq!(
+        parse_layerstate_argument("RENAME Old New"),
+        Some(LayerStateOption::Rename {
+            old: "Old".into(),
+            new: "New".into(),
+        })
+    );
     for refused in [
         "",
         "SAVE",
+        "SAVE \"\"",
         "RESTORE",
         "DELETE",
         "LIST extra",
@@ -65,6 +117,19 @@ fn layerstate_has_one_typed_grammar_and_no_second_selector() {
         "IMPORT /tmp/x.las extra",
         "IMPORT /tmp/x.las BOGUS",
         "IMPORT /tmp/x.las REPLACE EXTRA",
+        "UPDATE",
+        "UPDATE \"\"",
+        "UPDATE \"Plan A\" BOGUS",
+        "UPDATE \"Plan A\" DESCRIPTION",
+        "UPDATE \"Plan A\" DESCRIPTION \"a\" DESCRIPTION \"b\"",
+        "UPDATE \"Plan A\" MASK",
+        "UPDATE \"Plan A\" MASK nope",
+        "UPDATE \"Plan A\" MASK 1 MASK 2",
+        "RENAME",
+        "RENAME Old",
+        "RENAME Old New Extra",
+        "RENAME \"\" New",
+        "RENAME Old \"\"",
     ] {
         assert_eq!(parse_layerstate_argument(refused), None, "{refused:?}");
     }

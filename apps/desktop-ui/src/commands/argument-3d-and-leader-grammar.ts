@@ -32,6 +32,35 @@ export function isLayerStateSaveArgument(argument: string): boolean {
 }
 
 /**
+ * `LAYERSTATE <option>`: the local token shape of the layer-state options.
+ *
+ * `SAVE`, `RESTORE`, `DELETE`, `EXPORT`, `IMPORT`, `UPDATE` and `RENAME` all
+ * need a non-empty remainder; `LIST` takes none. The host parser owns the
+ * quoted-token/description/mask grammar and every semantic refusal, so a legal
+ * line is never rejected locally just because its quoted names contain spaces.
+ */
+export function isLayerStateArgument(argument: string): boolean {
+  const text = argument.trim();
+  if (text.length === 0) return false;
+  const match = /^([^ \t]+)(?:[ \t]+([\s\S]*))?$/.exec(text);
+  const keyword = (match?.[1] ?? '').toUpperCase();
+  const rest = (match?.[2] ?? '').trim();
+  if (keyword === 'LIST') return rest.length === 0;
+  if (
+    keyword === 'SAVE'
+    || keyword === 'RESTORE'
+    || keyword === 'DELETE'
+    || keyword === 'EXPORT'
+    || keyword === 'IMPORT'
+    || keyword === 'UPDATE'
+    || keyword === 'RENAME'
+  ) {
+    return rest.length > 0;
+  }
+  return false;
+}
+
+/**
  * `QLEADER`/`LEADER`: the shared `CONTENT MTEXT|BLOCK <name>|TOLERANCE` prefix,
  * `QLEADER`'s own `ARROW ON|OFF`/`MAXPOINTS <n>`, then two `x,y` pairs and an
  * optional (possibly empty) text tail.

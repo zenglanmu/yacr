@@ -91,6 +91,11 @@ const CASE_PRESERVING_ARGUMENTS: Readonly<Record<string, (argument: string) => b
   LINETYPE: linetypeCreateCarriesDescription,
   '-LINETYPE': linetypeCreateCarriesDescription,
   '-PARAMETERS': () => true,
+  // Layer-state names and descriptions are user data stored verbatim (and the
+  // typed grammar's keywords are matched case-insensitively by the host), so
+  // the upper-cased normal form would alter a real name/description.
+  LAYERSTATE: () => true,
+  LAYERSTATESAVE: () => true,
   DWGPROPS: () => true,
   // Style table names are stored and displayed as typed; the argument words
   // stay case-insensitive in the host parser.

@@ -53,7 +53,8 @@ pub use host_read::{
     BIM_QUERY_KIND, HOST_READ_UNKNOWN_KIND,
 };
 pub use layer_state::{
-    LayerStateRow, LayerStatesResponse, LAYER_STATES_KIND, LAYER_STATES_UNSUPPORTED,
+    LayerStateLayerRow, LayerStateRow, LayerStatesResponse, LAYER_STATES_KIND,
+    LAYER_STATES_UNSUPPORTED,
 };
 pub use mechanical::{
     MechanicalTreeResponse, MechanicalTreeRow, MECHANICAL_TREE_KIND, MECHANICAL_TREE_UNSUPPORTED,

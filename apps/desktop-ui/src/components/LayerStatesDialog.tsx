@@ -1,44 +1,13 @@
-// Layer States Manager: the Layer Properties Manager's companion dialog.
+// Layer States Manager: reads `cad_layer_states` and writes through the shared
+// command funnel with the typed `LAYERSTATE` grammar.
 //
-// Reads the structured `cad_layer_states` host read and writes through the
-// existing typed `LAYERSTATE SAVE|RESTORE|DELETE <name>` command path via the
-// shared command funnel. The store is bounded by the host's cap and is saved
-// with the drawing (`.ymodel` `document.json` → `variables.layer_states`); the
-// dialog says so plainly and never invents a state or hides a failure.
-//
-// Layout follows the recorded official reference screenshot:
-//   - `Layer states` list (Name + the host's real layer count) with the
-//     official right-hand button column: New..., Update, Edit..., Rename,
-//     Delete, Import..., Export...
-//   - `Don't list layer states in Xrefs` and `Restore options` on the left
-//   - `Layer properties to restore` (11 items) + Select All / Clear All on the
-//     right, collapsible from the footer's circular arrow button
-//   - `Current layer state:` status line and the Restore / Close / Help footer.
-//
-// `Update` is a real write: `LAYERSTATE SAVE <selected>` re-saves the current
-// layer table under the selected name, which the host's store replaces (and
-// re-appends as the newest snapshot). The dialog then **reads back**
-// `cad_layer_states` plus the live `cad_layers` row count and only reports the
-// update once the host's own answer shows that state as newest with the drawing's
-// layer count; a stale or partial answer is reported as unconfirmed.
-//
-// `Edit...` opens the Edit Layer State shell: the real state name and captured
-// layer count, with every per-layer `Restore` checkbox, the two `Restore options`
-// and the Restore column rendered disabled pending — the host has no per-layer
-// edit or partial-restore command, so the shell writes nothing (OK closes).
-//
-// Honest gaps: `cad_layer_states` carries only `{name, layerCount}` and a cap,
-// so the official Space / Same as DWG / Description columns are omitted with a
-// visible note; the host has no Rename/Import/Export/Help command, no Xref
-// filter, no per-property restore selection and no "current layer state"
-// concept. Those controls are disabled with explicit pending sentences (never a
-// fake success), and the status line says the current state is not tracked.
-//
-// The dialog is portalled to `document.body`: `.palette-window` animates with a
-// transform and clips children with `overflow: hidden`, so a fixed dialog inside
-// the palette would be offset or cut off. Escape closes (or cancels a pending
-// delete confirm first), the backdrop press closes, and initial focus lands on
-// the new-state name field.
+// Real host work: New/Update (Save current layer table with description and
+// restore mask), Rename (in place), Delete, Restore, Import/Export (.las).
+// Every success is confirmed by a read-back of the host's own answer.
+// `Edit...` opens the read-only Layer State dialog showing the captured layer
+// table. Remaining disabled controls are named pending items: the Xref filter,
+// the two Restore options, Help and Select layers to add. The 11 restore-mask
+// checkboxes are real stored bits, but Restore still applies the whole snapshot.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons.tsx';
@@ -47,44 +16,56 @@ import { useI18n, useShell } from '../context.ts';
 import { invoke } from '../host/invoke.ts';
 import {
   LAYER_STATE_MANAGER_ACTIONS,
+  LAYER_STATE_MASK_ALL,
   LAYER_STATE_PROPERTY_LABEL_KEYS,
   LAYER_STATE_RESTORE_OPTION_LABEL_KEYS,
   confirmLayerStateExportStatus,
   confirmLayerStateImport,
   confirmLayerStateImportStatus,
+  confirmLayerStateRename,
   confirmLayerStateUpdate,
   findLayerStateRow,
   isLayerStateError,
   layerStateExportCommand,
   layerStateCommand,
   layerStateImportCommand,
+  layerStateMaskHasBit,
+  layerStateMaskUnknownBits,
+  layerStateRenameCommand,
+  layerStateSaveCommand,
+  layerStateUpdateCommand,
+  normalizeLayerStateDescription,
   readLayerStates,
-  updateLayerStateCommand,
+  toggleLayerStateMaskBit,
 } from '../layers/layer-states.ts';
-import type { LayerStateRow, LayerStatesAnswer, LayerStateUpdateVerdict } from '../layers/layer-states.ts';
+import type {
+  LayerStateRenameVerdict,
+  LayerStateRow,
+  LayerStatesAnswer,
+  LayerStateUpdateVerdict,
+} from '../layers/layer-states.ts';
 import { refreshLayers } from '../layers/layers-commands.ts';
+import { LayerStateEditDialog } from './LayerStateEditDialog.tsx';
 import './layer-states.css';
-
 export interface LayerStatesDialogProps {
   readonly onClose: () => void;
   /** Called after a successful restore so the layer table is re-read. */
   readonly onChanged?: () => void;
 }
-
 function reasonText(error: unknown): string {
   const text = error instanceof Error ? error.message : String(error ?? '');
   return text || 'unknown';
 }
-
 function sleep(ms: number): Promise<void> {
   return new Promise(resolve => { setTimeout(resolve, ms); });
 }
-
 export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps) {
   const { t } = useI18n();
   const shell = useShell();
   const nameRef = useRef<HTMLInputElement | null>(null);
+  const renameRef = useRef<HTMLInputElement | null>(null);
   const statusErrorRef = useRef<string | null>(null);
+  const metadataSyncRef = useRef<string | null>(null);
   const [states, setStates] = useState<readonly LayerStateRow[]>([]);
   const [cap, setCap] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -92,18 +73,20 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
+  const [descriptionDraft, setDescriptionDraft] = useState('');
+  const [maskDraft, setMaskDraft] = useState(LAYER_STATE_MASK_ALL);
   const [selected, setSelected] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  const [renameOld, setRenameOld] = useState<string | null>(null);
+  const [renameDraft, setRenameDraft] = useState('');
   const [editName, setEditName] = useState<string | null>(null);
   const [fileForm, setFileForm] = useState<'import' | 'export' | null>(null);
   const [pathDraft, setPathDraft] = useState('');
   const [replaceExisting, setReplaceExisting] = useState(false);
   const [propertiesExpanded, setPropertiesExpanded] = useState(true);
-
   statusErrorRef.current = typeof shell.status?.error === 'string' && shell.status.error.length > 0
     ? shell.status.error
     : statusErrorRef.current;
-
   const applyAnswer = useCallback((answer: { states: readonly LayerStateRow[]; cap: number }) => {
     setStates(answer.states);
     setCap(answer.cap);
@@ -112,7 +95,6 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
       return answer.states[0]?.name ?? null;
     });
   }, []);
-
   const reload = useCallback(async (retryWaiting = true): Promise<boolean> => {
     try {
       const answer = await readLayerStates(invoke);
@@ -129,7 +111,6 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
       return false;
     }
   }, [applyAnswer, t]);
-
   const initialFocusDone = useRef(false);
   useEffect(() => {
     let alive = true;
@@ -142,33 +123,55 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
     })();
     return () => { alive = false; };
   }, [reload]);
-
-  // The name field is disabled while the first read is in flight, so the mount
-  // effect cannot focus it. Focus it once loading settles (and only once, so a
-  // later save/restore never steals focus from the list or footer buttons).
   useEffect(() => {
     if (loading || initialFocusDone.current) return;
     initialFocusDone.current = true;
     nameRef.current?.focus?.({ preventScroll: true });
   }, [loading]);
-
-  // `New...` reuses the inline name form: it focuses (and selects) the field
-  // instead of opening a second dialog. Saving stays a real `LAYERSTATE SAVE`.
+  // Selecting a row loads its stored description and restore-mask bits into the
+  // metadata editor that New/Update writes.
+  useEffect(() => {
+    if (selected === null) return;
+    const row = states.find(item => item.name === selected);
+    if (!row) return;
+    const description = row.description ?? '';
+    const mask = row.restoreMask ?? LAYER_STATE_MASK_ALL;
+    const signature = `${selected}\u0000${description}\u0000${mask}`;
+    if (metadataSyncRef.current === signature) return;
+    metadataSyncRef.current = signature;
+    setDescriptionDraft(description);
+    setMaskDraft(mask);
+  }, [selected, states]);
+  useEffect(() => {
+    if (renameOld !== null && !states.some(row => row.name === renameOld)) {
+      setRenameOld(null);
+      setRenameDraft('');
+    }
+  }, [renameOld, states]);
+  useEffect(() => {
+    if (renameOld === null) return;
+    renameRef.current?.focus?.();
+    renameRef.current?.select?.();
+  }, [renameOld]);
+  // `New...` focuses the inline name field; saving stays the real
+  // `LAYERSTATE SAVE` with the description and restore mask shown below it.
   const focusNewState = useCallback(() => {
     nameRef.current?.focus?.({ preventScroll: true });
     nameRef.current?.select?.();
   }, []);
-
-  // Escape closes (or backs out of a pending delete confirmation first); the
-  // dialog owns this key while it is open so the shell does not also cancel a
-  // tool behind it. When the Edit Layer State shell is open it owns Escape, so
-  // the manager leaves the key alone instead of closing both dialogs.
+  // Escape closes (or cancels a pending rename / delete confirm first). The Edit
+  // Layer State dialog owns Escape while it is open, so the manager stands down.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.isComposing) return;
       if (editName !== null) return;
       event.preventDefault();
       event.stopPropagation();
+      if (renameOld !== null) {
+        setRenameOld(null);
+        setRenameDraft('');
+        return;
+      }
       if (confirmDelete !== null) {
         setConfirmDelete(null);
         return;
@@ -177,14 +180,7 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [confirmDelete, editName, onClose]);
-
-  /**
-   * Poll the bounded `cad_layer_states` read until `settled` accepts an answer,
-   * returning the last answer read (or `null` when every attempt failed). The
-   * host appends queued commands on its owner tick, so a read in the same turn
-   * would hand back the pre-write list; nothing is ever assumed from the ack.
-   */
+  }, [confirmDelete, editName, onClose, renameOld]);
   async function pollStates(
     settled: (answer: LayerStatesAnswer) => boolean,
   ): Promise<LayerStatesAnswer | null> {
@@ -200,14 +196,12 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
     }
     return latest;
   }
-
   /** The drawing's own layer-row count, or `null` when `cad_layers` refuses. */
   async function liveLayerCount(): Promise<number | null> {
     const answer = await refreshLayers(invoke);
     return answer.kind === 'ok' ? answer.layers.length : null;
   }
-
-  async function runAction(action: 'save' | 'restore' | 'delete', rawName: string): Promise<void> {
+  async function runRestoreOrDelete(action: 'restore' | 'delete', rawName: string): Promise<void> {
     if (busy) return;
     const name = rawName.trim();
     const line = layerStateCommand(action, name);
@@ -222,13 +216,9 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
     const beforeStatus = statusErrorRef.current;
     try {
       await shell.submitCommand(line);
-      // The host applies queued commands on its owner tick; poll the bounded
-      // read a few frames for the host's own settled answer. Never optimistic.
       const latest = await pollStates(next => {
         const has = next.states.some(row => row.name === name);
-        if (action === 'save') return has;
-        if (action === 'delete') return !has;
-        return true;
+        return action === 'delete' ? !has : true;
       });
       const hostReason = statusErrorRef.current;
       const hostRefused = hostReason !== null && hostReason !== beforeStatus && isLayerStateError(hostReason);
@@ -237,15 +227,7 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
         setError(hostReason);
         return;
       }
-      if (action === 'save') {
-        if (!latest || !latest.states.some(row => row.name === name)) {
-          setError(t('layers.states.write_failed'));
-          return;
-        }
-        setDraft('');
-        setSelected(name);
-        setNotice(t('layers.states.saved', { name }));
-      } else if (action === 'restore') {
+      if (action === 'restore') {
         setNotice(t('layers.states.restored', { name }));
         onChanged?.();
       } else {
@@ -263,23 +245,26 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
       setBusy(false);
     }
   }
-
-  /**
-   * `Update`: re-save the current layer table into the selected state.
-   *
-   * The write is the ordinary `LAYERSTATE SAVE <selected>` line (the host's store
-   * replaces a same-name snapshot and re-appends it), and the result is only
-   * reported after a **read-back**: the state must be listed, be the newest row
-   * and record exactly as many layer attributes as the drawing has layer rows
-   * (`cad_layers`). Anything weaker is reported as unconfirmed — never as an
-   * update that did not happen.
-   */
-  async function runUpdate(rawName: string): Promise<void> {
+  /** `New`/`Update`: write the current layer table with description and mask. */
+  async function runMetadataWrite(mode: 'save' | 'update', rawName: string): Promise<void> {
     if (busy) return;
     const name = rawName.trim();
-    const line = updateLayerStateCommand(name);
-    if (!line) {
+    if (!name) {
       setError(t('layers.states.name_empty'));
+      setNotice(null);
+      return;
+    }
+    const description = normalizeLayerStateDescription(descriptionDraft);
+    if (description === null) {
+      setError(t('layers.states.description_invalid'));
+      setNotice(null);
+      return;
+    }
+    const line = mode === 'save'
+      ? layerStateSaveCommand(name, description, maskDraft)
+      : layerStateUpdateCommand(name, description, maskDraft);
+    if (!line) {
+      setError(t('layers.states.name_invalid'));
       setNotice(null);
       return;
     }
@@ -299,7 +284,7 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
           latest = null;
         }
         if (!latest) continue;
-        verdict = confirmLayerStateUpdate(name, await liveLayerCount(), latest);
+        verdict = confirmLayerStateUpdate(name, await liveLayerCount(), latest, description, maskDraft);
         if (verdict.kind === 'ok') break;
       }
       if (latest) applyAnswer(latest);
@@ -309,8 +294,18 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
         return;
       }
       if (verdict && verdict.kind === 'ok') {
-        setSelected(name);
-        setNotice(t('layers.states.updated', { name, count: verdict.layerCount }));
+        if (mode === 'save') {
+          setDraft('');
+          setSelected(name);
+          setNotice(t('layers.states.saved', { name }));
+        } else {
+          setSelected(name);
+          setNotice(t('layers.states.updated', { name, count: verdict.layerCount }));
+        }
+        return;
+      }
+      if (verdict && (verdict.kind === 'description_mismatch' || verdict.kind === 'mask_mismatch')) {
+        setError(t('layers.states.update_metadata_mismatch', { name }));
         return;
       }
       if (verdict && verdict.kind === 'count_mismatch') {
@@ -321,7 +316,7 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
         }));
         return;
       }
-      setError(t('layers.states.update_unconfirmed', { name }));
+      setError(t(mode === 'save' ? 'layers.states.save_unconfirmed' : 'layers.states.update_unconfirmed', { name }));
     } catch (writeError) {
       const reason = reasonText(writeError);
       setError(isLayerStateError(reason) ? reason : t('layers.states.write_failed'));
@@ -329,12 +324,78 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
       setBusy(false);
     }
   }
-
+  async function runSave(): Promise<void> {
+    await runMetadataWrite('save', draft);
+  }
+  async function runUpdate(rawName: string): Promise<void> {
+    await runMetadataWrite('update', rawName);
+  }
+  /** `Rename`: rename the selected state in place and confirm the read-back. */
+  async function runRename(): Promise<void> {
+    if (busy || renameOld === null) return;
+    const oldName = renameOld;
+    const newName = renameDraft.trim();
+    if (!newName) {
+      setError(t('layers.states.name_empty'));
+      setNotice(null);
+      return;
+    }
+    const line = layerStateRenameCommand(oldName, newName);
+    if (!line) {
+      setError(t('layers.states.rename_invalid'));
+      setNotice(null);
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    const beforeStatus = statusErrorRef.current;
+    let before: LayerStatesAnswer = { states, cap };
+    try {
+      before = await readLayerStates(invoke);
+    } catch {
+      before = { states, cap };
+    }
+    try {
+      await shell.submitCommand(line);
+      let latest: LayerStatesAnswer | null = null;
+      let verdict: LayerStateRenameVerdict | null = null;
+      for (let attempt = 0; attempt < 6; attempt += 1) {
+        await sleep(70);
+        try {
+          latest = await readLayerStates(invoke);
+        } catch {
+          latest = null;
+        }
+        if (!latest) continue;
+        verdict = confirmLayerStateRename(before, latest, oldName, newName);
+        if (verdict.kind === 'ok') break;
+      }
+      if (latest) applyAnswer(latest);
+      const hostReason = statusErrorRef.current;
+      if (hostReason !== null && hostReason !== beforeStatus && isLayerStateError(hostReason)) {
+        setError(hostReason);
+        return;
+      }
+      if (verdict && verdict.kind === 'ok') {
+        setSelected(verdict.name);
+        setRenameOld(null);
+        setRenameDraft('');
+        setNotice(t('layers.states.renamed', { old: oldName, new: verdict.name }));
+        return;
+      }
+      setError(t('layers.states.rename_unconfirmed', { old: oldName, new: newName }));
+    } catch (writeError) {
+      const reason = reasonText(writeError);
+      setError(isLayerStateError(reason) ? reason : t('layers.states.write_failed'));
+    } finally {
+      setBusy(false);
+    }
+  }
   /**
    * `Export...`: `LAYERSTATE EXPORT "<name>" "<path.las>"`. Success is only
-   * reported after the host's own `layerstate.exported` status (the actual
-   * written byte count) and a `cad_layer_states` read-back still list the
-   * state. Nothing is inferred from `submitCommand`'s queue acceptance.
+   * reported after the host's own `layerstate.exported` status and a state
+   * read-back still lists the state.
    */
   async function runExport(rawPath: string): Promise<void> {
     if (busy || selected === null) return;
@@ -387,12 +448,9 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
       setBusy(false);
     }
   }
-
   /**
-   * `Import...`: `LAYERSTATE IMPORT "<path.las>" [REPLACE]`. The host's
-   * `layerstate.imported` status names the state; the success is reported only
-   * after a `cad_layer_states` read-back shows that state as the newest row
-   * (and, without REPLACE, as a name that was absent before the command).
+   * `Import...`: `LAYERSTATE IMPORT "<path.las>" [REPLACE]`, confirmed by the
+   * host's status and a read-back showing the imported state as newest.
    */
   async function runImport(rawPath: string, replace: boolean): Promise<void> {
     if (busy) return;
@@ -459,24 +517,21 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
       setBusy(false);
     }
   }
-
   function submitSave(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    void runAction('save', draft);
+    void runSave();
   }
-
   const editRow = editName !== null ? findLayerStateRow({ states, cap }, editName) : null;
-  // If the selected state disappears while its Edit shell is open (a re-read
-  // answered without it), close the shell instead of leaving a stale name that
-  // would also swallow the manager's Escape key.
   useEffect(() => {
     if (editName !== null && !states.some(row => row.name === editName)) setEditName(null);
   }, [editName, states]);
   const canUpdate = selected !== null && !loading && !busy;
+  const canRename = selected !== null && !loading && !busy;
   const canEdit = selected !== null && !loading && !busy;
   const canDelete = selected !== null && !busy;
-  const pendingRestoreScope = t('layers.states.pending_restore_scope');
-
+  const pendingRestoreOptions = t('layers.states.pending_restore_options');
+  const canSubmitRename = !busy && renameDraft.trim() !== ''
+    && renameDraft.trim() !== renameOld;
   return createPortal(
     <div
       className="layer-states__backdrop"
@@ -527,15 +582,73 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
             >
               {t('layers.states.save')}
             </Button>
+            <label className="layer-states__name-label" htmlFor="layer-states-description">
+              {t('layers.states.description_label')}
+            </label>
+            <input
+              id="layer-states-description"
+              className="layer-states__name layer-states__name-wide"
+              type="text"
+              value={descriptionDraft}
+              placeholder={t('layers.states.description_placeholder')}
+              autoComplete="off"
+              spellCheck={false}
+              disabled={loading || busy}
+              onChange={event => {
+                setDescriptionDraft(event.target.value);
+                setError(null);
+                setNotice(null);
+              }}
+            />
           </form>
+          {renameOld !== null ? (
+            <form
+              className="layer-states__rename-form"
+              onSubmit={event => { event.preventDefault(); void runRename(); }}
+            >
+              <label className="layer-states__name-label" htmlFor="layer-states-rename">
+                {t('layers.states.rename_label', { name: renameOld })}
+              </label>
+              <input
+                id="layer-states-rename"
+                ref={renameRef}
+                className="layer-states__name"
+                type="text"
+                value={renameDraft}
+                autoComplete="off"
+                spellCheck={false}
+                disabled={busy}
+                onChange={event => {
+                  setRenameDraft(event.target.value);
+                  setError(null);
+                  setNotice(null);
+                }}
+              />
+              <Button
+                type="submit"
+                variant="solid"
+                size="xs"
+                disabled={!canSubmitRename}
+              >
+                {t('layers.states.rename_action')}
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                disabled={busy}
+                onClick={() => { setRenameOld(null); setRenameDraft(''); }}
+              >
+                {t('tool.cancel')}
+              </Button>
+            </form>
+          ) : null}
           <div className="layer-states__meta">
             <span>{t('layers.states.count', { count: states.length, cap })}</span>
             {busy ? <span className="layer-states__busy" role="status">{t('layers.states.busy')}</span> : null}
           </div>
-
           {error ? <p className="layer-states__error" role="alert">{error}</p> : null}
           {notice ? <p className="layer-states__notice" role="status">{notice}</p> : null}
-
           {fileForm !== null ? (
             <form
               className="layer-states__file-form"
@@ -589,7 +702,6 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
               </Button>
             </form>
           ) : null}
-
           <div className={['layer-states__main', propertiesExpanded ? '' : 'is-collapsed'].filter(Boolean).join(' ')}>
             <div className="layer-states__list-area">
               <div className="layer-states__list-row">
@@ -598,6 +710,8 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
                   <div className="layer-states__columns" aria-hidden="true">
                     <span>{t('layers.column.name')}</span>
                     <span>{t('layers.states.col_layers')}</span>
+                    <span>{t('layers.states.col_description')}</span>
+                    <span>{t('layers.states.col_space')}</span>
                   </div>
                   {loading ? (
                     <div className="layer-states__skeleton" aria-hidden="true"><span /><span /><span /></div>
@@ -614,30 +728,33 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
                               className={['layer-states__row', active ? 'is-selected' : ''].filter(Boolean).join(' ')}
                               aria-pressed={active}
                               disabled={busy}
-                              onClick={() => { setSelected(row.name); setConfirmDelete(null); setError(null); }}
-                              onDoubleClick={() => { if (!busy) void runAction('restore', row.name); }}
+                              onClick={() => {
+                                setSelected(row.name);
+                                setConfirmDelete(null);
+                                setRenameOld(null);
+                                setError(null);
+                              }}
+                              onDoubleClick={() => { if (!busy) void runRestoreOrDelete('restore', row.name); }}
                             >
                               <span className="layer-states__row-name">{row.name}</span>
                               <span className="layer-states__row-count">{row.layerCount}</span>
+                              <span className="layer-states__row-description" title={row.description ?? ''}>
+                                {row.description || '—'}
+                              </span>
+                              <span className="layer-states__row-space" title={t('layers.states.space_raw_note')}>
+                                {t('layers.states.space_raw_value', { value: row.spaceRaw ?? 0 })}
+                              </span>
                             </button>
                           </li>
                         );
                       })}
                     </ul>
                   )}
-                  {/* Honest gap: the host read has no Space / Same as DWG /
-                      Description fields, so those official columns are omitted
-                      rather than filled with invented cells. */}
                   <p className="layer-states__omitted">{t('layers.states.columns_omitted')}</p>
                 </fieldset>
-
                 {/* Official button order: New..., Update, Edit..., Rename,
-                    Delete, Import..., Export... `New...` focuses the inline
-                    form, `Update` re-saves under the selected name,
-                    `Delete` is the two-step confirmation and `Edit...` opens
-                    the Edit Layer State shell. Import.../Export... open the
-                    path form for the real host file bridge; Rename stays
-                    disabled with its pending sentence. */}
+                    Delete, Import..., Export... Every list-side button is real;
+                    Edit... opens the read-only captured-layer dialog. */}
                 <div className="layer-states__state-actions" aria-label={t('layers.states.list_group')} role="group">
                   {LAYER_STATE_MANAGER_ACTIONS.map(action => (
                     <React.Fragment key={action.id}>
@@ -671,6 +788,22 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
                           title={t('layers.states.edit_hint')}
                           aria-haspopup="dialog"
                           onClick={() => { if (selected !== null) setEditName(selected); }}
+                        >
+                          {t(action.labelKey)}
+                        </Button>
+                      ) : action.id === 'rename' ? (
+                        <Button
+                          variant="ghost"
+                          size="xs"
+                          disabled={!canRename}
+                          title={t('layers.states.rename_hint')}
+                          onClick={() => {
+                            if (selected === null) return;
+                            setRenameOld(selected);
+                            setRenameDraft(selected);
+                            setError(null);
+                            setNotice(null);
+                          }}
                         >
                           {t(action.labelKey)}
                         </Button>
@@ -719,28 +852,23 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
                   ))}
                 </div>
               </div>
-
-              {/* Official `Don't list layer states in Xrefs` checkbox: the host
-                  read has no Xref provenance, so it stays disabled and says so. */}
+              {/* Disabled pending: the host read has no Xref provenance to filter. */}
               <label className="layer-states__check" title={t('layers.states.pending_xref')}>
                 <input type="checkbox" disabled aria-describedby="layer-states-pending-note" />
                 <span>{t('layers.states.xref_filter')}</span>
               </label>
-
               <fieldset className="layer-states__group">
                 <legend>{t('layers.states.restore_options')}</legend>
                 {LAYER_STATE_RESTORE_OPTION_LABEL_KEYS.map(key => (
-                  <label key={key} className="layer-states__check" title={pendingRestoreScope}>
+                  <label key={key} className="layer-states__check" title={pendingRestoreOptions}>
                     <input type="checkbox" disabled aria-describedby="layer-states-pending-note" />
                     <span>{t(key)}</span>
                   </label>
                 ))}
               </fieldset>
             </div>
-
-            {/* Official `Layer properties to restore` list (11 checkboxes, in
-                order) with Select All / Clear All. LAYERSTATE restores the
-                whole snapshot at once, so these are disabled placeholders. */}
+            {/* The 11 restore-mask bits are real stored values: checked from the
+                selected state's mask and written by New/Update. */}
             <fieldset
               id="layer-states-properties"
               className="layer-states__group layer-states__properties"
@@ -748,10 +876,20 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
             >
               <legend>{t('layers.states.properties_group')}</legend>
               <ul className="layer-states__property-list">
-                {LAYER_STATE_PROPERTY_LABEL_KEYS.map(key => (
+                {LAYER_STATE_PROPERTY_LABEL_KEYS.map((key, index) => (
                   <li key={key}>
-                    <label className="layer-states__check" title={pendingRestoreScope}>
-                      <input type="checkbox" disabled aria-describedby="layer-states-pending-note" />
+                    <label className="layer-states__check" title={t('layers.states.mask_note')}>
+                      <input
+                        type="checkbox"
+                        checked={layerStateMaskHasBit(maskDraft, index)}
+                        disabled={loading || busy}
+                        aria-describedby="layer-states-mask-note"
+                        onChange={() => {
+                          setMaskDraft(mask => toggleLayerStateMaskBit(mask, index));
+                          setError(null);
+                          setNotice(null);
+                        }}
+                      />
                       <span>{t(key)}</span>
                     </label>
                   </li>
@@ -761,33 +899,32 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
                 <Button
                   variant="ghost"
                   size="xs"
-                  disabled
-                  title={pendingRestoreScope}
-                  aria-describedby="layer-states-pending-note"
+                  disabled={loading || busy}
+                  onClick={() => { setMaskDraft(LAYER_STATE_MASK_ALL); setError(null); setNotice(null); }}
                 >
                   {t('layers.states.select_all')}
                 </Button>
                 <Button
                   variant="ghost"
                   size="xs"
-                  disabled
-                  title={pendingRestoreScope}
-                  aria-describedby="layer-states-pending-note"
+                  disabled={loading || busy}
+                  onClick={() => { setMaskDraft(0); setError(null); setNotice(null); }}
                 >
                   {t('layers.states.clear_all')}
                 </Button>
               </div>
+              <p id="layer-states-mask-note" className="layer-states__pending">
+                {t('layers.states.mask_note')}
+              </p>
+              {layerStateMaskUnknownBits(maskDraft) !== 0 ? (
+                <p className="layer-states__pending">
+                  {t('layers.states.mask_unknown_bits', { mask: maskDraft })}
+                </p>
+              ) : null}
             </fieldset>
           </div>
-
-          {/* Visible pending statement covering every disabled control; the
-              individual `title` tooltips repeat the specific missing capability. */}
           <p id="layer-states-pending-note" className="layer-states__pending">{t('layers.states.pending_note')}</p>
-
-          {/* Honest status line: the host's `cad_layer_states` answer has no
-              current-state field, so it never prints a quoted local guess. */}
           <p className="layer-states__current">{t('layers.states.current_state')}</p>
-
           {confirmDelete !== null ? (
             <div className="layer-states__confirm" role="group" aria-label={t('layers.states.delete_confirm', { name: confirmDelete })}>
               <p>{t('layers.states.delete_confirm', { name: confirmDelete })}</p>
@@ -802,7 +939,7 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
                   iconSize={13}
                   className="layer-states__danger"
                   disabled={busy}
-                  onClick={() => { void runAction('delete', confirmDelete); }}
+                  onClick={() => { void runRestoreOrDelete('delete', confirmDelete); }}
                 >
                   {t('layers.states.confirm_delete')}
                 </Button>
@@ -816,7 +953,7 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
             variant="ghost"
             size="xs"
             disabled={!selected || busy}
-            onClick={() => { if (selected !== null) void runAction('restore', selected); }}
+            onClick={() => { if (selected !== null) void runRestoreOrDelete('restore', selected); }}
           >
             {t('layers.states.restore')}
           </Button>
@@ -846,147 +983,11 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
         </footer>
       </section>
       {editName !== null && editRow !== null ? (
-        <EditLayerStateDialog
-          name={editRow.name}
-          layerCount={editRow.layerCount}
+        <LayerStateEditDialog
+          row={editRow}
           onClose={() => setEditName(null)}
         />
       ) : null}
-    </div>,
-    document.body,
-  );
-}
-
-interface EditLayerStateDialogProps {
-  /** The selected state's stored name (the host read is the only source). */
-  readonly name: string;
-  /** How many layer attributes that snapshot captured, as the host reports it. */
-  readonly layerCount: number;
-  readonly onClose: () => void;
-}
-
-/**
- * The `Edit...` shell: the Edit Layer State dialog as this build can honestly
- * fill it.
- *
- * `cad_layer_states` answers `{name, layerCount}` per state, so the only real row
- * is the selected state's own name plus how many layer attributes its snapshot
- * captured. The official per-layer `Restore` column (11 property checkboxes), the
- * two `Restore options` and Help are rendered **disabled** with visible pending
- * sentences: the host has no per-layer edit, partial-restore or per-property
- * restore command, and LAYERSTATE always restores the whole snapshot. The shell
- * therefore performs **no write** — OK and Cancel both just close it, and Escape
- * (owned by the shell) does the same.
- */
-function EditLayerStateDialog({ name, layerCount, onClose }: EditLayerStateDialogProps) {
-  const { t } = useI18n();
-
-  // The shell owns Escape while it is open (the manager's handler stands down);
-  // stopPropagation keeps the key from cancelling a tool behind both dialogs.
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.isComposing) return;
-      event.preventDefault();
-      event.stopPropagation();
-      onClose();
-    };
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [onClose]);
-
-  const scope = t('layers.states.pending_restore_scope');
-
-  return createPortal(
-    <div
-      className="layer-states__backdrop"
-      onPointerDown={event => { if (event.target === event.currentTarget) onClose(); }}
-    >
-      <section
-        className="layer-states"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="layer-state-edit-title"
-        aria-describedby="layer-state-edit-hint"
-      >
-        <header className="layer-states__head">
-          <h2 id="layer-state-edit-title"><Icon name="layers" size={15} />{t('layers.states.edit_title')}</h2>
-          <IconButton
-            icon="close"
-            size="xs"
-            label={t('layers.states.close')}
-            onClick={onClose}
-          />
-        </header>
-        <div className="layer-states__body">
-          <p id="layer-state-edit-hint" className="layer-states__hint">
-            {t('layers.states.edit_intro')}
-          </p>
-          {/* The one real row the host read supports: the state's own name and
-              the number of layer attributes its snapshot captured. */}
-          <fieldset className="layer-states__group">
-            <legend>{t('layers.states.list_group')}</legend>
-            <div className="layer-states__columns" aria-hidden="true">
-              <span>{t('layers.column.name')}</span>
-              <span>{t('layers.states.col_layers')}</span>
-            </div>
-            <ul className="layer-states__list" aria-label={t('layers.states.edit_title')}>
-              <li>
-                <div className="layer-states__row is-selected">
-                  <span className="layer-states__row-name">{name}</span>
-                  <span className="layer-states__row-count">{layerCount}</span>
-                </div>
-              </li>
-            </ul>
-            <p className="layer-states__omitted">{t('layers.states.edit_no_properties')}</p>
-          </fieldset>
-          {/* Official `Restore` column: 11 property checkboxes, disabled pending
-              because the host restores the whole snapshot and exposes no
-              per-property selection. */}
-          <fieldset className="layer-states__group">
-            <legend>{t('layers.states.edit_restore_group')}</legend>
-            <ul className="layer-states__property-list">
-              {LAYER_STATE_PROPERTY_LABEL_KEYS.map(key => (
-                <li key={key}>
-                  <label className="layer-states__check" title={scope}>
-                    <input type="checkbox" disabled aria-describedby="layer-state-edit-pending" />
-                    <span>{t(key)}</span>
-                  </label>
-                </li>
-              ))}
-            </ul>
-          </fieldset>
-          <fieldset className="layer-states__group">
-            <legend>{t('layers.states.restore_options')}</legend>
-            {LAYER_STATE_RESTORE_OPTION_LABEL_KEYS.map(key => (
-              <label key={key} className="layer-states__check" title={scope}>
-                <input type="checkbox" disabled aria-describedby="layer-state-edit-pending" />
-                <span>{t(key)}</span>
-              </label>
-            ))}
-          </fieldset>
-          <p id="layer-state-edit-pending" className="layer-states__pending">
-            {t('layers.states.edit_pending_note')}
-          </p>
-        </div>
-        <footer className="layer-states__footer">
-          <span className="layer-states__spacer" />
-          <Button variant="ghost" size="xs" autoFocus onClick={onClose}>
-            {t('layers.states.ok')}
-          </Button>
-          <Button variant="ghost" size="xs" onClick={onClose}>
-            {t('tool.cancel')}
-          </Button>
-          <Button
-            variant="ghost"
-            size="xs"
-            disabled
-            title={t('layers.states.pending_help')}
-            aria-describedby="layer-state-edit-pending"
-          >
-            {t('layers.states.help')}
-          </Button>
-        </footer>
-      </section>
     </div>,
     document.body,
   );

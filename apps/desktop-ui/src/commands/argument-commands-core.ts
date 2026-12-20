@@ -9,7 +9,7 @@ import {
   isApertureArgument, isPtypeArgument, isWipeoutFrameArgument,
 } from './argument-session-grammar.ts';
 import { isPositiveDecimal, isSignedDecimal, tokens } from './argument-clip-grammar.ts';
-import { isLayerStateSaveArgument } from './argument-3d-and-leader-grammar.ts';
+import { isLayerStateArgument, isLayerStateSaveArgument } from './argument-3d-and-leader-grammar.ts';
 import { isMlineArgument } from './argument-extras-grammar.ts';
 import { isRevCloudArgument } from './argument-revcloud.ts';
 import type { ArgumentSpec } from './argument-spec.ts';
@@ -217,18 +217,7 @@ export const ARGUMENT_COMMANDS_CORE: Readonly<Record<string, ArgumentSpec>> = Ob
   UNDEFINE: Object.freeze({ parse: isOneName }),
   REDEFINE: Object.freeze({ parse: isOneName }),
   LAYERSTATESAVE: Object.freeze({ parse: isLayerStateSaveArgument }),
-  LAYERSTATE: Object.freeze({
-    parse: (argument: string) => {
-      const parts = argument.trim().split(/\s+/).filter(part => part.length > 0);
-      const [word, ...rest] = parts;
-      const keyword = (word ?? '').toUpperCase();
-      if (keyword === 'LIST') return rest.length === 0;
-      if (keyword === 'SAVE' || keyword === 'RESTORE' || keyword === 'DELETE') {
-        return rest.length > 0;
-      }
-      return false;
-    },
-  }),
+  LAYERSTATE: Object.freeze({ parse: isLayerStateArgument }),
   LAYWALK: Object.freeze({
     parse: (argument: string) => {
       const names = argument.split(',').map(name => name.trim());
