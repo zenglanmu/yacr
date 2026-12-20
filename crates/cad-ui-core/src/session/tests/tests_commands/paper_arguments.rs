@@ -77,6 +77,30 @@ fn vplayer_grammar_keeps_the_handlers_tokens_verbatim() {
         parse_vplayer_argument("F WALLS 2"),
         Some(tokens(&["F", "WALLS", "2"]))
     );
+    assert_eq!(
+        parse_vplayer_argument("RESET WALLS,DIMS [2]"),
+        Some(tokens(&["RESET", "WALLS,DIMS", "[2]"]))
+    );
+    assert_eq!(
+        parse_vplayer_argument("reset 2"),
+        Some(tokens(&["reset", "2"]))
+    );
+    assert_eq!(
+        parse_vplayer_argument("REMOVEOVERRIDES"),
+        Some(tokens(&["REMOVEOVERRIDES"]))
+    );
+    assert_eq!(
+        parse_vplayer_argument("removeoverrides ALL"),
+        Some(tokens(&["removeoverrides", "ALL"]))
+    );
+    assert_eq!(
+        parse_vplayer_argument("REMOVEOVERRIDES [2]"),
+        Some(tokens(&["REMOVEOVERRIDES", "[2]"]))
+    );
+    assert_eq!(
+        parse_vplayer_argument("REMOVEOVERRIDES 2"),
+        Some(tokens(&["REMOVEOVERRIDES", "2"]))
+    );
     for refused in [
         "",
         "BOGUS WALLS",
@@ -84,6 +108,11 @@ fn vplayer_grammar_keeps_the_handlers_tokens_verbatim() {
         "FREEZE [2]",
         "FREEZE WALLS [x]",
         "FREEZE WALLS [2",
+        "RESET",
+        "RESET [2]",
+        "REMOVEOVERRIDES WALLS",
+        "REMOVEOVERRIDES 1 2",
+        "REMOVEOVERRIDES [x]",
     ] {
         assert_eq!(parse_vplayer_argument(refused), None, "{refused:?}");
     }
@@ -312,6 +341,16 @@ fn typed_vplayer_and_mvsetup_reach_their_existing_handlers() {
         .expect_err("the fixture drawing has no layer to freeze");
     assert!(error.contains("vplayer.unknown_layer"), "{error}");
 
+    let reset = session
+        .command("VPLAYER RESET 0")
+        .expect_err("RESET resolves the layer name before the viewport");
+    assert!(reset.contains("vplayer.unknown_layer"), "{reset}");
+
+    let remove = session
+        .command("VPLAYER REMOVEOVERRIDES")
+        .expect_err("the layout has no viewport to clear overrides from");
+    assert!(remove.contains("vplayer.no_viewport"), "{remove}");
+
     // `?` stays the read-only report, which answers the empty layout honestly.
     session
         .command("VPLAYER ?")
@@ -331,6 +370,10 @@ fn typed_vplayer_and_mvsetup_reach_their_existing_handlers() {
             .unwrap_or(0)
     };
     assert_eq!(viewports, 4, "2 x 2 viewports were written");
+
+    session
+        .command("VPLAYER REMOVEOVERRIDES")
+        .expect("a viewport with no overrides is a named no-op");
 
     let before = viewports;
     let error = session

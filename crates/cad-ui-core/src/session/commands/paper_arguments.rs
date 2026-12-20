@@ -14,7 +14,8 @@
 //!
 //! Grammar summary (keywords ASCII case-insensitive):
 //!
-//! * `VPLAYER FREEZE|THAW <layer,...> [<viewport-index>]` — the tokens are kept
+//! * `VPLAYER FREEZE|THAW|RESET <layer,...> [<viewport-index>]` and
+//!   `VPLAYER REMOVEOVERRIDES [ALL|[<viewport-index>]]` — the tokens are kept
 //!   verbatim (comma lists and the optional `[n]`/bare-index spelling) because
 //!   the application's `app_layout_paper` handler parses and validates them;
 //!   `VPLAYER ?` is the read-only report and takes no payload;
@@ -28,7 +29,8 @@
 //! * `REVCLOUDPROPERTIES <arc-length>` — one finite positive decimal stored in
 //!   the session token `REVCLOUD` already reads.
 
-/// `VPLAYER FREEZE|THAW <layer,...> [<index>]`: the per-viewport layer line.
+/// `VPLAYER FREEZE|THAW|RESET <layer,...> [<index>]` / `REMOVEOVERRIDES`: the
+/// per-viewport layer line.
 pub const VPLAYER_SELECTOR: &str = "VPLAYER";
 
 /// `MVSETUP <rows> <cols> <scale>`: the viewport-grid line.
@@ -51,7 +53,8 @@ pub const SPACETRANS_SELECTOR: &str = "SPACETRANS";
 pub enum VPlayerArgument {
     /// `?`: the read-only report, which carries no payload.
     Report,
-    /// `FREEZE|THAW <layer,...> [<index>]` exactly as the application parses it.
+    /// `FREEZE|THAW|RESET <layer,...> [<index>]` or `REMOVEOVERRIDES [ALL|[<index>]]`
+    /// exactly as the application parses it.
     Tokens(Vec<String>),
 }
 
@@ -66,10 +69,12 @@ pub struct PointTypeArgument {
 
 /// Parse the `VPLAYER` argument: the report marker or the handler's tokens.
 ///
-/// The operation must be `FREEZE`/`F` or `THAW`/`T` and at least one layer
-/// token must precede the optional `[n]` index; everything else is outside the
-/// grammar. A bare whole number is deliberately **kept as a token** rather than
-/// read as an index here: the application resolves layer names first, so
+/// The operation must be `FREEZE`/`F`, `THAW`/`T`, `RESET` or
+/// `REMOVEOVERRIDES`. The layer forms need at least one layer token before the
+/// optional `[n]` index; `REMOVEOVERRIDES` accepts no argument, `ALL`, or one
+/// viewport index (`[n]` or a bare whole number). Everything else is outside
+/// the grammar. A bare whole number is deliberately **kept as a token** rather
+/// than read as an index here: the application resolves layer names first, so
 /// `FREEZE 2` addresses the layer named `2` (the existing `split_viewport_index`
 /// rule), while `FREEZE WALLS 2` is the convenience index form.
 pub fn parse_vplayer_argument(argument: &str) -> Option<VPlayerArgument> {
@@ -79,20 +84,39 @@ pub fn parse_vplayer_argument(argument: &str) -> Option<VPlayerArgument> {
     }
     let tokens: Vec<String> = trimmed.split_whitespace().map(str::to_string).collect();
     let operation = tokens.first()?.to_ascii_uppercase();
-    if !matches!(operation.as_str(), "FREEZE" | "F" | "THAW" | "T") {
-        return None;
-    }
-    if tokens.len() < 2 {
-        return None;
-    }
-    let last = tokens.last()?;
-    if last.starts_with('[') || last.ends_with(']') {
-        let inner = last.strip_prefix('[')?.strip_suffix(']')?;
-        inner.trim().parse::<usize>().ok()?;
-        // `FREEZE [2]` has an index but no layer.
-        if tokens.len() == 2 {
-            return None;
+    match operation.as_str() {
+        "FREEZE" | "F" | "THAW" | "T" | "RESET" => {
+            if tokens.len() < 2 {
+                return None;
+            }
+            let last = tokens.last()?;
+            if last.starts_with('[') || last.ends_with(']') {
+                let inner = last.strip_prefix('[')?.strip_suffix(']')?;
+                inner.trim().parse::<usize>().ok()?;
+                // `FREEZE [2]` has an index but no layer.
+                if tokens.len() == 2 {
+                    return None;
+                }
+            }
         }
+        "REMOVEOVERRIDES" => match tokens.as_slice() {
+            [_] => {}
+            [_, target] => {
+                let target = target.trim();
+                if target.eq_ignore_ascii_case("ALL") {
+                    // Every viewport of the active layout.
+                } else if let Some(inner) = target
+                    .strip_prefix('[')
+                    .and_then(|value| value.strip_suffix(']'))
+                {
+                    inner.trim().parse::<usize>().ok()?;
+                } else {
+                    target.parse::<usize>().ok()?;
+                }
+            }
+            _ => return None,
+        },
+        _ => return None,
     }
     Some(VPlayerArgument::Tokens(tokens))
 }
@@ -178,9 +202,10 @@ pub fn parse_revcloud_properties_argument(argument: &str) -> Result<f64, String>
 /// The stable `vplayer.invalid_argument` refusal sentence.
 pub fn invalid_vplayer_argument_reason(text: &str) -> String {
     format!(
-        "vplayer.invalid_argument: VPLAYER needs `FREEZE|THAW <layer,...> [<viewport-index>]` \
-         (for example `VPLAYER FREEZE WALLS,DIMS [0]`) or `?` for the read-only report; nothing \
-         was changed: {}",
+        "vplayer.invalid_argument: VPLAYER needs \
+         `FREEZE|THAW|RESET <layer,...> [<viewport-index>]` (for example \
+         `VPLAYER FREEZE WALLS,DIMS [0]`) or `REMOVEOVERRIDES [ALL|[<viewport-index>]]`, or `?` \
+         for the read-only report; nothing was changed: {}",
         text.trim()
     )
 }

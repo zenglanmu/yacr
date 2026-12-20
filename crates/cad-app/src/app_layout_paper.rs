@@ -5,12 +5,15 @@
 //! [`crate::app_extended_refusals`]. They are now real 2D paper-space features,
 //! built only from APIs that already existed:
 //!
-//! * `VPLAYER FREEZE|THAW <layer,...> [<index>]` writes one viewport's
+//! * `VPLAYER FREEZE|THAW|RESET <layer,...> [<index>]` writes one viewport's
 //!   [`cad_db::PaperViewport::layer_overrides`] (the same field `LAYVPI` writes,
 //!   whose handler lives in `app_layout_layvpi`). `FREEZE` stores `true`,
-//!   `THAW` removes the entry, and the global layer table is never touched. The
-//!   bare form is the read-only report. The index may also be written `[n]`,
-//!   which is always the index (see [`split_viewport_index`]).
+//!   `THAW` and `RESET` remove the entry, and the global layer table is never
+//!   touched. `VPLAYER REMOVEOVERRIDES [ALL|[<index>]]` clears every stored
+//!   override of the active viewport, one explicit viewport, or all viewports
+//!   of the active layout. The bare form is the read-only report. The index may
+//!   also be written `[n]`, which is always the index (see
+//!   [`split_viewport_index`]).
 //! * `MVSETUP <rows> <cols> <scale>` builds a rows × cols viewport grid on the
 //!   **active paper layout** with [`grid_viewports`] and writes it through
 //!   [`cad_db::DrawingDatabase::set_layout_viewports`] — one validated layout

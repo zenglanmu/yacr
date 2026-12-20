@@ -93,7 +93,8 @@ pub enum ExtendedCommandId {
     DrawingLimits,
     /// `VIEWPLOTDETAILS`: no plot-details model.
     ViewPlotDetails,
-    /// `VPLAYER`: no per-viewport layer state.
+    /// `VPLAYER`: per-viewport layer visibility (`FREEZE`/`THAW`/`RESET`/
+    /// `REMOVEOVERRIDES`).
     VPlayer,
     /// `MVIEW`: append one paper viewport to the active layout from a `Points`
     /// payload — two corners for the axis-aligned rectangle, three or more for a
