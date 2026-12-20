@@ -1,8 +1,6 @@
 //! The `CommandId` vocabulary enum, split out of `command_id.rs` (2026-11-12) so
 //! both files stay inside the 1000-line code gate; `command_id.rs` re-exports it.
-
 use super::ExtendedCommandId;
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CommandId {
     OpenDrawing,
@@ -55,8 +53,7 @@ pub enum CommandId {
     Walk,
     /// `LOOKAROUND`: turn the perspective view about its eye (SketchUp Look Around). View-only.
     LookAround,
-    /// `MATCHPHOTO`: the photo-matching panel's action; the model is NOT
-    /// IMPLEMENTED, so it is a stable named refusal.
+    /// `MATCHPHOTO`: the photo-matching panel's action; the model is NOT IMPLEMENTED, so it is a stable named refusal.
     MatchPhoto,
     /// `OVERLAYS`: the overlays panel's management action; there is no
     /// user-managed overlay model, so it is a stable named refusal.
@@ -467,8 +464,7 @@ pub enum CommandId {
     LayerPmode,
     /// `LTSCALE <value>`: write the drawing-global linetype scale (`$LTSCALE`).
     SetLinetypeScale,
-    /// `CANNOSCALE <name>`: set the drawing's active annotation scale (`$CANNOSCALE`)
-    /// to one stored `ACAD_SCALELIST` scale; the bare form reports the stored value.
+    /// `CANNOSCALE <name>`: set the active annotation scale (`$CANNOSCALE`) to a stored scale; bare reports.
     SetAnnotationScale,
     /// `LAYWALK <name>[,<name>...]`: keep only the named layers plus the active layer visible.
     LayWalk,
