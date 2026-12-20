@@ -57,6 +57,23 @@ fn the_session_projects_the_saved_layer_states_through_the_host_read() {
         answer.states[0].layer_count >= 1,
         "the demo drawing has at least the default layer"
     );
+    assert_eq!(answer.states[0].description, "");
+    assert_eq!(
+        answer.states[0].restore_mask,
+        cad_db::LAYER_STATE_RESTORE_MASK_ALL
+    );
+    assert_eq!(answer.states[0].space_raw, 0);
+    assert!(
+        !answer.states[0].layers.is_empty(),
+        "the captured layer attributes are projected"
+    );
+    assert!(
+        answer.states[0]
+            .layers
+            .iter()
+            .any(|layer| layer.name.is_some()),
+        "captured layer ids resolve against the open drawing"
+    );
 
     let routed = session
         .host_read(&crate::host_read::HostReadRequest::LayerStates)
@@ -65,6 +82,59 @@ fn the_session_projects_the_saved_layer_states_through_the_host_read() {
         routed,
         crate::host_read::HostReadAnswer::LayerStates(answer)
     );
+}
+
+#[test]
+fn typed_layerstate_metadata_and_rename_lines_reach_the_store_and_read_back() {
+    let session = fresh_session();
+    session
+        .command("LAYERSTATE SAVE \"Plan A\" DESCRIPTION \"note one\" MASK 5")
+        .expect("save with description and mask");
+    let answer = session.layer_states();
+    assert_eq!(answer.states.len(), 1);
+    assert_eq!(answer.states[0].name, "Plan A");
+    assert_eq!(answer.states[0].description, "note one");
+    assert_eq!(answer.states[0].restore_mask, 5);
+    assert_eq!(answer.states[0].space_raw, 0);
+    let layer_count = answer.states[0].layer_count;
+
+    session
+        .command("LAYERSTATE RENAME \"Plan A\" \"Plan B\"")
+        .expect("rename");
+    let answer = session.layer_states();
+    assert_eq!(answer.states.len(), 1);
+    assert_eq!(answer.states[0].name, "Plan B");
+    assert_eq!(answer.states[0].layer_count, layer_count);
+    assert_eq!(answer.states[0].description, "note one");
+    assert_eq!(answer.states[0].restore_mask, 5);
+
+    session
+        .command("LAYERSTATE UPDATE \"Plan B\" DESCRIPTION \"second\" MASK 1023")
+        .expect("update metadata");
+    let answer = session.layer_states();
+    assert_eq!(answer.states[0].name, "Plan B");
+    assert_eq!(answer.states[0].description, "second");
+    assert_eq!(answer.states[0].restore_mask, 1023);
+
+    // A conflict is the host's named refusal and writes nothing.
+    session
+        .command("LAYERSTATE SAVE \"Plan C\"")
+        .expect("second state");
+    let error = session
+        .command("LAYERSTATE RENAME \"Plan B\" \"plan c\"")
+        .expect_err("name conflict");
+    assert!(error.contains("layerstate.name_conflict"), "{error}");
+    let answer = session.layer_states();
+    assert_eq!(
+        answer
+            .states
+            .iter()
+            .map(|row| row.name.as_str())
+            .collect::<Vec<_>>(),
+        vec!["Plan B", "Plan C"]
+    );
+    assert_eq!(answer.states[0].description, "second");
+    assert_eq!(answer.states[0].restore_mask, 1023);
 }
 
 #[test]

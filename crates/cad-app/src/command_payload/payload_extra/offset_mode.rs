@@ -173,13 +173,32 @@ pub struct RenameCommand {
     pub new: String,
 }
 /// The option of a typed `LAYERSTATE <option>` line: `SAVE <name>`,
-/// `RESTORE <name>`, `LIST`, `DELETE <name>`, `EXPORT <name> <path.las>` or
-/// `IMPORT <path.las> [REPLACE]` (grammar in `cad-ui-core`; the two file
-/// options are handled by the session's host-file bridge).
+/// `SAVE "<name>" [DESCRIPTION "<text>"] [MASK <mask>]`, `UPDATE <name>`,
+/// `RENAME <old> <new>`, `RESTORE <name>`, `LIST`, `DELETE <name>`,
+/// `EXPORT <name> <path.las>` or `IMPORT <path.las> [REPLACE]` (grammar in
+/// `cad-ui-core`; the two file options are handled by the session's
+/// host-file bridge).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LayerStateCommand {
     /// Snapshot the layer attributes, active layer and overrides.
     Save(String),
+    /// Snapshot the current layer table under `name` with an optional
+    /// description and restore mask (`None` keeps the documented default:
+    /// empty description, full mask, raw space 0).
+    SaveWithMetadata {
+        name: String,
+        description: Option<String>,
+        restore_mask: Option<i32>,
+    },
+    /// Replace an existing state with the current layer table, keeping the
+    /// existing description/mask unless the option supplies a new value.
+    Update {
+        name: String,
+        description: Option<String>,
+        restore_mask: Option<i32>,
+    },
+    /// Rename one stored state in place (order, layers and metadata kept).
+    Rename { old: String, new: String },
     /// Apply a saved snapshot (layer-table write; records one layer-patch undo
     /// step for the changed rows).
     Restore(String),

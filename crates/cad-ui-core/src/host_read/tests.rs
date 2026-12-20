@@ -291,6 +291,10 @@ fn the_layer_states_kind_round_trips_and_has_its_own_no_seam_word() {
         states: vec![LayerStateRow {
             name: "Plan A".into(),
             layer_count: 5,
+            description: String::new(),
+            restore_mask: cad_db::LAYER_STATE_RESTORE_MASK_ALL,
+            space_raw: 0,
+            layers: Vec::new(),
         }],
         cap: 32,
     });
@@ -300,7 +304,14 @@ fn the_layer_states_kind_round_trips_and_has_its_own_no_seam_word() {
         value,
         serde_json::json!({
             "kind": "layerStates",
-            "states": [{ "name": "Plan A", "layerCount": 5 }],
+            "states": [{
+                "name": "Plan A",
+                "layerCount": 5,
+                "description": "",
+                "restoreMask": 2047,
+                "spaceRaw": 0,
+                "layers": []
+            }],
             "cap": 32
         })
     );

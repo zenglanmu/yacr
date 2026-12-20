@@ -586,6 +586,69 @@ fn deleting_a_layer_state_dirties_the_header_without_a_drawing_write() {
 }
 
 #[test]
+fn layer_state_metadata_and_rename_round_trip_through_the_header() {
+    let mut controller = blank();
+    let db_revision = controller.drawing().expect("drawing").revision();
+    controller
+        .execute(command(
+            &controller,
+            CommandId::LayerState,
+            CommandPayload::LayerState(crate::LayerStateCommand::SaveWithMetadata {
+                name: "Plan A".into(),
+                description: Some("note one".into()),
+                restore_mask: Some(5),
+            }),
+        ))
+        .expect("LAYERSTATE SAVE with metadata");
+    assert_eq!(
+        controller.drawing().expect("drawing").revision(),
+        db_revision,
+        "the metadata write is a header-only change"
+    );
+    let snapshot = controller.snapshot_document().expect("snapshot");
+    let row = &snapshot.header.variables["layer_states"][0];
+    assert_eq!(row["name"], serde_json::Value::from("Plan A"));
+    assert_eq!(row["description"], serde_json::Value::from("note one"));
+    assert_eq!(row["restore_mask"], serde_json::Value::from(5));
+    assert!(
+        row.get("space_raw").is_none(),
+        "the default raw space value is not written"
+    );
+
+    controller
+        .execute(command(
+            &controller,
+            CommandId::LayerState,
+            CommandPayload::LayerState(crate::LayerStateCommand::Rename {
+                old: "Plan A".into(),
+                new: "Plan B".into(),
+            }),
+        ))
+        .expect("LAYERSTATE RENAME");
+    let snapshot = controller.snapshot_document().expect("snapshot");
+    let row = &snapshot.header.variables["layer_states"][0];
+    assert_eq!(row["name"], serde_json::Value::from("Plan B"));
+    assert_eq!(row["description"], serde_json::Value::from("note one"));
+    assert_eq!(row["restore_mask"], serde_json::Value::from(5));
+
+    let mut reopened = blank();
+    let mut persistence = crate::PersistenceState::untitled();
+    persistence.saved_revision = snapshot.revision;
+    reopened
+        .install_snapshot(&snapshot, persistence, Some("plan.ymodel".into()))
+        .expect("install snapshot");
+    let restored = reopened
+        .session
+        .layer_states
+        .resolve("plan b")
+        .expect("the renamed state is restored");
+    assert_eq!(restored.name, "Plan B");
+    assert_eq!(restored.description, "note one");
+    assert_eq!(restored.restore_mask, 5);
+    assert_eq!(restored.space_raw, 0);
+}
+
+#[test]
 fn a_new_blank_document_clears_the_layer_states() {
     let mut controller = blank();
     save_layer_state(&mut controller, "Plan A");

@@ -11,6 +11,7 @@ use cad_db::{ChangeScope, LayerAttributes};
 
 use super::*;
 use crate::command_payload::LayerStateCommand;
+use crate::layer_states::{validate_description, validate_state_name, LayerStateRename};
 
 impl Application {
     /// `LAYERSTATE <option>`: bounded named layer states.
@@ -31,17 +32,20 @@ impl Application {
             CommandPayload::None => Err(invalid(
                 "layerstate",
                 "needs_option",
-                "LAYERSTATE needs SAVE <name>, RESTORE <name>, LIST, DELETE <name>, EXPORT \
-                 <name> <path.las> or IMPORT <path.las> [REPLACE]",
+                "LAYERSTATE needs SAVE <name>, SAVE \"<name>\" [DESCRIPTION \"<text>\"] [MASK \
+                 <mask>], UPDATE <name> [DESCRIPTION \"<text>\"] [MASK <mask>], RENAME <old> \
+                 <new>, RESTORE <name>, LIST, DELETE <name>, EXPORT <name> <path.las> or \
+                 IMPORT <path.las> [REPLACE]",
             )),
             CommandPayload::LayerState(LayerStateCommand::Save(name)) => {
+                let name = validate_state_name(name)?;
                 let attributes: BTreeMap<LayerId, LayerAttributes> = drawing
                     .layers()
                     .map(|row| (row.id, drawing.layer_attributes(row.id)))
                     .collect();
                 let layer_count = attributes.len();
                 let replaced = session.layer_states.save(
-                    name,
+                    &name,
                     attributes,
                     session.active_layer,
                     session.layer_overrides.clone(),
@@ -59,6 +63,142 @@ impl Application {
                             session.layer_states.len(),
                             session.layer_states.cap()
                         ),
+                    }],
+                    measurement: None,
+                    point_report: None,
+                })
+            }
+            CommandPayload::LayerState(LayerStateCommand::SaveWithMetadata {
+                name,
+                description,
+                restore_mask,
+            }) => {
+                let name = validate_state_name(name)?;
+                let description = validate_description(description.as_deref().unwrap_or(""))?;
+                let restore_mask = (*restore_mask).unwrap_or(cad_db::LAYER_STATE_RESTORE_MASK_ALL);
+                let attributes: BTreeMap<LayerId, LayerAttributes> = drawing
+                    .layers()
+                    .map(|row| (row.id, drawing.layer_attributes(row.id)))
+                    .collect();
+                let layer_count = attributes.len();
+                let replaced = session.layer_states.save_with_metadata(
+                    &name,
+                    description.clone(),
+                    restore_mask,
+                    cad_db::LAYER_STATE_SPACE_MODEL,
+                    attributes,
+                    session.active_layer,
+                    session.layer_overrides.clone(),
+                );
+                Ok(CommandOutcome {
+                    objects: Vec::new(),
+                    changes: None,
+                    diagnostics: vec![Diagnostic {
+                        object: None,
+                        code: "layerstate.saved".into(),
+                        message: format!(
+                            "LAYERSTATE: {} named state '{name}' with {layer_count} layer(s), \
+                             description {} and restore mask {restore_mask} (saved with the \
+                             drawing; {} states retained, cap {})",
+                            if replaced { "replaced" } else { "saved" },
+                            if description.is_empty() {
+                                "empty (default, omitted)"
+                            } else {
+                                "stored"
+                            },
+                            session.layer_states.len(),
+                            session.layer_states.cap()
+                        ),
+                    }],
+                    measurement: None,
+                    point_report: None,
+                })
+            }
+            CommandPayload::LayerState(LayerStateCommand::Update {
+                name,
+                description,
+                restore_mask,
+            }) => {
+                let name = validate_state_name(name)?;
+                let existing = session
+                    .layer_states
+                    .resolve(&name)
+                    .cloned()
+                    .ok_or_else(|| {
+                        invalid(
+                            "layerstate",
+                            "unknown_name",
+                            format!("no named layer state is called '{name}'"),
+                        )
+                    })?;
+                let description = match description {
+                    Some(text) => validate_description(text)?,
+                    None => existing.description.clone(),
+                };
+                let restore_mask = (*restore_mask).unwrap_or(existing.restore_mask);
+                let attributes: BTreeMap<LayerId, LayerAttributes> = drawing
+                    .layers()
+                    .map(|row| (row.id, drawing.layer_attributes(row.id)))
+                    .collect();
+                let layer_count = attributes.len();
+                session.layer_states.save_with_metadata(
+                    &existing.name,
+                    description,
+                    restore_mask,
+                    existing.space_raw,
+                    attributes,
+                    session.active_layer,
+                    session.layer_overrides.clone(),
+                );
+                Ok(CommandOutcome {
+                    objects: Vec::new(),
+                    changes: None,
+                    diagnostics: vec![Diagnostic {
+                        object: None,
+                        code: "layerstate.updated".into(),
+                        message: format!(
+                            "LAYERSTATE: updated named state '{}' with {layer_count} layer(s) \
+                             and restore mask {restore_mask} (re-appended as the newest state; \
+                             saved with the drawing; the layer table and undo history were not \
+                             modified)",
+                            existing.name
+                        ),
+                    }],
+                    measurement: None,
+                    point_report: None,
+                })
+            }
+            CommandPayload::LayerState(LayerStateCommand::Rename { old, new }) => {
+                let outcome = session.layer_states.rename(old, new)?;
+                let (code, message) = match outcome {
+                    LayerStateRename::Renamed {
+                        old,
+                        new,
+                        layer_count,
+                    } => (
+                        "layerstate.renamed",
+                        format!(
+                            "LAYERSTATE: renamed '{old}' to '{new}' ({layer_count} layer(s) and \
+                             metadata kept in place; save order preserved; the store is saved \
+                             with the drawing as a header write, and the layer table and undo \
+                             history were not modified)"
+                        ),
+                    ),
+                    LayerStateRename::Unchanged { name, layer_count } => (
+                        "layerstate.rename_unchanged",
+                        format!(
+                            "LAYERSTATE: '{name}' is already the stored name ({layer_count} \
+                             layer(s)); nothing was written"
+                        ),
+                    ),
+                };
+                Ok(CommandOutcome {
+                    objects: Vec::new(),
+                    changes: None,
+                    diagnostics: vec![Diagnostic {
+                        object: None,
+                        code: code.into(),
+                        message,
                     }],
                     measurement: None,
                     point_report: None,
@@ -246,7 +386,8 @@ impl Application {
             _ => Err(invalid(
                 "layerstate",
                 "invalid_payload",
-                "LAYERSTATE takes one typed SAVE/RESTORE/LIST/DELETE/EXPORT/IMPORT argument",
+                "LAYERSTATE takes one typed SAVE/SAVE-with-metadata/UPDATE/RENAME/RESTORE/LIST/\
+                 DELETE/EXPORT/IMPORT argument",
             )),
         }
     }

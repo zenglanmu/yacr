@@ -97,7 +97,7 @@ pub use command_log::{
     CommandLogEntry, CommandLogKind, CommandLogMeasurement, CommandLogPoint, COMMAND_LOG_CAPACITY,
 };
 pub(crate) use document_archive::sha256_hex;
-pub use layer_states::{LayerStateList, LayerStateSummary};
+pub use layer_states::{LayerStateLayerSummary, LayerStateList, LayerStateSummary};
 pub use match_photo::{MatchPhotoStatus, MATCH_PHOTO_NOT_MODELED};
 pub use material::{MaterialFaceRow, MaterialList, MaterialListRow, MATERIAL_LIST_MAX_ROWS};
 pub use mechanical::{MechanicalTree, MechanicalTreeRow, MECHANICAL_TREE_MAX_ROWS};

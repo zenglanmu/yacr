@@ -1,15 +1,14 @@
-/* Layer States Manager — AutoCAD 2024-style modal dialog.
+/* Layer States Manager — modal dialog.
  *
  * Portalled to `document.body` (the palette window has a transform animation and
  * `overflow: hidden`, which would clip a fixed child). The surface uses the same
  * chrome tokens as the palettes and context menu: dark/light themes follow
  * `--chrome-2`, `--field`, `--line-soft`, `--accent`, `--focus`, `--danger`.
  *
- * Layout mirrors the official 2024 dialog: the `Layer states` list with its
- * right-hand button column and the `Don't list layer states in Xrefs` /
- * `Restore options` controls on the left, `Layer properties to restore` on the
- * right, then the status line and the Restore / Close / Help footer with the
- * circular collapse/expand arrow at the far right.
+ * Layout: the `Layer states` list with its right-hand button column and the
+ * `Don't list layer states in Xrefs` / `Restore options` controls on the left,
+ * `Layer properties to restore` on the right, then the status line and the
+ * Restore / Close / Help footer with the circular collapse/expand arrow.
  */
 .layer-states__backdrop {
   position: fixed;
@@ -36,6 +35,10 @@
   box-shadow: 0 18px 46px -12px rgba(var(--shadow-rgb), .58);
   overflow: hidden;
   animation: rise var(--t-fast) both;
+}
+
+.layer-states--edit {
+  width: min(980px, calc(100vw - 32px));
 }
 
 .layer-states__head {
@@ -87,6 +90,16 @@
   align-items: center;
   gap: 6px;
 }
+.layer-states__rename-form {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  background: var(--chrome-2);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+}
 .layer-states__file-form {
   display: flex;
   flex-wrap: wrap;
@@ -128,6 +141,7 @@
 }
 .layer-states__name:disabled { opacity: .6; }
 .layer-states__name[aria-invalid='true'] { border-color: var(--danger); }
+.layer-states__name-wide { grid-column: 2 / -1; }
 
 .layer-states__meta {
   display: flex;
@@ -206,7 +220,7 @@
 
 .layer-states__columns {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 54px;
+  grid-template-columns: minmax(0, 1.3fr) 54px minmax(0, 1fr) 72px;
   align-items: center;
   height: 22px;
   padding: 0 8px;
@@ -238,7 +252,7 @@
 .layer-states__list li + li { border-top: 1px solid var(--line); }
 .layer-states__row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 54px;
+  grid-template-columns: minmax(0, 1.3fr) 54px minmax(0, 1fr) 72px;
   align-items: center;
   width: 100%;
   min-height: 26px;
@@ -274,6 +288,19 @@
   font-variant-numeric: tabular-nums;
   color: inherit;
   opacity: .82;
+}
+.layer-states__row-description,
+.layer-states__row-space {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: inherit;
+  opacity: .82;
+}
+.layer-states__row-space {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
 .layer-states__omitted {
@@ -333,10 +360,9 @@
   height: 6px;
 }
 
-/* Disabled placeholder checkboxes (`Don't list layer states in Xrefs`,
- * `Restore options`, `Layer properties to restore`). They are honest
- * placeholders: disabled, never clickable, with tooltips and the visible
- * pending note naming the missing capability. */
+/* Checkbox rows: the 11 restore-mask bits are real editable checkboxes; the
+ * Xref filter and restore options remain disabled placeholders with tooltips
+ * and the visible pending note naming the missing capability. */
 .layer-states__check {
   display: flex;
   align-items: center;
@@ -389,6 +415,54 @@
   gap: 4px;
   margin-top: 7px;
 }
+
+.layer-states__details {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px 10px;
+  margin: 5px 0 0;
+  color: var(--text-dim);
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+}
+.layer-states__details dt { color: var(--text-muted); }
+.layer-states__details dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.layer-states__layer-table-wrap {
+  max-height: 280px;
+  overflow: auto;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  background: var(--chrome-3);
+}
+.layer-states__layer-table {
+  width: max-content;
+  min-width: 100%;
+  border-collapse: collapse;
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+}
+.layer-states__layer-table th,
+.layer-states__layer-table td {
+  padding: 3px 6px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  white-space: nowrap;
+}
+.layer-states__layer-table th {
+  color: var(--text-muted);
+  font-family: var(--font-ui);
+  font-weight: 500;
+  background: var(--chrome-3);
+  position: sticky;
+  top: 0;
+}
+.layer-states__layer-name { color: var(--text); }
 
 .layer-states__pending {
   margin: 0;

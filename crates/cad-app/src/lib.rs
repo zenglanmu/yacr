@@ -289,7 +289,7 @@ pub use layer_state_las::{
     decode_layer_state_las, encode_layer_state_las, LasEncodeError, LasError, LasLayerData,
     LasLayerRow, LasLayerState, LayerStateImportCommand, LAS_MAX_LAYERS,
 };
-pub use layer_states::{LayerStates, NamedLayerState, LAYER_STATE_CAP};
+pub use layer_states::{LayerStateRename, LayerStates, NamedLayerState, LAYER_STATE_CAP};
 pub use measure_tool::{GuideMode, MeasurementPreview, MeasurementTool, MeasurementToolKind};
 pub use ortho::{ortho_constrain, ortho_constrain_point};
 pub use page_setups::{PageSetupLibrary, PAGE_SETUP_CAP};

@@ -27,8 +27,9 @@ pub fn invalid_pdsize_argument_reason(text: &str) -> String {
 pub fn invalid_layerstate_argument_reason(text: &str) -> String {
     format!(
         "unsupported CAD command: {} (LAYERSTATE needs SAVE <name>, RESTORE <name>, LIST, \
-         DELETE <name>, EXPORT <name> <path.las> or IMPORT <path.las> [REPLACE]; quote a name \
-         or path that contains spaces)",
+         DELETE <name>, EXPORT <name> <path.las>, IMPORT <path.las> [REPLACE], UPDATE <name> \
+         [DESCRIPTION \"<text>\"] [MASK <mask>] or RENAME <old> <new>; quote a name, path or \
+         description that contains spaces)",
         text.trim()
     )
 }

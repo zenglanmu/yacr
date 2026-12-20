@@ -413,6 +413,22 @@ pub fn parse_pdsize_argument(argument: &str) -> Option<f64> {
 pub enum LayerStateOption {
     /// Snapshot the current layers under a name.
     Save(String),
+    /// Snapshot the current layers under a quoted name with an optional
+    /// description and restore mask.
+    SaveWithMetadata {
+        name: String,
+        description: Option<String>,
+        restore_mask: Option<i32>,
+    },
+    /// Replace an existing state with the current layer table, keeping its
+    /// existing description/mask unless one is supplied.
+    Update {
+        name: String,
+        description: Option<String>,
+        restore_mask: Option<i32>,
+    },
+    /// Rename one stored state in place (order, layers and metadata kept).
+    Rename { old: String, new: String },
     /// Apply a saved snapshot.
     Restore(String),
     /// Report every saved name.
@@ -424,18 +440,58 @@ pub enum LayerStateOption {
     /// Import a single-state `.las` file; `replace` overwrites a same-name state.
     Import { path: String, replace: bool },
 }
+
+/// Parse one quoted state name followed by zero or more `DESCRIPTION <text>`
+/// and `MASK <mask>` pairs (the tokens after the quoted name).
+fn parse_quoted_state_metadata(rest: &str) -> Option<(String, Option<String>, Option<i32>)> {
+    let mut tokens = split_quoted_tokens(rest)?.into_iter();
+    let name = tokens.next()?;
+    if name.is_empty() {
+        return None;
+    }
+    let flags: Vec<String> = tokens.collect();
+    let mut description: Option<String> = None;
+    let mut restore_mask: Option<i32> = None;
+    let mut index = 0;
+    while index < flags.len() {
+        match flags[index].to_ascii_uppercase().as_str() {
+            "DESCRIPTION" => {
+                if description.is_some() {
+                    return None;
+                }
+                description = Some(flags.get(index + 1)?.clone());
+                index += 2;
+            }
+            "MASK" => {
+                if restore_mask.is_some() {
+                    return None;
+                }
+                restore_mask = Some(flags.get(index + 1)?.parse::<i32>().ok()?);
+                index += 2;
+            }
+            _ => return None,
+        }
+    }
+    Some((name, description, restore_mask))
+}
+
 /// Parse the argument of a `LAYERSTATE` selector:
 /// `SAVE <name>`, `RESTORE <name>`, `LIST`, `DELETE <name>`,
-/// `EXPORT <name> <path.las>` or `IMPORT <path.las> [REPLACE]`.
+/// `EXPORT <name> <path.las>`, `IMPORT <path.las> [REPLACE]`,
+/// `UPDATE <name> [DESCRIPTION <text>] [MASK <mask>]` or
+/// `RENAME <old> <new>`.
 ///
 /// The keyword is case-insensitive; the name is the trimmed remainder (it may
 /// contain spaces) and must be non-empty. `LIST` takes no name; a name supplied
 /// after `LIST`, a missing name after the other three keywords, and any other
 /// keyword are refused with `None`, which the caller turns into
-/// [`invalid_layerstate_argument_reason`]. `EXPORT` and `IMPORT` split their
-/// remainder with [`split_quoted_tokens`] because they carry two arguments
-/// (quote a name or path that contains spaces); `IMPORT` accepts one optional
-/// case-insensitive `REPLACE`. Nothing is defaulted.
+/// [`invalid_layerstate_argument_reason`]. A quoted `SAVE`/`UPDATE` remainder
+/// may carry optional `DESCRIPTION "<text>"` and `MASK <i32>` pairs; a
+/// description is carried verbatim (including an explicit empty `""`). `EXPORT`,
+/// `IMPORT` and `RENAME` split their remainder with [`split_quoted_tokens`]
+/// because they carry two arguments (quote a name or path that contains
+/// spaces); `IMPORT` accepts one optional case-insensitive `REPLACE`. Nothing
+/// is defaulted.
 pub fn parse_layerstate_argument(argument: &str) -> Option<LayerStateOption> {
     let text = argument.trim();
     let (keyword, rest) = match text.find([' ', '\t']) {
@@ -444,7 +500,50 @@ pub fn parse_layerstate_argument(argument: &str) -> Option<LayerStateOption> {
     };
     match keyword.to_ascii_uppercase().as_str() {
         "LIST" if rest.is_empty() => Some(LayerStateOption::List),
-        "SAVE" if !rest.is_empty() => Some(LayerStateOption::Save(rest.to_string())),
+        "SAVE" if !rest.is_empty() => {
+            if rest.starts_with('"') {
+                let (name, description, restore_mask) = parse_quoted_state_metadata(rest)?;
+                if description.is_none() && restore_mask.is_none() {
+                    Some(LayerStateOption::Save(name))
+                } else {
+                    Some(LayerStateOption::SaveWithMetadata {
+                        name,
+                        description,
+                        restore_mask,
+                    })
+                }
+            } else {
+                Some(LayerStateOption::Save(rest.to_string()))
+            }
+        }
+        "UPDATE" if !rest.is_empty() => {
+            if rest.starts_with('"') {
+                let (name, description, restore_mask) = parse_quoted_state_metadata(rest)?;
+                Some(LayerStateOption::Update {
+                    name,
+                    description,
+                    restore_mask,
+                })
+            } else {
+                Some(LayerStateOption::Update {
+                    name: rest.to_string(),
+                    description: None,
+                    restore_mask: None,
+                })
+            }
+        }
+        "RENAME" => {
+            let tokens = split_quoted_tokens(rest)?;
+            match tokens.as_slice() {
+                [old, new] if !old.is_empty() && !new.is_empty() => {
+                    Some(LayerStateOption::Rename {
+                        old: old.clone(),
+                        new: new.clone(),
+                    })
+                }
+                _ => None,
+            }
+        }
         "RESTORE" if !rest.is_empty() => Some(LayerStateOption::Restore(rest.to_string())),
         "DELETE" if !rest.is_empty() => Some(LayerStateOption::Delete(rest.to_string())),
         "EXPORT" => {

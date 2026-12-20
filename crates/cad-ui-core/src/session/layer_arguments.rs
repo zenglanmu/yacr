@@ -39,6 +39,25 @@ impl CadSession {
         };
         let payload = match option {
             super::LayerStateOption::Save(name) => LayerStateCommand::Save(name),
+            super::LayerStateOption::SaveWithMetadata {
+                name,
+                description,
+                restore_mask,
+            } => LayerStateCommand::SaveWithMetadata {
+                name,
+                description,
+                restore_mask,
+            },
+            super::LayerStateOption::Update {
+                name,
+                description,
+                restore_mask,
+            } => LayerStateCommand::Update {
+                name,
+                description,
+                restore_mask,
+            },
+            super::LayerStateOption::Rename { old, new } => LayerStateCommand::Rename { old, new },
             super::LayerStateOption::Restore(name) => LayerStateCommand::Restore(name),
             super::LayerStateOption::List => LayerStateCommand::List,
             super::LayerStateOption::Delete(name) => LayerStateCommand::Delete(name),
@@ -71,6 +90,9 @@ impl CadSession {
             super::LayerStateOption::List => LayerStateCommand::List,
             // The grammar above can only produce these two variants.
             super::LayerStateOption::Restore(_)
+            | super::LayerStateOption::SaveWithMetadata { .. }
+            | super::LayerStateOption::Update { .. }
+            | super::LayerStateOption::Rename { .. }
             | super::LayerStateOption::Delete(_)
             | super::LayerStateOption::Export { .. }
             | super::LayerStateOption::Import { .. } => {
