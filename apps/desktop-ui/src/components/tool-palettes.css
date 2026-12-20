@@ -172,3 +172,14 @@
   line-height: 1.4;
   white-space: normal;
 }
+/* Window-state system variables (TPSTATE and friends) and window settings are
+   not modelled in this build; the status sentence stays visible instead of
+   pretending a persisted window flag exists. */
+.tool-palettes__pending-note {
+  margin: 0;
+  padding: 4px 6px 2px;
+  color: var(--text-muted);
+  font-family: var(--font-ui);
+  font-size: 9.5px;
+  line-height: 1.4;
+}

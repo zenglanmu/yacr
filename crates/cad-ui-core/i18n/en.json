@@ -7538,11 +7538,11 @@
   "toolpalettes.view.apply_to.current": "Current Palette",
   "toolpalettes.view.apply_to.all": "All Palettes",
   "toolpalettes.view.ok": "OK",
-  "toolpalettes.view.ok_hint": "Apply this view and close ({px}px images)",
+  "toolpalettes.view.ok_hint": "Save this view and close ({px}px images)",
   "toolpalettes.view.cancel": "Cancel",
   "toolpalettes.view.none": "—",
   "toolpalettes.view.one_palette": "This build has one palette (Blocks), so both Apply to choices name that same palette.",
-  "toolpalettes.view.note": "The view style and image size last for this session only: this build has no channel that would store palette display settings with the drawing.",
+  "toolpalettes.view.note": "The view style, image size and Apply to choice are saved in the host's user preferences (the toolPalettesView leaf of preference.json) and survive a restart; they are never written to the drawing.",
   "toolpalettes.tool_properties.title": "Tool Properties",
   "toolpalettes.tool_properties.image": "Image:",
   "toolpalettes.tool_properties.name": "Name:",
@@ -9032,5 +9032,11 @@
   "design_center.action.favorites": "Favorites",
   "design_center.pending.note": "Read-only folder browsing: drawing content indexing, Insert, Redefine, Open Drawings, multiple documents, thumbnails, Search and Favorites are not modeled in this build.",
   "design_center.pending.file_open": "Drawing content indexing and opening from here are not modeled; this item is listed as a folder entry only.",
-  "design_center.refusal.no_path": "ADCNAVIGATE needs a folder path. Enter one in the DesignCenter folder field."
+  "design_center.refusal.no_path": "ADCNAVIGATE needs a folder path. Enter one in the DesignCenter folder field.",
+  "references.refusal.unload": "Unload is unavailable: the external-reference table is import-time builder-only and this build has no write API.",
+  "classicxref.action.unload": "Unload",
+  "classicxref.refusal.unload": "classicxref.unload_unsupported: the external-reference table is import-time builder-only with no write API, so unloading an external reference is not available in this build.",
+  "toolpalettes.view.note_session": "This host does not report the Tool Palettes view preference, so the view style, image size and Apply to choice last for this session only and are not saved.",
+  "toolpalettes.view.write_failed": "The host refused to save the view options: {error}",
+  "toolpalettes.tpstate_pending": "Not modelled in this build: TPSTATE, SHOWPALETTESTATE, PALETTEOPAQUE and *_TOOLPALETTEPATH are not system variables here; window open/dock state is not persisted, and only the view preference is saved."
 }

@@ -156,6 +156,7 @@ impl HostCore {
                 };
                 self.apply_zoom_wheel(reversed)
             }
+            CadSettingKey::ToolPalettesView => self.apply_tool_palettes_view(&value),
         }
     }
 
