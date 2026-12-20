@@ -20,11 +20,29 @@ import {
   pdfOptionRow,
   pdfOptionsEntry,
 } from '../src/cad/pdf-options.ts';
+import * as pdfOptions from '../src/cad/pdf-options.ts';
 
 const zh = await readCatalog('zh-CN');
 const en = await readCatalog('en');
 const CJK = /[\u3400-\u4dbf\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]/;
 const PRODUCT_NAME = /AutoCAD|2024/i;
+
+test('the pdf-options module exports every symbol its consumers import', () => {
+  const expected = [
+    'PDF_OPTIONS_MODEL', 'PDF_OPTIONS_STATE_KEYS', 'PDF_OPTION_GROUPS',
+    'PDF_OPTION_ROWS', 'pdfOptionRow', 'pdfOptionsEntry',
+  ];
+  assert.deepEqual(Object.keys(pdfOptions).sort(), [...expected].sort());
+  for (const name of expected) {
+    assert.notEqual(pdfOptions[name], undefined, `${name} must be a runtime export`);
+  }
+  assert.equal(typeof pdfOptions.PDF_OPTIONS_MODEL, 'object');
+  assert.equal(typeof pdfOptions.PDF_OPTIONS_STATE_KEYS, 'object');
+  assert.equal(Array.isArray(pdfOptions.PDF_OPTION_GROUPS), true);
+  assert.equal(Array.isArray(pdfOptions.PDF_OPTION_ROWS), true);
+  assert.equal(typeof pdfOptions.pdfOptionRow, 'function');
+  assert.equal(typeof pdfOptions.pdfOptionsEntry, 'function');
+});
 
 test('the nine PDF Options rows are pinned in order with fixed truth, n/a and pending reasons', () => {
   assert.equal(PDF_OPTIONS_ROWS.length, 9);
