@@ -678,8 +678,9 @@ pub(crate) fn purge_style_refuses_the_current_text_style_name() {
     );
     assert_eq!(undo_depth(&app), depth_before + 1);
 
-    // Whole-category PURGE STYLE also keeps the current style and records no
-    // second history step once no other candidate can be removed.
+    // Whole-category PURGE STYLE refuses both the protected Standard default
+    // and the session's current non-default style, and records no second
+    // history step once no other candidate can be removed.
     let outcome = execute(
         &mut app,
         &mut session,
@@ -687,15 +688,25 @@ pub(crate) fn purge_style_refuses_the_current_text_style_name() {
         CommandPayload::Purge(PurgeTarget::Style),
     )
     .expect("PURGE STYLE is implemented");
-    let refused = outcome
+    let refused: Vec<&str> = outcome
         .diagnostics
         .iter()
-        .find(|diagnostic| diagnostic.code == "purge.style_refused")
-        .expect("the current style is refused in the whole-category form too");
+        .filter(|diagnostic| diagnostic.code == "purge.style_refused")
+        .map(|diagnostic| diagnostic.message.as_str())
+        .collect();
     assert!(
-        refused.message.contains("style.current_undeletable"),
-        "{}",
-        refused.message
+        refused.iter().any(|message| {
+            message.contains("'Standard'") && message.contains("style.standard_undeletable")
+        }),
+        "Standard keeps its default protection: {refused:?}"
+    );
+    let current = refused
+        .iter()
+        .find(|message| message.contains("'NOTES'"))
+        .unwrap_or_else(|| panic!("NOTES should be refused by name: {refused:?}"));
+    assert!(
+        current.contains("style.current_undeletable"),
+        "the current non-default style is refused for being current: {current}"
     );
     assert_eq!(undo_depth(&app), depth_before + 1);
     let drawing = &app.workspace.documents[&DocumentId(1)].drawing;
