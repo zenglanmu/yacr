@@ -1,4 +1,4 @@
-/* Plot dialog modal (AutoCAD 2024-style two columns + footer). Portalled to
+/* Plot dialog modal (reference two columns + footer). Portalled to
    body; chrome tokens keep both themes. Real fields read as readonly values;
    every unmodelled control stays visibly disabled. */
 .plot-dialog__backdrop {
@@ -295,3 +295,35 @@
   font-size: 10.5px;
   line-height: 1.45;
 }
+/* Nested PDF Options dialog (rendered inside the Plot dialog's modal). */
+.plot-dialog__backdrop--nested { z-index: 70; }
+.pdf-options { width: min(560px, calc(100vw - 32px)); }
+.pdf-options__row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.pdf-options__row:last-child { border-bottom: none; }
+.pdf-options__reason {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  margin: 0;
+  color: var(--text-muted);
+  font-family: var(--font-ui);
+  font-size: 10px;
+  line-height: 1.45;
+}
+.pdf-options__state {
+  flex: 0 0 auto;
+  padding: 1px 5px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  color: var(--text-dim);
+  font-size: 9.5px;
+  white-space: nowrap;
+}
+.pdf-options__state[data-state='fixed'] { color: var(--text); }

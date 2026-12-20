@@ -27,12 +27,14 @@ import { Button, IconButton } from './primitives.tsx';
 import { useI18n, useShell } from '../context.ts';
 import { useConfirmDialogFocus } from './confirm-focus.ts';
 import { invoke } from '../host/invoke.ts';
+import { PdfOptionsDialog } from './PdfOptionsDialog.tsx';
+import { PlotOptionsGroup } from './PlotOptionsGroup.tsx';
 import {
   PLOT_EDIT_HINT_KEY,
-  PLOT_OPTION_ROWS,
   PLOT_ORIENTATION_ROWS,
   PLOT_PENDING_HINT_KEY,
   PLOT_PENDING_NOTE_KEY,
+  PLOT_PRINTER_MODEL,
   PLOT_REAL_HINT_KEY,
   PLOT_SCALE_PRESETS,
   formatPlotPreviewNumber,
@@ -49,6 +51,7 @@ import {
   plotOrientationRotation,
   plotScaleSelection,
 } from '../cad/plot-dialog.ts';
+import { pdfOptionsEntry } from '../cad/pdf-options.ts';
 import { pageSetupLibraryNameToken, readPageSetupLibrary } from '../cad/page-setup.ts';
 import type { PageSetupDraft, PageSetupLibrary } from '../cad/page-setup.ts';
 import './plot-dialog.css';
@@ -80,6 +83,16 @@ export function PlotDialog({ onClose }: PlotDialogProps) {
     [shell.status?.documentLabel, shell.status?.loading, shell.status?.activeSpace, shell.status?.layouts],
   );
   const controls = useMemo(() => plotDialogControls(model), [model.editable]);
+  // The PDF Options sub-dialog. Its entry exists only in the Plot-to-file
+  // (PDF-capable) context; the dialog reports the PDF target read-only.
+  const [pdfOptionsOpen, setPdfOptionsOpen] = useState(false);
+  const pdfEntry = useMemo(
+    () => pdfOptionsEntry({
+      hasDocument: model.hasDocument,
+      plotToFile: controls.plotToFile.checked,
+    }),
+    [model.hasDocument, controls.plotToFile.checked],
+  );
   // The edited page setup: `null` means "show the stored record". A successful
   // write clears the draft so the fields re-project from `cad_status` (the host
   // stays the authority for what was stored).
@@ -434,34 +447,30 @@ export function PlotDialog({ onClose }: PlotDialogProps) {
                     id="plot-dialog-printer-name"
                     className="plot-dialog__control"
                     disabled
-                    title={pendingTitle}
+                    title={t(PLOT_PRINTER_MODEL.reasonKey)}
                     aria-describedby="plot-dialog-pending-note"
                   >
-                    <option>{t('plot_dialog.value.none')}</option>
+                    <option>{t('plot_dialog.value.no_device')}</option>
                   </select>
                   <Button
                     size="xs"
                     disabled
-                    title={pendingTitle}
+                    title={t(PLOT_PRINTER_MODEL.reasonKey)}
                     aria-describedby="plot-dialog-pending-note"
                   >
                     {t('plot_dialog.field.properties')}
                   </Button>
                 </div>
-                <p className="plot-dialog__field-line" title={pendingTitle}>
-                  <span className="plot-dialog__label">{t('plot_dialog.field.plotter')}</span>
-                  <span className="plot-dialog__pending-value">{t('plot_dialog.value.none')}</span>
-                </p>
-                <p className="plot-dialog__field-line" title={pendingTitle}>
-                  <span className="plot-dialog__label">{t('plot_dialog.field.where')}</span>
-                  <span className="plot-dialog__pending-value">{t('plot_dialog.value.not_applicable')}</span>
-                </p>
-                <p className="plot-dialog__field-line" title={pendingTitle}>
-                  <span className="plot-dialog__label">{t('plot_dialog.field.description')}</span>
-                  <span className="plot-dialog__pending-value">
-                    {t('plot_dialog.value.printer_description')}
-                  </span>
-                </p>
+                {PLOT_PRINTER_MODEL.lines.map(line => (
+                  <p
+                    key={line.id}
+                    className="plot-dialog__field-line"
+                    title={t(PLOT_PRINTER_MODEL.reasonKey)}
+                  >
+                    <span className="plot-dialog__label">{t(line.labelKey)}</span>
+                    <span className="plot-dialog__pending-value">{t(line.valueKey)}</span>
+                  </p>
+                ))}
                 <label
                   className="plot-dialog__check"
                   title={t(controls.plotToFile.pendingKey ?? PLOT_PENDING_HINT_KEY)}
@@ -475,6 +484,19 @@ export function PlotDialog({ onClose }: PlotDialogProps) {
                   />
                   <span>{t('plot_dialog.field.plot_to_file')}</span>
                 </label>
+                {pdfEntry.visible ? (
+                  <Button
+                    size="xs"
+                    disabled={!pdfEntry.enabled}
+                    title={pdfEntry.pendingKey !== null
+                      ? t(pdfEntry.pendingKey)
+                      : t('plot_dialog.pdf_options_hint')}
+                    data-testid="plot-dialog-pdf-options"
+                    onClick={() => { setPdfOptionsOpen(true); }}
+                  >
+                    {t('plot_dialog.pdf_options')}
+                  </Button>
+                ) : null}
                 <div className="plot-dialog__printer-preview">
                   <div
                     className="plot-dialog__paper-preview"
@@ -837,22 +859,7 @@ export function PlotDialog({ onClose }: PlotDialogProps) {
                 </div>
               </section>
 
-              <section
-                className="plot-dialog__group"
-                aria-labelledby="plot-dialog-plot-options-heading"
-                data-testid="plot-dialog-plot-options"
-              >
-                <h3 id="plot-dialog-plot-options-heading" className="plot-dialog__group-title">
-                  {t('plot_dialog.group.plot_options')}
-                  <span className="plot-dialog__tag">{t('plot_dialog.pending.tag')}</span>
-                </h3>
-                {PLOT_OPTION_ROWS.map(row => (
-                  <label key={row.id} className="plot-dialog__check" title={pendingTitle}>
-                    <input type="checkbox" disabled aria-describedby="plot-dialog-pending-note" />
-                    <span>{t(row.labelKey)}</span>
-                  </label>
-                ))}
-              </section>
+              <PlotOptionsGroup />
 
               <section
                 className="plot-dialog__group"
@@ -972,6 +979,9 @@ export function PlotDialog({ onClose }: PlotDialogProps) {
             aria-describedby="plot-dialog-pending-note"
           />
         </footer>
+        {pdfOptionsOpen ? (
+          <PdfOptionsDialog onClose={() => setPdfOptionsOpen(false)} />
+        ) : null}
       </div>
     </div>,
     document.body,
