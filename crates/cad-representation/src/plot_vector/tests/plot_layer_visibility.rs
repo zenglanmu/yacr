@@ -192,16 +192,37 @@ fn visibility_fixture() -> cad_db::DrawingDatabase {
         .unwrap();
     let block_space = SpaceId::Block(BlockId(9));
     builder
-        .insert_entity(line(301, 0, block_space, (5.0, 5.0), (15.0, 5.0), 1))
+        .insert_entity(line(
+            301,
+            0,
+            block_space.clone(),
+            (5.0, 5.0),
+            (15.0, 5.0),
+            1,
+        ))
         .unwrap();
     builder
-        .insert_entity(line(302, 2, block_space, (5.0, 6.0), (15.0, 6.0), 2))
+        .insert_entity(line(
+            302,
+            2,
+            block_space.clone(),
+            (5.0, 6.0),
+            (15.0, 6.0),
+            2,
+        ))
         .unwrap();
     builder
-        .insert_entity(text(303, 3, block_space, (5.0, 7.0), 3))
+        .insert_entity(text(303, 3, block_space.clone(), (5.0, 7.0), 3))
         .unwrap();
     builder
-        .insert_entity(line(304, 1, block_space, (5.0, 8.0), (15.0, 8.0), 4))
+        .insert_entity(line(
+            304,
+            1,
+            block_space.clone(),
+            (5.0, 8.0),
+            (15.0, 8.0),
+            4,
+        ))
         .unwrap();
     builder.insert_entity(insert(201, 1, 9, 1)).unwrap();
     builder.insert_entity(insert(202, 2, 9, 2)).unwrap();
@@ -211,19 +232,47 @@ fn visibility_fixture() -> cad_db::DrawingDatabase {
         .unwrap();
     let paper = SpaceId::Paper(LayoutId(1));
     builder
-        .insert_entity(line(101, 0, paper, (20.0, 200.0), (80.0, 200.0), 10))
+        .insert_entity(line(
+            101,
+            0,
+            paper.clone(),
+            (20.0, 200.0),
+            (80.0, 200.0),
+            10,
+        ))
         .unwrap();
     builder
-        .insert_entity(line(102, 1, paper, (20.0, 205.0), (80.0, 205.0), 11))
+        .insert_entity(line(
+            102,
+            1,
+            paper.clone(),
+            (20.0, 205.0),
+            (80.0, 205.0),
+            11,
+        ))
         .unwrap();
     builder
-        .insert_entity(line(103, 2, paper, (20.0, 210.0), (80.0, 210.0), 12))
+        .insert_entity(line(
+            103,
+            2,
+            paper.clone(),
+            (20.0, 210.0),
+            (80.0, 210.0),
+            12,
+        ))
         .unwrap();
     builder
-        .insert_entity(text(104, 3, paper, (20.0, 215.0), 13))
+        .insert_entity(text(104, 3, paper.clone(), (20.0, 215.0), 13))
         .unwrap();
     builder
-        .insert_entity(line(105, 3, paper, (20.0, 220.0), (80.0, 220.0), 14))
+        .insert_entity(line(
+            105,
+            3,
+            paper.clone(),
+            (20.0, 220.0),
+            (80.0, 220.0),
+            14,
+        ))
         .unwrap();
     builder.finish().unwrap()
 }

@@ -208,16 +208,39 @@ fn fixture(include_hidden: bool) -> cad_db::DrawingDatabase {
         .unwrap();
     let block_space = cad_domain::SpaceId::Block(cad_domain::BlockId(9));
     builder
-        .insert_entity(line(301, 0, block_space, (5.0, 5.0), (15.0, 5.0), 1))
+        .insert_entity(line(
+            301,
+            0,
+            block_space.clone(),
+            (5.0, 5.0),
+            (15.0, 5.0),
+            1,
+        ))
         .unwrap();
     builder
-        .insert_entity(line(304, 1, block_space, (5.0, 8.0), (15.0, 8.0), 4))
+        .insert_entity(line(
+            304,
+            1,
+            block_space.clone(),
+            (5.0, 8.0),
+            (15.0, 8.0),
+            4,
+        ))
         .unwrap();
     if include_hidden {
         builder
-            .insert_entity(line(302, 2, block_space, (5.0, 6.0), (15.0, 6.0), 2))
+            .insert_entity(line(
+                302,
+                2,
+                block_space.clone(),
+                (5.0, 6.0),
+                (15.0, 6.0),
+                2,
+            ))
             .unwrap();
-        builder.insert_entity(text(303, 3, block_space, 3)).unwrap();
+        builder
+            .insert_entity(text(303, 3, block_space.clone(), 3))
+            .unwrap();
     }
     // INSERT on NORMAL keeps its layer-0 member (301) and NORMAL member (304).
     builder.insert_entity(insert(201, 1, 9, 1)).unwrap();
@@ -238,35 +261,65 @@ fn fixture(include_hidden: bool) -> cad_db::DrawingDatabase {
 
     let sheet = cad_domain::SpaceId::Paper(cad_domain::LayoutId(1));
     builder
-        .insert_entity(line(101, 0, sheet, (20.0, 200.0), (80.0, 200.0), 10))
+        .insert_entity(line(
+            101,
+            0,
+            sheet.clone(),
+            (20.0, 200.0),
+            (80.0, 200.0),
+            10,
+        ))
         .unwrap();
     builder
-        .insert_entity(line(102, 1, sheet, (20.0, 205.0), (80.0, 205.0), 11))
+        .insert_entity(line(
+            102,
+            1,
+            sheet.clone(),
+            (20.0, 205.0),
+            (80.0, 205.0),
+            11,
+        ))
         .unwrap();
     if include_hidden {
         builder
-            .insert_entity(line(103, 2, sheet, (20.0, 210.0), (80.0, 210.0), 12))
+            .insert_entity(line(
+                103,
+                2,
+                sheet.clone(),
+                (20.0, 210.0),
+                (80.0, 210.0),
+                12,
+            ))
             .unwrap();
-        builder.insert_entity(text(104, 3, sheet, 13)).unwrap();
         builder
-            .insert_entity(line(105, 3, sheet, (20.0, 220.0), (80.0, 220.0), 14))
+            .insert_entity(text(104, 3, sheet.clone(), 13))
+            .unwrap();
+        builder
+            .insert_entity(line(
+                105,
+                3,
+                sheet.clone(),
+                (20.0, 220.0),
+                (80.0, 220.0),
+                14,
+            ))
             .unwrap();
     }
     // Layout 2 carries an off-layer paper line; Layout 3 a frozen-layer one.
     let second = cad_domain::SpaceId::Paper(cad_domain::LayoutId(2));
     let third = cad_domain::SpaceId::Paper(cad_domain::LayoutId(3));
     builder
-        .insert_entity(line(111, 1, second, (20.0, 60.0), (80.0, 60.0), 20))
+        .insert_entity(line(111, 1, second.clone(), (20.0, 60.0), (80.0, 60.0), 20))
         .unwrap();
     builder
-        .insert_entity(line(121, 1, third, (20.0, 60.0), (80.0, 60.0), 30))
+        .insert_entity(line(121, 1, third.clone(), (20.0, 60.0), (80.0, 60.0), 30))
         .unwrap();
     if include_hidden {
         builder
-            .insert_entity(line(112, 2, second, (20.0, 65.0), (80.0, 65.0), 21))
+            .insert_entity(line(112, 2, second.clone(), (20.0, 65.0), (80.0, 65.0), 21))
             .unwrap();
         builder
-            .insert_entity(line(122, 3, third, (20.0, 65.0), (80.0, 65.0), 31))
+            .insert_entity(line(122, 3, third.clone(), (20.0, 65.0), (80.0, 65.0), 31))
             .unwrap();
     }
     builder.finish().unwrap()
