@@ -7,7 +7,7 @@
 //! |---|---|
 //! | `0` | the display options are turned off |
 //! | `1` | a badge displays when hovering over objects that overlap |
-//! | `2` | the badge displays **and** the Selection dialog box (Windows only) displays when one of the overlapping objects is selected |
+//! | `2` | the badge displays **and** the Selection dialog box displays when one of the overlapping objects is selected (Windows only in the reference product) |
 //! | negative | selection cycling is turned **off**, but the setting is stored |
 //!
 //! `Ctrl+W` toggles the current setting on and off. The documented negative-value
@@ -24,10 +24,11 @@
 //! ([`crate::picking::pick_candidates_at_screen`]); the candidate count the chrome
 //! shows comes from it and is never fabricated.
 //!
-//! **Not modelled:** value `2`'s Windows-only Selection *dialog box*. The value is
-//! stored and reported verbatim, and the cycling UI in this build is the status
-//! bar's candidate readout plus `Shift+Space`, which is the same for `1` and `2`.
-//! Nothing claims the dialog exists on this platform.
+//! The host stores and reports `2` verbatim like any other value. The desktop
+//! chrome projects the real overlapping candidate rows into a floating
+//! candidate dialog for `2` (and a fixed-position candidate list box for `1`),
+//! built from `cad_status.selectionCycling.candidateRows`; the reference
+//! product's Windows-only dialog box is not reimplemented natively here.
 //!
 //! Accepted domain: exactly `-2 ..= 2`. AutoCAD documents the four meaningful
 //! integers; any other integer is refused by name (`selectioncycling.invalid_value`)
@@ -48,9 +49,9 @@ impl SessionState {
     /// `SELECTIONCYCLING` `1`: a badge displays when hovering over overlapping
     /// objects.
     pub const SELECTION_CYCLING_BADGE: i16 = 1;
-    /// `SELECTIONCYCLING` `2`: the badge plus the Windows-only Selection dialog
-    /// box. This build stores the value and shows the same badge; the dialog box
-    /// itself is not implemented (see the module docs).
+    /// `SELECTIONCYCLING` `2`: the badge plus the candidate dialog. The host
+    /// stores the value verbatim; the desktop chrome opens its floating
+    /// candidate dialog from the real `candidateRows` (see the module docs).
     pub const SELECTION_CYCLING_BADGE_AND_DIALOG: i16 = 2;
 
     /// The session `SELECTIONCYCLING` value, verbatim.
@@ -95,8 +96,9 @@ impl SessionState {
         if !(Self::SELECTION_CYCLING_MIN..=Self::SELECTION_CYCLING_MAX).contains(&value) {
             return Err(CadError::InvalidInput(format!(
                 "selectioncycling.invalid_value: SELECTIONCYCLING needs one integer in {}..={} \
-                 (0 off, 1 badge, 2 badge + Windows selection dialog, negative = off but the \
-                 setting is stored), got {value}; nothing was written",
+                 (0 off, 1 badge + candidate list box, 2 opens the candidate dialog instead of \
+                 the list box, negative = off but the setting is stored), got {value}; nothing \
+                 was written",
                 Self::SELECTION_CYCLING_MIN,
                 Self::SELECTION_CYCLING_MAX
             )));

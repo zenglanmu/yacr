@@ -3,9 +3,11 @@
 //
 // The block is additive: an older host omits it and every reader renders
 // nothing. When it is present every field is validated strictly — a wrong
-// value, a mismatched `enabled` flag, an index outside the stack, or a
-// `candidateRows` array that is not exactly one real label per candidate is a
-// contract violation, never a guessed state or a fabricated row.
+// value, a mismatched `enabled` flag, an overlap stack claimed while the
+// variable is off, an index outside the stack (or for fewer than two
+// candidates, which is never a cycle), or a `candidateRows` array that is not
+// exactly one real label per candidate is a contract violation, never a
+// guessed state or a fabricated row.
 import type {
   CadSelectionCycleCandidate,
   CadSelectionCycling,
@@ -63,8 +65,15 @@ export function parseSelectionCyclingBlock(raw: unknown): CadSelectionCycling | 
   if (typeof enabled !== 'boolean' || enabled !== value > 0) return null;
   if (typeof candidates !== 'number' || !Number.isInteger(candidates)
     || candidates < 0 || candidates > MAX_SELECTION_CYCLE_CANDIDATES) return null;
-  if (index !== null && (typeof index !== 'number' || !Number.isInteger(index)
-    || index < 0 || index >= candidates)) return null;
+  // The host projects an empty stack while the variable is off (`0` and the
+  // remembered-off negatives): a claimed overlap stack contradicts `value`.
+  if (value <= 0 && candidates !== 0) return null;
+  if (index !== null) {
+    if (typeof index !== 'number' || !Number.isInteger(index)
+      || index < 0 || index >= candidates) return null;
+    // A cycling step only exists for a real overlap of at least two objects.
+    if (candidates < 2) return null;
+  }
   if (candidateRows !== undefined) {
     if (!Array.isArray(candidateRows) || candidateRows.length !== candidates) return null;
     for (let position = 0; position < candidateRows.length; position += 1) {

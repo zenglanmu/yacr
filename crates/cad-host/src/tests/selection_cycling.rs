@@ -307,3 +307,121 @@ fn a_disabled_variable_or_a_single_object_is_a_named_no_op() {
         "the no-op names the missing overlap: {text}"
     );
 }
+
+#[test]
+fn a_step_without_a_live_cursor_is_refused_by_name() {
+    let core = hover_core();
+    let _lines = add_coincident_lines(&core);
+    core.controller.borrow_mut().fit().expect("fits");
+    with_cycling(&core, 1);
+    // No MoveCursor has been dispatched, so there is no live cursor to resolve
+    // a pickbox at; the step refuses by name instead of selecting anything.
+    dispatch_pointer(&core, InteractionRequest::CycleSelection);
+    assert!(
+        core.controller.borrow().session.selection.is_empty(),
+        "no live cursor means no candidate is selected"
+    );
+    let message = core.last_status().expect("a named status sentence");
+    let text = format!("{message:?}");
+    assert!(
+        text.contains("selectioncycling.no_cursor"),
+        "the refusal names the missing cursor: {text}"
+    );
+    assert_eq!(core.selection_cycling_candidates(), (0, None));
+}
+
+#[test]
+fn moving_the_cursor_off_the_overlap_clears_the_live_step_and_stack() {
+    let core = hover_core();
+    let _lines = add_coincident_lines(&core);
+    core.controller.borrow_mut().fit().expect("fits");
+    with_cycling(&core, 1);
+    let overlap = screen_of(&core, p(5500.0, 5000.0));
+    dispatch_pointer(&core, hover_cursor(&core, overlap));
+    dispatch_pointer(&core, InteractionRequest::CycleSelection);
+    assert_eq!(core.selection_cycling_candidates(), (2, Some(1)));
+
+    // The same pointer moved into empty space (well outside the pickbox): the
+    // step belongs to the old pickbox, and the real new hover stack is empty.
+    let empty = screen_of(&core, p(500.0, 4500.0));
+    dispatch_pointer(&core, hover_cursor(&core, empty));
+    assert_eq!(
+        core.selection_cycling_candidates(),
+        (0, None),
+        "the status/list stop reporting the old index and stack"
+    );
+    assert!(
+        core.selection_cycling_candidate_refs().is_empty(),
+        "no stale candidate labels survive a cursor move beyond the aperture"
+    );
+}
+
+#[test]
+fn turning_cycling_off_forgets_the_live_step_and_hover_stack() {
+    let core = hover_core();
+    let _lines = add_coincident_lines(&core);
+    core.controller.borrow_mut().fit().expect("fits");
+    with_cycling(&core, 1);
+    let pixel = screen_of(&core, p(5500.0, 5000.0));
+    dispatch_pointer(&core, hover_cursor(&core, pixel));
+    dispatch_pointer(&core, InteractionRequest::CycleSelection);
+    assert_eq!(core.selection_cycling_candidates(), (2, Some(1)));
+
+    // `Ctrl+W`/`SETVAR` stores the remembered-off negative value: nothing may
+    // be reported while it is off, and switching it back on never resurrects
+    // the old index or stack.
+    with_cycling(&core, -1);
+    assert_eq!(core.selection_cycling_candidates(), (0, None));
+    with_cycling(&core, 1);
+    assert_eq!(
+        core.selection_cycling_candidates(),
+        (0, None),
+        "turning cycling off forgets the step and the recorded overlap"
+    );
+    assert!(core.selection_cycling_candidate_refs().is_empty());
+}
+
+#[test]
+fn escape_ends_the_live_cycling_step_without_fabricating_an_index() {
+    let core = hover_core();
+    let _lines = add_coincident_lines(&core);
+    core.controller.borrow_mut().fit().expect("fits");
+    with_cycling(&core, 1);
+    let pixel = screen_of(&core, p(5500.0, 5000.0));
+    dispatch_pointer(&core, hover_cursor(&core, pixel));
+    dispatch_pointer(&core, InteractionRequest::CycleSelection);
+    assert_eq!(core.selection_cycling_candidates(), (2, Some(1)));
+
+    dispatch_pointer(&core, InteractionRequest::Cancel);
+    assert_eq!(
+        core.selection_cycling_candidates(),
+        (0, None),
+        "Esc ends the live step and clears the hover overlay it described"
+    );
+}
+
+#[test]
+fn a_drawing_edit_invalidates_the_step_identity() {
+    let core = hover_core();
+    let _lines = add_coincident_lines(&core);
+    core.controller.borrow_mut().fit().expect("fits");
+    with_cycling(&core, 1);
+    let pixel = screen_of(&core, p(5500.0, 5000.0));
+    dispatch_pointer(&core, hover_cursor(&core, pixel));
+    dispatch_pointer(&core, InteractionRequest::CycleSelection);
+    assert_eq!(core.selection_cycling_candidates(), (2, Some(1)));
+
+    // Any drawing edit changes the scene identity the step was resolved
+    // against: the old index no longer names the current stack.
+    {
+        let mut controller = core.controller.borrow_mut();
+        controller
+            .create_line(p(8000.0, 8000.0), p(8100.0, 8000.0))
+            .unwrap();
+    }
+    assert_eq!(
+        core.selection_cycling_candidates().1,
+        None,
+        "a step from another scene identity is not reported as live"
+    );
+}

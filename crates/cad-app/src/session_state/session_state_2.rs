@@ -193,10 +193,11 @@ pub struct SessionState {
     ///
     /// Session/registry state only: writing it never touches the drawing, the
     /// revision or `cad-history`. `0` turns the overlapping-object display options
-    /// off, `1` shows a badge, `2` stores the badge plus the Windows-only
-    /// Selection dialog box (the dialog itself is not implemented here), and a
-    /// negative value is the documented "off, but the setting is stored". The
-    /// chrome reads this token; it never mirrors it locally.
+    /// off, `1` shows a badge plus the fixed candidate list box, `2` opens the
+    /// floating candidate dialog instead of the list box (both drawn from the
+    /// real candidate rows), and a negative value is the documented "off, but
+    /// the setting is stored". The chrome reads this token; it never mirrors it
+    /// locally.
     pub(crate) selection_cycling: i16,
     /// The session `PICKADD` value (`PICKADD`), default
     /// [`SessionState::DEFAULT_PICKADD`] = **2** (add mode; the documented

@@ -392,15 +392,18 @@ impl CadSession {
                 self.accept_session_mode()
             }
             // `SELECTIONCYCLING` is the overlapping-object display token Ctrl+W
-            // flips: `0` off, `1` badge, `2` badge + the Windows-only Selection
-            // dialog box (stored, not implemented here), negative = off but the
-            // setting is stored. Session-only: no drawing write, revision or undo.
+            // flips: `0` off, `1` badge + candidate list box, `2` opens the
+            // floating candidate dialog instead of the list box (drawn by the
+            // chrome from the real candidate rows), negative = off but the
+            // setting is stored. Session-only: no drawing write, revision or
+            // undo.
             "SELECTIONCYCLING" => {
                 let Some(value) = cad_app::SessionState::parse_selection_cycling(value) else {
                     return self.refuse_argument(format!(
                         "setvar.invalid_value: SELECTIONCYCLING needs one integer in -2..=2 (0 \
-                         off, 1 badge, 2 badge + Windows selection dialog, negative = off but the \
-                         setting is stored), got '{value}'; nothing was written"
+                         off, 1 badge + candidate list box, 2 opens the candidate dialog \
+                         instead of the list box, negative = off but the setting is stored), \
+                         got '{value}'; nothing was written"
                     ));
                 };
                 self.core.record_command(SETVAR_SELECTOR);

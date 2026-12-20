@@ -65,9 +65,22 @@ test('the block is tolerated when absent and validated strictly when present', (
     { value: 1, enabled: true, candidates: 2, index: 2 },
     { value: 1, enabled: true, candidates: 2, index: -1 },
     { value: 1, enabled: true, candidates: 2, index: 1.5 },
+    // The host projects an empty stack while the variable is off; a claimed
+    // overlap contradicting `value` is refused.
+    { value: 0, enabled: false, candidates: 2, index: null },
+    { value: -1, enabled: false, candidates: 1, index: null },
+    // A cycling step cannot exist for fewer than two candidates.
+    { value: 1, enabled: true, candidates: 1, index: 0 },
   ]) {
     assert.equal(statusSelectionCycling({ selectionCycling: bad }), null, JSON.stringify(bad));
   }
+  // A single object under the pickbox is a valid, idle stack (no step yet).
+  assert.deepEqual(
+    statusSelectionCycling({
+      selectionCycling: { value: 1, enabled: true, candidates: 1, index: null },
+    }),
+    { value: 1, enabled: true, candidates: 1, index: null },
+  );
 });
 
 test('parseCadStatus accepts the real block and refuses a malformed one', () => {
@@ -81,6 +94,8 @@ test('parseCadStatus accepts the real block and refuses a malformed one', () => 
     { value: 1, enabled: false, candidates: 0, index: null },
     { value: 1, enabled: true, candidates: 2, index: 2 },
     { value: 1, enabled: true, candidates: -1, index: null },
+    { value: 0, enabled: false, candidates: 2, index: null },
+    { value: 1, enabled: true, candidates: 1, index: 0 },
     null,
     'on',
   ]) {

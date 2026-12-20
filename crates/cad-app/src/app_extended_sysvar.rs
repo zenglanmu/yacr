@@ -125,9 +125,10 @@ pub const MODELLED_SYSTEM_VARIABLES: [&str; 42] = [
     "QPMODE",
     "QPLOCATION",
     // `SELECTIONCYCLING` controls the overlapping-object display options: `0`
-    // off, `1` badge, `2` badge + the Windows-only Selection dialog box (stored,
-    // the dialog itself is not implemented here) and a negative value = off but
-    // the setting is stored (Ctrl+W's toggle). Session/registry state only.
+    // off, `1` badge + candidate list box, `2` opens the floating candidate
+    // dialog instead of the list box (rendered by the chrome from the real
+    // candidate rows) and a negative value = off but the setting is stored
+    // (Ctrl+W's toggle). Session/registry state only.
     "SELECTIONCYCLING",
     // `PICKADD` controls whether an ordinary click adds to or replaces the
     // current selection set: `0` replace (Shift adds), `1` add (Shift removes),

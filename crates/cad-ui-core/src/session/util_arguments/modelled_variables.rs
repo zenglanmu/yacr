@@ -26,10 +26,11 @@ pub(crate) const MODELLED_VARIABLES: &[&str] = &[
     "QPMODE",
     "QPLOCATION",
     // `SELECTIONCYCLING` is the session/registry token behind overlapping-object
-    // selection cycling: `0` off, `1` badge, `2` badge + the Windows-only
-    // Selection dialog box (stored; the dialog itself is not implemented here)
-    // and a negative value = off but the setting is stored (Ctrl+W's toggle).
-    // Session-only: the write never touches the drawing, a revision or undo.
+    // selection cycling: `0` off, `1` badge + candidate list box, `2` opens
+    // the floating candidate dialog instead of the list box (drawn by the
+    // chrome from the real candidate rows) and a negative value = off but the
+    // setting is stored (Ctrl+W's toggle). Session-only: the write never
+    // touches the drawing, a revision or undo.
     "SELECTIONCYCLING",
     // `PICKADD` controls whether an ordinary click adds to or replaces the
     // current selection set: `0` replace (Shift adds), `1` add (Shift removes),
