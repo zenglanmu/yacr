@@ -62,13 +62,14 @@ export type LayerStateManagerActionId =
  * * `real` — dispatches a real host write: `New...` focuses the inline form that
  *   saves through `LAYERSTATE SAVE <name>`, `Update` re-saves the current layer
  *   table under the selected name (the host replaces that snapshot), `Delete`
- *   uses the two-step confirmation and `LAYERSTATE DELETE <name>`.
+ *   uses the two-step confirmation and `LAYERSTATE DELETE <name>`, `Export...`
+ *   runs `LAYERSTATE EXPORT <name> <path.las>`, and `Import...` runs
+ *   `LAYERSTATE IMPORT <path.las> [REPLACE]`.
  * * `shell` — opens an honest read-only shell: `Edit...` renders the Edit Layer
  *   State dialog with the state's real name and captured layer count, and every
  *   per-layer field disabled pending. The shell never writes.
  * * `pending` — disabled button whose `pendingKey` names the precise missing
- *   host capability (`Rename`, `Import...`, `Export...`); it never produces a
- *   command or a fake success.
+ *   host capability (`Rename`); it never produces a command or a fake success.
  */
 export type LayerStateManagerActionKind = 'real' | 'shell' | 'pending';
 
@@ -98,8 +99,8 @@ export const LAYER_STATE_MANAGER_ACTIONS: readonly LayerStateManagerAction[] = [
   { id: 'edit', labelKey: 'layers.states.edit', kind: 'shell', pendingKey: 'layers.states.pending_edit' },
   { id: 'rename', labelKey: 'layers.states.rename', kind: 'pending', pendingKey: 'layers.states.pending_rename' },
   { id: 'delete', labelKey: 'layers.states.delete', kind: 'real', pendingKey: null },
-  { id: 'import', labelKey: 'layers.states.import', kind: 'pending', pendingKey: 'layers.states.pending_import' },
-  { id: 'export', labelKey: 'layers.states.export', kind: 'pending', pendingKey: 'layers.states.pending_export' },
+  { id: 'import', labelKey: 'layers.states.import', kind: 'real', pendingKey: null },
+  { id: 'export', labelKey: 'layers.states.export', kind: 'real', pendingKey: null },
 ];
 
 /**
@@ -188,6 +189,131 @@ export function layerStateCommand(action: LayerStateAction, name: unknown): stri
   return null;
 }
 
+/** Trim and validate a state name carried by a quoted file-command token. */
+function fileStateName(name: unknown): string | null {
+  if (typeof name !== 'string') return null;
+  const trimmed = name.trim();
+  if (!trimmed || /[\u0000-\u001f\u007f"]/.test(trimmed)) return null;
+  return trimmed;
+}
+
+/** Trim and validate a `.las` path (NUL/control characters and quotes refused). */
+function lasPath(path: unknown): string | null {
+  if (typeof path !== 'string') return null;
+  const trimmed = path.trim();
+  if (!trimmed || /[\u0000-\u001f\u007f"]/.test(trimmed)) return null;
+  return /\.las$/i.test(trimmed) ? trimmed : null;
+}
+
+function quotedToken(token: string): string {
+  return `"${token}"`;
+}
+
+/**
+ * The `LAYERSTATE EXPORT "<name>" "<path.las>"` line, or `null` when the name
+ * or path cannot be carried by the quoted two-token grammar.
+ */
+export function layerStateExportCommand(name: unknown, path: unknown): string | null {
+  const state = fileStateName(name);
+  const destination = lasPath(path);
+  if (state === null || destination === null) return null;
+  return `${LAYERSTATE_COMMAND} EXPORT ${quotedToken(state)} ${quotedToken(destination)}`;
+}
+
+/**
+ * The `LAYERSTATE IMPORT "<path.las>" [REPLACE]` line, or `null` when the path
+ * is empty/control-bearing or does not end in `.las`.
+ */
+export function layerStateImportCommand(path: unknown, replace: boolean): string | null {
+  const source = lasPath(path);
+  if (source === null) return null;
+  return `${LAYERSTATE_COMMAND} IMPORT ${quotedToken(source)}${replace ? ' REPLACE' : ''}`;
+}
+
+/** One parsed `layerstate.exported:` / `layerstate.imported:` status line. */
+export type LayerStateFileStatus =
+  | { readonly kind: 'exported'; readonly name: string; readonly path: string; readonly bytes: number }
+  | { readonly kind: 'imported'; readonly name: string; readonly path: string; readonly replace: boolean };
+
+/**
+ * Parse the host's own post-write status line (never the command ack). Any
+ * malformed or partial JSON is `null`.
+ */
+export function parseLayerStateFileStatus(text: unknown): LayerStateFileStatus | null {
+  if (typeof text !== 'string') return null;
+  const trimmed = text.trim();
+  const exportedPrefix = 'layerstate.exported: ';
+  const importedPrefix = 'layerstate.imported: ';
+  const exported = trimmed.startsWith(exportedPrefix);
+  const imported = trimmed.startsWith(importedPrefix);
+  if (!exported && !imported) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(trimmed.slice((exported ? exportedPrefix : importedPrefix).length));
+  } catch {
+    return null;
+  }
+  const fields = recordOf(parsed);
+  if (!fields || typeof fields.name !== 'string' || typeof fields.path !== 'string') return null;
+  if (exported) {
+    const bytes = fields.bytes;
+    if (typeof bytes !== 'number' || !Number.isSafeInteger(bytes) || bytes < 0) return null;
+    return { kind: 'exported', name: fields.name, path: fields.path, bytes };
+  }
+  if (typeof fields.replace !== 'boolean') return null;
+  return { kind: 'imported', name: fields.name, path: fields.path, replace: fields.replace };
+}
+
+/** Confirm an export status names the selected state and the exact path. */
+export function confirmLayerStateExportStatus(
+  text: unknown,
+  name: unknown,
+  path: unknown,
+): { readonly kind: 'ok'; readonly bytes: number } | { readonly kind: 'none' } {
+  const status = parseLayerStateFileStatus(text);
+  if (!status || status.kind !== 'exported') return { kind: 'none' };
+  if (status.name !== fileStateName(name) || status.path !== lasPath(path)) return { kind: 'none' };
+  return { kind: 'ok', bytes: status.bytes };
+}
+
+/** Confirm an import status names the requested path and replace flag. */
+export function confirmLayerStateImportStatus(
+  text: unknown,
+  path: unknown,
+  replace: boolean,
+): { readonly kind: 'ok'; readonly name: string } | { readonly kind: 'none' } {
+  const status = parseLayerStateFileStatus(text);
+  if (!status || status.kind !== 'imported') return { kind: 'none' };
+  if (status.path !== lasPath(path) || status.replace !== replace) return { kind: 'none' };
+  return { kind: 'ok', name: status.name };
+}
+
+/** The result of checking one import read-back against the host answer. */
+export type LayerStateImportVerdict =
+  | { readonly kind: 'ok'; readonly layerCount: number }
+  | { readonly kind: 'conflict' }
+  | { readonly kind: 'missing' }
+  | { readonly kind: 'not_newest'; readonly layerCount: number };
+
+/**
+ * Check one import read-back: the state must be listed as the newest row
+ * (import appends/re-appends it), and a non-REPLACE import must not have found
+ * a pre-existing state under the same name.
+ */
+export function confirmLayerStateImport(
+  before: LayerStatesAnswer,
+  after: LayerStatesAnswer,
+  name: unknown,
+  replace: boolean,
+): LayerStateImportVerdict {
+  const row = findLayerStateRow(after, name);
+  if (!row) return { kind: 'missing' };
+  if (!replace && findLayerStateRow(before, name)) return { kind: 'conflict' };
+  const newest = after.states[after.states.length - 1];
+  if (!newest || newest.name !== row.name) return { kind: 'not_newest', layerCount: row.layerCount };
+  return { kind: 'ok', layerCount: row.layerCount };
+}
+
 /**
  * The real `Update` write: re-save the current layer table **under the selected
  * state's own name**.
@@ -267,9 +393,12 @@ export function confirmLayerStateUpdate(
 export function isLayerStateError(text: unknown): boolean {
   if (typeof text !== 'string') return false;
   const lower = text.toLowerCase();
+  if (lower.startsWith('layerstate.exported:') || lower.startsWith('layerstate.imported:')) {
+    return false;
+  }
   return lower.startsWith('layerstate.') || lower.startsWith('layerstate:')
     || lower.startsWith('layerstate ') || lower.includes('layerstate.')
-    || lower.includes('unsupported-runtime: layerstates');
+    || lower.includes('unsupported-runtime: layerstate');
 }
 
 /** Read the latest host answer once, tolerating a just-queued write. */

@@ -87,6 +87,19 @@
   align-items: center;
   gap: 6px;
 }
+.layer-states__file-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  background: var(--chrome-2);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+}
+.layer-states__file-form .layer-states__name {
+  flex: 1 1 180px;
+}
 .layer-states__name-label {
   color: var(--text-dim);
   font-family: var(--font-ui);

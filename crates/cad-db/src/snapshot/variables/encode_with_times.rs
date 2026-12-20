@@ -242,6 +242,24 @@ pub(crate) fn encode_layer_states(states: &crate::DocumentLayerStates) -> Value 
         .map(|state| {
             let mut map = Map::new();
             map.insert("name".to_string(), Value::from(state.name.as_str()));
+            if !state.description.is_empty() {
+                map.insert(
+                    "description".to_string(),
+                    Value::from(state.description.as_str()),
+                );
+            }
+            if state.restore_mask != crate::LAYER_STATE_RESTORE_MASK_ALL {
+                map.insert(
+                    "restore_mask".to_string(),
+                    Value::from(i64::from(state.restore_mask)),
+                );
+            }
+            if state.space_raw != crate::LAYER_STATE_SPACE_MODEL {
+                map.insert(
+                    "space_raw".to_string(),
+                    Value::from(i64::from(state.space_raw)),
+                );
+            }
             map.insert(
                 "active_layer".to_string(),
                 crate::snapshot::tables::pid(&state.active_layer),

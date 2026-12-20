@@ -402,6 +402,29 @@ impl Reader {
             let context = format!("{} {variable}", self.context);
             let mut reader = Reader::new(&row, &context)?;
             let name = reader.string("name")?;
+            let description = reader.opt_string_if_present("description")?.unwrap_or_default();
+            let restore_mask = reader
+                .opt_integer_if_present("restore_mask")?
+                .map(|raw| {
+                    i32::try_from(raw).map_err(|_| {
+                        reader.error(format!(
+                            "restore_mask: {raw} is out of range for a 32-bit mask"
+                        ))
+                    })
+                })
+                .transpose()?
+                .unwrap_or(crate::LAYER_STATE_RESTORE_MASK_ALL);
+            let space_raw = reader
+                .opt_integer_if_present("space_raw")?
+                .map(|raw| {
+                    u8::try_from(raw).map_err(|_| {
+                        reader.error(format!(
+                            "space_raw: {raw} is out of range for a raw space byte"
+                        ))
+                    })
+                })
+                .transpose()?
+                .unwrap_or(crate::LAYER_STATE_SPACE_MODEL);
             let active_layer = reader.layer_id("active_layer")?;
             let layers = match reader.take("layers")? {
                 Value::Array(rows) => rows,
@@ -427,6 +450,9 @@ impl Reader {
             reader.finish()?;
             states.push(crate::NamedLayerStateRecord {
                 name,
+                description,
+                restore_mask,
+                space_raw,
                 attributes,
                 active_layer,
                 overrides,

@@ -162,7 +162,9 @@ pub struct RenameCommand {
     pub new: String,
 }
 /// The option of a typed `LAYERSTATE <option>` line: `SAVE <name>`,
-/// `RESTORE <name>`, `LIST` or `DELETE <name>` (grammar in `cad-ui-core`).
+/// `RESTORE <name>`, `LIST`, `DELETE <name>`, `EXPORT <name> <path.las>` or
+/// `IMPORT <path.las> [REPLACE]` (grammar in `cad-ui-core`; the two file
+/// options are handled by the session's host-file bridge).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LayerStateCommand {
     /// Snapshot the layer attributes, active layer and overrides.
@@ -174,6 +176,9 @@ pub enum LayerStateCommand {
     List,
     /// Drop one saved snapshot.
     Delete(String),
+    /// Import one decoded `.las` state (with the `REPLACE` decision) into the
+    /// session store after the drawing-level validation.
+    Import(crate::layer_state_las::LayerStateImportCommand),
 }
 /// The camera target of a typed `VPOINT` line.
 ///

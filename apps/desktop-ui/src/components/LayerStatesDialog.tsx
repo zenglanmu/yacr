@@ -49,10 +49,15 @@ import {
   LAYER_STATE_MANAGER_ACTIONS,
   LAYER_STATE_PROPERTY_LABEL_KEYS,
   LAYER_STATE_RESTORE_OPTION_LABEL_KEYS,
+  confirmLayerStateExportStatus,
+  confirmLayerStateImport,
+  confirmLayerStateImportStatus,
   confirmLayerStateUpdate,
   findLayerStateRow,
   isLayerStateError,
+  layerStateExportCommand,
   layerStateCommand,
+  layerStateImportCommand,
   readLayerStates,
   updateLayerStateCommand,
 } from '../layers/layer-states.ts';
@@ -90,6 +95,9 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
   const [selected, setSelected] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [editName, setEditName] = useState<string | null>(null);
+  const [fileForm, setFileForm] = useState<'import' | 'export' | null>(null);
+  const [pathDraft, setPathDraft] = useState('');
+  const [replaceExisting, setReplaceExisting] = useState(false);
   const [propertiesExpanded, setPropertiesExpanded] = useState(true);
 
   statusErrorRef.current = typeof shell.status?.error === 'string' && shell.status.error.length > 0
@@ -211,6 +219,7 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
     setBusy(true);
     setError(null);
     setNotice(null);
+    const beforeStatus = statusErrorRef.current;
     try {
       await shell.submitCommand(line);
       // The host applies queued commands on its owner tick; poll the bounded
@@ -222,7 +231,7 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
         return true;
       });
       const hostReason = statusErrorRef.current;
-      const hostRefused = hostReason !== null && isLayerStateError(hostReason);
+      const hostRefused = hostReason !== null && hostReason !== beforeStatus && isLayerStateError(hostReason);
       if (latest) applyAnswer(latest);
       if (hostRefused) {
         setError(hostReason);
@@ -277,6 +286,7 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
     setBusy(true);
     setError(null);
     setNotice(null);
+    const beforeStatus = statusErrorRef.current;
     try {
       await shell.submitCommand(line);
       let latest: LayerStatesAnswer | null = null;
@@ -294,7 +304,7 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
       }
       if (latest) applyAnswer(latest);
       const hostReason = statusErrorRef.current;
-      if (hostReason !== null && isLayerStateError(hostReason)) {
+      if (hostReason !== null && hostReason !== beforeStatus && isLayerStateError(hostReason)) {
         setError(hostReason);
         return;
       }
@@ -312,6 +322,136 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
         return;
       }
       setError(t('layers.states.update_unconfirmed', { name }));
+    } catch (writeError) {
+      const reason = reasonText(writeError);
+      setError(isLayerStateError(reason) ? reason : t('layers.states.write_failed'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /**
+   * `Export...`: `LAYERSTATE EXPORT "<name>" "<path.las>"`. Success is only
+   * reported after the host's own `layerstate.exported` status (the actual
+   * written byte count) and a `cad_layer_states` read-back still list the
+   * state. Nothing is inferred from `submitCommand`'s queue acceptance.
+   */
+  async function runExport(rawPath: string): Promise<void> {
+    if (busy || selected === null) return;
+    const name = selected;
+    const path = rawPath.trim();
+    const line = layerStateExportCommand(name, path);
+    if (!line) {
+      setError(t('layers.states.path_invalid'));
+      setNotice(null);
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    const beforeStatus = statusErrorRef.current;
+    try {
+      await shell.submitCommand(line);
+      for (let attempt = 0; attempt < 6; attempt += 1) {
+        await sleep(70);
+        const status = statusErrorRef.current;
+        if (status === null || status === beforeStatus) continue;
+        const confirmed = confirmLayerStateExportStatus(status, name, path);
+        if (confirmed.kind === 'ok') {
+          try {
+            const answer = await readLayerStates(invoke);
+            if (!findLayerStateRow(answer, name)) {
+              setError(t('layers.states.export_unconfirmed', { name, path }));
+              return;
+            }
+            applyAnswer(answer);
+          } catch {
+            setError(t('layers.states.export_unconfirmed', { name, path }));
+            return;
+          }
+          setFileForm(null);
+          setPathDraft('');
+          setNotice(t('layers.states.exported', { name, path, bytes: confirmed.bytes }));
+          return;
+        }
+        if (isLayerStateError(status)) {
+          setError(status);
+          return;
+        }
+      }
+      setError(t('layers.states.export_unconfirmed', { name, path }));
+    } catch (writeError) {
+      const reason = reasonText(writeError);
+      setError(isLayerStateError(reason) ? reason : t('layers.states.write_failed'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /**
+   * `Import...`: `LAYERSTATE IMPORT "<path.las>" [REPLACE]`. The host's
+   * `layerstate.imported` status names the state; the success is reported only
+   * after a `cad_layer_states` read-back shows that state as the newest row
+   * (and, without REPLACE, as a name that was absent before the command).
+   */
+  async function runImport(rawPath: string, replace: boolean): Promise<void> {
+    if (busy) return;
+    const path = rawPath.trim();
+    const line = layerStateImportCommand(path, replace);
+    if (!line) {
+      setError(t('layers.states.path_invalid'));
+      setNotice(null);
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    const beforeStatus = statusErrorRef.current;
+    let before: LayerStatesAnswer = { states: [], cap: 0 };
+    try {
+      before = await readLayerStates(invoke);
+    } catch (readError) {
+      setError(t('layers.states.read_failed', { reason: reasonText(readError) }));
+      setBusy(false);
+      return;
+    }
+    try {
+      await shell.submitCommand(line);
+      let latest: LayerStatesAnswer | null = null;
+      let importedName: string | null = null;
+      for (let attempt = 0; attempt < 6; attempt += 1) {
+        await sleep(70);
+        try {
+          latest = await readLayerStates(invoke);
+        } catch {
+          latest = null;
+        }
+        const status = statusErrorRef.current;
+        if (status === null || status === beforeStatus) continue;
+        const statusCheck = confirmLayerStateImportStatus(status, path, replace);
+        if (statusCheck.kind === 'ok') {
+          importedName = statusCheck.name;
+          if (!latest) continue;
+          const verdict = confirmLayerStateImport(before, latest, importedName, replace);
+          if (verdict.kind === 'ok') {
+            applyAnswer(latest);
+            setSelected(importedName);
+            setFileForm(null);
+            setPathDraft('');
+            setReplaceExisting(false);
+            setNotice(t('layers.states.imported', { name: importedName, count: verdict.layerCount }));
+            return;
+          }
+          continue;
+        }
+        if (isLayerStateError(status)) {
+          if (latest) applyAnswer(latest);
+          setError(status);
+          return;
+        }
+      }
+      if (latest) applyAnswer(latest);
+      setError(t('layers.states.import_unconfirmed', { name: importedName ?? path, path }));
     } catch (writeError) {
       const reason = reasonText(writeError);
       setError(isLayerStateError(reason) ? reason : t('layers.states.write_failed'));
@@ -396,6 +536,60 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
           {error ? <p className="layer-states__error" role="alert">{error}</p> : null}
           {notice ? <p className="layer-states__notice" role="status">{notice}</p> : null}
 
+          {fileForm !== null ? (
+            <form
+              className="layer-states__file-form"
+              onSubmit={event => {
+                event.preventDefault();
+                if (fileForm === 'export') void runExport(pathDraft);
+                else void runImport(pathDraft, replaceExisting);
+              }}
+            >
+              <label className="layer-states__name-label" htmlFor="layer-states-path">
+                {t(fileForm === 'export' ? 'layers.states.export_path_label' : 'layers.states.import_path_label')}
+              </label>
+              <input
+                id="layer-states-path"
+                className="layer-states__name"
+                type="text"
+                value={pathDraft}
+                placeholder={t('layers.states.path_placeholder')}
+                autoComplete="off"
+                spellCheck={false}
+                disabled={busy}
+                onChange={event => { setPathDraft(event.target.value); setError(null); setNotice(null); }}
+              />
+              {fileForm === 'import' ? (
+                <label className="layer-states__check">
+                  <input
+                    type="checkbox"
+                    checked={replaceExisting}
+                    disabled={busy}
+                    onChange={event => { setReplaceExisting(event.target.checked); setError(null); setNotice(null); }}
+                  />
+                  <span>{t('layers.states.replace_existing')}</span>
+                </label>
+              ) : null}
+              <Button
+                type="submit"
+                variant="solid"
+                size="xs"
+                disabled={busy || pathDraft.trim() === ''}
+              >
+                {t(fileForm === 'export' ? 'layers.states.export_action' : 'layers.states.import_action')}
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                disabled={busy}
+                onClick={() => { setFileForm(null); setPathDraft(''); setReplaceExisting(false); }}
+              >
+                {t('tool.cancel')}
+              </Button>
+            </form>
+          ) : null}
+
           <div className={['layer-states__main', propertiesExpanded ? '' : 'is-collapsed'].filter(Boolean).join(' ')}>
             <div className="layer-states__list-area">
               <div className="layer-states__list-row">
@@ -441,9 +635,9 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
                     Delete, Import..., Export... `New...` focuses the inline
                     form, `Update` re-saves under the selected name,
                     `Delete` is the two-step confirmation and `Edit...` opens
-                    the Edit Layer State shell. Rename / Import... / Export...
-                    stay disabled with a pending sentence and never dispatch a
-                    command. */}
+                    the Edit Layer State shell. Import.../Export... open the
+                    path form for the real host file bridge; Rename stays
+                    disabled with its pending sentence. */}
                 <div className="layer-states__state-actions" aria-label={t('layers.states.list_group')} role="group">
                   {LAYER_STATE_MANAGER_ACTIONS.map(action => (
                     <React.Fragment key={action.id}>
@@ -487,6 +681,26 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
                           className="layer-states__danger"
                           disabled={!canDelete || confirmDelete !== null}
                           onClick={() => { if (selected !== null) setConfirmDelete(selected); }}
+                        >
+                          {t(action.labelKey)}
+                        </Button>
+                      ) : action.id === 'export' ? (
+                        <Button
+                          variant="ghost"
+                          size="xs"
+                          disabled={selected === null || loading || busy}
+                          title={t('layers.states.export_hint')}
+                          onClick={() => { setFileForm('export'); setPathDraft(''); setError(null); setNotice(null); }}
+                        >
+                          {t(action.labelKey)}
+                        </Button>
+                      ) : action.id === 'import' ? (
+                        <Button
+                          variant="ghost"
+                          size="xs"
+                          disabled={loading || busy}
+                          title={t('layers.states.import_hint')}
+                          onClick={() => { setFileForm('import'); setPathDraft(''); setReplaceExisting(false); setError(null); setNotice(null); }}
                         >
                           {t(action.labelKey)}
                         </Button>

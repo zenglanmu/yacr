@@ -53,12 +53,31 @@ use crate::DrawingDatabaseBuilder;
 /// `LAYERSTATE` command's documented cap).
 pub const LAYER_STATE_CAP: usize = 32;
 
+/// The restore-property mask a state saved by `LAYERSTATE SAVE` reports: all
+/// eleven bounded layer properties (bits `0..=10`, `0x7FF`). `LAYERSTATE
+/// RESTORE` always applies the whole snapshot, so this is the mask of a native
+/// state; a `.las` import keeps the mask it read verbatim.
+pub const LAYER_STATE_RESTORE_MASK_ALL: i32 = 2047;
+
+/// The raw `290` space value of a state saved by `LAYERSTATE SAVE` (`0`, the
+/// value every observed export uses). The value is stored verbatim, never
+/// interpreted as a layout reference.
+pub const LAYER_STATE_SPACE_MODEL: u8 = 0;
+
 /// One named layer state: the captured per-layer attributes, the active layer
 /// and the temporary visibility overrides at save time.
 #[derive(Debug, Clone, PartialEq)]
 pub struct NamedLayerStateRecord {
     /// Stored name, trimmed and unique case-insensitively in the block.
     pub name: String,
+    /// Optional description; empty is the default and is not written.
+    pub description: String,
+    /// The `91` restore-property mask, kept verbatim (default
+    /// [`LAYER_STATE_RESTORE_MASK_ALL`]; a `.las` import stores what it read).
+    pub restore_mask: i32,
+    /// The raw `290` space value (`0` or `1`), stored verbatim and never
+    /// interpreted as a layout id.
+    pub space_raw: u8,
     /// Every captured layer row, keyed by its layer id.
     pub attributes: BTreeMap<LayerId, LayerAttributes>,
     /// The session's active layer at save time (always one of `attributes`).
@@ -91,6 +110,19 @@ impl NamedLayerStateRecord {
             return Err(CadError::InvalidInput(
                 "layer_states.name_control: a layer-state name cannot contain a line break".into(),
             ));
+        }
+        if self.description.contains('\n') || self.description.contains('\r') {
+            return Err(CadError::InvalidInput(
+                "layer_states.description_control: a layer-state description cannot contain a \
+                 line break"
+                    .into(),
+            ));
+        }
+        if self.space_raw > 1 {
+            return Err(CadError::InvalidInput(format!(
+                "layer_states.space_raw: the raw space value must be 0 or 1, got {}",
+                self.space_raw
+            )));
         }
         if !self.attributes.contains_key(&self.active_layer) {
             return Err(CadError::InvalidInput(format!(

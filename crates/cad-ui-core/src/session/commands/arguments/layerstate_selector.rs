@@ -419,15 +419,23 @@ pub enum LayerStateOption {
     List,
     /// Drop one saved snapshot.
     Delete(String),
+    /// Export one saved state to a single-state `.las` file.
+    Export { name: String, path: String },
+    /// Import a single-state `.las` file; `replace` overwrites a same-name state.
+    Import { path: String, replace: bool },
 }
 /// Parse the argument of a `LAYERSTATE` selector:
-/// `SAVE <name>`, `RESTORE <name>`, `LIST` or `DELETE <name>`.
+/// `SAVE <name>`, `RESTORE <name>`, `LIST`, `DELETE <name>`,
+/// `EXPORT <name> <path.las>` or `IMPORT <path.las> [REPLACE]`.
 ///
 /// The keyword is case-insensitive; the name is the trimmed remainder (it may
 /// contain spaces) and must be non-empty. `LIST` takes no name; a name supplied
 /// after `LIST`, a missing name after the other three keywords, and any other
 /// keyword are refused with `None`, which the caller turns into
-/// [`invalid_layerstate_argument_reason`]. Nothing is defaulted.
+/// [`invalid_layerstate_argument_reason`]. `EXPORT` and `IMPORT` split their
+/// remainder with [`split_quoted_tokens`] because they carry two arguments
+/// (quote a name or path that contains spaces); `IMPORT` accepts one optional
+/// case-insensitive `REPLACE`. Nothing is defaulted.
 pub fn parse_layerstate_argument(argument: &str) -> Option<LayerStateOption> {
     let text = argument.trim();
     let (keyword, rest) = match text.find([' ', '\t']) {
@@ -439,6 +447,34 @@ pub fn parse_layerstate_argument(argument: &str) -> Option<LayerStateOption> {
         "SAVE" if !rest.is_empty() => Some(LayerStateOption::Save(rest.to_string())),
         "RESTORE" if !rest.is_empty() => Some(LayerStateOption::Restore(rest.to_string())),
         "DELETE" if !rest.is_empty() => Some(LayerStateOption::Delete(rest.to_string())),
+        "EXPORT" => {
+            let tokens = split_quoted_tokens(rest)?;
+            match tokens.as_slice() {
+                [name, path] if !name.is_empty() && !path.is_empty() => {
+                    Some(LayerStateOption::Export {
+                        name: name.clone(),
+                        path: path.clone(),
+                    })
+                }
+                _ => None,
+            }
+        }
+        "IMPORT" => {
+            let tokens = split_quoted_tokens(rest)?;
+            match tokens.as_slice() {
+                [path] if !path.is_empty() => Some(LayerStateOption::Import {
+                    path: path.clone(),
+                    replace: false,
+                }),
+                [path, flag] if !path.is_empty() && flag.eq_ignore_ascii_case("REPLACE") => {
+                    Some(LayerStateOption::Import {
+                        path: path.clone(),
+                        replace: true,
+                    })
+                }
+                _ => None,
+            }
+        }
         _ => None,
     }
 }
