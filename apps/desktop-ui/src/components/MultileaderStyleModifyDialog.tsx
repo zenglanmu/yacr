@@ -2,8 +2,10 @@
 //
 // Rendered inside MultileaderStyleDialog's portal so the Manager and the
 // Modify dialog share one modal shell (title, backdrop, Escape, focus return).
-// The nine host-backed fields stay editable controls; every other official
-// field is a disabled reference control carrying `data-pending`.
+// The nine host-backed fields stay editable controls (the vertical landing-gap
+// row binds the same `landingGap` draft field as the horizontal one); the text
+// style browse button opens the Text Style Manager; every other official field
+// is a disabled reference control carrying `data-pending`.
 import React from 'react';
 import { Button } from './primitives.tsx';
 import { useI18n } from '../context.ts';
@@ -22,6 +24,7 @@ import {
   mleaderStyleTab,
 } from '../properties/mleader-style-layout.ts';
 import type {
+  MLeaderStyleActionRow,
   MLeaderStyleFormGroup,
   MLeaderStyleFormRow,
   MLeaderStylePendingRow,
@@ -34,6 +37,7 @@ export interface MultileaderStyleModifyDialogProps {
   readonly draft: MLeaderStyleDraft;
   readonly plan: MLeaderStyleModifyPlan;
   readonly textStyleOptions: readonly string[];
+  readonly onOpenTextStyle: () => void;
   readonly activeTab: MLeaderStyleTabId;
   readonly disabled: boolean;
   readonly busy: boolean;
@@ -49,6 +53,7 @@ export function MultileaderStyleModifyDialog({
   draft,
   plan,
   textStyleOptions,
+  onOpenTextStyle,
   activeTab,
   disabled,
   busy,
@@ -108,7 +113,7 @@ export function MultileaderStyleModifyDialog({
             </select>
           ) : (
             <input
-              id={`mleader-style-${row.field}`}
+              id={`mleader-style-${row.id.replace(/^real\./, '')}`}
               type="text"
               inputMode={row.field === 'leftAttachment' ? 'numeric' : 'decimal'}
               value={draft[row.field]}
@@ -199,8 +204,30 @@ export function MultileaderStyleModifyDialog({
     );
   }
 
+  function renderActionRow(row: MLeaderStyleActionRow) {
+    return (
+      <div key={row.id} className="mleader-style__field-wrap">
+        <span className="mleader-style__field-label">{t(row.labelKey)}</span>
+        <Button
+          type="button"
+          size="xs"
+          disabled={disabled}
+          aria-label={t(row.labelKey)}
+          title={t('mleader_style.text_style_button_title')}
+          onClick={onOpenTextStyle}
+        >
+          ...
+        </Button>
+      </div>
+    );
+  }
+
   function renderRows(rows: readonly MLeaderStyleFormRow[]) {
-    return rows.map(row => (row.kind === 'real' ? renderRealRow(row) : renderPendingRow(row)));
+    return rows.map(row => {
+      if (row.kind === 'real') return renderRealRow(row);
+      if (row.kind === 'action') return renderActionRow(row);
+      return renderPendingRow(row);
+    });
   }
 
   function renderGroup(groupSpec: MLeaderStyleFormGroup) {

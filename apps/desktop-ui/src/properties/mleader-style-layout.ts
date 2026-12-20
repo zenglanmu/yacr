@@ -1,12 +1,15 @@
 // Modify Multileader Style dialog layout (pure data, no React/DOM).
 //
-// AutoCAD 2024's Modify Multileader Style dialog has three tabs in a fixed
-// order (Leader Format, Leader Structure, Content) and a long official field
-// list. The host `MLeaderStyle` row only stores nine fields, so this module
-// maps those nine existing fields into the official groups and models every
-// other official control as a `pending` row (rendered disabled + data-pending).
-// Nothing here invents a host write: the dialog still sends only the nine
-// MLSTYLE variables through `mleaderStyleModifyPlan`.
+// The Modify Multileader Style dialog has three tabs in a fixed order (Leader
+// Format, Leader Structure, Content) and a long official field list. The host
+// `MLeaderStyle` row stores nine fields, so this module maps those nine
+// existing fields into the official groups. The vertical attachment landing-gap
+// control binds the same host `landingGap` field as the horizontal one, and the
+// text-style browse button is an `action` row that opens the Text Style Manager
+// (the shared chrome surface is exclusive, so the manager replaces this dialog).
+// Every other official control is a `pending` row (rendered disabled +
+// data-pending). Nothing here invents a host write: the dialog still sends only
+// the nine MLSTYLE variables through `mleaderStyleModifyPlan`.
 import type { MLeaderStyleField } from './mleader-style.ts';
 
 /** The fixed official tab order. */
@@ -25,6 +28,14 @@ export interface MLeaderStyleRealRow {
   readonly noteKey?: string;
 }
 
+export interface MLeaderStyleActionRow {
+  readonly id: string;
+  readonly kind: 'action';
+  readonly labelKey: string;
+  /** The shared chrome action this row dispatches (no host write). */
+  readonly action: 'openTextStyle';
+}
+
 export interface MLeaderStylePendingRow {
   readonly id: string;
   readonly kind: 'pending';
@@ -40,7 +51,7 @@ export interface MLeaderStylePendingRow {
   readonly referenceChecked?: boolean;
 }
 
-export type MLeaderStyleFormRow = MLeaderStyleRealRow | MLeaderStylePendingRow;
+export type MLeaderStyleFormRow = MLeaderStyleRealRow | MLeaderStyleActionRow | MLeaderStylePendingRow;
 
 export interface MLeaderStyleFormGroup {
   readonly id: string;
@@ -64,8 +75,17 @@ function realRow(
   field: MLeaderStyleField,
   labelKey: string,
   noteKey?: string,
+  rowId: string = field,
 ): MLeaderStyleRealRow {
-  return Object.freeze({ id: `real.${field}`, kind: 'real', field, labelKey, noteKey });
+  return Object.freeze({ id: `real.${rowId}`, kind: 'real', field, labelKey, noteKey });
+}
+
+function actionRow(
+  id: string,
+  labelKey: string,
+  action: MLeaderStyleActionRow['action'],
+): MLeaderStyleActionRow {
+  return Object.freeze({ id: `action.${id}`, kind: 'action', labelKey, action });
 }
 
 function pendingRow(
@@ -147,7 +167,7 @@ const CONTENT_GROUPS: readonly MLeaderStyleFormGroup[] = Object.freeze([
       referenceKey: 'mleader_style.ref.defaultText',
     }),
     realRow('textStyleName', 'mleader_style.row.textStyle'),
-    pendingRow('textStyleButton', 'mleader_style.row.textStyleButton', 'button'),
+    actionRow('textStyleButton', 'mleader_style.row.textStyleButton', 'openTextStyle'),
     realRow('textAngleType', 'mleader_style.row.textAngle', 'mleader_style.note.textAngle'),
     pendingRow('textColor', 'mleader_style.row.textColor', 'select', { referenceKey: BYBLOCK }),
     realRow('textHeight', 'mleader_style.row.textHeight'),
@@ -170,7 +190,7 @@ const CONTENT_GROUPS: readonly MLeaderStyleFormGroup[] = Object.freeze([
       pendingRow('bottomAttachment', 'mleader_style.row.bottomAttachment', 'select', {
         referenceKey: 'mleader_style.ref.middleBottomLine',
       }),
-      pendingRow('verticalLandingGap', 'mleader_style.row.landingGap', 'text', { referenceValue: '0.0900' }),
+      realRow('landingGap', 'mleader_style.row.landingGap', 'mleader_style.note.landingGap', 'verticalLandingGap'),
     ]),
   ]),
   group('blockOptions', 'mleader_style.group.blockOptions', [
@@ -234,7 +254,12 @@ export function mleaderStylePendingRows(id: MLeaderStyleTabId): readonly MLeader
   return mleaderStyleTabRows(id).filter((row): row is MLeaderStylePendingRow => row.kind === 'pending');
 }
 
-/** Which tab owns one host field (all nine fields are mapped exactly once). */
+/** The non-draft action rows (Text Style browse) rendered on a tab. */
+export function mleaderStyleActionRows(id: MLeaderStyleTabId): readonly MLeaderStyleActionRow[] {
+  return mleaderStyleTabRows(id).filter((row): row is MLeaderStyleActionRow => row.kind === 'action');
+}
+
+/** Which tab owns one host field (the nine fields; landingGap appears twice). */
 export function mleaderStyleTabForField(field: MLeaderStyleField): MLeaderStyleTabId | null {
   for (const tab of MLEADER_STYLE_TABS) {
     if (mleaderStyleTabRows(tab.id).some(row => row.kind === 'real' && row.field === field)) return tab.id;

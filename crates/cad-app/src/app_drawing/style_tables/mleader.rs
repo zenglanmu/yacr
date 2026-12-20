@@ -150,7 +150,11 @@ impl Application {
                     .current_mleader_style
                     .eq_ignore_ascii_case(before.name.trim())
                 {
-                    session.current_mleader_style = "Standard".to_string();
+                    return Err(CadError::InvalidInput(format!(
+                        "mleaderstyle.current_undeletable: multileader style '{}' ({}) is the \
+                         session's current multileader style and cannot be deleted",
+                        before.name, id.0
+                    )));
                 }
                 self.commit_style_write(command, "mleaderstyle delete", |candidate, transaction| {
                     let changes = [(id, None)];

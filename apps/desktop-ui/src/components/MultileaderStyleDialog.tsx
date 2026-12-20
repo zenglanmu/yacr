@@ -16,9 +16,9 @@ import {
   MLEADER_STYLE_LIST_FILTERS,
   currentMLeaderStyle,
   filterMLeaderStyleRows,
+  mleaderStyleDeleteBlockKey,
   mleaderStyleDeleteCommand,
   mleaderStyleDraft,
-  mleaderStyleIsStandard,
   mleaderStyleListFilterPending,
   mleaderStyleModifyCommand,
   mleaderStyleModifyPlan,
@@ -36,6 +36,7 @@ import type {
 } from '../properties/mleader-style.ts';
 import type { MLeaderStyleTabId } from '../properties/mleader-style-layout.ts';
 import type { CadMLeaderStyleStatus } from '../cad/cad-status.ts';
+import { openTextStyle } from '../chrome/surfaces.ts';
 import { MultileaderStyleModifyDialog } from './MultileaderStyleModifyDialog.tsx';
 import { textStyleRows } from '../properties/text-style.ts';
 import './mleader-style.css';
@@ -122,6 +123,7 @@ export function MultileaderStyleDialog({ onClose }: MultileaderStyleDialogProps)
   const selectedStyle = visibleStyles.find(style => style.name === selected) ?? null;
   const draftValues = draft ?? (selectedStyle ? mleaderStyleDraft(selectedStyle) : null);
   const plan = selectedStyle && draftValues ? mleaderStyleModifyPlan(selectedStyle, draftValues) : null;
+  const deleteBlockKey = selectedStyle ? mleaderStyleDeleteBlockKey(selectedStyle) : null;
   const textStyleOptions = useMemo(() => {
     const names = textStyleRows(shell.status).map(style => style.name);
     const currentName = selectedStyle?.textStyleName;
@@ -230,7 +232,7 @@ export function MultileaderStyleDialog({ onClose }: MultileaderStyleDialogProps)
   }
 
   function openDelete() {
-    if (!selectedStyle || mleaderStyleIsStandard(selectedStyle.name)) return;
+    if (!selectedStyle || deleteBlockKey !== null) return;
     setMode('delete');
     setError(null);
   }
@@ -281,7 +283,7 @@ export function MultileaderStyleDialog({ onClose }: MultileaderStyleDialogProps)
   }
 
   async function confirmDelete() {
-    if (!selectedStyle || mleaderStyleIsStandard(selectedStyle.name)) return;
+    if (!selectedStyle || deleteBlockKey !== null) return;
     await run(mleaderStyleDeleteCommand(selectedStyle.name), null);
   }
 
@@ -437,20 +439,14 @@ export function MultileaderStyleDialog({ onClose }: MultileaderStyleDialogProps)
                               ))}
                             </select>
                           </label>
-                          <div className="mleader-style__create-pending" data-pending="true" title={t('mleader_style.use_for_pending')}>
+                          <div className="mleader-style__create-pending" data-pending="true" title={t('mleader_style.annotative_pending')}>
                             <label className="mleader-style__check">
                               <input type="checkbox" disabled data-pending="true" />
                               <span>{t('mleader_style.annotative')}</span>
                             </label>
-                            <label className="mleader-style__inline-field">
-                              <span>{t('mleader_style.use_for')}</span>
-                              <select value="" disabled data-pending="true" onChange={() => undefined}>
-                                <option value="">—</option>
-                              </select>
-                            </label>
                           </div>
                           <p className="mleader-style__pending-note" role="status" data-pending="true">
-                            {t('mleader_style.use_for_pending')}
+                            {t('mleader_style.annotative_pending')}
                           </p>
                           <div className="mleader-style__inline-actions">
                             <Button type="submit" variant="solid" size="xs" disabled={busy}>{t('mleader_style.continue')}</Button>
@@ -487,7 +483,7 @@ export function MultileaderStyleDialog({ onClose }: MultileaderStyleDialogProps)
                             variant="solid"
                             icon="trash"
                             iconSize={13}
-                            disabled={busy}
+                            disabled={busy || deleteBlockKey !== null}
                             onClick={() => { void confirmDelete(); }}
                           >
                             {t('mleader_style.delete')}
@@ -532,8 +528,8 @@ export function MultileaderStyleDialog({ onClose }: MultileaderStyleDialogProps)
                         size="xs"
                         icon="trash"
                         iconSize={13}
-                        disabled={disabled || !selectedStyle || mleaderStyleIsStandard(selectedStyle?.name)}
-                        title={mleaderStyleIsStandard(selectedStyle?.name) ? t('mleader_style.standard_undeletable') : undefined}
+                        disabled={disabled || !selectedStyle || deleteBlockKey !== null}
+                        title={deleteBlockKey !== null ? t(deleteBlockKey) : undefined}
                         onClick={openDelete}
                       >
                         {t('mleader_style.delete')}
@@ -558,6 +554,7 @@ export function MultileaderStyleDialog({ onClose }: MultileaderStyleDialogProps)
               draft={draftValues}
               plan={plan}
               textStyleOptions={textStyleOptions}
+              onOpenTextStyle={openTextStyle}
               activeTab={tab}
               disabled={disabled}
               busy={busy}
