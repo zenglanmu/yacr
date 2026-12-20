@@ -15,6 +15,7 @@ import {
   CONTEXTUAL_TABLE_TAB,
   CONTEXTUAL_TABLE_TAB_ID,
   TABLE_CELL_PENDING_KEYS,
+  TABLE_CELL_DATA_FORMAT_UNREPORTED_KEY,
   TABLE_SELECTION_TYPES,
   contextualTableTab,
   tableSelectionType,
@@ -247,7 +248,11 @@ test('Ribbon still cascades the table tab through the one tail slot', async () =
 
 /** One reported `tableCell` block (a 2 x 1 address in a 3 x 2 table). */
 function cell(overrides = {}) {
-  return { entityId: '7', row: 2, col: 1, rows: 3, cols: 2, ...overrides };
+  return {
+    entityId: '7', row: 2, col: 1, rows: 3, cols: 2,
+    format: { dataType: 'General', unitType: 'Unitless', formatString: '' },
+    ...overrides,
+  };
 }
 
 function cellTab(block) {
@@ -310,6 +315,16 @@ test('a reported cell turns its own rows real and keeps the rest pending', () =>
       assert.equal(item.command, undefined);
       continue;
     }
+    if (id === 'TABLEDITFORMATDATA') {
+      // The Data Format row opens the Table Cell Format dialog instead of
+      // firing a one-shot DATATYPE line: still a real chrome action, no token.
+      assert.equal(item.action, 'tableCellFormat');
+      assert.equal(item.command, undefined);
+      assert.equal(item.hintKey, 'table_cell_format.hint');
+      assert.equal(typeof en[item.hintKey], 'string');
+      assert.equal(typeof zh[item.hintKey], 'string');
+      continue;
+    }
     assert.equal(typeof item.command, 'string', `${id} carries a dispatch line`);
   }
   // The three address rows splice the picked cell in verbatim (1-based).
@@ -332,7 +347,6 @@ test('a reported cell turns its own rows real and keeps the rest pending', () =>
     ['TABLEDITFORMATFILL', 'FILL'],
     ['TABLEDITFORMATBORDERCOLOR', 'BORDERCOLOR'],
     ['TABLEDITFORMATLINEWEIGHT', 'LINEWEIGHT'],
-    ['TABLEDITFORMATDATA', 'DATATYPE'],
   ]) {
     const command = itemById(tab, id).command;
     assert.ok(command.startsWith(`TABLEDIT FORMAT 2 1 ${word} `),
@@ -357,19 +371,12 @@ test('a reported cell turns its own rows real and keeps the rest pending', () =>
     assert.equal(typeof en[variant.labelKey], 'string', variant.labelKey);
     assert.equal(typeof zh[variant.labelKey], 'string', variant.labelKey);
   }
-  // The Data Format row now offers the rendered data-type subset as real
-  // `TABLEDIT FORMAT … DATATYPE …` lines on the same cell.
+  // The Data Format row is the Table Cell Format dialog entry (the dialog
+  // assembles the full `TABLEDIT FORMAT … DATATYPE … UNIT … FMT …` line).
   const dataFormat = itemById(tab, 'TABLEDITFORMATDATA');
-  assert.equal(dataFormat.command, 'TABLEDIT FORMAT 2 1 DATATYPE General');
-  assert.deepEqual(
-    dataFormat.variants.map(variant => variant.command),
-    [
-      'TABLEDIT FORMAT 2 1 DATATYPE General',
-      'TABLEDIT FORMAT 2 1 DATATYPE Text',
-      'TABLEDIT FORMAT 2 1 DATATYPE Decimal Number',
-      'TABLEDIT FORMAT 2 1 DATATYPE Whole Number',
-    ],
-  );
+  assert.equal(dataFormat.action, 'tableCellFormat');
+  assert.equal(dataFormat.command, undefined);
+  assert.equal(dataFormat.variants, undefined);
   // A value row offers its alternatives as split-button variants, and every
   // variant is a complete line on the same cell.
   const align = itemById(tab, 'TABLEDITFORMATALIGN');
@@ -461,6 +468,24 @@ test('an unusable cell falls back to the pre-existing pending tab', () => {
   // A non-table selection opens nothing, cell or not.
   assert.equal(contextualTableTab(selection('AcDbLine'), cell()), null);
   assert.equal(contextualTableTab(null, cell()), null);
+});
+
+test('an old host that omits tableCell.format keeps the Data Format row pending', () => {
+  const old = cellTab({ entityId: '7', row: 2, col: 1, rows: 3, cols: 2 });
+  const dataFormat = itemById(old, 'TABLEDITFORMATDATA');
+  assert.equal(dataFormat.pendingKey, TABLE_CELL_DATA_FORMAT_UNREPORTED_KEY);
+  assert.equal(dataFormat.command, undefined);
+  assert.equal(dataFormat.action, undefined);
+  assert.equal(dataFormat.pendingKey, 'ribbon.table.pending.data_format_unreported');
+  for (const catalog of [en, zh]) {
+    assert.equal(typeof catalog[dataFormat.pendingKey], 'string');
+    assert.ok(catalog[dataFormat.pendingKey].trim().length > 0);
+    assert.ok(catalog[dataFormat.pendingKey].includes('TABLEDIT FORMAT'));
+    assert.equal(/AutoCAD|2024/.test(catalog[dataFormat.pendingKey]), false);
+  }
+  // The rest of the cell-addressed rows are unaffected by the missing format.
+  assert.equal(itemById(old, 'TABLEDITFORMATALIGN').command, 'TABLEDIT FORMAT 2 1 ALIGN TL');
+  assert.equal(itemById(old, 'TABLEDITFORMATROTATION').command, 'TABLEDIT FORMAT 2 1 ROTATION 0');
 });
 
 test('the cell variant adds no new catalog key outside the two languages', () => {

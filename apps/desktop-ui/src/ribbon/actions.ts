@@ -122,6 +122,13 @@ export const SHELL_ACTIONS = Object.freeze({
    * the dialog builds the FIND line and submits it through the shared funnel.
    */
   findReplace: 'findReplace',
+  /**
+   * Opens the Table Cell Format dialog for the picked table cell. Chrome-local
+   * like Find and Replace: the dialog reads `cad_status.tableCell.format` and
+   * submits the assembled `TABLEDIT FORMAT … DATATYPE … UNIT … FMT …` line
+   * through the shared funnel, so there is no command id of its own.
+   */
+  tableCellFormat: 'tableCellFormat',
 });
 
 /** The shell actions that toggle a desktop palette window. */
@@ -198,4 +205,3 @@ export const PALETTE_COMMANDS: readonly string[] = Object.freeze([
   // dropped with it instead of opening a panel that is not mounted.
   'FONTS',
 ]);
-

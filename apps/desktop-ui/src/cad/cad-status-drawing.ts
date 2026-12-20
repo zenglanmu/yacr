@@ -353,6 +353,23 @@ export interface CadTableCellStatus {
    * `0x20` format read-only, `0x40` format modified.
    */
   readonly state?: number;
+  /**
+   * The cell's stored data-format triple, verbatim from the database cell.
+   * A new host always reports it (the default cell is `General` / `Unitless` /
+   * empty); an older host omits it and the format dialog entry stays disabled
+   * rather than guessing a default triple for a cell it cannot see.
+   */
+  readonly format?: CadTableCellFormatStatus;
+}
+
+/** The stored data-format triple of one table cell (`cad_status.tableCell.format`). */
+export interface CadTableCellFormatStatus {
+  /** Stored data-type token, verbatim. */
+  readonly dataType: string;
+  /** Stored unit-type token, verbatim. */
+  readonly unitType: string;
+  /** Stored format string, verbatim. */
+  readonly formatString: string;
 }
 
 /** One modelled system variable (`cad_status.systemVariables[]`). */

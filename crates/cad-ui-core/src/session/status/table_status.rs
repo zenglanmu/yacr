@@ -103,4 +103,29 @@ pub struct CadTableCellStatus {
     /// "not reported" and "state 0" the same and never invents a lock.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub state: Option<u8>,
+    /// The cell's stored data-format triple, verbatim from the database cell.
+    ///
+    /// New hosts always project it (the default cell carries
+    /// `General` / `Unitless` / empty); an older host omits the key and the
+    /// chrome then keeps the format dialog entry disabled instead of guessing
+    /// a default triple for a cell whose real format it cannot see.
+    pub format: CadTableCellFormatStatus,
+}
+
+/// One table cell's stored data-format triple (`cad_status.tableCell.format`).
+///
+/// The three strings are the database cell's own `TableCellFormat` fields,
+/// copied verbatim (no normalisation, no rendering): `dataType`, `unitType` and
+/// `formatString`. The format dialog parses them for editing and the preview
+/// mirrors `TableCellFormat::render`'s implemented subset; a token this build
+/// cannot render is still reported as stored, never rewritten here.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CadTableCellFormatStatus {
+    /// Stored data-type token, verbatim.
+    pub data_type: String,
+    /// Stored unit-type token, verbatim.
+    pub unit_type: String,
+    /// Stored format string, verbatim.
+    pub format_string: String,
 }

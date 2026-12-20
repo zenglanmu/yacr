@@ -67,6 +67,7 @@ mod standard_view;
 mod status_projection;
 mod style_arguments;
 mod table_arguments;
+mod table_cell_format_status;
 mod table_ops_arguments;
 mod text_arguments;
 mod text_batch;

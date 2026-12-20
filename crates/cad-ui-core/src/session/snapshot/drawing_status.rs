@@ -12,7 +12,8 @@ use cad_db::DrawingDatabase;
 use super::super::status::{
     CadActiveScaleStatus, CadBomColumn, CadBomDerivedColumn, CadBomRow, CadDrawingBom,
     CadMultilineStyleStatus, CadRuntimeAliasStatus, CadScaleStatus, CadSystemVariableStatus,
-    CadTableCellStatus, CadTableStyleRowStatus, CadTableStyleStatus, CadUcs,
+    CadTableCellFormatStatus, CadTableCellStatus, CadTableStyleRowStatus, CadTableStyleStatus,
+    CadUcs,
 };
 use super::super::*;
 
@@ -433,6 +434,11 @@ impl CadSession {
                 rows: Some(rows),
                 cols: Some(cols),
                 state: (state != 0).then_some(state),
+                format: CadTableCellFormatStatus {
+                    data_type: picked.format.data_type.clone(),
+                    unit_type: picked.format.unit_type.clone(),
+                    format_string: picked.format.format_string.clone(),
+                },
             })
         });
         DrawingStatus {

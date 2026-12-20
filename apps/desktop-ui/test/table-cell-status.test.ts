@@ -97,3 +97,52 @@ test('a reported tableCell state byte is optional and strictly one whole byte', 
     );
   }
 });
+
+test('a reported tableCell format triple is verbatim and strictly shaped', () => {
+  const format = {
+    dataType: 'Decimal Number',
+    unitType: 'Distance',
+    formatString: '%lu2%pr2%th44',
+  };
+  const parsed = parseCadStatus({
+    ...baseStatus,
+    tableCell: { entityId: '42', row: 2, col: 3, rows: 5, cols: 4, format },
+  });
+  assert.deepEqual(parsed.tableCell.format, format, 'the stored triple survives unchanged');
+  // An unknown stored token is still a real database value (verbatim), so it is
+  // carried rather than rewritten here; the dialog reports the parse refusal.
+  const unmodelled = {
+    dataType: '123', unitType: '45', formatString: '%lu1',
+  };
+  assert.deepEqual(
+    parseCadStatus({
+      ...baseStatus,
+      tableCell: { entityId: '42', row: 1, col: 1, format: unmodelled },
+    }).tableCell.format,
+    unmodelled,
+  );
+  // `format` itself is optional (an older host omits it), but when present it
+  // must be an object with all three string members and a non-empty type/unit.
+  for (const badFormat of [
+    null,
+    'General',
+    1,
+    [],
+    {},
+    { dataType: 'General', unitType: 'Unitless' },
+    { dataType: 'General', unitType: 'Unitless', formatString: 12 },
+    { dataType: '', unitType: 'Unitless', formatString: '' },
+    { dataType: 'General', unitType: '   ', formatString: '' },
+    { dataType: null, unitType: 'Unitless', formatString: '' },
+    { dataType: 'General', unitType: 'Unitless', formatString: null },
+  ]) {
+    assert.throws(
+      () => parseCadStatus({
+        ...baseStatus,
+        tableCell: { entityId: '42', row: 1, col: 1, format: badFormat },
+      }),
+      /CAD_STATUS_INVALID/,
+      `format ${JSON.stringify(badFormat)} must be refused`,
+    );
+  }
+});

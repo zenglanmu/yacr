@@ -32,6 +32,7 @@ import {
   closeSystemVariableMonitor,
   closePointStyleDialog,
   closeTableStyleDialog,
+  closeTableCellFormatDialog,
   closeInsertTable,
   closeBlockAttributeManager,
   closeEnhancedAttributeEditor,
@@ -74,6 +75,7 @@ import { AliasEditorDialog } from './AliasEditorDialog.tsx';
 import { SystemVariablesDialog } from './SystemVariablesDialog.tsx';
 import { PointStyleDialog } from './PointStyleDialog.tsx';
 import { TableStyleDialog } from './TableStyleDialog.tsx';
+import { TableCellFormatDialog } from './TableCellFormatDialog.tsx';
 import { InsertTableDialog } from './InsertTableDialog.tsx';
 import { BlockAttributeManagerDialog } from './BlockAttributeManagerDialog.tsx';
 import { EnhancedAttributeEditorDialog } from './EnhancedAttributeEditorDialog.tsx';
@@ -134,6 +136,7 @@ export function ChromeSurfaces() {
       {state.systemVariableMonitor ? <SystemVariablesDialog monitor onClose={closeSystemVariableMonitor} /> : null}
       {state.pointStyle ? <PointStyleDialog onClose={closePointStyleDialog} /> : null}
       {state.tableStyle ? <TableStyleDialog onClose={closeTableStyleDialog} /> : null}
+      {state.tableCellFormat ? <TableCellFormatDialog onClose={closeTableCellFormatDialog} /> : null}
       {state.insertTable ? <InsertTableDialog onClose={closeInsertTable} /> : null}
       {state.blockAttributeManager ? (
         <BlockAttributeManagerDialog onClose={closeBlockAttributeManager} />
