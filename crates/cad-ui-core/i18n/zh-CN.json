@@ -8889,5 +8889,6 @@
   "status.annotation_scale.no_scales_short": "无比例",
   "status.annotation_scale.no_scales": "此图纸的比例列表未存储任何比例；请先用 SCALELISTEDIT 添加比例再选择 CANNOSCALE。",
   "status.annotation_scale.untyped": "此比例名称含双引号，键入式 CANNOSCALE 语法无法表达；请用 SCALELISTEDIT 重命名后再在此选择。",
-  "status.annotation_scale.edit_list": "编辑图形比例列表（SCALELISTEDIT）"
+  "status.annotation_scale.edit_list": "编辑图形比例列表（SCALELISTEDIT）",
+  "system_variables.desc.cannoscale": "设置图纸的当前注释比例（CANNOSCALE）。取值必须是图纸 ACAD_SCALELIST 中已存储的比例名；保存在图纸（.ymodel 文档头的 variables）中。仅模型空间的注释性 TEXT/MTEXT 按该比例缩放；纸空间按布局比例、ANNOALLVISIBLE 与 ANNOAUTOSCALE 未建模。"
 }

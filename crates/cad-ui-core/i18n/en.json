@@ -8889,5 +8889,6 @@
   "status.annotation_scale.no_scales_short": "No scales",
   "status.annotation_scale.no_scales": "This drawing stores no scales in its scale list; use SCALELISTEDIT to add one before choosing CANNOSCALE.",
   "status.annotation_scale.untyped": "This scale name contains a double quote, which the typed CANNOSCALE grammar cannot express; rename it with SCALELISTEDIT to select it here.",
-  "status.annotation_scale.edit_list": "Edit drawing scale list (SCALELISTEDIT)"
+  "status.annotation_scale.edit_list": "Edit drawing scale list (SCALELISTEDIT)",
+  "system_variables.desc.cannoscale": "Sets the drawing's active annotation scale (CANNOSCALE). The value must name a scale stored in the drawing's ACAD_SCALELIST; it is saved with the drawing (.ymodel document header variables). Only model-space annotative TEXT/MTEXT is scaled by it; paper-space per-layout scales, ANNOALLVISIBLE and ANNOAUTOSCALE are not modelled."
 }
