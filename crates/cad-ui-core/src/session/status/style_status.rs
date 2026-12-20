@@ -23,6 +23,12 @@ use serde::Serialize;
 pub struct CadTextStyleStatus {
     /// The stored style name.
     pub name: String,
+    /// Whether any stored entity references this text style.
+    pub in_use: bool,
+    /// Number of stored entity records referencing this text style (model
+    /// space, paper layouts and block definitions each counted once; never
+    /// expanded per `INSERT`). `0` means unused.
+    pub usage_count: usize,
     /// The stored font resource keys, in table order.
     pub resource_keys: Vec<String>,
     /// The primary font file/family token (`None` when the row declares none).
@@ -53,9 +59,15 @@ pub struct CadTextStyleStatus {
 
 impl CadTextStyleStatus {
     /// Project one stored text style and its extra fields verbatim.
-    pub(crate) fn from_style(style: &cad_db::Style, attributes: &cad_db::StyleAttributes) -> Self {
+    pub(crate) fn from_style(
+        style: &cad_db::Style,
+        attributes: &cad_db::StyleAttributes,
+        usage_count: usize,
+    ) -> Self {
         Self {
             name: style.name.clone(),
+            in_use: usage_count > 0,
+            usage_count,
             resource_keys: style.resource_keys.clone(),
             font_name: attributes.font_name.clone(),
             font_style: attributes.font_style.clone(),
@@ -85,6 +97,11 @@ pub struct CadDimStyleStatus {
     pub name: String,
     /// Whether the session's current dimension style resolves to this row.
     pub current: bool,
+    /// Whether any stored dimension references this style.
+    pub in_use: bool,
+    /// Number of stored entities whose dimension snapshot names this style
+    /// (model space, paper layouts and block definitions each counted once).
+    pub usage_count: usize,
     /// `DIMTXT`: measurement text height.
     pub text_height: f64,
     /// `DIMASZ`: arrowhead size.
@@ -205,7 +222,11 @@ pub struct CadMLeaderStyleStatus {
 
 impl CadMLeaderStyleStatus {
     /// Project one stored multileader style against the session's current name.
-    pub(crate) fn from_style(style: &cad_db::MLeaderStyle, current_name: &str) -> Self {
+    pub(crate) fn from_style(
+        style: &cad_db::MLeaderStyle,
+        current_name: &str,
+        usage_count: usize,
+    ) -> Self {
         let path_type = match style.path_type {
             cad_domain::MLeaderPathType::Invisible => "INVISIBLE",
             cad_domain::MLeaderPathType::StraightLineSegments => "STRAIGHT",
@@ -214,6 +235,8 @@ impl CadMLeaderStyleStatus {
         Self {
             name: style.name.clone(),
             current: style.name.trim().eq_ignore_ascii_case(current_name.trim()),
+            in_use: usage_count > 0,
+            usage_count,
             path_type: path_type.to_string(),
             content_type: style.content_type,
             text_height: style.text_height,
@@ -229,10 +252,16 @@ impl CadMLeaderStyleStatus {
 
 impl CadDimStyleStatus {
     /// Project one stored dimension style against the session's current name.
-    pub(crate) fn from_style(style: &cad_db::DimStyle, current_name: &str) -> Self {
+    pub(crate) fn from_style(
+        style: &cad_db::DimStyle,
+        current_name: &str,
+        usage_count: usize,
+    ) -> Self {
         Self {
             name: style.name.clone(),
             current: style.name.trim().eq_ignore_ascii_case(current_name.trim()),
+            in_use: usage_count > 0,
+            usage_count,
             text_height: style.text_height,
             arrow_size: style.arrow_size,
             ext_offset: style.ext_offset,

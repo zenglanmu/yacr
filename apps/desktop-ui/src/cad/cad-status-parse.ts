@@ -9,6 +9,7 @@ import { parseGripSizeBlock } from './cad-status-parse-grip.ts';
 import { parseGripSessionBlock } from './grip-session.ts';
 import { parseTableCellBlock } from './cad-status-parse-table.ts';
 import { isInsertAttributeProperties, isInsertAttributeText } from './cad-status-parse-attributes.ts';
+import { isValidStyleUsage } from './cad-status-parse-styles.ts';
 import { parseCadNavigation } from './navigation.ts';
 import { parseOpenProgress, parseOpenSummary } from './open-progress.ts';
 import { parseSceneLoad } from './scene-load.ts';
@@ -449,6 +450,7 @@ function isDimStyleStatus(value: unknown): boolean {
     typeof raw === 'number' && Number.isSafeInteger(raw) && raw >= -32768 && raw <= 32767;
   return typeof style.name === 'string' && style.name.trim().length > 0
     && typeof style.current === 'boolean'
+    && isValidStyleUsage(style)
     && finite(style.textHeight) && finite(style.arrowSize)
     && finite(style.extOffset) && finite(style.extBeyond)
     && finite(style.textGap) && finite(style.scale)
@@ -495,6 +497,7 @@ function isTextStyleStatus(value: unknown): boolean {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const style = value as Record<string, unknown>;
   if (!(typeof style.name === 'string' && style.name.trim().length > 0)) return false;
+  if (!isValidStyleUsage(style)) return false;
   if (!(Array.isArray(style.resourceKeys)
     && style.resourceKeys.every(key => typeof key === 'string' && key.trim().length > 0))) {
     return false;
@@ -534,6 +537,7 @@ function isMLeaderStyleStatus(value: unknown): boolean {
   const angle = style.textAngleType;
   return typeof style.name === 'string' && style.name.trim().length > 0
     && typeof style.current === 'boolean'
+    && isValidStyleUsage(style)
     && (path === 'INVISIBLE' || path === 'STRAIGHT' || path === 'SPLINE')
     && nonNegativeInteger(style.contentType) && (style.contentType as number) <= 3
     && finite(style.textHeight) && finite(style.arrowheadSize)

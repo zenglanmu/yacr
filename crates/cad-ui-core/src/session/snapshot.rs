@@ -749,13 +749,27 @@ impl CadSession {
         status.scales = scales;
         status.active_scale = active_scale;
         status.multiline_styles = multiline_styles;
+        // One pass over the stored entities supplies the real usage counts for
+        // all three style tables (model space, paper layouts and block
+        // definitions; see `cad_app::style_usage::style_usage_counts`). Older
+        // hosts omit the per-row `inUse`/`usageCount` keys; the chrome then
+        // keeps the Styles in Use filter pending instead of guessing.
+        let style_usage = drawing
+            .as_deref()
+            .map(cad_app::style_usage::style_usage_counts);
         status.dim_styles = drawing
             .as_deref()
             .map(|database| {
                 let current = current_dim_style.as_deref().unwrap_or("");
                 database
                     .dim_styles()
-                    .map(|style| CadDimStyleStatus::from_style(style, current))
+                    .map(|style| {
+                        let usage_count = style_usage
+                            .as_ref()
+                            .map(|counts| counts.dimension_style_usage(&style.name))
+                            .unwrap_or(0);
+                        CadDimStyleStatus::from_style(style, current, usage_count)
+                    })
                     .collect()
             })
             .unwrap_or_default();
@@ -774,7 +788,13 @@ impl CadSession {
                 .map(|database| {
                     database
                         .mleader_styles()
-                        .map(|style| CadMLeaderStyleStatus::from_style(style, &current))
+                        .map(|style| {
+                            let usage_count = style_usage
+                                .as_ref()
+                                .map(|counts| counts.multileader_style_usage(&style.name))
+                                .unwrap_or(0);
+                            CadMLeaderStyleStatus::from_style(style, &current, usage_count)
+                        })
                         .collect()
                 })
                 .unwrap_or_default();
@@ -785,7 +805,15 @@ impl CadSession {
                 database
                     .styles()
                     .map(|style| {
-                        CadTextStyleStatus::from_style(style, &database.style_attributes(style.id))
+                        let usage_count = style_usage
+                            .as_ref()
+                            .map(|counts| counts.text_style_usage(style.id))
+                            .unwrap_or(0);
+                        CadTextStyleStatus::from_style(
+                            style,
+                            &database.style_attributes(style.id),
+                            usage_count,
+                        )
                     })
                     .collect()
             })

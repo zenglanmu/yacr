@@ -21,6 +21,7 @@ import {
   dimStyleDraft,
   dimStyleFieldLabelKey,
   dimStyleIsStandard,
+  dimStyleListFilterPending,
   dimStyleModifyCommand,
   dimStyleModifyPlan,
   dimStyleNameErrorKey,
@@ -76,7 +77,8 @@ export function DimensionStyleDialog({ onClose }: DimensionStyleDialogProps) {
   const hasDocument = Boolean(shell.status?.documentLabel) && !shell.status?.loading;
 
   const visibleStyles = useMemo(() => filterDimStyleRows(styles, listFilter), [styles, listFilter]);
-  const selectedStyle = styles.find(style => style.name === selected) ?? null;
+  const inUseFilterPending = useMemo(() => dimStyleListFilterPending('inUse', styles), [styles]);
+  const selectedStyle = visibleStyles.find(style => style.name === selected) ?? null;
   const draftValues = draft ?? (selectedStyle ? dimStyleDraft(selectedStyle) : null);
   const plan = selectedStyle && draftValues ? dimStyleModifyPlan(selectedStyle, draftValues) : null;
   const textStyleOptions = useMemo(() => {
@@ -121,10 +123,12 @@ export function DimensionStyleDialog({ onClose }: DimensionStyleDialogProps) {
       setSelected(pendingStyle.name);
       return;
     }
-    if (selected !== null && styles.some(style => style.name === selected)) return;
-    const fallback = current?.name ?? styles[0]?.name ?? null;
+    if (selected !== null && visibleStyles.some(style => style.name === selected)) return;
+    const fallback = visibleStyles.find(style => style.current)?.name
+      ?? visibleStyles[0]?.name
+      ?? null;
     if (selected !== fallback) setSelected(fallback);
-  }, [styles, selected, current?.name]);
+  }, [styles, visibleStyles, selected]);
 
   useEffect(() => {
     setDraft(null);
@@ -190,6 +194,7 @@ export function DimensionStyleDialog({ onClose }: DimensionStyleDialogProps) {
     const base = selectedStyle?.name ?? current?.name ?? styles[0]?.name ?? '';
     setNewBase(base);
     setNewName(base === '' ? '' : t('dim_style.copy_of', { base }));
+    setListFilter('all');
     setMode('new');
     setError(null);
   }
@@ -376,6 +381,11 @@ export function DimensionStyleDialog({ onClose }: DimensionStyleDialogProps) {
                             </li>
                           ))}
                         </ul>
+                        {visibleStyles.length === 0 && listFilter === 'inUse' && !inUseFilterPending ? (
+                          <p className="dim-style__notice" role="status">
+                            {t('dim_style.list_in_use_empty')}
+                          </p>
+                        ) : null}
                         <div className="dim-style__actions-secondary">
                           <Button size="xs" icon="pencil" iconSize={13} disabled={disabled || !selectedStyle} onClick={openRename}>
                             {t('dim_style.rename')}
@@ -486,15 +496,23 @@ export function DimensionStyleDialog({ onClose }: DimensionStyleDialogProps) {
                               disabled={disabled}
                               onChange={event => setListFilter(event.target.value as DimStyleListFilterId)}
                             >
-                              {DIM_STYLE_LIST_FILTERS.map(filter => filter.pending ? (
-                                <option key={filter.id} value={filter.id} disabled>
-                                  {t(filter.labelKey)} ({t('dim_style.pending_badge')})
-                                </option>
-                              ) : (
-                                <option key={filter.id} value={filter.id}>{t(filter.labelKey)}</option>
-                              ))}
+                              {DIM_STYLE_LIST_FILTERS.map(filter => {
+                                const pending = dimStyleListFilterPending(filter.id, styles);
+                                return pending ? (
+                                  <option key={filter.id} value={filter.id} disabled>
+                                    {t(filter.labelKey)} ({t('dim_style.pending_badge')})
+                                  </option>
+                                ) : (
+                                  <option key={filter.id} value={filter.id}>{t(filter.labelKey)}</option>
+                                );
+                              })}
                             </select>
                           </label>
+                          {inUseFilterPending ? (
+                            <p className="dim-style__pending-note" data-pending="true">
+                              {t('dim_style.list_pending')}
+                            </p>
+                          ) : null}
                           <label className="dim-style__check" data-pending="true" title={t('dim_style.pending_tip')}>
                             <input type="checkbox" defaultChecked={false} disabled data-pending="true" />
                             <span>{t('dim_style.xrefs')}</span>

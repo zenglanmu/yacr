@@ -34,6 +34,7 @@ import {
   dimStyleFitOption,
   dimStyleIsStandard,
   dimStyleListFilterPending,
+  dimStyleUsageCountsKnown,
   dimStyleModifyCommand,
   dimStyleModifyPlan,
   dimStyleNameErrorKey,
@@ -305,6 +306,28 @@ test('dimStyles status rows parse strictly and keep current selection readable',
   assert.equal(dimStylesOf(parsed)[0].dimLineLinetype, 'DASHED');
   assert.equal(dimStylesOf(parsed)[0].fractionFormat, 2);
   assert.equal(dimStylesOf(parsed)[0].arrowBlock2, '');
+  // An older host omits the optional usage pair; a newer host carries both
+  // fields and they must agree.
+  const legacy = parseCadStatus({ ...baseStatus, dimStyles: [styleRow] });
+  assert.equal(dimStylesOf(legacy)[0].inUse, undefined);
+  assert.equal(dimStylesOf(legacy)[0].usageCount, undefined);
+  const counted = parseCadStatus({
+    ...baseStatus,
+    dimStyles: [{ ...styleRow, inUse: true, usageCount: 2 }],
+  });
+  assert.equal(dimStylesOf(counted)[0].inUse, true);
+  assert.equal(dimStylesOf(counted)[0].usageCount, 2);
+  for (const bad of [
+    { ...styleRow, inUse: true },
+    { ...styleRow, usageCount: 0 },
+    { ...styleRow, inUse: 'yes', usageCount: 0 },
+    { ...styleRow, inUse: true, usageCount: 0 },
+    { ...styleRow, inUse: false, usageCount: 1 },
+    { ...styleRow, inUse: true, usageCount: -1 },
+    { ...styleRow, inUse: true, usageCount: 1.5 },
+  ]) {
+    assert.throws(() => parseCadStatus({ ...baseStatus, dimStyles: [bad] }), /CAD_STATUS_INVALID/);
+  }
   for (const bad of [
     { ...styleRow, dimLineLinetype: 1 },
     { ...styleRow, dimLineLineweight: null },
@@ -557,15 +580,27 @@ test('derived official radios map to real host variables without losing stored v
   assert.deepEqual(DIM_STYLE_PREVIEW_FIELDS, ['textHeight', 'arrowSize', 'scale', 'decimals', 'textStyleName']);
 });
 
-test('List filter keeps All styles real and marks Styles in use pending', () => {
+test('List filter uses real usage counts and stays pending on an older host', () => {
   assert.deepEqual(DIM_STYLE_LIST_FILTERS.map(filter => filter.id), ['all', 'inUse']);
-  assert.equal(dimStyleListFilterPending('all'), false);
-  assert.equal(dimStyleListFilterPending('inUse'), true);
   assert.equal(en[DIM_STYLE_LIST_FILTERS[0].labelKey], 'All styles');
   assert.equal(en[DIM_STYLE_LIST_FILTERS[1].labelKey], 'Styles in use');
-  const rows = [styleRow, { ...styleRow, name: 'Detail', current: false }];
-  assert.equal(filterDimStyleRows(rows, 'all').length, 2);
-  assert.equal(filterDimStyleRows(rows, 'inUse').length, 2, 'pending filter is a no-op');
+  const legacy = [styleRow, { ...styleRow, name: 'Detail', current: false }];
+  assert.equal(dimStyleUsageCountsKnown(legacy), false);
+  assert.equal(dimStyleListFilterPending('all', legacy), false);
+  assert.equal(dimStyleListFilterPending('inUse', legacy), true);
+  assert.equal(filterDimStyleRows(legacy, 'all').length, 2);
+  assert.equal(filterDimStyleRows(legacy, 'inUse').length, 2, 'older host filter is a pending no-op');
+  const rows = [
+    { ...styleRow, name: 'CurrentOnly', current: true, inUse: false, usageCount: 0 },
+    { ...styleRow, name: 'Standard', current: false, inUse: false, usageCount: 0 },
+    { ...styleRow, name: 'Detail', current: false, inUse: true, usageCount: 2 },
+  ];
+  assert.equal(dimStyleUsageCountsKnown(rows), true);
+  assert.equal(dimStyleListFilterPending('inUse', rows), false);
+  assert.deepEqual(filterDimStyleRows(rows, 'all').map(row => row.name),
+    ['CurrentOnly', 'Standard', 'Detail']);
+  assert.deepEqual(filterDimStyleRows(rows, 'inUse').map(row => row.name), ['Detail'],
+    'current/default flags are not treated as usage');
 });
 
 test('Compare Dimension Styles lists only differing real variables and formats a clipboard report', () => {
@@ -622,6 +657,10 @@ test('manager, modify tabs and compare sources match the official layout contrac
   assert.ok(dialog.includes("t('dim_style.preview_of'"));
   assert.ok(dialog.includes("t('dim_style.description')"));
   assert.ok(dialog.includes("t('dim_style.list')"));
+  assert.ok(dialog.includes('filterDimStyleRows(styles, listFilter)'));
+  assert.ok(dialog.includes('dimStyleListFilterPending'));
+  assert.ok(dialog.includes("t('dim_style.list_pending')"));
+  assert.ok(dialog.includes("t('dim_style.list_in_use_empty')"));
   assert.ok(dialog.includes("t('dim_style.xrefs')"));
   assert.ok(dialog.includes('data-pending="true"'));
   assert.ok(dialog.includes('dimStyleCompareRows(current, selectedStyle)'));
@@ -673,6 +712,7 @@ test('manager, modify tabs and compare sources match the official layout contrac
 test('dimension style i18n covers official tabs, groups, pending fields and compare keys', () => {
   const required = [
     'dim_style.current_style', 'dim_style.list', 'dim_style.xrefs', 'dim_style.preview_of',
+    'dim_style.list_pending', 'dim_style.list_in_use_empty',
     'dim_style.preview_note', 'dim_style.description', 'dim_style.description.current',
     'dim_style.description.other', 'dim_style.description.same', 'dim_style.modify',
     'dim_style.override', 'dim_style.compare', 'dim_style.help', 'dim_style.manager_pending_note',
