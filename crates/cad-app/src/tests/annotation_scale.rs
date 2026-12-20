@@ -23,7 +23,7 @@ fn app_with_scales(mode: AppMode) -> (Application, SessionState) {
     for (id, name, drawing_units) in [(0, "1:1", 1.0), (1, "1:100", 100.0)] {
         builder
             .insert_scale(cad_db::Scale {
-                id: cad_db::ScaleId(id),
+                id: cad_domain::ScaleId(id),
                 name: name.into(),
                 paper_units: 1.0,
                 drawing_units,
@@ -170,7 +170,7 @@ fn scene_annotation_scale_is_applied_to_model_space_only() {
         .unwrap();
     builder
         .insert_scale(cad_db::Scale {
-            id: cad_db::ScaleId(0),
+            id: cad_domain::ScaleId(0),
             name: "1:100".into(),
             paper_units: 1.0,
             drawing_units: 100.0,
