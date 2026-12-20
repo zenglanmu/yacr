@@ -8361,7 +8361,6 @@
   "pdf_options.reason.vector_quality_pending": "Vector quality is not modelled: the PDF writer emits resolution-independent vector paths at the stored paper size and has no quality setting.",
   "pdf_options.reason.raster_image_quality_pending": "Raster image quality is not modelled: the vector PDF writer has no raster-image path (images are reported as unsupported) and no raster-quality setting.",
   "pdf_options.reason.merge_overwrite": "Merge control is fixed to Lines overwrite: paths are painted in document order, so an overlapping line covers the one beneath it; Lines merge is not implemented.",
-  "pdf_options.reason.layers_pending": "Include layer information is not modelled: the PDF writer emits no optional-content layers and writes every path into one content stream.",
   "pdf_options.reason.hyperlinks_pending": "Include hyperlinks is not modelled: the drawing model and the PDF writer carry no hyperlink objects.",
   "pdf_options.reason.bookmarks_pending": "Create bookmarks is not modelled: the PDF writer writes no bookmarks for named views.",
   "pdf_options.reason.capture_fonts_na": "Capture fonts is not applicable: all text is written as geometry and the PDF writer has no font resources to embed.",

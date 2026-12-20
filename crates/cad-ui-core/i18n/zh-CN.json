@@ -8361,7 +8361,6 @@
   "pdf_options.reason.vector_quality_pending": "矢量质量未建模：PDF 写出器按保存的图纸尺寸输出与分辨率无关的矢量路径，没有质量设置。",
   "pdf_options.reason.raster_image_quality_pending": "光栅图像质量未建模：矢量 PDF 写出器没有光栅图像路径（图像按不支持报告），也没有光栅质量设置。",
   "pdf_options.reason.merge_overwrite": "合并控制固定为直线覆盖：路径按文档顺序绘制，重叠的直线会遮住下方直线；直线合并未实现。",
-  "pdf_options.reason.layers_pending": "包括图层信息未建模：PDF 写出器不输出可选内容图层，所有路径写入同一个内容流。",
   "pdf_options.reason.hyperlinks_pending": "包含超链接未建模：图形模型与 PDF 写出器都没有超链接对象。",
   "pdf_options.reason.bookmarks_pending": "创建书签未建模：PDF 写出器不为命名视图写书签。",
   "pdf_options.reason.capture_fonts_na": "捕获字体不适用：所有文字以几何图形写出，PDF 写出器没有可嵌入的字体资源。",
