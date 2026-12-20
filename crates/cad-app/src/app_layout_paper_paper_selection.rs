@@ -129,11 +129,13 @@ pub(crate) fn error_detail(error: CadError) -> String {
         other => format!("{other:?}"),
     }
 }
-/// The two `VPLAYER` operations this build models.
+/// The `VPLAYER` operations this build models.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum VPlayerAction {
     Freeze,
     Thaw,
+    Reset,
+    RemoveOverrides,
 }
 impl VPlayerAction {
     /// Parse the typed operation word; anything else is a named refusal.
@@ -143,11 +145,15 @@ impl VPlayerAction {
             Ok(Self::Freeze)
         } else if token.eq_ignore_ascii_case("THAW") || token.eq_ignore_ascii_case("T") {
             Ok(Self::Thaw)
+        } else if token.eq_ignore_ascii_case("RESET") {
+            Ok(Self::Reset)
+        } else if token.eq_ignore_ascii_case("REMOVEOVERRIDES") {
+            Ok(Self::RemoveOverrides)
         } else {
             Err(CadError::InvalidInput(format!(
                 "vplayer.invalid_argument: {:?} is not a VPLAYER operation; this build supports \
-                 `VPLAYER FREEZE <layer,...> [<viewport-index>]` and `VPLAYER THAW <layer,...> \
-                 [<viewport-index>]`",
+                 `VPLAYER FREEZE|THAW|RESET <layer,...> [<viewport-index>]` and \
+                 `VPLAYER REMOVEOVERRIDES [ALL|[<viewport-index>]]`",
                 token
             )))
         }
@@ -157,11 +163,14 @@ impl VPlayerAction {
         match self {
             Self::Freeze => "FREEZE",
             Self::Thaw => "THAW",
+            Self::Reset => "RESET",
+            Self::RemoveOverrides => "REMOVEOVERRIDES",
         }
     }
 }
 impl Application {
-    /// `VPLAYER FREEZE|THAW <layer,...> [<viewport-index>]`, or the bare report.
+    /// `VPLAYER FREEZE|THAW|RESET <layer,...> [<viewport-index>]`,
+    /// `VPLAYER REMOVEOVERRIDES [ALL|[<viewport-index>]]`, or the bare report.
     ///
     /// The write lands in [`cad_db::PaperViewport::layer_overrides`] of **one**
     /// viewport (the explicit index, else the active viewport — see
@@ -169,9 +178,12 @@ impl Application {
     /// one revision, one `LayoutPatch`, one undo step. The global layer table is
     /// never touched, so this can never turn a layer off for the whole drawing.
     ///
-    /// `FREEZE` stores `true`; `THAW` removes the override (the documented
-    /// "not overridden in this viewport" state, never `false`, so a report can
-    /// list exactly the frozen layers).
+    /// `FREEZE` stores `true`; `THAW` and `RESET` remove the override (the
+    /// documented "not overridden in this viewport" state, never `false`, so a
+    /// report can list exactly the frozen layers). `REMOVEOVERRIDES` clears every
+    /// stored override of the active viewport, one explicit viewport index, or
+    /// (`ALL`) every viewport of the active layout, as the same single layout
+    /// patch.
     ///
     /// The bare form (`CommandPayload::None`) is the read-only report of the
     /// stored overrides, which is Viewer-legal.
@@ -188,19 +200,24 @@ impl Application {
         let tokens = argument_tokens(command, "VPLAYER")?;
         let Some((operation, rest)) = tokens.split_first() else {
             return Err(CadError::InvalidInput(
-                "vplayer.invalid_argument: VPLAYER needs `FREEZE|THAW <layer,...> [<index>]` (or \
-                 no argument at all for the read-only report)"
+                "vplayer.invalid_argument: VPLAYER needs \
+                 `FREEZE|THAW|RESET <layer,...> [<index>]` or `REMOVEOVERRIDES \
+                 [ALL|[<index>]]` (or no argument at all for the read-only report)"
                     .into(),
             ));
         };
         let operation = VPlayerAction::parse(operation)?;
+        let document_id = command.document;
+        if operation == VPlayerAction::RemoveOverrides {
+            let drawing = self.drawing(document_id)?.clone();
+            return self.vplayer_remove_overrides(session, command, layout_id, drawing, rest);
+        }
         if rest.is_empty() {
             return Err(CadError::InvalidInput(format!(
                 "vplayer.invalid_argument: VPLAYER {} needs at least one layer name",
                 operation.word()
             )));
         }
-        let document_id = command.document;
         let drawing = self.drawing(document_id)?.clone();
         // The optional viewport index is either an explicit `[n]` token (always
         // an index, so a numeric *layer* name stays addressable) or a trailing
@@ -247,6 +264,16 @@ impl Application {
                             changed = true;
                         }
                     }
+                    VPlayerAction::Reset => {
+                        if viewport.layer_overrides.remove(id).is_some() {
+                            changed = true;
+                        }
+                    }
+                    VPlayerAction::RemoveOverrides => {
+                        return Err(CadError::Invariant(
+                            "VPLAYER: REMOVEOVERRIDES reached the layer-loop path".into(),
+                        ))
+                    }
                 }
             }
         }
@@ -282,6 +309,12 @@ impl Application {
         let (code, verb) = match operation {
             VPlayerAction::Freeze => ("vplayer.frozen", "froze"),
             VPlayerAction::Thaw => ("vplayer.thawed", "thawed"),
+            VPlayerAction::Reset => ("vplayer.reset", "reset"),
+            VPlayerAction::RemoveOverrides => {
+                return Err(CadError::Invariant(
+                    "VPLAYER: REMOVEOVERRIDES reached the layer outcome path".into(),
+                ))
+            }
         };
         Ok(CommandOutcome {
             objects: Vec::new(),
@@ -293,6 +326,100 @@ impl Application {
                     "VPLAYER: {verb} layer(s) {names} in viewport {index} of layout {} \
                      (per-viewport state; the global layer table is unchanged)",
                     layout_id.0
+                ),
+            }],
+            measurement: None,
+            point_report: None,
+        })
+    }
+
+    /// `VPLAYER REMOVEOVERRIDES [ALL|[<index>]]`: clear stored per-viewport
+    /// layer overrides without touching the global layer table.
+    ///
+    /// With no argument the active viewport is targeted (the same rule as
+    /// `FREEZE`/`THAW`/`RESET`), one index targets that viewport, and `ALL`
+    /// clears every viewport of the active layout. A layout with no override to
+    /// clear is `vplayer.unchanged` (no transaction, no revision, no undo).
+    fn vplayer_remove_overrides(
+        &mut self,
+        session: &SessionState,
+        command: &Command,
+        layout_id: LayoutId,
+        drawing: DrawingDatabase,
+        rest: &[String],
+    ) -> CadResult<CommandOutcome> {
+        let mut viewports = layout_viewports(&drawing, layout_id)?;
+        let target = parse_remove_overrides_target(rest)?;
+        let indices: Vec<usize> = match target {
+            RemoveOverridesTarget::Current => vec![target_viewport_index(
+                session,
+                layout_id,
+                None,
+                &viewports,
+                "vplayer",
+            )?],
+            RemoveOverridesTarget::All => {
+                if viewports.is_empty() {
+                    return Err(CadError::Unsupported(format!(
+                        "vplayer.no_viewport: layout {} has no viewport to operate on",
+                        layout_id.0
+                    )));
+                }
+                (0..viewports.len()).collect()
+            }
+            RemoveOverridesTarget::Index(index) => vec![target_viewport_index(
+                session,
+                layout_id,
+                Some(index),
+                &viewports,
+                "vplayer",
+            )?],
+        };
+        let scope = match target {
+            RemoveOverridesTarget::Current => {
+                format!("viewport {} of layout {}", indices[0], layout_id.0)
+            }
+            RemoveOverridesTarget::All => format!("every viewport of layout {}", layout_id.0),
+            RemoveOverridesTarget::Index(index) => {
+                format!("viewport {index} of layout {}", layout_id.0)
+            }
+        };
+        let mut removed = 0usize;
+        for index in &indices {
+            removed += viewports[*index].layer_overrides.len();
+            viewports[*index].layer_overrides.clear();
+        }
+        if removed == 0 {
+            return Ok(unchanged_outcome(
+                "vplayer.unchanged",
+                format!(
+                    "VPLAYER REMOVEOVERRIDES: {scope} has no layer overrides; no transaction was \
+                     opened"
+                ),
+            ));
+        }
+        let before = layout_row(&drawing, layout_id);
+        let transaction = next_transaction_id();
+        let mut candidate = drawing;
+        let change_set =
+            candidate.set_layout_viewports(layout_id, viewports, transaction, "vplayer")?;
+        let after = layout_row(&candidate, layout_id);
+        self.publish_layout_record(
+            command.document,
+            candidate,
+            transaction,
+            "vplayer",
+            vec![layout_patch(layout_id, before, after)],
+        )?;
+        Ok(CommandOutcome {
+            objects: Vec::new(),
+            changes: Some(Arc::new(change_set)),
+            diagnostics: vec![Diagnostic {
+                object: None,
+                code: "vplayer.overrides_removed".into(),
+                message: format!(
+                    "VPLAYER: removed {removed} layer override(s) from {scope} (per-viewport \
+                     state; the global layer table is unchanged)"
                 ),
             }],
             measurement: None,
@@ -404,5 +531,54 @@ pub(crate) fn split_viewport_index<'a>(
     match trimmed.parse::<usize>() {
         Ok(index) => Ok((head, Some(index))),
         Err(_) => Ok((rest, None)),
+    }
+}
+
+/// Which viewports `VPLAYER REMOVEOVERRIDES` clears.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum RemoveOverridesTarget {
+    /// The active viewport (explicit index, maximized viewport, else 0).
+    Current,
+    /// Every viewport of the active layout.
+    All,
+    /// One explicit zero-based viewport index.
+    Index(usize),
+}
+
+/// Parse the `REMOVEOVERRIDES` target tokens.
+///
+/// No token targets the active viewport, `ALL` targets every viewport of the
+/// active layout, and one whole number (bare or bracketed) targets that
+/// zero-based viewport index. Unlike `FREEZE`/`THAW`/`RESET`, a numeric token
+/// is always an index here because no layer name is accepted.
+fn parse_remove_overrides_target(tokens: &[String]) -> CadResult<RemoveOverridesTarget> {
+    match tokens {
+        [] => Ok(RemoveOverridesTarget::Current),
+        [token] => {
+            let trimmed = token.trim();
+            if trimmed.eq_ignore_ascii_case("ALL") {
+                return Ok(RemoveOverridesTarget::All);
+            }
+            let inner = trimmed
+                .strip_prefix('[')
+                .and_then(|value| value.strip_suffix(']'))
+                .map(str::trim)
+                .unwrap_or(trimmed);
+            let index = inner.parse::<usize>().map_err(|_| {
+                CadError::InvalidInput(format!(
+                    "vplayer.invalid_argument: VPLAYER REMOVEOVERRIDES accepts no argument (the \
+                     active viewport), `ALL` (every viewport of the active layout) or one \
+                     zero-based viewport index; nothing was changed: {:?}",
+                    trimmed
+                ))
+            })?;
+            Ok(RemoveOverridesTarget::Index(index))
+        }
+        _ => Err(CadError::InvalidInput(
+            "vplayer.invalid_argument: VPLAYER REMOVEOVERRIDES accepts no argument (the active \
+             viewport), `ALL` (every viewport of the active layout) or one zero-based viewport \
+             index; nothing was changed"
+                .into(),
+        )),
     }
 }

@@ -83,9 +83,10 @@
 //! # The remaining hard boundary
 //!
 //! Viewport **holes** are not modeled (one boundary per viewport). Imported
-//! `VPLAYER` data is not parsed: imported viewports start with no overrides and
-//! stay `Partial` when the source carried per-viewport layer state. Page setup is
-//! written by the typed `PAGESETUP`/`PSETUPIN` forms in
+//! `VPLAYER` freeze state (DXF group 331) lands in `layer_overrides`; per-viewport
+//! property overrides and plot style sheets have no model and make the viewport
+//! `Partial` with an `import.viewport_*` diagnostic. Page setup is written by the
+//! typed `PAGESETUP`/`PSETUPIN` forms in
 //! [`crate::command_id::extended`]; `MVIEW` appends one rectangular **or
 //! polygonal** paper viewport and is documented there.
 //!

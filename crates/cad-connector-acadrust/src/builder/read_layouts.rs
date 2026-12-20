@@ -68,12 +68,19 @@ impl<'a> ImporterBuilder<'a> {
             (ordered, mapped)
         };
 
+        // Per-viewport layer property overrides this build has no model for
+        // (DXF/DWG `ADSK_XREC_LAYER_*_OVR` XRECORDs and DWG hidden override
+        // layer records). Collected once and reported per content viewport;
+        // never silently dropped.
+        let property_overrides = viewport_property_overrides(self.acad);
+
         let mut order = 0u128;
         for (_tab_order, display_name, block_name) in ordered {
             let id = LayoutId(order + 1);
             order += 1;
             self.layout_ids.insert(block_name.clone(), id);
-            let viewports = self.read_layout_viewports(&block_name, id);
+            let viewports =
+                self.read_layout_viewports(&block_name, id, &property_overrides);
             self.builder.insert_layout(Layout {
                 id,
                 name: display_name,
@@ -100,12 +107,39 @@ impl<'a> ImporterBuilder<'a> {
             let id = LayoutId(order + 1);
             order += 1;
             self.layout_ids.insert(block_name.clone(), id);
-            let viewports = self.read_layout_viewports(&block_name, id);
+            let viewports =
+                self.read_layout_viewports(&block_name, id, &property_overrides);
             self.builder.insert_layout(Layout {
                 id,
                 name: block_name,
                 viewports,
             })?;
+        }
+
+        // Override records that target no imported content viewport (the sheet
+        // viewport, an erased viewport or a dangling handle) are still reported:
+        // the source data is not silently discarded.
+        let imported_handles: BTreeSet<u64> = self
+            .viewport_source_handles
+            .iter()
+            .map(|(_, _, handle)| *handle)
+            .collect();
+        let mut orphaned: Vec<(u64, usize)> = property_overrides
+            .iter()
+            .filter(|(handle, _)| !imported_handles.contains(handle))
+            .map(|(handle, entries)| (*handle, entries.len()))
+            .collect();
+        orphaned.sort_unstable();
+        for (handle, count) in orphaned {
+            self.diagnostics.push(Diagnostic {
+                object: None,
+                code: viewport_reason::LAYER_OVERRIDE_UNRESOLVED.into(),
+                message: format!(
+                    "per-viewport layer override record(s) ({count}) target viewport handle \
+                     {handle:X}, which is not an imported content viewport; no viewport received \
+                     them and they are reported, not applied"
+                ),
+            });
         }
 
         if self.layout_ids.is_empty() {
@@ -134,6 +168,7 @@ impl<'a> ImporterBuilder<'a> {
         &mut self,
         block_name: &str,
         layout_id: LayoutId,
+        property_overrides: &HashMap<u64, Vec<(String, ViewportPropertyOverrideKind)>>,
     ) -> Vec<PaperViewport> {
         let mut viewports = Vec::new();
         for entity in self.acad.entities_in_block(block_name) {
@@ -153,6 +188,18 @@ impl<'a> ImporterBuilder<'a> {
             viewport.source_handle = Some(format!("{source_handle:X}"));
             self.viewport_source_handles
                 .push((layout_id, viewports.len(), source_handle));
+            if let Some(entries) = property_overrides.get(&source_handle) {
+                for (layer_name, kind) in entries {
+                    let reason = format!(
+                        "{}: layer {:?} carries a per-viewport {} override; this build models \
+                         only VP freeze/thaw, so the override is reported, not applied",
+                        kind.code(),
+                        layer_name,
+                        kind.label()
+                    );
+                    add_viewport_reason(&mut viewport.completeness, reason);
+                }
+            }
             // Per-viewport shade plot is not stored by this build (minor 67
             // models ON/OFF only): report the non-default source value by name
             // instead of silently dropping it.
@@ -169,15 +216,24 @@ impl<'a> ImporterBuilder<'a> {
                 });
             }
             if let Completeness::Partial(reasons) = &viewport.completeness {
-                let why = reasons
-                    .first()
-                    .cloned()
-                    .unwrap_or_else(|| "unsupported viewport state".to_string());
-                self.diagnostics.push(Diagnostic {
-                    object: None,
-                    code: viewport_reason_code(&why).into(),
-                    message: format!("layout {block_name} viewport {}: {why}", v.id),
-                });
+                if reasons.is_empty() {
+                    self.diagnostics.push(Diagnostic {
+                        object: None,
+                        code: "import.viewport_unsupported".into(),
+                        message: format!(
+                            "layout {block_name} viewport {}: unsupported viewport state",
+                            v.id
+                        ),
+                    });
+                }
+                for why in reasons {
+                    let code = viewport_reason_code(why);
+                    self.diagnostics.push(Diagnostic {
+                        object: None,
+                        code: code.into(),
+                        message: format!("layout {block_name} viewport {}: {why}", v.id),
+                    });
+                }
             }
             viewports.push(viewport);
         }

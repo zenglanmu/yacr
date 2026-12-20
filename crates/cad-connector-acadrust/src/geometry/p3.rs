@@ -8,6 +8,149 @@ pub(crate) fn p3(v: acadrust::Vector3) -> Point3 {
         z: v.z,
     }
 }
+
+/// Stable importer diagnostics for paper-viewport state this build cannot store.
+pub(crate) mod viewport_reason {
+    /// A DXF 331 frozen-layer handle resolves to no layer table record.
+    pub const FROZEN_LAYER_UNRESOLVED: &str = "import.viewport_frozen_layer_unresolved";
+    /// A per-viewport plot style sheet is present but not modeled.
+    pub const STYLE_SHEET_UNSUPPORTED: &str = "import.viewport_style_sheet_unsupported";
+    /// A per-viewport layer color override is present but not modeled.
+    pub const LAYER_COLOR_OVERRIDE_UNSUPPORTED: &str =
+        "import.viewport_layer_color_override_unsupported";
+    /// A per-viewport layer linetype override is present but not modeled.
+    pub const LAYER_LINETYPE_OVERRIDE_UNSUPPORTED: &str =
+        "import.viewport_layer_linetype_override_unsupported";
+    /// A per-viewport layer lineweight override is present but not modeled.
+    pub const LAYER_LINEWEIGHT_OVERRIDE_UNSUPPORTED: &str =
+        "import.viewport_layer_lineweight_override_unsupported";
+    /// A per-viewport layer transparency override is present but not modeled.
+    pub const LAYER_TRANSPARENCY_OVERRIDE_UNSUPPORTED: &str =
+        "import.viewport_layer_transparency_override_unsupported";
+    /// A hidden per-viewport layer-property record is present but not modeled.
+    pub const LAYER_PROPERTY_OVERRIDE_UNSUPPORTED: &str =
+        "import.viewport_layer_property_override_unsupported";
+    /// A per-viewport override record targets no imported content viewport.
+    pub const LAYER_OVERRIDE_UNRESOLVED: &str = "import.viewport_layer_override_unresolved";
+}
+
+/// One unmodeled per-viewport layer property override carried by the source.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ViewportPropertyOverrideKind {
+    Color,
+    Linetype,
+    Lineweight,
+    Transparency,
+    /// A hidden `<base layer> @ <viewport handle>` layer table record (DWG).
+    ShadowRecord,
+}
+
+impl ViewportPropertyOverrideKind {
+    fn acad_kind(self) -> Option<acadrust::objects::KnownXRecordKind> {
+        use acadrust::objects::KnownXRecordKind;
+        match self {
+            Self::Color => Some(KnownXRecordKind::LayerViewportColorOverride),
+            Self::Linetype => Some(KnownXRecordKind::LayerViewportLinetypeOverride),
+            Self::Lineweight => Some(KnownXRecordKind::LayerViewportLineweightOverride),
+            Self::Transparency => Some(KnownXRecordKind::LayerViewportAlphaOverride),
+            Self::ShadowRecord => None,
+        }
+    }
+
+    pub(crate) fn code(self) -> &'static str {
+        match self {
+            Self::Color => viewport_reason::LAYER_COLOR_OVERRIDE_UNSUPPORTED,
+            Self::Linetype => viewport_reason::LAYER_LINETYPE_OVERRIDE_UNSUPPORTED,
+            Self::Lineweight => viewport_reason::LAYER_LINEWEIGHT_OVERRIDE_UNSUPPORTED,
+            Self::Transparency => viewport_reason::LAYER_TRANSPARENCY_OVERRIDE_UNSUPPORTED,
+            Self::ShadowRecord => viewport_reason::LAYER_PROPERTY_OVERRIDE_UNSUPPORTED,
+        }
+    }
+
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            Self::Color => "VP color",
+            Self::Linetype => "VP linetype",
+            Self::Lineweight => "VP lineweight",
+            Self::Transparency => "VP transparency",
+            Self::ShadowRecord => "hidden per-viewport layer-property record",
+        }
+    }
+}
+
+/// Recognize a DWG hidden per-viewport override layer name
+/// (`<base layer> @ <decimal viewport handle>`), the storage acadrust preserves
+/// verbatim in the layer table.
+fn viewport_override_base_layer(name: &str) -> Option<&str> {
+    let (base, viewport) = name.rsplit_once(" @ ")?;
+    (!base.is_empty()
+        && !viewport.is_empty()
+        && viewport.bytes().all(|byte| byte.is_ascii_digit()))
+    .then_some(base)
+}
+
+/// Every unmodeled per-viewport layer-property override in the source, keyed by
+/// the decimal source handle of the viewport it applies to.
+///
+/// The four property kinds are read through acadrust's typed
+/// `CadDocument::layer_viewport_overrides` (DXF/DWG extension-dictionary
+/// `ADSK_XREC_LAYER_*_OVR` XRECORDs). DWG files may additionally carry hidden
+/// `<base layer> @ <viewport handle>` layer records; those are reported too.
+pub(crate) fn viewport_property_overrides(
+    acad: &acadrust::CadDocument,
+) -> std::collections::HashMap<u64, Vec<(String, ViewportPropertyOverrideKind)>> {
+    let mut by_viewport: std::collections::HashMap<
+        u64,
+        Vec<(String, ViewportPropertyOverrideKind)>,
+    > = std::collections::HashMap::new();
+    for layer in acad.layers.iter() {
+        if let Some((_base, viewport_handle)) = hidden_override_layer(&layer.name) {
+            by_viewport
+                .entry(viewport_handle)
+                .or_default()
+                .push((layer.name.clone(), ViewportPropertyOverrideKind::ShadowRecord));
+        }
+        for kind in [
+            ViewportPropertyOverrideKind::Color,
+            ViewportPropertyOverrideKind::Linetype,
+            ViewportPropertyOverrideKind::Lineweight,
+            ViewportPropertyOverrideKind::Transparency,
+        ] {
+            let Some(acad_kind) = kind.acad_kind() else {
+                continue;
+            };
+            for (viewport, _value) in acad.layer_viewport_overrides(layer.handle, acad_kind) {
+                if viewport.is_null() {
+                    continue;
+                }
+                by_viewport
+                    .entry(viewport.value())
+                    .or_default()
+                    .push((layer.name.clone(), kind));
+            }
+        }
+    }
+    by_viewport
+}
+
+/// Split a DWG hidden override layer name into `(base, viewport handle decimal)`.
+fn hidden_override_layer(name: &str) -> Option<(&str, u64)> {
+    viewport_override_base_layer(name)?;
+    let (base, viewport) = name.rsplit_once(" @ ")?;
+    let handle = viewport.parse::<u64>().ok()?;
+    Some((base, handle))
+}
+
+/// Append a reason to a viewport's completeness, creating `Partial` when it was
+/// still `Complete`/`Unverified`.
+pub(crate) fn add_viewport_reason(completeness: &mut Completeness, reason: String) {
+    match completeness {
+        Completeness::Complete | Completeness::Unverified => {
+            *completeness = Completeness::Partial(vec![reason]);
+        }
+        Completeness::Partial(reasons) | Completeness::Missing(reasons) => reasons.push(reason),
+    }
+}
 /// The world-Z direction, for the common `(0, 0, 1)` extrusion.
 #[cfg(test)]
 pub(crate) fn world_z() -> Point3 {
@@ -129,6 +272,69 @@ pub(crate) fn paper_viewport(
             paper_center.y + half_h,
         )
     });
+    // A per-viewport plot style sheet has no typed model in `PaperViewport`;
+    // report the source value by name instead of silently applying the default.
+    let style_sheet = v.style_sheet.trim();
+    if !style_sheet.is_empty() {
+        reasons.push(format!(
+            "{}: viewport plot style sheet {:?} is not stored by this build; the viewport keeps \
+             the default plot style and the source value is reported, not applied",
+            viewport_reason::STYLE_SHEET_UNSUPPORTED,
+            style_sheet
+        ));
+    }
+    // DXF group 331 (`Viewport.frozen_layers`) is the real VP Freeze state.
+    // Each handle addresses a layer table record; the database stores that
+    // layer's id with `true` in `layer_overrides`. A dangling handle is not
+    // guessed or dropped: it is reported and makes the viewport `Partial`.
+    let mut layer_overrides = std::collections::BTreeMap::new();
+    for handle in &v.frozen_layers {
+        if handle.is_null() {
+            reasons.push(format!(
+                "{}: frozen layer handle 0 is not a layer handle; the VP freeze override is \
+                 reported, not applied",
+                viewport_reason::FROZEN_LAYER_UNRESOLVED
+            ));
+            continue;
+        }
+        let Some((found_index, found_layer)) = acad
+            .layers
+            .iter()
+            .enumerate()
+            .find(|(_, layer)| layer.handle == *handle)
+        else {
+            reasons.push(format!(
+                "{}: frozen layer handle {:X} resolves to no layer in the layer table; the VP \
+                 freeze override is reported, not applied",
+                viewport_reason::FROZEN_LAYER_UNRESOLVED,
+                handle.value()
+            ));
+            continue;
+        };
+        let layer_index = match viewport_override_base_layer(&found_layer.name) {
+            Some(base) => match acad
+                .layers
+                .iter()
+                .position(|layer| layer.name.eq_ignore_ascii_case(base))
+            {
+                Some(index) => index,
+                None => {
+                    reasons.push(format!(
+                        "{}: frozen layer handle {:X} names the per-viewport override record \
+                         {:?}, but its base layer {:?} is absent from the layer table; the VP \
+                         freeze override is reported, not applied",
+                        viewport_reason::FROZEN_LAYER_UNRESOLVED,
+                        handle.value(),
+                        found_layer.name,
+                        base
+                    ));
+                    continue;
+                }
+            },
+            None => found_index,
+        };
+        layer_overrides.insert(cad_domain::LayerId(layer_index as u128), true);
+    }
     let mut matrix = Transform3::identity().matrix;
     matrix[0][0] = model_per_paper;
     matrix[1][1] = model_per_paper;
@@ -144,11 +350,7 @@ pub(crate) fn paper_viewport(
         clip,
         model_to_paper: Transform3 { matrix },
         completeness,
-        // VPLAYER parsing is NOT IMPLEMENTED: an imported viewport starts with
-        // no per-viewport layer overrides, so every layer keeps its global
-        // state. A source with VPLAYER data stays `Partial` through
-        // `completeness`; this build never invents overrides it did not read.
-        layer_overrides: std::collections::BTreeMap::new(),
+        layer_overrides,
         // The frame link is filled by a post-entity pass once every source
         // handle has an imported entity id (the layout row is created before
         // the entity walk).
