@@ -7,7 +7,8 @@ import { parseDynamicInputBlock } from './cad-status-parse-dyn-input.ts';
 import { parseDynSettingFields } from './cad-status-parse-dyn-settings.ts';
 import { parseGripSizeBlock } from './cad-status-parse-grip.ts';
 import { parseGripSessionBlock } from './grip-session.ts';
-import { isTableStyleStatus, parseTableCellBlock } from './cad-status-parse-table.ts';
+import { parseTableCellBlock } from './cad-status-parse-table.ts';
+import { isInsertAttributeProperties, isInsertAttributeText } from './cad-status-parse-attributes.ts';
 import { parseCadNavigation } from './navigation.ts';
 import { parseOpenProgress, parseOpenSummary } from './open-progress.ts';
 import { parseSceneLoad } from './scene-load.ts';
@@ -284,34 +285,6 @@ function isInsertAttributeValue(value: unknown): boolean {
     && (row.text === undefined || row.text === null || isInsertAttributeText(row.text))
     && (row.properties === undefined || row.properties === null
       || isInsertAttributeProperties(row.properties));
-}
-
-/** Whether `value` is one well-formed stored text-option row. */
-function isInsertAttributeText(value: unknown): boolean {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
-  const text = value as Record<string, unknown>;
-  const finite = (entry: unknown): boolean =>
-    typeof entry === 'number' && Number.isFinite(entry);
-  return finite(text.height) && (text.height as number) > 0
-    && finite(text.rotation)
-    && (text.style === null || typeof text.style === 'string')
-    && finite(text.widthFactor) && (text.widthFactor as number) > 0
-    && (text.hAlign === 'left' || text.hAlign === 'center' || text.hAlign === 'right')
-    && (text.vAlign === 'baseline' || text.vAlign === 'bottom'
-      || text.vAlign === 'middle' || text.vAlign === 'top')
-    && (text.wrapWidth === null
-      || (finite(text.wrapWidth) && (text.wrapWidth as number) > 0))
-    && finite(text.oblique);
-}
-
-/** Whether `value` is one well-formed stored property-token row. */
-function isInsertAttributeProperties(value: unknown): boolean {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
-  const properties = value as Record<string, unknown>;
-  return (properties.layer === null || typeof properties.layer === 'string')
-    && typeof properties.color === 'string'
-    && typeof properties.linetype === 'string'
-    && typeof properties.lineweight === 'string';
 }
 
 /** Whether `value` is one well-formed `blockAttributes.selectedInsert` block. */
@@ -896,10 +869,6 @@ export function parseCadStatus(value: unknown): CadStatus {
   if (status.systemVariables !== undefined
     && (!Array.isArray(status.systemVariables)
       || !status.systemVariables.every(isSystemVariableStatus))) {
-    throw Error('CAD_STATUS_INVALID');
-  }
-  if (status.tableStyle !== undefined && status.tableStyle !== null
-    && !isTableStyleStatus(status.tableStyle)) {
     throw Error('CAD_STATUS_INVALID');
   }
   if (status.views !== undefined
