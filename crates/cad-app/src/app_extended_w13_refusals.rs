@@ -61,6 +61,10 @@ fn reason(ext: ExtendedCommandId) -> String {
             "bimexport.needs_path: BIMEXPORT is a typed command-line export \
 (`BIMEXPORT <path.csv>`); an IPC invocation carries no destination path, so nothing was written"
         }
+        ExtendedCommandId::DataExtraction => {
+            "dataextraction.needs_path: DATAEXTRACTION is a typed command-line export \
+(`DATAEXTRACTION <path.csv>`); an IPC invocation carries no destination path, so nothing was written"
+        }
         ExtendedCommandId::TableInsert => {
             "tinsert.unsupported: no block-in-cell creation is implemented"
         }

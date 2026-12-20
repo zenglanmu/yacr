@@ -1,4 +1,4 @@
-//! The Wave 17-24 + Wave 27 + Wave 28 named-refusal registry (308 AutoCAD 2026
+//! The Wave 17-24 + Wave 27 + Wave 28 named-refusal registry (305 AutoCAD 2026
 //! names: the numbered batches less the names that graduated to real commands
 //! (`CAMERA`, `XCLIP`, `XEDGES`, the refedit set) and ADR-0056's seven
 //! action-recorder names: `REFEDIT`, `-REFEDIT`, `REFSET` and `REFCLOSE` are now the bounded
@@ -7,7 +7,9 @@
 //! display-edge extraction in `cad_app::app_drawing::xedges`; and `PARAMETERS`,
 //! `-PARAMETERS` and `PARAMETERSCLOSE` to the Parameter Manager — the
 //! chrome-local panel plus the `-PARAMETERS` command-line list/editor, see
-//! [`crate::app_drawing::param_command`]).
+//! [`crate::app_drawing::param_command`]; `DATAEXTRACTION` to the typed
+//! `DATAEXTRACTION <path.csv>` export in `cad_ui_core::session::data_extraction`,
+//! leaving `-DATAEXTRACTION` here).
 //!
 //! Every name in this batch describes a feature with no model or API in this
 //! build: action macros, palettes, OLE/hyperlinks, LISP, 3D lights/materials/
@@ -29,7 +31,7 @@
 
 macro_rules! refusal_names {
     ($($variant:ident => $name:literal => $reason:literal),+ $(,)?) => {
-        /// One named-refusal command (308 names: the numbered batches minus the
+        /// One named-refusal command (305 names: the numbered batches minus the
         /// names that graduated to real commands, including
         /// `POINTCLOUDATTACH`/`-POINTCLOUDATTACH`).
         #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -129,7 +131,6 @@ refusal_names! {
     Cvremove => "CVREMOVE" => "cvremove.unsupported: NURBS control-vertex editing is not modeled",
     Cvshow => "CVSHOW" => "cvshow.unsupported: NURBS control-vertex editing is not modeled",
     DashDataextraction => "-DATAEXTRACTION" => "-dataextraction.unsupported: this build has no data-extraction/attribute-template model",
-    Dataextraction => "DATAEXTRACTION" => "dataextraction.unsupported: this build has no data-extraction/attribute-template model",
     Datalink => "DATALINK" => "datalink.unsupported: this build has no external data-link model",
     Datalinkupdate => "DATALINKUPDATE" => "datalinkupdate.unsupported: this build has no external data-link model",
     Dbcclose => "DBCCLOSE" => "dbcclose.unsupported: this build has no dbConnect/external database model",

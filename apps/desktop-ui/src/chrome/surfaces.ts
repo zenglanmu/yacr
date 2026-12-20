@@ -51,6 +51,13 @@ export interface ChromeSurfaceState {
    * `HATCHEDIT <option>` lines.
    */
   readonly hatchEdit: boolean;
+  /**
+   * The Data Extraction dialog (bare `DATAEXTRACTION`).
+   *
+   * The typed `DATAEXTRACTION <path.csv>` form stays the host's export; only
+   * the bare token opens this surface. The dialog assembles the typed line.
+   */
+  readonly dataExtraction: boolean;
   /** The Dimension Style Manager dialog (bare `DIMSTYLE`). */
   readonly dimensionStyle: boolean;
   /** The Multileader Style Manager dialog (bare MLEADERSTYLE). */
@@ -165,6 +172,7 @@ const CLOSED: ChromeSurfaceState = Object.freeze({
   drawingProperties: false,
   imageAdjust: false,
   hatchEdit: false,
+  dataExtraction: false,
   dimensionStyle: false,
   multileaderStyle: false,
   textStyle: false,
@@ -327,6 +335,17 @@ export function openHatchEdit(): void {
 export function closeHatchEdit(): void {
   if (!state.hatchEdit) return;
   publish({ ...state, hatchEdit: false });
+}
+
+/** Open the Data Extraction dialog, closing other chrome floats. */
+export function openDataExtraction(): void {
+  publish({ ...CLOSED, dataExtraction: true, quickViewRevision: state.quickViewRevision });
+}
+
+/** Close the Data Extraction dialog; already closed is a success. */
+export function closeDataExtraction(): void {
+  if (!state.dataExtraction) return;
+  publish({ ...state, dataExtraction: false });
 }
 
 /** Open the Dimension Style Manager, closing other chrome floats. */

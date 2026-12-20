@@ -319,6 +319,7 @@ impl ExtendedCommandId {
             Self::TableExport => "TABLEEXPORT",
             Self::BomExport => "BOMEXPORT",
             Self::BimExport => "BIMEXPORT",
+            Self::DataExtraction => "DATAEXTRACTION",
             Self::TableStyleList => "TABLESTYLE",
             Self::TableInsert => "TINSERT",
             Self::MatchCell => "MATCHCELL",

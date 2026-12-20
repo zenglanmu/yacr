@@ -42,7 +42,7 @@ pub(crate) fn convertpoly_reports_the_single_representation() {
         .iter()
         .any(|row| row.code == "convertpoly.single_representation"));
 }
-pub(crate) const REFUSALS: [(ExtendedCommandId, &str); 14] = [
+pub(crate) const REFUSALS: [(ExtendedCommandId, &str); 15] = [
     (
         ExtendedCommandId::PlotStyleList,
         "plotstyle.unsupported: named plot styles are not implemented (no CTB/STB table)",
@@ -72,6 +72,11 @@ pub(crate) const REFUSALS: [(ExtendedCommandId, &str); 14] = [
         ExtendedCommandId::BimExport,
         "bimexport.needs_path: BIMEXPORT is a typed command-line export \
 (`BIMEXPORT <path.csv>`); an IPC invocation carries no destination path, so nothing was written",
+    ),
+    (
+        ExtendedCommandId::DataExtraction,
+        "dataextraction.needs_path: DATAEXTRACTION is a typed command-line export \
+(`DATAEXTRACTION <path.csv>`); an IPC invocation carries no destination path, so nothing was written",
     ),
     (
         ExtendedCommandId::TableInsert,

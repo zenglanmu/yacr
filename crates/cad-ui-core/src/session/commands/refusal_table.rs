@@ -1,7 +1,8 @@
-//! The Wave 17-24 + Wave 27 + Wave 28 named-refusal vocabulary rows (311 rows:
+//! The Wave 17-24 + Wave 27 + Wave 28 named-refusal vocabulary rows (310 rows:
 //! 197 existing + 91 Wave 27 + 39 Wave 28 − 4 in-place refedit names − 3
 //! Parameter Manager names − `XCLIP` (now a real display clip) − `XEDGES` (now
-//! a real display-edge extraction) − the seven ADR-0056 action-recorder names.
+//! a real display-edge extraction) − the seven ADR-0056 action-recorder names −
+//! `DATAEXTRACTION` (now the typed `DATAEXTRACTION <path.csv>` export).
 //!
 //! Kept in a sibling table (not `COMMAND_TABLE`) so `commands.rs` stays inside
 //! the 1000-line code gate. `normalize_command`, `canonical_command_name`,
@@ -84,7 +85,6 @@ pub const REFUSAL_TABLE: &[(&str, CommandId)] = &[
     ("CVREMOVE", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Cvremove))),
     ("CVSHOW", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Cvshow))),
     ("-DATAEXTRACTION", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::DashDataextraction))),
-    ("DATAEXTRACTION", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Dataextraction))),
     ("DATALINK", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Datalink))),
     ("DATALINKUPDATE", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Datalinkupdate))),
     ("DBCCLOSE", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Dbcclose))),

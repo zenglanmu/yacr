@@ -37,6 +37,7 @@ import { isSsxArgument } from './argument-selection-grammar.ts';
 import { UCS_ARGUMENT_COMMANDS } from './argument-ucs-grammar.ts';
 import { POINTCLOUD_ATTACH_ARGUMENT_COMMANDS } from './argument-pointcloud-grammar.ts';
 import { isDwgPropsArgument } from './argument-drawing-properties-grammar.ts';
+import { isDataExtractionPathArgument } from '../data-extraction/data-extraction.ts';
 import type { ArgumentSpec } from './argument-spec.ts';
 import { ARGUMENT_COMMANDS_CORE } from './argument-commands-core.ts';
 import {
@@ -745,6 +746,14 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
       if (/[\u0000-\u001f\u007f-\u009f]/.test(path)) return false;
       return path.toLowerCase().endsWith('.csv');
     },
+  }),
+  /**
+   * `DATAEXTRACTION <path.csv>`: export the open document's top-level INSERT
+   * wide table to a CSV file. The tail is quote-aware and may contain spaces;
+   * the host owns the write.
+   */
+  DATAEXTRACTION: Object.freeze({
+    parse: (argument: string) => isDataExtractionPathArgument(argument),
   }),
   // The UCS family (`UCS`, `UCSMAN`, `PLAN`, `UCSICON`) shares one grammar
   // module. Appended last so no shipped row moves.
