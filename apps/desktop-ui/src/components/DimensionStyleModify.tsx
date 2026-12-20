@@ -9,16 +9,26 @@ import {
   DIM_STYLE_PREVIEW_FIELDS,
   DIM_STYLE_TEXT_VERTICAL_OPTIONS,
   DIM_STYLE_UNIT_FORMAT_OPTIONS,
+  DIM_STYLE_ZERO_SUPPRESSION_OPTIONS,
   dimStyleApplyCenterMarkKind,
   dimStyleApplyFitOption,
+  dimStyleApplyLayoutOnly,
+  dimStyleApplyPostfixPrefix,
+  dimStyleApplyPostfixSuffix,
   dimStyleApplyTextAlignment,
+  dimStyleApplyTextFrame,
+  dimStyleApplyZeroSuppressionBit,
   dimStyleCenterMarkKind,
   dimStyleFieldErrorKey,
   dimStyleFieldInputMode,
   dimStyleFieldKind,
   dimStyleFieldLabelKey,
   dimStyleFitOption,
+  dimStyleLayoutOnly,
+  dimStylePostfixView,
   dimStyleTextAlignment,
+  dimStyleTextFrame,
+  dimStyleZeroSuppressionBits,
 } from '../properties/dimension-style.ts';
 import type {
   DimStyleCenterMarkKind,
@@ -53,6 +63,7 @@ export interface DimensionStyleModifyProps {
   readonly canReset: boolean;
   readonly error: string | null;
   readonly onDraftChange: (updater: (draft: DimStyleDraft) => DimStyleDraft) => void;
+  readonly onOpenTextStyle: () => void;
   readonly onOk: () => void;
   readonly onCancel: () => void;
   readonly onReset: () => void;
@@ -91,6 +102,7 @@ export function DimensionStyleModify({
   canReset,
   error,
   onDraftChange,
+  onOpenTextStyle,
   onOk,
   onCancel,
   onReset,
@@ -190,6 +202,68 @@ export function DimensionStyleModify({
     const kind = dimStyleFieldKind(field);
     const inputId = `dim-style-${field}`;
     const invalidClass = errorKey !== null ? 'is-invalid' : '';
+    if (entry.control === 'postfix') {
+      const view = dimStylePostfixView(value);
+      if (view.kind === 'custom') {
+        return (
+          <div key={field} className="dim-style__postfix" data-control="postfix">
+            <label className="dim-style__field">
+              <span>{t('dim_style.postfix.custom_label')}</span>
+              <input
+                id={inputId}
+                type="text"
+                value={view.text}
+                readOnly
+                aria-readonly="true"
+                spellCheck={false}
+              />
+            </label>
+            <p className="dim-style__preview-note" role="status">
+              {t('dim_style.postfix.custom', { value: view.text })}
+            </p>
+          </div>
+        );
+      }
+      return (
+        <div
+          key={field}
+          className={['dim-style__postfix', invalidClass].filter(Boolean).join(' ')}
+          data-control="postfix"
+        >
+          <label className="dim-style__field">
+            <span>{t('dim_style.postfix.prefix')}</span>
+            <input
+              id={`${inputId}-prefix`}
+              type="text"
+              value={view.prefix}
+              autoComplete="off"
+              spellCheck={false}
+              disabled={disabled}
+              aria-invalid={errorKey !== null || undefined}
+              onChange={event => onDraftChange(current =>
+                dimStyleApplyPostfixPrefix(current, event.target.value))}
+            />
+          </label>
+          <label className="dim-style__field">
+            <span>{t('dim_style.postfix.suffix')}</span>
+            <input
+              id={`${inputId}-suffix`}
+              type="text"
+              value={view.suffix}
+              autoComplete="off"
+              spellCheck={false}
+              disabled={disabled}
+              aria-invalid={errorKey !== null || undefined}
+              onChange={event => onDraftChange(current =>
+                dimStyleApplyPostfixSuffix(current, event.target.value))}
+            />
+          </label>
+          <p className="dim-style__preview-note dim-style__postfix-note">
+            {t('dim_style.postfix.note')}
+          </p>
+        </div>
+      );
+    }
     if (entry.control === 'select') {
       const choices = selectChoices(entry, value);
       return (
@@ -241,19 +315,31 @@ export function DimensionStyleModify({
     }
     if (field === 'textStyleName') {
       return (
-        <label key={field} className={['dim-style__field', invalidClass].filter(Boolean).join(' ')}>
-          <span>{t(labelKey)}</span>
-          <select
-            id={inputId}
-            value={value}
+        <div key={field} className="dim-style__field-row">
+          <label className={['dim-style__field', invalidClass].filter(Boolean).join(' ')}>
+            <span>{t(labelKey)}</span>
+            <select
+              id={inputId}
+              value={value}
+              disabled={disabled}
+              onChange={event => setField(field, event.target.value)}
+            >
+              {textStyleOptions.map(name => (
+                <option key={name} value={name}>{name}</option>
+              ))}
+            </select>
+          </label>
+          <Button
+            type="button"
+            size="xs"
             disabled={disabled}
-            onChange={event => setField(field, event.target.value)}
+            aria-label={t('dim_style.text_style_browse')}
+            title={t('dim_style.text_style_browse_title')}
+            onClick={onOpenTextStyle}
           >
-            {textStyleOptions.map(name => (
-              <option key={name} value={name}>{name}</option>
-            ))}
-          </select>
-        </label>
+            ...
+          </Button>
+        </div>
       );
     }
     if (entry.control === 'unitFormat' && field === 'linearUnitFormat') {
@@ -416,12 +502,75 @@ export function DimensionStyleModify({
     );
   }
 
+  function renderZeroSuppression(): React.ReactNode {
+    const bits = dimStyleZeroSuppressionBits(draft);
+    return (
+      <div
+        className="dim-style__radio-group"
+        role="group"
+        aria-label={t('dim_style.group.zero_suppression')}
+        data-control="zeroSuppression"
+      >
+        <div className="dim-style__check-grid">
+          {DIM_STYLE_ZERO_SUPPRESSION_OPTIONS.map(option => (
+            <label key={option.bit} className="dim-style__check">
+              <input
+                type="checkbox"
+                id={`dim-style-zero-${option.bit}`}
+                checked={bits[option.bit]}
+                disabled={disabled}
+                onChange={event => onDraftChange(current =>
+                  dimStyleApplyZeroSuppressionBit(current, option.bit, event.target.checked))}
+              />
+              <span>{t(option.labelKey)}</span>
+            </label>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  function renderTextFrame(): React.ReactNode {
+    return (
+      <label className="dim-style__check" data-control="textFrame">
+        <input
+          type="checkbox"
+          id="dim-style-textFrame"
+          checked={dimStyleTextFrame(draft)}
+          disabled={disabled}
+          onChange={event => onDraftChange(current =>
+            dimStyleApplyTextFrame(current, event.target.checked))}
+        />
+        <span>{t('dim_style.frame_text')}</span>
+      </label>
+    );
+  }
+
+  function renderLayoutFactor(): React.ReactNode {
+    return (
+      <label className="dim-style__check" data-control="layoutFactor">
+        <input
+          type="checkbox"
+          id="dim-style-layoutOnly"
+          checked={dimStyleLayoutOnly(draft)}
+          disabled={disabled}
+          onChange={event => onDraftChange(current =>
+            dimStyleApplyLayoutOnly(current, event.target.checked))}
+        />
+        <span>{t('dim_style.layout_only')}</span>
+      </label>
+    );
+  }
+
   function renderEntry(entry: DimStyleLayoutEntry, index: number): React.ReactNode {
     if (entry.kind === 'pending') return renderPending(entry, index);
     if (entry.kind === 'field') return renderField(entry);
     if (entry.kind === 'centerMarkType') return <React.Fragment key="centerMarkType">{renderCenterMarkType()}</React.Fragment>;
     if (entry.kind === 'textAlignment') return <React.Fragment key="textAlignment">{renderTextAlignment()}</React.Fragment>;
-    return <React.Fragment key="fitOptions">{renderFitOptions()}</React.Fragment>;
+    if (entry.kind === 'fitOptions') return <React.Fragment key="fitOptions">{renderFitOptions()}</React.Fragment>;
+    if (entry.kind === 'zeroSuppression') return <React.Fragment key="zeroSuppression">{renderZeroSuppression()}</React.Fragment>;
+    if (entry.kind === 'textFrame') return <React.Fragment key="textFrame">{renderTextFrame()}</React.Fragment>;
+    return <React.Fragment key="layoutFactor">{renderLayoutFactor()}</React.Fragment>;
   }
 
   return (

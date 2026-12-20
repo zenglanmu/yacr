@@ -49,7 +49,9 @@ pub(crate) fn apply_dim_style_field(
         "dimasz" | "arrow_size" => style.arrow_size = positive(value, field)?,
         "dimexo" | "ext_offset" => style.ext_offset = non_negative(value, field)?,
         "dimexe" | "ext_beyond" => style.ext_beyond = non_negative(value, field)?,
-        "dimgap" | "text_gap" => style.text_gap = non_negative(value, field)?,
+        // A negative DIMGAP is the official "draw frame around text" flag; keep
+        // the sign in the stored style (the display side decides how it renders).
+        "dimgap" | "text_gap" => style.text_gap = finite(value, field)?,
         "dimtad" | "text_vertical" => {
             let parsed = integer(value, field)?;
             if !(0..=4).contains(&parsed) {

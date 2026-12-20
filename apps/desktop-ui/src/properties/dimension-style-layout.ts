@@ -1,11 +1,11 @@
 // Official Modify Dimension Style layout (7 tabs, group order and
 // pending official controls). Pure data: no React/DOM, no host writes.
 //
-// Every stored host field appears as a `field` entry exactly once; official
-// fields the host has no variable for are `pending` entries rendered disabled.
-// Derived radio entries reference stored fields too (Text alignment, Fit
-// options, Center marks type) but the explicit `field` entries remain the
-// authoritative per-variable editors.
+// Every stored host field is referenced by one editable entry (a `field` entry
+// or one derived control); official fields the host has no variable for are
+// `pending` entries rendered disabled. A raw field covered by a derived control
+// (Text alignment pair, Fit options pair, DIMZIN bits) has no second raw row,
+// so there is exactly one editor for each stored variable.
 import {
   DIM_STYLE_ARC_LENGTH_SYMBOL_OPTIONS,
   DIM_STYLE_FRACTION_FORMAT_OPTIONS,
@@ -23,9 +23,10 @@ export interface DimStyleFieldEntry {
   readonly labelKey?: string;
   /**
    * `unitFormat` renders the official DIMLUNIT choice select; `select` renders
-   * a value picker whose options come from `optionSource` or `options`.
+   * a value picker whose options come from `optionSource` or `options`;
+   * `postfix` renders the DIMPOST prefix/suffix pair around `<>`.
    */
-  readonly control?: 'auto' | 'unitFormat' | 'select';
+  readonly control?: 'auto' | 'unitFormat' | 'select' | 'postfix';
   /** Where a `select` control gets its choices. */
   readonly optionSource?: 'linetype' | 'lineweight' | 'block' | 'fixed';
   /** The choices of a `fixed` select control. */
@@ -61,12 +62,30 @@ export interface DimStyleFitOptionsEntry {
   readonly fields: readonly DimStyleField[];
 }
 
+export interface DimStyleZeroSuppressionEntry {
+  readonly kind: 'zeroSuppression';
+  readonly fields: readonly DimStyleField[];
+}
+
+export interface DimStyleTextFrameEntry {
+  readonly kind: 'textFrame';
+  readonly fields: readonly DimStyleField[];
+}
+
+export interface DimStyleLayoutFactorEntry {
+  readonly kind: 'layoutFactor';
+  readonly fields: readonly DimStyleField[];
+}
+
 export type DimStyleLayoutEntry =
   | DimStyleFieldEntry
   | DimStylePendingEntry
   | DimStyleCenterMarkTypeEntry
   | DimStyleTextAlignmentEntry
-  | DimStyleFitOptionsEntry;
+  | DimStyleFitOptionsEntry
+  | DimStyleZeroSuppressionEntry
+  | DimStyleTextFrameEntry
+  | DimStyleLayoutFactorEntry;
 
 export interface DimStyleGroupSpec {
   readonly id: string;
@@ -84,6 +103,10 @@ const field = (key: DimStyleField, control?: 'unitFormat'): DimStyleFieldEntry =
   control === 'unitFormat'
     ? Object.freeze({ kind: 'field', field: key, control })
     : Object.freeze({ kind: 'field', field: key });
+
+/** The DIMPOST prefix/suffix pair (one stored template around `<>`). */
+const postfixField = (): DimStyleFieldEntry =>
+  Object.freeze({ kind: 'field', field: 'postfix', control: 'postfix' });
 
 /** A field whose value is picked from a drawing list (linetype, weight, block). */
 const selectField = (
@@ -120,6 +143,18 @@ const fitOptions = (): DimStyleFitOptionsEntry =>
     kind: 'fitOptions',
     fields: Object.freeze(['textFit', 'textInsideExtensions'] as DimStyleField[]),
   });
+
+const zeroSuppression = (): DimStyleZeroSuppressionEntry =>
+  Object.freeze({
+    kind: 'zeroSuppression',
+    fields: Object.freeze(['zeroSuppression'] as DimStyleField[]),
+  });
+
+const textFrame = (): DimStyleTextFrameEntry =>
+  Object.freeze({ kind: 'textFrame', fields: Object.freeze(['textGap'] as DimStyleField[]) });
+
+const layoutFactor = (): DimStyleLayoutFactorEntry =>
+  Object.freeze({ kind: 'layoutFactor', fields: Object.freeze(['linearFactor'] as DimStyleField[]) });
 
 export const DIM_STYLE_TAB_LAYOUT: readonly DimStyleTabLayout[] = Object.freeze([
   Object.freeze({
@@ -223,7 +258,7 @@ export const DIM_STYLE_TAB_LAYOUT: readonly DimStyleTabLayout[] = Object.freeze(
           pending('fillColor', 'dim_style.pending.fill_color', 'select', { variable: 'DIMTFILL' }),
           field('textHeight'),
           field('textFractionScale'),
-          pending('drawFrameAroundText', 'dim_style.pending.draw_frame', 'checkbox'),
+          textFrame(),
         ]),
       }),
       Object.freeze({
@@ -242,8 +277,6 @@ export const DIM_STYLE_TAB_LAYOUT: readonly DimStyleTabLayout[] = Object.freeze(
         labelKey: 'dim_style.group.text_alignment',
         entries: Object.freeze([
           textAlignment(),
-          field('textInsideHorizontal'),
-          field('textOutsideHorizontal'),
         ]),
       }),
     ]),
@@ -257,8 +290,6 @@ export const DIM_STYLE_TAB_LAYOUT: readonly DimStyleTabLayout[] = Object.freeze(
         labelKey: 'dim_style.group.fit_options',
         entries: Object.freeze([
           fitOptions(),
-          field('textFit'),
-          field('textInsideExtensions'),
           pending('suppressArrows', 'dim_style.pending.suppress_arrows', 'checkbox', { variable: 'DIMSOXD' }),
         ]),
       }),
@@ -308,7 +339,7 @@ export const DIM_STYLE_TAB_LAYOUT: readonly DimStyleTabLayout[] = Object.freeze(
           selectField('fractionFormat', 'fixed', DIM_STYLE_FRACTION_FORMAT_OPTIONS),
           field('decimalSeparator'),
           field('rounding'),
-          field('postfix'),
+          postfixField(),
         ]),
       }),
       Object.freeze({
@@ -316,20 +347,16 @@ export const DIM_STYLE_TAB_LAYOUT: readonly DimStyleTabLayout[] = Object.freeze(
         labelKey: 'dim_style.group.measurement_scale',
         entries: Object.freeze([
           field('linearFactor'),
-          pending('applyToLayoutOnly', 'dim_style.pending.apply_layout', 'checkbox', { variable: 'DIMLFAC' }),
+          layoutFactor(),
         ]),
       }),
       Object.freeze({
         id: 'zero_suppression',
         labelKey: 'dim_style.group.zero_suppression',
         entries: Object.freeze([
-          pending('zeroLeading', 'dim_style.pending.zero_leading', 'checkbox', { variable: 'DIMZIN' }),
-          pending('zeroTrailing', 'dim_style.pending.zero_trailing', 'checkbox', { variable: 'DIMZIN' }),
+          zeroSuppression(),
           pending('subUnitsFactor', 'dim_style.pending.sub_units_factor', 'input', { reference: '100.0000' }),
-          pending('zeroFeet', 'dim_style.pending.zero_feet', 'checkbox', { variable: 'DIMZIN' }),
-          pending('zeroInches', 'dim_style.pending.zero_inches', 'checkbox', { variable: 'DIMZIN' }),
           pending('subUnitSuffix', 'dim_style.pending.sub_unit_suffix', 'input'),
-          field('zeroSuppression'),
         ]),
       }),
       Object.freeze({
@@ -454,28 +481,43 @@ const ALL_ENTRIES: readonly { tab: DimStyleTabId; group: string; entry: DimStyle
       group.entries.map(entry => Object.freeze({ tab: tab.id, group: group.id, entry })))),
 );
 
+/** The stored fields a derived (non-`field`, non-`pending`) entry edits. */
+function derivedFields(entry: DimStyleLayoutEntry): readonly DimStyleField[] {
+  return entry.kind === 'field' || entry.kind === 'pending' ? [] : entry.fields;
+}
+
 /** Every pending official control, flat, in tab/group order. */
 export const DIM_STYLE_PENDING_ENTRIES: readonly DimStylePendingEntry[] = Object.freeze(
   ALL_ENTRIES.map(item => item.entry).filter((entry): entry is DimStylePendingEntry => entry.kind === 'pending'),
 );
 
-/** Every stored field referenced by an explicit `field` entry (covers all 33). */
+/**
+ * Every stored field referenced by an editable entry (`field` or a derived
+ * control), in layout order and without repetitions (covers all 42).
+ */
 export const DIM_STYLE_LAYOUT_FIELDS: readonly DimStyleField[] = Object.freeze(
-  ALL_ENTRIES
-    .map(item => item.entry)
-    .filter((entry): entry is DimStyleFieldEntry => entry.kind === 'field')
-    .map(entry => entry.field),
+  [...new Set(
+    ALL_ENTRIES.flatMap(item => {
+      const entry = item.entry;
+      if (entry.kind === 'field') return [entry.field];
+      return derivedFields(entry);
+    }),
+  )],
 );
 
 /** The layout tab (and group) holding one stored field. */
 export function dimStyleFieldTab(field: DimStyleField): DimStyleTabId | null {
-  const hit = ALL_ENTRIES.find(item => item.entry.kind === 'field' && item.entry.field === field);
+  const explicit = ALL_ENTRIES.find(item => item.entry.kind === 'field' && item.entry.field === field);
+  if (explicit) return explicit.tab;
+  const hit = ALL_ENTRIES.find(item => derivedFields(item.entry).includes(field));
   return hit ? hit.tab : null;
 }
 
 /** The layout group id holding one stored field. */
 export function dimStyleFieldGroup(field: DimStyleField): string | null {
-  const hit = ALL_ENTRIES.find(item => item.entry.kind === 'field' && item.entry.field === field);
+  const explicit = ALL_ENTRIES.find(item => item.entry.kind === 'field' && item.entry.field === field);
+  if (explicit) return explicit.group;
+  const hit = ALL_ENTRIES.find(item => derivedFields(item.entry).includes(field));
   return hit ? hit.group : null;
 }
 

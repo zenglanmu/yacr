@@ -249,6 +249,29 @@
   font-size: 10.5px;
 }
 .dim-style__field.is-invalid input { border-color: var(--danger); }
+.dim-style__field-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  min-width: 0;
+  grid-column: 1 / -1;
+}
+.dim-style__field-row .dim-style__field { flex: 1 1 auto; }
+.dim-style__field-row .ui-button { flex: 0 0 auto; min-width: 24px; padding: 0 5px; }
+.dim-style__postfix {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px 10px;
+  min-width: 0;
+  grid-column: 1 / -1;
+}
+.dim-style__postfix.is-invalid input { border-color: var(--danger); }
+.dim-style__postfix-note { grid-column: 1 / -1; }
+.dim-style__check-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px 10px;
+}
 .dim-style__checks {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

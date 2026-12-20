@@ -150,14 +150,14 @@ test('dimStyleModifyPlan emits only changed variables and reports the first inva
   const extra = dimStyleModifyPlan(style, {
     ...draft,
     textVertical: '2',
-    postfix: ' mm',
+    postfix: ' mm<>',
     textStyleName: 'Notes',
     suppressExt1: 'true',
     suppressDim2: 'true',
   });
   assert.equal(extra.errorKey, null);
   assert.deepEqual(extra.assignments, [
-    ['DIMTAD', '2'], ['DIMPOST', '" mm"'], ['DIMTXSTY', 'Notes'],
+    ['DIMTAD', '2'], ['DIMPOST', '" mm<>"'], ['DIMTXSTY', 'Notes'],
     ['DIMSE1', 'ON'], ['DIMSD2', 'ON'],
   ]);
   assert.equal(dimStyleModifyCommand('My Style', [['DIMTXT', '4']]),
@@ -475,8 +475,8 @@ test('the seven official tabs keep 2024 order and map all 42 stored fields once'
 });
 
 test('unmodeled official fields are pending placeholders in official tab order', () => {
-  assert.equal(DIM_STYLE_PENDING_ENTRIES.length, 55);
-  assert.equal(new Set(DIM_STYLE_PENDING_ENTRIES.map(entry => entry.id)).size, 55);
+  assert.equal(DIM_STYLE_PENDING_ENTRIES.length, 49);
+  assert.equal(new Set(DIM_STYLE_PENDING_ENTRIES.map(entry => entry.id)).size, 49);
   for (const entry of DIM_STYLE_PENDING_ENTRIES) {
     assert.equal(typeof entry.labelKey, 'string', entry.id);
     assert.ok(en[entry.labelKey]?.trim().length > 0, `en:${entry.labelKey}`);
@@ -494,7 +494,7 @@ test('unmodeled official fields are pending placeholders in official tab order',
   );
   assert.deepEqual(
     dimStyleTabPending('text').map(entry => entry.id),
-    ['fillColor', 'drawFrameAroundText', 'viewDirection'],
+    ['fillColor', 'viewDirection'],
   );
   assert.deepEqual(
     dimStyleTabPending('fit').map(entry => entry.id),
@@ -504,7 +504,7 @@ test('unmodeled official fields are pending placeholders in official tab order',
     dimStyleTabPending('symbols').map(entry => entry.id),
     ['breakSize', 'radiusJogAngle', 'linearJogHeight'],
   );
-  assert.equal(dimStyleTabPending('primaryUnits').length, 11);
+  assert.equal(dimStyleTabPending('primaryUnits').length, 6);
   assert.equal(dimStyleTabPending('alternateUnits').length, 14);
   assert.equal(dimStyleTabPending('tolerances').length, 15);
   assert.ok(dimStyleTabPending('alternateUnits').some(entry => entry.id === 'displayAlternateUnits'));
