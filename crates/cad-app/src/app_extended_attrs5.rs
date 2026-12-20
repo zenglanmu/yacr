@@ -44,9 +44,7 @@ impl Application {
             ExtendedCommandId::XRef => self.xref_report(command, XrefReport::XRef),
             ExtendedCommandId::DashXRef => match &command.payload {
                 CommandPayload::None => self.xref_report(command, XrefReport::DashXRef),
-                CommandPayload::XrefDetach(names) => {
-                    self.xref_detach(session, command, names)
-                }
+                CommandPayload::XrefDetach(names) => self.xref_detach(session, command, names),
                 _ => Err(CadError::InvalidInput(
                     "-XREF takes no payload, or one detach names payload (-XREF DETACH <name...>)"
                         .into(),

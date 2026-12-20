@@ -12,8 +12,7 @@ pub(crate) use paper_json::WrittenPng;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use paper_json::{
     paper_json, plot_representation, plot_representation_with_mode, plot_visible, run_plot_png,
-    select_plot_layout,
-    synthetic_plot_database, write_png_for_frame,
+    select_plot_layout, synthetic_plot_database, write_png_for_frame,
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use render_gpu::{

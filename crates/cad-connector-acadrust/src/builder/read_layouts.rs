@@ -79,8 +79,7 @@ impl<'a> ImporterBuilder<'a> {
             let id = LayoutId(order + 1);
             order += 1;
             self.layout_ids.insert(block_name.clone(), id);
-            let viewports =
-                self.read_layout_viewports(&block_name, id, &property_overrides);
+            let viewports = self.read_layout_viewports(&block_name, id, &property_overrides);
             self.builder.insert_layout(Layout {
                 id,
                 name: display_name,
@@ -107,8 +106,7 @@ impl<'a> ImporterBuilder<'a> {
             let id = LayoutId(order + 1);
             order += 1;
             self.layout_ids.insert(block_name.clone(), id);
-            let viewports =
-                self.read_layout_viewports(&block_name, id, &property_overrides);
+            let viewports = self.read_layout_viewports(&block_name, id, &property_overrides);
             self.builder.insert_layout(Layout {
                 id,
                 name: block_name,

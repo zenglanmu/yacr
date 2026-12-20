@@ -83,10 +83,8 @@ impl ViewportPropertyOverrideKind {
 /// verbatim in the layer table.
 fn viewport_override_base_layer(name: &str) -> Option<&str> {
     let (base, viewport) = name.rsplit_once(" @ ")?;
-    (!base.is_empty()
-        && !viewport.is_empty()
-        && viewport.bytes().all(|byte| byte.is_ascii_digit()))
-    .then_some(base)
+    (!base.is_empty() && !viewport.is_empty() && viewport.bytes().all(|byte| byte.is_ascii_digit()))
+        .then_some(base)
 }
 
 /// Every unmodeled per-viewport layer-property override in the source, keyed by
@@ -105,10 +103,10 @@ pub(crate) fn viewport_property_overrides(
     > = std::collections::HashMap::new();
     for layer in acad.layers.iter() {
         if let Some((_base, viewport_handle)) = hidden_override_layer(&layer.name) {
-            by_viewport
-                .entry(viewport_handle)
-                .or_default()
-                .push((layer.name.clone(), ViewportPropertyOverrideKind::ShadowRecord));
+            by_viewport.entry(viewport_handle).or_default().push((
+                layer.name.clone(),
+                ViewportPropertyOverrideKind::ShadowRecord,
+            ));
         }
         for kind in [
             ViewportPropertyOverrideKind::Color,

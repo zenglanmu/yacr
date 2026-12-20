@@ -572,7 +572,10 @@ pub(crate) fn vplayer_reset_and_removeoverrides_refusals_write_nothing_and_handl
         (vec!["RESET", "NOPE"], "vplayer.unknown_layer"),
         (vec!["RESET", "WALLS", "9"], "vplayer.invalid_viewport"),
         (vec!["REMOVEOVERRIDES", "WALLS"], "vplayer.invalid_argument"),
-        (vec!["REMOVEOVERRIDES", "1", "2"], "vplayer.invalid_argument"),
+        (
+            vec!["REMOVEOVERRIDES", "1", "2"],
+            "vplayer.invalid_argument",
+        ),
         (vec!["REMOVEOVERRIDES", "[x]"], "vplayer.invalid_argument"),
         (vec!["REMOVEOVERRIDES", "9"], "vplayer.invalid_viewport"),
     ] {
@@ -589,7 +592,9 @@ pub(crate) fn vplayer_reset_and_removeoverrides_refusals_write_nothing_and_handl
     session.active_space = SpaceId::Paper(LayoutId(1));
 
     // The write forms are Work-only.
-    session.switch_mode(AppMode::Viewer).expect("Viewer is legal");
+    session
+        .switch_mode(AppMode::Viewer)
+        .expect("Viewer is legal");
     for tokens in [
         vec!["RESET", "WALLS"],
         vec!["REMOVEOVERRIDES"],
@@ -605,7 +610,9 @@ pub(crate) fn vplayer_reset_and_removeoverrides_refusals_write_nothing_and_handl
     // A missing/stale document is rejected by the shared command boundary.
     let mut stale = vplayer(&["REMOVEOVERRIDES"]);
     stale.document = DocumentId(99);
-    let missing = app.execute(&mut session, stale).expect_err("no document 99");
+    let missing = app
+        .execute(&mut session, stale)
+        .expect_err("no document 99");
     assert_eq!(missing, CadError::StaleResult);
 
     // A layout without viewports refuses by name.
@@ -625,7 +632,10 @@ pub(crate) fn vplayer_reset_and_removeoverrides_refusals_write_nothing_and_handl
         .execute(&mut session, vplayer(&["RESET", "WALLS"]))
         .expect("RESET works on a display-locked viewport");
     assert_eq!(codes(&locked_reset), vec!["vplayer.reset"]);
-    assert!(viewports(&app)[0].locked, "the lock flag itself is unchanged");
+    assert!(
+        viewports(&app)[0].locked,
+        "the lock flag itself is unchanged"
+    );
     app.execute(&mut session, vplayer(&["FREEZE", "HIDDEN"]))
         .expect("seed again");
     let locked_remove = app

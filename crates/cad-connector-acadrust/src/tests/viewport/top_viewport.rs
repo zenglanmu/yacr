@@ -717,10 +717,7 @@ pub(crate) fn xrecord_layer_property_overrides_are_reported_and_keep_the_vp_free
         viewport_reason::LAYER_LINEWEIGHT_OVERRIDE_UNSUPPORTED,
         viewport_reason::LAYER_TRANSPARENCY_OVERRIDE_UNSUPPORTED,
     ] {
-        assert!(
-            codes.contains(&expected),
-            "missing {expected} in {codes:?}"
-        );
+        assert!(codes.contains(&expected), "missing {expected} in {codes:?}");
     }
     assert!(
         matches!(viewport.completeness, Completeness::Partial(_)),
@@ -746,7 +743,10 @@ pub(crate) fn viewport_style_sheet_is_reported_not_applied() {
         "the plot style sheet is named explicitly"
     );
     let codes = diagnostic_codes(&drawing);
-    assert!(codes.contains(&viewport_reason::STYLE_SHEET_UNSUPPORTED), "{codes:?}");
+    assert!(
+        codes.contains(&viewport_reason::STYLE_SHEET_UNSUPPORTED),
+        "{codes:?}"
+    );
     assert!(matches!(
         drawing.report.completeness,
         Completeness::Partial(_)
@@ -768,10 +768,7 @@ pub(crate) fn every_viewport_loss_reason_becomes_a_diagnostic() {
         viewport_reason::STYLE_SHEET_UNSUPPORTED,
         viewport_reason::FROZEN_LAYER_UNRESOLVED,
     ] {
-        assert!(
-            codes.contains(&expected),
-            "missing {expected} in {codes:?}"
-        );
+        assert!(codes.contains(&expected), "missing {expected} in {codes:?}");
     }
 }
 

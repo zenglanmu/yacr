@@ -82,7 +82,10 @@ pub(crate) fn refedit_refuses_an_xref_owned_block_without_writing_or_starting_a_
         text.contains("refedit.xref_block_unsupported"),
         "unexpected refusal: {text}"
     );
-    assert!(text.contains("XREF-A"), "the refusal names the xref: {text}");
+    assert!(
+        text.contains("XREF-A"),
+        "the refusal names the xref: {text}"
+    );
     assert_eq!(revision(&app), before, "no drawing write");
     assert_eq!(undo_depth(&app), depth, "no history entry");
     assert!(

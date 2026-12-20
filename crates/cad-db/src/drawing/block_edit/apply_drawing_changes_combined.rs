@@ -349,10 +349,7 @@ impl DrawingDatabase {
             // deleting a block an external reference still names is refused
             // before any mutation.
             for (name, reference) in self.external_references.iter() {
-                let final_row = match xref_changes
-                    .iter()
-                    .find(|(changed, _)| changed == name)
-                {
+                let final_row = match xref_changes.iter().find(|(changed, _)| changed == name) {
                     Some((_, change)) => change.as_ref(),
                     None => Some(reference),
                 };

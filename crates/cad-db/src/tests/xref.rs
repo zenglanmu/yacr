@@ -209,7 +209,9 @@ fn detach_db() -> (DrawingDatabase, ExternalReference) {
         .unwrap();
     let mut attributes = LayerAttributes::default();
     attributes.xref_dependent = true;
-    builder.set_layer_attributes(LayerId(2), attributes).unwrap();
+    builder
+        .set_layer_attributes(LayerId(2), attributes)
+        .unwrap();
     builder
         .insert_block(BlockDefinition {
             id: BlockId(3),
@@ -225,7 +227,9 @@ fn detach_db() -> (DrawingDatabase, ExternalReference) {
         .unwrap();
     builder.insert_entity(insert_of(1, 3)).unwrap();
     let reference = reference("XREF-A", Some(BlockId(3)));
-    builder.insert_external_reference(reference.clone()).unwrap();
+    builder
+        .insert_external_reference(reference.clone())
+        .unwrap();
     (builder.finish().expect("valid fixture"), reference)
 }
 
@@ -234,8 +238,7 @@ fn xref_patch_combined_apply_is_one_revision_and_the_row_shape_round_trips() {
     let (mut db, reference) = detach_db();
     // The import-time row shape still round-trips through the snapshot codec
     // unchanged (no minor bump / no new field).
-    let reopened =
-        DrawingDatabase::from_snapshot(&snapshot(&db)).expect("pre-detach reopen");
+    let reopened = DrawingDatabase::from_snapshot(&snapshot(&db)).expect("pre-detach reopen");
     assert_eq!(reopened.external_reference("XREF-A"), Some(&reference));
     assert_eq!(reopened.revision(), db.revision());
 
@@ -249,21 +252,12 @@ fn xref_patch_combined_apply_is_one_revision_and_the_row_shape_round_trips() {
     };
     assert_eq!(patch.inverse().before, None);
     assert_eq!(patch.inverse().after, Some(reference.clone()));
-    let block_changes: Vec<(BlockId, Option<BlockRow>)> = plan
-        .block_rows
-        .iter()
-        .map(|(id, _)| (*id, None))
-        .collect();
-    let entity_changes: Vec<(EntityId, Option<DbEntity>)> = plan
-        .entity_rows
-        .iter()
-        .map(|(id, _)| (*id, None))
-        .collect();
-    let layer_changes: Vec<(LayerId, Option<LayerRow>)> = plan
-        .layer_rows
-        .iter()
-        .map(|(id, _)| (*id, None))
-        .collect();
+    let block_changes: Vec<(BlockId, Option<BlockRow>)> =
+        plan.block_rows.iter().map(|(id, _)| (*id, None)).collect();
+    let entity_changes: Vec<(EntityId, Option<DbEntity>)> =
+        plan.entity_rows.iter().map(|(id, _)| (*id, None)).collect();
+    let layer_changes: Vec<(LayerId, Option<LayerRow>)> =
+        plan.layer_rows.iter().map(|(id, _)| (*id, None)).collect();
     let xref_changes: Vec<(String, Option<ExternalReference>)> = plan
         .xref_rows
         .iter()
@@ -283,7 +277,10 @@ fn xref_patch_combined_apply_is_one_revision_and_the_row_shape_round_trips() {
         .expect("detach apply");
     assert_eq!(changes.before, before_revision);
     assert_eq!(changes.after, Revision(before_revision.0 + 1));
-    assert!(changes.scope.tables.contains(&TableKind::ExternalReferences));
+    assert!(changes
+        .scope
+        .tables
+        .contains(&TableKind::ExternalReferences));
     assert!(db.external_reference("XREF-A").is_none());
     assert!(db.block(BlockId(3)).is_none());
     assert!(db.entity(EntityId(4)).is_none());
@@ -321,7 +318,10 @@ fn xref_batch_refuses_dangling_provenance_and_unknown_deletes_without_writing() 
             &[],
         )
         .expect_err("dangling provenance refused");
-    assert!(format!("{error:?}").contains("xref.block_missing"), "{error:?}");
+    assert!(
+        format!("{error:?}").contains("xref.block_missing"),
+        "{error:?}"
+    );
     assert_eq!(db.revision(), before);
     assert!(db.block(BlockId(3)).is_some());
     assert!(db.entity(EntityId(1)).is_some());
@@ -338,6 +338,9 @@ fn xref_batch_refuses_dangling_provenance_and_unknown_deletes_without_writing() 
             &[("NOPE".to_string(), None)],
         )
         .expect_err("unknown xref row refused");
-    assert!(format!("{error:?}").contains("xref.detach_unknown"), "{error:?}");
+    assert!(
+        format!("{error:?}").contains("xref.detach_unknown"),
+        "{error:?}"
+    );
     assert_eq!(db.revision(), before);
 }

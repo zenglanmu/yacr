@@ -9,12 +9,11 @@
 //! reopen restore the exact pre-detach state.
 
 use super::*;
-use cad_domain::DocumentIdentity;
 use cad_db::{
-    BlockDefinition, DbEntity, DbObject, DrawingDatabase, DrawingDatabaseBuilder,
-    DocumentSnapshot, ExternalReference, ExternalReferenceStatus, Layer, LayerAttributes,
-    TableKind,
+    BlockDefinition, DbEntity, DbObject, DocumentSnapshot, DrawingDatabase, DrawingDatabaseBuilder,
+    ExternalReference, ExternalReferenceStatus, Layer, LayerAttributes, TableKind,
 };
+use cad_domain::DocumentIdentity;
 
 fn revision(app: &Application) -> Revision {
     app.workspace.documents[&DocumentId(1)].drawing.revision()
@@ -43,8 +42,16 @@ fn line(id: u128, layer: u128, space: SpaceId, order: i64) -> DbEntity {
         layer: LayerId(layer),
         space,
         geometry: SemanticGeometry::Line {
-            start: Point3 { x: 0.0, y: 0.0, z: 0.0 },
-            end: Point3 { x: 1.0, y: 0.0, z: 0.0 },
+            start: Point3 {
+                x: 0.0,
+                y: 0.0,
+                z: 0.0,
+            },
+            end: Point3 {
+                x: 1.0,
+                y: 0.0,
+                z: 0.0,
+            },
         },
         draw_order: order,
     }
@@ -95,7 +102,9 @@ fn layer(builder: &mut DrawingDatabaseBuilder, id: u128, name: &str, xref: bool,
     attributes.xref_dependent = xref;
     attributes.locked = locked;
     if xref || locked {
-        builder.set_layer_attributes(LayerId(id), attributes).unwrap();
+        builder
+            .set_layer_attributes(LayerId(id), attributes)
+            .unwrap();
     }
 }
 
@@ -141,17 +150,39 @@ fn fixture() -> (Application, SessionState) {
     block(&mut builder, 1, "XREF-A", &[10, 11]);
     block(&mut builder, 2, "XREF-A$0$NESTED", &[12]);
     block(&mut builder, 3, "XREF-B", &[30]);
-    builder.insert_entity(line(10, 2, SpaceId::Block(BlockId(1)), 0)).unwrap();
-    builder.insert_entity(line(11, 1, SpaceId::Block(BlockId(1)), 1)).unwrap();
-    builder.insert_entity(line(12, 2, SpaceId::Block(BlockId(2)), 2)).unwrap();
-    builder.insert_entity(insert(1, 1, SpaceId::Model, 3)).unwrap();
-    builder.insert_entity(insert(2, 1, SpaceId::Model, 4)).unwrap();
-    builder.insert_entity(line(30, 4, SpaceId::Block(BlockId(3)), 5)).unwrap();
-    builder.insert_entity(insert(20, 3, SpaceId::Model, 6)).unwrap();
-    builder.insert_entity(line(50, 3, SpaceId::Model, 7)).unwrap();
-    builder.insert_entity(line(51, 1, SpaceId::Model, 8)).unwrap();
-    builder.insert_external_reference(reference("XREF-A", Some(1), 0)).unwrap();
-    builder.insert_external_reference(reference("XREF-B", Some(3), 0)).unwrap();
+    builder
+        .insert_entity(line(10, 2, SpaceId::Block(BlockId(1)), 0))
+        .unwrap();
+    builder
+        .insert_entity(line(11, 1, SpaceId::Block(BlockId(1)), 1))
+        .unwrap();
+    builder
+        .insert_entity(line(12, 2, SpaceId::Block(BlockId(2)), 2))
+        .unwrap();
+    builder
+        .insert_entity(insert(1, 1, SpaceId::Model, 3))
+        .unwrap();
+    builder
+        .insert_entity(insert(2, 1, SpaceId::Model, 4))
+        .unwrap();
+    builder
+        .insert_entity(line(30, 4, SpaceId::Block(BlockId(3)), 5))
+        .unwrap();
+    builder
+        .insert_entity(insert(20, 3, SpaceId::Model, 6))
+        .unwrap();
+    builder
+        .insert_entity(line(50, 3, SpaceId::Model, 7))
+        .unwrap();
+    builder
+        .insert_entity(line(51, 1, SpaceId::Model, 8))
+        .unwrap();
+    builder
+        .insert_external_reference(reference("XREF-A", Some(1), 0))
+        .unwrap();
+    builder
+        .insert_external_reference(reference("XREF-B", Some(3), 0))
+        .unwrap();
     publish(&mut app, builder);
     (app, session)
 }
@@ -194,7 +225,10 @@ fn detach_cascades_instances_owned_blocks_and_xref_layers_but_keeps_shared_rows(
     assert_eq!(undo_depth(&app), 1, "one undo step");
     assert!(outcome.changes.is_some());
     let changes = outcome.changes.as_ref().unwrap();
-    assert!(changes.scope.tables.contains(&TableKind::ExternalReferences));
+    assert!(changes
+        .scope
+        .tables
+        .contains(&TableKind::ExternalReferences));
     assert!(changes.scope.tables.contains(&TableKind::Blocks));
     assert!(changes.scope.tables.contains(&TableKind::Layers));
     for id in [1u128, 2, 10, 11, 12] {
@@ -210,9 +244,15 @@ fn detach_cascades_instances_owned_blocks_and_xref_layers_but_keeps_shared_rows(
 
     let drawing = db_of(&app);
     assert!(drawing.external_reference("XREF-A").is_none());
-    assert!(drawing.external_reference("XREF-B").is_some(), "XREF-B is untouched");
+    assert!(
+        drawing.external_reference("XREF-B").is_some(),
+        "XREF-B is untouched"
+    );
     assert!(drawing.block(BlockId(1)).is_none(), "xref block removed");
-    assert!(drawing.block(BlockId(2)).is_none(), "namespaced nested block removed");
+    assert!(
+        drawing.block(BlockId(2)).is_none(),
+        "namespaced nested block removed"
+    );
     assert!(drawing.block(BlockId(3)).is_some(), "XREF-B block kept");
     for id in [1u128, 2, 10, 11, 12, 50, 51, 20, 30] {
         let present = drawing.entity(EntityId(id)).is_some();
@@ -245,8 +285,16 @@ fn detach_cascades_instances_owned_blocks_and_xref_layers_but_keeps_shared_rows(
         .find(|entry| entry.code == "xref.detached")
         .expect("detached report row");
     assert!(detached.message.contains("XREF-A"), "{}", detached.message);
-    assert!(detached.message.contains("2 INSERT"), "{}", detached.message);
-    assert!(detached.message.contains("1 xref-dependent layer"), "{}", detached.message);
+    assert!(
+        detached.message.contains("2 INSERT"),
+        "{}",
+        detached.message
+    );
+    assert!(
+        detached.message.contains("1 xref-dependent layer"),
+        "{}",
+        detached.message
+    );
     assert!(outcome
         .diagnostics
         .iter()
@@ -256,7 +304,10 @@ fn detach_cascades_instances_owned_blocks_and_xref_layers_but_keeps_shared_rows(
     let report = app
         .execute(
             &mut session,
-            command(CommandId::Extended(ExtendedCommandId::DashXRef), CommandPayload::None),
+            command(
+                CommandId::Extended(ExtendedCommandId::DashXRef),
+                CommandPayload::None,
+            ),
         )
         .expect("report");
     assert!(!report
@@ -285,7 +336,10 @@ fn detach_cascades_instances_owned_blocks_and_xref_layers_but_keeps_shared_rows(
     assert!(restored.block(BlockId(1)).is_some());
     assert!(restored.block(BlockId(2)).is_some());
     for id in [1u128, 2, 10, 11, 12] {
-        assert!(restored.entity(EntityId(id)).is_some(), "undo restores entity {id}");
+        assert!(
+            restored.entity(EntityId(id)).is_some(),
+            "undo restores entity {id}"
+        );
     }
     assert!(restored.layers().any(|layer| layer.name == "XREF-A|WALLS"));
     assert_eq!(revision(&app), Revision(before.0 + 2));
@@ -315,9 +369,15 @@ fn detach_refuses_unknown_nested_locked_and_ambiguous_names_with_zero_writes() {
     layer(&mut builder, 0, "0", false, false);
     layer(&mut builder, 2, "NESTED|WALLS", true, false);
     block(&mut builder, 1, "NESTED", &[10]);
-    builder.insert_entity(line(10, 2, SpaceId::Block(BlockId(1)), 0)).unwrap();
-    builder.insert_entity(insert(1, 1, SpaceId::Model, 1)).unwrap();
-    builder.insert_external_reference(reference("NESTED", Some(1), 1)).unwrap();
+    builder
+        .insert_entity(line(10, 2, SpaceId::Block(BlockId(1)), 0))
+        .unwrap();
+    builder
+        .insert_entity(insert(1, 1, SpaceId::Model, 1))
+        .unwrap();
+    builder
+        .insert_external_reference(reference("NESTED", Some(1), 1))
+        .unwrap();
     publish(&mut app2, builder);
     let before2 = revision(&app2);
     let error = detach(&mut app2, &mut session2, &["NESTED"]).expect_err("nested");
@@ -335,9 +395,15 @@ fn detach_refuses_unknown_nested_locked_and_ambiguous_names_with_zero_writes() {
     layer(&mut builder, 0, "0", false, false);
     layer(&mut builder, 2, "LOCKED-A|WALLS", true, true);
     block(&mut builder, 1, "LOCKED-A", &[10]);
-    builder.insert_entity(line(10, 2, SpaceId::Block(BlockId(1)), 0)).unwrap();
-    builder.insert_entity(insert(1, 1, SpaceId::Model, 1)).unwrap();
-    builder.insert_external_reference(reference("LOCKED-A", Some(1), 0)).unwrap();
+    builder
+        .insert_entity(line(10, 2, SpaceId::Block(BlockId(1)), 0))
+        .unwrap();
+    builder
+        .insert_entity(insert(1, 1, SpaceId::Model, 1))
+        .unwrap();
+    builder
+        .insert_external_reference(reference("LOCKED-A", Some(1), 0))
+        .unwrap();
     publish(&mut app3, builder);
     let before3 = revision(&app3);
     let error = detach(&mut app3, &mut session3, &["LOCKED-A"]).expect_err("locked");
@@ -349,15 +415,21 @@ fn detach_refuses_unknown_nested_locked_and_ambiguous_names_with_zero_writes() {
     assert_eq!(undo_depth(&app3), 0);
     assert!(db_of(&app3).external_reference("LOCKED-A").is_some());
     assert!(db_of(&app3).block(BlockId(1)).is_some());
-    assert!(db_of(&app3).layers().any(|layer| layer.name == "LOCKED-A|WALLS"));
+    assert!(db_of(&app3)
+        .layers()
+        .any(|layer| layer.name == "LOCKED-A|WALLS"));
 
     // Two references whose names differ only by case: spelling the shared
     // case-insensitive form is ambiguous.
     let (mut app4, mut session4) = application_with_document();
     let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
     layer(&mut builder, 0, "0", false, false);
-    builder.insert_external_reference(reference("Site", None, 0)).unwrap();
-    builder.insert_external_reference(reference("site", None, 0)).unwrap();
+    builder
+        .insert_external_reference(reference("Site", None, 0))
+        .unwrap();
+    builder
+        .insert_external_reference(reference("site", None, 0))
+        .unwrap();
     publish(&mut app4, builder);
     let before4 = revision(&app4);
     let error = detach(&mut app4, &mut session4, &["SITE"]).expect_err("ambiguous");
@@ -416,7 +488,10 @@ fn detach_accepts_duplicates_and_multiple_names_in_one_undo_step() {
     let restored = db_of(&app);
     assert_eq!(restored.external_references().count(), 2);
     for id in [1u128, 2, 10, 11, 12, 20, 30] {
-        assert!(restored.entity(EntityId(id)).is_some(), "undo restores entity {id}");
+        assert!(
+            restored.entity(EntityId(id)).is_some(),
+            "undo restores entity {id}"
+        );
     }
     assert!(restored.layers().any(|layer| layer.name == "XREF-B|WALLS"));
 }
@@ -429,7 +504,10 @@ fn detach_refuses_viewer_mode_and_a_second_name_rolls_back_the_first() {
     // (valid) name is not detached.
     let error =
         detach(&mut app, &mut session, &["XREF-A", "NOPE"]).expect_err("one bad name refuses all");
-    assert!(format!("{error:?}").contains("xref.detach_unknown"), "{error:?}");
+    assert!(
+        format!("{error:?}").contains("xref.detach_unknown"),
+        "{error:?}"
+    );
     assert_eq!(revision(&app), before);
     assert_eq!(undo_depth(&app), 0);
     assert_eq!(db_of(&app).external_references().count(), 2);

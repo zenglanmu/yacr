@@ -352,11 +352,7 @@ impl Application {
         let target = parse_remove_overrides_target(rest)?;
         let indices: Vec<usize> = match target {
             RemoveOverridesTarget::Current => vec![target_viewport_index(
-                session,
-                layout_id,
-                None,
-                &viewports,
-                "vplayer",
+                session, layout_id, None, &viewports, "vplayer",
             )?],
             RemoveOverridesTarget::All => {
                 if viewports.is_empty() {
