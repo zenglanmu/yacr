@@ -132,9 +132,10 @@ pub struct GripStretchCommand {
 }
 /// The named-object kind a `PURGE`/`RENAME` line targets.
 ///
-/// `RENAME` addresses every kind with a post-import write API; `PURGE` still has
-/// a delete API for layers only, so any other kind is refused by name rather
-/// than silently ignored or treated as a layer.
+/// `RENAME` addresses every kind with a post-import write API; `PURGE` covers
+/// layers, blocks, text styles, linetypes, dimension styles and multileader
+/// styles, so any other kind is refused by name rather than silently ignored or
+/// treated as a layer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NamedObjectKind {
     Layer,
@@ -150,8 +151,8 @@ pub enum NamedObjectKind {
 ///
 /// `All` is the bare `PURGE` form: every kind the build can safely purge is
 /// attempted and the kinds without a delete API are reported by name. An
-/// explicit `Layer`/`Block`/`Style`/`Linetype` narrows the attempt to that kind;
-/// a kind with no delete API is an explicit `Unsupported` refusal.
+/// explicit `Layer`/`Block`/`Style`/`Linetype`/`DimStyle`/`MLeaderStyle`/
+/// `Material` narrows the attempt to that kind.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PurgeTarget {
     All,
@@ -159,6 +160,9 @@ pub enum PurgeTarget {
     Block,
     Style,
     Linetype,
+    DimStyle,
+    MLeaderStyle,
+    Material,
 }
 /// The input of a typed `RENAME <kind> <old> <new>` line.
 ///

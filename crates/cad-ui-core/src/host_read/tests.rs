@@ -443,6 +443,20 @@ fn the_purge_candidates_kind_round_trips_and_has_its_own_no_seam_word() {
     let decoded: HostReadAnswer = serde_json::from_value(value).expect("decode");
     assert_eq!(decoded, answer);
 
+    for (kind, wire) in [
+        (PurgeCandidateKind::DimStyle, "dimstyle"),
+        (PurgeCandidateKind::MLeaderStyle, "mleaderstyle"),
+        (PurgeCandidateKind::Material, "material"),
+    ] {
+        let row = PurgeCandidateRow {
+            kind,
+            name: "ROW".into(),
+            purgeable: true,
+            reason: None,
+        };
+        assert_eq!(serde_json::to_value(row).unwrap()["kind"], wire);
+    }
+
     let error = HostReadSeam::default()
         .read(&HostReadRequest::PurgeCandidates)
         .expect_err("no seam installed");

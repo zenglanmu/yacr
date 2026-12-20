@@ -1,15 +1,16 @@
 //! The purge-candidate host read's wire row: `cad_purge_candidates` /
 //! `kind: "purgeCandidates"`.
 //!
-//! The Purge dialog needs the open drawing's **named objects** in the four
-//! categories this build can really purge: layers, block definitions, text styles
-//! and linetypes. Each row carries the exact stored name, whether the host can
-//! remove it now (the same layer-delete rules and `ensure_*_deletable` predicates
-//! `PURGE` itself uses) and the stable refusal code when it cannot
-//! (`layer.in_use`, `style.standard_undeletable`, …).
+//! The Purge dialog needs the open drawing's **named objects** in the seven
+//! categories this build can really purge: layers, block definitions, text
+//! styles, linetypes, dimension styles, multileader styles and document
+//! materials. Each row carries the exact stored name, whether the host can remove
+//! it now (the same layer-delete rules and eligibility predicates `PURGE` itself
+//! uses) and the stable refusal code when it cannot (`layer.in_use`,
+//! `style.standard_undeletable`, `material.in_use`, …).
 //!
-//! The eleven other dialog categories are **not** modelled by this read and are
-//! never fabricated: a candidate row exists only for a real row of the four
+//! The eight other dialog categories are **not** modelled by this read and are
+//! never fabricated: a candidate row exists only for a real row of the seven
 //! tables. Unnamed block rows are excluded because they are not addressable by
 //! name. Removing an object is not this read: the dialog dispatches the existing
 //! `PURGE <KIND> [<name>...]` command path, and the host remains the authority
@@ -26,7 +27,7 @@ pub const PURGE_CANDIDATES_KIND: &str = "purgeCandidates";
 /// Stable refusal for a carrier with no purge-candidate lane.
 pub const PURGE_CANDIDATES_UNSUPPORTED: &str = "unsupported-runtime: purgeCandidates";
 
-/// The four named-object categories the host can inspect.
+/// The seven named-object categories the host can inspect.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum PurgeCandidateKind {
@@ -34,6 +35,11 @@ pub enum PurgeCandidateKind {
     Block,
     Style,
     Linetype,
+    #[serde(rename = "dimstyle")]
+    DimStyle,
+    #[serde(rename = "mleaderstyle")]
+    MLeaderStyle,
+    Material,
 }
 
 impl PurgeCandidateKind {
@@ -43,6 +49,9 @@ impl PurgeCandidateKind {
             "block" => Some(Self::Block),
             "style" => Some(Self::Style),
             "linetype" => Some(Self::Linetype),
+            "dimstyle" => Some(Self::DimStyle),
+            "mleaderstyle" => Some(Self::MLeaderStyle),
+            "material" => Some(Self::Material),
             _ => None,
         }
     }
@@ -117,6 +126,24 @@ mod tests {
                     purgeable: false,
                     reason: Some("layer.in_use".into()),
                 },
+                PurgeCandidateSummary {
+                    kind: "dimstyle",
+                    name: "ISO".into(),
+                    purgeable: true,
+                    reason: None,
+                },
+                PurgeCandidateSummary {
+                    kind: "mleaderstyle",
+                    name: "Standard".into(),
+                    purgeable: false,
+                    reason: Some("mleaderstyle.standard_undeletable".into()),
+                },
+                PurgeCandidateSummary {
+                    kind: "material",
+                    name: "Blue".into(),
+                    purgeable: true,
+                    reason: None,
+                },
             ],
         });
         assert_eq!(
@@ -125,7 +152,15 @@ mod tests {
                 "revision": 7,
                 "candidates": [
                     { "kind": "block", "name": "UNUSED", "purgeable": true },
-                    { "kind": "layer", "name": "WALLS", "purgeable": false, "reason": "layer.in_use" }
+                    { "kind": "layer", "name": "WALLS", "purgeable": false, "reason": "layer.in_use" },
+                    { "kind": "dimstyle", "name": "ISO", "purgeable": true },
+                    {
+                        "kind": "mleaderstyle",
+                        "name": "Standard",
+                        "purgeable": false,
+                        "reason": "mleaderstyle.standard_undeletable"
+                    },
+                    { "kind": "material", "name": "Blue", "purgeable": true }
                 ]
             })
         );
@@ -139,8 +174,8 @@ mod tests {
         let wire = PurgeCandidatesResponse::from_host(PurgeCandidateList {
             revision: 1,
             candidates: vec![PurgeCandidateSummary {
-                kind: "dimstyle",
-                name: "ISO".into(),
+                kind: "group",
+                name: "EMPTY".into(),
                 purgeable: true,
                 reason: None,
             }],

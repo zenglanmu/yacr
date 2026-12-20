@@ -15,6 +15,7 @@ mod entity;
 mod hpassoc_sysvar;
 mod mredo_applies_each_requested_step_and_refuses_an;
 mod pickadd_sysvar;
+mod purge_more;
 mod rename_of_an_unknown_name_is_a_named_refusal;
 mod selection_cycling_sysvar;
 pub(crate) use entity::{
@@ -35,6 +36,12 @@ pub(crate) use mredo_applies_each_requested_step_and_refuses_an::{
     multiple_arms_the_session_flag_and_names_the_repeat_loop,
     multiple_refuses_a_non_capture_command_without_arming,
     multiple_repeat_guard_is_bounded_and_clears_the_arm,
+};
+pub(crate) use purge_more::{
+    bare_purge_cleans_all_new_categories_and_material_has_its_own_undo_step,
+    named_purge_removes_only_the_named_unused_material_with_undo,
+    named_purge_removes_unused_dim_and_mleader_styles_with_one_undo_step,
+    purge_refuses_the_current_dimension_and_multileader_styles,
 };
 pub(crate) use rename_of_an_unknown_name_is_a_named_refusal::{
     dblist_lists_block_definition_members_as_their_own_rows,

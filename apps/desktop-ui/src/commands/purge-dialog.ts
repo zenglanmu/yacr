@@ -1,17 +1,18 @@
 // Purge dialog model (pure data + helpers, no React/DOM).
 //
 // The host's PURGE command (`crates/cad-app/src/app_drawing/purge_named.rs`)
-// clears exactly four unused named-object categories: Layers, Block definitions,
-// Text styles and Linetypes. Bare `PURGE` is a chrome-local selector that opens
-// this dialog; the typed `PURGE <KIND> [<name>...]` command line stays the
-// host's (`ARGUMENT_COMMANDS.PURGE`: `LAYER|BLOCK|STYLE|LINETYPE`, optionally
-// followed by quoted object names).
+// clears seven unused named-object categories: Blocks, Dimension styles, Layers,
+// Linetypes, Materials, Multileader styles and Text styles. Bare `PURGE` is a
+// chrome-local selector that opens this dialog; the typed
+// `PURGE <KIND> [<name>...]` command line stays the host's
+// (`ARGUMENT_COMMANDS.PURGE`: `LAYER|BLOCK|STYLE|LINETYPE|DIMSTYLE|MLEADERSTYLE|
+// MATERIAL`, optionally followed by quoted object names).
 //
 // The dialog reads the host's real candidates through the `cad_purge_candidates`
 // host read: each row carries its exact stored name, whether the host can remove
 // it now and the stable refusal code when it cannot. Checking items submits
 // `PURGE <KIND> <name>...` lines (one per category with checked items), never a
-// bare `PURGE`, so a submit can never reopen the dialog by accident. The eleven
+// bare `PURGE`, so a submit can never reopen the dialog by accident. The eight
 // other dialog types, Options and Purge Unnamed Objects are not modelled by this
 // host and stay explicit disabled placeholders; the host remains the authority
 // for what is unused and for every refusal.
@@ -33,13 +34,27 @@ export const PURGE_TABS: readonly PurgeTab[] = Object.freeze([
 ]);
 
 /**
- * The host's per-category PURGE argument for the four modelled named-object
+ * The host's per-category PURGE argument for the seven modelled named-object
  * types.
  */
-export type PurgeKind = 'BLOCK' | 'LAYER' | 'LINETYPE' | 'STYLE';
+export type PurgeKind =
+  | 'BLOCK'
+  | 'DIMSTYLE'
+  | 'LAYER'
+  | 'LINETYPE'
+  | 'MATERIAL'
+  | 'MLEADERSTYLE'
+  | 'STYLE';
 
 /** The lower-case category spelling of the `cad_purge_candidates` wire rows. */
-export type PurgeCandidateKind = 'block' | 'layer' | 'linetype' | 'style';
+export type PurgeCandidateKind =
+  | 'block'
+  | 'dimstyle'
+  | 'layer'
+  | 'linetype'
+  | 'material'
+  | 'mleaderstyle'
+  | 'style';
 
 /** One object-type row of the `Named Items Not Used` tree. */
 export interface PurgeTypeRow {
@@ -57,21 +72,22 @@ export interface PurgeTypeRow {
 /**
  * The dialog tree order (fifteen types).
  *
- * Four rows are modelled and checkable: Blocks (`PURGE BLOCK`), Layers
- * (`PURGE LAYER`), Linetypes (`PURGE LINETYPE`) and Text styles
- * (`PURGE STYLE`). The other eleven keep the order as disabled placeholders:
- * the host has no purge path for them.
+ * Seven rows are modelled and checkable: Blocks (`PURGE BLOCK`), Dimension
+ * styles (`PURGE DIMSTYLE`), Layers (`PURGE LAYER`), Linetypes
+ * (`PURGE LINETYPE`), Materials (`PURGE MATERIAL`), Multileader styles
+ * (`PURGE MLEADERSTYLE`) and Text styles (`PURGE STYLE`). The other eight keep
+ * the order as disabled placeholders: the host has no purge path for them.
  */
 export const PURGE_TYPE_ROWS: readonly PurgeTypeRow[] = Object.freeze([
   Object.freeze({ key: 'blocks', labelKey: 'purge.type.blocks', kind: 'BLOCK', candidateKind: 'block', status: 'modeled' }),
   Object.freeze({ key: 'detail_view_style', labelKey: 'purge.type.detail_view_style', kind: null, candidateKind: null, status: 'unmodeled' }),
-  Object.freeze({ key: 'dimension_styles', labelKey: 'purge.type.dimension_styles', kind: null, candidateKind: null, status: 'unmodeled' }),
+  Object.freeze({ key: 'dimension_styles', labelKey: 'purge.type.dimension_styles', kind: 'DIMSTYLE', candidateKind: 'dimstyle', status: 'modeled' }),
   Object.freeze({ key: 'groups', labelKey: 'purge.type.groups', kind: null, candidateKind: null, status: 'unmodeled' }),
   Object.freeze({ key: 'layers', labelKey: 'purge.type.layers', kind: 'LAYER', candidateKind: 'layer', status: 'modeled' }),
   Object.freeze({ key: 'linetypes', labelKey: 'purge.type.linetypes', kind: 'LINETYPE', candidateKind: 'linetype', status: 'modeled' }),
-  Object.freeze({ key: 'materials', labelKey: 'purge.type.materials', kind: null, candidateKind: null, status: 'unmodeled' }),
+  Object.freeze({ key: 'materials', labelKey: 'purge.type.materials', kind: 'MATERIAL', candidateKind: 'material', status: 'modeled' }),
   Object.freeze({ key: 'mline_styles', labelKey: 'purge.type.mline_styles', kind: null, candidateKind: null, status: 'unmodeled' }),
-  Object.freeze({ key: 'multileader_styles', labelKey: 'purge.type.multileader_styles', kind: null, candidateKind: null, status: 'unmodeled' }),
+  Object.freeze({ key: 'multileader_styles', labelKey: 'purge.type.multileader_styles', kind: 'MLEADERSTYLE', candidateKind: 'mleaderstyle', status: 'modeled' }),
   Object.freeze({ key: 'plot_styles', labelKey: 'purge.type.plot_styles', kind: null, candidateKind: null, status: 'unmodeled' }),
   Object.freeze({ key: 'section_view_style', labelKey: 'purge.type.section_view_style', kind: null, candidateKind: null, status: 'unmodeled' }),
   Object.freeze({ key: 'shapes', labelKey: 'purge.type.shapes', kind: null, candidateKind: null, status: 'unmodeled' }),
@@ -85,7 +101,7 @@ export const PURGE_MODELED_ROWS: readonly PurgeTypeRow[] = Object.freeze(
   PURGE_TYPE_ROWS.filter(row => row.kind !== null),
 );
 
-/** The four modelled categories, in tree order. */
+/** The seven modelled categories, in tree order. */
 export const PURGE_MODELED_KINDS: readonly PurgeKind[] = Object.freeze(
   PURGE_MODELED_ROWS.map(row => row.kind as PurgeKind),
 );
@@ -142,7 +158,7 @@ export interface PurgeCandidatesAnswer {
 }
 
 const CANDIDATE_KINDS: readonly PurgeCandidateKind[] = Object.freeze([
-  'block', 'layer', 'linetype', 'style',
+  'block', 'dimstyle', 'layer', 'linetype', 'material', 'mleaderstyle', 'style',
 ]);
 
 function isCandidateKind(value: unknown): value is PurgeCandidateKind {
@@ -226,16 +242,22 @@ export function purgeSelectionKeys(candidates: readonly PurgeCandidate[]): strin
 /** The candidate kind for each modelled `PurgeKind` argument. */
 export const PURGE_CANDIDATE_BY_KIND: Readonly<Record<PurgeKind, PurgeCandidateKind>> = Object.freeze({
   BLOCK: 'block',
+  DIMSTYLE: 'dimstyle',
   LAYER: 'layer',
   LINETYPE: 'linetype',
+  MATERIAL: 'material',
+  MLEADERSTYLE: 'mleaderstyle',
   STYLE: 'style',
 });
 
 /** The `PurgeKind` argument for each candidate kind. */
 export const PURGE_KIND_BY_CANDIDATE: Readonly<Record<PurgeCandidateKind, PurgeKind>> = Object.freeze({
   block: 'BLOCK',
+  dimstyle: 'DIMSTYLE',
   layer: 'LAYER',
   linetype: 'LINETYPE',
+  material: 'MATERIAL',
+  mleaderstyle: 'MLEADERSTYLE',
   style: 'STYLE',
 });
 
@@ -308,7 +330,7 @@ export function purgeCheckedCommands(
 }
 
 /**
- * The four lines `Purge All` submits (tree order). Deliberately never the bare
+ * The lines `Purge All` submits (tree order). Deliberately never the bare
  * `PURGE`: that is the chrome-local dialog selector and would reopen this
  * dialog instead of cleaning anything.
  */
@@ -388,6 +410,13 @@ export const PURGE_REASON_KEYS: Readonly<Record<string, string>> = Object.freeze
   'style.in_use': 'purge.reason.style_in_use',
   'linetype.continuous_undeletable': 'purge.reason.linetype_continuous_undeletable',
   'linetype.in_use': 'purge.reason.linetype_in_use',
+  'dimstyle.standard_undeletable': 'purge.reason.dimstyle_standard_undeletable',
+  'dimstyle.in_use': 'purge.reason.dimstyle_in_use',
+  'dimstyle.current_undeletable': 'purge.reason.dimstyle_current_undeletable',
+  'mleaderstyle.standard_undeletable': 'purge.reason.mleaderstyle_standard_undeletable',
+  'mleaderstyle.in_use': 'purge.reason.mleaderstyle_in_use',
+  'mleaderstyle.current_undeletable': 'purge.reason.mleaderstyle_current_undeletable',
+  'material.in_use': 'purge.reason.material_in_use',
 });
 
 /** The catalog key explaining one stable refusal code (unknown codes fall back). */
