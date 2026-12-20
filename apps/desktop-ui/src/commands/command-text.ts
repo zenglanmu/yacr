@@ -153,6 +153,10 @@ const CASE_PRESERVING_ARGUMENTS: Readonly<Record<string, (argument: string) => b
   SCENE: () => true,
   INSERT: () => true,
   '-INSERT': () => true,
+  // `-XREF DETACH "<name>"...`: the keyword is matched case-insensitively by
+  // the host, while the reference name is the drawing's stored key, so the
+  // tail keeps the typed spelling byte for byte.
+  '-XREF': () => true,
   BLOCK: () => true,
   GROUP: () => true,
   '-GROUP': () => true,

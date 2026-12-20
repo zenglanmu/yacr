@@ -7,15 +7,21 @@
 //
 // Every row is the host's: name, attachment kind (the real `overlay` field),
 // status, stored path, resolved path (only when it really resolved), optional
-// host-reported size, stable reason code and depth. The xref table is import-time
-// (builder-only) with no write API, so attach/detach/reload/unload/bind/change
-// path stay disabled and say why; no action is faked.
+// host-reported size, stable reason code and depth. Detach is live on eligible
+// rows: it asks for confirmation, submits `-XREF DETACH "<name>"` through the
+// one command funnel, and reports the host's answer (success only when the
+// host's refreshed rows drop the name; refusals in the host's own words).
+// Attach/reload/unload/bind/change path still have no write API and stay
+// disabled with their reasons; no action is faked.
 import React from 'react';
 import { Icon } from '../icons.tsx';
 import { IconButton } from './primitives.tsx';
 import { useI18n, useShell } from '../context.ts';
-import { REFERENCE_ACTIONS, referenceRows } from '../references/references.ts';
+import { REFERENCE_DISABLED_ACTIONS, referenceRows } from '../references/references.ts';
 import type { ReferenceRow } from '../references/references.ts';
+import { XrefDetachDialog } from '../references/XrefDetachDialog.tsx';
+import { useXrefDetach } from '../references/use-xref-detach.ts';
+import { xrefDetachRefusalKey } from '../references/xref-detach.ts';
 
 /** The panel's `variant`: the desktop window, or the modal compact sheet. */
 export type ReferencesPanelVariant = 'window' | 'floating';
@@ -24,8 +30,19 @@ export interface ReferencesPanelProps {
   readonly variant?: ReferencesPanelVariant;
 }
 
-function ReferenceCard({ row }: { readonly row: ReferenceRow }) {
+function ReferenceCard({
+  row,
+  detachRefusalKey,
+  onDetach,
+}: {
+  readonly row: ReferenceRow;
+  readonly detachRefusalKey: string | null;
+  readonly onDetach: () => void;
+}) {
   const { t } = useI18n();
+  const detachTitle = detachRefusalKey === null
+    ? t('references.action.detach_name', { name: row.name })
+    : t(detachRefusalKey, { name: row.name });
   return (
     <li className={`references__row is-${row.tone}`} data-status={row.status} data-kind={row.kind}>
       <div className="references__head">
@@ -36,6 +53,16 @@ function ReferenceCard({ row }: { readonly row: ReferenceRow }) {
         >
           {t(row.statusKey)}
         </span>
+        <button
+          type="button"
+          className="references__row-action"
+          disabled={detachRefusalKey !== null}
+          title={detachTitle}
+          aria-label={t('references.action.detach_name', { name: row.name })}
+          onClick={onDetach}
+        >
+          {t('references.action.detach')}
+        </button>
       </div>
       <div className="references__field">
         <span className="references__label">{t('references.label.kind')}</span>
@@ -77,6 +104,7 @@ export function ReferencesPanel({ variant = 'window' }: ReferencesPanelProps) {
   const { t } = useI18n();
   const shell = useShell();
   const rows = referenceRows(shell.status);
+  const detach = useXrefDetach();
   const close = () => shell.setReferencesOpen(false);
   const floating = variant === 'floating';
   return (
@@ -94,7 +122,15 @@ export function ReferencesPanel({ variant = 'window' }: ReferencesPanelProps) {
         {rows.length === 0 ? <p className="palette__empty">{t('resources.references.none')}</p> : (
           <ul className="references__list">
             {rows.map((row, index) => (
-              <ReferenceCard key={`${row.name}:${row.path}:${index}`} row={row} />
+              <ReferenceCard
+                key={`${row.name}:${row.path}:${index}`}
+                row={row}
+                detachRefusalKey={xrefDetachRefusalKey(row, {
+                  documentOpen: shell.documentOpen,
+                  busy: detach.busy,
+                })}
+                onDetach={() => detach.requestDetach(row)}
+              />
             ))}
           </ul>
         )}
@@ -102,7 +138,7 @@ export function ReferencesPanel({ variant = 'window' }: ReferencesPanelProps) {
       <footer className="references__foot">
         <p className="references__hint">{t('references.actions.note')}</p>
         <div className="references__meta references__actions">
-          {REFERENCE_ACTIONS.map(action => (
+          {REFERENCE_DISABLED_ACTIONS.map(action => (
             <button
               key={action.id}
               type="button"
@@ -114,6 +150,17 @@ export function ReferencesPanel({ variant = 'window' }: ReferencesPanelProps) {
           ))}
         </div>
       </footer>
+      {detach.target !== null && detach.phase !== 'idle' ? (
+        <XrefDetachDialog
+          name={detach.target.name}
+          phase={detach.phase}
+          failure={detach.failure}
+          command={detach.command}
+          pending={shell.pending}
+          onConfirm={detach.confirmDetach}
+          onClose={detach.closeDetach}
+        />
+      ) : null}
     </section>
   );
 }

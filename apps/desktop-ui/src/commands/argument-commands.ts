@@ -14,6 +14,7 @@
 import { CONSTRAINT_ARGUMENT_COMMANDS } from './argument-constraint-grammar.ts';
 import { ASSEMBLY_ARGUMENT_COMMANDS } from './argument-assembly-grammar.ts';
 import { DASH_INSERT_ARGUMENT_COMMANDS } from './argument-dash-insert-grammar.ts';
+import { DASH_XREF_ARGUMENT_COMMANDS } from './argument-dash-xref-grammar.ts';
 import { EXPORT_ARGUMENT_SPEC } from './argument-export-grammar.ts';
 import { NEWVIEW_ARGUMENT_SPEC } from './argument-newview-grammar.ts';
 import {
@@ -795,4 +796,11 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
       return path.toLowerCase().endsWith('.pdf');
     },
   }),
+  /**
+   * `-XREF DETACH "<name>"...`: the host's real xref detach command. Bare
+   * `-XREF` stays the read-only report, so this table only adds the typed
+   * argument shape; quoting, existence, nesting, cascade and undo are the
+   * host's authority. Appended last so no shipped row moves.
+   */
+  ...DASH_XREF_ARGUMENT_COMMANDS,
 });

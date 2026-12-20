@@ -1,0 +1,130 @@
+/* Confirmation dialog for the real XREF Detach action (References + classic). */
+.xref-detach__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(var(--shadow-rgb), .42);
+}
+
+.xref-detach {
+  display: flex;
+  flex-direction: column;
+  width: min(460px, 100%);
+  max-height: 100%;
+  min-height: 0;
+  background: var(--chrome-2);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  box-shadow: 0 12px 30px -10px rgba(var(--shadow-rgb), .52);
+  overflow: hidden;
+}
+
+.xref-detach__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.xref-detach__head h2 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.xref-detach__body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  overflow: auto;
+}
+
+.xref-detach__note,
+.xref-detach__status,
+.xref-detach__error,
+.xref-detach__command {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.xref-detach__command {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--muted);
+}
+
+.xref-detach__command code {
+  padding: 3px 5px;
+  background: var(--chrome-1, rgba(var(--shadow-rgb), .12));
+  border-radius: 3px;
+  color: var(--text);
+  word-break: break-all;
+}
+
+.xref-detach__error {
+  padding: 6px 8px;
+  border: 1px solid var(--danger, #b44);
+  border-radius: 4px;
+  color: var(--danger, #b44);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.xref-detach__foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--line);
+}
+
+.xref-detach__confirm,
+.xref-detach__cancel {
+  padding: 4px 10px;
+  font-size: 12px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--chrome-1, transparent);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.xref-detach__confirm {
+  border-color: var(--danger, #b44);
+}
+
+.xref-detach__confirm:disabled,
+.xref-detach__cancel:disabled {
+  opacity: .55;
+  cursor: default;
+}
+
+/* Per-row Detach trigger in the References panel (same action as classic). */
+.references__row-action {
+  margin-left: auto;
+  padding: 2px 8px;
+  font-size: 11px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--chrome-1, transparent);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.references__row-action:disabled {
+  opacity: .5;
+  cursor: default;
+}

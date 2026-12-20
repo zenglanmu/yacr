@@ -6,15 +6,20 @@
 //
 // The panel is non-modal: no backdrop and no focus trap. It takes the keyboard on
 // open, focuses a row on demand, closes on Escape and restores the previous
-// focus. `attach`, `detach` and `reload` are shown as **disabled** actions with
-// their stable refusal codes: no host command exists for them, so the panel must
-// not pretend one ran.
-import React, { useRef, useState } from 'react';
+// focus. Detach is the real per-row action shared with the References panel:
+// confirm, then submit `-XREF DETACH "<name>"` through the one command funnel;
+// success comes only from the host's refreshed rows, failures show the host's
+// own words. Attach, reload, unload, bind and change path stay disabled with
+// their stable refusal codes because they still have no host write.
+import React, { useCallback, useRef, useState } from 'react';
 import { Icon } from '../icons.tsx';
 import { IconButton } from './primitives.tsx';
 import { useI18n, useShell } from '../context.ts';
-import { referenceRows } from '../references/references.ts';
+import { CLASSIC_XREF_DISABLED_ACTIONS, referenceRows } from '../references/references.ts';
 import type { ReferenceRow } from '../references/references.ts';
+import { XrefDetachDialog } from '../references/XrefDetachDialog.tsx';
+import { useXrefDetach } from '../references/use-xref-detach.ts';
+import { xrefDetachRefusalKey } from '../references/xref-detach.ts';
 import { useSurfacePanelFocus } from './surface-focus.ts';
 
 interface ClassicXrefPanelProps {
@@ -25,14 +30,21 @@ interface ClassicXrefPanelProps {
 function ClassicRow({
   row,
   focused,
+  detachRefusalKey,
   onFocus,
+  onDetach,
 }: {
   readonly row: ReferenceRow;
   readonly focused: boolean;
+  readonly detachRefusalKey: string | null;
   readonly onFocus: () => void;
+  readonly onDetach: () => void;
 }) {
   const { t } = useI18n();
   const rowRef = useRef<HTMLLIElement | null>(null);
+  const detachTitle = detachRefusalKey === null
+    ? t('references.action.detach_name', { name: row.name })
+    : t(detachRefusalKey, { name: row.name });
   return (
     <li
       ref={rowRef}
@@ -44,6 +56,16 @@ function ClassicRow({
       <div className="references__head">
         <span className="references__name" title={row.name}>{row.name}</span>
         <span className={`references__badge is-${row.tone}`}>{t(row.statusKey)}</span>
+        <button
+          type="button"
+          className="quick-view__badge is-muted"
+          disabled={detachRefusalKey !== null}
+          title={detachTitle}
+          aria-label={t('references.action.detach_name', { name: row.name })}
+          onClick={() => { onFocus(); onDetach(); }}
+        >
+          {t('references.action.detach')}
+        </button>
         <button
           type="button"
           className="quick-view__badge is-muted"
@@ -81,7 +103,14 @@ function ClassicRow({
 export function ClassicXrefPanel({ onClose }: ClassicXrefPanelProps) {
   const { t } = useI18n();
   const shell = useShell();
-  const { panelRef } = useSurfacePanelFocus(onClose);
+  const detach = useXrefDetach();
+  // Escape while the confirmation is open closes only the confirmation; the
+  // panel's own Escape handling resumes once the dialog is gone.
+  const panelClose = useCallback(() => {
+    if (detach.target !== null) detach.closeDetach();
+    else onClose();
+  }, [detach.target, detach.closeDetach, onClose]);
+  const { panelRef } = useSurfacePanelFocus(panelClose);
   const [focusedKey, setFocusedKey] = useState<string | null>(null);
   const rows = referenceRows(shell.status);
   return (
@@ -112,7 +141,12 @@ export function ClassicXrefPanel({ onClose }: ClassicXrefPanelProps) {
                   key={key}
                   row={row}
                   focused={focusedKey === key}
+                  detachRefusalKey={xrefDetachRefusalKey(row, {
+                    documentOpen: shell.documentOpen,
+                    busy: detach.busy,
+                  })}
                   onFocus={() => setFocusedKey(key)}
+                  onDetach={() => detach.requestDetach(row)}
                 />
               );
             })}
@@ -122,20 +156,27 @@ export function ClassicXrefPanel({ onClose }: ClassicXrefPanelProps) {
       <footer className="quick-view__foot">
         <p className="references__hint">{t('classicxref.refusal.note')}</p>
         <div className="references__meta">
-          <button type="button" disabled title={t('classicxref.refusal.attach')}>{t('classicxref.action.attach')}</button>
-          <button type="button" disabled title={t('classicxref.refusal.detach')}>{t('classicxref.action.detach')}</button>
-          <button type="button" disabled title={t('classicxref.refusal.reload')}>{t('classicxref.action.reload')}</button>
-          <button type="button" disabled title={t('classicxref.refusal.unload')}>{t('classicxref.action.unload')}</button>
-          <button type="button" disabled title={t('classicxref.refusal.bind')}>{t('classicxref.action.bind')}</button>
-          <button type="button" disabled title={t('classicxref.refusal.change_path')}>{t('classicxref.action.change_path')}</button>
-          <code className="references__reason">classicxref.attach_unsupported</code>
-          <code className="references__reason">classicxref.detach_unsupported</code>
-          <code className="references__reason">classicxref.reload_unsupported</code>
-          <code className="references__reason">classicxref.unload_unsupported</code>
-          <code className="references__reason">classicxref.bind_unsupported</code>
-          <code className="references__reason">classicxref.change_path_unsupported</code>
+          {CLASSIC_XREF_DISABLED_ACTIONS.map(action => (
+            <button key={action.id} type="button" disabled title={t(action.refusalKey)}>
+              {t(action.labelKey)}
+            </button>
+          ))}
+          {CLASSIC_XREF_DISABLED_ACTIONS.map(action => (
+            <code key={action.code} className="references__reason">{action.code}</code>
+          ))}
         </div>
       </footer>
+      {detach.target !== null && detach.phase !== 'idle' ? (
+        <XrefDetachDialog
+          name={detach.target.name}
+          phase={detach.phase}
+          failure={detach.failure}
+          command={detach.command}
+          pending={shell.pending}
+          onConfirm={detach.confirmDetach}
+          onClose={detach.closeDetach}
+        />
+      ) : null}
     </aside>
   );
 }
