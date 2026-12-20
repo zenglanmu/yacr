@@ -7,6 +7,7 @@
 
 use super::super::super::*;
 use super::super::test_support::*;
+use cad_domain::{LayerId, LayoutId};
 
 #[test]
 fn layout_tabs_and_active_space_are_projected_from_the_authoritative_drawing() {
@@ -160,7 +161,7 @@ fn layout_paper_status_projects_pagesetup_defaults_and_authored_writes() {
     let mut builder = cad_db::DrawingDatabaseBuilder::new(cad_domain::DatabaseId(1));
     builder
         .insert_layer(cad_db::Layer {
-            id: LayoutId(0),
+            id: LayerId(0),
             name: "0".into(),
             visible: true,
         })
