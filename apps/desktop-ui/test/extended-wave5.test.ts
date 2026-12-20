@@ -103,13 +103,52 @@ test('every Wave 5 command is catalogued exactly once with real label and hint k
   }
 });
 
-test('the token, reports and panel words state their read-only boundaries', async () => {
+test('the token, reports and panel words state their real boundaries', async () => {
   const en = await readCatalog('en');
   const zh = await readCatalog('zh-CN');
   for (const id of [...TOKEN, ...REPORTS, ...LOCAL]) {
     const key = `${labelSlug(id)}.hint`;
     assert.ok(en[key].length > 20, `en ${key} must say something specific`);
     assert.ok(zh[key].length > 10, `zh ${key} must say something specific`);
+    if (id === '-XREF') {
+      // Bare `-XREF` stays a report; `-XREF DETACH "<name>"` is the real host
+      // write; the other five actions stay explicitly unimplemented.
+      assert.match(en[key], /Bare `-XREF` is a report/i,
+        '-XREF bare form states its report boundary');
+      assert.match(en[key], /does not open the References panel/i,
+        '-XREF does not open the panel');
+      assert.match(en[key], /-XREF DETACH "<name>"` detaches one reference through the host/i,
+        '-XREF detach is a real host command');
+      assert.match(en[key], /Attach, reload, unload, bind and change path are not implemented/i,
+        '-XREF still names the unimplemented actions');
+      assert.match(zh[key], /^裸 `-XREF` 是报告命令/,
+        'zh -XREF bare form states its report boundary');
+      assert.match(zh[key], /不打开外部引用面板/, 'zh -XREF does not open the panel');
+      assert.match(zh[key], /-XREF DETACH "<name>"` 会经宿主拆离/,
+        'zh -XREF detach is a real host command');
+      assert.match(zh[key], /附着、重载、卸载、绑定和更改路径仍未实现/,
+        'zh -XREF still names the unimplemented actions');
+      continue;
+    }
+    if (id === 'XREF' || id === 'EXTERNALREFERENCES' || id === 'CLASSICXREF') {
+      // Panel words: Detach is real for detachable rows; the other five
+      // actions remain unavailable and are named.
+      assert.match(en[key], /Chrome-local selector/i,
+        `${id} is a chrome-local panel word`);
+      assert.match(en[key], /-XREF DETACH/i, `${id} names the real detach command`);
+      assert.match(
+        en[key],
+        /Attach, reload, unload, bind and change path (?:are not implemented|stay disabled)/i,
+        `${id} names the actions still unavailable`,
+      );
+      assert.match(en[key], /not implemented|stay disabled|no write API/i,
+        `${id} states its honest gap`);
+      assert.match(zh[key], /界面内选择器/, `${id} zh is a chrome-local panel word`);
+      assert.match(zh[key], /-XREF DETACH/, `${id} zh names the real detach command`);
+      assert.match(zh[key], /仍未实现|保持禁用|没有这些写操作的 API/,
+        `${id} zh states its honest gap`);
+      continue;
+    }
     assert.match(en[key], /read-only|session|no-op|display setting/i, `${id} must state its boundary`);
     assert.match(en[key], /not modeled|not implemented|no |nothing|zero/i, `${id} must state its honest gap`);
   }
