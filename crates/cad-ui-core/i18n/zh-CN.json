@@ -4338,6 +4338,7 @@
   "mechanical.panel.sketch_modify": "修改",
   "mechanical.panel.sketch_relations": "关系",
   "mechanical.panel.feature_base": "凸台/基体",
+  "mechanical.panel.feature_primitives": "实体图元",
   "mechanical.panel.feature_cut": "切除",
   "mechanical.panel.feature_fillet": "细节特征",
   "mechanical.panel.feature_pattern": "阵列",
