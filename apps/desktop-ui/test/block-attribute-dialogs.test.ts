@@ -18,6 +18,8 @@ import {
   isEnhancedAttributeEditArgument,
 } from '../src/commands/argument-attribute-grammar.ts';
 import {
+  ATTRIBUTE_ALIGN_H_OPTIONS,
+  ATTRIBUTE_ALIGN_V_OPTIONS,
   BLOCK_ATTRIBUTE_REFUSAL,
   BLOCK_ATTRIBUTE_MANAGER_COLUMNS,
   BLOCK_ATTRIBUTE_SETTINGS_FIELDS,
@@ -31,7 +33,9 @@ import {
   blockAttributeModes,
   blockAttributeModel,
   duplicateAttributeTags,
+  enhancedAttributeDraftFor,
   enhancedAttributeEditCommand,
+  enhancedAttributeRowCommand,
   enhancedAttributeRows,
   isBattmanDialogCommand,
   isEnhancedAttributeEditorDialogCommand,
@@ -196,6 +200,128 @@ test('the editor rows mark duplicate tags and keep constant rows read-only', () 
   assert.equal(attributeValueEditable(rows[2].row), false, 'a constant value is fixed');
   assert.deepEqual([...duplicateAttributeTags([{ tag: 'a' }, { tag: 'A' }, { tag: 'b' }])], ['a']);
   assert.deepEqual(ENHANCED_ATTRIBUTE_EDITOR_TABS.map(tab => tab.id), ['attribute', 'textOptions', 'properties']);
+});
+
+test('the editor Text Options and Properties command is real and diff-only', () => {
+  const row = {
+    tag: 'DOOR1',
+    prompt: 'Enter value of door',
+    value: 'DOOR2',
+    flags: { ...NO_FLAGS },
+    text: {
+      height: 2.5,
+      rotation: 0,
+      style: 'Standard',
+      widthFactor: 1,
+      hAlign: 'left' as const,
+      vAlign: 'baseline' as const,
+      wrapWidth: null,
+      oblique: 0,
+    },
+    properties: { layer: '0', color: 'ByLayer', linetype: 'ByLayer', lineweight: 'ByLayer' },
+  };
+  const clean = enhancedAttributeDraftFor(row);
+  assert.deepEqual(enhancedAttributeRowCommand('door', 'DOOR1', row, clean), {
+    kind: 'refused', reasonKey: 'block_attribute.refusal.no_change',
+  });
+  const edited = {
+    ...clean,
+    height: '3.5',
+    rotation: '45',
+    widthFactor: '0.8',
+    oblique: '15',
+    wrapWidth: '10',
+    textStyle: 'Header',
+    hAlign: 'center' as const,
+    vAlign: 'middle' as const,
+    annotative: true,
+    layer: 'DETAIL',
+    color: '#ff0000',
+    linetype: 'DASHED',
+    lineweight: '0.35',
+  };
+  const plan = enhancedAttributeRowCommand('door', 'DOOR1', row, edited);
+  assert.equal(plan.kind, 'command');
+  const command = plan.kind === 'command' ? plan.command : '';
+  assert.equal(
+    command,
+    'EATTEDIT door DOOR1=DOOR2 HEIGHT 3.5 ROTATION 45 WIDTH 0.8 OBLIQUE 15 WRAP 10 '
+      + 'STYLE Header JUSTIFY CENTER MIDDLE ANNOTATIVE ON LAYER DETAIL COLOR #ff0000 '
+      + 'LINETYPE DASHED LINEWEIGHT 0.35',
+  );
+  assert.equal(isEnhancedAttributeEditArgument(command.slice('EATTEDIT '.length)), true);
+  // Clearing the wrap boundary sends the documented zero; changing only the
+  // value still produces the historical value-only line.
+  const noWrap = enhancedAttributeRowCommand('door', 'DOOR1', {
+    ...row,
+    text: { ...row.text, wrapWidth: 10 },
+  }, { ...clean, wrapWidth: '' });
+  assert.deepEqual(noWrap, { kind: 'command', command: 'EATTEDIT door DOOR1=DOOR2 WRAP 0' });
+  assert.equal(ATTRIBUTE_ALIGN_H_OPTIONS.length, 3);
+  assert.equal(ATTRIBUTE_ALIGN_V_OPTIONS.length, 4);
+  // Invalid draft values refuse before IPC; an older host without the text/
+  // properties row keeps those fields out of the line.
+  assert.deepEqual(
+    enhancedAttributeRowCommand('door', 'DOOR1', row, { ...clean, height: '0' }),
+    { kind: 'refused', reasonKey: 'block_attribute.refusal.bad_height' },
+  );
+  assert.deepEqual(
+    enhancedAttributeRowCommand('door', 'DOOR1', row, { ...clean, textStyle: '' }),
+    { kind: 'refused', reasonKey: 'block_attribute.refusal.no_style' },
+  );
+  const oldHostRow = { tag: 'DOOR1', prompt: null, value: 'DOOR2', flags: { ...NO_FLAGS } };
+  assert.deepEqual(
+    enhancedAttributeRowCommand('door', 'DOOR1', oldHostRow, {
+      ...clean,
+      value: 'DOOR3',
+      height: '99',
+      layer: 'OTHER',
+    }),
+    { kind: 'command', command: 'EATTEDIT door DOOR1=DOOR3' },
+  );
+});
+
+test('the strict status parser accepts the additive text/properties rows and rejects malformed ones', () => {
+  const withText = {
+    ...REPORT,
+    selectedInsert: {
+      ...REPORT.selectedInsert!,
+      attributes: [
+        {
+          ...REPORT.selectedInsert!.attributes[0],
+          text: {
+            height: 2.5,
+            rotation: 15,
+            style: 'Standard',
+            widthFactor: 1,
+            hAlign: 'center',
+            vAlign: 'middle',
+            wrapWidth: 10,
+            oblique: 5,
+          },
+          properties: {
+            layer: '0',
+            color: '#ff0000',
+            linetype: 'DASHED',
+            lineweight: '0.35',
+          },
+        },
+        ...REPORT.selectedInsert!.attributes.slice(1),
+      ],
+    },
+  };
+  const parsed = parseCadStatus({ ...baseStatus, blockAttributes: withText });
+  const row = blockAttributesOf(parsed)?.selectedInsert?.attributes[0];
+  assert.equal(row?.text?.hAlign, 'center');
+  assert.equal(row?.properties?.lineweight, '0.35');
+  for (const bad of [
+    { ...withText, selectedInsert: { ...withText.selectedInsert, attributes: [{ ...withText.selectedInsert.attributes[0], text: { ...withText.selectedInsert.attributes[0].text, height: 0 } }] } },
+    { ...withText, selectedInsert: { ...withText.selectedInsert, attributes: [{ ...withText.selectedInsert.attributes[0], text: { ...withText.selectedInsert.attributes[0].text, hAlign: 'justify' } }] } },
+    { ...withText, selectedInsert: { ...withText.selectedInsert, attributes: [{ ...withText.selectedInsert.attributes[0], properties: { ...withText.selectedInsert.attributes[0].properties, color: 7 } }] } },
+    { ...withText, selectedInsert: { ...withText.selectedInsert, attributes: [{ ...withText.selectedInsert.attributes[0], text: 'bad' }] } },
+  ]) {
+    assert.throws(() => parseCadStatus({ ...baseStatus, blockAttributes: bad }), /CAD_STATUS_INVALID/);
+  }
 });
 
 test('ATTSYNC and EATTEDIT commands are exactly the host grammar', () => {
@@ -368,10 +494,17 @@ test('the dialogs mount through the shared chrome surfaces and the one funnel', 
   const editor = await readModule('components/EnhancedAttributeEditorDialog.tsx');
   assert.ok(editor.includes('createPortal('));
   assert.ok(editor.includes('enhancedAttributeRows(model)'));
-  assert.ok(editor.includes('enhancedAttributeEditCommand('));
+  assert.ok(editor.includes('enhancedAttributeRowCommand('));
+  assert.ok(editor.includes('enhancedAttributeDraftFor('));
   assert.ok(editor.includes('await shell.submitCommand(plan.command)'));
   assert.ok(editor.includes('ATTRIBUTE_TEXT_OPTION_FIELDS'));
   assert.ok(editor.includes('ATTRIBUTE_PROPERTY_FIELDS'));
+  for (const id of ['enhanced-attribute-editor-height', 'enhanced-attribute-editor-style',
+    'enhanced-attribute-editor-align-h', 'enhanced-attribute-editor-align-v',
+    'enhanced-attribute-editor-layer', 'enhanced-attribute-editor-color',
+    'enhanced-attribute-editor-linetype', 'enhanced-attribute-editor-lineweight']) {
+    assert.ok(editor.includes(`id="${id}"`), `missing ${id}`);
+  }
   assert.equal(/[\u3400-\u9fff]/.test(editor), false, 'no hardcoded CJK');
 
   const surfaces = await readModule('chrome/surfaces.ts');

@@ -14,7 +14,9 @@
 
 #![allow(unused_imports, unused_macros)]
 use super::*;
-use cad_db::{BlockDefinition, DbEntity, DbObject, DrawingDatabaseBuilder, Layer, Style};
+use cad_db::{
+    BlockDefinition, DbEntity, DbObject, DrawingDatabaseBuilder, Layer, LayerAttributes, Style,
+};
 use cad_domain::{
     AttributeDefinition, AttributeFlags, AttributeText, InstancePath, SelectionRef, StyleId,
     TextAlignH, TextAlignV, TextLineSpacing,
@@ -26,16 +28,23 @@ mod manager;
 mod ref_of;
 pub(crate) use attedit_refuses_unknown_constant_and_locked_posi::{
     attdef_bare_is_the_read_only_definition_report, attdef_writes_lock_annotative_and_text_options,
+    attdef_writes_style_and_justification_and_refuses_unknown_style,
     attedit_refuses_unknown_constant_and_locked_position_without_writing,
+    attedit_refuses_unknown_style_and_locked_layers_without_writing,
+    attedit_is_refused_in_viewer_mode,
+    attedit_locked_position_locks_only_the_position_override,
+    attedit_writes_text_options_and_properties_in_one_transaction,
     attredef_propagates_the_new_definition_to_every_reference,
+    attsync_resets_eattedit_overrides_and_keeps_values,
     attsync_materializes_missing_values_on_every_reference,
     battorder_keeps_constant_attributes_in_place_and_refuses_their_move,
     battorder_refuses_an_incomplete_order_without_writing,
     battorder_rewrites_every_definition_and_reference_order,
+    block_attribute_status_projects_the_text_and_property_rows,
     burst_converts_values_including_constants_to_text_and_deletes_the_source,
 };
 pub(crate) use ref_of::{
-    application_with_attributes,
+    application_with_attributes, application_with_rich_attributes,
     attdef_adds_one_member_in_one_transaction_and_carries_the_next_insert,
     attdef_duplicate_tag_is_refused_without_a_write,
     attedit_selection_edits_only_the_selected_reference, attribute_text, attribute_value,

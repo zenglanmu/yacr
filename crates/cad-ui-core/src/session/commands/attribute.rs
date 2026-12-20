@@ -9,12 +9,16 @@
 //!
 //! * `ATTDEF` / `-ATTDEF` / `ATTREDEF`
 //!   <block> <tag> <default> [PROMPT <text>] [POSITION <x> <y> [<z>]]
-//!   [HEIGHT <h>] [ROTATION <degrees>] [ORDER <n>] [WIDTH <factor>]
-//!   [WRAP <width>] [OBLIQUE <degrees>] [CONSTANT] [INVISIBLE] [VERIFY]
-//!   [PRESET] [LOCK] [ANNOTATIVE]`
+//!   [HEIGHT <h>] [ROTATION <degrees>] [STYLE <name>]
+//!   [JUSTIFY <left|center|right> <baseline|bottom|middle|top>] [ORDER <n>]
+//!   [WIDTH <factor>] [WRAP <width>] [OBLIQUE <degrees>] [CONSTANT]
+//!   [INVISIBLE] [VERIFY] [PRESET] [LOCK] [ANNOTATIVE]`
 //! * `ATTEDIT` / `-ATTEDIT` / `ATTIPEDIT` / `GATTE <block> <tag> <value>`
 //! * `EATTEDIT <block> <tag>=<value> [<tag>=<value> ...]
-//!   [POSITION <x> <y> [<z>]] [HEIGHT <h>] [ROTATION <degrees>]`
+//!   [POSITION <x> <y> [<z>]] [HEIGHT <h>] [ROTATION <degrees>]
+//!   [STYLE <name>] [JUSTIFY <h> <v>] [WIDTH <factor>]
+//!   [OBLIQUE <degrees>] [WRAP <width>] [ANNOTATIVE ON|OFF]
+//!   [LAYER <name>] [COLOR <token>] [LINETYPE <token>] [LINEWEIGHT <token>]`
 //! * `ATTSYNC <block>`
 //! * `BATTORDER <block> <tag>,<tag>,...`
 //! * `BATTMAN EDIT <block> <tag> [TAG <new-tag>] [PROMPT <text>]
@@ -30,7 +34,7 @@ use cad_app::{
     AttributeEditCommand, AttributeEditScope, AttributeManagerEditCommand,
     AttributeManagerRemoveCommand, AttributeOrderCommand, AttributeSyncCommand,
 };
-use cad_domain::{AttributeFlags, Point3};
+use cad_domain::{AttributeFlags, Point3, TextAlignH, TextAlignV};
 
 pub const ATTDEF_SELECTOR: &str = "ATTDEF";
 pub const DASH_ATTDEF_SELECTOR: &str = "-ATTDEF";
@@ -118,6 +122,19 @@ pub fn parse_attribute_definition(argument: &str) -> Option<AttributeDefinitionC
                 payload.oblique = parse_number(tokens.get(index)?)?.to_radians();
                 index += 1;
             }
+            "STYLE" => {
+                let name = tokens.get(index)?.clone();
+                if name.trim().is_empty() {
+                    return None;
+                }
+                payload.style = Some(name);
+                index += 1;
+            }
+            "JUSTIFY" => {
+                payload.h_align = parse_align_h(tokens.get(index)?)?;
+                payload.v_align = parse_align_v(tokens.get(index + 1)?)?;
+                index += 2;
+            }
             "CONSTANT" => payload.flags.constant = true,
             "INVISIBLE" => payload.flags.invisible = true,
             "VERIFY" => payload.flags.verify = true,
@@ -168,9 +185,7 @@ pub fn parse_attribute_edit(
             value: tokens[2].clone(),
         }],
         scope,
-        position: None,
-        height: None,
-        rotation: None,
+        ..AttributeEditCommand::default()
     })
 }
 
@@ -184,9 +199,7 @@ pub fn parse_eattedit(argument: &str) -> Option<AttributeEditCommand> {
         block: tokens[0].clone(),
         assignments: Vec::new(),
         scope: AttributeEditScope::Selection,
-        position: None,
-        height: None,
-        rotation: None,
+        ..AttributeEditCommand::default()
     };
     if edit.block.trim().is_empty() {
         return None;
@@ -216,6 +229,75 @@ pub fn parse_eattedit(argument: &str) -> Option<AttributeEditCommand> {
             }
             "ROTATION" => {
                 edit.rotation = Some(parse_number(tokens.get(index + 1)?)?.to_radians());
+                index += 2;
+            }
+            "STYLE" => {
+                let name = tokens.get(index + 1)?.clone();
+                if name.trim().is_empty() {
+                    return None;
+                }
+                edit.style = Some(name);
+                index += 2;
+            }
+            "JUSTIFY" => {
+                edit.h_align = Some(parse_align_h(tokens.get(index + 1)?)?);
+                edit.v_align = Some(parse_align_v(tokens.get(index + 2)?)?);
+                index += 3;
+            }
+            "WIDTH" => {
+                let width = parse_number(tokens.get(index + 1)?)?;
+                if width <= 0.0 {
+                    return None;
+                }
+                edit.width_factor = Some(width);
+                index += 2;
+            }
+            "OBLIQUE" => {
+                edit.oblique = Some(parse_number(tokens.get(index + 1)?)?.to_radians());
+                index += 2;
+            }
+            "WRAP" => {
+                let width = parse_number(tokens.get(index + 1)?)?;
+                if width < 0.0 {
+                    return None;
+                }
+                edit.wrap_width = Some(width);
+                index += 2;
+            }
+            "ANNOTATIVE" => {
+                edit.annotative = Some(parse_boolean(tokens.get(index + 1)?)?);
+                index += 2;
+            }
+            "LAYER" => {
+                let name = tokens.get(index + 1)?.clone();
+                if name.trim().is_empty() {
+                    return None;
+                }
+                edit.layer = Some(name);
+                index += 2;
+            }
+            "COLOR" => {
+                let token = tokens.get(index + 1)?.clone();
+                if token.trim().is_empty() {
+                    return None;
+                }
+                edit.color = Some(token);
+                index += 2;
+            }
+            "LINETYPE" => {
+                let token = tokens.get(index + 1)?.clone();
+                if token.trim().is_empty() {
+                    return None;
+                }
+                edit.linetype = Some(token);
+                index += 2;
+            }
+            "LINEWEIGHT" => {
+                let token = tokens.get(index + 1)?.clone();
+                if token.trim().is_empty() {
+                    return None;
+                }
+                edit.lineweight = Some(token);
                 index += 2;
             }
             _ => {
@@ -439,6 +521,33 @@ fn parse_number(text: &str) -> Option<f64> {
     value.is_finite().then_some(value)
 }
 
+fn parse_boolean(text: &str) -> Option<bool> {
+    match text.to_ascii_uppercase().as_str() {
+        "ON" | "TRUE" | "1" | "YES" => Some(true),
+        "OFF" | "FALSE" | "0" | "NO" => Some(false),
+        _ => None,
+    }
+}
+
+fn parse_align_h(text: &str) -> Option<TextAlignH> {
+    match text.to_ascii_uppercase().as_str() {
+        "LEFT" | "L" => Some(TextAlignH::Left),
+        "CENTER" | "CENTRE" | "CENTERED" | "C" => Some(TextAlignH::Center),
+        "RIGHT" | "R" => Some(TextAlignH::Right),
+        _ => None,
+    }
+}
+
+fn parse_align_v(text: &str) -> Option<TextAlignV> {
+    match text.to_ascii_uppercase().as_str() {
+        "BASELINE" | "BASE" | "B" => Some(TextAlignV::Baseline),
+        "BOTTOM" => Some(TextAlignV::Bottom),
+        "MIDDLE" | "MID" | "M" => Some(TextAlignV::Middle),
+        "TOP" | "T" => Some(TextAlignV::Top),
+        _ => None,
+    }
+}
+
 /// Whether a token starts an option rather than an optional coordinate.
 fn is_option(token: &str) -> bool {
     matches!(
@@ -451,13 +560,19 @@ fn is_option(token: &str) -> bool {
             | "WIDTH"
             | "WRAP"
             | "OBLIQUE"
+            | "STYLE"
+            | "JUSTIFY"
+            | "ANNOTATIVE"
+            | "LAYER"
+            | "COLOR"
+            | "LINETYPE"
+            | "LINEWEIGHT"
             | "CONSTANT"
             | "INVISIBLE"
             | "VERIFY"
             | "PRESET"
             | "LOCK"
             | "LOCKPOSITION"
-            | "ANNOTATIVE"
     )
 }
 
@@ -586,6 +701,69 @@ mod tests {
                 "{selector}"
             );
         }
+    }
+
+    #[test]
+    fn attdef_style_justify_and_eattedit_text_options_parse_into_the_payload() {
+        let definition = parse_attribute_definition(
+            "TITLE ROOM A STYLE Header JUSTIFY CENTER MIDDLE POSITION 1 2 STYLE Header",
+        )
+        .expect("definition grammar");
+        assert_eq!(definition.style.as_deref(), Some("Header"));
+        assert_eq!(definition.h_align, TextAlignH::Center);
+        assert_eq!(definition.v_align, TextAlignV::Middle);
+        assert_eq!(definition.position.z, 0.0, "a following option is not a z coordinate");
+
+        let edit = parse_eattedit(
+            "TITLE ROOM=B STYLE Header JUSTIFY RIGHT TOP HEIGHT 3.5 ROTATION 45 WIDTH 0.8 \
+             OBLIQUE 15 WRAP 10 ANNOTATIVE ON LAYER DETAIL COLOR #ff0000 LINETYPE DASHED \
+             LINEWEIGHT 0.35",
+        )
+        .expect("enhanced grammar");
+        assert_eq!(edit.style.as_deref(), Some("Header"));
+        assert_eq!(edit.h_align, Some(TextAlignH::Right));
+        assert_eq!(edit.v_align, Some(TextAlignV::Top));
+        assert_eq!(edit.height, Some(3.5));
+        assert!((edit.rotation.expect("rotation") - std::f64::consts::FRAC_PI_4).abs() < 1e-12);
+        assert_eq!(edit.width_factor, Some(0.8));
+        assert!((edit.oblique.expect("oblique") - 15.0_f64.to_radians()).abs() < 1e-12);
+        assert_eq!(edit.wrap_width, Some(10.0));
+        assert_eq!(edit.annotative, Some(true));
+        assert_eq!(edit.layer.as_deref(), Some("DETAIL"));
+        assert_eq!(edit.color.as_deref(), Some("#ff0000"));
+        assert_eq!(edit.linetype.as_deref(), Some("DASHED"));
+        assert_eq!(edit.lineweight.as_deref(), Some("0.35"));
+        assert!(edit.has_option_edits());
+
+        // WRAP 0 is the documented clear form; the parser accepts it.
+        assert_eq!(
+            parse_eattedit("TITLE ROOM=B WRAP 0").and_then(|edit| edit.wrap_width),
+            Some(0.0)
+        );
+        // Unknown justification, missing values and non-positive metrics are
+        // outside the grammar.
+        for text in [
+            "TITLE ROOM=B JUSTIFY SIDEWAYS MIDDLE",
+            "TITLE ROOM=B JUSTIFY CENTER SIDEWAYS",
+            "TITLE ROOM=B STYLE",
+            "TITLE ROOM=B WIDTH 0",
+            "TITLE ROOM=B WRAP -1",
+            "TITLE ROOM=B ANNOTATIVE MAYBE",
+            "TITLE ROOM=B LAYER",
+            "TITLE ROOM=B COLOR",
+            "TITLE ROOM=B LINETYPE",
+            "TITLE ROOM=B LINEWEIGHT",
+        ] {
+            assert_eq!(parse_eattedit(text), None, "{text}");
+        }
+        assert_eq!(
+            parse_attribute_definition("TITLE ROOM A JUSTIFY SIDEWAYS MIDDLE"),
+            None
+        );
+        assert_eq!(
+            parse_attribute_definition("TITLE ROOM A STYLE"),
+            None
+        );
     }
 
     #[test]

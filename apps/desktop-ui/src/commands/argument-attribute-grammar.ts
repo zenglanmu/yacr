@@ -10,7 +10,14 @@ import { splitQuotedTokens } from './argument-extras-grammar.ts';
 
 const DEFINITION_OPTIONS = new Set([
   'PROMPT', 'POSITION', 'HEIGHT', 'ROTATION', 'ORDER', 'WIDTH', 'WRAP', 'OBLIQUE',
-  'CONSTANT', 'INVISIBLE', 'VERIFY', 'PRESET', 'LOCK', 'LOCKPOSITION', 'ANNOTATIVE',
+  'STYLE', 'JUSTIFY', 'CONSTANT', 'INVISIBLE', 'VERIFY', 'PRESET', 'LOCK', 'LOCKPOSITION',
+  'ANNOTATIVE',
+]);
+const ALIGN_H = new Set(['LEFT', 'L', 'CENTER', 'CENTRE', 'CENTERED', 'C', 'RIGHT', 'R']);
+const ALIGN_V = new Set(['BASELINE', 'BASE', 'B', 'BOTTOM', 'MIDDLE', 'MID', 'M', 'TOP', 'T']);
+const ENHANCED_OPTIONS = new Set([
+  'POSITION', 'HEIGHT', 'ROTATION', 'WIDTH', 'OBLIQUE', 'WRAP', 'STYLE', 'JUSTIFY',
+  'ANNOTATIVE', 'LAYER', 'COLOR', 'LINETYPE', 'LINEWEIGHT',
 ]);
 
 function number(token: string | undefined): boolean {
@@ -49,6 +56,15 @@ export function isAttributeDefinitionArgument(text: string): boolean {
         if (!number(tokens[index])) return false;
         index += 1;
         break;
+      case 'STYLE':
+        if (index >= tokens.length || !tokens[index].trim()) return false;
+        index += 1;
+        break;
+      case 'JUSTIFY':
+        if (!ALIGN_H.has((tokens[index] ?? '').toUpperCase())) return false;
+        if (!ALIGN_V.has((tokens[index + 1] ?? '').toUpperCase())) return false;
+        index += 2;
+        break;
       case 'CONSTANT':
       case 'INVISIBLE':
       case 'VERIFY':
@@ -70,7 +86,10 @@ export function isAttributeEditArgument(text: string): boolean {
   return !!tokens && tokens.length === 3 && !!tokens[0].trim() && !!tokens[1].trim();
 }
 
-/** `EATTEDIT <block> <tag>=<value> ... [POSITION x y] [HEIGHT h] [ROTATION deg]`. */
+/**
+ * `EATTEDIT <block> <tag>=<value> [options]` with the Text Options and
+ * Properties options the host parser accepts.
+ */
 export function isEnhancedAttributeEditArgument(text: string): boolean {
   const tokens = splitQuotedTokens(text);
   if (!tokens || tokens.length < 2 || !tokens[0].trim()) return false;
@@ -81,7 +100,9 @@ export function isEnhancedAttributeEditArgument(text: string): boolean {
     if (option === 'POSITION') {
       if (!number(tokens[index + 1]) || !number(tokens[index + 2])) return false;
       index += 3;
-      if (index < tokens.length && !tokens[index].includes('=')) {
+      if (index < tokens.length
+        && !tokens[index].includes('=')
+        && !ENHANCED_OPTIONS.has(tokens[index].toUpperCase())) {
         if (!number(tokens[index])) return false;
         index += 1;
       }
@@ -89,6 +110,39 @@ export function isEnhancedAttributeEditArgument(text: string): boolean {
     }
     if (option === 'HEIGHT' || option === 'ROTATION') {
       if (!number(tokens[index + 1])) return false;
+      index += 2;
+      continue;
+    }
+    if (option === 'WIDTH') {
+      if (!number(tokens[index + 1]) || Number(tokens[index + 1]) <= 0) return false;
+      index += 2;
+      continue;
+    }
+    if (option === 'OBLIQUE' || option === 'WRAP') {
+      if (!number(tokens[index + 1])) return false;
+      if (option === 'WRAP' && Number(tokens[index + 1]) < 0) return false;
+      index += 2;
+      continue;
+    }
+    if (option === 'STYLE') {
+      if (index + 1 >= tokens.length || !tokens[index + 1].trim()) return false;
+      index += 2;
+      continue;
+    }
+    if (option === 'JUSTIFY') {
+      if (!ALIGN_H.has((tokens[index + 1] ?? '').toUpperCase())) return false;
+      if (!ALIGN_V.has((tokens[index + 2] ?? '').toUpperCase())) return false;
+      index += 3;
+      continue;
+    }
+    if (option === 'ANNOTATIVE') {
+      const next = (tokens[index + 1] ?? '').toUpperCase();
+      if (!['ON', 'OFF', 'TRUE', 'FALSE', '1', '0', 'YES', 'NO'].includes(next)) return false;
+      index += 2;
+      continue;
+    }
+    if (option === 'LAYER' || option === 'COLOR' || option === 'LINETYPE' || option === 'LINEWEIGHT') {
+      if (index + 1 >= tokens.length || !tokens[index + 1].trim()) return false;
       index += 2;
       continue;
     }

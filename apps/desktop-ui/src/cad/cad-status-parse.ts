@@ -280,7 +280,38 @@ function isInsertAttributeValue(value: unknown): boolean {
   return typeof row.tag === 'string'
     && (row.prompt === null || typeof row.prompt === 'string')
     && typeof row.value === 'string'
-    && isBlockAttributeFlags(row.flags);
+    && isBlockAttributeFlags(row.flags)
+    && (row.text === undefined || row.text === null || isInsertAttributeText(row.text))
+    && (row.properties === undefined || row.properties === null
+      || isInsertAttributeProperties(row.properties));
+}
+
+/** Whether `value` is one well-formed stored text-option row. */
+function isInsertAttributeText(value: unknown): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const text = value as Record<string, unknown>;
+  const finite = (entry: unknown): boolean =>
+    typeof entry === 'number' && Number.isFinite(entry);
+  return finite(text.height) && (text.height as number) > 0
+    && finite(text.rotation)
+    && (text.style === null || typeof text.style === 'string')
+    && finite(text.widthFactor) && (text.widthFactor as number) > 0
+    && (text.hAlign === 'left' || text.hAlign === 'center' || text.hAlign === 'right')
+    && (text.vAlign === 'baseline' || text.vAlign === 'bottom'
+      || text.vAlign === 'middle' || text.vAlign === 'top')
+    && (text.wrapWidth === null
+      || (finite(text.wrapWidth) && (text.wrapWidth as number) > 0))
+    && finite(text.oblique);
+}
+
+/** Whether `value` is one well-formed stored property-token row. */
+function isInsertAttributeProperties(value: unknown): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const properties = value as Record<string, unknown>;
+  return (properties.layer === null || typeof properties.layer === 'string')
+    && typeof properties.color === 'string'
+    && typeof properties.linetype === 'string'
+    && typeof properties.lineweight === 'string';
 }
 
 /** Whether `value` is one well-formed `blockAttributes.selectedInsert` block. */

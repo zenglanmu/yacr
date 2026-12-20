@@ -28,11 +28,11 @@
 //
 // Grammar mirrored (crates/cad-ui-core/src/session/commands/attribute.rs):
 //   ATTDEF <block> <tag> <default> [PROMPT <text>] [POSITION <x> <y> [<z>]]
-//          [HEIGHT <h>] [ROTATION <degrees>] [ORDER <n>] [WIDTH <factor>]
-//          [WRAP <width>] [OBLIQUE <degrees>] [CONSTANT] [INVISIBLE] [VERIFY]
-//          [PRESET] [LOCK] [ANNOTATIVE]
+//          [HEIGHT <h>] [ROTATION <degrees>] [STYLE <name>] [JUSTIFY <h> <v>]
+//          [ORDER <n>] [WIDTH <factor>] [WRAP <width>] [OBLIQUE <degrees>]
+//          [CONSTANT] [INVISIBLE] [VERIFY] [PRESET] [LOCK] [ANNOTATIVE]
 import { blockAttributesOf, blocksOf } from './cad-status.ts';
-import type { CadStatus } from './cad-status.ts';
+import type { CadAttributeAlignH, CadAttributeAlignV, CadStatus } from './cad-status.ts';
 
 /** The bare word that opens the Attribute Definition dialog. */
 export const ATTDEF_DIALOG_COMMAND = 'ATTDEF';
@@ -92,6 +92,11 @@ export interface AttributeDefinitionDraft {
   readonly oblique: string;
   /** `WRAP <width>` (the reference `Boundary width`); empty means no wrap. */
   readonly wrapWidth: string;
+  /** `STYLE <name>`; empty keeps the session current text style. */
+  readonly textStyle: string;
+  /** `JUSTIFY <horizontal> <vertical>`. */
+  readonly hAlign: CadAttributeAlignH;
+  readonly vAlign: CadAttributeAlignV;
   readonly x: string;
   readonly y: string;
   readonly z: string;
@@ -143,19 +148,54 @@ export const ATTRIBUTE_DEFINITION_PENDING_MODES: readonly AttributeDefinitionPen
     { id: 'multipleLines', labelKey: 'attdef.field.multiple_lines', pendingKey: 'attdef.pending.multiple_lines' },
   ]);
 
+/** The real `Justification` horizontal choices. */
+export const ATTRIBUTE_DEFINITION_JUSTIFY_H_OPTIONS: readonly { readonly value: CadAttributeAlignH; readonly labelKey: string }[] =
+  Object.freeze([
+    { value: 'left', labelKey: 'block_attribute.align.left' },
+    { value: 'center', labelKey: 'block_attribute.align.center' },
+    { value: 'right', labelKey: 'block_attribute.align.right' },
+  ]);
+
+/** The real `Justification` vertical choices. */
+export const ATTRIBUTE_DEFINITION_JUSTIFY_V_OPTIONS: readonly { readonly value: CadAttributeAlignV; readonly labelKey: string }[] =
+  Object.freeze([
+    { value: 'baseline', labelKey: 'block_attribute.align.baseline' },
+    { value: 'bottom', labelKey: 'block_attribute.align.bottom' },
+    { value: 'middle', labelKey: 'block_attribute.align.middle' },
+    { value: 'top', labelKey: 'block_attribute.align.top' },
+  ]);
+
 /**
- * The reference `Text Settings` controls this build does not model.
+ * Every real text-style choice the host reports: the session's option list,
+ * the stored style rows, and the current style name (when present). Nothing is
+ * invented when the host reports none.
+ */
+export function attributeDefinitionTextStyles(
+  status: Partial<CadStatus> | null | undefined,
+): readonly string[] {
+  const seen = new Set<string>();
+  const styles: string[] = [];
+  const add = (name: unknown): void => {
+    if (typeof name !== 'string') return;
+    const trimmed = name.trim();
+    if (trimmed === '' || seen.has(trimmed)) return;
+    seen.add(trimmed);
+    styles.push(trimmed);
+  };
+  for (const name of status?.currentProperties?.textStyleOptions ?? []) add(name);
+  add(status?.currentProperties?.textStyle);
+  for (const style of status?.textStyles ?? []) add(style.name);
+  return styles;
+}
+
+/**
+ * Text Settings controls that stay disabled placeholders.
  *
- * `Justification` is fixed to left/baseline by the application and `Text style`
- * is the session token the host resolves (the row only displays it). Every other
- * text-setting control is real: `Annotative` (`ANNOTATIVE`), `Height`, `Rotation`,
- * `Width factor` (`WIDTH`), `Oblique` (`OBLIQUE`) and `Boundary width` (`WRAP`).
+ * `Justification` and `Text style` are now real (`JUSTIFY`/`STYLE`); no Text
+ * Settings control remains unmodelled in this dialog.
  */
 export const ATTRIBUTE_DEFINITION_PENDING_TEXT_SETTINGS: readonly AttributeDefinitionPendingField[] =
-  Object.freeze([
-    { id: 'justification', labelKey: 'attdef.field.justification', pendingKey: 'attdef.pending.justification' },
-    { id: 'textStyle', labelKey: 'attdef.field.text_style', pendingKey: 'attdef.pending.text_style' },
-  ]);
+  Object.freeze([]);
 
 /**
  * Every control this build does not model, in the dialog's order.
@@ -248,6 +288,9 @@ export function attributeDefinitionDraftFor(
     widthFactor: '1',
     oblique: '0',
     wrapWidth: '',
+    textStyle: (status?.currentProperties?.textStyle ?? '').trim(),
+    hAlign: 'left',
+    vAlign: 'baseline',
     x: '0',
     y: '0',
     z: '0',
@@ -365,6 +408,17 @@ export function attributeDefinitionCommand(
   parts.push('POSITION', formatNumber(x), formatNumber(y));
   if (z !== 0) parts.push(formatNumber(z));
   parts.push('HEIGHT', formatNumber(height), 'ROTATION', formatNumber(rotation));
+  const textStyle = draft.textStyle.trim();
+  if (textStyle !== '') {
+    const styleToken = quoteToken(textStyle);
+    if (styleToken === null) {
+      return { kind: 'refused', reasonKey: ATTDEF_REFUSAL.unrepresentable };
+    }
+    parts.push('STYLE', styleToken);
+  }
+  if (draft.hAlign !== 'left' || draft.vAlign !== 'baseline') {
+    parts.push('JUSTIFY', draft.hAlign.toUpperCase(), draft.vAlign.toUpperCase());
+  }
   // `WIDTH`/`OBLIQUE` defaults are the host defaults, so they are only spelled
   // out when the form changes them; `WRAP` exists only when a boundary is set.
   if (widthFactor !== 1) parts.push('WIDTH', formatNumber(widthFactor));

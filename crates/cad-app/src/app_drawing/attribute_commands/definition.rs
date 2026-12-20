@@ -13,29 +13,47 @@
 
 use super::*;
 use cad_db::BlockDefinition;
-use cad_domain::{AttributeDefinition, AttributeText, TextAlignH, TextAlignV, TextLineSpacing};
+use cad_domain::{AttributeDefinition, AttributeText, TextLineSpacing};
 
-/// The text style/font a new definition resolves through (the same rule TEXT and
-/// MTEXT creation use).
+/// The text style/font a new definition resolves through.
+///
+/// An explicit `STYLE <name>` is resolved strictly against the drawing's STYLE
+/// table (an unknown name is `attribute.unknown_style`); without it the session
+/// current text style rule is used (the same rule TEXT and MTEXT creation use).
 fn resolved_text(
     drawing: &DrawingDatabase,
     session: &SessionState,
     payload: &AttributeDefinitionCommand,
-) -> AttributeText {
-    let (style, font) = super::super::resolve_created_text_style(drawing, session);
-    AttributeText {
+) -> CadResult<AttributeText> {
+    let (style, font) = match &payload.style {
+        Some(name) => {
+            let trimmed = name.trim();
+            let resolved = drawing.style_by_name(trimmed).ok_or_else(|| {
+                refusal(
+                    "unknown_style",
+                    format!("this drawing has no text style named '{trimmed}'"),
+                )
+            })?;
+            (
+                resolved.id,
+                resolved.resource_keys.first().cloned(),
+            )
+        }
+        None => super::super::resolve_created_text_style(drawing, session),
+    };
+    Ok(AttributeText {
         position: payload.position,
         height: payload.height,
         rotation: payload.rotation,
         style,
         width_factor: payload.width_factor,
-        h_align: TextAlignH::Left,
-        v_align: TextAlignV::Baseline,
+        h_align: payload.h_align,
+        v_align: payload.v_align,
         wrap_width: payload.wrap_width,
         line_spacing: TextLineSpacing::default(),
         font,
         oblique: payload.oblique,
-    }
+    })
 }
 
 /// Validate a definition payload against the drawing without writing.
@@ -187,7 +205,7 @@ pub(super) fn attdef(
         default_value: payload.default_value.clone(),
         flags: payload.flags,
         order,
-        text: resolved_text(&candidate, session, payload),
+        text: resolved_text(&candidate, session, payload)?,
         source_handle: None,
     };
     let id = candidate.allocate_entity_id();
@@ -271,7 +289,7 @@ pub(super) fn attredef(
         default_value: payload.default_value.clone(),
         flags: payload.flags,
         order,
-        text: resolved_text(&candidate, session, payload),
+        text: resolved_text(&candidate, session, payload)?,
         source_handle: existing.and_then(|index| current[index].1.source_handle.clone()),
     };
     let mut new_definitions = current.clone();

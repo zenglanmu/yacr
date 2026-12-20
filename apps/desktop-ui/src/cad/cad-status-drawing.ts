@@ -83,6 +83,34 @@ export interface CadInsertAttributeValueStatus {
   readonly value: string;
   /** The matching definition's flags (the edit authority), or the value's own flags. */
   readonly flags: CadBlockAttributeFlags;
+  /** Text options (angles in degrees); absent on an older host. */
+  readonly text?: CadInsertAttributeTextStatus | null;
+  /** Layer and display-property tokens; absent on an older host. */
+  readonly properties?: CadInsertAttributePropertiesStatus | null;
+}
+
+export type CadAttributeAlignH = 'left' | 'center' | 'right';
+export type CadAttributeAlignV = 'baseline' | 'bottom' | 'middle' | 'top';
+
+/** The Text Options fields of one stored value (`rotation`/`oblique` in degrees). */
+export interface CadInsertAttributeTextStatus {
+  readonly height: number;
+  readonly rotation: number;
+  /** Resolved text-style name, or `null` when the style row is absent. */
+  readonly style: string | null;
+  readonly widthFactor: number;
+  readonly hAlign: CadAttributeAlignH;
+  readonly vAlign: CadAttributeAlignV;
+  readonly wrapWidth: number | null;
+  readonly oblique: number;
+}
+
+/** The Properties fields of one stored value (canonical host tokens). */
+export interface CadInsertAttributePropertiesStatus {
+  readonly layer: string | null;
+  readonly color: string;
+  readonly linetype: string;
+  readonly lineweight: string;
 }
 
 /** The one selected top-level `INSERT` (`blockAttributes.selectedInsert`). */

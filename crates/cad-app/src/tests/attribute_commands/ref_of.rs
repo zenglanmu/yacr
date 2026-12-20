@@ -173,6 +173,114 @@ pub(crate) fn application_with_attributes(
         .drawing = Arc::new(drawing);
     (app, session)
 }
+
+/// A richer fixture for the Text Options/Properties contracts: the standard
+/// layer/style rows plus an unlocked `DETAIL` layer, a locked `LOCKED` layer and
+/// a `Header` text style with a font key.
+pub(crate) fn application_with_rich_attributes(
+    definitions: &[(&str, &str, AttributeFlags, u32)],
+    inserts: &[Vec<AttributeValue>],
+) -> (Application, SessionState) {
+    let (mut app, session) = application_with_document();
+    let block = BlockId(1);
+    let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
+    builder
+        .insert_layer(Layer {
+            id: LayerId(0),
+            name: "0".into(),
+            visible: true,
+        })
+        .unwrap();
+    builder
+        .insert_layer(Layer {
+            id: LayerId(1),
+            name: "DETAIL".into(),
+            visible: true,
+        })
+        .unwrap();
+    builder
+        .insert_layer(Layer {
+            id: LayerId(2),
+            name: "LOCKED".into(),
+            visible: true,
+        })
+        .unwrap();
+    builder
+        .set_layer_attributes(
+            LayerId(2),
+            LayerAttributes {
+                locked: true,
+                ..LayerAttributes::default()
+            },
+        )
+        .unwrap();
+    builder
+        .insert_style(Style {
+            id: StyleId(0),
+            name: "Standard".into(),
+            resource_keys: Vec::new(),
+        })
+        .unwrap();
+    builder
+        .insert_style(Style {
+            id: StyleId(1),
+            name: "Header".into(),
+            resource_keys: vec!["header.shx".into()],
+        })
+        .unwrap();
+    let mut members = Vec::new();
+    let mut next = 10u128;
+    let line = entity(
+        next,
+        SpaceId::Block(block),
+        LayerId(0),
+        SemanticGeometry::Line {
+            start: point(0.0, 0.0),
+            end: point(1.0, 0.0),
+        },
+    );
+    builder.insert_entity(line).unwrap();
+    members.push(EntityId(next));
+    next += 1;
+    for (tag, default_value, flags, order) in definitions {
+        let member = entity(
+            next,
+            SpaceId::Block(block),
+            LayerId(0),
+            definition_geometry(tag, default_value, *flags, *order),
+        );
+        builder.insert_entity(member).unwrap();
+        members.push(EntityId(next));
+        next += 1;
+    }
+    builder
+        .insert_block(BlockDefinition {
+            id: block,
+            entities: members,
+            dynamic_visibility: None,
+        })
+        .unwrap();
+    builder
+        .set_block_metadata(block, "TITLE", point(0.0, 0.0))
+        .unwrap();
+    for values in inserts {
+        let insert = entity(
+            next,
+            SpaceId::Model,
+            LayerId(0),
+            insert_geometry(block, values.clone()),
+        );
+        builder.insert_entity(insert).unwrap();
+        next += 1;
+    }
+    let drawing = builder.finish().unwrap();
+    app.workspace
+        .documents
+        .get_mut(&DocumentId(1))
+        .unwrap()
+        .drawing = Arc::new(drawing);
+    (app, session)
+}
 pub(crate) fn definition_payload(tag: &str, default_value: &str) -> AttributeDefinitionCommand {
     AttributeDefinitionCommand {
         block: "TITLE".into(),
@@ -187,6 +295,9 @@ pub(crate) fn definition_payload(tag: &str, default_value: &str) -> AttributeDef
         width_factor: 1.0,
         wrap_width: None,
         oblique: 0.0,
+        style: None,
+        h_align: TextAlignH::Left,
+        v_align: TextAlignV::Baseline,
     }
 }
 pub(crate) fn edit_payload(
@@ -201,9 +312,7 @@ pub(crate) fn edit_payload(
             value: value.into(),
         }],
         scope,
-        position: None,
-        height: None,
-        rotation: None,
+        ..AttributeEditCommand::default()
     }
 }
 pub(crate) fn tags_and_values(drawing: &DrawingDatabase, id: EntityId) -> Vec<(String, String)> {
@@ -437,6 +546,9 @@ pub(crate) fn attdef_writes_on_a_blank_document_that_carries_the_standard_style(
                     width_factor: 1.0,
                     wrap_width: None,
                     oblique: 0.0,
+                    style: None,
+                    h_align: TextAlignH::Left,
+                    v_align: TextAlignV::Baseline,
                 },
             )),
         })

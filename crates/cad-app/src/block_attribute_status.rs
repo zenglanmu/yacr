@@ -25,8 +25,9 @@ use std::collections::HashMap;
 
 use cad_db::DrawingDatabase;
 use cad_domain::{
-    AttributeDefinition, AttributeFlags, AttributeValue, BlockId, DocumentId, SelectionRef,
-    SemanticGeometry, SpaceId,
+    AttributeDefinition, AttributeFlags, AttributeValue, BlockId, DocumentId, EntityColor,
+    EntityLineType, EntityLineWeight, SelectionRef, SemanticGeometry, SpaceId, TextAlignH,
+    TextAlignV,
 };
 
 /// One `ATTDEF` row of a block definition.
@@ -74,6 +75,43 @@ pub struct InsertAttributeValueRow {
     /// The flags that decide editability: the matching **definition's** flags,
     /// or the value's own flags when no definition matches.
     pub flags: AttributeFlags,
+    /// The stored text placement and style, projected for the Enhanced
+    /// Attribute Editor's Text Options tab (angles in degrees).
+    pub text: InsertAttributeTextRow,
+    /// The value's stored layer and appearance tokens.
+    pub properties: InsertAttributePropertiesRow,
+}
+
+/// The text-option fields of one stored value (`EATTEDIT` Text Options).
+#[derive(Debug, Clone, PartialEq)]
+pub struct InsertAttributeTextRow {
+    /// Glyph height in drawing units.
+    pub height: f64,
+    /// Rotation in degrees (the domain stores radians).
+    pub rotation: f64,
+    /// Resolved text-style name, or `None` when the style row is absent.
+    pub style: Option<String>,
+    /// Horizontal width scale.
+    pub width_factor: f64,
+    pub h_align: TextAlignH,
+    pub v_align: TextAlignV,
+    /// Linear wrap boundary, or `None` when unwrapped.
+    pub wrap_width: Option<f64>,
+    /// Oblique angle in degrees (the domain stores radians).
+    pub oblique: f64,
+}
+
+/// The layer/appearance fields of one stored value (`EATTEDIT` Properties).
+#[derive(Debug, Clone, PartialEq)]
+pub struct InsertAttributePropertiesRow {
+    /// Resolved layer name, or `None` when the layer row is absent.
+    pub layer: Option<String>,
+    /// Canonical colour token (`ByLayer`, `ByBlock`, `#RRGGBB`).
+    pub color: String,
+    /// Canonical linetype token (`ByLayer`, `ByBlock`, or a table name).
+    pub linetype: String,
+    /// Canonical lineweight token (`ByLayer`, `ByBlock`, `Default`, or mm).
+    pub lineweight: String,
 }
 
 /// The one selected top-level `INSERT` and its stored attribute values.
@@ -195,7 +233,7 @@ pub fn selected_insert_attributes(
     let definitions = definitions_of(drawing, *block);
     let rows = attributes
         .iter()
-        .map(|value| value_row(value, &definitions))
+        .map(|value| value_row(drawing, value, &definitions))
         .collect();
     Some(SelectedInsertAttributes {
         entity_id: entity.id.0.to_string(),
@@ -229,6 +267,7 @@ fn definitions_of(drawing: &DrawingDatabase, block: BlockId) -> Vec<AttributeDef
 }
 
 fn value_row(
+    drawing: &DrawingDatabase,
     value: &AttributeValue,
     definitions: &[AttributeDefinition],
 ) -> InsertAttributeValueRow {
@@ -240,6 +279,52 @@ fn value_row(
         prompt: matching.map(|definition| definition.prompt.clone()),
         value: value.value.clone(),
         flags: matching.map_or(value.flags, |definition| definition.flags),
+        text: InsertAttributeTextRow {
+            height: value.text.height,
+            rotation: value.text.rotation.to_degrees(),
+            style: drawing
+                .style(value.text.style)
+                .map(|style| style.name.clone()),
+            width_factor: value.text.width_factor,
+            h_align: value.text.h_align,
+            v_align: value.text.v_align,
+            wrap_width: value.text.wrap_width,
+            oblique: value.text.oblique.to_degrees(),
+        },
+        properties: InsertAttributePropertiesRow {
+            layer: drawing.layer(value.layer).map(|layer| layer.name.clone()),
+            color: attribute_color_token(value.appearance.color),
+            linetype: attribute_linetype_token(&value.appearance.linetype),
+            lineweight: attribute_lineweight_token(value.appearance.lineweight),
+        },
+    }
+}
+
+/// Canonical colour token matching the property grammar.
+fn attribute_color_token(color: EntityColor) -> String {
+    match color {
+        EntityColor::ByLayer => "ByLayer".to_string(),
+        EntityColor::ByBlock => "ByBlock".to_string(),
+        EntityColor::Explicit([r, g, b]) => format!("#{r:02x}{g:02x}{b:02x}"),
+    }
+}
+
+/// Canonical linetype token matching the property grammar.
+fn attribute_linetype_token(linetype: &EntityLineType) -> String {
+    match linetype {
+        EntityLineType::ByLayer => "ByLayer".to_string(),
+        EntityLineType::ByBlock => "ByBlock".to_string(),
+        EntityLineType::Explicit { name, .. } => name.clone(),
+    }
+}
+
+/// Canonical lineweight token matching the property grammar.
+fn attribute_lineweight_token(lineweight: EntityLineWeight) -> String {
+    match lineweight {
+        EntityLineWeight::ByLayer => "ByLayer".to_string(),
+        EntityLineWeight::ByBlock => "ByBlock".to_string(),
+        EntityLineWeight::Default => "Default".to_string(),
+        EntityLineWeight::Explicit(millimetres) => format!("{millimetres:.2}"),
     }
 }
 
