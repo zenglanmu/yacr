@@ -242,6 +242,9 @@ pub(crate) fn mleaderedit_text_is_all_or_nothing_across_the_selection() {
     let content_less = create_leader(&mut app, &mut session, "", None);
     select(&mut session, &[text_leader, content_less]);
     let rev = revision(&app);
+    // The two fixture creations above already recorded one undo step each; a
+    // refusal must not add another one.
+    let undo_before = undo_depth(&app);
     let error = execute(
         &mut app,
         &mut session,
@@ -255,7 +258,11 @@ pub(crate) fn mleaderedit_text_is_all_or_nothing_across_the_selection() {
         rev,
         "nothing was staged for any selected leader"
     );
-    assert_eq!(undo_depth(&app), 0);
+    assert_eq!(
+        undo_depth(&app),
+        undo_before,
+        "the refusal opened no transaction"
+    );
     let leaders: Vec<MultiLeaderGeometry> = model_entities(&app)
         .iter()
         .filter_map(|entity| match &entity.geometry {
