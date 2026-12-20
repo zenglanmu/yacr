@@ -143,7 +143,7 @@ impl HostCore {
         if self.mode_is_3d() {
             return None;
         }
-        let drag = *self.navigation.grip_drag.borrow()?;
+        let drag = self.navigation.grip_drag.borrow().as_ref().copied()?;
         let session = self.navigation.grip_session.borrow().clone()?;
         if !session.contains(drag.id) {
             return None;
