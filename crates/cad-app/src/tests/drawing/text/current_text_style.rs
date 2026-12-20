@@ -226,6 +226,9 @@ pub(crate) fn attdef_follows_the_session_textstyle_token() {
             width_factor: 1.0,
             wrap_width: None,
             oblique: 0.0,
+            style: None,
+            h_align: cad_domain::TextAlignH::Left,
+            v_align: cad_domain::TextAlignV::Baseline,
         })),
     )
     .expect("ATTDEF");

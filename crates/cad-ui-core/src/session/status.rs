@@ -36,7 +36,8 @@ mod tool_params;
 mod units;
 pub use self::block_attributes::{
     CadBlockAttributeBlockStatus, CadBlockAttributeDefinitionStatus, CadBlockAttributeFlags,
-    CadBlockAttributes, CadInsertAttributeValueStatus, CadSelectedInsertAttributesStatus,
+    CadBlockAttributes, CadInsertAttributePropertiesStatus, CadInsertAttributeTextStatus,
+    CadInsertAttributeValueStatus, CadSelectedInsertAttributesStatus,
 };
 pub use self::classic::{
     CadBimFamilyParameterStatus, CadBimFamilyStatus, CadBimFamilyTypeStatus, CadBlockStatus,

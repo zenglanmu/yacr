@@ -4,37 +4,48 @@
 // `Select block` affordance, the `Attribute`/`Text Options`/`Properties` tab
 // strip, and the `Apply`/`OK`/`Cancel`/`Help` footer.
 //
-// Real: the `Attribute` tab lists the selected `INSERT`'s stored values
-// (`Tag`/`Prompt`/`Value`) from `cad_status.blockAttributes.selectedInsert`, a
-// non-constant row's `Value` is editable, and `Apply`/`OK` submit the typed
-// `EATTEDIT <block> <TAG>=<value>` line through the one command funnel. The host
-// re-validates the block, the tag, the constant/locked rules and the selection,
-// and its verdict is what appears on the command line — this dialog reports no
-// success of its own.
+// Real: the `Attribute` tab edits the value, the `Text Options` tab edits the
+// host-projected text style/justification/height/rotation/width factor/oblique
+// angle/boundary width/annotative flag, and the `Properties` tab edits layer/
+// color/linetype/lineweight. `Apply`/`OK` submit one typed `EATTEDIT` line
+// through the one command funnel; the host re-validates the block, the tag, the
+// constant/locked rules, the style/justify tokens and the selection, and its
+// verdict is what appears on the command line — this dialog reports no success
+// of its own.
 //
-// Pending (visible, disabled): `Select block` (a host-driven pick this chrome
-// cannot request), every `Text Options` and `Properties` field (this build
-// projects no attribute text metrics or entity properties), and `Help`. A
-// constant attribute's value is fixed at definition time, so its row is listed
-// but its `Value` stays read-only with the host's own reason.
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+// Pending (visible, disabled): `Select block`, `Backwards`/`Upside down` (no
+// model field), `Plot style`, and `Help`. A constant attribute's row is listed
+// but stays read-only with the host's own reason. When an older host omits the
+// `text`/`properties` row, those tabs stay a disabled pending state.
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons.tsx';
 import { Button, IconButton } from './primitives.tsx';
 import { useI18n, useShell } from '../context.ts';
-import type { CadStatus } from '../cad/cad-status.ts';
+import type {
+  CadAttributeAlignH,
+  CadAttributeAlignV,
+  CadInsertAttributePropertiesStatus,
+  CadStatus,
+} from '../cad/cad-status.ts';
 import { useConfirmDialogFocus } from './confirm-focus.ts';
 import {
+  ATTRIBUTE_ALIGN_H_OPTIONS,
+  ATTRIBUTE_ALIGN_V_OPTIONS,
   ATTRIBUTE_PROPERTY_FIELDS,
   ATTRIBUTE_TEXT_OPTION_FIELDS,
   ENHANCED_ATTRIBUTE_EDITOR_TABS,
   attributeValueEditable,
   blockAttributeBlockLabel,
   blockAttributeModel,
-  enhancedAttributeEditCommand,
+  enhancedAttributeDraftFor,
+  enhancedAttributeRowCommand,
   enhancedAttributeRows,
 } from '../cad/block-attribute-dialog.ts';
-import type { EnhancedAttributeEditorTabId } from '../cad/block-attribute-dialog.ts';
+import type {
+  EnhancedAttributeDraft,
+  EnhancedAttributeEditorTabId,
+} from '../cad/block-attribute-dialog.ts';
 import './block-attribute-dialogs.css';
 
 export interface EnhancedAttributeEditorDialogProps {
@@ -52,13 +63,14 @@ export function EnhancedAttributeEditorDialog({ onClose }: EnhancedAttributeEdit
   const closeRef = useRef<HTMLButtonElement | null>(null);
   const [tab, setTab] = useState<EnhancedAttributeEditorTabId>('attribute');
   const [tag, setTag] = useState<string | null>(null);
-  const [draft, setDraft] = useState('');
+  const [draft, setDraft] = useState<EnhancedAttributeDraft | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   useConfirmDialogFocus({ dialog: dialogRef, initial: closeRef }, onClose);
 
-  const model = blockAttributeModel(shell.status as CadStatus | null);
+  const status = shell.status as CadStatus | null;
+  const model = blockAttributeModel(status);
   const insert = model.selectedInsert;
   const rows = enhancedAttributeRows(model);
   // A poll can change the selection or its values: keep the chosen tag while it
@@ -71,18 +83,55 @@ export function EnhancedAttributeEditorDialog({ onClose }: EnhancedAttributeEdit
   const pendingTitle = t('block_attribute.pending.hint');
   const shellBusy = busy || shell.pending;
 
-  // Re-seed the editable draft whenever the active row changes. Seeding on the
-  // stored value (rather than only on the tag) means a host echo of a written
-  // value lands in the field instead of leaving a stale draft behind.
+  // Re-seed the draft whenever the active row (or its host echo) changes. The
+  // key is the row's real content, not the poll object identity, so a 60 Hz
+  // status poll never overwrites an in-progress edit.
+  const rowKey = activeRow === null
+    ? ''
+    : JSON.stringify([
+      activeRow.value,
+      activeRow.text ?? null,
+      activeRow.properties ?? null,
+      activeRow.flags.annotative,
+    ]);
   useEffect(() => {
-    setDraft(activeRow?.value ?? '');
-  }, [activeTag, activeRow?.value]);
+    if (activeRow === null) {
+      setDraft(null);
+      return;
+    }
+    setDraft(enhancedAttributeDraftFor(activeRow));
+  }, [activeTag, rowKey]);
 
-  const dirty = editable && activeRow !== null && draft !== activeRow.value;
-  const plan = activeRow === null || !editable || insert === null
+  const patchDraft = useCallback((patch: Partial<EnhancedAttributeDraft>) => {
+    setDraft(current => (current === null ? current : { ...current, ...patch }));
+  }, []);
+
+  const plan = activeRow === null || insert === null || draft === null || !editable
     ? null
-    : enhancedAttributeEditCommand(insert.block, activeRow.tag, draft);
+    : enhancedAttributeRowCommand(insert.block, activeRow.tag, activeRow, draft);
+  const dirty = plan !== null
+    && (plan.kind === 'command'
+      || (plan.kind === 'refused' && plan.reasonKey !== 'block_attribute.refusal.no_change'));
   const admitted = plan?.kind === 'command' && shell.canCommand(plan.command);
+
+  const styleOptions = useMemo(() => {
+    const names: string[] = [];
+    const seen = new Set<string>();
+    const add = (name: string | null | undefined): void => {
+      const trimmed = (name ?? '').trim();
+      if (trimmed === '' || seen.has(trimmed)) return;
+      seen.add(trimmed);
+      names.push(trimmed);
+    };
+    for (const name of status?.currentProperties?.textStyleOptions ?? []) add(name);
+    add(status?.currentProperties?.textStyle);
+    for (const style of status?.textStyles ?? []) add(style.name);
+    add(draft?.textStyle);
+    return names;
+  }, [status, draft?.textStyle]);
+
+  const linetypeOptions = status?.currentProperties?.linetypeOptions ?? [];
+  const lineweightOptions = status?.currentProperties?.lineweightOptions ?? [];
 
   const blockLabel = insert === null
     ? '—'
@@ -142,6 +191,9 @@ export function EnhancedAttributeEditorDialog({ onClose }: EnhancedAttributeEdit
   }
 
   const canApply = dirty && admitted === true && !shellBusy;
+  const text = activeRow?.text ?? null;
+  const properties = activeRow?.properties ?? null;
+  const controlsDisabled = !editable || shellBusy;
 
   return createPortal(
     <div
@@ -262,10 +314,10 @@ export function EnhancedAttributeEditorDialog({ onClose }: EnhancedAttributeEdit
                     <input
                       id="enhanced-attribute-editor-value"
                       className="block-attribute-dialog__control"
-                      value={draft}
-                      disabled={!editable || shellBusy}
+                      value={draft?.value ?? ''}
+                      disabled={controlsDisabled || draft === null}
                       title={!editable && activeRow !== null ? t('block_attribute.editor.constant') : undefined}
-                      onChange={event => setDraft(event.target.value)}
+                      onChange={event => patchDraft({ value: event.target.value })}
                     />
                   </div>
                   {!editable && activeRow !== null ? (
@@ -276,6 +328,18 @@ export function EnhancedAttributeEditorDialog({ onClose }: EnhancedAttributeEdit
             </>
           ) : tab === 'textOptions' ? (
             <>
+              {text !== null && draft !== null ? (
+                <TextOptionsEditor
+                  draft={draft}
+                  disabled={controlsDisabled}
+                  styleOptions={styleOptions}
+                  onChange={patchDraft}
+                />
+              ) : (
+                <p className="block-attribute-dialog__pending">
+                  {t('block_attribute.editor.no_text_data')}
+                </p>
+              )}
               <PendingFieldGrid fields={ATTRIBUTE_TEXT_OPTION_FIELDS} />
               <p className="block-attribute-dialog__pending">
                 {t('block_attribute.editor.pending.text_options')}
@@ -283,6 +347,20 @@ export function EnhancedAttributeEditorDialog({ onClose }: EnhancedAttributeEdit
             </>
           ) : (
             <>
+              {properties !== null && draft !== null ? (
+                <PropertiesEditor
+                  properties={properties}
+                  draft={draft}
+                  disabled={controlsDisabled}
+                  linetypeOptions={linetypeOptions}
+                  lineweightOptions={lineweightOptions}
+                  onChange={patchDraft}
+                />
+              ) : (
+                <p className="block-attribute-dialog__pending">
+                  {t('block_attribute.editor.no_properties_data')}
+                </p>
+              )}
               <PendingFieldGrid fields={ATTRIBUTE_PROPERTY_FIELDS} />
               <p className="block-attribute-dialog__pending">
                 {t('block_attribute.editor.pending.properties')}
@@ -342,6 +420,209 @@ function PendingFieldGrid({
           <input className="block-attribute-dialog__control" type="text" value="" disabled readOnly />
         </label>
       ))}
+    </div>
+  );
+}
+
+/** The real Text Options editors (style, justification, metrics, annotative). */
+function TextOptionsEditor({
+  draft,
+  disabled,
+  styleOptions,
+  onChange,
+}: {
+  readonly draft: EnhancedAttributeDraft;
+  readonly disabled: boolean;
+  readonly styleOptions: readonly string[];
+  readonly onChange: (patch: Partial<EnhancedAttributeDraft>) => void;
+}) {
+  const { t } = useI18n();
+  const hasCurrentStyle = draft.textStyle !== '' && styleOptions.includes(draft.textStyle);
+  return (
+    <div className="block-attribute-editor__fields">
+      <label className="block-attribute-editor__field" htmlFor="enhanced-attribute-editor-style">
+        <span>{t('block_attribute.field.text_style')}</span>
+        <select
+          id="enhanced-attribute-editor-style"
+          className="block-attribute-dialog__control"
+          value={draft.textStyle}
+          disabled={disabled}
+          onChange={event => onChange({ textStyle: event.target.value })}
+        >
+          {!hasCurrentStyle ? (
+            <option value={draft.textStyle}>{draft.textStyle === '' ? '—' : draft.textStyle}</option>
+          ) : null}
+          {styleOptions.map(name => <option key={name} value={name}>{name}</option>)}
+        </select>
+      </label>
+      <label className="block-attribute-editor__field" htmlFor="enhanced-attribute-editor-align-h">
+        <span>{t('block_attribute.editor.justify_h')}</span>
+        <select
+          id="enhanced-attribute-editor-align-h"
+          className="block-attribute-dialog__control"
+          value={draft.hAlign}
+          disabled={disabled}
+          onChange={event => onChange({ hAlign: event.target.value as CadAttributeAlignH })}
+        >
+          {ATTRIBUTE_ALIGN_H_OPTIONS.map(option => (
+            <option key={option.value} value={option.value}>{t(option.labelKey)}</option>
+          ))}
+        </select>
+      </label>
+      <label className="block-attribute-editor__field" htmlFor="enhanced-attribute-editor-align-v">
+        <span>{t('block_attribute.editor.justify_v')}</span>
+        <select
+          id="enhanced-attribute-editor-align-v"
+          className="block-attribute-dialog__control"
+          value={draft.vAlign}
+          disabled={disabled}
+          onChange={event => onChange({ vAlign: event.target.value as CadAttributeAlignV })}
+        >
+          {ATTRIBUTE_ALIGN_V_OPTIONS.map(option => (
+            <option key={option.value} value={option.value}>{t(option.labelKey)}</option>
+          ))}
+        </select>
+      </label>
+      <label className="block-attribute-editor__field" htmlFor="enhanced-attribute-editor-height">
+        <span>{t('block_attribute.field.height')}</span>
+        <input
+          id="enhanced-attribute-editor-height"
+          className="block-attribute-dialog__control"
+          inputMode="decimal"
+          value={draft.height}
+          disabled={disabled}
+          onChange={event => onChange({ height: event.target.value })}
+        />
+      </label>
+      <label className="block-attribute-editor__field" htmlFor="enhanced-attribute-editor-width-factor">
+        <span>{t('block_attribute.field.width_factor')}</span>
+        <input
+          id="enhanced-attribute-editor-width-factor"
+          className="block-attribute-dialog__control"
+          inputMode="decimal"
+          value={draft.widthFactor}
+          disabled={disabled}
+          onChange={event => onChange({ widthFactor: event.target.value })}
+        />
+      </label>
+      <label className="block-attribute-editor__field" htmlFor="enhanced-attribute-editor-rotation">
+        <span>{t('block_attribute.field.rotation')}</span>
+        <input
+          id="enhanced-attribute-editor-rotation"
+          className="block-attribute-dialog__control"
+          inputMode="decimal"
+          value={draft.rotation}
+          disabled={disabled}
+          onChange={event => onChange({ rotation: event.target.value })}
+        />
+      </label>
+      <label className="block-attribute-editor__field" htmlFor="enhanced-attribute-editor-oblique">
+        <span>{t('block_attribute.field.oblique_angle')}</span>
+        <input
+          id="enhanced-attribute-editor-oblique"
+          className="block-attribute-dialog__control"
+          inputMode="decimal"
+          value={draft.oblique}
+          disabled={disabled}
+          onChange={event => onChange({ oblique: event.target.value })}
+        />
+      </label>
+      <label className="block-attribute-editor__field" htmlFor="enhanced-attribute-editor-wrap">
+        <span>{t('block_attribute.field.boundary_width')}</span>
+        <input
+          id="enhanced-attribute-editor-wrap"
+          className="block-attribute-dialog__control"
+          inputMode="decimal"
+          value={draft.wrapWidth}
+          disabled={disabled}
+          onChange={event => onChange({ wrapWidth: event.target.value })}
+        />
+      </label>
+      <label className="block-attribute-editor__field block-attribute-editor__check">
+        <span>{t('block_attribute.field.annotative')}</span>
+        <input
+          type="checkbox"
+          checked={draft.annotative}
+          disabled={disabled}
+          onChange={event => onChange({ annotative: event.target.checked })}
+        />
+      </label>
+      <p className="block-attribute-dialog__note" title={t('block_attribute.field.boundary_width')}>
+        {t('block_attribute.editor.wrap_hint')}
+      </p>
+    </div>
+  );
+}
+
+/** The real Properties editors (layer, color, linetype, lineweight). */
+function PropertiesEditor({
+  properties,
+  draft,
+  disabled,
+  linetypeOptions,
+  lineweightOptions,
+  onChange,
+}: {
+  readonly properties: CadInsertAttributePropertiesStatus;
+  readonly draft: EnhancedAttributeDraft;
+  readonly disabled: boolean;
+  readonly linetypeOptions: readonly string[];
+  readonly lineweightOptions: readonly string[];
+  readonly onChange: (patch: Partial<EnhancedAttributeDraft>) => void;
+}) {
+  const { t } = useI18n();
+  return (
+    <div className="block-attribute-editor__fields">
+      <datalist id="enhanced-attribute-editor-linetype-options">
+        {linetypeOptions.map(option => <option key={option} value={option} />)}
+      </datalist>
+      <datalist id="enhanced-attribute-editor-lineweight-options">
+        {lineweightOptions.map(option => <option key={option} value={option} />)}
+      </datalist>
+      <label className="block-attribute-editor__field" htmlFor="enhanced-attribute-editor-layer">
+        <span>{t('block_attribute.field.layer')}</span>
+        <input
+          id="enhanced-attribute-editor-layer"
+          className="block-attribute-dialog__control"
+          value={draft.layer}
+          disabled={disabled}
+          title={properties.layer === null ? t('block_attribute.editor.layer_unresolved') : undefined}
+          onChange={event => onChange({ layer: event.target.value })}
+        />
+      </label>
+      <label className="block-attribute-editor__field" htmlFor="enhanced-attribute-editor-color">
+        <span>{t('block_attribute.field.color')}</span>
+        <input
+          id="enhanced-attribute-editor-color"
+          className="block-attribute-dialog__control"
+          value={draft.color}
+          disabled={disabled}
+          title={t('block_attribute.editor.color_hint')}
+          onChange={event => onChange({ color: event.target.value })}
+        />
+      </label>
+      <label className="block-attribute-editor__field" htmlFor="enhanced-attribute-editor-linetype">
+        <span>{t('block_attribute.field.linetype')}</span>
+        <input
+          id="enhanced-attribute-editor-linetype"
+          className="block-attribute-dialog__control"
+          list="enhanced-attribute-editor-linetype-options"
+          value={draft.linetype}
+          disabled={disabled}
+          onChange={event => onChange({ linetype: event.target.value })}
+        />
+      </label>
+      <label className="block-attribute-editor__field" htmlFor="enhanced-attribute-editor-lineweight">
+        <span>{t('block_attribute.field.lineweight')}</span>
+        <input
+          id="enhanced-attribute-editor-lineweight"
+          className="block-attribute-dialog__control"
+          list="enhanced-attribute-editor-lineweight-options"
+          value={draft.lineweight}
+          disabled={disabled}
+          onChange={event => onChange({ lineweight: event.target.value })}
+        />
+      </label>
     </div>
   );
 }

@@ -89,6 +89,42 @@ pub struct CadInsertAttributeValueStatus {
     /// The matching definition's flags (the edit authority), or the value's own
     /// copied flags when no definition matches.
     pub flags: CadBlockAttributeFlags,
+    /// The stored text options (`EATTEDIT` Text Options tab).
+    pub text: CadInsertAttributeTextStatus,
+    /// The stored layer and display properties (`EATTEDIT` Properties tab).
+    pub properties: CadInsertAttributePropertiesStatus,
+}
+
+/// The text-option fields of one attribute value.
+///
+/// `rotation` and `oblique` are in **degrees** (matching the typed command
+/// grammar; the domain stores radians). `style` is the resolved table name, or
+/// `null` when the value references no stored style row.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CadInsertAttributeTextStatus {
+    pub height: f64,
+    pub rotation: f64,
+    pub style: Option<String>,
+    pub width_factor: f64,
+    pub h_align: String,
+    pub v_align: String,
+    pub wrap_width: Option<f64>,
+    pub oblique: f64,
+}
+
+/// The layer and display-property tokens of one attribute value.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CadInsertAttributePropertiesStatus {
+    /// The resolved layer name, or `null` when the layer row is absent.
+    pub layer: Option<String>,
+    /// Canonical colour token (`ByLayer`, `ByBlock`, `#RRGGBB`).
+    pub color: String,
+    /// Canonical linetype token.
+    pub linetype: String,
+    /// Canonical lineweight token.
+    pub lineweight: String,
 }
 
 /// The one selected top-level `INSERT`
@@ -157,9 +193,44 @@ impl CadBlockAttributes {
                         prompt: row.prompt,
                         value: row.value,
                         flags: CadBlockAttributeFlags::from_flags(row.flags),
+                        text: CadInsertAttributeTextStatus {
+                            height: row.text.height,
+                            rotation: row.text.rotation,
+                            style: row.text.style,
+                            width_factor: row.text.width_factor,
+                            h_align: align_h_token(row.text.h_align),
+                            v_align: align_v_token(row.text.v_align),
+                            wrap_width: row.text.wrap_width,
+                            oblique: row.text.oblique,
+                        },
+                        properties: CadInsertAttributePropertiesStatus {
+                            layer: row.properties.layer,
+                            color: row.properties.color,
+                            linetype: row.properties.linetype,
+                            lineweight: row.properties.lineweight,
+                        },
                     })
                     .collect(),
             }),
         }
     }
+}
+
+fn align_h_token(align: cad_domain::TextAlignH) -> String {
+    match align {
+        cad_domain::TextAlignH::Left => "left",
+        cad_domain::TextAlignH::Center => "center",
+        cad_domain::TextAlignH::Right => "right",
+    }
+    .to_string()
+}
+
+fn align_v_token(align: cad_domain::TextAlignV) -> String {
+    match align {
+        cad_domain::TextAlignV::Baseline => "baseline",
+        cad_domain::TextAlignV::Bottom => "bottom",
+        cad_domain::TextAlignV::Middle => "middle",
+        cad_domain::TextAlignV::Top => "top",
+    }
+    .to_string()
 }

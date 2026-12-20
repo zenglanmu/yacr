@@ -15,6 +15,8 @@ import { isAttributeDefinitionArgument } from '../src/commands/argument-attribut
 import {
   ATTDEF_REFUSAL,
   ATTRIBUTE_DEFINITION_AXES,
+  ATTRIBUTE_DEFINITION_JUSTIFY_H_OPTIONS,
+  ATTRIBUTE_DEFINITION_JUSTIFY_V_OPTIONS,
   ATTRIBUTE_DEFINITION_MODES,
   ATTRIBUTE_DEFINITION_PENDING_FIELDS,
   ATTRIBUTE_DEFINITION_PENDING_MODES,
@@ -22,6 +24,7 @@ import {
   attributeDefinitionBlockOptions,
   attributeDefinitionCommand,
   attributeDefinitionDraftFor,
+  attributeDefinitionTextStyles,
   isAttributeDefinitionDialogCommand,
 } from '../src/cad/attribute-definition.ts';
 import type { AttributeDefinitionDraft } from '../src/cad/attribute-definition.ts';
@@ -52,6 +55,9 @@ const BASE: AttributeDefinitionDraft = {
   widthFactor: '1',
   oblique: '0',
   wrapWidth: '',
+  textStyle: '',
+  hAlign: 'left',
+  vAlign: 'baseline',
   x: '1',
   y: '2',
   z: '0',
@@ -135,6 +141,9 @@ test('the draft is seeded from real host values only', () => {
   assert.equal(seeded.widthFactor, '1');
   assert.equal(seeded.oblique, '0');
   assert.equal(seeded.wrapWidth, '');
+  assert.equal(seeded.textStyle, 'Standard', 'the session text style is the real seed');
+  assert.equal(seeded.hAlign, 'left');
+  assert.equal(seeded.vAlign, 'baseline');
   assert.equal(seeded.x, '0');
   assert.equal(seeded.y, '0');
   assert.equal(seeded.z, '0');
@@ -208,6 +217,18 @@ test('the typed ATTDEF line is exactly the host grammar', () => {
     commandOf({ tag: 'Room', prompt: 'Ground floor' }),
     'ATTDEF door Room A-101 PROMPT "Ground floor" POSITION 1 2 HEIGHT 2.5 ROTATION 0',
   );
+  // STYLE and JUSTIFY are real: the default left/baseline and empty style stay
+  // implicit, while explicit choices are spelled on the typed line.
+  assert.equal(
+    commandOf({ textStyle: 'Header', hAlign: 'center', vAlign: 'middle' }),
+    'ATTDEF door DOOR1 A-101 POSITION 1 2 HEIGHT 2.5 ROTATION 0 STYLE Header '
+      + 'JUSTIFY CENTER MIDDLE',
+  );
+  assert.equal(
+    commandOf({ textStyle: 'My Style', hAlign: 'right', vAlign: 'top' }),
+    'ATTDEF door DOOR1 A-101 POSITION 1 2 HEIGHT 2.5 ROTATION 0 STYLE "My Style" '
+      + 'JUSTIFY RIGHT TOP',
+  );
 });
 
 test('an unrepresentable draft is refused by name, before IPC', () => {
@@ -261,6 +282,7 @@ test('every generated line parses with the host mirror and is admitted', () => {
     commandOf({ block: 'My Block', tag: 'A B', defaultValue: '' }),
     commandOf({ defaultValue: 'A 101', invisible: true }),
     commandOf({ lockPosition: true, annotative: true, widthFactor: '0.8', oblique: '15', wrapWidth: '12' }),
+    commandOf({ textStyle: 'Header', hAlign: 'center', vAlign: 'middle' }),
   ];
   for (const line of lines) {
     assert.equal(isAttributeDefinitionArgument(line.slice('ATTDEF '.length)), true, line);
@@ -280,7 +302,7 @@ test('the dialog mounts the official layout, writes through the one funnel', asy
   // rotation, the three coordinates and the four mode flags.
   for (const id of ['attdef-block', 'attdef-tag', 'attdef-prompt', 'attdef-default',
     'attdef-height', 'attdef-rotation', 'attdef-width-factor', 'attdef-oblique',
-    'attdef-boundary-width']) {
+    'attdef-boundary-width', 'attdef-justify-h', 'attdef-justify-v', 'attdef-text-style']) {
     assert.ok(dialog.includes(`id="${id}"`), `missing ${id}`);
   }
   // Real switches: Lock position is a mode checkbox and Annotative is a real
@@ -309,7 +331,9 @@ test('the dialog mounts the official layout, writes through the one funnel', asy
   }
   assert.ok(dialog.includes('ATTDEF_PICK_POINT_PENDING_KEY'));
   assert.ok(dialog.includes('ATTDEF_HELP_PENDING_KEY'));
-  assert.ok(dialog.includes('ATTDEF_JUSTIFICATION_FIXED_KEY'));
+  assert.ok(dialog.includes('ATTRIBUTE_DEFINITION_JUSTIFY_H_OPTIONS.map('));
+  assert.ok(dialog.includes('ATTRIBUTE_DEFINITION_JUSTIFY_V_OPTIONS.map('));
+  assert.ok(dialog.includes("onChange={event => set('textStyle', event.target.value)}"));
   // The dialog claims no creation of its own: the host verdict is on the line.
   assert.equal(dialog.includes('attdef.success'), false);
   assert.equal(CJK.test(dialog), false, 'no hardcoded CJK');
@@ -367,8 +391,17 @@ test('every dialog key exists in both catalogs without the reference product nam
     referenced.add(field.pendingKey);
   }
   assert.equal(ATTRIBUTE_DEFINITION_PENDING_MODES.length, 1, 'only Multiple lines stays a pending mode');
-  assert.equal(ATTRIBUTE_DEFINITION_PENDING_TEXT_SETTINGS.length, 2, 'Justification and Text style stay pending');
-  assert.equal(ATTRIBUTE_DEFINITION_PENDING_FIELDS.length, 3, 'three unmodelled controls stay enumerated');
+  assert.equal(ATTRIBUTE_DEFINITION_PENDING_TEXT_SETTINGS.length, 0, 'Justification and Text style are real');
+  assert.equal(ATTRIBUTE_DEFINITION_PENDING_FIELDS.length, 1, 'one unmodelled mode stays enumerated');
+  assert.equal(ATTRIBUTE_DEFINITION_JUSTIFY_H_OPTIONS.length, 3);
+  assert.equal(ATTRIBUTE_DEFINITION_JUSTIFY_V_OPTIONS.length, 4);
+  assert.deepEqual(
+    attributeDefinitionTextStyles({
+      currentProperties: { textStyle: 'Standard', textStyleOptions: ['Standard', 'Header'] },
+      textStyles: [{ name: 'Header', resourceKeys: [] }],
+    }),
+    ['Standard', 'Header'],
+  );
   for (const key of referenced) {
     assert.equal(typeof en[key], 'string', `en missing ${key}`);
     assert.equal(typeof zh[key], 'string', `zh missing ${key}`);

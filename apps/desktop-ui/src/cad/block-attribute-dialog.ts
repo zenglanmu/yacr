@@ -21,6 +21,8 @@
 // not model stays a disabled placeholder in the components.
 import { blockAttributesOf } from './cad-status.ts';
 import type {
+  CadAttributeAlignH,
+  CadAttributeAlignV,
   CadBlockAttributeBlockStatus,
   CadBlockAttributeDefinitionStatus,
   CadBlockAttributeFlags,
@@ -183,6 +185,11 @@ export const BLOCK_ATTRIBUTE_REFUSAL = Object.freeze({
   constantMode: 'block_attribute.refusal.constant_mode',
   lastAttribute: 'block_attribute.refusal.last_attribute',
   invalidTag: 'block_attribute.refusal.invalid_tag',
+  noStyle: 'block_attribute.refusal.no_style',
+  noLayer: 'block_attribute.refusal.no_layer',
+  badHeight: 'block_attribute.refusal.bad_height',
+  badNumber: 'block_attribute.refusal.bad_number',
+  badWidth: 'block_attribute.refusal.bad_width',
 } as const);
 
 /**
@@ -305,6 +312,202 @@ export function enhancedAttributeEditCommand(
     return { kind: 'refused', reasonKey: BLOCK_ATTRIBUTE_REFUSAL.unrepresentable };
   }
   return { kind: 'command', command: `EATTEDIT ${blockToken} ${assignmentToken}` };
+}
+
+/** The editable fields of the Enhanced Attribute Editor (all tabs). */
+export interface EnhancedAttributeDraft {
+  readonly value: string;
+  readonly textStyle: string;
+  readonly hAlign: CadAttributeAlignH;
+  readonly vAlign: CadAttributeAlignV;
+  readonly height: string;
+  readonly rotation: string;
+  readonly widthFactor: string;
+  readonly oblique: string;
+  readonly wrapWidth: string;
+  readonly annotative: boolean;
+  readonly layer: string;
+  readonly color: string;
+  readonly linetype: string;
+  readonly lineweight: string;
+}
+
+/** The draft seeded from one real value row (empty fields when the host omits them). */
+export function enhancedAttributeDraftFor(row: CadInsertAttributeValueStatus): EnhancedAttributeDraft {
+  const text = row.text ?? null;
+  const properties = row.properties ?? null;
+  return {
+    value: row.value,
+    textStyle: text?.style ?? '',
+    hAlign: text?.hAlign ?? 'left',
+    vAlign: text?.vAlign ?? 'baseline',
+    height: text === null ? '' : String(text.height),
+    rotation: text === null ? '' : String(text.rotation),
+    widthFactor: text === null ? '' : String(text.widthFactor),
+    oblique: text === null ? '' : String(text.oblique),
+    wrapWidth: text === null || text.wrapWidth === null ? '' : String(text.wrapWidth),
+    annotative: row.flags.annotative,
+    layer: properties?.layer ?? '',
+    color: properties?.color ?? '',
+    linetype: properties?.linetype ?? '',
+    lineweight: properties?.lineweight ?? '',
+  };
+}
+
+/** One option token, or `null` when the command tokenizer cannot carry it. */
+function enhancedToken(token: string): string | null {
+  if (token.includes('"') || /[\r\n]/.test(token)) return null;
+  return /\s/.test(token) ? `"${token}"` : token;
+}
+
+function parseDraftNumber(text: string): number | null {
+  const trimmed = text.trim();
+  if (trimmed === '') return null;
+  const value = Number(trimmed);
+  return Number.isFinite(value) ? value : null;
+}
+
+/**
+ * Assemble the typed `EATTEDIT` line for the selected value row and the draft.
+ *
+ * The assignment is always present (the host grammar requires a tag); every
+ * option is sent only when it really differs from the stored row, so an
+ * unchanged form refuses `no_change` instead of sending a no-op. Text options
+ * are emitted only when the host projected a `text` block, and properties only
+ * when it projected a `properties` block — an older host keeps those fields
+ * pending instead of guessing their values.
+ */
+export function enhancedAttributeRowCommand(
+  block: string | null | undefined,
+  tag: string,
+  row: CadInsertAttributeValueStatus,
+  draft: EnhancedAttributeDraft,
+): AttributeCommandPlan {
+  const name = (block ?? '').trim();
+  if (name === '') return { kind: 'refused', reasonKey: BLOCK_ATTRIBUTE_REFUSAL.noBlockName };
+  if (tag.trim() === '') return { kind: 'refused', reasonKey: BLOCK_ATTRIBUTE_REFUSAL.noTag };
+  if (tag.includes('=') || draft.value.includes('"')) {
+    return { kind: 'refused', reasonKey: BLOCK_ATTRIBUTE_REFUSAL.unrepresentable };
+  }
+  const blockToken = enhancedToken(name);
+  const assignmentToken = enhancedToken(`${tag}=${draft.value}`);
+  if (blockToken === null || assignmentToken === null) {
+    return { kind: 'refused', reasonKey: BLOCK_ATTRIBUTE_REFUSAL.unrepresentable };
+  }
+  const parts: string[] = ['EATTEDIT', blockToken, assignmentToken];
+  let changed = draft.value !== row.value;
+
+  const text = row.text ?? null;
+  if (text !== null) {
+    if (draft.height !== String(text.height)) {
+      const height = parseDraftNumber(draft.height);
+      if (height === null || height <= 0) {
+        return { kind: 'refused', reasonKey: BLOCK_ATTRIBUTE_REFUSAL.badHeight };
+      }
+      parts.push('HEIGHT', String(height));
+      changed = true;
+    }
+    if (draft.rotation !== String(text.rotation)) {
+      const rotation = parseDraftNumber(draft.rotation);
+      if (rotation === null) {
+        return { kind: 'refused', reasonKey: BLOCK_ATTRIBUTE_REFUSAL.badNumber };
+      }
+      parts.push('ROTATION', String(rotation));
+      changed = true;
+    }
+    if (draft.widthFactor !== String(text.widthFactor)) {
+      const width = parseDraftNumber(draft.widthFactor);
+      if (width === null) {
+        return { kind: 'refused', reasonKey: BLOCK_ATTRIBUTE_REFUSAL.badNumber };
+      }
+      if (width <= 0) {
+        return { kind: 'refused', reasonKey: BLOCK_ATTRIBUTE_REFUSAL.badWidth };
+      }
+      parts.push('WIDTH', String(width));
+      changed = true;
+    }
+    if (draft.oblique !== String(text.oblique)) {
+      const oblique = parseDraftNumber(draft.oblique);
+      if (oblique === null) {
+        return { kind: 'refused', reasonKey: BLOCK_ATTRIBUTE_REFUSAL.badNumber };
+      }
+      parts.push('OBLIQUE', String(oblique));
+      changed = true;
+    }
+    const currentWrap = text.wrapWidth === null ? '' : String(text.wrapWidth);
+    if (draft.wrapWidth.trim() !== currentWrap) {
+      const wrapText = draft.wrapWidth.trim();
+      if (wrapText === '') {
+        parts.push('WRAP', '0');
+        changed = true;
+      } else {
+        const wrap = parseDraftNumber(wrapText);
+        if (wrap === null) {
+          return { kind: 'refused', reasonKey: BLOCK_ATTRIBUTE_REFUSAL.badNumber };
+        }
+        if (wrap <= 0) {
+          return { kind: 'refused', reasonKey: BLOCK_ATTRIBUTE_REFUSAL.badWidth };
+        }
+        parts.push('WRAP', String(wrap));
+        changed = true;
+      }
+    }
+    const style = draft.textStyle.trim();
+    if (style !== (text.style ?? '')) {
+      if (style === '') {
+        return { kind: 'refused', reasonKey: BLOCK_ATTRIBUTE_REFUSAL.noStyle };
+      }
+      const styleToken = enhancedToken(style);
+      if (styleToken === null) {
+        return { kind: 'refused', reasonKey: BLOCK_ATTRIBUTE_REFUSAL.unrepresentable };
+      }
+      parts.push('STYLE', styleToken);
+      changed = true;
+    }
+    if (draft.hAlign !== text.hAlign || draft.vAlign !== text.vAlign) {
+      parts.push('JUSTIFY', draft.hAlign.toUpperCase(), draft.vAlign.toUpperCase());
+      changed = true;
+    }
+    if (draft.annotative !== row.flags.annotative) {
+      parts.push('ANNOTATIVE', draft.annotative ? 'ON' : 'OFF');
+      changed = true;
+    }
+  }
+
+  const properties = row.properties ?? null;
+  if (properties !== null) {
+    const layer = draft.layer.trim();
+    if (layer !== (properties.layer ?? '')) {
+      if (layer === '') {
+        return { kind: 'refused', reasonKey: BLOCK_ATTRIBUTE_REFUSAL.noLayer };
+      }
+      const layerToken = enhancedToken(layer);
+      if (layerToken === null) {
+        return { kind: 'refused', reasonKey: BLOCK_ATTRIBUTE_REFUSAL.unrepresentable };
+      }
+      parts.push('LAYER', layerToken);
+      changed = true;
+    }
+    for (const [keyword, value, stored] of [
+      ['COLOR', draft.color.trim(), properties.color],
+      ['LINETYPE', draft.linetype.trim(), properties.linetype],
+      ['LINEWEIGHT', draft.lineweight.trim(), properties.lineweight],
+    ] as const) {
+      if (value === stored) continue;
+      if (value === '') {
+        return { kind: 'refused', reasonKey: BLOCK_ATTRIBUTE_REFUSAL.unrepresentable };
+      }
+      const token = enhancedToken(value);
+      if (token === null) {
+        return { kind: 'refused', reasonKey: BLOCK_ATTRIBUTE_REFUSAL.unrepresentable };
+      }
+      parts.push(keyword, token);
+      changed = true;
+    }
+  }
+
+  if (!changed) return { kind: 'refused', reasonKey: BLOCK_ATTRIBUTE_REFUSAL.no_change };
+  return { kind: 'command', command: parts.join(' ') };
 }
 
 /** One real `BATTMAN EDIT` mode checkbox, in the dialog's order. */
@@ -525,26 +728,37 @@ export interface PendingAttributeField {
   readonly pendingKey: string;
 }
 
-/** The reference Text Options fields, all pending in this build. */
+/** The real `Justify` horizontal tokens, in the grammar's order. */
+export const ATTRIBUTE_ALIGN_H_OPTIONS: readonly { readonly value: CadAttributeAlignH; readonly labelKey: string }[] =
+  Object.freeze([
+    { value: 'left', labelKey: 'block_attribute.align.left' },
+    { value: 'center', labelKey: 'block_attribute.align.center' },
+    { value: 'right', labelKey: 'block_attribute.align.right' },
+  ]);
+
+/** The real `Justify` vertical tokens, in the grammar's order. */
+export const ATTRIBUTE_ALIGN_V_OPTIONS: readonly { readonly value: CadAttributeAlignV; readonly labelKey: string }[] =
+  Object.freeze([
+    { value: 'baseline', labelKey: 'block_attribute.align.baseline' },
+    { value: 'bottom', labelKey: 'block_attribute.align.bottom' },
+    { value: 'middle', labelKey: 'block_attribute.align.middle' },
+    { value: 'top', labelKey: 'block_attribute.align.top' },
+  ]);
+
+/**
+ * The Text Options fields that stay disabled placeholders.
+ *
+ * `Backwards` and `Upside down` have no field on `AttributeText` (the attribute
+ * text model carries no mirrored run); every other Text Options field is a real
+ * editor driven by the host-projected `text` row.
+ */
 export const ATTRIBUTE_TEXT_OPTION_FIELDS: readonly PendingAttributeField[] = Object.freeze([
-  { id: 'textStyle', labelKey: 'block_attribute.field.text_style', pendingKey: 'block_attribute.pending.text_options' },
-  { id: 'justification', labelKey: 'block_attribute.field.justification', pendingKey: 'block_attribute.pending.text_options' },
   { id: 'backwards', labelKey: 'block_attribute.field.backwards', pendingKey: 'block_attribute.pending.text_options' },
   { id: 'upsideDown', labelKey: 'block_attribute.field.upside_down', pendingKey: 'block_attribute.pending.text_options' },
-  { id: 'height', labelKey: 'block_attribute.field.height', pendingKey: 'block_attribute.pending.text_options' },
-  { id: 'widthFactor', labelKey: 'block_attribute.field.width_factor', pendingKey: 'block_attribute.pending.text_options' },
-  { id: 'rotation', labelKey: 'block_attribute.field.rotation', pendingKey: 'block_attribute.pending.text_options' },
-  { id: 'obliqueAngle', labelKey: 'block_attribute.field.oblique_angle', pendingKey: 'block_attribute.pending.text_options' },
-  { id: 'annotative', labelKey: 'block_attribute.field.annotative', pendingKey: 'block_attribute.pending.text_options' },
-  { id: 'boundaryWidth', labelKey: 'block_attribute.field.boundary_width', pendingKey: 'block_attribute.pending.text_options' },
 ]);
 
-/** The reference Properties fields, all pending in this build. */
+/** The Properties field that stays a disabled placeholder (`Plot style` is unmodelled). */
 export const ATTRIBUTE_PROPERTY_FIELDS: readonly PendingAttributeField[] = Object.freeze([
-  { id: 'layer', labelKey: 'block_attribute.field.layer', pendingKey: 'block_attribute.pending.properties' },
-  { id: 'linetype', labelKey: 'block_attribute.field.linetype', pendingKey: 'block_attribute.pending.properties' },
-  { id: 'color', labelKey: 'block_attribute.field.color', pendingKey: 'block_attribute.pending.properties' },
-  { id: 'lineweight', labelKey: 'block_attribute.field.lineweight', pendingKey: 'block_attribute.pending.properties' },
   { id: 'plotStyle', labelKey: 'block_attribute.field.plot_style', pendingKey: 'block_attribute.pending.properties' },
 ]);
 

@@ -11,7 +11,7 @@
 //! directly (tests and IPC do), and the command layer re-validates it either
 //! way.
 
-use cad_domain::{AttributeFlags, Point3};
+use cad_domain::{AttributeFlags, Point3, TextAlignH, TextAlignV};
 
 /// What one `ATTDEF`/`ATTREDEF` invocation defines.
 ///
@@ -34,6 +34,12 @@ pub struct AttributeDefinitionCommand {
     pub width_factor: f64,
     pub wrap_width: Option<f64>,
     pub oblique: f64,
+    /// `STYLE <name>`: the text style the definition resolves through; `None`
+    /// keeps the session's current text style (the historical behaviour).
+    pub style: Option<String>,
+    /// `JUSTIFY <horizontal> <vertical>`: the definition's text alignment.
+    pub h_align: TextAlignH,
+    pub v_align: TextAlignV,
 }
 
 impl Default for AttributeDefinitionCommand {
@@ -51,6 +57,9 @@ impl Default for AttributeDefinitionCommand {
             width_factor: 1.0,
             wrap_width: None,
             oblique: 0.0,
+            style: None,
+            h_align: TextAlignH::Left,
+            v_align: TextAlignV::Baseline,
         }
     }
 }
@@ -89,6 +98,72 @@ pub struct AttributeEditCommand {
     pub height: Option<f64>,
     /// `EATTEDIT` text rotation in radians; `None` keeps the stored rotation.
     pub rotation: Option<f64>,
+    /// `EATTEDIT STYLE <name>`: the value's text style; an unknown style is
+    /// refused by name.
+    pub style: Option<String>,
+    /// `EATTEDIT JUSTIFY <h> <v>`: the value's text alignment.
+    pub h_align: Option<TextAlignH>,
+    pub v_align: Option<TextAlignV>,
+    /// `EATTEDIT WIDTH <factor>`: horizontal width scale.
+    pub width_factor: Option<f64>,
+    /// `EATTEDIT OBLIQUE <degrees>`: oblique angle in radians.
+    pub oblique: Option<f64>,
+    /// `EATTEDIT WRAP <width>`: linear wrap boundary; `Some(0.0)` clears it.
+    pub wrap_width: Option<f64>,
+    /// `EATTEDIT ANNOTATIVE ON|OFF`: the value's own annotative flag.
+    pub annotative: Option<bool>,
+    /// `EATTEDIT LAYER <name>`: the value's layer; refused on a locked layer.
+    pub layer: Option<String>,
+    /// `EATTEDIT COLOR <token>`: ByLayer/ByBlock/aci:N/#RRGGBB.
+    pub color: Option<String>,
+    /// `EATTEDIT LINETYPE <token>`: ByLayer/ByBlock/a table linetype name.
+    pub linetype: Option<String>,
+    /// `EATTEDIT LINEWEIGHT <token>`: ByLayer/ByBlock/Default/a millimetre value.
+    pub lineweight: Option<String>,
+}
+
+impl Default for AttributeEditCommand {
+    fn default() -> Self {
+        AttributeEditCommand {
+            block: String::new(),
+            assignments: Vec::new(),
+            scope: AttributeEditScope::Selection,
+            position: None,
+            height: None,
+            rotation: None,
+            style: None,
+            h_align: None,
+            v_align: None,
+            width_factor: None,
+            oblique: None,
+            wrap_width: None,
+            annotative: None,
+            layer: None,
+            color: None,
+            linetype: None,
+            lineweight: None,
+        }
+    }
+}
+
+impl AttributeEditCommand {
+    /// Whether the payload carries any text-option or property edit beside the
+    /// value assignments.
+    pub fn has_option_edits(&self) -> bool {
+        self.height.is_some()
+            || self.rotation.is_some()
+            || self.style.is_some()
+            || self.h_align.is_some()
+            || self.v_align.is_some()
+            || self.width_factor.is_some()
+            || self.oblique.is_some()
+            || self.wrap_width.is_some()
+            || self.annotative.is_some()
+            || self.layer.is_some()
+            || self.color.is_some()
+            || self.linetype.is_some()
+            || self.lineweight.is_some()
+    }
 }
 
 /// One row of an `ATTIN` import: a value to write onto one `INSERT`.

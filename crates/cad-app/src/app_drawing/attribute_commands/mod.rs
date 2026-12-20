@@ -132,11 +132,12 @@ pub(super) fn value_from_definition(
 ///
 /// The rules are explicit (ADR-0055 D2/D3):
 ///
-/// * an existing tag keeps its value and its own appearance/layer;
+/// * an existing tag keeps its value, while its flags, text options, layer and
+///   appearance are reset to the definition (an `EATTEDIT` override is cleared
+///   by `ATTSYNC`, including a value-level annotative flag);
 /// * a tag with no value is materialized from the definition's default;
 /// * a `constant` definition's value is always the definition's default;
-/// * the value's flags and text placement follow the definition, except that a
-///   `locked_position` definition keeps the value's stored position;
+/// * a `locked_position` definition keeps the value's stored position;
 /// * a value whose tag no longer matches a definition is dropped; the caller
 ///   reports the count instead of leaving a stale value behind.
 pub(super) fn sync_values(
@@ -161,6 +162,8 @@ pub(super) fn sync_values(
         value.tag = definition.tag.clone();
         value.flags = definition.flags;
         value.text = text_from_definition(definition);
+        value.layer = layer_for_new;
+        value.appearance = Default::default();
         if definition.flags.locked_position {
             if let Some((index, previous)) = matched {
                 debug_assert!(used[index]);

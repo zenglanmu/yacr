@@ -9,18 +9,16 @@
 //
 // Real: the block choice (`cad_status.blocks`, named definitions only), Tag,
 // Prompt, Default, the five mode flags (Invisible / Constant / Verify / Preset /
-// Lock position), Justification's fixed value, the session text style, the
+// Lock position), Justification (`JUSTIFY`), Text style (`STYLE`), the
 // Annotative switch, Height, Rotation, Width factor, Oblique, Boundary width,
-// and Position X/Y/Z. `OK` assembles the typed `ATTDEF …` line (`LOCK`,
-// `ANNOTATIVE`, `WIDTH`, `WRAP`, `OBLIQUE`) and submits it through the one
-// command funnel, then closes; the host re-validates the block, the tag, the
-// text style and the document and its verdict is what the command line shows.
-// This dialog reports no success of its own.
+// and Position X/Y/Z. `OK` assembles the typed `ATTDEF …` line (`STYLE`,
+// `JUSTIFY`, `LOCK`, `ANNOTATIVE`, `WIDTH`, `WRAP`, `OBLIQUE`) and submits it
+// through the one command funnel, then closes; the host re-validates the block,
+// the tag, the text style and the document and its verdict is what the command
+// line shows. This dialog reports no success of its own.
 //
-// Pending (visible, disabled): `Justification` (the application always writes
-// left/baseline), `Text style` (the session's current style is what the host
-// resolves — the field only shows it), `Multiple lines`, the `Pick point`
-// affordance and `Help`.
+// Pending (visible, disabled): `Multiple lines`, the `Pick point` affordance
+// and `Help`.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons.tsx';
@@ -30,14 +28,16 @@ import type { CadStatus } from '../cad/cad-status.ts';
 import { useConfirmDialogFocus } from './confirm-focus.ts';
 import {
   ATTDEF_HELP_PENDING_KEY,
-  ATTDEF_JUSTIFICATION_FIXED_KEY,
   ATTDEF_PICK_POINT_PENDING_KEY,
+  ATTRIBUTE_DEFINITION_JUSTIFY_H_OPTIONS,
+  ATTRIBUTE_DEFINITION_JUSTIFY_V_OPTIONS,
   ATTRIBUTE_DEFINITION_AXES,
   ATTRIBUTE_DEFINITION_MODES,
   ATTRIBUTE_DEFINITION_PENDING_MODES,
   attributeDefinitionBlockOptions,
   attributeDefinitionCommand,
   attributeDefinitionDraftFor,
+  attributeDefinitionTextStyles,
 } from '../cad/attribute-definition.ts';
 import type { AttributeDefinitionDraft } from '../cad/attribute-definition.ts';
 import './attribute-definition-dialog.css';
@@ -57,6 +57,7 @@ export function AttributeDefinitionDialog({ onClose }: AttributeDefinitionDialog
   const closeRef = useRef<HTMLButtonElement | null>(null);
   const status = shell.status as CadStatus | null;
   const options = useMemo(() => attributeDefinitionBlockOptions(status), [status]);
+  const textStyles = useMemo(() => attributeDefinitionTextStyles(status), [status]);
   const [draft, setDraft] = useState<AttributeDefinitionDraft>(() => attributeDefinitionDraftFor(status));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -85,7 +86,6 @@ export function AttributeDefinitionDialog({ onClose }: AttributeDefinitionDialog
   const shellBusy = busy || shell.pending;
   const hasDocument = (status?.documentLabel ?? null) !== null;
   const pendingTitle = t('attdef.pending.hint');
-  const currentTextStyle = status?.currentProperties?.textStyle ?? '';
 
   const set = useCallback(<K extends keyof AttributeDefinitionDraft>(
     key: K,
@@ -258,18 +258,35 @@ export function AttributeDefinitionDialog({ onClose }: AttributeDefinitionDialog
           <fieldset className="attdef-dialog__group" data-group="text_settings">
             <legend className="attdef-dialog__legend">{t('attdef.group.text_settings')}</legend>
             <div className="attdef-dialog__row">
-              <label className="attdef-dialog__label" htmlFor="attdef-justification">
-                {t('attdef.field.justification')}
+              <label className="attdef-dialog__label" htmlFor="attdef-justify-h">
+                {t('attdef.field.justify_h')}
               </label>
               <select
-                id="attdef-justification"
+                id="attdef-justify-h"
                 className="attdef-dialog__control"
-                value="left-baseline"
-                disabled
-                data-pending="true"
-                title={t('attdef.pending.justification')}
+                value={draft.hAlign}
+                disabled={shellBusy}
+                onChange={event => set('hAlign', event.target.value as AttributeDefinitionDraft['hAlign'])}
               >
-                <option value="left-baseline">{t(ATTDEF_JUSTIFICATION_FIXED_KEY)}</option>
+                {ATTRIBUTE_DEFINITION_JUSTIFY_H_OPTIONS.map(option => (
+                  <option key={option.value} value={option.value}>{t(option.labelKey)}</option>
+                ))}
+              </select>
+            </div>
+            <div className="attdef-dialog__row">
+              <label className="attdef-dialog__label" htmlFor="attdef-justify-v">
+                {t('attdef.field.justify_v')}
+              </label>
+              <select
+                id="attdef-justify-v"
+                className="attdef-dialog__control"
+                value={draft.vAlign}
+                disabled={shellBusy}
+                onChange={event => set('vAlign', event.target.value as AttributeDefinitionDraft['vAlign'])}
+              >
+                {ATTRIBUTE_DEFINITION_JUSTIFY_V_OPTIONS.map(option => (
+                  <option key={option.value} value={option.value}>{t(option.labelKey)}</option>
+                ))}
               </select>
             </div>
             <div className="attdef-dialog__row">
@@ -279,12 +296,14 @@ export function AttributeDefinitionDialog({ onClose }: AttributeDefinitionDialog
               <select
                 id="attdef-text-style"
                 className="attdef-dialog__control"
-                value="session"
-                disabled
-                data-pending="true"
-                title={t('attdef.pending.text_style')}
+                value={draft.textStyle}
+                disabled={shellBusy}
+                onChange={event => set('textStyle', event.target.value)}
               >
-                <option value="session">{currentTextStyle === '' ? '—' : currentTextStyle}</option>
+                {!textStyles.includes(draft.textStyle) ? (
+                  <option value={draft.textStyle}>{draft.textStyle === '' ? '—' : draft.textStyle}</option>
+                ) : null}
+                {textStyles.map(name => <option key={name} value={name}>{name}</option>)}
               </select>
             </div>
             <label

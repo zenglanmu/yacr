@@ -8,17 +8,21 @@
 //! | --- | --- | --- |
 //! | `ATTEDIT` | exactly one selected direct `INSERT` | value only |
 //! | `ATTIPEDIT` | exactly one selected direct `INSERT` | value only |
-//! | `EATTEDIT` | one or more selected direct `INSERT`s | value + position/height/rotation |
+//! | `EATTEDIT` | one or more selected direct `INSERT`s | value + text options + properties |
 //! | `-ATTEDIT` | every `INSERT` of the block (`AllInstances`) | value only |
 //! | `GATTE` | every `INSERT` of the block (`AllInstances`) | value only |
 //!
 //! Tag identity is ASCII case-insensitive. A tag absent from the definition is
 //! `attribute.unknown_tag`; a `constant` definition is `attribute.constant`; a
-//! placement override on a `locked_position` definition is
-//! `attribute.locked_position`. All three are refused before any row is written.
+//! **position** override on a `locked_position` definition is
+//! `attribute.locked_position` (the value and the other text options stay
+//! editable). An unknown text style is `attribute.unknown_style`; a value on a
+//! locked layer (or moved onto one) is `attribute.layer_locked`. Every refusal
+//! happens before any row is written.
 
 use super::*;
-use cad_domain::AttributeFlags;
+use crate::property_value::{parse as parse_property, LinetypeTarget, PropertyValue};
+use cad_domain::EntityLineType;
 
 /// The reference set a value edit is allowed to touch.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -98,6 +102,30 @@ pub(super) fn edit_values(
             ));
         }
     }
+    if let Some(width_factor) = payload.width_factor {
+        if !width_factor.is_finite() || width_factor <= 0.0 {
+            return Err(refusal(
+                "invalid_text",
+                format!("the attribute width factor must be positive and finite, got {width_factor}"),
+            ));
+        }
+    }
+    if let Some(oblique) = payload.oblique {
+        if !oblique.is_finite() {
+            return Err(refusal(
+                "invalid_text",
+                "the attribute oblique angle must be finite",
+            ));
+        }
+    }
+    if let Some(wrap_width) = payload.wrap_width {
+        if !wrap_width.is_finite() || wrap_width < 0.0 {
+            return Err(refusal(
+                "invalid_text",
+                "the attribute wrap width must be finite and non-negative",
+            ));
+        }
+    }
 
     let (_, candidate) = drawing_of(app, command)?;
     let block = resolve_block(&candidate, &payload.block)?;
@@ -108,6 +136,65 @@ pub(super) fn edit_values(
             format!("block '{}' has no attribute definitions", payload.block),
         ));
     }
+    let resolved_style = match &payload.style {
+        Some(name) => {
+            let trimmed = name.trim();
+            let style = candidate.style_by_name(trimmed).ok_or_else(|| {
+                refusal(
+                    "unknown_style",
+                    format!("this drawing has no text style named '{trimmed}'"),
+                )
+            })?;
+            Some((style.id, style.resource_keys.first().cloned()))
+        }
+        None => None,
+    };
+    let resolved_layer = match &payload.layer {
+        Some(name) => match parse_property(&candidate, "layer", name.trim())? {
+            PropertyValue::Layer(id) => {
+                if candidate.layer_locked(id) {
+                    return Err(refusal(
+                        "layer_locked",
+                        format!("layer '{}' is locked and cannot receive an attribute value", name.trim()),
+                    ));
+                }
+                Some(id)
+            }
+            _ => return Err(unsupported("layer_resolution", "layer did not resolve to a layer id")),
+        },
+        None => None,
+    };
+    let resolved_color = match &payload.color {
+        Some(token) => match parse_property(&candidate, "color", token.trim())? {
+            PropertyValue::Color(color) => Some(color),
+            _ => return Err(unsupported("color_resolution", "color did not resolve to a colour")),
+        },
+        None => None,
+    };
+    let resolved_linetype = match &payload.linetype {
+        Some(token) => match parse_property(&candidate, "linetype", token.trim())? {
+            PropertyValue::Linetype(target) => Some(target),
+            _ => {
+                return Err(unsupported(
+                    "linetype_resolution",
+                    "linetype did not resolve to a linetype value",
+                ))
+            }
+        },
+        None => None,
+    };
+    let resolved_lineweight = match &payload.lineweight {
+        Some(token) => match parse_property(&candidate, "lineweight", token.trim())? {
+            PropertyValue::Lineweight(weight) => Some(weight),
+            _ => {
+                return Err(unsupported(
+                    "lineweight_resolution",
+                    "lineweight did not resolve to a lineweight value",
+                ))
+            }
+        },
+        None => None,
+    };
     let mut resolved: Vec<(usize, &AttributeDefinition, LayerId, EntityId)> = Vec::new();
     for assignment in &payload.assignments {
         let index = definitions
@@ -143,13 +230,12 @@ pub(super) fn edit_values(
                 ),
             ));
         }
-        if (payload.position.is_some() || payload.height.is_some() || payload.rotation.is_some())
-            && definition.flags.locked_position
-        {
+        if payload.position.is_some() && definition.flags.locked_position {
             return Err(refusal(
                 "locked_position",
                 format!(
-                    "attribute '{}' has its position locked; only its text value can be edited",
+                    "attribute '{}' has its position locked; its value and other text options \
+                     can still be edited",
                     definition.tag
                 ),
             ));
@@ -200,32 +286,31 @@ pub(super) fn edit_values(
             continue;
         }
         let mut next = attributes.clone();
-        let mut touched = false;
+        let mut entity_touched = false;
         for (assignment, (index, definition, layer, _)) in
             payload.assignments.iter().zip(resolved.iter())
         {
             let _ = index;
-            let value = match next
-                .iter_mut()
-                .find(|value| tags_equal(&value.tag, &assignment.tag))
-            {
-                Some(value) => value,
-                None => {
-                    next.push(value_from_definition(definition, *layer));
-                    next.last_mut().expect("just pushed")
-                }
-            };
+            let existing = next
+                .iter()
+                .position(|value| tags_equal(&value.tag, &assignment.tag));
+            let created = existing.is_none();
+            if created {
+                next.push(value_from_definition(definition, *layer));
+            }
+            let position = existing.unwrap_or(next.len() - 1);
+            let value = &mut next[position];
+            let original_layer = value.layer;
+            let mut touched = created;
             if value.value != assignment.value {
                 value.value = assignment.value.clone();
                 touched = true;
             }
-            if value.flags != definition.flags {
-                value.flags = AttributeFlags {
-                    // Keep only the flags the definition owns; the value mirrors
-                    // the definition so a detached value stays self-describing.
-                    ..definition.flags
-                };
-                touched = true;
+            if let Some(annotative) = payload.annotative {
+                if value.flags.annotative != annotative {
+                    value.flags.annotative = annotative;
+                    touched = true;
+                }
             }
             if let Some(position) = payload.position {
                 if value.text.position != position {
@@ -245,8 +330,101 @@ pub(super) fn edit_values(
                     touched = true;
                 }
             }
+            if let Some((style, font)) = &resolved_style {
+                if value.text.style != *style {
+                    value.text.style = *style;
+                    touched = true;
+                }
+                if value.text.font != *font {
+                    value.text.font = font.clone();
+                    touched = true;
+                }
+            }
+            if let Some(h_align) = payload.h_align {
+                if value.text.h_align != h_align {
+                    value.text.h_align = h_align;
+                    touched = true;
+                }
+            }
+            if let Some(v_align) = payload.v_align {
+                if value.text.v_align != v_align {
+                    value.text.v_align = v_align;
+                    touched = true;
+                }
+            }
+            if let Some(width_factor) = payload.width_factor {
+                if value.text.width_factor != width_factor {
+                    value.text.width_factor = width_factor;
+                    touched = true;
+                }
+            }
+            if let Some(oblique) = payload.oblique {
+                if value.text.oblique != oblique {
+                    value.text.oblique = oblique;
+                    touched = true;
+                }
+            }
+            if let Some(wrap_width) = payload.wrap_width {
+                // `WRAP 0` is the documented "no boundary" value.
+                let next_wrap = (wrap_width > 0.0).then_some(wrap_width);
+                if value.text.wrap_width != next_wrap {
+                    value.text.wrap_width = next_wrap;
+                    touched = true;
+                }
+            }
+            if let Some(layer) = resolved_layer {
+                if value.layer != layer {
+                    value.layer = layer;
+                    touched = true;
+                }
+            }
+            if let Some(color) = resolved_color {
+                if value.appearance.color != color {
+                    value.appearance.color = color;
+                    touched = true;
+                }
+            }
+            if let Some(target) = &resolved_linetype {
+                let next_linetype = match target {
+                    LinetypeTarget::ByLayer => EntityLineType::ByLayer,
+                    LinetypeTarget::ByBlock => EntityLineType::ByBlock,
+                    LinetypeTarget::Named { name, pattern } => {
+                        let scale = match &value.appearance.linetype {
+                            EntityLineType::Explicit { scale, .. } => *scale,
+                            EntityLineType::ByLayer | EntityLineType::ByBlock => 1.0,
+                        };
+                        EntityLineType::Explicit {
+                            name: name.clone(),
+                            pattern: pattern.clone(),
+                            scale,
+                        }
+                    }
+                };
+                if value.appearance.linetype != next_linetype {
+                    value.appearance.linetype = next_linetype;
+                    touched = true;
+                }
+            }
+            if let Some(weight) = resolved_lineweight {
+                if value.appearance.lineweight != weight {
+                    value.appearance.lineweight = weight;
+                    touched = true;
+                }
+            }
+            if touched
+                && (candidate.layer_locked(original_layer) || candidate.layer_locked(value.layer))
+            {
+                return Err(refusal(
+                    "layer_locked",
+                    format!(
+                        "attribute '{}' uses a locked layer; unlock it before editing the value",
+                        value.tag
+                    ),
+                ));
+            }
+            entity_touched |= touched;
         }
-        if !touched {
+        if !entity_touched {
             continue;
         }
         let mut after = entity.clone();
@@ -265,13 +443,19 @@ pub(super) fn edit_values(
         )));
     }
     let references_written = changed.len();
+    let option_edits = payload.has_option_edits();
     let diagnostics = vec![Diagnostic {
         object: None,
         code: "attedit.changed".into(),
         message: format!(
-            "{selector}: wrote {} assignment(s) on {references_written} block reference(s) of \
-             block '{}'; one transaction, one undo step",
+            "{selector}: wrote {} assignment(s){} on {references_written} block reference(s) \
+             of block '{}'; one transaction, one undo step",
             payload.assignments.len(),
+            if option_edits {
+                " and text/property options"
+            } else {
+                ""
+            },
             payload.block
         ),
     }];
