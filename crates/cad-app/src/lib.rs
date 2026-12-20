@@ -110,6 +110,7 @@ mod app_press_pull;
 mod app_revolve;
 mod app_scene;
 mod app_section;
+mod app_xref;
 mod app_text3d;
 // The extended-command wrapper: dispatch, session toggles and reports.
 mod app_dispatch;

@@ -26,6 +26,7 @@ impl DrawingHistoryStep {
         let display_step = !self.display_patches.is_empty();
         let guide_step = !self.guide_patches.is_empty();
         let section_step = !self.section_patches.is_empty();
+        let xref_step = !self.xref_patches.is_empty();
         if self.record.is_empty()
             && self.linetype_patches.is_empty()
             && self.bim_patches.is_empty()
@@ -37,6 +38,7 @@ impl DrawingHistoryStep {
             && !display_step
             && !guide_step
             && !section_step
+            && !xref_step
         {
             return Err(CadError::InvalidInput(
                 "a drawing undo step needs at least one entity, block, layer, layout, style, \
@@ -45,6 +47,57 @@ impl DrawingHistoryStep {
             ));
         }
         self.record.validate_batches()?;
+        if xref_step {
+            // The xref batch rides only with the record's entity/block/layer
+            // batches (the `-XREF DETACH` cascade). It is replayed through the
+            // xref-aware combined path, which does not apply style/layout/
+            // linetype/display/guide/section/scene/material/group/view/param
+            // rows; a mixed step would silently drop them, so it is refused.
+            if !self.linetype_patches.is_empty()
+                || !self.bim_patches.is_empty()
+                || !self.group_patches.is_empty()
+                || !self.view_patches.is_empty()
+                || !self.material_patches.is_empty()
+                || !self.scene_patches.is_empty()
+                || display_step
+                || guide_step
+                || section_step
+                || parametric
+                || !self.record.layout_patches.is_empty()
+                || !self.record.style_patches.is_empty()
+                || !self.record.dim_style_patches.is_empty()
+                || !self.record.mleader_style_patches.is_empty()
+            {
+                return Err(CadError::InvalidInput(
+                    "an xref undo step can only pair with entity, block and layer rows".into(),
+                ));
+            }
+            if self.record.merge_key.is_some() {
+                return Err(CadError::InvalidInput(
+                    "a drawing undo record with xref patches cannot be merged".into(),
+                ));
+            }
+            let mut xref_names = HashSet::new();
+            for patch in &self.xref_patches {
+                if !xref_names.insert(patch.name.clone()) {
+                    return Err(CadError::InvalidInput(
+                        "a drawing undo record cannot contain duplicate xref names".into(),
+                    ));
+                }
+                if patch.before.is_none() && patch.after.is_none() {
+                    return Err(CadError::InvalidInput(
+                        "an xref patch needs a before or after state".into(),
+                    ));
+                }
+                for side in patch.before.iter().chain(patch.after.iter()) {
+                    if side.name != patch.name {
+                        return Err(CadError::InvalidInput(
+                            "an xref patch key does not match the stored reference name".into(),
+                        ));
+                    }
+                }
+            }
+        }
         if display_step
             && (!self.record.is_empty()
                 || !self.linetype_patches.is_empty()
@@ -55,6 +108,7 @@ impl DrawingHistoryStep {
                 || !self.scene_patches.is_empty()
                 || !self.guide_patches.is_empty()
                 || section_step
+                || xref_step
                 || parametric)
         {
             return Err(CadError::InvalidInput(
@@ -93,6 +147,7 @@ impl DrawingHistoryStep {
                 || !self.scene_patches.is_empty()
                 || display_step
                 || section_step
+                || xref_step
                 || parametric)
         {
             return Err(CadError::InvalidInput(
@@ -129,6 +184,7 @@ impl DrawingHistoryStep {
                 || !self.scene_patches.is_empty()
                 || display_step
                 || guide_step
+                || xref_step
                 || parametric)
         {
             return Err(CadError::InvalidInput(
@@ -165,6 +221,7 @@ impl DrawingHistoryStep {
                 || display_step
                 || guide_step
                 || section_step
+                || xref_step
                 || parametric)
         {
             return Err(CadError::InvalidInput(
@@ -192,7 +249,8 @@ impl DrawingHistoryStep {
             && (!self.record.is_empty()
                 || !self.linetype_patches.is_empty()
                 || !self.bim_patches.is_empty()
-                || parametric)
+                || parametric
+                || xref_step)
         {
             return Err(CadError::InvalidInput(
                 "a group undo step cannot also carry entity, table, linetype, BIM or parameter \
@@ -256,9 +314,10 @@ impl DrawingHistoryStep {
         // then applies both batches through the one-revision combined path, so
         // the step is still a single revision.
         if !self.bim_patches.is_empty()
-            && (!self.record.is_empty() || !self.linetype_patches.is_empty())
+            && (!self.record.is_empty() || !self.linetype_patches.is_empty() || xref_step)
         {
             let only_entity_rows = self.linetype_patches.is_empty()
+                && self.xref_patches.is_empty()
                 && self.record.block_patches.is_empty()
                 && self.record.layer_patches.is_empty()
                 && self.record.style_patches.is_empty()
@@ -367,6 +426,7 @@ impl DrawingHistoryStep {
                 || !self.bim_patches.is_empty()
                 || display_step
                 || parametric
+                || xref_step
             {
                 return Err(CadError::InvalidInput(
                     "a drawing undo step with named-view patches cannot also carry other rows"

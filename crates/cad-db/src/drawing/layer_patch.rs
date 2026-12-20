@@ -99,6 +99,7 @@ impl DrawingDatabase {
             super::style_edit::StyleTableChanges::default(),
             &[],
             &[],
+            &[],
             super::EntityGeometryCheck::NewWrite,
         )
     }

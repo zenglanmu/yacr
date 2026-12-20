@@ -137,3 +137,200 @@ fn external_reference_status_strings_are_stable() {
         assert_eq!(status.is_loaded(), loaded);
     }
 }
+
+fn point3(x: f64, y: f64, z: f64) -> Point3 {
+    Point3 { x, y, z }
+}
+
+fn line_in(id: u128, layer: u128, space: SpaceId) -> DbEntity {
+    DbEntity {
+        object: DbObject {
+            id: ObjectId(id),
+            type_key: "AcDbLine".into(),
+            revision: Revision(0),
+            source_handle: None,
+        },
+        id: EntityId(id),
+        layer: LayerId(layer),
+        space,
+        geometry: SemanticGeometry::Line {
+            start: point3(0.0, 0.0, 0.0),
+            end: point3(1.0, 0.0, 0.0),
+        },
+        draw_order: 0,
+    }
+}
+
+fn insert_of(id: u128, block: u128) -> DbEntity {
+    DbEntity {
+        object: DbObject {
+            id: ObjectId(id),
+            type_key: "AcDbBlockReference".into(),
+            revision: Revision(0),
+            source_handle: None,
+        },
+        id: EntityId(id),
+        layer: LayerId(0),
+        space: SpaceId::Model,
+        geometry: SemanticGeometry::Insert {
+            block: BlockId(block),
+            transform: Transform3::identity(),
+            attributes: Vec::new(),
+        },
+        draw_order: 0,
+    }
+}
+
+fn snapshot(db: &DrawingDatabase) -> DocumentSnapshot {
+    db.snapshot(
+        UnitContext::drawing_units(),
+        DocumentIdentity::Temporary(1),
+        Vec::new(),
+        db.revision(),
+    )
+    .expect("snapshot")
+}
+
+fn detach_db() -> (DrawingDatabase, ExternalReference) {
+    let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
+    builder
+        .insert_layer(Layer {
+            id: LayerId(0),
+            name: "0".into(),
+            visible: true,
+        })
+        .unwrap();
+    builder
+        .insert_layer(Layer {
+            id: LayerId(2),
+            name: "XREF-A|WALLS".into(),
+            visible: true,
+        })
+        .unwrap();
+    let mut attributes = LayerAttributes::default();
+    attributes.xref_dependent = true;
+    builder.set_layer_attributes(LayerId(2), attributes).unwrap();
+    builder
+        .insert_block(BlockDefinition {
+            id: BlockId(3),
+            entities: vec![EntityId(4)],
+            dynamic_visibility: None,
+        })
+        .unwrap();
+    builder
+        .set_block_metadata(BlockId(3), "XREF-A", point3(0.0, 0.0, 0.0))
+        .unwrap();
+    builder
+        .insert_entity(line_in(4, 2, SpaceId::Block(BlockId(3))))
+        .unwrap();
+    builder.insert_entity(insert_of(1, 3)).unwrap();
+    let reference = reference("XREF-A", Some(BlockId(3)));
+    builder.insert_external_reference(reference.clone()).unwrap();
+    (builder.finish().expect("valid fixture"), reference)
+}
+
+#[test]
+fn xref_patch_combined_apply_is_one_revision_and_the_row_shape_round_trips() {
+    let (mut db, reference) = detach_db();
+    // The import-time row shape still round-trips through the snapshot codec
+    // unchanged (no minor bump / no new field).
+    let reopened =
+        DrawingDatabase::from_snapshot(&snapshot(&db)).expect("pre-detach reopen");
+    assert_eq!(reopened.external_reference("XREF-A"), Some(&reference));
+    assert_eq!(reopened.revision(), db.revision());
+
+    let plan = db.plan_xref_detach("XREF-A").expect("plan");
+    assert_eq!(plan.reference, reference);
+    assert_eq!(plan.instance_count, 1);
+    let patch = XrefPatch {
+        name: "XREF-A".into(),
+        before: Some(reference.clone()),
+        after: None,
+    };
+    assert_eq!(patch.inverse().before, None);
+    assert_eq!(patch.inverse().after, Some(reference.clone()));
+    let block_changes: Vec<(BlockId, Option<BlockRow>)> = plan
+        .block_rows
+        .iter()
+        .map(|(id, _)| (*id, None))
+        .collect();
+    let entity_changes: Vec<(EntityId, Option<DbEntity>)> = plan
+        .entity_rows
+        .iter()
+        .map(|(id, _)| (*id, None))
+        .collect();
+    let layer_changes: Vec<(LayerId, Option<LayerRow>)> = plan
+        .layer_rows
+        .iter()
+        .map(|(id, _)| (*id, None))
+        .collect();
+    let xref_changes: Vec<(String, Option<ExternalReference>)> = plan
+        .xref_rows
+        .iter()
+        .map(|(name, _)| (name.clone(), None))
+        .collect();
+    let before_revision = db.revision();
+    let changes = db
+        .apply_drawing_changes_with_blocks_display_layers_and_xrefs(
+            "XREF DETACH",
+            TransactionId(1),
+            &block_changes,
+            entity_changes,
+            &[],
+            &layer_changes,
+            &xref_changes,
+        )
+        .expect("detach apply");
+    assert_eq!(changes.before, before_revision);
+    assert_eq!(changes.after, Revision(before_revision.0 + 1));
+    assert!(changes.scope.tables.contains(&TableKind::ExternalReferences));
+    assert!(db.external_reference("XREF-A").is_none());
+    assert!(db.block(BlockId(3)).is_none());
+    assert!(db.entity(EntityId(4)).is_none());
+    assert!(db.entity(EntityId(1)).is_none());
+    assert!(db.layers().all(|layer| layer.name != "XREF-A|WALLS"));
+
+    let after = snapshot(&db);
+    assert!(after.tables.get(TableKind::ExternalReferences).is_none());
+    let hydrated = DrawingDatabase::from_snapshot(&after).expect("post-detach reopen");
+    assert!(hydrated.external_reference("XREF-A").is_none());
+    assert!(hydrated.block(BlockId(3)).is_none());
+}
+
+#[test]
+fn xref_batch_refuses_dangling_provenance_and_unknown_deletes_without_writing() {
+    let (mut db, _reference) = detach_db();
+    let before = db.revision();
+    // Deleting the block + its INSERT instance while leaving the xref row
+    // would leave a dangling provenance block: refused before any mutation.
+    let error = db
+        .apply_drawing_changes_with_blocks_display_layers_and_xrefs(
+            "dangling",
+            TransactionId(1),
+            &[(BlockId(3), None)],
+            vec![(EntityId(1), None), (EntityId(4), None)],
+            &[],
+            &[],
+            &[],
+        )
+        .expect_err("dangling provenance refused");
+    assert!(format!("{error:?}").contains("xref.block_missing"), "{error:?}");
+    assert_eq!(db.revision(), before);
+    assert!(db.block(BlockId(3)).is_some());
+    assert!(db.entity(EntityId(1)).is_some());
+    assert!(db.external_reference("XREF-A").is_some());
+
+    let error = db
+        .apply_drawing_changes_with_blocks_display_layers_and_xrefs(
+            "unknown row",
+            TransactionId(2),
+            &[],
+            Vec::new(),
+            &[],
+            &[],
+            &[("NOPE".to_string(), None)],
+        )
+        .expect_err("unknown xref row refused");
+    assert!(format!("{error:?}").contains("xref.detach_unknown"), "{error:?}");
+    assert_eq!(db.revision(), before);
+}

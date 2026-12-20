@@ -951,14 +951,9 @@ pub enum CommandPayload {
     /// leader line on every selected MULTILEADER (Work-only). Contract:
     /// [`crate::app_drawing::mleader_edit`].
     MLeaderEdit(Box<MLeaderEditCommand>),
-    /// `TOLERANCE <x> <y> <text>`: one feature-control frame built from real
-    /// `LWPOLYLINE`/`LINE`/`TEXT` on the active layer (Work-only); no `AcDbFcf`.
-    /// Contract: [`crate::app_drawing::tolerance`].
+    /// `TOLERANCE <x> <y> <text>`: one feature-control frame (Work-only); no `AcDbFcf`.
     Tolerance(Box<ToleranceCommand>),
-    /// `REFSET ADD|REMOVE`: add or remove the current selection from the active
-    /// in-place block edit's working set (Work-only, session-only; no drawing
-    /// write). [`crate::CommandPayload::None`] is the bare-selector `Add`.
-    /// Contract: [`crate::app_refedit`].
+    /// `REFSET ADD|REMOVE`: session-only working-set edit (`None` = bare `Add`).
     RefSet(RefSetOption),
     /// `SCALELISTEDIT` / `-SCALELISTEDIT ADD|RENAME|DELETE`: one annotation-scale
     /// table write (Work-only; the bare selector keeps the read-only report). The
@@ -968,6 +963,9 @@ pub enum CommandPayload {
     ScaleList(crate::app_extended_scale_list::ScaleListCommand),
     /// `REFCLOSE SAVE|DISCARD` (Work-only; bare refused). See `app_refedit`.
     RefClose(RefCloseOption),
+    /// `-XREF DETACH <name...>`: detach directly attached references with their
+    /// INSERT/block/layer cascade in one transaction / one undo step (Work-only).
+    XrefDetach(Vec<String>),
     /// Solid-edit payloads (exact body + pick seed; edge for `CHAMFEREDGE`/`FILLETEDGE`, face for `PRESSPULL`).
     SolidEdgeSeed {
         body: SelectionRef,

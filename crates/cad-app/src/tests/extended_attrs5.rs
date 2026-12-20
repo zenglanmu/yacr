@@ -225,6 +225,9 @@ fn xref_reports_real_provenance_under_its_own_codes() {
     assert!(diagnostic(&xref, "xref.summary")
         .message
         .contains("NOT IMPLEMENTED"));
+    assert!(diagnostic(&xref, "xref.summary")
+        .message
+        .contains("-XREF DETACH"));
     assert_eq!(count_code(&xref, "-xref.entry"), 0);
 
     let dash =
@@ -262,7 +265,7 @@ fn xref_reports_real_provenance_under_its_own_codes() {
     );
     assert!(diagnostic(&external, "externalreferences.summary")
         .message
-        .contains("builder-only"));
+        .contains("-XREF DETACH"));
 
     assert_eq!(revision(&app), before, "xref reports write no drawing");
     assert!(!app.can_undo(&DocumentId(1)));
@@ -285,9 +288,9 @@ fn classicxref_lists_the_same_rows_and_names_the_unsupported_actions() {
     assert!(diagnostic(&outcome, "classicxref.attach_unsupported")
         .message
         .contains("attaching"));
-    assert!(diagnostic(&outcome, "classicxref.detach_unsupported")
+    assert!(diagnostic(&outcome, "classicxref.detach_command")
         .message
-        .contains("detaching"));
+        .contains("-XREF DETACH"));
     assert!(diagnostic(&outcome, "classicxref.reload_unsupported")
         .message
         .contains("reloading"));
@@ -296,7 +299,9 @@ fn classicxref_lists_the_same_rows_and_names_the_unsupported_actions() {
         "classicxref.bind_unsupported",
         "classicxref.change_path_unsupported",
     ] {
-        assert!(diagnostic(&outcome, code).message.contains("builder-only"));
+        assert!(diagnostic(&outcome, code)
+            .message
+            .contains("NOT IMPLEMENTED"));
     }
     assert_eq!(revision(&app), before, "CLASSICXREF writes nothing");
     assert!(!app.can_undo(&DocumentId(1)));

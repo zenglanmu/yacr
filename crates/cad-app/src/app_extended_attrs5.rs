@@ -21,8 +21,10 @@
 //! owns no palette state, so `EXTERNALREFERENCESCLOSE` keeps a named host-side
 //! no-op answer (the chrome-local selector closes the panel itself).
 //!
-//! None of these opens a transaction, bumps the revision, records a
-//! `cad-history` entry or publishes a `ChangeSet`; all eight are Viewer-legal.
+//! `-XREF DETACH <name...>` is the one write form: it detaches directly
+//! attached references (cascade + one transaction + one undo step) through
+//! [`crate::app_xref`]. The reports above stay read-only; `Attach`, `Reload`,
+//! `Unload`, `Change Path` and `Bind` remain accurate named refusals.
 
 use super::*;
 use crate::app_reports_ext::{diagnostic, report_outcome};
@@ -40,7 +42,16 @@ impl Application {
         match ext {
             ExtendedCommandId::AttDisp => self.attdisp(session, command),
             ExtendedCommandId::XRef => self.xref_report(command, XrefReport::XRef),
-            ExtendedCommandId::DashXRef => self.xref_report(command, XrefReport::DashXRef),
+            ExtendedCommandId::DashXRef => match &command.payload {
+                CommandPayload::None => self.xref_report(command, XrefReport::DashXRef),
+                CommandPayload::XrefDetach(names) => {
+                    self.xref_detach(session, command, names)
+                }
+                _ => Err(CadError::InvalidInput(
+                    "-XREF takes no payload, or one detach names payload (-XREF DETACH <name...>)"
+                        .into(),
+                )),
+            },
             ExtendedCommandId::ExternalReferences => {
                 self.xref_report(command, XrefReport::ExternalReferences)
             }
@@ -130,15 +141,21 @@ impl Application {
             report.summary_code(),
             format!(
                 "{}: {count} external reference(s) from the drawing's import provenance; \
-                 the xref table is builder-only and has no write API, so attaching, detaching, \
-                 unloading, reloading, binding or changing a path is NOT IMPLEMENTED in this build",
+                 detaching a directly attached reference is available through \
+                 `-XREF DETACH <name...>` (one transaction / one undo step); attaching, \
+                 reloading, unloading, binding or changing a path is NOT IMPLEMENTED in this build",
                 report.selector()
             ),
         ));
         if matches!(report, XrefReport::ClassicXRef) {
+            diagnostics.push(diagnostic(
+                "classicxref.detach_command",
+                "CLASSICXREF: detaching a directly attached external reference is available \
+                 through `-XREF DETACH <name...>`; nested references are refused by name"
+                    .into(),
+            ));
             for (code, action) in [
                 ("classicxref.attach_unsupported", "attaching"),
-                ("classicxref.detach_unsupported", "detaching"),
                 ("classicxref.reload_unsupported", "reloading"),
                 ("classicxref.unload_unsupported", "unloading"),
                 ("classicxref.bind_unsupported", "binding"),
@@ -151,7 +168,8 @@ impl Application {
                     code,
                     format!(
                         "CLASSICXREF: {action} an external reference is NOT IMPLEMENTED in this \
-                         build; the xref table is builder-only with no write API, and the classic \
+                         build; only direct detach (`-XREF DETACH <name...>`) has a write path, \
+                         and the classic \
                          panel lists the existing rows and changes nothing"
                     ),
                 ));

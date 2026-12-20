@@ -16,6 +16,7 @@ use cad_db::{
 mod p3;
 mod refclose_discard_deletes_the_clones_and_keeps_th;
 mod writeback;
+mod xref_guard;
 pub(crate) use p3::{
     begin, build, circle, drawing_of, execute, insert, line, model_count,
     one_member_app_with_host_line, p3, part, placement,

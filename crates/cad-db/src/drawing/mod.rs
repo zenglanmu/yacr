@@ -150,8 +150,9 @@ pub(crate) use bounds::BoundsCache;
 /// display-state rules, the block member-list invariant, the layer/layout/style/
 /// linetype batch rules and the layer-lock rule all still run.
 ///
-/// The type is crate-private and is selected by exactly one entry point
-/// (`DrawingDatabase::replay_drawing_changes_with_blocks_display_layers_layouts_styles_and_linetypes`),
+/// The type is crate-private and is selected only by the history-replay entry
+/// points (`DrawingDatabase::replay_drawing_changes_with_blocks_display_layers_layouts_styles_and_linetypes`
+/// and the xref-aware `replay_drawing_changes_with_blocks_display_layers_and_xrefs`),
 /// so no command can reach the relaxed rule and `validate_geometry` itself stays
 /// unchanged. See `drawing::block_edit` for the phase-level contract.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -112,6 +112,7 @@ mod text_commands;
 mod tool_input;
 mod ucs_arguments;
 mod util_arguments;
+mod xref_arguments;
 pub mod vendor;
 mod view_arguments;
 pub mod wire;

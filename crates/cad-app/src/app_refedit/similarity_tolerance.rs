@@ -172,6 +172,26 @@ impl Application {
                 format!("block {} is not in the database", block.0),
             )
         })?;
+        // An external-reference block's members are the merged copy of another
+        // drawing. Editing it in place would rewrite only the local copy and
+        // never write back to the referenced file, silently diverging from the
+        // source. Refuse by name before any clone or session is created.
+        if candidate.is_xref_block(block) {
+            let xref_name = candidate
+                .external_reference_for_block(block)
+                .map(|reference| reference.name.clone())
+                .unwrap_or_else(|| "<unknown>".to_string());
+            return Err(invalid(
+                "refedit",
+                "xref_block_unsupported",
+                format!(
+                    "block {} belongs to external reference '{xref_name}'; REFEDIT cannot edit \
+                     an xref in place because this build has no write-back to the referenced \
+                     drawing (editing the local merged copy would silently diverge from it)",
+                    block.0
+                ),
+            ));
+        }
         let member_ids = match candidate.block_visible_entities(block) {
             Some(visible) => visible,
             None => definition.entities.clone(),
