@@ -532,6 +532,9 @@ impl TableGeometry {
                 if inherited.fill_color {
                     cell.fill_color = new_row.fill_color;
                 }
+                if inherited.format {
+                    cell.format = new_row.format.clone();
+                }
                 if inherited.text_style {
                     cell.style_name = new_row.text_style_name.clone();
                     let (id, font) = if new_row.text_style_name.is_empty() {

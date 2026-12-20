@@ -165,6 +165,21 @@ pub(crate) fn emit_table(
          re-import"
             .to_string(),
     );
+    if [TableRowKind::Data, TableRowKind::Title, TableRowKind::Header]
+        .into_iter()
+        .any(|kind| {
+            crate::table_cell_format_dxf::dxf_round_trip_changes(
+                &table.style().row_style(kind).format,
+            )
+        })
+    {
+        reasons.push(
+            "a table style row's stored format triple is not the canonical DXF data-type/unit-type \
+             pair; the row record carries the canonical pair and a re-import yields that pair, not \
+             the original spelling"
+                .to_string(),
+        );
+    }
     if table
         .rows()
         .iter()

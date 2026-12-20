@@ -361,3 +361,53 @@ pub(crate) fn a_tablestyle_row_scope_writes_only_that_row_value_set() {
         cad_domain::TableCellAlignment::DEFAULT
     );
 }
+
+
+#[test]
+pub(crate) fn tablestyle_direction_and_row_format_are_applied_and_inherited() {
+    use cad_domain::{TableDirection, TableRowKind};
+    let (mut app, mut session) = application_with_document();
+    let id = create_table(&mut app, &mut session, 2, 1);
+
+    // The bare report names the direction.
+    let report = execute(
+        &mut app,
+        &mut session,
+        CommandId::Extended(ExtendedCommandId::TableStyleList),
+        CommandPayload::None,
+    )
+    .expect("report");
+    let message = report
+        .diagnostics
+        .iter()
+        .find(|row| row.code == "tablestyle.report")
+        .expect("report row")
+        .message
+        .clone();
+    assert!(message.contains("direction down"), "{message}");
+
+    let format = cad_domain::TableCellFormat::new("Decimal Number", "Unitless", "%lu2%pr2");
+    let command = TableStyleCommand {
+        direction: Some(TableDirection::Up),
+        rows: vec![TableRowStyleCommand {
+            scope: Some(TableStyleRowScope::One(TableRowKind::Data)),
+            format: Some(format.clone()),
+            ..TableRowStyleCommand::default()
+        }],
+        ..TableStyleCommand::default()
+    };
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::Extended(ExtendedCommandId::TableStyleList),
+        CommandPayload::Table(Box::new(TablePayload::Style(Box::new(command)))),
+    )
+    .expect("TABLESTYLE writes direction and row format");
+    let table = stored_table_of(&app, id);
+    assert_eq!(table.style().direction, TableDirection::Up);
+    assert_eq!(table.style().data_row_format, format);
+    // Every cell inherited the old default format, so every cell follows.
+    for row in 0..2 {
+        assert_eq!(table.cell(row, 0).expect("cell").format, format);
+    }
+}

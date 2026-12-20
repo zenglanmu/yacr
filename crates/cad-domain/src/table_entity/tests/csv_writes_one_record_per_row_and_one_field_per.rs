@@ -305,10 +305,13 @@ pub(crate) fn a_title_row_style_edit_re_resolves_only_its_own_rows() {
         styled.cell(2, 0).unwrap().text_height,
         DEFAULT_CELL_TEXT_HEIGHT
     );
-    // ...and the drawn title text really moved to the top of its cell.
+    // ...and the drawn title text really moved to the top of its cell. The
+    // default `Down` direction draws row 0 (the title row) at the table top, so
+    // the 3 x 3-unit grid's title cell is the band y = 6..9 and its top anchor
+    // is y = 9.
     let (position, _, _, v_align) = drawn_text(&styled);
     assert_eq!(v_align, TextAlignV::Top);
-    assert!((position.y - 3.0).abs() < 1e-12, "{position:?}");
+    assert!((position.y - 9.0).abs() < 1e-12, "{position:?}");
 }
 #[test]
 pub(crate) fn a_data_row_value_set_still_reaches_the_title_and_header_rows() {
@@ -373,4 +376,117 @@ pub(crate) fn a_transform_scales_every_row_value_set() {
     let scaled = table.transformed(&Transform3::scale(2.0)).expect("uniform");
     assert!((scaled.style().text_height - DEFAULT_CELL_TEXT_HEIGHT * 2.0).abs() < 1e-12);
     assert!((scaled.style().title_row.as_ref().unwrap().text_height - 12.0).abs() < 1e-12);
+}
+
+// ---------------------------------------------------------------------------
+// Minor 69: table direction and row-level data format.
+// ---------------------------------------------------------------------------
+
+fn text_at(table: &TableGeometry, needle: &str) -> crate::Point3 {
+    table
+        .display()
+        .iter()
+        .find_map(|child| match child {
+            SemanticGeometry::Text { text, position, .. } if text == needle => Some(*position),
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("no text {needle} in {:?}", table.display()))
+}
+
+#[test]
+pub(crate) fn the_default_style_is_down_with_general_row_formats() {
+    let style = TableStyleValues::standard();
+    assert_eq!(style.direction, TableDirection::Down);
+    assert_eq!(style.data_row_format, TableCellFormat::general());
+    assert_eq!(style.data_row().format, TableCellFormat::general());
+    assert_eq!(
+        style.row_style(TableRowKind::Title).format,
+        TableCellFormat::general()
+    );
+    assert_eq!(
+        style.row_style(TableRowKind::Header).format,
+        TableCellFormat::general()
+    );
+    assert_eq!(TableDirection::from_label("UP"), Some(TableDirection::Up));
+    assert_eq!(TableDirection::from_label("down"), Some(TableDirection::Down));
+    assert_eq!(TableDirection::from_label("sideways"), None);
+}
+
+#[test]
+pub(crate) fn direction_draws_the_title_row_top_for_down_and_bottom_for_up() {
+    let mut parts = grid(2, 1);
+    parts.rows[0].cells[0].text = "title".into();
+    parts.rows[1].cells[0].text = "body".into();
+    let down = TableGeometry::new(parts.clone()).expect("valid table");
+    assert_eq!(down.style().direction, TableDirection::Down);
+    // Down: row 0 is the top band (3..6) and row 1 the bottom band (0..3).
+    assert!(text_at(&down, "title").y > text_at(&down, "body").y);
+
+    let mut style = TableStyleValues::standard();
+    style.direction = TableDirection::Up;
+    let up = TableGeometry::from_import_with_style(parts, style);
+    assert_eq!(up.style().direction, TableDirection::Up);
+    // Up: reading order runs bottom to top, so the title is at the bottom.
+    assert!(text_at(&up, "title").y < text_at(&up, "body").y);
+    // The extent is the same either way.
+    assert!((text_at(&down, "title").y - text_at(&up, "title").y).abs() > 1e-9);
+}
+
+#[test]
+pub(crate) fn an_inheriting_cell_follows_the_row_format_and_an_explicit_format_survives() {
+    let mut parts = grid(2, 1);
+    parts.rows[0].cells[0].text = "42".into();
+    parts.rows[1].cells[0].text = "43".into();
+    let table = TableGeometry::new(parts).expect("valid table");
+    let mut style = table.style().clone();
+    let mut data = style.data_row();
+    data.format = TableCellFormat::new("Decimal Number", "Unitless", "%lu2%pr2");
+    style.set_row_style(TableRowKind::Data, data);
+    let styled = table
+        .with_style_resolved(style.clone(), resolve_none)
+        .expect("valid");
+    // Both cells inherited the default format, so both follow the row format.
+    assert_eq!(
+        styled.cell(0, 0).unwrap().format,
+        TableCellFormat::new("Decimal Number", "Unitless", "%lu2%pr2")
+    );
+    assert_eq!(
+        styled.cell(1, 0).unwrap().format,
+        TableCellFormat::new("Decimal Number", "Unitless", "%lu2%pr2")
+    );
+    // An explicit cell format that differs from the row's old value survives.
+    let explicit = styled
+        .with_cell_data_format(1, 0, TableCellFormat::new("Text", "Unitless", ""))
+        .expect("format write");
+    let mut next = style.clone();
+    let mut data = next.data_row();
+    data.format = TableCellFormat::new("Whole Number", "Unitless", "%lu2");
+    next.set_row_style(TableRowKind::Data, data);
+    let re_resolved = explicit
+        .with_style_resolved(next, resolve_none)
+        .expect("valid");
+    assert_eq!(
+        re_resolved.cell(0, 0).unwrap().format,
+        TableCellFormat::new("Whole Number", "Unitless", "%lu2"),
+        "the inheriting cell follows the new row format"
+    );
+    assert_eq!(
+        re_resolved.cell(1, 0).unwrap().format,
+        TableCellFormat::new("Text", "Unitless", ""),
+        "the explicit cell format is kept"
+    );
+    // A distinct title/header row set carries its own format.
+    let mut distinct = style;
+    let mut title = distinct.row_style(TableRowKind::Title);
+    title.format = TableCellFormat::new("Text", "Unitless", "");
+    distinct.set_row_style(TableRowKind::Title, title);
+    assert!(distinct.title_row.is_some());
+    assert_eq!(
+        distinct.row_style(TableRowKind::Title).format,
+        TableCellFormat::new("Text", "Unitless", "")
+    );
+    assert_eq!(
+        distinct.row_style(TableRowKind::Header).format,
+        distinct.data_row().format
+    );
 }

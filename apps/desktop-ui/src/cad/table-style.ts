@@ -32,8 +32,15 @@ import type {
   CadTableStyleRowStatus,
   CadTableStyleStatus,
 } from './cad-status.ts';
+import {
+  parseTableCellDataType,
+  parseTableUnitType,
+  tableCellFormatDraftErrorKey,
+} from './table-cell-format.ts';
+import type { TableCellFormatDraft } from './table-cell-format.ts';
 
 export type TableRowKey = 'data' | 'title' | 'header';
+export type TableStyleDirection = 'down' | 'up';
 export type TableAlignmentCode = 'TL' | 'TC' | 'TR' | 'ML' | 'MC' | 'MR' | 'BL' | 'BC' | 'BR';
 export type TableBorderEdge = 'top' | 'right' | 'bottom' | 'left';
 
@@ -79,6 +86,8 @@ export interface TableRowDraft {
   readonly lineweight: string;
   /** The four edges' own visibility and double-line spacing. */
   readonly borders: TableBordersDraft;
+  /** The row's data format triple (data type / unit / format string). */
+  readonly format: TableCellFormatDraft;
 }
 
 export interface TableStyleDraft {
@@ -88,6 +97,8 @@ export interface TableStyleDraft {
   readonly verticalMargin: string;
   readonly titleShown: boolean;
   readonly headerShown: boolean;
+  /** The table's flow direction (`down` is the official default). */
+  readonly direction: TableStyleDirection;
   readonly rows: Readonly<Record<TableRowKey, TableRowDraft>>;
 }
 
@@ -174,6 +185,31 @@ function rowAppearance(row: CadTableStyleRowStatus): TableRowAppearance {
   };
 }
 
+/** The default stored data-format triple (General / Unitless / empty). */
+export function defaultTableRowFormat(): TableCellFormatDraft {
+  return { dataType: 'General', unitType: 'Unitless', formatString: '' };
+}
+
+/** The row's stored format draft; an older host without the key uses the default. */
+function rowFormatDraft(row: CadTableStyleRowStatus): TableCellFormatDraft {
+  const format = row.format;
+  if (!format) return defaultTableRowFormat();
+  return {
+    dataType: parseTableCellDataType(format.dataType) ?? format.dataType,
+    unitType: parseTableUnitType(format.unitType) ?? format.unitType,
+    formatString: format.formatString,
+  };
+}
+
+/** Whether two row format drafts agree after canonicalising the type/unit tokens. */
+function sameRowFormat(a: TableCellFormatDraft, b: TableCellFormatDraft): boolean {
+  const dataType = (value: string) => parseTableCellDataType(value) ?? value;
+  const unitType = (value: string) => parseTableUnitType(value) ?? value;
+  return dataType(a.dataType) === dataType(b.dataType)
+    && unitType(a.unitType) === unitType(b.unitType)
+    && a.formatString === b.formatString;
+}
+
 function rowDraft(row: CadTableStyleRowStatus): TableRowDraft {
   const appearance = rowAppearance(row);
   return {
@@ -185,6 +221,7 @@ function rowDraft(row: CadTableStyleRowStatus): TableRowDraft {
     borderColor: appearance.borderColor,
     lineweight: appearance.lineweight,
     borders: appearance.borders,
+    format: rowFormatDraft(row),
   };
 }
 
@@ -214,6 +251,7 @@ export function tableStyleDraft(style: CadTableStyleStatus): TableStyleDraft {
     verticalMargin: formatTableNumber(style.verticalMargin),
     titleShown: !style.titleSuppressed,
     headerShown: !style.headerSuppressed,
+    direction: style.direction === 'up' ? 'up' : 'down',
     rows: {
       data: rowDraft(style.dataRow),
       title: rowDraft(effectiveTableRow(style, 'title')),
@@ -399,6 +437,9 @@ export function tableStyleDraftErrorKey(
       return 'table_style.error.margin_invalid';
     }
   }
+  if (draft.direction !== 'down' && draft.direction !== 'up') {
+    return 'table_style.error.direction_invalid';
+  }
   for (const kind of TABLE_ROW_KEYS) {
     const row = draft.rows[kind];
     const height = String(row.textHeight ?? '').trim();
@@ -424,6 +465,16 @@ export function tableStyleDraftErrorKey(
       nameChanged,
     );
     if (lineweightError !== null) return lineweightError;
+    // Row data format: an unchanged stored triple is kept verbatim; a changed
+    // (or rename-resent) triple must be a writable canonical pair and pass the
+    // same checks the cell format dialog applies. `TABLESTYLE` carries `FMT`
+    // as one token, so whitespace inside the format string is refused.
+    const baselineFormat = rowFormatDraft(effectiveTableRow(style, kind));
+    if (nameChanged || !sameRowFormat(row.format, baselineFormat)) {
+      const formatError = tableCellFormatDraftErrorKey(row.format);
+      if (formatError !== null) return formatError;
+      if (/\s/.test(row.format.formatString)) return 'table_cell_format.error.format_invalid';
+    }
     for (const edge of TABLE_BORDER_EDGES) {
       const draftEdge = row.borders[edge];
       const baseEdge = baseline.borders[edge];
@@ -486,6 +537,10 @@ export function tableStylePlan(
   if (forceAll || horizontal !== style.horizontalMargin || vertical !== style.verticalMargin) {
     fields.push(`MARGIN ${draft.horizontalMargin.trim()} ${draft.verticalMargin.trim()}`);
   }
+  const baselineDirection: TableStyleDirection = style.direction === 'up' ? 'up' : 'down';
+  if (forceAll || draft.direction !== baselineDirection) {
+    fields.push(`DIRECTION ${draft.direction === 'up' ? 'UP' : 'DOWN'}`);
+  }
   const titleSuppressed = !draft.titleShown;
   if (forceAll || titleSuppressed !== style.titleSuppressed) {
     fields.push(`TITLE ${titleSuppressed ? 'OFF' : 'ON'}`);
@@ -508,6 +563,17 @@ export function tableStylePlan(
       rowFields.push(
         `HEIGHT ${row.textHeight.trim()} TEXTSTYLE ${textStyle} ALIGN ${row.alignment}`,
       );
+    }
+    const baselineFormat = rowFormatDraft(baselineRow);
+    if (forceAll || !sameRowFormat(row.format, baselineFormat)) {
+      const dataType = parseTableCellDataType(row.format.dataType);
+      const unitType = parseTableUnitType(row.format.unitType);
+      if (dataType === null || unitType === null) {
+        return { command: null, errorKey: 'table_cell_format.error.unknown_data_type', changed: false };
+      }
+      const formatFields = [`FORMAT DATATYPE ${dataType} UNIT ${unitType}`];
+      if (row.format.formatString !== '') formatFields.push(`FMT ${row.format.formatString}`);
+      rowFields.push(...formatFields);
     }
     if (forceAll || row.textColor !== baseline.textColor) {
       const token = colorCommandToken('textColor', row.textColor);

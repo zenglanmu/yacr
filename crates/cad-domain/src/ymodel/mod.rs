@@ -252,7 +252,15 @@ pub const FORMAT_WRITE: u32 = 2;
 /// `4`). The writer omits each key when `false`, so ordinary attributes keep
 /// their minor-14 payload and an older document stays byte-identical; a pre-68
 /// reader refuses the unknown field instead of drawing the run unmirrored.
-pub const FORMAT_MINOR: u32 = 68;
+///
+/// `69` adds the optional `TABLESTYLE` snapshot fields on a `cad:Table`: the
+/// table `direction` (`up` when non-default; `Down` is the official default and
+/// omitted), the data row's `data_row_format`, and the nested row `format`
+/// triple on a title/header value set. Each is omitted at its default
+/// (`General`/`Unitless`/empty), so an ordinary table keeps its lower tier and
+/// byte-identical payload; a pre-69 reader refuses the unknown ordinary fields
+/// instead of returning the wrong row order or dropping the row format.
+pub const FORMAT_MINOR: u32 = 69;
 
 /// Stable failure markers.
 ///

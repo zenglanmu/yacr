@@ -1,5 +1,6 @@
 #![allow(unused_imports, unused_macros)]
 use super::*;
+use super::table_selector::{parse_data_type_token, parse_unit_token};
 
 /// The named refusal for a `TABLEDIT FORMAT` field this build cannot store.
 ///
@@ -175,6 +176,78 @@ pub fn parse_tablestyle_argument(argument: &str) -> Option<TableStyleCommand> {
             });
             continue;
         }
+        if word.eq_ignore_ascii_case("DIRECTION") {
+            if command.direction.is_some() {
+                return None;
+            }
+            let token = *tokens.get(index)?;
+            index += 1;
+            command.direction = Some(TableDirection::from_label(token)?);
+            continue;
+        }
+        if word.eq_ignore_ascii_case("FORMAT") {
+            // `FORMAT DATATYPE <type> [UNIT <unit>] [FMT <format>]`: one
+            // complete row triple. `DATATYPE` is required; an omitted `UNIT`
+            // is `Unitless` and an omitted `FMT` is the empty format string.
+            // The data-type/unit tokens reuse the `TABLEDIT FORMAT` parsers.
+            if current_row_group(&mut command).format.is_some() {
+                return None;
+            }
+            let mut data_type = None;
+            let mut unit_type = None;
+            let mut format_string = None;
+            loop {
+                match tokens.get(index) {
+                    Some(token) if token.eq_ignore_ascii_case("DATATYPE") => {
+                        if data_type.is_some() {
+                            return None;
+                        }
+                        let (kind, consumed) = parse_data_type_token(&tokens[index + 1..])?;
+                        data_type = Some(kind);
+                        index += 1 + consumed;
+                    }
+                    Some(token) if token.eq_ignore_ascii_case("UNIT") => {
+                        if unit_type.is_some() {
+                            return None;
+                        }
+                        let (kind, consumed) = parse_unit_token(&tokens[index + 1..])?;
+                        unit_type = Some(kind);
+                        index += 1 + consumed;
+                    }
+                    Some(token) if token.eq_ignore_ascii_case("FMT") => {
+                        if format_string.is_some() {
+                            return None;
+                        }
+                        // A trailing bare `FMT` (or one followed by the next
+                        // outer field word) is the empty format string, the same
+                        // convention `TABLEDIT FORMAT … FMT` uses at end of line.
+                        match tokens.get(index + 1) {
+                            None => {
+                                format_string = Some(String::new());
+                                index += 1;
+                            }
+                            Some(value) if is_tablestyle_field(value) => {
+                                format_string = Some(String::new());
+                                index += 1;
+                            }
+                            Some(value) => {
+                                format_string = Some((*value).to_string());
+                                index += 2;
+                            }
+                        }
+                    }
+                    _ => break,
+                }
+            }
+            let data_type = data_type?;
+            let unit_type = unit_type.unwrap_or(TableUnitType::Unitless);
+            current_row_group(&mut command).format = Some(TableCellFormat::new(
+                data_type.canonical_name(),
+                unit_type.canonical_name(),
+                format_string.unwrap_or_default(),
+            ));
+            continue;
+        }
         if word.eq_ignore_ascii_case("TITLE") || word.eq_ignore_ascii_case("HEADER") {
             let suppressed = !parse_on_off(tokens.get(index)?)?;
             index += 1;
@@ -296,7 +369,7 @@ pub(crate) fn current_row_group(command: &mut TableStyleCommand) -> &mut TableRo
 }
 /// The `TABLESTYLE` field words (so a style name never swallows one).
 pub(crate) fn is_tablestyle_field(token: &str) -> bool {
-    const FIELDS: [&str; 15] = [
+    const FIELDS: [&str; 20] = [
         "DESC",
         "MARGIN",
         "ROW",
@@ -312,6 +385,11 @@ pub(crate) fn is_tablestyle_field(token: &str) -> bool {
         "BORDER",
         "TITLE",
         "HEADER",
+        "DIRECTION",
+        "FORMAT",
+        "DATATYPE",
+        "UNIT",
+        "FMT",
     ];
     FIELDS.iter().any(|field| token.eq_ignore_ascii_case(field))
 }
@@ -364,12 +442,12 @@ pub fn invalid_matchcell_argument_reason(text: &str) -> String {
 /// The stable refusal for a `TABLESTYLE` argument outside the grammar.
 pub fn invalid_tablestyle_argument_reason(text: &str) -> String {
     format!(
-        "tablestyle.argument: `{}` is not `TABLESTYLE [<name>] [DESC <text>] [MARGIN <h> <v>] \
-         [ROW <DATA|TITLE|HEADER>] [HEIGHT <h>] [TEXTSTYLE <name>] \
-         [ALIGN <TL|TC|TR|ML|MC|MR|BL|BC|BR>] [COLOR <aci|BYLAYER>] [FILL <aci|NONE>] \
-         [LINEWEIGHT <mm|BYLAYER>] [BORDERCOLOR <aci|BYLAYER>] [BORDER \
-         <TOP|RIGHT|BOTTOM|LEFT|ALL> <ON|OFF|DOUBLE> [<spacing>]] [TITLE <ON|OFF>] \
-         [HEADER <ON|OFF>]`; nothing was changed",
+        "tablestyle.argument: `{}` is not `TABLESTYLE [<name>] [DIRECTION DOWN|UP] \
+         [DESC <text>] [MARGIN <h> <v>] [ROW <DATA|TITLE|HEADER>] [HEIGHT <h>] \
+         [TEXTSTYLE <name>] [ALIGN <TL|TC|TR|ML|MC|MR|BL|BC|BR>] [COLOR <aci|BYLAYER>] \
+         [FILL <aci|NONE>] [LINEWEIGHT <mm|BYLAYER>] [BORDERCOLOR <aci|BYLAYER>] [BORDER \
+         <TOP|RIGHT|BOTTOM|LEFT|ALL> <ON|OFF|DOUBLE> [<spacing>]] [FORMAT DATATYPE <type> \
+         [UNIT <unit>] [FMT <format>]] [TITLE <ON|OFF>] [HEADER <ON|OFF>]`; nothing was changed",
         text.trim()
     )
 }

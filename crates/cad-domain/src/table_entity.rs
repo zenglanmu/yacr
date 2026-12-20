@@ -58,7 +58,8 @@ pub use cell_format_display::{
 };
 pub use cell_state::TableCellState;
 pub use format::{
-    TableCellAlignH, TableCellAlignV, TableCellAlignment, TableRowKind, TableRowStyle,
+    TableCellAlignH, TableCellAlignV, TableCellAlignment, TableDirection, TableRowKind,
+    TableRowStyle,
 };
 pub use grid::{TableCellMargins, TableCellMarginsEdit};
 pub use style::{TableStyleValues, DEFAULT_TABLE_MARGIN, DEFAULT_TABLE_STYLE_NAME};

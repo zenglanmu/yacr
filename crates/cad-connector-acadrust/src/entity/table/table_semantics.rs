@@ -229,13 +229,41 @@ impl<'a> ImporterBuilder<'a> {
                     .unwrap_or_default();
                 // The cell data format lives on the first content (group 92/93
                 // and 300 inside `CONTENTFORMAT`); when the content carries no
-                // format block, the cell's style override is the next source
-                // and the all-zero triple is the pre-format default.
+                // format block, the precedence continues cell style override ->
+                // row style -> base style -> the TABLESTYLE row record -> the
+                // all-zero default. A level that carries no format (zeros, or
+                // the default General/Unitless/empty triple) falls through.
+                let explicit = |data_type: i32, unit_type: i32, format: &str| {
+                    data_type != 0 || unit_type != 0 || !format.is_empty()
+                };
+                let row_format = row.style.as_ref().map(|style| {
+                    (
+                        style.value_data_type,
+                        style.value_unit_type,
+                        style.value_format.as_str(),
+                    )
+                });
+                let base_format = t.base_style.as_ref().map(|style| {
+                    (
+                        style.value_data_type,
+                        style.value_unit_type,
+                        style.value_format.as_str(),
+                    )
+                });
+                let table_row_format = table_row_style
+                    .filter(|row| {
+                        !(row.data_type == 512
+                            && row.unit_type == 0
+                            && row.format_string.is_empty())
+                    })
+                    .map(|row| (row.data_type, row.unit_type, row.format_string.as_str()));
                 let format_source = content
                     .filter(|content| {
-                        content.format_value_data_type != 0
-                            || content.format_value_unit_type != 0
-                            || !content.value_format.is_empty()
+                        explicit(
+                            content.format_value_data_type,
+                            content.format_value_unit_type,
+                            &content.value_format,
+                        )
                     })
                     .map(|content| {
                         (
@@ -251,8 +279,21 @@ impl<'a> ImporterBuilder<'a> {
                                 style.value_unit_type,
                                 style.value_format.as_str(),
                             )
+                        }).filter(|(data_type, unit_type, format)| {
+                            explicit(*data_type, *unit_type, format)
                         })
                     })
+                    .or_else(|| {
+                        row_format.filter(|(data_type, unit_type, format)| {
+                            explicit(*data_type, *unit_type, format)
+                        })
+                    })
+                    .or_else(|| {
+                        base_format.filter(|(data_type, unit_type, format)| {
+                            explicit(*data_type, *unit_type, format)
+                        })
+                    })
+                    .or(table_row_format)
                     .unwrap_or((0, 0, ""));
                 let (format, format_recognised) =
                     crate::table_cell_format_dxf::cell_format_from_dxf(

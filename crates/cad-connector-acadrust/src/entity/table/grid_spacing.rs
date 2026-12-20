@@ -130,6 +130,10 @@ pub(crate) fn table_style_snapshot(
         return snapshot;
     };
     snapshot.description = style.description.clone();
+    snapshot.direction = match style.flow_direction {
+        acadrust::objects::TableFlowDirection::Up => TableDirection::Up,
+        acadrust::objects::TableFlowDirection::Down => TableDirection::Down,
+    };
     snapshot.horizontal_margin = style.horizontal_margin;
     snapshot.vertical_margin = style.vertical_margin;
     snapshot.title_suppressed = style.title_suppressed;
@@ -143,6 +147,7 @@ pub(crate) fn table_style_snapshot(
     snapshot.data_row_alignment = data_row.alignment;
     snapshot.text_color = data_row.text_color;
     snapshot.fill_color = data_row.fill_color;
+    snapshot.data_row_format = data_row.format;
     // The other two rows are stored only when the source distinguishes them;
     // `set_row_style` canonicalises "same as the data row" to `None` so value
     // identity decides the linkage (no flag to disagree with the values).
@@ -179,7 +184,19 @@ pub(crate) fn row_style_snapshot(row: &acadrust::objects::RowCellStyle) -> Table
         .fill_enabled
         .then(|| crate::style::concrete_rgb(row.fill_color))
         .flatten();
+    out.format = row_style_format(row);
     out
+}
+/// The row record's data format (groups 90/91/1), through the same cell-format
+/// DXF table the cells use. A row record that names no format (`General`/
+/// `Unitless`/empty) is the default triple.
+fn row_style_format(row: &acadrust::objects::RowCellStyle) -> TableCellFormat {
+    let (format, _) = crate::table_cell_format_dxf::cell_format_from_dxf(
+        row.data_type,
+        row.unit_type,
+        &row.format_string,
+    );
+    format
 }
 /// The `TABLESTYLE` row record a row of `kind` resolves from.
 pub(crate) fn row_style_for(

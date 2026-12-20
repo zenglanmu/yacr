@@ -406,6 +406,7 @@ impl CadSession {
                     .map(CadTableStyleRowStatus::from_row),
                 title_suppressed: style.title_suppressed,
                 header_suppressed: style.header_suppressed,
+                direction: style.direction.label().to_string(),
             })
         });
         // The current table cell: the host's stored pick, re-validated here

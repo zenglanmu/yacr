@@ -64,7 +64,10 @@ use cad_app::{
     TableLineweightValue, TableMarginValue, TablePayload, TableRowStyleCommand, TableStyleCommand,
     TableStyleEdge, TableStyleRowScope,
 };
-use cad_domain::{Point3, TableCellAlignment, TableCellMargins, TableRowKind};
+use cad_domain::{
+    Point3, TableCellAlignment, TableCellFormat, TableCellMargins, TableDirection, TableRowKind,
+    TableUnitType,
+};
 
 use super::arguments::{parse_positive_decimal, parse_signed_decimal};
 

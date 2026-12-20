@@ -13,7 +13,10 @@
 //! already uses (`0` is outside the address space and becomes the ordinary
 //! out-of-range refusal).
 
-use cad_domain::{TableCellAlignment, TableCellDataType, TableRowKind, TableUnitType};
+use cad_domain::{
+    TableCellAlignment, TableCellDataType, TableCellFormat, TableDirection, TableRowKind,
+    TableUnitType,
+};
 
 use crate::table_entity::TableGridOperation;
 
@@ -210,6 +213,9 @@ pub struct TableRowStyleCommand {
     pub border_color: Option<TableColorValue>,
     /// All four border edges' lineweight (`TABLESTYLE [ROW k] LINEWEIGHT`).
     pub border_lineweight: Option<TableLineweightValue>,
+    /// The row's data format (`TABLESTYLE [ROW k] FORMAT DATATYPE … [UNIT …]
+    /// [FMT …]`); replaces the row value set's whole triple.
+    pub format: Option<TableCellFormat>,
 }
 
 impl TableRowStyleCommand {
@@ -223,6 +229,7 @@ impl TableRowStyleCommand {
             && self.fill_color.is_none()
             && self.border_color.is_none()
             && self.border_lineweight.is_none()
+            && self.format.is_none()
     }
 }
 
@@ -242,6 +249,8 @@ pub struct TableStyleCommand {
     pub rows: Vec<TableRowStyleCommand>,
     pub title_suppressed: Option<bool>,
     pub header_suppressed: Option<bool>,
+    /// The table's flow direction (`TABLESTYLE DIRECTION DOWN|UP`).
+    pub direction: Option<TableDirection>,
 }
 
 impl TableStyleCommand {
@@ -255,6 +264,7 @@ impl TableStyleCommand {
             && self.rows.iter().all(TableRowStyleCommand::is_empty)
             && self.title_suppressed.is_none()
             && self.header_suppressed.is_none()
+            && self.direction.is_none()
     }
 }
 

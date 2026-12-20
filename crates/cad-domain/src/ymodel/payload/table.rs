@@ -38,8 +38,8 @@ pub(crate) use decode_row_style::{
     encode_margin_entry,
 };
 pub(crate) use encode_table::{
-    decode_alignment, decode_border, decode_borders, decode_cell, decode_column, decode_frame,
-    decode_row, decode_style, decode_table, encode_alignment, encode_border, encode_borders,
-    encode_cell, encode_color, encode_column, encode_frame, encode_row, encode_row_style,
-    encode_style, encode_table,
+    decode_alignment, decode_border, decode_borders, decode_cell, decode_cell_format,
+    decode_column, decode_frame, decode_row, decode_style, decode_table, encode_alignment,
+    encode_border, encode_borders, encode_cell, encode_color, encode_column, encode_frame,
+    encode_row, encode_row_style, encode_style, encode_table,
 };

@@ -43,24 +43,9 @@ use cad_domain::TableCellState;
 
 use super::format::TableCellFormat;
 
-/// Which way the table reads.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum TableDirection {
-    /// Reading order top to bottom; the title/header rows are at the top.
-    Down,
-    /// Reading order bottom to top; the title/header rows are at the bottom.
-    Up,
-}
-
-impl TableDirection {
-    /// Stable token (`Down` / `Up`).
-    pub fn label(self) -> &'static str {
-        match self {
-            TableDirection::Down => "Down",
-            TableDirection::Up => "Up",
-        }
-    }
-}
+/// Which way the table reads: the domain `TableDirection` is the single type
+/// (the style snapshot, the display derivation and the row operators share it).
+pub use cad_domain::TableDirection;
 
 /// One cell's four independent margin overrides. `None` inherits.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]

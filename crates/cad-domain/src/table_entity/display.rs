@@ -38,7 +38,10 @@
 //! value. The stored raw text is never modified; a cell whose display text is
 //! empty (an empty cell, or a format rendering an empty value) emits no `Text`.
 
-use super::{CellMarginTable, TableCellBorders, TableCellMargins, TableFrame, TableRowGeometry};
+use super::{
+    CellMarginTable, TableCellBorders, TableCellMargins, TableDirection, TableFrame,
+    TableRowGeometry,
+};
 use crate::dimension_synthesis::{add, length, line_between, normalize, scale};
 use crate::{
     Mesh, Point3, SemanticGeometry, TableBorder, TableColumnGeometry, TableDisplayAppearance,
@@ -108,6 +111,7 @@ pub(super) fn build(
     columns: &[TableColumnGeometry],
     rows: &[TableRowGeometry],
     margins: &CellMarginTable,
+    direction: TableDirection,
 ) -> TableDisplay {
     let mut out = TableDisplay::default();
     if columns.is_empty() || rows.is_empty() {
@@ -138,9 +142,17 @@ pub(super) fn build(
     // remaining grid: a raw `i32` span near 2^31 must never drive this loop.
     let covered = super::edit::merge_coverage(rows, columns.len());
 
-    let mut y = 0.0;
+    // Row positions follow the style's flow direction. Rows are stored in
+    // reading order (row 0 is the title row when shown); `Down` draws row 0 at
+    // the top of the table (the official default) and `Up` draws it at the
+    // bottom. The total height is the same either way, so the table's extent
+    // does not depend on the direction.
+    let total_height: f64 = rows.iter().map(|row| row.height.max(0.0)).sum();
+    let mut prefix_before = 0.0;
     for (row_index, row) in rows.iter().enumerate() {
         let height = row.height.max(0.0);
+        let row_start = prefix_before;
+        prefix_before += height;
         let mut x = 0.0;
         for (column_index, cell) in row.cells.iter().enumerate() {
             let width = columns
@@ -170,6 +182,13 @@ pub(super) fn build(
                         .unwrap_or(0.0)
                 })
                 .sum();
+            // The anchor's bottom edge in the frame's +vertical coordinate:
+            // `Down` reads top-to-bottom, so the reading index grows downward
+            // from the table's top; `Up` reads bottom-to-top.
+            let y = match direction {
+                TableDirection::Down => total_height - row_start - span_h,
+                TableDirection::Up => row_start,
+            };
 
             // The background is a filled quad **behind** the cell: emitted first
             // so the borders and text paint over it.
@@ -254,7 +273,6 @@ pub(super) fn build(
             }
             x += width;
         }
-        y += height;
     }
     out
 }

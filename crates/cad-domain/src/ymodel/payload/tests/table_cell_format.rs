@@ -209,3 +209,111 @@ fn malformed_cell_format_or_state_is_refused() {
         assert!(decoded(&value).is_err(), "{label} must be refused: {value}");
     }
 }
+
+// ---------------------------------------------------------------------------
+// Minor 69: table style `direction` and row-level `format`.
+// ---------------------------------------------------------------------------
+
+fn table_with_style(style: crate::TableStyleValues) -> TableGeometry {
+    let mut parts = TableParts {
+        frame: TableFrame::default(),
+        columns: vec![TableColumnGeometry {
+            width: 4.0,
+            name: "A".to_string(),
+        }],
+        rows: vec![TableRowGeometry {
+            height: 3.0,
+            cells: vec![cell()],
+        }],
+        style_name: "Standard".to_string(),
+        name: String::new(),
+        description: String::new(),
+    };
+    parts.rows[0].cells[0].format = TableCellFormat::general();
+    TableGeometry::from_import_with_style(parts, style)
+}
+
+#[test]
+fn a_default_table_style_omits_direction_and_row_format_so_it_stays_pre_69() {
+    let value = encoded(table_with(cell()));
+    let style = &value["style"];
+    assert!(style.get("direction").is_none(), "{style}");
+    assert!(style.get("data_row_format").is_none(), "{style}");
+    assert!(style["title_row"].is_null());
+    assert!(style["header_row"].is_null());
+    assert_keys_match("cad:Table", &value);
+}
+
+#[test]
+fn an_up_direction_and_row_formats_write_and_round_trip() {
+    let mut style = crate::TableStyleValues::standard();
+    style.direction = crate::TableDirection::Up;
+    style.data_row_format = TableCellFormat::new("Decimal Number", "Distance", "%lu2%pr2");
+    let mut title = style.data_row();
+    title.format = TableCellFormat::new("Whole Number", "Unitless", "%lu2%th44");
+    style.set_row_style(crate::TableRowKind::Title, title);
+    let table = table_with_style(style.clone());
+    let value = encoded(table);
+    let style_value = &value["style"];
+    assert_eq!(style_value["direction"].as_str(), Some("up"));
+    assert_eq!(
+        style_value["data_row_format"]["data_type"].as_str(),
+        Some("Decimal Number")
+    );
+    assert_eq!(
+        style_value["data_row_format"]["unit_type"].as_str(),
+        Some("Distance")
+    );
+    assert_eq!(
+        style_value["data_row_format"]["format_string"].as_str(),
+        Some("%lu2%pr2")
+    );
+    assert_eq!(
+        style_value["title_row"]["format"]["data_type"].as_str(),
+        Some("Whole Number")
+    );
+    let decoded = decode(&value).expect("decodes");
+    let SemanticGeometry::Table(table) = decoded else {
+        panic!("a table");
+    };
+    assert_eq!(table.style().direction, crate::TableDirection::Up);
+    assert_eq!(
+        table.style().data_row_format,
+        TableCellFormat::new("Decimal Number", "Distance", "%lu2%pr2")
+    );
+    assert_eq!(
+        table.style()
+            .row_style(crate::TableRowKind::Title)
+            .format,
+        TableCellFormat::new("Whole Number", "Unitless", "%lu2%th44")
+    );
+    // The single row is the title row (title/header shown), so its inheriting
+    // cell was resolved to the title row's format, not the data row's.
+    assert_eq!(
+        table.cell(0, 0).expect("cell").format,
+        TableCellFormat::new("Whole Number", "Unitless", "%lu2%th44")
+    );
+}
+
+#[test]
+fn an_unknown_direction_is_refused_and_absent_keys_default() {
+    let value = encoded(table_with(cell()));
+    let mut bad = value.clone();
+    bad["style"]
+        .as_object_mut()
+        .expect("style object")
+        .insert("direction".into(), Value::String("sideways".into()));
+    assert!(decode(&bad).is_err(), "an unknown direction must be refused");
+
+    let mut with_nulls = value.clone();
+    {
+        let style = with_nulls["style"].as_object_mut().expect("style object");
+        style.insert("direction".into(), Value::Null);
+        style.insert("data_row_format".into(), Value::Null);
+    }
+    let SemanticGeometry::Table(table) = decode(&with_nulls).expect("defaults") else {
+        panic!("a table");
+    };
+    assert_eq!(table.style().direction, crate::TableDirection::Down);
+    assert_eq!(table.style().data_row_format, TableCellFormat::general());
+}

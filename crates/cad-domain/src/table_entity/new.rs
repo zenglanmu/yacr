@@ -338,7 +338,13 @@ impl TableGeometry {
     /// themselves, so no caller can leave a display that disagrees with the
     /// definition.
     pub(crate) fn rebuild_display(&mut self) {
-        self.display = display::build(&self.frame, &self.columns, &self.rows, &self.margins);
+        self.display = display::build(
+            &self.frame,
+            &self.columns,
+            &self.rows,
+            &self.margins,
+            self.style.direction,
+        );
     }
 }
 
