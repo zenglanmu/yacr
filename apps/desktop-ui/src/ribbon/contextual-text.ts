@@ -4,8 +4,9 @@
 // current selection is a text-bearing object. This build has **no in-place
 // editor session** (text is edited in the `TEXTEDIT` dialog over the stored
 // string); the dialog's selection toolbar applies Bold, Italic, Underline,
-// Overline, Strikethrough, ACI/true colour and character-level Clear (with
-// dialog-local Undo/Redo that is separate from the drawing's undo stack), but
+// Overline, Strikethrough, ACI/true colour and Clear (character, paragraph or
+// all formatting; with dialog-local Undo/Redo that is separate from the
+// drawing's undo stack), but
 // the ribbon has no selection channel into that dialog, so the Formatting
 // panel's character toggles remain placeholders that name the real dialog path
 // instead of claiming no write path exists. The tab keeps the reference
@@ -234,10 +235,11 @@ const STYLE_PANEL: RibbonPanel = Object.freeze({
 });
 
 const FORMATTING_PANEL: RibbonPanel = panel('contextual_text_formatting', 'ribbon.text_editor.panel.formatting', [
-  // Bold/Italic/Strike/Underline/Overline/Color/Clear are live inside the Edit
-  // Text dialog for a real selection; the ribbon still cannot start that
-  // selection, so these stay pending with copy that points at the dialog
-  // (TEXT_EDITOR_PENDING_KEYS.richText / .fontAndColor). No fake button.
+  // Bold/Italic/Strike/Underline/Overline/Color/Clear (character, paragraph
+  // and all scopes) are live inside the Edit Text dialog for a real selection;
+  // the ribbon still cannot start that selection, so these stay pending with
+  // copy that points at the dialog (TEXT_EDITOR_PENDING_KEYS.richText /
+  // .fontAndColor). No fake button.
   pendingItem('MATCH_FORMATTING', 'ribbon.text_editor.match_formatting', 'matchprop', TEXT_EDITOR_PENDING_KEYS.matchFormatting),
   pendingItem('BOLD', 'ribbon.text_editor.bold', 'text', TEXT_EDITOR_PENDING_KEYS.richText),
   pendingItem('ITALIC', 'ribbon.text_editor.italic', 'text', TEXT_EDITOR_PENDING_KEYS.richText),

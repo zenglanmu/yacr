@@ -5,8 +5,9 @@
 //
 //   * given a draft, a view (`raw` markup or `plain` text), the selection on
 //     that surface and the chosen colour (ACI or true colour), report whether
-//     the Bold / Italic / Underline / Overline / Strike / Color / Clear buttons
-//     are live, and whether each attribute is on, off or mixed;
+//     the Bold / Italic / Underline / Overline / Strike / Color buttons and
+//     the Clear character/paragraph/all menu are live, and whether each
+//     character attribute is on, off or mixed;
 //   * apply one formatting change to that selection, returning the new raw
 //     markup (plain text unchanged) plus where the selection goes back;
 //   * map the shared colour chooser's wire spelling (`aci:N` / `#rrggbb`) to
@@ -19,9 +20,12 @@
 // inside a control code, escape, stack, opaque token or surrogate pair is
 // refused by the map, never expanded or shrunk. The resulting raw markup is
 // still bounded by the dialog's 1024-character limit; a format that would
-// exceed it is refused without touching the draft. Clear touches only the six
-// character attributes (bold, italic, underline, overline, strike, color);
-// font, metrics and paragraph codes are left alone.
+// exceed it is refused without touching the draft. Clear has three scopes:
+// characters (the six attributes bold, italic, underline, overline, strike,
+// color), paragraph (supported `\p...;` codes in the paragraphs the selection
+// touches; unsupported codes stay opaque) and all (both). Font family,
+// metrics, line alignment and the plain text/breaks are left alone by all
+// three scopes.
 //
 // Pure: no React, no host, no catalog text.
 import { applyMtextFormat, mtextEditPlain, parseMtextEdit, serializeMtextEdit } from './text-format-edit.ts';
@@ -33,6 +37,7 @@ import type {
   MtextStackItem,
   MtextTextItem,
 } from './text-format-edit.ts';
+import { clearMtextAllFormatting, clearMtextParagraphFormatting } from './text-format-paragraph.ts';
 import { plainSelectionToRaw, rawSelectionToPlain, scanMtextSource } from './text-format-map.ts';
 import type { MtextMapReason, MtextSourceMap } from './text-format-map.ts';
 import type { MtextColor } from './text-format.ts';
@@ -51,7 +56,10 @@ export const TEXT_FORMAT_DIALOG_KEYS = Object.freeze({
   aciLabel: 'dialog.textedit.format.aci_label',
   colorPicker: 'dialog.textedit.format.color_picker',
   clear: 'dialog.textedit.format.clear',
-  clearPending: 'dialog.textedit.format.clear_pending',
+  clearCharacter: 'dialog.textedit.format.clear_character',
+  clearParagraph: 'dialog.textedit.format.clear_paragraph',
+  clearAll: 'dialog.textedit.format.clear_all',
+  clearHint: 'dialog.textedit.format.clear_hint',
   mixed: 'dialog.textedit.format.mixed',
   hintReady: 'dialog.textedit.format.hint_ready',
   undo: 'dialog.textedit.format.undo',
@@ -73,6 +81,12 @@ export const TEXT_FORMAT_DIALOG_KEYS = Object.freeze({
 
 /** Which surface the selection came from. */
 export type MtextFormatTargetView = 'raw' | 'plain';
+
+/** The Clear menu's three scopes, plus the existing character-only edits. */
+export type MtextFormatSelectionChange =
+  | MtextFormatChange
+  | { readonly kind: 'clear-paragraph' }
+  | { readonly kind: 'clear-all' };
 
 /** Why formatting cannot run on the current state. */
 export type MtextFormatFailure =
@@ -457,7 +471,7 @@ export function applyMtextFormatAtSelection(
   view: MtextFormatTargetView,
   selectionStart: unknown,
   selectionEnd: unknown,
-  change: MtextFormatChange,
+  change: MtextFormatSelectionChange,
   options: MtextFormatApplyOptions = {},
 ): MtextFormatApplyOutcome {
   const source = typeof draft === 'string' ? draft : '';
@@ -467,7 +481,12 @@ export function applyMtextFormatAtSelection(
     return { ok: false, reason: resolved.reason, hintKey: hint.hintKey };
   }
   const { target } = resolved;
-  const edited = applyMtextFormat(target.doc, target.plainRange, change);
+  const edited =
+    change.kind === 'clear-paragraph'
+      ? clearMtextParagraphFormatting(target.doc, target.plainRange)
+      : change.kind === 'clear-all'
+        ? clearMtextAllFormatting(target.doc, target.plainRange)
+        : applyMtextFormat(target.doc, target.plainRange, change);
   if (!edited.ok) {
     const reason = editReasonToFailure(edited.reason);
     const hint = mtextFormatFailureHint(reason);

@@ -18,8 +18,9 @@
 // draft is this component's state and the plain view is derived from it.
 //
 // **Selection formatting.** Bold, Italic, Underline, Overline, Strikethrough,
-// Color (ACI or true colour from the shared chooser) and character-level Clear
-// act on the real selection of whichever view is active: the plain selection is
+// Color (ACI or true colour from the shared chooser) and the Clear menu
+// (character, paragraph or all formatting) act on the real selection of
+// whichever view is active: the plain selection is
 // mapped back to raw tokens, and a raw selection is mapped through the same
 // source map (`cad/text-format-map.ts`). The result rewrites the draft through
 // the one `commitDraft` path (still bounded by the 1024-character limit) and
@@ -28,8 +29,11 @@
 // markup and ranges that cut a control code/escape/stack/opaque token or a
 // surrogate pair are refused by name; the buttons stay disabled. The plain
 // textarea has no `onChange`: typing and editing remain in Raw markup. Clear
-// removes only those six character attributes; font metrics and paragraphs are
-// left alone, and paragraph clearing stays pending.
+// offers three real scopes: Character removes the six character attributes,
+// Paragraph removes supported paragraph-property codes (`\p...;`) from the
+// paragraphs the selection touches while keeping unsupported codes opaque, and
+// All removes both. Font family, height, width factor, oblique angle, line
+// alignment, text and paragraph breaks stay untouched by all three.
 //
 // **Local edit history.** Typing and formatting both land in one session-local
 // Undo/Redo history over the raw draft (content and formatting together). It is
@@ -78,10 +82,10 @@ import {
 } from '../cad/text-format-dialog.ts';
 import type {
   MtextFormatButtonState,
+  MtextFormatSelectionChange,
   MtextFormatSelectionState,
   MtextFormatSelectionRestore,
 } from '../cad/text-format-dialog.ts';
-import type { MtextFormatChange } from '../cad/text-format-edit.ts';
 import type { MtextColor } from '../cad/text-format.ts';
 import {
   createMtextDraftHistory,
@@ -237,6 +241,14 @@ const ACI_INPUT = Object.freeze({
   color: 'var(--text)',
   fontSize: 12,
 });
+const CLEAR_SELECT = Object.freeze({
+  padding: '3px 4px',
+  border: '1px solid var(--line-soft)',
+  borderRadius: 'var(--radius)',
+  background: 'var(--field)',
+  color: 'var(--text)',
+  fontSize: 12,
+});
 
 /**
  * The read-only half of the dialog.
@@ -327,7 +339,7 @@ interface FormatToolbarProps {
   readonly onAciText: (value: string) => void;
   readonly color: MtextColor | null;
   readonly onPickColor: (color: MtextColor) => void;
-  readonly onFormat: (change: MtextFormatChange) => void;
+  readonly onFormat: (change: MtextFormatSelectionChange) => void;
 }
 
 function FormatToolbar({ state, busy, aciText, onAciText, color, onPickColor, onFormat }: FormatToolbarProps) {
@@ -408,14 +420,26 @@ function FormatToolbar({ state, busy, aciText, onAciText, color, onPickColor, on
             onChange={event => onAciText(event.target.value)}
           />
         </ColorField>
-        <Button
-          size="sm"
+        <select
+          style={CLEAR_SELECT}
           disabled={disabled}
-          title={t(TEXT_FORMAT_DIALOG_KEYS.clearPending)}
-          onClick={() => onFormat({ kind: 'clear' })}
+          value=""
+          title={t(TEXT_FORMAT_DIALOG_KEYS.clearHint)}
+          aria-label={t(TEXT_FORMAT_DIALOG_KEYS.clear)}
+          data-testid="textedit-format-clear"
+          onChange={event => {
+            const scope = event.currentTarget.value;
+            event.currentTarget.value = '';
+            if (scope === 'character') onFormat({ kind: 'clear' });
+            else if (scope === 'paragraph') onFormat({ kind: 'clear-paragraph' });
+            else if (scope === 'all') onFormat({ kind: 'clear-all' });
+          }}
         >
-          {t(TEXT_FORMAT_DIALOG_KEYS.clear)}
-        </Button>
+          <option value="">{t(TEXT_FORMAT_DIALOG_KEYS.clear)}</option>
+          <option value="character">{t(TEXT_FORMAT_DIALOG_KEYS.clearCharacter)}</option>
+          <option value="paragraph">{t(TEXT_FORMAT_DIALOG_KEYS.clearParagraph)}</option>
+          <option value="all">{t(TEXT_FORMAT_DIALOG_KEYS.clearAll)}</option>
+        </select>
       </div>
       <p style={HINT} data-testid="textedit-format-hint">{hint}</p>
     </div>
@@ -579,7 +603,7 @@ export function TextEditDialog({ view, onClose, closeFailure }: TextEditDialogPr
     }
   }, []);
 
-  const runFormat = useCallback((change: MtextFormatChange) => {
+  const runFormat = useCallback((change: MtextFormatSelectionChange) => {
     const view = showPlain ? 'plain' : 'raw';
     const field = showPlain ? plainRef.current : fieldRef.current;
     const start = field ? field.selectionStart : selection.start;

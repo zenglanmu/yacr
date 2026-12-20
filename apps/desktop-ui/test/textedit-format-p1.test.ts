@@ -8,7 +8,8 @@
 //   * Undo/Redo buttons and Ctrl+Z/Ctrl+Y act on the dialog-local history only,
 //     are IME safe (composition start/end tracked; shortcut ignores composing),
 //     and never dispatch the drawing's UNDO/REDO command;
-//   * Clear carries the paragraph-clearing-pending title;
+//   * Clear is a select menu with Character, Paragraph and All scopes, each
+//     dispatching its own real change kind;
 //   * the ribbon Formatting panel stays pending (no fake buttons) while its
 //     copy names the real dialog capabilities and the remaining gaps.
 import test from 'node:test';
@@ -25,8 +26,11 @@ function code(source) {
   return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
 }
 
-test('the dialog toolbar wires strike, overline, the colour chooser and clear pending', () => {
-  for (const key of ['overline', 'strike', 'colorPicker', 'clearPending']) {
+test('the dialog toolbar wires strike, overline, the colour chooser and the Clear menu', () => {
+  for (const key of [
+    'overline', 'strike', 'colorPicker', 'clear', 'clearCharacter',
+    'clearParagraph', 'clearAll', 'clearHint',
+  ]) {
     assert.ok(dialog.includes(`TEXT_FORMAT_DIALOG_KEYS.${key}`), key);
   }
   assert.ok(dialog.includes("attr: 'overline'"));
@@ -36,9 +40,14 @@ test('the dialog toolbar wires strike, overline, the colour chooser and clear pe
   assert.ok(dialog.includes('custom={mtextColorPayload}'));
   assert.ok(dialog.includes('value={mtextColorWire(color)}'));
   assert.ok(dialog.includes('const next = mtextColorFromWire(picked);'));
-  // Clear's title explains the paragraph gap; it is not a "Clear All" button.
-  assert.ok(dialog.includes('title={t(TEXT_FORMAT_DIALOG_KEYS.clearPending)}'));
-  assert.ok(dialog.includes('onFormat({ kind: \'clear\' })'));
+  // Clear is a real three-scope menu, not a character-only button pretending
+  // to be Clear All: each option dispatches its own change kind.
+  assert.ok(dialog.includes('data-testid="textedit-format-clear"'));
+  assert.ok(dialog.includes('title={t(TEXT_FORMAT_DIALOG_KEYS.clearHint)}'));
+  assert.ok(dialog.includes("onFormat({ kind: 'clear' })"));
+  assert.ok(dialog.includes("onFormat({ kind: 'clear-paragraph' })"));
+  assert.ok(dialog.includes("onFormat({ kind: 'clear-all' })"));
+  assert.equal(dialog.includes('clearPending'), false);
   // Every formatting button (the new toggles included) stays disabled while
   // there is no selection, the text is single-line, the markup is malformed or
   // the dialog is busy; the colour button additionally needs a valid colour.
@@ -121,7 +130,8 @@ test('the ribbon Formatting panel remains pending with honest copy', () => {
 test('the new dialog keys are bilingual and product-neutral', () => {
   for (const key of [
     'strike', 'overline', 'undo', 'redo', 'undoHint', 'redoHint',
-    'historyGroup', 'historyHint', 'colorPicker', 'clearPending',
+    'historyGroup', 'historyHint', 'colorPicker', 'clear', 'clearCharacter',
+    'clearParagraph', 'clearAll', 'clearHint',
   ]) {
     const catalogKey = TEXT_FORMAT_DIALOG_KEYS[key];
     for (const catalog of [zh, en]) {
