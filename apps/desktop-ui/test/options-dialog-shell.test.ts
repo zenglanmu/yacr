@@ -229,6 +229,7 @@ test('the unmodelled shells render official disabled placeholders plus the pendi
 test('every pre-2024 field is still editable on an official page', () => {
   // The full set is retained; the split only relocates rows.
   const retained = [
+    'theme',
     'backgroundModel', 'backgroundPaper', 'crosshairSize', 'grid', 'axes', 'selectionHighlight',
     'snapHints', 'gpuStorageDisabled', 'gpuBudgetPercent', 'msaaMode',
     'snapEnabled', 'hoverPreview', 'snapSpacing', 'pickboxSize', 'apertureSize', 'gripObjLimit',
@@ -298,6 +299,7 @@ test('requestOptionsTab keeps landing on a rendered page (old ids included)', as
 test('the dialog and its new model modules carry no hardcoded CJK', async () => {
   for (const file of [
     'components/OptionsDialog.tsx',
+    'options/options-omitted.ts',
     'options/options-pending.ts',
     'options/options-pending-fields.ts',
     'options/options-tables.ts',

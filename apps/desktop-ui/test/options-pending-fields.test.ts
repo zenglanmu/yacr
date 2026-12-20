@@ -241,6 +241,9 @@ test('system keeps the official 2024 group and field order', () => {
   assert.deepEqual(fieldLabels, SYSTEM_FIELD_LABELS);
   assert.equal(page.leadingActions, undefined);
   assert.equal(page.actions, undefined);
+  assert.equal(page.noticeKey, 'options.pending.system.note');
+  assert.match(en[page.noticeKey], /not modeled/i);
+  assert.ok(zh[page.noticeKey].trim().length > 0);
   assert.equal(zh['options.pending.system.group.hardware_acceleration'], '硬件加速');
   assert.equal(zh['options.pending.system.field.beep_on_error_in_user_input'], '用户输入时出错发出提示音');
 });
@@ -258,6 +261,9 @@ test('modeling3d keeps the official 2024 fields without repeating the real 3D dr
   assert.equal(crosshairLabels.kind, 'radio_group');
   assert.deepEqual(crosshairLabels.choices.map(choice => en[choice.labelKey]), MODELING3D_CHOICES);
   assert.equal(zh['options.pending.modeling3d.choice.use_custom_labels'], '使用自定义标签');
+  assert.equal(page.noticeKey, 'options.pending.modeling3d.note');
+  assert.match(en[page.noticeKey], /not modeled/i);
+  assert.ok(zh[page.noticeKey].trim().length > 0);
   // The real 3D orbit/gesture fields belong to the Drafting page, not here.
   const ids = new Set(page.groups.flatMap(group => group.fields.map(field => field.id)));
   for (const realId of ['orbit_sensitivity', 'orbit_pole_mode', 'pinch_pan_deadzone']) {
@@ -279,6 +285,9 @@ test('profiles keeps the official profile manager and action order', () => {
   assert.deepEqual(page.actions?.map(entry => en[entry.labelKey]), PROFILES_ACTIONS);
   assert.equal(zh['options.pending.profiles.action.set_current'], '置为当前');
   assert.equal(zh['options.pending.profiles.action.reset'], '重置');
+  assert.equal(page.noticeKey, 'options.pending.profiles.note');
+  assert.match(en[page.noticeKey], /not modeled/i);
+  assert.ok(zh[page.noticeKey].trim().length > 0);
 });
 
 test('pending descriptors are pure data with no write path or handler', () => {

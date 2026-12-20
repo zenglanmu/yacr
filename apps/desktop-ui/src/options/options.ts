@@ -33,7 +33,7 @@ export { UNIT_TOKENS, UNIT_FIELDS } from './unit-fields.ts';
 export type { OptionTab } from './options-tables.ts';
 export {
   ACIS_VERSIONS, DXF_VERSIONS, LOCALE_CHOICES, OPTIONS_FIELDS, OPTIONS_KEYS, OPTIONS_TAB_ALIASES,
-  OPTIONS_TABS, PLOT_FORMATS, SETTINGS_ERROR, WGPU_BACKENDS,
+  OPTIONS_TABS, PLOT_FORMATS, SETTINGS_ERROR, THEME_CHOICES, WGPU_BACKENDS,
 } from './options-tables.ts';
 
 export type { OptionsDraft, SettingWrite, SettingsSnapshot } from './options-draft.ts';

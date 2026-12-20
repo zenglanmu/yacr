@@ -113,6 +113,23 @@ export function applyTheme(theme: Theme): void {
 }
 
 /**
+ * Apply a theme the host has **confirmed**: a `cad_status.theme` value or a
+ * `cad_settings.theme` read back after an accepted write.
+ *
+ * This is the one place a confirmed value changes both the document attribute
+ * and the first-paint cache. An unknown value returns `null` and touches
+ * neither; a staged Options choice never calls this until the read-back shows
+ * the value, so a refused or invisible write cannot flip the interface.
+ */
+export function applyConfirmedTheme(value: unknown): Theme | null {
+  const theme = normalizeTheme(value);
+  if (theme === null) return null;
+  applyTheme(theme);
+  storeTheme(theme);
+  return theme;
+}
+
+/**
  * Follow the host theme and mirror it to the first-paint cache.
  *
  * A status without a theme (a recorded pre-theme payload, a test double) keeps
@@ -132,8 +149,7 @@ export function useHostTheme(hostTheme: unknown, surfaceMode?: string): Theme {
   useLayoutEffect(() => {
     if (!host) return;
     const cached = storedTheme();
-    applyTheme(host);
-    storeTheme(host);
+    applyConfirmedTheme(host);
     if (!domCanvasThemeReplayed && cached !== null
       && shouldReplayStoredTheme(host, surfaceMode, cached)) {
       domCanvasThemeReplayed = true;

@@ -51,6 +51,15 @@ export const WGPU_BACKENDS: readonly string[] = Object.freeze(['auto', 'vulkan',
 export const LOCALE_CHOICES: readonly string[] = Object.freeze(['zh-CN', 'en']);
 
 /**
+ * The two UI themes the host really draws (`"dark" | "light"`).
+ *
+ * The tokens are the host's `theme` setting values (the same closed set the
+ * theme toggle writes), default first. The dialog only reads and writes them;
+ * the theme is applied by `theme/theme.ts` after the host confirms it.
+ */
+export const THEME_CHOICES: readonly string[] = Object.freeze(['dark', 'light']);
+
+/**
  * The dialog's own catalog keys. The tab/field/help/unit/error keys live on the
  * descriptors below, so every catalog key has exactly one declaration site.
  */
@@ -164,6 +173,23 @@ export const OPTIONS_TAB_ALIASES: Readonly<Record<string, string>> = Object.free
  * specific one.
  */
 export const OPTIONS_FIELDS: readonly OptionField[] = Object.freeze<OptionField[]>([
+  {
+    // Official Display > Window Elements > Color theme. The host already
+    // persists `theme` (`dark`/`light`), reports it as `cad_settings.theme` and
+    // `cad_status.theme`, and applies the matching canvas backgrounds when the
+    // write lands. This row exposes that existing setting; it invents neither a
+    // new key nor a document property. A staged choice changes nothing until
+    // Apply/OK, and the theme is applied only after the read-back confirms it.
+    id: 'theme',
+    tab: 'display',
+    kind: 'select',
+    wire: 'theme',
+    key: 'theme',
+    choices: THEME_CHOICES,
+    choiceKeyPrefix: 'options.theme',
+    labelKey: 'options.field.theme',
+    helpKey: 'options.help.theme',
+  },
   {
     id: 'backgroundModel',
     tab: 'display',
