@@ -15,11 +15,11 @@ use serde_json::Value;
 use zip::ZipArchive;
 
 use cad_db::{
-    ChangeScope, DocumentIdentity, DocumentSnapshot, DocumentStore, DrawingDatabase,
-    DrawingDatabaseBuilder, Layout, MemorySink, MemorySource, PlotMargins, PlotPaperUnits,
-    PlotProvenance, PlotRotation, PlotSettingsRecord, PlotType, TableKind,
+    ChangeScope, DocumentSnapshot, DocumentStore, DrawingDatabase, DrawingDatabaseBuilder,
+    Layout, MemorySink, MemorySource, PlotMargins, PlotPaperUnits, PlotProvenance, PlotRotation,
+    PlotSettingsRecord, PlotType, TableKind,
 };
-use cad_domain::{DatabaseId, LayoutId, UnitContext};
+use cad_domain::{DatabaseId, DocumentIdentity, LayoutId, UnitContext};
 use cad_store_zip::{ZipDocumentStore, MANIFEST_ENTRY};
 
 use common::with_manifest;
