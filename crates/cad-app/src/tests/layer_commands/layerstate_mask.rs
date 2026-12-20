@@ -344,9 +344,16 @@ fn layerstate_restore_with_mask_override_applies_it_and_saves_it_preserving_unkn
     // A later plain restore uses the mask that was written back.
     swap_drawing(&mut app, base_layers(live.clone()));
     let outcome = restore(&mut app, &mut session, "Override").expect("RESTORE");
+    assert!(
+        outcome.diagnostics[0]
+            .message
+            .contains("restore mask 2052 (stored)"),
+        "{}",
+        outcome.diagnostics[0].message
+    );
     assert!(outcome.diagnostics[0]
         .message
-        .contains("restore mask 4 (stored)"));
+        .contains("unknown mask bits 0x800 ignored"));
     let after = layer_attributes(&app, LayerId(3));
     assert_eq!(after.locked, saved.locked);
     assert_eq!(

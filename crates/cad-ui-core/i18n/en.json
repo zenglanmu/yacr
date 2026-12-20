@@ -4767,7 +4767,7 @@
   "layers.states.saved": "Saved layer state {name}.",
   "layers.states.restored": "Restored layer state {name} (checked properties the live layer read exposes were verified).",
   "layers.states.restore_mask_unsupported_host": "This host reports no restore mask, so it cannot restore only the checked properties; keep all properties checked for the host's full-snapshot restore.",
-  "layers.states.restore_mismatch": "Restore of {name} is not confirmed: {property} of layer {layer} does not match the value saved in the state.",
+  "layers.states.restore_mismatch": "Restore of {name} is not confirmed: layer {layer} {property} does not match the value saved in the state.",
   "layers.states.restore_missing_layer": "Restore of {name} is not confirmed: saved layer {layer} is absent from the live layer table read-back.",
   "layers.states.restore_unconfirmed": "Restore of {name} is not confirmed: the live layer table read-back cannot check the selected properties (layer rows may be absent, or the checked properties are outside that read).",
   "layers.states.deleted": "Deleted layer state {name}.",
