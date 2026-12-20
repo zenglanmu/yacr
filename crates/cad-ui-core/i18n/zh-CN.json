@@ -7538,11 +7538,11 @@
   "toolpalettes.view.apply_to.current": "当前选项板",
   "toolpalettes.view.apply_to.all": "所有选项板",
   "toolpalettes.view.ok": "确定",
-  "toolpalettes.view.ok_hint": "应用该视图并关闭（图标 {px} 像素）",
+  "toolpalettes.view.ok_hint": "保存该视图并关闭（图标 {px} 像素）",
   "toolpalettes.view.cancel": "取消",
   "toolpalettes.view.none": "—",
   "toolpalettes.view.one_palette": "本版本只有一个选项板（块），因此两个“应用到”选择指向同一个选项板。",
-  "toolpalettes.view.note": "视图样式和图像大小只在本次会话内有效：本版本没有可把选项板显示设置随图纸保存的通道。",
+  "toolpalettes.view.note": "视图样式、图像大小和“应用到”保存在宿主的用户首选项（preference.json 的 toolPalettesView）中，重启后保持；不会写入图形。",
   "toolpalettes.tool_properties.title": "工具特性",
   "toolpalettes.tool_properties.image": "图像：",
   "toolpalettes.tool_properties.name": "名称：",
@@ -8983,5 +8983,8 @@
   "plot_style_table.column.screening": "淡显",
   "plot_style_table.column.grayscale": "灰度",
   "plot_style_table.column.pen": "笔号",
-  "system_variables.desc.zoomwheel": "控制鼠标滚轮缩放的方向：0（默认）向前滚动滚轮放大、向后滚动滚轮缩小；1 反转方向。参考实现保存于注册表，本构建把该值持久化到首选项文件的 zoomWheel 根键并在会话中镜像；读取和写入经 SETVAR ZOOMWHEEL / SYSVDLG ZOOMWHEEL。"
+  "system_variables.desc.zoomwheel": "控制鼠标滚轮缩放的方向：0（默认）向前滚动滚轮放大、向后滚动滚轮缩小；1 反转方向。参考实现保存于注册表，本构建把该值持久化到首选项文件的 zoomWheel 根键并在会话中镜像；读取和写入经 SETVAR ZOOMWHEEL / SYSVDLG ZOOMWHEEL。",
+  "toolpalettes.view.note_session": "此宿主未上报工具选项板视图偏好，因此视图样式、图像大小和“应用到”仅在本次会话内有效，不会保存。",
+  "toolpalettes.view.write_failed": "宿主拒绝保存视图选项：{error}",
+  "toolpalettes.tpstate_pending": "本版本未建模 TPSTATE、SHOWPALETTESTATE、PALETTEOPAQUE 和 *_TOOLPALETTEPATH 系统变量；窗口开关与停靠状态不持久化，只有视图偏好会被保存。"
 }

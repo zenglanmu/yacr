@@ -109,6 +109,7 @@ pub use session::{
     CadMeasurementEcho, CadMultilineStyleStatus, CadNamedUcsStatus, CadReferenceStatus,
     CadRuntimeAliasStatus, CadScaleStatus, CadSelection, CadSelectionRow, CadSession,
     CadSettingKey, CadSettingValue, CadSettings, CadStatus, CadSystemVariableStatus,
+    ToolPalettesViewSettings,
     CadTableStyleBorderStatus, CadTableStyleBordersStatus, CadTableStyleColorStatus,
     CadTableStyleRowStatus, CadTableStyleStatus, CadTextStyleStatus, CadUcs, CadViewStatus,
     LayerStateOption, TorientArgument, ZoomArgument, ARGUMENT_SELECTOR, COMMAND_ALIASES,

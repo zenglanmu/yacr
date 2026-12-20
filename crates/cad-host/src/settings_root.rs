@@ -1,7 +1,7 @@
-//! The host-owned appearance/navigation/notice preferences and the UI theme.
+//! The host-owned appearance/navigation/notice/display preferences and the UI theme.
 //!
 //! `theme`, `navbarVisible`, `navvcubeDisplay`, `viewCubeIn2d`,
-//! `viewCubeIn3d`, `formatNoticeEnabled`, `hatchAssoc` and
+//! `viewCubeIn3d`, `formatNoticeEnabled`, `toolPalettesView` and
 //! `vplayerOverridesMode` are **root-level**
 //! `preference.json` leaves outside the `ViewerConfig` schema (exactly like
 //! `wgpu_backend`). This
@@ -11,7 +11,9 @@
 
 use super::*;
 
-use crate::settings::{preference_persist_refusal, CadSettingValue, SETTINGS_INVALID_VALUE};
+use crate::settings::{
+    preference_persist_refusal, CadSettingValue, ToolPalettesViewSettings, SETTINGS_INVALID_VALUE,
+};
 
 // The renderer backend choice is the same kind of root preference: one leaf
 // outside the `ViewerConfig` schema. Its helpers live here with the others.
@@ -96,14 +98,15 @@ pub const HOST_ALLOWED_PATHS_JSON: &str = r#"{"ui":{"userCustomization":{"allowe
     "ui.quickProperties.minRows"
 ]}}}"#;
 
-/// The nine host-owned appearance/navigation/notice/sysvar preference keys.
+/// The twelve host-owned appearance/navigation/notice/sysvar/display preference
+/// keys.
 ///
 /// They are **root-level** leaves of `preference.json`, exactly like
 /// [`WGPU_BACKEND_PREFERENCE_KEY`]: they describe the React shell (theme,
-/// navigation bar, ViewCube, reverse-engineering notice), not the `ViewerConfig`
-/// scene schema, so they are not camelCased into a dotted viewer path and are
-/// not in [`HOST_ALLOWED_PATHS_JSON`].
-pub const ROOT_PREFERENCE_KEYS: [&str; 11] = [
+/// navigation bar, ViewCube, reverse-engineering notice, Tool Palettes View
+/// Options), not the `ViewerConfig` scene schema, so they are not camelCased
+/// into a dotted viewer path and are not in [`HOST_ALLOWED_PATHS_JSON`].
+pub const ROOT_PREFERENCE_KEYS: [&str; 12] = [
     "theme",
     "navbarVisible",
     "navvcubeDisplay",
@@ -120,9 +123,12 @@ pub const ROOT_PREFERENCE_KEYS: [&str; 11] = [
     "qpLocation",
     // `ZOOMWHEEL` (registry-scoped mouse-wheel zoom direction, default `0`).
     "zoomWheel",
+    // Tool Palettes View Options (`style`/`size`/`applyTo`; a display preference,
+    // never drawing data).
+    "toolPalettesView",
 ];
 
-/// The nine host-owned leaves, in the shape the host keeps in memory.
+/// The twelve host-owned leaves, in the shape the host keeps in memory.
 ///
 /// `None` means "the user never chose", which is exactly the documented default
 /// ([`HostSettings::theme`] etc.). Keeping `None` present-or-absent lets a real
@@ -150,6 +156,11 @@ pub(crate) struct RootPreferences {
     /// `QPLOCATION` (`qpLocation`, default `0`): `0` cursor-dependent or `1`
     /// static.
     pub(crate) qp_location: Option<u8>,
+    /// Tool Palettes View Options (`toolPalettesView`, default
+    /// `iconWithText`/`medium`/`currentPalette`): the three display choices the
+    /// View Options dialog persists. `None` = the user never chose one, so the
+    /// documented default applies and the leaf is absent from the file.
+    pub(crate) tool_palettes_view: Option<ToolPalettesViewSettings>,
 }
 
 impl RootPreferences {
@@ -207,9 +218,15 @@ impl RootPreferences {
     pub(crate) fn qp_location(&self) -> u8 {
         self.qp_location.unwrap_or(0)
     }
+
+    /// The Tool Palettes View Options preference, or the documented default
+    /// (`iconWithText` / `medium` / `currentPalette`).
+    pub(crate) fn tool_palettes_view(&self) -> ToolPalettesViewSettings {
+        self.tool_palettes_view.clone().unwrap_or_default()
+    }
 }
 
-/// Extract the nine host-owned leaves from a durable preference document.
+/// Extract the twelve host-owned leaves from a durable preference document.
 ///
 /// One malformed or absent leaf yields that leaf's default (`None` = "not
 /// chosen"), never an error and never a whole-document rejection: a preference
@@ -262,6 +279,15 @@ pub(crate) fn root_preferences_from_preference(text: &str) -> RootPreferences {
         .and_then(serde_json::Value::as_u64)
         .and_then(|value| u8::try_from(value).ok())
         .filter(|value| *value <= 1);
+    // The Tool Palettes View Options leaf is parsed strictly: exactly the three
+    // camelCase fields, each in its closed token set. A malformed leaf (bad
+    // JSON, a missing/extra field, an unknown token) is ignored as absent so the
+    // documented default applies — never partially applied or clamped.
+    let tool_palettes_view = document
+        .get("toolPalettesView")
+        .cloned()
+        .and_then(|value| serde_json::from_value::<ToolPalettesViewSettings>(value).ok())
+        .filter(ToolPalettesViewSettings::is_valid);
     RootPreferences {
         theme,
         navbar_visible,
@@ -274,10 +300,11 @@ pub(crate) fn root_preferences_from_preference(text: &str) -> RootPreferences {
         zoom_wheel,
         qp_mode,
         qp_location,
+        tool_palettes_view,
     }
 }
 
-/// Remove the nine host-owned leaves from a durable preference document.
+/// Remove the twelve host-owned leaves from a durable preference document.
 ///
 /// The store's allowed-path validation is strict, so the leaves are captured
 /// separately ([`root_preferences_from_preference`]) and stripped here before the
@@ -296,7 +323,7 @@ pub(crate) fn without_root_preferences(text: &str) -> String {
     serde_json::to_string(&document).unwrap_or_else(|_| text.to_string())
 }
 
-/// Merge the nine host-owned leaves into the projected preference document.
+/// Merge the twelve host-owned leaves into the projected preference document.
 ///
 /// `projected` is the store's allowed-leaf projection (exactly what the host
 /// persists). A chosen leaf is written at the root; an unchosen (`None`) leaf is
@@ -373,6 +400,19 @@ pub(crate) fn merge_root_preferences_into_preference(
         }
         None => {
             object.remove("qpLocation");
+        }
+    }
+    match &preferences.tool_palettes_view {
+        Some(view) => {
+            let value = serde_json::to_value(view).map_err(|error| {
+                CadError::InvalidInput(format!(
+                    "toolPalettesView preference is not JSON: {error}"
+                ))
+            })?;
+            object.insert("toolPalettesView".to_string(), value);
+        }
+        None => {
+            object.remove("toolPalettesView");
         }
     }
     serde_json::to_string(&document)
@@ -653,6 +693,32 @@ impl HostCore {
             .borrow_mut()
             .session
             .set_zoom_wheel_reversed(reversed);
+        Ok(())
+    }
+
+    /// Apply the Tool Palettes View Options preference: validate the strict
+    /// JSON-text payload, persist the root `toolPalettesView` leaf and keep the
+    /// in-memory mirror in step.
+    ///
+    /// All-or-nothing: a failed preference write restores the previous root
+    /// value and returns the real persistence error, so `cad_settings` never
+    /// reports a view the next start would lose. The drawing is never touched.
+    pub(crate) fn apply_tool_palettes_view(&self, value: &CadSettingValue) -> CadResult<()> {
+        let CadSettingValue::Text(text) = value else {
+            return Err(CadError::InvalidInput(SETTINGS_INVALID_VALUE.into()));
+        };
+        let Some(view) = ToolPalettesViewSettings::parse_json(text) else {
+            return Err(CadError::InvalidInput(SETTINGS_INVALID_VALUE.into()));
+        };
+        let previous = self
+            .root_preferences
+            .borrow_mut()
+            .tool_palettes_view
+            .replace(view);
+        if let Err(error) = self.persist_preference() {
+            self.root_preferences.borrow_mut().tool_palettes_view = previous;
+            return Err(preference_persist_refusal(&error));
+        }
         Ok(())
     }
 

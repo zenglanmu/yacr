@@ -3,6 +3,7 @@
 //! Split out of [`crate::settings`] so both files stay inside the file-size gate;
 //! the closed key table, its validation and the write path stay there.
 use super::*;
+use crate::settings::ToolPalettesViewSettings;
 
 /// The effective settings an Options dialog reads.
 ///
@@ -154,6 +155,11 @@ pub struct HostSettings {
     /// wheel handler reads the session mirror, so a write is live on the next
     /// notch; the drawing is untouched.
     pub zoom_wheel: bool,
+    /// Tool Palettes View Options (root `toolPalettesView` leaf, default
+    /// `iconWithText` / `medium` / `currentPalette`): the three display choices
+    /// the React palette's View Options dialog reads and writes through
+    /// `cad_settings` / `cad_set_setting`. A user preference, never drawing data.
+    pub tool_palettes_view: ToolPalettesViewSettings,
     /// Drawing unit token (`ui.units.drawingUnit`): `drawing` (default), `mm`,
     /// `cm`, `m`, `in` or `ft`.
     pub drawing_unit: String,
@@ -379,6 +385,7 @@ impl HostCore {
             view_cube_in_3d: self.root_preferences.borrow().view_cube_in_3d(),
             format_notice_enabled: self.root_preferences.borrow().format_notice_enabled(),
             zoom_wheel: self.root_preferences.borrow().zoom_wheel(),
+            tool_palettes_view: self.root_preferences.borrow().tool_palettes_view(),
             drawing_unit,
             display_unit,
             unit_precision,

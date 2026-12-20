@@ -270,8 +270,8 @@ pub use self::scene_load::{
     SCENE_LOAD_PREPARING, SCENE_LOAD_UNIT, SCENE_LOAD_UPLOADING,
 };
 pub use self::settings::{
-    CadSettingKey, CadSettingValue, CadSettings, SETTINGS_INVALID_PLOT_FORMAT,
-    SETTINGS_INVALID_VALUE, SETTINGS_UNKNOWN_KEY,
+    CadSettingKey, CadSettingValue, CadSettings, ToolPalettesViewSettings,
+    SETTINGS_INVALID_PLOT_FORMAT, SETTINGS_INVALID_VALUE, SETTINGS_UNKNOWN_KEY,
 };
 use self::status::{assemble_status, cad_tool, document_capabilities};
 pub use self::status::{
