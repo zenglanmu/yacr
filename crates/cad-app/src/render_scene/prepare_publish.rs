@@ -117,6 +117,18 @@ impl CadSceneController {
                             overlays.grip_size,
                             document,
                         ));
+                        // Live grip-drag ghost preview: transformed copies of
+                        // the selected entities' display batches (or the
+                        // `apply_grip` geometry for `Stretch`). Pure overlay;
+                        // the release commit remains the only write path.
+                        overlay.merge(grip_ghost_overlay(
+                            db,
+                            &overlays.selection,
+                            overlays.grip_ghost.as_ref(),
+                            document,
+                            stamp.clone(),
+                            fonts.clone(),
+                        ));
                     }
                     overlay.merge(preview_overlay(
                         overlays.measurement.as_ref(),

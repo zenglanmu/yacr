@@ -263,6 +263,36 @@ impl PartialEq for PointDisplayStyle {
     }
 }
 
+/// The live ghost preview of a grip drag: which mode transforms the selection,
+/// the session base/reference/target, and the hot handle for a `Stretch`.
+///
+/// This is pure session state, never geometry: the overlay builder resolves the
+/// selected entities read-only against the drawing and transforms copies of
+/// their display representations. Nothing here opens a transaction, writes the
+/// database or touches undo history; the release still commits through the
+/// ordinary command preflight.
+///
+/// The host only fills this while a **hot-session** drag of the hot handle is
+/// armed (see `cad-host`'s `grip_ghost_preview`); no session, no drag, a 3D view
+/// or a mode whose `Copy` form the commit refuses leaves it `None`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct GripGhostPreview {
+    /// The session mode whose transform the preview applies.
+    pub mode: crate::grips::GripMode,
+    /// The session base point (`Move` delta origin, rotation/scale centre,
+    /// mirror axis start).
+    pub base: Point3,
+    /// The reference arm start (`Rotate`) / dragged handle's stored position.
+    pub from: Point3,
+    /// The current drag target.
+    pub target: Point3,
+    /// Whether the session's `Copy` option is on (it changes only which commit
+    /// the release runs; the transformed ghost geometry is the same).
+    pub copy: bool,
+    /// The hot handle; `Stretch` previews this entity's `apply_grip` geometry.
+    pub grip: crate::grips::GripId,
+}
+
 /// The transient highlight / preview overlay inputs a host supplies.
 ///
 /// All fields are pure session state; none of them writes the database. An
@@ -334,9 +364,11 @@ pub struct OverlayInputs {
     /// One entry per grip, in whatever order the host enumerated the selection;
     /// `cad-app` never derives it from the database (see `crate::grips` for the
     /// handle model and `grip_markers` for the marker). While a grip is being
-    /// dragged the host replaces that entry with the current drag target, so a
-    /// moved marker **is** the drag preview. Grip *interaction* — hit testing,
-    /// dragging, commit — is not part of the overlay.
+    /// dragged in `Stretch`/`Move` the host replaces that entry with the current
+    /// drag target, so a moved marker **is** the drag-target preview;
+    /// `Rotate`/`Scale`/`Mirror` keep the marker on the real handle and feed the
+    /// transformed geometry through [`Self::grip_ghost`] instead. Grip
+    /// *interaction* — hit testing, dragging, commit — is not part of the overlay.
     ///
     /// Gated by [`OverlayVisibility::selection_highlight`] (grips only exist on a
     /// selection), so it needs no visibility leaf of its own. It participates in
@@ -345,6 +377,17 @@ pub struct OverlayInputs {
     /// [`Self::grip_world_per_px`] (the same derivation the press path hits
     /// with). Empty by default.
     pub grip_markers: Vec<Point3>,
+    /// Live ghost preview of the selected geometry during a hot-session grip
+    /// drag (`Stretch`/`Move`/`Rotate`/`Scale`/`Mirror`).
+    ///
+    /// Built into overlay batches by `grip_ghost_overlay` from the selected
+    /// entities' display representations, transformed by the session's current
+    /// parameters. Host-fed and `None` outside a hot-session drag, so a missing
+    /// preview is an explicit empty overlay rather than a fabricated one. It
+    /// participates in [`overlay_fingerprint`], so dragging the target rebuilds
+    /// only the transient overlay, never the base scene. Gated by
+    /// `visibility.selection_highlight`, the same gate as the grip markers.
+    pub grip_ghost: Option<GripGhostPreview>,
     /// The grip square size the markers are drawn with (`view.grip.size`,
     /// `GRIPSIZE`, in logical pixels). Defaults to the documented initial value
     /// ([`crate::grips::GRIP_SIZE_DEFAULT`]).
@@ -398,6 +441,7 @@ impl OverlayInputs {
             && self.snap_hints_input.is_empty()
             && self.point_markers.is_empty()
             && self.grip_markers.is_empty()
+            && self.grip_ghost.is_none()
     }
 }
 

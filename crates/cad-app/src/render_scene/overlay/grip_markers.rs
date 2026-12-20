@@ -13,10 +13,12 @@
 //! build without grip editing) simply passes an empty slice and gets no batch —
 //! an explicit empty overlay, never a fabricated one.
 //!
-//! Because the list is positional, the host also owns the drag preview: while a
-//! grip is being dragged it replaces that entry with the current drag target, so
-//! the **moved marker is the preview**. No second "ghost" marker and no extra
-//! preview input are needed.
+//! Because the list is positional, the host also owns the marker preview: while
+//! a `Stretch`/`Move` grip is being dragged it replaces that entry with the
+//! current drag target, so the **moved marker is the preview**. The transformed
+//! geometry ghost for every hot-session drag mode is a separate overlay input
+//! (`OverlayInputs::grip_ghost`, built by `grip_ghost_overlay`); this module
+//! still draws only hollow squares.
 //!
 //! **Grip interaction is not part of this module.** Hit testing, dragging,
 //! snapping and the commit/transaction path belong to `crate::grips` and the

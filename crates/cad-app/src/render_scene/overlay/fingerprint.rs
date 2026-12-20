@@ -135,6 +135,24 @@ pub fn overlay_fingerprint(inputs: &OverlayInputs) -> u64 {
         }
         None => 0u8.hash(&mut hasher),
     }
+    // Live grip-drag ghost preview: the mode, session transform parameters and
+    // hot handle all change the transformed overlay batches, so dragging the
+    // target must rebuild the transient overlay while the base stays resident.
+    8u8.hash(&mut hasher);
+    match &inputs.grip_ghost {
+        Some(ghost) => {
+            1u8.hash(&mut hasher);
+            ghost.mode.index().hash(&mut hasher);
+            ghost.copy.hash(&mut hasher);
+            ghost.grip.entity.0.hash(&mut hasher);
+            ghost.grip.kind.hash(&mut hasher);
+            ghost.grip.index.hash(&mut hasher);
+            hash_point(&mut hasher, ghost.base);
+            hash_point(&mut hasher, ghost.from);
+            hash_point(&mut hasher, ghost.target);
+        }
+        None => 0u8.hash(&mut hasher),
+    }
     hasher.finish()
 }
 

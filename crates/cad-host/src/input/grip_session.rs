@@ -91,15 +91,18 @@
 //!   A zero-length axis is a no-op with no transaction.
 //!
 //! All five modes are wired (`GRIP_MODE_WIRED` is all `true`); the pending
-//! refusal (`grip.mode_pending`) remains for a mode a host does not wire. There
-//! is no ghost preview: Rotate/Scale/Mirror commit on release, and their grip
-//! markers do not move while the drag is armed (see `grip_marker_positions`).
+//! refusal (`grip.mode_pending`) remains for a mode a host does not wire. A live
+//! ghost preview of the geometry a hot-session drag would commit is fed through
+//! [`HostCore::grip_ghost_preview`] into the transient overlay; the
+//! Rotate/Scale/Mirror grip markers still do not move while the drag is armed
+//! (see `grip_marker_positions`), and the ghost never writes the database.
 //!
 //! Nothing here re-derives geometry: the mode answer comes from `cad_app`, the
 //! commit goes through the command funnel, and the selection is the session's own.
 
 use super::*;
 use crate::core::GripDrag;
+use cad_app::render_scene::GripGhostPreview;
 use cad_app::grips::{
     grip_mode_is_wired, grips_for_entity, mirror_axis_is_degenerate, rotate_angle, rotate_is_noop,
     scale_factor, scale_is_noop, Grip, GripMode, GripSession, REASON_GRIP_COPY_PENDING,
@@ -124,6 +127,46 @@ impl HostCore {
     /// slot on its terminal paths).
     pub fn grip_session(&self) -> Option<GripSession> {
         self.navigation.grip_session.borrow().clone()
+    }
+
+    /// The live ghost-preview input for the armed grip drag, or `None`.
+    ///
+    /// A ghost exists only for a **2D drag of the hot handle inside a hot
+    /// session**; no session, no drag, a drag of another handle, a 3D view, or
+    /// a mode whose `Copy` form the release commit refuses all return `None`.
+    /// That keeps the preview from promising a write the release would reject.
+    ///
+    /// Pure state read: nothing is written, no transaction is opened, and the
+    /// release still commits through the ordinary command preflight. The grip
+    /// marker list keeps its own `Rotate`/`Scale`/`Mirror` stay-put gate.
+    pub(crate) fn grip_ghost_preview(&self) -> Option<GripGhostPreview> {
+        if self.mode_is_3d() {
+            return None;
+        }
+        let drag = *self.navigation.grip_drag.borrow()?;
+        let session = self.navigation.grip_session.borrow().clone()?;
+        if !session.contains(drag.id) {
+            return None;
+        }
+        // A stale hot handle (something else moved the geometry) would make the
+        // release refuse with `grip.stale_handle`; do not promise its preview.
+        if self.live_session_grip(&session).is_none() {
+            return None;
+        }
+        let mode = session.mode();
+        let copy = session.copy();
+        if copy && matches!(mode, GripMode::Stretch | GripMode::Rotate | GripMode::Scale) {
+            return None;
+        }
+        let base = session.base_point().unwrap_or(drag.from);
+        Some(GripGhostPreview {
+            mode,
+            base,
+            from: drag.from,
+            target: drag.to,
+            copy,
+            grip: drag.id,
+        })
     }
 
     /// Whether the `Base point` option is waiting for a point pick.

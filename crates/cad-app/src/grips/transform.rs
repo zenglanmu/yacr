@@ -45,7 +45,9 @@
 //! "is no-op" predicates therefore return `false` for a non-finite value so a
 //! NaN can never be swallowed as "nothing to do".
 
-use cad_domain::Point3;
+use cad_domain::{Point3, Transform3};
+
+use super::mode::GripMode;
 
 /// Below this absolute angle (radians) a grip rotation is the identity no-op.
 pub const GRIP_ROTATE_ANGLE_EPSILON: f64 = 1e-12;
@@ -120,6 +122,65 @@ fn wrap_angle(angle: f64) -> f64 {
         wrapped += TAU;
     }
     wrapped
+}
+
+/// The whole-selection affine transform a live ghost preview applies for
+/// `mode`, or `None` when the drag is a no-op, degenerate, or non-finite.
+///
+/// * `Stretch` is a per-handle geometry edit, not a selection transform, so it
+///   has no entry here (the preview applies `grips::apply_grip` instead).
+/// * `Move` translates by `target − base` (the release commit's delta).
+/// * `Rotate` rotates about `base` by [`rotate_angle`]`(base, from, target)` — the
+///   same reference arm the release commit uses.
+/// * `Scale` scales about `base` by [`scale_factor`]`(base, target)`.
+/// * `Mirror` reflects across the line `base → target`; the reflection has
+///   determinant `−1`, which the overlay batch converter balances by swapping
+///   triangle winding (see `render_scene::grip_ghost`).
+///
+/// This function is pure and never validates the release command: the commit
+/// still runs its own preflight and owns the transaction/undo entry. A `None`
+/// here means "draw no ghost", never "the release will succeed".
+#[must_use]
+pub fn ghost_transform(
+    mode: GripMode,
+    base: Point3,
+    from: Point3,
+    target: Point3,
+) -> Option<Transform3> {
+    let finite = |point: Point3| {
+        point.x.is_finite() && point.y.is_finite() && point.z.is_finite()
+    };
+    if !finite(base) || !finite(from) || !finite(target) {
+        return None;
+    }
+    match mode {
+        GripMode::Stretch => None,
+        GripMode::Move => {
+            let delta = Point3 {
+                x: target.x - base.x,
+                y: target.y - base.y,
+                z: target.z - base.z,
+            };
+            let moved = delta.x != 0.0 || delta.y != 0.0 || delta.z != 0.0;
+            moved.then(|| Transform3::translation(delta))
+        }
+        GripMode::Rotate => {
+            let angle = rotate_angle(base, from, target);
+            (!rotate_is_noop(angle)).then(|| crate::draw_tool::rotation_transform(base, angle))
+        }
+        GripMode::Scale => {
+            let factor = scale_factor(base, target);
+            (factor > 0.0 && !scale_is_noop(factor))
+                .then(|| crate::draw_tool::scale_transform(base, factor))
+        }
+        GripMode::Mirror => {
+            if mirror_axis_is_degenerate(base, target) {
+                None
+            } else {
+                crate::draw_tool::mirror_transform(base, target).ok()
+            }
+        }
+    }
 }
 
 #[cfg(test)]
@@ -252,5 +313,61 @@ mod tests {
             point(0.0, 0.0, 0.0),
             point(f64::NAN, 0.0, 0.0)
         ));
+    }
+
+    /// The ghost transform matches the release commit's parameters for every
+    /// whole-selection mode, and no-op/degenerate drags produce no transform.
+    #[test]
+    fn ghost_transform_matches_the_mode_parameters_and_skips_noops() {
+        let base = point(1.0, 2.0, 0.0);
+        let moved = ghost_transform(
+            GripMode::Move,
+            base,
+            base,
+            point(4.0, 6.0, 0.0),
+        )
+        .expect("a real move");
+        let mapped = moved.apply_point(point(0.0, 0.0, 0.0));
+        assert!(close(mapped.x, 3.0) && close(mapped.y, 4.0), "{mapped:?}");
+
+        let rotated = ghost_transform(
+            GripMode::Rotate,
+            base,
+            point(2.0, 2.0, 0.0),
+            point(1.0, 3.0, 0.0),
+        )
+        .expect("a quarter turn");
+        let mapped = rotated.apply_point(point(2.0, 2.0, 0.0));
+        assert!(close(mapped.x, 1.0) && close(mapped.y, 3.0), "{mapped:?}");
+
+        // Distance 5 from the base: uniform scale by 5 about the base.
+        let scaled =
+            ghost_transform(GripMode::Scale, base, base, point(4.0, 6.0, 0.0)).expect("scale 5");
+        let mapped = scaled.apply_point(point(2.0, 2.0, 0.0));
+        assert!(close(mapped.x, 6.0), "{mapped:?}");
+        assert!(close(mapped.y, 2.0), "{mapped:?}");
+
+        // Reflection across the +Y axis through (0, 0): x → −x.
+        let mirrored = ghost_transform(
+            GripMode::Mirror,
+            point(0.0, 0.0, 0.0),
+            point(0.0, 0.0, 0.0),
+            point(0.0, 1.0, 0.0),
+        )
+        .expect("a real reflection");
+        assert!(mirrored.determinant() < 0.0);
+        let mapped = mirrored.apply_point(point(2.0, 3.0, 0.0));
+        assert!(close(mapped.x, -2.0) && close(mapped.y, 3.0), "{mapped:?}");
+
+        // No-ops, degenerate axes and non-finite points draw nothing.
+        assert!(ghost_transform(GripMode::Move, base, base, base).is_none());
+        assert!(ghost_transform(GripMode::Rotate, base, base, base).is_none());
+        assert!(ghost_transform(GripMode::Scale, base, base, base).is_none());
+        assert!(ghost_transform(GripMode::Scale, base, base, point(2.0, 2.0, 0.0)).is_none());
+        assert!(ghost_transform(GripMode::Mirror, base, base, base).is_none());
+        assert!(ghost_transform(GripMode::Stretch, base, base, point(5.0, 5.0, 0.0)).is_none());
+        assert!(
+            ghost_transform(GripMode::Move, base, base, point(f64::NAN, 0.0, 0.0)).is_none()
+        );
     }
 }

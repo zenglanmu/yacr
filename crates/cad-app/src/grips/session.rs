@@ -56,9 +56,11 @@
 //!
 //! All five modes are wired today ([`GRIP_MODE_WIRED`] is all `true`); the
 //! pending answer ([`REASON_GRIP_MODE_PENDING`]) remains the capability answer
-//! for a mode a host does not wire. There is still no ghost preview of the
-//! transformed geometry: Rotate/Scale/Mirror commit on release and their grip
-//! markers do not move while the drag is armed.
+//! for a mode a host does not wire. A live ghost preview of the transformed
+//! geometry is supplied separately by the host (`OverlayInputs::grip_ghost`) and
+//! built read-only by `render_scene::grip_ghost_overlay`; the Rotate/Scale/Mirror
+//! grip markers still stay on the real handle while the drag is armed, and the
+//! ghost never replaces the release command's preflight or transaction.
 //!
 //! [`grip_mode_is_wired`] / [`GRIP_MODE_WIRED`] are that single answer, and every
 //! consumer (the host commit path, `cad_status.gripSession`, the shortcut menu)
