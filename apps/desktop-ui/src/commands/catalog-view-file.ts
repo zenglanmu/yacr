@@ -201,7 +201,9 @@ export const VIEW_FILE_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.
   // LOGFILEON and LOGFILEOFF are one session token (no log file is written);
   // DWGPROPS is a read-only document report, DWFFORMAT is a read-only capability
   // report, EXPORTPDF writes the multi-page layout PDF through the host file
-  // channel (bare form opens the path prompt); the rest are stable named
+  // channel (bare form opens the path prompt), and PUBLISH opens the Publish
+  // Sheets dialog / publishes the selected layouts with `PUBLISH PDF ...`
+  // (bare host PUBLISH and `-PUBLISH` stay refusals); the rest are stable named
   // refusals. Appended last so no shipped row moves.
   { id: 'DWGLOG', labelKey: 'draw.kind.dwglog', icon: 'save', group: 'file' },
   { id: 'LOGFILEON', labelKey: 'draw.kind.logfileon', icon: 'save', group: 'file' },

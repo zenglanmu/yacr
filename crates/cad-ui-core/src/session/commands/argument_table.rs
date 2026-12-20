@@ -244,6 +244,11 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     // page of a multi-page PDF written through the host file channel. The bare
     // selector keeps its read-only report (and opens the chrome dialog).
     "EXPORTPDF",
+    // `PUBLISH PDF <path.pdf> [layout...]`: the PDF subset of PUBLISH — the
+    // selected paper layouts, in the given order, become one multi-page PDF
+    // through the same host file channel. The bare selector, `-PUBLISH` and the
+    // other batch-publish forms keep their existing named refusals.
+    "PUBLISH",
     VIEW_SELECTOR,
     VIEWGO_SELECTOR,
     VIEWSOURCE_SELECTOR,

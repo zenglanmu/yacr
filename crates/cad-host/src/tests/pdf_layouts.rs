@@ -346,3 +346,98 @@ pub(crate) fn export_pdf_layouts_applies_the_pdf_include_layers_preference_to_ev
     // One BDC wrapper per layered path (the model line and the two paper lines).
     assert_eq!(text.matches(" BDC\n").count(), 3, "{text}");
 }
+
+#[test]
+pub(crate) fn export_pdf_layouts_selected_follows_the_given_order_and_subset() {
+    let files = Rc::new(SyncSaveFiles::default());
+    let core = core_with_caps(files, capabilities(false));
+    install_multi_sheet_drawing(&core);
+    let before = core
+        .controller
+        .borrow()
+        .drawing()
+        .expect("fixture drawing")
+        .revision();
+
+    let export = core
+        .export_pdf_layouts_selected(&[cad_domain::LayoutId(2), cad_domain::LayoutId(1)])
+        .unwrap();
+    assert_eq!(
+        export.page_names,
+        vec!["Layout2", "Layout1"],
+        "the selected order is the page order"
+    );
+    assert!(export.skipped_empty.is_empty());
+    assert_eq!(export.dropped, 0);
+    let text = String::from_utf8_lossy(&export.bytes).into_owned();
+    assert!(text.starts_with("%PDF-1.4\n"), "{text}");
+    assert!(
+        text.contains("/Type /Pages /Kids [3 0 R 5 0 R] /Count 2"),
+        "{text}"
+    );
+    let rotated = text
+        .find("/MediaBox [0 0 842.25 595.5]")
+        .expect("Layout2 page box");
+    let portrait = text
+        .find("/MediaBox [0 0 595.5 842.25]")
+        .expect("Layout1 page box");
+    assert!(rotated < portrait, "Layout2 is page 1: {text}");
+    let layout2 = expected_page_content(&core, 2);
+    let layout1 = expected_page_content(&core, 1);
+    let layout2_at = text.find(&layout2).expect("Layout2 content stream");
+    let layout1_at = text.find(&layout1).expect("Layout1 content stream");
+    assert!(layout2_at < layout1_at, "page content follows the order");
+
+    let single = core
+        .export_pdf_layouts_selected(&[cad_domain::LayoutId(4)])
+        .unwrap();
+    assert_eq!(single.page_names, vec!["ViewportOnly"]);
+    let single_text = String::from_utf8_lossy(&single.bytes).into_owned();
+    assert!(
+        single_text.contains("/Type /Pages /Kids [3 0 R] /Count 1"),
+        "{single_text}"
+    );
+    assert!(
+        single_text.contains(&expected_page_content(&core, 4)),
+        "the viewport-only layout carries its model content through the viewport"
+    );
+
+    let after = core
+        .controller
+        .borrow()
+        .drawing()
+        .expect("fixture drawing")
+        .revision();
+    assert_eq!(after, before, "selected export is a pure read");
+}
+
+#[test]
+pub(crate) fn export_pdf_layouts_selected_refuses_model_duplicate_unknown_and_empty_layouts() {
+    let files = Rc::new(SyncSaveFiles::default());
+    let core = core_with_caps(files, capabilities(false));
+    install_multi_sheet_drawing(&core);
+
+    let empty_error = match core.export_pdf_layouts_selected(&[]) {
+        Ok(_) => panic!("an empty selection must be refused"),
+        Err(error) => format!("{error:?}"),
+    };
+    assert!(
+        empty_error.contains("publish.no_layout"),
+        "an empty selection is refused: {empty_error}"
+    );
+    for (ids, code) in [
+        (vec![cad_domain::LayoutId(0)], "publish.model_space"),
+        (
+            vec![cad_domain::LayoutId(1), cad_domain::LayoutId(1)],
+            "publish.duplicate_layout",
+        ),
+        (vec![cad_domain::LayoutId(99)], "publish.unknown_layout"),
+        (vec![cad_domain::LayoutId(3)], "publish.empty_layout"),
+    ] {
+        let error = match core.export_pdf_layouts_selected(&ids) {
+            Ok(_) => panic!("{ids:?} must be refused"),
+            Err(error) => format!("{error:?}"),
+        };
+        assert!(error.contains(code), "{ids:?}: {error}");
+    }
+}

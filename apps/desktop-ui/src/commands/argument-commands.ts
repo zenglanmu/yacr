@@ -795,4 +795,17 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
       return path.toLowerCase().endsWith('.pdf');
     },
   }),
+  /**
+   * `PUBLISH PDF <path.pdf> [layout...]`: publish the selected paper-space
+   * layouts, in the given order, to one multi-page PDF through the host file
+   * channel. The host owns the grammar and every named refusal (`publish.path`,
+   * `publish.unknown_layout`, `publish.dsd.unsupported`, ...), so this
+   * predicate admits any non-empty tail instead of turning a named host answer
+   * into `command.unsupported`. Bare `PUBLISH` opens the chrome Publish Sheets
+   * dialog; `-PUBLISH` is not an argument form and keeps its Wave 6 refusal.
+   * Appended last so no shipped row moves.
+   */
+  PUBLISH: Object.freeze({
+    parse: (argument: string) => argument.trim() !== '',
+  }),
 });

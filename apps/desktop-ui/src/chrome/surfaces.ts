@@ -150,6 +150,11 @@ export interface ChromeSurfaceState {
    */
   readonly exportPdf: boolean;
   /**
+   * The Publish Sheets dialog (bare `PUBLISH`; `PUBLISH PDF <path.pdf>
+   * [layout...]` and `-PUBLISH` stay the host's typed/router commands).
+   */
+  readonly publish: boolean;
+  /**
    * The Input Search Options dialog (bare `INPUTSEARCHOPTIONS` or the command
    * line's right-click menu). A local-preference dialog: no document needed.
    */
@@ -220,6 +225,7 @@ const CLOSED: ChromeSurfaceState = Object.freeze({
   purge: false,
   plot: false,
   exportPdf: false,
+  publish: false,
   inputSearchOptions: false,
   classicXref: false,
   classicPanel: null,
@@ -626,6 +632,17 @@ export function openExportPdf(): void {
 export function closeExportPdf(): void {
   if (!state.exportPdf) return;
   publish({ ...state, exportPdf: false });
+}
+
+/** Open the Publish Sheets dialog, closing other chrome floats. */
+export function openPublish(): void {
+  publish({ ...CLOSED, publish: true, quickViewRevision: state.quickViewRevision });
+}
+
+/** Close the Publish Sheets dialog; already closed is a success. */
+export function closePublish(): void {
+  if (!state.publish) return;
+  publish({ ...state, publish: false });
 }
 
 /** Open the Input Search Options dialog, closing other chrome floats. */

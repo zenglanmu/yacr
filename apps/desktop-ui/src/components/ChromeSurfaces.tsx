@@ -48,6 +48,7 @@ import {
   closePurge,
   closePlot,
   closeExportPdf,
+  closePublish,
   closeInputSearchOptions,
   closeQuickView,
   closeSqlConsole,
@@ -95,6 +96,7 @@ import { MaterialsEditorDialog } from './MaterialsEditorDialog.tsx';
 import { PurgeDialog } from './PurgeDialog.tsx';
 import { PlotDialog } from './PlotDialog.tsx';
 import { ExportPdfDialog } from './ExportPdfDialog.tsx';
+import { PublishDialog } from './PublishDialog.tsx';
 import { InputSearchOptionsDialog } from './InputSearchOptionsDialog.tsx';
 import { FindReplaceDialog } from './FindReplaceDialog.tsx';
 import { NamedViewsDialog } from './NamedViewsDialog.tsx';
@@ -164,6 +166,7 @@ export function ChromeSurfaces() {
       {state.purge ? <PurgeDialog onClose={closePurge} /> : null}
       {state.plot ? <PlotDialog onClose={closePlot} /> : null}
       {state.exportPdf ? <ExportPdfDialog onClose={closeExportPdf} /> : null}
+      {state.publish ? <PublishDialog onClose={closePublish} /> : null}
       {state.inputSearchOptions ? (
         <InputSearchOptionsDialog
           preferences={inputSearch}
