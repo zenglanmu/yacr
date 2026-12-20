@@ -71,7 +71,10 @@ fn viewport_off_round_trips_and_the_default_omits_the_key() {
         .tables
         .get(TableKind::Layouts)
         .expect("layouts table");
-    assert_eq!(rows[0]["viewports"][0]["off"], serde_json::Value::Bool(true));
+    assert_eq!(
+        rows[0]["viewports"][0]["off"],
+        serde_json::Value::Bool(true)
+    );
     let hydrated = DrawingDatabase::from_snapshot(&off_snapshot).expect("hydrate");
     let row = &hydrated.layout(LayoutId(1)).expect("layout").viewports[0];
     assert!(row.off, "off survived the round trip");
@@ -100,11 +103,7 @@ fn maxactvp_round_trips_default_is_omitted_and_range_is_enforced() {
     let default_snapshot = snapshot(&default_db);
     assert!(!default_snapshot.has_viewport_p2());
     assert!(
-        default_snapshot
-            .header
-            .variables
-            .get("maxactvp")
-            .is_none(),
+        default_snapshot.header.variables.get("maxactvp").is_none(),
         "the default 64 omits the header key"
     );
 
@@ -130,7 +129,10 @@ fn maxactvp_round_trips_default_is_omitted_and_range_is_enforced() {
         let error = db
             .set_max_act_viewports(bad, TransactionId(1), "bad")
             .expect_err("out-of-range MAXACTVP is refused");
-        assert!(error.to_string().contains("maxactvp.out_of_range"), "{error}");
+        assert!(
+            error.to_string().contains("maxactvp.out_of_range"),
+            "{error}"
+        );
     }
     assert_eq!(db.revision(), before, "refusals change nothing");
 

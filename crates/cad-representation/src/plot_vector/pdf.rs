@@ -156,9 +156,7 @@ pub fn render_pdf(document: &VectorDocument) -> CadResult<Vec<u8>> {
         objects.push(b"<< /Type /ExtGState /ca 1 /CA 1 >>".to_vec());
     }
     for layer in &layers {
-        objects.push(
-            format!("<< /Type /OCG /Name {} >>", pdf_text_string(layer)).into_bytes(),
-        );
+        objects.push(format!("<< /Type /OCG /Name {} >>", pdf_text_string(layer)).into_bytes());
     }
 
     let mut buffer: Vec<u8> = Vec::new();

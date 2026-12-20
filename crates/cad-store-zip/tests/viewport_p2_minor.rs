@@ -140,13 +140,7 @@ fn an_off_viewport_is_written_at_minor_sixty_seven_and_reads_back() {
         .expect("layouts table");
     assert_eq!(rows[0]["viewports"][0]["off"], Value::Bool(true));
     let reopened = DrawingDatabase::from_snapshot(&loaded.snapshot).expect("reopen");
-    assert!(
-        reopened
-            .layout(LayoutId(1))
-            .expect("layout")
-            .viewports[0]
-            .off
-    );
+    assert!(reopened.layout(LayoutId(1)).expect("layout").viewports[0].off);
 }
 
 #[test]

@@ -311,7 +311,9 @@ impl DocumentSnapshot {
                 row.get("viewports")
                     .and_then(serde_json::Value::as_array)
                     .is_some_and(|viewports| {
-                        viewports.iter().any(|viewport| viewport.get("off").is_some())
+                        viewports
+                            .iter()
+                            .any(|viewport| viewport.get("off").is_some())
                     })
             })
         });

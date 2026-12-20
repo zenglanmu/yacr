@@ -93,10 +93,10 @@ pub use layer_states::{
 pub(crate) use layout_edit::{validate_viewport_frames, validate_viewport_frames_after_batch};
 pub use layout_edit::{LayoutPatch, LayoutRow, ILLEGAL_LAYOUT_NAME_CHARS, MAX_LAYOUT_NAME_CHARS};
 pub use linetype_edit::LinetypePatch;
+pub use material::MaterialPatch;
 pub use max_act_viewports::{
     DEFAULT_MAX_ACT_VIEWPORTS, MAX_MAX_ACT_VIEWPORTS, MIN_MAX_ACT_VIEWPORTS,
 };
-pub use material::MaterialPatch;
 pub use multiline_style::{
     DocumentMultilineStyles, MultilineStyleEntry, DEFAULT_MULTILINE_SPACING,
     DEFAULT_MULTILINE_STYLE_NAME, MULTILINE_STYLE_CAP, MULTILINE_STYLE_NAME_MAX_CHARS,

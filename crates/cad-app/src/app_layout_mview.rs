@@ -79,9 +79,8 @@ impl Application {
                     hide_plot,
                     off,
                     viewport,
-                } => {
-                    self.mview_viewport_state(session, command, *locked, *hide_plot, *off, *viewport)
-                }
+                } => self
+                    .mview_viewport_state(session, command, *locked, *hide_plot, *off, *viewport),
                 _ => Err(CadError::InvalidInput(
                     "mview.invalid_payload: MVIEW takes viewport corners or a ViewportState \
                      layout payload"
@@ -257,7 +256,7 @@ impl Application {
             return Err(CadError::InvalidInput(
                 "mview.invalid_payload: MVIEW viewport state needs a locked, hide_plot or off \
                  value"
-                .into(),
+                    .into(),
             ));
         }
         let layout_id = require_paper_space(session, "mview")?;

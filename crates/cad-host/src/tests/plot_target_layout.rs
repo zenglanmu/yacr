@@ -277,11 +277,8 @@ pub(crate) fn pdf_plot_include_layers_setting_controls_optional_content_groups()
     assert!(!plain_text.contains("/Type /OCG"), "{plain_text}");
 
     // Opt in: the next PDF plot carries the WALLS layer as an OCG.
-    core.apply_setting(
-        CadSettingKey::PdfIncludeLayers,
-        CadSettingValue::Bool(true),
-    )
-    .unwrap();
+    core.apply_setting(CadSettingKey::PdfIncludeLayers, CadSettingValue::Bool(true))
+        .unwrap();
     core.request_plot().unwrap();
     let layered = files.written.borrow()[1].clone();
     assert!(layered.0.ends_with(".pdf"));

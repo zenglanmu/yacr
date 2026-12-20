@@ -297,9 +297,8 @@ pub(crate) fn off_viewport_hides_model_content_in_display_and_plot_but_keeps_the
         display_ids.contains(&103),
         "off keeps the viewport frame visible: {display_ids:?}"
     );
-    let plot =
-        crate::build_paper_space_plot(&registry, &database, LayoutId(3), &context, &visible)
-            .unwrap();
+    let plot = crate::build_paper_space_plot(&registry, &database, LayoutId(3), &context, &visible)
+        .unwrap();
     let plot_ids = plotted_ids(&plot);
     assert!(
         !plot_ids.contains(&1),
@@ -354,9 +353,8 @@ pub(crate) fn maxactvp_limits_display_active_viewports_but_never_the_plot() {
         display.diagnostics
     );
 
-    let plot =
-        crate::build_paper_space_plot(&registry, &limited, LayoutId(5), &context, &visible)
-            .unwrap();
+    let plot = crate::build_paper_space_plot(&registry, &limited, LayoutId(5), &context, &visible)
+        .unwrap();
     let plot_ids = plotted_ids(&plot);
     assert!(
         plot_ids.contains(&1) && plot_ids.contains(&6),

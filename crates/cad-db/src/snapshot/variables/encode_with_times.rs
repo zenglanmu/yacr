@@ -65,10 +65,7 @@ pub(crate) fn encode_with_times(
     // value writes the key, so an ordinary document keeps its lower minor and
     // byte-identical header (the key is gated at minor 67).
     if db.max_act_viewports != crate::DEFAULT_MAX_ACT_VIEWPORTS {
-        map.insert(
-            "maxactvp".to_string(),
-            Value::from(db.max_act_viewports),
-        );
+        map.insert("maxactvp".to_string(), Value::from(db.max_act_viewports));
     }
     // File-level drawing settings and named UCS are opt-in too: a default
     // document writes neither key, so old archives stay byte-identical to the

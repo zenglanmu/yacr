@@ -420,18 +420,18 @@ impl ParsedAssignments {
                 }
                 "MAXACTVP" => {
                     let text = value.trim();
-                    let parsed_value = if !text.is_empty()
-                        && text.bytes().all(|byte| byte.is_ascii_digit())
-                    {
-                        text.parse::<u16>()
-                            .ok()
-                            .filter(|value| (1..=256).contains(value))
-                    } else {
-                        None
-                    };
-                    parsed.max_act_viewports = Some(parsed_value.ok_or_else(|| {
-                        invalid_value(&name, value, "one integer in 1..=256")
-                    })?);
+                    let parsed_value =
+                        if !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit()) {
+                            text.parse::<u16>()
+                                .ok()
+                                .filter(|value| (1..=256).contains(value))
+                        } else {
+                            None
+                        };
+                    parsed.max_act_viewports =
+                        Some(parsed_value.ok_or_else(|| {
+                            invalid_value(&name, value, "one integer in 1..=256")
+                        })?);
                 }
                 "GRID" | "SNAP" | "ORTHO" => {
                     let enabled = parse_bool(value)

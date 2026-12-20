@@ -278,7 +278,11 @@ pub(crate) fn setvar_and_sysvdlg_maxactvp_write_the_drawing_header() {
         let controller = session.core.controller.borrow();
         controller.drawing().expect("the document").revision()
     };
-    for invalid in ["SETVAR MAXACTVP 0", "SETVAR MAXACTVP 257", "SETVAR MAXACTVP x"] {
+    for invalid in [
+        "SETVAR MAXACTVP 0",
+        "SETVAR MAXACTVP 257",
+        "SETVAR MAXACTVP x",
+    ] {
         let error = session.command(invalid).expect_err("out-of-range MAXACTVP");
         assert!(error.contains("1..=256"), "{invalid}: {error}");
     }

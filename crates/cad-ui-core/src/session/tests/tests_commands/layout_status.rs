@@ -92,7 +92,10 @@ fn no_document_reports_no_layout_tabs_and_model_space() {
     assert!(status.max_active_viewports.is_none());
     let value = serde_json::to_value(&status).expect("the status serializes");
     assert!(value.get("viewport").is_none(), "absent key is omitted");
-    assert!(value.get("maxActiveViewports").is_none(), "absent key is omitted");
+    assert!(
+        value.get("maxActiveViewports").is_none(),
+        "absent key is omitted"
+    );
     assert_eq!(value["layouts"], serde_json::json!([]));
     assert_eq!(value["activeSpace"], serde_json::json!({"kind": "model"}));
 }

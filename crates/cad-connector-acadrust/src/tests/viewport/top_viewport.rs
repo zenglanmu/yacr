@@ -134,7 +134,10 @@ pub(crate) fn sheet_viewport_is_not_a_content_viewport_and_off_state_is_imported
     off.status.is_on = false;
     let pv = paper_viewport(&off, &doc).expect("an off viewport is a content row");
     assert!(pv.off, "the cleared on bit imports as off");
-    assert_eq!(pv.frame, None, "the frame link is resolved by the later pass");
+    assert_eq!(
+        pv.frame, None,
+        "the frame link is resolved by the later pass"
+    );
     assert_eq!(pv.completeness, Completeness::Complete);
 
     // Explicit off bit (DXF group 90 `0x20000`) while the legacy on bit stays

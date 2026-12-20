@@ -274,8 +274,7 @@ impl CadSession {
             // records one header revision (no undo step).
             "MAXACTVP" => {
                 let text = value.trim();
-                let parsed = if !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit())
-                {
+                let parsed = if !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit()) {
                     text.parse::<u16>()
                         .ok()
                         .filter(|value| (1..=256).contains(value))

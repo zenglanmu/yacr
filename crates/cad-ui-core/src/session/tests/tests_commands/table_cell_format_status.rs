@@ -13,7 +13,11 @@ use std::rc::Rc;
 use super::super::super::*;
 use super::super::test_support::*;
 
-fn table_cell_session() -> (CadSession, EntityId, cad_app::table_cell::TableCellSelection) {
+fn table_cell_session() -> (
+    CadSession,
+    EntityId,
+    cad_app::table_cell::TableCellSelection,
+) {
     let session = session(Rc::new(FakeFiles {
         events: RefCell::new(Vec::new()),
     }));
@@ -50,7 +54,10 @@ fn table_cell_projects_the_stored_data_format_triple_verbatim() {
     // A freshly created cell carries the model's default triple, and the
     // projection says so instead of omitting the block.
     let status = session.snapshot(None, None, 0);
-    let block = status.table_cell.as_ref().expect("the picked cell is projected");
+    let block = status
+        .table_cell
+        .as_ref()
+        .expect("the picked cell is projected");
     assert_eq!(block.entity_id, table_id.0.to_string());
     assert_eq!(block.format.data_type, "General");
     assert_eq!(block.format.unit_type, "Unitless");
@@ -76,7 +83,10 @@ fn table_cell_projects_the_stored_data_format_triple_verbatim() {
     let value = serde_json::to_value(&status).unwrap();
     assert_eq!(value["tableCell"]["format"]["dataType"], "Decimal Number");
     assert_eq!(value["tableCell"]["format"]["unitType"], "Distance");
-    assert_eq!(value["tableCell"]["format"]["formatString"], "%lu2%pr2%th44");
+    assert_eq!(
+        value["tableCell"]["format"]["formatString"],
+        "%lu2%pr2%th44"
+    );
 }
 
 #[test]
@@ -106,7 +116,10 @@ fn table_cell_format_stays_readable_while_the_format_is_locked() {
     let error = session
         .command("TABLEDIT FORMAT 2 2 FMT %lu2%pr2")
         .expect_err("a format-locked cell refuses TABLEDIT FORMAT");
-    assert!(error.contains("tabledit.format_locked"), "unexpected refusal: {error}");
+    assert!(
+        error.contains("tabledit.format_locked"),
+        "unexpected refusal: {error}"
+    );
     let status = session.snapshot(None, None, 0);
     assert_eq!(
         status

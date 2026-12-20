@@ -274,11 +274,7 @@ fn collect_vector_document(
     let background = document.background;
     for mask in &masks {
         let mut fill = if mask.extra_rings.is_empty() {
-            VectorPath::polygon(
-                mask.boundary.clone(),
-                background,
-                mask.opacity,
-            )
+            VectorPath::polygon(mask.boundary.clone(), background, mask.opacity)
         } else {
             // The boundary first, then the covering page ring: under even-odd the
             // union order is irrelevant, and keeping the entity's own ring first

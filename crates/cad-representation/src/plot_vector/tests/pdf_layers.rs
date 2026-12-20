@@ -23,16 +23,8 @@ fn line_entity(id: u128, layer_id: u128, y: f64) -> DbEntity {
         layer: LayerId(layer_id),
         space: SpaceId::Model,
         geometry: SemanticGeometry::Line {
-            start: Point3 {
-                x: 10.0,
-                y,
-                z: 0.0,
-            },
-            end: Point3 {
-                x: 40.0,
-                y,
-                z: 0.0,
-            },
+            start: Point3 { x: 10.0, y, z: 0.0 },
+            end: Point3 { x: 40.0, y, z: 0.0 },
         },
         draw_order: id as i64,
     }
@@ -123,25 +115,24 @@ pub(crate) fn pdf_without_layer_information_stays_pdf_1_4_and_has_no_ocg() {
     // entirely: a layered document renders the same SVG as its plain twin.
     let layered =
         build_vector_document_with_layers(&representation, &simple_page(), &database).unwrap();
-    assert_eq!(render_svg(&document).unwrap(), render_svg(&layered).unwrap());
+    assert_eq!(
+        render_svg(&document).unwrap(),
+        render_svg(&layered).unwrap()
+    );
 }
 
 #[test]
 pub(crate) fn pdf_layer_names_are_escaped_and_non_ascii_names_use_utf16be() {
     let page = VectorPage::from_plot_page(&simple_page()).unwrap();
     let mut document = VectorDocument::empty(&page);
-    document
-        .paths
-        .push(
-            VectorPath::polyline(vec![[0.0, 0.0], [10.0, 0.0]], [0.0, 0.0, 0.0], 0.25, 1.0)
-                .with_layer("A (B)\\C"),
-        );
-    document
-        .paths
-        .push(
-            VectorPath::polyline(vec![[0.0, 5.0], [10.0, 5.0]], [0.0, 0.0, 0.0], 0.25, 1.0)
-                .with_layer("墙体"),
-        );
+    document.paths.push(
+        VectorPath::polyline(vec![[0.0, 0.0], [10.0, 0.0]], [0.0, 0.0, 0.0], 0.25, 1.0)
+            .with_layer("A (B)\\C"),
+    );
+    document.paths.push(
+        VectorPath::polyline(vec![[0.0, 5.0], [10.0, 5.0]], [0.0, 0.0, 0.0], 0.25, 1.0)
+            .with_layer("墙体"),
+    );
     let text = String::from_utf8_lossy(&render_pdf(&document).unwrap()).into_owned();
     assert!(text.contains("/Type /OCG /Name (A \\(B\\)\\\\C)"), "{text}");
     assert!(
@@ -172,9 +163,12 @@ pub(crate) fn repeated_layer_paths_share_one_ocg_and_an_empty_layer_name_is_refu
     assert_eq!(text.matches("\nEMC\n").count(), 3, "{text}");
 
     let mut invalid = VectorDocument::empty(&page);
-    invalid
-        .paths
-        .push(VectorPath::polyline(vec![[0.0, 0.0], [1.0, 0.0]], [0.0, 0.0, 0.0], 0.25, 1.0));
+    invalid.paths.push(VectorPath::polyline(
+        vec![[0.0, 0.0], [1.0, 0.0]],
+        [0.0, 0.0, 0.0],
+        0.25,
+        1.0,
+    ));
     invalid.paths[0].layer = Some(String::new());
     let error = render_pdf(&invalid).unwrap_err();
     assert!(

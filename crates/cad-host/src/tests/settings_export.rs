@@ -151,13 +151,16 @@ fn pdf_include_layers_defaults_off_and_persists_under_its_leaf() {
         "a refused value is never written: {:?}",
         persisted(&config)
     );
-    core.apply_setting(
-        CadSettingKey::PdfIncludeLayers,
-        CadSettingValue::Bool(true),
-    )
-    .unwrap();
+    core.apply_setting(CadSettingKey::PdfIncludeLayers, CadSettingValue::Bool(true))
+        .unwrap();
     assert!(core.settings().pdf_include_layers);
-    assert!(core.config_snapshot().effective.ui.export.pdf_include_layers);
+    assert!(
+        core.config_snapshot()
+            .effective
+            .ui
+            .export
+            .pdf_include_layers
+    );
     let persisted_text = persisted(&config).expect("a durable projection");
     assert!(
         persisted_text.contains(r#""pdfIncludeLayers":true"#),

@@ -378,10 +378,7 @@ pub(crate) fn maxactvp_sysvar_reports_and_writes_the_drawing_header_without_undo
     let report = app
         .execute(
             &mut session,
-            command(
-                CommandId::SetVar,
-                CommandPayload::SetVar("MAXACTVP".into()),
-            ),
+            command(CommandId::SetVar, CommandPayload::SetVar("MAXACTVP".into())),
         )
         .expect("SETVAR MAXACTVP reports");
     assert_eq!(codes(&report), vec!["setvar.value"]);
@@ -403,7 +400,11 @@ pub(crate) fn maxactvp_sysvar_reports_and_writes_the_drawing_header_without_undo
         .expect("SETVAR MAXACTVP 1 writes the header");
     assert_eq!(codes(&write), vec!["drawing.maxactvp"]);
     assert_eq!(drawing(&app).max_act_viewports(), 1);
-    assert_eq!(revision(&app), Revision(before.0 + 1), "one header revision");
+    assert_eq!(
+        revision(&app),
+        Revision(before.0 + 1),
+        "one header revision"
+    );
     assert_eq!(undo_depth(&app), depth, "header writes record no undo step");
 
     let repeat = app
@@ -425,7 +426,11 @@ pub(crate) fn maxactvp_sysvar_reports_and_writes_the_drawing_header_without_undo
         command(CommandId::SetVar, CommandPayload::MaxActiveViewports(0)),
     ));
     assert!(bad.contains("maxactvp.out_of_range"), "{bad}");
-    assert_eq!(drawing(&app).max_act_viewports(), 1, "refusal writes nothing");
+    assert_eq!(
+        drawing(&app).max_act_viewports(),
+        1,
+        "refusal writes nothing"
+    );
     assert_eq!(revision(&app), Revision(before.0 + 1));
 }
 

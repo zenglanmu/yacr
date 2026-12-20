@@ -111,14 +111,8 @@ impl PropertyKind {
     /// pickers over their accepted value sets.
     pub fn for_key(key: &str) -> Self {
         match key {
-            "closed"
-            | "inverted"
-            | "visible"
-            | "viewport_locked"
-            | "viewport_hide_plot"
-            | "viewport_off" => {
-                PropertyKind::Bool
-            }
+            "closed" | "inverted" | "visible" | "viewport_locked" | "viewport_hide_plot"
+            | "viewport_off" => PropertyKind::Bool,
             "draw_order" | "length" | "vertices" | "bulges" | "radius" | "start_angle"
             | "sweep" | "ratio" | "degree" | "control_points" | "triangles" | "height" | "size"
             | "rotation" | "width_factor" | "opaque_version" | "payload_bytes" | "boundary"
