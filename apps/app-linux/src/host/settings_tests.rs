@@ -11,6 +11,7 @@ fn cad_settings_wire_shape_is_a_flat_camel_case_object() {
         selection_highlight: true,
         snap_hints: false,
         plot_format: "pdf".to_string(),
+        pdf_include_layers: true,
         snap_enabled: false,
         hover_preview: true,
         grid_snap_enabled: false,
@@ -58,7 +59,7 @@ fn cad_settings_wire_shape_is_a_flat_camel_case_object() {
         fonts_dir_missing: true,
     };
     let wire = serde_json::to_value(&settings).expect("settings serialize");
-    // Two literals merged: one `json!` over all fifty keys exceeds the
+    // Two literals merged: one `json!` over all fifty-one keys exceeds the
     // macro's default recursion budget in this crate, and splitting it changes
     // nothing about the comparison (object equality ignores insertion order).
     let mut expected = serde_json::json!({
@@ -67,6 +68,7 @@ fn cad_settings_wire_shape_is_a_flat_camel_case_object() {
         "selectionHighlight": true,
         "snapHints": false,
         "plotFormat": "pdf",
+        "pdfIncludeLayers": true,
         "snapEnabled": false,
         "hoverPreview": true,
         "gridSnapEnabled": false,
@@ -124,8 +126,8 @@ fn cad_settings_wire_shape_is_a_flat_camel_case_object() {
             .clone(),
         );
     assert_eq!(wire, expected);
-    // Exactly the fifty documented fields; no unrelated Options fields.
-    assert_eq!(wire.as_object().expect("object").len(), 50);
+    // Exactly the fifty-one documented fields; no unrelated Options fields.
+    assert_eq!(wire.as_object().expect("object").len(), 51);
     // The backend choice keeps the shared snake_case key on the snapshot wire
     // (`settings.wgpu_backend` in the UI), never camelCased into `wgpuBackend`.
     assert!(

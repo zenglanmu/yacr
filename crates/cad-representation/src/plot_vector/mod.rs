@@ -63,7 +63,7 @@ mod page;
 mod pdf;
 mod svg;
 
-pub use collect::build_vector_document;
+pub use collect::{build_vector_document, build_vector_document_with_layers};
 pub use entry::{render_plot_pdf, render_plot_svg};
 pub use model::{VectorDocument, VectorPath, PAPER_BACKGROUND};
 pub use page::VectorPage;

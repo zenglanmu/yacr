@@ -190,6 +190,14 @@ impl PlotExportFormat {
 #[serde(default, rename_all = "camelCase", deny_unknown_fields)]
 pub struct ExportConfig {
     pub plot_format: PlotExportFormat,
+    /// Whether a PDF plot writes optional-content layers
+    /// (`ui.export.pdfIncludeLayers`, default `false`).
+    ///
+    /// When `true`, the host's plot path collects each path's effective layer
+    /// name and the PDF writer emits one Optional Content Group per layer with
+    /// `/OC /L<n> BDC ... EMC` around its paths. `false` keeps the historical
+    /// layer-free PDF. SVG ignores the option (it is a PDF-only feature).
+    pub pdf_include_layers: bool,
     /// ACIS payload version (`"7.0"` / `"21.0"`), default `"7.0"`.
     pub acis_version: cad_connector_acadrust::export::AcisVersion,
     /// DXF container version (`"2010"` / `"2013"` / `"2018"`), default

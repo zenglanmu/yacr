@@ -213,7 +213,20 @@ impl HostCore {
             &context,
             &|_| true,
         )?;
-        let document = cad_representation::build_vector_document(&representation, &page)?;
+        // `Include layer information` is a PDF-only option: when the chosen
+        // target is `.pdf` and the persisted `ui.export.pdfIncludeLayers`
+        // preference is on, collect the effective layer name of every path so
+        // the PDF writer can emit one Optional Content Group per layer. The
+        // default (off) and every SVG plot use the layer-free collector.
+        let document = if extension == "pdf" && self.pdf_include_layers() {
+            cad_representation::build_vector_document_with_layers(
+                &representation,
+                &page,
+                &database,
+            )?
+        } else {
+            cad_representation::build_vector_document(&representation, &page)?
+        };
         let dropped = document.diagnostics.len();
         let bytes = if extension == "svg" {
             cad_representation::render_svg(&document)?

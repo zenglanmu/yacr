@@ -8327,7 +8327,7 @@
   "plot_dialog.value.no_device": "无设备",
   "plot_dialog.printer.not_modelled": "打印机/绘图仪名称来自图纸保存的设备名，只读显示。本构建不应用任何打印机/绘图仪或 PC3 配置；PLOT 写出在平台保存对话框中选择的矢量文件（.svg 或 .pdf）。",
   "plot_dialog.pdf_options": "PDF 选项...",
-  "plot_dialog.pdf_options_hint": "打开只读的 PDF 选项：说明本构建对 .pdf 打印目标实际做什么，或某项为何未建模。",
+  "plot_dialog.pdf_options_hint": "打开 PDF 选项：设置下一份 PDF 是否包含图层信息（可选内容图层），并说明其余各行为何固定或未建模。",
   "plot_dialog.option.tag": "只读",
   "plot_dialog.option.note": "对象线宽与透明度恒开；按打印样式打印与后台打印恒关。最后打印图纸空间、隐藏图纸空间对象、打印戳记与将更改保存到布局未建模并保持禁用；布局只保存图纸、比例与旋转。",
   "plot_dialog.option.plot_in_background_off": "后台打印恒关：PLOT 在宿主前台执行，没有后台打印队列。",
@@ -8340,7 +8340,7 @@
   "plot_dialog.option.save_changes_pending": "将更改保存到布局未建模：布局只保存图纸、比例与旋转，不保存这些打印选项。",
   "pdf_options.title": "PDF 选项",
   "pdf_options.context_note": "这些选项只描述 .pdf 目标。本构建始终通过保存对话框打印到文件，由所选文件扩展名决定 SVG 或 PDF。",
-  "pdf_options.read_only_note": "所有行均为只读：说明 PDF 写出器实际做什么，或某项为何未建模。此对话框不修改任何设置或文件。",
+  "pdf_options.read_only_note": "除“包括图层信息”外，其余各行均为只读：说明 PDF 写出器实际做什么，或某项为何未建模。“包括图层信息”保存为全局 PDF 选项，在下一份 .pdf 中生效，不修改当前图形。",
   "pdf_options.close": "关闭",
   "pdf_options.group.quality": "质量",
   "pdf_options.group.data": "数据",
@@ -8573,5 +8573,10 @@
   "layers.states.value.default": "默认",
   "layers.states.value.lineweight_mm": "{value} mm",
   "layers.states.value.color_aci": "ACI {aci}（{hex}）",
-  "properties.row.content": "内容"
+  "properties.row.content": "内容",
+  "pdf_options.state.editable": "可设置",
+  "pdf_options.reason.layers_setting": "保存为全局 PDF 选项：勾选后，下一份 .pdf 为每个图层写一个可选内容组（PDF 可选内容），并在内容流中用 /OC /L<n> BDC ... EMC 包裹该图层的路径；取消勾选则保持不带图层信息的 PDF。不影响 SVG，也不修改图形数据。",
+  "pdf_options.reason.layers_unavailable": "无法读取图层信息设置：宿主未报告该首选项，因此控件保持禁用，也不显示猜测值。",
+  "pdf_options.error.not_saved": "图层信息设置未能保存（{reason}）；复选框保持宿主已确认的值。",
+  "pdf_options.error.not_reported": "图层信息设置未能确认：宿主快照未报告该首选项；复选框保持宿主已确认的值。"
 }

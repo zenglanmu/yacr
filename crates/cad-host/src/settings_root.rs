@@ -61,6 +61,7 @@ pub const HOST_ALLOWED_PATHS_JSON: &str = r#"{"ui":{"userCustomization":{"allowe
     "view.msaa.mode",
     "import.maxMeshEdges",
     "ui.export.plotFormat",
+    "ui.export.pdfIncludeLayers",
     "ui.export.acisVersion",
     "ui.export.dxfVersion",
     "interaction.snapEnabled",

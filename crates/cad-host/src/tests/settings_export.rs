@@ -70,7 +70,7 @@ fn acds_sab_version(bytes: &[u8]) -> u32 {
 fn the_export_version_keys_are_in_the_closed_table_with_their_defaults() {
     assert_eq!(
         CadSettingKey::ALL.len(),
-        50,
+        51,
         "one writable key per contract"
     );
     for (key, wire) in [
@@ -112,6 +112,60 @@ fn the_export_version_keys_are_in_the_closed_table_with_their_defaults() {
         cad_app::host::ExportOptions::default(),
         "the default export request is the pre-selector combination"
     );
+}
+
+/// `pdfIncludeLayers` is a boolean preference: default off, only a boolean is
+/// accepted, a write persists under `ui.export.pdfIncludeLayers` and survives a
+/// real reload, and its leaf is in the host's allowed-path policy.
+#[test]
+fn pdf_include_layers_defaults_off_and_persists_under_its_leaf() {
+    assert_eq!(
+        CadSettingKey::parse("pdfIncludeLayers"),
+        Some(CadSettingKey::PdfIncludeLayers)
+    );
+    assert_eq!(CadSettingKey::PdfIncludeLayers.key(), "pdfIncludeLayers");
+    assert!(
+        HOST_ALLOWED_PATHS_JSON.contains(r#""ui.export.pdfIncludeLayers""#),
+        "the PDF layer preference must be host-writable"
+    );
+    let (core, config) = settings_core();
+    assert!(
+        !core.settings().pdf_include_layers,
+        "the layer-free PDF stays the default"
+    );
+    for value in [
+        CadSettingValue::Text("true".to_string()),
+        CadSettingValue::Number(1),
+        CadSettingValue::Real(1.0),
+    ] {
+        let error = core
+            .apply_setting(CadSettingKey::PdfIncludeLayers, value)
+            .expect_err("a non-boolean PDF layer value is refused");
+        assert_eq!(
+            error,
+            CadError::InvalidInput(SETTINGS_INVALID_VALUE.to_string())
+        );
+    }
+    assert!(
+        persisted(&config).is_none(),
+        "a refused value is never written: {:?}",
+        persisted(&config)
+    );
+    core.apply_setting(
+        CadSettingKey::PdfIncludeLayers,
+        CadSettingValue::Bool(true),
+    )
+    .unwrap();
+    assert!(core.settings().pdf_include_layers);
+    assert!(core.config_snapshot().effective.ui.export.pdf_include_layers);
+    let persisted_text = persisted(&config).expect("a durable projection");
+    assert!(
+        persisted_text.contains(r#""pdfIncludeLayers":true"#),
+        "the PDF layer flag is persisted: {persisted_text}"
+    );
+    let reloaded = core_with_settings(Rc::new(SettingsConfig::with_preference(&persisted_text)));
+    reloaded.load_startup();
+    assert!(reloaded.settings().pdf_include_layers);
 }
 
 #[test]

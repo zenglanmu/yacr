@@ -33,6 +33,11 @@ pub(super) fn validate_document(document: &VectorDocument) -> CadResult<()> {
                 "vector path has a non-finite opacity".into(),
             ));
         }
+        if path.layer.as_deref().is_some_and(|name| name.is_empty()) {
+            return Err(CadError::InvalidInput(
+                "vector path has an empty layer name".into(),
+            ));
+        }
         if path.fill.is_none() && path.stroke.is_none() {
             return Err(CadError::InvalidInput(
                 "vector path has neither fill nor stroke".into(),

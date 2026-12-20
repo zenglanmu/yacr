@@ -1,6 +1,6 @@
 //! Typed settings wire surface for the Options dialog.
 //!
-//! The session exposes the same closed fifty-key surface the host
+//! The session exposes the same closed fifty-one-key surface the host
 //! persists; it adds no second validation and no raw-JSON entry point. A UI
 //! writes one typed key/value pair, the host validates it against the closed
 //! table, persists the matching preference leaf and applies it to the live
@@ -22,7 +22,7 @@ pub use cad_host::{
 /// the font directory actually used and `fontsDirOverride` the persisted choice
 /// behind it; both are omitted when the carrier cannot answer them (the Web
 /// `dom-canvas` host has no local font directory), which renders the row
-/// disabled rather than inventing a path. The other fifty fields correspond
+/// disabled rather than inventing a path. The other fifty-one fields correspond
 /// one-to-one with [`CadSettingKey`] (`fontsDir` included), the two
 /// backgrounds as canonical `#rrggbb` strings, the crosshair and the GPU memory
 /// budget as integer percentages, the pickbox/aperture as integer pixel counts,
@@ -43,6 +43,9 @@ pub struct CadSettings {
     pub snap_hints: bool,
     /// `"svg"` or `"pdf"` only.
     pub plot_format: String,
+    /// Whether a PDF plot writes per-layer optional-content groups
+    /// (`ui.export.pdfIncludeLayers`, default `false`).
+    pub pdf_include_layers: bool,
     pub snap_enabled: bool,
     pub hover_preview: bool,
     /// `SNAP` (grid snap, F9) session switch, persisted as
@@ -222,6 +225,7 @@ impl From<HostSettings> for CadSettings {
             selection_highlight: value.selection_highlight,
             snap_hints: value.snap_hints,
             plot_format: value.plot_format,
+            pdf_include_layers: value.pdf_include_layers,
             snap_enabled: value.snap_enabled,
             hover_preview: value.hover_preview,
             grid_snap_enabled: value.grid_snap_enabled,

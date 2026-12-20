@@ -17,6 +17,9 @@ pub struct HostSettings {
     pub selection_highlight: bool,
     pub snap_hints: bool,
     pub plot_format: String,
+    /// Whether a PDF plot writes per-layer optional-content groups
+    /// (`ui.export.pdfIncludeLayers`, default `false`).
+    pub pdf_include_layers: bool,
     /// ACIS payload version for a Save-As (`ui.export.acisVersion`): `"7.0"`
     /// (default) or `"21.0"`. Selects the payload header version only; it never
     /// changes which bodies are exportable.
@@ -240,12 +243,13 @@ impl HostCore {
             let store = self.viewer_config.borrow();
             store.effective().interaction.dyn_input_settings()
         };
-        let (acis_version, dxf_version) = {
+        let (acis_version, dxf_version, pdf_include_layers) = {
             let store = self.viewer_config.borrow();
             let export = &store.effective().ui.export;
             (
                 export.acis_version.label().to_string(),
                 export.dxf_version.label().to_string(),
+                export.pdf_include_layers,
             )
         };
         let orbit_sensitivity_percent = self.orbit_sensitivity_percent();
@@ -315,6 +319,7 @@ impl HostCore {
             selection_highlight,
             snap_hints,
             plot_format,
+            pdf_include_layers,
             acis_version,
             dxf_version,
             snap_enabled,

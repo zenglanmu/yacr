@@ -45,6 +45,16 @@ pub struct VectorPath {
     pub stroke: Option<[f32; 3]>,
     pub stroke_width_mm: f64,
     pub opacity: f32,
+    /// Optional layer name for writers that can carry layer information.
+    ///
+    /// `None` is the historical layer-unaware path: every writer treats the path
+    /// exactly as before. `Some(name)` comes from the layer-aware collector
+    /// (`build_vector_document_with_layers`) and is written by the PDF writer as
+    /// an Optional Content Group entry (a PDF 1.5 OCG with `/Name (name)` plus
+    /// `/OC /L<n> BDC ... EMC` around the path); SVG ignores it. A path whose
+    /// layer row could not be resolved stays `None` and is written outside any
+    /// optional-content layer rather than being assigned an invented name.
+    pub layer: Option<String>,
 }
 
 impl VectorPath {
@@ -58,6 +68,7 @@ impl VectorPath {
             stroke: Some(stroke),
             stroke_width_mm: width_mm,
             opacity,
+            layer: None,
         }
     }
 
@@ -71,6 +82,7 @@ impl VectorPath {
             stroke: None,
             stroke_width_mm: 0.0,
             opacity,
+            layer: None,
         }
     }
 
@@ -105,7 +117,14 @@ impl VectorPath {
             stroke: None,
             stroke_width_mm: 0.0,
             opacity,
+            layer: None,
         }
+    }
+
+    /// Attach a layer name (builder form) for writers that carry layer info.
+    pub fn with_layer(mut self, layer: impl Into<String>) -> Self {
+        self.layer = Some(layer.into());
+        self
     }
 }
 

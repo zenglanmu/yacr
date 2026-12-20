@@ -141,6 +141,20 @@ impl HostCore {
             .plot_format
     }
 
+    /// Whether a PDF plot writes per-layer optional-content groups
+    /// (`ui.export.pdfIncludeLayers`, default `false`).
+    ///
+    /// Read from the host-owned config store when the plot is rendered; SVG
+    /// ignores the option because `Include layer information` is PDF-only.
+    pub(crate) fn pdf_include_layers(&self) -> bool {
+        self.viewer_config
+            .borrow()
+            .effective()
+            .ui
+            .export
+            .pdf_include_layers
+    }
+
     /// The opened document's source name, when one was successfully opened.
     ///
     /// The platform target recorded at install time is the truthful identity
