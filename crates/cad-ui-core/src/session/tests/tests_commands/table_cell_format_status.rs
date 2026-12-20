@@ -50,7 +50,7 @@ fn table_cell_projects_the_stored_data_format_triple_verbatim() {
     // A freshly created cell carries the model's default triple, and the
     // projection says so instead of omitting the block.
     let status = session.snapshot(None, None, 0);
-    let block = status.table_cell.expect("the picked cell is projected");
+    let block = status.table_cell.as_ref().expect("the picked cell is projected");
     assert_eq!(block.entity_id, table_id.0.to_string());
     assert_eq!(block.format.data_type, "General");
     assert_eq!(block.format.unit_type, "Unitless");
@@ -66,7 +66,10 @@ fn table_cell_projects_the_stored_data_format_triple_verbatim() {
         .command("TABLEDIT FORMAT 2 2 DATATYPE Decimal Number UNIT Distance FMT %lu2%pr2%th44")
         .expect("TABLEDIT FORMAT writes the data format");
     let status = session.snapshot(None, None, 0);
-    let block = status.table_cell.expect("the picked cell is still projected");
+    let block = status
+        .table_cell
+        .as_ref()
+        .expect("the picked cell is still projected");
     assert_eq!(block.format.data_type, "Decimal Number");
     assert_eq!(block.format.unit_type, "Distance");
     assert_eq!(block.format.format_string, "%lu2%pr2%th44");
@@ -87,7 +90,10 @@ fn table_cell_format_stays_readable_while_the_format_is_locked() {
         .expect("lock the cell format");
 
     let status = session.snapshot(None, None, 0);
-    let block = status.table_cell.expect("the locked cell is still projected");
+    let block = status
+        .table_cell
+        .as_ref()
+        .expect("the locked cell is still projected");
     assert_eq!(block.state, Some(0x10), "only the format lock bit is set");
     assert_eq!(block.format.data_type, "Whole Number");
     assert_eq!(block.format.unit_type, "Unitless");
@@ -105,9 +111,11 @@ fn table_cell_format_stays_readable_while_the_format_is_locked() {
     assert_eq!(
         status
             .table_cell
+            .as_ref()
             .expect("the cell is still projected")
             .format
-            .format_string,
+            .format_string
+            .as_str(),
         "%lu2%th46",
         "the refused write left the stored format unchanged"
     );
