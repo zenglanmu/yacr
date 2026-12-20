@@ -161,4 +161,18 @@ fn a_leaf_outside_the_allowed_paths_is_refused() {
         "the refusal names the leaf: {error:?}"
     );
     assert_eq!(store.effective().view.grip.obj_limit, 100);
+
+    // `GRIPSIZE` is the same kind of leaf: it is user-writable only when the
+    // host lists it individually, never by inheriting `view.grip`.
+    let error = store
+        .apply_user_preference_json(r#"{"view":{"grip":{"size":18}}}"#)
+        .expect_err("not an allowed leaf on the default policy");
+    assert!(
+        error.path.contains("view.grip.size"),
+        "the refusal names the leaf: {error:?}"
+    );
+    assert_eq!(
+        store.effective().view.grip.size, 5,
+        "the refused write never changed the effective size"
+    );
 }

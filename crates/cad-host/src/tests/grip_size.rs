@@ -62,6 +62,36 @@ fn offset_x(from: Point3, dx: f64) -> Point3 {
     }
 }
 
+/// The drawing revision of the open document.
+fn drawing_revision(core: &HostCore) -> cad_domain::Revision {
+    core.controller
+        .borrow()
+        .drawing()
+        .expect("a drawing is open")
+        .revision()
+}
+
+/// The open document's history depth.
+fn undo_depth(core: &HostCore) -> usize {
+    let controller = core.controller.borrow();
+    controller
+        .application
+        .history
+        .get(&controller.document_id)
+        .map(|history| history.undo_depth())
+        .unwrap_or(0)
+}
+
+/// The world point a canvas-local pixel resolves to through the same seam the
+/// host uses (`Viewport::screen_to_world`).
+fn world_of(core: &HostCore, pixel: [f64; 2]) -> Point3 {
+    let c = core.controller.borrow();
+    let viewport = &c.application.workspace.viewports[&c.viewport_id];
+    viewport
+        .screen_to_world(pixel, viewport.logical_size)
+        .expect("the pixel resolves onto the work plane")
+}
+
 #[test]
 fn the_grip_size_defaults_to_five_and_is_reported_by_the_settings_snapshot() {
     let core = core();
@@ -265,4 +295,117 @@ fn the_smallest_square_still_has_a_clickable_floor() {
         "the one-pixel floor keeps the smallest square clickable"
     );
     primary(&core, cad_app::interaction::PointerPhase::Up, press);
+}
+
+#[test]
+fn a_large_pickbox_does_not_widen_the_grip_hit_region() {
+    let core = core();
+    let (line, _other) = add_two_lines(&core);
+    core.controller
+        .borrow_mut()
+        .fit()
+        .expect("the new lines fit");
+    select_entity(&core, line);
+    // The pickbox (`PICKBOX`) is the pick/hover radius and is deliberately not
+    // the grip hit region. Drive it to its maximum so the old `pick_tolerance`
+    // rule would have grabbed a press far outside the drawn handle.
+    core.apply_setting(CadSettingKey::PickboxSize, CadSettingValue::Number(50))
+        .expect("50 is a legal PICKBOX");
+    assert_eq!(core.settings().pickbox_size, 50);
+    let scale = world_per_px(&core);
+    let (start, _end) = line_endpoints(&core, line);
+    // 10 logical pixels from the handle: four times the 5-DIP square's 2.5-pixel
+    // half-extent, but well inside the 50-pixel pickbox radius.
+    let offset = 10.0 * scale;
+    assert!(
+        offset > press_radius(&core) * 3.0,
+        "the probe is outside the drawn grip square"
+    );
+    let pick_radius = {
+        let c = core.controller.borrow();
+        let viewport = &c.application.workspace.viewports[&c.viewport_id];
+        cad_app::picking::pick_tolerance(
+            &core.tolerance_policy(),
+            &viewport.camera,
+            viewport.logical_size,
+        )
+        .expect("the fixture view has a pick tolerance")
+    };
+    assert!(
+        pick_radius > offset,
+        "the pickbox radius really covers the probe: {pick_radius} vs {offset}"
+    );
+    let probe = screen_of(&core, offset_x(start, offset));
+    primary(&core, cad_app::interaction::PointerPhase::Down, probe);
+    assert!(
+        !core.grip_drag_active(),
+        "GRIPSIZE, not PICKBOX, decides the grip hit region"
+    );
+    primary(&core, cad_app::interaction::PointerPhase::Up, probe);
+}
+
+#[test]
+fn a_drag_armed_through_an_enlarged_square_still_commits_and_undoes_once() {
+    let core = core();
+    let (line, other) = add_two_lines(&core);
+    core.controller
+        .borrow_mut()
+        .fit()
+        .expect("the new lines fit");
+    select_entity(&core, line);
+    let (start, end) = line_endpoints(&core, line);
+    let (other_start, other_end) = line_endpoints(&core, other);
+    // 30 DIP: the hit half-extent is 15 logical pixels, so a press 10 pixels from
+    // the handle is inside the square (the same press misses at the 5 DIP
+    // default — see `a_larger_size_enlarges_the_grab_region_on_the_next_press`).
+    grip_size(&core, 30);
+    let scale = world_per_px(&core);
+    let press = screen_of(&core, offset_x(start, 10.0 * scale));
+    // Well beyond the drag threshold, so the release commits instead of clicking.
+    let release = [
+        press[0] + cad_app::DRAG_THRESHOLD_LOGICAL_PX + 40.0,
+        press[1] - cad_app::DRAG_THRESHOLD_LOGICAL_PX - 25.0,
+    ];
+    let expected = world_of(&core, release);
+    let revision_before = drawing_revision(&core);
+    let undo_before = undo_depth(&core);
+
+    primary(&core, cad_app::interaction::PointerPhase::Down, press);
+    assert!(
+        core.grip_drag_active(),
+        "the enlarged square arms the drag"
+    );
+    primary(&core, cad_app::interaction::PointerPhase::Move, release);
+    primary(&core, cad_app::interaction::PointerPhase::Up, release);
+    assert!(!core.grip_drag_active(), "the release consumes the drag");
+
+    let (new_start, new_end) = line_endpoints(&core, line);
+    assert!((new_start.x - expected.x).abs() < 1e-9, "x moved to the release");
+    assert!((new_start.y - expected.y).abs() < 1e-9, "y moved to the release");
+    assert_eq!(new_start.z, start.z, "a plan-view drag keeps the elevation");
+    assert_eq!(new_end, end, "the other endpoint is untouched");
+    assert_eq!(
+        drawing_revision(&core),
+        cad_domain::Revision(revision_before.0 + 1),
+        "one committed transaction"
+    );
+    assert_eq!(
+        undo_depth(&core),
+        undo_before + 1,
+        "one undo entry for one grip drag"
+    );
+    assert_eq!(
+        line_endpoints(&core, other),
+        (other_start, other_end),
+        "no other entity was touched"
+    );
+
+    core.command(CommandId::Undo, CommandPayload::None)
+        .expect("the drag is one undo step");
+    assert_eq!(
+        line_endpoints(&core, line),
+        (start, end),
+        "one Undo restored the endpoint"
+    );
+    assert_eq!(undo_depth(&core), undo_before, "the undo entry is consumed");
 }
