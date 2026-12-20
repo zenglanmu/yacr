@@ -730,12 +730,7 @@ pub enum CommandPayload {
         replacement: Option<String>,
     },
     Purge(PurgeTarget),
-    /// `PURGE <KIND> <name>...`: remove only the named rows of one kind (the
-    /// whole-kind form keeps [`CommandPayload::Purge`]). Names are resolved and
-    /// refused individually by the command layer; removed table rows share one
-    /// transaction/undo step, layer rows keep the documented non-undoable
-    /// `DELETELAYER` path.
-    PurgeNamed(PurgeTarget, Vec<String>),
+    PurgeNamed(PurgeTarget, Vec<String>), // `PURGE <KIND> <name>...`: named-object purge
     Rename(RenameCommand),
     /// One post-import write on a named style table (`STYLE`, `-STYLE`, `MLEADERSTYLE`).
     StyleTable(StyleTableCommand),
