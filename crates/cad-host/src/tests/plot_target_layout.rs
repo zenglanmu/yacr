@@ -209,3 +209,88 @@ pub(crate) fn a_stale_session_layout_falls_back_instead_of_failing_the_plot() {
     assert_eq!(written.len(), 1);
     assert_eq!(written[0].1, render_sheet(&core, cad_domain::LayoutId(1)));
 }
+
+/// `Include layer information` is a real PDF plot option: with
+/// `ui.export.pdfIncludeLayers` off (default) the `.pdf` output is the
+/// historical layer-free PDF 1.4; with it on the PDF carries one Optional
+/// Content Group per drawing layer and wraps each layer's paths in
+/// `/OC /L<n> BDC ... EMC`. Setting it changes no document data.
+#[test]
+pub(crate) fn pdf_plot_include_layers_setting_controls_optional_content_groups() {
+    let files = Rc::new(SyncSaveFiles::default());
+    let core = core_with_caps(files.clone(), capabilities(false));
+    let mut builder = cad_db::DrawingDatabaseBuilder::new(cad_domain::DatabaseId(1));
+    builder
+        .insert_layer(cad_db::Layer {
+            id: cad_domain::LayerId(0),
+            name: "0".into(),
+            visible: true,
+        })
+        .unwrap();
+    builder
+        .insert_layer(cad_db::Layer {
+            id: cad_domain::LayerId(1),
+            name: "WALLS".into(),
+            visible: true,
+        })
+        .unwrap();
+    builder
+        .insert_layout(cad_db::Layout {
+            id: cad_domain::LayoutId(1),
+            name: "Layout1".into(),
+            viewports: Vec::new(),
+        })
+        .unwrap();
+    builder
+        .set_plot_settings(plot_record(1, "ISO A4", 210.0, 297.0))
+        .unwrap();
+    let mut line = paper_line(201, 1, 50.0);
+    line.layer = cad_domain::LayerId(1);
+    builder.insert_entity(line).unwrap();
+    let drawing = std::sync::Arc::new(builder.finish().unwrap());
+    {
+        let mut controller = core.controller.borrow_mut();
+        let document = controller.document_id;
+        controller
+            .application
+            .workspace
+            .documents
+            .get_mut(&document)
+            .expect("the host always has a document")
+            .drawing = drawing;
+        controller.session.active_space = cad_domain::SpaceId::Paper(cad_domain::LayoutId(1));
+    }
+    core.apply_setting(
+        CadSettingKey::PlotFormat,
+        CadSettingValue::Text("pdf".to_string()),
+    )
+    .unwrap();
+
+    // Default: layer information off, PDF 1.4, no optional-content objects.
+    core.request_plot().unwrap();
+    let plain = files.written.borrow()[0].clone();
+    assert!(plain.0.ends_with(".pdf"), "pdf plot target: {}", plain.0);
+    let plain_text = String::from_utf8_lossy(&plain.1).into_owned();
+    assert!(plain_text.starts_with("%PDF-1.4\n"), "{plain_text}");
+    assert!(!plain_text.contains("/OCProperties"), "{plain_text}");
+    assert!(!plain_text.contains("/Type /OCG"), "{plain_text}");
+
+    // Opt in: the next PDF plot carries the WALLS layer as an OCG.
+    core.apply_setting(
+        CadSettingKey::PdfIncludeLayers,
+        CadSettingValue::Bool(true),
+    )
+    .unwrap();
+    core.request_plot().unwrap();
+    let layered = files.written.borrow()[1].clone();
+    assert!(layered.0.ends_with(".pdf"));
+    let layered_text = String::from_utf8_lossy(&layered.1).into_owned();
+    assert!(layered_text.starts_with("%PDF-1.5\n"), "{layered_text}");
+    assert!(layered_text.contains("/OCProperties"), "{layered_text}");
+    assert!(
+        layered_text.contains("/Type /OCG /Name (WALLS)"),
+        "{layered_text}"
+    );
+    assert!(layered_text.contains("/OC /L0 BDC\n"), "{layered_text}");
+    assert!(layered_text.contains("\nEMC\n"), "{layered_text}");
+}

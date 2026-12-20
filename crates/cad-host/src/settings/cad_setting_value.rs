@@ -61,6 +61,7 @@ impl HostCore {
             }
             CadSettingKey::SnapHints => self.apply_overlay_preference("snapHints", &value),
             CadSettingKey::PlotFormat => self.apply_plot_format(&value),
+            CadSettingKey::PdfIncludeLayers => self.apply_pdf_include_layers(&value),
             CadSettingKey::AcisVersion => self.apply_acis_version(&value),
             CadSettingKey::DxfVersion => self.apply_dxf_version(&value),
             CadSettingKey::SnapEnabled => self.apply_session_switch(key, &value),
@@ -310,6 +311,18 @@ impl HostCore {
         };
         self.apply_user_preference_json(&format!(
             r#"{{"ui":{{"export":{{"plotFormat":"{format}"}}}}}}"#
+        ))
+    }
+
+    /// Persist `ui.export.pdfIncludeLayers`; the PDF plot path reads it on the
+    /// next plot. `true` makes the PDF writer emit one Optional Content Group
+    /// per drawing layer; `false` (default) keeps the layer-free PDF.
+    fn apply_pdf_include_layers(&self, value: &CadSettingValue) -> CadResult<()> {
+        let CadSettingValue::Bool(enabled) = value else {
+            return Err(CadError::InvalidInput(SETTINGS_INVALID_VALUE.into()));
+        };
+        self.apply_user_preference_json(&format!(
+            r#"{{"ui":{{"export":{{"pdfIncludeLayers":{enabled}}}}}}}"#
         ))
     }
 

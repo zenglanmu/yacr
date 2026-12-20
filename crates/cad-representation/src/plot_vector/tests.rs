@@ -16,6 +16,7 @@ use crate::{
 };
 
 mod filled_rings;
+mod pdf_layers;
 mod paper;
 mod paper_space_plot_of_an_inverted_wipeout_floods_t;
 mod viewport_plot_rule;

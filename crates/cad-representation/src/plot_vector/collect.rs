@@ -1,4 +1,5 @@
-use cad_domain::{CadResult, ObjectId, Point3};
+use cad_db::DrawingDatabase;
+use cad_domain::{CadResult, ObjectId, Point3, SelectionRef};
 
 use crate::{DisplayFragment, DisplayPrimitive, DisplayRepresentation, PlotPage};
 
@@ -30,6 +31,9 @@ struct DeferredMask {
     /// page background, never this colour).
     frame_color: [f32; 3],
     frame_lineweight: f64,
+    /// The source entity's layer name when the caller asked for layer
+    /// information; both the mask fill and its optional frame carry it.
+    layer: Option<String>,
 }
 
 /// Collect the path geometry of a display representation onto a planned page.
@@ -48,14 +52,54 @@ pub fn build_vector_document(
     representation: &DisplayRepresentation,
     page: &PlotPage,
 ) -> CadResult<VectorDocument> {
+    collect_vector_document(representation, page, None)
+}
+
+/// Collect the path geometry onto a planned page and attach every path's
+/// source layer name.
+///
+/// This is the layer-aware counterpart of [`build_vector_document`]. When a
+/// source entity resolves to a drawing layer row, the emitted paths carry that
+/// layer's exact name in [`VectorPath::layer`]; the PDF writer turns each
+/// distinct name into an Optional Content Group and wraps the paths of that
+/// layer in `/OC /L<n> BDC ... EMC`. SVG and all existing callers keep
+/// [`build_vector_document`]'s layer-free output unchanged.
+///
+/// The layer is the **effective** display layer: the entity's own layer, except
+/// that a block member on layer `0` adopts its containing INSERT's layer,
+/// chaining through nested blocks exactly like the `ByLayer` resolution in
+/// `ProviderRegistry::build_expanded`. A missing entity or layer row leaves the
+/// path without a layer name (never an invented one), so the writer emits that
+/// path outside any optional-content layer.
+pub fn build_vector_document_with_layers(
+    representation: &DisplayRepresentation,
+    page: &PlotPage,
+    database: &DrawingDatabase,
+) -> CadResult<VectorDocument> {
+    collect_vector_document(representation, page, Some(database))
+}
+
+fn collect_vector_document(
+    representation: &DisplayRepresentation,
+    page: &PlotPage,
+    database: Option<&DrawingDatabase>,
+) -> CadResult<VectorDocument> {
     let vector_page = VectorPage::from_plot_page(page)?;
     let mut document = VectorDocument::empty(&vector_page);
     let mut masks: Vec<DeferredMask> = Vec::new();
     for fragment in &representation.fragments {
         let object = Some(ObjectId(fragment.source.entity.0));
+        let layer = database.and_then(|database| fragment_layer_name(database, &fragment.source));
         match &fragment.primitive {
             DisplayPrimitive::Lines(points) => {
-                collect_lines(&mut document, object, points, fragment, &vector_page);
+                collect_lines(
+                    &mut document,
+                    object,
+                    points,
+                    fragment,
+                    &vector_page,
+                    layer.as_deref(),
+                );
             }
             DisplayPrimitive::LineSegments(points) => {
                 if points.len() % 2 != 0 {
@@ -66,7 +110,14 @@ pub fn build_vector_document(
                     );
                 }
                 for pair in points.as_chunks::<2>().0 {
-                    collect_lines(&mut document, object, pair, fragment, &vector_page);
+                    collect_lines(
+                        &mut document,
+                        object,
+                        pair,
+                        fragment,
+                        &vector_page,
+                        layer.as_deref(),
+                    );
                 }
             }
             // Unconnected points have no vector path representation: report
@@ -83,17 +134,38 @@ pub fn build_vector_document(
             // tessellation the pre-conic path used.
             DisplayPrimitive::Conic(conic) => {
                 let points = conic.chord_points();
-                collect_lines(&mut document, object, &points, fragment, &vector_page);
+                collect_lines(
+                    &mut document,
+                    object,
+                    &points,
+                    fragment,
+                    &vector_page,
+                    layer.as_deref(),
+                );
             }
             DisplayPrimitive::Mesh(mesh) | DisplayPrimitive::MeshWithoutEdgeOverlay(mesh) => {
-                collect_mesh(&mut document, object, mesh, fragment, &vector_page);
+                collect_mesh(
+                    &mut document,
+                    object,
+                    mesh,
+                    fragment,
+                    &vector_page,
+                    layer.as_deref(),
+                );
             }
             // A body is drawn as its filled mesh **plus** the stored wireframe,
             // so the path document carries the same two layers the raster does.
             // The edge list is a flat set of independent endpoint pairs (the
             // `LineSegments` pairing rule), never a polyline.
             DisplayPrimitive::MeshWithStoredEdges { mesh, edges, .. } => {
-                collect_mesh(&mut document, object, mesh, fragment, &vector_page);
+                collect_mesh(
+                    &mut document,
+                    object,
+                    mesh,
+                    fragment,
+                    &vector_page,
+                    layer.as_deref(),
+                );
                 if edges.len() % 2 != 0 {
                     document.report(
                         object,
@@ -102,7 +174,14 @@ pub fn build_vector_document(
                     );
                 }
                 for pair in edges.as_chunks::<2>().0 {
-                    collect_lines(&mut document, object, pair, fragment, &vector_page);
+                    collect_lines(
+                        &mut document,
+                        object,
+                        pair,
+                        fragment,
+                        &vector_page,
+                        layer.as_deref(),
+                    );
                 }
             }
             DisplayPrimitive::Text { .. } => {
@@ -183,6 +262,7 @@ pub fn build_vector_document(
                         },
                         frame_color: fragment.color,
                         frame_lineweight: finite_lineweight(fragment.lineweight),
+                        layer: layer.clone(),
                     });
                 }
             }
@@ -193,12 +273,12 @@ pub fn build_vector_document(
     masks.sort_by_key(|mask| mask.draw_order);
     let background = document.background;
     for mask in &masks {
-        if mask.extra_rings.is_empty() {
-            document.paths.push(VectorPath::polygon(
+        let mut fill = if mask.extra_rings.is_empty() {
+            VectorPath::polygon(
                 mask.boundary.clone(),
                 background,
                 mask.opacity,
-            ));
+            )
         } else {
             // The boundary first, then the covering page ring: under even-odd the
             // union order is irrelevant, and keeping the entity's own ring first
@@ -206,20 +286,39 @@ pub fn build_vector_document(
             let mut rings = Vec::with_capacity(1 + mask.extra_rings.len());
             rings.push(mask.boundary.clone());
             rings.extend(mask.extra_rings.iter().cloned());
-            document
-                .paths
-                .push(VectorPath::even_odd_fill(rings, background, mask.opacity));
-        }
+            VectorPath::even_odd_fill(rings, background, mask.opacity)
+        };
+        fill.layer = mask.layer.clone();
+        document.paths.push(fill);
         if mask.frame {
             push_mask_frame_mapped(
                 &mut document,
                 &mask.boundary,
                 mask.frame_color,
                 mask.frame_lineweight,
+                mask.layer.as_deref(),
             );
         }
     }
     Ok(document)
+}
+
+/// The effective display layer name of a fragment's source.
+///
+/// Mirrors `ProviderRegistry::build_expanded`: a member on layer `0` inside a
+/// block adopts the containing INSERT's layer, chaining through the stored
+/// `InstancePath` (outermost INSERT first). A missing entity or layer row is
+/// `None`, never a guessed name.
+fn fragment_layer_name(database: &DrawingDatabase, source: &SelectionRef) -> Option<String> {
+    let mut scope = database.root_layer_scope();
+    for insert_id in &source.instance.0 {
+        let insert = database.entity(*insert_id)?;
+        let effective = scope.effective_layer(insert.layer);
+        scope = scope.child_scope(effective);
+    }
+    let entity = database.entity(source.entity)?;
+    let effective = scope.effective_layer(entity.layer);
+    database.layer(effective).map(|layer| layer.name.clone())
 }
 
 /// The document page as one closed ring, in page millimetres (y-up).
@@ -244,12 +343,15 @@ fn push_mask_frame_mapped(
     boundary: &[[f64; 2]],
     color: [f32; 3],
     lineweight: f64,
+    layer: Option<&str>,
 ) {
     let mut outline = boundary.to_vec();
     outline.push(boundary[0]);
-    document
-        .paths
-        .push(VectorPath::polyline(outline, color, lineweight, 1.0));
+    let mut path = VectorPath::polyline(outline, color, lineweight, 1.0);
+    if let Some(name) = layer {
+        path.layer = Some(name.to_string());
+    }
+    document.paths.push(path);
 }
 
 fn collect_lines(
@@ -258,6 +360,7 @@ fn collect_lines(
     points: &[Point3],
     fragment: &DisplayFragment,
     page: &VectorPage,
+    layer: Option<&str>,
 ) {
     if points.len() < 2 {
         document.report(
@@ -279,12 +382,11 @@ fn collect_lines(
         return;
     };
     let width = finite_lineweight(fragment.lineweight);
-    document.paths.push(VectorPath::polyline(
-        mapped,
-        fragment.color,
-        width,
-        fragment.alpha,
-    ));
+    let mut path = VectorPath::polyline(mapped, fragment.color, width, fragment.alpha);
+    if let Some(name) = layer {
+        path.layer = Some(name.to_string());
+    }
+    document.paths.push(path);
 }
 
 fn collect_mesh(
@@ -293,6 +395,7 @@ fn collect_mesh(
     mesh: &cad_domain::Mesh,
     fragment: &DisplayFragment,
     page: &VectorPage,
+    layer: Option<&str>,
 ) {
     if mesh.triangles.is_empty() {
         document.report(
@@ -334,9 +437,11 @@ fn collect_mesh(
             );
             continue;
         }
-        document
-            .paths
-            .push(VectorPath::polygon(mapped, fragment.color, fragment.alpha));
+        let mut path = VectorPath::polygon(mapped, fragment.color, fragment.alpha);
+        if let Some(name) = layer {
+            path.layer = Some(name.to_string());
+        }
+        document.paths.push(path);
     }
 }
 

@@ -8323,7 +8323,7 @@
   "plot_dialog.value.no_device": "No device",
   "plot_dialog.printer.not_modelled": "The printer/plotter name is the drawing's stored device name, shown read-only. This build applies no printer/plotter or PC3 configuration; PLOT writes the vector file (.svg or .pdf) chosen in the platform save dialog.",
   "plot_dialog.pdf_options": "PDF Options...",
-  "plot_dialog.pdf_options_hint": "Open the read-only PDF Options: they report what a .pdf plot target does in this build or why an option is not modelled.",
+  "plot_dialog.pdf_options_hint": "Open PDF Options: set whether the next PDF includes layer information (optional-content layers), and see why every other row is fixed or not modelled.",
   "plot_dialog.option.tag": "Read-only",
   "plot_dialog.option.note": "Object lineweights and transparency are always on; Plot with plot styles and Plot in background are always off. Plot paperspace last, Hide paperspace objects, Plot stamp on and Save changes to layout are not modelled and stay disabled; the layout stores only paper, scale and rotation.",
   "plot_dialog.option.plot_in_background_off": "Plot in background is always off: PLOT runs in the host foreground and has no background plot queue.",
@@ -8336,7 +8336,7 @@
   "plot_dialog.option.save_changes_pending": "Save changes to layout is not modelled: the layout stores only paper, scale and rotation, not these plot options.",
   "pdf_options.title": "PDF Options",
   "pdf_options.context_note": "These options describe the .pdf target only. This build always plots to file through the save dialog, and the chosen file extension decides between SVG and PDF.",
-  "pdf_options.read_only_note": "Every row is read-only: it reports what the PDF writer actually does or why the option is not modelled. Nothing in this dialog changes a setting or a file.",
+  "pdf_options.read_only_note": "Every row except Include layer information is read-only: it reports what the PDF writer actually does or why the option is not modelled. Include layer information is saved as a global PDF option, applies to the next .pdf plot, and does not modify the current drawing.",
   "pdf_options.close": "Close",
   "pdf_options.group.quality": "Quality",
   "pdf_options.group.data": "Data",
@@ -8357,7 +8357,6 @@
   "pdf_options.reason.vector_quality_pending": "Vector quality is not modelled: the PDF writer emits resolution-independent vector paths at the stored paper size and has no quality setting.",
   "pdf_options.reason.raster_image_quality_pending": "Raster image quality is not modelled: the vector PDF writer has no raster-image path (images are reported as unsupported) and no raster-quality setting.",
   "pdf_options.reason.merge_overwrite": "Merge control is fixed to Lines overwrite: paths are painted in document order, so an overlapping line covers the one beneath it; Lines merge is not implemented.",
-  "pdf_options.reason.layers_pending": "Include layer information is not modelled: the PDF writer emits no optional-content layers and writes every path into one content stream.",
   "pdf_options.reason.hyperlinks_pending": "Include hyperlinks is not modelled: the drawing model and the PDF writer carry no hyperlink objects.",
   "pdf_options.reason.bookmarks_pending": "Create bookmarks is not modelled: the PDF writer writes no bookmarks for named views.",
   "pdf_options.reason.capture_fonts_na": "Capture fonts is not applicable: all text is written as geometry and the PDF writer has no font resources to embed.",
@@ -8440,5 +8439,10 @@
   "layers.states.export_unconfirmed": "The export of {name} to {path} is not confirmed: the host did not report the written bytes and keep the state listed.",
   "layers.states.import_unconfirmed": "The import of {path} is not confirmed: the host did not report the imported state as the newest layer state ({name}).",
   "plot_dialog.style.read_only_note": "The plot style table name is the drawing's stored value, shown read-only. This build applies no CTB/STB pen assignments or colour tables when plotting; the vector writer uses object and layer attributes.",
-  "plot_dialog.device.not_applied": "Not applied"
+  "plot_dialog.device.not_applied": "Not applied",
+  "pdf_options.state.editable": "Editable",
+  "pdf_options.reason.layers_setting": "Saved as a global PDF option: when checked, the next .pdf plot writes one optional-content group per layer (PDF optional content) and wraps that layer's paths in /OC /L<n> BDC ... EMC; when unchecked the PDF carries no layer information. It does not affect SVG or change drawing data.",
+  "pdf_options.reason.layers_unavailable": "The layer-information setting is unavailable: the host did not report this preference, so the control stays disabled and shows no guessed value.",
+  "pdf_options.error.not_saved": "The layer-information setting was not saved ({reason}); the checkbox keeps the value the host confirmed.",
+  "pdf_options.error.not_reported": "The layer-information setting could not be confirmed: the host snapshot did not report this preference; the checkbox keeps the value the host confirmed."
 }

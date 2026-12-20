@@ -16,6 +16,19 @@ use super::model::{VectorDocument, VectorPath};
 /// plot-style handling. Per-path opacity below 1 is applied through a PDF
 /// ExtGState `/ca` (fill) and `/CA` (stroke) constant alpha, emitted before each
 /// path with `gs` and reset to opaque again, so no other content is affected.
+///
+/// ## Optional-content layers
+///
+/// Paths collected with [`super::build_vector_document_with_layers`] carry a
+/// layer name ([`VectorPath::layer`]). When any path carries one, the document
+/// is written as PDF 1.5 with one Optional Content Group per distinct layer name
+/// (in first-use order): each OCG is `<< /Type /OCG /Name (name) >>`, the
+/// catalog exposes `/OCProperties` (`/OCGs`, `/D << /Order ... /ON ... >>`), the
+/// page resources map `/Properties /L<n>` to the OCG, and the path's content is
+/// wrapped in `/OC /L<n> BDC ... EMC`. A path without a layer name (including
+/// every document from the layer-free collector) is written outside any BDC/EMC
+/// wrapper, so the historical PDF byte output is unchanged when no layer
+/// information is requested. SVG ignores the extra field.
 pub fn render_pdf(document: &VectorDocument) -> CadResult<Vec<u8>> {
     validate_document(document)?;
     let points_per_mm = 72.0 / MM_PER_INCH;
@@ -25,13 +38,25 @@ pub fn render_pdf(document: &VectorDocument) -> CadResult<Vec<u8>> {
     // One ExtGState per distinct alpha actually used, keyed on the quantised
     // value so the writer stays deterministic and does not emit unused objects.
     let mut alphas: Vec<f32> = Vec::new();
+    // One Optional Content Group per distinct layer name, in first-use order.
+    let mut layers: Vec<&str> = Vec::new();
     for path in &document.paths {
         let alpha = quantised_alpha(path.opacity);
         if alpha < 1.0 && !alphas.contains(&alpha) {
             alphas.push(alpha);
         }
+        if let Some(layer) = path.layer.as_deref() {
+            if !layers.contains(&layer) {
+                layers.push(layer);
+            }
+        }
     }
     alphas.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+
+    // Objects: 1 catalog, 2 pages, 3 page, 4 content, 5.. the ExtGStates (and
+    // the opaque restore state when any alpha was used), then the OCGs.
+    let opaque_object = 5 + alphas.len();
+    let ocg_base = opaque_object + if alphas.is_empty() { 0 } else { 1 };
 
     let mut content: Vec<u8> = Vec::new();
     content.extend_from_slice(
@@ -43,30 +68,67 @@ pub fn render_pdf(document: &VectorDocument) -> CadResult<Vec<u8>> {
         .as_bytes(),
     );
     for path in &document.paths {
-        push_pdf_path(&mut content, path, &alphas);
+        match path.layer.as_deref() {
+            Some(layer) => {
+                let index = layers
+                    .iter()
+                    .position(|candidate| *candidate == layer)
+                    .expect("layer collected during the pre-pass");
+                content.extend_from_slice(format!("/OC /L{index} BDC\n").as_bytes());
+                push_pdf_path(&mut content, path, &alphas);
+                content.extend_from_slice(b"EMC\n");
+            }
+            None => push_pdf_path(&mut content, path, &alphas),
+        }
     }
     content.extend_from_slice(b"Q\n");
 
-    let mut objects: Vec<Vec<u8>> = vec![
-        b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
-        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_vec(),
-    ];
-
-    // Objects 5.. are the ExtGState resources; object 4 is the page content.
-    // The page object references them through `/Resources /ExtGState`, so the
-    // transparency is a real PDF resource and not an ignored content operator.
+    // Object 4 is the page content; objects 5.. are the ExtGState resources and
+    // the OCGs. The page object references them through `/Resources`, so the
+    // transparency and optional-content layers are real PDF resources rather
+    // than ignored content operators.
     let ext_entries: Vec<String> = alphas
         .iter()
         .enumerate()
         .map(|(index, _alpha)| format!("/GS{index} {} 0 R", 5 + index))
         .collect();
-    let resources = if ext_entries.is_empty() {
+    let mut resource_parts: Vec<String> = Vec::new();
+    if !ext_entries.is_empty() {
+        let mut entries = ext_entries.clone();
+        entries.push(format!("/GS_opaque {opaque_object} 0 R"));
+        resource_parts.push(format!("/ExtGState << {} >>", entries.join(" ")));
+    }
+    if !layers.is_empty() {
+        let entries: Vec<String> = layers
+            .iter()
+            .enumerate()
+            .map(|(index, _layer)| format!("/L{index} {} 0 R", ocg_base + index))
+            .collect();
+        resource_parts.push(format!("/Properties << {} >>", entries.join(" ")));
+    }
+    let resources = if resource_parts.is_empty() {
         "<< >>".to_string()
     } else {
-        let mut entries = ext_entries.clone();
-        entries.push(format!("/GS_opaque {} 0 R", 5 + alphas.len()));
-        format!("<< /ExtGState << {} >> >>", entries.join(" "))
+        format!("<< {} >>", resource_parts.join(" "))
     };
+
+    let ocg_refs: String = (0..layers.len())
+        .map(|index| format!("{} 0 R", ocg_base + index))
+        .collect::<Vec<_>>()
+        .join(" ");
+    let catalog = if layers.is_empty() {
+        b"<< /Type /Catalog /Pages 2 0 R >>".to_vec()
+    } else {
+        format!(
+            "<< /Type /Catalog /Pages 2 0 R /OCProperties << /OCGs [{ocg_refs}] \
+             /D << /Order [{ocg_refs}] /ON [{ocg_refs}] >> >> >>"
+        )
+        .into_bytes()
+    };
+    let mut objects: Vec<Vec<u8>> = vec![
+        catalog,
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_vec(),
+    ];
     objects.push(
         format!(
             "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {} {}] /Contents 4 0 R /Resources {resources} >>",
@@ -93,9 +155,18 @@ pub fn render_pdf(document: &VectorDocument) -> CadResult<Vec<u8>> {
         // The final resource restores fully opaque alpha after a translucent path.
         objects.push(b"<< /Type /ExtGState /ca 1 /CA 1 >>".to_vec());
     }
+    for layer in &layers {
+        objects.push(
+            format!("<< /Type /OCG /Name {} >>", pdf_text_string(layer)).into_bytes(),
+        );
+    }
 
     let mut buffer: Vec<u8> = Vec::new();
-    buffer.extend_from_slice(b"%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
+    // Optional content requires PDF 1.5; a layer-free document keeps 1.4 so its
+    // bytes stay identical to the historical writer.
+    let version = if layers.is_empty() { "1.4" } else { "1.5" };
+    buffer.extend_from_slice(format!("%PDF-{version}\n").as_bytes());
+    buffer.extend_from_slice(b"%\xE2\xE3\xCF\xD3\n");
     let mut offsets: Vec<usize> = Vec::with_capacity(objects.len());
     for (index, body) in objects.iter().enumerate() {
         offsets.push(buffer.len());
@@ -119,6 +190,35 @@ pub fn render_pdf(document: &VectorDocument) -> CadResult<Vec<u8>> {
         .as_bytes(),
     );
     Ok(buffer)
+}
+
+/// Encode one layer name as a PDF text string.
+///
+/// Printable ASCII becomes an escaped literal string (`(WALLS)`); any other
+/// character (including non-ASCII layer names) becomes a UTF-16BE hex string
+/// with a BOM (`<FEFF...>`), the PDF 1.5 text-string form that keeps the name
+/// exact without depending on the document's encoding.
+fn pdf_text_string(text: &str) -> String {
+    if text.chars().all(|ch| (0x20..=0x7e).contains(&(ch as u32))) {
+        let mut literal = String::from("(");
+        for ch in text.chars() {
+            match ch {
+                '\\' => literal.push_str("\\\\"),
+                '(' => literal.push_str("\\("),
+                ')' => literal.push_str("\\)"),
+                other => literal.push(other),
+            }
+        }
+        literal.push(')');
+        literal
+    } else {
+        let mut hex = String::from("<FEFF");
+        for unit in text.encode_utf16() {
+            hex.push_str(&format!("{unit:04X}"));
+        }
+        hex.push('>');
+        hex
+    }
 }
 
 /// Clamp opacity into `[0, 1]` and quantise it so identical alphas share one

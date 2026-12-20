@@ -582,7 +582,7 @@ test('the dialog mounts through the shared surface with portal, modal and focus 
   assert.equal(CJK.test(optionsGroup), false, 'no hardcoded CJK in PlotOptionsGroup');
 
   // The PDF Options entry lives in the Plot-to-file context and opens the
-  // independent read-only dialog; the Plot dialog itself stays open.
+  // independent PDF Options dialog; the Plot dialog itself stays open.
   assert.ok(dialog.includes("import { PdfOptionsDialog } from './PdfOptionsDialog.tsx'"));
   assert.ok(dialog.includes("import { pdfOptionsEntry } from '../cad/pdf-options.ts'"));
   assert.ok(dialog.includes('const [pdfOptionsOpen, setPdfOptionsOpen] = useState(false);'));

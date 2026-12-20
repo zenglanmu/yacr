@@ -15,6 +15,10 @@ pub(crate) fn session_settings_report_the_effective_defaults() {
     assert!(settings.selection_highlight);
     assert!(settings.snap_hints);
     assert_eq!(settings.plot_format, "svg");
+    assert!(
+        !settings.pdf_include_layers,
+        "PDF optional-content layers stay off until the user opts in"
+    );
     assert!(settings.snap_enabled);
     assert!(settings.hover_preview);
     assert!(!settings.grid_snap_enabled, "SNAP starts off");
@@ -90,6 +94,22 @@ pub(crate) fn session_apply_setting_reports_new_values_and_changes_the_live_stat
         )
         .expect("the second supported vector format");
     assert_eq!(settings.plot_format, "pdf");
+
+    let settings = session
+        .apply_setting(CadSettingKey::PdfIncludeLayers, CadSettingValue::Bool(true))
+        .expect("the PDF layer-information preference");
+    assert!(settings.pdf_include_layers);
+    let refused = session
+        .apply_setting(
+            CadSettingKey::PdfIncludeLayers,
+            CadSettingValue::Text("on".to_string()),
+        )
+        .unwrap_err();
+    assert_eq!(refused, SETTINGS_INVALID_VALUE);
+    assert!(
+        session.settings().pdf_include_layers,
+        "a refused shape leaves the accepted value in place"
+    );
 }
 #[test]
 pub(crate) fn session_rejects_bad_values_with_stable_codes() {

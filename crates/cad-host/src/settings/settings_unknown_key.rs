@@ -31,6 +31,11 @@ pub enum CadSettingKey {
     SelectionHighlight,
     SnapHints,
     PlotFormat,
+    /// PDF optional-content layers (`ui.export.pdfIncludeLayers`): `true`
+    /// makes the next PDF plot carry one OCG per drawing layer (with
+    /// `/OC /L<n> BDC ... EMC`), `false` (the default) keeps the historical
+    /// layer-free PDF. SVG ignores it; no drawing data is written.
+    PdfIncludeLayers,
     /// ACIS payload version for a Save-As (`ui.export.acisVersion`): the token
     /// `"7.0"` (SAT/SAB header 700, default) or `"21.0"` (ASM 21800).
     AcisVersion,
@@ -169,12 +174,13 @@ pub enum CadSettingKey {
 }
 impl CadSettingKey {
     /// Every writable key, in a stable order.
-    pub const ALL: [Self; 50] = [
+    pub const ALL: [Self; 51] = [
         Self::Grid,
         Self::Axes,
         Self::SelectionHighlight,
         Self::SnapHints,
         Self::PlotFormat,
+        Self::PdfIncludeLayers,
         Self::AcisVersion,
         Self::DxfVersion,
         Self::SnapEnabled,
@@ -243,6 +249,7 @@ impl CadSettingKey {
             Self::SelectionHighlight => "selectionHighlight",
             Self::SnapHints => "snapHints",
             Self::PlotFormat => "plotFormat",
+            Self::PdfIncludeLayers => "pdfIncludeLayers",
             Self::AcisVersion => "acisVersion",
             Self::DxfVersion => "dxfVersion",
             Self::SnapEnabled => "snapEnabled",
@@ -557,6 +564,7 @@ impl CadSettingKey {
             | Self::Axes
             | Self::SelectionHighlight
             | Self::SnapHints
+            | Self::PdfIncludeLayers
             | Self::SnapEnabled
             | Self::HoverPreview
             | Self::GridSnapEnabled
