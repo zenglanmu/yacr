@@ -339,7 +339,10 @@ test('a property edit on the same host selection identity keeps a keyed dismissa
 });
 
 test('the Quick Properties page wires real QPMODE controls and disables unmodelled fields', async () => {
-  const component = await readModule('components/DraftingSettingsDialog.tsx');
+  const component = [
+    await readModule('components/DraftingSettingsDialog.tsx'),
+    await readModule('components/drafting-settings-quick-properties-tab.tsx'),
+  ].join('\n');
   // Real writes only through the command funnel.
   assert.ok(component.includes("shell.canCommand('SETVAR QPMODE 0')"));
   assert.ok(component.includes('`SETVAR QPMODE ${next ? 1 : 0}`'));
@@ -351,20 +354,24 @@ test('the Quick Properties page wires real QPMODE controls and disables unmodell
   assert.ok(component.includes('checked={qpMode === 2}'));
   assert.ok(component.includes('checked={qpLocation === 0}'));
   assert.ok(component.includes('checked={qpLocation === 1}'));
-  assert.ok(component.includes('data-pending="true"'));
-  assert.ok(component.includes("t('drafting_settings.qp.mode_two_note')"));
+  assert.ok(component.includes('drafting-settings__group-box'));
+  assert.ok(component.includes("t('drafting_settings.qp.palette_behavior')"));
   // Only objects with specified properties is a real QPMODE 2 writer now,
   // gated by the host's local customization projection rather than pending.
   assert.ok(component.includes('statusQuickPropertiesCustomization(status)'));
   assert.ok(component.includes("await runCommand('SETVAR QPMODE 2')"));
   assert.ok(component.includes('qpSpecifiedDisabled'));
-  assert.ok(component.includes("t('drafting_settings.qp.location_note')"));
+  // Palette Display is disabled while the palette display switch is off;
+  // the specified-objects option also needs the customization projection.
+  assert.ok(component.includes('disabled={qpDisabled || !qpOn}'));
+  assert.ok(component.includes('qpSpecifiedDisabled = qpDisabled || !qpOn || qpCustomization === null'));
   // Palette Location: Cursor-dependent and Static are live QPLOCATION
   // writers; Quadrant and Distance in pixels stay disabled placeholders.
   assert.ok(component.includes("shell.canCommand('SETVAR QPLOCATION 0')"));
   assert.ok(component.includes('`SETVAR QPLOCATION ${location}`'));
-  assert.ok(component.includes('selectQuickPropertiesLocation(0)'));
-  assert.ok(component.includes('selectQuickPropertiesLocation(1)'));
+  assert.ok(component.includes('selectQuickPropertiesLocation(location)'));
+  assert.ok(component.includes('onSelectLocation(0)'));
+  assert.ok(component.includes('onSelectLocation(1)'));
   assert.ok(component.includes('checked={qpLocation === 0}'));
   assert.ok(component.includes('checked={qpLocation === 1}'));
   assert.ok(component.includes('id="drafting-settings-qp-cursor-dependent"'));
@@ -404,11 +411,12 @@ test('the Quick Properties page wires real QPMODE controls and disables unmodell
 });
 
 test('Selection Cycling has one real Allow switch and the official pending fields', async () => {
-  const component = await readModule('components/DraftingSettingsDialog.tsx');
+  const component = [
+    await readModule('components/DraftingSettingsDialog.tsx'),
+    await readModule('components/drafting-settings-selection-cycling-tab.tsx'),
+  ].join('\n');
   const order = [
     'drafting_settings.sc.allow',
-    'drafting_settings.sc.status',
-    'drafting_settings.sc.pending_behavior',
     'drafting_settings.sc.group',
     'drafting_settings.sc.list_box',
     'drafting_settings.sc.cursor_dependent',
@@ -428,13 +436,22 @@ test('Selection Cycling has one real Allow switch and the official pending field
   // The list box, its placement and the title bar stay disabled placeholders.
   assert.ok(component.includes('id="drafting-settings-sc-list-box"'));
   assert.ok(component.includes('id="drafting-settings-sc-title-bar"'));
-  assert.ok(component.includes('value="Bottom-Right"'));
+  assert.ok(component.includes('defaultValue="bottom-right"'));
   assert.ok(component.includes('value="25"'));
-  assert.ok(component.includes("boundary('drafting_settings.unmodelled.selection_cycling')"));
+  assert.ok(component.includes('drafting-settings__group-box'));
+  assert.ok(component.includes("t('drafting_settings.unavailable')"));
+  assert.ok(component.includes('disabled'));
+  assert.ok(component.includes('data-pending="true"'));
+  assert.ok(component.includes('title={reason}'));
+  assert.equal(component.includes('sc.status'), false);
+  assert.equal(component.includes('pending_behavior'), false);
 });
 
 test('Dynamic Input keeps the three real switches and renders official placeholders in order', async () => {
-  const component = await readModule('components/DraftingSettingsDialog.tsx');
+  const component = [
+    await readModule('components/DraftingSettingsDialog.tsx'),
+    await readModule('components/drafting-settings-dynamic-input-tab.tsx'),
+  ].join('\n');
   assert.ok(component.includes('checked={pointerInput}'));
   assert.ok(component.includes('checked={dimensionInput}'));
   assert.ok(component.includes('checked={dynamicPrompt}'));
@@ -442,8 +459,8 @@ test('Dynamic Input keeps the three real switches and renders official placehold
   assert.ok(component.includes("writeInteraction('dynamicPrompt'"));
   const order = [
     'drafting_settings.dynamic_pointer',
-    'drafting_settings.dyn.pointer_preview',
     'drafting_settings.dynamic_dimension',
+    'drafting_settings.dyn.pointer_preview',
     'drafting_settings.dyn.dimension_preview',
     'drafting_settings.dyn.dynamic_prompts',
     'drafting_settings.dynamic_prompts',
@@ -456,14 +473,22 @@ test('Dynamic Input keeps the three real switches and renders official placehold
     'Dynamic Input keeps the official field order');
   assert.ok(component.includes('id="drafting-settings-dyn-tips"'));
   assert.ok(component.includes("t('drafting_settings.dyn.settings')"));
-  assert.ok(component.includes("t('drafting_settings.dyn.pending')"));
   assert.ok(component.includes('data-pending="true"'));
+  assert.ok(component.includes('drafting-settings__two-columns'));
+  assert.ok(component.includes('drafting-settings__preview'));
+  assert.ok(component.includes("t('drafting_settings.unavailable')"));
+  assert.equal(component.includes('dyn.pending'), false);
 });
 
 test('the new Quick Properties/Drafting Settings keys exist in both catalogs', async () => {
-  const component = await readModule('components/DraftingSettingsDialog.tsx');
+  const component = [
+    await readModule('components/DraftingSettingsDialog.tsx'),
+    await readModule('components/drafting-settings-fields.ts'),
+    await readModule('components/drafting-settings-quick-properties-tab.tsx'),
+    await readModule('components/drafting-settings-selection-cycling-tab.tsx'),
+    await readModule('components/drafting-settings-dynamic-input-tab.tsx'),
+  ].join('\n');
   const keys = [
-    'drafting_settings.pending_tag',
     'drafting_settings.qp.unavailable',
     'drafting_settings.qp.display_on_selection',
     'drafting_settings.qp.palette_display',
@@ -477,20 +502,13 @@ test('the new Quick Properties/Drafting Settings keys exist in both catalogs', a
     'drafting_settings.qp.palette_behavior',
     'drafting_settings.qp.collapse_automatically',
     'drafting_settings.qp.minimum_rows',
-    'drafting_settings.qp.pending_display',
-    'drafting_settings.qp.mode_two_note',
-    'drafting_settings.qp.location_note',
-    'drafting_settings.qp.preferences_unavailable',
     'drafting_settings.qp.quadrant.top_right',
     'drafting_settings.qp.quadrant.top_left',
     'drafting_settings.qp.quadrant.bottom_right',
     'drafting_settings.qp.quadrant.bottom_left',
     'drafting_settings.error.qp_distance_invalid',
     'drafting_settings.error.qp_min_rows_invalid',
-    'drafting_settings.qp.hint',
     'drafting_settings.sc.allow',
-    'drafting_settings.sc.status',
-    'drafting_settings.sc.pending_behavior',
     'drafting_settings.sc.group',
     'drafting_settings.sc.list_box',
     'drafting_settings.sc.cursor_dependent',
@@ -502,10 +520,8 @@ test('the new Quick Properties/Drafting Settings keys exist in both catalogs', a
     'drafting_settings.dyn.dimension_preview',
     'drafting_settings.dyn.dynamic_prompts',
     'drafting_settings.dyn.settings',
-    'drafting_settings.dyn.preview',
     'drafting_settings.dyn.additional_tips',
     'drafting_settings.dyn.tooltip_appearance',
-    'drafting_settings.dyn.pending',
   ];
   for (const key of keys) {
     assert.equal(typeof en[key], 'string', `en missing ${key}`);
@@ -527,6 +543,9 @@ test('the new Quick Properties/Drafting Settings keys exist in both catalogs', a
 test('the automatic display modules carry no hardcoded CJK and Workspace mounts the hook', async () => {
   for (const module of [
     'components/DraftingSettingsDialog.tsx',
+    'components/drafting-settings-dynamic-input-tab.tsx',
+    'components/drafting-settings-quick-properties-tab.tsx',
+    'components/drafting-settings-selection-cycling-tab.tsx',
     'properties/quick-properties-auto.ts',
     'properties/use-quick-properties-auto.ts',
     'properties/quick-properties-panel.ts',

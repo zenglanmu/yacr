@@ -58,7 +58,7 @@ test('the OSMODE bit helpers filter the six modelled modes and preserve other bi
     endpoint: 1, midpoint: 2, center: 4, quadrant: 16, intersection: 32, perpendicular: 128,
   });
   assert.equal(OSNAP_MODE_MODELLED_BITS, 183);
-  // AutoCAD 2024 initial value 4133 = 1 + 4 + 32 + 4096 (extension unmodelled).
+  // Official initial value 4133 = 1 + 4 + 32 + 4096 (extension unmodelled).
   const initial = 4133;
   assert.equal(osnapModeAllows(initial, OSNAP_MODE_BITS.endpoint), true);
   assert.equal(osnapModeAllows(initial, OSNAP_MODE_BITS.center), true);
@@ -102,14 +102,20 @@ test('the Object Snap page renders the official 14 rows in order with 6 real and
   assert.equal(positions.every(index => index >= 0), true, 'every official label is referenced');
   assert.deepEqual(positions, [...positions].sort((a, b) => a - b),
     'the 14 official rows keep the official left-column then right-column order');
-  // Exactly six rows are modelled; the other eight are disabled with a pending marker.
+  // Exactly six rows are modelled; the other eight are disabled with a short
+  // neutral reason.
   assert.equal((fields.match(/modelled: true/g) ?? []).length, 6);
   assert.equal((fields.match(/modelled: false/g) ?? []).length, 8);
   assert.ok(tab.includes('const disabled = !item.modelled || osnapModeDisabled;'));
   assert.ok(tab.includes('disabled={disabled}'));
   assert.ok(tab.includes("data-pending={item.modelled ? undefined : 'true'}"));
-  assert.ok(tab.includes('drafting-settings__mode-pending'));
-  assert.ok(tab.includes("t('drafting_settings.osnap.not_modelled_hint')"));
+  assert.ok(tab.includes("const reason = item.modelled ? undefined : unavailable;"));
+  assert.ok(tab.includes('title={reason}'));
+  assert.ok(tab.includes("t('drafting_settings.unavailable')"));
+  assert.ok(tab.includes('drafting-settings__osnap-modes'));
+  assert.ok(tab.includes('drafting-settings__info'));
+  assert.equal(tab.includes('drafting-settings__mode-pending'), false);
+  assert.equal(tab.includes('not_modelled'), false);
   // Real writes: mode bits via SETVAR OSMODE, Select All / Clear All via the
   // modelled-bit helper; no local state mirror.
   assert.ok(component.includes('SETVAR OSMODE ${osnapModeWithBit(osnapMode, bit, next)}'));
@@ -118,11 +124,11 @@ test('the Object Snap page renders the official 14 rows in order with 6 real and
   assert.ok(component.includes("statusOsnapMode(status)"));
   assert.ok(tab.includes("t('drafting_settings.osnap.select_all')"));
   assert.ok(tab.includes("t('drafting_settings.osnap.clear_all')"));
-  // F11 tracking is a disabled + pending placeholder, never a live switch and
-  // never an AUTOSNAP write from this page. (`AUTOSNAP` bit 8 is the polar
-  // tracking switch, which lives on the Polar page; bit 16 is stored but no
-  // tracking point is acquired, so the row stays pending.)
-  assert.ok(tab.includes("t('drafting_settings.unmodelled.object_snap_tracking')"));
+  // F11 tracking is a disabled placeholder, never a live switch and never an
+  // AUTOSNAP write from this page. (`AUTOSNAP` bit 8 is the polar tracking
+  // switch, which lives on the Polar page; bit 16 is stored but no tracking
+  // point is acquired, so the row stays disabled.)
+  assert.ok(tab.includes('<PendingField field={OBJECT_SNAP_TRACKING_PLACEHOLDER} />'));
   assert.ok(tab.includes('OBJECT_SNAP_TRACKING_PLACEHOLDER'));
   assert.ok(fields.includes("id: 'drafting-settings-f11-object-snap-tracking'"));
   assert.ok(fields.includes("labelKey: 'drafting_settings.osnap.tracking_on'"));
@@ -142,10 +148,11 @@ test('every new Object Snap key exists in both catalogs', async () => {
     'drafting_settings.osnap.modes_title',
     'drafting_settings.osnap.select_all',
     'drafting_settings.osnap.clear_all',
-    'drafting_settings.osnap.not_modelled',
-    'drafting_settings.osnap.not_modelled_hint',
     'drafting_settings.osnap.mode_unavailable',
-    'drafting_settings.osnap.modes_hint',
+    'drafting_settings.osnap.tracking_help',
+    'drafting_settings.osnap.tracking_on',
+    'drafting_settings.osnap_unavailable',
+    'drafting_settings.unavailable',
     'drafting_settings.osnap.endpoint',
     'drafting_settings.osnap.midpoint',
     'drafting_settings.osnap.center',
@@ -173,7 +180,7 @@ test('every new Object Snap key exists in both catalogs', async () => {
     assert.ok(zh[key].trim().length > 0, `zh empty ${key}`);
     assert.ok(component.includes(key), `component does not reference ${key}`);
   }
-  assert.equal(en['drafting_settings.osnap.not_modelled'], 'Not modelled');
+  assert.equal(en['drafting_settings.unavailable'], 'Currently unavailable');
   assert.equal(en['drafting_settings.osnap.select_all'], 'Select All');
   assert.equal(en['drafting_settings.osnap.clear_all'], 'Clear All');
   assert.equal(en['drafting_settings.osnap.apparent_intersection'], 'Apparent intersection');

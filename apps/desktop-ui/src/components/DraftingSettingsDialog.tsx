@@ -8,9 +8,9 @@
 // value: after a write the next `cad_status` echo decides what is checked.
 //
 // The dialog mirrors the official page list exactly (seven tabs). Only data
-// with a live model gets a control; fields without one are disabled
-// placeholders (`data-pending="true"`) rendered from the pure field descriptors
-// in `drafting-settings-fields.ts`.
+// with a live model gets a control; fields without one are disabled controls
+// (`data-pending="true"`) that keep the official shape and carry a short
+// neutral reason.
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons.tsx';
@@ -30,7 +30,6 @@ import {
   statusQpMode,
   statusOsnapMode,
 } from '../cad/cad-status-shape.ts';
-import { DraftingSettingsBoundary } from './drafting-settings-placeholders.tsx';
 import {
   DEFAULT_QUICK_PROPERTIES_CONFIG,
   parseQuickPropertiesDistanceText,
@@ -56,6 +55,9 @@ import {
 } from '../cad/polar-tracking.ts';
 import { ObjectSnapTab } from './drafting-settings-object-snap-tab.tsx';
 import { ObjectSnap3DTab } from './drafting-settings-3d-object-snap-tab.tsx';
+import { DynamicInputTab } from './drafting-settings-dynamic-input-tab.tsx';
+import { QuickPropertiesTab } from './drafting-settings-quick-properties-tab.tsx';
+import { SelectionCyclingTab } from './drafting-settings-selection-cycling-tab.tsx';
 import './drafting-settings.css';
 
 /** The seven pages, in the official order. */
@@ -83,17 +85,6 @@ export const DRAFTING_SETTINGS_TABS: readonly DraftingSettingsTab[] = Object.fre
   { id: 'dynamicInput', labelKey: 'drafting_settings.tab.dynamic_input', icon: 'terminal' },
   { id: 'quickProperties', labelKey: 'drafting_settings.tab.quick_properties', icon: 'properties' },
   { id: 'selectionCycling', labelKey: 'drafting_settings.tab.selection_cycling', icon: 'select' },
-]);
-
-/** The four Quick Properties quadrant tokens with their catalog labels. */
-export const QUICK_PROPERTIES_QUADRANT_OPTIONS: readonly {
-  readonly token: string;
-  readonly labelKey: string;
-}[] = Object.freeze([
-  { token: 'top-right', labelKey: 'drafting_settings.qp.quadrant.top_right' },
-  { token: 'top-left', labelKey: 'drafting_settings.qp.quadrant.top_left' },
-  { token: 'bottom-right', labelKey: 'drafting_settings.qp.quadrant.bottom_right' },
-  { token: 'bottom-left', labelKey: 'drafting_settings.qp.quadrant.bottom_left' },
 ]);
 
 const PANEL_ID = 'drafting-settings-panel';
@@ -229,7 +220,7 @@ export function DraftingSettingsDialog({ onClose }: DraftingSettingsDialogProps)
   const osnapModeDisabled = busy || !hasDocument || osnapMode === null || !osnapModeAdmitted;
   const dynamicDisabled = busy || !hasStatus;
   const qpDisabled = busy || !hasDocument || qpMode === null || !qpAdmitted;
-  const qpSpecifiedDisabled = qpDisabled || qpCustomization === null;
+  const qpSpecifiedDisabled = qpDisabled || !qpOn || qpCustomization === null;
   const qpLocationDisabled = busy || !hasDocument || qpLocation === null || !qpLocationAdmitted;
   const qpPrefsDisabled = busy || !hasDocument || qpConfig === null;
   const qpPlacementDisabled = qpPrefsDisabled || qpLocation !== 0;
@@ -504,14 +495,6 @@ export function DraftingSettingsDialog({ onClose }: DraftingSettingsDialogProps)
     document.getElementById(`${TAB_ID_PREFIX}${target.id}`)?.focus();
   }
 
-  const noDocumentNotice = (
-    <p className="drafting-settings__notice" role="status">{t('drafting_settings.no_document')}</p>
-  );
-
-  const boundary = (bodyKey: string) => (
-    <DraftingSettingsBoundary messageKey={bodyKey} />
-  );
-
   return createPortal(
     <div
       className="drafting-settings__backdrop"
@@ -523,6 +506,7 @@ export function DraftingSettingsDialog({ onClose }: DraftingSettingsDialogProps)
         aria-modal="true"
         aria-labelledby="drafting-settings-heading"
         data-testid="drafting-settings"
+        data-tab={activeTab}
       >
         <header className="drafting-settings__head">
           <h2 id="drafting-settings-heading">
@@ -598,7 +582,6 @@ export function DraftingSettingsDialog({ onClose }: DraftingSettingsDialogProps)
                 incrementDisabled={polarIncrementDisabled}
                 additionalDisabled={polarAdditionalDisabled}
                 measurementDisabled={polarMeasurementDisabled}
-                busy={busy}
                 onToggleTracking={next => { void togglePolarTracking(next); }}
                 onSelectIncrement={degrees => { void selectPolarIncrement(degrees); }}
                 onToggleAdditional={next => { void togglePolarAdditional(next); }}
@@ -624,298 +607,60 @@ export function DraftingSettingsDialog({ onClose }: DraftingSettingsDialogProps)
             {activeTab === 'objectSnap3d' ? <ObjectSnap3DTab /> : null}
 
             {activeTab === 'dynamicInput' ? (
-              <>
-                {!hasStatus ? (
-                  <p className="drafting-settings__notice" role="status">
-                    {t('drafting_settings.waiting')}
-                  </p>
-                ) : (
-                  <section className="drafting-settings__group">
-                    {/* Official Dynamic Input page order: the
-                        three real DYNMODE/DYNPROMPT switches stay live and the
-                        remaining previews/settings are disabled placeholders. */}
-                    <label className="drafting-settings__check">
-                      <input
-                        id="drafting-settings-dyn-pointer"
-                        type="checkbox"
-                        checked={pointerInput}
-                        disabled={dynamicDisabled}
-                        onChange={event => setPointerInput(event.target.checked)}
-                      />
-                      <span>{t('drafting_settings.dynamic_pointer')}</span>
-                    </label>
-                    <div className="drafting-settings__pending-row" data-pending="true">
-                      <span className="drafting-settings__pending-label">
-                        {t('drafting_settings.dyn.pointer_preview')}
-                      </span>
-                      <span className="drafting-settings__preview-box" aria-hidden="true">
-                        {t('drafting_settings.dyn.preview')}
-                      </span>
-                      <span data-pending="true">
-                        <Button size="xs" disabled>{t('drafting_settings.dyn.settings')}</Button>
-                      </span>
-                      <span className="drafting-settings__pending-tag">
-                        {t('drafting_settings.pending_tag')}
-                      </span>
-                    </div>
-                    <label className="drafting-settings__check">
-                      <input
-                        id="drafting-settings-dyn-dimension"
-                        type="checkbox"
-                        checked={dimensionInput}
-                        disabled={dynamicDisabled}
-                        onChange={event => setDimensionInput(event.target.checked)}
-                      />
-                      <span>{t('drafting_settings.dynamic_dimension')}</span>
-                    </label>
-                    <div className="drafting-settings__pending-row" data-pending="true">
-                      <span className="drafting-settings__pending-label">
-                        {t('drafting_settings.dyn.dimension_preview')}
-                      </span>
-                      <span className="drafting-settings__preview-box" aria-hidden="true">
-                        {t('drafting_settings.dyn.preview')}
-                      </span>
-                      <span data-pending="true">
-                        <Button size="xs" disabled>{t('drafting_settings.dyn.settings')}</Button>
-                      </span>
-                      <span className="drafting-settings__pending-tag">
-                        {t('drafting_settings.pending_tag')}
-                      </span>
-                    </div>
-                    <div className="drafting-settings__pending-row" data-pending="true">
-                      <span className="drafting-settings__pending-label">
-                        {t('drafting_settings.dyn.dynamic_prompts')}
-                      </span>
-                      <span className="drafting-settings__preview-box" aria-hidden="true">
-                        {t('drafting_settings.dyn.preview')}
-                      </span>
-                      <span data-pending="true">
-                        <Button size="xs" disabled>{t('drafting_settings.dyn.settings')}</Button>
-                      </span>
-                      <span className="drafting-settings__pending-tag">
-                        {t('drafting_settings.pending_tag')}
-                      </span>
-                    </div>
-                    <label className="drafting-settings__check">
-                      <input
-                        id="drafting-settings-dyn-prompts"
-                        type="checkbox"
-                        checked={dynamicPrompt}
-                        disabled={dynamicDisabled}
-                        onChange={event => setDynamicPrompts(event.target.checked)}
-                      />
-                      <span>{t('drafting_settings.dynamic_prompts')}</span>
-                    </label>
-                    <label className="drafting-settings__check" data-pending="true">
-                      <input
-                        id="drafting-settings-dyn-tips"
-                        type="checkbox"
-                        checked={false}
-                        disabled
-                        data-pending="true"
-                        onChange={() => {}}
-                      />
-                      <span>{t('drafting_settings.dyn.additional_tips')}</span>
-                      <span className="drafting-settings__pending-tag">
-                        {t('drafting_settings.pending_tag')}
-                      </span>
-                    </label>
-                    <div className="drafting-settings__pending-row" data-pending="true">
-                      <span data-pending="true">
-                        <Button size="xs" disabled>
-                          {t('drafting_settings.dyn.tooltip_appearance')}
-                        </Button>
-                      </span>
-                      <span className="drafting-settings__pending-tag">
-                        {t('drafting_settings.pending_tag')}
-                      </span>
-                    </div>
-                    <p className="drafting-settings__note">{t('drafting_settings.dynamic_hint')}</p>
-                    <p className="drafting-settings__note">{t('drafting_settings.dyn.pending')}</p>
-                  </section>
-                )}
-                {boundary('drafting_settings.unmodelled.dynamic_input')}
-              </>
+              <DynamicInputTab
+                hasStatus={hasStatus}
+                pointerInput={pointerInput}
+                dimensionInput={dimensionInput}
+                dynamicPrompt={dynamicPrompt}
+                disabled={dynamicDisabled}
+                onSetPointerInput={setPointerInput}
+                onSetDimensionInput={setDimensionInput}
+                onSetDynamicPrompts={setDynamicPrompts}
+              />
             ) : null}
 
             {activeTab === 'quickProperties' ? (
-              <>
-                {!hasDocument ? noDocumentNotice : qpMode === null ? (
-                  <p className="drafting-settings__notice" role="status">{t('drafting_settings.qp.unavailable')}</p>
-                ) : (
-                  <section className="drafting-settings__group">
-                    <label className="drafting-settings__check">
-                      <input id="drafting-settings-qp-display" type="checkbox" checked={qpOn} disabled={qpDisabled}
-                        onChange={event => { void toggleQuickProperties(event.target.checked); }} />
-                      <span>{t('drafting_settings.qp.display_on_selection')}</span>
-                    </label>
-                    <h3 className="drafting-settings__section">{t('drafting_settings.qp.palette_display')}</h3>
-                    <label className="drafting-settings__radio-row">
-                      <input id="drafting-settings-qp-all-objects" type="radio" name="drafting-settings-qp-display"
-                        checked={qpMode === 1} disabled={qpDisabled}
-                        onChange={() => { void selectAllQuickObjects(); }} />
-                      <span>{t('drafting_settings.qp.all_objects')}</span>
-                    </label>
-                    <label className="drafting-settings__radio-row">
-                      <input id="drafting-settings-qp-specified" type="radio" name="drafting-settings-qp-display"
-                        checked={qpMode === 2} disabled={qpSpecifiedDisabled}
-                        onChange={() => { void selectSpecifiedQuickObjects(); }} />
-                      <span>{t('drafting_settings.qp.specified_properties')}</span>
-                    </label>
-                    {qpCustomization === null ? (
-                      <p className="drafting-settings__note">{t('drafting_settings.qp.pending_display')}</p>
-                    ) : null}
-                    {qpMode === 2 && qpCustomization !== null ? (
-                      <p className="drafting-settings__note">{t('drafting_settings.qp.mode_two_note')}</p>
-                    ) : null}
-                    <h3 className="drafting-settings__section">{t('drafting_settings.qp.palette_location')}</h3>
-                    <label className="drafting-settings__radio-row">
-                      <input id="drafting-settings-qp-cursor-dependent" type="radio"
-                        name="drafting-settings-qp-location" checked={qpLocation === 0}
-                        disabled={qpLocationDisabled}
-                        onChange={() => { void selectQuickPropertiesLocation(0); }} />
-                      <span>{t('drafting_settings.qp.cursor_dependent')}</span>
-                    </label>
-                    <div className="drafting-settings__qp-subrow">
-                      <label htmlFor="drafting-settings-qp-quadrant">{t('drafting_settings.qp.quadrant')}</label>
-                      <select id="drafting-settings-qp-quadrant" className="drafting-settings__inline-input"
-                        value={qpConfig?.quadrant ?? DEFAULT_QUICK_PROPERTIES_CONFIG.quadrant}
-                        disabled={qpPlacementDisabled}
-                        onChange={event => { void selectQuickPropertiesQuadrant(event.target.value); }}>
-                        {QUICK_PROPERTIES_QUADRANT_OPTIONS.map(option => (
-                          <option key={option.token} value={option.token}>{t(option.labelKey)}</option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="drafting-settings__qp-subrow">
-                      <label htmlFor="drafting-settings-qp-distance">{t('drafting_settings.qp.distance_pixels')}</label>
-                      <input id="drafting-settings-qp-distance" className="drafting-settings__inline-input"
-                        type="text" inputMode="numeric" value={qpDistanceText}
-                        disabled={qpPlacementDisabled}
-                        aria-invalid={qpDistanceErrorKey !== null}
-                        onChange={event => setQpDistanceInput(event.target.value)}
-                        onKeyDown={event => {
-                          if (event.key === 'Enter') {
-                            event.preventDefault();
-                            void commitQuickPropertiesDistance();
-                          } else if (event.key === 'Escape') setQpDistanceInput(null);
-                        }}
-                        onBlur={() => { void commitQuickPropertiesDistance(); }} />
-                      {qpDistanceErrorKey ? (
-                        <p className="drafting-settings__error" role="alert">{t(qpDistanceErrorKey)}</p>
-                      ) : null}
-                    </div>
-                    <label className="drafting-settings__radio-row">
-                      <input id="drafting-settings-qp-static" type="radio"
-                        name="drafting-settings-qp-location" checked={qpLocation === 1}
-                        disabled={qpLocationDisabled}
-                        onChange={() => { void selectQuickPropertiesLocation(1); }} />
-                      <span>{t('drafting_settings.qp.static')}</span>
-                    </label>
-                    <p className="drafting-settings__note">{t('drafting_settings.qp.location_note')}</p>
-                    <h3 className="drafting-settings__section">{t('drafting_settings.qp.palette_behavior')}</h3>
-                    <label className="drafting-settings__check">
-                      <input id="drafting-settings-qp-collapse" type="checkbox"
-                        checked={qpConfig?.autoCollapse ?? false} disabled={qpPrefsDisabled}
-                        onChange={event => { void toggleQuickPropertiesCollapse(event.target.checked); }} />
-                      <span>{t('drafting_settings.qp.collapse_automatically')}</span>
-                    </label>
-                    <div className="drafting-settings__qp-subrow">
-                      <label htmlFor="drafting-settings-qp-min-rows">{t('drafting_settings.qp.minimum_rows')}</label>
-                      <input id="drafting-settings-qp-min-rows" className="drafting-settings__inline-input"
-                        type="text" inputMode="numeric" value={qpMinRowsText}
-                        disabled={qpPrefsDisabled}
-                        aria-invalid={qpMinRowsErrorKey !== null}
-                        onChange={event => setQpMinRowsInput(event.target.value)}
-                        onKeyDown={event => {
-                          if (event.key === 'Enter') {
-                            event.preventDefault();
-                            void commitQuickPropertiesMinRows();
-                          } else if (event.key === 'Escape') setQpMinRowsInput(null);
-                        }}
-                        onBlur={() => { void commitQuickPropertiesMinRows(); }} />
-                      {qpMinRowsErrorKey ? (
-                        <p className="drafting-settings__error" role="alert">{t(qpMinRowsErrorKey)}</p>
-                      ) : null}
-                    </div>
-                    {qpConfig === null ? (
-                      <p className="drafting-settings__notice" role="status">
-                        {t('drafting_settings.qp.preferences_unavailable')}
-                      </p>
-                    ) : null}
-                    <p className="drafting-settings__note">{t('drafting_settings.qp.hint')}</p>
-                  </section>
-                )}
-                {boundary('drafting_settings.unmodelled.quick_properties')}
-              </>
+              <QuickPropertiesTab
+                hasDocument={hasDocument}
+                qpMode={qpMode}
+                qpOn={qpOn}
+                qpLocation={qpLocation}
+                qpCustomizationKnown={qpCustomization !== null}
+                qpConfigKnown={qpConfig !== null}
+                qpDisabled={qpDisabled}
+                qpSpecifiedDisabled={qpSpecifiedDisabled}
+                qpLocationDisabled={qpLocationDisabled}
+                qpPrefsDisabled={qpPrefsDisabled}
+                qpPlacementDisabled={qpPlacementDisabled}
+                qpQuadrant={qpConfig?.quadrant ?? DEFAULT_QUICK_PROPERTIES_CONFIG.quadrant}
+                qpAutoCollapse={qpConfig?.autoCollapse ?? false}
+                qpDistanceText={qpDistanceText}
+                qpDistanceErrorKey={qpDistanceErrorKey}
+                qpMinRowsText={qpMinRowsText}
+                qpMinRowsErrorKey={qpMinRowsErrorKey}
+                onToggleQuickProperties={next => { void toggleQuickProperties(next); }}
+                onSelectAllObjects={() => { void selectAllQuickObjects(); }}
+                onSelectSpecifiedObjects={() => { void selectSpecifiedQuickObjects(); }}
+                onSelectLocation={location => { void selectQuickPropertiesLocation(location); }}
+                onSelectQuadrant={token => { void selectQuickPropertiesQuadrant(token); }}
+                onDistanceChange={value => setQpDistanceInput(value)}
+                onDistanceCommit={() => { void commitQuickPropertiesDistance(); }}
+                onDistanceCancel={() => setQpDistanceInput(null)}
+                onMinRowsChange={value => setQpMinRowsInput(value)}
+                onMinRowsCommit={() => { void commitQuickPropertiesMinRows(); }}
+                onMinRowsCancel={() => setQpMinRowsInput(null)}
+                onToggleCollapse={next => { void toggleQuickPropertiesCollapse(next); }}
+              />
             ) : null}
 
             {activeTab === 'selectionCycling' ? (
-              <>
-                {/* SELECTIONCYCLING is a real session variable: "Allow selection
-                    cycling" writes it through `SETVAR` and reads the host echo.
-                    The list box and its placement/title-bar settings are not
-                    modelled, so they stay disabled placeholders. */}
-                {!hasDocument ? noDocumentNotice : selectionCycling === null ? (
-                  <p className="drafting-settings__notice" role="status">{t('drafting_settings.sc.unavailable')}</p>
-                ) : (
-                  <section className="drafting-settings__group">
-                    <label className="drafting-settings__check">
-                      <input id="drafting-settings-sc-allow" type="checkbox" checked={scOn}
-                        disabled={scDisabled}
-                        onChange={event => { void toggleSelectionCycling(event.target.checked); }} />
-                      <span>{t('drafting_settings.sc.allow')}</span>
-                    </label>
-                    <p className="drafting-settings__note">
-                      {t('drafting_settings.sc.status', {
-                        value: selectionCycling.value,
-                        count: selectionCycling.candidates,
-                      })}
-                    </p>
-                    <p className="drafting-settings__note">{t('drafting_settings.sc.pending_behavior')}</p>
-                    <h3 className="drafting-settings__section">{t('drafting_settings.sc.group')}</h3>
-                    <div className="drafting-settings__pending-group" data-pending="true">
-                      <label className="drafting-settings__check" data-pending="true">
-                        <input id="drafting-settings-sc-list-box" type="checkbox" checked={false}
-                          disabled data-pending="true" onChange={() => {}} />
-                        <span>{t('drafting_settings.sc.list_box')}</span>
-                      </label>
-                      <label className="drafting-settings__radio-row" data-pending="true">
-                        <input type="radio" name="drafting-settings-sc-location" checked={false}
-                          disabled data-pending="true" onChange={() => {}} />
-                        <span>{t('drafting_settings.sc.cursor_dependent')}</span>
-                      </label>
-                      <label className="drafting-settings__radio-row" data-pending="true">
-                        <input type="radio" name="drafting-settings-sc-location" checked={false}
-                          disabled data-pending="true" onChange={() => {}} />
-                        <span>{t('drafting_settings.sc.quadrant')}</span>
-                        <input className="drafting-settings__inline-input" type="text" value="Bottom-Right"
-                          readOnly disabled aria-label={t('drafting_settings.sc.quadrant')} data-pending="true" />
-                      </label>
-                      <label className="drafting-settings__radio-row" data-pending="true">
-                        <input type="radio" name="drafting-settings-sc-location" checked={false}
-                          disabled data-pending="true" onChange={() => {}} />
-                        <span>{t('drafting_settings.sc.distance_pixels')}</span>
-                        <input className="drafting-settings__inline-input" type="text" value="25"
-                          readOnly disabled aria-label={t('drafting_settings.sc.distance_pixels')}
-                          data-pending="true" />
-                      </label>
-                      <label className="drafting-settings__radio-row" data-pending="true">
-                        <input type="radio" name="drafting-settings-sc-location" checked={false}
-                          disabled data-pending="true" onChange={() => {}} />
-                        <span>{t('drafting_settings.sc.static')}</span>
-                      </label>
-                      <label className="drafting-settings__check" data-pending="true">
-                        <input id="drafting-settings-sc-title-bar" type="checkbox" checked={false}
-                          disabled data-pending="true" onChange={() => {}} />
-                        <span>{t('drafting_settings.sc.show_title_bar')}</span>
-                      </label>
-                      <span className="drafting-settings__pending-tag">{t('drafting_settings.pending_tag')}</span>
-                    </div>
-                  </section>
-                )}
-                {boundary('drafting_settings.unmodelled.selection_cycling')}
-              </>
+              <SelectionCyclingTab
+                hasDocument={hasDocument}
+                selectionCyclingKnown={selectionCycling !== null}
+                scOn={scOn}
+                scDisabled={scDisabled}
+                onToggleSelectionCycling={next => { void toggleSelectionCycling(next); }}
+              />
             ) : null}
           </div>
           {error !== null ? <p className="drafting-settings__error" role="alert">{error}</p> : null}

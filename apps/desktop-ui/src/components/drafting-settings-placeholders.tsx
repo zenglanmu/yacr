@@ -8,19 +8,7 @@ import { Button } from './primitives.tsx';
 import type {
   PendingFieldSpec,
   PendingGroupSpec,
-  PendingTabLayout,
 } from './drafting-settings-fields.ts';
-
-/** The shared "Not modelled in this build" boundary block. */
-export function DraftingSettingsBoundary({ messageKey }: { readonly messageKey: string }) {
-  const { t } = useI18n();
-  return (
-    <section className="drafting-settings__boundary">
-      <h3 className="drafting-settings__section">{t('drafting_settings.unmodelled.title')}</h3>
-      <p className="drafting-settings__note">{t(messageKey)}</p>
-    </section>
-  );
-}
 
 /** Render one disabled placeholder control from its pure descriptor. */
 export function PendingField({ field }: { readonly field: PendingFieldSpec }) {
@@ -122,34 +110,9 @@ export function PendingField({ field }: { readonly field: PendingFieldSpec }) {
   }
 }
 
-/** One titled group of disabled placeholders. */
-export function PendingGroup({ group }: { readonly group: PendingGroupSpec }) {
-  const { t } = useI18n();
-  return (
-    <section
-      className="drafting-settings__placeholder-group"
-      role="group"
-      aria-label={t(group.titleKey)}
-      data-pending="true"
-    >
-      <div className="drafting-settings__group-head">
-        <h3 className="drafting-settings__section">{t(group.titleKey)}</h3>
-        <span className="drafting-settings__pending-tag">{t('drafting_settings.pending_tag')}</span>
-      </div>
-      {group.prefaceKey ? (
-        <span className="drafting-settings__pending-label">{t(group.prefaceKey)}</span>
-      ) : null}
-      {group.fields.map(field => <PendingField key={field.id} field={field} />)}
-    </section>
-  );
-}
-
 /**
- * One official group box of disabled fields.
- *
- * Unlike `PendingGroup`, this renderer does not attach a pending tag or a
- * boundary note: the group keeps the official box layout and every disabled
- * control carries the short neutral reason from `PendingField`.
+ * One official group box of disabled fields. It keeps the official box layout;
+ * every disabled control carries the short neutral reason from `PendingField`.
  */
 export function PendingGroupBox({ group }: { readonly group: PendingGroupSpec }) {
   const { t } = useI18n();
@@ -165,30 +128,5 @@ export function PendingGroupBox({ group }: { readonly group: PendingGroupSpec })
       ) : null}
       {group.fields.map(field => <PendingField key={field.id} field={field} />)}
     </fieldset>
-  );
-}
-
-/** Render a complete placeholder layout: top switches, columns, actions, note. */
-export function PendingLayout({ layout }: { readonly layout: PendingTabLayout }) {
-  const { t } = useI18n();
-  return (
-    <>
-      {(layout.topFields ?? []).map(field => <PendingField key={field.id} field={field} />)}
-      <div className="drafting-settings__placeholder-grid">
-        {layout.columns.map(column => (
-          <div key={column.id} className="drafting-settings__placeholder-column">
-            {column.groups.map(group => <PendingGroup key={group.id} group={group} />)}
-          </div>
-        ))}
-      </div>
-      {(layout.actionFields ?? []).length > 0 ? (
-        <div className="drafting-settings__placeholder-actions">
-          {(layout.actionFields ?? []).map(field => <PendingField key={field.id} field={field} />)}
-        </div>
-      ) : null}
-      {layout.warningKey ? (
-        <p className="drafting-settings__note">{t(layout.warningKey)}</p>
-      ) : null}
-    </>
   );
 }
