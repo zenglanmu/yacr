@@ -199,7 +199,7 @@ impl DrawingDatabase {
             .block_metadata(block_id)
             .map(|metadata| metadata.name.clone())
             .unwrap_or_else(|| reference.name.clone());
-        let mut prefixes = vec![block_name];
+        let mut prefixes = vec![block_name.clone()];
         if !prefixes.contains(&reference.name) {
             prefixes.push(reference.name.clone());
         }
