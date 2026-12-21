@@ -10,6 +10,7 @@
 
 use super::*;
 use cad_domain::{FieldRow, SemanticGeometry};
+use crate::DrawingDatabase;
 
 /// Encode the document's field rows, or `None` when no consistent row remains.
 pub(crate) fn encode_fields(database: &DrawingDatabase) -> Option<Vec<serde_json::Value>> {
@@ -21,7 +22,7 @@ pub(crate) fn encode_fields(database: &DrawingDatabase) -> Option<Vec<serde_json
         let SemanticGeometry::Text { text, .. } = &stored.geometry else {
             continue;
         };
-        let Some(mut reconciled) = row.reconcile_with_text(text) else {
+        let Some(mut reconciled) = row.reconcile_with_text(text.as_str()) else {
             continue;
         };
         reconciled.entity = *entity;
@@ -80,7 +81,7 @@ pub(crate) fn install_fields(
                 row.entity.0
             )));
         };
-        if !row.validate_against_text(text) {
+        if !row.validate_against_text(text.as_str()) {
             return Err(SnapshotError::invalid(format!(
                 "{}: the cached fields of entity {} do not reconstruct its text",
                 table_entry(TableKind::Fields),
