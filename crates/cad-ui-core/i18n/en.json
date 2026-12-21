@@ -9456,10 +9456,7 @@
   "dim_style.note.toleranceMethod": "Method is derived from DIMTOL, DIMLIM and the DIMGAP sign; Symmetrical and Deviation differ by equal or distinct upper/lower values. Stored and round-tripped; the synthesized dimension does not draw tolerances yet.",
   "dim_style.note.toleranceZero": "Stored and round-tripped; the four checkboxes share the DIMTZIN bit field (0-15); the synthesized dimension does not apply it yet.",
   "dim_style.note.altToleranceZero": "Stored and round-tripped; the four checkboxes share the DIMALTTZ bit field (0-15); the synthesized dimension does not apply it yet.",
-  "classicxref.action.attach": "Attach",
-  "classicxref.refusal.attach": "classicxref.attach_unsupported: the host `-XREF ATTACH <name> <path> [ATTACH|OVERLAY] [SCALE s] [ROTATE deg] [INSERT x y]` command is available, but the classic panel Attach action is not wired in this build yet.",
   "named_views.error.name_reserved": "A view name cannot start with WINDOW.",
   "named_views.apply_pending": "There are no staged changes to apply; commands in this dialog apply immediately.",
-  "new_view.ok_pending": "OK is disabled: these settings have no host create-view model.",
-  "references.refusal.attach": "The References panel Attach action is not wired in this build yet; use the host `-XREF ATTACH <name> <path>` command, which reads and splices the new external reference."
+  "new_view.ok_pending": "OK is disabled: these settings have no host create-view model."
 }

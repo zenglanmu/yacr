@@ -16,8 +16,8 @@
 // Attach opens the shared dialog and submits `-XREF ATTACH "<name>" "<path>"
 // ...`; success closes and resets it once the host accepted the command and a
 // fresh loaded row exists, and failures keep the typed inputs and show the
-// host's own words. Bind stays disabled with its stable refusal code because
-// it still has no host write.
+// host's own words. Bind stays disabled in the panel with its stable refusal
+// code (the host `-XREF BIND <name>` command is available).
 import React, { useCallback, useRef, useState } from 'react';
 import { Icon } from '../icons.tsx';
 import { IconButton } from './primitives.tsx';

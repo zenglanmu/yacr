@@ -113,8 +113,9 @@ test('the token, reports and panel words state their real boundaries', async () 
     if (id === '-XREF') {
       // Bare `-XREF` stays a report; `-XREF ATTACH "<name>" "<path>"`,
       // `-XREF DETACH "<name>"`, `-XREF RELOAD "<name>"`,
-      // `-XREF UNLOAD "<name>"` and `-XREF PATH "<name>" "<newpath>"` are the
-      // real host writes; bind stays explicitly unavailable.
+      // `-XREF UNLOAD "<name>"`, `-XREF PATH "<name>" "<newpath>"` and
+      // `-XREF BIND <name>` are real host writes; bind stays disabled in the
+      // panels.
       assert.match(en[key], /Bare `-XREF` is a report/i,
         '-XREF bare form states its report boundary');
       assert.match(en[key], /does not open the References panel/i,
@@ -129,8 +130,10 @@ test('the token, reports and panel words state their real boundaries', async () 
         '-XREF path is a real host command');
       assert.match(en[key], /-XREF ATTACH "<name>" "<path>"/i,
         '-XREF attach is a real host command');
-      assert.match(en[key], /Bind is unavailable in the panel/i,
-        '-XREF names the panel Bind action as unavailable');
+      assert.match(en[key], /-XREF BIND <name>` command is available/i,
+        '-XREF names the real bind command');
+      assert.match(en[key], /Bind.*disabled/i,
+        '-XREF keeps bind disabled in the panels');
       assert.doesNotMatch(en[key], /change path is not wired/i,
         '-XREF no longer calls change path unavailable');
       assert.match(zh[key], /^裸 `-XREF` 是报告命令/,
@@ -146,15 +149,18 @@ test('the token, reports and panel words state their real boundaries', async () 
         'zh -XREF path is a real host command');
       assert.match(zh[key], /-XREF ATTACH/,
         'zh -XREF attach is a real host command');
-      assert.match(zh[key], /绑定在面板中不可用/,
-        'zh -XREF names the panel Bind action as unavailable');
+      assert.match(zh[key], /-XREF BIND <name>` 命令可用/,
+        'zh -XREF names the real bind command');
+      assert.match(zh[key], /绑定.*禁用/,
+        'zh -XREF keeps bind disabled in the panels');
       assert.doesNotMatch(zh[key], /更改路径尚未接入/,
         'zh -XREF no longer calls change path unavailable');
       continue;
     }
     if (id === 'XREF' || id === 'EXTERNALREFERENCES' || id === 'CLASSICXREF') {
       // Panel words: Attach, Detach, Reload, Unload and Change Path are real;
-      // bind remains unavailable and is named.
+      // bind stays disabled in the panels while `-XREF BIND <name>` is a real
+      // host command.
       assert.match(en[key], /Chrome-local selector/i,
         `${id} is a chrome-local panel word`);
       assert.match(en[key], /-XREF DETACH/i, `${id} names the real detach command`);
@@ -162,24 +168,21 @@ test('the token, reports and panel words state their real boundaries', async () 
       assert.match(en[key], /-XREF UNLOAD/i, `${id} names the real unload command`);
       assert.match(en[key], /-XREF PATH/i, `${id} names the real change-path command`);
       assert.match(en[key], /-XREF ATTACH/i, `${id} names the real attach command`);
-      assert.match(
-        en[key],
-        /bind (?:stays disabled|is not implemented)/i,
-        `${id} names the action still unavailable`,
-      );
+      assert.match(en[key], /bind.*disabled/i, `${id} keeps bind disabled in the panel`);
+      assert.match(en[key], /-XREF BIND <name>` command is available/i,
+        `${id} names the real bind command`);
       assert.doesNotMatch(en[key], /change path is not wired/i,
         `${id} no longer calls change path unavailable`);
-      assert.match(en[key], /not implemented|stay disabled|no write API/i,
-        `${id} states its honest gap`);
+      assert.match(en[key], /disabled/i, `${id} states the bind gap in the panel`);
       assert.match(zh[key], /界面内选择器/, `${id} zh is a chrome-local panel word`);
       assert.match(zh[key], /-XREF DETACH/, `${id} zh names the real detach command`);
       assert.match(zh[key], /-XREF RELOAD/, `${id} zh names the real reload command`);
       assert.match(zh[key], /-XREF UNLOAD/, `${id} zh names the real unload command`);
       assert.match(zh[key], /-XREF PATH/, `${id} zh names the real change-path command`);
       assert.match(zh[key], /-XREF ATTACH/, `${id} zh names the real attach command`);
-      assert.match(zh[key], /绑定保持禁用|绑定未实现/, `${id} zh names the action still unavailable`);
-      assert.match(zh[key], /未实现|保持禁用|没有这些写操作的 API/,
-        `${id} zh states its honest gap`);
+      assert.match(zh[key], /绑定.*禁用/, `${id} zh keeps bind disabled in the panel`);
+      assert.match(zh[key], /-XREF BIND <name>` 命令可用/,
+        `${id} zh names the real bind command`);
       assert.doesNotMatch(zh[key], /更改路径尚未在此面板接入/,
         `${id} zh no longer calls change path unavailable`);
       continue;

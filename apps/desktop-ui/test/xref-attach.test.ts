@@ -456,7 +456,8 @@ test('both panels wire the Attach dialog, keep bind disabled, and the controller
   assert.equal(REFERENCE_ACTIONS.find(action => action.id === 'attach')?.refusalKey, null,
     'Attach is a live action, not a disabled footer button');
   assert.equal(REFERENCE_ACTIONS.find(action => action.id === 'bind')?.refusalKey,
-    'references.refusal.bind', 'Bind stays disabled for its lack of a write API');
+    'references.refusal.bind',
+    'Bind stays disabled in the panel while the host -XREF BIND command is available');
   assert.equal(refs.includes('references.refusal.attach'), false,
     'the retired attach refusal key is not referenced');
   assert.equal(refs.includes('classicxref.attach_unsupported'), false,
@@ -503,6 +504,8 @@ test('the Attach dialog copy and the XREF notes are bilingual, grounded and name
       `${locale} no longer claims classic Attach is unavailable`);
     assert.equal(catalog['classicxref.action.attach'], undefined,
       `${locale} no longer keeps the classic-only attach label`);
+    assert.match(catalog['references.refusal.bind'], /-XREF BIND <name>/);
+    assert.match(catalog['classicxref.refusal.bind'], /-XREF BIND <name>/);
   }
   assert.match(en['references.attach.submitting'], /\{name\}/);
   assert.match(zh['references.attach.submitting'], /\{name\}/);
@@ -568,9 +571,13 @@ test('the Attach dialog copy and the XREF notes are bilingual, grounded and name
     assert.match(en[key], /-XREF ATTACH/, `${key} names the real attach command`);
     assert.match(zh[key], /-XREF ATTACH/, `${key} zh names the real attach command`);
     assert.match(en[key], /bind/i, `${key} still names bind`);
-    assert.match(en[key], /no write API|stays disabled/i, `${key} keeps bind honest`);
+    assert.match(en[key], /Bind.*disabled/i, `${key} keeps bind disabled in the panel`);
+    assert.match(en[key], /-XREF BIND <name>/i, `${key} names the real bind command`);
+    assert.match(en[key], /command is available/i, `${key} says the bind command is available`);
     assert.match(zh[key], /绑定/, `${key} zh still names bind`);
-    assert.match(zh[key], /写 API|保持禁用/, `${key} zh keeps bind honest`);
+    assert.match(zh[key], /绑定.*禁用/, `${key} zh keeps bind disabled in the panel`);
+    assert.match(zh[key], /-XREF BIND <name>/, `${key} zh names the real bind command`);
+    assert.match(zh[key], /命令可用/, `${key} zh says the bind command is available`);
     assert.doesNotMatch(en[key], /autocad|2024/i, key);
     assert.doesNotMatch(zh[key], /autocad|2024/i, key);
     assert.doesNotMatch(en[key], /not wired/i, `${key} no longer calls attach unwired`);

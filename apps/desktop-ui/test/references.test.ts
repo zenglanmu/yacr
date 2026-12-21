@@ -200,14 +200,18 @@ test('attach, detach, reload, unload and change path are live actions while bind
   assert.match(en['references.actions.note'], /Detach/i);
   assert.match(en['references.actions.note'], /Reload/i);
   assert.match(en['references.actions.note'], /Unload/i);
-  assert.match(en['references.actions.note'], /no write API/i);
+  assert.match(en['references.actions.note'], /Bind.*disabled/i);
+  assert.match(en['references.actions.note'], /-XREF BIND <name>/);
+  assert.match(en['references.actions.note'], /command is available/i);
   assert.match(en['references.actions.note'], /-XREF DETACH/);
   assert.match(en['references.actions.note'], /-XREF RELOAD/);
   assert.match(en['references.actions.note'], /-XREF UNLOAD/);
   assert.match(zh['references.actions.note'], /拆离/);
   assert.match(zh['references.actions.note'], /重载/);
   assert.match(zh['references.actions.note'], /卸载/);
-  assert.match(zh['references.actions.note'], /写 API/);
+  assert.match(zh['references.actions.note'], /绑定.*禁用/);
+  assert.match(zh['references.actions.note'], /-XREF BIND <name>/);
+  assert.match(zh['references.actions.note'], /命令可用/);
   assert.match(zh['references.actions.note'], /-XREF RELOAD/);
   assert.match(zh['references.actions.note'], /-XREF UNLOAD/);
   for (const action of REFERENCE_DISABLED_ACTIONS) {
@@ -216,19 +220,20 @@ test('attach, detach, reload, unload and change path are live actions while bind
       assert.equal(typeof catalog[action.refusalKey], 'string', `${locale} missing ${action.refusalKey}`);
       assert.doesNotMatch(catalog[action.refusalKey], /autocad|2024/i, `${locale} ${action.refusalKey}`);
     }
-    assert.match(en[action.refusalKey], /no write API|not wired/i, action.refusalKey);
-    assert.match(zh[action.refusalKey], /写 API|尚未接入/, action.refusalKey);
+    assert.match(en[action.refusalKey], /-XREF BIND <name>/, action.refusalKey);
+    assert.match(en[action.refusalKey], /Bind/, action.refusalKey);
+    assert.match(zh[action.refusalKey], /-XREF BIND <name>/, action.refusalKey);
+    assert.match(zh[action.refusalKey], /绑定/, action.refusalKey);
   }
   for (const action of CLASSIC_XREF_DISABLED_ACTIONS) {
     for (const [locale, catalog] of [['en', en], ['zh-CN', zh]]) {
       assert.equal(typeof catalog[action.labelKey], 'string', `${locale} missing ${action.labelKey}`);
       assert.equal(typeof catalog[action.refusalKey], 'string', `${locale} missing ${action.refusalKey}`);
-      assert.match(catalog[action.refusalKey], /no write API|not wired|写 API|尚未接入/,
-        `${locale} ${action.refusalKey}`);
+      assert.match(catalog[action.refusalKey], /-XREF BIND <name>/, `${locale} ${action.refusalKey}`);
       assert.doesNotMatch(catalog[action.refusalKey], /autocad|2024/i, `${locale} ${action.refusalKey}`);
     }
-    assert.match(en[action.refusalKey], /no write API|not wired/i, action.refusalKey);
-    assert.match(zh[action.refusalKey], /写 API|尚未接入/, action.refusalKey);
+    assert.match(en[action.refusalKey], /Bind/, action.refusalKey);
+    assert.match(zh[action.refusalKey], /绑定/, action.refusalKey);
     assert.ok(en[action.refusalKey].startsWith(`${action.code}:`),
       `${action.refusalKey} keeps its stable code`);
     assert.ok(zh[action.refusalKey].startsWith(`${action.code}：`),
@@ -307,13 +312,18 @@ test('the XREF command copy describes the real panel and the removed contradicti
   const zh = await readCatalog('zh-CN');
   assert.match(en['draw.kind.externalreferences.hint'], /References panel/i);
   assert.match(en['draw.kind.externalreferences.hint'], /RESOURCES/);
-  assert.match(en['draw.kind.externalreferences.hint'], /no write API/i);
+  assert.match(en['draw.kind.externalreferences.hint'], /Bind.*disabled/i);
+  assert.match(en['draw.kind.externalreferences.hint'], /-XREF BIND <name>/);
+  assert.match(en['draw.kind.externalreferences.hint'], /command is available/i);
   assert.match(en['draw.kind.externalreferences.hint'], /-XREF RELOAD/);
   assert.match(en['draw.kind.externalreferences.hint'], /-XREF UNLOAD/);
   assert.match(en['draw.kind.externalreferences.hint'], /-XREF PATH/);
   assert.doesNotMatch(en['draw.kind.externalreferences.hint'], /no External References palette/i);
   assert.match(en['draw.kind.externalreferencesclose.hint'], /closes the References panel/i);
   assert.match(zh['draw.kind.externalreferences.hint'], /外部引用面板/);
+  assert.match(zh['draw.kind.externalreferences.hint'], /绑定.*禁用/);
+  assert.match(zh['draw.kind.externalreferences.hint'], /-XREF BIND <name>/);
+  assert.match(zh['draw.kind.externalreferences.hint'], /命令可用/);
   assert.doesNotMatch(zh['draw.kind.externalreferences.hint'], /本构建没有外部参照选项板/);
   for (const key of [
     'draw.kind.xref.hint', 'draw.kind.dashxref.hint', 'draw.kind.externalreferences.hint',
