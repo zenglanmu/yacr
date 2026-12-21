@@ -1,10 +1,12 @@
 // The typed drawing-symbol write lines used by the Symbols panel and its tests.
 //
 // These are static paper annotations: the host places a balloon, a datum
-// feature or a geometric-tolerance frame from paper coordinates and text. The
-// builders return `null` for anything the host's argument grammar cannot carry,
-// so the panel reports the invalid input before any IPC. Coordinates are
-// numbers, never quoted strings; the text stays the last (free-form) token.
+// feature, a geometric-tolerance frame, a surface-finish marker or a hole
+// callout from paper coordinates and text. The builders return `null` for
+// anything the host's argument grammar cannot carry, so the panel reports the
+// invalid input before any IPC. Coordinates are numbers, never quoted strings;
+// the text stays the last (free-form) token. The byte caps mirror the host:
+// GEOMTOL and HOLECALLOUT take up to 128 UTF-8 bytes, SURFACEFINISH up to 64.
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
 
 function coordinate(value: string | number): number | null {
@@ -28,6 +30,14 @@ function itemNumber(value: string | number): number | null {
   if (!/^[0-9]+$/.test(trimmed)) return null;
   const number = Number(trimmed);
   return Number.isSafeInteger(number) && number > 0 ? number : null;
+}
+
+/** Trimmed, non-empty, control-free text within the host's UTF-8 byte cap. */
+function annotationText(text: string, maxBytes: number): string | null {
+  const label = text.trim();
+  if (label === '' || CONTROL.test(label)) return null;
+  if (new TextEncoder().encode(label).length > maxBytes) return null;
+  return label;
 }
 
 /** `BALLOON <n> <x> <y>`: one positive integer item at paper x/y. */
@@ -63,8 +73,33 @@ export function geomTolCommand(
 ): string | null {
   const at = position(x, y);
   if (at === null) return null;
-  const label = text.trim();
-  if (label === '' || CONTROL.test(label)) return null;
-  if (new TextEncoder().encode(label).length > 128) return null;
+  const label = annotationText(text, 128);
+  if (label === null) return null;
   return `GEOMTOL ${at[0]} ${at[1]} ${label}`;
+}
+
+/** `SURFACEFINISH <x> <y> <text>`: one non-empty, control-free text of ≤64 bytes. */
+export function surfaceFinishCommand(
+  x: string | number,
+  y: string | number,
+  text: string,
+): string | null {
+  const at = position(x, y);
+  if (at === null) return null;
+  const label = annotationText(text, 64);
+  if (label === null) return null;
+  return `SURFACEFINISH ${at[0]} ${at[1]} ${label}`;
+}
+
+/** `HOLECALLOUT <x> <y> <text>`: one non-empty, control-free text of ≤128 bytes. */
+export function holeCalloutCommand(
+  x: string | number,
+  y: string | number,
+  text: string,
+): string | null {
+  const at = position(x, y);
+  if (at === null) return null;
+  const label = annotationText(text, 128);
+  if (label === null) return null;
+  return `HOLECALLOUT ${at[0]} ${at[1]} ${label}`;
 }

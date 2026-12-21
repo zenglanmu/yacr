@@ -14,11 +14,17 @@
 //     `LEVEL`/`GRIDLINE` (named datums), `ROOM` (selected closed boundary with
 //     an area label), `ELEVATION` (a named view), `CEILING`/`STAIR`/`RAMP`/
 //     `FOOTING` (exact solids), `BIMAREA`/`BIMSPACE` (named area/space labels)
-//     and the `DUCT`/`PIPE`/`CABLETRAY`/`CONDUIT` MEP runs. Railings, structural
-//     framing, rebar, MEP fittings/equipment/zones/system checks, schedules,
-//     worksharing and coordination still have **no kernel operation** and stay
-//     `RibbonPendingItem`s in their Revit position, disabled, naming the missing
-//     capability instead of pretending to run;
+//     and the `DUCT`/`PIPE`/`CABLETRAY`/`CONDUIT` MEP runs. Structural framing
+//     (`BEAM`/`BRACE`/`COLUMN`) is live as exact solids; the Schedules panel is
+//     a real read-only `cad_bim_query` grouping and
+//     `BIMEXPORT <path.csv>` exports the document's BIM rows as CSV;
+//   * railings, openings, color schemes, trusses/foundations, rebar/cover,
+//     connections, MEP fittings/equipment/zones/system checks, links and family
+//     loading, tags/legends/symbols, massing/site, worksharing/coordination,
+//     callouts/view duplication, phasing and add-in manifests still have **no
+//     kernel operation** and stay `RibbonPendingItem`s in their reference
+//     position, disabled, naming the missing capability instead of pretending
+//     to run;
 //   * generic commands that do exist (`MOVE`, `EXTRUDE`, `DIST`, `XATTACH`,
 //     `PDFIMPORT`, `PURGE`, `AUDIT`, `PARAMETERS`, the BIM browse panel, ...)
 //     keep their stable token and therefore pass the one shared admission.
