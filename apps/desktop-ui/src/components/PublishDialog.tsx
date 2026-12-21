@@ -36,7 +36,7 @@ import {
 } from '../cad/publish-dialog.ts';
 import type { DsdAnswer } from '../cad/publish-dialog.ts';
 import './plot-dialog.css';
-import './publish-dialog.css';
+import './PublishDialog.css';
 
 export interface PublishDialogProps {
   readonly onClose: () => void;
