@@ -134,6 +134,7 @@ impl Application {
             | CommandId::Room
             | CommandId::Door
             | CommandId::Window
+            | CommandId::Opening
             | CommandId::Floor
             | CommandId::Roof
             | CommandId::Ceiling

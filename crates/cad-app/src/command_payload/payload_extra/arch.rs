@@ -1,5 +1,6 @@
 //! Typed payloads of the architecture commands (`WALL`, `LEVEL`, `GRID`, `ROOM`,
-//! plus the hosted `DOOR`/`WINDOW` and the profile-based `FLOOR`/`ROOF`).
+//! plus the hosted `DOOR`/`WINDOW`/`OPENING` and the profile-based
+//! `FLOOR`/`ROOF`).
 
 use cad_domain::Point3;
 
@@ -16,9 +17,11 @@ pub enum ArchCommand {
     Grid(GridInput),
     Room(RoomInput),
     ElevationView(ElevationInput),
-    /// Hosted opening inputs for the next slice; no command dispatches them yet.
+    /// Hosted opening inputs: `DOOR`, `WINDOW` and the leaf-less `OPENING`.
     Door(HostedOpeningInput),
     Window(HostedOpeningInput),
+    /// Leaf-less rectangular hosted opening (`OPENING`).
+    Opening(HostedOpeningInput),
     Floor(SlabInput),
     Roof(SlabInput),
     Ceiling(SlabInput),
@@ -160,8 +163,9 @@ pub struct RoomInput {
     pub name: String,
 }
 
-/// `DOOR <offset> <width> <height>` / `WINDOW <offset> <width> <height> <sill>`:
-/// one hosted opening in the **selected** wall body.
+/// `DOOR <offset> <width> <height>` / `WINDOW <offset> <width> <height> <sill>` /
+/// `OPENING <offset> <width> <height> <sill>`: one hosted opening in the
+/// **selected** wall body.
 ///
 /// `offset` is measured along the wall's stored baseline from its start point to
 /// the opening's centre; `sill` is the opening's bottom elevation (a door has

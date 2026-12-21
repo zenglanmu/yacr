@@ -567,8 +567,7 @@ pub enum CommandId {
     /// `DATUMPLANE` (Work-only): a named reference plane parallel to a world
     /// plane, drawn as a persisted rectangular outline.
     DatumPlane,
-    /// `WALL` (Work-only): an exact wall body from one baseline, thickness and
-    /// height, tagged with its BIM identity (category `wall`).
+    /// `WALL` (Work-only): an exact wall body from one baseline, thickness and height, tagged with its BIM identity (category `wall`).
     Wall,
     /// `LEVEL` (Work-only): one named horizontal datum at a given elevation.
     Level,
@@ -576,8 +575,7 @@ pub enum CommandId {
     /// rename or delete one native level datum. The datum LINE, label TEXT and
     /// BIM `Level Data` psets change in one revision/undo step.
     LevelEdit,
-    /// `GRIDLINE` (Work-only): one named vertical grid line with a bubble label
-    /// (`GRID` itself is the display-grid toggle).
+    /// `GRIDLINE` (Work-only): one named vertical grid line with a bubble label (`GRID` itself is the display-grid toggle).
     GridLine,
     /// `ROOM` (Work-only): bind the selected closed boundary as a named room and
     /// write its area label.
@@ -588,6 +586,8 @@ pub enum CommandId {
     Door,
     /// `WINDOW` (Work-only): one hosted opening with a sill cut into the selected wall body.
     Window,
+    /// `OPENING` (Work-only): leaf-less rectangular hosted opening + closed boundary marker.
+    Opening,
     /// `FLOOR` (Work-only): the selected closed profile extruded down into a slab.
     Floor,
     /// `ROOF` (Work-only): the selected closed profile extruded up into a slab.

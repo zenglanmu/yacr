@@ -35,14 +35,14 @@ test('domain pending copy is non-empty, bilingual and free of reference product 
 test('bim.pending.kernel names what stays unimplemented instead of denying live BIM commands', async () => {
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
-  assert.match(zh['bim.pending.kernel'], /墙体、门窗、楼板、屋顶、房间与族库浏览已有真实命令/);
-  assert.match(zh['bim.pending.kernel'], /栏杆、洞口/);
+  assert.match(zh['bim.pending.kernel'], /墙体、门窗、矩形宿主洞口、楼板、屋顶、房间与族库浏览已有真实命令/);
+  assert.match(zh['bim.pending.kernel'], /栏杆、非矩形\/独立洞口与锚定洞口/);
   assert.match(zh['bim.pending.kernel'], /仍未实现/);
   assert.match(
     en['bim.pending.kernel'],
-    /walls, doors\/windows, floors, roofs, rooms and family-library browse\/select have real commands/i,
+    /walls, doors\/windows, rectangular hosted openings, floors, roofs, rooms and family-library browse\/select have real commands/i,
   );
-  assert.match(en['bim.pending.kernel'], /railings, openings/i);
+  assert.match(en['bim.pending.kernel'], /railings, non-rectangular\/freestanding and anchored openings/i);
   assert.match(en['bim.pending.kernel'], /are not implemented/i);
   assert.doesNotMatch(
     en['bim.pending.kernel'],

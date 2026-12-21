@@ -10,15 +10,17 @@
 //   * the architecture elements this build really has are live: `WALL` (one
 //     selected LINE + default or typed thickness/height, an exact solid body),
 //     `DOOR`/`WINDOW` (a hosted opening cut into the selected wall + a tagged
-//     leaf), `FLOOR`/`ROOF` (the selected profile extruded into a slab),
+//     leaf), `OPENING` (a leaf-less rectangular hosted opening cut into the
+//     selected wall + a closed boundary marker), `FLOOR`/`ROOF` (the selected
+//     profile extruded into a slab),
 //     `LEVEL`/`GRIDLINE` (named datums), `ROOM` (selected closed boundary with
 //     an area label), `ELEVATION` (a named view), `CEILING`/`STAIR`/`RAMP`/
 //     `FOOTING` (exact solids), `BIMAREA`/`BIMSPACE` (named area/space labels)
 //     and the `DUCT`/`PIPE`/`CABLETRAY`/`CONDUIT` MEP runs. Railings, structural
-//     framing, rebar, MEP fittings/equipment/zones/system checks, schedules,
-//     worksharing and coordination still have **no kernel operation** and stay
-//     `RibbonPendingItem`s in their Revit position, disabled, naming the missing
-//     capability instead of pretending to run;
+//     framing, rebar, MEP fittings/equipment/zones/system checks, schedule table
+//     objects/legends/tags, worksharing and coordination still have **no kernel
+//     operation** and stay `RibbonPendingItem`s in their Revit position,
+//     disabled, naming the missing capability instead of pretending to run;
 //   * generic commands that do exist (`MOVE`, `EXTRUDE`, `DIST`, `XATTACH`,
 //     `PDFIMPORT`, `PURGE`, `AUDIT`, `PARAMETERS`, the BIM browse panel, ...)
 //     keep their stable token and therefore pass the one shared admission.
@@ -61,8 +63,11 @@ function pending(
 
 // `WALL` runs on the pre-selection path: one selected LINE is the baseline and
 // the declared default thickness/height are used; `WALL <x1> <y1> <x2> <y2>
-// <thickness> <height> [name]` is the exact form. `DOOR`/`WINDOW` cut a hosted
-// opening into the **selected wall body** (the typed forms set offset/size/sill).
+// <thickness> <height> [name]` is the exact form. `DOOR`/`WINDOW`/`OPENING` cut
+// a hosted opening into the **selected wall body** (the typed forms set
+// offset/size/sill; `OPENING` is rectangle-only, leaf-less and marks the cut
+// with a closed boundary; shaped/arched/elliptical/custom profiles and
+// freestanding/anchored openings are not modelled).
 const BUILD = panel('bim.build', 'bim.panel.build', [
   { id: 'bim.wall', labelKey: 'bim.item.wall', icon: 'rectang', command: 'WALL', large: true },
   { id: 'bim.door', labelKey: 'bim.item.door', icon: 'copy', command: 'DOOR', large: true },
@@ -83,7 +88,7 @@ const MODEL = panel('bim.model', 'bim.panel.model', [
   { id: 'bim.floor', labelKey: 'bim.item.floor', icon: 'drawing', command: 'FLOOR', large: true },
   { id: 'bim.ceiling', labelKey: 'bim.item.ceiling', icon: 'grid', command: 'CEILING' },
   { id: 'bim.roof', labelKey: 'bim.item.roof', icon: 'home', command: 'ROOF' },
-  pending('bim.opening', 'bim.item.opening', 'rectang'),
+  { id: 'bim.opening', labelKey: 'bim.item.opening', hintKey: 'bim.item.opening.hint', icon: 'rectang', command: 'OPENING' },
 ]);
 
 // `ROOM` binds the selected closed boundary as a named room (area label +

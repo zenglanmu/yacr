@@ -87,6 +87,14 @@ test('the BIM expansion selectors are BIM-owned while AREA/SPACE stay shared', (
   }
 });
 
+test('OPENING is a BIM-only hosted-opening command', () => {
+  assert.deepEqual(commandOwnerDomains('OPENING'), ['bim']);
+  assert.equal(commandAllowedInDomain('OPENING', 'bim'), true);
+  for (const other of ['cad2d', 'concept', 'mechanical']) {
+    assert.equal(commandAllowedInDomain('OPENING', other), false, `OPENING must not run in ${other}`);
+  }
+});
+
 test('every concept-owned selector is concept-only (WALK also belongs to BIM)', () => {
   // The table itself is the list; iterating it means a newly appended concept
   // command cannot ship without the domain gate noticing. `WALK` is the one

@@ -33,7 +33,7 @@ const set = (names: readonly string[]): ReadonlySet<string> => new Set(names);
  * planes. Everything else here is a building command with no AutoCAD meaning.
  */
 const BIM_COMMANDS = set([
-  'WALL', 'DOOR', 'WINDOW', 'FLOOR', 'ROOF', 'ROOM',
+  'WALL', 'DOOR', 'WINDOW', 'OPENING', 'FLOOR', 'ROOF', 'ROOM',
   'CEILING', 'STAIR', 'RAMP', 'FOOTING', 'BIMAREA', 'BIMSPACE',
   'DUCT', 'PIPE', 'CABLETRAY', 'CONDUIT',
   'LEVEL', 'LEVELEDIT', 'GRIDLINE', 'ELEVATION',
