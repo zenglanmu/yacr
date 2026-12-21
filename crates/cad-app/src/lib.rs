@@ -117,6 +117,7 @@ mod app_text3d;
 mod app_xref;
 mod app_xref_attach;
 mod app_xref_bind;
+mod app_xref_insert;
 mod app_xref_reload;
 // The extended-command wrapper: dispatch, session toggles and reports.
 mod app_dispatch;

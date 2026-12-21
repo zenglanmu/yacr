@@ -961,10 +961,11 @@ pub enum CommandPayload {
     ScaleList(crate::app_extended_scale_list::ScaleListCommand),
     /// `REFCLOSE SAVE|DISCARD` (Work-only; bare refused). See `app_refedit`.
     RefClose(RefCloseOption),
-    /// `-XREF DETACH|UNLOAD|BIND <name...>`: one-transaction runtime xref writes (cascade, status keep, local-namespace bind).
+    /// `-XREF DETACH|UNLOAD|BIND|INSERT <name...>`: one-transaction runtime xref writes (cascade, status keep, local-namespace bind, namespace-keeping insert).
     XrefDetach(Vec<String>),
     XrefUnload(Vec<String>),
     XrefBind(Vec<String>),
+    XrefInsert(Vec<String>),
     /// `-XREF RELOAD <name...>` / `-XREF PATH <name> <newpath>`: runtime re-read + re-splice (one transaction / undo).
     XrefRuntime(XrefRuntimeCommand),
     /// Solid-edit payloads (exact body + pick seed; edge for `CHAMFEREDGE`/`FILLETEDGE`, face for `PRESSPULL`).

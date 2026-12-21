@@ -1,4 +1,4 @@
-//! The typed `-XREF DETACH|UNLOAD|BIND|RELOAD|PATH|ATTACH` line, at the grammar/router
+//! The typed `-XREF DETACH|UNLOAD|BIND|INSERT|RELOAD|PATH|ATTACH` line, at the grammar/router
 //! boundary.
 //!
 //! `-XREF` stays the canonical selector: a bare `-XREF` keeps its read-only
@@ -74,6 +74,46 @@ fn parses_bind_names_quote_aware_with_the_b_abbreviation() {
     assert_eq!(parse_dash_xref_argument("BIND \"\""), None);
     assert_eq!(parse_dash_xref_argument("BIND \"unbalanced"), None);
     assert_eq!(parse_dash_xref_argument("B"), None);
+}
+
+#[test]
+fn parses_insert_names_quote_aware_with_the_i_abbreviation() {
+    assert_eq!(
+        parse_dash_xref_argument("INSERT XREF-A"),
+        Some(DashXrefArgument::Insert(vec!["XREF-A".to_string()]))
+    );
+    assert_eq!(
+        parse_dash_xref_argument("insert \"SITE PLAN\" XREF-B"),
+        Some(DashXrefArgument::Insert(vec![
+            "SITE PLAN".to_string(),
+            "XREF-B".to_string()
+        ]))
+    );
+    assert_eq!(
+        parse_dash_xref_argument("  I \"A B\" C  "),
+        Some(DashXrefArgument::Insert(vec![
+            "A B".to_string(),
+            "C".to_string()
+        ]))
+    );
+    // Duplicates are kept for the application to apply once.
+    assert_eq!(
+        parse_dash_xref_argument("INSERT XREF-A XREF-A"),
+        Some(DashXrefArgument::Insert(vec![
+            "XREF-A".to_string(),
+            "XREF-A".to_string()
+        ]))
+    );
+    assert_eq!(parse_dash_xref_argument("INSERT"), None);
+    assert_eq!(parse_dash_xref_argument("INSERT \"\""), None);
+    assert_eq!(parse_dash_xref_argument("INSERT \"unbalanced"), None);
+    assert_eq!(parse_dash_xref_argument("I"), None);
+    // Attach's tail `INSERT x y [z]` option still parses as part of ATTACH,
+    // not as the top-level INSERT action.
+    assert!(matches!(
+        parse_dash_xref_argument("ATTACH SITE site.dxf INSERT 1 2 3"),
+        Some(DashXrefArgument::Attach { .. })
+    ));
 }
 
 #[test]
@@ -178,6 +218,7 @@ fn refuses_missing_names_unbalanced_quotes_and_other_options() {
     assert!(reason.contains("Nothing was changed"), "{reason}");
     assert!(reason.contains("UNLOAD"), "{reason}");
     assert!(reason.contains("BIND"), "{reason}");
+    assert!(reason.contains("INSERT <name...>"), "{reason}");
     assert!(reason.contains("RELOAD"), "{reason}");
     assert!(reason.contains("PATH"), "{reason}");
     assert!(reason.contains("ATTACH"), "{reason}");
@@ -394,6 +435,18 @@ fn typed_line_is_admitted_only_with_a_detach_or_unload_argument() {
     assert_eq!(
         typed_command_argument("-XREF B \"SITE PLAN\" OTHER"),
         Some((DASH_XREF_SELECTOR, "B \"SITE PLAN\" OTHER"))
+    );
+    assert_eq!(
+        typed_command_argument("-XREF INSERT XREF-A"),
+        Some((DASH_XREF_SELECTOR, "INSERT XREF-A"))
+    );
+    assert_eq!(
+        typed_command_argument("-XREF I \"SITE PLAN\" OTHER"),
+        Some((DASH_XREF_SELECTOR, "I \"SITE PLAN\" OTHER"))
+    );
+    assert_eq!(
+        crate::shell::check_command(true, false, 0, "-XREF INSERT XREF-A").as_deref(),
+        Ok("-XREF INSERT XREF-A")
     );
     assert_eq!(
         crate::shell::check_command(true, false, 0, "-XREF BIND XREF-A").as_deref(),

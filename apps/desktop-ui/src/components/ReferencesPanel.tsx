@@ -20,10 +20,11 @@
 // Attach opens a dialog and submits `-XREF ATTACH "<name>" "<path>" ...`; it
 // succeeds only after the host accepted the command and a fresh row with the
 // name is present with status `loaded`, and the dialog closes and resets then.
-// Bind is offered on eligible loaded top-level rows: it confirms, submits
-// `-XREF BIND "<name>"`, and succeeds when the host accepted the command and
-// the target row is gone from the fresh rows; all other refusals are shown in
-// the host's own words. No action is faked.
+// Bind/Insert is offered on eligible loaded top-level rows: it confirms,
+// submits `-XREF BIND "<name>"` or `-XREF INSERT "<name>"` for the selected
+// Bind Type, and succeeds when the host accepted the command and the target
+// row is gone from the fresh rows; all other refusals are shown in the host's
+// own words. No action is faked.
 import React from 'react';
 import { Icon } from '../icons.tsx';
 import { IconButton } from './primitives.tsx';
@@ -363,10 +364,12 @@ export function ReferencesPanel({ variant = 'window' }: ReferencesPanelProps) {
       {bind.target !== null && bind.phase !== 'idle' ? (
         <XrefBindDialog
           name={bind.target.name}
+          bindType={bind.bindType}
           phase={bind.phase}
           failure={bind.failure}
           command={bind.command}
           pending={shell.pending}
+          onTypeChange={bind.setBindType}
           onConfirm={bind.confirmBind}
           onClose={bind.closeBind}
         />

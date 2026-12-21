@@ -1,13 +1,15 @@
-// Pure helpers for the real XREF Bind action (References and classic panels).
+// Pure helpers for the real XREF Bind/Insert action (References and classic
+// panels).
 //
-// The host contract is `-XREF BIND "<name>"`: the Rust command layer resolves
-// the quoted name, requires a loaded top-level reference with a materialized
-// block, renames its namespaced blocks and xref-dependent layers to local
-// names (a name already in use gets a `_<n>` suffix), removes the
-// external-reference row, keeps the entities and placement in place, and
-// records one transaction/undo step. Every semantic refusal stays the host's
-// own words (nested, unloaded, opaque, dynamic block, locked or unresolved
-// symbols). The chrome only:
+// The host contracts are `-XREF BIND "<name>"` and `-XREF INSERT "<name>"`:
+// both resolve the quoted name, require a loaded top-level reference with a
+// materialized block, remove the external-reference row, keep the entities and
+// placement in place, and record one transaction/undo step. Bind renames the
+// namespaced blocks and xref-dependent layers to local names; Insert keeps
+// the xref namespace (blocks keep `<prefix>$0$<name>`, layers become
+// `<prefix>$0$<name>`). A name already in use gets a `_<n>` suffix. Every
+// semantic refusal stays the host's own words (nested, unloaded, opaque,
+// dynamic block, locked or unresolved symbols). The chrome only:
 //
 //   * decides which rows may offer the action for (an open drawing, no busy
 //     command, a loaded top-level reference and a name the host grammar can
@@ -45,6 +47,23 @@ export function bindXrefCommand(name: string): string | null {
   return quoted === null ? null : `-XREF BIND ${quoted}`;
 }
 
+/** `-XREF INSERT "<name>"`, or `null` when the name cannot be quoted. */
+export function insertXrefCommand(name: string): string | null {
+  const quoted = quoteXrefName(name);
+  return quoted === null ? null : `-XREF INSERT ${quoted}`;
+}
+
+/** Which bind type the confirmation dialog submits. */
+export type XrefBindType = 'bind' | 'insert';
+
+/**
+ * The exact `-XREF BIND` or `-XREF INSERT` line for the selected bind type,
+ * or `null` when the name cannot be quoted.
+ */
+export function xrefBindCommand(name: string, type: XrefBindType): string | null {
+  return type === 'insert' ? insertXrefCommand(name) : bindXrefCommand(name);
+}
+
 /**
  * The row-independent reasons first, then the top-level / loaded / name
  * reasons. Semantic executability (opaque members, locked layers, dynamic
@@ -75,8 +94,9 @@ export type BindTransition = XrefActionTransition;
  * Decide the next state from one fresh host snapshot/command answer.
  *
  * Success needs this command's accepted answer, a fresh host snapshot, and the
- * target row gone from the freshly read rows (Bind removes the
- * external-reference row and renames its symbols locally). A host-side refusal
+ * target row gone from the freshly read rows (both Bind and Insert remove the
+ * external-reference row; Bind renames its symbols locally while Insert keeps
+ * the xref namespace). A host-side refusal
  * (a queued command that was rejected, an admission failure, or a new
  * `cad_status.error`) is reported with the host's own words; while the row is
  * still present and no refusal is visible the caller keeps waiting instead of
