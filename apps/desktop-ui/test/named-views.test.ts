@@ -493,6 +493,12 @@ test('action states enable only the real row actions and keep pending controls d
     }),
     'named_views.pending.edit_boundaries',
   );
+  assert.equal(
+    namedViewActionDisabledReason('help', {
+      selection: { kind: 'view', name: 'Iso' }, hasDocument: true, busy: false,
+    }),
+    'named_views.pending.help',
+  );
   const noDocument = namedViewActions({
     selection: { kind: 'view', name: 'Iso' }, hasDocument: false, busy: false,
   });
@@ -654,7 +660,6 @@ test('View Manager layout, real vs pending controls and New dialog contract', as
   assert.ok(hook.includes('shell.submitCommand(command)'));
   assert.ok(hook.includes('namedViewActionTransition'));
   assert.ok(dialog.includes('useNamedViewActionController()'));
-  assert.ok(dialog.includes("controller.submit('save', draft)"));
   assert.ok(dialog.includes("controller.submit('restore', view.name)"));
   assert.ok(dialog.includes("controller.submit('delete', target)"));
   assert.ok(model.includes('VIEW SAVE ${quoted}'));
@@ -669,12 +674,26 @@ test('View Manager layout, real vs pending controls and New dialog contract', as
   assert.ok(dialog.includes("t('named_views.column.value')"));
   assert.ok(dialog.includes('data-property-group={group.id}'));
   assert.ok(dialog.includes('data-pending="true"'));
-  // Stored camera/work-plane/view-range read-back is rendered read-only.
-  assert.ok(dialog.includes('namedViewStoredRows(selectedView)'));
-  assert.ok(dialog.includes("t('named_views.stored.title')"));
-  assert.ok(dialog.includes("t('named_views.stored.select_view')"));
-  assert.ok(dialog.includes('data-property-group="stored"'));
-  assert.ok(dialog.includes('data-stored-property={row.key}'));
+  // Official shell: no search filter, hint, row badges, stored-data group,
+  // bottom save form or immediate-apply note.
+  assert.equal(dialog.includes('type="search"'), false);
+  assert.equal(dialog.includes('named-views__filter'), false);
+  assert.equal(dialog.includes('named_views.search_label'), false);
+  assert.equal(dialog.includes('named_views.hint'), false);
+  assert.equal(dialog.includes('named-views__badge'), false);
+  assert.equal(dialog.includes('namedViewStoredRows'), false);
+  assert.equal(dialog.includes('named_views.stored.title'), false);
+  assert.equal(dialog.includes('named_views.stored.select_view'), false);
+  assert.equal(dialog.includes('data-property-group="stored"'), false);
+  assert.equal(dialog.includes('data-stored-property'), false);
+  assert.equal(dialog.includes('named-views__save'), false);
+  assert.equal(dialog.includes('named_views.name_label'), false);
+  assert.equal(dialog.includes("t('named_views.save')"), false);
+  assert.equal(dialog.includes('named-views__instant'), false);
+  assert.equal(dialog.includes('named_views.ok_note'), false);
+  assert.equal(dialog.includes("controller.submit('save', draft)"), false);
+  assert.ok(dialog.includes('<fieldset className="named-views__views">'));
+  assert.ok(dialog.includes("t(tree.labelKey)"));
   assert.ok(dialog.includes('namedViewPendingKey(value.reason)'));
   assert.ok(dialog.includes("t('named_views.no_document')"));
   assert.ok(dialog.includes('propertyValueText(row.value, t)'));
@@ -682,6 +701,9 @@ test('View Manager layout, real vs pending controls and New dialog contract', as
   assert.ok(dialog.includes("t('named_views.tree.empty')"));
   assert.ok(dialog.includes('named_views.error.failed'));
   assert.ok(dialog.includes('role="alert"'));
+  assert.ok(dialog.includes('role="tree"'));
+  assert.ok(dialog.includes('role="treeitem"'));
+  assert.ok(dialog.includes('trapTabKey(event, dialogRef.current)'));
   assert.ok(dialog.includes("restoreFocus(restore)"));
   assert.ok(dialog.includes('currentRowRef.current?.focus'));
 
@@ -724,14 +746,26 @@ test('View Manager layout, real vs pending controls and New dialog contract', as
   for (let i = 1; i < footerIndexes.length; i += 1) {
     assert.ok(footerIndexes[i - 1] < footerIndexes[i], footerLabels[i]);
   }
-  assert.ok(dialog.includes('t(\'named_views.ok_note\')'));
   assert.ok(footer.includes("title={t('named_views.pending.apply')}"));
   assert.equal(footer.includes('disabled={!actions.apply}'), false);
   assert.equal(footer.includes('onClick={restoreSelected}'), false);
   assert.ok(dialog.includes("t('named_views.pending.apply')"));
   assert.equal(dialog.includes('named_views.apply_pending'), false);
   assert.ok(dialog.includes('role="status"'));
-  assert.ok(dialog.includes("t('dialog.options.help_pending')"));
+  assert.ok(footer.includes("title={t('named_views.pending.help')}"));
+  assert.equal(dialog.includes('dialog.options.help_pending'), false);
+
+  // Size and shell CSS stay close to the official 587×388 manager.
+  const css = await readModule('components/named-views.css');
+  assert.ok(css.includes('width: min(587px, calc(100vw - 32px))'));
+  assert.ok(css.includes('height: auto;'));
+  assert.ok(css.includes('max-height: min(388px, calc(100vh - 32px))'));
+  assert.equal(css.includes('.named-views__hint'), false);
+  assert.equal(css.includes('.named-views__filter'), false);
+  assert.equal(css.includes('.named-views__badge'), false);
+  assert.equal(css.includes('.named-views__save'), false);
+  assert.equal(css.includes('.named-views__instant'), false);
+  assert.ok(css.includes('.named-views__views'));
 
   // New View / Shot Properties shell.
   const newStart = dialog.indexOf('export function NewViewDialog');
@@ -762,6 +796,8 @@ test('View Manager layout, real vs pending controls and New dialog contract', as
   assert.ok(newDialog.includes("t('new_view.pending_control')"));
   assert.ok(newDialog.includes("t('new_view.shot_pending')"));
   assert.ok(newDialog.includes("t('new_view.name_note')"));
+  assert.ok(newDialog.includes("t('named_views.pending.help')"));
+  assert.equal(newDialog.includes('dialog.options.help_pending'), false);
   assert.equal(newDialog.includes('new_view.ok_pending'), false);
   assert.ok(newDialog.includes('disabled'));
   assert.ok(newDialog.includes('data-pending="true"'));
@@ -798,16 +834,14 @@ test('i18n covers View Manager, property groups, New dialog and neutral copy', (
     'named_views.tree.label', 'named_views.tree.current', 'named_views.tree.model',
     'named_views.tree.layout', 'named_views.tree.block', 'named_views.tree.preset',
     'named_views.tree.preset_pending', 'named_views.tree.empty',
-    'named_views.search_label', 'named_views.search_placeholder', 'named_views.no_match',
     'named_views.props_label', 'named_views.column.view', 'named_views.column.value',
-    'named_views.pending.value', 'named_views.pending.note', 'named_views.ok_note',
     'named_views.pending.apply', 'named_views.pending.busy',
-    'named_views.pending.select_view',
+    'named_views.pending.select_view', 'named_views.pending.help',
     'named_views.pending.update_layers',
     'named_views.pending.edit_boundaries', 'named_views.pending.current_row',
-    'named_views.no_document', 'named_views.stored.title',
+    'named_views.no_document',
     'named_views.notice.restored', 'named_views.notice.deleted', 'named_views.notice.saved',
-    'named_views.stored.select_view', 'named_views.stored.camera_up',
+    'named_views.stored.camera_up',
     'named_views.stored.projection', 'named_views.stored.ortho_scale',
     'named_views.stored.perspective_fov', 'named_views.stored.work_plane_origin',
     'named_views.stored.work_plane_u', 'named_views.stored.work_plane_v',
@@ -820,7 +854,7 @@ test('i18n covers View Manager, property groups, New dialog and neutral copy', (
     'named_views.pending.not_applicable',
     'named_views.set_current', 'named_views.new', 'named_views.update_layers',
     'named_views.edit_boundaries', 'named_views.restore', 'named_views.delete',
-    'named_views.delete_confirm', 'named_views.save', 'named_views.empty',
+    'named_views.delete_confirm',
     'named_views.kind.2d', 'named_views.kind.3d', 'named_views.space.model',
     'named_views.space.paper', 'named_views.space.block',
     'named_views.error.name_required', 'named_views.error.name_invalid',
@@ -863,12 +897,21 @@ test('i18n covers View Manager, property groups, New dialog and neutral copy', (
       assert.equal(/autocad/i.test(value), false, key);
       assert.equal(/2024/.test(value), false, key);
       assert.equal(/官方/.test(value), false, key);
+      assert.equal(
+        /not model|in this build|this build|this host|older host|未建模|本构建|本宿主/i.test(value),
+        false,
+        key,
+      );
     }
   }
   assert.equal(en['named_views.title'], 'View Manager');
   assert.equal(zh['named_views.title'], '视图管理器');
   assert.equal(en['draw.kind.view'], 'View Manager');
   assert.equal(en['named_views.current_view_label'], 'Current View:');
+  assert.equal(en['named_views.current_view.model'], 'Current');
+  assert.equal(en['named_views.current_view.paper'], 'Current');
+  assert.equal(zh['named_views.current_view.model'], '当前');
+  assert.equal(zh['named_views.current_view.paper'], '当前');
   assert.equal(en['named_views.tree.current'], 'Current');
   assert.equal(en['named_views.tree.model'], 'Model Views');
   assert.equal(en['named_views.tree.layout'], 'Layout Views');
@@ -905,16 +948,27 @@ test('i18n covers View Manager, property groups, New dialog and neutral copy', (
   assert.equal(en['new_view.background'], 'Background');
   assert.equal(en['new_view.save_sun_properties'], 'Save sun properties with view');
   assert.equal(en['new_view.current_override'], 'Current override: None');
-  assert.match(en['named_views.hint'], /stored in the drawing file/);
-  assert.match(zh['named_views.hint'], /随图形文件保存/);
-  assert.equal(en['named_views.stored.title'], 'Stored camera and view data');
-  assert.match(zh['named_views.stored.title'], /相机/);
-  assert.match(en['named_views.pending.not_stored'], /Not stored/);
-  assert.match(zh['named_views.pending.not_stored'], /未存储/);
-  assert.match(en['named_views.pending.not_projected'], /Not projected/);
-  assert.match(zh['named_views.pending.not_projected'], /未投影/);
-  assert.match(en['named_views.pending.not_applicable'], /projection/);
-  assert.match(zh['named_views.pending.not_applicable'], /投影/);
+  assert.equal(en['named_views.hint'], "Manage the drawing's saved views.");
+  assert.equal(zh['named_views.hint'], '管理图形中的命名视图。');
+  assert.equal(en['named_views.tree.preset_pending'], 'Preset views are unavailable.');
+  assert.match(en['named_views.pending.not_stored'], /^Not stored$/);
+  assert.match(zh['named_views.pending.not_stored'], /^未存储$/);
+  assert.match(en['named_views.pending.not_projected'], /^Not available$/);
+  assert.match(zh['named_views.pending.not_projected'], /^不可用$/);
+  assert.match(en['named_views.pending.not_applicable'], /^Not applicable$/);
+  assert.match(zh['named_views.pending.not_applicable'], /^不适用$/);
+  assert.equal(en['named_views.pending.help'], 'Help is unavailable.');
+  assert.equal(zh['named_views.pending.help'], '帮助暂不可用。');
+  // Removed shell elements no longer keep user-facing copy.
+  for (const key of [
+    'named_views.search_label', 'named_views.search_placeholder', 'named_views.no_match',
+    'named_views.pending.value', 'named_views.pending.note', 'named_views.ok_note',
+    'named_views.save', 'named_views.name_label', 'named_views.name_placeholder',
+    'named_views.empty', 'named_views.stored.title', 'named_views.stored.select_view',
+  ]) {
+    assert.equal(key in en, false, key);
+    assert.equal(key in zh, false, key);
+  }
   assert.match(en['named_views.no_document'], /No drawing is open/);
   assert.match(zh['named_views.no_document'], /未打开图形/);
   assert.match(en['named_views.error.name_quote'], /double quotes/);
@@ -933,6 +987,6 @@ test('i18n covers View Manager, property groups, New dialog and neutral copy', (
   assert.match(zh['named_views.notice.restored'], /当前视图已设为/);
   assert.match(en['new_view.name_note'], /current display/);
   assert.match(zh['new_view.name_note'], /当前显示/);
-  assert.match(en['new_view.pending'], /Only the view name/);
-  assert.match(zh['new_view.pending'], /视图名称/);
+  assert.match(en['new_view.pending'], /Other settings are unavailable/);
+  assert.match(zh['new_view.pending'], /其余设置/);
 });

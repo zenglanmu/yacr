@@ -184,7 +184,7 @@ export function namedViewActiveSpace(
   return activeSpace?.kind === 'paper' ? 'paper' : 'model';
 }
 
-/** Catalog key for the `Current View:` line (real active space, never fabricated). */
+/** Catalog key for the `Current View:` line (both spaces display `Current`). */
 export function namedViewCurrentValueKey(
   activeSpace: CadActiveSpace | null | undefined,
 ): string {
@@ -599,7 +599,7 @@ export function namedViewActionDisabledReason(
   if (action === 'updateLayers') return 'named_views.pending.update_layers';
   if (action === 'editBoundaries') return 'named_views.pending.edit_boundaries';
   if (action === 'apply') return 'named_views.pending.apply';
-  if (action === 'help') return 'dialog.options.help_pending';
+  if (action === 'help') return 'named_views.pending.help';
   if (input.busy) return 'named_views.pending.busy';
   if (!input.hasDocument) return 'named_views.no_document';
   if (action === 'newView') return null;
