@@ -212,6 +212,12 @@ impl DrawingDatabase {
             }
             if let SemanticGeometry::Insert { block, .. } = &entity.geometry {
                 if owned_blocks.contains(block) {
+                    // The directly attached placement INSERT of the target
+                    // block is kept: the target block id stays and only its
+                    // member list is replaced, so this reference never dangles.
+                    if *block == block_id && instance_entities.contains(&entity.id) {
+                        continue;
+                    }
                     return Err(CadError::InvalidInput(format!(
                         "xref.{operation}_in_use: entity {} still references block {} owned by \
                          '{}'",
