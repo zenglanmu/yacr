@@ -41,12 +41,12 @@
 //! [ROTATE deg] [INSERT x y [z]]` lives in [`crate::app_xref_attach`]: it re-reads one
 //! referenced drawing and creates a new reference row, block, namespaced
 //! layers/members and placement `INSERT` in one transaction / one undo step.
-//! `-XREF BIND <name...>` lives in [`crate::app_xref_bind`]: it renames one
-//! loaded directly attached reference's namespaced blocks/layers into local
-//! symbols and removes its row in one transaction / one undo step;
-//! `-XREF INSERT <name...>` lives in [`crate::app_xref_insert`]: it keeps the
-//! xref namespace (blocks keep `<prefix>$0$...`, layers become
-//! `<prefix>$0$...`) and removes its row in one transaction / one undo step.
+//! `-XREF BIND <name...>` lives in [`crate::app_xref_bind`]: it keeps the xref
+//! namespace (blocks keep/advance `<prefix>$<n>$...`, layers become
+//! `<prefix>$<n>$...`) and removes its row in one transaction / one undo step;
+//! `-XREF INSERT <name...>` lives in [`crate::app_xref_insert`]: it strips the
+//! xref name to local names (reusing same-name local objects without
+//! incrementing) and removes its row in one transaction / one undo step.
 //! The bare `XREF`/`-XREF` report stays read-only.
 
 #![allow(unused_imports, unused_macros)]

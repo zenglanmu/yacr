@@ -1,5 +1,5 @@
 //! `-XREF INSERT <name...>`: insert a loaded, directly attached external
-//! reference's symbols into the host drawing while keeping the xref namespace.
+//! reference's symbols into the host drawing with the xref name stripped.
 //!
 //! This is the official bind-type Insert counterpart of
 //! [`crate::app_xref_bind`]: the whole invocation is planned before anything
@@ -9,20 +9,22 @@
 //! 1. resolve every typed name against the original drawing (unknown /
 //!    ambiguous / empty names refuse the whole line);
 //! 2. [`cad_db::DrawingDatabase::plan_xref_insert`] plans each unique reference
-//!    against a scratch copy that already carries the earlier names' renamed
-//!    layers, so two references that want the same final layer name get
-//!    deterministic numeric suffixes instead of colliding;
-//! 3. the combined batch renames the xref-dependent `<name>|...` layers to
-//!    `<name>$0$...` (clearing `xref_dependent`), removes the
-//!    external-reference row and records the before/after layer and xref
-//!    patches in one undo step. Owned `<name>$0$...` blocks keep their
-//!    namespaced names; no block row is renamed.
+//!    against a scratch copy that already carries the earlier names' local
+//!    rows, so two references that strip to the same local name merge into the
+//!    earlier local object (no name incrementing);
+//! 3. the combined batch strips the xref name: `<name>|...` layers become
+//!    their local names (or merge into an existing local layer, retargeting
+//!    entity layer references and removing the xref layer row) and
+//!    `<name>$0$...` blocks become their local names (or merge into an
+//!    existing local block, retargeting INSERT block references and dropping
+//!    the owned member entities with the row). The external-reference row is
+//!    removed; one undo step records every block, layer, entity and xref patch.
 //!
-//! Ids are kept, so every reference to a renamed layer (member `layer`,
-//! display-state visibility memberships, layout viewport layer overrides)
-//! follows automatically without rewriting entity rows. The target xref block
-//! keeps its name and becomes an ordinary block in this drawing; its top-level
-//! placement `INSERT`s are kept verbatim.
+//! Renamed layers and blocks keep their ids, so references follow automatically.
+//! A merged layer/block reuses the local object's id and is retargeted
+//! explicitly in the same revision; the local object keeps its properties. The
+//! target xref block becomes an ordinary block in this drawing; its top-level
+//! placement `INSERT`s are kept (and follow a local block merge).
 //!
 //! INSERT is a bounded subset with the same rules as BIND: only a `loaded`
 //! direct reference with a static provenance block, no owned nested reference
@@ -40,13 +42,14 @@ use crate::app_drawing::next_transaction_id;
 use crate::app_utility::document_drawing;
 use cad_db::{BlockPatch, LayerPatch, XrefBindPlan, XrefPatch};
 use cad_domain::{BlockId, EntityId, LayerId, TransactionId};
-use cad_history::DrawingUndoRecord;
-use std::collections::BTreeSet;
+use cad_history::{drawing_patch, drawing_patch_deleted, DrawingPatch, DrawingUndoRecord};
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 impl Application {
     /// `-XREF INSERT <name...>`: insert loaded directly attached external
-    /// references into the host drawing with their xref namespace kept.
+    /// references into the host drawing with their xref name stripped and
+    /// same-name local objects reused.
     ///
     /// The whole invocation (all names) is planned first; any refusal leaves
     /// the database, revision, history and session untouched. Duplicate names
@@ -101,6 +104,10 @@ impl Application {
         let mut layer_patches: Vec<LayerPatch> = Vec::new();
         let mut xref_changes: Vec<(String, Option<cad_db::ExternalReference>)> = Vec::new();
         let mut xref_patches: Vec<XrefPatch> = Vec::new();
+        let mut entity_before: BTreeMap<EntityId, cad_db::DbEntity> = BTreeMap::new();
+        let mut entity_after: BTreeMap<EntityId, cad_db::DbEntity> = BTreeMap::new();
+        let mut deleted_entities: BTreeSet<EntityId> = BTreeSet::new();
+        let mut layer_remaps: Vec<(LayerId, LayerId)> = Vec::new();
         for plan in &plans {
             for (id, before, after) in &plan.renamed_blocks {
                 block_changes.push((*id, Some(after.clone())));
@@ -108,6 +115,14 @@ impl Application {
                     id: *id,
                     before: Some(before.clone()),
                     after: Some(after.clone()),
+                });
+            }
+            for (id, before) in &plan.deleted_blocks {
+                block_changes.push((*id, None));
+                block_patches.push(BlockPatch {
+                    id: *id,
+                    before: Some(before.clone()),
+                    after: None,
                 });
             }
             for (id, before, after) in &plan.renamed_layers {
@@ -118,6 +133,24 @@ impl Application {
                     after: Some(after.clone()),
                 });
             }
+            for (id, before) in &plan.deleted_layers {
+                layer_changes.push((*id, None));
+                layer_patches.push(LayerPatch {
+                    id: *id,
+                    before: Some(before.clone()),
+                    after: None,
+                });
+            }
+            for (id, before, after) in &plan.updated_entities {
+                entity_before.entry(*id).or_insert_with(|| before.clone());
+                entity_after.insert(*id, after.clone());
+            }
+            for (id, before) in &plan.deleted_entities {
+                entity_before.entry(*id).or_insert_with(|| before.clone());
+                entity_after.remove(id);
+                deleted_entities.insert(*id);
+            }
+            layer_remaps.extend(plan.layer_remaps.iter().copied());
             for (row_name, row) in &plan.removed_xref_rows {
                 xref_changes.push((row_name.clone(), None));
                 xref_patches.push(XrefPatch {
@@ -127,6 +160,37 @@ impl Application {
                 });
             }
         }
+        // Compose every plan's entity changes into one net before/after per
+        // entity (plans were computed sequentially on a scratch copy).
+        let mut entity_changes: Vec<(EntityId, Option<cad_db::DbEntity>)> = Vec::new();
+        let mut entity_patches: Vec<DrawingPatch> = Vec::new();
+        let mut deleted_sorted: Vec<EntityId> = deleted_entities.iter().copied().collect();
+        deleted_sorted.sort_by_key(|id| id.0);
+        for id in deleted_sorted {
+            let Some(before) = entity_before.get(&id).cloned() else {
+                continue;
+            };
+            let state = drawing.entity_display_state(id);
+            entity_patches.push(drawing_patch_deleted(id, before, state));
+            entity_changes.push((id, None));
+        }
+        let mut updated_sorted: Vec<EntityId> = entity_after
+            .keys()
+            .copied()
+            .filter(|id| !deleted_entities.contains(id))
+            .collect();
+        updated_sorted.sort_by_key(|id| id.0);
+        for id in updated_sorted {
+            let Some(after) = entity_after.get(&id).cloned() else {
+                continue;
+            };
+            let before = entity_before
+                .get(&id)
+                .cloned()
+                .unwrap_or_else(|| after.clone());
+            entity_patches.push(drawing_patch(id, Some(before), Some(after.clone())));
+            entity_changes.push((id, Some(after)));
+        }
         let label = "XREF INSERT";
         let transaction = next_transaction_id();
         let mut candidate = drawing;
@@ -134,7 +198,7 @@ impl Application {
             label,
             transaction,
             &block_changes,
-            Vec::new(),
+            entity_changes,
             &[],
             &layer_changes,
             &xref_changes,
@@ -142,7 +206,7 @@ impl Application {
         let record = DrawingUndoRecord {
             transaction,
             label: label.to_string(),
-            patches: Vec::new(),
+            patches: entity_patches,
             block_patches,
             layer_patches,
             layout_patches: Vec::new(),
@@ -161,21 +225,43 @@ impl Application {
             .get_mut(&command.document)
             .ok_or_else(|| CadError::InvalidInput("document not open".into()))?;
         document.drawing = Arc::new(candidate);
-        // Ids are unchanged, so session selection/hidden sets and the active
-        // layer stay valid; nothing needs to be dropped.
+        // Merged blocks drop their member entities and merged layers move their
+        // references to the local id; clean session state the same way detach
+        // does and remap an active owned layer to the reused local layer.
+        if !deleted_entities.is_empty() {
+            session
+                .hidden_entities
+                .retain(|reference| !deleted_entities.contains(&reference.entity));
+            session
+                .selection
+                .retain(|reference| !deleted_entities.contains(&reference.entity));
+        }
+        if let Some((_, local)) = layer_remaps
+            .iter()
+            .find(|(owned, _)| *owned == session.active_layer)
+        {
+            session.active_layer = *local;
+        }
         let mut diagnostics = Vec::new();
         for plan in &plans {
             let name = &plan.reference.name;
+            let kept_member_count = plan
+                .member_count
+                .saturating_sub(plan.deleted_entities.len());
             diagnostics.push(Diagnostic {
                 object: None,
                 code: "xref.inserted".into(),
                 message: format!(
-                    "XREF: inserted '{name}' (owned namespaced block definitions kept their \
-                     names, {} xref-dependent layer(s) renamed into the '$0$' namespace, {} \
-                     member entity and {} placement INSERT row(s) kept with their ids, \
+                    "XREF: inserted '{name}' ({} namespaced block definition(s) stripped to \
+                     local names, {} merged into existing local block(s), {} xref-dependent \
+                     layer(s) stripped to local names, {} merged into existing local layer(s), \
+                     {} member entity and {} placement INSERT row(s) kept with their ids, \
                      external-reference row removed)",
-                    plan.renamed_layers.len(),
-                    plan.member_count,
+                    plan.owned_block_count,
+                    plan.merged_blocks.len(),
+                    plan.owned_layer_count,
+                    plan.merged_layers.len(),
+                    kept_member_count,
                     plan.instance_count
                 ),
             });
@@ -184,9 +270,10 @@ impl Application {
                     object: None,
                     code: "xref.insert_shared_layers".into(),
                     message: format!(
-                        "XREF: inserted '{name}' renamed shared xref-dependent layer(s) {} in \
-                         place; surviving host entities using those rows follow the renamed \
-                         layer because the layer id is unchanged",
+                        "XREF: inserted '{name}' updated shared xref-dependent layer(s) {} in \
+                         place; surviving host entities using those rows follow the local layer \
+                         because their layer references were retargeted or the layer id is \
+                         unchanged",
                         plan.shared_layers.join(", ")
                     ),
                 });
@@ -205,8 +292,8 @@ impl Application {
             code: "xref.insert_summary".into(),
             message: format!(
                 "XREF: inserted {} external reference(s) in one transaction (one revision and \
-                 one ChangeSet); undo restores the external-reference rows and the namespaced \
-                 layer names",
+                 one ChangeSet); undo restores the external-reference rows and the previous \
+                 block/layer rows and entity references",
                 plans.len()
             ),
         });

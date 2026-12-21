@@ -21,13 +21,16 @@
 //! builder-independent merge entry. Runtime **attach** creates a new directly
 //! attached (or overlay) row, block, namespaced layers/members and placement
 //! `INSERT` through the same merge entry and combined drawing-changes path
-//! (`XrefPatch` before `None` → after `Some`). **Bind** renames the loaded direct
-//! reference's namespaced `<name>$0$...` blocks and `<name>|...` layers into the
-//! local namespace and removes the row through
+//! (`XrefPatch` before `None` → after `Some`). **Bind** keeps the xref namespace:
+//! the loaded direct reference's `<name>$0$...` blocks keep/advance their
+//! `$<n>$` slot and `<name>|...` layers become `<name>$0$...` (incrementing n
+//! on a conflict); it removes the row through
 //! [`DrawingDatabase::plan_xref_bind`] plus the combined drawing-changes path
-//! (the manifest in [`crate::xref_bind`]); **Insert** keeps the xref namespace
-//! (`<name>$0$...` blocks keep their names, `<name>|...` layers become
-//! `<name>$0$...`) and removes the row through
+//! (the manifest in [`crate::xref_bind`]). **Insert** strips the xref name:
+//! `<name>$0$...` blocks become `<block>` and `<name>|...` layers become
+//! `<name>`; a same-name local object is reused without incrementing (layers
+//! retarget entity references, blocks retarget INSERT references and drop
+//! their owned members) and the row is removed through
 //! [`DrawingDatabase::plan_xref_insert`]. Both refuse nested/unloaded/opaque/
 //! dynamic/unresolved-symbol cases with zero writes. The persisted row shape
 //! is unchanged (no minor bump).

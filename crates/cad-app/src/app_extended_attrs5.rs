@@ -31,11 +31,12 @@
 //! [`crate::app_xref_reload`]; attach creates a new directly attached (or
 //! overlay) reference, its block/layers/members, the xref row and a placement
 //! INSERT in one transaction through [`crate::app_xref_attach`]; binding a
-//! loaded directly attached reference through `-XREF BIND <name...>` renames
-//! its namespaced blocks/layers into local symbols and removes its row through
-//! [`crate::app_xref_bind`]; `-XREF INSERT <name...>` keeps the xref namespace
-//! (blocks keep `<prefix>$0$...`, layers become `<prefix>$0$...`) and removes
-//! its row through [`crate::app_xref_insert`]. The reports above stay read-only.
+//! loaded directly attached reference through `-XREF BIND <name...>` keeps its
+//! namespace names (`<prefix>$<n>$...`, incrementing n on a conflict) and
+//! removes its row through [`crate::app_xref_bind`]; `-XREF INSERT <name...>`
+//! strips the xref name to local names (reusing same-name local objects without
+//! incrementing) and removes its row through [`crate::app_xref_insert`]. The
+//! reports above stay read-only.
 
 use super::*;
 use crate::app_reports_ext::{diagnostic, report_outcome};
@@ -167,13 +168,13 @@ impl Application {
                  `-XREF PATH <name> <newpath>`, attaching a new one through `-XREF ATTACH \
                  <name> <path> [ATTACH|OVERLAY] [SCALE s | SCALE sx sy sz] [ROTATE deg] \
                  [INSERT x y [z]]`, and \
-                 binding a loaded directly attached one through `-XREF BIND <name...>` into \
-                 local block/layer names, or inserting it through `-XREF INSERT <name...>` while \
-                 keeping its xref namespace (`<prefix>$0$<name>`; layers lose the `|` separator) \
-                 and removing the reference row (each one transaction / one undo step); BIND and \
+                 binding a loaded directly attached one through `-XREF BIND <name...>` into the \
+                 xref `<prefix>$n$<name>` namespace (n increments on a name conflict), or \
+                 inserting it through `-XREF INSERT <name...>` by stripping the xref name to \
+                 local names (same-name local objects are reused, with no incrementing) and \
+                 removing the reference row (each one transaction / one undo step); BIND and \
                  INSERT are bounded subsets: nested, unloaded, opaque, dynamic-block, locked, \
-                 unresolved-style/linetype and shared-block cases refuse with zero writes, while \
-                 name conflicts get numeric `_<n>` suffixes",
+                 unresolved-style/linetype and shared-block cases refuse with zero writes",
                 report.selector()
             ),
         ));
@@ -219,11 +220,12 @@ impl Application {
             diagnostics.push(diagnostic(
                 "classicxref.bind_command",
                 "CLASSICXREF: `-XREF BIND <name...>` binds a loaded directly attached external \
-                 reference into local symbols and `-XREF INSERT <name...>` inserts it while \
-                 keeping its xref namespace (blocks keep `<prefix>$0$...`, layers become \
-                 `<prefix>$0$...` and remove the reference row), each one transaction / one undo \
-                 step; nested, unloaded, opaque, dynamic-block, locked and \
-                 unresolved-style/linetype references refuse with zero writes"
+                 reference into the xref `<prefix>$n$<name>` namespace (n increments on a name \
+                 conflict) and `-XREF INSERT <name...>` strips the xref name to local names, \
+                 reusing same-name local objects without incrementing and removing the reference \
+                 row; each one transaction / one undo step; nested, unloaded, opaque, \
+                 dynamic-block, locked and unresolved-style/linetype references refuse with zero \
+                 writes"
                     .into(),
             ));
         }

@@ -15,10 +15,11 @@
 // the stored path, resolved path and content in one transaction/one undo step)
 // Attach (`-XREF ATTACH "<name>" "<path>" ...`, which reads and merges a new
 // source and creates its row/instances in one transaction/one undo step) and
-// Bind (`-XREF BIND "<name>"`, which renames the reference's namespaced blocks
-// and xref-dependent layers to local names and removes its row) and Insert
-// (`-XREF INSERT "<name>"`, which keeps the xref namespace and removes its
-// row) are real host commands too, each in one transaction/one undo step; the
+// Bind (`-XREF BIND "<name>"`, which keeps the xref namespace as
+// `<prefix>$<n>$<name>` and removes its row) and Insert
+// (`-XREF INSERT "<name>"`, which strips the xref name to local names, reusing
+// same-name local objects without incrementing, and removes its row) are real
+// host commands too, each in one transaction/one undo step; the
 // panels submit every action through the one command funnel and re-read the
 // host rows. This module itself never resolves a path, never retries a load,
 // never mutates a row and never invents a detached/reloaded/unloaded/

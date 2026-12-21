@@ -1,5 +1,5 @@
 //! `-XREF BIND <name...>`: merge a loaded, directly attached external
-//! reference's namespaced symbols into the local namespace.
+//! reference's namespaced symbols into the xref `<prefix>$<n>$<name>` namespace.
 //!
 //! The whole invocation is planned before anything mutates, and the commit is
 //! **one revision / one `ChangeSet` / one undo step**:
@@ -7,13 +7,14 @@
 //! 1. resolve every typed name against the original drawing (unknown /
 //!    ambiguous / empty names refuse the whole line);
 //! 2. [`cad_db::DrawingDatabase::plan_xref_bind`] plans each unique reference
-//!    against a scratch copy that already carries the earlier names' local
-//!    symbols, so two references that want the same local block/layer name get
-//!    deterministic numeric suffixes instead of colliding;
-//! 3. the combined batch renames the namespaced `<name>$0$...` blocks and
-//!    `<name>|...` xref-dependent layers (clearing `xref_dependent`), removes
-//!    the external-reference row and records the before/after block, layer and
-//!    xref patches in one undo step.
+//!    against a scratch copy that already carries the earlier names' renamed
+//!    layers, so two references that want the same `<prefix>$<n>$<name>` slot
+//!    get the next deterministic slot instead of colliding;
+//! 3. the combined batch keeps the namespaced `<name>$0$...` blocks (advancing
+//!    the `$<n>$` slot on a conflict) and renames `<name>|...` xref-dependent
+//!    layers to `<name>$0$<layer>` (advancing on a conflict, clearing
+//!    `xref_dependent`), removes the external-reference row and records the
+//!    before/after block, layer and xref patches in one undo step.
 //!
 //! Ids are kept, so every reference to a renamed symbol (member `layer`,
 //! `INSERT` `block`, nested block references, display-state visibility
@@ -43,7 +44,7 @@ use std::sync::Arc;
 
 impl Application {
     /// `-XREF BIND <name...>`: bind loaded directly attached external
-    /// references into local symbols.
+    /// references into the xref `<prefix>$<n>$<name>` namespace.
     ///
     /// The whole invocation (all names) is planned first; any refusal leaves
     /// the database, revision, history and session untouched. Duplicate names
@@ -167,11 +168,11 @@ impl Application {
                 code: "xref.bound".into(),
                 message: format!(
                     "XREF: bound '{name}' ({} namespaced block definition(s) and {} \
-                     xref-dependent layer(s) renamed into local symbols, {} member entity \
-                     and {} placement INSERT row(s) kept with their ids, external-reference \
-                     row removed)",
-                    plan.renamed_blocks.len(),
-                    plan.renamed_layers.len(),
+                     xref-dependent layer(s) named in the `<prefix>$n$` xref namespace, {} \
+                     member entity and {} placement INSERT row(s) kept with their ids, \
+                     external-reference row removed)",
+                    plan.owned_block_count,
+                    plan.owned_layer_count,
                     plan.member_count,
                     plan.instance_count
                 ),
@@ -182,7 +183,8 @@ impl Application {
                     code: "xref.bind_shared_layers".into(),
                     message: format!(
                         "XREF: bound '{name}' renamed shared xref-dependent layer(s) {} in place; \
-                         surviving host entities using those rows follow the renamed local layer \
+                         surviving host entities using those rows follow the renamed namespace \
+                         layer \
                          because the layer id is unchanged",
                         plan.shared_layers.join(", ")
                     ),

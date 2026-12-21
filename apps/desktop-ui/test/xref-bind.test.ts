@@ -314,7 +314,7 @@ test('both panels wire the live Bind action, the dialog and no disabled placehol
     'the retired bind refusal key is not referenced');
 });
 
-test('Bind/Insert copy is bilingual, explains both naming rules/row removal/undo, and Bind promises no `$0$`', async () => {
+test('Bind/Insert copy is bilingual, explains both official naming rules/row removal/undo', async () => {
   const en = await readCatalog('en');
   const zh = await readCatalog('zh-CN');
   const keys = [
@@ -343,8 +343,6 @@ test('Bind/Insert copy is bilingual, explains both naming rules/row removal/undo
     assert.doesNotMatch(zh[key], /autocad|2024/i, key);
     assert.doesNotMatch(en[key], /not modeled|not modelled|in this build|this build|development|host/i, key);
     assert.doesNotMatch(zh[key], /本构建|未建模|开发|宿主/, key);
-    assert.doesNotMatch(en[key], /\$0\$/, `${key} does not promise $0$ naming`);
-    assert.doesNotMatch(zh[key], /\$0\$/, `${key} does not promise $0$ naming`);
   }
   for (const key of insertKeys) {
     assert.equal(typeof en[key], 'string', `en missing ${key}`);
@@ -359,7 +357,7 @@ test('Bind/Insert copy is bilingual, explains both naming rules/row removal/undo
   for (const [locale, catalog] of [['en', en], ['zh-CN', zh]]) {
     const confirm = catalog['references.bind.confirm'];
     assert.match(confirm, /\{name\}/, `${locale} confirms the target name`);
-    assert.match(confirm, /_<n>/, `${locale} explains the conflict suffix`);
+    assert.match(confirm, /\$<n>\$/, `${locale} explains the $<n>$ namespace slot`);
     assert.equal(catalog['references.refusal.bind'], undefined,
       `${locale} no longer claims panel Bind is unavailable`);
     assert.equal(catalog['classicxref.refusal.bind'], undefined,
@@ -370,34 +368,59 @@ test('Bind/Insert copy is bilingual, explains both naming rules/row removal/undo
       `${locale} no longer says only Bind is available`);
   }
   assert.match(en['references.bind.title'], /^Bind Xrefs$/);
-  assert.match(en['references.bind.confirm'], /renames/i);
-  assert.match(en['references.bind.confirm'], /namespaced/i);
-  assert.match(en['references.bind.confirm'], /local names/i);
+  assert.match(en['references.bind.confirm'], /keeps the xref namespace/i);
+  assert.match(en['references.bind.confirm'], /namespaced blocks keep/i);
+  assert.match(en['references.bind.confirm'], /\$0\$/);
+  assert.match(en['references.bind.confirm'], /\$<n>\$/);
   assert.match(en['references.bind.confirm'], /removes the external-reference row/i);
+  assert.match(en['references.bind.confirm'], /keeps the reference's entities and placement/i);
   assert.match(en['references.bind.confirm'], /undo/i);
-  assert.match(zh['references.bind.confirm'], /重命名/);
-  assert.match(zh['references.bind.confirm'], /本地名称/);
+  assert.doesNotMatch(en['references.bind.confirm'], /_<n>/,
+    'Bind no longer uses the `_<n>` suffix');
+  assert.doesNotMatch(en['references.bind.confirm'], /local names/i,
+    'Bind never strips names to prefixless local names');
+  assert.match(zh['references.bind.confirm'], /保留外部参照命名空间/);
+  assert.match(zh['references.bind.confirm'], /\$0\$/);
+  assert.match(zh['references.bind.confirm'], /\$<n>\$/);
   assert.match(zh['references.bind.confirm'], /移除该外部参照行/);
+  assert.match(zh['references.bind.confirm'], /保留参照的实体和插入位置不变/);
   assert.match(zh['references.bind.confirm'], /撤销/);
-  assert.match(zh['references.bind.confirm'], /_<n>/);
+  assert.doesNotMatch(zh['references.bind.confirm'], /_<n>/,
+    'Bind no longer uses the `_<n>` suffix');
+  assert.doesNotMatch(zh['references.bind.confirm'], /本地名称/,
+    'Bind never strips names to prefixless local names');
   assert.match(en['references.bind.confirm_insert'], /\{name\}/);
-  assert.match(en['references.bind.confirm_insert'], /keeps the xref namespace/i);
-  assert.match(en['references.bind.confirm_insert'], /namespaced blocks keep their names/i);
+  assert.match(en['references.bind.confirm_insert'], /strips the xref name/i);
   assert.match(en['references.bind.confirm_insert'], /\$0\$/);
+  assert.match(en['references.bind.confirm_insert'], /No name incrementing occurs/i);
+  assert.match(en['references.bind.confirm_insert'], /same-name local block or layer is reused/i);
+  assert.match(en['references.bind.confirm_insert'], /assumes the local object's properties/i);
   assert.match(en['references.bind.confirm_insert'], /removes the external-reference row/i);
+  assert.match(en['references.bind.confirm_insert'], /keeps the reference's entities and placement/i);
   assert.match(en['references.bind.confirm_insert'], /undo/i);
-  assert.doesNotMatch(en['references.bind.confirm_insert'], /local names/i,
-    'Insert never promises stripping names to local names');
+  assert.doesNotMatch(en['references.bind.confirm_insert'], /keeps the xref namespace/i,
+    'Insert never promises keeping the xref namespace');
+  assert.doesNotMatch(en['references.bind.confirm_insert'], /_<n>/,
+    'Insert never uses the `_<n>` suffix');
   assert.match(zh['references.bind.confirm_insert'], /\{name\}/);
-  assert.match(zh['references.bind.confirm_insert'], /保留外部参照命名空间/);
-  assert.match(zh['references.bind.confirm_insert'], /保持原名/);
+  assert.match(zh['references.bind.confirm_insert'], /剥掉外部参照名称/);
   assert.match(zh['references.bind.confirm_insert'], /\$0\$/);
+  assert.match(zh['references.bind.confirm_insert'], /不递增名称/);
+  assert.match(zh['references.bind.confirm_insert'], /直接复用本地块或图层/);
+  assert.match(zh['references.bind.confirm_insert'], /采用本地对象的属性/);
   assert.match(zh['references.bind.confirm_insert'], /移除该外部参照行/);
+  assert.match(zh['references.bind.confirm_insert'], /保留参照的实体和插入位置不变/);
   assert.match(zh['references.bind.confirm_insert'], /撤销/);
-  assert.doesNotMatch(zh['references.bind.confirm_insert'], /本地名称/,
-    'Insert never promises stripping names to local names');
-  assert.match(en['references.bind.success_insert'], /\$0\$/);
-  assert.match(zh['references.bind.success_insert'], /\$0\$/);
+  assert.doesNotMatch(zh['references.bind.confirm_insert'], /保留外部参照命名空间/,
+    'Insert never promises keeping the xref namespace');
+  assert.doesNotMatch(zh['references.bind.confirm_insert'], /_<n>/,
+    'Insert never uses the `_<n>` suffix');
+  assert.match(en['references.bind.success'], /\$<n>\$/);
+  assert.match(zh['references.bind.success'], /外部参照命名空间/);
+  assert.match(en['references.bind.success_insert'], /stripped to local names/i);
+  assert.match(en['references.bind.success_insert'], /reusing same-name local objects/i);
+  assert.match(zh['references.bind.success_insert'], /改为本地名称/);
+  assert.match(zh['references.bind.success_insert'], /直接复用/);
   assert.match(en['references.bind.type_bind'], /Bind/);
   assert.match(en['references.bind.type_insert'], /Insert/);
   assert.match(zh['references.bind.type_bind'], /绑定/);
@@ -424,6 +447,14 @@ test('Bind/Insert copy is bilingual, explains both naming rules/row removal/undo
     assert.match(zh[key], /-XREF BIND/, `${key} zh names the bind command`);
     assert.match(en[key], /-XREF INSERT/, `${key} names the insert command`);
     assert.match(zh[key], /-XREF INSERT/, `${key} zh names the insert command`);
+    assert.match(en[key], /\$<n>\$/, `${key} explains the Bind namespace slot`);
+    assert.match(zh[key], /\$<n>\$/, `${key} zh explains the Bind namespace slot`);
+    assert.match(en[key], /local names/i, `${key} explains the Insert strip`);
+    assert.match(zh[key], /本地名称/, `${key} zh explains the Insert strip`);
+    assert.doesNotMatch(en[key], /Insert keeps the xref namespace/i,
+      `${key} does not invert the Insert semantics`);
+    assert.doesNotMatch(zh[key], /插入.*保留外部参照命名空间/,
+      `${key} zh does not invert the Insert semantics`);
     assert.doesNotMatch(en[key], /Bind.*disabled/i, `${key} no longer keeps bind disabled`);
     assert.doesNotMatch(en[key], /no write API/i, `${key} no longer says bind has no write API`);
     assert.doesNotMatch(zh[key], /绑定.*禁用/, `${key} zh no longer keeps bind disabled`);

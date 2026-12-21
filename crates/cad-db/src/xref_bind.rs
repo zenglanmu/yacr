@@ -1,50 +1,27 @@
-//! Planning for `-XREF BIND <name...>` and `-XREF INSERT <name...>`: merge one
-//! loaded, directly attached external reference's symbols into the host
-//! drawing.
+//! Planning for `-XREF BIND` / `-XREF INSERT`: merge one loaded, directly
+//! attached external reference's symbols into the host drawing.
 //!
-//! The plan is computed **before anything mutates**, so every refusal leaves
-//! the database untouched. Only a bounded subset is bindable:
+//! The plan is computed before anything mutates (zero-write refusals). Bounded
+//! rules: direct (`depth == 0`) loaded reference; static provenance block; no
+//! owned nested reference row or block placement inside a block definition; no
+//! opaque/proxy members; every referenced style/linetype resolves; no locked
+//! member or owned xref-dependent layer.
 //!
-//! * the reference must be directly attached (`depth == 0`) and `loaded`;
-//! * its provenance block must exist and be a plain static block (no dynamic
-//!   visibility descriptor);
-//! * no nested external-reference row may be owned by the reference, and no
-//!   surviving entity may place an owned block inside a block definition;
-//! * the member entities must not contain opaque/proxy geometry (its hidden
-//!   references cannot be proven rename-safe), and every text/dimension/
-//!   multileader style and linetype they or the owned layers name must resolve
-//!   in the host drawing (the xref import does not namespace style or linetype
-//!   tables, so a bind never renames them and never pretends to);
-//! * no member entity or owned xref-dependent layer may be locked.
+//! **BIND** keeps the xref namespace: `<prefix>|<name>` becomes
+//! `<prefix>$0$<name>` (next `$1$`, `$2$`, … slot on a conflict) with
+//! `xref_dependent` cleared; owned `<prefix>$0$<block>` keeps its name or moves
+//! to the next `$<n>$` slot; no bare local name and no `_<n>` suffix. The target
+//! block keeps its name and top-level INSERTs stay; the xref row is removed.
 //!
-//! What the plan renames (keeping ids, so every id-based reference — member
-//! `layer`, INSERT `block`, nested block references, display-state visibility
-//! memberships and layout viewport layer overrides — follows automatically):
-//!
-//! * every owned namespaced block `<prefix>$0$<name>` becomes `<name>`; a
-//!   conflict with a surviving block name is resolved with a numeric suffix
-//!   `<name>_<n>` (case-insensitive);
-//! * every xref-dependent layer `<prefix>|<name>` becomes `<name>` with
-//!   `xref_dependent` cleared; a conflict with a surviving layer name uses the
-//!   same `<name>_<n>` rule; a layer still used by a surviving host entity is
-//!   renamed in place, never deleted or split;
-//! * the target xref block keeps its own name and becomes an ordinary local
-//!   block; top-level INSERT instances of it are kept verbatim;
-//! * the external-reference row is removed (nested rows are refused, so only
-//!   the target row disappears).
-//!
-//! `-XREF INSERT` follows the official bind-type Insert rule: it keeps the xref
-//! namespace instead of stripping it. Owned blocks keep their original
-//! `<prefix>$0$<name>` names; every xref-dependent layer `<prefix>|<name>`
-//! becomes `<prefix>$0$<name>` (the `|` separator never stays in the final
-//! layer name) with `xref_dependent` cleared; conflicts with surviving names
-//! get the same `_<n>` suffix. Validation, row removal, member/style/linetype
-//! rules and zero-write refusals are identical to BIND, with stable
-//! `xref.insert_*` codes.
-//!
-//! The persisted row shape is unchanged (no minor bump).
+//! **INSERT** strips the xref name: `<prefix>|<name>` becomes `<name>` and
+//! `<prefix>$0$<block>` becomes `<block>`. No incrementing: a same-name local
+//! object is reused (layer id reused with entity refs retargeted; block row kept
+//! with INSERT refs retargeted and owned members dropped); otherwise the owned
+//! row is renamed in place. The `|` separator never remains. Validation, row
+//! removal and zero-write refusals match BIND (`xref.insert_*` codes). The
+//! persisted row shape is unchanged (no minor bump).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use cad_domain::{BlockId, CadError, CadResult, EntityId, LayerId, SemanticGeometry, SpaceId};
 
@@ -57,9 +34,9 @@ use crate::DrawingDatabase;
 /// Which naming rule a namespace merge applies.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum NamespaceMergeMode {
-    /// `-XREF BIND`: strip the xref namespace (local names).
+    /// `-XREF BIND`: keep the xref namespace (`<prefix>$<n>$<name>`).
     Bind,
-    /// `-XREF INSERT`: keep the xref namespace (`<prefix>$0$<name>` names).
+    /// `-XREF INSERT`: strip the xref name (`<name>`), reusing local objects.
     Insert,
 }
 
@@ -77,38 +54,45 @@ impl NamespaceMergeMode {
 }
 
 /// The full rename/merge one `-XREF BIND` or `-XREF INSERT` applies, computed
-/// before any mutation. For INSERT `renamed_blocks` is empty (blocks keep
-/// their namespaced names) while `renamed_layers` carries the
-/// `<prefix>|<name>` → `<prefix>$0$<name>` renames.
+/// before any mutation.
 #[derive(Debug, Clone, PartialEq)]
 pub struct XrefBindPlan {
     /// The resolved target reference row before the bind.
     pub reference: ExternalReference,
-    /// Namespaced block rows renamed in place: `(id, before, after)`.
+    /// Owned block rows renamed in place: `(id, before, after)`.
     pub renamed_blocks: Vec<(BlockId, BlockRow, BlockRow)>,
-    /// Xref-dependent layer rows renamed and converted to local: `(id, before,
-    /// after)`.
+    /// Owned block rows merged into an existing local block (INSERT only):
+    /// `(id, before)`.
+    pub deleted_blocks: Vec<(BlockId, BlockRow)>,
+    /// Owned layer rows renamed in place: `(id, before, after)`.
     pub renamed_layers: Vec<(LayerId, LayerRow, LayerRow)>,
+    /// Owned layer rows merged into an existing local layer (INSERT only):
+    /// `(id, before)`.
+    pub deleted_layers: Vec<(LayerId, LayerRow)>,
+    /// Member/host entity rows whose layer/block reference was retargeted:
+    /// `(id, before, after)`.
+    pub updated_entities: Vec<(EntityId, DbEntity, DbEntity)>,
+    /// Member entity rows of merged block definitions removed with the row:
+    /// `(id, before)`.
+    pub deleted_entities: Vec<(EntityId, DbEntity)>,
+    /// Merged xref-dependent layer id → reused local layer id (INSERT only).
+    pub layer_remaps: Vec<(LayerId, LayerId)>,
     /// External-reference metadata rows removed (the target row).
     pub removed_xref_rows: Vec<(String, ExternalReference)>,
-    /// Member entities of the owned blocks (kept verbatim).
+    /// Member entities of the owned blocks validated by the plan.
     pub member_count: usize,
     /// Top-level INSERT instances of the target xref block (kept verbatim).
     pub instance_count: usize,
     /// Renamed layers that are also used by surviving host entities.
     pub shared_layers: Vec<String>,
-}
-
-/// Strip the xref namespace prefix (`<prefix>$0$` for blocks, `<prefix>|` for
-/// layers) from a namespaced symbol name.
-fn strip_namespaced<'a>(name: &'a str, prefixes: &[String], separator: &str) -> Option<&'a str> {
-    for prefix in prefixes {
-        let marker = format!("{prefix}{separator}");
-        if let Some(rest) = name.strip_prefix(&marker) {
-            return Some(rest);
-        }
-    }
-    None
+    /// Namespaced block definitions merged into local objects: `(owned, local)`.
+    pub merged_blocks: Vec<(String, String)>,
+    /// Xref-dependent layers merged into local layers: `(owned, local)`.
+    pub merged_layers: Vec<(String, String)>,
+    /// Owned namespaced blocks considered (excluding the target block).
+    pub owned_block_count: usize,
+    /// Xref-dependent layers considered.
+    pub owned_layer_count: usize,
 }
 
 /// Split a namespaced symbol into the matched prefix and the remainder.
@@ -126,19 +110,18 @@ fn split_namespaced<'a>(
     None
 }
 
-/// Allocate a unique symbol name, appending `_<n>` on (case-insensitive)
-/// conflicts. The chosen name is recorded in `taken` so later symbols in the
-/// same merge (and, in the application, later names of the same command line)
-/// cannot reuse it.
-fn allocate_local_name(base: &str, taken: &mut BTreeSet<String>) -> String {
-    let mut candidate = base.to_string();
-    let mut index = 1u64;
-    while taken.contains(&candidate.to_lowercase()) {
-        candidate = format!("{base}_{index}");
+/// Allocate the first free `<prefix>$<n>$<base>` slot (n = 0, 1, 2, …,
+/// case-insensitive). The chosen name is recorded in `taken`.
+fn allocate_namespaced_name(prefix: &str, base: &str, taken: &mut BTreeSet<String>) -> String {
+    let mut index = 0u64;
+    loop {
+        let candidate = format!("{prefix}${index}${base}");
+        if !taken.contains(&candidate.to_lowercase()) {
+            taken.insert(candidate.to_lowercase());
+            return candidate;
+        }
         index += 1;
     }
-    taken.insert(candidate.to_lowercase());
-    candidate
 }
 
 /// Whether a linetype name resolves in the host drawing. The default
@@ -156,25 +139,10 @@ fn linetype_resolves(db: &DrawingDatabase, name: &str) -> bool {
 impl DrawingDatabase {
     /// Plan one `-XREF BIND <name>` without mutating the database.
     ///
-    /// All refusals are stable `xref.bind_*` codes and are decided before any
-    /// mutation:
-    ///
-    /// | code | meaning |
-    /// | --- | --- |
-    /// | `xref.bind_name_empty` | empty name |
-    /// | `xref.bind_unknown` | no reference with that name |
-    /// | `xref.bind_ambiguous` | several case-insensitive matches |
-    /// | `xref.bind_not_loaded` | the reference is not `loaded` |
-    /// | `xref.bind_nested` | depth > 0, a nested reference row is owned, an owned block is placed inside a block definition, or a namespaced name is nested/multi-level |
-    /// | `xref.bind_block_missing` | the row has no materialized provenance block |
-    /// | `xref.bind_dynamic_block` | an owned block carries a dynamic-visibility descriptor |
-    /// | `xref.bind_in_use` | another direct reference owns the same block |
-    /// | `xref.bind_opaque` | a member entity is opaque/proxy geometry |
-    /// | `xref.bind_unresolved_style` | a member references a missing style/dimstyle/mleader style |
-    /// | `xref.bind_unresolved_linetype` | a member or owned layer references a missing linetype |
-    /// | `xref.bind_unresolved_block` | a member INSERT references a missing block row |
-    /// | `xref.bind_locked` | a member entity or owned layer is locked |
-    /// | `xref.bind_invalid_name` | the stripped local name is empty/invalid |
+    /// Refusals are stable `xref.bind_*` codes decided before any mutation
+    /// (empty/unknown/ambiguous name, not loaded, nested, missing/dynamic block,
+    /// shared block, opaque member, locked member/layer, unresolved
+    /// style/linetype/block, empty or multi-line name).
     pub fn plan_xref_bind(&self, name: &str) -> CadResult<XrefBindPlan> {
         self.plan_xref_namespace_merge(name, NamespaceMergeMode::Bind)
     }
@@ -183,8 +151,8 @@ impl DrawingDatabase {
     ///
     /// Uses the same bounded rules and stable codes as
     /// [`Self::plan_xref_bind`], with `xref.insert_*` in place of `xref.bind_*`.
-    /// Namespaced blocks keep their names and xref-dependent layers are renamed
-    /// from `<prefix>|<name>` to `<prefix>$0$<name>` instead of being stripped.
+    /// Namespaced blocks/layers are stripped to local names; a same-name local
+    /// object is reused without incrementing.
     pub fn plan_xref_insert(&self, name: &str) -> CadResult<XrefBindPlan> {
         self.plan_xref_namespace_merge(name, NamespaceMergeMode::Insert)
     }
@@ -443,22 +411,43 @@ impl DrawingDatabase {
             }
         }
 
-        // ---- Rename the namespaced blocks (ids kept) -------------------
+        // ---- Name the owned blocks (ids kept) --------------------------
         let mut renamed_blocks: Vec<(BlockId, BlockRow, BlockRow)> = Vec::new();
+        let mut deleted_blocks: Vec<(BlockId, BlockRow)> = Vec::new();
+        let mut merged_blocks: Vec<(String, String)> = Vec::new();
+        let mut block_remaps: BTreeMap<BlockId, BlockId> = BTreeMap::new();
         let mut other_blocks: Vec<BlockId> = owned_blocks
             .iter()
             .copied()
             .filter(|id| *id != block_id)
             .collect();
         other_blocks.sort_by_key(|id| id.0);
+        let owned_block_count = other_blocks.len();
+
+        // Existing local blocks (rows the merge will not touch), keyed
+        // case-insensitively. INSERT reuses these on a name match instead of
+        // incrementing.
+        let mut local_blocks: BTreeMap<String, (BlockId, String)> = BTreeMap::new();
+        for (id, metadata) in self.block_metadata_entries() {
+            if owned_blocks.contains(&id) {
+                continue;
+            }
+            local_blocks
+                .entry(metadata.name.trim().to_lowercase())
+                .or_insert((id, metadata.name.clone()));
+        }
+
         if mode == NamespaceMergeMode::Bind {
+            // Official Bind order: `<prefix>$<n>$<name>` (n = 0 first, then
+            // 1, 2, … on a case-insensitive conflict). Never a bare local name
+            // and never a `_<n>` suffix.
             let mut taken_blocks: BTreeSet<String> = self
                 .block_metadata_entries()
                 .filter(|(id, _)| !owned_blocks.contains(id))
-                .map(|(_, metadata)| metadata.name.to_lowercase())
+                .map(|(_, metadata)| metadata.name.trim().to_lowercase())
                 .collect();
             if let Some(metadata) = self.block_metadata(block_id) {
-                taken_blocks.insert(metadata.name.to_lowercase());
+                taken_blocks.insert(metadata.name.trim().to_lowercase());
             }
             for id in other_blocks {
                 let definition = self.blocks.get(&id).cloned().ok_or_else(|| {
@@ -476,17 +465,18 @@ impl DrawingDatabase {
                     ))
                 })?;
                 let current = metadata.name.clone();
-                let base = strip_namespaced(&current, &prefixes, "$0$").ok_or_else(|| {
-                    CadError::Invariant(format!(
-                        "{}: owned block '{current}' does not start with an \
-                         xref namespace prefix",
-                        mode.code("invalid_name")
-                    ))
-                })?;
+                let (matched_prefix, base) = split_namespaced(&current, &prefixes, "$0$")
+                    .ok_or_else(|| {
+                        CadError::Invariant(format!(
+                            "{}: owned block '{current}' does not start with an \
+                             xref namespace prefix",
+                            mode.code("invalid_name")
+                        ))
+                    })?;
                 let base = base.trim().to_string();
                 if base.is_empty() || base.contains(['\n', '\r']) {
                     return Err(CadError::InvalidInput(format!(
-                        "{}: block '{current}' has an empty or multi-line local name",
+                        "{}: block '{current}' has an empty or multi-line name",
                         mode.code("invalid_name")
                     )));
                 }
@@ -497,68 +487,164 @@ impl DrawingDatabase {
                         mode.code("nested")
                     )));
                 }
-                let new_name = allocate_local_name(&base, &mut taken_blocks);
-                let before = BlockRow {
-                    definition: definition.clone(),
-                    metadata: Some(metadata.clone()),
-                };
-                let after = BlockRow {
-                    definition,
-                    metadata: Some(BlockMetadata {
-                        name: new_name,
-                        base_point: metadata.base_point,
-                    }),
-                };
-                renamed_blocks.push((id, before, after));
+                let new_name = allocate_namespaced_name(matched_prefix, &base, &mut taken_blocks);
+                if new_name != current {
+                    let before = BlockRow {
+                        definition: definition.clone(),
+                        metadata: Some(metadata.clone()),
+                    };
+                    let after = BlockRow {
+                        definition,
+                        metadata: Some(BlockMetadata {
+                            name: new_name,
+                            base_point: metadata.base_point,
+                        }),
+                    };
+                    renamed_blocks.push((id, before, after));
+                }
             }
         } else {
-            // INSERT keeps every namespaced block name, but still refuses an
-            // owned block whose name would be a nested/multi-level namespace
-            // (same bounded rule as BIND) or has no name metadata.
-            for id in other_blocks {
-                let metadata = self.block_metadata(id).cloned().ok_or_else(|| {
+            // Official Insert order: strip the xref name. A same-named local
+            // block wins (no incrementing): the owned block row is removed, its
+            // INSERT references are retargeted to the local block id, and its
+            // member entities are dropped with the row. Otherwise the owned row
+            // is renamed in place to the stripped local name.
+            let mut claimed_blocks: BTreeSet<String> = BTreeSet::new();
+            if let Some(metadata) = self.block_metadata(block_id) {
+                claimed_blocks.insert(metadata.name.trim().to_lowercase());
+            }
+            let mut all_owned: Vec<BlockId> = owned_blocks.iter().copied().collect();
+            all_owned.sort_by_key(|id| id.0);
+            for id in all_owned {
+                let is_target = id == block_id;
+                let definition = self.blocks.get(&id).cloned().ok_or_else(|| {
+                    CadError::Invariant(format!(
+                        "{}: block {} is missing",
+                        mode.code("block_missing"),
+                        id.0
+                    ))
+                })?;
+                let metadata = self.block_metadata(id).cloned();
+                let current = metadata
+                    .as_ref()
+                    .map(|metadata| metadata.name.clone())
+                    .unwrap_or_else(|| block_name.clone());
+                let desired = if is_target {
+                    current.trim().to_string()
+                } else {
+                    let metadata = metadata.clone().ok_or_else(|| {
+                        CadError::Invariant(format!(
+                            "{}: namespaced block {} has no name metadata",
+                            mode.code("invalid_name"),
+                            id.0
+                        ))
+                    })?;
+                    let (_matched_prefix, base) =
+                        split_namespaced(&metadata.name, &prefixes, "$0$").ok_or_else(|| {
+                            CadError::Invariant(format!(
+                                "{}: owned block '{}' does not start with an \
+                                 xref namespace prefix",
+                                mode.code("invalid_name"),
+                                metadata.name
+                            ))
+                        })?;
+                    let base = base.trim().to_string();
+                    if base.is_empty() || base.contains(['\n', '\r']) {
+                        return Err(CadError::InvalidInput(format!(
+                            "{}: block '{}' has an empty or multi-line name",
+                            mode.code("invalid_name"),
+                            metadata.name
+                        )));
+                    }
+                    if base.contains('|') || base.contains("$0$") {
+                        return Err(CadError::InvalidInput(format!(
+                            "{}: block '{}' carries a nested xref namespace \
+                             ('{base}'); nested references are not merged here",
+                            mode.code("nested"),
+                            metadata.name
+                        )));
+                    }
+                    base
+                };
+                if desired.is_empty() {
+                    return Err(CadError::InvalidInput(format!(
+                        "{}: block '{current}' has an empty local name",
+                        mode.code("invalid_name")
+                    )));
+                }
+                if let Some((local_id, local_name)) =
+                    local_blocks.get(&desired.to_lowercase()).cloned()
+                {
+                    let before = BlockRow {
+                        definition,
+                        metadata,
+                    };
+                    deleted_blocks.push((id, before));
+                    block_remaps.insert(id, local_id);
+                    merged_blocks.push((current.clone(), local_name));
+                    continue;
+                }
+                if is_target {
+                    claimed_blocks.insert(current.trim().to_lowercase());
+                    continue;
+                }
+                if !claimed_blocks.insert(desired.to_lowercase()) {
+                    return Err(CadError::InvalidInput(format!(
+                        "{}: block '{current}' would reuse the name '{desired}' of another \
+                         block in this merge",
+                        mode.code("block_collision")
+                    )));
+                }
+                let metadata = metadata.ok_or_else(|| {
                     CadError::Invariant(format!(
                         "{}: namespaced block {} has no name metadata",
                         mode.code("invalid_name"),
                         id.0
                     ))
                 })?;
-                let current = metadata.name.clone();
-                let base = strip_namespaced(&current, &prefixes, "$0$").ok_or_else(|| {
-                    CadError::Invariant(format!(
-                        "{}: owned block '{current}' does not start with an \
-                         xref namespace prefix",
-                        mode.code("invalid_name")
-                    ))
-                })?;
-                let base = base.trim();
-                if base.is_empty() || base.contains(['\n', '\r']) {
-                    return Err(CadError::InvalidInput(format!(
-                        "{}: block '{current}' has an empty or multi-line name",
-                        mode.code("invalid_name")
-                    )));
-                }
-                if base.contains('|') || base.contains("$0$") {
-                    return Err(CadError::InvalidInput(format!(
-                        "{}: block '{current}' carries a nested xref namespace \
-                         ('{base}'); nested references are not merged here",
-                        mode.code("nested")
-                    )));
+                if current != desired {
+                    let before = BlockRow {
+                        definition: definition.clone(),
+                        metadata: Some(metadata.clone()),
+                    };
+                    let after = BlockRow {
+                        definition,
+                        metadata: Some(BlockMetadata {
+                            name: desired,
+                            base_point: metadata.base_point,
+                        }),
+                    };
+                    renamed_blocks.push((id, before, after));
                 }
             }
         }
 
-        // ---- Rename the xref-dependent layers (ids kept) ---------------
+        // ---- Name the xref-dependent layers (ids kept) -----------------
+        let mut layer_ids: Vec<LayerId> = owned_layers.iter().copied().collect();
+        layer_ids.sort_by_key(|id| id.0);
+        let owned_layer_count = layer_ids.len();
+        let mut renamed_layers: Vec<(LayerId, LayerRow, LayerRow)> = Vec::new();
+        let mut deleted_layers: Vec<(LayerId, LayerRow)> = Vec::new();
+        let mut merged_layers: Vec<(String, String)> = Vec::new();
+        let mut layer_remaps: Vec<(LayerId, LayerId)> = Vec::new();
+        let mut shared_layers: Vec<String> = Vec::new();
         let mut taken_layers: BTreeSet<String> = self
             .layers
             .values()
             .filter(|layer| !owned_layers.contains(&layer.id))
-            .map(|layer| layer.name.to_lowercase())
+            .map(|layer| layer.name.trim().to_lowercase())
             .collect();
-        let mut layer_ids: Vec<LayerId> = owned_layers.iter().copied().collect();
-        layer_ids.sort_by_key(|id| id.0);
-        let mut renamed_layers: Vec<(LayerId, LayerRow, LayerRow)> = Vec::new();
-        let mut shared_layers: Vec<String> = Vec::new();
+        let mut local_layers: BTreeMap<String, (LayerId, String)> = self
+            .layers
+            .values()
+            .filter(|layer| !owned_layers.contains(&layer.id))
+            .map(|layer| {
+                (
+                    layer.name.trim().to_lowercase(),
+                    (layer.id, layer.name.clone()),
+                )
+            })
+            .collect();
         for id in layer_ids {
             let layer = self.layers.get(&id).cloned().ok_or_else(|| {
                 CadError::Invariant(format!(
@@ -579,7 +665,7 @@ impl DrawingDatabase {
             let base = base.trim().to_string();
             if base.is_empty() || base.contains(['\n', '\r']) {
                 return Err(CadError::InvalidInput(format!(
-                    "{}: layer '{}' has an empty or multi-line local name",
+                    "{}: layer '{}' has an empty or multi-line name",
                     mode.code("invalid_name"),
                     layer.name
                 )));
@@ -603,50 +689,157 @@ impl DrawingDatabase {
                     layer.name
                 )));
             }
-            let requested_name = match mode {
-                NamespaceMergeMode::Bind => base.clone(),
-                NamespaceMergeMode::Insert => format!("{matched_prefix}$0${base}"),
-            };
-            if requested_name.contains('|') {
-                return Err(CadError::InvalidInput(format!(
-                    "{}: layer '{}' would keep the `|` separator in the final name '{requested_name}'",
-                    mode.code("nested"),
-                    layer.name
-                )));
-            }
-            let new_name = allocate_local_name(&requested_name, &mut taken_layers);
             let used_by_survivor = self
                 .entities
                 .values()
                 .any(|entity| entity.layer == id && !members.contains(&entity.id));
-            if used_by_survivor {
-                shared_layers.push(new_name.clone());
-            }
             let before = LayerRow {
                 layer: layer.clone(),
                 attributes: attributes.clone(),
             };
-            let mut after_attributes = attributes;
-            after_attributes.xref_dependent = false;
-            let after = LayerRow {
-                layer: Layer {
-                    id,
-                    name: new_name,
-                    visible: after_attributes.is_visible(),
-                },
-                attributes: after_attributes,
-            };
-            renamed_layers.push((id, before, after));
+            match mode {
+                NamespaceMergeMode::Bind => {
+                    let new_name =
+                        allocate_namespaced_name(matched_prefix, &base, &mut taken_layers);
+                    if used_by_survivor {
+                        shared_layers.push(new_name.clone());
+                    }
+                    let mut after_attributes = attributes;
+                    after_attributes.xref_dependent = false;
+                    let after = LayerRow {
+                        layer: Layer {
+                            id,
+                            name: new_name,
+                            visible: after_attributes.is_visible(),
+                        },
+                        attributes: after_attributes,
+                    };
+                    renamed_layers.push((id, before, after));
+                }
+                NamespaceMergeMode::Insert => {
+                    if let Some((local_id, local_name)) =
+                        local_layers.get(&base.to_lowercase()).cloned()
+                    {
+                        deleted_layers.push((id, before));
+                        layer_remaps.push((id, local_id));
+                        merged_layers.push((layer.name.clone(), local_name.clone()));
+                        if used_by_survivor {
+                            shared_layers.push(local_name);
+                        }
+                    } else {
+                        let new_name = base.clone();
+                        taken_layers.insert(new_name.trim().to_lowercase());
+                        local_layers.insert(new_name.trim().to_lowercase(), (id, new_name.clone()));
+                        if used_by_survivor {
+                            shared_layers.push(new_name.clone());
+                        }
+                        let mut after_attributes = attributes;
+                        after_attributes.xref_dependent = false;
+                        let after = LayerRow {
+                            layer: Layer {
+                                id,
+                                name: new_name,
+                                visible: after_attributes.is_visible(),
+                            },
+                            attributes: after_attributes,
+                        };
+                        renamed_layers.push((id, before, after));
+                    }
+                }
+            }
+        }
+
+        // ---- Entity consequences of INSERT local-object merges ----------
+        let mut deleted_entities: Vec<(EntityId, DbEntity)> = Vec::new();
+        let mut updated_entities: Vec<(EntityId, DbEntity, DbEntity)> = Vec::new();
+        if mode == NamespaceMergeMode::Insert {
+            let dropped_blocks: BTreeSet<BlockId> = block_remaps.keys().copied().collect();
+            let kept_blocks: BTreeSet<BlockId> = owned_blocks
+                .iter()
+                .copied()
+                .filter(|id| !dropped_blocks.contains(id))
+                .collect();
+            let mut kept_entities: BTreeSet<EntityId> = BTreeSet::new();
+            for id in &kept_blocks {
+                if let Some(definition) = self.blocks.get(id) {
+                    kept_entities.extend(definition.entities.iter().copied());
+                }
+            }
+            for entity in self.entities.values() {
+                if matches!(&entity.space, SpaceId::Block(owner) if kept_blocks.contains(owner)) {
+                    kept_entities.insert(entity.id);
+                }
+            }
+            let mut deleted_ids: BTreeSet<EntityId> = BTreeSet::new();
+            for id in &dropped_blocks {
+                if let Some(definition) = self.blocks.get(id) {
+                    for member in &definition.entities {
+                        if !kept_entities.contains(member) && self.entities.contains_key(member) {
+                            deleted_ids.insert(*member);
+                        }
+                    }
+                }
+                for entity in self.entities.values() {
+                    if entity.space == SpaceId::Block(*id) && !kept_entities.contains(&entity.id) {
+                        deleted_ids.insert(entity.id);
+                    }
+                }
+            }
+            let mut deleted_sorted: Vec<EntityId> = deleted_ids.iter().copied().collect();
+            deleted_sorted.sort_by_key(|id| id.0);
+            for id in deleted_sorted {
+                if let Some(entity) = self.entities.get(&id) {
+                    deleted_entities.push((id, entity.clone()));
+                }
+            }
+            let layer_remap_map: BTreeMap<LayerId, LayerId> =
+                layer_remaps.iter().copied().collect();
+            let mut updated_sorted: Vec<EntityId> = self
+                .entities
+                .values()
+                .filter(|entity| !deleted_ids.contains(&entity.id))
+                .map(|entity| entity.id)
+                .collect();
+            updated_sorted.sort_by_key(|id| id.0);
+            for id in updated_sorted {
+                let Some(entity) = self.entities.get(&id) else {
+                    continue;
+                };
+                let mut after = entity.clone();
+                let mut changed = false;
+                if let Some(local_id) = layer_remap_map.get(&entity.layer) {
+                    after.layer = *local_id;
+                    changed = true;
+                }
+                if let SemanticGeometry::Insert { block, .. } = &mut after.geometry {
+                    if let Some(local_id) = block_remaps.get(block) {
+                        *block = *local_id;
+                        changed = true;
+                    }
+                }
+                if changed {
+                    updated_entities.push((id, entity.clone(), after));
+                }
+            }
         }
 
         Ok(XrefBindPlan {
             removed_xref_rows: vec![(reference.name.clone(), reference.clone())],
             reference,
             renamed_blocks,
+            deleted_blocks,
             renamed_layers,
+            deleted_layers,
+            updated_entities,
+            deleted_entities,
+            layer_remaps,
             member_count: members.len(),
             instance_count,
             shared_layers,
+            merged_blocks,
+            merged_layers,
+            owned_block_count,
+            owned_layer_count,
         })
     }
 
@@ -753,16 +946,24 @@ impl DrawingDatabase {
         label: &str,
         transaction: cad_domain::TransactionId,
     ) -> CadResult<crate::change::ChangeSet> {
-        let block_changes: Vec<(BlockId, Option<BlockRow>)> = plan
+        let mut block_changes: Vec<(BlockId, Option<BlockRow>)> = plan
             .renamed_blocks
             .iter()
             .map(|(id, _, after)| (*id, Some(after.clone())))
             .collect();
-        let layer_changes: Vec<(LayerId, Option<LayerRow>)> = plan
+        block_changes.extend(plan.deleted_blocks.iter().map(|(id, _)| (*id, None)));
+        let mut layer_changes: Vec<(LayerId, Option<LayerRow>)> = plan
             .renamed_layers
             .iter()
             .map(|(id, _, after)| (*id, Some(after.clone())))
             .collect();
+        layer_changes.extend(plan.deleted_layers.iter().map(|(id, _)| (*id, None)));
+        let mut entity_changes: Vec<(EntityId, Option<DbEntity>)> = plan
+            .updated_entities
+            .iter()
+            .map(|(id, _, after)| (*id, Some(after.clone())))
+            .collect();
+        entity_changes.extend(plan.deleted_entities.iter().map(|(id, _)| (*id, None)));
         let xref_changes: Vec<(String, Option<ExternalReference>)> = plan
             .removed_xref_rows
             .iter()
@@ -772,7 +973,7 @@ impl DrawingDatabase {
             label,
             transaction,
             &block_changes,
-            Vec::new(),
+            entity_changes,
             &[],
             &layer_changes,
             &xref_changes,
@@ -780,8 +981,8 @@ impl DrawingDatabase {
     }
 
     /// Apply one [`XrefBindPlan`] produced by [`Self::plan_xref_insert`] as a
-    /// single combined database write. The row changes are the same shape as
-    /// BIND (blocks are empty for INSERT; layers carry the `<prefix>$0$` names).
+    /// single combined database write, including the local-object merges
+    /// (retargeted entity references and dropped rows).
     pub fn apply_xref_insert_plan(
         &mut self,
         plan: &XrefBindPlan,

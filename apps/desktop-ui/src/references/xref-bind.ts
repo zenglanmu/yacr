@@ -4,12 +4,13 @@
 // The host contracts are `-XREF BIND "<name>"` and `-XREF INSERT "<name>"`:
 // both resolve the quoted name, require a loaded top-level reference with a
 // materialized block, remove the external-reference row, keep the entities and
-// placement in place, and record one transaction/undo step. Bind renames the
-// namespaced blocks and xref-dependent layers to local names; Insert keeps
-// the xref namespace (blocks keep `<prefix>$0$<name>`, layers become
-// `<prefix>$0$<name>`). A name already in use gets a `_<n>` suffix. Every
-// semantic refusal stays the host's own words (nested, unloaded, opaque,
-// dynamic block, locked or unresolved symbols). The chrome only:
+// placement in place, and record one transaction/undo step. Bind keeps the
+// xref namespace: namespaced blocks keep `<prefix>$0$<name>` and
+// xref-dependent layers become `<prefix>$0$<name>`, with the next `$<n>$` slot
+// on a name conflict. Insert strips the xref name to local names and reuses
+// same-name local objects without incrementing. Every semantic refusal stays
+// the host's own words (nested, unloaded, opaque, dynamic block, locked or
+// unresolved symbols). The chrome only:
 //
 //   * decides which rows may offer the action for (an open drawing, no busy
 //     command, a loaded top-level reference and a name the host grammar can
@@ -95,8 +96,8 @@ export type BindTransition = XrefActionTransition;
  *
  * Success needs this command's accepted answer, a fresh host snapshot, and the
  * target row gone from the freshly read rows (both Bind and Insert remove the
- * external-reference row; Bind renames its symbols locally while Insert keeps
- * the xref namespace). A host-side refusal
+ * external-reference row; Bind keeps the xref namespace while Insert strips the
+ * xref name and reuses same-name local objects). A host-side refusal
  * (a queued command that was rejected, an admission failure, or a new
  * `cad_status.error`) is reported with the host's own words; while the row is
  * still present and no refusal is visible the caller keeps waiting instead of

@@ -1,13 +1,14 @@
 //! `-XREF BIND <name...>` contracts: bind a loaded directly attached external
-//! reference's namespaced blocks and layers into the local namespace.
+//! reference's namespaced blocks and layers into the xref namespace.
 //!
 //! One invocation is **one revision / one ChangeSet / one undo step**. The plan
-//! renames the namespaced block definitions and xref-dependent layers (clearing
-//! `xref_dependent`) under their local names, keeps every id so member layers,
-//! INSERT block references and nested block references follow automatically,
-//! and removes the external-reference row. Conflict names get `_<n>` suffixes.
-//! Nested/unloaded/opaque/dynamic/locked/unresolved-symbol cases refuse with
-//! zero writes. Undo/redo and a snapshot reopen restore the exact pre-bind state.
+//! keeps the xref namespace: blocks stay `<prefix>$0$<name>` and xref-dependent
+//! layers become `<prefix>$0$<name>` (clearing `xref_dependent`), with the next
+//! `$<n>$` slot on a conflict; ids are kept so member layers, INSERT block
+//! references and nested block references follow automatically, and the
+//! external-reference row is removed. Nested/unloaded/opaque/dynamic/locked/
+//! unresolved-symbol cases refuse with zero writes. Undo/redo and a snapshot
+//! reopen restore the exact pre-bind state.
 
 use super::*;
 use cad_db::{
@@ -240,7 +241,6 @@ fn bind_renames_blocks_layers_and_references_and_keeps_shared_and_placement_rows
         .scope
         .tables
         .contains(&TableKind::ExternalReferences));
-    assert!(changes.scope.tables.contains(&TableKind::Blocks));
     assert!(changes.scope.tables.contains(&TableKind::Layers));
 
     let drawing = db_of(&app);
@@ -253,9 +253,10 @@ fn bind_renames_blocks_layers_and_references_and_keeps_shared_and_placement_rows
         "the other reference stays"
     );
     // Block definitions: the xref block keeps its name, the namespaced block
-    // becomes local and the nested INSERT still reaches the same id.
+    // keeps its `<prefix>$0$<name>` name and the nested INSERT still reaches the
+    // same id.
     assert_eq!(drawing.block_name(BlockId(1)), Some("XREF-A"));
-    assert_eq!(drawing.block_name(BlockId(2)), Some("NESTED"));
+    assert_eq!(drawing.block_name(BlockId(2)), Some("XREF-A$0$NESTED"));
     let SemanticGeometry::Insert { block, .. } = &drawing.entity(EntityId(13)).unwrap().geometry
     else {
         panic!("entity 13 stays an INSERT");
@@ -265,10 +266,11 @@ fn bind_renames_blocks_layers_and_references_and_keeps_shared_and_placement_rows
         BlockId(2),
         "nested INSERT follows the renamed block id"
     );
-    // Layers: local names, xref_dependent cleared; the shared layer is renamed
-    // in place and the surviving host entity on it keeps the same layer id.
-    assert_eq!(layer_name(drawing, 2), "WALLS");
-    assert_eq!(layer_name(drawing, 3), "SHARED");
+    // Layers: namespaced names (`prefix$0$Layer`), xref_dependent cleared; the
+    // shared layer is renamed in place and the surviving host entity on it keeps
+    // the same layer id.
+    assert_eq!(layer_name(drawing, 2), "XREF-A$0$WALLS");
+    assert_eq!(layer_name(drawing, 3), "XREF-A$0$SHARED");
     assert_eq!(layer_name(drawing, 4), "XREF-B|WALLS");
     assert!(!drawing.layer_attributes(LayerId(2)).xref_dependent);
     assert!(!drawing.layer_attributes(LayerId(3)).xref_dependent);
@@ -278,18 +280,23 @@ fn bind_renames_blocks_layers_and_references_and_keeps_shared_and_placement_rows
     );
     assert_eq!(drawing.entity(EntityId(50)).unwrap().layer, LayerId(3));
     assert!(
-        drawing.blocks().all(|_| true)
-            && drawing
-                .block_metadata_entries()
-                .all(|(_, metadata)| !metadata.name.contains("$0$")),
-        "no namespaced block name survives for the bound reference"
+        drawing
+            .block_metadata_entries()
+            .any(|(_, metadata)| metadata.name == "XREF-A$0$NESTED"),
+        "BIND keeps the xref namespace on block names"
+    );
+    assert!(
+        drawing
+            .block_metadata_entries()
+            .all(|(_, metadata)| metadata.name != "NESTED"),
+        "BIND never strips the bound block to a prefixless local name"
     );
     assert!(
         drawing
             .layers()
             .filter(|layer| [2u128, 3].contains(&layer.id.0))
-            .all(|layer| !layer.name.contains('|') && !layer.name.contains("$0$")),
-        "no xref namespace separator survives in the bound layers"
+            .all(|layer| !layer.name.contains('|') && layer.name.contains("XREF-A$0$")),
+        "the `|` separator becomes `$0$` and the xref namespace survives"
     );
     // Entity rows are unchanged: same ids, same block/layer references.
     for id in [1u128, 2, 10, 11, 12, 13, 20, 30, 50, 51] {
@@ -364,9 +371,9 @@ fn bind_renames_blocks_layers_and_references_and_keeps_shared_and_placement_rows
     let snapshot = snapshot_of(&app);
     let reopened = DrawingDatabase::from_snapshot(&snapshot).expect("reopen");
     assert!(reopened.external_reference("XREF-A").is_none());
-    assert_eq!(reopened.block_name(BlockId(2)), Some("NESTED"));
-    assert_eq!(layer_name(&reopened, 2), "WALLS");
-    assert_eq!(layer_name(&reopened, 3), "SHARED");
+    assert_eq!(reopened.block_name(BlockId(2)), Some("XREF-A$0$NESTED"));
+    assert_eq!(layer_name(&reopened, 2), "XREF-A$0$WALLS");
+    assert_eq!(layer_name(&reopened, 3), "XREF-A$0$SHARED");
 
     // Undo restores the row and the namespaced names in one step; redo binds again.
     app.execute(&mut session, command(CommandId::Undo, CommandPayload::None))
@@ -381,21 +388,24 @@ fn bind_renames_blocks_layers_and_references_and_keeps_shared_and_placement_rows
     app.execute(&mut session, command(CommandId::Redo, CommandPayload::None))
         .expect("redo");
     assert!(db_of(&app).external_reference("XREF-A").is_none());
-    assert_eq!(db_of(&app).block_name(BlockId(2)), Some("NESTED"));
+    assert_eq!(db_of(&app).block_name(BlockId(2)), Some("XREF-A$0$NESTED"));
+    assert_eq!(layer_name(db_of(&app), 2), "XREF-A$0$WALLS");
+    assert_eq!(layer_name(db_of(&app), 3), "XREF-A$0$SHARED");
     assert_eq!(revision(&app), Revision(before.0 + 3));
 }
 
-/// A drawing with a host layer `WALLS`, a host block `NESTED` and one xref
-/// `XREF-A` whose namespaced layer/block use the same local names.
+/// A drawing with a host layer `XREF-A$0$WALLS`, a host block
+/// `XREF-A$0$NESTED` and one xref `XREF-A` whose namespaced layer/block use the
+/// same namespaced names.
 fn conflict_fixture() -> (Application, SessionState) {
     let (mut app, session) = application_with_document();
     let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
     layer(&mut builder, 0, "0", false, false);
-    layer(&mut builder, 1, "WALLS", false, false);
+    layer(&mut builder, 1, "XREF-A$0$WALLS", false, false);
     layer(&mut builder, 2, "XREF-A|WALLS", true, false);
     block(&mut builder, 1, "XREF-A", &[10, 13]);
     block(&mut builder, 2, "XREF-A$0$NESTED", &[12]);
-    block(&mut builder, 3, "NESTED", &[30]);
+    block(&mut builder, 3, "XREF-A$0$NESTED", &[30]);
     builder
         .insert_entity(line(10, 2, SpaceId::Block(BlockId(1)), 0))
         .unwrap();
@@ -422,18 +432,18 @@ fn conflict_fixture() -> (Application, SessionState) {
 }
 
 #[test]
-fn bind_conflict_rules_add_numeric_suffixes_for_blocks_and_layers() {
+fn bind_conflict_rules_increment_the_ns_slot_for_blocks_and_layers() {
     let (mut app, mut session) = conflict_fixture();
     let outcome = bind(&mut app, &mut session, &["XREF-A"]).expect("bind");
     let drawing = db_of(&app);
-    assert_eq!(drawing.block_name(BlockId(2)), Some("NESTED_1"));
+    assert_eq!(drawing.block_name(BlockId(2)), Some("XREF-A$1$NESTED"));
     assert_eq!(
         drawing.block_name(BlockId(3)),
-        Some("NESTED"),
+        Some("XREF-A$0$NESTED"),
         "host block kept"
     );
-    assert_eq!(layer_name(drawing, 2), "WALLS_1");
-    assert_eq!(layer_name(drawing, 1), "WALLS");
+    assert_eq!(layer_name(drawing, 2), "XREF-A$1$WALLS");
+    assert_eq!(layer_name(drawing, 1), "XREF-A$0$WALLS");
     assert!(drawing.external_reference("XREF-A").is_none());
     assert!(outcome
         .diagnostics
@@ -502,17 +512,17 @@ fn bind_two_references_in_one_undo_step_and_duplicates_apply_once() {
     );
     let drawing = db_of(&app);
     assert_eq!(drawing.external_references().count(), 0);
-    assert_eq!(drawing.block_name(BlockId(2)), Some("PART"));
-    assert_eq!(drawing.block_name(BlockId(4)), Some("PART_1"));
-    assert_eq!(layer_name(drawing, 1), "PART");
-    assert_eq!(layer_name(drawing, 2), "PART_1");
+    assert_eq!(drawing.block_name(BlockId(2)), Some("XREF-A$0$PART"));
+    assert_eq!(drawing.block_name(BlockId(4)), Some("XREF-B$0$PART"));
+    assert_eq!(layer_name(drawing, 1), "XREF-A$0$PART");
+    assert_eq!(layer_name(drawing, 2), "XREF-B$0$PART");
     for layer in drawing.layers() {
         assert!(!layer.name.contains('|'), "no | residue: {}", layer.name);
     }
     for (_, metadata) in drawing.block_metadata_entries() {
         assert!(
-            !metadata.name.contains("$0$"),
-            "no $0$ residue: {}",
+            metadata.name.contains("$0$") || metadata.name == "XREF-A" || metadata.name == "XREF-B",
+            "BIND keeps the namespace on blocks: {}",
             metadata.name
         );
     }

@@ -351,6 +351,7 @@ mod xref_attach;
 mod xref_bind;
 mod xref_detach;
 mod xref_insert;
+mod xref_insert_refusals;
 mod xref_reload;
 mod xref_unload;
 mod zoom_object;

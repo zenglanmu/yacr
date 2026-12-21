@@ -3,12 +3,12 @@
 //
 // The layout follows the official Bind Xrefs dialog: a Bind Type group with
 // Bind and Insert both selectable, and OK / Cancel on the right with no Help
-// button. Bind renames the reference's namespaced blocks and xref-dependent
-// layers to local names; Insert keeps the xref namespace (blocks keep their
-// `<prefix>$0$` names, layers become `<prefix>$0$` names rather than a
-// prefixless local name). Both remove the external-reference row, keep its
-// entities and placement, add a `_<n>` suffix on a name collision, and stay
-// undoable. The dialog previews the exact `-XREF BIND "<name>"` or
+// button. Bind keeps the xref namespace: blocks keep `<prefix>$0$<name>` and
+// xref-dependent layers become `<prefix>$0$<name>`, using the next `$<n>$` slot
+// on a name conflict. Insert strips the xref name to local names and reuses a
+// same-name local object without incrementing. Both remove the
+// external-reference row, keep its entities and placement, and stay undoable.
+// The dialog previews the exact `-XREF BIND "<name>"` or
 // `-XREF INSERT "<name>"` line that will be submitted for the selected type.
 // While the command is in flight it waits; on success the host row is gone and
 // the panel list is already re-read, on failure the host's own words are shown
