@@ -276,15 +276,18 @@ fn a_pre_seventy_four_archive_with_the_flag_is_refused() {
 }
 
 #[test]
-fn an_explicit_false_reencodes_to_the_omitted_default() {
+fn an_explicit_false_does_not_raise_the_tier() {
+    // The store carries a snapshot payload verbatim (the sparse `multiple_lines`
+    // omission lives in the payload codec, covered by
+    // `cad_domain::ymodel::payload::tests::attribute_multiline`). An explicit
+    // `false` is still the default: it must not stamp the minor-74 tier or
+    // trigger the read gate.
     let mut geometry = definition_geometry(false);
     geometry["flags"]["multiple_lines"] = Value::Bool(false);
     let bytes = write_bytes(&snapshot(Some(geometry)));
     assert_eq!(minor_of(&bytes), 14);
     let loaded = read_bytes(&bytes);
     assert!(!loaded.snapshot.has_attdef_multiline());
-    let payload = &loaded.snapshot.shards[0].elements[0].payload["geometry"];
-    assert!(payload["flags"].get("multiple_lines").is_none());
 }
 
 #[test]
