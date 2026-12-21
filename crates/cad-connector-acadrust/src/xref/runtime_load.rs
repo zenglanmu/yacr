@@ -1,4 +1,5 @@
-//! Runtime re-read of one referenced drawing for `-XREF RELOAD` / `-XREF PATH`.
+//! Runtime re-read of one referenced drawing for `-XREF RELOAD` / `-XREF PATH` /
+//! `-XREF ATTACH`.
 //!
 //! The bytes still come only from the carrier's [`XrefFileSource`]; this module
 //! applies the **same** lexical path policy, byte budget, cycle stack and

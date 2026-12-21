@@ -1,4 +1,6 @@
 //! `-XREF RELOAD <name...>` and `-XREF PATH <name> <newpath>`.
+//! `-XREF ATTACH` shares the same payload and runtime load/merge entry and is
+//! handled in [`crate::app_xref_attach`].
 //!
 //! Both commands re-read one or more directly attached external references and
 //! replace their merged content in **one transaction / one revision / one
@@ -115,6 +117,10 @@ impl Application {
                 }];
                 self.xref_replace(session, command, payload, "path", "XREF PATH", targets)
             }
+            // `-XREF ATTACH` has its own handler: it creates a new xref row,
+            // block, namespaced layers/members and placement INSERT instead of
+            // replacing an existing reference's content.
+            XrefRuntimeAction::Attach(spec) => self.xref_attach(session, command, payload, spec),
         }
     }
 
@@ -394,7 +400,7 @@ impl Application {
 }
 
 /// Map a runtime load failure to the command's stable `xref.<op>_*` refusal.
-fn runtime_load_error(
+pub(crate) fn runtime_load_error(
     operation: &str,
     name: &str,
     raw_path: &str,
@@ -403,7 +409,7 @@ fn runtime_load_error(
     let detail = match error {
         RuntimeXrefLoadError::BrowserUnavailable => format!(
             "xref.{operation}_browser_unavailable: this runtime has no external-reference file \
-             source; '{name}' was not reloaded and the drawing is unchanged"
+             source; '{name}' was not loaded and the drawing is unchanged"
         ),
         RuntimeXrefLoadError::Missing(reason) => format!(
             "xref.{operation}_missing: external reference '{name}' could not be found at \

@@ -3,10 +3,12 @@
 //! The open-time importer splices a referenced drawing through
 //! [`ImporterBuilder`](crate::ImporterBuilder); runtime `-XREF RELOAD` /
 //! `-XREF PATH` merge the same referenced [`ImportedDrawing`] into an existing
-//! [`DrawingDatabase`](cad_db::DrawingDatabase) without a builder. This module
-//! produces the exact row replacement for that merge (fresh entity/block/layer
-//! ids, namespaced layers/blocks, nested xref rows) and validates the stable
-//! refusal cases before anything mutates:
+//! [`DrawingDatabase`](cad_db::DrawingDatabase) without a builder, and
+//! `-XREF ATTACH` merges a newly referenced drawing into a fresh xref block plus
+//! a model-space placement `INSERT`. This module produces the exact row
+//! replacement for all three (fresh entity/block/layer ids, namespaced
+//! layers/blocks, nested xref rows) and validates the stable refusal cases
+//! before anything mutates:
 //!
 //! * a referenced drawing with a dynamic block definition is refused
 //!   (`xref.<op>_unsupported`): a runtime-created block row cannot carry a
@@ -17,14 +19,20 @@
 //! * a namespaced block name or nested xref row name that collides with a
 //!   surviving row is refused (`xref.<op>_block_collision` /
 //!   `xref.<op>_xref_collision`);
+//! * for a new attachment, the host must not already have a block or an
+//!   external-reference row under the requested name (the block check refuses
+//!   `xref.<op>_block_collision`, the row check `xref.<op>_xref_collision`);
 //! * a nested row with a cycle/depth status was already rejected by the loader.
 //!
 //! The merge reuses the old namespaced `<name>$0$...` block ids for blocks whose
 //! namespaced name matches a new source block, and reuses surviving
 //! xref-dependent layers instead of deleting and recreating them, so one
 //! combined batch can update the content atomically. Directly referencing
-//! top-level `INSERT` instances are never touched. The persisted xref row shape
-//! is unchanged.
+//! top-level `INSERT` instances are never touched by RELOAD/PATH; ATTACH adds
+//! one new placement `INSERT` carrying the caller's transform. The persisted
+//! xref row shape is unchanged (no new fields, no minor bump): the placement
+//! insertion point / scale / rotation live in the `INSERT`'s
+//! `SemanticGeometry::Insert.transform`, never in the xref row.
 
 use super::*;
 
@@ -48,16 +56,41 @@ pub struct XrefMergeJob {
     pub resolved_path: String,
 }
 
+/// One new attachment request: the parsed referenced drawing plus the placement
+/// of its new model-space `INSERT` instance.
+pub struct XrefAttachJob {
+    /// Reference name and name of the new host xref block.
+    pub name: String,
+    /// Whether this is an overlay (`OVERLAY`) rather than a regular attachment
+    /// (`ATTACH`).
+    pub overlay: bool,
+    /// The raw path to store on the reference row.
+    pub new_raw_path: String,
+    /// The lexically normalized path the loader approved.
+    pub resolved_path: String,
+    /// The parsed referenced drawing (not yet merged into the host).
+    pub drawing: ImportedDrawing,
+    /// Host layer for the placement `INSERT`; the caller must pass an existing
+    /// host layer id (the planner refuses a missing row before any write).
+    pub placement_layer: LayerId,
+    /// Placement transform `T(insertion) · Rz(rotation) · S(scale)`. The new
+    /// xref block's base point is the origin (the importer does not read the
+    /// referenced drawing's `$INSBASE` either), so no separate base translation
+    /// is needed here.
+    pub placement_transform: Transform3,
+}
+
 /// The row changes one runtime merge needs. The application turns this into
 /// combined drawing changes, history patches and one `ChangeSet`.
 pub struct XrefMergeOutcome {
     /// Old owned namespaced block rows that are not reused and must be deleted.
     pub removed_blocks: Vec<(BlockId, BlockRow)>,
     /// New namespaced block rows (`before == None`) or updated reused block rows.
+    /// For ATTACH this also carries the new host xref block row.
     pub block_rows: Vec<(BlockId, Option<BlockRow>, BlockRow)>,
-    /// Updated target xref blocks: `(id, before, after)`.
+    /// Updated target xref blocks: `(id, before, after)` (RELOAD/PATH only).
     pub target_block_rows: Vec<(BlockId, BlockRow, BlockRow)>,
-    /// New member entities.
+    /// New member entities (and, for ATTACH, the placement `INSERT`).
     pub entity_rows: Vec<DbEntity>,
     /// Display state (render attributes, empty visibility membership) for each
     /// new entity.
@@ -69,9 +102,11 @@ pub struct XrefMergeOutcome {
     pub removed_layers: Vec<(LayerId, LayerRow)>,
     /// Old nested xref rows that disappear entirely.
     pub removed_xref_rows: Vec<(String, ExternalReference)>,
-    /// Nested xref rows to insert (`before == None`) or update.
+    /// New/updated nested xref rows (and, for ATTACH, the new target row):
+    /// `before == None` inserts, `before == Some(_)` updates.
     pub xref_rows: Vec<(String, Option<ExternalReference>, ExternalReference)>,
-    /// Target reference rows: `(before, after)`.
+    /// Target reference rows updated in place: `(before, after)` (RELOAD/PATH
+    /// only).
     pub target_references: Vec<(ExternalReference, ExternalReference)>,
     /// Stable diagnostics propagated from the referenced import and from the
     /// merge itself.
@@ -92,6 +127,34 @@ struct PendingBlock {
     before: Option<BlockRow>,
 }
 
+struct PlacementInsert {
+    layer: LayerId,
+    transform: Transform3,
+}
+
+/// One internal merge target: the common fields RELOAD/PATH and ATTACH share.
+struct MergeJobCore<'a> {
+    prefix: &'a str,
+    /// Existing target block id (RELOAD/PATH), or `None` to allocate a new
+    /// xref block id for ATTACH.
+    host_block: Option<BlockId>,
+    /// Existing host block row (RELOAD/PATH) or `None` for a new attachment.
+    host_block_before: Option<BlockRow>,
+    /// The target block's metadata after the merge.
+    host_block_metadata: Option<BlockMetadata>,
+    /// Existing target reference row (RELOAD/PATH) or `None` for ATTACH.
+    reference_before: Option<&'a ExternalReference>,
+    overlay: bool,
+    depth: u32,
+    drawing: &'a ImportedDrawing,
+    new_raw_path: &'a str,
+    resolved_path: &'a str,
+    owned_block_rows: &'a [(BlockId, BlockRow)],
+    layer_rows: &'a [(LayerId, LayerRow)],
+    nested_xref_rows: &'a [(String, ExternalReference)],
+    placement: Option<PlacementInsert>,
+}
+
 /// Plan the merge of one or more parsed referenced drawings into `host`.
 ///
 /// All refusals happen before any row is produced for the caller to apply, so
@@ -101,10 +164,80 @@ pub fn plan_xref_merge(
     operation: &str,
     jobs: &[XrefMergeJob],
 ) -> cad_domain::CadResult<XrefMergeOutcome> {
+    let cores: Vec<MergeJobCore<'_>> = jobs
+        .iter()
+        .map(|job| MergeJobCore {
+            prefix: &job.replace.reference.name,
+            host_block: Some(job.replace.block_id),
+            host_block_before: Some(job.replace.block_row.clone()),
+            host_block_metadata: job.replace.block_row.metadata.clone(),
+            reference_before: Some(&job.replace.reference),
+            overlay: job.replace.reference.overlay,
+            depth: job.replace.reference.depth,
+            drawing: &job.drawing,
+            new_raw_path: &job.new_raw_path,
+            resolved_path: &job.resolved_path,
+            owned_block_rows: &job.replace.owned_block_rows,
+            layer_rows: &job.replace.layer_rows,
+            nested_xref_rows: &job.replace.nested_xref_rows,
+            placement: None,
+        })
+        .collect();
+    plan_merge_core(host, operation, &cores)
+}
+
+/// Plan the merge of one or more new external-reference attachments into
+/// `host`: a fresh `<name>` xref block, namespaced layers/blocks/members, the
+/// new external-reference row and one model-space placement `INSERT` per job.
+///
+/// All refusals happen before any row is produced, exactly like
+/// [`plan_xref_merge`]. No minor bump is needed: the new row uses the existing
+/// `tables/xrefs.json` shape and the placement lives in the `INSERT` transform.
+pub fn plan_xref_attach(
+    host: &cad_db::DrawingDatabase,
+    operation: &str,
+    jobs: &[XrefAttachJob],
+) -> cad_domain::CadResult<XrefMergeOutcome> {
+    let cores: Vec<MergeJobCore<'_>> = jobs
+        .iter()
+        .map(|job| MergeJobCore {
+            prefix: &job.name,
+            host_block: None,
+            host_block_before: None,
+            host_block_metadata: Some(BlockMetadata {
+                name: job.name.clone(),
+                // The referenced drawing's `$INSBASE` is not read by this build;
+                // the new xref block base point is the origin, matching the
+                // open-time splice's default block metadata.
+                base_point: Point3::default(),
+            }),
+            reference_before: None,
+            overlay: job.overlay,
+            depth: 0,
+            drawing: &job.drawing,
+            new_raw_path: &job.new_raw_path,
+            resolved_path: &job.resolved_path,
+            owned_block_rows: &[],
+            layer_rows: &[],
+            nested_xref_rows: &[],
+            placement: Some(PlacementInsert {
+                layer: job.placement_layer,
+                transform: job.placement_transform,
+            }),
+        })
+        .collect();
+    plan_merge_core(host, operation, &cores)
+}
+
+fn plan_merge_core(
+    host: &cad_db::DrawingDatabase,
+    operation: &str,
+    jobs: &[MergeJobCore<'_>],
+) -> cad_domain::CadResult<XrefMergeOutcome> {
     use cad_domain::CadError;
     // Dynamic block definitions cannot be created by the runtime combined path.
     for job in jobs {
-        let name = &job.replace.reference.name;
+        let name = job.prefix;
         if job
             .drawing
             .database
@@ -113,8 +246,8 @@ pub fn plan_xref_merge(
         {
             return Err(CadError::InvalidInput(format!(
                 "xref.{operation}_unsupported: external reference '{name}' contains a dynamic \
-                 block definition; runtime reload/path cannot create dynamic visibility, so \
-                 nothing was changed"
+                 block definition; runtime attach/reload/path cannot create dynamic visibility, \
+                 so nothing was changed"
             )));
         }
     }
@@ -124,7 +257,7 @@ pub fn plan_xref_merge(
     let mut old_blocks_by_name: BTreeMap<String, (BlockId, BlockRow)> = BTreeMap::new();
     let mut old_nested_by_name: BTreeMap<String, ExternalReference> = BTreeMap::new();
     for job in jobs {
-        for (id, row) in &job.replace.owned_block_rows {
+        for (id, row) in job.owned_block_rows {
             removed_block_ids.insert(*id);
             let key = row
                 .metadata
@@ -133,10 +266,10 @@ pub fn plan_xref_merge(
                 .unwrap_or_default();
             old_blocks_by_name.entry(key).or_insert((*id, row.clone()));
         }
-        for (id, _) in &job.replace.layer_rows {
+        for (id, _) in job.layer_rows {
             removed_layer_ids.insert(*id);
         }
-        for (name, row) in &job.replace.nested_xref_rows {
+        for (name, row) in job.nested_xref_rows {
             old_nested_by_name.insert(name.clone(), row.clone());
         }
     }
@@ -165,6 +298,34 @@ pub fn plan_xref_merge(
         }
         surviving_xref_names.insert(reference.name.to_ascii_lowercase(), reference.name.clone());
     }
+    // A new attachment must not reuse the name of a surviving block or
+    // external-reference row: the xref block and the row share the requested
+    // name, and either collision would leave two rows claiming it.
+    for job in jobs {
+        if job.reference_before.is_some() {
+            continue;
+        }
+        let trimmed = job.prefix.trim();
+        if trimmed.is_empty() {
+            return Err(CadError::InvalidInput(format!(
+                "xref.{operation}_name_empty: -XREF {} needs a non-empty reference name",
+                operation.to_ascii_uppercase()
+            )));
+        }
+        let key = trimmed.to_ascii_lowercase();
+        if surviving_block_names.contains_key(&key) {
+            return Err(CadError::InvalidInput(format!(
+                "xref.{operation}_block_collision: this drawing already has a block named \
+                 '{trimmed}'; a new external reference would collide with it"
+            )));
+        }
+        if surviving_xref_names.contains_key(&key) {
+            return Err(CadError::InvalidInput(format!(
+                "xref.{operation}_xref_collision: this drawing already has an external reference \
+                 named '{trimmed}'"
+            )));
+        }
+    }
     let next_entity = host.next_entity_id().0;
     let next_object = host
         .entities()
@@ -179,6 +340,15 @@ pub fn plan_xref_merge(
         next_block: host.next_block_id().0,
         next_layer: host.next_layer_id().0,
     };
+    // The placement INSERT goes one past the highest model-space draw order,
+    // matching the shared new-entity create funnel.
+    let mut placement_order = host
+        .entities()
+        .filter(|entity| entity.space == SpaceId::Model)
+        .map(|entity| entity.draw_order)
+        .max()
+        .map(|order| order.saturating_add(1))
+        .unwrap_or(0);
     let mut reused_block_ids: BTreeSet<BlockId> = BTreeSet::new();
     let mut added_block_names: BTreeSet<String> = BTreeSet::new();
     let mut added_xref_names: BTreeSet<String> = BTreeSet::new();
@@ -191,8 +361,15 @@ pub fn plan_xref_merge(
     let mut target_references: Vec<(ExternalReference, ExternalReference)> = Vec::new();
 
     for job in jobs {
-        let prefix = job.replace.reference.name.clone();
-        let host_block = job.replace.block_id;
+        let prefix = job.prefix.to_string();
+        let host_block = match job.host_block {
+            Some(id) => id,
+            None => {
+                let id = BlockId(alloc.next_block);
+                alloc.next_block += 1;
+                id
+            }
+        };
         // Propagate the referenced import's own stable xref diagnostics with
         // foreign object ids dropped (same rule as the open-time splice).
         for diagnostic in &job.drawing.report.diagnostics {
@@ -418,6 +595,46 @@ pub fn plan_xref_merge(
                  source style references"
             ),
         });
+        // ---- Placement INSERT (ATTACH only) -----------------------------
+        if let Some(placement) = &job.placement {
+            if !host.layers().any(|layer| layer.id == placement.layer) {
+                return Err(CadError::InvalidInput(format!(
+                    "xref.{operation}_placement_layer_missing: external reference '{prefix}' \
+                     placement layer {} does not exist in this drawing",
+                    placement.layer.0
+                )));
+            }
+            let new_id = EntityId(alloc.next_entity);
+            let new_object = ObjectId(alloc.next_object);
+            alloc.next_entity += 1;
+            alloc.next_object += 1;
+            let entity = DbEntity {
+                object: DbObject {
+                    id: new_object,
+                    type_key: "AcDbBlockReference".into(),
+                    revision: Revision(0),
+                    source_handle: None,
+                },
+                id: new_id,
+                layer: placement.layer,
+                space: SpaceId::Model,
+                geometry: SemanticGeometry::Insert {
+                    block: host_block,
+                    transform: placement.transform,
+                    attributes: Vec::new(),
+                },
+                draw_order: placement_order,
+            };
+            placement_order = placement_order.saturating_add(1);
+            display_states.push((
+                new_id,
+                EntityDisplayState {
+                    attributes: Default::default(),
+                    visibility: Default::default(),
+                },
+            ));
+            entity_rows.push(entity);
+        }
         // ---- Block rows -------------------------------------------------
         for pending in pending_blocks {
             let mut entries = members.remove(&pending.new).unwrap_or_default();
@@ -445,9 +662,12 @@ pub fn plan_xref_merge(
                 entities: target_members,
                 dynamic_visibility: None,
             },
-            metadata: job.replace.block_row.metadata.clone(),
+            metadata: job.host_block_metadata.clone(),
         };
-        target_block_rows.push((host_block, job.replace.block_row.clone(), target_after));
+        match &job.host_block_before {
+            Some(before) => target_block_rows.push((host_block, before.clone(), target_after)),
+            None => block_rows.push((host_block, None, target_after)),
+        }
         // ---- Nested xref rows -------------------------------------------
         for reference in job.drawing.database.external_references() {
             let Some(old_block) = reference.block else {
@@ -481,27 +701,30 @@ pub fn plan_xref_merge(
             };
             xref_rows.push((name, before, row));
         }
-        // ---- Updated target reference row -------------------------------
+        // ---- New/updated target reference row ---------------------------
         let updated = ExternalReference {
             name: prefix.clone(),
-            raw_path: job.new_raw_path.clone(),
-            resolved_path: Some(job.resolved_path.clone()),
+            raw_path: job.new_raw_path.to_string(),
+            resolved_path: Some(job.resolved_path.to_string()),
             block: Some(host_block),
-            overlay: job.replace.reference.overlay,
-            depth: job.replace.reference.depth,
+            overlay: job.overlay,
+            depth: job.depth,
             status: ExternalReferenceStatus::Loaded,
             reason: None,
         };
-        target_references.push((job.replace.reference.clone(), updated));
+        match job.reference_before {
+            Some(before) => target_references.push((before.clone(), updated)),
+            None => xref_rows.push((prefix.clone(), None, updated)),
+        }
     }
     let removed_blocks: Vec<(BlockId, BlockRow)> = jobs
         .iter()
-        .flat_map(|job| job.replace.owned_block_rows.iter().cloned())
+        .flat_map(|job| job.owned_block_rows.iter().cloned())
         .filter(|(id, _)| !reused_block_ids.contains(id))
         .collect();
     let removed_layers: Vec<(LayerId, LayerRow)> = jobs
         .iter()
-        .flat_map(|job| job.replace.layer_rows.iter().cloned())
+        .flat_map(|job| job.layer_rows.iter().cloned())
         .collect();
     let removed_xref_rows: Vec<(String, ExternalReference)> =
         old_nested_by_name.into_iter().collect();

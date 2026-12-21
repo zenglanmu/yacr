@@ -295,9 +295,9 @@ fn classicxref_lists_the_same_rows_and_names_the_unsupported_actions() {
     assert!(diagnostic(&outcome, "classicxref.summary")
         .message
         .contains("2 external reference(s)"));
-    assert!(diagnostic(&outcome, "classicxref.attach_unsupported")
+    assert!(diagnostic(&outcome, "classicxref.attach_command")
         .message
-        .contains("attaching"));
+        .contains("-XREF ATTACH"));
     assert!(diagnostic(&outcome, "classicxref.detach_command")
         .message
         .contains("-XREF DETACH"));
@@ -317,14 +317,16 @@ fn classicxref_lists_the_same_rows_and_names_the_unsupported_actions() {
     assert!(diagnostic(&outcome, "classicxref.change_path_command")
         .message
         .contains("-XREF PATH"));
-    for code in [
-        "classicxref.attach_unsupported",
-        "classicxref.bind_unsupported",
-    ] {
-        assert!(diagnostic(&outcome, code)
-            .message
-            .contains("NOT IMPLEMENTED"));
-    }
+    assert!(diagnostic(&outcome, "classicxref.bind_unsupported")
+        .message
+        .contains("NOT IMPLEMENTED"));
+    assert!(
+        !outcome
+            .diagnostics
+            .iter()
+            .any(|entry| entry.code == "classicxref.attach_unsupported"),
+        "attach now has a real write path"
+    );
     assert!(
         !outcome
             .diagnostics

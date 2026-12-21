@@ -1,11 +1,10 @@
-//! The typed `-XREF DETACH|UNLOAD|RELOAD|PATH` line, at the grammar/router
+//! The typed `-XREF DETACH|UNLOAD|RELOAD|PATH|ATTACH` line, at the grammar/router
 //! boundary.
 //!
 //! `-XREF` stays the canonical selector: a bare `-XREF` keeps its read-only
-//! report, and only the `DETACH <name...>` / `UNLOAD <name...>` argument forms
-//! reach the typed dispatch. The grammar is quote-aware; an argument outside it
-//! is refused before any IPC with the stable `xref.detach_invalid_argument`
-//! reason.
+//! report, and only the typed argument forms reach the dispatch. The grammar is
+//! quote-aware; an argument outside it is refused before any IPC with the
+//! stable `xref.detach_invalid_argument` reason.
 
 use super::super::*;
 use crate::session::xref_arguments::DashXrefArgument;
@@ -91,13 +90,63 @@ fn refuses_missing_names_unbalanced_quotes_and_other_options() {
     assert_eq!(parse_dash_xref_argument("PATH \"\" new.dwg"), None);
     assert_eq!(parse_dash_xref_argument("PATH XREF-A \"\""), None);
     assert_eq!(parse_dash_xref_argument("PATH XREF-A \"unbalanced"), None);
-    assert_eq!(parse_dash_xref_argument("ATTACH XREF-A new.dwg"), None);
+    // Attach needs a name and a path; an option with a missing value or an
+    // unknown keyword is outside the grammar.
+    assert_eq!(parse_dash_xref_argument("ATTACH"), None);
+    assert_eq!(parse_dash_xref_argument("ATTACH XREF-A"), None);
+    assert_eq!(parse_dash_xref_argument("ATTACH \"\" new.dwg"), None);
+    assert_eq!(parse_dash_xref_argument("ATTACH XREF-A \"\""), None);
+    assert_eq!(
+        parse_dash_xref_argument("ATTACH \"unbalanced new.dwg"),
+        None
+    );
+    assert_eq!(
+        parse_dash_xref_argument("ATTACH XREF-A new.dwg SCALE"),
+        None
+    );
+    assert_eq!(
+        parse_dash_xref_argument("ATTACH XREF-A new.dwg SCALE bad"),
+        None
+    );
+    assert_eq!(
+        parse_dash_xref_argument("ATTACH XREF-A new.dwg SCALE 2 SCALE 3"),
+        None
+    );
+    assert_eq!(
+        parse_dash_xref_argument("ATTACH XREF-A new.dwg ROTATE"),
+        None
+    );
+    assert_eq!(
+        parse_dash_xref_argument("ATTACH XREF-A new.dwg INSERT 1"),
+        None
+    );
+    assert_eq!(
+        parse_dash_xref_argument("ATTACH XREF-A new.dwg INSERT 1 2 3"),
+        None
+    );
+    assert_eq!(
+        parse_dash_xref_argument("ATTACH XREF-A new.dwg ATTACH OVERLAY"),
+        None
+    );
+    assert_eq!(
+        parse_dash_xref_argument("ATTACH XREF-A new.dwg BOGUS"),
+        None
+    );
+    assert_eq!(
+        parse_dash_xref_argument("ATTACH XREF-A new.dwg SCALE NaN"),
+        None
+    );
+    assert_eq!(
+        parse_dash_xref_argument("ATTACH XREF-A new.dwg INSERT 1 NaN"),
+        None
+    );
     let reason = invalid_dash_xref_argument_reason("-XREF DETACH");
     assert!(reason.contains("xref.detach_invalid_argument"), "{reason}");
     assert!(reason.contains("Nothing was changed"), "{reason}");
     assert!(reason.contains("UNLOAD"), "{reason}");
     assert!(reason.contains("RELOAD"), "{reason}");
     assert!(reason.contains("PATH"), "{reason}");
+    assert!(reason.contains("ATTACH"), "{reason}");
 }
 
 #[test]
@@ -156,6 +205,45 @@ fn parses_change_path_pair_quote_aware_with_the_p_abbreviation() {
 }
 
 #[test]
+fn parses_attach_defaults_options_and_quotes() {
+    assert_eq!(
+        parse_dash_xref_argument("ATTACH XREF-A refs/base.dxf"),
+        Some(DashXrefArgument::Attach {
+            name: "XREF-A".to_string(),
+            path: "refs/base.dxf".to_string(),
+            overlay: false,
+            scale: 1.0,
+            rotation_degrees: 0.0,
+            insertion: [0.0, 0.0],
+        })
+    );
+    assert_eq!(
+        parse_dash_xref_argument(
+            "attach \"SITE PLAN\" \"refs\\site plan.dwg\" OVERLAY SCALE 2.5 ROTATE -30 INSERT 10 20"
+        ),
+        Some(DashXrefArgument::Attach {
+            name: "SITE PLAN".to_string(),
+            path: "refs\\site plan.dwg".to_string(),
+            overlay: true,
+            scale: 2.5,
+            rotation_degrees: -30.0,
+            insertion: [10.0, 20.0],
+        })
+    );
+    assert_eq!(
+        parse_dash_xref_argument("  A \"A B\" C ATTACH SCALE 2 INSERT 1.5 2.5 ROTATE 45  "),
+        Some(DashXrefArgument::Attach {
+            name: "A B".to_string(),
+            path: "C".to_string(),
+            overlay: false,
+            scale: 2.0,
+            rotation_degrees: 45.0,
+            insertion: [1.5, 2.5],
+        })
+    );
+}
+
+#[test]
 fn typed_line_is_admitted_only_with_a_detach_or_unload_argument() {
     assert_eq!(
         typed_command_argument("-XREF DETACH XREF-A"),
@@ -189,6 +277,17 @@ fn typed_line_is_admitted_only_with_a_detach_or_unload_argument() {
         typed_command_argument("-XREF P XREF-A \"refs/new file.dwg\""),
         Some((DASH_XREF_SELECTOR, "P XREF-A \"refs/new file.dwg\""))
     );
+    assert_eq!(
+        typed_command_argument("-XREF ATTACH XREF-A refs/base.dxf"),
+        Some((DASH_XREF_SELECTOR, "ATTACH XREF-A refs/base.dxf"))
+    );
+    assert_eq!(
+        typed_command_argument("-XREF A \"SITE PLAN\" \"refs\\site plan.dwg\" OVERLAY SCALE 2"),
+        Some((
+            DASH_XREF_SELECTOR,
+            "A \"SITE PLAN\" \"refs\\site plan.dwg\" OVERLAY SCALE 2"
+        ))
+    );
     // A bare `-XREF` stays a name-only command (the read-only report) and the
     // non-dash `XREF` takes no argument form.
     assert_eq!(typed_command_argument("-XREF"), None);
@@ -200,6 +299,10 @@ fn typed_line_is_admitted_only_with_a_detach_or_unload_argument() {
     assert_eq!(
         crate::shell::check_command(true, false, 0, "-XREF UNLOAD XREF-A").as_deref(),
         Ok("-XREF UNLOAD XREF-A")
+    );
+    assert_eq!(
+        crate::shell::check_command(true, false, 0, "-XREF ATTACH XREF-A refs/base.dxf").as_deref(),
+        Ok("-XREF ATTACH XREF-A refs/base.dxf")
     );
     assert_eq!(
         crate::shell::check_command(true, false, 0, "-XREF").as_deref(),

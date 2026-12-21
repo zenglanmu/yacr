@@ -18,8 +18,11 @@
 //! is kept for a later reload instead of being faked as loaded. Runtime
 //! **reload** / **change path** replace one directly attached reference's
 //! content through [`DrawingDatabase::plan_xref_replace`] plus the
-//! builder-independent merge entry; Attach and Bind are still unimplemented and
-//! refuse by name. The persisted row shape is unchanged.
+//! builder-independent merge entry. Runtime **attach** creates a new directly
+//! attached (or overlay) row, block, namespaced layers/members and placement
+//! `INSERT` through the same merge entry and combined drawing-changes path
+//! (`XrefPatch` before `None` → after `Some`). Bind is still unimplemented and
+//! refuses by name. The persisted row shape is unchanged (no minor bump).
 
 use std::collections::BTreeSet;
 

@@ -37,8 +37,12 @@
 //! `-XREF RELOAD <name...>` and `-XREF PATH <name> <newpath>` live in
 //! [`crate::app_xref_reload`]: they re-read and re-splice the referenced
 //! drawing through the runtime merge entry in one transaction / one undo step.
-//! `Attach` and `Bind` stay unimplemented and keep their named refusals; the
-//! bare `XREF`/`-XREF` report stays read-only.
+//! `-XREF ATTACH <name> <path> [ATTACH|OVERLAY] [SCALE s] [ROTATE deg]
+//! [INSERT x y]` lives in [`crate::app_xref_attach`]: it re-reads one
+//! referenced drawing and creates a new reference row, block, namespaced
+//! layers/members and placement `INSERT` in one transaction / one undo step.
+//! `Bind` stays unimplemented and keeps its named refusal; the bare
+//! `XREF`/`-XREF` report stays read-only.
 
 #![allow(unused_imports, unused_macros)]
 use super::*;
