@@ -162,9 +162,10 @@ const CASE_PRESERVING_ARGUMENTS: Readonly<Record<string, (argument: string) => b
   // ASCII-case-insensitive fallback), so it is forwarded byte for byte. The
   // same selector is shared by the concept and mechanical panels.
   REPLACECOMPONENT: () => true,
-  // `-XREF DETACH|UNLOAD "<name>"...` (and the D/U abbreviations): the keyword
-  // is matched case-insensitively by the host, while the reference name is the
-  // drawing's stored key, so the tail keeps the typed spelling byte for byte.
+  // `-XREF DETACH|RELOAD|UNLOAD "<name>"...` (and the D/R/U abbreviations): the
+  // keyword is matched case-insensitively by the host, while the reference name
+  // is the drawing's stored key, so the tail keeps the typed spelling byte for
+  // byte.
   '-XREF': () => true,
   BLOCK: () => true,
   GROUP: () => true,
