@@ -697,7 +697,10 @@ export function DimensionStyleModify({
     if (entry.kind === 'layoutFactor') return <React.Fragment key="layoutFactor">{renderLayoutFactor()}</React.Fragment>;
     if (entry.kind === 'textFill') return <React.Fragment key="textFill">{renderTextFill()}</React.Fragment>;
     if (entry.kind === 'textPlacement') return <React.Fragment key="textPlacement">{renderTextPlacement()}</React.Fragment>;
-    return <React.Fragment key="angularZeroSuppression">{renderAngularZeroSuppression()}</React.Fragment>;
+    if (entry.kind === 'angularZeroSuppression') {
+      return <React.Fragment key="angularZeroSuppression">{renderAngularZeroSuppression()}</React.Fragment>;
+    }
+    return null;
   }
 
   return (
