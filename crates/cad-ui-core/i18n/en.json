@@ -4441,7 +4441,7 @@
   "mechanical.item.new_part": "New Part",
   "mechanical.item.mate": "Mate",
   "mechanical.item.interference": "Interference Detection",
-  "mechanical.item.interference.hint": "Read-only AABB check of the two selected bodies/meshes: disjoint boxes prove no interference; overlapping boxes are only a candidate, and the report says exact boolean interference is not implemented (no penetration volume is computed).",
+  "mechanical.item.interference.hint": "Read-only interference check of two selected whole bodies or meshes: disjoint axis-aligned boxes prove no interference; when both are exact closed solids and the carrier has injected a solid modeler, overlapping boxes are intersected with the exact boolean and the intersection volume, surface area and centroid are reported (a kernel estimate at its requested accuracy, not a proved bound), without creating temporary entities, editing the drawing or adding undo history. Meshes, bodies without an exact B-rep, a missing modeler, a kernel refusal or unsupported operand, and a busy background boolean fall back to a named candidate with the reason and never fabricate a volume; the exact solve is a bounded synchronous read that refuses by name while the kernel is busy and exposes no batch progress.",
   "mechanical.item.explode": "Exploded View",
   "status.tool_parameter.explode_distance.hint": "A positive world-unit distance; 0 is refused as explode.distance_invalid.",
   "status.tool_parameter.weld_symbol_angle.hint": "Finite and in [0, 90] degrees; an out-of-range value is refused by parameter name.",

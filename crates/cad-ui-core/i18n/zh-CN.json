@@ -4441,7 +4441,7 @@
   "mechanical.item.new_part": "新建零件",
   "mechanical.item.mate": "配合",
   "mechanical.item.interference": "干涉检查",
-  "mechanical.item.interference.hint": "只读检查所选两个精确体/网格的轴对齐包围盒：包围盒不相交即证明无干涉；相交只报告为候选，并明确说明精确布尔干涉检测未实现（不计算真实穿透体积）。",
+  "mechanical.item.interference.hint": "只读干涉检查所选两个整实体或网格：轴对齐包围盒不相交即证明无干涉；两者均为精确闭合实体且载体已注入实体内核时，在包围盒相交后调用精确布尔求交并报告相交体积、表面积与形心（内核请求精度估计，非证明界），不创建临时实体、不改图也不进撤销。网格、缺少精确 B-Rep、未注入内核、内核拒绝或不支持、后台布尔占用内核时回落为具名候选并附原因，不伪造体积；精确求解是受限同步读，内核忙时按名拒绝且不提供批处理进度。",
   "mechanical.item.explode": "爆炸视图",
   "status.tool_parameter.explode_distance.hint": "大于 0 的世界单位距离；0 会被命令按 explode.distance_invalid 拒绝。",
   "status.tool_parameter.weld_symbol_angle.hint": "有限且位于 [0, 90] 度；越界按参数名拒绝。",

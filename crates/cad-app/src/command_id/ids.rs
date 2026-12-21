@@ -771,7 +771,7 @@ pub enum CommandId {
     MassProp,
     /// `SECTIONPROPS`: read-only section properties of closed planar profiles.
     SectionProps,
-    /// `INTERFERENCECHECK`: read-only AABB interference screening of two bodies.
+    /// `INTERFERENCECHECK`: read-only check (AABB proof; exact B-Rep volume when possible).
     InterferenceCheck,
     /// `DRAFTCHECK`: read-only draft analysis of one exact body's planar faces.
     DraftCheck,

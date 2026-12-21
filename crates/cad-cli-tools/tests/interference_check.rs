@@ -1,15 +1,19 @@
 //! `INTERFERENCECHECK` through the public host controller: disjoint AABBs are a
-//! no-interference proof; overlapping AABBs are only a candidate.
+//! no-interference proof; overlapping meshes are only a candidate; two real
+//! exact boxes report the known intersection volume through the injected
+//! `solidcore` modeler.
 
 use std::sync::Arc;
 
 use cad_app::host::HostController;
-use cad_app::{Command, CommandId, CommandPayload};
+use cad_app::{Command, CommandId, CommandPayload, ExtendedCommandId};
 use cad_db::{DbEntity, DbObject, DrawingDatabaseBuilder, Layer};
 use cad_domain::{
     DatabaseId, EntityId, InstancePath, LayerId, Mesh, ObjectId, Point3, Revision, SelectionRef,
     SemanticGeometry, SpaceId,
 };
+use cad_kernel_adapter::SolidModeler;
+use cad_kernel_solidcore::{SolidCoreModeler, SolidCoreTessellator};
 
 fn cube(id: u128, min: f64, max: f64) -> DbEntity {
     let mut mesh = Mesh::default();
@@ -62,7 +66,7 @@ fn check(controller: &mut HostController, ids: [u128; 2]) -> cad_app::CommandOut
 }
 
 #[test]
-fn disjoint_boxes_prove_no_interference_and_overlap_is_only_a_candidate() {
+fn disjoint_boxes_prove_no_interference_and_overlap_meshes_are_only_a_candidate() {
     let mut controller = HostController::with_blank_document([800.0, 600.0]).expect("blank");
     let document = controller.document_id;
     let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
@@ -98,8 +102,115 @@ fn disjoint_boxes_prove_no_interference_and_overlap_is_only_a_candidate() {
     assert!(
         candidate
             .message
-            .contains("exact boolean interference is NOT IMPLEMENTED"),
+            .contains("interference.mesh_not_supported"),
         "{}",
         candidate.message
     );
+    assert!(
+        candidate.message.contains("no penetration volume"),
+        "{}",
+        candidate.message
+    );
+    assert!(!overlap
+        .diagnostics
+        .iter()
+        .any(|diagnostic| diagnostic.code == "interference.volume"));
+}
+
+fn create_box(controller: &mut HostController, min: Point3, max: Point3) -> u128 {
+    let outcome = controller
+        .application
+        .execute(
+            &mut controller.session,
+            Command {
+                schema_version: 1,
+                id: CommandId::Extended(ExtendedCommandId::Box),
+                document: controller.document_id,
+                viewport: controller.viewport_id,
+                payload: CommandPayload::Points(vec![min, max]),
+            },
+        )
+        .expect("BOX creates an exact body");
+    assert_eq!(outcome.objects.len(), 1);
+    outcome.objects[0].0
+}
+
+#[test]
+fn real_overlapping_boxes_report_the_known_exact_intersection_volume_read_only() {
+    let mut controller = HostController::with_blank_document([800.0, 600.0]).expect("blank");
+    let modeler: Arc<dyn SolidModeler> = Arc::new(SolidCoreModeler::new());
+    controller.application.set_solid_modeler(Some(modeler));
+    controller
+        .application
+        .set_solid_tessellator(Some(Arc::new(SolidCoreTessellator::new())));
+    let p = |x: f64, y: f64, z: f64| Point3 { x, y, z };
+    let first = create_box(&mut controller, p(0.0, 0.0, 0.0), p(1.0, 1.0, 1.0));
+    let second = create_box(&mut controller, p(0.5, 0.5, 0.5), p(1.5, 1.5, 1.5));
+    let document = controller.document_id;
+    let revision_before = controller.application.workspace.documents[&document]
+        .drawing
+        .revision();
+    let entities_before = controller.application.workspace.documents[&document]
+        .drawing
+        .entities()
+        .count();
+    let outcome = check(&mut controller, [first, second]);
+    assert!(outcome.changes.is_none());
+    assert!(outcome.measurement.is_none());
+    assert_eq!(
+        controller.application.workspace.documents[&document]
+            .drawing
+            .revision(),
+        revision_before,
+        "the check must not bump the revision"
+    );
+    assert_eq!(
+        controller.application.workspace.documents[&document]
+            .drawing
+            .entities()
+            .count(),
+        entities_before,
+        "the check creates no temporary entity"
+    );
+    let volume = outcome
+        .diagnostics
+        .iter()
+        .find(|diagnostic| diagnostic.code == "interference.volume")
+        .unwrap_or_else(|| {
+            panic!(
+                "expected the exact volume row, got {:?}",
+                outcome.diagnostics
+            )
+        });
+    assert!(
+        volume.message.contains("volume=0.125"),
+        "{}",
+        volume.message
+    );
+    assert!(
+        volume.message.contains("surface_area=1.5"),
+        "{}",
+        volume.message
+    );
+    assert!(
+        volume
+            .message
+            .contains("centroid=(0.750000, 0.750000, 0.750000)"),
+        "{}",
+        volume.message
+    );
+    assert!(
+        volume.message.contains("not a proved bound"),
+        "{}",
+        volume.message
+    );
+    assert!(
+        volume.message.contains("no temporary entity"),
+        "{}",
+        volume.message
+    );
+    assert!(!outcome
+        .diagnostics
+        .iter()
+        .any(|diagnostic| diagnostic.code == "interference.candidate"));
 }
