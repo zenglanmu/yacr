@@ -84,7 +84,9 @@ pub(crate) const REFUSALS: [(ExtendedCommandId, &str); 15] = [
     ),
     (
         ExtendedCommandId::Field,
-        "field.unsupported: fields are imported as static text only; no field model, evaluation or update is implemented",
+        "field.unsupported: FIELD creation and the Field dialog are not modeled; fields are \
+imported from DXF/DWG TEXT/MTEXT hosts and updated manually with UPDATEFIELD \
+(automatic FIELDEVAL/FIELDDISPLAY is not modeled)",
     ),
     (
         ExtendedCommandId::RText,
@@ -123,15 +125,121 @@ pub(crate) fn every_wave13_refusal_answers_with_its_exact_stable_reason() {
     }
 }
 
-/// The field family refuses by name while stating the real boundary: fields
-/// survive an import only as cached static text; no model, evaluation or
-/// update path exists.
+/// One TEXT host (id 1) with an optional field row and document title, for
+/// the `UPDATEFIELD` contracts below.
+fn drawing_with_text(
+    text: &str,
+    row: Option<cad_domain::FieldRow>,
+    title: Option<&str>,
+) -> cad_db::DrawingDatabase {
+    let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
+    builder
+        .insert_layer(Layer {
+            id: LayerId(0),
+            name: "0".into(),
+            visible: true,
+        })
+        .unwrap();
+    builder
+        .insert_entity(cad_db::DbEntity {
+            object: cad_db::DbObject {
+                id: ObjectId(1),
+                type_key: "AcDbText".into(),
+                revision: Revision(0),
+                source_handle: None,
+            },
+            id: EntityId(1),
+            layer: LayerId(0),
+            space: SpaceId::Model,
+            geometry: SemanticGeometry::Text {
+                text: text.into(),
+                position: Point3::default(),
+                style: StyleId(0),
+                height: 2.5,
+                rotation: 0.0,
+                font: None,
+                h_align: TextAlignH::default(),
+                v_align: TextAlignV::default(),
+                wrap_width: None,
+                width_factor: cad_domain::DEFAULT_TEXT_WIDTH_FACTOR,
+                line_spacing: cad_domain::TextLineSpacing::default(),
+                mirrored: false,
+            },
+            draw_order: 0,
+        })
+        .unwrap();
+    if let Some(row) = row {
+        builder.set_field_rows(vec![row]);
+    }
+    let mut drawing = builder.finish().unwrap();
+    if let Some(title) = title {
+        let mut metadata = cad_db::DocumentMetadata::default();
+        metadata.title = Some(title.into());
+        let _ = drawing.set_document_metadata(
+            metadata,
+            cad_domain::TransactionId(1),
+            "test title",
+        );
+    }
+    drawing
+}
+
+fn install_drawing(app: &mut Application, drawing: cad_db::DrawingDatabase) {
+    app.workspace
+        .documents
+        .get_mut(&DocumentId(1))
+        .unwrap()
+        .drawing = Arc::new(drawing);
+}
+
+fn select_entity(session: &mut SessionState, id: u128) {
+    session.selection = SelectionSet::from_refs(vec![SelectionRef {
+        document: DocumentId(1),
+        entity: EntityId(id),
+        instance: InstancePath::default(),
+        sub_element: None,
+    }]);
+}
+
+fn text_of(app: &Application, id: u128) -> String {
+    let entity = app.workspace.documents[&DocumentId(1)]
+        .drawing
+        .entity(EntityId(id))
+        .expect("the text entity exists");
+    match &entity.geometry {
+        SemanticGeometry::Text { text, .. } => text.clone(),
+        other => panic!("entity {id} is not text: {other:?}"),
+    }
+}
+
+fn field_row(text: &str, evaluator: &str, code: &str) -> cad_domain::FieldRow {
+    cad_domain::FieldRow::from_parts(
+        EntityId(1),
+        "%<\\_FldIdx 0>%".into(),
+        false,
+        vec![cad_domain::FieldSpan {
+            start: 0,
+            end: 0,
+            evaluator: evaluator.into(),
+            code: code.into(),
+            format: String::new(),
+            evaluation_option: 63,
+            display: text.into(),
+        }],
+    )
+    .expect("the field row is valid")
+}
+
+/// `FIELD` creation and `COUNTFIELD` stay named refusals: fields are imported
+/// from DXF/DWG TEXT/MTEXT hosts and updated manually, never created here.
 #[test]
-pub(crate) fn field_commands_state_the_static_import_boundary() {
+pub(crate) fn field_and_countfield_stay_named_refusals() {
     for (ext, expected) in [
         (
-            ExtendedCommandId::UpdateField,
-            "updatefield.unsupported: fields are imported as static text only; field evaluation and update are not modeled",
+            ExtendedCommandId::Field,
+            "field.unsupported: FIELD creation and the Field dialog are not modeled; fields are \
+imported from DXF/DWG TEXT/MTEXT hosts and updated manually with UPDATEFIELD \
+(automatic FIELDEVAL/FIELDDISPLAY is not modeled)",
         ),
         (
             ExtendedCommandId::Refusal(RefusalId::Countfield),
@@ -144,9 +252,8 @@ pub(crate) fn field_commands_state_the_static_import_boundary() {
         match error {
             CadError::Unsupported(reason) => {
                 assert_eq!(reason, expected);
-                assert!(reason.contains("static text"), "{reason}");
                 assert!(
-                    reason.contains("evaluation") || reason.contains("update"),
+                    reason.contains("update") || reason.contains("static text"),
                     "{reason}"
                 );
                 assert!(!reason.contains("AutoCAD"), "{reason}");
@@ -157,6 +264,109 @@ pub(crate) fn field_commands_state_the_static_import_boundary() {
         assert_eq!(revision(&app), before);
         assert!(!app.can_undo(&DocumentId(1)));
     }
+}
+
+/// `UPDATEFIELD` is a real command now: an empty selection or a selection
+/// without field-bearing TEXT/MTEXT hosts is refused by name and writes nothing.
+#[test]
+pub(crate) fn updatefield_requires_a_field_bearing_selection_without_writing() {
+    let (mut app, mut session) = application_with_document();
+    let before = revision(&app);
+    let error = execute(&mut app, &mut session, ExtendedCommandId::UpdateField)
+        .expect_err("an empty selection is refused");
+    match error {
+        CadError::InvalidInput(reason) => {
+            assert!(reason.starts_with("updatefield.selection:"), "{reason}");
+        }
+        other => panic!("empty selection must be InvalidInput, got {other:?}"),
+    }
+    assert_eq!(revision(&app), before);
+    assert!(!app.can_undo(&DocumentId(1)));
+
+    install_drawing(&mut app, drawing_with_text("plain text", None, None));
+    select_entity(&mut session, 1);
+    let before = revision(&app);
+    let error = execute(&mut app, &mut session, ExtendedCommandId::UpdateField)
+        .expect_err("a text without a modeled field is refused");
+    match error {
+        CadError::InvalidInput(reason) => {
+            assert!(reason.starts_with("updatefield.no_fields:"), "{reason}");
+        }
+        other => panic!("no-fields selection must be InvalidInput, got {other:?}"),
+    }
+    assert_eq!(revision(&app), before);
+    assert_eq!(text_of(&app, 1), "plain text");
+    assert!(!app.can_undo(&DocumentId(1)));
+}
+
+/// A supported AcVar Title field evaluates against the document summary in one
+/// transaction, and one UNDO restores the previous cached text.
+#[test]
+pub(crate) fn updatefield_evaluates_the_document_title_in_one_undo_step() {
+    let row = field_row("old title", "AcVar", "\\AcVar Title");
+    let (mut app, mut session) = application_with_document();
+    install_drawing(&mut app, drawing_with_text("old title", Some(row), Some("Pump Station")));
+    select_entity(&mut session, 1);
+
+    let outcome = execute(&mut app, &mut session, ExtendedCommandId::UpdateField)
+        .expect("UPDATEFIELD evaluates the document title");
+    assert!(outcome.changes.is_some(), "the update is a real transaction");
+    assert!(
+        outcome
+            .diagnostics
+            .iter()
+            .any(|row| row.code == "drawing.updatefield"),
+        "{:?}",
+        outcome.diagnostics
+    );
+    assert_eq!(text_of(&app, 1), "Pump Station");
+    assert!(app.can_undo(&DocumentId(1)));
+
+    app.execute(&mut session, command(CommandId::Undo, CommandPayload::None))
+        .expect("one undo restores the host text");
+    assert_eq!(text_of(&app, 1), "old title");
+    assert!(!app.can_undo(&DocumentId(1)));
+    assert!(
+        app.workspace.documents[&DocumentId(1)]
+            .drawing
+            .field_row(EntityId(1))
+            .is_some(),
+        "the field definitions stay on the host; only the cache is re-derived"
+    );
+}
+
+/// An unsupported evaluator keeps the cached display text and reports the
+/// stable diagnostic instead of writing a fabricated value.
+#[test]
+pub(crate) fn updatefield_keeps_cached_text_for_an_unsupported_evaluator() {
+    let row = field_row("cached", "AcBogus", "\\AcBogus Value");
+    let (mut app, mut session) = application_with_document();
+    install_drawing(&mut app, drawing_with_text("cached", Some(row), None));
+    let before = revision(&app);
+    select_entity(&mut session, 1);
+
+    let outcome = execute(&mut app, &mut session, ExtendedCommandId::UpdateField)
+        .expect("an unsupported evaluator is a report, not a hard refusal");
+    assert!(outcome.changes.is_none());
+    assert!(
+        outcome
+            .diagnostics
+            .iter()
+            .any(|row| row.code == "updatefield.unsupported"),
+        "{:?}",
+        outcome.diagnostics
+    );
+    assert!(
+        outcome
+            .diagnostics
+            .iter()
+            .any(|row| row.code == "updatefield.unchanged"),
+        "{:?}",
+        outcome.diagnostics
+    );
+    assert_eq!(text_of(&app, 1), "cached");
+    assert_eq!(revision(&app), before);
+    assert!(!app.can_undo(&DocumentId(1)));
 }
 #[test]
 pub(crate) fn wave13_conversion_report_is_viewer_legal() {
