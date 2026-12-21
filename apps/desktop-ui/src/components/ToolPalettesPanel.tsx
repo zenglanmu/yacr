@@ -15,7 +15,7 @@
 //     choice is the host-backed `toolPalettesView` user preference: opening the
 //     dialog re-reads `cad_settings`, `OK` writes through `cad_set_setting` and
 //     confirms by read-back (a refusal keeps the dialog open with the host error),
-//     and an older host without the field says the choice is session-only.
+//     and an older host without the field keeps the choice session-only.
 //     Nothing is written to browser storage or the drawing.
 //   * The tile grid's Insert button is a second door onto the same `onInsert`
 //     callback the list rows use, gated by the same three reasons.
@@ -92,7 +92,7 @@ export function ToolPalettesPanel({ focusRevision, onClose, onInsert }: ToolPale
   const [menuOpen, setMenuOpen] = useState(false);
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
   // Whether the host reports and persists `toolPalettesView` (false on an older
-  // host: the view choice then stays in the session and the dialog says so).
+  // host: the view choice then stays in the session and the OK tooltip says so).
   const [hostPersists, setHostPersists] = useState(false);
   const mountedRef = useRef(true);
   // The host's latest `cad_status.error`, read only when a write was accepted

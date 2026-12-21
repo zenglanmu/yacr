@@ -16,7 +16,7 @@
 //     below is only the live mirror the palette draws from; it is seeded from the
 //     host snapshot, and nothing is written to `localStorage`, `sessionStorage`,
 //     `indexedDB` or the drawing. An older host whose snapshot omits the field
-//     keeps the module default for the session and says so in the dialog.
+//     keeps the module default for the session and says so in the OK tooltip.
 //   * **What the two read-only dialogs may show.** A tool's name is the real
 //     `cad_status.blocks` name of the selected row; its colour and linetype are
 //     the real session `currentProperties` an INSERT will use. Everything else in
@@ -56,7 +56,7 @@ export const TOOL_PALETTES_IMAGE_SIZES: readonly ToolPalettesImageSize[] = Objec
  * This is the number that makes the setting real: the icon views draw the block
  * glyph at exactly this size and the tile grows with it. `List view` shows no
  * images at all (the reference list rows are text), which is why the size has no
- * effect there — the dialog says so instead of pretending to resize rows.
+ * effect on the rows; the preview still shows the chosen image size.
  */
 export const TOOL_PALETTES_ICON_PX: Readonly<Record<ToolPalettesImageSize, number>> = Object.freeze({
   small: 16,
@@ -78,8 +78,8 @@ export const TOOL_PALETTES_APPLY_TO: readonly ToolPalettesApplyTo[] = Object.fre
  *
  * It is written down because `Apply to` asks a question this build answers
  * trivially — with a single palette, "all palettes" and "current palette" name
- * the same palette, and the dialog says so rather than implying a palette-group
- * model that does not exist.
+ * the same palette; the dialog keeps both values real rather than implying a
+ * palette-group model that does not exist.
  */
 export const TOOL_PALETTES_PALETTE_COUNT = 1;
 

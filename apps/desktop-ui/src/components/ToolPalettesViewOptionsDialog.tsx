@@ -1,12 +1,16 @@
 // View Options dialog (`View Options...` in the palette menu, and the palette
 // header's own button).
 //
-// The reference dialog carries exactly three controls — `Image size` (a stepped
-// slider), `View style` (`Icon only`, `Icon with text`, `List view`) and
-// `Apply to` (`Current Palette`, `All Palettes`) — with `OK` and `Cancel`. All
-// three are real here, and the choice really redraws the Blocks tab behind the
-// dialog: the icon views draw the block glyph at the chosen stop's pixel size and
-// the tiles grow with it, `List view` swaps the grid for the shared row list.
+// One compact form, in the reference layout: a dark image-size preview on the
+// left of the `Image size` label and stepped slider, then the `View style`
+// radios (`Icon only`, `Icon with text`, `List view`), the `Apply to` combo
+// (`Current Palette`, `All Palettes`) and `OK` / `Cancel`. Every control is
+// real and the choice redraws the Blocks tab behind the dialog: the icon views
+// draw the block glyph at the chosen stop's pixel size and the tiles grow with
+// it, `List view` swaps the grid for the shared row list. The preview is drawn
+// with CSS only (no image asset): its dark square is `--tp-preview-px` (the
+// stop's real glyph size), and the style decides whether a short text bar sits
+// under it, beside it, or not at all.
 //
 // The choice is a host-backed user preference (`toolPalettesView` in the host's
 // preference file, read through `cad_settings` and written through
@@ -14,11 +18,9 @@
 // only an accepted **and** confirmed value closes the dialog; a refusal keeps
 // the dialog and its draft open and shows the host error in place. `Cancel` and
 // Escape close without calling `onOk`, so nothing is written. When the host
-// snapshot omits the preference (an older host), `hostPersists` is false and the
-// dialog says the choice is session-only instead of pretending it was saved.
-//
-// With one palette in this build both `Apply to` values name that same palette;
-// that scope note stays visible rather than implying a palette-group model.
+// snapshot omits the preference (an older host), `hostPersists` is false and
+// the commit stays session-only — the OK tooltip says so instead of pretending
+// the choice was saved.
 import React, { useEffect, useRef, useState } from 'react';
 import { Button } from './primitives.tsx';
 import { ToolPalettesDialogShell } from './ToolPalettesDialogShell.tsx';
@@ -28,6 +30,7 @@ import {
   TOOL_PALETTES_ICON_PX,
   TOOL_PALETTES_IMAGE_SIZES,
   TOOL_PALETTES_VIEW_STYLES,
+  toolPalettesShowsText,
   viewOptionsDraft,
   viewOptionsOk,
 } from '../tools/tool-palettes.ts';
@@ -147,8 +150,11 @@ export function ToolPalettesViewOptionsDialog({
     onClose();
   }
 
-  const okTitle = t('toolpalettes.view.ok_hint', { px: iconPx });
-  const noteKey = hostPersists ? 'toolpalettes.view.note' : 'toolpalettes.view.note_session';
+  // The OK tooltip names what the commit will really do: save when the host
+  // persists the preference, apply to this session only on an older host.
+  const okTitle = hostPersists
+    ? t('toolpalettes.view.ok_hint', { px: iconPx })
+    : t('toolpalettes.view.ok_hint_session', { px: iconPx });
 
   return (
     <ToolPalettesDialogShell
@@ -176,36 +182,51 @@ export function ToolPalettesViewOptionsDialog({
         </>
       }
     >
-      <div className="tool-palettes-dialog__field">
-        <label className="tool-palettes-dialog__label" htmlFor="tool-palettes-view-size">
-          {t('toolpalettes.view.image_size')}
-        </label>
-        <input
-          id="tool-palettes-view-size"
-          className="tool-palettes-dialog__slider"
-          type="range"
-          min={0}
-          max={TOOL_PALETTES_IMAGE_SIZES.length - 1}
-          step={1}
-          value={sizeIndex}
-          aria-valuetext={t(SIZE_LABEL_KEYS[draft.size])}
-          onChange={event => setSize(Number(event.currentTarget.value))}
-        />
-        <div className="tool-palettes-dialog__ticks" aria-hidden="true">
-          {TOOL_PALETTES_IMAGE_SIZES.map(size => (
-            <span
-              key={size}
-              className={['tool-palettes-dialog__tick', size === draft.size ? 'is-active' : '']
-                .filter(Boolean).join(' ')}
-              data-px={TOOL_PALETTES_ICON_PX[size]}
-            >
-              {t(SIZE_LABEL_KEYS[size])}
-            </span>
-          ))}
+      <div className="tool-palettes-view__size">
+        <div
+          className="tool-palettes-view__preview"
+          data-view-style={draft.style}
+          data-image-size={draft.size}
+          data-px={iconPx}
+          style={{ '--tp-preview-px': `${iconPx}px` } as React.CSSProperties}
+          aria-hidden="true"
+        >
+          <span className="tool-palettes-view__preview-icon" />
+          {toolPalettesShowsText(draft) ? (
+            <span className="tool-palettes-view__preview-label" />
+          ) : null}
+        </div>
+        <div className="tool-palettes-dialog__field">
+          <label className="tool-palettes-dialog__label" htmlFor="tool-palettes-view-size">
+            {t('toolpalettes.view.image_size')}
+          </label>
+          <input
+            id="tool-palettes-view-size"
+            className="tool-palettes-dialog__slider"
+            type="range"
+            min={0}
+            max={TOOL_PALETTES_IMAGE_SIZES.length - 1}
+            step={1}
+            value={sizeIndex}
+            aria-valuetext={t(SIZE_LABEL_KEYS[draft.size])}
+            onChange={event => setSize(Number(event.currentTarget.value))}
+          />
+          <div className="tool-palettes-dialog__ticks" aria-hidden="true">
+            {TOOL_PALETTES_IMAGE_SIZES.map(size => (
+              <span
+                key={size}
+                className={['tool-palettes-dialog__tick', size === draft.size ? 'is-active' : '']
+                  .filter(Boolean).join(' ')}
+                data-px={TOOL_PALETTES_ICON_PX[size]}
+              >
+                {t(SIZE_LABEL_KEYS[size])}
+              </span>
+            ))}
+          </div>
         </div>
       </div>
 
-      <fieldset className="tool-palettes-dialog__group">
+      <fieldset className="tool-palettes-view__styles">
         <legend className="tool-palettes-dialog__label">{t('toolpalettes.view.style')}</legend>
         {TOOL_PALETTES_VIEW_STYLES.map(style => (
           <label key={style} className="tool-palettes-dialog__radio">
@@ -237,8 +258,6 @@ export function ToolPalettesViewOptionsDialog({
         </select>
       </div>
 
-      <p className="tool-palettes-dialog__note">{t('toolpalettes.view.one_palette')}</p>
-      <p className="tool-palettes-dialog__note">{t(noteKey)}</p>
       {error !== null ? (
         <p
           className="tool-palettes-dialog__error"
