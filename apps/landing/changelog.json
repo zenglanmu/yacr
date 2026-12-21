@@ -2,6 +2,62 @@
   "generatedFrom": "docs/release-notes",
   "releases": [
     {
+      "version": "v0.1.25",
+      "title": "yacr v0.1.25",
+      "date": "2026-12-21",
+      "url": "https://github.com/zenglanmu/yacr/releases/tag/v0.1.25",
+      "sections": [
+        {
+          "heading": "外部参照与命名视图",
+          "headingEn": "External references and named views",
+          "items": [
+            "XREF ATTACH 完整可用：-XREF ATTACH [ATTACH|OVERLAY] [SCALE s | SCALE sx sy sz] [ROTATE deg] [INSERT x y [z]]，支持叠加/附着、单值或三轴比例、旋转与插入点；新参照进入参照表并带命名空间块、图层与放置实例，一次撤销，重新打开保留。References 与 Classic 面板的 Attach 对话框可直接填写名称、路径、类型、三轴比例（Uniform Scale 联动）、插入点与旋转。",
+            "Bind / Insert 按官方 Bind Type 语义：-XREF BIND 保留 xref 命名空间并写成 $0$（重名时递增 $1$、$2$…）；-XREF INSERT 剥去 xref 名称改为本地名称，同名本地对象不递增并沿用其属性；两者都移除参照行并支持一次撤销与重开。Bind 对话框可选择 Bind 或 Insert，References/Classic 的 Attach、Detach、Reload、Unload、Change Path、Bind 全部可用。",
+            "View Manager 操作：Set Current 恢复命名视图，New... 保存当前视图，Delete 删除命名视图；命名视图的相机、工作平面与视图范围可在属性表读回。",
+            "图层逐视口覆盖：Layer Properties Manager 行菜单可对当前/全部视口冻结、解冻图层并移除视口覆盖，写后读回确认。"
+          ],
+          "itemsEn": [
+            "XREF ATTACH is fully available: -XREF ATTACH [ATTACH|OVERLAY] [SCALE s | SCALE sx sy sz] [ROTATE deg] [INSERT x y [z]] supports attachment or overlay, single or three-axis scale, rotation and insertion point. The new reference enters the reference table with namespaced blocks, layers and a placed instance, one undo step, and persists across reopening. The Attach dialog in the References and Classic panels fills in the name, path, type, three-axis scale with Uniform Scale, insertion point and rotation.",
+            "Bind / Insert follow the official Bind Type meaning: -XREF BIND keeps the xref namespace as $0$ (incrementing $1$, $2$… on conflicts); -XREF INSERT strips the xref name to local names, does not increment when a local object of that name exists, and assumes its properties. Both remove the reference row and support one undo step and reopening. The Bind dialog offers Bind or Insert, and Attach, Detach, Reload, Unload, Change Path and Bind are all live in the References and Classic panels.",
+            "View Manager actions: Set Current restores a named view, New... saves the current view and Delete removes a named view; camera, work plane and view range read back in the properties table.",
+            "Per-viewport layer overrides: the Layer Properties Manager row menu freezes or thaws layers in the current or all viewports and removes viewport overrides, with a read-back confirmation."
+          ]
+        },
+        {
+          "heading": "绘图与注释",
+          "headingEn": "Drawing and annotation",
+          "items": [
+            "字段模型：FIELD/FIELDLIST 进入文档表，TEXT/MTEXT 导入保留字段表达式与缓存；UPDATEFIELD 可重新求值日期与文档类字段。",
+            "标注样式：Alternate Units 与 Tolerances 16 个字段进入标注样式（DXF/DWG 往返、DIMSTYLE MODIFY 变量与 DXF 码别名、Modify 对话框与状态读回）。",
+            "多行属性：ATTDEF/ATTRIB 支持多行定义与值，DXF/DWG 往返保留嵌入多行内容；ATTDEF/-ATTDEF/ATTREDEF 接受 MULTILINE ON|OFF，EATTEDIT 可编辑多行值，ATTSYNC/BATTMAN 同步多行标志。",
+            "标注与视图读回：View Manager 显示已存相机/工作平面/视图范围（未存的尺寸、镜头、动画等仍显示为不可用）。"
+          ],
+          "itemsEn": [
+            "Field model: FIELD/FIELDLIST enter the document tables; TEXT/MTEXT import keeps field expressions and cached values, and UPDATEFIELD reevaluates date and document fields.",
+            "Dimension styles: 16 Alternate Units and Tolerances fields join dimension styles, with DXF/DWG round-trip, DIMSTYLE MODIFY variable and DXF-code aliases, the Modify dialog and status read-back.",
+            "Multiline attributes: ATTDEF/ATTRIB support multiline definitions and values, preserving embedded multiline content through DXF/DWG; ATTDEF/-ATTDEF/ATTREDEF accept MULTILINE ON|OFF, EATTEDIT edits multiline values, and ATTSYNC/BATTMAN sync the multiline flag.",
+            "Dimension and view read-back: the View Manager shows stored camera, work plane and view range values (unstored height, lens, animation and similar rows remain unavailable)."
+          ]
+        },
+        {
+          "heading": "界面与对话框",
+          "headingEn": "UI and dialogs",
+          "items": [
+            "Options：System、Profiles、Files、Display、Open and Save、Plot and Publish、User Preferences、Drafting、Selection 与 3D Modeling 页按官方分组布局重排；可编辑项保留真实读写，未建模项显示为不可用并给出简短说明。",
+            "Drafting Settings：Snap/Grid 与 Object Snap、3D Object Snap、Dynamic Input、Quick Properties、Selection Cycling、Polar Tracking 页按官方版式重排，真实设置保持读写。",
+            "打印与页面设置：Plot 与 Page Setup 共用官方分组布局，保留纸张、比例、旋转、方向与命名页面设置；Page Setup Manager 支持 Set Current、New...、Modify...、Import...，Rename/Delete 在右键菜单中。",
+            "其他对话框：Purge、Layer Settings、Tool Palettes View Options、Attribute Definition、Text/Table/Multileader Style Manager、View Manager 与 XREF 对话框按官方布局收窄并去除多余说明；未建模选项以不可用状态呈现。"
+          ],
+          "itemsEn": [
+            "Options: System, Profiles, Files, Display, Open and Save, Plot and Publish, User Preferences, Drafting, Selection and 3D Modeling pages use the official grouped layouts; editable rows keep real read/write, while unmodeled rows are shown as unavailable with a short note.",
+            "Drafting Settings: Snap/Grid and the Object Snap, 3D Object Snap, Dynamic Input, Quick Properties, Selection Cycling and Polar Tracking pages follow the official layouts, with real settings remaining editable.",
+            "Plot and page setup: Plot and Page Setup share the official grouped layout and keep paper, scale, rotation, orientation and named page setups; Page Setup Manager supports Set Current, New..., Modify... and Import..., with Rename/Delete in the context menu.",
+            "Other dialogs: Purge, Layer Settings, Tool Palettes View Options, Attribute Definition, the Text/Table/Multileader Style Managers, View Manager and the XREF dialogs are narrowed to their official layouts and stripped of extra notes; unmodeled options appear disabled."
+          ]
+        }
+      ]
+    },
+    {
       "version": "v0.1.24",
       "title": "yacr v0.1.24",
       "date": "2026-12-13",
