@@ -17,6 +17,7 @@ pub(crate) fn plot_visible(database: &cad_db::DrawingDatabase, entity: &cad_db::
 /// cannot disagree about global off/frozen layers, baked `invisible` entities
 /// or block members on an effectively hidden layer.
 #[cfg(not(target_arch = "wasm32"))]
+#[allow(dead_code)]
 pub(crate) fn plot_representation(
     registry: &cad_representation::ProviderRegistry,
     database: &cad_db::DrawingDatabase,

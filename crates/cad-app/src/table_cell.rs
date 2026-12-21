@@ -179,8 +179,7 @@ pub fn table_cell_at(
 fn index_along(value: f64, extents: impl Iterator<Item = f64>, axis: &str) -> CadResult<usize> {
     let mut start = 0.0;
     let mut total = 0.0;
-    let mut index = 0usize;
-    for extent in extents {
+    for (index, extent) in extents.enumerate() {
         let extent = if extent.is_finite() && extent > 0.0 {
             extent
         } else {
@@ -191,7 +190,6 @@ fn index_along(value: f64, extents: impl Iterator<Item = f64>, axis: &str) -> Ca
             return Ok(index);
         }
         start += extent;
-        index += 1;
     }
     Err(refusal(
         "tablecell.out_of_range",

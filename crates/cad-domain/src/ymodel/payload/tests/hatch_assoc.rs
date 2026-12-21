@@ -116,7 +116,8 @@ fn an_absent_or_null_assoc_key_decodes_to_none() {
 #[test]
 fn a_malformed_assoc_record_is_refused() {
     let base = encoded(hatch_with(Some(association())));
-    let cases: Vec<(&str, Box<dyn Fn(&mut Value)>)> = vec![
+    type Mutation = (&'static str, Box<dyn Fn(&mut Value)>);
+    let cases: Vec<Mutation> = vec![
         (
             "loop index out of range",
             Box::new(|value| value["assoc"]["paths"][0]["loop_index"] = Value::from(1)),

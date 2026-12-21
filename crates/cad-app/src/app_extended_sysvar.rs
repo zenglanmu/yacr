@@ -435,7 +435,7 @@ impl Application {
             ));
         };
         let name = name.trim().to_ascii_uppercase();
-        if self.workspace.documents.get(&command.document).is_none() {
+        if !self.workspace.documents.contains_key(&command.document) {
             // No document means no paper layout and no current viewport: the
             // documented `VPLAYEROVERRIDES` read is `0`, never a fabricated
             // viewport. `VPLAYEROVERRIDESMODE` is a session mirror and reports

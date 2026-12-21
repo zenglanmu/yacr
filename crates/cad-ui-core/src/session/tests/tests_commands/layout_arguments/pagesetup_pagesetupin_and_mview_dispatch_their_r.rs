@@ -254,10 +254,9 @@ pub(crate) fn pagesetup_writes_a_quoted_layout_and_paper_name_verbatim() {
 #[test]
 pub(crate) fn setvar_and_sysvdlg_maxactvp_write_the_drawing_header() {
     let session = session_with_layouts(&[(2, "SheetOne", None)]);
-    let report = session
+    session
         .command("SETVAR MAXACTVP")
         .expect("SETVAR MAXACTVP reports the header value");
-    let _ = report;
     session
         .command("SETVAR MAXACTVP 2")
         .expect("SETVAR MAXACTVP writes the header");

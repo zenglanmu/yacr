@@ -4,6 +4,14 @@
 //! block definitions → proxy supplement → normalise into the database. The
 //! library is never modified and nothing here assumes internal hooks.
 
+#![allow(
+    clippy::too_many_arguments,
+    clippy::type_complexity,
+    clippy::field_reassign_with_default,
+    clippy::large_enum_variant,
+    clippy::if_same_then_else
+)]
+
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::io::Cursor;
 
@@ -355,6 +363,7 @@ struct ImporterBuilder<'a> {
     /// HATCH boundary associations read from the source record (`71`/`97`/`330`),
     /// awaiting the post-pass that resolves each boundary handle to an imported
     /// `EntityId`: `(source hatch handle, [(loop index, boundary handles)])`.
+    #[allow(clippy::type_complexity)]
     hatch_assoc_pending: Vec<(u64, Vec<(usize, Vec<u64>)>)>,
     /// Materialised member ids of each host block, used when an xref block's
     /// definition is replaced with the merged member list.

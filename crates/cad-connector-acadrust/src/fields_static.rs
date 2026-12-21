@@ -549,14 +549,7 @@ impl<'a> ImporterBuilder<'a> {
             self.field_tally
                 .record_host(kind, handle, &entry.handles, 0)
         };
-        if first {
-            for evaluator in &entry.unknown_evaluators {
-                self.field_tally.record_unknown(evaluator, handle);
-            }
-            for note in &malformed {
-                self.field_tally.record_malformed(note, Some(handle));
-            }
-        } else if modeled {
+        if first || modeled {
             for evaluator in &entry.unknown_evaluators {
                 self.field_tally.record_unknown(evaluator, handle);
             }

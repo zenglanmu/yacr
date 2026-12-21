@@ -205,7 +205,7 @@ impl DrawingDatabase {
         }
         // Longest prefix first so a prefix that is a prefix of another still
         // strips correctly.
-        prefixes.sort_by(|left, right| right.len().cmp(&left.len()));
+        prefixes.sort_by_key(|prefix| std::cmp::Reverse(prefix.len()));
 
         // Owned blocks: the xref provenance block plus every namespaced
         // `<prefix>$0$...` definition the splice created.

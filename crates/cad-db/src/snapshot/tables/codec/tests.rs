@@ -412,7 +412,7 @@ fn dim_style_extended_variables_are_additive_row_fields() {
     let rows = tables.get(TableKind::DimStyles).expect("dimstyle rows");
     let row_named = |name: &str| {
         rows.iter()
-            .find(|row| row["name"] == Value::from(name))
+            .find(|row| row["name"] == name)
             .expect("the named dimstyle row")
             .as_object()
             .expect("a row object")
@@ -437,7 +437,7 @@ fn dim_style_extended_variables_are_additive_row_fields() {
     let mut older = tables.clone();
     let mut older_rows = older.get(TableKind::DimStyles).expect("rows").to_vec();
     for row in &mut older_rows {
-        if row["name"] == Value::from("Fancy") {
+        if row["name"] == "Fancy" {
             let object = row.as_object_mut().expect("a row object");
             for key in EXTENDED {
                 object.remove(key);
@@ -463,7 +463,7 @@ fn dim_style_extended_variables_are_additive_row_fields() {
     let mut broken_rows = broken.get(TableKind::DimStyles).expect("rows").to_vec();
     broken_rows
         .iter_mut()
-        .find(|row| row["name"] == Value::from("Fancy"))
+        .find(|row| row["name"] == "Fancy")
         .expect("the Fancy row")
         .as_object_mut()
         .expect("a row object")

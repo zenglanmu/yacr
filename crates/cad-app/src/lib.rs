@@ -5,6 +5,14 @@
 //! enforced here at the command layer, not by hiding UI buttons.
 
 #![allow(unused_imports, unused_macros)]
+#![allow(
+    clippy::too_many_arguments,
+    clippy::type_complexity,
+    clippy::field_reassign_with_default,
+    clippy::large_enum_variant,
+    clippy::if_same_then_else
+)]
+
 use cad_db::{ChangeSet, DrawingDatabase, MeasurementAlgorithm, MeasurementRecord};
 use cad_domain::*;
 use cad_history::History;

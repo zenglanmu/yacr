@@ -531,9 +531,7 @@ pub fn normalize_drawing_path(raw: &str) -> Option<String> {
         match segment {
             "" | "." => {}
             ".." => {
-                if segments.pop().is_none() {
-                    return None;
-                }
+                segments.pop()?;
             }
             other => segments.push(other),
         }

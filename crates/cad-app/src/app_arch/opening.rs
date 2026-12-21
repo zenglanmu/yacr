@@ -667,10 +667,7 @@ fn opening_boundary_marker(
 
 /// The typed payload that matches this hosting kind; another kind's payload is
 /// refused by name rather than reinterpreted.
-fn hosted_input<'a>(
-    kind: OpeningKind,
-    payload: &'a CommandPayload,
-) -> Option<&'a HostedOpeningInput> {
+fn hosted_input(kind: OpeningKind, payload: &CommandPayload) -> Option<&HostedOpeningInput> {
     match (kind, payload) {
         (OpeningKind::Door, CommandPayload::Architecture(ArchCommand::Door(input)))
         | (OpeningKind::Window, CommandPayload::Architecture(ArchCommand::Window(input)))

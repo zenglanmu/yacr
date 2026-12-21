@@ -223,10 +223,12 @@ pub fn inspect_design_center_content(
         DrawingFormat::Dxf => "dxf",
     };
 
-    let mut limits = ImportLimits::default();
     // The caller already bounded the bytes; never re-impose a tighter or looser
     // file bound inside the temporary import.
-    limits.max_file_bytes = bytes.len();
+    let limits = ImportLimits {
+        max_file_bytes: bytes.len(),
+        ..Default::default()
+    };
     let request = ImportRequest {
         document: DocumentId(1),
         database: DatabaseId(1),

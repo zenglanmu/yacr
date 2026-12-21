@@ -1,5 +1,13 @@
 //! Platform-independent identities and semantic contracts.
 #![allow(unused_imports, unused_macros)]
+#![allow(
+    clippy::too_many_arguments,
+    clippy::type_complexity,
+    clippy::field_reassign_with_default,
+    clippy::large_enum_variant,
+    clippy::if_same_then_else
+)]
+
 use std::fmt;
 
 pub mod appearance;

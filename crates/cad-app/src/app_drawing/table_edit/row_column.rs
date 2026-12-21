@@ -223,10 +223,9 @@ fn table_from_grid(
             row.cells
                 .iter()
                 .enumerate()
-                .filter_map(move |(column_index, cell)| {
-                    cell.margins
-                        .has_override()
-                        .then(|| ((row_index, column_index), domain_margins(cell.margins)))
+                .filter(|(_, cell)| cell.margins.has_override())
+                .map(move |(column_index, cell)| {
+                    ((row_index, column_index), domain_margins(cell.margins))
                 })
         })
         .collect();

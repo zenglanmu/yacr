@@ -4,7 +4,6 @@
 //! bytes are real encrypted-XML DST files produced by the library that parses
 //! them. No real-world DST sample is required for these contract tests.
 
-use super::*;
 use crate::sheet_set::{
     inspect_sheet_set, SheetSetNodeInspection, SHEET_SET_INVALID_FORMAT,
     SHEET_SET_UNSUPPORTED_FORMAT,

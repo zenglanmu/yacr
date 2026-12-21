@@ -348,7 +348,7 @@ use super::*;
             "true_color" => color.true_color.map_or(Value::Null, Value::from),
         }
     }
-    pub(crate) fn decode_mleader_color(value: &Value, field: &str) -> Result<MLeaderColor, String> {
+    pub(crate) fn decode_mleader_color(value: &Value, _field: &str) -> Result<MLeaderColor, String> {
         let mut reader = Reader::new(value, "mleader_color")?;
         let index = reader.optional("index", |value| {
             let raw = value

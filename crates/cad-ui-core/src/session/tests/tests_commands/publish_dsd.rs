@@ -646,7 +646,7 @@ fn publish_dsd_refuses_setup_3ddwf_and_bad_layouts_before_writing() {
                 dsd.display(),
                 pdf.display()
             ))
-            .expect_err(*code);
+            .expect_err(code);
         assert!(error.contains(*code), "case {index}: {error}");
         assert!(!pdf.exists(), "case {index} wrote no PDF");
     }

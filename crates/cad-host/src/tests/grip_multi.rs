@@ -326,8 +326,8 @@ fn shift_click_with_no_session_keeps_selection_semantics_and_opens_nothing() {
 #[test]
 fn multi_hot_stretch_moves_every_hot_handle_by_the_drag_displacement_in_one_transaction() {
     let (core, line, other) = fixture();
-    let (line_start, line_end) = line_endpoints(&core, line);
-    let (other_start, other_end) = line_endpoints(&core, other);
+    let (_line_start, line_end) = line_endpoints(&core, line);
+    let (_other_start, other_end) = line_endpoints(&core, other);
     let (line_start, other_start) = two_hot_line_starts(&core, line, other);
     assert_eq!(line_start, line_endpoints(&core, line).0);
     assert_eq!(other_start, line_endpoints(&core, other).0);

@@ -245,7 +245,7 @@ impl SolidModeler for FakeInterferenceModeler {
                     },
                     Answer::Unsupported => SolidOutcome::Unsupported {
                         reason: SolidUnsupportedReason {
-                            code: "solid.lift_requires_planar".into(),
+                            code: "solid.lift_requires_planar",
                             operation: request.operation.family(),
                             detail: "the fake kernel cannot lift a curved face".into(),
                         },
@@ -269,7 +269,7 @@ impl SolidModeler for FakeInterferenceModeler {
                 match self.answer {
                     Answer::MassUnsupported => SolidOutcome::Unsupported {
                         reason: SolidUnsupportedReason {
-                            code: "solid.unsupported".into(),
+                            code: "solid.unsupported",
                             operation: request.operation.family(),
                             detail: "the fake kernel cannot integrate the result".into(),
                         },

@@ -190,7 +190,7 @@ fn rotate_commits_the_whole_selection_about_the_base_in_one_transaction() {
 
     // (x, y) rotated +90° about the origin is (−y, x).
     let (new_start, new_end) = endpoints(&core, line);
-    assert_point(new_start, p(start.y * -1.0, start.x), "line start");
+    assert_point(new_start, p(-start.y, start.x), "line start");
     assert_point(new_end, p(-end.y, end.x), "line end");
     let (new_other_start, new_other_end) = endpoints(&core, other);
     assert_point(

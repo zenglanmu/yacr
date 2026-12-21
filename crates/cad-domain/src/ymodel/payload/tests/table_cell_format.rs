@@ -153,7 +153,8 @@ fn malformed_cell_format_or_state_is_refused() {
     base.format = TableCellFormat::new("Decimal Number", "Unitless", "%lu2%pr1");
     base.state = TableCellState::CONTENT_LOCKED;
     let value = encoded(table_with(base));
-    let cases: Vec<(&str, Box<dyn Fn(&mut Value)>)> = vec![
+    type Mutation = (&'static str, Box<dyn Fn(&mut Value)>);
+    let cases: Vec<Mutation> = vec![
         (
             "format missing format_string",
             Box::new(|value| {

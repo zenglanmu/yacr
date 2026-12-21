@@ -3,7 +3,6 @@
 //! Fixtures are built with acadrust's own `PlotStyleTable::to_bytes`, so the
 //! bytes are real CTB/STB files (60-byte header + zlib-compressed text body).
 
-use super::*;
 use crate::plot_style::{
     inspect_plot_style_table, PLOT_STYLE_FORMAT_MISMATCH, PLOT_STYLE_INVALID_FORMAT,
     PLOT_STYLE_UNSUPPORTED_FORMAT,

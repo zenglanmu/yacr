@@ -5,6 +5,14 @@
 //! and every commit raises the database revision and publishes an ordered
 //! [`ChangeSet`].
 
+#![allow(
+    clippy::too_many_arguments,
+    clippy::type_complexity,
+    clippy::field_reassign_with_default,
+    clippy::large_enum_variant,
+    clippy::if_same_then_else
+)]
+
 mod bim;
 mod bounds;
 mod builder;

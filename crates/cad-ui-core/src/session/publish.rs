@@ -176,9 +176,7 @@ pub fn parse_publish_argument(argument: &str) -> Result<PublishArguments, String
     // a plain keyword there that is not a `.pdf` path (`PUBLISH PDF DWF`) also
     // names that form instead of being reported as a broken path.
     let option_reason = tokens.get(1).and_then(|token| {
-        if token.starts_with('-') {
-            unsupported_publish_form(token)
-        } else if super::exportpdf::parse_exportpdf_argument(token).is_none() {
+        if token.starts_with('-') || super::exportpdf::parse_exportpdf_argument(token).is_none() {
             unsupported_publish_form(token)
         } else {
             None

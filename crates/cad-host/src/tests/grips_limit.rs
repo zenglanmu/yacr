@@ -256,7 +256,7 @@ fn a_locked_layer_loses_only_its_own_grips_and_unlocking_restores_them() {
         ),
     ] {
         assert!(
-            !positions.iter().any(|marker| *marker == position),
+            !positions.contains(&position),
             "the {what} handle of a locked-layer object must not be drawn"
         );
     }
@@ -273,7 +273,7 @@ fn a_locked_layer_loses_only_its_own_grips_and_unlocking_restores_them() {
         ),
     ] {
         assert!(
-            positions.iter().any(|marker| *marker == position),
+            positions.contains(&position),
             "the {what} handle of the unlocked object must stay: {positions:?}"
         );
     }

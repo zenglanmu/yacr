@@ -137,7 +137,6 @@ pub fn evaluate_field_code(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::collections::BTreeMap;
 
     fn metadata() -> DocumentMetadata {
         let mut metadata = DocumentMetadata::default();

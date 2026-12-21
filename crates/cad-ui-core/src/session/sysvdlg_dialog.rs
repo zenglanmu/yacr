@@ -208,12 +208,13 @@ impl CadSession {
                         .trim()
                         .eq_ignore_ascii_case("VPLAYEROVERRIDES") =>
             {
-                self.refuse_argument(format!(
+                self.refuse_argument(
                     "sysvdlg.read_only_variable: VPLAYEROVERRIDES is read-only (whether the \
                      current paper layout's current viewport stores a layer override); use \
                      `SYSVDLG VPLAYEROVERRIDES` to read it and `VPLAYER FREEZE|THAW` to change \
                      overrides — nothing was written"
-                ))
+                        .to_string(),
+                )
             }
             SysVarDialogArgument::Apply(assignments) => self.dispatch_typed_argument(
                 SYSVDLG_SELECTOR,

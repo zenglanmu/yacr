@@ -89,11 +89,9 @@ impl Application {
         let mut inserted: Vec<cad_db::DbEntity> = Vec::with_capacity(sources.len());
         let mut skipped_viewport_frames = 0usize;
         for before in sources {
-            if before.object.type_key == "AcDbViewport" {
-                if !linked_frames.contains(&before.id) {
-                    skipped_viewport_frames += 1;
-                    continue;
-                }
+            if before.object.type_key == "AcDbViewport" && !linked_frames.contains(&before.id) {
+                skipped_viewport_frames += 1;
+                continue;
             }
             let new_id = candidate.allocate_entity_id();
             let source_entity_id = before.id;

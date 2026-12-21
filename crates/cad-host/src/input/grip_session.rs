@@ -181,9 +181,7 @@ impl HostCore {
         }
         // A stale hot handle (something else moved the geometry) would make the
         // release refuse with `grip.stale_handle`; do not promise its preview.
-        if self.live_session_grips(&session).is_none() {
-            return None;
-        }
+        self.live_session_grips(&session)?;
         let mode = session.mode();
         let copy = session.copy();
         if session.hot_count() > 1 && (!session.mode_is_multi_wired() || mode == GripMode::Stretch)

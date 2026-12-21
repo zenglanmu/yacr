@@ -681,7 +681,7 @@ fn block_attributes_project_definitions_and_the_selected_insert() {
     // No selection: the block rows stay, `selectedInsert` is omitted (never an
     // empty object that could be mistaken for a selected reference).
     select(&session, &[]);
-    let cleared = serde_json::to_value(&session.snapshot(None, None, 0)).unwrap();
+    let cleared = serde_json::to_value(session.snapshot(None, None, 0)).unwrap();
     assert_eq!(cleared["blockAttributes"]["blocks"][0]["name"], "TITLE");
     assert!(cleared["blockAttributes"].get("selectedInsert").is_none());
 }

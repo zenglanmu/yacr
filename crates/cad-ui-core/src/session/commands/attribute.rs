@@ -434,12 +434,14 @@ pub fn parse_battman_settings(argument: &str) -> Option<bool> {
 }
 
 /// Parse the subcommand part of `BATTMAN EDIT <block> <tag> [options]`.
+#[allow(dead_code)]
 pub fn parse_battman_edit(argument: &str) -> Option<AttributeManagerEditCommand> {
     let tokens = split_quoted_tokens(argument)?;
     parse_battman_edit_tokens(&tokens)
 }
 
 /// Parse `BATTMAN REMOVE <block> <tag>`.
+#[allow(dead_code)]
 pub fn parse_battman_remove(argument: &str) -> Option<AttributeManagerRemoveCommand> {
     let tokens = split_quoted_tokens(argument)?;
     parse_battman_remove_tokens(&tokens)

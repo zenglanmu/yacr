@@ -21,7 +21,7 @@ fn store_allowing_grip() -> ViewerConfigStore {
 fn the_grip_limit_defaults_to_one_hundred_and_round_trips_the_leaf() {
     let config = ViewerConfig::default();
     assert_eq!(config.view.grip.obj_limit, 100);
-    let value = serde_json::to_value(&config.view.grip).expect("serializes");
+    let value = serde_json::to_value(config.view.grip).expect("serializes");
     assert_eq!(value, json!({ "objLimit": 100, "size": 5 }));
     let decoded: ViewGrip = serde_json::from_value(json!({ "objLimit": 7 })).expect("decodes");
     assert_eq!(decoded.obj_limit, 7);

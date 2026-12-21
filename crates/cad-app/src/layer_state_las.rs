@@ -260,7 +260,7 @@ pub fn decode_layer_state_las(bytes: &[u8]) -> Result<LasLayerState, LasError> {
     if lines.last().is_some_and(|(_, line)| line.is_empty()) {
         lines.pop();
     }
-    if lines.len() % 2 != 0 {
+    if !lines.len().is_multiple_of(2) {
         return Err(LasError::new(
             "las.odd_lines",
             lines.last().map(|(line, _)| *line).unwrap_or(1),

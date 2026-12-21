@@ -517,7 +517,8 @@ mod tests {
     #[test]
     fn xdata_is_an_optional_trailer_after_the_records() {
         let plain = record(0x2c);
-        let plain_frame = encode_records_frame(3, 3, &[plain.clone()]).expect("plain frame");
+        let plain_frame =
+            encode_records_frame(3, 3, std::slice::from_ref(&plain)).expect("plain frame");
         assert!(!plain_frame
             .windows(4)
             .any(|window| window == RECORDS_XDATA_MAGIC.to_le_bytes()));

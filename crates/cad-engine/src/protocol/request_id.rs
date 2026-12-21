@@ -14,6 +14,7 @@ pub enum RequestOrigin {
     Script,
     Platform,
 }
+#[allow(clippy::large_enum_variant)]
 pub enum EngineRequest {
     Command(Command),
     Interaction(InteractionRequest),

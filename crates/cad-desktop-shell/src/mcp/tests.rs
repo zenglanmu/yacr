@@ -297,7 +297,7 @@ fn stop_yields_stopped_status_and_poll_returns_stopped() {
     assert_eq!(poll, "mcp.stopped");
     // Stopping an already stopped server is idempotent.
     let again = cad_mcp_stop_impl(&shared).expect("second stop");
-    assert_eq!(again.running, false);
+    assert!(!again.running);
     assert!(again.supported);
 }
 

@@ -72,7 +72,7 @@ fn additional_angles_are_capped_validated_and_round_trip_as_a_list() {
             "{refused:?} is refused"
         );
     }
-    let too_many: Vec<f64> = (0..11).map(|index| f64::from(index)).collect();
+    let too_many: Vec<f64> = (0..11).map(f64::from).collect();
     assert_eq!(
         SessionState::parse_polar_additional(&too_many_text(&too_many)),
         None

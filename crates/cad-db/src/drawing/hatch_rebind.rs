@@ -156,6 +156,7 @@ fn resolve<'a>(
     }
 }
 
+#[allow(clippy::large_enum_variant)]
 enum Rebuild {
     Updated(HatchGeometry),
     Lost,
@@ -707,11 +708,7 @@ fn boundaries_on_plane(plane: &HatchPlane, shapes: &[Shape], stitched: &[Stitche
     let tolerance = PLANE_TOLERANCE * (1.0 + magnitude);
     let on_plane = |point: Point3| (dot(point, normal) - plane.elevation).abs() <= tolerance;
     for shape in shapes {
-        if !shape
-            .plane_points()
-            .into_iter()
-            .all(|point| on_plane(point))
-        {
+        if !shape.plane_points().into_iter().all(on_plane) {
             return false;
         }
     }

@@ -266,7 +266,9 @@ pub(crate) fn parse_clip_points(rest: &str, prefix: &str) -> Result<Vec<Point3>,
         ));
     }
     Ok(numbers
-        .chunks_exact(2)
+        .as_chunks::<2>()
+        .0
+        .iter()
         .map(|pair| Point3 {
             x: pair[0],
             y: pair[1],

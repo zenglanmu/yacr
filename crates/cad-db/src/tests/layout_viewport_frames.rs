@@ -9,7 +9,7 @@ fn point(x: f64, y: f64) -> Point3 {
     Point3 { x, y, z: 0.0 }
 }
 
-fn frame_entity(id: u128, layout: u128, type_key: &str, space: SpaceId) -> DbEntity {
+fn frame_entity(id: u128, _layout: u128, type_key: &str, space: SpaceId) -> DbEntity {
     DbEntity {
         object: DbObject {
             id: ObjectId(id),

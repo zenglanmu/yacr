@@ -285,7 +285,7 @@ pub fn polar_increment_is_valid(increment: f64) -> bool {
 /// refused rather than wrapped, so a stored angle is always the angle that was
 /// typed.
 pub fn additional_angle_is_valid(angle: f64) -> bool {
-    angle.is_finite() && angle >= 0.0 && angle < 360.0
+    angle.is_finite() && (0.0..360.0).contains(&angle)
 }
 
 /// Whether `distance` is an acceptable `POLARDIST` value: finite and `>= 0`

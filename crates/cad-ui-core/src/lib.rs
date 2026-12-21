@@ -1,3 +1,4 @@
+#![allow(clippy::field_reassign_with_default)]
 //! UI-framework-independent shared layer for the CAD hosts.
 //!
 //! `cad-ui-core` holds the pieces a UI host needs that carry **no** windowing

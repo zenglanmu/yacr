@@ -36,7 +36,7 @@ impl Application {
         command: &Command,
     ) -> CadResult<CommandOutcome> {
         if let CommandPayload::SysVarDialog(SysVarDialogCommand::Read(name)) = &command.payload {
-            if self.workspace.documents.get(&command.document).is_none() {
+            if !self.workspace.documents.contains_key(&command.document) {
                 let message = if name.trim().eq_ignore_ascii_case("VPLAYEROVERRIDES") {
                     Some(
                         "SYSVDLG VPLAYEROVERRIDES = 0 (integer); no document is open, so there \
@@ -770,7 +770,7 @@ impl ParsedAssignments {
                     let expected = format!("one integer in {}", setting.range_text());
                     let parsed_value = setting
                         .parse_value(value)
-                        .ok_or_else(|| invalid_value(&name, value, &expected))?;
+                        .ok_or_else(|| invalid_value(name, value, &expected))?;
                     match setting {
                         DynInputSetting::PiVis => parsed.dyn_pi_vis = Some(parsed_value),
                         DynInputSetting::PiCoords => parsed.dyn_pi_coords = Some(parsed_value),

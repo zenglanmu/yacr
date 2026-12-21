@@ -144,23 +144,22 @@ pub(super) fn edit(app: &mut Application, command: &Command) -> CadResult<Comman
 
     if let Some(requested) = payload.new_tag.as_deref() {
         let tag = validated_tag(requested)?;
-        if !tags_equal(&old_definition.tag, &tag) {
-            if current
+        if !tags_equal(&old_definition.tag, &tag)
+            && current
                 .iter()
                 .enumerate()
                 .any(|(other_index, (_, definition))| {
                     other_index != index && tags_equal(&definition.tag, &tag)
                 })
-            {
-                return Err(refusal(
-                    "duplicate_tag",
-                    format!(
-                        "block '{}' already defines attribute tag '{tag}'; tags are unique \
-                         case-insensitively inside one block",
-                        payload.block
-                    ),
-                ));
-            }
+        {
+            return Err(refusal(
+                "duplicate_tag",
+                format!(
+                    "block '{}' already defines attribute tag '{tag}'; tags are unique \
+                     case-insensitively inside one block",
+                    payload.block
+                ),
+            ));
         }
         if old_definition.tag != tag {
             if old_definition.flags.constant {

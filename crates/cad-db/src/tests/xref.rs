@@ -207,8 +207,10 @@ fn detach_db() -> (DrawingDatabase, ExternalReference) {
             visible: true,
         })
         .unwrap();
-    let mut attributes = LayerAttributes::default();
-    attributes.xref_dependent = true;
+    let attributes = LayerAttributes {
+        xref_dependent: true,
+        ..Default::default()
+    };
     builder
         .set_layer_attributes(LayerId(2), attributes)
         .unwrap();

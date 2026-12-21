@@ -332,10 +332,7 @@ fn psetupin_list_reads_the_source_library_and_import_merges_it() {
         .page_setups()
         .import
         .expect("the list produced import state");
-    assert!(
-        status.applied == false && status.active == false,
-        "{status:?}"
-    );
+    assert!(!status.applied && !status.active, "{status:?}");
     assert!(status.error.is_none(), "{status:?}");
     assert_eq!(status.source_path.as_deref(), Some("/tmp/source.ymodel"));
     assert_eq!(
