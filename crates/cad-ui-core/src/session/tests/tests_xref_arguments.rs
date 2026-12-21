@@ -1,4 +1,4 @@
-//! The typed `-XREF DETACH|UNLOAD|RELOAD|PATH|ATTACH` line, at the grammar/router
+//! The typed `-XREF DETACH|UNLOAD|BIND|RELOAD|PATH|ATTACH` line, at the grammar/router
 //! boundary.
 //!
 //! `-XREF` stays the canonical selector: a bare `-XREF` keeps its read-only
@@ -43,6 +43,40 @@ fn parses_detach_names_quote_aware_with_the_d_abbreviation() {
 }
 
 #[test]
+fn parses_bind_names_quote_aware_with_the_b_abbreviation() {
+    assert_eq!(
+        parse_dash_xref_argument("BIND XREF-A"),
+        Some(DashXrefArgument::Bind(vec!["XREF-A".to_string()]))
+    );
+    assert_eq!(
+        parse_dash_xref_argument("bind \"SITE PLAN\" XREF-B"),
+        Some(DashXrefArgument::Bind(vec![
+            "SITE PLAN".to_string(),
+            "XREF-B".to_string()
+        ]))
+    );
+    assert_eq!(
+        parse_dash_xref_argument("  B \"A B\" C  "),
+        Some(DashXrefArgument::Bind(vec![
+            "A B".to_string(),
+            "C".to_string()
+        ]))
+    );
+    // Duplicates are kept for the application to apply once.
+    assert_eq!(
+        parse_dash_xref_argument("BIND XREF-A XREF-A"),
+        Some(DashXrefArgument::Bind(vec![
+            "XREF-A".to_string(),
+            "XREF-A".to_string()
+        ]))
+    );
+    assert_eq!(parse_dash_xref_argument("BIND"), None);
+    assert_eq!(parse_dash_xref_argument("BIND \"\""), None);
+    assert_eq!(parse_dash_xref_argument("BIND \"unbalanced"), None);
+    assert_eq!(parse_dash_xref_argument("B"), None);
+}
+
+#[test]
 fn parses_unload_names_quote_aware_with_the_u_abbreviation() {
     assert_eq!(
         parse_dash_xref_argument("UNLOAD XREF-A"),
@@ -80,7 +114,6 @@ fn refuses_missing_names_unbalanced_quotes_and_other_options() {
     assert_eq!(parse_dash_xref_argument("UNLOAD"), None);
     assert_eq!(parse_dash_xref_argument("UNLOAD \"\""), None);
     assert_eq!(parse_dash_xref_argument("UNLOAD \"unbalanced"), None);
-    assert_eq!(parse_dash_xref_argument("BIND XREF-A"), None);
     assert_eq!(parse_dash_xref_argument("RELOAD"), None);
     assert_eq!(parse_dash_xref_argument("RELOAD \"\""), None);
     assert_eq!(parse_dash_xref_argument("RELOAD \"unbalanced"), None);
@@ -144,6 +177,7 @@ fn refuses_missing_names_unbalanced_quotes_and_other_options() {
     assert!(reason.contains("xref.detach_invalid_argument"), "{reason}");
     assert!(reason.contains("Nothing was changed"), "{reason}");
     assert!(reason.contains("UNLOAD"), "{reason}");
+    assert!(reason.contains("BIND"), "{reason}");
     assert!(reason.contains("RELOAD"), "{reason}");
     assert!(reason.contains("PATH"), "{reason}");
     assert!(reason.contains("ATTACH"), "{reason}");
@@ -256,6 +290,18 @@ fn typed_line_is_admitted_only_with_a_detach_or_unload_argument() {
     assert_eq!(
         typed_command_argument("-XREF UNLOAD XREF-A"),
         Some((DASH_XREF_SELECTOR, "UNLOAD XREF-A"))
+    );
+    assert_eq!(
+        typed_command_argument("-XREF BIND XREF-A"),
+        Some((DASH_XREF_SELECTOR, "BIND XREF-A"))
+    );
+    assert_eq!(
+        typed_command_argument("-XREF B \"SITE PLAN\" OTHER"),
+        Some((DASH_XREF_SELECTOR, "B \"SITE PLAN\" OTHER"))
+    );
+    assert_eq!(
+        crate::shell::check_command(true, false, 0, "-XREF BIND XREF-A").as_deref(),
+        Ok("-XREF BIND XREF-A")
     );
     assert_eq!(
         typed_command_argument("-XREF UNLOAD \"SITE PLAN\""),

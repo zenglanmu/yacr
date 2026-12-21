@@ -1,8 +1,8 @@
-//! The typed `-XREF DETACH|UNLOAD|RELOAD|PATH|ATTACH` line: the runtime
+//! The typed `-XREF DETACH|UNLOAD|BIND|RELOAD|PATH|ATTACH` line: the runtime
 //! external-reference write grammar.
 //!
-//! `-XREF` stays the canonical selector; `DETACH`, `UNLOAD`, `RELOAD`, `PATH`
-//! and `ATTACH` are argument forms, never new commands. A bare `-XREF` keeps
+//! `-XREF` stays the canonical selector; `DETACH`, `UNLOAD`, `BIND`, `RELOAD`,
+//! `PATH` and `ATTACH` are argument forms, never new commands. A bare `-XREF` keeps
 //! its read-only report (it never reaches this module). The grammar is
 //! quote-aware: `-XREF RELOAD "SITE PLAN" OTHER` yields the names `SITE PLAN`
 //! and `OTHER`, `-XREF PATH "SITE PLAN" "refs\new.dwg"` yields the name and new
@@ -38,6 +38,8 @@ pub const DASH_XREF_SELECTOR: &str = "-XREF";
 pub enum DashXrefArgument {
     /// `-XREF DETACH <name...>` (or the `D` abbreviation).
     Detach(Vec<String>),
+    /// `-XREF BIND <name...>` (or the `B` abbreviation).
+    Bind(Vec<String>),
     /// `-XREF UNLOAD <name...>` (or the `U` abbreviation).
     Unload(Vec<String>),
     /// `-XREF RELOAD <name...>` (or the `R` abbreviation).
@@ -56,7 +58,8 @@ pub enum DashXrefArgument {
     },
 }
 
-/// Parse `-XREF DETACH|UNLOAD|RELOAD|PATH|ATTACH ...` (case-insensitive keywords,
+/// Parse `-XREF DETACH|UNLOAD|BIND|RELOAD|PATH|ATTACH ...` (case-insensitive
+/// keywords,
 /// first-letter abbreviations included).
 ///
 /// Returns the names in the order typed; duplicate names are kept and the
@@ -66,11 +69,12 @@ pub fn parse_dash_xref_argument(argument: &str) -> Option<DashXrefArgument> {
     let tokens = split_quoted_tokens(argument.trim())?;
     let option = tokens.first()?.trim();
     let detach = option.eq_ignore_ascii_case("DETACH") || option.eq_ignore_ascii_case("D");
+    let bind = option.eq_ignore_ascii_case("BIND") || option.eq_ignore_ascii_case("B");
     let unload = option.eq_ignore_ascii_case("UNLOAD") || option.eq_ignore_ascii_case("U");
     let reload = option.eq_ignore_ascii_case("RELOAD") || option.eq_ignore_ascii_case("R");
     let path = option.eq_ignore_ascii_case("PATH") || option.eq_ignore_ascii_case("P");
     let attach = option.eq_ignore_ascii_case("ATTACH") || option.eq_ignore_ascii_case("A");
-    if !detach && !unload && !reload && !path && !attach {
+    if !detach && !bind && !unload && !reload && !path && !attach {
         return None;
     }
     if attach {
@@ -172,7 +176,9 @@ pub fn parse_dash_xref_argument(argument: &str) -> Option<DashXrefArgument> {
     if names.is_empty() || names.iter().any(|name| name.trim().is_empty()) {
         return None;
     }
-    Some(if unload {
+    Some(if bind {
+        DashXrefArgument::Bind(names)
+    } else if unload {
         DashXrefArgument::Unload(names)
     } else if reload {
         DashXrefArgument::Reload(names)
@@ -184,9 +190,9 @@ pub fn parse_dash_xref_argument(argument: &str) -> Option<DashXrefArgument> {
 /// The stable refusal for a `-XREF` argument outside the grammar.
 pub fn invalid_dash_xref_argument_reason(text: &str) -> String {
     format!(
-        "xref.detach_invalid_argument: -XREF takes DETACH <name...>, UNLOAD <name...>, RELOAD \
-         <name...>, PATH <name> <newpath> or ATTACH <name> <path> [ATTACH|OVERLAY] [SCALE s] \
-         [ROTATE deg] [INSERT x y]; got `{}`. Nothing was changed.",
+        "xref.detach_invalid_argument: -XREF takes DETACH <name...>, UNLOAD <name...>, BIND \
+         <name...>, RELOAD <name...>, PATH <name> <newpath> or ATTACH <name> <path> \
+         [ATTACH|OVERLAY] [SCALE s] [ROTATE deg] [INSERT x y]; got `{}`. Nothing was changed.",
         text.trim()
     )
 }
@@ -196,6 +202,7 @@ impl CadSession {
     pub(super) fn dash_xref_argument(&self, argument: &str, text: &str) -> Result<(), String> {
         let payload = match parse_dash_xref_argument(argument) {
             Some(DashXrefArgument::Detach(names)) => CommandPayload::XrefDetach(names),
+            Some(DashXrefArgument::Bind(names)) => CommandPayload::XrefBind(names),
             Some(DashXrefArgument::Unload(names)) => CommandPayload::XrefUnload(names),
             Some(DashXrefArgument::Reload(names)) => CommandPayload::XrefRuntime(
                 self.runtime_xref_payload(XrefRuntimeAction::Reload { names }),

@@ -965,6 +965,8 @@ pub enum CommandPayload {
     XrefDetach(Vec<String>),
     /// `-XREF UNLOAD <name...>`: keep rows/blocks/layers/members, hide instances via status.
     XrefUnload(Vec<String>),
+    /// `-XREF BIND <name...>`: rename a loaded direct reference's namespaced blocks/layers into local symbols and remove its xref row.
+    XrefBind(Vec<String>),
     /// `-XREF RELOAD <name...>` / `-XREF PATH <name> <newpath>`: runtime re-read + re-splice (one transaction / undo).
     XrefRuntime(XrefRuntimeCommand),
     /// Solid-edit payloads (exact body + pick seed; edge for `CHAMFEREDGE`/`FILLETEDGE`, face for `PRESSPULL`).

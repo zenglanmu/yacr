@@ -21,8 +21,13 @@
 //! builder-independent merge entry. Runtime **attach** creates a new directly
 //! attached (or overlay) row, block, namespaced layers/members and placement
 //! `INSERT` through the same merge entry and combined drawing-changes path
-//! (`XrefPatch` before `None` → after `Some`). Bind is still unimplemented and
-//! refuses by name. The persisted row shape is unchanged (no minor bump).
+//! (`XrefPatch` before `None` → after `Some`). **Bind** renames the loaded direct
+//! reference's namespaced `<name>$0$...` blocks and `<name>|...` layers into the
+//! local namespace and removes the row through
+//! [`DrawingDatabase::plan_xref_bind`] plus the combined drawing-changes path
+//! (the manifest in [`crate::xref_bind`]); nested/unloaded/opaque/dynamic/
+//! unresolved-symbol cases refuse with zero writes. The persisted row shape is
+//! unchanged (no minor bump).
 
 use std::collections::BTreeSet;
 
@@ -193,7 +198,7 @@ impl crate::DrawingDatabase {
     /// Resolve one xref name for a runtime write (`detach`/`unload`): exact
     /// match first, then a unique ASCII case-insensitive match. Unknown and
     /// ambiguous names refuse by name with the operation's stable code prefix.
-    pub(crate) fn resolve_xref_named(
+    pub fn resolve_xref_named(
         &self,
         name: &str,
         operation: &str,

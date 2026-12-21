@@ -30,8 +30,11 @@
 //! transaction / one undo step through [`crate::app_xref`] /
 //! [`crate::app_xref_reload`]; attach creates a new directly attached (or
 //! overlay) reference, its block/layers/members, the xref row and a placement
-//! INSERT in one transaction through [`crate::app_xref_attach`]. The reports
-//! above stay read-only; `Bind` remains an accurate named refusal.
+//! INSERT in one transaction through [`crate::app_xref_attach`]; binding a
+//! loaded directly attached reference through `-XREF BIND <name...>` renames
+//! its namespaced blocks/layers into local symbols and removes its row through
+//! [`crate::app_xref_bind`]. The reports above stay read-only; `-XREF INSERT`
+//! remains a named refusal.
 
 use super::*;
 use crate::app_reports_ext::{diagnostic, report_outcome};
@@ -53,14 +56,16 @@ impl Application {
                 CommandPayload::None => self.xref_report(command, XrefReport::DashXRef),
                 CommandPayload::XrefDetach(names) => self.xref_detach(session, command, names),
                 CommandPayload::XrefUnload(names) => self.xref_unload(session, command, names),
+                CommandPayload::XrefBind(names) => self.xref_bind(session, command, names),
                 CommandPayload::XrefRuntime(payload) => {
                     self.xref_runtime(session, command, payload)
                 }
                 _ => Err(CadError::InvalidInput(
-                    "-XREF takes no payload, or one DETACH/UNLOAD/RELOAD names payload or PATH \
-                     pair payload or ATTACH spec payload (-XREF DETACH <name...> / -XREF UNLOAD \
-                     <name...> / -XREF RELOAD <name...> / -XREF PATH <name> <newpath> / -XREF \
-                     ATTACH <name> <path> [ATTACH|OVERLAY] [SCALE s] [ROTATE deg] [INSERT x y])"
+                    "-XREF takes no payload, or one DETACH/UNLOAD/BIND/RELOAD names payload or \
+                     PATH pair payload or ATTACH spec payload (-XREF DETACH <name...> / -XREF \
+                     UNLOAD <name...> / -XREF BIND <name...> / -XREF RELOAD <name...> / -XREF \
+                     PATH <name> <newpath> / -XREF ATTACH <name> <path> [ATTACH|OVERLAY] \
+                     [SCALE s] [ROTATE deg] [INSERT x y])"
                         .into(),
                 )),
             },
@@ -155,10 +160,14 @@ impl Application {
                 "{}: {count} external reference(s) from the drawing's external-reference \
                  table; detaching a directly attached reference is available through \
                  `-XREF DETACH <name...>`, unloading it through `-XREF UNLOAD <name...>`, \
-                 reloading it through `-XREF RELOAD <name...>` and changing its path through \
-                 `-XREF PATH <name> <newpath>`, and attaching a new one through `-XREF ATTACH \
-                 <name> <path> [ATTACH|OVERLAY] [SCALE s] [ROTATE deg] [INSERT x y]` (each one \
-                 transaction / one undo step); binding is NOT IMPLEMENTED in this build",
+                 reloading it through `-XREF RELOAD <name...>`, changing its path through \
+                 `-XREF PATH <name> <newpath>`, attaching a new one through `-XREF ATTACH \
+                 <name> <path> [ATTACH|OVERLAY] [SCALE s] [ROTATE deg] [INSERT x y]`, and \
+                 binding a loaded directly attached one through `-XREF BIND <name...>` (each one \
+                 transaction / one undo step); BIND is a bounded subset: nested, unloaded, \
+                 opaque, dynamic-block, locked, unresolved-style/linetype and shared-block cases \
+                 refuse with zero writes, while local block/layer name conflicts get numeric \
+                 suffixes. `-XREF INSERT` is NOT IMPLEMENTED in this build",
                 report.selector()
             ),
         ));
@@ -201,9 +210,11 @@ impl Application {
                     .into(),
             ));
             diagnostics.push(diagnostic(
-                "classicxref.bind_unsupported",
-                "CLASSICXREF: binding an external reference is NOT IMPLEMENTED in this build; \
-                 direct detach/unload/reload/change-path/attach have write paths"
+                "classicxref.bind_command",
+                "CLASSICXREF: `-XREF BIND <name...>` binds a loaded directly attached external \
+                 reference into local symbols (one transaction / one undo step); nested, \
+                 unloaded, opaque, dynamic-block, locked and unresolved-style/linetype references \
+                 refuse with zero writes; `-XREF INSERT` is NOT IMPLEMENTED in this build"
                     .into(),
             ));
         }
