@@ -1,18 +1,23 @@
-// AutoCAD Page Setup dialog (the Manager's `Modify...` form; also the surface
-// a host/test opens for one layout).
+// Page Setup dialog (the Manager's `Modify...` form; also the surface a
+// host/test opens for one layout).
 //
-// Lists the drawing's paper layouts and edits the layout's stored page setup
-// (paper name, width/height, scale and rotation). Apply dispatches the existing
+// The layout reuses the Plot dialog's official two-column sections: Page setup,
+// Printer/plotter, Paper size, Plot area, Plot offset, Plot scale, Plot style
+// table, Shaded viewport options, Plot options (the five Page Setup rows) and
+// Drawing orientation. The Page setup `Name:` selects the drawing's paper
+// layout and edits its stored page setup (paper name, width/height, scale and
+// rotation). OK dispatches the existing
 // `PAGESETUP <layout> <paper> <width> <height> <num>:<den> <rotation>` command;
 // the host remains the authority for layout resolution, validation, one
-// transaction/undo step and the stored PLOTSETTINGS row.
+// transaction/undo step and the stored PLOTSETTINGS row. The footer is the
+// official OK / Cancel / Help trio.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons.tsx';
 import { Button, IconButton } from './primitives.tsx';
 import { useI18n, useShell } from '../context.ts';
+import { useConfirmDialogFocus } from './confirm-focus.ts';
 import {
-  PAGE_SETUP_ROTATIONS,
   initialPageSetupLayout,
   pageSetupChanged,
   pageSetupCommand,
@@ -22,8 +27,26 @@ import {
   pageSetupLayouts,
 } from '../cad/page-setup.ts';
 import type { PageSetupDraft } from '../cad/page-setup.ts';
-import type { CadLayoutTab } from '../cad/drawing-status.ts';
-import './page-setup.css';
+import {
+  PAGE_SETUP_OPTION_ROWS,
+  PLOT_UNAVAILABLE_KEY,
+  formatPlotScaleNumber,
+  plotOrientation,
+  plotPaperLabel,
+  plotUpsideDown,
+} from '../cad/plot-dialog.ts';
+import { PlotOptionsGroup } from './PlotOptionsGroup.tsx';
+import { PlotStyleSection } from './PlotDialog.tsx';
+import {
+  PlotOrientationSection,
+  PlotPaperSizeSection,
+  PlotPlotAreaSection,
+  PlotPlotOffsetSection,
+  PlotPrinterSection,
+  PlotScaleSection,
+  PlotShadedSection,
+} from './PlotLayoutSections.tsx';
+import './plot-dialog.css';
 
 export interface PageSetupDialogProps {
   readonly onClose: () => void;
@@ -47,13 +70,12 @@ export function PageSetupDialog({ onClose, initialLayout = null }: PageSetupDial
   const [draft, setDraft] = useState<PageSetupDraft | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const firstFieldRef = useRef<HTMLInputElement | null>(null);
-  const sectionRef = useRef<HTMLElement | null>(null);
-  const previousFocusRef = useRef<HTMLElement | null>(null);
+  const [applied, setApplied] = useState(false);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const initialRef = useRef<HTMLButtonElement | null>(null);
   const hasDocument = Boolean(shell.status?.documentLabel) && !shell.status?.loading;
-  const activeLayoutId = shell.status?.activeSpace?.kind === 'paper' ? shell.status.activeSpace.id : null;
 
-  const selectedLayout: CadLayoutTab | null = layouts.find(layout => layout.name === selected) ?? null;
+  const selectedLayout = layouts.find(layout => layout.name === selected) ?? null;
   const paper = selectedLayout?.paper ?? null;
   const values = draft ?? (paper ? pageSetupDraft(paper) : null);
   const layoutError = selectedLayout ? pageSetupLayoutErrorKey(selectedLayout.name) : null;
@@ -67,8 +89,11 @@ export function PageSetupDialog({ onClose, initialLayout = null }: PageSetupDial
   const firstErrorKey = layoutError
     ?? fieldErrors?.paperName ?? fieldErrors?.width ?? fieldErrors?.height
     ?? fieldErrors?.scale ?? fieldErrors?.rotation ?? null;
-  const changed = paper && values && firstErrorKey === null ? pageSetupChanged(paper, values) === true : false;
+  const changed = paper && values && firstErrorKey === null
+    ? pageSetupChanged(paper, values) === true
+    : false;
   const disabled = busy || !hasDocument || !selectedLayout || !paper;
+  const editable = !disabled;
 
   useEffect(() => {
     if (selected !== null && layouts.some(layout => layout.name === selected)) return;
@@ -77,40 +102,21 @@ export function PageSetupDialog({ onClose, initialLayout = null }: PageSetupDial
   }, [layouts, selected, shell.status?.activeSpace]);
 
   useEffect(() => {
-    previousFocusRef.current = document.activeElement instanceof HTMLElement
-      ? document.activeElement
-      : null;
-    (firstFieldRef.current ?? sectionRef.current)?.focus?.({ preventScroll: true });
-    return () => {
-      const target = previousFocusRef.current;
-      if (target && target.isConnected !== false) target.focus?.({ preventScroll: true });
-    };
-  }, []);
-
-  useEffect(() => {
     setDraft(null);
     setError(null);
+    setApplied(false);
   }, [selected]);
 
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.isComposing) return;
-      event.preventDefault();
-      event.stopPropagation();
-      onClose();
-    };
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [onClose]);
+  useConfirmDialogFocus({ dialog: dialogRef, initial: initialRef }, onClose);
 
   function updateField(field: keyof PageSetupDraft, value: string) {
     if (!paper) return;
     setDraft(previous => ({ ...(previous ?? pageSetupDraft(paper)), [field]: value }));
     setError(null);
+    setApplied(false);
   }
 
-  async function submit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function submit(): Promise<void> {
     if (!selectedLayout || !values || !paper || disabled) return;
     if (firstErrorKey !== null) {
       setError(t(firstErrorKey));
@@ -123,9 +129,11 @@ export function PageSetupDialog({ onClose, initialLayout = null }: PageSetupDial
     }
     setBusy(true);
     setError(null);
+    setApplied(false);
     try {
       await shell.submitCommand(line);
       setDraft(null);
+      setApplied(true);
     } catch (reason) {
       setError(t('page_setup.error.failed', { reason: reasonText(reason) }));
     } finally {
@@ -133,167 +141,172 @@ export function PageSetupDialog({ onClose, initialLayout = null }: PageSetupDial
     }
   }
 
+  const title = selectedLayout === null
+    ? t('page_setup.title')
+    : t('page_setup.title_space', { space: selectedLayout.name });
+  const device = paper?.plotDevice ?? null;
+  const plotStyle = paper?.plotStyle ?? null;
+  const paperView = paper === null
+    ? null
+    : { width: paper.width, height: paper.height, label: plotPaperLabel(paper) };
+  const scaleLabel = paper === null
+    ? null
+    : `${formatPlotScaleNumber(paper.scaleNumerator)}:${formatPlotScaleNumber(paper.scaleDenominator)}`;
+  const shownRotation = values === null
+    ? paper?.rotation ?? null
+    : Number(values.rotation.trim() || Number.NaN);
+  const rotationNumber = shownRotation !== null && Number.isFinite(shownRotation)
+    ? shownRotation
+    : null;
+  const shownOrientation = rotationNumber === null ? null : plotOrientation(rotationNumber);
+  const upsideDown = rotationNumber === null ? false : plotUpsideDown(rotationNumber);
+
   return createPortal(
     <div
-      className="page-setup__backdrop"
+      className="plot-dialog__backdrop"
       onPointerDown={event => { if (event.target === event.currentTarget) onClose(); }}
     >
-      <section
-        ref={sectionRef}
-        tabIndex={-1}
-        className="page-setup"
+      <div
+        ref={dialogRef}
+        className="plot-dialog plot-dialog--page-setup"
         role="dialog"
         aria-modal="true"
         aria-labelledby="page-setup-heading"
         data-testid="page-setup"
+        tabIndex={-1}
       >
-        <header className="page-setup__head">
-          <h2 id="page-setup-heading"><Icon name="printer" size={15} />{t('page_setup.title')}</h2>
-          <IconButton icon="close" size="xs" label={t('dialog.options.close')} onClick={onClose} />
+        <header className="plot-dialog__head">
+          <h2 id="page-setup-heading">
+            <Icon name="printer" size={15} />
+            {title}
+          </h2>
+          <IconButton icon="close" size="xs" label={t('page_setup.cancel')} onClick={onClose} />
         </header>
-        <div className="page-setup__body">
-          <p className="page-setup__hint">{t('page_setup.hint')}</p>
+        <div className="plot-dialog__body">
           {!hasDocument ? (
-            <p className="page-setup__notice" role="status">{t('page_setup.no_document')}</p>
+            <p className="plot-dialog__notice" role="status">{t('page_setup.no_document')}</p>
           ) : layouts.length === 0 ? (
-            <p className="page-setup__notice" role="status">{t('page_setup.empty')}</p>
-          ) : (
-            <div className="page-setup__layout">
-              <div className="page-setup__left">
-                <h3 className="page-setup__section">{t('page_setup.layouts')}</h3>
-                <ul className="page-setup__list" role="list">
-                  {layouts.map(layout => (
-                    <li key={layout.name}>
-                      <button
-                        type="button"
-                        className={['page-setup__row', layout.name === selected ? 'is-selected' : ''].filter(Boolean).join(' ')}
-                        aria-pressed={layout.name === selected}
-                        data-layout-name={layout.name}
-                        disabled={busy}
-                        onClick={() => setSelected(layout.name)}
-                      >
-                        <span className="page-setup__row-name" title={layout.name}>{layout.name}</span>
-                        {layout.id === activeLayoutId ? <span className="page-setup__badge">{t('page_setup.active')}</span> : null}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-              <div className="page-setup__right">
-                {selectedLayout && paper && values && fieldErrors ? (
-                  <>
-                    <div className="page-setup__detail-head">
-                      <h3 className="page-setup__section" title={selectedLayout.name}>{selectedLayout.name}</h3>
-                      <span className="page-setup__badge">{t(`page_setup.provenance.${paper.provenance}`)}</span>
-                    </div>
-                    <form className="page-setup__form" onSubmit={event => { void submit(event); }}>
-                      <div className="page-setup__fields">
-                        <label className="page-setup__field page-setup__field--wide">
-                          <span>{t('page_setup.paper_name')}</span>
-                          <input
-                            id="page-setup-paperName"
-                            ref={firstFieldRef}
-                            type="text"
-                            value={values.paperName}
-                            autoComplete="off"
-                            spellCheck={false}
-                            disabled={disabled}
-                            aria-invalid={fieldErrors.paperName !== null || undefined}
-                            onChange={event => updateField('paperName', event.target.value)}
-                          />
-                        </label>
-                        <label className="page-setup__field">
-                          <span>{t('page_setup.width')}</span>
-                          <input
-                            id="page-setup-width"
-                            type="text"
-                            inputMode="decimal"
-                            value={values.width}
-                            autoComplete="off"
-                            spellCheck={false}
-                            disabled={disabled}
-                            aria-invalid={fieldErrors.width !== null || undefined}
-                            onChange={event => updateField('width', event.target.value)}
-                          />
-                        </label>
-                        <label className="page-setup__field">
-                          <span>{t('page_setup.height')}</span>
-                          <input
-                            id="page-setup-height"
-                            type="text"
-                            inputMode="decimal"
-                            value={values.height}
-                            autoComplete="off"
-                            spellCheck={false}
-                            disabled={disabled}
-                            aria-invalid={fieldErrors.height !== null || undefined}
-                            onChange={event => updateField('height', event.target.value)}
-                          />
-                        </label>
-                        <label className="page-setup__field">
-                          <span>{t('page_setup.scale')}</span>
-                          <input
-                            id="page-setup-scale"
-                            type="text"
-                            value={values.scale}
-                            autoComplete="off"
-                            spellCheck={false}
-                            disabled={disabled}
-                            aria-invalid={fieldErrors.scale !== null || undefined}
-                            onChange={event => updateField('scale', event.target.value)}
-                          />
-                        </label>
-                        <label className="page-setup__field">
-                          <span>{t('page_setup.rotation')}</span>
-                          <select
-                            id="page-setup-rotation"
-                            value={values.rotation}
-                            disabled={disabled}
-                            onChange={event => updateField('rotation', event.target.value)}
-                          >
-                            {PAGE_SETUP_ROTATIONS.map(rotation => (
-                              <option key={rotation} value={rotation}>{t(`page_setup.rotation.${rotation}`)}</option>
-                            ))}
-                          </select>
-                        </label>
-                      </div>
-                      {firstErrorKey !== null ? (
-                        <p className="page-setup__error" role="alert">{t(firstErrorKey)}</p>
-                      ) : null}
-                      <div className="page-setup__actions">
-                        <Button
-                          size="xs"
-                          disabled={disabled || draft === null}
-                          onClick={() => { setDraft(null); setError(null); }}
-                        >
-                          {t('page_setup.reset')}
-                        </Button>
-                        <Button
-                          type="submit"
-                          variant="solid"
-                          size="xs"
-                          icon="check"
-                          iconSize={13}
-                          disabled={disabled || !changed}
-                          aria-busy={busy || undefined}
-                        >
-                          {t('page_setup.apply')}
-                        </Button>
-                      </div>
-                    </form>
-                  </>
-                ) : (
-                  <p className="page-setup__notice">{t('page_setup.no_paper')}</p>
-                )}
-              </div>
+            <p className="plot-dialog__notice" role="status">{t('page_setup.empty')}</p>
+          ) : selectedLayout !== null && paper === null ? (
+            <p className="plot-dialog__notice" role="status">{t('page_setup.no_paper')}</p>
+          ) : null}
+
+          <div className="plot-dialog__columns">
+            <div className="plot-dialog__column plot-dialog__column--left">
+              <section
+                className="plot-dialog__group"
+                aria-labelledby="page-setup-name-heading"
+                data-testid="page-setup-name"
+              >
+                <h3 id="page-setup-name-heading" className="plot-dialog__group-title">
+                  {t('plot_dialog.group.page_setup')}
+                </h3>
+                <div className="plot-dialog__row">
+                  <label className="plot-dialog__label" htmlFor="page-setup-name">
+                    {t('plot_dialog.field.name')}
+                  </label>
+                  <select
+                    id="page-setup-name"
+                    className="plot-dialog__control"
+                    value={selected ?? ''}
+                    disabled={busy || !hasDocument || layouts.length === 0}
+                    title={layouts.length === 0 || !hasDocument
+                      ? t(PLOT_UNAVAILABLE_KEY)
+                      : undefined}
+                    onChange={event => setSelected(event.target.value === '' ? null : event.target.value)}
+                  >
+                    {layouts.length === 0 ? (
+                      <option value="">{t('plot_dialog.value.none')}</option>
+                    ) : layouts.map(layout => (
+                      <option key={layout.id} value={layout.name}>{layout.name}</option>
+                    ))}
+                  </select>
+                </div>
+              </section>
+
+              <PlotPrinterSection
+                idPrefix="page-setup"
+                device={device}
+                paper={paperView}
+                values={values}
+                plotToFile={null}
+                pdfEntry={null}
+              />
+
+              <PlotPaperSizeSection
+                idPrefix="page-setup"
+                paper={paperView}
+                binding={{ values, enabled: editable, onChange: updateField }}
+              />
+
+              <PlotPlotAreaSection idPrefix="page-setup" whatToPlotKey="plot_dialog.value.layout" />
+
+              <PlotPlotOffsetSection idPrefix="page-setup" />
+
+              <PlotScaleSection
+                idPrefix="page-setup"
+                binding={{ values, enabled: editable, onChange: updateField }}
+                scaleLabel={scaleLabel}
+              />
             </div>
-          )}
-          {error !== null ? <p className="page-setup__error" role="alert">{error}</p> : null}
+
+            <div className="plot-dialog__column plot-dialog__column--right">
+              <PlotStyleSection
+                idPrefix="page-setup"
+                model={{ plotStyle }}
+                showDisplayPlotStyles
+              />
+
+              <PlotShadedSection idPrefix="page-setup" />
+
+              <PlotOptionsGroup idPrefix="page-setup" rows={PAGE_SETUP_OPTION_ROWS} />
+
+              <PlotOrientationSection
+                idPrefix="page-setup"
+                orientation={shownOrientation}
+                upsideDown={upsideDown}
+                rotation={rotationNumber}
+                enabled={editable}
+                onChange={updateField}
+              />
+            </div>
+          </div>
+
+          <div className="plot-dialog__messages">
+            {applied ? (
+              <p className="plot-dialog__applied" role="status">{t('page_setup.applied')}</p>
+            ) : null}
+            {firstErrorKey !== null ? (
+              <p className="plot-dialog__error" role="alert">{t(firstErrorKey)}</p>
+            ) : null}
+            {error !== null ? (
+              <p className="plot-dialog__error" role="alert">{error}</p>
+            ) : null}
+          </div>
         </div>
-        <footer className="page-setup__footer">
-          <Button onClick={onClose}>{t('dialog.options.close')}</Button>
+        <footer className="plot-dialog__footer">
+          <Button size="xs" disabled title={t(PLOT_UNAVAILABLE_KEY)}>
+            {t('page_setup.preview')}
+          </Button>
+          <span className="plot-dialog__spacer" />
+          <Button
+            size="xs"
+            variant="solid"
+            disabled={disabled || !changed || firstErrorKey !== null}
+            title={firstErrorKey !== null ? t(firstErrorKey) : undefined}
+            aria-busy={busy || undefined}
+            onClick={() => { void submit(); }}
+          >
+            {t('page_setup.ok')}
+          </Button>
+          <Button ref={initialRef} size="xs" onClick={onClose}>
+            {t('page_setup.cancel')}
+          </Button>
+          <Button size="xs" disabled title={t(PLOT_UNAVAILABLE_KEY)}>
+            {t('page_setup.help')}
+          </Button>
         </footer>
-      </section>
+      </div>
     </div>,
     document.body,
   );

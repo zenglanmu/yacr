@@ -136,12 +136,60 @@ test('layout paper status parses strictly and remains optional for older hosts',
 
 test('the Page Setup dialog mounts through the shared chrome surface and keys exist', async () => {
   const dialog = await readModule('components/PageSetupDialog.tsx');
+  const sections = await readModule('components/PlotLayoutSections.tsx');
+  const optionsGroup = await readModule('components/PlotOptionsGroup.tsx');
   assert.ok(dialog.includes('createPortal('));
+  assert.ok(dialog.includes('role="dialog"'));
+  assert.ok(dialog.includes('aria-modal="true"'));
+  assert.ok(dialog.includes('aria-labelledby="page-setup-heading"'));
+  assert.ok(dialog.includes('data-testid="page-setup"'));
+  assert.ok(dialog.includes('useConfirmDialogFocus('));
   assert.ok(dialog.includes('pageSetupLayouts(shell.status)'));
   assert.ok(dialog.includes('pageSetupCommand(selectedLayout.name, values)'));
   assert.ok(dialog.includes('await shell.submitCommand(line)'));
-  assert.ok(dialog.includes("import './page-setup.css'"));
+  assert.ok(dialog.includes("import './plot-dialog.css'"));
   assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(dialog), false, 'no hardcoded CJK');
+
+  // Official Page Setup title and button trio.
+  assert.ok(dialog.includes("t('page_setup.title_space'"));
+  assert.ok(dialog.includes("t('page_setup.ok')"));
+  assert.ok(dialog.includes("t('page_setup.cancel')"));
+  assert.ok(dialog.includes("t('page_setup.help')"));
+  assert.ok(dialog.includes("t('page_setup.preview')"));
+
+  // The custom layout-list form is gone: the dialog reuses the Plot dialog's
+  // official sections and its Plot options group with the five Page Setup rows.
+  assert.ok(dialog.includes('PlotPrinterSection'));
+  assert.ok(dialog.includes('PlotPaperSizeSection'));
+  assert.ok(dialog.includes('PlotPlotAreaSection'));
+  assert.ok(dialog.includes('PlotPlotOffsetSection'));
+  assert.ok(dialog.includes('PlotScaleSection'));
+  assert.ok(dialog.includes('PlotShadedSection'));
+  assert.ok(dialog.includes('PlotOrientationSection'));
+  assert.ok(dialog.includes('PlotStyleSection'));
+  assert.ok(dialog.includes('showDisplayPlotStyles'));
+  assert.ok(dialog.includes('rows={PAGE_SETUP_OPTION_ROWS}'));
+  assert.ok(dialog.includes("import { PlotStyleSection } from './PlotDialog.tsx';"));
+  assert.ok(dialog.includes('idPrefix="page-setup"'));
+  assert.ok(optionsGroup.includes('readonly rows?: readonly PlotOptionRow[]'));
+  assert.ok(sections.includes('export function PlotPrinterSection'));
+  assert.equal(dialog.includes('page-setup__layout'), false, 'no custom layout list');
+  assert.equal(dialog.includes('page-setup__badge'), false, 'no custom badges');
+  assert.equal(dialog.includes('page_setup.hint'), false, 'no development hint');
+  assert.equal(dialog.includes('page_setup.reset'), false, 'no custom Reset button');
+  assert.equal(dialog.includes('page_setup.apply'), false, 'no custom Apply button');
+  assert.equal(dialog.includes('data-pending'), false, 'no pending tags');
+  assert.equal(dialog.includes('dialog.options.close'), false, 'Close is Cancel in the official trio');
+  // Real read/write/failure stay: PAGESETUP write, readback and host reason.
+  assert.ok(dialog.includes('pageSetupChanged'));
+  assert.ok(dialog.includes('pageSetupFieldErrorKey'));
+  assert.ok(dialog.includes('setDraft(null)'));
+  assert.ok(dialog.includes("t('page_setup.error.failed'"));
+  assert.ok(dialog.includes("t('page_setup.applied')"));
+  assert.ok(dialog.includes('role="alert"'));
+  assert.ok(dialog.includes('role="status"'));
+  assert.ok(dialog.includes("t('plot_dialog.unavailable')") || dialog.includes('t(PLOT_UNAVAILABLE_KEY)'));
+
   const surfaces = await readModule('chrome/surfaces.ts');
   assert.ok(surfaces.includes('readonly pageSetup: boolean'));
   assert.ok(surfaces.includes('export function openPageSetup()'));
@@ -154,11 +202,12 @@ test('the Page Setup dialog mounts through the shared chrome surface and keys ex
   const selectors = await readModule('commands/local-selectors.ts');
   assert.ok(selectors.includes("case 'pageSetup': openPageSetup(); break;"));
   for (const catalog of [zh, en]) {
-    for (const key of ['page_setup.title', 'page_setup.hint', 'page_setup.layouts',
-      'page_setup.active', 'page_setup.paper_name', 'page_setup.width', 'page_setup.height',
+    for (const key of ['page_setup.title', 'page_setup.title_space',
+      'page_setup.paper_name', 'page_setup.width', 'page_setup.height',
       'page_setup.scale', 'page_setup.rotation', 'page_setup.provenance',
       'page_setup.no_paper', 'page_setup.no_document', 'page_setup.empty',
-      'page_setup.apply', 'page_setup.reset', 'page_setup.error.paper_name',
+      'page_setup.ok', 'page_setup.cancel', 'page_setup.help',
+      'page_setup.preview', 'page_setup.applied', 'page_setup.error.paper_name',
       'page_setup.error.size', 'page_setup.error.scale', 'page_setup.error.rotation',
       'page_setup.error.layout_name', 'page_setup.error.failed', 'draw.kind.pagesetup.hint',
       'page_setup.provenance.imported', 'page_setup.provenance.authored',
@@ -167,6 +216,14 @@ test('the Page Setup dialog mounts through the shared chrome surface and keys ex
       assert.equal(typeof catalog[key], 'string', key);
       assert.ok(catalog[key].trim().length > 0, key);
     }
+  }
+  // Removed custom-form and development-tone keys.
+  for (const key of [
+    'page_setup.hint', 'page_setup.layouts', 'page_setup.active',
+    'page_setup.apply', 'page_setup.reset',
+  ]) {
+    assert.equal(key in zh, false, `zh-CN ${key} removed`);
+    assert.equal(key in en, false, `en ${key} removed`);
   }
 });
 
@@ -321,8 +378,9 @@ test('Page Setup Manager dialog contract: official fields, real actions and pend
   assert.ok(dialog.includes('readonly initialLayout?: string | null'));
   assert.ok(dialog.includes('initialLayout = null'));
   assert.ok(dialog.includes('layouts.some(layout => layout.name === initialLayout)'));
-  assert.ok(dialog.includes('previousFocusRef'));
-  assert.ok(dialog.includes('firstFieldRef.current ?? sectionRef.current'));
+  assert.ok(dialog.includes('useConfirmDialogFocus('));
+  assert.ok(dialog.includes('dialogRef'));
+  assert.ok(dialog.includes('initialRef'));
   for (const catalog of [zh, en]) {
     for (const key of [
       'layout.menu.page_setup_manager', 'page_setup_manager.title',

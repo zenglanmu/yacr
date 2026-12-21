@@ -1,9 +1,9 @@
 // Plot dialog (bare `PLOT` / `PRINT`).
 //
 // The layout follows the official dialog: the left column carries Page setup,
-// Printer/plotter, Paper size, Number of copies, Plot area, Plot offset,
-// Plot scale and Preview; the right column carries Plot style table, Shaded
-// viewport options, Plot options and Drawing orientation; the footer carries
+// Printer/plotter, Paper size, Number of copies, Plot area, Plot offset and
+// Plot scale; the right column carries Plot style table, Shaded viewport
+// options, Plot options and Drawing orientation; the footer carries Preview,
 // Apply to Layout, OK, Cancel, Help and the More Options arrow.
 //
 // Real data comes from `cad/plot-dialog.ts`. Paper name/width/height, scale and
@@ -11,9 +11,9 @@
 // typed `PAGESETUP` write accepts them: `Apply to Layout` (and `OK`, before it
 // plots) submits exactly that command through the shared shell funnel, so the
 // host keeps its validation, its one transaction and its one undo step. Every
-// other control stays disabled with the pending reason the model gives it —
-// never a fabricated editable value. `OK` then invokes the host's own `PLOT`
-// command and reports the host's answer honestly.
+// other control stays disabled with a short neutral unavailable title — never a
+// fabricated editable value. `OK` then invokes the host's own `PLOT` command and
+// reports the host's answer honestly.
 //
 // The `Name:` list in the Page setup group is the drawing's **named library**
 // (`cad_page_setups`, the same store the Page Setup Manager edits): selecting an
@@ -30,16 +30,16 @@ import { invoke } from '../host/invoke.ts';
 import { PdfOptionsDialog } from './PdfOptionsDialog.tsx';
 import { PlotOptionsGroup } from './PlotOptionsGroup.tsx';
 import {
-  PLOT_EDIT_HINT_KEY,
-  PLOT_ORIENTATION_ROWS,
-  PLOT_PENDING_HINT_KEY,
-  PLOT_PENDING_NOTE_KEY,
-  PLOT_DEVICE_TAG_KEY,
-  PLOT_PRINTER_NOTE_KEY,
-  PLOT_STYLE_NOTE_KEY,
-  PLOT_REAL_HINT_KEY,
-  PLOT_SCALE_PRESETS,
-  formatPlotPreviewNumber,
+  PlotOrientationSection,
+  PlotPaperSizeSection,
+  PlotPlotAreaSection,
+  PlotPlotOffsetSection,
+  PlotPrinterSection,
+  PlotScaleSection,
+  PlotShadedSection,
+} from './PlotLayoutSections.tsx';
+import {
+  PLOT_UNAVAILABLE_KEY,
   plotApplyCommand,
   plotDialogControls,
   plotDialogDraft,
@@ -51,10 +51,7 @@ import {
   plotDraftError,
   plotOkAllowed,
   plotOrientation,
-  plotOrientationRotation,
   plotUpsideDown,
-  plotUpsideDownRotation,
-  plotScaleSelection,
 } from '../cad/plot-dialog.ts';
 import { pdfOptionsEntry } from '../cad/pdf-options.ts';
 import { pageSetupLibraryNameToken, readPageSetupLibrary } from '../cad/page-setup.ts';
@@ -66,14 +63,67 @@ export interface PlotDialogProps {
   readonly onClose: () => void;
 }
 
-function reasonText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error ?? '');
+/** The Plot style table group shared with the Page Setup dialog. */
+export interface PlotStyleModel {
+  readonly plotStyle: string | null;
 }
 
-/** The draft's numeric field as a finite number, else `null`. */
-function draftNumber(raw: string | undefined, fallback: number): number {
-  const value = Number(String(raw ?? '').trim());
-  return Number.isFinite(value) ? value : fallback;
+export interface PlotStyleSectionProps {
+  readonly idPrefix: string;
+  readonly model: PlotStyleModel;
+  /** Page Setup shows the official `Display plot styles` checkbox. */
+  readonly showDisplayPlotStyles?: boolean;
+}
+
+export function PlotStyleSection({
+  idPrefix,
+  model,
+  showDisplayPlotStyles = false,
+}: PlotStyleSectionProps) {
+  const { t } = useI18n();
+  return (
+    <section
+      className="plot-dialog__group"
+      aria-labelledby={`${idPrefix}-plot-style-heading`}
+      data-testid={`${idPrefix}-plot-style`}
+    >
+      <h3 id={`${idPrefix}-plot-style-heading`} className="plot-dialog__group-title">
+        {t('plot_dialog.group.plot_style_table')}
+      </h3>
+      <div className="plot-dialog__row">
+        <select
+          className="plot-dialog__control"
+          disabled
+          title={t(PLOT_UNAVAILABLE_KEY)}
+          aria-label={t('plot_dialog.group.plot_style_table')}
+        >
+          <option>{model.plotStyle ?? t('plot_dialog.value.none')}</option>
+        </select>
+        <IconButton
+          icon="pencil"
+          size="xs"
+          disabled={model.plotStyle === null}
+          label={t('plot_dialog.field.plot_style_edit')}
+          title={model.plotStyle === null
+            ? t(PLOT_UNAVAILABLE_KEY)
+            : t('plot_dialog.style.inspect_hint')}
+          onClick={() => {
+            if (model.plotStyle !== null) openPlotStyleTableFromPlot(model.plotStyle);
+          }}
+        />
+      </div>
+      {showDisplayPlotStyles ? (
+        <label className="plot-dialog__check" title={t(PLOT_UNAVAILABLE_KEY)}>
+          <input type="checkbox" disabled />
+          <span>{t('plot_dialog.field.display_plot_styles')}</span>
+        </label>
+      ) : null}
+    </section>
+  );
+}
+
+function reasonText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error ?? '');
 }
 
 export function PlotDialog({ onClose }: PlotDialogProps) {
@@ -119,16 +169,13 @@ export function PlotDialog({ onClose }: PlotDialogProps) {
   const canApply = controls.paperSize.enabled && changed && firstErrorKey === null
     && !shellBusy && applyCommand !== null;
   // The drawing's named page setups: `null` until the host read answers, or when
-  // this carrier has no such lane (the model then renders a pending list rather
+  // this carrier has no such lane (the model then renders a disabled list rather
   // than an empty one that would read as "this drawing has none").
   const [library, setLibrary] = useState<PageSetupLibrary | null>(null);
   const [selectedSetup, setSelectedSetup] = useState<string | null>(null);
   const [addingName, setAddingName] = useState<string | null>(null);
   const mountedRef = useRef(true);
   const pageSetup = plotPageSetupModel(model, library, selectedSetup);
-  const pageSetupNote = pageSetup.selected === ''
-    ? t('plot_dialog.page_setup_none_hint')
-    : t('plot_dialog.page_setup.seeded', { name: pageSetup.selected });
 
   useEffect(() => {
     mountedRef.current = true;
@@ -217,10 +264,9 @@ export function PlotDialog({ onClose }: PlotDialogProps) {
     : shellBusy
       ? t('linux.busy')
       : undefined;
-  const pendingTitle = t(PLOT_PENDING_HINT_KEY);
-  const realTitle = t(PLOT_REAL_HINT_KEY);
-  const editTitle = t(PLOT_EDIT_HINT_KEY);
-  const fieldTitle = controls.paperSize.enabled ? editTitle : pendingTitle;
+  const pageSetupTitle = pageSetup.selectPendingKey !== null
+    ? t(pageSetup.selectPendingKey)
+    : pageSetup.label ?? undefined;
 
   function updateField(field: keyof PageSetupDraft, value: string): void {
     if (!controls.paperSize.enabled) return;
@@ -293,17 +339,17 @@ export function PlotDialog({ onClose }: PlotDialogProps) {
     }
   }
 
-  const previewWidth = values !== null
-    ? draftNumber(values.width, model.paper?.width ?? Number.NaN)
-    : model.paper?.width ?? Number.NaN;
-  const previewHeight = values !== null
-    ? draftNumber(values.height, model.paper?.height ?? Number.NaN)
-    : model.paper?.height ?? Number.NaN;
   const shownRotation = values === null
     ? model.paper?.rotation ?? null
     : Number(values.rotation.trim() || Number.NaN);
-  const shownOrientation = shownRotation === null ? null : plotOrientation(shownRotation);
-  const upsideDown = shownRotation !== null && plotUpsideDown(shownRotation);
+  const rotationNumber = shownRotation !== null && Number.isFinite(shownRotation)
+    ? shownRotation
+    : null;
+  const shownOrientation = rotationNumber === null ? null : plotOrientation(rotationNumber);
+  const upsideDown = rotationNumber === null ? false : plotUpsideDown(rotationNumber);
+  const whatToPlotKey = model.space?.kind === 'paper'
+    ? 'plot_dialog.value.layout'
+    : 'plot_dialog.value.display';
 
   return createPortal(
     <div
@@ -327,12 +373,6 @@ export function PlotDialog({ onClose }: PlotDialogProps) {
           <IconButton icon="close" size="xs" label={t('plot_dialog.cancel')} onClick={onClose} />
         </header>
         <div className="plot-dialog__body">
-          <p id="plot-dialog-pending-note" className="plot-dialog__pending" role="note">
-            {t(PLOT_PENDING_NOTE_KEY)}
-          </p>
-          <p id="plot-dialog-edit-note" className="plot-dialog__edit" role="note">
-            {model.editable ? editTitle : t('plot_dialog.pending.no_page_setup')}
-          </p>
           {!model.hasDocument ? (
             <p className="plot-dialog__notice" role="status">
               {loading ? t('plot_dialog.loading') : t('plot_dialog.no_document')}
@@ -358,10 +398,7 @@ export function PlotDialog({ onClose }: PlotDialogProps) {
                     className="plot-dialog__control"
                     value={pageSetup.selected}
                     disabled={!pageSetup.selectEnabled}
-                    title={pageSetup.selectPendingKey === null
-                      ? t('plot_dialog.page_setup.hint')
-                      : t(pageSetup.selectPendingKey)}
-                    aria-describedby="plot-dialog-page-setup-note"
+                    title={pageSetupTitle}
                     onChange={event => selectPageSetup(event.target.value)}
                   >
                     {pageSetup.options.map(option => (
@@ -377,32 +414,12 @@ export function PlotDialog({ onClose }: PlotDialogProps) {
                     disabled={!pageSetup.add.enabled || shellBusy}
                     title={pageSetup.add.pendingKey !== null
                       ? t(pageSetup.add.pendingKey)
-                      : t('plot_dialog.page_setup.add_hint')}
-                    aria-describedby="plot-dialog-page-setup-note"
+                      : undefined}
                     onClick={() => { setAddingName(''); setError(null); }}
                   >
                     {t('plot_dialog.field.add')}
                   </Button>
                 </div>
-                <p id="plot-dialog-page-setup-note" className="plot-dialog__notice" role="note">
-                  {pageSetupNote}
-                </p>
-                {pageSetup.entry !== null ? (
-                  <output
-                    className="plot-dialog__value"
-                    data-real="true"
-                    title={realTitle}
-                    data-testid="plot-dialog-page-setup-detail"
-                  >
-                    {pageSetup.label}
-                  </output>
-                ) : null}
-                {pageSetup.emptyKey !== null ? (
-                  <p className="plot-dialog__notice" role="status">{t(pageSetup.emptyKey)}</p>
-                ) : null}
-                {pageSetup.pendingKey !== null ? (
-                  <p className="plot-dialog__notice" role="status">{t(pageSetup.pendingKey)}</p>
-                ) : null}
                 {addingName !== null ? (
                   <form
                     className="plot-dialog__row"
@@ -427,7 +444,6 @@ export function PlotDialog({ onClose }: PlotDialogProps) {
                       autoFocus
                       autoComplete="off"
                       spellCheck={false}
-                      title={t('plot_dialog.page_setup.add_hint')}
                       onChange={event => setAddingName(event.target.value)}
                     />
                     <Button type="submit" size="xs" disabled={shellBusy}>
@@ -440,175 +456,26 @@ export function PlotDialog({ onClose }: PlotDialogProps) {
                 ) : null}
               </section>
 
-              <section
-                className="plot-dialog__group"
-                aria-labelledby="plot-dialog-printer-heading"
-                data-testid="plot-dialog-printer"
-              >
-                <h3 id="plot-dialog-printer-heading" className="plot-dialog__group-title">
-                  {t('plot_dialog.group.printer_plotter')}
-                  <span className="plot-dialog__tag">{t(PLOT_DEVICE_TAG_KEY)}</span>
-                </h3>
-                <div className="plot-dialog__row">
-                  <label className="plot-dialog__label" htmlFor="plot-dialog-printer-name">
-                    {t('plot_dialog.field.name')}
-                  </label>
-                  <select
-                    id="plot-dialog-printer-name"
-                    className="plot-dialog__control"
-                    disabled
-                    title={t(PLOT_PRINTER_NOTE_KEY)}
-                    aria-describedby="plot-dialog-pending-note"
-                  >
-                    <option>{model.plotDevice ?? t('plot_dialog.value.no_device')}</option>
-                  </select>
-                  <Button
-                    size="xs"
-                    disabled
-                    title={t(PLOT_PRINTER_NOTE_KEY)}
-                    aria-describedby="plot-dialog-pending-note"
-                  >
-                    {t('plot_dialog.field.properties')}
-                  </Button>
-                </div>
-                <p
-                  className="plot-dialog__notice"
-                  role="note"
-                  title={t(PLOT_PRINTER_NOTE_KEY)}
-                >
-                  {t(PLOT_PRINTER_NOTE_KEY)}
-                </p>
-                <label
-                  className="plot-dialog__check"
-                  title={t(controls.plotToFile.pendingKey ?? PLOT_PENDING_HINT_KEY)}
-                >
-                  <input
-                    type="checkbox"
-                    checked={controls.plotToFile.checked}
-                    readOnly
-                    disabled
-                    aria-describedby="plot-dialog-pending-note"
-                  />
-                  <span>{t('plot_dialog.field.plot_to_file')}</span>
-                </label>
-                {pdfEntry.visible ? (
-                  <Button
-                    size="xs"
-                    disabled={!pdfEntry.enabled}
-                    title={pdfEntry.pendingKey !== null
-                      ? t(pdfEntry.pendingKey)
-                      : t('plot_dialog.pdf_options_hint')}
-                    data-testid="plot-dialog-pdf-options"
-                    onClick={() => { setPdfOptionsOpen(true); }}
-                  >
-                    {t('plot_dialog.pdf_options')}
-                  </Button>
-                ) : null}
-                <div className="plot-dialog__printer-preview">
-                  <div
-                    className="plot-dialog__paper-preview"
-                    aria-hidden="true"
-                    data-testid="plot-dialog-paper-preview"
-                  >
-                    {model.paper !== null ? (
-                      <>
-                        <span className="plot-dialog__paper-width">
-                          {t('plot_dialog.paper_preview_width', {
-                            width: formatPlotPreviewNumber(previewWidth),
-                          })}
-                        </span>
-                        <span className="plot-dialog__paper-height">
-                          {t('plot_dialog.paper_preview_height', {
-                            height: formatPlotPreviewNumber(previewHeight),
-                          })}
-                        </span>
-                      </>
-                    ) : null}
-                  </div>
-                  <IconButton
-                    icon="image"
-                    size="xs"
-                    disabled
-                    label={t('plot_dialog.field.partial_preview')}
-                    title={pendingTitle}
-                    aria-describedby="plot-dialog-pending-note"
-                  />
-                </div>
-              </section>
+              <PlotPrinterSection
+                idPrefix="plot-dialog"
+                device={model.plotDevice}
+                paper={model.paper}
+                values={values}
+                plotToFile={controls.plotToFile}
+                pdfEntry={pdfEntry.visible
+                  ? {
+                    enabled: pdfEntry.enabled,
+                    pendingKey: pdfEntry.pendingKey,
+                    onOpen: () => { setPdfOptionsOpen(true); },
+                  }
+                  : null}
+              />
 
-              <section
-                className="plot-dialog__group"
-                aria-labelledby="plot-dialog-paper-size-heading"
-                data-testid="plot-dialog-paper-size"
-              >
-                <h3 id="plot-dialog-paper-size-heading" className="plot-dialog__group-title">
-                  {t('plot_dialog.group.paper_size')}
-                </h3>
-                {controls.paperSize.enabled && values !== null ? (
-                  <div className="plot-dialog__fields">
-                    <div className="plot-dialog__row">
-                      <label className="plot-dialog__label" htmlFor="plot-dialog-paper-name">
-                        {t('page_setup.paper_name')}
-                      </label>
-                      <input
-                        id="plot-dialog-paper-name"
-                        className="plot-dialog__control"
-                        type="text"
-                        value={values.paperName}
-                        autoComplete="off"
-                        spellCheck={false}
-                        title={fieldTitle}
-                        onChange={event => updateField('paperName', event.target.value)}
-                      />
-                    </div>
-                    <div className="plot-dialog__row">
-                      <label className="plot-dialog__label" htmlFor="plot-dialog-paper-width">
-                        {t('page_setup.width')}
-                      </label>
-                      <input
-                        id="plot-dialog-paper-width"
-                        className="plot-dialog__control"
-                        type="text"
-                        inputMode="decimal"
-                        value={values.width}
-                        autoComplete="off"
-                        spellCheck={false}
-                        title={fieldTitle}
-                        onChange={event => updateField('width', event.target.value)}
-                      />
-                      <span className="plot-dialog__unit">{t('plot_dialog.value.mm')}</span>
-                    </div>
-                    <div className="plot-dialog__row">
-                      <label className="plot-dialog__label" htmlFor="plot-dialog-paper-height">
-                        {t('page_setup.height')}
-                      </label>
-                      <input
-                        id="plot-dialog-paper-height"
-                        className="plot-dialog__control"
-                        type="text"
-                        inputMode="decimal"
-                        value={values.height}
-                        autoComplete="off"
-                        spellCheck={false}
-                        title={fieldTitle}
-                        onChange={event => updateField('height', event.target.value)}
-                      />
-                      <span className="plot-dialog__unit">{t('plot_dialog.value.mm')}</span>
-                    </div>
-                  </div>
-                ) : model.paper !== null ? (
-                  <output
-                    id="plot-dialog-paper-size"
-                    className="plot-dialog__value"
-                    data-real="true"
-                    title={realTitle}
-                  >
-                    {model.paper.label}
-                  </output>
-                ) : (
-                  <p className="plot-dialog__notice" role="status">{t('plot_dialog.paper_none')}</p>
-                )}
-              </section>
+              <PlotPaperSizeSection
+                idPrefix="plot-dialog"
+                paper={model.paper}
+                binding={{ values, enabled: controls.paperSize.enabled, onChange: updateField }}
+              />
 
               <section
                 className="plot-dialog__group"
@@ -618,292 +485,44 @@ export function PlotDialog({ onClose }: PlotDialogProps) {
                 <h3 id="plot-dialog-copies-heading" className="plot-dialog__group-title">
                   {t('plot_dialog.group.number_of_copies')}
                 </h3>
-                <output
+                <input
                   id="plot-dialog-copies"
-                  className="plot-dialog__value"
-                  data-real="true"
-                  data-pending={controls.copies.enabled ? undefined : 'true'}
-                  title={controls.copies.pendingKey !== null ? t(controls.copies.pendingKey) : undefined}
-                >
-                  {String(model.copies)}
-                </output>
-              </section>
-
-              <section
-                className="plot-dialog__group"
-                aria-labelledby="plot-dialog-plot-area-heading"
-                data-testid="plot-dialog-plot-area"
-              >
-                <h3 id="plot-dialog-plot-area-heading" className="plot-dialog__group-title">
-                  {t('plot_dialog.group.plot_area')}
-                  <span className="plot-dialog__tag">{t('plot_dialog.pending.tag')}</span>
-                </h3>
-                <div className="plot-dialog__row">
-                  <label className="plot-dialog__label" htmlFor="plot-dialog-what-to-plot">
-                    {t('plot_dialog.field.what_to_plot')}
-                  </label>
-                  <select
-                    id="plot-dialog-what-to-plot"
-                    className="plot-dialog__control"
-                    disabled
-                    title={pendingTitle}
-                    aria-describedby="plot-dialog-pending-note"
-                  >
-                    <option>{t('plot_dialog.value.display')}</option>
-                  </select>
-                </div>
-              </section>
-
-              <section
-                className="plot-dialog__group"
-                aria-labelledby="plot-dialog-plot-offset-heading"
-                data-testid="plot-dialog-plot-offset"
-              >
-                <h3 id="plot-dialog-plot-offset-heading" className="plot-dialog__group-title">
-                  {t('plot_dialog.group.plot_offset')}
-                  <span className="plot-dialog__tag">{t('plot_dialog.pending.tag')}</span>
-                </h3>
-                <div className="plot-dialog__row">
-                  <label className="plot-dialog__label" htmlFor="plot-dialog-offset-x">
-                    {t('plot_dialog.field.offset_x')}
-                  </label>
-                  <input
-                    id="plot-dialog-offset-x"
-                    className="plot-dialog__control"
-                    type="text"
-                    disabled
-                    title={pendingTitle}
-                    aria-describedby="plot-dialog-pending-note"
-                  />
-                  <span className="plot-dialog__unit">{t('plot_dialog.value.mm')}</span>
-                </div>
-                <div className="plot-dialog__row">
-                  <label className="plot-dialog__label" htmlFor="plot-dialog-offset-y">
-                    {t('plot_dialog.field.offset_y')}
-                  </label>
-                  <input
-                    id="plot-dialog-offset-y"
-                    className="plot-dialog__control"
-                    type="text"
-                    disabled
-                    title={pendingTitle}
-                    aria-describedby="plot-dialog-pending-note"
-                  />
-                  <span className="plot-dialog__unit">{t('plot_dialog.value.mm')}</span>
-                </div>
-                <label
-                  className="plot-dialog__check"
-                  title={t(controls.centerPlot.pendingKey ?? PLOT_PENDING_HINT_KEY)}
-                >
-                  <input type="checkbox" disabled aria-describedby="plot-dialog-pending-note" />
-                  <span>{t('plot_dialog.field.center_plot')}</span>
-                </label>
-              </section>
-
-              <section
-                className="plot-dialog__group"
-                aria-labelledby="plot-dialog-plot-scale-heading"
-                data-testid="plot-dialog-plot-scale"
-              >
-                <h3 id="plot-dialog-plot-scale-heading" className="plot-dialog__group-title">
-                  {t('plot_dialog.group.plot_scale')}
-                </h3>
-                <label
-                  className="plot-dialog__check"
-                  title={t(controls.fitToPaper.pendingKey ?? PLOT_PENDING_HINT_KEY)}
-                >
-                  <input type="checkbox" disabled aria-describedby="plot-dialog-pending-note" />
-                  <span>{t('plot_dialog.field.fit_to_paper')}</span>
-                </label>
-                {controls.scale.enabled && values !== null ? (
-                  <>
-                    <div className="plot-dialog__row">
-                      <label className="plot-dialog__label" htmlFor="plot-dialog-scale-select">
-                        {t('plot_dialog.field.scale')}
-                      </label>
-                      <select
-                        id="plot-dialog-scale-select"
-                        className="plot-dialog__control"
-                        value={plotScaleSelection(values.scale)}
-                        title={fieldTitle}
-                        onChange={event => {
-                          if (event.target.value !== 'custom') updateField('scale', event.target.value);
-                        }}
-                      >
-                        {PLOT_SCALE_PRESETS.map(preset => (
-                          <option key={preset} value={preset}>{preset}</option>
-                        ))}
-                        <option value="custom">{t('plot_dialog.value.custom')}</option>
-                      </select>
-                    </div>
-                    <div className="plot-dialog__row">
-                      <label className="plot-dialog__label" htmlFor="plot-dialog-scale">
-                        {t('page_setup.scale')}
-                      </label>
-                      <input
-                        id="plot-dialog-scale"
-                        className="plot-dialog__control"
-                        type="text"
-                        value={values.scale}
-                        autoComplete="off"
-                        spellCheck={false}
-                        title={fieldTitle}
-                        onChange={event => updateField('scale', event.target.value)}
-                      />
-                    </div>
-                  </>
-                ) : model.scaleLabel !== null ? (
-                  <div className="plot-dialog__row">
-                    <span className="plot-dialog__label">{t('plot_dialog.field.scale')}</span>
-                    <output className="plot-dialog__value" data-real="true" title={realTitle}>
-                      {model.scaleLabel}
-                    </output>
-                  </div>
-                ) : (
-                  <span className="plot-dialog__notice">{t('plot_dialog.paper_none')}</span>
-                )}
-                <label
-                  className="plot-dialog__check"
-                  title={t(controls.scaleLineweights.pendingKey ?? PLOT_PENDING_HINT_KEY)}
-                >
-                  <input type="checkbox" disabled aria-describedby="plot-dialog-pending-note" />
-                  <span>{t('plot_dialog.field.scale_lineweights')}</span>
-                </label>
-              </section>
-
-              <div className="plot-dialog__preview-row">
-                <Button
-                  size="xs"
+                  className="plot-dialog__control plot-dialog__control--short"
+                  type="number"
+                  value={String(model.copies)}
+                  readOnly
                   disabled
-                  title={pendingTitle}
-                  aria-describedby="plot-dialog-pending-note"
-                >
-                  {t('plot_dialog.preview')}
-                </Button>
-              </div>
+                  title={t(PLOT_UNAVAILABLE_KEY)}
+                  aria-label={t('plot_dialog.group.number_of_copies')}
+                />
+              </section>
+
+              <PlotPlotAreaSection idPrefix="plot-dialog" whatToPlotKey={whatToPlotKey} />
+
+              <PlotPlotOffsetSection idPrefix="plot-dialog" />
+
+              <PlotScaleSection
+                idPrefix="plot-dialog"
+                binding={{ values, enabled: controls.scale.enabled, onChange: updateField }}
+                scaleLabel={model.scaleLabel}
+              />
             </div>
 
             <div className="plot-dialog__column plot-dialog__column--right">
-              <section
-                className="plot-dialog__group"
-                aria-labelledby="plot-dialog-plot-style-heading"
-                data-testid="plot-dialog-plot-style"
-              >
-                <h3 id="plot-dialog-plot-style-heading" className="plot-dialog__group-title">
-                  {t('plot_dialog.group.plot_style_table')}
-                  <span className="plot-dialog__tag">{t(PLOT_DEVICE_TAG_KEY)}</span>
-                </h3>
-                <div className="plot-dialog__row">
-                  <select className="plot-dialog__control" disabled title={t(PLOT_STYLE_NOTE_KEY)} aria-describedby="plot-dialog-pending-note" aria-label={t('plot_dialog.group.plot_style_table')}>
-                    <option>{model.plotStyle ?? t('plot_dialog.value.none')}</option>
-                  </select>
-                  <IconButton icon="pencil" size="xs" disabled={model.plotStyle === null} label={t('plot_dialog.field.plot_style_edit')} title={model.plotStyle === null ? t(PLOT_STYLE_NOTE_KEY) : t('plot_dialog.style.inspect_hint')} aria-describedby={model.plotStyle === null ? 'plot-dialog-pending-note' : undefined} onClick={() => { if (model.plotStyle !== null) openPlotStyleTableFromPlot(model.plotStyle); }} />
-                </div>
-                <p className="plot-dialog__notice" role="note" title={t(PLOT_STYLE_NOTE_KEY)}>
-                  {t(PLOT_STYLE_NOTE_KEY)}
-                </p>
-              </section>
+              <PlotStyleSection idPrefix="plot-dialog" model={model} />
 
-              <section
-                className="plot-dialog__group"
-                aria-labelledby="plot-dialog-shaded-heading"
-                data-testid="plot-dialog-shaded"
-              >
-                <h3 id="plot-dialog-shaded-heading" className="plot-dialog__group-title">
-                  {t('plot_dialog.group.shaded_viewport_options')}
-                  <span className="plot-dialog__tag">{t('plot_dialog.pending.tag')}</span>
-                </h3>
-                <div className="plot-dialog__row">
-                  <label className="plot-dialog__label" htmlFor="plot-dialog-shade-plot">
-                    {t('plot_dialog.field.shade_plot')}
-                  </label>
-                  <select
-                    id="plot-dialog-shade-plot"
-                    className="plot-dialog__control"
-                    disabled
-                    title={pendingTitle}
-                    aria-describedby="plot-dialog-pending-note"
-                  >
-                    <option>{t('plot_dialog.value.as_displayed')}</option>
-                  </select>
-                </div>
-                <div className="plot-dialog__row">
-                  <label className="plot-dialog__label" htmlFor="plot-dialog-quality">
-                    {t('plot_dialog.field.quality')}
-                  </label>
-                  <select
-                    id="plot-dialog-quality"
-                    className="plot-dialog__control"
-                    disabled
-                    title={pendingTitle}
-                    aria-describedby="plot-dialog-pending-note"
-                  >
-                    <option>{t('plot_dialog.value.normal')}</option>
-                  </select>
-                </div>
-                <div className="plot-dialog__row">
-                  <label className="plot-dialog__label" htmlFor="plot-dialog-dpi">
-                    {t('plot_dialog.field.dpi')}
-                  </label>
-                  <input
-                    id="plot-dialog-dpi"
-                    className="plot-dialog__control"
-                    type="text"
-                    disabled
-                    title={pendingTitle}
-                    aria-describedby="plot-dialog-pending-note"
-                  />
-                </div>
-              </section>
+              <PlotShadedSection idPrefix="plot-dialog" />
 
               <PlotOptionsGroup />
 
-              <section
-                className="plot-dialog__group"
-                aria-labelledby="plot-dialog-orientation-heading"
-                data-testid="plot-dialog-orientation"
-              >
-                <h3 id="plot-dialog-orientation-heading" className="plot-dialog__group-title">
-                  {t('plot_dialog.group.drawing_orientation')}
-                </h3>
-                <div className="plot-dialog__orientation">
-                  <div className="plot-dialog__radios">
-                    {PLOT_ORIENTATION_ROWS.map(row => (
-                      <label
-                        key={row.id}
-                        className="plot-dialog__radio"
-                        title={controls.orientation.enabled ? editTitle : realTitle}
-                      >
-                        <input
-                          type="radio"
-                          name="plot-dialog-orientation"
-                          checked={shownOrientation === row.id}
-                          disabled={!controls.orientation.enabled}
-                          onChange={() => updateField('rotation', plotOrientationRotation(row.id, upsideDown))}
-                        />
-                        <span>{t(row.labelKey)}</span>
-                      </label>
-                    ))}
-                    {shownOrientation === null ? (
-                      <span className="plot-dialog__notice">
-                        {t('plot_dialog.orientation_none')}
-                      </span>
-                    ) : null}
-                    <label className="plot-dialog__check" title={controls.upsideDown.enabled ? t('plot_dialog.orientation.upside_down') : realTitle}>
-                      <input
-                        type="checkbox"
-                        checked={upsideDown}
-                        disabled={!controls.upsideDown.enabled}
-                        onChange={event => updateField('rotation', plotUpsideDownRotation(shownRotation ?? 0, event.target.checked))}
-                      />
-                      <span>{t('plot_dialog.field.upside_down')}</span>
-                    </label>
-                  </div>
-                  <span className="plot-dialog__orientation-preview" aria-hidden="true">
-                    <Icon name="drawing" size={26} />
-                  </span>
-                </div>
-              </section>
+              <PlotOrientationSection
+                idPrefix="plot-dialog"
+                orientation={shownOrientation}
+                upsideDown={upsideDown}
+                rotation={rotationNumber}
+                enabled={controls.orientation.enabled}
+                onChange={updateField}
+              />
             </div>
           </div>
 
@@ -914,7 +533,6 @@ export function PlotDialog({ onClose }: PlotDialogProps) {
             {submitted ? (
               <div className="plot-dialog__submitted" role="status">
                 <p>{t('plot_dialog.submitted')}</p>
-                <p className="plot-dialog__submitted-hint">{t('plot_dialog.submitted_hint')}</p>
               </div>
             ) : null}
             {firstErrorKey !== null ? (
@@ -928,17 +546,24 @@ export function PlotDialog({ onClose }: PlotDialogProps) {
         <footer className="plot-dialog__footer">
           <Button
             size="xs"
+            disabled
+            title={t(PLOT_UNAVAILABLE_KEY)}
+          >
+            {t('plot_dialog.preview')}
+          </Button>
+          <span className="plot-dialog__spacer" />
+          <Button
+            size="xs"
             disabled={!canApply}
             title={!changed
               ? t('plot_dialog.apply.unchanged')
               : firstErrorKey !== null
                 ? t(firstErrorKey)
-                : editTitle}
+                : undefined}
             onClick={() => { void applyToLayout(); }}
           >
             {t('plot_dialog.apply_to_layout')}
           </Button>
-          <span className="plot-dialog__spacer" />
           <Button
             ref={openWithOk ? initialRef : undefined}
             size="xs"
@@ -960,8 +585,7 @@ export function PlotDialog({ onClose }: PlotDialogProps) {
           <Button
             size="xs"
             disabled
-            title={pendingTitle}
-            aria-describedby="plot-dialog-pending-note"
+            title={t(PLOT_UNAVAILABLE_KEY)}
           >
             {t('plot_dialog.help')}
           </Button>
@@ -970,8 +594,7 @@ export function PlotDialog({ onClose }: PlotDialogProps) {
             size="xs"
             disabled
             label={t('plot_dialog.more_options')}
-            title={pendingTitle}
-            aria-describedby="plot-dialog-pending-note"
+            title={t(PLOT_UNAVAILABLE_KEY)}
           />
         </footer>
         {pdfOptionsOpen ? (
