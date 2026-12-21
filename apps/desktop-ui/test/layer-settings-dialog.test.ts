@@ -1,7 +1,8 @@
-// Layer Settings dialog contract: the AutoCAD 2024 reference groups/fields/
-// labels in order, honest disabled placeholders (no host model, no fake
-// handlers), OK/Cancel/Help behaviour, the Layers palette Settings gear wiring,
-// both catalogs and the CSS tokens. The component is read as source like the
+// Layer Settings dialog contract: the reference groups/fields/labels in order,
+// control shapes and disabled placeholder states (no host model, no fake
+// handlers), short neutral unavailable reasons, OK/Cancel/Help behaviour, the
+// Layers palette Settings gear wiring, bilingual copy (no dev notes or product
+// names) and the CSS layout tokens. The component is read as source like the
 // other layer dialog suites (no DOM).
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -19,7 +20,10 @@ function specKeys(source, name) {
   return [...block.matchAll(/labelKey:\s*'([^']+)'/g)].map(match => match[1]);
 }
 
-test('the dialog title, five groups and their order follow the 2024 screenshot', async () => {
+const DEV_EN = /not model|not modelled|in this build|this build|this host|reference|placeholder|official|development|AutoCAD|2024/i;
+const DEV_ZH = /本构建|未建模|本宿主|开发|占位|参考默认|官方|AutoCAD|2024/;
+
+test('the dialog title, five groups and their order follow the reference layout', async () => {
   assert.equal(en['layers.settings.title'], 'Layer Settings');
   assert.equal(en['layers.settings.ok'], 'OK');
   assert.equal(en['layers.settings.cancel'], 'Cancel');
@@ -36,12 +40,13 @@ test('the dialog title, five groups and their order follow the 2024 screenshot',
     assert.equal(en[key], label);
     assert.ok(zh[key]?.trim(), `zh ${key}`);
   }
+  assert.equal(zh['layers.settings.group.xref'], '外部参照图层设置');
   const dialog = await readModule('components/LayerSettingsDialog.tsx');
   // Left column (New Layer Notification, Isolate) then right column (Xref,
   // Override Display, Dialog Settings) matches the reference layout.
   const positions = groups.map(([key]) => dialog.indexOf(`t('${key}')`));
   assert.ok(positions.every(index => index > 0), 'every group legend is rendered');
-  assert.deepEqual([...positions].sort((a, b) => a - b), positions, 'groups render in screenshot order');
+  assert.deepEqual([...positions].sort((a, b) => a - b), positions, 'groups render in layout order');
 });
 
 test('New Layer Notification lists the official fields in order', async () => {
@@ -80,7 +85,7 @@ test('New Layer Notification lists the official fields in order', async () => {
   }
 });
 
-test('Isolate Layer Settings, Xref Layer Settings, Override Display and Dialog Settings keep every label', async () => {
+test('Isolate, Xref, Override and Dialog Settings keep every label and order', async () => {
   const dialog = await readModule('components/LayerSettingsDialog.tsx');
   const expected = {
     'layers.settings.isolate.setting_for_layers': 'Setting for layers not isolated',
@@ -107,8 +112,14 @@ test('Isolate Layer Settings, Xref Layer Settings, Override Display and Dialog S
     assert.ok(zh[key]?.trim(), `zh ${key}`);
     assert.ok(dialog.includes(`'${key}'`), `dialog renders ${key}`);
   }
+  // Chinese copy refers to an xref as 外部参照, never bare 参照.
+  assert.equal(zh['layers.settings.override.xref_label'], '外部参照替代背景色：');
+  assert.equal(zh['layers.settings.xref.retain'], '保留对外部参照图层特性的替代');
+  assert.equal(zh['layers.settings.xref.reload_except_overrides'], '要重载的外部参照图层特性（替代除外）');
+  assert.equal(zh['layers.settings.xref.dont_retain'], '不保留对外部参照图层特性的替代');
+  assert.equal(zh['layers.settings.xref.treat_by_layer'], '将外部参照对象特性视为随图层');
   // The 11 Xref property checkboxes read row by row, two per row, with
-  // Description alone in the last row's left cell — exactly the screenshot.
+  // Description alone in the last row's left cell.
   assert.deepEqual(
     specKeys(dialog, 'LAYER_SETTINGS_XREF_PROPERTIES').map(key => en[key]),
     [
@@ -124,20 +135,21 @@ test('Isolate Layer Settings, Xref Layer Settings, Override Display and Dialog S
     specKeys(dialog, 'LAYER_SETTINGS_DIALOG_CHECKS').map(key => en[key]),
     ['Apply layer filter to layer toolbar', 'Indicate layers in use'],
   );
-  // The two override colour combos show the 2024 reference default swatch/value
-  // as read-only placeholders, and a visible note says it is a placeholder.
+  // The two override colour combos keep their swatch/value pair; the former
+  // explanatory note is gone, so both catalogs and the dialog no longer carry it.
   assert.ok(dialog.includes("export const LAYER_SETTINGS_OVERRIDE_COLOR = '#6AB6E2';"));
   assert.equal(dialog.match(/style=\{\{ background: LAYER_SETTINGS_OVERRIDE_COLOR \}\}/g)?.length, 2);
-  assert.ok(dialog.includes("t('layers.settings.override.color_hint')"));
-  assert.match(en['layers.settings.override.color_hint'], /placeholder/);
-  assert.match(en['layers.settings.override.color_hint'], /#6AB6E2/);
-  // The reference defaults that the screenshot shows selected/unchecked are
-  // expressed only as `defaultChecked`; no controlled `checked=` prop exists.
+  assert.equal(dialog.includes('color_hint'), false);
+  assert.equal('layers.settings.override.color_hint' in en, false);
+  assert.equal('layers.settings.override.color_hint' in zh, false);
+  assert.equal(dialog.includes('layer-settings__note'), false);
+  // The defaults shown selected/unchecked are expressed only as
+  // `defaultChecked`; no controlled `checked=` prop exists.
   assert.equal(dialog.includes('checked='), false, 'no controlled checked props');
   assert.ok(dialog.includes('defaultChecked'));
 });
 
-test('every setting control is disabled and never carries a fake handler', async () => {
+test('controls keep their official shapes, stay disabled and share one short unavailable reason', async () => {
   const dialog = await readModule('components/LayerSettingsDialog.tsx');
   const controlTags = [
     ...dialog.matchAll(/<input\b[\s\S]*?\/>/g),
@@ -152,26 +164,43 @@ test('every setting control is disabled and never carries a fake handler', async
     assert.ok(tag.includes('disabled'), `control is disabled: ${tag.slice(0, 80)}`);
     assert.equal(tag.includes('onChange'), false, 'setting controls never write on change');
     assert.equal(tag.includes('onClick'), false, 'setting controls never fake a click');
+    assert.ok(tag.includes('title={unavailable}'), `control carries the neutral reason: ${tag.slice(0, 80)}`);
+    assert.ok(tag.includes('aria-describedby={describedBy}'), `control references the neutral description`);
   }
+  // Official control shapes: radios for exclusive choices, checkboxes for
+  // toggles, text fields for the fade row, and two selects for the colour combos.
+  assert.equal(dialog.match(/type="radio"/g)?.length, 7, 'seven radio templates');
+  assert.equal(dialog.match(/type="checkbox"/g)?.length, 9, 'nine checkbox templates');
+  assert.equal(dialog.match(/type="text"/g)?.length, 2, 'two fade text fields');
+  assert.equal(dialog.match(/<option>/g)?.length, 2, 'each color combo has one option');
   assert.equal(dialog.includes('onChange='), false, 'no change handler anywhere in the dialog');
   // No host/IPC/persistence path exists for these settings.
   for (const forbidden of ['invoke(', 'submitCommand', 'shell.', 'cad_', 'localStorage', 'sessionStorage', 'fetch(', 'dispatchEvent']) {
     assert.equal(dialog.includes(forbidden), false, `dialog does not use ${forbidden}`);
   }
-  // Every control carries the pending explanation.
-  assert.ok(dialog.includes("const pendingTitle = t('layers.settings.pending_note');"));
-  assert.ok(dialog.includes("aria-describedby={pendingDescribedBy}"));
-  assert.ok(dialog.includes("const pendingDescribedBy = PENDING_NOTE_ID;"));
+  // One short neutral description, no long dev note or placeholder copy.
+  assert.ok(dialog.includes("const UNAVAILABLE_NOTE_ID = 'layer-settings-unavailable';"));
+  assert.ok(dialog.includes("const unavailable = t('layers.settings.unavailable');"));
+  assert.ok(dialog.includes("const describedBy = UNAVAILABLE_NOTE_ID;"));
+  assert.ok(dialog.includes('<p id={UNAVAILABLE_NOTE_ID} className="sr-only">{unavailable}</p>'));
+  assert.equal(en['layers.settings.unavailable'], 'Currently unavailable');
+  assert.equal(zh['layers.settings.unavailable'], '当前不可用');
+  assert.equal(dialog.includes('pending'), false);
+  assert.equal(dialog.includes('layer-settings__pending'), false);
+  for (const gone of ['layers.settings.pending_note', 'layers.settings.pending_help']) {
+    assert.equal(gone in en, false, `en drops ${gone}`);
+    assert.equal(gone in zh, false, `zh drops ${gone}`);
+  }
 });
 
-test('the dialog is a portalled modal: Escape/backdrop/close/OK/Cancel close, Help is disabled and pending', async () => {
+test('the dialog is a portalled modal: Escape/backdrop/close/OK/Cancel close, Help has a short reason', async () => {
   const dialog = await readModule('components/LayerSettingsDialog.tsx');
   assert.ok(dialog.includes("import { createPortal } from 'react-dom'"));
   assert.ok(dialog.includes('document.body'));
   assert.ok(dialog.includes('role="dialog"'));
   assert.ok(dialog.includes('aria-modal="true"'));
   assert.ok(dialog.includes('aria-labelledby="layer-settings-title"'));
-  assert.ok(dialog.includes('aria-describedby={PENDING_NOTE_ID}'));
+  assert.ok(dialog.includes('aria-describedby={UNAVAILABLE_NOTE_ID}'));
   assert.ok(dialog.includes('data-testid="layer-settings-dialog"'));
   assert.ok(dialog.includes("window.addEventListener('keydown', onKeyDown, true)"));
   assert.ok(dialog.includes("event.key !== 'Escape'"));
@@ -184,22 +213,25 @@ test('the dialog is a portalled modal: Escape/backdrop/close/OK/Cancel close, He
   assert.ok(dialog.includes('const okRef = useRef<HTMLButtonElement | null>(null);'));
   assert.ok(dialog.includes('okRef.current?.focus?.({ preventScroll: true })'));
   assert.ok(dialog.includes('ref={okRef}'));
-  // Visible pending note names the missing model and the Help gap.
-  assert.ok(dialog.includes('<p id={PENDING_NOTE_ID} className="layer-settings__pending">{pendingTitle}</p>'));
-  assert.match(en['layers.settings.pending_note'], /^Not modelled in this build/);
-  assert.match(en['layers.settings.pending_note'], /disabled placeholder/);
-  assert.match(en['layers.settings.pending_note'], /OK and Cancel only close/);
-  assert.match(en['layers.settings.pending_note'], /Help is not implemented/);
-  assert.match(en['layers.settings.pending_help'], /^Not modelled in this build/);
-  // Help is disabled, explained and never dispatches.
-  const helpKey = dialog.indexOf("t('layers.settings.help')");
-  const helpStart = dialog.lastIndexOf('<Button', helpKey);
-  const helpEnd = dialog.indexOf('</Button>', helpKey);
+  // Footer follows the official OK / Cancel / Help order; there is no Apply
+  // button and no extra save action.
+  const okAt = dialog.indexOf("t('layers.settings.ok')");
+  const cancelAt = dialog.indexOf("t('layers.settings.cancel')");
+  const helpAt = dialog.indexOf("t('layers.settings.help')");
+  assert.ok(okAt > 0 && cancelAt > okAt && helpAt > cancelAt, 'footer button order is OK, Cancel, Help');
+  assert.equal(dialog.includes('layers.settings.apply'), false);
+  assert.equal('layers.settings.apply' in en, false);
+  assert.equal('layers.settings.apply' in zh, false);
+  // Help is disabled, explained with a short neutral reason and never dispatches.
+  const helpStart = dialog.lastIndexOf('<Button', helpAt);
+  const helpEnd = dialog.indexOf('</Button>', helpAt);
   const helpButton = dialog.slice(helpStart, helpEnd + '</Button>'.length);
   assert.ok(helpButton.includes('disabled'));
   assert.equal(helpButton.includes('onClick'), false);
-  assert.ok(helpButton.includes("title={t('layers.settings.pending_help')}"));
-  assert.ok(helpButton.includes('aria-describedby={PENDING_NOTE_ID}'));
+  assert.ok(helpButton.includes('title={helpUnavailable}'));
+  assert.ok(helpButton.includes('aria-describedby={UNAVAILABLE_NOTE_ID}'));
+  assert.equal(en['layers.settings.help_unavailable'], 'Help is currently unavailable');
+  assert.equal(zh['layers.settings.help_unavailable'], '帮助当前不可用');
 });
 
 test('the Layers palette toolbar exposes a localized Settings gear and returns focus to it', async () => {
@@ -235,7 +267,7 @@ test('the Layers palette toolbar exposes a localized Settings gear and returns f
   assert.ok(tools.includes('layers__states-trigger'));
   assert.ok(tools.includes('aria-expanded={statesOpen}'));
   assert.ok(tools.includes('className="layers__refresh"'));
-  // The gear only opens the read-only reference dialog; it stores nothing.
+  // The gear only opens the read-only dialog; it stores nothing.
   for (const forbidden of ['invoke(', 'submitCommand', 'localStorage', 'sessionStorage']) {
     assert.equal(tools.includes(forbidden), false, `toolbar does not use ${forbidden}`);
   }
@@ -253,8 +285,8 @@ test('both catalogs carry the dialog copy, the sources carry no CJK and the CSS 
     'layers.settings.ok',
     'layers.settings.cancel',
     'layers.settings.help',
-    'layers.settings.pending_note',
-    'layers.settings.pending_help',
+    'layers.settings.unavailable',
+    'layers.settings.help_unavailable',
     'layers.settings.group.new_layer_notification',
     'layers.settings.group.isolate',
     'layers.settings.group.xref',
@@ -283,7 +315,6 @@ test('both catalogs carry the dialog copy, the sources carry no CJK and the CSS 
     'layers.settings.override.viewport_label',
     'layers.settings.override.xref_label',
     'layers.settings.override.color_value',
-    'layers.settings.override.color_hint',
   ]);
   const sources = `${dialog}\n${tools}`;
   for (const key of keys) {
@@ -301,6 +332,17 @@ test('both catalogs carry the dialog copy, the sources carry no CJK and the CSS 
       assert.ok(keys.has(key), `unexpected catalog key ${key}`);
     }
   }
+  // User-visible copy is neutral: no dev notes, no reference placeholder
+  // wording, no product name, and Chinese always says 外部参照 for an xref.
+  for (const [key, value] of Object.entries(en)) {
+    if (!key.startsWith('layers.settings.')) continue;
+    assert.equal(DEV_EN.test(value), false, `en dev wording: ${key}=${value}`);
+  }
+  for (const [key, value] of Object.entries(zh)) {
+    if (!key.startsWith('layers.settings.')) continue;
+    assert.equal(DEV_ZH.test(value), false, `zh dev wording: ${key}=${value}`);
+    assert.equal(value.replaceAll('外部参照', '').includes('参照'), false, `zh bare 参照: ${key}=${value}`);
+  }
   for (const [name, source] of [
     ['LayerSettingsDialog.tsx', dialog],
     ['LayersPaletteTools.tsx', tools],
@@ -308,6 +350,11 @@ test('both catalogs carry the dialog copy, the sources carry no CJK and the CSS 
   ]) {
     assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(source), false, `${name} carries no hardcoded CJK`);
   }
+  assert.equal(/AutoCAD|2024/.test(dialog), false, 'dialog source carries no product name');
+  assert.equal(/AutoCAD|2024/.test(css), false, 'dialog CSS carries no product name');
+  // No visible pending note styles remain.
+  assert.equal(css.includes('.layer-settings__pending'), false);
+  assert.equal(css.includes('.layer-settings__note'), false);
   for (const token of [
     'var(--chrome-2)', 'var(--chrome-3)', 'var(--field)', 'var(--line-soft)',
     'var(--focus)', 'var(--accent-strong)', 'var(--shadow-rgb)', 'var(--font-ui)',
@@ -322,11 +369,17 @@ test('both catalogs carry the dialog copy, the sources carry no CJK and the CSS 
     '.layer-settings__check--wide',
     '.layer-settings__fade-row',
     '.layer-settings__combo',
-    '.layer-settings__pending',
+    '.layer-settings__select',
+    '.layer-settings__sublabel',
     '.layer-settings__footer',
   ]) {
     assert.ok(css.includes(selector), `CSS styles ${selector}`);
   }
+  assert.ok(css.includes('width: min(729px, calc(100vw - 32px))'));
+  assert.ok(css.includes('min-height: min(593px, calc(100dvh - 32px))'));
+  assert.ok(css.includes('max-height: min(690px, calc(100dvh - 32px))'));
+  assert.ok(css.includes('overflow-y: auto'));
   assert.ok(css.includes('position: fixed'));
-  assert.ok(css.includes('max-height: calc(100dvh - 32px)'));
+  assert.ok(css.includes('@media (max-width: 720px)'));
+  assert.ok(css.includes('grid-template-columns: minmax(0, 1fr)'));
 });
