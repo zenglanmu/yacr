@@ -11,6 +11,7 @@ import {
   componentReplaceCommand,
 } from '../src/domains/concept/components.ts';
 import { admitCommandText, setCommandCatalog } from '../src/commands/commands.ts';
+import { commandTextForHost, splitCommandText } from '../src/commands/command-text.ts';
 import { HOST_NAMES, readCatalog, readModule } from './helpers.ts';
 
 setCommandCatalog(HOST_NAMES);
@@ -55,6 +56,17 @@ test('replace selected dispatches the typed REPLACECOMPONENT selector', () => {
   assert.equal(componentReplaceCommand('Cabin Two'), 'REPLACECOMPONENT Cabin Two');
   for (const value of ['', '   ', 'A\nB', 'A\rB', null, undefined]) {
     assert.equal(componentReplaceCommand(value), null, JSON.stringify(value));
+  }
+});
+
+test('the command text keeps the REPLACECOMPONENT block-name tail as typed', () => {
+  for (const [typed, expected] of [
+    ['REPLACECOMPONENT Widget', 'REPLACECOMPONENT Widget'],
+    ['REPLACECOMPONENT Cabin Two', 'REPLACECOMPONENT Cabin Two'],
+    ['replacecomponent Mixed Case', 'REPLACECOMPONENT Mixed Case'],
+    ['REPLACECOMPONENT 4xM6 Bolt', 'REPLACECOMPONENT 4xM6 Bolt'],
+  ]) {
+    assert.equal(commandTextForHost(splitCommandText(typed), typed), expected, typed);
   }
 });
 
