@@ -5516,3 +5516,43 @@ plot style 应用/编辑、QP CUI/PICKFIRST 仍 pending/拒绝。
 
 边界：见各 lane 报告；本轮无新截图；子智能体未运行构建/测试，验证均由 lead 执行；**FORMAT_MINOR 由 69 升到 70（MLeader Style 扩展字段）**；heights/attachment 默认与官方视觉冲突未用样图钉死；
 DesignCenter 仅目录浏览（无内容索引/写图）；QP CUIx/PICKFIRST/Rollover 仍 pending；Tool Palettes 仅 View Options 持久化。
+
+## 109. 第一百零六轮（2026-12-21，worktree 5 并发）：Sheet Set 只读、DSD/PUBLISH DSD、精确干涉体积、BIM OPENING、域 P0 批量
+
+- **Sheet Set DST 只读检视（Rust+TS，无 minor）**：connector `sheet_set` 用 acadrust `SheetSetDatabase` 解析用户指定 `.dst`：名称/描述/版本、项目名/编号/阶段/里程碑、
+  自定义属性（flags）、PublishOptions 原始行、view categories、递归 subset/sheet 树（PromptForDwt/DefDwtLayout/编号/标题/修订/分类/自定义属性/SheetViews）、
+  layout/命名视图引用（仅存储字段，不打开引用图纸）；host read kind `sheetSet`（native 读文件；无 FS/缺失/不可读/格式/损坏稳定 `sheetset.*`，readOnly:true）；
+  新增 wire 行 `cad_sheet_set`；`SHEETSET` 裸命令开 chrome-local 只读对话框（路径输入/树/属性/仅检视不打开不发布/失败宿主原话/无假写按钮）；其余 SHEETSET 族保持拒绝。
+  真实 2024 DST 兼容 NOT VERIFIED（测试用 acadrust 合成 DST）。
+- **DSD 只读解析 + PUBLISH DSD 当前图纸子集（Rust+TS，无 minor）**：`cad-app::dsd` INI 风格解析（保留未知段/键、PWD 只 hasPwd、大小/行数/段数上限、
+  稳定 `publish.dsd.*` 拒绝、路径归一化）；host read kind `dsd`/`cad_dsd`；`PUBLISH DSD <path.dsd> PDF <path.pdf>` 仅当所有条目 DWG 精确匹配当前打开的本地 `.dwg`
+  source、Layout 存在/非空/非 Model、Setup 空、无 3D DWF 选项时按 DSD 页序复用 `export_pdf_layouts_selected` 原子写 PDF（否则稳定拒绝不猜）；
+  `PUBLISH PDF` 既有行为不变；DSD/BP3/DWF/多文档/后台/日志仍拒绝；PublishDialog 增 Load Sheet List 只读预览（真实解析/未知项/hasPwd/失败宿主原话/无假 BP3·DWF）。
+- **INTERFERENCECHECK 精确 B-Rep 干涉体积（Rust，无 minor）**：AABB 分离仍直接 `interference.none` 不调内核；AABB 相交且两体为精确闭合 Body3d 时
+  `SolidOperation::Boolean{Intersect}` + `MassProperties`（density 1）报体积/表面积/形心 + 请求精度估计（非证明界，不创建临时实体）；空交/零体积→`interference.none`；
+  mesh/非精确/非闭合/无 modeler/内核 Unsupported/Failed/质量属性拒绝→`interference.candidate`+具名原因；内核忙→`interference.kernel_busy`+candidate；
+  只读/不改图/不留 undo；按铁律 10 采用与 MASSPROP 相同受限同步 carve-out（无批处理进度/内核内取消，已写清）；新增诊断码 `interference.volume`/`interference.kernel_busy`。
+- **BIM OPENING 矩形宿主洞口（Rust+TS，无 minor）**：`OpeningKind::Opening` 无叶板；复用墙宿主的矩形 cutter/Subtract 真实开洞，插入闭合 AcDbPolyline 边界标记
+  （近中面，宽×高）BIM category `opening` + `Opening Data`（Width/Height/Sill/Offset/HostId）+ `Identity Data` + 从宿主复制的 `Level` pset；同事务/undo/ChangeSet/重开持久；
+  typed 语法 `OPENING <offset> <width> <height> <sill>`，裸命令默认居中 1×1 sill 0.9；非墙宿主/负尺寸/越界/非矩形 payload/无 modeler/布尔忙稳定 `opening.*` 拒绝零写；
+  `BIM_COMMANDS`/ribbon `bim.opening` 真实入口；fixture pendingTools 63→62；`bim.pending.kernel` 文案移除 opening（保留非矩形/独立/锚定洞口 pending）；
+  ai-agent ownership mirror 同步 OPENING/REPLACECOMPONENT（子模块新提交）。
+- **域 P0 小切片批量（Rust+TS/docs，无 minor）**：drawing Symbols 面板补 `SURFACEFINISH`/`HOLECALLOUT`（真实 builders/字段/按钮/命令/失败/字节上限；paper-only；
+  `SHELL_ACTIONS.drawingSymbols` + mechanical Annotate 入口；`drawing.symbols.hint` 修正不再称 no leader；仍静态纸面/无关联/无符号库/无孔图）；concept Components
+  Replace Selected 复用 `REPLACECOMPONENT`（CONCEPT_COMMANDS 双属 concept+mechanical；每块定义行按钮，无选择/不可用禁用，失败宿主原话；不是 BREPLACE 全图/External File）；
+  `CASE_PRESERVING_ARGUMENTS` 加 REPLACECOMPONENT 保留块名大小写；7 条真值/docs 清理（mechanical baseline 108→115、target 208→215、concept-sketchup Tags、
+  application-domains round34 补记、ribbon 头注释、bim.pending.kernel schedules、concept shortcuts 注释）。
+- **未做本轮研究**：5 并发上限用于实现；调研 48/49/50 已在上轮完成。
+
+### 第一百零六轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `cargo check --workspace --all-targets --locked` | **EXIT 0**（回派修复 bim test app 遮蔽/CommandPayload Debug） |
+| `cargo test --workspace --locked --no-fail-fast -- --test-threads=1` | **EXIT 0**（最终重跑；回派修复 opening 测试 history 访问） |
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | TSC 0；**3682 passed / 0 failed**（回派修复 plugin mirror、REPLACECOMPONENT 大小写、dsd_note 误扫） |
+| `cargo fmt --all -- --check` | 通过（lead 合并后格式化） |
+| 静态门禁：i18n **9215** / file-size **6206** / naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / baseline / diff --check | 全部通过；i18n `AutoCAD`/`2024` 命中 0 |
+
+边界：见各 lane 报告；本轮无新截图；子智能体未运行构建/测试，验证均由 lead 执行；无新 minor（保持 70）；真实 2024 DST/DSD 样本未验证（合成/acadrust 解析）；
+`plugins/ai-agent` 子模块新提交 `9b6ae9a` 需先推送再推主仓（已按契约执行）。
