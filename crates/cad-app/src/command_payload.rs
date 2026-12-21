@@ -961,11 +961,9 @@ pub enum CommandPayload {
     ScaleList(crate::app_extended_scale_list::ScaleListCommand),
     /// `REFCLOSE SAVE|DISCARD` (Work-only; bare refused). See `app_refedit`.
     RefClose(RefCloseOption),
-    /// `-XREF DETACH <name...>`: detach with its INSERT/block/layer cascade in one transaction / one undo step.
+    /// `-XREF DETACH|UNLOAD|BIND <name...>`: one-transaction runtime xref writes (cascade, status keep, local-namespace bind).
     XrefDetach(Vec<String>),
-    /// `-XREF UNLOAD <name...>`: keep rows/blocks/layers/members, hide instances via status.
     XrefUnload(Vec<String>),
-    /// `-XREF BIND <name...>`: rename a loaded direct reference's namespaced blocks/layers into local symbols and remove its xref row.
     XrefBind(Vec<String>),
     /// `-XREF RELOAD <name...>` / `-XREF PATH <name> <newpath>`: runtime re-read + re-splice (one transaction / undo).
     XrefRuntime(XrefRuntimeCommand),
