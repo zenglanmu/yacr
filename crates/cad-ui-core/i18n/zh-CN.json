@@ -9133,7 +9133,7 @@
   "mleader_style.pending.scaleToLayout": "本构建不可编辑：布局比例的编码未经验证，且没有布局比例模型。",
   "mleader_style.pending.extendLeader": "本构建不可编辑：“将引线延伸到文字”没有 2024 DXF 组码证据。",
   "publish_dialog.dsd_label": "图纸清单（.dsd）— 只读预览",
-  "publish_dialog.dsd_note": "“加载图纸清单”只读取一个 .dsd 文件并显示真实内容：按发布顺序排列的图纸、布局、页面设置、目标与未知项。此预览只读：不发布、不保存也不应用任何设置；下方“发布”按钮仍按勾选的纸空间布局发送 PUBLISH PDF。要从清单发布，请在命令行输入 `PUBLISH DSD <path.dsd> PDF <path.pdf>`（仅当前图形中可确认匹配的图纸）。",
+  "publish_dialog.dsd_note": "“加载图纸清单”只读取一个 .dsd 文件并显示真实内容：按发布顺序排列的图纸、布局、页面设置、目标与未知项。此预览只读：不发布、不保存也不应用任何设置；下方“发布”按钮仍按勾选的纸空间布局发送 PUBLISH PDF。要从清单发布，请使用命令提示符输入 `PUBLISH DSD <path.dsd> PDF <path.pdf>`；图纸必须能确认属于当前图形。",
   "publish_dialog.dsd_path_placeholder": "list.dsd",
   "publish_dialog.dsd_path_invalid": "请输入一个以 .dsd 结尾的图纸清单路径。",
   "publish_dialog.dsd_load": "加载图纸清单",
