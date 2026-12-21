@@ -1,9 +1,11 @@
 // Text Style dialog (bare STYLE).
 //
-// Layout follows the reference dialog: the title, the host's current text
-// style, the Styles list with its filter and preview on the left, Font / Size /
-// Effects groups with Set Current / New... / Delete on the right, and Apply /
-// Cancel / Help along the bottom.
+// Layout follows the reference dialog: the title, the current text style, the
+// Styles list with its filter and preview on the left, Font / Size / Effects
+// groups with Set Current / New... / Delete / Rename... on the right, and
+// Apply / Cancel / Help along the bottom. Font resource-key editing is a real
+// extension kept in a collapsed panel inside the Font group so the main surface
+// keeps the reference arrangement.
 //
 // Real host data: the style rows (`cad_status.textStyles[]`) with their extra
 // fields, the session `TEXTSTYLE` token (`cad_status.currentProperties.textStyle`)
@@ -391,62 +393,63 @@ export function TextStyleDialog({ onClose }: TextStyleDialogProps) {
     : (currentPlan.command ?? t('text_style.set_current'));
 
   const resourceKeysPanel = selectedStyle && plan ? (
-    <div className="text-style__resources">
-      <h4 className="text-style__subhead">{t('text_style.resource_keys')}</h4>
-      <p className="text-style__resource-note">{t('text_style.resource_keys.note')}</p>
-      {keys.length === 0 ? (
-        <p className="text-style__notice">{t('text_style.keys_empty')}</p>
-      ) : (
-        <ul className="text-style__keys" role="list">
-          {keys.map(key => (
-            <li key={key} className="text-style__key-row">
-              <code className="text-style__key" title={key}>{key}</code>
-              <IconButton
-                icon="close"
-                size="xs"
-                label={t('text_style.remove_key')}
-                disabled={disabled}
-                onClick={() => removeKey(key)}
-              />
-            </li>
-          ))}
-        </ul>
-      )}
-      <div className="text-style__key-add">
-        <input
-          id="text-style-new-key"
-          className="text-style__key-input"
-          type="text"
-          value={newKey}
-          placeholder={t('text_style.key_placeholder')}
-          aria-label={t('text_style.key_placeholder')}
-          autoComplete="off"
-          spellCheck={false}
-          disabled={disabled}
-          onChange={event => { setNewKey(event.target.value); setError(null); }}
-          onKeyDown={event => {
-            if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
-            event.preventDefault();
-            addKey();
-          }}
-        />
-        <Button size="xs" icon="plus" iconSize={13} disabled={disabled} onClick={addKey}>
-          {t('text_style.add_key')}
-        </Button>
+    <details className="text-style__resources">
+      <summary className="text-style__subhead">{t('text_style.resource_keys')}</summary>
+      <div className="text-style__resources-body">
+        {keys.length === 0 ? (
+          <p className="text-style__notice">{t('text_style.keys_empty')}</p>
+        ) : (
+          <ul className="text-style__keys" role="list">
+            {keys.map(key => (
+              <li key={key} className="text-style__key-row">
+                <code className="text-style__key" title={key}>{key}</code>
+                <IconButton
+                  icon="close"
+                  size="xs"
+                  label={t('text_style.remove_key')}
+                  disabled={disabled}
+                  onClick={() => removeKey(key)}
+                />
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="text-style__key-add">
+          <input
+            id="text-style-new-key"
+            className="text-style__key-input"
+            type="text"
+            value={newKey}
+            placeholder={t('text_style.key_placeholder')}
+            aria-label={t('text_style.key_placeholder')}
+            autoComplete="off"
+            spellCheck={false}
+            disabled={disabled}
+            onChange={event => { setNewKey(event.target.value); setError(null); }}
+            onKeyDown={event => {
+              if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+              event.preventDefault();
+              addKey();
+            }}
+          />
+          <Button size="xs" icon="plus" iconSize={13} disabled={disabled} onClick={addKey}>
+            {t('text_style.add_key')}
+          </Button>
+        </div>
+        {plan.errorKey !== null ? (
+          <p className="text-style__error" role="alert">{t(plan.errorKey)}</p>
+        ) : null}
+        <div className="text-style__modify-actions">
+          <Button
+            size="xs"
+            disabled={disabled || (draftKeys === null && draft === null)}
+            onClick={() => { setDraftKeys(null); setDraft(null); setError(null); }}
+          >
+            {t('text_style.reset')}
+          </Button>
+        </div>
       </div>
-      {plan.errorKey !== null ? (
-        <p className="text-style__error" role="alert">{t(plan.errorKey)}</p>
-      ) : null}
-      <div className="text-style__modify-actions">
-        <Button
-          size="xs"
-          disabled={disabled || (draftKeys === null && draft === null)}
-          onClick={() => { setDraftKeys(null); setDraft(null); setError(null); }}
-        >
-          {t('text_style.reset')}
-        </Button>
-      </div>
-    </div>
+    </details>
   ) : (
     <p className="text-style__notice">{t('text_style.empty')}</p>
   );
@@ -474,7 +477,6 @@ export function TextStyleDialog({ onClose }: TextStyleDialogProps) {
               ? t('ribbon.current_text_style.current', { style: current })
               : t('text_style.current_unknown')}
           </p>
-          <p className="text-style__hint">{t('text_style.hint')}</p>
           {!hasDocument ? (
             <p className="text-style__notice" role="status">{t('text_style.no_document')}</p>
           ) : styles.length === 0 ? (
@@ -482,18 +484,7 @@ export function TextStyleDialog({ onClose }: TextStyleDialogProps) {
           ) : (
             <div className="text-style__layout">
               <div className="text-style__left">
-                <div className="text-style__list-head">
-                  <h3 className="text-style__section">{t('text_style.styles')}</h3>
-                  <Button
-                    size="xs"
-                    icon="pencil"
-                    iconSize={13}
-                    disabled={disabled || !selectedStyle}
-                    onClick={openRename}
-                  >
-                    {t('text_style.rename')}
-                  </Button>
-                </div>
+                <h3 className="text-style__section">{t('text_style.styles')}</h3>
                 <ul className="text-style__list" role="list">
                   {visibleStyles.map(style => {
                     const isCurrent = textStyleIsCurrent(style.name, current);
@@ -514,12 +505,6 @@ export function TextStyleDialog({ onClose }: TextStyleDialogProps) {
                           onClick={() => setSelected(style.name)}
                         >
                           <span className="text-style__row-name" title={style.name}>{style.name}</span>
-                          {isCurrent ? (
-                            <span className="text-style__current-badge">{t('text_style.current_badge')}</span>
-                          ) : null}
-                          <span className="text-style__badge">
-                            {t('text_style.key_count', { count: style.resourceKeys.length })}
-                          </span>
                         </button>
                       </li>
                     );
@@ -642,19 +627,9 @@ export function TextStyleDialog({ onClose }: TextStyleDialogProps) {
                     className="text-style__preview"
                     role="img"
                     aria-label={t('text_style.preview')}
-                    aria-describedby="text-style-preview-note"
-                    data-pending="true"
-                    title={t('text_style.preview.pending')}
                   >
                     <span>{TEXT_STYLE_PREVIEW_SAMPLE}</span>
                   </div>
-                  <p
-                    id="text-style-preview-note"
-                    className="text-style__pending-note text-style__pending-note--tight"
-                    data-pending="true"
-                  >
-                    {t('text_style.preview.pending')}
-                  </p>
                 </div>
               </div>
               <div className="text-style__right">
@@ -686,7 +661,6 @@ export function TextStyleDialog({ onClose }: TextStyleDialogProps) {
                           ))}
                         {group.id === 'font' ? (
                           <>
-                            <p className="text-style__resource-note">{t('text_style.font_tokens.note')}</p>
                             <p
                               className="text-style__resource-note"
                               data-font-list={fontList.state}
@@ -708,14 +682,6 @@ export function TextStyleDialog({ onClose }: TextStyleDialogProps) {
                       </div>
                     </section>
                   ))}
-                  <p className="text-style__resource-note">{t('text_style.attributes.note')}</p>
-                  <p
-                    id="text-style-pending-note"
-                    className="text-style__pending-note"
-                    data-pending="true"
-                  >
-                    {t('text_style.pending.note')}
-                  </p>
                 </div>
                 <div className="text-style__side-buttons">
                   <Button
@@ -740,6 +706,13 @@ export function TextStyleDialog({ onClose }: TextStyleDialogProps) {
                     onClick={() => { setMode('delete'); setError(null); }}
                   >
                     {t('text_style.delete')}
+                  </Button>
+                  <Button
+                    size="sm"
+                    disabled={disabled || !selectedStyle}
+                    onClick={openRename}
+                  >
+                    {t('text_style.rename')}
                   </Button>
                 </div>
               </div>

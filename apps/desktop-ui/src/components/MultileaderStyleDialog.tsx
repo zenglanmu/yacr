@@ -1,4 +1,4 @@
-// AutoCAD Multileader Style Manager + Modify Multileader Style.
+// Multileader Style Manager + Modify Multileader Style.
 //
 // Reads the stored `cad_status.mleaderStyles[]` rows and dispatches the existing
 // MLEADERSTYLE argument commands (SET / NEW / RENAME / DELETE / MODIFY). The
@@ -25,7 +25,6 @@ import {
   mleaderStyleModifyPlan,
   mleaderStyleNameErrorKey,
   mleaderStyleNewCommand,
-  mleaderStylePreviewRows,
   mleaderStyleRenameCommand,
   mleaderStyleRows,
   mleaderStyleSetCommand,
@@ -52,6 +51,26 @@ function reasonText(error: unknown): string {
   return error instanceof Error ? error.message : String(error ?? '');
 }
 
+/** Basic ACI palette entries used only to colour the preview sample. */
+const PREVIEW_ACI_COLORS: Readonly<Record<string, string>> = Object.freeze({
+  '1': '#ff0000',
+  '2': '#ffff00',
+  '3': '#00ff00',
+  '4': '#00ffff',
+  '5': '#0000ff',
+  '6': '#ff00ff',
+  '8': '#808080',
+  '9': '#c0c0c0',
+});
+
+function previewColor(token: string): string {
+  const value = token.trim();
+  if (/^#[0-9a-fA-F]{6}$/.test(value)) return value;
+  const match = /^(\d+)$/.exec(value);
+  const named = match === null ? undefined : PREVIEW_ACI_COLORS[match[1]];
+  return named ?? 'currentColor';
+}
+
 function MleaderStylePreview({
   style,
   draft,
@@ -62,7 +81,25 @@ function MleaderStylePreview({
   readonly heading?: boolean;
 }) {
   const { t } = useI18n();
-  const rows = mleaderStylePreviewRows(draft);
+  // A compact leader preview drawn from the real draft values: path type,
+  // leader colour, arrowhead size, content type and the default text. Empty
+  // default text falls back to the sample label used by the reference dialog.
+  const stroke = previewColor(draft.leaderColor);
+  const arrowSize = Number(draft.arrowheadSize);
+  const arrow = Number.isFinite(arrowSize) && arrowSize > 0
+    ? Math.max(3, Math.min(8, arrowSize * 16))
+    : 5;
+  const textHeight = Number(draft.textHeight);
+  const fontSize = Number.isFinite(textHeight) && textHeight > 0
+    ? Math.max(9, Math.min(18, textHeight * 60))
+    : 12;
+  const contentLabel = draft.contentType === '0'
+    ? ''
+    : draft.contentType === '1'
+      ? (draft.blockName.trim() || t('mleader_style.content.block'))
+      : (draft.defaultText.trim() || t('mleader_style.ref.defaultText'));
+  const textFill = previewColor(draft.textColor);
+  const previewLabel = `${t('mleader_style.preview_of')} ${style.name}`;
   return (
     <div className="mleader-style__preview-wrap">
       {heading ? (
@@ -70,18 +107,51 @@ function MleaderStylePreview({
           {t('mleader_style.preview_of')} <span title={style.name}>{style.name}</span>
         </h3>
       ) : null}
-      <div className="mleader-style__preview" role="group" aria-label={t('mleader_style.preview_summary')}>
-        <dl className="mleader-style__summary">
-          {rows.map(row => (
-            <div key={row.field} className="mleader-style__summary-row">
-              <dt>{t(row.labelKey)}</dt>
-              <dd title={row.value}>
-                {row.optionKey !== null ? t(row.optionKey) : (row.value === '' ? '—' : row.value)}
-              </dd>
-            </div>
-          ))}
-        </dl>
-        <p className="mleader-style__preview-note">{t('mleader_style.preview_note')}</p>
+      <div
+        className="mleader-style__preview"
+        role="img"
+        aria-label={previewLabel}
+        data-preview-leader="true"
+        data-path-type={draft.pathType}
+      >
+        <svg
+          className="mleader-style__preview-svg"
+          viewBox="0 0 200 120"
+          preserveAspectRatio="xMidYMid meet"
+          aria-hidden="true"
+        >
+          {draft.pathType !== 'INVISIBLE' ? (
+            <>
+              <path
+                className="mleader-style__preview-leader"
+                d={draft.pathType === 'SPLINE'
+                  ? 'M 14 104 Q 44 84 78 60 L 190 60'
+                  : 'M 14 104 L 78 60 L 190 60'}
+                fill="none"
+                stroke={stroke}
+                strokeWidth="1.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <polygon
+                className="mleader-style__preview-arrow"
+                points={`14,104 ${14 + arrow},${104 - arrow * 0.5} ${14 + arrow * 0.55},${104 + arrow * 0.75}`}
+                fill={stroke}
+              />
+            </>
+          ) : null}
+          {contentLabel !== '' ? (
+            <text
+              className="mleader-style__preview-text"
+              x={draft.contentType === '1' ? 100 : 86}
+              y={54}
+              fill={textFill}
+              fontSize={fontSize}
+            >
+              {contentLabel}
+            </text>
+          ) : null}
+        </svg>
       </div>
     </div>
   );
@@ -343,7 +413,6 @@ export function MultileaderStyleDialog({ onClose }: MultileaderStyleDialogProps)
         <div className="mleader-style__body">
           {!editing ? (
             <>
-              <p className="mleader-style__hint">{t('mleader_style.hint')}</p>
               {!hasDocument ? (
                 <p className="mleader-style__notice" role="status">{t('mleader_style.no_document')}</p>
               ) : styles.length === 0 ? (
@@ -372,7 +441,6 @@ export function MultileaderStyleDialog({ onClose }: MultileaderStyleDialogProps)
                               onClick={() => setSelected(style.name)}
                             >
                               <span className="mleader-style__row-name" title={style.name}>{style.name}</span>
-                              {style.current ? <span className="mleader-style__badge">{t('mleader_style.current')}</span> : null}
                             </button>
                           </li>
                         ))}
@@ -406,11 +474,6 @@ export function MultileaderStyleDialog({ onClose }: MultileaderStyleDialogProps)
                           })}
                         </select>
                       </label>
-                      {inUseFilterPending ? (
-                        <p className="mleader-style__pending-note" role="status" data-pending="true">
-                          {t('mleader_style.list_pending')}
-                        </p>
-                      ) : null}
                       {mode === 'new' ? (
                         <fieldset className="mleader-style__inline mleader-style__create-new">
                           <legend>{t('mleader_style.create_new_title')}</legend>

@@ -1,6 +1,6 @@
-/* Table Style modal: style name/description/margins/visibility on the left,
-   row-set tabs (data/header/title) and boundary note on the right. Portalled to
-   body; chrome tokens keep both themes. */
+/* Table Style modal: the Manager keeps the reference width/height (521x359);
+   Modify opens wider (595) and Create New narrower, matching the reference
+   dialogs. Portalled to body; chrome tokens keep both themes. */
 .table-style__backdrop {
   position: fixed;
   inset: 0;
@@ -14,15 +14,27 @@
 .table-style {
   display: flex;
   flex-direction: column;
-  width: min(780px, calc(100vw - 32px));
+  width: min(521px, calc(100vw - 32px));
   max-height: calc(100vh - 32px);
   max-height: calc(100dvh - 32px);
-  min-height: 0;
+  min-height: min(359px, calc(100vh - 32px));
+  min-height: min(359px, calc(100dvh - 32px));
   background: var(--chrome-2);
   border: 1px solid var(--line-soft);
   border-radius: 6px;
   box-shadow: 0 18px 46px -12px rgba(var(--shadow-rgb), .58);
   overflow: hidden;
+}
+.table-style[data-mode='modify'],
+.table-style[data-mode='new'] {
+  width: min(595px, calc(100vw - 32px));
+  min-height: min(445px, calc(100vh - 32px));
+  min-height: min(445px, calc(100dvh - 32px));
+}
+.table-style[data-mode='create'] {
+  width: min(360px, calc(100vw - 32px));
+  min-height: min(180px, calc(100vh - 32px));
+  min-height: min(180px, calc(100dvh - 32px));
 }
 .table-style__head {
   flex: 0 0 auto;
@@ -52,9 +64,10 @@
 .table-style__body {
   display: flex;
   flex-direction: column;
+  flex: 1 1 auto;
   gap: 8px;
   min-height: 0;
-  padding: 10px 12px;
+  padding: 9px 11px;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -236,8 +249,8 @@
 .table-style__current-value { font-weight: 600; }
 .table-style__manager-grid {
   display: grid;
-  grid-template-columns: 210px minmax(0, 1fr) 120px;
-  gap: 10px;
+  grid-template-columns: 168px minmax(0, 1fr) 110px;
+  gap: 8px;
   min-height: 0;
 }
 .table-style__preview-col { display: flex; flex-direction: column; min-width: 0; }
@@ -259,12 +272,34 @@
 .table-style__preview {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 8px;
+  justify-content: center;
+  gap: 0;
+  padding: 8px 6px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--chrome);
-  min-height: 120px;
+  min-height: 140px;
+}
+.table-style__preview-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.table-style__preview-cell {
+  display: flex;
+  min-width: 0;
+  min-height: 18px;
+  padding: 2px 4px;
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 10px;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.table-style__preview-cell--title {
+  grid-column: 1 / -1;
+  font-weight: 600;
 }
 .table-style__summary {
   display: flex;
@@ -520,7 +555,7 @@
   font-size: 10.5px;
   font-weight: 600;
 }
-@media (max-width: 720px) {
+@media (max-width: 560px) {
   .table-style__manager-grid,
   .table-style__modify-grid { grid-template-columns: minmax(0, 1fr); }
 }

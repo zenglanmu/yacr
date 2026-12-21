@@ -287,11 +287,10 @@ test('the Font group is Font Name -> Use Big Font -> Font Style and swaps in Big
     assert.ok(catalog['text_style.font_tokens.note'].length > 0);
     assert.equal(/AutoCAD|2024/.test(catalog['text_style.font_tokens.note']), false);
   }
-  // The honest note says the font values are typed free text because the host
-  // does not project a font list into the dialog.
-  assert.match(en['text_style.font_tokens.note'], /free-text/);
-  assert.match(en['text_style.font_tokens.note'], /font list/);
-  assert.match(zh['text_style.font_tokens.note'], /手动输入/);
+  // The neutral note names the font tokens without implementation wording.
+  assert.match(en['text_style.font_tokens.note'], /font tokens/);
+  assert.match(en['text_style.font_tokens.note'], /choose a font from the list/);
+  assert.match(zh['text_style.font_tokens.note'], /字体记号/);
   assert.match(zh['text_style.font_tokens.note'], /字体清单/);
 });
 
@@ -566,11 +565,33 @@ test('the Text Style dialog follows the reference layout with real and pending f
   assert.equal(dialog.includes("field.id === 'useBigFont'"), false,
     'Use Big Font stays clickable so the Big Font Name control can appear');
   assert.ok(dialog.includes("field.id === 'matchOrientation' && !draft.annotative"));
-  assert.ok(dialog.includes("t('text_style.font_tokens.note')"));
+  assert.equal(dialog.includes("t('text_style.font_tokens.note')"), false,
+    'the long font-token note stays out of the manager surface');
   assert.ok(dialog.includes('void applyChanges()'));
   assert.ok(dialog.includes('TEXT_STYLE_PREVIEW_SAMPLE'));
   assert.ok(dialog.includes('data-pending="true"'));
-  assert.ok(dialog.includes("t('text_style.attributes.note')"));
+  assert.equal(dialog.includes("t('text_style.attributes.note')"), false,
+    'the long attributes note stays out of the manager surface');
+  assert.equal(dialog.includes("t('text_style.pending.note')"), false,
+    'the long pending note stays out of the manager surface');
+  assert.equal(dialog.includes("t('text_style.hint')"), false,
+    'no long hint paragraph in the manager');
+  assert.equal(dialog.includes('text-style__hint'), false);
+  assert.equal(dialog.includes('text-style__current-badge'), false,
+    'no Current badge on the row');
+  assert.equal(dialog.includes('text-style__badge'), false,
+    'no resource-key count badge on the row');
+  assert.equal(dialog.includes("t('text_style.current_badge')"), false);
+  assert.equal(dialog.includes("t('text_style.key_count'"), false);
+  assert.equal(dialog.includes('text-style-preview-note'), false,
+    'the preview keeps the static sample without a pending note');
+  assert.equal(dialog.includes("t('text_style.preview.pending')"), false);
+  // The resource-key editor is a real extension kept collapsed inside Font.
+  assert.ok(dialog.includes('<details className="text-style__resources">'));
+  assert.ok(dialog.includes("t('text_style.resource_keys')"));
+  assert.ok(dialog.includes("t('text_style.add_key')"));
+  assert.ok(dialog.includes("t('text_style.remove_key')"));
+  assert.ok(dialog.includes("t('text_style.keys_empty')"));
   // The Font / Size / Effects controls are real inputs, not read-only placeholders.
   assert.equal(dialog.includes('readOnly'), false, 'no read-only field placeholder left');
   assert.ok(dialog.includes('onPointerDown'));
@@ -584,11 +605,24 @@ test('the Text Style dialog follows the reference layout with real and pending f
   const helpAt = dialog.indexOf("t('text_style.help')", cancelAt);
   assert.ok(applyAt >= 0 && cancelAt > applyAt && helpAt > cancelAt);
   assert.ok(dialog.includes("disabled data-pending=\"true\" title={t('text_style.pending.help')}"));
-  // The side buttons keep the reference order: Set Current, New..., Delete.
+  // The side buttons keep the reference order: Set Current, New..., Delete,
+  // then the real Rename extension in the same action column.
   const setAt = dialog.indexOf("t('text_style.set_current')");
   const newAt = dialog.indexOf("t('text_style.new')", setAt);
   const delAt = dialog.indexOf("t('text_style.delete')", newAt);
-  assert.ok(setAt >= 0 && newAt > setAt && delAt > newAt);
+  const renameAt = dialog.indexOf("t('text_style.rename')", delAt);
+  assert.ok(setAt >= 0 && newAt > setAt && delAt > newAt && renameAt > delAt);
+  // Dialog width/height target the reference dialog and stay responsive.
+  assert.ok(css.includes('width: min(616px, calc(100vw - 32px))'));
+  assert.ok(css.includes('min-height: min(407px, calc(100vh - 32px))'));
+  assert.equal(css.includes('min(700px'), false, 'the old 700px width is gone');
+  // No development wording or reference product name in the user-visible copy.
+  const devEn = /not model+ed|in this build|this build|this host|older host|development|official|reference placeholder|reference default|not implemented|not editable|AutoCAD|2024|\bhost\b|placeholder|snapshot/i;
+  const devZh = /未建模|本构建|本宿主|开发|官方|参考占位|参考默认|未实现|宿主|AutoCAD|2024|占位|快照/;
+  for (const key of Object.keys(en).filter(key => key.startsWith('text_style.'))) {
+    assert.doesNotMatch(en[key], devEn, key);
+    assert.doesNotMatch(zh[key], devZh, key);
+  }
   // No hardcoded CJK in the dialog, model or stylesheet; no product name in copy.
   for (const text of [dialog, model, css]) {
     assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(text), false, 'no hardcoded CJK');
@@ -814,5 +848,5 @@ test('the Text Style dialog renders the host font dropdown with free-text fallba
     }
   }
   assert.ok(zh['text_style.font_tokens.note'].includes('字体清单'));
-  assert.ok(en['text_style.font_tokens.note'].includes('font list'));
+  assert.ok(en['text_style.font_tokens.note'].includes('font tokens'));
 });

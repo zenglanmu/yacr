@@ -394,6 +394,12 @@ test('the Multileader Style Manager mounts through the shared chrome surface and
       assert.equal(typeof catalog[key], 'string', key);
     }
   }
+  const devEn = /not model+ed|in this build|this build|this host|older host|development|official|reference placeholder|reference default|not implemented|not editable|AutoCAD|2024|\bhost\b|placeholder|snapshot/i;
+  const devZh = /未建模|本构建|本宿主|开发|官方|参考占位|参考默认|未实现|宿主|AutoCAD|2024|占位|快照/;
+  for (const key of Object.keys(en).filter(key => key.startsWith('mleader_style.'))) {
+    assert.doesNotMatch(en[key], devEn, key);
+    assert.doesNotMatch(zh[key], devZh, key);
+  }
 });
 
 test('Modify Multileader Style has three official tabs and maps every host field', () => {
@@ -590,11 +596,13 @@ test('every tab, group, row and note key exists in both catalogs', () => {
 test('Manager and Modify source follow the official layout, pending markers and OK/Cancel semantics', async () => {
   const dialog = await readModule('components/MultileaderStyleDialog.tsx');
   const modify = await readModule('components/MultileaderStyleModifyDialog.tsx');
+  const css = await readModule('components/mleader-style.css');
   assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(dialog), false, 'no hardcoded CJK in dialog');
   assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(modify), false, 'no hardcoded CJK in modify body');
   for (const token of [
     "t('mleader_style.current_style')", "t('mleader_style.styles')", "t('mleader_style.list')",
-    'MLEADER_STYLE_LIST_FILTERS', "t('mleader_style.preview_of')", 'mleaderStylePreviewRows(draft)',
+    'MLEADER_STYLE_LIST_FILTERS', "t('mleader_style.preview_of')", 'data-preview-leader="true"',
+    'mleader-style__preview-svg', 'previewColor(draft.leaderColor)', 'draft.defaultText',
     "t('mleader_style.set_current')", "t('mleader_style.new')", "t('mleader_style.modify')",
     "t('mleader_style.delete')", "t('mleader_style.close')", "t('mleader_style.help')",
     "t('mleader_style.help_pending')", "t('mleader_style.modify_title'", 'openModify', 'cancelModify',
@@ -610,6 +618,24 @@ test('Manager and Modify source follow the official layout, pending markers and 
   ]) {
     assert.ok(dialog.includes(token), `dialog missing ${token}`);
   }
+  // The Manager keeps the reference shell: no hint, Current badge, preview
+  // note or pending note; the preview is a compact leader drawing from real
+  // draft values.
+  for (const absent of [
+    "t('mleader_style.hint')", 'mleader-style__hint', 'mleader-style__badge',
+    "t('mleader_style.current')", "t('mleader_style.preview_note')", 'mleader-style__preview-note',
+    "t('mleader_style.list_pending')", 'mleader-style__pending-note',
+  ]) {
+    assert.equal(dialog.includes(absent), false, `manager must not include ${absent}`);
+  }
+  assert.ok(css.includes('width: min(463px, calc(100vw - 32px))'),
+    'the Manager targets the reference width');
+  assert.ok(css.includes('min-height: min(316px, calc(100vh - 32px))'));
+  assert.ok(css.includes(".mleader-style[data-mode='modify']"));
+  assert.ok(css.includes('min(595px'), 'Modify uses the wider reference width');
+  assert.equal(css.includes('min(820px'), false, 'the old 820px width is gone');
+  assert.ok(css.includes('.mleader-style__preview-svg'));
+  assert.ok(css.includes('grid-template-columns: 132px minmax(0, 1fr) 104px'));
   assert.equal(dialog.includes("t('mleader_style.use_for')"), false,
     'Create New must not show the non-official Use for field');
   for (const token of [

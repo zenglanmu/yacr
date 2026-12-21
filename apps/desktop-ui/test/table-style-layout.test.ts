@@ -206,6 +206,27 @@ test('the Table Style dialog source renders manager, Modify tabs and pending pla
   assert.ok(dialog.includes('t(\'table_style.preview_of\')'));
   assert.ok(dialog.includes('t(\'table_style.list\')'));
   assert.ok(dialog.includes('data-style-name={style.name}'));
+  // The manager keeps the reference shell: no hint, row badge, preview note or
+  // summary table, and the preview is drawn from the real draft rows.
+  assert.equal(dialog.includes("t('table_style.hint')"), false);
+  assert.equal(dialog.includes('table-style__hint'), false);
+  assert.equal(dialog.includes('table-style__badge'), false);
+  assert.equal(dialog.includes("t('table_style.current')"), false);
+  assert.equal(dialog.includes("t('table_style.preview_note')"), false);
+  assert.equal(dialog.includes('table-style__summary-clause'), false);
+  assert.equal(dialog.includes('data-preview-summary'), false);
+  assert.ok(dialog.includes('data-preview-table="true"'));
+  assert.ok(dialog.includes('table-style__preview-row'));
+  assert.ok(dialog.includes('table-style__preview-cell'));
+  assert.ok(dialog.includes('table-style__preview-cell--title'));
+  assert.ok(dialog.includes('data-row={kind}'));
+  // The Create New form keeps only the real name/base fields.
+  assert.equal(dialog.includes("t('table_style.create_note')"), false);
+  assert.equal(dialog.includes("t('table_style.start_with_note')"), false);
+  // The List filter is still present (real position under the Styles list) and
+  // its unavailable state is a tooltip rather than a visible pending note.
+  assert.ok(dialog.includes('id="table-style-list-filter"'));
+  assert.equal(dialog.includes('table-style__pending-note'), false);
   assert.ok(dialog.includes("t('table_style.new_style_name')"));
   assert.ok(dialog.includes("t('table_style.start_with')"));
   assert.ok(dialog.includes('form="table-style-create-form"'));
@@ -311,10 +332,16 @@ test('all Table Style layout keys exist in both catalogs without a product name'
       assert.ok(catalog[key].trim().length > 0, key);
     }
   }
+  const devEn = /not model+ed|in this build|this build|this host|older host|development|official|reference placeholder|reference default|not implemented|not editable|AutoCAD|2024|\bhost\b|placeholder|snapshot/i;
+  const devZh = /未建模|本构建|本宿主|开发|官方|参考占位|参考默认|未实现|宿主|AutoCAD|2024|占位|快照/;
   for (const catalog of [zh, en]) {
     for (const [key, value] of Object.entries(catalog)) {
       if (!key.startsWith('table_style.') && !key.startsWith('ml_style.')) continue;
       assert.doesNotMatch(value, /AutoCAD|2024|官方/i, key);
     }
+  }
+  for (const key of Object.keys(en).filter(key => key.startsWith('table_style.'))) {
+    assert.doesNotMatch(en[key], devEn, key);
+    assert.doesNotMatch(zh[key], devZh, key);
   }
 });
