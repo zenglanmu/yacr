@@ -314,17 +314,25 @@ export function ClassicXrefPanel({ onClose }: ClassicXrefPanelProps) {
           name={attach.name}
           path={attach.path}
           overlay={attach.overlay}
-          scale={attach.scale}
+          scaleX={attach.scaleX}
+          scaleY={attach.scaleY}
+          scaleZ={attach.scaleZ}
+          uniformScale={attach.uniformScale}
           rotation={attach.rotation}
           insertX={attach.insertX}
           insertY={attach.insertY}
+          insertZ={attach.insertZ}
           onNameChange={attach.setName}
           onPathChange={attach.setPath}
           onOverlayChange={attach.setOverlay}
-          onScaleChange={attach.setScale}
+          onScaleXChange={attach.setScaleX}
+          onScaleYChange={attach.setScaleY}
+          onScaleZChange={attach.setScaleZ}
+          onUniformScaleChange={attach.setUniformScale}
           onRotationChange={attach.setRotation}
           onInsertXChange={attach.setInsertX}
           onInsertYChange={attach.setInsertY}
+          onInsertZChange={attach.setInsertZ}
           onConfirm={attach.confirmAttach}
           onClose={attach.closeAttach}
         />
