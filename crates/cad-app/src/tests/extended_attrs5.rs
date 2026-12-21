@@ -224,7 +224,10 @@ fn xref_reports_real_provenance_under_its_own_codes() {
         .contains("2 external reference(s)"));
     assert!(diagnostic(&xref, "xref.summary")
         .message
-        .contains("NOT IMPLEMENTED"));
+        .contains("-XREF BIND"));
+    assert!(!diagnostic(&xref, "xref.summary")
+        .message
+        .contains("binding is NOT IMPLEMENTED"));
     assert!(diagnostic(&xref, "xref.summary")
         .message
         .contains("-XREF DETACH"));
@@ -317,9 +320,12 @@ fn classicxref_lists_the_same_rows_and_names_the_unsupported_actions() {
     assert!(diagnostic(&outcome, "classicxref.change_path_command")
         .message
         .contains("-XREF PATH"));
-    assert!(diagnostic(&outcome, "classicxref.bind_unsupported")
+    assert!(diagnostic(&outcome, "classicxref.bind_command")
         .message
-        .contains("NOT IMPLEMENTED"));
+        .contains("-XREF BIND"));
+    assert!(diagnostic(&outcome, "classicxref.bind_command")
+        .message
+        .contains("-XREF INSERT is NOT IMPLEMENTED"));
     assert!(
         !outcome
             .diagnostics

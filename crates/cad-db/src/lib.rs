@@ -27,6 +27,7 @@ mod tables;
 mod transform;
 mod validate;
 mod xref;
+mod xref_bind;
 mod xref_replace;
 
 pub use bim::*;
@@ -48,6 +49,7 @@ pub use tables::*;
 pub use transform::*;
 pub use validate::*;
 pub use xref::*;
+pub use xref_bind::*;
 pub use xref_replace::*;
 
 #[cfg(test)]

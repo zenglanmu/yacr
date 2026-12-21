@@ -41,8 +41,11 @@
 //! [INSERT x y]` lives in [`crate::app_xref_attach`]: it re-reads one
 //! referenced drawing and creates a new reference row, block, namespaced
 //! layers/members and placement `INSERT` in one transaction / one undo step.
-//! `Bind` stays unimplemented and keeps its named refusal; the bare
-//! `XREF`/`-XREF` report stays read-only.
+//! `-XREF BIND <name...>` lives in [`crate::app_xref_bind`]: it renames one
+//! loaded directly attached reference's namespaced blocks/layers into local
+//! symbols and removes its row in one transaction / one undo step; `Insert`
+//! stays unimplemented and refuses by name. The bare `XREF`/`-XREF` report
+//! stays read-only.
 
 #![allow(unused_imports, unused_macros)]
 use super::*;
