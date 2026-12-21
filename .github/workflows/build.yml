@@ -286,6 +286,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
+      # A cold release build compiles the whole dependency graph with thin LTO and
+      # one codegen unit per crate; two rustc jobs keep memory inside the hosted
+      # runner budget instead of the runner agent being shut down mid-build.
+      CARGO_BUILD_JOBS: "2"
       # Optional Flatpak OSTree/GPG signing. Secrets cannot be read in a job-level
       # `if:`, so they are exposed here and the steps gate on the env instead.
       FLATPAK_GPG_PRIVATE_KEY: ${{ secrets.FLATPAK_GPG_PRIVATE_KEY }}
