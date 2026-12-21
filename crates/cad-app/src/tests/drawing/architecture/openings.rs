@@ -312,19 +312,19 @@ fn opening_survives_a_snapshot_reopen_with_bim_psets_and_marker_intact() {
 #[test]
 fn opening_refuses_a_non_wall_host_and_writes_nothing() {
     // No selection at all: the selection gate refuses by marker.
-    let (mut app, mut session) = app_with_wall();
-    let before = drawing(&app).revision();
+    let (mut wall_app, mut wall_session) = app_with_wall();
+    let before = drawing(&wall_app).revision();
     let error = execute(
-        &mut app,
-        &mut session,
+        &mut wall_app,
+        &mut wall_session,
         CommandId::Opening,
         opening_input(0.5, 0.2, 0.6, 0.0),
     )
     .expect_err("no selection");
     let text = refusal_text(error);
     assert!(text.starts_with("opening.selection:"), "{text}");
-    assert_eq!(drawing(&app).revision(), before);
-    assert_eq!(app.history[&DocumentId(1)].undo_depth(), 0);
+    assert_eq!(drawing(&wall_app).revision(), before);
+    assert_eq!(wall_app.history[&DocumentId(1)].undo_depth(), 0);
 
     // A floor slab is a real promoted BIM body, but it is not a wall host.
     let (mut app, mut session) = app();

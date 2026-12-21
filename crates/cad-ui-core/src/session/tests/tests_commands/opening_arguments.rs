@@ -21,7 +21,7 @@ fn architecture(payload: CommandPayload) -> ArchCommand {
 fn refusal(argument: &str) -> String {
     match parse_opening_argument(argument, &format!("OPENING {argument}")) {
         Err(reason) => reason,
-        Ok(payload) => panic!("expected a refusal for {argument}: {payload:?}"),
+        Ok(_) => panic!("expected a refusal for {argument}, but the parser accepted it"),
     }
 }
 
