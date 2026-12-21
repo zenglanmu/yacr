@@ -64,7 +64,9 @@ mod splice_xref;
 mod xref_session;
 pub(crate) use naming::{source_block_name, xref_block_target_name, xref_layer_target_name};
 mod merge_plan;
-pub use merge_plan::{plan_xref_merge, XrefMergeJob, XrefMergeOutcome};
+pub use merge_plan::{
+    plan_xref_attach, plan_xref_merge, XrefAttachJob, XrefMergeJob, XrefMergeOutcome,
+};
 mod runtime_load;
 pub use runtime_load::{
     load_runtime_xref, LoadedRuntimeXref, RuntimeXrefLoadError, RUNTIME_XREF_MAX_ENTITIES,

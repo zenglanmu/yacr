@@ -21,14 +21,17 @@
 //! owns no palette state, so `EXTERNALREFERENCESCLOSE` keeps a named host-side
 //! no-op answer (the chrome-local selector closes the panel itself).
 //!
-//! `-XREF DETACH <name...>`, `-XREF UNLOAD <name...>`, `-XREF RELOAD <name...>`
-//! and `-XREF PATH <name> <newpath>` are the write forms:
+//! `-XREF DETACH <name...>`, `-XREF UNLOAD <name...>`, `-XREF RELOAD <name...>`,
+//! `-XREF PATH <name> <newpath>` and `-XREF ATTACH <name> <path> [ATTACH|OVERLAY]
+//! [SCALE s] [ROTATE deg] [INSERT x y]` are the write forms:
 //! detach removes a directly attached reference with its cascade, while unload
 //! keeps the row, blocks, layers, members and instances and changes the stored
 //! status to `unloaded` (the instances stop being displayed) — both in one
 //! transaction / one undo step through [`crate::app_xref`] /
-//! [`crate::app_xref_reload`]. The reports above stay read-only; `Attach` and
-//! `Bind` remain accurate named refusals.
+//! [`crate::app_xref_reload`]; attach creates a new directly attached (or
+//! overlay) reference, its block/layers/members, the xref row and a placement
+//! INSERT in one transaction through [`crate::app_xref_attach`]. The reports
+//! above stay read-only; `Bind` remains an accurate named refusal.
 
 use super::*;
 use crate::app_reports_ext::{diagnostic, report_outcome};
@@ -55,8 +58,9 @@ impl Application {
                 }
                 _ => Err(CadError::InvalidInput(
                     "-XREF takes no payload, or one DETACH/UNLOAD/RELOAD names payload or PATH \
-                     pair payload (-XREF DETACH <name...> / -XREF UNLOAD <name...> / -XREF \
-                     RELOAD <name...> / -XREF PATH <name> <newpath>)"
+                     pair payload or ATTACH spec payload (-XREF DETACH <name...> / -XREF UNLOAD \
+                     <name...> / -XREF RELOAD <name...> / -XREF PATH <name> <newpath> / -XREF \
+                     ATTACH <name> <path> [ATTACH|OVERLAY] [SCALE s] [ROTATE deg] [INSERT x y])"
                         .into(),
                 )),
             },
@@ -152,8 +156,9 @@ impl Application {
                  table; detaching a directly attached reference is available through \
                  `-XREF DETACH <name...>`, unloading it through `-XREF UNLOAD <name...>`, \
                  reloading it through `-XREF RELOAD <name...>` and changing its path through \
-                 `-XREF PATH <name> <newpath>` (each one transaction / one undo step); \
-                 attaching or binding is NOT IMPLEMENTED in this build",
+                 `-XREF PATH <name> <newpath>`, and attaching a new one through `-XREF ATTACH \
+                 <name> <path> [ATTACH|OVERLAY] [SCALE s] [ROTATE deg] [INSERT x y]` (each one \
+                 transaction / one undo step); binding is NOT IMPLEMENTED in this build",
                 report.selector()
             ),
         ));
@@ -186,20 +191,21 @@ impl Application {
                  path and content"
                     .into(),
             ));
-            for (code, action) in [
-                ("classicxref.attach_unsupported", "attaching"),
-                ("classicxref.bind_unsupported", "binding"),
-            ] {
-                diagnostics.push(diagnostic(
-                    code,
-                    format!(
-                        "CLASSICXREF: {action} an external reference is NOT IMPLEMENTED in this \
-                         build; only direct detach/unload/reload/change-path (`-XREF DETACH \
-                         <name...>` / `-XREF UNLOAD <name...>` / `-XREF RELOAD <name...>` / \
-                         `-XREF PATH <name> <newpath>`) have write paths"
-                    ),
-                ));
-            }
+            diagnostics.push(diagnostic(
+                "classicxref.attach_command",
+                "CLASSICXREF: `-XREF ATTACH <name> <path> [ATTACH|OVERLAY] [SCALE s] [ROTATE \
+                 deg] [INSERT x y]` reads, parses and merges a new external reference and writes \
+                 its xref row, block, namespaced layers/members and placement INSERT in one \
+                 transaction / one undo step; any load or merge failure leaves the drawing \
+                 untouched"
+                    .into(),
+            ));
+            diagnostics.push(diagnostic(
+                "classicxref.bind_unsupported",
+                "CLASSICXREF: binding an external reference is NOT IMPLEMENTED in this build; \
+                 direct detach/unload/reload/change-path/attach have write paths"
+                    .into(),
+            ));
         }
         Ok(report_outcome(diagnostics))
     }

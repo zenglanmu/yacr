@@ -449,9 +449,9 @@ impl CadSession {
             // the application's ADD default; a bare `REFCLOSE` needs an option.
             super::super::commands::REFSET_SELECTOR => self.refset_argument(argument, text),
             super::super::commands::REFCLOSE_SELECTOR => self.refclose_argument(argument, text),
-            // `-XREF DETACH|UNLOAD <name...>`: detach or unload directly
-            // attached external references; the application owns every
-            // semantic refusal.
+            // `-XREF DETACH|UNLOAD|RELOAD|PATH|ATTACH ...`: detach, unload,
+            // reload, change the path of or attach external references; the
+            // application owns every semantic refusal.
             crate::session::xref_arguments::DASH_XREF_SELECTOR => {
                 self.dash_xref_argument(argument, text)
             }
