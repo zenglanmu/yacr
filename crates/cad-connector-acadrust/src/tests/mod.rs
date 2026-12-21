@@ -32,6 +32,7 @@ mod plot;
 mod plot_style;
 mod point_display_style;
 mod resolution;
+mod sheet_set;
 mod transparency_provenance;
 mod units;
 mod viewport;

@@ -126,6 +126,12 @@ export const LOCAL_CHROME_COMMANDS: readonly string[] = Object.freeze([
   // no drawing and no router selector: the dialog's read is the host's
   // `cad_plot_style_table` row and it never applies or edits a table.
   'STYLESMANAGER',
+  // `SHEETSET` opens the read-only Sheet Set (DST) inspector. It needs no
+  // drawing and no router selector: the dialog's read is the host's
+  // `cad_sheet_set` row and it never writes the DST, opens a referenced
+  // drawing or publishes anything. Typed `SHEETSET x`/`OPENSHEETSET`/
+  // `NEWSHEETSET`/`SHEETSETHIDE` stay router lines (stable refusals).
+  'SHEETSET',
   // DesignCenter's read-only folder browser: `ADCENTER` opens the chrome-local
   // float, `ADCCLOSE` closes it (idempotent), `ADCNAVIGATE <path>` opens it and
   // loads one local folder through the host's `cad_designcenter_folder` read.

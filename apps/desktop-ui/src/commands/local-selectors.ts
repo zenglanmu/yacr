@@ -51,6 +51,7 @@ import { isPurgeDialogCommand } from './purge-dialog.ts';
 import { isInputSearchOptionsDialogCommand } from './input-search-options.ts';
 import { isPlotDialogCommand } from '../cad/plot-dialog.ts';
 import { isPlotStyleTableDialogCommand } from '../cad/plot-style-table.ts';
+import { isSheetSetDialogCommand } from '../cad/sheet-set.ts';
 import { isExportPdfDialogCommand } from '../cad/exportpdf-dialog.ts';
 import { isPublishDialogCommand } from '../cad/publish-dialog.ts';
 import { isDrawingPropertiesDialogCommand } from '../properties/drawing-properties.ts';
@@ -148,6 +149,8 @@ export type LocalSelectorResult =
   | { readonly kind: 'plot' }
   /** Open the read-only Plot Style Table inspector (bare `STYLESMANAGER`). */
   | { readonly kind: 'plotStyleTable' }
+  /** Open the read-only Sheet Set inspector (bare `SHEETSET`). */
+  | { readonly kind: 'sheetSet' }
   /** Open the Export PDF path prompt (bare `EXPORTPDF`; argument forms stay the host's). */
   | { readonly kind: 'exportPdf' }
   /** Open the Publish Sheets dialog (bare `PUBLISH`; argument forms stay the host's). */
@@ -350,6 +353,7 @@ export function localSelectorFor(text: string, layout: LayoutMode): LocalSelecto
   if (isPurgeDialogCommand(text)) return { kind: 'purge' };
   if (isPlotDialogCommand(text)) return { kind: 'plot' };
   if (isPlotStyleTableDialogCommand(text)) return { kind: 'plotStyleTable' };
+  if (isSheetSetDialogCommand(text)) return { kind: 'sheetSet' };
   if (isExportPdfDialogCommand(text)) return { kind: 'exportPdf' };
   if (isPublishDialogCommand(text)) return { kind: 'publish' };
   if (isInputSearchOptionsDialogCommand(text)) return { kind: 'inputSearchOptions' };
@@ -616,6 +620,8 @@ export interface LocalSelectorHost {
   readonly openMaterialsEditor: () => void;
   /** Open the read-only Plot Style Table inspector (`STYLESMANAGER`). */
   readonly openPlotStyleTable: () => void;
+  /** Open the read-only Sheet Set (DST) inspector (`SHEETSET`). */
+  readonly openSheetSet: () => void;
   /**
    * Open (or re-focus) the DesignCenter folder browser (`ADCENTER`), or load
    * the given folder when `ADCNAVIGATE <path>` asked for one.
@@ -650,6 +656,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
     openPurge,
     openPlot,
     openPlotStyleTable,
+    openSheetSet,
     openExportPdf,
     openPublish,
     openInputSearchOptions,
@@ -738,6 +745,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
       case 'purge': openPurge(); break;
       case 'plot': openPlot(); break;
       case 'plotStyleTable': openPlotStyleTable(); break;
+      case 'sheetSet': openSheetSet(); break;
       case 'exportPdf': openExportPdf(); break;
       case 'publish': openPublish(); break;
       case 'inputSearchOptions': openInputSearchOptions(); break;
@@ -852,6 +860,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
     openPurge,
     openPlot,
     openPlotStyleTable,
+    openSheetSet,
     openExportPdf,
     openPublish,
     openInputSearchOptions,

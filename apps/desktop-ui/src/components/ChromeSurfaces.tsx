@@ -48,6 +48,7 @@ import {
   closePurge,
   closePlot,
   closePlotStyleTable,
+  closeSheetSet,
   closeExportPdf,
   closePublish,
   closeInputSearchOptions,
@@ -99,6 +100,7 @@ import { MaterialsEditorDialog } from './MaterialsEditorDialog.tsx';
 import { PurgeDialog } from './PurgeDialog.tsx';
 import { PlotDialog } from './PlotDialog.tsx';
 import { PlotStyleTableDialog } from './PlotStyleTableDialog.tsx';
+import { SheetSetInspectorDialog } from './SheetSetInspectorDialog.tsx';
 import { ExportPdfDialog } from './ExportPdfDialog.tsx';
 import { PublishDialog } from './PublishDialog.tsx';
 import { InputSearchOptionsDialog } from './InputSearchOptionsDialog.tsx';
@@ -175,6 +177,7 @@ export function ChromeSurfaces() {
           onClose={closePlotStyleTable}
         />
       ) : null}
+      {state.sheetSet ? <SheetSetInspectorDialog onClose={closeSheetSet} /> : null}
       {state.exportPdf ? <ExportPdfDialog onClose={closeExportPdf} /> : null}
       {state.publish ? <PublishDialog onClose={closePublish} /> : null}
       {state.inputSearchOptions ? (

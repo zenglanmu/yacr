@@ -245,6 +245,11 @@ pub use app_zoom::{canonical_logical_rect, FIT_MARGIN, WINDOW_MARGIN};
 /// codec). Re-exported so the shared UI layer can parse a user-named table
 /// without a new manifest edge; it writes no document and applies no table.
 pub use cad_connector_acadrust::plot_style;
+/// Read-only Sheet Set (DST) inspection (acadrust's `sheet_set` codec).
+/// Re-exported so the shared UI layer can parse a user-named `.dst` without a
+/// new manifest edge; it writes no document, opens no referenced drawing and
+/// publishes nothing.
+pub use cad_connector_acadrust::sheet_set;
 pub use cad_connector_acadrust::{VendorRecord, VendorSource, VendorXData};
 pub use cad_spatial::{
     BackFacePolicy, GeometryHit, PickItem, PickOptions, PickOutcome, PickReport, SkippedGeometry,
