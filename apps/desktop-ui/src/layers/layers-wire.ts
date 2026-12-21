@@ -106,6 +106,9 @@ export interface LayerRow {
    * Whether at least one paper viewport of any layout stores this layer as
    * frozen in its own viewport override map. Additive; missing on an older host
    * reads `false`. This is not the session temporary visibility `overridden`.
+   * The Layer Properties Manager row menu's VP Freeze / VP Thaw / Remove
+   * Viewport Overrides actions (`VPLAYER`) confirm their writes by re-reading
+   * this fact together with the unchanged global visibility/freeze flags.
    */
   readonly viewportOverridden?: boolean;
 }

@@ -1,11 +1,14 @@
-// AutoCAD New Page Setup dialog (opened by the Page Setup Manager's `New...`).
+// Legacy New Page Setup dialog (not mounted by the delivered Page Setup
+// Manager). It shows `Page setup name` and a `Base setup` list (`<None>`,
+// `<Default output device>`, `<Previous Plot>`) with `OK`, `Cancel` and `Help`.
 //
-// AutoCAD 2024 shows `Page setup name` and a `Base setup` list
-// (`<None>`, `<Default output device>`, `<Previous Plot>`) with `OK`, `Cancel`
-// and `Help`. This host has no named page-setup model and no page-setup storage,
-// so the name field and the setup list are disabled pending controls, `OK` and
-// `Help` are disabled with their pending reason, and only `Cancel` (or Escape /
-// a backdrop click) closes the dialog without creating anything.
+// Named page setups **are** modelled now: the delivered entry is Page Setup
+// Manager's `New...` inline form (which saves the current layout's page setup
+// with `PAGESETUP SAVE`). This standalone dialog is an orphan kept only as a
+// reference surface, so every control except `Cancel` stays disabled and its
+// catalog copy points at the real manager entry instead of claiming named page
+// setups do not exist. `Base setup` templates remain outside the delivered
+// `New...` flow.
 import React, { useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Button, IconButton } from './primitives.tsx';

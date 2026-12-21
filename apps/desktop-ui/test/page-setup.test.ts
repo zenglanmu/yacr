@@ -423,6 +423,18 @@ test('New Page Setup dialog contract: official fields disabled, pending note and
   assert.equal(en['new_page_setup.option.default_output_device'], '<Default output device>');
   assert.equal(en['new_page_setup.option.previous_plot'], '<Previous Plot>');
   assert.equal(typeof zh['new_page_setup.title'], 'string');
+  // The standalone dialog is an unmounted legacy surface: its copy must not
+  // claim named page setups are unmodelled now that the real `PAGESETUP SAVE`
+  // inline form lives in the Page Setup Manager, and it names that real entry.
+  for (const key of [
+    'new_page_setup.name_placeholder', 'new_page_setup.pending.notice',
+    'new_page_setup.pending.name', 'new_page_setup.pending.base_setup',
+    'new_page_setup.pending.ok',
+  ]) {
+    assert.doesNotMatch(en[key], /not (?:modeled|modelled)/i, key);
+    assert.match(en[key], /Page Setup Manager|legacy|unmounted|delivered/i, key);
+    assert.ok(zh[key].trim().length > 0, key);
+  }
 });
 
 test('Page Setup Manager exposes the real Import entry and keeps the official layout untouched', async () => {

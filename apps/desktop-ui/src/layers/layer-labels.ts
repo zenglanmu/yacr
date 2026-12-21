@@ -42,6 +42,10 @@ export function layerErrorKey(code: unknown): string | null {
     // generic sentence.
     case 'layer.property.unsupported': return 'layers.error.layer.property.unsupported';
     case 'layer.property.value': return 'layers.error.layer.property.value';
+    // A local code (not a host refusal): the host accepted a VPLAYER command
+    // but the re-read `cad_layers` row did not show the expected viewport
+    // override state, with no `cad_status.error` to quote.
+    case 'vp.unconfirmed': return 'layers.error.vp.unconfirmed';
     default: return null;
   }
 }

@@ -335,11 +335,16 @@ export interface LayerPendingColumnSpec {
 /**
  * The official Layer Properties Manager columns this build does not model, in
  * their official relative order after the modelled ones: Plot Style, New VP
- * Freeze, the five VP columns and Description. Official help marks the VP
- * columns as "available only when a layout viewport is active"; this build has
- * no layout-viewport column model at all, so they stay pending too. `Plot`
- * Style is a colour-dependent/`.ctb` table this build does not carry, and a
- * layer row has no description field.
+ * Freeze, the five VP columns and Description. The host **does** model the
+ * per-viewport freeze override map (the row menu writes it with `VPLAYER` and
+ * `cad_layers.viewportOverridden` reports it drawing-wide), but `cad_layers`
+ * does not project a per-current-viewport freeze value or any per-viewport
+ * attribute column: VP Color, VP Linetype, VP Lineweight, VP Transparency and
+ * VP Plot Style are not modelled, and New VP Freeze is a default-for-new-
+ * viewports setting this build does not store. The VP Freeze column therefore
+ * keeps its own reason (the drawing-wide boolean is the Viewport Overrides
+ * filter, not this column). `Plot Style` is a colour-dependent/`.ctb` table
+ * this build does not carry, and a layer row has no description field.
  */
 export const LAYER_PENDING_COLUMNS: readonly LayerPendingColumnSpec[] = Object.freeze([
   Object.freeze({
@@ -355,7 +360,7 @@ export const LAYER_PENDING_COLUMNS: readonly LayerPendingColumnSpec[] = Object.f
   Object.freeze({
     key: 'vp_freeze',
     labelKey: 'layers.column.vp_freeze',
-    pendingKey: 'layers.columns.pending.viewport_columns',
+    pendingKey: 'layers.columns.pending.vp_freeze',
   }),
   Object.freeze({
     key: 'vp_color',

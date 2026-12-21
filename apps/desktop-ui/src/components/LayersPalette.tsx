@@ -89,6 +89,7 @@ import type { ContextMenuItem } from '../commands/context-menu.ts';
 import { nextSort, sortActionKey, sortLayers, sortStateKey } from '../layers/layer-sort.ts';
 import type { LayerSort, LayerSortKey } from '../layers/layer-sort.ts';
 import { layerContextMenu, runLayerMenuAction } from '../layers/layer-menu.ts';
+import { useLayerVpActions } from '../layers/use-layer-vp-actions.ts';
 import { useLayerRowSelection } from '../layers/use-layer-row-selection.ts';
 import {
   DEFAULT_LAYER_COLUMN_VISIBILITY,
@@ -126,6 +127,7 @@ export function LayersPalette() {
   // mount/focus below: opening the palette always refreshes from the host.
   const store = sharedLayersStore();
   const state = useSyncExternalStore(store.subscribe, store.getState);
+  const vpActions = useLayerVpActions(store);
 
   const [query, setQuery] = useState('');
   // The local view sort: `null` keeps the host's own order. Sorting never writes
@@ -653,6 +655,7 @@ export function LayersPalette() {
       selectAllButCurrent: rowSelection.selectAllButCurrentRows,
       invertSelection: rowSelection.invertRowSelection,
       openLayerStates: () => setStatesOpen(true),
+      ...vpActions.actions,
     });
   };
 
@@ -668,9 +671,10 @@ export function LayersPalette() {
         selected: rowSelection.selected,
         rows,
         canCreate,
+        vp: vpActions.context,
       })
       : null),
-    [menuLayer, controlsBusy, filtersOpen, viewFilters.invertFilter, rowSelection.selected, rows, canCreate],
+    [menuLayer, controlsBusy, filtersOpen, viewFilters.invertFilter, rowSelection.selected, rows, canCreate, vpActions.context],
   );
   const columnMenuModel = useMemo(
     () => layerColumnMenu(columnVisibility, { order: columnOrder, current: currentColumn, frozenThrough }),
@@ -937,6 +941,7 @@ export function LayersPalette() {
         })}
       </footer>
     </section>
+    {vpActions.dialog}
     {layerMenu && menuLayer && menuModel ? createPortal(
       <ContextMenu
         menu={menuModel}

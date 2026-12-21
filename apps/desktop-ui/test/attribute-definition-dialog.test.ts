@@ -331,10 +331,19 @@ test('the dialog mounts the official layout, writes through the one funnel', asy
   assert.ok(dialog.includes('data-pending="true"'));
   assert.ok(dialog.includes('disabled data-pending="true"'));
   // Each group with an unmodelled control also says so in visible copy.
-  for (const key of ['attdef.pending.mode', 'attdef.pending.text_settings', 'attdef.pending.insertion']) {
+  for (const key of ['attdef.pending.mode', 'attdef.pending.insertion']) {
     assert.ok(dialog.includes(`t('${key}')`), `missing the visible pending sentence ${key}`);
     assert.equal(typeof en[key], 'string', `en missing ${key}`);
     assert.equal(typeof zh[key], 'string', `zh missing ${key}`);
+  }
+  // The Text Settings group has no unmodelled control left (Justification and
+  // Text style are real), so neither the dialog nor the catalog keeps the
+  // obsolete "unmodelled controls stay disabled" sentence or the old
+  // per-control placeholders.
+  assert.equal(dialog.includes('attdef.pending.text_settings'), false, 'no stale Text Settings pending note');
+  for (const key of ['attdef.pending.text_settings', 'attdef.pending.justification', 'attdef.pending.text_style']) {
+    assert.equal(key in en, false, `en drops stale ${key}`);
+    assert.equal(key in zh, false, `zh-CN drops stale ${key}`);
   }
   assert.ok(dialog.includes('ATTDEF_PICK_POINT_PENDING_KEY'));
   assert.ok(dialog.includes('ATTDEF_HELP_PENDING_KEY'));
