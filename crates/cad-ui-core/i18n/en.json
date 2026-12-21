@@ -9439,7 +9439,6 @@
   "options.pending.system.choice.wintab_compatible_digitizer": "Wintab Compatible Digitizer",
   "options.pending.system.choice.digitizer_only": "Digitizer only",
   "options.pending.system.choice.digitizer_and_mouse": "Digitizer and mouse",
-  "dialog.options.profile_unmodelled": "Not modeled by this host",
   "named_views.pending.help": "Help is unavailable.",
   "attdef.field.specify_on_screen": "Specify on-screen",
   "attdef.pending.specify_on_screen": "Picking a point is unavailable. Enter the coordinates.",
