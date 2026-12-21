@@ -584,7 +584,8 @@ test('both panels wire the Attach dialog and every action list is live', async (
   assert.ok(dialog.includes('defaultChecked={false} disabled'),
     'the unmodelled official controls are disabled placeholders');
   assert.ok(dialog.includes('aria-expanded={detailsOpen}'), 'Hide Details is a real toggle');
-  assert.ok(dialog.includes("t(detailsOpen ? 'references.attach.hide_details' : 'references.attach.show_details')"));
+  assert.ok(dialog.includes("? t('references.attach.hide_details')"));
+  assert.ok(dialog.includes(": t('references.attach.show_details')"));
   assert.ok(dialog.includes("failure.kind === 'host' ? failure.detail : t(failure.key, failure.params)"),
     'host refusal prose is rendered as-is');
   assert.equal(dialog.includes('invoke('), false, 'the dialog dispatches only through the controller');

@@ -459,7 +459,9 @@ export function XrefAttachDialog({
             aria-expanded={detailsOpen}
             onClick={() => setDetailsOpen(open => !open)}
           >
-            {t(detailsOpen ? 'references.attach.hide_details' : 'references.attach.show_details')}
+            {detailsOpen
+              ? t('references.attach.hide_details')
+              : t('references.attach.show_details')}
           </button>
           <div className="xref-attach__buttons">
             <button
