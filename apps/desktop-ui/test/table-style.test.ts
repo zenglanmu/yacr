@@ -427,12 +427,28 @@ test('the Table Style dialog mounts through the shared chrome surface and keys e
   assert.ok(dialog.includes('await shell.submitCommand(plan.command)'));
   assert.ok(dialog.includes("import './table-style.css'"));
   assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(dialog), false, 'no hardcoded CJK');
-  // The preview's row-visibility answers are separate unbreakable clauses so the
-  // narrow Modify column wraps between them instead of inside a label.
-  assert.ok(dialog.includes('table-style__summary-clause'), 'the summary clauses are itemised');
+  // The preview draws the table from the real draft rows (visible Title/Header/
+  // Data row sets, alignment, colours and border edges) instead of a summary
+  // list, and keeps the reference "Preview of: <name>" heading.
+  assert.ok(dialog.includes('data-preview-table="true"'));
+  assert.ok(dialog.includes('table-style__preview-row'));
+  assert.ok(dialog.includes('table-style__preview-cell'));
+  assert.ok(dialog.includes('table-style__preview-cell--title'));
+  assert.ok(dialog.includes('data-direction={draft.direction}'));
+  assert.equal(dialog.includes('table-style__summary-clause'), false);
+  assert.equal(dialog.includes('data-preview-summary'), false);
+  assert.equal(dialog.includes("t('table_style.preview_note')"), false);
+  assert.equal(dialog.includes("t('table_style.hint')"), false);
+  assert.equal(dialog.includes('table-style__badge'), false);
   const css = await readModule('components/table-style.css');
-  const clause = css.slice(css.indexOf('.table-style__summary-clause'));
-  assert.ok(clause.includes('white-space: nowrap'), 'a clause never breaks inside a label');
+  assert.ok(css.includes('width: min(521px, calc(100vw - 32px))'),
+    'the Manager targets the reference width');
+  assert.ok(css.includes('min-height: min(359px, calc(100vh - 32px))'));
+  assert.ok(css.includes(".table-style[data-mode='modify']"));
+  assert.ok(css.includes('.table-style[data-mode=\'create\']'));
+  assert.equal(css.includes('min(780px'), false, 'the old 780px width is gone');
+  assert.ok(css.includes('.table-style__preview-cell'));
+  assert.ok(css.includes('grid-template-columns: repeat(3, minmax(0, 1fr))'));
   const surfaces = await readModule('chrome/surfaces.ts');
   assert.ok(surfaces.includes('readonly tableStyle: boolean'));
   assert.ok(surfaces.includes('export function openTableStyleDialog()'));

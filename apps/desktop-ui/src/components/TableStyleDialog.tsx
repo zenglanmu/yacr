@@ -26,7 +26,6 @@ import type { TableRowDraft, TableRowKey, TableStyleDraft } from '../cad/table-s
 import {
   TABLE_STYLE_LIST_FILTERS,
   TABLE_STYLE_MANAGER_ACTIONS,
-  TABLE_STYLE_TABLE_DIRECTION,
 } from '../cad/table-style-layout.ts';
 import type { TableStyleTabId } from '../cad/table-style-layout.ts';
 import type { CadTableStyleStatus } from '../cad/cad-status.ts';
@@ -44,6 +43,25 @@ function reasonText(error: unknown): string {
   return error instanceof Error ? error.message : String(error ?? '');
 }
 
+/** Standard ACI palette entries used only to colour the preview sample. */
+const PREVIEW_ACI_COLORS: Readonly<Record<string, string>> = Object.freeze({
+  '1': '#ff0000',
+  '2': '#ffff00',
+  '3': '#00ff00',
+  '4': '#00ffff',
+  '5': '#0000ff',
+  '6': '#ff00ff',
+  '8': '#808080',
+  '9': '#c0c0c0',
+});
+
+function previewColor(token: string): string | undefined {
+  const value = token.trim();
+  if (/^#[0-9a-fA-F]{6}$/.test(value)) return value;
+  const match = /^aci:(\d+)$/.exec(value);
+  return match === null ? undefined : PREVIEW_ACI_COLORS[match[1]];
+}
+
 function TableStylePreview({
   style,
   draft,
@@ -54,7 +72,16 @@ function TableStylePreview({
   readonly heading?: boolean;
 }) {
   const { t } = useI18n();
-  const rows = draft.rows;
+  // The preview draws the table from the real draft values: visible row sets
+  // in table direction order, the three sample columns and each row's
+  // alignment, colours and four edge visibilities. Nothing here is invented
+  // drawing data — it mirrors the selected style snapshot.
+  const order: TableRowKey[] = draft.direction === 'up'
+    ? ['data', 'header', 'title']
+    : ['title', 'header', 'data'];
+  const visibleRows = order.filter(kind => kind === 'data'
+    || (kind === 'title' ? draft.titleShown : draft.headerShown));
+  const previewLabel = `${t('table_style.preview_of')} ${style.name}`;
   return (
     <div className="table-style__preview-wrap">
       {heading ? (
@@ -64,55 +91,56 @@ function TableStylePreview({
       ) : null}
       <div
         className="table-style__preview"
-        role="group"
-        aria-label={t('table_style.preview_summary')}
-        data-preview-summary="true"
+        role="img"
+        aria-label={previewLabel}
+        data-preview-table="true"
+        data-direction={draft.direction}
       >
-        <dl className="table-style__summary">
-          <div className="table-style__summary-row">
-            <dt>{t('table_style.name')}</dt>
-            <dd title={draft.name}>{draft.name === '' ? '—' : draft.name}</dd>
-          </div>
-          <div className="table-style__summary-row">
-            <dt>{t('table_style.description')}</dt>
-            <dd title={draft.description}>{draft.description === '' ? '—' : draft.description}</dd>
-          </div>
-          <div className="table-style__summary-row">
-            <dt>{t('table_style.margins_section')}</dt>
-            <dd>{draft.horizontalMargin} × {draft.verticalMargin}</dd>
-          </div>
-          <div className="table-style__summary-row">
-            <dt>{t(TABLE_STYLE_TABLE_DIRECTION.labelKey)}</dt>
-            <dd>
-              {t(draft.direction === 'up'
-                ? 'table_style.ref.up'
-                : 'table_style.ref.down')}
-            </dd>
-          </div>
-          <div className="table-style__summary-row">
-            <dt>{t('table_style.titles_section')}</dt>
-            <dd>
-              {/* One clause per unbreakable span: the narrow Modify column breaks
-                  between the two row-visibility answers, never inside a label. */}
-              <span className="table-style__summary-clause">
-                {t('table_style.title_shown')}: {draft.titleShown ? t('table_style.yes') : t('table_style.no')}
-              </span>
-              {' · '}
-              <span className="table-style__summary-clause">
-                {t('table_style.header_shown')}: {draft.headerShown ? t('table_style.yes') : t('table_style.no')}
-              </span>
-            </dd>
-          </div>
-          {TABLE_ROW_KEYS.map(kind => (
-            <div key={kind} className="table-style__summary-row">
-              <dt>{t(`table_style.row.${kind}`)}</dt>
-              <dd title={`${rows[kind].textHeight} / ${rows[kind].textStyleName} / ${rows[kind].alignment} / ${rows[kind].format.dataType} ${rows[kind].format.unitType}`}>
-                {rows[kind].textHeight} / {rows[kind].textStyleName} / {rows[kind].alignment} / {rows[kind].format.dataType}
-              </dd>
+        {visibleRows.map(kind => {
+          const row = draft.rows[kind];
+          const fill = previewColor(row.fillColor);
+          const ink = previewColor(row.textColor);
+          const border = previewColor(row.borderColor) ?? 'currentColor';
+          const edge = (side: 'top' | 'right' | 'bottom' | 'left') => (
+            row.borders[side].visible ? `1px solid ${border}` : '1px solid transparent'
+          );
+          const cellStyle: React.CSSProperties = {
+            borderTop: edge('top'),
+            borderRight: edge('right'),
+            borderBottom: edge('bottom'),
+            borderLeft: edge('left'),
+            justifyContent: row.alignment.endsWith('L')
+              ? 'flex-start'
+              : row.alignment.endsWith('R') ? 'flex-end' : 'center',
+            alignItems: row.alignment.startsWith('T')
+              ? 'flex-start'
+              : row.alignment.startsWith('B') ? 'flex-end' : 'center',
+            ...(fill === undefined ? {} : { background: fill }),
+            ...(ink === undefined ? {} : { color: ink }),
+          };
+          const cellLabel = t(`table_style.row.${kind}`);
+          if (kind === 'title') {
+            return (
+              <div key={kind} className="table-style__preview-row" data-row={kind}>
+                <span
+                  className="table-style__preview-cell table-style__preview-cell--title"
+                  style={cellStyle}
+                >
+                  {cellLabel}
+                </span>
+              </div>
+            );
+          }
+          return (
+            <div key={kind} className="table-style__preview-row" data-row={kind}>
+              {[0, 1, 2].map(column => (
+                <span key={column} className="table-style__preview-cell" style={cellStyle}>
+                  {cellLabel}
+                </span>
+              ))}
             </div>
-          ))}
-        </dl>
-        <p className="table-style__preview-note">{t('table_style.preview_note')}</p>
+          );
+        })}
       </div>
     </div>
   );
@@ -352,13 +380,10 @@ export function TableStyleDialog({ onClose }: TableStyleDialogProps) {
                   <option value={style.name}>{style.name}</option>
                 </select>
               </label>
-              <p className="table-style__note">{t('table_style.create_note')}</p>
-              <p className="table-style__note">{t('table_style.start_with_note')}</p>
               {createError !== null ? <p className="table-style__error" role="alert">{createError}</p> : null}
             </form>
           ) : (
             <div className="table-style__manager">
-              <p className="table-style__hint">{t('table_style.hint')}</p>
               <p className="table-style__current-line">
                 <span className="table-style__current-label">{t('table_style.current_style')}</span>{' '}
                 <span className="table-style__current-value" data-current-style={style.name}>{style.name}</span>
@@ -378,7 +403,6 @@ export function TableStyleDialog({ onClose }: TableStyleDialogProps) {
                         onClick={() => undefined}
                       >
                         <span className="table-style__row-name" title={style.name}>{style.name}</span>
-                        <span className="table-style__badge">{t('table_style.current')}</span>
                       </button>
                     </li>
                   </ul>
@@ -410,11 +434,6 @@ export function TableStyleDialog({ onClose }: TableStyleDialogProps) {
                       ))}
                     </select>
                   </label>
-                  {filter.pendingKey !== undefined ? (
-                    <p className="table-style__pending-note" role="status" data-pending="true">
-                      {t(filter.pendingKey)}
-                    </p>
-                  ) : null}
                 </div>
                 <div className="table-style__preview-col">
                   <TableStylePreview style={style} draft={activeDraft} />

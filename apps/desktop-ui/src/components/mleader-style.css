@@ -1,6 +1,7 @@
-/* Multileader Style Manager + Modify Multileader Style modal. Portalled to
-   body; chrome tokens keep dark and light themes consistent. Disabled
-   official placeholder controls carry data-pending and are visually muted. */
+/* Multileader Style Manager (463x316) + Modify Multileader Style (595) modal.
+   Portalled to body; chrome tokens keep dark and light themes consistent.
+   Disabled controls that have no stored field carry data-pending and are
+   visually muted. */
 .mleader-style__backdrop {
   position: fixed;
   inset: 0;
@@ -14,16 +15,22 @@
 .mleader-style {
   display: flex;
   flex-direction: column;
-  width: min(820px, calc(100vw - 32px));
+  width: min(463px, calc(100vw - 32px));
   max-height: calc(100vh - 32px);
   max-height: calc(100dvh - 32px);
-  min-height: 0;
+  min-height: min(316px, calc(100vh - 32px));
+  min-height: min(316px, calc(100dvh - 32px));
   background: var(--chrome-2);
   border: 1px solid var(--line-soft);
   border-radius: 6px;
   box-shadow: 0 18px 46px -12px rgba(var(--shadow-rgb), .58);
   overflow: hidden;
   outline: none;
+}
+.mleader-style[data-mode='modify'] {
+  width: min(595px, calc(100vw - 32px));
+  min-height: min(502px, calc(100vh - 32px));
+  min-height: min(502px, calc(100dvh - 32px));
 }
 .mleader-style__head {
   flex: 0 0 auto;
@@ -53,9 +60,10 @@
 .mleader-style__body {
   display: flex;
   flex-direction: column;
+  flex: 1 1 auto;
   gap: 8px;
   min-height: 0;
-  padding: 10px 12px;
+  padding: 9px 11px;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -84,8 +92,8 @@
 }
 .mleader-style__layout {
   display: grid;
-  grid-template-columns: 200px minmax(0, 1fr) 122px;
-  gap: 10px;
+  grid-template-columns: 132px minmax(0, 1fr) 104px;
+  gap: 8px;
   min-height: 0;
 }
 .mleader-style__left,
@@ -114,8 +122,8 @@
   border-radius: var(--radius);
   background: var(--chrome);
   overflow: hidden;
-  min-height: 150px;
-  max-height: 230px;
+  min-height: 140px;
+  max-height: 180px;
   overflow-y: auto;
 }
 .mleader-style__row {
@@ -282,13 +290,22 @@
 .mleader-style__preview {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  justify-content: center;
+  gap: 0;
   min-width: 0;
   min-height: 150px;
-  padding: 8px 9px;
+  padding: 6px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--chrome);
+}
+.mleader-style__preview-svg {
+  display: block;
+  width: 100%;
+  height: 150px;
+}
+.mleader-style__preview-text {
+  font-family: var(--font-ui);
 }
 .mleader-style__summary {
   display: flex;
@@ -299,7 +316,7 @@
 }
 .mleader-style__summary-row {
   display: grid;
-  grid-template-columns: 118px minmax(0, 1fr);
+  grid-template-columns: 84px minmax(0, 1fr);
   gap: 6px;
   align-items: baseline;
   min-width: 0;
@@ -467,7 +484,7 @@
   background: var(--chrome-3);
   border-top: 1px solid var(--line);
 }
-@media (max-width: 720px) {
+@media (max-width: 560px) {
   .mleader-style__layout { grid-template-columns: minmax(0, 1fr); }
   .mleader-style__actions--column { flex-direction: row; flex-wrap: wrap; }
   .mleader-style__modify-body { grid-template-columns: minmax(0, 1fr); }
