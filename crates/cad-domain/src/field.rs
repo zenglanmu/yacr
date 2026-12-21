@@ -230,7 +230,7 @@ impl FieldRow {
             return false;
         }
         let values: Vec<String> = self.fields.iter().map(|field| field.display.clone()).collect();
-        let Ok((rendered, row)) = self.with_values(&values) else {
+        let Some((rendered, row)) = self.with_values(&values) else {
             return false;
         };
         if rendered != text {
