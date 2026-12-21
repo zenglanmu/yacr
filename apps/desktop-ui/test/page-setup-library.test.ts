@@ -138,6 +138,31 @@ test('the Manager shows the named library beside the layout rows', () => {
   assert.equal(loaded.named.selected?.name, 'Plot A3');
   assert.equal(loaded.named.buttons.rename.enabled, true);
   assert.equal(loaded.named.buttons.delete.enabled, true);
+  // One list: layouts (`*Sheet1*`) first, then the named library entries.
+  assert.deepEqual(loaded.items.map(item => [item.key, item.kind, item.label]), [
+    ['layout:1', 'layout', '*Sheet1*'],
+    ['named:Plot A3', 'named', 'Plot A3'],
+  ]);
+  assert.equal(loaded.selectedItem?.key, 'named:Plot A3');
+  // A named entry's real stored paper drives the details Plot size; the
+  // unmodelled output-device fields stay official placeholders.
+  assert.equal(
+    loaded.details.find(detail => detail.id === 'paper_size')?.value,
+    'ISO A3 (420.00 x 297.00 MM) (420 x 297 mm)',
+  );
+  assert.equal(loaded.details.find(detail => detail.id === 'device_name')?.valueKey,
+    'page_setup_manager.detail_value.none');
+  // Set Current applies the named entry to the current layout with the real
+  // PAGESETUP record write; Modify cannot edit a named entry in this build.
+  assert.equal(loaded.buttons.setCurrent.enabled, true);
+  assert.equal(
+    loaded.buttons.setCurrent.command,
+    'PAGESETUP Sheet1 "ISO A3 (420.00 x 297.00 MM)" 420 297 1:2 90',
+  );
+  assert.equal(loaded.buttons.setCurrent.pendingKey, null);
+  assert.equal(loaded.buttons.modify.enabled, false);
+  assert.equal(loaded.buttons.modify.pendingKey, 'page_setup_manager.pending.modify_named');
+  assert.equal(loaded.captureLayout, 'Sheet1');
   // The layout rows and their details are unchanged by the library.
   assert.equal(loaded.rows[0].name, 'Sheet1');
   assert.equal(loaded.buttons.create.enabled, true);
@@ -146,23 +171,39 @@ test('the Manager shows the named library beside the layout rows', () => {
   assert.equal(noSelection.named.selected, null);
   assert.equal(noSelection.named.buttons.rename.enabled, false);
   assert.equal(noSelection.named.buttons.delete.enabled, false);
+  assert.equal(noSelection.selectedItem?.key, 'layout:1');
+  // Model space has no current paper layout: applying a named entry is disabled
+  // with a short neutral reason instead of sending an impossible write.
+  const modelSpace = pageSetupManagerModel(
+    { ...status, activeSpace: { kind: 'model' } },
+    1,
+    library,
+    'Plot A3',
+  );
+  assert.equal(modelSpace.buttons.setCurrent.enabled, false);
+  assert.equal(modelSpace.buttons.setCurrent.command, null);
+  assert.equal(
+    modelSpace.buttons.setCurrent.pendingKey,
+    'page_setup_manager.pending.set_current_no_layout',
+  );
 
   // No document: no library action is enabled, and `New...` names its gap.
   const empty = pageSetupManagerModel(null, null, library, 'Plot A3');
   assert.equal(empty.buttons.create.enabled, false);
   assert.equal(empty.buttons.create.pendingKey, 'page_setup_manager.pending.new');
+  assert.equal(empty.items.length, 0);
+  assert.equal(empty.selectedItem, null);
 });
 
 test('the named-library catalog keys exist in both languages', async () => {
   for (const catalog of [zh, en]) {
     for (const key of [
-      'page_setup_manager.named', 'page_setup_manager.named.empty',
+      'page_setup_manager.named.empty',
       'page_setup_manager.named.unavailable', 'page_setup_manager.named.rename',
       'page_setup_manager.named.delete', 'page_setup_manager.named.new_name',
       'page_setup_manager.named.rename_to', 'page_setup_manager.named.confirm',
       'page_setup_manager.named.cancel', 'page_setup_manager.named.delete_confirm',
-      'page_setup_manager.named.name_invalid', 'page_setup_manager.named.failed',
-      'page_setup_manager.named.hint',
+      'page_setup_manager.named.name_invalid',
     ]) {
       assert.equal(typeof catalog[key], 'string', key);
       assert.ok(catalog[key].trim().length > 0, key);
@@ -171,7 +212,7 @@ test('the named-library catalog keys exist in both languages', async () => {
   const manager = await readModule('components/PageSetupManagerDialog.tsx');
   assert.ok(manager.includes('readPageSetupLibrary(invoke)'));
   assert.ok(manager.includes("invoke('cad_command', { command: line })"));
-  assert.ok(manager.includes('pageSetupSaveCommand(typed, model.selected?.name ?? null)'));
+  assert.ok(manager.includes('pageSetupSaveCommand(typed, model.captureLayout)'));
   assert.ok(manager.includes('pageSetupRenameCommand(prompt.from, typed)'));
   assert.ok(manager.includes('pageSetupDeleteCommand(prompt.from)'));
   assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(manager), false, 'no hardcoded CJK');
