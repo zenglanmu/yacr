@@ -160,12 +160,24 @@ pub(crate) fn db_dim_style(
     // Out-of-range source values fall back to the pinned metric default with a
     // diagnostic instead of being stored raw or silently clamped.
     let alt_unit_format = a2_ranged_i16(
-        &style.name, style.dimaltu, 1..=8, 2, "import.dimstyle_invalid_alt_unit_format",
-        "DIMALTU", "273", diagnostics,
+        &style.name,
+        style.dimaltu,
+        1..=8,
+        2,
+        "import.dimstyle_invalid_alt_unit_format",
+        "DIMALTU",
+        "273",
+        diagnostics,
     );
     let alt_decimals = a2_ranged_i16(
-        &style.name, style.dimaltd, 0..=8, 3, "import.dimstyle_invalid_alt_decimals",
-        "DIMALTD", "171", diagnostics,
+        &style.name,
+        style.dimaltd,
+        0..=8,
+        3,
+        "import.dimstyle_invalid_alt_decimals",
+        "DIMALTD",
+        "171",
+        diagnostics,
     );
     let alt_multiplier = if style.dimaltf.is_finite() && style.dimaltf > 0.0 {
         style.dimaltf
@@ -192,12 +204,24 @@ pub(crate) fn db_dim_style(
         0.0
     };
     let alt_zero_suppression = a2_ranged_i16(
-        &style.name, style.dimaltz, 0..=15, 0, "import.dimstyle_invalid_alt_zero_suppression",
-        "DIMALTZ", "285", diagnostics,
+        &style.name,
+        style.dimaltz,
+        0..=15,
+        0,
+        "import.dimstyle_invalid_alt_zero_suppression",
+        "DIMALTZ",
+        "285",
+        diagnostics,
     );
     let tolerance_decimals = a2_ranged_i16(
-        &style.name, style.dimtdec, 0..=8, 2, "import.dimstyle_invalid_tolerance_decimals",
-        "DIMTDEC", "272", diagnostics,
+        &style.name,
+        style.dimtdec,
+        0..=8,
+        2,
+        "import.dimstyle_invalid_tolerance_decimals",
+        "DIMTDEC",
+        "272",
+        diagnostics,
     );
     let tolerance_upper = if style.dimtp.is_finite() {
         style.dimtp
@@ -224,20 +248,44 @@ pub(crate) fn db_dim_style(
         0.0
     };
     let tolerance_vertical = a2_ranged_i16(
-        &style.name, style.dimtolj, 0..=2, 1, "import.dimstyle_invalid_tolerance_vertical",
-        "DIMTOLJ", "283", diagnostics,
+        &style.name,
+        style.dimtolj,
+        0..=2,
+        1,
+        "import.dimstyle_invalid_tolerance_vertical",
+        "DIMTOLJ",
+        "283",
+        diagnostics,
     );
     let tolerance_zero_suppression = a2_ranged_i16(
-        &style.name, style.dimtzin, 0..=15, 8,
-        "import.dimstyle_invalid_tolerance_zero_suppression", "DIMTZIN", "284", diagnostics,
+        &style.name,
+        style.dimtzin,
+        0..=15,
+        8,
+        "import.dimstyle_invalid_tolerance_zero_suppression",
+        "DIMTZIN",
+        "284",
+        diagnostics,
     );
     let alt_tolerance_decimals = a2_ranged_i16(
-        &style.name, style.dimalttd, 0..=8, 3,
-        "import.dimstyle_invalid_alt_tolerance_decimals", "DIMALTTD", "274", diagnostics,
+        &style.name,
+        style.dimalttd,
+        0..=8,
+        3,
+        "import.dimstyle_invalid_alt_tolerance_decimals",
+        "DIMALTTD",
+        "274",
+        diagnostics,
     );
     let alt_tolerance_zero_suppression = a2_ranged_i16(
-        &style.name, style.dimalttz, 0..=15, 0,
-        "import.dimstyle_invalid_alt_tolerance_zero_suppression", "DIMALTTZ", "286", diagnostics,
+        &style.name,
+        style.dimalttz,
+        0..=15,
+        0,
+        "import.dimstyle_invalid_alt_tolerance_zero_suppression",
+        "DIMALTTZ",
+        "286",
+        diagnostics,
     );
     if style.dimtol && style.dimlim {
         diagnostics.push((

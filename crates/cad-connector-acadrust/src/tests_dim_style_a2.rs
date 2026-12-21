@@ -6,9 +6,7 @@
 use super::*;
 use crate::tests_multileader_fixtures::{export_db, import_bytes, read_dxf};
 use cad_db::{DimStyle as DbDimStyle, DrawingDatabase};
-use cad_domain::{
-    DimensionDefinition, DimensionGeometry, DimensionKind, DimensionPoints, Point3,
-};
+use cad_domain::{DimensionDefinition, DimensionGeometry, DimensionKind, DimensionPoints, Point3};
 use std::sync::Arc;
 
 fn approx(a: f64, b: f64) -> bool {
@@ -150,20 +148,43 @@ fn a_referenced_dimension_record_carries_the_table_rows_stored_only_values() {
     let definition = DimensionDefinition {
         kind: DimensionKind::Aligned,
         points: DimensionPoints::Linear {
-            first: Point3 { x: 0.0, y: 0.0, z: 0.0 },
-            second: Point3 { x: 10.0, y: 0.0, z: 0.0 },
-            dimension_line: Point3 { x: 5.0, y: -5.0, z: 0.0 },
+            first: Point3 {
+                x: 0.0,
+                y: 0.0,
+                z: 0.0,
+            },
+            second: Point3 {
+                x: 10.0,
+                y: 0.0,
+                z: 0.0,
+            },
+            dimension_line: Point3 {
+                x: 5.0,
+                y: -5.0,
+                z: 0.0,
+            },
         },
-        text_middle: Point3 { x: 5.0, y: -5.0, z: 0.0 },
+        text_middle: Point3 {
+            x: 5.0,
+            y: -5.0,
+            z: 0.0,
+        },
         text_rotation: 0.0,
-        normal: Point3 { x: 0.0, y: 0.0, z: 1.0 },
+        normal: Point3 {
+            x: 0.0,
+            y: 0.0,
+            z: 1.0,
+        },
     };
-    let dimension =
-        DimensionGeometry::synthesized(definition, "BatchA2".to_string(), values, None)
-            .expect("synthesized dimension");
+    let dimension = DimensionGeometry::synthesized(definition, "BatchA2".to_string(), values, None)
+        .expect("synthesized dimension");
     let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
     builder
-        .insert_layer(Layer { id: LayerId(0), name: "0".into(), visible: true })
+        .insert_layer(Layer {
+            id: LayerId(0),
+            name: "0".into(),
+            visible: true,
+        })
         .unwrap();
     builder
         .insert_style(cad_db::Style {
