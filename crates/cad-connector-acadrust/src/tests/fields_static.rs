@@ -56,6 +56,50 @@ fn field_text_doc(value: &str) -> (acadrust::CadDocument, acadrust::Handle) {
     (doc, host)
 }
 
+/// A block definition plus an INSERT whose ATTRIB child carries a field.
+///
+/// A standalone ATTRIB is deliberately not a model-space block child in
+/// acadrust, so the real imported attribute path is the INSERT's trailing
+/// ATTRIB child.
+fn insert_with_field_attrib() -> acadrust::CadDocument {
+    let mut doc = acadrust::CadDocument::new();
+    let block_handle = doc.allocate_handle();
+    let mut record = acadrust::tables::BlockRecord::new("TAGGED");
+    record.handle = block_handle;
+    doc.block_records.add(record).expect("add block record");
+
+    let mut definition = acadrust::entities::AttributeDefinition::new(
+        "TAG".into(),
+        "Value?".into(),
+        "cached".into(),
+    );
+    definition.common.owner_handle = block_handle;
+    definition.insertion_point = acadrust::types::Vector3::new(0.0, 0.0, 0.0);
+    definition.alignment_point = acadrust::types::Vector3::new(0.0, 0.0, 0.0);
+    definition.height = 2.5;
+    doc.add_entity(EntityType::AttributeDefinition(definition))
+        .expect("add ATTDEF member");
+
+    let mut insert =
+        acadrust::entities::Insert::new("TAGGED", acadrust::types::Vector3::new(10.0, 20.0, 0.0));
+    let attribute_handle = doc.allocate_handle();
+    let mut attribute = acadrust::entities::AttributeEntity::new("TAG".into(), "cached".into());
+    attribute.common.handle = attribute_handle;
+    attribute.insertion_point = acadrust::types::Vector3::new(10.0, 20.0, 0.0);
+    attribute.alignment_point = acadrust::types::Vector3::new(10.0, 20.0, 0.0);
+    attribute.height = 2.5;
+    insert.attributes.push(attribute);
+    doc.add_entity(EntityType::Insert(insert))
+        .expect("add INSERT");
+    doc.set_text_field(
+        attribute_handle,
+        "%<\\_FldIdx 0>%",
+        vec![acadrust::fields::NewField::new("\\AcVar Date", "cached")],
+    )
+    .expect("attach a field to the INSERT's ATTRIB");
+    doc
+}
+
 #[test]
 fn dxf_text_field_keeps_cached_text_and_reports_static_partial() {
     let (doc, _host) = field_text_doc("2026-12-21");
@@ -271,21 +315,20 @@ fn a_display_text_mismatch_is_reported_as_malformed() {
 
 #[test]
 fn attrib_field_keeps_cached_text_and_reports_static() {
-    let mut doc = acadrust::CadDocument::new();
-    let mut attribute = acadrust::entities::AttributeEntity::new("TAG".into(), "cached".into());
-    attribute.height = 1.0;
-    let host = doc
-        .add_entity(EntityType::AttributeEntity(attribute))
-        .expect("add ATTRIB");
-    doc.set_text_field(
-        host,
-        "%<\\_FldIdx 0>%",
-        vec![acadrust::fields::NewField::new("\\AcVar Date", "cached")],
-    )
-    .expect("attach a field to the ATTRIB");
-
+    let doc = insert_with_field_attrib();
     let drawing = import(dxf_bytes(&doc));
-    assert_eq!(text_of(&drawing).as_deref(), Some("cached"));
+    let value = drawing
+        .database
+        .entities()
+        .find_map(|entity| match &entity.geometry {
+            SemanticGeometry::Insert { attributes, .. } => attributes
+                .iter()
+                .find(|attribute| attribute.tag == "TAG")
+                .map(|attribute| attribute.value.clone()),
+            _ => None,
+        })
+        .expect("the INSERT attribute value is imported");
+    assert_eq!(value, "cached");
     let diagnostics = &drawing.report.diagnostics;
     assert!(
         has_code(diagnostics, "import.field_static"),
@@ -299,6 +342,10 @@ fn attrib_field_keeps_cached_text_and_reports_static() {
         !has_code(diagnostics, "import.field_malformed"),
         "{diagnostics:?}"
     );
+    assert!(matches!(
+        drawing.report.completeness,
+        Completeness::Partial(_)
+    ));
 }
 
 #[test]
