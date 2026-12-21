@@ -136,6 +136,7 @@ mod tests {
             TableKind::DrawingBomDerived,
             TableKind::WeldmentSymbols,
             TableKind::BomTemplates,
+            TableKind::Fields,
         ];
         let mut paths = std::collections::BTreeSet::new();
         for kind in kinds {
@@ -188,6 +189,7 @@ mod tests {
                 TableKind::DrawingBomDerived => "DrawingBomDerived",
                 TableKind::WeldmentSymbols => "WeldmentSymbols",
                 TableKind::BomTemplates => "BomTemplates",
+                TableKind::Fields => "Fields",
             };
             assert_eq!(name, format!("{kind:?}"));
             let path = table_entry(kind);

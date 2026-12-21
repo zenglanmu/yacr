@@ -282,7 +282,17 @@ pub const FORMAT_WRITE: u32 = 2;
 /// reader refuses the unknown row keys instead of silently dropping them.
 /// These fields are stored and round-tripped only: `DimStyle::resolved` does
 /// not consume them yet.
-pub const FORMAT_MINOR: u32 = 71;
+///
+/// `72` adds dynamic text field hosts (`tables/fields.json`): one row per
+/// `TEXT`/`MTEXT` entity whose text is a `_text` template with direct,
+/// non-nested child fields, carrying the template, field evaluator/code/
+/// format/evaluation option and the cached display spans. The writer emits the
+/// table only when a consistent row exists, so an ordinary document keeps its
+/// lower minor; a pre-72 reader refuses the unknown table path (and the read
+/// gate refuses a lower-minor archive that carries it) instead of treating the
+/// host text as plain static text. `UPDATEFIELD` evaluates only the supported
+/// AcVar Date/Document-summary subset; `FIELD` creation stays a named refusal.
+pub const FORMAT_MINOR: u32 = 72;
 
 /// Stable failure markers.
 ///

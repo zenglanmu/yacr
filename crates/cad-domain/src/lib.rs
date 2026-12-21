@@ -12,6 +12,7 @@ pub mod brep;
 mod dimension;
 mod dimension_synthesis;
 pub mod display;
+pub mod field;
 pub mod hatch;
 pub mod hatch_entity;
 pub mod material;
@@ -71,6 +72,7 @@ pub use dimension_synthesis::{
     linear_synthesis, ordinate_synthesis, perpendicular, project_onto_line, radial_synthesis,
     readable_angle, resolve_measurement_text, SynthesizedDimension,
 };
+pub use field::{FieldRow, FieldSpan, MAX_FIELDS_PER_HOST};
 /// The ADR's `BoundaryEdge`, re-exported under a qualifying name so the
 /// importer's acadrust `BoundaryEdge` stays unambiguous; the unaliased type is
 /// [`hatch_entity::BoundaryEdge`].

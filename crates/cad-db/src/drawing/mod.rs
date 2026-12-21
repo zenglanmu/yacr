@@ -29,6 +29,7 @@ mod display;
 mod document_metadata;
 mod document_times;
 mod edit;
+mod field;
 mod file_settings;
 mod group;
 mod guide;
@@ -576,6 +577,10 @@ pub struct DrawingDatabase {
     /// Persisted construction guides (`tables/guides.json`, minor 26). Empty for
     /// a document without guides.
     pub(crate) guides: cad_domain::guide::GuideTable,
+    /// Dynamic text field hosts (`tables/fields.json`, minor 72), keyed by the
+    /// hosting `TEXT`/`MTEXT` entity. Empty for a document without fields; the
+    /// writer then emits no table and the document keeps its lower minor.
+    pub(crate) fields: BTreeMap<EntityId, cad_domain::FieldRow>,
     /// Cache of [`Self::bounds`] tagged with the [`Revision`] it was computed
     /// at. Interior mutability is required because `bounds` takes `&self` (the
     /// scene-preparation worker shares one `Arc<DrawingDatabase>` across

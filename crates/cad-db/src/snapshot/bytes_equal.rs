@@ -2,6 +2,18 @@
 use super::*;
 
 impl DocumentSnapshot {
+    /// Whether this document carries dynamic text field rows
+    /// (`tables/fields.json`, minor 72).
+    ///
+    /// The writer omits an empty table, so a present non-empty row set is the
+    /// only evidence of the tier; a document without fields never pays the
+    /// minor-72 gate.
+    pub fn has_fields(&self) -> bool {
+        self.tables
+            .get(TableKind::Fields)
+            .is_some_and(|rows| !rows.is_empty())
+    }
+
     /// Whether both snapshots carry byte-identical textures and resources.
     ///
     /// `PartialEq` deliberately compares only keys and lengths (see above); a

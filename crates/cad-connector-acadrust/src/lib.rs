@@ -362,6 +362,11 @@ struct ImporterBuilder<'a> {
     field_index: fields_static::FieldIndex,
     /// Aggregated field accounting, emitted once per import in `run`.
     field_tally: fields_static::FieldStaticTally,
+    /// Field rows awaiting the imported entity id of their source handle.
+    ///
+    /// Filled while `convert` inspects a TEXT/MTEXT host and drained in
+    /// `push_entity` once the local `EntityId` is allocated.
+    pending_field_rows: HashMap<u64, cad_domain::FieldRow>,
 }
 
 /// Source facts of one external-reference block.
@@ -417,6 +422,7 @@ mod construct_line;
 mod dimension;
 mod dynamic;
 mod entity;
+pub mod field_eval;
 mod fields_static;
 mod format_report;
 mod geometry;

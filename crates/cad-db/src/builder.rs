@@ -16,6 +16,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
 mod finish;
+mod field;
 mod next_construction_nonce;
 mod set_block_metadata;
 pub use next_construction_nonce::DrawingDatabaseBuilder;

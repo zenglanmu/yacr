@@ -2,7 +2,7 @@
 use super::*;
 use crate::minor::{
     FORMAT_MINOR_ATTRIBUTE_TEXT_GENERATION, FORMAT_MINOR_CAST_SHADOWS, FORMAT_MINOR_DIM_STYLE_A1,
-    FORMAT_MINOR_LAYOUT_VIEWPORT_P2, FORMAT_MINOR_MATERIAL_TEXTURES,
+    FORMAT_MINOR_FIELDS, FORMAT_MINOR_LAYOUT_VIEWPORT_P2, FORMAT_MINOR_MATERIAL_TEXTURES,
     FORMAT_MINOR_MLEADER_STYLE_EXTENDED, FORMAT_MINOR_PLOT_DEVICE_STYLE,
     FORMAT_MINOR_TABLE_CELL_FORMAT_STATE, FORMAT_MINOR_TABLE_STYLE_FIELDS,
 };
@@ -88,6 +88,21 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Parsed, StoreError> {
                 "the archive is stamped minor {}, but the display record asks for cast \
                  shadows, a flag that only minor {FORMAT_MINOR_CAST_SHADOWS} models; refusing \
                  rather than silently keeping or dropping it",
+                manifest.format.minor
+            ),
+        ));
+    }
+    // A lower-minor archive that carries `tables/fields.json` came from a
+    // writer that did not model field hosts: keeping it would make a pre-72
+    // reader treat the template-and-field table as unknown data, and dropping
+    // it would lose the field definitions. Refuse instead (ADR-0037 D11/D13).
+    if manifest.format.minor < FORMAT_MINOR_FIELDS && snapshot.has_fields() {
+        return Err(StoreError::new(
+            markers::UNSUPPORTED_MINOR,
+            format!(
+                "the archive is stamped minor {}, but it carries field host rows in \
+                 tables/fields.json that only minor {FORMAT_MINOR_FIELDS} models; refusing \
+                 rather than silently keeping or dropping them",
                 manifest.format.minor
             ),
         ));
@@ -471,7 +486,7 @@ pub(crate) fn parse_tables(
 /// `cad-db`, and `check-architecture.py` forbids this crate from editing it), so
 /// the reverse map is written out and a table missing from it is refused by
 /// [`unknown_live_entry`] rather than silently dropped.
-pub(crate) const TABLE_ENTRIES: [(TableKind, &str); 45] = [
+pub(crate) const TABLE_ENTRIES: [(TableKind, &str); 46] = [
     (TableKind::Layers, "tables/layers.json"),
     (TableKind::Layouts, "tables/layouts.json"),
     (TableKind::Styles, "tables/styles.json"),
@@ -558,4 +573,7 @@ pub(crate) const TABLE_ENTRIES: [(TableKind, &str); 45] = [
     ),
     (TableKind::WeldmentSymbols, "tables/weldment-symbols.json"),
     (TableKind::BomTemplates, "tables/bom-templates.json"),
+    // Dynamic text field hosts (minor 72). Opaque rows here: the snapshot codec
+    // owns the row shape, template/span strictness and the host-text check.
+    (TableKind::Fields, "tables/fields.json"),
 ];

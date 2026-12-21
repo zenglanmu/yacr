@@ -1,10 +1,16 @@
-//! Static import accounting for drawing fields (`AcDbField`).
+//! Field host import accounting (`AcDbField`).
 //!
-//! This build has no field model, evaluation or update path. A TEXT/MTEXT/
-//! ATTRIB/ATTDEF or TABLE cell that carries field objects therefore keeps the
-//! cached display text the source stored, reports `import.field_static` and
-//! downgrades the affected host to `Partial`. Nothing here evaluates a field,
-//! reads a live value or writes a field row.
+//! A `TEXT`/`MTEXT` host whose field wiring is one `_text` container with
+//! direct, non-nested children is imported as a `tables/fields.json` row: the
+//! template, each child's evaluator/code/format/evaluation option and the
+//! cached display spans. Its cached display text is kept verbatim (fields are
+//! never evaluated during import) and the host stays `Partial`, because
+//! automatic update is not modeled: only an explicit `UPDATEFIELD` evaluates
+//! the supported AcVar Date/Document-summary subset.
+//!
+//! `ATTRIB`/`ATTDEF` and TABLE-cell fields are still static-only: they keep
+//! the cached display text, report `import.field_static` and downgrade the
+//! host to `Partial` without writing a field row.
 //!
 //! Unknown evaluators and broken field wiring (a dangling handle, a missing
 //! `_text` container, or a cached display that no longer matches the template)
@@ -15,12 +21,15 @@
 use super::*;
 
 pub(crate) const FIELD_STATIC_CODE: &str = "import.field_static";
+pub(crate) const FIELD_MODELED_CODE: &str = "import.field_modeled";
 pub(crate) const FIELD_UNKNOWN_CODE: &str = "import.field_unknown";
 pub(crate) const FIELD_MALFORMED_CODE: &str = "import.field_malformed";
 pub(crate) const FIELD_STATIC_REASON: &str =
     "field display kept as static text; fields are not modeled, evaluated or updated";
 pub(crate) const FIELD_UNKNOWN_REASON: &str = "field evaluator is unknown";
 pub(crate) const FIELD_MALFORMED_REASON: &str = "field object wiring is malformed";
+pub(crate) const FIELD_MODELED_REASON: &str =
+    "field definitions imported into the field table; cached display text kept until UPDATEFIELD";
 
 const SAMPLE_CAP: usize = 6;
 
@@ -251,17 +260,38 @@ pub(crate) fn cached_cell_field_display(
 pub(crate) struct FieldStaticTally {
     hosts: usize,
     fields: usize,
+    modeled_hosts: usize,
+    modeled_fields: usize,
     table_cells: usize,
     seen_hosts: BTreeSet<u64>,
     seen_fields: BTreeSet<u64>,
     unknown: BTreeMap<String, usize>,
     malformed: BTreeMap<String, usize>,
     sample_hosts: Vec<String>,
+    sample_modeled: Vec<String>,
     sample_unknown: Vec<String>,
     sample_malformed: Vec<String>,
 }
 
 impl FieldStaticTally {
+    fn record_modeled(
+        &mut self,
+        kind: &str,
+        handle: acadrust::Handle,
+        fields: &[acadrust::Handle],
+    ) {
+        self.modeled_hosts += 1;
+        self.modeled_fields += fields.len();
+        if self.sample_modeled.len() < SAMPLE_CAP {
+            self.sample_modeled.push(format!(
+                "{kind} 0x{:X} ({} field object{})",
+                handle.value(),
+                fields.len(),
+                if fields.len() == 1 { "" } else { "s" }
+            ));
+        }
+    }
+
     fn record_host(
         &mut self,
         kind: &str,
@@ -313,6 +343,26 @@ impl FieldStaticTally {
     }
 
     pub(crate) fn emit(self, diagnostics: &mut Vec<Diagnostic>) {
+        if self.modeled_hosts > 0 {
+            let mut samples = self.sample_modeled.join(", ");
+            if self.modeled_hosts > self.sample_modeled.len() {
+                samples.push_str(&format!(
+                    "; {} more host(s)",
+                    self.modeled_hosts - self.sample_modeled.len()
+                ));
+            }
+            diagnostics.push(Diagnostic {
+                object: None,
+                code: FIELD_MODELED_CODE.to_string(),
+                message: format!(
+                    "{} TEXT/MTEXT host(s) carry {} field object(s) ({samples}); their field \
+                     definitions were imported into the field table and their cached display text \
+                     is kept; UPDATEFIELD evaluates the supported AcVar Date and Document \
+                     summary fields on demand (automatic update is not modeled)",
+                    self.modeled_hosts, self.modeled_fields
+                ),
+            });
+        }
         if self.hosts > 0 {
             let mut samples = self.sample_hosts.join(", ");
             if self.hosts > self.sample_hosts.len() {
@@ -385,6 +435,71 @@ impl FieldStaticTally {
 }
 
 impl<'a> ImporterBuilder<'a> {
+    /// Build one field row from a TEXT/MTEXT host's single `_text` container.
+    ///
+    /// Refuses anything outside the modeled shape: no child fields, a nested
+    /// container/child, a child with no stored FIELD object, or a template
+    /// whose markers do not name the children in order. The cached display
+    /// text must reconstruct exactly from the template and the children's
+    /// cached values.
+    fn model_field_row(
+        doc: &acadrust::CadDocument,
+        container: acadrust::Handle,
+        mtext: bool,
+        cached_text: &str,
+    ) -> Result<cad_domain::FieldRow, String> {
+        let definition = doc
+            .fields
+            .get(&container)
+            .ok_or_else(|| "the _text container definition is missing".to_string())?;
+        let mut kids: Vec<&acadrust::document::FieldDef> = doc
+            .fields
+            .values()
+            .filter(|field| field.owner == container)
+            .collect();
+        kids.sort_by_key(|field| field.handle.value());
+        if kids.is_empty() {
+            return Err("the _text container has no child fields".to_string());
+        }
+        let mut fields = Vec::with_capacity(kids.len());
+        for child in &kids {
+            if child.evaluator == "_text" {
+                return Err("nested _text field containers are not modeled".to_string());
+            }
+            if doc.fields.values().any(|field| field.owner == child.handle) {
+                return Err("nested child fields are not modeled".to_string());
+            }
+            let Some(acadrust::objects::ObjectType::Field(stored)) =
+                doc.objects.get(&child.handle)
+            else {
+                return Err("a child field has no stored FIELD object".to_string());
+            };
+            let display = cached_field_value(doc, child.handle)
+                .ok_or_else(|| "a child field has no cached display value".to_string())?;
+            fields.push(cad_domain::FieldSpan {
+                start: 0,
+                end: 0,
+                evaluator: child.evaluator.clone(),
+                code: child.code.clone(),
+                format: stored.pre2007_format().to_string(),
+                evaluation_option: stored.evaluation_option,
+                display,
+            });
+        }
+        // The entity id is filled in by the caller once the host is pushed; a
+        // temporary non-zero id satisfies the row's structural gate.
+        let row = cad_domain::FieldRow::from_parts(
+            cad_domain::EntityId(1),
+            definition.code.clone(),
+            mtext,
+            fields,
+        )?;
+        if !row.validate_against_text(cached_text) {
+            return Err("cached display text does not match the field template".to_string());
+        }
+        Ok(row)
+    }
+
     /// Report fields attached to a TEXT/MTEXT/ATTRIB/ATTDEF host.
     ///
     /// `cached_text` is the source's cached display string, which the caller
@@ -399,16 +514,49 @@ impl<'a> ImporterBuilder<'a> {
     ) -> Option<Completeness> {
         let entry = self.field_index.host(handle)?;
         let mut malformed = entry.malformed.clone();
-        if entry.containers.len() == 1
-            && acadrust::fields::field_spans(self.acad, handle, cached_text).is_none()
-        {
+        let spans_match = entry.containers.len() != 1
+            || acadrust::fields::field_spans(self.acad, handle, cached_text).is_some();
+        if !spans_match {
             malformed.insert("cached display text does not match the field template".to_string());
         }
-        let mut reasons = vec![FIELD_STATIC_REASON.to_string()];
-        let first = self
-            .field_tally
-            .record_host(kind, handle, &entry.handles, 0);
+        let model_host = kind == "TEXT" || kind == "MTEXT";
+        let mut modeled = false;
+        if model_host && spans_match && entry.containers.len() == 1 && malformed.is_empty() {
+            match Self::model_field_row(
+                self.acad,
+                entry.containers[0],
+                kind == "MTEXT",
+                cached_text,
+            ) {
+                Ok(row) => {
+                    self.pending_field_rows.insert(handle.value(), row);
+                    self.field_tally.record_modeled(kind, handle, &entry.handles);
+                    modeled = true;
+                }
+                Err(note) => {
+                    malformed.insert(note);
+                }
+            }
+        }
+        let mut reasons = vec![if modeled {
+            FIELD_MODELED_REASON.to_string()
+        } else {
+            FIELD_STATIC_REASON.to_string()
+        }];
+        let first = if modeled {
+            false
+        } else {
+            self.field_tally
+                .record_host(kind, handle, &entry.handles, 0)
+        };
         if first {
+            for evaluator in &entry.unknown_evaluators {
+                self.field_tally.record_unknown(evaluator, handle);
+            }
+            for note in &malformed {
+                self.field_tally.record_malformed(note, Some(handle));
+            }
+        } else if modeled {
             for evaluator in &entry.unknown_evaluators {
                 self.field_tally.record_unknown(evaluator, handle);
             }

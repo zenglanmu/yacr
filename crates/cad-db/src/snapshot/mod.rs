@@ -27,6 +27,7 @@ pub(crate) mod build;
 pub(crate) mod configurations;
 pub(crate) mod display;
 pub(crate) mod elements;
+pub(crate) mod field;
 pub(crate) mod features;
 pub(crate) mod groups;
 mod guide;

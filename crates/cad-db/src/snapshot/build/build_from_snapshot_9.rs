@@ -334,6 +334,7 @@ impl DrawingDatabase {
         )?;
 
         let mut database = checked(builder.finish(), "snapshot rows")?;
+        crate::snapshot::field::install_fields(&mut database, &snapshot.tables)?;
         variables::apply_to(&mut database, &snapshot.header.variables)?;
         // ADR-0043 D7: opening re-derives bound geometry from the table. A
         // failure here means the archive contradicted its own decoded rows; it

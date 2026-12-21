@@ -38,6 +38,7 @@
 //! | layout viewport `off`/drawing header `maxactvp` | `67` | the display on/off flag and active-viewport limit |
 //! | attribute text `backwards`/`upside_down` | `68` | the DXF group-71 generation flags |
 //! | table style `direction` or row `format` (`data_row_format`/nested `format`) | `69` | the flow direction and the row data format |
+//! | dynamic text field hosts (`tables/fields.json`) | `72` | the template, `_text` children and cached spans |
 //! | kernel-record sidecar (`kernel_record` in a body) | `57` | the exact pcurves |
 //! | cast shadows (`cast` in `tables/display.json`) | `56` | the cast-shadow request |
 //! | assembly mates (`tables/mates.json`) | `37` | the mate graph |
@@ -98,7 +99,8 @@ mod tests {
     /// The top tier is the format constant, not an independent number.
     #[test]
     fn the_top_tier_is_the_format_minor() {
-        assert_eq!(FORMAT_MINOR_DIM_STYLE_A1, cad_domain::ymodel::FORMAT_MINOR);
+        assert_eq!(FORMAT_MINOR_FIELDS, cad_domain::ymodel::FORMAT_MINOR);
+        assert_eq!(FORMAT_MINOR_DIM_STYLE_A1, FORMAT_MINOR_FIELDS - 1);
         assert_eq!(
             FORMAT_MINOR_MLEADER_STYLE_EXTENDED,
             FORMAT_MINOR_DIM_STYLE_A1 - 1
