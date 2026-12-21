@@ -22,11 +22,8 @@ fn fixture_document() -> acadrust::CadDocument {
     doc.layers
         .add_or_replace(acadrust::tables::Layer::new("ATTRIBS"));
 
-    let mut definition = acadrust::entities::AttributeDefinition::new(
-        "NOTES".into(),
-        "Notes?".into(),
-        VALUE.into(),
-    );
+    let mut definition =
+        acadrust::entities::AttributeDefinition::new("NOTES".into(), "Notes?".into(), VALUE.into());
     definition.common.owner_handle = block_handle;
     definition.common.layer = "ATTRIBS".into();
     definition.insertion_point =
@@ -87,10 +84,7 @@ fn import(bytes: Vec<u8>) -> cad_db::DrawingDatabase {
         .database
 }
 
-fn definition_of(
-    db: &cad_db::DrawingDatabase,
-    block: BlockId,
-) -> &AttributeDefinition {
+fn definition_of(db: &cad_db::DrawingDatabase, block: BlockId) -> &AttributeDefinition {
     db.block_entities(block)
         .into_iter()
         .find_map(|entity| match &entity.geometry {
@@ -103,11 +97,9 @@ fn definition_of(
 fn values_of(db: &cad_db::DrawingDatabase) -> Vec<AttributeValue> {
     db.entities()
         .find_map(|entity| match &entity.geometry {
-            SemanticGeometry::Insert { block, attributes, .. }
-                if db.block_name(*block) == Some("TAGGED") =>
-            {
-                Some(attributes.clone())
-            }
+            SemanticGeometry::Insert {
+                block, attributes, ..
+            } if db.block_name(*block) == Some("TAGGED") => Some(attributes.clone()),
             _ => None,
         })
         .expect("the drawing owns one INSERT of TAGGED")
@@ -136,7 +128,10 @@ fn multiline_attributes_import_and_round_trip_both_dxf_targets() {
     assert_eq!(values[0].text.wrap_width, Some(12.0));
     assert_eq!(values[0].text.line_spacing.factor, 1.25);
 
-    for dxf_target in [crate::export::DxfTarget::R2010, crate::export::DxfTarget::R2018] {
+    for dxf_target in [
+        crate::export::DxfTarget::R2010,
+        crate::export::DxfTarget::R2018,
+    ] {
         let (bytes, report) = crate::export::export(&crate::export::ExportRequest {
             database: &db,
             document_id: DocumentId(1),

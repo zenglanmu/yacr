@@ -189,8 +189,10 @@ impl<'a> ImporterBuilder<'a> {
                     style_id = self.style_id(&mtext.style);
                     font = self.style_font(&mtext.style);
                 }
-                let (spacing, degenerate) =
-                    super::map_mtext_line_spacing(mtext.line_spacing_factor, mtext.line_spacing_style);
+                let (spacing, degenerate) = super::map_mtext_line_spacing(
+                    mtext.line_spacing_factor,
+                    mtext.line_spacing_style,
+                );
                 line_spacing = spacing;
                 if degenerate {
                     losses.push(ATTRIBUTE_LINE_SPACING_DEGENERATE.to_string());

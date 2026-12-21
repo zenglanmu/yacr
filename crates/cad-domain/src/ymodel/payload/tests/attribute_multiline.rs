@@ -89,7 +89,10 @@ pub(crate) fn multiple_lines_round_trips_and_absent_decodes_to_false() {
             Some("cad:Insert") => &encoded["attributes"][0]["flags"],
             other => panic!("unexpected class {other:?}"),
         };
-        assert_eq!(flags.get("multiple_lines").and_then(Value::as_bool), Some(true));
+        assert_eq!(
+            flags.get("multiple_lines").and_then(Value::as_bool),
+            Some(true)
+        );
         assert_round_trips(&geometry);
     }
     // A pre-74 payload (no key) decodes to false; an explicit false is

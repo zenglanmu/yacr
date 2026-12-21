@@ -683,17 +683,22 @@ mod tests {
         assert!(!payload.flags.invisible);
         assert!(!payload.flags.multiple_lines);
 
-        let multiline = parse_attribute_definition("TITLE ROOM \"A\\P B\" MULTILINE ON WRAP 10").expect("grammar");
+        let multiline = parse_attribute_definition("TITLE ROOM \"A\\P B\" MULTILINE ON WRAP 10")
+            .expect("grammar");
         assert!(multiline.flags.multiple_lines);
         assert_eq!(multiline.wrap_width, Some(10.0));
-        assert!(parse_attribute_definition("TITLE ROOM A MULTI")
-            .expect("bare MULTI")
-            .flags
-            .multiple_lines);
-        assert!(!parse_attribute_definition("TITLE ROOM A MULTILINE OFF")
-            .expect("MULTILINE OFF")
-            .flags
-            .multiple_lines);
+        assert!(
+            parse_attribute_definition("TITLE ROOM A MULTI")
+                .expect("bare MULTI")
+                .flags
+                .multiple_lines
+        );
+        assert!(
+            !parse_attribute_definition("TITLE ROOM A MULTILINE OFF")
+                .expect("MULTILINE OFF")
+                .flags
+                .multiple_lines
+        );
     }
 
     #[test]

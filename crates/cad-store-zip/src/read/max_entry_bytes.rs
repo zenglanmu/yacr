@@ -249,9 +249,7 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Parsed, StoreError> {
     // writer that did not model the embedded MTEXT flag: dropping the flag
     // would silently collapse the multi-line content to one line. Refuse
     // instead (ADR-0037 D11/D13).
-    if manifest.format.minor < FORMAT_MINOR_ATTRIBUTE_MULTILINE
-        && snapshot.has_attdef_multiline()
-    {
+    if manifest.format.minor < FORMAT_MINOR_ATTRIBUTE_MULTILINE && snapshot.has_attdef_multiline() {
         return Err(StoreError::new(
             markers::UNSUPPORTED_MINOR,
             format!(

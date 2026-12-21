@@ -266,9 +266,7 @@ impl DocumentSnapshot {
                     return false;
                 };
                 match geometry.get("class").and_then(serde_json::Value::as_str) {
-                    Some("cad:AttributeDefinition") => {
-                        flags_are_multiline(geometry.get("flags"))
-                    }
+                    Some("cad:AttributeDefinition") => flags_are_multiline(geometry.get("flags")),
                     Some("cad:Insert") => geometry
                         .get("attributes")
                         .and_then(serde_json::Value::as_array)

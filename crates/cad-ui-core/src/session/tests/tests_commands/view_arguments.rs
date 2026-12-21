@@ -56,8 +56,16 @@ fn view_has_one_typed_grammar_and_view_is_an_alias() {
         Some(ViewOption::Delete("Old".into()))
     );
     for refused in [
-        "", "SAVE", "RESTORE", "DELETE", "LIST extra", "BOGUS",
-        "SAVE \"\"", "SAVE \"unterminated", "SAVE \"A\" extra", "SAVE \"A\"\"B\"",
+        "",
+        "SAVE",
+        "RESTORE",
+        "DELETE",
+        "LIST extra",
+        "BOGUS",
+        "SAVE \"\"",
+        "SAVE \"unterminated",
+        "SAVE \"A\" extra",
+        "SAVE \"A\"\"B\"",
     ] {
         assert_eq!(parse_view_argument(refused), None, "{refused:?}");
     }

@@ -207,10 +207,7 @@ fn refused_as_lower_minor(bytes: &[u8]) -> cad_db::StoreError {
 
 #[test]
 fn a_multiline_attribute_is_written_at_minor_seventy_four_and_reads_back() {
-    for geometry in [
-        definition_geometry(true),
-        insert_geometry(true),
-    ] {
+    for geometry in [definition_geometry(true), insert_geometry(true)] {
         let bytes = write_bytes(&snapshot(Some(geometry)));
         assert_eq!(minor_of(&bytes), 74, "the multi-line attribute tier");
         let loaded = read_bytes(&bytes);
@@ -231,12 +228,13 @@ fn a_multiline_attribute_is_written_at_minor_seventy_four_and_reads_back() {
 
 #[test]
 fn ordinary_attribute_keeps_its_lower_tier_and_omits_the_flag() {
-    for geometry in [
-        definition_geometry(false),
-        insert_geometry(false),
-    ] {
+    for geometry in [definition_geometry(false), insert_geometry(false)] {
         let bytes = write_bytes(&snapshot(Some(geometry)));
-        assert_eq!(minor_of(&bytes), 14, "no multi-line flag is the block-attribute tier");
+        assert_eq!(
+            minor_of(&bytes),
+            14,
+            "no multi-line flag is the block-attribute tier"
+        );
         let loaded = read_bytes(&bytes);
         assert!(!loaded.snapshot.has_attdef_multiline());
         let payload = &loaded.snapshot.shards[0].elements[0].payload["geometry"];
@@ -261,10 +259,7 @@ fn a_minor_seventy_three_archive_without_the_flag_still_opens() {
 
 #[test]
 fn a_pre_seventy_four_archive_with_the_flag_is_refused() {
-    for geometry in [
-        definition_geometry(true),
-        insert_geometry(true),
-    ] {
+    for geometry in [definition_geometry(true), insert_geometry(true)] {
         let bytes = with_minor(&write_bytes(&snapshot(Some(geometry))), 73);
         let error = refused_as_lower_minor(&bytes);
         assert_eq!(
