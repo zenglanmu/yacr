@@ -7,22 +7,18 @@
 // and the OK / Cancel / Apply / Help footer.
 //
 // Real host paths: the tree and property panel read `cad_status.views[]`
-// (`tables/views.json`) plus the active drawing space; Save current view sends
-// `VIEW SAVE "<name>"`, Set Current sends `VIEW RESTORE "<name>"`, and Delete
-// sends `VIEW DELETE "<name>"` after an inline confirmation. Every
-// action waits for the host's fresh status/answer: success refreshes the list
-// and shows a notice, failure shows the host's own words and leaves the
-// selection untouched. A saved row's stored camera (eye/target/up, projection,
-// orthographic scale or perspective FOV), plan work plane and optional plan
-// view range are projected by the host and shown read-only: the camera rows
-// and a stored-data group display those real values, while fields absent from
-// the saved-view model (height/width, lens length, animation, clipping, …) stay
-// disabled and say they are not stored. Update Layers and Edit Boundaries...
-// have no stored layer snapshot/boundary and stay disabled pending; Apply has
-// no editable property changes to apply and Help is pending. New... opens the
-// New View / Shot Properties shell, whose non-name
-// fields are disabled placeholders and whose OK saves the current display under
-// the typed name through `VIEW SAVE`. Named view commands apply immediately;
+// (`tables/views.json`) plus the active drawing space. Set Current sends
+// `VIEW RESTORE "<name>"`, Delete sends `VIEW DELETE "<name>"` after an inline
+// confirmation, and saving goes through New... -> New View / Shot Properties OK
+// (`VIEW SAVE "<name>"`). Every action waits for the host's fresh status/answer:
+// success refreshes the list and shows a notice, failure shows the host's own
+// words and leaves the selection untouched. A saved row's stored camera
+// (eye/target, projection, perspective FOV) is projected read-only by the host;
+// fields absent from the saved-view model stay disabled with a short reason.
+// The stored work plane and view range stay in `cad_status` and are not shown
+// in this manager. Update Layers and Edit Boundaries... have no stored layer
+// snapshot/boundary and stay disabled pending; Apply has no editable property
+// changes to apply and Help is pending. Named view commands apply immediately;
 // OK and Cancel both close the manager.
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -42,8 +38,6 @@ import {
   namedViewPropertyValue,
   namedViewSelected,
   namedViewSelectionIs,
-  namedViewSpaceKey,
-  namedViewStoredRows,
   namedViewSuccessKey,
   namedViewTree,
   newViewTabStep,
@@ -133,10 +127,7 @@ export function NamedViewsDialog({ onClose }: NamedViewsDialogProps) {
   const activeSpace = activeSpaceOf(shell.status);
   const hasDocument = Boolean(shell.status?.documentLabel) && !shell.status?.loading;
   const controller = useNamedViewActionController();
-  const [filter, setFilter] = useState('');
   const [selection, setSelection] = useState<NamedViewSelection>({ kind: 'current' });
-  const [draft, setDraft] = useState('');
-  const [localErrorKey, setLocalErrorKey] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [newOpen, setNewOpen] = useState(false);
   const dialogRef = useRef<HTMLDivElement | null>(null);
@@ -144,31 +135,24 @@ export function NamedViewsDialog({ onClose }: NamedViewsDialogProps) {
 
   const busy = controller.busy;
   const outcome = controller.outcome;
-  const tree = namedViewTree(views, filter);
+  const tree = namedViewTree(views);
   const selectedView = namedViewSelected(views, selection);
   const actions = namedViewActions({ selection, hasDocument, busy });
   const actionInput = { selection, hasDocument, busy };
-  const draftErrorKey = namedViewNameErrorKey(draft);
   const failure = outcome !== null && outcome.phase === 'failed' ? outcome.failure : null;
-  const errorText = failureText(failure, t)
-    ?? (localErrorKey === null ? null : t(localErrorKey));
+  const errorText = failureText(failure, t);
   const notice = outcome !== null && outcome.phase === 'succeeded'
     ? t(namedViewSuccessKey(outcome.action), { name: outcome.targetName })
     : null;
-  const filteredEmpty = filter.trim() !== ''
-    && tree.groups.every(group => group.views.length === 0);
 
-  // Success side effects only: clear the name draft after a save and drop the
-  // deleted selection back to Current. A failure never touches either.
+  // Success side effects only: drop the deleted selection back to Current.
+  // A failure never touches it.
   const outcomeId = outcome?.id ?? 0;
   useEffect(() => {
     if (outcome === null || outcome.phase !== 'succeeded') return;
     if (outcome.action === 'delete' && selection.kind === 'view'
       && selection.name === outcome.targetName) {
       setSelection({ kind: 'current' });
-    }
-    if (outcome.action === 'save') {
-      setDraft(current => (current.trim() === outcome.targetName ? '' : current));
     }
   }, [outcomeId]);
 
@@ -216,24 +200,9 @@ export function NamedViewsDialog({ onClose }: NamedViewsDialogProps) {
     return key === null ? undefined : t(key);
   }
 
-  function submitSave(event: React.FormEvent<HTMLFormElement>): void {
-    event.preventDefault();
-    const errorKey = namedViewNameErrorKey(draft);
-    if (errorKey !== null) {
-      setLocalErrorKey(errorKey);
-      controller.clearOutcome();
-      return;
-    }
-    if (busy || !hasDocument) return;
-    setLocalErrorKey(null);
-    controller.clearOutcome();
-    controller.submit('save', draft);
-  }
-
   function restoreSelected(): void {
     const view = selectedView;
     if (view === null || busy || !hasDocument) return;
-    setLocalErrorKey(null);
     controller.clearOutcome();
     controller.submit('restore', view.name);
   }
@@ -242,7 +211,6 @@ export function NamedViewsDialog({ onClose }: NamedViewsDialogProps) {
     if (confirmDelete === null || busy) return;
     const target = confirmDelete;
     setConfirmDelete(null);
-    setLocalErrorKey(null);
     controller.clearOutcome();
     controller.submit('delete', target);
   }
@@ -250,13 +218,11 @@ export function NamedViewsDialog({ onClose }: NamedViewsDialogProps) {
   function selectRow(next: NamedViewSelection): void {
     setSelection(next);
     setConfirmDelete(null);
-    setLocalErrorKey(null);
     controller.clearOutcome();
   }
 
   function requestDelete(): void {
     if (selection.kind !== 'view' || !actions.delete) return;
-    setLocalErrorKey(null);
     controller.clearOutcome();
     setConfirmDelete(selection.name);
   }
@@ -288,26 +254,14 @@ export function NamedViewsDialog({ onClose }: NamedViewsDialogProps) {
                   {t(namedViewCurrentValueKey(activeSpace))}
                 </span>
               </p>
-              <p className="named-views__hint">{t('named_views.hint')}</p>
               {!hasDocument ? (
                 <p className="named-views__pending-note" data-pending="true">
                   {t('named_views.no_document')}
                 </p>
               ) : null}
               <div className="named-views__top">
-                <div className="named-views__left">
-                  <label className="named-views__filter">
-                    <Icon name="search" size={13} />
-                    <input
-                      type="search"
-                      value={filter}
-                      placeholder={t('named_views.search_placeholder')}
-                      aria-label={t('named_views.search_label')}
-                      autoComplete="off"
-                      spellCheck={false}
-                      onChange={event => { setFilter(event.target.value); }}
-                    />
-                  </label>
+                <fieldset className="named-views__views">
+                  <legend>{t(tree.labelKey)}</legend>
                   <div className="named-views__tree" role="tree" aria-label={t(tree.labelKey)}>
                     <button
                       type="button"
@@ -345,12 +299,6 @@ export function NamedViewsDialog({ onClose }: NamedViewsDialogProps) {
                             onClick={() => selectRow({ kind: 'view', name: view.name })}
                           >
                             <span className="named-views__node-label" title={view.name}>{view.name}</span>
-                            <span className="named-views__badge">
-                              {t(view.is3d ? 'named_views.kind.3d' : 'named_views.kind.2d')}
-                            </span>
-                            <span className="named-views__badge is-muted">
-                              {t(namedViewSpaceKey(view.space))}
-                            </span>
                           </button>
                         ))}
                         {group.pending ? (
@@ -363,16 +311,10 @@ export function NamedViewsDialog({ onClose }: NamedViewsDialogProps) {
                         ) : null}
                       </div>
                     ))}
-                    {filteredEmpty ? (
-                      <p className="named-views__tree-note">{t('named_views.no_match')}</p>
-                    ) : null}
                   </div>
-                </div>
+                </fieldset>
 
                 <div className="named-views__props">
-                  <p className="named-views__pending-note" data-pending="true">
-                    {t('named_views.pending.note')}
-                  </p>
                   <table className="named-views__table" aria-label={t('named_views.props_label')}>
                     <thead>
                       <tr>
@@ -404,30 +346,6 @@ export function NamedViewsDialog({ onClose }: NamedViewsDialogProps) {
                           })}
                         </React.Fragment>
                       ))}
-                      <tr className="named-views__group-row" data-property-group="stored">
-                        <th scope="colgroup" colSpan={2}>{t('named_views.stored.title')}</th>
-                      </tr>
-                      {selectedView === null ? (
-                        <tr className="is-pending" data-stored-property="none">
-                          <td colSpan={2}>{t('named_views.stored.select_view')}</td>
-                        </tr>
-                      ) : (
-                        namedViewStoredRows(selectedView).map(row => {
-                          const rowPending = row.value.kind === 'pending';
-                          return (
-                            <tr
-                              key={row.key}
-                              className={rowPending ? 'is-pending' : ''}
-                              data-stored-property={row.key}
-                              data-pending={rowPending ? 'true' : undefined}
-                              aria-disabled={rowPending ? true : undefined}
-                            >
-                              <th scope="row">{t(row.labelKey)}</th>
-                              <td>{propertyValueText(row.value, t)}</td>
-                            </tr>
-                          );
-                        })
-                      )}
                     </tbody>
                   </table>
                 </div>
@@ -514,44 +432,7 @@ export function NamedViewsDialog({ onClose }: NamedViewsDialogProps) {
                 <p className="named-views__notice" role="status">{notice}</p>
               ) : null}
             </div>
-            <form className="named-views__save" onSubmit={submitSave}>
-              <label className="named-views__save-field" htmlFor="named-views-name">
-                <span>{t('named_views.name_label')}</span>
-                <input
-                  id="named-views-name"
-                  type="text"
-                  value={draft}
-                  placeholder={t('named_views.name_placeholder')}
-                  autoComplete="off"
-                  spellCheck={false}
-                  disabled={busy || !hasDocument}
-                  aria-invalid={(draft.length > 0 && draftErrorKey !== null) || undefined}
-                  onChange={event => {
-                    setDraft(event.target.value);
-                    setLocalErrorKey(null);
-                    controller.clearOutcome();
-                  }}
-                />
-              </label>
-              <Button
-                type="submit"
-                variant="solid"
-                size="sm"
-                icon="save"
-                iconSize={14}
-                disabled={busy || !hasDocument || draftErrorKey !== null}
-                title={!hasDocument
-                  ? t('named_views.no_document')
-                  : busy
-                    ? t('named_views.pending.busy')
-                    : draftErrorKey === null ? undefined : t(draftErrorKey)}
-                aria-busy={busy || undefined}
-              >
-                {t('named_views.save')}
-              </Button>
-            </form>
             <footer className="named-views__footer">
-              <span className="named-views__instant">{t('named_views.ok_note')}</span>
               <span className="named-views__spacer" />
               <Button variant="solid" onClick={onClose}>{t('dialog.options.ok')}</Button>
               <Button onClick={onClose}>{t('dialog.options.cancel')}</Button>
@@ -566,7 +447,7 @@ export function NamedViewsDialog({ onClose }: NamedViewsDialogProps) {
               <Button
                 disabled
                 data-pending="true"
-                title={t('dialog.options.help_pending')}
+                title={t('named_views.pending.help')}
                 aria-describedby="named-views-help-pending"
               >
                 {t('dialog.options.help')}
@@ -575,7 +456,7 @@ export function NamedViewsDialog({ onClose }: NamedViewsDialogProps) {
                 {t('named_views.pending.apply')}
               </span>
               <span id="named-views-help-pending" className="sr-only">
-                {t('dialog.options.help_pending')}
+                {t('named_views.pending.help')}
               </span>
             </footer>
           </div>
@@ -925,12 +806,12 @@ export function NewViewDialog({ onClose }: NewViewDialogProps) {
           <Button
             disabled
             data-pending="true"
-            title={t('dialog.options.help_pending')}
+            title={t('named_views.pending.help')}
             aria-describedby="new-view-help-pending"
           >
             {t('dialog.options.help')}
           </Button>
-          <span id="new-view-help-pending" className="sr-only">{t('dialog.options.help_pending')}</span>
+          <span id="new-view-help-pending" className="sr-only">{t('named_views.pending.help')}</span>
         </footer>
       </div>
     </div>,
