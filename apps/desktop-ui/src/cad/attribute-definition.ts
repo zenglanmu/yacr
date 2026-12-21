@@ -1,8 +1,9 @@
 // Attribute Definition dialog model (pure data, no React/DOM).
 //
-// The Attribute Definition dialog (bare `ATTDEF`) is the reference's
-// `Mode / Attribute / Text Settings / Insertion Point` form. This module owns the
-// parts that can be decided without the DOM:
+// The Attribute Definition dialog (bare `ATTDEF`) is the two-column form: the
+// left column holds `Mode` and `Insertion Point`, the right column holds
+// `Attribute` and `Text Settings`. This module owns the parts that can be
+// decided without the DOM:
 //
 //   * the bare-word predicate that makes the chrome open the dialog (every
 //     argument form keeps reaching the host, exactly like `BATTMAN`),
@@ -14,13 +15,17 @@
 //   * the typed `ATTDEF …` line, assembled with the host tokenizer's own quoting
 //     rules, or an explicit refusal when the draft cannot be represented.
 //
-// Real writes among the reference controls: the four classic mode flags plus
-// `Lock position` (`LOCK`), `Annotative` (`ANNOTATIVE`), `Width factor`
-// (`WIDTH`), `Oblique` (`OBLIQUE`) and `Boundary width` (`WRAP`, the attribute
-// text's wrap width). The host parser and the definition write already carry
+// Real writes among the visible controls: the classic mode flags plus
+// `Lock position` (`LOCK`), `Multiple lines` (`MULTILINE ON`), `Justification`
+// (`JUSTIFY`), `Text style` (`STYLE`), `Annotative` (`ANNOTATIVE`), `Text
+// height` (`HEIGHT`), `Rotation` (`ROTATION`), `Boundary width` (`WRAP`, the
+// attribute text's wrap width, only while `Multiple lines` is on) and the
+// insertion point (`POSITION`). The host parser and the definition write carry
 // all of them (`crates/cad-ui-core/src/session/commands/attribute.rs` and
 // `crates/cad-app/src/app_drawing/attribute_commands/definition.rs`), so the
-// dialog sends them on the same typed line.
+// dialog sends them on the same typed line. `WIDTH`/`OBLIQUE` stay in the
+// grammar and this module's command assembly (both keep their host defaults
+// here); the dialog no longer exposes them because the reference form does not.
 //
 // Nothing here invents a capability: the host is the semantic authority for the
 // block, the duplicate tag, the text style resolution and every limit, and it
@@ -91,11 +96,14 @@ export interface AttributeDefinitionDraft {
   readonly defaultValue: string;
   readonly height: string;
   readonly rotation: string;
-  /** `WIDTH <factor>`; `1` is the host default and is not sent. */
+  /** `WIDTH <factor>`; `1` is the host default and is not sent. No visible field. */
   readonly widthFactor: string;
-  /** `OBLIQUE <degrees>`; `0` is the host default and is not sent. */
+  /** `OBLIQUE <degrees>`; `0` is the host default and is not sent. No visible field. */
   readonly oblique: string;
-  /** `WRAP <width>` (the reference `Boundary width`); empty means no wrap. */
+  /**
+   * `WRAP <width>` (the reference `Boundary width`); empty means no wrap. Only
+   * carried while `multipleLines` is on, matching the disabled field.
+   */
   readonly wrapWidth: string;
   /** `STYLE <name>`; empty keeps the session current text style. */
   readonly textStyle: string;
@@ -143,17 +151,6 @@ export const ATTRIBUTE_DEFINITION_MODES: readonly AttributeDefinitionModeField[]
   { id: 'multipleLines', labelKey: 'attdef.field.multiple_lines' },
 ]);
 
-/** One disabled placeholder of the reference layout. */
-export interface AttributeDefinitionPendingField {
-  readonly id: string;
-  readonly labelKey: string;
-  readonly pendingKey: string;
-}
-
-/** The reference `Mode` boxes this build does not offer (none: Multiple lines is real). */
-export const ATTRIBUTE_DEFINITION_PENDING_MODES: readonly AttributeDefinitionPendingField[] =
-  Object.freeze([]);
-
 /** The real `Justification` horizontal choices. */
 export const ATTRIBUTE_DEFINITION_JUSTIFY_H_OPTIONS: readonly { readonly value: CadAttributeAlignH; readonly labelKey: string }[] =
   Object.freeze([
@@ -170,6 +167,54 @@ export const ATTRIBUTE_DEFINITION_JUSTIFY_V_OPTIONS: readonly { readonly value: 
     { value: 'middle', labelKey: 'block_attribute.align.middle' },
     { value: 'top', labelKey: 'block_attribute.align.top' },
   ]);
+
+/** One combined `Justification` choice: the real host horizontal/vertical pair. */
+export interface AttributeDefinitionJustificationOption {
+  /** Stable `<hAlign>/<vAlign>` form used as the `<select>` value. */
+  readonly value: string;
+  readonly hAlign: CadAttributeAlignH;
+  readonly vAlign: CadAttributeAlignV;
+  readonly labelKey: string;
+}
+
+/**
+ * Every combined `Justification` choice, derived from the two host enums.
+ *
+ * The reference form has one `Justification` dropdown; selecting an entry sets
+ * both `JUSTIFY <h> <v>` values, so no host capability is lost by merging them.
+ */
+export const ATTRIBUTE_DEFINITION_JUSTIFICATION_OPTIONS: readonly AttributeDefinitionJustificationOption[] =
+  Object.freeze([
+    { value: 'left/baseline', hAlign: 'left', vAlign: 'baseline', labelKey: 'attdef.justify.left_baseline' },
+    { value: 'left/bottom', hAlign: 'left', vAlign: 'bottom', labelKey: 'attdef.justify.left_bottom' },
+    { value: 'left/middle', hAlign: 'left', vAlign: 'middle', labelKey: 'attdef.justify.left_middle' },
+    { value: 'left/top', hAlign: 'left', vAlign: 'top', labelKey: 'attdef.justify.left_top' },
+    { value: 'center/baseline', hAlign: 'center', vAlign: 'baseline', labelKey: 'attdef.justify.center_baseline' },
+    { value: 'center/bottom', hAlign: 'center', vAlign: 'bottom', labelKey: 'attdef.justify.center_bottom' },
+    { value: 'center/middle', hAlign: 'center', vAlign: 'middle', labelKey: 'attdef.justify.center_middle' },
+    { value: 'center/top', hAlign: 'center', vAlign: 'top', labelKey: 'attdef.justify.center_top' },
+    { value: 'right/baseline', hAlign: 'right', vAlign: 'baseline', labelKey: 'attdef.justify.right_baseline' },
+    { value: 'right/bottom', hAlign: 'right', vAlign: 'bottom', labelKey: 'attdef.justify.right_bottom' },
+    { value: 'right/middle', hAlign: 'right', vAlign: 'middle', labelKey: 'attdef.justify.right_middle' },
+    { value: 'right/top', hAlign: 'right', vAlign: 'top', labelKey: 'attdef.justify.right_top' },
+  ]);
+
+/** The combined `Justification` value for a host alignment pair. */
+export function attributeDefinitionJustificationValue(
+  hAlign: CadAttributeAlignH,
+  vAlign: CadAttributeAlignV,
+): string {
+  return `${hAlign}/${vAlign}`;
+}
+
+/** The host alignment pair for one combined `Justification` value, or `null`. */
+export function attributeDefinitionJustificationSelection(
+  value: string,
+): { readonly hAlign: CadAttributeAlignH; readonly vAlign: CadAttributeAlignV } | null {
+  const option = ATTRIBUTE_DEFINITION_JUSTIFICATION_OPTIONS.find(candidate => candidate.value === value);
+  if (option === undefined) return null;
+  return { hAlign: option.hAlign, vAlign: option.vAlign };
+}
 
 /**
  * Every real text-style choice the host reports: the session's option list,
@@ -194,27 +239,6 @@ export function attributeDefinitionTextStyles(
   return styles;
 }
 
-/**
- * Text Settings controls that stay disabled placeholders.
- *
- * `Justification` and `Text style` are now real (`JUSTIFY`/`STYLE`); no Text
- * Settings control remains unmodelled in this dialog.
- */
-export const ATTRIBUTE_DEFINITION_PENDING_TEXT_SETTINGS: readonly AttributeDefinitionPendingField[] =
-  Object.freeze([]);
-
-/**
- * Every control this build does not model, in the dialog's order.
- *
- * Rendered visible and disabled with its own pending sentence — never hidden,
- * never faked into a value the command cannot carry.
- */
-export const ATTRIBUTE_DEFINITION_PENDING_FIELDS: readonly AttributeDefinitionPendingField[] =
-  Object.freeze([
-    ...ATTRIBUTE_DEFINITION_PENDING_MODES,
-    ...ATTRIBUTE_DEFINITION_PENDING_TEXT_SETTINGS,
-  ]);
-
 /** One real `Insertion Point` coordinate field, in the reference order. */
 export interface AttributeDefinitionAxisField {
   readonly axis: 'x' | 'y' | 'z';
@@ -230,20 +254,14 @@ export const ATTRIBUTE_DEFINITION_AXES: readonly AttributeDefinitionAxisField[] 
   { axis: 'z', id: 'attdef-z', labelKey: 'attdef.field.z' },
 ]);
 
-/** The `Pick point` affordance's pending sentence key. */
-export const ATTDEF_PICK_POINT_PENDING_KEY = 'attdef.pending.pick_point';
+/** The disabled `Specify on-screen` checkbox's short reason key. */
+export const ATTDEF_SPECIFY_ON_SCREEN_PENDING_KEY = 'attdef.pending.specify_on_screen';
+
+/** The disabled `Align below previous attribute definition` reason key. */
+export const ATTDEF_ALIGN_BELOW_PENDING_KEY = 'attdef.pending.align_below';
 
 /** The `Help` button's pending sentence key. */
 export const ATTDEF_HELP_PENDING_KEY = 'attdef.pending.help';
-
-/**
- * The alignment every new definition gets.
- *
- * `resolved_text` in the application fixes `h_align: Left`, `v_align: Baseline`
- * with no grammar option to change them, so the disabled `Justification` row
- * shows the truth instead of an empty placeholder.
- */
-export const ATTDEF_JUSTIFICATION_FIXED_KEY = 'attdef.justification.fixed';
 
 /** The stable refusal keys the dialog translates before IPC. */
 export const ATTDEF_REFUSAL = Object.freeze({
@@ -396,15 +414,20 @@ export function attributeDefinitionCommand(
   if (oblique === null) {
     return { kind: 'refused', reasonKey: ATTDEF_REFUSAL.badNumber };
   }
-  const wrapText = draft.wrapWidth.trim();
+  // `Boundary width` is disabled while `Multiple lines` is off, so a value left
+  // in the field is neither validated nor sent: the single-line attribute has
+  // no wrap width.
   let wrapWidth: number | null = null;
-  if (wrapText !== '') {
-    wrapWidth = finiteNumber(wrapText);
-    if (wrapWidth === null) {
-      return { kind: 'refused', reasonKey: ATTDEF_REFUSAL.badNumber };
-    }
-    if (wrapWidth <= 0) {
-      return { kind: 'refused', reasonKey: ATTDEF_REFUSAL.badWidth };
+  if (draft.multipleLines) {
+    const wrapText = draft.wrapWidth.trim();
+    if (wrapText !== '') {
+      wrapWidth = finiteNumber(wrapText);
+      if (wrapWidth === null) {
+        return { kind: 'refused', reasonKey: ATTDEF_REFUSAL.badNumber };
+      }
+      if (wrapWidth <= 0) {
+        return { kind: 'refused', reasonKey: ATTDEF_REFUSAL.badWidth };
+      }
     }
   }
 
@@ -427,7 +450,8 @@ export function attributeDefinitionCommand(
     parts.push('JUSTIFY', draft.hAlign.toUpperCase(), draft.vAlign.toUpperCase());
   }
   // `WIDTH`/`OBLIQUE` defaults are the host defaults, so they are only spelled
-  // out when the form changes them; `WRAP` exists only when a boundary is set.
+  // out when the draft changes them; `WRAP` exists only for a multi-line
+  // attribute with a boundary set.
   if (widthFactor !== 1) parts.push('WIDTH', formatNumber(widthFactor));
   if (oblique !== 0) parts.push('OBLIQUE', formatNumber(oblique));
   if (wrapWidth !== null) parts.push('WRAP', formatNumber(wrapWidth));

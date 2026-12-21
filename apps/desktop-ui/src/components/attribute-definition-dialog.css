@@ -1,7 +1,7 @@
 /* Attribute Definition dialog (bare ATTDEF). Portalled to body; chrome tokens
-   keep both themes. Every modelled control is a readable field; the reference
-   controls this build does not model stay visibly disabled with a pending title,
-   so the form never suggests a capability the command cannot carry. */
+   keep both themes. Two columns: left Mode over Insertion Point, right
+   Attribute over Text Settings. Controls the dialog cannot carry stay visibly
+   disabled with a short user-facing title. */
 .attdef-dialog__backdrop {
   position: fixed;
   inset: 0;
@@ -61,6 +61,19 @@
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+.attdef-dialog__columns {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  min-width: 0;
+}
+.attdef-dialog__column {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
 .attdef-dialog__group {
   min-width: 0;
   margin: 0;
@@ -79,7 +92,7 @@
 }
 .attdef-dialog__row {
   display: grid;
-  grid-template-columns: 84px minmax(0, 1fr);
+  grid-template-columns: 96px minmax(0, 1fr);
   align-items: center;
   gap: 6px;
   margin-top: 5px;
@@ -114,8 +127,8 @@
 }
 .attdef-dialog__checks {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px 14px;
+  flex-direction: column;
+  gap: 3px;
   margin-top: 4px;
 }
 .attdef-dialog__check {
@@ -134,42 +147,23 @@
   margin: 0;
   accent-color: var(--accent, var(--line-strong, var(--line)));
 }
-.attdef-dialog__grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  align-items: end;
-  gap: 6px;
+.attdef-dialog__axes {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
   margin-top: 5px;
 }
 .attdef-dialog__axis {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-.attdef-dialog__pick {
-  grid-column: 1 / -1;
-  justify-self: start;
-}
-.attdef-dialog__preview {
   display: grid;
-  grid-template-columns: 84px minmax(0, 1fr);
-  align-items: baseline;
+  grid-template-columns: 14px minmax(0, 1fr);
+  align-items: center;
   gap: 6px;
-}
-.attdef-dialog__preview code {
   min-width: 0;
-  padding: 3px 6px;
-  overflow-wrap: anywhere;
-  border: 1px dashed var(--line);
-  border-radius: var(--radius);
-  background: var(--field);
-  color: var(--text);
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 11px;
+}
+.attdef-dialog__align-below {
+  align-self: flex-start;
 }
 .attdef-dialog__note,
-.attdef-dialog__pending,
 .attdef-dialog__empty {
   margin: 0;
   color: var(--text-muted);
