@@ -420,7 +420,8 @@ test('the dialog mounts the two-column layout, writes through the one funnel', a
   // Justification is one select over the combined host alignment pairs.
   assert.ok(dialog.includes('ATTRIBUTE_DEFINITION_JUSTIFICATION_OPTIONS.map('));
   assert.ok(dialog.includes('attributeDefinitionJustificationValue(draft.hAlign, draft.vAlign)'));
-  assert.ok(dialog.includes('attributeDefinitionJustificationSelection(event.target.value)'));
+  assert.ok(dialog.includes('onChange={event => setJustification(event.target.value)}'));
+  assert.ok(dialog.includes('const next = attributeDefinitionJustificationSelection(value);'));
   assert.equal(dialog.includes('ATTRIBUTE_DEFINITION_JUSTIFY_H_OPTIONS'), false);
   assert.equal(dialog.includes('ATTRIBUTE_DEFINITION_JUSTIFY_V_OPTIONS'), false);
   // The label is "Text height" and Boundary width follows Multiple lines.
