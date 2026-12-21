@@ -222,7 +222,8 @@ pub use command_payload::{
     ArchCommand, AssemblyInsertComponent, ColumnInput, DatumAxisInput, DatumPlaneInput,
     DraftCheckInput, DuctInput, ElevationInput, FootingInput, GridInput, HostedOpeningInput,
     LevelEditInput, LevelInput, MemberInput, PipeInput, RampInput, ReplaceComponentInput,
-    RoomInput, SketchDimensionKind, SlabInput, StairInput, WallInput, WeldSymbolInput,
+    RoomInput, SketchDimensionKind, SlabInput, SlabOpeningInput, StairInput, WallInput,
+    WeldSymbolInput,
 };
 pub use command_payload::{
     BalloonInput, DatumFeatureInput, FeatureOrderInput, FeatureReorderInput, GeomTolInput,

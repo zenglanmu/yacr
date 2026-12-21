@@ -356,7 +356,8 @@ fn opening_refuses_a_non_wall_host_and_writes_nothing() {
     assert_eq!(drawing(&wall_app).revision(), before);
     assert_eq!(undo_depth(&wall_app), 0);
 
-    // A floor slab is a real promoted BIM body, but it is not a wall host.
+    // A floor slab is a valid slab host now, but the wall-shaped payload is
+    // refused by name instead of being reinterpreted as an offset opening.
     let (mut app, mut session) = app();
     app.set_solid_modeler(Some(Arc::new(FakeOpeningModeler)));
     let lines = [
@@ -399,10 +400,11 @@ fn opening_refuses_a_non_wall_host_and_writes_nothing() {
         CommandId::Opening,
         opening_input(0.5, 0.2, 0.6, 0.0),
     )
-    .expect_err("a floor is not a wall host");
+    .expect_err("a wall payload needs a wall host");
     let text = refusal_text(error);
-    assert!(text.starts_with("opening.host:"), "{text}");
-    assert!(text.contains("not a wall"), "{text}");
+    assert!(text.starts_with("opening.payload:"), "{text}");
+    assert!(text.contains("needs a wall host"), "{text}");
+    assert!(text.contains("OPENING FLOOR"), "{text}");
     assert_eq!(drawing(&app).revision(), before, "nothing may be written");
     assert_eq!(undo_depth(&app), 1);
     assert!(

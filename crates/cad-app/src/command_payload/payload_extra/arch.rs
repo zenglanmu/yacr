@@ -22,6 +22,12 @@ pub enum ArchCommand {
     Window(HostedOpeningInput),
     /// Leaf-less rectangular hosted opening (`OPENING`).
     Opening(HostedOpeningInput),
+    /// Leaf-less rectangular opening cut into a selected floor slab
+    /// (`OPENING FLOOR <x> <y> <width> <depth>`).
+    FloorOpening(SlabOpeningInput),
+    /// Leaf-less rectangular opening cut into a selected roof slab
+    /// (`OPENING ROOF <x> <y> <width> <depth>`).
+    RoofOpening(SlabOpeningInput),
     Floor(SlabInput),
     Roof(SlabInput),
     Ceiling(SlabInput),
@@ -176,6 +182,21 @@ pub struct HostedOpeningInput {
     pub width: f64,
     pub height: f64,
     pub sill: f64,
+}
+
+/// `OPENING FLOOR <x> <y> <width> <depth>` /
+/// `OPENING ROOF <x> <y> <width> <depth>`: one leaf-less rectangular opening
+/// cut through the **selected** floor/roof slab body.
+///
+/// `x`/`y` is the opening centre in world coordinates; `width` runs along world
+/// X and `depth` along world Y. The host's stored thickness and exact B-rep
+/// extents locate the vertical cutter through the full slab thickness.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SlabOpeningInput {
+    pub center_x: f64,
+    pub center_y: f64,
+    pub width: f64,
+    pub depth: f64,
 }
 
 /// `FLOOR <thickness>` / `ROOF <thickness>`: extrude the selected closed

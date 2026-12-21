@@ -11,7 +11,7 @@
 //     selected LINE + default or typed thickness/height, an exact solid body),
 //     `DOOR`/`WINDOW` (a hosted opening cut into the selected wall + a tagged
 //     leaf), `OPENING` (a leaf-less rectangular hosted opening cut into the
-//     selected wall + a closed boundary marker), `FLOOR`/`ROOF` (the selected
+//     selected wall, floor or roof + a closed boundary marker), `FLOOR`/`ROOF` (the selected
 //     profile extruded into a slab),
 //     `LEVEL`/`GRIDLINE` (named datums), `ROOM` (selected closed boundary with
 //     an area label), `ELEVATION` (a named view), `CEILING`/`STAIR`/`RAMP`/
@@ -69,11 +69,13 @@ function pending(
 
 // `WALL` runs on the pre-selection path: one selected LINE is the baseline and
 // the declared default thickness/height are used; `WALL <x1> <y1> <x2> <y2>
-// <thickness> <height> [name]` is the exact form. `DOOR`/`WINDOW`/`OPENING` cut
-// a hosted opening into the **selected wall body** (the typed forms set
-// offset/size/sill; `OPENING` is rectangle-only, leaf-less and marks the cut
-// with a closed boundary; shaped/arched/elliptical/custom profiles and
-// freestanding/anchored openings are not modelled).
+// <thickness> <height> [name]` is the exact form. `DOOR`/`WINDOW` cut a hosted
+// opening into the **selected wall body** (the typed forms set offset/size/
+// sill). `OPENING` is rectangle-only, leaf-less and marks the cut with a closed
+// boundary: on a wall with `OPENING <offset> <width> <height> <sill>`, on a
+// floor/roof with `OPENING FLOOR|ROOF <x> <y> <width> <depth>`; the bare form
+// picks the selected host's defaults. Shaped/arched/elliptical/custom profiles,
+// non-rectangular slab hosts and freestanding/anchored openings are not modelled.
 const BUILD = panel('bim.build', 'bim.panel.build', [
   { id: 'bim.wall', labelKey: 'bim.item.wall', icon: 'rectang', command: 'WALL', large: true },
   { id: 'bim.door', labelKey: 'bim.item.door', icon: 'copy', command: 'DOOR', large: true },

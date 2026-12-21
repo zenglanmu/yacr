@@ -1,24 +1,28 @@
 //! Hosted openings: `DOOR` / `WINDOW` / `OPENING` cut one opening into the
-//! selected wall.
+//! selected host body.
 //!
-//! The wall is the **selected** `AcDb3dSolid` carrying a `bim` block of category
-//! `wall`; its stored psets are the command's only source for the baseline,
-//! thickness and height, so an opening can never be placed against a guess. One
-//! command = one revision: the wall body is replaced (boolean subtract), the
-//! leaf panel (`DOOR`/`WINDOW`) or the opening's closed boundary marker
-//! (`OPENING`, no leaf) is inserted, and the inserted entity's BIM identity is
-//! attached in the same transaction/undo step.
+//! `DOOR`/`WINDOW` are hosted in the **selected** wall: an `AcDb3dSolid`
+//! carrying a `bim` block of category `wall`; its stored psets are the
+//! command's only source for the baseline, thickness and height, so an opening
+//! can never be placed against a guess. One command = one revision: the wall
+//! body is replaced (boolean subtract), the leaf panel is inserted, and the
+//! inserted entity's BIM identity is attached in the same transaction/undo step.
 //!
-//! `OPENING` is the leaf-less rectangular hosted opening: it reuses the same
-//! wall read, cutter and `Subtract` transaction, and represents the opening as
-//! a closed `AcDbPolyline` rectangle on the wall's near face (a boundary marker,
-//! never a solid body filled into the hole). Curved/arched/elliptical/custom
-//! profiles, freestanding openings and anchoring are not modelled and stay
-//! pending; the typed form accepts only `<offset> <width> <height> <sill>`.
+//! `OPENING` is the leaf-less rectangular hosted opening. On a selected wall it
+//! uses `<offset> <width> <height> <sill>` and marks the cut with a closed
+//! `AcDbPolyline` rectangle on the wall's near face. On a selected floor/roof
+//! slab (`OPENING FLOOR|ROOF <x> <y> <width> <depth>`) it cuts a vertical prism
+//! through the slab thickness and marks the cut with a horizontal closed
+//! polyline on the top face (in the `opening_slab` module). The bare form picks
+//! the host-specific defaults from the selected host's BIM category. The marker
+//! is a boundary, never a solid body filled into the hole.
+//!
+//! Curved/arched/elliptical/custom profiles, non-rectangular slab hosts,
+//! freestanding openings and anchoring are not modelled and stay pending.
 //!
 //! Everything is a named refusal before the kernel runs: not exactly one
-//! selection, a non-wall entity, a missing pset, an offset outside the wall, or
-//! an opening taller than the wall.
+//! selection, a non-host entity, a payload for another host kind, a missing
+//! pset, an offset outside the host, or an opening larger than the host.
 
 use super::*;
 
@@ -107,7 +111,165 @@ fn pset_real(element: &BimElement, set: &str, name: &str) -> Option<f64> {
 
 impl Application {
     /// `DOOR` / `WINDOW`: cut one hosted opening into the selected wall.
+    /// `OPENING`: dispatch by the selected host's BIM category (wall, floor or
+    /// roof) and the payload's explicit host form.
     pub(crate) fn host_opening(
+        &mut self,
+        session: &SessionState,
+        command: &Command,
+        kind: OpeningKind,
+    ) -> CadResult<CommandOutcome> {
+        if kind == OpeningKind::Opening {
+            return self.host_any_opening(session, command);
+        }
+        self.host_wall_opening(session, command, kind)
+    }
+
+    /// `OPENING`: host-category routing for the wall / floor / roof forms.
+    fn host_any_opening(
+        &mut self,
+        session: &SessionState,
+        command: &Command,
+    ) -> CadResult<CommandOutcome> {
+        let refs = session.selection.refs();
+        if refs.len() != 1 {
+            return Err(invalid(
+                "opening.selection",
+                format!(
+                    "select exactly one wall, floor or roof body to host the opening; {} row(s) \
+                     are selected",
+                    refs.len()
+                ),
+            ));
+        }
+        let host_id = refs[0].entity;
+        let host_kind = self.opening_host_kind(command, host_id)?;
+        match (host_kind, &command.payload) {
+            (OpeningHostKind::Wall, CommandPayload::None)
+            | (
+                OpeningHostKind::Wall,
+                CommandPayload::Architecture(ArchCommand::Opening(_)),
+            ) => self.host_wall_opening(session, command, OpeningKind::Opening),
+            (OpeningHostKind::Floor, CommandPayload::None) => self.host_slab_opening(
+                session,
+                command,
+                host_id,
+                SlabOpeningHost::Floor,
+                None,
+            ),
+            (
+                OpeningHostKind::Floor,
+                CommandPayload::Architecture(ArchCommand::FloorOpening(input)),
+            ) => self.host_slab_opening(
+                session,
+                command,
+                host_id,
+                SlabOpeningHost::Floor,
+                Some(input),
+            ),
+            (OpeningHostKind::Roof, CommandPayload::None) => self.host_slab_opening(
+                session,
+                command,
+                host_id,
+                SlabOpeningHost::Roof,
+                None,
+            ),
+            (
+                OpeningHostKind::Roof,
+                CommandPayload::Architecture(ArchCommand::RoofOpening(input)),
+            ) => self.host_slab_opening(
+                session,
+                command,
+                host_id,
+                SlabOpeningHost::Roof,
+                Some(input),
+            ),
+            (host_kind, _) => Err(self.opening_payload_mismatch(host_kind, &command.payload)),
+        }
+    }
+
+    /// The selected `OPENING` host's BIM category, with named refusals.
+    fn opening_host_kind(
+        &self,
+        command: &Command,
+        host_id: EntityId,
+    ) -> CadResult<OpeningHostKind> {
+        let drawing = self.drawing(command.document)?;
+        let entity = drawing.entity(host_id).ok_or_else(|| {
+            invalid(
+                "opening.host",
+                format!("entity {} no longer exists", host_id.0),
+            )
+        })?;
+        if !matches!(&entity.geometry, SemanticGeometry::Body3d(_)) {
+            return Err(invalid(
+                "opening.host",
+                "the selected entity is not a 3D body",
+            ));
+        }
+        let element = drawing.bim_element(host_id).ok_or_else(|| {
+            invalid(
+                "opening.host",
+                "the selected body carries no BIM identity; host the opening in a wall, floor or \
+                 roof",
+            )
+        })?;
+        match element.category.as_deref() {
+            Some("wall") => Ok(OpeningHostKind::Wall),
+            Some("floor") => Ok(OpeningHostKind::Floor),
+            Some("roof") => Ok(OpeningHostKind::Roof),
+            other => Err(invalid(
+                "opening.host",
+                format!(
+                    "the selected element is a {:?}, not a wall, floor or roof",
+                    other.unwrap_or("non-BIM element")
+                ),
+            )),
+        }
+    }
+
+    /// The named refusal when `OPENING` carries a payload for another host
+    /// kind (or a non-opening payload); never reinterpreted.
+    fn opening_payload_mismatch(
+        &self,
+        host: OpeningHostKind,
+        payload: &CommandPayload,
+    ) -> CadError {
+        let hint = match host {
+            OpeningHostKind::Wall => "use OPENING <offset> <width> <height> <sill> for a wall",
+            OpeningHostKind::Floor => "use OPENING FLOOR <x> <y> <width> <depth> for a floor",
+            OpeningHostKind::Roof => "use OPENING ROOF <x> <y> <width> <depth> for a roof",
+        };
+        let detail = match payload {
+            CommandPayload::Architecture(ArchCommand::Opening(_)) => {
+                format!(
+                    "the wall-shaped OPENING payload needs a wall host, but the selected host is \
+                     a {}; {hint}",
+                    host.label()
+                )
+            }
+            CommandPayload::Architecture(ArchCommand::FloorOpening(_)) => {
+                format!(
+                    "OPENING FLOOR needs a floor host, but the selected host is a {}; {hint}",
+                    host.label()
+                )
+            }
+            CommandPayload::Architecture(ArchCommand::RoofOpening(_)) => {
+                format!(
+                    "OPENING ROOF needs a roof host, but the selected host is a {}; {hint}",
+                    host.label()
+                )
+            }
+            _ => format!(
+                "OPENING takes <offset> <width> <height> <sill>, OPENING FLOOR <x> <y> <width> \
+                 <depth> or OPENING ROOF <x> <y> <width> <depth>; {hint}"
+            ),
+        };
+        invalid("opening.payload", detail)
+    }
+
+    /// `DOOR` / `WINDOW` / wall-hosted `OPENING`: cut one opening into the wall.
+    fn host_wall_opening(
         &mut self,
         session: &SessionState,
         command: &Command,
@@ -422,6 +584,24 @@ impl Application {
     }
 }
 
+/// The BIM category of a selected `OPENING` host body.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum OpeningHostKind {
+    Wall,
+    Floor,
+    Roof,
+}
+
+impl OpeningHostKind {
+    fn label(self) -> &'static str {
+        match self {
+            OpeningHostKind::Wall => "wall",
+            OpeningHostKind::Floor => "floor",
+            OpeningHostKind::Roof => "roof",
+        }
+    }
+}
+
 impl OpeningKind {
     fn label_upper(self) -> &'static str {
         match self {
@@ -434,7 +614,7 @@ impl OpeningKind {
 
 /// The four corners of a rectangle centred on `centre`, `half_along` in the
 /// baseline direction and `half_across` in the normal direction.
-fn opening_footprint(
+pub(super) fn opening_footprint(
     centre: Point3,
     dx: f64,
     dy: f64,
