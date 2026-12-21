@@ -167,7 +167,7 @@ impl Application {
                  transaction / one undo step); BIND is a bounded subset: nested, unloaded, \
                  opaque, dynamic-block, locked, unresolved-style/linetype and shared-block cases \
                  refuse with zero writes, while local block/layer name conflicts get numeric \
-                 suffixes. `-XREF INSERT` is NOT IMPLEMENTED in this build",
+                 suffixes. -XREF INSERT is NOT IMPLEMENTED in this build",
                 report.selector()
             ),
         ));
@@ -214,7 +214,7 @@ impl Application {
                 "CLASSICXREF: `-XREF BIND <name...>` binds a loaded directly attached external \
                  reference into local symbols (one transaction / one undo step); nested, \
                  unloaded, opaque, dynamic-block, locked and unresolved-style/linetype references \
-                 refuse with zero writes; `-XREF INSERT` is NOT IMPLEMENTED in this build"
+                 refuse with zero writes; -XREF INSERT is NOT IMPLEMENTED in this build"
                     .into(),
             ));
         }
