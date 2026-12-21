@@ -183,3 +183,18 @@
   opacity: .5;
   cursor: default;
 }
+
+/* Attach dialog: X/Y insertion pair shares one row. */
+.xref-detach__insert {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+}
+
+.xref-detach__insert label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  font-size: 12px;
+}

@@ -162,7 +162,7 @@ test('the References panel and the classic panel share the one referenceRows pro
   assert.ok(classic.includes('const rows = referenceRows(shell.status);'));
 });
 
-test('detach, reload, unload and change path are live per-row actions while attach and bind stay disabled with accurate reasons', async () => {
+test('attach, detach, reload, unload and change path are live actions while bind stays disabled with an accurate reason', async () => {
   assert.deepEqual(REFERENCE_ACTIONS.map(action => action.id), [
     'attach', 'detach', 'reload', 'unload', 'bind', 'change_path',
   ]);
@@ -178,14 +178,13 @@ test('detach, reload, unload and change path are live per-row actions while atta
   const changePath = REFERENCE_ACTIONS.find(action => action.id === 'change_path');
   assert.ok(changePath, 'change path is declared');
   assert.equal(changePath.refusalKey, null, 'change path has no disabled refusal');
-  assert.deepEqual(REFERENCE_DISABLED_ACTIONS.map(action => action.id), [
-    'attach', 'bind',
-  ]);
-  assert.deepEqual(CLASSIC_XREF_DISABLED_ACTIONS.map(action => action.id), [
-    'attach', 'bind',
-  ]);
+  const attach = REFERENCE_ACTIONS.find(action => action.id === 'attach');
+  assert.ok(attach, 'attach is declared');
+  assert.equal(attach.refusalKey, null, 'attach is a live action through its dialog');
+  assert.deepEqual(REFERENCE_DISABLED_ACTIONS.map(action => action.id), ['bind']);
+  assert.deepEqual(CLASSIC_XREF_DISABLED_ACTIONS.map(action => action.id), ['bind']);
   assert.deepEqual(CLASSIC_XREF_DISABLED_ACTIONS.map(action => action.code), [
-    'classicxref.attach_unsupported', 'classicxref.bind_unsupported',
+    'classicxref.bind_unsupported',
   ]);
   const en = await readCatalog('en');
   const zh = await readCatalog('zh-CN');
@@ -259,6 +258,14 @@ test('detach, reload, unload and change path are live per-row actions while atta
       `${locale} no longer claims classic reload is unavailable`);
     assert.equal(catalog['classicxref.action.reload'], undefined,
       `${locale} no longer keeps the classic-only reload label`);
+    assert.equal(catalog['references.refusal.attach'], undefined,
+      `${locale} no longer claims attach is unavailable`);
+    assert.equal(catalog['classicxref.refusal.attach'], undefined,
+      `${locale} no longer claims classic attach is unavailable`);
+    assert.equal(catalog['classicxref.action.attach'], undefined,
+      `${locale} no longer keeps the classic-only attach label`);
+    assert.equal(typeof catalog['references.action.attach'], 'string');
+    assert.equal(typeof catalog['references.refusal.bind'], 'string');
     assert.doesNotMatch(catalog['references.actions.note'], /autocad|2024/i);
     assert.doesNotMatch(catalog['classicxref.refusal.note'], /autocad|2024/i);
   }
@@ -272,6 +279,10 @@ test('detach, reload, unload and change path are live per-row actions while atta
       `${modulePath} no longer references the removed classicxref.reload_unsupported code`);
     assert.equal(text.includes('change_path_unsupported'), false,
       `${modulePath} no longer references the removed classicxref.change_path_unsupported code`);
+    assert.equal(text.includes('attach_unsupported'), false,
+      `${modulePath} no longer references the removed classicxref.attach_unsupported code`);
+    assert.equal(text.includes('references.refusal.attach'), false,
+      `${modulePath} no longer references the removed references.refusal.attach key`);
   }
   assert.equal(
     CLASSIC_XREF_DISABLED_ACTIONS.some(action => action.code === 'classicxref.unload_unsupported'),
@@ -389,6 +400,10 @@ test('the panel renders the shared rows and disables only the still-unsupported 
   assert.ok(panel.includes('XrefChangePathDialog'), 'Change Path confirmation is dialog-backed');
   assert.ok(panel.includes('xrefChangePathRefusalKey'), 'Change Path row eligibility is explicit');
   assert.ok(panel.includes('changePath.requestChangePath(row)'), 'a row asks for Change Path confirmation');
+  assert.ok(panel.includes('useXrefAttach'), 'Attach uses the shared controller');
+  assert.ok(panel.includes('XrefAttachDialog'), 'Attach is dialog-backed');
+  assert.ok(panel.includes('xrefAttachRefusalKey'), 'Attach availability is explicit');
+  assert.ok(panel.includes('attach.requestAttach'), 'the Attach button opens the dialog');
   assert.equal(panel.includes('invoke('), false, 'a disabled action dispatches nothing');
   assert.equal(panel.includes("t('references.action.reload')"), true, 'Reload labels its row button');
   assert.equal(panel.includes('LOCATE'), false, 'no invented locate action');
@@ -486,7 +501,7 @@ test('-XREF admits DETACH with quote-aware names and preserves the typed name sp
   assert.equal(spec.parse('DETACH ""'), false, 'empty names are refused');
   assert.equal(spec.parse('DETACH " "'), false, 'whitespace-only names are refused by the host');
   assert.equal(spec.parse('DETACH "unbalanced'), false, 'unbalanced quotes are refused');
-  assert.equal(spec.parse('ATTACH "plan-base"'), false, 'other options stay outside this grammar');
+  assert.equal(spec.parse('ATTACH "plan-base"'), false, 'ATTACH needs both a name and a path');
   assert.equal(spec.requiresArgument, undefined, 'bare -XREF remains the read-only report');
 
   const typed = ' -xref DETACH "Base Plan" ';
@@ -729,6 +744,11 @@ test('both panels share the confirmation, the command funnel and the host-row re
     assert.ok(text.includes('XrefChangePathDialog'));
     assert.ok(text.includes('xrefChangePathRefusalKey'));
     assert.ok(text.includes('changePath.requestChangePath(row)'));
+    assert.ok(text.includes('useXrefAttach'));
+    assert.ok(text.includes('XrefAttachDialog'));
+    assert.ok(text.includes('xrefAttachRefusalKey'));
+    assert.ok(text.includes('attach.requestAttach'));
+    assert.ok(text.includes('attach.busy'));
     assert.ok(text.includes('const rows = referenceRows(shell.status);'));
   }
   assert.ok(hook.includes('shell.submitCommand(command)'), 'the one command funnel sends the line');
@@ -783,6 +803,8 @@ test('both panels share the confirmation, the command funnel and the host-row re
     'the classic panel no longer claims Change Path is unsupported');
   assert.ok(classic.includes('changePath.closeChangePath'),
     'Escape closes the change-path confirmation before the panel');
+  assert.ok(classic.includes('attach.closeAttach'),
+    'Escape closes the attach dialog before the panel');
 });
 
 test('Detach dialog copy explains the cascade and shared layers in both languages', async () => {

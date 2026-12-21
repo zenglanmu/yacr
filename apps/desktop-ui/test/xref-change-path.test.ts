@@ -138,7 +138,8 @@ test('-XREF admits PATH and P with exactly a name and a new path; other forms st
   assert.equal(spec.parse('U "plan-base"'), true, 'the U abbreviation stays admitted');
   assert.equal(spec.parse('RELOAD "plan-base"'), true, 'RELOAD stays admitted');
   assert.equal(spec.parse('R "plan-base"'), true, 'the R abbreviation stays admitted');
-  assert.equal(spec.parse('ATTACH "plan-base"'), false, 'attaching stays outside this grammar');
+  assert.equal(spec.parse('ATTACH "plan-base"'), false,
+    'ATTACH still needs both a name and a path (covered in the attach suite)');
   assert.equal(spec.requiresArgument, undefined, 'bare -XREF remains the read-only report');
 
   const typed = ' -xref PATH "Base Plan" "refs/New Plan/Base.DWG" ';
@@ -325,7 +326,7 @@ test('Change Path succeeds only from an accepted answer and refreshed host rows;
   );
 });
 
-test('both panels wire Change Path, keep attach and bind disabled, and the old change_path refusal is gone', async () => {
+test('both panels wire Change Path, bind stays disabled, and the old change_path refusal is gone', async () => {
   const panel = await readModule('components/ReferencesPanel.tsx');
   const classic = await readModule('components/ClassicXrefPanel.tsx');
   const refs = await readModule('references/references.ts');
@@ -371,17 +372,17 @@ test('both panels wire Change Path, keep attach and bind disabled, and the old c
   assert.equal(panel.includes('invoke('), false,
     'the panel dispatches only through the shell funnel');
 
-  assert.deepEqual(REFERENCE_DISABLED_ACTIONS.map(action => action.id), ['attach', 'bind']);
-  assert.deepEqual(CLASSIC_XREF_DISABLED_ACTIONS.map(action => action.id), ['attach', 'bind']);
+  assert.deepEqual(REFERENCE_DISABLED_ACTIONS.map(action => action.id), ['bind']);
+  assert.deepEqual(CLASSIC_XREF_DISABLED_ACTIONS.map(action => action.id), ['bind']);
   assert.deepEqual(CLASSIC_XREF_DISABLED_ACTIONS.map(action => action.code), [
-    'classicxref.attach_unsupported', 'classicxref.bind_unsupported',
+    'classicxref.bind_unsupported',
   ]);
   const changePathAction = REFERENCE_ACTIONS.find(action => action.id === 'change_path');
   assert.ok(changePathAction, 'change_path is declared');
   assert.equal(changePathAction.refusalKey, null, 'Change Path is a live action, not a disabled button');
   assert.equal(changePathAction.labelKey, 'references.action.change_path');
   assert.equal(REFERENCE_ACTIONS.find(action => action.id === 'attach')?.refusalKey,
-    'references.refusal.attach', 'Attach stays disabled for its lack of a write API');
+    null, 'Attach is a live action through its dialog');
   assert.equal(REFERENCE_ACTIONS.find(action => action.id === 'bind')?.refusalKey,
     'references.refusal.bind', 'Bind stays disabled for its lack of a write API');
 
@@ -395,6 +396,12 @@ test('both panels wire Change Path, keep attach and bind disabled, and the old c
       'the removed classicxref.refusal.change_path key is not referenced');
     assert.equal(text.includes('classicxref.action.change_path'), false,
       'the removed classicxref.action.change_path label is not referenced');
+    assert.equal(text.includes('references.refusal.attach'), false,
+      'the removed references.refusal.attach key is not referenced');
+    assert.equal(text.includes('classicxref.refusal.attach'), false,
+      'the removed classicxref.refusal.attach key is not referenced');
+    assert.equal(text.includes('classicxref.attach_unsupported'), false,
+      'the removed classicxref.attach_unsupported code is not referenced');
   }
   const en = await readCatalog('en');
   const zh = await readCatalog('zh-CN');
@@ -402,6 +409,10 @@ test('both panels wire Change Path, keep attach and bind disabled, and the old c
     assert.equal(catalog['references.refusal.change_path'], undefined);
     assert.equal(catalog['classicxref.refusal.change_path'], undefined);
     assert.equal(catalog['classicxref.action.change_path'], undefined);
+    assert.equal(catalog['references.refusal.attach'], undefined);
+    assert.equal(catalog['classicxref.refusal.attach'], undefined);
+    assert.equal(catalog['classicxref.action.attach'], undefined);
+    assert.equal(typeof catalog['references.action.attach'], 'string');
     assert.equal(typeof catalog['references.action.change_path'], 'string');
     assert.equal(typeof catalog['references.action.change_path_name'], 'string');
   }
