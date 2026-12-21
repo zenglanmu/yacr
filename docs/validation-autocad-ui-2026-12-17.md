@@ -5743,3 +5743,37 @@ View Manager Apply 仍 disabled；ATTDEF 多行 R2010 依赖 acadrust ACAD_MLATT
 
 边界：见各 lane 报告；本轮无新截图；子智能体未运行构建/测试，验证均由 lead 执行；ATTDEF Block 目标仍保留（host 命令需要）；`Specify on-screen` 保守 disabled；Drafting SNAPUNIT X/Y 共享标量；View Manager 移除 stored 数据可见组（数据仍保留在 cad_status）；
 管理器预览为真实 draft 的近似示意（非官方精确渲染）；Options System 去掉 User Name/Touch Experience 两个官方截图未显示组（官方文本仍列，需后续确认）。
+
+## 115. 第一百一十二轮（2026-12-21，worktree 5 并发）：UI parity 续（Options 六页、Drafting 其余页、Layer Settings、Plot/Page Setup、XREF Attach 多轴 + Bind UI）
+
+- **XREF Attach 官方版式 + 多轴/Z + Bind UI（Rust+TS，无 minor）**：`-XREF ATTACH` 支持 `SCALE s`（旧单值兼容）、`SCALE sx sy sz`（三轴）、`INSERT x y [z]`；变换 `T(x,y,z)·Rz(rotation)·S(sx,sy,sz)`；
+  统一比例仍报 `xref.attach_scale_uniform`，非均匀报 `xref.attach_scale_axes`；两值 SCALE 非法；非有限文法拒绝/零负超限应用层拒绝零写。Attach 对话框按官方约 568px 三列：Name、Path+Browse（disabled 占位）、Preview、Reference Type 单选（Attachment/Overlay）、
+  Locate using Geographic Data（disabled）、Scale X/Y/Z + Uniform Scale（真实联动：勾选时 Y/Z 跟随 X 并禁用，取消保留当前值）、Insertion Point X/Y/Z、Path type、Rotation+Angle、Block Unit、Found in/Saved path、Hide Details（真实切换）；
+  未建模控件官方形状 disabled + 短中性 title；去掉 scale_hint/confirm 长文/开发口吻；命令预览随多轴/Uniform/Z 更新；真实提交/成功判定（accepted+fresh status+新 loaded 行）/失败原话保留。
+  Bind UI：References/Classic 每行 Bind 启用（loaded/depth0/顶层直接引用/可 quote；overlay 顶层允许，以宿主最终判定）；确认对话框说明绑定重命名 namespaced 块/图层（`_<n>` 冲突）、移除 xref 行、可 undo、显示 `-XREF BIND "<name>"`（不承诺 `$0$`；Bind Type Insert 为 disabled 占位）；
+  成功要求 accepted+新 status+目标行消失，失败保留行显示宿主原话；六动作全部 live（disabled 列表清空/无禁用占位列表）；移除 `references.refusal.bind`/`classicxref.refusal.bind`/`classicxref.action.bind` 及旧 Attach 旧 key；`-XREF` TS 语法支持 `BIND|B`、多轴 SCALE、可选 INSERT z，全部动作；i18n 中性化；测试更新。
+- **Options 六页官方布局（TS，无 minor）**：Display/Open and Save/Plot and Publish/User Preferences/Drafting/Selection 改为官方两列 group box，通过 real 槽位保留现有真实字段（theme/zoomWheel/gripSize 等）与原 staged 读写回读；
+  未建模字段改官方形状 disabled 控件 + 短 `Unavailable/当前不可用`；去掉长段 omitted notice（删除 86 旧 key）；新增 `options-pending-display-plot.ts`/`options-pending-preferences.ts`，`options-pending.ts` 合并 9 布局页，`options-omitted.ts` 仅保留 3D Modeling notice；
+  Painter/Plot 字段按官方分组（Printer/Plotter、Paper size、Copies、Plot area、Plot offset、Plot scale、Plot style table、Shaded viewport options、Plot options、Drawing orientation）标签对齐（含 `Plot and Publish Log File`、`Plot Stamp Settings...`、`Drafting Tooltip Settings...` 等）；测试重写/更新。
+- **Drafting Settings 其余页签（TS，无 minor）**：Object Snap（F3/F11 顶行 + 官方两列 14 模式 + Select All/Clear All + tracking 提示；6 真实模式保留 OSMODE，8 未建模 disabled）、3D Object Snap（6+8 两 group）、
+  Dynamic Input（真实 DYNMODE/DYNPROMPT、预览与 Settings...，附加提示 disabled）、Quick Properties（三 group；round38 真实控件保留，QP 关闭时 Palette Display 禁用）、Selection Cycling（真实 Allow selection cycling + 官方 group 内未建模 disabled）、
+  Polar Tracking（两列 group，真实极轴控件保留）；删除 DraftingSettingsBoundary/pending tag/长 hint；禁用项统一短中性 title；对话框宽度 476/589/678 按页；测试更新。
+- **Layer Settings dialog（TS，无 minor）**：删除 pending_note/color_hint 长文与 dev 说明；按官方 729×593（max 690 滚动）两列布局；保留官方分组/字段顺序/控件形状（New Layer Notification/Isolate/External References/Override/Dialog Settings）；全部未建模 disabled + 短 `Currently unavailable`；
+  修正中文“外部参照”相关译文/标签；Help disabled 短中性；测试更新；无新增写入。
+- **Plot / Page Setup（TS，无 minor）**：新增共享 `PlotLayoutSections.tsx`（Printer/plotter、Paper size、Plot area、Plot offset、Plot scale、Shaded viewport options、Drawing orientation）；Plot 两列官方分区（左 Page setup/Printer/Paper/Copies/Plot area/Plot offset/Plot scale；右 Plot style table/Shaded viewport options/Plot options/Drawing orientation），
+  移除 pending note/tag/长说明；未建模控件 disabled + `Currently unavailable`；保留真实纸张/尺寸/比例（两输入框 mm/unit 拼 num:den）/旋转/方向/命名页面设置/Add/PDF Options/PAGESETUP/PLOT 与失败原话；宽度 745；
+  Page Setup 复用同一布局/组件，标题 `Page Setup - <layout>`、页脚 OK/Cancel/Help、Name 为真实布局选择、保留真实 PAGESETUP 读写；宽度 700；删除 22 旧 key、更新 29 键、新增 9 键；测试更新。
+- **备注**：本轮无新调研；全部 UI parity + XREF 功能；无 FORMAT_MINOR 变化（保持 74）。
+
+### 第一百一十二轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `cargo check --workspace --all-targets --locked` | **EXIT 0** |
+| `cargo test --workspace --locked --no-fail-fast -- --test-threads=1` | **EXIT 0** |
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | TSC 0；**3772 passed / 0 failed**（回派修复 Xref 多轴 props、旧 key 回流、Options/P lot 标签等） |
+| `cargo fmt --all -- --check` | 通过（lead 合并后格式化） |
+| 静态门禁：i18n **9573** / file-size **6285** / naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / baseline / diff --check | 全部通过；i18n `AutoCAD`/`2024` 命中 0 |
+
+边界：见各 lane 报告；本轮无新截图；子智能体未运行构建/测试，验证均由 lead 执行；XREF Bind 仅 Bind（Insert disabled 占位/`-XREF INSERT` 未实现）；Attach SCALE 三轴/INSERT Z 新文法（旧 SCALE s 兼容）、Path type/Block Unit/Preview/Browse 为 disabled 占位；
+Options 六页未建模字段为 disabled 官方形状占位；Page Setup Name 用真实布局 select（官方为文本框）；无新 minor。
