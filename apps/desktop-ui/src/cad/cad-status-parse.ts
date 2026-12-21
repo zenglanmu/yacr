@@ -29,6 +29,7 @@ import { parsePickAddStatus } from './cad-status-parse-pickadd.ts';
 import { parseViewportStatusBlocks } from './cad-status-parse-viewport.ts';
 import { parseStatusFonts } from './cad-status-parse-fonts.ts';
 import { parseUiConfigBlock } from './quick-properties-config.ts';
+import { isViewStatus } from './cad-status-parse-views.ts';
 
 // Phase keys the backend reports (`cad_app::import_phase_key`). A phase outside
 // this set is a contract violation, not a runtime surprise.
@@ -331,16 +332,6 @@ function isGroupStatus(value: unknown): boolean {
     && Array.isArray(group.members)
     && group.members.every(isGroupMember)
     && group.members.length === group.memberCount;
-}
-
-/** Whether `value` is one well-formed `views[]` row. */
-function isViewStatus(value: unknown): boolean {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
-  const view = value as Record<string, unknown>;
-  return typeof view.name === 'string'
-    && view.name.trim() !== ''
-    && typeof view.is3d === 'boolean'
-    && (view.space === 'model' || view.space === 'paper' || view.space === 'block');
 }
 
 /** Whether `value` is one well-formed `sourceSurfaces[]` row. */

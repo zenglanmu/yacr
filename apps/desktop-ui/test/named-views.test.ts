@@ -6,13 +6,17 @@ import {
   NAMED_VIEW_CURRENT,
   NAMED_VIEW_PROPERTY_GROUPS,
   NEW_VIEW_TABS,
+  formatNamedViewNumber,
   isNamedViewsDialogCommand,
   namedViewActions,
   namedViewActiveSpace,
   namedViewCurrentValueKey,
   namedViewDeleteCommand,
   namedViewFilter,
+  namedViewFovText,
   namedViewNameErrorKey,
+  namedViewPendingKey,
+  namedViewPointText,
   namedViewPropertyValue,
   namedViewRestoreCommand,
   namedViewSaveCommand,
@@ -20,6 +24,7 @@ import {
   namedViewSelectionIs,
   namedViewSelectionKey,
   namedViewSpaceKey,
+  namedViewStoredRows,
   namedViewTree,
   newViewTabStep,
 } from '../src/cad/named-views.ts';
@@ -98,6 +103,11 @@ test('Views tree groups real rows by space and keeps Preset Views pending', () =
   const filtered = namedViewTree(views, 'sheet');
   assert.deepEqual(filtered.groups.find(group => group.id === 'layout')?.views.map(view => view.name), ['Sheet A']);
   assert.deepEqual(filtered.groups.find(group => group.id === 'model')?.views, []);
+  // A document with no saved views still builds the honest empty tree.
+  const empty = namedViewTree([]);
+  assert.deepEqual(empty.groups.map(group => group.id), ['model', 'layout', 'preset']);
+  assert.equal(empty.groups.every(group => group.views.length === 0), true);
+  assert.equal(empty.groups[2].pending, true);
 });
 
 test('selection helpers and the Current View line use the real active space', () => {
@@ -115,7 +125,7 @@ test('selection helpers and the Current View line use the real active space', ()
   assert.equal(namedViewSelected(views, NAMED_VIEW_CURRENT), null);
 });
 
-test('property groups follow the official order with only real data and pending placeholders', () => {
+test('property groups follow the official order with real read-back and honest pending reasons', () => {
   assert.deepEqual(
     NAMED_VIEW_PROPERTY_GROUPS.map(group => group.id),
     ['general', 'animation', 'view', 'clipping'],
@@ -133,34 +143,40 @@ test('property groups follow the official order with only real data and pending 
     'layer_snapshot', 'annotation_scale', 'visual_style', 'background', 'live_section',
   ]);
   assert.equal(general.rows.slice(3).every(row => row.valueKind === 'pending'), true);
+  assert.equal(
+    general.rows.slice(3).every(row => row.pendingReason === 'not_stored'),
+    true,
+    'General fields have no stored field in the saved-view model',
+  );
   const animation = NAMED_VIEW_PROPERTY_GROUPS[1];
   assert.equal(animation.rows.length, 22);
   assert.equal(animation.rows.every(row => row.valueKind === 'pending'), true);
+  assert.equal(animation.rows.every(row => row.pendingReason === 'not_stored'), true);
   const view = NAMED_VIEW_PROPERTY_GROUPS[2];
   assert.deepEqual(view.rows.map(row => row.key), [
     'camera_x', 'camera_y', 'camera_z', 'target_x', 'target_y', 'target_z',
     'roll_angle', 'height', 'width', 'perspective', 'lens_length', 'field_of_view',
   ]);
-  assert.equal(view.rows.every(row => row.valueKind === 'pending'), true);
+  assert.deepEqual(view.rows.map(row => row.valueKind), [
+    'camera_x', 'camera_y', 'camera_z', 'target_x', 'target_y', 'target_z',
+    'pending', 'pending', 'pending', 'perspective', 'pending', 'field_of_view',
+  ]);
+  for (const key of ['roll_angle', 'height', 'width', 'lens_length']) {
+    assert.equal(rowByKey(key)?.pendingReason, 'not_stored', key);
+  }
   const clipping = NAMED_VIEW_PROPERTY_GROUPS[3];
   assert.deepEqual(clipping.rows.map(row => row.key), ['front_plane', 'back_plane', 'clipping']);
   assert.equal(clipping.rows.every(row => row.valueKind === 'pending'), true);
+  assert.equal(clipping.rows.every(row => row.pendingReason === 'not_stored'), true);
 
-  // Current row: real Name/Space, pending Display type and every camera field.
-  assert.deepEqual(
-    namedViewPropertyValue(rowByKey('name'), NAMED_VIEW_CURRENT, null, { kind: 'model' }),
-    { kind: 'key', key: 'named_views.tree.current' },
-  );
-  assert.deepEqual(
-    namedViewPropertyValue(rowByKey('space'), NAMED_VIEW_CURRENT, null, { kind: 'paper', id: 1 }),
-    { kind: 'key', key: 'named_views.space.paper' },
-  );
-  assert.deepEqual(
-    namedViewPropertyValue(rowByKey('type'), NAMED_VIEW_CURRENT, null, { kind: 'model' }),
-    { kind: 'pending' },
-  );
-  // Saved row: real Name/Space/2D-3D; View/Clipping fields never fabricate values.
+  // A legacy host row (no additive camera/workPlane/viewRange): only
+  // Name/Space/Display type are real; every stored-but-unprojected camera row
+  // says `not_projected`, while genuinely unmodeled fields say `not_stored`.
   const iso = views[1];
+  const pendingOf = (key: string, reason: string) => ({
+    kind: 'pending' as const,
+    reason,
+  });
   assert.deepEqual(
     namedViewPropertyValue(rowByKey('name'), { kind: 'view', name: 'Iso' }, iso, { kind: 'model' }),
     { kind: 'text', text: 'Iso' },
@@ -178,18 +194,190 @@ test('property groups follow the official order with only real data and pending 
     { kind: 'key', key: 'named_views.kind.2d' },
   );
   for (const key of ['camera_x', 'camera_y', 'camera_z', 'target_x', 'target_y', 'target_z',
-    'roll_angle', 'height', 'width', 'perspective', 'lens_length', 'field_of_view',
-    'front_plane', 'back_plane', 'clipping']) {
+    'perspective', 'field_of_view']) {
     assert.deepEqual(
       namedViewPropertyValue(rowByKey(key), { kind: 'view', name: 'Iso' }, iso, { kind: 'model' }),
-      { kind: 'pending' },
+      pendingOf(key, 'not_projected'),
       key,
     );
   }
+  for (const key of ['roll_angle', 'height', 'width', 'lens_length',
+    'front_plane', 'back_plane', 'clipping']) {
+    assert.deepEqual(
+      namedViewPropertyValue(rowByKey(key), { kind: 'view', name: 'Iso' }, iso, { kind: 'model' }),
+      pendingOf(key, 'not_stored'),
+      key,
+    );
+  }
+  // Current row: real Name/Space; display type and camera fields unprojected,
+  // genuinely unmodeled fields not stored.
+  assert.deepEqual(
+    namedViewPropertyValue(rowByKey('name'), NAMED_VIEW_CURRENT, null, { kind: 'model' }),
+    { kind: 'key', key: 'named_views.tree.current' },
+  );
+  assert.deepEqual(
+    namedViewPropertyValue(rowByKey('space'), NAMED_VIEW_CURRENT, null, { kind: 'paper', id: 1 }),
+    { kind: 'key', key: 'named_views.space.paper' },
+  );
+  assert.deepEqual(
+    namedViewPropertyValue(rowByKey('type'), NAMED_VIEW_CURRENT, null, { kind: 'model' }),
+    pendingOf('type', 'not_projected'),
+  );
+  assert.deepEqual(
+    namedViewPropertyValue(rowByKey('camera_x'), NAMED_VIEW_CURRENT, null, { kind: 'model' }),
+    pendingOf('camera_x', 'not_projected'),
+  );
+  assert.deepEqual(
+    namedViewPropertyValue(rowByKey('height'), NAMED_VIEW_CURRENT, null, { kind: 'model' }),
+    pendingOf('height', 'not_stored'),
+  );
   assert.deepEqual(
     namedViewPropertyValue(rowByKey('name'), { kind: 'view', name: 'Missing' }, null, { kind: 'model' }),
-    { kind: 'pending' },
+    pendingOf('name', 'not_projected'),
   );
+  assert.equal(namedViewPendingKey('not_stored'), 'named_views.pending.not_stored');
+  assert.equal(namedViewPendingKey('not_projected'), 'named_views.pending.not_projected');
+  assert.equal(namedViewPendingKey('not_applicable'), 'named_views.pending.not_applicable');
+});
+
+const orthoWorkPlane = {
+  origin: [0, 0, 0.5],
+  u: [1, 0, 0],
+  v: [0, 1, 0],
+};
+const orthoRange = {
+  top: 3, cut: 1.5, bottom: 0, depth: -1.5,
+  crop: { minX: -10, minY: -5, maxX: 10, maxY: 5 },
+};
+const orthoView = {
+  name: 'Plan', is3d: false, space: 'model',
+  camera: {
+    eye: [1.5, -2, 3], target: [0, 0, 0.5], up: [0, 0, 1],
+    projection: 'orthographic', orthoScale: 2.5,
+  },
+  workPlane: orthoWorkPlane,
+  viewRange: orthoRange,
+};
+const perspView = {
+  name: 'Iso', is3d: true, space: 'model',
+  camera: {
+    eye: [10, 20, 30], target: [0, 0, 0], up: [0, 1, 0],
+    projection: 'perspective', perspectiveFovRadians: Math.PI / 4,
+  },
+  workPlane: { origin: [1, 2, 3], u: [1, 0, 0], v: [0, 0, 1] },
+  viewRange: { top: 2, cut: 1, bottom: 0, depth: -1 },
+};
+
+test('saved views show their own real camera values and pending counts stay exact', () => {
+  const planSelection = { kind: 'view' as const, name: 'Plan' };
+  const isoSelection = { kind: 'view' as const, name: 'Iso' };
+  const realValue = (key: string, view: unknown, selection: unknown) =>
+    namedViewPropertyValue(rowByKey(key), selection as never, view as never, { kind: 'model' });
+
+  assert.deepEqual(realValue('camera_x', orthoView, planSelection), { kind: 'text', text: '1.5' });
+  assert.deepEqual(realValue('camera_y', orthoView, planSelection), { kind: 'text', text: '-2' });
+  assert.deepEqual(realValue('camera_z', orthoView, planSelection), { kind: 'text', text: '3' });
+  assert.deepEqual(realValue('target_x', orthoView, planSelection), { kind: 'text', text: '0' });
+  assert.deepEqual(realValue('target_y', orthoView, planSelection), { kind: 'text', text: '0' });
+  assert.deepEqual(realValue('target_z', orthoView, planSelection), { kind: 'text', text: '0.5' });
+  assert.deepEqual(realValue('perspective', orthoView, planSelection), {
+    kind: 'key', key: 'named_views.value.no',
+  });
+  assert.deepEqual(realValue('field_of_view', orthoView, planSelection), {
+    kind: 'pending', reason: 'not_applicable',
+  });
+
+  // Selecting a different view shows that view's own stored values.
+  assert.deepEqual(realValue('camera_x', perspView, isoSelection), { kind: 'text', text: '10' });
+  assert.deepEqual(realValue('camera_z', perspView, isoSelection), { kind: 'text', text: '30' });
+  assert.deepEqual(realValue('target_y', perspView, isoSelection), { kind: 'text', text: '0' });
+  assert.deepEqual(realValue('perspective', perspView, isoSelection), {
+    kind: 'key', key: 'named_views.value.yes',
+  });
+  assert.deepEqual(realValue('field_of_view', perspView, isoSelection), {
+    kind: 'text', text: '45°',
+  });
+
+  const count = (view: unknown, selection: unknown) => {
+    let total = 0;
+    let pending = 0;
+    for (const group of NAMED_VIEW_PROPERTY_GROUPS) {
+      for (const row of group.rows) {
+        total += 1;
+        const value = namedViewPropertyValue(
+          row,
+          selection as never,
+          view as never,
+          { kind: 'model' },
+        );
+        if (value.kind === 'pending') pending += 1;
+      }
+    }
+    return { total, pending, real: total - pending };
+  };
+  assert.deepEqual(count(perspView, isoSelection), { total: 50, pending: 39, real: 11 });
+  assert.deepEqual(count(orthoView, planSelection), { total: 50, pending: 40, real: 10 });
+  // A legacy host row without the additive camera keeps the original 47/50 pending.
+  assert.deepEqual(count(views[1], isoSelection), { total: 50, pending: 47, real: 3 });
+  assert.deepEqual(count(null, NAMED_VIEW_CURRENT), { total: 50, pending: 48, real: 2 });
+});
+
+test('stored camera/work-plane/view-range rows show real values and never fabricate', () => {
+  const byKey = (view: unknown, key: string) =>
+    namedViewStoredRows(view as never).find(row => row.key === key)?.value;
+  const expectedKeys = [
+    'camera_up', 'projection', 'ortho_scale', 'perspective_fov',
+    'work_plane_origin', 'work_plane_u', 'work_plane_v',
+    'view_range_top', 'view_range_cut', 'view_range_bottom', 'view_range_depth',
+    'view_range_crop',
+  ];
+  assert.deepEqual(namedViewStoredRows(orthoView as never).map(row => row.key), expectedKeys);
+  assert.deepEqual(byKey(orthoView, 'camera_up'), { kind: 'text', text: '(0, 0, 1)' });
+  assert.deepEqual(byKey(orthoView, 'projection'), {
+    kind: 'key', key: 'named_views.projection.orthographic',
+  });
+  assert.deepEqual(byKey(orthoView, 'ortho_scale'), { kind: 'text', text: '2.5' });
+  assert.deepEqual(byKey(orthoView, 'perspective_fov'), {
+    kind: 'pending', reason: 'not_applicable',
+  });
+  assert.deepEqual(byKey(orthoView, 'work_plane_origin'), { kind: 'text', text: '(0, 0, 0.5)' });
+  assert.deepEqual(byKey(orthoView, 'work_plane_u'), { kind: 'text', text: '(1, 0, 0)' });
+  assert.deepEqual(byKey(orthoView, 'work_plane_v'), { kind: 'text', text: '(0, 1, 0)' });
+  assert.deepEqual(byKey(orthoView, 'view_range_top'), { kind: 'text', text: '3' });
+  assert.deepEqual(byKey(orthoView, 'view_range_cut'), { kind: 'text', text: '1.5' });
+  assert.deepEqual(byKey(orthoView, 'view_range_bottom'), { kind: 'text', text: '0' });
+  assert.deepEqual(byKey(orthoView, 'view_range_depth'), { kind: 'text', text: '-1.5' });
+  assert.deepEqual(byKey(orthoView, 'view_range_crop'), {
+    kind: 'text', text: '(-10, -5) - (10, 5)',
+  });
+
+  assert.deepEqual(byKey(perspView, 'camera_up'), { kind: 'text', text: '(0, 1, 0)' });
+  assert.deepEqual(byKey(perspView, 'projection'), {
+    kind: 'key', key: 'named_views.projection.perspective',
+  });
+  assert.deepEqual(byKey(perspView, 'perspective_fov'), { kind: 'text', text: '0.7854' });
+  assert.deepEqual(byKey(perspView, 'ortho_scale'), { kind: 'pending', reason: 'not_applicable' });
+  assert.deepEqual(byKey(perspView, 'work_plane_origin'), { kind: 'text', text: '(1, 2, 3)' });
+  assert.deepEqual(byKey(perspView, 'work_plane_v'), { kind: 'text', text: '(0, 0, 1)' });
+  assert.deepEqual(byKey(perspView, 'view_range_top'), { kind: 'text', text: '2' });
+  assert.deepEqual(byKey(perspView, 'view_range_crop'), {
+    kind: 'key', key: 'named_views.value.none',
+  });
+
+  // Legacy row: absent additive blocks are pending, never defaulted to zeros.
+  for (const row of namedViewStoredRows(views[1])) {
+    assert.deepEqual(row.value, { kind: 'pending', reason: 'not_projected' }, row.key);
+  }
+});
+
+test('stored value display helpers stay deterministic', () => {
+  assert.equal(formatNamedViewNumber(-0), '0');
+  assert.equal(formatNamedViewNumber(1.23456), '1.2346');
+  assert.equal(formatNamedViewNumber(1.5), '1.5');
+  assert.equal(formatNamedViewNumber(Number.NaN), '—');
+  assert.equal(namedViewPointText([1, -2.5, 3]), '(1, -2.5, 3)');
+  assert.equal(namedViewFovText(Math.PI / 4), '45°');
+  assert.equal(namedViewFovText(Math.PI / 2), '90°');
 });
 
 test('action states enable only the real row actions and keep pending controls disabled', () => {
@@ -255,6 +443,19 @@ test('View Manager layout, real vs pending controls and New dialog contract', as
   assert.ok(dialog.includes("t('named_views.column.value')"));
   assert.ok(dialog.includes('data-property-group={group.id}'));
   assert.ok(dialog.includes('data-pending="true"'));
+  // Stored camera/work-plane/view-range read-back is rendered read-only.
+  assert.ok(dialog.includes('namedViewStoredRows(selectedView)'));
+  assert.ok(dialog.includes("t('named_views.stored.title')"));
+  assert.ok(dialog.includes("t('named_views.stored.select_view')"));
+  assert.ok(dialog.includes('data-property-group="stored"'));
+  assert.ok(dialog.includes('data-stored-property={row.key}'));
+  assert.ok(dialog.includes('namedViewPendingKey(value.reason)'));
+  assert.ok(dialog.includes("t('named_views.no_document')"));
+  assert.ok(dialog.includes('propertyValueText(row.value, t)'));
+  // No-view and command-failure states stay explicit (empty tree note, error alert).
+  assert.ok(dialog.includes("t('named_views.tree.empty')"));
+  assert.ok(dialog.includes('named_views.error.failed'));
+  assert.ok(dialog.includes('role="alert"'));
   assert.ok(dialog.includes("restoreFocus(restore)"));
   assert.ok(dialog.includes('currentRowRef.current?.focus'));
 
@@ -364,6 +565,18 @@ test('i18n covers View Manager, property groups, New dialog and neutral copy', (
     'named_views.pending.value', 'named_views.pending.note', 'named_views.ok_note',
     'named_views.apply_pending', 'named_views.pending.update_layers',
     'named_views.pending.edit_boundaries', 'named_views.pending.current_row',
+    'named_views.no_document', 'named_views.stored.title',
+    'named_views.stored.select_view', 'named_views.stored.camera_up',
+    'named_views.stored.projection', 'named_views.stored.ortho_scale',
+    'named_views.stored.perspective_fov', 'named_views.stored.work_plane_origin',
+    'named_views.stored.work_plane_u', 'named_views.stored.work_plane_v',
+    'named_views.stored.view_range_top', 'named_views.stored.view_range_cut',
+    'named_views.stored.view_range_bottom', 'named_views.stored.view_range_depth',
+    'named_views.stored.view_range_crop', 'named_views.projection.orthographic',
+    'named_views.projection.perspective', 'named_views.value.yes',
+    'named_views.value.no', 'named_views.value.none',
+    'named_views.pending.not_stored', 'named_views.pending.not_projected',
+    'named_views.pending.not_applicable',
     'named_views.set_current', 'named_views.new', 'named_views.update_layers',
     'named_views.edit_boundaries', 'named_views.restore', 'named_views.delete',
     'named_views.delete_confirm', 'named_views.save', 'named_views.empty',
@@ -453,4 +666,14 @@ test('i18n covers View Manager, property groups, New dialog and neutral copy', (
   assert.equal(en['new_view.current_override'], 'Current override: None');
   assert.match(en['named_views.hint'], /stored in the drawing file/);
   assert.match(zh['named_views.hint'], /随图形文件保存/);
+  assert.equal(en['named_views.stored.title'], 'Stored camera and view data');
+  assert.match(zh['named_views.stored.title'], /相机/);
+  assert.match(en['named_views.pending.not_stored'], /Not stored/);
+  assert.match(zh['named_views.pending.not_stored'], /未存储/);
+  assert.match(en['named_views.pending.not_projected'], /Not projected/);
+  assert.match(zh['named_views.pending.not_projected'], /未投影/);
+  assert.match(en['named_views.pending.not_applicable'], /projection/);
+  assert.match(zh['named_views.pending.not_applicable'], /投影/);
+  assert.match(en['named_views.no_document'], /No drawing is open/);
+  assert.match(zh['named_views.no_document'], /未打开图形/);
 });

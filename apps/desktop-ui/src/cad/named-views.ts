@@ -6,7 +6,13 @@
 // placeholders and button states DOM-free so the Node contract tests can drive
 // them directly; the host remains the authority for duplicates, caps and view
 // restoration.
-import type { CadActiveSpace, CadViewStatus } from './cad-status.ts';
+import type {
+  CadActiveSpace,
+  CadViewCameraStatus,
+  CadViewRange,
+  CadViewStatus,
+  CadViewWorkPlaneStatus,
+} from './cad-status.ts';
 
 /** Control characters a single-line view name cannot carry. */
 const CONTROL = /[\u0000-\u001f\u007f]/;
@@ -171,13 +177,30 @@ export function namedViewCurrentValueKey(
     : 'named_views.current_view.model';
 }
 
+/** Why a property row has no value right now. */
+export type NamedViewPendingReason = 'not_stored' | 'not_projected' | 'not_applicable';
+
 /** One property row's value source. Pending rows are disabled placeholders. */
-export type NamedViewPropertyValueKind = 'name' | 'space' | 'type' | 'pending';
+export type NamedViewPropertyValueKind =
+  | 'name'
+  | 'space'
+  | 'type'
+  | 'camera_x'
+  | 'camera_y'
+  | 'camera_z'
+  | 'target_x'
+  | 'target_y'
+  | 'target_z'
+  | 'perspective'
+  | 'field_of_view'
+  | 'pending';
 
 export interface NamedViewPropertyRow {
   readonly key: string;
   readonly labelKey: string;
   readonly valueKind: NamedViewPropertyValueKind;
+  /** Pending rows only: whether the field is absent from the stored view or just unprojected. */
+  readonly pendingReason?: NamedViewPendingReason;
 }
 
 export interface NamedViewPropertyGroup {
@@ -186,19 +209,26 @@ export interface NamedViewPropertyGroup {
   readonly rows: readonly NamedViewPropertyRow[];
 }
 
-function pendingProperty(key: string): NamedViewPropertyRow {
+function pendingProperty(
+  key: string,
+  reason: NamedViewPendingReason = 'not_stored',
+): NamedViewPropertyRow {
   return {
     key,
     labelKey: `named_views.prop.${key}`,
     valueKind: 'pending',
+    pendingReason: reason,
   };
 }
 
 /**
- * The advertised property layout. Only Name / Space / Display type are real
- * projections of the host's `views[]` state; every official General, Animation,
- * View and Clipping field beyond them has no host projection and stays a
- * disabled placeholder (never a fabricated camera or clipping value).
+ * The advertised 50-row property layout. Name / Space / Display type are real
+ * projections of the host's `views[]` state, and the stored camera's eye and
+ * target plus its projection kind and perspective FOV are read back from the
+ * same row when the host projects them. Every other official General,
+ * Animation, View and Clipping field has no stored field in the saved-view
+ * model (height/width, lens length, animation, clipping, layer snapshot, …) and
+ * stays a disabled placeholder that says so, never a fabricated value.
  */
 export const NAMED_VIEW_PROPERTY_GROUPS: readonly NamedViewPropertyGroup[] = [
   {
@@ -252,18 +282,18 @@ export const NAMED_VIEW_PROPERTY_GROUPS: readonly NamedViewPropertyGroup[] = [
     id: 'view',
     labelKey: 'named_views.group.view',
     rows: [
-      pendingProperty('camera_x'),
-      pendingProperty('camera_y'),
-      pendingProperty('camera_z'),
-      pendingProperty('target_x'),
-      pendingProperty('target_y'),
-      pendingProperty('target_z'),
+      { key: 'camera_x', labelKey: 'named_views.prop.camera_x', valueKind: 'camera_x' },
+      { key: 'camera_y', labelKey: 'named_views.prop.camera_y', valueKind: 'camera_y' },
+      { key: 'camera_z', labelKey: 'named_views.prop.camera_z', valueKind: 'camera_z' },
+      { key: 'target_x', labelKey: 'named_views.prop.target_x', valueKind: 'target_x' },
+      { key: 'target_y', labelKey: 'named_views.prop.target_y', valueKind: 'target_y' },
+      { key: 'target_z', labelKey: 'named_views.prop.target_z', valueKind: 'target_z' },
       pendingProperty('roll_angle'),
       pendingProperty('height'),
       pendingProperty('width'),
-      pendingProperty('perspective'),
+      { key: 'perspective', labelKey: 'named_views.prop.perspective', valueKind: 'perspective' },
       pendingProperty('lens_length'),
-      pendingProperty('field_of_view'),
+      { key: 'field_of_view', labelKey: 'named_views.prop.field_of_view', valueKind: 'field_of_view' },
     ],
   },
   {
@@ -281,7 +311,41 @@ export const NAMED_VIEW_PROPERTY_GROUPS: readonly NamedViewPropertyGroup[] = [
 export type NamedViewPropertyValue =
   | { readonly kind: 'text'; readonly text: string }
   | { readonly kind: 'key'; readonly key: string }
-  | { readonly kind: 'pending' };
+  | { readonly kind: 'pending'; readonly reason: NamedViewPendingReason };
+
+/** The catalog key explaining why a row is pending. */
+export function namedViewPendingKey(reason: NamedViewPendingReason): string {
+  if (reason === 'not_projected') return 'named_views.pending.not_projected';
+  if (reason === 'not_applicable') return 'named_views.pending.not_applicable';
+  return 'named_views.pending.not_stored';
+}
+
+function finiteNumber(value: number | undefined | null): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+/** Display-only number formatting: rounds to 4 decimals and never prints `-0`. */
+export function formatNamedViewNumber(value: number): string {
+  if (!Number.isFinite(value)) return '—';
+  const rounded = Math.round(value * 10000) / 10000;
+  return String(Object.is(rounded, -0) ? 0 : rounded);
+}
+
+/** Display one stored world point/axis as `(x, y, z)`. */
+export function namedViewPointText(point: readonly number[]): string {
+  return `(${formatNamedViewNumber(point[0] ?? Number.NaN)}, `
+    + `${formatNamedViewNumber(point[1] ?? Number.NaN)}, `
+    + `${formatNamedViewNumber(point[2] ?? Number.NaN)})`;
+}
+
+/** Display a stored vertical FOV (radians) in degrees. */
+export function namedViewFovText(radians: number): string {
+  return `${formatNamedViewNumber((radians * 180) / Math.PI)}°`;
+}
+
+function pending(reason: NamedViewPendingReason): NamedViewPropertyValue {
+  return { kind: 'pending', reason };
+}
 
 /** Resolve one property row from the real selection data; never invents values. */
 export function namedViewPropertyValue(
@@ -290,8 +354,10 @@ export function namedViewPropertyValue(
   view: CadViewStatus | null,
   activeSpace: CadActiveSpace | null | undefined,
 ): NamedViewPropertyValue {
-  if (row.valueKind === 'pending') return { kind: 'pending' };
-  if (selection.kind === 'view' && view === null) return { kind: 'pending' };
+  if (row.valueKind === 'pending') {
+    return pending(row.pendingReason ?? 'not_stored');
+  }
+  if (selection.kind === 'view' && view === null) return pending('not_projected');
   if (row.valueKind === 'name') {
     if (selection.kind === 'view' && view !== null) {
       return { kind: 'text', text: view.name };
@@ -304,13 +370,159 @@ export function namedViewPropertyValue(
     }
     return { kind: 'key', key: namedViewSpaceKey(namedViewActiveSpace(activeSpace)) };
   }
-  // Display type is only projected for saved rows; the active view exposes no
-  // 2D/3D flag in `cad_status`.
-  if (view === null) return { kind: 'pending' };
-  return {
-    kind: 'key',
-    key: view.is3d ? 'named_views.kind.3d' : 'named_views.kind.2d',
-  };
+  if (row.valueKind === 'type') {
+    if (selection.kind !== 'view' || view === null) return pending('not_projected');
+    return {
+      kind: 'key',
+      key: view.is3d ? 'named_views.kind.3d' : 'named_views.kind.2d',
+    };
+  }
+  const camera = selection.kind === 'view' && view !== null ? view.camera ?? null : null;
+  if (camera === null) return pending('not_projected');
+  if (
+    row.valueKind === 'camera_x' || row.valueKind === 'camera_y' || row.valueKind === 'camera_z'
+    || row.valueKind === 'target_x' || row.valueKind === 'target_y' || row.valueKind === 'target_z'
+  ) {
+    const vector = row.valueKind.startsWith('camera_') ? camera.eye : camera.target;
+    const axis = row.valueKind.endsWith('_x') ? 0 : row.valueKind.endsWith('_y') ? 1 : 2;
+    const value = vector[axis];
+    if (!finiteNumber(value)) return pending('not_projected');
+    return { kind: 'text', text: formatNamedViewNumber(value) };
+  }
+  if (row.valueKind === 'perspective') {
+    return {
+      kind: 'key',
+      key: camera.projection === 'perspective'
+        ? 'named_views.value.yes'
+        : 'named_views.value.no',
+    };
+  }
+  // Field of View is stored only for a perspective camera (radians -> degrees for display).
+  if (camera.projection !== 'perspective') return pending('not_applicable');
+  const fov = camera.perspectiveFovRadians;
+  if (!finiteNumber(fov) || fov <= 0) return pending('not_projected');
+  return { kind: 'text', text: namedViewFovText(fov) };
+}
+
+/** One read-only stored-view row (`cad_status.views[].camera/workPlane/viewRange`). */
+export interface NamedViewStoredRow {
+  readonly key: string;
+  readonly labelKey: string;
+  readonly value: NamedViewPropertyValue;
+}
+
+const NAMED_VIEW_STORED_FIELDS = [
+  { key: 'camera_up', labelKey: 'named_views.stored.camera_up' },
+  { key: 'projection', labelKey: 'named_views.stored.projection' },
+  { key: 'ortho_scale', labelKey: 'named_views.stored.ortho_scale' },
+  { key: 'perspective_fov', labelKey: 'named_views.stored.perspective_fov' },
+  { key: 'work_plane_origin', labelKey: 'named_views.stored.work_plane_origin' },
+  { key: 'work_plane_u', labelKey: 'named_views.stored.work_plane_u' },
+  { key: 'work_plane_v', labelKey: 'named_views.stored.work_plane_v' },
+  { key: 'view_range_top', labelKey: 'named_views.stored.view_range_top' },
+  { key: 'view_range_cut', labelKey: 'named_views.stored.view_range_cut' },
+  { key: 'view_range_bottom', labelKey: 'named_views.stored.view_range_bottom' },
+  { key: 'view_range_depth', labelKey: 'named_views.stored.view_range_depth' },
+  { key: 'view_range_crop', labelKey: 'named_views.stored.view_range_crop' },
+] as const;
+
+function storedPointValue(
+  point: readonly [number, number, number] | undefined,
+): NamedViewPropertyValue {
+  if (point === undefined || !point.every(entry => finiteNumber(entry))) {
+    return pending('not_projected');
+  }
+  return { kind: 'text', text: namedViewPointText(point) };
+}
+
+function storedRangeNumber(
+  range: CadViewRange | null,
+  field: 'top' | 'cut' | 'bottom' | 'depth',
+): NamedViewPropertyValue {
+  if (range === null) return pending('not_projected');
+  const value = range[field];
+  if (!finiteNumber(value)) return pending('not_projected');
+  return { kind: 'text', text: formatNamedViewNumber(value) };
+}
+
+function storedValue(
+  key: (typeof NAMED_VIEW_STORED_FIELDS)[number]['key'],
+  camera: CadViewCameraStatus | null,
+  plane: CadViewWorkPlaneStatus | null,
+  range: CadViewRange | null,
+): NamedViewPropertyValue {
+  switch (key) {
+    case 'camera_up':
+      return camera === null ? pending('not_projected') : storedPointValue(camera.up);
+    case 'projection':
+      if (camera === null) return pending('not_projected');
+      return {
+        kind: 'key',
+        key: camera.projection === 'perspective'
+          ? 'named_views.projection.perspective'
+          : 'named_views.projection.orthographic',
+      };
+    case 'ortho_scale': {
+      if (camera === null) return pending('not_projected');
+      if (camera.projection !== 'orthographic') return pending('not_applicable');
+      const scale = camera.orthoScale;
+      if (!finiteNumber(scale) || scale <= 0) return pending('not_projected');
+      return { kind: 'text', text: formatNamedViewNumber(scale) };
+    }
+    case 'perspective_fov': {
+      if (camera === null) return pending('not_projected');
+      if (camera.projection !== 'perspective') return pending('not_applicable');
+      const fov = camera.perspectiveFovRadians;
+      if (!finiteNumber(fov) || fov <= 0) return pending('not_projected');
+      return { kind: 'text', text: formatNamedViewNumber(fov) };
+    }
+    case 'work_plane_origin':
+      return plane === null ? pending('not_projected') : storedPointValue(plane.origin);
+    case 'work_plane_u':
+      return plane === null ? pending('not_projected') : storedPointValue(plane.u);
+    case 'work_plane_v':
+      return plane === null ? pending('not_projected') : storedPointValue(plane.v);
+    case 'view_range_top':
+      return storedRangeNumber(range, 'top');
+    case 'view_range_cut':
+      return storedRangeNumber(range, 'cut');
+    case 'view_range_bottom':
+      return storedRangeNumber(range, 'bottom');
+    case 'view_range_depth':
+      return storedRangeNumber(range, 'depth');
+    case 'view_range_crop': {
+      if (range === null) return pending('not_projected');
+      const crop = range.crop ?? null;
+      if (crop === null) return { kind: 'key', key: 'named_views.value.none' };
+      const { minX, minY, maxX, maxY } = crop;
+      if (!finiteNumber(minX) || !finiteNumber(minY)
+        || !finiteNumber(maxX) || !finiteNumber(maxY)) {
+        return pending('not_projected');
+      }
+      return {
+        kind: 'text',
+        text: `(${formatNamedViewNumber(minX)}, ${formatNamedViewNumber(minY)}) - `
+          + `(${formatNamedViewNumber(maxX)}, ${formatNamedViewNumber(maxY)})`,
+      };
+    }
+  }
+}
+
+/**
+ * The read-only stored camera/work-plane/view-range rows of one saved view.
+ * Absent blocks are reported as pending (`not_projected`) instead of defaulted;
+ * an orthographic camera marks the perspective FOV as `not_applicable` and a
+ * perspective camera marks the orthographic scale the same way.
+ */
+export function namedViewStoredRows(view: CadViewStatus): readonly NamedViewStoredRow[] {
+  const camera = view.camera ?? null;
+  const plane = view.workPlane ?? null;
+  const range = view.viewRange ?? null;
+  return NAMED_VIEW_STORED_FIELDS.map(field => ({
+    key: field.key,
+    labelKey: field.labelKey,
+    value: storedValue(field.key, camera, plane, range),
+  }));
 }
 
 /** Which real/pending actions are enabled for the current selection. */

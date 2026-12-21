@@ -36,6 +36,7 @@ mod style_status;
 mod tool;
 mod tool_params;
 mod units;
+mod view_status;
 pub use self::block_attributes::{
     CadBlockAttributeBlockStatus, CadBlockAttributeDefinitionStatus, CadBlockAttributeFlags,
     CadBlockAttributes, CadInsertAttributePropertiesStatus, CadInsertAttributeTextStatus,
@@ -44,7 +45,7 @@ pub use self::block_attributes::{
 pub use self::classic::{
     CadBimFamilyParameterStatus, CadBimFamilyStatus, CadBimFamilyTypeStatus, CadBlockStatus,
     CadGroupMember, CadGroupStatus, CadImageAdjustStatus, CadImageClipStatus, CadImageStatus,
-    CadLevelStatus, CadSourceSurfaceStatus, CadViewStatus,
+    CadLevelStatus, CadSourceSurfaceStatus,
 };
 pub use self::document_properties::{CadCustomDocumentProperty, CadDocumentProperties};
 pub use self::hatch_edit::{
@@ -57,6 +58,7 @@ pub use self::style_status::{CadDimStyleStatus, CadMLeaderStyleStatus, CadTextSt
 pub(in crate::session) use self::tool::cad_tool;
 pub use self::tool_params::{CadHatchPick, CadToolParams};
 pub use self::units::CadUnits;
+pub use self::view_status::{CadViewCameraStatus, CadViewStatus, CadViewWorkPlaneStatus};
 
 pub use super::status_view::{CadNavigation, CadViewCrop, CadViewOrientation, CadViewRange};
 

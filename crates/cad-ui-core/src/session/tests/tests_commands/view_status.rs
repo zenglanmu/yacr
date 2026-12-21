@@ -323,3 +323,205 @@ fn the_view_extent_constructor_refuses_non_finite_or_non_positive_inputs() {
         );
     }
 }
+
+fn stored_named_view(session: &CadSession, name: &str) -> cad_domain::NamedView {
+    let c = session.core.controller.borrow();
+    c.application.workspace.documents[&c.document_id]
+        .drawing
+        .named_views()
+        .resolve(name)
+        .cloned()
+        .expect("the view is stored in the drawing")
+}
+
+fn point_array(point: cad_domain::Point3) -> [f64; 3] {
+    [point.x, point.y, point.z]
+}
+
+#[test]
+fn saved_orthographic_view_status_projects_camera_and_work_plane() {
+    let session = session(Rc::new(FakeFiles {
+        events: RefCell::new(Vec::new()),
+    }));
+    session
+        .command("NEWVIEW Plan")
+        .expect("NEWVIEW stores the current display");
+
+    let status = session.snapshot(None, None, 0);
+    let row = status
+        .views
+        .iter()
+        .find(|view| view.name == "Plan")
+        .expect("the stored view is projected");
+    assert!(!row.is_3d);
+    assert_eq!(row.space, "model");
+    let stored = stored_named_view(&session, "Plan");
+
+    let camera = row.camera.as_ref().expect("the stored camera is projected");
+    assert_eq!(camera.eye, point_array(stored.camera.eye));
+    assert_eq!(camera.target, point_array(stored.camera.target));
+    assert_eq!(camera.up, point_array(stored.camera.up));
+    assert_eq!(camera.projection, "orthographic");
+    match stored.camera.projection {
+        cad_domain::view::ViewProjection::Orthographic { scale } => {
+            assert_eq!(camera.ortho_scale, Some(scale));
+        }
+        other => panic!("a 2D view stores an orthographic camera, found {other:?}"),
+    }
+    assert_eq!(
+        camera.perspective_fov_radians, None,
+        "an orthographic camera has no perspective FOV to project"
+    );
+    assert_eq!(
+        row.work_plane,
+        Some(CadViewWorkPlaneStatus {
+            origin: point_array(stored.work_plane.origin),
+            u: point_array(stored.work_plane.u),
+            v: point_array(stored.work_plane.v),
+        })
+    );
+    assert_eq!(
+        row.view_range, None,
+        "no stored range means no projected range"
+    );
+
+    let wire = serde_json::to_value(&status).expect("the status serializes");
+    let wire_row = wire["views"]
+        .as_array()
+        .expect("views is an array")
+        .iter()
+        .find(|view| view["name"] == "Plan")
+        .expect("the wire row exists");
+    assert_eq!(wire_row["camera"]["eye"], serde_json::json!(camera.eye));
+    assert_eq!(
+        wire_row["camera"]["target"],
+        serde_json::json!(camera.target)
+    );
+    assert_eq!(wire_row["camera"]["up"], serde_json::json!(camera.up));
+    assert_eq!(wire_row["camera"]["projection"], "orthographic");
+    assert!(wire_row["camera"]["orthoScale"].is_number());
+    assert!(
+        wire_row["camera"].get("perspectiveFovRadians").is_none(),
+        "the orthographic wire row omits the FOV key: {wire_row}"
+    );
+    assert!(wire_row["workPlane"]["origin"].is_array());
+    assert!(
+        wire_row.get("viewRange").is_none(),
+        "a stored view without a range omits the key: {wire_row}"
+    );
+}
+
+#[test]
+fn saved_perspective_view_status_projects_fov_and_the_stored_range() {
+    let session = session(Rc::new(FakeFiles {
+        events: RefCell::new(Vec::new()),
+    }));
+    session
+        .command("SWITCH2D3D")
+        .expect("SWITCH2D3D enters the 3D observation view");
+    {
+        let mut controller = session.core.controller.borrow_mut();
+        let viewport_id = controller.viewport_id;
+        controller
+            .application
+            .workspace
+            .viewports
+            .get_mut(&viewport_id)
+            .expect("the viewport")
+            .view_range = Some(cad_domain::ViewRange {
+            top: 3.0,
+            cut: 1.5,
+            bottom: 0.0,
+            depth: -1.5,
+            crop: Some(cad_domain::ViewCrop {
+                min_x: -10.0,
+                min_y: -5.0,
+                max_x: 10.0,
+                max_y: 5.0,
+            }),
+        });
+    }
+    session
+        .command("NEWVIEW Iso")
+        .expect("NEWVIEW stores the 3D observation view");
+
+    let status = session.snapshot(None, None, 0);
+    let row = status
+        .views
+        .iter()
+        .find(|view| view.name == "Iso")
+        .expect("the stored view is projected");
+    assert!(row.is_3d, "the stored 3D flag is projected");
+    let stored = stored_named_view(&session, "Iso");
+    let camera = row.camera.as_ref().expect("the stored camera is projected");
+    match stored.camera.projection {
+        cad_domain::view::ViewProjection::Perspective {
+            vertical_fov_radians,
+        } => {
+            assert_eq!(camera.projection, "perspective");
+            assert_eq!(camera.perspective_fov_radians, Some(vertical_fov_radians));
+        }
+        other => panic!("a 3D view stores a perspective camera, found {other:?}"),
+    }
+    assert_eq!(
+        camera.ortho_scale, None,
+        "a perspective camera has no orthographic scale to project"
+    );
+    assert_eq!(
+        row.view_range,
+        Some(CadViewRange {
+            top: 3.0,
+            cut: 1.5,
+            bottom: 0.0,
+            depth: -1.5,
+            crop: Some(CadViewCrop {
+                min_x: -10.0,
+                min_y: -5.0,
+                max_x: 10.0,
+                max_y: 5.0,
+            }),
+        })
+    );
+
+    let wire = serde_json::to_value(&status).expect("the status serializes");
+    let wire_row = wire["views"]
+        .as_array()
+        .expect("views is an array")
+        .iter()
+        .find(|view| view["name"] == "Iso")
+        .expect("the wire row exists");
+    assert_eq!(wire_row["camera"]["projection"], "perspective");
+    assert!(wire_row["camera"]["perspectiveFovRadians"].is_number());
+    assert!(
+        wire_row["camera"].get("orthoScale").is_none(),
+        "the perspective wire row omits the scale key: {wire_row}"
+    );
+    assert_eq!(wire_row["viewRange"]["top"], serde_json::json!(3.0));
+    assert_eq!(wire_row["viewRange"]["cut"], serde_json::json!(1.5));
+    assert_eq!(wire_row["viewRange"]["bottom"], serde_json::json!(0.0));
+    assert_eq!(wire_row["viewRange"]["depth"], serde_json::json!(-1.5));
+    assert_eq!(
+        wire_row["viewRange"]["crop"]["minX"],
+        serde_json::json!(-10.0)
+    );
+    assert_eq!(
+        wire_row["viewRange"]["crop"]["maxY"],
+        serde_json::json!(5.0)
+    );
+}
+
+#[test]
+fn a_session_without_a_document_projects_no_named_views() {
+    let session = session(Rc::new(FakeFiles {
+        events: RefCell::new(Vec::new()),
+    }));
+    session
+        .command("NEWVIEW Plan")
+        .expect("NEWVIEW is admitted");
+    assert_eq!(session.snapshot(None, None, 0).views.len(), 1);
+    session.command("CLOSE").expect("CLOSE is admitted");
+    assert!(
+        session.snapshot(None, None, 0).views.is_empty(),
+        "no document means no named-view rows, never a fabricated camera"
+    );
+}

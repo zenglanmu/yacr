@@ -130,10 +130,10 @@ pub use session::{
     CadRuntimeAliasStatus, CadScaleStatus, CadSelection, CadSelectionRow, CadSession,
     CadSettingKey, CadSettingValue, CadSettings, CadStatus, CadSystemVariableStatus,
     CadTableStyleBorderStatus, CadTableStyleBordersStatus, CadTableStyleColorStatus,
-    CadTableStyleRowStatus, CadTableStyleStatus, CadTextStyleStatus, CadUcs, CadViewStatus,
-    LayerStateOption, ToolPalettesViewSettings, TorientArgument, ZoomArgument, ARGUMENT_SELECTOR,
-    COMMAND_ALIASES, COMMAND_TABLE, SETTINGS_INVALID_PLOT_FORMAT, SETTINGS_INVALID_VALUE,
-    SETTINGS_UNKNOWN_KEY,
+    CadTableStyleRowStatus, CadTableStyleStatus, CadTextStyleStatus, CadUcs, CadViewCameraStatus,
+    CadViewStatus, CadViewWorkPlaneStatus, LayerStateOption, ToolPalettesViewSettings,
+    TorientArgument, ZoomArgument, ARGUMENT_SELECTOR, COMMAND_ALIASES, COMMAND_TABLE,
+    SETTINGS_INVALID_PLOT_FORMAT, SETTINGS_INVALID_VALUE, SETTINGS_UNKNOWN_KEY,
 };
 pub use shell::{
     admit_command, bind_allowed, clear_host_error, note_host_error, projected_status,
