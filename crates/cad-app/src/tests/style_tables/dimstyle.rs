@@ -350,9 +350,16 @@ fn dimstyle_refusals_are_named_and_write_nothing() {
         (
             DimStyleCommand::Modify {
                 name: "Fancy".into(),
-                assignments: vec![("DIMALT".into(), "2".into())],
+                assignments: vec![("DIMBOGUS".into(), "1".into())],
             },
             "dimstyle.unknown_field",
+        ),
+        (
+            DimStyleCommand::Modify {
+                name: "Fancy".into(),
+                assignments: vec![("DIMALT".into(), "2".into())],
+            },
+            "dimstyle.value_boolean",
         ),
         (
             DimStyleCommand::Modify {
@@ -408,19 +415,19 @@ fn dimstyle_refusals_are_named_and_write_nothing() {
         );
     }
 
-    // The unrepresentable-variable refusal names the field it could not carry.
+    // The unknown-variable refusal names the field it could not carry.
     let error = dimstyle_command(
         &mut app,
         &mut session,
         DimStyleCommand::Modify {
             name: "Fancy".into(),
-            assignments: vec![("DIMALT".into(), "2".into())],
+            assignments: vec![("DIMBOGUS".into(), "1".into())],
         },
     )
     .unwrap_err();
     let text = format!("{error}");
     assert!(
-        text.contains("dimstyle.unknown_field") && text.contains("'dimalt'"),
+        text.contains("dimstyle.unknown_field") && text.contains("'dimbogus'"),
         "the refusal names the missing field: {text}"
     );
 }
