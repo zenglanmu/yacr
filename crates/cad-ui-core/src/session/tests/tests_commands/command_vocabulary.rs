@@ -133,6 +133,7 @@ command_selector_contract! {
     WeldCutList => "WELDCUTLIST",
     SheetList => "SHEETLIST",
     MatList => "MATLIST",
+    BimTable => "BIMTABLE",
     FeatureEdit => "FEATUREEDIT",
     FeatureSuppress => "FEATURESUPPRESS",
     FeatureUnsuppress => "FEATUREUNSUPPRESS",

@@ -1,5 +1,5 @@
-//! Static paper tables derived from stored rows: `WELDCUTLIST`, `SHEETLIST`
-//! and `MATLIST`.
+//! Static paper tables derived from stored rows: `WELDCUTLIST`, `SHEETLIST`,
+//! `MATLIST` and `BIMTABLE`.
 //!
 //! Each command writes a grid of ordinary paper LINEs + TEXT cells at the typed
 //! bottom-left coordinate, on layer 0, in one transaction / one undo step. The
@@ -9,18 +9,26 @@
 //!   source-line length, member count);
 //! * `SHEETLIST` lists `drawing.layouts()` (1-based index, name, entity count);
 //! * `MATLIST` lists `drawing.materials().iter()` (name, colour, transparency).
+//! * `BIMTABLE` lists the document's BIM components through the same projection
+//!   as `cad_bim_query` (`BimIndex::rows`, every component, never paged or
+//!   truncated): category, name, level, type and material, with a missing field
+//!   written as an empty cell.
 //!
 //! Every entity of one command shares a single `draw_order` value
 //! ([`WELD_CUTLIST_ORDER`] 900, [`SHEET_LIST_ORDER`] 910, [`MAT_LIST_ORDER`]
-//! 920), so a re-run deletes exactly its own previous table on the active sheet
-//! and never touches the BOM band (`>= 1000`), notes (`800`) or symbols (`810`).
-//! The three bands are disjoint, so one table command cannot delete another.
+//! 920, [`BIM_TABLE_ORDER`] 930), so a re-run deletes exactly its own previous
+//! table on the active sheet and never touches the BOM band (`>= 1000`), notes
+//! (`800`) or symbols (`810`). The four bands are disjoint, so one table command
+//! cannot delete another.
 //!
 //! Refusals happen before the transaction: a non-paper active space
 //! (`drawing.no_sheet`), non-finite coordinates (`drawing.tables.coordinates`),
 //! an empty source (`drawing.tables.no_weldment` / `.no_sheets` /
-//! `.no_materials`), too many rows (`drawing.tables.cap`) and a table wider than
-//! the sheet budget (`drawing.tables.width`).
+//! `.no_materials` / `.no_bim`), too many rows (`drawing.tables.cap`, never a
+//! silent truncation) and a table wider than the sheet budget
+//! (`drawing.tables.width`). `BIMTABLE` is a static snapshot of the document's
+//! BIM rows: it creates no BIM row and no table object, so it does not
+//! auto-update when the BIM data changes.
 
 use crate::app_drawing::next_transaction_id;
 use crate::*;
@@ -38,6 +46,8 @@ pub(crate) const WELD_CUTLIST_ORDER: i64 = 900;
 pub(crate) const SHEET_LIST_ORDER: i64 = 910;
 /// The draw-order value every row of the material-list table carries.
 pub(crate) const MAT_LIST_ORDER: i64 = 920;
+/// The draw-order value every row of the BIM schedule table carries.
+pub(crate) const BIM_TABLE_ORDER: i64 = 930;
 
 const ROW_H: f64 = 8.0;
 const TEXT_H: f64 = 3.5;
@@ -424,6 +434,57 @@ impl Application {
             input,
             "drawing.tables.no_materials",
             "the document has no material row to list",
+        )
+    }
+
+    /// `BIMTABLE <x> <y>`: one static paper BIM component schedule.
+    ///
+    /// The rows are the full `cad_bim_query` projection over this document
+    /// ([`cad_query::bim::BimIndex::rows`] with the empty filter), so the table
+    /// lists every BIM component and is never cut off at a page limit. The
+    /// query is read-only: the BIM rows and definitions stay byte-for-byte
+    /// untouched, and only ordinary paper LINE/TEXT cells are written on the
+    /// active sheet.
+    pub(crate) fn bim_table(
+        &mut self,
+        session: &mut SessionState,
+        command: &Command,
+    ) -> CadResult<CommandOutcome> {
+        let input = match &command.payload {
+            CommandPayload::BimTable(input) => *input,
+            _ => {
+                return Err(invalid(
+                    "drawing.tables_payload",
+                    "BIMTABLE takes a PaperTableInput { x, y } payload",
+                ))
+            }
+        };
+        let drawing = self.drawing(command.document)?.clone();
+        let rows = cad_query::bim::BimIndex::build(&drawing)
+            .rows(&cad_query::bim::BimFilter::new())?
+            .into_iter()
+            .map(|row| {
+                vec![
+                    row.category.unwrap_or_default(),
+                    row.name.unwrap_or_default(),
+                    row.level_name.unwrap_or_default(),
+                    row.type_name.unwrap_or_default(),
+                    row.material_name.unwrap_or_default(),
+                ]
+            })
+            .collect::<Vec<_>>();
+        write_table(
+            self,
+            session,
+            command,
+            "BIMTABLE",
+            BIM_TABLE_ORDER,
+            &[30.0, 80.0, 40.0, 80.0, 40.0],
+            &["CATEGORY", "NAME", "LEVEL", "TYPE", "MATERIAL"],
+            &rows,
+            input,
+            "drawing.tables.no_bim",
+            "the document has no BIM component to list",
         )
     }
 }

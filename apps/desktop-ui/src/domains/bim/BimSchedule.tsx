@@ -21,10 +21,13 @@ import { createBimStore } from '../../bim/bim-store.ts';
 import type { BimStore } from '../../bim/bim-store.ts';
 import { BIM_UNSET_KEY, bimTotalsView } from '../../bim/bim-view.ts';
 import type { BimFacetGroupKind } from '../../bim/bim-query.ts';
+import { activeSpaceOf } from '../../cad/cad-status.ts';
 import {
   SCHEDULE_GROUPS,
   bimExportCommand,
   bimExportReady,
+  bimTableCommand,
+  bimTableReady,
   scheduleActiveKey,
   scheduleFilter,
   scheduleGroupLabelKey,
@@ -46,6 +49,8 @@ export function BimScheduleBody() {
   const state = useSyncExternalStore(store.subscribe, store.getState);
   const [kind, setKind] = useState<BimFacetGroupKind>('category');
   const [exportPath, setExportPath] = useState('');
+  const [tableX, setTableX] = useState('35');
+  const [tableY, setTableY] = useState('200');
 
   useEffect(() => {
     void store.load();
@@ -103,6 +108,29 @@ export function BimScheduleBody() {
   const runExport = () => {
     if (!canExport || exportCommand === null) return;
     shell.runCommand(exportCommand);
+  };
+
+  // One static paper table on the active sheet, derived from the document-wide
+  // BIM rows (never the current drill-down). It is a snapshot, not a schedule
+  // object: nothing updates it later and it creates no BIM row. The paper-space
+  // gate, the empty-document gate and the coordinate grammar only disable the
+  // button; the host still owns every semantic refusal and the one funnel shows
+  // its sentence.
+  const paperSpace = activeSpaceOf(shell.status).kind === 'paper';
+  const tableCommand = bimTableCommand(tableX, tableY);
+  const tableAdmitted = shell.canCommand('BIMTABLE');
+  const canWriteTable = bimTableReady({
+    x: tableX,
+    y: tableY,
+    documentOpen: documentLabel !== null,
+    paperSpace,
+    commandAdmitted: tableAdmitted,
+    componentTotal: exportTotal,
+  });
+  const tableInvalid = tableCommand === null;
+  const runTable = () => {
+    if (!canWriteTable || tableCommand === null) return;
+    shell.runCommand(tableCommand);
   };
 
   return (
@@ -169,6 +197,65 @@ export function BimScheduleBody() {
       ) : null}
       {documentLabel !== null && exportTotal === 0 ? (
         <p className="concept-panel__hint">{t('bim.schedule.export_empty')}</p>
+      ) : null}
+
+      <div className="bim-schedule__export">
+        <label className="bim-schedule__export-path">
+          <span>{t('bim.schedule.table_x')}</span>
+          <input
+            type="number"
+            step="any"
+            className="bim-schedule__input"
+            value={tableX}
+            aria-label={t('bim.schedule.table_x')}
+            onChange={event => setTableX(event.currentTarget.value)}
+            onKeyDown={event => {
+              if (event.key !== 'Enter') return;
+              event.preventDefault();
+              runTable();
+            }}
+          />
+        </label>
+        <label className="bim-schedule__export-path">
+          <span>{t('bim.schedule.table_y')}</span>
+          <input
+            type="number"
+            step="any"
+            className="bim-schedule__input"
+            value={tableY}
+            aria-label={t('bim.schedule.table_y')}
+            onChange={event => setTableY(event.currentTarget.value)}
+            onKeyDown={event => {
+              if (event.key !== 'Enter') return;
+              event.preventDefault();
+              runTable();
+            }}
+          />
+        </label>
+        <button
+          type="button"
+          className="concept-panel__action"
+          disabled={!canWriteTable}
+          onClick={runTable}
+        >
+          {t('bim.schedule.table')}
+        </button>
+      </div>
+      <p className="concept-panel__hint">{t('bim.schedule.table_hint')}</p>
+      {documentLabel === null ? (
+        <p className="concept-panel__hint">{t('bim.schedule.table_no_document')}</p>
+      ) : null}
+      {documentLabel !== null && !paperSpace ? (
+        <p className="concept-panel__hint">{t('bim.schedule.table_no_sheet')}</p>
+      ) : null}
+      {documentLabel !== null && !tableAdmitted ? (
+        <p className="concept-panel__hint">{t('bim.schedule.table_unavailable')}</p>
+      ) : null}
+      {documentLabel !== null && tableInvalid ? (
+        <p className="concept-panel__hint" role="alert">{t('bim.schedule.table_invalid')}</p>
+      ) : null}
+      {documentLabel !== null && exportTotal === 0 ? (
+        <p className="concept-panel__hint">{t('bim.schedule.table_empty')}</p>
       ) : null}
 
       {state.phase === 'unsupported' ? (

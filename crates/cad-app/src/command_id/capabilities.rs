@@ -193,6 +193,7 @@ impl CommandId {
                 | Self::WeldCutList
                 | Self::SheetList
                 | Self::MatList
+                | Self::BimTable
                 | Self::FeatureEdit
                 | Self::FeatureSuppress
                 | Self::FeatureUnsuppress

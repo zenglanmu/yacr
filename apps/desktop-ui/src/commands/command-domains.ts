@@ -46,6 +46,8 @@ const BIM_COMMANDS = set([
   'WALK',
   // The BIM schedule CSV export (document-wide component rows).
   'BIMEXPORT',
+  // The static paper BIM schedule written on the active drawing sheet.
+  'BIMTABLE',
 ]);
 
 /**

@@ -160,6 +160,7 @@ impl Application {
             | CommandId::WeldCutList
             | CommandId::SheetList
             | CommandId::MatList
+            | CommandId::BimTable
             | CommandId::FeatureEdit
             | CommandId::FeatureSuppress
             | CommandId::FeatureUnsuppress

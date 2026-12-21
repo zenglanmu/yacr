@@ -308,6 +308,7 @@ impl CadSession {
             "WELDCUTLIST" => self.weldcutlist_argument(argument, text),
             "SHEETLIST" => self.sheetlist_argument(argument, text),
             "MATLIST" => self.matlist_argument(argument, text),
+            "BIMTABLE" => self.bimtable_argument(argument, text),
             "MAKE2D" => self.make2d_argument(argument, text),
             "DRAWVIEW" => self.drawview_argument(argument, text),
             "SECTIONVIEW" => self.sectionview_argument(argument, text),

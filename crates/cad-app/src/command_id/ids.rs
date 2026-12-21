@@ -28,11 +28,9 @@ pub enum CommandId {
     Scene,
     /// `SECTIONPLANE [ON|OFF|TOGGLE|CLEAR|LIST|SET ...]`: the document section plane (`tables/sections.json`), clipped by the model-space scene build.
     SectionPlane,
-    /// `SHADOWS [ON|OFF|SUN <azimuth> <elevation>]`: the document sun used for
-    /// shading (`tables/display.json`). Cast shadows are NOT IMPLEMENTED.
+    /// `SHADOWS [ON|OFF|SUN <azimuth> <elevation>]`: the document sun used for shading (`tables/display.json`). Cast shadows are NOT IMPLEMENTED.
     Shadows,
-    /// `FOG [ON|OFF|RANGE <start> <end>|COLOR <r> <g> <b>]`: the document's
-    /// distance fog (`tables/display.json`).
+    /// `FOG [ON|OFF|RANGE <start> <end>|COLOR <r> <g> <b>]`: the document's distance fog (`tables/display.json`).
     Fog,
     /// `TEXT3D <x> <y> <z> <height> <extrusion> <text>`: one extruded glyph
     /// mesh (`AcDbSubDMesh`) from the host's outline font engine.
@@ -638,6 +636,8 @@ pub enum CommandId {
     SheetList,
     /// `MATLIST <x> <y>` (Work-only): static paper material list from the document material rows.
     MatList,
+    /// `BIMTABLE <x> <y>` (Work-only): static paper BIM component schedule from the document's BIM rows.
+    BimTable,
     /// `FEATUREEDIT` (Work-only): rebuild one applied EXTRUDE at a new distance.
     FeatureEdit,
     /// `FEATURESUPPRESS` (Work-only): hide one applied feature and its target.

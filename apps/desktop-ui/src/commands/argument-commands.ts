@@ -820,4 +820,17 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
   PUBLISH: Object.freeze({
     parse: (argument: string) => argument.trim() !== '',
   }),
+  /**
+   * `BIMTABLE <x> <y>`: write one static paper BIM schedule at a finite paper
+   * coordinate. Same two-decimal shape as the other paper-table selectors; the
+   * host decides whether a paper sheet is active, whether the document has BIM
+   * components and whether the table fits. Appended last so no shipped row
+   * moves.
+   */
+  BIMTABLE: Object.freeze({
+    parse: (argument: string) => {
+      const parts = tokens(argument);
+      return parts.length === 2 && parts.every(isSignedDecimal);
+    },
+  }),
 });

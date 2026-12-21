@@ -105,9 +105,7 @@ pub enum CommandPayload {
         factor: f64,
     },
     ScaleAxes { refs: Vec<SelectionRef>, factors: [f64; 3] },
-    /// Mirror a set of selected refs across the line through `axis_start` and `axis_end`, keeping the originals and adding mirrored copies (MIRROR, spec F-EDIT). Same interaction shape as `Copy`. `Arc`/`Ellipse` (including elliptical arcs) are reflected explicitly — the plane normal is negated and
-    /// the arc's start angle is re-derived from its mirrored start point (`app_drawing::mirror_curves`); kinds with no honest reflection (`Text`,
-    /// `Shape`, `Opaque`, `MultiLeader`) still refuse the whole command.
+    /// Mirror a set of selected refs across the line through `axis_start` and `axis_end`, keeping the originals and adding mirrored copies (MIRROR, spec F-EDIT). Same interaction shape as `Copy`. `Arc`/`Ellipse` (including elliptical arcs) are reflected explicitly — the plane normal is negated and the arc's start angle is re-derived from its mirrored start point (`app_drawing::mirror_curves`); kinds with no honest reflection (`Text`, `Shape`, `Opaque`, `MultiLeader`) still refuse the whole command.
     Mirror {
         refs: Vec<SelectionRef>,
         axis_start: Point3,
@@ -995,6 +993,8 @@ pub enum CommandPayload {
     SheetList(crate::PaperTableInput),
     /// `MATLIST <x> <y>`: one paper material list (Work-only).
     MatList(crate::PaperTableInput),
+    /// `BIMTABLE <x> <y>`: one paper BIM component schedule (Work-only).
+    BimTable(crate::PaperTableInput),
     /// 3D primitive construction; see [`SolidPrimitiveCommand`].
     Solid(SolidPrimitiveCommand),
 }

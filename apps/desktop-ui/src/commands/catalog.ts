@@ -193,4 +193,8 @@ export const COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.freeze([
   // catalogue to chrome-local dialog selectors; appended last so no shipped row
   // moves.
   ...MATERIALS_DIALOG_COMMAND_CATALOG,
+  // The static paper BIM schedule (`BIMTABLE <x> <y>`): a real paper write
+  // dispatched by the BIM Schedules tray panel. Appended last so no shipped row
+  // moves.
+  { id: 'BIMTABLE', labelKey: 'draw.kind.bimtable', icon: 'table', group: 'annotate' },
 ]);
