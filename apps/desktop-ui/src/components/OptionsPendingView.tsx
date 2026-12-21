@@ -1,5 +1,4 @@
-// Disabled official page layouts for Options pages without full host backing,
-// plus the text-only omitted-content notice for the remaining real page.
+// Disabled official page layouts for Options pages without full host backing.
 //
 // Every placeholder renders a native control in its official group box and
 // column, disabled and carrying the same short "Unavailable" reason (tooltip +
@@ -7,7 +6,6 @@
 // parity pages additionally place their existing real rows inside those group
 // positions through the `renderReal` callback handed in by the dialog.
 import React from 'react';
-import { Icon } from '../icons.tsx';
 import type { Translator } from '../i18n.ts';
 import { PENDING_UNAVAILABLE_KEY } from '../options/options-pending.ts';
 import type {
@@ -17,8 +15,6 @@ import type {
   PendingGroupField,
   PendingPage,
 } from '../options/options-pending.ts';
-import { OMITTED_BODY_KEY, OMITTED_TITLE_KEY } from '../options/options-omitted.ts';
-import type { OmittedPage } from '../options/options-omitted.ts';
 
 const PENDING_ID_PREFIX = 'options-pending';
 
@@ -198,9 +194,10 @@ function PendingFieldRow({ page, group, field, t, renderReal }: {
   const reference = t(field.referenceKey);
   const reason = <PendingReason id={`${id}-reason`} text={reference} />;
   const control = <PendingControl page={page} group={group} field={field} t={t} />;
+  const nestedClass = field.nested ? ' options-pending__field--nested' : '';
   if (field.kind === 'button') {
     return (
-      <div className="options-pending__field options-pending__field--button" data-pending="true" data-pending-field={field.id}>
+      <div className={`options-pending__field options-pending__field--button${nestedClass}`} data-pending="true" data-pending-field={field.id}>
         {control}
         {reason}
       </div>
@@ -208,7 +205,7 @@ function PendingFieldRow({ page, group, field, t, renderReal }: {
   }
   if (field.kind === 'checkbox' || field.kind === 'radio') {
     return (
-      <div className="options-pending__field" data-pending="true" data-pending-field={field.id}>
+      <div className={`options-pending__field${nestedClass}`} data-pending="true" data-pending-field={field.id}>
         <label className="options-pending__check" htmlFor={id}>
           {control}
           <span>{label}</span>
@@ -219,7 +216,7 @@ function PendingFieldRow({ page, group, field, t, renderReal }: {
   }
   if (field.kind === 'radio_group' || field.kind === 'list') {
     return (
-      <div className="options-pending__field options-pending__field--stack" data-pending="true" data-pending-field={field.id}>
+      <div className={`options-pending__field options-pending__field--stack${nestedClass}`} data-pending="true" data-pending-field={field.id}>
         {field.kind === 'radio_group'
           ? <span id={`${id}-label`} className="options-pending__label">{label}</span>
           : <label className="options-pending__label" htmlFor={id}>{label}</label>}
@@ -232,7 +229,7 @@ function PendingFieldRow({ page, group, field, t, renderReal }: {
     // A drop-down whose own current choice names the setting hides the extra
     // label; every other drop-down shows its label above the control.
     return (
-      <div className="options-pending__field options-pending__field--stack" data-pending="true" data-pending-field={field.id}>
+      <div className={`options-pending__field options-pending__field--stack${nestedClass}`} data-pending="true" data-pending-field={field.id}>
         {field.hideLabel
           ? null
           : <label className="options-pending__label" htmlFor={id}>{label}</label>}
@@ -242,7 +239,7 @@ function PendingFieldRow({ page, group, field, t, renderReal }: {
     );
   }
   return (
-    <div className="options-pending__field" data-pending="true" data-pending-field={field.id}>
+    <div className={`options-pending__field${nestedClass}`} data-pending="true" data-pending-field={field.id}>
       <label className="options-pending__label" htmlFor={id}>{label}</label>
       {control}
       {reason}
@@ -362,43 +359,6 @@ export function PendingPageView({ page, tabLabel, t, renderReal }: {
           <PendingActions actions={page.actions} placement={placement} t={t} />
         ) : null}
       </div>
-    </section>
-  );
-}
-
-/**
- * The omitted-content notice for a real settings page: the remaining official
- * group and field names this build has no setting for. It renders text only (no
- * controls, no stored values); the rows above it are the page's real settings.
- */
-export function OmittedNotice({ page, t }: {
-  readonly page: OmittedPage;
-  readonly t: Translator;
-}) {
-  return (
-    <section
-      className="options-pending options-omitted"
-      aria-label={t(OMITTED_TITLE_KEY)}
-      data-pending="true"
-      data-omitted="true"
-      data-omitted-page={page.tab}
-    >
-      <p className="options-pending__title">
-        <Icon name="info" size={13} />
-        <span>{t(OMITTED_TITLE_KEY)}</span>
-      </p>
-      <p className="options-pending__body">{t(OMITTED_BODY_KEY)}</p>
-      <p className="options-pending__note">{t(page.noteKey)}</p>
-      {page.groups.map(group => (
-        <section
-          key={group.id}
-          className="options-pending__group"
-          data-omitted-group={group.id}
-        >
-          <h4 className="options-pending__group-title">{t(group.labelKey)}</h4>
-          <p className="options-pending__body">{t(group.fieldsKey)}</p>
-        </section>
-      ))}
     </section>
   );
 }

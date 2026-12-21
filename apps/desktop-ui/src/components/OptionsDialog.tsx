@@ -68,8 +68,7 @@ import {
 } from '../options/options.ts';
 import type { OptionTab, OptionsDraft, SettingsSnapshot } from '../options/options.ts';
 import { pageHasRealFields, pendingTab } from '../options/options-pending.ts';
-import { omittedPage } from '../options/options-omitted.ts';
-import { OmittedNotice, PendingPageView } from './OptionsPendingView.tsx';
+import { PendingPageView } from './OptionsPendingView.tsx';
 import {
   DIALOG_FOOT,
   OPTIONS_CONTENT,
@@ -374,9 +373,8 @@ export function OptionsDialog({ onClose, closeFailure }: OptionsDialogProps) {
   };
   // The pending page body is a disabled official layout: the shells (`system`,
   // `profiles`) render only it, and the mixed `files` page renders its real
-  // fonts rows above it. The six parity pages render their real rows inside the
-  // grouped layout through `renderRealField`. `modeling3d` renders its real
-  // ZOOMWHEEL row above the text-only omitted notice instead.
+  // fonts rows above it. The seven parity pages (including `modeling3d`)
+  // render their real rows inside the grouped layout through `renderRealField`.
   const pending = pendingEntry ? (
     <PendingPageView
       page={pendingEntry.page}
@@ -386,10 +384,6 @@ export function OptionsDialog({ onClose, closeFailure }: OptionsDialogProps) {
     />
   ) : null;
   const groupedPage = pendingEntry ? pageHasRealFields(pendingEntry.page) : false;
-  // 3D Modeling keeps a text-only statement naming the options that are
-  // unavailable; it adds no controls and no stored value.
-  const omittedEntry = omittedPage(tab);
-  const omitted = omittedEntry ? <OmittedNotice page={omittedEntry} t={t} /> : null;
   const drawingName = typeof documentLabel === 'string' && documentLabel.trim().length > 0
     ? documentLabel
     : null;
@@ -513,7 +507,6 @@ export function OptionsDialog({ onClose, closeFailure }: OptionsDialogProps) {
                 );
               })}
               {pending}
-              {omitted}
             </>
           )}
         </div>

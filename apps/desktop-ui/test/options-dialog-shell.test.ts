@@ -218,7 +218,7 @@ test('the unmodelled shells render official disabled placeholders plus the pendi
   assert.ok(dialog.includes('page={pendingEntry.page}'));
   assert.ok(dialog.includes('tabLabel={tabEntry ? t(tabEntry.labelKey) : \'\'}'));
   const start = pendingView.indexOf('const PENDING_ID_PREFIX');
-  const end = pendingView.indexOf('export function OmittedNotice');
+  const end = pendingView.length;
   assert.ok(start >= 0 && end > start, 'the pending placeholder components are present');
   const pendingSource = pendingView.slice(start, end);
   assert.ok(pendingSource.includes('disabled'), 'pending placeholders are disabled');
@@ -347,9 +347,9 @@ test('the dialog and its new model modules carry no hardcoded CJK', async () => 
   for (const file of [
     'components/OptionsDialog.tsx',
     'components/OptionsPendingView.tsx',
-    'options/options-omitted.ts',
     'options/options-pending.ts',
     'options/options-pending-fields.ts',
+    'options/options-pending-modeling3d.ts',
     'options/options-tables.ts',
     'options/options-draft.ts',
     'options/options.ts',

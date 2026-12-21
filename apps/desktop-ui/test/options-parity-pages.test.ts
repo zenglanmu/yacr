@@ -1,5 +1,5 @@
-// Official grouped parity for the six remaining Options pages: Display, Open
-// and Save, Plot and Publish, User Preferences, Drafting, Selection.
+// Official grouped parity for the seven Options pages: Display, Open and Save,
+// Plot and Publish, User Preferences, Drafting, 3D Modeling, Selection.
 //
 // Each page is two official group-box columns. Its existing real settings rows
 // keep their read/write/validation path and are placed back in their official
@@ -15,13 +15,12 @@ import {
   pendingTab,
 } from '../src/options/options-pending.ts';
 import { OPTIONS_FIELDS, fieldsForTab } from '../src/options/options.ts';
-import { omittedPage } from '../src/options/options-omitted.ts';
 import { readCatalog, readModule } from './helpers.ts';
 
 const zh = await readCatalog('zh-CN');
 const en = await readCatalog('en');
 
-const PARITY_TABS = ['display', 'openSave', 'plot', 'user', 'drafting', 'selection'];
+const PARITY_TABS = ['display', 'openSave', 'plot', 'user', 'drafting', 'modeling3d', 'selection'];
 
 const COLUMNS = {
   display: [
@@ -50,6 +49,10 @@ const COLUMNS = {
       'drafting_tooltip_appearance', 'lights_glyph_settings', 'cameras_glyph_settings',
       'navigation', 'touch_gestures',
     ],
+  ],
+  modeling3d: [
+    ['crosshairs_3d', 'display_tools_in_viewport'],
+    ['objects_3d', 'navigation_3d', 'dynamic_input'],
   ],
   selection: [
     ['pickbox_size', 'selection_modes', 'ribbon_options', 'selection_aids'],
@@ -82,6 +85,9 @@ const GROUP_LABELS = {
     'Drafting Tooltip Settings...', 'Lights Glyph Settings...', 'Cameras Glyph Settings...',
     '3D Navigation', 'Touch Gestures',
   ],
+  modeling3d: [
+    '3D Crosshairs', 'Display Tools in Viewport', '3D Objects', '3D Navigation', 'Dynamic Input',
+  ],
   selection: [
     'Pickbox size', 'Selection modes', 'Ribbon options', 'Selection Aids',
     'Grip size', 'Grips', 'Preview',
@@ -102,6 +108,7 @@ const REAL_SLOTS = {
     'snapEnabled', 'snapSpacing', 'orbitSensitivity', 'orbitPoleMode',
     'pinchPanDeadzone', 'pinchZoomDeadzone', 'pinchSwitchChannel',
   ],
+  modeling3d: ['zoomWheel'],
   selection: ['pickboxSize', 'gripSize', 'gripObjLimit', 'hoverPreview', 'apertureSize', 'leftDragPans'],
 };
 
@@ -153,6 +160,22 @@ const PLACEHOLDER_ORDER = {
     'display_autotrack_tooltip', 'automatic', 'shift_to_acquire', 'aperture_size',
     'drafting_tooltip_appearance', 'lights_glyph_settings', 'cameras_glyph_settings',
   ],
+  modeling3d: [
+    'show_z_axis_in_crosshairs', 'label_axes_in_standard_crosshairs',
+    'show_labels_for_dynamic_ucs', 'crosshair_labels',
+    'custom_label_x', 'custom_label_y', 'custom_label_z',
+    'display_the_viewcube',
+    'viewcube_2d_wireframe', 'viewcube_all_other_visual_styles',
+    'display_the_ucs_icon',
+    'ucs_icon_2d_wireframe', 'ucs_icon_all_other_visual_styles',
+    'display_the_viewport_controls',
+    'visual_style_while_creating_3d_objects',
+    'deletion_control_while_creating_3d_objects',
+    'u_isolines', 'v_isolines', 'maximum_point_cloud_points_per_drawing_legacy',
+    'tessellation', 'mesh_primitives', 'surface_analysis',
+    'walk_and_fly', 'animation', 'viewcube', 'steering_wheel',
+    'show_z_field_for_pointer_input',
+  ],
   selection: [
     'noun_verb_selection', 'shift_to_add', 'object_grouping', 'associative_hatch',
     'implied_windowing', 'press_and_drag_object', 'press_and_drag_lasso',
@@ -183,7 +206,7 @@ function placeholders(page) {
   return effectiveFields(page).filter(entry => entry.kind !== 'real');
 }
 
-test('the six parity pages are two-column official layouts with no omitted notice', () => {
+test('the seven parity pages are two-column official layouts with no omitted notice', () => {
   for (const tab of PARITY_TABS) {
     const entry = pendingTab(tab);
     assert.ok(entry, `${tab} has a grouped layout`);
@@ -193,7 +216,6 @@ test('the six parity pages are two-column official layouts with no omitted notic
     assert.equal(page.noticeKey, undefined, `${tab} has no page-level notice`);
     assert.equal(page.actions, undefined, `${tab} has no action column`);
     assert.equal(pageHasRealFields(page), true, `${tab} carries real slots`);
-    assert.equal(omittedPage(tab), null, `${tab} has no long omitted notice`);
     assert.equal(PENDING_PAGES[tab], page);
     assert.equal(page.columns.length, 2, `${tab} has two columns`);
     assert.deepEqual(
@@ -216,6 +238,25 @@ test('the six parity pages are two-column official layouts with no omitted notic
       assert.ok(group.fields.length > 0, `${tab}/${group.id} has fields`);
     }
   }
+});
+
+test('no page keeps the old omitted-content notice or its catalog keys', async () => {
+  for (const catalog of [en, zh]) {
+    assert.equal(
+      Object.keys(catalog).some(key => key.startsWith('options.omitted.')),
+      false,
+      'the omitted-notice catalog keys are gone',
+    );
+  }
+  const dialog = await readModule('components/OptionsDialog.tsx');
+  const pendingView = await readModule('components/OptionsPendingView.tsx');
+  const css = await readModule('components/options.css');
+  for (const source of [dialog, pendingView]) {
+    assert.equal(source.includes('OmittedNotice'), false, 'the text-only notice component is gone');
+    assert.equal(source.includes('options-omitted'), false, 'the omitted-notice module is gone');
+  }
+  assert.equal(pendingView.includes('data-omitted'), false, 'no omitted-notice markup remains');
+  assert.equal(css.includes('options-omitted'), false, 'the omitted-notice CSS is gone');
 });
 
 test('every existing real row is placed once back inside its official group', () => {
@@ -278,6 +319,13 @@ test('real rows sit in their matching official groups', () => {
   assert.equal(groupOf('drafting', 'pinchPanDeadzone'), 'touch_gestures');
   assert.equal(groupOf('drafting', 'pinchZoomDeadzone'), 'touch_gestures');
   assert.equal(groupOf('drafting', 'pinchSwitchChannel'), 'touch_gestures');
+  // 3D Modeling: the one real setting is Reverse Mouse Wheel Zoom in 3D
+  // Navigation, at its official position before Walk and Fly.
+  assert.equal(groupOf('modeling3d', 'zoomWheel'), 'navigation_3d');
+  const navigation = pendingTab('modeling3d').page.groups.find(
+    group => group.id === 'navigation_3d',
+  );
+  assert.deepEqual(navigation.fields[0], { id: 'zoomWheel', kind: 'real', fieldId: 'zoomWheel' });
   // Selection: pickbox, grip size, grip limit and hover preview in their
   // official groups; the aux pointer rows in Selection Aids.
   assert.equal(groupOf('selection', 'pickboxSize'), 'pickbox_size');
@@ -372,6 +420,26 @@ test('official control shapes and select choices match the reference page', () =
   assert.equal(byId('drafting', 'automatic').kind, 'radio');
   assert.equal(byId('drafting', 'aperture_size').kind, 'text');
   assert.equal(byId('drafting', 'drafting_tooltip_appearance').kind, 'button');
+  // 3D Modeling.
+  assert.equal(byId('modeling3d', 'show_z_axis_in_crosshairs').kind, 'checkbox');
+  assert.equal(byId('modeling3d', 'crosshair_labels').kind, 'radio_group');
+  assert.deepEqual(
+    byId('modeling3d', 'crosshair_labels').choices.map(choice => en[choice.labelKey]),
+    ['Use X, Y, Z', 'Use N, E, z', 'Use Custom Labels'],
+  );
+  assert.equal(byId('modeling3d', 'custom_label_x').kind, 'text');
+  assert.equal(byId('modeling3d', 'display_the_viewcube').kind, 'checkbox');
+  assert.equal(byId('modeling3d', 'viewcube_2d_wireframe').kind, 'checkbox');
+  assert.equal(byId('modeling3d', 'viewcube_2d_wireframe').nested, true);
+  assert.equal(byId('modeling3d', 'ucs_icon_all_other_visual_styles').nested, true);
+  assert.equal(byId('modeling3d', 'visual_style_while_creating_3d_objects').kind, 'select');
+  assert.equal(byId('modeling3d', 'deletion_control_while_creating_3d_objects').kind, 'select');
+  assert.equal(byId('modeling3d', 'u_isolines').kind, 'text');
+  assert.equal(byId('modeling3d', 'maximum_point_cloud_points_per_drawing_legacy').kind, 'text');
+  assert.equal(byId('modeling3d', 'tessellation').kind, 'button');
+  assert.equal(byId('modeling3d', 'walk_and_fly').kind, 'button');
+  assert.equal(byId('modeling3d', 'steering_wheel').kind, 'button');
+  assert.equal(byId('modeling3d', 'show_z_field_for_pointer_input').kind, 'checkbox');
   // Selection.
   assert.equal(byId('selection', 'noun_verb_selection').kind, 'checkbox');
   assert.equal(byId('selection', 'window_selection_method').kind, 'select');
@@ -411,6 +479,9 @@ test('every parity layout key exists in both catalogs, with neutral bilingual co
   assert.equal(en['options.pending.plot.group.plot_offset'], 'Specify Plot Offset Relative To');
   assert.equal(en['options.pending.user.group.insertion_scale'], 'Insertion Scale');
   assert.equal(en['options.pending.drafting.group.object_snap_options'], 'Object Snap Options');
+  assert.equal(en['options.pending.modeling3d.group.navigation_3d'], '3D Navigation');
+  assert.equal(zh['options.pending.modeling3d.group.navigation_3d'], '三维导航');
+  assert.equal(en['options.pending.modeling3d.field.show_z_field_for_pointer_input'], 'Show Z Field for Pointer Input');
   assert.equal(en['options.pending.selection.group.selection_modes'], 'Selection modes');
   assert.equal(en['options.pending.selection.field.grip_colors'], 'Grip Colors...');
 });
@@ -420,10 +491,11 @@ test('the dialog puts real rows inside grouped layouts through the shared contro
   const pendingView = await readModule('components/OptionsPendingView.tsx');
   const model = await readModule('options/options-pending.ts');
   const primary = await readModule('options/options-pending-display-plot.ts');
+  const modeling3d = await readModule('options/options-pending-modeling3d.ts');
   const secondary = await readModule('options/options-pending-preferences.ts');
   const css = await readModule('components/options.css');
   assert.ok(model.includes('pageHasRealFields'));
-  for (const source of [model, primary, secondary]) {
+  for (const source of [model, primary, modeling3d, secondary]) {
     for (const write of ['cad_set_setting', 'writeAll', 'applyPayload', 'onChange', 'onClick']) {
       assert.equal(source.includes(write), false, `parity model mentions ${write}`);
     }
@@ -450,7 +522,7 @@ test('the dialog puts real rows inside grouped layouts through the shared contro
   assert.ok(pendingView.includes('options-pending__field--real'));
   assert.ok(pendingView.includes('renderReal={renderReal}'));
   const start = pendingView.indexOf('const PENDING_ID_PREFIX');
-  const end = pendingView.indexOf('export function OmittedNotice');
+  const end = pendingView.length;
   const pendingSource = pendingView.slice(start, end);
   for (const handler of ['onClick', 'onChange', 'onInput', 'onSubmit', 'onBlur', 'onFocus']) {
     assert.equal(pendingSource.includes(handler), false, `pending view carries ${handler}`);
@@ -459,5 +531,6 @@ test('the dialog puts real rows inside grouped layouts through the shared contro
   // stacks the columns.
   assert.match(css, /\.options-pending__field--real\s*\{[^}]*display:\s*block/);
   assert.match(css, /\.options-pending__field--real \.options-row\s*\{[^}]*padding:/);
+  assert.match(css, /\.options-pending__field--nested\s*\{[^}]*margin-left:/);
   assert.match(css, /:root\[data-layout="mobile"\] \.options-pending__columns\s*\{[^}]*flex-direction:\s*column/);
 });

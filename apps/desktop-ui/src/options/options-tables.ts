@@ -121,9 +121,9 @@ export interface OptionTab {
  * Plugins sits last, after the official settings tabs: it is the only tab whose
  * changes are not staged and restart-gated, so it must not read as one more
  * settings page. `system` and `profiles` are unmodelled shells; `files` keeps
- * the fonts rows and shows the pending statement for the rest of its official
- * groups, while `modeling3d` keeps the real ZOOMWHEEL row and states its
- * remaining official groups as an omitted notice.
+ * the fonts rows and shows the pending layout for the rest of its official
+ * groups, while `modeling3d` places the real ZOOMWHEEL row inside its grouped
+ * official layout.
  */
 export const OPTIONS_TABS: readonly OptionTab[] = Object.freeze<OptionTab[]>([
   { id: 'files', labelKey: 'options.tab.files', icon: 'open' },

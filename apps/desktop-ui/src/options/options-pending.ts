@@ -10,12 +10,12 @@
 // keys a page points at so tests can check both catalogs.
 //
 // `files` is a mixed page that renders its flat fonts rows above the disabled
-// layout; the six parity pages render their real rows inside the grouped layout
-// itself. `system` and `profiles` own no settings field at all. `modeling3d` is
-// a real page with its own text-only omitted notice, not a layout entry.
+// layout; the seven parity pages render their real rows inside the grouped
+// layout itself. `system` and `profiles` own no settings field at all.
 import { PENDING_PAGES as SHELL_PAGES } from './options-pending-fields.ts';
 import type { PendingPage, PendingTabId } from './options-pending-fields.ts';
 import { PRIMARY_PARITY_PAGES } from './options-pending-display-plot.ts';
+import { MODELING3D_PARITY_PAGE } from './options-pending-modeling3d.ts';
 import { SECONDARY_PARITY_PAGES } from './options-pending-preferences.ts';
 
 export {
@@ -51,6 +51,7 @@ export const PENDING_PAGE_ORDER: readonly PendingTabId[] = Object.freeze([
   'system',
   'user',
   'drafting',
+  'modeling3d',
   'selection',
   'profiles',
 ]);
@@ -59,6 +60,7 @@ export const PENDING_PAGE_ORDER: readonly PendingTabId[] = Object.freeze([
 export const PENDING_PAGES: Readonly<Record<PendingTabId, PendingPage>> = Object.freeze({
   ...SHELL_PAGES,
   ...PRIMARY_PARITY_PAGES,
+  modeling3d: MODELING3D_PARITY_PAGE,
   ...SECONDARY_PARITY_PAGES,
 });
 
@@ -71,6 +73,7 @@ export const PENDING_TABS: Readonly<Record<string, PendingTab>> = Object.freeze(
   system: Object.freeze({ page: PENDING_PAGES.system }),
   user: Object.freeze({ page: PENDING_PAGES.user }),
   drafting: Object.freeze({ page: PENDING_PAGES.drafting }),
+  modeling3d: Object.freeze({ page: PENDING_PAGES.modeling3d }),
   selection: Object.freeze({ page: PENDING_PAGES.selection }),
   profiles: Object.freeze({ page: PENDING_PAGES.profiles }),
 });
