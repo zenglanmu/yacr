@@ -21,11 +21,11 @@ use crate::design_center::{
 fn content_document() -> acadrust::CadDocument {
     let mut doc = acadrust::CadDocument::new();
 
+    // A dash + gap pair: the projected cycle is the sum of |element| lengths
+    // (0.5 + 0.25 = 0.75), matching the source pattern length.
     let mut dashed = acadrust::tables::LineType::new("DASHED");
-    dashed.elements = vec![acadrust::tables::LineTypeElement {
-        length: 0.5,
-        complex: None,
-    }];
+    dashed.add_element(acadrust::tables::LineTypeElement::dash(0.5));
+    dashed.add_element(acadrust::tables::LineTypeElement::space(0.25));
     dashed.pattern_length = 0.75;
     doc.line_types.add_or_replace(dashed);
 
@@ -120,7 +120,7 @@ fn a_real_dxf_projects_its_blocks_layers_linetypes_and_styles_read_only() {
         .iter()
         .find(|row| row.name == "DASHED")
         .expect("the DASHED linetype is projected");
-    assert_eq!(dashed.pattern, vec![0.5]);
+    assert_eq!(dashed.pattern, vec![0.5, -0.25]);
     assert!((dashed.cycle - 0.75).abs() < 1e-9);
     assert!(!dashed.complex);
 

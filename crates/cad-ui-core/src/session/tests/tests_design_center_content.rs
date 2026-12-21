@@ -169,29 +169,38 @@ fn the_design_center_content_request_round_trips_and_has_its_own_no_lane_marker(
 #[test]
 fn a_real_dxf_fixture_is_indexed_read_only_without_touching_the_drawing() {
     let session = files_session();
-    let revision_before = session
-        .core
-        .controller
-        .borrow()
-        .drawing()
-        .map(|drawing| drawing.revision());
+    // The shared test session starts with its demo document; a content read
+    // must leave that document (revision, entities, layers) untouched rather
+    // than replace or create a second one.
+    let snapshot_before = {
+        let controller = session.core.controller.borrow();
+        let drawing = controller
+            .drawing()
+            .expect("the test session starts with its demo document");
+        (
+            drawing.revision(),
+            drawing.entities().count(),
+            drawing.layers().count(),
+        )
+    };
     let answer = session
         .design_center_content("  /work/drawings/linetypes.dxf  ")
         .expect("the DXF fixture indexes");
-    let revision_after = session
-        .core
-        .controller
-        .borrow()
-        .drawing()
-        .map(|drawing| drawing.revision());
+    let snapshot_after = {
+        let controller = session.core.controller.borrow();
+        let drawing = controller
+            .drawing()
+            .expect("the open document is still there");
+        (
+            drawing.revision(),
+            drawing.entities().count(),
+            drawing.layers().count(),
+        )
+    };
 
     assert_eq!(
-        revision_before, revision_after,
-        "a content read never writes the drawing"
-    );
-    assert!(
-        session.core.controller.borrow().drawing().is_none(),
-        "the temporary import never creates a document in the session"
+        snapshot_before, snapshot_after,
+        "a content read never writes, replaces or creates the session document"
     );
     assert!(answer.read_only, "the answer declares itself read-only");
     assert_eq!(answer.path, "/work/drawings/linetypes.dxf");
