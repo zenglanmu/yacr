@@ -112,6 +112,13 @@ export const SHELL_ACTIONS = Object.freeze({
    * `MATLIST`, so the ribbon rows must not fire a value-less command.
    */
   drawingTables: 'drawingTables',
+  /**
+   * Opens the drawing Symbols tray panel. Chrome-local like the Drawing Tables
+   * panel: the panel owns the paper coordinates and text and sends the typed
+   * `BALLOON`/`DATUMFEATURE`/`GEOMTOL`/`SURFACEFINISH`/`HOLECALLOUT` lines, so
+   * the ribbon rows must not fire a value-less command.
+   */
+  drawingSymbols: 'drawingSymbols',
   // Opens the drawing View Palette tray panel. Chrome-local like the mates list:
   // the panel inserts a view through the existing `DRAWVIEW` spellings, so there
   // is no panel command of its own and no router token.

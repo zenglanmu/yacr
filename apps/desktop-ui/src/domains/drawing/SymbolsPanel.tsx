@@ -1,20 +1,28 @@
 // The drawing Symbols tray panel.
 //
-// Three already-implemented typed commands place static paper annotations:
-// `BALLOON <item> <x> <y>`, `DATUMFEATURE <letter> <x> <y>` and
-// `GEOMTOL <x> <y> <text>`. This panel is only a writer: it builds the line
-// through the pure builders in `symbols.ts` and dispatches it on the one
+// Five already-implemented typed commands place static paper annotations:
+// `BALLOON <item> <x> <y>`, `DATUMFEATURE <letter> <x> <y>`,
+// `GEOMTOL <x> <y> <text>`, `SURFACEFINISH <x> <y> <text>` and
+// `HOLECALLOUT <x> <y> <text>`. This panel is only a writer: it builds the
+// line through the pure builders in `symbols.ts` and dispatches it on the one
 // `cad_command` funnel, showing the host's refusal verbatim.
 //
 // Symbols are insertable only on a paper sheet; in model space the insert
 // buttons are disabled and the panel names the missing step instead of firing a
-// command the host refuses. The annotations are not associative and there is no
-// leader or symbol library, which the hint says once.
+// command the host refuses. The annotations are not associative, there is no
+// symbol library or hole chart, SURFACEFINISH just adds an 8 mm underline and
+// HOLECALLOUT just adds one short fixed leader; the hint says so once.
 import React, { useState } from 'react';
 import { useI18n, useShell } from '../../context.ts';
 import { invoke } from '../../host/invoke.ts';
 import { activeSpaceOf } from '../../cad/cad-status.ts';
-import { balloonCommand, datumFeatureCommand, geomTolCommand } from './symbols.ts';
+import {
+  balloonCommand,
+  datumFeatureCommand,
+  geomTolCommand,
+  holeCalloutCommand,
+  surfaceFinishCommand,
+} from './symbols.ts';
 
 /** The host's own sentence for a non-ack answer, never a re-worded refusal. */
 function refusalText(answer: unknown, command: string): string {
@@ -37,6 +45,8 @@ export function SymbolsPanelBody() {
   const [item, setItem] = useState('1');
   const [letter, setLetter] = useState('A');
   const [text, setText] = useState('0.05');
+  const [finishText, setFinishText] = useState('Ra 3.2');
+  const [holeText, setHoleText] = useState('M6 x 1 - 6H');
   const [error, setError] = useState('');
 
   const run = async (command: string | null) => {
@@ -126,6 +136,42 @@ export function SymbolsPanelBody() {
         onClick={() => void run(geomTolCommand(x, y, text))}
       >
         {t('drawing.symbols.geomtol')}
+      </button>
+
+      <label className="drawing-fields__field">
+        <span>{t('drawing.symbols.surface_text')}</span>
+        <input
+          type="text"
+          maxLength={64}
+          value={finishText}
+          onChange={event => setFinishText(event.currentTarget.value)}
+        />
+      </label>
+      <button
+        type="button"
+        className="assembly-mates__apply-button"
+        disabled={!canInsert}
+        onClick={() => void run(surfaceFinishCommand(x, y, finishText))}
+      >
+        {t('drawing.symbols.surface')}
+      </button>
+
+      <label className="drawing-fields__field">
+        <span>{t('drawing.symbols.hole_text')}</span>
+        <input
+          type="text"
+          maxLength={128}
+          value={holeText}
+          onChange={event => setHoleText(event.currentTarget.value)}
+        />
+      </label>
+      <button
+        type="button"
+        className="assembly-mates__apply-button"
+        disabled={!canInsert}
+        onClick={() => void run(holeCalloutCommand(x, y, holeText))}
+      >
+        {t('drawing.symbols.hole')}
       </button>
     </div>
   );

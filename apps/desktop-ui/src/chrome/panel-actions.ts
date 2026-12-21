@@ -52,6 +52,10 @@ export const PANEL_ACTIONS: Readonly<Record<string, () => void>> = Object.freeze
   // The drawing table rows: show the tray and open the panel that owns the x/y
   // coordinates; it dispatches `WELDCUTLIST`/`SHEETLIST`/`MATLIST`.
   drawingTables: () => focusTrayPanel('drawing.tables'),
+  // The drawing symbol rows: show the tray and open the panel that owns the
+  // paper coordinates and text; it dispatches `BALLOON`/`DATUMFEATURE`/
+  // `GEOMTOL`/`SURFACEFINISH`/`HOLECALLOUT`.
+  drawingSymbols: () => focusTrayPanel('drawing.symbols'),
   // The drawing View Palette (Insert > Model View and the Drawing tab): show the
   // tray and open the standard-view panel, which dispatches `DRAWVIEW`.
   viewPalette: () => focusTrayPanel('drawing.view_palette'),

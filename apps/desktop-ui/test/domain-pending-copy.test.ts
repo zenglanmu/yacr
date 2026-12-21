@@ -16,6 +16,8 @@ const KEYS = [
   'mechanical.pending.constraint',
   'mechanical.pending.assembly',
   'draw.kind.massprop.hint',
+  'drawing.symbols.hint',
+  'concept.components.replace_hint',
 ] as const;
 
 const PRODUCT_NAME = /AutoCAD|2024|SolidWorks|SketchUp|Revit/i;
@@ -44,6 +46,10 @@ test('bim.pending.kernel names what stays unimplemented instead of denying live 
   );
   assert.match(en['bim.pending.kernel'], /railings, openings/i);
   assert.match(en['bim.pending.kernel'], /are not implemented/i);
+  assert.match(en['bim.pending.kernel'], /the Schedules panel and BIMEXPORT <path\.csv> are real/i);
+  assert.match(zh['bim.pending.kernel'], /Schedules 面板与 BIMEXPORT <path\.csv> 也是真实能力/);
+  assert.doesNotMatch(en['bim.pending.kernel'], /tags\/legends\/schedules/i);
+  assert.doesNotMatch(zh['bim.pending.kernel'], /标记\/图例\/明细/);
   assert.doesNotMatch(
     en['bim.pending.kernel'],
     /the BIM element kernel \(walls, doors\/windows, families, rebar, rooms, worksharing\) is not implemented/i,

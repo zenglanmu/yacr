@@ -55,6 +55,14 @@ test('the domain tables name the reference-profile additions, and DATUMPLANE ove
   assert.equal(commandAllowedInDomain('DATUMPLANE', 'concept'), false);
   assert.equal(commandAllowedInDomain('DATUMPLANE', 'bim'), true);
   assert.equal(commandAllowedInDomain('DATUMPLANE', 'mechanical'), true);
+  // A second real overlap: replacing a selected component with a named block
+  // definition is shared by the concept Components panel and the mechanical
+  // Replace Component panel.
+  assert.deepEqual(commandOwnerDomains('REPLACECOMPONENT'), ['concept', 'mechanical']);
+  assert.equal(commandAllowedInDomain('REPLACECOMPONENT', 'cad2d'), false);
+  assert.equal(commandAllowedInDomain('REPLACECOMPONENT', 'bim'), false);
+  assert.equal(commandAllowedInDomain('REPLACECOMPONENT', 'concept'), true);
+  assert.equal(commandAllowedInDomain('REPLACECOMPONENT', 'mechanical'), true);
   // BIM's walkthrough and the concept Walk tool are the same selector.
   assert.deepEqual(commandOwnerDomains('WALK'), ['bim', 'concept']);
   // Multi-word forms resolve by their base name; a shared base stays shared.
@@ -87,24 +95,29 @@ test('the BIM expansion selectors are BIM-owned while AREA/SPACE stay shared', (
   }
 });
 
-test('every concept-owned selector is concept-only (WALK also belongs to BIM)', () => {
+test('every concept-owned selector is concept-only (WALK and REPLACECOMPONENT are the overlaps)', () => {
   // The table itself is the list; iterating it means a newly appended concept
-  // command cannot ship without the domain gate noticing. `WALK` is the one
-  // documented overlap (BIM's walkthrough and SketchUp's Walk are the same
-  // selector), so it is the only row allowed to resolve into another profile.
+  // command cannot ship without the domain gate noticing. `WALK` (BIM's
+  // walkthrough and SketchUp's Walk are the same selector) and
+  // `REPLACECOMPONENT` (shared with mechanical) are the documented overlaps, so
+  // they are the only rows allowed to resolve into another profile.
+  const overlaps = new Set(['WALK', 'REPLACECOMPONENT']);
   const concept = DOMAIN_COMMANDS.concept;
   assert.ok(concept.size >= 20, `the concept table lost rows: ${concept.size}`);
   for (const command of concept) {
     assert.ok(commandOwnerDomains(command).includes('concept'), command);
     assert.equal(commandAllowedInDomain(command, 'concept'), true, command);
     assert.equal(commandAllowedInDomain(command, 'cad2d'), false, `${command} must not run in cad2d`);
-    if (command !== 'WALK') {
+    if (!overlaps.has(command)) {
       assert.equal(commandAllowedInDomain(command, 'bim'), false, `${command} must not run in bim`);
       assert.equal(commandAllowedInDomain(command, 'mechanical'), false, `${command} must not run in mechanical`);
       assert.deepEqual(commandOwnerDomains(command), ['concept'], command);
     }
   }
   assert.deepEqual(commandOwnerDomains('WALK'), ['bim', 'concept']);
+  assert.deepEqual(commandOwnerDomains('REPLACECOMPONENT'), ['concept', 'mechanical']);
+  assert.equal(commandAllowedInDomain('REPLACECOMPONENT', 'bim'), false);
+  assert.equal(commandAllowedInDomain('REPLACECOMPONENT', 'mechanical'), true);
   // The multi-word concept selectors keep their exact key rather than being
   // split into a shared base (`CAMERA` stays shared; only `CAMERA TWO-POINT`
   // is concept-owned).
@@ -125,7 +138,7 @@ test('an alias inherits its target domain', () => {
 });
 
 test('admission refuses another domain command and keeps the shared base', () => {
-  setCommandCatalog(['LINE', 'WALL', 'MAKEDRAWING', 'FOLLOWME', 'DATUMPLANE']);
+  setCommandCatalog(['LINE', 'WALL', 'MAKEDRAWING', 'FOLLOWME', 'DATUMPLANE', 'REPLACECOMPONENT']);
   assert.deepEqual(admitCommandText('LINE', { status: DOC, domain: 'cad2d' }), {
     kind: 'admitted', command: 'LINE', reasonKey: null,
   });
@@ -138,6 +151,10 @@ test('admission refuses another domain command and keeps the shared base', () =>
   assert.equal(admitCommandText('DATUMPLANE', { status: DOC, domain: 'bim' }).kind, 'admitted');
   assert.equal(admitCommandText('DATUMPLANE', { status: DOC, domain: 'mechanical' }).kind, 'admitted');
   assert.equal(admitCommandText('DATUMPLANE', { status: DOC, domain: 'concept' }).reasonKey, 'command.domain');
+  assert.equal(admitCommandText('REPLACECOMPONENT Widget', { status: DOC, domain: 'concept' }).kind, 'admitted');
+  assert.equal(admitCommandText('REPLACECOMPONENT Widget', { status: DOC, domain: 'mechanical' }).kind, 'admitted');
+  assert.equal(admitCommandText('REPLACECOMPONENT Widget', { status: DOC, domain: 'cad2d' }).reasonKey, 'command.domain');
+  assert.equal(admitCommandText('REPLACECOMPONENT Widget', { status: DOC, domain: 'bim' }).reasonKey, 'command.domain');
   // No domain keeps the historical host-only admission (the pure helper path).
   assert.equal(admitCommandText('WALL', { status: DOC }).kind, 'admitted');
 });

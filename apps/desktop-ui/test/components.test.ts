@@ -1,5 +1,5 @@
-// The Components panel's two actions: both are the ordinary typed selectors,
-// with the block name supplied up front.
+// The Components panel's four actions: all are the ordinary typed selectors,
+// with the block name supplied up front where the command takes one.
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -8,9 +8,10 @@ import {
   componentDefineCommand,
   componentInsertCommand,
   componentMakeUniqueCommand,
+  componentReplaceCommand,
 } from '../src/domains/concept/components.ts';
 import { admitCommandText, setCommandCatalog } from '../src/commands/commands.ts';
-import { HOST_NAMES, readModule } from './helpers.ts';
+import { HOST_NAMES, readCatalog, readModule } from './helpers.ts';
 
 setCommandCatalog(HOST_NAMES);
 
@@ -47,6 +48,16 @@ test('make unique dispatches the bare MAKEUNIQUE selector', () => {
   assert.equal(componentMakeUniqueCommand(), 'MAKEUNIQUE');
 });
 
+test('replace selected dispatches the typed REPLACECOMPONENT selector', () => {
+  assert.equal(componentReplaceCommand('Widget'), 'REPLACECOMPONENT Widget');
+  assert.equal(componentReplaceCommand('  Cabin  '), 'REPLACECOMPONENT Cabin');
+  // Spaces inside the block name are legal: the host takes the trimmed tail.
+  assert.equal(componentReplaceCommand('Cabin Two'), 'REPLACECOMPONENT Cabin Two');
+  for (const value of ['', '   ', 'A\nB', 'A\rB', null, undefined]) {
+    assert.equal(componentReplaceCommand(value), null, JSON.stringify(value));
+  }
+});
+
 test('the component actions pass chrome admission verbatim', () => {
   for (const line of [
     componentInsertCommand('Widget'),
@@ -54,14 +65,57 @@ test('the component actions pass chrome admission verbatim', () => {
     componentDefineCommand('Cabin'),
     componentDefineCommand('My Block'),
     componentMakeUniqueCommand(),
+    componentReplaceCommand('Widget'),
+    componentReplaceCommand('Cabin Two'),
   ]) {
     assert.ok(line);
-    assert.deepEqual(admitCommandText(line, { status: LOADED }), {
+    assert.deepEqual(admitCommandText(line, { status: LOADED, domain: 'concept' }), {
       kind: 'admitted',
       command: line,
       reasonKey: null,
     });
   }
+});
+
+test('the Components panel exposes Replace selected and shows the host refusal verbatim', async () => {
+  const source = await readModule('domains/ui/tray-bodies.tsx');
+  // The Replace button per block definition uses the typed builder and the
+  // shared chrome admission check.
+  assert.match(source, /componentReplaceCommand\(block\.name\)/);
+  assert.match(source, /shell\.canCommand\('REPLACECOMPONENT'\)/);
+  assert.match(source, /selectionCount\(shell\.status\?\.selection\)/);
+  assert.match(source, /selected > 0/);
+  assert.match(source, /disabled=\{replaceCommand === null \|\| !canReplace\}/);
+  assert.match(source, /concept\.components\.replace_no_selection/);
+  assert.match(source, /concept\.components\.replace_invalid/);
+  assert.match(source, /t\('concept\.components\.replace'\)/);
+  // It calls the real cad_command and displays the host's own refusal sentence.
+  assert.match(source, /invoke\('cad_command', \{ command \}\)/);
+  assert.match(source, /refusalText\(answer, command\)/);
+  assert.match(source, /role="alert"/);
+});
+
+test('the replace copy is bilingual, names no reference product and states the boundary', async () => {
+  const keys = [
+    'concept.components.replace',
+    'concept.components.replace_hint',
+    'concept.components.replace_no_selection',
+    'concept.components.replace_invalid',
+  ];
+  for (const locale of ['zh-CN', 'en']) {
+    const catalog = await readCatalog(locale);
+    for (const key of keys) {
+      assert.equal(typeof catalog[key], 'string', `${locale} is missing ${key}`);
+      assert.ok(catalog[key].trim().length > 0, `${locale} ${key} is empty`);
+      assert.doesNotMatch(catalog[key], /AutoCAD|2024|SolidWorks|SketchUp|Revit/i, `${locale} ${key} names a product`);
+    }
+  }
+  const en = await readCatalog('en');
+  const zh = await readCatalog('zh-CN');
+  assert.match(en['concept.components.replace_hint'], /REPLACECOMPONENT/);
+  assert.match(en['concept.components.replace_hint'], /External-file replacement, a block gallery and replacing every reference by block name are not modelled/);
+  assert.match(zh['concept.components.replace_hint'], /REPLACECOMPONENT/);
+  assert.match(zh['concept.components.replace_hint'], /外部文件替换、块画廊以及按块名替换全图引用尚未建模/);
 });
 
 test('the Components panel dispatches its three builders through the shared funnel', async () => {

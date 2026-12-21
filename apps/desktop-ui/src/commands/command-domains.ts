@@ -10,7 +10,9 @@
 // refused in every other domain by `admitCommandText`; a command absent from all
 // three tables is the shared base and runs everywhere. `DATUMPLANE` appears in
 // both BIM and mechanical because both reference profiles use reference planes;
-// it is one command, not a copy.
+// `REPLACECOMPONENT` appears in both concept and mechanical because both
+// profiles replace a selected component instance with a named block definition;
+// each overlap is one command, not a copy.
 //
 // This is the frontend's admission table (the user-directed scope for now); the
 // host still accepts the names it always accepted. The one funnel
@@ -59,6 +61,9 @@ const CONCEPT_COMMANDS = set([
   'PAINT', 'SOFTENEDGES', 'SHADOWS', 'FOG', 'SCENE', 'TEXT3D',
   'FLIP', 'GUIDE', 'WALK', 'LOOKAROUND', 'MATCHPHOTO', 'OVERLAYS',
   'MAKE2D', 'PIE', 'PROTRACTOR', 'ARC2POINT',
+  // Shared with mechanical: replace the selected component instance(s) with a
+  // named block definition (the concept Components panel's Replace selected).
+  'REPLACECOMPONENT',
   'CAMERA TWO-POINT', 'CAMERA WALK', 'DIST GUIDE', 'PROTRACTOR GUIDE',
 ]);
 
@@ -119,7 +124,8 @@ function canonicalKeys(id: unknown): { readonly exact: string; readonly base: st
  * The domains that own `id`, in profile order.
  *
  * An empty answer means the command is part of the shared base and may run in
- * every profile. More than one owner is a real overlap (`DATUMPLANE`).
+ * every profile. More than one owner is a real overlap (`DATUMPLANE` with BIM
+ * and mechanical; `REPLACECOMPONENT` with concept and mechanical).
  */
 export function commandOwnerDomains(id: unknown): readonly DomainId[] {
   const { exact, base } = canonicalKeys(id);

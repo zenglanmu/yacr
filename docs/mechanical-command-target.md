@@ -1,15 +1,19 @@
 # Mechanical real-command target
 
-**Baseline (2026-12-20):** 108 distinct real commands are surfaced by the
+**Baseline (2026-12-21):** 115 distinct real commands are surfaced by the
 mechanical ribbon, menu and heads-up toolbar (`test/mechanical-entrypoints.test.ts`).
-The 2026-12-14 baseline was 107; the shared File utilities panel gained the
-existing `DWGPROPS` entry on 2026-12-18, so the baseline moved by one shared
-command and no new mechanical tranche is counted here. The `mechanical.menu.slot`
-row now opens the real Sketch Slot panel (`SHELL_ACTIONS.slot`) instead of
-being pending; `SLOT` is dispatched by that panel and is not a direct
-ribbon/menu command item, so this entry-point count is unchanged.
+The 2026-12-20 baseline was 108; round34 (UI round 100) added the
+`mechanical.feature.primitives` panel with the seven exact-kernel primitives
+(`BOX`, `CONE`, `CYLINDER`, `SPHERE`, `TORUS`, `WEDGE`, `PYRAMID`). Those are
+shared-base command names, not new mechanical command IDs, so they widen the
+entry-point baseline by seven without adding to the progress ledger below (the
+same convention as the shared `DWGPROPS` entry on 2026-12-18, which moved the
+2026-12-14 baseline from 107 to 108). The `mechanical.menu.slot` row opens the
+real Sketch Slot panel (`SHELL_ACTIONS.slot`) instead of being pending; `SLOT`
+is dispatched by that panel and is not a direct ribbon/menu command item, so it
+does not change this entry-point count.
 
-**Target:** add **100 new real commands**, reaching 208 distinct real commands.
+**Target:** add **100 new real commands**, reaching 215 distinct real commands.
 
 ## What counts
 

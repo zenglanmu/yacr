@@ -5,7 +5,14 @@
 import React, { useState } from 'react';
 import { useI18n, useShell } from '../../context.ts';
 import { blocksOf } from '../../cad/cad-status.ts';
-import { componentDefineCommand, componentInsertCommand, componentMakeUniqueCommand } from '../concept/components.ts';
+import { selectionCount } from '../../cad/selection-wire.ts';
+import { invoke } from '../../host/invoke.ts';
+import {
+  componentDefineCommand,
+  componentInsertCommand,
+  componentMakeUniqueCommand,
+  componentReplaceCommand,
+} from '../concept/components.ts';
 import {
   DEFAULT_GUIDE_COLOR,
   DEFAULT_GUIDE_DASHED,
@@ -23,6 +30,18 @@ import { propertyRowLabel } from '../../properties/property-labels.ts';
 import { ThemeToggle } from '../../components/ThemeToggle.tsx';
 import { BIM_ACTION } from '../../ribbon/bim-panel.ts';
 import type { TrayPanel } from './slots.ts';
+
+/** The host's own sentence for a non-ack answer, never a re-worded refusal. */
+function refusalText(answer: unknown, command: string): string {
+  if (answer && typeof answer === 'object') {
+    const record = answer as Record<string, unknown>;
+    for (const key of ['error', 'reason', 'message']) {
+      const value = record[key];
+      if (typeof value === 'string' && value !== '') return value;
+    }
+  }
+  return command;
+}
 
 export function EntityInfoBody() {
   const { t } = useI18n();
@@ -55,8 +74,10 @@ export function ComponentsBody() {
   const { t } = useI18n();
   const shell = useShell();
   const [name, setName] = useState('');
+  const [replaceError, setReplaceError] = useState('');
   const documentLabel = shell.status?.documentLabel ?? null;
   const blocks = blocksOf(shell.status);
+  const selected = selectionCount(shell.status?.selection);
   if (documentLabel === null) {
     return <p className="concept-panel__hint">{t('concept.components.no_document')}</p>;
   }
@@ -64,9 +85,37 @@ export function ComponentsBody() {
   const canDefine = defineCommand !== null && shell.canCommand('BLOCK');
   const canInsert = shell.canCommand('INSERT');
   const canMakeUnique = shell.canCommand('MAKEUNIQUE');
+  // Replace acts on the current selection with the chosen block definition.
+  // The chrome only knows a selection exists; whether it is a component is the
+  // host's call, and its refusal sentence is shown verbatim below.
+  const canReplace = shell.canCommand('REPLACECOMPONENT') && selected > 0;
+
+  const replaceSelected = async (command: string | null) => {
+    setReplaceError('');
+    if (command === null) {
+      setReplaceError(t('concept.components.replace_invalid'));
+      return;
+    }
+    try {
+      const answer = await invoke('cad_command', { command });
+      if (!answer || (answer as { accepted?: unknown }).accepted !== true) {
+        throw new Error(refusalText(answer, command));
+      }
+    } catch (reason: unknown) {
+      setReplaceError(reason instanceof Error ? reason.message : String(reason));
+    }
+  };
+
   return (
     <>
       <p className="concept-panel__hint">{t('concept.components.hint')}</p>
+      <p className="concept-panel__hint">{t('concept.components.replace_hint')}</p>
+      {selected === 0 ? (
+        <p className="concept-panel__hint">{t('concept.components.replace_no_selection')}</p>
+      ) : null}
+      {replaceError !== '' ? (
+        <p className="concept-panel__hint" role="alert">{replaceError}</p>
+      ) : null}
       <div className="concept-scenes__save">
         <input
           type="text"
@@ -105,6 +154,7 @@ export function ComponentsBody() {
         <ul className="concept-rows">
           {blocks.slice(0, 12).map((block, index) => {
             const command = componentInsertCommand(block.name);
+            const replaceCommand = componentReplaceCommand(block.name);
             return (
               <li key={`${block.name ?? 'unnamed'}-${index}`}>
                 <span className="concept-rows__label">
@@ -123,6 +173,17 @@ export function ComponentsBody() {
                   }}
                 >
                   {t('concept.components.insert')}
+                </button>
+                <button
+                  type="button"
+                  className="concept-panel__action"
+                  title={t('concept.components.replace')}
+                  disabled={replaceCommand === null || !canReplace}
+                  onClick={() => {
+                    void replaceSelected(replaceCommand);
+                  }}
+                >
+                  {t('concept.components.replace')}
                 </button>
               </li>
             );
