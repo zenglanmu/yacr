@@ -287,7 +287,7 @@ test('Reload succeeds only from an accepted answer and refreshed host rows; fail
   );
 });
 
-test('both panels wire Reload, keep the other actions disabled, and the old reload refusal keys are gone', async () => {
+test('both panels wire Reload, bind stays disabled, and the old reload refusal keys are gone', async () => {
   const panel = await readModule('components/ReferencesPanel.tsx');
   const classic = await readModule('components/ClassicXrefPanel.tsx');
   const refs = await readModule('references/references.ts');
@@ -318,12 +318,8 @@ test('both panels wire Reload, keep the other actions disabled, and the old relo
     assert.equal(text.includes('reload_unsupported'), false,
       'the removed classicxref.reload_unsupported code is gone');
   }
-  assert.deepEqual(REFERENCE_DISABLED_ACTIONS.map(action => action.id), [
-    'attach', 'bind',
-  ]);
-  assert.deepEqual(CLASSIC_XREF_DISABLED_ACTIONS.map(action => action.id), [
-    'attach', 'bind',
-  ]);
+  assert.deepEqual(REFERENCE_DISABLED_ACTIONS.map(action => action.id), ['bind']);
+  assert.deepEqual(CLASSIC_XREF_DISABLED_ACTIONS.map(action => action.id), ['bind']);
   assert.equal(REFERENCE_ACTIONS.find(action => action.id === 'reload')?.refusalKey, null,
     'Reload is a live action, not a disabled footer button');
   const en = await readCatalog('en');

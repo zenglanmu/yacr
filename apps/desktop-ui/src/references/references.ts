@@ -10,16 +10,18 @@
 // re-reads the saved source file and rolls the whole reload back on any error),
 // Unload (`-XREF UNLOAD "<name>"`, one transaction/one undo step, keeping the
 // row/blocks/layers/members and only marking the reference `unloaded` so its
-// instances stop displaying) and Change Path (`-XREF PATH "<name>" "<newpath>"`,
+// instances stop displaying), Change Path (`-XREF PATH "<name>" "<newpath>"`,
 // which resolves, reads and merges the new source first and only then updates
 // the stored path, resolved path and content in one transaction/one undo step)
-// are real host commands; the panels submit them through the one command funnel
-// and re-read the host rows. This module itself never resolves a path, never
-// retries a load, never mutates a row and never invents a detached/reloaded/
-// unloaded/path-changed result: attach and bind still have no write API, so
-// those two stay disabled with their reasons. A row's `status` is a closed
-// machine value; the panel words it from the catalog and keeps the host's
-// stable reason code visible instead of inventing prose.
+// and Attach (`-XREF ATTACH "<name>" "<path>" ...`, which reads and merges a
+// new source and creates its row/instances in one transaction/one undo step)
+// are real host commands; the panels submit them through the one command
+// funnel and re-read the host rows. This module itself never resolves a path,
+// never retries a load, never mutates a row and never invents a
+// detached/reloaded/unloaded/path-changed/attached result: bind still has no
+// write API, so that one stays disabled with its reason. A row's `status` is a
+// closed machine value; the panel words it from the catalog and keeps the
+// host's stable reason code visible instead of inventing prose.
 import { referencesOf } from '../cad/cad-status.ts';
 import type { CadReferenceKind, CadReferenceStatus, CadStatus } from '../cad/cad-status.ts';
 
@@ -151,10 +153,11 @@ export interface ReferenceAction {
   readonly id: 'attach' | 'detach' | 'reload' | 'unload' | 'bind' | 'change_path';
   readonly labelKey: string;
   /**
-   * The disabled reason; `null` for the live per-row actions: Detach sends
-   * `-XREF DETACH "<name>"`, Reload sends `-XREF RELOAD "<name>"`, Unload
-   * sends `-XREF UNLOAD "<name>"` and Change Path sends
-   * `-XREF PATH "<name>" "<newpath>"` through the host command funnel.
+   * The disabled reason; `null` for the live actions: Attach sends
+   * `-XREF ATTACH "<name>" "<path>" ...` from its dialog, and the per-row
+   * actions send `-XREF DETACH "<name>"`, `-XREF RELOAD "<name>"`,
+   * `-XREF UNLOAD "<name>"` and `-XREF PATH "<name>" "<newpath>"` through the
+   * host command funnel.
    */
   readonly refusalKey: string | null;
 }
@@ -162,13 +165,14 @@ export interface ReferenceAction {
 /**
  * Every action the References panel knows about.
  *
- * Detach, Reload, Unload and Change Path are live on eligible rows (see
- * `xref-detach.ts`, `xref-reload.ts`, `xref-unload.ts` and
- * `xref-change-path.ts`); attach and bind have no host write API in this build,
- * so those two stay disabled with their reason instead of faking an edit.
+ * Attach is live through its dialog (see `xref-attach.ts`); Detach, Reload,
+ * Unload and Change Path are live on eligible rows (see `xref-detach.ts`,
+ * `xref-reload.ts`, `xref-unload.ts` and `xref-change-path.ts`); bind has no
+ * host write API in this build, so it stays disabled with its reason instead of
+ * faking an edit.
  */
 export const REFERENCE_ACTIONS: readonly ReferenceAction[] = Object.freeze([
-  { id: 'attach', labelKey: 'references.action.attach', refusalKey: 'references.refusal.attach' },
+  { id: 'attach', labelKey: 'references.action.attach', refusalKey: null },
   { id: 'detach', labelKey: 'references.action.detach', refusalKey: null },
   { id: 'reload', labelKey: 'references.action.reload', refusalKey: null },
   { id: 'unload', labelKey: 'references.action.unload', refusalKey: null },
@@ -180,7 +184,7 @@ export const REFERENCE_ACTIONS: readonly ReferenceAction[] = Object.freeze([
   },
 ]);
 
-/** The footer actions that stay disabled: everything except live Detach/Reload/Unload. */
+/** The footer actions that stay disabled: only bind remains without a write API. */
 export interface DisabledReferenceAction extends ReferenceAction {
   readonly refusalKey: string;
 }
@@ -191,7 +195,7 @@ export const REFERENCE_DISABLED_ACTIONS: readonly DisabledReferenceAction[] = Ob
 
 /** One classic-panel action that remains disabled in this build. */
 export interface ClassicXrefDisabledAction {
-  readonly id: 'attach' | 'bind';
+  readonly id: 'bind';
   readonly labelKey: string;
   readonly refusalKey: string;
   readonly code: string;
@@ -200,19 +204,13 @@ export interface ClassicXrefDisabledAction {
 /**
  * The classic panel's remaining disabled actions and their stable codes.
  *
- * Detach, Reload, Unload and Change Path are intentionally absent: all four are
- * the real per-row actions the two panels share (`-XREF DETACH "<name>"` /
- * `-XREF RELOAD "<name>"` / `-XREF UNLOAD "<name>"` /
- * `-XREF PATH "<name>" "<newpath>"`), while attach and bind still have no
- * wired panel write.
+ * Attach, Detach, Reload, Unload and Change Path are intentionally absent: they
+ * are live through the shared dialog/row actions (`-XREF ATTACH` /
+ * `-XREF DETACH "<name>"` / `-XREF RELOAD "<name>"` /
+ * `-XREF UNLOAD "<name>"` / `-XREF PATH "<name>" "<newpath>"`), while bind
+ * still has no wired panel write.
  */
 export const CLASSIC_XREF_DISABLED_ACTIONS: readonly ClassicXrefDisabledAction[] = Object.freeze([
-  {
-    id: 'attach',
-    labelKey: 'classicxref.action.attach',
-    refusalKey: 'classicxref.refusal.attach',
-    code: 'classicxref.attach_unsupported',
-  },
   {
     id: 'bind',
     labelKey: 'classicxref.action.bind',

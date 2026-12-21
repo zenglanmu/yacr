@@ -13,8 +13,11 @@
 // the host's refreshed rows (Detach drops the row, Reload keeps it with status
 // `loaded`, Unload keeps it with status `unloaded`, Change Path keeps it with
 // status `loaded` and the new raw path), failures show the host's own words.
-// Attach and bind stay disabled with their stable refusal codes because they
-// still have no host write.
+// Attach opens the shared dialog and submits `-XREF ATTACH "<name>" "<path>"
+// ...`; success closes and resets it once the host accepted the command and a
+// fresh loaded row exists, and failures keep the typed inputs and show the
+// host's own words. Bind stays disabled with its stable refusal code because
+// it still has no host write.
 import React, { useCallback, useRef, useState } from 'react';
 import { Icon } from '../icons.tsx';
 import { IconButton } from './primitives.tsx';
@@ -33,6 +36,9 @@ import { xrefReloadRefusalKey } from '../references/xref-reload.ts';
 import { XrefChangePathDialog } from '../references/XrefChangePathDialog.tsx';
 import { useXrefChangePath } from '../references/use-xref-change-path.ts';
 import { xrefChangePathRefusalKey } from '../references/xref-change-path.ts';
+import { XrefAttachDialog } from '../references/XrefAttachDialog.tsx';
+import { useXrefAttach } from '../references/use-xref-attach.ts';
+import { xrefAttachRefusalKey } from '../references/xref-attach.ts';
 import { useSurfacePanelFocus } from './surface-focus.ts';
 
 interface ClassicXrefPanelProps {
@@ -171,16 +177,23 @@ export function ClassicXrefPanel({ onClose }: ClassicXrefPanelProps) {
   const reload = useXrefReload();
   const unload = useXrefUnload();
   const changePath = useXrefChangePath();
-  const actionBusy = detach.busy || reload.busy || unload.busy || changePath.busy;
-  // Escape while the confirmation is open closes only the confirmation; the
-  // panel's own Escape handling resumes once the dialog is gone.
+  const attach = useXrefAttach();
+  const actionBusy = attach.busy || detach.busy || reload.busy || unload.busy || changePath.busy;
+  const attachRefusalKey = xrefAttachRefusalKey({
+    documentOpen: shell.documentOpen,
+    busy: actionBusy,
+  });
+  // Escape while a dialog is open closes only that dialog; the panel's own
+  // Escape handling resumes once the dialog is gone.
   const panelClose = useCallback(() => {
-    if (detach.target !== null) detach.closeDetach();
+    if (attach.phase !== 'idle') attach.closeAttach();
+    else if (detach.target !== null) detach.closeDetach();
     else if (reload.target !== null) reload.closeReload();
     else if (unload.target !== null) unload.closeUnload();
     else if (changePath.target !== null) changePath.closeChangePath();
     else onClose();
   }, [
+    attach.phase, attach.closeAttach,
     detach.target, detach.closeDetach, reload.target, reload.closeReload,
     unload.target, unload.closeUnload, changePath.target, changePath.closeChangePath, onClose,
   ]);
@@ -249,6 +262,16 @@ export function ClassicXrefPanel({ onClose }: ClassicXrefPanelProps) {
       <footer className="quick-view__foot">
         <p className="references__hint">{t('classicxref.refusal.note')}</p>
         <div className="references__meta">
+          <button
+            type="button"
+            disabled={attachRefusalKey !== null}
+            title={attachRefusalKey === null
+              ? t('references.action.attach')
+              : t(attachRefusalKey)}
+            onClick={attach.requestAttach}
+          >
+            {t('references.action.attach')}
+          </button>
           {CLASSIC_XREF_DISABLED_ACTIONS.map(action => (
             <button key={action.id} type="button" disabled title={t(action.refusalKey)}>
               {t(action.labelKey)}
@@ -259,6 +282,30 @@ export function ClassicXrefPanel({ onClose }: ClassicXrefPanelProps) {
           ))}
         </div>
       </footer>
+      {attach.phase !== 'idle' ? (
+        <XrefAttachDialog
+          phase={attach.phase}
+          failure={attach.failure}
+          command={attach.command}
+          pending={shell.pending}
+          name={attach.name}
+          path={attach.path}
+          overlay={attach.overlay}
+          scale={attach.scale}
+          rotation={attach.rotation}
+          insertX={attach.insertX}
+          insertY={attach.insertY}
+          onNameChange={attach.setName}
+          onPathChange={attach.setPath}
+          onOverlayChange={attach.setOverlay}
+          onScaleChange={attach.setScale}
+          onRotationChange={attach.setRotation}
+          onInsertXChange={attach.setInsertX}
+          onInsertYChange={attach.setInsertY}
+          onConfirm={attach.confirmAttach}
+          onClose={attach.closeAttach}
+        />
+      ) : null}
       {detach.target !== null && detach.phase !== 'idle' ? (
         <XrefDetachDialog
           name={detach.target.name}

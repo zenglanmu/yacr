@@ -17,8 +17,11 @@
 // is still present with status `unloaded`; Change Path succeeds when this
 // command was accepted and the refreshed row is still present with status
 // `loaded` and the new raw path; refusals are shown in the host's own words).
-// Attach and bind still have no write API, so those two stay disabled with
-// their reasons; no action is faked.
+// Attach opens a dialog and submits `-XREF ATTACH "<name>" "<path>" ...`; it
+// succeeds only after the host accepted the command and a fresh row with the
+// name is present with status `loaded`, and the dialog closes and resets then.
+// Bind still has no write API, so it stays disabled with its reason; no action
+// is faked.
 import React from 'react';
 import { Icon } from '../icons.tsx';
 import { IconButton } from './primitives.tsx';
@@ -37,6 +40,9 @@ import { xrefReloadRefusalKey } from '../references/xref-reload.ts';
 import { XrefChangePathDialog } from '../references/XrefChangePathDialog.tsx';
 import { useXrefChangePath } from '../references/use-xref-change-path.ts';
 import { xrefChangePathRefusalKey } from '../references/xref-change-path.ts';
+import { XrefAttachDialog } from '../references/XrefAttachDialog.tsx';
+import { useXrefAttach } from '../references/use-xref-attach.ts';
+import { xrefAttachRefusalKey } from '../references/xref-attach.ts';
 
 /** The panel's `variant`: the desktop window, or the modal compact sheet. */
 export type ReferencesPanelVariant = 'window' | 'floating';
@@ -174,7 +180,12 @@ export function ReferencesPanel({ variant = 'window' }: ReferencesPanelProps) {
   const reload = useXrefReload();
   const unload = useXrefUnload();
   const changePath = useXrefChangePath();
-  const actionBusy = detach.busy || reload.busy || unload.busy || changePath.busy;
+  const attach = useXrefAttach();
+  const actionBusy = attach.busy || detach.busy || reload.busy || unload.busy || changePath.busy;
+  const attachRefusalKey = xrefAttachRefusalKey({
+    documentOpen: shell.documentOpen,
+    busy: actionBusy,
+  });
   const close = () => shell.setReferencesOpen(false);
   const floating = variant === 'floating';
   const changePathTarget = changePath.target;
@@ -227,6 +238,16 @@ export function ReferencesPanel({ variant = 'window' }: ReferencesPanelProps) {
       <footer className="references__foot">
         <p className="references__hint">{t('references.actions.note')}</p>
         <div className="references__meta references__actions">
+          <button
+            type="button"
+            disabled={attachRefusalKey !== null}
+            title={attachRefusalKey === null
+              ? t('references.action.attach')
+              : t(attachRefusalKey)}
+            onClick={attach.requestAttach}
+          >
+            {t('references.action.attach')}
+          </button>
           {REFERENCE_DISABLED_ACTIONS.map(action => (
             <button
               key={action.id}
@@ -239,6 +260,30 @@ export function ReferencesPanel({ variant = 'window' }: ReferencesPanelProps) {
           ))}
         </div>
       </footer>
+      {attach.phase !== 'idle' ? (
+        <XrefAttachDialog
+          phase={attach.phase}
+          failure={attach.failure}
+          command={attach.command}
+          pending={shell.pending}
+          name={attach.name}
+          path={attach.path}
+          overlay={attach.overlay}
+          scale={attach.scale}
+          rotation={attach.rotation}
+          insertX={attach.insertX}
+          insertY={attach.insertY}
+          onNameChange={attach.setName}
+          onPathChange={attach.setPath}
+          onOverlayChange={attach.setOverlay}
+          onScaleChange={attach.setScale}
+          onRotationChange={attach.setRotation}
+          onInsertXChange={attach.setInsertX}
+          onInsertYChange={attach.setInsertY}
+          onConfirm={attach.confirmAttach}
+          onClose={attach.closeAttach}
+        />
+      ) : null}
       {detach.target !== null && detach.phase !== 'idle' ? (
         <XrefDetachDialog
           name={detach.target.name}
