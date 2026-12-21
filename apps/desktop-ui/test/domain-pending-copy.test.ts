@@ -16,6 +16,7 @@ const KEYS = [
   'mechanical.pending.constraint',
   'mechanical.pending.assembly',
   'draw.kind.massprop.hint',
+  'mechanical.item.interference.hint',
 ] as const;
 
 const PRODUCT_NAME = /AutoCAD|2024|SolidWorks|SketchUp|Revit/i;
@@ -85,4 +86,29 @@ test('massprop hint keeps region boundaries while promising exact Body3d propert
     /Volume, mass, density, 3D inertia, Add\/Subtract and \.mpr files are not modelled\./i,
   );
   assert.match(en['draw.kind.massprop.hint'], /moments of inertia|inertia/i);
+});
+
+test('interference hint promises exact B-Rep volume while keeping named fallbacks and no temp entity', async () => {
+  const zh = await readCatalog('zh-CN');
+  const en = await readCatalog('en');
+  assert.match(zh['mechanical.item.interference.hint'], /精确闭合实体/);
+  assert.match(zh['mechanical.item.interference.hint'], /精确布尔求交/);
+  assert.match(zh['mechanical.item.interference.hint'], /相交体积、表面积与形心/);
+  assert.match(zh['mechanical.item.interference.hint'], /内核请求精度估计，非证明界/);
+  assert.match(zh['mechanical.item.interference.hint'], /不创建临时实体/);
+  assert.match(zh['mechanical.item.interference.hint'], /具名候选并附原因/);
+  assert.match(zh['mechanical.item.interference.hint'], /受限同步读/);
+  assert.match(zh['mechanical.item.interference.hint'], /不提供批处理进度/);
+  assert.match(en['mechanical.item.interference.hint'], /exact closed solids/i);
+  assert.match(en['mechanical.item.interference.hint'], /exact boolean/i);
+  assert.match(en['mechanical.item.interference.hint'], /volume, surface area and centroid/i);
+  assert.match(en['mechanical.item.interference.hint'], /kernel estimate at its requested accuracy, not a proved bound/i);
+  assert.match(en['mechanical.item.interference.hint'], /without creating temporary entities/i);
+  assert.match(en['mechanical.item.interference.hint'], /named candidate with the reason/i);
+  assert.match(en['mechanical.item.interference.hint'], /bounded synchronous read/i);
+  assert.match(en['mechanical.item.interference.hint'], /exposes no batch progress/i);
+  assert.doesNotMatch(
+    en['mechanical.item.interference.hint'],
+    /exact boolean interference is not implemented/i,
+  );
 });

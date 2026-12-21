@@ -1,14 +1,68 @@
-//! `INTERFERENCECHECK`: bounded, read-only AABB interference screening.
+//! `INTERFERENCECHECK`: bounded, read-only interference evaluation of two
+//! selected whole bodies or meshes.
 //!
-//! Two whole selected exact bodies and/or meshes are bounded by their display
-//! geometry. Disjoint axis-aligned boxes **prove** the pair cannot interfere.
-//! Overlapping boxes are only a **candidate**: exact solid/mesh boolean
-//! interference is NOT IMPLEMENTED, and the report says so instead of claiming a
-//! penetration that was never computed.
+//! Axis-aligned display boxes are the first filter: disjoint boxes **prove** the
+//! two objects cannot interfere, so the kernel is never called. Overlapping
+//! boxes are then routed:
+//!
+//! * when both operands are exact closed `Body3d` solids and the carrier
+//!   injected a [`cad_kernel_adapter::SolidModeler`], the modeler computes the
+//!   real `Boolean { op: Intersect }` and its `MassProperties`. The report
+//!   (`interference.volume`) carries the intersection volume, surface area and
+//!   centroid at the kernel's **requested** relative accuracy — an estimate,
+//!   never a proved bound;
+//! * an empty kernel intersection or a zero-volume result is reported as
+//!   `interference.none` (contact or no penetration), never as a 0-volume
+//!   candidate;
+//! * a mesh, a body without an exact closed B-rep, a carrier without a modeler,
+//!   a busy background boolean, or a kernel refusal/failure keeps the
+//!   `interference.candidate` diagnostic with a named reason; no volume is
+//!   fabricated.
+//!
+//! # Synchronous carve-out (iron rule 10)
+//!
+//! Like `MASSPROP` of exact bodies, this is one bounded read: the modeler is
+//! called synchronously on the command thread with an always-`false`
+//! cancellation probe. While a background solid boolean owns the kernel mutex
+//! the command refuses by name (`interference.kernel_busy`) instead of blocking
+//! behind it. There is no batch progress and no mid-kernel cancellation; one
+//! two-body intersection is the declared budget. The command is read-only: it
+//! never writes the drawing, creates no temporary entity and adds no undo entry.
 
 #![allow(unused_imports, unused_macros)]
 use super::*;
 use cad_db::DbEntity;
+use cad_domain::{BodyExact, BodyKind, BrepData, TaskStamp};
+use cad_kernel_adapter::{
+    execute_solid, BooleanOp, MassAccuracy, SolidMassProperties, SolidOperation, SolidOutcome,
+    SolidProduct, SolidRequest,
+};
+
+/// Intersection volumes at or below this value count as zero (contact or a
+/// degenerate overlap), in drawing units³.
+const VOLUME_TOLERANCE: f64 = 1e-9;
+
+/// The density requested for the intersection mass properties: drawing units are
+/// unitless, and volume/area/centroid are geometric anyway.
+const INTERSECTION_DENSITY: f64 = 1.0;
+
+/// Stable kernel code for an empty boolean result (both `Ok(None)` and an empty
+/// upstream error map here).
+const KERNEL_EMPTY_RESULT: &str = "solid.empty_result";
+
+/// Named reasons embedded in an `interference.candidate` message.
+const REASON_MESH: &str = "interference.mesh_not_supported";
+const REASON_NOT_CLOSED: &str = "interference.not_closed_solid";
+const REASON_NO_EXACT: &str = "interference.no_exact_brep";
+const REASON_NO_MODELER: &str = "interference.no_modeler";
+const REASON_KERNEL_BUSY: &str = "interference.kernel_busy";
+const REASON_KERNEL_REFUSED: &str = "interference.kernel_refused";
+const REASON_KERNEL_FAILED: &str = "interference.kernel_failed";
+const REASON_KERNEL_UNEXPECTED: &str = "interference.kernel_unexpected_product";
+const REASON_MASS_REFUSED: &str = "interference.mass_refused";
+const REASON_MASS_FAILED: &str = "interference.mass_failed";
+const REASON_MASS_UNEXPECTED: &str = "interference.mass_unexpected_product";
+const REASON_MASS_INVALID: &str = "interference.mass_invalid";
 
 fn invalid(code: &str, detail: impl std::fmt::Display) -> CadError {
     CadError::InvalidInput(format!("{code}: {detail}"))
@@ -59,8 +113,97 @@ fn entity_bounds(entity: &DbEntity) -> Option<(Point3, Point3)> {
     }
 }
 
+/// The exact closed B-rep of one operand, or a named reason plus detail when the
+/// operand is not an exact closed solid (mesh, inexact body, non-solid body).
+fn exact_solid(entity: &DbEntity) -> Result<&BrepData, (&'static str, String)> {
+    match &entity.geometry {
+        SemanticGeometry::Body3d(body) => match &body.kind {
+            BodyKind::Solid => match &body.exact {
+                BodyExact::Exact(brep) if !brep.is_empty() => Ok(brep.as_ref()),
+                BodyExact::Exact(_) => {
+                    Err((REASON_NO_EXACT, "the body's exact B-rep is empty".into()))
+                }
+                BodyExact::Unavailable { reason } => Err((
+                    REASON_NO_EXACT,
+                    format!("the body has no exact B-rep ({reason})"),
+                )),
+            },
+            other => Err((
+                REASON_NOT_CLOSED,
+                format!("the body is {other:?}, not a closed solid"),
+            )),
+        },
+        SemanticGeometry::Mesh(_) => Err((
+            REASON_MESH,
+            "the operand is a display mesh, not an exact B-rep solid; mesh interference is not \
+             computed"
+                .into(),
+        )),
+        _ => Err((
+            REASON_NOT_CLOSED,
+            "the operand is not a body or mesh".into(),
+        )),
+    }
+}
+
+/// The first kernel diagnostic as one readable detail, or a named absence.
+fn kernel_detail(diagnostics: &[Diagnostic]) -> String {
+    match diagnostics.first() {
+        Some(diagnostic) => format!("{}: {}", diagnostic.code, diagnostic.message),
+        None => "the kernel produced no diagnostics".into(),
+    }
+}
+
+/// One `interference.candidate` row: AABB overlap plus the named reason the exact
+/// volume is unavailable. No penetration volume is ever claimed here.
+fn candidate(
+    id_a: u128,
+    id_b: u128,
+    overlap_min: Point3,
+    overlap_max: Point3,
+    reason_code: &str,
+    detail: &str,
+) -> Diagnostic {
+    Diagnostic {
+        object: None,
+        code: "interference.candidate".into(),
+        message: format!(
+            "INTERFERENCECHECK: entities {} and {} have overlapping AABBs \
+             min=({:.6}, {:.6}, {:.6}) max=({:.6}, {:.6}, {:.6}); exact boolean interference \
+             was not computed (reason: {} — {}); this is a candidate only, no penetration \
+             volume is reported and no temporary entity is created",
+            id_a,
+            id_b,
+            overlap_min.x,
+            overlap_min.y,
+            overlap_min.z,
+            overlap_max.x,
+            overlap_max.y,
+            overlap_max.z,
+            reason_code,
+            detail
+        ),
+    }
+}
+
+/// The read-only result for the selected pair. `objects` is the pair's entity
+/// ids (unchanged from the original screening), never a temporary entity.
+fn selected_outcome(
+    rows: &[(EntityId, Point3, Point3)],
+    diagnostics: Vec<Diagnostic>,
+) -> CommandOutcome {
+    CommandOutcome {
+        objects: rows.iter().map(|(id, _, _)| ObjectId(id.0)).collect(),
+        changes: None,
+        diagnostics,
+        measurement: None,
+        point_report: None,
+    }
+}
+
 impl Application {
-    /// `INTERFERENCECHECK`: AABB-screen exactly two selected bodies/meshes.
+    /// `INTERFERENCECHECK`: read-only interference evaluation of exactly two
+    /// selected bodies/meshes.
     pub(crate) fn interference_check(
         &mut self,
         session: &SessionState,
@@ -130,7 +273,7 @@ impl Application {
             || b.1.y > a.2.y + tolerance
             || a.1.z > b.2.z + tolerance
             || b.1.z > a.2.z + tolerance;
-        let mut diagnostics = Vec::with_capacity(3);
+        let mut diagnostics = Vec::with_capacity(4);
         for (id, min, max) in &rows {
             diagnostics.push(Diagnostic {
                 object: Some(ObjectId(id.0)),
@@ -152,41 +295,257 @@ impl Application {
                     id_a, id_b
                 ),
             });
-        } else {
-            let overlap_min = Point3 {
-                x: a.1.x.max(b.1.x),
-                y: a.1.y.max(b.1.y),
-                z: a.1.z.max(b.1.z),
-            };
-            let overlap_max = Point3 {
-                x: a.2.x.min(b.2.x),
-                y: a.2.y.min(b.2.y),
-                z: a.2.z.min(b.2.z),
-            };
-            diagnostics.push(Diagnostic {
-                object: None,
-                code: "interference.candidate".into(),
-                message: format!(
-                    "INTERFERENCECHECK: entities {} and {} have overlapping AABBs \
-                     min=({:.6}, {:.6}, {:.6}) max=({:.6}, {:.6}, {:.6}); this is a candidate \
-                     only, exact boolean interference is NOT IMPLEMENTED",
+            return Ok(selected_outcome(&rows, diagnostics));
+        }
+        let overlap_min = Point3 {
+            x: a.1.x.max(b.1.x),
+            y: a.1.y.max(b.1.y),
+            z: a.1.z.max(b.1.z),
+        };
+        let overlap_max = Point3 {
+            x: a.2.x.min(b.2.x),
+            y: a.2.y.min(b.2.y),
+            z: a.2.z.min(b.2.z),
+        };
+
+        // Route the pair. Mesh / non-exact operands keep the candidate report
+        // with a named reason; no kernel is asked to approximate them.
+        let first = exact_solid(drawing.entity(rows[0].0).expect("validated above"));
+        let second = exact_solid(drawing.entity(rows[1].0).expect("validated above"));
+        let (brep_a, brep_b) = match (first, second) {
+            (Ok(brep_a), Ok(brep_b)) => (brep_a, brep_b),
+            (Err((code, detail)), _) | (_, Err((code, detail))) => {
+                diagnostics.push(candidate(
                     id_a,
                     id_b,
-                    overlap_min.x,
-                    overlap_min.y,
-                    overlap_min.z,
-                    overlap_max.x,
-                    overlap_max.y,
-                    overlap_max.z
+                    overlap_min,
+                    overlap_max,
+                    code,
+                    &detail,
+                ));
+                return Ok(selected_outcome(&rows, diagnostics));
+            }
+        };
+
+        // The exact path shares the process-global kernel mutex with background
+        // booleans: fail fast by name instead of blocking the command thread.
+        if self.solid_boolean_running() {
+            diagnostics.push(Diagnostic {
+                object: None,
+                code: "interference.kernel_busy".into(),
+                message: format!(
+                    "INTERFERENCECHECK: a background solid boolean is running; the exact \
+                     intersection of entities {} and {} is not evaluated (the bounded \
+                     synchronous read refuses instead of queueing behind the kernel)",
+                    id_a, id_b
                 ),
             });
+            diagnostics.push(candidate(
+                id_a,
+                id_b,
+                overlap_min,
+                overlap_max,
+                REASON_KERNEL_BUSY,
+                "a solid boolean is running; wait for it to settle",
+            ));
+            return Ok(selected_outcome(&rows, diagnostics));
         }
-        Ok(CommandOutcome {
-            objects: rows.iter().map(|(id, _, _)| ObjectId(id.0)).collect(),
-            changes: None,
-            diagnostics,
-            measurement: None,
-            point_report: None,
-        })
+        let Some(modeler) = self.solid_modeler.clone() else {
+            diagnostics.push(candidate(
+                id_a,
+                id_b,
+                overlap_min,
+                overlap_max,
+                REASON_NO_MODELER,
+                "no exact B-rep kernel in this carrier; the display meshes are never substituted",
+            ));
+            return Ok(selected_outcome(&rows, diagnostics));
+        };
+
+        // One read-only intersection followed by one integration. The stamp is
+        // the current document/generation because the seam is synchronous: there
+        // is no late result to reject.
+        let stamp = TaskStamp::new(command.document, session.generation);
+        let intersect = execute_solid(
+            modeler.as_ref(),
+            &SolidRequest {
+                stamp: stamp.clone(),
+                operation: SolidOperation::Boolean {
+                    op: BooleanOp::Intersect,
+                    left: brep_a,
+                    right: brep_b,
+                },
+            },
+            &|| false,
+        )?;
+        let intersection = match intersect.outcome {
+            SolidOutcome::Success(SolidProduct::Body { brep, .. }) => brep,
+            SolidOutcome::Success(SolidProduct::Mass(_)) => {
+                diagnostics.push(candidate(
+                    id_a,
+                    id_b,
+                    overlap_min,
+                    overlap_max,
+                    REASON_KERNEL_UNEXPECTED,
+                    "the modeler answered the intersection with mass properties instead of a body",
+                ));
+                return Ok(selected_outcome(&rows, diagnostics));
+            }
+            SolidOutcome::Unsupported { reason } => {
+                let detail = format!("{}: {}", reason.code, reason.detail);
+                diagnostics.push(candidate(
+                    id_a,
+                    id_b,
+                    overlap_min,
+                    overlap_max,
+                    REASON_KERNEL_REFUSED,
+                    &detail,
+                ));
+                return Ok(selected_outcome(&rows, diagnostics));
+            }
+            SolidOutcome::Failed {
+                diagnostics: kernel,
+            } => {
+                // An empty boolean result is a correct geometric answer: the
+                // bodies only touch or do not actually overlap. Never a
+                // zero-volume candidate success.
+                if kernel
+                    .first()
+                    .is_some_and(|diagnostic| diagnostic.code == KERNEL_EMPTY_RESULT)
+                {
+                    diagnostics.push(Diagnostic {
+                        object: None,
+                        code: "interference.none".into(),
+                        message: format!(
+                            "INTERFERENCECHECK: entities {} and {} have overlapping AABBs, but \
+                             the exact boolean intersection is empty (the solids only touch or \
+                             do not actually overlap); no interference volume and no temporary \
+                             entity",
+                            id_a, id_b
+                        ),
+                    });
+                    return Ok(selected_outcome(&rows, diagnostics));
+                }
+                let detail = kernel_detail(&kernel);
+                diagnostics.push(candidate(
+                    id_a,
+                    id_b,
+                    overlap_min,
+                    overlap_max,
+                    REASON_KERNEL_FAILED,
+                    &detail,
+                ));
+                return Ok(selected_outcome(&rows, diagnostics));
+            }
+        };
+
+        let mass_result = execute_solid(
+            modeler.as_ref(),
+            &SolidRequest {
+                stamp,
+                operation: SolidOperation::MassProperties {
+                    brep: &intersection,
+                    density: INTERSECTION_DENSITY,
+                },
+            },
+            &|| false,
+        )?;
+        let mass: SolidMassProperties = match mass_result.outcome {
+            SolidOutcome::Success(SolidProduct::Mass(mass)) => mass,
+            SolidOutcome::Success(SolidProduct::Body { .. }) => {
+                diagnostics.push(candidate(
+                    id_a,
+                    id_b,
+                    overlap_min,
+                    overlap_max,
+                    REASON_MASS_UNEXPECTED,
+                    "the modeler answered the intersection mass-properties request with a body",
+                ));
+                return Ok(selected_outcome(&rows, diagnostics));
+            }
+            SolidOutcome::Unsupported { reason } => {
+                let detail = format!("{}: {}", reason.code, reason.detail);
+                diagnostics.push(candidate(
+                    id_a,
+                    id_b,
+                    overlap_min,
+                    overlap_max,
+                    REASON_MASS_REFUSED,
+                    &detail,
+                ));
+                return Ok(selected_outcome(&rows, diagnostics));
+            }
+            SolidOutcome::Failed {
+                diagnostics: kernel,
+            } => {
+                let detail = kernel_detail(&kernel);
+                diagnostics.push(candidate(
+                    id_a,
+                    id_b,
+                    overlap_min,
+                    overlap_max,
+                    REASON_MASS_FAILED,
+                    &detail,
+                ));
+                return Ok(selected_outcome(&rows, diagnostics));
+            }
+        };
+        let centroid = mass.centroid;
+        let centroid_finite =
+            centroid.x.is_finite() && centroid.y.is_finite() && centroid.z.is_finite();
+        if !mass.volume.is_finite()
+            || !mass.surface_area.is_finite()
+            || mass.surface_area < 0.0
+            || !centroid_finite
+            || mass.volume < 0.0
+        {
+            diagnostics.push(candidate(
+                id_a,
+                id_b,
+                overlap_min,
+                overlap_max,
+                REASON_MASS_INVALID,
+                &format!(
+                    "the kernel returned non-finite or negative mass properties \
+                     (volume={}, surface_area={})",
+                    mass.volume, mass.surface_area
+                ),
+            ));
+            return Ok(selected_outcome(&rows, diagnostics));
+        }
+        if mass.volume <= VOLUME_TOLERANCE {
+            diagnostics.push(Diagnostic {
+                object: None,
+                code: "interference.none".into(),
+                message: format!(
+                    "INTERFERENCECHECK: entities {} and {} have overlapping AABBs, but the \
+                     exact boolean intersection encloses zero volume (contact or degenerate \
+                     overlap, volume={:.6}); no interference volume and no temporary entity",
+                    id_a, id_b, mass.volume
+                ),
+            });
+            return Ok(selected_outcome(&rows, diagnostics));
+        }
+        let accuracy = match mass.accuracy {
+            MassAccuracy::Requested { relative } => format!(
+                "kernel estimate at requested relative accuracy {relative:e}, not a proved bound"
+            ),
+        };
+        diagnostics.push(Diagnostic {
+            object: None,
+            code: "interference.volume".into(),
+            message: format!(
+                "INTERFERENCECHECK: entities {} and {} intersect; exact boolean intersection \
+                 volume={:.6} surface_area={:.6} centroid={} (drawing units); {accuracy}; no \
+                 temporary entity is created and the drawing, revision and undo history are \
+                 unchanged",
+                id_a,
+                id_b,
+                mass.volume,
+                mass.surface_area,
+                crate::app_massprop::format_point(centroid),
+            ),
+        });
+        Ok(selected_outcome(&rows, diagnostics))
     }
 }
