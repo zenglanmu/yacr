@@ -73,7 +73,7 @@ export const OPTIONS_KEYS = Object.freeze({
   helpPending: 'dialog.options.help_pending',
   currentProfile: 'dialog.options.current_profile',
   currentDrawing: 'dialog.options.current_drawing',
-  profileUnmodelled: 'dialog.options.profile_unmodelled',
+  profileUnavailable: 'dialog.options.profile_unavailable',
   close: 'dialog.options.close',
   retry: 'dialog.options.retry',
   loading: 'dialog.options.loading',

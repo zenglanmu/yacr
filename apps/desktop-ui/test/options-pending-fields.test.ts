@@ -1,14 +1,14 @@
-// Pure-model contract for the unmodelled official Options pages: the 2024
-// group/field order, the disabled-control descriptor shape, the reference-only
-// placeholders, and the bilingual catalog coverage of every pending key.
+// Pure-model contract for the unmodelled official Options pages: the official
+// column/group/control order (System two columns, Profiles list plus action
+// column), the disabled-control descriptor shape, the short neutral reason,
+// and the bilingual catalog coverage of every pending key.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  PENDING_BODY_KEY,
   PENDING_PAGES,
   PENDING_PAGE_ORDER,
   PENDING_TABS,
-  PENDING_TITLE_KEY,
+  PENDING_UNAVAILABLE_KEY,
   pendingPageKeys,
   pendingReferenceKey,
   pendingTab,
@@ -109,28 +109,75 @@ const FILES_SUBFIELDS = {
   ],
 };
 
-const SYSTEM_GROUPS = [
-  'hardware_acceleration', 'current_pointing_device', 'user_name', 'touch_experience',
-  'layout_regen_options', 'general_options', 'help', 'infocenter', 'security',
-  'dbconnect_options',
+const SYSTEM_LEFT = [
+  'hardware_acceleration', 'current_pointing_device', 'layout_regen_options',
 ];
+const SYSTEM_RIGHT = [
+  'general_options', 'help', 'infocenter', 'security', 'dbconnect_options',
+];
+const SYSTEM_GROUPS = [...SYSTEM_LEFT, ...SYSTEM_RIGHT];
 
 const SYSTEM_GROUP_LABELS = [
-  'Hardware Acceleration', 'Current Pointing Device', 'User Name', 'Touch Experience',
-  'Layout Regen Options', 'General Options', 'Help', 'InfoCenter', 'Security',
-  'dbConnect Options',
+  'Hardware Acceleration', 'Current Pointing Device', 'Layout Regen Options',
+  'General Options', 'Help', 'InfoCenter', 'Security', 'dbConnect Options',
+];
+
+const SYSTEM_FIELD_ORDER = [
+  'graphics_performance',
+  'automatically_check_for_certification_update',
+  'current_system_pointing_device',
+  'accept_input_from',
+  'regen_when_switching_layouts',
+  'cache_model_tab_and_last_layout',
+  'cache_model_tab_and_all_layouts',
+  'hidden_messages_settings',
+  'display_ole_text_size_dialog',
+  'beep_on_error_in_user_input',
+  'allow_long_symbol_names',
+  'access_online_content_when_available',
+  'balloon_notifications',
+  'security_options',
+  'store_links_index_in_drawing_file',
+  'open_tables_in_read_only_mode',
 ];
 
 const SYSTEM_FIELD_LABELS = [
-  'Graphics Performance', 'Automatically Check for Certification Update',
-  'Current System Pointing Device', 'Wintab Compatible Digitizer', 'Accept Input From',
-  'User Name', 'Display Touch Mode Ribbon Panel', 'Regen When Switching Layouts',
-  'Cache Model Tab and Last Layout', 'Cache Model Tab and All Layouts',
-  'Hidden Messages Settings', 'Display OLE Text Size Dialog',
-  'Beep on Error in User Input', 'Allow Long Symbol Names',
-  'Access Online Content When Available', 'Balloon Notifications', 'Security Options',
-  'Store Links Index in Drawing File', 'Open Tables in Read-Only Mode',
+  'Graphics Performance',
+  'Automatically check for certification update',
+  'Current System Pointing Device',
+  'Accept input from:',
+  'Regen when switching layouts',
+  'Cache model tab and last layout',
+  'Cache model tab and all layouts',
+  'Hidden Messages Settings',
+  'Display OLE Text Size Dialog',
+  'Beep on error in user input',
+  'Allow long symbol names',
+  'Access online content when available',
+  'Balloon Notifications',
+  'Security Options',
+  'Store Links index in drawing file',
+  'Open tables in read-only mode',
 ];
+
+const SYSTEM_FIELD_KINDS = {
+  graphics_performance: 'button',
+  automatically_check_for_certification_update: 'checkbox',
+  current_system_pointing_device: 'select',
+  accept_input_from: 'radio_group',
+  regen_when_switching_layouts: 'radio',
+  cache_model_tab_and_last_layout: 'radio',
+  cache_model_tab_and_all_layouts: 'radio',
+  hidden_messages_settings: 'button',
+  display_ole_text_size_dialog: 'checkbox',
+  beep_on_error_in_user_input: 'checkbox',
+  allow_long_symbol_names: 'checkbox',
+  access_online_content_when_available: 'checkbox',
+  balloon_notifications: 'button',
+  security_options: 'button',
+  store_links_index_in_drawing_file: 'checkbox',
+  open_tables_in_read_only_mode: 'checkbox',
+};
 
 const FILES_ACTIONS = ['Browse', 'Add', 'Remove', 'Move Up', 'Move Down', 'Set Current'];
 const PROFILES_ACTIONS = [
@@ -138,12 +185,23 @@ const PROFILES_ACTIONS = [
 ];
 
 const ALLOWED_FIELD_KEYS = new Set(['id', 'kind', 'labelKey', 'referenceKey', 'choices']);
+const ALLOWED_GROUP_KEYS = new Set(['id', 'labelKey', 'fields']);
+const ALLOWED_PAGE_KEYS = new Set([
+  'tab', 'layout', 'columns', 'groups', 'noticeKey', 'actions', 'actionsPlacement',
+]);
+const ALLOWED_ACTION_KEYS = new Set(['id', 'labelKey']);
 const WRITE_KEYS = new Set([
   'wire', 'key', 'value', 'onChange', 'onClick', 'onInput', 'setter', 'set', 'write',
 ]);
 
-function labelList(labels) {
-  return labels.map(label => label);
+// User-facing copy must not mention development notes, reference placeholders
+// or the reference product/year. (Official English option names may contain
+// the ordinary words "Reference" as in "External References".)
+const DEV_EN = /\b(not model(?:l)?ed|unmodell?ed|in this build|this build|this host|placeholder|official)\b|reference (?:placeholder|default|only)|autocad|2024/i;
+const DEV_ZH = /未建模|本构建|本宿主|占位|官方|开发|AutoCAD|2024/;
+
+function allFields(page) {
+  return page.groups.flatMap(group => group.fields);
 }
 
 test('pending pages are the three remaining unmodelled official tabs, in model order', () => {
@@ -160,16 +218,21 @@ test('pending pages are the three remaining unmodelled official tabs, in model o
   assert.equal(pendingTab(''), null);
 });
 
-test('files keeps the official 2024 group and field order with its mixed-page note', () => {
+test('files keeps the official group and field order with a right-hand action column', () => {
   const page = PENDING_PAGES.files;
+  assert.equal(page.layout, 'form');
+  assert.equal(page.columns.length, 1);
+  assert.deepEqual(page.columns[0].map(group => group.id), FILES_GROUPS);
   assert.deepEqual(page.groups.map(group => group.id), FILES_GROUPS);
   assert.equal(page.groups.length, 28);
-  assert.equal(page.groups.reduce((count, group) => count + group.fields.length, 0), 45);
+  assert.equal(allFields(page).length, 45);
   assert.equal(page.noticeKey, 'options.pending.files.note');
-  assert.deepEqual(page.leadingActions?.map(entry => entry.id), ['browse']);
+  assert.equal(page.actionsPlacement, 'right');
+  assert.equal('leadingActions' in page, false, 'no duplicate leading Browse action');
   assert.deepEqual(page.actions?.map(entry => entry.id), [
     'browse', 'add', 'remove', 'move_up', 'move_down', 'set_current',
   ]);
+  assert.deepEqual(page.actions?.map(entry => en[entry.labelKey]), FILES_ACTIONS);
   // Group titles are the official Files wording in both catalogs.
   assert.deepEqual(page.groups.map(group => en[group.labelKey]), FILES_GROUP_LABELS);
   for (let index = 0; index < page.groups.length; index += 1) {
@@ -186,7 +249,7 @@ test('files keeps the official 2024 group and field order with its mixed-page no
       assert.equal(group.fields[0].labelKey, group.labelKey, group.id);
     }
   }
-  // Spot-check the fields named by the task description, in both catalogs.
+  // Spot-check labels in both catalogs.
   const named = {
     support_file_search_path: ['Support File Search Path', '支持文件搜索路径'],
     working_support_file_search_path: ['Working Support File Search Path', '工作支持文件搜索路径'],
@@ -206,55 +269,86 @@ test('files keeps the official 2024 group and field order with its mixed-page no
   }
   assert.equal(en['options.pending.files.group.template_settings'], 'Template Settings');
   assert.equal(zh['options.pending.files.group.template_settings'], '样板设置');
-  assert.deepEqual(page.actions?.map(entry => en[entry.labelKey]), FILES_ACTIONS);
-  assert.equal(en[page.leadingActions?.[0].labelKey], 'Browse');
 });
 
-test('system keeps the official 2024 group and field order', () => {
+test('system is two official columns with drop-down, radio group and button shapes', () => {
   const page = PENDING_PAGES.system;
-  assert.deepEqual(page.groups.map(group => group.id), SYSTEM_GROUPS);
-  assert.equal(page.groups.reduce((count, group) => count + group.fields.length, 0), 19);
-  assert.deepEqual(page.groups.map(group => en[group.labelKey]), SYSTEM_GROUP_LABELS);
-  const fieldLabels = page.groups.flatMap(group => group.fields.map(field => en[field.labelKey]));
-  assert.deepEqual(fieldLabels, SYSTEM_FIELD_LABELS);
-  assert.equal(page.leadingActions, undefined);
+  assert.equal(page.layout, 'form');
+  assert.equal(page.noticeKey, undefined, 'no development notice on the page');
   assert.equal(page.actions, undefined);
-  assert.equal(page.noticeKey, 'options.pending.system.note');
-  assert.match(en[page.noticeKey], /not modeled/i);
-  assert.ok(zh[page.noticeKey].trim().length > 0);
+  assert.equal(page.columns.length, 2);
+  assert.deepEqual(page.columns[0].map(group => group.id), SYSTEM_LEFT);
+  assert.deepEqual(page.columns[1].map(group => group.id), SYSTEM_RIGHT);
+  assert.deepEqual(page.groups.map(group => group.id), SYSTEM_GROUPS);
+  assert.deepEqual(page.groups.map(group => en[group.labelKey]), SYSTEM_GROUP_LABELS);
+  // User Name and Touch Experience are not part of the two-column official
+  // layout shown by the dialog; they are not kept as extra visible groups.
+  for (const absent of ['user_name', 'touch_experience']) {
+    assert.equal(page.groups.some(group => group.id === absent), false, absent);
+  }
+  const fields = allFields(page);
+  assert.equal(fields.length, 16);
+  assert.deepEqual(fields.map(field => field.id), SYSTEM_FIELD_ORDER);
+  assert.deepEqual(fields.map(field => en[field.labelKey]), SYSTEM_FIELD_LABELS);
+  for (const field of fields) {
+    assert.equal(field.kind, SYSTEM_FIELD_KINDS[field.id], field.id);
+  }
+  const byId = Object.fromEntries(fields.map(field => [field.id, field]));
+  // Current System Pointing Device is a drop-down (not a radio).
+  assert.equal(byId.current_system_pointing_device.kind, 'select');
+  assert.deepEqual(byId.current_system_pointing_device.choices?.map(choice => choice.id), [
+    'current_system_pointing_device', 'wintab_compatible_digitizer',
+  ]);
+  assert.deepEqual(
+    byId.current_system_pointing_device.choices?.map(choice => en[choice.labelKey]),
+    ['Current System Pointing Device', 'Wintab Compatible Digitizer'],
+  );
+  // Wintab is a choice of that drop-down, never a separate radio field.
+  assert.equal('wintab_compatible_digitizer' in byId, false);
+  // Accept input from: is a radio group with the two official choices.
+  assert.equal(byId.accept_input_from.kind, 'radio_group');
+  assert.deepEqual(byId.accept_input_from.choices?.map(choice => choice.id), [
+    'digitizer_only', 'digitizer_and_mouse',
+  ]);
+  assert.deepEqual(
+    byId.accept_input_from.choices?.map(choice => en[choice.labelKey]),
+    ['Digitizer only', 'Digitizer and mouse'],
+  );
+  assert.deepEqual(
+    byId.accept_input_from.choices?.map(choice => zh[choice.labelKey]),
+    ['仅数字化仪', '数字化仪和鼠标'],
+  );
+  // Balloon Notifications is a button, not a select.
+  assert.equal(byId.balloon_notifications.kind, 'button');
+  assert.equal(en['options.pending.system.field.balloon_notifications'], 'Balloon Notifications');
+  // Spot-check zh labels.
   assert.equal(zh['options.pending.system.group.hardware_acceleration'], '硬件加速');
   assert.equal(zh['options.pending.system.field.beep_on_error_in_user_input'], '用户输入时出错发出提示音');
+  assert.equal(zh['options.pending.system.field.accept_input_from'], '接受输入自：');
 });
 
-test('modeling3d is no longer a pending page and keeps no placeholder layout', () => {
-  assert.equal(PENDING_PAGES.modeling3d, undefined);
-  assert.equal(pendingTab('modeling3d'), null);
-  assert.equal(pendingPageKeys('modeling3d').length, 0);
-  // Its real ZOOMWHEEL row and omitted notice are pinned by the Options tests;
-  // the removed pending keys must not survive in either catalog.
-  for (const catalog of [zh, en]) {
-    for (const key of Object.keys(catalog)) {
-      assert.equal(key.startsWith('options.pending.modeling3d'), false, `${key} is stale`);
-    }
-  }
-});
-
-test('profiles keeps the official profile manager and action order', () => {
+test('profiles is a list with no in-page current profile and a right-hand button column', () => {
   const page = PENDING_PAGES.profiles;
-  assert.deepEqual(page.groups.map(group => group.id), ['profiles']);
-  assert.equal(en[page.groups[0].labelKey], 'Profiles');
-  assert.deepEqual(page.groups[0].fields.map(field => en[field.labelKey]), [
-    'Current profile', 'Available Profiles',
+  assert.equal(page.layout, 'list');
+  assert.equal(page.noticeKey, undefined, 'no development notice on the page');
+  assert.deepEqual(page.columns.map(column => column.map(group => group.id)), [
+    ['available_profiles'],
   ]);
+  assert.deepEqual(page.groups.map(group => group.id), ['available_profiles']);
+  assert.equal(en[page.groups[0].labelKey], 'Available profiles:');
+  assert.equal(zh[page.groups[0].labelKey], '可用配置：');
+  assert.deepEqual(page.groups[0].fields.map(field => field.id), ['available_profiles']);
+  assert.equal(page.groups[0].fields[0].kind, 'list');
+  // The current profile lives in the dialog header, never as a page field.
+  assert.equal(allFields(page).some(field => field.id === 'current_profile'), false);
+  assert.equal(en['options.pending.profiles.field.current_profile'], undefined);
+  assert.equal(page.actionsPlacement, 'right');
   assert.deepEqual(page.actions?.map(entry => entry.id), [
     'set_current', 'add_to_list', 'rename', 'delete', 'export', 'import', 'reset',
   ]);
   assert.deepEqual(page.actions?.map(entry => en[entry.labelKey]), PROFILES_ACTIONS);
   assert.equal(zh['options.pending.profiles.action.set_current'], '置为当前');
   assert.equal(zh['options.pending.profiles.action.reset'], '重置');
-  assert.equal(page.noticeKey, 'options.pending.profiles.note');
-  assert.match(en[page.noticeKey], /not modeled/i);
-  assert.ok(zh[page.noticeKey].trim().length > 0);
 });
 
 test('pending descriptors are pure data with no write path or handler', () => {
@@ -263,78 +357,85 @@ test('pending descriptors are pure data with no write path or handler', () => {
     const page = PENDING_PAGES[tab];
     const serialized = JSON.parse(JSON.stringify(page));
     assert.deepEqual(serialized, page, `${tab} round-trips as plain data`);
-    assert.equal(typeof page.groups, 'object');
+    for (const key of Object.keys(page)) {
+      assert.ok(ALLOWED_PAGE_KEYS.has(key), `${tab} page has unexpected key ${key}`);
+    }
+    assert.equal(page.columns.flat().length, page.groups.length, `${tab} columns cover groups`);
     for (const group of page.groups) {
+      for (const key of Object.keys(group)) {
+        assert.ok(ALLOWED_GROUP_KEYS.has(key), `${tab}/${group.id} has unexpected key ${key}`);
+      }
       assert.ok(group.id.length > 0);
       assert.ok(group.labelKey.startsWith(`options.pending.${tab}.`), group.labelKey);
       assert.ok(group.fields.length > 0, `${tab}/${group.id} has fields`);
       for (const field of group.fields) {
         assert.ok(kinds.has(field.kind), `${tab}/${field.id} kind ${field.kind}`);
         assert.ok(field.labelKey.startsWith(`options.pending.${tab}.`), field.labelKey);
-        assert.equal(field.referenceKey, pendingReferenceKey(field.kind), field.id);
-        assert.ok(field.referenceKey.startsWith('options.pending.ref.'), field.referenceKey);
+        assert.equal(field.referenceKey, PENDING_UNAVAILABLE_KEY, field.id);
+        assert.equal(pendingReferenceKey(field.kind), PENDING_UNAVAILABLE_KEY, field.id);
         for (const key of Object.keys(field)) {
           assert.ok(ALLOWED_FIELD_KEYS.has(key), `${tab}/${field.id} has unexpected key ${key}`);
           assert.equal(WRITE_KEYS.has(key), false, `${tab}/${field.id} carries ${key}`);
         }
-        if (field.kind === 'radio_group') {
+        if (field.kind === 'radio_group' || field.kind === 'select') {
           assert.ok(field.choices && field.choices.length > 0, field.id);
         }
         for (const choice of field.choices ?? []) {
+          assert.deepEqual(Object.keys(choice).sort(), ['id', 'labelKey'], choice.id);
           assert.ok(choice.labelKey.startsWith(`options.pending.${tab}.choice.`), choice.labelKey);
         }
       }
     }
-    for (const action of [...(page.leadingActions ?? []), ...(page.actions ?? [])]) {
+    for (const action of page.actions ?? []) {
+      assert.deepEqual(Object.keys(action).sort(), ['id', 'labelKey'], action.id);
       assert.ok(action.labelKey.startsWith(`options.pending.${tab}.action.`), action.labelKey);
     }
   }
 });
 
-test('every pending key exists in both catalogs with balanced placeholders', () => {
+test('every pending key exists in both catalogs, stays short and carries no dev tone', () => {
   const placeholder = /(?<!\\)\{([A-Za-z_][A-Za-z0-9_]*)\}/g;
-  const keys = new Set([PENDING_TITLE_KEY, PENDING_BODY_KEY]);
+  const keys = new Set([PENDING_UNAVAILABLE_KEY]);
   for (const tab of PENDING_PAGE_ORDER) {
     for (const key of pendingPageKeys(tab)) keys.add(key);
   }
-  // Every reference placeholder used by a field kind is covered too.
-  for (const kind of ['checkbox', 'radio', 'radio_group', 'select', 'list', 'text', 'path', 'button']) {
-    keys.add(pendingReferenceKey(kind));
-  }
-  assert.ok(keys.size > 100, `expected many pending keys, saw ${keys.size}`);
+  assert.ok(keys.size > 90, `expected many pending keys, saw ${keys.size}`);
   for (const key of keys) {
     assert.equal(typeof en[key], 'string', `en missing ${key}`);
     assert.equal(typeof zh[key], 'string', `zh-CN missing ${key}`);
     assert.ok(en[key].trim().length > 0, `en empty ${key}`);
     assert.ok(zh[key].trim().length > 0, `zh-CN empty ${key}`);
+    assert.equal(DEV_EN.test(en[key]), false, `en dev tone in ${key}: ${en[key]}`);
+    assert.equal(DEV_ZH.test(zh[key]), false, `zh-CN dev tone in ${key}: ${zh[key]}`);
     const a = [...en[key].matchAll(placeholder)].map(match => match[1]).sort();
     const b = [...zh[key].matchAll(placeholder)].map(match => match[1]).sort();
     assert.deepEqual(a, b, `placeholders differ for ${key}`);
   }
-  assert.match(en[PENDING_BODY_KEY], /\{tab\}/);
-  assert.match(zh[PENDING_BODY_KEY], /\{tab\}/);
-  // The Files page note must name the real fonts rows as the only editable ones.
+  // The shared reason is a short neutral user sentence.
+  assert.equal(en[PENDING_UNAVAILABLE_KEY], 'Unavailable');
+  assert.equal(zh[PENDING_UNAVAILABLE_KEY], '当前不可用');
+  assert.ok(en[PENDING_UNAVAILABLE_KEY].length <= 24);
+  assert.ok(zh[PENDING_UNAVAILABLE_KEY].length <= 12);
+  // The Files page hint names the real fonts rows and the unavailable rest.
   const noteEn = en['options.pending.files.note'];
   const noteZh = zh['options.pending.files.note'];
   assert.match(noteEn, /fonts directory/i);
-  assert.match(noteEn, /disabled/i);
+  assert.match(noteEn, /unavailable/i);
   assert.match(noteZh, /字体目录/);
-  assert.match(noteZh, /禁用/);
-  // Both languages carry the same number of pending labels for each page.
+  assert.match(noteZh, /不可用/);
+  // Labels stay unique inside each page.
   for (const tab of PENDING_PAGE_ORDER) {
-    const labels = PENDING_PAGES[tab].groups.flatMap(group => group.fields.map(field => field.labelKey));
+    const labels = allFields(PENDING_PAGES[tab]).map(field => field.labelKey);
     assert.equal(new Set(labels).size, labels.length, `${tab} field labels are unique`);
   }
 });
 
-test('all pending display text uses the catalogs, never literal copy', () => {
-  // The English catalog is the official wording source; every group/field
-  // placeholder must resolve to a non-key catalog string.
+test('all pending display text resolves through the catalogs', () => {
   for (const tab of PENDING_PAGE_ORDER) {
     for (const key of pendingPageKeys(tab)) {
       assert.notEqual(en[key], key, `en falls back to key ${key}`);
       assert.notEqual(zh[key], key, `zh-CN falls back to key ${key}`);
     }
   }
-  assert.deepEqual(labelList(FILES_GROUP_LABELS).length, 28);
+  assert.equal(FILES_GROUP_LABELS.length, 28);
 });

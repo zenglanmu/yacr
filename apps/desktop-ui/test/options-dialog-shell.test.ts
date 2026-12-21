@@ -18,8 +18,7 @@ import {
   takeOptionsTab,
 } from '../src/options/options.ts';
 import {
-  PENDING_BODY_KEY,
-  PENDING_TITLE_KEY,
+  PENDING_UNAVAILABLE_KEY,
   pendingTab,
 } from '../src/options/options-pending.ts';
 import { readCatalog, readModule } from './helpers.ts';
@@ -101,21 +100,31 @@ test('the tab bar is horizontal with a roving Left/Right/Home/End keyboard', asy
   assert.ok(dialog.includes("import './options.css';"));
 });
 
-test('the info line shows the real drawing name and marks the profile unmodelled', async () => {
+test('the info line shows the real drawing name and marks the profile unavailable', async () => {
   const dialog = await readModule('components/OptionsDialog.tsx');
   assert.ok(dialog.includes('t(OPTIONS_KEYS.currentProfile)'));
   assert.ok(dialog.includes('t(OPTIONS_KEYS.currentDrawing)'));
-  assert.ok(dialog.includes('t(OPTIONS_KEYS.profileUnmodelled)'));
+  assert.ok(dialog.includes('t(OPTIONS_KEYS.profileUnavailable)'));
   // The drawing name comes from the shell's real document label, never invented.
   assert.ok(dialog.includes('documentLabel'));
   assert.ok(dialog.includes('OPTIONS_UNSET_VALUE'));
   for (const key of [
     'dialog.options.current_profile',
     'dialog.options.current_drawing',
-    'dialog.options.profile_unmodelled',
+    'dialog.options.profile_unavailable',
   ]) {
     assert.ok(en[key].trim().length > 0, `en ${key}`);
     assert.ok(zh[key].trim().length > 0, `zh-CN ${key}`);
+  }
+  // The unavailable marker is a short neutral user phrase, not a dev note.
+  assert.equal(en['dialog.options.profile_unavailable'], 'Unavailable');
+  assert.equal(zh['dialog.options.profile_unavailable'], '当前不可用');
+  assert.equal(en['dialog.options.profile_unmodelled'], undefined);
+  for (const key of ['dialog.options.profile_unavailable', 'dialog.options.help_pending']) {
+    assert.equal(/not model|unmodell|in this build|this build|this host|placeholder/i.test(en[key]), false, key);
+    assert.equal(/未建模|本构建|本宿主|占位/.test(zh[key]), false, key);
+    assert.equal(/autocad|2024/i.test(en[key]), false, key);
+    assert.equal(/autocad|2024/i.test(zh[key]), false, key);
   }
   // No fake profile name or unnamed-profile placeholder is shown.
   for (const catalog of [en, zh]) {
@@ -161,14 +170,17 @@ test('the unmodelled shells render official disabled placeholders plus the pendi
     const entry = pendingTab(id);
     assert.ok(entry, `${id} must have a pending page layout`);
     assert.ok(entry.page.groups.length >= 1, `${id} should render its official groups`);
+    assert.ok(entry.page.columns.length >= 1, `${id} should render its official columns`);
+    assert.equal(entry.page.noticeKey, undefined, `${id} keeps no dev-note banner`);
     for (const group of entry.page.groups) {
       assert.ok(tEn(group.labelKey).trim().length > 0, `${id}/${group.id} en group label`);
       assert.ok(tZh(group.labelKey).trim().length > 0, `${id}/${group.id} zh group label`);
       for (const field of group.fields) {
         assert.ok(tEn(field.labelKey).trim().length > 0, `${id}/${field.id} en field label`);
         assert.ok(tZh(field.labelKey).trim().length > 0, `${id}/${field.id} zh field label`);
-        assert.ok(tEn(field.referenceKey).trim().length > 0, `${id}/${field.id} en reference`);
-        assert.ok(tZh(field.referenceKey).trim().length > 0, `${id}/${field.id} zh reference`);
+        assert.equal(field.referenceKey, PENDING_UNAVAILABLE_KEY, `${id}/${field.id} reason key`);
+        assert.equal(tEn(field.referenceKey), 'Unavailable', `${id}/${field.id} en reason`);
+        assert.equal(tZh(field.referenceKey), '当前不可用', `${id}/${field.id} zh reason`);
       }
     }
   }
@@ -179,36 +191,46 @@ test('the unmodelled shells render official disabled placeholders plus the pendi
   assert.ok(filesEntry, 'files keeps its pending layout');
   assert.equal(filesEntry.page.noticeKey, 'options.pending.files.note');
   assert.ok(filesEntry.page.groups.length >= 10);
+  assert.equal(filesEntry.page.actionsPlacement, 'right');
 
-  // Both catalogs carry the notice and the Files-specific note.
-  const noticeKeys = [PENDING_TITLE_KEY, PENDING_BODY_KEY, 'options.pending.files.note'];
+  // Both catalogs carry the shared reason and the Files-specific note.
+  const noticeKeys = [PENDING_UNAVAILABLE_KEY, 'options.pending.files.note'];
   for (const key of [...noticeKeys, ...Object.values(OPTIONS_KEYS)]) {
     assert.equal(typeof en[key], 'string', `en is missing ${key}`);
     assert.equal(typeof zh[key], 'string', `zh-CN is missing ${key}`);
     assert.ok(en[key].trim().length > 0, `en empty ${key}`);
     assert.ok(zh[key].trim().length > 0, `zh-CN empty ${key}`);
   }
-  assert.match(en[PENDING_BODY_KEY], /\{tab\}/);
-  assert.match(zh[PENDING_BODY_KEY], /\{tab\}/);
+  assert.equal(en['options.pending.title'], undefined);
+  assert.equal(zh['options.pending.title'], undefined);
+  assert.equal(en['options.pending.body'], undefined);
+  assert.equal(zh['options.pending.body'], undefined);
 
-  // The dialog renders the pending statement for a shell tab without waiting
-  // for cad_settings, and the pending components render disabled placeholders
-  // only (no write handler anywhere in the pending slice).
+  // The dialog renders the pending layout for a shell tab without waiting for
+  // cad_settings, and the pending components render disabled controls only (no
+  // write handler anywhere in the pending slice).
   const dialog = await readModule('components/OptionsDialog.tsx');
+  const pendingView = await readModule('components/OptionsPendingView.tsx');
   assert.ok(dialog.includes('const shellTab = tabEntry?.pending === true;'));
   assert.ok(dialog.includes('shellTab ? ('));
   assert.ok(dialog.includes('pendingTab(tab)'));
   assert.ok(dialog.includes('<PendingPageView'));
   assert.ok(dialog.includes('page={pendingEntry.page}'));
   assert.ok(dialog.includes('tabLabel={tabEntry ? t(tabEntry.labelKey) : \'\'}'));
-  assert.ok(dialog.includes('t(PENDING_BODY_KEY, { tab: tabLabel })'));
-  const start = dialog.indexOf('function PendingReference');
-  const end = dialog.indexOf('export function OptionsDialog');
-  assert.ok(start > 0 && end > start, 'the pending placeholder components are present');
-  const pendingSource = dialog.slice(start, end);
+  const start = pendingView.indexOf('const PENDING_ID_PREFIX');
+  const end = pendingView.indexOf('export function OmittedNotice');
+  assert.ok(start >= 0 && end > start, 'the pending placeholder components are present');
+  const pendingSource = pendingView.slice(start, end);
   assert.ok(pendingSource.includes('disabled'), 'pending placeholders are disabled');
   assert.ok(pendingSource.includes('aria-disabled="true"'));
   assert.ok(pendingSource.includes('data-pending="true"'));
+  assert.ok(pendingSource.includes('title={reference}'), 'disabled controls carry the short reason');
+  assert.ok(pendingSource.includes('className="sr-only"'), 'screen-reader reason is preserved');
+  assert.ok(pendingSource.includes('aria-describedby={reasonId}'));
+  assert.equal(pendingSource.includes('PendingReference'), false, 'no reference badge');
+  assert.equal(pendingSource.includes('PENDING_TITLE_KEY'), false, 'no pending title banner');
+  assert.equal(pendingSource.includes('PENDING_BODY_KEY'), false, 'no pending body banner');
+  assert.equal(pendingSource.includes('Official reference default'), false);
   for (const handler of ['onClick', 'onChange', 'onInput', 'onSubmit', 'onBlur', 'onFocus']) {
     assert.equal(pendingSource.includes(handler), false, `pending components carry ${handler}`);
   }
@@ -225,6 +247,29 @@ test('the unmodelled shells render official disabled placeholders plus the pendi
   for (const write of ['cad_set_setting', 'writeAll', 'applyPayload', 'onChange', 'onClick']) {
     assert.equal(model.includes(write), false, `pending model mentions ${write}`);
   }
+});
+
+test('the pending layouts render official columns and a right-hand action column', async () => {
+  const pendingView = await readModule('components/OptionsPendingView.tsx');
+  const css = await readModule('components/options.css');
+  // Group boxes per column, left to right, and a per-column container.
+  assert.ok(pendingView.includes('page.columns.map((groups, index)'));
+  assert.ok(pendingView.includes('data-pending-columns={page.columns.length}'));
+  assert.ok(pendingView.includes('data-pending-column={index}'));
+  assert.ok(pendingView.includes('data-pending-actions={placement}'));
+  assert.ok(pendingView.includes('options-pending__layout'));
+  assert.ok(pendingView.includes('className="options-pending__column"'));
+  assert.ok(pendingView.includes('<fieldset'));
+  assert.ok(pendingView.includes('<legend'));
+  assert.ok(pendingView.includes('options-pending__field--stack'));
+  // Profiles/System shapes: list page, stacked label above the control.
+  assert.ok(pendingView.includes("case 'list':"));
+  assert.ok(pendingView.includes('aria-label={tabLabel}'));
+  // The two-column form and the right-hand action column are real CSS rules.
+  assert.match(css, /\.options-pending__columns\s*\{[^}]*display:\s*flex/);
+  assert.match(css, /\.options-pending__column\s*\{[^}]*flex-direction:\s*column/);
+  assert.match(css, /\.options-pending__actions--right\s*\{[^}]*flex-direction:\s*column/);
+  assert.match(css, /:root\[data-layout="mobile"\] \.options-pending__columns\s*\{[^}]*flex-direction:\s*column/);
 });
 
 test('every pre-2024 field is still editable on an official page', () => {
@@ -301,6 +346,7 @@ test('requestOptionsTab keeps landing on a rendered page (old ids included)', as
 test('the dialog and its new model modules carry no hardcoded CJK', async () => {
   for (const file of [
     'components/OptionsDialog.tsx',
+    'components/OptionsPendingView.tsx',
     'options/options-omitted.ts',
     'options/options-pending.ts',
     'options/options-pending-fields.ts',
