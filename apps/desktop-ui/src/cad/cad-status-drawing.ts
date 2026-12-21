@@ -55,6 +55,11 @@ export interface CadBlockAttributeFlags {
   readonly preset: boolean;
   readonly lockedPosition: boolean;
   readonly annotative: boolean;
+  /**
+   * The minor-74 multi-line attribute flag. Optional so an older host payload
+   * (which never reported it) still validates; treat absent as `false`.
+   */
+  readonly multipleLines?: boolean;
 }
 
 /** One `ATTDEF` row of a block definition (`blockAttributes.blocks[].attributes[]`). */

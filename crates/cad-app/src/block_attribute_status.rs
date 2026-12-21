@@ -18,8 +18,8 @@
 //! from the matching definition when one exists and only fall back to the stored
 //! value flags for a stale row.
 //!
-//! `multiple lines` is intentionally not projected: [`cad_domain::AttributeFlags`]
-//! has no such bit in this build, so reporting one would be an invented mode.
+//! `multiple lines` is the real minor-74 `AttributeFlags::multiple_lines` bit;
+//! the row projects it as-is (no value is invented).
 
 use std::collections::HashMap;
 

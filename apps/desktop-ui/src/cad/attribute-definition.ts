@@ -31,7 +31,7 @@
 //          [HEIGHT <h>] [ROTATION <degrees>] [STYLE <name>] [JUSTIFY <h> <v>]
 //          [ORDER <n>] [WIDTH <factor>] [WRAP <width>] [OBLIQUE <degrees>]
 //          [CONSTANT] [INVISIBLE] [VERIFY] [PRESET] [LOCK] [ANNOTATIVE]
-//          [BACKWARDS] [UPSIDE_DOWN]
+//          [BACKWARDS] [UPSIDE_DOWN] [MULTILINE ON|OFF]
 //
 // The reference Attribute Definition form has no Backwards/Upside down
 // controls (those live in the Enhanced Attribute Editor Text Options), so this
@@ -111,21 +111,28 @@ export interface AttributeDefinitionDraft {
   readonly preset: boolean;
   readonly lockPosition: boolean;
   readonly annotative: boolean;
+  /** `MULTILINE ON|OFF`: the multi-line (embedded MTEXT) attribute flag. */
+  readonly multipleLines: boolean;
 }
 
 /** One real `Mode` checkbox, in the dialog's order. */
 export interface AttributeDefinitionModeField {
-  readonly id: 'invisible' | 'constant' | 'verify' | 'preset' | 'lockPosition';
+  readonly id:
+    | 'invisible'
+    | 'constant'
+    | 'verify'
+    | 'preset'
+    | 'lockPosition'
+    | 'multipleLines';
   readonly labelKey: string;
 }
 
 /**
- * The five modelled `Mode` flags.
+ * The six modelled `Mode` flags.
  *
  * These are exactly the bits `AttributeFlags` stores for a new definition and
- * the grammar spells (`INVISIBLE`, `CONSTANT`, `VERIFY`, `PRESET`, `LOCK`).
- * `Multiple lines` stays a disabled placeholder: the model stores no multi-line
- * flag for a definition.
+ * the grammar spells (`INVISIBLE`, `CONSTANT`, `VERIFY`, `PRESET`, `LOCK`), plus
+ * the minor-74 `Multiple lines` flag (`MULTILINE ON|OFF`).
  */
 export const ATTRIBUTE_DEFINITION_MODES: readonly AttributeDefinitionModeField[] = Object.freeze([
   { id: 'invisible', labelKey: 'attdef.mode.invisible' },
@@ -133,6 +140,7 @@ export const ATTRIBUTE_DEFINITION_MODES: readonly AttributeDefinitionModeField[]
   { id: 'verify', labelKey: 'attdef.mode.verify' },
   { id: 'preset', labelKey: 'attdef.mode.preset' },
   { id: 'lockPosition', labelKey: 'attdef.field.lock_position' },
+  { id: 'multipleLines', labelKey: 'attdef.field.multiple_lines' },
 ]);
 
 /** One disabled placeholder of the reference layout. */
@@ -142,16 +150,9 @@ export interface AttributeDefinitionPendingField {
   readonly pendingKey: string;
 }
 
-/**
- * The reference `Mode` boxes this build does not offer.
- *
- * `Multiple lines` is not modelled at all, so it stays visible and disabled with
- * its own pending sentence instead of writing a flag the host would ignore.
- */
+/** The reference `Mode` boxes this build does not offer (none: Multiple lines is real). */
 export const ATTRIBUTE_DEFINITION_PENDING_MODES: readonly AttributeDefinitionPendingField[] =
-  Object.freeze([
-    { id: 'multipleLines', labelKey: 'attdef.field.multiple_lines', pendingKey: 'attdef.pending.multiple_lines' },
-  ]);
+  Object.freeze([]);
 
 /** The real `Justification` horizontal choices. */
 export const ATTRIBUTE_DEFINITION_JUSTIFY_H_OPTIONS: readonly { readonly value: CadAttributeAlignH; readonly labelKey: string }[] =
@@ -305,6 +306,7 @@ export function attributeDefinitionDraftFor(
     preset: false,
     lockPosition: false,
     annotative: false,
+    multipleLines: false,
   };
 }
 
@@ -435,5 +437,7 @@ export function attributeDefinitionCommand(
   if (draft.preset) parts.push('PRESET');
   if (draft.lockPosition) parts.push('LOCK');
   if (draft.annotative) parts.push('ANNOTATIVE');
+  // `MULTILINE ON` is sent only when checked: the host default is single-line.
+  if (draft.multipleLines) parts.push('MULTILINE', 'ON');
   return { kind: 'command', command: parts.join(' ') };
 }

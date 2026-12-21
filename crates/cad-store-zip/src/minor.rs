@@ -99,7 +99,14 @@ mod tests {
     /// The top tier is the format constant, not an independent number.
     #[test]
     fn the_top_tier_is_the_format_minor() {
-        assert_eq!(FORMAT_MINOR_DIM_STYLE_A2, cad_domain::ymodel::FORMAT_MINOR);
+        assert_eq!(
+            FORMAT_MINOR_ATTRIBUTE_MULTILINE,
+            cad_domain::ymodel::FORMAT_MINOR
+        );
+        assert_eq!(
+            FORMAT_MINOR_DIM_STYLE_A2,
+            FORMAT_MINOR_ATTRIBUTE_MULTILINE - 1
+        );
         assert_eq!(FORMAT_MINOR_FIELDS, FORMAT_MINOR_DIM_STYLE_A2 - 1);
         assert_eq!(FORMAT_MINOR_DIM_STYLE_A1, FORMAT_MINOR_FIELDS - 1);
         assert_eq!(
@@ -260,8 +267,9 @@ mod tests {
 }
 mod format_minor_plain;
 pub(crate) use format_minor_plain::{
-    document_minor, FORMAT_MINOR_APPLICATION_DOMAIN, FORMAT_MINOR_ATTRIBUTE_TEXT_GENERATION,
-    FORMAT_MINOR_BIM, FORMAT_MINOR_BIM_ELEMENTS, FORMAT_MINOR_BLOCK_ATTRIBUTES,
+    document_minor, FORMAT_MINOR_APPLICATION_DOMAIN, FORMAT_MINOR_ATTRIBUTE_MULTILINE,
+    FORMAT_MINOR_ATTRIBUTE_TEXT_GENERATION, FORMAT_MINOR_BIM, FORMAT_MINOR_BIM_ELEMENTS,
+    FORMAT_MINOR_BLOCK_ATTRIBUTES,
     FORMAT_MINOR_BOM_ROLLUP, FORMAT_MINOR_BOM_TEMPLATES, FORMAT_MINOR_CAST_SHADOWS,
     FORMAT_MINOR_CONSTRAINTS, FORMAT_MINOR_COORDINATE_DIMENSIONS, FORMAT_MINOR_DIM_STYLE_A1,
     FORMAT_MINOR_DIM_STYLE_A2, FORMAT_MINOR_DISPLAY, FORMAT_MINOR_DRAWING_BOM,

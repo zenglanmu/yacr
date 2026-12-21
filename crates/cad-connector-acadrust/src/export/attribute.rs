@@ -10,9 +10,12 @@
 //! Submodule of [`crate::export`].
 
 use acadrust::entities::attribute_definition::{
-    HorizontalAlignment as DxfHAlign, VerticalAlignment as DxfVAlign,
+    HorizontalAlignment as DxfHAlign, MTextFlag as DxfMTextFlag, VerticalAlignment as DxfVAlign,
 };
-use acadrust::entities::{AttributeDefinition as DxfAttributeDefinition, AttributeEntity};
+use acadrust::entities::{
+    AttachmentPoint, AttributeDefinition as DxfAttributeDefinition, AttributeEntity,
+    DrawingDirection, LineSpacingStyle, MText,
+};
 use acadrust::types::{Color, LineWeight, Vector3};
 use acadrust::Transparency;
 use cad_db::{
@@ -71,14 +74,75 @@ fn style_name(ctx: &EntityContext, style: StyleId) -> String {
         .unwrap_or_else(|| "Standard".to_string())
 }
 
+/// The embedded-MTEXT attachment point for a text alignment pair.
+fn attachment_for(h_align: TextAlignH, v_align: TextAlignV) -> AttachmentPoint {
+    match (h_align, v_align) {
+        (TextAlignH::Left, TextAlignV::Top) => AttachmentPoint::TopLeft,
+        (TextAlignH::Center, TextAlignV::Top) => AttachmentPoint::TopCenter,
+        (TextAlignH::Right, TextAlignV::Top) => AttachmentPoint::TopRight,
+        (TextAlignH::Left, TextAlignV::Middle) => AttachmentPoint::MiddleLeft,
+        (TextAlignH::Center, TextAlignV::Middle) => AttachmentPoint::MiddleCenter,
+        (TextAlignH::Right, TextAlignV::Middle) => AttachmentPoint::MiddleRight,
+        (TextAlignH::Left, TextAlignV::Baseline | TextAlignV::Bottom) => {
+            AttachmentPoint::BottomLeft
+        }
+        (TextAlignH::Center, TextAlignV::Baseline | TextAlignV::Bottom) => {
+            AttachmentPoint::BottomCenter
+        }
+        (TextAlignH::Right, TextAlignV::Baseline | TextAlignV::Bottom) => {
+            AttachmentPoint::BottomRight
+        }
+    }
+}
+
+/// Build the R2018+ embedded MTEXT payload of a multi-line attribute.
+///
+/// The content is the existing `default_value`/`value` (`\P` line breaks) and
+/// the layout reuses the stored [`AttributeText`]: `wrap_width` is the MTEXT
+/// reference rectangle width, and height/style/rotation/alignment/line spacing
+/// are the text fields. The acadrust writer emits the embedded object for an
+/// R2018 target and down-saves it through the `ACAD_MLATT` record for older
+/// DXF targets.
+fn multiline_mtext(text: &AttributeText, value: &str, style: String) -> MText {
+    let mut mtext = MText::with_value(value.to_string(), v3(text.position));
+    mtext.height = text.height;
+    mtext.rectangle_width = text.wrap_width.unwrap_or(0.0);
+    mtext.rotation = text.rotation;
+    mtext.style = style;
+    mtext.attachment_point = attachment_for(text.h_align, text.v_align);
+    mtext.drawing_direction = DrawingDirection::LeftToRight;
+    mtext.line_spacing_factor = text.line_spacing.factor;
+    mtext.line_spacing_style = match text.line_spacing.style {
+        cad_domain::TextLineSpacingStyle::AtLeast => LineSpacingStyle::AtLeast,
+        cad_domain::TextLineSpacingStyle::Exactly => LineSpacingStyle::Exactly,
+    };
+    mtext
+}
+
+/// The `mtext_flag` an `ATTDEF`/`ATTRIB` record carries for its multi-line state.
+fn mtext_flag(multiple_lines: bool, constant: bool, definition: bool) -> DxfMTextFlag {
+    if !multiple_lines {
+        return DxfMTextFlag::SingleLine;
+    }
+    if definition && constant {
+        DxfMTextFlag::ConstantMultiLine
+    } else {
+        DxfMTextFlag::MultiLine
+    }
+}
+
 /// The reasons a DXF `ATTDEF`/`ATTRIB` cannot carry this placement.
-fn text_losses(text: &AttributeText) -> Vec<String> {
+///
+/// A multi-line attribute writes its wrap width and line spacing through the
+/// embedded MTEXT, so those two are only losses for a single-line attribute
+/// (which has no embedded object to carry them).
+fn text_losses(text: &AttributeText, multiple_lines: bool) -> Vec<String> {
     let mut reasons = Vec::new();
-    if text.wrap_width.is_some() {
+    if !multiple_lines && text.wrap_width.is_some() {
         reasons
             .push("attribute text has no width boundary in DXF (wrap width is not written)".into());
     }
-    if !text.line_spacing.is_default() {
+    if !multiple_lines && !text.line_spacing.is_default() {
         reasons.push(
             "attribute text has no line-spacing groups (DXF 44/73); the stored factor and style \
              are not written"
@@ -113,13 +177,30 @@ pub(super) fn emit_definition(
     dxf.vertical_alignment = v_align_to_dxf(definition.text.v_align);
     dxf.flags = flags_to_dxf(definition.flags);
     dxf.text_generation_flags = text_generation_flags(&definition.text);
+    let multiple_lines = definition.flags.multiple_lines;
+    dxf.mtext_flag = mtext_flag(multiple_lines, definition.flags.constant, true);
+    dxf.is_multiline = multiple_lines;
+    dxf.line_count = if multiple_lines {
+        definition.default_value.matches("\\P").count() as i16 + 1
+    } else {
+        1
+    };
+    dxf.embedded_mtext = if multiple_lines {
+        Some(Box::new(multiline_mtext(
+            &definition.text,
+            &definition.default_value,
+            style_name(ctx, definition.text.style),
+        )))
+    } else {
+        None
+    };
     // The separate R2007+ lock-position field (DXF group 280) is written from
     // the domain's one `locked_position` flag alongside the group-70 bit; the
     // reader maps either carrier back into that flag.
     dxf.lock_position = definition.flags.locked_position;
     dxf.normal = Vector3::UNIT_Z;
     dxf.common = common;
-    reasons.extend(text_losses(&definition.text));
+    reasons.extend(text_losses(&definition.text, multiple_lines));
     acc.push(acadrust::EntityType::AttributeDefinition(dxf), ctx)?;
     acc.record(
         Some(entity.object.id),
@@ -175,6 +256,7 @@ fn attribute_text_to_world(
     text.position = position;
     text.rotation = world_baseline.y.atan2(world_baseline.x);
     text.height *= height_scale;
+    text.wrap_width = text.wrap_width.map(|width| width * height_scale);
     None
 }
 
@@ -211,10 +293,27 @@ pub(super) fn attributes_for(
         attrib.vertical_alignment = v_align_to_dxf(text.v_align);
         attrib.flags = flags_to_dxf(value.flags);
         attrib.text_generation_flags = text_generation_flags(&text);
+        let multiple_lines = value.flags.multiple_lines;
+        attrib.mtext_flag = mtext_flag(multiple_lines, value.flags.constant, false);
+        attrib.is_multiline = multiple_lines;
+        attrib.line_count = if multiple_lines {
+            value.value.matches("\\P").count() as i16 + 1
+        } else {
+            1
+        };
+        attrib.embedded_mtext = if multiple_lines {
+            Some(Box::new(multiline_mtext(
+                &text,
+                &value.value,
+                style_name(ctx, text.style),
+            )))
+        } else {
+            None
+        };
         attrib.lock_position = value.flags.locked_position;
         attrib.normal = Vector3::UNIT_Z;
         attrib.common = common_for_appearance(doc, value, ctx);
-        reasons.extend(text_losses(&text));
+        reasons.extend(text_losses(&text, multiple_lines));
         output.push(attrib);
     }
     (output, reasons)

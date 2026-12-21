@@ -30,6 +30,7 @@ const NO_FLAGS = Object.freeze({
   preset: false,
   lockedPosition: false,
   annotative: false,
+  multipleLines: false,
 });
 
 function definition(overrides: Record<string, unknown> = {}) {
@@ -88,13 +89,14 @@ test('BATTMAN EDIT sends only the changed fields with the host quoting rules', (
   const allOn = definition({
     flags: {
       invisible: true, constant: false, verify: true, preset: true, lockedPosition: true, annotative: true,
+      multipleLines: true,
     },
   });
   assert.deepEqual(
     battmanEditCommand('door', allOn, { ...blockAttributeEditDraftFor(allOn), verify: false }),
     {
       kind: 'command',
-      command: 'BATTMAN EDIT door DOOR1 MODES INVISIBLE,PRESET,LOCK,ANNOTATIVE',
+      command: 'BATTMAN EDIT door DOOR1 MODES INVISIBLE,PRESET,LOCK,ANNOTATIVE,MULTILINE',
     },
   );
   // Clearing every mode is spelled NONE.
@@ -112,12 +114,13 @@ test('BATTMAN EDIT sends only the changed fields with the host quoting rules', (
       {
         tag: 'DOOR 2', prompt: 'New P', defaultValue: 'New D',
         invisible: true, constant: true, verify: true, preset: true, lockedPosition: true, annotative: true,
+        multipleLines: true,
       },
     ),
     {
       kind: 'command',
       command: 'BATTMAN EDIT "My Block" "DOOR 1" TAG "DOOR 2" PROMPT "New P" DEFAULT "New D" '
-        + 'MODES INVISIBLE,CONSTANT,VERIFY,PRESET,LOCK,ANNOTATIVE',
+        + 'MODES INVISIBLE,CONSTANT,VERIFY,PRESET,LOCK,ANNOTATIVE,MULTILINE',
     },
   );
 });
@@ -164,9 +167,9 @@ test('BATTMAN EDIT refuses missing names, unrepresentable text and constant loop
     battmanEditCommand('door', constant, { ...constantDraft, prompt: 'Serial number?' }),
     { kind: 'command', command: 'BATTMAN EDIT door SERIAL PROMPT "Serial number?"' },
   );
-  assert.equal(BLOCK_ATTRIBUTE_EDIT_MODES.length, 6);
+  assert.equal(BLOCK_ATTRIBUTE_EDIT_MODES.length, 7);
   assert.deepEqual(BLOCK_ATTRIBUTE_EDIT_MODES.map(mode => mode.token), [
-    'INVISIBLE', 'CONSTANT', 'VERIFY', 'PRESET', 'LOCK', 'ANNOTATIVE',
+    'INVISIBLE', 'CONSTANT', 'VERIFY', 'PRESET', 'LOCK', 'ANNOTATIVE', 'MULTILINE',
   ]);
 });
 
@@ -199,6 +202,7 @@ test('the frontend grammar mirror and admission accept exactly the host forms', 
     'EDIT door DOOR1 PROMPT "Which door?"',
     'EDIT door DOOR1 PROMPT "" DEFAULT ""',
     'EDIT door DOOR1 DEFAULT "A 1" MODES INVISIBLE,VERIFY,LOCK,ANNOTATIVE',
+    'EDIT door DOOR1 MODES MULTILINE',
     'EDIT door DOOR1 MODES NONE',
     'REMOVE door DOOR1',
     'REMOVE "My Block" "DOOR 1"',
@@ -224,7 +228,6 @@ test('the frontend grammar mirror and admission accept exactly the host forms', 
     'EDIT door DOOR1 DEFAULT A DEFAULT B',
     'EDIT door DOOR1 MODES',
     'EDIT door DOOR1 MODES NONE,VERIFY',
-    'EDIT door DOOR1 MODES MULTILINE',
     'EDIT door DOOR1 MULTILINE',
     'EDIT door DOOR1 UNKNOWN X',
     'REMOVE',
@@ -289,7 +292,7 @@ test('the manager wires real Edit and Remove layers and the confirm keeps Cancel
   assert.ok(edit.includes('await shell.submitCommand(plan.command)'));
   assert.ok(edit.includes('BLOCK_ATTRIBUTE_EDIT_MODES.map'));
   assert.ok(edit.includes('blockAttributeEditDraftFor(definition)'));
-  assert.ok(edit.includes('data-pending="true"'));
+  assert.equal(edit.includes('data-pending="true"'), false, 'no pending mode remains in the edit layer');
   assert.ok(edit.includes('disabled={constant || shellBusy}'));
   assert.ok(edit.includes('block_attribute.edit.apply_existing_note'));
   assert.ok(edit.includes('block_attribute.edit.constant_locked'));
@@ -319,8 +322,6 @@ test('every new block-attribute edit/remove key exists in both catalogs', () => 
     'block_attribute.edit.group.attribute',
     'block_attribute.edit.group.modes',
     'block_attribute.edit.constant_locked',
-    'block_attribute.edit.pending',
-    'block_attribute.edit.pending.multiple_lines',
     'block_attribute.edit.apply_existing_note',
     'block_attribute.edit.ok_hint',
     'block_attribute.field.invisible',
@@ -351,5 +352,8 @@ test('every new block-attribute edit/remove key exists in both catalogs', () => 
     en['block_attribute.manager.remove_confirm_message'].includes('{block}'),
     true,
   );
-  assert.equal(en['block_attribute.edit.pending'].includes('Multiple lines'), true);
+  assert.equal('block_attribute.edit.pending' in en, false);
+  assert.equal('block_attribute.edit.pending.multiple_lines' in en, false);
+  assert.equal('block_attribute.edit.pending' in zh, false);
+  assert.equal('block_attribute.edit.pending.multiple_lines' in zh, false);
 });

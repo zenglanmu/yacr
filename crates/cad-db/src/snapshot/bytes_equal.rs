@@ -244,6 +244,44 @@ impl DocumentSnapshot {
             })
     }
 
+    /// Whether any attribute definition or value carries the minor-74
+    /// `multiple_lines` flag (`ATTDEF` or an `INSERT`'s value flags).
+    ///
+    /// The writer omits the key at its default (`false`), so a single-line
+    /// attribute keeps its pre-74 payload and lower minor. A present `true` is
+    /// the only evidence of the tier: a pre-74 reader refuses the unknown flag
+    /// key instead of silently collapsing a multi-line attribute to one line.
+    pub fn has_attdef_multiline(&self) -> bool {
+        fn flags_are_multiline(value: Option<&serde_json::Value>) -> bool {
+            value
+                .and_then(|flags| flags.get("multiple_lines"))
+                .and_then(serde_json::Value::as_bool)
+                .unwrap_or(false)
+        }
+        self.shards
+            .iter()
+            .flat_map(|shard| shard.elements.iter())
+            .any(|element| {
+                let Some(geometry) = element.payload.get("geometry") else {
+                    return false;
+                };
+                match geometry.get("class").and_then(serde_json::Value::as_str) {
+                    Some("cad:AttributeDefinition") => {
+                        flags_are_multiline(geometry.get("flags"))
+                    }
+                    Some("cad:Insert") => geometry
+                        .get("attributes")
+                        .and_then(serde_json::Value::as_array)
+                        .is_some_and(|values| {
+                            values
+                                .iter()
+                                .any(|value| flags_are_multiline(value.get("flags")))
+                        }),
+                    _ => false,
+                }
+            })
+    }
+
     /// Whether this document carries persisted named views (`tables/views.json`,
     /// minor 18).
     ///

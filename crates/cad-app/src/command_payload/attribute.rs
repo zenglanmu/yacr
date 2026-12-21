@@ -225,8 +225,9 @@ pub struct AttributeOrderCommand {
 ///
 /// Each `Some` field replaces the stored definition value; `None` leaves the
 /// stored value untouched. The fields are exactly the ones the definition model
-/// stores (`tag`, `prompt`, `default_value`, the six real flag bits): `Multiple
-/// lines` has no field here, so it cannot be smuggled through this payload.
+/// stores (`tag`, `prompt`, `default_value`, the six group-70 flag bits plus
+/// the minor-74 `multiple_lines` flag). `multiple_lines` travels inside
+/// [`AttributeFlags`] (`MODES MULTILINE`), like every other flag.
 ///
 /// A tag rename also migrates every referencing `INSERT`'s stored value tag; the
 /// command layer owns that migration and never relies on a display cache. A

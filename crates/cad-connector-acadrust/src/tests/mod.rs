@@ -11,6 +11,7 @@ mod acis;
 mod acis_arcs;
 mod arc_sweep;
 mod attributes;
+mod attributes_multiline;
 mod basics;
 mod blocks;
 mod colour_provenance;

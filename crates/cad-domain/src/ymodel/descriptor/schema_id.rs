@@ -176,7 +176,8 @@ pub enum FieldKind {
     /// Same absent-means-`None` rule as [`Self::Bim`]: a minor-7 row is the same
     /// object minus this key, and the writer never emits `"params": null`.
     Params,
-    /// `AttributeFlags` (the six `ATTDEF` behaviour booleans, ADR-0055).
+    /// `AttributeFlags` (the six `ATTDEF` group-70 behaviour booleans plus the
+    /// minor-74 `multiple_lines` flag, ADR-0055).
     AttributeFlags,
     /// `AttributeText` (an attribute's placement, the oblique angle and the
     /// DXF group-71 `backwards`/`upside_down` generation flags).

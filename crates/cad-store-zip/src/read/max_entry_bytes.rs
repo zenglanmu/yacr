@@ -1,11 +1,11 @@
 #![allow(unused_imports, unused_macros)]
 use super::*;
 use crate::minor::{
-    FORMAT_MINOR_ATTRIBUTE_TEXT_GENERATION, FORMAT_MINOR_CAST_SHADOWS, FORMAT_MINOR_DIM_STYLE_A1,
-    FORMAT_MINOR_DIM_STYLE_A2, FORMAT_MINOR_FIELDS, FORMAT_MINOR_LAYOUT_VIEWPORT_P2,
-    FORMAT_MINOR_MATERIAL_TEXTURES, FORMAT_MINOR_MLEADER_STYLE_EXTENDED,
-    FORMAT_MINOR_PLOT_DEVICE_STYLE, FORMAT_MINOR_TABLE_CELL_FORMAT_STATE,
-    FORMAT_MINOR_TABLE_STYLE_FIELDS,
+    FORMAT_MINOR_ATTRIBUTE_MULTILINE, FORMAT_MINOR_ATTRIBUTE_TEXT_GENERATION,
+    FORMAT_MINOR_CAST_SHADOWS, FORMAT_MINOR_DIM_STYLE_A1, FORMAT_MINOR_DIM_STYLE_A2,
+    FORMAT_MINOR_FIELDS, FORMAT_MINOR_LAYOUT_VIEWPORT_P2, FORMAT_MINOR_MATERIAL_TEXTURES,
+    FORMAT_MINOR_MLEADER_STYLE_EXTENDED, FORMAT_MINOR_PLOT_DEVICE_STYLE,
+    FORMAT_MINOR_TABLE_CELL_FORMAT_STATE, FORMAT_MINOR_TABLE_STYLE_FIELDS,
 };
 
 /// The largest logical or stored entry this build will decode: 1 GiB.
@@ -240,6 +240,23 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Parsed, StoreError> {
             format!(
                 "the archive is stamped minor {}, but an attribute text carries a `backwards` \
                  or `upside_down` flag that only minor {FORMAT_MINOR_ATTRIBUTE_TEXT_GENERATION} \
+                 models; refusing rather than silently keeping or dropping it",
+                manifest.format.minor
+            ),
+        ));
+    }
+    // A lower-minor archive that declares a multi-line attribute came from a
+    // writer that did not model the embedded MTEXT flag: dropping the flag
+    // would silently collapse the multi-line content to one line. Refuse
+    // instead (ADR-0037 D11/D13).
+    if manifest.format.minor < FORMAT_MINOR_ATTRIBUTE_MULTILINE
+        && snapshot.has_attdef_multiline()
+    {
+        return Err(StoreError::new(
+            markers::UNSUPPORTED_MINOR,
+            format!(
+                "the archive is stamped minor {}, but an attribute definition or value carries \
+                 the `multiple_lines` flag that only minor {FORMAT_MINOR_ATTRIBUTE_MULTILINE} \
                  models; refusing rather than silently keeping or dropping it",
                 manifest.format.minor
             ),

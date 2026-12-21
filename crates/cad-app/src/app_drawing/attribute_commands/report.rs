@@ -290,6 +290,9 @@ fn flag_words(flags: cad_domain::AttributeFlags) -> String {
     if flags.annotative {
         words.push("annotative");
     }
+    if flags.multiple_lines {
+        words.push("multiple-lines");
+    }
     if words.is_empty() {
         "none".to_string()
     } else {
