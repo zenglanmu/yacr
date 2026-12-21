@@ -526,6 +526,16 @@ use super::*;
         fraction_format: int / opt_int, arc_length_symbol: int / opt_int,
         arrow_block_1: text / opt_text, arrow_block_2: text / opt_text,
         leader_arrow_block: text / opt_text,
+        // Batch A1 stored-only variables (minor 71): each key is written only
+        // when it differs from the pinned metric default, so an ordinary row
+        // keeps its pre-71 payload and lower minor; a pre-71 reader refuses the
+        // unknown keys instead of silently dropping them.
+        fixed_length_ext: flag / opt_flag, fixed_length_ext_length: num / opt_num,
+        radius_jog_angle: num / opt_num, text_fill: int / opt_int,
+        text_fill_color: int / opt_int, text_direction: flag / opt_flag,
+        suppress_outside_arrows: flag / opt_flag, text_move: int / opt_int,
+        place_text_manually: flag / opt_flag, angular_unit_format: int / opt_int,
+        angular_decimals: int / opt_int, angular_zero_suppression: int / opt_int,
     });
     pub(crate) fn decode(tables: &TableSnapshot) -> Result<DecodedTables, SnapshotError> {
         let (layers, layer_attributes) = decode_layers(tables)?;

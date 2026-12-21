@@ -193,8 +193,8 @@ test('dimStyleModifyPlan emits only changed variables and reports the first inva
     assert.equal(dimStyleFieldErrorKey(field, value), key, `${field}=${value}`);
   }
   assert.equal(dimStyleFieldErrorKey('centerMark', '-2'), null);
-  assert.equal(DIM_STYLE_FIELDS.length, 24);
-  assert.equal(DIM_STYLE_BOOLEAN_FIELDS.length, 9);
+  assert.equal(DIM_STYLE_FIELDS.length, 32);
+  assert.equal(DIM_STYLE_BOOLEAN_FIELDS.length, 13);
   const more = dimStyleModifyPlan(style, {
     ...draft,
     textVerticalPosition: '0.5',
@@ -415,8 +415,8 @@ test('the seven official tabs keep 2024 order and map all 42 stored fields once'
     ['Lines', 'Symbols and Arrows', 'Text', 'Fit', 'Primary Units', 'Alternate Units', 'Tolerances'],
   );
   assert.deepEqual(DIM_STYLE_TAB_LAYOUT.map(tab => tab.id), DIM_STYLE_TABS.map(tab => tab.id));
-  assert.equal(DIM_STYLE_LAYOUT_FIELDS.length, 42);
-  assert.equal(new Set(DIM_STYLE_LAYOUT_FIELDS).size, 42);
+  assert.equal(DIM_STYLE_LAYOUT_FIELDS.length, 54);
+  assert.equal(new Set(DIM_STYLE_LAYOUT_FIELDS).size, 54);
   assert.deepEqual([...DIM_STYLE_LAYOUT_FIELDS].sort(), [...DIM_STYLE_ALL_FIELDS].sort());
   for (const field of DIM_STYLE_ALL_FIELDS) {
     assert.ok(DIM_STYLE_FIELD_VARIABLES[field].startsWith('DIM'), field);
@@ -465,6 +465,18 @@ test('the seven official tabs keep 2024 order and map all 42 stored fields once'
     ['postfix', 'primaryUnits', 'linear_dimensions'],
     ['linearFactor', 'primaryUnits', 'measurement_scale'],
     ['zeroSuppression', 'primaryUnits', 'zero_suppression'],
+    ['fixedLengthExt', 'lines', 'extension_lines'],
+    ['fixedLengthExtLength', 'lines', 'extension_lines'],
+    ['radiusJogAngle', 'symbols', 'radius_jog'],
+    ['textFill', 'text', 'text_appearance'],
+    ['textFillColor', 'text', 'text_appearance'],
+    ['textDirection', 'text', 'text_placement'],
+    ['suppressOutsideArrows', 'fit', 'fit_options'],
+    ['textMove', 'fit', 'fit_text_placement'],
+    ['placeTextManually', 'fit', 'fine_tuning'],
+    ['angularUnitFormat', 'primaryUnits', 'angular_dimensions'],
+    ['angularDecimals', 'primaryUnits', 'angular_dimensions'],
+    ['angularZeroSuppression', 'primaryUnits', 'angular_zero_suppression'],
   ]) {
     assert.equal(dimStyleFieldTab(field), tab, field);
     assert.equal(dimStyleFieldGroup(field), group, field);
@@ -501,8 +513,8 @@ test('the seven official tabs keep 2024 order and map all 42 stored fields once'
 });
 
 test('unmodeled official fields are pending placeholders in official tab order', () => {
-  assert.equal(DIM_STYLE_PENDING_ENTRIES.length, 48);
-  assert.equal(new Set(DIM_STYLE_PENDING_ENTRIES.map(entry => entry.id)).size, 48);
+  assert.equal(DIM_STYLE_PENDING_ENTRIES.length, 36);
+  assert.equal(new Set(DIM_STYLE_PENDING_ENTRIES.map(entry => entry.id)).size, 36);
   for (const entry of DIM_STYLE_PENDING_ENTRIES) {
     assert.equal(typeof entry.labelKey, 'string', entry.id);
     assert.ok(en[entry.labelKey]?.trim().length > 0, `en:${entry.labelKey}`);
@@ -516,21 +528,21 @@ test('unmodeled official fields are pending placeholders in official tab order',
   }
   assert.deepEqual(
     dimStyleTabPending('lines').map(entry => entry.id),
-    ['extLineLinetype1', 'extLineLinetype2', 'fixedLengthExt', 'fixedLengthExtLength'],
+    ['extLineLinetype1', 'extLineLinetype2'],
   );
   assert.deepEqual(
     dimStyleTabPending('text').map(entry => entry.id),
-    ['fillColor', 'viewDirection'],
+    [],
   );
   assert.deepEqual(
     dimStyleTabPending('fit').map(entry => entry.id),
-    ['suppressArrows', 'fitTextPlacement', 'annotative', 'scaleToLayout', 'placeTextManually'],
+    ['annotative', 'scaleToLayout'],
   );
   assert.deepEqual(
     dimStyleTabPending('symbols').map(entry => entry.id),
-    ['breakSize', 'radiusJogAngle', 'linearJogHeight'],
+    ['breakSize', 'linearJogHeight'],
   );
-  assert.equal(dimStyleTabPending('primaryUnits').length, 6);
+  assert.equal(dimStyleTabPending('primaryUnits').length, 2);
   assert.equal(dimStyleTabPending('alternateUnits').length, 13);
   assert.equal(dimStyleTabPending('tolerances').length, 15);
   assert.ok(dimStyleTabPending('alternateUnits').some(entry => entry.id === 'displayAlternateUnits'));

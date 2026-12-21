@@ -186,6 +186,33 @@ pub struct CadDimStyleStatus {
     pub arrow_block_2: String,
     /// `DIMLDRBLK`: leader arrowhead block name (`""` = built-in arrow).
     pub leader_arrow_block: String,
+    // ── Batch A1 stored-only fields (minor 71): every value is copied verbatim
+    // from `cad_db::DimStyle`; `DimStyle::resolved` does not consume them yet
+    // (stored and round-tripped only, no synthesized display change) ──
+    /// `DIMFXLON`: fixed-length extension lines enabled.
+    pub fixed_length_ext: bool,
+    /// `DIMFXL`: fixed extension-line length (`1.0` by default).
+    pub fixed_length_ext_length: f64,
+    /// `DIMJOGANG`: radius jog angle in degrees (`5..=90`, `45` by default).
+    pub radius_jog_angle: f64,
+    /// `DIMTFILL`: text background fill mode (`0..=2`).
+    pub text_fill: i16,
+    /// `DIMTFILLCLR`: text background fill ACI colour (`0..=256`).
+    pub text_fill_color: i16,
+    /// `DIMTXTDIRECTION`: text view direction (`false` left-to-right).
+    pub text_direction: bool,
+    /// `DIMSOXD`: suppress arrows when they do not fit.
+    pub suppress_outside_arrows: bool,
+    /// `DIMTMOVE`: text movement mode (`0..=2`).
+    pub text_move: i16,
+    /// `DIMUPT`: user-positioned text.
+    pub place_text_manually: bool,
+    /// `DIMAUNIT`: angular unit format (`0..=3`).
+    pub angular_unit_format: i16,
+    /// `DIMADEC`: angular precision (`-1..=8`).
+    pub angular_decimals: i16,
+    /// `DIMAZIN`: angle zero suppression (`0..=3`).
+    pub angular_zero_suppression: i16,
 }
 
 /// One stored `MLEADERSTYLE` table row (`cad_status.mleaderStyles[]`).
@@ -394,6 +421,18 @@ impl CadDimStyleStatus {
             arrow_block_1: style.arrow_block_1().to_string(),
             arrow_block_2: style.arrow_block_2().to_string(),
             leader_arrow_block: style.leader_arrow_block().to_string(),
+            fixed_length_ext: style.fixed_length_ext,
+            fixed_length_ext_length: style.fixed_length_ext_length,
+            radius_jog_angle: style.radius_jog_angle,
+            text_fill: style.text_fill,
+            text_fill_color: style.text_fill_color,
+            text_direction: style.text_direction,
+            suppress_outside_arrows: style.suppress_outside_arrows,
+            text_move: style.text_move,
+            place_text_manually: style.place_text_manually,
+            angular_unit_format: style.angular_unit_format,
+            angular_decimals: style.angular_decimals,
+            angular_zero_suppression: style.angular_zero_suppression,
         }
     }
 }

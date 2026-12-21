@@ -270,7 +270,19 @@ pub const FORMAT_WRITE: u32 = 2;
 /// byte-identical row; a pre-70 reader refuses the unknown row keys instead of
 /// silently dropping them. `extendLeader` has no 2024 DXF group code and stays
 /// unmodelled (not a key of this tier).
-pub const FORMAT_MINOR: u32 = 70;
+///
+/// `71` adds the 12 stored-only `DIMSTYLE` Batch A1 row fields: fixed-length
+/// extension lines (`fixed_length_ext`/`fixed_length_ext_length`), radius jog
+/// angle (`radius_jog_angle`), text background fill
+/// (`text_fill`/`text_fill_color`), text view direction (`text_direction`),
+/// fit options (`suppress_outside_arrows`/`text_move`/`place_text_manually`)
+/// and angular units (`angular_unit_format`/`angular_decimals`/
+/// `angular_zero_suppression`). Each key is omitted at its pinned default, so
+/// an ordinary style keeps its lower minor and byte-identical row; a pre-71
+/// reader refuses the unknown row keys instead of silently dropping them.
+/// These fields are stored and round-tripped only: `DimStyle::resolved` does
+/// not consume them yet.
+pub const FORMAT_MINOR: u32 = 71;
 
 /// Stable failure markers.
 ///

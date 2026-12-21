@@ -96,8 +96,8 @@ test('Text and Fit tabs hide raw duplicates already covered by a derived control
   assert.ok(zero.entries.some(entry => entry.kind === 'zeroSuppression'));
   assert.ok(zero.entries.some(entry => entry.kind === 'pending' && entry.id === 'subUnitsFactor'));
   // Every stored field still has exactly one layout reference (no loss).
-  assert.equal(DIM_STYLE_LAYOUT_FIELDS.length, 42);
-  assert.equal(new Set(DIM_STYLE_LAYOUT_FIELDS).size, 42);
+  assert.equal(DIM_STYLE_LAYOUT_FIELDS.length, 54);
+  assert.equal(new Set(DIM_STYLE_LAYOUT_FIELDS).size, 54);
   assert.deepEqual([...DIM_STYLE_LAYOUT_FIELDS].sort(), [...DIM_STYLE_ALL_FIELDS].sort());
 });
 

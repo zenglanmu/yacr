@@ -39,6 +39,16 @@ import type {
   DimStyleTextAlignment,
 } from '../properties/dimension-style.ts';
 import {
+  DIM_STYLE_ANGULAR_ZERO_SUPPRESSION_OPTIONS,
+  DIM_STYLE_TEXT_FILL_OPTIONS,
+  DIM_STYLE_TEXT_PLACEMENT_OPTIONS,
+  dimStyleAngularZeroSuppressionBits,
+  dimStyleApplyAngularZeroSuppressionBit,
+  dimStyleApplyTextPlacement,
+  dimStyleTextFillColorEnabled,
+  dimStyleTextPlacement,
+} from '../properties/dimension-style-a1.ts';
+import {
   DIM_STYLE_TABS,
   dimStyleTabLayout,
   dimStyleTabPending,
@@ -194,7 +204,7 @@ export function DimensionStyleModify({
     );
   }
 
-  function renderField(entry: DimStyleFieldEntry): React.ReactNode {
+  function renderFieldControl(entry: DimStyleFieldEntry): React.ReactNode {
     const field = entry.field;
     const labelKey = entry.labelKey ?? dimStyleFieldLabelKey(field);
     const value = draft[field];
@@ -384,6 +394,17 @@ export function DimensionStyleModify({
     );
   }
 
+  function renderField(entry: DimStyleFieldEntry): React.ReactNode {
+    const control = renderFieldControl(entry);
+    if (entry.noteKey === undefined) return control;
+    return (
+      <div key={entry.field} className="dim-style__field-wrap" data-mapping-note={entry.field}>
+        {control}
+        <p className="dim-style__preview-note">{t(entry.noteKey)}</p>
+      </div>
+    );
+  }
+
   /**
    * One `select` control's choices. The stored value is always representable:
    * a value outside the drawing list (or outside the labeled fixed set) is
@@ -562,6 +583,109 @@ export function DimensionStyleModify({
     );
   }
 
+  function renderTextFill(): React.ReactNode {
+    const mode = String(draft.textFill ?? '0');
+    const colorError = dimStyleFieldErrorKey('textFillColor', draft.textFillColor);
+    const colorEnabled = dimStyleTextFillColorEnabled(draft);
+    const modeKnown = DIM_STYLE_TEXT_FILL_OPTIONS.some(option => option.value === mode);
+    return (
+      <div className="dim-style__text-fill" data-control="textFill">
+        <div className="dim-style__text-fill-row">
+          <label className="dim-style__field">
+            <span>{t('dim_style.fill.label')}</span>
+            <select
+              id="dim-style-textFill"
+              value={mode}
+              disabled={disabled}
+              onChange={event => setField('textFill', event.target.value)}
+            >
+              {DIM_STYLE_TEXT_FILL_OPTIONS.map(option => (
+                <option key={option.value} value={option.value}>{t(option.labelKey)}</option>
+              ))}
+              {modeKnown ? null : (
+                <option value={mode}>{t('dim_style.option.custom', { value: mode })}</option>
+              )}
+            </select>
+          </label>
+          <label className={['dim-style__field', colorError !== null ? 'is-invalid' : ''].filter(Boolean).join(' ')}>
+            <span>{t('dim_style.fill.color_label')}</span>
+            <input
+              id="dim-style-textFillColor"
+              type="text"
+              inputMode="numeric"
+              value={draft.textFillColor}
+              autoComplete="off"
+              spellCheck={false}
+              disabled={disabled || !colorEnabled}
+              aria-invalid={colorError !== null || undefined}
+              onChange={event => setField('textFillColor', event.target.value)}
+            />
+          </label>
+        </div>
+        <p className="dim-style__preview-note">{t('dim_style.note.textFill')}</p>
+      </div>
+    );
+  }
+
+  function renderTextPlacement(): React.ReactNode {
+    const current = dimStyleTextPlacement(draft);
+    return (
+      <div
+        className="dim-style__radio-group"
+        role="radiogroup"
+        aria-label={t('dim_style.field.textMove')}
+        data-control="textPlacement"
+      >
+        {DIM_STYLE_TEXT_PLACEMENT_OPTIONS.map(option => (
+          <label key={option.value} className="dim-style__radio">
+            <input
+              type="radio"
+              name="dim-style-text-placement"
+              id={`dim-style-textPlacement-${option.value}`}
+              checked={current === option.value}
+              disabled={disabled}
+              onChange={() => onDraftChange(value => dimStyleApplyTextPlacement(value, option.value))}
+            />
+            <span>{t(option.labelKey)}</span>
+          </label>
+        ))}
+        {current === 'custom' ? (
+          <span className="dim-style__preview-note">{t('dim_style.text_placement.custom')}</span>
+        ) : null}
+        <p className="dim-style__preview-note">{t('dim_style.note.textPlacement')}</p>
+      </div>
+    );
+  }
+
+  function renderAngularZeroSuppression(): React.ReactNode {
+    const bits = dimStyleAngularZeroSuppressionBits(draft);
+    return (
+      <div
+        className="dim-style__radio-group"
+        role="group"
+        aria-label={t('dim_style.group.zero_suppression')}
+        data-control="angularZeroSuppression"
+      >
+        <div className="dim-style__check-grid">
+          {DIM_STYLE_ANGULAR_ZERO_SUPPRESSION_OPTIONS.map(option => (
+            <label key={option.bit} className="dim-style__check">
+              <input
+                type="checkbox"
+                id={`dim-style-angular-zero-${option.bit}`}
+                checked={bits[option.bit]}
+                disabled={disabled}
+                onChange={event => onDraftChange(current =>
+                  dimStyleApplyAngularZeroSuppressionBit(current, option.bit, event.target.checked))}
+              />
+              <span>{t(option.labelKey)}</span>
+            </label>
+          ))}
+        </div>
+        <p className="dim-style__preview-note">{t('dim_style.note.angularUnits')}</p>
+      </div>
+    );
+  }
+
   function renderEntry(entry: DimStyleLayoutEntry, index: number): React.ReactNode {
     if (entry.kind === 'pending') return renderPending(entry, index);
     if (entry.kind === 'field') return renderField(entry);
@@ -570,7 +694,10 @@ export function DimensionStyleModify({
     if (entry.kind === 'fitOptions') return <React.Fragment key="fitOptions">{renderFitOptions()}</React.Fragment>;
     if (entry.kind === 'zeroSuppression') return <React.Fragment key="zeroSuppression">{renderZeroSuppression()}</React.Fragment>;
     if (entry.kind === 'textFrame') return <React.Fragment key="textFrame">{renderTextFrame()}</React.Fragment>;
-    return <React.Fragment key="layoutFactor">{renderLayoutFactor()}</React.Fragment>;
+    if (entry.kind === 'layoutFactor') return <React.Fragment key="layoutFactor">{renderLayoutFactor()}</React.Fragment>;
+    if (entry.kind === 'textFill') return <React.Fragment key="textFill">{renderTextFill()}</React.Fragment>;
+    if (entry.kind === 'textPlacement') return <React.Fragment key="textPlacement">{renderTextPlacement()}</React.Fragment>;
+    return <React.Fragment key="angularZeroSuppression">{renderAngularZeroSuppression()}</React.Fragment>;
   }
 
   return (

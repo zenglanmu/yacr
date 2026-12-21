@@ -208,11 +208,12 @@ pub(super) fn emit_dimension(
         conversion.push(reason);
     }
     // N4(iii): the declared NOT-IMPLEMENTED style variables are written as
-    // `DimStyle::new` neutral defaults, not the source values.
+    // `DimStyle::new` neutral defaults, not the source values. The Batch A1
+    // fields are now carried from the table row (below), so they are no longer
+    // in this list.
     conversion.push(
-        "declared NOT-IMPLEMENTED style variables (DIMALT*/DIMTOL*/DIMBLK*/DIMTFILL*/DIMLTYPE*/\
-         DIMFXL*/DIMARCSYM*/...) are written as DimStyle::new neutral defaults, not the source \
-         values"
+        "declared NOT-IMPLEMENTED style variables (DIMALT*/DIMTOL*/DIMALTT*/DIMLTYPE*/\
+         DIMLDRBLK*/...) are written as DimStyle::new neutral defaults, not the source values"
             .to_string(),
     );
     // N1: the export forces the world-Z normal; a dimension on a non-+Z plane
@@ -431,6 +432,22 @@ fn dimstyle_entry(
     entry.dimarcsym = table.arc_length_symbol();
     entry.dimblk1_name = table.arrow_block_1().to_string();
     entry.dimblk2_name = table.arrow_block_2().to_string();
+    // Batch A1 stored-only fields (minor 71): the entity snapshot does not
+    // carry them, so the record takes the table row's stored values (defaults
+    // when the style is absent), keeping the table and entity records in
+    // agreement.
+    entry.dimfxl = table.fixed_length_ext_length;
+    entry.dimfxlon = table.fixed_length_ext;
+    entry.dimjogang = table.radius_jog_angle.to_radians();
+    entry.dimtfill = table.text_fill;
+    entry.dimtfillclr = table.text_fill_color;
+    entry.dimtxtdirection = table.text_direction;
+    entry.dimsoxd = table.suppress_outside_arrows;
+    entry.dimtmove = table.text_move;
+    entry.dimupt = table.place_text_manually;
+    entry.dimaunit = table.angular_unit_format;
+    entry.dimadec = table.angular_decimals;
+    entry.dimazin = table.angular_zero_suppression;
     // DIMCONTINUEMODE is drawing-level and has no acadrust `DimStyle` field, so
     // it cannot be written here (declared, ADR 0017 B.2(b)).
     entry

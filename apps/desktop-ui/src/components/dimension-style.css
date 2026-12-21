@@ -267,6 +267,23 @@
 }
 .dim-style__postfix.is-invalid input { border-color: var(--danger); }
 .dim-style__postfix-note { grid-column: 1 / -1; }
+.dim-style__field-wrap {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.dim-style__text-fill {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  grid-column: 1 / -1;
+}
+.dim-style__text-fill-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px 10px;
+  min-width: 0;
+}
 .dim-style__check-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

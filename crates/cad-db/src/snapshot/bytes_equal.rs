@@ -524,6 +524,38 @@ impl DocumentSnapshot {
             })
     }
 
+    /// Whether any `DIMSTYLE` row carries one of the 12 minor-71 Batch A1
+    /// fields (fixed-length extension lines, radius jog angle, text fill,
+    /// text direction, fit options and angular units).
+    ///
+    /// The writer omits each key at its `standard_metric` default, so a present
+    /// key is the evidence of the tier. A pre-71 reader refuses any unknown
+    /// row key, so a lower-minor archive carrying one is refused instead of
+    /// silently losing the stored value.
+    pub fn has_dim_style_a1(&self) -> bool {
+        const A1_KEYS: [&str; 12] = [
+            "fixed_length_ext",
+            "fixed_length_ext_length",
+            "radius_jog_angle",
+            "text_fill",
+            "text_fill_color",
+            "text_direction",
+            "suppress_outside_arrows",
+            "text_move",
+            "place_text_manually",
+            "angular_unit_format",
+            "angular_decimals",
+            "angular_zero_suppression",
+        ];
+        self.tables.get(TableKind::DimStyles).is_some_and(|rows| {
+            rows.iter().any(|row| {
+                A1_KEYS
+                    .iter()
+                    .any(|key| row.get(*key).is_some_and(|value| !value.is_null()))
+            })
+        })
+    }
+
     /// Whether any plot-settings row carries a minor-66 read-only plot name
     /// (`device_name` or `plot_style_sheet`).
     ///

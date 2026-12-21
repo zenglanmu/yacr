@@ -668,3 +668,172 @@ fn dimstyle_modify_stores_negative_lfac_gap_and_all_dimzin_bits() {
         );
     }
 }
+
+#[test]
+fn dimstyle_modify_writes_all_twelve_batch_a1_variables_and_aliases() {
+    let (mut app, mut session) = style_app();
+    let start_revision = revision(&app);
+    let start_depth = undo_depth(&app);
+    // Variable-name spelling for all 12 Batch A1 (minor 71) fields.
+    dimstyle_command(
+        &mut app,
+        &mut session,
+        DimStyleCommand::Modify {
+            name: "Standard".into(),
+            assignments: vec![
+                ("DIMFXLON".into(), "ON".into()),
+                ("DIMFXL".into(), "2.5".into()),
+                ("DIMJOGANG".into(), "60".into()),
+                ("DIMTFILL".into(), "2".into()),
+                ("DIMTFILLCLR".into(), "3".into()),
+                ("DIMTXTDIRECTION".into(), "ON".into()),
+                ("DIMSOXD".into(), "ON".into()),
+                ("DIMTMOVE".into(), "2".into()),
+                ("DIMUPT".into(), "ON".into()),
+                ("DIMAUNIT".into(), "3".into()),
+                ("DIMADEC".into(), "-1".into()),
+                ("DIMAZIN".into(), "3".into()),
+            ],
+        },
+    )
+    .expect("all 12 Batch A1 variables are writable");
+    let row = drawing(&app)
+        .dim_style_by_name("Standard")
+        .expect("Standard");
+    assert!(row.fixed_length_ext);
+    assert!((row.fixed_length_ext_length - 2.5).abs() < 1e-12);
+    assert!((row.radius_jog_angle - 60.0).abs() < 1e-12);
+    assert_eq!(row.text_fill, 2);
+    assert_eq!(row.text_fill_color, 3);
+    assert!(row.text_direction);
+    assert!(row.suppress_outside_arrows);
+    assert_eq!(row.text_move, 2);
+    assert!(row.place_text_manually);
+    assert_eq!(row.angular_unit_format, 3);
+    assert_eq!(row.angular_decimals, -1);
+    assert_eq!(row.angular_zero_suppression, 3);
+    assert_eq!(revision(&app), Revision(start_revision.0 + 1));
+    assert_eq!(undo_depth(&app), start_depth + 1);
+
+    // Stored-field-name spelling.
+    dimstyle_command(
+        &mut app,
+        &mut session,
+        DimStyleCommand::Modify {
+            name: "Standard".into(),
+            assignments: vec![
+                ("fixed_length_ext".into(), "OFF".into()),
+                ("fixed_length_ext_length".into(), "1.5".into()),
+                ("radius_jog_angle".into(), "45".into()),
+                ("text_fill".into(), "1".into()),
+                ("text_fill_color".into(), "256".into()),
+                ("text_direction".into(), "OFF".into()),
+                ("suppress_outside_arrows".into(), "OFF".into()),
+                ("text_move".into(), "0".into()),
+                ("place_text_manually".into(), "OFF".into()),
+                ("angular_unit_format".into(), "0".into()),
+                ("angular_decimals".into(), "0".into()),
+                ("angular_zero_suppression".into(), "0".into()),
+            ],
+        },
+    )
+    .expect("field-name aliases are writable");
+    let row = drawing(&app)
+        .dim_style_by_name("Standard")
+        .expect("Standard");
+    assert!(!row.fixed_length_ext);
+    assert!((row.fixed_length_ext_length - 1.5).abs() < 1e-12);
+    assert!((row.radius_jog_angle - 45.0).abs() < 1e-12);
+    assert_eq!(row.text_fill, 1);
+    assert_eq!(row.text_fill_color, 256);
+    assert!(!row.text_direction);
+    assert!(!row.suppress_outside_arrows);
+    assert_eq!(row.text_move, 0);
+    assert!(!row.place_text_manually);
+    assert_eq!(row.angular_unit_format, 0);
+    assert_eq!(row.angular_decimals, 0);
+    assert_eq!(row.angular_zero_suppression, 0);
+
+    // DXF group-code aliases (290/49/50/69/70/295/175/279/288/275/179/79).
+    dimstyle_command(
+        &mut app,
+        &mut session,
+        DimStyleCommand::Modify {
+            name: "Standard".into(),
+            assignments: vec![
+                ("290".into(), "ON".into()),
+                ("49".into(), "3".into()),
+                ("50".into(), "90".into()),
+                ("69".into(), "2".into()),
+                ("70".into(), "7".into()),
+                ("295".into(), "ON".into()),
+                ("175".into(), "ON".into()),
+                ("279".into(), "1".into()),
+                ("288".into(), "ON".into()),
+                ("275".into(), "1".into()),
+                ("179".into(), "8".into()),
+                ("79".into(), "1".into()),
+            ],
+        },
+    )
+    .expect("DXF group-code aliases are writable");
+    let row = drawing(&app)
+        .dim_style_by_name("Standard")
+        .expect("Standard");
+    assert!(row.fixed_length_ext);
+    assert!((row.fixed_length_ext_length - 3.0).abs() < 1e-12);
+    assert!((row.radius_jog_angle - 90.0).abs() < 1e-12);
+    assert_eq!(row.text_fill, 2);
+    assert_eq!(row.text_fill_color, 7);
+    assert!(row.text_direction);
+    assert!(row.suppress_outside_arrows);
+    assert_eq!(row.text_move, 1);
+    assert!(row.place_text_manually);
+    assert_eq!(row.angular_unit_format, 1);
+    assert_eq!(row.angular_decimals, 8);
+    assert_eq!(row.angular_zero_suppression, 1);
+
+    // Out-of-range values are refused by name, never clamped, and write
+    // nothing (no revision, no undo step).
+    let before = row.clone();
+    let refusal_revision = revision(&app);
+    let refusal_depth = undo_depth(&app);
+    for (field, value, code) in [
+        ("DIMFXL", "0", "dimstyle.value_range"),
+        ("DIMJOGANG", "4.9", "dimstyle.value_range"),
+        ("DIMJOGANG", "90.1", "dimstyle.value_range"),
+        ("DIMTFILL", "3", "dimstyle.value_range"),
+        ("DIMTFILLCLR", "257", "dimstyle.value_range"),
+        ("DIMTFILLCLR", "-1", "dimstyle.value_range"),
+        ("DIMTMOVE", "3", "dimstyle.value_range"),
+        ("DIMAUNIT", "4", "dimstyle.value_range"),
+        ("DIMADEC", "-2", "dimstyle.value_range"),
+        ("DIMADEC", "9", "dimstyle.value_range"),
+        ("DIMAZIN", "4", "dimstyle.value_range"),
+        ("DIMFXLON", "maybe", "dimstyle.value_boolean"),
+        ("DIMUPT", "2", "dimstyle.value_boolean"),
+    ] {
+        let error = dimstyle_command(
+            &mut app,
+            &mut session,
+            DimStyleCommand::Modify {
+                name: "Standard".into(),
+                assignments: vec![(field.into(), value.into())],
+            },
+        )
+        .unwrap_err();
+        assert!(
+            format!("{error}").contains(code),
+            "{field}={value}: expected {code}, got {error}"
+        );
+        assert_eq!(
+            drawing(&app)
+                .dim_style_by_name("Standard")
+                .expect("Standard"),
+            &before,
+            "{field}={value} must not alter the stored row or clamp the value"
+        );
+        assert_eq!(revision(&app), refusal_revision, "refusal bumps no revision");
+        assert_eq!(undo_depth(&app), refusal_depth, "refusal records no undo");
+    }
+}

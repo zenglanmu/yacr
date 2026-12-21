@@ -48,6 +48,28 @@
 //! prints scientific/architectural/fractional formats as decimal. They
 //! round-trip through save/open and the DXF table record so a later renderer can
 //! consume them without a format change.
+//!
+//! ## Batch A1 stored-only variables (minor 71)
+//!
+//! The 12 Batch A1 controls add these DIMSTYLE table columns:
+//! `DIMFXLON` (290) / `DIMFXL` (49) fixed-length extension lines,
+//! `DIMJOGANG` (50, stored in **degrees**) radius jog angle,
+//! `DIMTFILL` (69) / `DIMTFILLCLR` (70, second group) text background fill,
+//! `DIMTXTDIRECTION` (295) text view direction, `DIMSOXD` (175) suppress
+//! outside arrows, `DIMTMOVE` (279) text movement, `DIMUPT` (288) user-placed
+//! text, and `DIMAUNIT` (275) / `DIMADEC` (179) / `DIMAZIN` (79) angular
+//! formatting. They are **stored-only** in this build: [`DimStyle::resolved`]
+//! does not read them, the entity-level snapshot carries no slot for them, and
+//! the synthesizer draws the same dimension geometry and text whether or not
+//! one of them is non-default. They round-trip through save/open and the DXF
+//! table record so a later renderer can consume them without a format change.
+//!
+//! Two round-trip boundaries are declared rather than hidden: the fill colour
+//! true-colour override is DWG-only and not stored here (the ACI code is), and
+//! the upstream DXF writer emits groups 69+70 only when `DIMTFILL != 0` and
+//! clamps `DIMJOGANG` to `5..=90` degrees. The import path normalises an
+//! out-of-range source value to its pinned default with a diagnostic so the
+//! stored row always satisfies the same range the modify grammar enforces.
 
 use cad_domain::{DimStyleId, DimensionStyleValues, StyleId};
 
@@ -155,6 +177,41 @@ pub struct DimStyle {
     /// `DIMLDRBLK` (341): leader arrowhead block name; empty means the built-in
     /// arrow.
     pub leader_arrow_block: String,
+
+    // ─── Batch A1 stored-only variables (minor 71) ───
+    /// `DIMFXLON` (290): fixed-length extension lines enabled.
+    pub fixed_length_ext: bool,
+    /// `DIMFXL` (49): fixed extension-line length; strictly positive, default `1.0`.
+    pub fixed_length_ext_length: f64,
+    /// `DIMJOGANG` (50): radius-dimension jog angle in degrees (`5..=90`,
+    /// default `45`). The connector converts to radians for acadrust.
+    pub radius_jog_angle: f64,
+    /// `DIMTFILL` (69): text background fill (`0` none, `1` drawing background,
+    /// `2` use [`Self::text_fill_color`]).
+    pub text_fill: i16,
+    /// `DIMTFILLCLR` (70, second group): text background fill colour ACI
+    /// (`0` ByBlock, `1..=255` ACI, `256` ByLayer). The true-colour override is
+    /// not stored.
+    pub text_fill_color: i16,
+    /// `DIMTXTDIRECTION` (295): text view direction (`false` left-to-right,
+    /// `true` right-to-left).
+    pub text_direction: bool,
+    /// `DIMSOXD` (175): suppress arrows when they do not fit inside the
+    /// extension lines.
+    pub suppress_outside_arrows: bool,
+    /// `DIMTMOVE` (279): text movement (`0` beside, `1` over with leader,
+    /// `2` over without leader).
+    pub text_move: i16,
+    /// `DIMUPT` (288): user-positioned text.
+    pub place_text_manually: bool,
+    /// `DIMAUNIT` (275): angular unit format (`0` decimal degrees, `1` deg/min/sec,
+    /// `2` gradians, `3` radians).
+    pub angular_unit_format: i16,
+    /// `DIMADEC` (179): angular precision (`-1` follows `DIMDEC`, `0..=8`).
+    pub angular_decimals: i16,
+    /// `DIMAZIN` (79): angle zero suppression (`0` none, `1` leading,
+    /// `2` trailing, `3` both).
+    pub angular_zero_suppression: i16,
 }
 
 impl DimStyle {
@@ -209,6 +266,18 @@ impl DimStyle {
             arrow_block_1: String::new(),
             arrow_block_2: String::new(),
             leader_arrow_block: String::new(),
+            fixed_length_ext: false,
+            fixed_length_ext_length: 1.0,
+            radius_jog_angle: 45.0,
+            text_fill: 0,
+            text_fill_color: 0,
+            text_direction: false,
+            suppress_outside_arrows: false,
+            text_move: 0,
+            place_text_manually: false,
+            angular_unit_format: 0,
+            angular_decimals: 0,
+            angular_zero_suppression: 0,
         }
     }
 
@@ -377,6 +446,44 @@ mod tests {
         ] {
             assert_eq!(block, "", "no arrow block is named by default");
         }
+        // Batch A1 stored-only defaults (minor 71).
+        assert!(!style.fixed_length_ext);
+        assert!(approx(style.fixed_length_ext_length, 1.0));
+        assert!(approx(style.radius_jog_angle, 45.0));
+        assert_eq!(style.text_fill, 0);
+        assert_eq!(style.text_fill_color, 0);
+        assert!(!style.text_direction);
+        assert!(!style.suppress_outside_arrows);
+        assert_eq!(style.text_move, 0);
+        assert!(!style.place_text_manually);
+        assert_eq!(style.angular_unit_format, 0);
+        assert_eq!(style.angular_decimals, 0);
+        assert_eq!(style.angular_zero_suppression, 0);
+    }
+
+    #[test]
+    fn batch_a1_fields_are_stored_only_and_do_not_change_the_resolved_snapshot() {
+        let base =
+            DimStyle::standard_metric(DimStyleId(0)).resolved("Standard".into(), StyleId(0), None);
+        let mut style = DimStyle::standard_metric(DimStyleId(0));
+        style.fixed_length_ext = true;
+        style.fixed_length_ext_length = 2.0;
+        style.radius_jog_angle = 60.0;
+        style.text_fill = 2;
+        style.text_fill_color = 3;
+        style.text_direction = true;
+        style.suppress_outside_arrows = true;
+        style.text_move = 2;
+        style.place_text_manually = true;
+        style.angular_unit_format = 3;
+        style.angular_decimals = 4;
+        style.angular_zero_suppression = 3;
+        let changed =
+            style.resolved("Standard".into(), StyleId(0), None);
+        assert_eq!(
+            changed, base,
+            "the Batch A1 fields are stored-only: resolved must not consume them"
+        );
     }
 
     #[test]

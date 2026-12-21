@@ -19,14 +19,18 @@ export type DimStyleField =
   | 'textInsideHorizontal' | 'textOutsideHorizontal' | 'textInsideExtensions'
   | 'textOutsideFlowLine' | 'continueMode'
   | 'dimLineLinetype' | 'dimLineLineweight' | 'extLineLineweight' | 'textFractionScale'
-  | 'fractionFormat' | 'arcLengthSymbol' | 'arrowBlock1' | 'arrowBlock2' | 'leaderArrowBlock';
+  | 'fractionFormat' | 'arcLengthSymbol' | 'arrowBlock1' | 'arrowBlock2' | 'leaderArrowBlock'
+  | 'fixedLengthExt' | 'fixedLengthExtLength' | 'radiusJogAngle'
+  | 'textFill' | 'textFillColor' | 'textDirection'
+  | 'suppressOutsideArrows' | 'textMove' | 'placeTextManually'
+  | 'angularUnitFormat' | 'angularDecimals' | 'angularZeroSuppression';
 
 export interface DimStyleFieldSpec {
   readonly key: DimStyleField;
   /** The host's DIMSTYLE variable name. */
   readonly variable: string;
   /** Validation family mirrored locally for friendly errors. */
-  readonly kind: 'positive' | 'nonNegative' | 'integer' | 'finite' | 'nonzero';
+  readonly kind: 'positive' | 'nonNegative' | 'integer' | 'finite' | 'nonzero' | 'range';
   /** Optional integer bounds (inclusive) for `integer` fields. */
   readonly min?: number;
   readonly max?: number;
@@ -62,6 +66,15 @@ export const DIM_STYLE_FIELDS: readonly DimStyleFieldSpec[] = Object.freeze([
   Object.freeze({ key: 'textFractionScale', variable: 'DIMTFAC', kind: 'positive' }),
   Object.freeze({ key: 'fractionFormat', variable: 'DIMFRAC', kind: 'integer', min: 0, max: 4, rangeKey: 'dim_style.error.integer_range' }),
   Object.freeze({ key: 'arcLengthSymbol', variable: 'DIMARCSYM', kind: 'integer', min: 0, max: 2, rangeKey: 'dim_style.error.integer_range' }),
+  // Batch A1 numeric controls (stored-only, minor 71).
+  Object.freeze({ key: 'fixedLengthExtLength', variable: 'DIMFXL', kind: 'positive' }),
+  Object.freeze({ key: 'radiusJogAngle', variable: 'DIMJOGANG', kind: 'range', min: 5, max: 90, rangeKey: 'dim_style.error.radius_jog_angle_range' }),
+  Object.freeze({ key: 'textFill', variable: 'DIMTFILL', kind: 'integer', min: 0, max: 2, rangeKey: 'dim_style.error.integer_range' }),
+  Object.freeze({ key: 'textFillColor', variable: 'DIMTFILLCLR', kind: 'integer', min: 0, max: 256, rangeKey: 'dim_style.error.integer_range' }),
+  Object.freeze({ key: 'textMove', variable: 'DIMTMOVE', kind: 'integer', min: 0, max: 2, rangeKey: 'dim_style.error.integer_range' }),
+  Object.freeze({ key: 'angularUnitFormat', variable: 'DIMAUNIT', kind: 'integer', min: 0, max: 3, rangeKey: 'dim_style.error.integer_range' }),
+  Object.freeze({ key: 'angularDecimals', variable: 'DIMADEC', kind: 'integer', min: -1, max: 8, rangeKey: 'dim_style.error.integer_range' }),
+  Object.freeze({ key: 'angularZeroSuppression', variable: 'DIMAZIN', kind: 'integer', min: 0, max: 3, rangeKey: 'dim_style.error.integer_range' }),
 ]);
 
 /** The vertical text-position choices (`DIMTAD` 0..4). */
@@ -81,6 +94,11 @@ export const DIM_STYLE_BOOLEAN_FIELDS: readonly {
   Object.freeze({ key: 'textInsideExtensions', variable: 'DIMTIX' }),
   Object.freeze({ key: 'textOutsideFlowLine', variable: 'DIMTOFL' }),
   Object.freeze({ key: 'continueMode', variable: 'DIMCONTINUEMODE' }),
+  // Batch A1 boolean controls (stored-only, minor 71).
+  Object.freeze({ key: 'fixedLengthExt', variable: 'DIMFXLON' }),
+  Object.freeze({ key: 'textDirection', variable: 'DIMTXTDIRECTION' }),
+  Object.freeze({ key: 'suppressOutsideArrows', variable: 'DIMSOXD' }),
+  Object.freeze({ key: 'placeTextManually', variable: 'DIMUPT' }),
 ]);
 
 /**
@@ -142,6 +160,10 @@ export const DIM_STYLE_ALL_FIELDS: readonly DimStyleField[] = Object.freeze([
   'textOutsideFlowLine', 'continueMode',
   'dimLineLinetype', 'dimLineLineweight', 'extLineLineweight', 'textFractionScale',
   'fractionFormat', 'arcLengthSymbol', 'arrowBlock1', 'arrowBlock2', 'leaderArrowBlock',
+  'fixedLengthExt', 'fixedLengthExtLength', 'radiusJogAngle',
+  'textFill', 'textFillColor', 'textDirection',
+  'suppressOutsideArrows', 'textMove', 'placeTextManually',
+  'angularUnitFormat', 'angularDecimals', 'angularZeroSuppression',
 ]);
 
 /** The host variable name for each stored field (used by Compare and labels). */
@@ -188,6 +210,18 @@ export const DIM_STYLE_FIELD_VARIABLES: Readonly<Record<DimStyleField, string>> 
   textInsideExtensions: 'DIMTIX',
   textOutsideFlowLine: 'DIMTOFL',
   continueMode: 'DIMCONTINUEMODE',
+  fixedLengthExt: 'DIMFXLON',
+  fixedLengthExtLength: 'DIMFXL',
+  radiusJogAngle: 'DIMJOGANG',
+  textFill: 'DIMTFILL',
+  textFillColor: 'DIMTFILLCLR',
+  textDirection: 'DIMTXTDIRECTION',
+  suppressOutsideArrows: 'DIMSOXD',
+  textMove: 'DIMTMOVE',
+  placeTextManually: 'DIMUPT',
+  angularUnitFormat: 'DIMAUNIT',
+  angularDecimals: 'DIMADEC',
+  angularZeroSuppression: 'DIMAZIN',
 });
 
 /** The read-only rows shown in the manager-style `Preview of:` summary. */
@@ -210,7 +244,7 @@ export function dimStyleFieldDescriptionKey(field: DimStyleField): string {
 
 /** Control family for one stored field. */
 export function dimStyleFieldKind(field: DimStyleField): 'number' | 'boolean' | 'text' | 'select' {
-  if (field === 'textVertical' || field === 'textStyleName') return 'select';
+  if (field === 'textVertical' || field === 'textStyleName' || field === 'angularUnitFormat') return 'select';
   if (DIM_STYLE_SELECT_FIELDS.some(spec => spec.key === field)) return 'select';
   if (field === 'postfix') return 'text';
   if (field in DIM_STYLE_BOOLEAN_DEFAULTS) return 'boolean';
@@ -513,6 +547,14 @@ const DIM_STYLE_NUMERIC_DEFAULTS: Readonly<Record<string, number>> = Object.free
   textFractionScale: 1,
   fractionFormat: 0,
   arcLengthSymbol: 0,
+  fixedLengthExtLength: 1,
+  radiusJogAngle: 45,
+  textFill: 0,
+  textFillColor: 0,
+  textMove: 0,
+  angularUnitFormat: 0,
+  angularDecimals: 0,
+  angularZeroSuppression: 0,
 });
 
 const DIM_STYLE_BOOLEAN_DEFAULTS: Readonly<Record<string, boolean>> = Object.freeze({
@@ -525,6 +567,10 @@ const DIM_STYLE_BOOLEAN_DEFAULTS: Readonly<Record<string, boolean>> = Object.fre
   textInsideExtensions: false,
   textOutsideFlowLine: true,
   continueMode: true,
+  fixedLengthExt: false,
+  textDirection: false,
+  suppressOutsideArrows: false,
+  placeTextManually: false,
 });
 
 export type DimStyleDraft = Readonly<Record<DimStyleField, string>>;
@@ -691,6 +737,18 @@ export function dimStyleDraft(style: CadDimStyleStatus): DimStyleDraft {
     arrowBlock1: String(style.arrowBlock1 ?? ''),
     arrowBlock2: String(style.arrowBlock2 ?? ''),
     leaderArrowBlock: String(style.leaderArrowBlock ?? ''),
+    fixedLengthExt: String(style.fixedLengthExt ?? DIM_STYLE_BOOLEAN_DEFAULTS.fixedLengthExt),
+    fixedLengthExtLength: String(style.fixedLengthExtLength ?? DIM_STYLE_NUMERIC_DEFAULTS.fixedLengthExtLength),
+    radiusJogAngle: String(style.radiusJogAngle ?? DIM_STYLE_NUMERIC_DEFAULTS.radiusJogAngle),
+    textFill: String(style.textFill ?? DIM_STYLE_NUMERIC_DEFAULTS.textFill),
+    textFillColor: String(style.textFillColor ?? DIM_STYLE_NUMERIC_DEFAULTS.textFillColor),
+    textDirection: String(style.textDirection ?? DIM_STYLE_BOOLEAN_DEFAULTS.textDirection),
+    suppressOutsideArrows: String(style.suppressOutsideArrows ?? DIM_STYLE_BOOLEAN_DEFAULTS.suppressOutsideArrows),
+    textMove: String(style.textMove ?? DIM_STYLE_NUMERIC_DEFAULTS.textMove),
+    placeTextManually: String(style.placeTextManually ?? DIM_STYLE_BOOLEAN_DEFAULTS.placeTextManually),
+    angularUnitFormat: String(style.angularUnitFormat ?? DIM_STYLE_NUMERIC_DEFAULTS.angularUnitFormat),
+    angularDecimals: String(style.angularDecimals ?? DIM_STYLE_NUMERIC_DEFAULTS.angularDecimals),
+    angularZeroSuppression: String(style.angularZeroSuppression ?? DIM_STYLE_NUMERIC_DEFAULTS.angularZeroSuppression),
   };
 }
 
@@ -716,6 +774,11 @@ export function dimStyleFieldErrorKey(field: DimStyleField, raw: unknown): strin
     if (spec.kind === 'positive' && number <= 0) return 'dim_style.error.positive';
     if (spec.kind === 'nonNegative' && number < 0) return 'dim_style.error.nonnegative';
     if (spec.kind === 'nonzero' && number === 0) return 'dim_style.error.nonzero';
+    if (spec.kind === 'range'
+      && (number < (spec.min ?? Number.NEGATIVE_INFINITY)
+        || number > (spec.max ?? Number.POSITIVE_INFINITY))) {
+      return spec.rangeKey ?? 'dim_style.error.integer_range';
+    }
     return null;
   }
   if (field === 'textVertical') {
