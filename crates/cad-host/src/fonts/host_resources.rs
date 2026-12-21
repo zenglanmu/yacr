@@ -67,12 +67,10 @@ pub trait HostResources {
         max_bytes: u64,
     ) -> Result<Arc<[u8]>, HostDrawingFileError> {
         match self.read_named_file(path) {
-            Ok(bytes) if bytes.len() as u64 > max_bytes => {
-                Err(HostDrawingFileError::TooLarge {
-                    size: bytes.len() as u64,
-                    limit: max_bytes,
-                })
-            }
+            Ok(bytes) if bytes.len() as u64 > max_bytes => Err(HostDrawingFileError::TooLarge {
+                size: bytes.len() as u64,
+                limit: max_bytes,
+            }),
             Ok(bytes) => Ok(bytes),
             Err(NamedFileError::Unavailable) => Err(HostDrawingFileError::Unavailable),
             Err(NamedFileError::Missing(reason)) => Err(HostDrawingFileError::Missing(reason)),

@@ -175,11 +175,7 @@ fn drawing_with_text(
     if let Some(title) = title {
         let mut metadata = cad_db::DocumentMetadata::default();
         metadata.title = Some(title.into());
-        let _ = drawing.set_document_metadata(
-            metadata,
-            cad_domain::TransactionId(1),
-            "test title",
-        );
+        let _ = drawing.set_document_metadata(metadata, cad_domain::TransactionId(1), "test title");
     }
     drawing
 }
@@ -305,12 +301,18 @@ pub(crate) fn updatefield_requires_a_field_bearing_selection_without_writing() {
 pub(crate) fn updatefield_evaluates_the_document_title_in_one_undo_step() {
     let row = field_row("old title", "AcVar", "\\AcVar Title");
     let (mut app, mut session) = application_with_document();
-    install_drawing(&mut app, drawing_with_text("old title", Some(row), Some("Pump Station")));
+    install_drawing(
+        &mut app,
+        drawing_with_text("old title", Some(row), Some("Pump Station")),
+    );
     select_entity(&mut session, 1);
 
     let outcome = execute(&mut app, &mut session, ExtendedCommandId::UpdateField)
         .expect("UPDATEFIELD evaluates the document title");
-    assert!(outcome.changes.is_some(), "the update is a real transaction");
+    assert!(
+        outcome.changes.is_some(),
+        "the update is a real transaction"
+    );
     assert!(
         outcome
             .diagnostics

@@ -25,8 +25,7 @@ use super::*;
 use cad_domain::{Body3d, ObjectId, Point3, SemanticGeometry};
 use cad_history::{drawing_patch, DrawingUndoRecord};
 use cad_kernel_adapter::{
-    brep_bounds, execute_solid, BooleanOp, SolidOperation, SolidOutcome, SolidProduct,
-    SolidRequest,
+    brep_bounds, execute_solid, BooleanOp, SolidOperation, SolidOutcome, SolidProduct, SolidRequest,
 };
 
 /// Which slab a floor/roof opening is hosted in.
@@ -50,7 +49,6 @@ impl SlabOpeningHost {
             SlabOpeningHost::Roof => "roof",
         }
     }
-
 }
 
 /// The declared bare-opening defaults for a slab host: 1 x 1 centred on it.
@@ -89,12 +87,7 @@ impl Application {
         let drawing = self.drawing(document_id)?;
         let host = read_slab_host(drawing, host_id, host_kind)?;
         let (center_x, center_y, width, depth) = match input {
-            Some(input) => (
-                input.center_x,
-                input.center_y,
-                input.width,
-                input.depth,
-            ),
+            Some(input) => (input.center_x, input.center_y, input.width, input.depth),
             None if matches!(command.payload, CommandPayload::None) => (
                 (host.min.x + host.max.x) * 0.5,
                 (host.min.y + host.max.y) * 0.5,
@@ -170,7 +163,10 @@ impl Application {
         let Some(slab_brep) = host.body.exact_brep().cloned() else {
             return Err(invalid(
                 "opening.host",
-                format!("the selected {} has no exact B-rep to cut", host_kind.label()),
+                format!(
+                    "the selected {} has no exact B-rep to cut",
+                    host_kind.label()
+                ),
             ));
         };
         // The cutter is an axis-aligned vertical prism spanning the opening
@@ -182,15 +178,7 @@ impl Application {
             y: center_y,
             z: z0,
         };
-        let cutter_curves = opening_footprint(
-            centre,
-            1.0,
-            0.0,
-            0.0,
-            1.0,
-            width * 0.5,
-            depth * 0.5,
-        );
+        let cutter_curves = opening_footprint(centre, 1.0, 0.0, 0.0, 1.0, width * 0.5, depth * 0.5);
         let cutter = self.exact_solid(
             session,
             command,
@@ -221,27 +209,26 @@ impl Application {
             },
             &|| false,
         )?;
-        let cut_brep = match result.outcome {
-            SolidOutcome::Success(SolidProduct::Body { brep, .. }) => brep,
-            SolidOutcome::Success(SolidProduct::Mass(_)) => {
-                return Err(CadError::Invariant(
+        let cut_brep =
+            match result.outcome {
+                SolidOutcome::Success(SolidProduct::Body { brep, .. }) => brep,
+                SolidOutcome::Success(SolidProduct::Mass(_)) => return Err(CadError::Invariant(
                     "opening.unexpected_mass: the modeler answered a subtract with mass properties"
                         .into(),
-                ))
-            }
-            SolidOutcome::Unsupported { reason } => {
-                return Err(CadError::Unsupported(format!(
-                    "{}: {}",
-                    reason.code, reason.detail
-                )))
-            }
-            SolidOutcome::Failed { diagnostics } => {
-                return Err(CadError::Unsupported(format!(
-                    "solid.kernel_failed: {}",
-                    crate::app_drawing::solids::kernel_failure_message(&diagnostics)
-                )))
-            }
-        };
+                )),
+                SolidOutcome::Unsupported { reason } => {
+                    return Err(CadError::Unsupported(format!(
+                        "{}: {}",
+                        reason.code, reason.detail
+                    )))
+                }
+                SolidOutcome::Failed { diagnostics } => {
+                    return Err(CadError::Unsupported(format!(
+                        "solid.kernel_failed: {}",
+                        crate::app_drawing::solids::kernel_failure_message(&diagnostics)
+                    )))
+                }
+            };
         let slab_after =
             crate::app_drawing::solids::solid_body(cut_brep, self.solid_tessellator.as_deref())?;
         let marker = slab_opening_marker(center_x, center_y, width, depth, host.max.z);
@@ -351,12 +338,10 @@ fn read_slab_host(
     id: EntityId,
     host: SlabOpeningHost,
 ) -> CadResult<SlabHost> {
-    let entity = drawing.entity(id).cloned().ok_or_else(|| {
-        invalid(
-            "opening.host",
-            format!("entity {} no longer exists", id.0),
-        )
-    })?;
+    let entity = drawing
+        .entity(id)
+        .cloned()
+        .ok_or_else(|| invalid("opening.host", format!("entity {} no longer exists", id.0)))?;
     let SemanticGeometry::Body3d(body) = &entity.geometry else {
         return Err(invalid(
             "opening.host",

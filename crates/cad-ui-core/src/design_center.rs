@@ -450,15 +450,17 @@ mod tests {
         assert_eq!(value["format"], "dxf");
         assert_eq!(value["blocks"][0]["memberCount"], 3);
         assert_eq!(value["layers"][0]["colorAci"], 1);
-        assert_eq!(value["layers"][0]["colorRgb"], serde_json::json!([255, 0, 0]));
+        assert_eq!(
+            value["layers"][0]["colorRgb"],
+            serde_json::json!([255, 0, 0])
+        );
         assert_eq!(value["textStyles"][0]["fonts"][0], "txt.shx");
         assert_eq!(value["textStyles"][0]["height"], serde_json::Value::Null);
         assert_eq!(value["dimStyles"][0]["textStyle"], "NOTES");
         assert_eq!(value["counts"]["textStyles"], 1);
         assert_eq!(value["truncated"], false);
 
-        let decoded: DesignCenterContentResponse =
-            serde_json::from_value(value).expect("decode");
+        let decoded: DesignCenterContentResponse = serde_json::from_value(value).expect("decode");
         assert_eq!(decoded, response);
     }
 }

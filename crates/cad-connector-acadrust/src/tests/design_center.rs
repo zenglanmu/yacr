@@ -168,10 +168,7 @@ fn a_real_dwg_projects_the_same_kind_of_index() {
         .iter()
         .any(|row| row.name == "TITLE" && row.member_count == 2));
     assert!(inspected.layers.iter().any(|row| row.name == "WALLS"));
-    assert!(inspected
-        .dim_styles
-        .iter()
-        .any(|row| row.name == "Arch"));
+    assert!(inspected.dim_styles.iter().any(|row| row.name == "Arch"));
 }
 
 #[test]
@@ -194,7 +191,10 @@ fn the_row_cap_cuts_each_list_but_keeps_the_real_totals_and_truncation_flag() {
 fn wrong_names_and_non_drawing_bytes_refuse_with_stable_codes() {
     let error = inspect_design_center_content("notes.txt", b"0\nSECTION\n", 200)
         .expect_err("not a drawing name");
-    assert!(error.starts_with(DESIGN_CENTER_UNSUPPORTED_FORMAT), "{error}");
+    assert!(
+        error.starts_with(DESIGN_CENTER_UNSUPPORTED_FORMAT),
+        "{error}"
+    );
     assert!(error.contains("notes.txt"), "{error}");
 
     let error = inspect_design_center_content("empty.dxf", &[], 200).expect_err("empty");
@@ -202,7 +202,10 @@ fn wrong_names_and_non_drawing_bytes_refuse_with_stable_codes() {
 
     let error = inspect_design_center_content("junk.dwg", b"not a drawing at all", 200)
         .expect_err("junk bytes");
-    assert!(error.starts_with(DESIGN_CENTER_UNSUPPORTED_FORMAT), "{error}");
+    assert!(
+        error.starts_with(DESIGN_CENTER_UNSUPPORTED_FORMAT),
+        "{error}"
+    );
 
     // A valid stream that is truncated/corrupt is an invalid drawing, never an
     // empty successful index.

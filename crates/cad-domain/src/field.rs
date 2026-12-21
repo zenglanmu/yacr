@@ -85,7 +85,11 @@ fn split_template(template: &str) -> Option<(Vec<String>, Vec<usize>)> {
             let after = &rest[at..];
             let end = after.find(">%")?;
             let inner = after[2..end].trim();
-            let number = inner.strip_prefix("\\_FldIdx")?.trim().parse::<usize>().ok()?;
+            let number = inner
+                .strip_prefix("\\_FldIdx")?
+                .trim()
+                .parse::<usize>()
+                .ok()?;
             if inner != format!("\\_FldIdx {number}") {
                 return None;
             }
@@ -145,9 +149,9 @@ impl FieldRow {
             mtext,
             fields,
         };
-        let rendered = row
-            .with_values(&values)
-            .ok_or_else(|| "field.row: the template markers do not match the field list".to_string())?;
+        let rendered = row.with_values(&values).ok_or_else(|| {
+            "field.row: the template markers do not match the field list".to_string()
+        })?;
         row = rendered.1;
         row.validate_structure()?;
         Ok(row)
@@ -170,8 +174,9 @@ impl FieldRow {
                 self.fields.len()
             ));
         }
-        let (_, indices) = split_template(&self.template)
-            .ok_or_else(|| "field.row: the template is not literal text plus _FldIdx markers".to_string())?;
+        let (_, indices) = split_template(&self.template).ok_or_else(|| {
+            "field.row: the template is not literal text plus _FldIdx markers".to_string()
+        })?;
         if indices.len() != self.fields.len() {
             return Err(format!(
                 "field.row: the template has {} marker(s) but the row has {} field(s)",
@@ -191,7 +196,9 @@ impl FieldRow {
         let mut last_end = 0usize;
         for (position, field) in self.fields.iter().enumerate() {
             if field.evaluator.is_empty() {
-                return Err(format!("field.row: field {position} has an empty evaluator"));
+                return Err(format!(
+                    "field.row: field {position} has an empty evaluator"
+                ));
             }
             if field.code.is_empty() {
                 return Err(format!("field.row: field {position} has an empty code"));
@@ -229,7 +236,11 @@ impl FieldRow {
         if self.validate_structure().is_err() {
             return false;
         }
-        let values: Vec<String> = self.fields.iter().map(|field| field.display.clone()).collect();
+        let values: Vec<String> = self
+            .fields
+            .iter()
+            .map(|field| field.display.clone())
+            .collect();
         let Some((rendered, row)) = self.with_values(&values) else {
             return false;
         };
@@ -469,7 +480,9 @@ impl FieldRow {
             ];
             for key in field.keys() {
                 if !field_allowed.contains(&key.as_str()) {
-                    return Err(format!("field.row: field {position} has unknown key '{key}'"));
+                    return Err(format!(
+                        "field.row: field {position} has unknown key '{key}'"
+                    ));
                 }
             }
             let get_u64 = |key: &str| {
@@ -592,7 +605,9 @@ mod tests {
             .expect("the template still splits the restored text");
         assert_eq!(restored.fields[0].display, "2026-12-21");
         assert!(restored.validate_against_text("2026-12-21"));
-        assert!(date_row("x").reconcile_with_text("no markers left").is_some());
+        assert!(date_row("x")
+            .reconcile_with_text("no markers left")
+            .is_some());
     }
 
     #[test]

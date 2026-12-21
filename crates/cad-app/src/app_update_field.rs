@@ -244,10 +244,9 @@ pub(crate) fn update_fields(
     let mut objects = Vec::with_capacity(plans.len());
     for plan in plans {
         let id = plan.before.id;
-        let after = candidate
-            .entity(id)
-            .cloned()
-            .ok_or_else(|| CadError::Invariant("updated field host vanished after commit".into()))?;
+        let after = candidate.entity(id).cloned().ok_or_else(|| {
+            CadError::Invariant("updated field host vanished after commit".into())
+        })?;
         patches.push(drawing_patch(id, Some(plan.before), Some(after)));
         candidate.set_field_row(plan.row);
         objects.push(ObjectId(id.0));

@@ -11,6 +11,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use crate::app_arch::{real_property, text_property};
 use cad_db::{BimPropertySet, BimSource, LayerAttributes};
 use cad_domain::{
     Body3d, BodyDisplay, BodyExact, BodyKind, BrepCurve, BrepData, BrepFace, BrepLoop, BrepShell,
@@ -20,7 +21,6 @@ use cad_kernel_adapter::{
     brep_bounds, BooleanOp, ModelerCapabilities, ModelerPrimitives, SolidModeler, SolidOperation,
     SolidOutcome, SolidProduct, SolidRequest, SolidResult,
 };
-use crate::app_arch::{real_property, text_property};
 
 pub(super) fn refusal_text(error: CadError) -> String {
     match error {
@@ -54,7 +54,12 @@ pub(super) fn roof_opening_input(cx: f64, cy: f64, width: f64, depth: f64) -> Co
     }))
 }
 
-pub(super) fn wall_opening_input(offset: f64, width: f64, height: f64, sill: f64) -> CommandPayload {
+pub(super) fn wall_opening_input(
+    offset: f64,
+    width: f64,
+    height: f64,
+    sill: f64,
+) -> CommandPayload {
     CommandPayload::Architecture(ArchCommand::Opening(HostedOpeningInput {
         offset,
         width,
@@ -72,7 +77,10 @@ pub(super) fn assert_point_near(actual: Point3, expected: (f64, f64, f64)) {
     );
 }
 
-pub(super) fn assert_bounds_near(actual: (Point3, Point3), expected: ((f64, f64, f64), (f64, f64, f64))) {
+pub(super) fn assert_bounds_near(
+    actual: (Point3, Point3),
+    expected: ((f64, f64, f64), (f64, f64, f64)),
+) {
     assert_point_near(actual.0, expected.0);
     assert_point_near(actual.1, expected.1);
 }
@@ -205,7 +213,9 @@ fn plane_face(id: u32, cycle: &[Point3]) -> BrepFace {
     let u_dir = cycle
         .iter()
         .map(|corner| vunit(vsub(*corner, origin)))
-        .find(|direction| direction.x * direction.x + direction.y * direction.y + direction.z * direction.z > 0.0)
+        .find(|direction| {
+            direction.x * direction.x + direction.y * direction.y + direction.z * direction.z > 0.0
+        })
         .unwrap_or(p(1.0, 0.0, 0.0));
     let normal = vunit(vcross(vsub(cycle[1], origin), vsub(cycle[2], origin)));
     let edges = (0..cycle.len())
@@ -361,7 +371,11 @@ pub(super) fn app_with_created_slab(
     let slab = execute(
         &mut app,
         &mut session,
-        if roof { CommandId::Roof } else { CommandId::Floor },
+        if roof {
+            CommandId::Roof
+        } else {
+            CommandId::Floor
+        },
         CommandPayload::Architecture(payload),
     )
     .expect("slab");

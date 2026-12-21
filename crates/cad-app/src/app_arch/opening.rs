@@ -146,17 +146,12 @@ impl Application {
         let host_kind = self.opening_host_kind(command, host_id)?;
         match (host_kind, &command.payload) {
             (OpeningHostKind::Wall, CommandPayload::None)
-            | (
-                OpeningHostKind::Wall,
-                CommandPayload::Architecture(ArchCommand::Opening(_)),
-            ) => self.host_wall_opening(session, command, OpeningKind::Opening),
-            (OpeningHostKind::Floor, CommandPayload::None) => self.host_slab_opening(
-                session,
-                command,
-                host_id,
-                SlabOpeningHost::Floor,
-                None,
-            ),
+            | (OpeningHostKind::Wall, CommandPayload::Architecture(ArchCommand::Opening(_))) => {
+                self.host_wall_opening(session, command, OpeningKind::Opening)
+            }
+            (OpeningHostKind::Floor, CommandPayload::None) => {
+                self.host_slab_opening(session, command, host_id, SlabOpeningHost::Floor, None)
+            }
             (
                 OpeningHostKind::Floor,
                 CommandPayload::Architecture(ArchCommand::FloorOpening(input)),
@@ -167,13 +162,9 @@ impl Application {
                 SlabOpeningHost::Floor,
                 Some(input),
             ),
-            (OpeningHostKind::Roof, CommandPayload::None) => self.host_slab_opening(
-                session,
-                command,
-                host_id,
-                SlabOpeningHost::Roof,
-                None,
-            ),
+            (OpeningHostKind::Roof, CommandPayload::None) => {
+                self.host_slab_opening(session, command, host_id, SlabOpeningHost::Roof, None)
+            }
             (
                 OpeningHostKind::Roof,
                 CommandPayload::Architecture(ArchCommand::RoofOpening(input)),

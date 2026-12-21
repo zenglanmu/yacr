@@ -30,9 +30,11 @@ fn four_decimals(parts: [&str; 4]) -> Result<[f64; 4], String> {
 /// range, host and payload-kind checks stay with the host (`opening.*`).
 pub(crate) fn parse_opening_argument(argument: &str, text: &str) -> Result<CommandPayload, String> {
     let parts: Vec<&str> = argument.split_whitespace().collect();
-    if let Some(host) = parts.first().copied().filter(|token| {
-        token.eq_ignore_ascii_case("FLOOR") || token.eq_ignore_ascii_case("ROOF")
-    }) {
+    if let Some(host) = parts
+        .first()
+        .copied()
+        .filter(|token| token.eq_ignore_ascii_case("FLOOR") || token.eq_ignore_ascii_case("ROOF"))
+    {
         let values: [&str; 4] = parts
             .get(1..)
             .and_then(|rest| <[&str; 4]>::try_from(rest).ok())
@@ -58,13 +60,13 @@ pub(crate) fn parse_opening_argument(argument: &str, text: &str) -> Result<Comma
         return Ok(CommandPayload::Architecture(payload));
     }
     let values: [&str; 4] = <[&str; 4]>::try_from(parts.as_slice()).map_err(|_| {
-            format!(
-                "opening.payload: OPENING takes <offset> <width> <height> <sill> (wall host), \
+        format!(
+            "opening.payload: OPENING takes <offset> <width> <height> <sill> (wall host), \
                  OPENING FLOOR <x> <y> <width> <depth> (floor host) or OPENING ROOF <x> <y> \
                  <width> <depth> (roof host); rectangular hosted openings only, shaped, \
                  freestanding and anchored openings are not modelled; got {text}"
-            )
-        })?;
+        )
+    })?;
     let [offset, width, height, sill] = four_decimals(values)?;
     Ok(CommandPayload::Architecture(ArchCommand::Opening(
         HostedOpeningInput {

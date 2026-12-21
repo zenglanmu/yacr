@@ -469,8 +469,7 @@ impl<'a> ImporterBuilder<'a> {
             if doc.fields.values().any(|field| field.owner == child.handle) {
                 return Err("nested child fields are not modeled".to_string());
             }
-            let Some(acadrust::objects::ObjectType::Field(stored)) =
-                doc.objects.get(&child.handle)
+            let Some(acadrust::objects::ObjectType::Field(stored)) = doc.objects.get(&child.handle)
             else {
                 return Err("a child field has no stored FIELD object".to_string());
             };
@@ -530,7 +529,8 @@ impl<'a> ImporterBuilder<'a> {
             ) {
                 Ok(row) => {
                     self.pending_field_rows.insert(handle.value(), row);
-                    self.field_tally.record_modeled(kind, handle, &entry.handles);
+                    self.field_tally
+                        .record_modeled(kind, handle, &entry.handles);
                     modeled = true;
                 }
                 Err(note) => {

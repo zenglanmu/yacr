@@ -9,8 +9,8 @@
 //! reconstruct exactly from the stored template and displays.
 
 use super::*;
-use cad_domain::{FieldRow, SemanticGeometry};
 use crate::DrawingDatabase;
+use cad_domain::{FieldRow, SemanticGeometry};
 
 /// Encode the document's field rows, or `None` when no consistent row remains.
 pub(crate) fn encode_fields(database: &DrawingDatabase) -> Option<Vec<serde_json::Value>> {

@@ -106,9 +106,9 @@ impl CadSession {
             HostReadRequest::DesignCenterFolder { path } => Ok(HostReadAnswer::DesignCenterFolder(
                 self.design_center_folder(path)?,
             )),
-            HostReadRequest::DesignCenterContent { path } => Ok(HostReadAnswer::DesignCenterContent(
-                self.design_center_content(path)?,
-            )),
+            HostReadRequest::DesignCenterContent { path } => Ok(
+                HostReadAnswer::DesignCenterContent(self.design_center_content(path)?),
+            ),
         }
     }
 }
@@ -420,10 +420,7 @@ impl CadSession {
     /// URL and UNC paths are refused before any filesystem access. Over the
     /// file bound answers `designcenter.too_large`, over the row cap cuts the
     /// lists and sets `truncated` while keeping the real totals in `counts`.
-    pub fn design_center_content(
-        &self,
-        path: &str,
-    ) -> Result<DesignCenterContentResponse, String> {
+    pub fn design_center_content(&self, path: &str) -> Result<DesignCenterContentResponse, String> {
         let trimmed = path.trim();
         if trimmed.is_empty() {
             return Err("designcenter.invalid_path: no drawing path was given".into());

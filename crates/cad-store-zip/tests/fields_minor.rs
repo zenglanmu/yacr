@@ -189,7 +189,11 @@ fn a_minor_seventy_one_archive_carrying_the_field_table_is_refused() {
         "{}",
         error.detail
     );
-    assert!(error.detail.contains("tables/fields.json"), "{}", error.detail);
+    assert!(
+        error.detail.contains("tables/fields.json"),
+        "{}",
+        error.detail
+    );
 }
 
 #[test]
@@ -210,7 +214,11 @@ fn a_text_edit_that_no_longer_matches_the_template_drops_the_field_row() {
     )
     .expect("row");
     let bytes = write_bytes(&snapshot("no date here", Some(row)));
-    assert_eq!(minor_of(&bytes), 4, "a stale row must not earn the field tier");
+    assert_eq!(
+        minor_of(&bytes),
+        4,
+        "a stale row must not earn the field tier"
+    );
     let loaded = read_bytes(&bytes);
     assert!(loaded.snapshot.tables.get(TableKind::Fields).is_none());
 }

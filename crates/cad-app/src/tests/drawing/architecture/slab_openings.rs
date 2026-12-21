@@ -40,7 +40,11 @@ fn floor_opening_subtracts_through_the_slab_and_inserts_a_horizontal_marker() {
 
     assert_eq!(drawing(&app).revision(), Revision(before.0 + 1));
     assert_eq!(undo_depth(&app), undo_before + 1);
-    assert_eq!(outcome.objects.len(), 2, "the cut slab + the boundary marker");
+    assert_eq!(
+        outcome.objects.len(),
+        2,
+        "the cut slab + the boundary marker"
+    );
     let marker = EntityId(outcome.objects[1].0);
 
     // One cutter extrusion through the full slab thickness (z -0.2..0 plus the
@@ -66,14 +70,8 @@ fn floor_opening_subtracts_through_the_slab_and_inserts_a_horizontal_marker() {
             left_bounds,
             right_bounds,
         } => {
-            assert_bounds_near(
-                *left_bounds,
-                ((0.0, 0.0, -0.2), (3.0, 2.0, 0.0)),
-            );
-            assert_bounds_near(
-                *right_bounds,
-                ((1.0, 0.7, -0.25), (2.0, 1.3, 0.05)),
-            );
+            assert_bounds_near(*left_bounds, ((0.0, 0.0, -0.2), (3.0, 2.0, 0.0)));
+            assert_bounds_near(*right_bounds, ((1.0, 0.7, -0.25), (2.0, 1.3, 0.05)));
         }
         other => panic!("expected Subtract, got {other:?}"),
     }
@@ -176,10 +174,18 @@ fn floor_opening_subtracts_through_the_slab_and_inserts_a_horizontal_marker() {
         matches!(&entity.geometry, SemanticGeometry::Polyline { closed: true, points, .. } if points.len() == 4),
         "the closed boundary survives as a polyline, not a solid"
     );
-    let reopened_element = reopened.bim_element(marker).expect("opening BIM row survives");
+    let reopened_element = reopened
+        .bim_element(marker)
+        .expect("opening BIM row survives");
     assert_eq!(reopened_element.category.as_deref(), Some("opening"));
-    assert_eq!(reopened_element.pset_real("Opening Data", "Width"), Some(1.0));
-    assert_eq!(reopened_element.pset_real("Opening Data", "Depth"), Some(0.6));
+    assert_eq!(
+        reopened_element.pset_real("Opening Data", "Width"),
+        Some(1.0)
+    );
+    assert_eq!(
+        reopened_element.pset_real("Opening Data", "Depth"),
+        Some(0.6)
+    );
     assert_eq!(
         reopened_element.pset_real("Opening Data", "CenterX"),
         Some(1.5)
@@ -210,9 +216,8 @@ fn roof_opening_cuts_through_the_roof_thickness_and_marks_its_top_face() {
     assert_eq!(drawing(&app).revision(), Revision(before.0 + 1));
     let marker = EntityId(outcome.objects[1].0);
 
-    let SemanticGeometry::Polyline {
-        points, closed, ..
-    } = &drawing(&app).entity(marker).expect("marker").geometry
+    let SemanticGeometry::Polyline { points, closed, .. } =
+        &drawing(&app).entity(marker).expect("marker").geometry
     else {
         panic!("the roof opening marker is a polyline");
     };
@@ -244,10 +249,7 @@ fn roof_opening_cuts_through_the_roof_thickness_and_marks_its_top_face() {
             right_bounds,
         } => {
             assert_bounds_near(*left_bounds, ((0.0, 0.0, 0.0), (3.0, 2.0, 0.2)));
-            assert_bounds_near(
-                *right_bounds,
-                ((1.0, 0.7, -0.05), (2.0, 1.3, 0.25)),
-            );
+            assert_bounds_near(*right_bounds, ((1.0, 0.7, -0.05), (2.0, 1.3, 0.25)));
         }
         other => panic!("expected Subtract, got {other:?}"),
     }
@@ -343,10 +345,13 @@ fn floor_opening_refuses_mismatched_payloads_sizes_and_bounds_without_writing() 
         (floor_opening_input(0.2, 1.0, 1.0, 0.6), "opening.offset"),
         (floor_opening_input(2.6, 1.0, 1.0, 0.6), "opening.offset"),
         (floor_opening_input(1.5, 0.2, 1.0, 0.6), "opening.offset"),
-        (floor_opening_input(f64::NAN, 1.0, 1.0, 0.6), "opening.offset"),
+        (
+            floor_opening_input(f64::NAN, 1.0, 1.0, 0.6),
+            "opening.offset",
+        ),
     ] {
-        let error = execute(&mut app, &mut session, CommandId::Opening, payload)
-            .expect_err("must refuse");
+        let error =
+            execute(&mut app, &mut session, CommandId::Opening, payload).expect_err("must refuse");
         let text = refusal_text(error);
         assert!(text.starts_with(&format!("{code}:")), "{code}: {text}");
         assert_eq!(drawing(&app).revision(), before, "{code} must not write");
@@ -430,12 +435,10 @@ fn opening_refuses_non_host_bodies_without_writing() {
     assert!(text.starts_with("opening.host:"), "{text}");
     assert!(text.contains("not a wall, floor or roof"), "{text}");
     assert_eq!(drawing(&app).revision(), before);
-    assert!(
-        drawing(&app)
-            .bim_elements()
-            .values()
-            .all(|element| element.category.as_deref() != Some("opening"))
-    );
+    assert!(drawing(&app)
+        .bim_elements()
+        .values()
+        .all(|element| element.category.as_deref() != Some("opening")));
 }
 
 #[test]
@@ -456,12 +459,10 @@ fn floor_opening_refuses_a_locked_layer_without_writing() {
     assert_eq!(drawing(&app).revision(), before);
     assert_eq!(drawing(&app).entity_count(), entities_before);
     assert_eq!(undo_depth(&app), 0);
-    assert!(
-        drawing(&app)
-            .bim_elements()
-            .values()
-            .all(|element| element.category.as_deref() != Some("opening"))
-    );
+    assert!(drawing(&app)
+        .bim_elements()
+        .values()
+        .all(|element| element.category.as_deref() != Some("opening")));
 }
 
 #[test]

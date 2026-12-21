@@ -11,9 +11,7 @@
 use super::super::*;
 use super::test_support::*;
 
-use crate::design_center::{
-    DESIGN_CENTER_CONTENT_MAX_ROWS, DESIGN_CENTER_CONTENT_UNSUPPORTED,
-};
+use crate::design_center::{DESIGN_CENTER_CONTENT_MAX_ROWS, DESIGN_CENTER_CONTENT_UNSUPPORTED};
 use cad_host::{HostCore, HostDrawingFileError, HostResources};
 use cad_platform::NamedFileError;
 use std::path::Path;
@@ -63,9 +61,7 @@ impl HostResources for ContentFiles {
             "many-layers.dxf" => Ok(Arc::from(many_layers_dxf().into_boxed_slice())),
             "corrupt.dxf" => Ok(Arc::from(&DXF_FIXTURE[..DXF_FIXTURE.len() / 2])),
             "junk.dxf" => Ok(Arc::from(b"not a drawing at all".as_slice())),
-            "missing.dwg" => Err(NamedFileError::Missing(
-                "no such file: missing.dwg".into(),
-            )),
+            "missing.dwg" => Err(NamedFileError::Missing("no such file: missing.dwg".into())),
             "denied.dwg" => Err(NamedFileError::Unreadable(
                 "permission denied: EACCES".into(),
             )),
@@ -258,7 +254,9 @@ fn more_rows_than_the_cap_sets_truncated_and_keeps_the_real_totals() {
 #[test]
 fn invalid_url_unc_and_non_drawing_paths_refuse_by_name() {
     let session = files_session();
-    let error = session.design_center_content("   ").expect_err("empty path");
+    let error = session
+        .design_center_content("   ")
+        .expect_err("empty path");
     assert!(error.starts_with("designcenter.invalid_path"), "{error}");
     assert!(error.contains("no drawing path"), "{error}");
 
@@ -280,7 +278,9 @@ fn invalid_url_unc_and_non_drawing_paths_refuse_by_name() {
         assert!(error.contains("URL"), "{error}");
     }
     for network in ["//server/share/plan.dwg", "\\\\server\\share\\plan.dwg"] {
-        let error = session.design_center_content(network).expect_err("UNC path");
+        let error = session
+            .design_center_content(network)
+            .expect_err("UNC path");
         assert!(
             error.starts_with("designcenter.unsupported_path"),
             "{error}"

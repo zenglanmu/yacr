@@ -16,20 +16,15 @@
 
 #![allow(unused_imports, unused_macros)]
 use super::{ExportDiagnostic, ExportOutcome, ExportReport};
-use acadrust::CadDocument;
-use cad_db::DrawingDatabase;
 use acadrust::entities::table::CellValue;
 use acadrust::fields::NewField;
 use acadrust::types::Handle;
+use acadrust::CadDocument;
+use cad_db::DrawingDatabase;
 use cad_domain::{EntityId, ObjectId, SemanticGeometry};
 use std::collections::BTreeMap;
 
-fn drop_field(
-    report: &mut ExportReport,
-    code: &str,
-    entity: EntityId,
-    message: String,
-) {
+fn drop_field(report: &mut ExportReport, code: &str, entity: EntityId, message: String) {
     report.counts.dropped += 1;
     report.notes.push(ExportDiagnostic {
         object: Some(ObjectId(entity.0)),
