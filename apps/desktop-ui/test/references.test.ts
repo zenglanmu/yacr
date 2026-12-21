@@ -201,8 +201,8 @@ test('attach, detach, reload, unload and change path are live actions while bind
   assert.match(en['references.actions.note'], /Reload/i);
   assert.match(en['references.actions.note'], /Unload/i);
   assert.match(en['references.actions.note'], /Bind.*disabled/i);
-  assert.match(en['references.actions.note'], /-XREF BIND <name>/);
-  assert.match(en['references.actions.note'], /command is available/i);
+  assert.match(en['references.actions.note'], /-XREF BIND <name>` command is available/i);
+  assert.match(en['references.actions.note'], /no write API/i);
   assert.match(en['references.actions.note'], /-XREF DETACH/);
   assert.match(en['references.actions.note'], /-XREF RELOAD/);
   assert.match(en['references.actions.note'], /-XREF UNLOAD/);
@@ -210,8 +210,8 @@ test('attach, detach, reload, unload and change path are live actions while bind
   assert.match(zh['references.actions.note'], /重载/);
   assert.match(zh['references.actions.note'], /卸载/);
   assert.match(zh['references.actions.note'], /绑定.*禁用/);
-  assert.match(zh['references.actions.note'], /-XREF BIND <name>/);
-  assert.match(zh['references.actions.note'], /命令可用/);
+  assert.match(zh['references.actions.note'], /-XREF BIND <name>` 命令可用/);
+  assert.match(zh['references.actions.note'], /写 API/);
   assert.match(zh['references.actions.note'], /-XREF RELOAD/);
   assert.match(zh['references.actions.note'], /-XREF UNLOAD/);
   for (const action of REFERENCE_DISABLED_ACTIONS) {
@@ -313,8 +313,8 @@ test('the XREF command copy describes the real panel and the removed contradicti
   assert.match(en['draw.kind.externalreferences.hint'], /References panel/i);
   assert.match(en['draw.kind.externalreferences.hint'], /RESOURCES/);
   assert.match(en['draw.kind.externalreferences.hint'], /Bind.*disabled/i);
-  assert.match(en['draw.kind.externalreferences.hint'], /-XREF BIND <name>/);
-  assert.match(en['draw.kind.externalreferences.hint'], /command is available/i);
+  assert.match(en['draw.kind.externalreferences.hint'], /-XREF BIND <name>` command is available/i);
+  assert.match(en['draw.kind.externalreferences.hint'], /no write API/i);
   assert.match(en['draw.kind.externalreferences.hint'], /-XREF RELOAD/);
   assert.match(en['draw.kind.externalreferences.hint'], /-XREF UNLOAD/);
   assert.match(en['draw.kind.externalreferences.hint'], /-XREF PATH/);
@@ -322,8 +322,8 @@ test('the XREF command copy describes the real panel and the removed contradicti
   assert.match(en['draw.kind.externalreferencesclose.hint'], /closes the References panel/i);
   assert.match(zh['draw.kind.externalreferences.hint'], /外部引用面板/);
   assert.match(zh['draw.kind.externalreferences.hint'], /绑定.*禁用/);
-  assert.match(zh['draw.kind.externalreferences.hint'], /-XREF BIND <name>/);
-  assert.match(zh['draw.kind.externalreferences.hint'], /命令可用/);
+  assert.match(zh['draw.kind.externalreferences.hint'], /-XREF BIND <name>` 命令可用/);
+  assert.match(zh['draw.kind.externalreferences.hint'], /写 API/);
   assert.doesNotMatch(zh['draw.kind.externalreferences.hint'], /本构建没有外部参照选项板/);
   for (const key of [
     'draw.kind.xref.hint', 'draw.kind.dashxref.hint', 'draw.kind.externalreferences.hint',

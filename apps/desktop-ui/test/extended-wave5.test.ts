@@ -134,6 +134,8 @@ test('the token, reports and panel words state their real boundaries', async () 
         '-XREF names the real bind command');
       assert.match(en[key], /Bind.*disabled/i,
         '-XREF keeps bind disabled in the panels');
+      assert.match(en[key], /no write API/i,
+        '-XREF states the panel bind has no write API');
       assert.doesNotMatch(en[key], /change path is not wired/i,
         '-XREF no longer calls change path unavailable');
       assert.match(zh[key], /^裸 `-XREF` 是报告命令/,
@@ -153,6 +155,8 @@ test('the token, reports and panel words state their real boundaries', async () 
         'zh -XREF names the real bind command');
       assert.match(zh[key], /绑定.*禁用/,
         'zh -XREF keeps bind disabled in the panels');
+      assert.match(zh[key], /写 API/,
+        'zh -XREF states the panel bind has no write API');
       assert.doesNotMatch(zh[key], /更改路径尚未接入/,
         'zh -XREF no longer calls change path unavailable');
       continue;
@@ -171,6 +175,8 @@ test('the token, reports and panel words state their real boundaries', async () 
       assert.match(en[key], /bind.*disabled/i, `${id} keeps bind disabled in the panel`);
       assert.match(en[key], /-XREF BIND <name>` command is available/i,
         `${id} names the real bind command`);
+      assert.match(en[key], /no write API/i,
+        `${id} states the panel bind has no write API`);
       assert.doesNotMatch(en[key], /change path is not wired/i,
         `${id} no longer calls change path unavailable`);
       assert.match(en[key], /disabled/i, `${id} states the bind gap in the panel`);
@@ -183,6 +189,7 @@ test('the token, reports and panel words state their real boundaries', async () 
       assert.match(zh[key], /绑定.*禁用/, `${id} zh keeps bind disabled in the panel`);
       assert.match(zh[key], /-XREF BIND <name>` 命令可用/,
         `${id} zh names the real bind command`);
+      assert.match(zh[key], /写 API/, `${id} zh states the panel bind has no write API`);
       assert.doesNotMatch(zh[key], /更改路径尚未在此面板接入/,
         `${id} zh no longer calls change path unavailable`);
       continue;
