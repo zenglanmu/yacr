@@ -406,7 +406,10 @@ fn reason(ext: ExtendedCommandId) -> String {
         ExtendedCommandId::DimImport => {
             "dimim.unsupported: dimension-style import files are not modeled"
         }
-        ExtendedCommandId::UpdateField => "updatefield.unsupported: fields are not modeled",
+        ExtendedCommandId::UpdateField => {
+            "updatefield.unsupported: fields are imported as static text only; field evaluation \
+             and update are not modeled"
+        }
         other => {
             return format!(
                 "{}: this command is not a Wave 9 report/refusal",

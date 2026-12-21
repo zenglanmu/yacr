@@ -68,7 +68,10 @@ fn reason(ext: ExtendedCommandId) -> String {
         ExtendedCommandId::TableInsert => {
             "tinsert.unsupported: no block-in-cell creation is implemented"
         }
-        ExtendedCommandId::Field => "field.unsupported: fields are not implemented (no field model)",
+        ExtendedCommandId::Field => {
+            "field.unsupported: fields are imported as static text only; no field model, \
+             evaluation or update is implemented"
+        }
         ExtendedCommandId::RText => "rtext.unsupported: remote text is not implemented (no RTEXT model)",
         ExtendedCommandId::RTextEdit => {
             "rtedit.unsupported: remote text is not implemented (no RTEXT model)"

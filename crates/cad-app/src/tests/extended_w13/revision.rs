@@ -84,7 +84,7 @@ pub(crate) const REFUSALS: [(ExtendedCommandId, &str); 15] = [
     ),
     (
         ExtendedCommandId::Field,
-        "field.unsupported: fields are not implemented (no field model)",
+        "field.unsupported: fields are imported as static text only; no field model, evaluation or update is implemented",
     ),
     (
         ExtendedCommandId::RText,
@@ -120,6 +120,42 @@ pub(crate) fn every_wave13_refusal_answers_with_its_exact_stable_reason() {
         assert_eq!(revision(&app), before);
         assert!(!app.can_undo(&DocumentId(1)));
         assert!(!ext.requires_work_mode(), "{ext:?} stays Viewer-legal");
+    }
+}
+
+/// The field family refuses by name while stating the real boundary: fields
+/// survive an import only as cached static text; no model, evaluation or
+/// update path exists.
+#[test]
+pub(crate) fn field_commands_state_the_static_import_boundary() {
+    for (ext, expected) in [
+        (
+            ExtendedCommandId::UpdateField,
+            "updatefield.unsupported: fields are imported as static text only; field evaluation and update are not modeled",
+        ),
+        (
+            ExtendedCommandId::Refusal(RefusalId::Countfield),
+            "countfield.unsupported: fields are imported as static text only; this build has no object-count field evaluation or update model",
+        ),
+    ] {
+        let (mut app, mut session) = application_with_document();
+        let before = revision(&app);
+        let error = execute(&mut app, &mut session, ext).expect_err("a refusal never succeeds");
+        match error {
+            CadError::Unsupported(reason) => {
+                assert_eq!(reason, expected);
+                assert!(reason.contains("static text"), "{reason}");
+                assert!(
+                    reason.contains("evaluation") || reason.contains("update"),
+                    "{reason}"
+                );
+                assert!(!reason.contains("AutoCAD"), "{reason}");
+                assert!(!reason.contains("2024"), "{reason}");
+            }
+            other => panic!("{ext:?} must be Unsupported, got {other:?}"),
+        }
+        assert_eq!(revision(&app), before);
+        assert!(!app.can_undo(&DocumentId(1)));
     }
 }
 #[test]

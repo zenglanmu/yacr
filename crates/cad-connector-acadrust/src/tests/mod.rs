@@ -16,6 +16,7 @@ mod blocks;
 mod colour_provenance;
 mod dimension;
 mod dxf;
+mod fields_static;
 mod format_report;
 mod hatch;
 mod hatch_assoc;

@@ -70,6 +70,8 @@ impl<'a> ImporterBuilder<'a> {
             entity_by_handle: HashMap::new(),
             viewport_source_handles: Vec::new(),
             hatch_assoc_pending: Vec::new(),
+            field_index: crate::fields_static::FieldIndex::build(acad),
+            field_tally: crate::fields_static::FieldStaticTally::default(),
         }
     }
 
@@ -173,6 +175,7 @@ impl<'a> ImporterBuilder<'a> {
             v.sort_by(|a, b| a.type_key.cmp(&b.type_key));
             v
         };
+        self.report_field_static();
         let mut diagnostics = std::mem::take(&mut self.diagnostics);
         let constraint_rows =
             constraints::read_constraints(self.acad, &self.entity_by_handle, &mut diagnostics);

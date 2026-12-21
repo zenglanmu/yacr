@@ -512,7 +512,7 @@ pub enum ExtendedCommandId {
     SpaceTrans,
     /// `TXTEXP`: exploding text into polylines is NOT IMPLEMENTED (no font-outline-to-geometry path).
     TextExplode,
-    /// `UPDATEFIELD`: fields are NOT IMPLEMENTED (no field model).
+    /// `UPDATEFIELD`: fields are imported as static text only; evaluation and update are not modeled.
     UpdateField,
     /// `UNITS`: read-only report of the session display-format token; the full UNITS dialog is NOT IMPLEMENTED.
     Units,
@@ -729,7 +729,7 @@ pub enum ExtendedCommandId {
     /// `MATCHCELL`: copies one selected table cell's style onto other cells
     /// (Work-only).
     MatchCell,
-    /// `FIELD`: fields are NOT IMPLEMENTED (no field model).
+    /// `FIELD`: fields are imported as static text only; no field model, evaluation or update is implemented.
     Field,
     /// `RTEXT`: remote text is NOT IMPLEMENTED (no RTEXT model).
     RText,
