@@ -5556,3 +5556,41 @@ DesignCenter 仅目录浏览（无内容索引/写图）；QP CUIx/PICKFIRST/Rol
 
 边界：见各 lane 报告；本轮无新截图；子智能体未运行构建/测试，验证均由 lead 执行；无新 minor（保持 70）；真实 2024 DST/DSD 样本未验证（合成/acadrust 解析）；
 `plugins/ai-agent` 子模块新提交 `9b6ae9a` 需先推送再推主仓（已按契约执行）。
+
+## 110. 第一百零七轮（2026-12-21，worktree 5 并发）：XREF Reload/Change Path、DimStyle A1 minor 71、BIMTABLE、XREF Reload UI、Fields 导入诊断
+
+- **XREF 运行时 Reload / Change Path（Rust，无 minor）**：connector 抽出共享命名规则（`prefix|Layer`/`prefix$0$Name`）与运行时合并入口 `plan_xref_merge`/`load_runtime_xref`
+  （复用现有 importer/XrefOptions；词法路径策略、canonical containment、64MiB 文件/128MiB 树/20 万实体预算、cycle/depth 检查、缺失/拒绝路径/不可读/不支持等稳定 `xref.<op>_*`）；
+  cad-db `XrefReplacePlan`（删除旧成员/namespaced blocks/未共享 xref 层/嵌套 xref 行；顶层 placement INSERT 保留并对目标 block 原地替换；嵌套/共享/锁定/缺块零写拒绝）；
+  `-XREF RELOAD <name...>`（逐名/去重/任一失败整体零写/一次 combined batch 单 revision/ChangeSet/scope/XrefPatch/一步 undo+redo/重开持久；成功 loaded、resolved_path 更新）；`-XREF PATH <name> <newpath>`
+  （先解析新源成功再原子更新 raw_path/resolved_path/内容/状态，失败保留原值）；报告/CLI 诊断更新（`xref.reloaded`/`xref.reload_summary`/`xref.path_changed`/`xref.path_summary`）；
+  有界同步 carve-out（无后台 worker/进度/取消，已报告待后续）；`-XREF ATTACH`/Bind 仍拒绝；动态块定义被参照图拒绝、styles/dimstyles/linetypes 不合并（`xref.merge_tables_not_merged`）、source-hidden 丢失诊断已报告。
+- **DimStyle Batch A1（Rust+TS，**FORMAT_MINOR 70→71**，12 字段原子）**：新增 12 列 stored-only：`fixed_length_ext`、`fixed_length_ext_length`、`radius_jog_angle`、`text_fill`、`text_fill_color`、
+  `text_direction`、`suppress_outside_arrows`、`text_move`、`place_text_manually`、`angular_unit_format`、`angular_decimals`、`angular_zero_suppression`；
+  `resolved()`/`DimensionStyleValues` 不消费（显式 stored-only 测试）；稀疏 codec/`FORMAT_MINOR=71`/`has_dim_style_a1`/gate（旧档 70 可开、低档带新键拒读）；
+  DXF/DWG 导入导出 12 字段（DIMJOGANG 弧度↔角度、越界默认+诊断、DIMTFILL=0 丢色诊断、DWG-only 真彩诊断；实体引用 DIMSTYLE 从表行携带 stored-only 值）；
+  `DIMSTYLE MODIFY` 12 变量名/字段名/DXF 组码别名严格写入；`CadDimStyleStatus` 12 字段 + TS 严格 parse（拆 `cad-status-parse-dim-style.ts`，主文件 930 行）/旧 host；
+  Modify 栏 12 控件真实（DIMTFILL 非 Custom 时禁用颜色、DIMSOXD/DIMTMOVE/DIMUPT/角度单位/精度/消零等）；其余 36 pending 保留。
+- **BIM 静态纸面明细表 `BIMTABLE <x> <y>`（Rust+TS，无 minor）**：`cad_query::bim::BimIndex` 全量读取（同 `cad_bim_query`，不按页截断）；活动图纸纸空间写
+  `CATEGORY/NAME/LEVEL/TYPE/MATERIAL` 五列静态 LINE+TEXT 表（缺值空、表头+行、`draw_order=930` 独立带、重跑只替换自己旧表、一步事务/undo、空结果拒绝、>24 行 `drawing.tables.cap` 拒绝）；
+  只读查询不改 BIM 行/定义；BIM-only 命令；Schedules 面板 X/Y 输入+「写纸面表格」真实按钮（禁用条件/失败宿主原话）；静态快照无自动更新/无表对象/无视图联动已说明。
+- **References/Classic XREF Reload UI（TS，无 minor）**：Reload 对直接引用行启用（有文档/非 busy/depth 0/可引号名；状态不设门槛，按宿主拒绝）；确认框（重读源文件、错误整体回滚、可 undo、显示命令）；
+  成功判定要求本次命令 accepted + 新 status 快照 + 目标行仍存在且 `loaded`（避免 loaded→loaded 旧行误判）；失败保留行显示宿主原话；Attach/Bind/Change Path 仍 disabled（Change Path 未接入面板）；
+  `-XREF` TS 语法扩展 `RELOAD|R`（保留 DETACH/D、UNLOAD/U）；清理旧 reload 拒绝 key；Host 报告同步移除 reload/change_path 未实现（`classicxref.reload_command`/`change_path_command`）。
+- **Fields 导入静态化显式诊断（Rust，无 minor）**：connector `fields_static` 建立 `document.fields`/`ObjectType::Field` 宿主索引；TEXT/MTEXT/ATTRIB/ATTDEF/TABLE 单元格实际字段检测，
+  保留缓存显示文本（TABLE 从字段树缓存子值按 `_text` 模板恢复，不求值）；聚合输出 `import.field_static`（含宿主/字段/单元格计数与样本句柄），未知 evaluator `import.field_unknown`、
+  畸形 wiring `import.field_malformed`，报告/对象 `Partial`；无字段不诊断；FIELD/UPDATEFIELD/COUNTFIELD 拒绝保留稳定 `.unsupported:` 码并说明静态边界；无字段模型/无 minor。
+- **插件镜像**：`plugins/ai-agent` 本地提交 `35e0312` 镜像 `BIMTABLE` ownership（需先推送再推主仓）。
+
+### 第一百零七轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `cargo check --workspace --all-targets --locked` | **EXIT 0**（回派修复 xref naming 类型导入） |
+| `cargo test --workspace --locked --no-fail-fast -- --test-threads=1` | **EXIT 0**（最终重跑；回派修复 xref reload plan placement 引用/cycle 夹具、fields ATTRIB fixture） |
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | TSC 0；**3701 passed / 0 failed**（回派修复 dimstyle A1 渲染分支、fields 稳定码、xref change_path 文案、plugin mirror） |
+| `cargo fmt --all -- --check` | 通过（lead 合并后格式化） |
+| 静态门禁：i18n **9283** / file-size **6227** / naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / baseline / diff --check | 全部通过；i18n `AutoCAD`/`2024` 命中 0 |
+
+边界：见各 lane 报告；本轮无新截图；子智能体未运行构建/测试，验证均由 lead 执行；**FORMAT_MINOR 70→71（DimStyle A1）**；XREF ATTACH/Bind/后台进度仍 pending；DimStyle A1 为 stored-only（不改变尺寸渲染）；
+真实 2024 字段/DXF 样本未验证（合成 fixture）。
