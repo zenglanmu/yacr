@@ -69,7 +69,7 @@ const GROUP_LABELS = {
   plot: [
     'Default Plot Settings For New Drawings', 'Plot To File', 'Background Processing Options',
     'Plot and Publish Log File', 'Auto Publish', 'General Plot Options',
-    'Specify Plot Offset Relative To', 'Plot Stamp Settings', 'Plot Style Table Settings',
+    'Specify Plot Offset Relative To', 'Plot Stamp Settings...', 'Plot Style Table Settings...',
   ],
   user: [
     'Windows Standard Behavior', 'Insertion Scale', 'Hyperlink', 'Fields', 'Application',
