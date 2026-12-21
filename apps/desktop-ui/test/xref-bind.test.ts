@@ -168,7 +168,8 @@ test('both panels wire the live Bind action, the dialog and no disabled placehol
     assert.ok(text.includes('bind.phase !== \'idle\''), 'the dialog opens from the controller phase');
     assert.ok(text.includes('disabled={bindRefusalKey !== null}'),
       'ineligible rows disable the Bind button with a reason');
-    assert.ok(text.includes('t(bindRefusalKey)'), 'the disabled reason is shown');
+    assert.ok(text.includes('t(bindRefusalKey, { name: row.name })'),
+      'an ineligible row shows its reason in the title; Bind itself is live');
     assert.ok(text.includes('t(\'references.action.bind_name\', { name: row.name })'));
     assert.ok(text.includes('bind.confirmBind'));
     assert.ok(text.includes('bind.closeBind'));
