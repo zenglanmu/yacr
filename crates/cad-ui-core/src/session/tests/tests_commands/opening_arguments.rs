@@ -45,8 +45,7 @@ fn opening_is_a_canonical_bim_selector_with_a_typed_argument_form() {
 fn opening_parses_offset_width_height_and_sill_as_signed_decimals() {
     assert_eq!(
         architecture(
-            parse_opening_argument("0.5 0.2 0.6 0.0", "OPENING 0.5 0.2 0.6 0.0")
-                .expect("opening")
+            parse_opening_argument("0.5 0.2 0.6 0.0", "OPENING 0.5 0.2 0.6 0.0").expect("opening")
         ),
         ArchCommand::Opening(HostedOpeningInput {
             offset: 0.5,
@@ -85,6 +84,9 @@ fn opening_refuses_non_rectangular_shapes_and_malformed_arguments_by_marker() {
         "0.5 0.2 0.6 nope",
     ] {
         let reason = refusal(argument);
-        assert!(reason.starts_with("opening.payload:"), "{argument}: {reason}");
+        assert!(
+            reason.starts_with("opening.payload:"),
+            "{argument}: {reason}"
+        );
     }
 }

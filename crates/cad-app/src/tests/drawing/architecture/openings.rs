@@ -15,8 +15,8 @@ use std::time::Duration;
 
 use cad_domain::{CadError, Registration};
 use cad_kernel_adapter::{
-    BooleanOp, ModelerCapabilities, ModelerPrimitives, SolidModeler, SolidOperation,
-    SolidOutcome, SolidProduct, SolidRequest, SolidResult,
+    BooleanOp, ModelerCapabilities, ModelerPrimitives, SolidModeler, SolidOperation, SolidOutcome,
+    SolidProduct, SolidRequest, SolidResult,
 };
 
 fn refusal_text(error: CadError) -> String {
@@ -130,7 +130,11 @@ fn opening_subtracts_the_wall_and_inserts_a_closed_boundary_marker_without_a_lea
     // panel extrusion).
     assert_eq!(drawing(&app).revision(), Revision(before.0 + 1));
     assert_eq!(undo_depth(&app), 1);
-    assert_eq!(outcome.objects.len(), 2, "the cut wall + the boundary marker");
+    assert_eq!(
+        outcome.objects.len(),
+        2,
+        "the cut wall + the boundary marker"
+    );
     assert_eq!(
         *calls.lock().unwrap(),
         vec!["extrude", "subtract"],
@@ -182,13 +186,16 @@ fn opening_subtracts_the_wall_and_inserts_a_closed_boundary_marker_without_a_lea
     assert_eq!(element.pset_real("Opening Data", "Sill"), Some(0.0));
     assert_eq!(element.pset_real("Opening Data", "Offset"), Some(0.5));
     assert_eq!(element.pset_text("Opening Data", "HostId"), Some("10"));
-    assert_eq!(element.pset_text("Identity Data", "Category"), Some("opening"));
+    assert_eq!(
+        element.pset_text("Identity Data", "Category"),
+        Some("opening")
+    );
     assert_eq!(element.pset_text("Identity Data", "Host"), Some("10"));
     assert!(
-        drawing(&app).bim_elements().values().all(|row| !matches!(
-            row.category.as_deref(),
-            Some("door") | Some("window")
-        )),
+        drawing(&app)
+            .bim_elements()
+            .values()
+            .all(|row| !matches!(row.category.as_deref(), Some("door") | Some("window"))),
         "an opening never tags a door/window leaf"
     );
 
@@ -240,8 +247,13 @@ fn bare_opening_uses_centered_defaults_and_copies_the_host_level_pset() {
     let wall_key = wall_id.0.to_string();
     session.selection = SelectionSet::from_refs([ref_of(wall_id.0)]);
 
-    let outcome = execute(&mut app, &mut session, CommandId::Opening, CommandPayload::None)
-        .expect("bare OPENING");
+    let outcome = execute(
+        &mut app,
+        &mut session,
+        CommandId::Opening,
+        CommandPayload::None,
+    )
+    .expect("bare OPENING");
     assert_eq!(outcome.objects.len(), 2);
     let marker = EntityId(outcome.objects[1].0);
     let element = drawing(&app).bim_element(marker).expect("opening identity");
@@ -304,17 +316,27 @@ fn opening_survives_a_snapshot_reopen_with_bim_psets_and_marker_intact() {
         )
         .expect("snapshot");
     let reopened = cad_db::DrawingDatabase::from_snapshot(&snapshot).expect("reopen");
-    let entity = reopened.entity(marker).expect("the marker row survives reopen");
+    let entity = reopened
+        .entity(marker)
+        .expect("the marker row survives reopen");
     assert!(
         matches!(&entity.geometry, SemanticGeometry::Polyline { closed: true, points, .. } if points.len() == 4),
         "the closed boundary survives as a polyline, not a solid"
     );
-    let element = reopened.bim_element(marker).expect("opening BIM row survives");
+    let element = reopened
+        .bim_element(marker)
+        .expect("opening BIM row survives");
     assert_eq!(element.category.as_deref(), Some("opening"));
     assert_eq!(element.pset_real("Opening Data", "Width"), Some(0.2));
     assert_eq!(element.pset_text("Opening Data", "HostId"), Some("10"));
-    assert_eq!(element.pset_text("Identity Data", "Category"), Some("opening"));
-    assert!(reopened.entity(EntityId(10)).is_some(), "the host wall survives");
+    assert_eq!(
+        element.pset_text("Identity Data", "Category"),
+        Some("opening")
+    );
+    assert!(
+        reopened.entity(EntityId(10)).is_some(),
+        "the host wall survives"
+    );
 }
 
 #[test]
@@ -421,8 +443,8 @@ fn opening_refuses_negative_out_of_range_and_non_rectangular_inputs_without_writ
             "opening.payload",
         ),
     ] {
-        let error = execute(&mut app, &mut session, CommandId::Opening, payload)
-            .expect_err("must refuse");
+        let error =
+            execute(&mut app, &mut session, CommandId::Opening, payload).expect_err("must refuse");
         let text = refusal_text(error);
         assert!(text.starts_with(&format!("{code}:")), "{code}: {text}");
         assert_eq!(drawing(&app).revision(), before, "{code} must not write");
