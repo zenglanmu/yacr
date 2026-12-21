@@ -9579,7 +9579,7 @@
   "references.bind.refusal.not_loaded": "Only a loaded reference can be handled; this row has another status.",
   "references.bind.refusal.invalid_name": "This reference name cannot be quoted for the command.",
   "references.bind.refusal.missing_row": "The reference is no longer in the rows; nothing was sent.",
-  "references.bind.confirm_insert": "Insert {name}? Insert keeps the xref namespace: namespaced blocks keep their names (`<prefix>$0$<block>`), xref-dependent layers become `<prefix>$0$<layer>` (the `|` separator is removed; a name already in use gets a `_<n>` suffix), and the external-reference row is removed while the reference's entities and placement stay in place. Undo restores the previous layer names and the reference row.",
+  "references.bind.confirm_insert": "Insert {name}? Insert keeps the xref namespace: namespaced blocks keep their names (`<prefix>$0$<block>`), xref-dependent layers become `<prefix>$0$<layer>` (the `|` separator is removed; a name already in use gets a `_<n>` suffix), and it removes the external-reference row while the reference's entities and placement stay in place. Undo restores the previous layer names and the reference row.",
   "references.bind.submitting_insert": "Inserting {name}…",
   "references.bind.submitting_button_insert": "Inserting…",
   "references.bind.success_insert": "{name} was inserted. Its namespaced blocks kept their names, its layers use the `<prefix>$0$` namespace and its reference row was removed."
