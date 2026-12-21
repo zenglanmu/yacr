@@ -28,8 +28,6 @@ use crate::EntityId;
 /// limit.
 pub const MAX_FIELDS_PER_HOST: usize = 64;
 
-const MARKER_PREFIX: &str = "%<\\_FldIdx ";
-
 /// One child field of a `_text` container.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FieldSpan {
@@ -357,11 +355,7 @@ impl FieldRow {
             };
             spans.push((start, end, display));
             if position + 1 == count {
-                pos = if trailing.is_empty() {
-                    text.len()
-                } else {
-                    text.len()
-                };
+                pos = text.len();
             } else {
                 pos = end + trailing.len();
             }

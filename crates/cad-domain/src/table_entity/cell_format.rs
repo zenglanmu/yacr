@@ -568,7 +568,7 @@ impl NumericSpec {
                             leading: true,
                             trailing: true,
                         },
-                        1 | 2 | 3 => {
+                        1..=3 => {
                             return Err(format_error(
                                 TableFormatReason::UnsupportedFormatCode,
                                 format!(
