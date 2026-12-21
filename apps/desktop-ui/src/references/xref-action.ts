@@ -1,11 +1,14 @@
-// Shared pure pieces for the real per-row XREF write actions (Detach/Unload).
+// Shared pure pieces for the real per-row XREF write actions
+// (Detach/Reload/Unload).
 //
-// Both actions submit one quoted host command through the same `-XREF`
+// All three actions submit one quoted host command through the same `-XREF`
 // selector, watch the next fresh host status/command answer, and report
 // success only from the host's re-read `cad_status.references` rows. Detach
-// succeeds when the target row is gone; Unload succeeds when the target row is
-// still present with status `unloaded` (the host keeps the row, block, layers
-// and member entities). Nothing here mutates or invents a row.
+// succeeds when the target row is gone; Reload succeeds when this command was
+// accepted and the refreshed row is present with status `loaded`; Unload
+// succeeds when the target row is still present with status `unloaded` (the
+// host keeps the row, block, layers and member entities). Nothing here mutates
+// or invents a row.
 import { referenceRows } from './references.ts';
 import type { ReferenceRow } from './references.ts';
 import type { CadCommandResult } from '../cad/cad-command.ts';
@@ -59,11 +62,18 @@ function statusErrorOf(status: Partial<CadStatus> | null | undefined): string {
  * Decide the next state from one fresh host snapshot/command answer.
  *
  * The caller supplies the success predicate over the host's freshly read rows:
- * Detach requires the target row to be gone, while Unload requires the target
- * row to still exist with status `unloaded`. A host-side refusal (a queued
- * command that was rejected, an admission failure, or a new `cad_status.error`)
- * is reported with the host's own words; while no success or refusal is visible
+ * Detach requires the target row to be gone, Reload requires the target row to
+ * still exist with status `loaded`, while Unload requires the target row to
+ * still exist with status `unloaded`. A host-side refusal (a queued command
+ * that was rejected, an admission failure, or a new `cad_status.error`) is
+ * reported with the host's own words; while no success or refusal is visible
  * the caller keeps waiting instead of guessing.
+ *
+ * Reload also passes `requireFreshStatus` and `requireAccepted`. Repeating a
+ * reload of an already `loaded` row leaves the row's status equal to the
+ * baseline, so the success predicate alone would match the pre-submit rows;
+ * the caller instead waits for this command's accepted answer and a fresh host
+ * snapshot before reporting success.
  */
 export function xrefActionTransition(input: {
   readonly targetName: string;
@@ -71,11 +81,24 @@ export function xrefActionTransition(input: {
   readonly status: Partial<CadStatus> | null | undefined;
   readonly commandResult: CadCommandResult | null;
   readonly succeeded: (rows: readonly ReferenceRow[]) => boolean;
+  /** Success also needs a fresh host snapshot (identity differs from baseline). */
+  readonly requireFreshStatus?: boolean;
+  /** Success also needs this command's own accepted answer. */
+  readonly requireAccepted?: boolean;
 }): XrefActionTransition {
-  const { baseline, status, commandResult, succeeded } = input;
+  const {
+    baseline, status, commandResult, succeeded,
+    requireFreshStatus = false, requireAccepted = false,
+  } = input;
+  const accepted = commandResult !== null
+    && commandResult !== baseline.commandResult
+    && commandResult.kind === 'accepted';
   if (status !== null && status !== undefined) {
-    const rows = referenceRows(status);
-    if (succeeded(rows)) return { kind: 'succeeded' };
+    const fresh = status !== baseline.status;
+    if ((!requireFreshStatus || fresh) && (!requireAccepted || accepted)) {
+      const rows = referenceRows(status);
+      if (succeeded(rows)) return { kind: 'succeeded' };
+    }
   }
   if (commandResult !== null && commandResult !== baseline.commandResult) {
     if (commandResult.kind === 'failed') {
@@ -112,9 +135,6 @@ export function xrefActionTransition(input: {
       };
     }
   }
-  const accepted = commandResult !== null
-    && commandResult !== baseline.commandResult
-    && commandResult.kind === 'accepted';
   const error = statusErrorOf(status);
   if (status !== baseline.status && error !== ''
     && (error !== baseline.statusError || accepted)) {

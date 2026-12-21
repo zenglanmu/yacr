@@ -797,11 +797,12 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
     },
   }),
   /**
-   * `-XREF DETACH "<name>"...` / `-XREF UNLOAD "<name>"...`: the host's real
-   * xref write commands. Bare `-XREF` stays the read-only report, so this table
-   * only adds the typed argument shape; quoting, existence, nesting, detach
-   * cascade, unload status and undo are the host's authority. Appended last so
-   * no shipped row moves.
+   * `-XREF DETACH "<name>"...` / `-XREF RELOAD "<name>"...` /
+   * `-XREF UNLOAD "<name>"...`: the host's real xref write commands. Bare
+   * `-XREF` stays the read-only report, so this table only adds the typed
+   * argument shape; quoting, existence, nesting, detach cascade, reload
+   * re-read/rollback, unload status and undo are the host's authority.
+   * Appended last so no shipped row moves.
    */
   ...DASH_XREF_ARGUMENT_COMMANDS,
   /**
