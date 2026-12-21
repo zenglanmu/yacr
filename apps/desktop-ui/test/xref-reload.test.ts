@@ -97,8 +97,10 @@ test('-XREF admits RELOAD and R with quote-aware names and preserves the typed t
   assert.equal(spec.parse('RELOAD "unbalanced'), false, 'unbalanced quotes are refused');
   assert.equal(spec.parse('RELOAD "bad\nname"'), false, 'control characters are refused');
   assert.equal(spec.parse('RELOADX "plan-base"'), false, 'other options stay outside this grammar');
-  assert.equal(spec.parse('PATH "plan-base" plan.dwg'), false,
-    'change path is not wired in this lane; the typed grammar stays reload-only');
+  assert.equal(spec.parse('PATH "plan-base" plan.dwg'), true,
+    'PATH is admitted by the shared -XREF grammar (covered in the change-path suite)');
+  assert.equal(spec.parse('PATH "plan-base"'), false,
+    'PATH still needs both a name and a new path');
   assert.equal(spec.parse('DETACH "plan-base"'), true, 'DETACH stays admitted');
   assert.equal(spec.parse('D "plan-base"'), true, 'the D abbreviation stays admitted');
   assert.equal(spec.parse('UNLOAD "plan-base"'), true, 'UNLOAD stays admitted');
@@ -317,10 +319,10 @@ test('both panels wire Reload, keep the other actions disabled, and the old relo
       'the removed classicxref.reload_unsupported code is gone');
   }
   assert.deepEqual(REFERENCE_DISABLED_ACTIONS.map(action => action.id), [
-    'attach', 'bind', 'change_path',
+    'attach', 'bind',
   ]);
   assert.deepEqual(CLASSIC_XREF_DISABLED_ACTIONS.map(action => action.id), [
-    'attach', 'bind', 'change_path',
+    'attach', 'bind',
   ]);
   assert.equal(REFERENCE_ACTIONS.find(action => action.id === 'reload')?.refusalKey, null,
     'Reload is a live action, not a disabled footer button');

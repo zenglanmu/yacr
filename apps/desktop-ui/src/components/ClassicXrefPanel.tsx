@@ -6,14 +6,15 @@
 //
 // The panel is non-modal: no backdrop and no focus trap. It takes the keyboard on
 // open, focuses a row on demand, closes on Escape and restores the previous
-// focus. Detach, Reload and Unload are the real per-row actions shared with the
-// References panel: confirm, then submit `-XREF DETACH "<name>"`,
-// `-XREF RELOAD "<name>"` or `-XREF UNLOAD "<name>"` through the one command
-// funnel; success comes only from the host's refreshed rows (Detach drops the
-// row, Reload keeps it with status `loaded`, Unload keeps it with status
-// `unloaded`), failures show the host's own words. Attach and bind stay
-// disabled with their stable refusal codes because they still have no host
-// write, and change path stays disabled because the panel does not wire it.
+// focus. Detach, Reload, Unload and Change Path are the real per-row actions
+// shared with the References panel: confirm, then submit `-XREF DETACH
+// "<name>"`, `-XREF RELOAD "<name>"`, `-XREF UNLOAD "<name>"` or `-XREF PATH
+// "<name>" "<newpath>"` through the one command funnel; success comes only from
+// the host's refreshed rows (Detach drops the row, Reload keeps it with status
+// `loaded`, Unload keeps it with status `unloaded`, Change Path keeps it with
+// status `loaded` and the new raw path), failures show the host's own words.
+// Attach and bind stay disabled with their stable refusal codes because they
+// still have no host write.
 import React, { useCallback, useRef, useState } from 'react';
 import { Icon } from '../icons.tsx';
 import { IconButton } from './primitives.tsx';
@@ -29,6 +30,9 @@ import { xrefUnloadRefusalKey } from '../references/xref-unload.ts';
 import { XrefReloadDialog } from '../references/XrefReloadDialog.tsx';
 import { useXrefReload } from '../references/use-xref-reload.ts';
 import { xrefReloadRefusalKey } from '../references/xref-reload.ts';
+import { XrefChangePathDialog } from '../references/XrefChangePathDialog.tsx';
+import { useXrefChangePath } from '../references/use-xref-change-path.ts';
+import { xrefChangePathRefusalKey } from '../references/xref-change-path.ts';
 import { useSurfacePanelFocus } from './surface-focus.ts';
 
 interface ClassicXrefPanelProps {
@@ -42,20 +46,24 @@ function ClassicRow({
   detachRefusalKey,
   reloadRefusalKey,
   unloadRefusalKey,
+  changePathRefusalKey,
   onFocus,
   onDetach,
   onReload,
   onUnload,
+  onChangePath,
 }: {
   readonly row: ReferenceRow;
   readonly focused: boolean;
   readonly detachRefusalKey: string | null;
   readonly reloadRefusalKey: string | null;
   readonly unloadRefusalKey: string | null;
+  readonly changePathRefusalKey: string | null;
   readonly onFocus: () => void;
   readonly onDetach: () => void;
   readonly onReload: () => void;
   readonly onUnload: () => void;
+  readonly onChangePath: () => void;
 }) {
   const { t } = useI18n();
   const rowRef = useRef<HTMLLIElement | null>(null);
@@ -68,6 +76,9 @@ function ClassicRow({
   const unloadTitle = unloadRefusalKey === null
     ? t('references.action.unload_name', { name: row.name })
     : t(unloadRefusalKey, { name: row.name });
+  const changePathTitle = changePathRefusalKey === null
+    ? t('references.action.change_path_name', { name: row.name })
+    : t(changePathRefusalKey, { name: row.name });
   return (
     <li
       ref={rowRef}
@@ -112,6 +123,16 @@ function ClassicRow({
         <button
           type="button"
           className="quick-view__badge is-muted"
+          disabled={changePathRefusalKey !== null}
+          title={changePathTitle}
+          aria-label={t('references.action.change_path_name', { name: row.name })}
+          onClick={() => { onFocus(); onChangePath(); }}
+        >
+          {t('references.action.change_path')}
+        </button>
+        <button
+          type="button"
+          className="quick-view__badge is-muted"
           onClick={() => { onFocus(); rowRef.current?.focus({ preventScroll: true }); }}
         >
           {t('classicxref.focus')}
@@ -149,21 +170,27 @@ export function ClassicXrefPanel({ onClose }: ClassicXrefPanelProps) {
   const detach = useXrefDetach();
   const reload = useXrefReload();
   const unload = useXrefUnload();
-  const actionBusy = detach.busy || reload.busy || unload.busy;
+  const changePath = useXrefChangePath();
+  const actionBusy = detach.busy || reload.busy || unload.busy || changePath.busy;
   // Escape while the confirmation is open closes only the confirmation; the
   // panel's own Escape handling resumes once the dialog is gone.
   const panelClose = useCallback(() => {
     if (detach.target !== null) detach.closeDetach();
     else if (reload.target !== null) reload.closeReload();
     else if (unload.target !== null) unload.closeUnload();
+    else if (changePath.target !== null) changePath.closeChangePath();
     else onClose();
   }, [
     detach.target, detach.closeDetach, reload.target, reload.closeReload,
-    unload.target, unload.closeUnload, onClose,
+    unload.target, unload.closeUnload, changePath.target, changePath.closeChangePath, onClose,
   ]);
   const { panelRef } = useSurfacePanelFocus(panelClose);
   const [focusedKey, setFocusedKey] = useState<string | null>(null);
   const rows = referenceRows(shell.status);
+  const changePathTarget = changePath.target;
+  const changePathRow = changePathTarget === null
+    ? null
+    : rows.find(row => row.name === changePathTarget.name) ?? changePathTarget;
   return (
     <aside
       ref={panelRef}
@@ -204,10 +231,15 @@ export function ClassicXrefPanel({ onClose }: ClassicXrefPanelProps) {
                     documentOpen: shell.documentOpen,
                     busy: actionBusy,
                   })}
+                  changePathRefusalKey={xrefChangePathRefusalKey(row, {
+                    documentOpen: shell.documentOpen,
+                    busy: actionBusy,
+                  })}
                   onFocus={() => setFocusedKey(key)}
                   onDetach={() => detach.requestDetach(row)}
                   onReload={() => reload.requestReload(row)}
                   onUnload={() => unload.requestUnload(row)}
+                  onChangePath={() => changePath.requestChangePath(row)}
                 />
               );
             })}
@@ -258,6 +290,22 @@ export function ClassicXrefPanel({ onClose }: ClassicXrefPanelProps) {
           pending={shell.pending}
           onConfirm={unload.confirmUnload}
           onClose={unload.closeUnload}
+        />
+      ) : null}
+      {changePath.target !== null && changePath.phase !== 'idle' ? (
+        <XrefChangePathDialog
+          name={changePath.target.name}
+          currentPath={changePathRow?.path ?? changePath.target.path}
+          currentResolvedPath={changePathRow?.resolvedPath ?? null}
+          newPath={changePath.newPath}
+          pathRefusalKey={changePath.pathRefusalKey}
+          phase={changePath.phase}
+          failure={changePath.failure}
+          command={changePath.command}
+          pending={shell.pending}
+          onNewPathChange={changePath.setNewPath}
+          onConfirm={changePath.confirmChangePath}
+          onClose={changePath.closeChangePath}
         />
       ) : null}
     </aside>
