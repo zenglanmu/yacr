@@ -149,7 +149,7 @@ pub(crate) fn update_fields(
             continue;
         };
         field_hosts += 1;
-        let Some(row) = row.reconcile_with_text(text) else {
+        let Some(row) = row.reconcile_with_text(text.as_str()) else {
             diagnostics.push(Diagnostic {
                 object: Some(ObjectId(id.0)),
                 code: "updatefield.stale".into(),

@@ -89,7 +89,7 @@ pub(crate) fn write_fields(
             );
             continue;
         };
-        let Some(reconciled) = row.reconcile_with_text(text) else {
+        let Some(reconciled) = row.reconcile_with_text(text.as_str()) else {
             drop_field(
                 report,
                 "export.field_stale",
