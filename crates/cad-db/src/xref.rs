@@ -25,9 +25,12 @@
 //! reference's namespaced `<name>$0$...` blocks and `<name>|...` layers into the
 //! local namespace and removes the row through
 //! [`DrawingDatabase::plan_xref_bind`] plus the combined drawing-changes path
-//! (the manifest in [`crate::xref_bind`]); nested/unloaded/opaque/dynamic/
-//! unresolved-symbol cases refuse with zero writes. The persisted row shape is
-//! unchanged (no minor bump).
+//! (the manifest in [`crate::xref_bind`]); **Insert** keeps the xref namespace
+//! (`<name>$0$...` blocks keep their names, `<name>|...` layers become
+//! `<name>$0$...`) and removes the row through
+//! [`DrawingDatabase::plan_xref_insert`]. Both refuse nested/unloaded/opaque/
+//! dynamic/unresolved-symbol cases with zero writes. The persisted row shape
+//! is unchanged (no minor bump).
 
 use std::collections::BTreeSet;
 

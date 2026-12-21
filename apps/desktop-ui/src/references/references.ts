@@ -16,12 +16,14 @@
 // Attach (`-XREF ATTACH "<name>" "<path>" ...`, which reads and merges a new
 // source and creates its row/instances in one transaction/one undo step) and
 // Bind (`-XREF BIND "<name>"`, which renames the reference's namespaced blocks
-// and xref-dependent layers to local names and removes its row in one
-// transaction/one undo step) are real host commands too; the panels submit
-// every action through the one command funnel and re-read the host rows. This
-// module itself never resolves a path, never retries a load, never mutates a
-// row and never invents a detached/reloaded/unloaded/path-changed/attached/
-// bound result. A row's `status` is a closed machine value; the panel words it
+// and xref-dependent layers to local names and removes its row) and Insert
+// (`-XREF INSERT "<name>"`, which keeps the xref namespace and removes its
+// row) are real host commands too, each in one transaction/one undo step; the
+// panels submit every action through the one command funnel and re-read the
+// host rows. This module itself never resolves a path, never retries a load,
+// never mutates a row and never invents a detached/reloaded/unloaded/
+// path-changed/attached/bound/inserted result. A row's `status` is a closed
+// machine value; the panel words it
 // from the catalog and keeps the host's stable reason code visible instead of
 // inventing prose.
 import { referencesOf } from '../cad/cad-status.ts';
@@ -159,7 +161,8 @@ export interface ReferenceAction {
    * `-XREF ATTACH "<name>" "<path>" ...` from its dialog, and the per-row
    * actions send `-XREF DETACH "<name>"`, `-XREF RELOAD "<name>"`,
    * `-XREF UNLOAD "<name>"`, `-XREF PATH "<name>" "<newpath>"` and
-   * `-XREF BIND "<name>"` through the host command funnel.
+   * `-XREF BIND "<name>"` or `-XREF INSERT "<name>"` through the host command
+   * funnel.
    */
   readonly refusalKey: string | null;
 }
@@ -209,8 +212,9 @@ export interface ClassicXrefDisabledAction {
  * Attach, Detach, Reload, Unload, Change Path and Bind are all live through the
  * shared dialog/row actions (`-XREF ATTACH` / `-XREF DETACH "<name>"` /
  * `-XREF RELOAD "<name>"` / `-XREF UNLOAD "<name>"` /
- * `-XREF PATH "<name>" "<newpath>"` / `-XREF BIND "<name>"`), so the list is
- * empty and the classic footer no longer renders a disabled placeholder.
+ * `-XREF PATH "<name>" "<newpath>"` / `-XREF BIND "<name>"` / `-XREF INSERT
+ * "<name>"`), so the list is empty and the classic footer no longer renders a
+ * disabled placeholder.
  */
 export const CLASSIC_XREF_DISABLED_ACTIONS: readonly ClassicXrefDisabledAction[] = Object.freeze([]);
 

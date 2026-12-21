@@ -1,10 +1,10 @@
-// `-XREF DETACH|RELOAD|UNLOAD|BIND "<name>"...`,
+// `-XREF DETACH|RELOAD|UNLOAD|BIND|INSERT "<name>"...`,
 // `-XREF PATH "<name>" "<newpath>"` and
 // `-XREF ATTACH "<name>" "<path>" [ATTACH|OVERLAY] [SCALE s | SCALE sx sy sz]
 // [ROTATE deg] [INSERT x y [z]]` local admission.
 //
-// Mirrors the host's quote-aware write shapes: `DETACH`/`RELOAD`/`UNLOAD`/`BIND`
-// (or their `D`/`R`/`U`/`B` abbreviations) plus one or more non-empty names (a
+// Mirrors the host's quote-aware write shapes: `DETACH`/`RELOAD`/`UNLOAD`/`BIND`/`INSERT`
+// (or their `D`/`R`/`U`/`B`/`I` abbreviations) plus one or more non-empty names (a
 // name with spaces is one `"quoted"` token), `PATH`/`P` plus exactly a non-empty
 // name and a non-empty new path, or `ATTACH`/`A` plus a non-empty name, a
 // non-empty path and the optional `ATTACH|OVERLAY` type, `SCALE` value (one
@@ -39,9 +39,12 @@ export function isDashXrefArgument(argument: string): boolean {
   const isReload = option === 'RELOAD' || option === 'R';
   const isUnload = option === 'UNLOAD' || option === 'U';
   const isBind = option === 'BIND' || option === 'B';
+  const isInsert = option === 'INSERT' || option === 'I';
   const isPath = option === 'PATH' || option === 'P';
   const isAttach = option === 'ATTACH' || option === 'A';
-  if (!isDetach && !isReload && !isUnload && !isBind && !isPath && !isAttach) return false;
+  if (!isDetach && !isReload && !isUnload && !isBind && !isInsert && !isPath && !isAttach) {
+    return false;
+  }
   const validToken = (token: string): boolean =>
     token.trim().length > 0 && !/["\u0000-\u001f\u007f-\u009f]/.test(token);
   // PATH takes exactly a name and a new path: missing or extra tokens are

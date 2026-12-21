@@ -16,10 +16,11 @@
 // Attach opens the shared dialog and submits `-XREF ATTACH "<name>" "<path>"
 // ...`; success closes and resets it once the host accepted the command and a
 // fresh loaded row exists, and failures keep the typed inputs and show the
-// host's own words. Bind is a real row action too: it confirms, submits
-// `-XREF BIND "<name>"`, and succeeds when the host accepted the command and
-// the target row is gone from the fresh rows; other refusals are the host's own
-// words. Every listed action is live; there is no disabled placeholder list.
+// host's own words. Bind/Insert is a real row action too: it confirms,
+// submits `-XREF BIND "<name>"` or `-XREF INSERT "<name>"` for the selected
+// Bind Type, and succeeds when the host accepted the command and the target
+// row is gone from the fresh rows; other refusals are the host's own words.
+// Every listed action is live; there is no disabled placeholder list.
 import React, { useCallback, useRef, useState } from 'react';
 import { Icon } from '../icons.tsx';
 import { IconButton } from './primitives.tsx';
@@ -389,10 +390,12 @@ export function ClassicXrefPanel({ onClose }: ClassicXrefPanelProps) {
       {bind.target !== null && bind.phase !== 'idle' ? (
         <XrefBindDialog
           name={bind.target.name}
+          bindType={bind.bindType}
           phase={bind.phase}
           failure={bind.failure}
           command={bind.command}
           pending={shell.pending}
+          onTypeChange={bind.setBindType}
           onConfirm={bind.confirmBind}
           onClose={bind.closeBind}
         />

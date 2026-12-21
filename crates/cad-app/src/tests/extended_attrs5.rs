@@ -325,7 +325,10 @@ fn classicxref_lists_the_same_rows_and_names_the_unsupported_actions() {
         .contains("-XREF BIND"));
     assert!(diagnostic(&outcome, "classicxref.bind_command")
         .message
-        .contains("-XREF INSERT is NOT IMPLEMENTED"));
+        .contains("-XREF INSERT"));
+    assert!(!diagnostic(&outcome, "classicxref.bind_command")
+        .message
+        .contains("NOT IMPLEMENTED"));
     assert!(
         !outcome
             .diagnostics

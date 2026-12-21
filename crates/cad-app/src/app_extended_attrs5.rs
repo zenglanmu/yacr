@@ -33,8 +33,9 @@
 //! INSERT in one transaction through [`crate::app_xref_attach`]; binding a
 //! loaded directly attached reference through `-XREF BIND <name...>` renames
 //! its namespaced blocks/layers into local symbols and removes its row through
-//! [`crate::app_xref_bind`]. The reports above stay read-only; `-XREF INSERT`
-//! remains a named refusal.
+//! [`crate::app_xref_bind`]; `-XREF INSERT <name...>` keeps the xref namespace
+//! (blocks keep `<prefix>$0$...`, layers become `<prefix>$0$...`) and removes
+//! its row through [`crate::app_xref_insert`]. The reports above stay read-only.
 
 use super::*;
 use crate::app_reports_ext::{diagnostic, report_outcome};
@@ -57,15 +58,17 @@ impl Application {
                 CommandPayload::XrefDetach(names) => self.xref_detach(session, command, names),
                 CommandPayload::XrefUnload(names) => self.xref_unload(session, command, names),
                 CommandPayload::XrefBind(names) => self.xref_bind(session, command, names),
+                CommandPayload::XrefInsert(names) => self.xref_insert(session, command, names),
                 CommandPayload::XrefRuntime(payload) => {
                     self.xref_runtime(session, command, payload)
                 }
                 _ => Err(CadError::InvalidInput(
-                    "-XREF takes no payload, or one DETACH/UNLOAD/BIND/RELOAD names payload or \
-                     PATH pair payload or ATTACH spec payload (-XREF DETACH <name...> / -XREF \
-                     UNLOAD <name...> / -XREF BIND <name...> / -XREF RELOAD <name...> / -XREF \
-                     PATH <name> <newpath> / -XREF ATTACH <name> <path> [ATTACH|OVERLAY] \
-                     [SCALE s | SCALE sx sy sz] [ROTATE deg] [INSERT x y [z]])"
+                    "-XREF takes no payload, or one DETACH/UNLOAD/BIND/INSERT/RELOAD names \
+                     payload or PATH pair payload or ATTACH spec payload (-XREF DETACH <name...> \
+                     / -XREF UNLOAD <name...> / -XREF BIND <name...> / -XREF INSERT <name...> / \
+                     -XREF RELOAD <name...> / -XREF PATH <name> <newpath> / -XREF ATTACH <name> \
+                     <path> [ATTACH|OVERLAY] [SCALE s | SCALE sx sy sz] [ROTATE deg] [INSERT x y \
+                     [z]])"
                         .into(),
                 )),
             },
@@ -164,11 +167,13 @@ impl Application {
                  `-XREF PATH <name> <newpath>`, attaching a new one through `-XREF ATTACH \
                  <name> <path> [ATTACH|OVERLAY] [SCALE s | SCALE sx sy sz] [ROTATE deg] \
                  [INSERT x y [z]]`, and \
-                 binding a loaded directly attached one through `-XREF BIND <name...>` (each one \
-                 transaction / one undo step); BIND is a bounded subset: nested, unloaded, \
-                 opaque, dynamic-block, locked, unresolved-style/linetype and shared-block cases \
-                 refuse with zero writes, while local block/layer name conflicts get numeric \
-                 suffixes. -XREF INSERT is NOT IMPLEMENTED in this build",
+                 binding a loaded directly attached one through `-XREF BIND <name...>` into \
+                 local block/layer names, or inserting it through `-XREF INSERT <name...>` while \
+                 keeping its xref namespace (`<prefix>$0$<name>`; layers lose the `|` separator) \
+                 and removing the reference row (each one transaction / one undo step); BIND and \
+                 INSERT are bounded subsets: nested, unloaded, opaque, dynamic-block, locked, \
+                 unresolved-style/linetype and shared-block cases refuse with zero writes, while \
+                 name conflicts get numeric `_<n>` suffixes",
                 report.selector()
             ),
         ));
@@ -214,9 +219,11 @@ impl Application {
             diagnostics.push(diagnostic(
                 "classicxref.bind_command",
                 "CLASSICXREF: `-XREF BIND <name...>` binds a loaded directly attached external \
-                 reference into local symbols (one transaction / one undo step); nested, \
-                 unloaded, opaque, dynamic-block, locked and unresolved-style/linetype references \
-                 refuse with zero writes; -XREF INSERT is NOT IMPLEMENTED in this build"
+                 reference into local symbols and `-XREF INSERT <name...>` inserts it while \
+                 keeping its xref namespace (blocks keep `<prefix>$0$...`, layers become \
+                 `<prefix>$0$...` and remove the reference row), each one transaction / one undo \
+                 step; nested, unloaded, opaque, dynamic-block, locked and \
+                 unresolved-style/linetype references refuse with zero writes"
                     .into(),
             ));
         }

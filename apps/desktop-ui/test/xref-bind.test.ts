@@ -1,8 +1,9 @@
-// Contract tests for the real XREF Bind action: eligibility, the quoted
-// `-XREF BIND "<name>"` command, the confirmation dialog, success only after an
-// accepted answer + fresh rows without the target, host refusal prose verbatim,
-// both panels' wiring, and the bilingual copy (no `$0$` promise, no developer
-// note, no product name).
+// Contract tests for the real XREF Bind/Insert action: eligibility, the quoted
+// `-XREF BIND "<name>"` / `-XREF INSERT "<name>"` commands, the Bind Type
+// dialog, success only after an accepted answer + fresh rows without the
+// target, host refusal prose verbatim, both panels' wiring, the `-XREF
+// INSERT|I` grammar, and the bilingual copy (no developer note, no product
+// name).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -10,8 +11,11 @@ import {
   referenceRows,
 } from '../src/references/references.ts';
 import {
-  bindXrefCommand, xrefBindRefusalKey, xrefBindTransition,
+  bindXrefCommand, insertXrefCommand, xrefBindCommand,
+  xrefBindRefusalKey, xrefBindTransition,
 } from '../src/references/xref-bind.ts';
+import { ARGUMENT_COMMANDS } from '../src/commands/argument-commands.ts';
+import { commandTextForHost, splitCommandText } from '../src/commands/command-text.ts';
 import { readCatalog, readModule } from './helpers.ts';
 
 const base = {
@@ -78,6 +82,52 @@ test('Bind builds the exact quoted -XREF BIND command or refuses an unquotable n
   assert.equal(bindXrefCommand('bad"name'), null, 'a double quote cannot be quoted');
   assert.equal(bindXrefCommand('bad\nname'), null, 'control characters cannot be quoted');
   assert.equal(bindXrefCommand(''), null, 'an empty name is refused');
+  assert.equal(insertXrefCommand('plan-base'), '-XREF INSERT "plan-base"');
+  assert.equal(insertXrefCommand('Site Plan'), '-XREF INSERT "Site Plan"',
+    'case and inner spaces are kept inside the quoted token');
+  assert.equal(insertXrefCommand('bad"name'), null, 'a double quote cannot be quoted');
+  assert.equal(insertXrefCommand('bad\nname'), null, 'control characters cannot be quoted');
+  assert.equal(insertXrefCommand(''), null, 'an empty name is refused');
+  assert.equal(xrefBindCommand('plan-base', 'bind'), '-XREF BIND "plan-base"',
+    'the default Bind type submits -XREF BIND');
+  assert.equal(xrefBindCommand('plan-base', 'insert'), '-XREF INSERT "plan-base"',
+    'choosing Insert submits -XREF INSERT');
+  assert.equal(xrefBindCommand('bad"name', 'insert'), null,
+    'the Insert spelling refuses the same unquotable names');
+});
+
+test('-XREF INSERT and I take exactly one or more names and keep the Attach INSERT option', () => {
+  const spec = ARGUMENT_COMMANDS['-XREF'];
+  assert.ok(spec, '-XREF has a local argument grammar');
+  assert.equal(spec.parse('INSERT "plan-base"'), true, 'INSERT is admitted');
+  assert.equal(spec.parse('I "plan-base"'), true, 'the I abbreviation is admitted');
+  assert.equal(spec.parse('insert "Site Plan" other'), true,
+    'INSERT takes one or more quoted names and the keyword is case-insensitive');
+  assert.equal(spec.parse('i "Site Plan"'), true);
+  assert.equal(spec.parse('INSERT'), false, 'INSERT needs a name');
+  assert.equal(spec.parse('I'), false, 'the I abbreviation needs a name');
+  assert.equal(spec.parse('INSERT ""'), false, 'INSERT refuses an empty name');
+  assert.equal(spec.parse('INSERT " "'), false, 'INSERT refuses a whitespace-only name');
+  assert.equal(spec.parse('INSERT "unbalanced'), false, 'INSERT refuses unbalanced quotes');
+  assert.equal(spec.parse('INSERT "plan-base" "unterminated'), false);
+  // Attach's tail INSERT x y [z] option still belongs to ATTACH, not to the
+  // top-level INSERT action.
+  assert.equal(spec.parse('ATTACH "plan-base" "refs/base.dxf" INSERT 1 2'), true,
+    'Attach still accepts the two-value INSERT option');
+  assert.equal(spec.parse('ATTACH "plan-base" "refs/base.dxf" INSERT 1 2 3'), true,
+    'Attach still accepts the three-value INSERT option');
+  assert.equal(spec.parse('ATTACH "plan-base" "refs/base.dxf" INSERT 1'), false,
+    'Attach still refuses an INSERT option without X and Y');
+  // The selector is upper-cased but the INSERT/I keyword and quoted names keep
+  // their typed case and spelling in the forwarded tail.
+  const typed = '-xref insert "Site Plan" other';
+  assert.equal(commandTextForHost(splitCommandText(typed), typed),
+    '-XREF insert "Site Plan" other',
+    'the INSERT keyword case and quoted name are kept in the tail');
+  const abbreviated = '-xref i "Site Plan"';
+  assert.equal(commandTextForHost(splitCommandText(abbreviated), abbreviated),
+    '-XREF i "Site Plan"',
+    'the I abbreviation and quoted name are kept in the tail');
 });
 
 test('Bind succeeds only from an accepted answer and fresh rows without the target; failures keep the row and host words', () => {
@@ -114,10 +164,27 @@ test('Bind succeeds only from an accepted answer and fresh rows without the targ
     { kind: 'succeeded' },
     'accepted plus a fresh snapshot without the target row is success',
   );
+  const hostError = 'xref.bind_locked: a member entity of external reference \'plan-base\' is locked; unlock it first';
+  const insertCommand = '-XREF INSERT "plan-base"';
+  assert.deepEqual(
+    xrefBindTransition({
+      targetName: 'plan-base', baseline, status: freshGone,
+      commandResult: { kind: 'accepted', command: insertCommand },
+    }),
+    { kind: 'succeeded' },
+    'an accepted -XREF INSERT answer plus fresh rows without the target is also success',
+  );
+  assert.deepEqual(
+    xrefBindTransition({
+      targetName: 'plan-base', baseline, status: existing,
+      commandResult: { kind: 'failed', command: insertCommand, error: hostError },
+    }),
+    { kind: 'failed', failure: { kind: 'host', detail: hostError } },
+    'an Insert failure shows the host words verbatim and keeps the row',
+  );
   assert.equal(referenceRows(freshGone).some(row => row.name === 'plan-base'), false,
     'the panel renders the refreshed rows without the bound target');
 
-  const hostError = 'xref.bind_locked: a member entity of external reference \'plan-base\' is locked; unlock it first';
   assert.deepEqual(
     xrefBindTransition({
       targetName: 'plan-base', baseline,
@@ -173,6 +240,8 @@ test('both panels wire the live Bind action, the dialog and no disabled placehol
     assert.ok(text.includes('t(\'references.action.bind_name\', { name: row.name })'));
     assert.ok(text.includes('bind.confirmBind'));
     assert.ok(text.includes('bind.closeBind'));
+    assert.ok(text.includes('bind.bindType'), 'the selected Bind Type reaches the dialog');
+    assert.ok(text.includes('bind.setBindType'), 'the dialog can change the Bind Type');
     assert.ok(text.includes('const rows = referenceRows(shell.status);'));
     assert.equal(text.includes('REFERENCE_DISABLED_ACTIONS.map'), false,
       'no disabled footer placeholder list is rendered');
@@ -190,7 +259,11 @@ test('both panels wire the live Bind action, the dialog and no disabled placehol
   assert.ok(classic.includes('bind.closeBind'),
     'Escape closes the Bind confirmation before the panel');
   assert.ok(hook.includes('shell.submitCommand(command)'), 'the one command funnel sends the line');
-  assert.ok(hook.includes('bindXrefCommand'));
+  assert.ok(hook.includes('xrefBindCommand'));
+  assert.ok(hook.includes('setBindType'), 'the controller exposes the Bind Type setter');
+  assert.ok(hook.includes("bindType: 'bind'"), 'Bind is the default Bind Type');
+  assert.ok(hook.includes('xrefBindCommand(current.name, bindType)'),
+    'confirm sends the command for the selected Bind Type');
   assert.ok(hook.includes('xrefBindTransition'));
   assert.ok(hook.includes('findReferenceRow'), 'the live row is re-checked before sending');
   assert.equal(hook.includes('setStatus'), false, 'the chrome never writes its own rows');
@@ -202,21 +275,31 @@ test('both panels wire the live Bind action, the dialog and no disabled placehol
     'success requires the target row to be gone');
   assert.ok(dialog.includes('useConfirmDialogFocus'));
   assert.ok(dialog.includes("t('references.bind.title')"));
-  assert.ok(dialog.includes("t('references.bind.confirm', { name })"));
+  assert.ok(dialog.includes("t(isInsert ? 'references.bind.confirm_insert' : 'references.bind.confirm', { name })"),
+    'the explanation follows the selected Bind Type');
   assert.ok(dialog.includes("t('references.bind.command_label')"));
   assert.ok(dialog.includes("t('references.bind.type_group')"));
   assert.ok(dialog.includes("t('references.bind.type_bind')"));
   assert.ok(dialog.includes("t('references.bind.type_insert')"));
-  assert.ok(dialog.includes("t('references.bind.insert_reason')"));
-  assert.ok(dialog.includes("t('references.bind.submitting', { name })"));
-  assert.ok(dialog.includes("t('references.bind.submitting_button')"));
-  assert.ok(dialog.includes("t('references.bind.success', { name })"));
+  assert.ok(dialog.includes("t(isInsert ? 'references.bind.submitting_insert' : 'references.bind.submitting', { name })"));
+  assert.ok(dialog.includes("t(isInsert ? 'references.bind.submitting_button_insert' : 'references.bind.submitting_button')"));
+  assert.ok(dialog.includes("t(isInsert ? 'references.bind.success_insert' : 'references.bind.success', { name })"));
   assert.ok(dialog.includes("t('references.bind.retry')"));
   assert.ok(dialog.includes("t('references.bind.ok')"));
   assert.ok(dialog.includes("t('references.bind.cancel')"));
   assert.ok(dialog.includes("t('references.bind.close')"));
-  assert.ok(dialog.includes('defaultChecked={false}'), 'the Insert type is a disabled placeholder');
-  assert.ok(dialog.includes('checked'), 'Bind is the selected type');
+  assert.ok(dialog.includes("checked={bindType === 'bind'}"), 'Bind is a controlled radio');
+  assert.ok(dialog.includes("checked={bindType === 'insert'}"), 'Insert is a controlled radio');
+  assert.ok(dialog.includes("onChange={() => onTypeChange('insert')}"),
+    'Insert is selectable');
+  assert.ok(dialog.includes("onChange={() => onTypeChange('bind')}"),
+    'Bind is selectable');
+  assert.equal(dialog.includes('defaultChecked'), false,
+    'the Insert type is no longer a disabled placeholder');
+  assert.equal(dialog.includes('insert_reason'), false,
+    'the disabled Insert explanation is gone');
+  assert.equal(dialog.includes('is-disabled'), false,
+    'no Bind Type option is rendered disabled');
   assert.ok(dialog.includes('<code>{command}</code>'), 'the command is previewed');
   assert.ok(dialog.includes("failure.kind === 'host' ? failure.detail : t(failure.key, failure.params)"),
     'host refusal prose is rendered as-is');
@@ -231,7 +314,7 @@ test('both panels wire the live Bind action, the dialog and no disabled placehol
     'the retired bind refusal key is not referenced');
 });
 
-test('Bind copy is bilingual, explains rename/row removal/undo, and promises no `$0$`', async () => {
+test('Bind/Insert copy is bilingual, explains both naming rules/row removal/undo, and Bind promises no `$0$`', async () => {
   const en = await readCatalog('en');
   const zh = await readCatalog('zh-CN');
   const keys = [
@@ -242,10 +325,14 @@ test('Bind copy is bilingual, explains rename/row removal/undo, and promises no 
     'references.bind.retry', 'references.bind.ok',
     'references.bind.cancel', 'references.bind.close',
     'references.bind.type_group', 'references.bind.type_bind',
-    'references.bind.type_insert', 'references.bind.insert_reason',
+    'references.bind.type_insert',
     'references.bind.refusal.no_document', 'references.bind.refusal.busy',
     'references.bind.refusal.nested', 'references.bind.refusal.not_loaded',
     'references.bind.refusal.invalid_name', 'references.bind.refusal.missing_row',
+  ];
+  const insertKeys = [
+    'references.bind.confirm_insert', 'references.bind.submitting_insert',
+    'references.bind.submitting_button_insert', 'references.bind.success_insert',
   ];
   for (const key of keys) {
     assert.equal(typeof en[key], 'string', `en missing ${key}`);
@@ -259,6 +346,16 @@ test('Bind copy is bilingual, explains rename/row removal/undo, and promises no 
     assert.doesNotMatch(en[key], /\$0\$/, `${key} does not promise $0$ naming`);
     assert.doesNotMatch(zh[key], /\$0\$/, `${key} does not promise $0$ naming`);
   }
+  for (const key of insertKeys) {
+    assert.equal(typeof en[key], 'string', `en missing ${key}`);
+    assert.equal(typeof zh[key], 'string', `zh-CN missing ${key}`);
+    assert.ok(en[key].length > 0, `${key} is non-empty`);
+    assert.ok(zh[key].length > 0, `${key} is non-empty`);
+    assert.doesNotMatch(en[key], /autocad|2024/i, key);
+    assert.doesNotMatch(zh[key], /autocad|2024/i, key);
+    assert.doesNotMatch(en[key], /not modeled|not modelled|in this build|this build|development|host/i, key);
+    assert.doesNotMatch(zh[key], /本构建|未建模|开发|宿主/, key);
+  }
   for (const [locale, catalog] of [['en', en], ['zh-CN', zh]]) {
     const confirm = catalog['references.bind.confirm'];
     assert.match(confirm, /\{name\}/, `${locale} confirms the target name`);
@@ -269,6 +366,8 @@ test('Bind copy is bilingual, explains rename/row removal/undo, and promises no 
       `${locale} no longer claims classic Bind is unavailable`);
     assert.equal(catalog['classicxref.action.bind'], undefined,
       `${locale} no longer keeps the classic-only bind label`);
+    assert.equal(catalog['references.bind.insert_reason'], undefined,
+      `${locale} no longer says only Bind is available`);
   }
   assert.match(en['references.bind.title'], /^Bind Xrefs$/);
   assert.match(en['references.bind.confirm'], /renames/i);
@@ -281,6 +380,24 @@ test('Bind copy is bilingual, explains rename/row removal/undo, and promises no 
   assert.match(zh['references.bind.confirm'], /移除该外部参照行/);
   assert.match(zh['references.bind.confirm'], /撤销/);
   assert.match(zh['references.bind.confirm'], /_<n>/);
+  assert.match(en['references.bind.confirm_insert'], /\{name\}/);
+  assert.match(en['references.bind.confirm_insert'], /keeps the xref namespace/i);
+  assert.match(en['references.bind.confirm_insert'], /namespaced blocks keep their names/i);
+  assert.match(en['references.bind.confirm_insert'], /\$0\$/);
+  assert.match(en['references.bind.confirm_insert'], /removes the external-reference row/i);
+  assert.match(en['references.bind.confirm_insert'], /undo/i);
+  assert.doesNotMatch(en['references.bind.confirm_insert'], /local names/i,
+    'Insert never promises stripping names to local names');
+  assert.match(zh['references.bind.confirm_insert'], /\{name\}/);
+  assert.match(zh['references.bind.confirm_insert'], /保留外部参照命名空间/);
+  assert.match(zh['references.bind.confirm_insert'], /保持原名/);
+  assert.match(zh['references.bind.confirm_insert'], /\$0\$/);
+  assert.match(zh['references.bind.confirm_insert'], /移除该外部参照行/);
+  assert.match(zh['references.bind.confirm_insert'], /撤销/);
+  assert.doesNotMatch(zh['references.bind.confirm_insert'], /本地名称/,
+    'Insert never promises stripping names to local names');
+  assert.match(en['references.bind.success_insert'], /\$0\$/);
+  assert.match(zh['references.bind.success_insert'], /\$0\$/);
   assert.match(en['references.bind.type_bind'], /Bind/);
   assert.match(en['references.bind.type_insert'], /Insert/);
   assert.match(zh['references.bind.type_bind'], /绑定/);
@@ -305,6 +422,8 @@ test('Bind copy is bilingual, explains rename/row removal/undo, and promises no 
   ]) {
     assert.match(en[key], /-XREF BIND/, `${key} names the bind command`);
     assert.match(zh[key], /-XREF BIND/, `${key} zh names the bind command`);
+    assert.match(en[key], /-XREF INSERT/, `${key} names the insert command`);
+    assert.match(zh[key], /-XREF INSERT/, `${key} zh names the insert command`);
     assert.doesNotMatch(en[key], /Bind.*disabled/i, `${key} no longer keeps bind disabled`);
     assert.doesNotMatch(en[key], /no write API/i, `${key} no longer says bind has no write API`);
     assert.doesNotMatch(zh[key], /绑定.*禁用/, `${key} zh no longer keeps bind disabled`);
