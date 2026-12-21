@@ -616,6 +616,79 @@ fn the_design_center_folder_kind_round_trips_and_has_its_own_no_seam_word() {
 }
 
 #[test]
+fn the_design_center_content_kind_round_trips_and_has_its_own_no_seam_word() {
+    use crate::design_center::{
+        DesignCenterBlockRow, DesignCenterContentCounts, DesignCenterContentResponse,
+        DESIGN_CENTER_CONTENT_KIND, DESIGN_CENTER_CONTENT_UNSUPPORTED,
+    };
+    let request = HostReadRequest::DesignCenterContent {
+        path: "/work/drawings/plan.dwg".into(),
+    };
+    assert_eq!(request.kind(), DESIGN_CENTER_CONTENT_KIND);
+    assert_eq!(DESIGN_CENTER_CONTENT_KIND, "designCenterContent");
+    let value = serde_json::to_value(&request).expect("serialize");
+    assert_eq!(
+        value,
+        serde_json::json!({ "kind": DESIGN_CENTER_CONTENT_KIND, "path": "/work/drawings/plan.dwg" })
+    );
+    let decoded: HostReadRequest = serde_json::from_value(value).expect("decode");
+    assert_eq!(decoded, request);
+    let missing = serde_json::from_str::<HostReadRequest>(r#"{"kind":"designCenterContent"}"#)
+        .expect_err("a missing path is refused");
+    assert!(missing.to_string().contains("path"), "{missing}");
+
+    let response = DesignCenterContentResponse {
+        read_only: true,
+        path: "/work/drawings/plan.dwg".into(),
+        format: "dwg".into(),
+        blocks: vec![DesignCenterBlockRow {
+            name: "TITLE".into(),
+            member_count: 2,
+        }],
+        layers: Vec::new(),
+        linetypes: Vec::new(),
+        text_styles: Vec::new(),
+        dim_styles: Vec::new(),
+        counts: DesignCenterContentCounts {
+            blocks: 1,
+            layers: 0,
+            linetypes: 0,
+            text_styles: 0,
+            dim_styles: 0,
+        },
+        truncated: true,
+    };
+    let answer = HostReadAnswer::DesignCenterContent(response);
+    let value = serde_json::to_value(&answer).expect("serialize");
+    assert_eq!(value["kind"], DESIGN_CENTER_CONTENT_KIND);
+    assert_eq!(value["readOnly"], true);
+    assert_eq!(value["path"], "/work/drawings/plan.dwg");
+    assert_eq!(value["format"], "dwg");
+    assert_eq!(value["blocks"][0]["name"], "TITLE");
+    assert_eq!(value["blocks"][0]["memberCount"], 2);
+    assert_eq!(value["counts"]["blocks"], 1);
+    assert_eq!(value["truncated"], true);
+    let decoded: HostReadAnswer = serde_json::from_value(value).expect("decode");
+    assert_eq!(decoded, answer);
+
+    let error = HostReadSeam::default()
+        .read(&request)
+        .expect_err("no seam installed");
+    assert_eq!(error, DESIGN_CENTER_CONTENT_UNSUPPORTED);
+    assert_eq!(error, "unsupported-runtime: designCenterContent");
+    assert_ne!(error, BIM_UNSUPPORTED);
+    assert_ne!(error, "unsupported-runtime: designCenterFolder");
+
+    // The unknown-kind refusal names the new kind in its accepted list.
+    let unknown = serde_json::from_str::<HostReadRequest>(r#"{"kind":"designCenterIndex"}"#)
+        .expect_err("an unknown kind is refused by name");
+    assert!(unknown
+        .to_string()
+        .starts_with(crate::host_read::HOST_READ_UNKNOWN_KIND));
+    assert!(unknown.to_string().contains("designCenterContent"));
+}
+
+#[test]
 fn the_sheet_set_kind_round_trips_and_has_its_own_no_seam_word() {
     use crate::sheet_set::{
         SheetSetNodeRow, SheetSetProjectRow, SheetSetReferenceRow, SheetSetResponse,

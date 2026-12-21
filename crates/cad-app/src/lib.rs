@@ -245,6 +245,11 @@ pub(crate) use feature_history::{reconcile_extrude_values, reconcile_suppression
 pub use app_extended_w9_reports::install_outline_fonts;
 pub use app_measure_object::FULL_TURN_TOLERANCE_RADIANS;
 pub use app_zoom::{canonical_logical_rect, FIT_MARGIN, WINDOW_MARGIN};
+/// Read-only DesignCenter content index over the DXF/DWG import path.
+/// Re-exported so the shared UI layer can parse a user-named drawing without a
+/// new manifest edge; it builds only a temporary `ImportedDrawing` and never
+/// touches the open document, its revision or undo.
+pub use cad_connector_acadrust::design_center;
 /// Read-only CTB/STB plot style table inspection (acadrust's `plot_style`
 /// codec). Re-exported so the shared UI layer can parse a user-named table
 /// without a new manifest edge; it writes no document and applies no table.

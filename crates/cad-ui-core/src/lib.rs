@@ -54,8 +54,11 @@ pub use bim::{
     BIM_UNSUPPORTED, BIM_UNSUPPORTED_VALUE,
 };
 pub use design_center::{
-    DesignCenterEntryRow, DesignCenterFolderResponse, DESIGN_CENTER_FOLDER_KIND,
-    DESIGN_CENTER_FOLDER_UNSUPPORTED,
+    DesignCenterBlockRow, DesignCenterContentCounts, DesignCenterContentResponse,
+    DesignCenterDimStyleRow, DesignCenterEntryRow, DesignCenterFolderResponse,
+    DesignCenterLayerRow, DesignCenterLinetypeRow, DesignCenterTextStyleRow,
+    DESIGN_CENTER_CONTENT_KIND, DESIGN_CENTER_CONTENT_MAX_BYTES, DESIGN_CENTER_CONTENT_MAX_ROWS,
+    DESIGN_CENTER_CONTENT_UNSUPPORTED, DESIGN_CENTER_FOLDER_KIND, DESIGN_CENTER_FOLDER_UNSUPPORTED,
 };
 pub use dsd::{
     DsdKeyValueRow, DsdResponse, DsdSheetRow, DsdTargetRow, DsdUnknownSectionRow, DSD_KIND,

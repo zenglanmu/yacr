@@ -24,12 +24,17 @@
 use std::path::Path;
 use std::sync::Arc;
 
+use cad_host::HostDrawingFileError;
 use cad_platform::{DirectoryError, NamedFileError};
 
 use crate::action_recorder::ActionRecorderSnapshot;
 use crate::bim::{BimFilterWire, BimQueryRequest, BimQueryResponse};
 use crate::capture::{CaptureResponse, FULL_CAPTURE_UNSUPPORTED};
-use crate::design_center::{DesignCenterFolderResponse, DESIGN_CENTER_FOLDER_UNSUPPORTED};
+use crate::design_center::{
+    DesignCenterContentResponse, DesignCenterFolderResponse, DESIGN_CENTER_CONTENT_MAX_BYTES,
+    DESIGN_CENTER_CONTENT_MAX_ROWS, DESIGN_CENTER_CONTENT_UNSUPPORTED,
+    DESIGN_CENTER_FOLDER_UNSUPPORTED,
+};
 use crate::display::DisplayResponse;
 use crate::dsd::{DsdResponse, DSD_UNSUPPORTED};
 use crate::host_read::{
@@ -100,6 +105,9 @@ impl CadSession {
             }
             HostReadRequest::DesignCenterFolder { path } => Ok(HostReadAnswer::DesignCenterFolder(
                 self.design_center_folder(path)?,
+            )),
+            HostReadRequest::DesignCenterContent { path } => Ok(HostReadAnswer::DesignCenterContent(
+                self.design_center_content(path)?,
             )),
         }
     }
@@ -397,6 +405,98 @@ impl CadSession {
         }
     }
 
+    /// Inspect one user-named `.dxf`/`.dwg` file's definition index, read-only.
+    ///
+    /// The session owns the path checks and the stable refusal codes but stays
+    /// filesystem-free: `cad_host::HostResources::read_named_drawing_file`
+    /// supplies the bounded bytes (a carrier with no filesystem answers
+    /// `Unavailable`, reported as [`DESIGN_CENTER_CONTENT_UNSUPPORTED`]), and
+    /// `cad_app::design_center::inspect_design_center_content` parses them into
+    /// a temporary `ImportedDrawing` and projects its real definition tables
+    /// (blocks, layers, linetypes, text styles, dimension styles).
+    ///
+    /// Nothing is inserted, redefined, opened as a second document or written
+    /// to the current drawing; its revision/history/selection are untouched.
+    /// URL and UNC paths are refused before any filesystem access. Over the
+    /// file bound answers `designcenter.too_large`, over the row cap cuts the
+    /// lists and sets `truncated` while keeping the real totals in `counts`.
+    pub fn design_center_content(
+        &self,
+        path: &str,
+    ) -> Result<DesignCenterContentResponse, String> {
+        let trimmed = path.trim();
+        if trimmed.is_empty() {
+            return Err("designcenter.invalid_path: no drawing path was given".into());
+        }
+        if trimmed.chars().any(char::is_control) {
+            return Err(
+                "designcenter.invalid_path: the drawing path contains a control character".into(),
+            );
+        }
+        if trimmed.contains("://") {
+            return Err(format!(
+                "designcenter.unsupported_path: `{trimmed}` is a URL; only local drawing files \
+                 are inspected"
+            ));
+        }
+        if trimmed.starts_with("\\\\") || trimmed.starts_with("//") {
+            return Err(format!(
+                "designcenter.unsupported_path: `{trimmed}` is a network path; UNC paths are not \
+                 supported"
+            ));
+        }
+        let is_drawing_name = {
+            let name = trimmed.rsplit(['/', '\\']).next().unwrap_or(trimmed);
+            let lower = name.to_ascii_lowercase();
+            lower.ends_with(".dxf") || lower.ends_with(".dwg")
+        };
+        if !is_drawing_name {
+            return Err(format!(
+                "designcenter.unsupported_format: `{trimmed}` is not a .dxf or .dwg drawing path"
+            ));
+        }
+        let bytes = match self
+            .core
+            .resources
+            .read_named_drawing_file(Path::new(trimmed), DESIGN_CENTER_CONTENT_MAX_BYTES)
+        {
+            Ok(bytes) => bytes,
+            Err(HostDrawingFileError::Unavailable) => {
+                return Err(format!(
+                    "{DESIGN_CENTER_CONTENT_UNSUPPORTED} (this host has no filesystem for a \
+                     user-named drawing file; no drawing content was read)"
+                ))
+            }
+            Err(HostDrawingFileError::Missing(reason)) => {
+                return Err(format!("designcenter.path_missing: {trimmed}: {reason}"))
+            }
+            Err(HostDrawingFileError::Unreadable(reason)) => {
+                return Err(format!("designcenter.unreadable: {trimmed}: {reason}"))
+            }
+            Err(HostDrawingFileError::TooLarge { size, limit }) => {
+                return Err(format!(
+                    "designcenter.too_large: {trimmed} is {size} bytes; the limit is {limit} \
+                     bytes"
+                ))
+            }
+        };
+        if bytes.len() as u64 > DESIGN_CENTER_CONTENT_MAX_BYTES {
+            return Err(format!(
+                "designcenter.too_large: {trimmed} is {} bytes; the limit is \
+                 {DESIGN_CENTER_CONTENT_MAX_BYTES} bytes",
+                bytes.len()
+            ));
+        }
+        let inspection = cad_app::design_center::inspect_design_center_content(
+            trimmed,
+            &bytes,
+            DESIGN_CENTER_CONTENT_MAX_ROWS,
+        )?;
+        Ok(DesignCenterContentResponse::from_inspection(
+            trimmed, inspection,
+        ))
+    }
+
     /// The current CAD-layer frame as lossless PNG bytes.
     ///
     /// One explicit readback on the owner thread: it publishes any prepared
@@ -443,25 +543,7 @@ pub fn bim_query(
         limit,
     })? {
         HostReadAnswer::BimQuery(response) => Ok(response),
-        HostReadAnswer::ParamList(_)
-        | HostReadAnswer::MechanicalTree(_)
-        | HostReadAnswer::ActionRecorder(_)
-        | HostReadAnswer::Scenes(_)
-        | HostReadAnswer::Display(_)
-        | HostReadAnswer::Outliner(_)
-        | HostReadAnswer::MatchPhoto(_)
-        | HostReadAnswer::Overlays(_)
-        | HostReadAnswer::Materials(_)
-        | HostReadAnswer::Textures(_)
-        | HostReadAnswer::Capture(_)
-        | HostReadAnswer::FullCapture(_)
-        | HostReadAnswer::LayerStates(_)
-        | HostReadAnswer::PageSetups(_)
-        | HostReadAnswer::PurgeCandidates(_)
-        | HostReadAnswer::DesignCenterFolder(_)
-        | HostReadAnswer::SheetSet(_)
-        | HostReadAnswer::PlotStyleTable(_)
-        | HostReadAnswer::Dsd(_) => Err(format!(
+        _ => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a BIM query"
         )),
     }
@@ -471,25 +553,7 @@ pub fn bim_query(
 pub fn param_list(reads: &dyn HostReads) -> Result<ParamListResponse, String> {
     match reads.host_read(&HostReadRequest::ParamList)? {
         HostReadAnswer::ParamList(response) => Ok(response),
-        HostReadAnswer::BimQuery(_)
-        | HostReadAnswer::MechanicalTree(_)
-        | HostReadAnswer::ActionRecorder(_)
-        | HostReadAnswer::Scenes(_)
-        | HostReadAnswer::Display(_)
-        | HostReadAnswer::Outliner(_)
-        | HostReadAnswer::MatchPhoto(_)
-        | HostReadAnswer::Overlays(_)
-        | HostReadAnswer::Materials(_)
-        | HostReadAnswer::Textures(_)
-        | HostReadAnswer::Capture(_)
-        | HostReadAnswer::FullCapture(_)
-        | HostReadAnswer::LayerStates(_)
-        | HostReadAnswer::PageSetups(_)
-        | HostReadAnswer::PurgeCandidates(_)
-        | HostReadAnswer::DesignCenterFolder(_)
-        | HostReadAnswer::SheetSet(_)
-        | HostReadAnswer::PlotStyleTable(_)
-        | HostReadAnswer::Dsd(_) => Err(format!(
+        _ => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a parameter list"
         )),
     }
@@ -504,25 +568,7 @@ pub fn param_list(reads: &dyn HostReads) -> Result<ParamListResponse, String> {
 pub fn action_recorder(reads: &dyn HostReads) -> Result<ActionRecorderSnapshot, String> {
     match reads.host_read(&HostReadRequest::ActionRecorder)? {
         HostReadAnswer::ActionRecorder(response) => Ok(response),
-        HostReadAnswer::BimQuery(_)
-        | HostReadAnswer::ParamList(_)
-        | HostReadAnswer::MechanicalTree(_)
-        | HostReadAnswer::Scenes(_)
-        | HostReadAnswer::Display(_)
-        | HostReadAnswer::Outliner(_)
-        | HostReadAnswer::MatchPhoto(_)
-        | HostReadAnswer::Overlays(_)
-        | HostReadAnswer::Materials(_)
-        | HostReadAnswer::Textures(_)
-        | HostReadAnswer::Capture(_)
-        | HostReadAnswer::FullCapture(_)
-        | HostReadAnswer::LayerStates(_)
-        | HostReadAnswer::PageSetups(_)
-        | HostReadAnswer::PurgeCandidates(_)
-        | HostReadAnswer::DesignCenterFolder(_)
-        | HostReadAnswer::SheetSet(_)
-        | HostReadAnswer::PlotStyleTable(_)
-        | HostReadAnswer::Dsd(_) => Err(format!(
+        _ => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to an action-recorder read"
         )),
     }
@@ -532,25 +578,7 @@ pub fn action_recorder(reads: &dyn HostReads) -> Result<ActionRecorderSnapshot, 
 pub fn scenes(reads: &dyn HostReads) -> Result<ScenesResponse, String> {
     match reads.host_read(&HostReadRequest::Scenes)? {
         HostReadAnswer::Scenes(response) => Ok(response),
-        HostReadAnswer::BimQuery(_)
-        | HostReadAnswer::ParamList(_)
-        | HostReadAnswer::MechanicalTree(_)
-        | HostReadAnswer::ActionRecorder(_)
-        | HostReadAnswer::Display(_)
-        | HostReadAnswer::Outliner(_)
-        | HostReadAnswer::MatchPhoto(_)
-        | HostReadAnswer::Overlays(_)
-        | HostReadAnswer::Materials(_)
-        | HostReadAnswer::Textures(_)
-        | HostReadAnswer::Capture(_)
-        | HostReadAnswer::FullCapture(_)
-        | HostReadAnswer::LayerStates(_)
-        | HostReadAnswer::PageSetups(_)
-        | HostReadAnswer::PurgeCandidates(_)
-        | HostReadAnswer::DesignCenterFolder(_)
-        | HostReadAnswer::SheetSet(_)
-        | HostReadAnswer::PlotStyleTable(_)
-        | HostReadAnswer::Dsd(_) => Err(format!(
+        _ => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a scenes read"
         )),
     }
@@ -560,25 +588,7 @@ pub fn scenes(reads: &dyn HostReads) -> Result<ScenesResponse, String> {
 pub fn mechanical_tree(reads: &dyn HostReads) -> Result<MechanicalTreeResponse, String> {
     match reads.host_read(&HostReadRequest::MechanicalTree)? {
         HostReadAnswer::MechanicalTree(response) => Ok(response),
-        HostReadAnswer::BimQuery(_)
-        | HostReadAnswer::ParamList(_)
-        | HostReadAnswer::ActionRecorder(_)
-        | HostReadAnswer::Scenes(_)
-        | HostReadAnswer::Display(_)
-        | HostReadAnswer::Outliner(_)
-        | HostReadAnswer::MatchPhoto(_)
-        | HostReadAnswer::Overlays(_)
-        | HostReadAnswer::Materials(_)
-        | HostReadAnswer::Textures(_)
-        | HostReadAnswer::Capture(_)
-        | HostReadAnswer::FullCapture(_)
-        | HostReadAnswer::LayerStates(_)
-        | HostReadAnswer::PageSetups(_)
-        | HostReadAnswer::PurgeCandidates(_)
-        | HostReadAnswer::DesignCenterFolder(_)
-        | HostReadAnswer::SheetSet(_)
-        | HostReadAnswer::PlotStyleTable(_)
-        | HostReadAnswer::Dsd(_) => Err(format!(
+        _ => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a mechanical tree"
         )),
     }
@@ -592,25 +602,7 @@ pub fn mechanical_tree(reads: &dyn HostReads) -> Result<MechanicalTreeResponse, 
 pub fn display(reads: &dyn HostReads) -> Result<DisplayResponse, String> {
     match reads.host_read(&HostReadRequest::Display)? {
         HostReadAnswer::Display(response) => Ok(response),
-        HostReadAnswer::BimQuery(_)
-        | HostReadAnswer::ParamList(_)
-        | HostReadAnswer::MechanicalTree(_)
-        | HostReadAnswer::ActionRecorder(_)
-        | HostReadAnswer::Scenes(_)
-        | HostReadAnswer::Outliner(_)
-        | HostReadAnswer::MatchPhoto(_)
-        | HostReadAnswer::Overlays(_)
-        | HostReadAnswer::Materials(_)
-        | HostReadAnswer::Textures(_)
-        | HostReadAnswer::Capture(_)
-        | HostReadAnswer::FullCapture(_)
-        | HostReadAnswer::LayerStates(_)
-        | HostReadAnswer::PageSetups(_)
-        | HostReadAnswer::PurgeCandidates(_)
-        | HostReadAnswer::DesignCenterFolder(_)
-        | HostReadAnswer::SheetSet(_)
-        | HostReadAnswer::PlotStyleTable(_)
-        | HostReadAnswer::Dsd(_) => Err(format!(
+        _ => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a display read"
         )),
     }
@@ -624,25 +616,7 @@ pub fn display(reads: &dyn HostReads) -> Result<DisplayResponse, String> {
 pub fn outliner(reads: &dyn HostReads) -> Result<OutlinerResponse, String> {
     match reads.host_read(&HostReadRequest::Outliner)? {
         HostReadAnswer::Outliner(response) => Ok(response),
-        HostReadAnswer::BimQuery(_)
-        | HostReadAnswer::ParamList(_)
-        | HostReadAnswer::MechanicalTree(_)
-        | HostReadAnswer::ActionRecorder(_)
-        | HostReadAnswer::Scenes(_)
-        | HostReadAnswer::Display(_)
-        | HostReadAnswer::MatchPhoto(_)
-        | HostReadAnswer::Overlays(_)
-        | HostReadAnswer::Materials(_)
-        | HostReadAnswer::Textures(_)
-        | HostReadAnswer::Capture(_)
-        | HostReadAnswer::FullCapture(_)
-        | HostReadAnswer::LayerStates(_)
-        | HostReadAnswer::PageSetups(_)
-        | HostReadAnswer::PurgeCandidates(_)
-        | HostReadAnswer::DesignCenterFolder(_)
-        | HostReadAnswer::SheetSet(_)
-        | HostReadAnswer::PlotStyleTable(_)
-        | HostReadAnswer::Dsd(_) => Err(format!(
+        _ => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to an outliner read"
         )),
     }
@@ -656,25 +630,7 @@ pub fn outliner(reads: &dyn HostReads) -> Result<OutlinerResponse, String> {
 pub fn match_photo(reads: &dyn HostReads) -> Result<MatchPhotoResponse, String> {
     match reads.host_read(&HostReadRequest::MatchPhoto)? {
         HostReadAnswer::MatchPhoto(response) => Ok(response),
-        HostReadAnswer::BimQuery(_)
-        | HostReadAnswer::ParamList(_)
-        | HostReadAnswer::MechanicalTree(_)
-        | HostReadAnswer::ActionRecorder(_)
-        | HostReadAnswer::Scenes(_)
-        | HostReadAnswer::Display(_)
-        | HostReadAnswer::Outliner(_)
-        | HostReadAnswer::Overlays(_)
-        | HostReadAnswer::Materials(_)
-        | HostReadAnswer::Textures(_)
-        | HostReadAnswer::Capture(_)
-        | HostReadAnswer::FullCapture(_)
-        | HostReadAnswer::LayerStates(_)
-        | HostReadAnswer::PageSetups(_)
-        | HostReadAnswer::PurgeCandidates(_)
-        | HostReadAnswer::DesignCenterFolder(_)
-        | HostReadAnswer::SheetSet(_)
-        | HostReadAnswer::PlotStyleTable(_)
-        | HostReadAnswer::Dsd(_) => Err(format!(
+        _ => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a match-photo read"
         )),
     }
@@ -688,25 +644,7 @@ pub fn match_photo(reads: &dyn HostReads) -> Result<MatchPhotoResponse, String> 
 pub fn overlays(reads: &dyn HostReads) -> Result<OverlaysResponse, String> {
     match reads.host_read(&HostReadRequest::Overlays)? {
         HostReadAnswer::Overlays(response) => Ok(response),
-        HostReadAnswer::BimQuery(_)
-        | HostReadAnswer::ParamList(_)
-        | HostReadAnswer::MechanicalTree(_)
-        | HostReadAnswer::ActionRecorder(_)
-        | HostReadAnswer::Scenes(_)
-        | HostReadAnswer::Display(_)
-        | HostReadAnswer::Outliner(_)
-        | HostReadAnswer::MatchPhoto(_)
-        | HostReadAnswer::Materials(_)
-        | HostReadAnswer::Textures(_)
-        | HostReadAnswer::Capture(_)
-        | HostReadAnswer::FullCapture(_)
-        | HostReadAnswer::LayerStates(_)
-        | HostReadAnswer::PageSetups(_)
-        | HostReadAnswer::PurgeCandidates(_)
-        | HostReadAnswer::DesignCenterFolder(_)
-        | HostReadAnswer::SheetSet(_)
-        | HostReadAnswer::PlotStyleTable(_)
-        | HostReadAnswer::Dsd(_) => Err(format!(
+        _ => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to an overlays read"
         )),
     }
@@ -734,25 +672,7 @@ pub fn textures(reads: &dyn HostReads) -> Result<TexturesResponse, String> {
 pub fn materials(reads: &dyn HostReads) -> Result<MaterialsResponse, String> {
     match reads.host_read(&HostReadRequest::Materials)? {
         HostReadAnswer::Materials(response) => Ok(response),
-        HostReadAnswer::BimQuery(_)
-        | HostReadAnswer::ParamList(_)
-        | HostReadAnswer::MechanicalTree(_)
-        | HostReadAnswer::ActionRecorder(_)
-        | HostReadAnswer::Scenes(_)
-        | HostReadAnswer::Display(_)
-        | HostReadAnswer::Outliner(_)
-        | HostReadAnswer::MatchPhoto(_)
-        | HostReadAnswer::Overlays(_)
-        | HostReadAnswer::Textures(_)
-        | HostReadAnswer::Capture(_)
-        | HostReadAnswer::FullCapture(_)
-        | HostReadAnswer::LayerStates(_)
-        | HostReadAnswer::PageSetups(_)
-        | HostReadAnswer::PurgeCandidates(_)
-        | HostReadAnswer::DesignCenterFolder(_)
-        | HostReadAnswer::SheetSet(_)
-        | HostReadAnswer::PlotStyleTable(_)
-        | HostReadAnswer::Dsd(_) => Err(format!(
+        _ => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a materials read"
         )),
     }
@@ -776,25 +696,7 @@ pub fn capture(reads: &dyn HostReads) -> Result<CaptureResponse, String> {
 pub fn layer_states(reads: &dyn HostReads) -> Result<LayerStatesResponse, String> {
     match reads.host_read(&HostReadRequest::LayerStates)? {
         HostReadAnswer::LayerStates(response) => Ok(response),
-        HostReadAnswer::BimQuery(_)
-        | HostReadAnswer::ParamList(_)
-        | HostReadAnswer::MechanicalTree(_)
-        | HostReadAnswer::ActionRecorder(_)
-        | HostReadAnswer::Scenes(_)
-        | HostReadAnswer::Display(_)
-        | HostReadAnswer::Outliner(_)
-        | HostReadAnswer::MatchPhoto(_)
-        | HostReadAnswer::Overlays(_)
-        | HostReadAnswer::Materials(_)
-        | HostReadAnswer::Textures(_)
-        | HostReadAnswer::Capture(_)
-        | HostReadAnswer::FullCapture(_)
-        | HostReadAnswer::PageSetups(_)
-        | HostReadAnswer::PurgeCandidates(_)
-        | HostReadAnswer::DesignCenterFolder(_)
-        | HostReadAnswer::SheetSet(_)
-        | HostReadAnswer::PlotStyleTable(_)
-        | HostReadAnswer::Dsd(_) => Err(format!(
+        _ => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a layer-states read"
         )),
     }
@@ -804,25 +706,7 @@ pub fn layer_states(reads: &dyn HostReads) -> Result<LayerStatesResponse, String
 pub fn page_setups(reads: &dyn HostReads) -> Result<PageSetupsResponse, String> {
     match reads.host_read(&HostReadRequest::PageSetups)? {
         HostReadAnswer::PageSetups(response) => Ok(response),
-        HostReadAnswer::BimQuery(_)
-        | HostReadAnswer::ParamList(_)
-        | HostReadAnswer::MechanicalTree(_)
-        | HostReadAnswer::ActionRecorder(_)
-        | HostReadAnswer::Scenes(_)
-        | HostReadAnswer::Display(_)
-        | HostReadAnswer::Outliner(_)
-        | HostReadAnswer::MatchPhoto(_)
-        | HostReadAnswer::Overlays(_)
-        | HostReadAnswer::Materials(_)
-        | HostReadAnswer::Textures(_)
-        | HostReadAnswer::Capture(_)
-        | HostReadAnswer::FullCapture(_)
-        | HostReadAnswer::LayerStates(_)
-        | HostReadAnswer::PurgeCandidates(_)
-        | HostReadAnswer::DesignCenterFolder(_)
-        | HostReadAnswer::SheetSet(_)
-        | HostReadAnswer::PlotStyleTable(_)
-        | HostReadAnswer::Dsd(_) => Err(format!(
+        _ => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a page-setups read"
         )),
     }
@@ -847,25 +731,7 @@ pub fn capture_full(reads: &dyn HostReads) -> Result<CaptureResponse, String> {
 pub fn purge_candidates(reads: &dyn HostReads) -> Result<PurgeCandidatesResponse, String> {
     match reads.host_read(&HostReadRequest::PurgeCandidates)? {
         HostReadAnswer::PurgeCandidates(response) => Ok(response),
-        HostReadAnswer::BimQuery(_)
-        | HostReadAnswer::ParamList(_)
-        | HostReadAnswer::MechanicalTree(_)
-        | HostReadAnswer::ActionRecorder(_)
-        | HostReadAnswer::Scenes(_)
-        | HostReadAnswer::Display(_)
-        | HostReadAnswer::Outliner(_)
-        | HostReadAnswer::MatchPhoto(_)
-        | HostReadAnswer::Overlays(_)
-        | HostReadAnswer::Materials(_)
-        | HostReadAnswer::Textures(_)
-        | HostReadAnswer::Capture(_)
-        | HostReadAnswer::FullCapture(_)
-        | HostReadAnswer::LayerStates(_)
-        | HostReadAnswer::PageSetups(_)
-        | HostReadAnswer::DesignCenterFolder(_)
-        | HostReadAnswer::SheetSet(_)
-        | HostReadAnswer::PlotStyleTable(_)
-        | HostReadAnswer::Dsd(_) => Err(format!(
+        _ => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a purge-candidates read"
         )),
     }
@@ -880,25 +746,7 @@ pub fn plot_style_table(
         path: path.to_string(),
     })? {
         HostReadAnswer::PlotStyleTable(response) => Ok(response),
-        HostReadAnswer::BimQuery(_)
-        | HostReadAnswer::ParamList(_)
-        | HostReadAnswer::MechanicalTree(_)
-        | HostReadAnswer::ActionRecorder(_)
-        | HostReadAnswer::Scenes(_)
-        | HostReadAnswer::Display(_)
-        | HostReadAnswer::Outliner(_)
-        | HostReadAnswer::MatchPhoto(_)
-        | HostReadAnswer::Overlays(_)
-        | HostReadAnswer::Materials(_)
-        | HostReadAnswer::Textures(_)
-        | HostReadAnswer::Capture(_)
-        | HostReadAnswer::FullCapture(_)
-        | HostReadAnswer::LayerStates(_)
-        | HostReadAnswer::PageSetups(_)
-        | HostReadAnswer::PurgeCandidates(_)
-        | HostReadAnswer::DesignCenterFolder(_)
-        | HostReadAnswer::SheetSet(_)
-        | HostReadAnswer::Dsd(_) => Err(format!(
+        _ => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a plot-style-table read"
         )),
     }
@@ -925,27 +773,26 @@ pub fn design_center_folder(
         path: path.to_string(),
     })? {
         HostReadAnswer::DesignCenterFolder(response) => Ok(response),
-        HostReadAnswer::BimQuery(_)
-        | HostReadAnswer::ParamList(_)
-        | HostReadAnswer::MechanicalTree(_)
-        | HostReadAnswer::ActionRecorder(_)
-        | HostReadAnswer::Scenes(_)
-        | HostReadAnswer::Display(_)
-        | HostReadAnswer::Outliner(_)
-        | HostReadAnswer::MatchPhoto(_)
-        | HostReadAnswer::Overlays(_)
-        | HostReadAnswer::Materials(_)
-        | HostReadAnswer::Textures(_)
-        | HostReadAnswer::Capture(_)
-        | HostReadAnswer::FullCapture(_)
-        | HostReadAnswer::LayerStates(_)
-        | HostReadAnswer::PageSetups(_)
-        | HostReadAnswer::PurgeCandidates(_)
-        | HostReadAnswer::SheetSet(_)
-        | HostReadAnswer::PlotStyleTable(_)
-        | HostReadAnswer::Dsd(_) => Err(format!(
+        _ => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a design-center \
              folder read"
+        )),
+    }
+}
+
+/// `cad_designcenter_content`: read-only, bounded definition index of one
+/// user-named `.dxf`/`.dwg` drawing file.
+pub fn design_center_content(
+    reads: &dyn HostReads,
+    path: &str,
+) -> Result<DesignCenterContentResponse, String> {
+    match reads.host_read(&HostReadRequest::DesignCenterContent {
+        path: path.to_string(),
+    })? {
+        HostReadAnswer::DesignCenterContent(response) => Ok(response),
+        _ => Err(format!(
+            "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a design-center \
+             content read"
         )),
     }
 }
@@ -956,25 +803,7 @@ pub fn dsd(reads: &dyn HostReads, path: &str) -> Result<DsdResponse, String> {
         path: path.to_string(),
     })? {
         HostReadAnswer::Dsd(response) => Ok(response),
-        HostReadAnswer::BimQuery(_)
-        | HostReadAnswer::ParamList(_)
-        | HostReadAnswer::MechanicalTree(_)
-        | HostReadAnswer::ActionRecorder(_)
-        | HostReadAnswer::Scenes(_)
-        | HostReadAnswer::Display(_)
-        | HostReadAnswer::Outliner(_)
-        | HostReadAnswer::MatchPhoto(_)
-        | HostReadAnswer::Overlays(_)
-        | HostReadAnswer::Materials(_)
-        | HostReadAnswer::Textures(_)
-        | HostReadAnswer::Capture(_)
-        | HostReadAnswer::FullCapture(_)
-        | HostReadAnswer::LayerStates(_)
-        | HostReadAnswer::PageSetups(_)
-        | HostReadAnswer::PurgeCandidates(_)
-        | HostReadAnswer::DesignCenterFolder(_)
-        | HostReadAnswer::SheetSet(_)
-        | HostReadAnswer::PlotStyleTable(_) => Err(format!(
+        _ => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a dsd read"
         )),
     }

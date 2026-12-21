@@ -142,7 +142,7 @@ pub(crate) use core::{
 pub use core::{HostCore, HostOptions, HostPlatform, RequestClock, StartDocument};
 #[cfg(not(target_arch = "wasm32"))]
 pub use fonts::DesktopResources;
-pub use fonts::{HostResources, UnsupportedResources};
+pub use fonts::{HostDrawingFileError, HostResources, UnsupportedResources};
 pub use recovery::{RecoveryProgressSnapshot, RECOVERY_INTERVAL};
 pub use selection::{SELECTION_NO_DOCUMENT, SELECTION_UNKNOWN_ENTITY};
 

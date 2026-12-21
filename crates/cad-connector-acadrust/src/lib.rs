@@ -41,6 +41,8 @@ pub use solid::{
 
 pub mod export;
 pub use export::{DESCRIPTOR_DWG, DESCRIPTOR_DXF};
+/// Read-only DesignCenter content index over the DXF/DWG import path.
+pub mod design_center;
 /// Read-only CTB/STB plot style table inspection (acadrust `plot_style`).
 pub mod plot_style;
 /// Read-only Sheet Set (DST) inspection (acadrust `sheet_set`).

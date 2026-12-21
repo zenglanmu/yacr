@@ -14,6 +14,7 @@ mod attributes;
 mod basics;
 mod blocks;
 mod colour_provenance;
+mod design_center;
 mod dimension;
 mod dxf;
 mod fields_static;

@@ -61,3 +61,4 @@ cad_plot_style_table
 cad_designcenter_folder
 cad_sheet_set
 cad_dsd
+cad_designcenter_content

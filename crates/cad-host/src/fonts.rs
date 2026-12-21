@@ -39,4 +39,4 @@ mod load_font_engine;
 #[cfg(not(target_arch = "wasm32"))]
 pub use host_resources::DesktopResources;
 pub(crate) use host_resources::{image_keys_changed, requested_image_keys, RESOURCE_FAILED_STATUS};
-pub use host_resources::{HostResources, UnsupportedResources};
+pub use host_resources::{HostDrawingFileError, HostResources, UnsupportedResources};

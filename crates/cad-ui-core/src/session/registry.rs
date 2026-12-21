@@ -256,6 +256,15 @@ macro_rules! cad_wire_registry {
             // read. A carrier with no filesystem answers
             // `unsupported-runtime: designCenterFolder`.
             @row(shared, reads, DesignCenterFolderArgs, cad_designcenter_folder, { arg(req, path, String) }, $crate::design_center::DesignCenterFolderResponse, { $crate::session::host_read::design_center_folder(reads, &path) })
+            // The DesignCenter content-index read: one request-carrying read
+            // (`kind: "designCenterContent"`) of one user-named `.dxf`/`.dwg`
+            // drawing. The native host reads the bounded bytes; the connector
+            // parses them into a temporary `ImportedDrawing` and projects the
+            // real definition tables (blocks, layers, linetypes, text styles,
+            // dimension styles). Nothing is inserted, redefined or written to
+            // the open drawing; no second document is opened. A carrier with no
+            // filesystem answers `unsupported-runtime: designCenterContent`.
+            @row(shared, reads, DesignCenterContentArgs, cad_designcenter_content, { arg(req, path, String) }, $crate::design_center::DesignCenterContentResponse, { $crate::session::host_read::design_center_content(reads, &path) })
             // The DSD sheet-list inspector's read: one request-carrying read
             // (`kind: "dsd"`) of one user-named `.dsd` file. The native host
             // reads the file through its user-named-file bridge and

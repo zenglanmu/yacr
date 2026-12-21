@@ -1,6 +1,25 @@
 #![allow(unused_imports, unused_macros)]
 use super::*;
 
+/// Why the DesignCenter drawing-file bridge could not deliver bytes.
+///
+/// Distinct variants keep the stable refusal codes honest: a runtime with no
+/// filesystem is not a missing file, an unreadable file is not a missing one,
+/// and an over-limit file is reported with its real size and the limit.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum HostDrawingFileError {
+    /// This runtime has no filesystem for user-named files (a browser/wasm
+    /// carrier without a host bridge).
+    Unavailable,
+    /// The path does not resolve to an existing regular file.
+    Missing(String),
+    /// The file exists but could not be read (permissions, I/O, not a regular
+    /// file).
+    Unreadable(String),
+    /// The file is larger than the caller's bound.
+    TooLarge { size: u64, limit: u64 },
+}
+
 /// How a host installs the shaping fonts and raster images a drawing references,
 /// and reads a resource file the user names on the CAD command line.
 ///
@@ -28,6 +47,39 @@ pub trait HostResources {
     fn read_named_file(&self, path: &Path) -> Result<Arc<[u8]>, NamedFileError> {
         let _ = path;
         Err(NamedFileError::Unavailable)
+    }
+
+    /// Read one **user-named drawing file** for the DesignCenter content index,
+    /// bounded by the caller's own limit.
+    ///
+    /// Drawings are routinely larger than the 1 MiB text-file bound of
+    /// [`Self::read_named_file`], so the DesignCenter read has its own bridge
+    /// with an explicit `max_bytes`. The default delegates to
+    /// [`Self::read_named_file`] and applies the size bound to the returned
+    /// bytes: a carrier (or test fixture) that already serves the user-named
+    /// file bridge behaves unchanged, and a runtime with no filesystem still
+    /// answers [`HostDrawingFileError::Unavailable`] (the session turns that
+    /// into `unsupported-runtime: designCenterContent`). The native strategy
+    /// overrides this to apply the bound before reading.
+    fn read_named_drawing_file(
+        &self,
+        path: &Path,
+        max_bytes: u64,
+    ) -> Result<Arc<[u8]>, HostDrawingFileError> {
+        match self.read_named_file(path) {
+            Ok(bytes) if bytes.len() as u64 > max_bytes => {
+                Err(HostDrawingFileError::TooLarge {
+                    size: bytes.len() as u64,
+                    limit: max_bytes,
+                })
+            }
+            Ok(bytes) => Ok(bytes),
+            Err(NamedFileError::Unavailable) => Err(HostDrawingFileError::Unavailable),
+            Err(NamedFileError::Missing(reason)) => Err(HostDrawingFileError::Missing(reason)),
+            Err(NamedFileError::Unreadable(reason)) => {
+                Err(HostDrawingFileError::Unreadable(reason))
+            }
+        }
     }
 
     /// Write one **user-named** host file, the write counterpart of
@@ -392,6 +444,46 @@ impl HostResources for DesktopResources {
     /// host and a browser cannot claim them.
     fn read_named_file(&self, path: &Path) -> Result<Arc<[u8]>, NamedFileError> {
         cad_platform::read_named_file(path)
+    }
+
+    /// Read one user-named drawing file for the DesignCenter content index.
+    ///
+    /// Uses the same regular-file rule as the platform bridge but applies the
+    /// caller's drawing bound (the 1 MiB text-file limit would refuse ordinary
+    /// drawings) and reports an over-limit file as
+    /// [`HostDrawingFileError::TooLarge`] instead of an arbitrary read error.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn read_named_drawing_file(
+        &self,
+        path: &Path,
+        max_bytes: u64,
+    ) -> Result<Arc<[u8]>, HostDrawingFileError> {
+        let metadata = std::fs::metadata(path).map_err(|error| {
+            if error.kind() == std::io::ErrorKind::NotFound {
+                HostDrawingFileError::Missing(format!("no such file: {}", path.display()))
+            } else {
+                HostDrawingFileError::Unreadable(format!(
+                    "metadata failed for {}: {error}",
+                    path.display()
+                ))
+            }
+        })?;
+        if !metadata.is_file() {
+            return Err(HostDrawingFileError::Unreadable(format!(
+                "not a regular file: {}",
+                path.display()
+            )));
+        }
+        if metadata.len() > max_bytes {
+            return Err(HostDrawingFileError::TooLarge {
+                size: metadata.len(),
+                limit: max_bytes,
+            });
+        }
+        let bytes = std::fs::read(path).map_err(|error| {
+            HostDrawingFileError::Unreadable(format!("read failed for {}: {error}", path.display()))
+        })?;
+        Ok(Arc::from(bytes.into_boxed_slice()))
     }
 
     /// Write one user-named host file (a `TABLEEXPORT <path.csv>` destination)

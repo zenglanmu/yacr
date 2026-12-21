@@ -1,18 +1,23 @@
-// DesignCenter Folders/History model (pure data + helpers, no React/DOM).
+// DesignCenter Folders/History/content model (pure data + helpers, no React/DOM).
 //
-// This is the read-only folder browser slice: `ADCENTER` opens a chrome-local
-// float, `ADCNAVIGATE <path>` opens and loads one local folder, and `ADCCLOSE`
-// closes it. The host's request-carrying read (`cad_designcenter_folder` /
-// `kind: "designCenterFolder"`) lists one user-named local folder on a native
-// carrier: entry names, whether each entry is a folder, and the size when the
-// host can report it. Nothing is read recursively and no file content is read.
+// This is the read-only folder browser plus the drawing content index:
+// `ADCENTER` opens a chrome-local float, `ADCNAVIGATE <path>` opens and loads
+// one local folder, and `ADCCLOSE` closes it. The host's request-carrying read
+// (`cad_designcenter_folder` / `kind: "designCenterFolder"`) lists one
+// user-named local folder on a native carrier: entry names, whether each entry
+// is a folder, and the size when the host can report it. Selecting a drawing
+// file (or typing its path) opens the read-only content index
+// (`cad_designcenter_content` / `kind: "designCenterContent"`): real blocks,
+// layers, linetypes, text styles and dimension styles parsed from a temporary
+// import. Nothing is read recursively; folder listing still reads no file
+// content.
 //
-// What this model never does: index drawing content (blocks, layers, styles,
-// xrefs, layouts), insert/attach anything, redefine blocks, open drawings in a
-// second window, show thumbnails, search, or model Favorites. Those are
-// explicitly pending in the UI. History lists locations visited through the
-// folder browser during this session only (newest first, at most 20); it is
-// not the cross-session History store and it is never mixed with `recentFiles`.
+// What this model never does: insert/attach anything, redefine blocks, open
+// drawings in a second window, show thumbnails, search, or model Favorites.
+// Those are explicitly pending in the UI. History lists locations visited
+// through the folder browser during this session only (newest first, at most
+// 20); it is not the cross-session History store and it is never mixed with
+// `recentFiles`.
 import type { Invoke } from '../host/invoke.ts';
 
 /** The request-carrying host read for one local folder. */
@@ -198,6 +203,317 @@ export async function readDesignCenterFolder(
     );
   }
   return parsed;
+}
+
+// --- Drawing content index ---------------------------------------------------
+//
+// The read-only definition index of one drawing file (`cad_designcenter_content`
+// / `kind: "designCenterContent"`): blocks, layers, linetypes, text styles and
+// dimension styles parsed by the host from a temporary import. Nothing is
+// inserted, redefined, opened as a second document or written to the current
+// drawing; the answer is data only.
+
+/** The request-carrying host read for one drawing's definition index. */
+export const DESIGN_CENTER_CONTENT_COMMAND = 'cad_designcenter_content';
+
+/** The wire `kind` the host answers with. */
+export const DESIGN_CENTER_CONTENT_KIND = 'designCenterContent';
+
+/** One real block definition of the inspected drawing. */
+export interface DesignCenterBlock {
+  readonly name: string;
+  readonly memberCount: number;
+}
+
+/** One real layer table row of the inspected drawing. */
+export interface DesignCenterLayer {
+  readonly name: string;
+  readonly visible: boolean;
+  readonly off: boolean;
+  readonly frozen: boolean;
+  readonly locked: boolean;
+  readonly plottable: boolean;
+  readonly colorAci: number | null;
+  readonly colorRgb: readonly [number, number, number];
+  readonly linetype: string;
+}
+
+/** One real linetype table row of the inspected drawing. */
+export interface DesignCenterLinetype {
+  readonly name: string;
+  readonly pattern: readonly number[];
+  readonly cycle: number;
+  readonly complex: boolean;
+}
+
+/** One real text style row of the inspected drawing. */
+export interface DesignCenterTextStyle {
+  readonly name: string;
+  readonly fonts: readonly string[];
+  readonly height: number | null;
+  readonly widthFactor: number | null;
+  readonly obliqueAngle: number | null;
+  readonly vertical: boolean | null;
+  readonly annotative: boolean | null;
+}
+
+/** One real dimension style row of the inspected drawing. */
+export interface DesignCenterDimStyle {
+  readonly name: string;
+  readonly textHeight: number;
+  readonly arrowSize: number;
+  readonly scale: number;
+  readonly textStyle: string;
+  readonly decimals: number;
+}
+
+/** Real row totals per category, before the host's per-category row cap. */
+export interface DesignCenterContentCounts {
+  readonly blocks: number;
+  readonly layers: number;
+  readonly linetypes: number;
+  readonly textStyles: number;
+  readonly dimStyles: number;
+}
+
+/** One normalised `cad_designcenter_content` answer. */
+export interface DesignCenterContentAnswer {
+  /** Always `true`: the read never writes or edits anything. */
+  readonly readOnly: boolean;
+  /** The drawing path the rows were read from. */
+  readonly path: string;
+  /** The detected drawing format. */
+  readonly format: 'dxf' | 'dwg';
+  readonly blocks: readonly DesignCenterBlock[];
+  readonly layers: readonly DesignCenterLayer[];
+  readonly linetypes: readonly DesignCenterLinetype[];
+  readonly textStyles: readonly DesignCenterTextStyle[];
+  readonly dimStyles: readonly DesignCenterDimStyle[];
+  readonly counts: DesignCenterContentCounts;
+  /** `true` when any category held more rows than the host read limit. */
+  readonly truncated: boolean;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+function nullableNumber(value: unknown): { ok: boolean; value: number | null } {
+  if (value === null || value === undefined) return { ok: true, value: null };
+  if (!isFiniteNumber(value)) return { ok: false, value: null };
+  return { ok: true, value };
+}
+
+function nullableBoolean(value: unknown): { ok: boolean; value: boolean | null } {
+  if (value === null || value === undefined) return { ok: true, value: null };
+  if (typeof value !== 'boolean') return { ok: false, value: null };
+  return { ok: true, value };
+}
+
+function parseBlockRow(raw: unknown): DesignCenterBlock | null {
+  if (!isRecord(raw)) return null;
+  if (typeof raw.name !== 'string' || raw.name.length === 0) return null;
+  if (!finiteUint(raw.memberCount)) return null;
+  return Object.freeze({ name: raw.name, memberCount: raw.memberCount });
+}
+
+function parseLayerRow(raw: unknown): DesignCenterLayer | null {
+  if (!isRecord(raw)) return null;
+  if (typeof raw.name !== 'string' || raw.name.length === 0) return null;
+  for (const key of ['visible', 'off', 'frozen', 'locked', 'plottable'] as const) {
+    if (typeof raw[key] !== 'boolean') return null;
+  }
+  if (raw.colorAci !== null && raw.colorAci !== undefined) {
+    if (!finiteUint(raw.colorAci) || raw.colorAci > 255) return null;
+  }
+  if (!Array.isArray(raw.colorRgb) || raw.colorRgb.length !== 3) return null;
+  if (!raw.colorRgb.every(channel => finiteUint(channel) && channel <= 255)) return null;
+  if (typeof raw.linetype !== 'string') return null;
+  const colorRgb: [number, number, number] = [
+    raw.colorRgb[0] as number,
+    raw.colorRgb[1] as number,
+    raw.colorRgb[2] as number,
+  ];
+  return Object.freeze({
+    name: raw.name,
+    visible: raw.visible as boolean,
+    off: raw.off as boolean,
+    frozen: raw.frozen as boolean,
+    locked: raw.locked as boolean,
+    plottable: raw.plottable as boolean,
+    colorAci: typeof raw.colorAci === 'number' ? raw.colorAci : null,
+    colorRgb: Object.freeze(colorRgb),
+    linetype: raw.linetype,
+  });
+}
+
+function parseLinetypeRow(raw: unknown): DesignCenterLinetype | null {
+  if (!isRecord(raw)) return null;
+  if (typeof raw.name !== 'string' || raw.name.length === 0) return null;
+  if (!Array.isArray(raw.pattern) || !raw.pattern.every(isFiniteNumber)) return null;
+  if (!isFiniteNumber(raw.cycle)) return null;
+  if (typeof raw.complex !== 'boolean') return null;
+  return Object.freeze({
+    name: raw.name,
+    pattern: Object.freeze([...(raw.pattern as number[])]),
+    cycle: raw.cycle,
+    complex: raw.complex,
+  });
+}
+
+function parseTextStyleRow(raw: unknown): DesignCenterTextStyle | null {
+  if (!isRecord(raw)) return null;
+  if (typeof raw.name !== 'string' || raw.name.length === 0) return null;
+  if (!Array.isArray(raw.fonts) || !raw.fonts.every(font => typeof font === 'string')) return null;
+  const height = nullableNumber(raw.height);
+  const widthFactor = nullableNumber(raw.widthFactor);
+  const obliqueAngle = nullableNumber(raw.obliqueAngle);
+  const vertical = nullableBoolean(raw.vertical);
+  const annotative = nullableBoolean(raw.annotative);
+  if (!height.ok || !widthFactor.ok || !obliqueAngle.ok || !vertical.ok || !annotative.ok) return null;
+  return Object.freeze({
+    name: raw.name,
+    fonts: Object.freeze([...(raw.fonts as string[])]),
+    height: height.value,
+    widthFactor: widthFactor.value,
+    obliqueAngle: obliqueAngle.value,
+    vertical: vertical.value,
+    annotative: annotative.value,
+  });
+}
+
+function parseDimStyleRow(raw: unknown): DesignCenterDimStyle | null {
+  if (!isRecord(raw)) return null;
+  if (typeof raw.name !== 'string' || raw.name.length === 0) return null;
+  if (!isFiniteNumber(raw.textHeight) || !isFiniteNumber(raw.arrowSize)) return null;
+  if (!isFiniteNumber(raw.scale)) return null;
+  if (typeof raw.textStyle !== 'string') return null;
+  if (typeof raw.decimals !== 'number' || !Number.isInteger(raw.decimals)) return null;
+  return Object.freeze({
+    name: raw.name,
+    textHeight: raw.textHeight,
+    arrowSize: raw.arrowSize,
+    scale: raw.scale,
+    textStyle: raw.textStyle,
+    decimals: raw.decimals,
+  });
+}
+
+function parseRows<T>(raw: unknown, parse: (row: unknown) => T | null): readonly T[] | null {
+  if (!Array.isArray(raw)) return null;
+  const rows: T[] = [];
+  for (const item of raw) {
+    const parsed = parse(item);
+    if (parsed === null) return null;
+    rows.push(parsed);
+  }
+  return Object.freeze(rows);
+}
+
+function parseCounts(raw: unknown): DesignCenterContentCounts | null {
+  if (!isRecord(raw)) return null;
+  const keys = ['blocks', 'layers', 'linetypes', 'textStyles', 'dimStyles'] as const;
+  for (const key of keys) {
+    if (!finiteUint(raw[key])) return null;
+  }
+  return Object.freeze({
+    blocks: raw.blocks as number,
+    layers: raw.layers as number,
+    linetypes: raw.linetypes as number,
+    textStyles: raw.textStyles as number,
+    dimStyles: raw.dimStyles as number,
+  });
+}
+
+/**
+ * Parse one `cad_designcenter_content` answer, or `null` when it is malformed.
+ *
+ * A host answer that does not declare `readOnly: true`, names a format other
+ * than `dxf`/`dwg`, or carries a malformed row/count is refused as a whole
+ * instead of being partly shown or guessed at.
+ */
+export function parseDesignCenterContentAnswer(value: unknown): DesignCenterContentAnswer | null {
+  if (!isRecord(value)) return null;
+  if (value.readOnly !== true) return null;
+  const path = value.path;
+  if (typeof path !== 'string' || path.trim().length === 0) return null;
+  const format = value.format;
+  if (format !== 'dxf' && format !== 'dwg') return null;
+  const truncated = value.truncated;
+  if (typeof truncated !== 'boolean') return null;
+  const blocks = parseRows(value.blocks, parseBlockRow);
+  const layers = parseRows(value.layers, parseLayerRow);
+  const linetypes = parseRows(value.linetypes, parseLinetypeRow);
+  const textStyles = parseRows(value.textStyles, parseTextStyleRow);
+  const dimStyles = parseRows(value.dimStyles, parseDimStyleRow);
+  const counts = parseCounts(value.counts);
+  if (blocks === null || layers === null || linetypes === null) return null;
+  if (textStyles === null || dimStyles === null || counts === null) return null;
+  return Object.freeze({
+    readOnly: true,
+    path,
+    format,
+    blocks,
+    layers,
+    linetypes,
+    textStyles,
+    dimStyles,
+    counts,
+    truncated,
+  });
+}
+
+/**
+ * Read one drawing's definition index through `cad_designcenter_content`.
+ *
+ * A host refusal (missing, unreadable, too large, unsupported format, corrupt
+ * drawing, or `unsupported-runtime: designCenterContent` on a carrier without a
+ * filesystem) is thrown with the host's verbatim reason so the panel can show
+ * it unchanged. A malformed answer is refused too.
+ */
+export async function readDesignCenterContent(
+  invoke: Invoke,
+  path: string,
+): Promise<DesignCenterContentAnswer> {
+  let answer: unknown;
+  try {
+    answer = await invoke(DESIGN_CENTER_CONTENT_COMMAND, { path });
+  } catch (error) {
+    const text = error instanceof Error ? error.message : String(error ?? '');
+    throw text;
+  }
+  const parsed = parseDesignCenterContentAnswer(answer);
+  if (parsed === null || parsed.readOnly !== true) {
+    throw new Error(
+      'designcenter.invalid_answer: the host did not return a read-only drawing content index',
+    );
+  }
+  return parsed;
+}
+
+/** Format one RGB triple as `#rrggbb`. */
+export function designCenterHexColor(rgb: readonly [number, number, number]): string {
+  return `#${rgb.map(channel => channel.toString(16).padStart(2, '0')).join('')}`;
+}
+
+/** Sum of the real per-category row totals. */
+export function designCenterContentTotal(counts: DesignCenterContentCounts): number {
+  return counts.blocks + counts.layers + counts.linetypes + counts.textStyles + counts.dimStyles;
+}
+
+/** Display a real boolean, or the unavailable placeholder for a missing value. */
+export function designCenterFlagText(
+  value: boolean | null,
+  yes: string,
+  no: string,
+  unavailable: string,
+): string {
+  if (value === null) return unavailable;
+  return value ? yes : no;
 }
 
 /** Folders first, then case-insensitive by name, with the raw name as tie-break. */
