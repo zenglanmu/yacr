@@ -9439,7 +9439,6 @@
   "options.pending.system.choice.wintab_compatible_digitizer": "Wintab 兼容数字化仪",
   "options.pending.system.choice.digitizer_only": "仅数字化仪",
   "options.pending.system.choice.digitizer_and_mouse": "数字化仪和鼠标",
-  "dialog.options.profile_unmodelled": "此宿主未建模",
   "named_views.pending.help": "帮助暂不可用。",
   "attdef.field.specify_on_screen": "在屏幕上指定",
   "attdef.pending.specify_on_screen": "拾取点暂不可用，请输入坐标。",
