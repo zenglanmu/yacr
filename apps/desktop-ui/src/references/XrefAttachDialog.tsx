@@ -4,14 +4,13 @@
 // It offers the minimal fields of the attach external-reference form: reference
 // name (prefilled from the typed path stem until edited), path, reference type
 // (attachment or overlay), one uniform scale, rotation in degrees and the
-// insertion point X/Y. The scale hint says per-axis scale is not modeled in
-// this build (the host applies one uniform factor to X/Y/Z). The typed fields
-// are validated locally (required, finite numbers, quotable name/path) and the
-// exact `-XREF ATTACH "<name>" "<path>" ...` line that will be submitted is
-// previewed. While the command is in flight it waits; on failure the host's own
-// words (or the local catalog key) are shown verbatim and the typed inputs stay
-// in place; on success the controller closes and resets the dialog and the
-// panel already renders the host's refreshed rows.
+// insertion point X/Y. The scale hint says the single uniform scale applies to
+// X, Y and Z. The typed fields are validated locally (required, finite numbers,
+// quotable name/path) and the exact `-XREF ATTACH "<name>" "<path>" ...` line
+// that will be submitted is previewed. While the command is in flight it waits;
+// on failure the host's own words (or the local catalog key) are shown verbatim
+// and the typed inputs stay in place; on success the controller closes and
+// resets the dialog and the panel already renders the host's refreshed rows.
 import React, { useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons.tsx';

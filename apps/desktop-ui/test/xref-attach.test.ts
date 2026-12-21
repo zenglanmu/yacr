@@ -493,6 +493,8 @@ test('the Attach dialog copy and the XREF notes are bilingual, grounded and name
     assert.equal(typeof zh[key], 'string', `zh-CN missing ${key}`);
     assert.doesNotMatch(en[key], /autocad|2024/i, key);
     assert.doesNotMatch(zh[key], /autocad|2024/i, key);
+    assert.doesNotMatch(en[key], /not modeled|not modelled|in this build|this build|development|host/i, key);
+    assert.doesNotMatch(zh[key], /本构建|未建模|开发|宿主/, key);
   }
   for (const [locale, catalog] of [['en', en], ['zh-CN', zh]]) {
     assert.equal(catalog['references.refusal.attach'], undefined,
@@ -504,22 +506,22 @@ test('the Attach dialog copy and the XREF notes are bilingual, grounded and name
   }
   assert.match(en['references.attach.submitting'], /\{name\}/);
   assert.match(zh['references.attach.submitting'], /\{name\}/);
-  assert.match(en['references.attach.confirm'], /host/i);
-  assert.match(en['references.attach.confirm'], /transaction/i);
+  assert.match(en['references.attach.confirm'], /referenced drawing/i);
+  assert.match(en['references.attach.confirm'], /new external reference/i);
+  assert.match(en['references.attach.confirm'], /not changed/i);
   assert.match(en['references.attach.confirm'], /undo/i);
-  assert.match(en['references.attach.confirm'], /writes nothing/i);
-  assert.match(en['references.attach.confirm'], /unchanged/i);
-  assert.match(zh['references.attach.confirm'], /宿主/);
-  assert.match(zh['references.attach.confirm'], /事务/);
+  assert.match(en['references.attach.confirm'], /removes the new reference/i);
+  assert.match(zh['references.attach.confirm'], /被参照/);
+  assert.match(zh['references.attach.confirm'], /外部参照/);
+  assert.match(zh['references.attach.confirm'], /不会改变/);
   assert.match(zh['references.attach.confirm'], /撤销/);
-  assert.match(zh['references.attach.confirm'], /不写入/);
-  assert.match(zh['references.attach.confirm'], /保持不变/);
-  assert.match(en['references.attach.scale_hint'], /One uniform scale factor/i);
+  assert.match(zh['references.attach.confirm'], /移除/);
+  assert.match(en['references.attach.scale_hint'], /Uniform scale/i);
   assert.match(en['references.attach.scale_hint'], /X, Y and Z/i);
-  assert.match(en['references.attach.scale_hint'], /Per-axis scales are not modeled/i);
+  assert.doesNotMatch(en['references.attach.scale_hint'], /not modeled|in this build/i);
   assert.match(zh['references.attach.scale_hint'], /统一比例/);
-  assert.match(zh['references.attach.scale_hint'], /多轴比例/);
-  assert.match(zh['references.attach.scale_hint'], /未建模/);
+  assert.match(zh['references.attach.scale_hint'], /X、Y、Z/);
+  assert.doesNotMatch(zh['references.attach.scale_hint'], /本构建|未建模/);
   assert.match(en['references.attach.name_hint'], /case/i);
   assert.match(en['references.attach.name_hint'], /spaces/i);
   assert.match(en['references.attach.name_hint'], /double quote/i);
@@ -528,32 +530,34 @@ test('the Attach dialog copy and the XREF notes are bilingual, grounded and name
   assert.match(zh['references.attach.name_hint'], /空格/);
   assert.match(zh['references.attach.name_hint'], /双引号/);
   assert.match(zh['references.attach.name_hint'], /控制字符/);
-  assert.match(en['references.attach.path_hint'], /empty path/i);
+  assert.match(en['references.attach.path_hint'], /must not be empty/i);
   assert.match(en['references.attach.path_hint'], /double quote/i);
   assert.match(en['references.attach.path_hint'], /control character/i);
-  assert.match(en['references.attach.path_hint'], /refused locally/i);
-  assert.match(zh['references.attach.path_hint'], /空路径/);
+  assert.match(en['references.attach.path_hint'], /cannot contain/i);
+  assert.match(zh['references.attach.path_hint'], /不能为空/);
   assert.match(zh['references.attach.path_hint'], /双引号/);
   assert.match(zh['references.attach.path_hint'], /控制字符/);
-  assert.match(zh['references.attach.path_hint'], /本地拒绝/);
-  assert.match(en['references.attach.refusal.name_required'], /empty|whitespace/i);
+  assert.match(zh['references.attach.path_hint'], /不能包含/);
+  assert.match(en['references.attach.refusal.name_required'], /blank/i);
   assert.match(zh['references.attach.refusal.name_required'], /空/);
   assert.match(en['references.attach.refusal.name_unquotable'], /double quote/i);
   assert.match(zh['references.attach.refusal.name_unquotable'], /双引号/);
-  assert.match(en['references.attach.refusal.path_required'], /empty|whitespace/i);
+  assert.match(en['references.attach.refusal.path_required'], /blank/i);
   assert.match(zh['references.attach.refusal.path_required'], /空/);
   assert.match(en['references.attach.refusal.path_control'], /control characters/i);
   assert.match(zh['references.attach.refusal.path_control'], /控制字符/);
   assert.match(en['references.attach.refusal.path_unquotable'], /double quote/i);
   assert.match(zh['references.attach.refusal.path_unquotable'], /双引号/);
   for (const key of ['scale_invalid', 'rotation_invalid', 'insert_x_invalid', 'insert_y_invalid']) {
-    assert.match(en[`references.attach.refusal.${key}`], /finite/i, key);
-    assert.match(zh[`references.attach.refusal.${key}`], /有限/, key);
+    assert.match(en[`references.attach.refusal.${key}`], /valid number/i, key);
+    assert.match(zh[`references.attach.refusal.${key}`], /有效/, key);
   }
-  assert.match(en['references.attach.refusal.no_document'], /no drawing/i);
-  assert.match(zh['references.attach.refusal.no_document'], /未打开图纸/);
-  assert.match(en['references.attach.refusal.busy'], /another command/i);
-  assert.match(zh['references.attach.refusal.busy'], /另一条命令/);
+  assert.match(en['references.attach.refusal.no_document'], /open a drawing/i);
+  assert.match(zh['references.attach.refusal.no_document'], /先打开图纸/);
+  assert.match(en['references.attach.refusal.busy'], /current command/i);
+  assert.match(zh['references.attach.refusal.busy'], /当前命令/);
+  assert.match(en['references.attach.refusal.invalid_input'], /check the attach settings/i);
+  assert.match(zh['references.attach.refusal.invalid_input'], /检查附着设置/);
 
   const noteKeys = [
     'references.actions.note', 'classicxref.subtitle', 'classicxref.refusal.note',
@@ -571,6 +575,8 @@ test('the Attach dialog copy and the XREF notes are bilingual, grounded and name
     assert.doesNotMatch(zh[key], /autocad|2024/i, key);
     assert.doesNotMatch(en[key], /not wired/i, `${key} no longer calls attach unwired`);
     assert.doesNotMatch(zh[key], /尚未接入/, `${key} no longer calls attach unwired`);
+    assert.doesNotMatch(en[key], /not modeled|in this build/i, `${key} has no developer note`);
+    assert.doesNotMatch(zh[key], /本构建|未建模/, `${key} has no developer note`);
   }
   for (const key of ['draw.kind.dashxref.hint']) {
     for (const catalog of [en, zh]) {
