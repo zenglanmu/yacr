@@ -72,8 +72,8 @@ const NEW_KEYS = [
   'toolpalettes.view.style.icon_only', 'toolpalettes.view.style.icon_with_text',
   'toolpalettes.view.style.list', 'toolpalettes.view.apply_to', 'toolpalettes.view.apply_to.current',
   'toolpalettes.view.apply_to.all', 'toolpalettes.view.ok', 'toolpalettes.view.ok_hint',
-  'toolpalettes.view.cancel', 'toolpalettes.view.none', 'toolpalettes.view.one_palette',
-  'toolpalettes.view.note', 'toolpalettes.view.note_session',
+  'toolpalettes.view.ok_hint_session',
+  'toolpalettes.view.cancel', 'toolpalettes.view.none',
   'toolpalettes.view.write_failed', 'toolpalettes.tpstate_pending',
   'toolpalettes.tool_properties.title', 'toolpalettes.tool_properties.image',
   'toolpalettes.tool_properties.name', 'toolpalettes.tool_properties.description',
@@ -192,19 +192,26 @@ test('OK applies the draft; Cancel and Escape leave the applied view untouched',
   resetToolPalettesView();
 });
 
-test('both Apply to values reach the one palette, and the copy says so', () => {
+test('both Apply to values reach the one palette, and the long explanatory notes are gone', () => {
   const current = viewState({ applyTo: 'currentPalette' });
   const all = viewState({ applyTo: 'allPalettes' });
   // The palette layout does not branch on the target, because there is one palette.
   assert.equal(toolPalettesIconPx(current), toolPalettesIconPx(all));
   assert.equal(toolPalettesTileMinWidthPx(current), toolPalettesTileMinWidthPx(all));
-  assert.match(t('toolpalettes.view.one_palette'), /Blocks/, 'the note names the single palette');
-  // Host preference scope is stated, not implied; the older-host sentence is a
-  // separate honest branch rather than calling the saved preference session-only.
-  assert.match(t('toolpalettes.view.note'), /preference\.json/);
-  assert.match(t('toolpalettes.view.note'), /restart/);
-  assert.equal(t('toolpalettes.view.note').includes('session only'), false);
-  assert.match(t('toolpalettes.view.note_session'), /session only/);
+  // The two note rows (single-palette scope, host preference scope) are removed
+  // from the catalogs, not just hidden: the dialog is the official form only.
+  for (const removed of [
+    'toolpalettes.view.one_palette',
+    'toolpalettes.view.note',
+    'toolpalettes.view.note_session',
+  ]) {
+    assert.equal(Object.prototype.hasOwnProperty.call(en, removed), false, `en ${removed}`);
+    assert.equal(Object.prototype.hasOwnProperty.call(zh, removed), false, `zh ${removed}`);
+  }
+  // The older-host branch stays honest through the OK tooltip: it applies to
+  // this session instead of claiming the value was saved.
+  assert.match(t('toolpalettes.view.ok_hint_session', { px: 24 }), /session/);
+  assert.match(t('toolpalettes.view.ok_hint_session', { px: 24 }), /24/);
 });
 
 test('the tile Insert is disabled by the same three reasons the list rows use', () => {
@@ -300,10 +307,10 @@ test('the palette menu opens the three real dialogs and disables the rest by nam
   assert.match(t('toolpalettes.menu.pending'), /Not in this build/);
 });
 
-test('the View Options dialog is the reference form: slider, three radios, target, OK/Cancel', async () => {
+test('the View Options dialog is the official form: dark preview + slider, three radios, target, OK/Cancel', async () => {
   const dialog = await readModule('components/ToolPalettesViewOptionsDialog.tsx');
   assert.ok(dialog.includes("from '../tools/tool-palettes.ts'"));
-  // The reference field labels, in the reference reading order.
+  // The field labels, in the official reading order.
   const order = [
     "t('toolpalettes.view.image_size')",
     "t('toolpalettes.view.style')",
@@ -315,6 +322,21 @@ test('the View Options dialog is the reference form: slider, three radios, targe
     assert.ok(at > cursor, `${key} follows the previous field`);
     cursor = at;
   }
+  // The dark Image size preview sits to the left of the Image size label and
+  // slider. It is CSS only (no image asset), follows the real size stop through
+  // `--tp-preview-px`, and changes shape with the current view style.
+  const previewAt = dialog.indexOf('tool-palettes-view__preview');
+  assert.ok(previewAt >= 0, 'the image-size preview is present');
+  assert.ok(previewAt < dialog.indexOf("t('toolpalettes.view.image_size')"),
+    'the preview precedes the Image size label');
+  assert.ok(dialog.includes('data-view-style={draft.style}'), 'the preview follows the style');
+  assert.ok(dialog.includes('data-image-size={draft.size}'), 'the preview follows the size');
+  assert.ok(dialog.includes("'--tp-preview-px': `${iconPx}px`"),
+    'the preview square is the stop\'s real glyph size');
+  assert.ok(dialog.includes('TOOL_PALETTES_ICON_PX[draft.size]'));
+  assert.ok(dialog.includes('toolPalettesShowsText(draft)'),
+    'the preview shows a text bar only for the text styles');
+  assert.equal(/<img\b/.test(dialog), false, 'no fake or real image asset is used');
   for (const key of [
     'toolpalettes.view.style.icon_only',
     'toolpalettes.view.style.icon_with_text',
@@ -325,11 +347,16 @@ test('the View Options dialog is the reference form: slider, three radios, targe
   assert.ok(dialog.includes('type="range"'), 'Image size is the reference slider');
   assert.ok(dialog.includes('TOOL_PALETTES_IMAGE_SIZES.length - 1'), 'the slider has one stop per size');
   assert.ok(dialog.includes('name="tool-palettes-view-style"'), 'the styles are one radio group');
-  // Two buttons, because the reference dialog has OK and Cancel and neither an
-  // Apply nor a Help action exists to wire.
+  // Two buttons: the official form has OK and Cancel; neither Apply nor Help is
+  // present (an unwired button would be a fake control).
   assert.ok(dialog.includes("toolpalettes.view.ok") && dialog.includes("toolpalettes.view.cancel"));
   assert.equal(dialog.includes("toolpalettes.view.apply'"), false, 'no Apply button');
-  assert.equal(dialog.includes('toolpalettes.view.help'), false, 'no Help button');
+  assert.equal(dialog.includes('toolpalettes.view.help'), false, 'the official form has no Help button');
+  // The two note rows are gone: no long explanatory paragraph, no dev-note copy.
+  assert.equal(dialog.includes('tool-palettes-dialog__note'), false, 'no note rows');
+  for (const removed of ['one_palette', 'view.note', 'note_session']) {
+    assert.equal(dialog.includes(removed), false, removed);
+  }
   // The commit path: seed from the applied state, await the host commit on OK.
   assert.ok(dialog.includes('viewOptionsDraft(applied)'));
   assert.ok(dialog.includes('onOk(viewOptionsOk(draft))'));
@@ -351,8 +378,10 @@ test('the View Options dialog is the reference form: slider, three radios, targe
   assert.equal(dialog.includes("from '../host/invoke.ts'"), false);
   assert.equal(/\binvoke\s*\(/.test(dialog), false);
   assert.equal(dialog.includes('writeSetting('), false);
-  // The saved/session-only copy is selected from the host capability flag.
-  assert.ok(dialog.includes('hostPersists ? \'toolpalettes.view.note\' : \'toolpalettes.view.note_session\''));
+  // The OK tooltip distinguishes a saved commit from the session-only older-host
+  // branch (no note row carries that sentence any more).
+  assert.ok(dialog.includes("? t('toolpalettes.view.ok_hint', { px: iconPx })"));
+  assert.ok(dialog.includes(": t('toolpalettes.view.ok_hint_session', { px: iconPx })"));
 });
 
 test('the panel draws the chosen view and opens the three dialogs', async () => {
@@ -419,6 +448,18 @@ test('the stylesheets consume the size and the view style the state sets', async
   assert.ok(dialogCss.includes('.tool-palettes-dialog__foot'));
   assert.ok(dialogCss.includes('.tool-palettes-dialog__shapes.is-empty'));
   assert.ok(dialogCss.includes('[data-pending]'));
+  // View Options is tightened to the official narrow form and draws its dark
+  // preview with CSS only, driven by the real size and style state.
+  assert.ok(dialogCss.includes(".tool-palettes-dialog[data-testid='tool-palettes-view-options']"));
+  assert.ok(dialogCss.includes('width: min(236px, calc(100vw - 32px))'));
+  assert.ok(dialogCss.includes('.tool-palettes-view__size'));
+  assert.ok(dialogCss.includes('.tool-palettes-view__preview-icon'));
+  assert.ok(dialogCss.includes('--tp-preview-px'));
+  assert.ok(dialogCss.includes('background: #111'));
+  assert.ok(dialogCss.includes("[data-view-style='list']"));
+  assert.ok(dialogCss.includes("[data-view-style='iconWithText']"));
+  assert.ok(dialogCss.includes('.tool-palettes-view__styles'));
+  assert.equal(dialogCss.includes('.tool-palettes-view__preview img'), false, 'no image element in the preview');
 });
 
 test('the dialog shell keeps the palette alive on Escape', async () => {
@@ -463,11 +504,22 @@ test('every new key exists in both languages with the same placeholders', () => 
   // The placeholder-bearing new keys are the OK tooltip and the error line.
   assert.match(t('toolpalettes.view.ok_hint', { px: 24 }), /24/);
   assert.match(t('toolpalettes.view.ok_hint', { px: 16 }), /16/);
+  assert.match(t('toolpalettes.view.ok_hint_session', { px: 24 }), /24/);
   assert.match(
     t('toolpalettes.view.write_failed', { error: 'settings.not_persisted: read-only' }),
     /settings\.not_persisted: read-only/,
     'the failure line shows the host error verbatim',
   );
+  // Every View Options string is user-facing: no reference product/release name,
+  // no developer note about this build or the preference file.
+  for (const key of Object.keys(en).filter(key => key.startsWith('toolpalettes.view.'))) {
+    const copy = `${en[key]} ${zh[key]}`;
+    assert.equal(
+      /AutoCAD|2024|this build|this host|not modelled|not modeled|preference\.json|reference|本版本|本构建|本宿主|未建模|参考/.test(copy),
+      false,
+      `${key} stays user-facing: ${copy}`,
+    );
+  }
 });
 
 // --- host-backed preference: strict parse, read, write/read-back, old host ------

@@ -5,8 +5,8 @@
 //
 //   * `cad_settings` -> the root `toolPalettesView` field, parsed strictly. A
 //     snapshot that omits the field is an older host (or a carrier without the
-//     preference): the palette keeps its session default and the dialog says the
-//     choice is not saved.
+//     preference): the palette keeps its session default, the dialog's OK
+//     tooltip says the choice applies to this session, and nothing is written.
 //   * `cad_set_setting` with the key `toolPalettesView` and a JSON-text value.
 //     `writeSetting` only acknowledges the queue, so a success is reported only
 //     after a fresh `cad_settings` read-back shows the exact value; a durable

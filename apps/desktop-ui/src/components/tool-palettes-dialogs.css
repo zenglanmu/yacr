@@ -246,3 +246,73 @@
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
+/* View Options is the narrow form in the reference: one image-size row with the
+   dark preview to the left of the label and slider, plain style radios and the
+   Apply to combo. The preview is CSS only: its square is the stop's real glyph
+   size (`--tp-preview-px`), and the style decides whether a short text bar sits
+   under it (`iconWithText`), beside it (`list`) or not at all (`iconOnly`). */
+.tool-palettes-dialog[data-testid='tool-palettes-view-options'] {
+  width: min(236px, calc(100vw - 32px));
+}
+.tool-palettes-view__size {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.tool-palettes-view__preview {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 2px;
+}
+.tool-palettes-view__preview[data-view-style='list'] {
+  flex-direction: row;
+  gap: 4px;
+}
+.tool-palettes-view__preview-icon {
+  display: block;
+  flex: 0 0 auto;
+  width: var(--tp-preview-px, 24px);
+  height: var(--tp-preview-px, 24px);
+  background: #111;
+  border-radius: 1px;
+}
+.tool-palettes-view__preview-label {
+  display: block;
+  flex: 0 0 auto;
+  width: 12px;
+  height: 3px;
+  border-radius: 1px;
+  background: var(--text-dim);
+}
+.tool-palettes-view__preview[data-view-style='iconWithText'] .tool-palettes-view__preview-label {
+  width: calc(var(--tp-preview-px, 24px) + 4px);
+}
+.tool-palettes-view__styles {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.tool-palettes-view__styles > legend {
+  margin-bottom: 3px;
+  padding: 0;
+}
+.tool-palettes-dialog[data-testid='tool-palettes-view-options'] .tool-palettes-dialog__foot {
+  justify-content: center;
+  gap: 10px;
+}
+.tool-palettes-dialog[data-testid='tool-palettes-view-options']
+  .tool-palettes-dialog__foot .ui-button {
+  min-width: 58px;
+}
