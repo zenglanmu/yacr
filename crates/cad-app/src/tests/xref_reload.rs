@@ -55,6 +55,24 @@ fn referenced_with_block_dxf() -> String {
         .to_string()
 }
 
+/// Minimal referenced drawing whose model space is an xref block `LOOP`
+/// pointing at `path`. Used to build a nested cycle back to the host drawing.
+fn referenced_with_xref_dxf(path: &str) -> String {
+    format!(
+        "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1015\n0\nENDSEC\n\
+         0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nBLOCK_RECORD\n5\n1\n100\nAcDbSymbolTable\n70\n1\n\
+         0\nBLOCK_RECORD\n5\n1F\n100\nAcDbSymbolTableRecord\n100\nAcDbBlockTableRecord\n2\n*Model_Space\n70\n0\n\
+         0\nBLOCK_RECORD\n5\n1B\n100\nAcDbSymbolTableRecord\n100\nAcDbBlockTableRecord\n2\nLOOP\n70\n0\n\
+         0\nENDTAB\n0\nENDSEC\n\
+         0\nSECTION\n2\nBLOCKS\n\
+         0\nBLOCK\n5\n21\n100\nAcDbEntity\n8\n0\n100\nAcDbBlockBegin\n2\nLOOP\n70\n4\n10\n0.0\n20\n0.0\n30\n0.0\n3\nLOOP\n1\n{path}\n\
+         0\nENDBLK\n5\n22\n100\nAcDbEntity\n8\n0\n100\nAcDbBlockEnd\n0\nENDSEC\n\
+         0\nSECTION\n2\nENTITIES\n\
+         0\nINSERT\n5\n20\n100\nAcDbEntity\n8\n0\n100\nAcDbBlockReference\n2\nLOOP\n10\n0.0\n20\n0.0\n30\n0.0\n\
+         0\nENDSEC\n0\nEOF\n"
+    )
+}
+
 struct MemorySource {
     files: HashMap<PathBuf, Arc<[u8]>>,
 }
@@ -198,6 +216,13 @@ fn publish(app: &mut Application, builder: DrawingDatabaseBuilder) {
 /// 1, xref row `REF` (loaded, `raw_path = base.dxf`). No xref-dependent layer
 /// exists yet, so a reload exercises runtime creation of `REF|0`.
 fn fixture(status: ExternalReferenceStatus) -> (Application, SessionState) {
+    fixture_with_reference(status, "base.dxf")
+}
+
+fn fixture_with_reference(
+    status: ExternalReferenceStatus,
+    raw_path: &str,
+) -> (Application, SessionState) {
     let (mut app, session) = application_with_document();
     let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
     layer(&mut builder, 0, "0", false, false);
@@ -209,7 +234,7 @@ fn fixture(status: ExternalReferenceStatus) -> (Application, SessionState) {
         .insert_entity(insert(1, 1, SpaceId::Model, 1))
         .unwrap();
     builder
-        .insert_external_reference(reference("REF", "base.dxf", 1, status))
+        .insert_external_reference(reference("REF", raw_path, 1, status))
         .unwrap();
     publish(&mut app, builder);
     (app, session)
@@ -429,7 +454,9 @@ fn reload_failure_leaves_the_drawing_revision_and_history_untouched() {
 
 #[test]
 fn reload_refuses_cycles_and_nested_references() {
-    let (mut app, mut session) = fixture(ExternalReferenceStatus::Loaded);
+    // A directly attached reference whose path resolves to the host drawing is
+    // a cycle: the loader refuses before parsing anything.
+    let (mut app, mut session) = fixture_with_reference(ExternalReferenceStatus::Loaded, "host.dxf");
     let before = revision(&app);
     let error = reload(
         &mut app,
@@ -438,7 +465,24 @@ fn reload_refuses_cycles_and_nested_references() {
         &[("host.dxf", referenced_line_dxf("1.0"))],
         Some("/drawings/host.dxf"),
     )
-    .expect_err("a self-referencing host is a cycle");
+    .expect_err("a reference resolving to the host drawing is a cycle");
+    assert!(format!("{error:?}").contains("xref.reload_cycle"));
+    assert_eq!(revision(&app), before);
+    assert!(db_of(&app).entity(EntityId(10)).is_some());
+
+    // A nested reference inside the reloaded file that resolves back to the
+    // host is also a cycle. The referenced file itself parses; its nested row
+    // is recorded as `cycle`, and the loader refuses the whole reload.
+    let (mut app, mut session) = fixture(ExternalReferenceStatus::Loaded);
+    let before = revision(&app);
+    let error = reload(
+        &mut app,
+        &mut session,
+        &["REF"],
+        &[("base.dxf", referenced_with_xref_dxf("host.dxf"))],
+        Some("/drawings/host.dxf"),
+    )
+    .expect_err("a nested reference back to the host is a cycle");
     assert!(format!("{error:?}").contains("xref.reload_cycle"));
     assert_eq!(revision(&app), before);
     assert!(db_of(&app).entity(EntityId(10)).is_some());
