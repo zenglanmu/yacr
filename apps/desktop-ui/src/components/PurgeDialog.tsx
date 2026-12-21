@@ -2,7 +2,8 @@
 //
 // The layout follows the two-view dialog: the Purgeable Items / Find
 // Non-Purgeable Items tabs, the `Named Items Not Used` tree on the left, the
-// Preview / Options / Purge Unnamed Objects column on the right, and the
+// Preview / Options column on the right (with `Purge Unnamed Objects` nested in
+// Options), and the
 // Purge Checked Items / Purge All / Close / Help footer.
 //
 // The dialog reads the host's real candidates (`cad_purge_candidates`): the
@@ -35,11 +36,9 @@ import {
   purgeAllAllowed,
   purgeAllCommands,
   purgeCandidateKey,
-  purgeCheckAllAllowed,
   purgeCheckedAllowed,
   purgeCheckedCommands,
   purgeCheckedCount,
-  purgeClearAllAllowed,
   purgeKindCandidates,
   purgeKindCheckState,
   purgeReasonCodes,
@@ -155,9 +154,6 @@ export function PurgeDialog({ onClose }: PurgeDialogProps) {
   const canChecked = view === 'purgeable' && readyToCheck
     && purgeCheckedAllowed(candidates, checked, documentOpen, busy);
   const canAll = view === 'purgeable' && purgeAllAllowed(documentOpen, busy);
-  const canCheckAll = view === 'purgeable' && readyToCheck
-    && purgeCheckAllAllowed(candidates, busy);
-  const canClearAll = view === 'purgeable' && purgeClearAllAllowed(busy);
   const checkedTitle = !documentOpen
     ? t('purge.no_document')
     : loading
@@ -311,24 +307,6 @@ export function PurgeDialog({ onClose }: PurgeDialogProps) {
               <div className="purge-dialog__pane">
                 <div className="purge-dialog__pane-head">
                   <span>{t('purge.tree.named_not_used')}</span>
-                  <span className="purge-dialog__pane-actions">
-                    <button
-                      type="button"
-                      className="purge-dialog__link"
-                      disabled={!canCheckAll}
-                      onClick={() => toggleAll(true)}
-                    >
-                      {t('purge.check_all')}
-                    </button>
-                    <button
-                      type="button"
-                      className="purge-dialog__link"
-                      disabled={!canClearAll}
-                      onClick={() => toggleAll(false)}
-                    >
-                      {t('purge.clear_all')}
-                    </button>
-                  </span>
                 </div>
                 <div
                   className="purge-dialog__tree"
@@ -378,7 +356,7 @@ export function PurgeDialog({ onClose }: PurgeDialogProps) {
                           role="treeitem"
                           aria-level={2}
                           aria-disabled="true"
-                          title={t('purge.type.unmodeled_hint')}
+                          title={t('purge.unavailable')}
                         >
                           <span className="purge-dialog__twisty" aria-hidden="true">
                             <Icon name="chevronRight" size={10} />
@@ -387,7 +365,6 @@ export function PurgeDialog({ onClose }: PurgeDialogProps) {
                             <input type="checkbox" disabled aria-label={t(row.labelKey)} />
                             <span className="purge-dialog__row-label">{t(row.labelKey)}</span>
                           </label>
-                          <span className="purge-dialog__tag">{t('purge.unmodeled')}</span>
                         </div>
                       );
                     }
@@ -407,7 +384,7 @@ export function PurgeDialog({ onClose }: PurgeDialogProps) {
                           </span>
                           <label
                             className="purge-dialog__check"
-                            title={t('purge.type.command_hint', { kind: row.kind })}
+                            title={t('purge.type.command_hint')}
                           >
                             <input
                               type="checkbox"
@@ -451,7 +428,6 @@ export function PurgeDialog({ onClose }: PurgeDialogProps) {
                     );
                   })}
                 </div>
-                <p className="purge-dialog__tree-hint">{t('purge.tree.hint')}</p>
               </div>
 
               <div className="purge-dialog__side">
@@ -470,44 +446,40 @@ export function PurgeDialog({ onClose }: PurgeDialogProps) {
                       key={row.key}
                       className="purge-dialog__pending-row"
                       htmlFor={`purge-option-${row.key}`}
-                      title={t('purge.options.pending')}
+                      title={t('purge.unavailable')}
                     >
                       <input
                         id={`purge-option-${row.key}`}
                         type="checkbox"
                         disabled
-                        aria-describedby="purge-options-pending"
                       />
                       <span>{t(row.labelKey)}</span>
                     </label>
                   ))}
-                  <p id="purge-options-pending" className="purge-dialog__pending">
-                    {t('purge.options.pending')}
-                  </p>
-                </section>
-                <section className="purge-dialog__group" aria-labelledby="purge-unnamed-heading">
-                  <h3 id="purge-unnamed-heading" className="purge-dialog__group-title">
-                    {t('purge.unnamed.title')}
-                  </h3>
-                  {PURGE_UNNAMED_ROWS.map(row => (
-                    <label
-                      key={row.key}
-                      className="purge-dialog__pending-row"
-                      htmlFor={`purge-unnamed-${row.key}`}
-                      title={t('purge.unnamed.pending')}
-                    >
-                      <input
-                        id={`purge-unnamed-${row.key}`}
-                        type="checkbox"
-                        disabled
-                        aria-describedby="purge-unnamed-pending"
-                      />
-                      <span>{t(row.labelKey)}</span>
-                    </label>
-                  ))}
-                  <p id="purge-unnamed-pending" className="purge-dialog__pending">
-                    {t('purge.unnamed.pending')}
-                  </p>
+                  <div
+                    className="purge-dialog__subgroup"
+                    role="group"
+                    aria-labelledby="purge-unnamed-heading"
+                  >
+                    <h4 id="purge-unnamed-heading" className="purge-dialog__subgroup-title">
+                      {t('purge.unnamed.title')}
+                    </h4>
+                    {PURGE_UNNAMED_ROWS.map(row => (
+                      <label
+                        key={row.key}
+                        className="purge-dialog__pending-row"
+                        htmlFor={`purge-unnamed-${row.key}`}
+                        title={t('purge.unavailable')}
+                      >
+                        <input
+                          id={`purge-unnamed-${row.key}`}
+                          type="checkbox"
+                          disabled
+                        />
+                        <span>{t(row.labelKey)}</span>
+                      </label>
+                    ))}
+                  </div>
                 </section>
               </div>
             </div>
@@ -637,14 +609,10 @@ export function PurgeDialog({ onClose }: PurgeDialogProps) {
                   <Button
                     size="xs"
                     disabled
-                    title={t('purge.nonpurgeable.pending')}
-                    aria-describedby="purge-details-pending"
+                    title={t('purge.unavailable')}
                   >
                     {t('purge.nonpurgeable.select_objects')}
                   </Button>
-                  <p id="purge-details-pending" className="purge-dialog__pending">
-                    {t('purge.nonpurgeable.pending')}
-                  </p>
                 </section>
               </div>
             </div>
@@ -672,8 +640,6 @@ export function PurgeDialog({ onClose }: PurgeDialogProps) {
           <Button
             size="xs"
             variant="solid"
-            icon="check"
-            iconSize={13}
             disabled={!canChecked}
             title={checkedTitle}
             aria-busy={busy || undefined}
@@ -692,8 +658,8 @@ export function PurgeDialog({ onClose }: PurgeDialogProps) {
             {t('purge.all')}
           </Button>
           <span className="purge-dialog__spacer" />
-          <Button onClick={onClose}>{t('purge.close')}</Button>
-          <Button disabled title={t('purge.help_pending')}>{t('purge.help')}</Button>
+          <Button size="xs" onClick={onClose}>{t('purge.close')}</Button>
+          <Button size="xs" disabled title={t('purge.unavailable')}>{t('purge.help')}</Button>
         </footer>
       </div>
     </div>,

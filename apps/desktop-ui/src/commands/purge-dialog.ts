@@ -240,7 +240,7 @@ export function purgeKindCandidates(
   return candidates.filter(candidate => candidate.kind === kind && candidate.purgeable);
 }
 
-/** The selection keys of every purgeable candidate (Check All). */
+/** The selection keys of every purgeable candidate. */
 export function purgeSelectionKeys(candidates: readonly PurgeCandidate[]): string[] {
   return purgeableCandidates(candidates).map(candidate => purgeCandidateKey(candidate.kind, candidate.name));
 }
@@ -390,19 +390,6 @@ export function purgeCheckedAllowed(
 /** Whether `Purge All` has a drawing to act on and is not already submitting. */
 export function purgeAllAllowed(documentOpen: boolean, busy: boolean): boolean {
   return documentOpen && !busy;
-}
-
-/** Whether `Check All` has at least one purgeable candidate and is not busy. */
-export function purgeCheckAllAllowed(
-  candidates: readonly PurgeCandidate[],
-  busy: boolean,
-): boolean {
-  return !busy && purgeableCandidates(candidates).length > 0;
-}
-
-/** Whether `Clear All` is usable (not while a submit is in flight). */
-export function purgeClearAllAllowed(busy: boolean): boolean {
-  return !busy;
 }
 
 // ---------------------------------------------------------------------------
