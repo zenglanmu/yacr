@@ -90,6 +90,35 @@ pub(crate) fn write_tables(
         }
         let mut entry = dimstyle_entry(style);
         entry.dimtxsty = text_style;
+        // Declared round-trip boundaries of the Batch A1 fields (minor 71):
+        // the upstream writer emits groups 69+70 only when DIMTFILL != 0 and
+        // clamps DIMJOGANG to 5..=90 degrees. Report instead of losing silently.
+        if style.text_fill == 0 && style.text_fill_color != 0 {
+            report.notes.push(super::report::ExportDiagnostic {
+                object: None,
+                code: "export.dimstyle_text_fill_color_dropped".into(),
+                outcome: super::report::ExportOutcome::Note,
+                message: format!(
+                    "dimension style '{}': DIMTFILL is 0 (no background), so the DXF writer \
+                     omits groups 69 and 70 and DIMTFILLCLR {} does not round-trip",
+                    style.name, style.text_fill_color
+                ),
+            });
+        }
+        if !style.radius_jog_angle.is_finite()
+            || !(5.0..=90.0).contains(&style.radius_jog_angle)
+        {
+            report.notes.push(super::report::ExportDiagnostic {
+                object: None,
+                code: "export.dimstyle_jog_angle_clamped".into(),
+                outcome: super::report::ExportOutcome::Note,
+                message: format!(
+                    "dimension style '{}': DIMJOGANG {} is outside 5..=90 degrees; the DXF \
+                     writer clamps it to the supported range",
+                    style.name, style.radius_jog_angle
+                ),
+            });
+        }
         doc.dim_styles.add_or_replace(entry);
     }
 }
@@ -113,6 +142,15 @@ pub(crate) fn write_tables(
 /// drop there). Three more declared drops: acadrust stores `DIMLTYPE` only as a
 /// handle (no name field), `DIMLDRBLK` only as a handle, and the database's
 /// block name cannot be resolved to a handle here.
+///
+/// The 12 stored-only Batch A1 fields (minor 71) are written where acadrust
+/// models them: `DIMFXLON`/`DIMFXL`, `DIMJOGANG` converted from the stored
+/// degrees to radians, `DIMTFILL`/`DIMTFILLCLR`, `DIMTXTDIRECTION`, `DIMSOXD`,
+/// `DIMTMOVE`, `DIMUPT`, `DIMAUNIT`, `DIMADEC` and `DIMAZIN`. Two boundaries
+/// are reported by the caller: `DIMTFILLCLR` is not written when
+/// `DIMTFILL == 0`, and `DIMJOGANG` outside `5..=90` is clamped by the
+/// upstream writer. The `DIMTFILLCLR` true-colour override is DWG-only and not
+/// stored.
 fn dimstyle_entry(style: &DbDimStyle) -> DxfDimStyle {
     let mut entry = DxfDimStyle::new(style.name.trim());
     // B.2(a): display-driving values, verbatim.
@@ -157,6 +195,19 @@ fn dimstyle_entry(style: &DbDimStyle) -> DxfDimStyle {
     entry.dimarcsym = style.arc_length_symbol();
     entry.dimblk1_name = style.arrow_block_1().to_string();
     entry.dimblk2_name = style.arrow_block_2().to_string();
+    // Batch A1 stored-only fields (minor 71).
+    entry.dimfxl = style.fixed_length_ext_length;
+    entry.dimfxlon = style.fixed_length_ext;
+    entry.dimjogang = style.radius_jog_angle.to_radians();
+    entry.dimtfill = style.text_fill;
+    entry.dimtfillclr = style.text_fill_color;
+    entry.dimtxtdirection = style.text_direction;
+    entry.dimsoxd = style.suppress_outside_arrows;
+    entry.dimtmove = style.text_move;
+    entry.dimupt = style.place_text_manually;
+    entry.dimaunit = style.angular_unit_format;
+    entry.dimadec = style.angular_decimals;
+    entry.dimazin = style.angular_zero_suppression;
     entry
 }
 

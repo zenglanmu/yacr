@@ -176,6 +176,94 @@ pub(crate) fn apply_dim_style_field(
         "dimldrblk" | "leader_arrow_block" => {
             style.leader_arrow_block = arrow_block_name(value, field, lookups.block)?;
         }
+        // ─── Stored-only Batch A1 variables (minor 71): variable name, field
+        // name and DXF group-code aliases. Out-of-range values are refused by
+        // name, never clamped, so the stored row keeps the grammar's range ───
+        "dimfxlon" | "fixed_length_ext" | "290" => {
+            style.fixed_length_ext = boolean(value, field)?;
+        }
+        "dimfxl" | "fixed_length_ext_length" | "49" => {
+            style.fixed_length_ext_length = positive(value, field)?;
+        }
+        "dimjogang" | "radius_jog_angle" | "50" => {
+            let parsed = finite(value, field)?;
+            if !(5.0..=90.0).contains(&parsed) {
+                return Err(format!(
+                    "dimstyle.value_range: {field} must be an angle in 5..=90 degrees, got \
+                     {value}"
+                ));
+            }
+            style.radius_jog_angle = parsed;
+        }
+        "dimtfill" | "text_fill" | "69" => {
+            let parsed = integer(value, field)?;
+            if !(0..=2).contains(&parsed) {
+                return Err(format!(
+                    "dimstyle.value_range: {field} must be 0 (none), 1 (drawing background) or \
+                     2 (custom colour), got {value}"
+                ));
+            }
+            style.text_fill = parsed;
+        }
+        "dimtfillclr" | "text_fill_color" | "70" => {
+            let parsed = integer(value, field)?;
+            if !(0..=256).contains(&parsed) {
+                return Err(format!(
+                    "dimstyle.value_range: {field} must be an ACI colour index in 0..=256, got \
+                     {value}"
+                ));
+            }
+            style.text_fill_color = parsed;
+        }
+        "dimtxtdirection" | "text_direction" | "295" | "294" => {
+            style.text_direction = boolean(value, field)?;
+        }
+        "dimsoxd" | "suppress_outside_arrows" | "175" => {
+            style.suppress_outside_arrows = boolean(value, field)?;
+        }
+        "dimtmove" | "text_move" | "279" => {
+            let parsed = integer(value, field)?;
+            if !(0..=2).contains(&parsed) {
+                return Err(format!(
+                    "dimstyle.value_range: {field} must be 0 (beside), 1 (over with leader) or \
+                     2 (over without leader), got {value}"
+                ));
+            }
+            style.text_move = parsed;
+        }
+        "dimupt" | "place_text_manually" | "288" => {
+            style.place_text_manually = boolean(value, field)?;
+        }
+        "dimaunit" | "angular_unit_format" | "275" => {
+            let parsed = integer(value, field)?;
+            if !(0..=3).contains(&parsed) {
+                return Err(format!(
+                    "dimstyle.value_range: {field} must be 0..=3 (decimal degrees, deg/min/sec, \
+                     gradians, radians), got {value}"
+                ));
+            }
+            style.angular_unit_format = parsed;
+        }
+        "dimadec" | "angular_decimals" | "179" => {
+            let parsed = integer(value, field)?;
+            if !(-1..=8).contains(&parsed) {
+                return Err(format!(
+                    "dimstyle.value_range: {field} must be -1 (follow DIMDEC) or 0..=8, got \
+                     {value}"
+                ));
+            }
+            style.angular_decimals = parsed;
+        }
+        "dimazin" | "angular_zero_suppression" | "79" => {
+            let parsed = integer(value, field)?;
+            if !(0..=3).contains(&parsed) {
+                return Err(format!(
+                    "dimstyle.value_range: {field} must be 0 (none), 1 (leading), 2 (trailing) \
+                     or 3 (both), got {value}"
+                ));
+            }
+            style.angular_zero_suppression = parsed;
+        }
         other => {
             return Err(format!(
                 "dimstyle.unknown_field: '{other}' is not a stored DIMSTYLE variable; the \

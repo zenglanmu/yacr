@@ -10,6 +10,10 @@ import {
   DIM_STYLE_ARC_LENGTH_SYMBOL_OPTIONS,
   DIM_STYLE_FRACTION_FORMAT_OPTIONS,
 } from './dimension-style.ts';
+import {
+  DIM_STYLE_ANGULAR_UNIT_FORMAT_OPTIONS,
+  DIM_STYLE_TEXT_DIRECTION_OPTIONS,
+} from './dimension-style-a1.ts';
 import type { DimStyleField } from './dimension-style.ts';
 
 export type DimStyleTabId =
@@ -31,6 +35,8 @@ export interface DimStyleFieldEntry {
   readonly optionSource?: 'linetype' | 'lineweight' | 'block' | 'fixed';
   /** The choices of a `fixed` select control. */
   readonly options?: readonly { readonly value: string; readonly labelKey: string }[];
+  /** Optional visible stored-only / semantic note shown under the control. */
+  readonly noteKey?: string;
 }
 
 export type DimStylePendingControl = 'input' | 'select' | 'checkbox' | 'radio' | 'radio-group';
@@ -77,6 +83,27 @@ export interface DimStyleLayoutFactorEntry {
   readonly fields: readonly DimStyleField[];
 }
 
+/** The `DIMTFILL`/`DIMTFILLCLR` text background fill pair. */
+export interface DimStyleTextFillEntry {
+  readonly kind: 'textFill';
+  readonly fields: readonly DimStyleField[];
+  readonly noteKey?: string;
+}
+
+/** The `DIMTMOVE` text placement radio group. */
+export interface DimStyleTextPlacementEntry {
+  readonly kind: 'textPlacement';
+  readonly fields: readonly DimStyleField[];
+  readonly noteKey?: string;
+}
+
+/** The two `DIMAZIN` angle zero-suppression checkboxes. */
+export interface DimStyleAngularZeroSuppressionEntry {
+  readonly kind: 'angularZeroSuppression';
+  readonly fields: readonly DimStyleField[];
+  readonly noteKey?: string;
+}
+
 export type DimStyleLayoutEntry =
   | DimStyleFieldEntry
   | DimStylePendingEntry
@@ -85,7 +112,10 @@ export type DimStyleLayoutEntry =
   | DimStyleFitOptionsEntry
   | DimStyleZeroSuppressionEntry
   | DimStyleTextFrameEntry
-  | DimStyleLayoutFactorEntry;
+  | DimStyleLayoutFactorEntry
+  | DimStyleTextFillEntry
+  | DimStyleTextPlacementEntry
+  | DimStyleAngularZeroSuppressionEntry;
 
 export interface DimStyleGroupSpec {
   readonly id: string;
@@ -99,10 +129,17 @@ export interface DimStyleTabLayout {
   readonly groups: readonly DimStyleGroupSpec[];
 }
 
-const field = (key: DimStyleField, control?: 'unitFormat'): DimStyleFieldEntry =>
-  control === 'unitFormat'
-    ? Object.freeze({ kind: 'field', field: key, control })
-    : Object.freeze({ kind: 'field', field: key });
+const field = (
+  key: DimStyleField,
+  control?: 'unitFormat',
+  noteKey?: string,
+): DimStyleFieldEntry =>
+  Object.freeze({
+    kind: 'field',
+    field: key,
+    ...(control === undefined ? {} : { control }),
+    ...(noteKey === undefined ? {} : { noteKey }),
+  });
 
 /** The DIMPOST prefix/suffix pair (one stored template around `<>`). */
 const postfixField = (): DimStyleFieldEntry =>
@@ -113,6 +150,7 @@ const selectField = (
   key: DimStyleField,
   optionSource: 'linetype' | 'lineweight' | 'block' | 'fixed',
   options?: readonly { readonly value: string; readonly labelKey: string }[],
+  noteKey?: string,
 ): DimStyleFieldEntry =>
   Object.freeze({
     kind: 'field',
@@ -120,6 +158,7 @@ const selectField = (
     control: 'select',
     optionSource,
     ...(options === undefined ? {} : { options: Object.freeze([...options]) }),
+    ...(noteKey === undefined ? {} : { noteKey }),
   });
 
 const pending = (
@@ -156,6 +195,27 @@ const textFrame = (): DimStyleTextFrameEntry =>
 const layoutFactor = (): DimStyleLayoutFactorEntry =>
   Object.freeze({ kind: 'layoutFactor', fields: Object.freeze(['linearFactor'] as DimStyleField[]) });
 
+const textFill = (): DimStyleTextFillEntry =>
+  Object.freeze({
+    kind: 'textFill',
+    fields: Object.freeze(['textFill', 'textFillColor'] as DimStyleField[]),
+    noteKey: 'dim_style.note.textFill',
+  });
+
+const textPlacement = (): DimStyleTextPlacementEntry =>
+  Object.freeze({
+    kind: 'textPlacement',
+    fields: Object.freeze(['textMove'] as DimStyleField[]),
+    noteKey: 'dim_style.note.textPlacement',
+  });
+
+const angularZeroSuppression = (): DimStyleAngularZeroSuppressionEntry =>
+  Object.freeze({
+    kind: 'angularZeroSuppression',
+    fields: Object.freeze(['angularZeroSuppression'] as DimStyleField[]),
+    noteKey: 'dim_style.note.angularUnits',
+  });
+
 export const DIM_STYLE_TAB_LAYOUT: readonly DimStyleTabLayout[] = Object.freeze([
   Object.freeze({
     id: 'lines',
@@ -187,8 +247,8 @@ export const DIM_STYLE_TAB_LAYOUT: readonly DimStyleTabLayout[] = Object.freeze(
           field('suppressExt2'),
           field('extBeyond'),
           field('extOffset'),
-          pending('fixedLengthExt', 'dim_style.pending.fixed_length', 'checkbox', { variable: 'DIMFXLON' }),
-          pending('fixedLengthExtLength', 'dim_style.pending.fixed_length_value', 'input', { variable: 'DIMFXL', reference: '1.0000' }),
+          field('fixedLengthExt', undefined, 'dim_style.note.fixedLengthExt'),
+          field('fixedLengthExtLength'),
         ]),
       }),
     ]),
@@ -233,7 +293,7 @@ export const DIM_STYLE_TAB_LAYOUT: readonly DimStyleTabLayout[] = Object.freeze(
         id: 'radius_jog',
         labelKey: 'dim_style.group.radius_jog',
         entries: Object.freeze([
-          pending('radiusJogAngle', 'dim_style.pending.radius_jog_angle', 'input', { variable: 'DIMJOGANG', reference: '45' }),
+          field('radiusJogAngle', undefined, 'dim_style.note.radiusJogAngle'),
         ]),
       }),
       Object.freeze({
@@ -255,7 +315,7 @@ export const DIM_STYLE_TAB_LAYOUT: readonly DimStyleTabLayout[] = Object.freeze(
         entries: Object.freeze([
           field('textStyleName'),
           field('textColor'),
-          pending('fillColor', 'dim_style.pending.fill_color', 'select', { variable: 'DIMTFILL' }),
+          textFill(),
           field('textHeight'),
           field('textFractionScale'),
           textFrame(),
@@ -267,7 +327,7 @@ export const DIM_STYLE_TAB_LAYOUT: readonly DimStyleTabLayout[] = Object.freeze(
         entries: Object.freeze([
           field('textVertical'),
           field('textJustification'),
-          pending('viewDirection', 'dim_style.pending.view_direction', 'select', { variable: 'DIMTXTDIRECTION' }),
+          selectField('textDirection', 'fixed', DIM_STYLE_TEXT_DIRECTION_OPTIONS, 'dim_style.note.textDirection'),
           field('textGap'),
           field('textVerticalPosition'),
         ]),
@@ -290,21 +350,14 @@ export const DIM_STYLE_TAB_LAYOUT: readonly DimStyleTabLayout[] = Object.freeze(
         labelKey: 'dim_style.group.fit_options',
         entries: Object.freeze([
           fitOptions(),
-          pending('suppressArrows', 'dim_style.pending.suppress_arrows', 'checkbox', { variable: 'DIMSOXD' }),
+          field('suppressOutsideArrows', undefined, 'dim_style.note.suppressOutsideArrows'),
         ]),
       }),
       Object.freeze({
         id: 'fit_text_placement',
         labelKey: 'dim_style.group.text_placement',
         entries: Object.freeze([
-          pending('fitTextPlacement', 'dim_style.pending.text_placement', 'radio-group', {
-            variable: 'DIMTMOVE',
-            options: Object.freeze([
-              Object.freeze({ labelKey: 'dim_style.text_placement.beside' }),
-              Object.freeze({ labelKey: 'dim_style.text_placement.with_leader' }),
-              Object.freeze({ labelKey: 'dim_style.text_placement.without_leader' }),
-            ]),
-          }),
+          textPlacement(),
         ]),
       }),
       Object.freeze({
@@ -320,7 +373,7 @@ export const DIM_STYLE_TAB_LAYOUT: readonly DimStyleTabLayout[] = Object.freeze(
         id: 'fine_tuning',
         labelKey: 'dim_style.group.fine_tuning',
         entries: Object.freeze([
-          pending('placeTextManually', 'dim_style.pending.place_text_manually', 'checkbox', { variable: 'DIMUPT' }),
+          field('placeTextManually', undefined, 'dim_style.note.placeTextManually'),
           field('textOutsideFlowLine'),
         ]),
       }),
@@ -363,16 +416,15 @@ export const DIM_STYLE_TAB_LAYOUT: readonly DimStyleTabLayout[] = Object.freeze(
         id: 'angular_dimensions',
         labelKey: 'dim_style.group.angular_dimensions',
         entries: Object.freeze([
-          pending('angularUnitFormat', 'dim_style.pending.angular_unit_format', 'select', { variable: 'DIMAUNIT', reference: 'Decimal Degrees' }),
-          pending('angularPrecision', 'dim_style.pending.angular_precision', 'input', { variable: 'DIMADEC', reference: '0' }),
+          selectField('angularUnitFormat', 'fixed', DIM_STYLE_ANGULAR_UNIT_FORMAT_OPTIONS, 'dim_style.note.angularUnits'),
+          field('angularDecimals'),
         ]),
       }),
       Object.freeze({
         id: 'angular_zero_suppression',
         labelKey: 'dim_style.group.zero_suppression',
         entries: Object.freeze([
-          pending('angularZeroLeading', 'dim_style.pending.zero_leading', 'checkbox', { variable: 'DIMAZIN' }),
-          pending('angularZeroTrailing', 'dim_style.pending.zero_trailing', 'checkbox', { variable: 'DIMAZIN' }),
+          angularZeroSuppression(),
         ]),
       }),
     ]),

@@ -258,6 +258,12 @@ impl DimensionDefinition {
 /// storing one without honouring it is not possible by construction; the B.2(b)
 /// "snapshot only" set lives in `cad-db`'s DIMSTYLE table instead.
 ///
+/// The 12 minor-71 Batch A1 DIMSTYLE fields (`DIMFXLON`/`DIMFXL`,
+/// `DIMJOGANG`, `DIMTFILL`/`DIMTFILLCLR`, `DIMTXTDIRECTION`, `DIMSOXD`,
+/// `DIMTMOVE`, `DIMUPT`, `DIMAUNIT`/`DIMADEC`/`DIMAZIN`) are likewise
+/// **stored-only** in `cad-db`: they are absent from this snapshot and do not
+/// change the synthesized display.
+///
 /// `DIMSCALE` (group 40) is not a field: it is already baked into the scaled
 /// sizes (`arrow_size`, `ext_offset`, `ext_beyond`, `text_height`, `text_gap`,
 /// `center_mark`) at resolve time, exactly as AutoCAD scales them.

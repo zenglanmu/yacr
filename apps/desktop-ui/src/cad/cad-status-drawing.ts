@@ -249,6 +249,36 @@ export interface CadDimStyleStatus {
   readonly arrowBlock2?: string;
   /** `DIMLDRBLK` leader arrowhead block name (`''` = built-in arrow). */
   readonly leaderArrowBlock?: string;
+  /**
+   * Batch A1 stored-only fields (`.ymodel` minor 71). Every one is absent on an
+   * older host and strictly validated when present; the host stores and
+   * round-trips them, but the synthesized dimension display does not consume
+   * them yet.
+   */
+  /** `DIMFXLON` fixed-length extension lines enabled. */
+  readonly fixedLengthExt?: boolean;
+  /** `DIMFXL` fixed extension-line length (`1.0` by default, strictly positive). */
+  readonly fixedLengthExtLength?: number;
+  /** `DIMJOGANG` radius jog angle in degrees (`5..=90`, `45` by default). */
+  readonly radiusJogAngle?: number;
+  /** `DIMTFILL` text background fill mode (`0..=2`). */
+  readonly textFill?: number;
+  /** `DIMTFILLCLR` text background fill ACI colour (`0..=256`). */
+  readonly textFillColor?: number;
+  /** `DIMTXTDIRECTION` text view direction (`false` = left-to-right). */
+  readonly textDirection?: boolean;
+  /** `DIMSOXD` suppress arrows when they do not fit. */
+  readonly suppressOutsideArrows?: boolean;
+  /** `DIMTMOVE` text movement mode (`0..=2`). */
+  readonly textMove?: number;
+  /** `DIMUPT` user-positioned text. */
+  readonly placeTextManually?: boolean;
+  /** `DIMAUNIT` angular unit format (`0..=3`). */
+  readonly angularUnitFormat?: number;
+  /** `DIMADEC` angular precision (`-1..=8`). */
+  readonly angularDecimals?: number;
+  /** `DIMAZIN` angle zero suppression (`0..=3`). */
+  readonly angularZeroSuppression?: number;
 }
 
 /**

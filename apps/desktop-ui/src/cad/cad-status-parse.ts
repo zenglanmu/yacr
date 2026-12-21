@@ -11,6 +11,7 @@ import { parseTableCellBlock } from './cad-status-parse-table.ts';
 import { isInsertAttributeProperties, isInsertAttributeText } from './cad-status-parse-attributes.ts';
 import { isValidStyleUsage } from './cad-status-parse-styles.ts';
 import { isMLeaderStyleStatus } from './cad-status-parse-mleader-style.ts';
+import { isDimStyleStatus } from './cad-status-parse-dim-style.ts';
 import { parseCadNavigation } from './navigation.ts';
 import { parseOpenProgress, parseOpenSummary } from './open-progress.ts';
 import { parseSceneLoad } from './scene-load.ts';
@@ -437,57 +438,6 @@ function isImageAdjust(value: unknown): boolean {
     && percent(adjust.contrast)
     && percent(adjust.fade)
     && typeof adjust.monochrome === 'boolean';
-}
-
-/** Whether `value` is one well-formed `dimStyles[]` row. */
-function isDimStyleStatus(value: unknown): boolean {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
-  const style = value as Record<string, unknown>;
-  const finite = (raw: unknown): boolean => typeof raw === 'number' && Number.isFinite(raw);
-  const integer = (raw: unknown): boolean =>
-    typeof raw === 'number' && Number.isSafeInteger(raw) && raw >= -32768 && raw <= 32767;
-  return typeof style.name === 'string' && style.name.trim().length > 0
-    && typeof style.current === 'boolean'
-    && isValidStyleUsage(style)
-    && finite(style.textHeight) && finite(style.arrowSize)
-    && finite(style.extOffset) && finite(style.extBeyond)
-    && finite(style.textGap) && finite(style.scale)
-    && nonNegativeInteger(style.decimals)
-    && finite(style.centerMark) && finite(style.linearFactor)
-    && finite(style.rounding)
-    && typeof style.textStyleName === 'string'
-    && (style.textVertical === undefined
-      || (nonNegativeInteger(style.textVertical) && (style.textVertical as number) <= 4))
-    && (style.postfix === undefined || typeof style.postfix === 'string')
-    && (style.suppressExt1 === undefined || typeof style.suppressExt1 === 'boolean')
-    && (style.suppressExt2 === undefined || typeof style.suppressExt2 === 'boolean')
-    && (style.suppressDim1 === undefined || typeof style.suppressDim1 === 'boolean')
-    && (style.suppressDim2 === undefined || typeof style.suppressDim2 === 'boolean')
-    && (style.textVerticalPosition === undefined || finite(style.textVerticalPosition))
-    && (style.zeroSuppression === undefined || integer(style.zeroSuppression))
-    && (style.linearUnitFormat === undefined || integer(style.linearUnitFormat))
-    && (style.decimalSeparator === undefined || integer(style.decimalSeparator))
-    && (style.textJustification === undefined || integer(style.textJustification))
-    && (style.textInsideHorizontal === undefined || typeof style.textInsideHorizontal === 'boolean')
-    && (style.textOutsideHorizontal === undefined || typeof style.textOutsideHorizontal === 'boolean')
-    && (style.textFit === undefined || integer(style.textFit))
-    && (style.textInsideExtensions === undefined || typeof style.textInsideExtensions === 'boolean')
-    && (style.textOutsideFlowLine === undefined || typeof style.textOutsideFlowLine === 'boolean')
-    && (style.dimLineColor === undefined || integer(style.dimLineColor))
-    && (style.extLineColor === undefined || integer(style.extLineColor))
-    && (style.textColor === undefined || integer(style.textColor))
-    && (style.dimLineExtension === undefined || finite(style.dimLineExtension))
-    && (style.dimLineIncrement === undefined || finite(style.dimLineIncrement))
-    && (style.continueMode === undefined || typeof style.continueMode === 'boolean')
-    && (style.dimLineLinetype === undefined || typeof style.dimLineLinetype === 'string')
-    && (style.dimLineLineweight === undefined || typeof style.dimLineLineweight === 'string')
-    && (style.extLineLineweight === undefined || typeof style.extLineLineweight === 'string')
-    && (style.textFractionScale === undefined || finite(style.textFractionScale))
-    && (style.fractionFormat === undefined || integer(style.fractionFormat))
-    && (style.arcLengthSymbol === undefined || integer(style.arcLengthSymbol))
-    && (style.arrowBlock1 === undefined || typeof style.arrowBlock1 === 'string')
-    && (style.arrowBlock2 === undefined || typeof style.arrowBlock2 === 'string')
-    && (style.leaderArrowBlock === undefined || typeof style.leaderArrowBlock === 'string');
 }
 
 /** Whether `value` is one well-formed `textStyles[]` row. */

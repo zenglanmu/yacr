@@ -13,9 +13,140 @@ use acadrust::tables::DimStyle;
 
 /// Map an acadrust `DimStyle` to the database DIMSTYLE table entry, carrying the
 /// full B.2(a) display-driving set and the B.2(b) snapshot-only set (ADR 0017
-/// B.2). Every field is copied verbatim; the resolution to a display snapshot
-/// happens in [`cad_db::DimStyle::resolved`].
-pub(crate) fn db_dim_style(style: &DimStyle, id: DimStyleId) -> cad_db::DimStyle {
+/// B.2) plus the 12 stored-only Batch A1 fields (minor 71). The resolution to a
+/// display snapshot happens in [`cad_db::DimStyle::resolved`].
+///
+/// A Batch A1 field whose source value is outside the range the modify grammar
+/// accepts is stored as its pinned default and reported through `diagnostics`,
+/// never clamped or silently kept: `DIMFXL` must be positive, `DIMJOGANG` in
+/// `5..=90` degrees (acadrust holds radians), `DIMTFILL` `0..=2`, `DIMTFILLCLR`
+/// `0..=256`, `DIMTMOVE` `0..=2`, `DIMAUNIT` `0..=3`, `DIMADEC` `-1..=8` and
+/// `DIMAZIN` `0..=3`. The DWG-only `DIMTFILLCLR` true-colour override is not
+/// stored and is reported when present.
+pub(crate) fn db_dim_style(
+    style: &DimStyle,
+    id: DimStyleId,
+    diagnostics: &mut Vec<(&'static str, String)>,
+) -> cad_db::DimStyle {
+    // Batch A1 stored-only fields (minor 71). `DIMJOGANG` is stored in degrees
+    // while acadrust holds radians; an out-of-range source value falls back to
+    // the pinned default with a diagnostic instead of letting the upstream DXF
+    // writer silently clamp it on export.
+    let fixed_length_ext_length = if style.dimfxl.is_finite() && style.dimfxl > 0.0 {
+        style.dimfxl
+    } else {
+        diagnostics.push((
+            "import.dimstyle_invalid_fixed_length",
+            format!(
+                "dimension style '{}': DIMFXL 49 is {:?}, which must be strictly positive; the \
+                 pinned 1.0 default is stored",
+                style.name, style.dimfxl
+            ),
+        ));
+        1.0
+    };
+    let jog_degrees = style.dimjogang.to_degrees();
+    let radius_jog_angle = if jog_degrees.is_finite() && (5.0..=90.0).contains(&jog_degrees) {
+        jog_degrees
+    } else {
+        diagnostics.push((
+            "import.dimstyle_invalid_jog_angle",
+            format!(
+                "dimension style '{}': DIMJOGANG 50 is {:?} degrees, outside 5..=90; the pinned \
+                 45 degree default is stored",
+                style.name, jog_degrees
+            ),
+        ));
+        45.0
+    };
+    let text_fill = if (0..=2).contains(&style.dimtfill) {
+        style.dimtfill
+    } else {
+        diagnostics.push((
+            "import.dimstyle_invalid_text_fill",
+            format!(
+                "dimension style '{}': DIMTFILL 69 is {}, outside 0..=2; the pinned 0 default is \
+                 stored",
+                style.name, style.dimtfill
+            ),
+        ));
+        0
+    };
+    let text_fill_color = if (0..=256).contains(&style.dimtfillclr) {
+        style.dimtfillclr
+    } else {
+        diagnostics.push((
+            "import.dimstyle_invalid_text_fill_color",
+            format!(
+                "dimension style '{}': DIMTFILLCLR 70 is {}, outside 0..=256; the pinned 0 \
+                 default is stored",
+                style.name, style.dimtfillclr
+            ),
+        ));
+        0
+    };
+    if style.dimtfillclr_true_color.is_some() {
+        diagnostics.push((
+            "import.dimstyle_text_fill_true_color_dropped",
+            format!(
+                "dimension style '{}': the source DIMTFILLCLR true-colour override is DWG-only \
+                 and not stored; only the ACI index {text_fill_color} is kept",
+                style.name
+            ),
+        ));
+    }
+    let text_move = if (0..=2).contains(&style.dimtmove) {
+        style.dimtmove
+    } else {
+        diagnostics.push((
+            "import.dimstyle_invalid_text_move",
+            format!(
+                "dimension style '{}': DIMTMOVE 279 is {}, outside 0..=2; the pinned 0 default \
+                 is stored",
+                style.name, style.dimtmove
+            ),
+        ));
+        0
+    };
+    let angular_unit_format = if (0..=3).contains(&style.dimaunit) {
+        style.dimaunit
+    } else {
+        diagnostics.push((
+            "import.dimstyle_invalid_angular_unit_format",
+            format!(
+                "dimension style '{}': DIMAUNIT 275 is {}, outside 0..=3; the pinned 0 default \
+                 is stored",
+                style.name, style.dimaunit
+            ),
+        ));
+        0
+    };
+    let angular_decimals = if (-1..=8).contains(&style.dimadec) {
+        style.dimadec
+    } else {
+        diagnostics.push((
+            "import.dimstyle_invalid_angular_decimals",
+            format!(
+                "dimension style '{}': DIMADEC 179 is {}, outside -1..=8; the pinned 0 default \
+                 is stored",
+                style.name, style.dimadec
+            ),
+        ));
+        0
+    };
+    let angular_zero_suppression = if (0..=3).contains(&style.dimazin) {
+        style.dimazin
+    } else {
+        diagnostics.push((
+            "import.dimstyle_invalid_angular_zero_suppression",
+            format!(
+                "dimension style '{}': DIMAZIN 79 is {}, outside 0..=3; the pinned 0 default is \
+                 stored",
+                style.name, style.dimazin
+            ),
+        ));
+        0
+    };
     cad_db::DimStyle {
         id,
         name: style.name.clone(),
@@ -69,6 +200,18 @@ pub(crate) fn db_dim_style(style: &DimStyle, id: DimStyleId) -> cad_db::DimStyle
         // cannot be recovered on import; the built-in arrow is the declared
         // fallback.
         leader_arrow_block: String::new(),
+        fixed_length_ext: style.dimfxlon,
+        fixed_length_ext_length,
+        radius_jog_angle,
+        text_fill,
+        text_fill_color,
+        text_direction: style.dimtxtdirection,
+        suppress_outside_arrows: style.dimsoxd,
+        text_move,
+        place_text_manually: style.dimupt,
+        angular_unit_format,
+        angular_decimals,
+        angular_zero_suppression,
     }
 }
 
@@ -96,7 +239,16 @@ impl ImporterBuilder<'_> {
     pub(crate) fn read_dim_styles(&mut self) -> CadResult<()> {
         for (index, style) in self.acad.dim_styles.iter().enumerate() {
             let id = DimStyleId(index as u128);
-            self.builder.insert_dim_style(db_dim_style(style, id))?;
+            let mut diagnostics: Vec<(&'static str, String)> = Vec::new();
+            let row = db_dim_style(style, id, &mut diagnostics);
+            for (code, message) in diagnostics {
+                self.diagnostics.push(Diagnostic {
+                    object: None,
+                    code: code.into(),
+                    message,
+                });
+            }
+            self.builder.insert_dim_style(row)?;
         }
         Ok(())
     }
@@ -110,7 +262,7 @@ impl ImporterBuilder<'_> {
         let text_style = self.style_id(&text_style_name);
         let text_font = self.style_font(&text_style_name);
         let entry = match self.acad.dim_styles.get(name) {
-            Some(style) => db_dim_style(style, DimStyleId(0)),
+            Some(style) => db_dim_style(style, DimStyleId(0), &mut Vec::new()),
             None => cad_db::DimStyle::standard_metric(DimStyleId(0)),
         };
         entry.resolved(text_style_name, text_style, text_font)

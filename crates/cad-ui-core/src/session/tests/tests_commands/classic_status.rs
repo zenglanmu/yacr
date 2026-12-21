@@ -388,6 +388,18 @@ fn dim_styles_project_the_table_and_the_session_current_flag() {
     detail.arrow_block_1 = "PART".into();
     detail.arrow_block_2 = String::new();
     detail.leader_arrow_block = "PART".into();
+    detail.fixed_length_ext = true;
+    detail.fixed_length_ext_length = 2.0;
+    detail.radius_jog_angle = 60.0;
+    detail.text_fill = 2;
+    detail.text_fill_color = 3;
+    detail.text_direction = true;
+    detail.suppress_outside_arrows = true;
+    detail.text_move = 2;
+    detail.place_text_manually = true;
+    detail.angular_unit_format = 3;
+    detail.angular_decimals = 4;
+    detail.angular_zero_suppression = 3;
     builder.insert_dim_style(standard).unwrap();
     builder.insert_dim_style(detail).unwrap();
     let drawing = builder.finish().expect("dimstyle fixture builds");
@@ -455,6 +467,31 @@ fn dim_styles_project_the_table_and_the_session_current_flag() {
     assert_eq!(value["dimStyles"][1]["arrowBlock1"], "PART");
     assert_eq!(value["dimStyles"][1]["arrowBlock2"], "");
     assert_eq!(value["dimStyles"][1]["leaderArrowBlock"], "PART");
+    // Batch A1 stored-only fields (minor 71) project verbatim.
+    assert!(status.dim_styles[1].fixed_length_ext);
+    assert_eq!(status.dim_styles[1].fixed_length_ext_length, 2.0);
+    assert_eq!(status.dim_styles[1].radius_jog_angle, 60.0);
+    assert_eq!(status.dim_styles[1].text_fill, 2);
+    assert_eq!(status.dim_styles[1].text_fill_color, 3);
+    assert!(status.dim_styles[1].text_direction);
+    assert!(status.dim_styles[1].suppress_outside_arrows);
+    assert_eq!(status.dim_styles[1].text_move, 2);
+    assert!(status.dim_styles[1].place_text_manually);
+    assert_eq!(status.dim_styles[1].angular_unit_format, 3);
+    assert_eq!(status.dim_styles[1].angular_decimals, 4);
+    assert_eq!(status.dim_styles[1].angular_zero_suppression, 3);
+    assert_eq!(value["dimStyles"][1]["fixedLengthExt"], true);
+    assert_eq!(value["dimStyles"][1]["fixedLengthExtLength"], 2.0);
+    assert_eq!(value["dimStyles"][1]["radiusJogAngle"], 60.0);
+    assert_eq!(value["dimStyles"][1]["textFill"], 2);
+    assert_eq!(value["dimStyles"][1]["textFillColor"], 3);
+    assert_eq!(value["dimStyles"][1]["textDirection"], true);
+    assert_eq!(value["dimStyles"][1]["suppressOutsideArrows"], true);
+    assert_eq!(value["dimStyles"][1]["textMove"], 2);
+    assert_eq!(value["dimStyles"][1]["placeTextManually"], true);
+    assert_eq!(value["dimStyles"][1]["angularUnitFormat"], 3);
+    assert_eq!(value["dimStyles"][1]["angularDecimals"], 4);
+    assert_eq!(value["dimStyles"][1]["angularZeroSuppression"], 3);
 }
 
 #[test]
