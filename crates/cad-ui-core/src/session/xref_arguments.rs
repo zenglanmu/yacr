@@ -7,13 +7,17 @@
 //! quote-aware: `-XREF RELOAD "SITE PLAN" OTHER` yields the names `SITE PLAN`
 //! and `OTHER`, `-XREF PATH "SITE PLAN" "refs\new.dwg"` yields the name and new
 //! path, and `-XREF ATTACH "SITE PLAN" "refs\site plan.dwg" OVERLAY SCALE 2
-//! ROTATE 30 INSERT 1 2` yields the typed new reference. Unbalanced quotes, a
-//! missing option keyword, an unknown or duplicated option, an empty name/path,
-//! a non-numeric/non-finite scale/rotation/insertion token or extra tokens after
-//! a PATH pair are refused before IPC with the stable
+//! ROTATE 30 INSERT 1 2` yields the typed new reference. `SCALE` also accepts
+//! three per-axis values (`SCALE 2 3 4`), and `INSERT` accepts an optional
+//! third coordinate (`INSERT 1 2 3`); the one-value and two-value spellings
+//! stay the original uniform / `Z = 0` forms. Unbalanced quotes, a missing
+//! option keyword, an unknown or duplicated option, an empty name/path, a
+//! non-numeric/non-finite scale/rotation/insertion token, a two-value `SCALE`
+//! (neither uniform nor per-axis) or extra tokens after a PATH pair are refused
+//! before IPC with the stable
 //! `xref.detach_invalid_argument` reason and write nothing. The keywords are
 //! case-insensitive and may be abbreviated to their first letter (`D`, `U`, `R`,
-//! `P`, `A`), like the classic command-line prompt. Every semantic refusal
+//! `P`, `B`, `A`), like the classic command-line prompt. Every semantic refusal
 //! (unknown/ambiguous/already/nested/locked/cycle/bad scale range/...) stays in
 //! the application layer.
 //!
@@ -46,15 +50,15 @@ pub enum DashXrefArgument {
     Reload(Vec<String>),
     /// `-XREF PATH <name> <newpath>` (or the `P` abbreviation).
     Path { name: String, path: String },
-    /// `-XREF ATTACH <name> <path> [ATTACH|OVERLAY] [SCALE s] [ROTATE deg]
-    /// [INSERT x y]` (or the `A` abbreviation).
+    /// `-XREF ATTACH <name> <path> [ATTACH|OVERLAY] [SCALE s | SCALE sx sy sz]
+    /// [ROTATE deg] [INSERT x y [z]]` (or the `A` abbreviation).
     Attach {
         name: String,
         path: String,
         overlay: bool,
-        scale: f64,
+        scale: [f64; 3],
         rotation_degrees: f64,
-        insertion: [f64; 2],
+        insertion: [f64; 3],
     },
 }
 
@@ -87,9 +91,9 @@ pub fn parse_dash_xref_argument(argument: &str) -> Option<DashXrefArgument> {
             return None;
         }
         let mut overlay = false;
-        let mut scale = 1.0_f64;
+        let mut scale = [1.0_f64, 1.0_f64, 1.0_f64];
         let mut rotation_degrees = 0.0_f64;
-        let mut insertion = [0.0_f64, 0.0_f64];
+        let mut insertion = [0.0_f64, 0.0_f64, 0.0_f64];
         let mut type_seen = false;
         let mut scale_seen = false;
         let mut rotate_seen = false;
@@ -115,13 +119,34 @@ pub fn parse_dash_xref_argument(argument: &str) -> Option<DashXrefArgument> {
                 if scale_seen || index + 1 >= tokens.len() {
                     return None;
                 }
-                let value: f64 = tokens[index + 1].trim().parse().ok()?;
-                if !value.is_finite() {
+                let first: f64 = tokens[index + 1].trim().parse().ok()?;
+                if !first.is_finite() {
                     return None;
                 }
-                scale = value;
+                // One value is the original uniform form; three values are the
+                // per-axis form. Two values are neither and are refused.
+                let mut values = 1;
+                while values < 3 && index + 1 + values < tokens.len() {
+                    match tokens[index + 1 + values].trim().parse::<f64>() {
+                        Ok(value) if value.is_finite() => values += 1,
+                        _ => break,
+                    }
+                }
+                if values == 2 {
+                    return None;
+                }
+                if values == 1 {
+                    scale = [first, first, first];
+                } else {
+                    let second: f64 = tokens[index + 2].trim().parse().ok()?;
+                    let third: f64 = tokens[index + 3].trim().parse().ok()?;
+                    if !second.is_finite() || !third.is_finite() {
+                        return None;
+                    }
+                    scale = [first, second, third];
+                }
                 scale_seen = true;
-                index += 2;
+                index += 1 + values;
             } else if keyword.eq_ignore_ascii_case("ROTATE") {
                 if rotate_seen || index + 1 >= tokens.len() {
                     return None;
@@ -142,9 +167,23 @@ pub fn parse_dash_xref_argument(argument: &str) -> Option<DashXrefArgument> {
                 if !x.is_finite() || !y.is_finite() {
                     return None;
                 }
-                insertion = [x, y];
+                // The optional third value is Z; the original two-value form
+                // keeps `Z = 0`. A non-numeric token after the pair is the next
+                // option keyword, not a Z value.
+                let mut z = 0.0_f64;
+                let mut consumed = 3;
+                if let Some(token) = tokens.get(index + 3) {
+                    if let Ok(value) = token.trim().parse::<f64>() {
+                        if !value.is_finite() {
+                            return None;
+                        }
+                        z = value;
+                        consumed = 4;
+                    }
+                }
+                insertion = [x, y, z];
                 insert_seen = true;
-                index += 3;
+                index += consumed;
             } else {
                 return None;
             }
@@ -192,7 +231,8 @@ pub fn invalid_dash_xref_argument_reason(text: &str) -> String {
     format!(
         "xref.detach_invalid_argument: -XREF takes DETACH <name...>, UNLOAD <name...>, BIND \
          <name...>, RELOAD <name...>, PATH <name> <newpath> or ATTACH <name> <path> \
-         [ATTACH|OVERLAY] [SCALE s] [ROTATE deg] [INSERT x y]; got `{}`. Nothing was changed.",
+         [ATTACH|OVERLAY] [SCALE s | SCALE sx sy sz] [ROTATE deg] [INSERT x y [z]]; got `{}`. \
+         Nothing was changed.",
         text.trim()
     )
 }

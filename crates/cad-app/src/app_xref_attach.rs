@@ -1,12 +1,12 @@
-//! `-XREF ATTACH <name> <path> [ATTACH|OVERLAY] [SCALE s] [ROTATE deg]
-//! [INSERT x y]`: create a new external reference at runtime.
+//! `-XREF ATTACH <name> <path> [ATTACH|OVERLAY] [SCALE s | SCALE sx sy sz]
+//! [ROTATE deg] [INSERT x y [z]]`: create a new external reference at runtime.
 //!
 //! The command reuses the runtime merge entry the open-time splice and
 //! `-XREF RELOAD`/`-XREF PATH` share, and lands **one revision / one
 //! `ChangeSet` / one undo step**:
 //!
 //! 1. validate the typed parameters before touching the host drawing (name /
-//!    path non-empty, finite positive uniform scale, finite rotation, finite
+//!    path non-empty, finite positive per-axis scales, finite rotation, finite
 //!    insertion point) and refuse a duplicate external-reference name or block
 //!    name with stable `xref.attach_*` codes;
 //! 2. require the host's external-reference read policy in the payload and
@@ -20,7 +20,7 @@
 //!    xref-dependent `<name>|...` layers, merged member entities, nested xref
 //!    rows, the new `tables/xrefs.json` row and one model-space placement
 //!    `INSERT` whose `SemanticGeometry::Insert.transform` is
-//!    `T(insertion) · Rz(rotation) · S(scale)`;
+//!    `T(insertion) · Rz(rotation) · S(sx, sy, sz)`;
 //! 4. only after every refusal point is passed does one combined batch create
 //!    the rows and record the undo entry (`XrefPatch` before `None` → after
 //!    `Some`). Undo removes the placement INSERT, members, namespaced blocks,
@@ -29,9 +29,12 @@
 //! The persisted xref row shape is unchanged (no new fields, no minor bump):
 //! `name`/`raw_path`/`resolved_path`/`block`/`overlay`/`depth`/`status`/
 //! `reason` already express an attachment, while insertion point, scale and
-//! rotation live in the placement `INSERT`'s transform. `SCALE` is one uniform
-//! factor applied to X/Y/Z; per-axis scale is not part of this grammar and is
-//! reported (`xref.attach_scale_uniform`). The new xref block base point is the
+//! rotation live in the placement `INSERT`'s transform. `SCALE s` fills all
+//! three axes with `s` (preserving the original one-value grammar) and
+//! `SCALE sx sy sz` applies independent factors; the uniform form is reported
+//! as `xref.attach_scale_uniform`, the per-axis form as
+//! `xref.attach_scale_axes`. `INSERT x y` keeps `Z = 0` and `INSERT x y z`
+//! places the reference on a Z coordinate. The new xref block base point is the
 //! origin because this build does not read the referenced drawing's `$INSBASE`
 //! (reported as `xref.attach_base_point_default`); no unit factor is applied.
 //!
@@ -63,7 +66,7 @@ use cad_history::{DrawingPatch, DrawingUndoRecord};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-/// Largest accepted `-XREF ATTACH` uniform scale, matching the `INSERT`
+/// Largest accepted `-XREF ATTACH` per-axis scale, matching the `INSERT`
 /// placement bound.
 const ATTACH_MAX_SCALE: f64 = 1.0e6;
 /// Largest accepted absolute `-XREF ATTACH` rotation, in degrees, matching the
@@ -116,11 +119,15 @@ impl Application {
                     .into(),
             ));
         }
-        if !spec.scale.is_finite() || spec.scale <= 0.0 || spec.scale > ATTACH_MAX_SCALE {
+        if spec
+            .scale
+            .iter()
+            .any(|value| !value.is_finite() || *value <= 0.0 || *value > ATTACH_MAX_SCALE)
+        {
             return Err(CadError::InvalidInput(format!(
-                "xref.attach_invalid_scale: -XREF ATTACH scale must be finite, positive and at \
-                 most {ATTACH_MAX_SCALE} (applied uniformly to X/Y/Z), got {}",
-                spec.scale
+                "xref.attach_invalid_scale: each -XREF ATTACH scale (X, Y and Z) must be finite, \
+                 positive and at most {ATTACH_MAX_SCALE}; got X={}, Y={}, Z={}",
+                spec.scale[0], spec.scale[1], spec.scale[2]
             )));
         }
         if !spec.rotation_degrees.is_finite()
@@ -134,7 +141,9 @@ impl Application {
         }
         if spec.insertion.iter().any(|value| !value.is_finite()) {
             return Err(CadError::InvalidInput(
-                "xref.attach_invalid_insert: -XREF ATTACH insertion point must be finite".into(),
+                "xref.attach_invalid_insert: -XREF ATTACH insertion point (X, Y and Z) must be \
+                 finite"
+                    .into(),
             ));
         }
         let drawing = document_drawing(self, command)?.as_ref().clone();
@@ -179,13 +188,13 @@ impl Application {
                  '{placement_layer_name}'; unlock the layer first"
             )));
         }
-        // `T(insertion) · Rz(rotation) · S(scale)` (block base point at the
+        // `T(insertion) · Rz(rotation) · S(sx, sy, sz)` (block base point at the
         // origin). Same convention as `INSERT` and the importer/exporter.
         let scale_transform = Transform3 {
             matrix: [
-                [spec.scale, 0.0, 0.0, 0.0],
-                [0.0, spec.scale, 0.0, 0.0],
-                [0.0, 0.0, spec.scale, 0.0],
+                [spec.scale[0], 0.0, 0.0, 0.0],
+                [0.0, spec.scale[1], 0.0, 0.0],
+                [0.0, 0.0, spec.scale[2], 0.0],
                 [0.0, 0.0, 0.0, 1.0],
             ],
         };
@@ -197,7 +206,7 @@ impl Application {
         let placement_transform = Transform3::translation(Point3 {
             x: spec.insertion[0],
             y: spec.insertion[1],
-            z: 0.0,
+            z: spec.insertion[2],
         })
         .matrix_mul(&rotation)
         .matrix_mul(&scale_transform);
@@ -413,13 +422,19 @@ impl Application {
         let placement_text = placement_entity_id
             .map(|id| format!("#{}", id.0))
             .unwrap_or_else(|| "<unknown>".to_string());
+        let uniform_scale = spec.scale[0] == spec.scale[1] && spec.scale[1] == spec.scale[2];
+        let scale_text = if uniform_scale {
+            format!("uniform scale {}", spec.scale[0])
+        } else {
+            format!("scale ({}, {}, {})", spec.scale[0], spec.scale[1], spec.scale[2])
+        };
         let mut diagnostics = merge_diagnostics;
         diagnostics.push(Diagnostic {
             object: placement_entity_id.map(|id| ObjectId(id.0)),
             code: "xref.attached".into(),
             message: format!(
                 "XREF: attached '{name}' from '{raw_path}' (resolved '{resolved_path}') as {} at \
-                 ({}, {}, 0) with uniform scale {} and rotation {} deg; new xref block {} now owns \
+                 ({}, {}, {}) with {scale_text} and rotation {} deg; new xref block {} now owns \
                  {member_count} member entity row(s) and placement INSERT {} on layer \
                  '{placement_layer_name}'",
                 if spec.overlay {
@@ -429,21 +444,31 @@ impl Application {
                 },
                 spec.insertion[0],
                 spec.insertion[1],
-                spec.scale,
+                spec.insertion[2],
                 spec.rotation_degrees,
                 block_text,
                 placement_text,
             ),
         });
-        diagnostics.push(Diagnostic {
-            object: None,
-            code: "xref.attach_scale_uniform".into(),
-            message: format!(
-                "XREF: SCALE is one uniform factor applied to X/Y/Z ({}); per-axis scale is not \
-                 part of `-XREF ATTACH`",
-                spec.scale
-            ),
-        });
+        if uniform_scale {
+            diagnostics.push(Diagnostic {
+                object: None,
+                code: "xref.attach_scale_uniform".into(),
+                message: format!(
+                    "XREF: SCALE is one uniform factor applied to X/Y/Z ({})",
+                    spec.scale[0]
+                ),
+            });
+        } else {
+            diagnostics.push(Diagnostic {
+                object: None,
+                code: "xref.attach_scale_axes".into(),
+                message: format!(
+                    "XREF: per-axis scale is applied to X/Y/Z ({}, {}, {})",
+                    spec.scale[0], spec.scale[1], spec.scale[2]
+                ),
+            });
+        }
         diagnostics.push(Diagnostic {
             object: None,
             code: "xref.attach_base_point_default".into(),

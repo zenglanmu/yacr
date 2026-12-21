@@ -20,13 +20,15 @@
 // Attach opens a dialog and submits `-XREF ATTACH "<name>" "<path>" ...`; it
 // succeeds only after the host accepted the command and a fresh row with the
 // name is present with status `loaded`, and the dialog closes and resets then.
-// Bind stays disabled in the panel (the host `-XREF BIND <name>` command is
-// available), so it keeps its reason; no action is faked.
+// Bind is offered on eligible loaded top-level rows: it confirms, submits
+// `-XREF BIND "<name>"`, and succeeds when the host accepted the command and
+// the target row is gone from the fresh rows; all other refusals are shown in
+// the host's own words. No action is faked.
 import React from 'react';
 import { Icon } from '../icons.tsx';
 import { IconButton } from './primitives.tsx';
 import { useI18n, useShell } from '../context.ts';
-import { REFERENCE_DISABLED_ACTIONS, referenceRows } from '../references/references.ts';
+import { referenceRows } from '../references/references.ts';
 import type { ReferenceRow } from '../references/references.ts';
 import { XrefDetachDialog } from '../references/XrefDetachDialog.tsx';
 import { useXrefDetach } from '../references/use-xref-detach.ts';
@@ -43,6 +45,9 @@ import { xrefChangePathRefusalKey } from '../references/xref-change-path.ts';
 import { XrefAttachDialog } from '../references/XrefAttachDialog.tsx';
 import { useXrefAttach } from '../references/use-xref-attach.ts';
 import { xrefAttachRefusalKey } from '../references/xref-attach.ts';
+import { XrefBindDialog } from '../references/XrefBindDialog.tsx';
+import { useXrefBind } from '../references/use-xref-bind.ts';
+import { xrefBindRefusalKey } from '../references/xref-bind.ts';
 
 /** The panel's `variant`: the desktop window, or the modal compact sheet. */
 export type ReferencesPanelVariant = 'window' | 'floating';
@@ -61,6 +66,8 @@ function ReferenceCard({
   onUnload,
   changePathRefusalKey,
   onChangePath,
+  bindRefusalKey,
+  onBind,
 }: {
   readonly row: ReferenceRow;
   readonly detachRefusalKey: string | null;
@@ -71,6 +78,8 @@ function ReferenceCard({
   readonly onUnload: () => void;
   readonly changePathRefusalKey: string | null;
   readonly onChangePath: () => void;
+  readonly bindRefusalKey: string | null;
+  readonly onBind: () => void;
 }) {
   const { t } = useI18n();
   const detachTitle = detachRefusalKey === null
@@ -85,6 +94,9 @@ function ReferenceCard({
   const changePathTitle = changePathRefusalKey === null
     ? t('references.action.change_path_name', { name: row.name })
     : t(changePathRefusalKey, { name: row.name });
+  const bindTitle = bindRefusalKey === null
+    ? t('references.action.bind_name', { name: row.name })
+    : t(bindRefusalKey, { name: row.name });
   return (
     <li className={`references__row is-${row.tone}`} data-status={row.status} data-kind={row.kind}>
       <div className="references__head">
@@ -135,6 +147,16 @@ function ReferenceCard({
         >
           {t('references.action.change_path')}
         </button>
+        <button
+          type="button"
+          className="references__row-action"
+          disabled={bindRefusalKey !== null}
+          title={bindTitle}
+          aria-label={t('references.action.bind_name', { name: row.name })}
+          onClick={onBind}
+        >
+          {t('references.action.bind')}
+        </button>
       </div>
       <div className="references__field">
         <span className="references__label">{t('references.label.kind')}</span>
@@ -181,7 +203,9 @@ export function ReferencesPanel({ variant = 'window' }: ReferencesPanelProps) {
   const unload = useXrefUnload();
   const changePath = useXrefChangePath();
   const attach = useXrefAttach();
-  const actionBusy = attach.busy || detach.busy || reload.busy || unload.busy || changePath.busy;
+  const bind = useXrefBind();
+  const actionBusy = attach.busy || detach.busy || reload.busy || unload.busy
+    || changePath.busy || bind.busy;
   const attachRefusalKey = xrefAttachRefusalKey({
     documentOpen: shell.documentOpen,
     busy: actionBusy,
@@ -230,6 +254,11 @@ export function ReferencesPanel({ variant = 'window' }: ReferencesPanelProps) {
                   busy: actionBusy,
                 })}
                 onChangePath={() => changePath.requestChangePath(row)}
+                bindRefusalKey={xrefBindRefusalKey(row, {
+                  documentOpen: shell.documentOpen,
+                  busy: actionBusy,
+                })}
+                onBind={() => bind.requestBind(row)}
               />
             ))}
           </ul>
@@ -248,16 +277,6 @@ export function ReferencesPanel({ variant = 'window' }: ReferencesPanelProps) {
           >
             {t('references.action.attach')}
           </button>
-          {REFERENCE_DISABLED_ACTIONS.map(action => (
-            <button
-              key={action.id}
-              type="button"
-              disabled
-              title={t(action.refusalKey)}
-            >
-              {t(action.labelKey)}
-            </button>
-          ))}
         </div>
       </footer>
       {attach.phase !== 'idle' ? (
@@ -331,6 +350,17 @@ export function ReferencesPanel({ variant = 'window' }: ReferencesPanelProps) {
           onNewPathChange={changePath.setNewPath}
           onConfirm={changePath.confirmChangePath}
           onClose={changePath.closeChangePath}
+        />
+      ) : null}
+      {bind.target !== null && bind.phase !== 'idle' ? (
+        <XrefBindDialog
+          name={bind.target.name}
+          phase={bind.phase}
+          failure={bind.failure}
+          command={bind.command}
+          pending={shell.pending}
+          onConfirm={bind.confirmBind}
+          onClose={bind.closeBind}
         />
       ) : null}
     </section>

@@ -13,15 +13,17 @@
 // instances stop displaying), Change Path (`-XREF PATH "<name>" "<newpath>"`,
 // which resolves, reads and merges the new source first and only then updates
 // the stored path, resolved path and content in one transaction/one undo step)
-// and Attach (`-XREF ATTACH "<name>" "<path>" ...`, which reads and merges a
-// new source and creates its row/instances in one transaction/one undo step)
-// are real host commands; the panels submit them through the one command
-// funnel and re-read the host rows. This module itself never resolves a path,
-// never retries a load, never mutates a row and never invents a
-// detached/reloaded/unloaded/path-changed/attached result: bind stays disabled
-// in the panels while the host `-XREF BIND <name>` command is available. A
-// row's `status` is a closed machine value; the panel words it from the catalog
-// and keeps the host's stable reason code visible instead of inventing prose.
+// Attach (`-XREF ATTACH "<name>" "<path>" ...`, which reads and merges a new
+// source and creates its row/instances in one transaction/one undo step) and
+// Bind (`-XREF BIND "<name>"`, which renames the reference's namespaced blocks
+// and xref-dependent layers to local names and removes its row in one
+// transaction/one undo step) are real host commands too; the panels submit
+// every action through the one command funnel and re-read the host rows. This
+// module itself never resolves a path, never retries a load, never mutates a
+// row and never invents a detached/reloaded/unloaded/path-changed/attached/
+// bound result. A row's `status` is a closed machine value; the panel words it
+// from the catalog and keeps the host's stable reason code visible instead of
+// inventing prose.
 import { referencesOf } from '../cad/cad-status.ts';
 import type { CadReferenceKind, CadReferenceStatus, CadStatus } from '../cad/cad-status.ts';
 
@@ -156,8 +158,8 @@ export interface ReferenceAction {
    * The disabled reason; `null` for the live actions: Attach sends
    * `-XREF ATTACH "<name>" "<path>" ...` from its dialog, and the per-row
    * actions send `-XREF DETACH "<name>"`, `-XREF RELOAD "<name>"`,
-   * `-XREF UNLOAD "<name>"` and `-XREF PATH "<name>" "<newpath>"` through the
-   * host command funnel.
+   * `-XREF UNLOAD "<name>"`, `-XREF PATH "<name>" "<newpath>"` and
+   * `-XREF BIND "<name>"` through the host command funnel.
    */
   readonly refusalKey: string | null;
 }
@@ -165,18 +167,18 @@ export interface ReferenceAction {
 /**
  * Every action the References panel knows about.
  *
- * Attach is live through its dialog (see `xref-attach.ts`); Detach, Reload,
- * Unload and Change Path are live on eligible rows (see `xref-detach.ts`,
- * `xref-reload.ts`, `xref-unload.ts` and `xref-change-path.ts`); bind stays
- * disabled in the panel (the host `-XREF BIND <name>` command is available), so
- * it keeps its reason instead of faking a panel edit.
+ * Every action is live: Attach through its dialog (see `xref-attach.ts`);
+ * Detach, Reload, Unload, Change Path and Bind on eligible rows (see
+ * `xref-detach.ts`, `xref-reload.ts`, `xref-unload.ts`, `xref-change-path.ts`
+ * and `xref-bind.ts`). Bind is offered on loaded top-level rows; the host still
+ * judges every semantic refusal in its own words.
  */
 export const REFERENCE_ACTIONS: readonly ReferenceAction[] = Object.freeze([
   { id: 'attach', labelKey: 'references.action.attach', refusalKey: null },
   { id: 'detach', labelKey: 'references.action.detach', refusalKey: null },
   { id: 'reload', labelKey: 'references.action.reload', refusalKey: null },
   { id: 'unload', labelKey: 'references.action.unload', refusalKey: null },
-  { id: 'bind', labelKey: 'references.action.bind', refusalKey: 'references.refusal.bind' },
+  { id: 'bind', labelKey: 'references.action.bind', refusalKey: null },
   {
     id: 'change_path',
     labelKey: 'references.action.change_path',
@@ -184,7 +186,7 @@ export const REFERENCE_ACTIONS: readonly ReferenceAction[] = Object.freeze([
   },
 ]);
 
-/** The footer actions that stay disabled: only bind is disabled in the panel. */
+/** The actions that stay disabled: every References action is live now. */
 export interface DisabledReferenceAction extends ReferenceAction {
   readonly refusalKey: string;
 }
@@ -193,7 +195,7 @@ export const REFERENCE_DISABLED_ACTIONS: readonly DisabledReferenceAction[] = Ob
   REFERENCE_ACTIONS.filter((action): action is DisabledReferenceAction => action.refusalKey !== null),
 );
 
-/** One classic-panel action that remains disabled in this build. */
+/** One classic-panel action that remains disabled (none: all are live). */
 export interface ClassicXrefDisabledAction {
   readonly id: 'bind';
   readonly labelKey: string;
@@ -204,21 +206,13 @@ export interface ClassicXrefDisabledAction {
 /**
  * The classic panel's remaining disabled actions and their stable codes.
  *
- * Attach, Detach, Reload, Unload and Change Path are intentionally absent: they
- * are live through the shared dialog/row actions (`-XREF ATTACH` /
- * `-XREF DETACH "<name>"` / `-XREF RELOAD "<name>"` /
- * `-XREF UNLOAD "<name>"` / `-XREF PATH "<name>" "<newpath>"`), while bind
- * stays disabled in the panel (the host `-XREF BIND <name>` command is
- * available).
+ * Attach, Detach, Reload, Unload, Change Path and Bind are all live through the
+ * shared dialog/row actions (`-XREF ATTACH` / `-XREF DETACH "<name>"` /
+ * `-XREF RELOAD "<name>"` / `-XREF UNLOAD "<name>"` /
+ * `-XREF PATH "<name>" "<newpath>"` / `-XREF BIND "<name>"`), so the list is
+ * empty and the classic footer no longer renders a disabled placeholder.
  */
-export const CLASSIC_XREF_DISABLED_ACTIONS: readonly ClassicXrefDisabledAction[] = Object.freeze([
-  {
-    id: 'bind',
-    labelKey: 'classicxref.action.bind',
-    refusalKey: 'classicxref.refusal.bind',
-    code: 'classicxref.bind_unsupported',
-  },
-]);
+export const CLASSIC_XREF_DISABLED_ACTIONS: readonly ClassicXrefDisabledAction[] = Object.freeze([]);
 
 /** Project the host's rows; an absent block is an empty list, never invented. */
 export function referenceRows(status: Partial<CadStatus> | null | undefined): readonly ReferenceRow[] {

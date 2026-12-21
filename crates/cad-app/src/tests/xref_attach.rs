@@ -1,5 +1,5 @@
-//! `-XREF ATTACH <name> <path> [ATTACH|OVERLAY] [SCALE s] [ROTATE deg]
-//! [INSERT x y]` contracts.
+//! `-XREF ATTACH <name> <path> [ATTACH|OVERLAY] [SCALE s | SCALE sx sy sz]
+//! [ROTATE deg] [INSERT x y [z]]` contracts.
 //!
 //! Attach re-reads one referenced drawing through the host source policy and
 //! creates its rows in **one revision / one ChangeSet / one undo step**: the
@@ -7,7 +7,9 @@
 //! resolved paths), the new `<name>` xref block, the namespaced `<name>$0$...`
 //! blocks and `<name>|...` xref-dependent layers, the merged member entities and
 //! one model-space placement `INSERT` whose transform is
-//! `T(insertion) · Rz(rotation) · S(scale)`. Every refusal (duplicate name, block
+//! `T(insertion) · Rz(rotation) · S(sx, sy, sz)`. The multi-axis scale and
+//! three-dimensional insertion contracts live in the `axes` submodule. Every
+//! refusal (duplicate name, block
 //! collision, missing/corrupt/cycle/depth/budget source, bad parameters, viewer
 //! mode) leaves the drawing, revision and history untouched. Undo/redo and the
 //! snapshot/reopen path keep the row, members, layers and placement verbatim.
@@ -200,9 +202,9 @@ fn spec(name: &str, path: &str) -> XrefAttachSpec {
         name: name.to_string(),
         raw_path: path.to_string(),
         overlay: false,
-        scale: 1.0,
+        scale: [1.0, 1.0, 1.0],
         rotation_degrees: 0.0,
-        insertion: [0.0, 0.0],
+        insertion: [0.0, 0.0, 0.0],
     }
 }
 
@@ -485,9 +487,9 @@ fn attach_honors_overlay_scale_rotation_and_insertion_point() {
     let (mut app, mut session) = empty_host();
     let mut request = spec("SITE", "site.dxf");
     request.overlay = true;
-    request.scale = 2.0;
+    request.scale = [2.0, 2.0, 2.0];
     request.rotation_degrees = 90.0;
-    request.insertion = [10.0, 20.0];
+    request.insertion = [10.0, 20.0, 0.0];
     let outcome = attach(
         &mut app,
         &mut session,
@@ -821,14 +823,20 @@ fn attach_refuses_invalid_arguments_with_zero_writes() {
     let cases: Vec<(XrefAttachSpec, &'static str)> = vec![
         case("xref.attach_name_empty", |r| r.name = "  ".into()),
         case("xref.attach_path_empty", |r| r.raw_path = "  ".into()),
-        case("xref.attach_invalid_scale", |r| r.scale = 0.0),
-        case("xref.attach_invalid_scale", |r| r.scale = -1.0),
-        case("xref.attach_invalid_scale", |r| r.scale = 2.0e6),
+        case("xref.attach_invalid_scale", |r| r.scale = [0.0, 1.0, 1.0]),
+        case("xref.attach_invalid_scale", |r| r.scale = [1.0, -1.0, 1.0]),
+        case("xref.attach_invalid_scale", |r| r.scale = [1.0, 1.0, 2.0e6]),
+        case("xref.attach_invalid_scale", |r| {
+            r.scale = [1.0, f64::NAN, 1.0]
+        }),
         case("xref.attach_invalid_rotation", |r| {
             r.rotation_degrees = 2.0e6
         }),
         case("xref.attach_invalid_insert", |r| {
-            r.insertion = [f64::NAN, 0.0]
+            r.insertion = [f64::NAN, 0.0, 0.0]
+        }),
+        case("xref.attach_invalid_insert", |r| {
+            r.insertion = [0.0, 0.0, f64::INFINITY]
         }),
     ];
     for (request, expected) in cases {
@@ -984,3 +992,5 @@ fn attach_then_reload_change_path_unload_and_detach_interact() {
         placement_id
     );
 }
+
+mod axes;

@@ -154,7 +154,7 @@ fn refuses_missing_names_unbalanced_quotes_and_other_options() {
         None
     );
     assert_eq!(
-        parse_dash_xref_argument("ATTACH XREF-A new.dwg INSERT 1 2 3"),
+        parse_dash_xref_argument("ATTACH XREF-A new.dwg INSERT 1 2 3 4"),
         None
     );
     assert_eq!(
@@ -246,9 +246,9 @@ fn parses_attach_defaults_options_and_quotes() {
             name: "XREF-A".to_string(),
             path: "refs/base.dxf".to_string(),
             overlay: false,
-            scale: 1.0,
+            scale: [1.0, 1.0, 1.0],
             rotation_degrees: 0.0,
-            insertion: [0.0, 0.0],
+            insertion: [0.0, 0.0, 0.0],
         })
     );
     assert_eq!(
@@ -259,9 +259,9 @@ fn parses_attach_defaults_options_and_quotes() {
             name: "SITE PLAN".to_string(),
             path: "refs\\site plan.dwg".to_string(),
             overlay: true,
-            scale: 2.5,
+            scale: [2.5, 2.5, 2.5],
             rotation_degrees: -30.0,
-            insertion: [10.0, 20.0],
+            insertion: [10.0, 20.0, 0.0],
         })
     );
     assert_eq!(
@@ -270,10 +270,106 @@ fn parses_attach_defaults_options_and_quotes() {
             name: "A B".to_string(),
             path: "C".to_string(),
             overlay: false,
-            scale: 2.0,
+            scale: [2.0, 2.0, 2.0],
             rotation_degrees: 45.0,
-            insertion: [1.5, 2.5],
+            insertion: [1.5, 2.5, 0.0],
         })
+    );
+}
+
+#[test]
+fn parses_per_axis_scale_and_three_dimensional_insertion() {
+    // `SCALE sx sy sz` applies independent factors; `INSERT x y z` carries Z.
+    assert_eq!(
+        parse_dash_xref_argument("ATTACH SITE site.dxf SCALE 2 3 4 INSERT 10 20 30"),
+        Some(DashXrefArgument::Attach {
+            name: "SITE".to_string(),
+            path: "site.dxf".to_string(),
+            overlay: false,
+            scale: [2.0, 3.0, 4.0],
+            rotation_degrees: 0.0,
+            insertion: [10.0, 20.0, 30.0],
+        })
+    );
+    assert_eq!(
+        parse_dash_xref_argument(
+            "attach \"SITE PLAN\" \"refs\\site.dwg\" OVERLAY SCALE 0.5 1.5 2.5 ROTATE -30 \
+             INSERT -1.5 2.5 3.5"
+        ),
+        Some(DashXrefArgument::Attach {
+            name: "SITE PLAN".to_string(),
+            path: "refs\\site.dwg".to_string(),
+            overlay: true,
+            scale: [0.5, 1.5, 2.5],
+            rotation_degrees: -30.0,
+            insertion: [-1.5, 2.5, 3.5],
+        })
+    );
+    // The original uniform `SCALE s` fills all three axes; the original
+    // `INSERT x y` keeps `Z = 0`.
+    assert_eq!(
+        parse_dash_xref_argument("ATTACH SITE site.dxf SCALE 2 INSERT 1 2"),
+        Some(DashXrefArgument::Attach {
+            name: "SITE".to_string(),
+            path: "site.dxf".to_string(),
+            overlay: false,
+            scale: [2.0, 2.0, 2.0],
+            rotation_degrees: 0.0,
+            insertion: [1.0, 2.0, 0.0],
+        })
+    );
+    // Mixed per-axis scale with the two-value insertion and vice versa.
+    assert_eq!(
+        parse_dash_xref_argument("ATTACH SITE site.dxf SCALE 2 3 4 INSERT 1 2"),
+        Some(DashXrefArgument::Attach {
+            name: "SITE".to_string(),
+            path: "site.dxf".to_string(),
+            overlay: false,
+            scale: [2.0, 3.0, 4.0],
+            rotation_degrees: 0.0,
+            insertion: [1.0, 2.0, 0.0],
+        })
+    );
+    assert_eq!(
+        parse_dash_xref_argument("ATTACH SITE site.dxf INSERT 1 2 3 SCALE 2"),
+        Some(DashXrefArgument::Attach {
+            name: "SITE".to_string(),
+            path: "site.dxf".to_string(),
+            overlay: false,
+            scale: [2.0, 2.0, 2.0],
+            rotation_degrees: 0.0,
+            insertion: [1.0, 2.0, 3.0],
+        })
+    );
+    // Two values are neither the uniform nor the per-axis spelling; extra
+    // values after a complete option are unknown tokens.
+    assert_eq!(
+        parse_dash_xref_argument("ATTACH SITE site.dxf SCALE 2 3"),
+        None
+    );
+    assert_eq!(
+        parse_dash_xref_argument("ATTACH SITE site.dxf SCALE 2 3 4 5"),
+        None
+    );
+    assert_eq!(
+        parse_dash_xref_argument("ATTACH SITE site.dxf INSERT 1 2 3 4"),
+        None
+    );
+    assert_eq!(
+        parse_dash_xref_argument("ATTACH SITE site.dxf SCALE 2 3 NaN"),
+        None
+    );
+    assert_eq!(
+        parse_dash_xref_argument("ATTACH SITE site.dxf INSERT 1 2 NaN"),
+        None
+    );
+    assert_eq!(
+        parse_dash_xref_argument("ATTACH SITE site.dxf SCALE 2 3 4 SCALE 5 6 7"),
+        None
+    );
+    assert_eq!(
+        parse_dash_xref_argument("ATTACH SITE site.dxf INSERT 1 2 3 INSERT 4 5 6"),
+        None
     );
 }
 
@@ -332,6 +428,13 @@ fn typed_line_is_admitted_only_with_a_detach_or_unload_argument() {
         Some((
             DASH_XREF_SELECTOR,
             "A \"SITE PLAN\" \"refs\\site plan.dwg\" OVERLAY SCALE 2"
+        ))
+    );
+    assert_eq!(
+        typed_command_argument("-XREF ATTACH SITE site.dxf SCALE 2 3 4 INSERT 1 2 3"),
+        Some((
+            DASH_XREF_SELECTOR,
+            "ATTACH SITE site.dxf SCALE 2 3 4 INSERT 1 2 3"
         ))
     );
     // A bare `-XREF` stays a name-only command (the read-only report) and the

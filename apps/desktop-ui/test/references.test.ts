@@ -162,7 +162,7 @@ test('the References panel and the classic panel share the one referenceRows pro
   assert.ok(classic.includes('const rows = referenceRows(shell.status);'));
 });
 
-test('attach, detach, reload, unload and change path are live actions while bind stays disabled with an accurate reason', async () => {
+test('attach, detach, reload, unload, bind and change path are all live actions', async () => {
   assert.deepEqual(REFERENCE_ACTIONS.map(action => action.id), [
     'attach', 'detach', 'reload', 'unload', 'bind', 'change_path',
   ]);
@@ -181,11 +181,13 @@ test('attach, detach, reload, unload and change path are live actions while bind
   const attach = REFERENCE_ACTIONS.find(action => action.id === 'attach');
   assert.ok(attach, 'attach is declared');
   assert.equal(attach.refusalKey, null, 'attach is a live action through its dialog');
-  assert.deepEqual(REFERENCE_DISABLED_ACTIONS.map(action => action.id), ['bind']);
-  assert.deepEqual(CLASSIC_XREF_DISABLED_ACTIONS.map(action => action.id), ['bind']);
-  assert.deepEqual(CLASSIC_XREF_DISABLED_ACTIONS.map(action => action.code), [
-    'classicxref.bind_unsupported',
-  ]);
+  const bind = REFERENCE_ACTIONS.find(action => action.id === 'bind');
+  assert.ok(bind, 'bind is declared');
+  assert.equal(bind.refusalKey, null, 'bind is a live action through its dialog');
+  assert.deepEqual(REFERENCE_DISABLED_ACTIONS.map(action => action.id), [],
+    'no References footer action stays disabled');
+  assert.deepEqual(CLASSIC_XREF_DISABLED_ACTIONS.map(action => action.id), [],
+    'no classic footer action stays disabled');
   const en = await readCatalog('en');
   const zh = await readCatalog('zh-CN');
   for (const catalog of [en, zh]) {
@@ -200,45 +202,21 @@ test('attach, detach, reload, unload and change path are live actions while bind
   assert.match(en['references.actions.note'], /Detach/i);
   assert.match(en['references.actions.note'], /Reload/i);
   assert.match(en['references.actions.note'], /Unload/i);
-  assert.match(en['references.actions.note'], /Bind.*disabled/i);
-  assert.match(en['references.actions.note'], /-XREF BIND <name>` command is available/i);
-  assert.match(en['references.actions.note'], /no write API/i);
+  assert.match(en['references.actions.note'], /-XREF BIND "<name>"/);
+  assert.match(en['references.actions.note'], /SCALE sx sy sz/);
+  assert.match(en['references.actions.note'], /INSERT x y \[z\]/);
   assert.match(en['references.actions.note'], /-XREF DETACH/);
   assert.match(en['references.actions.note'], /-XREF RELOAD/);
   assert.match(en['references.actions.note'], /-XREF UNLOAD/);
   assert.match(zh['references.actions.note'], /拆离/);
   assert.match(zh['references.actions.note'], /重载/);
   assert.match(zh['references.actions.note'], /卸载/);
-  assert.match(zh['references.actions.note'], /绑定.*禁用/);
-  assert.match(zh['references.actions.note'], /-XREF BIND <name>` 命令可用/);
-  assert.match(zh['references.actions.note'], /写 API/);
+  assert.match(zh['references.actions.note'], /绑定/);
+  assert.match(zh['references.actions.note'], /-XREF BIND "<name>"/);
+  assert.match(zh['references.actions.note'], /SCALE sx sy sz/);
+  assert.match(zh['references.actions.note'], /INSERT x y \[z\]/);
   assert.match(zh['references.actions.note'], /-XREF RELOAD/);
   assert.match(zh['references.actions.note'], /-XREF UNLOAD/);
-  for (const action of REFERENCE_DISABLED_ACTIONS) {
-    for (const [locale, catalog] of [['en', en], ['zh-CN', zh]]) {
-      assert.equal(typeof catalog[action.labelKey], 'string', `${locale} missing ${action.labelKey}`);
-      assert.equal(typeof catalog[action.refusalKey], 'string', `${locale} missing ${action.refusalKey}`);
-      assert.doesNotMatch(catalog[action.refusalKey], /autocad|2024/i, `${locale} ${action.refusalKey}`);
-    }
-    assert.match(en[action.refusalKey], /-XREF BIND <name>/, action.refusalKey);
-    assert.match(en[action.refusalKey], /Bind/, action.refusalKey);
-    assert.match(zh[action.refusalKey], /-XREF BIND <name>/, action.refusalKey);
-    assert.match(zh[action.refusalKey], /绑定/, action.refusalKey);
-  }
-  for (const action of CLASSIC_XREF_DISABLED_ACTIONS) {
-    for (const [locale, catalog] of [['en', en], ['zh-CN', zh]]) {
-      assert.equal(typeof catalog[action.labelKey], 'string', `${locale} missing ${action.labelKey}`);
-      assert.equal(typeof catalog[action.refusalKey], 'string', `${locale} missing ${action.refusalKey}`);
-      assert.match(catalog[action.refusalKey], /-XREF BIND <name>/, `${locale} ${action.refusalKey}`);
-      assert.doesNotMatch(catalog[action.refusalKey], /autocad|2024/i, `${locale} ${action.refusalKey}`);
-    }
-    assert.match(en[action.refusalKey], /Bind/, action.refusalKey);
-    assert.match(zh[action.refusalKey], /绑定/, action.refusalKey);
-    assert.ok(en[action.refusalKey].startsWith(`${action.code}:`),
-      `${action.refusalKey} keeps its stable code`);
-    assert.ok(zh[action.refusalKey].startsWith(`${action.code}：`),
-      `${action.refusalKey} keeps its stable code`);
-  }
   for (const locale of ['en', 'zh-CN']) {
     const catalog = locale === 'en' ? en : zh;
     assert.equal(catalog['references.refusal.change_path'], undefined,
@@ -270,7 +248,12 @@ test('attach, detach, reload, unload and change path are live actions while bind
     assert.equal(catalog['classicxref.action.attach'], undefined,
       `${locale} no longer keeps the classic-only attach label`);
     assert.equal(typeof catalog['references.action.attach'], 'string');
-    assert.equal(typeof catalog['references.refusal.bind'], 'string');
+    assert.equal(catalog['references.refusal.bind'], undefined,
+      `${locale} no longer keeps the retired bind refusal key`);
+    assert.equal(catalog['classicxref.refusal.bind'], undefined,
+      `${locale} no longer keeps the retired classic bind refusal key`);
+    assert.equal(catalog['classicxref.action.bind'], undefined,
+      `${locale} no longer keeps the classic-only bind label`);
     assert.doesNotMatch(catalog['references.actions.note'], /autocad|2024/i);
     assert.doesNotMatch(catalog['classicxref.refusal.note'], /autocad|2024/i);
   }
@@ -288,6 +271,14 @@ test('attach, detach, reload, unload and change path are live actions while bind
       `${modulePath} no longer references the removed classicxref.attach_unsupported code`);
     assert.equal(text.includes('references.refusal.attach'), false,
       `${modulePath} no longer references the removed references.refusal.attach key`);
+    assert.equal(text.includes('references.refusal.bind'), false,
+      `${modulePath} no longer references the removed references.refusal.bind key`);
+    assert.equal(text.includes('classicxref.refusal.bind'), false,
+      `${modulePath} no longer references the removed classicxref.refusal.bind key`);
+    assert.equal(text.includes('classicxref.bind_unsupported'), false,
+      `${modulePath} no longer references the removed classicxref.bind_unsupported code`);
+    assert.equal(text.includes('no write API'), false,
+      `${modulePath} no longer says the panel has no write API`);
   }
   assert.equal(
     CLASSIC_XREF_DISABLED_ACTIONS.some(action => action.code === 'classicxref.unload_unsupported'),
@@ -312,18 +303,18 @@ test('the XREF command copy describes the real panel and the removed contradicti
   const zh = await readCatalog('zh-CN');
   assert.match(en['draw.kind.externalreferences.hint'], /References panel/i);
   assert.match(en['draw.kind.externalreferences.hint'], /RESOURCES/);
-  assert.match(en['draw.kind.externalreferences.hint'], /Bind.*disabled/i);
-  assert.match(en['draw.kind.externalreferences.hint'], /-XREF BIND <name>` command is available/i);
-  assert.match(en['draw.kind.externalreferences.hint'], /no write API/i);
+  assert.match(en['draw.kind.externalreferences.hint'], /-XREF BIND "<name>"/);
+  assert.doesNotMatch(en['draw.kind.externalreferences.hint'], /Bind.*disabled/i);
+  assert.doesNotMatch(en['draw.kind.externalreferences.hint'], /no write API/i);
   assert.match(en['draw.kind.externalreferences.hint'], /-XREF RELOAD/);
   assert.match(en['draw.kind.externalreferences.hint'], /-XREF UNLOAD/);
   assert.match(en['draw.kind.externalreferences.hint'], /-XREF PATH/);
   assert.doesNotMatch(en['draw.kind.externalreferences.hint'], /no External References palette/i);
   assert.match(en['draw.kind.externalreferencesclose.hint'], /closes the References panel/i);
   assert.match(zh['draw.kind.externalreferences.hint'], /外部引用面板/);
-  assert.match(zh['draw.kind.externalreferences.hint'], /绑定.*禁用/);
-  assert.match(zh['draw.kind.externalreferences.hint'], /-XREF BIND <name>` 命令可用/);
-  assert.match(zh['draw.kind.externalreferences.hint'], /写 API/);
+  assert.match(zh['draw.kind.externalreferences.hint'], /-XREF BIND "<name>"/);
+  assert.doesNotMatch(zh['draw.kind.externalreferences.hint'], /绑定.*禁用/);
+  assert.doesNotMatch(zh['draw.kind.externalreferences.hint'], /写 API/);
   assert.doesNotMatch(zh['draw.kind.externalreferences.hint'], /本构建没有外部参照选项板/);
   for (const key of [
     'draw.kind.xref.hint', 'draw.kind.dashxref.hint', 'draw.kind.externalreferences.hint',
@@ -337,10 +328,12 @@ test('the XREF command copy describes the real panel and the removed contradicti
     assert.match(en[key], /-XREF RELOAD/);
     assert.match(en[key], /-XREF UNLOAD/);
     assert.match(en[key], /-XREF PATH/);
+    assert.match(en[key], /-XREF BIND/);
     assert.match(zh[key], /-XREF DETACH/);
     assert.match(zh[key], /-XREF RELOAD/);
     assert.match(zh[key], /-XREF UNLOAD/);
     assert.match(zh[key], /-XREF PATH/);
+    assert.match(zh[key], /-XREF BIND/);
   }
   const rust = await readFile(
     new URL('../../../crates/cad-app/src/app_extended_attrs5.rs', import.meta.url),
@@ -377,7 +370,7 @@ test('malformed reference rows are rejected instead of coerced', () => {
   assert.equal(parseCadStatus(nullSize), nullSize);
 });
 
-test('the panel renders the shared rows and disables only the still-unsupported actions', async () => {
+test('the panel renders the shared rows and wires every live action', async () => {
   const panel = await readModule('components/ReferencesPanel.tsx');
   assert.ok(panel.includes('const rows = referenceRows(shell.status);'));
   assert.ok(panel.includes("t('resources.references.none')"), 'the empty state reuses the existing key');
@@ -388,12 +381,16 @@ test('the panel renders the shared rows and disables only the still-unsupported 
   assert.ok(panel.includes("t('references.label.kind')"));
   assert.ok(panel.includes("t('references.label.size')"));
   assert.ok(panel.includes('row.size === null'), 'missing size stays absent');
-  assert.ok(panel.includes('REFERENCE_DISABLED_ACTIONS.map'));
+  assert.equal(panel.includes('REFERENCE_DISABLED_ACTIONS.map'), false,
+    'no disabled footer placeholder list is rendered');
   assert.equal(panel.includes('REFERENCE_ACTIONS.map'), false,
     'Detach is not a disabled footer button');
-  assert.ok(panel.includes('disabled'), 'write actions stay disabled');
-  assert.ok(panel.includes('t(action.refusalKey)'), 'the disabled reason is shown');
-  assert.ok(panel.includes('t(action.labelKey)'));
+  assert.ok(panel.includes('disabled={bindRefusalKey !== null}'),
+    'Bind row eligibility disables only the inapplicable rows');
+  assert.ok(panel.includes('xrefBindRefusalKey'), 'Bind row eligibility is explicit');
+  assert.ok(panel.includes('useXrefBind'), 'Bind uses the shared controller');
+  assert.ok(panel.includes('XrefBindDialog'), 'Bind confirmation is dialog-backed');
+  assert.ok(panel.includes('bind.requestBind(row)'), 'a row asks for Bind confirmation');
   assert.ok(panel.includes('useXrefDetach'), 'Detach uses the shared controller');
   assert.ok(panel.includes('XrefDetachDialog'), 'confirmation is dialog-backed');
   assert.ok(panel.includes('xrefDetachRefusalKey'), 'row eligibility is explicit');
@@ -799,7 +796,11 @@ test('both panels share the confirmation, the command funnel and the host-row re
   assert.ok(changePathDialog.includes('useConfirmDialogFocus'));
   assert.ok(changePathDialog.includes("failure.kind === 'host' ? failure.detail : t(failure.key, failure.params)"),
     'host refusal prose is rendered as-is in the change-path dialog');
-  assert.ok(classic.includes('CLASSIC_XREF_DISABLED_ACTIONS.map'));
+  assert.equal(classic.includes('CLASSIC_XREF_DISABLED_ACTIONS.map'), false,
+    'the classic panel no longer renders a disabled placeholder list');
+  assert.ok(classic.includes('useXrefBind'), 'the classic panel uses the shared Bind controller');
+  assert.ok(classic.includes('XrefBindDialog'), 'the classic panel opens the Bind dialog');
+  assert.ok(classic.includes('bind.closeBind'), 'Escape closes the Bind confirmation before the panel');
   assert.ok(classic.includes('panelClose'), 'Escape closes the confirmation before the panel');
   assert.equal(classic.includes('classicxref.detach_unsupported'), false,
     'the classic panel no longer claims Detach is unsupported');

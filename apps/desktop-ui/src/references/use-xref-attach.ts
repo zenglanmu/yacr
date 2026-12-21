@@ -3,10 +3,12 @@
 // The hook owns the dialog phase, the typed attach fields and the baseline
 // snapshot; the row list itself is always `referenceRows(shell.status)`.
 // Attach opens the dialog on a fresh form (path empty, name prefilled from the
-// path stem until the user edits it, scale/rotation/insert defaults), validates the fields
-// locally, and on confirm sends the exact `-XREF ATTACH "<name>" "<path>" ...`
-// line through `shell.submitCommand`. Then the next host status / command
-// answer decides:
+// path stem until the user edits it, per-axis scales/uniform flag/rotation/
+// insertion defaults), validates the fields locally, and on confirm sends the
+// exact `-XREF ATTACH "<name>" "<path>" ...` line through
+// `shell.submitCommand`. While Uniform Scale is checked, edits to X copy into
+// Y and Z and the two dependent fields ignore edits (the dialog disables
+// them). Then the next host status / command answer decides:
 //
 //   * the command was accepted, a fresh host snapshot arrived, and a NEW host
 //     row with the trimmed name and status `loaded` is present -> succeeded:
@@ -22,9 +24,11 @@ import { useShell } from '../context.ts';
 import type { CadCommandResult } from '../cad/cad-command.ts';
 import type { CadStatus } from '../cad/cad-status.ts';
 import {
-  ATTACH_DEFAULT_INSERT_X, ATTACH_DEFAULT_INSERT_Y, ATTACH_DEFAULT_ROTATION,
-  ATTACH_DEFAULT_SCALE, attachExistingNames, attachXrefCommand, firstAttachInputRefusal,
-  pathStemDefault, xrefAttachRefusalKey, xrefAttachTransition,
+  ATTACH_DEFAULT_INSERT_X, ATTACH_DEFAULT_INSERT_Y, ATTACH_DEFAULT_INSERT_Z,
+  ATTACH_DEFAULT_ROTATION, ATTACH_DEFAULT_SCALE_X, ATTACH_DEFAULT_SCALE_Y,
+  ATTACH_DEFAULT_SCALE_Z, ATTACH_DEFAULT_UNIFORM_SCALE, applyAttachScaleValue,
+  applyAttachUniformScale, attachExistingNames, attachXrefCommand,
+  firstAttachInputRefusal, pathStemDefault, xrefAttachRefusalKey, xrefAttachTransition,
 } from './xref-attach.ts';
 import type { AttachBaseline, AttachFailure } from './xref-attach.ts';
 
@@ -36,10 +40,14 @@ interface XrefAttachState {
   readonly name: string;
   readonly path: string;
   readonly overlay: boolean;
-  readonly scale: string;
+  readonly scaleX: string;
+  readonly scaleY: string;
+  readonly scaleZ: string;
+  readonly uniformScale: boolean;
   readonly rotation: string;
   readonly insertX: string;
   readonly insertY: string;
+  readonly insertZ: string;
   /** Whether the user edited the name; until then it follows the path stem. */
   readonly nameEdited: boolean;
 }
@@ -51,19 +59,27 @@ export interface XrefAttachController {
   readonly name: string;
   readonly path: string;
   readonly overlay: boolean;
-  readonly scale: string;
+  readonly scaleX: string;
+  readonly scaleY: string;
+  readonly scaleZ: string;
+  readonly uniformScale: boolean;
   readonly rotation: string;
   readonly insertX: string;
   readonly insertY: string;
+  readonly insertZ: string;
   readonly busy: boolean;
   requestAttach(): void;
   setName(value: string): void;
   setPath(value: string): void;
   setOverlay(value: boolean): void;
-  setScale(value: string): void;
+  setScaleX(value: string): void;
+  setScaleY(value: string): void;
+  setScaleZ(value: string): void;
+  setUniformScale(value: boolean): void;
   setRotation(value: string): void;
   setInsertX(value: string): void;
   setInsertY(value: string): void;
+  setInsertZ(value: string): void;
   confirmAttach(): void;
   closeAttach(): void;
 }
@@ -78,10 +94,14 @@ const IDLE: XrefAttachState = Object.freeze({
   name: '',
   path: '',
   overlay: false,
-  scale: ATTACH_DEFAULT_SCALE,
+  scaleX: ATTACH_DEFAULT_SCALE_X,
+  scaleY: ATTACH_DEFAULT_SCALE_Y,
+  scaleZ: ATTACH_DEFAULT_SCALE_Z,
+  uniformScale: ATTACH_DEFAULT_UNIFORM_SCALE,
   rotation: ATTACH_DEFAULT_ROTATION,
   insertX: ATTACH_DEFAULT_INSERT_X,
   insertY: ATTACH_DEFAULT_INSERT_Y,
+  insertZ: ATTACH_DEFAULT_INSERT_Z,
   nameEdited: false,
 });
 
@@ -90,10 +110,14 @@ function inputOf(state: XrefAttachState) {
     name: state.name,
     path: state.path,
     overlay: state.overlay,
-    scale: state.scale,
+    scaleX: state.scaleX,
+    scaleY: state.scaleY,
+    scaleZ: state.scaleZ,
+    uniformScale: state.uniformScale,
     rotation: state.rotation,
     insertX: state.insertX,
     insertY: state.insertY,
+    insertZ: state.insertZ,
   };
 }
 
@@ -180,8 +204,20 @@ export function useXrefAttach(): XrefAttachController {
     edit(previous => ({ ...previous, overlay: value }));
   }, [edit]);
 
-  const setScale = useCallback((value: string) => {
-    edit(previous => ({ ...previous, scale: value }));
+  const setScaleX = useCallback((value: string) => {
+    edit(previous => ({ ...previous, ...applyAttachScaleValue(previous, 'x', value) }));
+  }, [edit]);
+
+  const setScaleY = useCallback((value: string) => {
+    edit(previous => ({ ...previous, ...applyAttachScaleValue(previous, 'y', value) }));
+  }, [edit]);
+
+  const setScaleZ = useCallback((value: string) => {
+    edit(previous => ({ ...previous, ...applyAttachScaleValue(previous, 'z', value) }));
+  }, [edit]);
+
+  const setUniformScale = useCallback((value: boolean) => {
+    edit(previous => ({ ...previous, ...applyAttachUniformScale(previous, value) }));
   }, [edit]);
 
   const setRotation = useCallback((value: string) => {
@@ -194,6 +230,10 @@ export function useXrefAttach(): XrefAttachController {
 
   const setInsertY = useCallback((value: string) => {
     edit(previous => ({ ...previous, insertY: value }));
+  }, [edit]);
+
+  const setInsertZ = useCallback((value: string) => {
+    edit(previous => ({ ...previous, insertZ: value }));
   }, [edit]);
 
   const confirmAttach = useCallback(() => {
@@ -254,19 +294,27 @@ export function useXrefAttach(): XrefAttachController {
     name: state.name,
     path: state.path,
     overlay: state.overlay,
-    scale: state.scale,
+    scaleX: state.scaleX,
+    scaleY: state.scaleY,
+    scaleZ: state.scaleZ,
+    uniformScale: state.uniformScale,
     rotation: state.rotation,
     insertX: state.insertX,
     insertY: state.insertY,
+    insertZ: state.insertZ,
     busy: shell.pending || state.phase === 'submitting',
     requestAttach,
     setName,
     setPath,
     setOverlay,
-    setScale,
+    setScaleX,
+    setScaleY,
+    setScaleZ,
+    setUniformScale,
     setRotation,
     setInsertX,
     setInsertY,
+    setInsertZ,
     confirmAttach,
     closeAttach,
   };
