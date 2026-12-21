@@ -6,7 +6,7 @@
 #![allow(unused_imports, unused_macros)]
 use super::super::super::*;
 use super::super::test_support::*;
-use cad_app::{ArchCommand, CommandId, CommandPayload, HostedOpeningInput};
+use cad_app::{ArchCommand, CommandId, CommandPayload, HostedOpeningInput, SlabOpeningInput};
 
 use crate::session::commands::{ARGUMENT_SELECTORS, OPENING_SELECTOR};
 use crate::session::drawing_arguments::parse_opening_argument;
@@ -38,6 +38,10 @@ fn opening_is_a_canonical_bim_selector_with_a_typed_argument_form() {
         typed_command_argument("  opening\t0.5 1.2 1.5 0.9  "),
         Some(("OPENING", "0.5 1.2 1.5 0.9"))
     );
+    assert_eq!(
+        typed_command_argument("OPENING FLOOR 1.5 2 2.5 1.0"),
+        Some(("OPENING", "FLOOR 1.5 2 2.5 1.0"))
+    );
     assert_eq!(typed_command_argument("OPENING"), None);
 }
 
@@ -67,6 +71,56 @@ fn opening_parses_offset_width_height_and_sill_as_signed_decimals() {
             sill: -0.5,
         })
     );
+}
+
+#[test]
+fn opening_parses_explicit_floor_and_roof_hosts() {
+    assert_eq!(
+        architecture(
+            parse_opening_argument("FLOOR 1.5 2 2.5 1.0", "OPENING FLOOR 1.5 2 2.5 1.0")
+                .expect("floor opening")
+        ),
+        ArchCommand::FloorOpening(SlabOpeningInput {
+            center_x: 1.5,
+            center_y: 2.0,
+            width: 2.5,
+            depth: 1.0,
+        })
+    );
+    // The host keyword is case-insensitive and signs stay inside the syntax
+    // gate; the host validates the range and the selected slab's extents.
+    assert_eq!(
+        architecture(
+            parse_opening_argument("roof -1.5 +2 1.25 -0.5", "OPENING roof -1.5 +2 1.25 -0.5")
+                .expect("roof opening")
+        ),
+        ArchCommand::RoofOpening(SlabOpeningInput {
+            center_x: -1.5,
+            center_y: 2.0,
+            width: 1.25,
+            depth: -0.5,
+        })
+    );
+}
+
+#[test]
+fn opening_refuses_malformed_or_unknown_slab_host_forms_by_marker() {
+    for argument in [
+        "FLOOR",
+        "FLOOR 1 2 3",
+        "FLOOR 1 2 3 4 5",
+        "ROOF 1 2 3",
+        "ROOF 1 2 3 nope",
+        "ROOF 1 2 3 4 CIRCLE",
+        // A wall keyword is not part of the grammar: walls use the bare form.
+        "WALL 0.5 0.2 0.6 0.0",
+    ] {
+        let reason = refusal(argument);
+        assert!(
+            reason.starts_with("opening.payload:"),
+            "{argument}: {reason}"
+        );
+    }
 }
 
 #[test]

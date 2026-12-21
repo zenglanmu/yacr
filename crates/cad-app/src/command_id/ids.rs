@@ -584,7 +584,8 @@ pub enum CommandId {
     Door,
     /// `WINDOW` (Work-only): one hosted opening with a sill cut into the selected wall body.
     Window,
-    /// `OPENING` (Work-only): leaf-less rectangular hosted opening + closed boundary marker.
+    /// `OPENING` (Work-only): leaf-less rectangular hosted opening in the selected
+    /// wall/floor/roof + closed boundary marker.
     Opening,
     /// `FLOOR` (Work-only): the selected closed profile extruded down into a slab.
     Floor,

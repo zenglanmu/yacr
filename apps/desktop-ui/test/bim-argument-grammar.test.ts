@@ -37,17 +37,26 @@ test('DOOR/WINDOW keep their exact arity', () => {
   assert.equal(parse('WINDOW', '0.5 1.2 1.5'), false);
 });
 
-test('OPENING keeps the WINDOW arity and refuses non-rectangular profiles', () => {
+test('OPENING keeps the wall arity, accepts explicit slab hosts and refuses non-rectangular profiles', () => {
   assert.equal(parse('OPENING', '0.5 0.2 0.6 0.0'), true);
   assert.equal(parse('OPENING', '-1 +2 1.25 -0.5'), true);
   assert.equal(parse('OPENING', '0.5 0.2 0.6'), false);
   assert.equal(parse('OPENING', '0.5 0.2 0.6 0.0 0.1'), false);
   assert.equal(parse('OPENING', '0.5 0.2 0.6 nope'), false);
+  // Explicit slab-host forms: `OPENING FLOOR|ROOF <x> <y> <width> <depth>`.
+  assert.equal(parse('OPENING', 'FLOOR 1.5 2 2.5 1.0'), true);
+  assert.equal(parse('OPENING', 'floor -1 +2 1.25 0.5'), true);
+  assert.equal(parse('OPENING', 'ROOF 0 0 4 3'), true);
+  assert.equal(parse('OPENING', 'FLOOR 1.5 2 2.5'), false, 'slab host needs four numbers');
+  assert.equal(parse('OPENING', 'FLOOR 1.5 2 2.5 1.0 0.1'), false);
+  assert.equal(parse('OPENING', 'FLOOR 1.5 2 2.5 nope'), false);
+  assert.equal(parse('OPENING', 'WALL 0.5 0.2 0.6 0.0'), false, 'walls use the bare offset form');
   // Shaped/arched/elliptical/custom profiles are not modelled yet: a profile
   // keyword is outside the rectangular grammar, never reinterpreted.
   assert.equal(parse('OPENING', '0.5 0.2 0.6 0.0 ARCH'), false);
   assert.equal(parse('OPENING', '0.5 0.2 0.6 0.0 ELLIPSE'), false);
   assert.equal(parse('OPENING', '0.5 0.2 0.6 0.0 PROFILE'), false);
+  assert.equal(parse('OPENING', 'FLOOR 1.5 2 2.5 1.0 CIRCLE'), false);
 });
 
 test('LEVEL/GRIDLINE take a numeric prefix and an optional name', () => {

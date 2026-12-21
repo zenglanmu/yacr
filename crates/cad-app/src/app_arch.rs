@@ -40,12 +40,14 @@ mod framing;
 mod level_edit;
 mod mep;
 mod opening;
+mod opening_slab;
 mod region;
 mod slab;
 mod translate;
 pub(crate) use framing::MemberKind;
 pub(crate) use mep::MepKind;
 pub(crate) use opening::OpeningKind;
+pub(crate) use opening_slab::SlabOpeningHost;
 pub(crate) use region::RegionKind;
 pub(crate) use slab::SlabKind;
 

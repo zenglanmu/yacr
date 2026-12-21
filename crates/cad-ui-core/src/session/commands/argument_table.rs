@@ -31,7 +31,9 @@ pub const ELEVATION_SELECTOR: &str = "ELEVATION";
 pub const DOOR_SELECTOR: &str = "DOOR";
 /// `WINDOW <offset> <width> <height> <sill>`: one hosted opening.
 pub const WINDOW_SELECTOR: &str = "WINDOW";
-/// `OPENING <offset> <width> <height> <sill>`: one leaf-less rectangular hosted opening.
+/// `OPENING <offset> <width> <height> <sill>` (wall) /
+/// `OPENING FLOOR|ROOF <x> <y> <width> <depth>` (slab): one leaf-less
+/// rectangular hosted opening.
 pub const OPENING_SELECTOR: &str = "OPENING";
 /// `FLOOR [thickness]`: one slab from the selected profile.
 pub const FLOOR_SELECTOR: &str = "FLOOR";

@@ -11,6 +11,8 @@ use super::*;
 
 mod levels;
 mod openings;
+mod slab_opening_support;
+mod slab_openings;
 use crate::app_arch::{real_property, text_property};
 use crate::tests::inquiry::app_from_builder;
 use cad_db::{BimElement, BimValue};

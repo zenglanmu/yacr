@@ -19,6 +19,7 @@ const KEYS = [
   'drawing.symbols.hint',
   'concept.components.replace_hint',
   'mechanical.item.interference.hint',
+  'bim.item.opening.hint',
 ] as const;
 
 const PRODUCT_NAME = /AutoCAD|2024|SolidWorks|SketchUp|Revit/i;
@@ -41,10 +42,12 @@ test('bim.pending.kernel names what stays unimplemented instead of denying live 
   assert.match(zh['bim.pending.kernel'], /墙体、门窗、矩形宿主洞口、楼板、屋顶、房间与族库浏览已有真实命令/);
   assert.match(zh['bim.pending.kernel'], /栏杆、非矩形\/独立洞口与锚定洞口/);
   assert.match(zh['bim.pending.kernel'], /仍未实现/);
+  assert.match(zh['bim.pending.kernel'], /矩形洞口可开在墙、楼板与屋顶上/);
   assert.match(
     en['bim.pending.kernel'],
     /walls, doors\/windows, rectangular hosted openings, floors, roofs, rooms and family-library browse\/select have real commands/i,
   );
+  assert.match(en['bim.pending.kernel'], /rectangular openings can be hosted in walls, floors and roofs/i);
   assert.match(en['bim.pending.kernel'], /railings, non-rectangular\/freestanding and anchored openings/i);
   assert.match(en['bim.pending.kernel'], /are not implemented/i);
   assert.match(en['bim.pending.kernel'], /the Schedules panel and BIMEXPORT <path\.csv> are real/i);
@@ -56,6 +59,19 @@ test('bim.pending.kernel names what stays unimplemented instead of denying live 
     /the BIM element kernel \(walls, doors\/windows, families, rebar, rooms, worksharing\) is not implemented/i,
   );
   assert.doesNotMatch(zh['bim.pending.kernel'], /墙体、门窗、族、钢筋、房间与工作共享等 BIM 构件内核尚未实现/);
+});
+
+test('the opening hint names the wall and slab host syntaxes in both languages', async () => {
+  const zh = await readCatalog('zh-CN');
+  const en = await readCatalog('en');
+  for (const [locale, hint] of [['zh-CN', zh['bim.item.opening.hint']], ['en', en['bim.item.opening.hint']]] as const) {
+    assert.match(hint, /OPENING <offset> <width> <height> <sill>/, `${locale} wall syntax`);
+    assert.match(hint, /OPENING FLOOR <x> <y> <width> <depth>/, `${locale} floor syntax`);
+    assert.match(hint, /OPENING ROOF <x> <y> <width> <depth>/, `${locale} roof syntax`);
+    assert.match(hint, /OPENING/, `${locale} opening command`);
+  }
+  assert.match(zh['bim.item.opening.hint'], /墙体、楼板或屋顶/);
+  assert.match(en['bim.item.opening.hint'], /wall, floor or roof/i);
 });
 
 test('mechanical pending copy keeps pending while naming the one missing tool', async () => {

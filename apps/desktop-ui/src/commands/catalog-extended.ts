@@ -188,6 +188,8 @@ export const EXTENDED_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.f
   { id: 'ELEVATION', labelKey: 'bim.item.elevation', icon: 'viewFront', group: 'view' },
   { id: 'DOOR', labelKey: 'bim.item.door', icon: 'copy', group: 'draw' },
   { id: 'WINDOW', labelKey: 'bim.item.window', icon: 'rectang', group: 'draw' },
+  // `OPENING` hosts a leaf-less rectangular opening in a wall (`<offset> <width>
+  // <height> <sill>`) or floor/roof (`FLOOR|ROOF <x> <y> <width> <depth>`).
   { id: 'OPENING', labelKey: 'bim.item.opening', icon: 'rectang', group: 'draw' },
   { id: 'FLOOR', labelKey: 'bim.item.floor', icon: 'drawing', group: 'draw' },
   { id: 'ROOF', labelKey: 'bim.item.roof', icon: 'home', group: 'draw' },
