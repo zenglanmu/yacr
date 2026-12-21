@@ -1,9 +1,9 @@
-//! The typed `WELDCUTLIST <x> <y>` line: admission and the paper-coordinate
-//! grammar.
+//! The typed paper-table lines (`WELDCUTLIST`/`SHEETLIST`/`MATLIST`/`BIMTABLE`):
+//! admission and the paper-coordinate grammar.
 //!
 //! The session parses exactly two finite decimals and hands the host a
 //! [`PaperTableInput`]; whether a paper sheet is active, whether the document has
-//! weldment members and whether the table fits stay host decisions
+//! source rows and whether the table fits stay host decisions
 //! (`drawing.tables.*` / `drawing.no_sheet`). A parse refusal is the stable
 //! `drawing.tables_invalid` code.
 
@@ -37,6 +37,16 @@ impl super::super::CadSession {
             "MATLIST",
             CommandId::MatList,
             CommandPayload::MatList(input),
+        )
+    }
+
+    /// `BIMTABLE <x> <y>`: one paper BIM component schedule placement.
+    pub(crate) fn bimtable_argument(&self, argument: &str, text: &str) -> Result<(), String> {
+        let input = self.paper_table_coordinates("BIMTABLE", argument, text)?;
+        self.dispatch_typed_argument(
+            "BIMTABLE",
+            CommandId::BimTable,
+            CommandPayload::BimTable(input),
         )
     }
 

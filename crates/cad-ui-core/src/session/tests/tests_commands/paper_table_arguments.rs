@@ -93,3 +93,30 @@ fn sheetlist_and_matlist_share_the_two_coordinate_grammar() {
         }
     }
 }
+
+#[test]
+fn bimtable_typed_form_admits_two_finite_paper_coordinates() {
+    assert_eq!(normalize_command("BIMTABLE"), Some(CommandId::BimTable));
+    assert_eq!(normalize_command("bimtable"), Some(CommandId::BimTable));
+    assert!(CommandId::BimTable.requires_work_mode());
+    assert!(ARGUMENT_SELECTORS.contains(&"BIMTABLE"));
+    assert_eq!(
+        typed_command_argument("BIMTABLE 10 -2.5"),
+        Some(("BIMTABLE", "10 -2.5"))
+    );
+
+    let session = blank_session();
+    assert_parsed(
+        session.bimtable_argument("0 0", "BIMTABLE 0 0"),
+        "drawing.tables_invalid",
+    );
+    for text in ["", "1", "1 2 3", "x 2", "1 x", "inf 2", "1 NaN", "1,2 3"] {
+        let error = session
+            .bimtable_argument(text, &format!("BIMTABLE {text}"))
+            .unwrap_err();
+        assert!(
+            error.contains("drawing.tables_invalid"),
+            "{text:?}: {error}"
+        );
+    }
+}

@@ -294,4 +294,7 @@ export const DOCUMENT_SCOPED_COMMANDS_TAIL: readonly string[] = Object.freeze([
   // The BIM schedule export reads the open document's BIM components before
   // writing the file; the start page has nothing to export.
   'BIMEXPORT',
+  // The static paper BIM schedule reads the open document's BIM components and
+  // writes on its active sheet; the start page has neither.
+  'BIMTABLE',
 ]);

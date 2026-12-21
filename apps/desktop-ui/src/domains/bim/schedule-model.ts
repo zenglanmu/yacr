@@ -200,3 +200,53 @@ export function bimExportReady(input: {
     && input.componentTotal > 0
     && bimExportCommand(input.path) !== null;
 }
+
+/** A finite typed paper coordinate, or `null` for an empty/non-finite value. */
+function finitePaperCoordinate(value: string | number): number | null {
+  if (typeof value === 'string' && value.trim() === '') return null;
+  const number = typeof value === 'number' ? value : Number(value);
+  return Number.isFinite(number) ? number : null;
+}
+
+/**
+ * The typed `BIMTABLE <x> <y>` line, or `null` outside the finite-coordinate
+ * grammar.
+ *
+ * This only builds the line; whether a paper sheet is active, whether the
+ * document has BIM components and whether the table fits stay host decisions
+ * (`drawing.no_sheet` / `drawing.tables.*` refusals), so nothing is clamped
+ * here. The command writes a **static snapshot** of the BIM rows onto the
+ * sheet: it creates no BIM row and no table object, and nothing updates it
+ * after the BIM data changes.
+ */
+export function bimTableCommand(x: string | number, y: string | number): string | null {
+  const px = finitePaperCoordinate(x);
+  const py = finitePaperCoordinate(y);
+  return px === null || py === null ? null : `BIMTABLE ${px} ${py}`;
+}
+
+/**
+ * Whether the Schedules panel's paper-table action may dispatch one line.
+ *
+ * A drawing must be open, a paper sheet must be active, the host must admit
+ * `BIMTABLE`, the document must have at least one BIM component (the table
+ * lists the whole document, not just the current drill-down) and both paper
+ * coordinates must be finite. When this is false the button is disabled
+ * instead of firing a line that can only fail; a host refusal is still shown
+ * verbatim through the one command funnel.
+ */
+export function bimTableReady(input: {
+  readonly x: string | number;
+  readonly y: string | number;
+  readonly documentOpen: boolean;
+  readonly paperSpace: boolean;
+  readonly commandAdmitted: boolean;
+  readonly componentTotal: number | null;
+}): boolean {
+  return input.documentOpen
+    && input.paperSpace
+    && input.commandAdmitted
+    && input.componentTotal !== null
+    && input.componentTotal > 0
+    && bimTableCommand(input.x, input.y) !== null;
+}
