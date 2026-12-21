@@ -169,7 +169,7 @@ impl SolidModeler for SlabOpeningModeler {
                 Ok(SolidResult {
                     stamp: request.stamp.clone(),
                     outcome: SolidOutcome::Success(SolidProduct::Body {
-                        brep: left.clone(),
+                        brep: (*left).clone(),
                         diagnostics: Vec::new(),
                     }),
                 })

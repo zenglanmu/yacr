@@ -462,10 +462,11 @@ fn read_slab_host(
             ),
         ));
     }
+    let body = (**body).clone();
     Ok(SlabHost {
         id,
         entity,
-        body: (**body).clone(),
+        body,
         thickness,
         min,
         max,
