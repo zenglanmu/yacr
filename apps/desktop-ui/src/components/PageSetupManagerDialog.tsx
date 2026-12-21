@@ -571,7 +571,7 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
                     className="page-setup-manager__prompt"
                     onSubmit={event => { event.preventDefault(); void submitPrompt(); }}
                     onKeyDown={event => {
-                      if (event.key !== 'Escape' || event.isComposing) return;
+                      if (event.key !== 'Escape' || event.nativeEvent.isComposing) return;
                       event.preventDefault();
                       event.stopPropagation();
                       setPrompt(null);
