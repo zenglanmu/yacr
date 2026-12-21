@@ -26,6 +26,14 @@ fn refusal_text(error: CadError) -> String {
     }
 }
 
+/// The document's undo depth; a fixture with no history entry yet reads as 0.
+fn undo_depth(app: &Application) -> usize {
+    app.history
+        .get(&DocumentId(1))
+        .map(|history| history.undo_depth())
+        .unwrap_or(0)
+}
+
 fn opening_input(offset: f64, width: f64, height: f64, sill: f64) -> CommandPayload {
     CommandPayload::Architecture(ArchCommand::Opening(HostedOpeningInput {
         offset,
@@ -121,7 +129,7 @@ fn opening_subtracts_the_wall_and_inserts_a_closed_boundary_marker_without_a_lea
     // one inserted marker, and one cutter extrusion + one Subtract (no leaf
     // panel extrusion).
     assert_eq!(drawing(&app).revision(), Revision(before.0 + 1));
-    assert_eq!(app.history[&DocumentId(1)].undo_depth(), 1);
+    assert_eq!(undo_depth(&app), 1);
     assert_eq!(outcome.objects.len(), 2, "the cut wall + the boundary marker");
     assert_eq!(
         *calls.lock().unwrap(),
@@ -324,7 +332,7 @@ fn opening_refuses_a_non_wall_host_and_writes_nothing() {
     let text = refusal_text(error);
     assert!(text.starts_with("opening.selection:"), "{text}");
     assert_eq!(drawing(&wall_app).revision(), before);
-    assert_eq!(wall_app.history[&DocumentId(1)].undo_depth(), 0);
+    assert_eq!(undo_depth(&wall_app), 0);
 
     // A floor slab is a real promoted BIM body, but it is not a wall host.
     let (mut app, mut session) = app();
@@ -374,7 +382,7 @@ fn opening_refuses_a_non_wall_host_and_writes_nothing() {
     assert!(text.starts_with("opening.host:"), "{text}");
     assert!(text.contains("not a wall"), "{text}");
     assert_eq!(drawing(&app).revision(), before, "nothing may be written");
-    assert_eq!(app.history[&DocumentId(1)].undo_depth(), 1);
+    assert_eq!(undo_depth(&app), 1);
     assert!(
         drawing(&app)
             .bim_elements()
@@ -423,7 +431,7 @@ fn opening_refuses_negative_out_of_range_and_non_rectangular_inputs_without_writ
             entities_before,
             "{code} must not insert a row"
         );
-        assert_eq!(app.history[&DocumentId(1)].undo_depth(), 0);
+        assert_eq!(undo_depth(&app), 0);
     }
 }
 
@@ -446,7 +454,7 @@ fn opening_refuses_without_a_modeler_and_never_writes() {
         "the stable capability marker: {text}"
     );
     assert_eq!(drawing(&app).revision(), before);
-    assert_eq!(app.history[&DocumentId(1)].undo_depth(), 0);
+    assert_eq!(undo_depth(&app), 0);
 }
 
 struct BlockingBooleanModeler {
@@ -546,7 +554,7 @@ fn opening_refuses_while_a_solid_boolean_is_running() {
         "{text}"
     );
     assert_eq!(drawing(&app).revision(), before);
-    assert_eq!(app.history[&DocumentId(1)].undo_depth(), 0);
+    assert_eq!(undo_depth(&app), 0);
 
     release.store(true, Ordering::SeqCst);
     app.abort_solid_boolean();
