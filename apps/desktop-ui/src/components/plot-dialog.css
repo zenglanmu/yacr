@@ -14,15 +14,20 @@
 .plot-dialog {
   display: flex;
   flex-direction: column;
-  width: min(760px, calc(100vw - 32px));
-  max-height: calc(100vh - 32px);
-  max-height: calc(100dvh - 32px);
+  width: min(745px, calc(100vw - 32px));
+  max-height: min(557px, calc(100vh - 32px));
+  max-height: min(557px, calc(100dvh - 32px));
   min-height: 0;
   background: var(--chrome-2);
   border: 1px solid var(--line-soft);
   border-radius: 6px;
   box-shadow: 0 18px 46px -12px rgba(var(--shadow-rgb), .58);
   overflow: hidden;
+}
+.plot-dialog--page-setup {
+  width: min(700px, calc(100vw - 32px));
+  max-height: min(549px, calc(100vh - 32px));
+  max-height: min(549px, calc(100dvh - 32px));
 }
 .plot-dialog:focus { outline: none; }
 .plot-dialog__head {
@@ -129,6 +134,7 @@
   min-width: 0;
   flex-wrap: wrap;
 }
+.plot-dialog__row--top { align-items: flex-start; }
 .plot-dialog__label {
   flex: 0 0 auto;
   min-width: 62px;
@@ -183,6 +189,16 @@
   cursor: default;
 }
 .plot-dialog__control--short { flex: 0 0 52px; min-width: 0; }
+.plot-dialog__control--dim { flex: 0 1 96px; min-width: 56px; }
+.plot-dialog__text {
+  flex: 1 1 120px;
+  min-width: 0;
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
 .plot-dialog__unit {
   flex: 0 0 auto;
   color: var(--text-muted);
@@ -209,6 +225,13 @@
   align-items: flex-start;
   justify-content: flex-end;
   gap: 6px;
+}
+.plot-dialog__printer-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: start;
+  min-width: 0;
 }
 .plot-dialog__paper-preview {
   display: inline-flex;
@@ -271,6 +294,7 @@
 .plot-dialog__spacer { flex: 1 1 auto; }
 @media (max-width: 680px) {
   .plot-dialog__columns { grid-template-columns: minmax(0, 1fr); }
+  .plot-dialog__printer-grid { grid-template-columns: minmax(0, 1fr); }
 }
 /* Editable page-setup fields (paper size / plot scale) sit in the same grid as
    the read-only rows: a group of rows with the label column on the left. */

@@ -608,36 +608,8 @@ export function plotPageSetupSaveCommand(
   return pageSetupSaveCommand(name, model.target.name);
 }
 
-/** Catalog key of the visible pending explanation inside the dialog. */
-export const PLOT_PENDING_NOTE_KEY = 'plot_dialog.pending.note';
-/** Catalog key used as the title of every disabled unmodelled control. */
-export const PLOT_PENDING_HINT_KEY = 'plot_dialog.pending.hint';
-/** Catalog key used as the title of the real read-only fields. */
-export const PLOT_REAL_HINT_KEY = 'plot_dialog.real.hint';
-/** Catalog key of the visible note explaining what is editable and by which command. */
-export const PLOT_EDIT_HINT_KEY = 'plot_dialog.edit.hint';
-/** Catalog key of the Plot options group's read-only tag. */
-export const PLOT_OPTION_TAG_KEY = 'plot_dialog.option.tag';
-/** Catalog key of the visible note under the Plot options rows. */
-export const PLOT_OPTION_NOTE_KEY = 'plot_dialog.option.note';
-
-/**
- * The Printer/plotter group's read-only truth: the stored device name (from
- * `cad_status.layouts[].paper.plotDevice`) is shown verbatim or as `No device`,
- * but this build applies no device/PC3 configuration. PLOT writes the vector
- * file chosen in the platform save dialog.
- */
-export const PLOT_PRINTER_NOTE_KEY = 'plot_dialog.printer.not_modelled';
-
-/**
- * The Plot style table group's read-only truth: the stored table name (from
- * `cad_status.layouts[].paper.plotStyle`) is shown verbatim or as `None`, but
- * this build applies no CTB/STB pen assignments when plotting.
- */
-export const PLOT_STYLE_NOTE_KEY = 'plot_dialog.style.read_only_note';
-
-/** Tag on both read-only groups: the stored name is recorded, not applied. */
-export const PLOT_DEVICE_TAG_KEY = 'plot_dialog.device.not_applied';
+/** Catalog key used as the short neutral title of every unavailable control. */
+export const PLOT_UNAVAILABLE_KEY = 'plot_dialog.unavailable';
 
 /**
  * Official `List of Options` order (NOTES-ROUND16 §3): the left column groups
@@ -723,6 +695,18 @@ export const PLOT_OPTION_ROWS: readonly PlotOptionRow[] = Object.freeze([
     reasonKey: 'plot_dialog.option.save_changes_pending',
   },
 ]);
+
+/**
+ * Page Setup's Plot options rows: the official Page Setup group has five
+ * options (no Plot in background, Plot stamp on or Save changes to layout).
+ */
+export const PAGE_SETUP_OPTION_ROWS: readonly PlotOptionRow[] = Object.freeze(
+  PLOT_OPTION_ROWS.filter(row => (
+    row.id !== 'plot_in_background'
+    && row.id !== 'plot_stamp_on'
+    && row.id !== 'save_changes_to_layout'
+  )),
+);
 
 /**
  * The reference exclusion of the Plot options group: Plot with plot styles

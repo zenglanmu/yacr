@@ -280,12 +280,10 @@ test('the Plot Page setup catalog keys exist in both languages without vendor co
   const keys = [
     'plot_dialog.page_setup.unavailable',
     'plot_dialog.page_setup.empty',
-    'plot_dialog.page_setup.hint',
-    'plot_dialog.page_setup.seeded',
-    'plot_dialog.page_setup.add_hint',
     'plot_dialog.page_setup.add_pending',
     'plot_dialog.page_setup.save_failed',
-    'plot_dialog.page_setup_none_hint',
+    'plot_dialog.pending.no_page_setup',
+    'plot_dialog.value.page_setup_none',
   ];
   for (const key of keys) {
     assert.equal(typeof zh[key], 'string', `zh-CN ${key}`);
@@ -298,6 +296,12 @@ test('the Plot Page setup catalog keys exist in both languages without vendor co
     // No reference-software name or version in shipping copy.
     assert.equal(/autocad|2024/i.test(`${zh[key]} ${en[key]}`), false, key);
   }
-  assert.ok(en['plot_dialog.page_setup.seeded'].includes('{name}'));
   assert.ok(en['plot_dialog.page_setup.save_failed'].includes('{reason}'));
+  for (const key of keys) {
+    assert.equal(
+      /not modell?ed|this build|本构建|未建模/i.test(`${zh[key]} ${en[key]}`),
+      false,
+      key,
+    );
+  }
 });
