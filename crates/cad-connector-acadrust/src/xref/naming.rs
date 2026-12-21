@@ -6,7 +6,8 @@
 //! `<prefix>$0$<name>`. Keeping the spelling in one place stops the builder
 //! splice and the runtime reload/path merge from drifting apart.
 
-use cad_db::{BlockId, DrawingDatabase};
+use cad_db::DrawingDatabase;
+use cad_domain::BlockId;
 
 /// Namespaced layer name for a referenced layer under `prefix`.
 pub(crate) fn xref_layer_target_name(prefix: &str, layer: &str) -> String {
