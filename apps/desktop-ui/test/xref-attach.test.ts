@@ -572,12 +572,13 @@ test('the Attach dialog copy and the XREF notes are bilingual, grounded and name
     assert.match(zh[key], /-XREF ATTACH/, `${key} zh names the real attach command`);
     assert.match(en[key], /bind/i, `${key} still names bind`);
     assert.match(en[key], /Bind.*disabled/i, `${key} keeps bind disabled in the panel`);
-    assert.match(en[key], /-XREF BIND <name>/i, `${key} names the real bind command`);
-    assert.match(en[key], /command is available/i, `${key} says the bind command is available`);
+    assert.match(en[key], /-XREF BIND <name>` command is available/i,
+      `${key} says the bind command is available`);
+    assert.match(en[key], /no write API/i, `${key} says the panel bind has no write API`);
     assert.match(zh[key], /绑定/, `${key} zh still names bind`);
     assert.match(zh[key], /绑定.*禁用/, `${key} zh keeps bind disabled in the panel`);
-    assert.match(zh[key], /-XREF BIND <name>/, `${key} zh names the real bind command`);
-    assert.match(zh[key], /命令可用/, `${key} zh says the bind command is available`);
+    assert.match(zh[key], /-XREF BIND <name>` 命令可用/, `${key} zh says the bind command is available`);
+    assert.match(zh[key], /写 API/, `${key} zh says the panel bind has no write API`);
     assert.doesNotMatch(en[key], /autocad|2024/i, key);
     assert.doesNotMatch(zh[key], /autocad|2024/i, key);
     assert.doesNotMatch(en[key], /not wired/i, `${key} no longer calls attach unwired`);
