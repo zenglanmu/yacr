@@ -1,16 +1,16 @@
-// Pending official 2024 Options pages this build does not model.
+// Pending Options pages this build does not model.
 //
 // Pure data/model glue: `options-pending-fields.ts` carries the transcribed
-// official groups/fields for `files` (rest of the page), `system` and
-// `profiles`. The dialog renders them as disabled reference placeholders under
-// one pending notice; this module exposes the lookup and the list of catalog
-// keys a page points at so tests can check both catalogs.
+// official column layouts for `files` (rest of the page), `system` and
+// `profiles`. The dialog renders them as disabled controls in official group
+// boxes, each carrying a short neutral reason; this module exposes the lookup
+// and the list of catalog keys a page points at so tests can check both
+// catalogs.
 //
 // `files` is a mixed page: it owns the real fonts rows and also shows the
-// pending layout for the rest of the official Files groups. `system` and
-// `profiles` own no settings field at all, so their pending layout is their
-// whole page. `modeling3d` is a real page now (ZOOMWHEEL row plus the omitted
-// notice), not a pending shell.
+// disabled layout for the rest of its groups. `system` and `profiles` own no
+// settings field at all, so their layout is their whole page. `modeling3d` is a
+// real page now (ZOOMWHEEL row plus the omitted notice), not a pending shell.
 import {
   PENDING_PAGES,
   PENDING_PAGE_ORDER,
@@ -20,23 +20,20 @@ import type { PendingPage } from './options-pending-fields.ts';
 export {
   PENDING_PAGES,
   PENDING_PAGE_ORDER,
+  PENDING_UNAVAILABLE_KEY,
   pendingReferenceKey,
 } from './options-pending-fields.ts';
 export type {
   PendingAction,
+  PendingActionsPlacement,
   PendingChoice,
   PendingField,
   PendingFieldKind,
   PendingGroup,
   PendingPage,
+  PendingPageLayout,
   PendingTabId,
 } from './options-pending-fields.ts';
-
-/** The notice title shown on every pending page (both catalogs carry it). */
-export const PENDING_TITLE_KEY = 'options.pending.title';
-
-/** The notice sentence; it takes `{tab}` with the localized tab label. */
-export const PENDING_BODY_KEY = 'options.pending.body';
 
 /** One unmodelled official page entry. */
 export interface PendingTab {
@@ -57,29 +54,27 @@ export function pendingTab(tabId: string | null | undefined): PendingTab | null 
 }
 
 /**
- * Every catalog key one pending page references: action labels, group titles,
- * field labels, reference placeholders, choices and the optional page note.
- * The order matches the rendered order. Returns an empty list for a non-pending
- * tab id.
+ * Every catalog key one pending page references: group titles, field labels,
+ * the shared unavailable reason, choices, the optional page hint and the action
+ * labels. The order matches the rendered order. Returns an empty list for a
+ * non-pending tab id.
  */
 export function pendingPageKeys(tabId: string | null | undefined): string[] {
   const entry = pendingTab(tabId);
   if (!entry) return [];
   const page = entry.page;
   const keys: string[] = [];
-  const pushAction = (action: { readonly labelKey: string }) => {
-    keys.push(action.labelKey);
-  };
-  for (const action of page.leadingActions ?? []) pushAction(action);
-  for (const group of page.groups) {
-    if (group.labelKey !== group.fields[0]?.labelKey) keys.push(group.labelKey);
-    for (const field of group.fields) {
-      keys.push(field.labelKey);
-      keys.push(field.referenceKey);
-      for (const choice of field.choices ?? []) keys.push(choice.labelKey);
+  if (page.noticeKey) keys.push(page.noticeKey);
+  for (const column of page.columns) {
+    for (const group of column) {
+      if (group.labelKey !== group.fields[0]?.labelKey) keys.push(group.labelKey);
+      for (const field of group.fields) {
+        keys.push(field.labelKey);
+        keys.push(field.referenceKey);
+        for (const choice of field.choices ?? []) keys.push(choice.labelKey);
+      }
     }
   }
-  for (const action of page.actions ?? []) pushAction(action);
-  if (page.noticeKey) keys.push(page.noticeKey);
+  for (const action of page.actions ?? []) keys.push(action.labelKey);
   return keys;
 }

@@ -206,12 +206,14 @@ test('no real field on the seven pages is mislabelled as omitted', () => {
   }
 });
 
-test('every omitted-notice key exists in both catalogs and names no product', () => {
+test('every omitted-notice key exists in both catalogs and carries neutral user copy', () => {
   const keys = new Set([OMITTED_TITLE_KEY, OMITTED_BODY_KEY]);
   for (const tab of OMITTED_PAGE_ORDER) {
     for (const key of omittedPageKeys(tab)) keys.add(key);
   }
   assert.ok(keys.size > 80, `expected many omitted keys, saw ${keys.size}`);
+  const DEV_EN = /not model(?:l)?ed|unmodell?ed|in this build|this build|this host|placeholder|official reference|reference (?:placeholder|default|only)/i;
+  const DEV_ZH = /未建模|本构建|本宿主|占位|官方参考/;
   for (const key of keys) {
     assert.equal(typeof en[key], 'string', `en missing ${key}`);
     assert.equal(typeof zh[key], 'string', `zh-CN missing ${key}`);
@@ -219,9 +221,13 @@ test('every omitted-notice key exists in both catalogs and names no product', ()
     assert.ok(zh[key].trim().length > 0, `zh-CN empty ${key}`);
     assert.equal(/autocad|2024/i.test(en[key]), false, `en ${key} names a product`);
     assert.equal(/autocad|2024/i.test(zh[key]), false, `zh-CN ${key} names a product`);
+    assert.equal(DEV_EN.test(en[key]), false, `en dev tone in ${key}: ${en[key]}`);
+    assert.equal(DEV_ZH.test(zh[key]), false, `zh-CN dev tone in ${key}: ${zh[key]}`);
   }
-  assert.match(en[OMITTED_BODY_KEY], /not modeled/i);
-  assert.match(zh[OMITTED_BODY_KEY], /未建模/);
+  assert.match(en[OMITTED_BODY_KEY], /unavailable/i);
+  assert.match(zh[OMITTED_BODY_KEY], /不可用/);
+  assert.equal(DEV_EN.test(en[OMITTED_TITLE_KEY]), false);
+  assert.equal(DEV_ZH.test(zh[OMITTED_TITLE_KEY]), false);
   for (const tab of OMITTED_PAGE_ORDER) {
     const note = OMITTED_PAGES[tab].noteKey;
     assert.ok(en[note].trim().length > 20, `en ${note}`);
@@ -229,18 +235,22 @@ test('every omitted-notice key exists in both catalogs and names no product', ()
   }
 });
 
-test('System and Profiles stay whole-page pending; 3D Modeling is a real page with an omitted notice', () => {
+test('System and Profiles stay whole-page disabled layouts; 3D Modeling is a real page with an omitted notice', () => {
   for (const tab of ['system', 'profiles']) {
     assert.equal(tabById(tab).pending, true, `${tab} stays a pending shell`);
     assert.deepEqual(fieldsForTab(tab), [], `${tab} owns no settings field`);
     const page = PENDING_PAGES[tab];
-    assert.equal(page.noticeKey, `options.pending.${tab}.note`);
-    assert.match(en[page.noticeKey], /not modeled/i, `en ${tab} note states why`);
-    assert.ok(zh[page.noticeKey].trim().length > 0, `zh-CN ${tab} note states why`);
-    assert.match(zh[page.noticeKey], /未建模/);
-    assert.equal(/autocad|2024/i.test(en[page.noticeKey]), false);
-    assert.equal(/autocad|2024/i.test(zh[page.noticeKey]), false);
-    assert.equal(page.groups.length > 0, true, `${tab} keeps its official placeholders`);
+    assert.equal(page.noticeKey, undefined, `${tab} carries no page-level dev note`);
+    assert.equal(page.layout === 'form' || page.layout === 'list', true, `${tab} has a layout`);
+    assert.equal(page.columns.length > 0, true, `${tab} keeps its official columns`);
+    assert.equal(page.groups.length > 0, true, `${tab} keeps its official groups`);
+    // The old development-note keys are gone from both catalogs.
+    assert.equal(en[`options.pending.${tab}.note`], undefined);
+    assert.equal(zh[`options.pending.${tab}.note`], undefined);
+    assert.equal(en['options.pending.title'], undefined);
+    assert.equal(zh['options.pending.title'], undefined);
+    assert.equal(en['options.pending.body'], undefined);
+    assert.equal(zh['options.pending.body'], undefined);
     // The shell is not also duplicated as an omitted-content page.
     assert.equal(omittedPage(tab), null);
   }
@@ -258,23 +268,23 @@ test('System and Profiles stay whole-page pending; 3D Modeling is a real page wi
 
 test('the dialog renders the omitted notice as text only, after the real rows', async () => {
   const dialog = await readModule('components/OptionsDialog.tsx');
+  const pendingView = await readModule('components/OptionsPendingView.tsx');
   assert.ok(dialog.includes("from '../options/options-omitted.ts'"));
   assert.ok(dialog.includes('const omittedEntry = omittedPage(tab);'));
   assert.ok(dialog.includes('<OmittedNotice page={omittedEntry} t={t} />'));
-  assert.ok(dialog.includes('data-omitted="true"'));
-  assert.ok(dialog.includes('data-omitted-page={page.tab}'));
-  assert.ok(dialog.includes('data-omitted-group={group.id}'));
-  assert.ok(dialog.includes('className="options-pending options-omitted"'));
+  assert.ok(pendingView.includes('data-omitted="true"'));
+  assert.ok(pendingView.includes('data-omitted-page={page.tab}'));
+  assert.ok(pendingView.includes('data-omitted-group={group.id}'));
+  assert.ok(pendingView.includes('className="options-pending options-omitted"'));
   // Real rows first, then pending placeholders (files), then the notice.
   const fieldsAt = dialog.indexOf('{fields.map(');
   const pendingAt = dialog.indexOf('{pending}', fieldsAt);
   const omittedAt = dialog.indexOf('{omitted}', pendingAt);
   assert.ok(fieldsAt > 0 && pendingAt > fieldsAt && omittedAt > pendingAt);
   // The omitted notice renders text only: no fake controls, no handlers.
-  const start = dialog.indexOf('function OmittedNotice');
-  const end = dialog.indexOf('export function OptionsDialog', start);
-  assert.ok(start > 0 && end > start, 'the omitted notice component is present');
-  const notice = dialog.slice(start, end);
+  const start = pendingView.indexOf('export function OmittedNotice');
+  assert.ok(start > 0, 'the omitted notice component is present');
+  const notice = pendingView.slice(start);
   assert.equal(/<(?:input|select|button)\b/.test(notice), false, 'no fake controls');
   for (const handler of ['onClick', 'onChange', 'onInput', 'onSubmit', 'onBlur', 'onFocus']) {
     assert.equal(notice.includes(handler), false, `omitted notice carries ${handler}`);

@@ -122,17 +122,15 @@
   white-space: nowrap;
 }
 
-/* Pending statement for the official pages this build does not model. */
+/* Disabled official page layouts for unmodelled pages. The controls keep their
+   official group-box shape and column order; every control is disabled and
+   muted, and carries a short neutral reason as its tooltip/description. */
 .options-pending {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 8px;
   min-width: 0;
-  margin: 12px 0 0;
-  padding: 11px 13px;
-  border: 1px dashed var(--line-soft);
-  border-radius: var(--radius);
-  background: var(--field);
+  margin: 10px 0 0;
 }
 .options-pending:first-child { margin-top: 0; }
 .options-pending__title {
@@ -153,81 +151,97 @@
   line-height: 1.5;
   color: var(--text-dim);
 }
-.options-pending__list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 6px;
-  margin: 0;
-  padding: 0;
-  min-width: 0;
-  list-style: none;
-}
-.options-pending__item {
-  max-width: 100%;
-  padding: 2px 7px;
-  border: 1px solid var(--line-soft);
-  border-radius: 999px;
-  font-size: 10.5px;
-  line-height: 1.4;
-  color: var(--text-muted);
-  overflow-wrap: anywhere;
-}
-
-/* Official group/field placeholders for the unmodelled pages. Every control is
-   rendered disabled and muted; the dashed group boxes read as reference
-   material, never as an editable form. */
 .options-pending__note {
   margin: 0;
   min-width: 0;
-  padding: 6px 8px;
-  border-left: 2px solid var(--accent);
-  border-radius: 3px;
-  background: var(--chrome-2);
   font-size: 11px;
   line-height: 1.5;
   color: var(--text-dim);
+}
+.options-pending__layout {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  min-width: 0;
+}
+.options-pending__columns {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  min-width: 0;
+}
+.options-pending__column {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
 }
 .options-pending__group {
   display: flex;
   flex-direction: column;
   gap: 5px;
   min-width: 0;
-  padding: 7px 9px;
+  margin: 0;
+  padding: 7px 10px 9px;
   border: 1px solid var(--line-soft);
-  border-radius: var(--radius);
+  border-radius: 4px;
   background: transparent;
+}
+.options-pending__group--leaf {
+  gap: 4px;
+  padding: 0;
+  border: 0;
 }
 .options-pending__group-title {
   margin: 0;
   min-width: 0;
+  padding: 0 4px;
   font-size: 11px;
   font-weight: 600;
   line-height: 1.4;
-  color: var(--text-dim);
+  color: var(--text);
 }
+.options-pending__group--leaf .options-pending__group-title { padding: 0; }
 .options-pending__field {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 4px 12px;
-  min-width: 0;
   flex-wrap: wrap;
+  gap: 5px 8px;
+  min-width: 0;
 }
+.options-pending__field--stack {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+.options-pending__field--button { display: block; }
 .options-pending__label {
-  flex: 1 1 140px;
+  flex: 1 1 130px;
   min-width: 0;
   font-size: 11px;
   line-height: 1.45;
-  color: var(--text-muted);
+  color: var(--text-dim);
   overflow-wrap: anywhere;
 }
-.options-pending__control {
-  flex: 0 1 auto;
+.options-pending__field--stack .options-pending__label { flex: 0 0 auto; }
+.options-pending__check {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   min-width: 0;
-  max-width: 100%;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--text-dim);
+  cursor: not-allowed;
+}
+.options-pending__choices {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  min-width: 0;
 }
 .options-pending__input,
 .options-pending__select,
@@ -238,17 +252,18 @@
   border: 1px solid var(--line-soft);
   border-radius: 4px;
   background: var(--field);
-  color: var(--text-muted);
+  color: var(--text-dim);
   font-family: var(--font-ui);
   font-size: 11px;
   cursor: not-allowed;
   opacity: .85;
 }
-.options-pending__input { width: 190px; max-width: 100%; }
-.options-pending__select { width: 160px; max-width: 100%; padding-right: 4px; }
-.options-pending__list { width: 190px; max-width: 100%; height: auto; padding: 3px 6px; }
+.options-pending__input { flex: 0 1 190px; width: 190px; max-width: 100%; }
+.options-pending__select { width: 100%; padding-right: 4px; }
+.options-pending__list { width: 100%; height: auto; min-height: 220px; padding: 3px 6px; }
 .options-pending__checkbox,
 .options-pending__radio {
+  flex: 0 0 auto;
   width: 13px;
   height: 13px;
   margin: 0;
@@ -256,52 +271,24 @@
   cursor: not-allowed;
   opacity: .75;
 }
-.options-pending__choices {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 10px;
-  min-width: 0;
-}
-.options-pending__choice {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 11px;
-  line-height: 1.4;
-  color: var(--text-muted);
-  cursor: not-allowed;
-}
-.options-pending__ref {
-  flex: 0 1 auto;
-  min-width: 0;
-  padding: 1px 5px;
-  border: 1px dashed var(--line-soft);
-  border-radius: 999px;
-  font-size: 10px;
-  line-height: 1.4;
-  color: var(--text-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 .options-pending__actions {
   display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
+  gap: 6px;
   min-width: 0;
 }
-.options-pending__actions--trailing {
-  justify-content: flex-end;
-  padding-top: 2px;
+.options-pending__actions--right {
+  flex: 0 0 auto;
+  flex-direction: column;
+  width: 112px;
 }
+.options-pending__actions--bottom { flex-wrap: wrap; }
 .options-pending__button {
   height: 24px;
   padding: 0 10px;
   border: 1px solid var(--line-soft);
   border-radius: 5px;
   background: var(--chrome-2);
-  color: var(--text-muted);
+  color: var(--text-dim);
   font-family: var(--font-ui);
   font-size: 11px;
   line-height: 1;
@@ -309,6 +296,23 @@
   cursor: not-allowed;
   opacity: .85;
 }
+.options-pending__field--button .options-pending__button,
+.options-pending__actions--right .options-pending__button { width: 100%; }
+
+/* Omitted-content notice on the real settings pages: text only, no controls. */
+.options-omitted {
+  gap: 6px;
+  padding: 9px 11px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  background: transparent;
+}
+.options-omitted .options-pending__group {
+  gap: 2px;
+  padding: 3px 0 0;
+  border: 0;
+}
+.options-omitted .options-pending__group-title { padding: 0; }
 
 /* Compact layout: the info line stacks and the tab row keeps its chip shape
    from `mobile.css`; only the pending statement needs a tighter inset. */
@@ -320,9 +324,20 @@
 }
 :root[data-layout="mobile"] .options-info__value { max-width: 100%; }
 :root[data-layout="mobile"] .options-pending {
-  margin-top: 10px;
-  padding: 10px 11px;
+  margin-top: 8px;
 }
+:root[data-layout="mobile"] .options-pending__layout,
+:root[data-layout="mobile"] .options-pending__columns {
+  flex-direction: column;
+  align-items: stretch;
+}
+:root[data-layout="mobile"] .options-pending__column { flex: 0 0 auto; }
+:root[data-layout="mobile"] .options-pending__actions--right {
+  flex-direction: row;
+  flex-wrap: wrap;
+  width: 100%;
+}
+:root[data-layout="mobile"] .options-pending__actions--right .options-pending__button { width: auto; }
 :root[data-layout="mobile"] .options-pending__input,
 :root[data-layout="mobile"] .options-pending__select,
 :root[data-layout="mobile"] .options-pending__list {
