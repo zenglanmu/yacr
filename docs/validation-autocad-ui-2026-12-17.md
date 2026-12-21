@@ -5631,3 +5631,43 @@ DesignCenter 仅目录浏览（无内容索引/写图）；QP CUIx/PICKFIRST/Rol
 
 边界：见各 lane 报告；本轮无新截图；子智能体未运行构建/测试，验证均由 lead 执行；**FORMAT_MINOR 71→72（Fields 表）**；FIELD 新建/字段对话框/自动更新/ATTRIB·TABLE 字段/FIELDEVAL/FIELDDISPLAY 仍 pending；
 XREF Attach/Bind 仍 disabled/拒绝；DesignCenter 内容解析同步受限（16 MiB/200 行）；BIM 楼板/屋顶仅平面矩形宿主。用户已指示下一轮派 subagent 更新上游 acadrust 依赖并评估此前缺失特性能否解决。
+
+## 112. 第一百零九轮（2026-12-21，worktree 5 并发）：acadrust 升级评估、XREF ATTACH、View Manager 读回、Layer VP 行、DimStyle A2 minor 73
+
+- **acadrust 依赖升级评估（按用户要求；未改依赖）**：crates.io/GitHub Releases/tags 最新均为 **0.6.9**（tag `468b9d8e`）；上游 main HEAD `c5af96ad` 相对 0.6.9 领先 1567 提交/806 文件/+173k 行且版本号仍写 0.6.9。
+  静态确认破坏点：`ObjectType` 14 变体载荷改 Box（本仓 66 处）、`AssociativeData` 11 变体装箱（9 处）、AttributeDefinition/Entity 新增 `single_line_value`、Tolerance/DimStyle::new 默认值/ShxFont API 变更；
+  因本轮禁编译，无法验证 `--locked`，且 git 源会引入 GitHub fetch 依赖，**决定保持 registry 0.6.9、未改 Cargo.toml/Cargo.lock**。能力审计写入 `docs/acadrust-upgrade-round43.md`：
+  0.6.9 已有 Fields 引擎/set_text_field、SheetSet DST 编解码（无锁/密码）、CTB/STB 解析、PSTYLEMODE、DimStyle A2、MLeader 22 字段、TableStyle annotative、nested_copy::Bind 等；
+  main 才有 ATTDEF 多行 `single_line_value`+预 R2018 合并/写回、`add_xref_layer/linetype`、`DimStyle::with_overrides`、`current_plotstyle_handle`、下存注释性对象重建、部分 DXF/DWG 修复；PC3/DWF、AFLAGS bit32、TableStyle Text Angle/边框 Linetype、extendLeader 仍需自研。
+  推荐若未来升级：单列“升级+编译适配”轮，之后可做 ATTDEF 多行（下一空闲 minor）、XREF 依赖层/线型辅助、CPSNID/维度覆盖保真。
+- **`-XREF ATTACH`（Rust，无 minor）**：`-XREF ATTACH <name> <path> [ATTACH|OVERLAY] [SCALE s] [ROTATE deg] [INSERT x y]`（quote-aware、关键字大小写不敏感、A 缩写；默认 ATTACH/1/0/0,0；
+  SCALE 单值统一并诊断 `xref.attach_scale_uniform`；基点原点默认诊断；缺失/损坏/refused-path/cycle/depth/预算/名字·块碰撞/锁定层/Viewer 稳定拒绝零写）；复用 `load_runtime_xref`+`plan_xref_merge`（抽 `plan_merge_core`，新增 `plan_xref_attach`）；
+  新增 xref 行（loaded/depth0/raw·resolved path/overlay/block）+ namespaced block/层/成员 + placement INSERT（T(insertion)·Rz·R(scale) 进 Insert.transform，落 active layer）+ XrefPatch(None→Some)；
+  单 revision/ChangeSet/scope、一步 undo/redo、重开持久；Attach 后 Reload/Change Path/Unload/Reload/Detach+undo 交互测试；行形状未变；`-XREF` 报告 Attach 真实（Bind 仍 NOT IMPLEMENTED）；i18n note 更新为 Change Path 已可用、面板 Attach/Bind 未接通；多轴 scale/单位换算未做（已报告）。
+- **View Manager 读回（Rust+TS，无 minor）**：`CadViewStatus` 移入 `view_status.rs`，additive 投影 camera（eye/target/up/projection/orthoScale/perspectiveFovRadians，按投影二选一）、workPlane（origin/u/v）、
+  viewRange（复用 CadViewRange）；缺项省略；TS `cad-status-parse-views.ts` 严格校验（三点有限/up 非零/投影互斥/范围/裁剪）；View Manager 50 行布局不变，camera/target/FOV 等显示真实读回值，
+  新增只读 Stored camera and view data 分组；pending 区分 not_stored/not_projected/not_applicable（透视 39/50、正交 40/50、旧 host 47/50 pending）；Apply/Update Layers/Edit Boundaries 仍 pending；未投影 hidden/2D camera。
+- **Layer Properties Manager 逐视口行（TS，无 minor）**：行菜单 VP Freeze Layer → `VPLAYER FREEZE <layer> [cvport-1]`；VP Thaw in All Viewports → 活动布局每个视口逐条 `VPLAYER THAW <layer> [i]`；
+  Remove Viewport Overrides For → 确认框，当前视口 `VPLAYER REMOVEOVERRIDES [index]` / 活动布局全部 `VPLAYER REMOVEOVERRIDES ALL`（明确清除范围内所有图层覆盖，不限于右键图层、不改全局表）；
+  写后重读 `cad_layers` 确认 viewportOverridden 达到期望且 visible/frozen/off 不变，未确认且无宿主错误报 `vp.unconfirmed`，失败显示宿主原话；无文档/模型空间/无视口/名称不可 token 禁用并给原因；
+  文案更新（freeze 覆盖已有 vs 其他 VP 属性列未建模）、清 stale key（attdef text settings、bim.pending.project_browser/schedules、filter pending isolate/viewport_overrides）、NewPageSetupDialog 修正为“未挂载旧对话框；命名页面设置已由 PAGESETUP/Page Setup Manager 交付”。
+  边界：VPLAYER 语法按空白切词不解引号，含空白/会当索引的名称禁用；VP Thaw All 非原子（每视口一事务）；viewportOverridden 是全图任一视口冻结布尔，跨布局仍冻结时如实 unconfirmed。
+- **DimStyle Batch A2（Rust+TS，**FORMAT_MINOR 72→73**，16 字段原子）**：Alternate Units + Tolerances 16 列 stored-only：display_alternate_units、alt_unit_format、alt_decimals、alt_multiplier、alt_round、alt_post、
+  alt_zero_suppression、tolerance_generate、tolerance_limits、tolerance_decimals、tolerance_upper/lower、tolerance_vertical、tolerance_zero_suppression、alt_tolerance_decimals、alt_tolerance_zero_suppression；
+  metric 默认固定（DIMALTD/DIMALTTD=3、DIMALTF=0.0394、DIMTDEC=2、DIMTOLJ=1、DIMTZIN=8，与 acadrust 差异记录）；resolved()/DimensionStyleValues 不消费；稀疏 codec、`FORMAT_MINOR=73`、`has_dim_style_a2`、gate（旧 72 可开、低档拒读）；
+  DXF/DWG 16 组码映射（越界诊断回落、DIMTOL+DIMLIM 同置诊断、未建模 DIMTMZF/DIMTMZS/DIMALTMZF/DIMALTMZS 诊断；实体引用 DIMSTYLE 携带 A2 值）；语法 16 变量/字段名/DXF 码别名严格；
+  status 16 字段 + TS 严格 parse/旧 host；Modify Alt/Tol 行 pending→真实（Alt 关时禁用、Tol 按 Method 禁用），剩余 12 pending；Tolerance Method 由 DIMTOL/DIMLIM/DIMGAP 符号与 DIMTP==DIMTM 派生（Symmetrical 与 Deviation 等值有损）；i18n 57 键。
+- **调研/文档**：`docs/acadrust-upgrade-round43.md`（250 行）；无新调研 lane（能力审计含在升级 lane）。
+
+### 第一百零九轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `cargo check --workspace --all-targets --locked` | **EXIT 0** |
+| `cargo test --workspace --locked --no-fail-fast -- --test-threads=1` | **EXIT 0**（最终重跑；回派修复 dimstyle DIMBOGUS/DIMALT bool 拒绝测试） |
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | TSC 0；**3745 passed / 0 failed**（回派修复 dimstyle 字段计数、layer-vp stale keys、xref Change Path 文案） |
+| `cargo fmt --all -- --check` | 通过（lead 合并后格式化） |
+| 静态门禁：i18n **9425** / file-size **6261** / naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / baseline / diff --check | 全部通过；i18n `AutoCAD`/`2024` 命中 0 |
+
+边界：见各 lane 报告；本轮无新截图；子智能体未运行构建/测试，验证均由 lead 执行；**FORMAT_MINOR 72→73（DimStyle A2）**；acadrust 仍为 0.6.9 registry（上游 main 未发布大改未升级，需单独“升级+编译适配”轮）；
+XREF ATTACH UI 未接（仅 host/文法）；XREF Bind 仍 pending；View Manager 未投影 hidden/2D camera；VP Thaw All 非原子。
