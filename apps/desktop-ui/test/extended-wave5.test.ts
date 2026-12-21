@@ -112,8 +112,9 @@ test('the token, reports and panel words state their real boundaries', async () 
     assert.ok(zh[key].length > 10, `zh ${key} must say something specific`);
     if (id === '-XREF') {
       // Bare `-XREF` stays a report; `-XREF DETACH "<name>"`,
-      // `-XREF RELOAD "<name>"` and `-XREF UNLOAD "<name>"` are the real host
-      // writes; attach, bind and change path stay explicitly unavailable.
+      // `-XREF RELOAD "<name>"`, `-XREF UNLOAD "<name>"` and
+      // `-XREF PATH "<name>" "<newpath>"` are the real host writes; attach and
+      // bind stay explicitly unavailable.
       assert.match(en[key], /Bare `-XREF` is a report/i,
         '-XREF bare form states its report boundary');
       assert.match(en[key], /does not open the References panel/i,
@@ -124,10 +125,12 @@ test('the token, reports and panel words state their real boundaries', async () 
         '-XREF unload is a real host command');
       assert.match(en[key], /-XREF RELOAD "<name>"` re-reads the source file/i,
         '-XREF reload is a real host command');
+      assert.match(en[key], /-XREF PATH "<name>" "<newpath>"`/i,
+        '-XREF path is a real host command');
       assert.match(en[key], /Attach and bind are not implemented/i,
         '-XREF still names the unimplemented actions');
-      assert.match(en[key], /change path is not wired/i,
-        '-XREF names change path as not wired');
+      assert.doesNotMatch(en[key], /change path is not wired/i,
+        '-XREF no longer calls change path unavailable');
       assert.match(zh[key], /^裸 `-XREF` 是报告命令/,
         'zh -XREF bare form states its report boundary');
       assert.match(zh[key], /不打开外部引用面板/, 'zh -XREF does not open the panel');
@@ -137,10 +140,12 @@ test('the token, reports and panel words state their real boundaries', async () 
         'zh -XREF unload is a real host command');
       assert.match(zh[key], /-XREF RELOAD "<name>"` 会重新读取源文件/,
         'zh -XREF reload is a real host command');
+      assert.match(zh[key], /-XREF PATH "<name>" "<newpath>"`/,
+        'zh -XREF path is a real host command');
       assert.match(zh[key], /附着与绑定未实现/,
         'zh -XREF still names the unimplemented actions');
-      assert.match(zh[key], /更改路径尚未接入/,
-        'zh -XREF names change path as not wired');
+      assert.doesNotMatch(zh[key], /更改路径尚未接入/,
+        'zh -XREF no longer calls change path unavailable');
       continue;
     }
     if (id === 'XREF' || id === 'EXTERNALREFERENCES' || id === 'CLASSICXREF') {
@@ -151,23 +156,25 @@ test('the token, reports and panel words state their real boundaries', async () 
       assert.match(en[key], /-XREF DETACH/i, `${id} names the real detach command`);
       assert.match(en[key], /-XREF RELOAD/i, `${id} names the real reload command`);
       assert.match(en[key], /-XREF UNLOAD/i, `${id} names the real unload command`);
+      assert.match(en[key], /-XREF PATH/i, `${id} names the real change-path command`);
       assert.match(
         en[key],
         /Attach and bind (?:are not implemented|stay disabled)/i,
         `${id} names the actions still unavailable`,
       );
-      assert.match(en[key], /change path is not wired/i,
-        `${id} names change path as not wired`);
+      assert.doesNotMatch(en[key], /change path is not wired/i,
+        `${id} no longer calls change path unavailable`);
       assert.match(en[key], /not implemented|stay disabled|no write API/i,
         `${id} states its honest gap`);
       assert.match(zh[key], /界面内选择器/, `${id} zh is a chrome-local panel word`);
       assert.match(zh[key], /-XREF DETACH/, `${id} zh names the real detach command`);
       assert.match(zh[key], /-XREF RELOAD/, `${id} zh names the real reload command`);
       assert.match(zh[key], /-XREF UNLOAD/, `${id} zh names the real unload command`);
+      assert.match(zh[key], /-XREF PATH/, `${id} zh names the real change-path command`);
       assert.match(zh[key], /未实现|保持禁用|没有这些写操作的 API/,
         `${id} zh states its honest gap`);
-      assert.match(zh[key], /更改路径尚未在此面板接入/,
-        `${id} zh names change path as not wired here`);
+      assert.doesNotMatch(zh[key], /更改路径尚未在此面板接入/,
+        `${id} zh no longer calls change path unavailable`);
       continue;
     }
     assert.match(en[key], /read-only|session|no-op|display setting/i, `${id} must state its boundary`);

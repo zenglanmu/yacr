@@ -7,16 +7,18 @@
 //
 // Every row is the host's: name, attachment kind (the real `overlay` field),
 // status, stored path, resolved path (only when it really resolved), optional
-// host-reported size, stable reason code and depth. Detach, Reload and Unload
-// are live on eligible rows: each asks for confirmation, submits
-// `-XREF DETACH "<name>"`, `-XREF RELOAD "<name>"` or `-XREF UNLOAD "<name>"`
-// through the one command funnel, and reports the host's answer (Detach
-// succeeds when the host's refreshed rows drop the name; Reload succeeds when
-// this command was accepted and the refreshed row is present with status
-// `loaded`; Unload succeeds when the host's refreshed row is still present with
-// status `unloaded`; refusals are shown in the host's own words). Attach and
-// bind still have no write API and change path is not wired in this panel, so
-// those three stay disabled with their reasons; no action is faked.
+// host-reported size, stable reason code and depth. Detach, Reload, Unload and
+// Change Path are live on eligible rows: each asks for confirmation, submits
+// `-XREF DETACH "<name>"`, `-XREF RELOAD "<name>"`, `-XREF UNLOAD "<name>"` or
+// `-XREF PATH "<name>" "<newpath>"` through the one command funnel, and reports
+// the host's answer (Detach succeeds when the host's refreshed rows drop the
+// name; Reload succeeds when this command was accepted and the refreshed row is
+// present with status `loaded`; Unload succeeds when the host's refreshed row
+// is still present with status `unloaded`; Change Path succeeds when this
+// command was accepted and the refreshed row is still present with status
+// `loaded` and the new raw path; refusals are shown in the host's own words).
+// Attach and bind still have no write API, so those two stay disabled with
+// their reasons; no action is faked.
 import React from 'react';
 import { Icon } from '../icons.tsx';
 import { IconButton } from './primitives.tsx';
@@ -32,6 +34,9 @@ import { xrefUnloadRefusalKey } from '../references/xref-unload.ts';
 import { XrefReloadDialog } from '../references/XrefReloadDialog.tsx';
 import { useXrefReload } from '../references/use-xref-reload.ts';
 import { xrefReloadRefusalKey } from '../references/xref-reload.ts';
+import { XrefChangePathDialog } from '../references/XrefChangePathDialog.tsx';
+import { useXrefChangePath } from '../references/use-xref-change-path.ts';
+import { xrefChangePathRefusalKey } from '../references/xref-change-path.ts';
 
 /** The panel's `variant`: the desktop window, or the modal compact sheet. */
 export type ReferencesPanelVariant = 'window' | 'floating';
@@ -48,6 +53,8 @@ function ReferenceCard({
   onReload,
   unloadRefusalKey,
   onUnload,
+  changePathRefusalKey,
+  onChangePath,
 }: {
   readonly row: ReferenceRow;
   readonly detachRefusalKey: string | null;
@@ -56,6 +63,8 @@ function ReferenceCard({
   readonly onReload: () => void;
   readonly unloadRefusalKey: string | null;
   readonly onUnload: () => void;
+  readonly changePathRefusalKey: string | null;
+  readonly onChangePath: () => void;
 }) {
   const { t } = useI18n();
   const detachTitle = detachRefusalKey === null
@@ -67,6 +76,9 @@ function ReferenceCard({
   const unloadTitle = unloadRefusalKey === null
     ? t('references.action.unload_name', { name: row.name })
     : t(unloadRefusalKey, { name: row.name });
+  const changePathTitle = changePathRefusalKey === null
+    ? t('references.action.change_path_name', { name: row.name })
+    : t(changePathRefusalKey, { name: row.name });
   return (
     <li className={`references__row is-${row.tone}`} data-status={row.status} data-kind={row.kind}>
       <div className="references__head">
@@ -106,6 +118,16 @@ function ReferenceCard({
           onClick={onUnload}
         >
           {t('references.action.unload')}
+        </button>
+        <button
+          type="button"
+          className="references__row-action"
+          disabled={changePathRefusalKey !== null}
+          title={changePathTitle}
+          aria-label={t('references.action.change_path_name', { name: row.name })}
+          onClick={onChangePath}
+        >
+          {t('references.action.change_path')}
         </button>
       </div>
       <div className="references__field">
@@ -151,9 +173,14 @@ export function ReferencesPanel({ variant = 'window' }: ReferencesPanelProps) {
   const detach = useXrefDetach();
   const reload = useXrefReload();
   const unload = useXrefUnload();
-  const actionBusy = detach.busy || reload.busy || unload.busy;
+  const changePath = useXrefChangePath();
+  const actionBusy = detach.busy || reload.busy || unload.busy || changePath.busy;
   const close = () => shell.setReferencesOpen(false);
   const floating = variant === 'floating';
+  const changePathTarget = changePath.target;
+  const changePathRow = changePathTarget === null
+    ? null
+    : rows.find(row => row.name === changePathTarget.name) ?? changePathTarget;
   return (
     <section
       className={['palette', 'references', floating ? 'references--floating' : ''].filter(Boolean).join(' ')}
@@ -187,6 +214,11 @@ export function ReferencesPanel({ variant = 'window' }: ReferencesPanelProps) {
                   busy: actionBusy,
                 })}
                 onUnload={() => unload.requestUnload(row)}
+                changePathRefusalKey={xrefChangePathRefusalKey(row, {
+                  documentOpen: shell.documentOpen,
+                  busy: actionBusy,
+                })}
+                onChangePath={() => changePath.requestChangePath(row)}
               />
             ))}
           </ul>
@@ -238,6 +270,22 @@ export function ReferencesPanel({ variant = 'window' }: ReferencesPanelProps) {
           pending={shell.pending}
           onConfirm={unload.confirmUnload}
           onClose={unload.closeUnload}
+        />
+      ) : null}
+      {changePath.target !== null && changePath.phase !== 'idle' ? (
+        <XrefChangePathDialog
+          name={changePath.target.name}
+          currentPath={changePathRow?.path ?? changePath.target.path}
+          currentResolvedPath={changePathRow?.resolvedPath ?? null}
+          newPath={changePath.newPath}
+          pathRefusalKey={changePath.pathRefusalKey}
+          phase={changePath.phase}
+          failure={changePath.failure}
+          command={changePath.command}
+          pending={shell.pending}
+          onNewPathChange={changePath.setNewPath}
+          onConfirm={changePath.confirmChangePath}
+          onClose={changePath.closeChangePath}
         />
       ) : null}
     </section>
