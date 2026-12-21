@@ -72,6 +72,7 @@ impl<'a> ImporterBuilder<'a> {
             hatch_assoc_pending: Vec::new(),
             field_index: crate::fields_static::FieldIndex::build(acad),
             field_tally: crate::fields_static::FieldStaticTally::default(),
+            pending_field_rows: HashMap::new(),
         }
     }
 

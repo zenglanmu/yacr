@@ -512,7 +512,7 @@ pub enum ExtendedCommandId {
     SpaceTrans,
     /// `TXTEXP`: exploding text into polylines is NOT IMPLEMENTED (no font-outline-to-geometry path).
     TextExplode,
-    /// `UPDATEFIELD`: fields are imported as static text only; evaluation and update are not modeled.
+    /// `UPDATEFIELD`: manually update selected TEXT/MTEXT field hosts (supported AcVar Date/Document-summary subset) in one transaction; automatic update is not modeled.
     UpdateField,
     /// `UNITS`: read-only report of the session display-format token; the full UNITS dialog is NOT IMPLEMENTED.
     Units,

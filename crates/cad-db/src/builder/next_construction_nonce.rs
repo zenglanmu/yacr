@@ -52,6 +52,7 @@ impl DrawingDatabaseBuilder {
                 display: cad_domain::display::DisplaySettings::default(),
                 section: None,
                 guides: cad_domain::guide::GuideTable::new(),
+                fields: BTreeMap::new(),
                 limits_min: None,
                 limits_max: None,
                 dim_styles: BTreeMap::new(),

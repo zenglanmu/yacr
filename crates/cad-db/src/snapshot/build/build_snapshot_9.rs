@@ -144,6 +144,11 @@ impl DrawingDatabase {
         if !section.is_empty() {
             tables.set(TableKind::Sections, section);
         }
+        // Dynamic text field hosts (minor 72). Written only when a consistent
+        // row remains, so a document without fields never pays the gate.
+        if let Some(fields) = crate::snapshot::field::encode_fields(self) {
+            tables.set(TableKind::Fields, fields);
+        }
         Ok(DocumentSnapshot {
             header,
             revision,

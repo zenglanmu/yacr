@@ -1,0 +1,252 @@
+//! The dynamic text field tier (`.ymodel` minor 72).
+//!
+//! A database with a field host row is stamped 72 and reads back with the row
+//! and cached host text intact; an ordinary document keeps the plain minor and
+//! omits `tables/fields.json`; an old minor-71 archive without fields still
+//! opens; a lower-minor archive that carries the new table is refused instead
+//! of silently dropping the field definitions.
+
+mod common;
+
+use std::io::{Cursor, Read};
+
+use serde_json::Value;
+use zip::ZipArchive;
+
+use cad_db::{
+    ChangeScope, DbEntity, DbObject, DocumentSnapshot, DocumentStore, DrawingDatabase,
+    DrawingDatabaseBuilder, Layer, MemorySink, MemorySource, TableKind,
+};
+use cad_domain::{
+    DatabaseId, DocumentIdentity, EntityId, FieldRow, FieldSpan, LayerId, ObjectId, Point3,
+    Revision, SemanticGeometry, StyleId, TextAlignH, TextAlignV, UnitContext,
+    DEFAULT_TEXT_WIDTH_FACTOR,
+};
+use cad_store_zip::{ZipDocumentStore, MANIFEST_ENTRY};
+
+use common::with_manifest;
+
+fn date_field_row(text: &str) -> FieldRow {
+    FieldRow::from_parts(
+        EntityId(1),
+        "%<\\_FldIdx 0>%".into(),
+        false,
+        vec![FieldSpan {
+            start: 0,
+            end: 0,
+            evaluator: "AcVar".into(),
+            code: "\\AcVar Date \\f \"yyyy-MM-dd\"".into(),
+            format: "yyyy-MM-dd".into(),
+            evaluation_option: 32,
+            display: text.into(),
+        }],
+    )
+    .expect("the field row is structurally valid")
+}
+
+fn text_entity(text: &str) -> DbEntity {
+    DbEntity {
+        object: DbObject {
+            id: ObjectId(1),
+            type_key: "AcDbText".into(),
+            revision: Revision(0),
+            source_handle: None,
+        },
+        id: EntityId(1),
+        layer: LayerId(0),
+        space: cad_domain::SpaceId::Model,
+        geometry: SemanticGeometry::Text {
+            text: text.into(),
+            position: Point3::default(),
+            style: StyleId(0),
+            height: 2.5,
+            rotation: 0.0,
+            font: None,
+            h_align: TextAlignH::default(),
+            v_align: TextAlignV::default(),
+            wrap_width: None,
+            width_factor: DEFAULT_TEXT_WIDTH_FACTOR,
+            line_spacing: Default::default(),
+            mirrored: false,
+        },
+        draw_order: 0,
+    }
+}
+
+fn snapshot(text: &str, row: Option<FieldRow>) -> DocumentSnapshot {
+    let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
+    builder
+        .insert_layer(Layer {
+            id: LayerId(0),
+            name: "0".into(),
+            visible: true,
+        })
+        .expect("layer");
+    builder.insert_entity(text_entity(text)).expect("text");
+    if let Some(row) = row {
+        builder.set_field_rows(vec![row]);
+    }
+    let db = builder.finish().expect("database");
+    db.snapshot(
+        UnitContext::drawing_units(),
+        DocumentIdentity::Temporary(1),
+        Vec::new(),
+        db.revision(),
+    )
+    .expect("snapshot")
+}
+
+fn write_bytes(snapshot: &DocumentSnapshot) -> Vec<u8> {
+    let mut sink = MemorySink::new();
+    ZipDocumentStore::new()
+        .write(snapshot, &ChangeScope::default(), &mut sink)
+        .expect("write");
+    sink.committed_bytes().expect("committed").to_vec()
+}
+
+fn read_bytes(bytes: &[u8]) -> cad_db::LoadedDocument {
+    let mut source = MemorySource::new(bytes.to_vec());
+    ZipDocumentStore::new().read(&mut source).expect("read")
+}
+
+fn read_error(bytes: &[u8]) -> cad_db::StoreError {
+    let mut source = MemorySource::new(bytes.to_vec());
+    ZipDocumentStore::new()
+        .read(&mut source)
+        .expect_err("the archive must be refused")
+}
+
+fn minor_of(bytes: &[u8]) -> u64 {
+    let mut archive = ZipArchive::new(Cursor::new(bytes.to_vec())).expect("zip");
+    let mut file = archive.by_name(MANIFEST_ENTRY).expect("manifest");
+    let mut body = Vec::new();
+    file.read_to_end(&mut body).expect("manifest body");
+    let manifest: Value = serde_json::from_slice(&body).expect("manifest json");
+    manifest["format"]["minor"].as_u64().expect("minor")
+}
+
+fn with_minor(bytes: &[u8], minor: u64) -> Vec<u8> {
+    with_manifest(bytes, |manifest| {
+        manifest["format"]["read"] = Value::from(2);
+        manifest["format"]["minor"] = Value::from(minor);
+    })
+}
+
+#[test]
+fn field_rows_are_written_at_minor_seventy_two_and_read_back() {
+    let bytes = write_bytes(&snapshot("2026-12-21", Some(date_field_row("2026-12-21"))));
+    assert_eq!(minor_of(&bytes), 72);
+    let loaded = read_bytes(&bytes);
+    assert!(loaded.snapshot.has_fields());
+    let rows = loaded
+        .snapshot
+        .tables
+        .get(TableKind::Fields)
+        .expect("the field table");
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0]["entity"], Value::from(1));
+    assert_eq!(rows[0]["fields"][0]["display"], "2026-12-21");
+    let reopened = DrawingDatabase::from_snapshot(&loaded.snapshot).expect("reopen");
+    let row = reopened.field_row(EntityId(1)).expect("the field row");
+    assert_eq!(row.fields[0].evaluator, "AcVar");
+    assert_eq!(row.fields[0].code, "\\AcVar Date \\f \"yyyy-MM-dd\"");
+    assert_eq!(row.fields[0].evaluation_option, 32);
+    let Some(DbEntity {
+        geometry: SemanticGeometry::Text { text, .. },
+        ..
+    }) = reopened.entity(EntityId(1))
+    else {
+        panic!("the host text must survive");
+    };
+    assert_eq!(text, "2026-12-21");
+}
+
+#[test]
+fn an_ordinary_document_keeps_the_lower_minor_and_omits_the_table() {
+    let bytes = write_bytes(&snapshot("ordinary text", None));
+    assert_eq!(minor_of(&bytes), 4);
+    let loaded = read_bytes(&bytes);
+    assert!(!loaded.snapshot.has_fields());
+    assert!(loaded.snapshot.tables.get(TableKind::Fields).is_none());
+}
+
+#[test]
+fn an_old_minor_seventy_one_archive_still_opens() {
+    let bytes = write_bytes(&snapshot("ordinary text", None));
+    let old = with_minor(&bytes, 71);
+    let loaded = read_bytes(&old);
+    assert!(!loaded.snapshot.has_fields());
+}
+
+#[test]
+fn a_minor_seventy_one_archive_carrying_the_field_table_is_refused() {
+    let bytes = write_bytes(&snapshot("2026-12-21", Some(date_field_row("2026-12-21"))));
+    let lowered = with_minor(&bytes, 71);
+    let error = read_error(&lowered);
+    assert_eq!(
+        error.marker,
+        cad_domain::ymodel::markers::UNSUPPORTED_MINOR,
+        "{}",
+        error.detail
+    );
+    assert!(error.detail.contains("tables/fields.json"), "{}", error.detail);
+}
+
+#[test]
+fn a_text_edit_that_no_longer_matches_the_template_drops_the_field_row() {
+    let row = FieldRow::from_parts(
+        EntityId(1),
+        "Date: %<\\_FldIdx 0>%".into(),
+        false,
+        vec![FieldSpan {
+            start: 0,
+            end: 0,
+            evaluator: "AcVar".into(),
+            code: "\\AcVar Date \\f \"yyyy-MM-dd\"".into(),
+            format: "yyyy-MM-dd".into(),
+            evaluation_option: 32,
+            display: "2026-12-21".into(),
+        }],
+    )
+    .expect("row");
+    let bytes = write_bytes(&snapshot("no date here", Some(row)));
+    assert_eq!(minor_of(&bytes), 4, "a stale row must not earn the field tier");
+    let loaded = read_bytes(&bytes);
+    assert!(loaded.snapshot.tables.get(TableKind::Fields).is_none());
+}
+
+#[test]
+fn a_row_whose_cache_disagrees_with_the_host_text_is_refused_on_load() {
+    let bytes = write_bytes(&snapshot("2026-12-21", Some(date_field_row("2026-12-21"))));
+    let mut loaded = read_bytes(&bytes);
+    let rows = loaded
+        .snapshot
+        .tables
+        .rows
+        .get_mut(&TableKind::Fields)
+        .expect("field table");
+    rows[0]["fields"][0]["display"] = Value::from("2026-12-22");
+    let error = DrawingDatabase::from_snapshot(&loaded.snapshot).expect_err("mismatch refused");
+    assert_eq!(error.marker, cad_domain::ymodel::markers::INVALID_DOCUMENT);
+    assert!(
+        error.detail.contains("do not reconstruct its text"),
+        "{}",
+        error.detail
+    );
+}
+
+#[test]
+fn a_row_with_an_unknown_key_is_refused_on_load() {
+    let bytes = write_bytes(&snapshot("2026-12-21", Some(date_field_row("2026-12-21"))));
+    let mut loaded = read_bytes(&bytes);
+    let rows = loaded
+        .snapshot
+        .tables
+        .rows
+        .get_mut(&TableKind::Fields)
+        .expect("field table");
+    rows[0]["made_up"] = Value::from(true);
+    let error = DrawingDatabase::from_snapshot(&loaded.snapshot).expect_err("unknown key refused");
+    assert_eq!(error.marker, cad_domain::ymodel::markers::INVALID_DOCUMENT);
+    assert!(error.detail.contains("unknown key"), "{}", error.detail);
+}

@@ -15,10 +15,16 @@
 //! carrier-supplied font engine, and every `txtexp.*` refusal — lives in the
 //! `text_explode` submodule.
 //!
+//! `UPDATEFIELD` is a real manual update of the selected TEXT/MTEXT field
+//! hosts (one transaction / one undo step); its whole contract lives in the
+//! `update_field` submodule. Automatic update (`FIELDEVAL`) and field display
+//! shading (`FIELDDISPLAY`) are NOT modeled, and `FIELD` creation stays a named
+//! refusal: fields are imported by DXF/DWG import and updated manually.
+//!
 //! The remaining names describe features with no model or API here and are
 //! refused with a stable `CadError::Unsupported` reason: dimension-style
-//! export/import files (`DIMEX`, `DIMIM`) and field updates (`UPDATEFIELD`). A
-//! refusal writes nothing, bumps no revision and records no `cad-history` entry.
+//! export/import files (`DIMEX`, `DIMIM`). A refusal writes nothing, bumps no
+//! revision and records no `cad-history` entry.
 //!
 //! `SPACETRANS <distance>` is a real read-only conversion: the typed distance is
 //! read as a **model-space** length and converted to paper units for the active
@@ -34,6 +40,8 @@ use cad_representation::{viewport_transform, ViewportState};
 
 #[path = "app_extended_w9_text_explode.rs"]
 pub(crate) mod text_explode;
+#[path = "app_update_field.rs"]
+pub(crate) mod update_field;
 
 /// Install the font engine `TXTEXP` outlines with.
 ///
@@ -60,6 +68,9 @@ impl Application {
         }
         if matches!(ext, ExtendedCommandId::SpaceTrans) {
             return self.space_trans(session, command);
+        }
+        if matches!(ext, ExtendedCommandId::UpdateField) {
+            return update_field::update_fields(self, session, command);
         }
         require_none_payload(command, ext.selector())?;
         Err(CadError::Unsupported(reason(ext)))
@@ -405,10 +416,6 @@ fn reason(ext: ExtendedCommandId) -> String {
         }
         ExtendedCommandId::DimImport => {
             "dimim.unsupported: dimension-style import files are not modeled"
-        }
-        ExtendedCommandId::UpdateField => {
-            "updatefield.unsupported: fields are imported as static text only; field evaluation \
-             and update are not modeled"
         }
         other => {
             return format!(

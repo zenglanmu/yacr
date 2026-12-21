@@ -38,6 +38,16 @@ fn text_of(drawing: &ImportedDrawing) -> Option<String> {
         })
 }
 
+fn field_row_of(drawing: &ImportedDrawing) -> Option<cad_domain::FieldRow> {
+    drawing.database.entities().find_map(|entity| {
+        if matches!(entity.geometry, SemanticGeometry::Text { .. }) {
+            drawing.database.field_row(entity.id).cloned()
+        } else {
+            None
+        }
+    })
+}
+
 fn field_text_doc(value: &str) -> (acadrust::CadDocument, acadrust::Handle) {
     let mut doc = acadrust::CadDocument::new();
     let mut text = acadrust::entities::Text::new();
@@ -101,30 +111,44 @@ fn insert_with_field_attrib() -> acadrust::CadDocument {
 }
 
 #[test]
-fn dxf_text_field_keeps_cached_text_and_reports_static_partial() {
+fn dxf_text_field_builds_a_field_row_and_keeps_the_cached_text() {
     let (doc, _host) = field_text_doc("2026-12-21");
     let drawing = import(dxf_bytes(&doc));
 
     assert_eq!(text_of(&drawing).as_deref(), Some("2026-12-21"));
+    let row = field_row_of(&drawing).expect("the TEXT field host is modeled");
+    assert_eq!(row.template, "%<\\_FldIdx 0>%");
+    assert!(!row.mtext);
+    assert_eq!(row.fields.len(), 1);
+    assert_eq!(row.fields[0].evaluator, "AcVar");
+    assert_eq!(row.fields[0].code, "\\AcVar Date \\f \"yyyy-MM-dd\"");
+    assert_eq!(row.fields[0].format, "yyyy-MM-dd");
+    assert_eq!(row.fields[0].evaluation_option, 32);
+    assert_eq!(row.fields[0].display, "2026-12-21");
+    assert_eq!((row.fields[0].start, row.fields[0].end), (0, 10));
     let diagnostics = &drawing.report.diagnostics;
-    let static_diag = diagnostics
+    let modeled_diag = diagnostics
         .iter()
-        .find(|diagnostic| diagnostic.code == "import.field_static")
-        .unwrap_or_else(|| panic!("a static field diagnostic must exist: {diagnostics:?}"));
+        .find(|diagnostic| diagnostic.code == "import.field_modeled")
+        .unwrap_or_else(|| panic!("a modeled-field diagnostic must exist: {diagnostics:?}"));
     assert!(
-        static_diag.message.contains("static text"),
+        modeled_diag.message.contains("field table"),
         "{}",
-        static_diag.message
+        modeled_diag.message
     );
     assert!(
-        static_diag.message.contains("1 host(s)"),
+        modeled_diag.message.contains("1 TEXT/MTEXT host(s)"),
         "{}",
-        static_diag.message
+        modeled_diag.message
     );
     assert!(
-        static_diag.message.contains("field object(s)"),
+        modeled_diag.message.contains("field object(s)"),
         "{}",
-        static_diag.message
+        modeled_diag.message
+    );
+    assert!(
+        !has_code(diagnostics, "import.field_static"),
+        "{diagnostics:?}"
     );
     assert!(
         !has_code(diagnostics, "import.field_unknown"),
@@ -149,7 +173,7 @@ fn dxf_text_field_keeps_cached_text_and_reports_static_partial() {
 }
 
 #[test]
-fn dwg_mtext_field_keeps_cached_text_and_reports_static() {
+fn dwg_mtext_field_builds_an_mtext_field_row() {
     let mut doc = acadrust::CadDocument::new();
     let mut mtext = acadrust::entities::MText::new();
     mtext.height = 2.0;
@@ -168,9 +192,12 @@ fn dwg_mtext_field_keeps_cached_text_and_reports_static() {
 
     let drawing = import(dwg_bytes(&doc));
     assert_eq!(text_of(&drawing).as_deref(), Some("2026-12-21"));
+    let row = field_row_of(&drawing).expect("the MTEXT field host is modeled");
+    assert!(row.mtext);
+    assert_eq!(row.fields[0].display, "2026-12-21");
     let diagnostics = &drawing.report.diagnostics;
     assert!(
-        has_code(diagnostics, "import.field_static"),
+        has_code(diagnostics, "import.field_modeled"),
         "{diagnostics:?}"
     );
     assert!(
@@ -236,11 +263,11 @@ fn many_field_hosts_report_one_bounded_static_diagnostic() {
         .report
         .diagnostics
         .iter()
-        .filter(|diagnostic| diagnostic.code == "import.field_static")
+        .filter(|diagnostic| diagnostic.code == "import.field_modeled")
         .collect();
     assert_eq!(static_diags.len(), 1, "{:?}", drawing.report.diagnostics);
     assert!(
-        static_diags[0].message.contains("4 host(s)"),
+        static_diags[0].message.contains("4 TEXT/MTEXT host(s)"),
         "{}",
         static_diags[0].message
     );
@@ -268,7 +295,7 @@ fn unknown_field_evaluator_gets_a_separate_stable_diagnostic() {
     assert_eq!(text_of(&drawing).as_deref(), Some("cached"));
     let diagnostics = &drawing.report.diagnostics;
     assert!(
-        has_code(diagnostics, "import.field_static"),
+        has_code(diagnostics, "import.field_modeled"),
         "{diagnostics:?}"
     );
     assert!(
@@ -283,6 +310,55 @@ fn unknown_field_evaluator_gets_a_separate_stable_diagnostic() {
         drawing.report.completeness,
         Completeness::Partial(_)
     ));
+}
+
+#[test]
+fn exported_text_fields_write_field_objects_and_reimport_the_same_row() {
+    let (doc, _host) = field_text_doc("2026-12-21");
+    let imported = import(dxf_bytes(&doc));
+    let before = field_row_of(&imported).expect("the imported row");
+    let (bytes, report) = crate::export::export(&crate::export::ExportRequest {
+        database: &imported.database,
+        document_id: cad_domain::DocumentId(1),
+        space: crate::export::ExportSpace::Model,
+        format: crate::export::ExportFormat::DxfText,
+        acis_version: crate::export::AcisVersion::default(),
+        dxf_target: crate::export::DxfTarget::default(),
+        limits: crate::export::ExportLimits::default(),
+        units: None,
+    })
+    .expect("the field drawing exports");
+    assert!(
+        report
+            .notes
+            .iter()
+            .any(|note| note.code == "export.note.fields_written"),
+        "{:?}",
+        report.notes
+    );
+    assert!(
+        !report
+            .notes
+            .iter()
+            .any(|note| note.code.starts_with("export.field_")),
+        "{:?}",
+        report.notes
+    );
+    let round = import(bytes);
+    assert_eq!(text_of(&round).as_deref(), Some("2026-12-21"));
+    let after = field_row_of(&round).expect("the re-imported row");
+    assert_eq!(after.template, before.template);
+    assert_eq!(after.mtext, before.mtext);
+    assert_eq!(after.fields.len(), before.fields.len());
+    assert_eq!(after.fields[0].evaluator, before.fields[0].evaluator);
+    assert_eq!(after.fields[0].code, before.fields[0].code);
+    assert_eq!(after.fields[0].format, before.fields[0].format);
+    assert_eq!(
+        after.fields[0].evaluation_option,
+        before.fields[0].evaluation_option
+    );
+    assert_eq!(after.fields[0].display, before.fields[0].display);
+    assert!(has_code(&round.report.diagnostics, "import.field_modeled"));
 }
 
 #[test]

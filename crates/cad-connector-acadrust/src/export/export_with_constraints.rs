@@ -210,6 +210,7 @@ pub fn export_with_constraints(
         }
     }
     write_groups(&mut doc, request.database, &group_handles, &mut report);
+    super::field::write_fields(&mut doc, request.database, &group_handles, &mut report);
     super::hatch::write_hatch_associations(
         &mut doc,
         &group_handles,

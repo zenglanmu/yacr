@@ -157,6 +157,10 @@ pub(crate) const FORMAT_MINOR_MLEADER_STYLE_EXTENDED: u32 = 70;
 /// (fixed-length extension lines, radius jog angle, text fill/direction, fit
 /// options and angular units).
 pub(crate) const FORMAT_MINOR_DIM_STYLE_A1: u32 = 71;
+/// Dynamic text field hosts (`tables/fields.json`, minor 72): the template and
+/// the `_text` child fields of a `TEXT`/`MTEXT` host, with the cached display
+/// spans; `UPDATEFIELD` evaluates the supported AcVar Date/Document subset.
+pub(crate) const FORMAT_MINOR_FIELDS: u32 = 72;
 /// Per-target feature rollback markers (minor 52).
 pub(crate) const FORMAT_MINOR_FEATURE_ROLLBACK_MULTI: u32 = 52;
 const _: () = assert!(FORMAT_MINOR_MATERIAL_TEXTURES + 1 == FORMAT_MINOR_CAST_SHADOWS);
@@ -177,6 +181,7 @@ const _: () =
     assert!(FORMAT_MINOR_ATTRIBUTE_TEXT_GENERATION + 1 == FORMAT_MINOR_TABLE_STYLE_FIELDS);
 const _: () = assert!(FORMAT_MINOR_TABLE_STYLE_FIELDS + 1 == FORMAT_MINOR_MLEADER_STYLE_EXTENDED);
 const _: () = assert!(FORMAT_MINOR_MLEADER_STYLE_EXTENDED + 1 == FORMAT_MINOR_DIM_STYLE_A1);
+const _: () = assert!(FORMAT_MINOR_DIM_STYLE_A1 + 1 == FORMAT_MINOR_FIELDS);
 const _: () = assert!(FORMAT_MINOR_BOM_TEMPLATES + 1 == FORMAT_MINOR_MATERIAL_TEXTURES);
 const _: () = assert!(FORMAT_MINOR_DRAWING_BOM + 1 == FORMAT_MINOR_DRAWING_BOM_TEMPLATE);
 const _: () = assert!(FORMAT_MINOR_FEATURE_HISTORY + 1 == FORMAT_MINOR_DRAWING_BOM);
@@ -222,6 +227,12 @@ const _: () = assert!(FORMAT_MINOR_PLAIN + 1 == FORMAT_MINOR_RESOURCES);
 /// tier here is about archive entries and the header flag, both of which the
 /// store already models.
 pub(crate) fn document_minor(snapshot: &DocumentSnapshot) -> u32 {
+    // Dynamic text field hosts are the newest tier: a minor-71 reader refuses
+    // the unknown `tables/fields.json` path instead of silently dropping the
+    // field definitions and updating the host text as plain static text.
+    if snapshot.has_fields() {
+        return FORMAT_MINOR_FIELDS;
+    }
     // The DimStyle Batch A1 stored-only fields are the newest tier: a minor-70
     // reader refuses the unknown row keys instead of silently dropping the
     // fixed-length/fill/fit/angular values. The writer omits each key at its

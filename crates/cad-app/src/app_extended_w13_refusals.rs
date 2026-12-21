@@ -69,8 +69,9 @@ fn reason(ext: ExtendedCommandId) -> String {
             "tinsert.unsupported: no block-in-cell creation is implemented"
         }
         ExtendedCommandId::Field => {
-            "field.unsupported: fields are imported as static text only; no field model, \
-             evaluation or update is implemented"
+            "field.unsupported: FIELD creation and the Field dialog are not modeled; fields are \
+             imported from DXF/DWG TEXT/MTEXT hosts and updated manually with UPDATEFIELD \
+             (automatic FIELDEVAL/FIELDDISPLAY is not modeled)"
         }
         ExtendedCommandId::RText => "rtext.unsupported: remote text is not implemented (no RTEXT model)",
         ExtendedCommandId::RTextEdit => {

@@ -95,6 +95,14 @@ impl<'a> ImporterBuilder<'a> {
         self.entity_total += 1;
         self.entity_by_handle
             .insert(common.handle.value(), entity_id);
+        // A TEXT/MTEXT field host drafted during `convert` now gets the real
+        // entity id and is installed into the database's field table.
+        if let Some(mut row) = self.pending_field_rows.remove(&common.handle.value()) {
+            row.entity = entity_id;
+            if row.validate_structure().is_ok() {
+                self.builder.push_field_row(row);
+            }
+        }
 
         if !insert_blocks.is_empty() {
             self.insert_chains.push(InsertChain {

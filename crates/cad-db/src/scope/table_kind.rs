@@ -211,6 +211,16 @@ pub enum TableKind {
     /// definition table: the geometry is already committed and the rows are only
     /// projected (never re-evaluated).
     FeatureHistory,
+    /// Dynamic text field hosts (`tables/fields.json`, minor 72): one row per
+    /// field-bearing `TEXT`/`MTEXT` entity, keyed by the entity id.
+    ///
+    /// Document content like [`TableKind::Views`] and written only when the
+    /// database holds at least one currently consistent field row. A host's
+    /// text remains the cached display; the row carries the template and field
+    /// definitions that `UPDATEFIELD` re-evaluates. Only one `_text` container
+    /// with direct, non-nested children is modeled; field rows never carry a
+    /// made-up evaluator.
+    Fields,
 }
 /// The set of persisted rows one commit made stale.
 ///

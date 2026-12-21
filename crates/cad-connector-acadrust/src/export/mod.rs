@@ -44,6 +44,7 @@ mod common;
 mod constraints;
 mod dimension;
 mod entity;
+mod field;
 mod groups;
 
 // The export contract test asserts the variant name.
