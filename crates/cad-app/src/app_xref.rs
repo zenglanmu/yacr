@@ -34,11 +34,11 @@
 //! decided by [`cad_db::DrawingDatabase::plan_xref_unload`] before anything
 //! mutates.
 //!
-//! `Attach`, `Reload`, `Change Path` and `Bind` stay unimplemented and keep
-//! their named refusals/read-only reports. Changing an xref path honestly
-//! requires the source reload/merge entry (the stored status set has no
-//! `needs-reload` state and no row/minor change is made here), so no path
-//! write is invented. The bare `XREF`/`-XREF` report stays read-only.
+//! `-XREF RELOAD <name...>` and `-XREF PATH <name> <newpath>` live in
+//! [`crate::app_xref_reload`]: they re-read and re-splice the referenced
+//! drawing through the runtime merge entry in one transaction / one undo step.
+//! `Attach` and `Bind` stay unimplemented and keep their named refusals; the
+//! bare `XREF`/`-XREF` report stays read-only.
 
 #![allow(unused_imports, unused_macros)]
 use super::*;

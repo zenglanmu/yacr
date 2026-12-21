@@ -348,6 +348,7 @@ mod view_set;
 mod view_camera;
 mod view_zoom_floor;
 mod xref_detach;
+mod xref_reload;
 mod xref_unload;
 mod zoom_object;
 mod zoom_previous;

@@ -12,6 +12,11 @@ use super::*;
 pub(crate) struct XrefSession {
     budget: u64,
     stack: Vec<PathBuf>,
+    /// The host drawing's own normalized path for a runtime reload/change-path.
+    /// It is never pushed onto the nesting stack (that would inflate the depth
+    /// of the reloaded drawing's own nested rows), but a nested reference that
+    /// resolves back to it is still a cycle.
+    root: Option<PathBuf>,
 }
 /// Clears the thread-local session when the *root* resolution finishes.
 pub(crate) struct XrefSessionGuard {
@@ -25,6 +30,14 @@ impl Drop for XrefSessionGuard {
     }
 }
 pub(crate) fn session_start(total_bytes_budget: u64) -> XrefSessionGuard {
+    session_start_rooted(None, total_bytes_budget)
+}
+/// Start a session whose cycle check also recognizes `root` as the host
+/// drawing, without counting it as a nesting level.
+pub(crate) fn session_start_rooted(
+    root: Option<PathBuf>,
+    total_bytes_budget: u64,
+) -> XrefSessionGuard {
     let owner = XREF_SESSION.with(|session| {
         let mut slot = session.borrow_mut();
         if slot.is_some() {
@@ -33,6 +46,7 @@ pub(crate) fn session_start(total_bytes_budget: u64) -> XrefSessionGuard {
             *slot = Some(XrefSession {
                 budget: total_bytes_budget,
                 stack: Vec::new(),
+                root,
             });
             true
         }
@@ -74,7 +88,10 @@ pub(crate) fn session_contains(path: &Path) -> bool {
         session
             .borrow()
             .as_ref()
-            .is_some_and(|session| session.stack.iter().any(|entry| entry == path))
+            .is_some_and(|session| {
+                session.stack.iter().any(|entry| entry == path)
+                    || session.root.as_ref().is_some_and(|root| root == path)
+            })
     })
 }
 pub(crate) fn session_push(path: PathBuf) {

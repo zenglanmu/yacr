@@ -304,13 +304,22 @@ fn classicxref_lists_the_same_rows_and_names_the_unsupported_actions() {
     assert!(diagnostic(&outcome, "classicxref.unload_command")
         .message
         .contains("-XREF UNLOAD"));
-    assert!(diagnostic(&outcome, "classicxref.reload_unsupported")
+    assert!(
+        !outcome
+            .diagnostics
+            .iter()
+            .any(|entry| entry.code == "classicxref.reload_unsupported"),
+        "reload now has a real write path"
+    );
+    assert!(diagnostic(&outcome, "classicxref.reload_command")
         .message
-        .contains("reloading"));
+        .contains("-XREF RELOAD"));
+    assert!(diagnostic(&outcome, "classicxref.change_path_command")
+        .message
+        .contains("-XREF PATH"));
     for code in [
         "classicxref.attach_unsupported",
         "classicxref.bind_unsupported",
-        "classicxref.change_path_unsupported",
     ] {
         assert!(diagnostic(&outcome, code)
             .message
@@ -323,9 +332,13 @@ fn classicxref_lists_the_same_rows_and_names_the_unsupported_actions() {
             .any(|entry| entry.code == "classicxref.unload_unsupported"),
         "unload now has a real write path"
     );
-    assert!(diagnostic(&outcome, "classicxref.change_path_unsupported")
-        .message
-        .contains("changing the path of"));
+    assert!(
+        !outcome
+            .diagnostics
+            .iter()
+            .any(|entry| entry.code == "classicxref.change_path_unsupported"),
+        "change path now has a real write path"
+    );
     assert_eq!(revision(&app), before, "CLASSICXREF writes nothing");
     assert!(!app.can_undo(&DocumentId(1)));
 }

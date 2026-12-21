@@ -15,9 +15,11 @@
 //! only changes the recorded status to [`ExternalReferenceStatus::Unloaded`];
 //! the top-level `INSERT` instances of an unloaded reference are not displayed
 //! (see [`crate::DrawingDatabase::entity_hidden`]), so the materialized content
-//! is kept for a later reload instead of being faked as loaded. Attach, Reload,
-//! Change Path and Bind are still unimplemented and refuse by name. The
-//! persisted row shape is unchanged.
+//! is kept for a later reload instead of being faked as loaded. Runtime
+//! **reload** / **change path** replace one directly attached reference's
+//! content through [`DrawingDatabase::plan_xref_replace`] plus the
+//! builder-independent merge entry; Attach and Bind are still unimplemented and
+//! refuse by name. The persisted row shape is unchanged.
 
 use std::collections::BTreeSet;
 
@@ -188,7 +190,7 @@ impl crate::DrawingDatabase {
     /// Resolve one xref name for a runtime write (`detach`/`unload`): exact
     /// match first, then a unique ASCII case-insensitive match. Unknown and
     /// ambiguous names refuse by name with the operation's stable code prefix.
-    fn resolve_xref_named(
+    pub(crate) fn resolve_xref_named(
         &self,
         name: &str,
         operation: &str,

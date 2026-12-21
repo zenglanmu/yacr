@@ -32,6 +32,7 @@ mod ucs;
 mod view_payload;
 mod walk_payload;
 mod xclip;
+mod xref_runtime;
 
 pub use arch::*;
 pub use dash_layer::*;
@@ -58,6 +59,7 @@ pub use ucs::{PlanCommand, UcsCommand, UcsIconCommand};
 pub use view_payload::*;
 pub use walk_payload::*;
 pub use xclip::*;
+pub use xref_runtime::*;
 
 mod utility;
 pub use utility::*;

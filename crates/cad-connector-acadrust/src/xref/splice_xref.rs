@@ -22,7 +22,7 @@ impl<'a> ImporterBuilder<'a> {
         // ---- Layers -------------------------------------------------------
         let mut layer_map: HashMap<LayerId, LayerId> = HashMap::new();
         for layer in drawing.database.layers() {
-            let target = format!("{prefix}|{}", layer.name);
+            let target = xref_layer_target_name(&prefix, &layer.name);
             let id = if let Some(id) = self.xref_layer_names.get(&target).copied() {
                 // Host override (VISRETAIN-like): keep the host row exactly as
                 // it is and only remap the referenced entity onto it.
@@ -66,12 +66,8 @@ impl<'a> ImporterBuilder<'a> {
         let mut block_map: HashMap<BlockId, BlockId> = HashMap::new();
         let mut block_names: HashMap<BlockId, String> = HashMap::new();
         for block in drawing.database.blocks() {
-            let name = drawing
-                .database
-                .block_name(block.id)
-                .map(str::to_string)
-                .unwrap_or_else(|| format!("*U{}", block.id.0));
-            let target = format!("{prefix}${}${}", 0, name);
+            let name = source_block_name(&drawing.database, block.id);
+            let target = xref_block_target_name(&prefix, &name);
             let id = BlockId(self.next_block);
             self.next_block += 1;
             block_map.insert(block.id, id);
@@ -104,7 +100,7 @@ impl<'a> ImporterBuilder<'a> {
             let name = block_names
                 .get(&new_block)
                 .cloned()
-                .unwrap_or_else(|| format!("{prefix}${}${}", 0, reference.name));
+                .unwrap_or_else(|| xref_block_target_name(&prefix, &reference.name));
             self.record_spliced_reference(
                 name,
                 reference.raw_path.clone(),
@@ -220,11 +216,7 @@ impl<'a> ImporterBuilder<'a> {
             );
         }
         for old in unmapped_blocks {
-            let name = drawing
-                .database
-                .block_name(old)
-                .map(str::to_string)
-                .unwrap_or_else(|| format!("*U{}", old.0));
+            let name = source_block_name(&drawing.database, old);
             self.push_xref_diagnostic(
                 "import.xref_block_unmapped",
                 info,

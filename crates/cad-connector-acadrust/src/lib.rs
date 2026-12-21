@@ -422,6 +422,10 @@ mod style;
 mod support;
 mod table_cell_format_dxf;
 mod xref;
+pub use xref::{
+    load_runtime_xref, plan_xref_merge, LoadedRuntimeXref, RuntimeXrefLoadError, XrefMergeJob,
+    XrefMergeOutcome, RUNTIME_XREF_MAX_ENTITIES, RUNTIME_XREF_MAX_FILE_BYTES,
+};
 
 use xref::{xref_current_depth, xref_support_status};
 
