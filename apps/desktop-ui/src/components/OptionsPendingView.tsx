@@ -1,10 +1,11 @@
-// Disabled official page layouts for Options pages the host does not model yet,
-// plus the text-only omitted-content notice for the real settings pages.
+// Disabled official page layouts for Options pages without full host backing,
+// plus the text-only omitted-content notice for the remaining real page.
 //
-// The pending pages render real native controls in their official group boxes
-// and columns, but every control is disabled and carries the same short
-// "Unavailable" reason (tooltip + screen-reader description). None of them has
-// an event handler: these pages have no write path and never invent values.
+// Every placeholder renders a native control in its official group box and
+// column, disabled and carrying the same short "Unavailable" reason (tooltip +
+// screen-reader description) with no event handler of its own. The grouped
+// parity pages additionally place their existing real rows inside those group
+// positions through the `renderReal` callback handed in by the dialog.
 import React from 'react';
 import { Icon } from '../icons.tsx';
 import type { Translator } from '../i18n.ts';
@@ -13,6 +14,7 @@ import type {
   PendingAction,
   PendingField,
   PendingGroup,
+  PendingGroupField,
   PendingPage,
 } from '../options/options-pending.ts';
 import { OMITTED_BODY_KEY, OMITTED_TITLE_KEY } from '../options/options-omitted.ts';
@@ -166,13 +168,31 @@ function PendingControl({ page, group, field, t }: {
   }
 }
 
+/**
+ * A renderer for a page's real settings rows. The six grouped parity pages put
+ * their existing real rows back inside the official group boxes through this
+ * callback; the shell pages never pass one.
+ */
+export type RealFieldRenderer = (fieldId: string) => React.ReactNode;
+
 /** One pending field row, shaped like its official control. */
-function PendingFieldRow({ page, group, field, t }: {
+function PendingFieldRow({ page, group, field, t, renderReal }: {
   readonly page: PendingPage;
   readonly group: PendingGroup;
-  readonly field: PendingField;
+  readonly field: PendingGroupField;
   readonly t: Translator;
+  readonly renderReal?: RealFieldRenderer;
 }) {
+  if (field.kind === 'real') {
+    return (
+      <div
+        className="options-pending__field options-pending__field--real"
+        data-real-field={field.fieldId}
+      >
+        {renderReal ? renderReal(field.fieldId) : null}
+      </div>
+    );
+  }
   const id = pendingControlId(page, field);
   const label = t(field.labelKey);
   const reference = t(field.referenceKey);
@@ -209,10 +229,13 @@ function PendingFieldRow({ page, group, field, t }: {
     );
   }
   if (field.kind === 'select') {
-    // The drop-down displays the current device (its own option text), so the
-    // field label is the control's accessible name instead of a duplicate line.
+    // A drop-down whose own current choice names the setting hides the extra
+    // label; every other drop-down shows its label above the control.
     return (
       <div className="options-pending__field options-pending__field--stack" data-pending="true" data-pending-field={field.id}>
+        {field.hideLabel
+          ? null
+          : <label className="options-pending__label" htmlFor={id}>{label}</label>}
         {control}
         {reason}
       </div>
@@ -228,12 +251,24 @@ function PendingFieldRow({ page, group, field, t }: {
 }
 
 /** One official group box, or a leaf row when the group title is the label. */
-function PendingGroupBlock({ page, group, t }: {
+function PendingGroupBlock({ page, group, t, renderReal }: {
   readonly page: PendingPage;
   readonly group: PendingGroup;
   readonly t: Translator;
+  readonly renderReal?: RealFieldRenderer;
 }) {
-  const leaf = group.fields.length === 1 && group.fields[0].labelKey === group.labelKey;
+  const only = group.fields.length === 1 ? group.fields[0] : undefined;
+  const leaf = only !== undefined && only.kind !== 'real' && only.labelKey === group.labelKey;
+  const rows = group.fields.map(field => (
+    <PendingFieldRow
+      key={field.id}
+      page={page}
+      group={group}
+      field={field}
+      t={t}
+      renderReal={renderReal}
+    />
+  ));
   if (leaf) {
     return (
       <section
@@ -241,9 +276,7 @@ function PendingGroupBlock({ page, group, t }: {
         data-pending="true"
         data-pending-group={group.id}
       >
-        {group.fields.map(field => (
-          <PendingFieldRow key={field.id} page={page} group={group} field={field} t={t} />
-        ))}
+        {rows}
       </section>
     );
   }
@@ -256,9 +289,7 @@ function PendingGroupBlock({ page, group, t }: {
       aria-labelledby={titleId}
     >
       <legend id={titleId} className="options-pending__group-title">{t(group.labelKey)}</legend>
-      {group.fields.map(field => (
-        <PendingFieldRow key={field.id} page={page} group={group} field={field} t={t} />
-      ))}
+      {rows}
     </fieldset>
   );
 }
@@ -295,10 +326,11 @@ function PendingActions({ actions, placement, t }: {
 }
 
 /** The whole pending page body: official columns and optional action column. */
-export function PendingPageView({ page, tabLabel, t }: {
+export function PendingPageView({ page, tabLabel, t, renderReal }: {
   readonly page: PendingPage;
   readonly tabLabel: string;
   readonly t: Translator;
+  readonly renderReal?: RealFieldRenderer;
 }) {
   const placement = page.actionsPlacement ?? 'bottom';
   return (
@@ -315,7 +347,13 @@ export function PendingPageView({ page, tabLabel, t }: {
           {page.columns.map((groups, index) => (
             <div key={index} className="options-pending__column" data-pending-column={index}>
               {groups.map(group => (
-                <PendingGroupBlock key={group.id} page={page} group={group} t={t} />
+                <PendingGroupBlock
+                  key={group.id}
+                  page={page}
+                  group={group}
+                  t={t}
+                  renderReal={renderReal}
+                />
               ))}
             </div>
           ))}

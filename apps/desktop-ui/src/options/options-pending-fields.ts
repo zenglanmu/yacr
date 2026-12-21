@@ -12,10 +12,19 @@
 // (the ZOOMWHEEL row in OPTIONS_FIELDS) whose remaining groups are stated by
 // the text-only omitted notice in `options-omitted.ts`.
 
-export type PendingTabId = 'files' | 'system' | 'profiles';
+export type PendingTabId =
+  | 'files'
+  | 'display'
+  | 'openSave'
+  | 'plot'
+  | 'system'
+  | 'user'
+  | 'drafting'
+  | 'selection'
+  | 'profiles';
 
-/** The pending page ids, in the official tab order. */
-export const PENDING_PAGE_ORDER: readonly PendingTabId[] = Object.freeze([
+/** The shell/mixed pages whose layout is carried in this module, in tab order. */
+export const SHELL_PAGE_ORDER: readonly PendingTabId[] = Object.freeze([
   'files',
   'system',
   'profiles',
@@ -50,6 +59,30 @@ export interface PendingField {
   /** Catalog key for the short user-facing reason shown on the control. */
   readonly referenceKey: string;
   readonly choices?: readonly PendingChoice[];
+  /**
+   * A drop-down whose own displayed choice already names the setting (for
+   * example the current pointing device) renders without a duplicate label.
+   */
+  readonly hideLabel?: boolean;
+}
+
+/**
+ * A slot that puts one of the page's real, editable rows back in its official
+ * group position. The descriptor names the existing settings field by id; the
+ * dialog renders it through the same row and control as every other real row.
+ */
+export interface RealFieldSlot {
+  readonly id: string;
+  readonly kind: 'real';
+  readonly fieldId: string;
+}
+
+/** One entry inside an official group: a disabled placeholder or a real slot. */
+export type PendingGroupField = PendingField | RealFieldSlot;
+
+/** Whether a group entry is a slot for a real settings field. */
+export function isRealFieldSlot(entry: PendingGroupField): entry is RealFieldSlot {
+  return entry.kind === 'real';
 }
 
 /** One official group box (or a single-field leaf row). */
@@ -57,7 +90,7 @@ export interface PendingGroup {
   readonly id: string;
   /** Group title. A leaf group reuses its single field's label key. */
   readonly labelKey: string;
-  readonly fields: readonly PendingField[];
+  readonly fields: readonly PendingGroupField[];
 }
 
 /** One disabled official action button. */
@@ -113,17 +146,18 @@ export function pendingReferenceKey(_kind: PendingFieldKind): string {
   return PENDING_UNAVAILABLE_KEY;
 }
 
-function choice(tab: PendingTabId, id: string): PendingChoice {
+export function choice(tab: PendingTabId, id: string): PendingChoice {
   return Object.freeze({ id, labelKey: choiceKey(tab, id) });
 }
 
-function field(
+export function field(
   tab: PendingTabId,
   id: string,
   kind: PendingFieldKind,
   extra: {
     readonly labelKey?: string;
     readonly choices?: readonly PendingChoice[];
+    readonly hideLabel?: boolean;
   } = {},
 ): PendingField {
   const base = {
@@ -132,17 +166,18 @@ function field(
     labelKey: extra.labelKey ?? fieldKey(tab, id),
     referenceKey: pendingReferenceKey(kind),
   };
+  const withFlags = extra.hideLabel ? { ...base, hideLabel: true } : base;
   if (extra.choices && extra.choices.length > 0) {
-    return Object.freeze({ ...base, choices: Object.freeze([...extra.choices]) });
+    return Object.freeze({ ...withFlags, choices: Object.freeze([...extra.choices]) });
   }
-  return Object.freeze(base);
+  return Object.freeze(withFlags);
 }
 
 /**
  * A leaf group: one official row whose title is the field's own label, so the
  * dialog renders one control instead of a group box plus a duplicate label.
  */
-function leaf(
+export function leaf(
   tab: PendingTabId,
   id: string,
   kind: PendingFieldKind,
@@ -156,10 +191,10 @@ function leaf(
   });
 }
 
-function group(
+export function group(
   tab: PendingTabId,
   id: string,
-  fields: readonly PendingField[],
+  fields: readonly PendingGroupField[],
 ): PendingGroup {
   return Object.freeze({
     id,
@@ -168,8 +203,13 @@ function group(
   });
 }
 
-function action(tab: PendingTabId, id: string): PendingAction {
+export function action(tab: PendingTabId, id: string): PendingAction {
   return Object.freeze({ id, labelKey: actionKey(tab, id) });
+}
+
+/** A real settings field placed back in its official group position. */
+export function real(fieldId: string): RealFieldSlot {
+  return Object.freeze({ id: fieldId, kind: 'real', fieldId });
 }
 
 /**
@@ -264,6 +304,7 @@ const SYSTEM_LEFT: readonly PendingGroup[] = Object.freeze([
         choice('system', 'current_system_pointing_device'),
         choice('system', 'wintab_compatible_digitizer'),
       ],
+      hideLabel: true,
     }),
     field('system', 'accept_input_from', 'radio_group', {
       choices: [
@@ -333,7 +374,7 @@ const PROFILES_ACTIONS: readonly PendingAction[] = Object.freeze([
 ]);
 
 /** The pending pages, keyed by tab id. */
-export const PENDING_PAGES: Readonly<Record<PendingTabId, PendingPage>> = Object.freeze({
+export const PENDING_PAGES: Readonly<Record<'files' | 'system' | 'profiles', PendingPage>> = Object.freeze({
   files: Object.freeze({
     tab: 'files',
     layout: 'form',
