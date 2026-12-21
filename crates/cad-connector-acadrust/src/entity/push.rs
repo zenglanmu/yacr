@@ -33,6 +33,14 @@ impl<'a> ImporterBuilder<'a> {
         // cannot be stored is refused by name and downgrades the entity to
         // `Partial`; the clip is never invented.
         let (clip, clip_gaps) = self.entity_clip(entity);
+        // A TABLE cell names its FIELD object explicitly; the cached cell text
+        // is kept as static text and the field content is reported here (the
+        // table conversion itself is read-only and never evaluates a field).
+        if let EntityType::Table(table) = entity {
+            if let Some(field_completeness) = self.field_table_host(table) {
+                completeness = completeness.combine(field_completeness);
+            }
+        }
 
         // Track the model-space extent as entities are imported so RAY/XLINE
         // construct lines can be clipped to it (a fixed viewport has no clip).

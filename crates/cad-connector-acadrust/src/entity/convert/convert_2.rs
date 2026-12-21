@@ -182,6 +182,15 @@ impl<'a> ImporterBuilder<'a> {
                             )
                         }
                     };
+                let mut completeness = width_completeness.combine(flag_completeness);
+                // Reading a TEXT never evaluates its field objects: the cached
+                // display text is kept verbatim as static text and the field
+                // content is declared Partial when field objects are attached.
+                if let Some(field_completeness) =
+                    self.field_text_host("TEXT", t.common.handle, &t.value)
+                {
+                    completeness = completeness.combine(field_completeness);
+                }
                 (
                     SemanticGeometry::Text {
                         text: t.value.clone(),
@@ -199,7 +208,7 @@ impl<'a> ImporterBuilder<'a> {
                         line_spacing: TextLineSpacing::default(),
                         mirrored,
                     },
-                    width_completeness.combine(flag_completeness),
+                    completeness,
                 )
             }
             EntityType::MText(t) => {
@@ -236,6 +245,11 @@ impl<'a> ImporterBuilder<'a> {
                 // `MIRRTEXT=1`, because MTEXT has no generation flags). The
                 // glyph-frame reflection is stored in `mirrored`.
                 let mtext_mirrored = t.normal.z < 0.0;
+                if let Some(field_completeness) =
+                    self.field_text_host("MTEXT", t.common.handle, &t.value)
+                {
+                    completeness = completeness.combine(field_completeness);
+                }
                 (
                     SemanticGeometry::Text {
                         text: t.value.clone(),
@@ -342,7 +356,13 @@ impl<'a> ImporterBuilder<'a> {
                         ),
                     });
                 }
-                (geometry, Completeness::Partial(vec![reason]))
+                let mut completeness = Completeness::Partial(vec![reason]);
+                if let Some(field_completeness) =
+                    self.field_text_host("ATTRIB", a.common.handle, &a.value)
+                {
+                    completeness = completeness.combine(field_completeness);
+                }
+                (geometry, completeness)
             }
             // The three mesh kinds keep only vertices and face topology, so
             // `Complete` was a false claim. Each dropped *class* of data is a

@@ -185,12 +185,17 @@ impl<'a> ImporterBuilder<'a> {
             source_handle: Some(format!("{:X}", a.common.handle.value())),
         };
         let geometry = SemanticGeometry::AttributeDefinition(Box::new(definition));
-        let completeness = attribute_completeness(
+        let mut completeness = attribute_completeness(
             &mut self.reported_reasons,
             &mut self.diagnostics,
             losses,
             a.common.handle.value(),
         );
+        if let Some(field_completeness) =
+            self.field_text_host("ATTDEF", a.common.handle, &a.default_value)
+        {
+            completeness = completeness.combine(field_completeness);
+        }
         (geometry, completeness)
     }
 
@@ -295,12 +300,16 @@ impl<'a> ImporterBuilder<'a> {
             appearance: self.attribute_appearance(&a.common),
             source_handle: Some(format!("{:X}", a.common.handle.value())),
         };
-        let completeness = attribute_completeness(
+        let mut completeness = attribute_completeness(
             &mut self.reported_reasons,
             &mut self.diagnostics,
             losses,
             a.common.handle.value(),
         );
+        if let Some(field_completeness) = self.field_text_host("ATTRIB", a.common.handle, &a.value)
+        {
+            completeness = completeness.combine(field_completeness);
+        }
         (value, completeness)
     }
 

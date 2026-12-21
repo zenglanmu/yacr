@@ -357,6 +357,11 @@ struct ImporterBuilder<'a> {
     /// Materialised member ids of each host block, used when an xref block's
     /// definition is replaced with the merged member list.
     block_entities: HashMap<BlockId, Vec<EntityId>>,
+    /// Field objects attached to text/table hosts. The cached display text is
+    /// kept as static text; no field model or evaluation is created.
+    field_index: fields_static::FieldIndex,
+    /// Aggregated field accounting, emitted once per import in `run`.
+    field_tally: fields_static::FieldStaticTally,
 }
 
 /// Source facts of one external-reference block.
@@ -412,6 +417,7 @@ mod construct_line;
 mod dimension;
 mod dynamic;
 mod entity;
+mod fields_static;
 mod format_report;
 mod geometry;
 mod hatch;

@@ -79,6 +79,7 @@ impl<'a> ImporterBuilder<'a> {
         let mut styled = false;
         let mut unresolved_style = false;
         let mut dropped_extra_contents = false;
+        let mut has_field_cells = false;
         let mut unmodelled_cell_format = false;
         let mut unmodelled_cell_state = false;
         let row_count = t.rows.len();
@@ -208,10 +209,15 @@ impl<'a> ImporterBuilder<'a> {
                     table_row_style,
                 );
 
+                has_field_cells |= cell
+                    .contents
+                    .iter()
+                    .any(|content| content.field_handle.is_some());
                 if cell.contents.len() > 1
-                    || cell.contents.iter().any(|content| {
-                        content.block_handle.is_some() || content.field_handle.is_some()
-                    })
+                    || cell
+                        .contents
+                        .iter()
+                        .any(|content| content.block_handle.is_some())
                 {
                     dropped_extra_contents = true;
                 }
@@ -220,11 +226,23 @@ impl<'a> ImporterBuilder<'a> {
                 // source has one, otherwise its raw text.
                 let text = content
                     .map(|content| {
-                        if !content.value.formatted_value.is_empty() {
+                        let stored = if !content.value.formatted_value.is_empty() {
                             content.value.formatted_value.clone()
                         } else {
                             content.value.text.clone()
+                        };
+                        if !stored.is_empty() {
+                            return stored;
                         }
+                        // A FIELD cell stores no display value on the content
+                        // record; its cached text lives in the field tree. Keep
+                        // that cached display without evaluating anything.
+                        content
+                            .field_handle
+                            .and_then(|handle| {
+                                crate::fields_static::cached_cell_field_display(self.acad, handle)
+                            })
+                            .unwrap_or_default()
                     })
                     .unwrap_or_default();
                 // The cell data format lives on the first content (group 92/93
@@ -453,10 +471,13 @@ impl<'a> ImporterBuilder<'a> {
         }
         if dropped_extra_contents {
             reasons.push(
-                "cell block content, FIELD references and contents after the first are not drawn; \
+                "cell block content and contents after the first are not drawn; \
                  only the first content's text is kept"
                     .to_string(),
             );
+        }
+        if has_field_cells {
+            reasons.push(crate::fields_static::FIELD_STATIC_REASON.to_string());
         }
         if (normal.z - 1.0).abs() > 1e-9 {
             reasons.push(

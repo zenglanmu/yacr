@@ -116,7 +116,7 @@ refusal_names! {
     Countarea => "COUNTAREA" => "countarea.unsupported: this build has no object-count session model",
     Countareaclose => "COUNTAREACLOSE" => "countareaclose.unsupported: this build has no object-count session model",
     Countclose => "COUNTCLOSE" => "countclose.unsupported: this build has no object-count session model",
-    Countfield => "COUNTFIELD" => "countfield.unsupported: this build has no object-count session model",
+    Countfield => "COUNTFIELD" => "countfield.unsupported: fields are imported as static text only; this build has no object-count field evaluation or update model",
     Countlist => "COUNTLIST" => "countlist.unsupported: this build has no object-count session model",
     Countlistclose => "COUNTLISTCLOSE" => "countlistclose.unsupported: this build has no object-count session model",
     Countnavnext => "COUNTNAVNEXT" => "countnavnext.unsupported: this build has no object-count session model",
