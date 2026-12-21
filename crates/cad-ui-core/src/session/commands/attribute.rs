@@ -14,12 +14,7 @@
 //!   [WIDTH <factor>] [WRAP <width>] [OBLIQUE <degrees>] [CONSTANT]
 //!   [INVISIBLE] [VERIFY] [PRESET] [LOCK] [ANNOTATIVE] [BACKWARDS]
 //!   [UPSIDE_DOWN] [MULTILINE ON|OFF]`
-//!
-//!   `MULTI`/`MULTILINE` without a boolean operand also enables the
-//!   multi-line flag. `-ATTDEF` and `ATTREDEF` share this grammar. The
-//!   multi-line content is the default/value (`\P` separates lines) and the
-//!   existing `WIDTH`/`WRAP`/`HEIGHT`/`STYLE`/`JUSTIFY` options style the
-//!   embedded MTEXT layout.
+//!   (`MULTI`/`MULTILINE ON|OFF`; content is the default/value with `\P`)
 //! * `ATTEDIT` / `-ATTEDIT` / `ATTIPEDIT` / `GATTE <block> <tag> <value>`
 //! * `EATTEDIT <block> <tag>=<value> [<tag>=<value> ...]
 //!   [POSITION <x> <y> [<z>]] [HEIGHT <h>] [ROTATION <degrees>]
