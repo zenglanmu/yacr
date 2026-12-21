@@ -1,19 +1,15 @@
 // Drafting Settings > Snap and Grid page.
 //
-// The live host controls stay real: Snap On (F9), Grid On (F7), the SNAPUNIT
-// spacing form, the snap style (`SNAPTYPE`: grid snap / PolarSnap) and the polar
-// distance (`POLARDIST`, `0` = use the SNAPUNIT spacing). The remaining official
-// fields (Snap X/Y spacing, Equal X and Y spacing, snap style rectangle/isometric,
-// Grid style, Grid X/Y spacing, Major line every, Grid behavior) are disabled
-// placeholders rendered from `SNAP_GRID_PLACEHOLDERS`.
-import type { FormEvent } from 'react';
+// Two-column layout matching the official page: the top row holds Snap On (F9)
+// on the left and Grid On (F7) on the right; the left column holds Snap
+// spacing, Polar spacing and Snap type; the right column holds Grid style, Grid
+// spacing and Grid behavior. Snap On, Grid On, the SNAPUNIT spacing, SNAPTYPE
+// and POLARDIST are real controls; the remaining grid groups stay disabled with
+// a short neutral reason. The dialog's OK button commits the spacing and polar
+// distance drafts through the existing command funnel.
 import { useI18n } from '../context.ts';
-import { Button } from './primitives.tsx';
 import { SNAP_GRID_PLACEHOLDERS } from './drafting-settings-fields.ts';
-import {
-  DraftingSettingsBoundary,
-  PendingLayout,
-} from './drafting-settings-placeholders.tsx';
+import { PendingGroupBox } from './drafting-settings-placeholders.tsx';
 
 export interface SnapGridTabProps {
   readonly hasDocument: boolean;
@@ -23,24 +19,21 @@ export interface SnapGridTabProps {
   readonly gridDisabled: boolean;
   readonly spacingText: string;
   readonly spacingDisabled: boolean;
-  readonly spacingApplyDisabled: boolean;
   readonly spacingErrorKey: string | null;
-  readonly busy: boolean;
-  /** The reported snap style (`SNAPTYPE`): `0` grid snap, `1` PolarSnap. */
+  /** The reported snap type (`SNAPTYPE`): `0` grid snap, `1` PolarSnap. */
   readonly snapType: number;
   readonly snapTypeDisabled: boolean;
   /** The reported polar distance (`POLARDIST`) as the field shows it. */
   readonly polarDistanceText: string;
   readonly polarDistanceDisabled: boolean;
-  readonly polarDistanceApplyDisabled: boolean;
+  /** Grid snap greys out Polar distance while the polar settings are known. */
+  readonly polarDistanceGridSnapLocked: boolean;
   readonly polarDistanceErrorKey: string | null;
   readonly onSpacingChange: (value: string) => void;
   readonly onSelectSnapType: (snapType: number) => void;
   readonly onPolarDistanceChange: (value: string) => void;
-  readonly onApplyPolarDistance: (event: FormEvent<HTMLFormElement>) => void;
   readonly onToggleSnap: (next: boolean) => void;
   readonly onToggleGrid: (next: boolean) => void;
-  readonly onApplySpacing: (event: FormEvent<HTMLFormElement>) => void;
 }
 
 export function SnapGridTab({
@@ -51,165 +44,187 @@ export function SnapGridTab({
   gridDisabled,
   spacingText,
   spacingDisabled,
-  spacingApplyDisabled,
   spacingErrorKey,
-  busy,
   snapType,
   snapTypeDisabled,
   polarDistanceText,
   polarDistanceDisabled,
-  polarDistanceApplyDisabled,
+  polarDistanceGridSnapLocked,
   polarDistanceErrorKey,
   onSpacingChange,
   onSelectSnapType,
   onPolarDistanceChange,
-  onApplyPolarDistance,
   onToggleSnap,
   onToggleGrid,
-  onApplySpacing,
 }: SnapGridTabProps) {
   const { t } = useI18n();
+  if (!hasDocument) {
+    return (
+      <p className="drafting-settings__notice" role="status">{t('drafting_settings.no_document')}</p>
+    );
+  }
   return (
-    <>
-      {!hasDocument ? (
-        <p className="drafting-settings__notice" role="status">{t('drafting_settings.no_document')}</p>
-      ) : (
-        <>
-          <section className="drafting-settings__group">
-            <label className="drafting-settings__check">
-              <input
-                id="drafting-settings-snap-on"
-                type="checkbox"
-                checked={snapOn}
-                disabled={snapDisabled}
-                onChange={event => { onToggleSnap(event.target.checked); }}
-              />
-              <span>{t('drafting_settings.snap_on')}</span>
+    <div className="drafting-settings__snap-grid">
+      <label className="drafting-settings__check">
+        <input
+          id="drafting-settings-snap-on"
+          type="checkbox"
+          checked={snapOn}
+          disabled={snapDisabled}
+          onChange={event => { onToggleSnap(event.target.checked); }}
+        />
+        <span>{t('drafting_settings.snap_on')}</span>
+      </label>
+      <label className="drafting-settings__check">
+        <input
+          id="drafting-settings-grid-on"
+          type="checkbox"
+          checked={gridOn}
+          disabled={gridDisabled}
+          onChange={event => { onToggleGrid(event.target.checked); }}
+        />
+        <span>{t('drafting_settings.grid_on')}</span>
+      </label>
+      <div className="drafting-settings__snap-grid-column">
+        <fieldset className="drafting-settings__group-box">
+          <legend>{t('drafting_settings.snap_grid.snap_spacing_group')}</legend>
+          <div className="drafting-settings__spacing-row">
+            <label className="drafting-settings__field" htmlFor="drafting-settings-snap-x-spacing">
+              {t('drafting_settings.snap_grid.snap_x_spacing')}
             </label>
-            <label className="drafting-settings__check">
-              <input
-                id="drafting-settings-grid-on"
-                type="checkbox"
-                checked={gridOn}
-                disabled={gridDisabled}
-                onChange={event => { onToggleGrid(event.target.checked); }}
-              />
-              <span>{t('drafting_settings.grid_on')}</span>
+            <input
+              id="drafting-settings-snap-x-spacing"
+              type="text"
+              inputMode="decimal"
+              value={spacingText}
+              autoComplete="off"
+              spellCheck={false}
+              disabled={spacingDisabled}
+              aria-invalid={spacingErrorKey !== null ? true : undefined}
+              onChange={event => onSpacingChange(event.target.value)}
+            />
+          </div>
+          <div className="drafting-settings__spacing-row">
+            <label className="drafting-settings__field" htmlFor="drafting-settings-snap-y-spacing">
+              {t('drafting_settings.snap_grid.snap_y_spacing')}
             </label>
-          </section>
-          <form
-            className="drafting-settings__spacing"
-            onSubmit={event => { onApplySpacing(event); }}
-          >
-            <label className="drafting-settings__field" htmlFor="drafting-settings-snap-spacing">
-              <span>{t('drafting_settings.snap_spacing')}</span>
-            </label>
-            <div className="drafting-settings__spacing-row">
-              <input
-                id="drafting-settings-snap-spacing"
-                type="text"
-                inputMode="decimal"
-                value={spacingText}
-                autoComplete="off"
-                spellCheck={false}
-                disabled={spacingDisabled}
-                aria-invalid={spacingErrorKey !== null ? true : undefined}
-                onChange={event => onSpacingChange(event.target.value)}
-              />
-              <span className="drafting-settings__unit">
-                {t('drafting_settings.snap_spacing_unit')}
-              </span>
-              <Button
-                type="submit"
-                variant="solid"
-                size="xs"
-                icon="check"
-                iconSize={13}
-                disabled={spacingApplyDisabled}
-                aria-busy={busy || undefined}
-              >
-                {t('drafting_settings.snap_spacing_apply')}
-              </Button>
-            </div>
-            {spacingErrorKey !== null ? (
-              <p className="drafting-settings__error" role="alert">{t(spacingErrorKey)}</p>
-            ) : null}
-          </form>
-          <section className="drafting-settings__group">
-            <h3 className="drafting-settings__section">
-              {t('drafting_settings.snap_grid.snap_type')}
-            </h3>
-            <label className="drafting-settings__radio-row">
-              <input
-                id="drafting-settings-snap-type-grid"
-                type="radio"
-                name="drafting-settings-snap-type"
-                checked={snapType === 0}
-                disabled={snapTypeDisabled}
-                onChange={() => { onSelectSnapType(0); }}
-              />
-              <span>{t('drafting_settings.snap_grid.grid_snap')}</span>
-            </label>
-            <label className="drafting-settings__radio-row">
-              <input
-                id="drafting-settings-snap-type-polar"
-                type="radio"
-                name="drafting-settings-snap-type"
-                checked={snapType === 1}
-                disabled={snapTypeDisabled}
-                onChange={() => { onSelectSnapType(1); }}
-              />
-              <span>{t('drafting_settings.snap_grid.polar_snap')}</span>
-            </label>
-            <p className="drafting-settings__note">
-              {t('drafting_settings.snap_grid.polar_snap_note')}
-            </p>
-          </section>
-          <form
-            className="drafting-settings__spacing"
-            onSubmit={event => { onApplyPolarDistance(event); }}
-          >
+            <input
+              id="drafting-settings-snap-y-spacing"
+              type="text"
+              value={spacingText}
+              readOnly
+              disabled
+              title={t('drafting_settings.snap_grid.snap_xy_same')}
+              data-pending="true"
+            />
+          </div>
+          <label className="drafting-settings__check"
+            title={t('drafting_settings.snap_grid.snap_xy_same')}>
+            <input
+              id="drafting-settings-equal-xy-spacing"
+              type="checkbox"
+              checked
+              readOnly
+              disabled
+              data-pending="true"
+            />
+            <span>{t('drafting_settings.snap_grid.equal_xy_spacing')}</span>
+          </label>
+          <p className="drafting-settings__note">
+            {t('drafting_settings.snap_grid.snap_xy_same')}
+          </p>
+          {spacingErrorKey !== null ? (
+            <p className="drafting-settings__error" role="alert">{t(spacingErrorKey)}</p>
+          ) : null}
+        </fieldset>
+        <fieldset className="drafting-settings__group-box">
+          <legend>{t('drafting_settings.snap_grid.polar_spacing')}</legend>
+          <div className="drafting-settings__spacing-row">
             <label className="drafting-settings__field" htmlFor="drafting-settings-polar-distance">
-              <span>{t('drafting_settings.snap_grid.polar_distance')}</span>
+              {t('drafting_settings.snap_grid.polar_distance')}
             </label>
-            <div className="drafting-settings__spacing-row">
-              <input
-                id="drafting-settings-polar-distance"
-                type="text"
-                inputMode="decimal"
-                value={polarDistanceText}
-                autoComplete="off"
-                spellCheck={false}
-                disabled={polarDistanceDisabled}
-                aria-invalid={polarDistanceErrorKey !== null ? true : undefined}
-                onChange={event => onPolarDistanceChange(event.target.value)}
-              />
-              <span className="drafting-settings__unit">
-                {t('drafting_settings.snap_spacing_unit')}
-              </span>
-              <Button
-                type="submit"
-                variant="solid"
-                size="xs"
-                icon="check"
-                iconSize={13}
-                disabled={polarDistanceApplyDisabled}
-                aria-busy={busy || undefined}
-              >
-                {t('drafting_settings.snap_spacing_apply')}
-              </Button>
-            </div>
-            {polarDistanceErrorKey !== null ? (
-              <p className="drafting-settings__error" role="alert">{t(polarDistanceErrorKey)}</p>
-            ) : null}
-            <p className="drafting-settings__note">
-              {t('drafting_settings.snap_grid.polar_distance_note')}
-            </p>
-          </form>
-        </>
-      )}
-      <PendingLayout layout={SNAP_GRID_PLACEHOLDERS} />
-      <DraftingSettingsBoundary messageKey="drafting_settings.unmodelled.grid_spacing" />
-    </>
+            <input
+              id="drafting-settings-polar-distance"
+              type="text"
+              inputMode="decimal"
+              value={polarDistanceText}
+              autoComplete="off"
+              spellCheck={false}
+              disabled={polarDistanceDisabled || polarDistanceGridSnapLocked}
+              title={polarDistanceGridSnapLocked
+                ? t('drafting_settings.snap_grid.polar_distance_grid_snap')
+                : polarDistanceDisabled ? t('drafting_settings.unavailable') : undefined}
+              aria-invalid={polarDistanceErrorKey !== null ? true : undefined}
+              onChange={event => onPolarDistanceChange(event.target.value)}
+            />
+          </div>
+          {polarDistanceErrorKey !== null ? (
+            <p className="drafting-settings__error" role="alert">{t(polarDistanceErrorKey)}</p>
+          ) : null}
+        </fieldset>
+        <fieldset className="drafting-settings__group-box">
+          <legend>{t('drafting_settings.snap_grid.snap_type')}</legend>
+          <label className="drafting-settings__radio-row">
+            <input
+              id="drafting-settings-snap-type-grid"
+              type="radio"
+              name="drafting-settings-snap-type"
+              checked={snapType === 0}
+              disabled={snapTypeDisabled}
+              onChange={() => { onSelectSnapType(0); }}
+            />
+            <span>{t('drafting_settings.snap_grid.grid_snap')}</span>
+          </label>
+          <label
+            className="drafting-settings__radio-row drafting-settings__radio-row--nested"
+            title={t('drafting_settings.unavailable')}
+          >
+            <input
+              id="drafting-settings-snap-style-rectangular"
+              type="radio"
+              name="drafting-settings-snap-style"
+              checked
+              readOnly
+              disabled
+              data-pending="true"
+            />
+            <span>{t('drafting_settings.snap_grid.rectangular_snap')}</span>
+          </label>
+          <label
+            className="drafting-settings__radio-row drafting-settings__radio-row--nested"
+            title={t('drafting_settings.unavailable')}
+          >
+            <input
+              id="drafting-settings-snap-style-isometric"
+              type="radio"
+              name="drafting-settings-snap-style"
+              checked={false}
+              readOnly
+              disabled
+              data-pending="true"
+            />
+            <span>{t('drafting_settings.snap_grid.isometric_snap')}</span>
+          </label>
+          <label className="drafting-settings__radio-row">
+            <input
+              id="drafting-settings-snap-type-polar"
+              type="radio"
+              name="drafting-settings-snap-type"
+              checked={snapType === 1}
+              disabled={snapTypeDisabled}
+              onChange={() => { onSelectSnapType(1); }}
+            />
+            <span>{t('drafting_settings.snap_grid.polar_snap')}</span>
+          </label>
+        </fieldset>
+      </div>
+      <div className="drafting-settings__snap-grid-column">
+        {SNAP_GRID_PLACEHOLDERS.columns.map(column =>
+          column.groups.map(group => (
+            <PendingGroupBox key={`${column.id}-${group.id}`} group={group} />
+          )),
+        )}
+      </div>
+    </div>
   );
 }
