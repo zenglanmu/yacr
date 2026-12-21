@@ -185,7 +185,9 @@ const PROFILES_ACTIONS = [
   'Set Current', 'Add to List...', 'Rename...', 'Delete', 'Export...', 'Import...', 'Reset',
 ];
 
-const ALLOWED_FIELD_KEYS = new Set(['id', 'kind', 'labelKey', 'referenceKey', 'choices', 'hideLabel']);
+const ALLOWED_FIELD_KEYS = new Set([
+  'id', 'kind', 'labelKey', 'referenceKey', 'choices', 'hideLabel', 'nested',
+]);
 const ALLOWED_REAL_KEYS = new Set(['id', 'kind', 'fieldId']);
 const ALLOWED_GROUP_KEYS = new Set(['id', 'labelKey', 'fields']);
 const ALLOWED_PAGE_KEYS = new Set([
@@ -208,7 +210,8 @@ function allFields(page) {
 
 test('pending pages cover every official layout entry in tab order', () => {
   assert.deepEqual(PENDING_PAGE_ORDER, [
-    'files', 'display', 'openSave', 'plot', 'system', 'user', 'drafting', 'selection', 'profiles',
+    'files', 'display', 'openSave', 'plot', 'system', 'user', 'drafting', 'modeling3d',
+    'selection', 'profiles',
   ]);
   assert.deepEqual(Object.keys(PENDING_TABS).sort(), [...PENDING_PAGE_ORDER].sort());
   for (const tab of PENDING_PAGE_ORDER) {
@@ -216,7 +219,8 @@ test('pending pages cover every official layout entry in tab order', () => {
     assert.ok(pendingTab(tab), `${tab} has a pending entry`);
     assert.equal(PENDING_TABS[tab].page.tab, tab);
   }
-  assert.equal(pendingTab('modeling3d'), null, '3D Modeling is a text-notice page');
+  assert.ok(pendingTab('modeling3d'), '3D Modeling has a grouped layout');
+  assert.equal(pendingTab('modeling3d').page.tab, 'modeling3d');
   assert.equal(pendingTab('plugins'), null);
   assert.equal(pendingTab(null), null);
   assert.equal(pendingTab(''), null);

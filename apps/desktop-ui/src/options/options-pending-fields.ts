@@ -9,8 +9,8 @@
 // `files` is a mixed page: its real fonts rows live in OPTIONS_FIELDS and this
 // module only carries the remaining Files groups and actions. `system` and
 // `profiles` own no host settings field at all. `modeling3d` is a real page
-// (the ZOOMWHEEL row in OPTIONS_FIELDS) whose remaining groups are stated by
-// the text-only omitted notice in `options-omitted.ts`.
+// (the ZOOMWHEEL row in OPTIONS_FIELDS) whose remaining official groups are a
+// two-column disabled layout in `options-pending-modeling3d.ts`.
 
 export type PendingTabId =
   | 'files'
@@ -20,6 +20,7 @@ export type PendingTabId =
   | 'system'
   | 'user'
   | 'drafting'
+  | 'modeling3d'
   | 'selection'
   | 'profiles';
 
@@ -64,6 +65,11 @@ export interface PendingField {
    * example the current pointing device) renders without a duplicate label.
    */
   readonly hideLabel?: boolean;
+  /**
+   * An official sub-option shown indented under the control that owns it (for
+   * example the visual-style checkboxes under Display the ViewCube).
+   */
+  readonly nested?: boolean;
 }
 
 /**
@@ -158,6 +164,7 @@ export function field(
     readonly labelKey?: string;
     readonly choices?: readonly PendingChoice[];
     readonly hideLabel?: boolean;
+    readonly nested?: boolean;
   } = {},
 ): PendingField {
   const base = {
@@ -167,10 +174,11 @@ export function field(
     referenceKey: pendingReferenceKey(kind),
   };
   const withFlags = extra.hideLabel ? { ...base, hideLabel: true } : base;
+  const withNested = extra.nested ? { ...withFlags, nested: true } : withFlags;
   if (extra.choices && extra.choices.length > 0) {
-    return Object.freeze({ ...withFlags, choices: Object.freeze([...extra.choices]) });
+    return Object.freeze({ ...withNested, choices: Object.freeze([...extra.choices]) });
   }
-  return Object.freeze(withFlags);
+  return Object.freeze(withNested);
 }
 
 /**

@@ -217,6 +217,8 @@
   gap: 4px;
 }
 .options-pending__field--button { display: block; }
+/* An official sub-option sits indented under the control that owns it. */
+.options-pending__field--nested { margin-left: 16px; }
 /* A real settings row placed inside an official group box: the shared row
    grid fills the group width, without its own outer spacing or top rule. */
 .options-pending__field--real {
@@ -309,21 +311,6 @@
 }
 .options-pending__field--button .options-pending__button,
 .options-pending__actions--right .options-pending__button { width: 100%; }
-
-/* Omitted-content notice on the real settings pages: text only, no controls. */
-.options-omitted {
-  gap: 6px;
-  padding: 9px 11px;
-  border: 1px solid var(--line-soft);
-  border-radius: var(--radius);
-  background: transparent;
-}
-.options-omitted .options-pending__group {
-  gap: 2px;
-  padding: 3px 0 0;
-  border: 0;
-}
-.options-omitted .options-pending__group-title { padding: 0; }
 
 /* Compact layout: the info line stacks and the tab row keeps its chip shape
    from `mobile.css`; only the pending statement needs a tighter inset. */

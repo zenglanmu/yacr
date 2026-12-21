@@ -1,5 +1,5 @@
 // The 3D Modeling > 3D Navigation > Reverse Mouse Wheel Zoom row (`ZOOMWHEEL`):
-// one real boolean control on the now-mixed 3D Modeling page.
+// the one real boolean control inside the grouped 3D Modeling page.
 //
 // The wire value is the boolean `zoomWheel` (true = ZOOMWHEEL `1`, wheel
 // forward zooms out; false = the documented `0`, wheel forward zooms in). It is
@@ -23,7 +23,6 @@ import {
   validateField,
   writeAll,
 } from '../src/options/options.ts';
-import { omittedPage } from '../src/options/options-omitted.ts';
 import { pendingTab } from '../src/options/options-pending.ts';
 import { readCatalog, readModule } from './helpers.ts';
 
@@ -54,13 +53,31 @@ test('zoomWheel is one generic boolean row on the 3D Modeling page', async () =>
   assert.equal(field.helpKey, 'options.help.zoomWheel');
   assert.deepEqual(fieldsForTab('modeling3d').map(entry => entry.id), ['zoomWheel']);
 
-  // The page is mixed: not a pending shell, but it owns the real row and keeps
-  // the text-only omitted notice for the remaining official groups.
+  // The page is grouped: not a pending shell, and the real row sits inside the
+  // official 3D Navigation group while the other groups are disabled rows.
   assert.equal(tabById('modeling3d').pending, undefined);
-  assert.equal(pendingTab('modeling3d'), null);
-  const omitted = omittedPage('modeling3d');
-  assert.ok(omitted, 'the omitted notice exists');
-  assert.equal(omitted.noteKey, 'options.omitted.modeling3d.note');
+  const entry = pendingTab('modeling3d');
+  assert.ok(entry, 'the 3D Modeling page has a grouped layout');
+  const page = entry.page;
+  assert.equal(page.columns.length, 2, 'two official group-box columns');
+  assert.deepEqual(page.groups.map(group => group.id), [
+    'crosshairs_3d', 'display_tools_in_viewport', 'objects_3d', 'navigation_3d', 'dynamic_input',
+  ]);
+  const navigation = page.groups.find(group => group.id === 'navigation_3d');
+  assert.ok(navigation, '3D Navigation group exists');
+  assert.deepEqual(navigation.fields[0], { id: 'zoomWheel', kind: 'real', fieldId: 'zoomWheel' });
+  assert.equal(
+    page.groups.filter(group => group.fields.some(
+      field => field.kind === 'real' && field.fieldId === 'zoomWheel',
+    )).length,
+    1,
+    'the real row is placed exactly once',
+  );
+  // The old text-only omitted notice and its catalog keys are gone.
+  assert.equal(en['options.omitted.modeling3d.note'], undefined);
+  assert.equal(zh['options.omitted.modeling3d.note'], undefined);
+  assert.equal(Object.keys(en).some(key => key.startsWith('options.omitted.')), false);
+  assert.equal(Object.keys(zh).some(key => key.startsWith('options.omitted.')), false);
 
   // Both catalogs carry the row's copy, with no reference product name/year.
   assert.equal(en[field.labelKey], 'Reverse Mouse Wheel Zoom');
