@@ -193,8 +193,8 @@ test('dimStyleModifyPlan emits only changed variables and reports the first inva
     assert.equal(dimStyleFieldErrorKey(field, value), key, `${field}=${value}`);
   }
   assert.equal(dimStyleFieldErrorKey('centerMark', '-2'), null);
-  assert.equal(DIM_STYLE_FIELDS.length, 32);
-  assert.equal(DIM_STYLE_BOOLEAN_FIELDS.length, 13);
+  assert.equal(DIM_STYLE_FIELDS.length, 44);
+  assert.equal(DIM_STYLE_BOOLEAN_FIELDS.length, 16);
   const more = dimStyleModifyPlan(style, {
     ...draft,
     textVerticalPosition: '0.5',
