@@ -378,12 +378,19 @@ export const ARGUMENT_COMMANDS_CORE: Readonly<Record<string, ArgumentSpec>> = Ob
   }),
   VIEW: Object.freeze({
     parse: (argument: string) => {
-      const parts = argument.trim().split(/\s+/).filter(part => part.length > 0);
-      const [word, ...rest] = parts;
-      const keyword = (word ?? '').toUpperCase();
+      const text = argument.trim();
+      const split = text.search(/[ \t]/);
+      const keyword = (split < 0 ? text : text.slice(0, split)).toUpperCase();
+      const rest = split < 0 ? '' : text.slice(split + 1).trim();
       if (keyword === 'LIST') return rest.length === 0;
       if (keyword === 'SAVE' || keyword === 'RESTORE' || keyword === 'DELETE') {
-        return rest.length > 0;
+        if (rest.length === 0) return false;
+        // A quoted name is one token with no escape sequence; unquoted names
+        // keep the host's trimmed-remainder rule (spaces allowed, case kept).
+        if (!rest.startsWith('"')) return true;
+        if (rest.length < 2 || !rest.endsWith('"')) return false;
+        const inner = rest.slice(1, -1);
+        return inner.length > 0 && !inner.includes('"');
       }
       return false;
     },

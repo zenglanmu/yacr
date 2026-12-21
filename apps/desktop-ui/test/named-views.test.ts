@@ -8,6 +8,9 @@ import {
   NEW_VIEW_TABS,
   formatNamedViewNumber,
   isNamedViewsDialogCommand,
+  namedViewActionCommand,
+  namedViewActionDisabledReason,
+  namedViewActionTransition,
   namedViewActions,
   namedViewActiveSpace,
   namedViewCurrentValueKey,
@@ -25,10 +28,14 @@ import {
   namedViewSelectionKey,
   namedViewSpaceKey,
   namedViewStoredRows,
+  namedViewSuccessKey,
   namedViewTree,
   newViewTabStep,
+  quoteNamedViewName,
 } from '../src/cad/named-views.ts';
 import { localSelectorFor } from '../src/commands/local-selectors.ts';
+import { commandTextForHost, splitCommandText } from '../src/commands/command-text.ts';
+import { ARGUMENT_COMMANDS } from '../src/commands/gating.ts';
 
 const zh = await readCatalog('zh-CN');
 const en = await readCatalog('en');
@@ -60,26 +67,66 @@ test('bare VIEW is the dialog selector while VIEW <args> stays an argument comma
   assert.equal(localSelectorFor('VIEW RESTORE Front', 'desktop'), null);
 });
 
-test('named view command builders validate local names and keep the host grammar', () => {
+test('named view command builders quote names and keep the host VIEW grammar', () => {
   assert.equal(namedViewNameErrorKey(''), 'named_views.error.name_required');
   assert.equal(namedViewNameErrorKey('   '), 'named_views.error.name_required');
   assert.equal(namedViewNameErrorKey('a\nb'), 'named_views.error.name_invalid');
-  assert.equal(namedViewNameErrorKey('WINDOW'), 'named_views.error.name_reserved');
-  assert.equal(namedViewNameErrorKey('Window frame'), 'named_views.error.name_reserved');
-  assert.equal(namedViewNameErrorKey('window seat'), 'named_views.error.name_reserved');
-  assert.equal(namedViewNameErrorKey('Windowed'), null);
-  assert.equal(namedViewSaveCommand(' Plan A '), 'NEWVIEW Plan A');
+  assert.equal(namedViewNameErrorKey('Plan "A"'), 'named_views.error.name_quote');
+  assert.equal(namedViewNameErrorKey('WINDOW'), null, 'VIEW SAVE has no WINDOW form');
+  assert.equal(namedViewNameErrorKey('Window frame'), null);
+  assert.equal(quoteNamedViewName(' Plan A '), '"Plan A"');
+  assert.equal(quoteNamedViewName('Plan "A"'), null);
+  assert.equal(namedViewSaveCommand(' Plan A '), 'VIEW SAVE "Plan A"');
   assert.equal(namedViewSaveCommand(''), null);
   assert.equal(namedViewSaveCommand('a\tb'), null);
-  assert.equal(namedViewRestoreCommand('Front'), 'VIEW RESTORE Front');
-  assert.equal(namedViewRestoreCommand('  Level 1  '), 'VIEW RESTORE Level 1');
+  assert.equal(namedViewSaveCommand('Plan "A"'), null);
+  assert.equal(namedViewRestoreCommand('Front'), 'VIEW RESTORE "Front"');
+  assert.equal(namedViewRestoreCommand('  Level 1  '), 'VIEW RESTORE "Level 1"');
   assert.equal(namedViewRestoreCommand(''), null);
-  assert.equal(namedViewDeleteCommand('Front'), 'VIEW DELETE Front');
+  assert.equal(namedViewRestoreCommand('Plan "A"'), null);
+  assert.equal(namedViewDeleteCommand('Front'), 'VIEW DELETE "Front"');
   assert.equal(namedViewDeleteCommand('a\nb'), null);
+  assert.equal(namedViewActionCommand('restore', 'Plan A'), 'VIEW RESTORE "Plan A"');
+  assert.equal(namedViewActionCommand('delete', 'Plan A'), 'VIEW DELETE "Plan A"');
+  assert.equal(namedViewActionCommand('save', 'Plan A'), 'VIEW SAVE "Plan A"');
   assert.equal(namedViewSpaceKey('model'), 'named_views.space.model');
   assert.equal(namedViewSpaceKey('paper'), 'named_views.space.paper');
   assert.equal(namedViewSpaceKey('block'), 'named_views.space.block');
   assert.equal(namedViewSpaceKey('other'), 'named_views.space.model');
+});
+
+test('VIEW admission accepts quoted names, preserves name case and rejects bad quotes', () => {
+  const view = ARGUMENT_COMMANDS.VIEW;
+  assert.ok(view);
+  for (const line of [
+    'SAVE "Plan A"',
+    'RESTORE "Level 1"',
+    'DELETE "Plan A"',
+    'LIST',
+    'save Plan A',
+  ]) {
+    assert.equal(view.parse(line), true, line);
+  }
+  for (const line of [
+    '',
+    'SAVE',
+    'SAVE ""',
+    'SAVE "unterminated',
+    'SAVE "A" extra',
+    'RESTORE "A""B"',
+    'LIST extra',
+    'BOGUS',
+  ]) {
+    assert.equal(view.parse(line), false, line);
+  }
+  const line = 'VIEW SAVE "Plan A"';
+  assert.equal(commandTextForHost(splitCommandText(line), line), line);
+  const typed = 'view RESTORE "Level 1"';
+  assert.equal(
+    commandTextForHost(splitCommandText(typed), typed),
+    'VIEW RESTORE "Level 1"',
+    'the selector is normalized while the quoted name keeps its case',
+  );
 });
 
 test('Views tree groups real rows by space and keeps Preset Views pending', () => {
@@ -396,18 +443,190 @@ test('action states enable only the real row actions and keep pending controls d
   assert.equal(saved.editBoundaries, false);
   assert.equal(saved.apply, false);
   assert.equal(saved.help, false);
+  // A name that cannot be quoted disables every action that addresses the row.
+  const unquotable = namedViewActions({
+    selection: { kind: 'view', name: 'Plan "A"' }, hasDocument: true, busy: false,
+  });
+  assert.equal(unquotable.setCurrent, false);
+  assert.equal(unquotable.delete, false);
+  assert.equal(unquotable.apply, false);
+  assert.equal(unquotable.newView, true);
+  assert.equal(
+    namedViewActionDisabledReason('setCurrent', {
+      selection: { kind: 'view', name: 'Plan "A"' }, hasDocument: true, busy: false,
+    }),
+    'named_views.error.name_quote',
+  );
+  assert.equal(
+    namedViewActionDisabledReason('delete', {
+      selection: { kind: 'view', name: 'Plan' }, hasDocument: false, busy: false,
+    }),
+    'named_views.no_document',
+  );
+  assert.equal(
+    namedViewActionDisabledReason('setCurrent', {
+      selection: NAMED_VIEW_CURRENT, hasDocument: true, busy: false,
+    }),
+    'named_views.pending.current_row',
+  );
+  assert.equal(
+    namedViewActionDisabledReason('apply', {
+      selection: { kind: 'view', name: 'Iso' }, hasDocument: true, busy: false,
+    }),
+    'named_views.pending.apply',
+  );
+  assert.equal(
+    namedViewActionDisabledReason('apply', {
+      selection: NAMED_VIEW_CURRENT, hasDocument: false, busy: true,
+    }),
+    'named_views.pending.apply',
+  );
+  assert.equal(
+    namedViewActionDisabledReason('updateLayers', {
+      selection: { kind: 'view', name: 'Iso' }, hasDocument: true, busy: false,
+    }),
+    'named_views.pending.update_layers',
+  );
+  assert.equal(
+    namedViewActionDisabledReason('editBoundaries', {
+      selection: { kind: 'view', name: 'Iso' }, hasDocument: true, busy: false,
+    }),
+    'named_views.pending.edit_boundaries',
+  );
   const noDocument = namedViewActions({
     selection: { kind: 'view', name: 'Iso' }, hasDocument: false, busy: false,
   });
   assert.equal(noDocument.setCurrent, false);
   assert.equal(noDocument.newView, false);
   assert.equal(noDocument.delete, false);
+  assert.equal(noDocument.apply, false);
   const busy = namedViewActions({
     selection: { kind: 'view', name: 'Iso' }, hasDocument: true, busy: true,
   });
   assert.equal(busy.setCurrent, false);
   assert.equal(busy.newView, false);
   assert.equal(busy.delete, false);
+  assert.equal(busy.apply, false);
+});
+
+test('action transitions wait, succeed on fresh host status and report host words', () => {
+  const baseStatus = {
+    views: [
+      { name: 'Plan', is3d: false, space: 'model' },
+      { name: 'Plan A', is3d: false, space: 'model' },
+    ],
+    error: null,
+  };
+  const baseline = { status: baseStatus, statusError: '', commandResult: null };
+  const accepted = (command: string) => ({ kind: 'accepted', command });
+  const freshViews = (views: unknown[], error: string | null = null) => ({
+    ...baseStatus,
+    views,
+    commandLog: ['VIEW'],
+    error,
+  });
+
+  // Set Current (restore): accepted + fresh status with the row still present.
+  assert.equal(
+    namedViewActionTransition({
+      action: 'restore',
+      targetName: 'Plan',
+      baseline,
+      status: freshViews(baseStatus.views),
+      commandResult: accepted('VIEW RESTORE "Plan"'),
+    }).kind,
+    'succeeded',
+  );
+  assert.deepEqual(
+    namedViewActionTransition({
+      action: 'restore',
+      targetName: 'Plan',
+      baseline,
+      status: freshViews(baseStatus.views, 'view.unknown: there is no saved view named `Plan`'),
+      commandResult: accepted('VIEW RESTORE "Plan"'),
+    }),
+    { kind: 'failed', failure: { kind: 'host', detail: 'view.unknown: there is no saved view named `Plan`' } },
+  );
+  // Delete: success is the fresh status no longer listing the row.
+  assert.equal(
+    namedViewActionTransition({
+      action: 'delete',
+      targetName: 'Plan',
+      baseline,
+      status: freshViews(baseStatus.views.filter(view => view.name !== 'Plan')),
+      commandResult: accepted('VIEW DELETE "Plan"'),
+    }).kind,
+    'succeeded',
+  );
+  assert.deepEqual(
+    namedViewActionTransition({
+      action: 'delete',
+      targetName: 'Plan',
+      baseline,
+      status: freshViews(baseStatus.views, 'view.name_required: refused'),
+      commandResult: accepted('VIEW DELETE "Plan"'),
+    }),
+    { kind: 'failed', failure: { kind: 'host', detail: 'view.name_required: refused' } },
+  );
+  assert.equal(
+    namedViewActionTransition({
+      action: 'delete',
+      targetName: 'Plan',
+      baseline,
+      status: freshViews(baseStatus.views, 'view.name_required: refused'),
+      commandResult: accepted('VIEW DELETE "Plan"'),
+    }).kind,
+    'failed',
+  );
+  // Save: success is the fresh status listing the new row; a queued refusal or
+  // a local admission failure keeps the host's/command's own words.
+  assert.equal(
+    namedViewActionTransition({
+      action: 'save',
+      targetName: 'Plan B',
+      baseline,
+      status: freshViews([...baseStatus.views, { name: 'Plan B', is3d: false, space: 'model' }]),
+      commandResult: accepted('VIEW SAVE "Plan B"'),
+    }).kind,
+    'succeeded',
+  );
+  assert.deepEqual(
+    namedViewActionTransition({
+      action: 'save',
+      targetName: 'Plan B',
+      baseline,
+      status: baseStatus,
+      commandResult: { kind: 'failed', error: 'host refused VIEW SAVE' },
+    }),
+    { kind: 'failed', failure: { kind: 'host', detail: 'host refused VIEW SAVE' } },
+  );
+  assert.deepEqual(
+    namedViewActionTransition({
+      action: 'save',
+      targetName: 'Plan B',
+      baseline,
+      status: baseStatus,
+      commandResult: { kind: 'unsupported', command: 'VIEW SAVE "Plan B"', reasonKey: 'command.unsupported' },
+    }),
+    {
+      kind: 'failed',
+      failure: { kind: 'local', key: 'command.unsupported', params: { command: 'VIEW SAVE "Plan B"' } },
+    },
+  );
+  // Accepted but no fresh host status yet: keep waiting, never fake success.
+  assert.deepEqual(
+    namedViewActionTransition({
+      action: 'save',
+      targetName: 'Plan B',
+      baseline,
+      status: baseStatus,
+      commandResult: accepted('VIEW SAVE "Plan B"'),
+    }),
+    { kind: 'wait' },
+  );
+  assert.equal(namedViewSuccessKey('restore'), 'named_views.notice.restored');
+  assert.equal(namedViewSuccessKey('delete'), 'named_views.notice.deleted');
+  assert.equal(namedViewSuccessKey('save'), 'named_views.notice.saved');
 });
 
 test('New View / Shot Properties tab order and roving keyboard steps', () => {
@@ -425,15 +644,22 @@ test('New View / Shot Properties tab order and roving keyboard steps', () => {
 test('View Manager layout, real vs pending controls and New dialog contract', async () => {
   const dialog = await readModule('components/NamedViewsDialog.tsx');
   const model = await readModule('cad/named-views.ts');
+  const hook = await readModule('cad/use-named-view-actions.ts');
   assert.ok(dialog.includes('createPortal('));
   assert.ok(dialog.includes('role="dialog"'));
   assert.ok(dialog.includes('aria-modal="true"'));
   assert.ok(dialog.includes('viewsOf(shell.status)'));
   assert.ok(dialog.includes("activeSpaceOf(shell.status)"));
-  assert.ok(dialog.includes('await shell.submitCommand(line)'));
-  assert.ok(dialog.includes('namedViewSaveCommand(draft)'));
-  assert.ok(dialog.includes('namedViewRestoreCommand(view.name)'));
-  assert.ok(dialog.includes('namedViewDeleteCommand(target)'));
+  assert.ok(hook.includes('useNamedViewActionController'));
+  assert.ok(hook.includes('shell.submitCommand(command)'));
+  assert.ok(hook.includes('namedViewActionTransition'));
+  assert.ok(dialog.includes('useNamedViewActionController()'));
+  assert.ok(dialog.includes("controller.submit('save', draft)"));
+  assert.ok(dialog.includes("controller.submit('restore', view.name)"));
+  assert.ok(dialog.includes("controller.submit('delete', target)"));
+  assert.ok(model.includes('VIEW SAVE ${quoted}'));
+  assert.ok(model.includes('VIEW RESTORE ${quoted}'));
+  assert.ok(model.includes('VIEW DELETE ${quoted}'));
   assert.ok(dialog.includes("t('named_views.delete_confirm', { name: confirmDelete })"));
   assert.ok(dialog.includes("import './named-views.css'"));
   assert.ok(dialog.includes("t('named_views.title')"));
@@ -476,10 +702,14 @@ test('View Manager layout, real vs pending controls and New dialog contract', as
   assert.ok(dialog.includes('disabled={!actions.setCurrent}'));
   assert.ok(dialog.includes('disabled={!actions.newView}'));
   assert.ok(dialog.includes('disabled={!actions.delete}'));
+  assert.ok(dialog.includes('setConfirmDelete(selection.name)'));
+  assert.ok(dialog.includes('onClick={deleteSelected}'));
+  assert.ok(dialog.includes('onClick={restoreSelected}'));
   assert.ok(dialog.includes('title={t(\'named_views.pending.update_layers\')}'));
   assert.ok(dialog.includes('title={t(\'named_views.pending.edit_boundaries\')}'));
 
-  // Footer order and semantics: OK / Cancel close, Apply and Help are pending.
+  // Footer order and semantics: OK / Cancel close, Apply is disabled pending
+  // (no editable properties) and Help is pending.
   const footerStart = dialog.indexOf('<footer className="named-views__footer">');
   assert.ok(footerStart >= 0);
   const footer = dialog.slice(footerStart, dialog.indexOf('</footer>', footerStart));
@@ -495,7 +725,12 @@ test('View Manager layout, real vs pending controls and New dialog contract', as
     assert.ok(footerIndexes[i - 1] < footerIndexes[i], footerLabels[i]);
   }
   assert.ok(dialog.includes('t(\'named_views.ok_note\')'));
-  assert.ok(dialog.includes('t(\'named_views.apply_pending\')'));
+  assert.ok(footer.includes("title={t('named_views.pending.apply')}"));
+  assert.equal(footer.includes('disabled={!actions.apply}'), false);
+  assert.equal(footer.includes('onClick={restoreSelected}'), false);
+  assert.ok(dialog.includes("t('named_views.pending.apply')"));
+  assert.equal(dialog.includes('named_views.apply_pending'), false);
+  assert.ok(dialog.includes('role="status"'));
   assert.ok(dialog.includes("t('dialog.options.help_pending')"));
 
   // New View / Shot Properties shell.
@@ -526,23 +761,26 @@ test('View Manager layout, real vs pending controls and New dialog contract', as
   assert.ok(newDialog.includes("t('new_view.pending')"));
   assert.ok(newDialog.includes("t('new_view.pending_control')"));
   assert.ok(newDialog.includes("t('new_view.shot_pending')"));
-  assert.ok(newDialog.includes("t('new_view.ok_pending')"));
+  assert.ok(newDialog.includes("t('new_view.name_note')"));
+  assert.equal(newDialog.includes('new_view.ok_pending'), false);
   assert.ok(newDialog.includes('disabled'));
   assert.ok(newDialog.includes('data-pending="true"'));
   assert.ok(newDialog.includes('nameRef.current?.focus'));
   assert.ok(newDialog.includes('newViewTabStep(current, event.key)'));
-  assert.equal(newDialog.includes('submitCommand'), false, 'New dialog never submits');
-  assert.equal(newDialog.includes('namedViewSaveCommand'), false, 'New dialog never submits a name');
-  // The name input is the only editable control (no disabled attribute on it).
+  assert.ok(newDialog.includes("controller.submit('save', name)"));
+  assert.equal(newDialog.includes('submitCommand'), false, 'New dialog submits through the controller');
+  // The name input is the only editable control; it is only busy-disabled.
   const nameInput = newDialog.match(/<input[^>]*id="new-view-name"[^>]*>/)?.[0] ?? '';
   assert.ok(nameInput.length > 0);
-  assert.equal(nameInput.includes('disabled'), false);
+  assert.ok(nameInput.includes('disabled={busy}'));
 
   // User-visible copy and source carry no reference product name, no pending CJK.
   assert.equal(/autocad/i.test(dialog), false, 'no product name in dialog source');
   assert.equal(/autocad/i.test(model), false, 'no product name in model source');
+  assert.equal(/autocad/i.test(hook), false, 'no product name in controller source');
   assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(dialog), false, 'no hardcoded CJK');
   assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(model), false, 'no hardcoded CJK');
+  assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(hook), false, 'no hardcoded CJK');
 
   const surfaces = await readModule('components/ChromeSurfaces.tsx');
   assert.ok(surfaces.includes("import { NamedViewsDialog } from './NamedViewsDialog.tsx'"));
@@ -563,9 +801,12 @@ test('i18n covers View Manager, property groups, New dialog and neutral copy', (
     'named_views.search_label', 'named_views.search_placeholder', 'named_views.no_match',
     'named_views.props_label', 'named_views.column.view', 'named_views.column.value',
     'named_views.pending.value', 'named_views.pending.note', 'named_views.ok_note',
-    'named_views.apply_pending', 'named_views.pending.update_layers',
+    'named_views.pending.apply', 'named_views.pending.busy',
+    'named_views.pending.select_view',
+    'named_views.pending.update_layers',
     'named_views.pending.edit_boundaries', 'named_views.pending.current_row',
     'named_views.no_document', 'named_views.stored.title',
+    'named_views.notice.restored', 'named_views.notice.deleted', 'named_views.notice.saved',
     'named_views.stored.select_view', 'named_views.stored.camera_up',
     'named_views.stored.projection', 'named_views.stored.ortho_scale',
     'named_views.stored.perspective_fov', 'named_views.stored.work_plane_origin',
@@ -583,7 +824,7 @@ test('i18n covers View Manager, property groups, New dialog and neutral copy', (
     'named_views.kind.2d', 'named_views.kind.3d', 'named_views.space.model',
     'named_views.space.paper', 'named_views.space.block',
     'named_views.error.name_required', 'named_views.error.name_invalid',
-    'named_views.error.name_reserved', 'named_views.error.failed',
+    'named_views.error.name_quote', 'named_views.error.failed',
     'named_views.group.general', 'named_views.group.animation',
     'named_views.group.view', 'named_views.group.clipping',
     'new_view.title', 'new_view.name_label', 'new_view.name_note',
@@ -597,7 +838,7 @@ test('i18n covers View Manager, property groups, New dialog and neutral copy', (
     'new_view.background', 'new_view.background_default', 'new_view.background_preview',
     'new_view.background_browse', 'new_view.save_sun_properties',
     'new_view.current_override', 'new_view.pending', 'new_view.pending_control',
-    'new_view.shot_pending', 'new_view.ok_pending',
+    'new_view.shot_pending',
     'draw.kind.view', 'draw.kind.view.hint',
   ];
   for (const catalog of [zh, en]) {
@@ -676,4 +917,22 @@ test('i18n covers View Manager, property groups, New dialog and neutral copy', (
   assert.match(zh['named_views.pending.not_applicable'], /投影/);
   assert.match(en['named_views.no_document'], /No drawing is open/);
   assert.match(zh['named_views.no_document'], /未打开图形/);
+  assert.match(en['named_views.error.name_quote'], /double quotes/);
+  assert.match(zh['named_views.error.name_quote'], /双引号/);
+  assert.match(en['named_views.pending.busy'], /command/);
+  assert.match(zh['named_views.pending.busy'], /命令/);
+  assert.match(en['named_views.pending.select_view'], /Select a saved view/);
+  assert.match(zh['named_views.pending.select_view'], /已保存视图/);
+  assert.match(en['named_views.pending.apply'], /No editable view properties/);
+  assert.match(zh['named_views.pending.apply'], /可编辑视图属性/);
+  for (const action of ['restored', 'deleted', 'saved']) {
+    assert.match(en[`named_views.notice.${action}`], /\{name\}/, action);
+    assert.match(zh[`named_views.notice.${action}`], /\{name\}/, action);
+  }
+  assert.match(en['named_views.notice.restored'], /Current view set/);
+  assert.match(zh['named_views.notice.restored'], /当前视图已设为/);
+  assert.match(en['new_view.name_note'], /current display/);
+  assert.match(zh['new_view.name_note'], /当前显示/);
+  assert.match(en['new_view.pending'], /Only the view name/);
+  assert.match(zh['new_view.pending'], /视图名称/);
 });

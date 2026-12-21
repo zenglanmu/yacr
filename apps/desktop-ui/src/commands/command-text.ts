@@ -134,6 +134,13 @@ const CASE_PRESERVING_ARGUMENTS: Readonly<Record<string, (argument: string) => b
   // is matched case-insensitively by the host parser, so the tail keeps its
   // typed spelling byte for byte.
   PURGE: () => true,
+  // Named-view names are stored and displayed as typed; the `VIEW`
+  // SAVE/RESTORE/DELETE keyword is matched case-insensitively by the host
+  // parser, and a quoted name keeps its exact spelling (including spaces).
+  VIEW: () => true,
+  '-VIEW': () => true,
+  VIEWGO: () => true,
+  NEWVIEW: () => true,
   SYSVDLG: () => true,
   TABLESTYLE: () => true,
   // ADR-0056: a macro name/path and a user message are opaque content tails

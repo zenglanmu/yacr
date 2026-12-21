@@ -1,60 +1,76 @@
 // View Manager dialog model (pure data + the bare `VIEW` selector match).
 //
-// The bare `VIEW` command opens the View Manager, while its argument forms
-// (`VIEW SAVE/RESTORE/DELETE <name>`, `NEWVIEW <name>`) are the actual host
-// writes. This module keeps the dialog's local grammar, tree grouping, property
-// placeholders and button states DOM-free so the Node contract tests can drive
-// them directly; the host remains the authority for duplicates, caps and view
-// restoration.
+// The bare `VIEW` command opens the View Manager, while its quoted argument
+// forms (`VIEW SAVE/RESTORE/DELETE "<name>"`) are the actual host writes. This
+// module keeps the dialog's local grammar, tree grouping, property
+// placeholders, button states and command-result transitions DOM-free so the
+// Node contract tests can drive them directly; the host remains the authority
+// for duplicates, caps, quoting and view restoration.
 import type {
   CadActiveSpace,
+  CadStatus,
   CadViewCameraStatus,
   CadViewRange,
   CadViewStatus,
   CadViewWorkPlaneStatus,
 } from './cad-status.ts';
+import type { CadCommandResult } from './cad-command.ts';
 
-/** Control characters a single-line view name cannot carry. */
-const CONTROL = /[\u0000-\u001f\u007f]/;
+/** Control characters (and double quotes) a command-line view name cannot carry. */
+const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
+const QUOTE = '"';
 
 /** Whether typed text is the bare `VIEW` selector (never `VIEW SAVE …`). */
 export function isNamedViewsDialogCommand(text: unknown): boolean {
   return String(text ?? '').trim().toUpperCase() === 'VIEW';
 }
 
-/** Local validation key for a new view name, or `null` when it can be sent. */
+/** Local validation key for a view name, or `null` when it can be quoted/sent. */
 export function namedViewNameErrorKey(rawName: unknown): string | null {
   const name = String(rawName ?? '').trim();
   if (name.length === 0) return 'named_views.error.name_required';
   if (CONTROL.test(name)) return 'named_views.error.name_invalid';
-  // `NEWVIEW WINDOW …` is the rectangular-window form; a current-view name
-  // beginning with WINDOW would be parsed as that form and refused by the host.
-  if (/^WINDOW(?:\s|$)/i.test(name)) return 'named_views.error.name_reserved';
+  // The host's quote-aware tokenizer has no escape sequence, so a name with a
+  // double quote cannot be sent as one unambiguous quoted token.
+  if (name.includes(QUOTE)) return 'named_views.error.name_quote';
   return null;
 }
 
-/** `NEWVIEW <name>` for the current display, or `null` for an invalid name. */
-export function namedViewSaveCommand(rawName: unknown): string | null {
+/** `"<name>"` for the host's quoted `VIEW` grammar, or `null` when unquotable. */
+export function quoteNamedViewName(rawName: unknown): string | null {
   if (namedViewNameErrorKey(rawName) !== null) return null;
-  return `NEWVIEW ${String(rawName ?? '').trim()}`;
+  return `"${String(rawName ?? '').trim()}"`;
 }
 
-function existingName(raw: unknown): string | null {
-  const name = String(raw ?? '').trim();
-  if (name.length === 0 || CONTROL.test(name)) return null;
-  return name;
+/** `VIEW SAVE "<name>"` for the current display, or `null` for an invalid name. */
+export function namedViewSaveCommand(rawName: unknown): string | null {
+  const quoted = quoteNamedViewName(rawName);
+  return quoted === null ? null : `VIEW SAVE ${quoted}`;
 }
 
-/** `VIEW RESTORE <name>` for one stored view row, or `null` for an invalid name. */
+/** `VIEW RESTORE "<name>"` for one stored view row, or `null` when unquotable. */
 export function namedViewRestoreCommand(name: unknown): string | null {
-  const valid = existingName(name);
-  return valid === null ? null : `VIEW RESTORE ${valid}`;
+  const quoted = quoteNamedViewName(name);
+  return quoted === null ? null : `VIEW RESTORE ${quoted}`;
 }
 
-/** `VIEW DELETE <name>` for one stored view row, or `null` for an invalid name. */
+/** `VIEW DELETE "<name>"` for one stored view row, or `null` when unquotable. */
 export function namedViewDeleteCommand(name: unknown): string | null {
-  const valid = existingName(name);
-  return valid === null ? null : `VIEW DELETE ${valid}`;
+  const quoted = quoteNamedViewName(name);
+  return quoted === null ? null : `VIEW DELETE ${quoted}`;
+}
+
+/** The real row actions the dialog can dispatch as `VIEW` commands. */
+export type NamedViewActionKind = 'restore' | 'delete' | 'save';
+
+/** The exact host line for one dialog action, or `null` when the name is unusable. */
+export function namedViewActionCommand(
+  action: NamedViewActionKind,
+  rawName: unknown,
+): string | null {
+  if (action === 'restore') return namedViewRestoreCommand(rawName);
+  if (action === 'delete') return namedViewDeleteCommand(rawName);
+  return namedViewSaveCommand(rawName);
 }
 
 /** The catalog key for the drawing space a saved view belongs to. */
@@ -536,10 +552,21 @@ export interface NamedViewActionState {
   readonly help: false;
 }
 
+/** Every dialog action id the disabled-reason helper answers for. */
+export type NamedViewActionId =
+  | 'setCurrent'
+  | 'newView'
+  | 'updateLayers'
+  | 'editBoundaries'
+  | 'delete'
+  | 'apply'
+  | 'help';
+
 /**
- * Action enablement: Set Current and Delete need a saved view row (never the
- * Current row); New... only needs a ready document. Update Layers, Edit
- * Boundaries..., Apply and Help have no host model and stay disabled.
+ * Action enablement: Set Current and Delete need a saved view row whose name
+ * can be quoted (never the Current row); New... only needs a ready document.
+ * Update Layers, Edit Boundaries..., Apply and Help have no host model and
+ * stay disabled (Apply has no editable property changes to apply).
  */
 export function namedViewActions(input: {
   readonly selection: NamedViewSelection;
@@ -547,7 +574,8 @@ export function namedViewActions(input: {
   readonly busy: boolean;
 }): NamedViewActionState {
   const ready = input.hasDocument && !input.busy;
-  const savedRow = input.selection.kind === 'view';
+  const savedRow = input.selection.kind === 'view'
+    && quoteNamedViewName(input.selection.name) !== null;
   return {
     setCurrent: ready && savedRow,
     newView: ready,
@@ -557,6 +585,144 @@ export function namedViewActions(input: {
     apply: false,
     help: false,
   };
+}
+
+/** The catalog key explaining why an action is disabled, or `null` when usable. */
+export function namedViewActionDisabledReason(
+  action: NamedViewActionId,
+  input: {
+    readonly selection: NamedViewSelection;
+    readonly hasDocument: boolean;
+    readonly busy: boolean;
+  },
+): string | null {
+  if (action === 'updateLayers') return 'named_views.pending.update_layers';
+  if (action === 'editBoundaries') return 'named_views.pending.edit_boundaries';
+  if (action === 'apply') return 'named_views.pending.apply';
+  if (action === 'help') return 'dialog.options.help_pending';
+  if (input.busy) return 'named_views.pending.busy';
+  if (!input.hasDocument) return 'named_views.no_document';
+  if (action === 'newView') return null;
+  if (input.selection.kind !== 'view') {
+    return action === 'setCurrent'
+      ? 'named_views.pending.current_row'
+      : 'named_views.pending.select_view';
+  }
+  return namedViewNameErrorKey(input.selection.name);
+}
+
+/** A refusal the dialog can render: host words verbatim, or a catalog key. */
+export type NamedViewActionFailure =
+  | { readonly kind: 'host'; readonly detail: string }
+  | {
+    readonly kind: 'local';
+    readonly key: string;
+    readonly params: Readonly<Record<string, string>>;
+  };
+
+/** What the host showed when the submit started (for change comparison). */
+export interface NamedViewActionBaseline {
+  readonly status: Partial<CadStatus> | null | undefined;
+  readonly statusError: string;
+  readonly commandResult: CadCommandResult | null;
+}
+
+/** What the next host update means for one in-flight View Manager action. */
+export type NamedViewActionTransition =
+  | { readonly kind: 'wait' }
+  | { readonly kind: 'succeeded' }
+  | { readonly kind: 'failed'; readonly failure: NamedViewActionFailure };
+
+function statusErrorOf(status: Partial<CadStatus> | null | undefined): string {
+  const error = status?.error;
+  return typeof error === 'string' ? error : '';
+}
+
+function actionSucceeded(
+  action: NamedViewActionKind,
+  targetName: string,
+  status: Partial<CadStatus> | null | undefined,
+): boolean {
+  const views = status?.views ?? [];
+  if (action === 'delete') return !views.some(view => view.name === targetName);
+  // Save and restore both need the row to exist in the freshly read status.
+  return views.some(view => view.name === targetName);
+}
+
+/**
+ * Decide the next state from one fresh host snapshot/command answer.
+ *
+ * A host-side refusal (a queued command that failed, an admission failure, or
+ * a new `cad_status.error`) is reported with the host's own words; success is
+ * only reported from this command's accepted answer plus a fresh status that
+ * shows the saved row added / removed (restore keeps the row and the refreshed
+ * camera/space). While neither is visible the controller keeps waiting.
+ */
+export function namedViewActionTransition(input: {
+  readonly action: NamedViewActionKind;
+  readonly targetName: string;
+  readonly baseline: NamedViewActionBaseline;
+  readonly status: Partial<CadStatus> | null | undefined;
+  readonly commandResult: CadCommandResult | null;
+}): NamedViewActionTransition {
+  const { action, targetName, baseline, status, commandResult } = input;
+  const freshResult = commandResult !== null && commandResult !== baseline.commandResult
+    ? commandResult
+    : null;
+  let accepted = false;
+  if (freshResult !== null) {
+    if (freshResult.kind === 'failed') {
+      if (freshResult.reasonKey) {
+        return {
+          kind: 'failed',
+          failure: {
+            kind: 'local',
+            key: freshResult.reasonKey,
+            params: { command: freshResult.command ?? '' },
+          },
+        };
+      }
+      return { kind: 'failed', failure: { kind: 'host', detail: freshResult.error } };
+    }
+    if (freshResult.kind === 'unsupported') {
+      return {
+        kind: 'failed',
+        failure: {
+          kind: 'local',
+          key: freshResult.reasonKey ?? 'command.unsupported',
+          params: { command: freshResult.command },
+        },
+      };
+    }
+    if (freshResult.kind === 'blocked') {
+      return {
+        kind: 'failed',
+        failure: {
+          kind: 'local',
+          key: freshResult.messageKey,
+          params: { command: freshResult.command },
+        },
+      };
+    }
+    accepted = freshResult.kind === 'accepted';
+  }
+  if (freshResult !== null && status !== baseline.status) {
+    const error = statusErrorOf(status);
+    if (error !== '' && (error !== baseline.statusError || accepted)) {
+      return { kind: 'failed', failure: { kind: 'host', detail: error } };
+    }
+    if (accepted && actionSucceeded(action, targetName, status)) {
+      return { kind: 'succeeded' };
+    }
+  }
+  return { kind: 'wait' };
+}
+
+/** The catalog key for the success notice of one completed action. */
+export function namedViewSuccessKey(action: NamedViewActionKind): string {
+  if (action === 'restore') return 'named_views.notice.restored';
+  if (action === 'delete') return 'named_views.notice.deleted';
+  return 'named_views.notice.saved';
 }
 
 /** The New View / Shot Properties tab order. */
