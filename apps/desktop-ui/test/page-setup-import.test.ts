@@ -148,7 +148,6 @@ test('the Import i18n keys exist in both catalogs without forbidden product copy
     'page_setup_manager.import.confirm', 'page_setup_manager.import.done',
     'page_setup_manager.import.path_invalid', 'page_setup_manager.import.no_selection',
     'page_setup_manager.import.timeout', 'page_setup_manager.pending.import',
-    'page_setup_manager.pending.note',
   ];
   for (const catalog of [zh, en]) {
     for (const key of keys) {

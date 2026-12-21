@@ -1,45 +1,79 @@
 // Page Setup Manager (bare PAGESETUP).
 //
-// The Manager projects the drawing's real paper layouts and their **stored**
-// page setups (`cad/page-setup.ts`) plus the drawing's **named page setups**
-// (`cad_page_setups`) and wires the actions this build can really perform:
-// `Set Current` dispatches the same `SPACE #<id>` / `MODEL` selector as the
-// layout tabs, `Modify...` opens the existing Page Setup form preselecting the
-// selected layout, `New...` captures the selected layout's page setup under a
-// name (`PAGESETUP SAVE <name> <layout>`), and the named list's `Rename...` /
-// `Delete` dispatch `PAGESETUP RENAME` / `PAGESETUP DELETE`. `Import...` opens a
-// simplified source-path/name-list form: `PSETUPIN LIST <path>` asks the host
-// to read a source `.ymodel` library, then the selected names are imported with
-// `PSETUPIN FROM <path> <name>...` (a collision asks Redefine/Cancel first).
-// Help and the "display when creating a new layout" preference stay pending; the
-// details group shows real stored paper data beside disabled placeholders for
-// the unmodelled plot fields.
+// The Manager projects the drawing's real paper layouts and their stored page
+// setups (`cad/page-setup.ts`) and the drawing's named page setups
+// (`cad_page_setups`) in the official single `Page setups` list: layout entries
+// carry the official `*Layout1*` label and named entries their stored name.
+// Only the actions this build can really perform are enabled:
+//
+// * `Set Current` switches to a layout (`SPACE #<id>`) or applies a named page
+//   setup to the current layout (`PAGESETUP <layout> <paper> …`);
+// * `New...` captures the current layout's page setup under a typed name
+//   (`PAGESETUP SAVE <name> <layout>`);
+// * `Modify...` opens the existing Page Setup dialog for the selected layout;
+// * `Import...` opens the `PSETUPIN LIST|FROM` flow;
+// * right-click on a named entry offers the official `Set Current` / `Rename` /
+//   `Delete` shortcut menu (`PAGESETUP RENAME` / `PAGESETUP DELETE`).
+//
+// Help and the "display when creating a new layout" preference stay disabled
+// with a short neutral reason. The details group shows the real stored paper
+// size and uses the official `None` / `Not applicable` placeholders for the
+// output-device fields this build does not store.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons.tsx';
 import { Button, IconButton } from './primitives.tsx';
+import { ContextMenu } from './ContextMenu.tsx';
+import type { ContextMenuItem, ContextMenuModel } from '../commands/context-menu.ts';
 import { useI18n, useShell } from '../context.ts';
 import { invoke } from '../host/invoke.ts';
 import {
   initialPageSetupManagerSelection,
+  pageSetupCommand,
   pageSetupDeleteCommand,
   pageSetupImportCommand,
   pageSetupImportConflicts,
   pageSetupImportListCommand,
+  pageSetupLibraryDraft,
+  pageSetupLibraryEntry,
   pageSetupLibraryLabel,
   pageSetupLibraryNameToken,
   pageSetupManagerModel,
   pageSetupManagerRows,
   pageSetupRenameCommand,
   pageSetupSaveCommand,
+  pageSetupSetCurrentCommand,
   readPageSetupLibrary,
 } from '../cad/page-setup.ts';
-import type { PageSetupImportState, PageSetupLibrary } from '../cad/page-setup.ts';
+import type {
+  PageSetupImportState,
+  PageSetupLibrary,
+  PageSetupManagerItem,
+  PageSetupManagerRow,
+} from '../cad/page-setup.ts';
 import { PageSetupDialog } from './PageSetupDialog.tsx';
 import './page-setup.css';
 
 export interface PageSetupManagerDialogProps {
   readonly onClose: () => void;
+}
+
+interface ManagerMenuState {
+  readonly item: PageSetupManagerItem;
+  readonly x: number;
+  readonly y: number;
+  readonly model: ContextMenuModel;
+}
+
+function menuItem(
+  id: string,
+  key: string,
+  enabled: boolean,
+  pendingKey: string | null,
+): ContextMenuItem {
+  return pendingKey === null
+    ? { id, key, command: null, enabled }
+    : { id, key, command: null, enabled, pendingKey };
 }
 
 export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps) {
@@ -51,7 +85,7 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
   const [editing, setEditing] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   // The drawing's named page setups: `null` until the host read answers (or when
-  // the carrier has no such lane, which the model renders as a pending list).
+  // the carrier has no such lane, which the model reports as unavailable).
   const [library, setLibrary] = useState<PageSetupLibrary | null>(null);
   const [importState, setImportState] = useState<PageSetupImportState | null>(null);
   const [selectedSetup, setSelectedSetup] = useState<string | null>(null);
@@ -60,11 +94,12 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
   const [importSelected, setImportSelected] = useState<string[]>([]);
   const [importConflict, setImportConflict] = useState<string[] | null>(null);
   const [importNotice, setImportNotice] = useState<string | null>(null);
-  // The inline name form: `create` captures the current layout's page setup,
-  // `rename` renames the selected entry, `delete` confirms its removal.
+  // The compact name prompt: `create` captures the current layout's page setup,
+  // `rename` renames the selected named entry, `delete` confirms its removal.
   const [prompt, setPrompt] = useState<
     { readonly kind: 'create' | 'rename' | 'delete'; readonly from: string; readonly value: string } | null
   >(null);
+  const [menu, setMenu] = useState<ManagerMenuState | null>(null);
   const [busy, setBusy] = useState(false);
   const sectionRef = useRef<HTMLElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
@@ -82,6 +117,14 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
     if (selectedId !== fallback) setSelectedId(fallback);
   }, [shell.status?.layouts, shell.status?.activeSpace, shell.status?.documentLabel, selectedId]);
 
+  // A named selection that the refreshed library no longer carries falls back
+  // to the layout selection instead of keeping a stale highlight.
+  useEffect(() => {
+    if (selectedSetup === null || library === null) return;
+    if (pageSetupLibraryEntry(library, selectedSetup) !== null) return;
+    setSelectedSetup(null);
+  }, [library, selectedSetup]);
+
   useEffect(() => {
     previousFocusRef.current = document.activeElement instanceof HTMLElement
       ? document.activeElement
@@ -95,7 +138,7 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
 
   // The library read is one wire call; a carrier without the lane refuses with
   // its own `unsupported-runtime: pageSetups`, which leaves `library` null and
-  // the model's `named.pendingKey` speaking. A refusal is not a fake empty list.
+  // the list reports the library as unavailable. A refusal is not a fake empty list.
   useEffect(() => {
     mountedRef.current = true;
     void refreshLibrary();
@@ -140,7 +183,76 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
 
   function startPrompt(kind: 'create' | 'rename' | 'delete', from = '', value = ''): void {
     setError(null);
+    setMenu(null);
     setPrompt({ kind, from, value });
+  }
+
+  /** Select one list entry without changing what it points at. */
+  function selectItem(item: PageSetupManagerItem): void {
+    setError(null);
+    setMenu(null);
+    if (item.kind === 'layout' && item.layoutId !== null) {
+      setSelectedId(item.layoutId);
+      setSelectedSetup(null);
+    } else {
+      setSelectedSetup(item.name);
+    }
+  }
+
+  function setCurrentPendingKey(item: PageSetupManagerItem): string | null {
+    if (item.kind === 'named') {
+      return model.currentLayout.kind === 'paper' && model.currentLayout.name !== null
+        ? null
+        : 'page_setup_manager.pending.set_current_no_layout';
+    }
+    if (item.current) return 'page_setup_manager.pending.set_current_current';
+    if (!item.supported) return 'page_setup_manager.pending.set_current';
+    return null;
+  }
+
+  function openRowMenu(item: PageSetupManagerItem, event: React.MouseEvent<HTMLButtonElement>): void {
+    event.preventDefault();
+    event.stopPropagation();
+    selectItem(item);
+    const setCurrentPending = setCurrentPendingKey(item);
+    const named = item.kind === 'named';
+    const menuModel: ContextMenuModel = {
+      sections: [{
+        id: 'page-setup',
+        items: [
+          menuItem('setCurrent', 'page_setup_manager.set_current', setCurrentPending === null, setCurrentPending),
+          menuItem('rename', 'page_setup_manager.named.rename', named, named ? null : 'page_setup_manager.pending.rename_layout'),
+          menuItem('delete', 'page_setup_manager.named.delete', named, named ? null : 'page_setup_manager.pending.delete_layout'),
+        ],
+      }],
+    };
+    setMenu({ item, x: event.clientX, y: event.clientY, model: menuModel });
+  }
+
+  function runRowMenu(action: ContextMenuItem): void {
+    const open = menu;
+    setMenu(null);
+    if (open === null) return;
+    const target = open.item;
+    selectItem(target);
+    if (action.id === 'setCurrent') {
+      if (target.kind === 'named' && target.entry !== null) {
+        const line = model.currentLayout.kind === 'paper' && model.currentLayout.name !== null
+          ? pageSetupCommand(model.currentLayout.name, pageSetupLibraryDraft(target.entry))
+          : null;
+        if (line !== null) void dispatch(line);
+        return;
+      }
+      const row: PageSetupManagerRow | null = target.layoutId === null
+        ? null
+        : model.rows.find(candidate => candidate.id === target.layoutId) ?? null;
+      const line = pageSetupSetCurrentCommand(row);
+      if (line !== null && shell.canCommand(line)) shell.runCommand(line);
+      return;
+    }
+    if (target.kind !== 'named') return;
+    if (action.id === 'rename') startPrompt('rename', target.name, target.name);
+    if (action.id === 'delete') startPrompt('delete', target.name);
   }
 
   /** Poll `cad_page_setups` until the request revision settles (or times out). */
@@ -192,6 +304,11 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
       return;
     }
     setImportSelected(state.setups.map(setup => setup.name));
+  }
+
+  function closeImport(): void {
+    setImportOpen(false);
+    setImportConflict(null);
   }
 
   function beginImport(): void {
@@ -255,7 +372,7 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
       return;
     }
     const line = prompt.kind === 'create'
-      ? pageSetupSaveCommand(typed, model.selected?.name ?? null)
+      ? pageSetupSaveCommand(typed, model.captureLayout)
       : pageSetupRenameCommand(prompt.from, typed);
     if (line === null) {
       setError(t('page_setup_manager.named.name_invalid'));
@@ -268,23 +385,31 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
   }
 
   useEffect(() => {
-    if (editing !== null || prompt !== null) return;
+    if (editing !== null || prompt !== null || menu !== null) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.isComposing) return;
       event.preventDefault();
       event.stopPropagation();
+      if (importOpen) {
+        closeImport();
+        return;
+      }
       onClose();
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [editing, onClose]);
+  }, [editing, importOpen, menu, onClose, prompt]);
 
   const setCurrentCommand = model.buttons.setCurrent.command;
   const setCurrentAdmitted = setCurrentCommand !== null && shell.canCommand(setCurrentCommand);
   const setCurrentEnabled = model.buttons.setCurrent.enabled && setCurrentAdmitted;
-  const setCurrentTitle = setCurrentCommand !== null && !setCurrentAdmitted
-    ? t('command.unsupported', { command: 'SPACE' })
-    : undefined;
+  const setCurrentTitle = model.buttons.setCurrent.pendingKey !== null
+    ? t(model.buttons.setCurrent.pendingKey)
+    : setCurrentCommand !== null && !setCurrentAdmitted
+      ? t('command.unsupported', {
+          command: model.selectedItem?.kind === 'named' ? 'PAGESETUP' : 'SPACE',
+        })
+      : undefined;
   const currentLayoutLabel = model.currentLayout.kind === 'model'
     ? t('layout.tab.model')
     : model.currentLayout.name ?? t('page_setup_manager.current_layout_none');
@@ -292,7 +417,11 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
   function setCurrent() {
     if (!setCurrentEnabled || setCurrentCommand === null) return;
     setError(null);
-    shell.runCommand(setCurrentCommand);
+    if (model.selectedItem?.kind === 'named') {
+      void dispatch(setCurrentCommand);
+    } else {
+      shell.runCommand(setCurrentCommand);
+    }
   }
 
   function modify() {
@@ -324,16 +453,27 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
               <IconButton icon="close" size="xs" label={t('dialog.options.close')} onClick={onClose} />
             </header>
             <div className="page-setup__body">
-              <p className="page-setup-manager__current">
-                <span className="page-setup-manager__current-label">{t('page_setup_manager.current_layout')}</span>
-                <span className="page-setup-manager__current-name" data-testid="page-setup-manager-current">
+              <div className="page-setup-manager__current">
+                <span className="page-setup-manager__layout-icon" aria-hidden="true">
+                  <Icon name="drawing" size={28} />
+                </span>
+                <span className="page-setup-manager__current-label">
+                  {t('page_setup_manager.current_layout')}
+                </span>
+                <span
+                  className="page-setup-manager__current-name"
+                  data-testid="page-setup-manager-current"
+                >
                   {currentLayoutLabel}
                 </span>
-              </p>
-              <section className="page-setup-manager__group" aria-labelledby="page-setup-manager-setups-heading">
-                <h3 id="page-setup-manager-setups-heading" className="page-setup__section">
+              </div>
+              <fieldset className="page-setup-manager__group">
+                <legend
+                  id="page-setup-manager-setups-heading"
+                  className="page-setup-manager__legend"
+                >
                   {t('page_setup_manager.page_setups')}
-                </h3>
+                </legend>
                 <p className="page-setup-manager__current-setup">
                   <span>{t('page_setup_manager.current_page_setup')}</span>
                   {model.currentPageSetup === null ? (
@@ -344,50 +484,50 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
                       data-testid="page-setup-manager-current-setup"
                     >
                       {model.currentPageSetup.paper}
-                      <span className="page-setup__badge">
-                        {t(model.currentPageSetup.provenanceKey)}
-                      </span>
                     </span>
                   )}
                 </p>
-                <p className="page-setup-manager__pending-note" role="note">
-                  {t('page_setup_manager.pending.note')}
-                </p>
                 <div className="page-setup-manager__layout">
                   <div className="page-setup-manager__list-wrap">
-                    {model.rows.length === 0 ? (
+                    {model.items.length === 0 ? (
                       <p className="page-setup__notice" role="status">
                         {hasDocument ? t('page_setup_manager.empty') : t('page_setup.no_document')}
                       </p>
                     ) : (
                       <ul className="page-setup__list page-setup-manager__list" role="list">
-                        {model.rows.map(row => (
-                          <li key={row.id}>
+                        {model.items.map(item => (
+                          <li key={item.key}>
                             <button
                               type="button"
                               className={[
                                 'page-setup__row',
-                                row.id === model.selected?.id ? 'is-selected' : '',
+                                item.key === model.selectedItem?.key ? 'is-selected' : '',
                               ].filter(Boolean).join(' ')}
-                              aria-pressed={row.id === model.selected?.id}
-                              aria-current={row.current ? 'true' : undefined}
-                              data-layout-id={row.id}
-                              data-layout-name={row.name}
-                              onClick={() => { setSelectedId(row.id); setError(null); }}
+                              aria-pressed={item.key === model.selectedItem?.key}
+                              aria-current={item.current ? 'true' : undefined}
+                              data-layout-id={item.kind === 'layout' && item.layoutId !== null
+                                ? item.layoutId
+                                : undefined}
+                              data-layout-name={item.kind === 'layout' ? item.name : undefined}
+                              data-page-setup-name={item.kind === 'named' ? item.name : undefined}
+                              onClick={() => { selectItem(item); }}
+                              onContextMenu={event => { openRowMenu(item, event); }}
                             >
-                              <span className="page-setup__row-name" title={row.name}>{row.label}</span>
-                              {row.current ? (
-                                <span className="page-setup__badge">{t('page_setup_manager.current')}</span>
-                              ) : null}
+                              <span className="page-setup__row-name" title={item.name}>{item.label}</span>
                             </button>
                           </li>
                         ))}
                       </ul>
                     )}
+                    {hasDocument && !model.named.available ? (
+                      <p className="page-setup__notice" role="status">
+                        {t('page_setup_manager.named.unavailable')}
+                      </p>
+                    ) : null}
                   </div>
                   <div className="page-setup-manager__buttons">
                     <Button
-                      size="xs"
+                      size="sm"
                       disabled={!setCurrentEnabled}
                       title={setCurrentTitle}
                       onClick={setCurrent}
@@ -395,24 +535,27 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
                       {t('page_setup_manager.set_current')}
                     </Button>
                     <Button
-                      size="xs"
+                      size="sm"
                       disabled={!model.buttons.create.enabled}
                       title={model.buttons.create.pendingKey !== null
                         ? t(model.buttons.create.pendingKey)
-                        : t('page_setup_manager.named.hint')}
+                        : undefined}
                       onClick={() => startPrompt('create')}
                     >
                       {t('page_setup_manager.new')}
                     </Button>
                     <Button
-                      size="xs"
+                      size="sm"
                       disabled={!model.buttons.modify.enabled}
+                      title={model.buttons.modify.pendingKey !== null
+                        ? t(model.buttons.modify.pendingKey)
+                        : undefined}
                       onClick={modify}
                     >
                       {t('page_setup_manager.modify')}
                     </Button>
                     <Button
-                      size="xs"
+                      size="sm"
                       disabled={!model.buttons.importSetup.enabled}
                       title={model.buttons.importSetup.pendingKey !== null
                         ? t(model.buttons.importSetup.pendingKey)
@@ -423,62 +566,16 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
                     </Button>
                   </div>
                 </div>
-              </section>
-              <section
-                className="page-setup-manager__group"
-                aria-labelledby="page-setup-manager-named-heading"
-                data-testid="page-setup-manager-named"
-              >
-                <h3 id="page-setup-manager-named-heading" className="page-setup__section">
-                  {t('page_setup_manager.named')}
-                </h3>
-                {!model.named.available ? (
-                  <p className="page-setup__notice" role="status">
-                    {t(model.named.pendingKey ?? 'page_setup_manager.named.unavailable')}
-                  </p>
-                ) : model.named.rows.length === 0 ? (
-                  <p className="page-setup__notice" role="status">{t(model.named.emptyKey)}</p>
-                ) : (
-                  <ul className="page-setup__list page-setup-manager__list" role="list">
-                    {model.named.rows.map(row => (
-                      <li key={row.name}>
-                        <button
-                          type="button"
-                          className={[
-                            'page-setup__row',
-                            row.name === model.named.selected?.name ? 'is-selected' : '',
-                          ].filter(Boolean).join(' ')}
-                          aria-pressed={row.name === model.named.selected?.name}
-                          data-page-setup-name={row.name}
-                          onClick={() => { setSelectedSetup(row.name); setError(null); }}
-                        >
-                          <span className="page-setup__row-name" title={row.label}>{row.name}</span>
-                          <span className="page-setup__badge">{row.label}</span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                <div className="page-setup-manager__buttons">
-                  <Button
-                    size="xs"
-                    disabled={!model.named.buttons.rename.enabled}
-                    onClick={() => startPrompt('rename', model.named.selected?.name ?? '', model.named.selected?.name ?? '')}
-                  >
-                    {t('page_setup_manager.named.rename')}
-                  </Button>
-                  <Button
-                    size="xs"
-                    disabled={!model.named.buttons.delete.enabled}
-                    onClick={() => startPrompt('delete', model.named.selected?.name ?? '')}
-                  >
-                    {t('page_setup_manager.named.delete')}
-                  </Button>
-                </div>
                 {prompt !== null ? (
                   <form
                     className="page-setup-manager__prompt"
                     onSubmit={event => { event.preventDefault(); void submitPrompt(); }}
+                    onKeyDown={event => {
+                      if (event.key !== 'Escape' || event.isComposing) return;
+                      event.preventDefault();
+                      event.stopPropagation();
+                      setPrompt(null);
+                    }}
                     data-testid="page-setup-manager-prompt"
                     data-prompt={prompt.kind}
                   >
@@ -503,206 +600,60 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
                         />
                       </label>
                     )}
-                    <div className="page-setup-manager__buttons">
-                      <Button type="submit" size="xs" disabled={busy}>
+                    <div className="page-setup-manager__buttons page-setup-manager__buttons--row">
+                      <Button type="submit" size="sm" disabled={busy}>
                         {t('page_setup_manager.named.confirm')}
                       </Button>
-                      <Button size="xs" type="button" onClick={() => setPrompt(null)}>
+                      <Button size="sm" type="button" onClick={() => setPrompt(null)}>
                         {t('page_setup_manager.named.cancel')}
                       </Button>
                     </div>
                   </form>
                 ) : null}
-              </section>
-              {importOpen ? (
-                <section
-                  className="page-setup-manager__group"
-                  aria-labelledby="page-setup-manager-import-heading"
-                  data-testid="page-setup-manager-import"
+              </fieldset>
+              <fieldset className="page-setup-manager__group">
+                <legend
+                  id="page-setup-manager-details-heading"
+                  className="page-setup-manager__legend"
                 >
-                  <h3 id="page-setup-manager-import-heading" className="page-setup__section">
-                    {t('page_setup_manager.import.heading')}
-                  </h3>
-                  <label className="page-setup-manager__prompt-field">
-                    <span>{t('page_setup_manager.import.source')}</span>
-                    <input
-                      type="text"
-                      value={importPath}
-                      disabled={busy}
-                      placeholder={t('page_setup_manager.import.source_placeholder')}
-                      data-testid="page-setup-import-path"
-                      onChange={event => setImportPath(event.target.value)}
-                    />
-                  </label>
-                  <div className="page-setup-manager__buttons">
-                    <Button
-                      size="xs"
-                      type="button"
-                      disabled={busy || importPath.trim() === ''}
-                      onClick={() => { void loadImportSource(); }}
-                    >
-                      {t('page_setup_manager.import.load')}
-                    </Button>
-                    <Button
-                      size="xs"
-                      type="button"
-                      onClick={() => { setImportOpen(false); setImportConflict(null); }}
-                    >
-                      {t('page_setup_manager.named.cancel')}
-                    </Button>
-                  </div>
-                  {importState?.sourcePath ? (
-                    <p className="page-setup-manager__current">
-                      <span>{t('page_setup_manager.import.location')}</span>
-                      <span className="page-setup-manager__value" data-testid="page-setup-import-location">
-                        {importState.sourcePath}
-                      </span>
-                    </p>
-                  ) : null}
-                  {importState?.active ? (
-                    <p className="page-setup__notice" role="status">
-                      {t('page_setup_manager.import.loading')}
-                    </p>
-                  ) : null}
-                  {importState?.error ? (
-                    <p className="page-setup__error" role="alert" data-testid="page-setup-import-error">
-                      {importState.error}
-                    </p>
-                  ) : null}
-                  {importNotice !== null ? (
-                    <p className="page-setup__notice" role="status" data-testid="page-setup-import-done">
-                      {importNotice}
-                    </p>
-                  ) : null}
-                  {importState && importState.sourcePath !== null ? (
-                    importState.setups.length === 0 ? (
-                      <p className="page-setup__notice" role="status">
-                        {t('page_setup_manager.import.empty_source')}
-                      </p>
-                    ) : (
-                      <ul className="page-setup__list page-setup-manager__list" role="list">
-                        {importState.setups.map(setup => {
-                          const checked = importSelected.includes(setup.name);
-                          const conflict = pageSetupImportConflicts([setup], library).length > 0;
-                          return (
-                            <li key={setup.name}>
-                              <label className="page-setup__row">
-                                <input
-                                  type="checkbox"
-                                  checked={checked}
-                                  disabled={busy}
-                                  data-testid="page-setup-import-option"
-                                  data-name={setup.name}
-                                  onChange={() => {
-                                    setImportConflict(null);
-                                    setImportSelected(current => checked
-                                      ? current.filter(name => name !== setup.name)
-                                      : [...current, setup.name]);
-                                  }}
-                                />
-                                <span className="page-setup__row-name" title={setup.name}>{setup.name}</span>
-                                {conflict ? (
-                                  <span className="page-setup__badge">
-                                    {t('page_setup_manager.import.exists_badge')}
-                                  </span>
-                                ) : null}
-                                <span className="page-setup__badge">{pageSetupLibraryLabel(setup)}</span>
-                              </label>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    )
-                  ) : null}
-                  {importState && importState.sourcePath !== null && importState.setups.length > 0 ? (
-                    importConflict !== null ? (
-                      <div className="page-setup-manager__prompt" data-testid="page-setup-import-conflict">
-                        <p className="page-setup-manager__prompt-text" role="alert">
-                          {t('page_setup_manager.import.redefine_confirm', { names: importConflict.join(', ') })}
-                        </p>
-                        <div className="page-setup-manager__buttons">
-                          <Button size="xs" type="button" disabled={busy} onClick={() => { void submitImport(true); }}>
-                            {t('page_setup_manager.import.redefine')}
-                          </Button>
-                          <Button size="xs" type="button" onClick={() => setImportConflict(null)}>
-                            {t('page_setup_manager.named.cancel')}
-                          </Button>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="page-setup-manager__buttons">
-                        <Button
-                          size="xs"
-                          type="button"
-                          disabled={busy || importSelected.length === 0}
-                          onClick={confirmImport}
-                        >
-                          {t('page_setup_manager.import.confirm')}
-                        </Button>
-                      </div>
-                    )
-                  ) : null}
-                </section>
-              ) : null}
-              <section className="page-setup-manager__group" aria-labelledby="page-setup-manager-details-heading">
-                <h3 id="page-setup-manager-details-heading" className="page-setup__section">
                   {t('page_setup_manager.details')}
-                </h3>
-                {model.selected === null ? (
+                </legend>
+                {model.selectedItem === null ? (
                   <p className="page-setup__notice">{t('page_setup_manager.no_selection')}</p>
                 ) : (
-                  <>
-                    {model.selected.paper === null ? (
-                      <p className="page-setup__notice">{t('page_setup.no_paper')}</p>
-                    ) : null}
-                    <dl className="page-setup-manager__details">
-                      {model.details.map(detail => (
-                        <div key={detail.id} className="page-setup-manager__detail">
-                          <dt>{t(detail.labelKey)}</dt>
-                          <dd>
-                            {detail.pending ? (
-                              <input
-                                type="text"
-                                className="page-setup-manager__pending-field"
-                                value={t(detail.valueKey ?? 'page_setup_manager.pending.not_modeled')}
-                                readOnly
-                                disabled
-                                data-pending="true"
-                                title={t(detail.valueKey ?? 'page_setup_manager.pending.not_modeled')}
-                                aria-label={t(detail.labelKey)}
-                              />
-                            ) : (
-                              <span data-testid={`page-setup-manager-detail-${detail.id}`}>
-                                {detail.realValueKey !== null
-                                  ? t(detail.realValueKey)
-                                  : detail.value ?? ''}
-                              </span>
-                            )}
-                          </dd>
-                        </div>
-                      ))}
-                    </dl>
-                  </>
+                  <dl className="page-setup-manager__details">
+                    {model.details.map(detail => (
+                      <div key={detail.id} className="page-setup-manager__detail">
+                        <dt>{t(detail.labelKey)}</dt>
+                        <dd data-testid={`page-setup-manager-detail-${detail.id}`}>
+                          {detail.valueKey !== null ? t(detail.valueKey) : detail.value ?? ''}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
                 )}
-              </section>
+              </fieldset>
+              {error !== null ? <p className="page-setup__error" role="alert">{error}</p> : null}
+            </div>
+            <footer className="page-setup__footer page-setup-manager__footer">
               <label
                 className="page-setup-manager__display"
                 title={t(model.displayWhenCreatingNewLayout.pendingKey)}
               >
                 <input type="checkbox" disabled data-pending="true" />
                 <span>{t('page_setup_manager.display_new_layout')}</span>
-                <span className="page-setup-manager__pending">{t('page_setup_manager.pending_badge')}</span>
               </label>
-              {error !== null ? <p className="page-setup__error" role="alert">{error}</p> : null}
-            </div>
-            <footer className="page-setup__footer">
+              <span className="page-setup-manager__spacer" />
               <Button
+                size="sm"
+                variant="solid"
                 disabled={!model.buttons.close.enabled}
                 onClick={onClose}
               >
                 {t('page_setup_manager.close')}
               </Button>
               <Button
+                size="sm"
                 disabled={!model.buttons.help.enabled}
                 title={model.buttons.help.pendingKey !== null
                   ? t(model.buttons.help.pendingKey)
@@ -715,6 +666,174 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
         </div>,
         document.body,
       )}
+      {menu !== null ? (
+        <ContextMenu
+          menu={menu.model}
+          anchor={{ x: menu.x, y: menu.y }}
+          onRun={runRowMenu}
+          onDismiss={() => setMenu(null)}
+        />
+      ) : null}
+      {importOpen ? createPortal(
+        <div
+          className="page-setup__backdrop page-setup__backdrop--nested"
+          onPointerDown={event => { if (event.target === event.currentTarget) closeImport(); }}
+        >
+          <section
+            className="page-setup page-setup-import"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="page-setup-manager-import-heading"
+            data-testid="page-setup-manager-import"
+          >
+            <header className="page-setup__head">
+              <h2 id="page-setup-manager-import-heading">
+                <Icon name="printer" size={15} />{t('page_setup_manager.import.heading')}
+              </h2>
+              <IconButton
+                icon="close"
+                size="xs"
+                label={t('page_setup_manager.named.cancel')}
+                onClick={closeImport}
+              />
+            </header>
+            <div className="page-setup__body page-setup-import__body">
+              <label className="page-setup-manager__prompt-field">
+                <span>{t('page_setup_manager.import.source')}</span>
+                <input
+                  type="text"
+                  value={importPath}
+                  disabled={busy}
+                  autoFocus
+                  placeholder={t('page_setup_manager.import.source_placeholder')}
+                  data-testid="page-setup-import-path"
+                  onChange={event => setImportPath(event.target.value)}
+                />
+              </label>
+              <div className="page-setup-manager__buttons page-setup-manager__buttons--row">
+                <Button
+                  size="sm"
+                  type="button"
+                  disabled={busy || importPath.trim() === ''}
+                  onClick={() => { void loadImportSource(); }}
+                >
+                  {t('page_setup_manager.import.load')}
+                </Button>
+                <Button size="sm" type="button" onClick={closeImport}>
+                  {t('page_setup_manager.named.cancel')}
+                </Button>
+              </div>
+              {importState?.sourcePath ? (
+                <p className="page-setup-manager__current">
+                  <span>{t('page_setup_manager.import.location')}</span>
+                  <span className="page-setup-manager__value" data-testid="page-setup-import-location">
+                    {importState.sourcePath}
+                  </span>
+                </p>
+              ) : null}
+              {importState?.active ? (
+                <p className="page-setup__notice" role="status">
+                  {t('page_setup_manager.import.loading')}
+                </p>
+              ) : null}
+              {importState?.error ? (
+                <p className="page-setup__error" role="alert" data-testid="page-setup-import-error">
+                  {importState.error}
+                </p>
+              ) : null}
+              {error !== null ? (
+                <p className="page-setup__error" role="alert" data-testid="page-setup-import-local-error">
+                  {error}
+                </p>
+              ) : null}
+              {importNotice !== null ? (
+                <p className="page-setup__notice" role="status" data-testid="page-setup-import-done">
+                  {importNotice}
+                </p>
+              ) : null}
+              {importState && importState.sourcePath !== null ? (
+                importState.setups.length === 0 ? (
+                  <p className="page-setup__notice" role="status">
+                    {t('page_setup_manager.import.empty_source')}
+                  </p>
+                ) : (
+                  <ul className="page-setup__list page-setup-manager__list" role="list">
+                    {importState.setups.map(setup => {
+                      const checked = importSelected.includes(setup.name);
+                      const conflict = pageSetupImportConflicts([setup], library).length > 0;
+                      return (
+                        <li key={setup.name}>
+                          <label className="page-setup__row">
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              disabled={busy}
+                              data-testid="page-setup-import-option"
+                              data-name={setup.name}
+                              onChange={() => {
+                                setImportConflict(null);
+                                setImportSelected(current => checked
+                                  ? current.filter(name => name !== setup.name)
+                                  : [...current, setup.name]);
+                              }}
+                            />
+                            <span className="page-setup__row-name" title={setup.name}>{setup.name}</span>
+                            {conflict ? (
+                              <span className="page-setup__badge">
+                                {t('page_setup_manager.import.exists_badge')}
+                              </span>
+                            ) : null}
+                            <span className="page-setup__badge">{pageSetupLibraryLabel(setup)}</span>
+                          </label>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )
+              ) : null}
+              {importState && importState.sourcePath !== null && importState.setups.length > 0 ? (
+                importConflict !== null ? (
+                  <div className="page-setup-manager__prompt" data-testid="page-setup-import-conflict">
+                    <p className="page-setup-manager__prompt-text" role="alert">
+                      {t('page_setup_manager.import.redefine_confirm', { names: importConflict.join(', ') })}
+                    </p>
+                    <div className="page-setup-manager__buttons page-setup-manager__buttons--row">
+                      <Button size="sm" type="button" disabled={busy} onClick={() => { void submitImport(true); }}>
+                        {t('page_setup_manager.import.redefine')}
+                      </Button>
+                      <Button size="sm" type="button" onClick={() => setImportConflict(null)}>
+                        {t('page_setup_manager.named.cancel')}
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="page-setup-manager__buttons page-setup-manager__buttons--row">
+                    <Button
+                      size="sm"
+                      type="button"
+                      disabled={busy || importSelected.length === 0}
+                      onClick={confirmImport}
+                    >
+                      {t('page_setup_manager.import.confirm')}
+                    </Button>
+                  </div>
+                )
+              ) : null}
+            </div>
+            <footer className="page-setup__footer">
+              <span className="page-setup-manager__spacer" />
+              <Button
+                size="sm"
+                disabled
+                title={t('page_setup_manager.pending.help')}
+              >
+                {t('page_setup_manager.help')}
+              </Button>
+            </footer>
+          </section>
+        </div>,
+        document.body,
+      ) : null}
       {editing !== null ? (
         <PageSetupDialog initialLayout={editing} onClose={() => setEditing(null)} />
       ) : null}

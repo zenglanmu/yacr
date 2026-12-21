@@ -17,9 +17,10 @@
 //   module reads that library and builds its three writers (`PAGESETUP SAVE`,
 //   `RENAME`, `DELETE`); the host owns the store, its cap and its reasons.
 //
-// `Import...` stays pending: importing a page setup from another drawing needs a
-// cross-drawing read this build has no channel for (`PSETUPIN` copies within the
-// open drawing only).
+// The Manager's Page setups list holds both the drawing's paper layouts (the
+// official `*Layout1*` entries) and the drawing's named page setups, in one
+// list. `Import...` is the real `PSETUPIN LIST|FROM` host flow; the Manager's
+// `New...` captures the current layout under a name with `PAGESETUP SAVE`.
 import type { CadActiveSpace, CadLayoutPaperStatus, CadLayoutTab } from './drawing-status.ts';
 import type { CadStatus } from './cad-status-shape.ts';
 import { layoutSpaceCommand } from '../layout/layout-tabs.ts';
@@ -180,11 +181,11 @@ export interface PageSetupManagerRow {
   readonly id: number;
   readonly name: string;
   /**
-   * The row's display label: the layout's own name.
+   * The row's display label: the official `*Layout1*` form.
    *
-   * The official `*Layout 1 (Named Setup)*` form is reserved for a layout that
-   * has a **named** page setup applied. This build has no named setups, so the
-   * asterisk form would claim a name that does not exist.
+   * The drawing does not store which named page setup a layout was applied
+   * from, so the parenthesised `(Named Setup)` suffix is not invented; the
+   * asterisks alone identify the entry as a layout's page setup.
    */
   readonly label: string;
   /** Whether this row is the drawing's active paper layout. */
@@ -197,17 +198,10 @@ export interface PageSetupManagerRow {
 export interface PageSetupManagerDetailRow {
   readonly id: string;
   readonly labelKey: string;
-  /** Real projected text, or `null` when this build does not model the field. */
+  /** Real projected text, or `null` when the cell uses a localized placeholder. */
   readonly value: string | null;
-  /** Catalog key for the disabled placeholder when `value` is `null`. */
+  /** Catalog key of the official placeholder when the real field is absent. */
   readonly valueKey: string | null;
-  /**
-   * Catalog key of a translated real value (the provenance token), or `null`
-   * when the value is literal text or the row is pending.
-   */
-  readonly realValueKey: string | null;
-  /** `true` for an unmodelled field (disabled placeholder + pending). */
-  readonly pending: boolean;
 }
 
 /** One Manager button's admission; a pending button names why it cannot run. */
@@ -215,6 +209,24 @@ export interface PageSetupManagerButton {
   readonly enabled: boolean;
   readonly command: string | null;
   readonly pendingKey: string | null;
+}
+
+/**
+ * One entry of the Manager's `Page setups` list: a layout's stored page setup
+ * (official `*Layout1*` label) or a named page setup from the drawing's
+ * library.
+ */
+export interface PageSetupManagerItem {
+  /** Stable selection key: `layout:<id>` or `named:<name>`. */
+  readonly key: string;
+  readonly kind: 'layout' | 'named';
+  readonly name: string;
+  readonly label: string;
+  readonly layoutId: number | null;
+  readonly current: boolean;
+  readonly supported: boolean;
+  readonly paper: CadLayoutPaperStatus | null;
+  readonly entry: PageSetupLibraryEntry | null;
 }
 
 export interface PageSetupManagerModel {
@@ -234,7 +246,11 @@ export interface PageSetupManagerModel {
     readonly provenanceKey: string;
   } | null;
   readonly rows: readonly PageSetupManagerRow[];
+  readonly items: readonly PageSetupManagerItem[];
+  readonly selectedItem: PageSetupManagerItem | null;
   readonly selected: PageSetupManagerRow | null;
+  /** The layout `New...` captures (the current paper layout when there is one). */
+  readonly captureLayout: string | null;
   readonly details: readonly PageSetupManagerDetailRow[];
   readonly buttons: {
     readonly setCurrent: PageSetupManagerButton;
@@ -356,7 +372,7 @@ export function pageSetupManagerRows(
   return pageSetupLayouts(status).map(layout => ({
     id: layout.id,
     name: layout.name,
-    label: layout.name,
+    label: `*${layout.name}*`,
     current: layout.id === activeId,
     supported: layout.supported,
     paper: layout.paper ?? null,
@@ -411,80 +427,85 @@ export function pageSetupSetCurrentCommand(
   return layoutSpaceCommand(row.id);
 }
 
-const PENDING_DETAIL_KEY = 'page_setup_manager.pending.not_modeled';
-
-function pendingDetail(id: string, labelKey: string): PageSetupManagerDetailRow {
-  return {
-    id,
-    labelKey,
-    value: null,
-    valueKey: PENDING_DETAIL_KEY,
-    realValueKey: null,
-    pending: true,
-  };
+/** The `Plot size` text of one named library entry: its stored paper and unit. */
+export function pageSetupEntryPlotSize(entry: PageSetupLibraryEntry): string {
+  const unit = entry.paperUnits === 'px' ? 'px' : entry.paperUnits;
+  return `${entry.paperName} (${formatPageSetupNumber(entry.width)} x ${formatPageSetupNumber(entry.height)} ${unit})`;
 }
 
-function realDetail(
-  id: string,
-  labelKey: string,
-  value: string,
-  realValueKey: string | null = null,
-): PageSetupManagerDetailRow {
-  return { id, labelKey, value, valueKey: null, realValueKey, pending: false };
+function detailRow(id: string, labelKey: string, value: string | null, valueKey: string | null): PageSetupManagerDetailRow {
+  return { id, labelKey, value, valueKey };
 }
-
+function realDetail(id: string, labelKey: string, value: string): PageSetupManagerDetailRow {
+  return detailRow(id, labelKey, value, null);
+}
+function placeholderDetail(id: string, labelKey: string, valueKey: string): PageSetupManagerDetailRow {
+  return detailRow(id, labelKey, null, valueKey);
+}
 /**
- * The `Selected page setup details` rows: real paper name/width/height/scale/
- * rotation plus disabled pending placeholders for the unmodelled plot fields.
+ * The official `Selected page setup details` rows, in order: Device name,
+ * Plotter, Plot size, Where and Description. Plot size is the real stored
+ * paper; unmodelled output-device fields use the official placeholders.
  */
 export function pageSetupManagerDetails(
   row: PageSetupManagerRow | null | undefined,
+  entry: PageSetupLibraryEntry | null = null,
 ): readonly PageSetupManagerDetailRow[] {
-  const details: PageSetupManagerDetailRow[] = [
-    pendingDetail('device_name', 'page_setup_manager.detail.device_name'),
-    pendingDetail('plotter', 'page_setup_manager.detail.plotter'),
-    pendingDetail('plot_style_table', 'page_setup_manager.detail.plot_style_table'),
-  ];
   const paper = row?.paper ?? null;
-  if (paper) {
-    const scale = `${formatPageSetupNumber(paper.scaleNumerator)}:${formatPageSetupNumber(paper.scaleDenominator)}`;
-    details.push(
-      realDetail(
-        'paper_size',
-        'page_setup_manager.detail.paper_size',
-        pageSetupPlotSize(paper),
-      ),
-      realDetail('paper_name', 'page_setup_manager.detail.paper_name', paper.name),
-      realDetail(
-        'width',
-        'page_setup_manager.detail.width',
-        `${formatPageSetupNumber(paper.width)} mm`,
-      ),
-      realDetail(
-        'height',
-        'page_setup_manager.detail.height',
-        `${formatPageSetupNumber(paper.height)} mm`,
-      ),
-      realDetail('scale', 'page_setup_manager.detail.scale', scale),
-      realDetail(
-        'rotation',
-        'page_setup_manager.detail.rotation',
-        `${formatPageSetupNumber(paper.rotation)}°`,
-      ),
-      realDetail(
-        'provenance',
-        'page_setup_manager.detail.provenance',
-        paper.provenance,
-        `page_setup.provenance.${paper.provenance}`,
-      ),
-    );
-  }
-  details.push(
-    pendingDetail('plot_area', 'page_setup_manager.detail.plot_area'),
-    pendingDetail('where', 'page_setup_manager.detail.where'),
-    pendingDetail('description', 'page_setup_manager.detail.description'),
-  );
-  return details;
+  const device = paper?.plotDevice?.trim() ?? '';
+  const plotSize = paper !== null
+    ? pageSetupPlotSize(paper)
+    : entry !== null
+      ? pageSetupEntryPlotSize(entry)
+      : null;
+  return [
+    device !== ''
+      ? realDetail('device_name', 'page_setup_manager.detail.device_name', device)
+      : placeholderDetail('device_name', 'page_setup_manager.detail.device_name', 'page_setup_manager.detail_value.none'),
+    placeholderDetail('plotter', 'page_setup_manager.detail.plotter', 'page_setup_manager.detail_value.none'),
+    plotSize !== null
+      ? realDetail('paper_size', 'page_setup_manager.detail.paper_size', plotSize)
+      : placeholderDetail('paper_size', 'page_setup_manager.detail.paper_size', 'page_setup_manager.detail_value.none'),
+    placeholderDetail('where', 'page_setup_manager.detail.where', 'page_setup_manager.detail_value.not_applicable'),
+    device === ''
+      ? placeholderDetail('description', 'page_setup_manager.detail.description', 'page_setup_manager.detail_value.description_none')
+      : realDetail('description', 'page_setup_manager.detail.description', ''),
+  ];
+}
+
+/**
+ * The single `Page setups` list: the drawing's paper layouts first, then the
+ * drawing's named page setups (in the host's save order).
+ */
+export function pageSetupManagerItems(
+  status: Partial<CadStatus> | null | undefined,
+  library: PageSetupLibrary | null | undefined = null,
+): readonly PageSetupManagerItem[] {
+  const layouts: PageSetupManagerItem[] = pageSetupManagerRows(status).map(row => ({
+    key: `layout:${row.id}`,
+    kind: 'layout',
+    name: row.name,
+    label: row.label,
+    layoutId: row.id,
+    current: row.current,
+    supported: row.supported,
+    paper: row.paper,
+    entry: null,
+  }));
+  // Named library entries live in a drawing; no drawing lists none.
+  const namedLibrary = status?.documentLabel ? library : null;
+  const named: PageSetupManagerItem[] = pageSetupLibraryRows(namedLibrary).map(row => ({
+    key: `named:${row.name}`,
+    kind: 'named',
+    name: row.name,
+    label: row.name,
+    layoutId: null,
+    current: false,
+    supported: true,
+    paper: null,
+    entry: row.entry,
+  }));
+  return [...layouts, ...named];
 }
 
 /**
@@ -510,28 +531,72 @@ export function pageSetupManagerModel(
     ? selectedId
     : fallbackId;
   const selected = rows.find(row => row.id === chosenId) ?? null;
-  const setCurrentCommand = pageSetupSetCurrentCommand(selected);
-  const namedRows = pageSetupLibraryRows(library);
-  const namedSelected = pageSetupLibraryEntry(library, selectedSetupName);
+  const hasDocument = Boolean(status?.documentLabel);
+  const managerLibrary = hasDocument ? library : null;
+  const namedRows = pageSetupLibraryRows(managerLibrary);
+  const namedSelected = pageSetupLibraryEntry(managerLibrary, selectedSetupName);
   const namedRow = namedSelected === null
     ? null
     : namedRows.find(row => row.name === namedSelected.name) ?? null;
-  const hasDocument = Boolean(status?.documentLabel);
+  const items = pageSetupManagerItems(status, managerLibrary);
+  const namedItem = namedSelected === null
+    ? null
+    : items.find(item => item.kind === 'named' && item.name === namedSelected.name) ?? null;
+  const layoutItem = selected === null
+    ? null
+    : items.find(item => item.kind === 'layout' && item.layoutId === selected.id) ?? null;
+  const selectedItem = namedItem ?? layoutItem;
+  const currentLayout = pageSetupManagerCurrentLayout(status);
+  const captureLayout = currentLayout.kind === 'paper' && currentLayout.name !== null
+    ? currentLayout.name
+    : selected?.name ?? rows[0]?.name ?? null;
   const hasSupportedLayout = rows.some(row => row.supported);
-  const createEnabled = hasDocument && hasSupportedLayout;
+  const createEnabled = hasDocument && hasSupportedLayout && captureLayout !== null;
   const importEnabled = hasDocument && library !== null;
+  const layoutSetCurrent = pageSetupSetCurrentCommand(selected);
+  /** The real write that applies a named page setup to the current layout. */
+  const namedApplyCommand = namedSelected !== null
+    && currentLayout.kind === 'paper'
+    && currentLayout.name !== null
+    ? pageSetupCommand(currentLayout.name, pageSetupLibraryDraft(namedSelected))
+    : null;
+  const setCurrent = namedSelected !== null
+    ? {
+        enabled: namedApplyCommand !== null,
+        command: namedApplyCommand,
+        pendingKey: namedApplyCommand === null
+          ? (currentLayout.kind === 'paper' && currentLayout.name !== null
+              ? 'page_setup_manager.pending.set_current'
+              : 'page_setup_manager.pending.set_current_no_layout')
+          : null,
+      }
+    : {
+        enabled: selected !== null && layoutSetCurrent !== null,
+        command: layoutSetCurrent,
+        pendingKey: selected === null
+          ? 'page_setup_manager.pending.no_selection'
+          : layoutSetCurrent !== null
+            ? null
+            : selected.current
+              ? 'page_setup_manager.pending.set_current_current'
+              : 'page_setup_manager.pending.set_current',
+      };
+  const modifyEnabled = selectedItem !== null
+    && selectedItem.kind === 'layout'
+    && selectedItem.supported;
   return {
-    currentLayout: pageSetupManagerCurrentLayout(status),
+    currentLayout,
     currentPageSetup: pageSetupManagerCurrentSetup(status),
     rows,
+    items,
+    selectedItem,
     selected,
-    details: pageSetupManagerDetails(selected),
+    captureLayout,
+    details: selectedItem !== null && selectedItem.kind === 'named'
+      ? pageSetupManagerDetails(null, selectedItem.entry)
+      : pageSetupManagerDetails(selected),
     buttons: {
-      setCurrent: {
-        enabled: selected !== null && setCurrentCommand !== null,
-        command: setCurrentCommand,
-        pendingKey: null,
-      },
+      setCurrent,
       // `New...` opens the Manager's own name form and then dispatches
       // `PAGESETUP SAVE <name> <layout>`: the drawing really keeps a named
       // library now, so the button is real whenever a supported paper layout
@@ -542,9 +607,15 @@ export function pageSetupManagerModel(
         pendingKey: createEnabled ? null : 'page_setup_manager.pending.new',
       },
       modify: {
-        enabled: selected !== null && selected.supported,
+        enabled: modifyEnabled,
         command: null,
-        pendingKey: null,
+        pendingKey: modifyEnabled
+          ? null
+          : selectedItem === null
+            ? 'page_setup_manager.pending.no_selection'
+            : selectedItem.kind === 'named'
+              ? 'page_setup_manager.pending.modify_named'
+              : 'page_setup_manager.pending.modify',
       },
       importSetup: {
         enabled: importEnabled,
@@ -569,8 +640,8 @@ export function pageSetupManagerModel(
       pendingKey: 'page_setup_manager.pending.display_new_layout',
     },
     named: {
-      available: library !== null,
-      pendingKey: library === null ? 'page_setup_manager.named.unavailable' : null,
+      available: managerLibrary !== null,
+      pendingKey: managerLibrary === null ? 'page_setup_manager.named.unavailable' : null,
       rows: namedRows,
       selected: namedRow,
       emptyKey: 'page_setup_manager.named.empty',
