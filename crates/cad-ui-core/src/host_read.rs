@@ -76,6 +76,7 @@ use crate::plot_style::{
 };
 use crate::purge::{PurgeCandidatesResponse, PURGE_CANDIDATES_KIND, PURGE_CANDIDATES_UNSUPPORTED};
 use crate::scene::{ScenesResponse, SCENES_KIND, SCENES_UNSUPPORTED};
+use crate::sheet_set::{SheetSetResponse, SHEET_SET_KIND, SHEET_SET_UNSUPPORTED};
 use crate::texture::{TexturesResponse, TEXTURES_KIND, TEXTURES_UNSUPPORTED};
 
 /// The wire spelling of the BIM request kind.
@@ -159,6 +160,14 @@ pub enum HostReadRequest {
         /// The `.ctb`/`.stb` path exactly as the user typed it.
         path: String,
     },
+    /// `kind: "sheetSet"` — read-only inspection of one user-named `.dst` sheet
+    /// set file through the host filesystem bridge and acadrust's `sheet_set`
+    /// parser. It never writes the DST, opens a referenced drawing or
+    /// publishes anything; no fields beyond the path.
+    SheetSet {
+        /// The `.dst` path exactly as the user typed it.
+        path: String,
+    },
     /// `kind: "designCenterFolder"` — read-only, bounded listing of one
     /// user-named local folder for the DesignCenter Folders view through the
     /// host filesystem bridge. No file content and no drawing content is read;
@@ -190,6 +199,7 @@ impl HostReadRequest {
             Self::PageSetups => PAGE_SETUPS_KIND,
             Self::PurgeCandidates => PURGE_CANDIDATES_KIND,
             Self::PlotStyleTable { .. } => PLOT_STYLE_TABLE_KIND,
+            Self::SheetSet { .. } => SHEET_SET_KIND,
             Self::DesignCenterFolder { .. } => DESIGN_CENTER_FOLDER_KIND,
         }
     }
@@ -238,6 +248,8 @@ pub enum HostReadAnswer {
     PurgeCandidates(PurgeCandidatesResponse),
     /// `kind: "plotStyleTable"` — the read-only table inspection.
     PlotStyleTable(PlotStyleTableResponse),
+    /// `kind: "sheetSet"` — the read-only sheet-set inspection.
+    SheetSet(SheetSetResponse),
     /// `kind: "designCenterFolder"` — the read-only folder listing.
     DesignCenterFolder(DesignCenterFolderResponse),
 }
@@ -342,6 +354,12 @@ impl Serialize for HostReadRequest {
                 state.serialize_field("path", path)?;
                 state.end()
             }
+            Self::SheetSet { path } => {
+                let mut state = serializer.serialize_struct("HostReadRequest", 2)?;
+                state.serialize_field("kind", SHEET_SET_KIND)?;
+                state.serialize_field("path", path)?;
+                state.end()
+            }
             Self::DesignCenterFolder { path } => {
                 let mut state = serializer.serialize_struct("HostReadRequest", 2)?;
                 state.serialize_field("kind", DESIGN_CENTER_FOLDER_KIND)?;
@@ -406,6 +424,12 @@ impl<'de> Deserialize<'de> for HostReadRequest {
                     .ok_or_else(|| serde::de::Error::missing_field("path"))?;
                 Ok(Self::PlotStyleTable { path })
             }
+            SHEET_SET_KIND => {
+                let path = raw
+                    .path
+                    .ok_or_else(|| serde::de::Error::missing_field("path"))?;
+                Ok(Self::SheetSet { path })
+            }
             DESIGN_CENTER_FOLDER_KIND => {
                 let path = raw
                     .path
@@ -419,7 +443,7 @@ impl<'de> Deserialize<'de> for HostReadRequest {
                  {OVERLAYS_KIND:?}, {MATERIALS_KIND:?}, {TEXTURES_KIND:?}, {CAPTURE_KIND:?}, \
                  {FULL_CAPTURE_KIND:?}, {LAYER_STATES_KIND:?}, {PAGE_SETUPS_KIND:?}, \
                  {PURGE_CANDIDATES_KIND:?}, {PLOT_STYLE_TABLE_KIND:?}, \
-                 {DESIGN_CENTER_FOLDER_KIND:?}]"
+                 {SHEET_SET_KIND:?}, {DESIGN_CENTER_FOLDER_KIND:?}]"
             ))),
         }
     }
@@ -501,6 +525,7 @@ pub fn no_seam_refusal(request: &HostReadRequest) -> String {
         HostReadRequest::PageSetups => PAGE_SETUPS_UNSUPPORTED.to_string(),
         HostReadRequest::PurgeCandidates => PURGE_CANDIDATES_UNSUPPORTED.to_string(),
         HostReadRequest::PlotStyleTable { .. } => PLOT_STYLE_TABLE_UNSUPPORTED.to_string(),
+        HostReadRequest::SheetSet { .. } => SHEET_SET_UNSUPPORTED.to_string(),
         HostReadRequest::DesignCenterFolder { .. } => DESIGN_CENTER_FOLDER_UNSUPPORTED.to_string(),
     }
 }

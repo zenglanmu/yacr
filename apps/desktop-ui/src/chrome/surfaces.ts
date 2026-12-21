@@ -151,6 +151,11 @@ export interface ChromeSurfaceState {
    */
   readonly plotStyleTable: string | null;
   /**
+   * The read-only Sheet Set (DST) inspector (bare `SHEETSET`). It never
+   * writes the DST, opens a referenced drawing or publishes anything.
+   */
+  readonly sheetSet: boolean;
+  /**
    * The Export PDF path prompt (bare `EXPORTPDF`; `EXPORTPDF <path.pdf>` stays
    * the host's typed export command).
    */
@@ -244,6 +249,7 @@ const CLOSED: ChromeSurfaceState = Object.freeze({
   purge: false,
   plot: false,
   plotStyleTable: null,
+  sheetSet: false,
   exportPdf: false,
   publish: false,
   inputSearchOptions: false,
@@ -664,6 +670,17 @@ export function openPlotStyleTableFromPlot(initialPath: string): void {
 export function closePlotStyleTable(): void {
   if (state.plotStyleTable === null) return;
   publish({ ...state, plotStyleTable: null });
+}
+
+/** Open the read-only Sheet Set (DST) inspector, closing other chrome floats. */
+export function openSheetSet(): void {
+  publish({ ...CLOSED, sheetSet: true, quickViewRevision: state.quickViewRevision });
+}
+
+/** Close the Sheet Set inspector; already closed is a success. */
+export function closeSheetSet(): void {
+  if (!state.sheetSet) return;
+  publish({ ...state, sheetSet: false });
 }
 
 /** Open the Export PDF path prompt, closing other chrome floats. */

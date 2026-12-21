@@ -614,3 +614,92 @@ fn the_design_center_folder_kind_round_trips_and_has_its_own_no_seam_word() {
         .starts_with(crate::host_read::HOST_READ_UNKNOWN_KIND));
     assert!(unknown.to_string().contains("designCenterFolder"));
 }
+
+#[test]
+fn the_sheet_set_kind_round_trips_and_has_its_own_no_seam_word() {
+    use crate::sheet_set::{
+        SheetSetNodeRow, SheetSetProjectRow, SheetSetReferenceRow, SheetSetResponse,
+        SheetSetSheetRow, SHEET_SET_KIND, SHEET_SET_UNSUPPORTED,
+    };
+    let request = HostReadRequest::SheetSet {
+        path: "/tmp/project.dst".into(),
+    };
+    assert_eq!(request.kind(), SHEET_SET_KIND);
+    assert_eq!(SHEET_SET_KIND, "sheetSet");
+    let value = serde_json::to_value(&request).expect("serialize");
+    assert_eq!(
+        value,
+        serde_json::json!({ "kind": SHEET_SET_KIND, "path": "/tmp/project.dst" })
+    );
+    let decoded: HostReadRequest = serde_json::from_value(value).expect("decode");
+    assert_eq!(decoded, request);
+    let missing = serde_json::from_str::<HostReadRequest>(r#"{"kind":"sheetSet"}"#)
+        .expect_err("a missing path is refused");
+    assert!(missing.to_string().contains("path"), "{missing}");
+
+    let response = SheetSetResponse {
+        read_only: true,
+        path: "/tmp/project.dst".into(),
+        file_name: "project.dst".into(),
+        name: Some("Fixture Set".into()),
+        description: None,
+        file_revision: Some(4),
+        project: SheetSetProjectRow {
+            name: Some("Tower".into()),
+            number: None,
+            phase: None,
+            milestone: None,
+        },
+        custom_properties: Vec::new(),
+        publish_options: Vec::new(),
+        view_categories: Vec::new(),
+        nodes: vec![SheetSetNodeRow::Sheet(SheetSetSheetRow {
+            id: Some("gS1".into()),
+            number: Some("A-101".into()),
+            title: Some("Plan".into()),
+            description: None,
+            revision_number: None,
+            revision_date: None,
+            issue_purpose: None,
+            category: None,
+            number_and_title: Some("A-101 - Plan".into()),
+            layout: Some(SheetSetReferenceRow {
+                file_name: Some("C:\\work\\plan.dwg".into()),
+                relative_file_name: Some(".\\plan.dwg".into()),
+                name: Some("Layout1".into()),
+                handle: Some("6F".into()),
+            }),
+            custom_properties: Vec::new(),
+            sheet_views: Vec::new(),
+        })],
+        warnings: Vec::new(),
+    };
+    let answer = HostReadAnswer::SheetSet(response);
+    let value = serde_json::to_value(&answer).expect("serialize");
+    assert_eq!(value["kind"], SHEET_SET_KIND);
+    assert_eq!(value["readOnly"], true);
+    assert_eq!(value["fileRevision"], 4);
+    assert_eq!(value["project"]["number"], serde_json::Value::Null);
+    assert_eq!(value["nodes"][0]["kind"], "sheet");
+    assert_eq!(
+        value["nodes"][0]["layout"]["fileName"],
+        "C:\\work\\plan.dwg"
+    );
+    let decoded: HostReadAnswer = serde_json::from_value(value).expect("decode");
+    assert_eq!(decoded, answer);
+
+    let error = HostReadSeam::default()
+        .read(&request)
+        .expect_err("no seam installed");
+    assert_eq!(error, SHEET_SET_UNSUPPORTED);
+    assert_eq!(error, "unsupported-runtime: sheetSet");
+    assert_ne!(error, BIM_UNSUPPORTED);
+    assert_ne!(error, "unsupported-runtime: plotStyleTable");
+
+    let unknown = serde_json::from_str::<HostReadRequest>(r#"{"kind":"sheetSetIndex"}"#)
+        .expect_err("an unknown kind is refused by name");
+    assert!(unknown
+        .to_string()
+        .starts_with(crate::host_read::HOST_READ_UNKNOWN_KIND));
+    assert!(unknown.to_string().contains("sheetSet"));
+}

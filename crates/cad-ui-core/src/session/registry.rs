@@ -241,6 +241,14 @@ macro_rules! cad_wire_registry {
             // the drawing and no table is applied. A carrier with no
             // filesystem answers `unsupported-runtime: plotStyleTable`.
             @row(shared, reads, PlotStyleTableArgs, cad_plot_style_table, { arg(req, path, String) }, $crate::plot_style::PlotStyleTableResponse, { $crate::session::host_read::plot_style_table(reads, &path) })
+            // The Sheet Set (DST) inspector's read: one request-carrying read
+            // (`kind: "sheetSet"`) of one user-named `.dst` file. The native
+            // host reads the file through its user-named-file bridge and
+            // acadrust parses it read-only; nothing is written to the drawing
+            // or the DST, no referenced drawing is opened and nothing is
+            // published. A carrier with no filesystem answers
+            // `unsupported-runtime: sheetSet`.
+            @row(shared, reads, SheetSetArgs, cad_sheet_set, { arg(req, path, String) }, $crate::sheet_set::SheetSetResponse, { $crate::session::host_read::sheet_set(reads, &path) })
             // The DesignCenter Folders read: one request-carrying read
             // (`kind: "designCenterFolder"`) of one user-named local folder. The
             // native host lists it read-only and bounded; nothing is written to
