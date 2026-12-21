@@ -20,8 +20,8 @@
 // Attach opens a dialog and submits `-XREF ATTACH "<name>" "<path>" ...`; it
 // succeeds only after the host accepted the command and a fresh row with the
 // name is present with status `loaded`, and the dialog closes and resets then.
-// Bind still has no write API, so it stays disabled with its reason; no action
-// is faked.
+// Bind stays disabled in the panel (the host `-XREF BIND <name>` command is
+// available), so it keeps its reason; no action is faked.
 import React from 'react';
 import { Icon } from '../icons.tsx';
 import { IconButton } from './primitives.tsx';

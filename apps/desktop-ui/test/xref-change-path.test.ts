@@ -384,7 +384,8 @@ test('both panels wire Change Path, bind stays disabled, and the old change_path
   assert.equal(REFERENCE_ACTIONS.find(action => action.id === 'attach')?.refusalKey,
     null, 'Attach is a live action through its dialog');
   assert.equal(REFERENCE_ACTIONS.find(action => action.id === 'bind')?.refusalKey,
-    'references.refusal.bind', 'Bind stays disabled for its lack of a write API');
+    'references.refusal.bind',
+    'Bind stays disabled in the panel while the host -XREF BIND command is available');
 
   const removedKey = ['change_path', 'unsupported'].join('_');
   for (const text of [panel, classic, refs, hook, dialog]) {
@@ -412,6 +413,8 @@ test('both panels wire Change Path, bind stays disabled, and the old change_path
     assert.equal(catalog['references.refusal.attach'], undefined);
     assert.equal(catalog['classicxref.refusal.attach'], undefined);
     assert.equal(catalog['classicxref.action.attach'], undefined);
+    assert.match(catalog['references.refusal.bind'], /-XREF BIND <name>/);
+    assert.match(catalog['classicxref.refusal.bind'], /-XREF BIND <name>/);
     assert.equal(typeof catalog['references.action.attach'], 'string');
     assert.equal(typeof catalog['references.action.change_path'], 'string');
     assert.equal(typeof catalog['references.action.change_path_name'], 'string');

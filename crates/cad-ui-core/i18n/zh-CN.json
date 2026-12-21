@@ -9456,10 +9456,7 @@
   "dim_style.note.toleranceMethod": "方式由 DIMTOL、DIMLIM 与 DIMGAP 符号派生；对称与偏差分别对应相同或不同的上/下偏差。已存储并可往返，尺寸合成尚未绘制公差。",
   "dim_style.note.toleranceZero": "已存储并可往返；四个复选框共用 DIMTZIN 位域（0–15），尺寸合成尚未应用。",
   "dim_style.note.altToleranceZero": "已存储并可往返；四个复选框共用 DIMALTTZ 位域（0–15），尺寸合成尚未应用。",
-  "classicxref.action.attach": "附着",
-  "classicxref.refusal.attach": "classicxref.attach_unsupported：宿主的 `-XREF ATTACH <name> <path> [ATTACH|OVERLAY] [SCALE s] [ROTATE deg] [INSERT x y]` 命令已可用，但经典面板的附着操作尚未接入。",
   "named_views.error.name_reserved": "视图名称不能以 WINDOW 开头。",
   "named_views.apply_pending": "没有待应用的暂存更改；此对话框中的操作立即生效。",
-  "new_view.ok_pending": "确定按钮已禁用：这些设置没有宿主新建视图模型。",
-  "references.refusal.attach": "本构建的 References 面板附着操作尚未接入；请使用宿主 `-XREF ATTACH <name> <path>` 命令读取并拼入新的外部参照。"
+  "new_view.ok_pending": "确定按钮已禁用：这些设置没有宿主新建视图模型。"
 }
