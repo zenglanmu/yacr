@@ -42,7 +42,23 @@ fn view_has_one_typed_grammar_and_view_is_an_alias() {
         parse_view_argument("delete  Old  "),
         Some(ViewOption::Delete("Old".into()))
     );
-    for refused in ["", "SAVE", "RESTORE", "DELETE", "LIST extra", "BOGUS"] {
+    // A fully double-quoted token is unquoted; the name keeps its case/spaces.
+    assert_eq!(
+        parse_view_argument("SAVE \"Plan A\""),
+        Some(ViewOption::Save("Plan A".into()))
+    );
+    assert_eq!(
+        parse_view_argument("restore \"Level 1\""),
+        Some(ViewOption::Restore("Level 1".into()))
+    );
+    assert_eq!(
+        parse_view_argument("DELETE \"Old\""),
+        Some(ViewOption::Delete("Old".into()))
+    );
+    for refused in [
+        "", "SAVE", "RESTORE", "DELETE", "LIST extra", "BOGUS",
+        "SAVE \"\"", "SAVE \"unterminated", "SAVE \"A\" extra", "SAVE \"A\"\"B\"",
+    ] {
         assert_eq!(parse_view_argument(refused), None, "{refused:?}");
     }
     assert_eq!(
@@ -238,6 +254,31 @@ fn named_view_round_trips_through_the_session() {
         let c = session.core.controller.borrow();
         assert!(!c.application.can_redo(&c.document_id));
     }
+}
+
+#[test]
+fn quoted_view_names_round_trip_with_spaces_and_case() {
+    let session = fresh_session();
+    session
+        .command("VIEW SAVE \"Plan A\"")
+        .expect("the quoted SAVE form is admitted");
+    {
+        let c = session.core.controller.borrow();
+        let stored = c.application.workspace.documents[&c.document_id]
+            .drawing
+            .named_views()
+            .resolve("Plan A")
+            .expect("the quoted name is stored unquoted");
+        assert_eq!(stored.name, "Plan A");
+    }
+    session
+        .command("VIEW RESTORE \"Plan A\"")
+        .expect("the quoted RESTORE form is admitted");
+    session
+        .command("VIEW DELETE \"Plan A\"")
+        .expect("the quoted DELETE form is admitted");
+    let error = session.command("VIEW RESTORE \"Plan A\"").unwrap_err();
+    assert!(error.contains("view.unknown"), "{error}");
 }
 
 #[test]

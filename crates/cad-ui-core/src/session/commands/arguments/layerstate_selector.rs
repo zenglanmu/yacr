@@ -43,9 +43,11 @@ pub enum ViewOption {
 /// Parse `VIEW SAVE <name>` / `RESTORE <name>` / `LIST` / `DELETE <name>`.
 ///
 /// The keyword is case-insensitive and the name is the trimmed remainder (it
-/// may contain spaces) and must be non-empty. `LIST` takes no name. Nothing else
-/// is admitted (`view.needs_option` for a bare selector, the invalid-argument
-/// refusal for anything outside this grammar).
+/// may contain spaces), or a single fully double-quoted token
+/// (`VIEW RESTORE "Plan A"`) unquoted to its exact name; it must be non-empty.
+/// `LIST` takes no name. Nothing else is admitted (`view.needs_option` for a
+/// bare selector, the invalid-argument refusal for anything outside this
+/// grammar).
 pub fn parse_view_argument(argument: &str) -> Option<ViewOption> {
     let text = argument.trim();
     let (keyword, rest) = match text.find([' ', '\t']) {
@@ -54,11 +56,27 @@ pub fn parse_view_argument(argument: &str) -> Option<ViewOption> {
     };
     match keyword.to_ascii_uppercase().as_str() {
         "LIST" if rest.is_empty() => Some(ViewOption::List),
-        "SAVE" if !rest.is_empty() => Some(ViewOption::Save(rest.to_string())),
-        "RESTORE" if !rest.is_empty() => Some(ViewOption::Restore(rest.to_string())),
-        "DELETE" if !rest.is_empty() => Some(ViewOption::Delete(rest.to_string())),
+        "SAVE" => view_argument_name(rest).map(ViewOption::Save),
+        "RESTORE" => view_argument_name(rest).map(ViewOption::Restore),
+        "DELETE" => view_argument_name(rest).map(ViewOption::Delete),
         _ => None,
     }
+}
+/// One view name: a fully quoted token (unquoted) or the trimmed remainder.
+///
+/// The quote-aware spelling exists so names with spaces can travel as one
+/// unambiguous token; there is no escape sequence, so a quote inside the name
+/// is refused rather than guessed.
+fn view_argument_name(rest: &str) -> Option<String> {
+    let name = rest.trim();
+    if name.is_empty() {
+        return None;
+    }
+    let Some(quoted) = name.strip_prefix('"') else {
+        return Some(name.to_string());
+    };
+    let inner = quoted.strip_suffix('"')?;
+    (!inner.is_empty() && !inner.contains('"')).then(|| inner.to_string())
 }
 /// Parse `VIEWGO <name>`: one trimmed non-empty name.
 pub fn parse_viewgo_argument(argument: &str) -> Option<String> {
