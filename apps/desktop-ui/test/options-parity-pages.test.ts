@@ -79,7 +79,7 @@ const GROUP_LABELS = {
   drafting: [
     'AutoSnap Settings', 'AutoSnap Marker Size', 'Object Snap Options', 'Snap and Grid',
     'AutoTrack Settings', 'Alignment Point Acquisition', 'Aperture Size',
-    'Drafting Tooltip Appearance', 'Lights Glyph Settings', 'Cameras Glyph Settings',
+    'Drafting Tooltip Settings...', 'Lights Glyph Settings...', 'Cameras Glyph Settings...',
     '3D Navigation', 'Touch Gestures',
   ],
   selection: [
