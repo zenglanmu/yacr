@@ -1,17 +1,22 @@
 // Attach dialog for the real XREF Attach action, shared by the References
 // panel and the classic external-references panel.
 //
-// It offers the minimal fields of the attach external-reference form: reference
-// name (prefilled from the typed path stem until edited), path, reference type
-// (attachment or overlay), one uniform scale, rotation in degrees and the
-// insertion point X/Y. The scale hint says the single uniform scale applies to
-// X, Y and Z. The typed fields are validated locally (required, finite numbers,
+// The layout follows the official Attach External Reference dialog: Name and
+// Path at the top, then three columns (Preview / Reference Type on the left,
+// Scale / Insertion point in the middle, Path type / Rotation / Block Unit on
+// the right), Found in / Saved path details, and the Hide Details + OK / Cancel
+// / Help footer. Controls the host command can really carry are live: name,
+// path, Attachment/Overlay, per-axis Scale X/Y/Z with the Uniform Scale link
+// (Y/Z follow X and are disabled while checked), rotation angle and insertion
+// X/Y/Z. Controls whose host model does not exist are rendered in their
+// official shape but disabled, with a short neutral reason in the title
+// attribute. The typed fields are validated locally (required, finite numbers,
 // quotable name/path) and the exact `-XREF ATTACH "<name>" "<path>" ...` line
 // that will be submitted is previewed. While the command is in flight it waits;
 // on failure the host's own words (or the local catalog key) are shown verbatim
 // and the typed inputs stay in place; on success the controller closes and
 // resets the dialog and the panel already renders the host's refreshed rows.
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons.tsx';
 import { IconButton } from '../components/primitives.tsx';
@@ -30,17 +35,25 @@ export interface XrefAttachDialogProps {
   readonly name: string;
   readonly path: string;
   readonly overlay: boolean;
-  readonly scale: string;
+  readonly scaleX: string;
+  readonly scaleY: string;
+  readonly scaleZ: string;
+  readonly uniformScale: boolean;
   readonly rotation: string;
   readonly insertX: string;
   readonly insertY: string;
+  readonly insertZ: string;
   readonly onNameChange: (value: string) => void;
   readonly onPathChange: (value: string) => void;
   readonly onOverlayChange: (value: boolean) => void;
-  readonly onScaleChange: (value: string) => void;
+  readonly onScaleXChange: (value: string) => void;
+  readonly onScaleYChange: (value: string) => void;
+  readonly onScaleZChange: (value: string) => void;
+  readonly onUniformScaleChange: (value: boolean) => void;
   readonly onRotationChange: (value: string) => void;
   readonly onInsertXChange: (value: string) => void;
   readonly onInsertYChange: (value: string) => void;
+  readonly onInsertZChange: (value: string) => void;
   readonly onConfirm: () => void;
   readonly onClose: () => void;
 }
@@ -53,17 +66,25 @@ export function XrefAttachDialog({
   name,
   path,
   overlay,
-  scale,
+  scaleX,
+  scaleY,
+  scaleZ,
+  uniformScale,
   rotation,
   insertX,
   insertY,
+  insertZ,
   onNameChange,
   onPathChange,
   onOverlayChange,
-  onScaleChange,
+  onScaleXChange,
+  onScaleYChange,
+  onScaleZChange,
+  onUniformScaleChange,
   onRotationChange,
   onInsertXChange,
   onInsertYChange,
+  onInsertZChange,
   onConfirm,
   onClose,
 }: XrefAttachDialogProps) {
@@ -72,9 +93,13 @@ export function XrefAttachDialog({
   const nameRef = useRef<HTMLInputElement | null>(null);
   const safeRef = useRef<HTMLButtonElement | null>(null);
   useConfirmDialogFocus({ dialog: dialogRef, initial: nameRef }, onClose);
+  const [detailsOpen, setDetailsOpen] = useState(true);
   const submitting = phase === 'submitting';
   const failed = phase === 'failed';
-  const input: XrefAttachInput = { name, path, overlay, scale, rotation, insertX, insertY };
+  const input: XrefAttachInput = {
+    name, path, overlay, scaleX, scaleY, scaleZ, uniformScale,
+    rotation, insertX, insertY, insertZ,
+  };
   const refusals = attachInputRefusals(input);
   const localFailureKey = failed && failure !== null && failure.kind === 'local'
     ? failure.key
@@ -96,11 +121,10 @@ export function XrefAttachDialog({
     >
       <div
         ref={dialogRef}
-        className="xref-detach"
-        role="alertdialog"
+        className="xref-detach xref-attach"
+        role="dialog"
         aria-modal="true"
         aria-labelledby="xref-attach-heading"
-        aria-describedby="xref-attach-message"
         tabIndex={-1}
       >
         <header className="xref-detach__head">
@@ -110,11 +134,8 @@ export function XrefAttachDialog({
           </h2>
           <IconButton icon="close" size="xs" label={t('resources.close')} onClick={onClose} />
         </header>
-        <div className="xref-detach__body">
-          <p id="xref-attach-message" className="xref-detach__note">
-            {t('references.attach.confirm')}
-          </p>
-          <label className="xref-detach__field" htmlFor="xref-attach-name">
+        <div className="xref-detach__body xref-attach__body">
+          <label className="xref-attach__row" htmlFor="xref-attach-name">
             <span>{t('references.attach.name_label')}</span>
             <input
               ref={nameRef}
@@ -125,120 +146,301 @@ export function XrefAttachDialog({
               spellCheck={false}
               autoComplete="off"
               disabled={submitting}
+              title={t('references.attach.name_hint')}
               aria-invalid={invalid(refusals.name)}
-              aria-describedby="xref-attach-name-hint"
               onChange={event => onNameChange(event.target.value)}
             />
           </label>
-          <p id="xref-attach-name-hint" className="xref-detach__hint">
-            {t('references.attach.name_hint')}
-          </p>
-          <label className="xref-detach__field" htmlFor="xref-attach-path">
-            <span>{t('references.attach.path_label')}</span>
-            <input
-              id="xref-attach-path"
-              className="xref-detach__input"
-              type="text"
-              value={path}
-              spellCheck={false}
-              autoComplete="off"
-              disabled={submitting}
-              aria-invalid={invalid(refusals.path)}
-              aria-describedby="xref-attach-path-hint"
-              onChange={event => onPathChange(event.target.value)}
-            />
-          </label>
-          <p id="xref-attach-path-hint" className="xref-detach__hint">
-            {t('references.attach.path_hint')}
-          </p>
-          <label className="xref-detach__field" htmlFor="xref-attach-type">
-            <span>{t('references.attach.type_label')}</span>
-            <select
-              id="xref-attach-type"
-              className="xref-detach__input"
-              value={overlay ? 'overlay' : 'attach'}
-              disabled={submitting}
-              onChange={event => onOverlayChange(event.target.value === 'overlay')}
-            >
-              <option value="attach">{t('references.attach.type_attachment')}</option>
-              <option value="overlay">{t('references.attach.type_overlay')}</option>
-            </select>
-          </label>
-          <label className="xref-detach__field" htmlFor="xref-attach-scale">
-            <span>{t('references.attach.scale_label')}</span>
-            <input
-              id="xref-attach-scale"
-              className="xref-detach__input"
-              type="text"
-              inputMode="decimal"
-              value={scale}
-              spellCheck={false}
-              autoComplete="off"
-              disabled={submitting}
-              aria-invalid={invalid(refusals.scale)}
-              aria-describedby="xref-attach-scale-hint"
-              onChange={event => onScaleChange(event.target.value)}
-            />
-          </label>
-          <p id="xref-attach-scale-hint" className="xref-detach__hint">
-            {t('references.attach.scale_hint')}
-          </p>
-          <label className="xref-detach__field" htmlFor="xref-attach-rotation">
-            <span>{t('references.attach.rotation_label')}</span>
-            <input
-              id="xref-attach-rotation"
-              className="xref-detach__input"
-              type="text"
-              inputMode="decimal"
-              value={rotation}
-              spellCheck={false}
-              autoComplete="off"
-              disabled={submitting}
-              aria-invalid={invalid(refusals.rotation)}
-              onChange={event => onRotationChange(event.target.value)}
-            />
-          </label>
-          <div className="xref-detach__field">
-            <span>{t('references.attach.insert_label')}</span>
-            <div className="xref-detach__insert">
-              <label htmlFor="xref-attach-insert-x">
-                <span>{t('references.attach.insert_x_label')}</span>
-                <input
-                  id="xref-attach-insert-x"
-                  className="xref-detach__input"
-                  type="text"
-                  inputMode="decimal"
-                  value={insertX}
-                  spellCheck={false}
-                  autoComplete="off"
-                  disabled={submitting}
-                  aria-invalid={invalid(refusals.insertX)}
-                  onChange={event => onInsertXChange(event.target.value)}
-                />
-              </label>
-              <label htmlFor="xref-attach-insert-y">
-                <span>{t('references.attach.insert_y_label')}</span>
-                <input
-                  id="xref-attach-insert-y"
-                  className="xref-detach__input"
-                  type="text"
-                  inputMode="decimal"
-                  value={insertY}
-                  spellCheck={false}
-                  autoComplete="off"
-                  disabled={submitting}
-                  aria-invalid={invalid(refusals.insertY)}
-                  onChange={event => onInsertYChange(event.target.value)}
-                />
-              </label>
+          <div className="xref-attach__row">
+            <label htmlFor="xref-attach-path">{t('references.attach.path_label')}</label>
+            <div className="xref-attach__path-line">
+              <input
+                id="xref-attach-path"
+                className="xref-detach__input"
+                type="text"
+                value={path}
+                spellCheck={false}
+                autoComplete="off"
+                disabled={submitting}
+                title={t('references.attach.path_hint')}
+                aria-invalid={invalid(refusals.path)}
+                onChange={event => onPathChange(event.target.value)}
+              />
+              <button
+                type="button"
+                className="xref-attach__browse"
+                disabled
+                title={t('references.attach.browse_reason')}
+              >
+                {t('references.attach.browse_label')}
+              </button>
             </div>
           </div>
-          {command === null ? null : (
-            <p className="xref-detach__command">
-              <span>{t('references.attach.command_label')}</span>
-              <code>{command}</code>
-            </p>
-          )}
+          <div className="xref-attach__columns">
+            <section className="xref-attach__column">
+              <fieldset className="xref-attach__group">
+                <legend>{t('references.attach.preview_group')}</legend>
+                <div
+                  className="xref-attach__preview"
+                  aria-disabled="true"
+                  title={t('references.attach.preview_reason')}
+                >
+                  <span>{t('references.attach.preview_placeholder')}</span>
+                </div>
+              </fieldset>
+              <fieldset className="xref-attach__group">
+                <legend>{t('references.attach.type_label')}</legend>
+                <label className="xref-attach__radio">
+                  <input
+                    type="radio"
+                    name="xref-attach-type"
+                    checked={!overlay}
+                    disabled={submitting}
+                    onChange={() => onOverlayChange(false)}
+                  />
+                  {t('references.attach.type_attachment')}
+                </label>
+                <label className="xref-attach__radio">
+                  <input
+                    type="radio"
+                    name="xref-attach-type"
+                    checked={overlay}
+                    disabled={submitting}
+                    onChange={() => onOverlayChange(true)}
+                  />
+                  {t('references.attach.type_overlay')}
+                </label>
+              </fieldset>
+              <label
+                className="xref-attach__check is-disabled"
+                title={t('references.attach.geographic_reason')}
+              >
+                <input type="checkbox" defaultChecked={false} disabled />
+                {t('references.attach.locate_geographic')}
+              </label>
+            </section>
+            <section className="xref-attach__column">
+              <fieldset className="xref-attach__group">
+                <legend>{t('references.attach.scale_label')}</legend>
+                <label
+                  className="xref-attach__check is-disabled"
+                  title={t('references.attach.onscreen_reason')}
+                >
+                  <input type="checkbox" defaultChecked={false} disabled />
+                  {t('references.attach.specify_onscreen')}
+                </label>
+                <div className="xref-attach__axis">
+                  <label htmlFor="xref-attach-scale-x">{t('references.attach.scale_x_label')}</label>
+                  <input
+                    id="xref-attach-scale-x"
+                    className="xref-detach__input"
+                    type="text"
+                    inputMode="decimal"
+                    value={scaleX}
+                    spellCheck={false}
+                    autoComplete="off"
+                    disabled={submitting}
+                    aria-invalid={invalid(refusals.scaleX)}
+                    onChange={event => onScaleXChange(event.target.value)}
+                  />
+                </div>
+                <div className="xref-attach__axis">
+                  <label htmlFor="xref-attach-scale-y">{t('references.attach.scale_y_label')}</label>
+                  <input
+                    id="xref-attach-scale-y"
+                    className="xref-detach__input"
+                    type="text"
+                    inputMode="decimal"
+                    value={scaleY}
+                    spellCheck={false}
+                    autoComplete="off"
+                    disabled={submitting || uniformScale}
+                    aria-invalid={invalid(refusals.scaleY)}
+                    onChange={event => onScaleYChange(event.target.value)}
+                  />
+                </div>
+                <div className="xref-attach__axis">
+                  <label htmlFor="xref-attach-scale-z">{t('references.attach.scale_z_label')}</label>
+                  <input
+                    id="xref-attach-scale-z"
+                    className="xref-detach__input"
+                    type="text"
+                    inputMode="decimal"
+                    value={scaleZ}
+                    spellCheck={false}
+                    autoComplete="off"
+                    disabled={submitting || uniformScale}
+                    aria-invalid={invalid(refusals.scaleZ)}
+                    onChange={event => onScaleZChange(event.target.value)}
+                  />
+                </div>
+                <label className="xref-attach__check">
+                  <input
+                    type="checkbox"
+                    checked={uniformScale}
+                    disabled={submitting}
+                    onChange={event => onUniformScaleChange(event.target.checked)}
+                  />
+                  {t('references.attach.scale_uniform_label')}
+                </label>
+              </fieldset>
+              <fieldset className="xref-attach__group">
+                <legend>{t('references.attach.insert_label')}</legend>
+                <label
+                  className="xref-attach__check is-disabled"
+                  title={t('references.attach.onscreen_reason')}
+                >
+                  <input type="checkbox" defaultChecked={false} disabled />
+                  {t('references.attach.specify_onscreen')}
+                </label>
+                <div className="xref-attach__axis">
+                  <label htmlFor="xref-attach-insert-x">{t('references.attach.insert_x_label')}</label>
+                  <input
+                    id="xref-attach-insert-x"
+                    className="xref-detach__input"
+                    type="text"
+                    inputMode="decimal"
+                    value={insertX}
+                    spellCheck={false}
+                    autoComplete="off"
+                    disabled={submitting}
+                    aria-invalid={invalid(refusals.insertX)}
+                    onChange={event => onInsertXChange(event.target.value)}
+                  />
+                </div>
+                <div className="xref-attach__axis">
+                  <label htmlFor="xref-attach-insert-y">{t('references.attach.insert_y_label')}</label>
+                  <input
+                    id="xref-attach-insert-y"
+                    className="xref-detach__input"
+                    type="text"
+                    inputMode="decimal"
+                    value={insertY}
+                    spellCheck={false}
+                    autoComplete="off"
+                    disabled={submitting}
+                    aria-invalid={invalid(refusals.insertY)}
+                    onChange={event => onInsertYChange(event.target.value)}
+                  />
+                </div>
+                <div className="xref-attach__axis">
+                  <label htmlFor="xref-attach-insert-z">{t('references.attach.insert_z_label')}</label>
+                  <input
+                    id="xref-attach-insert-z"
+                    className="xref-detach__input"
+                    type="text"
+                    inputMode="decimal"
+                    value={insertZ}
+                    spellCheck={false}
+                    autoComplete="off"
+                    disabled={submitting}
+                    aria-invalid={invalid(refusals.insertZ)}
+                    onChange={event => onInsertZChange(event.target.value)}
+                  />
+                </div>
+              </fieldset>
+            </section>
+            <section className="xref-attach__column">
+              <fieldset className="xref-attach__group">
+                <legend>{t('references.attach.path_type_group')}</legend>
+                <select
+                  className="xref-detach__input"
+                  disabled
+                  title={t('references.attach.path_type_reason')}
+                  aria-label={t('references.attach.path_type_group')}
+                  defaultValue="full"
+                >
+                  <option value="full">{t('references.attach.path_type_full')}</option>
+                </select>
+              </fieldset>
+              <fieldset className="xref-attach__group">
+                <legend>{t('references.attach.rotation_label')}</legend>
+                <label
+                  className="xref-attach__check is-disabled"
+                  title={t('references.attach.onscreen_reason')}
+                >
+                  <input type="checkbox" defaultChecked={false} disabled />
+                  {t('references.attach.specify_onscreen')}
+                </label>
+                <div className="xref-attach__axis">
+                  <label htmlFor="xref-attach-rotation">{t('references.attach.angle_label')}</label>
+                  <input
+                    id="xref-attach-rotation"
+                    className="xref-detach__input"
+                    type="text"
+                    inputMode="decimal"
+                    value={rotation}
+                    spellCheck={false}
+                    autoComplete="off"
+                    disabled={submitting}
+                    aria-invalid={invalid(refusals.rotation)}
+                    onChange={event => onRotationChange(event.target.value)}
+                  />
+                </div>
+              </fieldset>
+              <fieldset className="xref-attach__group">
+                <legend>{t('references.attach.block_unit_group')}</legend>
+                <div className="xref-attach__axis">
+                  <label htmlFor="xref-attach-unit">{t('references.attach.unit_label')}</label>
+                  <input
+                    id="xref-attach-unit"
+                    className="xref-detach__input"
+                    type="text"
+                    value="—"
+                    disabled
+                    readOnly
+                    title={t('references.attach.block_unit_reason')}
+                  />
+                </div>
+                <div className="xref-attach__axis">
+                  <label htmlFor="xref-attach-factor">{t('references.attach.factor_label')}</label>
+                  <input
+                    id="xref-attach-factor"
+                    className="xref-detach__input"
+                    type="text"
+                    value="—"
+                    disabled
+                    readOnly
+                    title={t('references.attach.block_unit_reason')}
+                  />
+                </div>
+              </fieldset>
+            </section>
+          </div>
+          {detailsOpen ? (
+            <div className="xref-attach__details">
+              <dl className="xref-detach__paths">
+                <dt>{t('references.attach.found_in_label')}</dt>
+                <dd title={t('references.attach.details_reason')}>
+                  <input
+                    className="xref-detach__input"
+                    type="text"
+                    value="—"
+                    disabled
+                    readOnly
+                    aria-label={t('references.attach.found_in_label')}
+                  />
+                </dd>
+                <dt>{t('references.attach.saved_path_label')}</dt>
+                <dd title={t('references.attach.details_reason')}>
+                  <input
+                    className="xref-detach__input"
+                    type="text"
+                    value="—"
+                    disabled
+                    readOnly
+                    aria-label={t('references.attach.saved_path_label')}
+                  />
+                </dd>
+              </dl>
+              {command === null ? null : (
+                <p className="xref-detach__command">
+                  <span>{t('references.attach.command_label')}</span>
+                  <code>{command}</code>
+                </p>
+              )}
+            </div>
+          ) : null}
           {submitting ? (
             <p className="xref-detach__status" role="status">
               {t('references.attach.submitting', { name: name.trim() })}
@@ -250,23 +452,41 @@ export function XrefAttachDialog({
             </p>
           ) : null}
         </div>
-        <footer className="xref-detach__foot">
+        <footer className="xref-detach__foot xref-attach__foot">
           <button
             type="button"
-            className="xref-detach__confirm"
-            disabled={submitting || pending}
-            onClick={onConfirm}
+            className="xref-attach__details-toggle"
+            aria-expanded={detailsOpen}
+            onClick={() => setDetailsOpen(open => !open)}
           >
-            {confirmLabel}
+            {t(detailsOpen ? 'references.attach.hide_details' : 'references.attach.show_details')}
           </button>
-          <button
-            ref={safeRef}
-            type="button"
-            className="xref-detach__cancel"
-            onClick={onClose}
-          >
-            {safeLabel}
-          </button>
+          <div className="xref-attach__buttons">
+            <button
+              type="button"
+              className="xref-detach__confirm"
+              disabled={submitting || pending}
+              onClick={onConfirm}
+            >
+              {confirmLabel}
+            </button>
+            <button
+              ref={safeRef}
+              type="button"
+              className="xref-detach__cancel"
+              onClick={onClose}
+            >
+              {safeLabel}
+            </button>
+            <button
+              type="button"
+              className="xref-attach__help"
+              disabled
+              title={t('references.attach.help_reason')}
+            >
+              {t('references.attach.help_label')}
+            </button>
+          </div>
         </footer>
       </div>
     </div>,

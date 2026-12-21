@@ -16,13 +16,15 @@
 // Attach opens the shared dialog and submits `-XREF ATTACH "<name>" "<path>"
 // ...`; success closes and resets it once the host accepted the command and a
 // fresh loaded row exists, and failures keep the typed inputs and show the
-// host's own words. Bind stays disabled in the panel with its stable refusal
-// code (the host `-XREF BIND <name>` command is available).
+// host's own words. Bind is a real row action too: it confirms, submits
+// `-XREF BIND "<name>"`, and succeeds when the host accepted the command and
+// the target row is gone from the fresh rows; other refusals are the host's own
+// words. Every listed action is live; there is no disabled placeholder list.
 import React, { useCallback, useRef, useState } from 'react';
 import { Icon } from '../icons.tsx';
 import { IconButton } from './primitives.tsx';
 import { useI18n, useShell } from '../context.ts';
-import { CLASSIC_XREF_DISABLED_ACTIONS, referenceRows } from '../references/references.ts';
+import { referenceRows } from '../references/references.ts';
 import type { ReferenceRow } from '../references/references.ts';
 import { XrefDetachDialog } from '../references/XrefDetachDialog.tsx';
 import { useXrefDetach } from '../references/use-xref-detach.ts';
@@ -39,6 +41,9 @@ import { xrefChangePathRefusalKey } from '../references/xref-change-path.ts';
 import { XrefAttachDialog } from '../references/XrefAttachDialog.tsx';
 import { useXrefAttach } from '../references/use-xref-attach.ts';
 import { xrefAttachRefusalKey } from '../references/xref-attach.ts';
+import { XrefBindDialog } from '../references/XrefBindDialog.tsx';
+import { useXrefBind } from '../references/use-xref-bind.ts';
+import { xrefBindRefusalKey } from '../references/xref-bind.ts';
 import { useSurfacePanelFocus } from './surface-focus.ts';
 
 interface ClassicXrefPanelProps {
@@ -53,11 +58,13 @@ function ClassicRow({
   reloadRefusalKey,
   unloadRefusalKey,
   changePathRefusalKey,
+  bindRefusalKey,
   onFocus,
   onDetach,
   onReload,
   onUnload,
   onChangePath,
+  onBind,
 }: {
   readonly row: ReferenceRow;
   readonly focused: boolean;
@@ -65,11 +72,13 @@ function ClassicRow({
   readonly reloadRefusalKey: string | null;
   readonly unloadRefusalKey: string | null;
   readonly changePathRefusalKey: string | null;
+  readonly bindRefusalKey: string | null;
   readonly onFocus: () => void;
   readonly onDetach: () => void;
   readonly onReload: () => void;
   readonly onUnload: () => void;
   readonly onChangePath: () => void;
+  readonly onBind: () => void;
 }) {
   const { t } = useI18n();
   const rowRef = useRef<HTMLLIElement | null>(null);
@@ -85,6 +94,9 @@ function ClassicRow({
   const changePathTitle = changePathRefusalKey === null
     ? t('references.action.change_path_name', { name: row.name })
     : t(changePathRefusalKey, { name: row.name });
+  const bindTitle = bindRefusalKey === null
+    ? t('references.action.bind_name', { name: row.name })
+    : t(bindRefusalKey, { name: row.name });
   return (
     <li
       ref={rowRef}
@@ -139,6 +151,16 @@ function ClassicRow({
         <button
           type="button"
           className="quick-view__badge is-muted"
+          disabled={bindRefusalKey !== null}
+          title={bindTitle}
+          aria-label={t('references.action.bind_name', { name: row.name })}
+          onClick={() => { onFocus(); onBind(); }}
+        >
+          {t('references.action.bind')}
+        </button>
+        <button
+          type="button"
+          className="quick-view__badge is-muted"
           onClick={() => { onFocus(); rowRef.current?.focus({ preventScroll: true }); }}
         >
           {t('classicxref.focus')}
@@ -178,7 +200,9 @@ export function ClassicXrefPanel({ onClose }: ClassicXrefPanelProps) {
   const unload = useXrefUnload();
   const changePath = useXrefChangePath();
   const attach = useXrefAttach();
-  const actionBusy = attach.busy || detach.busy || reload.busy || unload.busy || changePath.busy;
+  const bind = useXrefBind();
+  const actionBusy = attach.busy || detach.busy || reload.busy || unload.busy
+    || changePath.busy || bind.busy;
   const attachRefusalKey = xrefAttachRefusalKey({
     documentOpen: shell.documentOpen,
     busy: actionBusy,
@@ -191,11 +215,13 @@ export function ClassicXrefPanel({ onClose }: ClassicXrefPanelProps) {
     else if (reload.target !== null) reload.closeReload();
     else if (unload.target !== null) unload.closeUnload();
     else if (changePath.target !== null) changePath.closeChangePath();
+    else if (bind.target !== null) bind.closeBind();
     else onClose();
   }, [
     attach.phase, attach.closeAttach,
     detach.target, detach.closeDetach, reload.target, reload.closeReload,
-    unload.target, unload.closeUnload, changePath.target, changePath.closeChangePath, onClose,
+    unload.target, unload.closeUnload, changePath.target, changePath.closeChangePath,
+    bind.target, bind.closeBind, onClose,
   ]);
   const { panelRef } = useSurfacePanelFocus(panelClose);
   const [focusedKey, setFocusedKey] = useState<string | null>(null);
@@ -248,11 +274,16 @@ export function ClassicXrefPanel({ onClose }: ClassicXrefPanelProps) {
                     documentOpen: shell.documentOpen,
                     busy: actionBusy,
                   })}
+                  bindRefusalKey={xrefBindRefusalKey(row, {
+                    documentOpen: shell.documentOpen,
+                    busy: actionBusy,
+                  })}
                   onFocus={() => setFocusedKey(key)}
                   onDetach={() => detach.requestDetach(row)}
                   onReload={() => reload.requestReload(row)}
                   onUnload={() => unload.requestUnload(row)}
                   onChangePath={() => changePath.requestChangePath(row)}
+                  onBind={() => bind.requestBind(row)}
                 />
               );
             })}
@@ -272,14 +303,6 @@ export function ClassicXrefPanel({ onClose }: ClassicXrefPanelProps) {
           >
             {t('references.action.attach')}
           </button>
-          {CLASSIC_XREF_DISABLED_ACTIONS.map(action => (
-            <button key={action.id} type="button" disabled title={t(action.refusalKey)}>
-              {t(action.labelKey)}
-            </button>
-          ))}
-          {CLASSIC_XREF_DISABLED_ACTIONS.map(action => (
-            <code key={action.code} className="references__reason">{action.code}</code>
-          ))}
         </div>
       </footer>
       {attach.phase !== 'idle' ? (
@@ -353,6 +376,17 @@ export function ClassicXrefPanel({ onClose }: ClassicXrefPanelProps) {
           onNewPathChange={changePath.setNewPath}
           onConfirm={changePath.confirmChangePath}
           onClose={changePath.closeChangePath}
+        />
+      ) : null}
+      {bind.target !== null && bind.phase !== 'idle' ? (
+        <XrefBindDialog
+          name={bind.target.name}
+          phase={bind.phase}
+          failure={bind.failure}
+          command={bind.command}
+          pending={shell.pending}
+          onConfirm={bind.confirmBind}
+          onClose={bind.closeBind}
         />
       ) : null}
     </aside>

@@ -31,18 +31,19 @@ pub enum XrefRuntimeAction {
     Reload { names: Vec<String> },
     /// `-XREF PATH <name> <newpath>`.
     Path { name: String, new_path: String },
-    /// `-XREF ATTACH <name> <path> [ATTACH|OVERLAY] [SCALE s] [ROTATE deg]
-    /// [INSERT x y]`.
+    /// `-XREF ATTACH <name> <path> [ATTACH|OVERLAY] [SCALE s | SCALE sx sy sz]
+    /// [ROTATE deg] [INSERT x y [z]]`.
     Attach(XrefAttachSpec),
 }
 
 /// One typed `-XREF ATTACH` request.
 ///
-/// The grammar accepts one uniform `SCALE` value (applied to X/Y/Z); per-axis
-/// scale is not part of `-XREF ATTACH`. The insertion point is two-dimensional
-/// (`Z = 0`), matching the declared `INSERT x y` form. The path is kept verbatim
-/// as the reference row's `raw_path`; the host loader applies the same lexical
-/// path policy and depth/cycle/budget limits as `RELOAD`/`PATH`.
+/// The grammar accepts either one uniform `SCALE` value (applied to X/Y/Z, the
+/// original spelling) or three per-axis values (`SCALE sx sy sz`). The
+/// insertion point is three-dimensional; the original `INSERT x y` form keeps
+/// `Z = 0`. The path is kept verbatim as the reference row's `raw_path`; the
+/// host loader applies the same lexical path policy and depth/cycle/budget
+/// limits as `RELOAD`/`PATH`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct XrefAttachSpec {
     /// New reference name (also the new host xref block name).
@@ -51,10 +52,12 @@ pub struct XrefAttachSpec {
     pub raw_path: String,
     /// `true` for `OVERLAY`, `false` for `ATTACH` (the default).
     pub overlay: bool,
-    /// Uniform scale factor (default `1.0`).
-    pub scale: f64,
+    /// Per-axis scale factors `[x, y, z]` (default `[1.0, 1.0, 1.0]`; the
+    /// one-value `SCALE s` spelling fills all three with `s`).
+    pub scale: [f64; 3],
     /// Rotation in degrees about the insertion point (default `0.0`).
     pub rotation_degrees: f64,
-    /// Model-space insertion point `[x, y]` (default `[0.0, 0.0]`).
-    pub insertion: [f64; 2],
+    /// Model-space insertion point `[x, y, z]` (default `[0.0, 0.0, 0.0]`; the
+    /// two-value `INSERT x y` spelling keeps `Z = 0`).
+    pub insertion: [f64; 3],
 }

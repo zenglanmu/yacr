@@ -17,13 +17,13 @@
 //! `EXTERNALREFERENCES` and `CLASSICXREF` are also chrome-local panel selectors
 //! in the React UI: they open the one References panel (or the classic panel),
 //! which reads the same `cad_status.references` rows. `CLASSICXREF` additionally
-//! names attach/detach/reload/unload/bind/change-path as unsupported. The host
+//! names the real attach/detach/reload/unload/bind/change-path write commands. The host
 //! owns no palette state, so `EXTERNALREFERENCESCLOSE` keeps a named host-side
 //! no-op answer (the chrome-local selector closes the panel itself).
 //!
 //! `-XREF DETACH <name...>`, `-XREF UNLOAD <name...>`, `-XREF RELOAD <name...>`,
 //! `-XREF PATH <name> <newpath>` and `-XREF ATTACH <name> <path> [ATTACH|OVERLAY]
-//! [SCALE s] [ROTATE deg] [INSERT x y]` are the write forms:
+//! [SCALE s | SCALE sx sy sz] [ROTATE deg] [INSERT x y [z]]` are the write forms:
 //! detach removes a directly attached reference with its cascade, while unload
 //! keeps the row, blocks, layers, members and instances and changes the stored
 //! status to `unloaded` (the instances stop being displayed) — both in one
@@ -65,7 +65,7 @@ impl Application {
                      PATH pair payload or ATTACH spec payload (-XREF DETACH <name...> / -XREF \
                      UNLOAD <name...> / -XREF BIND <name...> / -XREF RELOAD <name...> / -XREF \
                      PATH <name> <newpath> / -XREF ATTACH <name> <path> [ATTACH|OVERLAY] \
-                     [SCALE s] [ROTATE deg] [INSERT x y])"
+                     [SCALE s | SCALE sx sy sz] [ROTATE deg] [INSERT x y [z]])"
                         .into(),
                 )),
             },
@@ -162,7 +162,8 @@ impl Application {
                  `-XREF DETACH <name...>`, unloading it through `-XREF UNLOAD <name...>`, \
                  reloading it through `-XREF RELOAD <name...>`, changing its path through \
                  `-XREF PATH <name> <newpath>`, attaching a new one through `-XREF ATTACH \
-                 <name> <path> [ATTACH|OVERLAY] [SCALE s] [ROTATE deg] [INSERT x y]`, and \
+                 <name> <path> [ATTACH|OVERLAY] [SCALE s | SCALE sx sy sz] [ROTATE deg] \
+                 [INSERT x y [z]]`, and \
                  binding a loaded directly attached one through `-XREF BIND <name...>` (each one \
                  transaction / one undo step); BIND is a bounded subset: nested, unloaded, \
                  opaque, dynamic-block, locked, unresolved-style/linetype and shared-block cases \
@@ -202,8 +203,9 @@ impl Application {
             ));
             diagnostics.push(diagnostic(
                 "classicxref.attach_command",
-                "CLASSICXREF: `-XREF ATTACH <name> <path> [ATTACH|OVERLAY] [SCALE s] [ROTATE \
-                 deg] [INSERT x y]` reads, parses and merges a new external reference and writes \
+                "CLASSICXREF: `-XREF ATTACH <name> <path> [ATTACH|OVERLAY] [SCALE s | SCALE \
+                 sx sy sz] [ROTATE deg] [INSERT x y [z]]` reads, parses and merges a new external \
+                 reference and writes \
                  its xref row, block, namespaced layers/members and placement INSERT in one \
                  transaction / one undo step; any load or merge failure leaves the drawing \
                  untouched"

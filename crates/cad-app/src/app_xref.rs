@@ -37,8 +37,8 @@
 //! `-XREF RELOAD <name...>` and `-XREF PATH <name> <newpath>` live in
 //! [`crate::app_xref_reload`]: they re-read and re-splice the referenced
 //! drawing through the runtime merge entry in one transaction / one undo step.
-//! `-XREF ATTACH <name> <path> [ATTACH|OVERLAY] [SCALE s] [ROTATE deg]
-//! [INSERT x y]` lives in [`crate::app_xref_attach`]: it re-reads one
+//! `-XREF ATTACH <name> <path> [ATTACH|OVERLAY] [SCALE s | SCALE sx sy sz]
+//! [ROTATE deg] [INSERT x y [z]]` lives in [`crate::app_xref_attach`]: it re-reads one
 //! referenced drawing and creates a new reference row, block, namespaced
 //! layers/members and placement `INSERT` in one transaction / one undo step.
 //! `-XREF BIND <name...>` lives in [`crate::app_xref_bind`]: it renames one

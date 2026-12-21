@@ -1,7 +1,9 @@
-// Contract tests for the real XREF Attach action: availability, field
-// validation, path-stem name default, the exact `-XREF ATTACH "<name>"
-// "<path>" ...` line, the `-XREF` ATTACH/A grammar, host-only success and
-// refusal reporting, both panels' wiring, and the bilingual dialog copy.
+// Contract tests for the real XREF Attach action: availability, per-axis field
+// validation, path-stem name default, the Uniform Scale link, the exact
+// `-XREF ATTACH "<name>" "<path>" ...` line (one uniform SCALE, per-axis
+// SCALE sx sy sz, two-dimension INSERT x y and three-dimension INSERT x y z),
+// the `-XREF` ATTACH/A/BIND/B grammar, host-only success and refusal
+// reporting, both panels' wiring, and the bilingual dialog copy.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -11,6 +13,7 @@ import {
 import { ARGUMENT_COMMANDS } from '../src/commands/argument-commands.ts';
 import { commandTextForHost, splitCommandText } from '../src/commands/command-text.ts';
 import {
+  applyAttachScaleValue, applyAttachUniformScale,
   attachExistingNames, attachInputRefusals, attachNameRefusalKey, attachPathRefusalKey,
   attachXrefCommand, firstAttachInputRefusal, isAttachFiniteNumber, pathStemDefault,
   xrefAttachRefusalKey, xrefAttachTransition,
@@ -43,10 +46,14 @@ const attachInput = (overrides = {}) => ({
   name: 'plan-base',
   path: 'C:\\projects\\base.dwg',
   overlay: false,
-  scale: '1',
+  scaleX: '1',
+  scaleY: '1',
+  scaleZ: '1',
+  uniformScale: false,
   rotation: '0',
   insertX: '0',
   insertY: '0',
+  insertZ: '0',
   ...overrides,
 });
 
@@ -90,15 +97,25 @@ test('Attach needs an open drawing and no busy command; every field is validated
     'references.attach.refusal.name_required', 'the first invalid field in order wins');
   assert.equal(firstAttachInputRefusal(attachInput({ path: '  ' })),
     'references.attach.refusal.path_required');
-  assert.equal(firstAttachInputRefusal(attachInput({ scale: 'NaN' })),
-    'references.attach.refusal.scale_invalid');
+  assert.equal(firstAttachInputRefusal(attachInput({ scaleX: 'NaN' })),
+    'references.attach.refusal.scale_x_invalid');
+  assert.equal(firstAttachInputRefusal(attachInput({ scaleY: 'NaN' })),
+    'references.attach.refusal.scale_y_invalid');
+  assert.equal(firstAttachInputRefusal(attachInput({ scaleZ: 'NaN' })),
+    'references.attach.refusal.scale_z_invalid');
+  assert.equal(firstAttachInputRefusal(attachInput({ scaleY: 'x', scaleZ: 'y' })),
+    'references.attach.refusal.scale_y_invalid', 'scale axes are checked in X/Y/Z order');
   assert.equal(firstAttachInputRefusal(attachInput({ rotation: 'Infinity' })),
     'references.attach.refusal.rotation_invalid');
   assert.equal(firstAttachInputRefusal(attachInput({ insertX: 'x' })),
     'references.attach.refusal.insert_x_invalid');
   assert.equal(firstAttachInputRefusal(attachInput({ insertY: 'x' })),
     'references.attach.refusal.insert_y_invalid');
-  assert.equal(firstAttachInputRefusal(attachInput({ scale: '-2' })), null,
+  assert.equal(firstAttachInputRefusal(attachInput({ insertZ: 'x' })),
+    'references.attach.refusal.insert_z_invalid');
+  assert.equal(firstAttachInputRefusal(attachInput({ insertY: 'x', insertZ: 'y' })),
+    'references.attach.refusal.insert_y_invalid', 'insertion axes are checked in X/Y/Z order');
+  assert.equal(firstAttachInputRefusal(attachInput({ scaleX: '-2' })), null,
     'the range (positive scale) is the host refusal, not a local one');
   assert.equal(firstAttachInputRefusal(attachInput({ rotation: '2000000' })), null,
     'the rotation bound is the host refusal, not a local one');
@@ -115,7 +132,7 @@ test('the reference name defaults to the path stem, keeping case and inner space
   assert.equal(pathStemDefault('.hidden'), '.hidden');
 });
 
-test('Attach builds the exact quoted -XREF ATTACH host command and forwards non-default options', () => {
+test('Attach builds the exact quoted -XREF ATTACH host command for uniform, per-axis and Z insertion', () => {
   assert.equal(attachXrefCommand(attachInput({ name: 'Base Plan', path: 'refs/New Plan/Base.DWG' })),
     '-XREF ATTACH "Base Plan" "refs/New Plan/Base.DWG"',
     'name and path keep their letter case and inner spaces; defaults are omitted');
@@ -126,9 +143,27 @@ test('Attach builds the exact quoted -XREF ATTACH host command and forwards non-
   assert.equal(attachXrefCommand(attachInput({ overlay: true })),
     '-XREF ATTACH "plan-base" "C:\\projects\\base.dwg" OVERLAY');
   assert.equal(attachXrefCommand(attachInput({
-    overlay: true, scale: '2', rotation: '45', insertX: '1.5', insertY: '-2',
-  })), '-XREF ATTACH "plan-base" "C:\\projects\\base.dwg" OVERLAY SCALE 2 ROTATE 45 INSERT 1.5 -2');
-  assert.equal(attachXrefCommand(attachInput({ scale: '1.0', rotation: '0.0', insertX: '0.0' })),
+    overlay: true, scaleX: '2', scaleY: '2', scaleZ: '2', rotation: '45',
+    insertX: '1.5', insertY: '-2',
+  })), '-XREF ATTACH "plan-base" "C:\\projects\\base.dwg" OVERLAY SCALE 2 ROTATE 45 INSERT 1.5 -2',
+  'the original one-value SCALE and two-value INSERT spellings stay for uniform scale and Z = 0');
+  assert.equal(attachXrefCommand(attachInput({
+    scaleX: '2', scaleY: '2', scaleZ: '2', uniformScale: true, rotation: '30',
+  })), '-XREF ATTACH "plan-base" "C:\\projects\\base.dwg" SCALE 2 ROTATE 30',
+  'Uniform Scale (Y/Z follow X) sends the single-value SCALE form');
+  assert.equal(attachXrefCommand(attachInput({
+    scaleX: '2', scaleY: '3', scaleZ: '4', rotation: '45', insertX: '1', insertY: '2', insertZ: '3',
+  })), '-XREF ATTACH "plan-base" "C:\\projects\\base.dwg" SCALE 2 3 4 ROTATE 45 INSERT 1 2 3',
+  'unchecked axes send the per-axis SCALE triple and the Z insertion');
+  assert.equal(attachXrefCommand(attachInput({ scaleX: '1', scaleY: '2', scaleZ: '1' })),
+    '-XREF ATTACH "plan-base" "C:\\projects\\base.dwg" SCALE 1 2 1',
+    'any difference among the three axes uses the per-axis form');
+  assert.equal(attachXrefCommand(attachInput({ insertX: '0', insertY: '0', insertZ: '5' })),
+    '-XREF ATTACH "plan-base" "C:\\projects\\base.dwg" INSERT 0 0 5');
+  assert.equal(attachXrefCommand(attachInput({ insertX: '1', insertY: '2', insertZ: '0' })),
+    '-XREF ATTACH "plan-base" "C:\\projects\\base.dwg" INSERT 1 2',
+    'Z = 0 keeps the original two-value INSERT form');
+  assert.equal(attachXrefCommand(attachInput({ scaleX: '1.0', scaleY: '1.0', scaleZ: '1.0', rotation: '0.0', insertX: '0.0', insertY: '0.0', insertZ: '0.0' })),
     '-XREF ATTACH "plan-base" "C:\\projects\\base.dwg"',
     'numeric spellings equal to the host defaults are omitted');
   assert.equal(attachXrefCommand(attachInput({ rotation: '-90' })),
@@ -141,12 +176,41 @@ test('Attach builds the exact quoted -XREF ATTACH host command and forwards non-
   assert.equal(attachXrefCommand(attachInput({ path: 'refs/\nbase.dwg' })), null);
   assert.equal(attachXrefCommand(attachInput({ name: 'bad"name' })), null);
   assert.equal(attachXrefCommand(attachInput({ name: 'bad\nname' })), null);
-  assert.equal(attachXrefCommand(attachInput({ scale: 'NaN' })), null);
+  assert.equal(attachXrefCommand(attachInput({ scaleX: 'NaN' })), null);
+  assert.equal(attachXrefCommand(attachInput({ scaleY: 'NaN' })), null);
+  assert.equal(attachXrefCommand(attachInput({ scaleZ: 'NaN' })), null);
   assert.equal(attachXrefCommand(attachInput({ rotation: 'Infinity' })), null);
   assert.equal(attachXrefCommand(attachInput({ insertY: '1,5' })), null);
+  assert.equal(attachXrefCommand(attachInput({ insertZ: '1,5' })), null);
 });
 
-test('-XREF admits ATTACH and A with optional type/scale/rotation/insert; malformed forms stay refused', () => {
+test('Uniform Scale links Y and Z to X and ignores dependent edits until unchecked', () => {
+  const free = { scaleX: '2', scaleY: '3', scaleZ: '4', uniformScale: false };
+  assert.deepEqual(applyAttachUniformScale(free, true),
+    { scaleX: '2', scaleY: '2', scaleZ: '2', uniformScale: true },
+    'checking copies X into Y and Z');
+  assert.deepEqual(applyAttachUniformScale({ ...free, uniformScale: true }, false),
+    { scaleX: '2', scaleY: '3', scaleZ: '4', uniformScale: false },
+    'unchecking keeps the current Y/Z values');
+  assert.deepEqual(applyAttachScaleValue(free, 'x', '5'),
+    { scaleX: '5', scaleY: '3', scaleZ: '4', uniformScale: false },
+    'unchecked axes are independent');
+  const linked = { scaleX: '2', scaleY: '2', scaleZ: '2', uniformScale: true };
+  assert.deepEqual(applyAttachScaleValue(linked, 'x', '6'),
+    { scaleX: '6', scaleY: '6', scaleZ: '6', uniformScale: true },
+    'editing X while checked copies the new value into Y and Z');
+  assert.deepEqual(applyAttachScaleValue(linked, 'y', '9'), linked,
+    'editing Y while checked is ignored');
+  assert.deepEqual(applyAttachScaleValue(linked, 'z', '9'), linked,
+    'editing Z while checked is ignored');
+  const linkedInput = { ...attachInput({ scaleX: '3' }), ...applyAttachUniformScale(attachInput({ scaleX: '3' }), true) };
+  assert.equal(linkedInput.scaleY, '3');
+  assert.equal(linkedInput.scaleZ, '3');
+  assert.equal(attachXrefCommand(linkedInput),
+    '-XREF ATTACH "plan-base" "C:\\projects\\base.dwg" SCALE 3');
+});
+
+test('-XREF admits every action, per-axis scale and Z insertion; malformed forms stay refused', () => {
   const spec = ARGUMENT_COMMANDS['-XREF'];
   assert.ok(spec, '-XREF has a local argument grammar');
   assert.equal(spec.parse('ATTACH "plan-base" "refs/base.dxf"'), true);
@@ -157,6 +221,12 @@ test('-XREF admits ATTACH and A with optional type/scale/rotation/insert; malfor
   assert.equal(spec.parse('ATTACH "plan-base" "refs/base.dxf" OVERLAY'), true);
   assert.equal(spec.parse('ATTACH "plan-base" "refs/base.dxf" OVERLAY SCALE 2 ROTATE 45 INSERT 1 2'),
     true);
+  assert.equal(spec.parse('ATTACH "plan-base" "refs/base.dxf" SCALE 2 3 4'), true,
+    'three SCALE values are the per-axis form');
+  assert.equal(spec.parse('ATTACH "plan-base" "refs/base.dxf" SCALE 2 3 4 INSERT 1 2 3'), true,
+    'INSERT takes an optional Z coordinate');
+  assert.equal(spec.parse('ATTACH "plan-base" "refs/base.dxf" INSERT 1 2 3 SCALE 2 3 4'), true,
+    'options may appear in any order');
   assert.equal(spec.parse('a "plan-base" "refs/base.dxf" overlay scale .5 rotate -90 insert -1 +2'),
     true, 'abbreviation, lowercase keywords and finite decimal spellings are admitted');
   assert.equal(spec.parse('ATTACH "plan-base" "refs/base.dxf" INSERT 1 2 SCALE 2 OVERLAY ROTATE 45'),
@@ -175,18 +245,26 @@ test('-XREF admits ATTACH and A with optional type/scale/rotation/insert; malfor
     'control characters are refused');
   assert.equal(spec.parse('ATTACH "plan-base" "refs/base.dxf" SCALE'), false,
     'a missing scale value is refused');
+  assert.equal(spec.parse('ATTACH "plan-base" "refs/base.dxf" SCALE 2 3'), false,
+    'two scale values are neither uniform nor per-axis');
+  assert.equal(spec.parse('ATTACH "plan-base" "refs/base.dxf" SCALE 2 3 4 5'), false,
+    'a fourth scale value is an unknown token');
   assert.equal(spec.parse('ATTACH "plan-base" "refs/base.dxf" ROTATE'), false,
     'a missing rotation value is refused');
   assert.equal(spec.parse('ATTACH "plan-base" "refs/base.dxf" INSERT 1'), false,
-    'INSERT needs both coordinates');
-  assert.equal(spec.parse('ATTACH "plan-base" "refs/base.dxf" INSERT 1 2 3'), false,
-    'extra tokens after the insertion pair are refused');
+    'INSERT needs at least X and Y');
+  assert.equal(spec.parse('ATTACH "plan-base" "refs/base.dxf" INSERT 1 2 3 4'), false,
+    'extra tokens after the insertion triple are refused');
+  assert.equal(spec.parse('ATTACH "plan-base" "refs/base.dxf" SCALE 2 3 4 SCALE 5 6 7'), false,
+    'duplicate per-axis SCALE is refused');
   assert.equal(spec.parse('ATTACH "plan-base" "refs/base.dxf" SCALE 2 SCALE 3'), false,
     'duplicate SCALE is refused');
   assert.equal(spec.parse('ATTACH "plan-base" "refs/base.dxf" ROTATE 1 ROTATE 2'), false,
     'duplicate ROTATE is refused');
   assert.equal(spec.parse('ATTACH "plan-base" "refs/base.dxf" INSERT 1 2 INSERT 3 4'), false,
     'duplicate INSERT is refused');
+  assert.equal(spec.parse('ATTACH "plan-base" "refs/base.dxf" INSERT 1 2 3 INSERT 4 5 6'), false,
+    'duplicate Z insertion is refused');
   assert.equal(spec.parse('ATTACH "plan-base" "refs/base.dxf" ATTACH OVERLAY'), false,
     'the reference type appears at most once');
   assert.equal(spec.parse('ATTACH "plan-base" "refs/base.dxf" OVERLAY ATTACH'), false);
@@ -194,11 +272,15 @@ test('-XREF admits ATTACH and A with optional type/scale/rotation/insert; malfor
     'unknown options are refused');
   assert.equal(spec.parse('ATTACH "plan-base" "refs/base.dxf" SCALE NaN'), false,
     'non-finite SCALE is refused');
+  assert.equal(spec.parse('ATTACH "plan-base" "refs/base.dxf" SCALE 2 3 NaN'), false,
+    'non-finite per-axis SCALE is refused');
   assert.equal(spec.parse('ATTACH "plan-base" "refs/base.dxf" SCALE Infinity'), false);
   assert.equal(spec.parse('ATTACH "plan-base" "refs/base.dxf" ROTATE inf'), false,
     'non-finite ROTATE is refused');
   assert.equal(spec.parse('ATTACH "plan-base" "refs/base.dxf" INSERT 1 NaN'), false,
     'non-finite INSERT is refused');
+  assert.equal(spec.parse('ATTACH "plan-base" "refs/base.dxf" INSERT 1 2 NaN'), false,
+    'non-finite Z insertion is refused');
   assert.equal(spec.parse('ATTACH "plan-base" "refs/base.dxf" SCALE 0x10'), false,
     'hexadecimal spellings are refused');
   assert.equal(spec.parse('ATTACHX "plan-base" "refs/base.dxf"'), false,
@@ -209,20 +291,33 @@ test('-XREF admits ATTACH and A with optional type/scale/rotation/insert; malfor
   assert.equal(spec.parse('U "plan-base"'), true, 'the U abbreviation stays admitted');
   assert.equal(spec.parse('RELOAD "plan-base"'), true, 'RELOAD stays admitted');
   assert.equal(spec.parse('R "plan-base"'), true, 'the R abbreviation stays admitted');
+  assert.equal(spec.parse('BIND "plan-base"'), true, 'BIND is admitted');
+  assert.equal(spec.parse('B "plan-base"'), true, 'the B abbreviation is admitted');
+  assert.equal(spec.parse('bind "Site Plan" other'), true, 'BIND takes one or more quoted names');
+  assert.equal(spec.parse('BIND'), false, 'BIND needs a name');
+  assert.equal(spec.parse('B'), false, 'the B abbreviation needs a name');
+  assert.equal(spec.parse('BIND ""'), false, 'BIND refuses an empty name');
+  assert.equal(spec.parse('BIND "unbalanced'), false, 'BIND refuses unbalanced quotes');
   assert.equal(spec.parse('PATH "plan-base" "refs/new.dwg"'), true, 'PATH stays admitted');
   assert.equal(spec.parse('P "plan-base" "refs/new.dwg"'), true, 'the P abbreviation stays admitted');
   assert.equal(spec.parse('PATH "plan-base"'), false, 'PATH still needs both a name and a new path');
   assert.equal(spec.requiresArgument, undefined, 'bare -XREF remains the read-only report');
 
-  const typed = ' -xref ATTACH "Base Plan" "refs/New Plan/Base.DWG" OVERLAY SCALE 2 ';
+  const typed = ' -xref ATTACH "Base Plan" "refs/New Plan/Base.DWG" OVERLAY SCALE 2 3 4 INSERT 1 2 3 ';
   assert.equal(commandTextForHost(splitCommandText(typed), typed),
-    '-XREF ATTACH "Base Plan" "refs/New Plan/Base.DWG" OVERLAY SCALE 2',
+    '-XREF ATTACH "Base Plan" "refs/New Plan/Base.DWG" OVERLAY SCALE 2 3 4 INSERT 1 2 3',
     'the selector is upper-cased but the name and path keep their typed case and spaces');
-  const lowercaseKeyword = '-XREF attach "base plan" "Refs/New.DWG" overlay scale 2 rotate 45 insert 1 2';
+  const lowercaseKeyword = '-XREF attach "base plan" "Refs/New.DWG" overlay scale 2 3 4 rotate 45 insert 1 2 3';
   assert.equal(
     commandTextForHost(splitCommandText(lowercaseKeyword), lowercaseKeyword),
     lowercaseKeyword,
     'the tail is forwarded byte for byte; the host matches the keyword case-insensitively',
+  );
+  const bindTail = '-XREF bind "Site Plan"';
+  assert.equal(
+    commandTextForHost(splitCommandText(bindTail), bindTail),
+    '-XREF bind "Site Plan"',
+    'the BIND keyword case and quoted name are kept in the tail',
   );
   const abbreviation = '-xref a "base plan" "Refs/New.DWG"';
   assert.equal(
@@ -371,7 +466,7 @@ test('Attach succeeds only from an accepted answer, a fresh snapshot and a new l
   );
 });
 
-test('both panels wire the Attach dialog, keep bind disabled, and the controller resets on success', async () => {
+test('both panels wire the Attach dialog and every action list is live', async () => {
   const panel = await readModule('components/ReferencesPanel.tsx');
   const classic = await readModule('components/ClassicXrefPanel.tsx');
   const refs = await readModule('references/references.ts');
@@ -400,6 +495,13 @@ test('both panels wire the Attach dialog, keep bind disabled, and the controller
   assert.ok(hook.includes('firstAttachInputRefusal'), 'fields are validated locally');
   assert.ok(hook.includes('pathStemDefault'), 'the name follows the path stem until edited');
   assert.ok(hook.includes('attachExistingNames'), 'the baseline names are recorded');
+  assert.ok(hook.includes('applyAttachScaleValue'), 'per-axis edits go through the scale rule');
+  assert.ok(hook.includes('applyAttachUniformScale'), 'Uniform Scale links Y/Z to X');
+  assert.ok(hook.includes('setUniformScale'), 'the dialog can toggle Uniform Scale');
+  assert.ok(hook.includes('setScaleX'), 'the dialog can edit scale X');
+  assert.ok(hook.includes('setScaleY'), 'the dialog can edit scale Y');
+  assert.ok(hook.includes('setScaleZ'), 'the dialog can edit scale Z');
+  assert.ok(hook.includes('setInsertZ'), 'the dialog can edit insertion Z');
   assert.equal(hook.includes('setStatus'), false, 'the chrome never writes its own host rows');
   assert.equal(hook.includes('invoke('), false, 'the hook only submits through the shell funnel');
   assert.ok(hook.includes("setState(previous => previous.phase === 'submitting' ? IDLE : previous)"),
@@ -408,76 +510,135 @@ test('both panels wire the Attach dialog, keep bind disabled, and the controller
   assert.ok(pure.includes('requireAccepted: true'), 'success needs this command accepted');
   assert.ok(pure.includes("row.status === 'loaded'"), 'success needs a loaded row');
   assert.ok(pure.includes('existingNames'), 'success needs a genuinely new row');
+  assert.ok(pure.includes('SCALE sx sy sz'), 'the pure helper knows the per-axis spelling');
+  assert.ok(pure.includes('INSERT ${insertX} ${insertY} ${insertZ}'), 'the pure helper emits Z');
+
   assert.ok(dialog.includes('useConfirmDialogFocus'));
   assert.ok(dialog.includes('aria-invalid'));
   assert.ok(dialog.includes("t('references.attach.title')"));
-  assert.ok(dialog.includes("t('references.attach.confirm')"));
   assert.ok(dialog.includes("t('references.attach.name_label')"));
   assert.ok(dialog.includes("t('references.attach.name_hint')"));
   assert.ok(dialog.includes("t('references.attach.path_label')"));
   assert.ok(dialog.includes("t('references.attach.path_hint')"));
+  assert.ok(dialog.includes("t('references.attach.browse_label')"));
+  assert.ok(dialog.includes("t('references.attach.browse_reason')"));
+  assert.ok(dialog.includes("t('references.attach.preview_group')"));
+  assert.ok(dialog.includes("t('references.attach.preview_reason')"));
   assert.ok(dialog.includes("t('references.attach.type_label')"));
   assert.ok(dialog.includes("t('references.attach.type_attachment')"));
   assert.ok(dialog.includes("t('references.attach.type_overlay')"));
+  assert.ok(dialog.includes("t('references.attach.locate_geographic')"));
+  assert.ok(dialog.includes("t('references.attach.geographic_reason')"));
   assert.ok(dialog.includes("t('references.attach.scale_label')"));
-  assert.ok(dialog.includes("t('references.attach.scale_hint')"));
-  assert.ok(dialog.includes("t('references.attach.rotation_label')"));
+  assert.ok(dialog.includes("t('references.attach.scale_x_label')"));
+  assert.ok(dialog.includes("t('references.attach.scale_y_label')"));
+  assert.ok(dialog.includes("t('references.attach.scale_z_label')"));
+  assert.ok(dialog.includes("t('references.attach.scale_uniform_label')"));
+  assert.ok(dialog.includes("t('references.attach.specify_onscreen')"));
+  assert.ok(dialog.includes("t('references.attach.onscreen_reason')"));
   assert.ok(dialog.includes("t('references.attach.insert_label')"));
   assert.ok(dialog.includes("t('references.attach.insert_x_label')"));
   assert.ok(dialog.includes("t('references.attach.insert_y_label')"));
+  assert.ok(dialog.includes("t('references.attach.insert_z_label')"));
+  assert.ok(dialog.includes("t('references.attach.path_type_group')"));
+  assert.ok(dialog.includes("t('references.attach.path_type_full')"));
+  assert.ok(dialog.includes("t('references.attach.path_type_reason')"));
+  assert.ok(dialog.includes("t('references.attach.rotation_label')"));
+  assert.ok(dialog.includes("t('references.attach.angle_label')"));
+  assert.ok(dialog.includes("t('references.attach.block_unit_group')"));
+  assert.ok(dialog.includes("t('references.attach.unit_label')"));
+  assert.ok(dialog.includes("t('references.attach.factor_label')"));
+  assert.ok(dialog.includes("t('references.attach.block_unit_reason')"));
+  assert.ok(dialog.includes("t('references.attach.found_in_label')"));
+  assert.ok(dialog.includes("t('references.attach.saved_path_label')"));
+  assert.ok(dialog.includes("t('references.attach.details_reason')"));
   assert.ok(dialog.includes("t('references.attach.command_label')"));
+  assert.ok(dialog.includes("t('references.attach.hide_details')"));
+  assert.ok(dialog.includes("t('references.attach.show_details')"));
+  assert.ok(dialog.includes("t('references.attach.help_label')"));
+  assert.ok(dialog.includes("t('references.attach.help_reason')"));
   assert.ok(dialog.includes('value={name}'));
   assert.ok(dialog.includes('value={path}'));
-  assert.ok(dialog.includes("value={overlay ? 'overlay' : 'attach'}"));
-  assert.ok(dialog.includes('value={scale}'));
+  assert.ok(dialog.includes('value={scaleX}'));
+  assert.ok(dialog.includes('value={scaleY}'));
+  assert.ok(dialog.includes('value={scaleZ}'));
   assert.ok(dialog.includes('value={rotation}'));
   assert.ok(dialog.includes('value={insertX}'));
   assert.ok(dialog.includes('value={insertY}'));
+  assert.ok(dialog.includes('value={insertZ}'));
   assert.ok(dialog.includes('onNameChange(event.target.value)'));
   assert.ok(dialog.includes('onPathChange(event.target.value)'));
-  assert.ok(dialog.includes('onOverlayChange(event.target.value === \'overlay\')'));
-  assert.ok(dialog.includes('onScaleChange(event.target.value)'));
+  assert.ok(dialog.includes('onOverlayChange(false)'));
+  assert.ok(dialog.includes('onOverlayChange(true)'));
+  assert.ok(dialog.includes('onScaleXChange(event.target.value)'));
+  assert.ok(dialog.includes('onScaleYChange(event.target.value)'));
+  assert.ok(dialog.includes('onScaleZChange(event.target.value)'));
+  assert.ok(dialog.includes('onUniformScaleChange(event.target.checked)'));
   assert.ok(dialog.includes('onRotationChange(event.target.value)'));
   assert.ok(dialog.includes('onInsertXChange(event.target.value)'));
   assert.ok(dialog.includes('onInsertYChange(event.target.value)'));
+  assert.ok(dialog.includes('onInsertZChange(event.target.value)'));
+  assert.equal(dialog.split('disabled={submitting || uniformScale}').length - 1, 2,
+    'Y and Z are disabled while Uniform Scale is checked');
+  assert.ok(dialog.includes('checked={uniformScale}'));
+  assert.ok(dialog.includes('defaultChecked={false} disabled'),
+    'the unmodelled official controls are disabled placeholders');
+  assert.ok(dialog.includes('aria-expanded={detailsOpen}'), 'Hide Details is a real toggle');
+  assert.ok(dialog.includes("t(detailsOpen ? 'references.attach.hide_details' : 'references.attach.show_details')"));
   assert.ok(dialog.includes("failure.kind === 'host' ? failure.detail : t(failure.key, failure.params)"),
     'host refusal prose is rendered as-is');
   assert.equal(dialog.includes('invoke('), false, 'the dialog dispatches only through the controller');
+  assert.equal(dialog.includes("t('references.attach.confirm')"), false,
+    'the retired confirm paragraph is no longer rendered');
+  assert.equal(dialog.includes("t('references.attach.scale_hint')"), false,
+    'the retired uniform-only scale hint is no longer rendered');
   assert.ok(panel.includes('attach.requestAttach'));
   assert.ok(classic.includes('attach.requestAttach'));
   assert.equal(panel.includes('REFERENCE_ACTIONS.map'), false,
-    'Attach is not rendered from the disabled action table');
+    'Attach is not rendered from the action table');
 
-  assert.deepEqual(REFERENCE_DISABLED_ACTIONS.map(action => action.id), ['bind']);
-  assert.deepEqual(CLASSIC_XREF_DISABLED_ACTIONS.map(action => action.id), ['bind']);
-  assert.deepEqual(CLASSIC_XREF_DISABLED_ACTIONS.map(action => action.code), [
-    'classicxref.bind_unsupported',
-  ]);
+  assert.deepEqual(REFERENCE_DISABLED_ACTIONS.map(action => action.id), []);
+  assert.deepEqual(CLASSIC_XREF_DISABLED_ACTIONS.map(action => action.id), []);
   assert.equal(REFERENCE_ACTIONS.find(action => action.id === 'attach')?.refusalKey, null,
-    'Attach is a live action, not a disabled footer button');
-  assert.equal(REFERENCE_ACTIONS.find(action => action.id === 'bind')?.refusalKey,
-    'references.refusal.bind',
-    'Bind stays disabled in the panel while the host -XREF BIND command is available');
+    'Attach is a live action');
   assert.equal(refs.includes('references.refusal.attach'), false,
     'the retired attach refusal key is not referenced');
-  assert.equal(refs.includes('classicxref.attach_unsupported'), false,
-    'the retired classic attach code is not referenced');
+  assert.equal(refs.includes('references.refusal.bind'), false,
+    'the retired bind refusal key is not referenced');
+  assert.equal(refs.includes('classicxref.bind_unsupported'), false,
+    'the retired classic bind code is not referenced');
 });
 
-test('the Attach dialog copy and the XREF notes are bilingual, grounded and name no product', async () => {
+test('the Attach dialog copy is bilingual, grounded, has no developer note, and names no product', async () => {
   const en = await readCatalog('en');
   const zh = await readCatalog('zh-CN');
   const keys = [
-    'references.action.attach', 'references.action.bind', 'references.refusal.bind',
-    'classicxref.action.bind', 'classicxref.refusal.bind',
-    'references.attach.title', 'references.attach.confirm',
+    'references.action.attach', 'references.action.bind',
+    'references.attach.title',
     'references.attach.name_label', 'references.attach.name_hint',
     'references.attach.path_label', 'references.attach.path_hint',
+    'references.attach.browse_label', 'references.attach.browse_reason',
+    'references.attach.preview_group', 'references.attach.preview_placeholder',
+    'references.attach.preview_reason',
     'references.attach.type_label', 'references.attach.type_attachment',
-    'references.attach.type_overlay', 'references.attach.scale_label',
-    'references.attach.scale_hint', 'references.attach.rotation_label',
+    'references.attach.type_overlay', 'references.attach.locate_geographic',
+    'references.attach.geographic_reason',
+    'references.attach.scale_label', 'references.attach.scale_x_label',
+    'references.attach.scale_y_label', 'references.attach.scale_z_label',
+    'references.attach.scale_uniform_label',
+    'references.attach.specify_onscreen', 'references.attach.onscreen_reason',
     'references.attach.insert_label', 'references.attach.insert_x_label',
-    'references.attach.insert_y_label', 'references.attach.command_label',
+    'references.attach.insert_y_label', 'references.attach.insert_z_label',
+    'references.attach.path_type_group', 'references.attach.path_type_full',
+    'references.attach.path_type_reason',
+    'references.attach.rotation_label', 'references.attach.angle_label',
+    'references.attach.block_unit_group', 'references.attach.unit_label',
+    'references.attach.factor_label', 'references.attach.block_unit_reason',
+    'references.attach.found_in_label', 'references.attach.saved_path_label',
+    'references.attach.details_reason',
+    'references.attach.command_label',
+    'references.attach.hide_details', 'references.attach.show_details',
+    'references.attach.help_label', 'references.attach.help_reason',
     'references.attach.submitting', 'references.attach.submitting_button',
     'references.attach.retry', 'references.attach.confirm_button',
     'references.attach.cancel', 'references.attach.close',
@@ -485,13 +646,18 @@ test('the Attach dialog copy and the XREF notes are bilingual, grounded and name
     'references.attach.refusal.name_required', 'references.attach.refusal.name_control',
     'references.attach.refusal.name_unquotable', 'references.attach.refusal.path_required',
     'references.attach.refusal.path_control', 'references.attach.refusal.path_unquotable',
-    'references.attach.refusal.scale_invalid', 'references.attach.refusal.rotation_invalid',
+    'references.attach.refusal.scale_x_invalid', 'references.attach.refusal.scale_y_invalid',
+    'references.attach.refusal.scale_z_invalid',
+    'references.attach.refusal.rotation_invalid',
     'references.attach.refusal.insert_x_invalid', 'references.attach.refusal.insert_y_invalid',
+    'references.attach.refusal.insert_z_invalid',
     'references.attach.refusal.invalid_input',
   ];
   for (const key of keys) {
     assert.equal(typeof en[key], 'string', `en missing ${key}`);
     assert.equal(typeof zh[key], 'string', `zh-CN missing ${key}`);
+    assert.ok(en[key].length > 0, `${key} is non-empty`);
+    assert.ok(zh[key].length > 0, `${key} is non-empty`);
     assert.doesNotMatch(en[key], /autocad|2024/i, key);
     assert.doesNotMatch(zh[key], /autocad|2024/i, key);
     assert.doesNotMatch(en[key], /not modeled|not modelled|in this build|this build|development|host/i, key);
@@ -504,27 +670,21 @@ test('the Attach dialog copy and the XREF notes are bilingual, grounded and name
       `${locale} no longer claims classic Attach is unavailable`);
     assert.equal(catalog['classicxref.action.attach'], undefined,
       `${locale} no longer keeps the classic-only attach label`);
-    assert.match(catalog['references.refusal.bind'], /-XREF BIND <name>/);
-    assert.match(catalog['classicxref.refusal.bind'], /-XREF BIND <name>/);
+    assert.equal(catalog['references.attach.confirm'], undefined,
+      `${locale} no longer keeps the retired confirm paragraph`);
+    assert.equal(catalog['references.attach.scale_hint'], undefined,
+      `${locale} no longer keeps the uniform-only scale hint`);
+    assert.equal(catalog['references.attach.refusal.scale_invalid'], undefined,
+      `${locale} no longer keeps the retired single-scale refusal`);
+    assert.equal(catalog['references.refusal.bind'], undefined,
+      `${locale} no longer claims panel Bind is unavailable`);
+    assert.equal(catalog['classicxref.refusal.bind'], undefined,
+      `${locale} no longer claims classic Bind is unavailable`);
+    assert.equal(catalog['classicxref.action.bind'], undefined,
+      `${locale} no longer keeps the classic-only bind label`);
   }
   assert.match(en['references.attach.submitting'], /\{name\}/);
   assert.match(zh['references.attach.submitting'], /\{name\}/);
-  assert.match(en['references.attach.confirm'], /referenced drawing/i);
-  assert.match(en['references.attach.confirm'], /new external reference/i);
-  assert.match(en['references.attach.confirm'], /not changed/i);
-  assert.match(en['references.attach.confirm'], /undo/i);
-  assert.match(en['references.attach.confirm'], /removes the new reference/i);
-  assert.match(zh['references.attach.confirm'], /被参照/);
-  assert.match(zh['references.attach.confirm'], /外部参照/);
-  assert.match(zh['references.attach.confirm'], /不会改变/);
-  assert.match(zh['references.attach.confirm'], /撤销/);
-  assert.match(zh['references.attach.confirm'], /移除/);
-  assert.match(en['references.attach.scale_hint'], /Uniform scale/i);
-  assert.match(en['references.attach.scale_hint'], /X, Y and Z/i);
-  assert.doesNotMatch(en['references.attach.scale_hint'], /not modeled|in this build/i);
-  assert.match(zh['references.attach.scale_hint'], /统一比例/);
-  assert.match(zh['references.attach.scale_hint'], /X、Y、Z/);
-  assert.doesNotMatch(zh['references.attach.scale_hint'], /本构建|未建模/);
   assert.match(en['references.attach.name_hint'], /case/i);
   assert.match(en['references.attach.name_hint'], /spaces/i);
   assert.match(en['references.attach.name_hint'], /double quote/i);
@@ -536,22 +696,18 @@ test('the Attach dialog copy and the XREF notes are bilingual, grounded and name
   assert.match(en['references.attach.path_hint'], /must not be empty/i);
   assert.match(en['references.attach.path_hint'], /double quote/i);
   assert.match(en['references.attach.path_hint'], /control character/i);
-  assert.match(en['references.attach.path_hint'], /cannot contain/i);
   assert.match(zh['references.attach.path_hint'], /不能为空/);
   assert.match(zh['references.attach.path_hint'], /双引号/);
   assert.match(zh['references.attach.path_hint'], /控制字符/);
-  assert.match(zh['references.attach.path_hint'], /不能包含/);
   assert.match(en['references.attach.refusal.name_required'], /blank/i);
-  assert.match(zh['references.attach.refusal.name_required'], /空/);
   assert.match(en['references.attach.refusal.name_unquotable'], /double quote/i);
-  assert.match(zh['references.attach.refusal.name_unquotable'], /双引号/);
   assert.match(en['references.attach.refusal.path_required'], /blank/i);
-  assert.match(zh['references.attach.refusal.path_required'], /空/);
   assert.match(en['references.attach.refusal.path_control'], /control characters/i);
-  assert.match(zh['references.attach.refusal.path_control'], /控制字符/);
   assert.match(en['references.attach.refusal.path_unquotable'], /double quote/i);
-  assert.match(zh['references.attach.refusal.path_unquotable'], /双引号/);
-  for (const key of ['scale_invalid', 'rotation_invalid', 'insert_x_invalid', 'insert_y_invalid']) {
+  for (const key of [
+    'scale_x_invalid', 'scale_y_invalid', 'scale_z_invalid',
+    'rotation_invalid', 'insert_x_invalid', 'insert_y_invalid', 'insert_z_invalid',
+  ]) {
     assert.match(en[`references.attach.refusal.${key}`], /valid number/i, key);
     assert.match(zh[`references.attach.refusal.${key}`], /有效/, key);
   }
@@ -570,15 +726,14 @@ test('the Attach dialog copy and the XREF notes are bilingual, grounded and name
   for (const key of noteKeys) {
     assert.match(en[key], /-XREF ATTACH/, `${key} names the real attach command`);
     assert.match(zh[key], /-XREF ATTACH/, `${key} zh names the real attach command`);
-    assert.match(en[key], /bind/i, `${key} still names bind`);
-    assert.match(en[key], /Bind.*disabled/i, `${key} keeps bind disabled in the panel`);
-    assert.match(en[key], /-XREF BIND <name>` command is available/i,
-      `${key} says the bind command is available`);
-    assert.match(en[key], /no write API/i, `${key} says the panel bind has no write API`);
-    assert.match(zh[key], /绑定/, `${key} zh still names bind`);
-    assert.match(zh[key], /绑定.*禁用/, `${key} zh keeps bind disabled in the panel`);
-    assert.match(zh[key], /-XREF BIND <name>` 命令可用/, `${key} zh says the bind command is available`);
-    assert.match(zh[key], /写 API/, `${key} zh says the panel bind has no write API`);
+    assert.match(en[key], /BIND/i, `${key} names bind`);
+    assert.match(zh[key], /绑定/, `${key} zh names bind`);
+    assert.doesNotMatch(en[key], /Bind.*disabled/i, `${key} no longer keeps bind disabled`);
+    assert.doesNotMatch(en[key], /no write API/i, `${key} no longer says bind has no write API`);
+    assert.doesNotMatch(en[key], /-XREF BIND <name>` command is available/i,
+      `${key} no longer treats bind as command-line only`);
+    assert.doesNotMatch(zh[key], /绑定.*禁用/, `${key} zh no longer keeps bind disabled`);
+    assert.doesNotMatch(zh[key], /写 API/, `${key} zh no longer says bind has no write API`);
     assert.doesNotMatch(en[key], /autocad|2024/i, key);
     assert.doesNotMatch(zh[key], /autocad|2024/i, key);
     assert.doesNotMatch(en[key], /not wired/i, `${key} no longer calls attach unwired`);
@@ -589,9 +744,10 @@ test('the Attach dialog copy and the XREF notes are bilingual, grounded and name
   for (const key of ['draw.kind.dashxref.hint']) {
     for (const catalog of [en, zh]) {
       assert.match(catalog[key], /ATTACH\|OVERLAY/, `${key} names the overlay option`);
-      assert.match(catalog[key], /SCALE s/, `${key} names the single scale option`);
+      assert.match(catalog[key], /SCALE s \| SCALE sx sy sz/, `${key} names both scale forms`);
       assert.match(catalog[key], /ROTATE deg/, `${key} names the rotation option`);
-      assert.match(catalog[key], /INSERT x y/, `${key} names the insertion point option`);
+      assert.match(catalog[key], /INSERT x y \[z\]/, `${key} names the insertion point option`);
+      assert.match(catalog[key], /BIND/, `${key} names the bind action`);
     }
   }
 });

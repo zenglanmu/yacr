@@ -1,22 +1,27 @@
 // Pure helpers for the real XREF Attach action (References and classic panels).
 //
 // The host contract is
-// `-XREF ATTACH "<name>" "<path>" [ATTACH|OVERLAY] [SCALE s] [ROTATE deg]
-// [INSERT x y]`: the Rust command layer trims the quoted name and path,
-// validates the parameters (finite positive uniform scale, finite rotation and
-// finite insertion point), refuses duplicate reference/block names and reads,
-// parses and merges the referenced drawing through the host's external-
-// reference policy. Only after every refusal point passed does one transaction
-// / one undo step create the xref row, its namespaced blocks and layers and the
+// `-XREF ATTACH "<name>" "<path>" [ATTACH|OVERLAY] [SCALE s | SCALE sx sy sz]`
+// [ROTATE deg] [INSERT x y [z]]`: the Rust command layer trims the quoted name
+// and path, validates the parameters (finite positive per-axis scale, finite
+// rotation and finite insertion point), refuses duplicate reference/block names
+// and reads, parses and merges the referenced drawing through the host's
+// external-reference policy. `SCALE s` fills all three axes with `s` (the
+// original uniform spelling); `SCALE sx sy sz` applies independent factors.
+// `INSERT x y` keeps `Z = 0` and `INSERT x y z` places the reference on a Z
+// coordinate. Only after every refusal point passed does one transaction / one
+// undo step create the xref row, its namespaced blocks and layers and the
 // placement INSERT. The chrome only:
 //
 //   * decides whether the action is offered at all (an open drawing, no busy
 //     command); the host judges names, paths and semantics;
 //   * validates the typed fields before sending: the name and path must be
 //     non-empty and quotable (a double quote or control character cannot be
-//     sent as one unambiguous quoted token), and the scale, rotation and
-//     insertion pair must be finite numbers in the shape Rust's `f64` parser
+//     sent as one unambiguous quoted token), and the scales, rotation and
+//     insertion triple must be finite numbers in the shape Rust's `f64` parser
 //     accepts. Range checks (positive scale, rotation bounds) stay the host's;
+//   * links Y/Z to X while the Uniform Scale box is checked so the dialog
+//     shows what the one-value `SCALE s` form means;
 //   * prefills the reference name from the typed path stem until the user edits
 //     the name, keeping letter case and inner spaces;
 //   * builds the exact quoted command line (canonical host shape, explicit
@@ -36,20 +41,68 @@ import type {
 export { findReferenceRow, quoteXrefName } from './xref-action.ts';
 
 /** Defaults the attach dialog shows when it opens. */
-export const ATTACH_DEFAULT_SCALE = '1';
+export const ATTACH_DEFAULT_SCALE_X = '1';
+export const ATTACH_DEFAULT_SCALE_Y = '1';
+export const ATTACH_DEFAULT_SCALE_Z = '1';
 export const ATTACH_DEFAULT_ROTATION = '0';
 export const ATTACH_DEFAULT_INSERT_X = '0';
 export const ATTACH_DEFAULT_INSERT_Y = '0';
+export const ATTACH_DEFAULT_INSERT_Z = '0';
+/** The Uniform Scale box starts unchecked, like the official dialog. */
+export const ATTACH_DEFAULT_UNIFORM_SCALE = false;
 
 /** The typed attach dialog fields. */
 export interface XrefAttachInput {
   readonly name: string;
   readonly path: string;
   readonly overlay: boolean;
-  readonly scale: string;
+  readonly scaleX: string;
+  readonly scaleY: string;
+  readonly scaleZ: string;
+  readonly uniformScale: boolean;
   readonly rotation: string;
   readonly insertX: string;
   readonly insertY: string;
+  readonly insertZ: string;
+}
+
+/** The scale fields that take part in the Uniform Scale link. */
+export interface AttachScaleFields {
+  readonly scaleX: string;
+  readonly scaleY: string;
+  readonly scaleZ: string;
+  readonly uniformScale: boolean;
+}
+
+/**
+ * Toggle Uniform Scale. Checking copies X into Y and Z; unchecking keeps the
+ * current Y/Z so they can be edited independently.
+ */
+export function applyAttachUniformScale(
+  current: AttachScaleFields,
+  uniform: boolean,
+): AttachScaleFields {
+  if (!uniform) return { ...current, uniformScale: false };
+  return { ...current, uniformScale: true, scaleY: current.scaleX, scaleZ: current.scaleX };
+}
+
+/**
+ * Edit one scale field. While Uniform Scale is checked, editing X copies the
+ * new value into Y and Z and edits to Y/Z are ignored (the dialog disables
+ * those inputs). Unchecked, each axis is independent.
+ */
+export function applyAttachScaleValue(
+  current: AttachScaleFields,
+  axis: 'x' | 'y' | 'z',
+  value: string,
+): AttachScaleFields {
+  if (axis === 'x') {
+    return current.uniformScale
+      ? { ...current, scaleX: value, scaleY: value, scaleZ: value }
+      : { ...current, scaleX: value };
+  }
+  if (current.uniformScale) return current;
+  return axis === 'y' ? { ...current, scaleY: value } : { ...current, scaleZ: value };
 }
 
 /** Why Attach is unavailable at all (catalog keys). */
@@ -65,20 +118,26 @@ export type AttachInputRefusalKey =
   | 'references.attach.refusal.path_required'
   | 'references.attach.refusal.path_control'
   | 'references.attach.refusal.path_unquotable'
-  | 'references.attach.refusal.scale_invalid'
+  | 'references.attach.refusal.scale_x_invalid'
+  | 'references.attach.refusal.scale_y_invalid'
+  | 'references.attach.refusal.scale_z_invalid'
   | 'references.attach.refusal.rotation_invalid'
   | 'references.attach.refusal.insert_x_invalid'
   | 'references.attach.refusal.insert_y_invalid'
+  | 'references.attach.refusal.insert_z_invalid'
   | 'references.attach.refusal.invalid_input';
 
 /** Per-field local refusals (`null` when the field can be sent). */
 export interface AttachInputRefusals {
   readonly name: AttachInputRefusalKey | null;
   readonly path: AttachInputRefusalKey | null;
-  readonly scale: AttachInputRefusalKey | null;
+  readonly scaleX: AttachInputRefusalKey | null;
+  readonly scaleY: AttachInputRefusalKey | null;
+  readonly scaleZ: AttachInputRefusalKey | null;
   readonly rotation: AttachInputRefusalKey | null;
   readonly insertX: AttachInputRefusalKey | null;
   readonly insertY: AttachInputRefusalKey | null;
+  readonly insertZ: AttachInputRefusalKey | null;
 }
 
 /** Whether the host command line can safely carry this reference name. */
@@ -124,18 +183,22 @@ export function attachInputRefusals(input: XrefAttachInput): AttachInputRefusals
   return {
     name: attachNameRefusalKey(input.name),
     path: attachPathRefusalKey(input.path),
-    scale: numberRefusalKey(input.scale, 'references.attach.refusal.scale_invalid'),
+    scaleX: numberRefusalKey(input.scaleX, 'references.attach.refusal.scale_x_invalid'),
+    scaleY: numberRefusalKey(input.scaleY, 'references.attach.refusal.scale_y_invalid'),
+    scaleZ: numberRefusalKey(input.scaleZ, 'references.attach.refusal.scale_z_invalid'),
     rotation: numberRefusalKey(input.rotation, 'references.attach.refusal.rotation_invalid'),
     insertX: numberRefusalKey(input.insertX, 'references.attach.refusal.insert_x_invalid'),
     insertY: numberRefusalKey(input.insertY, 'references.attach.refusal.insert_y_invalid'),
+    insertZ: numberRefusalKey(input.insertZ, 'references.attach.refusal.insert_z_invalid'),
   };
 }
 
 /** The first local refusal in field order, or `null` when every field can be sent. */
 export function firstAttachInputRefusal(input: XrefAttachInput): AttachInputRefusalKey | null {
   const refusals = attachInputRefusals(input);
-  return refusals.name ?? refusals.path ?? refusals.scale ?? refusals.rotation
-    ?? refusals.insertX ?? refusals.insertY;
+  return refusals.name ?? refusals.path ?? refusals.scaleX ?? refusals.scaleY
+    ?? refusals.scaleZ ?? refusals.rotation ?? refusals.insertX ?? refusals.insertY
+    ?? refusals.insertZ;
 }
 
 /**
@@ -171,9 +234,10 @@ export function normalizeAttachPath(rawPath: string): string | null {
  * spaces (outer whitespace is trimmed like the host token parser). The command
  * uses the host's canonical option order and omits values equal to the host
  * defaults: `OVERLAY` only for an overlay (attachment is the host default),
- * `SCALE` only when it differs from 1, `ROTATE` only when it differs from 0,
- * and `INSERT x y` only when either coordinate differs from 0. Typed numeric
- * spellings are forwarded unchanged.
+ * `SCALE` only when the scales differ from 1 (`SCALE s` when all three axes are
+ * equal, `SCALE sx sy sz` when they differ), `ROTATE` only when it differs
+ * from 0, and `INSERT x y` / `INSERT x y z` only when a coordinate differs
+ * from 0. Typed numeric spellings are forwarded unchanged.
  */
 export function attachXrefCommand(input: XrefAttachInput): string | null {
   if (firstAttachInputRefusal(input) !== null) return null;
@@ -184,14 +248,22 @@ export function attachXrefCommand(input: XrefAttachInput): string | null {
   if (quotedName === null) return null;
   const parts = [`-XREF ATTACH ${quotedName} "${path}"`];
   if (input.overlay) parts.push('OVERLAY');
-  const scale = input.scale.trim();
-  if (Number(scale) !== 1) parts.push(`SCALE ${scale}`);
+  const scaleTexts = [input.scaleX, input.scaleY, input.scaleZ].map(value => value.trim());
+  const [scaleX, scaleY, scaleZ] = scaleTexts.map(value => Number(value));
+  if (scaleX === scaleY && scaleY === scaleZ) {
+    if (scaleX !== 1) parts.push(`SCALE ${scaleTexts[0]}`);
+  } else {
+    parts.push(`SCALE ${scaleTexts[0]} ${scaleTexts[1]} ${scaleTexts[2]}`);
+  }
   const rotation = input.rotation.trim();
   if (Number(rotation) !== 0) parts.push(`ROTATE ${rotation}`);
   const insertX = input.insertX.trim();
   const insertY = input.insertY.trim();
-  if (Number(insertX) !== 0 || Number(insertY) !== 0) {
-    parts.push(`INSERT ${insertX} ${insertY}`);
+  const insertZ = input.insertZ.trim();
+  if (Number(insertX) !== 0 || Number(insertY) !== 0 || Number(insertZ) !== 0) {
+    parts.push(Number(insertZ) !== 0
+      ? `INSERT ${insertX} ${insertY} ${insertZ}`
+      : `INSERT ${insertX} ${insertY}`);
   }
   return parts.join(' ');
 }

@@ -1,19 +1,20 @@
-// `-XREF DETACH|RELOAD|UNLOAD "<name>"...`,
+// `-XREF DETACH|RELOAD|UNLOAD|BIND "<name>"...`,
 // `-XREF PATH "<name>" "<newpath>"` and
-// `-XREF ATTACH "<name>" "<path>" [ATTACH|OVERLAY] [SCALE s] [ROTATE deg]
-// [INSERT x y]` local admission.
+// `-XREF ATTACH "<name>" "<path>" [ATTACH|OVERLAY] [SCALE s | SCALE sx sy sz]
+// [ROTATE deg] [INSERT x y [z]]` local admission.
 //
-// Mirrors the host's quote-aware write shapes: `DETACH`/`RELOAD`/`UNLOAD` (or
-// their `D`/`R`/`U` abbreviations) plus one or more non-empty names (a name with
-// spaces is one `"quoted"` token), `PATH`/`P` plus exactly a non-empty name and
-// a non-empty new path, or `ATTACH`/`A` plus a non-empty name, a non-empty path
-// and the optional `ATTACH|OVERLAY` type, `SCALE` value, `ROTATE` value and
-// `INSERT` x/y pair. The keywords are case-insensitive; semantics stay on the
-// host: whether the name exists, whether it is nested, the detach cascade, the
-// reload re-read/rollback, the unload status write, the change-path
-// resolve/merge-first update, the attach read/merge and every refusal are the
-// Rust lane's named answers. Bare `-XREF` keeps its existing report funnel and
-// never reaches this predicate.
+// Mirrors the host's quote-aware write shapes: `DETACH`/`RELOAD`/`UNLOAD`/`BIND`
+// (or their `D`/`R`/`U`/`B` abbreviations) plus one or more non-empty names (a
+// name with spaces is one `"quoted"` token), `PATH`/`P` plus exactly a non-empty
+// name and a non-empty new path, or `ATTACH`/`A` plus a non-empty name, a
+// non-empty path and the optional `ATTACH|OVERLAY` type, `SCALE` value (one
+// uniform value or three per-axis values), `ROTATE` value and `INSERT` x/y
+// pair with an optional Z. The keywords are case-insensitive; semantics stay on
+// the host: whether the name exists, whether it is nested, the detach cascade,
+// the reload re-read/rollback, the unload status write, the bind rename/row
+// removal, the change-path resolve/merge-first update, the attach read/merge
+// and every refusal are the Rust lane's named answers. Bare `-XREF` keeps its
+// existing report funnel and never reaches this predicate.
 import { splitQuotedTokens } from './argument-extras-grammar.ts';
 import type { ArgumentSpec } from './argument-spec.ts';
 
@@ -37,9 +38,10 @@ export function isDashXrefArgument(argument: string): boolean {
   const isDetach = option === 'DETACH' || option === 'D';
   const isReload = option === 'RELOAD' || option === 'R';
   const isUnload = option === 'UNLOAD' || option === 'U';
+  const isBind = option === 'BIND' || option === 'B';
   const isPath = option === 'PATH' || option === 'P';
   const isAttach = option === 'ATTACH' || option === 'A';
-  if (!isDetach && !isReload && !isUnload && !isPath && !isAttach) return false;
+  if (!isDetach && !isReload && !isUnload && !isBind && !isPath && !isAttach) return false;
   const validToken = (token: string): boolean =>
     token.trim().length > 0 && !/["\u0000-\u001f\u007f-\u009f]/.test(token);
   // PATH takes exactly a name and a new path: missing or extra tokens are
@@ -51,8 +53,10 @@ export function isDashXrefArgument(argument: string): boolean {
   if (isAttach) {
     // ATTACH takes a name and a path, then optional type/scale/rotation/insert
     // options. Each option appears at most once; a missing value, an unknown
-    // keyword, a duplicated option or a non-finite number is outside the
-    // grammar. The host judges the scale/rotation range and everything else.
+    // keyword, a duplicated option, a two-value SCALE (neither the uniform one
+    // value form nor the per-axis three value form) or a non-finite number is
+    // outside the grammar. The host judges the scale/rotation range and
+    // everything else.
     if (parts.length < 3) return false;
     if (!validToken(parts[1]) || !validToken(parts[2])) return false;
     let typeSeen = false;
@@ -66,24 +70,36 @@ export function isDashXrefArgument(argument: string): boolean {
         if (typeSeen) return false;
         typeSeen = true;
         index += 1;
-      } else if (keyword === 'SCALE' || keyword === 'ROTATE') {
+      } else if (keyword === 'SCALE') {
+        if (scaleSeen) return false;
+        const first = parts[index + 1];
+        if (first === undefined || !isFiniteNumber(first.trim())) return false;
+        let values = 1;
+        while (values < 3) {
+          const next = parts[index + 1 + values];
+          if (next === undefined || !isFiniteNumber(next.trim())) break;
+          values += 1;
+        }
+        if (values === 2) return false;
+        scaleSeen = true;
+        index += 1 + values;
+      } else if (keyword === 'ROTATE') {
+        if (rotateSeen) return false;
         const value = parts[index + 1];
         if (value === undefined || !isFiniteNumber(value.trim())) return false;
-        if (keyword === 'SCALE') {
-          if (scaleSeen) return false;
-          scaleSeen = true;
-        } else {
-          if (rotateSeen) return false;
-          rotateSeen = true;
-        }
+        rotateSeen = true;
         index += 2;
       } else if (keyword === 'INSERT') {
         const x = parts[index + 1];
         const y = parts[index + 2];
         if (insertSeen || x === undefined || y === undefined) return false;
         if (!isFiniteNumber(x.trim()) || !isFiniteNumber(y.trim())) return false;
+        // The optional third value is Z; a non-numeric token after the pair is
+        // the next option keyword, not a Z value.
+        const z = parts[index + 3];
+        const hasZ = z !== undefined && isFiniteNumber(z.trim());
         insertSeen = true;
-        index += 3;
+        index += hasZ ? 4 : 3;
       } else {
         return false;
       }

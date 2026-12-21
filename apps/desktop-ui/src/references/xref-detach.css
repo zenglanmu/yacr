@@ -198,3 +198,186 @@
   min-width: 0;
   font-size: 12px;
 }
+
+/* Attach dialog: official three-column layout (~568px wide). */
+.xref-attach {
+  width: min(568px, 100%);
+}
+
+.xref-attach__body {
+  gap: 7px;
+}
+
+.xref-attach__row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 12px;
+}
+
+.xref-attach__path-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+}
+
+.xref-attach__columns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  align-items: start;
+}
+
+.xref-attach__column {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.xref-attach__group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  margin: 0;
+  padding: 4px 7px 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font-size: 12px;
+}
+
+.xref-attach__group legend {
+  padding: 0 4px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.xref-attach__axis {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.xref-attach__axis label {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.xref-attach__check,
+.xref-attach__radio {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+}
+
+.xref-attach__check.is-disabled {
+  opacity: .55;
+}
+
+.xref-attach__preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 104px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--chrome-1, #fff);
+  color: var(--muted);
+  font-size: 11px;
+  opacity: .55;
+}
+
+.xref-attach__details {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.xref-attach__foot {
+  justify-content: space-between;
+}
+
+.xref-attach__buttons {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.xref-attach__browse,
+.xref-attach__details-toggle,
+.xref-attach__help {
+  padding: 4px 10px;
+  font-size: 12px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--chrome-1, transparent);
+  color: var(--text);
+}
+
+.xref-attach__browse:disabled,
+.xref-attach__help:disabled {
+  opacity: .55;
+}
+
+.xref-attach .xref-detach__confirm {
+  border-color: var(--line);
+}
+
+/* Bind Xrefs confirmation: official Bind Type group + right-column buttons. */
+.xref-bind {
+  width: min(360px, 100%);
+}
+
+.xref-bind__body {
+  gap: 8px;
+}
+
+.xref-bind__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: start;
+}
+
+.xref-bind__buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 88px;
+}
+
+.xref-bind__buttons .xref-detach__confirm,
+.xref-bind__buttons .xref-detach__cancel {
+  width: 100%;
+}
+
+.xref-bind__type {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.xref-bind__type-title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.xref-bind__radio {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.xref-bind__radio.is-disabled {
+  opacity: .55;
+}
+
+.xref-bind .xref-detach__confirm {
+  border-color: var(--line);
+}
