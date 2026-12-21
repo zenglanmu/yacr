@@ -1,11 +1,20 @@
-//! Hosted openings: `DOOR` / `WINDOW` cut one opening into the selected wall.
+//! Hosted openings: `DOOR` / `WINDOW` / `OPENING` cut one opening into the
+//! selected wall.
 //!
 //! The wall is the **selected** `AcDb3dSolid` carrying a `bim` block of category
 //! `wall`; its stored psets are the command's only source for the baseline,
 //! thickness and height, so an opening can never be placed against a guess. One
 //! command = one revision: the wall body is replaced (boolean subtract), the
-//! leaf panel is inserted, and the panel's BIM identity is attached in the same
-//! transaction/undo step.
+//! leaf panel (`DOOR`/`WINDOW`) or the opening's closed boundary marker
+//! (`OPENING`, no leaf) is inserted, and the inserted entity's BIM identity is
+//! attached in the same transaction/undo step.
+//!
+//! `OPENING` is the leaf-less rectangular hosted opening: it reuses the same
+//! wall read, cutter and `Subtract` transaction, and represents the opening as
+//! a closed `AcDbPolyline` rectangle on the wall's near face (a boundary marker,
+//! never a solid body filled into the hole). Curved/arched/elliptical/custom
+//! profiles, freestanding openings and anchoring are not modelled and stay
+//! pending; the typed form accepts only `<offset> <width> <height> <sill>`.
 //!
 //! Everything is a named refusal before the kernel runs: not exactly one
 //! selection, a non-wall entity, a missing pset, an offset outside the wall, or
@@ -25,6 +34,7 @@ use cad_kernel_adapter::{
 pub(crate) enum OpeningKind {
     Door,
     Window,
+    Opening,
 }
 
 impl OpeningKind {
@@ -32,6 +42,7 @@ impl OpeningKind {
         match self {
             OpeningKind::Door => "door",
             OpeningKind::Window => "window",
+            OpeningKind::Opening => "opening",
         }
     }
 
@@ -39,6 +50,7 @@ impl OpeningKind {
         match self {
             OpeningKind::Door => "door",
             OpeningKind::Window => "window",
+            OpeningKind::Opening => "opening",
         }
     }
 
@@ -49,7 +61,18 @@ impl OpeningKind {
             // (width, height, sill)
             OpeningKind::Door => (0.9, 2.1, 0.0),
             OpeningKind::Window => (1.2, 1.5, 0.9),
+            OpeningKind::Opening => (1.0, 1.0, 0.9),
         }
+    }
+
+    /// Only doors and windows carry a leaf panel; `OPENING` is the bare hole.
+    fn has_leaf(self) -> bool {
+        matches!(self, OpeningKind::Door | OpeningKind::Window)
+    }
+
+    /// The typed forms that take a sill: `WINDOW` and `OPENING`.
+    fn takes_sill(self) -> bool {
+        matches!(self, OpeningKind::Window | OpeningKind::Opening)
     }
 }
 
@@ -105,25 +128,17 @@ impl Application {
         let host = read_host(drawing, refs[0].entity, kind)?;
         let length =
             ((host.end.x - host.start.x).powi(2) + (host.end.y - host.start.y).powi(2)).sqrt();
-        let (width, height, sill) = match &command.payload {
-            CommandPayload::Architecture(ArchCommand::Door(input)) => {
-                (input.width, input.height, input.sill)
-            }
-            CommandPayload::Architecture(ArchCommand::Window(input)) => {
-                (input.width, input.height, input.sill)
-            }
-            CommandPayload::None => kind.defaults(),
-            _ => {
+        let input = hosted_input(kind, &command.payload);
+        let (width, height, sill) = match input {
+            Some(input) => (input.width, input.height, input.sill),
+            None if matches!(command.payload, CommandPayload::None) => kind.defaults(),
+            None => {
                 return Err(invalid(
                     &format!("{}.payload", kind.label()),
                     format!(
                         "{} takes <offset> <width> <height>{}",
                         kind.label().to_ascii_uppercase(),
-                        if kind == OpeningKind::Window {
-                            " <sill>"
-                        } else {
-                            ""
-                        }
+                        if kind.takes_sill() { " <sill>" } else { "" }
                     ),
                 ))
             }
@@ -155,11 +170,10 @@ impl Application {
             ));
         }
         // The offset is measured from the wall start to the opening centre.
-        let Some(offset) = (match &command.payload {
-            CommandPayload::None => Some(length * 0.5),
-            CommandPayload::Architecture(ArchCommand::Door(input))
-            | CommandPayload::Architecture(ArchCommand::Window(input)) => Some(input.offset),
-            _ => None,
+        let Some(offset) = (match input {
+            Some(input) => Some(input.offset),
+            None if matches!(command.payload, CommandPayload::None) => Some(length * 0.5),
+            None => None,
         }) else {
             return Err(invalid(
                 &format!("{}.payload", kind.label()),
@@ -262,27 +276,33 @@ impl Application {
         let wall_after =
             crate::app_drawing::solids::solid_body(cut_brep, self.solid_tessellator.as_deref())?;
         // The leaf panel: a thin box in the opening, offset from the wall centre.
-        let panel_curves = opening_footprint(
-            centre,
-            dx,
-            dy,
-            nx,
-            ny,
-            width * 0.5 - PANEL_INSET,
-            PANEL_HALF_THICKNESS,
-        );
-        let panel = self.exact_solid(
-            session,
-            command,
-            &panel_curves,
-            Point3 {
-                x: 0.0,
-                y: 0.0,
-                z: 1.0,
-            },
-            height,
-            kind.label(),
-        )?;
+        // `OPENING` has no leaf, so it skips the panel body entirely and marks
+        // the cut with a closed boundary outline on the wall's near face.
+        let panel = if kind.has_leaf() {
+            let panel_curves = opening_footprint(
+                centre,
+                dx,
+                dy,
+                nx,
+                ny,
+                width * 0.5 - PANEL_INSET,
+                PANEL_HALF_THICKNESS,
+            );
+            Some(self.exact_solid(
+                session,
+                command,
+                &panel_curves,
+                Point3 {
+                    x: 0.0,
+                    y: 0.0,
+                    z: 1.0,
+                },
+                height,
+                kind.label(),
+            )?)
+        } else {
+            None
+        };
         let name = auto_name(drawing, kind.category(), kind.label_upper());
         let mut psets = vec![
             super::pset(
@@ -313,17 +333,37 @@ impl Application {
         let mut wall_after_entity = host.entity.clone();
         wall_after_entity.geometry = SemanticGeometry::Body3d(Box::new(wall_after));
         let panel_id = candidate.allocate_entity_id();
+        let (inserted_geometry, inserted_type_key) = match panel {
+            Some(panel) => (
+                SemanticGeometry::Body3d(Box::new(panel)),
+                crate::app_drawing::solids::SOLID_TYPE_KEY.to_string(),
+            ),
+            None => {
+                let marker = opening_boundary_marker(
+                    centre,
+                    dx,
+                    dy,
+                    nx,
+                    ny,
+                    width,
+                    height,
+                    -host.thickness * 0.5,
+                );
+                let type_key = crate::app_drawing::class_name(&marker).to_string();
+                (marker, type_key)
+            }
+        };
         let panel_entity = DbEntity {
             object: cad_db::DbObject {
                 id: ObjectId(panel_id.0),
-                type_key: crate::app_drawing::solids::SOLID_TYPE_KEY.to_string(),
+                type_key: inserted_type_key,
                 revision: Revision(0),
                 source_handle: None,
             },
             id: panel_id,
             layer: host.entity.layer,
             space: host.entity.space.clone(),
-            geometry: SemanticGeometry::Body3d(Box::new(panel)),
+            geometry: inserted_geometry,
             draw_order: host.entity.draw_order.saturating_add(1),
         };
         let change_set = candidate.apply_entity_changes_with_bim(
@@ -387,6 +427,7 @@ impl OpeningKind {
         match self {
             OpeningKind::Door => "Door",
             OpeningKind::Window => "Window",
+            OpeningKind::Opening => "Opening",
         }
     }
 }
@@ -417,6 +458,56 @@ fn opening_footprint(
         BrepCurve::Line { start: c, end: d },
         BrepCurve::Line { start: d, end: a },
     ]
+}
+
+/// The closed rectangular boundary marker of a leaf-less opening: the outline
+/// of the cut in the plane parallel to the wall baseline, offset `across` from
+/// the baseline (the wall's near face for `OPENING`). It is a closed
+/// `AcDbPolyline`, never a filled solid.
+fn opening_boundary_marker(
+    centre: Point3,
+    dx: f64,
+    dy: f64,
+    nx: f64,
+    ny: f64,
+    width: f64,
+    height: f64,
+    across: f64,
+) -> SemanticGeometry {
+    let corner = |along: f64, z: f64| Point3 {
+        x: centre.x + dx * along + nx * across,
+        y: centre.y + dy * along + ny * across,
+        z,
+    };
+    let bottom = centre.z;
+    let top = centre.z + height;
+    SemanticGeometry::Polyline {
+        points: vec![
+            corner(-width * 0.5, bottom),
+            corner(width * 0.5, bottom),
+            corner(width * 0.5, top),
+            corner(-width * 0.5, top),
+        ],
+        bulges: Vec::new(),
+        closed: true,
+        width: 0.0,
+    }
+}
+
+/// The typed payload that matches this hosting kind; another kind's payload is
+/// refused by name rather than reinterpreted.
+fn hosted_input<'a>(
+    kind: OpeningKind,
+    payload: &'a CommandPayload,
+) -> Option<&'a HostedOpeningInput> {
+    match (kind, payload) {
+        (OpeningKind::Door, CommandPayload::Architecture(ArchCommand::Door(input)))
+        | (OpeningKind::Window, CommandPayload::Architecture(ArchCommand::Window(input)))
+        | (OpeningKind::Opening, CommandPayload::Architecture(ArchCommand::Opening(input))) => {
+            Some(input)
+        }
+        _ => None,
+    }
 }
 
 /// Read the selected wall's stored baseline, thickness, base and height.

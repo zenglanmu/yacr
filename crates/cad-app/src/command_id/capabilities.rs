@@ -167,6 +167,7 @@ impl CommandId {
                 | Self::Elevation
                 | Self::Door
                 | Self::Window
+                | Self::Opening
                 | Self::Floor
                 | Self::Roof
                 | Self::Ceiling

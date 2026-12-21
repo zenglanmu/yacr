@@ -279,6 +279,7 @@ impl CadSession {
             super::super::commands::ELEVATION_SELECTOR => self.elevation_argument(argument, text),
             super::super::commands::DOOR_SELECTOR => self.door_argument(argument, text),
             super::super::commands::WINDOW_SELECTOR => self.window_argument(argument, text),
+            super::super::commands::OPENING_SELECTOR => self.opening_argument(argument, text),
             super::super::commands::FLOOR_SELECTOR => self.slab_argument(argument, text, true),
             super::super::commands::ROOF_SELECTOR => self.slab_argument(argument, text, false),
             super::super::commands::BEAM_SELECTOR => self.member_argument(argument, text, false),

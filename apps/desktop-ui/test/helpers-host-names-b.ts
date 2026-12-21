@@ -146,7 +146,7 @@ export const HOST_NAMES_TAIL: string[] = [
   'THICKEN',
   // The BIM architecture/datum/view selectors (WALL/LEVEL/GRIDLINE/ROOM),
   // the named elevation view and the reference-plane datum.
-  'WALL', 'LEVEL', 'GRIDLINE', 'ROOM', 'ELEVATION', 'DOOR', 'WINDOW', 'FLOOR', 'ROOF',
+  'WALL', 'LEVEL', 'GRIDLINE', 'ROOM', 'ELEVATION', 'DOOR', 'WINDOW', 'OPENING', 'FLOOR', 'ROOF',
   'BEAM', 'BRACE', 'COLUMN', 'DATUMPLANE',
   // BIM expansion: circulation, ceiling, foundation, MEP runs and named regions.
   'CEILING', 'STAIR', 'RAMP', 'FOOTING', 'DUCT', 'CABLETRAY', 'PIPE', 'CONDUIT',

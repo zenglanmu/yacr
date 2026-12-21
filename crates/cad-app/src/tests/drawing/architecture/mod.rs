@@ -10,6 +10,7 @@ use super::extrude_profile::{with_modeler, ExtrudeCall};
 use super::*;
 
 mod levels;
+mod openings;
 use crate::app_arch::{real_property, text_property};
 use crate::tests::inquiry::app_from_builder;
 use cad_db::{BimElement, BimValue};

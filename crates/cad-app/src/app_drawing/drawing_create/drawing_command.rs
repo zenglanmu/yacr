@@ -60,6 +60,9 @@ impl Application {
             CommandId::Window => {
                 self.host_opening(session, command, crate::app_arch::OpeningKind::Window)
             }
+            CommandId::Opening => {
+                self.host_opening(session, command, crate::app_arch::OpeningKind::Opening)
+            }
             CommandId::Floor => self.build_slab(session, command, crate::app_arch::SlabKind::Floor),
             CommandId::Roof => self.build_slab(session, command, crate::app_arch::SlabKind::Roof),
             CommandId::Ceiling => {

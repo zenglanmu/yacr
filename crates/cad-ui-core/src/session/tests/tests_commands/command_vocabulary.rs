@@ -112,6 +112,7 @@ command_selector_contract! {
     Elevation => "ELEVATION",
     Door => "DOOR",
     Window => "WINDOW",
+    Opening => "OPENING",
     Floor => "FLOOR",
     Roof => "ROOF",
     Beam => "BEAM",
