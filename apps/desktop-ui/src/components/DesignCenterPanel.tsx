@@ -1,16 +1,19 @@
 // DesignCenter folders float (`ADCENTER` / `ADCNAVIGATE <path>` / `ADCCLOSE`).
 //
-// This is the read-only local folder browser slice: a path field, Up / Refresh
-// and a list of the real entries the host returned through
-// `cad_designcenter_folder`. Folders can be entered; files are listed as plain
-// items (no thumbnail, no content index, no insert, no redefine, no second
-// window). History lists the locations visited during this session only.
+// This is the read-only local folder browser plus the drawing content index: a
+// path field, Up / Refresh and a list of the real entries the host returned
+// through `cad_designcenter_folder`. Folders can be entered; files can be
+// selected and inspected read-only through `cad_designcenter_content`, which
+// shows the drawing's real blocks, layers, linetypes, text styles and dimension
+// styles parsed from a temporary import. No thumbnail, no insert, no redefine,
+// no second window. History lists the locations visited during this session
+// only.
 //
 // What is deliberately missing is said out loud: Insert, Redefine, Search and
 // Favorites stay disabled with the pending note, the Open Drawings tab is a
 // disabled placeholder (this build has one document), and the footer names the
 // unmodelled parts. Host refusals are shown verbatim: the panel never turns a
-// failed read into an empty folder.
+// failed read into an empty folder or an empty content index.
 //
 // Non-modal chrome float like the Tool Palettes panel: no backdrop, no focus
 // trap, initial focus + Escape through the shared `useSurfacePanelFocus` hook,
@@ -24,16 +27,24 @@ import { useSurfacePanelFocus } from './surface-focus.ts';
 import {
   DESIGN_CENTER_PENDING_ACTIONS,
   DESIGN_CENTER_TABS,
+  designCenterContentTotal,
   designCenterEntryKindKey,
   designCenterEntrySizeText,
+  designCenterFlagText,
+  designCenterHexColor,
   designCenterHistorySnapshot,
   joinDesignCenterPath,
+  readDesignCenterContent,
   readDesignCenterFolder,
   recordDesignCenterLocation,
   sortDesignCenterEntries,
   subscribeDesignCenterHistory,
 } from '../tools/design-center.ts';
-import type { DesignCenterFolderAnswer, DesignCenterTabId } from '../tools/design-center.ts';
+import type {
+  DesignCenterContentAnswer,
+  DesignCenterFolderAnswer,
+  DesignCenterTabId,
+} from '../tools/design-center.ts';
 import './design-center.css';
 
 interface DesignCenterPanelProps {
@@ -45,6 +56,7 @@ interface DesignCenterPanelProps {
 }
 
 type FolderPhase = 'idle' | 'loading' | 'ready' | 'error';
+type ContentPhase = 'idle' | 'loading' | 'ready' | 'error';
 
 function reasonText(error: unknown): string {
   return error instanceof Error ? error.message : String(error ?? '');
@@ -59,17 +71,29 @@ export function DesignCenterPanel({
   const { panelRef } = useSurfacePanelFocus(onClose);
   const pathInputRef = useRef<HTMLInputElement | null>(null);
   const requestSeq = useRef(0);
+  const contentSeq = useRef(0);
   const [tab, setTab] = useState<DesignCenterTabId>('folders');
   const [pathInput, setPathInput] = useState(requestPath ?? '');
   const [phase, setPhase] = useState<FolderPhase>('idle');
   const [current, setCurrent] = useState<DesignCenterFolderAnswer | null>(null);
   const [hostError, setHostError] = useState('');
   const [inputError, setInputError] = useState<string | null>(null);
+  const [selectedPath, setSelectedPath] = useState<string | null>(null);
+  const [contentPhase, setContentPhase] = useState<ContentPhase>('idle');
+  const [content, setContent] = useState<DesignCenterContentAnswer | null>(null);
+  const [contentError, setContentError] = useState('');
   const history = useSyncExternalStore(
     subscribeDesignCenterHistory,
     designCenterHistorySnapshot,
     designCenterHistorySnapshot,
   );
+
+  function clearContent(): void {
+    contentSeq.current += 1;
+    setContent(null);
+    setContentPhase('idle');
+    setContentError('');
+  }
 
   async function load(rawPath: string): Promise<void> {
     const trimmed = rawPath.trim();
@@ -79,6 +103,8 @@ export function DesignCenterPanel({
       return;
     }
     setInputError(null);
+    setSelectedPath(null);
+    clearContent();
     const seq = requestSeq.current + 1;
     requestSeq.current = seq;
     setPhase('loading');
@@ -96,6 +122,51 @@ export function DesignCenterPanel({
       setHostError(reasonText(reason));
       setPhase('error');
     }
+  }
+
+  async function inspectContent(rawPath: string): Promise<void> {
+    const trimmed = rawPath.trim();
+    if (trimmed.length === 0) {
+      setInputError(t('design_center.path_required'));
+      return;
+    }
+    setInputError(null);
+    const seq = contentSeq.current + 1;
+    contentSeq.current = seq;
+    setSelectedPath(trimmed);
+    setContentPhase('loading');
+    setContentError('');
+    try {
+      const answer = await readDesignCenterContent(invoke, trimmed);
+      if (contentSeq.current !== seq) return;
+      setContent(answer);
+      setSelectedPath(answer.path);
+      setContentPhase('ready');
+    } catch (reason) {
+      if (contentSeq.current !== seq) return;
+      setContent(null);
+      setContentError(reasonText(reason));
+      setContentPhase('error');
+    }
+  }
+
+  function inspectSelected(): void {
+    if (selectedPath !== null) {
+      void inspectContent(selectedPath);
+      return;
+    }
+    const trimmed = pathInput.trim();
+    if (trimmed.length === 0) {
+      setInputError(t('design_center.path_required'));
+      return;
+    }
+    void inspectContent(trimmed);
+  }
+
+  function selectFile(name: string): void {
+    if (current === null) return;
+    setSelectedPath(joinDesignCenterPath(current.path, name));
+    clearContent();
   }
 
   useEffect(() => {
@@ -143,6 +214,10 @@ export function DesignCenterPanel({
   const entries = current === null ? [] : sortDesignCenterEntries(current.entries);
   const pendingTitle = t('design_center.pending.note');
   const busy = phase === 'loading';
+  const contentBusy = contentPhase === 'loading';
+  const yes = t('design_center.content.yes');
+  const no = t('design_center.content.no');
+  const unavailable = t('design_center.size.unavailable');
 
   return (
     <aside
@@ -232,6 +307,14 @@ export function DesignCenterPanel({
             <Button
               type="button"
               size="xs"
+              disabled={busy || contentBusy || (selectedPath === null && pathInput.trim().length === 0)}
+              onClick={inspectSelected}
+            >
+              {t('design_center.content.inspect')}
+            </Button>
+            <Button
+              type="button"
+              size="xs"
               disabled={busy || current === null || current.parent === null}
               onClick={goUp}
             >
@@ -287,35 +370,242 @@ export function DesignCenterPanel({
                       </tr>
                     </thead>
                     <tbody>
-                      {entries.map((entry, index) => (
-                        <tr key={`${entry.name}:${index}`}>
-                          <th scope="row">
-                            {entry.isDirectory ? (
-                              <button
-                                type="button"
-                                className="design-center__entry design-center__entry--folder"
-                                title={t('design_center.enter_folder')}
-                                onClick={() => enterFolder(entry.name)}
-                              >
-                                {entry.name}
-                              </button>
-                            ) : (
-                              <span
-                                className="design-center__entry design-center__entry--file"
-                                title={t('design_center.pending.file_open')}
-                              >
-                                {entry.name}
-                              </span>
-                            )}
-                          </th>
-                          <td>{t(designCenterEntryKindKey(entry.isDirectory))}</td>
-                          <td>{designCenterEntrySizeText(entry.size, t('design_center.size.unavailable'))}</td>
-                        </tr>
-                      ))}
+                      {entries.map((entry, index) => {
+                        const entryPath = joinDesignCenterPath(current.path, entry.name);
+                        return (
+                          <tr key={`${entry.name}:${index}`}>
+                            <th scope="row">
+                              {entry.isDirectory ? (
+                                <button
+                                  type="button"
+                                  className="design-center__entry design-center__entry--folder"
+                                  title={t('design_center.enter_folder')}
+                                  onClick={() => enterFolder(entry.name)}
+                                >
+                                  {entry.name}
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  className={entryPath === selectedPath
+                                    ? 'design-center__entry design-center__entry--file is-selected'
+                                    : 'design-center__entry design-center__entry--file'}
+                                  title={t('design_center.pending.file_open')}
+                                  onClick={() => selectFile(entry.name)}
+                                >
+                                  {entry.name}
+                                </button>
+                              )}
+                            </th>
+                            <td>{t(designCenterEntryKindKey(entry.isDirectory))}</td>
+                            <td>{designCenterEntrySizeText(entry.size, t('design_center.size.unavailable'))}</td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
               )}
+
+              <section
+                className="design-center__content"
+                data-testid="design-center-content"
+                aria-label={t('design_center.content.title')}
+              >
+                <div className="design-center__content-head">
+                  <h3 className="design-center__section-title">{t('design_center.content.title')}</h3>
+                  <p className="design-center__note">{t('design_center.content.hint')}</p>
+                  {selectedPath !== null ? (
+                    <p className="design-center__selected" title={selectedPath}>
+                      {t('design_center.content.selected', { path: selectedPath })}
+                    </p>
+                  ) : null}
+                </div>
+
+                {contentPhase === 'loading' ? (
+                  <p className="design-center__status" role="status">{t('design_center.content.loading')}</p>
+                ) : null}
+
+                {contentPhase === 'error' ? (
+                  <div className="design-center__error" role="alert" data-testid="design-center-content-error">
+                    <p>{t('design_center.content.error.host_refusal')}</p>
+                    <pre className="design-center__reason">{contentError}</pre>
+                  </div>
+                ) : null}
+
+                {contentPhase === 'ready' && content !== null ? (
+                  <div className="design-center__content-body">
+                    <p className="design-center__count" role="status">
+                      {t('design_center.content.format', { format: content.format.toUpperCase() })}
+                    </p>
+                    {content.truncated ? (
+                      <p className="design-center__note" role="status">{t('design_center.content.truncated')}</p>
+                    ) : null}
+                    {designCenterContentTotal(content.counts) === 0 ? (
+                      <p className="quick-view__empty">{t('design_center.content.empty')}</p>
+                    ) : (
+                      <div className="design-center__content-sections">
+                        <section className="design-center__content-section" data-testid="design-center-content-blocks">
+                          <h4>
+                            {t('design_center.content.blocks')}
+                            <span className="design-center__count">{content.counts.blocks}</span>
+                          </h4>
+                          {content.blocks.length === 0 ? (
+                            <p className="quick-view__empty">{t('design_center.content.empty.blocks')}</p>
+                          ) : (
+                            <table className="design-center__grid">
+                              <thead>
+                                <tr>
+                                  <th scope="col">{t('design_center.content.column.name')}</th>
+                                  <th scope="col">{t('design_center.content.column.members')}</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {content.blocks.map((block, index) => (
+                                  <tr key={`${block.name}:${index}`}>
+                                    <th scope="row">{block.name}</th>
+                                    <td>{block.memberCount}</td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          )}
+                        </section>
+
+                        <section className="design-center__content-section" data-testid="design-center-content-layers">
+                          <h4>
+                            {t('design_center.content.layers')}
+                            <span className="design-center__count">{content.counts.layers}</span>
+                          </h4>
+                          {content.layers.length === 0 ? (
+                            <p className="quick-view__empty">{t('design_center.content.empty.layers')}</p>
+                          ) : (
+                            <table className="design-center__grid">
+                              <thead>
+                                <tr>
+                                  <th scope="col">{t('design_center.content.column.name')}</th>
+                                  <th scope="col">{t('design_center.content.column.visible')}</th>
+                                  <th scope="col">{t('design_center.content.column.locked')}</th>
+                                  <th scope="col">{t('design_center.content.column.color')}</th>
+                                  <th scope="col">{t('design_center.content.column.linetype')}</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {content.layers.map((layer, index) => (
+                                  <tr key={`${layer.name}:${index}`}>
+                                    <th scope="row">{layer.name}</th>
+                                    <td>{designCenterFlagText(layer.visible, yes, no, unavailable)}</td>
+                                    <td>{designCenterFlagText(layer.locked, yes, no, unavailable)}</td>
+                                    <td>{designCenterHexColor(layer.colorRgb)}</td>
+                                    <td>{layer.linetype}</td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          )}
+                        </section>
+
+                        <section className="design-center__content-section" data-testid="design-center-content-linetypes">
+                          <h4>
+                            {t('design_center.content.linetypes')}
+                            <span className="design-center__count">{content.counts.linetypes}</span>
+                          </h4>
+                          {content.linetypes.length === 0 ? (
+                            <p className="quick-view__empty">{t('design_center.content.empty.linetypes')}</p>
+                          ) : (
+                            <table className="design-center__grid">
+                              <thead>
+                                <tr>
+                                  <th scope="col">{t('design_center.content.column.name')}</th>
+                                  <th scope="col">{t('design_center.content.column.pattern')}</th>
+                                  <th scope="col">{t('design_center.content.column.complex')}</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {content.linetypes.map((linetype, index) => (
+                                  <tr key={`${linetype.name}:${index}`}>
+                                    <th scope="row">{linetype.name}</th>
+                                    <td>
+                                      {linetype.pattern.length === 0
+                                        ? t('design_center.content.continuous')
+                                        : linetype.pattern.map(element => String(element)).join(', ')}
+                                    </td>
+                                    <td>{designCenterFlagText(linetype.complex, yes, no, unavailable)}</td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          )}
+                        </section>
+
+                        <section className="design-center__content-section" data-testid="design-center-content-textstyles">
+                          <h4>
+                            {t('design_center.content.text_styles')}
+                            <span className="design-center__count">{content.counts.textStyles}</span>
+                          </h4>
+                          {content.textStyles.length === 0 ? (
+                            <p className="quick-view__empty">{t('design_center.content.empty.text_styles')}</p>
+                          ) : (
+                            <table className="design-center__grid">
+                              <thead>
+                                <tr>
+                                  <th scope="col">{t('design_center.content.column.name')}</th>
+                                  <th scope="col">{t('design_center.content.column.fonts')}</th>
+                                  <th scope="col">{t('design_center.content.column.height')}</th>
+                                  <th scope="col">{t('design_center.content.column.annotative')}</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {content.textStyles.map((style, index) => (
+                                  <tr key={`${style.name}:${index}`}>
+                                    <th scope="row">{style.name}</th>
+                                    <td>{style.fonts.length === 0 ? unavailable : style.fonts.join(', ')}</td>
+                                    <td>{style.height === null ? unavailable : String(style.height)}</td>
+                                    <td>{designCenterFlagText(style.annotative, yes, no, unavailable)}</td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          )}
+                        </section>
+
+                        <section className="design-center__content-section" data-testid="design-center-content-dimstyles">
+                          <h4>
+                            {t('design_center.content.dim_styles')}
+                            <span className="design-center__count">{content.counts.dimStyles}</span>
+                          </h4>
+                          {content.dimStyles.length === 0 ? (
+                            <p className="quick-view__empty">{t('design_center.content.empty.dim_styles')}</p>
+                          ) : (
+                            <table className="design-center__grid">
+                              <thead>
+                                <tr>
+                                  <th scope="col">{t('design_center.content.column.name')}</th>
+                                  <th scope="col">{t('design_center.content.column.text_height')}</th>
+                                  <th scope="col">{t('design_center.content.column.arrow_size')}</th>
+                                  <th scope="col">{t('design_center.content.column.scale')}</th>
+                                  <th scope="col">{t('design_center.content.column.text_style')}</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {content.dimStyles.map((style, index) => (
+                                  <tr key={`${style.name}:${index}`}>
+                                    <th scope="row">{style.name}</th>
+                                    <td>{String(style.textHeight)}</td>
+                                    <td>{String(style.arrowSize)}</td>
+                                    <td>{String(style.scale)}</td>
+                                    <td>{style.textStyle}</td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          )}
+                        </section>
+                      </div>
+                    )}
+                  </div>
+                ) : null}
+              </section>
             </>
           ) : null}
         </section>

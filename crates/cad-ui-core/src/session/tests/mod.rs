@@ -23,6 +23,7 @@ mod tests_command_log;
 mod tests_commands;
 mod tests_constraint_arguments;
 mod tests_design_center;
+mod tests_design_center_content;
 mod tests_display;
 mod tests_dsd;
 mod tests_explode;
