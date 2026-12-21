@@ -9,14 +9,17 @@
 // Real host paths: the tree and property panel read `cad_status.views[]`
 // (`tables/views.json`) plus the active drawing space; Save current view sends
 // `NEWVIEW <name>`, Set Current sends `VIEW RESTORE <name>`, and Delete
-// sends `VIEW DELETE <name>` after an inline confirmation. Camera, animation,
-// clipping and the other unprojected fields have no host projection and are
-// listed as disabled, clearly marked pending placeholders. Update Layers, Edit
-// Boundaries..., Apply and Help are disabled pending actions. New... opens the
-// New View / Shot Properties shell, whose fields (except the local View name
-// draft) are disabled and whose OK is disabled because no host create-view
-// model backs those settings. Named view commands apply immediately; OK and
-// Cancel both close the manager.
+// sends `VIEW DELETE <name>` after an inline confirmation. A saved row's stored
+// camera (eye/target/up, projection, orthographic scale or perspective FOV),
+// plan work plane and optional plan view range are projected by the host and
+// shown read-only: the camera rows and a stored-data group display those real
+// values, while fields absent from the saved-view model (height/width, lens
+// length, animation, clipping, …) stay disabled and say they are not stored.
+// Update Layers, Edit Boundaries..., Apply and Help are disabled pending
+// actions. New... opens the New View / Shot Properties shell, whose fields
+// (except the local View name draft) are disabled and whose OK is disabled
+// because no host create-view model backs those settings. Named view commands
+// apply immediately; OK and Cancel both close the manager.
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons.tsx';
@@ -30,16 +33,22 @@ import {
   namedViewCurrentValueKey,
   namedViewDeleteCommand,
   namedViewNameErrorKey,
+  namedViewPendingKey,
   namedViewPropertyValue,
   namedViewRestoreCommand,
   namedViewSaveCommand,
   namedViewSelected,
   namedViewSelectionIs,
   namedViewSpaceKey,
+  namedViewStoredRows,
   namedViewTree,
   newViewTabStep,
 } from '../cad/named-views.ts';
-import type { NamedViewSelection, NewViewTabId } from '../cad/named-views.ts';
+import type {
+  NamedViewPropertyValue,
+  NamedViewSelection,
+  NewViewTabId,
+} from '../cad/named-views.ts';
 import './named-views.css';
 
 export interface NamedViewsDialogProps {
@@ -57,6 +66,21 @@ const FOCUSABLE = [
 
 function reasonText(error: unknown): string {
   return error instanceof Error ? error.message : String(error ?? '');
+}
+
+/** Render one resolved property value; pending rows name the exact missing reason. */
+function propertyValueText(
+  value: NamedViewPropertyValue,
+  t: (key: string) => string,
+): React.ReactNode {
+  if (value.kind === 'text') return value.text;
+  if (value.kind === 'key') return t(value.key);
+  const key = namedViewPendingKey(value.reason);
+  return (
+    <span className="named-views__pending-value" title={t(key)}>
+      {t(key)}
+    </span>
+  );
 }
 
 function trapTabKey(event: KeyboardEvent, node: HTMLElement | null): void {
@@ -233,6 +257,11 @@ export function NamedViewsDialog({ onClose }: NamedViewsDialogProps) {
                 </span>
               </p>
               <p className="named-views__hint">{t('named_views.hint')}</p>
+              {!hasDocument ? (
+                <p className="named-views__pending-note" data-pending="true">
+                  {t('named_views.no_document')}
+                </p>
+              ) : null}
               <div className="named-views__top">
                 <div className="named-views__left">
                   <label className="named-views__filter">
@@ -337,25 +366,36 @@ export function NamedViewsDialog({ onClose }: NamedViewsDialogProps) {
                                 aria-disabled={pending ? true : undefined}
                               >
                                 <th scope="row">{t(row.labelKey)}</th>
-                                <td>
-                                  {value.kind === 'text'
-                                    ? value.text
-                                    : value.kind === 'key'
-                                      ? t(value.key)
-                                      : (
-                                        <span
-                                          className="named-views__pending-value"
-                                          title={t('named_views.pending.value')}
-                                        >
-                                          {t('named_views.pending.value')}
-                                        </span>
-                                      )}
-                                </td>
+                                <td>{propertyValueText(value, t)}</td>
                               </tr>
                             );
                           })}
                         </React.Fragment>
                       ))}
+                      <tr className="named-views__group-row" data-property-group="stored">
+                        <th scope="colgroup" colSpan={2}>{t('named_views.stored.title')}</th>
+                      </tr>
+                      {selectedView === null ? (
+                        <tr className="is-pending" data-stored-property="none">
+                          <td colSpan={2}>{t('named_views.stored.select_view')}</td>
+                        </tr>
+                      ) : (
+                        namedViewStoredRows(selectedView).map(row => {
+                          const rowPending = row.value.kind === 'pending';
+                          return (
+                            <tr
+                              key={row.key}
+                              className={rowPending ? 'is-pending' : ''}
+                              data-stored-property={row.key}
+                              data-pending={rowPending ? 'true' : undefined}
+                              aria-disabled={rowPending ? true : undefined}
+                            >
+                              <th scope="row">{t(row.labelKey)}</th>
+                              <td>{propertyValueText(row.value, t)}</td>
+                            </tr>
+                          );
+                        })
+                      )}
                     </tbody>
                   </table>
                 </div>

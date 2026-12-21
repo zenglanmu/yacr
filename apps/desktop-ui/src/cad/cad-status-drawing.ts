@@ -1,6 +1,6 @@
 // The status blocks of the open drawing: layouts, references, blocks, groups,
 // images, the carrier profile and the performance metrics.
-import type { WorldPoint } from './cad-status-types.ts';
+import type { CadViewRange, WorldPoint } from './cad-status-types.ts';
 
 /** The closed set of external-reference states the host can report. */
 export type CadReferenceKind =
@@ -705,7 +705,36 @@ export interface CadBimFamilyStatus {
   readonly types: readonly CadBimFamilyTypeStatus[];
 }
 
-/** One document named view (`cad_status.views[]`). */
+/** One saved view's stored camera (`cad_status.views[].camera`). */
+export interface CadViewCameraStatus {
+  /** Camera eye point in world coordinates. */
+  readonly eye: WorldPoint;
+  /** Camera target point in world coordinates. */
+  readonly target: WorldPoint;
+  /** Camera up hint in world coordinates. */
+  readonly up: WorldPoint;
+  /** The stored projection kind. */
+  readonly projection: 'orthographic' | 'perspective';
+  /** Orthographic world units per logical pixel; only for orthographic cameras. */
+  readonly orthoScale?: number;
+  /** Perspective full vertical field of view in radians; only for perspective cameras. */
+  readonly perspectiveFovRadians?: number;
+}
+
+/** One saved view's stored plan work plane (`cad_status.views[].workPlane`). */
+export interface CadViewWorkPlaneStatus {
+  readonly origin: WorldPoint;
+  readonly u: WorldPoint;
+  readonly v: WorldPoint;
+}
+
+/**
+ * One document named view (`cad_status.views[]`).
+ *
+ * `camera`, `workPlane` and `viewRange` are additive read-back fields of the
+ * same stored row. They are optional because an older host omits them; an
+ * absent value is reported as "not projected", never replaced by a default.
+ */
 export interface CadViewStatus {
   /** The stored view name (trimmed, non-empty). */
   readonly name: string;
@@ -713,4 +742,10 @@ export interface CadViewStatus {
   readonly is3d: boolean;
   /** The drawing space the view was saved in. */
   readonly space: 'model' | 'paper' | 'block';
+  /** The stored camera; absent on an older host. */
+  readonly camera?: CadViewCameraStatus | null;
+  /** The stored plan work plane; absent on an older host. */
+  readonly workPlane?: CadViewWorkPlaneStatus | null;
+  /** The stored plan view range; absent for a 3D view, a pre-range row or an older host. */
+  readonly viewRange?: CadViewRange | null;
 }

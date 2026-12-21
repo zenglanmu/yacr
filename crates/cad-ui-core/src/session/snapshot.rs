@@ -165,23 +165,17 @@ impl CadSession {
             .as_deref()
             .map(|database| database.groups().map(CadGroupStatus::from_group).collect())
             .unwrap_or_default();
-        // The document's named views (`tables/views.json`), in table order. The
-        // project browser lists them and restores one through `VIEW RESTORE`.
+        // The document's named views (`tables/views.json`), in table order. Each
+        // row projects its stored identity plus the stored camera, plan work
+        // plane and optional plan view range; the project browser lists them and
+        // restores one through `VIEW RESTORE`.
         let views: Vec<CadViewStatus> = drawing
             .as_deref()
             .map(|database| {
                 database
                     .named_views()
                     .views()
-                    .map(|view| CadViewStatus {
-                        name: view.name.clone(),
-                        is_3d: view.is_3d,
-                        space: match view.space {
-                            SpaceId::Model => "model".to_string(),
-                            SpaceId::Paper(_) => "paper".to_string(),
-                            SpaceId::Block(_) => "block".to_string(),
-                        },
-                    })
+                    .map(CadViewStatus::from_named_view)
                     .collect()
             })
             .unwrap_or_default();
