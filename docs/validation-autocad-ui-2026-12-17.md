@@ -5709,3 +5709,37 @@ XREF ATTACH UI 未接（仅 host/文法）；XREF Bind 仍 pending；View Manage
 
 边界：见各 lane 报告；本轮无新截图；子智能体未运行构建/测试，验证均由 lead 执行；**FORMAT_MINOR 73→74（ATTDEF 多行）**；XREF Attach UI 为最小表单（无 Preview/多轴 scale/Path type/Block Unit）；XREF BIND 仅 loaded 直接引用、冲突 `_n`、`-XREF INSERT` 未实现、面板未接；
 View Manager Apply 仍 disabled；ATTDEF 多行 R2010 依赖 acadrust ACAD_MLATT 往返；UI parity 多项（Options/Drafting/View Manager shell/ATTDEF 版式/管理器宽度）列入下轮。
+
+## 114. 第一百一十一轮（2026-12-21，worktree 5 并发）：UI 像素/控件 parity 五赛道（Options、Drafting、View Manager、ATTDEF、样式管理器）
+
+- **Options System/Profiles/Files 版式（TS，无 minor）**：新增 `OptionsPendingView.tsx`；System 改为官方两列 group box（左 Hardware Acceleration/Current Pointing Device/Layout Regen Options，右 General Options/Help/InfoCenter/Security/dbConnect Options）；
+  `Current System Pointing Device` 改下拉、`Accept input from:` 改单选组、`Balloon Notifications` 改按钮（按官方截图）；Profiles 去掉页内 Current profile，改 Available profiles + 右侧竖排 7 个禁用动作（不伪造 profile）；
+  Files 保留 28 组顺序、按钮右侧竖排 6 个（去重复 Browse）、保留真实 fonts 行；移除 PendingReference 徽标/“Official reference default”/虚线参考卡片/长开发说明；其它 7 页 omitted 提示中性化；头部 profile 显示 Unavailable/当前不可用（不伪造 `<<Unnamed Profile>>`）；
+  i18n 清 21 旧键/中性化；测试更新（System 两列/控件 kind/Profiles/Files 无开发口吻）。
+- **Drafting Settings Snap/Grid 版式（TS，无 minor）**：官方两列（顶行 Snap On 左/Grid On 右；左 Snap spacing/Polar spacing/Snap type；右 Grid style/Grid spacing/Grid behavior）；删除重复 Snap spacing X/Y/Equal 与错写 “Snap style” 组；
+  移除页面 Apply（OK 唯一提交 SETVAR SNAPUNIT/POLARDIST）；Polar distance 在已知 SNAPTYPE=0 时真实禁用（`polarDistanceLockedByGridSnap`），写入门禁保持原逻辑；
+  Snap X 真实可编辑、Y 只读镜像同值、Equal 禁用并短中性说明（SNAPUNIT X/Y 独立值未建模，不伪造）；未建模 Grid 项 disabled+短 “Currently unavailable”；去掉顶部 hint/boundary；
+  宽度 620→500；i18n 增 3 键/删 8 旧键；测试更新。
+- **View Manager shell 精简（TS，无 minor）**：按官方 587×388 重排：`Current View: Current` + Views fieldset 左树/中属性表/右动作列（Set Current/New.../Update Layers/Edit Boundaries/Delete），底部 OK/Cancel/Apply/Help；
+  移除搜索框、长 hint、Current—Model space 值、行 2D/3D·空间 badge、Stored camera and view data 12 行组、底部 View name/Save current view 表单、ok_note/“Changes apply immediately.”；保存走 New...（已接 VIEW SAVE）；Set Current/Delete/New 真实动作保留；
+  Apply 仍 disabled+中性原因；Update Layers/Edit Boundaries/Help 短中性 pending；CSS width min(587px)、max-height 388；i18n 删 14 旧键/中性化；测试更新。
+- **Attribute Definition 对话版式（TS，无 minor）**：官方两列：左 Mode（Invisible/Constant/Verify/Preset/Lock position/Multiple lines 6 真实开关）+ Insertion Point；右 Attribute（Tag/Prompt/Default + Block 目标保留在组末）+ Text Settings；
+  Justification 合并为单个 12 项下拉（hAlign×vAlign → `JUSTIFY h v`），移除水平/垂直两个下拉；Boundary width 仅 Multiple lines 勾选时可用（未勾选不校验/不发 WRAP；勾选后真实发 WRAP+MULTILINE ON）；
+  移除 Width factor/Oblique/命令预览/host_verdict 长说明/pending.insertion 等开发口吻；Height 改 Text height；`Specify on-screen`/`Align below` 为 disabled 保守占位（无拾取流程不伪造）；删除 11 旧 i18n 键/新增合并选项键；测试更新（两列/Justification 映射/宽度联动/真实提交）。
+- **Text/Table/MLeader Style Manager 版式（TS，无 minor）**：宽度 700/780/820 → 616/521/463（MLeader min-height 316；TableStyle Modify 595/Create 360；MLeader Modify 595）；TextStyle 两栏 216→176、动作列 92→88；移除 hint、行 Current/N keys badge、preview/pending note 等；
+  TextStyle Rename（真实 STYLE RENAME）保留并移到动作列（Set Current/New/Delete/Rename...），Font resource keys 保留折叠 `<details>`，字体下拉/Big Font fallback/Styles in Use 保持；TableStyle 预览改真实 draft 绘制的表格（direction/title-header-data/对齐/颜色/填充/四边）；
+  MLeader 预览改真实 draft 的 SVG 引线示意（pathType/leaderColor/arrowhead/content/defaultText/textColor/textHeight）；保留 Delete 保护与扩展字段；i18n 中性化 64 键、无参考产品名；测试更新（宽度/移除项/Rename/预览/无开发口吻）。
+- **备注**：本轮无新调研；全部为 UI parity/中性化；无 FORMAT_MINOR 变化（保持 74）。
+
+### 第一百一十一轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `cargo check --workspace --all-targets --locked` | **EXIT 0** |
+| `cargo test --workspace --locked --no-fail-fast -- --test-threads=1` | **EXIT 0** |
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | TSC 0；**3759 passed / 0 failed**（回派修复 attdef/justification/dev key、viewmanager 属性断言/stale key、options profile dev-note key） |
+| `cargo fmt --all -- --check` | 通过 |
+| 静态门禁：i18n **9433** / file-size **6273** / naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / baseline / diff --check | 全部通过；i18n `AutoCAD`/`2024` 命中 0 |
+
+边界：见各 lane 报告；本轮无新截图；子智能体未运行构建/测试，验证均由 lead 执行；ATTDEF Block 目标仍保留（host 命令需要）；`Specify on-screen` 保守 disabled；Drafting SNAPUNIT X/Y 共享标量；View Manager 移除 stored 数据可见组（数据仍保留在 cad_status）；
+管理器预览为真实 draft 的近似示意（非官方精确渲染）；Options System 去掉 User Name/Touch Experience 两个官方截图未显示组（官方文本仍列，需后续确认）。
