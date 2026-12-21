@@ -5594,3 +5594,40 @@ DesignCenter 仅目录浏览（无内容索引/写图）；QP CUIx/PICKFIRST/Rol
 
 边界：见各 lane 报告；本轮无新截图；子智能体未运行构建/测试，验证均由 lead 执行；**FORMAT_MINOR 70→71（DimStyle A1）**；XREF ATTACH/Bind/后台进度仍 pending；DimStyle A1 为 stored-only（不改变尺寸渲染）；
 真实 2024 字段/DXF 样本未验证（合成 fixture）。
+
+## 111. 第一百零八轮（2026-12-21，worktree 5 并发）：Fields minor 72、XREF Change Path UI、DesignCenter 内容索引、BIM 楼板/屋顶洞口、pending 盘点
+
+- **Fields 最小模型（Rust+TS，**FORMAT_MINOR 71→72**）**：`cad_domain::field`（`FieldRow`/`FieldSpan`）；`tables/fields.json` 行形状 entity/template/mtext/fields[{start,end,evaluator,code,
+  format,evaluation_option,display}]；严格 JSON（未知键/类型/marker 顺序/span-display 一致/64 字段上限拒读）；`DrawingDatabase.fields` + builder；保存时按当前文本 reconcile（陈旧行不写）、
+  读档校验 entity 存在且为 TEXT/MTEXT、缓存能重构文本；`TableKind::Fields`（TABLE_ENTRIES 46）、`has_fields`、`FORMAT_MINOR=72`、gate（旧 71 可开、低档带表拒读）。
+  DXF/DWG 导入 TEXT/MTEXT 单 `_text` 容器字段 → 建表行（保留缓存/span/evaluator/code/format/evaluation；`import.field_modeled` + Partial；未知 evaluator 保留原串 + 诊断；ATTRIB/TABLE 仍 static-only）；
+  导出用 acadrust `set_text_field` 写回 FIELD/FIELDLIST/xdictionary（无法往返逐条诊断 dropped）；`UPDATEFIELD` 新 app：选中 TEXT/MTEXT 字段主机，一条事务/一个 undo；支持 AcVar Date（宿主时钟 Julian）+ Document 摘要
+  （Title/Author/Subject/Keywords/Comments/CustomDP）acadrust 求值；不支持 evaluator 保留缓存 + `updatefield.unsupported`；陈旧 `updatefield.stale`；无选择/无字段稳定拒绝；Viewer 拒绝；
+  `FIELD` 仍拒绝（新建/Field 对话框/自动 FIELDEVAL/FIELDDISPLAY/灰底显示/嵌套公式/ATTRIB·TABLE 字段未建模）；测试（domain/codec/store/connector/field_eval/app wave13）；未补独立 app 日期/摘要测试（已报告）。
+- **References/Classic XREF Change Path UI（TS，无 minor）**：Change Path 对直接引用行启用（有文档/非 busy/depth 0/可 quote 名）；弹窗显示当前 raw/resolved + 新路径输入（空/控制字符/引号本地拒绝）；
+  确认发 `-XREF PATH "<name>" "<newpath>"`（大小写/空格保留）；成功要求 accepted + 新 host status + 行仍在/loaded/raw path 等于新路径；失败保留原值显示宿主原话；Attach/Bind 仍 disabled；
+  `-XREF` TS 语法扩展 PATH/P（恰好两 token、quote-aware、保留 DETACH/D、UNLOAD/U、RELOAD/R）；清理旧 change_path 拒绝 key/矛盾；两面板测试/双语。
+- **DesignCenter 只读内容索引（Rust+TS，无 minor）**：connector `design_center` 用现有 AcadrustImporter 把选定 DXF/DWG 解析为临时 ImportedDrawing（不读 xref、不改当前图/不建库/不入 undo），
+  投影真实 blocks（name/memberCount）、layers（name/visible/off/frozen/locked/plottable/color/linetype）、linetypes（pattern/cycle/complex）、text styles、dim styles；每类 200 行截断；
+  host read additive kind `designCenterContent`（native `read_named_drawing_file` 16 MiB 上限；无 FS/缺失/不可读/格式/过大稳定 `designcenter.*`）；新增 wire 行 `cad_designcenter_content` + fixture；
+  DesignCenter 面板选文件/路径 → “Inspect content” 只读表格/数量/截断/loading/empty/error 宿主原话；Insert/Redefine/Search/Favorites/Open Drawings 仍 pending；解析为同步受限（16 MiB/200 行，未加后台，已报告）。
+- **BIM OPENING 楼板/屋顶宿主（Rust+TS，无 minor）**：`OPENING FLOOR|ROOF <x> <y> <width> <depth>` 与墙语法保留；读取选中 floor/roof 的 Thickness/Area + 精确 B-Rep 范围，垂直棱柱 cutter（全板厚+0.05 边距）
+  ExtrudeProfile + BooleanOp::Subtract；插入顶面水平闭合 AcDbPolyline 边界标记 + BIM `opening` category + `Opening Data`（Width/Depth/CenterX/CenterY/HostId）+ Identity + 宿主 Level；
+  同事务/undo/ChangeSet/重开持久；裸 OPENING 在 slab 上居中默认 1×1；非宿主/非 floor-roof/非矩形楼板/厚度不符/负零非有限/越界/无 modeler/布尔忙/锁定零写；非矩形楼板、独立/锚定、坡屋顶仍 pending；
+  `bim.pending.kernel`/hint 文案更新；命令/语法/测试/双语。
+- **调研 52（仓库外）**：全局 pending/disabled 盘点（data-pending 319 次/50 文件，TSX disabled 1010；i18n pending 键 561）；按对话框/面板计数（DimStyle 36、MLeaderStyle 2、TableStyle 12+、Options 3 页 66 字段、
+  Drafting Settings、Layer 家族、Plot 17 等）；发现真值漂移（孤儿 NewPageSetupDialog、XREF attach 旧文案、VP freeze 文案、ATTDEF 旧 pending、bim.pending.* 孤儿）；下轮建议：DimStyle A2（minor 73）、
+  XREF ATTACH、View Manager 实测读回、Change Path UI（本轮已做）、ATTDEF 多行（minor 73+）、Fields F1（本轮已做 72）、Plot/PageSetup 扩展、Named Views 投影等。
+
+### 第一百零八轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `cargo check --workspace --all-targets --locked` | **EXIT 0**（回派修复 fields Option/导入/导出、bim slab 借用/测试模型） |
+| `cargo test --workspace --locked --no-fail-fast -- --test-threads=1` | **EXIT 0**（最终重跑；回派修复 fields wave13 文案/UPDATEFIELD 测试、designcenter LTYPE/只读断言） |
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | TSC 0；**3713 passed / 0 failed** |
+| `cargo fmt --all -- --check` | 通过（lead 合并后格式化） |
+| 静态门禁：i18n **9341** / file-size **6245** / naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / baseline / diff --check | 全部通过；i18n `AutoCAD`/`2024` 命中 0 |
+
+边界：见各 lane 报告；本轮无新截图；子智能体未运行构建/测试，验证均由 lead 执行；**FORMAT_MINOR 71→72（Fields 表）**；FIELD 新建/字段对话框/自动更新/ATTRIB·TABLE 字段/FIELDEVAL/FIELDDISPLAY 仍 pending；
+XREF Attach/Bind 仍 disabled/拒绝；DesignCenter 内容解析同步受限（16 MiB/200 行）；BIM 楼板/屋顶仅平面矩形宿主。用户已指示下一轮派 subagent 更新上游 acadrust 依赖并评估此前缺失特性能否解决。
