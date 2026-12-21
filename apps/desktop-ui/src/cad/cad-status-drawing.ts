@@ -279,6 +279,44 @@ export interface CadDimStyleStatus {
   readonly angularDecimals?: number;
   /** `DIMAZIN` angle zero suppression (`0..=3`). */
   readonly angularZeroSuppression?: number;
+  /**
+   * Batch A2 stored-only fields (`.ymodel` minor 73): Alternate Units and
+   * Tolerances. Every one is absent on an older host and strictly validated
+   * when present; the host stores and round-trips them, but the synthesized
+   * dimension display does not consume them yet.
+   */
+  /** `DIMALT` display alternate units. */
+  readonly displayAlternateUnits?: boolean;
+  /** `DIMALTU` alternate unit format (`1..=8`). */
+  readonly altUnitFormat?: number;
+  /** `DIMALTD` alternate unit precision (`0..=8`). */
+  readonly altDecimals?: number;
+  /** `DIMALTF` alternate unit multiplier (strictly positive). */
+  readonly altMultiplier?: number;
+  /** `DIMALTRND` alternate distance rounding (non-negative). */
+  readonly altRound?: number;
+  /** `DIMAPOST` alternate prefix/suffix template. */
+  readonly altPost?: string;
+  /** `DIMALTZ` alternate zero-suppression bit field (`0..=15`). */
+  readonly altZeroSuppression?: number;
+  /** `DIMTOL` generate tolerance values. */
+  readonly toleranceGenerate?: boolean;
+  /** `DIMLIM` generate limit dimensions. */
+  readonly toleranceLimits?: boolean;
+  /** `DIMTDEC` tolerance precision (`0..=8`). */
+  readonly toleranceDecimals?: number;
+  /** `DIMTP` upper tolerance value. */
+  readonly toleranceUpper?: number;
+  /** `DIMTM` lower tolerance value. */
+  readonly toleranceLower?: number;
+  /** `DIMTOLJ` tolerance vertical position (`0..=2`). */
+  readonly toleranceVertical?: number;
+  /** `DIMTZIN` tolerance zero-suppression bit field (`0..=15`). */
+  readonly toleranceZeroSuppression?: number;
+  /** `DIMALTTD` alternate tolerance precision (`0..=8`). */
+  readonly altToleranceDecimals?: number;
+  /** `DIMALTTZ` alternate tolerance zero-suppression bit field (`0..=15`). */
+  readonly altToleranceZeroSuppression?: number;
 }
 
 /**

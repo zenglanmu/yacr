@@ -264,6 +264,12 @@ impl DimensionDefinition {
 /// **stored-only** in `cad-db`: they are absent from this snapshot and do not
 /// change the synthesized display.
 ///
+/// The 16 minor-73 Batch A2 DIMSTYLE fields (Alternate Units: `DIMALT`/
+/// `DIMALTU`/`DIMALTD`/`DIMALTF`/`DIMALTRND`/`DIMAPOST`/`DIMALTZ`;
+/// Tolerances: `DIMTOL`/`DIMLIM`/`DIMTDEC`/`DIMTP`/`DIMTM`/`DIMTOLJ`/
+/// `DIMTZIN`/`DIMALTTD`/`DIMALTTZ`) are likewise **stored-only** in `cad-db`:
+/// absent from this snapshot, with no synthesized display change.
+///
 /// `DIMSCALE` (group 40) is not a field: it is already baked into the scaled
 /// sizes (`arrow_size`, `ext_offset`, `ext_beyond`, `text_height`, `text_gap`,
 /// `center_mark`) at resolve time, exactly as AutoCAD scales them.

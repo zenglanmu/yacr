@@ -149,6 +149,17 @@ pub(crate) fn write_tables(
 /// `DIMTFILL == 0`, and `DIMJOGANG` outside `5..=90` is clamped by the
 /// upstream writer. The `DIMTFILLCLR` true-colour override is DWG-only and not
 /// stored.
+///
+/// The 16 stored-only Batch A2 fields (minor 73; Alternate Units + Tolerances)
+/// are written where acadrust models them: `DIMALT` (170), `DIMALTU` (273),
+/// `DIMALTD` (171), `DIMALTF` (143), `DIMALTRND` (148), `DIMAPOST` (4),
+/// `DIMALTZ` (285), `DIMTOL` (71), `DIMLIM` (72), `DIMTDEC` (272), `DIMTP` (47),
+/// `DIMTM` (48), `DIMTOLJ` (283), `DIMTZIN` (284), `DIMALTTD` (274) and
+/// `DIMALTTZ` (286). The DXF writer emits all of these groups (group 4 only
+/// when non-empty and group 148 only when non-zero, which match the source
+/// defaults), so every stored value round-trips. The sub-unit factor/suffix
+/// variables (`DIMTMZF`/`DIMTMZS`/`DIMALTMZF`/`DIMALTMZS`) are still
+/// unmodelled and are not written.
 fn dimstyle_entry(style: &DbDimStyle) -> DxfDimStyle {
     let mut entry = DxfDimStyle::new(style.name.trim());
     // B.2(a): display-driving values, verbatim.
@@ -206,6 +217,23 @@ fn dimstyle_entry(style: &DbDimStyle) -> DxfDimStyle {
     entry.dimaunit = style.angular_unit_format;
     entry.dimadec = style.angular_decimals;
     entry.dimazin = style.angular_zero_suppression;
+    // Batch A2 stored-only fields (minor 73).
+    entry.dimalt = style.display_alternate_units;
+    entry.dimaltu = style.alt_unit_format;
+    entry.dimaltd = style.alt_decimals;
+    entry.dimaltf = style.alt_multiplier;
+    entry.dimaltrnd = style.alt_round;
+    entry.dimapost = style.alt_post.clone();
+    entry.dimaltz = style.alt_zero_suppression;
+    entry.dimtol = style.tolerance_generate;
+    entry.dimlim = style.tolerance_limits;
+    entry.dimtdec = style.tolerance_decimals;
+    entry.dimtp = style.tolerance_upper;
+    entry.dimtm = style.tolerance_lower;
+    entry.dimtolj = style.tolerance_vertical;
+    entry.dimtzin = style.tolerance_zero_suppression;
+    entry.dimalttd = style.alt_tolerance_decimals;
+    entry.dimalttz = style.alt_tolerance_zero_suppression;
     entry
 }
 

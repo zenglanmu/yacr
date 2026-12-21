@@ -209,11 +209,11 @@ pub(super) fn emit_dimension(
     }
     // N4(iii): the declared NOT-IMPLEMENTED style variables are written as
     // `DimStyle::new` neutral defaults, not the source values. The Batch A1
-    // fields are now carried from the table row (below), so they are no longer
-    // in this list.
+    // and A2 stored-only fields are now carried from the table row (below), so
+    // they are no longer in this list.
     conversion.push(
-        "declared NOT-IMPLEMENTED style variables (DIMALT*/DIMTOL*/DIMALTT*/DIMLTYPE*/\
-         DIMLDRBLK*/...) are written as DimStyle::new neutral defaults, not the source values"
+        "declared NOT-IMPLEMENTED style variables (DIMLTYPE*/DIMLDRBLK*/DIMCONTINUEMODE/...) \
+         are written as DimStyle::new neutral defaults, not the source values"
             .to_string(),
     );
     // N1: the export forces the world-Z normal; a dimension on a non-+Z plane
@@ -448,6 +448,23 @@ fn dimstyle_entry(
     entry.dimaunit = table.angular_unit_format;
     entry.dimadec = table.angular_decimals;
     entry.dimazin = table.angular_zero_suppression;
+    // Batch A2 stored-only fields (minor 73).
+    entry.dimalt = table.display_alternate_units;
+    entry.dimaltu = table.alt_unit_format;
+    entry.dimaltd = table.alt_decimals;
+    entry.dimaltf = table.alt_multiplier;
+    entry.dimaltrnd = table.alt_round;
+    entry.dimapost = table.alt_post.clone();
+    entry.dimaltz = table.alt_zero_suppression;
+    entry.dimtol = table.tolerance_generate;
+    entry.dimlim = table.tolerance_limits;
+    entry.dimtdec = table.tolerance_decimals;
+    entry.dimtp = table.tolerance_upper;
+    entry.dimtm = table.tolerance_lower;
+    entry.dimtolj = table.tolerance_vertical;
+    entry.dimtzin = table.tolerance_zero_suppression;
+    entry.dimalttd = table.alt_tolerance_decimals;
+    entry.dimalttz = table.alt_tolerance_zero_suppression;
     // DIMCONTINUEMODE is drawing-level and has no acadrust `DimStyle` field, so
     // it cannot be written here (declared, ADR 0017 B.2(b)).
     entry

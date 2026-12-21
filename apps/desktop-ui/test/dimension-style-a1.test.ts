@@ -241,7 +241,7 @@ test('the twelve Batch A1 controls are real rows and no longer pending', () => {
   ]) {
     assert.equal(pendingIds.includes(gone), false, `${gone} must no longer be pending`);
   }
-  assert.equal(DIM_STYLE_PENDING_ENTRIES.length, 36);
+  assert.equal(DIM_STYLE_PENDING_ENTRIES.length, 12);
 
   const extension = tabGroup('lines', 'extension_lines');
   assert.deepEqual(

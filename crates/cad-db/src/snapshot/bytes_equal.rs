@@ -568,6 +568,41 @@ impl DocumentSnapshot {
         })
     }
 
+    /// Whether any `DIMSTYLE` row carries one of the 16 minor-73 Batch A2
+    /// stored-only fields (Alternate Units and Tolerances).
+    ///
+    /// The writer omits each key at its `standard_metric` default, so a present
+    /// key is the evidence of the tier. A pre-73 reader refuses any unknown
+    /// row key, so a lower-minor archive carrying one is refused instead of
+    /// silently losing the stored value.
+    pub fn has_dim_style_a2(&self) -> bool {
+        const A2_KEYS: [&str; 16] = [
+            "display_alternate_units",
+            "alt_unit_format",
+            "alt_decimals",
+            "alt_multiplier",
+            "alt_round",
+            "alt_post",
+            "alt_zero_suppression",
+            "tolerance_generate",
+            "tolerance_limits",
+            "tolerance_decimals",
+            "tolerance_upper",
+            "tolerance_lower",
+            "tolerance_vertical",
+            "tolerance_zero_suppression",
+            "alt_tolerance_decimals",
+            "alt_tolerance_zero_suppression",
+        ];
+        self.tables.get(TableKind::DimStyles).is_some_and(|rows| {
+            rows.iter().any(|row| {
+                A2_KEYS
+                    .iter()
+                    .any(|key| row.get(*key).is_some_and(|value| !value.is_null()))
+            })
+        })
+    }
+
     /// Whether any plot-settings row carries a minor-66 read-only plot name
     /// (`device_name` or `plot_style_sheet`).
     ///

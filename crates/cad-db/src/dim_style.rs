@@ -70,6 +70,41 @@
 //! clamps `DIMJOGANG` to `5..=90` degrees. The import path normalises an
 //! out-of-range source value to its pinned default with a diagnostic so the
 //! stored row always satisfies the same range the modify grammar enforces.
+//!
+//! ## Batch A2 stored-only variables (minor 73): Alternate Units + Tolerances
+//!
+//! The 16 Batch A2 columns cover the Alternate Units and Tolerances tabs:
+//! `DIMALT` (170) / `DIMALTU` (273) / `DIMALTD` (171) / `DIMALTF` (143) /
+//! `DIMALTRND` (148) / `DIMAPOST` (4) / `DIMALTZ` (285), and `DIMTOL` (71) /
+//! `DIMLIM` (72) / `DIMTDEC` (272) / `DIMTP` (47) / `DIMTM` (48) /
+//! `DIMTOLJ` (283) / `DIMTZIN` (284) / `DIMALTTD` (274) / `DIMALTTZ` (286).
+//! They are **stored-only** in this build: [`DimStyle::resolved`] does not read
+//! them, the entity-level snapshot has no slot for them, and the synthesizer
+//! draws the same dimension whether or not one is non-default.
+//!
+//! The Tolerances `Method` is **derived** from the stored variables, exactly as
+//! the official dialog describes it: None = `DIMTOL=0, DIMLIM=0` with a
+//! non-negative `DIMGAP`; Symmetrical = `DIMTOL=1, DIMLIM=0` with the upper
+//! value repeated in the lower value; Deviation = `DIMTOL=1, DIMLIM=0` with
+//! distinct upper/lower values; Limits = `DIMTOL=0, DIMLIM=1`; Basic =
+//! `DIMTOL=0, DIMLIM=0` with a negative `DIMGAP` (the existing text-frame
+//! flag). There is no separate stored method column: the mapping is lossy when
+//! Symmetrical and Deviation carry the same value, which is declared here and
+//! pinned by tests rather than hidden.
+//!
+//! Zero suppression (`DIMALTZ`/`DIMTZIN`/`DIMALTTZ`) is one shared bit field
+//! per variable: low bits `0..=3` are the official feet/inch combination,
+//! bit `4` is leading and bit `8` is trailing (0..=15).
+//!
+//! Pinned metric defaults follow the official metric Standard initial values,
+//! not acadrust's `new()`/`dxf_defaults()` where they disagree:
+//! `DIMALTD`/`DIMALTTD` = 3 (acadrust `new()` 3, `dxf_defaults` 2; imperial 2),
+//! `DIMALTF` = 0.0394 (imperial 25.4), `DIMTDEC` = 2 (dxf_defaults 4),
+//! `DIMTOLJ` = 1 Middle (official; acadrust `new()` 0, `dxf_defaults` 1) and
+//! `DIMTZIN` = 8 (acadrust `new()` 8, `dxf_defaults` 0). Every field is
+//! round-tripped through save/open and the DXF table record; the sub-unit
+//! factor/suffix variables (`DIMTMZF`/`DIMTMZS`/`DIMALTMZF`/`DIMALTMZS`) are
+//! still unmodelled (pending) because they have no DXF group code.
 
 use cad_domain::{DimStyleId, DimensionStyleValues, StyleId};
 
@@ -212,6 +247,44 @@ pub struct DimStyle {
     /// `DIMAZIN` (79): angle zero suppression (`0` none, `1` leading,
     /// `2` trailing, `3` both).
     pub angular_zero_suppression: i16,
+
+    // ─── Batch A2 stored-only variables (minor 73): Alternate Units + Tolerances ───
+    /// `DIMALT` (170): display alternate units.
+    pub display_alternate_units: bool,
+    /// `DIMALTU` (273): alternate unit format (`1..=8`; `2` decimal).
+    pub alt_unit_format: i16,
+    /// `DIMALTD` (171): alternate unit precision (`0..=8`; metric default `3`).
+    pub alt_decimals: i16,
+    /// `DIMALTF` (143): alternate unit multiplier (metric default `0.0394`).
+    pub alt_multiplier: f64,
+    /// `DIMALTRND` (148): alternate distance rounding (`>= 0`, default `0`).
+    pub alt_round: f64,
+    /// `DIMAPOST` (4): alternate prefix/suffix template around `<>`.
+    pub alt_post: String,
+    /// `DIMALTZ` (285): alternate zero-suppression bit field (`0..=15`).
+    pub alt_zero_suppression: i16,
+    /// `DIMTOL` (71): generate tolerance values (Symmetrical/Deviation).
+    pub tolerance_generate: bool,
+    /// `DIMLIM` (72): generate limit dimensions.
+    pub tolerance_limits: bool,
+    /// `DIMTDEC` (272): tolerance precision (`0..=8`, default `2`).
+    pub tolerance_decimals: i16,
+    /// `DIMTP` (47): upper tolerance value.
+    pub tolerance_upper: f64,
+    /// `DIMTM` (48): lower tolerance value.
+    pub tolerance_lower: f64,
+    /// `DIMTOLJ` (283): tolerance vertical position (`0` bottom, `1` middle,
+    /// `2` top; official default `1`).
+    pub tolerance_vertical: i16,
+    /// `DIMTZIN` (284): tolerance zero-suppression bit field (`0..=15`,
+    /// metric default `8`).
+    pub tolerance_zero_suppression: i16,
+    /// `DIMALTTD` (274): alternate tolerance precision (`0..=8`, metric
+    /// default `3`).
+    pub alt_tolerance_decimals: i16,
+    /// `DIMALTTZ` (286): alternate tolerance zero-suppression bit field
+    /// (`0..=15`).
+    pub alt_tolerance_zero_suppression: i16,
 }
 
 impl DimStyle {
@@ -278,6 +351,22 @@ impl DimStyle {
             angular_unit_format: 0,
             angular_decimals: 0,
             angular_zero_suppression: 0,
+            display_alternate_units: false,
+            alt_unit_format: 2,
+            alt_decimals: 3,
+            alt_multiplier: 0.0394,
+            alt_round: 0.0,
+            alt_post: String::new(),
+            alt_zero_suppression: 0,
+            tolerance_generate: false,
+            tolerance_limits: false,
+            tolerance_decimals: 2,
+            tolerance_upper: 0.0,
+            tolerance_lower: 0.0,
+            tolerance_vertical: 1,
+            tolerance_zero_suppression: 8,
+            alt_tolerance_decimals: 3,
+            alt_tolerance_zero_suppression: 0,
         }
     }
 
@@ -459,6 +548,23 @@ mod tests {
         assert_eq!(style.angular_unit_format, 0);
         assert_eq!(style.angular_decimals, 0);
         assert_eq!(style.angular_zero_suppression, 0);
+        // Batch A2 stored-only defaults (minor 73): pinned metric values.
+        assert!(!style.display_alternate_units);
+        assert_eq!(style.alt_unit_format, 2);
+        assert_eq!(style.alt_decimals, 3);
+        assert!(approx(style.alt_multiplier, 0.0394));
+        assert!(approx(style.alt_round, 0.0));
+        assert_eq!(style.alt_post, "");
+        assert_eq!(style.alt_zero_suppression, 0);
+        assert!(!style.tolerance_generate);
+        assert!(!style.tolerance_limits);
+        assert_eq!(style.tolerance_decimals, 2);
+        assert!(approx(style.tolerance_upper, 0.0));
+        assert!(approx(style.tolerance_lower, 0.0));
+        assert_eq!(style.tolerance_vertical, 1);
+        assert_eq!(style.tolerance_zero_suppression, 8);
+        assert_eq!(style.alt_tolerance_decimals, 3);
+        assert_eq!(style.alt_tolerance_zero_suppression, 0);
     }
 
     #[test]
@@ -482,6 +588,34 @@ mod tests {
         assert_eq!(
             changed, base,
             "the Batch A1 fields are stored-only: resolved must not consume them"
+        );
+    }
+
+    #[test]
+    fn batch_a2_fields_are_stored_only_and_do_not_change_the_resolved_snapshot() {
+        let base =
+            DimStyle::standard_metric(DimStyleId(0)).resolved("Standard".into(), StyleId(0), None);
+        let mut style = DimStyle::standard_metric(DimStyleId(0));
+        style.display_alternate_units = true;
+        style.alt_unit_format = 3;
+        style.alt_decimals = 4;
+        style.alt_multiplier = 25.4;
+        style.alt_round = 0.25;
+        style.alt_post = "[]".to_string();
+        style.alt_zero_suppression = 12;
+        style.tolerance_generate = true;
+        style.tolerance_limits = true;
+        style.tolerance_decimals = 5;
+        style.tolerance_upper = 0.2;
+        style.tolerance_lower = 0.1;
+        style.tolerance_vertical = 2;
+        style.tolerance_zero_suppression = 15;
+        style.alt_tolerance_decimals = 4;
+        style.alt_tolerance_zero_suppression = 8;
+        let changed = style.resolved("Standard".into(), StyleId(0), None);
+        assert_eq!(
+            changed, base,
+            "the Batch A2 fields are stored-only: resolved must not consume them"
         );
     }
 

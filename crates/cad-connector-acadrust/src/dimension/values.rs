@@ -23,6 +23,15 @@ use acadrust::tables::DimStyle;
 /// `0..=256`, `DIMTMOVE` `0..=2`, `DIMAUNIT` `0..=3`, `DIMADEC` `-1..=8` and
 /// `DIMAZIN` `0..=3`. The DWG-only `DIMTFILLCLR` true-colour override is not
 /// stored and is reported when present.
+///
+/// The 16 stored-only Batch A2 fields (minor 73; Alternate Units + Tolerances)
+/// use the same rule: `DIMALTU` `1..=8`, `DIMALTD`/`DIMTDEC`/`DIMALTTD`
+/// `0..=8`, `DIMALTZ`/`DIMTZIN`/`DIMALTTZ` `0..=15`, `DIMTOLJ` `0..=2`,
+/// `DIMALTF` strictly positive, `DIMALTRND` non-negative, and `DIMTP`/`DIMTM`
+/// finite. The sub-unit factor/suffix variables (`DIMTMZF`/`DIMTMZS`/
+/// `DIMALTMZF`/`DIMALTMZS`) are not modelled and are reported when a source
+/// carries a non-default value, as is a source with both `DIMTOL` and `DIMLIM`
+/// set (they are mutually exclusive in the official dialog).
 pub(crate) fn db_dim_style(
     style: &DimStyle,
     id: DimStyleId,
@@ -147,6 +156,116 @@ pub(crate) fn db_dim_style(
         ));
         0
     };
+    // Batch A2 stored-only fields (minor 73): Alternate Units + Tolerances.
+    // Out-of-range source values fall back to the pinned metric default with a
+    // diagnostic instead of being stored raw or silently clamped.
+    let alt_unit_format = a2_ranged_i16(
+        &style.name, style.dimaltu, 1..=8, 2, "import.dimstyle_invalid_alt_unit_format",
+        "DIMALTU", "273", diagnostics,
+    );
+    let alt_decimals = a2_ranged_i16(
+        &style.name, style.dimaltd, 0..=8, 3, "import.dimstyle_invalid_alt_decimals",
+        "DIMALTD", "171", diagnostics,
+    );
+    let alt_multiplier = if style.dimaltf.is_finite() && style.dimaltf > 0.0 {
+        style.dimaltf
+    } else {
+        diagnostics.push((
+            "import.dimstyle_invalid_alt_multiplier",
+            format!(
+                "dimension style '{}': DIMALTF 143 is {:?}, which must be strictly positive; the pinned 0.0394 metric default is stored",
+                style.name, style.dimaltf
+            ),
+        ));
+        0.0394
+    };
+    let alt_round = if style.dimaltrnd.is_finite() && style.dimaltrnd >= 0.0 {
+        style.dimaltrnd
+    } else {
+        diagnostics.push((
+            "import.dimstyle_invalid_alt_round",
+            format!(
+                "dimension style '{}': DIMALTRND 148 is {:?}, which must be non-negative; the pinned 0.0 default is stored",
+                style.name, style.dimaltrnd
+            ),
+        ));
+        0.0
+    };
+    let alt_zero_suppression = a2_ranged_i16(
+        &style.name, style.dimaltz, 0..=15, 0, "import.dimstyle_invalid_alt_zero_suppression",
+        "DIMALTZ", "285", diagnostics,
+    );
+    let tolerance_decimals = a2_ranged_i16(
+        &style.name, style.dimtdec, 0..=8, 2, "import.dimstyle_invalid_tolerance_decimals",
+        "DIMTDEC", "272", diagnostics,
+    );
+    let tolerance_upper = if style.dimtp.is_finite() {
+        style.dimtp
+    } else {
+        diagnostics.push((
+            "import.dimstyle_invalid_tolerance_upper",
+            format!(
+                "dimension style '{}': DIMTP 47 is {:?}, which must be finite; the pinned 0.0 default is stored",
+                style.name, style.dimtp
+            ),
+        ));
+        0.0
+    };
+    let tolerance_lower = if style.dimtm.is_finite() {
+        style.dimtm
+    } else {
+        diagnostics.push((
+            "import.dimstyle_invalid_tolerance_lower",
+            format!(
+                "dimension style '{}': DIMTM 48 is {:?}, which must be finite; the pinned 0.0 default is stored",
+                style.name, style.dimtm
+            ),
+        ));
+        0.0
+    };
+    let tolerance_vertical = a2_ranged_i16(
+        &style.name, style.dimtolj, 0..=2, 1, "import.dimstyle_invalid_tolerance_vertical",
+        "DIMTOLJ", "283", diagnostics,
+    );
+    let tolerance_zero_suppression = a2_ranged_i16(
+        &style.name, style.dimtzin, 0..=15, 8,
+        "import.dimstyle_invalid_tolerance_zero_suppression", "DIMTZIN", "284", diagnostics,
+    );
+    let alt_tolerance_decimals = a2_ranged_i16(
+        &style.name, style.dimalttd, 0..=8, 3,
+        "import.dimstyle_invalid_alt_tolerance_decimals", "DIMALTTD", "274", diagnostics,
+    );
+    let alt_tolerance_zero_suppression = a2_ranged_i16(
+        &style.name, style.dimalttz, 0..=15, 0,
+        "import.dimstyle_invalid_alt_tolerance_zero_suppression", "DIMALTTZ", "286", diagnostics,
+    );
+    if style.dimtol && style.dimlim {
+        diagnostics.push((
+            "import.dimstyle_tolerance_tol_and_lim_both_set",
+            format!(
+                "dimension style '{}': DIMTOL 71 and DIMLIM 72 are both set; the official dialog treats them as mutually exclusive, so the stored pair is reported rather than silently rewritten",
+                style.name
+            ),
+        ));
+    }
+    if (style.dimmzf - 100.0).abs() > 1e-9 || !style.dimmzs.is_empty() {
+        diagnostics.push((
+            "import.dimstyle_subunits_not_modelled",
+            format!(
+                "dimension style '{}': DIMTMZF/DIMTMZS carry non-default sub-unit values that this build does not model; only the modeled DIMSTYLE fields are stored",
+                style.name
+            ),
+        ));
+    }
+    if (style.dimaltmzf - 100.0).abs() > 1e-9 || !style.dimaltmzs.is_empty() {
+        diagnostics.push((
+            "import.dimstyle_alt_subunits_not_modelled",
+            format!(
+                "dimension style '{}': DIMALTMZF/DIMALTMZS carry non-default alternate sub-unit values that this build does not model; only the modeled DIMSTYLE fields are stored",
+                style.name
+            ),
+        ));
+    }
     cad_db::DimStyle {
         id,
         name: style.name.clone(),
@@ -212,6 +331,50 @@ pub(crate) fn db_dim_style(
         angular_unit_format,
         angular_decimals,
         angular_zero_suppression,
+        display_alternate_units: style.dimalt,
+        alt_unit_format,
+        alt_decimals,
+        alt_multiplier,
+        alt_round,
+        alt_post: style.dimapost.clone(),
+        alt_zero_suppression,
+        tolerance_generate: style.dimtol,
+        tolerance_limits: style.dimlim,
+        tolerance_decimals,
+        tolerance_upper,
+        tolerance_lower,
+        tolerance_vertical,
+        tolerance_zero_suppression,
+        alt_tolerance_decimals,
+        alt_tolerance_zero_suppression,
+    }
+}
+
+/// Range-check one Batch A2 integer source value: keep it when inside
+/// `range`, otherwise store the pinned `default` and report a diagnostic.
+#[allow(clippy::too_many_arguments)]
+fn a2_ranged_i16(
+    style_name: &str,
+    value: i16,
+    range: std::ops::RangeInclusive<i16>,
+    default: i16,
+    code: &'static str,
+    variable: &str,
+    group: &str,
+    diagnostics: &mut Vec<(&'static str, String)>,
+) -> i16 {
+    if range.contains(&value) {
+        value
+    } else {
+        diagnostics.push((
+            code,
+            format!(
+                "dimension style '{style_name}': {variable} {group} is {value}, outside {}..={}; the pinned {default} default is stored",
+                range.start(),
+                range.end()
+            ),
+        ));
+        default
     }
 }
 

@@ -536,6 +536,19 @@ use super::*;
         suppress_outside_arrows: flag / opt_flag, text_move: int / opt_int,
         place_text_manually: flag / opt_flag, angular_unit_format: int / opt_int,
         angular_decimals: int / opt_int, angular_zero_suppression: int / opt_int,
+        // Batch A2 stored-only variables (minor 73): Alternate Units +
+        // Tolerances. Each key is written only when it differs from the pinned
+        // metric default, so an ordinary row keeps its lower minor; a pre-73
+        // reader refuses the unknown keys instead of silently dropping them.
+        display_alternate_units: flag / opt_flag, alt_unit_format: int / opt_int,
+        alt_decimals: int / opt_int, alt_multiplier: num / opt_num,
+        alt_round: num / opt_num, alt_post: text / opt_text,
+        alt_zero_suppression: int / opt_int, tolerance_generate: flag / opt_flag,
+        tolerance_limits: flag / opt_flag, tolerance_decimals: int / opt_int,
+        tolerance_upper: num / opt_num, tolerance_lower: num / opt_num,
+        tolerance_vertical: int / opt_int, tolerance_zero_suppression: int / opt_int,
+        alt_tolerance_decimals: int / opt_int,
+        alt_tolerance_zero_suppression: int / opt_int,
     });
     pub(crate) fn decode(tables: &TableSnapshot) -> Result<DecodedTables, SnapshotError> {
         let (layers, layer_attributes) = decode_layers(tables)?;

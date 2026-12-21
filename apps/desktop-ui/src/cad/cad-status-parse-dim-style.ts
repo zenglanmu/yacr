@@ -1,10 +1,10 @@
 // Strict validation for one `cad_status.dimStyles[]` row.
 //
 // Split out of `cad-status-parse.ts` for the code-size gate. The base fields
-// are required; the extended variables and the 12 minor-71 Batch A1 fields are
-// optional (an older host omits them) but strictly validated when present, so
-// a malformed row is refused instead of reaching the dialog as a defaulted
-// value.
+// are required; the extended variables, the 12 minor-71 Batch A1 fields and
+// the 16 minor-73 Batch A2 fields are optional (an older host omits them) but
+// strictly validated when present, so a malformed row is refused instead of
+// reaching the dialog as a defaulted value.
 import { isValidStyleUsage } from './cad-status-parse-styles.ts';
 
 function finite(raw: unknown): raw is number {
@@ -81,5 +81,23 @@ export function isDimStyleStatus(value: unknown): boolean {
     && optional('placeTextManually', raw => typeof raw === 'boolean')
     && optional('angularUnitFormat', raw => integer(raw) && raw >= 0 && raw <= 3)
     && optional('angularDecimals', raw => integer(raw) && raw >= -1 && raw <= 8)
-    && optional('angularZeroSuppression', raw => integer(raw) && raw >= 0 && raw <= 3);
+    && optional('angularZeroSuppression', raw => integer(raw) && raw >= 0 && raw <= 3)
+    // Minor-73 Batch A2 fields: Alternate Units + Tolerances, same ranges as
+    // the modify grammar so an out-of-range host row is refused.
+    && optional('displayAlternateUnits', raw => typeof raw === 'boolean')
+    && optional('altUnitFormat', raw => integer(raw) && raw >= 1 && raw <= 8)
+    && optional('altDecimals', raw => integer(raw) && raw >= 0 && raw <= 8)
+    && optional('altMultiplier', raw => finite(raw) && raw > 0)
+    && optional('altRound', raw => finite(raw) && raw >= 0)
+    && optional('altPost', raw => typeof raw === 'string')
+    && optional('altZeroSuppression', raw => integer(raw) && raw >= 0 && raw <= 15)
+    && optional('toleranceGenerate', raw => typeof raw === 'boolean')
+    && optional('toleranceLimits', raw => typeof raw === 'boolean')
+    && optional('toleranceDecimals', raw => integer(raw) && raw >= 0 && raw <= 8)
+    && optional('toleranceUpper', raw => finite(raw))
+    && optional('toleranceLower', raw => finite(raw))
+    && optional('toleranceVertical', raw => integer(raw) && raw >= 0 && raw <= 2)
+    && optional('toleranceZeroSuppression', raw => integer(raw) && raw >= 0 && raw <= 15)
+    && optional('altToleranceDecimals', raw => integer(raw) && raw >= 0 && raw <= 8)
+    && optional('altToleranceZeroSuppression', raw => integer(raw) && raw >= 0 && raw <= 15);
 }

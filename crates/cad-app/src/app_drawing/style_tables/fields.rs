@@ -264,6 +264,108 @@ pub(crate) fn apply_dim_style_field(
             }
             style.angular_zero_suppression = parsed;
         }
+        // ─── Stored-only Batch A2 variables (minor 73): Alternate Units +
+        // Tolerances. Variable name, field name and DXF group-code aliases;
+        // invalid values are refused by name, never clamped ───
+        "dimalt" | "display_alternate_units" | "170" => {
+            style.display_alternate_units = boolean(value, field)?;
+        }
+        "dimaltu" | "alt_unit_format" | "273" => {
+            let parsed = integer(value, field)?;
+            if !(1..=8).contains(&parsed) {
+                return Err(format!(
+                    "dimstyle.value_range: {field} must be an alternate unit format in 1..=8, \
+                     got {value}"
+                ));
+            }
+            style.alt_unit_format = parsed;
+        }
+        "dimaltd" | "alt_decimals" | "171" => {
+            let parsed = integer(value, field)?;
+            if !(0..=8).contains(&parsed) {
+                return Err(format!(
+                    "dimstyle.value_range: {field} must be an integer in 0..=8, got {value}"
+                ));
+            }
+            style.alt_decimals = parsed;
+        }
+        "dimaltf" | "alt_multiplier" | "143" => {
+            style.alt_multiplier = positive(value, field)?;
+        }
+        "dimaltrnd" | "alt_round" | "148" => {
+            style.alt_round = non_negative(value, field)?;
+        }
+        "dimapost" | "alt_post" | "4" => style.alt_post = value.to_string(),
+        "dimaltz" | "alt_zero_suppression" | "285" => {
+            let parsed = integer(value, field)?;
+            if !(0..=15).contains(&parsed) {
+                return Err(format!(
+                    "dimstyle.value_range: {field} must be a zero-suppression bit field in \
+                     0..=15, got {value}"
+                ));
+            }
+            style.alt_zero_suppression = parsed;
+        }
+        "dimtol" | "tolerance_generate" | "71" => {
+            style.tolerance_generate = boolean(value, field)?;
+        }
+        "dimlim" | "tolerance_limits" | "72" => {
+            style.tolerance_limits = boolean(value, field)?;
+        }
+        "dimtdec" | "tolerance_decimals" | "272" => {
+            let parsed = integer(value, field)?;
+            if !(0..=8).contains(&parsed) {
+                return Err(format!(
+                    "dimstyle.value_range: {field} must be an integer in 0..=8, got {value}"
+                ));
+            }
+            style.tolerance_decimals = parsed;
+        }
+        "dimtp" | "tolerance_upper" | "47" => {
+            style.tolerance_upper = finite(value, field)?;
+        }
+        "dimtm" | "tolerance_lower" | "48" => {
+            style.tolerance_lower = finite(value, field)?;
+        }
+        "dimtolj" | "tolerance_vertical" | "283" => {
+            let parsed = integer(value, field)?;
+            if !(0..=2).contains(&parsed) {
+                return Err(format!(
+                    "dimstyle.value_range: {field} must be 0 (bottom), 1 (middle) or 2 (top), \
+                     got {value}"
+                ));
+            }
+            style.tolerance_vertical = parsed;
+        }
+        "dimtzin" | "tolerance_zero_suppression" | "284" => {
+            let parsed = integer(value, field)?;
+            if !(0..=15).contains(&parsed) {
+                return Err(format!(
+                    "dimstyle.value_range: {field} must be a zero-suppression bit field in \
+                     0..=15, got {value}"
+                ));
+            }
+            style.tolerance_zero_suppression = parsed;
+        }
+        "dimalttd" | "alt_tolerance_decimals" | "274" => {
+            let parsed = integer(value, field)?;
+            if !(0..=8).contains(&parsed) {
+                return Err(format!(
+                    "dimstyle.value_range: {field} must be an integer in 0..=8, got {value}"
+                ));
+            }
+            style.alt_tolerance_decimals = parsed;
+        }
+        "dimalttz" | "alt_tolerance_zero_suppression" | "286" => {
+            let parsed = integer(value, field)?;
+            if !(0..=15).contains(&parsed) {
+                return Err(format!(
+                    "dimstyle.value_range: {field} must be a zero-suppression bit field in \
+                     0..=15, got {value}"
+                ));
+            }
+            style.alt_tolerance_zero_suppression = parsed;
+        }
         other => {
             return Err(format!(
                 "dimstyle.unknown_field: '{other}' is not a stored DIMSTYLE variable; the \

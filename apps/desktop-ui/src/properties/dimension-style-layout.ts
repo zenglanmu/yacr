@@ -14,6 +14,11 @@ import {
   DIM_STYLE_ANGULAR_UNIT_FORMAT_OPTIONS,
   DIM_STYLE_TEXT_DIRECTION_OPTIONS,
 } from './dimension-style-a1.ts';
+import {
+  DIM_STYLE_ALT_UNIT_FORMAT_OPTIONS,
+  DIM_STYLE_TOLERANCE_VERTICAL_OPTIONS,
+} from './dimension-style-a2.ts';
+import type { DimStyleDisabledReason } from './dimension-style-a2.ts';
 import type { DimStyleField } from './dimension-style.ts';
 
 export type DimStyleTabId =
@@ -37,6 +42,8 @@ export interface DimStyleFieldEntry {
   readonly options?: readonly { readonly value: string; readonly labelKey: string }[];
   /** Optional visible stored-only / semantic note shown under the control. */
   readonly noteKey?: string;
+  /** Optional stored-value rule that disables this control while it applies. */
+  readonly disabledWhen?: DimStyleDisabledReason;
 }
 
 export type DimStylePendingControl = 'input' | 'select' | 'checkbox' | 'radio' | 'radio-group';
@@ -104,6 +111,32 @@ export interface DimStyleAngularZeroSuppressionEntry {
   readonly noteKey?: string;
 }
 
+/** The `DIMAPOST` alternate prefix/suffix pair (one template around `<>`). */
+export interface DimStyleAltPostfixEntry {
+  readonly kind: 'altPostfix';
+  readonly fields: readonly DimStyleField[];
+  readonly disabledWhen?: DimStyleDisabledReason;
+  readonly noteKey?: string;
+}
+
+/** The derived Tolerances Method select (`DIMTOL`/`DIMLIM`/`DIMGAP`). */
+export interface DimStyleToleranceMethodEntry {
+  readonly kind: 'toleranceMethod';
+  readonly fields: readonly DimStyleField[];
+  readonly noteKey?: string;
+}
+
+/** One Batch A2 shared zero-suppression bit field group. */
+export interface DimStyleA2ZeroSuppressionEntry {
+  readonly kind:
+    | 'altZeroSuppression'
+    | 'toleranceZeroSuppression'
+    | 'altToleranceZeroSuppression';
+  readonly fields: readonly DimStyleField[];
+  readonly disabledWhen?: DimStyleDisabledReason;
+  readonly noteKey?: string;
+}
+
 export type DimStyleLayoutEntry =
   | DimStyleFieldEntry
   | DimStylePendingEntry
@@ -115,7 +148,10 @@ export type DimStyleLayoutEntry =
   | DimStyleLayoutFactorEntry
   | DimStyleTextFillEntry
   | DimStyleTextPlacementEntry
-  | DimStyleAngularZeroSuppressionEntry;
+  | DimStyleAngularZeroSuppressionEntry
+  | DimStyleAltPostfixEntry
+  | DimStyleToleranceMethodEntry
+  | DimStyleA2ZeroSuppressionEntry;
 
 export interface DimStyleGroupSpec {
   readonly id: string;
@@ -133,12 +169,14 @@ const field = (
   key: DimStyleField,
   control?: 'unitFormat',
   noteKey?: string,
+  disabledWhen?: DimStyleDisabledReason,
 ): DimStyleFieldEntry =>
   Object.freeze({
     kind: 'field',
     field: key,
     ...(control === undefined ? {} : { control }),
     ...(noteKey === undefined ? {} : { noteKey }),
+    ...(disabledWhen === undefined ? {} : { disabledWhen }),
   });
 
 /** The DIMPOST prefix/suffix pair (one stored template around `<>`). */
@@ -151,6 +189,7 @@ const selectField = (
   optionSource: 'linetype' | 'lineweight' | 'block' | 'fixed',
   options?: readonly { readonly value: string; readonly labelKey: string }[],
   noteKey?: string,
+  disabledWhen?: DimStyleDisabledReason,
 ): DimStyleFieldEntry =>
   Object.freeze({
     kind: 'field',
@@ -159,6 +198,7 @@ const selectField = (
     optionSource,
     ...(options === undefined ? {} : { options: Object.freeze([...options]) }),
     ...(noteKey === undefined ? {} : { noteKey }),
+    ...(disabledWhen === undefined ? {} : { disabledWhen }),
   });
 
 const pending = (
@@ -214,6 +254,33 @@ const angularZeroSuppression = (): DimStyleAngularZeroSuppressionEntry =>
     kind: 'angularZeroSuppression',
     fields: Object.freeze(['angularZeroSuppression'] as DimStyleField[]),
     noteKey: 'dim_style.note.angularUnits',
+  });
+
+const altPostfix = (): DimStyleAltPostfixEntry =>
+  Object.freeze({
+    kind: 'altPostfix',
+    fields: Object.freeze(['altPost'] as DimStyleField[]),
+    disabledWhen: 'altOff',
+    noteKey: 'dim_style.note.altPostfix',
+  });
+
+const toleranceMethod = (): DimStyleToleranceMethodEntry =>
+  Object.freeze({
+    kind: 'toleranceMethod',
+    fields: Object.freeze(['toleranceGenerate', 'toleranceLimits'] as DimStyleField[]),
+    noteKey: 'dim_style.note.toleranceMethod',
+  });
+
+const a2ZeroBits = (
+  kind: 'altZeroSuppression' | 'toleranceZeroSuppression' | 'altToleranceZeroSuppression',
+  noteKey: string,
+  disabledWhen?: DimStyleDisabledReason,
+): DimStyleA2ZeroSuppressionEntry =>
+  Object.freeze({
+    kind,
+    fields: Object.freeze([kind] as DimStyleField[]),
+    ...(disabledWhen === undefined ? {} : { disabledWhen }),
+    noteKey,
   });
 
 export const DIM_STYLE_TAB_LAYOUT: readonly DimStyleTabLayout[] = Object.freeze([
@@ -437,25 +504,22 @@ export const DIM_STYLE_TAB_LAYOUT: readonly DimStyleTabLayout[] = Object.freeze(
         id: 'alternate_units',
         labelKey: 'dim_style.group.alternate_units',
         entries: Object.freeze([
-          pending('displayAlternateUnits', 'dim_style.pending.display_alt_units', 'checkbox', { variable: 'DIMALT' }),
+          field('displayAlternateUnits', undefined, 'dim_style.note.alternateUnits'),
           // Official alternate-units variables: DIMALTU is the format and
           // DIMAPOST the single prefix/suffix template.
-          pending('altUnitFormat', 'dim_style.pending.alt_unit_format', 'select', { variable: 'DIMALTU', reference: 'Decimal' }),
-          pending('altPrecision', 'dim_style.pending.alt_precision', 'input', { variable: 'DIMALTD', reference: '2' }),
-          pending('altMultiplier', 'dim_style.pending.alt_multiplier', 'input', { variable: 'DIMALTF', reference: '25.4000' }),
-          pending('altRound', 'dim_style.pending.alt_round', 'input', { variable: 'DIMALTRND', reference: '0.0000' }),
-          pending('altPostfix', 'dim_style.pending.alt_postfix', 'input', { variable: 'DIMAPOST' }),
+          selectField('altUnitFormat', 'fixed', DIM_STYLE_ALT_UNIT_FORMAT_OPTIONS, undefined, 'altOff'),
+          field('altDecimals', undefined, undefined, 'altOff'),
+          field('altMultiplier', undefined, undefined, 'altOff'),
+          field('altRound', undefined, undefined, 'altOff'),
+          altPostfix(),
         ]),
       }),
       Object.freeze({
         id: 'alternate_zero_suppression',
         labelKey: 'dim_style.group.zero_suppression',
         entries: Object.freeze([
-          pending('altZeroLeading', 'dim_style.pending.zero_leading', 'checkbox', { variable: 'DIMALTZ' }),
-          pending('altZeroTrailing', 'dim_style.pending.zero_trailing', 'checkbox', { variable: 'DIMALTZ' }),
+          a2ZeroBits('altZeroSuppression', 'dim_style.note.altZero', 'altOff'),
           pending('altSubUnitsFactor', 'dim_style.pending.sub_units_factor', 'input', { reference: '100.0000' }),
-          pending('altZeroFeet', 'dim_style.pending.zero_feet', 'checkbox', { variable: 'DIMALTZ' }),
-          pending('altZeroInches', 'dim_style.pending.zero_inches', 'checkbox', { variable: 'DIMALTZ' }),
           pending('altSubUnitSuffix', 'dim_style.pending.sub_unit_suffix', 'input'),
         ]),
       }),
@@ -481,11 +545,11 @@ export const DIM_STYLE_TAB_LAYOUT: readonly DimStyleTabLayout[] = Object.freeze(
         id: 'tolerance_format',
         labelKey: 'dim_style.group.tolerance_format',
         entries: Object.freeze([
-          pending('toleranceMethod', 'dim_style.pending.tol_method', 'select', { variable: 'DIMTOL', reference: 'None' }),
-          pending('tolerancePrecision', 'dim_style.pending.tol_precision', 'input', { variable: 'DIMTDEC', reference: '2' }),
-          pending('toleranceUpper', 'dim_style.pending.tol_upper', 'input', { variable: 'DIMTP', reference: '0.0000' }),
-          pending('toleranceLower', 'dim_style.pending.tol_lower', 'input', { variable: 'DIMTM', reference: '0.0000' }),
-          pending('toleranceVertical', 'dim_style.pending.tol_vertical', 'select', { variable: 'DIMTOLJ', reference: 'Middle' }),
+          toleranceMethod(),
+          field('toleranceDecimals', undefined, undefined, 'toleranceNoValue'),
+          field('toleranceUpper', undefined, undefined, 'toleranceNoValue'),
+          field('toleranceLower', undefined, undefined, 'toleranceLower'),
+          selectField('toleranceVertical', 'fixed', DIM_STYLE_TOLERANCE_VERTICAL_OPTIONS, undefined, 'toleranceVertical'),
           pending('toleranceAlignment', 'dim_style.pending.tol_alignment', 'radio-group', {
             options: Object.freeze([
               Object.freeze({ labelKey: 'dim_style.tol_align.decimal' }),
@@ -498,21 +562,15 @@ export const DIM_STYLE_TAB_LAYOUT: readonly DimStyleTabLayout[] = Object.freeze(
         id: 'tolerance_zero_suppression',
         labelKey: 'dim_style.group.zero_suppression',
         entries: Object.freeze([
-          pending('tolZeroLeading', 'dim_style.pending.zero_leading', 'checkbox', { variable: 'DIMTZIN' }),
-          pending('tolZeroTrailing', 'dim_style.pending.zero_trailing', 'checkbox', { variable: 'DIMTZIN' }),
-          pending('tolZeroFeet', 'dim_style.pending.zero_feet', 'checkbox', { variable: 'DIMTZIN' }),
-          pending('tolZeroInches', 'dim_style.pending.zero_inches', 'checkbox', { variable: 'DIMTZIN' }),
+          a2ZeroBits('toleranceZeroSuppression', 'dim_style.note.toleranceZero'),
         ]),
       }),
       Object.freeze({
         id: 'alternate_unit_tolerance',
         labelKey: 'dim_style.group.alternate_unit_tolerance',
         entries: Object.freeze([
-          pending('altTolerancePrecision', 'dim_style.pending.alt_tol_precision', 'input', { variable: 'DIMALTTD', reference: '2' }),
-          pending('altTolZeroLeading', 'dim_style.pending.zero_leading', 'checkbox', { variable: 'DIMALTTZ' }),
-          pending('altTolZeroTrailing', 'dim_style.pending.zero_trailing', 'checkbox', { variable: 'DIMALTTZ' }),
-          pending('altTolZeroFeet', 'dim_style.pending.zero_feet', 'checkbox', { variable: 'DIMALTTZ' }),
-          pending('altTolZeroInches', 'dim_style.pending.zero_inches', 'checkbox', { variable: 'DIMALTTZ' }),
+          field('altToleranceDecimals'),
+          a2ZeroBits('altToleranceZeroSuppression', 'dim_style.note.altToleranceZero'),
         ]),
       }),
     ]),
@@ -546,7 +604,7 @@ export const DIM_STYLE_PENDING_ENTRIES: readonly DimStylePendingEntry[] = Object
 
 /**
  * Every stored field referenced by an editable entry (`field` or a derived
- * control), in layout order and without repetitions (covers all 42).
+ * control), in layout order and without repetitions (covers all 70).
  */
 export const DIM_STYLE_LAYOUT_FIELDS: readonly DimStyleField[] = Object.freeze(
   [...new Set(
