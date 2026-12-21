@@ -35,7 +35,11 @@ fn attach_honors_per_axis_scale_and_z_insertion() {
     assert!(outcome.changes.is_some());
 
     let attached = diagnostic(&outcome, "xref.attached");
-    assert!(attached.message.contains("(10, 20, 30)"), "{}", attached.message);
+    assert!(
+        attached.message.contains("(10, 20, 30)"),
+        "{}",
+        attached.message
+    );
     assert!(
         attached.message.contains("scale (2, 3, 0.5)"),
         "{}",

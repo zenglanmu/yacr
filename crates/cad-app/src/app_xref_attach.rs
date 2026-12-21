@@ -426,7 +426,10 @@ impl Application {
         let scale_text = if uniform_scale {
             format!("uniform scale {}", spec.scale[0])
         } else {
-            format!("scale ({}, {}, {})", spec.scale[0], spec.scale[1], spec.scale[2])
+            format!(
+                "scale ({}, {}, {})",
+                spec.scale[0], spec.scale[1], spec.scale[2]
+            )
         };
         let mut diagnostics = merge_diagnostics;
         diagnostics.push(Diagnostic {
