@@ -213,6 +213,41 @@ pub struct CadDimStyleStatus {
     pub angular_decimals: i16,
     /// `DIMAZIN`: angle zero suppression (`0..=3`).
     pub angular_zero_suppression: i16,
+    // ── Batch A2 stored-only fields (minor 73): Alternate Units + Tolerances;
+    // every value is copied verbatim from `cad_db::DimStyle` and
+    // `DimStyle::resolved` does not consume them yet ──
+    /// `DIMALT`: display alternate units.
+    pub display_alternate_units: bool,
+    /// `DIMALTU`: alternate unit format (`1..=8`).
+    pub alt_unit_format: i16,
+    /// `DIMALTD`: alternate unit precision (`0..=8`).
+    pub alt_decimals: i16,
+    /// `DIMALTF`: alternate unit multiplier.
+    pub alt_multiplier: f64,
+    /// `DIMALTRND`: alternate distance rounding.
+    pub alt_round: f64,
+    /// `DIMAPOST`: alternate prefix/suffix template.
+    pub alt_post: String,
+    /// `DIMALTZ`: alternate zero-suppression bit field (`0..=15`).
+    pub alt_zero_suppression: i16,
+    /// `DIMTOL`: generate tolerance values.
+    pub tolerance_generate: bool,
+    /// `DIMLIM`: generate limit dimensions.
+    pub tolerance_limits: bool,
+    /// `DIMTDEC`: tolerance precision (`0..=8`).
+    pub tolerance_decimals: i16,
+    /// `DIMTP`: upper tolerance value.
+    pub tolerance_upper: f64,
+    /// `DIMTM`: lower tolerance value.
+    pub tolerance_lower: f64,
+    /// `DIMTOLJ`: tolerance vertical position (`0..=2`).
+    pub tolerance_vertical: i16,
+    /// `DIMTZIN`: tolerance zero-suppression bit field (`0..=15`).
+    pub tolerance_zero_suppression: i16,
+    /// `DIMALTTD`: alternate tolerance precision (`0..=8`).
+    pub alt_tolerance_decimals: i16,
+    /// `DIMALTTZ`: alternate tolerance zero-suppression bit field (`0..=15`).
+    pub alt_tolerance_zero_suppression: i16,
 }
 
 /// One stored `MLEADERSTYLE` table row (`cad_status.mleaderStyles[]`).
@@ -433,6 +468,22 @@ impl CadDimStyleStatus {
             angular_unit_format: style.angular_unit_format,
             angular_decimals: style.angular_decimals,
             angular_zero_suppression: style.angular_zero_suppression,
+            display_alternate_units: style.display_alternate_units,
+            alt_unit_format: style.alt_unit_format,
+            alt_decimals: style.alt_decimals,
+            alt_multiplier: style.alt_multiplier,
+            alt_round: style.alt_round,
+            alt_post: style.alt_post.clone(),
+            alt_zero_suppression: style.alt_zero_suppression,
+            tolerance_generate: style.tolerance_generate,
+            tolerance_limits: style.tolerance_limits,
+            tolerance_decimals: style.tolerance_decimals,
+            tolerance_upper: style.tolerance_upper,
+            tolerance_lower: style.tolerance_lower,
+            tolerance_vertical: style.tolerance_vertical,
+            tolerance_zero_suppression: style.tolerance_zero_suppression,
+            alt_tolerance_decimals: style.alt_tolerance_decimals,
+            alt_tolerance_zero_suppression: style.alt_tolerance_zero_suppression,
         }
     }
 }

@@ -405,7 +405,7 @@ test('the Dimension Style Manager mounts through the shared chrome surface and k
   }
 });
 
-test('the seven official tabs keep 2024 order and map all 42 stored fields once', () => {
+test('the seven official tabs keep the official order and map all 70 stored fields once', () => {
   assert.deepEqual(
     DIM_STYLE_TABS.map(tab => tab.id),
     ['lines', 'symbols', 'text', 'fit', 'primaryUnits', 'alternateUnits', 'tolerances'],
@@ -415,8 +415,8 @@ test('the seven official tabs keep 2024 order and map all 42 stored fields once'
     ['Lines', 'Symbols and Arrows', 'Text', 'Fit', 'Primary Units', 'Alternate Units', 'Tolerances'],
   );
   assert.deepEqual(DIM_STYLE_TAB_LAYOUT.map(tab => tab.id), DIM_STYLE_TABS.map(tab => tab.id));
-  assert.equal(DIM_STYLE_LAYOUT_FIELDS.length, 54);
-  assert.equal(new Set(DIM_STYLE_LAYOUT_FIELDS).size, 54);
+  assert.equal(DIM_STYLE_LAYOUT_FIELDS.length, 70);
+  assert.equal(new Set(DIM_STYLE_LAYOUT_FIELDS).size, 70);
   assert.deepEqual([...DIM_STYLE_LAYOUT_FIELDS].sort(), [...DIM_STYLE_ALL_FIELDS].sort());
   for (const field of DIM_STYLE_ALL_FIELDS) {
     assert.ok(DIM_STYLE_FIELD_VARIABLES[field].startsWith('DIM'), field);
@@ -477,6 +477,22 @@ test('the seven official tabs keep 2024 order and map all 42 stored fields once'
     ['angularUnitFormat', 'primaryUnits', 'angular_dimensions'],
     ['angularDecimals', 'primaryUnits', 'angular_dimensions'],
     ['angularZeroSuppression', 'primaryUnits', 'angular_zero_suppression'],
+    ['displayAlternateUnits', 'alternateUnits', 'alternate_units'],
+    ['altUnitFormat', 'alternateUnits', 'alternate_units'],
+    ['altDecimals', 'alternateUnits', 'alternate_units'],
+    ['altMultiplier', 'alternateUnits', 'alternate_units'],
+    ['altRound', 'alternateUnits', 'alternate_units'],
+    ['altPost', 'alternateUnits', 'alternate_units'],
+    ['altZeroSuppression', 'alternateUnits', 'alternate_zero_suppression'],
+    ['toleranceGenerate', 'tolerances', 'tolerance_format'],
+    ['toleranceLimits', 'tolerances', 'tolerance_format'],
+    ['toleranceDecimals', 'tolerances', 'tolerance_format'],
+    ['toleranceUpper', 'tolerances', 'tolerance_format'],
+    ['toleranceLower', 'tolerances', 'tolerance_format'],
+    ['toleranceVertical', 'tolerances', 'tolerance_format'],
+    ['toleranceZeroSuppression', 'tolerances', 'tolerance_zero_suppression'],
+    ['altToleranceDecimals', 'tolerances', 'alternate_unit_tolerance'],
+    ['altToleranceZeroSuppression', 'tolerances', 'alternate_unit_tolerance'],
   ]) {
     assert.equal(dimStyleFieldTab(field), tab, field);
     assert.equal(dimStyleFieldGroup(field), group, field);
@@ -513,8 +529,8 @@ test('the seven official tabs keep 2024 order and map all 42 stored fields once'
 });
 
 test('unmodeled official fields are pending placeholders in official tab order', () => {
-  assert.equal(DIM_STYLE_PENDING_ENTRIES.length, 36);
-  assert.equal(new Set(DIM_STYLE_PENDING_ENTRIES.map(entry => entry.id)).size, 36);
+  assert.equal(DIM_STYLE_PENDING_ENTRIES.length, 12);
+  assert.equal(new Set(DIM_STYLE_PENDING_ENTRIES.map(entry => entry.id)).size, 12);
   for (const entry of DIM_STYLE_PENDING_ENTRIES) {
     assert.equal(typeof entry.labelKey, 'string', entry.id);
     assert.ok(en[entry.labelKey]?.trim().length > 0, `en:${entry.labelKey}`);
@@ -543,20 +559,24 @@ test('unmodeled official fields are pending placeholders in official tab order',
     ['breakSize', 'linearJogHeight'],
   );
   assert.equal(dimStyleTabPending('primaryUnits').length, 2);
-  assert.equal(dimStyleTabPending('alternateUnits').length, 13);
-  assert.equal(dimStyleTabPending('tolerances').length, 15);
-  assert.ok(dimStyleTabPending('alternateUnits').some(entry => entry.id === 'displayAlternateUnits'));
-  assert.ok(dimStyleTabPending('tolerances').some(entry => entry.id === 'toleranceMethod'));
-  // Official variable keys for the alternate-units placeholders are the real
-  // ones: DIMALTU is the alternate unit format and DIMAPOST is the single
-  // alternate prefix/suffix template (there is no DIMALUNIT/DIMALTPRE/DIMALTPOST).
-  const altUnitFormat = DIM_STYLE_PENDING_ENTRIES.find(entry => entry.id === 'altUnitFormat');
-  assert.equal(altUnitFormat?.variable, 'DIMALTU');
-  const altPostfix = DIM_STYLE_PENDING_ENTRIES.find(entry => entry.id === 'altPostfix');
-  assert.equal(altPostfix?.variable, 'DIMAPOST');
-  assert.equal(altPostfix?.labelKey, 'dim_style.pending.alt_postfix');
-  assert.ok(en[altPostfix.labelKey].trim().length > 0);
-  assert.ok(zh[altPostfix.labelKey].trim().length > 0);
+  assert.equal(dimStyleTabPending('alternateUnits').length, 3);
+  assert.equal(dimStyleTabPending('tolerances').length, 1);
+  assert.deepEqual(
+    dimStyleTabPending('alternateUnits').map(entry => entry.id),
+    ['altSubUnitsFactor', 'altSubUnitSuffix', 'altPlacement'],
+  );
+  assert.deepEqual(dimStyleTabPending('tolerances').map(entry => entry.id), ['toleranceAlignment']);
+  // The A2 controls are real edits now, not pending placeholders.
+  for (const gone of [
+    'displayAlternateUnits', 'altUnitFormat', 'altPrecision', 'altMultiplier', 'altRound',
+    'altPostfix', 'altZeroLeading', 'altZeroTrailing', 'altZeroFeet', 'altZeroInches',
+    'toleranceMethod', 'tolerancePrecision', 'toleranceUpper', 'toleranceLower',
+    'toleranceVertical', 'tolZeroLeading', 'tolZeroTrailing', 'tolZeroFeet', 'tolZeroInches',
+    'altTolerancePrecision', 'altTolZeroLeading', 'altTolZeroTrailing', 'altTolZeroFeet',
+    'altTolZeroInches',
+  ]) {
+    assert.equal(DIM_STYLE_PENDING_ENTRIES.some(entry => entry.id === gone), false, gone);
+  }
   assert.equal(DIM_STYLE_PENDING_ENTRIES.some(entry => entry.id === 'altPrefix' || entry.id === 'altSuffix'), false,
     'one DIMAPOST template replaces the two nonexistent prefix/suffix variables');
   const pendingVariables = DIM_STYLE_PENDING_ENTRIES

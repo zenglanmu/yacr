@@ -6,6 +6,17 @@
 // builds those commands; the host remains the authority for names, ranges,
 // in-use protection and the non-retroactive snapshot rule.
 import type { CadDimStyleStatus, CadStatus } from '../cad/cad-status.ts';
+import {
+  DIM_STYLE_A2_BOOLEAN_DEFAULTS,
+  DIM_STYLE_A2_BOOLEAN_FIELDS,
+  DIM_STYLE_A2_FIELD_VARIABLES,
+  DIM_STYLE_A2_FIELDS,
+  DIM_STYLE_A2_NUMERIC_DEFAULTS,
+  DIM_STYLE_A2_NUMERIC_FIELDS,
+  dimStyleA2DraftValues,
+  dimStyleA2FieldIsSelect,
+} from './dimension-style-a2.ts';
+import type { DimStyleA2Field } from './dimension-style-a2.ts';
 
 export type DimStyleField =
   | 'textHeight' | 'arrowSize' | 'scale' | 'decimals'
@@ -23,7 +34,8 @@ export type DimStyleField =
   | 'fixedLengthExt' | 'fixedLengthExtLength' | 'radiusJogAngle'
   | 'textFill' | 'textFillColor' | 'textDirection'
   | 'suppressOutsideArrows' | 'textMove' | 'placeTextManually'
-  | 'angularUnitFormat' | 'angularDecimals' | 'angularZeroSuppression';
+  | 'angularUnitFormat' | 'angularDecimals' | 'angularZeroSuppression'
+  | DimStyleA2Field;
 
 export interface DimStyleFieldSpec {
   readonly key: DimStyleField;
@@ -75,6 +87,8 @@ export const DIM_STYLE_FIELDS: readonly DimStyleFieldSpec[] = Object.freeze([
   Object.freeze({ key: 'angularUnitFormat', variable: 'DIMAUNIT', kind: 'integer', min: 0, max: 3, rangeKey: 'dim_style.error.integer_range' }),
   Object.freeze({ key: 'angularDecimals', variable: 'DIMADEC', kind: 'integer', min: -1, max: 8, rangeKey: 'dim_style.error.integer_range' }),
   Object.freeze({ key: 'angularZeroSuppression', variable: 'DIMAZIN', kind: 'integer', min: 0, max: 3, rangeKey: 'dim_style.error.integer_range' }),
+  // Batch A2 numeric controls (stored-only, minor 73).
+  ...DIM_STYLE_A2_NUMERIC_FIELDS,
 ]);
 
 /** The vertical text-position choices (`DIMTAD` 0..4). */
@@ -99,6 +113,8 @@ export const DIM_STYLE_BOOLEAN_FIELDS: readonly {
   Object.freeze({ key: 'textDirection', variable: 'DIMTXTDIRECTION' }),
   Object.freeze({ key: 'suppressOutsideArrows', variable: 'DIMSOXD' }),
   Object.freeze({ key: 'placeTextManually', variable: 'DIMUPT' }),
+  // Batch A2 boolean controls (stored-only, minor 73).
+  ...DIM_STYLE_A2_BOOLEAN_FIELDS,
 ]);
 
 /**
@@ -144,8 +160,8 @@ export const DIM_STYLE_ARC_LENGTH_SYMBOL_OPTIONS: readonly {
 ]);
 
 /**
- * Every stored field, in the historical model order (24 numeric + 3 misc + 9
- * boolean + 6 name tokens), followed by the extended fields in layout order.
+ * Every stored field, in the historical model order, followed by the extended
+ * fields, the Batch A1 fields and the Batch A2 fields in layout order.
  */
 export const DIM_STYLE_ALL_FIELDS: readonly DimStyleField[] = Object.freeze([
   'textHeight', 'arrowSize', 'scale', 'decimals',
@@ -164,6 +180,7 @@ export const DIM_STYLE_ALL_FIELDS: readonly DimStyleField[] = Object.freeze([
   'textFill', 'textFillColor', 'textDirection',
   'suppressOutsideArrows', 'textMove', 'placeTextManually',
   'angularUnitFormat', 'angularDecimals', 'angularZeroSuppression',
+  ...DIM_STYLE_A2_FIELDS,
 ]);
 
 /** The host variable name for each stored field (used by Compare and labels). */
@@ -222,6 +239,7 @@ export const DIM_STYLE_FIELD_VARIABLES: Readonly<Record<DimStyleField, string>> 
   angularUnitFormat: 'DIMAUNIT',
   angularDecimals: 'DIMADEC',
   angularZeroSuppression: 'DIMAZIN',
+  ...DIM_STYLE_A2_FIELD_VARIABLES,
 });
 
 /** The read-only rows shown in the manager-style `Preview of:` summary. */
@@ -245,8 +263,9 @@ export function dimStyleFieldDescriptionKey(field: DimStyleField): string {
 /** Control family for one stored field. */
 export function dimStyleFieldKind(field: DimStyleField): 'number' | 'boolean' | 'text' | 'select' {
   if (field === 'textVertical' || field === 'textStyleName' || field === 'angularUnitFormat') return 'select';
+  if (dimStyleA2FieldIsSelect(field)) return 'select';
   if (DIM_STYLE_SELECT_FIELDS.some(spec => spec.key === field)) return 'select';
-  if (field === 'postfix') return 'text';
+  if (field === 'postfix' || field === 'altPost') return 'text';
   if (field in DIM_STYLE_BOOLEAN_DEFAULTS) return 'boolean';
   return 'number';
 }
@@ -555,6 +574,7 @@ const DIM_STYLE_NUMERIC_DEFAULTS: Readonly<Record<string, number>> = Object.free
   angularUnitFormat: 0,
   angularDecimals: 0,
   angularZeroSuppression: 0,
+  ...DIM_STYLE_A2_NUMERIC_DEFAULTS,
 });
 
 const DIM_STYLE_BOOLEAN_DEFAULTS: Readonly<Record<string, boolean>> = Object.freeze({
@@ -571,6 +591,7 @@ const DIM_STYLE_BOOLEAN_DEFAULTS: Readonly<Record<string, boolean>> = Object.fre
   textDirection: false,
   suppressOutsideArrows: false,
   placeTextManually: false,
+  ...DIM_STYLE_A2_BOOLEAN_DEFAULTS,
 });
 
 export type DimStyleDraft = Readonly<Record<DimStyleField, string>>;
@@ -749,13 +770,14 @@ export function dimStyleDraft(style: CadDimStyleStatus): DimStyleDraft {
     angularUnitFormat: String(style.angularUnitFormat ?? DIM_STYLE_NUMERIC_DEFAULTS.angularUnitFormat),
     angularDecimals: String(style.angularDecimals ?? DIM_STYLE_NUMERIC_DEFAULTS.angularDecimals),
     angularZeroSuppression: String(style.angularZeroSuppression ?? DIM_STYLE_NUMERIC_DEFAULTS.angularZeroSuppression),
+    ...dimStyleA2DraftValues(style),
   };
 }
 
 /** Local validation key for one field, or `null` when well formed. */
 export function dimStyleFieldErrorKey(field: DimStyleField, raw: unknown): string | null {
   const rawText = String(raw ?? '');
-  if (field === 'postfix') {
+  if (field === 'postfix' || field === 'altPost') {
     return CONTROL.test(rawText) || rawText.includes('"') ? 'dim_style.error.value' : null;
   }
   const text = rawText.trim();
@@ -837,6 +859,18 @@ export function dimStyleModifyPlan(
     const postfixError = dimStyleFieldErrorKey('postfix', postfix);
     if (postfixError !== null) return { assignments: [], errorKey: postfixError, changed: false };
     assignments.push(['DIMPOST', dimStyleQuotedToken(normalizedPostfix)]);
+  }
+
+  // `DIMAPOST` is the alternate prefix/suffix template with the same empty ↔
+  // `<>` normalization; an unchanged custom value is preserved byte for byte.
+  const altPost = String(draft.altPost ?? '');
+  const storedAltPost = String(style.altPost ?? '');
+  const normalizedAltPost = altPost === '' ? '<>' : altPost;
+  const normalizedStoredAltPost = storedAltPost === '' ? '<>' : storedAltPost;
+  if (normalizedAltPost !== normalizedStoredAltPost) {
+    const altPostError = dimStyleFieldErrorKey('altPost', altPost);
+    if (altPostError !== null) return { assignments: [], errorKey: altPostError, changed: false };
+    assignments.push(['DIMAPOST', dimStyleQuotedToken(normalizedAltPost)]);
   }
 
   const textStyle = String(draft.textStyleName ?? '').trim();

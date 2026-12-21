@@ -14,6 +14,7 @@ mod bim_export;
 mod bom_export;
 mod classic_status;
 mod classic_status_mleader;
+mod dim_style_a2_status;
 mod clip_arguments;
 mod color_arguments;
 mod command_vocabulary;

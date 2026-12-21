@@ -53,6 +53,16 @@ import {
   dimStyleTabLayout,
   dimStyleTabPending,
 } from '../properties/dimension-style-layout.ts';
+import {
+  dimStyleDisabledBy,
+  dimStyleToleranceMethod,
+} from '../properties/dimension-style-a2.ts';
+import type { DimStyleDisabledReason } from '../properties/dimension-style-a2.ts';
+import {
+  DimensionStyleModifyAltPostfix,
+  DimensionStyleModifyToleranceMethod,
+  DimensionStyleModifyZeroGroup,
+} from './DimensionStyleModifyA2.tsx';
 import type {
   DimStyleFieldEntry,
   DimStyleLayoutEntry,
@@ -125,7 +135,18 @@ export function DimensionStyleModify({
   const pending = dimStyleTabPending(activeTab);
 
   function setField(field: DimStyleField, value: string) {
-    onDraftChange(current => ({ ...current, [field]: value }));
+    onDraftChange(current => {
+      // Symmetrical tolerance keeps the lower value equal to the upper one so
+      // the stored DIMTOL/DIMLIM/DIMTP/DIMTM pair stays in the Symmetrical state.
+      if (field === 'toleranceUpper' && dimStyleToleranceMethod(current) === 'symmetrical') {
+        return { ...current, toleranceUpper: value, toleranceLower: value };
+      }
+      return { ...current, [field]: value };
+    });
+  }
+
+  function conditionDisabled(condition: DimStyleDisabledReason | undefined): boolean {
+    return disabled || (condition !== undefined && dimStyleDisabledBy(condition, draft));
   }
 
   function onTabKeyDown(event: React.KeyboardEvent<HTMLButtonElement>, index: number) {
@@ -204,7 +225,7 @@ export function DimensionStyleModify({
     );
   }
 
-  function renderFieldControl(entry: DimStyleFieldEntry): React.ReactNode {
+  function renderFieldControl(entry: DimStyleFieldEntry, fieldDisabled: boolean): React.ReactNode {
     const field = entry.field;
     const labelKey = entry.labelKey ?? dimStyleFieldLabelKey(field);
     const value = draft[field];
@@ -248,7 +269,7 @@ export function DimensionStyleModify({
               value={view.prefix}
               autoComplete="off"
               spellCheck={false}
-              disabled={disabled}
+              disabled={fieldDisabled}
               aria-invalid={errorKey !== null || undefined}
               onChange={event => onDraftChange(current =>
                 dimStyleApplyPostfixPrefix(current, event.target.value))}
@@ -262,7 +283,7 @@ export function DimensionStyleModify({
               value={view.suffix}
               autoComplete="off"
               spellCheck={false}
-              disabled={disabled}
+              disabled={fieldDisabled}
               aria-invalid={errorKey !== null || undefined}
               onChange={event => onDraftChange(current =>
                 dimStyleApplyPostfixSuffix(current, event.target.value))}
@@ -282,7 +303,7 @@ export function DimensionStyleModify({
           <select
             id={inputId}
             value={value}
-            disabled={disabled}
+            disabled={fieldDisabled}
             onChange={event => setField(field, event.target.value)}
           >
             {choices.map(choice => (
@@ -299,7 +320,7 @@ export function DimensionStyleModify({
             id={inputId}
             type="checkbox"
             checked={value === 'true'}
-            disabled={disabled}
+            disabled={fieldDisabled}
             onChange={event => setField(field, event.target.checked ? 'true' : 'false')}
           />
           <span>{t(labelKey)}</span>
@@ -313,7 +334,7 @@ export function DimensionStyleModify({
           <select
             id={inputId}
             value={value}
-            disabled={disabled}
+            disabled={fieldDisabled}
             onChange={event => setField(field, event.target.value)}
           >
             {DIM_STYLE_TEXT_VERTICAL_OPTIONS.map(option => (
@@ -331,7 +352,7 @@ export function DimensionStyleModify({
             <select
               id={inputId}
               value={value}
-              disabled={disabled}
+              disabled={fieldDisabled}
               onChange={event => setField(field, event.target.value)}
             >
               {textStyleOptions.map(name => (
@@ -342,7 +363,7 @@ export function DimensionStyleModify({
           <Button
             type="button"
             size="xs"
-            disabled={disabled}
+            disabled={fieldDisabled}
             aria-label={t('dim_style.text_style_browse')}
             title={t('dim_style.text_style_browse_title')}
             onClick={onOpenTextStyle}
@@ -362,7 +383,7 @@ export function DimensionStyleModify({
           <select
             id={inputId}
             value={value}
-            disabled={disabled}
+            disabled={fieldDisabled}
             onChange={event => setField(field, event.target.value)}
           >
             {options.map(option => (
@@ -386,7 +407,7 @@ export function DimensionStyleModify({
           value={value}
           autoComplete="off"
           spellCheck={false}
-          disabled={disabled}
+          disabled={fieldDisabled}
           aria-invalid={errorKey !== null || undefined}
           onChange={event => setField(field, event.target.value)}
         />
@@ -395,7 +416,7 @@ export function DimensionStyleModify({
   }
 
   function renderField(entry: DimStyleFieldEntry): React.ReactNode {
-    const control = renderFieldControl(entry);
+    const control = renderFieldControl(entry, conditionDisabled(entry.disabledWhen));
     if (entry.noteKey === undefined) return control;
     return (
       <div key={entry.field} className="dim-style__field-wrap" data-mapping-note={entry.field}>
@@ -699,6 +720,44 @@ export function DimensionStyleModify({
     if (entry.kind === 'textPlacement') return <React.Fragment key="textPlacement">{renderTextPlacement()}</React.Fragment>;
     if (entry.kind === 'angularZeroSuppression') {
       return <React.Fragment key="angularZeroSuppression">{renderAngularZeroSuppression()}</React.Fragment>;
+    }
+    if (entry.kind === 'altPostfix') {
+      return (
+        <React.Fragment key="altPostfix">
+          <DimensionStyleModifyAltPostfix
+            draft={draft}
+            disabled={conditionDisabled(entry.disabledWhen)}
+            onDraftChange={onDraftChange}
+          />
+        </React.Fragment>
+      );
+    }
+    if (entry.kind === 'toleranceMethod') {
+      return (
+        <React.Fragment key="toleranceMethod">
+          <DimensionStyleModifyToleranceMethod
+            draft={draft}
+            disabled={disabled}
+            onDraftChange={onDraftChange}
+          />
+        </React.Fragment>
+      );
+    }
+    if (entry.kind === 'altZeroSuppression'
+      || entry.kind === 'toleranceZeroSuppression'
+      || entry.kind === 'altToleranceZeroSuppression') {
+      return (
+        <React.Fragment key={entry.kind}>
+          <DimensionStyleModifyZeroGroup
+            field={entry.kind}
+            draft={draft}
+            disabled={conditionDisabled(entry.disabledWhen)}
+            ariaLabelKey="dim_style.group.zero_suppression"
+            noteKey={entry.noteKey ?? 'dim_style.note.altZero'}
+            onDraftChange={onDraftChange}
+          />
+        </React.Fragment>
+      );
     }
     return null;
   }

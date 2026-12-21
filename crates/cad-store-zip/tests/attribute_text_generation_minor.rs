@@ -232,7 +232,7 @@ fn a_backwards_or_upside_down_attribute_is_written_at_minor_sixty_eight_and_read
             minor_of(&bytes),
             68,
             "an attribute-only document stays at its own minor-68 feature tier, below the global \
-             minor-69 ceiling"
+             ceiling"
         );
         let loaded = read_bytes(&bytes);
         assert!(loaded.snapshot.has_attribute_text_generation());

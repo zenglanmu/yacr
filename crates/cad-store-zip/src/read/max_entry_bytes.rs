@@ -2,9 +2,10 @@
 use super::*;
 use crate::minor::{
     FORMAT_MINOR_ATTRIBUTE_TEXT_GENERATION, FORMAT_MINOR_CAST_SHADOWS, FORMAT_MINOR_DIM_STYLE_A1,
-    FORMAT_MINOR_FIELDS, FORMAT_MINOR_LAYOUT_VIEWPORT_P2, FORMAT_MINOR_MATERIAL_TEXTURES,
-    FORMAT_MINOR_MLEADER_STYLE_EXTENDED, FORMAT_MINOR_PLOT_DEVICE_STYLE,
-    FORMAT_MINOR_TABLE_CELL_FORMAT_STATE, FORMAT_MINOR_TABLE_STYLE_FIELDS,
+    FORMAT_MINOR_DIM_STYLE_A2, FORMAT_MINOR_FIELDS, FORMAT_MINOR_LAYOUT_VIEWPORT_P2,
+    FORMAT_MINOR_MATERIAL_TEXTURES, FORMAT_MINOR_MLEADER_STYLE_EXTENDED,
+    FORMAT_MINOR_PLOT_DEVICE_STYLE, FORMAT_MINOR_TABLE_CELL_FORMAT_STATE,
+    FORMAT_MINOR_TABLE_STYLE_FIELDS,
 };
 
 /// The largest logical or stored entry this build will decode: 1 GiB.
@@ -185,6 +186,17 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Parsed, StoreError> {
             format!(
                 "the archive is stamped minor {}, but a dimension style row carries a \
                  Batch A1 stored-only field that only minor {FORMAT_MINOR_DIM_STYLE_A1} \
+                 models; refusing rather than silently keeping or dropping it",
+                manifest.format.minor
+            ),
+        ));
+    }
+    if manifest.format.minor < FORMAT_MINOR_DIM_STYLE_A2 && snapshot.has_dim_style_a2() {
+        return Err(StoreError::new(
+            markers::UNSUPPORTED_MINOR,
+            format!(
+                "the archive is stamped minor {}, but a dimension style row carries a \
+                 Batch A2 stored-only field that only minor {FORMAT_MINOR_DIM_STYLE_A2} \
                  models; refusing rather than silently keeping or dropping it",
                 manifest.format.minor
             ),

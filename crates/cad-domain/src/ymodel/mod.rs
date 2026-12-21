@@ -292,7 +292,20 @@ pub const FORMAT_WRITE: u32 = 2;
 /// gate refuses a lower-minor archive that carries it) instead of treating the
 /// host text as plain static text. `UPDATEFIELD` evaluates only the supported
 /// AcVar Date/Document-summary subset; `FIELD` creation stays a named refusal.
-pub const FORMAT_MINOR: u32 = 72;
+///
+/// `73` adds the 16 stored-only `DIMSTYLE` Batch A2 row fields (Alternate
+/// Units + Tolerances): `display_alternate_units`, `alt_unit_format`,
+/// `alt_decimals`, `alt_multiplier`, `alt_round`, `alt_post`,
+/// `alt_zero_suppression`, `tolerance_generate`, `tolerance_limits`,
+/// `tolerance_decimals`, `tolerance_upper`, `tolerance_lower`,
+/// `tolerance_vertical`, `tolerance_zero_suppression`,
+/// `alt_tolerance_decimals` and `alt_tolerance_zero_suppression`. Each key is
+/// omitted at its pinned metric default, so an ordinary style keeps its lower
+/// minor and byte-identical row; a pre-73 reader refuses the unknown row keys
+/// (and the read gate refuses a lower-minor archive that carries one) instead
+/// of silently dropping them. These fields are stored and round-tripped only:
+/// `DimStyle::resolved` does not consume them yet.
+pub const FORMAT_MINOR: u32 = 73;
 
 /// Stable failure markers.
 ///
