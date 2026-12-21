@@ -1,4 +1,4 @@
-// AutoCAD 2024-style Drafting Settings dialog (bare DSETTINGS).
+// Drafting Settings dialog (bare DSETTINGS).
 //
 // Chrome-local modal: the host reports the drafting switches in `cad_status`
 // and owns every write. Snap/Grid/Object Snap write through the real typed
@@ -7,10 +7,10 @@
 // `dynamicPrompt` settings through `cad_set_setting`. No control mirrors a local
 // value: after a write the next `cad_status` echo decides what is checked.
 //
-// The dialog mirrors the AutoCAD 2024 page list exactly (seven tabs). Only
-// modelled data gets a live control; every other official 2024 field is a
-// disabled placeholder (`data-pending="true"`) rendered from the pure field
-// descriptors in `drafting-settings-fields.ts`, with an explicit boundary note.
+// The dialog mirrors the official page list exactly (seven tabs). Only data
+// with a live model gets a control; fields without one are disabled
+// placeholders (`data-pending="true"`) rendered from the pure field descriptors
+// in `drafting-settings-fields.ts`.
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons.tsx';
@@ -44,6 +44,7 @@ import {
   parsePolarDistance,
   polarAdditionalCommand,
   polarDistanceCommand,
+  polarDistanceLockedByGridSnap,
   polarIncrementCommand,
   polarModeCommand,
   polarTrackingCommand,
@@ -57,7 +58,7 @@ import { ObjectSnapTab } from './drafting-settings-object-snap-tab.tsx';
 import { ObjectSnap3DTab } from './drafting-settings-3d-object-snap-tab.tsx';
 import './drafting-settings.css';
 
-/** The seven AutoCAD 2024 pages, in the official order. */
+/** The seven pages, in the official order. */
 export type DraftingSettingsTabId =
   | 'snapGrid'
   | 'polarTracking'
@@ -224,8 +225,6 @@ export function DraftingSettingsDialog({ onClose }: DraftingSettingsDialogProps)
   const snapDisabled = busy || !hasDocument || !snapKnown || !snapAdmitted;
   const gridDisabled = busy || !hasDocument || !gridKnown || !gridAdmitted;
   const spacingDisabled = busy || !hasDocument || snapSpacing === null;
-  const spacingApplyDisabled = spacingDisabled || !spacingAdmitted
-    || !spacingChanged || spacingErrorKey !== null;
   const osnapDisabled = busy || !hasDocument || !osnapKnown || !osnapAdmitted;
   const osnapModeDisabled = busy || !hasDocument || osnapMode === null || !osnapModeAdmitted;
   const dynamicDisabled = busy || !hasStatus;
@@ -238,9 +237,8 @@ export function DraftingSettingsDialog({ onClose }: DraftingSettingsDialogProps)
   const polarIncrementDisabled = busy || !hasDocument || !polarKnown || !polarIncrementAdmitted;
   const polarAdditionalDisabled = busy || !hasDocument || !polarKnown || !polarModeAdmitted;
   const polarMeasurementDisabled = busy || !hasDocument || !polarKnown || !polarModeAdmitted;
-  const polarDistanceDisabled = busy || !hasDocument || !polarKnown;
-  const polarDistanceApplyDisabled = polarDistanceDisabled || !polarDistanceAdmitted
-    || !polarDistanceChanged || polarDistanceErrorKey !== null;
+  const polarDistanceUnavailable = busy || !hasDocument || !polarKnown;
+  const polarDistanceGridSnapLocked = polarDistanceLockedByGridSnap(polarKnown, polar.snapType);
   const snapTypeDisabled = busy || !hasDocument || !polarKnown || !snapTypeAdmitted;
   const scDisabled = busy || !hasDocument || selectionCycling === null || !scAdmitted;
 
@@ -278,15 +276,6 @@ export function DraftingSettingsDialog({ onClose }: DraftingSettingsDialogProps)
   async function toggleGrid(next: boolean) {
     if (gridDisabled || next === gridOn) return;
     await runCommand(next ? 'SETVAR GRID ON' : 'SETVAR GRID OFF');
-  }
-
-  async function applySnapSpacing(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (spacingApplyDisabled) return;
-    const ok = await runCommand(`SETVAR SNAPUNIT ${spacingText.trim()}`);
-    // The echoed `cad_status.snapSpacing` is the authority: dropping the local
-    // draft shows the host's value again until the next status arrives.
-    if (ok) setSpacingInput(null);
   }
 
   async function toggleObjectSnap(next: boolean) {
@@ -471,16 +460,6 @@ export function DraftingSettingsDialog({ onClose }: DraftingSettingsDialogProps)
     await runCommand(snapTypeCommand(next));
   }
 
-  async function applyPolarDistance(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (polarDistanceApplyDisabled) return;
-    const distance = parsePolarDistance(polarDistanceText);
-    if (distance === null) return;
-    const ok = await runCommand(polarDistanceCommand(distance));
-    // The echoed `cad_status.polar.distance` is the authority.
-    if (ok) setPolarDistanceInput(null);
-  }
-
   async function confirmOk() {
     if (busy) return;
     if (spacingInput !== null && !isPositiveSnapSpacing(spacingText.trim())) {
@@ -499,7 +478,7 @@ export function DraftingSettingsDialog({ onClose }: DraftingSettingsDialogProps)
       return;
     }
     if (polarDistanceInput !== null && polarDistanceChanged
-      && !polarDistanceDisabled && polarDistanceAdmitted) {
+      && !polarDistanceUnavailable && polarDistanceAdmitted) {
       const distance = parsePolarDistance(polarDistanceText);
       if (distance === null) return;
       const ok = await runCommand(polarDistanceCommand(distance));
@@ -553,7 +532,6 @@ export function DraftingSettingsDialog({ onClose }: DraftingSettingsDialogProps)
           <IconButton icon="close" size="xs" label={t('dialog.options.close')} onClick={onClose} />
         </header>
         <div className="drafting-settings__body">
-          <p className="drafting-settings__hint">{t('drafting_settings.hint')}</p>
           <div
             className="drafting-settings__tabs"
             role="tablist"
@@ -596,22 +574,18 @@ export function DraftingSettingsDialog({ onClose }: DraftingSettingsDialogProps)
                 gridDisabled={gridDisabled}
                 spacingText={spacingText}
                 spacingDisabled={spacingDisabled}
-                spacingApplyDisabled={spacingApplyDisabled}
                 spacingErrorKey={spacingErrorKey}
-                busy={busy}
                 snapType={polar.snapType}
                 snapTypeDisabled={snapTypeDisabled}
                 polarDistanceText={polarDistanceText}
-                polarDistanceDisabled={polarDistanceDisabled}
-                polarDistanceApplyDisabled={polarDistanceApplyDisabled}
+                polarDistanceDisabled={polarDistanceUnavailable}
+                polarDistanceGridSnapLocked={polarDistanceGridSnapLocked}
                 polarDistanceErrorKey={polarDistanceErrorKey}
                 onSpacingChange={value => setSpacingInput(value)}
                 onSelectSnapType={next => { void selectSnapType(next); }}
                 onPolarDistanceChange={value => setPolarDistanceInput(value)}
-                onApplyPolarDistance={event => { void applyPolarDistance(event); }}
                 onToggleSnap={next => { void toggleSnap(next); }}
                 onToggleGrid={next => { void toggleGrid(next); }}
-                onApplySpacing={event => { void applySnapSpacing(event); }}
               />
             ) : null}
 
@@ -657,7 +631,7 @@ export function DraftingSettingsDialog({ onClose }: DraftingSettingsDialogProps)
                   </p>
                 ) : (
                   <section className="drafting-settings__group">
-                    {/* Official AutoCAD 2024 Dynamic Input page order: the
+                    {/* Official Dynamic Input page order: the
                         three real DYNMODE/DYNPROMPT switches stay live and the
                         remaining previews/settings are disabled placeholders. */}
                     <label className="drafting-settings__check">

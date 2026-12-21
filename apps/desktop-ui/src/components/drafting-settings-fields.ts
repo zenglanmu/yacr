@@ -1,18 +1,19 @@
-// Pure descriptors for the AutoCAD 2024 Drafting Settings pages.
+// Pure descriptors for the Drafting Settings pages.
 //
 // The host models only the controls wired in DraftingSettingsDialog. Every other
-// official field from the 2024 pages is listed here as a disabled placeholder so
-// the pages keep the official field order without inventing a sysvar or write
-// path. The JSX renderer in `drafting-settings-placeholders.tsx` turns each
-// descriptor into a `disabled` + `data-pending="true"` control; tests pin the
-// descriptors without needing a DOM or a .tsx import.
+// field on the pages that is unavailable is listed here as a disabled
+// placeholder so the pages keep the official field order without inventing a
+// sysvar or write path. The JSX renderer in `drafting-settings-placeholders.tsx`
+// turns each descriptor into a `disabled` + `data-pending="true"` control with a
+// short neutral reason; tests pin the descriptors without needing a DOM or a
+// .tsx import.
 import { OSNAP_MODE_BITS } from '../cad/cad-status-shape.ts';
 
-/** One object snap mode row on the AutoCAD 2024 Object Snap page. */
+/** One object snap mode row on the Object Snap page. */
 export interface ObjectSnapModeItem {
   readonly id: string;
   readonly labelKey: string;
-  /** The AutoCAD 2024 `OSMODE` bit for this mode. */
+  /** The `OSMODE` bit for this mode. */
   readonly bit: number;
   /**
    * Whether the host snap engine produces candidates for this mode. The eight
@@ -23,7 +24,7 @@ export interface ObjectSnapModeItem {
 }
 
 /**
- * The official AutoCAD 2024 Object Snap page order, two columns of seven.
+ * The official Object Snap page order, two columns of seven.
  *
  * Left: Endpoint, Midpoint, Center, Geometric Center, Node, Quadrant,
  * Intersection. Right: Extension, Insertion, Perpendicular, Tangent, Nearest,
@@ -76,6 +77,8 @@ export interface PendingFieldSpec {
   readonly options?: readonly string[];
   /** Indented sub-option (e.g. Rectangular/Isometric under Grid snap). */
   readonly nested?: boolean;
+  /** Short neutral reason shown when the control is disabled. */
+  readonly reasonKey?: string;
 }
 
 /** One titled group of disabled placeholders. */
@@ -87,7 +90,7 @@ export interface PendingGroupSpec {
   readonly fields: readonly PendingFieldSpec[];
 }
 
-/** One column of groups (the 2024 pages are laid out in two columns). */
+/** One column of groups (the pages are laid out in two columns). */
 export interface PendingColumnSpec {
   readonly id: string;
   readonly groups: readonly PendingGroupSpec[];
@@ -101,51 +104,17 @@ export interface PendingTabLayout {
   readonly warningKey?: string;
 }
 
-/** Snap and Grid placeholders (official 2024 page fields not modelled by this host). */
+/**
+ * Snap and Grid unavailable grid groups.
+ *
+ * The Snap spacing and Snap type groups own real controls in the Snap and Grid
+ * tab, so only the right-column grid groups remain here: Grid style, Grid
+ * spacing and Grid behavior. Their disabled controls carry the short neutral
+ * reason from `PendingField`; no duplicate Snap spacing group or separate
+ * snap-type sub-option group is rendered.
+ */
 export const SNAP_GRID_PLACEHOLDERS: PendingTabLayout = Object.freeze({
   columns: Object.freeze([
-    Object.freeze({
-      id: 'snap-grid-left',
-      groups: Object.freeze([
-        Object.freeze({
-          id: 'snap-spacing-group',
-          titleKey: 'drafting_settings.snap_grid.snap_spacing_group',
-          fields: Object.freeze([
-            Object.freeze({
-              kind: 'text', id: 'drafting-settings-snap-x-spacing',
-              labelKey: 'drafting_settings.snap_grid.snap_x_spacing', value: '0.5000',
-            }),
-            Object.freeze({
-              kind: 'text', id: 'drafting-settings-snap-y-spacing',
-              labelKey: 'drafting_settings.snap_grid.snap_y_spacing', value: '0.5000',
-            }),
-            Object.freeze({
-              kind: 'checkbox', id: 'drafting-settings-equal-xy-spacing',
-              labelKey: 'drafting_settings.snap_grid.equal_xy_spacing', checked: true,
-            }),
-          ]),
-        }),
-        // Snap style is `SNAPSTYLE`, a token this build does not model: the
-        // rectangular style is the only one implemented and isometric is not.
-        Object.freeze({
-          id: 'snap-style-group',
-          titleKey: 'drafting_settings.snap_grid.snap_style',
-          fields: Object.freeze([
-            Object.freeze({
-              kind: 'radio', id: 'drafting-settings-snap-style-rectangular',
-              name: 'drafting-settings-snap-style',
-              labelKey: 'drafting_settings.snap_grid.rectangular_snap',
-              checked: true,
-            }),
-            Object.freeze({
-              kind: 'radio', id: 'drafting-settings-snap-style-isometric',
-              name: 'drafting-settings-snap-style',
-              labelKey: 'drafting_settings.snap_grid.isometric_snap',
-            }),
-          ]),
-        }),
-      ]),
-    }),
     Object.freeze({
       id: 'snap-grid-right',
       groups: Object.freeze([
@@ -236,7 +205,7 @@ export const OBJECT_SNAP_TRACKING_SETTINGS_PENDING: readonly PendingFieldSpec[] 
   }),
 ]);
 
-/** 3D Object Snap placeholders (official 2024 page fields, all unmodelled). */
+/** 3D Object Snap placeholders (official page fields, all unmodelled). */
 export const OBJECT_SNAP_3D_PLACEHOLDERS: PendingTabLayout = Object.freeze({
   topFields: Object.freeze([
     Object.freeze({

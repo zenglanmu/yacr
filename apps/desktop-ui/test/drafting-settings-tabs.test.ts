@@ -1,4 +1,4 @@
-// AutoCAD 2024 Drafting Settings remaining tabs: pure placeholder descriptors,
+// Drafting Settings remaining tabs: pure placeholder descriptors,
 // official field order, disabled + pending rendering contract, real vs disabled
 // controls and bilingual catalog coverage.
 import test from 'node:test';
@@ -10,6 +10,11 @@ import {
   OBJECT_SNAP_TRACKING_SETTINGS_PENDING,
   SNAP_GRID_PLACEHOLDERS,
 } from '../src/components/drafting-settings-fields.ts';
+import {
+  SNAP_TYPE_GRID,
+  SNAP_TYPE_POLAR,
+  polarDistanceLockedByGridSnap,
+} from '../src/cad/polar-tracking.ts';
 import { readCatalog, readModule } from './helpers.ts';
 
 const zh = await readCatalog('zh-CN');
@@ -34,14 +39,19 @@ function labelsOf(layout) {
   return keys;
 }
 
-test('Snap and Grid placeholders keep the official 2024 field list and order', () => {
+test('Snap and Grid placeholders cover only the right-column grid groups', () => {
+  assert.equal(SNAP_GRID_PLACEHOLDERS.columns.length, 1);
+  assert.equal(SNAP_GRID_PLACEHOLDERS.columns[0].id, 'snap-grid-right');
+  assert.deepEqual(
+    SNAP_GRID_PLACEHOLDERS.columns[0].groups.map(group => group.titleKey),
+    [
+      'drafting_settings.snap_grid.grid_style',
+      'drafting_settings.snap_grid.grid_spacing',
+      'drafting_settings.snap_grid.grid_behavior',
+    ],
+  );
   const fields = fieldsOf(SNAP_GRID_PLACEHOLDERS);
   assert.deepEqual(fields.map(field => field.id), [
-    'drafting-settings-snap-x-spacing',
-    'drafting-settings-snap-y-spacing',
-    'drafting-settings-equal-xy-spacing',
-    'drafting-settings-snap-style-rectangular',
-    'drafting-settings-snap-style-isometric',
     'drafting-settings-grid-style-2d',
     'drafting-settings-grid-style-block',
     'drafting-settings-grid-style-sheet',
@@ -53,35 +63,39 @@ test('Snap and Grid placeholders keep the official 2024 field list and order', (
     'drafting-settings-grid-beyond-limits',
     'drafting-settings-grid-dynamic-ucs',
   ]);
-  assert.deepEqual(
-    SNAP_GRID_PLACEHOLDERS.columns.flatMap(column => column.groups.map(group => group.titleKey)),
-    [
-      'drafting_settings.snap_grid.snap_spacing_group',
-      'drafting_settings.snap_grid.snap_style',
-      'drafting_settings.snap_grid.grid_style',
-      'drafting_settings.snap_grid.grid_spacing',
-      'drafting_settings.snap_grid.grid_behavior',
-    ],
-  );
+  // The duplicate Snap spacing group and the misnamed Snap style group are
+  // gone: the tab now renders Snap spacing and Snap type as real groups.
+  const titles = SNAP_GRID_PLACEHOLDERS.columns
+    .flatMap(column => column.groups.map(group => group.titleKey));
+  assert.equal(titles.includes('drafting_settings.snap_grid.snap_spacing_group'), false);
+  assert.equal(titles.includes('drafting_settings.snap_grid.snap_style'), false);
+  for (const staleId of [
+    'drafting-settings-snap-x-spacing',
+    'drafting-settings-snap-y-spacing',
+    'drafting-settings-equal-xy-spacing',
+    'drafting-settings-snap-style-rectangular',
+    'drafting-settings-snap-style-isometric',
+  ]) {
+    assert.equal(fields.some(field => field.id === staleId), false, `${staleId} is not duplicated`);
+  }
   const byId = new Map(fields.map(field => [field.id, field]));
-  assert.equal(byId.get('drafting-settings-snap-x-spacing').value, '0.5000');
-  assert.equal(byId.get('drafting-settings-snap-y-spacing').value, '0.5000');
-  assert.equal(byId.get('drafting-settings-equal-xy-spacing').checked, true);
-  // The snap type (`SNAPTYPE`) and the polar distance (`POLARDIST`) are real
-  // controls now, so only the snap *style* stays a placeholder.
-  assert.equal(byId.get('drafting-settings-snap-style-rectangular').checked, true);
-  assert.equal(
-    byId.get('drafting-settings-snap-style-rectangular').name,
-    byId.get('drafting-settings-snap-style-isometric').name,
-  );
-  assert.equal(byId.get('drafting-settings-snap-style-isometric').checked, undefined);
   assert.equal(byId.get('drafting-settings-grid-x-spacing').value, '0.5000');
   assert.equal(byId.get('drafting-settings-grid-y-spacing').value, '0.5000');
   assert.equal(byId.get('drafting-settings-major-line-every').value, '5');
   assert.equal(byId.get('drafting-settings-adaptive-grid').checked, true);
   assert.equal(byId.get('drafting-settings-grid-beyond-limits').checked, true);
-  const gridStyle = SNAP_GRID_PLACEHOLDERS.columns[1].groups[0];
+  const gridStyle = SNAP_GRID_PLACEHOLDERS.columns[0].groups[0];
   assert.equal(gridStyle.prefaceKey, 'drafting_settings.snap_grid.display_dotted_grid');
+});
+
+test('Grid snap greys out Polar distance only when the polar settings are known', () => {
+  assert.equal(polarDistanceLockedByGridSnap(true, SNAP_TYPE_GRID), true);
+  assert.equal(polarDistanceLockedByGridSnap(true, SNAP_TYPE_POLAR), false);
+  assert.equal(
+    polarDistanceLockedByGridSnap(false, SNAP_TYPE_GRID),
+    false,
+    'an unreported polar block never guesses the Grid snap linkage',
+  );
 });
 
 test('the Polar page keeps only the object snap tracking settings pending', () => {
@@ -197,11 +211,50 @@ test('every placeholder is rendered by disabled + data-pending controls with no 
   assert.ok(snap.includes('SNAP_GRID_PLACEHOLDERS'));
   assert.ok(snap.includes('onToggleSnap'));
   assert.ok(snap.includes('onToggleGrid'));
-  assert.ok(snap.includes('onApplySpacing'));
   assert.ok(snap.includes('onSpacingChange'));
+  assert.ok(snap.includes('onPolarDistanceChange'));
+  assert.ok(snap.includes('onSelectSnapType'));
+  // No Apply button: the dialog's OK button is the only commit path.
+  assert.equal(snap.includes('onApplySpacing'), false);
+  assert.equal(snap.includes('onApplyPolarDistance'), false);
+  assert.equal(snap.includes('snap_spacing_apply'), false);
+  assert.equal(snap.includes('type="submit"'), false);
   assert.ok(snap.includes("t('drafting_settings.snap_on')"));
   assert.ok(snap.includes("t('drafting_settings.grid_on')"));
-  assert.ok(snap.includes("t('drafting_settings.snap_spacing_apply')"));
+  assert.ok(snap.includes("t('drafting_settings.snap_grid.snap_spacing_group')"));
+  assert.ok(snap.includes("t('drafting_settings.snap_grid.polar_spacing')"));
+  assert.ok(snap.includes("t('drafting_settings.snap_grid.snap_type')"));
+  assert.ok(snap.includes('id="drafting-settings-snap-x-spacing"'));
+  assert.ok(snap.includes('id="drafting-settings-snap-y-spacing"'));
+  assert.ok(snap.includes('id="drafting-settings-equal-xy-spacing"'));
+  assert.ok(snap.includes('id="drafting-settings-polar-distance"'));
+  assert.ok(snap.includes('id="drafting-settings-snap-type-grid"'));
+  assert.ok(snap.includes('id="drafting-settings-snap-type-polar"'));
+  assert.ok(snap.includes('disabled={polarDistanceDisabled || polarDistanceGridSnapLocked}'));
+  assert.ok(snap.includes('polarDistanceGridSnapLocked'));
+  assert.ok(snap.includes('<PendingGroupBox'));
+  // The page no longer renders the duplicate placeholder layout, the boundary
+  // block or the developer pending tag.
+  assert.equal(snap.includes('DraftingSettingsBoundary'), false);
+  assert.equal(snap.includes('PendingLayout'), false);
+  assert.equal(snap.includes('pending_tag'), false);
+  assert.equal(snap.includes('unmodelled'), false);
+  assert.equal(/AutoCAD|2024/.test(snap), false, 'no reference product name in the page');
+  assert.equal(
+    /not modelled|in this build|this build|未建模|本构建|本宿主/i.test(snap),
+    false,
+    'no developer tone in the page',
+  );
+  // Disabled placeholders carry the short neutral reason, and the group-box
+  // renderer never adds a pending tag or boundary note.
+  assert.ok(placeholders.includes("field.reasonKey ?? 'drafting_settings.unavailable'"));
+  assert.ok(placeholders.includes('title={reason}'));
+  assert.ok(placeholders.includes('export function PendingGroupBox'));
+  const boxStart = placeholders.indexOf('export function PendingGroupBox');
+  const boxEnd = placeholders.indexOf('/** Render a complete placeholder layout', boxStart);
+  const box = placeholders.slice(boxStart, boxEnd > boxStart ? boxEnd : placeholders.length);
+  assert.equal(box.includes('pending_tag'), false);
+  assert.equal(box.includes('unmodelled'), false);
   const osnap = await readModule('components/drafting-settings-object-snap-tab.tsx');
   assert.ok(osnap.includes('OBJECT_SNAP_TRACKING_PLACEHOLDER'));
   assert.ok(osnap.includes('<PendingField field={OBJECT_SNAP_TRACKING_PLACEHOLDER} />'));
@@ -245,6 +298,20 @@ test('every placeholder descriptor key exists in both catalogs', () => {
     OBJECT_SNAP_TRACKING_PLACEHOLDER.labelKey,
     'drafting_settings.pending_tag',
     'drafting_settings.unmodelled.title',
+    'drafting_settings.unavailable',
+    'drafting_settings.snap_grid.snap_spacing_group',
+    'drafting_settings.snap_grid.snap_x_spacing',
+    'drafting_settings.snap_grid.snap_y_spacing',
+    'drafting_settings.snap_grid.equal_xy_spacing',
+    'drafting_settings.snap_grid.snap_xy_same',
+    'drafting_settings.snap_grid.polar_spacing',
+    'drafting_settings.snap_grid.polar_distance',
+    'drafting_settings.snap_grid.polar_distance_grid_snap',
+    'drafting_settings.snap_grid.snap_type',
+    'drafting_settings.snap_grid.grid_snap',
+    'drafting_settings.snap_grid.rectangular_snap',
+    'drafting_settings.snap_grid.isometric_snap',
+    'drafting_settings.snap_grid.polar_snap',
     ...OBJECT_SNAP_MODE_COLUMNS.flat().map(mode => mode.labelKey),
   ]);
   for (const key of keys) {
@@ -254,8 +321,67 @@ test('every placeholder descriptor key exists in both catalogs', () => {
     assert.ok(zh[key].trim().length > 0, `zh empty ${key}`);
   }
   assert.equal(en['drafting_settings.snap_grid.major_line_every'], 'Major line every:');
+  assert.equal(en['drafting_settings.snap_grid.snap_x_spacing'], 'Snap X spacing:');
+  assert.equal(en['drafting_settings.snap_grid.snap_y_spacing'], 'Snap Y spacing:');
+  assert.equal(en['drafting_settings.snap_grid.grid_style'], 'Grid style');
+  assert.equal(en['drafting_settings.snap_grid.display_dotted_grid'], 'Display dotted grid in:');
+  assert.equal(en['drafting_settings.snap_grid.polar_distance_grid_snap'], 'Available with PolarSnap.');
+  assert.equal(en['drafting_settings.snap_grid.snap_xy_same'], 'X and Y spacing are the same.');
+  assert.equal(en['drafting_settings.unavailable'], 'Currently unavailable');
+  assert.equal(zh['drafting_settings.snap_grid.snap_x_spacing'], '捕捉 X 间距:');
+  assert.equal(zh['drafting_settings.snap_grid.polar_distance_grid_snap'], '选择极轴捕捉后可用。');
+  assert.equal(zh['drafting_settings.unavailable'], '当前不可用');
   assert.equal(en['drafting_settings.polar.track_orthogonally_only'], 'Track orthogonally only');
   assert.equal(en['drafting_settings.osnap3d.on'], '3D Object Snap On (F4)');
   assert.equal(en['drafting_settings.osnap3d.point_cloud'], 'Point Cloud');
   assert.equal(en['drafting_settings.osnap.tracking_on'], 'Object Snap Tracking On (F11)');
+
+  // Removed duplicate/old Snap and Grid copy stays gone from both catalogs.
+  for (const key of [
+    'drafting_settings.hint',
+    'drafting_settings.snap_spacing',
+    'drafting_settings.snap_spacing_unit',
+    'drafting_settings.snap_spacing_apply',
+    'drafting_settings.unmodelled.grid_spacing',
+    'drafting_settings.snap_grid.snap_style',
+    'drafting_settings.snap_grid.polar_snap_note',
+    'drafting_settings.snap_grid.polar_distance_note',
+  ]) {
+    assert.equal(key in en, false, `en drops ${key}`);
+    assert.equal(key in zh, false, `zh drops ${key}`);
+  }
+
+  // The Snap and Grid copy stays neutral: no reference product name, no
+  // implementation vocabulary and no reference-product wording.
+  const pageKeys = Object.keys(en).filter(key => key.startsWith('drafting_settings.snap_grid.'));
+  assert.ok(pageKeys.length >= 25, `expected the Snap and Grid rows, got ${pageKeys.length}`);
+  for (const key of pageKeys) {
+    assert.equal(key in zh, true, `zh missing ${key}`);
+    assert.ok(en[key].trim().length > 0, key);
+    assert.ok(zh[key].trim().length > 0, key);
+    assert.equal(
+      /autocad|2024/i.test(en[key]) || /autocad|2024/i.test(zh[key]),
+      false,
+      `reference product name in ${key}`,
+    );
+    assert.equal(
+      /not model|in this build|this build|this host|未建模|本构建|本宿主|参考实现|官方/i.test(en[key])
+        || /not model|in this build|this build|this host|未建模|本构建|本宿主|参考实现|官方/i.test(zh[key]),
+      false,
+      `developer tone in ${key}`,
+    );
+  }
+  for (const key of ['drafting_settings.unavailable', 'drafting_settings.snap_grid.snap_xy_same',
+    'drafting_settings.snap_grid.polar_distance_grid_snap']) {
+    assert.equal(typeof en[key], 'string', `en missing ${key}`);
+    assert.equal(typeof zh[key], 'string', `zh missing ${key}`);
+    assert.ok(en[key].trim().length > 0, key);
+    assert.ok(zh[key].trim().length > 0, key);
+    assert.equal(
+      /autocad|2024|not model|this build|this host|未建模|本构建|本宿主|参考实现|官方/i.test(en[key])
+        || /autocad|2024|not model|this build|this host|未建模|本构建|本宿主|参考实现|官方/i.test(zh[key]),
+      false,
+      `developer tone in ${key}`,
+    );
+  }
 });

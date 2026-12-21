@@ -44,6 +44,18 @@ export const SNAP_TYPE_GRID = 0;
 /** `SNAPTYPE = 1`: PolarSnap. */
 export const SNAP_TYPE_POLAR = 1;
 
+/**
+ * Whether Grid snap greys out the Polar distance field.
+ *
+ * Grid snap (`SNAPTYPE = 0`) owns no polar spacing, so the field is disabled
+ * while the polar tokens are known. An older host that omits the polar block
+ * never guesses this linkage: the caller already disables the field because the
+ * value is unknown.
+ */
+export function polarDistanceLockedByGridSnap(polarKnown: boolean, snapType: number): boolean {
+  return polarKnown && snapType === SNAP_TYPE_GRID;
+}
+
 /** The largest accepted `POLARADDANG` list length. */
 export const MAX_POLAR_ADDITIONAL_ANGLES = 10;
 

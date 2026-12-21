@@ -1,4 +1,4 @@
-// AutoCAD 2024-style Drafting Settings dialog (bare DSETTINGS): selector
+// Drafting Settings dialog (bare DSETTINGS): selector
 // route, chrome surface, live host wiring, the seven official pages, honest
 // unmodelled pages and the bilingual catalog.
 import test from 'node:test';
@@ -36,7 +36,6 @@ async function readDraftingSettingsSource() {
 
 const KEYS = [
   'drafting_settings.title',
-  'drafting_settings.hint',
   'drafting_settings.tabs_label',
   'drafting_settings.tab.snap_grid',
   'drafting_settings.tab.polar_tracking',
@@ -49,14 +48,37 @@ const KEYS = [
   'drafting_settings.waiting',
   'drafting_settings.snap_on',
   'drafting_settings.grid_on',
-  'drafting_settings.snap_spacing',
-  'drafting_settings.snap_spacing_unit',
-  'drafting_settings.snap_spacing_apply',
+  'drafting_settings.snap_grid.snap_spacing_group',
+  'drafting_settings.snap_grid.snap_x_spacing',
+  'drafting_settings.snap_grid.snap_y_spacing',
+  'drafting_settings.snap_grid.equal_xy_spacing',
+  'drafting_settings.snap_grid.snap_xy_same',
+  'drafting_settings.snap_grid.polar_spacing',
+  'drafting_settings.snap_grid.polar_distance',
+  'drafting_settings.snap_grid.polar_distance_grid_snap',
+  'drafting_settings.snap_grid.snap_type',
+  'drafting_settings.snap_grid.grid_snap',
+  'drafting_settings.snap_grid.rectangular_snap',
+  'drafting_settings.snap_grid.isometric_snap',
+  'drafting_settings.snap_grid.polar_snap',
+  'drafting_settings.snap_grid.grid_style',
+  'drafting_settings.snap_grid.display_dotted_grid',
+  'drafting_settings.snap_grid.two_d_model_space',
+  'drafting_settings.snap_grid.block_editor',
+  'drafting_settings.snap_grid.sheet_layout',
+  'drafting_settings.snap_grid.grid_spacing',
+  'drafting_settings.snap_grid.grid_x_spacing',
+  'drafting_settings.snap_grid.grid_y_spacing',
+  'drafting_settings.snap_grid.major_line_every',
+  'drafting_settings.snap_grid.grid_behavior',
+  'drafting_settings.snap_grid.adaptive_grid',
+  'drafting_settings.snap_grid.allow_subdivision',
+  'drafting_settings.snap_grid.display_beyond_limits',
+  'drafting_settings.snap_grid.follow_dynamic_ucs',
   'drafting_settings.error.snap_spacing_invalid',
   'drafting_settings.error.command_failed',
   'drafting_settings.error.settings_refused',
   'drafting_settings.unmodelled.title',
-  'drafting_settings.unmodelled.grid_spacing',
   'drafting_settings.object_snap_on',
   'drafting_settings.object_snap_hint',
   'drafting_settings.osnap_unavailable',
@@ -77,6 +99,7 @@ const KEYS = [
   'drafting_settings.cancel',
   'drafting_settings.help',
   'drafting_settings.help_unavailable',
+  'drafting_settings.unavailable',
 ];
 
 test('DSETTINGS opens the drafting settings surface on every layout', () => {
@@ -162,6 +185,12 @@ test('the dialog wires live host status to the real command and setting channels
   assert.ok(component.includes('writeSetting(invoke, key, value)'));
   assert.ok(component.includes("writeInteraction('dynMode'"));
   assert.ok(component.includes("writeInteraction('dynamicPrompt'"));
+  // Polar distance follows the real snap type: Grid snap greys it out only when
+  // the polar block is known, while the OK commit path stays the existing one.
+  assert.ok(component.includes('polarDistanceLockedByGridSnap(polarKnown, polar.snapType)'));
+  assert.ok(component.includes('const polarDistanceUnavailable = busy || !hasDocument || !polarKnown;'));
+  assert.ok(component.includes('polarDistanceDisabled={polarDistanceUnavailable}'));
+  assert.ok(component.includes('!polarDistanceUnavailable && polarDistanceAdmitted'));
   // No fabricated invoke channel and no optimistic local mirrors of host state.
   assert.equal(/invoke\s*\(/.test(component), false, 'the dialog must not call invoke directly');
   assert.ok(!component.includes('const [snap'));
@@ -171,7 +200,7 @@ test('the dialog wires live host status to the real command and setting channels
   assert.ok(!component.includes('const [pointerInput'));
 });
 
-test('the seven AutoCAD 2024 pages exist; unmodelled pages state their boundary', async () => {
+test('the seven pages exist; unavailable pages state their boundary', async () => {
   const component = await readDraftingSettingsSource();
   assert.ok(component.includes("'snapGrid'"));
   assert.ok(component.includes("'polarTracking'"));
@@ -180,13 +209,14 @@ test('the seven AutoCAD 2024 pages exist; unmodelled pages state their boundary'
   assert.ok(component.includes("'dynamicInput'"));
   assert.ok(component.includes("'quickProperties'"));
   assert.ok(component.includes("'selectionCycling'"));
-  // 2024 has no standalone Object Snap Tracking page; tracking lives on Object Snap.
+  // The page list has no standalone Object Snap Tracking page; tracking lives on Object Snap.
   assert.ok(!component.includes('objectSnapTracking'));
   assert.ok(!component.includes('drafting_settings.tab.object_snap_tracking'));
   assert.ok(component.includes('drafting_settings.unmodelled.object_snap_tracking'));
   assert.ok(component.includes('drafting_settings.unmodelled.object_snap_tracking_settings'));
   assert.ok(component.includes('drafting_settings.unmodelled.polar_tracking'));
-  assert.ok(component.includes('drafting_settings.unmodelled.grid_spacing'));
+  assert.equal(component.includes('drafting_settings.unmodelled.grid_spacing'), false,
+    'Snap and Grid no longer renders a boundary note');
   assert.ok(component.includes('drafting_settings.unmodelled.object_snap_modes'));
   assert.ok(component.includes('drafting_settings.unmodelled.object_snap_3d'));
   assert.ok(component.includes("boundary('drafting_settings.unmodelled.dynamic_input')"));
@@ -195,7 +225,7 @@ test('the seven AutoCAD 2024 pages exist; unmodelled pages state their boundary'
   // The local snap-spacing gate mirrors the host SNAPUNIT grammar.
   assert.ok(component.includes('isPositiveSnapSpacing'));
   assert.ok(component.includes('Number.isFinite(value) && value > 0'));
-  assert.ok(component.includes('messageKey="drafting_settings.unmodelled.grid_spacing"'));
+  assert.equal(component.includes('messageKey="drafting_settings.unmodelled.grid_spacing"'), false);
   assert.ok(component.includes('messageKey="drafting_settings.unmodelled.polar_tracking"'));
   assert.ok(component.includes('messageKey="drafting_settings.unmodelled.object_snap_tracking_settings"'));
   assert.ok(component.includes('messageKey="drafting_settings.unmodelled.object_snap_modes"'));
@@ -206,7 +236,157 @@ test('the seven AutoCAD 2024 pages exist; unmodelled pages state their boundary'
   }
 });
 
-test('the catalog carries the AutoCAD 2024 pages and every dialog key in both languages', async () => {
+test('Snap and Grid uses the two-column layout in official order without duplicates or Apply', async () => {
+  const snap = await readModule('components/drafting-settings-snap-grid-tab.tsx');
+  const fields = await readModule('components/drafting-settings-fields.ts');
+  const dialog = await readModule('components/DraftingSettingsDialog.tsx');
+  const css = await readModule('components/drafting-settings.css');
+  // Top row: Snap On left, Grid On right; then the left column in official
+  // order and the right-hand grid groups after it.
+  const leftOrder = [
+    'id="drafting-settings-snap-on"',
+    'id="drafting-settings-grid-on"',
+    'drafting_settings.snap_grid.snap_spacing_group',
+    'drafting_settings.snap_grid.snap_x_spacing',
+    'drafting_settings.snap_grid.snap_y_spacing',
+    'drafting_settings.snap_grid.equal_xy_spacing',
+    'drafting_settings.snap_grid.polar_spacing',
+    'drafting_settings.snap_grid.polar_distance',
+    'drafting_settings.snap_grid.snap_type',
+    'drafting_settings.snap_grid.grid_snap',
+    'drafting_settings.snap_grid.rectangular_snap',
+    'drafting_settings.snap_grid.isometric_snap',
+    'drafting_settings.snap_grid.polar_snap',
+  ];
+  const positions = leftOrder.map(marker => snap.indexOf(marker));
+  assert.equal(positions.every(index => index >= 0), true, 'every Snap/Grid marker is rendered');
+  assert.deepEqual(positions, [...positions].sort((a, b) => a - b), 'Snap/Grid keeps the official order');
+  assert.ok(
+    snap.indexOf('drafting_settings.snap_grid.snap_type')
+      < snap.indexOf('SNAP_GRID_PLACEHOLDERS.columns.map'),
+    'the right-column grid groups follow the left column',
+  );
+  // No duplicated Snap spacing or misnamed Snap style group.
+  assert.equal((snap.match(/snap_spacing_group/g) ?? []).length, 1);
+  assert.equal(snap.includes('snap_style'), false);
+  assert.equal(fields.includes('snap_spacing_group'), false);
+  assert.equal(fields.includes('snap_style'), false);
+  assert.equal(fields.includes('drafting-settings-snap-x-spacing'), false);
+  // Two columns in the stylesheet.
+  assert.ok(css.includes('.drafting-settings__snap-grid {'));
+  assert.ok(css.includes('grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);'));
+  // No Apply: the dialog's OK handler remains the only commit path.
+  for (const source of [snap, dialog]) {
+    assert.equal(source.includes('snap_spacing_apply'), false);
+    assert.equal(source.includes('spacingApplyDisabled'), false);
+    assert.equal(source.includes('polarDistanceApplyDisabled'), false);
+  }
+  assert.equal(snap.includes('type="submit"'), false);
+  assert.equal(snap.includes('onApplySpacing'), false);
+  assert.equal(snap.includes('onApplyPolarDistance'), false);
+  assert.equal(dialog.includes('applySnapSpacing'), false);
+  assert.equal(dialog.includes('applyPolarDistance'), false);
+  const okStart = dialog.indexOf('async function confirmOk()');
+  const okEnd = dialog.indexOf('function onTabKeyDown', okStart);
+  assert.ok(okStart >= 0 && okEnd > okStart, 'confirmOk is present');
+  const ok = dialog.slice(okStart, okEnd);
+  assert.ok(ok.includes('SETVAR SNAPUNIT ${spacingText.trim()}'));
+  assert.ok(ok.includes('polarDistanceCommand(distance)'));
+  assert.ok(ok.includes('onClose();'));
+  // The page does not explain the implementation; the hint and boundary block
+  // are gone and disabled controls carry a short neutral reason.
+  assert.equal(snap.includes('DraftingSettingsBoundary'), false);
+  assert.equal(snap.includes('unmodelled'), false);
+  assert.equal(snap.includes('pending_tag'), false);
+  assert.equal(dialog.includes('drafting_settings.hint'), false);
+  assert.ok(snap.includes("t('drafting_settings.unavailable')"));
+  assert.equal(/AutoCAD|2024/.test(snap), false, 'no reference product name in the page');
+  assert.equal(
+    /not modelled|in this build|this build|未建模|本构建|本宿主/i.test(snap),
+    false,
+    'no developer tone in the page',
+  );
+});
+
+test('Snap and Grid keeps the real fields and mirrors the single SNAPUNIT value', async () => {
+  const snap = await readModule('components/drafting-settings-snap-grid-tab.tsx');
+  const dialog = await readModule('components/DraftingSettingsDialog.tsx');
+  // Top switches stay live from the host echo.
+  assert.ok(snap.includes('checked={snapOn}'));
+  assert.ok(snap.includes('checked={gridOn}'));
+  assert.ok(snap.includes('onChange={event => { onToggleSnap(event.target.checked); }}'));
+  assert.ok(snap.includes('onChange={event => { onToggleGrid(event.target.checked); }}'));
+  // One real SNAPUNIT value: X is the editable field, Y mirrors it read-only.
+  assert.ok(snap.includes('id="drafting-settings-snap-x-spacing"'));
+  assert.ok(snap.includes('id="drafting-settings-snap-y-spacing"'));
+  assert.ok(snap.includes('onChange={event => onSpacingChange(event.target.value)}'));
+  assert.equal((snap.match(/onChange=\{event => onSpacingChange\(/g) ?? []).length, 1,
+    'only the X field writes the single SNAPUNIT value');
+  assert.ok(snap.includes('value={spacingText}'));
+  const yStart = snap.indexOf('id="drafting-settings-snap-y-spacing"');
+  const yBlock = snap.slice(yStart, snap.indexOf('/>', yStart));
+  assert.ok(yStart > 0 && yBlock.includes('value={spacingText}'));
+  assert.ok(yBlock.includes('readOnly'));
+  assert.ok(yBlock.includes('disabled'));
+  assert.equal(yBlock.includes('onChange='), false, 'the Y mirror cannot write an independent value');
+  assert.ok(snap.includes("t('drafting_settings.snap_grid.snap_xy_same')"));
+  // Snap type stays real: Grid snap / PolarSnap write SNAPTYPE.
+  assert.ok(snap.includes('checked={snapType === 0}'));
+  assert.ok(snap.includes('checked={snapType === 1}'));
+  assert.ok(snap.includes('onChange={() => { onSelectSnapType(0); }}'));
+  assert.ok(snap.includes('onChange={() => { onSelectSnapType(1); }}'));
+  assert.ok(snap.includes('id="drafting-settings-snap-style-rectangular"'));
+  assert.ok(snap.includes('id="drafting-settings-snap-style-isometric"'));
+  // Polar distance is a real POLARDIST draft disabled by Grid snap.
+  assert.ok(snap.includes('id="drafting-settings-polar-distance"'));
+  assert.ok(snap.includes('value={polarDistanceText}'));
+  assert.ok(snap.includes('disabled={polarDistanceDisabled || polarDistanceGridSnapLocked}'));
+  assert.ok(snap.includes('onChange={event => onPolarDistanceChange(event.target.value)}'));
+  assert.ok(snap.includes('polarDistanceGridSnapLocked'));
+  // The dialog derives the lock from the reported snap type only when known.
+  assert.ok(dialog.includes('polarDistanceLockedByGridSnap(polarKnown, polar.snapType)'));
+  assert.ok(dialog.includes('const polarDistanceUnavailable = busy || !hasDocument || !polarKnown;'));
+  assert.ok(dialog.includes('polarDistanceDisabled={polarDistanceUnavailable}'));
+  // Existing commands and read-back remain the only write path.
+  assert.ok(dialog.includes("'SETVAR SNAP ON'"));
+  assert.ok(dialog.includes("'SETVAR GRID ON'"));
+  assert.ok(dialog.includes('`SETVAR SNAPUNIT ${spacingText.trim()}`'));
+  assert.ok(dialog.includes('polarDistanceCommand(distance)'));
+  assert.ok(dialog.includes('snapTypeCommand(next)'));
+});
+
+test('disabled Snap and Grid controls point at a short neutral reason', async () => {
+  const fields = await readModule('components/drafting-settings-fields.ts');
+  const placeholders = await readModule('components/drafting-settings-placeholders.tsx');
+  const snap = await readModule('components/drafting-settings-snap-grid-tab.tsx');
+  assert.ok(fields.includes('readonly reasonKey?: string;'));
+  assert.ok(placeholders.includes("field.reasonKey ?? 'drafting_settings.unavailable'"));
+  assert.ok(placeholders.includes('title={reason}'));
+  assert.ok(placeholders.includes('export function PendingGroupBox'));
+  const boxStart = placeholders.indexOf('export function PendingGroupBox');
+  const boxEnd = placeholders.indexOf('/** Render a complete placeholder layout', boxStart);
+  const box = placeholders.slice(boxStart, boxEnd > boxStart ? boxEnd : placeholders.length);
+  assert.equal(box.includes('pending_tag'), false);
+  assert.equal(box.includes('unmodelled'), false);
+  assert.ok(snap.includes("t('drafting_settings.unavailable')"));
+  for (const key of ['drafting_settings.unavailable', 'drafting_settings.snap_grid.snap_xy_same',
+    'drafting_settings.snap_grid.polar_distance_grid_snap']) {
+    assert.equal(typeof en[key], 'string', `en missing ${key}`);
+    assert.equal(typeof zh[key], 'string', `zh missing ${key}`);
+    assert.ok(en[key].length <= 48, `${key} reason stays short`);
+    assert.ok(zh[key].length <= 24, `${key} reason stays short`);
+  }
+  assert.equal(en['drafting_settings.unavailable'], 'Currently unavailable');
+  assert.equal(zh['drafting_settings.unavailable'], '当前不可用');
+  assert.equal(en['drafting_settings.help_unavailable'], 'Help is unavailable.');
+  assert.equal(zh['drafting_settings.help_unavailable'], '帮助不可用。');
+  assert.equal(/autocad|2024|host|build|model|未建模|本构建|本宿主/i.test(en['drafting_settings.unavailable']), false);
+  assert.equal(/host|build|model|未建模|本构建|本宿主/i.test(zh['drafting_settings.unavailable']), false);
+  assert.equal(/autocad|2024|host|build|model|未建模|本构建|本宿主/i.test(en['drafting_settings.help_unavailable']), false);
+  assert.equal(/host|build|model|未建模|本构建|本宿主/i.test(zh['drafting_settings.help_unavailable']), false);
+});
+
+test('the catalog carries the pages and every dialog key in both languages', async () => {
   assert.equal(en['drafting_settings.title'], 'Drafting Settings');
   assert.equal(zh['drafting_settings.title'], '草图设置');
   const tabIds = [
