@@ -217,6 +217,17 @@
   gap: 4px;
 }
 .options-pending__field--button { display: block; }
+/* A real settings row placed inside an official group box: the shared row
+   grid fills the group width, without its own outer spacing or top rule. */
+.options-pending__field--real {
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.options-pending__field--real .options-row {
+  padding: 4px 0;
+  border-top: 0;
+}
 .options-pending__label {
   flex: 1 1 130px;
   min-width: 0;

@@ -13,6 +13,7 @@ import {
   pendingReferenceKey,
   pendingTab,
 } from '../src/options/options-pending.ts';
+import { OPTIONS_FIELDS } from '../src/options/options.ts';
 import { readCatalog } from './helpers.ts';
 
 const zh = await readCatalog('zh-CN');
@@ -184,7 +185,8 @@ const PROFILES_ACTIONS = [
   'Set Current', 'Add to List...', 'Rename...', 'Delete', 'Export...', 'Import...', 'Reset',
 ];
 
-const ALLOWED_FIELD_KEYS = new Set(['id', 'kind', 'labelKey', 'referenceKey', 'choices']);
+const ALLOWED_FIELD_KEYS = new Set(['id', 'kind', 'labelKey', 'referenceKey', 'choices', 'hideLabel']);
+const ALLOWED_REAL_KEYS = new Set(['id', 'kind', 'fieldId']);
 const ALLOWED_GROUP_KEYS = new Set(['id', 'labelKey', 'fields']);
 const ALLOWED_PAGE_KEYS = new Set([
   'tab', 'layout', 'columns', 'groups', 'noticeKey', 'actions', 'actionsPlacement',
@@ -204,16 +206,18 @@ function allFields(page) {
   return page.groups.flatMap(group => group.fields);
 }
 
-test('pending pages are the three remaining unmodelled official tabs, in model order', () => {
-  assert.deepEqual(PENDING_PAGE_ORDER, ['files', 'system', 'profiles']);
+test('pending pages cover every official layout entry in tab order', () => {
+  assert.deepEqual(PENDING_PAGE_ORDER, [
+    'files', 'display', 'openSave', 'plot', 'system', 'user', 'drafting', 'selection', 'profiles',
+  ]);
   assert.deepEqual(Object.keys(PENDING_TABS).sort(), [...PENDING_PAGE_ORDER].sort());
   for (const tab of PENDING_PAGE_ORDER) {
     assert.ok(PENDING_PAGES[tab], `${tab} page exists`);
     assert.ok(pendingTab(tab), `${tab} has a pending entry`);
     assert.equal(PENDING_TABS[tab].page.tab, tab);
   }
-  assert.equal(pendingTab('display'), null);
-  assert.equal(pendingTab('modeling3d'), null, '3D Modeling is a real page now');
+  assert.equal(pendingTab('modeling3d'), null, '3D Modeling is a text-notice page');
+  assert.equal(pendingTab('plugins'), null);
   assert.equal(pendingTab(null), null);
   assert.equal(pendingTab(''), null);
 });
@@ -353,6 +357,7 @@ test('profiles is a list with no in-page current profile and a right-hand button
 
 test('pending descriptors are pure data with no write path or handler', () => {
   const kinds = new Set(['checkbox', 'radio', 'radio_group', 'select', 'list', 'text', 'path', 'button']);
+  const realFieldIds = new Set(OPTIONS_FIELDS.map(field => field.id));
   for (const tab of PENDING_PAGE_ORDER) {
     const page = PENDING_PAGES[tab];
     const serialized = JSON.parse(JSON.stringify(page));
@@ -368,19 +373,32 @@ test('pending descriptors are pure data with no write path or handler', () => {
       assert.ok(group.id.length > 0);
       assert.ok(group.labelKey.startsWith(`options.pending.${tab}.`), group.labelKey);
       assert.ok(group.fields.length > 0, `${tab}/${group.id} has fields`);
-      for (const field of group.fields) {
-        assert.ok(kinds.has(field.kind), `${tab}/${field.id} kind ${field.kind}`);
-        assert.ok(field.labelKey.startsWith(`options.pending.${tab}.`), field.labelKey);
-        assert.equal(field.referenceKey, PENDING_UNAVAILABLE_KEY, field.id);
-        assert.equal(pendingReferenceKey(field.kind), PENDING_UNAVAILABLE_KEY, field.id);
-        for (const key of Object.keys(field)) {
-          assert.ok(ALLOWED_FIELD_KEYS.has(key), `${tab}/${field.id} has unexpected key ${key}`);
-          assert.equal(WRITE_KEYS.has(key), false, `${tab}/${field.id} carries ${key}`);
+      for (const entry of group.fields) {
+        if (entry.kind === 'real') {
+          // A real slot only points at an existing settings field on this page.
+          assert.deepEqual(Object.keys(entry).sort(), ['fieldId', 'id', 'kind'], entry.id);
+          for (const key of Object.keys(entry)) {
+            assert.ok(ALLOWED_REAL_KEYS.has(key), `${tab}/${entry.id} has unexpected key ${key}`);
+            assert.equal(WRITE_KEYS.has(key), false, `${tab}/${entry.id} carries ${key}`);
+          }
+          assert.equal(entry.id, entry.fieldId, entry.id);
+          assert.ok(realFieldIds.has(entry.fieldId), `${tab}/${entry.fieldId} is not a real field`);
+          const real = OPTIONS_FIELDS.find(field => field.id === entry.fieldId);
+          assert.equal(real.tab, tab, `${tab}/${entry.fieldId} is placed on its own page`);
+          continue;
         }
-        if (field.kind === 'radio_group' || field.kind === 'select') {
-          assert.ok(field.choices && field.choices.length > 0, field.id);
+        assert.ok(kinds.has(entry.kind), `${tab}/${entry.id} kind ${entry.kind}`);
+        assert.ok(entry.labelKey.startsWith(`options.pending.${tab}.`), entry.labelKey);
+        assert.equal(entry.referenceKey, PENDING_UNAVAILABLE_KEY, entry.id);
+        assert.equal(pendingReferenceKey(entry.kind), PENDING_UNAVAILABLE_KEY, entry.id);
+        for (const key of Object.keys(entry)) {
+          assert.ok(ALLOWED_FIELD_KEYS.has(key), `${tab}/${entry.id} has unexpected key ${key}`);
+          assert.equal(WRITE_KEYS.has(key), false, `${tab}/${entry.id} carries ${key}`);
         }
-        for (const choice of field.choices ?? []) {
+        if (entry.kind === 'radio_group' || entry.kind === 'select') {
+          assert.ok(entry.choices && entry.choices.length > 0, entry.id);
+        }
+        for (const choice of entry.choices ?? []) {
           assert.deepEqual(Object.keys(choice).sort(), ['id', 'labelKey'], choice.id);
           assert.ok(choice.labelKey.startsWith(`options.pending.${tab}.choice.`), choice.labelKey);
         }
@@ -399,7 +417,7 @@ test('every pending key exists in both catalogs, stays short and carries no dev 
   for (const tab of PENDING_PAGE_ORDER) {
     for (const key of pendingPageKeys(tab)) keys.add(key);
   }
-  assert.ok(keys.size > 90, `expected many pending keys, saw ${keys.size}`);
+  assert.ok(keys.size > 250, `expected many pending keys, saw ${keys.size}`);
   for (const key of keys) {
     assert.equal(typeof en[key], 'string', `en missing ${key}`);
     assert.equal(typeof zh[key], 'string', `zh-CN missing ${key}`);
@@ -423,10 +441,13 @@ test('every pending key exists in both catalogs, stays short and carries no dev 
   assert.match(noteEn, /unavailable/i);
   assert.match(noteZh, /字体目录/);
   assert.match(noteZh, /不可用/);
-  // Labels stay unique inside each page.
+  // Labels stay unique inside each page (real slots take their copy from the
+  // settings field table and are checked by the parity suite).
   for (const tab of PENDING_PAGE_ORDER) {
-    const labels = allFields(PENDING_PAGES[tab]).map(field => field.labelKey);
-    assert.equal(new Set(labels).size, labels.length, `${tab} field labels are unique`);
+    const labels = allFields(PENDING_PAGES[tab])
+      .filter(field => field.kind !== 'real')
+      .map(field => field.labelKey);
+    assert.equal(new Set(labels).size, labels.length, `${tab} placeholder labels are unique`);
   }
 });
 

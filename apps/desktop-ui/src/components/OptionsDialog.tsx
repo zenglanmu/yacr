@@ -50,6 +50,7 @@ import {
   dirtyFields,
   dirtyTabs,
   draftFromSettings,
+  fieldById,
   fieldsForTab,
   fieldVisible,
   languageChanged,
@@ -66,7 +67,7 @@ import {
   writeAll,
 } from '../options/options.ts';
 import type { OptionTab, OptionsDraft, SettingsSnapshot } from '../options/options.ts';
-import { pendingTab } from '../options/options-pending.ts';
+import { pageHasRealFields, pendingTab } from '../options/options-pending.ts';
 import { omittedPage } from '../options/options-omitted.ts';
 import { OmittedNotice, PendingPageView } from './OptionsPendingView.tsx';
 import {
@@ -343,19 +344,50 @@ export function OptionsDialog({ onClose, closeFailure }: OptionsDialogProps) {
   // pending statement, so it must not wait for (or fail with) `cad_settings`.
   const shellTab = tabEntry?.pending === true;
   const pendingEntry = pendingTab(tab);
+  // One real settings row, built from the staged draft exactly like the flat
+  // list below; the grouped parity layouts call it back from the official group
+  // positions so no read/write/validation path is duplicated.
+  const renderRealField = (fieldId: string): React.ReactNode => {
+    const field = fieldById(fieldId);
+    if (!field || !draft || !fieldVisible(field, draft)) return null;
+    const error = fieldErrors[field.id] ? optionsErrorView(fieldErrors[field.id], t) : null;
+    // On a carrier without local directories the effective row says so: the
+    // stored help sentence describes a picker that is not rendered here.
+    const fontsRow = field.id === 'fontsDir' || field.id === 'fontsDirEffective';
+    const helpKey = fontsRow && (!canPick || !fontsAvailable)
+      ? 'options.help.fontsDirUnavailable'
+      : undefined;
+    return (
+      <OptionsRow field={field} error={error} first={false} t={t} helpKey={helpKey}>
+        <OptionControl
+          field={field}
+          draft={draft}
+          fieldErrors={fieldErrors}
+          canPick={canPick}
+          missingDir={missingDir}
+          fontsAvailable={fontsAvailable}
+          onUpdate={update}
+          onBrowse={browse}
+        />
+      </OptionsRow>
+    );
+  };
   // The pending page body is a disabled official layout: the shells (`system`,
   // `profiles`) render only it, and the mixed `files` page renders its real
-  // fonts rows above it. `modeling3d` renders its real ZOOMWHEEL row above the
-  // text-only omitted notice instead.
+  // fonts rows above it. The six parity pages render their real rows inside the
+  // grouped layout through `renderRealField`. `modeling3d` renders its real
+  // ZOOMWHEEL row above the text-only omitted notice instead.
   const pending = pendingEntry ? (
     <PendingPageView
       page={pendingEntry.page}
       tabLabel={tabEntry ? t(tabEntry.labelKey) : ''}
       t={t}
+      renderReal={pageHasRealFields(pendingEntry.page) ? renderRealField : undefined}
     />
   ) : null;
-  // The seven real pages carry a text-only statement naming the options that
-  // are unavailable; it adds no controls and no stored value.
+  const groupedPage = pendingEntry ? pageHasRealFields(pendingEntry.page) : false;
+  // 3D Modeling keeps a text-only statement naming the options that are
+  // unavailable; it adds no controls and no stored value.
   const omittedEntry = omittedPage(tab);
   const omitted = omittedEntry ? <OmittedNotice page={omittedEntry} t={t} /> : null;
   const drawingName = typeof documentLabel === 'string' && documentLabel.trim().length > 0
@@ -442,6 +474,8 @@ export function OptionsDialog({ onClose, closeFailure }: OptionsDialogProps) {
               </p>
               <Button icon="undo" onClick={() => { void load(); }}>{t(OPTIONS_KEYS.retry)}</Button>
             </div>
+          ) : groupedPage ? (
+            pending
           ) : (
             <>
               {fields.map((field, index) => {
