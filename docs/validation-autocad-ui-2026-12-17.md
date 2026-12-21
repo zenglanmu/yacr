@@ -5777,3 +5777,32 @@ View Manager Apply 仍 disabled；ATTDEF 多行 R2010 依赖 acadrust ACAD_MLATT
 
 边界：见各 lane 报告；本轮无新截图；子智能体未运行构建/测试，验证均由 lead 执行；XREF Bind 仅 Bind（Insert disabled 占位/`-XREF INSERT` 未实现）；Attach SCALE 三轴/INSERT Z 新文法（旧 SCALE s 兼容）、Path type/Block Unit/Preview/Browse 为 disabled 占位；
 Options 六页未建模字段为 disabled 官方形状占位；Page Setup Name 用真实布局 select（官方为文本框）；无新 minor。
+
+## 116. 第一百一十三轮（2026-12-21，worktree 5 实现 + 2 只读调研）：XREF INSERT/Bind 正确语义、Purge、Tool Palettes View、Options 3D、Page Setup Manager
+
+- **XREF Bind/Insert 语义修正（Rust+TS，无 minor；research55 核对官方 Help）**：官方 Bind Type 语义为 **Bind** 把 xref 命名对象改为 `blockname$n$definitionname`（`FLOOR1|WALL`→`FLOOR1$0$WALL`，冲突递增 `$1$`），**Insert** 剥掉 xref 名（`FLOOR1|WALL`→`WALL`，同名本地对象存在不递增、绑定对象采用本地对象属性）。
+  - `-XREF BIND`：层 `prefix|Layer`→`prefix$0$Layer`（冲突 `$1$`…）、块 `prefix$0$Block` 保持/冲突递增 `$n$`；移除 `_<n>` 后缀；不剥前缀；保留目标 xref 块/顶层 INSERT/移除行/一次 undo/重开与拒绝规则。
+  - `-XREF INSERT`：层 `prefix|Layer`→`Layer`，同名本地层复用本地层 id/属性并重定向实体 layer 引用；块 `prefix$0$Block`→`Block`，同名本地块保留本地身份并重定向 INSERT；非冲突原地改名；成员实体清除、引用重定向、层/块/实体/xref 行单 revision/ChangeSet/undo；报告 `xref.inserted`/`xref.insert_shared_layers`/`xref.insert_summary`；会话选择/隐藏集合清理与活动层重映射。
+  - Bind 对话框 Bind/Insert 两类型均可选；确认/成功文案、`references.actions.note`/classicxref/`-XREF` hint 按正确语义重写（Bind 保留/递增 `$n$` 命名空间；Insert 剥离/复用本地、不递增）；`-XREF` TS grammar 支持 `BIND|B`、`INSERT|I`；测试：Bind 官方例子、Insert 剥离/复用/重定向/一步 undo/重开、拒绝拆 `xref_insert_refusals.rs`；`cad-db/src/xref_bind.rs` 994 行、`xref_insert.rs` 699 行。
+- **Purge 对话框 parity（TS，无 minor）**：宽 584；左树 Named Items Not Used/All Items + 分类/候选勾选；右 Preview + Options；`Purge Nested Items`/`Confirm each item` 保留 Options，`Purge Unnamed Objects` 作为 Options 内嵌套子组（3 行 disabled 占位）；移除 Check All/Clear All 与相关导出；移除每类型 Not modelled tag/长 hint；未建模 7 类 + Options/Unnamed 5 项 + 非可清理页统一短中性 title；保留 8 类真实 purge 候选/逐项·分类选择/原因/Find Non-Purgeable/命令构造/失败原话；旧 key 清理/新增 `purge.unavailable`；测试更新。
+- **Tool Palettes View Options parity（TS，无 minor）**：按官方布局：左侧深色 Image size 预览（纯 CSS，随 style/size 变化：iconOnly/iconWithText/list 三种形态）+ 右侧 Image size 滑条、View style 三单选（Icon only/Icon with text/List view）、Apply to 下拉、OK/Cancel；删除两行 note 与旧 key，旧 host 不保存提示改 OK tooltip；真实持久化/回读/失败保留/取消不写不变；宽 236；测试更新。
+- **Options 3D Modeling 页 parity（TS，无 minor）**：新增 `options-pending-modeling3d.ts` 官方两列五组（左 3D Crosshairs/Display Tools in Viewport；右 3D Objects/3D Navigation/Dynamic Input）；真实 `zoomWheel` 位于 3D Navigation 组内第一项，其余官方形状 disabled + `Unavailable/当前不可用`；
+  删除 `options-omitted.ts`/OmittedNotice 与全部 `options.omitted.*` 键（16 旧键，新增 36 键）；`options-pending.ts` 注册 modeling3d；测试改七页 parity（含列/组/真实槽位/占位顺序/双语/旧 omitted 不存在）。
+- **Page Setup Manager parity（TS，无 minor）**：约 460×469；单一 Page setups 列表（布局 `*Layout*` + 命名项）；右侧纵列 Set Current/New.../Modify.../Import...，底部 Close/Help + 左侧 Display when creating a new layout（disabled 短中性）；命名项 Rename/Delete 移入右键菜单（真实 `PAGESETUP RENAME|DELETE`）；布局行 Set Current 走 `SPACE`，命名项 Set Current 走真实 `PAGESETUP <layout> <paper> <w> <h> <scale> <rot>`；
+  New... 保留真实内联名称输入 + `PAGESETUP SAVE <name> <layout>`；Modify... 打开真实 PageSetupDialog；Import... 嵌套真实 `PSETUPIN LIST|FROM` 对话框；Selected page setup details 仅官方 5 行（Device name/Plotter/Plot size/Where/Description，真实纸张/设备或官方 None/Not applicable）；移除长 note/徽标/自定义表单；仍有差异：named Modify/New Page Setup（Base setup）/display-when-new-layout/Import 仅 `.ymodel`（报告）。
+- **调研 54（上下文功能区盘点，仓库外 `/tmp/opencode/autocad-2024-ref/NOTES-ROUND54.md`）**：运行时计数 Table（无 cell）7 panel live4/pending28、有 tableCell 7 panel live80/pending10；Text Editor 8/27/35；Hatch Creation 7/8/20；Hatch Editor 6/18/17；Dimension 2/12/6；MLeader/Block/Image/Solid pending 0；常驻 ribbon 352 项 pending 21、6 个整面板 pending、Visual styles 5 卡片；BIM 62/BIM viewbar 3/mechanical 2/concept 3；References/ClassicXref 0 pending；
+  可接线（无 minor）：Table cell（`TABLEDIT FORMAT … MARGIN`、`TABLESTYLE <name> ROW <kind> TEXTSTYLE/HEIGHT`、`DATAEXTRACTION`、`TABLEEXPORT` 路径弹窗）、Hatch Editor 8 行（`HATCHEDIT` 选项 + Origin/patternfile 字段）、Dimension 4 行（`DIMTEDIT MOVE/ANGLE`、`DIMEDIT TEXT/ROTATE`；OBLIQUE 为具名拒绝）、MLeader 入口（MLEADEREDIT/ALIGN/COLLECT）、Hatch Creation Associative（`SETVAR HPASSOC` 仅 provenance）；Text Editor/Hatch Creation 其余/Table Insert/Parametric/Visual styles 需模型。
+- **调研 55（parity 二轮，`NOTES-ROUND55.md`）**：核对 round47 五项；指出 XREF Bind/Insert 语义相反（已在本轮修正）；其余 P0：DimStyle Manager/Modify 开发口吻/宽度/预览/12 pending；Options 头尾 `Current profile/Unapplied changes` 与 build-only 行、Files 单列表单；Hatch/Text/Table 上下文 panel 归属与开发口吻；Page Setup 剩余（Name/Preview/New Page Setup/named Modify）；QP Customize/LayerWalk/Layer Filter Properties 开发口吻；Field 对话框缺失、Layer Settings 无写入模型、DesignCenter/TP/Sheet Set/Publish 模型 backlog。
+
+### 第一百一十三轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `cargo check --workspace --all-targets --locked` | **EXIT 0** |
+| `cargo test --workspace --locked --no-fail-fast -- --test-threads=1` | **EXIT 0**（最终重跑） |
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | TSC 0；**3770 passed / 0 failed** |
+| `(cd apps/desktop-ui && npm run build)` | 通过（修复 `PublishDialog.tsx` 导入大小写 `./PublishDialog.css` 后本地通过） |
+| `cargo fmt --all -- --check` | 通过（lead 合并后格式化见后续） |
+| 静态门禁：i18n / file-size / naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / baseline / diff --check | 通过（见后续记录） |
+
+边界：见各 lane 报告；本轮无新截图；子智能体未运行构建/测试，验证均由 lead 执行；**FORMAT_MINOR 保持 74**；CI 修复：`PublishDialog.tsx` 大小写导入（此前 main CI 所有前端构建 job 失败）；XREF Bind/Insert 已按官方语义修正（Insert 同名复用本地对象；Bind `$n$` 递增）。
