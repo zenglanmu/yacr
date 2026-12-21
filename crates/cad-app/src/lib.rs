@@ -115,6 +115,7 @@ mod app_scene;
 mod app_section;
 mod app_text3d;
 mod app_xref;
+mod app_xref_reload;
 // The extended-command wrapper: dispatch, session toggles and reports.
 mod app_dispatch;
 mod app_dispatch_late;
@@ -482,6 +483,7 @@ pub use command_payload::{
     TextFitCommand, TextMaskKind, TextMaskOptions, TextOrder, TextScaleCommand, ToleranceCommand,
     TwoLineCommand, Txt2MTextOptions, UnitsCommand, UtilityPayload, VPointInput, ViewCommand,
     ViewRangeCommand, WalkCommand, WipeoutPayload, XClipCommand, XPlodeSettings,
+    XrefRuntimeAction, XrefRuntimeCommand,
 };
 pub use command_payload::{PlanCommand, UcsCommand, UcsIconCommand};
 

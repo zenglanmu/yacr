@@ -73,6 +73,19 @@ pub trait HostResources {
     fn supports_named_files(&self) -> bool {
         false
     }
+
+    /// The external-reference read policy for the currently open drawing.
+    ///
+    /// `-XREF RELOAD` / `-XREF PATH` re-read the referenced drawing through the
+    /// same policy the open-time importer uses: the allowed root is the open
+    /// drawing's own directory, the carrier supplies the bytes and the lexical
+    /// path policy (`check_xref_path`) plus canonical containment still apply.
+    /// The default is `None`: a runtime with no filesystem refuses the re-read
+    /// as `xref.<op>_browser_unavailable`, never as a missing file.
+    fn xref_options(&self, core: &HostCore) -> Option<Arc<cad_app::host::XrefOptions>> {
+        let _ = core;
+        None
+    }
 }
 /// The host status key for a font/image installation failure.
 ///
@@ -407,5 +420,27 @@ impl HostResources for DesktopResources {
 
     fn supports_named_files(&self) -> bool {
         true
+    }
+
+    /// Native external-reference policy for runtime `-XREF RELOAD` / `-XREF PATH`.
+    ///
+    /// Only a document opened from a real local path gets a loader; the allowed
+    /// root is that drawing's directory (never the home or process directory),
+    /// and the loader's canonical containment check stops a symlink escaping it.
+    fn xref_options(&self, core: &HostCore) -> Option<Arc<cad_app::host::XrefOptions>> {
+        let path = core.opened_source_path()?;
+        let dir = path.parent()?.to_path_buf();
+        if dir.as_os_str().is_empty() || !dir.is_dir() {
+            return None;
+        }
+        let source: Arc<dyn cad_resources::XrefFileSource> =
+            Arc::new(cad_platform::FsXrefSource::new(vec![dir.clone()]));
+        Some(Arc::new(cad_app::host::XrefOptions {
+            source,
+            drawing_dir: dir.clone(),
+            roots: vec![dir],
+            max_depth: cad_resources::ResourceLimits::default().max_xref_depth,
+            total_bytes_budget: 128 * 1024 * 1024,
+        }))
     }
 }

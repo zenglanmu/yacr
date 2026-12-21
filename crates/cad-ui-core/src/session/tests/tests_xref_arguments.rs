@@ -1,4 +1,4 @@
-//! The typed `-XREF DETACH|UNLOAD <name...>` line, at the grammar/router
+//! The typed `-XREF DETACH|UNLOAD|RELOAD|PATH` line, at the grammar/router
 //! boundary.
 //!
 //! `-XREF` stays the canonical selector: a bare `-XREF` keeps its read-only
@@ -82,12 +82,77 @@ fn refuses_missing_names_unbalanced_quotes_and_other_options() {
     assert_eq!(parse_dash_xref_argument("UNLOAD \"\""), None);
     assert_eq!(parse_dash_xref_argument("UNLOAD \"unbalanced"), None);
     assert_eq!(parse_dash_xref_argument("BIND XREF-A"), None);
-    assert_eq!(parse_dash_xref_argument("RELOAD XREF-A"), None);
-    assert_eq!(parse_dash_xref_argument("PATH XREF-A new.dwg"), None);
+    assert_eq!(parse_dash_xref_argument("RELOAD"), None);
+    assert_eq!(parse_dash_xref_argument("RELOAD \"\""), None);
+    assert_eq!(parse_dash_xref_argument("RELOAD \"unbalanced"), None);
+    assert_eq!(parse_dash_xref_argument("R"), None);
+    assert_eq!(parse_dash_xref_argument("PATH XREF-A"), None);
+    assert_eq!(parse_dash_xref_argument("PATH XREF-A new.dwg extra"), None);
+    assert_eq!(parse_dash_xref_argument("PATH \"\" new.dwg"), None);
+    assert_eq!(parse_dash_xref_argument("PATH XREF-A \"\""), None);
+    assert_eq!(parse_dash_xref_argument("PATH XREF-A \"unbalanced"), None);
+    assert_eq!(parse_dash_xref_argument("ATTACH XREF-A new.dwg"), None);
     let reason = invalid_dash_xref_argument_reason("-XREF DETACH");
     assert!(reason.contains("xref.detach_invalid_argument"), "{reason}");
     assert!(reason.contains("Nothing was changed"), "{reason}");
     assert!(reason.contains("UNLOAD"), "{reason}");
+    assert!(reason.contains("RELOAD"), "{reason}");
+    assert!(reason.contains("PATH"), "{reason}");
+}
+
+#[test]
+fn parses_reload_names_quote_aware_with_the_r_abbreviation() {
+    assert_eq!(
+        parse_dash_xref_argument("RELOAD XREF-A"),
+        Some(DashXrefArgument::Reload(vec!["XREF-A".to_string()]))
+    );
+    assert_eq!(
+        parse_dash_xref_argument("reload \"SITE PLAN\" XREF-B"),
+        Some(DashXrefArgument::Reload(vec![
+            "SITE PLAN".to_string(),
+            "XREF-B".to_string()
+        ]))
+    );
+    assert_eq!(
+        parse_dash_xref_argument("  R \"A B\" C  "),
+        Some(DashXrefArgument::Reload(vec![
+            "A B".to_string(),
+            "C".to_string()
+        ]))
+    );
+    // Duplicates are kept for the application to apply once.
+    assert_eq!(
+        parse_dash_xref_argument("RELOAD XREF-A XREF-A"),
+        Some(DashXrefArgument::Reload(vec![
+            "XREF-A".to_string(),
+            "XREF-A".to_string()
+        ]))
+    );
+}
+
+#[test]
+fn parses_change_path_pair_quote_aware_with_the_p_abbreviation() {
+    assert_eq!(
+        parse_dash_xref_argument("PATH XREF-A refs/new.dwg"),
+        Some(DashXrefArgument::Path {
+            name: "XREF-A".to_string(),
+            path: "refs/new.dwg".to_string(),
+        })
+    );
+    assert_eq!(
+        parse_dash_xref_argument("path \"SITE PLAN\" \"refs\\new file.dwg\""),
+        Some(DashXrefArgument::Path {
+            name: "SITE PLAN".to_string(),
+            path: "refs\\new file.dwg".to_string(),
+        })
+    );
+    assert_eq!(
+        parse_dash_xref_argument("  P \"A B\" C  "),
+        Some(DashXrefArgument::Path {
+            name: "A B".to_string(),
+            path: "C".to_string(),
+        })
+    );
 }
 
 #[test]
@@ -107,6 +172,22 @@ fn typed_line_is_admitted_only_with_a_detach_or_unload_argument() {
     assert_eq!(
         typed_command_argument("-XREF UNLOAD \"SITE PLAN\""),
         Some((DASH_XREF_SELECTOR, "UNLOAD \"SITE PLAN\""))
+    );
+    assert_eq!(
+        typed_command_argument("-XREF RELOAD XREF-A"),
+        Some((DASH_XREF_SELECTOR, "RELOAD XREF-A"))
+    );
+    assert_eq!(
+        typed_command_argument("-XREF R \"SITE PLAN\""),
+        Some((DASH_XREF_SELECTOR, "R \"SITE PLAN\""))
+    );
+    assert_eq!(
+        typed_command_argument("-XREF PATH XREF-A refs/new.dwg"),
+        Some((DASH_XREF_SELECTOR, "PATH XREF-A refs/new.dwg"))
+    );
+    assert_eq!(
+        typed_command_argument("-XREF P XREF-A \"refs/new file.dwg\""),
+        Some((DASH_XREF_SELECTOR, "P XREF-A \"refs/new file.dwg\""))
     );
     // A bare `-XREF` stays a name-only command (the read-only report) and the
     // non-dash `XREF` takes no argument form.

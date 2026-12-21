@@ -61,7 +61,17 @@ thread_local! {
 mod push_xref_diagnostic;
 mod splice_xref;
 mod xref_session;
+mod naming;
+pub(crate) use naming::{source_block_name, xref_block_target_name, xref_layer_target_name};
+mod merge_plan;
+pub use merge_plan::{plan_xref_merge, XrefMergeJob, XrefMergeOutcome};
+mod runtime_load;
+pub use runtime_load::{
+    load_runtime_xref, LoadedRuntimeXref, RuntimeXrefLoadError, RUNTIME_XREF_MAX_ENTITIES,
+    RUNTIME_XREF_MAX_FILE_BYTES,
+};
 pub(crate) use xref_session::{
     session_contains, session_depth, session_pop, session_push, session_remaining, session_start,
-    session_try_charge, xref_current_depth, xref_support_status, XrefSession, XrefSessionGuard,
+    session_start_rooted, session_try_charge, xref_current_depth, xref_support_status,
+    XrefSession, XrefSessionGuard,
 };

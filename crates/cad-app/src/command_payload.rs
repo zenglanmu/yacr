@@ -963,18 +963,18 @@ pub enum CommandPayload {
     ScaleList(crate::app_extended_scale_list::ScaleListCommand),
     /// `REFCLOSE SAVE|DISCARD` (Work-only; bare refused). See `app_refedit`.
     RefClose(RefCloseOption),
-    /// `-XREF DETACH <name...>`: detach directly attached references with their
-    /// INSERT/block/layer cascade in one transaction / one undo step (Work-only).
+    /// `-XREF DETACH <name...>`: detach with its INSERT/block/layer cascade in one transaction / one undo step.
     XrefDetach(Vec<String>),
     /// `-XREF UNLOAD <name...>`: keep rows/blocks/layers/members, hide instances via status.
     XrefUnload(Vec<String>),
+    /// `-XREF RELOAD <name...>` / `-XREF PATH <name> <newpath>`: runtime re-read + re-splice (one transaction / undo).
+    XrefRuntime(XrefRuntimeCommand),
     /// Solid-edit payloads (exact body + pick seed; edge for `CHAMFEREDGE`/`FILLETEDGE`, face for `PRESSPULL`).
     SolidEdgeSeed {
         body: SelectionRef,
         seed: Point3,
     },
-    /// `PRESSPULL`: selected exact body + the pixel pick's face hit point.
-    /// Press/pull one face; `copy` is Ctrl face-copy (exact planar faces only).
+    /// `PRESSPULL`: selected exact body + the pixel pick's face hit point; press/pull one face (`copy` is Ctrl face-copy, exact planar faces only).
     PressPullFace { body: SelectionRef, seed: Point3, copy: bool },
     /// `EXTRUDE`: the selected closed profile rows (the distance is the channel).
     ProfileRefs(Vec<SelectionRef>),

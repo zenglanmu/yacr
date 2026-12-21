@@ -166,6 +166,18 @@ pub(super) fn validate_layer_batch(
                             .into(),
                     ));
                 }
+            } else if row.attributes.xref_dependent {
+                // An xref-dependent layer row is namespaced
+                // `<prefix>|<layer>` (nested: `<outer>|<inner>|<layer>`), so
+                // the separator belongs to the runtime xref merge naming
+                // convention. It still has to be a single-line non-empty name.
+                let trimmed = row.layer.name.trim();
+                if trimmed.is_empty() || trimmed.contains(['\n', '\r']) {
+                    return Err(CadError::InvalidInput(
+                        "layer.name_empty: a layer name must not be empty or whitespace-only"
+                            .into(),
+                    ));
+                }
             } else {
                 validated_layer_name(&row.layer.name)?;
             }
