@@ -53,6 +53,15 @@ const rows = () => [
   row('TEXT'),
 ];
 
+/** The live facts of an active paper layout with two viewports and CVPORT 2. */
+const PAPER_VP = {
+  documentOpen: true,
+  activeSpace: { kind: 'paper', id: 1 },
+  layoutViewportCount: 2,
+  liveViewport: true,
+  cvportIndex: 1,
+};
+
 /** The official 24 entries, in order: id, label key, official English label. */
 const OFFICIAL = [
   ['layer.show_filter_tree', 'layers.menu.show_filter_tree', 'Show Filter Tree', 'real'],
@@ -65,10 +74,10 @@ const OFFICIAL = [
   ['layer.remove_from_group_filter', 'layers.menu.remove_from_group_filter', 'Remove from Group Filter', 'pending'],
   ['layer.reset_xref_layer_properties', 'layers.menu.reset_xref_layer_properties', 'Reset Xref Layer Properties for', 'pending'],
   ['layer.reconcile_layer', 'layers.menu.reconcile_layer', 'Reconcile Layer', 'pending'],
-  ['layer.remove_viewport_overrides', 'layers.menu.remove_viewport_overrides', 'Remove Viewport Overrides For', 'pending'],
+  ['layer.remove_viewport_overrides', 'layers.menu.remove_viewport_overrides', 'Remove Viewport Overrides For', 'vp'],
   ['layer.new_layer_frozen_in_all_viewports', 'layers.menu.new_layer_frozen_in_all_viewports', 'New Layer Frozen in All Viewports', 'pending'],
-  ['layer.vp_freeze_layer', 'layers.menu.vp_freeze_layer', 'VP Freeze Layer', 'pending'],
-  ['layer.vp_thaw_layer_in_all_viewports', 'layers.menu.vp_thaw_layer_in_all_viewports', 'VP Thaw Layer in All Viewports', 'pending'],
+  ['layer.vp_freeze_layer', 'layers.menu.vp_freeze_layer', 'VP Freeze Layer', 'vp'],
+  ['layer.vp_thaw_layer_in_all_viewports', 'layers.menu.vp_thaw_layer_in_all_viewports', 'VP Thaw Layer in All Viewports', 'vp'],
   ['layer.isolate_selected_layers', 'layers.menu.isolate_selected_layers', 'Isolate Selected Layers', 'pending'],
   ['layer.merge_selected_layers_to', 'layers.menu.merge_selected_layers_to', 'Merge Selected Layer(s) To', 'pending'],
   ['layer.select_all', 'layers.menu.select_all', 'Select All', 'real'],
@@ -121,9 +130,23 @@ test('pending items are disabled with a resolvable refusal sentence and never ru
       assert.ok(en[item.pendingKey].trim().length > 0, `en ${item.pendingKey} is not blank`);
       assert.ok(zh[item.pendingKey].trim().length > 0, `zh-CN ${item.pendingKey} is not blank`);
       assert.match(en[item.pendingKey], /not available|not modeled|not implemented/i);
+    } else if (kind === 'vp') {
+      // The per-viewport row actions are real, but without a document/model
+      // context they disable with the exact availability sentence; the paper
+      // context below enables them without any refusal key.
+      assert.equal(item.enabled, false, `${id} is unavailable without a paper viewport`);
+      assert.equal(item.pendingKey, 'layers.menu.vp_unavailable.no_document');
+      assert.equal(typeof en[item.pendingKey], 'string', `en ${item.pendingKey}`);
+      assert.equal(typeof zh[item.pendingKey], 'string', `zh-CN ${item.pendingKey}`);
+      assert.match(en[item.pendingKey], /not available/i);
     } else {
       assert.equal(item.pendingKey, undefined, `${id} is real and carries no refusal`);
     }
+  }
+  const paper = byId(layerContextMenu(row('WALLS'), { rows: rows(), vp: PAPER_VP }));
+  for (const id of ['layer.remove_viewport_overrides', 'layer.vp_freeze_layer', 'layer.vp_thaw_layer_in_all_viewports']) {
+    assert.equal(paper[id].enabled, true, `${id} is real with a live paper viewport`);
+    assert.equal(paper[id].pendingKey, undefined, `${id} carries no refusal when available`);
   }
 });
 
@@ -152,6 +175,16 @@ test('real items follow row/state/selection facts; busy only disables writes', (
   assert.equal(wallMenu['layer.invert_layer_filter'].checked, true);
   assert.equal(wallMenu['layer.set_current'].enabled, true);
   assert.equal(wallMenu['layer.delete_layer'].enabled, true);
+  const paperMenu = byId(layerContextMenu(walls, { rows: currentRows, vp: PAPER_VP }));
+  for (const id of ['layer.remove_viewport_overrides', 'layer.vp_freeze_layer', 'layer.vp_thaw_layer_in_all_viewports']) {
+    assert.equal(paperMenu[id].enabled, true, `${id} is a real write with a live paper viewport`);
+    assert.equal(paperMenu[id].pendingKey, undefined);
+  }
+  const paperBusy = byId(layerContextMenu(walls, { rows: currentRows, vp: PAPER_VP, busy: true }));
+  for (const id of ['layer.remove_viewport_overrides', 'layer.vp_freeze_layer', 'layer.vp_thaw_layer_in_all_viewports']) {
+    assert.equal(paperBusy[id].enabled, false, `${id} disabled while busy`);
+    assert.equal(paperBusy[id].pendingKey, undefined, `${id} busy is not a pending refusal`);
+  }
 
   // Select All family reflects what it would change in the current selection.
   const empty = byId(layerContextMenu(walls, { rows: currentRows, selected: new Set() }));
@@ -203,6 +236,9 @@ test('runLayerMenuAction dispatches every real id and nothing for pending/unknow
     selectAllButCurrent: () => calls.push(['selectAllButCurrent']),
     invertSelection: () => calls.push(['invertSelection']),
     openLayerStates: () => calls.push(['openLayerStates']),
+    vpFreeze: layer => calls.push(['vpFreeze', layer.name]),
+    vpThawAll: layer => calls.push(['vpThawAll', layer.name]),
+    removeViewportOverrides: layer => calls.push(['removeViewportOverrides', layer.name]),
   };
   const target = row('WALLS');
   const expected = {
@@ -219,6 +255,9 @@ test('runLayerMenuAction dispatches every real id and nothing for pending/unknow
     'layer.layer_filters': ['openFilters'],
     'layer.save_layer_states': ['openLayerStates'],
     'layer.restore_layer_state': ['openLayerStates'],
+    'layer.vp_freeze_layer': ['vpFreeze', 'WALLS'],
+    'layer.vp_thaw_layer_in_all_viewports': ['vpThawAll', 'WALLS'],
+    'layer.remove_viewport_overrides': ['removeViewportOverrides', 'WALLS'],
   };
   for (const [id, call] of Object.entries(expected)) {
     calls.length = 0;
@@ -234,6 +273,24 @@ test('runLayerMenuAction dispatches every real id and nothing for pending/unknow
   calls.length = 0;
   assert.equal(runLayerMenuAction('layer.unknown', target, actions), false);
   assert.deepEqual(calls, []);
+  // The three per-viewport callbacks are optional: a dispatcher without them
+  // reports `false` instead of claiming the action ran.
+  for (const id of ['layer.vp_freeze_layer', 'layer.vp_thaw_layer_in_all_viewports', 'layer.remove_viewport_overrides']) {
+    assert.equal(runLayerMenuAction(id, target, {
+      setCurrent: () => {},
+      newLayer: () => {},
+      rename: () => {},
+      delete: () => {},
+      toggleFilters: () => {},
+      openFilters: () => {},
+      toggleInvertFilter: () => {},
+      selectAll: () => {},
+      clearAll: () => {},
+      selectAllButCurrent: () => {},
+      invertSelection: () => {},
+      openLayerStates: () => {},
+    }), false, `${id} without a callback dispatches nothing`);
+  }
 });
 
 test('row selection helpers: click/Ctrl/Shift, Select All family and pruning', () => {
@@ -279,6 +336,7 @@ test('the palette, row, menu and menu model wire the real actions and pending re
   const menu = await readModule('layers/layer-menu.ts');
   const selection = await readModule('layers/layer-row-selection.ts');
   const hook = await readModule('layers/use-layer-row-selection.ts');
+  const vpActionsHook = await readModule('layers/use-layer-vp-actions.ts');
   const contextMenu = await readModule('components/ContextMenu.tsx');
   const contextModel = await readModule('commands/context-menu.ts');
   const css = await readModule('layers-palette.css');
@@ -292,10 +350,23 @@ test('the palette, row, menu and menu model wire the real actions and pending re
   // The palette passes its real state into the pure model and dispatches.
   assert.ok(palette.includes('useLayerRowSelection(state.layers, rows, shell.documentLabel ?? null)'));
   assert.ok(palette.includes('layerContextMenu(menuLayer, {'));
-  for (const field of ['busy: controlsBusy,', 'filtersOpen,', 'invertFilter: viewFilters.invertFilter,', 'selected: rowSelection.selected,', 'rows,', 'canCreate,']) {
+  for (const field of ['busy: controlsBusy,', 'filtersOpen,', 'invertFilter: viewFilters.invertFilter,', 'selected: rowSelection.selected,', 'rows,', 'canCreate,', 'vp: vpActions.context,']) {
     assert.ok(palette.includes(field), `model reads ${field}`);
   }
   assert.ok(palette.includes('runLayerMenuAction(item.id, layer, {'));
+  assert.ok(palette.includes('useLayerVpActions(store)'), 'the palette builds the VP action hook');
+  assert.ok(palette.includes('...vpActions.actions,'), 'the palette spreads the three VP dispatcher callbacks');
+  assert.ok(palette.includes('{vpActions.dialog}'), 'the palette renders the scope confirmation once');
+  for (const wiring of [
+    "vpFreeze: layer => run(layer, 'freeze')",
+    "vpThawAll: layer => run(layer, 'thaw_all')",
+    'removeViewportOverrides: layer => {',
+    'void store.freezeInViewport(layer.name, latest.cvportIndex)',
+    'void store.thawInViewports(layer.name, latest.layoutViewportCount)',
+    'void store.removeViewportOverrides(',
+  ]) {
+    assert.ok(vpActionsHook.includes(wiring), `the VP action hook wires ${wiring}`);
+  }
   for (const action of [
     'setCurrent: makeCurrent', 'newLayer: openCreate', 'rename: openRename', 'delete: openDelete',
     'toggleFilters: () => setFiltersOpen(open => !open)',
@@ -320,7 +391,7 @@ test('the palette, row, menu and menu model wire the real actions and pending re
   assert.ok(palette.includes('<section ref={paletteRef}'));
   assert.ok(palette.includes('onClick={event => {'), 'blank-area click clears the selection');
   // No new invoke or layer-table write path appears in the menu lane.
-  for (const source of [palette, menu, selection, hook]) {
+  for (const source of [palette, menu, selection, hook, vpActionsHook]) {
     assert.equal(source.includes('invoke('), false, 'no invoke in the layer menu lane');
     assert.equal(source.includes('@tauri-apps/api'), false, 'no Tauri import in the layer menu lane');
   }
@@ -358,7 +429,7 @@ test('menu copy and new sources carry no hardcoded CJK and no unmatched placehol
   const keys = OFFICIAL.map(entry => entry[1]);
   const menu = layerContextMenu(row('WALLS'), { rows: rows() });
   const pendingKeys = flat(menu).filter(item => item.pendingKey).map(item => item.pendingKey);
-  assert.equal(pendingKeys.length, LAYER_MENU_PENDING_IDS.length);
+  assert.equal(pendingKeys.length, LAYER_MENU_PENDING_IDS.length + 3);
   for (const key of [...keys, ...pendingKeys]) {
     const placeholders = source => [...String(source).matchAll(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g)].map(m => m[1]).sort();
     assert.equal(typeof zh[key], 'string', `zh-CN ${key}`);
@@ -373,6 +444,9 @@ test('menu copy and new sources carry no hardcoded CJK and no unmatched placehol
     'layers/layer-menu.ts',
     'layers/layer-row-selection.ts',
     'layers/use-layer-row-selection.ts',
+    'layers/layer-vp-actions.ts',
+    'layers/use-layer-vp-actions.ts',
+    'components/LayerViewportOverridesDialog.tsx',
   ]) {
     const source = await readModule(name);
     assert.equal(/[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\u3000-\u303f\uff00-\uffef]/.test(source), false,

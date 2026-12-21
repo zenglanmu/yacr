@@ -160,21 +160,28 @@ test('layerContextMenu: official 24 items, stable sections and local-only comman
   assert.equal(items.length, 24);
   assert.deepEqual(items.map(item => item.id), [...LAYER_MENU_ORDER]);
   assert.ok(items.every(item => item.command === null), 'layer items are local, not routed commands');
-  // A plain row enables the real actions and disables every pending one.
+  // A plain row enables the real actions and disables every pending one. The
+  // three per-viewport actions are real but unavailable without a live paper
+  // viewport, so they carry the exact no-document reason instead of a pending id.
   const pendingIds = new Set([...LAYER_MENU_PENDING_IDS]);
+  const vpIds = new Set([
+    'layer.remove_viewport_overrides', 'layer.vp_freeze_layer', 'layer.vp_thaw_layer_in_all_viewports',
+  ]);
   for (const item of items) {
     if (pendingIds.has(item.id)) {
       assert.equal(item.enabled, false, `${item.id} is pending`);
       assert.equal(typeof item.pendingKey, 'string', `${item.id} names its refusal`);
+    } else if (vpIds.has(item.id)) {
+      assert.equal(item.enabled, false, `${item.id} needs a paper viewport`);
+      assert.equal(item.pendingKey, 'layers.menu.vp_unavailable.no_document');
     } else {
       assert.equal(item.pendingKey, undefined, `${item.id} carries no pending refusal`);
     }
   }
   assert.deepEqual([...pendingIds], [
     'layer.show_filters_in_layer_list', 'layer.change_description', 'layer.remove_from_group_filter',
-    'layer.reset_xref_layer_properties', 'layer.reconcile_layer', 'layer.remove_viewport_overrides',
-    'layer.new_layer_frozen_in_all_viewports', 'layer.vp_freeze_layer',
-    'layer.vp_thaw_layer_in_all_viewports', 'layer.isolate_selected_layers',
+    'layer.reset_xref_layer_properties', 'layer.reconcile_layer',
+    'layer.new_layer_frozen_in_all_viewports', 'layer.isolate_selected_layers',
     'layer.merge_selected_layers_to',
   ]);
   assert.equal(LAYER_MENU_IDS.showFilterTree, 'layer.show_filter_tree');
@@ -229,6 +236,9 @@ test('the palette portals the shared ContextMenu and wires the row context-menu 
   assert.ok(palette.includes('selected: rowSelection.selected,'));
   assert.ok(palette.includes('onRun={item => runLayerMenu(item, menuLayer)}'));
   assert.ok(palette.includes('runLayerMenuAction(item.id, layer, {'));
+  assert.ok(palette.includes('vp: vpActions.context,'));
+  assert.ok(palette.includes('...vpActions.actions,'));
+  assert.ok(palette.includes('{vpActions.dialog}'));
   assert.ok(palette.includes('onDismiss={options => dismissLayerMenu(options.restoreFocus === true)}'));
   // Real actions map to the existing handlers; pending ids dispatch nothing.
   for (const handler of [

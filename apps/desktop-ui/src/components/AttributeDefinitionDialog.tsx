@@ -383,9 +383,6 @@ export function AttributeDefinitionDialog({ onClose }: AttributeDefinitionDialog
                 onChange={event => set('wrapWidth', event.target.value)}
               />
             </div>
-            <p className="attdef-dialog__pending" data-pending="true">
-              {t('attdef.pending.text_settings')}
-            </p>
           </fieldset>
 
           <fieldset className="attdef-dialog__group" data-group="insertion_point">

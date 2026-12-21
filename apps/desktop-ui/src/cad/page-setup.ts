@@ -275,11 +275,13 @@ export interface NewPageSetupButton {
 }
 
 /**
- * The New Page Setup projection (AutoCAD 2024 fields).
+ * The legacy New Page Setup projection (reference fields).
  *
- * The host has no named page-setup model and no page-setup storage: the name
- * field and the `Base setup` list are disabled pending controls, `OK` and
- * `Help` are disabled with their pending reason, and only `Cancel` closes.
+ * Named page setups are delivered through the Page Setup Manager's `New...`
+ * inline form and `PAGESETUP SAVE`; this standalone dialog is not mounted by
+ * that manager. Its name field and `Base setup` list remain disabled and its
+ * copy points at the real manager entry (the base-setup templates are not part
+ * of the delivered flow); only `Cancel` closes.
  */
 export interface NewPageSetupModel {
   readonly titleKey: string;
@@ -300,7 +302,7 @@ export interface NewPageSetupModel {
   };
 }
 
-/** The full New Page Setup projection: official fields, all pending/disabled. */
+/** The legacy New Page Setup projection: fields shown, all pending/disabled. */
 export function newPageSetupModel(): NewPageSetupModel {
   return {
     titleKey: 'new_page_setup.title',

@@ -12,12 +12,19 @@
 //    fixed order with a stable id and a catalog key. An entry that cannot run
 //    right now (busy, already current, default layer, nothing selected) is
 //    `enabled: false` instead of disappearing.
-//  * **An unmodelled action says so.** This build has no layer description,
-//    xref properties, viewport overrides or layer merge, so those entries are
+//  * **An unmodelled or unavailable action says so.** This build has no layer
+//    description, xref properties or layer merge, so those entries stay
 //    disabled with a `pendingKey` refusal sentence rendered as the item's title
-//    by `ContextMenu` — never a click that pretends to succeed. The entries
-//    this build can honestly run map to the palette's existing row handlers and
-//    local view state through `runLayerMenuAction`.
+//    by `ContextMenu`. The per-viewport actions are real when the active space
+//    is a paper layout with a live viewport: **VP Freeze Layer** (freeze this
+//    layer in the current viewport), **VP Thaw Layer in All Viewports** (thaw
+//    this layer in every viewport of the active layout) and **Remove Viewport
+//    Overrides For** (the palette's scope confirmation) run the host's existing
+//    `VPLAYER` lines. Without a document, in model space, without a viewport or
+//    for a name the typed grammar cannot carry, those three entries disable
+//    with the catalog's exact reason. Only the per-viewport freeze override is
+//    modelled: the colour, linetype, lineweight, transparency and plot-style
+//    viewport columns stay unmodelled disabled placeholders.
 //
 // Nothing here runs a write, imports the host or holds a callback: the model is
 // plain data, and `LayersPalette` owns the callbacks the dispatcher receives.
@@ -28,6 +35,8 @@ import {
   sameLayerNameSet,
   selectAllButCurrentLayers,
 } from './layer-row-selection.ts';
+import { EMPTY_LAYER_VP_CONTEXT, layerVpUnavailableReason } from './layer-vp-actions.ts';
+import type { LayerVpContext } from './layer-vp-actions.ts';
 
 /** The stable item ids of the layer row context menu, in official order. */
 export const LAYER_MENU_IDS = Object.freeze({
@@ -102,10 +111,7 @@ export const LAYER_MENU_PENDING_IDS: readonly string[] = Object.freeze([
   LAYER_MENU_IDS.removeFromGroupFilter,
   LAYER_MENU_IDS.resetXrefLayerProperties,
   LAYER_MENU_IDS.reconcileLayer,
-  LAYER_MENU_IDS.removeViewportOverrides,
   LAYER_MENU_IDS.newLayerFrozenInAllViewports,
-  LAYER_MENU_IDS.vpFreezeLayer,
-  LAYER_MENU_IDS.vpThawLayerInAllViewports,
   LAYER_MENU_IDS.isolateSelectedLayers,
   LAYER_MENU_IDS.mergeSelectedLayersTo,
 ]);
@@ -124,6 +130,8 @@ export interface LayerMenuContext {
   readonly rows?: readonly LayerRow[];
   /** Whether the host answered a layer table a create could be written into. */
   readonly canCreate?: boolean;
+  /** The live paper/viewport facts the three per-viewport actions gate on. */
+  readonly vp?: LayerVpContext;
 }
 
 /**
@@ -181,10 +189,17 @@ export function layerContextMenu(
     selected = NO_SELECTION,
     rows = [layer],
     canCreate = true,
+    vp = EMPTY_LAYER_VP_CONTEXT,
   } = context;
   const displayed = new Set(rows.map(row => row.name));
   const allButCurrent = selectAllButCurrentLayers(rows);
   const editable = !busy;
+  const vpReason = layerVpUnavailableReason(layer, vp);
+  const vpItem = (id: string, key: string): ContextMenuItem => (
+    vpReason !== null
+      ? { id, key, command: null, enabled: false, pendingKey: vpReason }
+      : item(id, key, editable)
+  );
 
   return {
     sections: [
@@ -231,26 +246,14 @@ export function layerContextMenu(
             'layers.menu.reconcile_layer',
             'layers.menu.pending.reconcile_layer',
           ),
-          pendingItem(
-            LAYER_MENU_IDS.removeViewportOverrides,
-            'layers.menu.remove_viewport_overrides',
-            'layers.menu.pending.remove_viewport_overrides',
-          ),
+          vpItem(LAYER_MENU_IDS.removeViewportOverrides, 'layers.menu.remove_viewport_overrides'),
           pendingItem(
             LAYER_MENU_IDS.newLayerFrozenInAllViewports,
             'layers.menu.new_layer_frozen_in_all_viewports',
             'layers.menu.pending.new_layer_frozen_in_all_viewports',
           ),
-          pendingItem(
-            LAYER_MENU_IDS.vpFreezeLayer,
-            'layers.menu.vp_freeze_layer',
-            'layers.menu.pending.vp_freeze_layer',
-          ),
-          pendingItem(
-            LAYER_MENU_IDS.vpThawLayerInAllViewports,
-            'layers.menu.vp_thaw_layer_in_all_viewports',
-            'layers.menu.pending.vp_thaw_layer_in_all_viewports',
-          ),
+          vpItem(LAYER_MENU_IDS.vpFreezeLayer, 'layers.menu.vp_freeze_layer'),
+          vpItem(LAYER_MENU_IDS.vpThawLayerInAllViewports, 'layers.menu.vp_thaw_layer_in_all_viewports'),
         ],
       },
       {
@@ -312,6 +315,10 @@ export interface LayerMenuActions {
   readonly selectAllButCurrent: () => void;
   readonly invertSelection: () => void;
   readonly openLayerStates: () => void;
+  /** Real per-viewport row actions (absent callbacks are `false`, never claimed). */
+  readonly vpFreeze?: (layer: LayerRow) => void;
+  readonly vpThawAll?: (layer: LayerRow) => void;
+  readonly removeViewportOverrides?: (layer: LayerRow) => void;
 }
 
 /**
@@ -364,6 +371,18 @@ export function runLayerMenuAction(
     case LAYER_MENU_IDS.saveLayerStates:
     case LAYER_MENU_IDS.restoreLayerState:
       actions.openLayerStates();
+      return true;
+    case LAYER_MENU_IDS.vpFreezeLayer:
+      if (!actions.vpFreeze) return false;
+      actions.vpFreeze(layer);
+      return true;
+    case LAYER_MENU_IDS.vpThawLayerInAllViewports:
+      if (!actions.vpThawAll) return false;
+      actions.vpThawAll(layer);
+      return true;
+    case LAYER_MENU_IDS.removeViewportOverrides:
+      if (!actions.removeViewportOverrides) return false;
+      actions.removeViewportOverrides(layer);
       return true;
     default:
       return false;

@@ -32,9 +32,14 @@
 import type { Invoke, LayerAck, LayerRow, LayersAnswer, LayersState } from './layers-wire.ts';
 import { isWaitingError, reasonText } from './layers-model.ts';
 import {
-  aciValue, flagValue, percentValue, refreshLayers, restoreLayers, rgbValue, sendAck,
-  setActiveLayer, setLayerVisible, validName,
+  aciValue, flagValue, percentValue, readHostStatusError, refreshLayers, restoreLayers, rgbValue,
+  sendAck, sendCadCommand, setActiveLayer, setLayerVisible, validName,
 } from './layers-commands.ts';
+import {
+  layerVpBaseline, layerVpRowConfirms, removeViewportOverridesCommand, vpFreezeCommand,
+  vpThawAllCommands,
+} from './layer-vp-actions.ts';
+import type { LayerVpAction, LayerVpRemoveScope } from './layer-vp-actions.ts';
 import { EMPTY_LAYERS_STATE, nextTick } from './layers-state.ts';
 import type { LayersStoreOptions } from './layers-state.ts';
 
@@ -45,8 +50,9 @@ export type {
 export { WAITING_CODE } from './layers-wire.ts';
 export type { LayerTone } from './layers-model.ts';
 export {
+  CAD_COMMAND, CAD_STATUS_COMMAND,
   LAYERS_COMMAND, RESTORE_LAYERS_COMMAND, SET_ACTIVE_LAYER_COMMAND, SET_LAYER_VISIBLE_COMMAND,
-  refreshLayers, restoreLayers, setActiveLayer, setLayerVisible,
+  readHostStatusError, refreshLayers, restoreLayers, sendCadCommand, setActiveLayer, setLayerVisible,
 } from './layers-commands.ts';
 export {
   EMPTY_LAYERS_ANSWER, ackAdmitted, errorCode, filterLayers, isLayersCommand, isWaitingError,
@@ -84,6 +90,25 @@ export interface LayersStore {
    * sent back unchanged.
    */
   setProperty(layer: string, key: string, value: string): Promise<LayerAck>;
+  /**
+   * `VP Freeze Layer` for the active paper viewport (`VPLAYER FREEZE <layer>
+   * [<index>]`). The write is confirmed only by the re-read `cad_layers` row
+   * (`viewportOverridden: true` with unchanged global flags); a host refusal is
+   * reported verbatim.
+   */
+  freezeInViewport(name: string, index: number | null): Promise<LayerAck>;
+  /**
+   * `VP Thaw Layer in All Viewports`: one `VPLAYER THAW <layer> [<i>]` per
+   * viewport of the active paper layout. Confirmed by the re-read row
+   * (`viewportOverridden: false`, global flags unchanged).
+   */
+  thawInViewports(name: string, viewportCount: number): Promise<LayerAck>;
+  /**
+   * `Remove Viewport Overrides For`: `VPLAYER REMOVEOVERRIDES [ALL|[<index>]]`
+   * clears every layer's override map in the chosen scope of the active layout;
+   * `name` is the row whose re-read confirmation the menu shows.
+   */
+  removeViewportOverrides(name: string, scope: LayerVpRemoveScope, index: number | null): Promise<LayerAck>;
 }
 
 /** Creates a new layer-table entry. */
@@ -350,6 +375,66 @@ export function createLayersStore(invoke: Invoke, { wait = nextTick }: LayersSto
     return { kind: 'ok' };
   }
 
+  /**
+   * Run one per-viewport row action as real `VPLAYER` command line(s).
+   *
+   * Same single-flight and never-optimistic rules as [`mutate`], plus the two
+   * facts a queued `cad_command` does not carry: the command's semantic refusal
+   * lives in the host's `cad_status.error` (read after the owner tick), and
+   * success is only the re-read `cad_layers` row showing the expected
+   * `viewportOverridden` with its global flags unchanged. A failed read-back
+   * with no host error is reported as the local `vp.unconfirmed` code, never as
+   * success.
+   */
+  async function runViewportCommand(
+    action: LayerVpAction,
+    name: string,
+    commands: readonly string[],
+  ): Promise<LayerAck> {
+    if (busy) return { kind: 'busy' };
+    const before = state.layers.find(layer => layer.name === name);
+    if (!before) return { kind: 'invalid' };
+    const baseline = layerVpBaseline(before);
+    busy = true;
+    publish({ ...state, busy: true, error: null });
+    const priorError = await readHostStatusError(invoke);
+    let hostError = '';
+    for (const command of commands) {
+      const ack = await sendCadCommand(invoke, command);
+      if (ack.kind !== 'ok') {
+        await wait();
+        await load();
+        busy = false;
+        if (ack.kind === 'error') {
+          publish({ ...state, busy: false, error: { kind: 'mutation', reason: ack.reason } });
+        } else {
+          publish({ ...state, busy: false });
+        }
+        return ack;
+      }
+      await wait();
+      const error = await readHostStatusError(invoke);
+      if (error !== '' && error !== priorError) {
+        hostError = error;
+        break;
+      }
+    }
+    await load();
+    if (hostError === '' && !layerVpRowConfirms(action, baseline, state.layers, name)) {
+      await wait();
+      await load();
+    }
+    const confirmed = hostError === '' && layerVpRowConfirms(action, baseline, state.layers, name);
+    busy = false;
+    if (!confirmed) {
+      const reason = hostError !== '' ? hostError : 'vp.unconfirmed';
+      publish({ ...state, busy: false, error: { kind: 'mutation', reason } });
+      return { kind: 'error', reason };
+    }
+    publish({ ...state, busy: false });
+    return { kind: 'ok' };
+  }
+
   return {
     getState,
     subscribe,
@@ -404,6 +489,28 @@ export function createLayersStore(invoke: Invoke, { wait = nextTick }: LayersSto
         () => setPropertyRequest(layer, key, value),
         () => showsProperty(layer, key, value),
       );
+    },
+    freezeInViewport(name: string, index: number | null): Promise<LayerAck> {
+      if (!validName(name)) return Promise.resolve({ kind: 'invalid' });
+      const command = vpFreezeCommand(name, index);
+      if (command === null) return Promise.resolve({ kind: 'invalid' });
+      return runViewportCommand('freeze', name, [command]);
+    },
+    thawInViewports(name: string, viewportCount: number): Promise<LayerAck> {
+      if (!validName(name)) return Promise.resolve({ kind: 'invalid' });
+      const commands = vpThawAllCommands(name, viewportCount);
+      if (commands === null) return Promise.resolve({ kind: 'invalid' });
+      return runViewportCommand('thaw_all', name, commands);
+    },
+    removeViewportOverrides(
+      name: string,
+      scope: LayerVpRemoveScope,
+      index: number | null,
+    ): Promise<LayerAck> {
+      if (!validName(name)) return Promise.resolve({ kind: 'invalid' });
+      const command = removeViewportOverridesCommand(scope, index);
+      if (command === null) return Promise.resolve({ kind: 'invalid' });
+      return runViewportCommand('remove', name, [command]);
     },
   };
 }

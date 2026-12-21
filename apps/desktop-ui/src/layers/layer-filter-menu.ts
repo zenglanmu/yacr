@@ -23,10 +23,15 @@
 // selected filters, except for the current layer"). They write the same stored
 // `frozen` / `off` flags the Visibility cascade writes, and they skip layers
 // already in the target state. The *layout viewport* half of the official entry
-// (VP Freeze per layout viewport) is not wired through this menu — the host
-// stores per-viewport overrides (`PaperViewport::layer_overrides`) and the
-// Viewport Overrides filter reads them, but these menu entries write nothing —
-// so the Viewport cascade stays pending; nothing here claims otherwise.
+// is not wired through this filter list menu. The host does store per-viewport
+// **freeze** overrides (`PaperViewport::layer_overrides`), the Viewport
+// Overrides filter reads the drawing-wide `viewportOverridden` fact, and the
+// Layer Properties Manager row menu writes one layer's freeze override with
+// `VPLAYER FREEZE|THAW` — but this menu's Viewport cascade cannot write that
+// override for every layer a filter shows, and the other per-viewport
+// attributes (colour, linetype, lineweight, transparency, plot style) are not
+// modelled at all. The Viewport children stay pending with a sentence naming
+// exactly that gap; nothing here claims otherwise.
 //
 // `New Properties Filter` opens the Layer Filter Properties dialog for a new
 // session user filter; `Properties`, `Rename` and `Delete` act on the selected
@@ -34,7 +39,7 @@
 // never in `.ymodel`). Their disabled sentence names *which* kind of filter is
 // selected — a predefined entry is built in, a state entry is this build's own
 // local view — instead of one catch-all sentence. Everything else — xref
-// resets (no separate per-layer xref override record), viewport VP Freeze
+// resets (no separate per-layer xref override record), filter-level viewport
 // writes and group filters — is unwired in this menu and stays disabled with a
 // pending sentence; nothing pretends to succeed.
 import type { ContextMenuModel, ContextMenuItem, ContextMenuSection } from '../commands/context-menu.ts';

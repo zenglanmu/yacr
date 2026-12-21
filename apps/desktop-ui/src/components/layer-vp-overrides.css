@@ -1,0 +1,102 @@
+/* Confirmation dialog for the real Remove Viewport Overrides row action. */
+.layer-vp-overrides__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(var(--shadow-rgb), .42);
+}
+
+.layer-vp-overrides {
+  display: flex;
+  flex-direction: column;
+  width: min(460px, 100%);
+  max-height: 100%;
+  min-height: 0;
+  background: var(--chrome-2);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  box-shadow: 0 12px 30px -10px rgba(var(--shadow-rgb), .52);
+  overflow: hidden;
+}
+
+.layer-vp-overrides__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.layer-vp-overrides__head h2 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.layer-vp-overrides__body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  overflow: auto;
+}
+
+.layer-vp-overrides__note,
+.layer-vp-overrides__scope {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.layer-vp-overrides__scope {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--muted);
+}
+
+.layer-vp-overrides__scope code {
+  padding: 2px 4px;
+  background: var(--chrome-1, rgba(var(--shadow-rgb), .12));
+  border-radius: 3px;
+  color: var(--text);
+  word-break: break-all;
+}
+
+.layer-vp-overrides__foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--line);
+}
+
+.layer-vp-overrides__remove,
+.layer-vp-overrides__cancel {
+  padding: 4px 8px;
+  font-size: 12px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--chrome-1, transparent);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.layer-vp-overrides__remove:disabled {
+  opacity: .5;
+  cursor: default;
+}
+
+.layer-vp-overrides__remove:focus-visible,
+.layer-vp-overrides__cancel:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: 1px;
+}

@@ -5,6 +5,10 @@ import { RGB_PATTERN, ackAdmitted, parseLayersAnswer, reasonText, recordOf } fro
 
 /** Reads the layer table plus the session's temporary overrides. */
 export const LAYERS_COMMAND = 'cad_layers';
+/** The one generic command queue (`VPLAYER ...` row actions ride it). */
+export const CAD_COMMAND = 'cad_command';
+/** The host status snapshot, read only for its `error` after a queued command. */
+export const CAD_STATUS_COMMAND = 'cad_status';
 /** One temporary visibility override (never a write to the layer table). */
 export const SET_LAYER_VISIBLE_COMMAND = 'cad_set_layer_visible';
 /** Drops every temporary override at once. */
@@ -25,6 +29,28 @@ export async function sendAck(invoke: Invoke, command: string, args: InvokeArgs 
     return ackAdmitted(ack) ? { kind: 'ok' } : { kind: 'error', reason: ackReason(ack) };
   } catch (error) {
     return { kind: 'error', reason: reasonText(error) };
+  }
+}
+
+/**
+ * Queue one typed command line (`VPLAYER FREEZE ...`). The answer is admission
+ * only; the caller re-reads the authoritative rows/error after the owner tick.
+ */
+export function sendCadCommand(invoke: Invoke, command: string): Promise<LayerAck> {
+  return sendAck(invoke, CAD_COMMAND, { command });
+}
+
+/**
+ * The host's live `cad_status.error` sentence, or `''` when there is none.
+ * A failed `cad_status` read is "not reported" (`''`), never a fabricated
+ * refusal: the caller still has the `cad_layers` read-back as its evidence.
+ */
+export async function readHostStatusError(invoke: Invoke): Promise<string> {
+  try {
+    const error = recordOf(await invoke(CAD_STATUS_COMMAND))?.error;
+    return typeof error === 'string' ? error : '';
+  } catch {
+    return '';
   }
 }
 
