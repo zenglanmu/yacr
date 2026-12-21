@@ -13,17 +13,20 @@ import { localSelectorFor } from '../src/commands/local-selectors.ts';
 import { admitCommandText, setCommandCatalog } from '../src/commands/commands.ts';
 import { isAttributeDefinitionArgument } from '../src/commands/argument-attribute-grammar.ts';
 import {
+  ATTDEF_ALIGN_BELOW_PENDING_KEY,
+  ATTDEF_HELP_PENDING_KEY,
   ATTDEF_REFUSAL,
+  ATTDEF_SPECIFY_ON_SCREEN_PENDING_KEY,
   ATTRIBUTE_DEFINITION_AXES,
+  ATTRIBUTE_DEFINITION_JUSTIFICATION_OPTIONS,
   ATTRIBUTE_DEFINITION_JUSTIFY_H_OPTIONS,
   ATTRIBUTE_DEFINITION_JUSTIFY_V_OPTIONS,
   ATTRIBUTE_DEFINITION_MODES,
-  ATTRIBUTE_DEFINITION_PENDING_FIELDS,
-  ATTRIBUTE_DEFINITION_PENDING_MODES,
-  ATTRIBUTE_DEFINITION_PENDING_TEXT_SETTINGS,
   attributeDefinitionBlockOptions,
   attributeDefinitionCommand,
   attributeDefinitionDraftFor,
+  attributeDefinitionJustificationSelection,
+  attributeDefinitionJustificationValue,
   attributeDefinitionTextStyles,
   isAttributeDefinitionDialogCommand,
 } from '../src/cad/attribute-definition.ts';
@@ -190,20 +193,38 @@ test('the typed ATTDEF line is exactly the host grammar', () => {
     commandOf({ defaultValue: 'A 101', preset: true, invisible: true }),
     'ATTDEF door DOOR1 "A 101" POSITION 1 2 HEIGHT 2.5 ROTATION 0 INVISIBLE PRESET',
   );
-  // The host-supported options the dialog now exposes are sent on the same
-  // typed line: LOCK / ANNOTATIVE are mode flags, WIDTH / OBLIQUE / WRAP are
-  // the text options (`WRAP` is the reference `Boundary width`).
+  // The host-supported options are sent on the same typed line: LOCK /
+  // ANNOTATIVE are mode flags, WIDTH / OBLIQUE / WRAP are text options (`WRAP`
+  // is the reference `Boundary width`; the dialog keeps WIDTH / OBLIQUE at
+  // their defaults because the official form does not show them).
   assert.equal(
     commandOf({ lockPosition: true, annotative: true }),
     'ATTDEF door DOOR1 A-101 POSITION 1 2 HEIGHT 2.5 ROTATION 0 LOCK ANNOTATIVE',
   );
   assert.equal(
-    commandOf({ widthFactor: '0.8', oblique: '15', wrapWidth: '12' }),
-    'ATTDEF door DOOR1 A-101 POSITION 1 2 HEIGHT 2.5 ROTATION 0 WIDTH 0.8 OBLIQUE 15 WRAP 12',
+    commandOf({ widthFactor: '0.8', oblique: '15' }),
+    'ATTDEF door DOOR1 A-101 POSITION 1 2 HEIGHT 2.5 ROTATION 0 WIDTH 0.8 OBLIQUE 15',
+  );
+  // Boundary width only applies to a multi-line attribute: a value left in the
+  // disabled field is ignored while Multiple lines is off.
+  assert.equal(
+    commandOf({ wrapWidth: '12' }),
+    'ATTDEF door DOOR1 A-101 POSITION 1 2 HEIGHT 2.5 ROTATION 0',
   );
   assert.equal(
     commandOf({ lockPosition: true, widthFactor: '2', oblique: '-5', wrapWidth: '3.5', annotative: true }),
-    'ATTDEF door DOOR1 A-101 POSITION 1 2 HEIGHT 2.5 ROTATION 0 WIDTH 2 OBLIQUE -5 WRAP 3.5 LOCK ANNOTATIVE',
+    'ATTDEF door DOOR1 A-101 POSITION 1 2 HEIGHT 2.5 ROTATION 0 WIDTH 2 OBLIQUE -5 LOCK ANNOTATIVE',
+  );
+  assert.equal(
+    commandOf({
+      multipleLines: true,
+      lockPosition: true,
+      widthFactor: '2',
+      oblique: '-5',
+      wrapWidth: '3.5',
+      annotative: true,
+    }),
+    'ATTDEF door DOOR1 A-101 POSITION 1 2 HEIGHT 2.5 ROTATION 0 WIDTH 2 OBLIQUE -5 WRAP 3.5 LOCK ANNOTATIVE MULTILINE ON',
   );
   // Minor 74: the real Multiple lines switch sends `MULTILINE ON`.
   assert.equal(
@@ -261,9 +282,9 @@ test('an unrepresentable draft is refused by name, before IPC', () => {
     [{ widthFactor: 'wide' }, ATTDEF_REFUSAL.badNumber],
     [{ widthFactor: '0' }, ATTDEF_REFUSAL.badWidth],
     [{ widthFactor: '-2' }, ATTDEF_REFUSAL.badWidth],
-    [{ wrapWidth: 'thin' }, ATTDEF_REFUSAL.badNumber],
-    [{ wrapWidth: '0' }, ATTDEF_REFUSAL.badWidth],
-    [{ wrapWidth: '-1' }, ATTDEF_REFUSAL.badWidth],
+    [{ multipleLines: true, wrapWidth: 'thin' }, ATTDEF_REFUSAL.badNumber],
+    [{ multipleLines: true, wrapWidth: '0' }, ATTDEF_REFUSAL.badWidth],
+    [{ multipleLines: true, wrapWidth: '-1' }, ATTDEF_REFUSAL.badWidth],
     [{ x: 'left' }, ATTDEF_REFUSAL.badNumber],
     [{ y: '' }, ATTDEF_REFUSAL.badNumber],
     [{ z: 'Infinity' }, ATTDEF_REFUSAL.badNumber],
@@ -279,6 +300,55 @@ test('an unrepresentable draft is refused by name, before IPC', () => {
     assert.equal(typeof zh[reasonKey], 'string', reasonKey);
     assert.equal(typeof en[reasonKey], 'string', reasonKey);
   }
+});
+
+test('Justification is one combined choice and Boundary width follows Multiple lines', () => {
+  assert.equal(ATTRIBUTE_DEFINITION_JUSTIFY_H_OPTIONS.length, 3);
+  assert.equal(ATTRIBUTE_DEFINITION_JUSTIFY_V_OPTIONS.length, 4);
+  assert.equal(ATTRIBUTE_DEFINITION_JUSTIFICATION_OPTIONS.length, 12);
+  const values = ATTRIBUTE_DEFINITION_JUSTIFICATION_OPTIONS.map(option => option.value);
+  assert.equal(new Set(values).size, 12, 'every combined choice has a unique value');
+  for (const h of ATTRIBUTE_DEFINITION_JUSTIFY_H_OPTIONS) {
+    for (const v of ATTRIBUTE_DEFINITION_JUSTIFY_V_OPTIONS) {
+      const value = attributeDefinitionJustificationValue(h.value, v.value);
+      assert.ok(values.includes(value), value);
+      assert.deepEqual(
+        attributeDefinitionJustificationSelection(value),
+        { hAlign: h.value, vAlign: v.value },
+        value,
+      );
+      assert.equal(typeof en[`attdef.justify.${h.value}_${v.value}`], 'string', value);
+      assert.equal(typeof zh[`attdef.justify.${h.value}_${v.value}`], 'string', value);
+    }
+  }
+  assert.equal(attributeDefinitionJustificationSelection('left'), null);
+  assert.equal(attributeDefinitionJustificationSelection('middle/left'), null);
+  // The combined label keys are catalog rows, not typos.
+  for (const option of ATTRIBUTE_DEFINITION_JUSTIFICATION_OPTIONS) {
+    assert.equal(typeof en[option.labelKey], 'string', option.labelKey);
+    assert.equal(typeof zh[option.labelKey], 'string', option.labelKey);
+  }
+
+  // Boundary width is only validated and sent while Multiple lines is on; a
+  // stale value in the disabled field cannot change or block a single-line
+  // attribute.
+  assert.equal(
+    commandOf({ multipleLines: false, wrapWidth: '12' }),
+    'ATTDEF door DOOR1 A-101 POSITION 1 2 HEIGHT 2.5 ROTATION 0',
+  );
+  assert.equal(
+    commandOf({ multipleLines: true, wrapWidth: '12' }),
+    'ATTDEF door DOOR1 A-101 POSITION 1 2 HEIGHT 2.5 ROTATION 0 WRAP 12 MULTILINE ON',
+  );
+  assert.equal(attributeDefinitionCommand(draft({ multipleLines: false, wrapWidth: 'thin' })).kind, 'command');
+  assert.deepEqual(
+    attributeDefinitionCommand(draft({ multipleLines: true, wrapWidth: 'thin' })),
+    { kind: 'refused', reasonKey: ATTDEF_REFUSAL.badNumber },
+  );
+  assert.deepEqual(
+    attributeDefinitionCommand(draft({ multipleLines: true, wrapWidth: '0' })),
+    { kind: 'refused', reasonKey: ATTDEF_REFUSAL.badWidth },
+  );
 });
 
 test('every generated line parses with the host mirror and is admitted', () => {
@@ -307,64 +377,112 @@ test('every generated line parses with the host mirror and is admitted', () => {
   );
 });
 
-test('the dialog mounts the official layout, writes through the one funnel', async () => {
+test('the dialog mounts the two-column layout, writes through the one funnel', async () => {
   const dialog = await readModule('components/AttributeDefinitionDialog.tsx');
+  const css = await readModule('components/attribute-definition-dialog.css');
   assert.ok(dialog.includes('createPortal('));
   assert.ok(dialog.includes('useConfirmDialogFocus('));
-  // The four reference groups, in the reference order.
+  // Two columns: Mode over Insertion Point on the left, Attribute over Text
+  // Settings on the right, in that document order.
   const groupOrder = [...dialog.matchAll(/data-group="([a-z_]+)"/g)].map(match => match[1]);
-  assert.deepEqual(groupOrder, ['mode', 'attribute', 'text_settings', 'insertion_point']);
-  // Real controls: the block choice, the three attribute fields, height,
-  // rotation, the three coordinates and the four mode flags.
+  assert.deepEqual(groupOrder, ['mode', 'insertion_point', 'attribute', 'text_settings']);
+  assert.ok(dialog.includes('attdef-dialog__columns'));
+  const left = dialog.indexOf('data-column="left"');
+  const right = dialog.indexOf('data-column="right"');
+  assert.ok(left > 0 && right > left, 'the left column comes before the right column');
+  assert.ok(left < dialog.indexOf('data-group="mode"'));
+  assert.ok(dialog.indexOf('data-group="mode"') < dialog.indexOf('data-group="insertion_point"'));
+  assert.ok(dialog.indexOf('data-group="insertion_point"') < right);
+  assert.ok(right < dialog.indexOf('data-group="attribute"'));
+  assert.ok(dialog.indexOf('data-group="attribute"') < dialog.indexOf('data-group="text_settings"'));
+  // The stylesheet lays the two columns out side by side.
+  assert.match(css, /\.attdef-dialog__columns\s*\{[^}]*display:\s*grid/s);
+  assert.match(css, /\.attdef-dialog__columns\s*\{[^}]*grid-template-columns:\s*150px minmax\(0,\s*1fr\)/s);
+  // The command-preview / pending-note block styles are gone with their JSX.
+  assert.equal(css.includes('attdef-dialog__preview'), false);
+  assert.equal(css.includes('attdef-dialog__pending'), false);
+
+  // Real controls: the attribute fields, text settings and block choice.
   for (const id of ['attdef-block', 'attdef-tag', 'attdef-prompt', 'attdef-default',
-    'attdef-height', 'attdef-rotation', 'attdef-width-factor', 'attdef-oblique',
-    'attdef-boundary-width', 'attdef-justify-h', 'attdef-justify-v', 'attdef-text-style']) {
+    'attdef-height', 'attdef-rotation', 'attdef-boundary-width',
+    'attdef-justification', 'attdef-text-style']) {
     assert.ok(dialog.includes(`id="${id}"`), `missing ${id}`);
   }
-  // Real switches: Lock position is a mode checkbox and Annotative is a real
-  // text-setting checkbox, both bound to the draft.
+  // Width factor / Oblique are not in the reference form and the two old
+  // justification selects were merged into one.
+  for (const id of ['attdef-width-factor', 'attdef-oblique', 'attdef-justify-h', 'attdef-justify-v']) {
+    assert.equal(dialog.includes(`id="${id}"`), false, `unexpected ${id}`);
+  }
+  for (const key of ['attdef.field.width_factor', 'attdef.field.oblique',
+    'attdef.field.justify_h', 'attdef.field.justify_v']) {
+    assert.equal(dialog.includes(key), false, `unexpected ${key}`);
+  }
+  // Justification is one select over the combined host alignment pairs.
+  assert.ok(dialog.includes('ATTRIBUTE_DEFINITION_JUSTIFICATION_OPTIONS.map('));
+  assert.ok(dialog.includes('attributeDefinitionJustificationValue(draft.hAlign, draft.vAlign)'));
+  assert.ok(dialog.includes('attributeDefinitionJustificationSelection(event.target.value)'));
+  assert.equal(dialog.includes('ATTRIBUTE_DEFINITION_JUSTIFY_H_OPTIONS'), false);
+  assert.equal(dialog.includes('ATTRIBUTE_DEFINITION_JUSTIFY_V_OPTIONS'), false);
+  // The label is "Text height" and Boundary width follows Multiple lines.
+  assert.equal(en['attdef.field.height'], 'Text height');
+  assert.equal(zh['attdef.field.height'], '文字高度');
+  assert.ok(dialog.includes('disabled={shellBusy || !draft.multipleLines}'));
+  assert.ok(dialog.includes("t('attdef.hint.boundary_width')"));
+
+  // Six real modes, no pending-mode list; Annotative is a real switch.
+  assert.deepEqual(ATTRIBUTE_DEFINITION_MODES.map(mode => mode.id),
+    ['invisible', 'constant', 'verify', 'preset', 'lockPosition', 'multipleLines']);
   assert.equal(ATTRIBUTE_DEFINITION_MODES.some(mode => mode.id === 'lockPosition'), true);
+  assert.ok(dialog.includes('ATTRIBUTE_DEFINITION_MODES.map('));
   assert.ok(dialog.includes("onChange={event => set('annotative', event.target.checked)}"));
   assert.ok(dialog.includes('id={field.id}'), 'the insertion-point fields keep their modelled ids');
   assert.deepEqual(ATTRIBUTE_DEFINITION_AXES.map(field => field.id), ['attdef-x', 'attdef-y', 'attdef-z']);
   assert.deepEqual(ATTRIBUTE_DEFINITION_AXES.map(field => field.axis), ['x', 'y', 'z']);
-  assert.ok(dialog.includes('ATTRIBUTE_DEFINITION_MODES.map('));
-  assert.equal(ATTRIBUTE_DEFINITION_PENDING_MODES.length, 0, 'Multiple lines is a real mode now');
   assert.ok(dialog.includes('ATTRIBUTE_DEFINITION_AXES.map('));
   assert.ok(dialog.includes('attributeDefinitionBlockOptions(status)'));
   assert.ok(dialog.includes('attributeDefinitionCommand(draft)'));
   assert.ok(dialog.includes('shell.canCommand(plan.command)'));
   assert.ok(dialog.includes('await shell.submitCommand(plan.command)'));
+  assert.ok(dialog.includes('setError(t(plan.reasonKey))'));
+  assert.ok(dialog.includes("t('attdef.error.failed', { reason: reasonText(reason) })"));
   assert.ok(dialog.includes("import './attribute-definition-dialog.css'"));
-  // Pending: visibly disabled, titled with its own sentence, never submitting.
+  assert.ok(dialog.includes("onChange={event => set('textStyle', event.target.value)}"));
+
+  // Disabled placeholders: Specify on-screen, Align below previous, Help.
+  assert.ok(dialog.includes("t(ATTDEF_SPECIFY_ON_SCREEN_PENDING_KEY)"));
+  assert.ok(dialog.includes("t(ATTDEF_ALIGN_BELOW_PENDING_KEY)"));
+  assert.ok(dialog.includes("t(ATTDEF_HELP_PENDING_KEY)"));
+  assert.ok(dialog.includes("t('attdef.field.specify_on_screen')"));
+  assert.ok(dialog.includes("t('attdef.field.align_below')"));
   assert.ok(dialog.includes('data-pending="true"'));
-  assert.ok(dialog.includes('disabled data-pending="true"'));
-  // Each group with an unmodelled control also says so in visible copy.
-  for (const key of ['attdef.pending.insertion']) {
-    assert.ok(dialog.includes(`t('${key}')`), `missing the visible pending sentence ${key}`);
+  for (const key of ['attdef.pending.specify_on_screen', 'attdef.pending.align_below', 'attdef.pending.help']) {
     assert.equal(typeof en[key], 'string', `en missing ${key}`);
     assert.equal(typeof zh[key], 'string', `zh missing ${key}`);
   }
-  // The Text Settings group has no unmodelled control left (Justification and
-  // Text style are real), so neither the dialog nor the catalog keeps the
-  // obsolete "unmodelled controls stay disabled" sentence or the old
-  // per-control placeholders.
-  assert.equal(dialog.includes('attdef.pending.text_settings'), false, 'no stale Text Settings pending note');
-  for (const key of ['attdef.pending.text_settings', 'attdef.pending.justification', 'attdef.pending.text_style']) {
+
+  // Developer-note / command-preview / old pending copy is gone.
+  for (const text of ['attdef.preview.label', 'attdef.note.host_verdict', 'attdef.pending.insertion',
+    'attdef.pending.hint', 'attdef.pick_point', 'attdef-preview']) {
+    assert.equal(dialog.includes(text), false, `stale ${text}`);
+  }
+  for (const key of ['attdef.preview.label', 'attdef.note.host_verdict', 'attdef.pending.insertion',
+    'attdef.pending.hint', 'attdef.pick_point',
+    'attdef.field.width_factor', 'attdef.field.oblique', 'attdef.field.justify_h',
+    'attdef.field.justify_v', 'attdef.justification.fixed']) {
     assert.equal(key in en, false, `en drops stale ${key}`);
     assert.equal(key in zh, false, `zh-CN drops stale ${key}`);
   }
-  for (const key of ['attdef.pending.mode', 'attdef.pending.multiple_lines']) {
+  for (const key of ['attdef.pending.text_settings', 'attdef.pending.justification',
+    'attdef.pending.text_style', 'attdef.pending.mode', 'attdef.pending.multiple_lines']) {
     assert.equal(key in en, false, `en drops stale ${key}`);
     assert.equal(key in zh, false, `zh-CN drops stale ${key}`);
   }
-  assert.ok(dialog.includes('ATTDEF_PICK_POINT_PENDING_KEY'));
-  assert.ok(dialog.includes('ATTDEF_HELP_PENDING_KEY'));
-  assert.ok(dialog.includes('ATTRIBUTE_DEFINITION_JUSTIFY_H_OPTIONS.map('));
-  assert.ok(dialog.includes('ATTRIBUTE_DEFINITION_JUSTIFY_V_OPTIONS.map('));
-  assert.ok(dialog.includes("onChange={event => set('textStyle', event.target.value)}"));
   // The dialog claims no creation of its own: the host verdict is on the line.
   assert.equal(dialog.includes('attdef.success'), false);
+  // No developer tone in the dialog copy or the stylesheet comment.
+  for (const forbidden of [/not modelled/i, /in this build/i, /this build/i, /未建模/, /本构建/, /本版本/, /本宿主/]) {
+    assert.equal(forbidden.test(dialog), false, `dev tone in dialog: ${forbidden}`);
+  }
   assert.equal(CJK.test(dialog), false, 'no hardcoded CJK');
   assert.equal(PRODUCT.test(dialog), false, 'no reference product name');
 });
@@ -411,19 +529,18 @@ test('every dialog key exists in both catalogs without the reference product nam
   const referenced = new Set<string>();
   for (const mode of ATTRIBUTE_DEFINITION_MODES) referenced.add(mode.labelKey);
   for (const axis of ATTRIBUTE_DEFINITION_AXES) referenced.add(axis.labelKey);
-  for (const field of ATTRIBUTE_DEFINITION_PENDING_MODES) {
-    referenced.add(field.labelKey);
-    referenced.add(field.pendingKey);
-  }
-  for (const field of ATTRIBUTE_DEFINITION_PENDING_TEXT_SETTINGS) {
-    referenced.add(field.labelKey);
-    referenced.add(field.pendingKey);
-  }
-  assert.equal(ATTRIBUTE_DEFINITION_PENDING_MODES.length, 0, 'Multiple lines is a real mode');
-  assert.equal(ATTRIBUTE_DEFINITION_PENDING_TEXT_SETTINGS.length, 0, 'Justification and Text style are real');
-  assert.equal(ATTRIBUTE_DEFINITION_PENDING_FIELDS.length, 0, 'no unmodelled mode stays enumerated');
+  for (const option of ATTRIBUTE_DEFINITION_JUSTIFICATION_OPTIONS) referenced.add(option.labelKey);
+  for (const key of [
+    'attdef.field.specify_on_screen',
+    'attdef.field.align_below',
+    'attdef.hint.boundary_width',
+    ATTDEF_SPECIFY_ON_SCREEN_PENDING_KEY,
+    ATTDEF_ALIGN_BELOW_PENDING_KEY,
+    ATTDEF_HELP_PENDING_KEY,
+  ]) referenced.add(key);
   assert.equal(ATTRIBUTE_DEFINITION_JUSTIFY_H_OPTIONS.length, 3);
   assert.equal(ATTRIBUTE_DEFINITION_JUSTIFY_V_OPTIONS.length, 4);
+  assert.equal(ATTRIBUTE_DEFINITION_JUSTIFICATION_OPTIONS.length, 12);
   assert.deepEqual(
     attributeDefinitionTextStyles({
       currentProperties: { textStyle: 'Standard', textStyleOptions: ['Standard', 'Header'] },
@@ -436,9 +553,12 @@ test('every dialog key exists in both catalogs without the reference product nam
     assert.equal(typeof zh[key], 'string', `zh missing ${key}`);
   }
 
+  // Developer tone and implementation vocabulary never reach the visible copy.
+  const DEV = /not model|this build|host|未建模|本构建|本版本|本宿主|参考实现/i;
   for (const key of keys) {
     assert.equal(PRODUCT.test(en[key]) || PRODUCT.test(zh[key]), false, `product name in ${key}`);
     assert.equal(CJK.test(en[key]), false, `CJK in the English row ${key}`);
+    assert.equal(DEV.test(en[key]) || DEV.test(zh[key]), false, `dev tone in ${key}`);
     assert.ok(zh[key].trim().length > 0, key);
   }
   // The failure sentence carries its reason in both locales.
