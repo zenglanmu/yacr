@@ -833,7 +833,11 @@ fn dimstyle_modify_writes_all_twelve_batch_a1_variables_and_aliases() {
             &before,
             "{field}={value} must not alter the stored row or clamp the value"
         );
-        assert_eq!(revision(&app), refusal_revision, "refusal bumps no revision");
+        assert_eq!(
+            revision(&app),
+            refusal_revision,
+            "refusal bumps no revision"
+        );
         assert_eq!(undo_depth(&app), refusal_depth, "refusal records no undo");
     }
 }

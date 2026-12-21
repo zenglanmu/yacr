@@ -105,9 +105,7 @@ pub(crate) fn write_tables(
                 ),
             });
         }
-        if !style.radius_jog_angle.is_finite()
-            || !(5.0..=90.0).contains(&style.radius_jog_angle)
-        {
+        if !style.radius_jog_angle.is_finite() || !(5.0..=90.0).contains(&style.radius_jog_angle) {
             report.notes.push(super::report::ExportDiagnostic {
                 object: None,
                 code: "export.dimstyle_jog_angle_clamped".into(),

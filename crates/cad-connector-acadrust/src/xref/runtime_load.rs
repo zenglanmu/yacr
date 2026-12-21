@@ -112,9 +112,7 @@ pub fn load_runtime_xref(
         }
     };
     let length = bytes.len() as u64;
-    let budget = options
-        .total_bytes_budget
-        .min(RUNTIME_XREF_MAX_TOTAL_BYTES);
+    let budget = options.total_bytes_budget.min(RUNTIME_XREF_MAX_TOTAL_BYTES);
     if length > RUNTIME_XREF_MAX_FILE_BYTES || length > budget {
         return Err(RuntimeXrefLoadError::Budget(format!(
             "referenced file is {length} bytes, over the runtime xref limit ({} bytes per file, \
@@ -148,7 +146,9 @@ pub fn load_runtime_xref(
     let drawing = match AcadrustImporter::default().import(&request, &|| false) {
         Ok(drawing) => drawing,
         Err(CadError::Cancelled) => {
-            return Err(RuntimeXrefLoadError::Unreadable("import was cancelled".into()))
+            return Err(RuntimeXrefLoadError::Unreadable(
+                "import was cancelled".into(),
+            ))
         }
         Err(CadError::InvalidInput(reason))
             if reason.contains("import limit") || reason.contains("over the") =>

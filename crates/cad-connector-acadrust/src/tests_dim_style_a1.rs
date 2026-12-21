@@ -71,11 +71,10 @@ fn an_unreferenced_batch_a1_style_round_trips_through_dxf() {
     let database = db_with_style(batch_a1_style());
     let (bytes, report) = export_db(&database);
     assert!(
-        !report
-            .notes
-            .iter()
-            .any(|note| note.code == "export.dimstyle_text_fill_color_dropped"
-                || note.code == "export.dimstyle_jog_angle_clamped"),
+        !report.notes.iter().any(
+            |note| note.code == "export.dimstyle_text_fill_color_dropped"
+                || note.code == "export.dimstyle_jog_angle_clamped"
+        ),
         "a valid custom fill and 60 degree jog angle need no loss note: {:?}",
         report.notes
     );
@@ -146,8 +145,7 @@ fn export_reports_the_fill_color_omission_and_the_jog_angle_clamp() {
     let (bytes, report) = export_db(&database);
     assert!(
         report.notes.iter().any(|note| {
-            note.code == "export.dimstyle_text_fill_color_dropped"
-                && note.message.contains("Lossy")
+            note.code == "export.dimstyle_text_fill_color_dropped" && note.message.contains("Lossy")
         }),
         "the dropped fill colour must be reported instead of lost silently: {:?}",
         report.notes

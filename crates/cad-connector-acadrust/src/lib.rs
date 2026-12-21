@@ -454,6 +454,8 @@ mod tests_constraints;
 mod tests_export_constraints;
 
 #[cfg(test)]
+mod tests_dim_style_a1;
+#[cfg(test)]
 mod tests_display_dimension_multileader;
 #[cfg(test)]
 mod tests_display_hatch_boundary;
@@ -463,8 +465,6 @@ mod tests_display_mline_tolerance;
 mod tests_display_multileader;
 #[cfg(test)]
 mod tests_display_table_extended;
-#[cfg(test)]
-mod tests_dim_style_a1;
 #[cfg(test)]
 mod tests_mleader_style_extended;
 #[cfg(test)]

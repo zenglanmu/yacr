@@ -304,6 +304,7 @@ mod scale_axes;
 mod slot;
 // The dynamic PSet property write path (`bim.pset.{set}.{prop}`).
 mod bim_properties;
+mod bimtable;
 mod block_define;
 mod block_undo;
 mod bom;
@@ -317,7 +318,6 @@ mod note;
 mod section;
 mod symbols;
 mod weldcutlist;
-mod bimtable;
 mod weldment;
 // ADR-0043: the `PARAM` command and the `param.<name>` value write.
 mod param;

@@ -100,11 +100,9 @@ impl CadSession {
         let payload = match parse_dash_xref_argument(argument) {
             Some(DashXrefArgument::Detach(names)) => CommandPayload::XrefDetach(names),
             Some(DashXrefArgument::Unload(names)) => CommandPayload::XrefUnload(names),
-            Some(DashXrefArgument::Reload(names)) => {
-                CommandPayload::XrefRuntime(self.runtime_xref_payload(XrefRuntimeAction::Reload {
-                    names,
-                }))
-            }
+            Some(DashXrefArgument::Reload(names)) => CommandPayload::XrefRuntime(
+                self.runtime_xref_payload(XrefRuntimeAction::Reload { names }),
+            ),
             Some(DashXrefArgument::Path { name, path }) => {
                 CommandPayload::XrefRuntime(self.runtime_xref_payload(XrefRuntimeAction::Path {
                     name,

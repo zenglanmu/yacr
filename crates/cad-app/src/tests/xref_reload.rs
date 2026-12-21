@@ -13,8 +13,8 @@
 use super::*;
 use crate::{XrefRuntimeAction, XrefRuntimeCommand};
 use cad_db::{
-    BlockDefinition, DbEntity, DbObject, DocumentSnapshot, DrawingDatabase,
-    DrawingDatabaseBuilder, ExternalReference, ExternalReferenceStatus, Layer, LayerAttributes,
+    BlockDefinition, DbEntity, DbObject, DocumentSnapshot, DrawingDatabase, DrawingDatabaseBuilder,
+    ExternalReference, ExternalReferenceStatus, Layer, LayerAttributes,
 };
 use cad_domain::DocumentIdentity;
 use cad_resources::{XrefFileSource, XrefSourceError};
@@ -160,7 +160,12 @@ fn insert(id: u128, block: u128, space: SpaceId, order: i64) -> DbEntity {
     }
 }
 
-fn reference(name: &str, raw_path: &str, block: u128, status: ExternalReferenceStatus) -> ExternalReference {
+fn reference(
+    name: &str,
+    raw_path: &str,
+    block: u128,
+    status: ExternalReferenceStatus,
+) -> ExternalReference {
     ExternalReference {
         name: name.into(),
         raw_path: raw_path.into(),
@@ -369,8 +374,14 @@ fn reload_re_reads_the_reference_and_replaces_members_in_one_undo_step() {
     app.execute(&mut session, command(CommandId::Undo, CommandPayload::None))
         .expect("undo");
     let drawing = db_of(&app);
-    assert!(drawing.entity(EntityId(10)).is_some(), "old member restored");
-    assert!(drawing.entity(EntityId(1)).is_some(), "placement still kept");
+    assert!(
+        drawing.entity(EntityId(10)).is_some(),
+        "old member restored"
+    );
+    assert!(
+        drawing.entity(EntityId(1)).is_some(),
+        "placement still kept"
+    );
     assert_eq!(
         drawing.block(BlockId(1)).expect("block").entities,
         vec![EntityId(10)]
@@ -379,13 +390,21 @@ fn reload_re_reads_the_reference_and_replaces_members_in_one_undo_step() {
         drawing.layer_id_by_name("REF|0").is_none(),
         "created xref layer removed by undo"
     );
-    assert_eq!(revision(&app), Revision(before.0 + 2), "undo commits its own revision");
+    assert_eq!(
+        revision(&app),
+        Revision(before.0 + 2),
+        "undo commits its own revision"
+    );
     app.execute(&mut session, command(CommandId::Redo, CommandPayload::None))
         .expect("redo");
     let drawing = db_of(&app);
     assert!(drawing.entity(EntityId(10)).is_none());
     assert_eq!(drawing.block(BlockId(1)).expect("block").entities, members);
-    assert_eq!(revision(&app), Revision(before.0 + 3), "redo commits its own revision");
+    assert_eq!(
+        revision(&app),
+        Revision(before.0 + 3),
+        "redo commits its own revision"
+    );
 
     // The saved/reopened drawing keeps the xref row, block membership and layer.
     let snapshot = snapshot_of(&app);
@@ -396,10 +415,7 @@ fn reload_re_reads_the_reference_and_replaces_members_in_one_undo_step() {
         reopened_ref.resolved_path.as_deref(),
         Some("/drawings/base.dxf")
     );
-    assert_eq!(
-        reopened.block(BlockId(1)).expect("block").entities,
-        members
-    );
+    assert_eq!(reopened.block(BlockId(1)).expect("block").entities, members);
     assert!(reopened.layer_id_by_name("REF|0").is_some());
 }
 
@@ -456,7 +472,8 @@ fn reload_failure_leaves_the_drawing_revision_and_history_untouched() {
 fn reload_refuses_cycles_and_nested_references() {
     // A directly attached reference whose path resolves to the host drawing is
     // a cycle: the loader refuses before parsing anything.
-    let (mut app, mut session) = fixture_with_reference(ExternalReferenceStatus::Loaded, "host.dxf");
+    let (mut app, mut session) =
+        fixture_with_reference(ExternalReferenceStatus::Loaded, "host.dxf");
     let before = revision(&app);
     let error = reload(
         &mut app,
@@ -602,20 +619,10 @@ fn reload_is_atomic_across_multiple_names() {
         .insert_entity(insert(2, 2, SpaceId::Model, 3))
         .unwrap();
     builder
-        .insert_external_reference(reference(
-            "A",
-            "a.dxf",
-            1,
-            ExternalReferenceStatus::Loaded,
-        ))
+        .insert_external_reference(reference("A", "a.dxf", 1, ExternalReferenceStatus::Loaded))
         .unwrap();
     builder
-        .insert_external_reference(reference(
-            "B",
-            "b.dxf",
-            2,
-            ExternalReferenceStatus::Loaded,
-        ))
+        .insert_external_reference(reference("B", "b.dxf", 2, ExternalReferenceStatus::Loaded))
         .unwrap();
     publish(&mut app, builder);
     let before = revision(&app);
@@ -736,10 +743,7 @@ fn change_path_updates_the_saved_path_only_after_the_new_source_merges() {
     assert_eq!(row.raw_path, "new.dxf");
     assert_eq!(row.resolved_path.as_deref(), Some("/drawings/new.dxf"));
     assert_eq!(row.status, ExternalReferenceStatus::Loaded);
-    let new_member = db_of(&app)
-        .block(BlockId(1))
-        .expect("block")
-        .entities[0];
+    let new_member = db_of(&app).block(BlockId(1)).expect("block").entities[0];
     assert_ne!(new_member, EntityId(10));
     assert!(db_of(&app).entity(EntityId(10)).is_none());
 

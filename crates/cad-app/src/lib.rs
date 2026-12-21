@@ -482,8 +482,8 @@ pub use command_payload::{
     TextAlignEdge, TextAlignSpacing, TextAlignSpacingCommand, TextBoundaryShape, TextCaseMode,
     TextFitCommand, TextMaskKind, TextMaskOptions, TextOrder, TextScaleCommand, ToleranceCommand,
     TwoLineCommand, Txt2MTextOptions, UnitsCommand, UtilityPayload, VPointInput, ViewCommand,
-    ViewRangeCommand, WalkCommand, WipeoutPayload, XClipCommand, XPlodeSettings,
-    XrefRuntimeAction, XrefRuntimeCommand,
+    ViewRangeCommand, WalkCommand, WipeoutPayload, XClipCommand, XPlodeSettings, XrefRuntimeAction,
+    XrefRuntimeCommand,
 };
 pub use command_payload::{PlanCommand, UcsCommand, UcsIconCommand};
 

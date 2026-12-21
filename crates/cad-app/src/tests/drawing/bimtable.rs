@@ -192,7 +192,11 @@ fn bimtable_writes_the_real_bim_rows_read_only_and_undo_removes_it() {
         outcome.diagnostics
     );
     let drawing = &app.workspace.documents[&DocumentId(1)].drawing;
-    assert_eq!(drawing.revision().0, document.revision().0 + 1, "one revision");
+    assert_eq!(
+        drawing.revision().0,
+        document.revision().0 + 1,
+        "one revision"
+    );
     assert_eq!(undo_depth(&app), 1, "one undo step");
     assert_eq!(
         drawing.bim_elements(),
@@ -229,10 +233,7 @@ fn bimtable_writes_the_real_bim_rows_read_only_and_undo_removes_it() {
         "IfcDoor",
         "Door B",
     ] {
-        assert!(
-            values.contains(&expected),
-            "missing {expected}: {values:?}"
-        );
+        assert!(values.contains(&expected), "missing {expected}: {values:?}");
     }
     // The door declares no level/type/material: three empty cells, not guesses.
     assert_eq!(
@@ -278,17 +279,11 @@ fn bimtable_rerun_replaces_only_its_own_band_and_keeps_the_other_tables() {
         CommandPayload::SheetList(crate::PaperTableInput { x: 40.0, y: 50.0 }),
     )
     .expect("SHEETLIST");
-    let sheet_ids = ids(&table(
-        &app,
-        SHEET_LIST_ORDER,
-    ));
+    let sheet_ids = ids(&table(&app, SHEET_LIST_ORDER));
     assert!(!sheet_ids.is_empty());
 
     exec_bimtable(&mut app, &mut session, 10.0, 10.0).expect("first");
-    let first = ids(&table(
-        &app,
-        BIM_TABLE_ORDER,
-    ));
+    let first = ids(&table(&app, BIM_TABLE_ORDER));
     assert!(!first.is_empty());
     exec_bimtable(&mut app, &mut session, 20.0, 30.0).expect("second");
     let second_rows = table(&app, BIM_TABLE_ORDER);
@@ -302,10 +297,7 @@ fn bimtable_rerun_replaces_only_its_own_band_and_keeps_the_other_tables() {
         );
     }
     assert_eq!(
-        ids(&table(
-            &app,
-            SHEET_LIST_ORDER
-        )),
+        ids(&table(&app, SHEET_LIST_ORDER)),
         sheet_ids,
         "a re-run in the BIM band never deletes the sheet-list band"
     );
@@ -319,18 +311,12 @@ fn bimtable_rerun_replaces_only_its_own_band_and_keeps_the_other_tables() {
     )
     .expect("undo re-run");
     assert_eq!(
-        ids(&table(
-            &app,
-            BIM_TABLE_ORDER
-        )),
+        ids(&table(&app, BIM_TABLE_ORDER)),
         first,
         "undo restores the previous BIM table"
     );
     assert_eq!(
-        ids(&table(
-            &app,
-            SHEET_LIST_ORDER
-        )),
+        ids(&table(&app, SHEET_LIST_ORDER)),
         sheet_ids,
         "undo of the BIM table leaves the sheet list alone"
     );
@@ -344,10 +330,7 @@ fn bimtable_rerun_replaces_only_its_own_band_and_keeps_the_other_tables() {
     )
     .expect("SHEETLIST again");
     assert_eq!(
-        ids(&table(
-            &app,
-            BIM_TABLE_ORDER
-        )),
+        ids(&table(&app, BIM_TABLE_ORDER)),
         first,
         "re-running another static table never deletes the BIM table"
     );

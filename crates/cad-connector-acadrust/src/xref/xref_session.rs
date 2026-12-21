@@ -85,13 +85,10 @@ pub(crate) fn session_try_charge(bytes: u64) -> bool {
 }
 pub(crate) fn session_contains(path: &Path) -> bool {
     XREF_SESSION.with(|session| {
-        session
-            .borrow()
-            .as_ref()
-            .is_some_and(|session| {
-                session.stack.iter().any(|entry| entry == path)
-                    || session.root.as_ref().is_some_and(|root| root == path)
-            })
+        session.borrow().as_ref().is_some_and(|session| {
+            session.stack.iter().any(|entry| entry == path)
+                || session.root.as_ref().is_some_and(|root| root == path)
+        })
     })
 }
 pub(crate) fn session_push(path: PathBuf) {

@@ -478,8 +478,7 @@ mod tests {
         style.angular_unit_format = 3;
         style.angular_decimals = 4;
         style.angular_zero_suppression = 3;
-        let changed =
-            style.resolved("Standard".into(), StyleId(0), None);
+        let changed = style.resolved("Standard".into(), StyleId(0), None);
         assert_eq!(
             changed, base,
             "the Batch A1 fields are stored-only: resolved must not consume them"

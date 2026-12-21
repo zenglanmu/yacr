@@ -163,10 +163,7 @@ pub fn plan_xref_merge(
         if old_nested_by_name.contains_key(&reference.name) {
             continue;
         }
-        surviving_xref_names.insert(
-            reference.name.to_ascii_lowercase(),
-            reference.name.clone(),
-        );
+        surviving_xref_names.insert(reference.name.to_ascii_lowercase(), reference.name.clone());
     }
     let next_entity = host.next_entity_id().0;
     let next_object = host
@@ -267,29 +264,28 @@ pub fn plan_xref_merge(
             let source_name = source_block_name(&job.drawing.database, old_id);
             let target_name = xref_block_target_name(&prefix, &source_name);
             let key = target_name.trim().to_ascii_lowercase();
-            let (new_id, before) =
-                if let Some((reused, old_row)) = old_blocks_by_name.get(&key).cloned() {
-                    if !reused_block_ids.insert(reused) {
-                        return Err(CadError::InvalidInput(format!(
-                            "xref.{operation}_block_collision: two referenced blocks map to the \
+            let (new_id, before) = if let Some((reused, old_row)) =
+                old_blocks_by_name.get(&key).cloned()
+            {
+                if !reused_block_ids.insert(reused) {
+                    return Err(CadError::InvalidInput(format!(
+                        "xref.{operation}_block_collision: two referenced blocks map to the \
                              same namespaced block name '{target_name}'"
-                        )));
-                    }
-                    (reused, Some(old_row))
-                } else {
-                    if surviving_block_names.contains_key(&key)
-                        || added_block_names.contains(&key)
-                    {
-                        return Err(CadError::InvalidInput(format!(
-                            "xref.{operation}_block_collision: namespaced block '{target_name}' \
+                    )));
+                }
+                (reused, Some(old_row))
+            } else {
+                if surviving_block_names.contains_key(&key) || added_block_names.contains(&key) {
+                    return Err(CadError::InvalidInput(format!(
+                        "xref.{operation}_block_collision: namespaced block '{target_name}' \
                              already exists in this drawing"
-                        )));
-                    }
-                    added_block_names.insert(key);
-                    let id = BlockId(alloc.next_block);
-                    alloc.next_block += 1;
-                    (id, None)
-                };
+                    )));
+                }
+                added_block_names.insert(key);
+                let id = BlockId(alloc.next_block);
+                alloc.next_block += 1;
+                (id, None)
+            };
             block_map.insert(old_id, new_id);
             block_names.insert(new_id, target_name.clone());
             let base = job

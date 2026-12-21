@@ -58,10 +58,10 @@ thread_local! {
     static XREF_SESSION: RefCell<Option<XrefSession>> = const { RefCell::new(None) };
 }
 
+mod naming;
 mod push_xref_diagnostic;
 mod splice_xref;
 mod xref_session;
-mod naming;
 pub(crate) use naming::{source_block_name, xref_block_target_name, xref_layer_target_name};
 mod merge_plan;
 pub use merge_plan::{plan_xref_merge, XrefMergeJob, XrefMergeOutcome};
@@ -72,6 +72,6 @@ pub use runtime_load::{
 };
 pub(crate) use xref_session::{
     session_contains, session_depth, session_pop, session_push, session_remaining, session_start,
-    session_start_rooted, session_try_charge, xref_current_depth, xref_support_status,
-    XrefSession, XrefSessionGuard,
+    session_start_rooted, session_try_charge, xref_current_depth, xref_support_status, XrefSession,
+    XrefSessionGuard,
 };
