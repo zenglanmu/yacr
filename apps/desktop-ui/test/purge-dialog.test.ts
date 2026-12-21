@@ -27,12 +27,10 @@ import {
   purgeAllAllowed,
   purgeAllCommands,
   purgeCandidateKey,
-  purgeCheckAllAllowed,
   purgeCheckedAllowed,
   purgeCheckedCommands,
   purgeCheckedCount,
   purgeCheckedItems,
-  purgeClearAllAllowed,
   purgeKindCandidates,
   purgeKindCheckState,
   purgeNameToken,
@@ -313,7 +311,7 @@ test('selection helpers split purgeable and non-purgeable rows and build per-nam
   assert.equal(purgeAllCommands().includes('PURGE'), false);
 });
 
-test('checked state, Check All/Clear All and footer gates follow candidates, document and busy', () => {
+test('checked state and footer gates follow candidates, document and busy', () => {
   assert.equal(purgeCheckedCount(CANDIDATES, PURGEABLE_KEYS), 9);
   assert.equal(purgeCheckedItems(CANDIDATES, PURGEABLE_KEYS).length, 9);
   assert.equal(purgeRootCheckState(CANDIDATES, []), 'none');
@@ -350,11 +348,6 @@ test('checked state, Check All/Clear All and footer gates follow candidates, doc
   assert.equal(purgeAllAllowed(true, false), true);
   assert.equal(purgeAllAllowed(false, false), false);
   assert.equal(purgeAllAllowed(true, true), false);
-  assert.equal(purgeCheckAllAllowed(CANDIDATES, false), true);
-  assert.equal(purgeCheckAllAllowed(nonPurgeableCandidates(CANDIDATES), false), false);
-  assert.equal(purgeCheckAllAllowed(CANDIDATES, true), false);
-  assert.equal(purgeClearAllAllowed(false), true);
-  assert.equal(purgeClearAllAllowed(true), false);
 });
 
 test('non-purgeable rows expose stable reason codes and catalog explanations', () => {
@@ -427,9 +420,13 @@ test('the dialog mounts through the shared surface with candidate rows, selectio
   assert.ok(dialog.includes('purge.checked'));
   assert.ok(dialog.includes('purge.all'));
   assert.ok(dialog.includes('purge.close'));
-  assert.ok(dialog.includes('purge.help_pending'));
-  assert.ok(dialog.includes('purge.check_all'));
-  assert.ok(dialog.includes('purge.clear_all'));
+  assert.ok(dialog.includes("t('purge.unavailable')"));
+  assert.equal(dialog.includes('purge.help_pending'), false);
+  assert.equal(dialog.includes('purge.check_all'), false, 'no Check All button');
+  assert.equal(dialog.includes('purge.clear_all'), false, 'no Clear All button');
+  assert.equal(dialog.includes('purge-dialog__pane-actions'), false, 'no tree header action links');
+  assert.equal(dialog.includes('purge.tree.hint'), false, 'no tree hint paragraph');
+  assert.equal(dialog.includes('purge.unmodeled'), false, 'no per-type Not-modelled tag');
   assert.ok(dialog.includes('purge.loading'));
   assert.ok(dialog.includes('purge.retry'));
   assert.ok(dialog.includes('purgeCandidateKey(candidate.kind, candidate.name)'));
@@ -444,21 +441,28 @@ test('the dialog mounts through the shared surface with candidate rows, selectio
   assert.equal(/submitCommand\(\s*['"`]PURGE['"`]\s*\)/.test(dialog), false);
   assert.equal(/submitCommand\(\s*['"`]PURGE\s/.test(dialog), false);
 
-  // Options and Purge Unnamed Objects rows are disabled placeholders with no click.
-  const optionsBlock = dialog.slice(
-    dialog.indexOf('purge-options-heading'),
-    dialog.indexOf('purge-unnamed-heading'),
-  );
-  assert.ok(optionsBlock.includes("title={t('purge.options.pending')}"));
+  // Options holds the two option rows and nests Purge Unnamed Objects as a
+  // subgroup; every row is a disabled placeholder with no click.
+  const optionsIndex = dialog.indexOf('purge-options-heading');
+  const unnamedIndex = dialog.indexOf('purge-unnamed-heading');
+  const nonPurgeablePanelIndex = dialog.indexOf('purge-panel-nonPurgeable');
+  assert.ok(optionsIndex > 0 && unnamedIndex > optionsIndex, 'unnamed subgroup sits in Options');
+  assert.ok(nonPurgeablePanelIndex > unnamedIndex);
+  const optionsBlock = dialog.slice(optionsIndex, nonPurgeablePanelIndex);
+  assert.ok(optionsBlock.includes("title={t('purge.unavailable')}"));
   assert.ok(optionsBlock.includes('disabled'));
   assert.equal(optionsBlock.includes('onClick'), false, 'Options placeholders are not clickable');
-  const unnamedBlock = dialog.slice(
-    dialog.indexOf('purge-unnamed-heading'),
-    dialog.indexOf('purge-dialog__messages'),
+  assert.ok(optionsBlock.includes('purge-dialog__subgroup'));
+  assert.ok(optionsBlock.includes('PURGE_OPTIONS_ROWS.map'));
+  assert.ok(optionsBlock.includes('PURGE_UNNAMED_ROWS.map'));
+  assert.ok(optionsBlock.includes('purge.unnamed.title'));
+  assert.equal(
+    dialog.split("t('purge.unnamed.title')").length - 1,
+    1,
+    'the unnamed-object group appears once, inside Options',
   );
-  assert.ok(unnamedBlock.includes("title={t('purge.unnamed.pending')}"));
-  assert.ok(unnamedBlock.includes('disabled'));
-  assert.equal(unnamedBlock.includes('onClick'), false, 'Unnamed-object placeholders are not clickable');
+  assert.equal(optionsBlock.includes('purge.options.pending'), false);
+  assert.equal(optionsBlock.includes('purge.unnamed.pending'), false);
 
   // The Find Non-Purgeable view lists the host reasons read-only (no submit path).
   const nonPurgeableBlock = dialog.slice(
@@ -474,24 +478,26 @@ test('the dialog mounts through the shared surface with candidate rows, selectio
   assert.ok(nonPurgeableBlock.includes('disabled'));
   assert.equal(nonPurgeableBlock.includes('submitCommand'), false);
 
-  // Unmodelled tree rows render a disabled checkbox and a Not-modelled tag; the
-  // modeled rows list real candidates with item checkboxes.
+  // Unmodelled tree rows render a disabled checkbox with a neutral unavailable
+  // tooltip (no per-type tag); the modeled rows list real candidates.
   const treeBlock = dialog.slice(
     dialog.indexOf('purge.tree.named_not_used'),
     dialog.indexOf('purge-preview-heading'),
   );
-  assert.ok(treeBlock.includes("t('purge.unmodeled')"));
-  assert.ok(treeBlock.includes("t('purge.type.unmodeled_hint')"));
+  assert.ok(treeBlock.includes("title={t('purge.unavailable')}"));
+  assert.equal(treeBlock.includes('purge-dialog__tag'), false, 'no Not-modelled tag');
+  assert.equal(treeBlock.includes('purge-dialog__tree-hint'), false, 'no tree hint');
   assert.ok(treeBlock.includes('<input type="checkbox" disabled aria-label={t(row.labelKey)} />'));
   assert.ok(treeBlock.includes('purgeKindCandidates(candidates, candidateKind)'));
   assert.ok(treeBlock.includes('purgeKindCheckState(candidates, candidateKind, checked)'));
   assert.ok(treeBlock.includes('className="purge-dialog__tree-row is-item"'));
   assert.ok(treeBlock.includes('purgeCandidateKey(candidate.kind, candidate.name)'));
 
-  // Help is disabled with its pending title; footer actions gate on the model.
+  // Help is disabled with the neutral unavailable title; footer actions gate on
+  // the model.
   assert.match(
     dialog,
-    /<Button\s+disabled\s+title=\{t\('purge\.help_pending'\)\}>\s*\{t\('purge\.help'\)\}\s*<\/Button>/,
+    /<Button\s+size="xs"\s+disabled\s+title=\{t\('purge\.unavailable'\)\}>\s*\{t\('purge\.help'\)\}\s*<\/Button>/,
   );
   assert.ok(dialog.includes('disabled={!canChecked}'));
   assert.ok(dialog.includes('disabled={!canAll}'));
@@ -538,23 +544,23 @@ test('the Purge catalog keys exist in both languages with matching placeholders 
   const keys = [
     'purge.title', 'purge.tabs_label', 'purge.tab.purgeable', 'purge.tab.non_purgeable',
     'purge.tree.named_not_used', 'purge.tree.named_in_use', 'purge.tree.all_items',
-    'purge.tree.hint', 'purge.check_all', 'purge.clear_all', 'purge.loading', 'purge.retry',
+    'purge.loading', 'purge.retry',
     'purge.candidates_error', 'purge.item_invalid_name', 'purge.nonpurgeable.empty',
     'purge.type.blocks', 'purge.type.detail_view_style', 'purge.type.dimension_styles',
     'purge.type.groups', 'purge.type.layers', 'purge.type.linetypes', 'purge.type.materials',
     'purge.type.mline_styles', 'purge.type.multileader_styles', 'purge.type.plot_styles',
     'purge.type.section_view_style', 'purge.type.shapes', 'purge.type.table_styles',
     'purge.type.text_styles', 'purge.type.visual_styles',
-    'purge.unmodeled', 'purge.type.unmodeled_hint', 'purge.type.command_hint',
+    'purge.type.command_hint',
     'purge.preview.title', 'purge.preview.placeholder',
     'purge.options.title', 'purge.options.confirm_each', 'purge.options.nested',
-    'purge.options.pending',
     'purge.unnamed.title', 'purge.unnamed.zero_length', 'purge.unnamed.empty_text',
-    'purge.unnamed.orphaned', 'purge.unnamed.pending',
-    'purge.nonpurgeable.pending', 'purge.nonpurgeable.reasons',
+    'purge.unnamed.orphaned',
+    'purge.nonpurgeable.reasons',
     'purge.nonpurgeable.reasons_pending', 'purge.nonpurgeable.details',
     'purge.nonpurgeable.named_item', 'purge.nonpurgeable.size',
     'purge.nonpurgeable.usage_count', 'purge.nonpurgeable.select_objects',
+    'purge.unavailable',
     'purge.reason.layer_default_undeletable', 'purge.reason.layer_in_use',
     'purge.reason.block_in_use', 'purge.reason.style_standard_undeletable',
     'purge.reason.style_in_use', 'purge.reason.linetype_continuous_undeletable',
@@ -567,10 +573,10 @@ test('the Purge catalog keys exist in both languages with matching placeholders 
     'purge.reason.mleaderstyle_current_undeletable',
     'purge.reason.material_in_use', 'purge.reason.unknown',
     'purge.no_document', 'purge.checked', 'purge.all', 'purge.close', 'purge.help',
-    'purge.help_pending', 'purge.checked_none', 'purge.submitted',
+    'purge.checked_none', 'purge.submitted',
     'purge.submitted_hint', 'purge.error.failed',
   ];
-  assert.equal(keys.length, 79);
+  assert.equal(keys.length, 71);
   for (const key of keys) {
     assert.equal(typeof zh[key], 'string', `zh-CN ${key}`);
     assert.equal(typeof en[key], 'string', `en ${key}`);
@@ -590,7 +596,7 @@ test('the Purge catalog keys exist in both languages with matching placeholders 
   assert.equal(en['purge.tab.non_purgeable'], 'Find Non-Purgeable Items');
   assert.equal(en['purge.tree.named_not_used'], 'Named Items Not Used');
   assert.equal(en['purge.tree.named_in_use'], 'Named Items In Use');
-  assert.equal(en['purge.tree.all_items'], 'All items');
+  assert.equal(en['purge.tree.all_items'], 'All Items');
   assert.equal(en['purge.options.confirm_each'], 'Confirm each item to be purged');
   assert.equal(en['purge.options.nested'], 'Purge nested items');
   assert.equal(en['purge.unnamed.title'], 'Purge Unnamed Objects');
@@ -601,9 +607,9 @@ test('the Purge catalog keys exist in both languages with matching placeholders 
   assert.equal(en['purge.all'], 'Purge All');
   assert.equal(en['purge.close'], 'Close');
   assert.equal(en['purge.help'], 'Help');
+  assert.equal(en['purge.preview.placeholder'], 'No preview');
+  assert.equal(en['purge.unavailable'], 'Currently unavailable');
   assert.equal(en['purge.nonpurgeable.reasons'], 'Possible Reasons');
   assert.equal(en['purge.nonpurgeable.details'], 'Details');
   assert.equal(en['purge.nonpurgeable.select_objects'], 'Select Objects');
-  assert.equal(en['purge.check_all'], 'Check All');
-  assert.equal(en['purge.clear_all'], 'Clear All');
 });

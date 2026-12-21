@@ -14,7 +14,7 @@
 .purge-dialog {
   display: flex;
   flex-direction: column;
-  width: min(600px, calc(100vw - 32px));
+  width: min(584px, calc(100vw - 32px));
   max-height: calc(100vh - 32px);
   max-height: calc(100dvh - 32px);
   min-height: 0;
@@ -91,15 +91,17 @@
 .purge-dialog__panels {
   display: flex;
   min-height: 0;
-  overflow: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .purge-dialog__split {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 10px;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: 9px;
   width: 100%;
   min-height: 0;
   height: 330px;
+  height: clamp(220px, calc(100dvh - 190px), 330px);
 }
 .purge-dialog__split[hidden] { display: none; }
 .purge-dialog__pane {
@@ -123,11 +125,6 @@
   font-family: var(--font-ui);
   font-size: 10.5px;
   font-weight: 600;
-}
-.purge-dialog__pane-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
 }
 .purge-dialog__link {
   padding: 0;
@@ -218,14 +215,6 @@
   font-size: 9.5px;
   white-space: nowrap;
 }
-.purge-dialog__tree-hint {
-  flex: 0 0 auto;
-  margin: 0;
-  color: var(--text-muted);
-  font-family: var(--font-ui);
-  font-size: 10px;
-  line-height: 1.4;
-}
 .purge-dialog__empty {
   margin: 0;
   padding: 5px 8px;
@@ -282,7 +271,7 @@
 }
 .purge-dialog__placeholder {
   margin: 0;
-  min-height: 54px;
+  min-height: 84px;
   padding: 6px;
   background: var(--field);
   border: 1px solid var(--line-soft);
@@ -302,12 +291,21 @@
   cursor: default;
 }
 .purge-dialog__pending-row input { margin: 0; accent-color: var(--accent); }
-.purge-dialog__pending {
+.purge-dialog__subgroup {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 2px 0 0;
+  padding: 6px 8px 7px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+}
+.purge-dialog__subgroup-title {
   margin: 0;
-  color: var(--text-muted);
+  color: var(--text-dim);
   font-family: var(--font-ui);
-  font-size: 9.5px;
-  line-height: 1.4;
+  font-size: 10px;
+  font-weight: 600;
 }
 .purge-dialog__details {
   display: grid;
@@ -371,3 +369,12 @@
   border-top: 1px solid var(--line);
 }
 .purge-dialog__spacer { flex: 1 1 auto; }
+
+@media (max-width: 560px) {
+  .purge-dialog__split {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+  }
+  .purge-dialog__pane { min-height: 180px; }
+  .purge-dialog__side { overflow-y: visible; }
+}
