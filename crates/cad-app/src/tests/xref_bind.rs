@@ -394,9 +394,10 @@ fn bind_renames_blocks_layers_and_references_and_keeps_shared_and_placement_rows
     assert_eq!(revision(&app), Revision(before.0 + 3));
 }
 
-/// A drawing with a host layer `XREF-A$0$WALLS`, a host block
-/// `XREF-A$0$NESTED` and one xref `XREF-A` whose namespaced layer/block use the
-/// same namespaced names.
+/// A drawing with a host layer `XREF-A$0$WALLS`, a host block `NESTED` and one
+/// xref `XREF-A` whose bound layer collides with the host layer while its
+/// namespaced block keeps `<prefix>$0$<name>` (block names are unique, so a
+/// second block with the same namespaced name cannot exist alongside it).
 fn conflict_fixture() -> (Application, SessionState) {
     let (mut app, session) = application_with_document();
     let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
@@ -405,7 +406,7 @@ fn conflict_fixture() -> (Application, SessionState) {
     layer(&mut builder, 2, "XREF-A|WALLS", true, false);
     block(&mut builder, 1, "XREF-A", &[10, 13]);
     block(&mut builder, 2, "XREF-A$0$NESTED", &[12]);
-    block(&mut builder, 3, "XREF-A$0$NESTED", &[30]);
+    block(&mut builder, 3, "NESTED", &[30]);
     builder
         .insert_entity(line(10, 2, SpaceId::Block(BlockId(1)), 0))
         .unwrap();
@@ -432,14 +433,14 @@ fn conflict_fixture() -> (Application, SessionState) {
 }
 
 #[test]
-fn bind_conflict_rules_increment_the_ns_slot_for_blocks_and_layers() {
+fn bind_conflict_rules_increment_the_ns_slot_for_layers_and_keep_the_block_namespace() {
     let (mut app, mut session) = conflict_fixture();
     let outcome = bind(&mut app, &mut session, &["XREF-A"]).expect("bind");
     let drawing = db_of(&app);
-    assert_eq!(drawing.block_name(BlockId(2)), Some("XREF-A$1$NESTED"));
+    assert_eq!(drawing.block_name(BlockId(2)), Some("XREF-A$0$NESTED"));
     assert_eq!(
         drawing.block_name(BlockId(3)),
-        Some("XREF-A$0$NESTED"),
+        Some("NESTED"),
         "host block kept"
     );
     assert_eq!(layer_name(drawing, 2), "XREF-A$1$WALLS");
@@ -800,7 +801,7 @@ fn bind_refuses_dynamic_opaque_locked_and_unresolved_symbols_with_zero_writes() 
         .diagnostics
         .iter()
         .any(|entry| entry.code == "xref.bind_tables_not_bound"));
-    assert_eq!(layer_name(db_of(&app_ok), 1), "TEXT");
+    assert_eq!(layer_name(db_of(&app_ok), 1), "XREF-S$0$TEXT");
     assert_eq!(
         db_of(&app_ok).styles().count(),
         1,
