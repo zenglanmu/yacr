@@ -23,6 +23,17 @@ export interface ObjectSnapModeItem {
   readonly modelled: boolean;
 }
 
+/** The four Quick Properties quadrant tokens with their catalog labels. */
+export const QUICK_PROPERTIES_QUADRANT_OPTIONS: readonly {
+  readonly token: string;
+  readonly labelKey: string;
+}[] = Object.freeze([
+  { token: 'top-right', labelKey: 'drafting_settings.qp.quadrant.top_right' },
+  { token: 'top-left', labelKey: 'drafting_settings.qp.quadrant.top_left' },
+  { token: 'bottom-right', labelKey: 'drafting_settings.qp.quadrant.bottom_right' },
+  { token: 'bottom-left', labelKey: 'drafting_settings.qp.quadrant.bottom_left' },
+]);
+
 /**
  * The official Object Snap page order, two columns of seven.
  *
@@ -205,7 +216,12 @@ export const OBJECT_SNAP_TRACKING_SETTINGS_PENDING: readonly PendingFieldSpec[] 
   }),
 ]);
 
-/** 3D Object Snap placeholders (official page fields, all unmodelled). */
+/** 3D Object Snap placeholders (official page fields, all unmodelled).
+ *
+ * The Object Snap modes group lists the six official 3D modes and the Point
+ * Cloud group lists the eight point-cloud modes; both groups, the F4 switch and
+ * the Select All / Clear All pair stay disabled placeholders.
+ */
 export const OBJECT_SNAP_3D_PLACEHOLDERS: PendingTabLayout = Object.freeze({
   topFields: Object.freeze([
     Object.freeze({
@@ -231,11 +247,7 @@ export const OBJECT_SNAP_3D_PLACEHOLDERS: PendingTabLayout = Object.freeze({
             }),
             Object.freeze({
               kind: 'checkbox', id: 'drafting-settings-3d-center-of-face',
-              labelKey: 'drafting_settings.osnap3d.modes.center_of_face',
-            }),
-            Object.freeze({
-              kind: 'checkbox', id: 'drafting-settings-3d-node',
-              labelKey: 'drafting_settings.osnap3d.modes.node', checked: true,
+              labelKey: 'drafting_settings.osnap3d.modes.center_of_face', checked: true,
             }),
             Object.freeze({
               kind: 'checkbox', id: 'drafting-settings-3d-knot',

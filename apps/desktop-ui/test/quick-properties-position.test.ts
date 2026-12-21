@@ -208,11 +208,15 @@ test('QuickPropertiesWindow reads qpLocation/qpConfig and relies on module-level
 });
 
 test('QPLOCATION controls write SETVAR and the Quick Properties preferences are real controls', async () => {
-  const dialog = await readModule('components/DraftingSettingsDialog.tsx');
+  const dialog = [
+    await readModule('components/DraftingSettingsDialog.tsx'),
+    await readModule('components/drafting-settings-quick-properties-tab.tsx'),
+  ].join('\n');
   assert.ok(dialog.includes("shell.canCommand('SETVAR QPLOCATION 0')"));
   assert.ok(dialog.includes('`SETVAR QPLOCATION ${location}`'));
-  assert.ok(dialog.includes('selectQuickPropertiesLocation(0)'));
-  assert.ok(dialog.includes('selectQuickPropertiesLocation(1)'));
+  assert.ok(dialog.includes('selectQuickPropertiesLocation(location)'));
+  assert.ok(dialog.includes('onSelectLocation(0)'));
+  assert.ok(dialog.includes('onSelectLocation(1)'));
   assert.ok(dialog.includes('if (qpLocationDisabled || qpLocation === location) return;'));
   assert.ok(dialog.includes('checked={qpLocation === 0}'));
   assert.ok(dialog.includes('checked={qpLocation === 1}'));
@@ -229,13 +233,13 @@ test('QPLOCATION controls write SETVAR and the Quick Properties preferences are 
   assert.ok(dialog.includes("'qpAutoCollapse'"));
   assert.ok(dialog.includes("'qpMinRows'"));
   assert.ok(dialog.includes('QUICK_PROPERTIES_QUADRANT_OPTIONS.map'));
-  assert.ok(dialog.includes('checked={qpConfig?.autoCollapse ?? false}'));
-  // Old host without uiConfig disables the preference controls with a notice.
-  assert.ok(dialog.includes('qpConfig === null'));
-  assert.ok(dialog.includes("t('drafting_settings.qp.preferences_unavailable')"));
+  assert.ok(dialog.includes('checked={qpAutoCollapse}'));
+  assert.ok(dialog.includes('qpAutoCollapse={qpConfig?.autoCollapse ?? false}'));
+  // Old host without uiConfig disables the preference controls and gives them
+  // the short neutral reason in their title.
+  assert.ok(dialog.includes('qpConfigKnown={qpConfig !== null}'));
+  assert.ok(dialog.includes('title={!qpConfigKnown ? unavailable : undefined}'));
   for (const key of [
-    'drafting_settings.qp.location_note',
-    'drafting_settings.qp.preferences_unavailable',
     'drafting_settings.error.qp_distance_invalid',
     'drafting_settings.error.qp_min_rows_invalid',
     'drafting_settings.qp.quadrant.top_right',

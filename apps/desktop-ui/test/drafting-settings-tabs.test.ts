@@ -127,11 +127,13 @@ test('3D Object Snap placeholders cover the F4 switch, both mode columns and act
     'drafting_settings.osnap3d.modes.vertex',
     'drafting_settings.osnap3d.modes.midpoint_on_edge',
     'drafting_settings.osnap3d.modes.center_of_face',
-    'drafting_settings.osnap3d.modes.node',
     'drafting_settings.osnap3d.modes.knot',
     'drafting_settings.osnap3d.modes.perpendicular',
     'drafting_settings.osnap3d.modes.nearest_to_face',
   ]);
+  assert.equal(left.fields.length, 6, 'the 3D Object Snap modes group has the six official rows');
+  assert.equal(right.fields.length, 8, 'the Point Cloud group has the eight official rows');
+  assert.equal(left.fields.find(field => field.id === 'drafting-settings-3d-center-of-face').checked, true);
   assert.deepEqual(right.fields.map(field => field.labelKey), [
     'drafting_settings.osnap3d.cloud.node',
     'drafting_settings.osnap3d.cloud.intersection',
@@ -197,11 +199,15 @@ test('every placeholder is rendered by disabled + data-pending controls with no 
   // write (one `SETVAR` per control through the shared funnel).
   const polar = await readModule('components/drafting-settings-polar-tracking-tab.tsx');
   const snap3d = await readModule('components/drafting-settings-3d-object-snap-tab.tsx');
-  assert.ok(snap3d.includes('<PendingLayout layout='));
+  assert.ok(snap3d.includes('<PendingGroupBox'));
+  assert.ok(snap3d.includes('<PendingField'));
   assert.equal(snap3d.includes('onChange={'), false);
   assert.equal(snap3d.includes('onClick={'), false);
   assert.equal(snap3d.includes('runCommand'), false);
+  assert.equal(snap3d.includes('invoke('), false);
   assert.ok(snap3d.includes('OBJECT_SNAP_3D_PLACEHOLDERS'));
+  assert.ok(snap3d.includes('drafting-settings__two-columns'));
+  assert.ok(snap3d.includes('OBJECT_SNAP_3D_PLACEHOLDERS.warningKey'));
   assert.ok(polar.includes('OBJECT_SNAP_TRACKING_SETTINGS_PENDING'));
   // The tab reports and requests; it never talks to the host directly.
   assert.equal(polar.includes('runCommand'), false);
@@ -251,8 +257,7 @@ test('every placeholder is rendered by disabled + data-pending controls with no 
   assert.ok(placeholders.includes('title={reason}'));
   assert.ok(placeholders.includes('export function PendingGroupBox'));
   const boxStart = placeholders.indexOf('export function PendingGroupBox');
-  const boxEnd = placeholders.indexOf('/** Render a complete placeholder layout', boxStart);
-  const box = placeholders.slice(boxStart, boxEnd > boxStart ? boxEnd : placeholders.length);
+  const box = placeholders.slice(boxStart);
   assert.equal(box.includes('pending_tag'), false);
   assert.equal(box.includes('unmodelled'), false);
   const osnap = await readModule('components/drafting-settings-object-snap-tab.tsx');
@@ -262,6 +267,17 @@ test('every placeholder is rendered by disabled + data-pending controls with no 
   assert.ok(osnap.includes('onToggleMode'));
   assert.ok(osnap.includes('onSetAllModes'));
   assert.ok(osnap.includes('onToggleObjectSnap'));
+  assert.ok(osnap.includes('drafting-settings__osnap-modes'));
+  assert.ok(osnap.includes('drafting-settings__info'));
+  assert.ok(osnap.includes("t('drafting_settings.unavailable')"));
+  assert.equal(osnap.includes('drafting-settings__mode-pending'), false);
+  assert.equal(osnap.includes('not_modelled'), false);
+  assert.equal(/AutoCAD|2024/.test(osnap), false, 'no reference product name in the page');
+  assert.equal(
+    /not modelled|in this build|this build|未建模|本构建|本宿主/i.test(osnap),
+    false,
+    'no developer tone in the page',
+  );
   // No hardcoded CJK in any new module.
   for (const name of [
     'components/drafting-settings-fields.ts',
@@ -270,18 +286,24 @@ test('every placeholder is rendered by disabled + data-pending controls with no 
     'components/drafting-settings-polar-tracking-tab.tsx',
     'components/drafting-settings-object-snap-tab.tsx',
     'components/drafting-settings-3d-object-snap-tab.tsx',
+    'components/drafting-settings-dynamic-input-tab.tsx',
+    'components/drafting-settings-quick-properties-tab.tsx',
+    'components/drafting-settings-selection-cycling-tab.tsx',
   ]) {
     const source = await readModule(name);
     assert.equal(/[\u3400-\u4dbf\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]/.test(source), false, name);
   }
 });
 
-test('the dialog mounts the four tab components and keeps the real controls live', async () => {
+test('the dialog mounts all seven tab components and keeps the real controls live', async () => {
   const dialog = await readModule('components/DraftingSettingsDialog.tsx');
   assert.ok(dialog.includes('<SnapGridTab'));
   assert.ok(dialog.includes('<PolarTrackingTab'));
   assert.ok(dialog.includes('<ObjectSnapTab'));
   assert.ok(dialog.includes('<ObjectSnap3DTab />'));
+  assert.ok(dialog.includes('<DynamicInputTab'));
+  assert.ok(dialog.includes('<QuickPropertiesTab'));
+  assert.ok(dialog.includes('<SelectionCyclingTab'));
   assert.ok(dialog.includes("'SETVAR SNAP ON'"));
   assert.ok(dialog.includes("'SETVAR GRID ON'"));
   assert.ok(dialog.includes('`SETVAR SNAPUNIT ${spacingText.trim()}`'));
@@ -296,8 +318,6 @@ test('every placeholder descriptor key exists in both catalogs', () => {
     ...OBJECT_SNAP_TRACKING_SETTINGS_PENDING.map(field => field.labelKey),
     ...labelsOf(OBJECT_SNAP_3D_PLACEHOLDERS),
     OBJECT_SNAP_TRACKING_PLACEHOLDER.labelKey,
-    'drafting_settings.pending_tag',
-    'drafting_settings.unmodelled.title',
     'drafting_settings.unavailable',
     'drafting_settings.snap_grid.snap_spacing_group',
     'drafting_settings.snap_grid.snap_x_spacing',
@@ -346,6 +366,18 @@ test('every placeholder descriptor key exists in both catalogs', () => {
     'drafting_settings.snap_grid.snap_style',
     'drafting_settings.snap_grid.polar_snap_note',
     'drafting_settings.snap_grid.polar_distance_note',
+    'drafting_settings.pending_tag',
+    'drafting_settings.unmodelled.title',
+    'drafting_settings.unmodelled.object_snap_modes',
+    'drafting_settings.unmodelled.object_snap_3d',
+    'drafting_settings.osnap.not_modelled',
+    'drafting_settings.osnap.not_modelled_hint',
+    'drafting_settings.osnap.modes_hint',
+    'drafting_settings.osnap3d.modes.node',
+    'drafting_settings.polar.tracking_pending',
+    'drafting_settings.qp.hint',
+    'drafting_settings.sc.pending_behavior',
+    'drafting_settings.dyn.pending',
   ]) {
     assert.equal(key in en, false, `en drops ${key}`);
     assert.equal(key in zh, false, `zh drops ${key}`);

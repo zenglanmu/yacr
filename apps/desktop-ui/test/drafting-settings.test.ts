@@ -27,80 +27,15 @@ const DRAFTING_SETTINGS_MODULES = [
   'components/drafting-settings-polar-tracking-tab.tsx',
   'components/drafting-settings-object-snap-tab.tsx',
   'components/drafting-settings-3d-object-snap-tab.tsx',
+  'components/drafting-settings-dynamic-input-tab.tsx',
+  'components/drafting-settings-quick-properties-tab.tsx',
+  'components/drafting-settings-selection-cycling-tab.tsx',
 ];
 
 async function readDraftingSettingsSource() {
   const parts = await Promise.all(DRAFTING_SETTINGS_MODULES.map(name => readModule(name)));
   return parts.join('\n');
 }
-
-const KEYS = [
-  'drafting_settings.title',
-  'drafting_settings.tabs_label',
-  'drafting_settings.tab.snap_grid',
-  'drafting_settings.tab.polar_tracking',
-  'drafting_settings.tab.object_snap',
-  'drafting_settings.tab.object_snap_3d',
-  'drafting_settings.tab.dynamic_input',
-  'drafting_settings.tab.quick_properties',
-  'drafting_settings.tab.selection_cycling',
-  'drafting_settings.no_document',
-  'drafting_settings.waiting',
-  'drafting_settings.snap_on',
-  'drafting_settings.grid_on',
-  'drafting_settings.snap_grid.snap_spacing_group',
-  'drafting_settings.snap_grid.snap_x_spacing',
-  'drafting_settings.snap_grid.snap_y_spacing',
-  'drafting_settings.snap_grid.equal_xy_spacing',
-  'drafting_settings.snap_grid.snap_xy_same',
-  'drafting_settings.snap_grid.polar_spacing',
-  'drafting_settings.snap_grid.polar_distance',
-  'drafting_settings.snap_grid.polar_distance_grid_snap',
-  'drafting_settings.snap_grid.snap_type',
-  'drafting_settings.snap_grid.grid_snap',
-  'drafting_settings.snap_grid.rectangular_snap',
-  'drafting_settings.snap_grid.isometric_snap',
-  'drafting_settings.snap_grid.polar_snap',
-  'drafting_settings.snap_grid.grid_style',
-  'drafting_settings.snap_grid.display_dotted_grid',
-  'drafting_settings.snap_grid.two_d_model_space',
-  'drafting_settings.snap_grid.block_editor',
-  'drafting_settings.snap_grid.sheet_layout',
-  'drafting_settings.snap_grid.grid_spacing',
-  'drafting_settings.snap_grid.grid_x_spacing',
-  'drafting_settings.snap_grid.grid_y_spacing',
-  'drafting_settings.snap_grid.major_line_every',
-  'drafting_settings.snap_grid.grid_behavior',
-  'drafting_settings.snap_grid.adaptive_grid',
-  'drafting_settings.snap_grid.allow_subdivision',
-  'drafting_settings.snap_grid.display_beyond_limits',
-  'drafting_settings.snap_grid.follow_dynamic_ucs',
-  'drafting_settings.error.snap_spacing_invalid',
-  'drafting_settings.error.command_failed',
-  'drafting_settings.error.settings_refused',
-  'drafting_settings.unmodelled.title',
-  'drafting_settings.object_snap_on',
-  'drafting_settings.object_snap_hint',
-  'drafting_settings.osnap_unavailable',
-  'drafting_settings.unmodelled.object_snap_modes',
-  'drafting_settings.unmodelled.object_snap_tracking',
-  'drafting_settings.unmodelled.polar_tracking',
-  'drafting_settings.unmodelled.object_snap_tracking_settings',
-  'drafting_settings.unmodelled.object_snap_3d',
-  'drafting_settings.unmodelled.quick_properties',
-  'drafting_settings.unmodelled.selection_cycling',
-  'drafting_settings.dynamic_pointer',
-  'drafting_settings.dynamic_dimension',
-  'drafting_settings.dynamic_prompts',
-  'drafting_settings.dynamic_hint',
-  'drafting_settings.unmodelled.dynamic_input',
-  'drafting_settings.options_button',
-  'drafting_settings.ok',
-  'drafting_settings.cancel',
-  'drafting_settings.help',
-  'drafting_settings.help_unavailable',
-  'drafting_settings.unavailable',
-];
 
 test('DSETTINGS opens the drafting settings surface on every layout', () => {
   assert.equal(isDSettingsCommand('DSETTINGS'), true);
@@ -200,40 +135,146 @@ test('the dialog wires live host status to the real command and setting channels
   assert.ok(!component.includes('const [pointerInput'));
 });
 
-test('the seven pages exist; unavailable pages state their boundary', async () => {
+test('OK commits drafts and every failure surfaces a localized error', async () => {
+  const dialog = await readModule('components/DraftingSettingsDialog.tsx');
+  // The shared command funnel clears the old error, surfaces a failed command
+  // through command_failed and always releases the busy guard.
+  assert.ok(dialog.includes("setError(t('drafting_settings.error.command_failed'"));
+  assert.ok(dialog.includes('setError(null);'));
+  assert.ok(dialog.includes('if (busy) return;'));
+  assert.ok(dialog.includes('setBusy(true);'));
+  assert.ok(dialog.includes('finally {'));
+  assert.ok(dialog.includes('setBusy(false);'));
+  // Setting writes surface a refusal or a thrown failure through
+  // settings_refused; both the dynamic-input and Quick Properties paths use it.
+  assert.ok(dialog.includes("if (result.kind !== 'accepted')"));
+  assert.ok(dialog.includes("setError(t('drafting_settings.error.settings_refused'"));
+  assert.ok(dialog.includes("writeSetting(invoke, key, value)"));
+  // OK validates the drafts, commits them through the existing commands, jumps
+  // back to the owning page on a validation failure and closes on success.
+  const okStart = dialog.indexOf('async function confirmOk()');
+  const okEnd = dialog.indexOf('function onTabKeyDown', okStart);
+  assert.ok(okStart >= 0 && okEnd > okStart, 'confirmOk is present');
+  const ok = dialog.slice(okStart, okEnd);
+  assert.ok(ok.includes("setActiveTab('snapGrid')"));
+  assert.ok(ok.includes("t('drafting_settings.error.snap_spacing_invalid')"));
+  assert.ok(ok.includes("t('drafting_settings.error.polar_distance_invalid')"));
+  assert.ok(ok.includes('`SETVAR SNAPUNIT ${spacingText.trim()}`'));
+  assert.ok(ok.includes('polarDistanceCommand(distance)'));
+  assert.ok(ok.includes('onClose();'));
+  // The tab modules report through callbacks only and never talk to the host
+  // or dispatch a command themselves.
+  for (const name of [
+    'components/drafting-settings-object-snap-tab.tsx',
+    'components/drafting-settings-3d-object-snap-tab.tsx',
+    'components/drafting-settings-polar-tracking-tab.tsx',
+    'components/drafting-settings-dynamic-input-tab.tsx',
+    'components/drafting-settings-quick-properties-tab.tsx',
+    'components/drafting-settings-selection-cycling-tab.tsx',
+    'components/drafting-settings-snap-grid-tab.tsx',
+  ]) {
+    const source = await readModule(name);
+    assert.equal(source.includes('runCommand'), false, `${name} never dispatches`);
+    assert.equal(source.includes('invoke('), false, `${name} never invokes`);
+  }
+});
+
+test('the seven pages exist and mount the official tab components', async () => {
   const component = await readDraftingSettingsSource();
-  assert.ok(component.includes("'snapGrid'"));
-  assert.ok(component.includes("'polarTracking'"));
-  assert.ok(component.includes("'objectSnap'"));
-  assert.ok(component.includes("'objectSnap3d'"));
-  assert.ok(component.includes("'dynamicInput'"));
-  assert.ok(component.includes("'quickProperties'"));
-  assert.ok(component.includes("'selectionCycling'"));
+  const dialog = await readModule('components/DraftingSettingsDialog.tsx');
+  for (const page of [
+    'snapGrid', 'polarTracking', 'objectSnap', 'objectSnap3d',
+    'dynamicInput', 'quickProperties', 'selectionCycling',
+  ]) {
+    assert.ok(dialog.includes(`'${page}'`), `${page} page is wired`);
+  }
+  assert.ok(dialog.includes('<SnapGridTab'));
+  assert.ok(dialog.includes('<PolarTrackingTab'));
+  assert.ok(dialog.includes('<ObjectSnapTab'));
+  assert.ok(dialog.includes('<ObjectSnap3DTab />'));
+  assert.ok(dialog.includes('<DynamicInputTab'));
+  assert.ok(dialog.includes('<QuickPropertiesTab'));
+  assert.ok(dialog.includes('<SelectionCyclingTab'));
   // The page list has no standalone Object Snap Tracking page; tracking lives on Object Snap.
   assert.ok(!component.includes('objectSnapTracking'));
   assert.ok(!component.includes('drafting_settings.tab.object_snap_tracking'));
-  assert.ok(component.includes('drafting_settings.unmodelled.object_snap_tracking'));
-  assert.ok(component.includes('drafting_settings.unmodelled.object_snap_tracking_settings'));
-  assert.ok(component.includes('drafting_settings.unmodelled.polar_tracking'));
-  assert.equal(component.includes('drafting_settings.unmodelled.grid_spacing'), false,
-    'Snap and Grid no longer renders a boundary note');
-  assert.ok(component.includes('drafting_settings.unmodelled.object_snap_modes'));
-  assert.ok(component.includes('drafting_settings.unmodelled.object_snap_3d'));
-  assert.ok(component.includes("boundary('drafting_settings.unmodelled.dynamic_input')"));
-  assert.ok(component.includes("boundary('drafting_settings.unmodelled.quick_properties')"));
-  assert.ok(component.includes("boundary('drafting_settings.unmodelled.selection_cycling')"));
+  // The developer boundary blocks, pending tags and unmodelled copy are gone
+  // from every page module.
+  assert.equal(
+    /drafting_settings\.unmodelled|pending_tag|DraftingSettingsBoundary|boundary\(/.test(component),
+    false,
+    'no boundary block or pending tag remains',
+  );
   // The local snap-spacing gate mirrors the host SNAPUNIT grammar.
   assert.ok(component.includes('isPositiveSnapSpacing'));
   assert.ok(component.includes('Number.isFinite(value) && value > 0'));
-  assert.equal(component.includes('messageKey="drafting_settings.unmodelled.grid_spacing"'), false);
-  assert.ok(component.includes('messageKey="drafting_settings.unmodelled.polar_tracking"'));
-  assert.ok(component.includes('messageKey="drafting_settings.unmodelled.object_snap_tracking_settings"'));
-  assert.ok(component.includes('messageKey="drafting_settings.unmodelled.object_snap_modes"'));
-  assert.ok(component.includes('messageKey="drafting_settings.unmodelled.object_snap_tracking"'));
-  assert.ok(component.includes('messageKey="drafting_settings.unmodelled.object_snap_3d"'));
   for (const fake of ['polar_on', 'tracking_on', 'grid_spacing_x', 'osnap_mode_endpoint', 'object_snap_3d_on', 'quick_properties_on']) {
     assert.equal(en[`drafting_settings.${fake}`], undefined, `${fake} must have no fake control`);
   }
+});
+
+test('each remaining page uses the official group boxes and ordering', async () => {
+  const objectSnap = await readModule('components/drafting-settings-object-snap-tab.tsx');
+  assert.ok(objectSnap.includes('drafting-settings__top-row'));
+  assert.ok(objectSnap.includes('drafting-settings__osnap-modes'));
+  assert.ok(objectSnap.includes("t('drafting_settings.osnap.modes_title')"));
+  assert.ok(objectSnap.includes("t('drafting_settings.osnap.tracking_help')"));
+  assert.ok(objectSnap.indexOf('drafting_settings.object_snap_on')
+    < objectSnap.indexOf('drafting_settings.osnap.modes_title'));
+
+  const osnap3d = await readModule('components/drafting-settings-3d-object-snap-tab.tsx');
+  const fields = await readModule('components/drafting-settings-fields.ts');
+  assert.ok(osnap3d.includes('drafting-settings__two-columns'));
+  assert.ok(osnap3d.includes('<PendingGroupBox group={left} />'));
+  assert.ok(osnap3d.includes('<PendingGroupBox group={right} />'));
+  assert.ok(osnap3d.includes('OBJECT_SNAP_3D_PLACEHOLDERS.warningKey'));
+  assert.ok(fields.indexOf("drafting_settings.osnap3d.modes.vertex")
+    < fields.indexOf("drafting_settings.osnap3d.modes.nearest_to_face"));
+  assert.ok(fields.indexOf("drafting_settings.osnap3d.cloud.node")
+    < fields.indexOf("drafting_settings.osnap3d.cloud.centerline"));
+  assert.equal(fields.includes('drafting_settings.osnap3d.modes.node'), false,
+    'the 3D modes group has the six official rows');
+
+  const polar = await readModule('components/drafting-settings-polar-tracking-tab.tsx');
+  assert.ok(polar.includes('drafting-settings__two-columns'));
+  const polarGroups = [
+    'drafting_settings.polar.angle_settings',
+    'drafting_settings.polar.tracking_settings',
+    'drafting_settings.polar.angle_measurement',
+  ];
+  const polarPositions = polarGroups.map(key => polar.indexOf(key));
+  assert.equal(polarPositions.every(index => index >= 0), true);
+  assert.deepEqual(polarPositions, [...polarPositions].sort((a, b) => a - b));
+  assert.ok(polar.includes('<fieldset className="drafting-settings__group-box'));
+
+  const dynamicInput = await readModule('components/drafting-settings-dynamic-input-tab.tsx');
+  const dynamicGroups = [
+    'drafting_settings.dynamic_pointer',
+    'drafting_settings.dynamic_dimension',
+    'drafting_settings.dyn.pointer_preview',
+    'drafting_settings.dyn.dimension_preview',
+    'drafting_settings.dyn.dynamic_prompts',
+    'drafting_settings.dyn.tooltip_appearance',
+  ];
+  const dynamicPositions = dynamicGroups.map(key => dynamicInput.indexOf(key));
+  assert.equal(dynamicPositions.every(index => index >= 0), true);
+  assert.deepEqual(dynamicPositions, [...dynamicPositions].sort((a, b) => a - b));
+  assert.ok(dynamicInput.includes('drafting-settings__two-columns'));
+
+  const quick = await readModule('components/drafting-settings-quick-properties-tab.tsx');
+  const quickGroups = [
+    'drafting_settings.qp.display_on_selection',
+    'drafting_settings.qp.palette_display',
+    'drafting_settings.qp.palette_location',
+    'drafting_settings.qp.palette_behavior',
+  ];
+  const quickPositions = quickGroups.map(key => quick.indexOf(key));
+  assert.equal(quickPositions.every(index => index >= 0), true);
+  assert.deepEqual(quickPositions, [...quickPositions].sort((a, b) => a - b));
+
+  const selection = await readModule('components/drafting-settings-selection-cycling-tab.tsx');
+  assert.ok(selection.includes("t('drafting_settings.sc.group')"));
+  assert.ok(selection.includes('<fieldset className="drafting-settings__group-box">'));
 });
 
 test('Snap and Grid uses the two-column layout in official order without duplicates or Apply', async () => {
@@ -403,13 +444,46 @@ test('the catalog carries the pages and every dialog key in both languages', asy
     ['捕捉和栅格', '极轴追踪', '对象捕捉', '三维对象捕捉',
       '动态输入', '快捷特性', '选择循环'],
   );
+  // Official group labels and captions on the remaining pages.
+  assert.equal(en['drafting_settings.osnap.modes_title'], 'Object Snap modes');
+  assert.equal(en['drafting_settings.osnap3d.point_cloud'], 'Point Cloud');
+  assert.equal(en['drafting_settings.polar.angle_settings'], 'Polar Angle Settings');
+  assert.equal(en['drafting_settings.polar.tracking_settings'], 'Object Snap Tracking Settings');
+  assert.equal(en['drafting_settings.polar.angle_measurement'], 'Polar Angle measurement');
+  assert.equal(en['drafting_settings.dynamic_pointer'], 'Enable Pointer Input');
+  assert.equal(en['drafting_settings.dynamic_dimension'], 'Enable Dimension Input where possible');
+  assert.equal(en['drafting_settings.qp.palette_display'], 'Palette Display');
+  assert.equal(en['drafting_settings.qp.palette_location'], 'Palette Location');
+  assert.equal(en['drafting_settings.qp.palette_behavior'], 'Palette behavior');
+  assert.equal(en['drafting_settings.sc.group'], 'Selection Cycling');
+  assert.equal(zh['drafting_settings.osnap.modes_title'], '对象捕捉模式');
+  assert.equal(zh['drafting_settings.qp.palette_display'], '面板显示');
+  assert.equal(zh['drafting_settings.sc.group'], '选择循环');
   const component = await readDraftingSettingsSource();
-  for (const key of KEYS) {
+  const referenced = [...new Set(
+    [...component.matchAll(/drafting_settings\.[A-Za-z0-9_.]+/g)].map(match => match[0]),
+  )];
+  assert.ok(referenced.length >= 100, `expected the page copy keys, got ${referenced.length}`);
+  for (const key of referenced) {
     assert.equal(typeof en[key], 'string', `en missing ${key}`);
     assert.equal(typeof zh[key], 'string', `zh missing ${key}`);
     assert.ok(en[key].trim().length > 0, `en empty ${key}`);
     assert.ok(zh[key].trim().length > 0, `zh empty ${key}`);
-    assert.ok(component.includes(key), `component does not reference ${key}`);
+    const placeholders = text => [...text.matchAll(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g)]
+      .map(match => match[1]).sort();
+    assert.deepEqual(placeholders(en[key]), placeholders(zh[key]), `placeholder sets differ in ${key}`);
+  }
+  // Every Drafting Settings string stays neutral: no reference product name,
+  // no developer tone and no implementation vocabulary.
+  for (const key of Object.keys(en).filter(name => name.startsWith('drafting_settings.'))) {
+    assert.equal(
+      /autocad|2024|not model|in this build|this build|this host|host reports|host does not|未建模|本构建|本宿主|参考占位|参考实现|官方|开发|disabled placeholder|reference default/i
+        .test(en[key])
+        || /autocad|2024|not model|in this build|this build|this host|host reports|host does not|未建模|本构建|本宿主|参考占位|参考实现|官方|开发|disabled placeholder|reference default/i
+          .test(zh[key]),
+      false,
+      `developer or reference wording in ${key}`,
+    );
   }
   for (const key of ['drafting_settings.error.command_failed', 'drafting_settings.error.settings_refused']) {
     assert.ok(en[key].includes('{reason}'), `en ${key} keeps the placeholder`);
@@ -433,4 +507,23 @@ test('the seven page tabs stay on one row so the underline is continuous', async
   const tab = css.slice(tabStart, css.indexOf('.drafting-settings__tab:hover'));
   assert.ok(tab.includes('white-space: nowrap'), 'a page label never breaks inside its tab');
   assert.ok(tab.includes('flex: 0 0 auto'), 'a tab keeps its intrinsic width');
+});
+
+test('the dialog width follows the active page and stays responsive', async () => {
+  const css = await readModule('components/drafting-settings.css');
+  const dialog = await readModule('components/DraftingSettingsDialog.tsx');
+  assert.ok(dialog.includes('data-tab={activeTab}'));
+  assert.ok(css.includes('width: min(476px, calc(100vw - 32px));'));
+  assert.ok(css.includes('.drafting-settings[data-tab="objectSnap"]'));
+  assert.ok(css.includes('width: min(589px, calc(100vw - 32px));'));
+  assert.ok(css.includes('.drafting-settings[data-tab="dynamicInput"]'));
+  assert.ok(css.includes('width: min(678px, calc(100vw - 32px));'));
+  // The panel keeps a minimum height near the reference dialog, the body
+  // scrolls on short viewports and the two-column pages stack on narrow ones.
+  assert.ok(css.includes('min-height: 330px;'));
+  assert.ok(css.includes('max-height: calc(100dvh - 32px);'));
+  assert.ok(css.includes('overflow-y: auto;'));
+  assert.ok(css.includes('@media (max-width: 640px)'));
+  assert.ok(css.includes('.drafting-settings__two-columns { flex-wrap: wrap; }'));
+  assert.ok(css.includes('.drafting-settings__snap-grid { grid-template-columns: minmax(0, 1fr); }'));
 });

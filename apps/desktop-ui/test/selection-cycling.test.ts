@@ -212,15 +212,23 @@ test('the status bar renders the real SC i/n badge, clickable when a channel exi
   assert.ok(source.includes("t('status.selection_cycling.badge_idle_meaning'"));
 });
 
-test('the Drafting Settings page has one live Allow control and pending list-box fields', async () => {
-  const source = await readModule('components/DraftingSettingsDialog.tsx');
+test('the Drafting Settings page has one live Allow control and disabled list-box placeholders', async () => {
+  const source = [
+    await readModule('components/DraftingSettingsDialog.tsx'),
+    await readModule('components/drafting-settings-selection-cycling-tab.tsx'),
+  ].join('\n');
   assert.ok(source.includes('statusSelectionCycling(status)'));
   assert.ok(source.includes('selectionCyclingAllowCommand(selectionCycling.value, next)'));
   assert.ok(source.includes('checked={scOn}'));
-  // The list box, its placement and the title bar remain disabled placeholders.
+  // The list box, its placement and the title bar remain disabled controls
+  // inside the official group box with a short neutral reason.
+  assert.ok(source.includes('drafting-settings__group-box'));
   assert.ok(source.includes('id="drafting-settings-sc-list-box"'));
   assert.ok(source.includes('id="drafting-settings-sc-title-bar"'));
-  assert.ok(source.includes("boundary('drafting_settings.unmodelled.selection_cycling')"));
+  assert.ok(source.includes('data-pending="true"'));
+  assert.ok(source.includes('title={reason}'));
+  assert.equal(source.includes('boundary('), false);
+  assert.equal(source.includes('pending_tag'), false);
 });
 
 test('the shortcut wiring claims Ctrl+W and Shift+Space through the real session', async () => {
@@ -245,10 +253,7 @@ test('the selection-cycling catalog keys exist in both locales', () => {
     'status.selection_cycling.badge_idle',
     'status.selection_cycling.badge_meaning',
     'status.selection_cycling.badge_idle_meaning',
-    'drafting_settings.sc.status',
-    'drafting_settings.sc.pending_behavior',
     'drafting_settings.sc.unavailable',
-    'drafting_settings.unmodelled.selection_cycling',
   ]) {
     assert.equal(typeof zh[key], 'string', `zh-CN missing ${key}`);
     assert.ok(zh[key].trim().length > 0, `zh-CN empty ${key}`);
@@ -256,7 +261,7 @@ test('the selection-cycling catalog keys exist in both locales', () => {
     assert.ok(en[key].trim().length > 0, `en empty ${key}`);
   }
   // Placeholders must exist in both languages for the count/value copy.
-  for (const key of ['status.selection_cycling.candidates', 'drafting_settings.sc.status']) {
+  for (const key of ['status.selection_cycling.candidates']) {
     assert.match(en[key], /\{\w+\}/, `en placeholder missing in ${key}`);
     assert.match(zh[key], /\{\w+\}/, `zh placeholder missing in ${key}`);
   }
