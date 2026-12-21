@@ -441,7 +441,7 @@ test('action states enable only the real row actions and keep pending controls d
   assert.equal(saved.newView, true);
   assert.equal(saved.updateLayers, false);
   assert.equal(saved.editBoundaries, false);
-  assert.equal(saved.apply, true);
+  assert.equal(saved.apply, false);
   assert.equal(saved.help, false);
   // A name that cannot be quoted disables every action that addresses the row.
   const unquotable = namedViewActions({
@@ -452,7 +452,7 @@ test('action states enable only the real row actions and keep pending controls d
   assert.equal(unquotable.apply, false);
   assert.equal(unquotable.newView, true);
   assert.equal(
-    namedViewActionDisabledReason('apply', {
+    namedViewActionDisabledReason('setCurrent', {
       selection: { kind: 'view', name: 'Plan "A"' }, hasDocument: true, busy: false,
     }),
     'named_views.error.name_quote',
@@ -471,9 +471,15 @@ test('action states enable only the real row actions and keep pending controls d
   );
   assert.equal(
     namedViewActionDisabledReason('apply', {
-      selection: NAMED_VIEW_CURRENT, hasDocument: true, busy: false,
+      selection: { kind: 'view', name: 'Iso' }, hasDocument: true, busy: false,
     }),
-    'named_views.pending.select_view',
+    'named_views.pending.apply',
+  );
+  assert.equal(
+    namedViewActionDisabledReason('apply', {
+      selection: NAMED_VIEW_CURRENT, hasDocument: false, busy: true,
+    }),
+    'named_views.pending.apply',
   );
   assert.equal(
     namedViewActionDisabledReason('updateLayers', {
@@ -520,7 +526,7 @@ test('action transitions wait, succeed on fresh host status and report host word
     error,
   });
 
-  // Apply / Set Current: accepted + fresh status with the row still present.
+  // Set Current (restore): accepted + fresh status with the row still present.
   assert.equal(
     namedViewActionTransition({
       action: 'restore',
@@ -702,8 +708,8 @@ test('View Manager layout, real vs pending controls and New dialog contract', as
   assert.ok(dialog.includes('title={t(\'named_views.pending.update_layers\')}'));
   assert.ok(dialog.includes('title={t(\'named_views.pending.edit_boundaries\')}'));
 
-  // Footer order and semantics: OK / Cancel close, Apply restores the selected
-  // row and Help is pending.
+  // Footer order and semantics: OK / Cancel close, Apply is disabled pending
+  // (no editable properties) and Help is pending.
   const footerStart = dialog.indexOf('<footer className="named-views__footer">');
   assert.ok(footerStart >= 0);
   const footer = dialog.slice(footerStart, dialog.indexOf('</footer>', footerStart));
@@ -719,8 +725,10 @@ test('View Manager layout, real vs pending controls and New dialog contract', as
     assert.ok(footerIndexes[i - 1] < footerIndexes[i], footerLabels[i]);
   }
   assert.ok(dialog.includes('t(\'named_views.ok_note\')'));
-  assert.ok(dialog.includes('disabled={!actions.apply}'));
-  assert.ok(dialog.includes('onClick={restoreSelected}'));
+  assert.ok(footer.includes("title={t('named_views.pending.apply')}"));
+  assert.equal(footer.includes('disabled={!actions.apply}'), false);
+  assert.equal(footer.includes('onClick={restoreSelected}'), false);
+  assert.ok(dialog.includes("t('named_views.pending.apply')"));
   assert.equal(dialog.includes('named_views.apply_pending'), false);
   assert.ok(dialog.includes('role="status"'));
   assert.ok(dialog.includes("t('dialog.options.help_pending')"));
@@ -793,7 +801,8 @@ test('i18n covers View Manager, property groups, New dialog and neutral copy', (
     'named_views.search_label', 'named_views.search_placeholder', 'named_views.no_match',
     'named_views.props_label', 'named_views.column.view', 'named_views.column.value',
     'named_views.pending.value', 'named_views.pending.note', 'named_views.ok_note',
-    'named_views.pending.busy', 'named_views.pending.select_view',
+    'named_views.pending.apply', 'named_views.pending.busy',
+    'named_views.pending.select_view',
     'named_views.pending.update_layers',
     'named_views.pending.edit_boundaries', 'named_views.pending.current_row',
     'named_views.no_document', 'named_views.stored.title',
@@ -914,13 +923,16 @@ test('i18n covers View Manager, property groups, New dialog and neutral copy', (
   assert.match(zh['named_views.pending.busy'], /命令/);
   assert.match(en['named_views.pending.select_view'], /Select a saved view/);
   assert.match(zh['named_views.pending.select_view'], /已保存视图/);
+  assert.match(en['named_views.pending.apply'], /No editable view properties/);
+  assert.match(zh['named_views.pending.apply'], /可编辑视图属性/);
   for (const action of ['restored', 'deleted', 'saved']) {
     assert.match(en[`named_views.notice.${action}`], /\{name\}/, action);
     assert.match(zh[`named_views.notice.${action}`], /\{name\}/, action);
   }
-  assert.match(en['named_views.notice.restored'], /refreshed/);
-  assert.match(zh['named_views.notice.restored'], /刷新/);
-  assert.match(en['new_view.name_note'], /VIEW SAVE/);
-  assert.match(zh['new_view.name_note'], /VIEW SAVE/);
-  assert.match(en['new_view.pending'], /VIEW SAVE/);
+  assert.match(en['named_views.notice.restored'], /Current view set/);
+  assert.match(zh['named_views.notice.restored'], /当前视图已设为/);
+  assert.match(en['new_view.name_note'], /current display/);
+  assert.match(zh['new_view.name_note'], /当前显示/);
+  assert.match(en['new_view.pending'], /Only the view name/);
+  assert.match(zh['new_view.pending'], /视图名称/);
 });

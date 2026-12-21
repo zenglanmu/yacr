@@ -548,7 +548,7 @@ export interface NamedViewActionState {
   readonly updateLayers: false;
   readonly editBoundaries: false;
   readonly delete: boolean;
-  readonly apply: boolean;
+  readonly apply: false;
   readonly help: false;
 }
 
@@ -563,10 +563,10 @@ export type NamedViewActionId =
   | 'help';
 
 /**
- * Action enablement: Set Current, Apply and Delete need a saved view row whose
- * name can be quoted (never the Current row); New... only needs a ready
- * document. Update Layers, Edit Boundaries... and Help have no host model and
- * stay disabled.
+ * Action enablement: Set Current and Delete need a saved view row whose name
+ * can be quoted (never the Current row); New... only needs a ready document.
+ * Update Layers, Edit Boundaries..., Apply and Help have no host model and
+ * stay disabled (Apply has no editable property changes to apply).
  */
 export function namedViewActions(input: {
   readonly selection: NamedViewSelection;
@@ -582,7 +582,7 @@ export function namedViewActions(input: {
     updateLayers: false,
     editBoundaries: false,
     delete: ready && savedRow,
-    apply: ready && savedRow,
+    apply: false,
     help: false,
   };
 }
@@ -598,6 +598,7 @@ export function namedViewActionDisabledReason(
 ): string | null {
   if (action === 'updateLayers') return 'named_views.pending.update_layers';
   if (action === 'editBoundaries') return 'named_views.pending.edit_boundaries';
+  if (action === 'apply') return 'named_views.pending.apply';
   if (action === 'help') return 'dialog.options.help_pending';
   if (input.busy) return 'named_views.pending.busy';
   if (!input.hasDocument) return 'named_views.no_document';

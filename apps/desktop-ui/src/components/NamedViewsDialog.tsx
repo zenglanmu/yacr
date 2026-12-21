@@ -8,8 +8,8 @@
 //
 // Real host paths: the tree and property panel read `cad_status.views[]`
 // (`tables/views.json`) plus the active drawing space; Save current view sends
-// `VIEW SAVE "<name>"`, Set Current and Apply send `VIEW RESTORE "<name>"`, and
-// Delete sends `VIEW DELETE "<name>"` after an inline confirmation. Every
+// `VIEW SAVE "<name>"`, Set Current sends `VIEW RESTORE "<name>"`, and Delete
+// sends `VIEW DELETE "<name>"` after an inline confirmation. Every
 // action waits for the host's fresh status/answer: success refreshes the list
 // and shows a notice, failure shows the host's own words and leaves the
 // selection untouched. A saved row's stored camera (eye/target/up, projection,
@@ -18,8 +18,9 @@
 // and a stored-data group display those real values, while fields absent from
 // the saved-view model (height/width, lens length, animation, clipping, …) stay
 // disabled and say they are not stored. Update Layers and Edit Boundaries...
-// have no stored layer snapshot/boundary and stay disabled pending; Help is
-// pending. New... opens the New View / Shot Properties shell, whose non-name
+// have no stored layer snapshot/boundary and stay disabled pending; Apply has
+// no editable property changes to apply and Help is pending. New... opens the
+// New View / Shot Properties shell, whose non-name
 // fields are disabled placeholders and whose OK saves the current display under
 // the typed name through `VIEW SAVE`. Named view commands apply immediately;
 // OK and Cancel both close the manager.
@@ -555,9 +556,10 @@ export function NamedViewsDialog({ onClose }: NamedViewsDialogProps) {
               <Button variant="solid" onClick={onClose}>{t('dialog.options.ok')}</Button>
               <Button onClick={onClose}>{t('dialog.options.cancel')}</Button>
               <Button
-                disabled={!actions.apply}
-                title={actionReason('apply')}
-                onClick={restoreSelected}
+                disabled
+                data-pending="true"
+                title={t('named_views.pending.apply')}
+                aria-describedby="named-views-apply-pending"
               >
                 {t('dialog.options.apply')}
               </Button>
@@ -569,6 +571,9 @@ export function NamedViewsDialog({ onClose }: NamedViewsDialogProps) {
               >
                 {t('dialog.options.help')}
               </Button>
+              <span id="named-views-apply-pending" className="sr-only">
+                {t('named_views.pending.apply')}
+              </span>
               <span id="named-views-help-pending" className="sr-only">
                 {t('dialog.options.help_pending')}
               </span>
