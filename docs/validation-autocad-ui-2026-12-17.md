@@ -5671,3 +5671,41 @@ XREF Attach/Bind 仍 disabled/拒绝；DesignCenter 内容解析同步受限（1
 
 边界：见各 lane 报告；本轮无新截图；子智能体未运行构建/测试，验证均由 lead 执行；**FORMAT_MINOR 72→73（DimStyle A2）**；acadrust 仍为 0.6.9 registry（上游 main 未发布大改未升级，需单独“升级+编译适配”轮）；
 XREF ATTACH UI 未接（仅 host/文法）；XREF Bind 仍 pending；View Manager 未投影 hidden/2D camera；VP Thaw All 非原子。
+
+## 113. 第一百一十轮（2026-12-21，worktree 5 并发）：XREF Attach UI、ATTDEF 多行 minor 74、XREF BIND、View Manager 动作、UI pixel parity 审计
+
+- **XREF Attach UI（TS，无 minor）**：References/Classic Attach 按钮启用（无文档/忙碌禁用+原因）；最小对话框：Reference Name（路径 stem 预填可改）、Path、Reference Type（Attachment/Overlay）、
+  Uniform Scale、Rotation、Insertion X/Y；本地校验；预览命令；确认发 `-XREF ATTACH "<name>" "<path>" ...`（默认省略，名称/路径 quote，大小写/空格保留）；成功要求 accepted + 新 status + 新行（name/loaded/原不存在），
+  成功后关闭重置，失败保留输入显示宿主原话；Bind 仍 disabled（面板无写 API，`-XREF BIND <name>` 命令可用）；`-XREF` TS 语法扩展 `ATTACH|A`（quote-aware、选项顺序灵活、重复/未知/缺值/非有限拒绝）；
+  删除旧 attach refusal key；文案中性化（去 “not modeled in this build” 等开发口吻；scale_hint 改 “Uniform scale: applies to X, Y and Z.”）；测试/双语。
+  边界：单值 scale（多轴未建模）、无 Preview/Browse/Path type/Block Unit/插入点 Z（按 NOTES-ROUND53 留待 parity）。
+- **ATTDEF/ATTRIB 多行属性（Rust+TS，**FORMAT_MINOR 73→74**）**：`AttributeFlags.multiple_lines: bool`（多行内容复用 default_value/value，布局复用 AttributeText：wrap_width→嵌入 MTEXT 宽度/字高/样式/行距）；
+  flags codec 仅 true 写 `multiple_lines: true`、旧档缺键 false、严格 reader；`has_attdef_multiline`/`FORMAT_MINOR_ATTRIBUTE_MULTILINE=74`/document_minor 最高档/gate（旧 73 可开、低档带新键拒读）；
+  DXF/DWG 导入映射 `mtext_flag`/`is_multiline`/`embedded_mtext`（ATTDEF 与 INSERT ATTRIB；嵌入 MTEXT 字高/宽度/样式/行距→AttributeText，其余字段 `attribute.multiline_layout_unmodelled`/行距退化诊断）；
+  导出写回 `mtext_flag`/`is_multiline`/`line_count`/`embedded_mtext`（R2018 直写；R2010/R2013 由 acadrust `ACAD_MLATT` down-save）；单行属性路径不变；
+  `ATTDEF`/`-ATTDEF`/`ATTREDEF` 支持 `MULTILINE ON|OFF` 与裸 `MULTI`；`BATTMAN MODES` 接受 MULTILINE/MULTIPLE/MULTI；ATTSYNC/BATTMAN APPLY/ATTREDEF 传播；BURST 多行诊断 `burst.multiline_unmodelled`；
+  `cad_status.blockAttributes` flags 投影 `multipleLines`（TS 严格 parse/旧 host）；AttributeDefinitionDialog Multiple lines 真实复选框（发 MULTILINE ON）+ EditAttributeDialog/EATTEDIT 多行 textarea（换行↔`\P` 转换）；移除过时 pending 文案；测试/双语。
+- **XREF `-XREF BIND` 受限子集（Rust，无 minor）**：`-XREF BIND <name...>`（BIND/B 语法）；仅 loaded 顶层直接引用；namespaced `<prefix>$0$X` 块→`X`、`<prefix>|L` 层→`L` 并清 xref_dependent；
+  冲突 `_<n>` 后缀（非 AutoCAD `$0$` 冲突命名）；保持 block/layer id（引用自动跟随，未重写实体行）；移除 xref 行；样式/dimstyle/mleader style/linetype 不重命名且要求已解析；
+  拒绝码 name_empty/unknown/ambiguous/not_loaded/nested/block_missing/dynamic_block/in_use/opaque/unresolved_style/linetype/block/locked/invalid_name 零写；同一 combined apply 单 revision/ChangeSet + record_drawing_with_xrefs 一步 undo/重做/重开持久；
+  `-XREF INSERT` 明示未实现；`classicxref.bind_command` 报告保留 `-XREF INSERT is NOT IMPLEMENTED`；前端 Bind 仍 disabled（下一轮接）；i18n 中性化（`references.refusal.bind` 面板无 write API + `-XREF BIND` 命令可用）；测试（成功/冲突/多引用一次 undo/各类拒绝/与 Detach+Unload 交互/重开）。
+- **View Manager 真实动作（TS，无 minor）**：`Set Current` → `VIEW RESTORE "<name>"`（成功要求新鲜 status、刷新列表/选择保持/提示当前视图、失败宿主原话）；`Delete` → 内联确认后 `VIEW DELETE "<name>"`；`Save current view`/New… OK → `VIEW SAVE "<name>`；
+  名称 quote/大小写保留（`VIEW`/`VIEWGO`/`NEWVIEW` 加入 case-preserving tail；Rust `parse_view_argument` 支持双引号名称）；`Apply` 不映射 VIEW RESTORE（对照官方审计修正：无属性编辑时保持 disabled+中性原因）；Update Layers/Edit Boundaries/Help 仍 pending；
+  双向文案中性化（去“未建模/通过 VIEW SAVE/宿主没有 model”等）；测试/双语。
+- **调研 53（像素/控件 parity 审计，仓库外）**：全局 pending 机制本身是最大差异（dev-note 长文/虚线卡片/禁用参考占位；命中 drafting_settings 30、plot_dialog 19、options.pending 13 等）；
+  Options System/Profiles 控件形状抄反（System pointing device 应下拉、Accept input from 应单选、Balloon Notifications 应按钮；Profiles 列布局）；Drafting Settings Snap/Grid 重复错位/多 Apply/Grid snap 时 Polar distance 应灰；
+  View Manager 多出搜索/长 hint/Current 值/行 badge/Stored camera 组/底部保存表单/ok_note，尺寸 760×460 vs 587×388；XREF Attach 缺 Preview/Browse/三轴 Scale/Uniform/插入点 Z/Path type/Block Unit/Found in/Saved path；ATTDEF 版式差异；
+  TextStyle/TableStyle/MLeaderStyle 宽度偏差（700 vs 616、780 vs 521、820 vs 463）；Layer Settings/Purge/Tool Palettes/Plot 小项；下轮 P0：Options System/Profiles 形状、Drafting Snap/Grid 版式、View Manager shell 精简、ATTDEF 版式、Text/Table/MLeader 管理器宽度。
+
+### 第一百一十轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `cargo check --workspace --all-targets --locked` | **EXIT 0** |
+| `cargo test --workspace --locked --no-fail-fast -- --test-threads=1` | **EXIT 0**（最终重跑；回派修复 xref 报告短语、attdef false 重编码测试） |
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | TSC 0；**3754 passed / 0 failed**（回派修复 xref 文案/测试、Apply 语义与开发口吻） |
+| `cargo fmt --all -- --check` | 通过（lead 合并后格式化） |
+| 静态门禁：i18n **9460** / file-size **6272** / naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / baseline / diff --check | 全部通过；i18n `AutoCAD`/`2024` 命中 0 |
+
+边界：见各 lane 报告；本轮无新截图；子智能体未运行构建/测试，验证均由 lead 执行；**FORMAT_MINOR 73→74（ATTDEF 多行）**；XREF Attach UI 为最小表单（无 Preview/多轴 scale/Path type/Block Unit）；XREF BIND 仅 loaded 直接引用、冲突 `_n`、`-XREF INSERT` 未实现、面板未接；
+View Manager Apply 仍 disabled；ATTDEF 多行 R2010 依赖 acadrust ACAD_MLATT 往返；UI parity 多项（Options/Drafting/View Manager shell/ATTDEF 版式/管理器宽度）列入下轮。
