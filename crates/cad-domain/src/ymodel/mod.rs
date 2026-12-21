@@ -305,7 +305,16 @@ pub const FORMAT_WRITE: u32 = 2;
 /// (and the read gate refuses a lower-minor archive that carries one) instead
 /// of silently dropping them. These fields are stored and round-tripped only:
 /// `DimStyle::resolved` does not consume them yet.
-pub const FORMAT_MINOR: u32 = 73;
+///
+/// `74` adds the `multiple_lines` flag on an attribute definition's/value's
+/// `flags` object (R2018+ embedded MTEXT multi-line `ATTDEF`/`ATTRIB`). The
+/// key is omitted when false, so ordinary attributes keep their lower minor
+/// and byte-identical payload; a pre-74 reader refuses the unknown key (and
+/// the read gate refuses a lower-minor archive that carries it) instead of
+/// collapsing the multi-line content to one line. The multi-line content is
+/// the existing `default_value`/`value` and its layout reuses the existing
+/// `AttributeText` (`wrap_width` is the embedded MTEXT rectangle width).
+pub const FORMAT_MINOR: u32 = 74;
 
 /// Stable failure markers.
 ///

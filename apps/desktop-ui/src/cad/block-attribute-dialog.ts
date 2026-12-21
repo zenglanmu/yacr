@@ -95,6 +95,7 @@ export const BLOCK_ATTRIBUTE_MODE_LETTERS: readonly (readonly [keyof CadBlockAtt
     ['verify', 'V'],
     ['preset', 'P'],
     ['lockedPosition', 'L'],
+    ['multipleLines', 'M'],
   ] as const);
 
 /**
@@ -102,9 +103,8 @@ export const BLOCK_ATTRIBUTE_MODE_LETTERS: readonly (readonly [keyof CadBlockAtt
  * reference order), or `''` when no modelled flag is set.
  *
  * `annotative` is projected by the host but deliberately has no letter here: the
- * reference's Modes legend does not define one, and the Settings dialog's
- * `Annotative` column is pending, so inventing a letter would be a fabricated
- * notation.
+ * reference's Modes legend does not define one, so inventing a letter would be a
+ * fabricated notation. `multipleLines` is the minor-74 multi-line flag.
  */
 export function blockAttributeModes(flags: CadBlockAttributeFlags): string {
   return BLOCK_ATTRIBUTE_MODE_LETTERS
@@ -340,8 +340,12 @@ export interface EnhancedAttributeDraft {
 export function enhancedAttributeDraftFor(row: CadInsertAttributeValueStatus): EnhancedAttributeDraft {
   const text = row.text ?? null;
   const properties = row.properties ?? null;
+  // A multi-line attribute stores `\P` line breaks in its text; the editor
+  // textarea shows real newlines and `enhancedAttributeRowCommand` converts
+  // them back to `\P` before sending the host grammar.
+  const multiline = row.flags.multipleLines === true;
   return {
-    value: row.value,
+    value: multiline ? enhancedAttributeValueForInput(row.value) : row.value,
     textStyle: text?.style ?? '',
     hAlign: text?.hAlign ?? 'left',
     vAlign: text?.vAlign ?? 'baseline',
@@ -358,6 +362,16 @@ export function enhancedAttributeDraftFor(row: CadInsertAttributeValueStatus): E
     linetype: properties?.linetype ?? '',
     lineweight: properties?.lineweight ?? '',
   };
+}
+
+/** The textarea form of a stored multi-line attribute value (`\P` → newline). */
+export function enhancedAttributeValueForInput(value: string): string {
+  return value.replace(/\\P/g, '\n');
+}
+
+/** The stored command form of an edited multi-line value (newline → `\P`). */
+export function enhancedAttributeValueForCommand(value: string): string {
+  return value.replace(/\r\n|\r|\n/g, '\\P');
 }
 
 /** One option token, or `null` when the command tokenizer cannot carry it. */
@@ -392,16 +406,18 @@ export function enhancedAttributeRowCommand(
   const name = (block ?? '').trim();
   if (name === '') return { kind: 'refused', reasonKey: BLOCK_ATTRIBUTE_REFUSAL.noBlockName };
   if (tag.trim() === '') return { kind: 'refused', reasonKey: BLOCK_ATTRIBUTE_REFUSAL.noTag };
-  if (tag.includes('=') || draft.value.includes('"')) {
+  const multiline = row.flags.multipleLines === true;
+  const value = multiline ? enhancedAttributeValueForCommand(draft.value) : draft.value;
+  if (tag.includes('=') || value.includes('"')) {
     return { kind: 'refused', reasonKey: BLOCK_ATTRIBUTE_REFUSAL.unrepresentable };
   }
   const blockToken = enhancedToken(name);
-  const assignmentToken = enhancedToken(`${tag}=${draft.value}`);
+  const assignmentToken = enhancedToken(`${tag}=${value}`);
   if (blockToken === null || assignmentToken === null) {
     return { kind: 'refused', reasonKey: BLOCK_ATTRIBUTE_REFUSAL.unrepresentable };
   }
   const parts: string[] = ['EATTEDIT', blockToken, assignmentToken];
-  let changed = draft.value !== row.value;
+  let changed = value !== row.value;
 
   const text = row.text ?? null;
   if (text !== null) {
@@ -532,7 +548,8 @@ export interface BlockAttributeEditModeField {
     | 'verify'
     | 'preset'
     | 'lockedPosition'
-    | 'annotative';
+    | 'annotative'
+    | 'multipleLines';
   readonly labelKey: string;
   /** The token the host's `MODES` grammar accepts. */
   readonly token:
@@ -541,14 +558,13 @@ export interface BlockAttributeEditModeField {
     | 'VERIFY'
     | 'PRESET'
     | 'LOCK'
-    | 'ANNOTATIVE';
+    | 'ANNOTATIVE'
+    | 'MULTILINE';
 }
 
 /**
- * The six modes `AttributeFlags` really stores, in the dialog's order.
- *
- * `Multiple lines` has no flag in this build, so it is not in this list; the
- * edit dialog renders it as a disabled placeholder instead.
+ * The seven modes `AttributeFlags` really stores, in the dialog's order.
+ * `Multiple lines` is the minor-74 multi-line flag (`MULTILINE` in `MODES`).
  */
 export const BLOCK_ATTRIBUTE_EDIT_MODES: readonly BlockAttributeEditModeField[] = Object.freeze([
   { id: 'invisible', labelKey: 'block_attribute.field.invisible', token: 'INVISIBLE' },
@@ -557,6 +573,7 @@ export const BLOCK_ATTRIBUTE_EDIT_MODES: readonly BlockAttributeEditModeField[] 
   { id: 'preset', labelKey: 'block_attribute.field.preset', token: 'PRESET' },
   { id: 'lockedPosition', labelKey: 'block_attribute.field.lock_position', token: 'LOCK' },
   { id: 'annotative', labelKey: 'block_attribute.field.annotative', token: 'ANNOTATIVE' },
+  { id: 'multipleLines', labelKey: 'block_attribute.field.multiple_lines', token: 'MULTILINE' },
 ]);
 
 /** The Edit Attribute form's draft; every field is the user's text or a flag. */
@@ -570,6 +587,7 @@ export interface BlockAttributeEditDraft {
   readonly preset: boolean;
   readonly lockedPosition: boolean;
   readonly annotative: boolean;
+  readonly multipleLines: boolean;
 }
 
 /** The draft seeded from the host's real definition row (nothing invented). */
@@ -586,6 +604,7 @@ export function blockAttributeEditDraftFor(
     preset: definition.flags.preset,
     lockedPosition: definition.flags.lockedPosition,
     annotative: definition.flags.annotative,
+    multipleLines: definition.flags.multipleLines === true,
   };
 }
 
@@ -638,7 +657,9 @@ export function battmanEditCommand(
   const promptChanged = draft.prompt !== original.prompt;
   const defaultChanged = draft.defaultValue !== original.defaultValue;
   const flagsChanged = (['invisible', 'constant', 'verify', 'preset', 'lockedPosition', 'annotative'] as const)
-    .some(key => draft[key] !== original.flags[key]);
+    .some(key => draft[key] !== original.flags[key])
+    // An older host omits `multipleLines`; absent means `false`.
+    || draft.multipleLines !== (original.flags.multipleLines === true);
 
   if (original.flags.constant) {
     if (tagChanged) return { kind: 'refused', reasonKey: BLOCK_ATTRIBUTE_REFUSAL.constantTag };

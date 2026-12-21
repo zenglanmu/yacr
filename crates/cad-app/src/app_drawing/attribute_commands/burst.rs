@@ -339,6 +339,18 @@ fn burst_insert(
                 ),
             });
         }
+        if value.flags.multiple_lines {
+            diagnostics.push(Diagnostic {
+                object: None,
+                code: "burst.multiline_unmodelled".into(),
+                message: format!(
+                    "BURST: attribute '{}' is multi-line; the produced TEXT keeps the stored text \
+                     but cannot carry the embedded-MTEXT layout (width/line spacing), so it is \
+                     written as a flat single-line run",
+                    value.tag
+                ),
+            });
+        }
         let local = value.text.as_text(value.value.clone());
         let placed = match transform_geometry(&local, transform) {
             Ok(placed) => placed,

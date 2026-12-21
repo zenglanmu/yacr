@@ -11,8 +11,9 @@ import { splitQuotedTokens } from './argument-extras-grammar.ts';
 const DEFINITION_OPTIONS = new Set([
   'PROMPT', 'POSITION', 'HEIGHT', 'ROTATION', 'ORDER', 'WIDTH', 'WRAP', 'OBLIQUE',
   'STYLE', 'JUSTIFY', 'CONSTANT', 'INVISIBLE', 'VERIFY', 'PRESET', 'LOCK', 'LOCKPOSITION',
-  'ANNOTATIVE', 'BACKWARDS', 'UPSIDE_DOWN', 'UPSIDEDOWN',
+  'ANNOTATIVE', 'BACKWARDS', 'UPSIDE_DOWN', 'UPSIDEDOWN', 'MULTILINE', 'MULTI',
 ]);
+const BOOLEAN_TOKENS = new Set(['ON', 'OFF', 'TRUE', 'FALSE', '1', '0', 'YES', 'NO']);
 const ALIGN_H = new Set(['LEFT', 'L', 'CENTER', 'CENTRE', 'CENTERED', 'C', 'RIGHT', 'R']);
 const ALIGN_V = new Set(['BASELINE', 'BASE', 'B', 'BOTTOM', 'MIDDLE', 'MID', 'M', 'TOP', 'T']);
 const ENHANCED_OPTIONS = new Set([
@@ -76,6 +77,14 @@ export function isAttributeDefinitionArgument(text: string): boolean {
       case 'BACKWARDS':
       case 'UPSIDE_DOWN':
       case 'UPSIDEDOWN':
+        break;
+      case 'MULTILINE':
+      case 'MULTI':
+        // `MULTILINE ON|OFF` or the bare `MULTILINE` switch.
+        if (index < tokens.length
+          && BOOLEAN_TOKENS.has(tokens[index].toUpperCase())) {
+          index += 1;
+        }
         break;
       default:
         return false;
@@ -142,7 +151,7 @@ export function isEnhancedAttributeEditArgument(text: string): boolean {
     if (option === 'ANNOTATIVE' || option === 'BACKWARDS'
       || option === 'UPSIDE_DOWN' || option === 'UPSIDEDOWN') {
       const next = (tokens[index + 1] ?? '').toUpperCase();
-      if (!['ON', 'OFF', 'TRUE', 'FALSE', '1', '0', 'YES', 'NO'].includes(next)) return false;
+      if (!BOOLEAN_TOKENS.has(next)) return false;
       index += 2;
       continue;
     }
@@ -177,11 +186,11 @@ export function isAttributeDisplayArgument(text: string): boolean {
   return ['NORMAL', 'N', 'ON', 'OFF'].includes(text.trim().toUpperCase());
 }
 
-// The mode tokens the host's `MODES` grammar really decodes. `MULTILINE` (and
-// every other unmodelled mode) is absent on purpose: the build stores no
-// multi-line flag, so such a line is outside the grammar and never admitted.
+// The mode tokens the host's `MODES` grammar really decodes (including the
+// minor-74 multi-line flag). Every other token is outside the grammar.
 const BATTMAN_MODE_TOKENS = new Set([
   'INVISIBLE', 'CONSTANT', 'VERIFY', 'PRESET', 'LOCK', 'LOCKPOSITION', 'ANNOTATIVE',
+  'MULTILINE', 'MULTIPLE', 'MULTI',
 ]);
 
 function isAttributeModesArgument(token: string): boolean {

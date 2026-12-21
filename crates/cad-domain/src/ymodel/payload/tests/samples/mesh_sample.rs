@@ -182,6 +182,7 @@ pub(crate) fn attribute_definition_sample() -> SemanticGeometry {
             preset: true,
             locked_position: true,
             annotative: false,
+            multiple_lines: true,
         },
         order: 3,
         text: crate::AttributeText {

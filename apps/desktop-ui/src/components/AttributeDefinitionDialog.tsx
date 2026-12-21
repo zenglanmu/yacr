@@ -1,7 +1,7 @@
 // Attribute Definition dialog (bare `ATTDEF`).
 //
 // The layout follows the reference form: the `Mode` group (Invisible / Constant /
-// Verify / Preset, then the boxes this build does not model), the `Attribute`
+// Verify / Preset / Lock position / Multiple lines), the `Attribute`
 // group (the target block plus Tag / Prompt / Default), the `Text Settings` group
 // (Justification / Text style / Annotative / Height / Rotation / Boundary width)
 // and the `Insertion Point` group (X / Y / Z with a pick affordance), with the
@@ -12,13 +12,13 @@
 // Lock position), Justification (`JUSTIFY`), Text style (`STYLE`), the
 // Annotative switch, Height, Rotation, Width factor, Oblique, Boundary width,
 // and Position X/Y/Z. `OK` assembles the typed `ATTDEF …` line (`STYLE`,
-// `JUSTIFY`, `LOCK`, `ANNOTATIVE`, `WIDTH`, `WRAP`, `OBLIQUE`) and submits it
+// `JUSTIFY`, `LOCK`, `ANNOTATIVE`, `WIDTH`, `WRAP`, `OBLIQUE`, `MULTILINE`)
+// and submits it
 // through the one command funnel, then closes; the host re-validates the block,
 // the tag, the text style and the document and its verdict is what the command
 // line shows. This dialog reports no success of its own.
 //
-// Pending (visible, disabled): `Multiple lines`, the `Pick point` affordance
-// and `Help`.
+// Pending (visible, disabled): the `Pick point` affordance and `Help`.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons.tsx';
@@ -33,7 +33,6 @@ import {
   ATTRIBUTE_DEFINITION_JUSTIFY_V_OPTIONS,
   ATTRIBUTE_DEFINITION_AXES,
   ATTRIBUTE_DEFINITION_MODES,
-  ATTRIBUTE_DEFINITION_PENDING_MODES,
   attributeDefinitionBlockOptions,
   attributeDefinitionCommand,
   attributeDefinitionDraftFor,
@@ -178,21 +177,7 @@ export function AttributeDefinitionDialog({ onClose }: AttributeDefinitionDialog
                   <span>{t(mode.labelKey)}</span>
                 </label>
               ))}
-              {ATTRIBUTE_DEFINITION_PENDING_MODES.map(field => (
-                <label
-                  key={field.id}
-                  className="attdef-dialog__check"
-                  data-pending="true"
-                  title={t(field.pendingKey)}
-                >
-                  <input type="checkbox" checked={false} disabled readOnly />
-                  <span>{t(field.labelKey)}</span>
-                </label>
-              ))}
             </div>
-            <p className="attdef-dialog__pending" data-pending="true">
-              {t('attdef.pending.mode')}
-            </p>
           </fieldset>
 
           <fieldset className="attdef-dialog__group" data-group="attribute">

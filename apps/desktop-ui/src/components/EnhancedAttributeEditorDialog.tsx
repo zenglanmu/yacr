@@ -40,6 +40,7 @@ import {
   enhancedAttributeDraftFor,
   enhancedAttributeRowCommand,
   enhancedAttributeRows,
+  enhancedAttributeValueForInput,
 } from '../cad/block-attribute-dialog.ts';
 import type {
   EnhancedAttributeDraft,
@@ -92,6 +93,7 @@ export function EnhancedAttributeEditorDialog({ onClose }: EnhancedAttributeEdit
       activeRow.text ?? null,
       activeRow.properties ?? null,
       activeRow.flags.annotative,
+      activeRow.flags.multipleLines === true,
     ]);
   useEffect(() => {
     if (activeRow === null) {
@@ -300,7 +302,11 @@ export function EnhancedAttributeEditorDialog({ onClose }: EnhancedAttributeEdit
                         >
                           <span role="cell">{row.tag}</span>
                           <span role="cell">{row.prompt ?? ''}</span>
-                          <span role="cell">{row.value}</span>
+                          <span role="cell">
+                            {row.flags.multipleLines === true
+                              ? enhancedAttributeValueForInput(row.value)
+                              : row.value}
+                          </span>
                         </button>
                       );
                     })}
@@ -310,14 +316,26 @@ export function EnhancedAttributeEditorDialog({ onClose }: EnhancedAttributeEdit
                     <label htmlFor="enhanced-attribute-editor-value">
                       {t('block_attribute.editor.value')}
                     </label>
-                    <input
-                      id="enhanced-attribute-editor-value"
-                      className="block-attribute-dialog__control"
-                      value={draft?.value ?? ''}
-                      disabled={controlsDisabled || draft === null}
-                      title={!editable && activeRow !== null ? t('block_attribute.editor.constant') : undefined}
-                      onChange={event => patchDraft({ value: event.target.value })}
-                    />
+                    {activeRow?.flags.multipleLines === true ? (
+                      <textarea
+                        id="enhanced-attribute-editor-value"
+                        className="block-attribute-dialog__control"
+                        rows={3}
+                        value={draft?.value ?? ''}
+                        disabled={controlsDisabled || draft === null}
+                        title={!editable && activeRow !== null ? t('block_attribute.editor.constant') : undefined}
+                        onChange={event => patchDraft({ value: event.target.value })}
+                      />
+                    ) : (
+                      <input
+                        id="enhanced-attribute-editor-value"
+                        className="block-attribute-dialog__control"
+                        value={draft?.value ?? ''}
+                        disabled={controlsDisabled || draft === null}
+                        title={!editable && activeRow !== null ? t('block_attribute.editor.constant') : undefined}
+                        onChange={event => patchDraft({ value: event.target.value })}
+                      />
+                    )}
                   </div>
                   {!editable && activeRow !== null ? (
                     <p className="block-attribute-dialog__note">{t('block_attribute.editor.constant')}</p>

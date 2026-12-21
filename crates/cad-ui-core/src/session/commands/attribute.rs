@@ -13,7 +13,13 @@
 //!   [JUSTIFY <left|center|right> <baseline|bottom|middle|top>] [ORDER <n>]
 //!   [WIDTH <factor>] [WRAP <width>] [OBLIQUE <degrees>] [CONSTANT]
 //!   [INVISIBLE] [VERIFY] [PRESET] [LOCK] [ANNOTATIVE] [BACKWARDS]
-//!   [UPSIDE_DOWN]`
+//!   [UPSIDE_DOWN] [MULTILINE ON|OFF]`
+//!
+//!   `MULTI`/`MULTILINE` without a boolean operand also enables the
+//!   multi-line flag. `-ATTDEF` and `ATTREDEF` share this grammar. The
+//!   multi-line content is the default/value (`\P` separates lines) and the
+//!   existing `WIDTH`/`WRAP`/`HEIGHT`/`STYLE`/`JUSTIFY` options style the
+//!   embedded MTEXT layout.
 //! * `ATTEDIT` / `-ATTEDIT` / `ATTIPEDIT` / `GATTE <block> <tag> <value>`
 //! * `EATTEDIT <block> <tag>=<value> [<tag>=<value> ...]
 //!   [POSITION <x> <y> [<z>]] [HEIGHT <h>] [ROTATION <degrees>]
@@ -132,6 +138,17 @@ pub fn parse_attribute_definition(argument: &str) -> Option<AttributeDefinitionC
             }
             "UPSIDE_DOWN" | "UPSIDEDOWN" => {
                 payload.upside_down = true;
+            }
+            "MULTILINE" | "MULTI" => {
+                // Bare `MULTILINE` or explicit `MULTILINE ON|OFF`.
+                if let Some(next) = tokens.get(index) {
+                    if let Some(value) = parse_boolean(next) {
+                        payload.flags.multiple_lines = value;
+                        index += 1;
+                        continue;
+                    }
+                }
+                payload.flags.multiple_lines = true;
             }
             "STYLE" => {
                 let name = tokens.get(index)?.clone();
@@ -521,12 +538,11 @@ fn parse_battman_apply_tokens(tokens: &[String]) -> Option<AttributeManagerApply
     })
 }
 
-/// Decode the complete `MODES` list into the six real flag bits.
+/// Decode the complete `MODES` list into the seven real flag bits.
 ///
 /// `NONE` alone clears every mode; otherwise the listed modes are exactly the
-/// ones set. `MULTILINE`/`MULTIPLE` (and any other unmodelled token) is outside
-/// the grammar: the build stores no multi-line flag, so it is refused instead of
-/// being ignored.
+/// ones set. `MULTILINE`/`MULTIPLE` set the minor-74 multi-line flag; any
+/// unmodelled token is outside the grammar and refused.
 fn parse_attribute_modes(list: &str) -> Option<AttributeFlags> {
     let parts: Vec<&str> = list.split(',').map(str::trim).collect();
     if parts.is_empty() || parts.iter().any(|part| part.is_empty()) {
@@ -544,6 +560,7 @@ fn parse_attribute_modes(list: &str) -> Option<AttributeFlags> {
             "PRESET" => flags.preset = true,
             "LOCK" | "LOCKPOSITION" => flags.locked_position = true,
             "ANNOTATIVE" => flags.annotative = true,
+            "MULTILINE" | "MULTIPLE" | "MULTI" => flags.multiple_lines = true,
             _ => return None,
         }
     }
@@ -616,6 +633,8 @@ fn is_option(token: &str) -> bool {
             | "BACKWARDS"
             | "UPSIDE_DOWN"
             | "UPSIDEDOWN"
+            | "MULTILINE"
+            | "MULTI"
             | "STYLE"
             | "JUSTIFY"
             | "ANNOTATIVE"
@@ -662,6 +681,19 @@ mod tests {
         assert!(payload.flags.constant);
         assert!(payload.flags.locked_position);
         assert!(!payload.flags.invisible);
+        assert!(!payload.flags.multiple_lines);
+
+        let multiline = parse_attribute_definition("TITLE ROOM \"A\\P B\" MULTILINE ON WRAP 10").expect("grammar");
+        assert!(multiline.flags.multiple_lines);
+        assert_eq!(multiline.wrap_width, Some(10.0));
+        assert!(parse_attribute_definition("TITLE ROOM A MULTI")
+            .expect("bare MULTI")
+            .flags
+            .multiple_lines);
+        assert!(!parse_attribute_definition("TITLE ROOM A MULTILINE OFF")
+            .expect("MULTILINE OFF")
+            .flags
+            .multiple_lines);
     }
 
     #[test]
@@ -855,6 +887,9 @@ mod tests {
         let flags = edit.flags.expect("modes decoded");
         assert!(flags.invisible && flags.verify && flags.locked_position && flags.annotative);
         assert!(!flags.constant && !flags.preset);
+        assert!(!flags.multiple_lines);
+        let multiline = parse_battman_edit("TITLE ROOM MODES INVISIBLE,MULTILINE").expect("modes");
+        assert!(multiline.flags.expect("modes").multiple_lines);
 
         // Explicit empty prompt/default clear the stored text; `MODES NONE`
         // clears every flag.
@@ -912,7 +947,6 @@ mod tests {
             "EDIT TITLE ROOM PROMPT A PROMPT B",
             "EDIT TITLE ROOM MODES",
             "EDIT TITLE ROOM MODES NONE,VERIFY",
-            "EDIT TITLE ROOM MODES MULTILINE",
             "EDIT TITLE ROOM MULTILINE",
             "EDIT TITLE ROOM UNKNOWN X",
             "REMOVE",

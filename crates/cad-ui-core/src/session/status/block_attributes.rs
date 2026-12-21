@@ -15,8 +15,8 @@
 //!   `BATTMAN APPLY`. It is session state only: it is not persisted to disk and
 //!   `ATTSYNC` ignores it.
 //!
-//! Nothing here invents a row, a prompt or a flag: `multiple lines` is absent
-//! because this build's `AttributeFlags` has no such bit, and a value with no
+//! Nothing here invents a row, a prompt or a flag: `multiple lines` is the
+//! stored minor-74 `AttributeFlags::multiple_lines` bit, and a value with no
 //! current definition reports `prompt: null`.
 
 use serde::Serialize;
@@ -35,6 +35,8 @@ pub struct CadBlockAttributeFlags {
     pub preset: bool,
     pub locked_position: bool,
     pub annotative: bool,
+    /// Multi-line attribute definition/value (minor 74 embedded MTEXT flag).
+    pub multiple_lines: bool,
 }
 
 impl CadBlockAttributeFlags {
@@ -46,6 +48,7 @@ impl CadBlockAttributeFlags {
             preset: flags.preset,
             locked_position: flags.locked_position,
             annotative: flags.annotative,
+            multiple_lines: flags.multiple_lines,
         }
     }
 }

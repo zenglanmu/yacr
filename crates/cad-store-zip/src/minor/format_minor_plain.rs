@@ -164,6 +164,9 @@ pub(crate) const FORMAT_MINOR_FIELDS: u32 = 72;
 /// A `DIMSTYLE` row carries one of the 16 minor-73 Batch A2 stored-only
 /// fields (Alternate Units and Tolerances).
 pub(crate) const FORMAT_MINOR_DIM_STYLE_A2: u32 = 73;
+/// An attribute definition or value carries the minor-74 `multiple_lines`
+/// flag (R2018+ embedded MTEXT multi-line `ATTDEF`/`ATTRIB`).
+pub(crate) const FORMAT_MINOR_ATTRIBUTE_MULTILINE: u32 = 74;
 /// Per-target feature rollback markers (minor 52).
 pub(crate) const FORMAT_MINOR_FEATURE_ROLLBACK_MULTI: u32 = 52;
 const _: () = assert!(FORMAT_MINOR_MATERIAL_TEXTURES + 1 == FORMAT_MINOR_CAST_SHADOWS);
@@ -186,6 +189,7 @@ const _: () = assert!(FORMAT_MINOR_TABLE_STYLE_FIELDS + 1 == FORMAT_MINOR_MLEADE
 const _: () = assert!(FORMAT_MINOR_MLEADER_STYLE_EXTENDED + 1 == FORMAT_MINOR_DIM_STYLE_A1);
 const _: () = assert!(FORMAT_MINOR_DIM_STYLE_A1 + 1 == FORMAT_MINOR_FIELDS);
 const _: () = assert!(FORMAT_MINOR_FIELDS + 1 == FORMAT_MINOR_DIM_STYLE_A2);
+const _: () = assert!(FORMAT_MINOR_DIM_STYLE_A2 + 1 == FORMAT_MINOR_ATTRIBUTE_MULTILINE);
 const _: () = assert!(FORMAT_MINOR_BOM_TEMPLATES + 1 == FORMAT_MINOR_MATERIAL_TEXTURES);
 const _: () = assert!(FORMAT_MINOR_DRAWING_BOM + 1 == FORMAT_MINOR_DRAWING_BOM_TEMPLATE);
 const _: () = assert!(FORMAT_MINOR_FEATURE_HISTORY + 1 == FORMAT_MINOR_DRAWING_BOM);
@@ -231,6 +235,13 @@ const _: () = assert!(FORMAT_MINOR_PLAIN + 1 == FORMAT_MINOR_RESOURCES);
 /// tier here is about archive entries and the header flag, both of which the
 /// store already models.
 pub(crate) fn document_minor(snapshot: &DocumentSnapshot) -> u32 {
+    // Multi-line attribute definitions/values are the newest tier: a minor-73
+    // reader refuses the unknown `multiple_lines` flag key instead of silently
+    // collapsing the embedded MTEXT content to one line. The writer omits the
+    // key at its default, so ordinary attributes keep their lower minor.
+    if snapshot.has_attdef_multiline() {
+        return FORMAT_MINOR_ATTRIBUTE_MULTILINE;
+    }
     // The DimStyle Batch A2 stored-only fields are the newest tier: a minor-72
     // reader refuses the unknown row keys instead of silently dropping the
     // Alternate Units and Tolerances values. The writer omits each key at its

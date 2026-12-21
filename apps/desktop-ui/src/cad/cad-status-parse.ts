@@ -242,7 +242,10 @@ function isBlockStatus(value: unknown): boolean {
     && (block.basePoint === null || isWorldPoint(block.basePoint));
 }
 
-/** Whether `value` is the six real `ATTDEF` flag bits. */
+/**
+ * Whether `value` is the six real `ATTDEF` group-70 flag bits plus the
+ * optional minor-74 `multipleLines` flag (absent on an older host).
+ */
 function isBlockAttributeFlags(value: unknown): boolean {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const flags = value as Record<string, unknown>;
@@ -251,7 +254,9 @@ function isBlockAttributeFlags(value: unknown): boolean {
     && typeof flags.verify === 'boolean'
     && typeof flags.preset === 'boolean'
     && typeof flags.lockedPosition === 'boolean'
-    && typeof flags.annotative === 'boolean';
+    && typeof flags.annotative === 'boolean'
+    && (flags.multipleLines === undefined
+      || typeof flags.multipleLines === 'boolean');
 }
 
 /** Whether `value` is one well-formed `blockAttributes.blocks[].attributes[]` row. */

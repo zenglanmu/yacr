@@ -27,7 +27,14 @@ use crate::{
 /// `ATTDISP`; `constant` means the value is fixed at definition time; `verify`
 /// asks for confirmation on insertion; `preset` inserts without prompting;
 /// `locked_position` pins the value's placement; `annotative` ties its text
-/// height to the annotation scale.
+/// height to the annotation scale; `multiple_lines` marks a multi-line
+/// attribute (DXF R2018+ `ATTDEF`/`ATTRIB` embedded MTEXT, acadrust
+/// `MTextFlag::MultiLine`/`ConstantMultiLine` or `is_multiline`).
+///
+/// The multi-line content is the definition's `default_value` / the value's
+/// `value` (with `\P` line breaks), and its layout reuses the owning
+/// [`AttributeText`]: `wrap_width` is the embedded MTEXT reference rectangle
+/// width, and height/style/line-spacing are the existing text fields.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct AttributeFlags {
     /// The value is not displayed unless `ATTDISP` turns attributes on.
@@ -42,6 +49,12 @@ pub struct AttributeFlags {
     pub locked_position: bool,
     /// The value's text scales with the annotation scale.
     pub annotative: bool,
+    /// The attribute is a multi-line (embedded MTEXT) definition/value.
+    ///
+    /// This is not a DXF group-70 bit: it maps to the `AcDbAttributeDefinition` /
+    /// `AcDbAttribute` group-71 MTEXT flag (`mtext_flag`) and the R2018+
+    /// embedded MTEXT payload, and is written to `.ymodel` only when true.
+    pub multiple_lines: bool,
 }
 
 /// The text placement of an `ATTDEF`/`ATTRIB`.

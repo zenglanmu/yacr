@@ -40,6 +40,7 @@ fn definition() -> AttributeDefinition {
             preset: false,
             locked_position: false,
             annotative: true,
+            multiple_lines: false,
         },
         order: 2,
         text: text(),

@@ -5,7 +5,10 @@
 //! missing or unknown field is an error. The documented relaxations are the
 //! array itself — an absent key means "no values" (a minor-13 `INSERT`) — and
 //! the minor-68 `backwards`/`upside_down` text booleans, where an absent key
-//! means `false` so ordinary attributes keep their minor-14 payload.
+//! means `false` so ordinary attributes keep their minor-14 payload. The
+//! minor-74 `multiple_lines` boolean on the flags object follows the same
+//! absent-means-`false` rule, so a single-line attribute keeps its exact
+//! pre-74 payload.
 //!
 //! The appearance object mirrors the element `render_attributes` shape for the
 //! subset an attribute owns (transparency/colour/lineweight/linetype + scale), so
@@ -150,14 +153,20 @@ fn decode_attribute_value(value: &Value) -> Result<AttributeValue, PayloadError>
 // ---------------------------------------------------------------------------
 
 fn encode_flags(flags: &AttributeFlags) -> Value {
-    fields(vec![
+    let mut entries = vec![
         ("invisible", Value::Bool(flags.invisible)),
         ("constant", Value::Bool(flags.constant)),
         ("verify", Value::Bool(flags.verify)),
         ("preset", Value::Bool(flags.preset)),
         ("locked_position", Value::Bool(flags.locked_position)),
         ("annotative", Value::Bool(flags.annotative)),
-    ])
+    ];
+    // Minor 74: omitted at its default (`false`) so an ordinary attribute
+    // keeps the minor-14 payload; the reader treats an absent key as `false`.
+    if flags.multiple_lines {
+        entries.push(("multiple_lines", Value::Bool(true)));
+    }
+    fields(entries)
 }
 
 fn decode_flags(value: &Value) -> Result<AttributeFlags, PayloadError> {
@@ -169,6 +178,7 @@ fn decode_flags(value: &Value) -> Result<AttributeFlags, PayloadError> {
         preset: reader.bool("preset")?,
         locked_position: reader.bool("locked_position")?,
         annotative: reader.bool("annotative")?,
+        multiple_lines: reader.boolean_if_present("multiple_lines")?,
     };
     reader.finish()?;
     Ok(flags)

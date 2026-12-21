@@ -12,7 +12,7 @@
 use super::*;
 
 use acadrust::entities::attribute_definition::{
-    HorizontalAlignment as DxfHAlign, VerticalAlignment as DxfVAlign,
+    HorizontalAlignment as DxfHAlign, MTextFlag as DxfMTextFlag, VerticalAlignment as DxfVAlign,
 };
 
 /// Why an attribute text placement could not be stored verbatim.
@@ -23,6 +23,14 @@ const ATTRIBUTE_INSTANCE_TRANSFORM_DEGENERATE: &str = "attribute.instance_transf
 /// DXF group 71 bits other than `2` (backward) and `4` (upside down) have no
 /// domain field; the known bits are stored, the rest is reported.
 const ATTRIBUTE_GENERATION_FLAG_REASON: &str = "attribute.generation_flags_unmodelled";
+/// The embedded MTEXT of a multi-line attribute carries layout fields the
+/// domain does not model (background, columns, drawing direction, ...); the
+/// flag and the modelled text/width/height/style/line-spacing are kept and the
+/// rest is reported instead of silently dropped.
+const ATTRIBUTE_MULTILINE_UNMODELLED: &str = "attribute.multiline_layout_unmodelled";
+/// The embedded MTEXT line-spacing factor cannot be stored (non-positive or
+/// non-finite); the neutral factor is used and reported.
+const ATTRIBUTE_LINE_SPACING_DEGENERATE: &str = "attribute.line_spacing_factor_degenerate";
 
 /// Map acadrust's `ATTDEF`/`ATTRIB` flags onto the domain's named flags.
 ///
@@ -35,6 +43,7 @@ const ATTRIBUTE_GENERATION_FLAG_REASON: &str = "attribute.generation_flags_unmod
 fn map_attribute_flags(
     flags: acadrust::entities::AttributeFlags,
     lock_position: bool,
+    multiple_lines: bool,
 ) -> AttributeFlags {
     AttributeFlags {
         invisible: flags.invisible,
@@ -43,6 +52,45 @@ fn map_attribute_flags(
         preset: flags.preset,
         locked_position: flags.locked_position || lock_position,
         annotative: flags.annotative,
+        multiple_lines,
+    }
+}
+
+/// Whether an acadrust `ATTDEF`/`ATTRIB` is a multi-line attribute.
+///
+/// The R2018+ embedded MTEXT flag (`mtext_flag` non-single) and the derived
+/// `is_multiline` flag both count; a bare embedded MTEXT object also makes the
+/// attribute multi-line even if the source forgot the flag bit.
+fn is_multiline_attribute(
+    flag: DxfMTextFlag,
+    is_multiline: bool,
+    embedded_mtext: Option<&acadrust::entities::MText>,
+) -> bool {
+    is_multiline || !matches!(flag, DxfMTextFlag::SingleLine) || embedded_mtext.is_some()
+}
+
+/// The expected embedded-MTEXT attachment point for a text alignment pair.
+fn expected_attachment(
+    h_align: TextAlignH,
+    v_align: TextAlignV,
+) -> acadrust::entities::AttachmentPoint {
+    use acadrust::entities::AttachmentPoint;
+    match (h_align, v_align) {
+        (TextAlignH::Left, TextAlignV::Top) => AttachmentPoint::TopLeft,
+        (TextAlignH::Center, TextAlignV::Top) => AttachmentPoint::TopCenter,
+        (TextAlignH::Right, TextAlignV::Top) => AttachmentPoint::TopRight,
+        (TextAlignH::Left, TextAlignV::Middle) => AttachmentPoint::MiddleLeft,
+        (TextAlignH::Center, TextAlignV::Middle) => AttachmentPoint::MiddleCenter,
+        (TextAlignH::Right, TextAlignV::Middle) => AttachmentPoint::MiddleRight,
+        (TextAlignH::Left, TextAlignV::Baseline | TextAlignV::Bottom) => {
+            AttachmentPoint::BottomLeft
+        }
+        (TextAlignH::Center, TextAlignV::Baseline | TextAlignV::Bottom) => {
+            AttachmentPoint::BottomCenter
+        }
+        (TextAlignH::Right, TextAlignV::Baseline | TextAlignV::Bottom) => {
+            AttachmentPoint::BottomRight
+        }
     }
 }
 
@@ -88,6 +136,8 @@ impl<'a> ImporterBuilder<'a> {
         h_align: DxfHAlign,
         v_align: DxfVAlign,
         text_generation_flags: i16,
+        multiline: bool,
+        embedded_mtext: Option<&acadrust::entities::MText>,
     ) -> (AttributeText, Vec<String>) {
         let mut losses = Vec::new();
         let h = map_attribute_h_align(h_align);
@@ -100,6 +150,7 @@ impl<'a> ImporterBuilder<'a> {
             insertion_point
         };
         let p = p3(raw_position);
+        let raw_rotation = rotation;
         let (position, rotation) = text_ocs_placement(p3(normal), p, rotation);
         let position = if position.x.is_finite() && position.y.is_finite() && position.z.is_finite()
         {
@@ -108,12 +159,69 @@ impl<'a> ImporterBuilder<'a> {
             losses.push(ATTRIBUTE_TEXT_NONFINITE.to_string());
             Point3::default()
         };
-        let height = if height.is_finite() && height > 0.0 {
+        let mut height = if height.is_finite() && height > 0.0 {
             height
         } else {
             losses.push(ATTRIBUTE_HEIGHT_DEGENERATE.to_string());
             1.0
         };
+        let mut wrap_width = None;
+        let mut line_spacing = TextLineSpacing::default();
+        let mut style_id = self.style_id(style);
+        let mut font = self.style_font(style);
+        if multiline {
+            if let Some(mtext) = embedded_mtext {
+                // The embedded MTEXT is the authoritative layout for a
+                // multi-line attribute: its height, rectangle width, style and
+                // line spacing are the fields the domain stores (the content
+                // is already the adopted `default_value`/`value`).
+                if mtext.height.is_finite() && mtext.height > 0.0 {
+                    height = mtext.height;
+                } else if mtext.height != 0.0 {
+                    losses.push(ATTRIBUTE_HEIGHT_DEGENERATE.to_string());
+                }
+                if mtext.rectangle_width.is_finite() && mtext.rectangle_width > 0.0 {
+                    wrap_width = Some(mtext.rectangle_width);
+                } else if mtext.rectangle_width != 0.0 {
+                    losses.push(ATTRIBUTE_MULTILINE_UNMODELLED.to_string());
+                }
+                if !mtext.style.trim().is_empty() {
+                    style_id = self.style_id(&mtext.style);
+                    font = self.style_font(&mtext.style);
+                }
+                let (spacing, degenerate) =
+                    super::map_mtext_line_spacing(mtext.line_spacing_factor, mtext.line_spacing_style);
+                line_spacing = spacing;
+                if degenerate {
+                    losses.push(ATTRIBUTE_LINE_SPACING_DEGENERATE.to_string());
+                }
+                // The domain has no embedded-MTEXT background, columns,
+                // drawing-direction, rectangle-height or extents fields, and
+                // the embedded insertion point / rotation / attachment / normal
+                // are derived from the attribute's own fields. Report a source
+                // that differs instead of silently dropping it.
+                let position_differs = (mtext.insertion_point.x - p.x).abs() > 1e-9
+                    || (mtext.insertion_point.y - p.y).abs() > 1e-9
+                    || (mtext.insertion_point.z - p.z).abs() > 1e-9;
+                let rotation_differs = (mtext.rotation - raw_rotation).abs() > 1e-9;
+                let attachment_differs = mtext.attachment_point != expected_attachment(h, v);
+                let unmodelled = position_differs
+                    || rotation_differs
+                    || attachment_differs
+                    || mtext.normal != acadrust::types::Vector3::UNIT_Z
+                    || mtext.drawing_direction
+                        != acadrust::entities::mtext::DrawingDirection::LeftToRight
+                    || mtext.background_fill_flags != 0
+                    || mtext.background_scale != 1.5
+                    || mtext.rectangle_height.is_some()
+                    || mtext.extents_width != 0.0
+                    || mtext.extents_height != 0.0
+                    || mtext.column_data.column_type != 0;
+                if unmodelled {
+                    losses.push(ATTRIBUTE_MULTILINE_UNMODELLED.to_string());
+                }
+            }
+        }
         let width_factor = match text_width_factor_from_dxf(width_factor) {
             Some(factor) => factor,
             None => {
@@ -136,13 +244,13 @@ impl<'a> ImporterBuilder<'a> {
                 position,
                 height,
                 rotation,
-                style: self.style_id(style),
+                style: style_id,
                 width_factor,
                 h_align: h,
                 v_align: v,
-                wrap_width: None,
-                line_spacing: TextLineSpacing::default(),
-                font: self.style_font(style),
+                wrap_width,
+                line_spacing,
+                font,
                 oblique,
                 backwards,
                 upside_down,
@@ -160,6 +268,8 @@ impl<'a> ImporterBuilder<'a> {
         &mut self,
         a: &acadrust::entities::AttributeDefinition,
     ) -> (SemanticGeometry, Completeness) {
+        let multiline =
+            is_multiline_attribute(a.mtext_flag, a.is_multiline, a.embedded_mtext.as_deref());
         let (text, losses) = self.attribute_text_fields(
             &a.text_style,
             a.normal,
@@ -172,14 +282,20 @@ impl<'a> ImporterBuilder<'a> {
             a.horizontal_alignment,
             a.vertical_alignment,
             a.text_generation_flags,
+            multiline,
+            a.embedded_mtext.as_deref(),
         );
         let order = self.next_attribute_order;
         self.next_attribute_order += 1;
+        let default_value = match (multiline, a.embedded_mtext.as_deref()) {
+            (true, Some(mtext)) if !mtext.value.is_empty() => mtext.value.clone(),
+            _ => a.default_value.clone(),
+        };
         let definition = AttributeDefinition {
             tag: a.tag.clone(),
             prompt: a.prompt.clone(),
-            default_value: a.default_value.clone(),
-            flags: map_attribute_flags(a.flags, a.lock_position),
+            default_value,
+            flags: map_attribute_flags(a.flags, a.lock_position, multiline),
             order,
             text,
             source_handle: Some(format!("{:X}", a.common.handle.value())),
@@ -254,6 +370,9 @@ impl<'a> ImporterBuilder<'a> {
         // |L^-1 * world_up| = 1 / (world length of the local height vector), so
         // multiplying by it is dividing by the instance's height scale.
         text.height *= inverse_up_len;
+        // The multi-line embedded-MTEXT reference width is in the same frame as
+        // the height, so it follows the same scale.
+        text.wrap_width = text.wrap_width.map(|width| width * inverse_up_len);
         None
     }
 
@@ -270,6 +389,8 @@ impl<'a> ImporterBuilder<'a> {
         a: &acadrust::entities::AttributeEntity,
         transform: &Transform3,
     ) -> (AttributeValue, Completeness) {
+        let multiline =
+            is_multiline_attribute(a.mtext_flag, a.is_multiline, a.embedded_mtext.as_deref());
         let (mut text, mut losses) = self.attribute_text_fields(
             &a.text_style,
             a.normal,
@@ -282,6 +403,8 @@ impl<'a> ImporterBuilder<'a> {
             a.horizontal_alignment,
             a.vertical_alignment,
             a.text_generation_flags,
+            multiline,
+            a.embedded_mtext.as_deref(),
         );
         if let Some(reason) = Self::attribute_text_to_block_local(&mut text, transform) {
             losses.push(reason.to_string());
@@ -293,8 +416,11 @@ impl<'a> ImporterBuilder<'a> {
             .unwrap_or_else(|| self.layer_ids.get("0").copied().unwrap_or(LayerId(0)));
         let value = AttributeValue {
             tag: a.tag.clone(),
-            value: a.value.clone(),
-            flags: map_attribute_flags(a.flags, a.lock_position),
+            value: match (multiline, a.embedded_mtext.as_deref()) {
+                (true, Some(mtext)) if !mtext.value.is_empty() => mtext.value.clone(),
+                _ => a.value.clone(),
+            },
+            flags: map_attribute_flags(a.flags, a.lock_position, multiline),
             text,
             layer,
             appearance: self.attribute_appearance(&a.common),
@@ -372,6 +498,17 @@ fn attribute_completeness(
                     format!(
                         "attribute (handle {handle:X}) has DXF group-71 generation-flag bits this \
                          build does not model; the backwards and upside-down bits were kept"
+                    )
+                } else if reason == ATTRIBUTE_MULTILINE_UNMODELLED {
+                    format!(
+                        "attribute (handle {handle:X}) has embedded-MTEXT layout this build does \
+                         not model; the multi-line flag and the text/width/height/style/\
+                         line-spacing fields were kept"
+                    )
+                } else if reason == ATTRIBUTE_LINE_SPACING_DEGENERATE {
+                    format!(
+                        "attribute (handle {handle:X}) has a degenerate embedded-MTEXT \
+                         line-spacing factor; the neutral factor is used instead"
                     )
                 } else {
                     format!(

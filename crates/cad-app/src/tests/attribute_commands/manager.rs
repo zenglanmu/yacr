@@ -393,6 +393,7 @@ fn attribute_flags_all() -> AttributeFlags {
         preset: true,
         locked_position: true,
         annotative: true,
+        multiple_lines: true,
     }
 }
 

@@ -67,6 +67,7 @@ const BASE: AttributeDefinitionDraft = {
   preset: false,
   lockPosition: false,
   annotative: false,
+  multipleLines: false,
 };
 
 function draft(overrides: Partial<AttributeDefinitionDraft>): AttributeDefinitionDraft {
@@ -204,6 +205,11 @@ test('the typed ATTDEF line is exactly the host grammar', () => {
     commandOf({ lockPosition: true, widthFactor: '2', oblique: '-5', wrapWidth: '3.5', annotative: true }),
     'ATTDEF door DOOR1 A-101 POSITION 1 2 HEIGHT 2.5 ROTATION 0 WIDTH 2 OBLIQUE -5 WRAP 3.5 LOCK ANNOTATIVE',
   );
+  // Minor 74: the real Multiple lines switch sends `MULTILINE ON`.
+  assert.equal(
+    commandOf({ multipleLines: true, wrapWidth: '12' }),
+    'ATTDEF door DOOR1 A-101 POSITION 1 2 HEIGHT 2.5 ROTATION 0 WRAP 12 MULTILINE ON',
+  );
   // The default width factor / oblique / empty boundary stay implicit.
   assert.equal(
     commandOf({ widthFactor: '1', oblique: '0', wrapWidth: '' }),
@@ -292,6 +298,9 @@ test('every generated line parses with the host mirror and is admitted', () => {
   // The generation flags are optional definition switches on the same line.
   assert.equal(isAttributeDefinitionArgument('TITLE ROOM A BACKWARDS UPSIDE_DOWN'), true);
   assert.equal(isAttributeDefinitionArgument('TITLE ROOM A UPSIDEDOWN'), true);
+  assert.equal(isAttributeDefinitionArgument('TITLE ROOM A MULTILINE ON WRAP 10'), true);
+  assert.equal(isAttributeDefinitionArgument('TITLE ROOM A MULTI'), true);
+  assert.equal(isAttributeDefinitionArgument('TITLE ROOM A MULTILINE MAYBE'), false);
   assert.equal(
     admitCommandText('ATTDEF TITLE ROOM A BACKWARDS UPSIDE_DOWN', { status: DOC }).kind,
     'admitted',
@@ -320,7 +329,7 @@ test('the dialog mounts the official layout, writes through the one funnel', asy
   assert.deepEqual(ATTRIBUTE_DEFINITION_AXES.map(field => field.id), ['attdef-x', 'attdef-y', 'attdef-z']);
   assert.deepEqual(ATTRIBUTE_DEFINITION_AXES.map(field => field.axis), ['x', 'y', 'z']);
   assert.ok(dialog.includes('ATTRIBUTE_DEFINITION_MODES.map('));
-  assert.ok(dialog.includes('ATTRIBUTE_DEFINITION_PENDING_MODES.map('));
+  assert.equal(ATTRIBUTE_DEFINITION_PENDING_MODES.length, 0, 'Multiple lines is a real mode now');
   assert.ok(dialog.includes('ATTRIBUTE_DEFINITION_AXES.map('));
   assert.ok(dialog.includes('attributeDefinitionBlockOptions(status)'));
   assert.ok(dialog.includes('attributeDefinitionCommand(draft)'));
@@ -331,7 +340,7 @@ test('the dialog mounts the official layout, writes through the one funnel', asy
   assert.ok(dialog.includes('data-pending="true"'));
   assert.ok(dialog.includes('disabled data-pending="true"'));
   // Each group with an unmodelled control also says so in visible copy.
-  for (const key of ['attdef.pending.mode', 'attdef.pending.insertion']) {
+  for (const key of ['attdef.pending.insertion']) {
     assert.ok(dialog.includes(`t('${key}')`), `missing the visible pending sentence ${key}`);
     assert.equal(typeof en[key], 'string', `en missing ${key}`);
     assert.equal(typeof zh[key], 'string', `zh missing ${key}`);
@@ -342,6 +351,10 @@ test('the dialog mounts the official layout, writes through the one funnel', asy
   // per-control placeholders.
   assert.equal(dialog.includes('attdef.pending.text_settings'), false, 'no stale Text Settings pending note');
   for (const key of ['attdef.pending.text_settings', 'attdef.pending.justification', 'attdef.pending.text_style']) {
+    assert.equal(key in en, false, `en drops stale ${key}`);
+    assert.equal(key in zh, false, `zh-CN drops stale ${key}`);
+  }
+  for (const key of ['attdef.pending.mode', 'attdef.pending.multiple_lines']) {
     assert.equal(key in en, false, `en drops stale ${key}`);
     assert.equal(key in zh, false, `zh-CN drops stale ${key}`);
   }
@@ -406,9 +419,9 @@ test('every dialog key exists in both catalogs without the reference product nam
     referenced.add(field.labelKey);
     referenced.add(field.pendingKey);
   }
-  assert.equal(ATTRIBUTE_DEFINITION_PENDING_MODES.length, 1, 'only Multiple lines stays a pending mode');
+  assert.equal(ATTRIBUTE_DEFINITION_PENDING_MODES.length, 0, 'Multiple lines is a real mode');
   assert.equal(ATTRIBUTE_DEFINITION_PENDING_TEXT_SETTINGS.length, 0, 'Justification and Text style are real');
-  assert.equal(ATTRIBUTE_DEFINITION_PENDING_FIELDS.length, 1, 'one unmodelled mode stays enumerated');
+  assert.equal(ATTRIBUTE_DEFINITION_PENDING_FIELDS.length, 0, 'no unmodelled mode stays enumerated');
   assert.equal(ATTRIBUTE_DEFINITION_JUSTIFY_H_OPTIONS.length, 3);
   assert.equal(ATTRIBUTE_DEFINITION_JUSTIFY_V_OPTIONS.length, 4);
   assert.deepEqual(

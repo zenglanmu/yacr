@@ -3,19 +3,19 @@
 // Rendered inside the manager card so the manager's focus trap covers it (the
 // manager's Escape handler closes this layer first). The form is seeded from the
 // manager's real definition row: Tag (locked on a constant attribute), Prompt,
-// Default and the six modes `AttributeFlags` really stores. `OK` assembles the
+// Default and the seven modes `AttributeFlags` really stores (including the
+// minor-74 `Multiple lines`). `OK` assembles the
 // typed `BATTMAN EDIT <block> <tag> ...` line from only the changed fields and
 // submits it through the one command funnel, then closes; the host re-validates
 // the block, the tag's uniqueness, the constant restrictions and the reference
 // migration and its verdict is what the command line reports. Nothing here
 // claims a successful write.
 //
-// Pending (visible, disabled): `Multiple lines` — the build stores no multi-line
-// flag, so it is a disabled placeholder with its own pending sentence. The
-// manager's real session switch "Apply changes to existing references" gates
-// `BATTMAN APPLY`; the note below states what really happens here (a tag rename
-// migrates every reference value in the same transaction; prompt/default/mode
-// live on the definition and reach references through Apply or ATTSYNC).
+// The manager's real session switch "Apply changes to existing references"
+// gates `BATTMAN APPLY`; the note below states what really happens here (a tag
+// rename migrates every reference value in the same transaction;
+// prompt/default/mode live on the definition and reach references through Apply
+// or ATTSYNC).
 import React, { useState } from 'react';
 import { Icon } from '../icons.tsx';
 import { Button, IconButton } from './primitives.tsx';
@@ -183,24 +183,12 @@ export function EditAttributeDialog({ block, definition, onClose }: EditAttribut
                 <span>{t(mode.labelKey)}</span>
               </label>
             ))}
-            <label
-              className="block-attribute-settings__check"
-              data-pending="true"
-              title={t('block_attribute.edit.pending.multiple_lines')}
-              aria-describedby="block-attribute-edit-pending"
-            >
-              <input type="checkbox" checked={false} disabled readOnly />
-              <span>{t('block_attribute.field.multiple_lines')}</span>
-            </label>
           </div>
           {constant ? (
             <p className="block-attribute-dialog__note">{constantTitle}</p>
           ) : null}
         </fieldset>
 
-        <p id="block-attribute-edit-pending" className="block-attribute-dialog__pending">
-          {t('block_attribute.edit.pending')}
-        </p>
         <p className="block-attribute-dialog__note">
           {t('block_attribute.edit.apply_existing_note')}
         </p>
