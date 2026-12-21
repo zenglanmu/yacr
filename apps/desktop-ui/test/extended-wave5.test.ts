@@ -129,8 +129,8 @@ test('the token, reports and panel words state their real boundaries', async () 
         '-XREF path is a real host command');
       assert.match(en[key], /-XREF ATTACH "<name>" "<path>"/i,
         '-XREF attach is a real host command');
-      assert.match(en[key], /Bind is not implemented/i,
-        '-XREF still names the unimplemented bind action');
+      assert.match(en[key], /Bind is unavailable in the panel/i,
+        '-XREF names the panel Bind action as unavailable');
       assert.doesNotMatch(en[key], /change path is not wired/i,
         '-XREF no longer calls change path unavailable');
       assert.match(zh[key], /^裸 `-XREF` 是报告命令/,
@@ -146,8 +146,8 @@ test('the token, reports and panel words state their real boundaries', async () 
         'zh -XREF path is a real host command');
       assert.match(zh[key], /-XREF ATTACH/,
         'zh -XREF attach is a real host command');
-      assert.match(zh[key], /绑定未实现/,
-        'zh -XREF still names the unimplemented bind action');
+      assert.match(zh[key], /绑定在面板中不可用/,
+        'zh -XREF names the panel Bind action as unavailable');
       assert.doesNotMatch(zh[key], /更改路径尚未接入/,
         'zh -XREF no longer calls change path unavailable');
       continue;
