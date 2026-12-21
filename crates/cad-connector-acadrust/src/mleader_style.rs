@@ -124,7 +124,8 @@ impl ImporterBuilder<'_> {
                     }
                 },
             };
-            let (scale_factor, block_scale) = self.mleader_style_scales(&style, &name, &mut diagnostics);
+            let (scale_factor, block_scale) =
+                self.mleader_style_scales(&style, &name, &mut diagnostics);
             let unmodelled = mleader_unmodelled_source_fields(&style);
             if !unmodelled.is_empty() {
                 diagnostics.push((
@@ -254,7 +255,9 @@ impl ImporterBuilder<'_> {
 }
 
 /// The non-default source fields that have no stored column in this build.
-fn mleader_unmodelled_source_fields(style: &acadrust::objects::MultiLeaderStyle) -> Vec<&'static str> {
+fn mleader_unmodelled_source_fields(
+    style: &acadrust::objects::MultiLeaderStyle,
+) -> Vec<&'static str> {
     let mut fields = Vec::new();
     if !style.description.trim().is_empty() {
         fields.push("description");

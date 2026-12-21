@@ -501,9 +501,7 @@ pub fn no_seam_refusal(request: &HostReadRequest) -> String {
         HostReadRequest::PageSetups => PAGE_SETUPS_UNSUPPORTED.to_string(),
         HostReadRequest::PurgeCandidates => PURGE_CANDIDATES_UNSUPPORTED.to_string(),
         HostReadRequest::PlotStyleTable { .. } => PLOT_STYLE_TABLE_UNSUPPORTED.to_string(),
-        HostReadRequest::DesignCenterFolder { .. } => {
-            DESIGN_CENTER_FOLDER_UNSUPPORTED.to_string()
-        }
+        HostReadRequest::DesignCenterFolder { .. } => DESIGN_CENTER_FOLDER_UNSUPPORTED.to_string(),
     }
 }
 

@@ -130,8 +130,14 @@ pub(crate) fn emit_multileader(
         ensure_text_style(doc, &style.text_style_name, style.text_font.as_deref());
     reasons.extend(text_reasons);
     let text_style_handle = ensure_style_handle(doc, &text_style_name);
-    let (style_handle, style_reasons) =
-        ensure_style_record(doc, acc, ctx.database, &style_name, geometry, text_style_handle);
+    let (style_handle, style_reasons) = ensure_style_record(
+        doc,
+        acc,
+        ctx.database,
+        &style_name,
+        geometry,
+        text_style_handle,
+    );
     reasons.extend(style_reasons);
 
     let (common, common_reasons) = common_for(doc, entity, ctx);

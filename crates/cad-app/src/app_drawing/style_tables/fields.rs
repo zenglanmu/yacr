@@ -286,20 +286,14 @@ pub(crate) fn apply_mleader_style_field(
         "leader_linetype" | "340" => style.leader_linetype = (lookups.linetype)(value)?,
         "leader_lineweight" | "92" => style.leader_lineweight = (lookups.lineweight)(value)?,
         "arrowhead_block" | "341" => {
-            style.arrowhead_block = block_or_builtin(
-                value,
-                field,
-                lookups.block,
-                "mleaderstyle.unknown_block",
-            )?;
+            style.arrowhead_block =
+                block_or_builtin(value, field, lookups.block, "mleaderstyle.unknown_block")?;
         }
         "break_size" | "143" => style.break_size = non_negative(value, field)?,
         "max_leader_points" | "90" => style.max_leader_points = non_negative_i32(value, field)?,
         "first_segment_angle" | "40" => style.first_segment_angle = finite(value, field)?,
         "second_segment_angle" | "41" => style.second_segment_angle = finite(value, field)?,
-        "enable_landing" | "auto_landing" | "290" => {
-            style.enable_landing = boolean(value, field)?
-        }
+        "enable_landing" | "auto_landing" | "290" => style.enable_landing = boolean(value, field)?,
         "annotative" | "296" => style.annotative = boolean(value, field)?,
         "scale_factor" | "142" => style.scale_factor = positive(value, field)?,
         "default_text" | "300" => style.default_text = plain_text(value, field)?,
@@ -312,12 +306,8 @@ pub(crate) fn apply_mleader_style_field(
         "top_attachment" | "273" => style.top_attachment = attachment(value, field)?,
         "bottom_attachment" | "272" => style.bottom_attachment = attachment(value, field)?,
         "block_name" | "source_block" | "343" => {
-            style.block_name = block_or_builtin(
-                value,
-                field,
-                lookups.block,
-                "mleaderstyle.unknown_block",
-            )?;
+            style.block_name =
+                block_or_builtin(value, field, lookups.block, "mleaderstyle.unknown_block")?;
         }
         "block_connection" | "block_attachment" | "177" => {
             let parsed = integer(value, field)?;
@@ -344,7 +334,9 @@ pub(crate) fn apply_mleader_style_field(
 /// One finite non-negative `i32` (the maximum leader-points count).
 fn non_negative_i32(value: &str, field: &str) -> Result<i32, String> {
     let parsed = value.trim().parse::<i32>().map_err(|_| {
-        format!("mleaderstyle.value_integer: {field} must be an integer that fits i32, got '{value}'")
+        format!(
+            "mleaderstyle.value_integer: {field} must be an integer that fits i32, got '{value}'"
+        )
     })?;
     if parsed < 0 {
         return Err(format!(
@@ -387,9 +379,7 @@ fn block_or_builtin(
     if name.is_empty() {
         return Ok(String::new());
     }
-    resolve(name).ok_or_else(|| {
-        format!("{code}: {field}: the drawing has no block named '{name}'")
-    })
+    resolve(name).ok_or_else(|| format!("{code}: {field}: the drawing has no block named '{name}'"))
 }
 
 /// One MLEADERSTYLE colour token: `ByBlock` (`0`), `ByLayer` (`256`), `None`

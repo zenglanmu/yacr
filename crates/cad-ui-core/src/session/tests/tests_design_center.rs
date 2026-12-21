@@ -52,7 +52,10 @@ impl HostResources for FolderTree {
             }),
             "/work/big" => Ok(DirectoryListing {
                 path: PathBuf::from("/work/big"),
-                entries: vec![entry("a.dwg", false, Some(1)), entry("b.dwg", false, Some(1))],
+                entries: vec![
+                    entry("a.dwg", false, Some(1)),
+                    entry("b.dwg", false, Some(1)),
+                ],
                 truncated: true,
             }),
             "/work/file.dwg" => Err(DirectoryError::NotDirectory(
@@ -90,7 +93,10 @@ fn the_design_center_folder_request_round_trips_and_has_its_own_no_lane_marker()
     let request = HostReadRequest::DesignCenterFolder {
         path: "/work/drawings".into(),
     };
-    assert_eq!(request.kind(), crate::design_center::DESIGN_CENTER_FOLDER_KIND);
+    assert_eq!(
+        request.kind(),
+        crate::design_center::DESIGN_CENTER_FOLDER_KIND
+    );
     assert_eq!(
         serde_json::to_value(&request).unwrap(),
         serde_json::json!({ "kind": "designCenterFolder", "path": "/work/drawings" })
@@ -205,9 +211,7 @@ fn a_truncated_listing_keeps_the_truncated_flag() {
 #[test]
 fn invalid_url_unc_and_control_paths_refuse_by_name() {
     let session = files_session();
-    let error = session
-        .design_center_folder("   ")
-        .expect_err("empty path");
+    let error = session.design_center_folder("   ").expect_err("empty path");
     assert!(error.starts_with("designcenter.invalid_path"), "{error}");
     assert!(error.contains("no folder path"), "{error}");
 
@@ -226,9 +230,7 @@ fn invalid_url_unc_and_control_paths_refuse_by_name() {
         assert!(error.contains("URL"), "{error}");
     }
     for network in ["//server/share", "\\\\server\\share"] {
-        let error = session
-            .design_center_folder(network)
-            .expect_err("UNC path");
+        let error = session.design_center_folder(network).expect_err("UNC path");
         assert!(
             error.starts_with("designcenter.unsupported_path"),
             "{error}"

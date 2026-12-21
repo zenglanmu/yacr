@@ -14,7 +14,7 @@ use zip::ZipArchive;
 
 use cad_db::{
     ChangeScope, DocumentSnapshot, DocumentStore, DrawingDatabase, DrawingDatabaseBuilder, Layer,
-    MemorySink, MemorySource, MLeaderStyle, TableKind,
+    MLeaderStyle, MemorySink, MemorySource, TableKind,
 };
 use cad_domain::{
     DatabaseId, DocumentIdentity, LayerId, MLeaderColor, MLeaderStyleId, UnitContext,
@@ -181,7 +181,9 @@ fn an_ordinary_style_keeps_the_plain_minor_and_omits_the_extended_keys() {
     }
     // A pre-70 archive with no extended keys decodes to the pinned defaults.
     let reopened = DrawingDatabase::from_snapshot(&loaded.snapshot).expect("reopen");
-    let style = reopened.mleader_style_by_name("Standard").expect("Standard");
+    let style = reopened
+        .mleader_style_by_name("Standard")
+        .expect("Standard");
     assert_eq!(style.leader_linetype, "ByBlock");
     assert_eq!(style.leader_lineweight, "ByBlock");
     assert!(style.enable_landing);

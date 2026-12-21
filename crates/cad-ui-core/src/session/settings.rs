@@ -10,11 +10,11 @@ use serde::{Deserialize, Serialize};
 use super::diagnostics::cad_error_text;
 use super::CadSession;
 
+pub use cad_host::QuickPropertiesCustomizationView;
 pub use cad_host::{
     CadSettingKey, CadSettingValue, HostSettings, ToolPalettesViewSettings,
     SETTINGS_INVALID_PLOT_FORMAT, SETTINGS_INVALID_VALUE, SETTINGS_UNKNOWN_KEY,
 };
-pub use cad_host::QuickPropertiesCustomizationView;
 
 /// The effective settings an Options dialog reads and writes.
 ///

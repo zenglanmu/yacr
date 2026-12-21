@@ -435,9 +435,7 @@ pub(crate) fn merge_root_preferences_into_preference(
     match &preferences.tool_palettes_view {
         Some(view) => {
             let value = serde_json::to_value(view).map_err(|error| {
-                CadError::InvalidInput(format!(
-                    "toolPalettesView preference is not JSON: {error}"
-                ))
+                CadError::InvalidInput(format!("toolPalettesView preference is not JSON: {error}"))
             })?;
             object.insert("toolPalettesView".to_string(), value);
         }

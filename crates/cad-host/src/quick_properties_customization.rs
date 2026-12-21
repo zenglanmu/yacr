@@ -68,13 +68,8 @@ pub const QUICK_PROPERTIES_CANDIDATE_KEYS: [&str; 24] = [
 
 /// The host-backed General properties (the official General list has eight,
 /// but plot style, hyperlink and thickness have no host row here).
-pub const QUICK_PROPERTIES_GENERAL_KEYS: [&str; 5] = [
-    "layer",
-    "color",
-    "linetype",
-    "lineweight",
-    "transparency",
-];
+pub const QUICK_PROPERTIES_GENERAL_KEYS: [&str; 5] =
+    ["layer", "color", "linetype", "lineweight", "transparency"];
 
 /// The closed set of object type keys this build really classifies on a
 /// selection row (`entity.object.type_key` and the importer's class names).
@@ -157,10 +152,7 @@ impl QuickPropertiesCustomization {
         let Some(object) = value.as_object() else {
             return Err("quick properties customization is not an object");
         };
-        if object
-            .keys()
-            .any(|key| key != "general" && key != "types")
-        {
+        if object.keys().any(|key| key != "general" && key != "types") {
             return Err("quick properties customization has an unknown field");
         }
         let Some(general_value) = object.get("general") else {

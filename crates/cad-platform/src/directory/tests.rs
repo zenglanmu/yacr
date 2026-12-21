@@ -43,7 +43,10 @@ fn folders_come_first_then_files_by_name_with_real_sizes() {
             ("notes.txt", false),
         ]
     );
-    assert_eq!(listing.path, std::fs::canonicalize(&dir).expect("canonical"));
+    assert_eq!(
+        listing.path,
+        std::fs::canonicalize(&dir).expect("canonical")
+    );
     assert!(!listing.truncated);
     assert_eq!(listing.entries[2].size, Some(0));
     assert_eq!(listing.entries[3].size, Some(5));
@@ -56,7 +59,10 @@ fn an_empty_folder_is_a_successful_empty_listing_not_an_error() {
     let listing = list_directory(&dir, DIRECTORY_MAX_ENTRIES).expect("an empty folder is readable");
     assert!(listing.entries.is_empty());
     assert!(!listing.truncated);
-    assert_eq!(listing.path, std::fs::canonicalize(&dir).expect("canonical"));
+    assert_eq!(
+        listing.path,
+        std::fs::canonicalize(&dir).expect("canonical")
+    );
 }
 
 #[test]
@@ -74,7 +80,10 @@ fn a_file_is_not_a_folder() {
     let file = dir.join("drawing.dwg");
     std::fs::write(&file, b"fixture").expect("write");
     let error = list_directory(&file, DIRECTORY_MAX_ENTRIES).expect_err("a file is not a folder");
-    assert!(matches!(error, DirectoryError::NotDirectory(_)), "{error:?}");
+    assert!(
+        matches!(error, DirectoryError::NotDirectory(_)),
+        "{error:?}"
+    );
     assert!(error.reason().contains("not a folder"), "{error}");
 }
 
@@ -98,10 +107,7 @@ fn unicode_names_are_reported_as_stored() {
     std::fs::create_dir(dir.join("图纸")).expect("mkdir");
     std::fs::write(dir.join("café.dxf"), b"abc").expect("write");
     let listing = list_directory(&dir, DIRECTORY_MAX_ENTRIES).expect("listing");
-    assert_eq!(
-        names(&listing),
-        vec![("图纸", true), ("café.dxf", false)]
-    );
+    assert_eq!(names(&listing), vec![("图纸", true), ("café.dxf", false)]);
     assert_eq!(listing.entries[1].size, Some(3));
 }
 
@@ -121,7 +127,10 @@ fn a_symbolic_link_is_not_followed_as_a_folder() {
         .iter()
         .find(|entry| entry.name == "link-to-dir")
         .expect("the link is listed");
-    assert!(!link.is_directory, "a symlink to a folder is not a folder entry");
+    assert!(
+        !link.is_directory,
+        "a symlink to a folder is not a folder entry"
+    );
     assert_eq!(link.size, None, "the target's size is never followed");
 }
 

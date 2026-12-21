@@ -56,7 +56,9 @@ pub(crate) fn session_tool_palettes_view_reports_the_default_and_round_trips() {
     assert_eq!(key, CadSettingKey::ToolPalettesView);
     assert_eq!(
         value,
-        CadSettingValue::Text(r#"{"style":"iconOnly","size":"large","applyTo":"allPalettes"}"#.to_string())
+        CadSettingValue::Text(
+            r#"{"style":"iconOnly","size":"large","applyTo":"allPalettes"}"#.to_string()
+        )
     );
 }
 

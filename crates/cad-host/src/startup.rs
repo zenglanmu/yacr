@@ -43,8 +43,7 @@ impl HostCore {
                 // outside the `ViewerConfig` schema for the same reason: capture
                 // them here (absent/malformed -> documented default) so the
                 // settings snapshot reports them and every later write keeps them.
-                let mut root_preferences =
-                    settings_root::root_preferences_from_preference(&text);
+                let mut root_preferences = settings_root::root_preferences_from_preference(&text);
                 // Local Quick Properties customization: a present leaf must be
                 // the exact shape this build writes. An untrusted leaf makes
                 // the whole customization untrusted — fall back to the default,

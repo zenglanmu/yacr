@@ -55,7 +55,10 @@ fn quick_properties_customization_defaults_to_every_supported_type_and_key() {
             .types
             .get(type_key)
             .unwrap_or_else(|| panic!("{type_key} is enabled by default"));
-        assert_eq!(keys, &view.candidate_keys, "{type_key} keeps the 24-key default");
+        assert_eq!(
+            keys, &view.candidate_keys,
+            "{type_key} keeps the 24-key default"
+        );
     }
     // The key is in the closed table exactly once and parses from its wire key.
     assert_eq!(
@@ -72,7 +75,10 @@ fn quick_properties_customization_defaults_to_every_supported_type_and_key() {
         1
     );
     assert_eq!(key.key(), "quickPropertiesCustomization");
-    assert_eq!(CadSettingKey::parse("quickPropertiesCustomization"), Some(key));
+    assert_eq!(
+        CadSettingKey::parse("quickPropertiesCustomization"),
+        Some(key)
+    );
 }
 
 #[test]
@@ -169,7 +175,10 @@ fn invalid_quick_properties_customization_writes_are_refused_without_writing() {
                 CadSettingValue::Bool(true),
             )
             .expect_err("a non-text value is refused");
-        assert!(error.to_string().contains("settings.invalid_value"), "{error}");
+        assert!(
+            error.to_string().contains("settings.invalid_value"),
+            "{error}"
+        );
     }
     assert!(persisted(&config).is_none(), "nothing was written");
     let view = core.quick_properties_customization_view();

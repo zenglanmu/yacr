@@ -6,9 +6,9 @@
 //! importer — no second writer or reader.
 
 use super::*;
+use crate::tests_multileader_fixtures::{export_db, import_bytes, read_dxf};
 use acadrust::{CadDocument, DxfWriter};
 use cad_db::{DrawingDatabase, MLeaderStyle};
-use crate::tests_multileader_fixtures::{export_db, import_bytes, read_dxf};
 
 fn approx(a: f64, b: f64) -> bool {
     (a - b).abs() < 1e-9
@@ -186,9 +186,7 @@ fn an_unreferenced_extended_style_is_written_and_reimported() {
         .objects
         .values()
         .find_map(|object| match object {
-            acadrust::objects::ObjectType::MultiLeaderStyle(style)
-                if style.name == "Standard" =>
-            {
+            acadrust::objects::ObjectType::MultiLeaderStyle(style) if style.name == "Standard" => {
                 Some(style)
             }
             _ => None,

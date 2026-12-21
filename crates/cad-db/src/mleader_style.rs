@@ -486,7 +486,10 @@ mod tests {
         style.scale_factor = 2.5;
         let resolved = style.resolved("Standard".to_string(), StyleId(0), None);
         assert!(!resolved.values.enable_landing);
-        assert!(resolved.values.enable_dogleg, "dogleg stays the creation constant");
+        assert!(
+            resolved.values.enable_dogleg,
+            "dogleg stays the creation constant"
+        );
         assert!(approx(resolved.values.scale_factor, 2.5));
         // A corrupt scale normalises to the pinned default, never divides by zero.
         style.scale_factor = 0.0;

@@ -480,7 +480,10 @@ pub(crate) fn mleaderstyle_modify_writes_every_extended_field_and_refuses_bad_va
         },
     )
     .expect("MLEADERSTYLE MODIFY extended");
-    let row = drawing(&app).mleader_style_by_name("Fancy").unwrap().clone();
+    let row = drawing(&app)
+        .mleader_style_by_name("Fancy")
+        .unwrap()
+        .clone();
     assert_eq!(row.leader_color.index, Some(3));
     assert_eq!(row.leader_linetype, "ByLayer");
     assert_eq!(row.leader_lineweight, "0.50");
@@ -520,7 +523,11 @@ pub(crate) fn mleaderstyle_modify_writes_every_extended_field_and_refuses_bad_va
         ("BLOCK_CONNECTION", "2", "mleaderstyle.value_range"),
         ("BLOCK_NAME", "MISSING", "mleaderstyle.unknown_block"),
         ("ARROWHEAD_BLOCK", "MISSING", "mleaderstyle.unknown_block"),
-        ("LEADER_LINETYPE", "MISSING", "mleaderstyle.unknown_linetype"),
+        (
+            "LEADER_LINETYPE",
+            "MISSING",
+            "mleaderstyle.unknown_linetype",
+        ),
         ("LEADER_LINEWEIGHT", "nope", "mleaderstyle.value_lineweight"),
     ] {
         let error = mleader_command(
@@ -535,7 +542,11 @@ pub(crate) fn mleaderstyle_modify_writes_every_extended_field_and_refuses_bad_va
         let text = format!("{error}");
         assert!(text.contains(code), "{field}={value}: {text}");
         assert_eq!(revision(&app), before_revision, "{field}=\"{value}\" wrote");
-        assert_eq!(undo_depth(&app), before_undo, "{field}=\"{value}\" added undo");
+        assert_eq!(
+            undo_depth(&app),
+            before_undo,
+            "{field}=\"{value}\" added undo"
+        );
     }
 
     // NEW copies every extended column from the base row.

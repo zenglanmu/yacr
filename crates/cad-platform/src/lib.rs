@@ -54,8 +54,8 @@ pub trait FontLoader {
     }
 }
 
-mod font_keys;
 pub mod directory;
+mod font_keys;
 pub mod fonts;
 pub mod images;
 pub mod named_file;

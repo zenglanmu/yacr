@@ -1,9 +1,9 @@
 #![allow(unused_imports, unused_macros)]
 use super::*;
-use acadrust::objects::{BlockContentConnectionType as StyleBlockConnection, Dictionary};
-use cad_db::{DrawingDatabase, MLeaderStyle as DbMLeaderStyle};
 use crate::export::report::{ExportDiagnostic, ExportOutcome, ExportReport};
 use crate::export::tables::lineweight_code;
+use acadrust::objects::{BlockContentConnectionType as StyleBlockConnection, Dictionary};
+use cad_db::{DrawingDatabase, MLeaderStyle as DbMLeaderStyle};
 
 /// Write every stored `MLEADERSTYLE` row as a real `MLEADERSTYLE` object in the
 /// `ACAD_MLEADERSTYLE` dictionary — including rows no MULTILEADER references, so
@@ -97,12 +97,7 @@ fn mleader_style_record(
 ) -> MultiLeaderStyle {
     let mut record = MultiLeaderStyle::new(style.name.trim());
     record.path_type = style_path_type(style.path_type);
-    record.line_color = acad_style_color(
-        &style.leader_color,
-        "leader-line",
-        &style.name,
-        report,
-    );
+    record.line_color = acad_style_color(&style.leader_color, "leader-line", &style.name, report);
     record.line_type_handle =
         resolve_linetype_handle(doc, &style.leader_linetype, &style.name, report);
     record.line_weight = LineWeight::from_value(lineweight_code(&style.leader_lineweight));
@@ -110,8 +105,13 @@ fn mleader_style_record(
     record.enable_dogleg = true;
     record.landing_distance = style.dogleg_length;
     record.landing_gap = style.landing_gap;
-    record.arrowhead_handle =
-        resolve_block_handle(doc, &style.arrowhead_block, &style.name, "arrowhead", report);
+    record.arrowhead_handle = resolve_block_handle(
+        doc,
+        &style.arrowhead_block,
+        &style.name,
+        "arrowhead",
+        report,
+    );
     record.arrowhead_size = style.arrowhead_size;
     record.content_type = StyleContentType::from(style.content_type);
     record.text_style_handle = Some(text_style_handle);
@@ -141,8 +141,7 @@ fn mleader_style_record(
     // The style object's direction enum lives in `acadrust::objects`, a
     // different type from the entity's `acadrust::entities` mirror imported by
     // the parent module.
-    record.text_attachment_direction =
-        acadrust::objects::TextAttachmentDirectionType::Horizontal;
+    record.text_attachment_direction = acadrust::objects::TextAttachmentDirectionType::Horizontal;
     record
 }
 

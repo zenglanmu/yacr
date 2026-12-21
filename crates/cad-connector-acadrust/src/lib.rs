@@ -452,6 +452,8 @@ mod tests_display_multileader;
 #[cfg(test)]
 mod tests_display_table_extended;
 #[cfg(test)]
+mod tests_mleader_style_extended;
+#[cfg(test)]
 mod tests_multileader_adversarial;
 #[cfg(test)]
 mod tests_multileader_collect_roundtrip;
@@ -463,8 +465,6 @@ mod tests_multileader_export;
 mod tests_multileader_fixtures;
 #[cfg(test)]
 mod tests_multileader_line_edit_roundtrip;
-#[cfg(test)]
-mod tests_mleader_style_extended;
 #[cfg(test)]
 mod tests_table_export;
 #[cfg(test)]

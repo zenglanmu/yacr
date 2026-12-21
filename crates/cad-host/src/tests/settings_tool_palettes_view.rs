@@ -34,7 +34,11 @@ fn payload(style: &str, size: &str, apply_to: &str) -> String {
 #[test]
 fn tool_palettes_view_is_one_closed_key_with_the_documented_default() {
     let key = CadSettingKey::ToolPalettesView;
-    assert_eq!(CadSettingKey::ALL.len(), 58, "one writable key per contract");
+    assert_eq!(
+        CadSettingKey::ALL.len(),
+        58,
+        "one writable key per contract"
+    );
     assert_eq!(
         CadSettingKey::ALL
             .into_iter()
@@ -128,7 +132,11 @@ fn a_valid_write_persists_the_root_leaf_and_survives_reload_and_other_writes() {
         reloaded.settings().tool_palettes_view,
         core.settings().tool_palettes_view
     );
-    reloaded.controller.borrow_mut().new_blank_document().unwrap();
+    reloaded
+        .controller
+        .borrow_mut()
+        .new_blank_document()
+        .unwrap();
     reloaded.note_document_replaced();
     assert_eq!(
         reloaded.settings().tool_palettes_view,
