@@ -36,6 +36,7 @@ pub mod protocol;
 pub mod purge;
 pub mod scene;
 pub mod session;
+pub mod sheet_set;
 pub mod shell;
 pub mod texture;
 
@@ -80,6 +81,12 @@ pub use plot_style::{
 pub use purge::{
     PurgeCandidateKind, PurgeCandidateRow, PurgeCandidatesResponse, PURGE_CANDIDATES_KIND,
     PURGE_CANDIDATES_UNSUPPORTED,
+};
+pub use sheet_set::{
+    SheetSetCustomPropertyRow, SheetSetFileReferenceRow, SheetSetNodeRow, SheetSetProjectRow,
+    SheetSetPropertyRow, SheetSetReferenceRow, SheetSetResponse, SheetSetSheetRow,
+    SheetSetSheetViewRow, SheetSetSubsetRow, SHEET_SET_INVALID_ANSWER, SHEET_SET_KIND,
+    SHEET_SET_MAX_BYTES, SHEET_SET_UNSUPPORTED,
 };
 
 pub use i18n::{

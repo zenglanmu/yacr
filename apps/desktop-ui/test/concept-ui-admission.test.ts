@@ -22,6 +22,7 @@ import {
   componentDefineCommand,
   componentInsertCommand,
   componentMakeUniqueCommand,
+  componentReplaceCommand,
 } from '../src/domains/concept/components.ts';
 import {
   guideStyleColorCommand,
@@ -97,6 +98,8 @@ test('every concept tray action reaches cad_command exactly once', async () => {
     componentInsertCommand('Cabin Two'),
     componentDefineCommand('Cabin'),
     componentMakeUniqueCommand(),
+    componentReplaceCommand('Widget'),
+    componentReplaceCommand('Cabin Two'),
     // Styles and the guide/edge writes.
     styleCommand('WIREFRAME'),
     styleCommand('SHADED'),

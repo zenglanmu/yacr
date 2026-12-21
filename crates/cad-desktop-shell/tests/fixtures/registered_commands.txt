@@ -59,4 +59,5 @@ cad_page_setups
 cad_purge_candidates
 cad_plot_style_table
 cad_designcenter_folder
+cad_sheet_set
 cad_dsd

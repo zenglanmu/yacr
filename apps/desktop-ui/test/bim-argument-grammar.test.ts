@@ -37,6 +37,19 @@ test('DOOR/WINDOW keep their exact arity', () => {
   assert.equal(parse('WINDOW', '0.5 1.2 1.5'), false);
 });
 
+test('OPENING keeps the WINDOW arity and refuses non-rectangular profiles', () => {
+  assert.equal(parse('OPENING', '0.5 0.2 0.6 0.0'), true);
+  assert.equal(parse('OPENING', '-1 +2 1.25 -0.5'), true);
+  assert.equal(parse('OPENING', '0.5 0.2 0.6'), false);
+  assert.equal(parse('OPENING', '0.5 0.2 0.6 0.0 0.1'), false);
+  assert.equal(parse('OPENING', '0.5 0.2 0.6 nope'), false);
+  // Shaped/arched/elliptical/custom profiles are not modelled yet: a profile
+  // keyword is outside the rectangular grammar, never reinterpreted.
+  assert.equal(parse('OPENING', '0.5 0.2 0.6 0.0 ARCH'), false);
+  assert.equal(parse('OPENING', '0.5 0.2 0.6 0.0 ELLIPSE'), false);
+  assert.equal(parse('OPENING', '0.5 0.2 0.6 0.0 PROFILE'), false);
+});
+
 test('LEVEL/GRIDLINE take a numeric prefix and an optional name', () => {
   assert.equal(parse('LEVEL', '3'), true);
   assert.equal(parse('LEVEL', '3 Level 1'), true);

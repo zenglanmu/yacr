@@ -10,6 +10,7 @@
 // * `FLOOR|ROOF [thickness]`
 // * `DOOR <offset> <width> <height>`
 // * `WINDOW <offset> <width> <height> <sill>`
+// * `OPENING <offset> <width> <height> <sill>` (rectangular hosted opening; no leaf)
 // * `LEVEL <elevation> [name]`
 // * `LEVELEDIT <name> ELEVATION <value>|NAME <new-name>|DELETE`
 // * `GRIDLINE <x1> <y1> <x2> <y2> [name]`
@@ -61,6 +62,12 @@ export const ARCHITECTURE_ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpe
     },
   }),
   WINDOW: Object.freeze({
+    parse: (argument: string) => {
+      const parts = tokens(argument);
+      return parts.length === 4 && parts.every(isSignedDecimal);
+    },
+  }),
+  OPENING: Object.freeze({
     parse: (argument: string) => {
       const parts = tokens(argument);
       return parts.length === 4 && parts.every(isSignedDecimal);

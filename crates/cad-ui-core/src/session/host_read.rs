@@ -46,6 +46,7 @@ use crate::param::ParamListResponse;
 use crate::plot_style::{PlotStyleTableResponse, PLOT_STYLE_TABLE_UNSUPPORTED};
 use crate::purge::PurgeCandidatesResponse;
 use crate::scene::ScenesResponse;
+use crate::sheet_set::{SheetSetResponse, SHEET_SET_MAX_BYTES, SHEET_SET_UNSUPPORTED};
 use crate::texture::TexturesResponse;
 
 use super::wire::QueueReads;
@@ -94,6 +95,9 @@ impl CadSession {
                 Ok(HostReadAnswer::PlotStyleTable(self.plot_style_table(path)?))
             }
             HostReadRequest::Dsd { path } => Ok(HostReadAnswer::Dsd(self.dsd(path)?)),
+            HostReadRequest::SheetSet { path } => {
+                Ok(HostReadAnswer::SheetSet(self.sheet_set(path)?))
+            }
             HostReadRequest::DesignCenterFolder { path } => Ok(HostReadAnswer::DesignCenterFolder(
                 self.design_center_folder(path)?,
             )),
@@ -280,6 +284,61 @@ impl CadSession {
         Ok(DsdResponse::from_document(trimmed, document))
     }
 
+    /// Inspect one user-named `.dst` sheet set, read-only.
+    ///
+    /// The session owns the path checks and the stable refusal codes but stays
+    /// filesystem-free: [`cad_host::HostResources::read_named_file`] supplies the
+    /// bytes (a carrier with no filesystem answers `Unavailable`, reported as
+    /// [`SHEET_SET_UNSUPPORTED`]), and `cad_app::sheet_set` parses them with
+    /// acadrust's `sheet_set` codec. Nothing is written to the drawing or the
+    /// DST, no referenced drawing or template is opened, nothing is published,
+    /// the drawing's revision/history is untouched and the answer carries
+    /// `readOnly: true`.
+    pub fn sheet_set(&self, path: &str) -> Result<SheetSetResponse, String> {
+        let trimmed = path.trim();
+        if trimmed.is_empty() {
+            return Err("sheetset.invalid_path: no sheet set path was given".into());
+        }
+        if trimmed.chars().any(char::is_control) {
+            return Err(
+                "sheetset.invalid_path: the sheet set path contains a control character".into(),
+            );
+        }
+        let is_dst = {
+            let name = trimmed.rsplit(['/', '\\']).next().unwrap_or(trimmed);
+            name.to_ascii_lowercase().ends_with(".dst")
+        };
+        if !is_dst {
+            return Err(format!(
+                "sheetset.unsupported_format: `{trimmed}` is not a .dst sheet set file path"
+            ));
+        }
+        let bytes = match self.core.resources.read_named_file(Path::new(trimmed)) {
+            Ok(bytes) => bytes,
+            Err(NamedFileError::Unavailable) => {
+                return Err(format!(
+                    "{SHEET_SET_UNSUPPORTED} (this host has no filesystem for a user-named \
+                     file; no sheet set was read)"
+                ))
+            }
+            Err(NamedFileError::Missing(reason)) => {
+                return Err(format!("sheetset.not_found: {trimmed}: {reason}"))
+            }
+            Err(NamedFileError::Unreadable(reason)) => {
+                return Err(format!("sheetset.unreadable: {trimmed}: {reason}"))
+            }
+        };
+        if bytes.len() > SHEET_SET_MAX_BYTES {
+            return Err(format!(
+                "sheetset.too_large: {trimmed} is {} bytes; the limit is \
+                 {SHEET_SET_MAX_BYTES} bytes",
+                bytes.len()
+            ));
+        }
+        let inspection = cad_app::sheet_set::inspect_sheet_set(trimmed, &bytes)?;
+        Ok(SheetSetResponse::from_inspection(trimmed, inspection))
+    }
+
     /// List one user-named local folder for the DesignCenter Folders view,
     /// read-only and bounded.
     ///
@@ -371,17 +430,7 @@ impl HostReads for QueueReads<'_> {
     }
 }
 
-/// `cad_bim_query`: one filtered, paged BIM query with its summary.
-///
-/// The arguments are the decoded wire fields (`filter`, `offset`, `limit`); the
-/// filter's `value.kind` is validated when the request reaches the host, whose
-/// answer carries the explicit `bim.filter.unsupported_value` refusal when the
-/// kind is unknown. `limit: 0` answers only the total — and still the summary.
-///
-/// The match stays explicit per kind: adding a kind makes this an
-/// exhaustive-match error instead of letting it be answered as BIM. A host that
-/// returns the wrong kind is a transport fault, refused by the same stable
-/// marker as an unknown request kind.
+/// `cad_bim_query`: one filtered, paged BIM query with its summary; a wrong-kind host answer is refused by the unknown-kind marker.
 pub fn bim_query(
     reads: &dyn HostReads,
     filter: BimFilterWire,
@@ -410,6 +459,7 @@ pub fn bim_query(
         | HostReadAnswer::PageSetups(_)
         | HostReadAnswer::PurgeCandidates(_)
         | HostReadAnswer::DesignCenterFolder(_)
+        | HostReadAnswer::SheetSet(_)
         | HostReadAnswer::PlotStyleTable(_)
         | HostReadAnswer::Dsd(_) => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a BIM query"
@@ -417,12 +467,7 @@ pub fn bim_query(
     }
 }
 
-/// `cad_param_list`: the document-level parameter list under the active
-/// configuration (ADR-0043 P1).
-///
-/// One request-carrying read over the shared seam; the session's handler is
-/// [`CadSession::param_list`]. A host that answers a different kind is a
-/// transport fault and is refused by the same marker as an unknown request kind.
+/// `cad_param_list`: the document-level parameter list under the active configuration (ADR-0043 P1).
 pub fn param_list(reads: &dyn HostReads) -> Result<ParamListResponse, String> {
     match reads.host_read(&HostReadRequest::ParamList)? {
         HostReadAnswer::ParamList(response) => Ok(response),
@@ -442,6 +487,7 @@ pub fn param_list(reads: &dyn HostReads) -> Result<ParamListResponse, String> {
         | HostReadAnswer::PageSetups(_)
         | HostReadAnswer::PurgeCandidates(_)
         | HostReadAnswer::DesignCenterFolder(_)
+        | HostReadAnswer::SheetSet(_)
         | HostReadAnswer::PlotStyleTable(_)
         | HostReadAnswer::Dsd(_) => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a parameter list"
@@ -474,6 +520,7 @@ pub fn action_recorder(reads: &dyn HostReads) -> Result<ActionRecorderSnapshot, 
         | HostReadAnswer::PageSetups(_)
         | HostReadAnswer::PurgeCandidates(_)
         | HostReadAnswer::DesignCenterFolder(_)
+        | HostReadAnswer::SheetSet(_)
         | HostReadAnswer::PlotStyleTable(_)
         | HostReadAnswer::Dsd(_) => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to an action-recorder read"
@@ -481,13 +528,7 @@ pub fn action_recorder(reads: &dyn HostReads) -> Result<ActionRecorderSnapshot, 
     }
 }
 
-/// `cad_mechanical_tree`: the mechanical profile's bounded FeatureManager tree.
-///
-/// One request-carrying read over the shared seam; the session's handler is
-/// [`CadSession::mechanical_tree`]. A carrier without a tree lane answers its own
-/// `unsupported-runtime: mechanicalTree` refusal, never an empty tree. A host
-/// that answers a different kind is a transport fault and is refused by the same
-/// marker as an unknown request kind.
+/// `cad_scenes`: the open document's persisted scenes; a wrong-kind host answer is refused by the unknown-kind marker.
 pub fn scenes(reads: &dyn HostReads) -> Result<ScenesResponse, String> {
     match reads.host_read(&HostReadRequest::Scenes)? {
         HostReadAnswer::Scenes(response) => Ok(response),
@@ -507,6 +548,7 @@ pub fn scenes(reads: &dyn HostReads) -> Result<ScenesResponse, String> {
         | HostReadAnswer::PageSetups(_)
         | HostReadAnswer::PurgeCandidates(_)
         | HostReadAnswer::DesignCenterFolder(_)
+        | HostReadAnswer::SheetSet(_)
         | HostReadAnswer::PlotStyleTable(_)
         | HostReadAnswer::Dsd(_) => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a scenes read"
@@ -514,6 +556,7 @@ pub fn scenes(reads: &dyn HostReads) -> Result<ScenesResponse, String> {
     }
 }
 
+/// `cad_mechanical_tree`: the mechanical profile's bounded FeatureManager tree.
 pub fn mechanical_tree(reads: &dyn HostReads) -> Result<MechanicalTreeResponse, String> {
     match reads.host_read(&HostReadRequest::MechanicalTree)? {
         HostReadAnswer::MechanicalTree(response) => Ok(response),
@@ -533,6 +576,7 @@ pub fn mechanical_tree(reads: &dyn HostReads) -> Result<MechanicalTreeResponse, 
         | HostReadAnswer::PageSetups(_)
         | HostReadAnswer::PurgeCandidates(_)
         | HostReadAnswer::DesignCenterFolder(_)
+        | HostReadAnswer::SheetSet(_)
         | HostReadAnswer::PlotStyleTable(_)
         | HostReadAnswer::Dsd(_) => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a mechanical tree"
@@ -564,6 +608,7 @@ pub fn display(reads: &dyn HostReads) -> Result<DisplayResponse, String> {
         | HostReadAnswer::PageSetups(_)
         | HostReadAnswer::PurgeCandidates(_)
         | HostReadAnswer::DesignCenterFolder(_)
+        | HostReadAnswer::SheetSet(_)
         | HostReadAnswer::PlotStyleTable(_)
         | HostReadAnswer::Dsd(_) => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a display read"
@@ -595,6 +640,7 @@ pub fn outliner(reads: &dyn HostReads) -> Result<OutlinerResponse, String> {
         | HostReadAnswer::PageSetups(_)
         | HostReadAnswer::PurgeCandidates(_)
         | HostReadAnswer::DesignCenterFolder(_)
+        | HostReadAnswer::SheetSet(_)
         | HostReadAnswer::PlotStyleTable(_)
         | HostReadAnswer::Dsd(_) => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to an outliner read"
@@ -626,6 +672,7 @@ pub fn match_photo(reads: &dyn HostReads) -> Result<MatchPhotoResponse, String> 
         | HostReadAnswer::PageSetups(_)
         | HostReadAnswer::PurgeCandidates(_)
         | HostReadAnswer::DesignCenterFolder(_)
+        | HostReadAnswer::SheetSet(_)
         | HostReadAnswer::PlotStyleTable(_)
         | HostReadAnswer::Dsd(_) => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a match-photo read"
@@ -657,6 +704,7 @@ pub fn overlays(reads: &dyn HostReads) -> Result<OverlaysResponse, String> {
         | HostReadAnswer::PageSetups(_)
         | HostReadAnswer::PurgeCandidates(_)
         | HostReadAnswer::DesignCenterFolder(_)
+        | HostReadAnswer::SheetSet(_)
         | HostReadAnswer::PlotStyleTable(_)
         | HostReadAnswer::Dsd(_) => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to an overlays read"
@@ -702,6 +750,7 @@ pub fn materials(reads: &dyn HostReads) -> Result<MaterialsResponse, String> {
         | HostReadAnswer::PageSetups(_)
         | HostReadAnswer::PurgeCandidates(_)
         | HostReadAnswer::DesignCenterFolder(_)
+        | HostReadAnswer::SheetSet(_)
         | HostReadAnswer::PlotStyleTable(_)
         | HostReadAnswer::Dsd(_) => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a materials read"
@@ -724,11 +773,6 @@ pub fn capture(reads: &dyn HostReads) -> Result<CaptureResponse, String> {
 }
 
 /// `cad_layer_states`: the session's saved named layer states and the store cap.
-///
-/// One request-carrying read over the shared seam; the session's handler is
-/// [`CadSession::layer_states`]. A carrier without a lane answers its own
-/// `unsupported-runtime: layerStates` refusal, never an empty list that would
-/// read as "this session has no layer states".
 pub fn layer_states(reads: &dyn HostReads) -> Result<LayerStatesResponse, String> {
     match reads.host_read(&HostReadRequest::LayerStates)? {
         HostReadAnswer::LayerStates(response) => Ok(response),
@@ -748,6 +792,7 @@ pub fn layer_states(reads: &dyn HostReads) -> Result<LayerStatesResponse, String
         | HostReadAnswer::PageSetups(_)
         | HostReadAnswer::PurgeCandidates(_)
         | HostReadAnswer::DesignCenterFolder(_)
+        | HostReadAnswer::SheetSet(_)
         | HostReadAnswer::PlotStyleTable(_)
         | HostReadAnswer::Dsd(_) => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a layer-states read"
@@ -756,11 +801,6 @@ pub fn layer_states(reads: &dyn HostReads) -> Result<LayerStatesResponse, String
 }
 
 /// `cad_page_setups`: the drawing's named page-setup library and the store cap.
-///
-/// One request-carrying read over the shared seam; the session's handler is
-/// [`CadSession::page_setups`]. A carrier without a lane answers its own
-/// `unsupported-runtime: pageSetups` refusal, never an empty list that would
-/// read as "this drawing has no named page setups".
 pub fn page_setups(reads: &dyn HostReads) -> Result<PageSetupsResponse, String> {
     match reads.host_read(&HostReadRequest::PageSetups)? {
         HostReadAnswer::PageSetups(response) => Ok(response),
@@ -780,6 +820,7 @@ pub fn page_setups(reads: &dyn HostReads) -> Result<PageSetupsResponse, String> 
         | HostReadAnswer::LayerStates(_)
         | HostReadAnswer::PurgeCandidates(_)
         | HostReadAnswer::DesignCenterFolder(_)
+        | HostReadAnswer::SheetSet(_)
         | HostReadAnswer::PlotStyleTable(_)
         | HostReadAnswer::Dsd(_) => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a page-setups read"
@@ -802,13 +843,7 @@ pub fn capture_full(reads: &dyn HostReads) -> Result<CaptureResponse, String> {
     }
 }
 
-/// `cad_purge_candidates`: the open drawing's named objects in the eight
-/// categories `PURGE` can remove, with purgeability and stable refusal codes.
-///
-/// One request-carrying read over the shared seam; the session's handler is
-/// [`CadSession::purge_candidates`]. A carrier without a lane answers its own
-/// `unsupported-runtime: purgeCandidates` refusal, never an empty list that
-/// would read as "this drawing has nothing to purge".
+/// `cad_purge_candidates`: the open drawing's named objects in the eight categories `PURGE` can remove.
 pub fn purge_candidates(reads: &dyn HostReads) -> Result<PurgeCandidatesResponse, String> {
     match reads.host_read(&HostReadRequest::PurgeCandidates)? {
         HostReadAnswer::PurgeCandidates(response) => Ok(response),
@@ -828,6 +863,7 @@ pub fn purge_candidates(reads: &dyn HostReads) -> Result<PurgeCandidatesResponse
         | HostReadAnswer::LayerStates(_)
         | HostReadAnswer::PageSetups(_)
         | HostReadAnswer::DesignCenterFolder(_)
+        | HostReadAnswer::SheetSet(_)
         | HostReadAnswer::PlotStyleTable(_)
         | HostReadAnswer::Dsd(_) => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a purge-candidates read"
@@ -835,13 +871,7 @@ pub fn purge_candidates(reads: &dyn HostReads) -> Result<PurgeCandidatesResponse
     }
 }
 
-/// `cad_plot_style_table`: read-only inspection of one user-named `.ctb`/`.stb`
-/// plot style table file.
-///
-/// One request-carrying read over the shared seam; the session's handler is
-/// [`CadSession::plot_style_table`]. A carrier with no filesystem answers its
-/// own `unsupported-runtime: plotStyleTable` refusal, never an empty table
-/// that would read as "the file has no entries".
+/// `cad_plot_style_table`: read-only inspection of one user-named `.ctb`/`.stb` plot style table file.
 pub fn plot_style_table(
     reads: &dyn HostReads,
     path: &str,
@@ -867,19 +897,26 @@ pub fn plot_style_table(
         | HostReadAnswer::PageSetups(_)
         | HostReadAnswer::PurgeCandidates(_)
         | HostReadAnswer::DesignCenterFolder(_)
+        | HostReadAnswer::SheetSet(_)
         | HostReadAnswer::Dsd(_) => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a plot-style-table read"
         )),
     }
 }
 
-/// `cad_designcenter_folder`: read-only, bounded listing of one user-named local
-/// folder.
-///
-/// One request-carrying read over the shared seam; the session's handler is
-/// [`CadSession::design_center_folder`]. A carrier with no filesystem answers its
-/// own `unsupported-runtime: designCenterFolder` refusal, never an empty folder
-/// that would read as "this folder has no files".
+/// `cad_sheet_set`: read-only inspection of one user-named `.dst` sheet set.
+pub fn sheet_set(reads: &dyn HostReads, path: &str) -> Result<SheetSetResponse, String> {
+    match reads.host_read(&HostReadRequest::SheetSet {
+        path: path.to_string(),
+    })? {
+        HostReadAnswer::SheetSet(response) => Ok(response),
+        _ => Err(format!(
+            "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a sheet-set read"
+        )),
+    }
+}
+
+/// `cad_designcenter_folder`: read-only, bounded listing of one user-named local folder.
 pub fn design_center_folder(
     reads: &dyn HostReads,
     path: &str,
@@ -904,6 +941,7 @@ pub fn design_center_folder(
         | HostReadAnswer::LayerStates(_)
         | HostReadAnswer::PageSetups(_)
         | HostReadAnswer::PurgeCandidates(_)
+        | HostReadAnswer::SheetSet(_)
         | HostReadAnswer::PlotStyleTable(_)
         | HostReadAnswer::Dsd(_) => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a design-center \
@@ -912,13 +950,7 @@ pub fn design_center_folder(
     }
 }
 
-/// `cad_dsd`: read-only inspection of one user-named `.dsd` Publish sheet-list
-/// file.
-///
-/// One request-carrying read over the shared seam; the session's handler is
-/// [`CadSession::dsd`]. A carrier with no filesystem answers its own
-/// `unsupported-runtime: dsd` refusal, never an empty sheet list that would
-/// read as "the file has no sheets".
+/// `cad_dsd`: read-only inspection of one user-named `.dsd` Publish sheet-list file.
 pub fn dsd(reads: &dyn HostReads, path: &str) -> Result<DsdResponse, String> {
     match reads.host_read(&HostReadRequest::Dsd {
         path: path.to_string(),
@@ -941,6 +973,7 @@ pub fn dsd(reads: &dyn HostReads, path: &str) -> Result<DsdResponse, String> {
         | HostReadAnswer::PageSetups(_)
         | HostReadAnswer::PurgeCandidates(_)
         | HostReadAnswer::DesignCenterFolder(_)
+        | HostReadAnswer::SheetSet(_)
         | HostReadAnswer::PlotStyleTable(_) => Err(format!(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a dsd read"
         )),

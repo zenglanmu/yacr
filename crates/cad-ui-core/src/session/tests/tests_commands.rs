@@ -49,6 +49,7 @@ mod measure_interval;
 mod mleader_arguments;
 mod modify_arguments;
 mod orbit;
+mod opening_arguments;
 mod paint_arguments;
 mod paper_arguments;
 mod paper_table_arguments;

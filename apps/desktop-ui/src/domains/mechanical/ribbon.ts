@@ -10,13 +10,16 @@
 // A tool is wired only when the kernel has it:
 //
 //   * the sketch/annotation/solid/edit commands this build really runs
-//     (`LINE` … `EXTRUDE`, `CHAMFEREDGE`, `MASSPROP`, the typed view commands,
-//     `INSERTCOMPONENT`/`MATE`, `MAKEDRAWING`/`DRAWBOM`) keep their stable token
-//     and therefore pass the one shared admission;
-//   * revolve/sweep/loft/fillet-edge/hole/pattern/shell, some sketch relations,
-//     and the drawing views/annotations with no producer are
-//     `RibbonPendingItem`s with their own sentence, never clickable fake
-//     buttons.
+//     (`LINE` … `EXTRUDE`, `REVOLVE`, `SWEEP`, `LOFT`, `THICKEN`, the seven
+//     exact primitives, `CHAMFEREDGE`/`FILLETEDGE`/`SHELLBOX`, `MASSPROP`, the
+//     typed view commands, `INSERTCOMPONENT`/`MATE`/`REPLACECOMPONENT`,
+//     `MAKEDRAWING`/`DRAWBOM`, `DRAWVIEW` and the paper annotation commands)
+//     keep their stable token and therefore pass the one shared admission;
+//   * only the two tools with no kernel operation left are
+//     `RibbonPendingItem`s with their own sentence: `mechanical.pierce` (the
+//     unsupported pierce relation) and `mechanical.new_part` (no standalone
+//     part file; assembly components are block references). They are never
+//     clickable fake buttons.
 //
 // No profile enables a command (ADR-0053 D5): a wired row is still disabled when
 // the document or carrier cannot service it.
@@ -223,6 +226,10 @@ const DRAWING_ANNOTATE = panel('mechanical.drawing.annotate', 'mechanical.panel.
   { id: 'mechanical.qleader', labelKey: 'draw.kind.qleader', icon: 'pencil', command: 'QLEADER' },
   { id: 'mechanical.drawing_smart_dimension', labelKey: 'drawing.item.smart_dimension', icon: 'dimlinear', command: 'DRAWSMARTDIM', hintKey: 'drawing.item.smart_dimension.hint' },
   { id: 'mechanical.model_items', labelKey: 'drawing.item.model_items', icon: 'list', command: 'DRAWMODELITEMS', hintKey: 'drawing.item.model_items.hint' },
+  // The paper symbols: the row opens the Symbols panel, which owns the paper
+  // coordinates/text and dispatches `BALLOON`/`DATUMFEATURE`/`GEOMTOL`/
+  // `SURFACEFINISH`/`HOLECALLOUT`.
+  { id: 'mechanical.drawing_symbols', labelKey: 'drawing.panel.symbols', icon: 'check', action: SHELL_ACTIONS.drawingSymbols },
 ]);
 
 const DRAWING_BOM = panel('mechanical.drawing.bom', 'drawing.panel.bom', [

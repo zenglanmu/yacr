@@ -5,10 +5,11 @@
 // one funnel the band/menu use. The table never invents an acceptance.
 //
 // The official table assigns Offset to **F** and Orbit to **O** (the brief's
-// "O = Offset" is not the reference mapping). Keys with no working kernel tool
-// still resolve to the closest stable command id — PRESSPULL/MATERIALS are
-// explicit host refusals, never silent no-ops. Keys with no honest command at
-// all (Image Igloo, Back Edges) are not in the table.
+// "O = Offset" is not the reference mapping). Every key here resolves to a real
+// command dispatched through the shared funnel, never a silent no-op:
+// `PRESSPULL` pushes/pulls a closed profile into an exact solid (or moves an
+// existing body face) and `MATERIALS` reports the document materials. Keys with
+// no honest command at all (Image Igloo, Back Edges) are not in the table.
 import type { AcceleratorContext } from '../../commands/accelerators.ts';
 
 /** The command a plain SketchUp key means, or `null`. */

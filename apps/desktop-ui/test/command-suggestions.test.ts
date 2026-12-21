@@ -78,10 +78,12 @@ test('autocomplete marks supported commands and never injects unknown ids', () =
   assert.equal(layer.find(suggestion => suggestion.id === 'LAYER').supported, true);
   const open = filterCommandSuggestions('open');
   // Wave 17-24 adds names that contain OPEN (OPENDWFMARKUP, ...OPEN palettes);
-  // the exact/prefix OPEN still ranks first, then the catalog order.
+  // the exact/prefix OPEN matches (including the BIM `OPENING` row) rank
+  // first alphabetically, then the mid-string ...OPEN rows; the default limit
+  // of 8 cuts after OLEOPEN.
   assert.deepEqual(open.map(suggestion => suggestion.id), [
-    'OPEN', 'OPENDWFMARKUP', 'ACTIVITYINSIGHTSOPEN', 'ASSISTANTOPEN',
-    'MATBROWSEROPEN', 'MATEDITOROPEN', 'OLEOPEN', 'XOPEN',
+    'OPEN', 'OPENDWFMARKUP', 'OPENING', 'ACTIVITYINSIGHTSOPEN', 'ASSISTANTOPEN',
+    'MATBROWSEROPEN', 'MATEDITOROPEN', 'OLEOPEN',
   ]);
   assert.equal(open[0].supported, true);
   assert.deepEqual(filterCommandSuggestions('zzz'), []);
@@ -277,7 +279,7 @@ test('every chrome-local selector is admitted without the host vocabulary and ha
   // that same state, PROPERTIESCLOSE closes the properties window and LAYERCLOSE
   // closes the layers palette. All nine are answered by the chrome before the
   // router and none needs a document.
-  assert.deepEqual([...LOCAL_CHROME_COMMANDS].sort(), ['-TOOLBAR', 'ABOUT', 'ADCCLOSE', 'ADCENTER', 'ADCNAVIGATE', 'CLASSICGROUP', 'CLASSICIMAGE', 'CLASSICINSERT', 'CLASSICLAYER', 'CLASSICXREF', 'CLEANSCREENOFF', 'CLEANSCREENON', 'COMMANDLINE', 'COMMANDLINEHIDE', 'DDPTYPE', 'DOMAIN', 'DSETTINGS', 'DYNMODE', 'DYNPROMPT', 'EXTERNALREFERENCES', 'EXTERNALREFERENCESCLOSE', 'FILETAB', 'FILETABCLOSE', 'FONTS', 'HIDEPALETTES', 'LAYER', 'LAYERCLOSE', 'MATBROWSEROPEN', 'MATEDITOROPEN', 'OPTIONS', 'PARAMETERS', 'PARAMETERSCLOSE', 'PERFANALYZER', 'PERFANALYZERCLOSE', 'PMTOGGLE', 'PROPERTIES', 'PROPERTIESCLOSE', 'QCCLOSE', 'QUICKCALC', 'QUICKPROPERTIES', 'QVDRAWING', 'QVDRAWINGCLOSE', 'QVLAYOUT', 'QVLAYOUTCLOSE', 'RESOURCES', 'RIBBON', 'RIBBONCLOSE', 'SHOWPALETTES', 'SQL', 'STYLESMANAGER', 'TOOLBAR', 'TOOLPALETTES', 'TOOLPALETTESCLOSE', 'TPNAVIGATE', 'UPDATETHUMBSNOW', 'WORKSPACE', 'WSSAVE', 'WSSETTINGS', 'XREF']);
+  assert.deepEqual([...LOCAL_CHROME_COMMANDS].sort(), ['-TOOLBAR', 'ABOUT', 'ADCCLOSE', 'ADCENTER', 'ADCNAVIGATE', 'CLASSICGROUP', 'CLASSICIMAGE', 'CLASSICINSERT', 'CLASSICLAYER', 'CLASSICXREF', 'CLEANSCREENOFF', 'CLEANSCREENON', 'COMMANDLINE', 'COMMANDLINEHIDE', 'DDPTYPE', 'DOMAIN', 'DSETTINGS', 'DYNMODE', 'DYNPROMPT', 'EXTERNALREFERENCES', 'EXTERNALREFERENCESCLOSE', 'FILETAB', 'FILETABCLOSE', 'FONTS', 'HIDEPALETTES', 'LAYER', 'LAYERCLOSE', 'MATBROWSEROPEN', 'MATEDITOROPEN', 'OPTIONS', 'PARAMETERS', 'PARAMETERSCLOSE', 'PERFANALYZER', 'PERFANALYZERCLOSE', 'PMTOGGLE', 'PROPERTIES', 'PROPERTIESCLOSE', 'QCCLOSE', 'QUICKCALC', 'QUICKPROPERTIES', 'QVDRAWING', 'QVDRAWINGCLOSE', 'QVLAYOUT', 'QVLAYOUTCLOSE', 'RESOURCES', 'RIBBON', 'RIBBONCLOSE', 'SHEETSET', 'SHOWPALETTES', 'SQL', 'STYLESMANAGER', 'TOOLBAR', 'TOOLPALETTES', 'TOOLPALETTESCLOSE', 'TPNAVIGATE', 'UPDATETHUMBSNOW', 'WORKSPACE', 'WSSAVE', 'WSSETTINGS', 'XREF']);
   for (const id of LOCAL_CHROME_COMMANDS) {
     assert.equal(isLocalChromeCommand(id), true, id);
     assert.equal(isLocalChromeCommand(id.toLowerCase()), true, id);

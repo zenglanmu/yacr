@@ -235,4 +235,8 @@ export const VIEW_FILE_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.
   { id: 'PUBLISH', labelKey: 'draw.kind.publish', icon: 'printer', group: 'file' },
   { id: '-PUBLISH', labelKey: 'draw.kind.dashpublish', icon: 'printer', group: 'file' },
   { id: 'AUTOPUBLISH', labelKey: 'draw.kind.autopublish', icon: 'printer', group: 'file' },
+  // `SHEETSET` opens the read-only Sheet Set (DST) inspector (bare word); the
+  // typed argument form and the rest of the sheet-set family stay named
+  // refusals. Appended last so no shipped row moves.
+  { id: 'SHEETSET', labelKey: 'draw.kind.sheetset', icon: 'drawing', group: 'file' },
 ]);

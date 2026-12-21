@@ -133,6 +133,7 @@ pub(super) const ROWS: &[Row] = &[
     ("ELEVATION", CommandId::Elevation),
     ("DOOR", CommandId::Door),
     ("WINDOW", CommandId::Window),
+    ("OPENING", CommandId::Opening),
     ("FLOOR", CommandId::Floor),
     ("ROOF", CommandId::Roof),
     ("BEAM", CommandId::Beam),

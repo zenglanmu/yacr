@@ -462,7 +462,7 @@ mod framing;
 mod section_props;
 // The HATCH-/spline-bounded `SECTIONPROPS` cases, split out for the code-size limit.
 mod section_props_hatch_spline;
-// `INTERFERENCECHECK`: read-only AABB screening of two bodies/meshes.
+// `INTERFERENCECHECK`: read-only AABB screening plus exact B-Rep intersection volume.
 mod interference;
 // `DRAFTCHECK`: read-only draft analysis of one exact body.
 mod draft_check;
