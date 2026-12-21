@@ -61,6 +61,7 @@ use crate::design_center::{
     DesignCenterFolderResponse, DESIGN_CENTER_FOLDER_KIND, DESIGN_CENTER_FOLDER_UNSUPPORTED,
 };
 use crate::display::{DisplayResponse, DISPLAY_KIND, DISPLAY_UNSUPPORTED};
+use crate::dsd::{DsdResponse, DSD_KIND, DSD_UNSUPPORTED};
 use crate::layer_state::{LayerStatesResponse, LAYER_STATES_KIND, LAYER_STATES_UNSUPPORTED};
 use crate::match_photo::{MatchPhotoResponse, MATCH_PHOTO_KIND, MATCH_PHOTO_UNSUPPORTED};
 use crate::material::{MaterialsResponse, MATERIALS_KIND, MATERIALS_UNSUPPORTED};
@@ -159,6 +160,13 @@ pub enum HostReadRequest {
         /// The `.ctb`/`.stb` path exactly as the user typed it.
         path: String,
     },
+    /// `kind: "dsd"` — read-only inspection of one user-named `.dsd` Publish
+    /// sheet-list file through the host filesystem bridge and `cad_app::dsd`.
+    /// No fields beyond the path.
+    Dsd {
+        /// The `.dsd` path exactly as the user typed it.
+        path: String,
+    },
     /// `kind: "designCenterFolder"` — read-only, bounded listing of one
     /// user-named local folder for the DesignCenter Folders view through the
     /// host filesystem bridge. No file content and no drawing content is read;
@@ -190,6 +198,7 @@ impl HostReadRequest {
             Self::PageSetups => PAGE_SETUPS_KIND,
             Self::PurgeCandidates => PURGE_CANDIDATES_KIND,
             Self::PlotStyleTable { .. } => PLOT_STYLE_TABLE_KIND,
+            Self::Dsd { .. } => DSD_KIND,
             Self::DesignCenterFolder { .. } => DESIGN_CENTER_FOLDER_KIND,
         }
     }
@@ -238,6 +247,8 @@ pub enum HostReadAnswer {
     PurgeCandidates(PurgeCandidatesResponse),
     /// `kind: "plotStyleTable"` — the read-only table inspection.
     PlotStyleTable(PlotStyleTableResponse),
+    /// `kind: "dsd"` — the read-only sheet-list inspection.
+    Dsd(DsdResponse),
     /// `kind: "designCenterFolder"` — the read-only folder listing.
     DesignCenterFolder(DesignCenterFolderResponse),
 }
@@ -342,6 +353,12 @@ impl Serialize for HostReadRequest {
                 state.serialize_field("path", path)?;
                 state.end()
             }
+            Self::Dsd { path } => {
+                let mut state = serializer.serialize_struct("HostReadRequest", 2)?;
+                state.serialize_field("kind", DSD_KIND)?;
+                state.serialize_field("path", path)?;
+                state.end()
+            }
             Self::DesignCenterFolder { path } => {
                 let mut state = serializer.serialize_struct("HostReadRequest", 2)?;
                 state.serialize_field("kind", DESIGN_CENTER_FOLDER_KIND)?;
@@ -406,6 +423,12 @@ impl<'de> Deserialize<'de> for HostReadRequest {
                     .ok_or_else(|| serde::de::Error::missing_field("path"))?;
                 Ok(Self::PlotStyleTable { path })
             }
+            DSD_KIND => {
+                let path = raw
+                    .path
+                    .ok_or_else(|| serde::de::Error::missing_field("path"))?;
+                Ok(Self::Dsd { path })
+            }
             DESIGN_CENTER_FOLDER_KIND => {
                 let path = raw
                     .path
@@ -419,7 +442,7 @@ impl<'de> Deserialize<'de> for HostReadRequest {
                  {OVERLAYS_KIND:?}, {MATERIALS_KIND:?}, {TEXTURES_KIND:?}, {CAPTURE_KIND:?}, \
                  {FULL_CAPTURE_KIND:?}, {LAYER_STATES_KIND:?}, {PAGE_SETUPS_KIND:?}, \
                  {PURGE_CANDIDATES_KIND:?}, {PLOT_STYLE_TABLE_KIND:?}, \
-                 {DESIGN_CENTER_FOLDER_KIND:?}]"
+                 {DSD_KIND:?}, {DESIGN_CENTER_FOLDER_KIND:?}]"
             ))),
         }
     }
@@ -501,6 +524,7 @@ pub fn no_seam_refusal(request: &HostReadRequest) -> String {
         HostReadRequest::PageSetups => PAGE_SETUPS_UNSUPPORTED.to_string(),
         HostReadRequest::PurgeCandidates => PURGE_CANDIDATES_UNSUPPORTED.to_string(),
         HostReadRequest::PlotStyleTable { .. } => PLOT_STYLE_TABLE_UNSUPPORTED.to_string(),
+        HostReadRequest::Dsd { .. } => DSD_UNSUPPORTED.to_string(),
         HostReadRequest::DesignCenterFolder { .. } => DESIGN_CENTER_FOLDER_UNSUPPORTED.to_string(),
     }
 }

@@ -248,6 +248,13 @@ macro_rules! cad_wire_registry {
             // read. A carrier with no filesystem answers
             // `unsupported-runtime: designCenterFolder`.
             @row(shared, reads, DesignCenterFolderArgs, cad_designcenter_folder, { arg(req, path, String) }, $crate::design_center::DesignCenterFolderResponse, { $crate::session::host_read::design_center_folder(reads, &path) })
+            // The DSD sheet-list inspector's read: one request-carrying read
+            // (`kind: "dsd"`) of one user-named `.dsd` file. The native host
+            // reads the file through its user-named-file bridge and
+            // `cad_app::dsd` parses it read-only; nothing is written to the
+            // drawing and no DSD target/option is applied. A carrier with no
+            // filesystem answers `unsupported-runtime: dsd`.
+            @row(shared, reads, DsdArgs, cad_dsd, { arg(req, path, String) }, $crate::dsd::DsdResponse, { $crate::session::host_read::dsd(reads, &path) })
             @row(shared, sink, LayerVisibleArgs, cad_set_layer_visible, { arg(req, name, String) arg(req, visible, bool) }, $crate::session::wire::CadCommandAck, { $crate::session::wire::set_layer_visible(sink, &name, visible) })
             @row(shared, sink, NoArgs, cad_restore_layers, { }, $crate::session::wire::CadCommandAck, { $crate::session::wire::restore_layers(sink) })
             @row(shared, sink, ActiveLayerArgs, cad_set_active_layer, { arg(req, name, String) }, $crate::session::wire::CadCommandAck, { $crate::session::wire::set_active_layer(sink, &name) })

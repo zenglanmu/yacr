@@ -30,6 +30,9 @@ pub mod view_placement;
 // The ordered import/export connector table (Phase 1: contract + registry only).
 mod connector;
 pub mod draw_tool;
+/// Read-only PUBLISH sheet-list (`.dsd`) parsing for the Publish dialog
+/// preview and the current-drawing `PUBLISH DSD` subset.
+pub mod dsd;
 // The dynamic-input field projection (`cad_status.dynamicInput`): which fields
 // the pending capture step accepts, their relative base and the live delta.
 pub mod dyn_input;

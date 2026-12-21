@@ -269,18 +269,41 @@ fn publish_pdf_argument_form_is_admitted_and_parses_the_pdf_subset() {
     );
 
     let all = parse_publish_argument("PDF /tmp/out.pdf").expect("the no-layout form parses");
-    assert_eq!(all.path, "/tmp/out.pdf");
-    assert!(all.layouts.is_empty());
+    match all {
+        crate::session::publish::PublishArguments::Pdf { path, layouts } => {
+            assert_eq!(path, "/tmp/out.pdf");
+            assert!(layouts.is_empty());
+        }
+        other => panic!("expected the PDF form, got {other:?}"),
+    }
     let quoted = parse_publish_argument("PDF \"/tmp/My Sheets.PDF\" \"Sheet A\" Layout1")
         .expect("quoted path and layout names parse");
-    assert_eq!(quoted.path, "/tmp/My Sheets.PDF");
-    assert_eq!(quoted.layouts, vec!["Sheet A", "Layout1"]);
-    assert_eq!(
-        parse_publish_argument("PDF out.PDF Layout1 Layout2")
-            .expect("layout order is preserved")
-            .layouts,
-        vec!["Layout1", "Layout2"]
-    );
+    match quoted {
+        crate::session::publish::PublishArguments::Pdf { path, layouts } => {
+            assert_eq!(path, "/tmp/My Sheets.PDF");
+            assert_eq!(layouts, vec!["Sheet A", "Layout1"]);
+        }
+        other => panic!("expected the PDF form, got {other:?}"),
+    }
+    match parse_publish_argument("PDF out.PDF Layout1 Layout2").expect("layout order is preserved")
+    {
+        crate::session::publish::PublishArguments::Pdf { layouts, .. } => {
+            assert_eq!(layouts, vec!["Layout1", "Layout2"])
+        }
+        other => panic!("expected the PDF form, got {other:?}"),
+    }
+    match parse_publish_argument("DSD /tmp/list.dsd PDF /tmp/out.pdf")
+        .expect("the current-drawing DSD form parses")
+    {
+        crate::session::publish::PublishArguments::Dsd {
+            sheet_list,
+            pdf_path,
+        } => {
+            assert_eq!(sheet_list, "/tmp/list.dsd");
+            assert_eq!(pdf_path, "/tmp/out.pdf");
+        }
+        other => panic!("expected the DSD form, got {other:?}"),
+    }
 
     for (text, code) in [
         ("", "publish.format"),
@@ -293,7 +316,21 @@ fn publish_pdf_argument_form_is_admitted_and_parses_the_pdf_subset() {
         ("PDF out.pdf -BACKGROUND", "publish.background.unsupported"),
         ("PDF out.pdf -LOG", "publish.log.unsupported"),
         ("PDF out.pdf -FOO", "publish.option.unsupported"),
-        ("DSD out.dsd", "publish.dsd.unsupported"),
+        ("DSD out.dsd", "publish.dsd.grammar"),
+        ("DSD out.dsd PDF out.txt", "publish.path"),
+        ("DSD out.txt PDF out.pdf", "publish.dsd.path"),
+        ("DSD out.bp3 PDF out.pdf", "publish.bp3.unsupported"),
+        ("DSD out.dsd DWF out.dwf", "publish.dwf.unsupported"),
+        ("DSD out.dsd PLOTTER out.pdf", "publish.plotter.unsupported"),
+        ("DSD out.dsd BMP out.bmp", "publish.dsd.grammar"),
+        ("DSD out.dsd PDF out.pdf extra", "publish.dsd.grammar"),
+        ("DSD out.dsd PDF out.pdf \"unterminated", "publish.grammar"),
+        ("-DSD out.dsd PDF out.pdf", "publish.dsd.unsupported"),
+        (
+            "DSD out.dsd PDF out.pdf -BACKGROUND",
+            "publish.background.unsupported",
+        ),
+        ("DSD out.dsd PDF out.pdf -FOO", "publish.option.unsupported"),
         ("BP3 out.bp3", "publish.bp3.unsupported"),
         ("DWF out.dwf", "publish.dwf.unsupported"),
         ("DWFX out.dwfx", "publish.dwf.unsupported"),
@@ -563,7 +600,11 @@ fn publish_other_forms_keep_their_named_refusals_and_write_nothing() {
     assert_eq!(auto, "autopublish.unsupported: no automatic publish model");
 
     for (line, code) in [
-        ("PUBLISH DSD out.dsd", "publish.dsd.unsupported"),
+        ("PUBLISH DSD out.dsd", "publish.dsd.grammar"),
+        (
+            "PUBLISH -DSD out.dsd PDF out.pdf",
+            "publish.dsd.unsupported",
+        ),
         ("PUBLISH BP3 out.bp3", "publish.bp3.unsupported"),
         ("PUBLISH DWF out.dwf", "publish.dwf.unsupported"),
         ("PUBLISH DWFX out.dwfx", "publish.dwf.unsupported"),

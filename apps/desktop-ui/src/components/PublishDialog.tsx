@@ -9,23 +9,32 @@
 // typed `PUBLISH PDF <path.pdf> [layout...]` line as the command line through
 // the one command funnel, so admission, domain gating, the host renderer, the
 // atomic named-file write and every refusal (`publish.*`,
-// `unsupported-runtime: publish`) behave identically. The dialog never touches
-// the filesystem and never fakes a result: a host refusal is shown verbatim.
+// `unsupported-runtime: publish`) behave identically. The dialog also carries
+// the read-only "Load Sheet List" preview: it reads one `.dsd` through the
+// host's `cad_dsd` read and shows the real sheets/target/unknown entries, but
+// never applies the DSD target/options and never changes the sheet selection
+// from it. The dialog never touches the filesystem and never fakes a result:
+// a host refusal is shown verbatim.
 import React, { useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons.tsx';
 import { Button, IconButton } from './primitives.tsx';
 import { useI18n, useShell } from '../context.ts';
+import { invoke } from '../host/invoke.ts';
 import { useConfirmDialogFocus } from './confirm-focus.ts';
 import {
+  dsdPathValid,
+  dsdUnknownPairs,
   movePublishSelection,
   publishCommand,
   publishDefaultSelection,
   publishLayoutsOf,
   publishPathValid,
   publishSheetRows,
+  readDsd,
   togglePublishSelection,
 } from '../cad/publish-dialog.ts';
+import type { DsdAnswer } from '../cad/publish-dialog.ts';
 import './plot-dialog.css';
 import './publish-dialog.css';
 
@@ -47,6 +56,10 @@ export function PublishDialog({ onClose }: PublishDialogProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState<{ path: string; count: number } | null>(null);
+  const [dsdPath, setDsdPath] = useState('');
+  const [dsdPhase, setDsdPhase] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  const [dsdAnswer, setDsdAnswer] = useState<DsdAnswer | null>(null);
+  const [dsdReason, setDsdReason] = useState('');
 
   useConfirmDialogFocus({ dialog: dialogRef, initial: initialRef }, onClose);
 
@@ -93,6 +106,36 @@ export function PublishDialog({ onClose }: PublishDialogProps) {
       setError(t('publish_dialog.failed', { reason: reasonText(reason) }));
     } finally {
       setBusy(false);
+    }
+  }
+
+  /**
+   * Load one `.dsd` sheet list for the read-only preview.
+   *
+   * The host owns the parse and every refusal (`publish.dsd.*`,
+   * `unsupported-runtime: dsd`); its message is shown verbatim. This preview
+   * never changes the sheet selection, never submits a command and never
+   * applies the DSD target/options.
+   */
+  async function loadSheetList(): Promise<void> {
+    if (dsdPhase === 'loading') return;
+    const trimmed = dsdPath.trim();
+    if (!dsdPathValid(trimmed)) {
+      setDsdAnswer(null);
+      setDsdReason(t('publish_dialog.dsd_path_invalid'));
+      setDsdPhase('error');
+      return;
+    }
+    setDsdPhase('loading');
+    setDsdReason('');
+    try {
+      const next = await readDsd(invoke, trimmed);
+      setDsdAnswer(next);
+      setDsdPhase('ready');
+    } catch (reason) {
+      setDsdAnswer(null);
+      setDsdReason(reasonText(reason));
+      setDsdPhase('error');
     }
   }
 
@@ -219,6 +262,129 @@ export function PublishDialog({ onClose }: PublishDialogProps) {
               {t('publish_dialog.selection_empty')}
             </p>
           ) : null}
+          <section className="publish-dialog__dsd" data-testid="publish-dsd-preview">
+            <span className="plot-dialog__label">{t('publish_dialog.dsd_label')}</span>
+            <p className="plot-dialog__notice" role="note">
+              {t('publish_dialog.dsd_note')}
+            </p>
+            <div className="publish-dialog__sheets-head">
+              <input
+                id="publish-dialog-dsd-path"
+                className="plot-dialog__control"
+                type="text"
+                value={dsdPath}
+                placeholder={t('publish_dialog.dsd_path_placeholder')}
+                autoComplete="off"
+                spellCheck={false}
+                disabled={shellBusy || dsdPhase === 'loading'}
+                aria-invalid={dsdPath.trim() !== '' && !dsdPathValid(dsdPath)}
+                onChange={event => {
+                  setDsdPath(event.target.value);
+                  setDsdAnswer(null);
+                  setDsdReason('');
+                  setDsdPhase('idle');
+                }}
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                disabled={shellBusy || dsdPhase === 'loading'}
+                onClick={() => { void loadSheetList(); }}
+              >
+                {dsdPhase === 'loading'
+                  ? t('publish_dialog.dsd_loading')
+                  : t('publish_dialog.dsd_load')}
+              </Button>
+            </div>
+            {dsdPhase === 'error' ? (
+              <div className="plot-dialog__notice" role="alert" data-testid="publish-dsd-error">
+                <p>{t('publish_dialog.dsd_failed')}</p>
+                <pre className="plot-dialog__notice">{dsdReason}</pre>
+              </div>
+            ) : null}
+            {dsdPhase === 'ready' && dsdAnswer !== null ? (
+              <div data-testid="publish-dsd-sheets">
+                <p className="plot-dialog__notice" role="status">
+                  {t('publish_dialog.dsd_loaded', {
+                    name: dsdAnswer.name,
+                    count: dsdAnswer.sheets.length,
+                  })}
+                </p>
+                <ul className="publish-dialog__list">
+                  {dsdAnswer.sheets.map(sheet => (
+                    <li
+                      key={`${sheet.index}-${sheet.sheetName}`}
+                      className="publish-dialog__sheet"
+                    >
+                      <span className="publish-dialog__order">{sheet.index}</span>
+                      <span className="publish-dialog__name">{sheet.sheetName}</span>
+                      <span className="publish-dialog__meta">
+                        {t('publish_dialog.dsd_sheet_meta', {
+                          dwg: sheet.dwg,
+                          layout: sheet.layout,
+                          setup: sheet.setup.length > 0
+                            ? sheet.setup
+                            : t('publish_dialog.dsd_no_setup'),
+                        })}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                <p className="plot-dialog__notice" role="note">
+                  {t('publish_dialog.dsd_target', {
+                    type: dsdAnswer.target.targetType,
+                    password: dsdAnswer.target.hasPwd
+                      ? t('publish_dialog.dsd_has_pwd')
+                      : t('publish_dialog.dsd_no_pwd'),
+                    unknown: dsdUnknownPairs(dsdAnswer).length,
+                  })}
+                </p>
+                {dsdAnswer.unknownSections.length > 0 ? (
+                  <div data-testid="publish-dsd-unknown-sections">
+                    <span className="plot-dialog__label">
+                      {t('publish_dialog.dsd_unknown_sections')}
+                    </span>
+                    <ul className="publish-dialog__list">
+                      {dsdAnswer.unknownSections.map(section => (
+                        <li key={section.name} className="publish-dialog__sheet">
+                          <span className="publish-dialog__name">{section.name}</span>
+                          <span className="publish-dialog__meta">
+                            {section.keys
+                              .map(pair => `${pair.key}=${pair.value}`)
+                              .join('; ')}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+                {dsdUnknownPairs(dsdAnswer).length > 0 ? (
+                  <div data-testid="publish-dsd-unknown-keys">
+                    <span className="plot-dialog__label">
+                      {t('publish_dialog.dsd_unknown_keys')}
+                    </span>
+                    <ul className="publish-dialog__list">
+                      {dsdUnknownPairs(dsdAnswer).map((pair, index) => (
+                        <li
+                          key={`${pair.source}-${pair.key}-${index}`}
+                          className="publish-dialog__sheet"
+                        >
+                          <span className="publish-dialog__name">
+                            {pair.source}.{pair.key}
+                          </span>
+                          <span className="publish-dialog__meta">{pair.value}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+                <p className="plot-dialog__notice" role="note">
+                  {t('publish_dialog.dsd_read_only')}
+                </p>
+              </div>
+            ) : null}
+          </section>
           <label className="plot-dialog__label" htmlFor="publish-dialog-path">
             {t('publish_dialog.path_label')}
           </label>

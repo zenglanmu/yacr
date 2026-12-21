@@ -17,6 +17,7 @@ pub mod bim;
 pub mod capture;
 pub mod design_center;
 pub mod display;
+pub mod dsd;
 pub mod host_read;
 pub mod i18n;
 pub mod launch;
@@ -54,6 +55,10 @@ pub use bim::{
 pub use design_center::{
     DesignCenterEntryRow, DesignCenterFolderResponse, DESIGN_CENTER_FOLDER_KIND,
     DESIGN_CENTER_FOLDER_UNSUPPORTED,
+};
+pub use dsd::{
+    DsdKeyValueRow, DsdResponse, DsdSheetRow, DsdTargetRow, DsdUnknownSectionRow, DSD_KIND,
+    DSD_UNSUPPORTED,
 };
 pub use host_read::{
     HostReadAnswer, HostReadHost, HostReadRequest, HostReadSeam, HostReads, ACTION_RECORDER_KIND,

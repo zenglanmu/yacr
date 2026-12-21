@@ -805,10 +805,12 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
    */
   ...DASH_XREF_ARGUMENT_COMMANDS,
   /**
-   * `PUBLISH PDF <path.pdf> [layout...]`: publish the selected paper-space
+   * `PUBLISH PDF <path.pdf> [layout...]` publishes the selected paper-space
    * layouts, in the given order, to one multi-page PDF through the host file
-   * channel. The host owns the grammar and every named refusal (`publish.path`,
-   * `publish.unknown_layout`, `publish.dsd.unsupported`, ...), so this
+   * channel; `PUBLISH DSD <path.dsd> PDF <path.pdf>` publishes only the
+   * current drawing's sheets (confirmed against the open `.dwg`) from a DSD
+   * sheet list. The host owns the grammar and every named refusal
+   * (`publish.path`, `publish.unknown_layout`, `publish.dsd.*`, ...), so this
    * predicate admits any non-empty tail instead of turning a named host answer
    * into `command.unsupported`. Bare `PUBLISH` opens the chrome Publish Sheets
    * dialog; `-PUBLISH` is not an argument form and keeps its Wave 6 refusal.

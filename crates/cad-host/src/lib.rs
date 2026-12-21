@@ -70,6 +70,7 @@ mod match_photo;
 mod material;
 mod mechanical;
 mod open;
+mod opened_source_path;
 mod orbit_sensitivity;
 mod outliner;
 mod overlays;

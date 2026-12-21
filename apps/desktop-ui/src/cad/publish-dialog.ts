@@ -9,6 +9,10 @@
 // command funnel; the host owns validation, rendering, the atomic write and
 // every named refusal (`publish.*`, `unsupported-runtime: publish`).
 import type { CadLayoutTab } from './drawing-status.ts';
+import type { Invoke } from '../host/invoke.ts';
+
+/** The request-carrying host read for one `.dsd` sheet-list file. */
+export const DSD_READ_COMMAND = 'cad_dsd';
 
 /** One paper-space layout row the dialog can publish, from `cad_status.layouts`. */
 export interface PublishLayoutRow {
@@ -180,4 +184,262 @@ export function publishCommand(
     layoutTokens.push(token);
   }
   return `PUBLISH PDF ${pathToken} ${layoutTokens.join(' ')}`;
+}
+
+// --- DSD sheet-list read-only preview (`cad_dsd` / `PUBLISH DSD ...`) ------
+
+/** One preserved `key=value` pair from a DSD file. */
+export interface DsdKeyValueRow {
+  readonly key: string;
+  readonly value: string;
+}
+
+/** One `[DWF6Sheet:<name>]` row, in file (publish) order. */
+export interface DsdSheetRow {
+  readonly index: number;
+  readonly section: string;
+  readonly sheetName: string;
+  readonly dwg: string;
+  readonly layout: string;
+  readonly setup: string;
+  readonly originalSheetPath: string | null;
+  readonly hasPlotPort: boolean | null;
+  readonly has3ddwf: boolean | null;
+  readonly unknownKeys: readonly DsdKeyValueRow[];
+}
+
+/** The `[Target]` section. The password value is never part of this shape. */
+export interface DsdTargetRow {
+  readonly targetType: string;
+  readonly dwf: string | null;
+  readonly out: string | null;
+  readonly hasPwd: boolean;
+  readonly unknownKeys: readonly DsdKeyValueRow[];
+}
+
+/** One unmodeled DSD section, preserved whole. */
+export interface DsdUnknownSectionRow {
+  readonly name: string;
+  readonly keys: readonly DsdKeyValueRow[];
+}
+
+/** One normalised `cad_dsd` answer. */
+export interface DsdAnswer {
+  readonly readOnly: boolean;
+  readonly applied: boolean;
+  readonly path: string;
+  readonly name: string;
+  readonly version: string;
+  readonly minorVersion: string;
+  readonly sheets: readonly DsdSheetRow[];
+  readonly target: DsdTargetRow;
+  readonly blockData: readonly DsdKeyValueRow[];
+  readonly sheetSetProperties: readonly DsdKeyValueRow[];
+  readonly unknownSections: readonly DsdUnknownSectionRow[];
+  readonly versionUnknownKeys: readonly DsdKeyValueRow[];
+  readonly minorVersionUnknownKeys: readonly DsdKeyValueRow[];
+  readonly hasPwd: boolean;
+}
+
+/** One unknown key, tagged with the section it came from. */
+export interface DsdUnknownPair {
+  readonly source: string;
+  readonly key: string;
+  readonly value: string;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function parseKeyValueRows(value: unknown): readonly DsdKeyValueRow[] | null {
+  if (!Array.isArray(value)) return null;
+  const rows: DsdKeyValueRow[] = [];
+  for (const item of value) {
+    if (!isRecord(item)) continue;
+    if (typeof item.key !== 'string' || typeof item.value !== 'string') continue;
+    rows.push({ key: item.key, value: item.value });
+  }
+  return rows;
+}
+
+function parseNullableString(value: unknown): string | null {
+  return typeof value === 'string' ? value : null;
+}
+
+function parseNullableBoolean(value: unknown): boolean | null {
+  return typeof value === 'boolean' ? value : null;
+}
+
+function parseDsdSheet(raw: unknown): DsdSheetRow | null {
+  if (!isRecord(raw)) return null;
+  const index = raw.index;
+  if (typeof index !== 'number' || !Number.isInteger(index) || index < 1) return null;
+  const section = raw.section;
+  const sheetName = raw.sheetName;
+  const dwg = raw.dwg;
+  const layout = raw.layout;
+  const setup = raw.setup;
+  if (
+    typeof section !== 'string'
+    || typeof sheetName !== 'string'
+    || typeof dwg !== 'string'
+    || typeof layout !== 'string'
+    || typeof setup !== 'string'
+  ) {
+    return null;
+  }
+  const unknownKeys = parseKeyValueRows(raw.unknownKeys);
+  if (unknownKeys === null) return null;
+  return {
+    index,
+    section,
+    sheetName,
+    dwg,
+    layout,
+    setup,
+    originalSheetPath: parseNullableString(raw.originalSheetPath),
+    hasPlotPort: parseNullableBoolean(raw.hasPlotPort),
+    has3ddwf: parseNullableBoolean(raw.has3ddwf),
+    unknownKeys,
+  };
+}
+
+function parseDsdTarget(raw: unknown): DsdTargetRow | null {
+  if (!isRecord(raw)) return null;
+  if (typeof raw.targetType !== 'string' || typeof raw.hasPwd !== 'boolean') return null;
+  const unknownKeys = parseKeyValueRows(raw.unknownKeys);
+  if (unknownKeys === null) return null;
+  return {
+    targetType: raw.targetType,
+    dwf: parseNullableString(raw.dwf),
+    out: parseNullableString(raw.out),
+    hasPwd: raw.hasPwd,
+    unknownKeys,
+  };
+}
+
+/**
+ * Normalise one `cad_dsd` answer.
+ *
+ * Returns `null` when the mandatory envelope fields are absent or malformed.
+ * Malformed sheet rows are dropped rather than repaired; unknown rows are
+ * kept. Only `hasPwd` is read for the password: a `pwd` value is never copied
+ * into the normalised answer, so it cannot be displayed even if a carrier
+ * mistakenly sent one.
+ */
+export function normalizeDsdAnswer(answer: unknown): DsdAnswer | null {
+  if (!isRecord(answer)) return null;
+  const path = answer.path;
+  const name = answer.name;
+  const version = answer.version;
+  const minorVersion = answer.minorVersion;
+  if (
+    typeof path !== 'string'
+    || typeof name !== 'string'
+    || typeof version !== 'string'
+    || typeof minorVersion !== 'string'
+  ) {
+    return null;
+  }
+  if (!Array.isArray(answer.sheets)) return null;
+  const sheets: DsdSheetRow[] = [];
+  for (const raw of answer.sheets) {
+    const parsed = parseDsdSheet(raw);
+    if (parsed !== null) sheets.push(parsed);
+  }
+  const target = parseDsdTarget(answer.target);
+  if (target === null) return null;
+  const blockData = parseKeyValueRows(answer.blockData);
+  const sheetSetProperties = parseKeyValueRows(answer.sheetSetProperties);
+  const versionUnknownKeys = parseKeyValueRows(answer.versionUnknownKeys);
+  const minorVersionUnknownKeys = parseKeyValueRows(answer.minorVersionUnknownKeys);
+  if (
+    blockData === null
+    || sheetSetProperties === null
+    || versionUnknownKeys === null
+    || minorVersionUnknownKeys === null
+    || !Array.isArray(answer.unknownSections)
+  ) {
+    return null;
+  }
+  const unknownSections: DsdUnknownSectionRow[] = [];
+  for (const raw of answer.unknownSections) {
+    if (!isRecord(raw) || typeof raw.name !== 'string') continue;
+    const keys = parseKeyValueRows(raw.keys);
+    if (keys === null) continue;
+    unknownSections.push({ name: raw.name, keys });
+  }
+  return {
+    readOnly: answer.readOnly === true,
+    applied: answer.applied === true,
+    path,
+    name,
+    version,
+    minorVersion,
+    sheets,
+    target,
+    blockData,
+    sheetSetProperties,
+    unknownSections,
+    versionUnknownKeys,
+    minorVersionUnknownKeys,
+    hasPwd: answer.hasPwd === true || target.hasPwd,
+  };
+}
+
+/**
+ * Read one `.dsd` sheet list through `cad_dsd`.
+ *
+ * A host refusal is thrown with the host's verbatim reason. A success that
+ * does not declare `readOnly: true` / `applied: false` is refused too, so a
+ * malformed answer can never be presented as an applied sheet list.
+ */
+export async function readDsd(invoke: Invoke, path: string): Promise<DsdAnswer> {
+  const answer = await invoke(DSD_READ_COMMAND, { path });
+  const parsed = normalizeDsdAnswer(answer);
+  if (parsed === null || parsed.readOnly !== true || parsed.applied !== false) {
+    throw new Error(
+      'publish.dsd.invalid_answer: the host did not return a read-only DSD sheet-list inspection',
+    );
+  }
+  return parsed;
+}
+
+/** Whether `path` is one sheet-list path ending in `.dsd` (case-insensitive). */
+export function dsdPathValid(path: string): boolean {
+  const trimmed = path.trim();
+  if (trimmed === '') return false;
+  if (/[\u0000-\u001f\u007f-\u009f]/.test(trimmed)) return false;
+  return trimmed.toLowerCase().endsWith('.dsd');
+}
+
+/**
+ * The typed `PUBLISH DSD <path.dsd> PDF <path.pdf>` line, or `null` when a
+ * path cannot be spelled unambiguously (empty, wrong extension, control
+ * character or double quote). The host owns matching the DSD sheets to the
+ * open document and every `publish.dsd.*` refusal.
+ */
+export function publishDsdCommand(dsdPath: string, pdfPath: string): string | null {
+  const dsd = dsdPath.trim();
+  const pdf = pdfPath.trim();
+  if (!dsdPathValid(dsd) || !publishPathValid(pdf)) return null;
+  const dsdToken = publishToken(dsd);
+  const pdfToken = publishToken(pdf);
+  if (dsdToken === null || pdfToken === null) return null;
+  return `PUBLISH DSD ${dsdToken} PDF ${pdfToken}`;
+}
+
+/** Every unknown key of the answer, tagged with its source section. */
+export function dsdUnknownPairs(answer: DsdAnswer): readonly DsdUnknownPair[] {
+  const out: DsdUnknownPair[] = [];
+  const push = (source: string, rows: readonly DsdKeyValueRow[]): void => {
+    for (const row of rows) out.push({ source, key: row.key, value: row.value });
+  };
+  push('DWF6Version', answer.versionUnknownKeys);
+  push('DWF6MinorVersion', answer.minorVersionUnknownKeys);
+  push('Target', answer.target.unknownKeys);
+  for (const sheet of answer.sheets) push(sheet.sheetName, sheet.unknownKeys);
+  for (const section of answer.unknownSections) push(section.name, section.keys);
+  return out;
 }
