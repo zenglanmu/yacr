@@ -5472,3 +5472,47 @@ XREF Attach/Reload/Unload/Bind/Change Path 仍拒绝/disabled。
 
 边界：见各 lane 报告；本轮无新截图；子智能体未运行构建/测试，验证均由 lead 执行；**FORMAT_MINOR 由 68 升到 69（TableStyle Direction/行 Format）**；XREF Change Path、UI Unload、
 plot style 应用/编辑、QP CUI/PICKFIRST 仍 pending/拒绝。
+
+## 108. 第一百零五轮（2026-12-21，worktree 广度轮）：MLeader Style minor 70、QP 本地自定义、Tool Palettes 偏好、DesignCenter 只读、XREF Unload UI
+
+- **MLeader Style 22 扩展字段（Rust+TS，FORMAT_MINOR 69→70）**：`MLeaderStyle` 增 22 列（leader color/linetype/lineweight、arrowhead block、break size、max leader points、
+  first/second segment angle、enable_landing、annotative、scale_factor、default_text、text_color、always_left、frame_text、right/top/bottom attachment、block name/connection/
+  color/scale）；默认/`resolved()`；稀疏 codec 仅非默认写、旧档缺键默认、低档带新键拒读；`FORMAT_MINOR=70` + `has_mleader_style_extended` + document_minor/store-zip gate
+  （69 可开）；status 全字段 + TS 严格 parse（拆 `cad-status-parse-mleader-style.ts`）/旧 host 兼容；`MLEADERSTYLE MODIFY` 22 变量/DXF 码别名、严格拒绝、NEW 复制扩展列；
+  Modify 三页控件真实（仅 scaleToLayout/extendLeader pending；按 contentType/annotative 条件禁用）；Create New 去假 Annotative；DXF/DWG 导入映射 + 未解析句柄/未建模源字段诊断，
+  导出全表 pass（含未引用样式，ByBlock 默认修正）；真彩+ACI 同时存在时 acadrust 只能写一种→输出 `export.mleader_style_color_index_dropped` 诊断（不静默丢）。
+  `top/bottom attachment` 默认采用 acadrust `0/4`（官方视觉 9/10 冲突未用样图钉死，报告）。
+- **Quick Properties 本地自定义 + QPMODE=2（Rust+TS，无 minor）**：host 根偏好 `quickPropertiesCustomization`（24 key、5 General、28 真实类型；默认全启用/全属性；
+  严格 validate/parse、非法 leaf 整份拒绝回退默认+诊断；ROOT keys 13、CadSettingKey 合并后 58）；`cad_status.uiConfig.quickPropertiesCustomization` 投影；QPMODE=2 仅当
+  选中类型受支持且启用且有效 key 非空自动显示（混合/不支持/旧 host 不显示；PICKFIRST 未建模说明）；调板按每类型 key/General 过滤，无配置保持默认 24-key/8 行；
+  Customize 按钮打开本构建配置对话框（类型/属性/General/Reset Overrides/Restore Default 两步确认/保存读回/失败保留宿主原话）；Block Reference Custom/Attributes、
+  Rollover Tooltips 同步、CUI/CUIx 仍 pending/拒绝；Drafting Settings QPMODE=2 真实写。
+- **Tool Palettes View Options 持久化（Rust+TS，无 minor）**：host 根 preference `toolPalettesView`（`{style,size,applyTo}` 严格键集/闭集，未知/缺字段/非法整份拒绝→默认）；
+  `CadSettingKey::ToolPalettesView`（ALL 合并后 58）、`HostSettings`/`CadSettings` additive、启动/文档替换播种、失败回滚 `settings.not_persisted`、清除回落默认；
+  View Options 打开读 host、OK 成功才关闭、失败保留草稿显示宿主原话、取消/ESC 不写；旧 host 只走 session 不写；TPSTATE/系统变量/palette/group/tool、ATC/XTP/XPG、CUSTOMIZE 仍 pending/拒绝。
+- **DesignCenter Folders/History 只读（Rust+TS，无 minor）**：`cad-platform::directory` 有界只读目录（4096 上限、不递归/不读内容/不跟随 symlink、目录优先排序、稳定错误）；
+  `HostReadRequest::DesignCenterFolder`（native 读；no-seam `unsupported-runtime: designCenterFolder`；路径校验/URL·UNC 拒绝/缺失/非目录/权限/截断）；
+  `ADCENTER`/`ADCCLOSE`/`ADCNAVIGATE <path>` 变 chrome-local 浮窗（Folders/History 本次会话最多 20、路径输入/上级/刷新/下钻、错误宿主原话）；Insert/Redefine/Search/Favorites/
+  Open Drawings 等 disabled+pending；`ADCSTATE` 不伪造；wire 行 `cad_designcenter_folder` + registered_commands fixture；旧 host 拒绝。
+- **References/Classic XREF Unload UI（TS，无 minor）**：Unload 对 loaded 直接引用启用（非 busy/可引号名）→确认对话框（保留行/块/层、隐藏实例、可 undo、显示命令）→
+  `-XREF UNLOAD "<name>"`→成功按宿主行状态刷新为 unloaded（行不消失；消失不算成功）、失败保留行显示宿主原话；Attach/Reload/Bind/Change Path 仍 disabled；`-XREF` 语法
+  扩展 `UNLOAD|U`（保留 DETACH/D）；清除 UI 旧 unload 拒绝/旧 key；`classicxref.unload_unsupported` 不再引用。
+- **调研 48**：XREF Attach/Reload/Change Path/Bind 计划（现有 8 键/9 状态足够，无需 minor；阻塞是运行时 splice 合并入口+宿主读取/路径/后台任务）；Fields 最小模型
+  （建议 minor 71/72）；受限 Bind 子集；NeedsReload/XREFLAYER 等按需 minor 72。
+- **调研 49**：Sheet Set DST 只读检视首选（acadrust sheet_set；仿 STYLESMANAGER；无 minor）；DSD 只读解析→`PUBLISH DSD` 当前图子集；PC3 只读 P2（无官方格式/无 acadrust 支持）；
+  PUBLISH DWF/DWFx/多文档/后台/日志 P2；文档漂移清单。
+- **调研 50**：三域下一波（P0 无 minor）：`INTERFERENCECHECK` 精确 B-Rep 干涉体积（内核 seam 已备，注意后台/精度/不建临时实体）、BIM `OPENING` 矩形洞口、
+  mechanical Symbols 面板补齐 SURFACEFINISH/HOLECALLOUT、concept Components Replace Selected；另 7 条文档/注释真值滞后（baseline 108→115、target 208→215 等）。
+
+### 第一百零五轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `cargo check --workspace --all-targets --locked` | **EXIT 0**（回派修复 mleader connector 类型/导入、toolpalettes HostSettings 序列化、designcenter host_read 穷尽、mleader 颜色/线型测试） |
+| `cargo test --workspace --locked --no-fail-fast -- --test-threads=1` | **EXIT 0**（最终重跑；并验证拆分后的 classic_status_mleader） |
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | TSC 0；**3648 passed / 0 failed**（回派修复 designcenter/toolpalettes/xref/ mleader 测试） |
+| `cargo fmt --all -- --check` | 通过（lead 合并后格式化） |
+| 静态门禁：i18n **9125** / file-size **6189** / naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / baseline / diff --check | 全部通过；i18n `AutoCAD`/`2024` 命中 0 |
+
+边界：见各 lane 报告；本轮无新截图；子智能体未运行构建/测试，验证均由 lead 执行；**FORMAT_MINOR 由 69 升到 70（MLeader Style 扩展字段）**；heights/attachment 默认与官方视觉冲突未用样图钉死；
+DesignCenter 仅目录浏览（无内容索引/写图）；QP CUIx/PICKFIRST/Rollover 仍 pending；Tool Palettes 仅 View Options 持久化。
