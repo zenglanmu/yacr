@@ -9133,7 +9133,7 @@
   "mleader_style.pending.scaleToLayout": "Not editable in this build: the layout-scale encoding is unverified and no layout scale model exists.",
   "mleader_style.pending.extendLeader": "Not editable in this build: Extend Leader to Text has no 2024 DXF group code evidence.",
   "publish_dialog.dsd_label": "Sheet list (.dsd) — read-only preview",
-  "publish_dialog.dsd_note": "Load Sheet List reads one .dsd file and shows what it contains: sheets in publish order, layouts, page setups, target and unknown entries. It is read-only: nothing is published, saved or applied, and the Publish button below still sends PUBLISH PDF for the checked paper-space layouts. To publish from a sheet list, type `PUBLISH DSD <path.dsd> PDF <path.pdf>` on the command line (only sheets confirmed to belong to the current drawing).",
+  "publish_dialog.dsd_note": "Load Sheet List reads one .dsd file and shows what it contains: sheets in publish order, layouts, page setups, target and unknown entries. It is read-only: nothing is published, saved or applied, and the Publish button below still sends PUBLISH PDF for the checked paper-space layouts. To publish from a sheet list, type `PUBLISH DSD <path.dsd> PDF <path.pdf>` at the command prompt; sheets must be confirmed to belong to the current drawing.",
   "publish_dialog.dsd_path_placeholder": "list.dsd",
   "publish_dialog.dsd_path_invalid": "Enter one sheet-list path ending in .dsd.",
   "publish_dialog.dsd_load": "Load Sheet List",
