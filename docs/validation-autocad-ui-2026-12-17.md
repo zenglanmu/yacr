@@ -5806,3 +5806,32 @@ Options 六页未建模字段为 disabled 官方形状占位；Page Setup Name �
 | 静态门禁：i18n / file-size / naming / architecture / command-docs / tauri-capabilities / fixture-manifest / capture-full / baseline / diff --check | 通过（见后续记录） |
 
 边界：见各 lane 报告；本轮无新截图；子智能体未运行构建/测试，验证均由 lead 执行；**FORMAT_MINOR 保持 74**；CI 修复：`PublishDialog.tsx` 大小写导入（此前 main CI 所有前端构建 job 失败）；XREF Bind/Insert 已按官方语义修正（Insert 同名复用本地对象；Bind `$n$` 递增）。
+
+## 117. 第一百一十四轮（2026-12-22，worktree 6 实现 + 2 只读调研）：DimStyle/Options/Contextual/Page Setup/QP/LayerWalk 对话框 parity 收尾
+
+- **DimStyle Manager/Modify parity（TS，无 minor）**：Manager 宽 660→521、Modify 780→566（Compare 580）；移除全部可见长说明/字段注记/pending 徽标与列表 `(Not modelled)` 后缀；pending 行只留 disabled + `—`（有真实参考值时保留如 `ByBlock`）+ 短 `Unavailable` title；Current 徽标移除但保留 `aria-current` 与 `Current dimension style:` 行；Rename/Delete 移到行右键菜单（共享 ContextMenu / Shift+F10，真实 `DIMSTYLE RENAME`/`DIMSTYLE DELETE` 与 Standard/current/in-use 保护原因，Delete 原因作为 disabled 菜单项）；Set Current/New/Modify/Delete/Compare 能力保留；Preview 仍为只读摘要（删除 “Static read-only summary” 文案）。删除 25 个 `dim_style.*` 旧 key。
+- **Options 头尾/额外设置组（TS，无 minor）**：头部去掉 Current profile 旁 `Unavailable` 徽标，只留单个中性值 `—`；footer 去 “No changes yet / Unapplied changes: N” 与 restart 提示（`plugins.restartShort` 移入 Plugins 页内容区），保留错误/保存中/按钮；为 `PendingPage` 增加 `additionalGroups`，把 Display/Open and Save/Plot/User Preferences/Drafting/Selection 各页中 build 自有真实设置从官方 group 移到页末 `Additional Settings`/`附加设置` 组，官方 group 顺序与真实控件/偏好语义不变；删 8 旧 key、增 6 个 additional key。
+- **Hatch/Text/Table 上下文功能区（TS，无 minor）**：`RibbonPanel` 新增 `subgroups`（`Ribbon.tsx` 渲染小标题子组；`ribbon-menu.ts`/mobile 抽屉经 `panelItems()` 扁平化，入口不丢）；Hatch Creation 从 7 panel 合并为官方 6 panel（Boundaries 内含 `Specify Boundary Set` 子组；Add Boundaries 进 Additional）；Text 保持官方 8 panel 顺序，自有真实命令 TEXTMASK/TEXTUNMASK/SCALETEXT、TEXTFIT、TEXTALIGN、TEXTEDIT/PROPERTIES/TEXTTOFRONT 分别进对应面板末尾 Additional 子组；Table 保持官方 7 panel，Alignment/Table Cell Background Color 归 Cell Styles、Cell Locking 归 Cell Format、Insert 为 Block/Field/Formula/Manage Cell Contents（Symbol 移出）、Data 保留 Link Cell/Download from Source（TABLEEXPORT/Data Extraction 进 Additional），并补齐官方 disabled 占位；真实 `cad_status.tableCell` 命令全部保持；pending 统一短中性（`ribbon.pending.unavailable` 等），删 43 旧 key、增 41 key。
+- **Page Setup / Manager / New Page Setup（TS，无 minor）**：PageSetupDialog 700px，标题 `Page Setup - <setup name>`；Name 去掉布局 `<select>`，改只读名称 + DWG 图标（宿主无 name-to-layout binding，布局页设置显示 `<None>`，命名新建显示所填名称，不伪造绑定）；Preview 保留为官方左下角 disabled 按钮；Manager `Current page setup:` 不再显示纸尺寸（无绑定恒 `<None>`），named Modify 仍 disabled + 短中性；New... 接入 `NewPageSetupDialog`（真实名称校验/重名检查、Start With `<None>`/`*layout*`/命名库条目，`<Default output device>`/`<Previous Plot>` disabled），OK 进入 PageSetupDialog 预填并按序提交既有 `PAGESETUP <layout> ...` + `PAGESETUP SAVE <name> <layout>`；删除 inner create 旧表单；删 15 旧 key、增 5 key。
+- **QP 自定义 + 调板头部（TS，无 minor）**：删除正文 4 段实现说明（preference.json/CUIx/未建模）与 data-pending 标记；disabled 项短中性 title；新增 `Edit Object Type List` 286px 复选列表对话框（真实 supportedTypes，OK/Cancel）；Restore Default 改官方两选一确认（Restore default / Keep custom），`Always restore default settings` 无持久化模型保持 disabled；QP 头部 Customize 改为 `launcher` 图标按钮，`Open Properties` 移到属性区下方额外入口；`system_variables.desc.qpmode/qplocation` 从中英文“本构建仅会话级/reference implementation”改为“随用户偏好保存”的用户语义；删 7 旧 key、增 5 key。
+- **LayerWalk / Layer Filter Properties（TS，无 minor）**：LayerWalk 删除正文 `hint`/`pending_placeholders`/`inspect_hint`/`filter_hint` 长段（短 tooltip 保留）；`select_objects_pending` 短中性；等待层数据改用中性加载文案；保留全部 12 项真实右键菜单、Apply/Purge/状态/恢复逻辑；Layer Filter Properties 删除 `semantics` 正文，`session_note` 改 `sr-only` 短语义（Filters apply to this session only），Help 短中性；Filter 菜单/工具栏相关长提示与 “本构建/host/未建模” 清理；删 14 旧 key。
+- **调研 56/57（只读，仓库外 `/tmp/opencode/autocad-2024-ref/NOTES-ROUND56.md`、`NOTES-ROUND57.md`）**：56 补 11 张官方图（Field 602×528、Layer Settings 729×593、Options Profiles 706×576、Hatch and Gradient 506×637、ATTDEF 458×419、XREF Attach 568×503 等），给出 Field/Layer Settings/Files/Profiles/Hatch Edit/ATTDEF+XREF 缺口与 lane 计划；57 审计 DimStyle A3（12 pending 中 7 个可 stored-only、1 个 DIMSCALE 0 派生、4 个无源字段继续 pending）、Page Setup 绑定、DesignCenter Insert、XREF path type/block unit、FIELD 子集，并标注 1000 行文件约束（`cad_status.rs`/`command_id/extended.rs`/`command_id/ids.rs` 已满、`page-setup.ts` 990 等），为第 49 轮规划 6 lane。
+- **i18n 总计**：9584 → 9529 key（净 -55），两语言 key 集与 `{placeholder}` 一致。
+- **边界**：本轮无新截图、无真实渲染/像素/真机验证（全部为源码/CSS/纯函数/契约断言）；**FORMAT_MINOR 保持 74**；Ribbon 子组在 92px 带内的实际布局、Page Setup 两条命令的宿主顺序应用与失败判定、New Page Setup 端到端、QP 新模态焦点管理均未运行应用验收；DimStyle 预览仍为只读摘要而非真实绘制预览；Named page setup Modify、Base setup 设备项、Page Setup binding 仍 pending。
+
+### 第一百一十四轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `cargo check --workspace --all-targets --locked` | **EXIT 0** |
+| `cargo test --workspace --locked --no-fail-fast -- --test-threads=1` | 首次因磁盘满（`rustc-LLVM ERROR: No space left on device` / `ld signal 7`）编译失败；清理 `target/debug/deps` 旧测试可执行文件（393 个，约 171 GB）与 `target/debug/incremental`（约 12 GB）后以 `CARGO_INCREMENTAL=0` 重跑 **EXIT 0**（244 个 test result ok，**12106 passed / 0 failed**） |
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | TSC 0；**3777 passed / 0 failed**（合并后回派修 2 个测试断言：TABLEDATAEXTRACTION 保留短专用 key；`RibbonItemGroups` rows prop 断言） |
+| `cargo fmt --all -- --check` | 通过 |
+| `python3 scripts/check-i18n.py` | OK：9529 keys，两份 catalog 一致，Rust + React 静态引用可解析，无硬编码 CJK |
+| `python3 scripts/check-file-size.py` / `check-file-naming.py` / `test-check-file-naming.py` | OK（6287 code files ≤1000 行；无 part<数字>） |
+| `python3 scripts/check-architecture.py` / `check-tauri-capabilities.py` / `check-fixture-manifest.py` | OK（42 packages；5 Tauri hosts；50 fixtures） |
+| `python3 scripts/check-command-docs.py` / `test-check-command-docs.py` | OK（0 mismatches） |
+| `python3 scripts/check-workflows.py` / `test-release-workflows.py` / `test-landing-site.py` | OK |
+| `git diff --check` | 通过 |
+
+边界：见各 lane 报告；本轮无新截图；子智能体未运行构建/测试，验证均由 lead 执行；`FORMAT_MINOR` 保持 74；测试期间磁盘一度 100% 满（target 205 GB），清理旧测试可执行文件与 incremental 后恢复，当前约 180 GB used / 90 GB free。
