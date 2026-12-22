@@ -503,7 +503,8 @@ use super::*;
     // The extended 2026 variables are additive: rows written before they existed
     // (and rows that still hold the pinned defaults) omit their keys and decode
     // back to the defaults.
-    flat_table_compat!(encode_dim_styles, decode_dim_style, dim_styles, DimStyle,
+    flat_table_compat!(
+        encode_dim_styles, decode_dim_style_unchecked, dim_styles, DimStyle,
         "dimension style", DimStyle::standard_metric(DimStyleId(0)), {
         id: pid / id, name: text / string, text_height: num / f64, arrow_size: num / f64,
         ext_offset: num / f64, ext_beyond: num / f64, text_gap: num / f64,
@@ -549,7 +550,67 @@ use super::*;
         tolerance_vertical: int / opt_int, tolerance_zero_suppression: int / opt_int,
         alt_tolerance_decimals: int / opt_int,
         alt_tolerance_zero_suppression: int / opt_int,
+        // Batch A3 stored-only variables (minor 75): Annotative, extension-line
+        // linetypes and sub-units. Each key is written only when it differs
+        // from the pinned metric default, so an ordinary row keeps its lower
+        // minor; a pre-75 reader refuses the unknown keys instead of silently
+        // dropping them.
+        annotative: flag / opt_flag, ext_line1_linetype: text / opt_text,
+        ext_line2_linetype: text / opt_text, sub_units_factor: num / opt_num,
+        sub_unit_suffix: text / opt_text, alt_sub_units_factor: num / opt_num,
+        alt_sub_unit_suffix: text / opt_text,
     });
+    /// Decode one DIMSTYLE row and enforce the Batch A3 stored ranges.
+    ///
+    /// The macro decodes the row shape (absent keys at their pinned defaults,
+    /// unknown keys refused); this wrapper refuses stored values no writer of
+    /// this build can produce: a non-finite or non-positive sub-unit factor, an
+    /// empty/padded/control-bearing linetype token, or a control-bearing or
+    /// over-long suffix.
+    fn decode_dim_style(value: &Value) -> Result<DimStyle, String> {
+        let style = decode_dim_style_unchecked(value)?;
+        validate_dim_style_a3(&style)?;
+        Ok(style)
+    }
+    fn validate_dim_style_a3(style: &DimStyle) -> Result<(), String> {
+        for (field, value) in [
+            ("sub_units_factor", style.sub_units_factor),
+            ("alt_sub_units_factor", style.alt_sub_units_factor),
+        ] {
+            if !value.is_finite() || value <= 0.0 {
+                return Err(format!(
+                    "{field}: expected a finite strictly positive sub-unit factor, got {value:?}"
+                ));
+            }
+        }
+        for (field, value) in [
+            ("ext_line1_linetype", style.ext_line1_linetype.as_str()),
+            ("ext_line2_linetype", style.ext_line2_linetype.as_str()),
+        ] {
+            let valid = !value.is_empty()
+                && value.trim() == value
+                && value.chars().count() <= 255
+                && !value.chars().any(char::is_control);
+            if !valid {
+                return Err(format!(
+                    "{field}: expected a trimmed, non-empty linetype token of at most 255 \
+                     characters without control characters, got {value:?}"
+                ));
+            }
+        }
+        for (field, value) in [
+            ("sub_unit_suffix", style.sub_unit_suffix.as_str()),
+            ("alt_sub_unit_suffix", style.alt_sub_unit_suffix.as_str()),
+        ] {
+            if value.chars().count() > 255 || value.chars().any(char::is_control) {
+                return Err(format!(
+                    "{field}: expected a suffix of at most 255 characters without control \
+                     characters, got {value:?}"
+                ));
+            }
+        }
+        Ok(())
+    }
     pub(crate) fn decode(tables: &TableSnapshot) -> Result<DecodedTables, SnapshotError> {
         let (layers, layer_attributes) = decode_layers(tables)?;
         let b = decode_blocks(tables)?;

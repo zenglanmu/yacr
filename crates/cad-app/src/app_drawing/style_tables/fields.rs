@@ -79,7 +79,9 @@ pub(crate) fn apply_dim_style_field(
             style.text_vertical = parsed;
         }
         "dimtvp" | "text_vertical_position" => style.text_vertical_position = finite(value, field)?,
-        "dimscale" | "scale" => style.scale = positive(value, field)?,
+        // `DIMSCALE 0` is the official "scale dimensions to layout" setting;
+        // negative values are refused, never clamped.
+        "dimscale" | "scale" | "40" => style.scale = non_negative(value, field)?,
         "dimdec" | "decimals" => {
             let parsed = integer(value, field)?;
             if !(0..=8).contains(&parsed) {
@@ -366,6 +368,31 @@ pub(crate) fn apply_dim_style_field(
             }
             style.alt_tolerance_zero_suppression = parsed;
         }
+        // ─── Stored-only Batch A3 variables (minor 75): Annotative,
+        // extension-line linetypes and sub-units. Variable name and stored-field
+        // name aliases (plus the DXF group codes for the linetypes); invalid
+        // values are refused by name, never clamped ───
+        "dimanno" | "annotative" => {
+            style.annotative = boolean(value, field)?;
+        }
+        "dimltex1" | "ext_line1_linetype" | "346" => {
+            style.ext_line1_linetype = linetype_token((lookups.linetype)(value)?, field)?;
+        }
+        "dimltex2" | "ext_line2_linetype" | "347" => {
+            style.ext_line2_linetype = linetype_token((lookups.linetype)(value)?, field)?;
+        }
+        "dimtmzf" | "sub_units_factor" => {
+            style.sub_units_factor = positive(value, field)?;
+        }
+        "dimtmzs" | "sub_unit_suffix" => {
+            style.sub_unit_suffix = text_value(value, field)?;
+        }
+        "dimaltmzf" | "alt_sub_units_factor" => {
+            style.alt_sub_units_factor = positive(value, field)?;
+        }
+        "dimaltmzs" | "alt_sub_unit_suffix" => {
+            style.alt_sub_unit_suffix = text_value(value, field)?;
+        }
         other => {
             return Err(format!(
                 "dimstyle.unknown_field: '{other}' is not a stored DIMSTYLE variable; the \
@@ -374,6 +401,48 @@ pub(crate) fn apply_dim_style_field(
         }
     }
     Ok(())
+}
+
+/// Whether a field spelling addresses the stored annotative flag (`DIMANNO`).
+pub(crate) fn is_annotative_field(field: &str) -> bool {
+    matches!(field.to_ascii_lowercase().as_str(), "dimanno" | "annotative")
+}
+
+/// Whether a field spelling addresses `DIMSCALE` (`DIMSCALE`/`scale`/group 40).
+pub(crate) fn is_scale_field(field: &str) -> bool {
+    matches!(
+        field.to_ascii_lowercase().as_str(),
+        "dimscale" | "scale" | "40"
+    )
+}
+
+/// One stored linetype token from a resolved linetype-table lookup: refused
+/// when it cannot satisfy the row codec's strict token rules (empty, padded or
+/// control-bearing, or longer than 255 characters).
+fn linetype_token(token: String, field: &str) -> Result<String, String> {
+    let valid = !token.is_empty()
+        && token.trim() == token
+        && token.chars().count() <= 255
+        && !token.chars().any(char::is_control);
+    if !valid {
+        return Err(format!(
+            "dimstyle.value_text: {field} resolved to a linetype token this build cannot \
+             store ('{token}')"
+        ));
+    }
+    Ok(token)
+}
+
+/// One free-text DIMSTYLE value (the sub-unit suffixes): empty allowed,
+/// control characters and values over 255 characters refused.
+fn text_value(value: &str, field: &str) -> Result<String, String> {
+    if value.chars().count() > 255 || value.chars().any(char::is_control) {
+        return Err(format!(
+            "dimstyle.value_text: {field} must be at most 255 characters and cannot contain \
+             control characters"
+        ));
+    }
+    Ok(value.to_string())
 }
 
 /// One `DIMBLK1`/`DIMBLK2`/`DIMLDRBLK` value: the empty name is the built-in

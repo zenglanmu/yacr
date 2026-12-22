@@ -102,9 +102,28 @@
 //! `DIMALTF` = 0.0394 (imperial 25.4), `DIMTDEC` = 2 (dxf_defaults 4),
 //! `DIMTOLJ` = 1 Middle (official; acadrust `new()` 0, `dxf_defaults` 1) and
 //! `DIMTZIN` = 8 (acadrust `new()` 8, `dxf_defaults` 0). Every field is
-//! round-tripped through save/open and the DXF table record; the sub-unit
-//! factor/suffix variables (`DIMTMZF`/`DIMTMZS`/`DIMALTMZF`/`DIMALTMZS`) are
-//! still unmodelled (pending) because they have no DXF group code.
+//! round-tripped through save/open and the DXF table record.
+//!
+//! ## Batch A3 stored-only variables (minor 75): Annotative, extension-line
+//! linetypes and sub-units
+//!
+//! The seven Batch A3 columns are `annotative` (`DIMANNO`, stored as the
+//! `AcadAnnotative` XDATA flag), `ext_line1_linetype`/`ext_line2_linetype`
+//! (`DIMLTEX1`/`DIMLTEX2`: `ByLayer`, `ByBlock` or a LTYPE-table name; the DXF
+//! record carries the resolved handle in groups 346/347) and the primary /
+//! alternate sub-unit pairs (`sub_units_factor`/`sub_unit_suffix` =
+//! `DIMTMZF`/`DIMTMZS`, `alt_sub_units_factor`/`alt_sub_unit_suffix` =
+//! `DIMALTMZF`/`DIMALTMZS`; factor default `100`, suffix default empty).
+//! They are **stored-only** in this build: [`DimStyle::resolved`] does not read
+//! them, the entity-level snapshot has no slot for them, and the synthesizer
+//! draws the same dimension whether or not one is non-default. Annotative is a
+//! stored flag only — no annotation-scale display is claimed — and `DIMSCALE 0`
+//! ("scale dimensions to layout") keeps the existing positive fallback of `1.0`
+//! in `resolved` so the display does not collapse.
+//!
+//! The sub-unit variables have **no DIMSTYLE DXF group code**: they round-trip
+//! through `.ymodel` and the DWG table record, while the DXF export reports
+//! `export.dimstyle_subunits_not_written` instead of claiming a DXF round-trip.
 
 use cad_domain::{DimStyleId, DimensionStyleValues, StyleId};
 
@@ -285,6 +304,27 @@ pub struct DimStyle {
     /// `DIMALTTZ` (286): alternate tolerance zero-suppression bit field
     /// (`0..=15`).
     pub alt_tolerance_zero_suppression: i16,
+
+    // ─── Batch A3 stored-only variables (minor 75): Annotative, extension-line
+    // linetypes and sub-units ───
+    /// `DIMANNO`: annotative style flag (`AcadAnnotative` XDATA). Stored only;
+    /// no annotation-scale display is applied by this build.
+    pub annotative: bool,
+    /// `DIMLTEX1` (346): extension-line 1 linetype token — `ByBlock`,
+    /// `ByLayer` or a linetype-table name. Empty is never stored.
+    pub ext_line1_linetype: String,
+    /// `DIMLTEX2` (347): extension-line 2 linetype token, same grammar as
+    /// [`Self::ext_line1_linetype`].
+    pub ext_line2_linetype: String,
+    /// `DIMTMZF`: primary sub-unit factor; strictly positive, default `100.0`.
+    pub sub_units_factor: f64,
+    /// `DIMTMZS`: primary sub-unit suffix, default empty.
+    pub sub_unit_suffix: String,
+    /// `DIMALTMZF`: alternate sub-unit factor; strictly positive, default
+    /// `100.0`.
+    pub alt_sub_units_factor: f64,
+    /// `DIMALTMZS`: alternate sub-unit suffix, default empty.
+    pub alt_sub_unit_suffix: String,
 }
 
 impl DimStyle {
@@ -367,6 +407,13 @@ impl DimStyle {
             tolerance_zero_suppression: 8,
             alt_tolerance_decimals: 3,
             alt_tolerance_zero_suppression: 0,
+            annotative: false,
+            ext_line1_linetype: "ByBlock".to_string(),
+            ext_line2_linetype: "ByBlock".to_string(),
+            sub_units_factor: 100.0,
+            sub_unit_suffix: String::new(),
+            alt_sub_units_factor: 100.0,
+            alt_sub_unit_suffix: String::new(),
         }
     }
 
@@ -565,6 +612,14 @@ mod tests {
         assert_eq!(style.tolerance_zero_suppression, 8);
         assert_eq!(style.alt_tolerance_decimals, 3);
         assert_eq!(style.alt_tolerance_zero_suppression, 0);
+        // Batch A3 stored-only defaults (minor 75).
+        assert!(!style.annotative);
+        assert_eq!(style.ext_line1_linetype, "ByBlock");
+        assert_eq!(style.ext_line2_linetype, "ByBlock");
+        assert!(approx(style.sub_units_factor, 100.0));
+        assert_eq!(style.sub_unit_suffix, "");
+        assert!(approx(style.alt_sub_units_factor, 100.0));
+        assert_eq!(style.alt_sub_unit_suffix, "");
     }
 
     #[test]
@@ -616,6 +671,27 @@ mod tests {
         assert_eq!(
             changed, base,
             "the Batch A2 fields are stored-only: resolved must not consume them"
+        );
+    }
+
+    #[test]
+    fn batch_a3_fields_are_stored_only_and_do_not_change_the_resolved_snapshot() {
+        let base =
+            DimStyle::standard_metric(DimStyleId(0)).resolved("Standard".into(), StyleId(0), None);
+        let mut style = DimStyle::standard_metric(DimStyleId(0));
+        style.annotative = true;
+        style.scale = 0.0;
+        style.ext_line1_linetype = "DASHED".to_string();
+        style.ext_line2_linetype = "ByLayer".to_string();
+        style.sub_units_factor = 10.0;
+        style.sub_unit_suffix = "cm".to_string();
+        style.alt_sub_units_factor = 25.4;
+        style.alt_sub_unit_suffix = "in".to_string();
+        let changed = style.resolved("Standard".into(), StyleId(0), None);
+        assert_eq!(
+            changed, base,
+            "the Batch A3 fields are stored-only (and DIMSCALE 0 keeps resolved's positive \
+             fallback of 1.0): resolved must not consume them"
         );
     }
 

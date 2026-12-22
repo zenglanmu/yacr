@@ -25,7 +25,7 @@ use cad_db::{
 };
 use cad_domain::Unit;
 
-use super::report::ExportReport;
+use super::report::{ExportDiagnostic, ExportFormat, ExportOutcome, ExportReport};
 use crate::style::is_continuous_linetype;
 
 /// DXF `$INSUNITS` code for a source unit, when representable.
@@ -65,7 +65,15 @@ pub(crate) fn write_tables(
 
     // Linetypes, so an explicit entity linetype name is never dangling.
     for linetype in database.linetypes() {
-        doc.line_types.add_or_replace(linetype_entry(linetype));
+        let mut entry = linetype_entry(linetype);
+        // Give the entry its handle now, so a DIMSTYLE row can write the
+        // DIMLTEX1/DIMLTEX2 handle (groups 346/347) that points at this LTYPE
+        // entry. The writer would otherwise assign handles later on its output
+        // copy; a NULL handle here would make the DIMSTYLE reference impossible.
+        if entry.handle.is_null() {
+            entry.handle = doc.allocate_handle();
+        }
+        doc.line_types.add_or_replace(entry);
     }
 
     // Dimension styles. Entities are emitted after this pass, and a dimension
@@ -88,7 +96,7 @@ pub(crate) fn write_tables(
                 ),
             });
         }
-        let mut entry = dimstyle_entry(style);
+        let mut entry = dimstyle_entry(style, doc, report);
         entry.dimtxsty = text_style;
         // Declared round-trip boundaries of the Batch A1 fields (minor 71):
         // the upstream writer emits groups 69+70 only when DIMTFILL != 0 and
@@ -117,7 +125,108 @@ pub(crate) fn write_tables(
                 ),
             });
         }
+        // Batch A3 (minor 75): the sub-unit variables have no DIMSTYLE DXF
+        // group code, so a DXF table record cannot carry them. The values are
+        // still set on the acadrust record (the DWG table writer emits them);
+        // for DXF say so instead of claiming a round-trip.
+        if report.format == ExportFormat::DxfText && style_has_nondefault_subunits(style) {
+            report.notes.push(ExportDiagnostic {
+                object: None,
+                code: "export.dimstyle_subunits_not_written".into(),
+                outcome: ExportOutcome::Note,
+                message: format!(
+                    "dimension style '{}': DIMTMZF/DIMTMZS/DIMALTMZF/DIMALTMZS have no DIMSTYLE \
+                     DXF group code, so the stored sub-unit values (factor {}, suffix '{}', \
+                     alternate factor {}, alternate suffix '{}') are not written to the DXF \
+                     table record and will not round-trip through DXF; the saved drawing keeps \
+                     them",
+                    style.name,
+                    style.sub_units_factor,
+                    style.sub_unit_suffix,
+                    style.alt_sub_units_factor,
+                    style.alt_sub_unit_suffix
+                ),
+            });
+        }
         doc.dim_styles.add_or_replace(entry);
+    }
+}
+
+/// Whether a row carries a non-default Batch A3 sub-unit value (the values
+/// with no DIMSTYLE DXF group code).
+pub(super) fn style_has_nondefault_subunits(style: &DbDimStyle) -> bool {
+    (style.sub_units_factor - 100.0).abs() > 1e-9
+        || !style.sub_unit_suffix.is_empty()
+        || (style.alt_sub_units_factor - 100.0).abs() > 1e-9
+        || !style.alt_sub_unit_suffix.is_empty()
+}
+
+/// Resolve a stored DIMSTYLE linetype token to the LTYPE handle written in
+/// groups 346/347.
+///
+/// The upstream DXF writer emits 346/347 only for an AC1021+ target and only
+/// when the handle is non-null, so a pre-AC1021 target, an unknown name or a
+/// still-null table handle all return `None` rather than a dangling reference.
+pub(super) fn resolve_dimstyle_linetype_handle(
+    doc: &CadDocument,
+    token: &str,
+) -> Option<acadrust::Handle> {
+    if doc.version < acadrust::DxfVersion::AC1021 {
+        return None;
+    }
+    let name = token.trim();
+    if name.is_empty() {
+        return None;
+    }
+    doc.line_types
+        .get(name)
+        .map(|linetype| linetype.handle)
+        .filter(|handle| !handle.is_null())
+}
+
+/// Resolve one extension-line linetype for the DXF record, reporting every
+/// handle that cannot be written (unknown name, missing handle, or a pre-AC1021
+/// target) as a Note instead of silently dropping it.
+fn dimstyle_linetype_handle(
+    doc: &CadDocument,
+    style: &DbDimStyle,
+    variable: &str,
+    group: &str,
+    token: &str,
+    report: &mut ExportReport,
+) -> acadrust::Handle {
+    if doc.version < acadrust::DxfVersion::AC1021 {
+        if !token.eq_ignore_ascii_case("ByBlock") {
+            report.notes.push(ExportDiagnostic {
+                object: None,
+                code: "export.dimstyle_linetype_not_written".into(),
+                outcome: ExportOutcome::Note,
+                message: format!(
+                    "dimension style '{}': {variable} ({group}) cannot be written to a DXF \
+                     target older than AC1021; the handle is left unset and reads back as \
+                     ByBlock (the stored linetype '{}' is kept in the drawing)",
+                    style.name, token
+                ),
+            });
+        }
+        return acadrust::Handle::NULL;
+    }
+    match resolve_dimstyle_linetype_handle(doc, token) {
+        Some(handle) => handle,
+        None => {
+            report.notes.push(ExportDiagnostic {
+                object: None,
+                code: "export.dimstyle_linetype_unresolved".into(),
+                outcome: ExportOutcome::Note,
+                message: format!(
+                    "dimension style '{}': {variable} ({group}) names linetype '{}', which this \
+                     drawing's linetype table does not define; the handle is left unset and \
+                     reads back as ByBlock",
+                    style.name, token
+                ),
+            });
+            acadrust::Handle::NULL
+        }
     }
 }
 
@@ -157,10 +266,20 @@ pub(crate) fn write_tables(
 /// `DIMTM` (48), `DIMTOLJ` (283), `DIMTZIN` (284), `DIMALTTD` (274) and
 /// `DIMALTTZ` (286). The DXF writer emits all of these groups (group 4 only
 /// when non-empty and group 148 only when non-zero, which match the source
-/// defaults), so every stored value round-trips. The sub-unit factor/suffix
-/// variables (`DIMTMZF`/`DIMTMZS`/`DIMALTMZF`/`DIMALTMZS`) are still
-/// unmodelled and are not written.
-fn dimstyle_entry(style: &DbDimStyle) -> DxfDimStyle {
+/// defaults), so every stored value round-trips.
+///
+/// The seven stored-only Batch A3 fields (minor 75) are written where acadrust
+/// models them: `annotative` as the `AcadAnnotative` XDATA flag,
+/// `ext_line1_linetype`/`ext_line2_linetype` as the LTYPE handles in groups
+/// 346/347 (resolved through the document's LTYPE table; an unresolvable name
+/// is reported and left unset), and the four sub-unit values on the acadrust
+/// record (no DXF group code exists; the caller reports the DXF drop for
+/// non-default values).
+fn dimstyle_entry(
+    style: &DbDimStyle,
+    doc: &CadDocument,
+    report: &mut ExportReport,
+) -> DxfDimStyle {
     let mut entry = DxfDimStyle::new(style.name.trim());
     // B.2(a): display-driving values, verbatim.
     entry.dimscale = style.scale;
@@ -234,6 +353,28 @@ fn dimstyle_entry(style: &DbDimStyle) -> DxfDimStyle {
     entry.dimtzin = style.tolerance_zero_suppression;
     entry.dimalttd = style.alt_tolerance_decimals;
     entry.dimalttz = style.alt_tolerance_zero_suppression;
+    // Batch A3 stored-only fields (minor 75).
+    entry.annotative = style.annotative;
+    entry.dimltex1_handle = dimstyle_linetype_handle(
+        doc,
+        style,
+        "DIMLTEX1",
+        "346",
+        &style.ext_line1_linetype,
+        report,
+    );
+    entry.dimltex2_handle = dimstyle_linetype_handle(
+        doc,
+        style,
+        "DIMLTEX2",
+        "347",
+        &style.ext_line2_linetype,
+        report,
+    );
+    entry.dimmzf = style.sub_units_factor;
+    entry.dimmzs = style.sub_unit_suffix.clone();
+    entry.dimaltmzf = style.alt_sub_units_factor;
+    entry.dimaltmzs = style.alt_sub_unit_suffix.clone();
     entry
 }
 
