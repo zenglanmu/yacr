@@ -53,7 +53,7 @@ const EDIT_GROUPS = panel('concept.edit.groups', 'concept.section.group', [
 ]);
 
 const VIEW_INTERFACE = panel('concept.view.interface', 'concept.section.interface', [
-  { id: 'TOOLBAR', labelKey: 'draw.kind.toolbar', icon: 'menu', command: 'TOOLBAR' },
+  { id: 'TOOLBAR', labelKey: 'concept.toolbars.menu', icon: 'menu', action: SHELL_ACTIONS.conceptToolbars },
   { id: 'GRID', labelKey: 'overlay.grid', icon: 'grid', command: 'GRID' },
   { id: 'UCSICON', labelKey: 'draw.kind.ucs', icon: 'axes', command: 'UCS' },
 ]);

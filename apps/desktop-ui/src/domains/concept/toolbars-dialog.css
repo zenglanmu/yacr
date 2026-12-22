@@ -1,0 +1,247 @@
+/* Toolbars window — the desktop dialog with the two page tabs, the checkbox
+ * list of available toolbars on the left and the action column on the right.
+ * Metrics and colors follow the 2026 desktop layout at its native 408x343
+ * size; the window is self-contained like the other domain dialogs. */
+.concept-toolbars-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, .32);
+}
+.concept-toolbars {
+  display: flex;
+  flex-direction: column;
+  width: min(408px, calc(100vw - 32px));
+  height: 343px;
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  background: #f0f0f0;
+  color: #000000;
+  border: 1px solid #000000;
+  box-shadow: inset 0 0 0 1px #b7b7b7, 0 16px 40px -12px rgba(0, 0, 0, .45);
+  font-family: "Segoe UI", "Noto Sans", "Noto Sans CJK SC", system-ui, sans-serif;
+  font-size: 12px;
+  line-height: 1.2;
+}
+.concept-toolbars__titlebar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 6px 0 8px;
+  background: #f9f1ed;
+}
+.concept-toolbars__title-icon {
+  flex: 0 0 auto;
+  display: inline-flex;
+  color: #0063a3;
+}
+.concept-toolbars__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  color: #000000;
+  font-size: 12px;
+  font-weight: 400;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.concept-toolbars__close-x {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #000000;
+  cursor: pointer;
+}
+.concept-toolbars__close-x:hover {
+  background: #ece3df;
+}
+.concept-toolbars__tabs-shell {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  margin: 13px 13px 0;
+  height: 257px;
+  border: 1px solid #e5e5e5;
+  background: #f9f9f9;
+}
+.concept-toolbars__tablist {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: flex-end;
+  height: 19px;
+  padding: 0;
+}
+.concept-toolbars__tab {
+  height: 19px;
+  min-width: 65px;
+  padding: 0 9px;
+  border: 1px solid #e5e5e5;
+  border-bottom: none;
+  background: #f3f3f3;
+  color: #000000;
+  font-size: 12px;
+  line-height: 17px;
+  cursor: pointer;
+}
+.concept-toolbars__tab + .concept-toolbars__tab {
+  margin-left: 1px;
+}
+.concept-toolbars__tab.is-active {
+  background: #f9f9f9;
+  border-color: #e5e5e5;
+  position: relative;
+  z-index: 1;
+}
+.concept-toolbars__tabpanel {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  gap: 8px;
+  padding: 10px 12px 0 10px;
+  background: #f9f9f9;
+}
+.concept-toolbars__tabpanel[hidden] {
+  display: none;
+}
+.concept-toolbars__list {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 213px;
+  margin: 0;
+  padding: 3px 0 2px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  background: #ffffff;
+  border: 1px solid #828790;
+  list-style: none;
+  scrollbar-color: #858585 #f0f0f0;
+  scrollbar-width: thin;
+}
+.concept-toolbars__row {
+  display: flex;
+  align-items: center;
+  height: 17px;
+  padding: 0 4px 0 5px;
+  color: #000000;
+  white-space: nowrap;
+}
+.concept-toolbars__row.is-selected {
+  background: #cce8ff;
+}
+.concept-toolbars__check {
+  flex: 0 0 auto;
+  width: 13px;
+  height: 13px;
+  margin: 0;
+  accent-color: #005fb8;
+}
+.concept-toolbars__check-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-left: 5px;
+  color: #000000;
+  font-size: 12px;
+  line-height: 17px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.concept-toolbars__actions {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 73px;
+  padding-top: 1px;
+}
+.concept-toolbars__button {
+  width: 73px;
+  height: 21px;
+  padding: 0;
+  border: 1px solid #cfcfcf;
+  border-radius: 2px;
+  background: #fdfdfd;
+  color: #000000;
+  font-size: 12px;
+  line-height: 19px;
+  text-align: center;
+  cursor: pointer;
+}
+.concept-toolbars__button:hover:not(:disabled) {
+  background: #f0f0f0;
+}
+.concept-toolbars__button:active:not(:disabled) {
+  background: #e5e5e5;
+}
+.concept-toolbars__button:disabled {
+  background: #f9f9f9;
+  border-color: #e5e5e5;
+  color: #787878;
+  cursor: not-allowed;
+}
+.concept-toolbars__button--reset:disabled {
+  background: #e9e9e9;
+  border-color: #e9e9e9;
+}
+.concept-toolbars__options {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 6px 4px 0 4px;
+  background: #f9f9f9;
+  color: #000000;
+}
+.concept-toolbars__group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.concept-toolbars__group legend {
+  padding: 0 0 3px;
+  color: #000000;
+  font-size: 12px;
+}
+.concept-toolbars__option {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 17px;
+  color: #000000;
+  font-size: 12px;
+  cursor: pointer;
+}
+.concept-toolbars__option input {
+  width: 13px;
+  height: 13px;
+  margin: 0;
+  accent-color: #005fb8;
+}
+.concept-toolbars__footer {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: flex-end;
+  padding: 7px 12px 12px 0;
+}
+.concept-toolbars__footer .concept-toolbars__button {
+  width: 72px;
+  height: 21px;
+}

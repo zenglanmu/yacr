@@ -1,0 +1,35 @@
+{
+  "window": { "width": 408, "height": 343 },
+  "title": { "height": 30, "background": "#f9f1ed" },
+  "backgrounds": { "client": "#f0f0f0", "panel": "#f9f9f9", "list": "#ffffff" },
+  "borders": { "window": "#000000", "panel": "#e5e5e5", "list": "#828790" },
+  "tabs": { "shellHeight": 257, "height": 19, "activeBackground": "#f9f9f9", "inactiveBackground": "#f3f3f3" },
+  "list": {
+    "height": 213,
+    "rowHeight": 17,
+    "checkboxSize": 13,
+    "checkboxAccent": "#005fb8",
+    "scrollbarThumb": "#858585",
+    "scrollbarTrack": "#f0f0f0"
+  },
+  "button": {
+    "width": 73,
+    "height": 21,
+    "background": "#fdfdfd",
+    "border": "#cfcfcf",
+    "disabledBackground": "#f9f9f9",
+    "disabledText": "#787878",
+    "closeWidth": 72
+  },
+  "toolbarChoices": [
+    "concept.camera",
+    "concept.construction",
+    "concept.drawing",
+    "concept.edit",
+    "gettingStarted",
+    "largeToolSet",
+    "concept.solid",
+    "concept.standard",
+    "concept.views"
+  ]
+}

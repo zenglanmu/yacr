@@ -24,6 +24,7 @@ import { MOBILE_DRAWER_ID, MobileRibbonDrawer } from '../components/MobileRibbon
 import { MobileMenuButton } from '../components/MobileMenuButton.tsx';
 import { MobilePropertiesSheet } from '../components/MobilePropertiesSheet.tsx';
 import { ChromeSurfaces } from '../components/ChromeSurfaces.tsx';
+import { ConceptDialogs } from '../domains/concept/ConceptToolbarsDialog.tsx';
 import type { ChromeVisibility } from '../chrome/visibility.ts';
 import type { ContextMenuState } from '../commands/context-menu.ts';
 import type { MobileDrawerState } from '../layout/mobile-drawer.ts';
@@ -109,6 +110,7 @@ export function ShellChrome({
             selector and the workspace settings dialog. One renderer for every
             entry point (typed word, ribbon, or a panel's own refresh). */}
         <ChromeSurfaces />
+        <ConceptDialogs />
         {/* The compact References sheet: the same panel the desktop shows in its
             palette window, as a bottom sheet because the compact layout hides the
             palette layer. It reads the same `cad_status.references` rows and adds

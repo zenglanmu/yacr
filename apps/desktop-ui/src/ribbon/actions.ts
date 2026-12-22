@@ -58,6 +58,12 @@ export const SHELL_ACTIONS = Object.freeze({
    */
   make2d: 'make2d',
   /**
+   * Opens the concept Toolbars window (toolbar visibility and icon/tooltip
+   * options). Chrome-local like Make 2D: the store owns the preferences and
+   * the router command keeps working from the command line.
+   */
+  conceptToolbars: 'conceptToolbars',
+  /**
    * Opens the BIM tray's live component schedule. Chrome-local like Make 2D:
    * the panel reads the same `cad_bim_query` answer and has no router command.
    */
