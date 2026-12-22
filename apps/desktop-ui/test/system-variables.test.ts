@@ -121,8 +121,8 @@ test('metadata separates host storage from the reference column', () => {
     systemVariableMetadata('ZOOMWHEEL')?.descriptionKey,
     'system_variables.desc.zoomwheel',
   );
-  assert.match(en[systemVariableMetadata('ZOOMWHEEL')!.descriptionKey], /preference|registry/i);
-  assert.match(zh[systemVariableMetadata('ZOOMWHEEL')!.descriptionKey], /首选项|注册表/);
+  assert.match(en[systemVariableMetadata('ZOOMWHEEL')!.descriptionKey], /user preferences/i);
+  assert.match(zh[systemVariableMetadata('ZOOMWHEEL')!.descriptionKey], /用户偏好/);
   // Layer settings: four drawing-saved variables (stored only) and two
   // session-scoped user preferences. Their descriptions are short, neutral
   // user copy with no product or development wording.
@@ -177,8 +177,8 @@ test('metadata separates host storage from the reference column', () => {
   assert.equal(systemVariableMetadata('OSMODE')?.initial, '4133');
   assert.equal(systemVariableMetadata('OSMODE')?.savedIn, 'session');
   assert.equal(systemVariableMetadata('OSMODE')?.referenceSavedIn, 'registry');
-  assert.match(zh[systemVariableMetadata('OSMODE').descriptionKey], /注册表/);
-  assert.match(en[systemVariableMetadata('OSMODE').descriptionKey], /registry/);
+  assert.match(zh[systemVariableMetadata('OSMODE').descriptionKey], /会话/);
+  assert.match(en[systemVariableMetadata('OSMODE').descriptionKey], /session/i);
   assert.equal(systemVariableMetadata('QPMODE')?.initial, '-1');
   assert.equal(systemVariableMetadata('QPLOCATION')?.initial, '0');
   assert.match(systemVariableMetadata('TEXTSIZE')?.initial ?? '', /2\.5000/);
@@ -207,8 +207,8 @@ test('metadata separates host storage from the reference column', () => {
     assert.equal(systemVariableMetadata(name)?.initial, initial, name);
     assert.equal(systemVariableMetadata(name)?.savedIn, 'session', name);
     assert.equal(systemVariableMetadata(name)?.referenceSavedIn, 'registry', name);
-    assert.match(en[systemVariableMetadata(name)!.descriptionKey], /preference|registry/i, name);
-    assert.match(zh[systemVariableMetadata(name)!.descriptionKey], /首选项|注册表/, name);
+    assert.match(en[systemVariableMetadata(name)!.descriptionKey], /user preferences/i, name);
+    assert.match(zh[systemVariableMetadata(name)!.descriptionKey], /用户偏好/, name);
   }
   assert.equal(systemVariableMetadata('UNKNOWN'), null);
   assert.equal(systemVariableMetadata(''), null);
@@ -235,65 +235,64 @@ test('metadata separates host storage from the reference column', () => {
     assert.ok(en[key].trim().length > 0, key);
     assert.ok(zh[key].trim().length > 0, key);
   }
-  assert.match(en['system_variables.reference_note'], /read-only references/i);
+  assert.match(en['system_variables.reference_note'], /read-only/i);
 });
 
-test('Saved In shows the reference only when it differs from this build', () => {
+test('Saved In shows the storage class without development wording', () => {
   const tr = (key, params) => (en[key] ?? '')
     .replace(/\{(\w+)\}/g, (_, name) => String(params?.[name] ?? ''));
   const zhTr = (key, params) => (zh[key] ?? '')
     .replace(/\{(\w+)\}/g, (_, name) => String(params?.[name] ?? ''));
-  // drawing/drawing: one label, never "Drawing (reference: Drawing)".
+  // drawing/drawing: one label.
   assert.equal(systemVariableSavedInLabel(systemVariableMetadata('GRID'), tr), 'Drawing');
   assert.equal(systemVariableSavedInLabel(systemVariableMetadata('GRID'), zhTr), '图纸');
   assert.equal(systemVariableSavedInLabel(systemVariableMetadata('SNAPUNIT'), tr), 'Drawing');
   assert.equal(systemVariableSavedInLabel(systemVariableMetadata('SNAPUNIT'), zhTr), '图纸');
-  // session/drawing (if a variable regresses) still shows both labels.
+  // session/drawing still shows the session label only.
   assert.equal(
     systemVariableSavedInLabel({ savedIn: 'session', referenceSavedIn: 'drawing' }, tr),
-    'Session (reference: Drawing)',
+    'Session',
   );
-  // session/registry (OSMODE/QPMODE/QPLOCATION) and session/not-saved (EXPLMODE).
+  // session/registry (OSMODE) and session/not-saved (EXPLMODE).
   assert.equal(
     systemVariableSavedInLabel(systemVariableMetadata('OSMODE'), tr),
-    'Session (reference: Registry)',
+    'Session',
   );
   assert.equal(
     systemVariableSavedInLabel(systemVariableMetadata('OSMODE'), zhTr),
-    '会话（参考：注册表）',
+    '会话',
   );
   assert.equal(
     systemVariableSavedInLabel(systemVariableMetadata('EXPLMODE'), tr),
-    'Session (reference: Not saved)',
+    'Session',
   );
-  // `PICKADD` is User-settings in the reference column.
+  // `PICKADD` is session state.
   assert.equal(
     systemVariableSavedInLabel(systemVariableMetadata('PICKADD'), tr),
-    'Session (reference: User-settings)',
+    'Session',
   );
   assert.equal(
     systemVariableSavedInLabel(systemVariableMetadata('PICKADD'), zhTr),
-    '会话（参考：用户设置）',
+    '会话',
   );
-  // The two layer-settings session preferences use the same reference classes:
-  // `LAYEREVALCTL` is User-settings and `SHOWLAYERUSAGE` is Registry.
+  // The two layer-settings session preferences use the same session label.
   assert.equal(
     systemVariableSavedInLabel(systemVariableMetadata('LAYEREVALCTL'), tr),
-    'Session (reference: User-settings)',
+    'Session',
   );
   assert.equal(
     systemVariableSavedInLabel(systemVariableMetadata('LAYEREVALCTL'), zhTr),
-    '会话（参考：用户设置）',
+    '会话',
   );
   assert.equal(
     systemVariableSavedInLabel(systemVariableMetadata('SHOWLAYERUSAGE'), tr),
-    'Session (reference: Registry)',
+    'Session',
   );
   assert.equal(
     systemVariableSavedInLabel(systemVariableMetadata('SHOWLAYERUSAGE'), zhTr),
-    '会话（参考：注册表）',
+    '会话',
   );
-  // null reference (FSMODE/EXPMODE): the build class only.
+  // No reference class (FSMODE): the storage class only.
   assert.equal(systemVariableSavedInLabel(systemVariableMetadata('FSMODE'), tr), 'Session');
   assert.equal(systemVariableSavedInLabel(systemVariableMetadata('FSMODE'), zhTr), '会话');
 });
@@ -484,4 +483,25 @@ test('the System Variables dialog mounts through the shared chrome surface and k
   assert.match(en['draw.kind.sysvdlg.hint'], /NOT IMPLEMENTED/i);
   assert.match(en['draw.kind.sysvarmonitor.hint'], /System Variable Monitor surface/i);
   assert.match(en['draw.kind.sysvarmonitor.hint'], /never persisted/i);
+});
+
+test('System Variables copy carries no development wording or reference notes', () => {
+  const DEV_EN = /not modelled|not modeled|this build|reference implementation|\bhost\b|registry|session-only|modelled|not active yet|本构建|未建模|参考实现|宿主|注册表/i;
+  const DEV_ZH = /本构建|未建模|参考实现|宿主|注册表|会话级|仅会话|建模|尚未生效|待实现/;
+  for (const [key, value] of Object.entries(en)) {
+    if (!key.startsWith('system_variables.') && !key.startsWith('system_variable_monitor.')) continue;
+    if (key.startsWith('system_variables.reference.') || key === 'system_variables.saved_in_with_reference') continue;
+    assert.equal(DEV_EN.test(value), false, `${key}: ${value}`);
+  }
+  for (const [key, value] of Object.entries(zh)) {
+    if (!key.startsWith('system_variables.') && !key.startsWith('system_variable_monitor.')) continue;
+    if (key.startsWith('system_variables.reference.') || key === 'system_variables.saved_in_with_reference') continue;
+    assert.equal(DEV_ZH.test(value), false, `${key}: ${value}`);
+  }
+  assert.equal(en['system_variables.hint'], 'Browse and edit system variables. Apply sets the value; Watch tracks changes.');
+  assert.equal(zh['system_variables.hint'], '浏览并编辑系统变量。应用将设置该值；监视将跟踪其变化。');
+  assert.equal(en['system_variables.desc.osmode'].includes('reference implementation'), false);
+  assert.equal(zh['system_variables.desc.osmode'].includes('参考实现'), false);
+  assert.equal(en['system_variables.desc.zoomwheel'].includes('registry'), false);
+  assert.equal(zh['system_variables.desc.zoomwheel'].includes('注册表'), false);
 });

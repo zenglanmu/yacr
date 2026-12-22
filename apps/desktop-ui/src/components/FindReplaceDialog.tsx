@@ -271,7 +271,6 @@ export function FindReplaceDialog({ onClose }: FindReplaceDialogProps) {
                     defaultValue="entire"
                     disabled
                     title={t('find_replace.find_where.pending')}
-                    aria-describedby="find-replace-where-note"
                   >
                     <option value="entire">{t('find_replace.find_where_value')}</option>
                   </select>
@@ -285,9 +284,6 @@ export function FindReplaceDialog({ onClose }: FindReplaceDialogProps) {
                     <Icon name="select" size={14} />
                   </button>
                 </div>
-                <p id="find-replace-where-note" className="find-replace__note">
-                  {t('find_replace.find_where.pending')}
-                </p>
               </div>
               <div className="find-replace__field">
                 <label className="find-replace__label" htmlFor="find-replace-replacement">
@@ -317,14 +313,10 @@ export function FindReplaceDialog({ onClose }: FindReplaceDialogProps) {
                     defaultChecked={false}
                     disabled
                     title={t('find_replace.list_results.pending')}
-                    aria-describedby="find-replace-list-results-note"
                   />
                   <span>{t('find_replace.list_results')}</span>
                   <span className="find-replace__mode-pending">{t('find_replace.pending')}</span>
                 </label>
-                <p id="find-replace-list-results-note" className="find-replace__note">
-                  {t('find_replace.list_results.pending')}
-                </p>
               </div>
             </div>
             <p id="find-replace-hint" className="find-replace__hint">{t('find_replace.hint')}</p>

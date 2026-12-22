@@ -377,3 +377,20 @@ test('every new QuickCalc key exists in both catalogs with non-empty text', asyn
     assert.ok(en[key].trim().length > 0, `en ${key} is empty`);
   }
 });
+
+test('QuickCalc copy carries no development wording or long body notes', async () => {
+  const zh = await readCatalog('zh-CN');
+  const en = await readCatalog('en');
+  const DEV = /not modelled|not modeled|this build|reference implementation|pending|本构建|未建模|参考实现|尚未实现/i;
+  for (const [locale, catalog] of [['en', en], ['zh-CN', zh]]) {
+    for (const [key, value] of Object.entries(catalog)) {
+      if (!key.startsWith('quickcalc.')) continue;
+      assert.equal(DEV.test(value), false, `${locale} ${key}: ${value}`);
+      assert.ok(value.length <= 80, `${locale} ${key} is short: ${value}`);
+    }
+  }
+  assert.equal(en['quickcalc.variables.pending'], 'Geometry functions (unavailable)');
+  assert.equal(zh['quickcalc.variables.pending'], '几何函数（当前不可用）');
+  assert.equal(en['quickcalc.variables.pending_hint'], 'Unavailable');
+  assert.equal(zh['quickcalc.variables.pending_hint'], '当前不可用');
+});

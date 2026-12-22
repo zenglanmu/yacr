@@ -145,7 +145,6 @@ test('the bilingual copy describes the export and names the pending surfaces', a
     'data_extraction.error.failed',
     'data_extraction.success',
     'ribbon.table.pending.data_extraction',
-    'insert_table_dialog.pending.note',
   ];
   for (const key of keys) {
     assert.equal(typeof zh[key], 'string', `zh ${key}`);

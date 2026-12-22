@@ -281,3 +281,16 @@ test('all Find dialog copy is in both catalogs and the CSS uses shared tokens', 
   assert.match(css, /\.find-replace__control\s*\{[^}]*background:\s*var\(--field\)/);
   assert.match(css, /\.find-replace__error\s*\{[^}]*color:\s*var\(--danger\)/);
 });
+
+test('the Find and Replace copy carries no development wording or long notes', () => {
+  const DEV = /not modelled|not modeled|this build|reference implementation|\bhost\b|pending|本构建|未建模|参考实现|宿主|尚未/i;
+  for (const [locale, catalog] of [['en', en], ['zh-CN', zh]]) {
+    for (const [key, value] of Object.entries(catalog)) {
+      if (!key.startsWith('find_replace.')) continue;
+      assert.equal(DEV.test(value), false, `${locale} ${key}: ${value}`);
+      assert.ok(value.length <= 100, `${locale} ${key} is too long: ${value}`);
+    }
+  }
+  assert.equal(en['find_replace.hint'], 'Searches TEXT and MTEXT in model and layout space.');
+  assert.equal(zh['find_replace.hint'], '在模型空间和布局空间中查找 TEXT 与 MTEXT。');
+});

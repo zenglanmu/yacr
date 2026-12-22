@@ -97,7 +97,7 @@ export const SYSTEM_VARIABLE_METADATA: readonly SystemVariableMetadata[] = [
   },
   {
     name: 'GRID',
-    initial: '1 (GRIDMODE reference)',
+    initial: '1 (GRIDMODE)',
     savedIn: 'drawing',
     referenceSavedIn: 'drawing',
     referenceName: 'GRIDMODE',
@@ -105,7 +105,7 @@ export const SYSTEM_VARIABLE_METADATA: readonly SystemVariableMetadata[] = [
   },
   {
     name: 'SNAP',
-    initial: '0 (SNAPMODE reference)',
+    initial: '0 (SNAPMODE)',
     savedIn: 'drawing',
     referenceSavedIn: 'drawing',
     referenceName: 'SNAPMODE',
@@ -113,7 +113,7 @@ export const SYSTEM_VARIABLE_METADATA: readonly SystemVariableMetadata[] = [
   },
   {
     name: 'ORTHO',
-    initial: '0 (ORTHOMODE reference)',
+    initial: '0 (ORTHOMODE)',
     savedIn: 'drawing',
     referenceSavedIn: 'drawing',
     referenceName: 'ORTHOMODE',
@@ -163,7 +163,7 @@ export const SYSTEM_VARIABLE_METADATA: readonly SystemVariableMetadata[] = [
   },
   {
     name: 'ELEV',
-    initial: '0.0000 (ELEVATION reference)',
+    initial: '0.0000 (ELEVATION)',
     savedIn: 'drawing',
     referenceSavedIn: 'drawing',
     referenceName: 'ELEVATION',
@@ -185,7 +185,7 @@ export const SYSTEM_VARIABLE_METADATA: readonly SystemVariableMetadata[] = [
   },
   {
     name: 'EXPMODE',
-    initial: '1 (EXPLMODE reference)',
+    initial: '1 (EXPLMODE)',
     savedIn: 'session',
     referenceSavedIn: null,
     referenceName: 'EXPLMODE',
@@ -491,19 +491,14 @@ export type SystemVariableTextResolver = (
 ) => string;
 
 /**
- * Localized `Saved In` display for one variable: the build's own storage class,
- * followed by the AutoCAD 2024 reference class only when the two differ (so a
- * drawing-saved variable does not repeat `Drawing (AutoCAD 2024: Drawing)`).
+ * Localized `Saved In` display for one variable: where the current value is
+ * stored (with the drawing or for the current session).
  */
 export function systemVariableSavedInLabel(
   metadata: Pick<SystemVariableMetadata, 'savedIn' | 'referenceSavedIn'>,
   translate: SystemVariableTextResolver,
 ): string {
-  const build = translate(systemVariableSavedInKey(metadata.savedIn));
-  if (metadata.referenceSavedIn === null) return build;
-  const reference = translate(systemVariableReferenceSavedInKey(metadata.referenceSavedIn));
-  if (reference === build) return build;
-  return translate('system_variables.saved_in_with_reference', { build, reference });
+  return translate(systemVariableSavedInKey(metadata.savedIn));
 }
 
 function metadataSearchText(name: unknown, translate?: SystemVariableTextResolver): string[] {

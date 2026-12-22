@@ -351,7 +351,20 @@ test('the catalog and i18n advertise the dialog selectors as real, not refusals'
     for (const [key, value] of Object.entries(catalog)) {
       if (!key.startsWith('materials.') && key !== 'concept.materials.browser') continue;
       assert.doesNotMatch(String(value), /AutoCAD|2024/i, `${locale} ${key}`);
+      assert.doesNotMatch(
+        String(value),
+        /not modelled|not modeled|this build|reference implementation|\bhost\b|本构建|未建模|参考实现|宿主|待实现/i,
+        `${locale} ${key} has development wording`,
+      );
+      assert.ok(String(value).length <= 180, `${locale} ${key} is too long`);
     }
+  }
+  // The long development notes were removed from the dialog body and catalogs.
+  for (const key of [
+    'materials.scope_note', 'materials.browser.hint', 'materials.browser.builtin_note',
+  ]) {
+    assert.equal(en[key], undefined, `en ${key} removed`);
+    assert.equal(zh[key], undefined, `zh-CN ${key} removed`);
   }
 });
 
@@ -373,7 +386,9 @@ test('the Browser/Editor components wire real reads, commands and pending fields
   assert.ok(browser.includes("shell.canCommand('PAINT')"));
   assert.ok(browser.includes('selectionCount(shell.status?.selection)'));
   assert.ok(browser.includes('materials.apply_needs_selection'));
-  assert.ok(browser.includes('materials.scope_note'));
+  assert.equal(browser.includes('materials.scope_note'), false, 'no scope note in the dialog body');
+  assert.equal(browser.includes('materials.browser.hint'), false, 'no long hint in the dialog body');
+  assert.equal(browser.includes('materials.browser.builtin_note'), false, 'no builtin note in the body');
   assert.ok(browser.includes('role="dialog"'));
   assert.ok(browser.includes('aria-modal="true"'));
   assert.doesNotMatch(browser, /[\u4e00-\u9fff]/);

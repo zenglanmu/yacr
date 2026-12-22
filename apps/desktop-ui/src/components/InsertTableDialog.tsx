@@ -134,9 +134,6 @@ export function InsertTableDialog({ onClose }: InsertTableDialogProps) {
           />
         </header>
         <div className="insert-table-dialog__body">
-          <p id="insert-table-dialog-pending-note" className="insert-table-dialog__pending" role="note">
-            {t('insert_table_dialog.pending.note')}
-          </p>
           {!model.hasDocument ? (
             <p className="insert-table-dialog__notice" role="status">
               {loading ? t('insert_table_dialog.loading') : t('insert_table_dialog.no_document')}
@@ -163,7 +160,7 @@ export function InsertTableDialog({ onClose }: InsertTableDialogProps) {
                     className="insert-table-dialog__control"
                     disabled
                     title={pendingTitle}
-                    aria-describedby="insert-table-dialog-pending-note insert-table-dialog-style-hint"
+                    aria-describedby="insert-table-dialog-style-hint"
                   >
                     <option>
                       {model.tableStyleName ?? t('insert_table_dialog.value.no_style')}
@@ -175,7 +172,6 @@ export function InsertTableDialog({ onClose }: InsertTableDialogProps) {
                     disabled
                     label={t('insert_table_dialog.field.style_new')}
                     title={pendingTitle}
-                    aria-describedby="insert-table-dialog-pending-note"
                   />
                 </div>
                 <p id="insert-table-dialog-style-hint" className="insert-table-dialog__note">
@@ -205,7 +201,6 @@ export function InsertTableDialog({ onClose }: InsertTableDialogProps) {
                     type="radio"
                     name="insert-table-dialog-insert-option"
                     disabled
-                    aria-describedby="insert-table-dialog-pending-note"
                   />
                   <span>{t('insert_table_dialog.option.data_link')}</span>
                 </label>
@@ -215,7 +210,6 @@ export function InsertTableDialog({ onClose }: InsertTableDialogProps) {
                     disabled
                     title={pendingTitle}
                     aria-label={t('insert_table_dialog.option.data_link')}
-                    aria-describedby="insert-table-dialog-pending-note"
                   >
                     <option>{t('insert_table_dialog.value.no_data_links')}</option>
                   </select>
@@ -225,7 +219,6 @@ export function InsertTableDialog({ onClose }: InsertTableDialogProps) {
                     disabled
                     label={t('insert_table_dialog.field.style_new')}
                     title={pendingTitle}
-                    aria-describedby="insert-table-dialog-pending-note"
                   />
                 </div>
                 <label className="insert-table-dialog__radio" title={pendingTitle}>
@@ -233,7 +226,6 @@ export function InsertTableDialog({ onClose }: InsertTableDialogProps) {
                     type="radio"
                     name="insert-table-dialog-insert-option"
                     disabled
-                    aria-describedby="insert-table-dialog-pending-note"
                   />
                   <span>{t('insert_table_dialog.option.data_extraction')}</span>
                 </label>
@@ -297,7 +289,6 @@ export function InsertTableDialog({ onClose }: InsertTableDialogProps) {
                     type="radio"
                     name="insert-table-dialog-behavior"
                     disabled
-                    aria-describedby="insert-table-dialog-pending-note"
                   />
                   <span>{t('insert_table_dialog.option.insertion_window')}</span>
                 </label>
@@ -437,7 +428,6 @@ export function InsertTableDialog({ onClose }: InsertTableDialogProps) {
                       disabled
                       title={pendingTitle}
                       aria-label={t(row.labelKey)}
-                      aria-describedby="insert-table-dialog-pending-note"
                     >
                       <option>{t(row.valueKey)}</option>
                     </select>
@@ -488,7 +478,6 @@ export function InsertTableDialog({ onClose }: InsertTableDialogProps) {
             size="xs"
             disabled
             title={pendingTitle}
-            aria-describedby="insert-table-dialog-pending-note"
           >
             {t('insert_table_dialog.help')}
           </Button>
