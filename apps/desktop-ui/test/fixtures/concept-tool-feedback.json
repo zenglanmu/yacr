@@ -23,7 +23,7 @@
     "CAMERA": "draw.positioncamera",
     "WALK": "draw.walk",
     "LOOKAROUND": "draw.lookaround",
-    "PASTECLIP": "draw.pasteclip"
+    "PASTE": "draw.pasteclip"
   },
   "instantCommands": [
     "ERASE",
