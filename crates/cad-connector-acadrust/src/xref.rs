@@ -67,6 +67,7 @@ mod merge_plan;
 pub use merge_plan::{
     plan_xref_attach, plan_xref_merge, XrefAttachJob, XrefMergeJob, XrefMergeOutcome,
 };
+pub mod attach_info;
 mod runtime_load;
 pub use runtime_load::{
     load_runtime_xref, load_runtime_xref_with_path_type, LoadedRuntimeXref, RuntimeXrefLoadError,

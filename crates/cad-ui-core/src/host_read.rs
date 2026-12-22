@@ -80,6 +80,9 @@ use crate::purge::{PurgeCandidatesResponse, PURGE_CANDIDATES_KIND, PURGE_CANDIDA
 use crate::scene::{ScenesResponse, SCENES_KIND, SCENES_UNSUPPORTED};
 use crate::sheet_set::{SheetSetResponse, SHEET_SET_KIND, SHEET_SET_UNSUPPORTED};
 use crate::texture::{TexturesResponse, TEXTURES_KIND, TEXTURES_UNSUPPORTED};
+use crate::xref_attach_info::{
+    XrefAttachInfoResponse, XREF_ATTACH_INFO_KIND, XREF_ATTACH_INFO_UNSUPPORTED,
+};
 
 /// The wire spelling of the BIM request kind.
 ///
@@ -194,6 +197,19 @@ pub enum HostReadRequest {
         /// The drawing path exactly as the user typed it.
         path: String,
     },
+    /// `kind: "xrefAttachInfo"` — read-only source-unit and path information for
+    /// one user-named `.dxf`/`.dwg` file the XREF Attach dialog is considering.
+    /// The session reads only that source drawing through the host's
+    /// external-reference policy and returns its `$INSUNITS` token, the host
+    /// drawing's unit token, the factor when both are known, the resolved path /
+    /// folder and the saved-path spelling for `pathType`. Nothing is attached,
+    /// inserted, opened or written.
+    XrefAttachInfo {
+        /// The referenced drawing path exactly as the user typed it.
+        path: String,
+        /// The path type (`full` / `relative` / `none`).
+        path_type: String,
+    },
 }
 
 impl HostReadRequest {
@@ -221,6 +237,7 @@ impl HostReadRequest {
             Self::SheetSet { .. } => SHEET_SET_KIND,
             Self::DesignCenterFolder { .. } => DESIGN_CENTER_FOLDER_KIND,
             Self::DesignCenterContent { .. } => DESIGN_CENTER_CONTENT_KIND,
+            Self::XrefAttachInfo { .. } => XREF_ATTACH_INFO_KIND,
         }
     }
 }
@@ -277,6 +294,9 @@ pub enum HostReadAnswer {
     /// `kind: "designCenterContent"` — the read-only definition index of one
     /// drawing file.
     DesignCenterContent(DesignCenterContentResponse),
+    /// `kind: "xrefAttachInfo"` — the read-only source-unit/path information
+    /// for the XREF Attach dialog.
+    XrefAttachInfo(XrefAttachInfoResponse),
 }
 
 /// Serialize a request as `{"kind": ..., <fields>}`.
@@ -403,6 +423,13 @@ impl Serialize for HostReadRequest {
                 state.serialize_field("path", path)?;
                 state.end()
             }
+            Self::XrefAttachInfo { path, path_type } => {
+                let mut state = serializer.serialize_struct("HostReadRequest", 3)?;
+                state.serialize_field("kind", XREF_ATTACH_INFO_KIND)?;
+                state.serialize_field("path", path)?;
+                state.serialize_field("pathType", path_type)?;
+                state.end()
+            }
         }
     }
 }
@@ -426,6 +453,8 @@ impl<'de> Deserialize<'de> for HostReadRequest {
             limit: Option<usize>,
             #[serde(default)]
             path: Option<String>,
+            #[serde(default)]
+            path_type: Option<String>,
         }
 
         let raw = Raw::deserialize(deserializer)?;
@@ -485,6 +514,15 @@ impl<'de> Deserialize<'de> for HostReadRequest {
                     .ok_or_else(|| serde::de::Error::missing_field("path"))?;
                 Ok(Self::DesignCenterContent { path })
             }
+            XREF_ATTACH_INFO_KIND => {
+                let path = raw
+                    .path
+                    .ok_or_else(|| serde::de::Error::missing_field("path"))?;
+                let path_type = raw
+                    .path_type
+                    .ok_or_else(|| serde::de::Error::missing_field("pathType"))?;
+                Ok(Self::XrefAttachInfo { path, path_type })
+            }
             other => Err(serde::de::Error::custom(format!(
                 "{HOST_READ_UNKNOWN_KIND}: `kind` {other:?} is not one of [{BIM_QUERY_KIND:?}, \
                  {PARAM_LIST_KIND:?}, {MECHANICAL_TREE_KIND:?}, {ACTION_RECORDER_KIND:?}, \
@@ -493,7 +531,7 @@ impl<'de> Deserialize<'de> for HostReadRequest {
                  {FULL_CAPTURE_KIND:?}, {LAYER_STATES_KIND:?}, {PAGE_SETUPS_KIND:?}, \
                  {PURGE_CANDIDATES_KIND:?}, {PLOT_STYLE_TABLE_KIND:?}, \
                  {SHEET_SET_KIND:?}, {DSD_KIND:?}, {DESIGN_CENTER_FOLDER_KIND:?}, \
-                 {DESIGN_CENTER_CONTENT_KIND:?}]"
+                 {DESIGN_CENTER_CONTENT_KIND:?}, {XREF_ATTACH_INFO_KIND:?}]"
             ))),
         }
     }
@@ -581,6 +619,7 @@ pub fn no_seam_refusal(request: &HostReadRequest) -> String {
         HostReadRequest::DesignCenterContent { .. } => {
             DESIGN_CENTER_CONTENT_UNSUPPORTED.to_string()
         }
+        HostReadRequest::XrefAttachInfo { .. } => XREF_ATTACH_INFO_UNSUPPORTED.to_string(),
     }
 }
 

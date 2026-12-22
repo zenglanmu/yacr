@@ -623,7 +623,6 @@ test('both panels wire the Attach dialog and every action list is live', async (
   assert.ok(dialog.includes("t('references.attach.title')"));
   assert.ok(dialog.includes("t('references.attach.name_label')"));
   assert.ok(dialog.includes("t('references.attach.name_hint')"));
-  assert.ok(dialog.includes("t('references.attach.path_label')"));
   assert.ok(dialog.includes("t('references.attach.path_hint')"));
   assert.ok(dialog.includes("t('references.attach.browse_label')"));
   assert.ok(dialog.includes("t('references.attach.browse_title')"));
@@ -677,9 +676,12 @@ test('both panels wire the Attach dialog and every action list is live', async (
   assert.ok(dialog.includes("t('references.attach.block_unit_group')"));
   assert.ok(dialog.includes("t('references.attach.unit_label')"));
   assert.ok(dialog.includes("t('references.attach.factor_label')"));
-  assert.ok(dialog.includes("t('references.attach.block_unit_reason')"));
-  assert.equal(dialog.split("title={t('references.attach.block_unit_reason')}").length - 1, 2,
-    'Unit and Factor stay read-only placeholders with a short neutral reason');
+  assert.ok(dialog.includes("t('references.attach.unit_loading')"));
+  assert.ok(dialog.includes("t('references.attach.unit_unavailable')"));
+  assert.equal(dialog.includes("t('references.attach.block_unit_reason')"), false,
+    'the retired source-units-unavailable placeholder copy is gone');
+  assert.equal(dialog.includes("t('references.attach.path_label')"), false,
+    'official dialog shape has no independent Path label');
   assert.ok(dialog.includes("t('references.attach.found_in_label')"));
   assert.ok(dialog.includes("t('references.attach.saved_path_label')"));
   assert.equal(dialog.includes("t('references.attach.details_reason')"), false,
@@ -757,7 +759,7 @@ test('the Attach dialog copy is bilingual, grounded, has no developer note, and 
     'references.action.attach', 'references.action.bind',
     'references.attach.title',
     'references.attach.name_label', 'references.attach.name_hint',
-    'references.attach.path_label', 'references.attach.path_hint',
+    'references.attach.path_hint',
     'references.attach.browse_label', 'references.attach.browse_title',
     'references.attach.browse_unavailable',
     'references.attach.preview_group', 'references.attach.preview_placeholder',
@@ -776,7 +778,8 @@ test('the Attach dialog copy is bilingual, grounded, has no developer note, and 
     'references.attach.path_type_hint',
     'references.attach.rotation_label', 'references.attach.angle_label',
     'references.attach.block_unit_group', 'references.attach.unit_label',
-    'references.attach.factor_label', 'references.attach.block_unit_reason',
+    'references.attach.factor_label',
+    'references.attach.unit_loading', 'references.attach.unit_unavailable',
     'references.attach.found_in_label', 'references.attach.saved_path_label',
     'references.attach.none_value',
     'references.attach.hide_details', 'references.attach.show_details',

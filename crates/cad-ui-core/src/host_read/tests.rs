@@ -776,3 +776,83 @@ fn the_sheet_set_kind_round_trips_and_has_its_own_no_seam_word() {
         .starts_with(crate::host_read::HOST_READ_UNKNOWN_KIND));
     assert!(unknown.to_string().contains("sheetSet"));
 }
+
+#[test]
+fn the_xref_attach_info_kind_round_trips_and_has_its_own_no_seam_word() {
+    use crate::xref_attach_info::{
+        XrefAttachInfoResponse, XREF_ATTACH_INFO_KIND, XREF_ATTACH_INFO_UNSUPPORTED,
+    };
+    let request = HostReadRequest::XrefAttachInfo {
+        path: "refs/site.dxf".into(),
+        path_type: "relative".into(),
+    };
+    assert_eq!(request.kind(), XREF_ATTACH_INFO_KIND);
+    assert_eq!(XREF_ATTACH_INFO_KIND, "xrefAttachInfo");
+    let value = serde_json::to_value(&request).expect("serialize");
+    assert_eq!(
+        value,
+        serde_json::json!({
+            "kind": "xrefAttachInfo",
+            "path": "refs/site.dxf",
+            "pathType": "relative",
+        })
+    );
+    let decoded: HostReadRequest = serde_json::from_value(value).expect("decode");
+    assert_eq!(decoded, request);
+
+    let missing_path = serde_json::from_str::<HostReadRequest>(
+        r#"{"kind":"xrefAttachInfo","pathType":"relative"}"#,
+    )
+    .expect_err("a missing path is refused");
+    assert!(missing_path.to_string().contains("path"), "{missing_path}");
+    let missing_type = serde_json::from_str::<HostReadRequest>(
+        r#"{"kind":"xrefAttachInfo","path":"refs/site.dxf"}"#,
+    )
+    .expect_err("a missing pathType is refused");
+    assert!(
+        missing_type.to_string().contains("pathType"),
+        "{missing_type}"
+    );
+
+    let response = XrefAttachInfoResponse {
+        read_only: true,
+        path: "refs/site.dxf".into(),
+        path_type: "relative".into(),
+        resolved_path: Some("/drawings/refs/site.dxf".into()),
+        found_in: Some("/drawings/refs".into()),
+        saved_path: Some("refs/site.dxf".into()),
+        format: Some("dxf".into()),
+        source_unit: "mm".into(),
+        host_unit: "in".into(),
+        factor: Some(1.0 / 25.4),
+        factor_known: true,
+    };
+    let answer = HostReadAnswer::XrefAttachInfo(response);
+    let value = serde_json::to_value(&answer).expect("serialize");
+    assert_eq!(value["kind"], XREF_ATTACH_INFO_KIND);
+    assert_eq!(value["readOnly"], true);
+    assert_eq!(value["pathType"], "relative");
+    assert_eq!(value["resolvedPath"], "/drawings/refs/site.dxf");
+    assert_eq!(value["foundIn"], "/drawings/refs");
+    assert_eq!(value["savedPath"], "refs/site.dxf");
+    assert_eq!(value["sourceUnit"], "mm");
+    assert_eq!(value["hostUnit"], "in");
+    assert_eq!(value["factorKnown"], true);
+    let decoded: HostReadAnswer = serde_json::from_value(value).expect("decode");
+    assert_eq!(decoded, answer);
+
+    let error = HostReadSeam::default()
+        .read(&request)
+        .expect_err("no seam installed");
+    assert_eq!(error, XREF_ATTACH_INFO_UNSUPPORTED);
+    assert_eq!(error, "unsupported-runtime: xrefAttachInfo");
+    assert_ne!(error, BIM_UNSUPPORTED);
+    assert_ne!(error, "unsupported-runtime: designCenterContent");
+
+    let unknown = serde_json::from_str::<HostReadRequest>(r#"{"kind":"xrefAttachInfoIndex"}"#)
+        .expect_err("an unknown kind is refused by name");
+    assert!(unknown
+        .to_string()
+        .starts_with(crate::host_read::HOST_READ_UNKNOWN_KIND));
+    assert!(unknown.to_string().contains("xrefAttachInfo"));
+}

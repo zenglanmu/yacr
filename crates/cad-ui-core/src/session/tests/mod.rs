@@ -73,3 +73,4 @@ mod tests_typed_dimensions;
 mod tests_walk;
 mod tests_wire;
 mod tests_xref_arguments;
+mod tests_xref_attach_info;

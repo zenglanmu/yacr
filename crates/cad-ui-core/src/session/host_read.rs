@@ -24,6 +24,8 @@
 use std::path::Path;
 use std::sync::Arc;
 
+use cad_db::XrefPathType;
+use cad_domain::Unit;
 use cad_host::HostDrawingFileError;
 use cad_platform::{DirectoryError, NamedFileError};
 
@@ -53,6 +55,10 @@ use crate::purge::PurgeCandidatesResponse;
 use crate::scene::ScenesResponse;
 use crate::sheet_set::{SheetSetResponse, SHEET_SET_MAX_BYTES, SHEET_SET_UNSUPPORTED};
 use crate::texture::TexturesResponse;
+use crate::xref_attach_info::{
+    attach_path_type_token, attach_unit_token, XrefAttachInfoResponse,
+    XREF_ATTACH_INFO_UNSUPPORTED, XREF_ATTACH_UNIT_UNKNOWN,
+};
 
 use super::wire::QueueReads;
 use super::CadSession;
@@ -108,6 +114,9 @@ impl CadSession {
             )),
             HostReadRequest::DesignCenterContent { path } => Ok(
                 HostReadAnswer::DesignCenterContent(self.design_center_content(path)?),
+            ),
+            HostReadRequest::XrefAttachInfo { path, path_type } => Ok(
+                HostReadAnswer::XrefAttachInfo(self.xref_attach_info(path, path_type)?),
             ),
         }
     }
@@ -494,6 +503,110 @@ impl CadSession {
         ))
     }
 
+    /// Inspect one user-named `.dxf`/`.dwg` source for the XREF Attach dialog,
+    /// read-only.
+    ///
+    /// The session owns the input checks and stable `xref.attach_info_*` codes
+    /// but stays filesystem-free: the host's external-reference policy
+    /// (`HostResources::xref_options`, the same policy and file source `-XREF
+    /// ATTACH` uses) provides the path roots and bytes, and the connector
+    /// resolves the path under `check_xref_path`, reads only that source file
+    /// within the bounded runtime xref limit and projects its `$INSUNITS`.
+    ///
+    /// `path_type == "none"` never reads or resolves the source (matching the
+    /// attach command, which stores a No-path row unloaded): the answer carries
+    /// `unknown` units, no factor and `null` resolved/saved paths. A carrier
+    /// with no external-reference file source answers
+    /// [`XREF_ATTACH_INFO_UNSUPPORTED`], never an empty success. Nothing is
+    /// inserted, redefined or written to the open drawing; its revision and
+    /// history are untouched.
+    pub fn xref_attach_info(
+        &self,
+        path: &str,
+        path_type: &str,
+    ) -> Result<XrefAttachInfoResponse, String> {
+        let trimmed = path.trim();
+        let parsed_path_type = match path_type {
+            "full" => XrefPathType::Full,
+            "relative" => XrefPathType::Relative,
+            "none" => XrefPathType::None,
+            other => {
+                return Err(format!(
+                    "xref.attach_info_invalid_path_type: `{other}` is not full, relative or \
+                     none"
+                ))
+            }
+        };
+        if trimmed.is_empty() {
+            return Err(
+                "xref.attach_info_invalid_path: no referenced drawing path was given".into(),
+            );
+        }
+        if trimmed.chars().any(char::is_control) {
+            return Err(
+                "xref.attach_info_invalid_path: the referenced drawing path contains a control \
+                 character"
+                    .into(),
+            );
+        }
+        let host_unit = self.current_document_unit();
+        let host_token = attach_unit_token(&host_unit).to_string();
+        if parsed_path_type == XrefPathType::None {
+            return Ok(XrefAttachInfoResponse {
+                read_only: true,
+                path: trimmed.to_string(),
+                path_type: attach_path_type_token(&parsed_path_type).to_string(),
+                resolved_path: None,
+                found_in: None,
+                saved_path: None,
+                format: None,
+                source_unit: XREF_ATTACH_UNIT_UNKNOWN.to_string(),
+                host_unit: host_token,
+                factor: None,
+                factor_known: false,
+            });
+        }
+        let options = self.core.resources.xref_options(&self.core);
+        let host_path = self.core.opened_source_path();
+        let info = match cad_app::xref_attach_info::inspect_xref_attach_source(
+            parsed_path_type,
+            trimmed,
+            options.as_ref(),
+            host_path.as_deref(),
+        ) {
+            Ok(info) => info,
+            Err(error) => return Err(xref_attach_info_refusal(trimmed, error)),
+        };
+        let source_unit = info.units.source.clone();
+        let factor = cad_app::xref_attach_info::xref_unit_factor(source_unit.clone(), host_unit);
+        Ok(XrefAttachInfoResponse {
+            read_only: true,
+            path: trimmed.to_string(),
+            path_type: attach_path_type_token(&parsed_path_type).to_string(),
+            resolved_path: Some(info.resolved_path),
+            found_in: info.found_in,
+            saved_path: Some(info.saved_path),
+            format: Some(info.format),
+            source_unit: attach_unit_token(&source_unit).to_string(),
+            host_unit: host_token,
+            factor_known: factor.is_some(),
+            factor,
+        })
+    }
+
+    /// The open document's source unit, or the unknown drawing-unit context
+    /// when no document is open. Never guesses a named unit.
+    fn current_document_unit(&self) -> Unit {
+        let controller = self.core.controller.borrow();
+        controller
+            .application
+            .workspace
+            .documents
+            .get(&controller.document_id)
+            .map(|document| document.units.source.clone())
+            .unwrap_or(Unit::DrawingUnits)
+    }
+
     /// The current CAD-layer frame as lossless PNG bytes.
     ///
     /// One explicit readback on the owner thread: it publishes any prepared
@@ -791,6 +904,57 @@ pub fn design_center_content(
             "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to a design-center \
              content read"
         )),
+    }
+}
+
+/// `cad_xref_attach_info`: read-only source-unit/path information for the XREF
+/// Attach dialog.
+pub fn xref_attach_info(
+    reads: &dyn HostReads,
+    path: &str,
+    path_type: &str,
+) -> Result<XrefAttachInfoResponse, String> {
+    match reads.host_read(&HostReadRequest::XrefAttachInfo {
+        path: path.to_string(),
+        path_type: path_type.to_string(),
+    })? {
+        HostReadAnswer::XrefAttachInfo(response) => Ok(response),
+        _ => Err(format!(
+            "{HOST_READ_UNKNOWN_KIND}: the host answered a different kind to an xref attach info \
+             read"
+        )),
+    }
+}
+
+fn xref_attach_info_refusal(
+    path: &str,
+    error: cad_app::xref_attach_info::XrefAttachSourceError,
+) -> String {
+    use cad_app::xref_attach_info::XrefAttachSourceError as Error;
+    match error {
+        Error::UnsupportedRuntime => format!(
+            "{XREF_ATTACH_INFO_UNSUPPORTED} (this host has no external-reference file source; no \
+             referenced drawing was read)"
+        ),
+        Error::InvalidPath(reason) => format!("xref.attach_info_invalid_path: {path}: {reason}"),
+        Error::UnsupportedPath(reason) => {
+            format!("xref.attach_info_unsupported_path: {path}: {reason}")
+        }
+        Error::UnsupportedFormat(reason) => {
+            format!("xref.attach_info_unsupported_format: {path}: {reason}")
+        }
+        Error::Missing(reason) => format!("xref.attach_info_missing: {path}: {reason}"),
+        Error::Unreadable(reason) => format!("xref.attach_info_unreadable: {path}: {reason}"),
+        Error::TooLarge { size, limit } => format!(
+            "xref.attach_info_too_large: {path} is {size} bytes; the limit is {limit} bytes"
+        ),
+        Error::Cycle => format!(
+            "xref.attach_info_cycle: {path}: the referenced drawing is the open drawing; a \
+             drawing cannot reference itself"
+        ),
+        Error::InvalidDrawing(reason) => {
+            format!("xref.attach_info_invalid_drawing: {path}: {reason}")
+        }
     }
 }
 

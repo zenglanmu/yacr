@@ -313,39 +313,7 @@ impl<'a> ImporterBuilder<'a> {
     }
 
     pub(crate) fn read_units(&self) -> UnitContext {
-        match self.acad.header.insertion_units {
-            1 => UnitContext {
-                source: Unit::Inch,
-                display: Unit::Inch,
-                display_per_source: Some(1.0),
-                decimal_places: 3,
-            },
-            2 => UnitContext {
-                source: Unit::Foot,
-                display: Unit::Foot,
-                display_per_source: Some(1.0),
-                decimal_places: 3,
-            },
-            4 => UnitContext {
-                source: Unit::Millimeter,
-                display: Unit::Millimeter,
-                display_per_source: Some(1.0),
-                decimal_places: 3,
-            },
-            5 => UnitContext {
-                source: Unit::Centimeter,
-                display: Unit::Centimeter,
-                display_per_source: Some(1.0),
-                decimal_places: 3,
-            },
-            6 => UnitContext {
-                source: Unit::Meter,
-                display: Unit::Meter,
-                display_per_source: Some(1.0),
-                decimal_places: 3,
-            },
-            _ => UnitContext::drawing_units(),
-        }
+        unit_context_from_insertion_units(self.acad.header.insertion_units)
     }
 
     pub(crate) fn read_layers(&mut self) -> CadResult<()> {
@@ -468,5 +436,46 @@ impl<'a> ImporterBuilder<'a> {
             })?;
         }
         Ok(())
+    }
+}
+
+/// Map the source drawing's `$INSUNITS` header code to a unit context.
+///
+/// Unitless and unmodelled codes stay [`UnitContext::drawing_units`] (no unit
+/// is guessed). The importer and the read-only XREF Attach source inspection
+/// share this one mapping so the dialog and the command cannot disagree.
+pub(crate) fn unit_context_from_insertion_units(insertion_units: i16) -> UnitContext {
+    match insertion_units {
+        1 => UnitContext {
+            source: Unit::Inch,
+            display: Unit::Inch,
+            display_per_source: Some(1.0),
+            decimal_places: 3,
+        },
+        2 => UnitContext {
+            source: Unit::Foot,
+            display: Unit::Foot,
+            display_per_source: Some(1.0),
+            decimal_places: 3,
+        },
+        4 => UnitContext {
+            source: Unit::Millimeter,
+            display: Unit::Millimeter,
+            display_per_source: Some(1.0),
+            decimal_places: 3,
+        },
+        5 => UnitContext {
+            source: Unit::Centimeter,
+            display: Unit::Centimeter,
+            display_per_source: Some(1.0),
+            decimal_places: 3,
+        },
+        6 => UnitContext {
+            source: Unit::Meter,
+            display: Unit::Meter,
+            display_per_source: Some(1.0),
+            decimal_places: 3,
+        },
+        _ => UnitContext::drawing_units(),
     }
 }
