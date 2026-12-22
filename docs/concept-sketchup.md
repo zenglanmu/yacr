@@ -483,3 +483,19 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
 - **Default Tray 子菜单**：`Window > 默认面板` 为可勾选子菜单（显示/隐藏默认面板 +
   14 个面板项），勾选反映真实 tray layout（浮动算可见），通用菜单 renderer 可选
   `menuChecked` 支持 `menuitemcheckbox`/`aria-checked`；其它域菜单行为不变。
+
+### 6.6 第七轮（2026-12-23）
+
+- **多托盘**：命名自定义托盘（每面板唯一归属 hidden/Default/自定义），Manage Trays 可
+  新建/重命名/删除、按托盘勾选移动面板；`Window > New Tray...` 打开 Manage Trays 并
+  聚焦新建；浮动面板右键“设为托盘”；自定义托盘为页面内 fixed 窗口（可拖动/置顶/折叠/
+  关闭仅隐藏）；跨托盘拖拽已接线；会话级不持久化，无 OS 窗口、无自定义托盘内部重排。
+- **自定义工具栏**：Toolbars 对话框 New/Rename/Delete 真实可用（New 选名称+工具）；
+  自定义 toolbar 会话级 store，可见行渲染在 Getting Started 下方，按钮走共享
+  runItem；内置项不可改名/删除；Reset All 不删除自定义；创建后无内容编辑 UI。
+- **Model Info 深链与 Purge**：打开可指定分类（geo pin 状态栏按钮打开 geo-location），
+  Statistics Purge 启用时关闭 Model Info 并打开真实 Purge 对话框；Fix Problems 保持
+  禁用；Geo 页仍无真实位置数据。
+- **Entity Info Tag**：layer 行可编辑时 Tag 变为标签下拉（真实 `cad_layers` 读取 +
+  `applySelectedProperty('layer', name)` 写入，等待宿主回显确认、失败原话/重试/禁用）；
+  其它字段/Controls/Toggles 仍只读。
