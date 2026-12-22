@@ -556,3 +556,15 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   无在线文档/外链。帮助中心菜单不再 pending（剩 6 个无后端项）。
 - **Chrome 小完善**：concept 域 `Shift+S` 聚焦标题栏搜索框（非命令行派发）；
   托盘位置防抖写入在 `pagehide`/`beforeunload`/卸载时 flush。
+
+### 6.11 第十二轮（2026-12-23）
+
+- **自定义托盘内重排**：自定义托盘窗口内面板标题可拖拽重排（同托盘按指针前后插入）
+  并支持 `Alt+↑/↓`；跨托盘拖到窗口仍 append，Default/Manage Trays 语义不变；重排立即
+  持久化。
+- **自定义工具栏工具顺序**：New/Edit Tools 模态新增有序工具列表与上移/下移按钮，按
+  用户选择顺序保存（去重/未知仍拒绝），空工具集允许。
+- **Model Info File 自定义属性**：可新增、删除/撤销既有自定义属性（本地草稿，Apply 时
+  经真实 `DWGPROPS CUSTOM` 写/删），空名/空值/引号/控制字符/重复校验，失败保留草稿与原话。
+- **Outliner 擦除**：基于宿主真实选择与 `ERASE` 准入新增擦除按钮，走唯一命令 funnel；
+  host 单事务/一步撤销，无假确认/假成功，失败显示原话。
