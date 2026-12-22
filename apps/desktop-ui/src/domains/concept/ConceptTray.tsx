@@ -1,4 +1,4 @@
-// The concept profile's SketchUp-2026-style Default Tray.
+// The concept profile's default tray.
 //
 // Chrome only: the panel list still comes from the registered `layout.tray`
 // (`CONCEPT_TRAY`) and every body still renders through the shared `Body`
@@ -7,13 +7,17 @@
 //
 //   * a 29px title row with the real hide-tray control;
 //   * collapsed-by-default panel headers (chevron left, title, "x" right);
-//   * the 2026 panel-visibility menu on right-click of the tray title or a panel
+//   * the panel-visibility menu on right-click of the tray title or a panel
 //     header (all panels listed, checked when shown, click toggles);
 //   * a focus request (`focusedPanel`, from a menu action) shows the panel,
-//     expands it and scrolls it into view.
+//     expands it and scrolls it into view (or raises its floating window);
+//   * dragging a panel header reorders the session panel order, with a drop
+//     indicator; dropping outside the tray opens the panel in its own floating
+//     window (`ConceptFloatingTrays`);
+//   * Alt+ArrowUp / Alt+ArrowDown is the equivalent keyboard reorder path.
 //
-// Panel visibility is session-only chrome state in `tray-layout.ts`; it never
-// writes the document and never persists.
+// Panel visibility, order and floating windows are session-only chrome state in
+// `tray-layout.ts`; they never write the document and never persist.
 import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useI18n } from '../../context.ts';
 import { Icon } from '../../icons.tsx';
@@ -25,12 +29,19 @@ import { placeContextMenu } from '../../commands/context-menu.ts';
 import {
   conceptTrayLayoutSnapshot,
   conceptTrayMenuRows,
+  floatConceptTrayPanel,
   hideConceptTrayPanel,
+  isConceptTrayPanelFloating,
+  moveConceptTrayPanel,
+  raiseConceptTrayFloatingPanel,
+  reorderConceptTrayPanel,
   setConceptTrayPanelVisible,
   subscribeConceptTrayLayout,
   toggleConceptTrayPanel,
   visibleConceptTrayPanels,
 } from './tray-layout.ts';
+import type { ConceptTrayDropPosition } from './tray-layout.ts';
+import './concept-tray-drag.css';
 
 interface PanelSectionProps {
   readonly panel: TrayPanel;
@@ -38,26 +49,69 @@ interface PanelSectionProps {
   readonly register: (id: string, node: HTMLElement | null) => void;
   readonly onToggle: (id: string) => void;
   readonly onOpenMenu: (event: React.MouseEvent<HTMLElement>) => void;
+  readonly draggable: boolean;
+  readonly dragging: boolean;
+  readonly dropPosition: ConceptTrayDropPosition | null;
+  readonly onDragStart: (event: React.DragEvent<HTMLElement>, id: string) => void;
+  readonly onDragOver: (event: React.DragEvent<HTMLElement>, id: string) => void;
+  readonly onDrop: (event: React.DragEvent<HTMLElement>, id: string) => void;
+  readonly onDragEnd: (event: React.DragEvent<HTMLElement>, id: string) => void;
+  readonly onDrag: (event: React.DragEvent<HTMLElement>) => void;
+  readonly onMoveKey: (event: React.KeyboardEvent<HTMLElement>, id: string) => void;
 }
 
-function PanelSection({ panel, open, register, onToggle, onOpenMenu }: PanelSectionProps) {
+function PanelSection({
+  panel,
+  open,
+  register,
+  onToggle,
+  onOpenMenu,
+  draggable,
+  dragging,
+  dropPosition,
+  onDragStart,
+  onDragOver,
+  onDrop,
+  onDragEnd,
+  onDrag,
+  onMoveKey,
+}: PanelSectionProps) {
   const { t } = useI18n();
   const bodyId = useId();
   const title = panel.title ?? t(panel.titleKey);
+  const className = [
+    'concept-tray__panel',
+    'concept-tray__section',
+    dragging ? 'concept-traymanager__drag-source' : '',
+    dropPosition === 'before' ? 'concept-traymanager__drop-before' : '',
+    dropPosition === 'after' ? 'concept-traymanager__drop-after' : '',
+  ].filter(Boolean).join(' ');
   return (
     <section
       ref={node => register(panel.id, node)}
-      className="concept-tray__panel concept-tray__section"
+      className={className}
       data-kind={panel.kind}
       data-open={open ? 'true' : undefined}
+      data-dragging={dragging ? 'true' : undefined}
+      data-drop={dropPosition ?? undefined}
       aria-label={title}
     >
-      <div className="concept-tray__panel-head" onContextMenu={onOpenMenu}>
+      <div className="concept-tray__panel-head" onContextMenu={onOpenMenu}
+        draggable={draggable}
+        onDragStart={event => onDragStart(event, panel.id)}
+        onDragOver={event => onDragOver(event, panel.id)}
+        onDrop={event => onDrop(event, panel.id)}
+        onDragEnd={event => onDragEnd(event, panel.id)}
+        onDrag={onDrag}
+        onKeyDown={event => onMoveKey(event, panel.id)}
+      >
         <button
           type="button"
           className="concept-tray__toggle"
           aria-expanded={open}
           aria-controls={bodyId}
+          aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+          title={t('concept.tray.drag_hint')}
           onClick={() => onToggle(panel.id)}
         >
           <Icon name={open ? 'chevronDown' : 'chevronRight'} size={12} />
@@ -104,17 +158,22 @@ export function ConceptTray({ panels, focusedPanel }: ConceptTrayProps) {
   const [openIds, setOpenIds] = useState<readonly string[]>([]);
   const [menu, setMenu] = useState<MenuAnchor | null>(null);
   const [menuPlaced, setMenuPlaced] = useState<{ readonly left: number; readonly top: number } | null>(null);
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [dropTarget, setDropTarget] = useState<{ readonly id: string; readonly position: ConceptTrayDropPosition } | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const trayRef = useRef<HTMLElement | null>(null);
   const sections = useRef(new Map<string, HTMLElement>());
   const pendingScroll = useRef<string | null>(null);
+  const dropHandled = useRef(false);
+  const dragPoint = useRef<{ readonly x: number; readonly y: number } | null>(null);
 
   const visible = useMemo(
     () => visibleConceptTrayPanels(panels, layout.hidden),
-    [panels, layout.hidden],
+    [panels, layout.hidden, layout.order, layout.floating],
   );
   const menuRows = useMemo(
     () => conceptTrayMenuRows(panels, layout.hidden),
-    [panels, layout.hidden],
+    [panels, layout.hidden, layout.order, layout.floating],
   );
 
   const registerSection = useCallback((id: string, node: HTMLElement | null) => {
@@ -130,12 +189,18 @@ export function ConceptTray({ panels, focusedPanel }: ConceptTrayProps) {
 
   // A menu action names one panel (`focusTrayPanel`). Show it even when the
   // user had hidden it, expand it, then scroll it into view once React has
-  // committed the visible section.
+  // committed the visible section. A floating panel is always expanded, so the
+  // request just raises its window to the top of the floating stack.
   useEffect(() => {
     if (focusedPanel === null) return;
     const panel = panels.find(entry => entry.id === focusedPanel);
     if (!panel) return;
     setConceptTrayPanelVisible(panel.id, true);
+    if (isConceptTrayPanelFloating(panel.id)) {
+      raiseConceptTrayFloatingPanel(panel.id);
+      clearFocusedTrayPanel();
+      return;
+    }
     setOpenIds(current => current.includes(panel.id) ? current : [...current, panel.id]);
     pendingScroll.current = panel.id;
     clearFocusedTrayPanel();
@@ -160,6 +225,80 @@ export function ConceptTray({ panels, focusedPanel }: ConceptTrayProps) {
   const closeMenu = useCallback(() => {
     setMenu(null);
     setMenuPlaced(null);
+  }, []);
+
+  // --- panel header drag: reorder inside the tray, or float outside ---------
+  const beginDrag = useCallback((event: React.DragEvent<HTMLElement>, id: string) => {
+    event.stopPropagation();
+    dropHandled.current = false;
+    dragPoint.current = null;
+    setDragId(id);
+    setDropTarget(null);
+    if (event.dataTransfer) {
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('text/plain', id);
+    }
+  }, []);
+
+  const overPanel = useCallback((event: React.DragEvent<HTMLElement>, id: string) => {
+    if (dragId === null || dragId === id) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+    const rect = event.currentTarget.getBoundingClientRect();
+    const position: ConceptTrayDropPosition = event.clientY < rect.top + rect.height / 2 ? 'before' : 'after';
+    setDropTarget(current => current !== null && current.id === id && current.position === position
+      ? current
+      : { id, position });
+  }, [dragId]);
+
+  const dropOnPanel = useCallback((event: React.DragEvent<HTMLElement>, id: string) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const position: ConceptTrayDropPosition = (() => {
+      const rect = event.currentTarget.getBoundingClientRect();
+      return event.clientY < rect.top + rect.height / 2 ? 'before' : 'after';
+    })();
+    if (dragId !== null && dragId !== id) {
+      reorderConceptTrayPanel(dragId, id, position);
+      // Even a no-op landing on the same slot is a tray drop, not a float.
+      dropHandled.current = true;
+    }
+    setDropTarget(null);
+    setDragId(null);
+  }, [dragId]);
+
+  const endDrag = useCallback((event: React.DragEvent<HTMLElement>, id: string) => {
+    const handled = dropHandled.current;
+    dropHandled.current = false;
+    const last = dragPoint.current;
+    dragPoint.current = null;
+    setDragId(null);
+    setDropTarget(null);
+    if (handled) return;
+    const rect = trayRef.current?.getBoundingClientRect();
+    // Some engines report (0, 0) on dragend; fall back to the last drag point.
+    const reported = event.clientX !== 0 || event.clientY !== 0;
+    const x = reported ? event.clientX : (last?.x ?? 0);
+    const y = reported ? event.clientY : (last?.y ?? 0);
+    const inside = rect !== undefined
+      && x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
+    if (inside) return;
+    // A cancelled drag reports (0, 0); do not float the panel for that.
+    if (x === 0 && y === 0) return;
+    floatConceptTrayPanel(id, { x, y });
+  }, []);
+
+  const trackDrag = useCallback((event: React.DragEvent<HTMLElement>) => {
+    dragPoint.current = { x: event.clientX, y: event.clientY };
+  }, []);
+
+  const moveByKey = useCallback((event: React.KeyboardEvent<HTMLElement>, id: string) => {
+    if (!event.altKey) return;
+    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+    event.preventDefault();
+    event.stopPropagation();
+    moveConceptTrayPanel(id, event.key === 'ArrowUp' ? -1 : 1);
   }, []);
 
   useLayoutEffect(() => {
@@ -225,7 +364,7 @@ export function ConceptTray({ panels, focusedPanel }: ConceptTrayProps) {
   };
 
   return (
-    <aside className="concept-tray concept-tray--default" aria-label={t('concept.tray.title')}>
+    <aside ref={trayRef} className="concept-tray concept-tray--default" aria-label={t('concept.tray.title')}>
       <div className="concept-tray__head" onContextMenu={openMenu}>
         <span className="concept-tray__title">{t('concept.tray.title')}</span>
         <button
@@ -247,6 +386,17 @@ export function ConceptTray({ panels, focusedPanel }: ConceptTrayProps) {
             register={registerSection}
             onToggle={togglePanel}
             onOpenMenu={openMenu}
+            draggable={layout.order.includes(panel.id)}
+            dragging={dragId === panel.id}
+            dropPosition={dropTarget !== null && dropTarget.id === panel.id && dragId !== panel.id
+              ? dropTarget.position
+              : null}
+            onDragStart={beginDrag}
+            onDragOver={overPanel}
+            onDrop={dropOnPanel}
+            onDragEnd={endDrag}
+            onDrag={trackDrag}
+            onMoveKey={moveByKey}
           />
         ))}
       </div>

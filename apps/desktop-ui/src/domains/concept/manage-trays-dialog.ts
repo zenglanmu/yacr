@@ -6,11 +6,12 @@
 // menu and a store test can drive the same transition without a DOM.
 //
 // The panel rows are derived from the one real tray (`CONCEPT_TRAY`) and the
-// existing chrome-local visibility store in `tray-layout.ts`: the checkbox
-// list never keeps its own copy, so a toggle here and a toggle from a panel
-// header are the same state.
+// existing chrome-local store in `tray-layout.ts`: the checkbox list follows
+// the session panel order and never keeps its own copy, so a toggle here and a
+// toggle from a panel header are the same state. A floating panel still counts
+// as visible, and unchecking it closes its floating window.
 import { CONCEPT_TRAY } from './tray.ts';
-import { isConceptTrayPanelVisible } from './tray-layout.ts';
+import { conceptTrayMenuRows } from './tray-layout.ts';
 
 const LISTENERS = new Set<() => void>();
 let windowOpen = false;
@@ -48,19 +49,16 @@ export interface ManageTraysPanelRow {
   readonly titleKey: string;
   /** A plugin panel's literal title, when it carries one. */
   readonly title?: string;
+  /** A floating panel still counts as visible (its window is open). */
   readonly visible: boolean;
+  /** Whether the panel is open as a floating window right now. */
+  readonly floating: boolean;
 }
 
 /**
- * The Dialogs list rows in the default tray's order (`CONCEPT_TRAY`), with
- * each panel's live visibility from `tray-layout.ts`.
+ * The Dialogs list rows in the current session order, with each panel's live
+ * visibility/floating state from `tray-layout.ts`.
  */
 export function manageTraysPanelRows(): ManageTraysPanelRow[] {
-  return CONCEPT_TRAY.map(panel => {
-    const visible = isConceptTrayPanelVisible(panel.id);
-    if (panel.title === undefined) {
-      return { id: panel.id, titleKey: panel.titleKey, visible };
-    }
-    return { id: panel.id, titleKey: panel.titleKey, title: panel.title, visible };
-  });
+  return conceptTrayMenuRows(CONCEPT_TRAY);
 }

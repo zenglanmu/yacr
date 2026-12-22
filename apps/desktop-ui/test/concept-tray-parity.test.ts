@@ -148,7 +148,9 @@ test('ConceptTray defaults to collapsed headers and renders only visible panels'
   assert.match(source, /useState<readonly string\[\]>\(\[\]\)/);
   assert.match(source, /visibleConceptTrayPanels\(panels, layout\.hidden\)/);
   assert.match(source, /conceptTrayMenuRows\(panels, layout\.hidden\)/);
-  assert.match(source, /className="concept-tray__panel concept-tray__section"/);
+  assert.match(source, /'concept-tray__panel'/);
+  assert.match(source, /'concept-tray__section'/);
+  assert.match(source, /className=\{className\}/);
   assert.match(source, /data-kind=\{panel\.kind\}/);
   assert.match(source, /aria-expanded=\{open\}/);
   assert.match(source, /name=\{open \? 'chevronDown' : 'chevronRight'\}/);

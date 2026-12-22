@@ -1,0 +1,111 @@
+/* Tray panel drag-reorder feedback and floating tray windows.
+   Loaded from the tray/floating components; the drag rules are scoped to the
+   concept default tray and the floating window reuses the default-tray body
+   scope so every panel body keeps its existing styling. */
+
+.concept-tray--default .concept-tray__panel-head[draggable='true'] {
+  cursor: grab;
+}
+.concept-tray--default .concept-tray__panel-head[draggable='true']:active {
+  cursor: grabbing;
+}
+.concept-tray--default .concept-traymanager__drag-source {
+  opacity: 0.55;
+}
+.concept-tray--default .concept-traymanager__drop-before {
+  box-shadow: inset 0 2px 0 0 #007ec0;
+}
+.concept-tray--default .concept-traymanager__drop-after {
+  box-shadow: inset 0 -2px 0 0 #007ec0;
+}
+
+/* Floating tray layer: transparent to pointer events; each window owns its
+   own fixed position and receives pointer events again. */
+.concept-floating-trays {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+}
+.concept-tray--default.concept-floating-tray {
+  --concept-floating-tray-w: 340px;
+  --concept-floating-tray-title-h: 26px;
+  position: fixed;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(var(--concept-floating-tray-w), calc(100vw - 16px));
+  max-height: calc(100vh - 16px);
+  padding-right: 0;
+  overflow: hidden;
+  pointer-events: auto;
+  background: #f4f7fc;
+  border: 1px solid #97979a;
+  border-left: 1px solid #97979a;
+  border-radius: 0;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  color: #252a2e;
+  font-size: 13px;
+}
+.concept-floating-tray:focus {
+  outline: none;
+}
+.concept-floating-tray__titlebar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  box-sizing: border-box;
+  height: var(--concept-floating-tray-title-h);
+  min-height: var(--concept-floating-tray-title-h);
+  padding: 0 4px 0 10px;
+  background: #f1f1f6;
+  border-bottom: 1px solid #acacb0;
+  cursor: move;
+  user-select: none;
+  touch-action: none;
+}
+.concept-floating-tray__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: #464b52;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.concept-floating-tray__dock,
+.concept-floating-tray__close {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 21px;
+  height: 21px;
+  padding: 0;
+  border: 1px solid #aeb0b4;
+  border-radius: 2px;
+  background: linear-gradient(#fdfdfd, #fcfcfc);
+  color: #42464a;
+  cursor: pointer;
+}
+.concept-floating-tray__dock:hover,
+.concept-floating-tray__close:hover {
+  background: linear-gradient(#f2f8ff, #dbe9f8);
+  border-color: #7fa6cf;
+}
+.concept-floating-tray__dock:focus-visible,
+.concept-floating-tray__close:focus-visible {
+  outline: 2px solid #3b8cd6;
+  outline-offset: 0;
+}
+.concept-floating-tray .concept-floating-tray__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}

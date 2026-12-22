@@ -1,0 +1,18 @@
+{
+  "floating": {
+    "width": 340,
+    "titleHeight": 26,
+    "edge": 8,
+    "minVisible": 48,
+    "zIndex": 60,
+    "closeSize": 21,
+    "background": "#f4f7fc",
+    "titleBackground": "#f1f1f6",
+    "border": "#97979a"
+  },
+  "drop": {
+    "indicatorWidth": 2,
+    "indicatorColor": "#007ec0",
+    "sourceOpacity": 0.55
+  }
+}

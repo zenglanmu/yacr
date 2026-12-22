@@ -25,6 +25,7 @@ import {
 import { ConceptPreferencesDialog } from './ConceptPreferencesDialog.tsx';
 import { ConceptModelInfoDialog } from './ConceptModelInfoDialog.tsx';
 import { ManageTraysDialog } from './ManageTraysDialog.tsx';
+import { ConceptFloatingTrays } from './ConceptFloatingTrays.tsx';
 import './toolbars-dialog.css';
 
 type TabId = 'toolbars' | 'options';
@@ -322,6 +323,7 @@ export function ConceptDialogs() {
       <ConceptPreferencesDialog />
       <ConceptModelInfoDialog />
       <ManageTraysDialog />
+      <ConceptFloatingTrays />
     </>,
     document.body,
   );
