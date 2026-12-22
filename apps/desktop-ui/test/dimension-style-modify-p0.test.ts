@@ -227,7 +227,7 @@ test('the Text Style browse button opens the Text Style dialog entry', async () 
   assert.ok(modify.includes('dimStyleApplyTextFrame'));
   for (const key of [
     'dim_style.postfix.prefix', 'dim_style.postfix.suffix', 'dim_style.postfix.custom',
-    'dim_style.postfix.custom_label', 'dim_style.postfix.note',
+    'dim_style.postfix.custom_label',
     'dim_style.zero.leading', 'dim_style.zero.trailing', 'dim_style.zero.feet',
     'dim_style.zero.inches', 'dim_style.frame_text', 'dim_style.layout_only',
     'dim_style.text_style_browse', 'dim_style.text_style_browse_title',

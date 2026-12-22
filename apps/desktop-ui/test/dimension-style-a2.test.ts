@@ -321,7 +321,7 @@ test('the A2 controls are real rows and the remaining unmodeled controls stay pe
   assert.ok(altTol?.entries.some(entry => entry.kind === 'altToleranceZeroSuppression'));
 });
 
-test('modify dialog and catalogs expose the A2 controls, derived states and notes', async () => {
+test('modify dialog and catalogs expose the A2 controls and derived states', async () => {
   const modify = await readModule('components/DimensionStyleModify.tsx');
   for (const needle of [
     'DimensionStyleModifyAltPostfix', 'DimensionStyleModifyToleranceMethod',
@@ -355,10 +355,7 @@ test('modify dialog and catalogs expose the A2 controls, derived states and note
     ...DIM_STYLE_TOLERANCE_VERTICAL_OPTIONS.map(option => option.labelKey),
     ...DIM_STYLE_TOLERANCE_METHOD_OPTIONS.map(option => option.labelKey),
     'dim_style.tolerance_method.label', 'dim_style.tolerance_method.custom',
-    'dim_style.alt_postfix.custom', 'dim_style.note.alternateUnits',
-    'dim_style.note.altPostfix', 'dim_style.note.altZero',
-    'dim_style.note.toleranceMethod', 'dim_style.note.toleranceZero',
-    'dim_style.note.altToleranceZero',
+    'dim_style.alt_postfix.custom',
   ];
   for (const key of optionKeys) {
     assert.ok(en[key]?.trim().length > 0, `en:${key}`);

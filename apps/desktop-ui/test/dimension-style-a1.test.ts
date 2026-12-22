@@ -272,7 +272,7 @@ test('the twelve Batch A1 controls are real rows and no longer pending', () => {
     && entry.fields.includes('angularZeroSuppression')));
 });
 
-test('modify dialog sources and en/zh catalogs expose the A1 controls, notes and options', async () => {
+test('modify dialog sources and en/zh catalogs expose the A1 controls and options', async () => {
   const modify = await readModule('components/DimensionStyleModify.tsx');
   for (const needle of [
     'DIM_STYLE_TEXT_FILL_OPTIONS',
@@ -287,10 +287,10 @@ test('modify dialog sources and en/zh catalogs expose the A1 controls, notes and
     "entry.kind === 'textFill'",
     "entry.kind === 'textPlacement'",
     "entry.kind === 'angularZeroSuppression'",
-    'data-mapping-note={entry.field}',
   ]) {
     assert.ok(modify.includes(needle), needle);
   }
+  assert.equal(modify.includes('data-mapping-note'), false, 'field notes are no longer rendered in the form body');
   for (const field of A1_FIELDS) {
     const labelKey = dimStyleFieldLabelKey(field);
     const descriptionKey = dimStyleFieldDescriptionKey(field);
@@ -307,10 +307,6 @@ test('modify dialog sources and en/zh catalogs expose the A1 controls, notes and
     ...DIM_STYLE_ANGULAR_ZERO_SUPPRESSION_OPTIONS.map(option => option.labelKey),
     'dim_style.fill.label', 'dim_style.fill.color_label',
     'dim_style.text_placement.custom', 'dim_style.error.radius_jog_angle_range',
-    'dim_style.note.fixedLengthExt', 'dim_style.note.radiusJogAngle',
-    'dim_style.note.textFill', 'dim_style.note.textDirection',
-    'dim_style.note.suppressOutsideArrows', 'dim_style.note.textPlacement',
-    'dim_style.note.placeTextManually', 'dim_style.note.angularUnits',
   ];
   for (const key of optionKeys) {
     assert.ok(en[key]?.trim().length > 0, `en:${key}`);

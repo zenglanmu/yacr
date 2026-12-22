@@ -1,6 +1,6 @@
 // Modify Dimension Style: official seven-tab form. Each tab follows the
 // official group order; stored host fields stay editable, unmodeled official
-// fields render disabled with `data-pending="true"` and a visible note.
+// fields render disabled with `data-pending="true"` and a short neutral title.
 import React, { useRef, useState } from 'react';
 import { Button } from './primitives.tsx';
 import { useI18n } from '../context.ts';
@@ -51,7 +51,6 @@ import {
 import {
   DIM_STYLE_TABS,
   dimStyleTabLayout,
-  dimStyleTabPending,
 } from '../properties/dimension-style-layout.ts';
 import {
   dimStyleDisabledBy,
@@ -132,7 +131,6 @@ export function DimensionStyleModify({
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const layout = dimStyleTabLayout(activeTab);
   const groups = layout?.groups ?? [];
-  const pending = dimStyleTabPending(activeTab);
 
   function setField(field: DimStyleField, value: string) {
     onDraftChange(current => {
@@ -164,22 +162,22 @@ export function DimensionStyleModify({
 
   function renderPending(entry: DimStylePendingEntry, index: number): React.ReactNode {
     const label = t(entry.labelKey);
-    const badge = <span className="dim-style__pending-tag">{t('dim_style.pending_badge')}</span>;
+    const fallback = entry.reference ?? '—';
     const key = `${entry.id}-${index}`;
     if (entry.control === 'checkbox') {
       return (
         <label key={key} className="dim-style__check dim-style__pending" data-pending="true" title={t('dim_style.pending_tip')}>
           <input type="checkbox" defaultChecked={false} disabled data-pending="true" />
-          <span>{label}</span>{badge}
+          <span>{label}</span>
         </label>
       );
     }
     if (entry.control === 'select') {
       return (
         <label key={key} className="dim-style__field dim-style__pending" data-pending="true" title={t('dim_style.pending_tip')}>
-          <span>{label}{badge}</span>
+          <span>{label}</span>
           <select defaultValue="" disabled data-pending="true" aria-label={label}>
-            <option value="">{entry.reference ?? t('dim_style.pending_badge')}</option>
+            <option value="">{fallback}</option>
           </select>
         </label>
       );
@@ -195,11 +193,11 @@ export function DimensionStyleModify({
           data-pending="true"
           title={t('dim_style.pending_tip')}
         >
-          <span className="dim-style__sub-label">{label}{badge}</span>
+          <span className="dim-style__sub-label">{label}</span>
           {options.length === 0 ? (
             <label className="dim-style__radio">
               <input type="radio" name={`dim-style-pending-${entry.id}`} defaultChecked={false} disabled data-pending="true" />
-              <span>{t('dim_style.pending_badge')}</span>
+              <span>{fallback}</span>
             </label>
           ) : options.map(option => (
             <label key={option.labelKey} className="dim-style__radio">
@@ -212,11 +210,10 @@ export function DimensionStyleModify({
     }
     return (
       <label key={key} className="dim-style__field dim-style__pending" data-pending="true" title={t('dim_style.pending_tip')}>
-        <span>{label}{badge}</span>
+        <span>{label}</span>
         <input
           type="text"
-          defaultValue={entry.reference ?? ''}
-          placeholder={t('dim_style.pending_badge')}
+          defaultValue={fallback}
           disabled
           data-pending="true"
           aria-label={label}
@@ -289,9 +286,6 @@ export function DimensionStyleModify({
                 dimStyleApplyPostfixSuffix(current, event.target.value))}
             />
           </label>
-          <p className="dim-style__preview-note dim-style__postfix-note">
-            {t('dim_style.postfix.note')}
-          </p>
         </div>
       );
     }
@@ -416,14 +410,7 @@ export function DimensionStyleModify({
   }
 
   function renderField(entry: DimStyleFieldEntry): React.ReactNode {
-    const control = renderFieldControl(entry, conditionDisabled(entry.disabledWhen));
-    if (entry.noteKey === undefined) return control;
-    return (
-      <div key={entry.field} className="dim-style__field-wrap" data-mapping-note={entry.field}>
-        {control}
-        <p className="dim-style__preview-note">{t(entry.noteKey)}</p>
-      </div>
-    );
+    return renderFieldControl(entry, conditionDisabled(entry.disabledWhen));
   }
 
   /**
@@ -481,7 +468,6 @@ export function DimensionStyleModify({
             <span>{t(option.labelKey)}</span>
           </label>
         ))}
-        <span className="dim-style__preview-note">{t('dim_style.center_mark.note')}</span>
       </div>
     );
   }
@@ -643,7 +629,6 @@ export function DimensionStyleModify({
             />
           </label>
         </div>
-        <p className="dim-style__preview-note">{t('dim_style.note.textFill')}</p>
       </div>
     );
   }
@@ -673,7 +658,6 @@ export function DimensionStyleModify({
         {current === 'custom' ? (
           <span className="dim-style__preview-note">{t('dim_style.text_placement.custom')}</span>
         ) : null}
-        <p className="dim-style__preview-note">{t('dim_style.note.textPlacement')}</p>
       </div>
     );
   }
@@ -702,7 +686,6 @@ export function DimensionStyleModify({
             </label>
           ))}
         </div>
-        <p className="dim-style__preview-note">{t('dim_style.note.angularUnits')}</p>
       </div>
     );
   }
@@ -753,7 +736,6 @@ export function DimensionStyleModify({
             draft={draft}
             disabled={conditionDisabled(entry.disabledWhen)}
             ariaLabelKey="dim_style.group.zero_suppression"
-            noteKey={entry.noteKey ?? 'dim_style.note.altZero'}
             onDraftChange={onDraftChange}
           />
         </React.Fragment>
@@ -809,23 +791,6 @@ export function DimensionStyleModify({
                 </div>
               </fieldset>
             ))}
-            {pending.length > 0 ? (
-              <p className="dim-style__pending-note" data-pending="true">
-                {/* The sentence keeps its `{items}` slot (one catalog entry, both
-                    locales) but the list itself is rendered item by item: every
-                    label is an unbreakable unit, so a short label never leaves
-                    a lone character on the next line. */}
-                <span className="dim-style__pending-note-lead">
-                  {t('dim_style.pending_note', { items: '' })}
-                </span>
-                {pending.map((entry, index) => (
-                  <React.Fragment key={`${entry.id}-note`}>
-                    {index > 0 ? ', ' : null}
-                    <span className="dim-style__pending-note-item">{t(entry.labelKey)}</span>
-                  </React.Fragment>
-                ))}
-              </p>
-            ) : null}
             {plan.errorKey !== null ? (
               <p className="dim-style__error" role="alert">{t(plan.errorKey)}</p>
             ) : null}
@@ -842,9 +807,7 @@ export function DimensionStyleModify({
                 </React.Fragment>
               ))}
             </dl>
-            <p className="dim-style__preview-note">{t('dim_style.preview_note')}</p>
           </div>
-          <p className="dim-style__preview-note">{t('dim_style.reset_note')}</p>
         </aside>
       </div>
       {error !== null ? <p className="dim-style__error dim-style__error--modify" role="alert">{error}</p> : null}
