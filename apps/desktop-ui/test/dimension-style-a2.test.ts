@@ -298,11 +298,14 @@ test('the A2 controls are real rows and the remaining unmodeled controls stay pe
     assert.ok(DIM_STYLE_LAYOUT_FIELDS.includes(field), field);
     assert.match(DIM_STYLE_FIELD_VARIABLES[field], /^DIM/);
   }
-  assert.equal(DIM_STYLE_LAYOUT_FIELDS.length, 70);
-  assert.equal(DIM_STYLE_PENDING_ENTRIES.length, 12);
+  assert.equal(DIM_STYLE_LAYOUT_FIELDS.length, 77);
+  assert.equal(DIM_STYLE_PENDING_ENTRIES.length, 4);
   const pendingIds = DIM_STYLE_PENDING_ENTRIES.map(entry => entry.id);
-  for (const still of ['altSubUnitsFactor', 'altSubUnitSuffix', 'altPlacement', 'toleranceAlignment']) {
+  for (const still of ['altPlacement', 'toleranceAlignment']) {
     assert.equal(pendingIds.includes(still), true, `${still} stays pending`);
+  }
+  for (const gone of ['altSubUnitsFactor', 'altSubUnitSuffix']) {
+    assert.equal(pendingIds.includes(gone), false, `${gone} is a real A3 field now`);
   }
   const alternate = tabGroup('alternateUnits', 'alternate_units');
   assert.ok(alternate?.entries.some(entry => entry.kind === 'field' && entry.field === 'displayAlternateUnits'));

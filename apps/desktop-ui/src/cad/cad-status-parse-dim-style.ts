@@ -1,10 +1,10 @@
 // Strict validation for one `cad_status.dimStyles[]` row.
 //
 // Split out of `cad-status-parse.ts` for the code-size gate. The base fields
-// are required; the extended variables, the 12 minor-71 Batch A1 fields and
-// the 16 minor-73 Batch A2 fields are optional (an older host omits them) but
-// strictly validated when present, so a malformed row is refused instead of
-// reaching the dialog as a defaulted value.
+// are required; the extended variables, the 12 minor-71 Batch A1 fields, the
+// 16 minor-73 Batch A2 fields and the 7 minor-75 Batch A3 fields are optional
+// (an older host omits them) but strictly validated when present, so a
+// malformed row is refused instead of reaching the dialog as a defaulted value.
 import { isValidStyleUsage } from './cad-status-parse-styles.ts';
 
 function finite(raw: unknown): raw is number {
@@ -99,5 +99,14 @@ export function isDimStyleStatus(value: unknown): boolean {
     && optional('toleranceVertical', raw => integer(raw) && raw >= 0 && raw <= 2)
     && optional('toleranceZeroSuppression', raw => integer(raw) && raw >= 0 && raw <= 15)
     && optional('altToleranceDecimals', raw => integer(raw) && raw >= 0 && raw <= 8)
-    && optional('altToleranceZeroSuppression', raw => integer(raw) && raw >= 0 && raw <= 15);
+    && optional('altToleranceZeroSuppression', raw => integer(raw) && raw >= 0 && raw <= 15)
+    // Minor-75 Batch A3 fields: Annotative, extension line linetypes and the
+    // sub-unit factor/suffix pairs, same ranges as the modify grammar.
+    && optional('annotative', raw => typeof raw === 'boolean')
+    && optional('extLineLinetype1', raw => typeof raw === 'string')
+    && optional('extLineLinetype2', raw => typeof raw === 'string')
+    && optional('subUnitsFactor', raw => finite(raw) && raw > 0)
+    && optional('subUnitSuffix', raw => typeof raw === 'string')
+    && optional('altSubUnitsFactor', raw => finite(raw) && raw > 0)
+    && optional('altSubUnitSuffix', raw => typeof raw === 'string');
 }

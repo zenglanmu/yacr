@@ -322,6 +322,25 @@ export interface CadDimStyleStatus {
   readonly altToleranceDecimals?: number;
   /** `DIMALTTZ` alternate tolerance zero-suppression bit field (`0..=15`). */
   readonly altToleranceZeroSuppression?: number;
+  /**
+   * Batch A3 stored-only fields (`.ymodel` minor 75): Annotative, extension
+   * line linetypes and sub-unit factors/suffixes. Every one is absent on an
+   * older host and strictly validated when present.
+   */
+  /** `DIMANNO` annotative dimension style. */
+  readonly annotative?: boolean;
+  /** `DIMLTEX1` extension line 1 linetype token (`ByBlock` by default). */
+  readonly extLineLinetype1?: string;
+  /** `DIMLTEX2` extension line 2 linetype token (`ByBlock` by default). */
+  readonly extLineLinetype2?: string;
+  /** `DIMTMZF` primary sub-units factor (`100` by default, positive). */
+  readonly subUnitsFactor?: number;
+  /** `DIMTMZS` primary sub-unit suffix (`''` by default). */
+  readonly subUnitSuffix?: string;
+  /** `DIMALTMZF` alternate sub-units factor (`100` by default, positive). */
+  readonly altSubUnitsFactor?: number;
+  /** `DIMALTMZS` alternate sub-unit suffix (`''` by default). */
+  readonly altSubUnitSuffix?: string;
 }
 
 /**

@@ -17,6 +17,22 @@ import {
   dimStyleA2FieldIsSelect,
 } from './dimension-style-a2.ts';
 import type { DimStyleA2Field } from './dimension-style-a2.ts';
+import {
+  DIM_STYLE_A3_BOOLEAN_DEFAULTS,
+  DIM_STYLE_A3_BOOLEAN_FIELDS,
+  DIM_STYLE_A3_FIELD_VARIABLES,
+  DIM_STYLE_A3_FIELDS,
+  DIM_STYLE_A3_NUMERIC_DEFAULTS,
+  DIM_STYLE_A3_NUMERIC_FIELDS,
+  DIM_STYLE_A3_SELECT_FIELDS,
+  dimStyleA3DraftError,
+  dimStyleA3DraftValues,
+  dimStyleA3FieldErrorKey,
+  dimStyleA3FieldKind,
+  dimStyleA3TextPlan,
+  resolveDimStyleStatus,
+} from './dimension-style-a3.ts';
+import type { DimStyleA3Field } from './dimension-style-a3.ts';
 
 export type DimStyleField =
   | 'textHeight' | 'arrowSize' | 'scale' | 'decimals'
@@ -35,7 +51,7 @@ export type DimStyleField =
   | 'textFill' | 'textFillColor' | 'textDirection'
   | 'suppressOutsideArrows' | 'textMove' | 'placeTextManually'
   | 'angularUnitFormat' | 'angularDecimals' | 'angularZeroSuppression'
-  | DimStyleA2Field;
+  | DimStyleA2Field | DimStyleA3Field;
 
 export interface DimStyleFieldSpec {
   readonly key: DimStyleField;
@@ -54,7 +70,8 @@ export interface DimStyleFieldSpec {
 export const DIM_STYLE_FIELDS: readonly DimStyleFieldSpec[] = Object.freeze([
   Object.freeze({ key: 'textHeight', variable: 'DIMTXT', kind: 'positive' }),
   Object.freeze({ key: 'arrowSize', variable: 'DIMASZ', kind: 'positive' }),
-  Object.freeze({ key: 'scale', variable: 'DIMSCALE', kind: 'positive' }),
+  // `DIMSCALE 0` is the scale-to-layout value; negative scales stay refused.
+  Object.freeze({ key: 'scale', variable: 'DIMSCALE', kind: 'nonNegative' }),
   Object.freeze({ key: 'decimals', variable: 'DIMDEC', kind: 'integer' }),
   Object.freeze({ key: 'extOffset', variable: 'DIMEXO', kind: 'nonNegative' }),
   Object.freeze({ key: 'extBeyond', variable: 'DIMEXE', kind: 'nonNegative' }),
@@ -89,6 +106,8 @@ export const DIM_STYLE_FIELDS: readonly DimStyleFieldSpec[] = Object.freeze([
   Object.freeze({ key: 'angularZeroSuppression', variable: 'DIMAZIN', kind: 'integer', min: 0, max: 3, rangeKey: 'dim_style.error.integer_range' }),
   // Batch A2 numeric controls (stored-only, minor 73).
   ...DIM_STYLE_A2_NUMERIC_FIELDS,
+  // Batch A3 numeric controls (stored-only, minor 75).
+  ...DIM_STYLE_A3_NUMERIC_FIELDS,
 ]);
 
 /** The vertical text-position choices (`DIMTAD` 0..4). */
@@ -115,6 +134,8 @@ export const DIM_STYLE_BOOLEAN_FIELDS: readonly {
   Object.freeze({ key: 'placeTextManually', variable: 'DIMUPT' }),
   // Batch A2 boolean controls (stored-only, minor 73).
   ...DIM_STYLE_A2_BOOLEAN_FIELDS,
+  // Batch A3 boolean controls (stored-only, minor 75).
+  ...DIM_STYLE_A3_BOOLEAN_FIELDS,
 ]);
 
 /**
@@ -137,6 +158,8 @@ export const DIM_STYLE_SELECT_FIELDS: readonly DimStyleSelectFieldSpec[] = Objec
   Object.freeze({ key: 'arrowBlock1', variable: 'DIMBLK1', emptyAllowed: true, defaultValue: '' }),
   Object.freeze({ key: 'arrowBlock2', variable: 'DIMBLK2', emptyAllowed: true, defaultValue: '' }),
   Object.freeze({ key: 'leaderArrowBlock', variable: 'DIMLDRBLK', emptyAllowed: true, defaultValue: '' }),
+  // Batch A3 extension-line linetype selects (stored-only, minor 75).
+  ...DIM_STYLE_A3_SELECT_FIELDS,
 ]);
 
 /** The documented `DIMFRAC` choices (`0..=2`; 3/4 are stored but unlabeled). */
@@ -161,7 +184,8 @@ export const DIM_STYLE_ARC_LENGTH_SYMBOL_OPTIONS: readonly {
 
 /**
  * Every stored field, in the historical model order, followed by the extended
- * fields, the Batch A1 fields and the Batch A2 fields in layout order.
+ * fields, the Batch A1 fields, the Batch A2 fields and the Batch A3 fields in
+ * layout order.
  */
 export const DIM_STYLE_ALL_FIELDS: readonly DimStyleField[] = Object.freeze([
   'textHeight', 'arrowSize', 'scale', 'decimals',
@@ -181,6 +205,7 @@ export const DIM_STYLE_ALL_FIELDS: readonly DimStyleField[] = Object.freeze([
   'suppressOutsideArrows', 'textMove', 'placeTextManually',
   'angularUnitFormat', 'angularDecimals', 'angularZeroSuppression',
   ...DIM_STYLE_A2_FIELDS,
+  ...DIM_STYLE_A3_FIELDS,
 ]);
 
 /** The host variable name for each stored field (used by Compare and labels). */
@@ -240,6 +265,7 @@ export const DIM_STYLE_FIELD_VARIABLES: Readonly<Record<DimStyleField, string>> 
   angularDecimals: 'DIMADEC',
   angularZeroSuppression: 'DIMAZIN',
   ...DIM_STYLE_A2_FIELD_VARIABLES,
+  ...DIM_STYLE_A3_FIELD_VARIABLES,
 });
 
 /** The read-only rows shown in the manager-style `Preview of:` summary. */
@@ -262,6 +288,8 @@ export function dimStyleFieldDescriptionKey(field: DimStyleField): string {
 
 /** Control family for one stored field. */
 export function dimStyleFieldKind(field: DimStyleField): 'number' | 'boolean' | 'text' | 'select' {
+  const a3Kind = dimStyleA3FieldKind(field);
+  if (a3Kind !== null) return a3Kind;
   if (field === 'textVertical' || field === 'textStyleName' || field === 'angularUnitFormat') return 'select';
   if (dimStyleA2FieldIsSelect(field)) return 'select';
   if (DIM_STYLE_SELECT_FIELDS.some(spec => spec.key === field)) return 'select';
@@ -575,6 +603,7 @@ const DIM_STYLE_NUMERIC_DEFAULTS: Readonly<Record<string, number>> = Object.free
   angularDecimals: 0,
   angularZeroSuppression: 0,
   ...DIM_STYLE_A2_NUMERIC_DEFAULTS,
+  ...DIM_STYLE_A3_NUMERIC_DEFAULTS,
 });
 
 const DIM_STYLE_BOOLEAN_DEFAULTS: Readonly<Record<string, boolean>> = Object.freeze({
@@ -592,6 +621,7 @@ const DIM_STYLE_BOOLEAN_DEFAULTS: Readonly<Record<string, boolean>> = Object.fre
   suppressOutsideArrows: false,
   placeTextManually: false,
   ...DIM_STYLE_A2_BOOLEAN_DEFAULTS,
+  ...DIM_STYLE_A3_BOOLEAN_DEFAULTS,
 });
 
 export type DimStyleDraft = Readonly<Record<DimStyleField, string>>;
@@ -771,12 +801,15 @@ export function dimStyleDraft(style: CadDimStyleStatus): DimStyleDraft {
     angularDecimals: String(style.angularDecimals ?? DIM_STYLE_NUMERIC_DEFAULTS.angularDecimals),
     angularZeroSuppression: String(style.angularZeroSuppression ?? DIM_STYLE_NUMERIC_DEFAULTS.angularZeroSuppression),
     ...dimStyleA2DraftValues(style),
+    ...dimStyleA3DraftValues(style),
   };
 }
 
 /** Local validation key for one field, or `null` when well formed. */
 export function dimStyleFieldErrorKey(field: DimStyleField, raw: unknown): string | null {
   const rawText = String(raw ?? '');
+  const a3Error = dimStyleA3FieldErrorKey(field, raw);
+  if (a3Error !== undefined) return a3Error;
   if (field === 'postfix' || field === 'altPost') {
     return CONTROL.test(rawText) || rawText.includes('"') ? 'dim_style.error.value' : null;
   }
@@ -832,6 +865,9 @@ export function dimStyleModifyPlan(
   style: CadDimStyleStatus,
   draft: DimStyleDraft,
 ): DimStyleModifyPlan {
+  const resolvedStyle = resolveDimStyleStatus(style);
+  const a3DraftError = dimStyleA3DraftError(draft);
+  if (a3DraftError !== null) return { assignments: [], errorKey: a3DraftError, changed: false };
   const assignments: Array<readonly [string, string]> = [];
   for (const spec of DIM_STYLE_FIELDS) {
     const raw = String(draft[spec.key] ?? '').trim();
@@ -839,20 +875,20 @@ export function dimStyleModifyPlan(
     if (errorKey !== null) return { assignments: [], errorKey, changed: false };
     const parsed = Number(raw);
     const fallback = DIM_STYLE_NUMERIC_DEFAULTS[spec.key];
-    const current = style[spec.key] ?? fallback;
+    const current = resolvedStyle[spec.key] ?? fallback;
     if (current !== undefined && parsed === current) continue;
     assignments.push([spec.variable, raw]);
   }
   const vertical = String(draft.textVertical ?? '').trim();
   const verticalError = dimStyleFieldErrorKey('textVertical', vertical);
   if (verticalError !== null) return { assignments: [], errorKey: verticalError, changed: false };
-  if (Number(vertical) !== (style.textVertical ?? 1)) assignments.push(['DIMTAD', vertical]);
+  if (Number(vertical) !== (resolvedStyle.textVertical ?? 1)) assignments.push(['DIMTAD', vertical]);
 
   // An empty stored template and `<>` print the same bare measurement. Compare
   // the normalized forms so merely opening the dialog never emits DIMPOST, and
   // an unchanged custom (no `<>`) value is preserved byte for byte.
   const postfix = String(draft.postfix ?? '');
-  const storedPostfix = String(style.postfix ?? '');
+  const storedPostfix = String(resolvedStyle.postfix ?? '');
   const normalizedPostfix = postfix === '' ? '<>' : postfix;
   const normalizedStored = storedPostfix === '' ? '<>' : storedPostfix;
   if (normalizedPostfix !== normalizedStored) {
@@ -864,7 +900,7 @@ export function dimStyleModifyPlan(
   // `DIMAPOST` is the alternate prefix/suffix template with the same empty ↔
   // `<>` normalization; an unchanged custom value is preserved byte for byte.
   const altPost = String(draft.altPost ?? '');
-  const storedAltPost = String(style.altPost ?? '');
+  const storedAltPost = String(resolvedStyle.altPost ?? '');
   const normalizedAltPost = altPost === '' ? '<>' : altPost;
   const normalizedStoredAltPost = storedAltPost === '' ? '<>' : storedAltPost;
   if (normalizedAltPost !== normalizedStoredAltPost) {
@@ -876,7 +912,7 @@ export function dimStyleModifyPlan(
   const textStyle = String(draft.textStyleName ?? '').trim();
   const textStyleError = dimStyleFieldErrorKey('textStyleName', textStyle);
   if (textStyleError !== null) return { assignments: [], errorKey: textStyleError, changed: false };
-  if (textStyle !== (style.textStyleName ?? '')) {
+  if (textStyle !== (resolvedStyle.textStyleName ?? '')) {
     assignments.push(['DIMTXSTY', dimStyleQuotedToken(textStyle)]);
   }
 
@@ -885,17 +921,23 @@ export function dimStyleModifyPlan(
     const raw = String(draft[spec.key] ?? '').trim();
     const errorKey = dimStyleFieldErrorKey(spec.key, raw);
     if (errorKey !== null) return { assignments: [], errorKey, changed: false };
-    const stored = typeof style[spec.key] === 'string' ? String(style[spec.key]) : spec.defaultValue;
+    const stored = typeof resolvedStyle[spec.key] === 'string'
+      ? String(resolvedStyle[spec.key])
+      : spec.defaultValue;
     if (raw === stored.trim()) continue;
     assignments.push([spec.variable, raw.length === 0 ? '""' : dimStyleQuotedToken(raw)]);
   }
+
+  const a3Text = dimStyleA3TextPlan(resolvedStyle, draft);
+  if (a3Text.errorKey !== null) return { assignments: [], errorKey: a3Text.errorKey, changed: false };
+  assignments.push(...a3Text.assignments);
 
   for (const spec of DIM_STYLE_BOOLEAN_FIELDS) {
     const raw = String(draft[spec.key] ?? '').trim();
     const errorKey = dimStyleFieldErrorKey(spec.key, raw);
     if (errorKey !== null) return { assignments: [], errorKey, changed: false };
     const desired = raw === 'true';
-    const stored = style[spec.key as keyof CadDimStyleStatus];
+    const stored = resolvedStyle[spec.key as keyof CadDimStyleStatus];
     const current = typeof stored === 'boolean'
       ? stored
       : DIM_STYLE_BOOLEAN_DEFAULTS[spec.key] === true;

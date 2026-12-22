@@ -119,6 +119,12 @@ export interface DimStyleToleranceMethodEntry {
   readonly fields: readonly DimStyleField[];
 }
 
+/** The derived scale-for-features group (`DIMANNO` + `DIMSCALE`). */
+export interface DimStyleScaleForFeaturesEntry {
+  readonly kind: 'scaleForFeatures';
+  readonly fields: readonly DimStyleField[];
+}
+
 /** One Batch A2 shared zero-suppression bit field group. */
 export interface DimStyleA2ZeroSuppressionEntry {
   readonly kind:
@@ -143,6 +149,7 @@ export type DimStyleLayoutEntry =
   | DimStyleAngularZeroSuppressionEntry
   | DimStyleAltPostfixEntry
   | DimStyleToleranceMethodEntry
+  | DimStyleScaleForFeaturesEntry
   | DimStyleA2ZeroSuppressionEntry;
 
 export interface DimStyleGroupSpec {
@@ -254,6 +261,12 @@ const toleranceMethod = (): DimStyleToleranceMethodEntry =>
     fields: Object.freeze(['toleranceGenerate', 'toleranceLimits'] as DimStyleField[]),
   });
 
+const scaleForFeatures = (): DimStyleScaleForFeaturesEntry =>
+  Object.freeze({
+    kind: 'scaleForFeatures',
+    fields: Object.freeze(['annotative', 'scale'] as DimStyleField[]),
+  });
+
 const a2ZeroBits = (
   kind: 'altZeroSuppression' | 'toleranceZeroSuppression' | 'altToleranceZeroSuppression',
   disabledWhen?: DimStyleDisabledReason,
@@ -288,8 +301,8 @@ export const DIM_STYLE_TAB_LAYOUT: readonly DimStyleTabLayout[] = Object.freeze(
         labelKey: 'dim_style.group.extension_lines',
         entries: Object.freeze([
           field('extLineColor'),
-          pending('extLineLinetype1', 'dim_style.pending.ext_linetype1', 'select', { variable: 'DIMLTEX1', reference: 'ByBlock' }),
-          pending('extLineLinetype2', 'dim_style.pending.ext_linetype2', 'select', { variable: 'DIMLTEX2', reference: 'ByBlock' }),
+          selectField('extLineLinetype1', 'linetype'),
+          selectField('extLineLinetype2', 'linetype'),
           selectField('extLineLineweight', 'lineweight'),
           field('suppressExt1'),
           field('suppressExt2'),
@@ -327,7 +340,7 @@ export const DIM_STYLE_TAB_LAYOUT: readonly DimStyleTabLayout[] = Object.freeze(
         id: 'dimension_break',
         labelKey: 'dim_style.group.dimension_break',
         entries: Object.freeze([
-          pending('breakSize', 'dim_style.pending.break_size', 'input', { variable: 'DIMBREAK', reference: '0.1250' }),
+          pending('breakSize', 'dim_style.pending.break_size', 'input', { reference: '0.1250' }),
         ]),
       }),
       Object.freeze({
@@ -412,9 +425,7 @@ export const DIM_STYLE_TAB_LAYOUT: readonly DimStyleTabLayout[] = Object.freeze(
         id: 'dimension_feature_scale',
         labelKey: 'dim_style.group.scale',
         entries: Object.freeze([
-          pending('annotative', 'dim_style.pending.annotative', 'checkbox', { variable: 'DIMANNO' }),
-          pending('scaleToLayout', 'dim_style.pending.scale_to_layout', 'radio'),
-          field('scale'),
+          scaleForFeatures(),
         ]),
       }),
       Object.freeze({
@@ -456,8 +467,8 @@ export const DIM_STYLE_TAB_LAYOUT: readonly DimStyleTabLayout[] = Object.freeze(
         labelKey: 'dim_style.group.zero_suppression',
         entries: Object.freeze([
           zeroSuppression(),
-          pending('subUnitsFactor', 'dim_style.pending.sub_units_factor', 'input', { reference: '100.0000' }),
-          pending('subUnitSuffix', 'dim_style.pending.sub_unit_suffix', 'input'),
+          field('subUnitsFactor'),
+          field('subUnitSuffix'),
         ]),
       }),
       Object.freeze({
@@ -500,8 +511,8 @@ export const DIM_STYLE_TAB_LAYOUT: readonly DimStyleTabLayout[] = Object.freeze(
         labelKey: 'dim_style.group.zero_suppression',
         entries: Object.freeze([
           a2ZeroBits('altZeroSuppression', 'altOff'),
-          pending('altSubUnitsFactor', 'dim_style.pending.sub_units_factor', 'input', { reference: '100.0000' }),
-          pending('altSubUnitSuffix', 'dim_style.pending.sub_unit_suffix', 'input'),
+          field('altSubUnitsFactor', undefined, 'altOff'),
+          field('altSubUnitSuffix', undefined, 'altOff'),
         ]),
       }),
       Object.freeze({
@@ -585,7 +596,7 @@ export const DIM_STYLE_PENDING_ENTRIES: readonly DimStylePendingEntry[] = Object
 
 /**
  * Every stored field referenced by an editable entry (`field` or a derived
- * control), in layout order and without repetitions (covers all 70).
+ * control), in layout order and without repetitions (covers all 77).
  */
 export const DIM_STYLE_LAYOUT_FIELDS: readonly DimStyleField[] = Object.freeze(
   [...new Set(
