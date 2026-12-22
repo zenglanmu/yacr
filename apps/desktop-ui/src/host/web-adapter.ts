@@ -99,6 +99,7 @@ import {
   WEB_POPUP_BLOCKED,
   WEB_RECENT_FILES_COMMAND,
   WEB_SESSION_COMMAND,
+  WEB_SET_RECENT_PINNED_COMMAND,
   WEB_SHELL_EXPORTS,
   WEB_STATUS_COMMAND,
   WEB_UNAVAILABLE_PREFIX,
@@ -355,6 +356,10 @@ export function createWebAdapter(source: WebShellSource, deps: WebAdapterDeps = 
           // There is no recorded handle this page could reopen, so the named
           // refusal is the whole answer (no fabricated acknowledgement).
           throw new Error(`unsupported-runtime: ${WEB_OPEN_RECENT_COMMAND}`);
+        case WEB_SET_RECENT_PINNED_COMMAND:
+          // There is no durable recent list on a page to mark, so the named
+          // refusal is the whole answer (never an ack that reload would drop).
+          throw new Error(`unsupported-runtime: ${WEB_SET_RECENT_PINNED_COMMAND}`);
         case WEB_VENDOR_RECORDS_COMMAND:
         case WEB_VENDOR_APPLY_COMMAND:
         case WEB_VENDOR_STATUS_COMMAND:
@@ -397,7 +402,6 @@ export function createWebAdapter(source: WebShellSource, deps: WebAdapterDeps = 
     },
   };
 }
-
 
 
 

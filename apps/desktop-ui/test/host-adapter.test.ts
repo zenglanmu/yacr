@@ -19,6 +19,7 @@ import {
   WEB_OPEN_RECENT_COMMAND,
   WEB_RECENT_FILES_COMMAND,
   WEB_SESSION_COMMAND,
+  WEB_SET_RECENT_PINNED_COMMAND,
   WEB_UNAVAILABLE_PREFIX,
   createWebAdapter,
   drawingFileRefusal,
@@ -434,16 +435,22 @@ test('recent drawings are refused on the browser route, never forwarded to the s
     assert.equal(error.message, 'unsupported-runtime: cad_open_recent');
     return true;
   });
-  // Neither name reached the wasm session's `invoke`.
+  // The pin write has no durable list to mark, so it refuses by name too —
+  // never an acknowledgement that a reload would silently drop.
+  await assert.rejects(adapter.invoke(WEB_SET_RECENT_PINNED_COMMAND, { opaque: 'x', displayName: 'x.dwg', pinned: true }), error => {
+    assert.equal(error.message, 'unsupported-runtime: cad_set_recent_pinned');
+    return true;
+  });
+  // None of the names reached the wasm session's `invoke`.
   assert.deepEqual(fake.calls, []);
 });
 
-test('the two recent-drawings names are not shell-only and never route to a native host from dom-canvas', () => {
+test('the recent-drawings names are not shell-only and never route to a native host from dom-canvas', () => {
   // They are host file capabilities, but a browser/dom-canvas carrier has no
   // persistent handle: routing them to Tauri would answer a supported list (or
   // start an open) that this carrier cannot honour. They must stay adapter
   // commands, so they are deliberately absent from the shell-only list.
-  for (const command of [WEB_RECENT_FILES_COMMAND, WEB_OPEN_RECENT_COMMAND]) {
+  for (const command of [WEB_RECENT_FILES_COMMAND, WEB_OPEN_RECENT_COMMAND, WEB_SET_RECENT_PINNED_COMMAND]) {
     assert.ok(!SHELL_ONLY_COMMANDS.includes(command), `${command} must not be shell-only`);
     assert.equal(invokeRoute('tauri', command, true, 'dom-canvas'), 'web', `${command} on dom-canvas`);
     assert.equal(invokeRoute('tauri', command, true, 'native-below'), 'tauri', `${command} on native-below`);

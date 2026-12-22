@@ -32,7 +32,8 @@
 //!
 //! * **groups** — `shared` (served by both transports) or `tauri_only` (desktop
 //!   only: `cad_status`, `probe_status`, `probe_input`, `cad_recent_files`,
-//!   `cad_open_recent`, `cad_recovery_files`, `cad_open_recovery`); `wasm_export`
+//!   `cad_open_recent`, `cad_set_recent_pinned`, `cad_recovery_files`,
+//!   `cad_open_recovery`); `wasm_export`
 //!   marks a row
 //!   that is *also* a direct wasm export (`probe_input`, `cad_status`). The wasm
 //!   export list is informational for the generated name sets; those functions are
@@ -86,12 +87,15 @@ macro_rules! cad_wire_registry {
             @row(shared, sink, CommandArgs, cad_command, { arg(req, command, String) }, $crate::session::wire::CadCommandAck, { $crate::session::wire::command(sink, &command) })
             @row(shared, pure, NoArgs, cad_command_aliases, { }, ::std::vec::Vec<$crate::session::wire::CadCommandAlias>, { ::std::result::Result::Ok($crate::session::wire::aliases()) })
             @row(tauri_only wasm_export, host, NoArgs, cad_status, { }, $crate::session::WireStatus<'static>, { })
-            // Host file capabilities: the recent-drawings list and a reopen of one
-            // row. They are not drawing commands (absent from `cad_commands`) and
-            // a browser carrier refuses them by name; both bodies stay in the
-            // desktop emitter because they read the host's own file capability.
+            // Host file capabilities: the recent-drawings list, a reopen of one
+            // row and the pinned marker of one row. They are not drawing commands
+            // (absent from `cad_commands`) and a browser carrier refuses them by
+            // name; all bodies stay in the desktop emitter because they read the
+            // host's own file capability. The pin command answers the updated
+            // real list (order unchanged; UI sorts pinned rows first).
             @row(tauri_only, host, NoArgs, cad_recent_files, { }, $crate::session::CadRecentFiles, { })
             @row(tauri_only, host, OpenRecentArgs, cad_open_recent, { arg(req, opaque, ::std::string::String) arg(req, display_name, ::std::string::String) }, $crate::session::wire::CadCommandAck, { })
+            @row(tauri_only, host, SetRecentPinnedArgs, cad_set_recent_pinned, { arg(req, opaque, ::std::string::String) arg(req, display_name, ::std::string::String) arg(req, pinned, bool) }, $crate::session::CadRecentFiles, { })
             // The recovery snapshots on the start page. Same family: a host file
             // capability, served by the same desktop seam style. The open carries
             // the store's hex **key** only — never a path — and a carrier with no

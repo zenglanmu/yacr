@@ -119,6 +119,31 @@ pub fn cad_open_recent_impl(
     Ok(CadCommandAck::accepted())
 }
 
+/// Command body of [`super::cad_set_recent_pinned`], without the Tauri state
+/// wrapper.
+///
+/// A host without the recent seam refuses by name; a blank handle is refused
+/// before the seam is called. The seam owns the durable-list validation, the
+/// persistence and the rollback, and answers the updated real list.
+pub fn cad_set_recent_pinned_impl(
+    shared: &Arc<Mutex<Shared>>,
+    opaque: &str,
+    display_name: &str,
+    pinned: bool,
+) -> Result<CadRecentFiles, String> {
+    let host = lock(shared).recent_host.clone();
+    let Some(host) = host else {
+        return Err(format!(
+            "unsupported-runtime: {}",
+            cad_ui_core::session::SET_RECENT_PINNED_COMMAND
+        ));
+    };
+    if opaque.trim().is_empty() {
+        return Err("recent.invalid_payload: the recent row has no file handle to pin".to_string());
+    }
+    host.set_pinned(opaque, display_name, pinned)
+}
+
 /// Command body of [`super::cad_recovery_files`], without the Tauri state wrapper.
 pub fn cad_recovery_files_impl(shared: &Arc<Mutex<Shared>>) -> Result<CadRecoveryFiles, String> {
     // Clone the seam and release the shell lock before the (possibly blocking)

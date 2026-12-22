@@ -11,7 +11,7 @@ import { unavailableReasonKey } from '../commands/commands.ts';
 import { useI18n, useShell } from '../context.ts';
 import { useRecentFiles } from '../files/recent.ts';
 import type { RecentFileEntry } from '../files/recent.ts';
-import { filterRecentEntries, recentFileType, recentLastOpened } from '../files/recent.ts';
+import { filterRecentEntries, recentFileType, recentLastOpened, sortRecentEntries } from '../files/recent.ts';
 import { recoveryRowName, useRecoveryFiles } from '../files/recovery.ts';
 import type { RecoveryFileEntry } from '../files/recovery.ts';
 import '../files/recent.css';
@@ -86,7 +86,9 @@ function FullStartPanel() {
     if (!recentDisabled) recent.open(entry);
   };
   const recentEntries = recent.state.kind === 'supported' ? recent.state.entries : [];
-  const visibleEntries = filterRecentEntries(recentEntries, query);
+  // The host's durable array order is untouched (pinned is only a marker); the
+  // table renders pinned rows first, then the newest-first remainder.
+  const visibleEntries = sortRecentEntries(filterRecentEntries(recentEntries, query));
   const showSearch = recent.state.kind === 'supported' && recentEntries.length > 0;
   // Recovery snapshots (ADR-0037 D12): the same admission rule as a file open —
   // a row is a real open, so it is held while a load runs or OPEN is not admitted.
@@ -238,6 +240,11 @@ function FullStartPanel() {
                   {t('start.recent_failed', { name: recent.openError.name, reason: recent.openError.reason })}
                 </p>
               ) : null}
+              {recent.pinError ? (
+                <p className="recent-files__error" role="alert">
+                  {t('start.recent_pin_failed', { name: recent.pinError.name, reason: recent.pinError.reason })}
+                </p>
+              ) : null}
               {recent.state.kind === 'loading' ? (
                 <div className="recent-files__state recent-files__state--loading" role="status" aria-busy="true">
                   <Icon name="spinner" size={16} className="spin" />
@@ -264,6 +271,7 @@ function FullStartPanel() {
                     <span>{t('start.column_name')}</span>
                     <span>{t('start.column_file_type')}</span>
                     <span>{t('start.column_last_opened')}</span>
+                    <span>{t('start.column_pinned')}</span>
                   </div>
                   {visibleEntries.length === 0 ? (
                     <div className="recent-files__state">
@@ -274,8 +282,11 @@ function FullStartPanel() {
                     <ul className="recent-files__list">
                       {visibleEntries.map((entry, index) => {
                         const openLabel = t('start.recent_open', { name: entry.displayName });
+                        const pinLabel = entry.pinned
+                          ? t('start.unpin', { name: entry.displayName })
+                          : t('start.pin', { name: entry.displayName });
                         return (
-                          <li key={`${index}:${entry.opaque}`}>
+                          <li key={`${index}:${entry.opaque}`} className="recent-files__item">
                             <button
                               type="button"
                               className="recent-files__row"
@@ -294,6 +305,17 @@ function FullStartPanel() {
                               </span>
                               <span className="recent-files__type">{recentFileType(entry)}</span>
                               <span className="recent-files__opened">{recentLastOpened(entry.openedAtMs)}</span>
+                            </button>
+                            <button
+                              type="button"
+                              className={entry.pinned ? 'recent-files__pin is-pinned' : 'recent-files__pin'}
+                              aria-label={pinLabel}
+                              aria-pressed={entry.pinned}
+                              title={pinLabel}
+                              disabled={recent.pinBusy}
+                              onClick={() => recent.pin(entry, !entry.pinned)}
+                            >
+                              <Icon name="pin" size={14} />
                             </button>
                           </li>
                         );

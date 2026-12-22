@@ -99,17 +99,19 @@ export const WEB_FAILURE_COMMAND = 'canvas_runtime_failed';
 export const WEB_OPEN_RELEASE_COMMAND = 'cad_open_release_page';
 
 /**
- * The two recent-drawings commands.
+ * The recent-drawings commands.
  *
  * They are **host file capabilities**: a page cannot reopen a past file without
  * a new user gesture (no persistent handle, no grant), so this carrier tracks no
  * recents. `cad_recent_files` therefore answers the contract's explicit
  * unsupported shape (never an empty *supported* list, which would read as
- * "nothing was ever opened") and `cad_open_recent` refuses by name. Neither is
+ * "nothing was ever opened") while `cad_open_recent` and `cad_set_recent_pinned`
+ * refuse by name — there is no durable list to open from or mark. None is
  * forwarded to the wasm session, which owns no filesystem either.
  */
 export const WEB_RECENT_FILES_COMMAND = 'cad_recent_files';
 export const WEB_OPEN_RECENT_COMMAND = 'cad_open_recent';
+export const WEB_SET_RECENT_PINNED_COMMAND = 'cad_set_recent_pinned';
 
 /**
  * The three vendor-pass commands (`vendor/vendor-pass.ts`).

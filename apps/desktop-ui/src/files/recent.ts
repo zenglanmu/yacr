@@ -2,11 +2,12 @@
 //
 // Two typed IPC seams, validated here (a malformed answer is an explicit
 // `recent.invalid_payload` failure, never an empty list), plus the small hook the
-// start panel reads. The host owns the list and the open request; this module
-// only parses, caps at ten rows defensively, and maps the one carrier refusal
-// that means "this carrier cannot track recents" (`unsupported-runtime:
-// cad_recent_files`, e.g. the Web build) to a real unsupported state. Every other
-// rejection keeps the host's own reason.
+// start panel reads. The host owns the list, the open request and the persisted
+// pinned marker; this module only parses, caps at ten rows defensively, sorts
+// pinned rows first for display and maps the one carrier refusal that means
+// "this carrier cannot track recents" (`unsupported-runtime: cad_recent_files`,
+// e.g. the Web build) to a real unsupported state. Every other rejection keeps
+// the host's own reason.
 //
 // The `invoke` import is the sanctioned transport seam (`host/invoke.ts`), the
 // same one Options uses — never `@tauri-apps/api` directly.
@@ -19,6 +20,9 @@ export const RECENT_LIST_COMMAND = 'cad_recent_files';
 
 /** The open IPC; `{ opaque, displayName }` is the whole payload. */
 export const RECENT_OPEN_COMMAND = 'cad_open_recent';
+
+/** The pin IPC; `{ opaque, displayName, pinned }` is the whole payload. */
+export const RECENT_PIN_COMMAND = 'cad_set_recent_pinned';
 
 /** The one carrier limitation that means "recents are not tracked here". */
 export const RECENT_UNSUPPORTED = 'unsupported-runtime: cad_recent_files';
@@ -37,6 +41,8 @@ export interface RecentFileEntry {
   readonly location: string | null;
   /** Host tick, in milliseconds. */
   readonly openedAtMs: number;
+  /** The host's persisted marker; an older host omits it and it reads as false. */
+  readonly pinned: boolean;
 }
 
 /** The neutral placeholder for a value the host did not supply. */
@@ -108,6 +114,19 @@ export function filterRecentEntries(
   });
 }
 
+/**
+ * Order recent rows for display: pinned rows first, then every other row.
+ *
+ * Both groups keep their original host order (newest first), so the sort is
+ * stable and never rewrites the host's list. The input array is not mutated; the
+ * host's durable order stays exactly as sent (pinned is only a marker).
+ */
+export function sortRecentEntries(
+  entries: readonly RecentFileEntry[],
+): readonly RecentFileEntry[] {
+  return [...entries.filter(entry => entry.pinned), ...entries.filter(entry => !entry.pinned)];
+}
+
 /** A well-formed answer to `cad_recent_files`. */
 export type RecentFilesRead =
   | { readonly kind: 'supported'; readonly entries: readonly RecentFileEntry[] }
@@ -122,12 +141,23 @@ export interface RecentOpenFailure {
   readonly reason: string;
 }
 
+/** A failed pin toggle, with the real row name and the host's reason. */
+export interface RecentPinFailure {
+  readonly name: string;
+  readonly reason: string;
+}
+
 /** The hook's whole surface. */
 export interface RecentFilesController {
   readonly state: RecentFilesState | { readonly kind: 'loading' };
   readonly openError: RecentOpenFailure | null;
+  readonly pinError: RecentPinFailure | null;
+  /** True while a pin write is in flight (pins are disabled to avoid races). */
+  readonly pinBusy: boolean;
   /** Reopen one row; clears any earlier inline error first. */
   readonly open: (entry: RecentFileEntry) => void;
+  /** Set one row's pinned marker through the host; the list updates only from its answer. */
+  readonly pin: (entry: RecentFileEntry, pinned: boolean) => void;
 }
 
 /** Throw the one explicit malformed-payload error. */
@@ -140,15 +170,31 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
+/**
+ * The host's verbatim refusal text.
+ *
+ * The sanctioned transport rejects with an `Error` whose `message` is the host's
+ * own sentence on both carriers (`host/invoke.ts`), so unwrap it instead of
+ * prefixing `Error: `; a bare string (the unit-test doubles) is already the text.
+ */
+function failureReason(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  return String(error ?? '');
+}
+
 /** One row, strictly typed: blank names/tokens are unusable, so they are invalid. */
 function parseEntry(value: unknown): RecentFileEntry {
   if (!isRecord(value)) return invalidPayload();
   const { displayName, opaque, location, openedAtMs } = value;
+  // An older host omits `pinned`; a present value must be a real boolean (a
+  // wrong type is a malformed payload, never coerced into a fake pin state).
+  const pinned = value.pinned === undefined ? false : value.pinned;
   if (typeof displayName !== 'string' || displayName.trim() === '') return invalidPayload();
   if (typeof opaque !== 'string' || opaque.trim() === '') return invalidPayload();
   if (location !== null && typeof location !== 'string') return invalidPayload();
   if (typeof openedAtMs !== 'number' || !Number.isFinite(openedAtMs)) return invalidPayload();
-  return { displayName, opaque, location, openedAtMs };
+  if (typeof pinned !== 'boolean') return invalidPayload();
+  return { displayName, opaque, location, openedAtMs, pinned };
 }
 
 /**
@@ -182,7 +228,7 @@ export async function loadRecentFiles(call: Invoke = invoke): Promise<RecentFile
   try {
     payload = await call(RECENT_LIST_COMMAND);
   } catch (error) {
-    const reason = String(error ?? '');
+    const reason = failureReason(error);
     if (reason.includes(RECENT_UNSUPPORTED)) return { kind: 'unsupported', reason };
     return { kind: 'failed', reason };
   }
@@ -214,7 +260,49 @@ export async function openRecentFile(
     await call(RECENT_OPEN_COMMAND, { opaque: entry.opaque, displayName: entry.displayName });
     return { kind: 'accepted' };
   } catch (error) {
-    return { kind: 'refused', reason: String(error ?? '') };
+    return { kind: 'refused', reason: failureReason(error) };
+  }
+}
+
+/** One pin request: the host's updated list or its real refusal. */
+export type RecentPinResult =
+  | { readonly kind: 'updated'; readonly entries: readonly RecentFileEntry[] }
+  | { readonly kind: 'refused'; readonly reason: string };
+
+/**
+ * Ask the host to set one row's pinned marker.
+ *
+ * The payload is exactly `{ opaque, displayName, pinned }` — the host validates
+ * the opaque handle against its own durable list and persists the marker. A
+ * supported answer is the updated real list (parsed with the same strict rules
+ * as the list read); a refusal keeps the host's own reason (including
+ * `unsupported-runtime: cad_set_recent_pinned` on a carrier/host that has no
+ * such write), and a malformed answer is `recent.invalid_payload` — never a
+ * fabricated success or an optimistically flipped row.
+ */
+export async function setRecentPinned(
+  entry: Pick<RecentFileEntry, 'opaque' | 'displayName'>,
+  pinned: boolean,
+  call: Invoke = invoke,
+): Promise<RecentPinResult> {
+  let payload: unknown;
+  try {
+    payload = await call(RECENT_PIN_COMMAND, {
+      opaque: entry.opaque,
+      displayName: entry.displayName,
+      pinned,
+    });
+  } catch (error) {
+    return { kind: 'refused', reason: failureReason(error) };
+  }
+  try {
+    const parsed = parseRecentFiles(payload);
+    if (parsed.kind !== 'supported') {
+      return { kind: 'refused', reason: parsed.reason ?? RECENT_UNSUPPORTED };
+    }
+    return { kind: 'updated', entries: parsed.entries };
+  } catch {
+    return { kind: 'refused', reason: RECENT_INVALID_PAYLOAD };
   }
 }
 
@@ -225,10 +313,16 @@ export async function openRecentFile(
  * no polling here). A reopen failure is local inline state and is cleared at the
  * start of the next attempt; the list itself is never optimistically changed —
  * a successful open closes this screen through the host's own status.
+ *
+ * A pin toggle is the same honest shape: the row flips only when the host
+ * answers the updated list, and a refusal keeps the list as it was and exposes
+ * the host's real reason for the inline `role=alert`.
  */
 export function useRecentFiles(call: Invoke = invoke): RecentFilesController {
   const [state, setState] = useState<RecentFilesState | { readonly kind: 'loading' }>({ kind: 'loading' });
   const [openError, setOpenError] = useState<RecentOpenFailure | null>(null);
+  const [pinError, setPinError] = useState<RecentPinFailure | null>(null);
+  const [pinBusy, setPinBusy] = useState(false);
   useEffect(() => {
     let cancelled = false;
     void loadRecentFiles(call).then(next => {
@@ -244,5 +338,17 @@ export function useRecentFiles(call: Invoke = invoke): RecentFilesController {
       if (result.kind === 'refused') setOpenError({ name: entry.displayName, reason: result.reason });
     });
   }, [call]);
-  return { state, openError, open };
+  const pin = useCallback((entry: RecentFileEntry, pinned: boolean) => {
+    setPinError(null);
+    setPinBusy(true);
+    void setRecentPinned(entry, pinned, call).then(result => {
+      if (result.kind === 'updated') {
+        setState({ kind: 'supported', entries: result.entries });
+      } else {
+        setPinError({ name: entry.displayName, reason: result.reason });
+      }
+      setPinBusy(false);
+    });
+  }, [call]);
+  return { state, openError, pinError, pinBusy, open, pin };
 }

@@ -15,7 +15,7 @@ use std::sync::Arc;
 
 use cad_desktop_shell::state::ShellRecentHost;
 use cad_host::{recent_files_from_preference, RecentEntry};
-use cad_ui_core::session::{CadRecentFiles, OPEN_RECENT_COMMAND};
+use cad_ui_core::session::{CadRecentFiles, OPEN_RECENT_COMMAND, SET_RECENT_PINNED_COMMAND};
 
 use super::CAD;
 
@@ -51,6 +51,20 @@ impl ShellRecentHost for AppRecentHost {
             open_on_main_thread(&opaque, &display_name)
         })
     }
+
+    fn set_pinned(
+        &self,
+        opaque: &str,
+        display_name: &str,
+        pinned: bool,
+    ) -> Result<CadRecentFiles, String> {
+        let app = self.app.clone();
+        let opaque = opaque.to_string();
+        let display_name = display_name.to_string();
+        crate::main_thread::on_main_thread(&app, move || {
+            set_pinned_on_main_thread(&opaque, &display_name, pinned)
+        })
+    }
 }
 
 fn list_on_main_thread(preference: Option<&PathBuf>) -> CadRecentFiles {
@@ -82,4 +96,22 @@ fn open_on_main_thread(opaque: &str, display_name: &str) -> Result<(), String> {
             .map(|session| session.open_recent(opaque, display_name))
     })
     .unwrap_or_else(|| Err(format!("unsupported-runtime: {OPEN_RECENT_COMMAND}")))
+}
+
+/// Set one row's pinned marker on the CAD session's own thread and persist it.
+///
+/// Before the native session exists there is no host state to persist through
+/// (writing the file behind it would race the host's next write), so this is an
+/// explicit refusal; the list itself still reads from the durable file.
+fn set_pinned_on_main_thread(
+    opaque: &str,
+    display_name: &str,
+    pinned: bool,
+) -> Result<CadRecentFiles, String> {
+    CAD.with(|cad| {
+        cad.borrow()
+            .as_ref()
+            .map(|session| session.set_recent_pinned(opaque, display_name, pinned))
+    })
+    .unwrap_or_else(|| Err(format!("unsupported-runtime: {SET_RECENT_PINNED_COMMAND}")))
 }

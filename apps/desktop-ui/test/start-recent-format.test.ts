@@ -3,16 +3,18 @@
 // File Type and Last Opened are derived only from what the host actually sent
 // (`displayName`/`location` and `openedAtMs`); missing or unusable values show
 // the neutral em dash instead of an invented type or time. The local search
-// filter is case-insensitive over the name and the real location only.
+// filter is case-insensitive over the name and the real location only, and the
+// display sort puts pinned rows first without reordering either group.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { filterRecentEntries, recentFileType, recentLastOpened } from '../src/files/recent.ts';
+import { filterRecentEntries, recentFileType, recentLastOpened, sortRecentEntries } from '../src/files/recent.ts';
 
 const entry = (overrides = {}) => ({
   displayName: 'plan.dwg',
   opaque: 'opaque-1',
   location: '/home/user/plan.dwg',
   openedAtMs: 1_700_000_000_000,
+  pinned: false,
   ...overrides,
 });
 
@@ -70,12 +72,51 @@ test('the local search filters by name and real location without mutating rows',
   assert.deepEqual(rows.map(row => row.opaque), snapshot);
 });
 
+test('pinned rows come first and the search filter composes without reordering within groups', () => {
+  const rows = [
+    entry({ opaque: 'newest', displayName: 'Newest.dwg', openedAtMs: 40 }),
+    entry({ opaque: 'pinned-old', displayName: 'Old-Pinned.dwg', openedAtMs: 10, pinned: true }),
+    entry({ opaque: 'middle', displayName: 'Middle.dwg', openedAtMs: 30 }),
+    entry({ opaque: 'pinned-new', displayName: 'New-Pinned.dwg', openedAtMs: 20, pinned: true }),
+  ];
+  // Display order: both pinned rows (their relative order unchanged), then the
+  // unpinned rows in host order.
+  assert.deepEqual(
+    sortRecentEntries(rows).map(row => row.opaque),
+    ['pinned-old', 'pinned-new', 'newest', 'middle'],
+  );
+  // Search first, then sort: a pinned row matches while its unpinned sibling
+  // does not, and the filtered non-match disappears without disturbing order.
+  const filtered = sortRecentEntries(filterRecentEntries(rows, 'dwg'));
+  assert.deepEqual(filtered.map(row => row.opaque), ['pinned-old', 'pinned-new', 'newest', 'middle']);
+  const narrowed = sortRecentEntries(filterRecentEntries(rows, 'pinned'));
+  assert.deepEqual(narrowed.map(row => row.opaque), ['pinned-old', 'pinned-new']);
+  const onlyLatest = sortRecentEntries(filterRecentEntries(rows, 'newest'));
+  assert.deepEqual(onlyLatest.map(row => row.opaque), ['newest']);
+  assert.equal(filterRecentEntries(rows, ''), rows, 'a blank query returns the same array');
+  assert.deepEqual(rows.map(row => row.opaque), ['newest', 'pinned-old', 'middle', 'pinned-new'], 'input untouched');
+  assert.deepEqual(sortRecentEntries([]), []);
+});
+
 test('both start catalogs expose the same new formatter keys', async () => {
   const { readCatalog } = await import('./helpers.ts');
   const en = await readCatalog('en');
   const zh = await readCatalog('zh-CN');
-  for (const key of ['start.column_name', 'start.column_file_type', 'start.column_last_opened', 'start.recent_search', 'start.recent_no_match', 'start.nav', 'start.viewer_hint']) {
+  for (const key of ['start.column_name', 'start.column_file_type', 'start.column_last_opened', 'start.column_pinned', 'start.recent_search', 'start.recent_no_match', 'start.nav', 'start.viewer_hint', 'start.pin', 'start.unpin', 'start.recent_pin_failed']) {
     assert.equal(typeof en[key], 'string', `en missing ${key}`);
     assert.equal(typeof zh[key], 'string', `zh-CN missing ${key}`);
+  }
+  assert.equal(en['start.column_pinned'], 'Pinned');
+  assert.equal(zh['start.column_pinned'], '已固定');
+  // Every new key keeps the same placeholder set across languages.
+  for (const key of ['start.pin', 'start.unpin']) {
+    assert.ok(en[key].includes('{name}'), key);
+    assert.ok(zh[key].includes('{name}'), key);
+  }
+  for (const key of ['start.recent_pin_failed']) {
+    for (const placeholder of ['{name}', '{reason}']) {
+      assert.ok(en[key].includes(placeholder), `${key} en ${placeholder}`);
+      assert.ok(zh[key].includes(placeholder), `${key} zh ${placeholder}`);
+    }
   }
 });
