@@ -46,7 +46,7 @@ fn the_typed_field_line_parses_every_documented_form() {
         })
     );
     assert_eq!(
-        parse_field_argument("document author uppercase at -1.5 2"),
+        parse_field_argument("document author FORMAT uppercase at -1.5 2"),
         Some(FieldCreate {
             category: "DOCUMENT".into(),
             name: "author".into(),
