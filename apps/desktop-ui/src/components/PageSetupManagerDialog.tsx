@@ -459,7 +459,7 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
         model.currentLayout.kind === 'paper' ? model.currentLayout.name : null,
       );
   const setCurrentCommand = namedSelection !== null ? namedSetCurrent : model.buttons.setCurrent.command;
-  const setCurrentPendingKey = namedSelection !== null
+  const setCurrentBlockedKey = namedSelection !== null
     ? namedSetCurrent !== null
       ? null
       : model.currentLayout.kind === 'paper' && model.currentLayout.name !== null
@@ -468,8 +468,8 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
     : model.buttons.setCurrent.pendingKey;
   const setCurrentAdmitted = setCurrentCommand !== null && shell.canCommand(setCurrentCommand);
   const setCurrentEnabled = setCurrentCommand !== null && setCurrentAdmitted;
-  const setCurrentTitle = setCurrentPendingKey !== null
-    ? t(setCurrentPendingKey)
+  const setCurrentTitle = setCurrentBlockedKey !== null
+    ? t(setCurrentBlockedKey)
     : setCurrentCommand !== null && !setCurrentAdmitted
       ? t('command.unsupported', {
           command: namedSelection !== null ? 'PAGESETUP' : 'SPACE',
