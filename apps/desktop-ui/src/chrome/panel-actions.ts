@@ -9,7 +9,10 @@ import { focusTrayPanel, toggleSwitcher, toggleTray } from '../domains/store.ts'
 import { openParamsPanel } from '../params/panel.ts';
 import { openRecorderPanel } from '../recorder/panel.ts';
 import { openConceptToolbarsDialog } from '../domains/concept/dialogs.ts';
-import { openManageTraysDialog } from '../domains/concept/manage-trays-dialog.ts';
+import {
+  openManageTraysDialog,
+  openManageTraysDialogForNewTray,
+} from '../domains/concept/manage-trays-dialog.ts';
 import { openConceptPreferencesDialog } from '../domains/concept/preferences-dialog.ts';
 import { openConceptModelInfoDialog } from '../domains/concept/model-info-dialog.ts';
 import { CONCEPT_TRAY } from '../domains/concept/tray.ts';
@@ -46,6 +49,9 @@ export const PANEL_ACTIONS: Readonly<Record<string, () => void>> = Object.freeze
   // The concept Window > Manage Trays row (and the tray header menu): open the
   // chrome-local Manage Trays window.
   conceptManageTrays: openManageTraysDialog,
+  // The concept Window > New Tray row: open Manage Trays with its inline New
+  // Tray name form focused; confirming there creates the real named tray.
+  conceptNewTray: openManageTraysDialogForNewTray,
   // The concept Window > Preferences row: open the chrome-local Preferences window.
   conceptPreferences: openConceptPreferencesDialog,
   // The concept Window > Model Info row: open the chrome-local Model Info window.

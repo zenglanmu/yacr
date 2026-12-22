@@ -177,11 +177,11 @@ const WINDOW_DEFAULT_TRAY = panel('concept.window.default_tray', 'concept.tool.d
 
 const WINDOW_TRAYS = panel('concept.window.trays', 'concept.section.trays', [
   // The official Window order after Default Tray: Manage Trays, then New Tray.
-  // Manage Trays is a chrome-local action and New Tray stays an explicit
-  // pending row because a second tray is not modelled. Options, Plugins and
-  // the diagnostics reports have one home in the shared File menu.
+  // Both are chrome-local actions: Manage Trays opens its window, and New Tray
+  // opens that window with the inline New Tray name form focused. Options,
+  // Plugins and the diagnostics reports have one home in the shared File menu.
   { id: 'MANAGETRAYS', labelKey: 'concept.trays.manage', icon: 'palette', action: SHELL_ACTIONS.conceptManageTrays },
-  pending('NEWTRAY', 'concept.tool.new_tray', 'palette'),
+  { id: 'NEWTRAY', labelKey: 'concept.tool.new_tray', icon: 'palette', action: SHELL_ACTIONS.conceptNewTray },
 ]);
 
 const WINDOW_PREFERENCES = panel('concept.window.preferences', 'concept.section.preferences', [

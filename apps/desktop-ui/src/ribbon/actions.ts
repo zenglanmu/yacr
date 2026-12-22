@@ -70,6 +70,11 @@ export const SHELL_ACTIONS = Object.freeze({
    */
   conceptManageTrays: 'conceptManageTrays',
   /**
+   * Opens Manage Trays and focuses its inline New Tray name form (the Window >
+   * New Tray row). The tray is created only after the name is confirmed.
+   */
+  conceptNewTray: 'conceptNewTray',
+  /**
    * Opens the concept Preferences window. Chrome-local like the Toolbars
    * window: the dialog owns its draft and writes the real toolbar preferences
    * on OK, so the row is a shell action with no router command.

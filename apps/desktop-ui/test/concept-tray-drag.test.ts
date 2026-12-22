@@ -365,8 +365,13 @@ test('ConceptFloatingTrays renders shared bodies in a real fixed window with doc
   assert.match(source, /concept\.tray\.close_panel/);
   assert.match(source, /currentDomain\(status\)/);
   assert.match(source, /domain !== 'concept'/);
-  // No invented multi-tray controls.
-  assert.doesNotMatch(source, /Make Tray|New Tray|Manage Trays/);
+  // The floating temporary tray owns a real Make Tray context-menu row.
+  assert.match(source, /import \{ placeContextMenu \} from '\.\.\/\.\.\/commands\/context-menu\.ts';/);
+  assert.match(source, /makeConceptTrayFromPanel/);
+  assert.match(source, /suggestConceptTrayName\(t\)/);
+  assert.match(source, /onContextMenu=\{event => \{/);
+  assert.match(source, /t\('concept\.tray\.make_tray'\)/);
+  assert.match(source, /role="menuitem"/);
   assert.doesNotMatch(source, /SketchUp|Trimble|2026|2027/);
   for (const file of [
     'domains/concept/tray-layout.ts',

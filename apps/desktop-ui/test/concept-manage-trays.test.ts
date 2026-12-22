@@ -108,33 +108,60 @@ test('the Manage Trays source is a self-gated fixed overlay without its own port
   assert.match(source, /t\('concept\.trays\.default_tray'\)/);
 
   // The checkboxes are wired to the real tray visibility store, not a local copy.
-  assert.match(source, /import \{\s*conceptTrayLayoutSnapshot,\s*setConceptTrayPanelVisible,\s*subscribeConceptTrayLayout,\s*\} from '\.\/tray-layout\.ts';/);
-  assert.match(source, /manageTraysPanelRows\(\)/);
+  assert.match(source, /from '\.\/tray-layout\.ts';/);
+  for (const symbol of [
+    'conceptTrayLayoutSnapshot',
+    'setConceptTrayPanel',
+    'subscribeConceptTrayLayout',
+    'createConceptTray',
+    'renameConceptTray',
+    'deleteConceptTray',
+    'setConceptTrayVisible',
+  ]) {
+    assert.ok(source.includes(symbol), `Manage Trays must import ${symbol}`);
+  }
+  assert.match(source, /manageTraysPanelRows\(effectiveSelectedId\)/);
   assert.match(source, /checked=\{row\.visible\}/);
-  assert.match(source, /setConceptTrayPanelVisible\(row\.id, event\.target\.checked\)/);
+  assert.match(source, /setConceptTrayPanel\(effectiveSelectedId, row\.id, event\.target\.checked\)/);
 
-  // Exactly one real tray row: the selected Default Tray.
-  assert.match(source, /concept-manage-trays__tray is-selected/);
+  // Default Tray is the initial selected row; named trays join the same list.
+  assert.match(source, /concept-manage-trays__tray\$\{effectiveSelectedId === CONCEPT_DEFAULT_TRAY_ID \? ' is-selected' : ''\}/);
   assert.match(source, /role="listitem"/);
-  assert.match(source, /aria-current="true"/);
+  assert.match(source, /aria-current=\{effectiveSelectedId === CONCEPT_DEFAULT_TRAY_ID \? 'true' : undefined\}/);
+  assert.match(source, /trays\.map\(tray =>/);
   assert.doesNotMatch(source, /concept\.trays\.pro/);
 
   const css = await readModule('domains/concept/concept-manage-trays.css');
   assert.match(css, /\.concept-manage-trays-layer \{\s*position: fixed;\s*inset: 0;/);
 });
 
-test('New, Rename and Delete stay disabled with the neutral unavailable title', async () => {
+test('New is live, Rename/Delete are disabled for Default Tray with a neutral hint', async () => {
   const source = await readModule('domains/concept/ManageTraysDialog.tsx');
-  assert.match(source, /const unavailable = t\('concept\.trays\.unavailable'\);/);
-  for (const key of ['new', 'rename', 'delete']) {
+  assert.match(source, /const defaultFixed = t\('concept\.trays\.default_fixed'\);/);
+
+  const newButton = source.match(/className="concept-manage-trays__button"[\s\S]*?>\s*\{t\('concept\.trays\.new'\)\}/);
+  assert.ok(newButton, 'New keeps the action-button shape');
+  assert.doesNotMatch(newButton[0], /\bdisabled\b/, 'New is live');
+  assert.match(newButton[0], /openManageTraysNewInput\(\)/);
+
+  for (const key of ['rename', 'delete']) {
     const button = source.match(
-      new RegExp(`title=\\{unavailable\\}[\\s\\S]*?\\{\\s*t\\('concept\\.trays\\.${key}'\\)\\}`),
+      new RegExp(`title=\\{selectedCustom === undefined \\? defaultFixed : undefined\\}[\\s\\S]*?\\{\\s*t\\('concept\\.trays\\.${key}'\\)\\}`),
     );
     assert.ok(button, `${key} keeps the disabled shape`);
-    assert.match(button[0], /\bdisabled\b/, `${key} is disabled`);
+    assert.match(button[0], /\bdisabled\b/, `${key} is disabled for Default Tray`);
   }
-  assert.match(source, /aria-describedby="concept-manage-trays-unavailable"/);
-  assert.match(source, /id="concept-manage-trays-unavailable"/);
+  assert.match(source, /onClick=\{beginRename\}/);
+  assert.match(source, /onClick=\{deleteSelected\}/);
+  assert.match(source, /createConceptTray\(name\)/);
+  assert.match(source, /renameConceptTray\(renameTray\.id, name\)/);
+  assert.match(source, /deleteConceptTray\(selectedCustom\.id\)/);
+  assert.match(source, /setConceptTrayVisible\(selectedCustom\.id, event\.target\.checked\)/);
+  assert.match(source, /data-concept-tray-edit="true"/);
+  assert.match(source, /role="alert"/);
+  assert.match(source, /concept\.trays\.name_required/);
+  assert.match(source, /concept\.trays\.name_taken/);
+
   // The Close control is live and closes the window.
   const close = source.match(/concept-manage-trays__button--close[\s\S]*?onClick=\{closeManageTraysDialog\}/);
   assert.ok(close, 'Close is a live button');
@@ -142,7 +169,10 @@ test('New, Rename and Delete stay disabled with the neutral unavailable title', 
 
   for (const locale of ['zh-CN', 'en']) {
     const catalog = await readCatalog(locale);
-    assert.equal(catalog['concept.trays.unavailable'], locale === 'zh-CN' ? '此版本不可用' : 'Unavailable');
+    assert.equal(
+      catalog['concept.trays.default_fixed'],
+      locale === 'zh-CN' ? '默认托盘不能重命名或删除。' : "The Default Tray can't be renamed or deleted.",
+    );
   }
 });
 
@@ -180,6 +210,12 @@ test('Window > Manage Trays is a real shell action opening the store', async () 
   assert.equal(item?.command, undefined, 'the menu opens the window, not the router command');
   assert.equal(item?.pendingKey, undefined);
   assert.equal(item?.standardView, undefined);
+  const newTray = trays.items.find(entry => entry.id === 'NEWTRAY');
+  assert.equal(newTray?.action, SHELL_ACTIONS.conceptNewTray);
+  assert.equal(newTray?.labelKey, 'concept.tool.new_tray');
+  assert.equal(newTray?.command, undefined);
+  assert.equal(newTray?.pendingKey, undefined);
+  assert.equal(newTray?.standardView, undefined);
 
   // The existing rows keep their wiring.
   const tray = defaultTray.items.find(entry => entry.id === 'DEFAULTTRAY');
@@ -190,8 +226,9 @@ test('Window > Manage Trays is a real shell action opening the store', async () 
   assert.equal(preferences?.action, SHELL_ACTIONS.conceptPreferences);
 
   const actions = await readModule('chrome/panel-actions.ts');
-  assert.match(actions, /import \{ openManageTraysDialog \} from '\.\.\/domains\/concept\/manage-trays-dialog\.ts';/);
+  assert.match(actions, /import \{[\s\S]*?openManageTraysDialog,[\s\S]*?\} from '\.\.\/domains\/concept\/manage-trays-dialog\.ts';/);
   assert.match(actions, /conceptManageTrays: openManageTraysDialog,/);
+  assert.match(actions, /conceptNewTray: openManageTraysDialogForNewTray,/);
 });
 
 test('the tray title and panel header menu add the real Manage Trays entry', async () => {

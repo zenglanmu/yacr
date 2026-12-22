@@ -1,7 +1,8 @@
-/* Manage Trays window — the 504 x 518 desktop dialog with the one real tray
- * on the left, the panel checkboxes in the middle and the action column on
- * the right. Metrics and colors follow the measured desktop layout; the window
- * is self-contained like the other concept dialogs. */
+/* Manage Trays window — the 504 x 518 desktop dialog with Default Tray and
+ * every named tray on the left, the selected tray's panel checkboxes in the
+ * middle and the action column on the right. Metrics and colors follow the
+ * measured desktop layout; the window is self-contained like the other concept
+ * dialogs. */
 .concept-manage-trays-layer {
   position: fixed;
   inset: 0;
@@ -102,14 +103,29 @@
   background: #ffffff;
 }
 .concept-manage-trays__tray {
+  display: block;
+  width: 100%;
   height: 17px;
   padding: 0 8px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   color: #000000;
+  font: inherit;
   font-size: 12px;
   line-height: 17px;
+  text-align: left;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  cursor: pointer;
+}
+.concept-manage-trays__tray:hover {
+  background: #eef7fd;
+}
+.concept-manage-trays__tray:focus-visible {
+  outline: 1px dotted #005fb8;
+  outline-offset: -1px;
 }
 .concept-manage-trays__tray.is-selected {
   background: #dbedfa;
@@ -141,6 +157,64 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.concept-manage-trays__window-row {
+  flex: 0 0 auto;
+  margin-bottom: 4px;
+  border-bottom: 1px solid #e6e6e6;
+}
+.concept-manage-trays__edit {
+  flex: 0 0 auto;
+  margin-top: 8px;
+}
+.concept-manage-trays__input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 24px;
+  padding: 2px 6px;
+  border: 1px solid #9da1a6;
+  border-radius: 2px;
+  background: #ffffff;
+  color: #000000;
+  font: inherit;
+  font-size: 12px;
+}
+.concept-manage-trays__input:focus-visible {
+  outline: none;
+  border-color: #005fb8;
+  box-shadow: 0 0 0 1px #005fb8;
+}
+.concept-manage-trays__edit-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+.concept-manage-trays__small-button {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid #b6b6b6;
+  border-radius: 3px;
+  background: #ffffff;
+  color: #000000;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.concept-manage-trays__small-button:hover {
+  background: #eef7fd;
+}
+.concept-manage-trays__small-button:focus-visible {
+  outline: 1px dotted #005fb8;
+  outline-offset: -3px;
+}
+.concept-manage-trays__error {
+  flex: 0 0 auto;
+  margin: 6px 0 0;
+  color: #8a1f1f;
+  font-size: 11px;
+  line-height: 1.35;
 }
 .concept-manage-trays__actions {
   flex: 0 0 80px;

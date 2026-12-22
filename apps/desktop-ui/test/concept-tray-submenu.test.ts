@@ -184,7 +184,7 @@ test('checked state follows the live stores and a floating panel still counts as
   }
 });
 
-test('Manage Trays and New Tray stay after the Default Tray submenu', () => {
+test('Manage Trays and New Tray stay after the Default Tray submenu as live rows', () => {
   const entries = ribbonMenuEntriesFor(windowTab(), true);
   assert.deepEqual(entries.slice(0, 2).map(entry => entry.id), [
     'concept.window.default_tray',
@@ -194,7 +194,11 @@ test('Manage Trays and New Tray stay after the Default Tray submenu', () => {
   assert.equal(traysEntry.kind, 'section');
   assert.deepEqual(traysEntry.rows.map(row => row.id), ['MANAGETRAYS', 'NEWTRAY']);
   assert.equal(traysEntry.rows[0].item.action, SHELL_ACTIONS.conceptManageTrays);
-  assert.equal(traysEntry.rows[1].item.pendingKey, 'concept.pending.kernel');
+  assert.equal(traysEntry.rows[0].item.pendingKey, undefined);
+  assert.equal(traysEntry.rows[1].item.action, SHELL_ACTIONS.conceptNewTray);
+  assert.equal(traysEntry.rows[1].item.pendingKey, undefined);
+  assert.equal(traysEntry.rows[1].item.command, undefined);
+  assert.equal(typeof PANEL_ACTIONS[SHELL_ACTIONS.conceptNewTray], 'function');
 });
 
 test('the shared renderer treats checks as opt-in and keeps other rows as menuitem', async () => {

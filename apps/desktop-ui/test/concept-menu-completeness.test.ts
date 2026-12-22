@@ -97,13 +97,17 @@ test('Window keeps the official tray, preference, service and component order an
   assert.equal(item('window', 'DEFAULTTRAY').pendingKey, undefined);
   assert.equal(item('window', 'MANAGETRAYS').action, SHELL_ACTIONS.conceptManageTrays);
   assert.equal(item('window', 'MANAGETRAYS').pendingKey, undefined);
+  assert.equal(item('window', 'NEWTRAY').action, SHELL_ACTIONS.conceptNewTray);
+  assert.equal(item('window', 'NEWTRAY').pendingKey, undefined);
+  assert.equal(item('window', 'NEWTRAY').command, undefined);
+  assert.equal(item('window', 'NEWTRAY').standardView, undefined);
   assert.equal(item('window', 'MODELINFO').action, SHELL_ACTIONS.conceptModelInfo);
   assert.equal(item('window', 'PREFERENCES').action, SHELL_ACTIONS.conceptPreferences);
   assert.equal(item('window', 'MATERIALS').command, 'MATERIALS');
   assert.equal(item('window', 'OUTLINER').action, SHELL_ACTIONS.outliner);
 
   for (const id of [
-    'NEWTRAY', 'WAREHOUSE3D', 'COLLABORATIONBAR', 'COMPONENTOPTIONS', 'COMPONENTATTRIBUTES',
+    'WAREHOUSE3D', 'COLLABORATIONBAR', 'COMPONENTOPTIONS', 'COMPONENTATTRIBUTES',
   ]) {
     const row = item('window', id);
     assert.equal(row.pendingKey, PENDING, `${id} must carry the neutral pending sentence`);
@@ -213,7 +217,7 @@ test('every menu action resolves in the shell or panel action table', () => {
   }
 
   for (const key of [
-    'domainTray', 'conceptManageTrays', 'conceptModelInfo', 'conceptPreferences',
+    'domainTray', 'conceptManageTrays', 'conceptNewTray', 'conceptModelInfo', 'conceptPreferences',
     'outliner', 'matchPhoto', 'conceptToolbars', 'make2d',
   ]) {
     assert.equal(typeof PANEL_ACTIONS[key], 'function', `PANEL_ACTIONS.${key} is not wired`);

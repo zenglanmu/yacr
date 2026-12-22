@@ -1,0 +1,31 @@
+/* Named tray windows reuse the floating tray frame and the default tray's
+   panel sections; only the body layout and the empty state are new. */
+.concept-floating-trays.concept-custom-trays {
+  z-index: 61;
+}
+.concept-tray--default.concept-custom-tray .concept-custom-tray__body {
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+}
+.concept-custom-tray .concept-tray__panels {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  border-left: 1px solid #acacb0;
+}
+.concept-custom-tray .concept-tray__panel-head[draggable='true'] {
+  cursor: grab;
+}
+.concept-custom-tray .concept-tray__panel-head[draggable='true']:active {
+  cursor: grabbing;
+}
+.concept-custom-tray__empty {
+  margin: 0;
+  padding: 16px 12px;
+  background: #f4f7fc;
+  color: #3d4652;
+  font-size: 12px;
+  line-height: 1.45;
+  text-align: center;
+}

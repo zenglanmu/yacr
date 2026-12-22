@@ -1,43 +1,95 @@
-// The Manage Trays window: the one real tray (`Default Tray`) on the left and
-// the panel checkboxes on the right. Every checkbox reads and writes the live
-// chrome-local visibility store in `tray-layout.ts`, so a toggle here updates
-// the tray immediately and never touches the document.
+// The Manage Trays window: Default Tray plus every named tray on the left,
+// the selected tray's panel checkboxes in the middle and the action column on
+// the right. Every checkbox, name and visibility change reads and writes the
+// live chrome-local stores in `tray-layout.ts`, so a toggle here updates the
+// tray windows immediately and never touches the document.
 //
-// This build has one tray whose label is fixed by i18n, so New / Rename /
-// Delete stay disabled with a neutral title: the window never pretends to add
-// a second tray. The component gates itself on the store flag and is mounted
-// by `ConceptDialogs`; it is a fixed overlay and does not portal on its own.
-import React, { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+// New opens an inline name form (Window > New Tray opens this window with the
+// form already focused), Rename opens an inline rename form for a named tray,
+// and Delete removes the selected named tray; its panels return to Default Tray.
+// Default Tray's Rename/Delete stay disabled with a neutral short explanation.
+// The component gates itself on the store flag and is mounted by
+// `ConceptDialogs`; it is a fixed overlay and does not portal on its own.
+import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Icon } from '../../icons.tsx';
 import { useI18n } from '../../context.ts';
 import {
   closeManageTraysDialog,
+  closeManageTraysNewInput,
   manageTraysDialogOpen,
+  manageTraysNewInputOpen,
   manageTraysPanelRows,
+  manageTraysSelectedTrayId,
+  openManageTraysNewInput,
+  selectManageTraysTray,
   subscribeManageTraysDialog,
+  subscribeManageTraysNewInput,
+  subscribeManageTraysSelection,
 } from './manage-trays-dialog.ts';
 import {
+  CONCEPT_DEFAULT_TRAY_ID,
   conceptTrayLayoutSnapshot,
-  setConceptTrayPanelVisible,
+  conceptTrayNameTaken,
+  createConceptTray,
+  deleteConceptTray,
+  renameConceptTray,
+  setConceptTrayPanel,
+  setConceptTrayVisible,
   subscribeConceptTrayLayout,
 } from './tray-layout.ts';
+import { suggestConceptTrayName } from './tray-names.ts';
 import './concept-manage-trays.css';
 
 function ManageTraysWindow() {
   const { t } = useI18n();
-  // Re-render when a panel header hides or shows a panel so the checkboxes
-  // stay in sync with the tray.
+  // Re-render when a panel moves, a tray changes or its window visibility
+  // changes so the checkboxes stay in sync with the tray windows.
   const layout = useSyncExternalStore(
     subscribeConceptTrayLayout,
     conceptTrayLayoutSnapshot,
     conceptTrayLayoutSnapshot,
   );
-  const rows = useMemo(() => manageTraysPanelRows(), [layout]);
+  const selectedId = useSyncExternalStore(
+    subscribeManageTraysSelection,
+    manageTraysSelectedTrayId,
+    manageTraysSelectedTrayId,
+  );
+  const newInputOpen = useSyncExternalStore(
+    subscribeManageTraysNewInput,
+    manageTraysNewInputOpen,
+    manageTraysNewInputOpen,
+  );
+  const [newName, setNewName] = useState('');
+  const [renameId, setRenameId] = useState<string | null>(null);
+  const [renameName, setRenameName] = useState('');
+  const [error, setError] = useState<string | null>(null);
   const firstCheckRef = useRef<HTMLInputElement | null>(null);
+  const newInputRef = useRef<HTMLInputElement | null>(null);
+  const renameInputRef = useRef<HTMLInputElement | null>(null);
+
+  const trays = layout.trays;
+  const requestedCustom = selectedId === CONCEPT_DEFAULT_TRAY_ID
+    ? undefined
+    : trays.find(tray => tray.id === selectedId);
+  const effectiveSelectedId = selectedId === CONCEPT_DEFAULT_TRAY_ID || requestedCustom !== undefined
+    ? selectedId
+    : CONCEPT_DEFAULT_TRAY_ID;
+  const selectedCustom = effectiveSelectedId === CONCEPT_DEFAULT_TRAY_ID
+    ? undefined
+    : trays.find(tray => tray.id === effectiveSelectedId);
+  const renameTray = renameId === null
+    ? undefined
+    : trays.find(tray => tray.id === renameId);
+  const rows = useMemo(
+    () => manageTraysPanelRows(effectiveSelectedId),
+    [layout, effectiveSelectedId],
+  );
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.isComposing) return;
+      const target = event.target;
+      if (target instanceof HTMLElement && target.dataset.conceptTrayEdit === 'true') return;
       event.preventDefault();
       event.stopPropagation();
       closeManageTraysDialog();
@@ -55,7 +107,103 @@ function ManageTraysWindow() {
     };
   }, []);
 
-  const unavailable = t('concept.trays.unavailable');
+  useEffect(() => {
+    if (!newInputOpen) return;
+    setNewName(suggestConceptTrayName(t));
+    setRenameId(null);
+    setError(null);
+  }, [newInputOpen]);
+
+  useEffect(() => {
+    if (newInputOpen) newInputRef.current?.focus();
+  }, [newInputOpen]);
+
+  useEffect(() => {
+    if (renameId !== null) renameInputRef.current?.focus();
+  }, [renameId]);
+
+  useEffect(() => {
+    setRenameId(null);
+    setError(null);
+  }, [effectiveSelectedId]);
+
+  function selectTray(id: string): void {
+    selectManageTraysTray(id);
+    setRenameId(null);
+    setError(null);
+  }
+
+  function beginRename(): void {
+    if (selectedCustom === undefined) return;
+    closeManageTraysNewInput();
+    setRenameId(selectedCustom.id);
+    setRenameName(selectedCustom.name);
+    setError(null);
+  }
+
+  function submitNew(): void {
+    const name = newName.trim();
+    if (name === '') {
+      setError(t('concept.trays.name_required'));
+      return;
+    }
+    if (conceptTrayNameTaken(name)) {
+      setError(t('concept.trays.name_taken'));
+      return;
+    }
+    const id = createConceptTray(name);
+    if (id === null) {
+      setError(t('concept.trays.name_taken'));
+      return;
+    }
+    closeManageTraysNewInput();
+    setError(null);
+    selectManageTraysTray(id);
+  }
+
+  function submitRename(): void {
+    if (renameTray === undefined) {
+      setRenameId(null);
+      setError(null);
+      return;
+    }
+    const name = renameName.trim();
+    if (name === '') {
+      setError(t('concept.trays.name_required'));
+      return;
+    }
+    if (name === renameTray.name) {
+      setRenameId(null);
+      setError(null);
+      return;
+    }
+    if (conceptTrayNameTaken(name) || !renameConceptTray(renameTray.id, name)) {
+      setError(t('concept.trays.name_taken'));
+      return;
+    }
+    setRenameId(null);
+    setError(null);
+  }
+
+  function deleteSelected(): void {
+    if (selectedCustom === undefined) return;
+    if (!deleteConceptTray(selectedCustom.id)) return;
+    selectManageTraysTray(CONCEPT_DEFAULT_TRAY_ID);
+    setRenameId(null);
+    setError(null);
+  }
+
+  function cancelNew(): void {
+    closeManageTraysNewInput();
+    setError(null);
+  }
+
+  function cancelRename(): void {
+    setRenameId(null);
+    setError(null);
+  }
+
+  const defaultFixed = t('concept.trays.default_fixed');
 
   return (
     <div
@@ -98,14 +246,99 @@ function ManageTraysWindow() {
               role="list"
               aria-labelledby="concept-manage-trays-trays-label"
             >
-              <div
-                className="concept-manage-trays__tray is-selected"
-                role="listitem"
-                aria-current="true"
-              >
-                {t('concept.trays.default_tray')}
+              <div role="listitem">
+                <button
+                  type="button"
+                  className={`concept-manage-trays__tray${effectiveSelectedId === CONCEPT_DEFAULT_TRAY_ID ? ' is-selected' : ''}`}
+                  aria-current={effectiveSelectedId === CONCEPT_DEFAULT_TRAY_ID ? 'true' : undefined}
+                  onClick={() => selectTray(CONCEPT_DEFAULT_TRAY_ID)}
+                >
+                  {t('concept.trays.default_tray')}
+                </button>
               </div>
+              {trays.map(tray => (
+                <div key={tray.id} role="listitem">
+                  <button
+                    type="button"
+                    className={`concept-manage-trays__tray${effectiveSelectedId === tray.id ? ' is-selected' : ''}`}
+                    aria-current={effectiveSelectedId === tray.id ? 'true' : undefined}
+                    onClick={() => selectTray(tray.id)}
+                  >
+                    {tray.name}
+                  </button>
+                </div>
+              ))}
             </div>
+
+            {newInputOpen ? (
+              <form
+                className="concept-manage-trays__edit"
+                onSubmit={event => {
+                  event.preventDefault();
+                  submitNew();
+                }}
+              >
+                <input
+                  ref={newInputRef}
+                  type="text"
+                  className="concept-manage-trays__input"
+                  data-concept-tray-edit="true"
+                  aria-label={t('concept.trays.name_label')}
+                  placeholder={t('concept.trays.name_label')}
+                  value={newName}
+                  onChange={event => setNewName(event.target.value)}
+                  onKeyDown={event => {
+                    if (event.key !== 'Escape') return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    cancelNew();
+                  }}
+                />
+                <div className="concept-manage-trays__edit-actions">
+                  <button type="submit" className="concept-manage-trays__small-button">
+                    {t('concept.trays.create')}
+                  </button>
+                  <button type="button" className="concept-manage-trays__small-button" onClick={cancelNew}>
+                    {t('concept.trays.cancel')}
+                  </button>
+                </div>
+              </form>
+            ) : renameTray !== undefined ? (
+              <form
+                className="concept-manage-trays__edit"
+                onSubmit={event => {
+                  event.preventDefault();
+                  submitRename();
+                }}
+              >
+                <input
+                  ref={renameInputRef}
+                  type="text"
+                  className="concept-manage-trays__input"
+                  data-concept-tray-edit="true"
+                  aria-label={t('concept.trays.name_label')}
+                  value={renameName}
+                  onChange={event => setRenameName(event.target.value)}
+                  onKeyDown={event => {
+                    if (event.key !== 'Escape') return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    cancelRename();
+                  }}
+                />
+                <div className="concept-manage-trays__edit-actions">
+                  <button type="submit" className="concept-manage-trays__small-button">
+                    {t('concept.trays.apply_name')}
+                  </button>
+                  <button type="button" className="concept-manage-trays__small-button" onClick={cancelRename}>
+                    {t('concept.trays.cancel')}
+                  </button>
+                </div>
+              </form>
+            ) : null}
+            {error !== null ? (
+              <p role="alert" className="concept-manage-trays__error">{error}</p>
+            ) : null}
           </div>
 
           <div className="concept-manage-trays__column">
@@ -115,6 +348,19 @@ function ManageTraysWindow() {
             >
               {t('concept.trays.dialogs')}
             </div>
+            {selectedCustom !== undefined ? (
+              <label className="concept-manage-trays__row concept-manage-trays__window-row">
+                <input
+                  type="checkbox"
+                  className="concept-manage-trays__check"
+                  checked={selectedCustom.visible}
+                  onChange={event => setConceptTrayVisible(selectedCustom.id, event.target.checked)}
+                />
+                <span className="concept-manage-trays__row-label">
+                  {t('concept.trays.show_tray')}
+                </span>
+              </label>
+            ) : null}
             <div
               className="concept-manage-trays__list"
               role="group"
@@ -127,7 +373,7 @@ function ManageTraysWindow() {
                     type="checkbox"
                     className="concept-manage-trays__check"
                     checked={row.visible}
-                    onChange={event => setConceptTrayPanelVisible(row.id, event.target.checked)}
+                    onChange={event => setConceptTrayPanel(effectiveSelectedId, row.id, event.target.checked)}
                   />
                   <span className="concept-manage-trays__row-label">
                     {row.title ?? t(row.titleKey)}
@@ -141,27 +387,29 @@ function ManageTraysWindow() {
             <button
               type="button"
               className="concept-manage-trays__button"
-              title={unavailable}
-              aria-describedby="concept-manage-trays-unavailable"
-              disabled
+              onClick={() => {
+                setRenameId(null);
+                setError(null);
+                openManageTraysNewInput();
+              }}
             >
               {t('concept.trays.new')}
             </button>
             <button
               type="button"
               className="concept-manage-trays__button"
-              title={unavailable}
-              aria-describedby="concept-manage-trays-unavailable"
-              disabled
+              title={selectedCustom === undefined ? defaultFixed : undefined}
+              disabled={selectedCustom === undefined}
+              onClick={beginRename}
             >
               {t('concept.trays.rename')}
             </button>
             <button
               type="button"
               className="concept-manage-trays__button"
-              title={unavailable}
-              aria-describedby="concept-manage-trays-unavailable"
-              disabled
+              title={selectedCustom === undefined ? defaultFixed : undefined}
+              disabled={selectedCustom === undefined}
+              onClick={deleteSelected}
             >
               {t('concept.trays.delete')}
             </button>
@@ -173,9 +421,6 @@ function ManageTraysWindow() {
               {t('concept.trays.close')}
             </button>
           </div>
-          <span id="concept-manage-trays-unavailable" className="sr-only">
-            {unavailable}
-          </span>
         </div>
       </section>
     </div>

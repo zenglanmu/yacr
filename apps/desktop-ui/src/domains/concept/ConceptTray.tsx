@@ -27,11 +27,13 @@ import type { TrayPanel } from '../ui/slots.ts';
 import { Body } from '../ui/tray-body.tsx';
 import { placeContextMenu } from '../../commands/context-menu.ts';
 import {
+  CONCEPT_DEFAULT_TRAY_ID,
   conceptTrayLayoutSnapshot,
   conceptTrayMenuRows,
   floatConceptTrayPanel,
   hideConceptTrayPanel,
   isConceptTrayPanelFloating,
+  moveConceptPanelBetweenTrays,
   moveConceptTrayPanel,
   raiseConceptTrayFloatingPanel,
   reorderConceptTrayPanel,
@@ -41,6 +43,14 @@ import {
   visibleConceptTrayPanels,
 } from './tray-layout.ts';
 import type { ConceptTrayDropPosition } from './tray-layout.ts';
+import {
+  activeConceptTrayPanelDrag,
+  beginConceptTrayPanelDrag,
+  conceptTrayDraggedPanel,
+  consumeConceptTrayPanelDropHandled,
+  endConceptTrayPanelDrag,
+  markConceptTrayPanelDropHandled,
+} from './tray-drag.ts';
 import './concept-tray-drag.css';
 
 interface PanelSectionProps {
@@ -232,6 +242,7 @@ export function ConceptTray({ panels, focusedPanel }: ConceptTrayProps) {
     event.stopPropagation();
     dropHandled.current = false;
     dragPoint.current = null;
+    beginConceptTrayPanelDrag(id);
     setDragId(id);
     setDropTarget(null);
     if (event.dataTransfer) {
@@ -241,7 +252,9 @@ export function ConceptTray({ panels, focusedPanel }: ConceptTrayProps) {
   }, []);
 
   const overPanel = useCallback((event: React.DragEvent<HTMLElement>, id: string) => {
-    if (dragId === null || dragId === id) return;
+    if (dragId === id) return;
+    const crossDrag = dragId === null && activeConceptTrayPanelDrag() !== null;
+    if (dragId === null && !crossDrag) return;
     event.preventDefault();
     event.stopPropagation();
     if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
@@ -263,6 +276,11 @@ export function ConceptTray({ panels, focusedPanel }: ConceptTrayProps) {
       reorderConceptTrayPanel(dragId, id, position);
       // Even a no-op landing on the same slot is a tray drop, not a float.
       dropHandled.current = true;
+    } else if (dragId === null) {
+      const crossId = conceptTrayDraggedPanel(event);
+      if (crossId !== null && moveConceptPanelBetweenTrays(crossId, CONCEPT_DEFAULT_TRAY_ID)) {
+        markConceptTrayPanelDropHandled();
+      }
     }
     setDropTarget(null);
     setDragId(null);
@@ -271,11 +289,13 @@ export function ConceptTray({ panels, focusedPanel }: ConceptTrayProps) {
   const endDrag = useCallback((event: React.DragEvent<HTMLElement>, id: string) => {
     const handled = dropHandled.current;
     dropHandled.current = false;
+    const crossHandled = consumeConceptTrayPanelDropHandled();
+    endConceptTrayPanelDrag();
     const last = dragPoint.current;
     dragPoint.current = null;
     setDragId(null);
     setDropTarget(null);
-    if (handled) return;
+    if (handled || crossHandled) return;
     const rect = trayRef.current?.getBoundingClientRect();
     // Some engines report (0, 0) on dragend; fall back to the last drag point.
     const reported = event.clientX !== 0 || event.clientY !== 0;
@@ -377,7 +397,26 @@ export function ConceptTray({ panels, focusedPanel }: ConceptTrayProps) {
           <Icon name="close" size={13} />
         </button>
       </div>
-      <div className="concept-tray__panels">
+      <div
+        className="concept-tray__panels"
+        onDragOver={event => {
+          if (dragId !== null) return;
+          if (activeConceptTrayPanelDrag() === null) return;
+          event.preventDefault();
+          if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+        }}
+        onDrop={event => {
+          if (dragId !== null) return;
+          const crossId = conceptTrayDraggedPanel(event);
+          if (crossId === null) return;
+          event.preventDefault();
+          event.stopPropagation();
+          if (moveConceptPanelBetweenTrays(crossId, CONCEPT_DEFAULT_TRAY_ID)) {
+            markConceptTrayPanelDropHandled();
+          }
+          setDropTarget(null);
+        }}
+      >
         {visible.map(panel => (
           <PanelSection
             key={panel.id}

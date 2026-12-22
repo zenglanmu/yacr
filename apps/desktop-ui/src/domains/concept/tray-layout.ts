@@ -1,5 +1,5 @@
-// The concept Default Tray's panel visibility, session order and floating
-// panels (chrome-local).
+// The concept Default Tray's panel visibility, session order, floating panels
+// and named custom trays (chrome-local).
 //
 // The reference lets the user hide a panel from its header "x" or by unchecking
 // it in the panel-list menu opened from a tray/panel title bar, restore it from
@@ -28,13 +28,35 @@
 // read it through `useSyncExternalStore`. Every transition is a pure state
 // transition over frozen values, which is what the Node tests
 // exercise without a DOM.
+//
+// Named trays extend the same store with one ownership invariant: every known
+// panel is either hidden, owned by Default Tray, or owned by exactly one named
+// tray. A floating panel is a temporary single-panel tray: it keeps its Default
+// Tray order slot and counts as visible, but moving it into a named tray or
+// hiding it clears the floating window. Hiding a panel removes it from any named
+// tray; showing it again returns it to Default Tray. Closing a named tray's
+// window (`visible: false`) only hides that window, like hiding Default Tray:
+// its panels stay owned and visible, and Manage Trays can show the window again.
 import { CONCEPT_TRAY } from './tray.ts';
 import type { TrayPanel } from '../ui/slots.ts';
+
+/** The Default Tray's stable id inside the tray store. */
+export const CONCEPT_DEFAULT_TRAY_ID = 'default';
 
 /** Where a floating panel window sits, in viewport pixels. */
 export interface ConceptTrayFloatingPosition {
   readonly x: number;
   readonly y: number;
+}
+
+/** One named, user-created tray. Its window position is optional until moved. */
+export interface ConceptTray {
+  readonly id: string;
+  readonly name: string;
+  readonly panelIds: readonly string[];
+  readonly position: ConceptTrayFloatingPosition | null;
+  /** Whether the tray's window is shown (closing its window keeps the tray). */
+  readonly visible: boolean;
 }
 
 /** Which side of the target panel a dragged header will land on. */
@@ -50,6 +72,10 @@ export interface ConceptTrayLayoutSnapshot {
   readonly floating: readonly string[];
   /** Remembered floating-window positions by panel id. */
   readonly positions: Readonly<Record<string, ConceptTrayFloatingPosition>>;
+  /** Named custom trays, in creation order. */
+  readonly trays: readonly ConceptTray[];
+  /** Named-tray ids bottom to top (window stacking order). */
+  readonly trayStack: readonly string[];
 }
 
 const DEFAULT_ORDER: readonly string[] = Object.freeze(
@@ -61,6 +87,8 @@ const INITIAL: ConceptTrayLayoutSnapshot = Object.freeze({
   order: DEFAULT_ORDER,
   floating: Object.freeze([]) as readonly string[],
   positions: Object.freeze({}) as Readonly<Record<string, ConceptTrayFloatingPosition>>,
+  trays: Object.freeze([]) as readonly ConceptTray[],
+  trayStack: Object.freeze([]) as readonly string[],
 });
 
 let snapshot: ConceptTrayLayoutSnapshot = INITIAL;
@@ -76,18 +104,76 @@ function freezePositions(
   return Object.freeze(next);
 }
 
+function freezeTray(tray: ConceptTray): ConceptTray {
+  const position = tray.position === null
+    ? null
+    : Object.freeze({ x: tray.position.x, y: tray.position.y });
+  return Object.freeze({
+    id: tray.id,
+    name: tray.name,
+    panelIds: Object.freeze([...tray.panelIds]) as readonly string[],
+    position,
+    visible: tray.visible,
+  });
+}
+
+function freezeTrays(trays: readonly ConceptTray[]): readonly ConceptTray[] {
+  return Object.freeze(trays.map(freezeTray));
+}
+
 function publish(next: Partial<ConceptTrayLayoutSnapshot>): void {
   snapshot = Object.freeze({
     hidden: Object.freeze([...(next.hidden ?? snapshot.hidden)]) as readonly string[],
     order: Object.freeze([...(next.order ?? snapshot.order)]) as readonly string[],
     floating: Object.freeze([...(next.floating ?? snapshot.floating)]) as readonly string[],
     positions: freezePositions(next.positions ?? snapshot.positions),
+    trays: freezeTrays(next.trays ?? snapshot.trays),
+    trayStack: Object.freeze([...(next.trayStack ?? snapshot.trayStack)]) as readonly string[],
   });
   for (const listener of [...LISTENERS]) listener();
 }
 
 function known(id: string): boolean {
   return typeof id === 'string' && snapshot.order.includes(id);
+}
+
+function customTray(id: string): ConceptTray | undefined {
+  if (typeof id !== 'string') return undefined;
+  return snapshot.trays.find(tray => tray.id === id);
+}
+
+function normalizedName(name: string): string {
+  return name.trim().toLowerCase();
+}
+
+function trayNameTaken(name: string, exceptId?: string): boolean {
+  const target = normalizedName(name);
+  return snapshot.trays.some(tray => tray.id !== exceptId && normalizedName(tray.name) === target);
+}
+
+function nextTrayId(): string {
+  let n = snapshot.trays.length + 1;
+  while (snapshot.trays.some(tray => tray.id === `tray-${n}`)) n += 1;
+  return `tray-${n}`;
+}
+
+function fallbackTrayName(): string {
+  let n = 1;
+  while (snapshot.trays.some(tray => normalizedName(tray.name) === normalizedName(`Tray ${n}`))) n += 1;
+  return `Tray ${n}`;
+}
+
+function removePanelFromTrays(
+  trays: readonly ConceptTray[],
+  panelId: string,
+): { readonly trays: readonly ConceptTray[]; readonly changed: boolean } {
+  let changed = false;
+  const next = trays.map(tray => {
+    if (!tray.panelIds.includes(panelId)) return tray;
+    changed = true;
+    return { ...tray, panelIds: tray.panelIds.filter(entry => entry !== panelId) };
+  });
+  return { trays: changed ? next : trays, changed };
 }
 
 /** A finite, non-negative viewport position; invalid input is dropped. */
@@ -135,11 +221,13 @@ export function setConceptTrayPanelVisible(id: string, visible: boolean): void {
   }
   if (hidden) return;
   // Hiding also closes a floating window for this panel and forgets its
-  // position; showing it again puts it back in its default-tray order slot.
+  // position, and removes it from any named tray; showing it again puts it
+  // back in its default-tray order slot.
   const floating = snapshot.floating.filter(entry => entry !== id);
   const positions = { ...snapshot.positions };
   delete positions[id];
-  publish({ hidden: [...snapshot.hidden, id], floating, positions });
+  const removed = removePanelFromTrays(snapshot.trays, id);
+  publish({ hidden: [...snapshot.hidden, id], floating, positions, trays: removed.trays });
 }
 
 /** The panel header's "x": hide the panel (restore it from the menu). */
@@ -161,6 +249,8 @@ export function resetConceptTrayPanels(): void {
     && snapshot.floating.length === 0
     && orderIsDefault
     && Object.keys(snapshot.positions).length === 0
+    && snapshot.trays.length === 0
+    && snapshot.trayStack.length === 0
   ) {
     return;
   }
@@ -249,7 +339,12 @@ export function floatConceptTrayPanel(
   }
   const positions = { ...snapshot.positions };
   if (sanitized !== null) positions[id] = sanitized;
-  publish({ floating: [...snapshot.floating, id], positions });
+  // A floating panel is a temporary single-panel tray; it leaves any named tray.
+  publish({
+    floating: [...snapshot.floating, id],
+    positions,
+    trays: removePanelFromTrays(snapshot.trays, id).trays,
+  });
 }
 
 /**
@@ -326,8 +421,12 @@ export function visibleConceptTrayPanels<T extends { readonly id: string }>(
 ): T[] {
   const hiddenSet = new Set(hidden);
   const floatingSet = new Set(snapshot.floating);
+  const customOwned = new Set<string>();
+  for (const tray of snapshot.trays) {
+    for (const id of tray.panelIds) customOwned.add(id);
+  }
   return orderPanels(panels).filter(panel =>
-    !hiddenSet.has(panel.id) && !floatingSet.has(panel.id));
+    !hiddenSet.has(panel.id) && !floatingSet.has(panel.id) && !customOwned.has(panel.id));
 }
 
 /** One row of the panel-visibility menu (all panels, checked when visible). */
@@ -363,3 +462,260 @@ export function conceptTrayMenuRows(
     return { id: panel.id, titleKey: panel.titleKey, title: panel.title, visible, floating };
   });
 }
+
+/** The named custom trays in creation order. Default Tray is not in this list. */
+export function listConceptTrays(): readonly ConceptTray[] {
+  return snapshot.trays;
+}
+
+/** Named-tray ids bottom to top, for rendering the window stacking order. */
+export function conceptTrayStack(): readonly string[] {
+  return snapshot.trayStack;
+}
+
+/** Whether a tray name is already used by another named tray (case-insensitive). */
+export function conceptTrayNameTaken(name: string): boolean {
+  if (typeof name !== 'string' || name.trim() === '') return false;
+  return trayNameTaken(name);
+}
+
+/**
+ * Which tray currently owns a panel: a named tray id, Default Tray, or `null`
+ * for a hidden or unknown panel. A floating panel still belongs to Default Tray.
+ */
+export function conceptTrayForPanel(id: string): string | null {
+  if (typeof id !== 'string' || id.trim() === '') return null;
+  if (snapshot.hidden.includes(id)) return null;
+  for (const tray of snapshot.trays) {
+    if (tray.panelIds.includes(id)) return tray.id;
+  }
+  return snapshot.order.includes(id) ? CONCEPT_DEFAULT_TRAY_ID : null;
+}
+
+/**
+ * Create an empty named tray. An omitted/blank name gets a unique fallback;
+ * a duplicate or non-string explicit name is refused without publishing.
+ */
+export function createConceptTray(name?: string): string | null {
+  const trimmed = typeof name === 'string' ? name.trim() : '';
+  let chosen = trimmed;
+  if (chosen === '') {
+    chosen = fallbackTrayName();
+  } else if (trayNameTaken(chosen)) {
+    return null;
+  }
+  const id = nextTrayId();
+  const tray: ConceptTray = {
+    id,
+    name: chosen,
+    panelIds: [],
+    position: null,
+    visible: true,
+  };
+  publish({
+    trays: [...snapshot.trays, tray],
+    trayStack: [...snapshot.trayStack, id],
+  });
+  return id;
+}
+
+/** Rename one named tray; Default Tray, unknown ids, blanks and duplicates fail. */
+export function renameConceptTray(id: string, name: string): boolean {
+  const tray = customTray(id);
+  if (tray === undefined || typeof name !== 'string') return false;
+  const trimmed = name.trim();
+  if (trimmed === '' || trimmed === tray.name) return false;
+  if (trayNameTaken(trimmed, id)) return false;
+  publish({
+    trays: snapshot.trays.map(entry => entry.id === id ? { ...entry, name: trimmed } : entry),
+  });
+  return true;
+}
+
+/**
+ * Delete one named tray. Its panels return to Default Tray (visible, in the
+ * session order); Default Tray and unknown ids are refused.
+ */
+export function deleteConceptTray(id: string): boolean {
+  const tray = customTray(id);
+  if (tray === undefined) return false;
+  const trays = snapshot.trays.filter(entry => entry.id !== id);
+  const trayStack = snapshot.trayStack.filter(entry => entry !== id);
+  const own = new Set(tray.panelIds);
+  const hidden = snapshot.hidden.filter(entry => !own.has(entry));
+  publish({ trays, trayStack, hidden });
+  return true;
+}
+
+/**
+ * Check/uncheck one panel for a tray.
+ *
+ * * Default Tray checked: move the panel to Default Tray, unhide, dock.
+ * * Default Tray unchecked: hide the panel (removing any named-tray ownership).
+ * * Named tray checked: move the panel into that tray from Default Tray, hidden
+ *   or another named tray.
+ * * Named tray unchecked: remove it from that tray and return it to Default
+ *   Tray visible.
+ *
+ * Unknown trays/panels, Default Tray rename/delete style requests and no-ops
+ * keep the snapshot identity and return `false`.
+ */
+export function setConceptTrayPanel(
+  trayId: string,
+  panelId: string,
+  included: boolean,
+): boolean {
+  if (typeof trayId !== 'string' || typeof panelId !== 'string') return false;
+  if (!known(panelId)) return false;
+
+  if (trayId === CONCEPT_DEFAULT_TRAY_ID) {
+    if (!included) {
+      if (snapshot.hidden.includes(panelId)) return false;
+      const floating = snapshot.floating.filter(entry => entry !== panelId);
+      const positions = { ...snapshot.positions };
+      delete positions[panelId];
+      const removed = removePanelFromTrays(snapshot.trays, panelId);
+      publish({
+        hidden: [...snapshot.hidden, panelId],
+        floating,
+        positions,
+        trays: removed.trays,
+      });
+      return true;
+    }
+    const hidden = snapshot.hidden.filter(entry => entry !== panelId);
+    const floating = snapshot.floating.filter(entry => entry !== panelId);
+    const positions = { ...snapshot.positions };
+    const hadPosition = Object.prototype.hasOwnProperty.call(positions, panelId);
+    if (hadPosition) delete positions[panelId];
+    const removed = removePanelFromTrays(snapshot.trays, panelId);
+    if (
+      hidden.length === snapshot.hidden.length
+      && floating.length === snapshot.floating.length
+      && !hadPosition
+      && !removed.changed
+    ) {
+      return false;
+    }
+    publish({ hidden, floating, positions, trays: removed.trays });
+    return true;
+  }
+
+  const tray = customTray(trayId);
+  if (tray === undefined) return false;
+
+  if (!included) {
+    if (!tray.panelIds.includes(panelId)) return false;
+    publish({
+      trays: snapshot.trays.map(entry =>
+        entry.id === trayId
+          ? { ...entry, panelIds: entry.panelIds.filter(id => id !== panelId) }
+          : entry),
+      hidden: snapshot.hidden.filter(entry => entry !== panelId),
+    });
+    return true;
+  }
+
+  const alreadyOwned = tray.panelIds.includes(panelId) && !snapshot.hidden.includes(panelId);
+  if (alreadyOwned) return false;
+  const hidden = snapshot.hidden.filter(entry => entry !== panelId);
+  const floating = snapshot.floating.filter(entry => entry !== panelId);
+  const positions = { ...snapshot.positions };
+  delete positions[panelId];
+  const trays = snapshot.trays.map(entry => {
+    if (entry.id === trayId) {
+      return entry.panelIds.includes(panelId)
+        ? entry
+        : { ...entry, panelIds: [...entry.panelIds, panelId] };
+    }
+    if (!entry.panelIds.includes(panelId)) return entry;
+    return { ...entry, panelIds: entry.panelIds.filter(id => id !== panelId) };
+  });
+  publish({ trays, hidden, floating, positions });
+  return true;
+}
+
+/** Move a panel into any tray (the cross-tray drop shortcut). */
+export function moveConceptPanelBetweenTrays(panelId: string, trayId: string): boolean {
+  return setConceptTrayPanel(trayId, panelId, true);
+}
+
+/**
+ * Turn a temporary floating panel window into a named tray holding that panel.
+ * Only a floating, visible, known panel qualifies; a used name is refused.
+ */
+export function makeConceptTrayFromPanel(panelId: string, name?: string): string | null {
+  if (!known(panelId) || !snapshot.floating.includes(panelId)) return null;
+  if (snapshot.hidden.includes(panelId)) return null;
+  const trimmed = typeof name === 'string' ? name.trim() : '';
+  let chosen = trimmed;
+  if (chosen === '') {
+    chosen = fallbackTrayName();
+  } else if (trayNameTaken(chosen)) {
+    return null;
+  }
+  const id = nextTrayId();
+  const position = snapshot.positions[panelId] ?? null;
+  const tray: ConceptTray = {
+    id,
+    name: chosen,
+    panelIds: [panelId],
+    position,
+    visible: true,
+  };
+  const positions = { ...snapshot.positions };
+  delete positions[panelId];
+  publish({
+    trays: [...snapshot.trays, tray],
+    trayStack: [...snapshot.trayStack, id],
+    floating: snapshot.floating.filter(entry => entry !== panelId),
+    positions,
+  });
+  return id;
+}
+
+/** Show or hide one named tray's window; Default Tray/unknown ids are refused. */
+export function setConceptTrayVisible(id: string, visible: boolean): boolean {
+  const tray = customTray(id);
+  if (tray === undefined || tray.visible === visible) return false;
+  publish({
+    trays: snapshot.trays.map(entry => entry.id === id ? { ...entry, visible } : entry),
+  });
+  return true;
+}
+
+/** Remember one named tray's viewport position; invalid input is refused. */
+export function setConceptTrayPosition(
+  id: string,
+  position: ConceptTrayFloatingPosition,
+): boolean {
+  const tray = customTray(id);
+  if (tray === undefined) return false;
+  const sanitized = sanitizePosition(position);
+  if (sanitized === null) return false;
+  if (tray.position !== null && tray.position.x === sanitized.x && tray.position.y === sanitized.y) {
+    return false;
+  }
+  publish({
+    trays: snapshot.trays.map(entry => entry.id === id ? { ...entry, position: sanitized } : entry),
+  });
+  return true;
+}
+
+/** Bring one named tray window to the top of the named-tray stack. */
+export function raiseConceptTray(id: string): boolean {
+  if (customTray(id) === undefined) return false;
+  if (snapshot.trayStack[snapshot.trayStack.length - 1] === id) return false;
+  const stack = snapshot.trayStack.filter(entry => entry !== id);
+  publish({ trayStack: [...stack, id] });
+  return true;
+}
+
+// Short aliases for callers that use the model's plain names.
+export const createTray = createConceptTray;
+export const renameTray = renameConceptTray;
+export const deleteTray = deleteConceptTray;
+export const listTrays = listConceptTrays;
+export const trayForPanel = conceptTrayForPanel;
+export const setTrayPanel = setConceptTrayPanel;
+export const movePanelBetweenTrays = moveConceptPanelBetweenTrays;
