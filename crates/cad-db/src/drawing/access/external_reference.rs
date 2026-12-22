@@ -106,6 +106,7 @@ impl DrawingDatabase {
             paper_units: PlotPaperUnits::Millimeters,
             device_name: None,
             plot_style_sheet: None,
+            page_setup_name: None,
             provenance: PlotProvenance::DefaultPage {
                 reason: "layout has no PLOTSETTINGS object or embedded plot data; \
                          using the ISO A4 (210x297 mm) default page"

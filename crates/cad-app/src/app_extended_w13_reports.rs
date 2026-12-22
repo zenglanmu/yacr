@@ -5,7 +5,11 @@
 //! name/size, rotation, custom scale, plot type, paper units and provenance).
 //! With a `CommandPayload::Layout(PageSetup | PageSetupIn)` they are real
 //! writes: one revision and one undo step through
-//! `Application::page_setup_write` (`cad-db`'s `set_plot_settings`).
+//! `Application::page_setup_write` (`cad-db`'s `set_plot_settings`). The
+//! named-library forms (`PageSetupApply|Modify|Save|Rename|Delete`) take
+//! `Application::page_setup_library_write` (`APPLY` binds a layout to the named
+//! row, `MODIFY` propagates to bound layouts, `SAVE` captures device/style,
+//! `RENAME` updates bindings, `DELETE` refuses a bound name).
 //!
 //! Interface honesty: the bare `PAGESETUP` selector opens the Page Setup
 //! Manager in the desktop UI, so this report is the command-line answer (what
@@ -38,13 +42,15 @@ impl Application {
         match ext {
             ExtendedCommandId::PageSetup | ExtendedCommandId::DashPageSetup => {
                 match &command.payload {
-                    // The named page-setup **library** writes (`SAVE`/`RENAME`/
-                    // `DELETE`) are header-only document edits that need the
-                    // session store, so they take their own handler.
+                    // The named page-setup **library** writes (`APPLY`/`MODIFY`/
+                    // `SAVE`/`RENAME`/`DELETE`) need the session store, so they
+                    // take their own handler.
                     CommandPayload::Layout(payload)
                         if matches!(
                             payload.as_ref(),
-                            LayoutPayload::PageSetupSave { .. }
+                            LayoutPayload::PageSetupApply { .. }
+                                | LayoutPayload::PageSetupModify { .. }
+                                | LayoutPayload::PageSetupSave { .. }
                                 | LayoutPayload::PageSetupRename { .. }
                                 | LayoutPayload::PageSetupDelete { .. }
                         ) =>

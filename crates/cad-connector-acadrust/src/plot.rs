@@ -9,8 +9,10 @@
 //!
 //! Two sources are read, in priority order:
 //!
-//! 1. A standalone `ObjectType::PlotSettings` whose `page_name` matches the
-//!    layout name (the DXF PLOTSETTINGS object).
+//! 1. A standalone `ObjectType::PlotSettings` owned by (DXF group 330) the
+//!    layout object. Its DXF group 1 `page_name` is the **page setup name** and
+//!    is imported as the layout's `page_setup_name` binding — it is never used
+//!    to guess which layout the object belongs to.
 //! 2. The plot fields embedded in the layout's own `ObjectType::Layout` record,
 //!    which is how native DWG stores the same data.
 //!
@@ -64,12 +66,20 @@ pub(crate) const PLOT_STYLE_UNSUPPORTED_CODE: &str = "import.plot_style_unsuppor
 /// shading this build does not produce (the plot path renders 2D linework).
 pub(crate) const SHADE_PLOT_UNSUPPORTED_CODE: &str = "import.shade_plot_unsupported";
 
+/// Stable diagnostic code: the file carries a page-setup name that cannot be a
+/// stored binding name (control characters or over the name bound), so no
+/// binding is recorded instead of storing an invalid/truncated name.
+pub(crate) const PAGE_SETUP_NAME_UNSUPPORTED_CODE: &str = "import.page_setup_name_unsupported";
+
 /// The plot-style fields of whichever source won a layout's priority.
 struct PlotSource {
     /// CTB/STB plot style table reference (`""` = none/default).
     plot_style_sheet: String,
     /// Shade plot mode code (`0` = as displayed/default).
     shade_plot_mode: i16,
+    /// Page setup name the source carries (DXF group 1), kept raw so an
+    /// unrepresentable name is reported instead of silently dropped.
+    page_setup_name: String,
 }
 
 /// Collect the explicit `Unsupported` findings a source's plot-style fields
@@ -97,6 +107,17 @@ fn unsupported_plot_features(
             detail: format!(
                 "layout '{layout_name}' requests shade plot mode {shade:?}; \
                  the plot path renders 2D linework only"
+            ),
+        });
+    }
+    let page = source.page_setup_name.trim();
+    if !page.is_empty() && cad_db::validate_page_setup_name(page).is_err() {
+        out.push(UnsupportedPlotFeature {
+            code: PAGE_SETUP_NAME_UNSUPPORTED_CODE,
+            detail: format!(
+                "layout '{layout_name}' carries page setup name {:?} that cannot be stored as a \
+                 binding name; no binding was recorded",
+                source.page_setup_name
             ),
         });
     }
@@ -190,6 +211,18 @@ fn plot_name_or_none(raw: &str) -> Option<String> {
     }
 }
 
+/// A stored page setup name is kept (trimmed) only when the file names a valid
+/// one; empty/whitespace values and names outside the stored-name rules become
+/// `None` instead of an invented or malformed binding.
+fn page_setup_name_or_none(raw: &str) -> Option<String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    cad_db::validate_page_setup_name(trimmed).ok()?;
+    Some(trimmed.to_string())
+}
+
 /// Build a database record from a standalone PLOTSETTINGS object.
 fn record_from_plot_settings(
     layout: LayoutId,
@@ -213,6 +246,7 @@ fn record_from_plot_settings(
         paper_units: resolve_paper_units(&settings.paper_size, settings.paper_units.to_code()),
         device_name: plot_name_or_none(&settings.printer_name),
         plot_style_sheet: plot_name_or_none(&settings.current_style_sheet),
+        page_setup_name: page_setup_name_or_none(&settings.page_name),
         provenance: PlotProvenance::Imported,
     }
 }
@@ -237,6 +271,7 @@ fn record_from_layout(layout: LayoutId, object: &acadrust::objects::Layout) -> P
         paper_units: resolve_paper_units(&object.paper_size, object.plot_paper_units),
         device_name: plot_name_or_none(&object.plot_printer_name),
         plot_style_sheet: plot_name_or_none(&object.plot_style_sheet),
+        page_setup_name: page_setup_name_or_none(&object.plot_page_name),
         provenance: PlotProvenance::Imported,
     }
 }
@@ -266,9 +301,9 @@ pub(crate) fn read_plot_settings(
         .map(|record| (record.handle, record.name.clone()))
         .collect();
 
-    // Layout object handle → database LayoutId, and display name → LayoutId.
+    // Layout object handle → database LayoutId, and layout id → display name
+    // (for unsupported-feature diagnostics).
     let mut layout_id_by_object: HashMap<acadrust::Handle, LayoutId> = HashMap::new();
-    let mut layout_id_by_display_name: HashMap<String, LayoutId> = HashMap::new();
     let mut layout_name_by_id: HashMap<LayoutId, String> = HashMap::new();
     for (handle, object) in &acad.objects {
         if let ObjectType::Layout(layout) = object {
@@ -279,7 +314,6 @@ pub(crate) fn read_plot_settings(
                 continue;
             };
             layout_id_by_object.insert(*handle, *id);
-            layout_id_by_display_name.insert(layout.name.clone(), *id);
             layout_name_by_id.insert(*id, layout.name.clone());
         }
     }
@@ -303,16 +337,15 @@ pub(crate) fn read_plot_settings(
     for (handle, object) in &acad.objects {
         match object {
             ObjectType::PlotSettings(settings) => {
-                // Owner is the layout object handle; fall back to the page name
-                // matching the layout's display name.
-                let layout = layout_id_by_object
-                    .get(&settings.owner)
-                    .or_else(|| layout_id_by_display_name.get(&settings.page_name))
-                    .copied();
+                // The owner handle is the only association: DXF group 1
+                // (`page_name`) is the page setup name, not the layout display
+                // name, and is imported as the binding below.
+                let layout = layout_id_by_object.get(&settings.owner).copied();
                 if let Some(layout) = layout {
                     let source = PlotSource {
                         plot_style_sheet: settings.current_style_sheet.clone(),
                         shade_plot_mode: settings.shade_plot_mode.to_code(),
+                        page_setup_name: settings.page_name.clone(),
                     };
                     consider(
                         layout,
@@ -327,6 +360,7 @@ pub(crate) fn read_plot_settings(
                     let source = PlotSource {
                         plot_style_sheet: object.plot_style_sheet.clone(),
                         shade_plot_mode: object.shade_plot_mode,
+                        page_setup_name: object.plot_page_name.clone(),
                     };
                     consider(layout, 1, record_from_layout(layout, object), source);
                 }
@@ -393,6 +427,7 @@ mod tests {
         // Empty plot names decode to None, never to a fabricated device/table.
         assert_eq!(record.device_name, None);
         assert_eq!(record.plot_style_sheet, None);
+        assert_eq!(record.page_setup_name, None);
     }
 
     #[test]
@@ -406,6 +441,18 @@ mod tests {
         let record = record_from_layout(LayoutId(1), &layout);
         assert_eq!(record.device_name.as_deref(), Some("DWG To PDF.pc3"));
         assert_eq!(record.plot_style_sheet.as_deref(), Some("monochrome.ctb"));
+        assert_eq!(record.page_setup_name, None);
+    }
+
+    #[test]
+    fn layout_embedded_page_name_is_imported_as_the_binding() {
+        let mut layout = acadrust::objects::Layout::new("Layout1");
+        layout.paper_size = "ISO_A4_(210.00_x_297.00_MM)".into();
+        layout.paper_width = 210.0;
+        layout.paper_height = 297.0;
+        layout.plot_page_name = "  Plot A3  ".into();
+        let record = record_from_layout(LayoutId(1), &layout);
+        assert_eq!(record.page_setup_name.as_deref(), Some("Plot A3"));
     }
 
     #[test]
@@ -419,6 +466,26 @@ mod tests {
         let record = record_from_plot_settings(LayoutId(1), &settings);
         assert_eq!(record.device_name.as_deref(), Some("HP DesignJet.pc3"));
         assert_eq!(record.plot_style_sheet.as_deref(), Some("acad.ctb"));
+        assert_eq!(record.page_setup_name.as_deref(), Some("Layout1"));
+    }
+
+    #[test]
+    fn a_blank_or_unrepresentable_page_name_is_not_a_binding() {
+        assert_eq!(page_setup_name_or_none(""), None);
+        assert_eq!(page_setup_name_or_none("   "), None);
+        assert_eq!(page_setup_name_or_none("Bad\tName"), None);
+        assert_eq!(
+            page_setup_name_or_none("  Plot A3 ").as_deref(),
+            Some("Plot A3")
+        );
+        let source = PlotSource {
+            plot_style_sheet: String::new(),
+            shade_plot_mode: 0,
+            page_setup_name: "Bad\tName".into(),
+        };
+        let features = unsupported_plot_features("Layout1", &source);
+        assert_eq!(features.len(), 1);
+        assert_eq!(features[0].code, PAGE_SETUP_NAME_UNSUPPORTED_CODE);
     }
 
     #[test]
@@ -438,6 +505,7 @@ mod tests {
         let source = PlotSource {
             plot_style_sheet: "monochrome.ctb".into(),
             shade_plot_mode: 0,
+            page_setup_name: String::new(),
         };
         let features = unsupported_plot_features("Layout1", &source);
         assert_eq!(features.len(), 1);
@@ -451,6 +519,7 @@ mod tests {
             let source = PlotSource {
                 plot_style_sheet: style.into(),
                 shade_plot_mode: 0,
+                page_setup_name: String::new(),
             };
             assert!(
                 unsupported_plot_features("Layout1", &source).is_empty(),
@@ -464,6 +533,7 @@ mod tests {
         let source = PlotSource {
             plot_style_sheet: String::new(),
             shade_plot_mode: 3, // rendered
+            page_setup_name: String::new(),
         };
         let features = unsupported_plot_features("Layout1", &source);
         assert_eq!(features.len(), 1);

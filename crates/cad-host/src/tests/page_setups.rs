@@ -256,6 +256,56 @@ fn rename_and_delete_are_real_store_edits() {
     assert!(error.contains("pagesetup.unknown_name"), "{error}");
 }
 
+#[test]
+fn the_page_setups_read_reports_the_layout_binding() {
+    let core = core();
+    assert!(core.page_setups().bindings.is_empty(), "no binding yet");
+    let layout = create_layout(&core, "Sheet1");
+    let (id, payload) = library_command(LayoutPayload::PageSetupSave {
+        name: "Plot A4".into(),
+        layout: layout.clone(),
+    });
+    run_controller_command(&core, id, payload);
+    assert!(
+        core.page_setups().bindings.is_empty(),
+        "SAVE captures the layout but never binds it"
+    );
+
+    let (id, payload) = library_command(LayoutPayload::PageSetupApply {
+        name: "Plot A4".into(),
+        layout: layout.clone(),
+    });
+    run_controller_command(&core, id, payload);
+    let list = core.page_setups();
+    assert_eq!(
+        list.bindings,
+        vec![crate::PageSetupBinding {
+            layout: "Sheet1".into(),
+            page_setup: "Plot A4".into(),
+        }]
+    );
+
+    // Renaming the entry rewrites the bound layout's stored name.
+    let (id, payload) = library_command(LayoutPayload::PageSetupRename {
+        old: "Plot A4".into(),
+        new: "Plot A4 final".into(),
+    });
+    run_controller_command(&core, id, payload);
+    assert_eq!(
+        core.page_setups().bindings[0].page_setup,
+        "Plot A4 final"
+    );
+    // A bound entry cannot be deleted.
+    let (id, payload) = library_command(LayoutPayload::PageSetupDelete {
+        name: "Plot A4 final".into(),
+    });
+    let error = core
+        .command(id, payload)
+        .expect_err("deleting a bound page setup is refused")
+        .to_string();
+    assert!(error.contains("pagesetup.in_use"), "{error}");
+}
+
 fn import_command(payload: LayoutPayload) -> (CommandId, CommandPayload) {
     (
         CommandId::Extended(ExtendedCommandId::PageSetupIn),

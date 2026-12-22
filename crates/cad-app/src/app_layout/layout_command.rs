@@ -568,7 +568,9 @@ impl Application {
             // The named page-setup **library** writes (`SAVE`/`RENAME`/`DELETE`)
             // are header-only document edits: they need the session store, so
             // they are routed separately from the layout record write above.
-            LayoutPayload::PageSetupSave { .. }
+            LayoutPayload::PageSetupApply { .. }
+            | LayoutPayload::PageSetupModify { .. }
+            | LayoutPayload::PageSetupSave { .. }
             | LayoutPayload::PageSetupRename { .. }
             | LayoutPayload::PageSetupDelete { .. } => {
                 self.page_setup_library_write(session, command, payload.as_ref())

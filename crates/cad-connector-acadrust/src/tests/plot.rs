@@ -127,6 +127,16 @@ fn a_layout_without_a_plot_style_sheet_is_not_reported_unsupported() {
 /// names (empty = the file names none). The DXF LAYOUT object writes
 /// `plot_printer_name` (group 2) and `plot_style_sheet` (group 7).
 fn synthetic_dxf_with_plot_names(printer: &str, style_sheet: &str) -> Vec<u8> {
+    synthetic_dxf_with_plot_names_and_page(printer, style_sheet, "")
+}
+
+/// Same as [`synthetic_dxf_with_plot_names`] with the layout's embedded page
+/// setup name (DXF group 1 of the `AcDbPlotSettings` subclass).
+fn synthetic_dxf_with_plot_names_and_page(
+    printer: &str,
+    style_sheet: &str,
+    page_name: &str,
+) -> Vec<u8> {
     let mut doc = acadrust::CadDocument::new();
     let layout_handle = doc
         .objects
@@ -144,6 +154,7 @@ fn synthetic_dxf_with_plot_names(printer: &str, style_sheet: &str) -> Vec<u8> {
         layout.plot_paper_units = 1;
         layout.plot_printer_name = printer.into();
         layout.plot_style_sheet = style_sheet.into();
+        layout.plot_page_name = page_name.into();
     }
     acadrust::DxfWriter::new(&doc)
         .write_to_vec()
@@ -153,6 +164,18 @@ fn synthetic_dxf_with_plot_names(printer: &str, style_sheet: &str) -> Vec<u8> {
 /// A writer-produced DXF whose standalone PLOTSETTINGS object (owned by the
 /// Layout1 object) carries the given plot names and an A3 sheet.
 fn synthetic_dxf_with_standalone_plot_settings(printer: &str, style_sheet: &str) -> Vec<u8> {
+    synthetic_dxf_with_standalone_plot_settings_page(printer, style_sheet, "Layout1", None)
+}
+
+/// A writer-produced DXF whose standalone PLOTSETTINGS object carries
+/// `page_name` (DXF group 1 = page setup name) and either the Layout1 owner
+/// handle or an explicit (possibly non-layout) owner handle.
+fn synthetic_dxf_with_standalone_plot_settings_page(
+    printer: &str,
+    style_sheet: &str,
+    page_name: &str,
+    owner: Option<acadrust::Handle>,
+) -> Vec<u8> {
     let mut doc = acadrust::CadDocument::new();
     let layout_handle = doc
         .objects
@@ -162,9 +185,9 @@ fn synthetic_dxf_with_standalone_plot_settings(printer: &str, style_sheet: &str)
             _ => None,
         })
         .expect("Layout1 exists in a new document");
-    let mut settings = acadrust::objects::PlotSettings::new("Layout1");
+    let mut settings = acadrust::objects::PlotSettings::new(page_name);
     settings.handle = doc.allocate_handle();
-    settings.owner = layout_handle;
+    settings.owner = owner.unwrap_or(layout_handle);
     settings.paper_size = "ISO_A3_(297.00_x_420.00_MM)".into();
     settings.paper_width = 297.0;
     settings.paper_height = 420.0;
@@ -177,6 +200,86 @@ fn synthetic_dxf_with_standalone_plot_settings(printer: &str, style_sheet: &str)
     acadrust::DxfWriter::new(&doc)
         .write_to_vec()
         .expect("write synthetic DXF")
+}
+
+#[test]
+fn dxf_import_maps_the_layout_page_name_to_the_binding() {
+    let importer = AcadrustImporter::new();
+    let drawing = importer
+        .import(
+            &request(synthetic_dxf_with_plot_names_and_page(
+                "DWG To PDF.pc3",
+                "",
+                "Plot A3",
+            )),
+            &|| false,
+        )
+        .expect("synthetic DXF imports");
+    let layout = drawing
+        .database
+        .layouts()
+        .next()
+        .expect("synthetic DXF has a paper layout");
+    let record = drawing
+        .database
+        .plot_settings(layout.id)
+        .expect("layout plot settings must be imported");
+    assert_eq!(record.page_setup_name.as_deref(), Some("Plot A3"));
+}
+
+#[test]
+fn dxf_import_maps_the_standalone_plotsettings_page_name_to_the_binding() {
+    let importer = AcadrustImporter::new();
+    let drawing = importer
+        .import(
+            &request(synthetic_dxf_with_standalone_plot_settings_page(
+                "HP DesignJet.pc3",
+                "",
+                "Plot A3",
+                None,
+            )),
+            &|| false,
+        )
+        .expect("synthetic DXF imports");
+    let layout = drawing
+        .database
+        .layouts()
+        .next()
+        .expect("synthetic DXF has a paper layout");
+    let record = drawing
+        .database
+        .plot_settings(layout.id)
+        .expect("standalone PLOTSETTINGS must be imported");
+    assert_eq!(record.page_setup_name.as_deref(), Some("Plot A3"));
+}
+
+#[test]
+fn a_standalone_plotsettings_page_name_does_not_associate_a_layout() {
+    // DXF group 1 is the page setup name; it must not be used as the layout's
+    // display name to guess an owner. With no layout owner the object is
+    // skipped and Layout1 keeps no fabricated record (its embedded plot data
+    // names no paper).
+    let importer = AcadrustImporter::new();
+    let drawing = importer
+        .import(
+            &request(synthetic_dxf_with_standalone_plot_settings_page(
+                "HP DesignJet.pc3",
+                "",
+                "Layout1",
+                Some(acadrust::Handle::new(0xFFFF_FFFE)),
+            )),
+            &|| false,
+        )
+        .expect("synthetic DXF imports");
+    let layout = drawing
+        .database
+        .layouts()
+        .next()
+        .expect("synthetic DXF has a paper layout");
+    assert!(
+        drawing.database.plot_settings(layout.id).is_none(),
+        "a page setup name equal to a layout display name must not attach the object"
+    );
 }
 
 #[test]
@@ -290,6 +393,7 @@ fn dxf_export_does_not_write_or_fabricate_the_stored_plot_names() {
             paper_units: cad_db::PlotPaperUnits::Millimeters,
             device_name: Some("DWG To PDF.pc3".into()),
             plot_style_sheet: Some("monochrome.ctb".into()),
+            page_setup_name: None,
             provenance: cad_db::PlotProvenance::Imported,
         })
         .unwrap();

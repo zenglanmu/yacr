@@ -9,6 +9,7 @@ use super::*;
 use cad_db::{DrawingDatabaseBuilder, Layer, Layout, PlotRotation};
 
 mod doc;
+mod binding;
 mod layvpi_targeted_form_freezes_only_the_named_view;
 mod library;
 mod mview_appends_a_four_corner_viewport_and_one_und;
@@ -20,6 +21,15 @@ pub(crate) use doc::{
     pagesetup_payload_writes_one_revision_and_undo_restores_the_previous_row, plot_settings, point,
     psetupin_copies_a_stored_record_and_refuses_a_source_without_one, redo, refusal, revision,
     undo, DOC,
+};
+pub(crate) use binding::{
+    a_typed_pagesetup_clears_the_binding_and_save_does_not_propagate,
+    pagesetup_apply_copies_the_library_row_and_binds_the_layout,
+    pagesetup_apply_refuses_unknown_name_and_layout_without_writes,
+    pagesetup_delete_refuses_a_bound_setup_and_deletes_an_unbound_one,
+    pagesetup_modify_refuses_unknown_name_and_bad_numbers_without_writes,
+    pagesetup_modify_updates_the_named_row_and_every_bound_layout_in_one_undo_step,
+    pagesetup_rename_updates_bound_layouts_and_refuses_duplicates,
 };
 pub(crate) use layvpi_targeted_form_freezes_only_the_named_view::layvpi_targeted_form_freezes_only_the_named_viewport;
 pub(crate) use library::{

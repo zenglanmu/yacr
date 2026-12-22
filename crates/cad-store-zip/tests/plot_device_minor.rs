@@ -47,6 +47,7 @@ fn database(device: Option<&str>, style: Option<&str>) -> DrawingDatabase {
             paper_units: PlotPaperUnits::Millimeters,
             device_name: device.map(str::to_string),
             plot_style_sheet: style.map(str::to_string),
+            page_setup_name: None,
             provenance: PlotProvenance::Imported,
         })
         .unwrap();

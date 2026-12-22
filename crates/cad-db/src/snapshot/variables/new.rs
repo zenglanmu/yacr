@@ -480,8 +480,10 @@ impl Reader {
     /// A missing key (or `null`) is the documented empty library. Inside a
     /// present block every row requires `name`, `paper`, `width`, `height` and
     /// `rotation`; `margins`, `scale`, `plot_type` and `paper_units` are
-    /// optional with their documented defaults, and an unknown key inside a row
-    /// is refused like every other header variable (the writer re-serializes the
+    /// optional with their documented defaults, `device_name` and
+    /// `plot_style_sheet` are optional stored plot names (validated by
+    /// [`crate::NamedPageSetup::validate`]), and an unknown key inside a row is
+    /// refused like every other header variable (the writer re-serializes the
     /// header and would otherwise drop a field it does not model).
     pub(crate) fn take_page_setups(
         &mut self,
@@ -523,6 +525,16 @@ impl Reader {
                     })?,
                 Some(_) => return Err(reader.error("paper_units: expected a string token")),
             };
+            let device_name = match reader.map.remove("device_name") {
+                None | Some(Value::Null) => None,
+                Some(Value::String(name)) => Some(name),
+                Some(_) => return Err(reader.error("device_name: expected a string")),
+            };
+            let plot_style_sheet = match reader.map.remove("plot_style_sheet") {
+                None | Some(Value::Null) => None,
+                Some(Value::String(name)) => Some(name),
+                Some(_) => return Err(reader.error("plot_style_sheet: expected a string")),
+            };
             reader.finish()?;
             setups.push(crate::NamedPageSetup {
                 name,
@@ -535,6 +547,8 @@ impl Reader {
                 scale_denominator,
                 plot_type,
                 paper_units,
+                device_name,
+                plot_style_sheet,
             });
         }
         crate::DocumentPageSetups::new(setups).map_err(|error| {

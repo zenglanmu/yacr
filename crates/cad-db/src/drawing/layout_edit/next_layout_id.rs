@@ -247,6 +247,9 @@ impl DrawingDatabase {
                 id.0
             )));
         }
+        if let Some(bound) = &record.page_setup_name {
+            crate::validate_page_setup_name(bound)?;
+        }
 
         // Phase 2: mutate. The name is stored trimmed, exactly like a layout
         // name in `create_layout`/`install_layout_row`.

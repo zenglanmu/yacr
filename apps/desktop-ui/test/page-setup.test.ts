@@ -419,7 +419,7 @@ test('Page Setup Manager dialog contract: official layout, real actions and shor
   assert.ok(manager.includes('sectionRef.current?.focus?.({ preventScroll: true })'));
   assert.ok(manager.includes('data-pending="true"'));
   assert.ok(manager.includes('disabled={!setCurrentEnabled}'));
-  assert.ok(manager.includes('disabled={!model.buttons.modify.enabled}'));
+  assert.ok(manager.includes('disabled={!modifyEnabled}'));
   assert.ok(manager.includes('disabled={!model.buttons.importSetup.enabled}'));
   assert.ok(manager.includes('disabled={!model.buttons.help.enabled}'));
   assert.ok(manager.includes('onContextMenu={event => { openRowMenu(item, event); }}'));
@@ -685,7 +685,7 @@ test('Page Setup Manager keeps the real New/Import entries and the official layo
   // `Current page setup:` never shows the paper size; without a name binding it
   // renders `<None>`.
   assert.ok(manager.includes('data-testid="page-setup-manager-current-setup"'));
-  assert.ok(manager.includes("model.currentPageSetup ?? t('page_setup_manager.none')"));
+  assert.ok(manager.includes("currentSetupName ?? t('page_setup_manager.none')"));
   assert.equal(manager.includes('model.currentPageSetup.paper'), false);
   assert.ok(manager.includes('t(detail.valueKey)'));
   assert.ok(manager.includes('detail.value'));

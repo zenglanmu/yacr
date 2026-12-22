@@ -107,7 +107,9 @@ pub use mechanical::{MechanicalTree, MechanicalTreeRow, MECHANICAL_TREE_MAX_ROWS
 pub use open::PathOpenOutcome;
 pub use outliner::{OutlinerRow, OutlinerTree, OUTLINER_MAX_ROWS};
 pub use overlays::{OverlayList, OverlayRow, OVERLAY_ROW_KEYS};
-pub use page_setups::{PageSetupImportStatus, PageSetupList, PageSetupSummary};
+pub use page_setups::{
+    PageSetupBinding, PageSetupImportStatus, PageSetupList, PageSetupSummary,
+};
 pub use param::{ParamList, ParamListRow};
 pub use purge::{PurgeCandidateList, PurgeCandidateSummary};
 pub use quick_properties_customization::{

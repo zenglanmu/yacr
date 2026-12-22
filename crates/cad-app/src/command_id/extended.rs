@@ -674,9 +674,9 @@ pub enum ExtendedCommandId {
     Script,
 
     // Wave 13: 2D/annotation/table/page-setup surfaces.
-    /// `PAGESETUP`: with no payload, report each layout's stored plot settings;
-    /// with a typed `Layout(PageSetup)` payload, write one authored page setup
-    /// (Work-only).
+    /// `PAGESETUP`: bare reports stored plot settings; `Layout(PageSetup)` writes
+    /// an authored page setup; `PageSetupApply|PageSetupModify|PageSetupSave|
+    /// PageSetupRename|PageSetupDelete` run the named-library forms (Work-only).
     PageSetup,
     /// `-PAGESETUP`: the command-line spelling of the same report/write.
     DashPageSetup,

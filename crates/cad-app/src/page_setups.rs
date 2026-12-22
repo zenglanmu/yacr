@@ -10,10 +10,11 @@
 //! bounded authority a command reads and writes; only the archive seed lives
 //! elsewhere.
 //!
-//! Applying a library entry is **not** this store's job: `PAGESETUP <layout>
-//! <paper> …` writes the layout's own `PLOTSETTINGS` row, exactly as before, so
-//! a library entry can be applied to any layout and a layout's stored record can
-//! be captured under a new name.
+//! Applying a library entry is `PAGESETUP APPLY <name> <layout>` (or the typed
+//! `PAGESETUP <layout> <paper> …` form, which writes an unbound layout row):
+//! the handler writes the layout's `PLOTSETTINGS` row and records the binding
+//! `page_setup_name`. This store only owns the library rows, their order and the
+//! name rules; the layout rows live in the database.
 //!
 //! ## Bounds
 //!
@@ -125,6 +126,28 @@ impl PageSetupLibrary {
         }
         self.setups.push_back(NamedPageSetup { name, ..setup });
         false
+    }
+
+    /// Replace one **existing** entry in place, preserving its position in save
+    /// order (`PAGESETUP MODIFY`).
+    ///
+    /// The updated entry is validated by [`NamedPageSetup::validate`]; an unknown
+    /// name is `pagesetup.unknown_name`. Unlike [`Self::save`], this never moves
+    /// the entry and never touches the cap.
+    pub fn replace_in_place(&mut self, setup: NamedPageSetup) -> CadResult<()> {
+        setup.validate()?;
+        let name = setup.name.trim().to_string();
+        let Some(index) = self
+            .setups
+            .iter()
+            .position(|stored| stored.name.eq_ignore_ascii_case(&name))
+        else {
+            return Err(CadError::InvalidInput(format!(
+                "pagesetup.unknown_name: no page setup named {name:?}"
+            )));
+        };
+        self.setups[index] = NamedPageSetup { name, ..setup };
+        Ok(())
     }
 
     /// Rename one entry, preserving its position in save order.

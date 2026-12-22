@@ -5,12 +5,14 @@
 // Printer/plotter, Paper size, Plot area, Plot offset, Plot scale, Plot style
 // table, Shaded viewport options, Plot options (the five Page Setup rows) and
 // Drawing orientation. The Page setup `Name:` shows the setup name being edited
-// next to the drawing sheet icon. The drawing stores no name-to-layout binding,
-// so a layout's stored page setup shows `<None>`; a New Page Setup passes the
-// name typed in the New Page Setup dialog. OK dispatches the existing
-// `PAGESETUP <layout> <paper> <width> <height> <num>:<den> <rotation>` command;
-// for a new named setup it then captures the written values with
-// `PAGESETUP SAVE <name> <layout>`. The host remains the authority for layout
+// next to the drawing sheet icon. An unbound layout's stored page setup shows
+// `<None>`; a New Page Setup passes the name typed in the New Page Setup dialog
+// and a named `Modify...` passes the selected library name. Layout mode OK
+// dispatches the existing `PAGESETUP <layout> <paper> <width> <height>
+// <num>:<den> <rotation>` command; for a new named setup it then captures the
+// written values with `PAGESETUP SAVE <name> <layout>`. Named-target mode
+// submits `PAGESETUP MODIFY <name> …` only (it never writes the layout row).
+// The host remains the authority for layout
 // resolution, validation, one transaction/undo step and the stored PLOTSETTINGS
 // row. The footer is the official Preview... (unavailable) / OK / Cancel / Help
 // row.
@@ -31,6 +33,7 @@ import {
   pageSetupSaveCommand,
 } from '../cad/page-setup.ts';
 import type { PageSetupDraft } from '../cad/page-setup.ts';
+import { pageSetupModifyCommand } from '../cad/page-setup-binding.ts';
 import {
   PAGE_SETUP_OPTION_ROWS,
   PLOT_UNAVAILABLE_KEY,
@@ -64,6 +67,12 @@ export interface PageSetupDialogProps {
   readonly saveAs?: string | null;
   /** Called after a new named setup was written and saved. */
   readonly onSaved?: (() => void) | null;
+  /** When true, OK submits `PAGESETUP MODIFY <setupName> …` only (named row). */
+  readonly namedTarget?: boolean;
+  /** Captured read-only device name of the named row (named-target display). */
+  readonly deviceName?: string | null;
+  /** Captured read-only plot style sheet of the named row. */
+  readonly plotStyleSheet?: string | null;
 }
 
 function reasonText(error: unknown): string {
@@ -77,6 +86,9 @@ export function PageSetupDialog({
   initialDraft = null,
   saveAs = null,
   onSaved = null,
+  namedTarget = false,
+  deviceName = null,
+  plotStyleSheet = null,
 }: PageSetupDialogProps) {
   const { t } = useI18n();
   const shell = useShell();
@@ -94,11 +106,12 @@ export function PageSetupDialog({
   const initialRef = useRef<HTMLButtonElement | null>(null);
   const lastSelectedRef = useRef<string | null>(selected);
   const hasDocument = Boolean(shell.status?.documentLabel) && !shell.status?.loading;
+  const named = namedTarget === true && setupName !== null && setupName.trim() !== '';
 
   const selectedLayout = layouts.find(layout => layout.name === selected) ?? null;
   const paper = selectedLayout?.paper ?? null;
   const values = draft ?? (paper ? pageSetupDraft(paper) : null);
-  const layoutError = selectedLayout ? pageSetupLayoutErrorKey(selectedLayout.name) : null;
+  const layoutError = named || !selectedLayout ? null : pageSetupLayoutErrorKey(selectedLayout.name);
   const fieldErrors = values ? {
     paperName: pageSetupFieldErrorKey('paperName', values.paperName),
     width: pageSetupFieldErrorKey('width', values.width),
@@ -109,10 +122,10 @@ export function PageSetupDialog({
   const firstErrorKey = layoutError
     ?? fieldErrors?.paperName ?? fieldErrors?.width ?? fieldErrors?.height
     ?? fieldErrors?.scale ?? fieldErrors?.rotation ?? null;
-  const changed = paper && values && firstErrorKey === null
+  const changed = named ? false : paper && values && firstErrorKey === null
     ? pageSetupChanged(paper, values) === true
     : false;
-  const disabled = busy || !hasDocument || !selectedLayout || values === null;
+  const disabled = busy || !hasDocument || (!named && !selectedLayout) || values === null;
   const editable = !disabled;
   const setupDisplayName = setupName !== null && setupName.trim() !== ''
     ? setupName
@@ -127,12 +140,13 @@ export function PageSetupDialog({
   useEffect(() => {
     // Reset only when the edited layout actually changes after mount; the
     // initial draft belongs to the layout selected when the dialog opened.
+    if (named) return;
     if (lastSelectedRef.current === selected) return;
     lastSelectedRef.current = selected;
     setDraft(null);
     setError(null);
     setApplied(false);
-  }, [selected]);
+  }, [selected, named]);
 
   useConfirmDialogFocus({ dialog: dialogRef, initial: initialRef }, onClose);
 
@@ -146,17 +160,23 @@ export function PageSetupDialog({
   }
 
   async function submit(): Promise<void> {
-    if (!selectedLayout || !values || disabled) return;
+    if (!values || disabled) return;
     if (firstErrorKey !== null) {
       setError(t(firstErrorKey));
       return;
     }
-    const line = pageSetupCommand(selectedLayout.name, values);
+    const line = named && setupName !== null
+      ? pageSetupModifyCommand(setupName, values)
+      : selectedLayout === null
+        ? null
+        : pageSetupCommand(selectedLayout.name, values);
     if (line === null) {
-      setError(t('page_setup.error.paper_name'));
+      setError(t(named ? 'page_setup.error.name' : 'page_setup.error.paper_name'));
       return;
     }
-    const saveLine = saveAs === null ? null : pageSetupSaveCommand(saveAs, selectedLayout.name);
+    const saveLine = saveAs === null || selectedLayout === null
+      ? null
+      : pageSetupSaveCommand(saveAs, selectedLayout.name);
     if (saveAs !== null && saveLine === null) {
       setError(t('page_setup.error.name'));
       return;
@@ -167,9 +187,9 @@ export function PageSetupDialog({
     try {
       await shell.submitCommand(line);
       if (saveLine !== null) await shell.submitCommand(saveLine);
-      setDraft(null);
+      if (!named) setDraft(null);
       setApplied(true);
-      if (saveLine !== null) onSaved?.();
+      if (saveLine !== null || named) onSaved?.();
     } catch (reason) {
       setError(t('page_setup.error.failed', { reason: reasonText(reason) }));
     } finally {
@@ -178,9 +198,9 @@ export function PageSetupDialog({
   }
 
   const title = t('page_setup.title_space', { space: setupDisplayName });
-  const device = paper?.plotDevice ?? null;
-  const plotStyle = paper?.plotStyle ?? null;
-  const paperView = paper !== null
+  const device = named ? deviceName : paper?.plotDevice ?? null;
+  const plotStyle = named ? plotStyleSheet : paper?.plotStyle ?? null;
+  const paperView = !named && paper !== null
     ? { width: paper.width, height: paper.height, label: plotPaperLabel(paper) }
     : values !== null
       ? {
@@ -189,9 +209,11 @@ export function PageSetupDialog({
           label: values.paperName,
         }
       : null;
-  const scaleLabel = paper === null
-    ? null
-    : `${formatPlotScaleNumber(paper.scaleNumerator)}:${formatPlotScaleNumber(paper.scaleDenominator)}`;
+  const scaleLabel = named
+    ? values?.scale ?? null
+    : paper === null
+      ? null
+      : `${formatPlotScaleNumber(paper.scaleNumerator)}:${formatPlotScaleNumber(paper.scaleDenominator)}`;
   const shownRotation = values === null
     ? paper?.rotation ?? null
     : Number(values.rotation.trim() || Number.NaN);
@@ -320,7 +342,7 @@ export function PageSetupDialog({
           <Button
             size="xs"
             variant="solid"
-            disabled={disabled || (saveAs === null && !changed) || firstErrorKey !== null}
+            disabled={disabled || (!named && saveAs === null && !changed) || firstErrorKey !== null}
             title={firstErrorKey !== null ? t(firstErrorKey) : undefined}
             aria-busy={busy || undefined}
             onClick={() => { void submit(); }}

@@ -162,6 +162,7 @@ mod tests {
             paper_units: PlotPaperUnits::Millimeters,
             device_name: None,
             plot_style_sheet: None,
+            page_setup_name: None,
             provenance: PlotProvenance::DefaultPage {
                 reason: "plot.default_page".into(),
             },

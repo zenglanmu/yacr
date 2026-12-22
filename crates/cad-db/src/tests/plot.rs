@@ -60,6 +60,7 @@ fn plot_settings_are_optional_and_default_to_an_explicit_page() {
         paper_units: PlotPaperUnits::Millimeters,
         device_name: None,
         plot_style_sheet: None,
+        page_setup_name: None,
         provenance: PlotProvenance::Imported,
     })
     .unwrap();
@@ -97,6 +98,7 @@ fn plot_settings_for_an_unknown_layout_are_rejected() {
         paper_units: PlotPaperUnits::Millimeters,
         device_name: None,
         plot_style_sheet: None,
+        page_setup_name: None,
         provenance: PlotProvenance::Imported,
     });
     assert!(result.is_err());
@@ -120,6 +122,7 @@ fn plot_rotation_quarter_turns_report_degrees_and_rotated_size() {
         paper_units: PlotPaperUnits::Millimeters,
         device_name: None,
         plot_style_sheet: None,
+        page_setup_name: None,
         provenance: PlotProvenance::Authored,
     };
     let cases = [

@@ -22,7 +22,8 @@
 //! page_setups  absent | [ {name, paper, width, height, rotation,
 //!                          margins?: {left, bottom, right, top},
 //!                          scale?: [numerator, denominator],
-//!                          plot_type?, paper_units?} ]
+//!                          plot_type?, paper_units?,
+//!                          device_name?, plot_style_sheet?} ]
 //! ```
 //!
 //! `margins`, `scale`, `plot_type` and `paper_units` are written only when they
@@ -38,11 +39,13 @@
 //! characters (a printed paper name such as `ISO A4 (210.00 x 297.00 MM)`
 //! contains spaces and is therefore **not** restricted to one token);
 //! dimensions and scale components are finite and strictly positive; margins are
-//! finite and non-negative; rotation is one of the four quarter turns. Nothing is
-//! repaired or clamped: a document outside these rules is refused by the decoder
-//! rather than read back as a different setup.
+//! finite and non-negative; rotation is one of the four quarter turns; the
+//! optional read-only device/style names are trimmed, non-empty, control-free and
+//! at most [`PAGE_SETUP_PLOT_NAME_MAX_CHARS`] characters. Nothing is repaired or
+//! clamped: a document outside these rules is refused by the decoder rather than
+//! read back as a different setup.
 
-use cad_domain::{CadError, CadResult};
+use cad_domain::{CadError, CadResult, LayoutId};
 
 use super::DrawingDatabase;
 use crate::tables::{PlotMargins, PlotPaperUnits, PlotRotation, PlotSettingsRecord, PlotType};
@@ -58,6 +61,9 @@ pub const PAGE_SETUP_NAME_MAX_CHARS: usize = 255;
 
 /// Maximum accepted length of the stored paper name.
 pub const PAGE_SETUP_PAPER_NAME_MAX_CHARS: usize = 255;
+
+/// Maximum accepted length of a stored read-only plot device/style name.
+pub const PAGE_SETUP_PLOT_NAME_MAX_CHARS: usize = 255;
 
 /// The machine token of a [`PlotType`] row in the header block.
 pub fn plot_type_token(plot_type: PlotType) -> &'static str {
@@ -123,6 +129,15 @@ pub struct NamedPageSetup {
     pub scale_denominator: f64,
     pub plot_type: PlotType,
     pub paper_units: PlotPaperUnits,
+    /// Stored printer/plotter device name captured from the layout, when it had
+    /// one. Read-only provenance: no device or PC3 configuration is applied.
+    /// `None` is omitted from the header block; an applied entry writes it as
+    /// `None` (the captured snapshot is the whole truth for the layout).
+    pub device_name: Option<String>,
+    /// Stored plot style sheet name captured from the layout, when it had one.
+    /// Read-only provenance: no CTB/STB pen assignments are applied. `None` is
+    /// omitted from the header block.
+    pub plot_style_sheet: Option<String>,
 }
 
 /// Validate one stored page-setup name (`PAGESETUP SAVE|RENAME|DELETE`).
@@ -171,6 +186,8 @@ impl NamedPageSetup {
             scale_denominator: record.scale_denominator,
             plot_type: record.plot_type,
             paper_units: record.paper_units,
+            device_name: record.device_name.clone(),
+            plot_style_sheet: record.plot_style_sheet.clone(),
         };
         setup.validate()?;
         Ok(setup)
@@ -232,7 +249,64 @@ impl NamedPageSetup {
                 )));
             }
         }
+        for (field, value) in [
+            ("pagesetup.device_name", self.device_name.as_deref()),
+            ("pagesetup.plot_style_sheet", self.plot_style_sheet.as_deref()),
+        ] {
+            let Some(name) = value else { continue };
+            if name.trim().is_empty() {
+                return Err(CadError::InvalidInput(format!(
+                    "{field}: `{}` stores an empty plot name",
+                    self.name
+                )));
+            }
+            if name.trim() != name {
+                return Err(CadError::InvalidInput(format!(
+                    "{field}: `{}` stores a plot name with surrounding whitespace",
+                    self.name
+                )));
+            }
+            if name.contains(['\n', '\r', '\t']) {
+                return Err(CadError::InvalidInput(format!(
+                    "{field}: `{}` stores a plot name with a control character",
+                    self.name
+                )));
+            }
+            let length = name.chars().count();
+            if length > PAGE_SETUP_PLOT_NAME_MAX_CHARS {
+                return Err(CadError::InvalidInput(format!(
+                    "{field}: `{}` names {length} plot characters, at most \
+                     {PAGE_SETUP_PLOT_NAME_MAX_CHARS} is supported",
+                    self.name
+                )));
+            }
+        }
         Ok(())
+    }
+
+    /// The full layout `PLOTSETTINGS` row this library entry describes.
+    ///
+    /// Applying a named page setup copies **every** field (including the
+    /// read-only device/style names and `None` values) and records the binding
+    /// `page_setup_name = Some(self.name)`, so the layout becomes a snapshot of
+    /// this entry. The row is marked [`PlotProvenance::Authored`].
+    pub fn bound_record(&self, layout: LayoutId) -> PlotSettingsRecord {
+        PlotSettingsRecord {
+            layout,
+            paper_size_name: self.paper_size_name.clone(),
+            paper_width: self.paper_width,
+            paper_height: self.paper_height,
+            margins: self.margins,
+            rotation: self.rotation,
+            scale_numerator: self.scale_numerator,
+            scale_denominator: self.scale_denominator,
+            plot_type: self.plot_type,
+            paper_units: self.paper_units,
+            device_name: self.device_name.clone(),
+            plot_style_sheet: self.plot_style_sheet.clone(),
+            page_setup_name: Some(self.name.clone()),
+            provenance: crate::PlotProvenance::Authored,
+        }
     }
 }
 

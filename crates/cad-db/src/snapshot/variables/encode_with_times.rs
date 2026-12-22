@@ -308,6 +308,8 @@ pub(crate) fn encode_layer_states(states: &crate::DocumentLayerStates) -> Value 
 /// differ from the documented default, so a compact row carries the values a
 /// user actually chose. `paper` is the stored paper name verbatim (a printed
 /// name may contain spaces) and `rotation` is the quarter turn in degrees.
+/// `device_name`/`plot_style_sheet` are written only when the captured layout
+/// carried one (`None` is omitted, keeping an ordinary row's bytes unchanged).
 pub(crate) fn encode_page_setups(setups: &crate::DocumentPageSetups) -> Value {
     let rows: Vec<Value> = setups
         .setups()
@@ -351,6 +353,12 @@ pub(crate) fn encode_page_setups(setups: &crate::DocumentPageSetups) -> Value {
                     "paper_units".to_string(),
                     Value::from(crate::drawing::paper_units_token(setup.paper_units)),
                 );
+            }
+            if let Some(device) = &setup.device_name {
+                map.insert("device_name".to_string(), Value::from(device.as_str()));
+            }
+            if let Some(style) = &setup.plot_style_sheet {
+                map.insert("plot_style_sheet".to_string(), Value::from(style.as_str()));
             }
             Value::Object(map)
         })

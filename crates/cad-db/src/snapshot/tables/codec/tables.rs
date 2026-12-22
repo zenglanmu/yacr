@@ -211,6 +211,12 @@ use super::*;
                 if let Some(style) = &s.plot_style_sheet {
                     map.insert("plot_style_sheet".into(), text(style));
                 }
+                // The minor-75 name-to-layout binding: omitted when the layout
+                // stores no binding so an ordinary document keeps its lower
+                // tier and byte-identical row.
+                if let Some(name) = &s.page_setup_name {
+                    map.insert("page_setup_name".into(), text(name));
+                }
             }
             value
         }).collect()

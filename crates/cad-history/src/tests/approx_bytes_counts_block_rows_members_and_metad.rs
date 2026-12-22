@@ -152,6 +152,7 @@ pub(crate) fn layout_table_row(id: u128, name: &str, paper: &str) -> cad_db::Lay
             paper_units: cad_db::PlotPaperUnits::Millimeters,
             device_name: None,
             plot_style_sheet: None,
+            page_setup_name: None,
             provenance: cad_db::PlotProvenance::Imported,
         }),
     }

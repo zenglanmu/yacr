@@ -52,6 +52,19 @@ pub struct PageSetupSummary {
     pub plot_type: String,
     /// Paper-unit token (`mm`, `in`, `px`).
     pub paper_units: String,
+    /// Captured read-only plot device name, when the named row carries one.
+    pub device_name: Option<String>,
+    /// Captured read-only plot style sheet name, when the named row carries one.
+    pub plot_style_sheet: Option<String>,
+}
+
+/// One layout→named-page-setup binding stored on the layout's plot row.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PageSetupBinding {
+    /// Layout display name.
+    pub layout: String,
+    /// Named page setup the layout is bound to.
+    pub page_setup: String,
 }
 
 /// The stored named page setups plus the store's fixed cap.
@@ -64,6 +77,9 @@ pub struct PageSetupList {
     /// The last cross-drawing import/listing state, when the host has run one.
     /// `None` on a fresh session so the existing read's wire shape is unchanged.
     pub import: Option<PageSetupImportStatus>,
+    /// Layout→named-setup bindings of the open drawing, in `LayoutId` order.
+    /// Empty for a document with no binding (or no document).
+    pub bindings: Vec<PageSetupBinding>,
 }
 
 /// The source archive whose named page setups were last listed/imported.
@@ -102,12 +118,33 @@ impl HostCore {
     pub fn page_setups(&self) -> PageSetupList {
         let controller = self.controller.borrow();
         let store = &controller.session.page_setups;
+        let bindings = controller
+            .drawing()
+            .map(|drawing| page_setup_bindings(drawing.as_ref()))
+            .unwrap_or_default();
         PageSetupList {
             setups: store.setups().map(page_setup_summary).collect(),
             cap: store.cap() as u32,
             import: self.page_setup_import_status(),
+            bindings,
         }
     }
+}
+
+/// Project the open drawing's layout→named-setup bindings in `LayoutId` order.
+pub(crate) fn page_setup_bindings(drawing: &cad_db::DrawingDatabase) -> Vec<PageSetupBinding> {
+    drawing
+        .layouts()
+        .filter_map(|layout| {
+            drawing
+                .plot_settings(layout.id)
+                .and_then(|record| record.page_setup_name.as_deref())
+                .map(|page_setup| PageSetupBinding {
+                    layout: layout.name.clone(),
+                    page_setup: page_setup.to_string(),
+                })
+        })
+        .collect()
 }
 
 /// Project one stored setup onto the shared listing shape.
@@ -126,5 +163,7 @@ pub(crate) fn page_setup_summary(setup: &cad_db::NamedPageSetup) -> PageSetupSum
         scale_denominator: setup.scale_denominator,
         plot_type: cad_db::plot_type_token(setup.plot_type).to_string(),
         paper_units: cad_db::paper_units_token(setup.paper_units).to_string(),
+        device_name: setup.device_name.clone(),
+        plot_style_sheet: setup.plot_style_sheet.clone(),
     }
 }

@@ -38,7 +38,8 @@
 //! page_setups             absent | [{name, paper, width, height, rotation,
 //!                                  margins?: {left, bottom, right, top},
 //!                                  scale?: [numerator, denominator],
-//!                                  plot_type?, paper_units?}]
+//!                                  plot_type?, paper_units?,
+//!                                  device_name?, plot_style_sheet?}]
 //! document_times          absent | {created_at, updated_at} (Unix seconds)
 //! ```
 //!

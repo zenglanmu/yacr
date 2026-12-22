@@ -328,6 +328,9 @@ impl DrawingDatabaseBuilder {
                 settings.layout
             )));
         }
+        if let Some(bound) = &settings.page_setup_name {
+            crate::validate_page_setup_name(bound)?;
+        }
         self.database
             .plot_settings
             .insert(settings.layout, settings);

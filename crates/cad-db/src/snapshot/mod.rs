@@ -56,6 +56,7 @@ mod bytes_equal;
 mod dim_style_tier;
 mod has_bom_rollup;
 mod header_settings;
+mod page_setup_tier;
 mod shard_snapshot;
 pub(crate) use has_bom_rollup::uses_p1_tag;
 pub use has_bom_rollup::SnapshotError;

@@ -65,6 +65,7 @@ fn plot_record(layout: u128, paper: &str, width: f64, height: f64) -> cad_db::Pl
         paper_units: cad_db::PlotPaperUnits::Millimeters,
         device_name: None,
         plot_style_sheet: None,
+        page_setup_name: None,
         provenance: cad_db::PlotProvenance::Authored,
     }
 }

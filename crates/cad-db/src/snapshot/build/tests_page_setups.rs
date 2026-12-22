@@ -28,6 +28,8 @@ fn a3_setup() -> crate::NamedPageSetup {
         scale_denominator: 2.0,
         plot_type: PlotType::Extents,
         paper_units: PlotPaperUnits::Millimeters,
+        device_name: Some("DWG To PDF.pc3".into()),
+        plot_style_sheet: Some("monochrome.ctb".into()),
     }
 }
 
@@ -44,6 +46,8 @@ fn plain_setup() -> crate::NamedPageSetup {
         scale_denominator: 1.0,
         plot_type: PlotType::Layout,
         paper_units: PlotPaperUnits::Millimeters,
+        device_name: None,
+        plot_style_sheet: None,
     }
 }
 
@@ -82,11 +86,20 @@ fn named_page_setups_round_trip_through_the_header_block() {
     assert_eq!(rows[0]["scale"], serde_json::json!([1.0, 2.0]));
     assert_eq!(rows[0]["plot_type"], Value::from("extents"));
     assert_eq!(rows[0]["margins"]["left"], Value::from(5.0));
+    assert_eq!(rows[0]["device_name"], Value::from("DWG To PDF.pc3"));
+    assert_eq!(rows[0]["plot_style_sheet"], Value::from("monochrome.ctb"));
 
     // A row that chose nothing beyond the name omits every optional key, so the
     // block stays compact and an old archive is never rewritten for defaults.
     assert_eq!(rows[1]["name"], Value::from("Plain"));
-    for absent in ["margins", "scale", "plot_type", "paper_units"] {
+    for absent in [
+        "margins",
+        "scale",
+        "plot_type",
+        "paper_units",
+        "device_name",
+        "plot_style_sheet",
+    ] {
         assert!(
             rows[1].get(absent).is_none(),
             "`Plain` writes no {absent}: {}",
@@ -217,6 +230,19 @@ fn page_setups_decode_strictly() {
     shape.header.variables["page_setups"] = Value::from("Plot A3");
     let error = DrawingDatabase::from_snapshot(&shape).expect_err("shape");
     assert!(error.detail.contains("page-setup rows"), "{}", error.detail);
+
+    // An empty or untrimmed stored plot name is refused, never dropped.
+    for (key, value, needle) in [
+        ("device_name", Value::from("  "), "pagesetup.device_name"),
+        ("plot_style_sheet", Value::from(" acad.ctb"), "pagesetup.plot_style_sheet"),
+        ("device_name", Value::from(7), "device_name: expected a string"),
+    ] {
+        let mut bad = snapshot.clone();
+        bad.header.variables["page_setups"][0][key] = value;
+        let error = DrawingDatabase::from_snapshot(&bad)
+            .expect_err("an invalid stored plot name is refused");
+        assert!(error.detail.contains(needle), "{}", error.detail);
+    }
 }
 
 #[test]

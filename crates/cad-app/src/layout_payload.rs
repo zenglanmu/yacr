@@ -122,6 +122,32 @@ pub enum LayoutPayload {
     /// (that stays the typed `PAGESETUP <layout> <paper> …` form's job), and the
     /// library edit records no undo step, exactly like `LAYERSTATE SAVE`.
     PageSetupSave { name: String, layout: String },
+    /// `PAGESETUP APPLY <name> <layout>`: apply one **named** page setup from
+    /// the drawing's library to `layout` as its PLOTSETTINGS row and record the
+    /// layout→named-setup binding (`page_setup_name = Some(name)`).
+    ///
+    /// The named row is a complete snapshot: every stored field, including the
+    /// read-only device/style names, overwrites the layout's row (`None` clears a
+    /// name the named row does not carry). One revision, one transaction and one
+    /// undo step (`set_plot_settings`). An unknown name is
+    /// `pagesetup.unknown_name`; an unknown layout is `layout.unknown`.
+    PageSetupApply { name: String, layout: String },
+    /// `PAGESETUP MODIFY <name> <paper> <width> <height> [<num>:<den>] [0|90|180|270]`:
+    /// update the named library row and propagate it to **every** layout bound to
+    /// that name (case-insensitively) in one transaction and one undo step.
+    ///
+    /// The grammar carries paper/width/height/scale/rotation only; the entry's
+    /// margins, plot type, paper units and captured device/style names are kept.
+    /// An omitted scale resets to `1:1` and an omitted rotation to `0°`, exactly
+    /// like the typed form. An unknown name is `pagesetup.unknown_name`; bad
+    /// paper/scale numbers are `pagesetup.invalid_paper`/`pagesetup.invalid_scale`
+    /// and write nothing.
+    PageSetupModify {
+        name: String,
+        paper: PaperSetup,
+        scale: Option<(f64, f64)>,
+        rotation: PlotRotation,
+    },
     /// `PAGESETUP RENAME <old> <new>`: rename one library entry in place.
     ///
     /// An unknown name is `pagesetup.unknown_name` and a name already used by a
