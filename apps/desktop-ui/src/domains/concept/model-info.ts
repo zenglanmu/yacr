@@ -152,6 +152,7 @@ export interface ModelInfoFileSource {
     readonly subject?: string | null;
     readonly keywords?: string | null;
     readonly comments?: string | null;
+    readonly custom?: readonly { readonly name: string; readonly value: string }[] | null;
   } | null;
 }
 

@@ -432,6 +432,12 @@
   font-size: 11px;
   line-height: 14px;
 }
+.concept-model-info__hint {
+  margin: 6px 0 0;
+  color: #6b6b6b;
+  font-size: 11px;
+  line-height: 14px;
+}
 .concept-model-info__error {
   margin: 6px 0 0;
   color: #b3261e;

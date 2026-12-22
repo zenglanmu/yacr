@@ -299,6 +299,7 @@ test('the new Model Info files stay free of product branding and development wor
   for (const file of [
     'domains/concept/model-info-dialog.ts',
     'domains/concept/model-info.ts',
+    'domains/concept/model-info-file.ts',
     'domains/concept/model-info-units.ts',
     'domains/concept/ConceptModelInfoDialog.tsx',
     'domains/concept/concept-model-info.css',
