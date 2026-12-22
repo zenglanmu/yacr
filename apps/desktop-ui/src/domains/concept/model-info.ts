@@ -156,8 +156,10 @@ export interface ModelInfoFileSource {
   } | null;
 }
 
+type ModelInfoFilePropertyField = 'title' | 'author' | 'subject' | 'keywords' | 'comments';
+
 const FILE_PROPERTY_ROWS: readonly {
-  readonly id: string;
+  readonly id: ModelInfoFilePropertyField;
   readonly labelKey: string;
 }[] = Object.freeze([
   { id: 'title', labelKey: 'concept.model_info.file.title' },
@@ -186,7 +188,7 @@ export function modelInfoFile(
   const props = status?.documentProperties;
   if (props) {
     for (const row of FILE_PROPERTY_ROWS) {
-      const text = nonEmpty(props[row.id as keyof typeof props]);
+      const text = nonEmpty(props[row.id]);
       if (text !== null) {
         rows.push({ id: row.id, labelKey: row.labelKey, available: true, value: text });
       }
