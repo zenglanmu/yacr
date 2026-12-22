@@ -17,6 +17,16 @@ fn site_source() -> Arc<MemorySource> {
     ]))
 }
 
+fn expect_load_error(
+    result: Result<(String, LoadedRuntimeXref), RuntimeXrefLoadError>,
+    context: &str,
+) -> RuntimeXrefLoadError {
+    match result {
+        Ok(_) => panic!("{context}: expected a load error"),
+        Err(error) => error,
+    }
+}
+
 #[test]
 fn a_relative_path_resolves_against_the_host_directory_and_is_stored_relative() {
     let source = site_source();
@@ -58,13 +68,15 @@ fn a_relative_path_type_without_a_host_directory_is_refused() {
     let source = site_source();
     let options = Arc::new(options(Arc::clone(&source)));
     for host in [None, Some(Path::new("host.dxf"))] {
-        let error = load_runtime_xref_with_path_type(
-            XrefPathType::Relative,
-            "site.dxf",
-            Some(&options),
-            host,
-        )
-        .expect_err("no host directory refuses");
+        let error = expect_load_error(
+            load_runtime_xref_with_path_type(
+                XrefPathType::Relative,
+                "site.dxf",
+                Some(&options),
+                host,
+            ),
+            "no host directory refuses",
+        );
         assert_eq!(error, RuntimeXrefLoadError::RelativeNoHost);
     }
     assert_eq!(source.read_count(), 0, "nothing was read");
@@ -75,13 +87,15 @@ fn a_relative_path_type_refuses_an_absolute_path_outside_the_host_directory() {
     let source = site_source();
     let options = Arc::new(options(Arc::clone(&source)));
     let host = PathBuf::from("/drawings/host.dxf");
-    let error = load_runtime_xref_with_path_type(
-        XrefPathType::Relative,
-        "/elsewhere/site.dxf",
-        Some(&options),
-        Some(&host),
-    )
-    .expect_err("outside path refuses");
+    let error = expect_load_error(
+        load_runtime_xref_with_path_type(
+            XrefPathType::Relative,
+            "/elsewhere/site.dxf",
+            Some(&options),
+            Some(&host),
+        ),
+        "outside path refuses",
+    );
     assert!(matches!(error, RuntimeXrefLoadError::RefusedPath(_)), "{error:?}");
     assert_eq!(source.read_count(), 0, "nothing was read");
 }
@@ -107,13 +121,15 @@ fn a_none_path_type_never_loads_here() {
     let source = site_source();
     let options = Arc::new(options(Arc::clone(&source)));
     let host = PathBuf::from("/drawings/host.dxf");
-    let error = load_runtime_xref_with_path_type(
-        XrefPathType::None,
-        "site.dxf",
-        Some(&options),
-        Some(&host),
-    )
-    .expect_err("None is handled by the command, not the loader");
+    let error = expect_load_error(
+        load_runtime_xref_with_path_type(
+            XrefPathType::None,
+            "site.dxf",
+            Some(&options),
+            Some(&host),
+        ),
+        "None is handled by the command, not the loader",
+    );
     assert!(matches!(error, RuntimeXrefLoadError::RefusedPath(_)), "{error:?}");
     assert_eq!(source.read_count(), 0);
 }
@@ -121,7 +137,7 @@ fn a_none_path_type_never_loads_here() {
 #[test]
 fn the_unit_factor_is_source_metres_over_host_metres_and_unknown_units_have_none() {
     let close = |source: Unit, host: Unit, expected: f64| {
-        let factor = xref_unit_factor(source, host)
+        let factor = xref_unit_factor(source.clone(), host.clone())
             .unwrap_or_else(|| panic!("{source:?} -> {host:?} has a factor"));
         assert!(
             (factor - expected).abs() < 1e-9,

@@ -18,7 +18,7 @@ fn referenced_line_dxf_with_units(length: &str, insunits: i16) -> String {
 fn set_host_units(app: &mut Application, source: cad_domain::Unit) {
     let document = app.workspace.documents.get_mut(&DocumentId(1)).unwrap();
     document.units = cad_domain::UnitContext {
-        source,
+        source: source.clone(),
         display: source,
         display_per_source: Some(1.0),
         decimal_places: 3,

@@ -160,7 +160,8 @@ impl Application {
             .get(&command.document)
             .ok_or_else(|| CadError::InvalidInput("document not open".into()))?
             .units
-            .source;
+            .source
+            .clone();
         let effective_path_type = spec.path_type.unwrap_or(payload.default_path_type);
         // Name conflicts are decided before any file is read: a duplicate
         // reference row or a surviving block with the requested name refuses
@@ -311,8 +312,8 @@ impl Application {
         // Convert the referenced drawing's source unit into the host drawing's
         // unit into the placement scale. Unknown units keep factor 1 and are
         // reported instead of guessed.
-        let source_unit = loaded.drawing.units.source;
-        let unit_factor = xref_unit_factor(source_unit, host_unit);
+        let source_unit = loaded.drawing.units.source.clone();
+        let unit_factor = xref_unit_factor(source_unit.clone(), host_unit.clone());
         let factor = unit_factor.unwrap_or(1.0);
         let effective_scale = [
             spec.scale[0] * factor,
