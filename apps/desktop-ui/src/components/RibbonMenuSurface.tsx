@@ -142,6 +142,7 @@ export function MenuSurface({
               aria-disabled={view.enabled ? undefined : 'true'}
               aria-haspopup={view.hasSubmenu ? 'menu' : undefined}
               aria-expanded={view.hasSubmenu ? expanded : undefined}
+              aria-keyshortcuts={view.shortcut}
               title={rowTitle(t, shell, view)}
               onMouseEnter={() => onHoverRow(depth, index)}
               onMouseLeave={() => onCancelHover()}
@@ -154,6 +155,9 @@ export function MenuSurface({
                 : <span className="ribbon-menu__check" aria-hidden="true">{view.checked ? '✓' : ''}</span>}
               <span className="ribbon-menu__label">{view.label ?? t(view.labelKey)}</span>
               {view.item?.command ? <span className="ribbon-menu__command">{view.item.command}</span> : null}
+              {view.shortcut === undefined
+                ? null
+                : <span className="ribbon-menu__shortcut" aria-hidden="true">{view.shortcut}</span>}
               <span className="ribbon-menu__chevron" aria-hidden="true">
                 {view.hasSubmenu ? <Icon name="chevronRight" size={13} /> : null}
               </span>

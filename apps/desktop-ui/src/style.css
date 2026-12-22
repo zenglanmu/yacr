@@ -637,6 +637,15 @@ button, input, select { font: inherit; color: inherit; }
   color: var(--text-muted);
   font-family: var(--font-mono); font-size: 10.5px; letter-spacing: .2px;
 }
+/* The live shortcut binding, right-aligned beside the label: a muted hint
+   column. The span is rendered only when a domain supplies a resolver and the
+   row has a binding, so menus without one keep the exact previous geometry. */
+.ribbon-menu__shortcut {
+  flex: none; margin-left: auto;
+  color: var(--text-muted);
+  font-size: 10.5px; letter-spacing: .2px;
+  white-space: nowrap;
+}
 /* Every row reserves the chevron column, whether or not it opens one: with a
    fixed 13px slot the command column has a single right edge, so the mnemonic
    does not step left on the rows that own a submenu. */
@@ -653,6 +662,7 @@ button, input, select { font: inherit; color: inherit; }
 .ribbon-menu__row[aria-expanded='true'] .ribbon-menu__chevron,
 .ribbon-menu__row[aria-expanded='true'] .ribbon-menu__chevron .icon { color: var(--accent); }
 .ribbon-menu__row.is-disabled .ribbon-menu__command { color: var(--text-disabled); }
+.ribbon-menu__row.is-disabled .ribbon-menu__shortcut { color: var(--text-disabled); }
 /* The band positions the overflow cues over the panel strip; it adds no height
    of its own, so the CAD partition rect the host samples is unchanged. The two
    custom properties are the space the strip gave up for its cues (0 when

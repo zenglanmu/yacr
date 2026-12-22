@@ -58,6 +58,12 @@ export interface RowView {
    */
   readonly checked?: boolean;
   /**
+   * The display label of the row's active shortcut binding when the caller
+   * supplied a `menuShortcut` resolver. Absent on every row of a menu that
+   * passes none, so other domains gain no shortcut DOM.
+   */
+  readonly shortcut?: string;
+  /**
    * Whether a separator rule belongs above this row: a caption starts a group,
    * and so does the first row of a section whose caption was suppressed (see
    * `RibbonMenuEntry.caption`), so dropping a header never glues two groups
@@ -89,9 +95,11 @@ export function itemView(
   index: number,
   startsGroup = false,
   menuChecked?: (item: RibbonItem) => boolean | undefined,
+  menuShortcut?: (item: RibbonItem) => string | undefined,
 ): RowView {
   const hasSubmenu = row.children.length > 0;
   const checked = menuChecked?.(row.item);
+  const shortcut = menuShortcut?.(row.item);
   return {
     id: rowId(depth, index),
     kind: 'item',
@@ -104,6 +112,7 @@ export function itemView(
     enabled: itemEnabled(shell, row.item) || hasSubmenu,
     hasSubmenu,
     ...(checked === undefined ? {} : { checked }),
+    ...(shortcut === undefined || shortcut === '' ? {} : { shortcut }),
     startsGroup,
   };
 }
@@ -121,16 +130,17 @@ export function levelViews(
   tabIndex: number,
   path: readonly number[],
   menuChecked?: (item: RibbonItem) => boolean | undefined,
+  menuShortcut?: (item: RibbonItem) => string | undefined,
 ): RowView[][] {
   const tab = tabs[tabIndex];
   if (!tab) return [];
   const entries = ribbonMenuEntriesFor(tab, shell.palettesAvailable);
-  const levels: RowView[][] = [tabViews(shell, entries, 0, menuChecked)];
+  const levels: RowView[][] = [tabViews(shell, entries, 0, menuChecked, menuShortcut)];
   for (const index of path) {
     const view = levels[levels.length - 1][index];
     if (!view?.hasSubmenu) break;
     const depth = levels.length;
-    levels.push(view.children.map((row, position) => itemView(shell, row, depth, position, false, menuChecked)));
+    levels.push(view.children.map((row, position) => itemView(shell, row, depth, position, false, menuChecked, menuShortcut)));
   }
   return levels;
 }
@@ -147,6 +157,7 @@ export function tabViews(
   entries: readonly RibbonMenuEntry[],
   depth: number,
   menuChecked?: (item: RibbonItem) => boolean | undefined,
+  menuShortcut?: (item: RibbonItem) => string | undefined,
 ): RowView[] {
   const views: RowView[] = [];
   entries.forEach((entry, entryIndex) => {
@@ -181,7 +192,7 @@ export function tabViews(
     }
     entry.rows.forEach((row, position) => {
       const startsGroup = !entry.caption && position === 0 && views.length > 0;
-      views.push(itemView(shell, row, depth, views.length, startsGroup, menuChecked));
+      views.push(itemView(shell, row, depth, views.length, startsGroup, menuChecked, menuShortcut));
     });
   });
   return views;

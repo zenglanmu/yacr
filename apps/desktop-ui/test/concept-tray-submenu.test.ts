@@ -204,10 +204,10 @@ test('Manage Trays and New Tray stay after the Default Tray submenu as live rows
 test('the shared renderer treats checks as opt-in and keeps other rows as menuitem', async () => {
   const bar = await readModule('components/RibbonMenuBar.tsx');
   assert.ok(bar.includes('readonly menuChecked?: (item: RibbonItem) => boolean | undefined;'));
-  assert.ok(bar.includes('levelViews(shell, tabs, state.tab, state.path, menuChecked)'));
-  assert.ok(bar.includes('tabViews(shell, ribbonMenuEntriesFor(tab, shell.palettesAvailable), 0, menuChecked)'));
-  assert.ok(bar.includes('itemView(shell, row, depth + 1, position, false, menuChecked)'));
-  assert.ok(bar.includes('[state, shell, t, menuChecked]'));
+  assert.ok(bar.includes('levelViews(shell, tabs, state.tab, state.path, menuChecked, menuShortcut)'));
+  assert.ok(bar.includes('tabViews(shell, ribbonMenuEntriesFor(tab, shell.palettesAvailable), 0, menuChecked, menuShortcut)'));
+  assert.ok(bar.includes('itemView(shell, row, depth + 1, position, false, menuChecked, menuShortcut)'));
+  assert.ok(bar.includes('[state, shell, t, menuChecked, menuShortcut]'));
   // The default AutoCAD ribbon does not pass a resolver at all.
   const ribbon = await readModule('components/Ribbon.tsx');
   assert.match(ribbon, /<RibbonMenuBar tabs=\{tabs\} onMenuOpenChange=\{setMenubarOpen\} \/>/);

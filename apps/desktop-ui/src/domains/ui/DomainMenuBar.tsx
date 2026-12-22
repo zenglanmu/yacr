@@ -13,7 +13,30 @@ import {
   subscribeConceptTrayLayout,
 } from '../concept/tray-layout.ts';
 import { conceptTrayMenuChecked } from '../concept/tray-menu.ts';
+import {
+  EMPTY_CONCEPT_SHORTCUT_OVERRIDES,
+  itemShortcutLabel,
+  shortcutOverridesSnapshot,
+  subscribeConceptShortcuts,
+} from '../concept/shortcut-overrides.ts';
+import type { ConceptShortcutOverrides } from '../concept/shortcut-overrides.ts';
+import type { RibbonItem } from '../../ribbon/ribbon-model.ts';
 import { useDomainUi } from './use-ui-layout.ts';
+
+// Other profiles neither read nor subscribe to the concept shortcut overlay.
+const NO_SHORTCUT_SUBSCRIBE = () => () => undefined;
+const NO_SHORTCUT_SNAPSHOT = () => EMPTY_CONCEPT_SHORTCUT_OVERRIDES;
+
+/**
+ * The concept menu's shortcut-hint resolver: the live binding's display label
+ * for the row's real command, and nothing for rows without a command or an
+ * active binding.
+ */
+function conceptMenuShortcut(
+  overrides: ConceptShortcutOverrides,
+): (item: RibbonItem) => string | undefined {
+  return item => itemShortcutLabel(overrides, item);
+}
 
 export function DomainMenuBar() {
   const shell = useShell();
@@ -25,6 +48,13 @@ export function DomainMenuBar() {
   // aria-checked rows) the moment either store changes, never a local mirror.
   useSyncExternalStore(subscribeDomainStore, domainStoreSnapshot, domainStoreSnapshot);
   useSyncExternalStore(subscribeConceptTrayLayout, conceptTrayLayoutSnapshot, conceptTrayLayoutSnapshot);
+  // The same live-store rule for shortcut hints: editing a binding re-renders
+  // the bar (and an open menu's hint column) instead of leaving a stale label.
+  const overrides = useSyncExternalStore(
+    domain === 'concept' ? subscribeConceptShortcuts : NO_SHORTCUT_SUBSCRIBE,
+    domain === 'concept' ? shortcutOverridesSnapshot : NO_SHORTCUT_SNAPSHOT,
+    domain === 'concept' ? shortcutOverridesSnapshot : NO_SHORTCUT_SNAPSHOT,
+  );
   if (!layout.menu || layout.menu.length === 0) return null;
   return (
     <div className="domain-menubar" data-domain-menu={domain}>
@@ -33,6 +63,7 @@ export function DomainMenuBar() {
         showExpand={false}
         labelKey="domain.menu_label"
         menuChecked={domain === 'concept' ? conceptTrayMenuChecked : undefined}
+        menuShortcut={domain === 'concept' ? conceptMenuShortcut(overrides) : undefined}
       />
     </div>
   );

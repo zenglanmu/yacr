@@ -27,6 +27,7 @@ import {
   isBindableConceptCommand,
   normalizeShortcutCommand,
 } from './shortcut-commands.ts';
+import type { RibbonItem } from '../../ribbon/ribbon-model.ts';
 
 export const CONCEPT_SHORTCUTS_STORAGE_KEY = 'yacr.concept.shortcuts';
 export const CONCEPT_SHORTCUTS_VERSION = 1;
@@ -350,6 +351,22 @@ export function shortcutKeyLabel(keyInput: unknown): string | null {
   const key = normalizeShortcutKey(keyInput);
   if (key === null) return null;
   return key.length === 1 ? key.toUpperCase() : key;
+}
+
+/**
+ * The shortcut hint a menu row should draw for one item, using an override
+ * table the caller already read from the live store. Only a real command token
+ * resolves: an action, standard view or set-view row carries no command and
+ * never invents one. A command with no default and no user entry stays
+ * unlabelled, and a disabled (`null`) binding shows no suffix either.
+ */
+export function itemShortcutLabel(
+  overrides: ConceptShortcutOverrides,
+  item: RibbonItem,
+): string | undefined {
+  const command = 'command' in item && typeof item.command === 'string' ? item.command : null;
+  if (command === null) return undefined;
+  return shortcutKeyLabel(activeShortcutForCommandIn(overrides, command)) ?? undefined;
 }
 
 /** The command a canonical key resolves to (custom first, then default). */
