@@ -56,35 +56,47 @@ function CustomProperties({ properties }: { readonly properties: readonly SheetS
     return <p className="sheet-set__muted">{t('sheet_set.custom_properties.none')}</p>;
   }
   return (
-    <table className="sheet-set__props">
-      <thead>
-        <tr>
-          <th scope="col">{t('sheet_set.custom_properties.name')}</th>
-          <th scope="col">{t('sheet_set.custom_properties.value')}</th>
-          <th scope="col">{t('sheet_set.custom_properties.flags')}</th>
-          <th scope="col">{t('sheet_set.custom_properties.scope')}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {properties.map(property => {
-          const scopes = sheetSetPropertyScopeKeys(property);
-          return (
+    <>
+      <table className="sheet-set__props">
+        <thead>
+          <tr>
+            <th scope="col">{t('sheet_set.custom_properties.name')}</th>
+            <th scope="col">{t('sheet_set.custom_properties.value')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {properties.map(property => (
             <tr key={`${property.name}-${property.flags}`}>
               <th scope="row">{property.name}</th>
               <td>{textOrAbsent(t, property.value)}</td>
-              <td>{String(property.flags)}</td>
-              <td>
-                {scopes.length === 0
-                  ? t('sheet_set.scope.none')
-                  : scopes.map(key => (
-                    <span className="sheet-set__badge" key={key}>{t(key)}</span>
-                  ))}
-              </td>
             </tr>
-          );
-        })}
-      </tbody>
-    </table>
+          ))}
+        </tbody>
+      </table>
+      <details className="sheet-set__details">
+        <summary>{t('sheet_set.custom_properties.details')}</summary>
+        <ul className="sheet-set__list">
+          {properties.map(property => {
+            const scopes = sheetSetPropertyScopeKeys(property);
+            return (
+              <li key={`${property.name}-${property.flags}`}>
+                <span>{property.name}</span>
+                {': '}
+                <span>{t('sheet_set.custom_properties.flags')} {String(property.flags)}</span>
+                {' · '}
+                <span>
+                  {t('sheet_set.custom_properties.scope')}
+                  {': '}
+                  {scopes.length === 0
+                    ? t('sheet_set.scope.none')
+                    : scopes.map(key => t(key)).join(' / ')}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      </details>
+    </>
   );
 }
 

@@ -62,7 +62,7 @@ const LOCAL_LINES = [
 ];
 
 const NEW_KEYS = [
-  'toolpalettes.title', 'toolpalettes.close', 'toolpalettes.subtitle',
+  'toolpalettes.title', 'toolpalettes.close',
   'toolpalettes.tab.blocks', 'toolpalettes.tab.only_blocks', 'toolpalettes.empty',
   'toolpalettes.refusal.no_tab', 'toolpalettes.refusal.only_blocks',
   'performance.title', 'performance.close', 'performance.subtitle', 'performance.empty',

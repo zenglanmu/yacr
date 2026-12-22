@@ -159,6 +159,13 @@
   font-weight: 600;
 }
 .sheet-set__props tbody th { font-weight: 500; }
+.sheet-set__details {
+  color: var(--text-muted);
+  font-size: 10.5px;
+}
+.sheet-set__details > summary {
+  cursor: pointer;
+}
 .sheet-set__badge {
   display: inline-block;
   margin-right: 4px;

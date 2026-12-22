@@ -11,11 +11,10 @@
 // thumbnail, no redefine, no non-block insert and no second window. History
 // lists the locations visited during this session only.
 //
-// What is deliberately missing is said out loud: Redefine, Search and Favorites
-// stay disabled with the pending note, the Open Drawings tab is a disabled
-// placeholder (this build has one document), and the footer names the
-// unmodelled parts. Host refusals are shown verbatim: the panel never turns a
-// failed read into an empty folder or an empty content index.
+// Redefine, Search and Favorites stay disabled with a short title, and the
+// Open Drawings tab is a disabled placeholder (one document). Host refusals are
+// shown verbatim: the panel never turns a failed read into an empty folder or
+// an empty content index.
 //
 // Non-modal chrome float like the Tool Palettes panel: no backdrop, no focus
 // trap, initial focus + Escape through the shared `useSurfacePanelFocus` hook,
@@ -370,6 +369,7 @@ export function DesignCenterPanel({
             type="button"
             role="tab"
             aria-selected={tab === item.id}
+            title={item.id === 'history' ? t('design_center.history.session_only') : undefined}
             className={tab === item.id ? 'quick-view__tab is-active' : 'quick-view__tab'}
             onClick={() => setTab(item.id as DesignCenterTabId)}
           >
@@ -507,8 +507,12 @@ export function DesignCenterPanel({
                 aria-label={t('design_center.content.title')}
               >
                 <div className="design-center__content-head">
-                  <h3 className="design-center__section-title">{t('design_center.content.title')}</h3>
-                  <p className="design-center__note">{t('design_center.content.hint')}</p>
+                  <h3
+                    className="design-center__section-title"
+                    title={t('design_center.content.hint')}
+                  >
+                    {t('design_center.content.title')}
+                  </h3>
                   {selectedPath !== null ? (
                     <p className="design-center__selected" title={selectedPath}>
                       {t('design_center.content.selected', { path: selectedPath })}
@@ -745,7 +749,6 @@ export function DesignCenterPanel({
         </section>
       ) : (
         <section className="design-center__history" role="tabpanel" data-testid="design-center-history">
-          <p className="quick-view__subtitle">{t('design_center.history.session_only')}</p>
           {history.length === 0 ? (
             <p className="quick-view__empty">{t('design_center.history.empty')}</p>
           ) : (
@@ -768,7 +771,6 @@ export function DesignCenterPanel({
       )}
 
       <footer className="design-center__footer">
-        <p className="design-center__pending-note" role="note">{pendingTitle}</p>
         <Button size="xs" onClick={onClose}>{t('design_center.close')}</Button>
       </footer>
     </aside>

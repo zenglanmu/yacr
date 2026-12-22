@@ -219,6 +219,12 @@ test('the Publish Sheets dialog, wiring and bilingual catalogs state the real pu
     assert.equal(/AutoCAD|2024/.test(catalog['draw.kind.publish.hint']), false);
     assert.equal(/AutoCAD|2024/.test(catalog['draw.kind.exportpdf.hint']), false);
   }
+  // The dialog copy is short user-facing status text, never development notes.
+  const devCopy = /not modelled|not modeled|this build|reference implementation|named-file|host refused|本构建|本版本|未建模|宿主/;
+  for (const key of Object.keys(en).filter(key => key.startsWith('publish_dialog.'))) {
+    assert.equal(devCopy.test(`${en[key]} ${zh[key]}`), false, `${key} stays user-facing`);
+    assert.ok(en[key].length <= 140, `${key} is a short status`);
+  }
   // The boundary sentence is localized: English says "named refusal", Chinese
   // says "具名拒绝"; both must stay present in their own wording.
   assert.match(en['draw.kind.publish.hint'], /named refusal/i);
