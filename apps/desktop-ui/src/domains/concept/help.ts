@@ -51,7 +51,7 @@ export const CONCEPT_HELP_CATEGORIES: readonly ConceptHelpCategory[] = Object.fr
 
 interface HelpDraft {
   readonly labelKey: string;
-  readonly icon: string;
+  readonly icon: IconName;
   hintKey: string | null;
   readonly tabs: Set<string>;
   readonly toolbarGroups: Set<string>;
