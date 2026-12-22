@@ -133,7 +133,11 @@ test('the top bar and left column subscribe to the shared toolbar prefs store', 
   // The tooltip gate drops the title only; the accessible name stays.
   assert.ok(top.includes('title={tooltips ? title : undefined}'));
   assert.ok(top.includes('aria-label={label}'));
-  assert.ok(top.includes('aria-pressed={select ? active : undefined}'));
+  assert.ok(top.includes('aria-pressed={active ? true : select ? false : undefined}'));
+  assert.ok(top.includes('conceptItemActive(item, shell.status?.tool)'));
+  assert.ok(top.includes('subscribeConceptShortcuts'));
+  assert.ok(top.includes('activeShortcutForCommandIn'));
+  assert.ok(top.includes('conceptToolTooltip'));
   // Shared admission/dispatch helpers, never a second command gate.
   assert.ok(top.includes('itemEnabled(shell, item)'));
   assert.ok(top.includes('unavailable(t, item, shell)'));
@@ -154,6 +158,10 @@ test('the top bar and left column subscribe to the shared toolbar prefs store', 
   assert.ok(toolbar.includes('title={tooltips ? title : undefined}'));
   assert.ok(toolbar.includes('size={iconSize}'));
   assert.ok(toolbar.includes('const tooltips = concept ? prefs.tooltips : true;'));
+  assert.ok(toolbar.includes('conceptItemActive(item, shell.status?.tool)'));
+  assert.ok(toolbar.includes('subscribeConceptShortcuts'));
+  assert.ok(toolbar.includes('activeShortcutForCommandIn'));
+  assert.ok(toolbar.includes('conceptToolTooltip'));
 
   // The menu-surface branch mounts the bar under the menubar, in flow, before
   // the document tab strip rendered by ShellChrome.

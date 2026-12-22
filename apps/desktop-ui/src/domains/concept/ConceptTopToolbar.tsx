@@ -22,7 +22,15 @@ import {
   CONCEPT_TOOL_ICON_PX,
   CONCEPT_TOOL_ICON_PX_LARGE,
   CONCEPT_TOP_TOOLBAR,
+  conceptItemActive,
+  conceptToolTooltip,
 } from './toolbar.ts';
+import {
+  activeShortcutForCommandIn,
+  shortcutKeyLabel,
+  shortcutOverridesSnapshot,
+  subscribeConceptShortcuts,
+} from './shortcut-overrides.ts';
 import { ConceptVariantButton } from './ConceptToolVariantMenu.tsx';
 import {
   conceptToolbarPrefsSnapshot,
@@ -41,14 +49,26 @@ export function TopToolButton({
 }) {
   const { t } = useI18n();
   const shell = useShell();
+  // The button re-renders on a shortcut edit so its tooltip tracks the live
+  // default/custom binding without re-rendering the whole bar.
+  const overrides = useSyncExternalStore(
+    subscribeConceptShortcuts,
+    shortcutOverridesSnapshot,
+    shortcutOverridesSnapshot,
+  );
   const select = item.id === CONCEPT_SELECT_ID;
-  const toolActive = Boolean(shell.status?.tool);
   // Select is always operable: it is the idle state, or a request to cancel
   // the active capture. Every other item uses the shared gate.
   const enabled = select || itemEnabled(shell, item);
-  const active = select && !toolActive;
+  // Select lights when no tool is active; every other row lights only when
+  // its own real command maps to the host's reported active tool key.
+  const active = conceptItemActive(item, shell.status?.tool);
   const label = itemLabel(t, item);
-  const title = enabled ? label : unavailable(t, item, shell);
+  const command = ('command' in item && typeof item.command === 'string') ? item.command : null;
+  const shortcut = enabled && command !== null
+    ? shortcutKeyLabel(activeShortcutForCommandIn(overrides, command))
+    : null;
+  const title = conceptToolTooltip(enabled ? label : unavailable(t, item, shell), shortcut);
   const hasVariants = Boolean(item.variants?.length);
   return (
     <div className="concept-topbar__slot">
@@ -61,7 +81,7 @@ export function TopToolButton({
         ].filter(Boolean).join(' ')}
         title={tooltips ? title : undefined}
         aria-label={label}
-        aria-pressed={select ? active : undefined}
+        aria-pressed={active ? true : select ? false : undefined}
         aria-disabled={enabled ? undefined : 'true'}
         onClick={enabled ? () => runItem(shell, item) : undefined}
       >

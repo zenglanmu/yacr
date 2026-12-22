@@ -329,6 +329,29 @@ export function activeShortcutForCommand(commandInput: unknown): string | null {
   return defaultKeyForCommand(command);
 }
 
+/**
+ * Resolve a command's active key against an explicit override table, using the
+ * same precedence as `activeShortcutForCommand`: a user entry (a custom key or
+ * `null` for a disabled default) wins, otherwise the default table. Unknown or
+ * unbound commands resolve to `null`.
+ */
+export function activeShortcutForCommandIn(
+  overrides: ConceptShortcutOverrides,
+  commandInput: unknown,
+): string | null {
+  const command = normalizeShortcutCommand(commandInput);
+  if (command === null || !isBindableConceptCommand(command)) return null;
+  if (hasOwn(overrides, command)) return overrides[command];
+  return defaultKeyForCommand(command);
+}
+
+/** Display text for a canonical key: `"l"` → `"L"`, `"Shift+Z"` unchanged. */
+export function shortcutKeyLabel(keyInput: unknown): string | null {
+  const key = normalizeShortcutKey(keyInput);
+  if (key === null) return null;
+  return key.length === 1 ? key.toUpperCase() : key;
+}
+
 /** The command a canonical key resolves to (custom first, then default). */
 export function shortcutCommandForKey(keyInput: unknown): string | null {
   const key = normalizeShortcutKey(keyInput);

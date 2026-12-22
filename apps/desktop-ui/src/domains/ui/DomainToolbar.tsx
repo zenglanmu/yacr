@@ -23,8 +23,17 @@ import {
   CONCEPT_SELECT_ID,
   CONCEPT_TOOL_ICON_PX,
   CONCEPT_TOOL_ICON_PX_LARGE,
+  conceptItemActive,
   conceptToolbarGroupHidden,
+  conceptToolTooltip,
 } from '../concept/toolbar.ts';
+import {
+  EMPTY_CONCEPT_SHORTCUT_OVERRIDES,
+  activeShortcutForCommandIn,
+  shortcutKeyLabel,
+  shortcutOverridesSnapshot,
+  subscribeConceptShortcuts,
+} from '../concept/shortcut-overrides.ts';
 import { ConceptVariantButton } from '../concept/ConceptToolVariantMenu.tsx';
 import {
   conceptToolbarPrefsSnapshot,
@@ -33,26 +42,53 @@ import {
 
 export { CONCEPT_SELECT_ID };
 
+// Other profiles keep their original chrome: they neither read nor subscribe
+// to the concept shortcut overlay.
+const NO_SHORTCUT_SUBSCRIBE = () => () => undefined;
+const NO_SHORTCUT_SNAPSHOT = () => EMPTY_CONCEPT_SHORTCUT_OVERRIDES;
+
 function ToolCell({
   item,
   iconSize,
   tooltips,
+  concept,
 }: {
   readonly item: RibbonItem;
   readonly iconSize: number;
   readonly tooltips: boolean;
+  readonly concept: boolean;
 }) {
   const { t } = useI18n();
   const shell = useShell();
+  // Only concept rows read the shortcut overlay; the store subscription keeps
+  // their tooltips live when a binding is added, changed or cleared.
+  const overrides = useSyncExternalStore(
+    concept ? subscribeConceptShortcuts : NO_SHORTCUT_SUBSCRIBE,
+    concept ? shortcutOverridesSnapshot : NO_SHORTCUT_SNAPSHOT,
+    concept ? shortcutOverridesSnapshot : NO_SHORTCUT_SNAPSHOT,
+  );
   const select = item.id === CONCEPT_SELECT_ID;
   const toolActive = Boolean(shell.status?.tool);
   // Select is always operable: it is the idle state, or a request to cancel the
   // active capture. Every other item uses the shared gate.
   const enabled = select || itemEnabled(shell, item);
-  const active = select && !toolActive;
-  const title = enabled
-    ? (item.hintKey ? t(item.hintKey) : itemLabel(t, item))
-    : unavailable(t, item, shell);
+  // Concept rows follow the real active tool (Select is the idle state and
+  // stays off while a tool runs). Other profiles keep the original Select-only
+  // behaviour so their chrome does not change.
+  const active = concept
+    ? conceptItemActive(item, shell.status?.tool)
+    : select && !toolActive;
+  const label = itemLabel(t, item);
+  const command = ('command' in item && typeof item.command === 'string') ? item.command : null;
+  const shortcut = concept && enabled && command !== null
+    ? shortcutKeyLabel(activeShortcutForCommandIn(overrides, command))
+    : null;
+  const hint = enabled && item.hintKey ? t(item.hintKey) : undefined;
+  const title = conceptToolTooltip(
+    enabled ? label : unavailable(t, item, shell),
+    shortcut,
+    hint,
+  );
   const onClick = () => runItem(shell, item);
   const hasVariants = Boolean(item.variants?.length);
   return (
@@ -61,8 +97,8 @@ function ToolCell({
         type="button"
         className={['concept-tool', active ? 'is-active' : '', enabled ? '' : 'is-disabled'].filter(Boolean).join(' ')}
         title={tooltips ? title : undefined}
-        aria-label={itemLabel(t, item)}
-        aria-pressed={select ? active : undefined}
+        aria-label={label}
+        aria-pressed={active ? true : select ? false : undefined}
         aria-disabled={enabled ? undefined : 'true'}
         onClick={enabled ? onClick : undefined}
       >
@@ -79,17 +115,27 @@ function Group({
   group,
   iconSize,
   tooltips,
+  concept,
 }: {
   readonly group: RibbonPanel;
   readonly iconSize: number;
   readonly tooltips: boolean;
+  readonly concept: boolean;
 }) {
   const { t } = useI18n();
   return (
     <section className="concept-toolgroup" aria-label={group.title ?? t(group.titleKey)}>
       <h2 className="sr-only">{group.title ?? t(group.titleKey)}</h2>
       <div className="concept-toolgrid">
-        {group.items.map(item => <ToolCell key={item.id} item={item} iconSize={iconSize} tooltips={tooltips} />)}
+        {group.items.map(item => (
+          <ToolCell
+            key={item.id}
+            item={item}
+            iconSize={iconSize}
+            tooltips={tooltips}
+            concept={concept}
+          />
+        ))}
       </div>
     </section>
   );
@@ -122,7 +168,15 @@ export function DomainToolbar() {
   const tooltips = concept ? prefs.tooltips : true;
   return (
     <nav className="concept-toolbar" aria-label={t('domain.toolbar_label')}>
-      {groups.map(group => <Group key={group.id} group={group} iconSize={iconSize} tooltips={tooltips} />)}
+      {groups.map(group => (
+        <Group
+          key={group.id}
+          group={group}
+          iconSize={iconSize}
+          tooltips={tooltips}
+          concept={concept}
+        />
+      ))}
     </nav>
   );
 }

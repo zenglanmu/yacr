@@ -7,6 +7,7 @@
 // the reference layout is honest, but they never claim to run.
 import type { RibbonCommandItem, RibbonItem, RibbonPanel } from '../../ribbon/ribbon-model.ts';
 import type { RibbonPendingItem } from '../../ribbon/ribbon-model.ts';
+import type { CadTool } from '../../cad/cad-status.ts';
 import { STANDARD_VIEWS } from '../../cad/view3d.ts';
 import { SHELL_ACTIONS } from '../../ribbon/actions.ts';
 
@@ -287,6 +288,92 @@ export const CONCEPT_TOP_TOOLBAR: readonly ConceptTopToolbarGroup[] = Object.fre
     toolbarItem('concept.camera', 'FIT'),
   ]),
 ]);
+
+/**
+ * The real `cad_status.tool.key` each concept toolbar command starts, keyed by
+ * its canonical command token. Only commands the host routes to an interactive
+ * capture appear here; instant commands (Erase, Paint, file/clipboard/view and
+ * solid operators) and command-less rows stay absent. Keys mirror the host
+ * routing table (`cad-ui-core/session/commands/routing.rs`) and the draw kind
+ * key (`draw.<kind>` / `measure.<kind>`).
+ */
+export const CONCEPT_COMMAND_TOOL_KEYS: Readonly<Record<string, string>> = Object.freeze({
+  ARC: 'draw.arc',
+  ARC2POINT: 'draw.arc2point',
+  CAMERA: 'draw.positioncamera',
+  CIRCLE: 'draw.circle',
+  DIMLINEAR: 'draw.dimlinear',
+  DIST: 'measure.distance',
+  FOLLOWME: 'draw.followme',
+  LINE: 'draw.line',
+  LOOKAROUND: 'draw.lookaround',
+  MIRROR: 'draw.mirror',
+  MOVE: 'draw.move',
+  OFFSET: 'draw.offset',
+  PASTECLIP: 'draw.pasteclip',
+  PIE: 'draw.pie',
+  POLYGON: 'draw.polygon',
+  PRESSPULL: 'draw.presspull',
+  PROTRACTOR: 'measure.protractor',
+  RECTANG: 'draw.rectang',
+  RECTANGROTATED: 'draw.rectangrotated',
+  ROTATE: 'draw.rotate',
+  SCALE: 'draw.scale',
+  SKETCH: 'draw.freehand',
+  TEXT: 'draw.text',
+  WALK: 'draw.walk',
+});
+
+/** The real active-tool key for one toolbar command token, or `null`. */
+export function conceptToolKeyForCommand(command: unknown): string | null {
+  if (typeof command !== 'string') return null;
+  const token = command.trim().toUpperCase();
+  if (token.length === 0) return null;
+  return CONCEPT_COMMAND_TOOL_KEYS[token] ?? null;
+}
+
+function itemCommandToken(item: RibbonItem): string | null {
+  if (!('command' in item) || typeof item.command !== 'string') return null;
+  const token = item.command.trim().toUpperCase();
+  return token.length === 0 ? null : token;
+}
+
+/**
+ * Whether a concept toolbar row is the tool the host reports active.
+ *
+ * Select is the idle pointer state: it is active exactly when no tool object
+ * is reported (the existing chrome rule). Every other row lights up only when
+ * its own real command token maps to the reported `cad_status.tool.key`; a
+ * pending row, a variant parent whose command differs, a standard view and an
+ * unknown or empty tool key stay dark.
+ */
+export function conceptItemActive(
+  item: RibbonItem,
+  tool: Pick<CadTool, 'key'> | null | undefined,
+): boolean {
+  if (item.id === CONCEPT_SELECT_ID) return tool === null || tool === undefined;
+  const command = itemCommandToken(item);
+  const toolKey = tool !== null && tool !== undefined && typeof tool.key === 'string'
+    ? tool.key.trim()
+    : '';
+  if (command === null || toolKey.length === 0) return false;
+  return conceptToolKeyForCommand(command) === toolKey;
+}
+
+/**
+ * Tool-tooltip copy: `Line (L)` when the command has a live binding, with the
+ * item's own hint after an em dash when one exists; without a binding the
+ * existing hint-or-label title stays unchanged.
+ */
+export function conceptToolTooltip(
+  label: string,
+  shortcut: string | null,
+  hint?: string,
+): string {
+  if (shortcut === null) return hint ?? label;
+  const titled = `${label} (${shortcut})`;
+  return hint ? `${titled} — ${hint}` : titled;
+}
 
 /**
  * Whether one registered left-column group is hidden by the toolbar
