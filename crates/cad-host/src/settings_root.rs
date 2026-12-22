@@ -12,7 +12,8 @@
 use super::*;
 
 use crate::settings::{
-    preference_persist_refusal, CadSettingValue, ToolPalettesViewSettings, SETTINGS_INVALID_VALUE,
+    preference_persist_refusal, support_file_search_paths_from_value, CadSettingValue,
+    ToolPalettesViewSettings, SETTINGS_INVALID_VALUE,
 };
 
 // The renderer backend choice is the same kind of root preference: one leaf
@@ -98,7 +99,7 @@ pub const HOST_ALLOWED_PATHS_JSON: &str = r#"{"ui":{"userCustomization":{"allowe
     "ui.quickProperties.minRows"
 ]}}}"#;
 
-/// The thirteen host-owned appearance/navigation/notice/sysvar/display preference
+/// The fourteen host-owned appearance/navigation/notice/sysvar/display preference
 /// keys.
 ///
 /// They are **root-level** leaves of `preference.json`, exactly like
@@ -107,7 +108,7 @@ pub const HOST_ALLOWED_PATHS_JSON: &str = r#"{"ui":{"userCustomization":{"allowe
 /// Options, local Quick Properties customization), not the `ViewerConfig` scene
 /// schema, so they are not camelCased into a dotted viewer path and are not in
 /// [`HOST_ALLOWED_PATHS_JSON`].
-pub const ROOT_PREFERENCE_KEYS: [&str; 13] = [
+pub const ROOT_PREFERENCE_KEYS: [&str; 14] = [
     "theme",
     "navbarVisible",
     "navvcubeDisplay",
@@ -130,9 +131,12 @@ pub const ROOT_PREFERENCE_KEYS: [&str; 13] = [
     // Tool Palettes View Options (`style`/`size`/`applyTo`; a display preference,
     // never drawing data).
     "toolPalettesView",
+    // Support File Search Path list (user-ordered folders; default empty, never
+    // invented product default paths).
+    "supportFileSearchPaths",
 ];
 
-/// The thirteen host-owned leaves, in the shape the host keeps in memory.
+/// The fourteen host-owned leaves, in the shape the host keeps in memory.
 ///
 /// `None` means "the user never chose", which is exactly the documented default
 /// ([`HostSettings::theme`] etc.). Keeping `None` present-or-absent lets a real
@@ -172,6 +176,11 @@ pub(crate) struct RootPreferences {
     /// View Options dialog persists. `None` = the user never chose one, so the
     /// documented default applies and the leaf is absent from the file.
     pub(crate) tool_palettes_view: Option<ToolPalettesViewSettings>,
+    /// Support File Search Path list (root `supportFileSearchPaths` array):
+    /// the user's ordered search folders. `None` = the user never saved a list
+    /// (or cleared it), so the documented empty default applies and the leaf is
+    /// absent from the file. No product default folders are ever fabricated.
+    pub(crate) support_file_search_paths: Option<Vec<String>>,
 }
 
 impl RootPreferences {
@@ -235,9 +244,14 @@ impl RootPreferences {
     pub(crate) fn tool_palettes_view(&self) -> ToolPalettesViewSettings {
         self.tool_palettes_view.clone().unwrap_or_default()
     }
+
+    /// The Support File Search Path list, or the documented empty default.
+    pub(crate) fn support_file_search_paths(&self) -> Vec<String> {
+        self.support_file_search_paths.clone().unwrap_or_default()
+    }
 }
 
-/// Extract the twelve host-owned leaves from a durable preference document.
+/// Extract the fourteen host-owned leaves from a durable preference document.
 ///
 /// One malformed or absent leaf yields that leaf's default (`None` = "not
 /// chosen"), never an error and never a whole-document rejection: a preference
@@ -297,6 +311,12 @@ pub(crate) fn root_preferences_from_preference(text: &str) -> RootPreferences {
     let tool_palettes_view = document
         .get("toolPalettesView")
         .and_then(ToolPalettesViewSettings::from_value_strict);
+    // The Support File Search Path list is parsed strictly: an array whose
+    // entries are all valid strings (each trimmed, non-empty, control-character
+    // free). A malformed leaf is ignored as absent so the empty default applies.
+    let support_file_search_paths = document
+        .get(crate::settings::SUPPORT_FILE_SEARCH_PATHS_PREFERENCE_KEY)
+        .and_then(support_file_search_paths_from_value);
     RootPreferences {
         theme,
         navbar_visible,
@@ -312,10 +332,11 @@ pub(crate) fn root_preferences_from_preference(text: &str) -> RootPreferences {
         quick_properties_customization: None,
         quick_properties_customization_rejected: false,
         tool_palettes_view,
+        support_file_search_paths,
     }
 }
 
-/// Remove the twelve host-owned leaves from a durable preference document.
+/// Remove the fourteen host-owned leaves from a durable preference document.
 ///
 /// The store's allowed-path validation is strict, so the leaves are captured
 /// separately ([`root_preferences_from_preference`]) and stripped here before the
@@ -334,7 +355,7 @@ pub(crate) fn without_root_preferences(text: &str) -> String {
     serde_json::to_string(&document).unwrap_or_else(|_| text.to_string())
 }
 
-/// Merge the twelve host-owned leaves into the projected preference document.
+/// Merge the fourteen host-owned leaves into the projected preference document.
 ///
 /// `projected` is the store's allowed-leaf projection (exactly what the host
 /// persists). A chosen leaf is written at the root; an unchosen (`None`) leaf is
@@ -441,6 +462,20 @@ pub(crate) fn merge_root_preferences_into_preference(
         }
         None => {
             object.remove("toolPalettesView");
+        }
+    }
+    match &preferences.support_file_search_paths {
+        Some(paths) => {
+            let value = serde_json::Value::Array(
+                paths.iter().cloned().map(serde_json::Value::String).collect(),
+            );
+            object.insert(
+                crate::settings::SUPPORT_FILE_SEARCH_PATHS_PREFERENCE_KEY.to_string(),
+                value,
+            );
+        }
+        None => {
+            object.remove(crate::settings::SUPPORT_FILE_SEARCH_PATHS_PREFERENCE_KEY);
         }
     }
     serde_json::to_string(&document)

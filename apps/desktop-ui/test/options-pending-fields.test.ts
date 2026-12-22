@@ -81,34 +81,6 @@ const FILES_GROUP_LABELS = [
   'Activity Insights Event Location',
 ];
 
-const FILES_SUBFIELDS = {
-  customization_files: [
-    'Main Customization File', 'Enterprise Customization File', 'Custom Icon Location',
-  ],
-  help_and_miscellaneous_file_names: [
-    'Help File', 'Default Internet Location', 'Configuration File',
-  ],
-  text_editor_dictionary_and_font_file_names: [
-    'Text Editor Application', 'Main Dictionary', 'Custom Dictionary File',
-    'Alternate Font File', 'Font Mapping File',
-  ],
-  print_file_spooler_and_prolog_section_names: [
-    'Plot File Name for Legacy Plotting Scripts', 'Print Spool Executable',
-    'PostScript Prolog Section Name',
-  ],
-  printer_support_file_path: [
-    'Print Spooler File Location', 'Printer Configuration Search Path',
-    'Printer Description File Search Path', 'Plot Style Table Search Path',
-  ],
-  template_settings: [
-    'Drawing Template File Location', 'Sheet Set Template File Location',
-    'Default Template File Name for QNEW',
-    'Default Template for Sheet Creation and Page Setup Overrides',
-  ],
-  action_recorder_settings: [
-    'Actions Recording File Location', 'Additional Actions Reading File Locations',
-  ],
-};
 
 const SYSTEM_LEFT = [
   'hardware_acceleration', 'current_pointing_device', 'layout_regen_options',
@@ -226,15 +198,15 @@ test('pending pages cover every official layout entry in tab order', () => {
   assert.equal(pendingTab(''), null);
 });
 
-test('files keeps the official group and field order with a right-hand action column', () => {
+test('files is the official 28-category tree with a right-hand action column', () => {
   const page = PENDING_PAGES.files;
-  assert.equal(page.layout, 'form');
+  assert.equal(page.layout, 'tree');
   assert.equal(page.columns.length, 1);
   assert.deepEqual(page.columns[0].map(group => group.id), FILES_GROUPS);
   assert.deepEqual(page.groups.map(group => group.id), FILES_GROUPS);
   assert.equal(page.groups.length, 28);
-  assert.equal(allFields(page).length, 45);
-  assert.equal(page.noticeKey, 'options.pending.files.note');
+  assert.equal(allFields(page).length, 28, 'one category row per official category');
+  assert.equal(page.noticeKey, undefined, 'no long development note on the page');
   assert.equal(page.actionsPlacement, 'right');
   assert.equal('leadingActions' in page, false, 'no duplicate leading Browse action');
   assert.deepEqual(page.actions?.map(entry => entry.id), [
@@ -246,17 +218,25 @@ test('files keeps the official group and field order with a right-hand action co
   for (let index = 0; index < page.groups.length; index += 1) {
     assert.ok(zh[page.groups[index].labelKey].trim().length > 0, page.groups[index].labelKey);
   }
-  // Leaf groups reuse their field label; sub-field groups keep official children.
+  // Each category is one tree row with the official label; no fabricated
+  // sub-option path rows are carried in the model.
   for (const group of page.groups) {
-    const subfields = FILES_SUBFIELDS[group.id];
-    if (subfields) {
-      assert.deepEqual(group.fields.map(field => en[field.labelKey]), subfields, group.id);
-    } else {
-      assert.equal(group.fields.length, 1, group.id);
-      assert.equal(group.fields[0].id, group.id, group.id);
-      assert.equal(group.fields[0].labelKey, group.labelKey, group.id);
-    }
+    assert.equal(group.fields.length, 1, group.id);
+    assert.equal(group.fields[0].id, group.id, group.id);
+    assert.equal(group.fields[0].labelKey, group.labelKey, group.id);
+    assert.equal(group.fields[0].referenceKey, PENDING_UNAVAILABLE_KEY, group.id);
   }
+  // The product font rows sit in one Additional Settings group below the tree.
+  assert.deepEqual(
+    page.additionalGroups?.map(group => group.id),
+    ['additional'],
+  );
+  assert.equal(en['options.pending.files.group.additional'], 'Additional Settings');
+  assert.equal(zh['options.pending.files.group.additional'], '附加设置');
+  assert.deepEqual(
+    page.additionalGroups?.[0].fields.map(entry => entry.fieldId),
+    ['fontsDir', 'fontsDirEffective'],
+  );
   // Spot-check labels in both catalogs.
   const named = {
     support_file_search_path: ['Support File Search Path', '支持文件搜索路径'],
@@ -458,13 +438,9 @@ test('every pending key exists in both catalogs, stays short and carries no dev 
   assert.equal(zh[PENDING_UNAVAILABLE_KEY], '当前不可用');
   assert.ok(en[PENDING_UNAVAILABLE_KEY].length <= 24);
   assert.ok(zh[PENDING_UNAVAILABLE_KEY].length <= 12);
-  // The Files page hint names the real fonts rows and the unavailable rest.
-  const noteEn = en['options.pending.files.note'];
-  const noteZh = zh['options.pending.files.note'];
-  assert.match(noteEn, /fonts directory/i);
-  assert.match(noteEn, /unavailable/i);
-  assert.match(noteZh, /字体目录/);
-  assert.match(noteZh, /不可用/);
+  // The old long Files note is gone from both catalogs.
+  assert.equal(en['options.pending.files.note'], undefined);
+  assert.equal(zh['options.pending.files.note'], undefined);
   // Labels stay unique inside each page (real slots take their copy from the
   // settings field table and are checked by the parity suite).
   for (const tab of PENDING_PAGE_ORDER) {

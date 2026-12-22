@@ -9,8 +9,9 @@
 // short neutral reason; this module exposes the lookup and the list of catalog
 // keys a page points at so tests can check both catalogs.
 //
-// `files` is a mixed page that renders its flat fonts rows above the disabled
-// layout; the seven parity pages render their real rows inside the grouped
+// `files` is the official category tree (Support File Search Path editable in
+// `options-files.ts`) with the product's font rows in an Additional Settings
+// group; the seven parity pages render their real rows inside the grouped
 // layout itself. `system` and `profiles` own no settings field at all.
 import { PENDING_PAGES as SHELL_PAGES } from './options-pending-fields.ts';
 import type { PendingPage, PendingTabId } from './options-pending-fields.ts';

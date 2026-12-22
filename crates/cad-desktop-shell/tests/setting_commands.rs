@@ -77,6 +77,7 @@ fn snapshot_with_snap_spacing(snap_spacing: f64) -> CadSettings {
         fonts_dir_override: None,
         // The row-state flag is always a boolean, never omitted.
         fonts_dir_missing: false,
+        support_file_search_paths: Vec::new(),
         // This fixture pins the missing-customization wire (the field is
         // additive and omitted when the carrier does not provide it).
         quick_properties_customization: None,
@@ -399,4 +400,71 @@ fn the_zoom_wheel_wire_is_a_strict_boolean_and_reads_back() {
     let settings = cad_settings_impl(&shared).expect("the mirrored snapshot");
     let wire = serde_json::to_value(&settings).expect("settings serialize");
     assert_eq!(wire.get("zoomWheel"), Some(&json!(true)));
+}
+
+#[test]
+fn support_file_search_paths_wire_is_a_whole_array_and_old_hosts_default_to_empty() {
+    let shared = new_shared(LaunchOptions::default());
+    cad_set_setting_impl(
+        &shared,
+        "supportFileSearchPaths",
+        &json!([" /opt/a ", "/opt/b"]),
+    )
+    .expect("a string array is admitted");
+    assert_eq!(
+        queued_settings(&shared),
+        vec![(
+            CadSettingKey::SupportFileSearchPaths,
+            CadSettingValue::TextList(vec![" /opt/a ".to_string(), "/opt/b".to_string()])
+        )],
+        "the whole array crosses the IPC as one TextList (the host trims it)"
+    );
+
+    // Wrong array shapes and invalid entries are refused before the queue.
+    for value in [
+        json!("support"),
+        json!({"path": "/opt/a"}),
+        json!(null),
+        json!([1]),
+        json!(["/ok", null]),
+        json!([""]),
+        json!(["   "]),
+        json!(["/bad\nline"]),
+    ] {
+        let refused = new_shared(LaunchOptions::default());
+        let error = cad_set_setting_impl(&refused, "supportFileSearchPaths", &value)
+            .expect_err("an invalid list is refused");
+        assert_eq!(
+            error.as_str(),
+            SETTINGS_INVALID_VALUE,
+            "supportFileSearchPaths {value} must be refused"
+        );
+        assert!(
+            queued_settings(&refused).is_empty(),
+            "a refused list never reaches the queue"
+        );
+    }
+
+    // The read mirror publishes the list under the camelCase key.
+    {
+        let mut state = lock(&shared);
+        let mut snapshot = snapshot_with_snap_spacing(10.0);
+        snapshot.support_file_search_paths = vec!["/opt/a".to_string(), "/opt/b".to_string()];
+        state.cad_settings = Some(snapshot);
+    }
+    let settings = cad_settings_impl(&shared).expect("the mirrored snapshot");
+    let wire = serde_json::to_value(&settings).expect("settings serialize");
+    assert_eq!(
+        wire.get("supportFileSearchPaths"),
+        Some(&json!(["/opt/a", "/opt/b"]))
+    );
+
+    // An older host that omits the additive field deserializes to the empty
+    // list instead of failing or inventing folders.
+    let mut old = serde_json::to_value(snapshot_with_snap_spacing(10.0)).expect("serializes");
+    old.as_object_mut()
+        .expect("object")
+        .remove("supportFileSearchPaths");
+    let parsed: CadSettings = serde_json::from_value(old).expect("old host snapshot parses");
+    assert_eq!(parsed.support_file_search_paths, Vec::<String>::new());
 }

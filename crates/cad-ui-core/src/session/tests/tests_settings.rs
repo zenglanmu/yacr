@@ -4,6 +4,7 @@ use super::test_support::*;
 
 mod plain_session;
 mod session_settings_omit_the_font_directory_fields;
+mod support_file_search_paths;
 mod tool_palettes_view;
 pub(crate) use plain_session::{
     plain_session, session_apply_setting_reports_new_values_and_changes_the_live_state,
@@ -26,4 +27,8 @@ pub(crate) use session_settings_omit_the_font_directory_fields::{
 pub(crate) use tool_palettes_view::{
     session_tool_palettes_view_refuses_bad_payloads_and_reads_startup_preference,
     session_tool_palettes_view_reports_the_default_and_round_trips,
+};
+pub(crate) use support_file_search_paths::{
+    session_support_file_search_paths_defaults_and_round_trips,
+    session_support_file_search_paths_refuses_bad_values_and_reads_preference,
 };

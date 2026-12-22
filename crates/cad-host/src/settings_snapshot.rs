@@ -184,6 +184,10 @@ pub struct HostSettings {
     /// value. The directory in use is still [`Self::fonts_dir`] (the CLI value or
     /// the discovered default). `false` when nothing was ever chosen.
     pub fonts_dir_missing: bool,
+    /// Support File Search Path list (root `supportFileSearchPaths` leaf,
+    /// default empty): user-ordered folders searched for support files. Never
+    /// drawing data and never a fabricated product default list.
+    pub support_file_search_paths: Vec<String>,
     /// Local Quick Properties customization (root `quickPropertiesCustomization`
     /// object, default applied when uncustomised). The projection carries the
     /// effective `general`/`types` plus the host-owned closed vocabularies so
@@ -404,6 +408,10 @@ impl HostCore {
                 .map(|path| path.display().to_string()),
             fonts_dir_override: self.fonts_dir_override(),
             fonts_dir_missing: self.fonts_dir_is_missing(),
+            support_file_search_paths: self
+                .root_preferences
+                .borrow()
+                .support_file_search_paths(),
             quick_properties_customization: self.quick_properties_customization_view(),
         }
     }

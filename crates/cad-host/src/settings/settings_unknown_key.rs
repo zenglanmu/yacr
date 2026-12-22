@@ -198,10 +198,17 @@ pub enum CadSettingKey {
     /// parsed and persisted; not drawing data and not a palette/group/tool
     /// model.
     ToolPalettesView,
+    /// Support File Search Path list (root `supportFileSearchPaths` array):
+    /// user-ordered folders searched for support files. The default is the
+    /// **empty** list (no product default paths are invented); every entry is
+    /// trimmed and must be non-empty and control-character free. Written as a
+    /// whole list, so order changes and removals are one atomic preference
+    /// write. Never drawing data.
+    SupportFileSearchPaths,
 }
 impl CadSettingKey {
     /// Every writable key, in a stable order.
-    pub const ALL: [Self; 58] = [
+    pub const ALL: [Self; 59] = [
         Self::Grid,
         Self::Axes,
         Self::SelectionHighlight,
@@ -260,6 +267,7 @@ impl CadSettingKey {
         Self::ZoomWheel,
         Self::QuickPropertiesCustomization,
         Self::ToolPalettesView,
+        Self::SupportFileSearchPaths,
     ];
 
     /// The stable camelCase wire key (also the `cad_set_setting` key).
@@ -337,6 +345,7 @@ impl CadSettingKey {
             Self::ZoomWheel => "zoomWheel",
             Self::QuickPropertiesCustomization => "quickPropertiesCustomization",
             Self::ToolPalettesView => "toolPalettesView",
+            Self::SupportFileSearchPaths => SUPPORT_FILE_SEARCH_PATHS_PREFERENCE_KEY,
         }
     }
 
@@ -399,12 +408,25 @@ impl CadSettingKey {
                 }
                 _ => Err(SETTINGS_INVALID_VALUE),
             },
+            // The Support File Search Path list: a `TextList` whose entries all
+            // trim to a non-empty, control-character-free folder path. Order is
+            // preserved; a wrong shape, an empty entry or a control character
+            // refuses the whole list, never silently drops an entry.
+            Self::SupportFileSearchPaths => match value {
+                CadSettingValue::TextList(paths)
+                    if normalize_support_file_search_paths(paths).is_ok() =>
+                {
+                    Ok(())
+                }
+                _ => Err(SETTINGS_INVALID_VALUE),
+            },
             Self::PlotFormat => match value {
                 CadSettingValue::Text(format) if format == "svg" || format == "pdf" => Ok(()),
                 CadSettingValue::Text(_) => Err(SETTINGS_INVALID_PLOT_FORMAT),
                 CadSettingValue::Bool(_)
                 | CadSettingValue::Number(_)
-                | CadSettingValue::Real(_) => Err(SETTINGS_INVALID_VALUE),
+                | CadSettingValue::Real(_)
+                | CadSettingValue::TextList(_) => Err(SETTINGS_INVALID_VALUE),
             },
             // The Save-As payload/container tokens. An unknown token is refused
             // with `settings.invalid_value`, never normalized to a default.
@@ -679,7 +701,8 @@ impl CadSettingKey {
                 CadSettingValue::Bool(_) => Ok(()),
                 CadSettingValue::Text(_)
                 | CadSettingValue::Number(_)
-                | CadSettingValue::Real(_) => Err(SETTINGS_INVALID_VALUE),
+                | CadSettingValue::Real(_)
+                | CadSettingValue::TextList(_) => Err(SETTINGS_INVALID_VALUE),
             },
         }
     }
