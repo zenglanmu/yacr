@@ -26,6 +26,10 @@
 //!   association record (`HatchGeometry::assoc`): the record is provenance only
 //!   (this build does not rebuild a hatch when its boundary entities change),
 //!   and `HATCHEDIT ASSOCIATE`/`DISASSOCIATE` edit that record;
+//! * `pattern_origin` is the stored **pattern phase displacement**
+//!   (`HatchGeometry::pattern_origin`) of a pattern fill: the point the
+//!   `HATCHEDIT ORIGIN <x> <y>` option writes back verbatim. A solid/gradient
+//!   fill has no definition rows to move and projects `None`;
 //! * an empty pattern name projects `None` (there is no name to show).
 //!
 //! The projection never mutates the database, never opens a transaction and never
@@ -113,6 +117,9 @@ pub struct SelectedHatchEdit {
     pub transparency: HatchEditTransparencyRow,
     /// The stored gradient block (gradient fill only).
     pub gradient: Option<HatchEditGradientRow>,
+    /// The stored pattern phase displacement `[x, y]` in hatch-plane
+    /// coordinates (pattern fill only), the value `HATCHEDIT ORIGIN` writes.
+    pub pattern_origin: Option<[f64; 2]>,
     /// The number of stored boundary loops (the scope of the boundary edits).
     pub loop_count: u64,
     /// Whether the hatch carries a recorded boundary association. The record
@@ -163,6 +170,7 @@ pub fn selected_hatch_edit(
         color: color_row(attributes.color),
         transparency: transparency_row(attributes.transparency),
         gradient: gradient_row(hatch),
+        pattern_origin: pattern_origin(hatch),
         loop_count: hatch.loops().len() as u64,
         associative: hatch.assoc().is_some(),
     })
@@ -209,6 +217,17 @@ fn gradient_row(hatch: &HatchGeometry) -> Option<HatchEditGradientRow> {
         name: gradient.name().to_string(),
         two_color: matches!(gradient, HatchGradient::TwoColor { .. }),
     })
+}
+
+/// The stored pattern phase displacement of a pattern fill, or `None` for a
+/// fill with no pattern rows (or a non-finite stored value, which the command
+/// grammar cannot express and the dialog must not invent).
+fn pattern_origin(hatch: &HatchGeometry) -> Option<[f64; 2]> {
+    let HatchFill::Pattern(_) = hatch.fill() else {
+        return None;
+    };
+    let origin = hatch.pattern_origin();
+    (origin[0].is_finite() && origin[1].is_finite()).then_some(origin)
 }
 
 fn color_row(color: EntityColor) -> HatchEditColorRow {

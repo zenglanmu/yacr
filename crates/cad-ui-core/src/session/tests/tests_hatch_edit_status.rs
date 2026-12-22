@@ -224,6 +224,11 @@ fn one_selected_pattern_hatch_projects_its_stored_state_on_the_wire() {
     assert_eq!(edit.color.aci, Some(1), "the canonical ACI of that triple");
     assert_eq!(edit.transparency.percent, Some(75));
     assert!(edit.gradient.is_none());
+    assert_eq!(
+        edit.pattern_origin,
+        Some([0.0, 0.0]),
+        "a fresh pattern hatch stores the rows' own origin"
+    );
     assert_eq!(edit.loop_count, 1);
     assert!(!edit.associative, "no association record is stored");
 
@@ -237,6 +242,7 @@ fn one_selected_pattern_hatch_projects_its_stored_state_on_the_wire() {
     assert_eq!(block["color"]["mode"], "explicit");
     assert_eq!(block["color"]["aci"], 1);
     assert_eq!(block["transparency"]["percent"], 75);
+    assert_eq!(block["patternOrigin"], serde_json::json!([0.0, 0.0]));
     assert_eq!(block["loopCount"], 1);
     assert_eq!(block["associative"], false);
     assert!(block
@@ -268,6 +274,10 @@ fn a_selected_gradient_hatch_projects_its_gradient_block() {
     assert!(edit.pattern.is_none());
     assert!(edit.scale.is_none());
     assert!(edit.angle.is_none());
+    assert!(
+        edit.pattern_origin.is_none(),
+        "a gradient fill has no pattern origin to report"
+    );
     let gradient = edit.gradient.as_ref().expect("the stored gradient");
     assert_eq!(gradient.name, "LINEAR");
     assert!(gradient.two_color);
@@ -275,6 +285,7 @@ fn a_selected_gradient_hatch_projects_its_gradient_block() {
     assert_eq!(wire["hatchEdit"]["gradient"]["name"], "LINEAR");
     assert_eq!(wire["hatchEdit"]["gradient"]["twoColor"], true);
     assert!(wire["hatchEdit"]["pattern"].is_null());
+    assert!(wire["hatchEdit"]["patternOrigin"].is_null());
 }
 
 #[test]

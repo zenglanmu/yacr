@@ -10,13 +10,16 @@
 //
 //   * `HATCH_EDIT_FIELDS` are the fields this build can really write. Each one
 //     names the option it assembles, so a field cannot exist without a command.
+//   * `HATCH_EDIT_ACTIONS` are the two result actions the dialog runs as
+//     immediate commands (`RECREATEBOUNDARY`, `SEPARATE`), and
+//     `HATCH_EDIT_FILL_SWITCH` the two fill-variant commands (`SOLID`,
+//     `GRADIENT`) the Gradient page drafts.
 //   * `HATCH_EDIT_ASSOCIATION` carries the two typed association commands the
 //     dialog's real association row uses (`HATCHEDIT DISASSOCIATE`, and the
 //     hint pointing at the pre-selection `HATCHEDIT ASSOCIATE` form).
 //   * `HATCH_EDIT_PENDING` are the reference controls this build has no model
-//     for. Every row carries the reason (and, where the host answers the typed
-//     form with a named refusal, that refusal is quoted), so the dialog shows a
-//     disabled control that explains itself instead of a fake edit.
+//     for. Every row carries one short neutral reason (`hatch_edit.unavailable`),
+//     so the dialog shows a disabled control instead of a fake edit.
 //
 // Units are the **command's** units, so a projected value can be sent straight
 // back: `angle` is degrees (`HATCHEDIT ANGLE`), `transparency.percent` is percent
@@ -73,6 +76,13 @@ export interface CadHatchEditStatus {
   readonly color: CadHatchEditColorStatus;
   readonly transparency: CadHatchEditTransparencyStatus;
   readonly gradient: CadHatchEditGradientStatus | null;
+  /**
+   * The stored pattern phase displacement `[x, y]` (pattern fill only), the
+   * value `HATCHEDIT ORIGIN` writes back. `null` for a non-pattern fill and
+   * when a host that predates the field omits it; the dialog then keeps the
+   * origin controls disabled instead of inventing a value.
+   */
+  readonly patternOrigin: readonly [number, number] | null;
   /** The number of stored boundary loops. */
   readonly loopCount: number;
   /** Whether the hatch carries a recorded boundary association (record only). */
@@ -85,10 +95,12 @@ export type HatchEditField =
   | 'pattern'
   | 'angle'
   | 'scale'
+  | 'origin'
   | 'color'
   | 'transparency'
   | 'layer'
-  | 'style';
+  | 'style'
+  | 'drawOrder';
 
 /** One real field: its label and the `HATCHEDIT` option it assembles. */
 export interface HatchEditFieldSpec {
@@ -115,6 +127,9 @@ export const HATCH_EDIT_FIELDS: readonly HatchEditFieldSpec[] = Object.freeze([
     id: 'scale', labelKey: 'hatch_edit.field.scale', option: 'SCALE', patternOnly: true,
   }),
   Object.freeze({
+    id: 'origin', labelKey: 'hatch_edit.field.origin', option: 'ORIGIN', patternOnly: true,
+  }),
+  Object.freeze({
     id: 'color', labelKey: 'hatch_edit.field.color', option: 'COLOR', patternOnly: false,
   }),
   Object.freeze({
@@ -126,6 +141,9 @@ export const HATCH_EDIT_FIELDS: readonly HatchEditFieldSpec[] = Object.freeze([
   Object.freeze({
     id: 'style', labelKey: 'hatch_edit.field.style', option: 'STYLE', patternOnly: false,
   }),
+  Object.freeze({
+    id: 'drawOrder', labelKey: 'hatch_edit.field.draw_order', option: 'DRAWORDER', patternOnly: false,
+  }),
 ]);
 
 /** One reference control this build cannot write, with the reason it says. */
@@ -136,44 +154,99 @@ export interface HatchEditPendingRow {
   readonly reasonKey: string;
 }
 
+/** The label of each unwritable control, in one table. */
+const PENDING_LABEL_KEYS: Readonly<Record<string, string>> = Object.freeze({
+  background: 'ribbon.hatch.create.background_color',
+  swatch: 'hatch_edit.field.swatch',
+  customPatternFile: 'ribbon.hatch.create.custom_pattern',
+  double: 'ribbon.hatch.create.double',
+  relativeToPaperSpace: 'ribbon.hatch.create.relative_paper_space',
+  spacing: 'hatch_edit.field.spacing',
+  isoPenWidth: 'ribbon.hatch.create.iso_pen_width',
+  pickPoints: 'hatch_edit.boundary.add_pick_points',
+  selectObjects: 'hatch_edit.boundary.add_select_objects',
+  removeBoundaries: 'hatch_edit.boundary.remove',
+  selectBoundaryObjects: 'hatch_edit.boundary.select_objects',
+  annotative: 'ribbon.hatch.create.annotative',
+  inheritProperties: 'hatch_edit.option.inherit',
+  preview: 'hatch_edit.preview',
+  clickToSetOrigin: 'hatch_edit.origin.set_new',
+  defaultBoundaryExtents: 'hatch_edit.origin.default_extents',
+  storeDefaultOrigin: 'ribbon.hatch.create.store_default_origin',
+  oneColor: 'hatch_edit.gradient.one_color',
+  twoColor: 'hatch_edit.gradient.two_color',
+  gradientColors: 'hatch_edit.gradient.colors',
+  gradientShade: 'hatch_edit.gradient.shade',
+  gradientPatterns: 'ribbon.hatch.create.gradient_pattern',
+  gradientCentered: 'hatch_edit.gradient.centered',
+  gradientAngle: 'hatch_edit.gradient.angle',
+  drawOrderBoundary: 'hatch_edit.draw_order.boundary',
+  boundaryRetention: 'ribbon.hatch.create.retain_boundaries',
+  gapTolerance: 'ribbon.hatch.create.gap_tolerance',
+  boundarySet: 'hatch_edit.boundary_set',
+});
+
 /**
  * The reference dialog's controls this build has no model for.
  *
- * Each reason names the real limitation (and the host's own named refusal where
- * one exists), and the ones the ribbon already words reuse that sentence instead
- * of restating it: one source per claim.
+ * Every row carries the same short neutral sentence (`hatch_edit.unavailable`),
+ * so the dialog shows a disabled control instead of a fake edit or a long
+ * development explanation.
  */
 export const HATCH_EDIT_PENDING: readonly HatchEditPendingRow[] = Object.freeze([
-  Object.freeze({
-    id: 'gradient',
-    labelKey: 'hatch_edit.pending.gradient',
-    reasonKey: 'hatch_edit.pending.gradient.reason',
-  }),
-  Object.freeze({
-    id: 'customPatternFile',
-    labelKey: 'ribbon.hatch.create.custom_pattern',
-    reasonKey: 'ribbon.hatch.pending.edit_pattern_file',
-  }),
-  Object.freeze({
-    id: 'boundaries',
-    labelKey: 'ribbon.panel.hatch_boundaries',
-    reasonKey: 'hatch_edit.pending.boundaries.reason',
-  }),
-  Object.freeze({
-    id: 'annotative',
-    labelKey: 'ribbon.hatch.create.annotative',
-    reasonKey: 'ribbon.hatch.pending.annotative',
-  }),
-  Object.freeze({
-    id: 'preview',
-    labelKey: 'hatch_edit.pending.preview',
-    reasonKey: 'hatch_edit.pending.preview.reason',
-  }),
-  Object.freeze({
-    id: 'inheritProperties',
-    labelKey: 'ribbon.hatch.create.match_properties',
-    reasonKey: 'ribbon.hatch.pending.match_properties',
-  }),
+  'background',
+  'swatch',
+  'customPatternFile',
+  'double',
+  'relativeToPaperSpace',
+  'spacing',
+  'isoPenWidth',
+  'pickPoints',
+  'selectObjects',
+  'removeBoundaries',
+  'selectBoundaryObjects',
+  'annotative',
+  'inheritProperties',
+  'preview',
+  'clickToSetOrigin',
+  'defaultBoundaryExtents',
+  'storeDefaultOrigin',
+  'oneColor',
+  'twoColor',
+  'gradientColors',
+  'gradientShade',
+  'gradientPatterns',
+  'gradientCentered',
+  'gradientAngle',
+  'drawOrderBoundary',
+  'boundaryRetention',
+  'gapTolerance',
+  'boundarySet',
+].map(id => Object.freeze({
+  id,
+  labelKey: PENDING_LABEL_KEYS[id] ?? '',
+  reasonKey: 'hatch_edit.unavailable',
+})));
+
+/** The one short neutral sentence every unwritable control shows. */
+export const HATCH_EDIT_UNAVAILABLE_KEY = 'hatch_edit.unavailable';
+
+/** The short neutral sentence for a pattern-only field on a non-pattern fill. */
+export const HATCH_EDIT_PATTERN_ONLY_KEY = 'hatch_edit.pattern_only';
+
+/**
+ * The two result actions the dialog runs immediately (they are not draft
+ * fields: the host applies them as one transaction and the stored state changes).
+ */
+export const HATCH_EDIT_ACTIONS = Object.freeze({
+  recreateBoundary: 'HATCHEDIT RECREATEBOUNDARY',
+  separate: 'HATCHEDIT SEPARATE',
+});
+
+/** The two fill-variant commands the Gradient page drafts (`SOLID`/`GRADIENT`). */
+export const HATCH_EDIT_FILL_SWITCH = Object.freeze({
+  solid: 'HATCHEDIT SOLID',
+  gradient: 'HATCHEDIT GRADIENT',
 ]);
 
 /**
@@ -281,6 +354,16 @@ function parseHatchEdit(raw: unknown): CadHatchEditStatus | null {
     if (name === null || typeof block.twoColor !== 'boolean') return null;
     gradient = { name, twoColor: block.twoColor };
   }
+  // The origin row is additive and optional: a host that predates it omits the
+  // key and the dialog disables the origin controls, never inventing a value.
+  let patternOrigin: readonly [number, number] | null = null;
+  if (row.patternOrigin !== null && row.patternOrigin !== undefined) {
+    if (!Array.isArray(row.patternOrigin) || row.patternOrigin.length !== 2) return null;
+    const x = finiteNumber(row.patternOrigin[0]);
+    const y = finiteNumber(row.patternOrigin[1]);
+    if (x === null || y === null) return null;
+    patternOrigin = [x, y];
+  }
   return {
     entityId,
     layer,
@@ -293,6 +376,7 @@ function parseHatchEdit(raw: unknown): CadHatchEditStatus | null {
     color,
     transparency,
     gradient,
+    patternOrigin,
     loopCount,
     associative: row.associative,
   };
@@ -321,7 +405,25 @@ export interface HatchEditDraft {
   readonly color: HatchEditColorDraft;
   readonly transparency: HatchEditTransparencyDraft;
   readonly layer: string;
+  /** The fill-variant switch; `keep` = no write. */
+  readonly fill: HatchEditFillDraft;
+  /** `current` = write `ORIGIN 0 0`; `specified` = write the X/Y fields. */
+  readonly originMode: HatchEditOriginMode;
+  /** The specified origin as typed, hatch-plane coordinates. */
+  readonly originX: string;
+  readonly originY: string;
+  /** The draw-order action; `keep` = no write. */
+  readonly drawOrder: HatchEditDrawOrderDraft;
 }
+
+/** The fill variant the Gradient page drafts (`keep` writes nothing). */
+export type HatchEditFillDraft = 'keep' | 'solid' | 'gradient';
+
+/** Which origin the Hatch origin group drafts. */
+export type HatchEditOriginMode = 'current' | 'specified';
+
+/** The draw-order action the Options group drafts (`keep` writes nothing). */
+export type HatchEditDrawOrderDraft = 'keep' | 'front' | 'behind';
 
 /**
  * The colour draft.
@@ -364,7 +466,30 @@ export function hatchEditDraftFrom(edit: CadHatchEditStatus): HatchEditDraft {
     color,
     transparency,
     layer: edit.layer,
+    fill: 'keep',
+    originMode: edit.patternOrigin !== null
+      && (edit.patternOrigin[0] !== 0 || edit.patternOrigin[1] !== 0)
+      ? 'specified'
+      : 'current',
+    originX: edit.patternOrigin === null ? '' : decimal(edit.patternOrigin[0], 12),
+    originY: edit.patternOrigin === null ? '' : decimal(edit.patternOrigin[1], 12),
+    drawOrder: 'keep',
   };
+}
+
+/** Whether the origin controls have a real stored origin to seed from. */
+export function hatchEditOriginAvailable(edit: CadHatchEditStatus | null): boolean {
+  return edit !== null && edit.fill === 'pattern' && edit.patternOrigin !== null;
+}
+
+/** Whether `SEPARATE` has more than one stored loop to split. */
+export function hatchEditCanSeparate(edit: CadHatchEditStatus | null): boolean {
+  return edit !== null && edit.loopCount > 1;
+}
+
+/** Whether `RECREATEBOUNDARY` has at least one stored loop to trace. */
+export function hatchEditCanRecreate(edit: CadHatchEditStatus | null): boolean {
+  return edit !== null && edit.loopCount > 0;
 }
 
 /**
@@ -402,10 +527,13 @@ export interface HatchEditPlan {
  * The command lines that turn `current` into `draft`.
  *
  * Only changed fields produce a line, and only in the order the host's options
- * depend on each other: `PATTERN` replaces the fill (keeping the stored angle and
- * scale), then `PATTERNTYPE` records the chosen classification, then the pattern
- * properties, then the display/layer fields. A draft the grammar cannot express
- * yields a problem and **no** lines, so a partly-applied edit is impossible.
+ * depend on each other: a fill switch (`SOLID`/`GRADIENT`) first, then `PATTERN`
+ * replaces the fill (keeping the stored angle and scale), `PATTERNTYPE` records
+ * the chosen classification, the pattern properties and `ORIGIN` follow, then
+ * the style, display and draw-order fields, and the layer. Pattern-only lines
+ * are skipped when the target fill is not a pattern (the host refuses them by
+ * name). A draft the grammar cannot express yields a problem and **no** lines,
+ * so a partly-applied edit is impossible.
  */
 export function hatchEditPlan(
   current: CadHatchEditStatus,
@@ -413,7 +541,19 @@ export function hatchEditPlan(
 ): HatchEditPlan {
   const lines: string[] = [];
   const problems: HatchEditProblem[] = [];
-  const patternOnly = current.fill !== 'pattern';
+  // The fill switch travels first so the pattern/pattern-origin lines that
+  // follow can only be sent while the target fill is still a pattern.
+  if (draft.fill === 'solid' && current.fill !== 'solid') {
+    lines.push(HATCH_EDIT_FILL_SWITCH.solid);
+  } else if (draft.fill === 'gradient' && current.fill !== 'gradient') {
+    lines.push(HATCH_EDIT_FILL_SWITCH.gradient);
+  }
+  // Switching away from a pattern (to solid or gradient) makes the pattern-only
+  // options invalid for the host, so they are skipped with the old fill instead
+  // of producing a line the host refuses by name. There is no option to switch
+  // a solid/gradient fill back to a pattern, so `patternOnly` stays true for
+  // those fills.
+  const patternOnly = !(current.fill === 'pattern' && draft.fill === 'keep');
 
   const wantPattern = draft.pattern.trim();
   if (!patternOnly) {
@@ -457,6 +597,34 @@ export function hatchEditPlan(
         }
       }
     }
+    // `ORIGIN` is only drafted when the host reported the stored origin: an old
+    // host that omits the row keeps the controls disabled and writes nothing.
+    if (current.patternOrigin !== null) {
+      if (draft.originMode === 'current') {
+        const currentX = decimal(current.patternOrigin[0], 12);
+        const currentY = decimal(current.patternOrigin[1], 12);
+        if (currentX !== '0' || currentY !== '0') {
+          lines.push('HATCHEDIT ORIGIN 0 0');
+        }
+      } else {
+        const x = draft.originX.trim() === '' ? null : Number(draft.originX);
+        const y = draft.originY.trim() === '' ? null : Number(draft.originY);
+        if (x === null || y === null || !Number.isFinite(x) || !Number.isFinite(y)) {
+          problems.push({ field: 'origin', key: 'hatch_edit.error.origin' });
+        } else {
+          const spelledX = decimal(x, 12);
+          const spelledY = decimal(y, 12);
+          if (spelledX === '' || spelledY === '') {
+            problems.push({ field: 'origin', key: 'hatch_edit.error.origin' });
+          } else if (
+            decimal(current.patternOrigin[0], 12) !== spelledX
+            || decimal(current.patternOrigin[1], 12) !== spelledY
+          ) {
+            lines.push(`HATCHEDIT ORIGIN ${spelledX} ${spelledY}`);
+          }
+        }
+      }
+    }
   }
   if (draft.style !== current.style) {
     lines.push(`HATCHEDIT STYLE ${draft.style}`);
@@ -482,6 +650,11 @@ export function hatchEditPlan(
     }
   }
   const layer = draft.layer.trim();
+  if (draft.drawOrder === 'front') {
+    lines.push('HATCHEDIT DRAWORDER FRONT');
+  } else if (draft.drawOrder === 'behind') {
+    lines.push('HATCHEDIT DRAWORDER BEHIND');
+  }
   if (layer === '') {
     problems.push({ field: 'layer', key: 'hatch_edit.error.layer' });
   } else if (layer.toUpperCase() !== current.layer.toUpperCase()) {

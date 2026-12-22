@@ -133,6 +133,15 @@ fn associative_hatch(id: u128) -> DbEntity {
     entity
 }
 
+fn hatch_with_origin(id: u128, origin: [f64; 2]) -> DbEntity {
+    let mut entity = hatch(id, LayerId(0), SpaceId::Model, pattern_fill());
+    if let SemanticGeometry::Hatch(hatch) = &entity.geometry {
+        let updated = hatch.as_ref().clone().with_pattern_origin(origin);
+        entity.geometry = SemanticGeometry::Hatch(Box::new(updated));
+    }
+    entity
+}
+
 /// One drawing with the "WALLS" layer, a pattern hatch on it with an explicit
 /// colour/opacity, a second (paper) hatch and a non-hatch line.
 fn fixture() -> DrawingDatabase {
@@ -171,6 +180,9 @@ fn fixture() -> DrawingDatabase {
         .unwrap();
     builder.insert_entity(line(3)).unwrap();
     builder.insert_entity(associative_hatch(4)).unwrap();
+    builder
+        .insert_entity(hatch_with_origin(5, [1.5, -2.0]))
+        .unwrap();
     builder
         .set_entity_render_attributes(
             EntityId(1),
@@ -222,6 +234,11 @@ fn the_selected_pattern_hatch_projects_its_real_stored_fields() {
         "opacity 0.25 is 75 percent transparent, the TRANSPARENCY unit"
     );
     assert!(row.gradient.is_none(), "a pattern fill stores no gradient");
+    assert_eq!(
+        row.pattern_origin,
+        Some([0.0, 0.0]),
+        "a fresh pattern hatch starts at the rows' own origin"
+    );
     assert_eq!(row.loop_count, 1);
     assert!(!row.associative, "no association record is stored");
 }
@@ -246,12 +263,29 @@ fn a_gradient_hatch_projects_the_gradient_and_no_pattern_fields() {
     assert!(row.pattern.is_none(), "a gradient fill has no pattern name");
     assert!(row.scale.is_none());
     assert!(row.angle.is_none());
+    assert!(
+        row.pattern_origin.is_none(),
+        "a gradient fill has no pattern rows to displace"
+    );
     let gradient = row.gradient.expect("the stored gradient block");
     assert_eq!(gradient.name, "LINEAR");
     assert!(gradient.two_color);
     // The default entity display attributes: nothing explicit to report.
     assert_eq!(row.color, HatchEditColorRow::ByLayer);
     assert_eq!(row.transparency, HatchEditTransparencyRow::ByLayer);
+}
+
+#[test]
+fn a_pattern_hatch_projects_its_stored_phase_displacement() {
+    let drawing = fixture();
+    let row = selected_hatch_edit(&drawing, DocumentId(1), &[selected(5)])
+        .expect("one selected hatch projects");
+    assert_eq!(row.fill, HatchEditFillKind::Pattern);
+    assert_eq!(
+        row.pattern_origin,
+        Some([1.5, -2.0]),
+        "the wire carries the value HATCHEDIT ORIGIN writes back"
+    );
 }
 
 #[test]
