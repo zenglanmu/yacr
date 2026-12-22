@@ -253,7 +253,7 @@ test('the Credits page reads the real status author and stays read-only', async 
   assert.ok(credits.includes('documentProperties: status?.documentProperties ?? null'));
   assert.ok(credits.includes('modelInfoCredits({'));
   assert.ok(credits.includes('{view.author}'), 'the stored author string is rendered verbatim');
-  assert.ok(credits.includes('className="concept-model-info__credits-list"'));
+  assert.ok(credits.includes('className="concept-model-info__list concept-model-info__credits-list"'));
   assert.ok(credits.includes('className="concept-model-info__credits-author"'));
   assert.ok(credits.includes("concept.model_info.credits.loading"));
   assert.ok(credits.includes("concept.model_info.credits.no_document"));
