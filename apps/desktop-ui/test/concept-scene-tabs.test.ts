@@ -380,14 +380,18 @@ test('the Scene Tabs copy is bilingual and free of product or development wordin
   }
   assert.ok(zh['concept.scene_tabs.default_name'].includes('{n}'));
   assert.ok(en['concept.scene_tabs.default_name'].includes('{n}'));
-  // New production files avoid product branding and calendar-version names;
-  // the screenshot measurement is documented by the fixture's own source note.
+  // New production files avoid product branding and calendar-version names in
+  // their code and styles; comments may cite the fixture's own source note, so
+  // strip comments before checking what ships to the user.
+  const withoutComments = source => source
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/(^|[^:])\/\/[^\n]*/g, '$1');
   for (const path of [
     'domains/concept/ConceptSceneTabs.tsx',
     'domains/concept/scene-tabs.ts',
     'domains/concept/concept-scene-tabs.css',
   ]) {
-    const source = await readModule(path);
-    assert.doesNotMatch(source, /SketchUp|Trimble|2026|2027/, path);
+    const code = withoutComments(await readModule(path));
+    assert.doesNotMatch(code, /SketchUp|Trimble|2026|2027|未建模|尚未实现|not implemented/i, path);
   }
 });
