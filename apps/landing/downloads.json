@@ -22,6 +22,11 @@
       "file": "app-universal-release.apk",
       "size": 145037579,
       "sha256": "eed93664c936112811ebb9a23bc22684138739d046abb1af954052c095014bd6"
+    },
+    "ios": {
+      "file": "Yacr-0.1.25-ios-release-unsigned.ipa",
+      "size": 86483256,
+      "sha256": "8cd5547ebf798a26311ccfbbc7f5f588cee2a178a733d62a865c30f3fe36ecae"
     }
   }
 }

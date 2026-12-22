@@ -36,6 +36,7 @@ KNOWN_ASSETS = {
     "windows": ("yacr-0.1.25-windows-x86_64.zip", 133195907),
     "macos": ("yacr-0.1.25-macos-universal.tar.gz", 197992239),
     "android": ("app-universal-release.apk", 145037579),
+    "ios": ("Yacr-0.1.25-ios-release-unsigned.ipa", 86483256),
 }
 
 # The page shows five genuine product screenshots (one hero plate plus a
