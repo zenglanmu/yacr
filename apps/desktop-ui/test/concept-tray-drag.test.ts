@@ -115,9 +115,14 @@ test('moveConceptTrayPanel moves one slot and clamps at the ends', () => {
   assert.equal(moveConceptTrayPanel('concept.fog', 1), true);
   assert.deepEqual([...conceptTrayPanelIds()], DEFAULT_IDS);
 
+  // fog is not the last panel: it can move down again and back up.
+  assert.equal(moveConceptTrayPanel('concept.fog', 1), true);
+  assert.equal(moveConceptTrayPanel('concept.fog', -1), true);
+  assert.deepEqual([...conceptTrayPanelIds()], DEFAULT_IDS);
+
   const settled = conceptTrayLayoutSnapshot();
-  assert.equal(moveConceptTrayPanel('concept.fog', 1), false);
-  assert.equal(moveConceptTrayPanel('concept.shadows', -1), false);
+  assert.equal(moveConceptTrayPanel('concept.outliner', 1), false);
+  assert.equal(moveConceptTrayPanel('concept.entity_info', -1), false);
   assert.equal(conceptTrayLayoutSnapshot(), settled);
   restoreDefaults();
 });
