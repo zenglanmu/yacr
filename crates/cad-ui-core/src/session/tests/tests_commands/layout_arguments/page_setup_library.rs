@@ -102,6 +102,7 @@ pub(crate) fn a_layout_named_like_a_verb_is_still_addressable_when_quoted() {
             },
             scale: None,
             rotation: PlotRotation::None,
+            plot_type: None,
         },
         "a quoted first token is always a layout name, never a verb"
     );
@@ -116,6 +117,7 @@ pub(crate) fn a_layout_named_like_a_verb_is_still_addressable_when_quoted() {
             },
             scale: None,
             rotation: PlotRotation::None,
+            plot_type: None,
         }
     );
     assert_eq!(
@@ -129,6 +131,7 @@ pub(crate) fn a_layout_named_like_a_verb_is_still_addressable_when_quoted() {
             },
             scale: None,
             rotation: PlotRotation::None,
+            plot_type: None,
         }
     );
 }

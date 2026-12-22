@@ -85,6 +85,7 @@ interface EditingState {
   readonly layout: string;
   readonly setupName: string | null;
   readonly initialDraft: PageSetupDraft | null;
+  readonly initialPlotType: string | null;
 }
 
 function menuItem(
@@ -501,7 +502,7 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
         kind: 'named',
         layout: model.captureLayout ?? '',
         setupName: namedSelection.name,
-        initialDraft: pageSetupLibraryDraft(entry),
+        initialDraft: pageSetupLibraryDraft(entry), initialPlotType: entry.plotType,
       });
       return;
     }
@@ -510,7 +511,7 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
       kind: 'layout',
       layout: model.selected.name,
       setupName: null,
-      initialDraft: null,
+      initialDraft: null, initialPlotType: null,
     });
   }
 
@@ -532,6 +533,7 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
       layout: targetLayout,
       setupName: name,
       initialDraft: newPageSetupInitialDraft(shell.status, library, base, targetLayout),
+      initialPlotType: base.kind === 'named' ? (pageSetupLibraryEntry(library, base.entryName)?.plotType ?? null) : null,
     });
   }
 
@@ -976,6 +978,7 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
           initialLayout={editing.layout}
           setupName={editing.setupName}
           initialDraft={editing.initialDraft}
+          initialPlotType={editing.initialPlotType}
           namedTarget={editing.kind === 'named'}
           deviceName={editingNamed?.deviceName ?? null}
           plotStyleSheet={editingNamed?.plotStyleSheet ?? null}

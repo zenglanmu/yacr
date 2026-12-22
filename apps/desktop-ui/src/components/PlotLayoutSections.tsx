@@ -29,6 +29,12 @@ import {
 import type { PlotPaperPreviewGeometry } from '../cad/plot-paper-catalog.ts';
 import type { PlotOrientation } from '../cad/plot-dialog.ts';
 import type { PageSetupDraft } from '../cad/page-setup.ts';
+import {
+  PLOT_AREA_OPTIONS,
+  plotAreaFromToken,
+  plotAreaOptionEnabled,
+} from '../cad/plot-area.ts';
+import type { PlotAreaKind } from '../cad/plot-area.ts';
 
 /** The stored paper facts the shared preview and size groups render. */
 export interface PlotPaperView {
@@ -411,11 +417,22 @@ export function PlotPaperSizeSection({ idPrefix, paper, binding }: PlotPaperSize
 
 export interface PlotPlotAreaSectionProps {
   readonly idPrefix: string;
-  readonly whatToPlotKey: string;
+  readonly plotType: PlotAreaKind | null;
+  readonly enabled: boolean;
+  readonly pendingKey?: string | null;
+  readonly onChange: (kind: PlotAreaKind) => void;
 }
 
-export function PlotPlotAreaSection({ idPrefix, whatToPlotKey }: PlotPlotAreaSectionProps) {
+export function PlotPlotAreaSection({
+  idPrefix,
+  plotType,
+  enabled,
+  pendingKey = null,
+  onChange,
+}: PlotPlotAreaSectionProps) {
   const { t } = useI18n();
+  const disabled = !enabled || plotType === null;
+  const disabledTitle = t(pendingKey ?? PLOT_UNAVAILABLE_KEY);
   return (
     <section
       className="plot-dialog__group"
@@ -432,10 +449,28 @@ export function PlotPlotAreaSection({ idPrefix, whatToPlotKey }: PlotPlotAreaSec
         <select
           id={`${idPrefix}-what-to-plot`}
           className="plot-dialog__control"
-          disabled
-          title={t(PLOT_UNAVAILABLE_KEY)}
+          value={plotType ?? ''}
+          disabled={disabled}
+          title={disabled ? disabledTitle : undefined}
+          data-testid={`${idPrefix}-what-to-plot`}
+          onChange={event => {
+            const next = plotAreaFromToken(event.target.value);
+            if (next !== null && plotAreaOptionEnabled(next)) onChange(next);
+          }}
         >
-          <option>{t(whatToPlotKey)}</option>
+          {plotType === null ? (
+            <option value="" disabled>{disabledTitle}</option>
+          ) : null}
+          {PLOT_AREA_OPTIONS.map(option => (
+            <option
+              key={option.id}
+              value={option.id}
+              disabled={!option.enabled}
+              title={!option.enabled ? t(PLOT_UNAVAILABLE_KEY) : undefined}
+            >
+              {t(option.labelKey)}
+            </option>
+          ))}
         </select>
       </div>
     </section>

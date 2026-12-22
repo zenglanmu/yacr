@@ -25,7 +25,6 @@ import { useConfirmDialogFocus } from './confirm-focus.ts';
 import {
   initialPageSetupLayout,
   pageSetupChanged,
-  pageSetupCommand,
   pageSetupDraft,
   pageSetupFieldErrorKey,
   pageSetupLayoutErrorKey,
@@ -34,6 +33,14 @@ import {
 } from '../cad/page-setup.ts';
 import type { PageSetupDraft } from '../cad/page-setup.ts';
 import { pageSetupModifyCommand } from '../cad/page-setup-binding.ts';
+import {
+  pageSetupCommandWithPlotArea,
+  plotAreaFromToken,
+  plotAreaSelectionChanged,
+  plotPrintableInset,
+  plotTypeFromStatus,
+} from '../cad/plot-area.ts';
+import type { PlotAreaKind } from '../cad/plot-area.ts';
 import {
   PAGE_SETUP_OPTION_ROWS,
   PLOT_UNAVAILABLE_KEY,
@@ -63,6 +70,8 @@ export interface PageSetupDialogProps {
   readonly setupName?: string | null;
   /** Initial values for a new named setup (the chosen `Start with` base). */
   readonly initialDraft?: PageSetupDraft | null;
+  /** Initial plot area for a new named setup from a named base, or `null`. */
+  readonly initialPlotType?: string | null;
   /** When set, OK also captures the written layout values under this name. */
   readonly saveAs?: string | null;
   /** Called after a new named setup was written and saved. */
@@ -84,6 +93,7 @@ export function PageSetupDialog({
   initialLayout = null,
   setupName = null,
   initialDraft = null,
+  initialPlotType = null,
   saveAs = null,
   onSaved = null,
   namedTarget = false,
@@ -99,6 +109,8 @@ export function PageSetupDialog({
       : initialPageSetupLayout(shell.status)
   ));
   const [draft, setDraft] = useState<PageSetupDraft | null>(() => initialDraft);
+  const initialArea = plotAreaFromToken(initialPlotType);
+  const [areaDraft, setAreaDraft] = useState<PlotAreaKind | null>(() => initialArea);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [applied, setApplied] = useState(false);
@@ -111,6 +123,9 @@ export function PageSetupDialog({
   const selectedLayout = layouts.find(layout => layout.name === selected) ?? null;
   const paper = selectedLayout?.paper ?? null;
   const values = draft ?? (paper ? pageSetupDraft(paper) : null);
+  const storedPlotType = named ? initialArea : plotTypeFromStatus(paper);
+  const shownPlotType = areaDraft ?? storedPlotType;
+  const areaChanged = !named && plotAreaSelectionChanged(storedPlotType, shownPlotType);
   const layoutError = named || !selectedLayout ? null : pageSetupLayoutErrorKey(selectedLayout.name);
   const fieldErrors = values ? {
     paperName: pageSetupFieldErrorKey('paperName', values.paperName),
@@ -123,10 +138,18 @@ export function PageSetupDialog({
     ?? fieldErrors?.paperName ?? fieldErrors?.width ?? fieldErrors?.height
     ?? fieldErrors?.scale ?? fieldErrors?.rotation ?? null;
   const changed = named ? false : paper && values && firstErrorKey === null
-    ? pageSetupChanged(paper, values) === true
+    ? pageSetupChanged(paper, values) === true || areaChanged
     : false;
   const disabled = busy || !hasDocument || (!named && !selectedLayout) || values === null;
   const editable = !disabled;
+  const plotAreaEnabled = !named && editable && storedPlotType !== null;
+  const plotAreaPendingKey = named
+    ? 'plot_dialog.unavailable'
+    : !hasDocument || (!named && selectedLayout === null) || values === null
+      ? 'plot_dialog.pending.no_page_setup'
+      : storedPlotType === null
+        ? 'plot_dialog.unavailable'
+        : null;
   const setupDisplayName = setupName !== null && setupName.trim() !== ''
     ? setupName
     : t('page_setup.name_none');
@@ -144,6 +167,7 @@ export function PageSetupDialog({
     if (lastSelectedRef.current === selected) return;
     lastSelectedRef.current = selected;
     setDraft(null);
+    setAreaDraft(null);
     setError(null);
     setApplied(false);
   }, [selected, named]);
@@ -169,7 +193,12 @@ export function PageSetupDialog({
       ? pageSetupModifyCommand(setupName, values)
       : selectedLayout === null
         ? null
-        : pageSetupCommand(selectedLayout.name, values);
+        : pageSetupCommandWithPlotArea(
+          selectedLayout.name,
+          values,
+          storedPlotType,
+          shownPlotType,
+        );
     if (line === null) {
       setError(t(named ? 'page_setup.error.name' : 'page_setup.error.paper_name'));
       return;
@@ -187,7 +216,10 @@ export function PageSetupDialog({
     try {
       await shell.submitCommand(line);
       if (saveLine !== null) await shell.submitCommand(saveLine);
-      if (!named) setDraft(null);
+      if (!named) {
+        setDraft(null);
+        setAreaDraft(null);
+      }
       setApplied(true);
       if (saveLine !== null || named) onSaved?.();
     } catch (reason) {
@@ -201,7 +233,12 @@ export function PageSetupDialog({
   const device = named ? deviceName : paper?.plotDevice ?? null;
   const plotStyle = named ? plotStyleSheet : paper?.plotStyle ?? null;
   const paperView = !named && paper !== null
-    ? { width: paper.width, height: paper.height, label: plotPaperLabel(paper) }
+    ? {
+      width: paper.width,
+      height: paper.height,
+      label: plotPaperLabel(paper),
+      printableInset: plotPrintableInset(paper.margins),
+    }
     : values !== null
       ? {
           width: Number(values.width),
@@ -289,7 +326,17 @@ export function PageSetupDialog({
                 binding={{ values, enabled: editable, onChange: updateField }}
               />
 
-              <PlotPlotAreaSection idPrefix="page-setup" whatToPlotKey="plot_dialog.value.layout" />
+              <PlotPlotAreaSection
+                idPrefix="page-setup"
+                plotType={shownPlotType}
+                enabled={plotAreaEnabled}
+                pendingKey={plotAreaPendingKey}
+                onChange={kind => {
+                  setAreaDraft(kind);
+                  setError(null);
+                  setApplied(false);
+                }}
+              />
 
               <PlotPlotOffsetSection idPrefix="page-setup" />
 

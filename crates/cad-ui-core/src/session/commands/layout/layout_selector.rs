@@ -396,7 +396,7 @@ fn parse_name(text: &str) -> Option<String> {
 }
 
 /// Parse one `PAGESETUP <layout> <paper> <width> <height> [<num>:<den>]
-/// [0|90|180|270]` argument.
+/// [0|90|180|270] [AREA <kind>]` argument.
 ///
 /// `<layout>` and `<paper>` are names: one token, or a double-quoted name when
 /// it contains spaces (a printed paper name such as
@@ -404,7 +404,11 @@ fn parse_name(text: &str) -> Option<String> {
 /// height are millimetres and must be finite and `> 0`. The optional scale is
 /// `<num>:<den>` with two finite positive components; omitted means the `1:1`
 /// default (`None`). The optional rotation is one of the four typed quarter
-/// turns; omitted means [`PlotRotation::None`].
+/// turns; omitted means [`PlotRotation::None`]. The optional trailing
+/// `AREA <kind>` names the plot area (`display`, `extents`, `limits`, `view`,
+/// `window` or `layout`, case-insensitive) and must be the last option; a
+/// missing/invalid/duplicated `AREA` is the stable `pagesetup.invalid_area`
+/// grammar refusal.
 pub fn parse_pagesetup_argument(argument: &str) -> Result<LayoutPayload, String> {
     // A **library** operation is spelled as the first word of the same selector,
     // so the named page-setup library needs no second command id:
@@ -443,10 +447,11 @@ pub fn parse_pagesetup_argument(argument: &str) -> Result<LayoutPayload, String>
         )
     })?;
     let tokens: Vec<&str> = rest.split_whitespace().collect();
-    if !(2..=4).contains(&tokens.len()) {
+    if tokens.len() < 2 {
         return Err(invalid(
             "pagesetup",
-            "PAGESETUP needs <layout> <paper> <width> <height> [<num>:<den>] [0|90|180|270]",
+            "PAGESETUP needs <layout> <paper> <width> <height> [<num>:<den>] [0|90|180|270] \
+             [AREA <layout|extents|limits|view|window|display>]",
         ));
     }
     let number = |text: &str| {
@@ -467,7 +472,34 @@ pub fn parse_pagesetup_argument(argument: &str) -> Result<LayoutPayload, String>
     }
     let mut scale = None;
     let mut rotation: Option<PlotRotation> = None;
-    for token in &tokens[2..] {
+    let mut plot_type: Option<PlotType> = None;
+    let mut index = 2;
+    while index < tokens.len() {
+        let token = tokens[index];
+        if token.eq_ignore_ascii_case("AREA") {
+            if plot_type.is_some() {
+                return Err(
+                    "pagesetup.invalid_area: PAGESETUP takes at most one AREA <kind> option".into(),
+                );
+            }
+            let Some(kind) = tokens.get(index + 1) else {
+                return Err(
+                    "pagesetup.invalid_area: PAGESETUP AREA needs one of layout, extents, \
+                     limits, view, window or display"
+                        .into(),
+                );
+            };
+            if index + 2 != tokens.len() {
+                return Err(
+                    "pagesetup.invalid_area: PAGESETUP AREA takes one kind and must be the \
+                     last option"
+                        .into(),
+                );
+            }
+            plot_type = Some(parse_pagesetup_area(*kind)?);
+            index += 2;
+            continue;
+        }
         if token.contains(':') {
             if scale.is_some() {
                 return Err(invalid(
@@ -485,6 +517,7 @@ pub fn parse_pagesetup_argument(argument: &str) -> Result<LayoutPayload, String>
             }
             rotation = Some(parse_pagesetup_rotation(token)?);
         }
+        index += 1;
     }
     Ok(LayoutPayload::PageSetup {
         layout,
@@ -495,7 +528,24 @@ pub fn parse_pagesetup_argument(argument: &str) -> Result<LayoutPayload, String>
         },
         scale,
         rotation: rotation.unwrap_or(PlotRotation::None),
+        plot_type,
     })
+}
+/// Parse one `PAGESETUP AREA <kind>` value, case-insensitively.
+pub(crate) fn parse_pagesetup_area(text: &str) -> Result<PlotType, String> {
+    match text.to_ascii_lowercase().as_str() {
+        "display" => Ok(PlotType::LastScreenDisplay),
+        "extents" => Ok(PlotType::Extents),
+        "limits" => Ok(PlotType::Limits),
+        "view" => Ok(PlotType::View),
+        "window" => Ok(PlotType::Window),
+        "layout" => Ok(PlotType::Layout),
+        _ => Err(format!(
+            "pagesetup.invalid_area: {:?} is not a PAGESETUP plot area; expected layout, \
+             extents, limits, view, window or display",
+            text
+        )),
+    }
 }
 /// Parse the optional `PAGESETUP <num>:<den>` scale: two finite positive parts.
 pub(crate) fn parse_pagesetup_scale(text: &str) -> Result<(f64, f64), String> {

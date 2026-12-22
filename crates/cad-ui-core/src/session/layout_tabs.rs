@@ -64,6 +64,24 @@ pub struct CadLayoutPaperStatus {
     /// none. Read-only provenance: no pen assignments are applied.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub plot_style: Option<String>,
+    /// Stored plot area kind (`display`, `extents`, `limits`, `view`, `window`
+    /// or `layout`), omitted when an older host reports none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub plot_type: Option<String>,
+    /// Stored unprintable margins in the paper's own units, omitted when an
+    /// older host reports none. The zero default is the real fallback-page row.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub margins: Option<CadPlotMargins>,
+}
+
+/// The stored unprintable margins of one paper layout (`paper.margins`).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CadPlotMargins {
+    pub left: f64,
+    pub top: f64,
+    pub right: f64,
+    pub bottom: f64,
 }
 
 /// One title-block text field on the status wire.

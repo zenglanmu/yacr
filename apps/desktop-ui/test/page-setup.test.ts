@@ -147,7 +147,10 @@ test('the Page Setup dialog mounts through the shared chrome surface and keys ex
   assert.ok(dialog.includes('data-testid="page-setup"'));
   assert.ok(dialog.includes('useConfirmDialogFocus('));
   assert.ok(dialog.includes('pageSetupLayouts(shell.status)'));
-  assert.ok(dialog.includes('pageSetupCommand(selectedLayout.name, values)'));
+  assert.ok(dialog.includes('pageSetupCommandWithPlotArea('));
+  assert.ok(dialog.includes('selectedLayout.name,'));
+  assert.ok(dialog.includes('storedPlotType,'));
+  assert.ok(dialog.includes('shownPlotType,'));
   assert.ok(dialog.includes('await shell.submitCommand(line)'));
   assert.ok(dialog.includes("import './plot-dialog.css'"));
   assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(dialog), false, 'no hardcoded CJK');

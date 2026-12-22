@@ -6,7 +6,7 @@
 //! switches space, or performs the one-transaction layout/viewport write
 //! documented in [`crate::command_id::layout`].
 
-use cad_db::PlotRotation;
+use cad_db::{PlotRotation, PlotType};
 use cad_domain::Point3;
 
 /// One typed layout / viewport command input.
@@ -64,7 +64,8 @@ pub enum LayoutPayload {
         arrangement: Option<String>,
         unavailable: Vec<UnavailableWizardStep>,
     },
-    /// `PAGESETUP <layout> <paper> <width> <height> [<num>:<den>] [0|90|180|270]`:
+    /// `PAGESETUP <layout> <paper> <width> <height> [<num>:<den>] [0|90|180|270]
+    /// [AREA <kind>]`:
     /// write one authored page setup for an existing layout as one revision and
     /// one undo step.
     ///
@@ -72,12 +73,16 @@ pub enum LayoutPayload {
     /// double-quoted name when it contains spaces (a printed paper name such as
     /// `"ISO A4 (210.00 x 297.00 MM)"` is a real stored value). The width/height
     /// are millimetres. `scale` is `None` for the default `1:1`; rotation is one
-    /// of the four typed quarter turns.
+    /// of the four typed quarter turns. `plot_type` is the optional trailing
+    /// `AREA <layout|extents|limits|view|window|display>`: when absent the
+    /// existing record's plot area is preserved (`PlotType::Layout` for a new
+    /// record), and the existing record's margins are always preserved.
     PageSetup {
         layout: String,
         paper: PaperSetup,
         scale: Option<(f64, f64)>,
         rotation: PlotRotation,
+        plot_type: Option<PlotType>,
     },
     /// `PSETUPIN <source-layout> <target-layout>`: copy a **stored** page setup
     /// from one layout of this drawing to another (same-drawing copy).

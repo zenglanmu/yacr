@@ -56,6 +56,8 @@ import {
 import { pdfOptionsEntry } from '../cad/pdf-options.ts';
 import { pageSetupLibraryNameToken, readPageSetupLibrary } from '../cad/page-setup.ts';
 import type { PageSetupDraft, PageSetupLibrary } from '../cad/page-setup.ts';
+import { plotAreaFromToken, plotAreaSelectionChanged } from '../cad/plot-area.ts';
+import type { PlotAreaKind } from '../cad/plot-area.ts';
 import { openPlotStyleTableFromPlot } from '../chrome/surfaces.ts';
 import './plot-dialog.css';
 
@@ -138,7 +140,10 @@ export function PlotDialog({ onClose }: PlotDialogProps) {
     () => plotDialogModel(shell.status),
     [shell.status?.documentLabel, shell.status?.loading, shell.status?.activeSpace, shell.status?.layouts],
   );
-  const controls = useMemo(() => plotDialogControls(model), [model.editable]);
+  const controls = useMemo(
+    () => plotDialogControls(model),
+    [model.editable, model.plotType],
+  );
   // The PDF Options sub-dialog. PLOT really writes a vector file (.svg/.pdf), so
   // the entry follows a ready drawing rather than the official Plot-to-file
   // checkbox; the dialog reports the PDF target read-only.
@@ -151,6 +156,9 @@ export function PlotDialog({ onClose }: PlotDialogProps) {
   // write clears the draft so the fields re-project from `cad_status` (the host
   // stays the authority for what was stored).
   const [draft, setDraft] = useState<PageSetupDraft | null>(null);
+  // `null` means "show the stored plot area"; a selection is only remembered
+  // once the user actually picks one, so an unchanged write stays the old line.
+  const [areaDraft, setAreaDraft] = useState<PlotAreaKind | null>(null);
   const [busy, setBusy] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [applied, setApplied] = useState(false);
@@ -162,8 +170,13 @@ export function PlotDialog({ onClose }: PlotDialogProps) {
   const canOk = plotOkAllowed(shell.status, shellBusy);
   const values = draft ?? plotDialogDraft(model);
   const firstErrorKey = values === null ? null : plotDraftError(model, values);
-  const changed = values === null ? false : plotDraftChanged(model, values) === true;
-  const applyCommand = values === null ? null : plotApplyCommand(model, values);
+  const shownPlotType = areaDraft ?? model.plotType;
+  const areaChanged = plotAreaSelectionChanged(model.plotType, shownPlotType);
+  const changed = values !== null
+    && (plotDraftChanged(model, values) === true || areaChanged);
+  const applyCommand = values === null
+    ? null
+    : plotApplyCommand(model, values, shownPlotType);
   const canApply = controls.paperSize.enabled && changed && firstErrorKey === null
     && !shellBusy && applyCommand !== null;
   // The drawing's named page setups: `null` until the host read answers, or when
@@ -199,6 +212,7 @@ export function PlotDialog({ onClose }: PlotDialogProps) {
     setSelectedSetup(name === '' ? null : name);
     const picked = pageSetup.options.find(option => option.value === name)?.entry ?? null;
     setDraft(plotPageSetupDraft(picked));
+    setAreaDraft(picked === null ? null : plotAreaFromToken(picked.plotType));
   }
 
   /** `Add...`: capture this layout's stored page setup under a name. */
@@ -281,6 +295,7 @@ export function PlotDialog({ onClose }: PlotDialogProps) {
     if (applyCommand === null || !changed) return false;
     await shell.submitCommand(applyCommand);
     setDraft(null);
+    setAreaDraft(null);
     // The layout stores the values, not the name: once they are written the
     // dropdown returns to `<None>` instead of implying a binding this build has
     // no way to persist (see `PlotDialogModel.pageSetupName`).
@@ -346,9 +361,9 @@ export function PlotDialog({ onClose }: PlotDialogProps) {
     : null;
   const shownOrientation = rotationNumber === null ? null : plotOrientation(rotationNumber);
   const upsideDown = rotationNumber === null ? false : plotUpsideDown(rotationNumber);
-  const whatToPlotKey = model.space?.kind === 'paper'
-    ? 'plot_dialog.value.layout'
-    : 'plot_dialog.value.display';
+  const paperView = model.paper === null
+    ? null
+    : { ...model.paper, printableInset: model.printableInset };
   const alertText = error ?? (firstErrorKey !== null ? t(firstErrorKey) : null);
   const statusText = applied
     ? t('plot_dialog.applied')
@@ -462,7 +477,7 @@ export function PlotDialog({ onClose }: PlotDialogProps) {
               <PlotPrinterSection
                 idPrefix="plot-dialog"
                 device={model.plotDevice}
-                paper={model.paper}
+                paper={paperView}
                 values={values}
                 plotToFile={controls.plotToFile}
                 pdfEntry={pdfEntry.visible
@@ -476,7 +491,7 @@ export function PlotDialog({ onClose }: PlotDialogProps) {
 
               <PlotPaperSizeSection
                 idPrefix="plot-dialog"
-                paper={model.paper}
+                paper={paperView}
                 binding={{ values, enabled: controls.paperSize.enabled, onChange: updateField }}
               />
 
@@ -526,7 +541,17 @@ export function PlotDialog({ onClose }: PlotDialogProps) {
                 </div>
               </section>
 
-              <PlotPlotAreaSection idPrefix="plot-dialog" whatToPlotKey={whatToPlotKey} />
+              <PlotPlotAreaSection
+                idPrefix="plot-dialog"
+                plotType={shownPlotType}
+                enabled={controls.plotArea.enabled}
+                pendingKey={controls.plotArea.pendingKey}
+                onChange={kind => {
+                  setAreaDraft(kind);
+                  setError(null);
+                  setApplied(false);
+                }}
+              />
 
               <PlotPlotOffsetSection idPrefix="plot-dialog" />
 

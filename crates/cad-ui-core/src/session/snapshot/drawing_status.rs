@@ -120,6 +120,13 @@ impl CadSession {
                             provenance: provenance.to_string(),
                             plot_device: plot.device_name,
                             plot_style: plot.plot_style_sheet,
+                            plot_type: Some(cad_db::plot_type_token(plot.plot_type).to_string()),
+                            margins: Some(CadPlotMargins {
+                                left: plot.margins.left,
+                                top: plot.margins.top,
+                                right: plot.margins.right,
+                                bottom: plot.margins.bottom,
+                            }),
                         })
                     })
                     .collect()

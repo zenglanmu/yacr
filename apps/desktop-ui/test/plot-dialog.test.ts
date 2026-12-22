@@ -138,6 +138,8 @@ test('the model derives the title space, paper label, plot scale and orientation
   assert.equal(none.editable, false);
   assert.equal(none.plotDevice, null);
   assert.equal(none.plotStyle, null);
+  assert.equal(none.plotType, null);
+  assert.equal(none.printableInset, null);
   assert.equal(plotDialogSpace(null), null);
   assert.equal(plotDialogTarget(null), null);
   assert.equal(plotDialogHasDocument(status()), true);
@@ -166,6 +168,8 @@ test('the model derives the title space, paper label, plot scale and orientation
   assert.equal(model.editable, false);
   assert.equal(model.plotDevice, null);
   assert.equal(model.plotStyle, null);
+  assert.equal(model.plotType, null);
+  assert.equal(model.printableInset, null);
   assert.equal(plotDialogDraft(model), null, 'no sheet means no draft to edit');
 
   // Paper space uses the active layout's own name and its own paper (never the
@@ -205,6 +209,8 @@ test('the model derives the title space, paper label, plot scale and orientation
   assert.equal(bare.orientation, null);
   assert.equal(bare.upsideDown, false);
   assert.equal(bare.editable, false);
+  assert.equal(bare.plotType, null);
+  assert.equal(bare.printableInset, null);
 
   // A current layout whose page setup the host did not report cannot be edited
   // either: an empty draft would have to invent the stored values.
@@ -215,6 +221,8 @@ test('the model derives the title space, paper label, plot scale and orientation
   assert.equal(noRecord.paper, null);
   assert.equal(noRecord.upsideDown, false);
   assert.equal(noRecord.editable, false);
+  assert.equal(noRecord.plotType, null);
+  assert.equal(noRecord.printableInset, null);
 
   // Orientation mapping: only the four quarter turns are modelled.
   assert.equal(plotOrientation(0), 'portrait');
@@ -292,6 +300,10 @@ test('paper, scale and rotation are editable and write the real PAGESETUP', () =
   assert.deepEqual(controls.scaleLineweights, {
     enabled: false, pendingKey: 'plot_dialog.pending.scale_lineweights',
   });
+  assert.deepEqual(controls.plotArea, {
+    enabled: false,
+    pendingKey: 'plot_dialog.unavailable',
+  });
 
   // Model space (or a layout with no reported record) has no write target: the
   // page-setup fields are pending with the short unavailable reason.
@@ -299,7 +311,7 @@ test('paper, scale and rotation are editable and write the real PAGESETUP', () =
     layouts: [{ ...LAYOUT_A4, paper: null }], activeSpace: { kind: 'paper', id: 1 },
   }))]) {
     const pending = plotDialogControls(readOnly);
-    for (const control of [pending.paperSize, pending.scale, pending.orientation, pending.upsideDown]) {
+    for (const control of [pending.paperSize, pending.scale, pending.orientation, pending.upsideDown, pending.plotArea]) {
       assert.deepEqual(control, {
         enabled: false, pendingKey: 'plot_dialog.pending.no_page_setup',
       });
@@ -676,6 +688,9 @@ test('the dialog mounts through the shared surface with portal, modal and focus 
   // red printable boundary only appears from real inset data.
   const preview = slice(sections, 'function PaperPreview', 'export function PlotPrinterSection');
   assert.ok(sections.includes('plotPaperPreviewGeometry('));
+  assert.ok(sections.includes(
+    'plotPaperPreviewGeometry(previewWidth, previewHeight, paper.printableInset ?? null)',
+  ));
   assert.ok(preview.includes('<svg'));
   assert.ok(preview.includes('viewBox="0 0 96 88"'));
   assert.ok(preview.includes('aria-hidden="true"'));
@@ -709,7 +724,7 @@ test('the dialog mounts through the shared surface with portal, modal and focus 
   // claimed by the local selector), while the page-setup write goes through the
   // shared command funnel exactly like the Page Setup form.
   assert.ok(dialog.includes('await shell.submitCommand(applyCommand)'));
-  assert.ok(dialog.includes('plotApplyCommand(model, values)'));
+  assert.ok(dialog.includes('plotApplyCommand(model, values, shownPlotType)'));
   assert.ok(dialog.includes('plotDraftChanged(model, values)'));
   assert.ok(dialog.includes('plotDraftError(model, values)'));
   assert.ok(dialog.includes('plotDialogDraft(model)'));
@@ -785,17 +800,31 @@ test('the dialog mounts through the shared surface with portal, modal and focus 
   assert.equal(printer.includes('onChange'), false);
   assert.equal(printer.includes('defaultChecked'), false);
 
-  // Every remaining unmodelled group renders disabled controls with no handlers.
+  // Plot offset and Shaded viewport options remain disabled controls with no
+  // handlers; Plot area now edits the real stored `plot_type`.
   const plotArea = slice(sections, 'export function PlotPlotAreaSection', 'export interface PlotPlotOffsetSectionProps');
   const plotOffset = slice(sections, 'export function PlotPlotOffsetSection', 'export interface PlotScaleSectionProps');
   const shaded = slice(sections, 'export function PlotShadedSection', 'export interface PlotOrientationSectionProps');
-  for (const [name, block] of [['plot area', plotArea], ['plot offset', plotOffset], ['shaded', shaded]]) {
+  for (const [name, block] of [['plot offset', plotOffset], ['shaded', shaded]]) {
     assert.ok(block.length > 0, name);
     assert.ok(block.includes('disabled'), `${name} has disabled controls`);
     assert.equal(block.includes('onClick'), false, `${name} has no clickable pending control`);
     assert.equal(block.includes('onChange'), false, `${name} has no writable pending control`);
     assert.equal(block.includes('defaultChecked'), false, `${name} has no fake checked default`);
   }
+  assert.ok(plotArea.includes('PLOT_AREA_OPTIONS.map'));
+  assert.ok(plotArea.includes('plotAreaFromToken'));
+  assert.ok(plotArea.includes('plotAreaOptionEnabled'));
+  assert.ok(plotArea.includes('disabled={disabled}'));
+  assert.ok(plotArea.includes('disabled={!option.enabled}'));
+  assert.ok(plotArea.includes('onChange={event =>'));
+  assert.ok(plotArea.includes('data-testid={`${idPrefix}-what-to-plot`}'));
+  assert.ok(plotArea.includes("t(option.labelKey)"));
+  assert.ok(dialog.includes('plotType={shownPlotType}'));
+  assert.ok(dialog.includes('enabled={controls.plotArea.enabled}'));
+  assert.ok(dialog.includes('setAreaDraft(kind)'));
+  assert.ok(dialog.includes('printableInset: model.printableInset'));
+  assert.ok(dialog.includes('paper={paperView}'));
 
   const css = await readModule('components/plot-dialog.css');
   assert.ok(css.includes('.plot-dialog__backdrop'));
