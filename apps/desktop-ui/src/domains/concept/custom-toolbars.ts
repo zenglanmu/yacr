@@ -89,6 +89,43 @@ export function customToolbarToolItem(id: string): RibbonItem | null {
   return TOOL_BY_ID.get(id) ?? null;
 }
 
+/**
+ * Keep the editor's chosen tools in the order the user picked them: unknown
+ * ids and duplicates are dropped and the first occurrence wins.
+ */
+export function orderedEditorTools(tools: readonly string[]): string[] {
+  const ordered: string[] = [];
+  const seen = new Set<string>();
+  for (const id of tools) {
+    if (typeof id !== 'string' || seen.has(id) || !TOOL_BY_ID.has(id)) continue;
+    seen.add(id);
+    ordered.push(id);
+  }
+  return ordered;
+}
+
+export type CustomToolbarToolMove = 'up' | 'down';
+
+/**
+ * Move one tool one position within the chosen order. Unknown ids, duplicates
+ * and a move past either end return the cleaned order unchanged.
+ */
+export function moveEditorTool(
+  tools: readonly string[],
+  id: string,
+  direction: CustomToolbarToolMove,
+): string[] {
+  const ordered = orderedEditorTools(tools);
+  const index = ordered.indexOf(id);
+  if (index < 0) return ordered;
+  const target = direction === 'up' ? index - 1 : index + 1;
+  if (target < 0 || target >= ordered.length) return ordered;
+  const next = [...ordered];
+  next.splice(index, 1);
+  next.splice(target, 0, id);
+  return next;
+}
+
 /** Whether `id` names a real tool a custom toolbar may hold. */
 export function isCustomToolbarToolId(id: string): boolean {
   return TOOL_BY_ID.has(id);

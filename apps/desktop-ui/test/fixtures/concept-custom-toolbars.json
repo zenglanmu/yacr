@@ -14,7 +14,10 @@
     "modalLayer": ".concept-toolbars__modal-layer",
     "error": ".concept-toolbars__error",
     "toolList": ".concept-toolbars__tool-list",
-    "toolOption": ".concept-toolbars__tool-option"
+    "toolOption": ".concept-toolbars__tool-option",
+    "orderList": ".concept-toolbars__order-list",
+    "orderRow": ".concept-toolbars__order-row",
+    "orderButton": ".concept-toolbars__order-button"
   },
   "i18nKeys": [
     "concept.toolbars.new_title",
@@ -26,6 +29,11 @@
     "concept.toolbars.name_placeholder",
     "concept.toolbars.tools_label",
     "concept.toolbars.tools_hint",
+    "concept.toolbars.order_label",
+    "concept.toolbars.order_hint",
+    "concept.toolbars.order_empty",
+    "concept.toolbars.move_up",
+    "concept.toolbars.move_down",
     "concept.toolbars.create",
     "concept.toolbars.save",
     "concept.toolbars.cancel",

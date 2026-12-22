@@ -25,16 +25,19 @@ import type { ConceptToolbarId } from './toolbar-prefs.ts';
 import {
   CONCEPT_CUSTOM_TOOLBAR_TOOLS,
   createCustomToolbar,
+  customToolbarToolItem,
   customToolbarsSnapshot,
   deleteCustomToolbar,
   isCustomToolbarVisible,
+  moveEditorTool,
+  orderedEditorTools,
   renameCustomToolbar,
   resetCustomToolbarVisibility,
   setCustomToolbarTools,
   setCustomToolbarVisible,
   subscribeCustomToolbars,
 } from './custom-toolbars.ts';
-import type { CustomToolbarError } from './custom-toolbars.ts';
+import type { CustomToolbarError, CustomToolbarToolMove } from './custom-toolbars.ts';
 import {
   closeConceptToolbarsDialog,
   conceptToolbarsDialogOpen,
@@ -90,13 +93,6 @@ function customToolbarErrorText(t: Translator, error: CustomToolbarError): strin
     case 'not_found': return t('concept.toolbars.error.not_found');
     default: return t('concept.toolbars.error.not_found');
   }
-}
-
-/** Selected ids in the built-in column order, dropping anything not offered. */
-function orderedEditorTools(tools: readonly string[]): string[] {
-  return CONCEPT_CUSTOM_TOOLBAR_TOOLS
-    .filter(tool => tools.includes(tool.id))
-    .map(tool => tool.id);
 }
 
 export function ConceptToolbarsDialog() {
@@ -257,6 +253,15 @@ export function ConceptToolbarsDialog() {
     if (editorError !== null) setEditorError(null);
   }
 
+  function shiftEditorTool(id: string, direction: CustomToolbarToolMove): void {
+    setEditor(current => {
+      if (current === null) return current;
+      if (current.mode !== 'new' && current.mode !== 'tools') return current;
+      return { ...current, tools: moveEditorTool(current.tools, id, direction) };
+    });
+    if (editorError !== null) setEditorError(null);
+  }
+
   function submitEditor(): void {
     if (editor === null) return;
     if (editor.mode === 'new') {
@@ -297,6 +302,10 @@ export function ConceptToolbarsDialog() {
     if (selected?.kind === 'custom' && selected.id === editor.id) setSelected(null);
     closeEditor();
   }
+
+  const orderedTools = editor !== null && (editor.mode === 'new' || editor.mode === 'tools')
+    ? orderedEditorTools(editor.tools)
+    : [];
 
   return (
     <div
@@ -587,27 +596,77 @@ export function ConceptToolbarsDialog() {
                 )}
 
                 {editor.mode === 'new' || editor.mode === 'tools' ? (
-                  <fieldset className="concept-toolbars__tool-fieldset">
-                    <legend>{t('concept.toolbars.tools_label')}</legend>
-                    <p className="concept-toolbars__hint">{t('concept.toolbars.tools_hint')}</p>
-                    <ul
-                      className="concept-toolbars__tool-list"
-                      aria-label={t('concept.toolbars.tools_label')}
-                    >
-                      {CONCEPT_CUSTOM_TOOLBAR_TOOLS.map(tool => (
-                        <li key={tool.id}>
-                          <label className="concept-toolbars__tool-option">
-                            <input
-                              type="checkbox"
-                              checked={editor.tools.includes(tool.id)}
-                              onChange={() => toggleEditorTool(tool.id)}
-                            />
-                            {itemLabel(t, tool.item)}
-                          </label>
-                        </li>
-                      ))}
-                    </ul>
-                  </fieldset>
+                  <>
+                    <fieldset className="concept-toolbars__tool-fieldset">
+                      <legend>{t('concept.toolbars.tools_label')}</legend>
+                      <p className="concept-toolbars__hint">{t('concept.toolbars.tools_hint')}</p>
+                      <ul
+                        className="concept-toolbars__tool-list"
+                        aria-label={t('concept.toolbars.tools_label')}
+                      >
+                        {CONCEPT_CUSTOM_TOOLBAR_TOOLS.map(tool => (
+                          <li key={tool.id}>
+                            <label className="concept-toolbars__tool-option">
+                              <input
+                                type="checkbox"
+                                checked={editor.tools.includes(tool.id)}
+                                onChange={() => toggleEditorTool(tool.id)}
+                              />
+                              {itemLabel(t, tool.item)}
+                            </label>
+                          </li>
+                        ))}
+                      </ul>
+                    </fieldset>
+                    <fieldset className="concept-toolbars__tool-fieldset">
+                      <legend>{t('concept.toolbars.order_label')}</legend>
+                      <p className="concept-toolbars__hint">{t('concept.toolbars.order_hint')}</p>
+                      {orderedTools.length === 0 ? (
+                        <p className="concept-toolbars__hint">{t('concept.toolbars.order_empty')}</p>
+                      ) : (
+                        <ol
+                          className="concept-toolbars__order-list"
+                          aria-label={t('concept.toolbars.order_label')}
+                        >
+                          {orderedTools.map((id, index, list) => {
+                            const item = customToolbarToolItem(id);
+                            if (item === null) return null;
+                            const label = itemLabel(t, item);
+                            return (
+                              <li key={id} className="concept-toolbars__order-row">
+                                <span
+                                  className="concept-toolbars__order-name"
+                                  title={label}
+                                >
+                                  {label}
+                                </span>
+                                <button
+                                  type="button"
+                                  className="concept-toolbars__order-button"
+                                  aria-label={`${t('concept.toolbars.move_up')} ${label}`}
+                                  title={t('concept.toolbars.move_up')}
+                                  disabled={index === 0}
+                                  onClick={() => shiftEditorTool(id, 'up')}
+                                >
+                                  {t('concept.toolbars.move_up')}
+                                </button>
+                                <button
+                                  type="button"
+                                  className="concept-toolbars__order-button"
+                                  aria-label={`${t('concept.toolbars.move_down')} ${label}`}
+                                  title={t('concept.toolbars.move_down')}
+                                  disabled={index === list.length - 1}
+                                  onClick={() => shiftEditorTool(id, 'down')}
+                                >
+                                  {t('concept.toolbars.move_down')}
+                                </button>
+                              </li>
+                            );
+                          })}
+                        </ol>
+                      )}
+                    </fieldset>
+                  </>
                 ) : null}
               </>
             )}

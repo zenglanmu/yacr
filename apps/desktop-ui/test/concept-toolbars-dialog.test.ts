@@ -252,6 +252,57 @@ test('the dialog exposes tab semantics, keyboard close and the real custom actio
   assert.equal(source.includes("title={t('concept.toolbars.unavailable')}"), false);
 });
 
+test('the tool editor offers an ordered tool list with real move buttons', async () => {
+  const source = await readModule('domains/concept/ConceptToolbarsDialog.tsx');
+  assert.match(source, /orderedEditorTools\(editor\.tools\)/);
+  assert.match(source, /<ol\s+className="concept-toolbars__order-list"\s+aria-label=\{t\('concept\.toolbars\.order_label'\)\}/);
+  assert.match(source, /className="concept-toolbars__order-row"/);
+  assert.match(source, /className="concept-toolbars__order-name"/);
+  assert.match(source, /className="concept-toolbars__order-button"/);
+  assert.ok(source.includes("aria-label={`${t('concept.toolbars.move_up')} ${label}`}"));
+  assert.ok(source.includes("aria-label={`${t('concept.toolbars.move_down')} ${label}`}"));
+  assert.ok(source.includes("title={t('concept.toolbars.move_up')}"));
+  assert.ok(source.includes("title={t('concept.toolbars.move_down')}"));
+  assert.match(source, /disabled=\{index === 0\}/);
+  assert.match(source, /disabled=\{index === list\.length - 1\}/);
+  assert.match(source, /onClick=\{\(\) => shiftEditorTool\(id, 'up'\)\}/);
+  assert.match(source, /onClick=\{\(\) => shiftEditorTool\(id, 'down'\)\}/);
+  assert.match(source, /moveEditorTool\(current\.tools, id, direction\)/);
+  assert.match(source, /orderedTools\.length === 0/);
+  assert.match(source, /t\('concept\.toolbars\.order_empty'\)/);
+  assert.match(source, /t\('concept\.toolbars\.order_hint'\)/);
+  assert.equal(source.includes('disabled={editor.tools.length === 0}'), false,
+    'an empty selection stays creatable and savable');
+  assert.equal(source.includes('draggable'), false, 'ordering uses buttons, not drag promises');
+
+  // Moving only edits the draft; Cancel closes without writing and Save is the
+  // one place that hands the order to the store.
+  const shiftStart = source.indexOf('function shiftEditorTool');
+  const shiftEnd = source.indexOf('function submitEditor');
+  assert.ok(shiftStart > 0 && shiftEnd > shiftStart);
+  const shiftSource = source.slice(shiftStart, shiftEnd);
+  assert.match(shiftSource, /setEditor\(/);
+  assert.equal(shiftSource.includes('setCustomToolbarTools'), false);
+  assert.equal(shiftSource.includes('createCustomToolbar'), false);
+  assert.match(source, /onClick=\{closeEditor\}/);
+  assert.match(source, /createCustomToolbar\(editor\.name, tools\)/);
+  assert.match(source, /setCustomToolbarTools\(editor\.id, tools\)/);
+
+  for (const key of [
+    'concept.toolbars.order_label',
+    'concept.toolbars.order_hint',
+    'concept.toolbars.order_empty',
+    'concept.toolbars.move_up',
+    'concept.toolbars.move_down',
+  ]) {
+    for (const locale of ['zh-CN', 'en']) {
+      const catalog = await readCatalog(locale);
+      assert.ok(catalog[key], `${locale} is missing ${key}`);
+      assert.doesNotMatch(catalog[key], BANNED, `${locale} ${key} uses development wording`);
+    }
+  }
+});
+
 test('the new concept files avoid product branding and development wording', async () => {
   for (const file of [
     'domains/concept/toolbar-prefs.ts',

@@ -16,6 +16,8 @@ import {
   deleteCustomToolbar,
   isCustomToolbarToolId,
   isCustomToolbarVisible,
+  moveEditorTool,
+  orderedEditorTools,
   removeCustomToolbarTool,
   renameCustomToolbar,
   resetCustomToolbarVisibility,
@@ -268,6 +270,55 @@ test('custom toolbar tools are exactly the real non-pending toolbar items', () =
   assert.equal(CONCEPT_TOOL_ICON_PX_LARGE, 24);
 });
 
+test('editor order helpers keep the chosen sequence and stop at both ends', () => {
+  assert.deepEqual(orderedEditorTools([]), []);
+  assert.deepEqual(orderedEditorTools(['ARC', 'LINE', 'CIRCLE']), ['ARC', 'LINE', 'CIRCLE']);
+  assert.deepEqual(
+    orderedEditorTools(['ARC', 'NOT_A_TOOL', 'LINE', 'ARC', 'CIRCLE']),
+    ['ARC', 'LINE', 'CIRCLE'],
+    'unknown ids and duplicates are dropped without re-sorting',
+  );
+
+  assert.deepEqual(moveEditorTool([], 'LINE', 'up'), [], 'an empty list stays empty');
+  assert.deepEqual(moveEditorTool([], 'LINE', 'down'), []);
+  assert.deepEqual(moveEditorTool(['LINE', 'CIRCLE'], 'LINE', 'up'), ['LINE', 'CIRCLE'],
+    'the first tool cannot move up');
+  assert.deepEqual(moveEditorTool(['LINE', 'CIRCLE'], 'CIRCLE', 'down'), ['LINE', 'CIRCLE'],
+    'the last tool cannot move down');
+  assert.deepEqual(moveEditorTool(['LINE'], 'LINE', 'up'), ['LINE']);
+  assert.deepEqual(moveEditorTool(['LINE'], 'LINE', 'down'), ['LINE']);
+  assert.deepEqual(moveEditorTool(['LINE', 'CIRCLE'], 'ARC', 'up'), ['LINE', 'CIRCLE'],
+    'an unknown id leaves the order untouched');
+  assert.deepEqual(moveEditorTool(['LINE', 'CIRCLE', 'ARC'], 'CIRCLE', 'up'),
+    ['CIRCLE', 'LINE', 'ARC']);
+  assert.deepEqual(moveEditorTool(['LINE', 'CIRCLE', 'ARC'], 'CIRCLE', 'down'),
+    ['LINE', 'ARC', 'CIRCLE']);
+  assert.deepEqual(moveEditorTool(['LINE', 'CIRCLE', 'LINE', 'ARC'], 'LINE', 'down'),
+    ['CIRCLE', 'LINE', 'ARC'], 'duplicates are cleaned before the move');
+  const input = ['LINE', 'CIRCLE'];
+  moveEditorTool(input, 'LINE', 'down');
+  assert.deepEqual(input, ['LINE', 'CIRCLE'], 'the source order is never mutated');
+});
+
+test('creating and saving tools preserve the editor order exactly', () => {
+  restoreEmpty();
+  const created = createCustomToolbar('Ordered', ['ARC', 'LINE', 'CIRCLE']);
+  assert.equal(created.ok, true);
+  if (!created.ok) return;
+  assert.deepEqual(customToolbarsSnapshot().toolbars[0].tools, ['ARC', 'LINE', 'CIRCLE']);
+
+  let calls = 0;
+  const off = subscribeCustomToolbars(() => { calls += 1; });
+  assert.deepEqual(setCustomToolbarTools(created.id, ['CIRCLE', 'ARC', 'LINE']), { ok: true });
+  assert.equal(calls, 1);
+  assert.deepEqual(customToolbarsSnapshot().toolbars[0].tools, ['CIRCLE', 'ARC', 'LINE'],
+    'setTools keeps the order chosen in the editor');
+  assert.deepEqual(setCustomToolbarTools(created.id, ['CIRCLE', 'ARC', 'LINE']), { ok: true });
+  assert.equal(calls, 1, 'saving the identical order is a no-op');
+  off();
+  restoreEmpty();
+});
+
 test('the Toolbars window wires New, Rename and Delete to the custom toolbar store', async () => {
   const source = await readModule('domains/concept/ConceptToolbarsDialog.tsx');
   assert.match(source, /import \{[\s\S]*?createCustomToolbar,[\s\S]*?\} from '\.\/custom-toolbars\.ts';/);
@@ -285,6 +336,9 @@ test('the Toolbars window wires New, Rename and Delete to the custom toolbar sto
   assert.match(source, /onClick=\{openDelete\}/);
   assert.match(source, /onClick=\{openEditTools\}/);
   assert.match(source, /setCustomToolbarTools,/);
+  assert.match(source, /customToolbarToolItem,/);
+  assert.match(source, /moveEditorTool,/);
+  assert.match(source, /orderedEditorTools,/);
   assert.match(source, /mode: 'tools'/);
   assert.match(source, /tools: \[\.\.\.selectedCustom\.tools\]/);
   assert.match(source, /setCustomToolbarTools\(editor\.id, tools\)/);
@@ -298,6 +352,41 @@ test('the Toolbars window wires New, Rename and Delete to the custom toolbar sto
   assert.match(source, /customToolbarErrorText\(t, editorError\)/);
   assert.match(source, /CONCEPT_CUSTOM_TOOLBAR_TOOLS\.map\(tool => \(/);
   assert.match(source, /itemLabel\(t, tool\.item\)/);
+  assert.match(source, /function shiftEditorTool\(id: string, direction: CustomToolbarToolMove\): void/);
+  assert.match(source, /moveEditorTool\(current\.tools, id, direction\)/);
+  assert.match(source, /orderedTools\.length === 0/);
+  assert.match(source, /t\('concept\.toolbars\.order_empty'\)/);
+  assert.match(source, /<ol\s+className="concept-toolbars__order-list"\s+aria-label=\{t\('concept\.toolbars\.order_label'\)\}/);
+  assert.match(source, /orderedTools\.map\(\(id, index, list\) => \{/);
+  assert.match(source, /className="concept-toolbars__order-name"/);
+  assert.match(source, /className="concept-toolbars__order-button"/);
+  assert.ok(source.includes("aria-label={`${t('concept.toolbars.move_up')} ${label}`}"));
+  assert.ok(source.includes("aria-label={`${t('concept.toolbars.move_down')} ${label}`}"));
+  assert.match(source, /disabled=\{index === 0\}/);
+  assert.match(source, /disabled=\{index === list\.length - 1\}/);
+  assert.match(source, /onClick=\{\(\) => shiftEditorTool\(id, 'up'\)\}/);
+  assert.match(source, /onClick=\{\(\) => shiftEditorTool\(id, 'down'\)\}/);
+  assert.equal(source.includes('disabled={editor.tools.length === 0}'), false,
+    'an empty tool selection can still be created or saved');
+
+  const toggleStart = source.indexOf('function toggleEditorTool');
+  const toggleEnd = source.indexOf('function shiftEditorTool');
+  assert.ok(toggleStart > 0 && toggleEnd > toggleStart);
+  const toggleSource = source.slice(toggleStart, toggleEnd);
+  assert.match(toggleSource, /current\.tools\.filter\(tool => tool !== id\)/,
+    'unchecking removes only that tool and keeps the others in order');
+  assert.match(toggleSource, /\[\.\.\.current\.tools, id\]/,
+    'checking appends the tool at the end of the chosen order');
+
+  const shiftStart = source.indexOf('function shiftEditorTool');
+  const shiftEnd = source.indexOf('function submitEditor');
+  assert.ok(shiftStart > 0 && shiftEnd > shiftStart);
+  const shiftSource = source.slice(shiftStart, shiftEnd);
+  assert.match(shiftSource, /setEditor\(/);
+  assert.equal(shiftSource.includes('createCustomToolbar'), false,
+    'moving a tool only edits the local draft');
+  assert.equal(shiftSource.includes('setCustomToolbarTools'), false,
+    'moving a tool writes nothing until Save');
   assert.match(source, /t\('concept\.toolbars\.delete_message', \{ name: editor\.name \}\)/);
   assert.match(source, /onClick=\{resetAllToolbars\}/);
   assert.match(source, /resetConceptToolbarVisibility\(\)/);
@@ -416,13 +505,23 @@ test('custom toolbar layout and editor selectors match the stylesheet', async ()
   for (const selector of [fx.selectors.modal, fx.selectors.modalLayer, fx.selectors.error]) {
     assert.ok(dialogCss.includes(`${selector} {`), `${selector} is styled`);
   }
-  for (const selector of [fx.selectors.toolList, fx.selectors.toolOption]) {
+  for (const selector of [
+    fx.selectors.toolList,
+    fx.selectors.toolOption,
+    fx.selectors.orderList,
+    fx.selectors.orderRow,
+    fx.selectors.orderButton,
+  ]) {
     assert.ok(dialogCss.includes(`${selector} {`), `${selector} is styled`);
   }
   assert.match(dialogCss, /\.concept-toolbars__modal \{[\s\S]*?max-height:\s*calc\(100dvh - 32px\)/);
   assert.match(dialogCss, /\.concept-toolbars__modal-layer \{[\s\S]*?z-index:\s*71/);
   assert.match(dialogCss, /\.concept-toolbars__error \{[\s\S]*?color:\s*#b3261e/);
   assert.match(dialogCss, /\.concept-toolbars__tool-list \{[\s\S]*?overflow-y:\s*auto/);
+  assert.match(dialogCss, /\.concept-toolbars__order-list \{[\s\S]*?overflow-y:\s*auto/);
+  assert.match(dialogCss, /\.concept-toolbars__order-name \{[\s\S]*?text-overflow:\s*ellipsis/);
+  assert.match(dialogCss, /\.concept-toolbars__order-button \{[\s\S]*?height:\s*18px/);
+  assert.match(dialogCss, /\.concept-toolbars__order-button:disabled \{[\s\S]*?cursor:\s*not-allowed/);
 
   for (const file of [
     'domains/concept/custom-toolbars.ts',
