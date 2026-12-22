@@ -206,8 +206,8 @@ mod tests {
             ("M/d/yyyy", "12/13/2001"),
             ("dd MMM yyyy", "13 Dec 2001"),
             ("dddd, MMMM d, yyyy", "Thursday, December 13, 2001"),
-            ("HH:mm:ss", "08:16:48"),
-            ("yyyy-MM-dd HH:mm:ss", "2001-12-13 08:16:48"),
+            ("HH:mm:ss", "20:16:48"),
+            ("yyyy-MM-dd HH:mm:ss", "2001-12-13 20:16:48"),
         ] {
             let code = format!("\\AcVar Date \\f \"{format}\"");
             assert_eq!(

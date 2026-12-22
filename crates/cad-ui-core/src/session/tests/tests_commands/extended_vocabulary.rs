@@ -190,6 +190,8 @@ fn every_extended_variant_has_one_table_row_and_normalizes() {
                 // ADCINSERT copies a block definition and its dependencies into
                 // the current drawing (one transaction / one undo).
                 | ExtendedCommandId::AdcInsert
+                // FIELD creates a field-bearing MTEXT and its fields row.
+                | ExtendedCommandId::Field
         );
         assert_eq!(
             variant.requires_work_mode(),

@@ -77,6 +77,7 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             // Document summary/unit writes and the system-variable dialog line
             // (2026-11-24).
             "DWGPROPS",
+            "FIELD",
             "UNITS",
             "-UNITS",
             "SYSVDLG",
@@ -334,6 +335,7 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             // `-XREF DETACH <name...>`: the runtime external-reference detach
             // form (the bare `-XREF` keeps its read-only report).
             "-XREF",
+            "ADCINSERT",
             // The 2026-11-12 session-only vocabulary controls.
             "UNDEFINE",
             "REDEFINE",
