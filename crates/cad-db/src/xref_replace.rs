@@ -44,7 +44,10 @@ pub struct XrefReplacePlan {
     /// Member entities to delete (the target block's old members and every
     /// owned namespaced block's members).
     pub member_entity_rows: Vec<(EntityId, DbEntity)>,
-    /// Xref-dependent layers to delete (unshared and unlocked).
+    /// Unshared, unlocked xref-dependent layer rows the replacement may
+    /// delete. The connector merge reuses a row here instead when the reloaded
+    /// source still defines a layer with the same namespaced name (keeping its
+    /// id and, with `VISRETAIN`, its host overrides).
     pub layer_rows: Vec<(LayerId, LayerRow)>,
     /// Nested external-reference rows owned by the replaced blocks.
     pub nested_xref_rows: Vec<(String, ExternalReference)>,

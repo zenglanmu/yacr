@@ -16,6 +16,12 @@
 //! * a namespaced layer that collides with a non-xref host layer is refused
 //!   (`xref.<op>_layer_collision`); a locked xref-dependent layer is refused
 //!   (`xref.<op>_locked`);
+//! * an existing host xref-dependent layer row is kept unchanged when the
+//!   drawing's `VISRETAIN` is true, and overwritten in place (same `LayerId`,
+//!   same name) with the reloaded source layer's attributes when it is false;
+//!   a non-xref host row with the target name is never overwritten, and old
+//!   xref-dependent layers that the source no longer defines are reported:
+//!   referenced rows are retained, unreferenced rows are removed;
 //! * a namespaced block name or nested xref row name that collides with a
 //!   surviving row is refused (`xref.<op>_block_collision` /
 //!   `xref.<op>_xref_collision`);
@@ -25,9 +31,12 @@
 //! * a nested row with a cycle/depth status was already rejected by the loader.
 //!
 //! The merge reuses the old namespaced `<name>$0$...` block ids for blocks whose
-//! namespaced name matches a new source block, and reuses surviving
-//! xref-dependent layers instead of deleting and recreating them, so one
-//! combined batch can update the content atomically. Directly referencing
+//! namespaced name matches a new source block, and reuses existing host
+//! xref-dependent layers (including old owned rows the replace plan scheduled
+//! for removal that the source still defines) instead of deleting and
+//! recreating them, so one combined batch can update the content atomically.
+//! `VISRETAIN` decides whether a reused row keeps its host override or takes
+//! the source layer's attributes in place. Directly referencing
 //! top-level `INSERT` instances are never touched by RELOAD/PATH; ATTACH adds
 //! one new placement `INSERT` carrying the caller's transform. The placement
 //! insertion point / scale / rotation live in the `INSERT`'s
@@ -59,6 +68,11 @@ pub struct XrefMergeJob {
     /// The `path_type` to store on the updated row (`None` keeps the legacy
     /// omitted-key `Full` shape).
     pub path_type: Option<XrefPathType>,
+    /// The drawing's `VISRETAIN` value: `true` keeps overrides on existing
+    /// host xref-dependent layers across the reload; `false` replaces those
+    /// rows' attributes with the referenced drawing's layer attributes while
+    /// keeping the host row id and name.
+    pub visretain: bool,
 }
 
 /// One new attachment request: the parsed referenced drawing plus the placement
@@ -76,6 +90,9 @@ pub struct XrefAttachJob {
     /// The `path_type` to store on the new row (`Some(Relative)`/`Some(None)`
     /// written by the command, `None` for the legacy `Full` shape).
     pub path_type: Option<XrefPathType>,
+    /// The drawing's `VISRETAIN` value; applied when an attachment reuses an
+    /// existing host xref-dependent layer row under the target name.
+    pub visretain: bool,
     /// The parsed referenced drawing (not yet merged into the host).
     pub drawing: ImportedDrawing,
     /// Host layer for the placement `INSERT`; the caller must pass an existing
@@ -105,6 +122,10 @@ pub struct XrefMergeOutcome {
     pub display_states: Vec<(EntityId, EntityDisplayState)>,
     /// New xref-dependent layer rows.
     pub new_layers: Vec<LayerRow>,
+    /// Existing host xref-dependent layer rows overwritten in place
+    /// (`VISRETAIN = 0`): `(id, before, after)`. The layer id is preserved so
+    /// host entities and viewport layer overrides keep referencing the row.
+    pub updated_layers: Vec<(LayerId, LayerRow, LayerRow)>,
     /// Old owned xref-dependent layer rows to delete (shared layers are kept
     /// and are not listed here).
     pub removed_layers: Vec<(LayerId, LayerRow)>,
@@ -158,6 +179,7 @@ struct MergeJobCore<'a> {
     new_raw_path: &'a str,
     resolved_path: &'a str,
     path_type: Option<XrefPathType>,
+    visretain: bool,
     owned_block_rows: &'a [(BlockId, BlockRow)],
     layer_rows: &'a [(LayerId, LayerRow)],
     nested_xref_rows: &'a [(String, ExternalReference)],
@@ -187,6 +209,7 @@ pub fn plan_xref_merge(
             new_raw_path: &job.new_raw_path,
             resolved_path: &job.resolved_path,
             path_type: job.path_type,
+            visretain: job.visretain,
             owned_block_rows: &job.replace.owned_block_rows,
             layer_rows: &job.replace.layer_rows,
             nested_xref_rows: &job.replace.nested_xref_rows,
@@ -228,6 +251,7 @@ pub fn plan_xref_attach(
             new_raw_path: &job.new_raw_path,
             resolved_path: &job.resolved_path,
             path_type: job.path_type,
+            visretain: job.visretain,
             owned_block_rows: &[],
             layer_rows: &[],
             nested_xref_rows: &[],
@@ -368,6 +392,8 @@ fn plan_merge_core(
     let mut entity_rows: Vec<DbEntity> = Vec::new();
     let mut display_states: Vec<(EntityId, EntityDisplayState)> = Vec::new();
     let mut new_layers: Vec<LayerRow> = Vec::new();
+    let mut updated_layers: Vec<(LayerId, LayerRow, LayerRow)> = Vec::new();
+    let mut reused_old_layer_ids: BTreeSet<LayerId> = BTreeSet::new();
     let mut xref_rows: Vec<(String, Option<ExternalReference>, ExternalReference)> = Vec::new();
     let mut target_references: Vec<(ExternalReference, ExternalReference)> = Vec::new();
 
@@ -393,10 +419,20 @@ fn plan_merge_core(
             }
         }
         // ---- Layers -----------------------------------------------------
+        let mut source_layer_keys: BTreeSet<String> = BTreeSet::new();
+        let mut old_owned_layers_by_key: BTreeMap<String, (LayerId, LayerRow)> =
+            BTreeMap::new();
+        for (id, row) in job.layer_rows {
+            old_owned_layers_by_key.insert(
+                row.layer.name.trim().to_ascii_lowercase(),
+                (*id, row.clone()),
+            );
+        }
         let mut layer_map: HashMap<LayerId, LayerId> = HashMap::new();
         for layer in job.drawing.database.layers() {
             let target_name = xref_layer_target_name(&prefix, &layer.name);
             let key = target_name.trim().to_ascii_lowercase();
+            source_layer_keys.insert(key.clone());
             let id = if let Some(existing) = layer_names.get(&key).copied() {
                 let attributes = host.layer_attributes(existing);
                 if !attributes.xref_dependent {
@@ -414,15 +450,98 @@ fn plan_merge_core(
                         layer.name
                     )));
                 }
-                diagnostics.push(Diagnostic {
-                    object: None,
-                    code: "import.xref_layer_collision".into(),
-                    message: format!(
-                        "xref '{prefix}' layer '{}' reuses the existing xref-dependent layer \
-                         '{target_name}'; the host layer attributes win",
-                        layer.name
-                    ),
-                });
+                if job.visretain {
+                    diagnostics.push(Diagnostic {
+                        object: None,
+                        code: "import.xref_layer_collision".into(),
+                        message: format!(
+                            "xref '{prefix}' layer '{}' reuses the existing xref-dependent layer \
+                             '{target_name}'; the host layer attributes win",
+                            layer.name
+                        ),
+                    });
+                } else {
+                    let existing_layer = host.layer(existing).cloned().ok_or_else(|| {
+                        CadError::InvalidInput(format!(
+                            "xref.{operation}_layer_missing: xref-dependent layer \
+                             '{target_name}' ({existing:?}) does not exist in this drawing"
+                        ))
+                    })?;
+                    let before = LayerRow {
+                        layer: existing_layer.clone(),
+                        attributes: attributes.clone(),
+                    };
+                    let mut source_attributes =
+                        job.drawing.database.layer_attributes(layer.id);
+                    source_attributes.xref_dependent = true;
+                    let after = LayerRow {
+                        layer: Layer {
+                            id: existing,
+                            name: existing_layer.name.clone(),
+                            visible: layer.visible,
+                        },
+                        attributes: source_attributes,
+                    };
+                    if before != after {
+                        updated_layers.push((existing, before, after));
+                    }
+                    diagnostics.push(Diagnostic {
+                        object: None,
+                        code: "import.xref_layer_replaced".into(),
+                        message: format!(
+                            "xref '{prefix}' layer '{}': VISRETAIN is 0, so the referenced \
+                             layer's attributes replace the host override on xref-dependent \
+                             layer '{target_name}' (layer id {} is kept)",
+                            layer.name, existing.0
+                        ),
+                    });
+                }
+                existing
+            } else if let Some((existing, old_row)) =
+                old_owned_layers_by_key.get(&key).cloned()
+            {
+                // The replace plan scheduled this old xref-dependent row for
+                // removal, but the reloaded drawing still defines the same
+                // namespaced layer: reuse the row (and its id) instead of
+                // deleting and recreating it.
+                reused_old_layer_ids.insert(existing);
+                if job.visretain {
+                    diagnostics.push(Diagnostic {
+                        object: None,
+                        code: "import.xref_layer_collision".into(),
+                        message: format!(
+                            "xref '{prefix}' layer '{}' reuses the existing xref-dependent layer \
+                             '{target_name}'; the host layer attributes win",
+                            layer.name
+                        ),
+                    });
+                } else {
+                    let mut source_attributes =
+                        job.drawing.database.layer_attributes(layer.id);
+                    source_attributes.xref_dependent = true;
+                    let after = LayerRow {
+                        layer: Layer {
+                            id: existing,
+                            name: old_row.layer.name.clone(),
+                            visible: layer.visible,
+                        },
+                        attributes: source_attributes,
+                    };
+                    if old_row != after {
+                        updated_layers.push((existing, old_row, after));
+                    }
+                    diagnostics.push(Diagnostic {
+                        object: None,
+                        code: "import.xref_layer_replaced".into(),
+                        message: format!(
+                            "xref '{prefix}' layer '{}': VISRETAIN is 0, so the referenced \
+                             layer's attributes replace the host override on xref-dependent \
+                             layer '{target_name}' (layer id {} is kept)",
+                            layer.name, existing.0
+                        ),
+                    });
+                }
+                layer_names.insert(key, existing);
                 existing
             } else {
                 let id = LayerId(alloc.next_layer);
@@ -442,6 +561,49 @@ fn plan_merge_core(
                 id
             };
             layer_map.insert(layer.id, id);
+        }
+        // Stale old layers: the replacement deletes unreferenced owned rows;
+        // a surviving row still referenced by host content or a viewport
+        // override is retained and reported, never silently deleted or
+        // overwritten (there is no source layer to overwrite it from).
+        for (id, row) in job.layer_rows {
+            let key = row.layer.name.trim().to_ascii_lowercase();
+            if source_layer_keys.contains(&key) {
+                continue;
+            }
+            diagnostics.push(Diagnostic {
+                object: None,
+                code: "xref.layer_stale_removed".into(),
+                message: format!(
+                    "external reference '{prefix}' no longer defines layer '{}'; the \
+                     unreferenced xref-dependent layer '{}' ({id:?}) is removed",
+                    row.layer.name, row.layer.name
+                ),
+            });
+        }
+        for layer in host.layers() {
+            if removed_layer_ids.contains(&layer.id) {
+                continue;
+            }
+            if !host.layer_attributes(layer.id).xref_dependent {
+                continue;
+            }
+            if !layer.name.starts_with(&format!("{prefix}|")) {
+                continue;
+            }
+            if source_layer_keys.contains(&layer.name.trim().to_ascii_lowercase()) {
+                continue;
+            }
+            diagnostics.push(Diagnostic {
+                object: None,
+                code: "xref.layer_stale_retained".into(),
+                message: format!(
+                    "external reference '{prefix}' no longer defines a source layer for \
+                     xref-dependent layer '{}'; the row is kept because host content or a \
+                     viewport override still references it",
+                    layer.name
+                ),
+            });
         }
         // ---- Blocks -----------------------------------------------------
         let mut block_map: HashMap<BlockId, BlockId> = HashMap::new();
@@ -738,6 +900,7 @@ fn plan_merge_core(
     let removed_layers: Vec<(LayerId, LayerRow)> = jobs
         .iter()
         .flat_map(|job| job.layer_rows.iter().cloned())
+        .filter(|(id, _)| !reused_old_layer_ids.contains(id))
         .collect();
     let removed_xref_rows: Vec<(String, ExternalReference)> =
         old_nested_by_name.into_iter().collect();
@@ -748,6 +911,7 @@ fn plan_merge_core(
         entity_rows,
         display_states,
         new_layers,
+        updated_layers,
         removed_layers,
         removed_xref_rows,
         xref_rows,

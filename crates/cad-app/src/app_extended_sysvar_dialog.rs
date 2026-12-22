@@ -270,10 +270,11 @@ impl Application {
         if let Some(reversed) = parsed.zoom_wheel {
             session.set_zoom_wheel_reversed(reversed);
         }
-        // Layer Settings (minor 76, stored only): the four drawing values
-        // update the session `file_settings` mirror and the host's existing
-        // file-settings sync marks the drawing header dirty; no evaluation,
-        // notification, xref reload or ByLayer behavior runs.
+        // Layer Settings (minor 76): the four drawing values update the
+        // session `file_settings` mirror and the host's existing file-settings
+        // sync marks the drawing header dirty. VISRETAIN is consumed by the
+        // xref attach/reload merge; LAYEREVAL/LAYERNOTIFY/XREFOVERRIDE run no
+        // evaluation, notification or ByLayer behavior.
         if let Some(value) = parsed.layereval {
             session.set_layereval(value)?;
         }
@@ -451,7 +452,7 @@ struct ParsedAssignments {
     vplayer_overrides_mode: Option<bool>,
     // `ZOOMWHEEL`: the persisted mouse-wheel zoom direction (0/1).
     zoom_wheel: Option<bool>,
-    // The four stored-only Layer Settings drawing values (minor 76).
+    // The four Layer Settings drawing values (minor 76).
     layereval: Option<u8>,
     layernotify: Option<u8>,
     visretain: Option<bool>,

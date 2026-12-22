@@ -347,7 +347,9 @@ struct ImporterBuilder<'a> {
     next_layer: u128,
     /// Host layer target name -> layer id for xref-dependent rows, including
     /// rows the host drawing already declared. A later splice reuses the row
-    /// (VISRETAIN-like host override) instead of duplicating or overwriting it.
+    /// instead of duplicating it: with `VISRETAIN` true it keeps the host
+    /// override, with `VISRETAIN` false it replaces the row's attributes from
+    /// the referenced layer while keeping the id.
     xref_layer_names: HashMap<String, LayerId>,
     /// Source entity handle -> imported entity id.
     ///

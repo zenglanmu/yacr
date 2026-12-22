@@ -33,11 +33,12 @@
 //! | `visretain` | `VISRETAIN` (DXF/DWG `retain_xref_visibility`) | `true` |
 //! | `xrefoverride` | `XREFOVERRIDE` (stored only) | `false` |
 //!
-//! The four Layer Settings fields are stored and round-tripped only: this
-//! build keeps the values in the drawing header and reports them, but it does
-//! not run new-layer evaluation, produce new-layer notifications, reload xref
-//! layers from `VISRETAIN`, or treat xref objects as ByLayer from
-//! `XREFOVERRIDE`.
+//! The four Layer Settings fields are stored in the drawing header and
+//! reported. `VISRETAIN` is consumed by the xref attach/reload merge: `true`
+//! keeps overrides on xref-dependent layers, `false` replaces their
+//! attributes from the referenced drawing. `LAYEREVAL`/`LAYERNOTIFY` run no
+//! new-layer evaluation or notification, and `XREFOVERRIDE` is not evaluated
+//! as ByLayer.
 //!
 //! Registry-level variables (`OSMODE`/`QPMODE`/`QPLOCATION`) and the
 //! not-saved ones (`FSMODE`/`EXPLMODE`/`EXPMODE`) stay session-only and are
@@ -130,8 +131,8 @@ pub struct DocumentFileSettings {
     /// Stored only; no notification is produced.
     pub layernotify: u8,
     /// `VISRETAIN`: whether xref layer property overrides are retained. Mapped
-    /// to the DXF/DWG `retain_xref_visibility` header field; the xref merge
-    /// behavior of this build is unchanged.
+    /// to the DXF/DWG `retain_xref_visibility` header field; consumed by the
+    /// xref attach/reload merge.
     pub visretain: bool,
     /// `XREFOVERRIDE`: treat xref object properties as ByLayer. Stored only;
     /// no ByLayer evaluation consumes it.

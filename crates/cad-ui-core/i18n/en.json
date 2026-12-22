@@ -8897,7 +8897,7 @@
   "system_variables.desc.layerevalctl": "Turns new-layer evaluation on (1) or off (0). Saved with your user settings; new-layer notification is not active yet.",
   "system_variables.desc.layernotify": "Event bitcode for checking new layers: 1 plot alert, 2 open, 4 attach/reload xrefs, 8 restore layer state, 16 save, 32 insert. Saved with the drawing; notifications are not active yet.",
   "system_variables.desc.showlayerusage": "1 marks layers that are not used in the drawing, 0 shows no empty-layer mark. Saved with your user settings; the Layers palette uses it.",
-  "system_variables.desc.visretain": "1 retains overrides to xref layer properties across xref reloads, 0 discards them. Saved with the drawing; xref reload behaviour is not active yet.",
+  "system_variables.desc.visretain": "1 retains overrides to xref layer properties across xref reloads, 0 updates xref-dependent layers from the source drawing on reload. Saved with the drawing and applied when xrefs are attached or reloaded.",
   "system_variables.desc.xrefoverride": "1 treats xref object properties as ByLayer, 0 keeps their stored properties. Saved with the drawing; display behaviour is not active yet.",
   "quick_properties.customize.title": "Quick Properties Customization",
   "quick_properties.customize.objects": "Object types",

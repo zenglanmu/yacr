@@ -189,6 +189,10 @@ impl Application {
             });
         }
         let mut jobs: Vec<XrefMergeJob> = Vec::new();
+        // The session is the live owner of the drawing's `VISRETAIN` value
+        // (`SETVAR`/`SYSVDLG` write it there; the host header sync persists
+        // it). Every target of this command sees the same current value.
+        let visretain = session.visretain();
         for (plan, new_raw, target_type) in selected {
             let existing_path_type = plan.reference.effective_path_type();
             let effective_path_type = target_type.unwrap_or(existing_path_type);
@@ -223,6 +227,7 @@ impl Application {
                 new_raw_path: saved_path,
                 resolved_path: loaded.normalized_path,
                 path_type: stored_path_type,
+                visretain,
             });
         }
         let XrefMergeOutcome {
@@ -232,6 +237,7 @@ impl Application {
             entity_rows,
             display_states,
             new_layers,
+            updated_layers,
             removed_layers,
             removed_xref_rows,
             xref_rows,
@@ -274,6 +280,14 @@ impl Application {
                 id,
                 before: Some(row),
                 after: None,
+            });
+        }
+        for (id, before, after) in updated_layers {
+            layer_changes.push((id, Some(after.clone())));
+            layer_patches.push(LayerPatch {
+                id,
+                before: Some(before),
+                after: Some(after),
             });
         }
         for (id, row) in removed_blocks {

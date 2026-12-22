@@ -20,11 +20,40 @@ impl<'a> ImporterBuilder<'a> {
             .insert(host_block, ExternalReferenceStatus::Loaded);
 
         // ---- Layers -------------------------------------------------------
+        // The host drawing's VISRETAIN header value decides whether an existing
+        // host row for an xref-dependent layer keeps its overrides (1) or is
+        // replaced by the referenced layer's attributes (0). The row id and
+        // name always stay the host's, so existing host entity references and
+        // viewport layer overrides are never invalidated.
+        let visretain = self.acad.header.retain_xref_visibility;
         let mut layer_map: HashMap<LayerId, LayerId> = HashMap::new();
         for layer in drawing.database.layers() {
             let target = xref_layer_target_name(&prefix, &layer.name);
             let id = if let Some(id) = self.xref_layer_names.get(&target).copied() {
-                // Host override (VISRETAIN-like): keep the host row exactly as
+                if !visretain {
+                    // VISRETAIN=0: replace the host xref-dependent row's
+                    // attributes and visibility with the referenced layer's
+                    // while keeping the row id and name.
+                    let mut attributes = drawing.database.layer_attributes(layer.id);
+                    attributes.xref_dependent = true;
+                    self.builder.insert_layer(Layer {
+                        id,
+                        name: target.clone(),
+                        visible: layer.visible,
+                    })?;
+                    self.builder.set_layer_attributes(id, attributes)?;
+                    self.diagnostics.push(Diagnostic {
+                        object: None,
+                        code: "import.xref_layer_replaced".into(),
+                        message: format!(
+                            "xref '{prefix}' layer '{}': VISRETAIN is 0, so the referenced \
+                             layer's attributes replace the host override on xref-dependent \
+                             layer '{target}' (layer id {} is kept)",
+                            layer.name, id.0
+                        ),
+                    });
+                }
+                // VISRETAIN=1 (or the default): keep the host row exactly as
                 // it is and only remap the referenced entity onto it.
                 id
             } else if let Some(id) = self.layer_ids.get(&target).copied() {
