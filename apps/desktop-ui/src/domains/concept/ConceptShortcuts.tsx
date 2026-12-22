@@ -13,6 +13,7 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { useShell } from '../../context.ts';
 import { isTextEntryTarget } from '../../defaults.ts';
+import { focusInfoCenterSearch } from '../../components/InfoCenter.tsx';
 import { currentDomain } from '../store.ts';
 import { conceptShortcut } from './shortcuts.ts';
 import { shortcutOverridesSnapshot, subscribeConceptShortcuts } from './shortcut-overrides.ts';
@@ -45,23 +46,48 @@ export function ConceptShortcuts() {
 
   useEffect(() => {
     if (!active) return undefined;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented) return;
-      const { status, submitCommand, canCommand } = latest.current;
+    const contextFor = (event: KeyboardEvent) => {
+      const { status } = latest.current;
       const tool = status?.tool ?? null;
-      const result = conceptShortcut(event, {
+      const modalOpen = typeof document !== 'undefined'
+        && document.querySelector('[aria-modal="true"]') !== null;
+      return {
         typing: typingTarget(event.target),
-        popupOpen: Boolean(status?.popup),
+        popupOpen: Boolean(status?.popup) || modalOpen,
         toolActive: Boolean(tool),
         // A tool's terminal text step owns the keyboard: typing a name there is
         // never a tool switch.
         textStep: tool?.awaiting_text === true,
         gripDragActive: status?.gripDrag === true,
-      });
+      };
+    };
+    const onKeyDownCapture = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.shiftKey !== true) return;
+      const result = conceptShortcut(event, contextFor(event));
+      if (result.kind !== 'search') return;
+      // The shell's command-line type-ahead listens on the bubble phase and
+      // would otherwise steal a printable Shift chord; claim the search press
+      // before the target sees it.
+      event.preventDefault();
+      event.stopPropagation();
+      focusInfoCenterSearch();
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
+      const { status, submitCommand, canCommand } = latest.current;
+      const tool = status?.tool ?? null;
+      const result = conceptShortcut(event, contextFor(event));
       if (result.kind === 'none') return;
       if (result.kind === 'select') {
         event.preventDefault();
         if (tool) void submitCommand('CANCEL');
+        return;
+      }
+      if (result.kind === 'search') {
+        // Shift+S is chrome-local: focus/select the title-bar search box and
+        // never enter the command funnel. A missing or hidden box is a no-op.
+        event.preventDefault();
+        focusInfoCenterSearch();
         return;
       }
       // The shared admission is the authority: a command this build/carrier does
@@ -70,8 +96,12 @@ export function ConceptShortcuts() {
       event.preventDefault();
       void submitCommand(result.command);
     };
+    window.addEventListener('keydown', onKeyDownCapture, true);
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDownCapture, true);
+      window.removeEventListener('keydown', onKeyDown);
+    };
   }, [active]);
 
   return null;

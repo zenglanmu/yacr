@@ -265,6 +265,52 @@ export function flushConceptTrayLayoutPersistence(): void {
   persistLatestSnapshot();
 }
 
+/** A browser event target that can hear the page-hide/unload events. */
+export interface ConceptTrayPersistenceEventHost {
+  addEventListener(
+    type: string,
+    listener: EventListenerOrEventListenerObject,
+    options?: boolean | AddEventListenerOptions,
+  ): void;
+  removeEventListener(
+    type: string,
+    listener: EventListenerOrEventListenerObject,
+    options?: boolean | EventListenerOptions,
+  ): void;
+}
+
+const TRAY_PERSISTENCE_FLUSH_EVENTS = ['pagehide', 'beforeunload'] as const;
+
+/**
+ * Flush a waiting coalesced position save when the page hides or unloads, and
+ * once more when the chrome unmounts. Returns an idempotent cleanup that
+ * removes both listeners.
+ *
+ * `host` is injectable for Node tests; `null` disables registration, and with
+ * no host the global `window` is used only when it exists.
+ */
+export function installConceptTrayPersistenceFlush(
+  host?: ConceptTrayPersistenceEventHost | null,
+): () => void {
+  if (host === null) return () => {};
+  let target: ConceptTrayPersistenceEventHost;
+  if (host === undefined) {
+    if (typeof window === 'undefined') return () => {};
+    target = window as unknown as ConceptTrayPersistenceEventHost;
+  } else {
+    target = host;
+  }
+  const flush = (): void => { flushConceptTrayLayoutPersistence(); };
+  for (const type of TRAY_PERSISTENCE_FLUSH_EVENTS) target.addEventListener(type, flush);
+  let installed = true;
+  return () => {
+    if (!installed) return;
+    installed = false;
+    for (const type of TRAY_PERSISTENCE_FLUSH_EVENTS) target.removeEventListener(type, flush);
+    flush();
+  };
+}
+
 /** The default tray's panel ids, in the current session order. */
 export function conceptTrayPanelIds(): readonly string[] {
   return snapshot.order;

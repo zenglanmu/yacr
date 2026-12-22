@@ -31,6 +31,35 @@ import './infocenter.css';
 
 const LIST_ID = 'infocenter-results';
 
+/** Stable DOM id for the title-bar search input (Shift+S focuses it). */
+export const INFO_CENTER_SEARCH_INPUT_ID = 'infocenter-search-input';
+
+/**
+ * Move focus (and select any current text) into the title-bar search input.
+ *
+ * Safe outside a DOM and when the field is absent, disabled or not rendered
+ * (for example the compact layout hides it): returns `false` and does nothing
+ * instead of throwing.
+ */
+export function focusInfoCenterSearch(): boolean {
+  if (typeof document === 'undefined') return false;
+  try {
+    const node = document.getElementById(INFO_CENTER_SEARCH_INPUT_ID);
+    if (node === null) return false;
+    const input = node as HTMLInputElement;
+    if (typeof input.focus !== 'function') return false;
+    if (input.disabled === true || input.hidden === true) return false;
+    if (typeof input.getClientRects === 'function' && input.getClientRects().length === 0) {
+      return false;
+    }
+    input.focus();
+    if (typeof input.select === 'function') input.select();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export interface InfoCenterProps {
   /** Told when the popover opens/closes so the title row can lift its stacking context. */
   readonly onOpenChange?: (open: boolean) => void;
@@ -192,6 +221,7 @@ export function InfoCenter({ onOpenChange }: InfoCenterProps = {}) {
         </span>
         <input
           ref={inputRef}
+          id={INFO_CENTER_SEARCH_INPUT_ID}
           className="infocenter__input"
           type="text"
           role="combobox"

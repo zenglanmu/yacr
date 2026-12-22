@@ -45,6 +45,7 @@ import { ConceptModelInfoDialog } from './ConceptModelInfoDialog.tsx';
 import { ManageTraysDialog } from './ManageTraysDialog.tsx';
 import { ConceptFloatingTrays } from './ConceptFloatingTrays.tsx';
 import { ConceptCustomTrays } from './ConceptCustomTrays.tsx';
+import { installConceptTrayPersistenceFlush } from './tray-layout.ts';
 import './toolbars-dialog.css';
 
 type TabId = 'toolbars' | 'options';
@@ -652,6 +653,9 @@ export function ConceptDialogs() {
     conceptToolbarsDialogOpen,
     conceptToolbarsDialogOpen,
   );
+  // A coalesced tray-position save must not be lost when the page hides or
+  // this host unmounts; the cleanup removes both listeners and flushes once.
+  useEffect(() => installConceptTrayPersistenceFlush(), []);
   // One portal for all four windows: Toolbars is gated here, while Preferences,
   // Model Info and Manage Trays subscribe to their own open flags and self-gate.
   // Keeping the portal unconditional means each window can open independently

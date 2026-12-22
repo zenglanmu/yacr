@@ -8,7 +8,9 @@
 //
 // Space remains the Select state, Ctrl/Alt/Meta are never ours, and a text
 // entry, open popup, terminal text step, grip drag or IME composition owns the
-// keyboard. The table assigns Offset to **F** and Orbit to **O**.
+// keyboard. The table assigns Offset to **F** and Orbit to **O**. Shift+S is
+// chrome-local (focus the title-bar search box) and never enters the bindable
+// command table.
 import type { AcceleratorContext } from '../../commands/accelerators.ts';
 import { shortcutCommandForKey, shortcutKeyFromEvent } from './shortcut-overrides.ts';
 
@@ -40,7 +42,22 @@ export interface ConceptShortcutEvent {
 export type ConceptShortcut =
   | { readonly kind: 'command'; readonly command: string }
   | { readonly kind: 'select' }
+  | { readonly kind: 'search' }
   | { readonly kind: 'none' };
+
+/**
+ * Whether this press is the concept-domain search focus chord (Shift+S).
+ *
+ * It requires the Shift modifier and the letter S, and declines while
+ * Ctrl/Alt/Meta or IME composition are involved. The caller still applies the
+ * shared typing/popup/text-step/grip-drag guards before acting on it.
+ */
+export function isConceptSearchShortcut(event: ConceptShortcutEvent = {}): boolean {
+  if (event.isComposing === true || event.keyCode === 229) return false;
+  if (event.ctrlKey === true || event.metaKey === true || event.altKey === true) return false;
+  if (event.shiftKey !== true) return false;
+  return event.key === 'S' || event.key === 's';
+}
 
 /**
  * Resolve one press.
@@ -59,6 +76,7 @@ export function conceptShortcut(
   if (context.typing === true || context.popupOpen === true) return { kind: 'none' };
   if (context.textStep === true || context.gripDragActive === true) return { kind: 'none' };
   if (event.ctrlKey === true || event.metaKey === true || event.altKey === true) return { kind: 'none' };
+  if (isConceptSearchShortcut(event)) return { kind: 'search' };
   const key = typeof event.key === 'string' ? event.key : '';
   if (key === ' ') return { kind: 'select' };
   const chord = shortcutKeyFromEvent(event);
