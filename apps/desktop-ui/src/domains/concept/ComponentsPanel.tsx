@@ -3,12 +3,13 @@
 // The list is the drawing's real block-definition projection: `cad_status.blocks`
 // supplies every name and member count, the search box only filters that list in
 // the chrome (it never writes the drawing), and a command is sent only for a
-// named row. The four actions are the ordinary typed selectors:
+// named row. The five actions are the ordinary typed selectors:
 //   * Insert -> `INSERT <name>` through the shell command funnel;
 //   * Create from selection -> `BLOCK <name>` through the shell command funnel;
 //   * Make unique -> `MAKEUNIQUE` through the shell command funnel;
 //   * Replace selected -> `REPLACECOMPONENT <name>` through the existing
-//     `cad_command` call so the host's own refusal sentence can be shown.
+//     `cad_command` call so the host's own refusal sentence can be shown;
+//   * Explode -> `EXPLODE` through the shell command funnel.
 // No thumbnail, collection or row is invented: an unnamed definition keeps a
 // neutral preview and disables its command, and the rendered list stays capped
 // at 12 rows while the counts report what the status actually holds.
@@ -21,6 +22,7 @@ import { invoke } from '../../host/invoke.ts';
 import {
   componentActionGates,
   componentDefineCommand,
+  componentExplodeCommand,
   componentInsertCommand,
   componentMakeUniqueCommand,
   componentMonogram,
@@ -47,6 +49,7 @@ export function ComponentsPanel() {
   const [name, setName] = useState('');
   const [query, setQuery] = useState('');
   const [replaceError, setReplaceError] = useState('');
+  const [explodeError, setExplodeError] = useState('');
   const documentLabel = shell.status?.documentLabel ?? null;
   const blocks = blocksOf(shell.status);
   const selected = selectionCount(shell.status?.selection);
@@ -62,6 +65,7 @@ export function ComponentsPanel() {
     defineCommandAvailable: shell.canCommand('BLOCK'),
     makeUniqueCommandAvailable: shell.canCommand('MAKEUNIQUE'),
     replaceCommandAvailable: shell.canCommand('REPLACECOMPONENT'),
+    explodeCommandAvailable: shell.canCommand('EXPLODE'),
     selected,
     hasName: defineCommand !== null,
   });
@@ -80,6 +84,19 @@ export function ComponentsPanel() {
     : !gates.canMakeUnique
       ? unavailable
       : undefined;
+  const explodeHint = selected === 0
+    ? t('concept.components.explode_no_selection')
+    : !gates.canExplode
+      ? unavailable
+      : undefined;
+
+  const explodeSelected = () => {
+    if (!gates.canExplode) return;
+    setExplodeError('');
+    void shell.submitCommand(componentExplodeCommand()).catch((reason: unknown) => {
+      setExplodeError(reason instanceof Error ? reason.message : String(reason));
+    });
+  };
 
   const replaceSelected = async (command: string | null) => {
     setReplaceError('');
@@ -272,6 +289,27 @@ export function ComponentsPanel() {
         <p className="concept-components__hint">{t('concept.components.make_unique_hint')}</p>
         {selected === 0 ? (
           <p className="concept-components__note">{t('concept.components.make_unique_no_selection')}</p>
+        ) : null}
+      </section>
+
+      <section className="concept-components__section">
+        <button
+          type="button"
+          className="concept-components__action"
+          title={explodeHint}
+          disabled={!gates.canExplode}
+          onClick={explodeSelected}
+        >
+          {t('concept.components.explode')}
+        </button>
+        <p className="concept-components__hint">{t('concept.components.explode_hint')}</p>
+        {selected === 0 ? (
+          <p className="concept-components__note">{t('concept.components.explode_no_selection')}</p>
+        ) : null}
+        {explodeError !== '' ? (
+          <p className="concept-components__note" role="alert">
+            {t('concept.components.explode_failed', { reason: explodeError })}
+          </p>
         ) : null}
       </section>
     </div>

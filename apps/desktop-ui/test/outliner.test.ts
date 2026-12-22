@@ -7,12 +7,14 @@ import test from 'node:test';
 
 import {
   OUTLINER_COMMAND,
+  OUTLINER_ZOOM_COMMAND,
   groupCreateCommand,
   groupEditCommand,
   groupRenameCommand,
   selectedOutlinerIds,
   ungroupCommands,
   outlinerRowKey,
+  outlinerZoomSelectionCommand,
   parseOutlinerAnswer,
   reorderPlan,
   readOutliner,
@@ -94,6 +96,36 @@ test('collapsing a container hides exactly its contiguous subtree', () => {
 
   const both = visibleOutlinerRows(rows, new Set([groupKey, insertKey]));
   assert.deepEqual(both.map(row => row.id), [1, 4]);
+});
+
+test('zoom to selection needs a real selection and the admitted ZOOM OBJECT line', () => {
+  assert.equal(OUTLINER_ZOOM_COMMAND, 'ZOOM OBJECT');
+  assert.equal(outlinerZoomSelectionCommand(3, true), 'ZOOM OBJECT');
+  assert.equal(outlinerZoomSelectionCommand(1, true), 'ZOOM OBJECT');
+  for (const [selected, available] of [
+    [0, true],
+    [-1, true],
+    [Number.NaN, true],
+    [1.5, true],
+    ['3', true],
+    [null, true],
+    [undefined, true],
+    [3, false],
+    [3, undefined],
+    [0, false],
+  ]) {
+    assert.equal(
+      outlinerZoomSelectionCommand(selected, available),
+      null,
+      `${String(selected)} / ${String(available)}`,
+    );
+  }
+  // The line is admitted verbatim in the concept domain: the words are an
+  // argument form of ZOOM, not a separate selector.
+  assert.deepEqual(
+    admitCommandText('ZOOM OBJECT', { status: LOADED, domain: 'concept' }),
+    { kind: 'admitted', command: 'ZOOM OBJECT', reasonKey: null },
+  );
 });
 
 test('the read goes through the one frozen command', async () => {

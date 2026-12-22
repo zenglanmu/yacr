@@ -292,6 +292,35 @@ export function visibleOutlinerRows(
   return visible;
 }
 
+/**
+ * The one zoom line: `ZOOM OBJECT` reframes the current model selection.
+ *
+ * The words are argument forms of the `ZOOM` selector (see
+ * `commands/argument-commands-core.ts`), so the line travels as one
+ * `cad_command` and the host refuses a 3D view or an empty selection by name.
+ */
+export const OUTLINER_ZOOM_COMMAND = 'ZOOM OBJECT';
+
+/**
+ * The Outliner's "zoom to selection" line, or `null` when the action cannot be
+ * taken.
+ *
+ * `selected` is the host's `cad_status.selection` count, not the panel's
+ * highlighted row set: a row click is a request until the host reports the
+ * selection, and zooming to a highlighted-but-unselected row would act on a
+ * different set. The command must also pass the shared admission check.
+ */
+export function outlinerZoomSelectionCommand(
+  selected: unknown,
+  commandAvailable: unknown,
+): string | null {
+  if (typeof selected !== 'number' || !Number.isSafeInteger(selected) || selected <= 0) {
+    return null;
+  }
+  if (commandAvailable !== true) return null;
+  return OUTLINER_ZOOM_COMMAND;
+}
+
 /** The tree glyph for one row kind (reference Outliner vocabulary). */
 export function outlinerRowIcon(kind: string): IconName {
   if (kind === 'group') return 'group';

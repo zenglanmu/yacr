@@ -9,6 +9,7 @@ import {
   COMPONENT_LIST_LIMIT,
   componentActionGates,
   componentDefineCommand,
+  componentExplodeCommand,
   componentInsertCommand,
   componentMakeUniqueCommand,
   componentMonogram,
@@ -115,6 +116,7 @@ test('selection gates create, make unique and replace while insert stays availab
     defineCommandAvailable: true,
     makeUniqueCommandAvailable: true,
     replaceCommandAvailable: true,
+    explodeCommandAvailable: true,
     selected: 3,
     hasName: true,
   };
@@ -123,12 +125,14 @@ test('selection gates create, make unique and replace while insert stays availab
     canCreate: true,
     canMakeUnique: true,
     canReplace: true,
+    canExplode: true,
   });
   assert.deepEqual(componentActionGates({ ...ready, selected: 0 }), {
     canInsert: true,
     canCreate: false,
     canMakeUnique: false,
     canReplace: false,
+    canExplode: false,
   });
   assert.equal(componentActionGates({ ...ready, hasName: false }).canCreate, false);
   assert.equal(componentActionGates({ ...ready, insertCommandAvailable: false }).canInsert, false);
@@ -144,6 +148,13 @@ test('selection gates create, make unique and replace while insert stays availab
   assert.equal(componentActionGates({ ...ready, selected: -1 }).canInsert, true);
   assert.equal(componentActionGates({ ...ready, selected: -1 }).canReplace, false);
   assert.equal(componentActionGates({ ...ready, selected: Number.NaN }).canMakeUnique, false);
+  assert.equal(
+    componentActionGates({ ...ready, explodeCommandAvailable: false }).canExplode,
+    false,
+  );
+  assert.equal(componentActionGates({ ...ready, selected: 0 }).canExplode, false);
+  assert.equal(componentActionGates({ ...ready, selected: -1 }).canExplode, false);
+  assert.equal(componentActionGates({ ...ready, selected: Number.NaN }).canExplode, false);
 });
 
 test('the preview slot uses only a real name initial or a neutral blank', () => {
@@ -156,13 +167,14 @@ test('the preview slot uses only a real name initial or a neutral blank', () => 
   assert.equal(componentMonogram('   '), '');
 });
 
-test('the four component actions still pass chrome admission verbatim', () => {
+test('the five component actions still pass chrome admission verbatim', () => {
   for (const line of [
     componentInsertCommand('Widget'),
     componentInsertCommand('Cabin Two'),
     componentDefineCommand('Cabin'),
     componentDefineCommand('My Block'),
     componentMakeUniqueCommand(),
+    componentExplodeCommand(),
     componentReplaceCommand('Widget'),
     componentReplaceCommand('Cabin Two'),
   ]) {
@@ -188,15 +200,18 @@ test('the panel keeps every component action on the existing command path', asyn
   assert.match(source, /componentReplaceCommand\(block\.name\)/);
   assert.match(source, /componentDefineCommand\(name\)/);
   assert.match(source, /componentMakeUniqueCommand\(\)/);
+  assert.match(source, /componentExplodeCommand\(\)/);
   assert.match(source, /componentActionGates\(/);
   // Shared admission checks and the one command funnel.
   assert.match(source, /shell\.canCommand\('INSERT'\)/);
   assert.match(source, /shell\.canCommand\('BLOCK'\)/);
   assert.match(source, /shell\.canCommand\('MAKEUNIQUE'\)/);
   assert.match(source, /shell\.canCommand\('REPLACECOMPONENT'\)/);
+  assert.match(source, /shell\.canCommand\('EXPLODE'\)/);
   assert.match(source, /shell\.runCommand\(insertCommand\)/);
   assert.match(source, /shell\.runCommand\(defineCommand\)/);
   assert.match(source, /shell\.runCommand\(componentMakeUniqueCommand\(\)\)/);
+  assert.match(source, /shell\.submitCommand\(componentExplodeCommand\(\)\)/);
   // A successful create clears the name input after dispatch.
   assert.match(source, /setName\(''\)/);
   // Replace keeps the existing cad_command call and displays the host's own
@@ -236,10 +251,15 @@ test('the search box filters only the list and shows honest empty states', async
   assert.match(source, /title=\{replaceTitle\}/);
   assert.match(source, /title=\{createHint\}/);
   assert.match(source, /title=\{makeUniqueHint\}/);
+  assert.match(source, /title=\{explodeHint\}/);
   assert.match(source, /disabled=\{insertDisabled\}/);
   assert.match(source, /disabled=\{replaceDisabled\}/);
   assert.match(source, /disabled=\{!gates\.canCreate\}/);
   assert.match(source, /disabled=\{!gates\.canMakeUnique\}/);
+  assert.match(source, /disabled=\{!gates\.canExplode\}/);
+  assert.match(source, /concept\.components\.explode_no_selection/);
+  assert.match(source, /concept\.components\.explode_hint/);
+  assert.match(source, /concept\.components\.explode_failed/);
   // No fabricated thumbnail or library artwork.
   assert.equal(/<img\b/.test(source), false, 'no fabricated thumbnail image');
   assert.equal(source.includes('data:image'), false);
@@ -331,6 +351,10 @@ test('the Components copy is bilingual, neutral and free of development wording'
     'name_required',
     'selection_count',
     'unavailable',
+    'explode',
+    'explode_hint',
+    'explode_no_selection',
+    'explode_failed',
   ];
   for (const suffix of required) {
     const key = `concept.components.${suffix}`;
@@ -347,6 +371,8 @@ test('the Components copy is bilingual, neutral and free of development wording'
   }
   assert.match(zh['concept.components.search_empty'], /\{query\}/);
   assert.match(en['concept.components.search_empty'], /\{query\}/);
+  assert.match(zh['concept.components.explode_failed'], /\{reason\}/);
+  assert.match(en['concept.components.explode_failed'], /\{reason\}/);
   for (const locale of [zh, en]) {
     assert.match(locale['concept.components.limit_hint'], /\{shown\}/);
     assert.match(locale['concept.components.limit_hint'], /\{total\}/);

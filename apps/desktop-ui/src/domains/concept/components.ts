@@ -3,10 +3,13 @@
 // The panel wires the block actions to the ordinary typed selectors:
 // `INSERT <name>` starts the insertion capture with the block name supplied up
 // front (one click then places it), `BLOCK <name>` starts the definition
-// capture from the current selection, and `REPLACECOMPONENT <name>` retargets
-// the selected component instance(s) to that block definition (keeping their
-// transform and attributes). The command layer owns every semantic refusal
-// (unknown block, empty selection, non-component selection, duplicate name, …).
+// capture from the current selection, `MAKEUNIQUE` clones the selected
+// component instance's definition, `REPLACECOMPONENT <name>` retargets the
+// selected component instance(s) to that block definition (keeping their
+// transform and attributes), and `EXPLODE` decomposes the selected component
+// instance(s) one level into their member entities. The command layer owns
+// every semantic refusal (unknown block, empty selection, non-component
+// selection, duplicate name, …).
 //
 // The search box below only filters the chrome's list of the drawing's real
 // block definitions; it never writes the drawing. The rendered list keeps the
@@ -62,6 +65,20 @@ export function componentReplaceCommand(name: unknown): string | null {
  */
 export function componentMakeUniqueCommand(): string {
   return 'MAKEUNIQUE';
+}
+
+/**
+ * `EXPLODE` for the "explode" action.
+ *
+ * The command decomposes the current selection one level: a block reference
+ * (INSERT) becomes its direct member entities with the placement baked in,
+ * while nested references stay references. Multi-selection and non-decomposable
+ * selections are the command layer's named refusals, so the panel dispatches
+ * the bare selector and never invents a member list. `X` is only an alias of
+ * this same selector; the panel sends the canonical name.
+ */
+export function componentExplodeCommand(): string {
+  return 'EXPLODE';
 }
 
 /** Trim and case-fold the search box; `null` means the query is blank. */
@@ -128,6 +145,7 @@ export interface ComponentActionAvailability {
   readonly defineCommandAvailable: boolean;
   readonly makeUniqueCommandAvailable: boolean;
   readonly replaceCommandAvailable: boolean;
+  readonly explodeCommandAvailable: boolean;
   readonly selected: number;
   readonly hasName: boolean;
 }
@@ -137,13 +155,15 @@ export interface ComponentActionGates {
   readonly canCreate: boolean;
   readonly canMakeUnique: boolean;
   readonly canReplace: boolean;
+  readonly canExplode: boolean;
 }
 
 /**
- * Local gating for the four component actions. Insert needs only the command;
- * Make unique and Replace selected act on the current selection; Create from
- * selection additionally needs a sendable name. The command layer still owns
- * every semantic refusal (a selected non-component, a duplicate name, …).
+ * Local gating for the five component actions. Insert needs only the command;
+ * Make unique, Replace selected and Explode act on the current selection;
+ * Create from selection additionally needs a sendable name. The command layer
+ * still owns every semantic refusal (a selected non-component, a
+ * non-decomposable selection, a duplicate name, …).
  */
 export function componentActionGates(input: ComponentActionAvailability): ComponentActionGates {
   const hasSelection = Number.isSafeInteger(input.selected) && input.selected > 0;
@@ -152,5 +172,6 @@ export function componentActionGates(input: ComponentActionAvailability): Compon
     canCreate: input.defineCommandAvailable === true && input.hasName === true && hasSelection,
     canMakeUnique: input.makeUniqueCommandAvailable === true && hasSelection,
     canReplace: input.replaceCommandAvailable === true && hasSelection,
+    canExplode: input.explodeCommandAvailable === true && hasSelection,
   };
 }

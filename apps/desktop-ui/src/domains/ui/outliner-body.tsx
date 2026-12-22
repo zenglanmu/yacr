@@ -13,11 +13,19 @@
 // rows and their ancestors, and never invents a row. While a query is active the
 // order-sensitive gestures (drag regroup, reorder) pause; selection, rename and
 // hide/show still address the host's real rows through the same commands.
+//
+// Zoom Selection reframes the view on the host's `cad_status.selection` count,
+// not on the panel's highlighted row set: a row click only requests selection,
+// so the action is enabled only after the host reports a real selection and the
+// shared admission accepts `ZOOM OBJECT`. It travels through the one shell
+// command funnel (`submitCommand`), with failures left to the shared command
+// message and an unexpected rejection shown verbatim.
 import React, { useEffect, useState } from 'react';
 import { useI18n, useShell } from '../../context.ts';
 import { invoke } from '../../host/invoke.ts';
 import { selectBimEntities } from '../../bim/selection.ts';
 import { Icon } from '../../icons.tsx';
+import { selectionCount } from '../../cad/selection-wire.ts';
 import {
   groupCreateCommand,
   groupEditCommand,
@@ -25,6 +33,7 @@ import {
   outlinerPanelRows,
   outlinerRowIcon,
   outlinerRowKey,
+  outlinerZoomSelectionCommand,
   ungroupCommands,
   readOutliner,
   reorderPlan,
@@ -52,6 +61,7 @@ export function OutlinerBody() {
   const [nonce, setNonce] = useState(0);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set<string>());
   const [selectionError, setSelectionError] = useState('');
+  const [zoomError, setZoomError] = useState('');
   const [renaming, setRenaming] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set<string>());
@@ -87,6 +97,23 @@ export function OutlinerBody() {
   }
   const rows = state.answer?.rows ?? [];
   const view = outlinerPanelRows(rows, collapsed, query);
+  const hostSelection = selectionCount(shell.status?.selection);
+  const zoomCommand = outlinerZoomSelectionCommand(
+    hostSelection,
+    shell.canCommand('ZOOM OBJECT'),
+  );
+  const zoomTitle = hostSelection === 0
+    ? t('concept.outliner.zoom_no_selection')
+    : zoomCommand === null
+      ? t('concept.outliner.zoom_unavailable')
+      : t('concept.outliner.zoom_selection');
+  const zoomToSelection = () => {
+    if (zoomCommand === null) return;
+    setZoomError('');
+    void shell.submitCommand(zoomCommand).catch((reason: unknown) => {
+      setZoomError(reason instanceof Error ? reason.message : String(reason));
+    });
+  };
   const visible = view.rows;
   const filtering = view.filter.active;
   const toggle = (row: OutlinerRow) => {
@@ -247,6 +274,23 @@ export function OutlinerBody() {
           }}
         />
       </div>
+      <div className="concept-outlinerpanel__actions">
+        <button
+          type="button"
+          className="concept-panel__action"
+          title={zoomTitle}
+          disabled={zoomCommand === null}
+          onClick={zoomToSelection}
+        >
+          {t('concept.outliner.zoom_selection')}
+        </button>
+      </div>
+      <p className="concept-panel__hint">{t('concept.outliner.zoom_hint')}</p>
+      {zoomError !== '' ? (
+        <p className="concept-panel__hint" role="alert">
+          {t('concept.outliner.zoom_failed', { reason: zoomError })}
+        </p>
+      ) : null}
       <p className="concept-panel__hint">{t('concept.outliner.hint')}</p>
       {filtering ? (
         <p className="concept-panel__hint">{t('concept.outliner.filter_paused')}</p>

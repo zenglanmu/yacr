@@ -47,6 +47,14 @@
   color: #6b7280;
   font-size: 11px;
 }
+.concept-tray--default .concept-outlinerpanel .concept-outlinerpanel__actions {
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+}
+.concept-tray--default .concept-outlinerpanel .concept-outlinerpanel__actions .concept-panel__action {
+  flex: 1 1 auto;
+}
 
 .concept-tray--default .concept-outlinerpanel .concept-outliner {
   gap: 0;

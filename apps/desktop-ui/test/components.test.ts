@@ -1,4 +1,4 @@
-// The Components panel's four actions: all are the ordinary typed selectors,
+// The Components panel's five actions: all are the ordinary typed selectors,
 // with the block name supplied up front where the command takes one.
 
 import assert from 'node:assert/strict';
@@ -6,6 +6,7 @@ import test from 'node:test';
 
 import {
   componentDefineCommand,
+  componentExplodeCommand,
   componentInsertCommand,
   componentMakeUniqueCommand,
   componentReplaceCommand,
@@ -49,6 +50,12 @@ test('make unique dispatches the bare MAKEUNIQUE selector', () => {
   assert.equal(componentMakeUniqueCommand(), 'MAKEUNIQUE');
 });
 
+test('explode dispatches the bare EXPLODE selector for the selected instances', () => {
+  // The host decomposes the current selection one level (INSERT -> direct
+  // members, placement baked in); the panel never appends a block name or an id.
+  assert.equal(componentExplodeCommand(), 'EXPLODE');
+});
+
 test('replace selected dispatches the typed REPLACECOMPONENT selector', () => {
   assert.equal(componentReplaceCommand('Widget'), 'REPLACECOMPONENT Widget');
   assert.equal(componentReplaceCommand('  Cabin  '), 'REPLACECOMPONENT Cabin');
@@ -77,6 +84,7 @@ test('the component actions pass chrome admission verbatim', () => {
     componentDefineCommand('Cabin'),
     componentDefineCommand('My Block'),
     componentMakeUniqueCommand(),
+    componentExplodeCommand(),
     componentReplaceCommand('Widget'),
     componentReplaceCommand('Cabin Two'),
   ]) {
@@ -146,4 +154,47 @@ test('the Components panel dispatches its three builders through the shared funn
   assert.match(source, /shell\.runCommand\(componentMakeUniqueCommand\(\)\)/);
   // A successful create clears the name input after dispatch.
   assert.match(source, /setName\(''\)/);
+});
+
+test('the Components panel wires Explode through the shared funnel, never a direct invoke', async () => {
+  const source = await readModule('domains/concept/ComponentsPanel.tsx');
+  // Real gate: shared admission plus a positive host selection.
+  assert.match(source, /explodeCommandAvailable: shell\.canCommand\('EXPLODE'\)/);
+  assert.match(source, /shell\.canCommand\('EXPLODE'\)/);
+  assert.match(source, /componentExplodeCommand\(\)/);
+  assert.match(source, /shell\.submitCommand\(componentExplodeCommand\(\)\)/);
+  assert.match(source, /disabled=\{!gates\.canExplode\}/);
+  assert.match(source, /title=\{explodeHint\}/);
+  assert.match(source, /concept\.components\.explode_no_selection/);
+  assert.match(source, /concept\.components\.unavailable/);
+  // Failure keeps the host's own words (a rejected funnel) and never claims success.
+  assert.match(source, /const explodeSelected = \(\) => \{[\s\S]*?if \(!gates\.canExplode\) return;[\s\S]*?setExplodeError\(''\);[\s\S]*?submitCommand\(componentExplodeCommand\(\)\)\.catch/);
+  assert.match(source, /concept\.components\.explode_failed/);
+  assert.match(source, /role="alert"/);
+  // Only the historical Replace path calls cad_command directly; Explode does not.
+  assert.equal((source.match(/invoke\('cad_command'/g) ?? []).length, 1);
+});
+
+test('the explode copy is bilingual, neutral and states the action', async () => {
+  const keys = [
+    'concept.components.explode',
+    'concept.components.explode_hint',
+    'concept.components.explode_no_selection',
+    'concept.components.explode_failed',
+  ];
+  const devCopy = /SketchUp|Trimble|AutoCAD|SolidWorks|Revit|2026|2027|未建模|尚未实现|not modelled|not modeled|not implemented|\bADR\b|\bcontract\b|\bpending\b|宿主|\bhost\b/i;
+  for (const locale of ['zh-CN', 'en']) {
+    const catalog = await readCatalog(locale);
+    for (const key of keys) {
+      assert.equal(typeof catalog[key], 'string', `${locale} is missing ${key}`);
+      assert.ok(catalog[key].trim().length > 0, `${locale} ${key} is empty`);
+      assert.doesNotMatch(catalog[key], devCopy, `${locale} ${key}`);
+    }
+  }
+  const en = await readCatalog('en');
+  const zh = await readCatalog('zh-CN');
+  assert.equal(zh['concept.components.explode'], '分解');
+  assert.equal(en['concept.components.explode'], 'Explode');
+  assert.match(en['concept.components.explode_failed'], /\{reason\}/);
+  assert.match(zh['concept.components.explode_failed'], /\{reason\}/);
 });

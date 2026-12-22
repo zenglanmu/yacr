@@ -11,6 +11,7 @@ import {
   outlinerPanelRows,
   outlinerRowIcon,
   outlinerRowKey,
+  outlinerZoomSelectionCommand,
   parseOutlinerAnswer,
 } from '../src/domains/concept/outliner.ts';
 import { readCatalog, readModule } from './helpers.ts';
@@ -182,6 +183,37 @@ test('order-sensitive gestures pause while filtering, safe commands stay wired',
   assert.doesNotMatch(source, /invoke\(\s*['"]/);
 });
 
+test('zoom to selection uses the host selection and the shared ZOOM OBJECT funnel', async () => {
+  // The pure gate: only a positive host selection with an admitted command.
+  assert.equal(outlinerZoomSelectionCommand(2, true), 'ZOOM OBJECT');
+  assert.equal(outlinerZoomSelectionCommand(0, true), null);
+  assert.equal(outlinerZoomSelectionCommand(2, false), null);
+
+  const source = await readModule('domains/ui/outliner-body.tsx');
+  // Availability is read from the host's real selection count, never from the
+  // panel's highlighted row set.
+  assert.match(source, /const hostSelection = selectionCount\(shell\.status\?\.selection\);/);
+  assert.match(
+    source,
+    /const zoomCommand = outlinerZoomSelectionCommand\(\s*hostSelection,\s*shell\.canCommand\('ZOOM OBJECT'\),\s*\);/,
+  );
+  assert.match(source, /const zoomTitle = hostSelection === 0/);
+  // The exact line is dispatched through the one shell command funnel.
+  assert.match(source, /void shell\.submitCommand\(zoomCommand\)\.catch/);
+  assert.match(source, /disabled=\{zoomCommand === null\}/);
+  assert.match(source, /title=\{zoomTitle\}/);
+  assert.match(source, /onClick=\{zoomToSelection\}/);
+  // Neutral disabled copy plus the host's own failure sentence, never fake success.
+  assert.match(source, /concept\.outliner\.zoom_no_selection/);
+  assert.match(source, /concept\.outliner\.zoom_unavailable/);
+  assert.match(source, /concept\.outliner\.zoom_selection/);
+  assert.match(source, /concept\.outliner\.zoom_failed/);
+  assert.match(source, /role="alert"/);
+  // No direct invoke bypass is added by the zoom action.
+  assert.doesNotMatch(source, /invoke\(\s*['"]/);
+  assert.equal(source.includes("invoke('cad_command'"), false);
+});
+
 test('read, error, loading and truncated semantics survive the visual rework', async () => {
   const source = await readModule('domains/ui/outliner-body.tsx');
   assert.match(source, /phase: 'ready' \| 'loading' \| 'error'/);
@@ -235,6 +267,8 @@ test('the panel stylesheet is scoped and carries the fixture metrics', async () 
   assert.ok(css.includes(`min-height: ${fixture.action.rowActionHeight}px;`));
   assert.ok(css.includes(`font-size: ${fixture.action.rowActionFontSize}px;`));
   assert.ok(css.includes(`border: 1px dashed ${fixture.action.ungroupBorder};`));
+  assert.ok(css.includes('.concept-outlinerpanel__actions'));
+  assert.ok(css.includes('flex: 1 1 auto;'));
   assert.doesNotMatch(css, /url\(|data:image|SketchUp|Trimble|2026|2027/i, 'no copied reference artwork');
 });
 
@@ -247,6 +281,11 @@ test('the new Outliner copy is bilingual, neutral and free of development wordin
     'concept.outliner.filter_summary',
     'concept.outliner.no_match',
     'concept.outliner.filter_paused',
+    'concept.outliner.zoom_selection',
+    'concept.outliner.zoom_hint',
+    'concept.outliner.zoom_no_selection',
+    'concept.outliner.zoom_unavailable',
+    'concept.outliner.zoom_failed',
   ];
   const devCopy = /SketchUp|Trimble|2026|2027|未建模|尚未实现|not modelled|not modeled|not implemented|\bADR\b|\bcontract\b|\bpending\b|宿主|\bhost\b/i;
   for (const key of added) {
@@ -261,6 +300,8 @@ test('the new Outliner copy is bilingual, neutral and free of development wordin
   assert.match(en['concept.outliner.filter_summary'], /\{count\}/);
   assert.match(zh['concept.outliner.no_match'], /\{query\}/);
   assert.match(en['concept.outliner.no_match'], /\{query\}/);
+  assert.match(zh['concept.outliner.zoom_failed'], /\{reason\}/);
+  assert.match(en['concept.outliner.zoom_failed'], /\{reason\}/);
   // Every existing Outliner key stays bilingual and user-facing too.
   for (const key of Object.keys(zh).filter(name => name.startsWith('concept.outliner.'))) {
     assert.equal(typeof en[key], 'string', `en missing ${key}`);
