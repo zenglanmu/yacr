@@ -22,6 +22,8 @@ import {
   conceptToolbarsDialogOpen,
   subscribeConceptToolbarsDialog,
 } from './dialogs.ts';
+import { ConceptPreferencesDialog } from './ConceptPreferencesDialog.tsx';
+import { ConceptModelInfoDialog } from './ConceptModelInfoDialog.tsx';
 import './toolbars-dialog.css';
 
 type TabId = 'toolbars' | 'options';
@@ -309,6 +311,16 @@ export function ConceptDialogs() {
     conceptToolbarsDialogOpen,
     conceptToolbarsDialogOpen,
   );
-  if (!open) return null;
-  return createPortal(<ConceptToolbarsDialog />, document.body);
+  // One portal for all three windows: Toolbars is gated here, while Preferences
+  // and Model Info subscribe to their own open flags and self-gate. Keeping the
+  // portal unconditional means each window can open independently and switching
+  // between them never remounts the host.
+  return createPortal(
+    <>
+      {open ? <ConceptToolbarsDialog /> : null}
+      <ConceptPreferencesDialog />
+      <ConceptModelInfoDialog />
+    </>,
+    document.body,
+  );
 }

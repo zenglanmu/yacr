@@ -223,7 +223,10 @@ test('the dialog exposes tab semantics, keyboard close and the disabled actions'
   assert.match(source, /event\.stopPropagation\(\)/);
   assert.match(source, /closeConceptToolbarsDialog\(\)/);
   assert.match(source, /tabRefs\.current\.toolbars\?\.focus\(\)/);
-  assert.match(source, /createPortal\(<ConceptToolbarsDialog \/>, document\.body\)/);
+  assert.match(source, /<ConceptPreferencesDialog \/>/);
+  assert.match(source, /<ConceptModelInfoDialog \/>/);
+  assert.match(source, /\{open \? <ConceptToolbarsDialog \/> : null\}/);
+  assert.match(source, /document\.body,\n  \);/);
   assert.match(source, /setConceptToolbarVisible\(choice\.id, event\.target\.checked\)/);
   assert.match(source, /setConceptToolbarLargeIcons\(false\)/);
   assert.match(source, /setConceptToolbarLargeIcons\(true\)/);

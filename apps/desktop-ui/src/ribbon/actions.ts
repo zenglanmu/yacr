@@ -64,6 +64,17 @@ export const SHELL_ACTIONS = Object.freeze({
    */
   conceptToolbars: 'conceptToolbars',
   /**
+   * Opens the concept Preferences window. Chrome-local like the Toolbars
+   * window: the dialog owns its draft and writes the real toolbar preferences
+   * on OK, so the row is a shell action with no router command.
+   */
+  conceptPreferences: 'conceptPreferences',
+  /**
+   * Opens the concept Model Info window. Chrome-local like Preferences: the
+   * dialog reads the live document status and has no payload-free command.
+   */
+  conceptModelInfo: 'conceptModelInfo',
+  /**
    * Opens the BIM tray's live component schedule. Chrome-local like Make 2D:
    * the panel reads the same `cad_bim_query` answer and has no router command.
    */

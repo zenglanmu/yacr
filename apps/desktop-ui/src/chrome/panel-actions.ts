@@ -9,6 +9,8 @@ import { focusTrayPanel, toggleSwitcher, toggleTray } from '../domains/store.ts'
 import { openParamsPanel } from '../params/panel.ts';
 import { openRecorderPanel } from '../recorder/panel.ts';
 import { openConceptToolbarsDialog } from '../domains/concept/dialogs.ts';
+import { openConceptPreferencesDialog } from '../domains/concept/preferences-dialog.ts';
+import { openConceptModelInfoDialog } from '../domains/concept/model-info-dialog.ts';
 import { openFindReplace, openSqlConsole, openTableCellFormatDialog } from './surfaces.ts';
 
 /** Shell action token → the panel it opens (a repeat press re-focuses). */
@@ -27,6 +29,10 @@ export const PANEL_ACTIONS: Readonly<Record<string, () => void>> = Object.freeze
   make2d: () => focusTrayPanel('concept.make2d'),
   // The concept View > Toolbars row: open the chrome-local Toolbars window.
   conceptToolbars: openConceptToolbarsDialog,
+  // The concept Window > Preferences row: open the chrome-local Preferences window.
+  conceptPreferences: openConceptPreferencesDialog,
+  // The concept Window > Model Info row: open the chrome-local Model Info window.
+  conceptModelInfo: openConceptModelInfoDialog,
   // The BIM Analyze > Schedules row: show the tray and open the live component
   // schedule panel (the same `cad_bim_query` answer the browse panel reads).
   schedule: () => focusTrayPanel('bim.schedule_view'),

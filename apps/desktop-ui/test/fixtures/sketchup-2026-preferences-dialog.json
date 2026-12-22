@@ -1,0 +1,30 @@
+{
+  "window": { "width": 704, "height": 410, "tallHeight": 492 },
+  "title": { "height": 31, "background": "#4c4a48", "text": "#ffffff", "icon": "#1e6fb8" },
+  "backgrounds": { "client": "#ffffff", "sidebarSelected": "#dcedf9" },
+  "borders": { "window": "#000000", "divider": "#e0e0e0", "groupRule": "#e4e5eb", "field": "#cfcfcf" },
+  "sidebar": { "width": 114, "rowHeight": 17, "paddingLeft": 15 },
+  "footer": { "buttonWidth": 81, "buttonHeight": 26, "flexGap": 6, "cancelMarginLeft": 20, "gap": 26 },
+  "list": { "height": 344, "rowHeight": 17 },
+  "button": {
+    "background": "#fdfdfd",
+    "border": "#cfcfcf",
+    "disabledBackground": "#f9f9f9",
+    "disabledBorder": "#e5e5e5",
+    "disabledText": "#787878",
+    "defaultBorder": "#0078d7"
+  },
+  "pages": [
+    "accessibility",
+    "applications",
+    "compatibility",
+    "drawing",
+    "files",
+    "general",
+    "graphics",
+    "shortcuts",
+    "template",
+    "workspace"
+  ],
+  "tallPages": ["drawing", "files", "general", "graphics", "shortcuts", "workspace"]
+}
