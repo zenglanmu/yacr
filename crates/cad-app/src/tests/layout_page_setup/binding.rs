@@ -489,5 +489,8 @@ pub(crate) fn named_library_save_apply_modify_preserve_plot_area_and_margins() {
 
     // The propagation is still one undo step; undo restores the applied row.
     undo(&mut app, &mut session);
-    assert_eq!(drawing(&app).plot_settings(LayoutId(2)).cloned(), Some(applied));
+    assert_eq!(
+        drawing(&app).plot_settings(LayoutId(2)).cloned(),
+        Some(applied)
+    );
 }

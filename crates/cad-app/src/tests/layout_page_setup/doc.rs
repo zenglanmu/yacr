@@ -509,9 +509,15 @@ pub(crate) fn pagesetup_area_overrides_plot_type_and_preserves_margins_through_u
     undo(&mut app, &mut session);
     assert_eq!(drawing(&app).plot_settings(LayoutId(1)).cloned(), original);
     redo(&mut app, &mut session);
-    assert_eq!(drawing(&app).plot_settings(LayoutId(1)).cloned(), Some(after_first));
+    assert_eq!(
+        drawing(&app).plot_settings(LayoutId(1)).cloned(),
+        Some(after_first)
+    );
     redo(&mut app, &mut session);
-    assert_eq!(drawing(&app).plot_settings(LayoutId(1)).cloned(), Some(after_second));
+    assert_eq!(
+        drawing(&app).plot_settings(LayoutId(1)).cloned(),
+        Some(after_second)
+    );
 }
 
 #[test]

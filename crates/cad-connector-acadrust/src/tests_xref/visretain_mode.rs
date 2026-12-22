@@ -267,7 +267,12 @@ fn merged_after(visretain: bool, visretain_mode: u16) -> (LayerRow, Vec<cad_doma
     (row, outcome.diagnostics)
 }
 
-fn assert_only_reloaded(row: &LayerRow, host: &LayerAttributes, source: &LayerAttributes, bit: u16) {
+fn assert_only_reloaded(
+    row: &LayerRow,
+    host: &LayerAttributes,
+    source: &LayerAttributes,
+    bit: u16,
+) {
     let mut expected = host.clone();
     match bit {
         VISRETAINMODE_ON_OFF => expected.off = source.off,
@@ -285,11 +290,17 @@ fn assert_only_reloaded(row: &LayerRow, host: &LayerAttributes, source: &LayerAt
         other => panic!("unexpected single bit {other}"),
     }
     expected.xref_dependent = true;
-    assert_eq!(row.attributes, expected, "bit {bit} reloads only its property");
+    assert_eq!(
+        row.attributes, expected,
+        "bit {bit} reloads only its property"
+    );
     assert_eq!(row.layer.id, LayerId(5), "the host layer id is kept");
     assert_eq!(row.layer.name, "SITE|WALLS", "the host layer name is kept");
     if bit == VISRETAINMODE_ON_OFF {
-        assert!(row.layer.visible, "reloading On/Off makes the layer visible");
+        assert!(
+            row.layer.visible,
+            "reloading On/Off makes the layer visible"
+        );
     } else {
         assert!(
             !row.layer.visible,
@@ -361,7 +372,10 @@ pub(crate) fn runtime_merge_visretain_mode_combines_bits_and_ignores_description
     expected.color = source.color.clone();
     assert_eq!(row.attributes, expected, "bit 1024 changes nothing");
     let (row, _) = merged_after(true, VISRETAINMODE_DESCRIPTION);
-    assert_eq!(row.attributes, host, "a description-only mask keeps the host row");
+    assert_eq!(
+        row.attributes, host,
+        "a description-only mask keeps the host row"
+    );
 }
 
 #[test]
@@ -449,12 +463,14 @@ pub(crate) fn runtime_merge_visretain_mode_keeps_non_xref_and_stale_behavior() {
         .unwrap();
     let host = builder.finish().expect("host");
     let drawing = run_import(&full_source_doc(), None).expect("source");
-    let error = plan_xref_merge(
+    let error = match plan_xref_merge(
         &host,
         "reload",
         &[reload_job(&host, drawing, true, VISRETAINMODE_COLOR)],
-    )
-    .expect_err("a non-xref target layer is refused");
+    ) {
+        Err(error) => error,
+        Ok(_) => panic!("a non-xref target layer is refused"),
+    };
     assert!(error.to_string().contains("xref.reload_layer_collision"));
     assert_eq!(host.layer_attributes(LayerId(5)).color.rgb, [255, 0, 0]);
 
@@ -464,12 +480,14 @@ pub(crate) fn runtime_merge_visretain_mode_keeps_non_xref_and_stale_behavior() {
     locked.locked = true;
     let host = runtime_host(locked);
     let drawing = run_import(&full_source_doc(), None).expect("source");
-    let error = plan_xref_merge(
+    let error = match plan_xref_merge(
         &host,
         "reload",
         &[reload_job(&host, drawing, true, VISRETAINMODE_COLOR)],
-    )
-    .expect_err("a locked xref-dependent layer is refused");
+    ) {
+        Err(error) => error,
+        Ok(_) => panic!("a locked xref-dependent layer is refused"),
+    };
     assert!(error.to_string().contains("xref.reload_locked"));
     assert_eq!(host.layer_attributes(LayerId(5)).color.rgb, [255, 0, 0]);
 
@@ -506,7 +524,9 @@ pub(crate) fn runtime_merge_visretain_mode_keeps_non_xref_and_stale_behavior() {
             .unwrap();
         let mut attributes = LayerAttributes::default();
         attributes.xref_dependent = true;
-        builder.set_layer_attributes(LayerId(id), attributes).unwrap();
+        builder
+            .set_layer_attributes(LayerId(id), attributes)
+            .unwrap();
     }
     builder
         .insert_block(BlockDefinition {
@@ -703,13 +723,21 @@ pub(crate) fn open_import_visretain_mode_keeps_local_layers_and_adds_new_ones() 
         .find(|layer| layer.name == "WALLS")
         .expect("local layer");
     assert!(!drawing.database.layer_attributes(local.id).xref_dependent);
-    assert_eq!(drawing.database.layer_attributes(local.id).color.rgb, [0, 0, 255]);
+    assert_eq!(
+        drawing.database.layer_attributes(local.id).color.rgb,
+        [0, 0, 255]
+    );
     let new_layer = drawing
         .database
         .layers()
         .find(|layer| layer.name == "SITE|NEW")
         .expect("new source layer is added");
-    assert!(drawing.database.layer_attributes(new_layer.id).xref_dependent);
+    assert!(
+        drawing
+            .database
+            .layer_attributes(new_layer.id)
+            .xref_dependent
+    );
 }
 
 #[test]
@@ -771,7 +799,12 @@ pub(crate) fn runtime_reload_with_visretain_mode_stays_one_merge_plan() {
     let outcome = plan_xref_merge(
         &host,
         "reload",
-        &[reload_job(&host, drawing, true, VISRETAINMODE_COLOR | VISRETAINMODE_PLOT)],
+        &[reload_job(
+            &host,
+            drawing,
+            true,
+            VISRETAINMODE_COLOR | VISRETAINMODE_PLOT,
+        )],
     )
     .expect("merge plan");
     assert_eq!(outcome.updated_layers.len(), 1);
@@ -780,7 +813,10 @@ pub(crate) fn runtime_reload_with_visretain_mode_stays_one_merge_plan() {
     assert_eq!(before.attributes.color.rgb, [255, 0, 0]);
     assert_eq!(after.attributes.color.rgb, [0, 255, 0]);
     assert!(!after.attributes.plottable);
-    assert!(!after.attributes.locked, "the Lock bit is clear so the host lock stays false");
+    assert!(
+        !after.attributes.locked,
+        "the Lock bit is clear so the host lock stays false"
+    );
     assert_eq!(host.layer_attributes(LayerId(4)).color.rgb, [0, 0, 255]);
     let member = outcome
         .entity_rows

@@ -37,7 +37,8 @@ fn vis_retain_mode_defaults_to_zero_and_seeds_the_session_mirror() {
 #[test]
 fn vis_retain_mode_persists_reloads_and_survives_an_unrelated_write() {
     let (core, config) = settings_core();
-    core.apply_vis_retain_mode(16).expect("VISRETAINMODE 16 persists");
+    core.apply_vis_retain_mode(16)
+        .expect("VISRETAINMODE 16 persists");
     assert_eq!(core.vis_retain_mode(), 16);
     assert_eq!(core.controller.borrow().session.vis_retain_mode(), 16);
     let written = persisted(&config).expect("the write persists");
@@ -136,7 +137,11 @@ fn vis_retain_mode_write_rolls_back_when_the_store_is_read_only() {
         error.to_string().contains("settings.not_persisted"),
         "{error}"
     );
-    assert_eq!(core.vis_retain_mode(), 0, "the in-memory value is rolled back");
+    assert_eq!(
+        core.vis_retain_mode(),
+        0,
+        "the in-memory value is rolled back"
+    );
     assert_eq!(core.controller.borrow().session.vis_retain_mode(), 0);
 }
 
@@ -146,7 +151,11 @@ fn clearing_preferences_drops_the_vis_retain_mode_leaf_and_restores_zero() {
     core.apply_vis_retain_mode(1023)
         .expect("VISRETAINMODE 1023 persists");
     core.clear_user_preference().expect("a real clear");
-    assert_eq!(core.vis_retain_mode(), 0, "the default 0 applies after a clear");
+    assert_eq!(
+        core.vis_retain_mode(),
+        0,
+        "the default 0 applies after a clear"
+    );
     assert_eq!(core.controller.borrow().session.vis_retain_mode(), 0);
     let written = persisted(&config).expect("the clear persists");
     let document: serde_json::Value = serde_json::from_str(&written).expect("JSON");

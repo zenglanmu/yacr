@@ -659,11 +659,10 @@ impl ParsedAssignments {
                     )
                 }
                 "VISRETAINMODE" => {
-                    parsed.vis_retain_mode = Some(
-                        SessionState::parse_vis_retain_mode(value).ok_or_else(|| {
+                    parsed.vis_retain_mode =
+                        Some(SessionState::parse_vis_retain_mode(value).ok_or_else(|| {
                             invalid_value(&name, value, "one integer in 0..=2047")
-                        })?,
-                    )
+                        })?)
                 }
                 // The polar-tracking tokens: the same strict grammars `SETVAR`
                 // uses, so a restore can never store a value the writer refuses.

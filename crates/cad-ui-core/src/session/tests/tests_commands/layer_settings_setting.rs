@@ -150,7 +150,10 @@ fn setvar_and_sysvdlg_write_layer_preferences_persist_and_leave_the_drawing_unto
     session
         .command("SETVAR VISRETAINMODE 16")
         .expect("SETVAR VISRETAINMODE 16 persists the root preference");
-    assert_eq!(session.core.controller.borrow().session.vis_retain_mode(), 16);
+    assert_eq!(
+        session.core.controller.borrow().session.vis_retain_mode(),
+        16
+    );
     let persisted = config
         .persisted
         .borrow()
@@ -176,7 +179,10 @@ fn setvar_and_sysvdlg_write_layer_preferences_persist_and_leave_the_drawing_unto
         .expect("persisted");
     let document: serde_json::Value = serde_json::from_str(&persisted).expect("JSON");
     assert_eq!(document["visRetainMode"], serde_json::json!(1023));
-    assert_eq!(row_value(&session, "VISRETAINMODE").as_deref(), Some("1023"));
+    assert_eq!(
+        row_value(&session, "VISRETAINMODE").as_deref(),
+        Some("1023")
+    );
 
     // A fresh session over the same durable preference store reloads the mode
     // and keeps it across an unrelated drawing save/reopen in the same session.
@@ -234,7 +240,10 @@ fn invalid_layer_preferences_are_refused_without_writing() {
     );
     assert!(session.core.controller.borrow().session.layer_eval_ctl());
     assert!(!session.core.controller.borrow().session.show_layer_usage());
-    assert_eq!(session.core.controller.borrow().session.vis_retain_mode(), 0);
+    assert_eq!(
+        session.core.controller.borrow().session.vis_retain_mode(),
+        0
+    );
 }
 
 #[test]

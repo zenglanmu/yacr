@@ -143,7 +143,12 @@ fn layout_paper_status_projects_pagesetup_defaults_and_authored_writes() {
     assert_eq!(paper.plot_type.as_deref(), Some("layout"));
     assert_eq!(
         paper.margins,
-        Some(CadPlotMargins { left: 0.0, top: 0.0, right: 0.0, bottom: 0.0 }),
+        Some(CadPlotMargins {
+            left: 0.0,
+            top: 0.0,
+            right: 0.0,
+            bottom: 0.0
+        }),
         "the fallback page reflects its documented layout/zero-margin row"
     );
 
@@ -165,7 +170,12 @@ fn layout_paper_status_projects_pagesetup_defaults_and_authored_writes() {
     assert_eq!(paper.plot_type.as_deref(), Some("extents"));
     assert_eq!(
         paper.margins,
-        Some(CadPlotMargins { left: 0.0, top: 0.0, right: 0.0, bottom: 0.0 })
+        Some(CadPlotMargins {
+            left: 0.0,
+            top: 0.0,
+            right: 0.0,
+            bottom: 0.0
+        })
     );
     let value = serde_json::to_value(&after).unwrap();
     assert_eq!(value["layouts"][0]["paper"]["name"], "A3");
@@ -241,7 +251,12 @@ fn layout_paper_status_projects_pagesetup_defaults_and_authored_writes() {
     assert_eq!(paper.plot_type.as_deref(), Some("limits"));
     assert_eq!(
         paper.margins,
-        Some(CadPlotMargins { left: 4.0, top: 10.0, right: 8.0, bottom: 6.0 })
+        Some(CadPlotMargins {
+            left: 4.0,
+            top: 10.0,
+            right: 8.0,
+            bottom: 6.0
+        })
     );
     let value = serde_json::to_value(&status).unwrap();
     assert_eq!(value["layouts"][0]["paper"]["plotDevice"], "DWG To PDF.pc3");

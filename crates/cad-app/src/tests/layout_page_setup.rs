@@ -17,19 +17,19 @@ mod viewport_state_and_object_clip;
 mod vplayer_overrides;
 pub(crate) use binding::{
     a_typed_pagesetup_clears_the_binding_and_save_does_not_propagate,
+    named_library_save_apply_modify_preserve_plot_area_and_margins,
     pagesetup_apply_copies_the_library_row_and_binds_the_layout,
     pagesetup_apply_refuses_unknown_name_and_layout_without_writes,
     pagesetup_delete_refuses_a_bound_setup_and_deletes_an_unbound_one,
     pagesetup_modify_refuses_unknown_name_and_bad_numbers_without_writes,
     pagesetup_modify_updates_the_named_row_and_every_bound_layout_in_one_undo_step,
     pagesetup_rename_updates_bound_layouts_and_refuses_duplicates,
-    named_library_save_apply_modify_preserve_plot_area_and_margins,
 };
 pub(crate) use doc::{
     codes, command, drawing, fixture, layout_payload,
     pagesetup_area_overrides_plot_type_and_preserves_margins_through_undo,
-    pagesetup_new_record_defaults_to_layout_then_keeps_the_written_area,
     pagesetup_dash_alias_writes_the_same_record_and_refuses_invalid_input,
+    pagesetup_new_record_defaults_to_layout_then_keeps_the_written_area,
     pagesetup_payload_writes_one_revision_and_undo_restores_the_previous_row, plot_settings, point,
     psetupin_copies_a_stored_record_and_refuses_a_source_without_one, redo, refusal, revision,
     undo, DOC,

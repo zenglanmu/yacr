@@ -507,7 +507,11 @@ fn reload_with_visretain_and_mode_reloads_only_selected_properties() {
     assert_eq!(after_layer, before_layer, "the host layer id is kept");
     let attributes = drawing.layer_attributes(after_layer);
     assert!(attributes.xref_dependent);
-    assert_eq!(attributes.color.rgb, [0, 255, 0], "color reloads from source");
+    assert_eq!(
+        attributes.color.rgb,
+        [0, 255, 0],
+        "color reloads from source"
+    );
     assert!(!attributes.off, "host On/Off is kept");
     assert!(!attributes.frozen, "host Freeze/Thaw is kept");
     assert!(drawing.layer(after_layer).expect("layer row").visible);
@@ -526,7 +530,10 @@ fn reload_with_visretain_and_mode_reloads_only_selected_properties() {
     let restored = db_of(&app)
         .layer_id_by_name("REF|WALLS")
         .expect("xref layer restored");
-    assert_eq!(db_of(&app).layer_attributes(restored).color.rgb, [255, 0, 0]);
+    assert_eq!(
+        db_of(&app).layer_attributes(restored).color.rgb,
+        [255, 0, 0]
+    );
     assert!(!db_of(&app).layer_attributes(restored).off);
 }
 
@@ -663,5 +670,8 @@ fn reload_with_visretain_mode_still_refuses_locked_layers() {
     .expect_err("a locked xref-dependent layer refuses the reload");
     assert!(error.to_string().contains("xref.reload_locked"), "{error}");
     assert_eq!(revision(&app), before, "refusal writes nothing");
-    assert_eq!(db_of(&app).layer_attributes(LayerId(5)).color.rgb, [255, 0, 0]);
+    assert_eq!(
+        db_of(&app).layer_attributes(LayerId(5)).color.rgb,
+        [255, 0, 0]
+    );
 }

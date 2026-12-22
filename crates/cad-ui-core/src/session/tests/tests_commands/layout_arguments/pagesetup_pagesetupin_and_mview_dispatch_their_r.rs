@@ -256,7 +256,10 @@ pub(crate) fn pagesetup_area_dispatch_writes_the_kind_and_invalid_area_writes_no
     let read = || {
         let controller = session.core.controller.borrow();
         let drawing = controller.drawing().expect("the document");
-        (drawing.revision(), drawing.plot_settings(cad_domain::LayoutId(2)).cloned())
+        (
+            drawing.revision(),
+            drawing.plot_settings(cad_domain::LayoutId(2)).cloned(),
+        )
     };
 
     // The canonical selector stores the chosen kind.
@@ -286,7 +289,10 @@ pub(crate) fn pagesetup_area_dispatch_writes_the_kind_and_invalid_area_writes_no
         assert!(error.contains("pagesetup.invalid_area"), "{line}: {error}");
     }
     let (revision_after_refusals, unchanged) = read();
-    assert_eq!(revision_after_refusals, revision_after, "refusals write nothing");
+    assert_eq!(
+        revision_after_refusals, revision_after,
+        "refusals write nothing"
+    );
     assert_eq!(unchanged, Some(record));
 
     // `-PAGESETUP` is the same grammar: the record form keeps the existing
@@ -299,7 +305,10 @@ pub(crate) fn pagesetup_area_dispatch_writes_the_kind_and_invalid_area_writes_no
     assert_eq!(record.plot_type, cad_db::PlotType::Layout);
     assert_eq!(record.paper_size_name, "A5");
     assert_eq!((record.paper_width, record.paper_height), (148.0, 210.0));
-    assert_eq!((record.scale_numerator, record.scale_denominator), (1.0, 2.0));
+    assert_eq!(
+        (record.scale_numerator, record.scale_denominator),
+        (1.0, 2.0)
+    );
     assert_eq!(record.rotation, cad_db::PlotRotation::Degrees90);
     assert!(record.margins.is_zero(), "existing margins are preserved");
 }
