@@ -64,8 +64,6 @@ export function ToolPalettesFlyoutOptionsDialog({
           </ul>
         )}
       </div>
-
-      <p className="tool-palettes-dialog__note">{t('toolpalettes.flyout.note')}</p>
     </ToolPalettesDialogShell>
   );
 }

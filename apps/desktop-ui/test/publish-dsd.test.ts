@@ -196,6 +196,8 @@ test('PUBLISH DSD passes admission in every domain and stays a router line, not 
 test('the Publish Sheets dialog renders the read-only DSD preview and its bilingual copy', async () => {
   const component = await readModule('components/PublishDialog.tsx');
   assert.match(component, /data-testid="publish-dsd-preview"/);
+  assert.match(component, /<details[^>]*data-testid="publish-dsd-preview"/, 'the DSD preview starts collapsed');
+  assert.match(component, /<summary[^>]*>\{t\('publish_dialog\.dsd_label'\)\}<\/summary>/);
   assert.match(component, /data-testid="publish-dsd-sheets"/);
   assert.match(component, /data-testid="publish-dsd-error"/);
   assert.match(component, /readDsd\(invoke, trimmed\)/);
@@ -210,6 +212,7 @@ test('the Publish Sheets dialog renders the read-only DSD preview and its biling
   assert.match(component, /publish_dialog\.dsd_unknown_sections/);
   assert.match(component, /publish_dialog\.dsd_unknown_keys/);
   assert.match(component, /publish_dialog\.dsd_read_only/);
+  assert.equal(component.includes('publish_dialog.dsd_note'), false, 'the long DSD paragraph is gone');
   assert.equal(/\.pwd\b|target\.pwd|\.value.*pwd/i.test(component), false, 'no plaintext pwd access');
   assert.equal(/BP3|DWFx|DWF/.test(component), false, 'no fake BP3/DWF publish controls');
   // The existing publish path stays intact: the dialog still submits PUBLISH PDF.
@@ -219,7 +222,7 @@ test('the Publish Sheets dialog renders the read-only DSD preview and its biling
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
   const keys = [
-    'dsd_label', 'dsd_note', 'dsd_path_placeholder', 'dsd_path_invalid', 'dsd_load',
+    'dsd_label', 'dsd_path_placeholder', 'dsd_path_invalid', 'dsd_load',
     'dsd_loading', 'dsd_failed', 'dsd_loaded', 'dsd_sheet_meta', 'dsd_no_setup', 'dsd_target',
     'dsd_has_pwd', 'dsd_no_pwd', 'dsd_unknown_sections', 'dsd_unknown_keys', 'dsd_read_only',
   ];
@@ -248,6 +251,8 @@ test('the Publish Sheets dialog renders the read-only DSD preview and its biling
   }
   assert.match(en['draw.kind.publish.hint'], /named refusal/i);
   assert.match(zh['draw.kind.publish.hint'], /具名拒绝/);
-  assert.match(en['publish_dialog.dsd_note'], /read-only/i);
-  assert.match(zh['publish_dialog.dsd_note'], /只读/);
+  assert.equal(en['publish_dialog.dsd_note'], undefined, 'the retired long note key is gone');
+  assert.equal(zh['publish_dialog.dsd_note'], undefined, 'the retired long note key is gone');
+  assert.ok(en['publish_dialog.dsd_read_only'].length <= 40, 'the read-only status is a short line');
+  assert.ok(zh['publish_dialog.dsd_read_only'].length <= 40, 'the read-only status is a short line');
 });

@@ -23,7 +23,7 @@
 //     report what this build stores and name what it does not.
 //
 // Nothing about tool content is invented: there is no palette library, no tool
-// import and no second tab, and the footer says so. `TPNAVIGATE` names a tab;
+// import and no second tab. `TPNAVIGATE` names a tab;
 // only Blocks opens this panel and every other name is refused on the chrome's
 // error line by `commands/local-selectors.ts` (it never becomes a command).
 //
@@ -290,7 +290,7 @@ export function ToolPalettesPanel({ focusRevision, onClose, onInsert }: ToolPale
       }}
     >
       <header className="quick-view__head">
-        <span className="quick-view__title">
+        <span className="quick-view__title" title={t('toolpalettes.tpstate_pending')}>
           <Icon name="palette" size={14} />
           {t('toolpalettes.title')}
         </span>
@@ -333,13 +333,6 @@ export function ToolPalettesPanel({ focusRevision, onClose, onInsert }: ToolPale
               </button>
             </li>
           ))}
-          {/* A disabled entry cannot be hovered for its tooltip, so the reason the
-              pending rows are disabled is written into the menu itself. */}
-          {TOOL_PALETTES_MENU.some(item => item.opens === null) ? (
-            <li role="none">
-              <p className="tool-palettes__menu-note">{pendingTitle}</p>
-            </li>
-          ) : null}
         </ul>
       ) : null}
       {/* One tab, and it is the panel's real state: `TPNAVIGATE Blocks` is this
@@ -352,11 +345,11 @@ export function ToolPalettesPanel({ focusRevision, onClose, onInsert }: ToolPale
           aria-selected
           className="quick-view__tab is-active"
           tabIndex={0}
+          title={t('toolpalettes.tab.only_blocks')}
         >
           {t('toolpalettes.tab.blocks')}
         </button>
       </div>
-      <p className="quick-view__subtitle">{t('toolpalettes.subtitle')}</p>
       {rows.length === 0 ? (
         <p className="quick-view__empty">{t('toolpalettes.empty')}</p>
       ) : isList ? (
@@ -434,11 +427,6 @@ export function ToolPalettesPanel({ focusRevision, onClose, onInsert }: ToolPale
           </div>
         </>
       )}
-      {/* The window-state system variables (TPSTATE and friends) are not
-          modelled here; the note stays visible rather than implying a fake
-          constant or a persisted window flag. */}
-      <p className="tool-palettes__pending-note">{t('toolpalettes.tpstate_pending')}</p>
-      <footer className="quick-view__foot">{t('toolpalettes.tab.only_blocks')}</footer>
       {dialog === 'viewOptions' ? (
         <ToolPalettesViewOptionsDialog
           applied={view}

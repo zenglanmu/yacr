@@ -351,6 +351,8 @@ test('the inspector dialog is read-only, shows the tree/layout/custom properties
   assert.ok(dialog.includes('CustomProperties properties={node.customProperties}'));
   assert.ok(dialog.includes('<ReferenceFields reference={node.layout} />'));
   assert.ok(dialog.includes('sheetSetPropertyScopeKeys(property)'));
+  assert.ok(dialog.includes('<details className="sheet-set__details">'));
+  assert.ok(dialog.includes("t('sheet_set.custom_properties.details')"));
   assert.ok(dialog.includes("t('sheet_set.sheet.layout')"));
   assert.ok(dialog.includes("t('sheet_set.tree.heading')"));
   assert.ok(dialog.includes('requestRef.current !== requestId'), 'stale answers are ignored');
@@ -434,6 +436,7 @@ test('the inspector copy exists in both languages without the reference product 
     'sheet_set.custom_properties.none',
     'sheet_set.custom_properties.name',
     'sheet_set.custom_properties.value',
+    'sheet_set.custom_properties.details',
     'sheet_set.custom_properties.flags',
     'sheet_set.custom_properties.scope',
     'sheet_set.scope.sheet_set',
@@ -481,12 +484,17 @@ test('the inspector copy exists in both languages without the reference product 
     assert.equal(/AutoCAD|2024/i.test(zh[key]), false, `zh-CN ${key} must not name the reference product`);
     assert.equal(/AutoCAD|2024/i.test(en[key]), false, `en ${key} must not name the reference product`);
   }
-  assert.match(en['sheet_set.read_only_note'], /read-only/i);
-  assert.match(en['sheet_set.read_only_note'], /does not open/i);
-  assert.match(en['sheet_set.read_only_note'], /does not publish/i);
+  // The read-only state is one short neutral line, not a development paragraph.
+  assert.match(en['sheet_set.read_only_note'], /^read-only/i);
+  assert.ok(en['sheet_set.read_only_note'].length <= 40);
+  assert.match(zh['sheet_set.read_only_note'], /只读/);
+  assert.ok(zh['sheet_set.read_only_note'].length <= 20);
+  // Raw storage vocabulary is gone from the visible labels.
+  const devCopy = /not modelled|not modeled|this build|reference implementation|Raw flags|Scope bits|^Stored |\(raw\)|本构建|本版本|未建模|原始标志|作用域位|已存储/;
+  for (const key of Object.keys(en).filter(key => key.startsWith('sheet_set.'))) {
+    assert.equal(devCopy.test(en[key]), false, `en ${key} stays user-facing`);
+    assert.equal(devCopy.test(zh[key]), false, `zh-CN ${key} stays user-facing`);
+  }
   assert.match(en['draw.kind.sheetset.hint'], /SHEETSET/);
   assert.match(en['draw.kind.sheetset.hint'], /read-only/i);
-  assert.match(zh['sheet_set.read_only_note'], /仅检视/);
-  assert.match(zh['sheet_set.read_only_note'], /不打开图纸/);
-  assert.match(zh['sheet_set.read_only_note'], /不发布/);
 });

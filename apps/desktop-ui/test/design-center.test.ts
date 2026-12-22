@@ -405,7 +405,9 @@ test('the panel reads the host folder, shows refusals verbatim and keeps pending
   assert.equal(panel.includes('cad_insert'), false);
   assert.ok(css.includes('.design-center__grid'));
   assert.ok(css.includes('.design-center__history-list'));
-  assert.ok(css.includes('.design-center__pending-note'));
+  assert.ok(css.includes('.design-center__footer'));
+  assert.equal(panel.includes('design-center__pending-note'), false, 'no development note in the footer');
+  assert.equal(panel.includes('quick-view__subtitle'), false, 'no body subtitle');
   assert.equal(CJK.test(panel), false, 'no hardcoded CJK in the component');
   assert.equal(CJK.test(css), false, 'no hardcoded CJK in the stylesheet');
   assert.equal(panel.includes('AutoCAD'), false, 'no vendor copy in the component');
@@ -442,10 +444,13 @@ test('the design-center catalog keys exist in both languages with matching place
       assert.equal(/AutoCAD/i.test(text), false, `${locale} ${key} must not name the reference product`);
       assert.equal(/2024/.test(text), false, `${locale} ${key} must not name a release year`);
     }
+    const devCopy = /not modelled|not modeled|this build|reference implementation|未建模|本构建|本版本/;
+    assert.equal(devCopy.test(`${zh[key]} ${en[key]}`), false, `${key} stays user-facing`);
   }
   assert.ok(keys.has('design_center.title'));
   assert.ok(keys.has('design_center.error.host_refusal'));
   assert.ok(keys.has('design_center.pending.note'));
+  assert.ok(en['design_center.pending.note'].length <= 60);
   // The ADC catalog hints are live selectors, not refusal hints.
   for (const key of ['draw.kind.adcenter.hint', 'draw.kind.adcclose.hint', 'draw.kind.adcnavigate.hint']) {
     assert.match(en[key], /Chrome-local selector/);
@@ -644,6 +649,8 @@ test('the panel inspects a selected file read-only and keeps pending features di
   assert.ok(panel.includes('design_center.content.column.action'));
   assert.ok(panel.includes('data-testid="design-center-content"'));
   assert.ok(panel.includes('design_center.content.format'));
+  assert.ok(panel.includes("title={t('design_center.content.hint')}"));
+  assert.equal(panel.includes('<p className="design-center__note">{t(\'design_center.content.hint\')}</p>'), false);
   assert.equal(panel.includes('cad_command'), false, 'the content read never reaches the router');
   assert.equal(panel.includes('BLOCKICON'), false);
   assert.equal(panel.includes('BEDIT'), false);

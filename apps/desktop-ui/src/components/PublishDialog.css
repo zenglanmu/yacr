@@ -77,3 +77,12 @@
   gap: 1px;
   flex: 0 0 auto;
 }
+.publish-dialog__dsd {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.publish-dialog__dsd > summary {
+  cursor: pointer;
+}

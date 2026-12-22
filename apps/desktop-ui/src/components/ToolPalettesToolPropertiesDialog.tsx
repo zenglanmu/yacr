@@ -78,6 +78,7 @@ export function ToolPalettesToolPropertiesDialog({
           className="tool-palettes-dialog__control"
           readOnly
           aria-readonly="true"
+          title={t('toolpalettes.tool_properties.read_only')}
           value={nameText}
         />
       </div>
@@ -116,7 +117,6 @@ export function ToolPalettesToolPropertiesDialog({
       {model.hasDocument ? null : (
         <p className="tool-palettes-dialog__note">{t('toolpalettes.tool_properties.no_document')}</p>
       )}
-      <p className="tool-palettes-dialog__note">{t('toolpalettes.tool_properties.read_only')}</p>
     </ToolPalettesDialogShell>
   );
 }

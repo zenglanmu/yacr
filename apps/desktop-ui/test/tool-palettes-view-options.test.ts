@@ -83,7 +83,7 @@ const NEW_KEYS = [
   'toolpalettes.tool_properties.pending', 'toolpalettes.tool_properties.read_only',
   'toolpalettes.tool_properties.no_document',
   'toolpalettes.flyout.title', 'toolpalettes.flyout.available', 'toolpalettes.flyout.empty',
-  'toolpalettes.flyout.note', 'toolpalettes.flyout.close_button',
+  'toolpalettes.flyout.close_button',
 ];
 
 test('the dialog offers the reference list: three styles, three sizes, two targets', () => {
@@ -279,7 +279,8 @@ test('Tool Properties reports the real name, colour and linetype, and reports ab
 
 test('the flyout list is empty, and the dialog explains it instead of borrowing shapes', async () => {
   assert.deepEqual([...TOOL_PALETTES_FLYOUT_SHAPES], []);
-  assert.match(t('toolpalettes.flyout.empty'), /INSERT/);
+  assert.match(t('toolpalettes.flyout.empty'), /shapes/i);
+  assert.equal(/this build|not modelled|INSERT/i.test(t('toolpalettes.flyout.empty')), false);
   const dialog = await readModule('components/ToolPalettesFlyoutOptionsDialog.tsx');
   assert.ok(dialog.includes('TOOL_PALETTES_FLYOUT_SHAPES'));
   assert.ok(dialog.includes("toolpalettes.flyout.empty"));
@@ -303,8 +304,9 @@ test('the palette menu opens the three real dialogs and disables the rest by nam
     assert.equal(typeof zh[item.labelKey], 'string', `zh ${item.labelKey}`);
     assert.equal(en[item.labelKey].trim().length > 0, true, item.labelKey);
   }
-  // The disabled entries are honest: one sentence names everything they lack.
-  assert.match(t('toolpalettes.menu.pending'), /Not in this build/);
+  // The disabled entries explain themselves through a short title, not a paragraph.
+  assert.equal(/this build|not modelled|本版本|未建模/i.test(t('toolpalettes.menu.pending')), false);
+  assert.ok(t('toolpalettes.menu.pending').length <= 40);
 });
 
 test('the View Options dialog is the official form: dark preview + slider, three radios, target, OK/Cancel', async () => {
@@ -420,7 +422,8 @@ test('the panel draws the chosen view and opens the three dialogs', async () => 
   assert.ok(panel.includes('onOk={commitViewOptions}'));
   assert.ok(panel.indexOf('readToolPalettesViewPreference', panel.indexOf('async function openViewOptions'))
     < panel.indexOf("setDialog('viewOptions')"), 'the host read precedes opening the dialog');
-  assert.ok(panel.includes("t('toolpalettes.tpstate_pending')"), 'TPSTATE stays explicitly pending');
+  assert.ok(panel.includes("t('toolpalettes.tpstate_pending')"), 'the window-state note is a short title');
+  assert.equal(panel.includes('tool-palettes__pending-note'), false, 'no development note in the body');
   assert.equal(/\b(?:localStorage|sessionStorage|indexedDB)\s*[.[]/.test(panel), false);
   // The dialog close path only unmounts the dialog; no write happens on cancel.
   assert.ok(panel.includes('onClose={() => setDialog(null)}'));
@@ -430,9 +433,39 @@ test('the panel draws the chosen view and opens the three dialogs', async () => 
   assert.ok(panel.includes('aria-haspopup="menu"') && panel.includes('aria-expanded={menuOpen}'));
   // The menu owns its Escape so closing it does not cost the float.
   assert.ok(panel.includes('event.stopPropagation()'));
-  // The pending rows say why inside the menu (a disabled button hides its tooltip).
-  assert.ok(panel.includes('tool-palettes__menu-note'));
+  // The pending rows use their disabled state plus a short title; no long menu note.
+  assert.equal(panel.includes('tool-palettes__menu-note'), false);
   assert.ok(panel.includes("t('toolpalettes.menu.pending')"));
+});
+
+test('Tool Palettes copy and dialogs contain no development prose in the body', async () => {
+  const panel = await readModule('components/ToolPalettesPanel.tsx');
+  const properties = await readModule('components/ToolPalettesToolPropertiesDialog.tsx');
+  const flyout = await readModule('components/ToolPalettesFlyoutOptionsDialog.tsx');
+  const devCopy = /not modelled|not modeled|not in this build|this build|reference implementation|本构建|本版本|未建模/;
+  for (const key of Object.keys(en).filter(key => key.startsWith('toolpalettes.'))) {
+    assert.equal(devCopy.test(en[key]), false, `en ${key} stays user-facing`);
+    assert.equal(devCopy.test(zh[key]), false, `zh-CN ${key} stays user-facing`);
+    assert.ok(en[key].length <= 120, `${key} is short copy`);
+  }
+  // The panel keeps the real Blocks list, INSERT flow and dialogs but drops the
+  // subtitle, progress footer and inline TPSTATE paragraph.
+  assert.ok(panel.includes('<BlockList'));
+  assert.ok(panel.includes('onInsert={onInsert}'));
+  assert.ok(panel.includes('<ToolPalettesToolPropertiesDialog'));
+  assert.equal(panel.includes('quick-view__subtitle'), false);
+  assert.equal(panel.includes('quick-view__foot'), false);
+  assert.equal(panel.includes('tool-palettes__pending-note'), false);
+  assert.ok(panel.includes("title={t('toolpalettes.tab.only_blocks')}"));
+  // Tool Properties keeps its real read-only fields and moves the read-only
+  // statement into the field title.
+  assert.ok(properties.includes('readOnly'));
+  assert.ok(properties.includes("title={t('toolpalettes.tool_properties.read_only')}"));
+  assert.equal(properties.includes('tool-palettes-dialog__note'), true, 'only the no-document note remains');
+  assert.equal(properties.includes("t('toolpalettes.tool_properties.pending')"), true);
+  // Flyout Options keeps the real empty list and drops its explanatory paragraph.
+  assert.ok(flyout.includes('TOOL_PALETTES_FLYOUT_SHAPES'));
+  assert.equal(flyout.includes('tool-palettes-dialog__note'), false);
 });
 
 test('the stylesheets consume the size and the view style the state sets', async () => {

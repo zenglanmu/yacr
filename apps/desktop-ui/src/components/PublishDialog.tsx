@@ -172,7 +172,7 @@ export function PublishDialog({ onClose }: PublishDialogProps) {
             void runPublish();
           }}
         >
-          <p className="plot-dialog__pending" role="note">
+          <p className="plot-dialog__notice" role="note">
             {t('publish_dialog.note')}
           </p>
           <div className="publish-dialog__sheets-head">
@@ -262,11 +262,8 @@ export function PublishDialog({ onClose }: PublishDialogProps) {
               {t('publish_dialog.selection_empty')}
             </p>
           ) : null}
-          <section className="publish-dialog__dsd" data-testid="publish-dsd-preview">
-            <span className="plot-dialog__label">{t('publish_dialog.dsd_label')}</span>
-            <p className="plot-dialog__notice" role="note">
-              {t('publish_dialog.dsd_note')}
-            </p>
+          <details className="publish-dialog__dsd" data-testid="publish-dsd-preview">
+            <summary className="plot-dialog__label">{t('publish_dialog.dsd_label')}</summary>
             <div className="publish-dialog__sheets-head">
               <input
                 id="publish-dialog-dsd-path"
@@ -384,7 +381,7 @@ export function PublishDialog({ onClose }: PublishDialogProps) {
                 </p>
               </div>
             ) : null}
-          </section>
+          </details>
           <label className="plot-dialog__label" htmlFor="publish-dialog-path">
             {t('publish_dialog.path_label')}
           </label>
