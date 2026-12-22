@@ -5,10 +5,9 @@
 //
 // Tools with no kernel operation remain labelled `pending`: they are visible so
 // the reference layout is honest, but they never claim to run.
-import type { RibbonItem, RibbonPanel } from '../../ribbon/ribbon-model.ts';
+import type { RibbonCommandItem, RibbonItem, RibbonPanel } from '../../ribbon/ribbon-model.ts';
 import type { RibbonPendingItem } from '../../ribbon/ribbon-model.ts';
 import { STANDARD_VIEWS } from '../../cad/view3d.ts';
-import { CIRCLE_ITEM, POLYGON_ITEM } from '../../ribbon/variants.ts';
 import { SHELL_ACTIONS } from '../../ribbon/actions.ts';
 
 /** The id of the Select tool, shared by the top bar and the left tool column. */
@@ -39,35 +38,127 @@ const SELECT: RibbonItem = {
   action: CONCEPT_SELECT_ACTION,
 };
 
+// Official 2026 Getting Started toolbar splits (Toolbars Help, "Getting
+// Started"): Line carries Freehand, Arc carries the other arc construction
+// modes, and Rectangle carries Rotated Rectangle. Every row is one of the real
+// commands the host already admits — there is no Lasso row on Select because
+// this build has no Lasso selection tool, and no polygon/circle split beyond
+// the shared ribbon variants (CIRCLE_ITEM/POLYGON_ITEM).
+const ERASE: RibbonItem = { id: 'ERASE', labelKey: 'concept.tool.eraser', icon: 'erase', command: 'ERASE' };
+
+const LINE_BASE: RibbonCommandItem = {
+  id: 'LINE',
+  labelKey: 'draw.kind.line',
+  icon: 'line',
+  command: 'LINE',
+};
+const FREEHAND: RibbonCommandItem = {
+  id: 'FREEHAND',
+  labelKey: 'concept.tool.freehand',
+  icon: 'spline',
+  command: 'SKETCH',
+  hintKey: 'concept.tool.freehand.hint',
+};
+const LINE: RibbonItem = {
+  ...LINE_BASE,
+  variants: Object.freeze([LINE_BASE, FREEHAND]),
+};
+
+const ARC_BASE: RibbonCommandItem = {
+  id: 'ARC',
+  labelKey: 'draw.kind.arc',
+  icon: 'arc',
+  command: 'ARC',
+};
+const ARC2POINT: RibbonCommandItem = {
+  id: 'ARC2POINT',
+  labelKey: 'concept.tool.arc_2point',
+  icon: 'arc',
+  command: 'ARC2POINT',
+};
+const ARC3POINT: RibbonCommandItem = {
+  id: 'ARC3POINT',
+  labelKey: 'concept.tool.arc_3point',
+  icon: 'arc',
+  command: 'ARC',
+};
+const PIE: RibbonCommandItem = {
+  id: 'PIE',
+  labelKey: 'concept.tool.pie',
+  icon: 'circle',
+  command: 'PIE',
+  hintKey: 'draw.kind.pie.hint',
+};
+const ARC: RibbonItem = {
+  ...ARC_BASE,
+  variants: Object.freeze([ARC_BASE, ARC2POINT, ARC3POINT, PIE]),
+};
+
+const RECTANG_BASE: RibbonCommandItem = {
+  id: 'RECTANG',
+  labelKey: 'draw.kind.rectang',
+  icon: 'rectang',
+  command: 'RECTANG',
+};
+const RECTANGROTATED: RibbonCommandItem = {
+  id: 'RECTANGROTATED',
+  labelKey: 'concept.tool.rotated_rectangle',
+  icon: 'rectang',
+  command: 'RECTANGROTATED',
+  hintKey: 'draw.kind.rectangrotated.hint',
+};
+const RECTANG: RibbonItem = {
+  ...RECTANG_BASE,
+  variants: Object.freeze([RECTANG_BASE, RECTANGROTATED]),
+};
+
+// Circle and Polygon are separate Drawing tools in this build. The shared
+// AutoCAD split buttons (`CIRCLE_ITEM`/`POLYGON_ITEM`) carry 2P/3P/D and
+// circumscribed construction modes that are not SketchUp toolbar variants; the
+// concept column keeps the plain one-command tools so no non-SketchUp dropdown
+// appears here.
+const CIRCLE: RibbonItem = {
+  id: 'CIRCLE',
+  labelKey: 'draw.kind.circle',
+  icon: 'circle',
+  command: 'CIRCLE',
+};
+const POLYGON: RibbonItem = {
+  id: 'POLYGON',
+  labelKey: 'draw.kind.polygon',
+  icon: 'polygon',
+  command: 'POLYGON',
+};
+
 const GETTING_STARTED = group('concept.getting_started', 'concept.toolbar.getting_started', [
   SELECT,
-  { id: 'ERASE', labelKey: 'draw.kind.erase', icon: 'erase', command: 'ERASE' },
-  { id: 'LINE', labelKey: 'draw.kind.line', icon: 'line', command: 'LINE' },
-  { id: 'ARC', labelKey: 'draw.kind.arc', icon: 'arc', command: 'ARC' },
-  { id: 'RECTANG', labelKey: 'draw.kind.rectang', icon: 'rectang', command: 'RECTANG' },
+  ERASE,
+  LINE,
+  ARC,
+  RECTANG,
   { id: 'OFFSET', labelKey: 'draw.kind.offset', icon: 'offset', command: 'OFFSET' },
   { id: 'MOVE', labelKey: 'draw.kind.move', icon: 'move', command: 'MOVE' },
   { id: 'ROTATE', labelKey: 'draw.kind.rotate', icon: 'rotate', command: 'ROTATE' },
   { id: 'SCALE', labelKey: 'draw.kind.scale', icon: 'scale', command: 'SCALE' },
   { id: 'MIRROR', labelKey: 'draw.kind.mirror', icon: 'mirror', command: 'MIRROR' },
-  { id: 'DIST', labelKey: 'measure.kind.distance', icon: 'distance', command: 'DIST' },
+  { id: 'DIST', labelKey: 'concept.tool.tape_measure', icon: 'distance', command: 'DIST' },
   { id: 'MATERIALS', labelKey: 'concept.tool.paint_bucket', icon: 'palette', command: 'MATERIALS', hintKey: 'concept.tool.paint_bucket.hint' },
-  { id: 'ORBIT', labelKey: 'view.orbit_label', icon: 'orbit', command: 'ORBIT' },
+  { id: 'ORBIT', labelKey: 'concept.tool.orbit', icon: 'orbit', command: 'ORBIT' },
   { id: 'PAN', labelKey: 'toolbar.pan', icon: 'pan', command: 'PAN' },
-  { id: 'FIT', labelKey: 'toolbar.zoom_extents', icon: 'fit', command: 'FIT' },
+  { id: 'FIT', labelKey: 'concept.tool.zoom_extents', icon: 'fit', command: 'FIT' },
 ]);
 
 const DRAWING = group('concept.drawing', 'concept.toolbar.drawing', [
-  { id: 'LINE', labelKey: 'draw.kind.line', icon: 'line', command: 'LINE' },
-  { id: 'FREEHAND', labelKey: 'concept.tool.freehand', icon: 'spline', command: 'SKETCH', hintKey: 'concept.tool.freehand.hint' },
-  { id: 'RECTANG', labelKey: 'draw.kind.rectang', icon: 'rectang', command: 'RECTANG' },
-  { id: 'RECTANGROTATED', labelKey: 'concept.tool.rotated_rectangle', icon: 'rectang', command: 'RECTANGROTATED', hintKey: 'draw.kind.rectangrotated.hint' },
-  CIRCLE_ITEM,
-  POLYGON_ITEM,
-  { id: 'ARC', labelKey: 'draw.kind.arc', icon: 'arc', command: 'ARC' },
-  { id: 'ARC2POINT', labelKey: 'concept.tool.arc_2point', icon: 'arc', command: 'ARC2POINT' },
-  { id: 'ARC3POINT', labelKey: 'concept.tool.arc_3point', icon: 'arc', command: 'ARC' },
-  { id: 'PIE', labelKey: 'concept.tool.pie', icon: 'circle', command: 'PIE', hintKey: 'draw.kind.pie.hint' },
+  LINE,
+  FREEHAND,
+  RECTANG,
+  RECTANGROTATED,
+  CIRCLE,
+  POLYGON,
+  ARC,
+  ARC2POINT,
+  ARC3POINT,
+  PIE,
 ]);
 
 const EDIT = group('concept.edit', 'concept.toolbar.edit', [
@@ -90,11 +181,11 @@ const CONSTRUCTION = group('concept.construction', 'concept.toolbar.construction
 ]);
 
 const CAMERA = group('concept.camera', 'concept.toolbar.camera', [
-  { id: 'ORBIT', labelKey: 'view.orbit_label', icon: 'orbit', command: 'ORBIT' },
+  { id: 'ORBIT', labelKey: 'concept.tool.orbit', icon: 'orbit', command: 'ORBIT' },
   { id: 'PAN', labelKey: 'toolbar.pan', icon: 'pan', command: 'PAN' },
-  { id: 'ZOOMIN', labelKey: 'toolbar.zoom_in', icon: 'zoomIn', command: 'ZOOMIN' },
-  { id: 'ZOOMOUT', labelKey: 'toolbar.zoom_out', icon: 'zoomOut', command: 'ZOOMOUT' },
-  { id: 'FIT', labelKey: 'toolbar.zoom_extents', icon: 'fit', command: 'FIT' },
+  { id: 'ZOOMIN', labelKey: 'concept.tool.zoom_in', icon: 'zoomIn', command: 'ZOOMIN' },
+  { id: 'ZOOMOUT', labelKey: 'concept.tool.zoom_out', icon: 'zoomOut', command: 'ZOOMOUT' },
+  { id: 'FIT', labelKey: 'concept.tool.zoom_extents', icon: 'fit', command: 'FIT' },
   { id: 'VIEWBACK', labelKey: 'toolbar.zoom_previous', icon: 'zoomPrevious', command: 'VIEWBACK' },
   { id: 'CAMERA', labelKey: 'concept.tool.position_camera', icon: 'view', command: 'CAMERA', hintKey: 'concept.tool.position_camera.hint' },
   { id: 'WALK', labelKey: 'concept.tool.walk', icon: 'pan', command: 'WALK', hintKey: 'concept.tool.walk.hint' },
@@ -119,7 +210,7 @@ const STANDARD = group('concept.standard', 'concept.toolbar.standard', [
   { id: 'CUT', labelKey: 'menu.clipboard.cut', icon: 'cut', command: 'CUTCLIP' },
   { id: 'COPY', labelKey: 'menu.clipboard.copy', icon: 'copy', command: 'COPYCLIP' },
   { id: 'PASTE', labelKey: 'menu.clipboard.paste', icon: 'paste', command: 'PASTECLIP' },
-  { id: 'ERASE', labelKey: 'draw.kind.erase', icon: 'erase', command: 'ERASE' },
+  ERASE,
   { id: 'UNDO', labelKey: 'menu.edit.undo', icon: 'undo', command: 'UNDO' },
   { id: 'REDO', labelKey: 'menu.edit.redo', icon: 'redo', command: 'REDO' },
   { id: 'PLOT', labelKey: 'file.plot', icon: 'printer', command: 'PLOT' },

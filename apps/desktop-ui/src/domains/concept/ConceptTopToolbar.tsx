@@ -23,6 +23,7 @@ import {
   CONCEPT_TOOL_ICON_PX_LARGE,
   CONCEPT_TOP_TOOLBAR,
 } from './toolbar.ts';
+import { ConceptVariantButton } from './ConceptToolVariantMenu.tsx';
 import {
   conceptToolbarPrefsSnapshot,
   subscribeConceptToolbarPrefs,
@@ -47,22 +48,28 @@ function TopToolButton({
   const active = select && !toolActive;
   const label = itemLabel(t, item);
   const title = enabled ? label : unavailable(t, item, shell);
+  const hasVariants = Boolean(item.variants?.length);
   return (
-    <button
-      type="button"
-      className={[
-        'concept-topbar__button',
-        active ? 'is-active' : '',
-        enabled ? '' : 'is-disabled',
-      ].filter(Boolean).join(' ')}
-      title={tooltips ? title : undefined}
-      aria-label={label}
-      aria-pressed={select ? active : undefined}
-      aria-disabled={enabled ? undefined : 'true'}
-      onClick={enabled ? () => runItem(shell, item) : undefined}
-    >
-      <Icon name={item.icon as IconName} size={iconSize} />
-    </button>
+    <div className="concept-topbar__slot">
+      <button
+        type="button"
+        className={[
+          'concept-topbar__button',
+          active ? 'is-active' : '',
+          enabled ? '' : 'is-disabled',
+        ].filter(Boolean).join(' ')}
+        title={tooltips ? title : undefined}
+        aria-label={label}
+        aria-pressed={select ? active : undefined}
+        aria-disabled={enabled ? undefined : 'true'}
+        onClick={enabled ? () => runItem(shell, item) : undefined}
+      >
+        <Icon name={item.icon as IconName} size={iconSize} />
+      </button>
+      {hasVariants ? (
+        <ConceptVariantButton item={item} className="concept-topbar__caret" iconSize={10} tooltips={tooltips} />
+      ) : null}
+    </div>
   );
 }
 

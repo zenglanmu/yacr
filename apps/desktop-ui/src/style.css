@@ -5894,3 +5894,132 @@ button, input, select { font: inherit; color: inherit; }
   outline: 2px solid #007ec0;
   outline-offset: -2px;
 }
+
+/* Split-button petals: the main cell keeps its 31px measure and the caret sits
+   in a 13px lane to its right, as in the Getting Started reference (Select,
+   Line, Arc and Rectangle carry the dropdown; a tool without variants renders
+   no caret at all). */
+.concept-topbar__slot {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.concept-topbar__caret {
+  display: grid;
+  place-items: center;
+  width: 13px;
+  height: 31px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: #5f6368;
+  cursor: pointer;
+}
+.concept-topbar__caret:hover {
+  background: #e4f2fb;
+  border-color: #a8d4ef;
+  color: #004a7c;
+}
+.concept-topbar__caret[aria-expanded='true'] {
+  background: #cfe8fa;
+  border-color: #007ec0;
+  color: #00466f;
+}
+.concept-topbar__caret:focus-visible {
+  outline: 2px solid #007ec0;
+  outline-offset: -2px;
+}
+
+/* The Large Tool Set keeps the same caret as a small corner affordance inside
+   the 31px cell, so the two-column grid measure does not change. */
+.concept-tool__slot {
+  position: relative;
+  width: 31px;
+  height: 31px;
+}
+.concept-tool__caret {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  width: 12px;
+  height: 12px;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: #5f6368;
+  cursor: pointer;
+}
+.concept-tool__caret:hover {
+  background: #e4f2fb;
+  color: #004a7c;
+}
+.concept-tool__caret[aria-expanded='true'] {
+  background: #cfe8fa;
+  color: #00466f;
+}
+.concept-tool__caret:focus-visible {
+  outline: 1px solid #007ec0;
+  outline-offset: -1px;
+}
+
+/* The variant dropdown is a fixed overlay in the same measured white-menu
+   style as the SketchUp menubar dropdown: 4px frame, 24px rows, 12.5px ink,
+   soft token shadow. It is placed by `placeContextMenu`, so it never flashes
+   at an unclamped position (`.is-unplaced` hides the measuring frame). */
+.concept-variant-menu {
+  position: fixed;
+  z-index: 52;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-width: 160px;
+  max-width: 320px;
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px;
+  background: #ffffff;
+  border: 1px solid #9a9da3;
+  border-radius: 4px;
+  box-shadow: 0 6px 18px rgba(var(--shadow-rgb), .24);
+}
+.concept-variant-menu.is-unplaced { visibility: hidden; }
+.concept-variant-menu__item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  min-height: 24px;
+  padding: 3px 8px 3px 10px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #252a2e;
+  font-size: 12.5px;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+}
+.concept-variant-menu__item .icon { flex: none; color: #1b6a9e; }
+.concept-variant-menu__item:hover:not(:disabled),
+.concept-variant-menu__item.is-active {
+  background: #d8eefb;
+  color: #111418;
+}
+.concept-variant-menu__item:hover:not(:disabled) .icon,
+.concept-variant-menu__item.is-active .icon { color: #00466f; }
+.concept-variant-menu__item:disabled,
+.concept-variant-menu__item.is-disabled {
+  color: var(--text-disabled);
+  cursor: default;
+}
+.concept-variant-menu__item:disabled .icon,
+.concept-variant-menu__item.is-disabled .icon { color: var(--text-disabled); }
+.concept-variant-menu__item:focus-visible {
+  outline: 1px solid #007ec0;
+  outline-offset: -1px;
+}
