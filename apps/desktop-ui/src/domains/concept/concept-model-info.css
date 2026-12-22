@@ -517,3 +517,46 @@
   font-size: 12px;
   line-height: 16px;
 }
+
+/* Model Info > Credits: the real stored author string is a read-only list
+ * item; nothing in the list is interactive. */
+.concept-model-info__credits-list {
+  min-height: 0;
+}
+.concept-model-info__credits-author {
+  display: flex;
+  align-items: center;
+  min-height: 19px;
+  padding: 0 4px;
+  color: #000000;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  cursor: default;
+}
+
+/* Model Info > Rendering: read-only display facts with optional colour
+ * swatches; unavailable values stay in the neutral muted colour. */
+.concept-model-info__rendering-row {
+  align-items: center;
+  gap: 8px;
+}
+.concept-model-info__value {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: #000000;
+  font-size: 12px;
+  line-height: 16px;
+  overflow-wrap: anywhere;
+}
+.concept-model-info__value.is-unavailable {
+  color: #6b6b6b;
+}
+.concept-model-info__swatch {
+  flex: 0 0 auto;
+  width: 12px;
+  height: 12px;
+  border: 1px solid #8a8a8a;
+  border-radius: 2px;
+}

@@ -26,6 +26,8 @@ import type {
 } from './model-info.ts';
 import { ConceptModelInfoFilePage } from './ConceptModelInfoFilePage.tsx';
 import { ConceptModelInfoComponentsPage } from './ConceptModelInfoComponentsPage.tsx';
+import { modelInfoCredits } from './model-info-credits.ts';
+import { modelInfoRendering } from './model-info-rendering.ts';
 import {
   MODEL_INFO_ANGLE_FORMAT_OPTIONS,
   MODEL_INFO_DIRECTION_OPTIONS,
@@ -149,6 +151,21 @@ function ClassificationsPage({ t }: { readonly t: Translator }) {
 }
 
 function CreditsPage({ t }: { readonly t: Translator }) {
+  const shell = useShell();
+  const status = shell.status;
+  const view = modelInfoCredits({
+    documentLabel: status?.documentLabel ?? null,
+    loading: status?.loading === true,
+    documentProperties: status?.documentProperties ?? null,
+  });
+  const message =
+    view.state === 'loading'
+      ? t('concept.model_info.credits.loading')
+      : view.state === 'no-document'
+        ? t('concept.model_info.credits.no_document')
+        : view.state === 'empty'
+          ? t('concept.model_info.credits.empty')
+          : null;
   return (
     <>
       <Group titleKey="concept.model_info.credits.model_credit" t={t}>
@@ -157,15 +174,21 @@ function CreditsPage({ t }: { readonly t: Translator }) {
         </div>
       </Group>
       <Group titleKey="concept.model_info.credits.authors" t={t}>
-        <ul
-          className="concept-model-info__list"
-          aria-label={t('concept.model_info.credits.authors')}
-          title={t('concept.model_info.unavailable')}
-        >
-          <li className="concept-model-info__list-item is-disabled">
-            {t('concept.model_info.unavailable')}
-          </li>
-        </ul>
+        {view.state === 'author' && view.author !== null ? (
+          <ul
+            className="concept-model-info__list concept-model-info__credits-list"
+            aria-label={t('concept.model_info.credits.authors')}
+          >
+            <li
+              className="concept-model-info__credits-author"
+              title={t('concept.model_info.read_only')}
+            >
+              {view.author}
+            </li>
+          </ul>
+        ) : message !== null ? (
+          <p className="concept-model-info__empty">{message}</p>
+        ) : null}
       </Group>
     </>
   );
@@ -237,10 +260,60 @@ function GeoPage({ t }: { readonly t: Translator }) {
 }
 
 function RenderingPage({ t }: { readonly t: Translator }) {
+  const shell = useShell();
+  const status = shell.status;
+  const view = modelInfoRendering({
+    documentLabel: status?.documentLabel ?? null,
+    loading: status?.loading === true,
+    visualStyle: status?.visualStyle,
+    bodyEdges: status?.bodyEdges,
+    bodyEdgeColor: status?.bodyEdgeColor,
+    guideStyle: status?.guideStyle,
+  });
+  const message =
+    view.state === 'loading'
+      ? t('concept.model_info.rendering.loading')
+      : view.state === 'no-document'
+        ? t('concept.model_info.rendering.no_document')
+        : null;
   return (
-    <Group titleKey="concept.model_info.rendering.group" t={t}>
-      <DisabledCheck labelKey="concept.model_info.rendering.anti_aliased" t={t} />
-    </Group>
+    <>
+      {message !== null ? <p className="concept-model-info__empty">{message}</p> : null}
+      <Group titleKey="concept.model_info.rendering.current_group" t={t}>
+        {view.rows.map(row => (
+          <div
+            key={row.id}
+            className="concept-model-info__field concept-model-info__rendering-row"
+            title={t(
+              row.available
+                ? 'concept.model_info.read_only'
+                : 'concept.model_info.unavailable',
+            )}
+          >
+            <span className="concept-model-info__field-label">{t(row.labelKey)}</span>
+            <span
+              className={`concept-model-info__value${row.available ? '' : ' is-unavailable'}`}
+            >
+              {row.swatch !== undefined ? (
+                <span
+                  className="concept-model-info__swatch"
+                  style={{ background: row.swatch }}
+                  aria-hidden="true"
+                />
+              ) : null}
+              {row.available
+                ? row.valueKey !== undefined
+                  ? t(row.valueKey)
+                  : row.value ?? ''
+                : t('concept.model_info.unavailable')}
+            </span>
+          </div>
+        ))}
+      </Group>
+      <Group titleKey="concept.model_info.rendering.group" t={t}>
+        <DisabledCheck labelKey="concept.model_info.rendering.anti_aliased" t={t} />
+      </Group>
+    </>
   );
 }
 

@@ -308,6 +308,8 @@ test('the new Model Info files stay free of product branding and development wor
     'domains/concept/ConceptModelInfoFilePage.tsx',
     'domains/concept/ConceptModelInfoComponentsPage.tsx',
     'domains/concept/model-info-components.ts',
+    'domains/concept/model-info-credits.ts',
+    'domains/concept/model-info-rendering.ts',
     'domains/concept/concept-model-info.css',
   ]) {
     const source = await readModule(file);
