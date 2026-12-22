@@ -136,6 +136,14 @@ fn has_diagnostic(outcome: &CommandOutcome, code: &str) -> bool {
     outcome.diagnostics.iter().any(|row| row.code == code)
 }
 
+/// The refusal message of a command error, without the `CadError` wrapper.
+fn refusal_message(error: &CadError) -> String {
+    match error {
+        CadError::InvalidInput(reason) => reason.clone(),
+        other => format!("{other}"),
+    }
+}
+
 #[test]
 fn adcinsert_blocks_copies_a_block_and_its_dependencies_in_one_undo() {
     let (mut app, mut session) = application_with_document();
@@ -289,7 +297,7 @@ fn adcinsert_refuses_an_existing_block_name_without_writes() {
     let error = run(&mut app, &mut session, "BLOCK", "TITLE", source())
         .expect_err("duplicate block name must refuse");
     assert!(
-        format!("{error}").starts_with("adcinsert.block_exists"),
+        refusal_message(&error).starts_with("adcinsert.block_exists"),
         "{error}"
     );
     assert_eq!(revision(&app).0, before_revision.0, "zero writes");
@@ -305,7 +313,7 @@ fn adcinsert_refuses_unsupported_kind_without_writes() {
     let before_revision = revision(&app);
     let error = run(&mut app, &mut session, "LAYER", "WALLS", source())
         .expect_err("non-BLOCK kind must refuse");
-    assert!(format!("{error}").starts_with("adcinsert.kind_unsupported"), "{error}");
+    assert!(refusal_message(&error).starts_with("adcinsert.kind_unsupported"), "{error}");
     assert_eq!(revision(&app).0, before_revision.0);
     assert_eq!(undo_depth(&app), 0);
     assert!(db_of(&app).block_by_name("TITLE").is_none());
@@ -317,7 +325,7 @@ fn adcinsert_without_file_source_refuses_by_name() {
     let before_revision = revision(&app);
     let error = run(&mut app, &mut session, "BLOCK", "TITLE", None)
         .expect_err("no file source must refuse");
-    assert!(format!("{error}").starts_with("adcinsert.no-file-access"), "{error}");
+    assert!(refusal_message(&error).starts_with("adcinsert.no-file-access"), "{error}");
     assert_eq!(revision(&app).0, before_revision.0);
     assert_eq!(undo_depth(&app), 0);
     assert!(db_of(&app).block_by_name("TITLE").is_none());
@@ -329,7 +337,7 @@ fn adcinsert_refuses_an_unknown_source_block_without_writes() {
     let before_revision = revision(&app);
     let error = run(&mut app, &mut session, "BLOCK", "MISSING", source())
         .expect_err("unknown source block must refuse");
-    assert!(format!("{error}").starts_with("adcinsert.block_missing"), "{error}");
+    assert!(refusal_message(&error).starts_with("adcinsert.block_missing"), "{error}");
     assert_eq!(revision(&app).0, before_revision.0);
     assert_eq!(undo_depth(&app), 0);
 }
