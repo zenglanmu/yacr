@@ -90,14 +90,14 @@ test('the component actions pass chrome admission verbatim', () => {
 });
 
 test('the Components panel exposes Replace selected and shows the host refusal verbatim', async () => {
-  const source = await readModule('domains/ui/tray-bodies.tsx');
+  const source = await readModule('domains/concept/ComponentsPanel.tsx');
   // The Replace button per block definition uses the typed builder and the
   // shared chrome admission check.
   assert.match(source, /componentReplaceCommand\(block\.name\)/);
   assert.match(source, /shell\.canCommand\('REPLACECOMPONENT'\)/);
   assert.match(source, /selectionCount\(shell\.status\?\.selection\)/);
-  assert.match(source, /selected > 0/);
-  assert.match(source, /disabled=\{replaceCommand === null \|\| !canReplace\}/);
+  assert.match(source, /componentActionGates\(/);
+  assert.match(source, /disabled=\{replaceDisabled\}/);
   assert.match(source, /concept\.components\.replace_no_selection/);
   assert.match(source, /concept\.components\.replace_invalid/);
   assert.match(source, /t\('concept\.components\.replace'\)/);
@@ -131,7 +131,7 @@ test('the replace copy is bilingual, names no reference product and states the a
 });
 
 test('the Components panel dispatches its three builders through the shared funnel', async () => {
-  const source = await readModule('domains/ui/tray-bodies.tsx');
+  const source = await readModule('domains/concept/ComponentsPanel.tsx');
   // The three typed builders are what the panel may dispatch.
   assert.match(source, /componentInsertCommand\(block\.name\)/);
   assert.match(source, /componentDefineCommand\(name\)/);
@@ -141,7 +141,7 @@ test('the Components panel dispatches its three builders through the shared funn
   assert.match(source, /shell\.canCommand\('INSERT'\)/);
   assert.match(source, /shell\.canCommand\('MAKEUNIQUE'\)/);
   // Each dispatch goes through the shell funnel, never a local write.
-  assert.match(source, /shell\.runCommand\(command\)/);
+  assert.match(source, /shell\.runCommand\(insertCommand\)/);
   assert.match(source, /shell\.runCommand\(defineCommand\)/);
   assert.match(source, /shell\.runCommand\(componentMakeUniqueCommand\(\)\)/);
   // A successful create clears the name input after dispatch.

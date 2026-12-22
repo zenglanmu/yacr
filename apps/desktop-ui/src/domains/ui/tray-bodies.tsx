@@ -2,17 +2,9 @@
 // the BIM query launcher and the named `pending` panel. Split out of
 // `DomainTray.tsx` so that file stays under the code-file ceiling; every one reads
 // the host through `cad_status`/`useShell` and dispatches ordinary commands.
-import React, { useState } from 'react';
+import React from 'react';
 import { useI18n, useShell } from '../../context.ts';
-import { blocksOf } from '../../cad/cad-status.ts';
-import { selectionCount } from '../../cad/selection-wire.ts';
-import { invoke } from '../../host/invoke.ts';
-import {
-  componentDefineCommand,
-  componentInsertCommand,
-  componentMakeUniqueCommand,
-  componentReplaceCommand,
-} from '../concept/components.ts';
+import { ComponentsPanel } from '../concept/ComponentsPanel.tsx';
 import {
   DEFAULT_GUIDE_COLOR,
   DEFAULT_GUIDE_DASHED,
@@ -31,144 +23,12 @@ import { BIM_ACTION } from '../../ribbon/bim-panel.ts';
 import { EntityInfoPanel } from '../concept/EntityInfoPanel.tsx';
 import type { TrayPanel } from './slots.ts';
 
-/** The host's own sentence for a non-ack answer, never a re-worded refusal. */
-function refusalText(answer: unknown, command: string): string {
-  if (answer && typeof answer === 'object') {
-    const record = answer as Record<string, unknown>;
-    for (const key of ['error', 'reason', 'message']) {
-      const value = record[key];
-      if (typeof value === 'string' && value !== '') return value;
-    }
-  }
-  return command;
-}
-
 export function EntityInfoBody() {
   return <EntityInfoPanel />;
 }
 
 export function ComponentsBody() {
-  const { t } = useI18n();
-  const shell = useShell();
-  const [name, setName] = useState('');
-  const [replaceError, setReplaceError] = useState('');
-  const documentLabel = shell.status?.documentLabel ?? null;
-  const blocks = blocksOf(shell.status);
-  const selected = selectionCount(shell.status?.selection);
-  if (documentLabel === null) {
-    return <p className="concept-panel__hint">{t('concept.components.no_document')}</p>;
-  }
-  const defineCommand = componentDefineCommand(name);
-  const canDefine = defineCommand !== null && shell.canCommand('BLOCK');
-  const canInsert = shell.canCommand('INSERT');
-  const canMakeUnique = shell.canCommand('MAKEUNIQUE');
-  // Replace acts on the current selection with the chosen block definition.
-  // The chrome only knows a selection exists; whether it is a component is the
-  // host's call, and its refusal sentence is shown verbatim below.
-  const canReplace = shell.canCommand('REPLACECOMPONENT') && selected > 0;
-
-  const replaceSelected = async (command: string | null) => {
-    setReplaceError('');
-    if (command === null) {
-      setReplaceError(t('concept.components.replace_invalid'));
-      return;
-    }
-    try {
-      const answer = await invoke('cad_command', { command });
-      if (!answer || (answer as { accepted?: unknown }).accepted !== true) {
-        throw new Error(refusalText(answer, command));
-      }
-    } catch (reason: unknown) {
-      setReplaceError(reason instanceof Error ? reason.message : String(reason));
-    }
-  };
-
-  return (
-    <>
-      <p className="concept-panel__hint">{t('concept.components.hint')}</p>
-      <p className="concept-panel__hint">{t('concept.components.replace_hint')}</p>
-      {selected === 0 ? (
-        <p className="concept-panel__hint">{t('concept.components.replace_no_selection')}</p>
-      ) : null}
-      {replaceError !== '' ? (
-        <p className="concept-panel__hint" role="alert">{replaceError}</p>
-      ) : null}
-      <div className="concept-scenes__save">
-        <input
-          type="text"
-          className="concept-scenes__name"
-          value={name}
-          placeholder={t('concept.components.name')}
-          aria-label={t('concept.components.name')}
-          onChange={event => setName(event.currentTarget.value)}
-        />
-        <button
-          type="button"
-          className="concept-panel__action"
-          disabled={!canDefine}
-          onClick={() => {
-            if (defineCommand !== null) {
-              shell.runCommand(defineCommand);
-              setName('');
-            }
-          }}
-        >
-          {t('concept.components.create')}
-        </button>
-      </div>
-      <button
-        type="button"
-        className="concept-panel__action"
-        disabled={!canMakeUnique}
-        onClick={() => shell.runCommand(componentMakeUniqueCommand())}
-      >
-        {t('concept.components.make_unique')}
-      </button>
-      <p className="concept-panel__hint">{t('concept.components.make_unique_hint')}</p>
-      {blocks.length === 0 ? (
-        <p className="concept-panel__hint">{t('concept.components.empty')}</p>
-      ) : (
-        <ul className="concept-rows">
-          {blocks.slice(0, 12).map((block, index) => {
-            const command = componentInsertCommand(block.name);
-            const replaceCommand = componentReplaceCommand(block.name);
-            return (
-              <li key={`${block.name ?? 'unnamed'}-${index}`}>
-                <span className="concept-rows__label">
-                  {block.name ?? t('classicinsert.unnamed')}
-                </span>
-                <span className="concept-rows__value">
-                  {t('concept.components.members', { count: block.memberCount })}
-                </span>
-                <button
-                  type="button"
-                  className="concept-panel__action"
-                  title={t('concept.components.insert')}
-                  disabled={command === null || !canInsert}
-                  onClick={() => {
-                    if (command !== null) shell.runCommand(command);
-                  }}
-                >
-                  {t('concept.components.insert')}
-                </button>
-                <button
-                  type="button"
-                  className="concept-panel__action"
-                  title={t('concept.components.replace')}
-                  disabled={replaceCommand === null || !canReplace}
-                  onClick={() => {
-                    void replaceSelected(replaceCommand);
-                  }}
-                >
-                  {t('concept.components.replace')}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </>
-  );
+  return <ComponentsPanel />;
 }
 
 export function StylesBody() {

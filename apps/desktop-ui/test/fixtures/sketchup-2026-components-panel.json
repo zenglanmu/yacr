@@ -1,0 +1,60 @@
+{
+  "source": "Reference Components panel screenshot from the Help 'Replacing Components' article (components-replace-selected.png, 1030x1024; the panel is 446px wide at about 1.24x -> the 359px tray). Measured at 1x: white list rows, #aeb0b4 borders, #f4f7fc body, #0078d7 accent blue and 12px labels. Action-button colours follow the tray's measured button style.",
+  "panel": {
+    "width": 359,
+    "bodyBackground": "#f4f7fc",
+    "headerBackground": "#e0e1e9",
+    "insetX": 8,
+    "accent": "#0078d7",
+    "fontSize": 12
+  },
+  "collection": {
+    "minHeight": 54,
+    "previewSize": 40,
+    "nameFontSize": 13,
+    "countFontSize": 12,
+    "background": "#ffffff",
+    "border": "#aeb0b4",
+    "previewBackground": "#f4f7fc",
+    "previewBorder": "#c9cbcf"
+  },
+  "search": {
+    "toolbarHeight": 28,
+    "height": 24,
+    "iconSize": 14,
+    "clearSize": 16,
+    "background": "#fcfcfc",
+    "fieldBackground": "#ffffff",
+    "border": "#aeb0b4",
+    "fieldBorder": "#9da1a6",
+    "fontSize": 12
+  },
+  "row": {
+    "minHeight": 64,
+    "thumbSize": 40,
+    "thumbBackground": "#f4f7fc",
+    "thumbBorder": "#c9cbcf",
+    "nameFontSize": 12,
+    "metaFontSize": 11,
+    "background": "#ffffff",
+    "hover": "#e4f2fb",
+    "separator": "#d9dadb",
+    "text": "#252a2e",
+    "muted": "#3d4652"
+  },
+  "action": {
+    "minHeight": 24,
+    "fontSize": 12,
+    "border": "#a9adb3",
+    "background": "linear-gradient(#fdfdfd, #eceef1)",
+    "hover": "linear-gradient(#f2f8ff, #dbe9f8)",
+    "active": "#cfe1f4",
+    "disabledBackground": "#f1f2f4",
+    "disabledText": "#9a9fa5",
+    "text": "#252a2e"
+  },
+  "list": {
+    "maxHeight": 360,
+    "limit": 12
+  }
+}

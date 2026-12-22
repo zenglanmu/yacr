@@ -1,0 +1,320 @@
+/* Concept profile Components tray panel: the In Model header, the search
+   toolbar, the real component rows and the create / make-unique controls.
+   Measured from the reference Components panel (1030x1024 screenshot: a 446px
+   panel at about 1.24x -> the 359px tray): white list rows, #aeb0b4 borders, a
+   #f4f7fc body, #0078d7 selection blue and 12px labels. Values live in the
+   test fixture `test/fixtures/sketchup-2026-components-panel.json`. Every rule
+   is scoped to the concept tray body so no shared surface changes. */
+
+.concept-tray--default .concept-tray__body .concept-components {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin: -12px -16px -8px;
+  color: #252a2e;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+/* Collection header: neutral preview slot plus the real component count. */
+.concept-tray--default .concept-tray__body .concept-components__collection {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  min-height: 54px;
+  margin: 0 0 8px;
+  padding: 6px 8px;
+  border: 1px solid #aeb0b4;
+  background: #ffffff;
+}
+
+.concept-tray--default .concept-tray__body .concept-components__preview {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  width: 40px;
+  height: 40px;
+  border: 1px solid #c9cbcf;
+  background: #f4f7fc;
+  color: #3d4652;
+}
+
+.concept-tray--default .concept-tray__body .concept-components__collectionText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.concept-tray--default .concept-tray__body .concept-components__collectionName {
+  color: #252a2e;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.concept-tray--default .concept-tray__body .concept-components__collectionCount {
+  color: #3d4652;
+  font-size: 12px;
+}
+
+.concept-tray--default .concept-tray__body .concept-components__hint {
+  margin: 0 0 6px;
+  color: #3d4652;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.concept-tray--default .concept-tray__body .concept-components__note {
+  margin: 0 0 6px;
+  color: #5a6068;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.concept-tray--default .concept-tray__body .concept-components__selection {
+  margin: 0 0 6px;
+  color: #252a2e;
+  font-size: 12px;
+}
+
+/* Search toolbar: an In Model caption and a real filter field. */
+.concept-tray--default .concept-tray__body .concept-components__toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  min-height: 28px;
+  margin: 0 0 8px;
+  padding: 3px 6px;
+  border: 1px solid #aeb0b4;
+  background: #fcfcfc;
+}
+
+.concept-tray--default .concept-tray__body .concept-components__toolbarLabel {
+  flex: 0 0 auto;
+  color: #252a2e;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.concept-tray--default .concept-tray__body .concept-components__search {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1 1 auto;
+  box-sizing: border-box;
+  min-width: 0;
+  height: 24px;
+  padding: 0 2px 0 6px;
+  border: 1px solid #9da1a6;
+  border-radius: 2px;
+  background: #ffffff;
+  color: #5a6068;
+}
+
+.concept-tray--default .concept-tray__body .concept-components__search:focus-within {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 1px var(--focus);
+}
+
+.concept-tray--default .concept-tray__body .concept-components__searchInput {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: #252a2e;
+  caret-color: #0078d7;
+  font: inherit;
+  font-size: 12px;
+}
+
+.concept-tray--default .concept-tray__body .concept-components__searchInput::placeholder {
+  color: #6f757c;
+}
+
+.concept-tray--default .concept-tray__body .concept-components__searchInput::-webkit-search-cancel-button {
+  display: none;
+}
+
+.concept-tray--default .concept-tray__body .concept-components__searchClear {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: #5a6068;
+  cursor: pointer;
+}
+
+.concept-tray--default .concept-tray__body .concept-components__searchClear:hover {
+  background: #dbe8f5;
+  color: #252a2e;
+}
+
+.concept-tray--default .concept-tray__body .concept-components__searchClear:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+/* Component rows: a real name initial or a neutral glyph, the member count and
+   the Insert / Replace selected actions. No bitmap or library thumbnail. */
+.concept-tray--default .concept-tray__body .concept-components__empty {
+  margin: 0 0 8px;
+  padding: 14px 10px;
+  border: 1px solid #aeb0b4;
+  background: #ffffff;
+  color: #3d4652;
+  font-size: 12px;
+  line-height: 1.45;
+  text-align: center;
+}
+
+.concept-tray--default .concept-tray__body .concept-components__list {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  max-height: 360px;
+  margin: 0 0 8px;
+  padding: 0;
+  overflow-y: auto;
+  border: 1px solid #aeb0b4;
+  background: #ffffff;
+  list-style: none;
+}
+
+.concept-tray--default .concept-tray__body .concept-components__row {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: 8px;
+  box-sizing: border-box;
+  min-height: 64px;
+  padding: 6px 8px;
+  border-bottom: 1px solid #d9dadb;
+  background: #ffffff;
+}
+
+.concept-tray--default .concept-tray__body .concept-components__row:last-child {
+  border-bottom: 0;
+}
+
+.concept-tray--default .concept-tray__body .concept-components__row:hover {
+  background: #e4f2fb;
+}
+
+.concept-tray--default .concept-tray__body .concept-components__thumb {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 40px;
+  height: 40px;
+  border: 1px solid #c9cbcf;
+  background: #f4f7fc;
+  color: #3d4652;
+  font-size: 16px;
+  font-weight: 600;
+  user-select: none;
+}
+
+.concept-tray--default .concept-tray__body .concept-components__rowMain {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.concept-tray--default .concept-tray__body .concept-components__rowName {
+  overflow: hidden;
+  color: #252a2e;
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.concept-tray--default .concept-tray__body .concept-components__rowMeta {
+  color: #3d4652;
+  font-size: 11px;
+}
+
+.concept-tray--default .concept-tray__body .concept-components__rowActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+/* Action buttons follow the tray's existing button vocabulary. */
+.concept-tray--default .concept-tray__body .concept-components__action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: 24px;
+  padding: 0 8px;
+  border: 1px solid #a9adb3;
+  border-radius: 2px;
+  background: linear-gradient(#fdfdfd, #eceef1);
+  color: #252a2e;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.concept-tray--default .concept-tray__body .concept-components__action:hover:not(:disabled) {
+  background: linear-gradient(#f2f8ff, #dbe9f8);
+  border-color: #7fa6cf;
+}
+
+.concept-tray--default .concept-tray__body .concept-components__action:active:not(:disabled) {
+  background: #cfe1f4;
+}
+
+.concept-tray--default .concept-tray__body .concept-components__action:disabled {
+  background: #f1f2f4;
+  color: #9a9fa5;
+  cursor: default;
+}
+
+.concept-tray--default .concept-tray__body .concept-components__action:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -1px;
+}
+
+/* Create from selection and Make unique sections. */
+.concept-tray--default .concept-tray__body .concept-components__section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 2px;
+  padding-top: 8px;
+  border-top: 1px solid #d9dadb;
+}
+
+.concept-tray--default .concept-tray__body .concept-components__sectionTitle {
+  margin: 0;
+  color: #3d4652;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.concept-tray--default .concept-tray__body .concept-components__create {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.concept-tray--default .concept-tray__body .concept-components__create .concept-components__nameInput {
+  flex: 1 1 auto;
+  min-width: 0;
+}

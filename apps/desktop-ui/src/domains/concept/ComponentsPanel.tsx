@@ -1,0 +1,279 @@
+// The concept profile's Components tray body.
+//
+// The list is the drawing's real block-definition projection: `cad_status.blocks`
+// supplies every name and member count, the search box only filters that list in
+// the chrome (it never writes the drawing), and a command is sent only for a
+// named row. The four actions are the ordinary typed selectors:
+//   * Insert -> `INSERT <name>` through the shell command funnel;
+//   * Create from selection -> `BLOCK <name>` through the shell command funnel;
+//   * Make unique -> `MAKEUNIQUE` through the shell command funnel;
+//   * Replace selected -> `REPLACECOMPONENT <name>` through the existing
+//     `cad_command` call so the host's own refusal sentence can be shown.
+// No thumbnail, collection or row is invented: an unnamed definition keeps a
+// neutral preview and disables its command, and the rendered list stays capped
+// at 12 rows while the counts report what the status actually holds.
+import React, { useMemo, useState } from 'react';
+import { useI18n, useShell } from '../../context.ts';
+import { Icon } from '../../icons.tsx';
+import { blocksOf } from '../../cad/cad-status.ts';
+import { selectionCount } from '../../cad/selection-wire.ts';
+import { invoke } from '../../host/invoke.ts';
+import {
+  componentActionGates,
+  componentDefineCommand,
+  componentInsertCommand,
+  componentMakeUniqueCommand,
+  componentMonogram,
+  componentPanelRows,
+  componentReplaceCommand,
+} from './components.ts';
+import './concept-components.css';
+
+/** The host's own sentence for a non-ack answer, never a re-worded refusal. */
+function refusalText(answer: unknown, command: string): string {
+  if (answer && typeof answer === 'object') {
+    const record = answer as Record<string, unknown>;
+    for (const key of ['error', 'reason', 'message']) {
+      const value = record[key];
+      if (typeof value === 'string' && value !== '') return value;
+    }
+  }
+  return command;
+}
+
+export function ComponentsPanel() {
+  const { t } = useI18n();
+  const shell = useShell();
+  const [name, setName] = useState('');
+  const [query, setQuery] = useState('');
+  const [replaceError, setReplaceError] = useState('');
+  const documentLabel = shell.status?.documentLabel ?? null;
+  const blocks = blocksOf(shell.status);
+  const selected = selectionCount(shell.status?.selection);
+  const listing = useMemo(() => componentPanelRows(blocks, query), [blocks, query]);
+
+  if (documentLabel === null) {
+    return <p className="concept-panel__hint">{t('concept.components.no_document')}</p>;
+  }
+
+  const defineCommand = componentDefineCommand(name);
+  const gates = componentActionGates({
+    insertCommandAvailable: shell.canCommand('INSERT'),
+    defineCommandAvailable: shell.canCommand('BLOCK'),
+    makeUniqueCommandAvailable: shell.canCommand('MAKEUNIQUE'),
+    replaceCommandAvailable: shell.canCommand('REPLACECOMPONENT'),
+    selected,
+    hasName: defineCommand !== null,
+  });
+  const unavailable = t('concept.components.unavailable');
+  const trimmedQuery = query.trim();
+
+  const createHint = selected === 0
+    ? t('concept.components.create_no_selection')
+    : defineCommand === null
+      ? t('concept.components.name_required')
+      : !gates.canCreate
+        ? unavailable
+        : undefined;
+  const makeUniqueHint = selected === 0
+    ? t('concept.components.make_unique_no_selection')
+    : !gates.canMakeUnique
+      ? unavailable
+      : undefined;
+
+  const replaceSelected = async (command: string | null) => {
+    setReplaceError('');
+    if (command === null) {
+      setReplaceError(t('concept.components.replace_invalid'));
+      return;
+    }
+    try {
+      const answer = await invoke('cad_command', { command });
+      if (!answer || (answer as { accepted?: unknown }).accepted !== true) {
+        throw new Error(refusalText(answer, command));
+      }
+    } catch (reason: unknown) {
+      setReplaceError(reason instanceof Error ? reason.message : String(reason));
+    }
+  };
+
+  return (
+    <div className="concept-components">
+      <div className="concept-components__collection">
+        <span className="concept-components__preview" aria-hidden="true">
+          <Icon name="view" size={22} />
+        </span>
+        <span className="concept-components__collectionText">
+          <span className="concept-components__collectionName">
+            {t('concept.components.in_model')}
+          </span>
+          <span className="concept-components__collectionCount">
+            {t('concept.components.count', { count: listing.total })}
+          </span>
+        </span>
+      </div>
+
+      <p className="concept-components__hint">{t('concept.components.hint')}</p>
+
+      <div className="concept-components__toolbar" role="search" aria-label={t('concept.components.search')}>
+        <span className="concept-components__toolbarLabel">{t('concept.components.in_model')}</span>
+        <span className="concept-components__search">
+          <Icon name="search" size={14} />
+          <input
+            type="search"
+            className="concept-components__searchInput"
+            value={query}
+            placeholder={t('concept.components.search')}
+            aria-label={t('concept.components.search')}
+            autoComplete="off"
+            spellCheck={false}
+            onChange={event => setQuery(event.currentTarget.value)}
+          />
+          {query !== '' ? (
+            <button
+              type="button"
+              className="concept-components__searchClear"
+              title={t('concept.components.search_clear')}
+              aria-label={t('concept.components.search_clear')}
+              onClick={() => setQuery('')}
+            >
+              <Icon name="close" size={11} />
+            </button>
+          ) : null}
+        </span>
+      </div>
+
+      {selected === 0 ? (
+        <p className="concept-components__note">{t('concept.components.replace_no_selection')}</p>
+      ) : (
+        <p className="concept-components__selection">
+          {t('concept.components.selection_count', { count: selected })}
+        </p>
+      )}
+      <p className="concept-components__hint">{t('concept.components.replace_hint')}</p>
+      {replaceError !== '' ? (
+        <p className="concept-components__note" role="alert">{replaceError}</p>
+      ) : null}
+
+      {listing.total === 0 ? (
+        <p className="concept-components__empty">{t('concept.components.empty')}</p>
+      ) : listing.matched === 0 ? (
+        <p className="concept-components__empty" role="status">
+          {t('concept.components.search_empty', { query: trimmedQuery })}
+        </p>
+      ) : (
+        <ul className="concept-components__list" aria-label={t('concept.components.in_model')}>
+          {listing.rows.map((block, index) => {
+            const displayName = block.name ?? t('concept.components.unnamed');
+            const monogram = componentMonogram(block.name);
+            const insertCommand = componentInsertCommand(block.name);
+            const replaceCommand = componentReplaceCommand(block.name);
+            const insertDisabled = insertCommand === null || !gates.canInsert;
+            const replaceDisabled = replaceCommand === null || !gates.canReplace;
+            const insertTitle = insertDisabled
+              ? unavailable
+              : t('concept.components.insert');
+            const replaceTitle = !replaceDisabled
+              ? t('concept.components.replace')
+              : replaceCommand === null
+                ? unavailable
+                : selected === 0
+                  ? t('concept.components.replace_no_selection')
+                  : unavailable;
+            return (
+              <li key={`${block.name ?? 'unnamed'}-${index}`} className="concept-components__row">
+                <span className="concept-components__thumb" aria-hidden="true">
+                  {monogram === '' ? <Icon name="view" size={18} /> : monogram}
+                </span>
+                <span className="concept-components__rowMain">
+                  <span className="concept-components__rowName" title={displayName}>
+                    {displayName}
+                  </span>
+                  <span className="concept-components__rowMeta">
+                    {t('concept.components.members', { count: block.memberCount })}
+                  </span>
+                  <span className="concept-components__rowActions">
+                    <button
+                      type="button"
+                      className="concept-components__action"
+                      title={insertTitle}
+                      disabled={insertDisabled}
+                      onClick={() => {
+                        if (insertCommand !== null) shell.runCommand(insertCommand);
+                      }}
+                    >
+                      {t('concept.components.insert')}
+                    </button>
+                    <button
+                      type="button"
+                      className="concept-components__action"
+                      title={replaceTitle}
+                      disabled={replaceDisabled}
+                      onClick={() => {
+                        void replaceSelected(replaceCommand);
+                      }}
+                    >
+                      {t('concept.components.replace')}
+                    </button>
+                  </span>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {listing.truncated ? (
+        <p className="concept-components__note">
+          {t('concept.components.limit_hint', { shown: listing.rows.length, total: listing.matched })}
+        </p>
+      ) : null}
+
+      <section className="concept-components__section">
+        <p className="concept-components__sectionTitle">{t('concept.components.create_group')}</p>
+        <div className="concept-components__create">
+          <input
+            type="text"
+            className="concept-components__nameInput"
+            value={name}
+            placeholder={t('concept.components.name')}
+            aria-label={t('concept.components.name')}
+            onChange={event => setName(event.currentTarget.value)}
+          />
+          <button
+            type="button"
+            className="concept-components__action"
+            title={createHint}
+            disabled={!gates.canCreate}
+            onClick={() => {
+              if (defineCommand !== null) {
+                shell.runCommand(defineCommand);
+                setName('');
+              }
+            }}
+          >
+            {t('concept.components.create')}
+          </button>
+        </div>
+        {selected === 0 ? (
+          <p className="concept-components__note">{t('concept.components.create_no_selection')}</p>
+        ) : null}
+      </section>
+
+      <section className="concept-components__section">
+        <button
+          type="button"
+          className="concept-components__action"
+          title={makeUniqueHint}
+          disabled={!gates.canMakeUnique}
+          onClick={() => shell.runCommand(componentMakeUniqueCommand())}
+        >
+          {t('concept.components.make_unique')}
+        </button>
+        <p className="concept-components__hint">{t('concept.components.make_unique_hint')}</p>
+        {selected === 0 ? (
+          <p className="concept-components__note">{t('concept.components.make_unique_no_selection')}</p>
+        ) : null}
+      </section>
+    </div>
+  );
+}
