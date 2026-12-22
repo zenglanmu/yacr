@@ -8,6 +8,10 @@
 // and a pick queues the existing selection-property write with the bare layer
 // name. Other official fields stay read-only placeholders when the host does
 // not deliver a writable row; controls without a real command stay disabled.
+// The four display attributes in "Other Attributes" (color, linetype,
+// lineweight, transparency) use the same property write: their editor shows a
+// real option picker only for the host row's own list and settles against the
+// host's echoed row, never against an optimistic value.
 import React, { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { useI18n, useShell } from '../../context.ts';
 import { Icon } from '../../icons.tsx';
@@ -34,10 +38,23 @@ import {
   entityInfoTagStatusError,
 } from './entity-info.ts';
 import type {
+  EntityInfoAttribute,
   EntityInfoTagFailure,
   EntityInfoTagWrite,
   EntityInfoTab,
 } from './entity-info.ts';
+import {
+  ENTITY_INFO_ATTR_CONFIRM_MS,
+  ENTITY_INFO_ATTR_CONFIRM_POLLS,
+  entityInfoAttributeCommit,
+  entityInfoAttributeFailureText,
+  entityInfoAttributeField,
+  entityInfoAttributeSettlement,
+} from './entity-info-attributes.ts';
+import type {
+  EntityInfoAttributeFailure,
+  EntityInfoAttributeWrite,
+} from './entity-info-attributes.ts';
 import './concept-entity-info.css';
 
 const EMPTY_VALUE = '\u2014';
@@ -59,6 +76,16 @@ function tagWriteKey(write: EntityInfoTagWrite | null): string | null {
   return `${write.documentLabel ?? ''}\u0000${write.selectionKey ?? ''}\u0000${write.target}`;
 }
 
+function attrWriteKey(write: EntityInfoAttributeWrite | null): string | null {
+  if (write === null) return null;
+  return [
+    write.documentLabel ?? '',
+    write.selectionKey ?? '',
+    write.key,
+    write.target,
+  ].join('\u0000');
+}
+
 export function EntityInfoPanel() {
   const { t } = useI18n();
   const shell = useShell();
@@ -69,14 +96,21 @@ export function EntityInfoPanel() {
   const layersState = useSyncExternalStore(store.subscribe, store.getState);
   const [tagWrite, setTagWrite] = useState<EntityInfoTagWrite | null>(null);
   const [tagFailure, setTagFailure] = useState<EntityInfoTagFailure | null>(null);
+  const [attrWrite, setAttrWrite] = useState<EntityInfoAttributeWrite | null>(null);
+  const [attrFailure, setAttrFailure] = useState<EntityInfoAttributeFailure | null>(null);
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
   const documentLabel = shell.status?.documentLabel ?? null;
   const selection = shell.status?.selection;
   const selectionKey = typeof shell.status?.selectionKey === 'string' ? shell.status.selectionKey : null;
   const identityRef = useRef({ documentLabel, selectionKey });
   const tagWriteRef = useRef<EntityInfoTagWrite | null>(null);
+  const attrWriteRef = useRef<EntityInfoAttributeWrite | null>(null);
+  const identityKey = `${documentLabel ?? ''}\u0000${selectionKey ?? ''}`;
   identityRef.current = { documentLabel, selectionKey };
   tagWriteRef.current = tagWrite;
+  attrWriteRef.current = attrWrite;
   const activeTagWriteKey = tagWriteKey(tagWrite);
+  const activeAttrWriteKey = attrWriteKey(attrWrite);
 
   useEffect(() => {
     if (documentLabel !== null) void store.load();
@@ -114,6 +148,75 @@ export function EntityInfoPanel() {
     }, ENTITY_INFO_TAG_CONFIRM_MS);
     return () => { clearTimeout(timer); };
   }, [activeTagWriteKey]);
+
+  // A different selection or document abandons any queued attribute write and
+  // its draft: nothing from the previous target may settle against the new one.
+  useEffect(() => {
+    setAttrWrite(null);
+    setAttrFailure(null);
+    setDrafts({});
+  }, [identityKey]);
+
+  useEffect(() => {
+    if (attrWrite === null) return;
+    const settlement = entityInfoAttributeSettlement(
+      attrWrite,
+      {
+        documentLabel,
+        selectionKey,
+        rows: selection?.rows ?? [],
+        error: shell.status?.error ?? null,
+      },
+      ENTITY_INFO_ATTR_CONFIRM_POLLS,
+    );
+    if (settlement.kind === 'waiting') {
+      setAttrWrite({ ...attrWrite, polls: attrWrite.polls + 1 });
+      return;
+    }
+    setAttrWrite(null);
+    if (settlement.kind === 'confirmed') {
+      setAttrFailure(null);
+      setDrafts(previous => {
+        if (!(attrWrite.key in previous)) return previous;
+        const next = { ...previous };
+        delete next[attrWrite.key];
+        return next;
+      });
+    } else if (settlement.kind === 'refused') {
+      setAttrFailure({
+        kind: 'host',
+        key: attrWrite.key,
+        reason: settlement.reason,
+        target: attrWrite.target,
+      });
+    } else if (settlement.kind === 'unconfirmed') {
+      setAttrFailure({
+        kind: 'unconfirmed',
+        key: attrWrite.key,
+        reason: null,
+        target: attrWrite.target,
+      });
+    } else {
+      setAttrFailure(null);
+      setDrafts({});
+    }
+  }, [shell.status]);
+
+  useEffect(() => {
+    if (activeAttrWriteKey === null) return;
+    const timer = setTimeout(() => {
+      const current = attrWriteRef.current;
+      if (current === null || attrWriteKey(current) !== activeAttrWriteKey) return;
+      setAttrWrite(null);
+      setAttrFailure({
+        kind: 'unconfirmed',
+        key: current.key,
+        reason: null,
+        target: current.target,
+      });
+    }, ENTITY_INFO_ATTR_CONFIRM_MS);
+    return () => { clearTimeout(timer); };
+  }, [activeAttrWriteKey]);
 
   if (documentLabel === null) {
     return <p className="concept-entityinfo__empty">{t('concept.entity_info.no_document')}</p>;
@@ -178,6 +281,90 @@ export function EntityInfoPanel() {
       : 'property.write_failed';
     setTagWrite(null);
     setTagFailure({ kind: 'host', reason });
+  };
+
+  const clearDraft = (key: string) => {
+    setDrafts(previous => {
+      if (!(key in previous)) return previous;
+      const next = { ...previous };
+      delete next[key];
+      return next;
+    });
+  };
+
+  const changeDraft = (key: string, value: string) => {
+    setDrafts(previous => ({ ...previous, [key]: value }));
+    setAttrFailure(previous => (previous !== null && previous.key === key ? null : previous));
+  };
+
+  const resetDraft = (key: string) => {
+    clearDraft(key);
+    setAttrFailure(previous => (previous !== null && previous.key === key ? null : previous));
+  };
+
+  // One attribute write at a time, queued through the existing selected-property
+  // channel. The draft is never written into the host value: the row below
+  // keeps showing the host's value until the host echoes the target.
+  const submitAttribute = async (key: string, draft: string) => {
+    if (documentLabel === null || attrWriteRef.current !== null) return;
+    const attribute = attributes.find(entry => entry.key === key);
+    if (attribute === undefined) return;
+    const field = entityInfoAttributeField(attribute);
+    const commit = entityInfoAttributeCommit(field, draft);
+    if (commit.kind === 'skip') {
+      if (commit.reason === 'unchanged') {
+        clearDraft(key);
+        setAttrFailure(previous => (previous !== null && previous.key === key ? null : previous));
+      }
+      return;
+    }
+    if (commit.kind === 'invalid') {
+      setAttrFailure({ kind: 'invalid', key, reason: commit.code, target: draft });
+      return;
+    }
+    const started = { documentLabel, selectionKey };
+    const errorAtStart = entityInfoTagStatusError(shell.status?.error ?? null);
+    const write: EntityInfoAttributeWrite = {
+      key,
+      target: commit.value,
+      documentLabel,
+      selectionKey,
+      errorAtStart,
+      polls: 0,
+    };
+    setAttrFailure(null);
+    attrWriteRef.current = write;
+    setAttrWrite(write);
+    let result: { readonly kind?: unknown; readonly code?: unknown } | null = null;
+    try {
+      result = (await shell.applySelectedProperty(key, commit.value)) as {
+        readonly kind?: unknown;
+        readonly code?: unknown;
+      };
+    } catch (error) {
+      result = { kind: 'refused', code: entityInfoTagErrorReason(error) };
+    }
+    const identity = identityRef.current;
+    if (identity.documentLabel !== started.documentLabel || identity.selectionKey !== started.selectionKey) return;
+    if (result?.kind === 'accepted') return;
+    const reason = result?.kind === 'refused' && typeof result.code === 'string' && result.code.trim() !== ''
+      ? result.code.trim()
+      : 'property.write_failed';
+    attrWriteRef.current = null;
+    setAttrWrite(null);
+    setAttrFailure({ kind: 'host', key, reason, target: commit.value });
+  };
+
+  const commitAttributeOnBlur = (attribute: EntityInfoAttribute, draft: string) => {
+    if (attrWriteRef.current !== null) return;
+    if (attrFailure !== null && attrFailure.key === attribute.key && attrFailure.target === draft) return;
+    const field = entityInfoAttributeField(attribute);
+    if (!field.editable || field.value === null) return;
+    if (draft === field.value) {
+      clearDraft(attribute.key);
+      return;
+    }
+    void submitAttribute(attribute.key, draft);
   };
 
   const onTabKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
@@ -340,10 +527,107 @@ export function EntityInfoPanel() {
                   <h3 className="concept-entityinfo__section">{t('concept.entity_info.more_attributes')}</h3>
                   <ul className="concept-entityinfo__list">
                     {attributes.map(attribute => {
+                      const field = entityInfoAttributeField(attribute);
+                      if (field.editable && field.value !== null) {
+                        const busy = attrWrite !== null;
+                        const rowBusy = attrWrite?.key === attribute.key;
+                        const draft = drafts[attribute.key] ?? field.value;
+                        const failure = attrFailure !== null && attrFailure.key === attribute.key
+                          ? attrFailure
+                          : null;
+                        const failureText = entityInfoAttributeFailureText(t, failure);
+                        const title = busy
+                          ? t('concept.entity_info.attr_busy')
+                          : failure?.reason ?? field.value;
+                        const inputId = `${baseId}-attr-${attribute.key}`;
+                        return (
+                          <li key={attribute.key} className="concept-entityinfo__attr-field">
+                            <div className="concept-entityinfo__row">
+                              <label
+                                className="concept-entityinfo__label"
+                                htmlFor={inputId}
+                                title={attribute.label}
+                              >
+                                {attribute.label}
+                              </label>
+                              {field.control === 'select' ? (
+                                <select
+                                  id={inputId}
+                                  className="concept-entityinfo__field concept-entityinfo__attr-input"
+                                  value={field.value}
+                                  disabled={busy}
+                                  aria-disabled={busy ? 'true' : undefined}
+                                  aria-busy={rowBusy ? 'true' : undefined}
+                                  aria-label={attribute.label}
+                                  title={title}
+                                  onChange={event => {
+                                    void submitAttribute(attribute.key, event.currentTarget.value);
+                                  }}
+                                >
+                                  {field.choices.map(choice => (
+                                    <option key={choice} value={choice}>{choice}</option>
+                                  ))}
+                                </select>
+                              ) : (
+                                <input
+                                  id={inputId}
+                                  type="text"
+                                  className="concept-entityinfo__field concept-entityinfo__attr-input"
+                                  value={draft}
+                                  disabled={busy}
+                                  aria-disabled={busy ? 'true' : undefined}
+                                  aria-busy={rowBusy ? 'true' : undefined}
+                                  aria-label={attribute.label}
+                                  title={title}
+                                  spellCheck={false}
+                                  autoComplete="off"
+                                  onChange={event => {
+                                    changeDraft(attribute.key, event.currentTarget.value);
+                                  }}
+                                  onBlur={event => {
+                                    commitAttributeOnBlur(attribute, event.currentTarget.value);
+                                  }}
+                                  onKeyDown={event => {
+                                    if (event.key === 'Enter') {
+                                      event.preventDefault();
+                                      void submitAttribute(attribute.key, event.currentTarget.value);
+                                    } else if (event.key === 'Escape') {
+                                      event.preventDefault();
+                                      resetDraft(attribute.key);
+                                    }
+                                  }}
+                                />
+                              )}
+                            </div>
+                            {failureText !== null ? (
+                              <p
+                                className="concept-entityinfo__attr-message is-error"
+                                role="alert"
+                                title={failure?.reason ?? undefined}
+                              >
+                                {failureText}
+                                {failure?.kind === 'unconfirmed' ? (
+                                  <button
+                                    type="button"
+                                    className="concept-entityinfo__attr-retry"
+                                    onClick={() => {
+                                      void submitAttribute(attribute.key, failure.target ?? draft);
+                                    }}
+                                  >
+                                    {t('concept.entity_info.attr_retry')}
+                                  </button>
+                                ) : null}
+                              </p>
+                            ) : null}
+                          </li>
+                        );
+                      }
                       const empty = attribute.value === null;
-                      const title = empty
-                        ? t(attribute.mixed ? 'concept.entity_info.mixed' : 'concept.entity_info.unavailable')
-                        : attribute.value ?? undefined;
+                      const title = field.titleKey !== null
+                        ? t(field.titleKey)
+                        : empty
+                          ? t(attribute.mixed ? 'concept.entity_info.mixed' : 'concept.entity_info.unavailable')
+                          : attribute.value ?? undefined;
                       return (
                         <li key={attribute.key} className="concept-entityinfo__row">
                           <span className="concept-entityinfo__label" title={attribute.label}>{attribute.label}</span>

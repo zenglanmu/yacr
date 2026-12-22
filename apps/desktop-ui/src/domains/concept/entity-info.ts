@@ -77,6 +77,8 @@ export interface EntityInfoAttribute {
   readonly mixed: boolean;
   readonly editable: boolean;
   readonly kind: PropertyRowKind;
+  /** The host row's real allowed values (empty when the key has no option list). */
+  readonly options: readonly string[];
 }
 
 /**
@@ -100,6 +102,7 @@ export function entityInfoAttributes(
       mixed: row.mixed,
       editable: row.editable,
       kind: row.kind,
+      options: row.options,
     }));
 }
 
