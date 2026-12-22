@@ -134,7 +134,7 @@ function FloatingTray({ panel }: { readonly panel: TrayPanel }) {
   }
 
   function onKeyDown(event: React.KeyboardEvent<HTMLElement>): void {
-    if (event.key !== 'Escape' || event.isComposing) return;
+    if (event.key !== 'Escape' || event.nativeEvent.isComposing) return;
     const target = event.target;
     if (target instanceof HTMLElement) {
       const tag = target.tagName;
