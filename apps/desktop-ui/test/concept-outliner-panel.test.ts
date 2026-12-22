@@ -135,7 +135,7 @@ test('the panel renders a search field, tree icons and eye visibility buttons', 
   assert.match(source, /t\('concept\.outliner\.filter_paused'\)/);
   // Kind icons come from the shared icon set, never copied artwork.
   assert.match(source, /name=\{outlinerRowIcon\(row\.kind\)\}/);
-  assert.match(source, /className="concept-outlinerpanel__toggle/);
+  assert.match(source, /className="concept-outliner__toggle concept-outlinerpanel__toggle"/);
   assert.match(source, /name=\{isCollapsed && !filtering \? 'chevronRight' : 'chevronDown'\}/);
   // The right-hand visibility control is an eye button with an accessible name.
   assert.match(source, /className="concept-outlinerpanel__eye"/);
