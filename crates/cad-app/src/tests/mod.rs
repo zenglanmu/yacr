@@ -347,6 +347,7 @@ mod view_batch;
 mod view_set;
 
 mod design_center_insert;
+mod design_center_redefine;
 mod view_camera;
 mod view_zoom_floor;
 mod xref_attach;

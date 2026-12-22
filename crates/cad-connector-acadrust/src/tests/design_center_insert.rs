@@ -10,8 +10,12 @@ use crate::design_center_insert::{
     extract_block_from_database, extract_design_center_block, ADCINSERT_BLOCK_MISSING,
     ADCINSERT_BLOCK_UNSUPPORTED,
 };
-use cad_db::{BlockDefinition, DrawingDatabaseBuilder, DynamicBlockVisibility, Layer};
-use cad_domain::{BlockId, LayerId, Point3};
+use cad_db::{
+    BlockDefinition, DbEntity, DbObject, DrawingDatabaseBuilder, DynamicBlockVisibility, Layer,
+};
+use cad_domain::{
+    BlockId, EntityId, LayerId, ObjectId, Point3, Revision, SemanticGeometry, SpaceId, Transform3,
+};
 
 /// A synthetic source drawing:
 ///
@@ -203,6 +207,62 @@ fn a_dynamic_block_is_refused_without_returning_rows() {
     let error = extract_block_from_database(&db, "DYN").expect_err("dynamic block must be refused");
     assert!(error.starts_with(ADCINSERT_BLOCK_UNSUPPORTED), "{error}");
     assert!(error.contains("DYN"), "{error}");
+}
+
+#[test]
+fn an_anonymous_nested_block_is_refused_without_returning_rows() {
+    let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
+    builder
+        .insert_layer(Layer {
+            id: LayerId(0),
+            name: "0".into(),
+            visible: true,
+        })
+        .unwrap();
+    builder
+        .insert_entity(DbEntity {
+            object: DbObject {
+                id: ObjectId(10),
+                type_key: "AcDbBlockReference".into(),
+                revision: Revision(0),
+                source_handle: None,
+            },
+            id: EntityId(10),
+            layer: LayerId(0),
+            space: SpaceId::Block(BlockId(2)),
+            geometry: SemanticGeometry::Insert {
+                block: BlockId(3),
+                transform: Transform3::identity(),
+                attributes: Vec::new(),
+            },
+            draw_order: 0,
+        })
+        .unwrap();
+    builder
+        .insert_block(BlockDefinition {
+            id: BlockId(2),
+            entities: vec![EntityId(10)],
+            dynamic_visibility: None,
+        })
+        .unwrap();
+    builder
+        .set_block_metadata(BlockId(2), "TITLE", Point3::default())
+        .unwrap();
+    builder
+        .insert_block(BlockDefinition {
+            id: BlockId(3),
+            entities: Vec::new(),
+            dynamic_visibility: None,
+        })
+        .unwrap();
+    builder
+        .set_block_metadata(BlockId(3), "*U1", Point3::default())
+        .unwrap();
+    let db = builder.finish().expect("valid fixture");
+    let error =
+        extract_block_from_database(&db, "TITLE").expect_err("anonymous nested block must refuse");
+    assert!(error.starts_with(ADCINSERT_BLOCK_UNSUPPORTED), "{error}");
+    assert!(error.contains("anonymous"), "{error}");
 }
 
 #[test]

@@ -1,4 +1,5 @@
-//! Extract one source block definition and its dependencies for `ADCINSERT`.
+//! Extract one source block definition and its dependencies for `ADCINSERT`
+//! (shared by the insert and `REDEFINE` forms).
 //!
 //! The source bytes are parsed into a **temporary** `ImportedDrawing` (the same
 //! read-only import the DesignCenter content index uses) and the selected

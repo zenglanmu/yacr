@@ -12,11 +12,13 @@
 // import. Nothing is read recursively; folder listing still reads no file
 // content.
 //
-// What this model never does: redefine blocks, insert non-block definitions,
-// open drawings in a second window, show thumbnails, search, or model
-// Favorites. Those are explicitly pending in the UI. Inserting a block copies
-// the selected block definition and its dependencies into the current drawing
-// through the build extension command `ADCINSERT "<path>" BLOCK "<name>"`.
+// What this model never does: insert non-block definitions, open drawings in a
+// second window, show thumbnails, search, or model Favorites. Those are
+// explicitly pending in the UI. Inserting a block copies the selected block
+// definition and its dependencies into the current drawing through the build
+// extension command `ADCINSERT "<path>" BLOCK "<name>"`; redefining an existing
+// block sends the same command with a trailing `REDEFINE` and is enabled only
+// when the current drawing's block status confirms a same-name block.
 // History lists locations visited
 // through the folder browser during this session only (newest first, at most
 // 20); it is not the cross-session History store and it is never mixed with
@@ -64,16 +66,21 @@ export type DesignCenterTabId = 'folders' | 'history';
 
 /** The toolbar actions that stay disabled because their models are not built. */
 export interface DesignCenterPendingAction {
-  readonly id: 'redefine' | 'search' | 'favorites';
+  readonly id: 'search' | 'favorites';
   readonly labelKey: string;
 }
 
-/** Disabled action order: Redefine, Search, Favorites (Insert is wired for blocks). */
+/** Disabled action order: Search, Favorites (Insert and Redefine are wired for blocks). */
 export const DESIGN_CENTER_PENDING_ACTIONS: readonly DesignCenterPendingAction[] = Object.freeze([
-  Object.freeze({ id: 'redefine', labelKey: 'design_center.action.redefine' }),
   Object.freeze({ id: 'search', labelKey: 'design_center.action.search' }),
   Object.freeze({ id: 'favorites', labelKey: 'design_center.action.favorites' }),
 ]);
+
+function cleanDesignCenterToken(value: string): string | null {
+  const trimmed = value.trim();
+  if (trimmed.length === 0 || /["\u0000-\u001f\u007f]/.test(trimmed)) return null;
+  return trimmed;
+}
 
 /**
  * The exact typed line that inserts one block definition from a source drawing
@@ -85,15 +92,27 @@ export const DESIGN_CENTER_PENDING_ACTIONS: readonly DesignCenterPendingAction[]
  * drawing format, the block existence and the source read.
  */
 export function designCenterInsertCommand(path: string, name: string): string | null {
-  const clean = (value: string): string | null => {
-    const trimmed = value.trim();
-    if (trimmed.length === 0 || /["\u0000-\u001f\u007f]/.test(trimmed)) return null;
-    return trimmed;
-  };
-  const cleanPath = clean(path);
-  const cleanName = clean(name);
+  const cleanPath = cleanDesignCenterToken(path);
+  const cleanName = cleanDesignCenterToken(name);
   if (cleanPath === null || cleanName === null) return null;
   return `ADCINSERT "${cleanPath}" BLOCK "${cleanName}"`;
+}
+
+/**
+ * The exact typed line that redefines the existing block `name` in the current
+ * drawing from a source drawing, or `null` when the path/name cannot be quoted.
+ *
+ * The quoting rule is the same as `designCenterInsertCommand`; the trailing
+ * `REDEFINE` token asks the host to replace the existing definition in place.
+ * The host refuses a missing target with `adcinsert.block_missing` and keeps
+ * the drawing unchanged; the panel only enables this when the current block
+ * status confirms a same-name block.
+ */
+export function designCenterRedefineCommand(path: string, name: string): string | null {
+  const cleanPath = cleanDesignCenterToken(path);
+  const cleanName = cleanDesignCenterToken(name);
+  if (cleanPath === null || cleanName === null) return null;
+  return `ADCINSERT "${cleanPath}" BLOCK "${cleanName}" REDEFINE`;
 }
 
 /** One entry of a listed folder, normalised from the host answer. */
@@ -572,6 +591,76 @@ export function designCenterEntryKindKey(isDirectory: boolean): string {
  */
 export function designCenterEntrySizeText(size: number | null, unavailable: string): string {
   return size === null ? unavailable : String(size);
+}
+
+// --- Current drawing block status (Redefine enable check) --------------------
+//
+// `cad_status.blocks` lists the current drawing's real block definitions
+// (`name`, `memberCount`, `basePoint`). The panel uses it to enable Redefine
+// only when a same-name block really exists. An older host that omits `blocks`,
+// or any malformed row, answers `null` (unknown) so the action stays disabled
+// instead of guessing a target.
+
+/** One well-formed current-drawing block row read from `cad_status.blocks`. */
+export interface DesignCenterCurrentBlock {
+  readonly name: string | null;
+  readonly memberCount: number;
+}
+
+function asciiFold(value: string): string {
+  return value.trim().replace(/[A-Z]/g, letter => letter.toLowerCase());
+}
+
+/**
+ * Normalise `cad_status.blocks`, or `null` when the status or any row is
+ * missing/malformed (an older host that omits `blocks` included).
+ */
+export function designCenterCurrentBlocks(
+  status: unknown,
+): readonly DesignCenterCurrentBlock[] | null {
+  if (!isRecord(status)) return null;
+  const blocks = status.blocks;
+  if (!Array.isArray(blocks)) return null;
+  const rows: DesignCenterCurrentBlock[] = [];
+  for (const raw of blocks) {
+    if (!isRecord(raw)) return null;
+    const name = raw.name;
+    if (name !== null && typeof name !== 'string') return null;
+    if (!finiteUint(raw.memberCount)) return null;
+    const memberCount = raw.memberCount;
+    rows.push(Object.freeze({ name, memberCount }));
+  }
+  return Object.freeze(rows);
+}
+
+/**
+ * Whether the current drawing has a block called `name` (ASCII case-insensitive
+ * and trimmed, matching the host's block lookup), or `null` when the status
+ * cannot answer.
+ */
+export function designCenterCurrentBlockExists(status: unknown, name: string): boolean | null {
+  const target = asciiFold(name);
+  if (target.length === 0) return null;
+  const blocks = designCenterCurrentBlocks(status);
+  if (blocks === null) return null;
+  return blocks.some(block => block.name !== null && asciiFold(block.name) === target);
+}
+
+/**
+ * The stored member count of the current drawing's block called `name`, or
+ * `null` when no such block exists or the status cannot answer. Used only to
+ * confirm a fresh host status update after Redefine, never to guess a target.
+ */
+export function designCenterCurrentBlockMemberCount(
+  status: unknown,
+  name: string,
+): number | null {
+  const target = asciiFold(name);
+  if (target.length === 0) return null;
+  const blocks = designCenterCurrentBlocks(status);
+  if (blocks === null) return null;
+  const found = blocks.find(block => block.name !== null && asciiFold(block.name) === target);
+  return found === undefined ? null : found.memberCount;
 }
 
 // --- Session History ---------------------------------------------------------

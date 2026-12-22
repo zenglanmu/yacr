@@ -266,7 +266,7 @@ test('sorting, path joining and display helpers keep only real values', () => {
   );
   assert.deepEqual(
     DESIGN_CENTER_PENDING_ACTIONS.map(item => item.id),
-    ['redefine', 'search', 'favorites'],
+    ['search', 'favorites'],
   );
 });
 
@@ -395,7 +395,7 @@ test('the panel reads the host folder, shows refusals verbatim and keeps pending
   assert.ok(panel.includes('design_center.history.session_only'));
 
   // Not modelled: disabled pending actions, the disabled Open Drawings tab and
-  // the visible pending note; no fabricated content index / insert / redefine.
+  // the visible pending note; no fabricated content index or copy actions.
   assert.ok(panel.includes('DESIGN_CENTER_PENDING_ACTIONS'));
   assert.ok(panel.includes('design_center.open_drawings_pending'));
   assert.ok(panel.includes('design_center.pending.note'));
@@ -656,7 +656,7 @@ test('the panel inspects a selected file read-only and keeps pending features di
   assert.equal(panel.includes('BEDIT'), false);
   assert.equal(panel.includes('cad_insert'), false);
   assert.equal(panel.includes('<img'), false, 'no fabricated thumbnail image');
-  // Pending actions/tab stay disabled, with no fake insert/redefine buttons.
+  // Pending actions/tab stay disabled; Insert and Redefine are wired for blocks.
   assert.ok(panel.includes('DESIGN_CENTER_PENDING_ACTIONS'));
   assert.ok(panel.includes('data-pending="true"'));
   assert.ok(panel.includes('design_center.open_drawings_pending'));
@@ -739,10 +739,10 @@ test('the block Insert action is wired for blocks only and keeps pending actions
   const text = await readModule('commands/command-text.ts');
   assert.deepEqual(
     DESIGN_CENTER_PENDING_ACTIONS.map(action => action.id),
-    ['redefine', 'search', 'favorites'],
-    'Insert is no longer a pending action; Redefine/Search/Favorites stay disabled',
+    ['search', 'favorites'],
+    'Insert and Redefine are wired; Search/Favorites stay disabled',
   );
-  assert.equal(DESIGN_CENTER_PENDING_ACTIONS.length, 3);
+  assert.equal(DESIGN_CENTER_PENDING_ACTIONS.length, 2);
   assert.equal(
     designCenterInsertCommand('/work/My Drawings/plan.dwg', 'TITLE BLOCK'),
     'ADCINSERT "/work/My Drawings/plan.dwg" BLOCK "TITLE BLOCK"',

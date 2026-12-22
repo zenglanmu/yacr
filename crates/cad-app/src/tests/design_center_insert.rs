@@ -83,6 +83,7 @@ fn payload(
         path: "/work/drawings/plan.dxf".to_string(),
         kind: kind.to_string(),
         name: name.to_string(),
+        redefine: false,
         source,
     })
 }

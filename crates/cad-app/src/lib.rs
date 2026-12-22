@@ -534,6 +534,7 @@ mod app_sweep;
 mod app_sweep_guide;
 mod app_thicken;
 mod design_center_insert;
+mod design_center_redefine;
 
 mod app_assembly;
 mod app_drawing_bom;
