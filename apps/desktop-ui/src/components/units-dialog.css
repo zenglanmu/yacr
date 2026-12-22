@@ -1,7 +1,7 @@
-/* Drawing Units modal: official Length / Angle / Insertion scale / Sample
-   Output / Lighting groups with OK / Cancel / Direction... / Help. Portalled
-   to body; chrome tokens keep both themes. Also styles the nested Direction
-   Control dialog opened by Direction.... */
+/* Drawing Units modal: Length / Angle in two columns, then Insertion scale /
+   Sample Output / Lighting full width, with OK / Cancel / Direction... / Help.
+   Portalled to body; chrome tokens keep both themes. Also styles the nested
+   Direction Control dialog opened by Direction.... */
 .units-dialog__backdrop {
   position: fixed;
   inset: 0;
@@ -15,7 +15,7 @@
 .units-dialog {
   display: flex;
   flex-direction: column;
-  width: min(500px, calc(100vw - 32px));
+  width: min(350px, calc(100vw - 32px));
   max-height: calc(100vh - 32px);
   max-height: calc(100dvh - 32px);
   min-height: 0;
@@ -56,50 +56,43 @@
 .units-direction__body {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   min-height: 0;
-  padding: 10px 12px;
+  padding: 8px 10px 10px;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-.units-dialog__hint,
-.units-direction__hint {
-  margin: 0;
-  color: var(--text-muted);
-  font-family: var(--font-ui);
-  font-size: 10.5px;
-  line-height: 1.45;
-}
-.units-dialog__form { display: flex; flex-direction: column; gap: 8px; }
+.units-dialog__form { display: flex; flex-direction: column; gap: 6px; }
 .units-dialog__layout {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 6px;
   min-height: 0;
 }
-.units-dialog__card {
+.units-dialog__group {
   display: flex;
   flex-direction: column;
-  gap: 7px;
-  padding: 8px 9px;
+  gap: 5px;
+  min-width: 0;
+  margin: 0;
+  padding: 5px 8px 8px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--chrome);
-  min-width: 0;
 }
-.units-dialog__card--wide { width: 100%; }
-.units-dialog__section {
-  margin: 0;
+.units-dialog__group--wide { grid-column: 1 / -1; }
+.units-dialog__group > legend {
+  padding: 0 4px;
   color: var(--text-dim);
+  font-family: var(--font-ui);
   font-size: 10.5px;
   font-weight: 600;
-  letter-spacing: .3px;
+  letter-spacing: .2px;
 }
 .units-dialog__field {
-  display: grid;
-  grid-template-columns: minmax(180px, 1fr) minmax(0, 1.1fr);
-  align-items: center;
-  gap: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
   min-width: 0;
   color: var(--text-dim);
   font-family: var(--font-ui);
@@ -107,6 +100,7 @@
 }
 .units-dialog__field select,
 .units-dialog__field input {
+  width: 100%;
   min-width: 0;
   min-height: 24px;
   padding: 3px 7px;
@@ -131,30 +125,17 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  min-height: 24px;
+  min-height: 22px;
   color: var(--text);
   font-family: var(--font-ui);
   font-size: 11px;
   cursor: pointer;
 }
 .units-dialog__check input { margin: 0; accent-color: var(--accent); }
-.units-dialog__ext-note,
-.units-dialog__pending-note {
-  margin: 0;
-  color: var(--text-muted);
-  font-family: var(--font-ui);
-  font-size: 10px;
-  line-height: 1.4;
-}
-.units-dialog__pending-note {
-  padding: 4px 7px;
-  border-left: 2px solid var(--accent);
-  background: var(--field);
-}
 .units-dialog__sample {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  gap: 3px 8px;
+  gap: 2px 8px;
   margin: 0;
   color: var(--text-muted);
   font-family: var(--font-ui);
@@ -203,7 +184,12 @@
   background: var(--chrome-3);
   border-top: 1px solid var(--line);
 }
-.units-dialog__spacer,
+.units-dialog__footer {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.units-dialog__footer .ui-button { width: 100%; justify-content: center; }
 .units-direction__spacer { flex: 1 1 auto; }
 
 /* Direction Control dialog: nested modal opened by Direction.... */
@@ -301,6 +287,6 @@
 .units-direction__footer .ui-button,
 .units-dialog__footer .ui-button,
 .scale-list__footer .ui-button { min-height: 24px; }
-@media (max-width: 620px) {
-  .units-dialog__field { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 360px) {
+  .units-dialog__layout { grid-template-columns: minmax(0, 1fr); }
 }

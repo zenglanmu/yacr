@@ -165,14 +165,12 @@ test('the Scale List dialog mounts through the shared chrome surface and keys ex
   const selectors = await readModule('commands/local-selectors.ts');
   assert.ok(selectors.includes("case 'scaleList': openScaleListDialog(); break;"));
   for (const catalog of [zh, en]) {
-    for (const key of ['scale_list.title', 'scale_list.hint', 'scale_list.scales',
-      'scale_list.current', 'scale_list.empty', 'scale_list.no_document', 'scale_list.add',
+    for (const key of ['scale_list.title', 'scale_list.scales',
+      'scale_list.empty', 'scale_list.no_document', 'scale_list.add',
       'scale_list.rename', 'scale_list.delete', 'scale_list.add_title', 'scale_list.rename_title',
       'scale_list.add_name', 'scale_list.add_paper', 'scale_list.add_drawing', 'scale_list.create',
-      'scale_list.apply_rename', 'scale_list.delete_confirm', 'scale_list.selected_section',
-      'scale_list.ratio', 'scale_list.factor', 'scale_list.active_section', 'scale_list.active_none',
-      'scale_list.active_not_in_table', 'scale_list.active_header_value', 'scale_list.active_resolved',
-      'scale_list.active_fallback', 'scale_list.typed_unavailable', 'scale_list.error.required',
+      'scale_list.apply_rename', 'scale_list.delete_confirm',
+      'scale_list.typed_unavailable', 'scale_list.error.required',
       'scale_list.error.invalid_name', 'scale_list.error.quote_name', 'scale_list.error.duplicate',
       'scale_list.error.ratio_required', 'scale_list.error.ratio_number',
       'scale_list.error.ratio_positive', 'scale_list.error.failed',
@@ -200,6 +198,9 @@ test('the scale status line derives the official paper/drawing sentence from the
 
 test('the Scale List dialog shows the status line, official actions and Add/Edit subdialogs', async () => {
   const dialog = await readModule('components/ScaleListDialog.tsx');
+  const css = await readModule('components/scale-list.css');
+  assert.ok(css.includes('width: min(352px, calc(100vw - 32px))'), 'official 352 width with responsive clamp');
+  assert.ok(css.includes('width: min(294px, calc(100vw - 32px))'), 'Edit Scale subdialog 294 width');
   assert.ok(dialog.includes('scaleStatusLine(selectedRow)'));
   assert.ok(dialog.includes("t('scale_list.status_line_single'"));
   assert.ok(dialog.includes("t('scale_list.status_line_plural'"));
@@ -209,9 +210,22 @@ test('the Scale List dialog shows the status line, official actions and Add/Edit
   assert.ok(dialog.includes('scaleAddCommand('));
   assert.ok(dialog.includes('scaleRenameCommand('));
   assert.ok(dialog.includes('scaleDeleteCommand('));
+  assert.ok(dialog.includes('fieldset className="scale-list__group"'), 'Scale List group box');
+  assert.ok(dialog.includes('<legend>{t(\'scale_list.scales\')}</legend>'), 'group legend');
+  assert.equal(dialog.includes('scale_list.hint'), false, 'no top hint paragraph');
+  assert.equal(dialog.includes('scale_list.selected_section'), false, 'no Selected scale card');
+  assert.equal(dialog.includes('scale_list.active_section'), false, 'no active scale card');
+  assert.equal(dialog.includes('scale_list.pending_note'), false, 'no pending note paragraph');
+  assert.equal(dialog.includes('scale_list.current'), false, 'no CANNOSCALE badge');
+  assert.equal(dialog.includes('scale-list__badge'), false, 'no badge element');
+  assert.equal(dialog.includes('scale-list__card'), false, 'no info cards');
+  assert.equal(dialog.includes('scale-list__warning'), false, 'typed_unavailable is not body copy');
+  assert.ok(dialog.includes('title={unavailableTitle}'), 'typed_unavailable stays on Edit/Delete as a short title');
+  assert.ok(dialog.includes('delete_confirm'), 'Delete confirmation is kept');
+  assert.equal(dialog.includes('scale-list__pending-note'), false, 'no pending note in the subdialog');
 
   const actionsStart = dialog.indexOf('className="scale-list__actions"');
-  const actionsEnd = dialog.indexOf('scale-list__pending-note', actionsStart);
+  const actionsEnd = dialog.indexOf('className="scale-list__status"', actionsStart);
   assert.ok(actionsStart >= 0 && actionsEnd > actionsStart);
   const actionsBlock = dialog.slice(actionsStart, actionsEnd);
   const buttonOrder = [
@@ -223,6 +237,16 @@ test('the Scale List dialog shows the status line, official actions and Add/Edit
   assert.deepEqual([...indexes].sort((left, right) => left - right), indexes, 'official action order');
   assert.ok((actionsBlock.match(/data-pending="true"/g) ?? []).length >= 3,
     'Move Up, Move Down and Reset carry data-pending');
+  assert.ok(actionsBlock.includes('title={pendingTitle}'), 'disabled actions keep a short title');
+
+  const footerStart = dialog.indexOf('className="scale-list__footer"');
+  const footerEnd = dialog.indexOf('</footer>', footerStart);
+  assert.ok(footerStart >= 0 && footerEnd > footerStart);
+  const mainFooter = dialog.slice(footerStart, footerEnd);
+  const footerKeys = ['dialog.options.ok', 'dialog.options.cancel', 'dialog.options.help'];
+  const footerIndexes = footerKeys.map(key => mainFooter.indexOf(`t('${key}')`));
+  assert.ok(footerIndexes.every(index => index >= 0), 'OK / Cancel / Help present');
+  assert.deepEqual([...footerIndexes].sort((left, right) => left - right), footerIndexes, 'official footer order');
 
   assert.ok(dialog.includes("t('scale_list.add_dialog_title')"));
   assert.ok(dialog.includes("t('scale_list.edit_title')"));
@@ -237,7 +261,7 @@ test('the Scale List dialog shows the status line, official actions and Add/Edit
   assert.ok(dialog.includes("t('dialog.options.cancel')"));
   assert.ok(dialog.includes("t('dialog.options.help')"));
   assert.ok(dialog.includes("t('dialog.options.help_pending')"));
-  assert.ok((dialog.match(/data-pending="true"/g) ?? []).length >= 7);
+  assert.ok((dialog.match(/data-pending="true"/g) ?? []).length >= 5);
   assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(dialog), false, 'no hardcoded CJK');
 
   for (const catalog of [zh, en]) {
@@ -248,11 +272,21 @@ test('the Scale List dialog shows the status line, official actions and Add/Edit
       'scale_list.drawing_label', 'scale_list.ratio_edit_pending',
       'scale_list.status_line_single', 'scale_list.status_line_plural',
       'scale_list.status_none', 'scale_list.move_up', 'scale_list.move_down',
-      'scale_list.reset', 'scale_list.pending_note', 'scale_list.pending_title',
+      'scale_list.reset', 'scale_list.pending_title',
     ]) {
       assert.equal(typeof catalog[key], 'string', key);
       assert.ok(catalog[key].trim().length > 0, key);
     }
+  }
+  assert.equal(en['scale_list.scales'], 'Scale List');
+  assert.equal(zh['scale_list.scales'], '比例列表');
+  for (const key of [
+    'scale_list.delete_confirm', 'scale_list.typed_unavailable',
+    'scale_list.ratio_edit_pending', 'scale_list.pending_title',
+  ]) {
+    assert.equal(/\b(AutoCAD|2024)\b|not modelled|未建模|grammar|宿主/i.test(en[key]), false, key);
+    assert.equal(/\b(AutoCAD|2024)\b|未建模|语法|宿主/i.test(zh[key]), false, key);
+    assert.ok(en[key].length <= 60, `${key} stays short`);
   }
 });
 

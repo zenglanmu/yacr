@@ -1,12 +1,12 @@
-// AutoCAD 2024 Direction Control dialog, opened from Drawing Units' Direction...
+// Direction Control dialog, opened from Drawing Units' Direction...
 //
 // The official dialog offers the four compass base angles (East 0.00, North
 // 90.00, West 180.00, South 270.00) plus Other with an Angle: field and a
 // Pick an Angle point button. This build writes the real persisted
 // `angleBaseDegrees` through the existing typed command
 // `UNITS ANGLE DIRECTION <preset|other X> <CW|CCW>` (preserving the document's
-// current clockwise sense). Pick an Angle needs interactive picking and is not
-// modelled, so it renders disabled with a pending reason.
+// current clockwise sense). Pick an Angle needs interactive picking and has no
+// host model, so it stays disabled without inventing a value.
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons.tsx';
@@ -112,7 +112,6 @@ export function UnitsDirectionDialog({ units, onClose, onApplied }: UnitsDirecti
           <IconButton icon="close" size="xs" label={t('dialog.options.close')} onClick={onClose} />
         </header>
         <div className="units-direction__body">
-          <p className="units-direction__hint">{t('units_direction.hint')}</p>
           {units === null || activeDraft === null ? (
             <p className="units-direction__notice" role="status">{t('units_dialog.no_units')}</p>
           ) : (
@@ -168,9 +167,6 @@ export function UnitsDirectionDialog({ units, onClose, onApplied }: UnitsDirecti
               {error !== null ? (
                 <p className="units-direction__error" role="alert">{error}</p>
               ) : null}
-              <p id="units-direction-pick-pending" className="units-direction__pending-note" data-pending="true">
-                {t('units_direction.pick_pending')}
-              </p>
               <footer className="units-direction__footer">
                 <Button
                   type="button"
@@ -178,7 +174,6 @@ export function UnitsDirectionDialog({ units, onClose, onApplied }: UnitsDirecti
                   disabled
                   data-pending="true"
                   title={t('units_direction.pick_pending')}
-                  aria-describedby="units-direction-pick-pending"
                 >
                   {t('units_direction.pick')}
                 </Button>
