@@ -95,7 +95,14 @@ test('the preview cube maps the real sRGB colour, transparency and texture flag'
   assert.ok(Math.abs(glass.opacity - 0.4) < 1e-9);
   assert.equal(glass.textured, true);
   assert.notEqual(glass.top, '#aadcf0', 'the top face is a derived shade of the stored colour');
-  const invalid = materialCubeFaces({ color: 'not-a-colour', transparency: 2, texture: null });
+  // Transparency is clamped to 0..1 before the opacity is derived.
+  const clampedOpaque = materialCubeFaces({ color: '#808080', transparency: 2, texture: null });
+  assert.equal(clampedOpaque.opacity, 0);
+  const clampedTransparent = materialCubeFaces({ color: '#808080', transparency: -1, texture: null });
+  assert.equal(clampedTransparent.opacity, 1);
+  const nonFinite = materialCubeFaces({ color: '#808080', transparency: Number.NaN, texture: null });
+  assert.equal(nonFinite.opacity, 1);
+  const invalid = materialCubeFaces({ color: 'not-a-colour', transparency: 0, texture: null });
   assert.equal(invalid.opacity, 1);
   for (const face of [invalid.top, invalid.left, invalid.right]) {
     assert.match(face, /^#[0-9a-f]{6}$/);
@@ -151,7 +158,10 @@ test('the thumbnail preview mode is session-only and really changes the drawn sh
 
 test('the preview mode never persists and the helper module never writes the document', async () => {
   const helper = await readModule('domains/concept/materials-panel.ts');
-  assert.doesNotMatch(helper, /localStorage|sessionStorage|cad_command|cad_set_|invoke\(/);
+  const code = helper
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\/\/.*$/gm, '');
+  assert.doesNotMatch(code, /localStorage|sessionStorage|cad_command|cad_set_|invoke\(/);
 });
 
 test('the Materials panel wires Select/Edit tabs and every real command path', async () => {

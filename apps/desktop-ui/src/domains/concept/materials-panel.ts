@@ -122,7 +122,7 @@ export interface MaterialCubeFaces {
   readonly top: string;
   readonly left: string;
   readonly right: string;
-  /** `1 - transparency`, clamped to the UI's 0..1 range. */
+  /** Transparency clamped to 0..1, then `1 - transparency`. */
   readonly opacity: number;
   /** True when the row has a real canonical texture key; no bitmap is invented. */
   readonly textured: boolean;
@@ -143,6 +143,8 @@ function hexOf(channels: readonly number[]): string {
  * and the right face is darkened: all three are pure functions of the sRGB
  * bytes, so the preview never shows a colour the row does not carry. An
  * unreadable colour falls back to the neutral UI default rather than guessing.
+ * Transparency is clamped to 0..1 for drawing; stored document rows are
+ * already validated by the `cad_materials` reader.
  */
 export function materialCubeFaces(
   material: Pick<MaterialPanelEntry, 'color' | 'transparency' | 'texture'>,
