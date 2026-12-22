@@ -32,6 +32,8 @@ import type { PageSetupDraft } from '../cad/page-setup.ts';
 
 /** The stored paper facts the shared preview and size groups render. */
 export interface PlotPaperView {
+  /** The stored paper-size name, when the caller has it (a model paper has one). */
+  readonly name?: string;
   readonly width: number;
   readonly height: number;
   readonly label: string;
@@ -297,7 +299,7 @@ export function PlotPaperSizeSection({ idPrefix, paper, binding }: PlotPaperSize
     }, customLabel)
     : paper !== null
       ? plotPaperSelectState({
-        name: paper.name,
+        name: paper.name ?? '',
         width: formatPlotPreviewNumber(paper.width),
         height: formatPlotPreviewNumber(paper.height),
         fallbackLabel: paper.label,

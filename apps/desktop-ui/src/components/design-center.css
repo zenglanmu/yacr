@@ -81,6 +81,10 @@
 
 .design-center__count {
   padding: 0;
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 11px;
+  line-height: 1.45;
 }
 
 .design-center__note {

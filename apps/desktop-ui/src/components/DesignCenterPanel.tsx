@@ -445,7 +445,7 @@ export function DesignCenterPanel({
 
           {phase === 'ready' && current !== null ? (
             <>
-              <p className="quick-view__subtitle design-center__count" role="status">
+              <p className="design-center__count" role="status">
                 {t('design_center.count', { count: entries.length })}
               </p>
               {current.truncated ? (

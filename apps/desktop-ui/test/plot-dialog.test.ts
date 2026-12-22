@@ -701,8 +701,8 @@ test('the dialog mounts through the shared surface with portal, modal and focus 
   const footer = slice(dialog, '<footer className="plot-dialog__footer">', '</footer>');
   assert.ok(footer.includes('role="alert"'));
   assert.ok(footer.includes('role="status"'));
-  assert.ok(footer.includes("t('plot_dialog.submitted')"));
-  assert.ok(footer.includes("t('plot_dialog.applied')"));
+  assert.ok(footer.includes('{alertText}'));
+  assert.ok(footer.includes('{statusText}'));
   assert.equal(dialog.includes('plot-dialog__messages'), false, 'no extra body message block');
   assert.equal(dialog.includes('plot-dialog__submitted'), false);
   // PLOT itself still goes straight to the host command (the bare word is
