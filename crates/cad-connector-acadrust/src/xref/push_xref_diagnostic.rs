@@ -47,6 +47,7 @@ impl<'a> ImporterBuilder<'a> {
                 depth: depth as u32,
                 status,
                 reason,
+                path_type: None,
             })?;
         }
         Ok(())
@@ -76,6 +77,7 @@ impl<'a> ImporterBuilder<'a> {
             depth: depth as u32,
             status,
             reason,
+            path_type: None,
         })
     }
 }

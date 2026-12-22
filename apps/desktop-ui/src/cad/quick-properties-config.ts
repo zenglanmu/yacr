@@ -45,6 +45,8 @@ export interface QuickPropertiesConfig {
 export interface CadUiConfig {
   readonly quickProperties?: QuickPropertiesConfig;
   readonly quickPropertiesCustomization?: QuickPropertiesCustomizationProjection;
+  /** The host's persisted `REFPATHTYPE` default (`full`/`relative`/`none`). */
+  readonly refPathType?: 'full' | 'relative' | 'none';
 }
 
 export const DEFAULT_QUICK_PROPERTIES_CONFIG: QuickPropertiesConfig = Object.freeze({
@@ -120,6 +122,15 @@ export function parseUiConfigBlock(status: Record<string, unknown>): void {
   // omits the field, but a present field must be strictly valid.
   if (ui.quickPropertiesCustomization !== undefined
     && parseQuickPropertiesCustomization(ui.quickPropertiesCustomization) === null) {
+    throw Error(INVALID);
+  }
+  // The `REFPATHTYPE` default is additive: an older host omits it (the dialog
+  // then uses `relative`), but a present value must be one of the three
+  // tokens.
+  if (ui.refPathType !== undefined
+    && ui.refPathType !== 'full'
+    && ui.refPathType !== 'relative'
+    && ui.refPathType !== 'none') {
     throw Error(INVALID);
   }
 }

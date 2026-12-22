@@ -25,12 +25,14 @@ import type { CadCommandResult } from '../cad/cad-command.ts';
 import type { CadStatus } from '../cad/cad-status.ts';
 import {
   ATTACH_DEFAULT_INSERT_X, ATTACH_DEFAULT_INSERT_Y, ATTACH_DEFAULT_INSERT_Z,
+  ATTACH_DEFAULT_PATH_TYPE,
   ATTACH_DEFAULT_ROTATION, ATTACH_DEFAULT_SCALE_X, ATTACH_DEFAULT_SCALE_Y,
   ATTACH_DEFAULT_SCALE_Z, ATTACH_DEFAULT_UNIFORM_SCALE, applyAttachScaleValue,
   applyAttachUniformScale, attachExistingNames, attachXrefCommand,
-  firstAttachInputRefusal, pathStemDefault, xrefAttachRefusalKey, xrefAttachTransition,
+  firstAttachInputRefusal, pathStemDefault, statusRefPathType, xrefAttachRefusalKey,
+  xrefAttachTransition,
 } from './xref-attach.ts';
-import type { AttachBaseline, AttachFailure } from './xref-attach.ts';
+import type { AttachBaseline, AttachFailure, XrefPathType } from './xref-attach.ts';
 
 export type XrefAttachPhase = 'idle' | 'editing' | 'submitting' | 'failed';
 
@@ -39,6 +41,7 @@ interface XrefAttachState {
   readonly failure: AttachFailure | null;
   readonly name: string;
   readonly path: string;
+  readonly pathType: XrefPathType;
   readonly overlay: boolean;
   readonly scaleX: string;
   readonly scaleY: string;
@@ -58,6 +61,7 @@ export interface XrefAttachController {
   readonly command: string | null;
   readonly name: string;
   readonly path: string;
+  readonly pathType: XrefPathType;
   readonly overlay: boolean;
   readonly scaleX: string;
   readonly scaleY: string;
@@ -71,6 +75,7 @@ export interface XrefAttachController {
   requestAttach(): void;
   setName(value: string): void;
   setPath(value: string): void;
+  setPathType(value: XrefPathType): void;
   setOverlay(value: boolean): void;
   setScaleX(value: string): void;
   setScaleY(value: string): void;
@@ -93,6 +98,7 @@ const IDLE: XrefAttachState = Object.freeze({
   failure: null,
   name: '',
   path: '',
+  pathType: ATTACH_DEFAULT_PATH_TYPE,
   overlay: false,
   scaleX: ATTACH_DEFAULT_SCALE_X,
   scaleY: ATTACH_DEFAULT_SCALE_Y,
@@ -109,6 +115,7 @@ function inputOf(state: XrefAttachState) {
   return {
     name: state.name,
     path: state.path,
+    pathType: state.pathType,
     overlay: state.overlay,
     scaleX: state.scaleX,
     scaleY: state.scaleY,
@@ -178,7 +185,11 @@ export function useXrefAttach(): XrefAttachController {
     // A disabled Attach never opens a dialog that pretends to be actionable.
     if (refusal !== null) return;
     baselineRef.current = null;
-    setState({ ...IDLE, phase: 'editing' });
+    setState({
+      ...IDLE,
+      pathType: statusRefPathType(latest.current.status),
+      phase: 'editing',
+    });
   }, []);
 
   const edit = useCallback((update: (previous: XrefAttachState) => XrefAttachState) => {
@@ -198,6 +209,10 @@ export function useXrefAttach(): XrefAttachController {
       path: value,
       name: previous.nameEdited ? previous.name : pathStemDefault(value),
     }));
+  }, [edit]);
+
+  const setPathType = useCallback((value: XrefPathType) => {
+    edit(previous => ({ ...previous, pathType: value }));
   }, [edit]);
 
   const setOverlay = useCallback((value: boolean) => {
@@ -293,6 +308,7 @@ export function useXrefAttach(): XrefAttachController {
     command,
     name: state.name,
     path: state.path,
+    pathType: state.pathType,
     overlay: state.overlay,
     scaleX: state.scaleX,
     scaleY: state.scaleY,
@@ -306,6 +322,7 @@ export function useXrefAttach(): XrefAttachController {
     requestAttach,
     setName,
     setPath,
+    setPathType,
     setOverlay,
     setScaleX,
     setScaleY,

@@ -261,6 +261,7 @@ fn parses_change_path_pair_quote_aware_with_the_p_abbreviation() {
         Some(DashXrefArgument::Path {
             name: "XREF-A".to_string(),
             path: "refs/new.dwg".to_string(),
+            path_type: None,
         })
     );
     assert_eq!(
@@ -268,6 +269,7 @@ fn parses_change_path_pair_quote_aware_with_the_p_abbreviation() {
         Some(DashXrefArgument::Path {
             name: "SITE PLAN".to_string(),
             path: "refs\\new file.dwg".to_string(),
+            path_type: None,
         })
     );
     assert_eq!(
@@ -275,6 +277,7 @@ fn parses_change_path_pair_quote_aware_with_the_p_abbreviation() {
         Some(DashXrefArgument::Path {
             name: "A B".to_string(),
             path: "C".to_string(),
+            path_type: None,
         })
     );
 }
@@ -290,6 +293,7 @@ fn parses_attach_defaults_options_and_quotes() {
             scale: [1.0, 1.0, 1.0],
             rotation_degrees: 0.0,
             insertion: [0.0, 0.0, 0.0],
+            path_type: None,
         })
     );
     assert_eq!(
@@ -303,6 +307,7 @@ fn parses_attach_defaults_options_and_quotes() {
             scale: [2.5, 2.5, 2.5],
             rotation_degrees: -30.0,
             insertion: [10.0, 20.0, 0.0],
+            path_type: None,
         })
     );
     assert_eq!(
@@ -314,6 +319,7 @@ fn parses_attach_defaults_options_and_quotes() {
             scale: [2.0, 2.0, 2.0],
             rotation_degrees: 45.0,
             insertion: [1.5, 2.5, 0.0],
+            path_type: None,
         })
     );
 }
@@ -330,6 +336,7 @@ fn parses_per_axis_scale_and_three_dimensional_insertion() {
             scale: [2.0, 3.0, 4.0],
             rotation_degrees: 0.0,
             insertion: [10.0, 20.0, 30.0],
+            path_type: None,
         })
     );
     assert_eq!(
@@ -344,6 +351,7 @@ fn parses_per_axis_scale_and_three_dimensional_insertion() {
             scale: [0.5, 1.5, 2.5],
             rotation_degrees: -30.0,
             insertion: [-1.5, 2.5, 3.5],
+            path_type: None,
         })
     );
     // The original uniform `SCALE s` fills all three axes; the original
@@ -357,6 +365,7 @@ fn parses_per_axis_scale_and_three_dimensional_insertion() {
             scale: [2.0, 2.0, 2.0],
             rotation_degrees: 0.0,
             insertion: [1.0, 2.0, 0.0],
+            path_type: None,
         })
     );
     // Mixed per-axis scale with the two-value insertion and vice versa.
@@ -369,6 +378,7 @@ fn parses_per_axis_scale_and_three_dimensional_insertion() {
             scale: [2.0, 3.0, 4.0],
             rotation_degrees: 0.0,
             insertion: [1.0, 2.0, 0.0],
+            path_type: None,
         })
     );
     assert_eq!(
@@ -380,6 +390,7 @@ fn parses_per_axis_scale_and_three_dimensional_insertion() {
             scale: [2.0, 2.0, 2.0],
             rotation_degrees: 0.0,
             insertion: [1.0, 2.0, 3.0],
+            path_type: None,
         })
     );
     // Two values are neither the uniform nor the per-axis spelling; extra
@@ -514,4 +525,72 @@ fn typed_line_is_admitted_only_with_a_detach_or_unload_argument() {
         ARGUMENT_SELECTORS.contains(&DASH_XREF_SELECTOR),
         "-XREF's argument form is in the admission list"
     );
+}
+
+#[test]
+fn parses_the_optional_pathtype_on_attach_and_path_and_refuses_unknown_tokens() {
+    use cad_app::XrefPathType;
+    assert_eq!(
+        parse_dash_xref_argument("ATTACH SITE site.dxf PATHTYPE RELATIVE"),
+        Some(DashXrefArgument::Attach {
+            name: "SITE".to_string(),
+            path: "site.dxf".to_string(),
+            overlay: false,
+            scale: [1.0, 1.0, 1.0],
+            rotation_degrees: 0.0,
+            insertion: [0.0, 0.0, 0.0],
+            path_type: Some(XrefPathType::Relative),
+        })
+    );
+    assert_eq!(
+        parse_dash_xref_argument("ATTACH SITE site.dxf OVERLAY SCALE 2 PATHTYPE NONE"),
+        Some(DashXrefArgument::Attach {
+            name: "SITE".to_string(),
+            path: "site.dxf".to_string(),
+            overlay: true,
+            scale: [2.0, 2.0, 2.0],
+            rotation_degrees: 0.0,
+            insertion: [0.0, 0.0, 0.0],
+            path_type: Some(XrefPathType::None),
+        })
+    );
+    assert_eq!(
+        parse_dash_xref_argument("ATTACH SITE site.dxf PATHTYPE full"),
+        Some(DashXrefArgument::Attach {
+            name: "SITE".to_string(),
+            path: "site.dxf".to_string(),
+            overlay: false,
+            scale: [1.0, 1.0, 1.0],
+            rotation_degrees: 0.0,
+            insertion: [0.0, 0.0, 0.0],
+            path_type: Some(XrefPathType::Full),
+        }),
+        "the PATHTYPE token is case-insensitive"
+    );
+    assert_eq!(
+        parse_dash_xref_argument("PATH XREF-A refs/new.dwg PATHTYPE FULL"),
+        Some(DashXrefArgument::Path {
+            name: "XREF-A".to_string(),
+            path: "refs/new.dwg".to_string(),
+            path_type: Some(XrefPathType::Full),
+        })
+    );
+    assert_eq!(
+        parse_dash_xref_argument("PATH XREF-A refs/new.dwg PATHTYPE relative"),
+        Some(DashXrefArgument::Path {
+            name: "XREF-A".to_string(),
+            path: "refs/new.dwg".to_string(),
+            path_type: Some(XrefPathType::Relative),
+        })
+    );
+    for bad in [
+        "ATTACH SITE site.dxf PATHTYPE",
+        "ATTACH SITE site.dxf PATHTYPE BOGUS",
+        "ATTACH SITE site.dxf PATHTYPE FULL PATHTYPE NONE",
+        "PATH XREF-A refs/new.dwg PATHTYPE",
+        "PATH XREF-A refs/new.dwg PATHTYPE BOGUS",
+        "PATH XREF-A refs/new.dwg BOGUS FULL",
+    ] {
+        assert_eq!(parse_dash_xref_argument(bad), None, "{bad} is outside the grammar");
+    }
 }

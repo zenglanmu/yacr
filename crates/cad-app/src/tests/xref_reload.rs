@@ -175,6 +175,7 @@ fn reference(
         depth: 0,
         status,
         reason: None,
+        path_type: None,
     }
 }
 
@@ -270,6 +271,7 @@ fn reload(
                 },
                 options: options(files),
                 host_path: host_path.map(PathBuf::from),
+                default_path_type: crate::XrefPathType::Full,
             }),
         ),
     )
@@ -291,9 +293,11 @@ fn change_path(
                 action: XrefRuntimeAction::Path {
                     name: name.to_string(),
                     new_path: new_path.to_string(),
+                    path_type: None,
                 },
                 options: options(files),
                 host_path: host_path.map(PathBuf::from),
+                default_path_type: crate::XrefPathType::Full,
             }),
         ),
     )
@@ -528,6 +532,7 @@ fn reload_refuses_cycles_and_nested_references() {
             depth: 1,
             status: ExternalReferenceStatus::Loaded,
             reason: None,
+            path_type: None,
         })
         .unwrap();
     publish(&mut app, builder);
@@ -812,6 +817,7 @@ fn reload_without_a_host_file_source_refuses_with_zero_writes() {
                     },
                     options: None,
                     host_path: None,
+                    default_path_type: crate::XrefPathType::Full,
                 }),
             ),
         )

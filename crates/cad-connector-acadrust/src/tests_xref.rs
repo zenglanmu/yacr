@@ -18,6 +18,7 @@ use cad_resources::{ResourceLimits, XrefFileSource, XrefSourceError};
 mod dir;
 #[path = "tests_xref_nested.rs"]
 mod nested;
+mod runtime_path_and_units;
 mod unloaded_attachment_is_never_read;
 pub(crate) use dir::{
     add_block, add_block_line, add_layer, add_model_insert, add_model_line, add_xref_block,

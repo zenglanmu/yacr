@@ -54,6 +54,7 @@ fn xref_app() -> (Application, SessionState, BlockDefinition) {
         depth: 0,
         status: ExternalReferenceStatus::Loaded,
         reason: None,
+        path_type: None,
     })
     .unwrap();
     app.workspace

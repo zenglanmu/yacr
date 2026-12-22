@@ -30,6 +30,12 @@ export interface CadReferenceStatus {
   /** Nesting depth of the reference in the drawing's reference graph. */
   readonly depth: number;
   /**
+   * How the saved path is interpreted (`full`/`relative`/`none`), reported
+   * when the row stores an explicit path type. An older host/legacy row omits
+   * it and reads as `full`.
+   */
+  readonly pathType?: 'full' | 'relative' | 'none' | null;
+  /**
    * Referenced-file size in bytes when a newer host reports it (additive,
    * optional). The frozen wire does not derive one, so an older/current host
    * omits it and the panel renders no size row rather than guessing.

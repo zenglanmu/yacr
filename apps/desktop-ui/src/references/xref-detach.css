@@ -221,6 +221,24 @@
   gap: 6px;
 }
 
+.xref-attach__name-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 14px;
+  align-items: center;
+  gap: 2px;
+}
+
+.xref-attach__name-arrow {
+  color: var(--muted);
+  font-size: 10px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.xref-attach__name-arrow::before {
+  content: "▾";
+}
+
 .xref-attach__columns {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -295,6 +313,11 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+.xref-attach__details .xref-detach__paths dd {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 
 .xref-attach__foot {

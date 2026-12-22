@@ -434,6 +434,7 @@ impl<'a> ImporterBuilder<'a> {
                         depth: depth as u32,
                         status,
                         reason: None,
+                        path_type: None,
                     })?;
                     self.xref_recorded.insert(id);
                 } else {

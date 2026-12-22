@@ -352,13 +352,25 @@ use super::*;
         }).collect()
     }
     pub(crate) fn encode_xrefs(db: &DrawingDatabase) -> Vec<Value> {
-        db.external_references.values().map(|r| row! {
-            "name" => text(&r.name), "raw_path" => text(&r.raw_path),
-            "resolved_path" => r.resolved_path.as_deref().map_or(Value::Null, Value::from),
-            "block" => r.block.map_or(Value::Null, |block| pid(&block)),
-            "overlay" => Value::Bool(r.overlay), "depth" => Value::from(r.depth),
-            "status" => kind_tag(r.status.as_str()),
-            "reason" => r.reason.as_deref().map_or(Value::Null, Value::from),
+        db.external_references.values().map(|r| {
+            let mut row = row! {
+                "name" => text(&r.name), "raw_path" => text(&r.raw_path),
+                "resolved_path" => r.resolved_path.as_deref().map_or(Value::Null, Value::from),
+                "block" => r.block.map_or(Value::Null, |block| pid(&block)),
+                "overlay" => Value::Bool(r.overlay), "depth" => Value::from(r.depth),
+                "status" => kind_tag(r.status.as_str()),
+                "reason" => r.reason.as_deref().map_or(Value::Null, Value::from),
+            };
+            // Minor 75: the key is written only when the row carries an
+            // explicit path type, so a legacy/imported row (or an attached
+            // row that omits it) keeps the lower minor and byte-identical
+            // shape.
+            if let Some(path_type) = r.path_type {
+                if let Value::Object(map) = &mut row {
+                    map.insert("path_type".to_string(), text(path_type.as_str()));
+                }
+            }
+            row
         }).collect()
     }
     /// Encode the `DB.STYLE` table, folding each row's extra fields into it.

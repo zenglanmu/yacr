@@ -503,6 +503,7 @@ pub use command_payload::{
     XrefRuntimeAction, XrefRuntimeCommand,
 };
 pub use command_payload::{PlanCommand, UcsCommand, UcsIconCommand};
+pub use cad_db::XrefPathType;
 
 pub use app_audit::AuditRequest;
 pub use app_drawing::table_payload::{

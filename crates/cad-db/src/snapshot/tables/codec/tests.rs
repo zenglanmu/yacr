@@ -161,6 +161,7 @@ fn fixture() -> DrawingDatabase {
         depth: 0,
         status: ExternalReferenceStatus::Missing,
         reason: Some("xref.missing".into()),
+        path_type: None,
     })
     .unwrap();
     b.finish().unwrap()

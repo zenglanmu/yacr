@@ -72,6 +72,7 @@ fn xref(
         depth: 0,
         status,
         reason: None,
+        path_type: None,
     }
 }
 

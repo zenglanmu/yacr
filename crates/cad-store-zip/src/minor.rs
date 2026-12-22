@@ -43,6 +43,7 @@
 //! | DIMSTYLE Batch A2 stored-only fields (minor 73) | `73` | Alternate Units and Tolerances values |
 //! | attribute `multiple_lines` flag (minor 74) | `74` | the embedded MTEXT multi-line marker |
 //! | DIMSTYLE Batch A3 stored-only fields (minor 75) | `75` | annotative, extension-line linetypes and sub-units |
+//! | external-reference path type (`path_type` in `tables/xrefs.json`) | `75` | the saved path semantics (Full/Relative/None) |
 //! | kernel-record sidecar (`kernel_record` in a body) | `57` | the exact pcurves |
 //! | cast shadows (`cast` in `tables/display.json`) | `56` | the cast-shadow request |
 //! | assembly mates (`tables/mates.json`) | `37` | the mate graph |
@@ -300,4 +301,5 @@ pub(crate) use format_minor_plain::{
     FORMAT_MINOR_VIEW_RANGE, FORMAT_MINOR_WELDMENT, FORMAT_MINOR_WELDMENT_CUTLIST,
     FORMAT_MINOR_WELDMENT_END_TRIM, FORMAT_MINOR_WELDMENT_FEATURES, FORMAT_MINOR_WELDMENT_GUSSETS,
     FORMAT_MINOR_WELDMENT_PROFILES, FORMAT_MINOR_WELDMENT_SYMBOLS, FORMAT_MINOR_WELDMENT_WELDS,
+    FORMAT_MINOR_XREF_PATH_TYPE,
 };

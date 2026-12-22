@@ -15,7 +15,7 @@
 //! snapshot/reopen path keep the row, members, layers and placement verbatim.
 
 use super::*;
-use crate::{XrefAttachSpec, XrefRuntimeAction, XrefRuntimeCommand};
+use crate::{XrefAttachSpec, XrefPathType, XrefRuntimeAction, XrefRuntimeCommand};
 use cad_db::{
     BlockDefinition, DbEntity, DbObject, DocumentSnapshot, DrawingDatabase, DrawingDatabaseBuilder,
     ExternalReference, ExternalReferenceStatus, Layer, LayerAttributes,
@@ -205,9 +205,9 @@ fn spec(name: &str, path: &str) -> XrefAttachSpec {
         scale: [1.0, 1.0, 1.0],
         rotation_degrees: 0.0,
         insertion: [0.0, 0.0, 0.0],
+        path_type: None,
     }
 }
-
 fn attach_with_options(
     app: &mut Application,
     session: &mut SessionState,
@@ -223,11 +223,11 @@ fn attach_with_options(
                 action: XrefRuntimeAction::Attach(spec.clone()),
                 options,
                 host_path: host_path.map(PathBuf::from),
+                default_path_type: XrefPathType::Relative,
             }),
         ),
     )
 }
-
 fn attach(
     app: &mut Application,
     session: &mut SessionState,
@@ -237,7 +237,6 @@ fn attach(
 ) -> CadResult<CommandOutcome> {
     attach_with_options(app, session, spec, options(files), host_path)
 }
-
 fn reload(
     app: &mut Application,
     session: &mut SessionState,
@@ -255,6 +254,7 @@ fn reload(
                 },
                 options: options(files),
                 host_path: host_path.map(PathBuf::from),
+                default_path_type: XrefPathType::Relative,
             }),
         ),
     )
@@ -276,9 +276,11 @@ fn change_path(
                 action: XrefRuntimeAction::Path {
                     name: name.to_string(),
                     new_path: new_path.to_string(),
+                    path_type: None,
                 },
                 options: options(files),
                 host_path: host_path.map(PathBuf::from),
+                default_path_type: XrefPathType::Relative,
             }),
         ),
     )
@@ -616,6 +618,7 @@ fn attach_refuses_duplicate_names_and_block_collisions_with_zero_writes() {
             depth: 0,
             status: ExternalReferenceStatus::Loaded,
             reason: None,
+            path_type: None,
         })
         .unwrap();
     publish(&mut app, builder);
@@ -994,3 +997,4 @@ fn attach_then_reload_change_path_unload_and_detach_interact() {
 }
 
 mod axes;
+mod path_type;

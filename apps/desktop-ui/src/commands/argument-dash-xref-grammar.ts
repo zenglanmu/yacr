@@ -1,7 +1,7 @@
 // `-XREF DETACH|RELOAD|UNLOAD|BIND|INSERT "<name>"...`,
 // `-XREF PATH "<name>" "<newpath>"` and
 // `-XREF ATTACH "<name>" "<path>" [ATTACH|OVERLAY] [SCALE s | SCALE sx sy sz]
-// [ROTATE deg] [INSERT x y [z]]` local admission.
+// [ROTATE deg] [INSERT x y [z]] [PATHTYPE FULL|RELATIVE|NONE]` local admission.
 //
 // Mirrors the host's quote-aware write shapes: `DETACH`/`RELOAD`/`UNLOAD`/`BIND`/`INSERT`
 // (or their `D`/`R`/`U`/`B`/`I` abbreviations) plus one or more non-empty names (a
@@ -50,8 +50,15 @@ export function isDashXrefArgument(argument: string): boolean {
   // PATH takes exactly a name and a new path: missing or extra tokens are
   // outside the grammar and refused before IPC.
   if (isPath) {
-    if (parts.length !== 3) return false;
-    return validToken(parts[1]) && validToken(parts[2]);
+    if (parts.length !== 3 && parts.length !== 5) return false;
+    if (!validToken(parts[1]) || !validToken(parts[2])) return false;
+    if (parts.length === 5) {
+      const keyword = parts[3]?.trim().toUpperCase();
+      const token = parts[4]?.trim().toUpperCase();
+      if (keyword !== 'PATHTYPE') return false;
+      if (token !== 'FULL' && token !== 'RELATIVE' && token !== 'NONE') return false;
+    }
+    return true;
   }
   if (isAttach) {
     // ATTACH takes a name and a path, then optional type/scale/rotation/insert
@@ -66,6 +73,7 @@ export function isDashXrefArgument(argument: string): boolean {
     let scaleSeen = false;
     let rotateSeen = false;
     let insertSeen = false;
+    let pathTypeSeen = false;
     let index = 3;
     while (index < parts.length) {
       const keyword = parts[index]?.trim().toUpperCase() ?? '';
@@ -103,6 +111,12 @@ export function isDashXrefArgument(argument: string): boolean {
         const hasZ = z !== undefined && isFiniteNumber(z.trim());
         insertSeen = true;
         index += hasZ ? 4 : 3;
+      } else if (keyword === 'PATHTYPE') {
+        if (pathTypeSeen) return false;
+        const token = parts[index + 1]?.trim().toUpperCase();
+        if (token !== 'FULL' && token !== 'RELATIVE' && token !== 'NONE') return false;
+        pathTypeSeen = true;
+        index += 2;
       } else {
         return false;
       }

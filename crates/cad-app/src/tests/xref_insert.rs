@@ -90,6 +90,7 @@ pub(super) fn reference(name: &str, block: Option<u128>, depth: u32) -> External
         depth,
         status: ExternalReferenceStatus::Loaded,
         reason: None,
+        path_type: None,
     }
 }
 

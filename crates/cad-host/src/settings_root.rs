@@ -107,7 +107,7 @@ pub const HOST_ALLOWED_PATHS_JSON: &str = r#"{"ui":{"userCustomization":{"allowe
 /// Options, local Quick Properties customization), not the `ViewerConfig` scene
 /// schema, so they are not camelCased into a dotted viewer path and are not in
 /// [`HOST_ALLOWED_PATHS_JSON`].
-pub const ROOT_PREFERENCE_KEYS: [&str; 13] = [
+pub const ROOT_PREFERENCE_KEYS: [&str; 14] = [
     "theme",
     "navbarVisible",
     "navvcubeDisplay",
@@ -130,6 +130,10 @@ pub const ROOT_PREFERENCE_KEYS: [&str; 13] = [
     // Tool Palettes View Options (`style`/`size`/`applyTo`; a display preference,
     // never drawing data).
     "toolPalettesView",
+    // `REFPATHTYPE` (`full`/`relative`/`none`, default `relative`): the path
+    // type a new external-reference attachment defaults to. A user preference,
+    // never drawing data.
+    "refPathType",
 ];
 
 /// The thirteen host-owned leaves, in the shape the host keeps in memory.
@@ -172,6 +176,10 @@ pub(crate) struct RootPreferences {
     /// View Options dialog persists. `None` = the user never chose one, so the
     /// documented default applies and the leaf is absent from the file.
     pub(crate) tool_palettes_view: Option<ToolPalettesViewSettings>,
+    /// `REFPATHTYPE` (`refPathType`, default `relative`): the path type a new
+    /// external-reference attachment uses when the command does not name one.
+    /// `None` = never chosen (the default applies and the leaf is absent).
+    pub(crate) ref_path_type: Option<cad_db::XrefPathType>,
 }
 
 impl RootPreferences {
@@ -235,6 +243,11 @@ impl RootPreferences {
     pub(crate) fn tool_palettes_view(&self) -> ToolPalettesViewSettings {
         self.tool_palettes_view.clone().unwrap_or_default()
     }
+
+    /// The `REFPATHTYPE` preference, or the documented `relative` default.
+    pub(crate) fn ref_path_type(&self) -> cad_db::XrefPathType {
+        self.ref_path_type.unwrap_or(cad_db::XrefPathType::Relative)
+    }
 }
 
 /// Extract the twelve host-owned leaves from a durable preference document.
@@ -297,6 +310,18 @@ pub(crate) fn root_preferences_from_preference(text: &str) -> RootPreferences {
     let tool_palettes_view = document
         .get("toolPalettesView")
         .and_then(ToolPalettesViewSettings::from_value_strict);
+    // `refPathType` is the closed token set `full`/`relative`/`none`; another
+    // value or a non-string is ignored as absent, so the documented `relative`
+    // default applies instead of a coerced guess.
+    let ref_path_type = document
+        .get("refPathType")
+        .and_then(serde_json::Value::as_str)
+        .and_then(|token| match token {
+            "full" => Some(cad_db::XrefPathType::Full),
+            "relative" => Some(cad_db::XrefPathType::Relative),
+            "none" => Some(cad_db::XrefPathType::None),
+            _ => None,
+        });
     RootPreferences {
         theme,
         navbar_visible,
@@ -312,6 +337,7 @@ pub(crate) fn root_preferences_from_preference(text: &str) -> RootPreferences {
         quick_properties_customization: None,
         quick_properties_customization_rejected: false,
         tool_palettes_view,
+        ref_path_type,
     }
 }
 
@@ -441,6 +467,17 @@ pub(crate) fn merge_root_preferences_into_preference(
         }
         None => {
             object.remove("toolPalettesView");
+        }
+    }
+    match preferences.ref_path_type {
+        Some(path_type) => {
+            object.insert(
+                "refPathType".to_string(),
+                serde_json::Value::String(path_type.as_str().to_string()),
+            );
+        }
+        None => {
+            object.remove("refPathType");
         }
     }
     serde_json::to_string(&document)
@@ -637,6 +674,12 @@ impl HostCore {
     /// leaf, default `true` = `1`).
     pub fn hatch_assoc(&self) -> bool {
         self.root_preferences.borrow().hatch_assoc()
+    }
+
+    /// The persisted `REFPATHTYPE` default for a new external-reference
+    /// attachment (root `refPathType` leaf, default `relative`).
+    pub fn ref_path_type(&self) -> cad_db::XrefPathType {
+        self.root_preferences.borrow().ref_path_type()
     }
 
     /// Apply `HPASSOC 0|1`: persist the root `hatchAssoc` leaf and keep the

@@ -310,10 +310,10 @@ export function ClassicXrefPanel({ onClose }: ClassicXrefPanelProps) {
         <XrefAttachDialog
           phase={attach.phase}
           failure={attach.failure}
-          command={attach.command}
           pending={shell.pending}
           name={attach.name}
           path={attach.path}
+          pathType={attach.pathType}
           overlay={attach.overlay}
           scaleX={attach.scaleX}
           scaleY={attach.scaleY}
@@ -325,6 +325,7 @@ export function ClassicXrefPanel({ onClose }: ClassicXrefPanelProps) {
           insertZ={attach.insertZ}
           onNameChange={attach.setName}
           onPathChange={attach.setPath}
+          onPathTypeChange={attach.setPathType}
           onOverlayChange={attach.setOverlay}
           onScaleXChange={attach.setScaleX}
           onScaleYChange={attach.setScaleY}
