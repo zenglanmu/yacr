@@ -15,16 +15,19 @@ import { Body } from '../ui/tray-body.tsx';
 import { CONCEPT_TRAY } from './tray.ts';
 import {
   conceptTrayLayoutSnapshot,
+  moveConceptCustomTrayPanel,
   raiseConceptTray,
+  reorderConceptCustomTrayPanel,
   setConceptTrayPanelVisible,
   setConceptTrayPosition,
   setConceptTrayVisible,
   subscribeConceptTrayLayout,
   moveConceptPanelBetweenTrays,
 } from './tray-layout.ts';
-import type { ConceptTray } from './tray-layout.ts';
+import type { ConceptTray, ConceptTrayDropPosition } from './tray-layout.ts';
 import {
   activeConceptTrayPanelDrag,
+  activeConceptTrayPanelDragSource,
   beginConceptTrayPanelDrag,
   conceptTrayDraggedPanel,
   endConceptTrayPanelDrag,
@@ -43,44 +46,68 @@ interface PointerDrag {
   readonly offsetY: number;
 }
 
+interface CustomTrayPanelProps {
+  readonly panel: TrayPanel;
+  readonly open: boolean;
+  readonly dragging: boolean;
+  readonly dropPosition: ConceptTrayDropPosition | null;
+  readonly onToggle: () => void;
+  readonly onDragStart: (event: React.DragEvent<HTMLElement>, id: string) => void;
+  readonly onDragOver: (event: React.DragEvent<HTMLElement>, id: string) => void;
+  readonly onDrop: (event: React.DragEvent<HTMLElement>, id: string) => void;
+  readonly onDragEnd: (event: React.DragEvent<HTMLElement>, id: string) => void;
+  readonly onMoveKey: (event: React.KeyboardEvent<HTMLElement>, id: string) => void;
+}
+
 function CustomTrayPanel({
   panel,
   open,
+  dragging,
+  dropPosition,
   onToggle,
-}: {
-  readonly panel: TrayPanel;
-  readonly open: boolean;
-  readonly onToggle: () => void;
-}) {
+  onDragStart,
+  onDragOver,
+  onDrop,
+  onDragEnd,
+  onMoveKey,
+}: CustomTrayPanelProps) {
   const { t } = useI18n();
   const bodyId = useId();
   const title = panel.title ?? t(panel.titleKey);
+  const className = [
+    'concept-tray__panel',
+    'concept-tray__section',
+    'concept-custom-tray__panel',
+    dragging ? 'concept-traymanager__drag-source' : '',
+    dropPosition === 'before' ? 'concept-traymanager__drop-before' : '',
+    dropPosition === 'after' ? 'concept-traymanager__drop-after' : '',
+  ].filter(Boolean).join(' ');
   return (
     <section
-      className="concept-tray__panel concept-tray__section concept-custom-tray__panel"
+      className={className}
       data-kind={panel.kind}
       data-open={open ? 'true' : undefined}
+      data-dragging={dragging ? 'true' : undefined}
+      data-drop={dropPosition ?? undefined}
       aria-label={title}
     >
       <div
         className="concept-tray__panel-head"
         draggable
         title={t('concept.traywindow.panel_drag_hint')}
-        onDragStart={event => {
-          event.stopPropagation();
-          beginConceptTrayPanelDrag(panel.id);
-          if (event.dataTransfer) {
-            event.dataTransfer.effectAllowed = 'move';
-            event.dataTransfer.setData('text/plain', panel.id);
-          }
-        }}
-        onDragEnd={() => endConceptTrayPanelDrag()}
+        onDragStart={event => onDragStart(event, panel.id)}
+        onDragOver={event => onDragOver(event, panel.id)}
+        onDrop={event => onDrop(event, panel.id)}
+        onDragEnd={event => onDragEnd(event, panel.id)}
+        onKeyDown={event => onMoveKey(event, panel.id)}
       >
         <button
           type="button"
           className="concept-tray__toggle"
           aria-expanded={open}
           aria-controls={bodyId}
+          aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+          title={t('concept.traywindow.panel_drag_hint')}
           onClick={onToggle}
         >
           <Icon name={open ? 'chevronDown' : 'chevronRight'} size={12} />
@@ -117,6 +144,11 @@ function CustomTrayWindow({
   const trayRef = useRef<HTMLElement | null>(null);
   const pointer = useRef<PointerDrag | null>(null);
   const [openIds, setOpenIds] = useState<readonly string[]>([]);
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [dropTarget, setDropTarget] = useState<{
+    readonly id: string;
+    readonly position: ConceptTrayDropPosition;
+  } | null>(null);
   const [viewport, setViewport] = useState(() => ({
     width: typeof window === 'undefined' ? 0 : window.innerWidth,
     height: typeof window === 'undefined' ? 0 : window.innerHeight,
@@ -217,6 +249,57 @@ function CustomTrayWindow({
       : [...current, id]);
   }
 
+  function beginPanelDrag(event: React.DragEvent<HTMLElement>, id: string): void {
+    event.stopPropagation();
+    setDragId(id);
+    setDropTarget(null);
+    beginConceptTrayPanelDrag(id, tray.id);
+    if (event.dataTransfer) {
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('text/plain', id);
+    }
+  }
+
+  function overPanel(event: React.DragEvent<HTMLElement>, targetId: string): void {
+    const active = activeConceptTrayPanelDrag();
+    if (activeConceptTrayPanelDragSource() !== tray.id || active === null || active === targetId) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+    const rect = event.currentTarget.getBoundingClientRect();
+    const position: ConceptTrayDropPosition = event.clientY < rect.top + rect.height / 2 ? 'before' : 'after';
+    setDropTarget(current => current !== null && current.id === targetId && current.position === position
+      ? current
+      : { id: targetId, position });
+  }
+
+  function dropOnPanel(event: React.DragEvent<HTMLElement>, targetId: string): void {
+    const active = activeConceptTrayPanelDrag();
+    if (activeConceptTrayPanelDragSource() !== tray.id || active === null || active === targetId) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const rect = event.currentTarget.getBoundingClientRect();
+    const position: ConceptTrayDropPosition = event.clientY < rect.top + rect.height / 2 ? 'before' : 'after';
+    reorderConceptCustomTrayPanel(tray.id, active, targetId, position);
+    markConceptTrayPanelDropHandled();
+    setDropTarget(null);
+    setDragId(null);
+  }
+
+  function endPanelDrag(): void {
+    endConceptTrayPanelDrag();
+    setDragId(null);
+    setDropTarget(null);
+  }
+
+  function movePanelByKey(event: React.KeyboardEvent<HTMLElement>, id: string): void {
+    if (!event.altKey) return;
+    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+    event.preventDefault();
+    event.stopPropagation();
+    moveConceptCustomTrayPanel(tray.id, id, event.key === 'ArrowUp' ? -1 : 1);
+  }
+
   return (
     <section
       ref={trayRef}
@@ -277,7 +360,16 @@ function CustomTrayWindow({
                 key={panel.id}
                 panel={panel}
                 open={openIds.includes(panel.id)}
+                dragging={dragId === panel.id}
+                dropPosition={dropTarget !== null && dropTarget.id === panel.id
+                  ? dropTarget.position
+                  : null}
                 onToggle={() => togglePanel(panel.id)}
+                onDragStart={beginPanelDrag}
+                onDragOver={overPanel}
+                onDrop={dropOnPanel}
+                onDragEnd={endPanelDrag}
+                onMoveKey={movePanelByKey}
               />
             ))}
           </div>

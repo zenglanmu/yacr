@@ -23,11 +23,13 @@ import {
   isConceptTrayPanelVisible,
   listConceptTrays,
   makeConceptTrayFromPanel,
+  moveConceptCustomTrayPanel,
   moveConceptTrayPanel,
   raiseConceptTray,
   raiseConceptTrayFloatingPanel,
   reloadConceptTrayLayoutFromStorage,
   renameConceptTray,
+  reorderConceptCustomTrayPanel,
   reorderConceptTrayPanel,
   resetConceptTrayPanels,
   setConceptTrayFloatingPanelPosition,
@@ -390,6 +392,35 @@ test('every workspace change writes the latest snapshot immediately', () => {
     assert.equal(storage.calls.set.length, before + 1, 'one immediate write per change');
     assert.equal(storage.data.get(KEY), serializeConceptTrayStorage(conceptTrayLayoutSnapshot()));
   }
+});
+
+test('reordering panels inside a named tray persists immediately and reloads in order', () => {
+  const storage = withMemoryStorage();
+  const trayId = createConceptTray('Detail');
+  assert.equal(setConceptTrayPanel(trayId, IDS[3], true), true);
+  assert.equal(setConceptTrayPanel(trayId, IDS[4], true), true);
+  assert.equal(setConceptTrayPanel(trayId, IDS[5], true), true);
+
+  const beforeReorder = storage.calls.set.length;
+  assert.equal(reorderConceptCustomTrayPanel(trayId, IDS[5], IDS[3], 'before'), true);
+  assert.equal(storage.calls.set.length, beforeReorder + 1);
+  assert.equal(storage.data.get(KEY), serializeConceptTrayStorage(conceptTrayLayoutSnapshot()));
+  assert.deepEqual([...listConceptTrays()[0].panelIds], [IDS[5], IDS[3], IDS[4]]);
+
+  const beforeMove = storage.calls.set.length;
+  assert.equal(moveConceptCustomTrayPanel(trayId, IDS[5], 1), true);
+  assert.equal(storage.calls.set.length, beforeMove + 1);
+  assert.deepEqual([...listConceptTrays()[0].panelIds], [IDS[3], IDS[5], IDS[4]]);
+
+  const restored = parseConceptTrayStorage(storage.data.get(KEY), IDS, defaultLayout());
+  assert.deepEqual([...restored.trays[0].panelIds], [IDS[3], IDS[5], IDS[4]]);
+  assert.equal(restored.trays[0].name, 'Detail');
+
+  // No-op reorder/move writes nothing and keeps the persisted order.
+  const writes = storage.calls.set.length;
+  assert.equal(reorderConceptCustomTrayPanel(trayId, IDS[5], IDS[3], 'after'), false);
+  assert.equal(moveConceptCustomTrayPanel(trayId, IDS[3], -1), false);
+  assert.equal(storage.calls.set.length, writes);
 });
 
 test('reset clears the stored entry and returns to defaults', () => {

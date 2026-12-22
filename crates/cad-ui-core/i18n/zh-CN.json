@@ -4418,7 +4418,7 @@
   "concept.floating.dock_name": "将{name}停靠到默认面板",
   "concept.traywindow.menu": "托盘选项",
   "concept.traywindow.drag_hint": "拖动标题可移动托盘窗口",
-  "concept.traywindow.panel_drag_hint": "拖动面板标题可移到其他托盘",
+  "concept.traywindow.panel_drag_hint": "拖动面板标题可在此托盘内重排或移到其他托盘；Alt+↑/↓ 移动",
   "concept.traywindow.close": "关闭{name}",
   "concept.trays.title": "管理托盘",
   "concept.trays.trays": "托盘:",

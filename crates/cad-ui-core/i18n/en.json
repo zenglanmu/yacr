@@ -4418,7 +4418,7 @@
   "concept.floating.dock_name": "Dock {name} in Default Tray",
   "concept.traywindow.menu": "Tray options",
   "concept.traywindow.drag_hint": "Drag the title to move this tray window",
-  "concept.traywindow.panel_drag_hint": "Drag a panel title to another tray to move it",
+  "concept.traywindow.panel_drag_hint": "Drag a panel title to reorder it in this tray or move it to another tray; Alt+Up/Down moves it",
   "concept.traywindow.close": "Close {name}",
   "concept.trays.title": "Manage Trays",
   "concept.trays.trays": "Trays:",

@@ -20,6 +20,15 @@
 .concept-custom-tray .concept-tray__panel-head[draggable='true']:active {
   cursor: grabbing;
 }
+.concept-custom-trays .concept-custom-tray .concept-traymanager__drag-source {
+  opacity: 0.55;
+}
+.concept-custom-trays .concept-custom-tray .concept-traymanager__drop-before {
+  box-shadow: inset 0 2px 0 0 #007ec0;
+}
+.concept-custom-trays .concept-custom-tray .concept-traymanager__drop-after {
+  box-shadow: inset 0 -2px 0 0 #007ec0;
+}
 .concept-custom-tray__empty {
   margin: 0;
   padding: 16px 12px;

@@ -413,6 +413,66 @@ export function moveConceptTrayPanel(id: string, offset: number): boolean {
   return true;
 }
 
+/**
+ * Move one panel before/after another inside the same named tray.
+ *
+ * Only panels already owned by `trayId` are eligible; a different tray, the
+ * Default Tray, unknown ids and a landing on the current slot keep the
+ * snapshot identity and return `false`. Cross-tray membership is still changed
+ * through `setConceptTrayPanel`.
+ */
+export function reorderConceptCustomTrayPanel(
+  trayId: string,
+  dragId: string,
+  targetId: string,
+  position: ConceptTrayDropPosition = 'before',
+): boolean {
+  if (typeof trayId !== 'string' || typeof dragId !== 'string' || typeof targetId !== 'string') {
+    return false;
+  }
+  if (dragId === targetId) return false;
+  const tray = customTray(trayId);
+  if (tray === undefined) return false;
+  if (!tray.panelIds.includes(dragId) || !tray.panelIds.includes(targetId)) return false;
+  const without = tray.panelIds.filter(id => id !== dragId);
+  const targetIndex = without.indexOf(targetId);
+  if (targetIndex < 0) return false;
+  const insertAt = position === 'after' ? targetIndex + 1 : targetIndex;
+  const next = [...without.slice(0, insertAt), dragId, ...without.slice(insertAt)];
+  if (next.every((id, index) => id === tray.panelIds[index])) return false;
+  publish({
+    trays: snapshot.trays.map(entry => entry.id === trayId ? { ...entry, panelIds: next } : entry),
+  });
+  return true;
+}
+
+/**
+ * Move one named-tray panel up/down by `offset` slots (the keyboard reorder
+ * path). Clamps at the ends; unknown trays/panels, panels owned by another
+ * tray and no-op moves keep the snapshot identity.
+ */
+export function moveConceptCustomTrayPanel(
+  trayId: string,
+  panelId: string,
+  offset: number,
+): boolean {
+  if (typeof trayId !== 'string' || typeof panelId !== 'string') return false;
+  if (!Number.isInteger(offset) || offset === 0) return false;
+  const tray = customTray(trayId);
+  if (tray === undefined) return false;
+  const index = tray.panelIds.indexOf(panelId);
+  if (index < 0) return false;
+  const nextIndex = Math.min(tray.panelIds.length - 1, Math.max(0, index + offset));
+  if (nextIndex === index) return false;
+  const next = [...tray.panelIds];
+  next.splice(index, 1);
+  next.splice(nextIndex, 0, panelId);
+  publish({
+    trays: snapshot.trays.map(entry => entry.id === trayId ? { ...entry, panelIds: next } : entry),
+  });
+  return true;
+}
+
 /** The ids currently rendered as floating windows, bottom to top. */
 export function floatingConceptTrayPanelIds(): readonly string[] {
   return snapshot.floating;
@@ -833,3 +893,5 @@ export const listTrays = listConceptTrays;
 export const trayForPanel = conceptTrayForPanel;
 export const setTrayPanel = setConceptTrayPanel;
 export const movePanelBetweenTrays = moveConceptPanelBetweenTrays;
+export const reorderCustomTrayPanel = reorderConceptCustomTrayPanel;
+export const moveCustomTrayPanel = moveConceptCustomTrayPanel;

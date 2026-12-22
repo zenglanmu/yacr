@@ -22,14 +22,17 @@ import {
   isConceptTrayPanelVisible,
   listConceptTrays,
   makeConceptTrayFromPanel,
+  moveConceptCustomTrayPanel,
   moveConceptPanelBetweenTrays,
   raiseConceptTray,
   renameConceptTray,
+  reorderConceptCustomTrayPanel,
   resetConceptTrayPanels,
   setConceptTrayPanel,
   setConceptTrayPanelVisible,
   setConceptTrayPosition,
   setConceptTrayVisible,
+  subscribeConceptTrayLayout,
   visibleConceptTrayPanels,
 } from '../src/domains/concept/tray-layout.ts';
 import {
@@ -443,6 +446,136 @@ test('custom tray windows render panels, drag, clamp, raise, hide and drop panel
   assert.match(css, /\.concept-custom-tray__empty \{/);
 });
 
+test('panels inside one named tray reorder before/after and by keyboard offset', () => {
+  restoreDefaults();
+  const a = createConceptTray('A');
+  const b = createConceptTray('B');
+  assert.ok(a);
+  assert.ok(b);
+  for (const id of ['concept.materials', 'concept.tags', 'concept.styles']) {
+    assert.equal(setConceptTrayPanel(a, id, true), true);
+  }
+  assert.equal(setConceptTrayPanel(b, 'concept.fog', true), true);
+  assert.deepEqual([...trayById(a).panelIds], ['concept.materials', 'concept.tags', 'concept.styles']);
+
+  let calls = 0;
+  const off = subscribeConceptTrayLayout(() => { calls += 1; });
+  const ids = () => [...trayById(a).panelIds];
+
+  assert.equal(reorderConceptCustomTrayPanel(a, 'concept.styles', 'concept.materials', 'before'), true);
+  assert.deepEqual(ids(), ['concept.styles', 'concept.materials', 'concept.tags']);
+  assert.equal(calls, 1);
+
+  assert.equal(reorderConceptCustomTrayPanel(a, 'concept.styles', 'concept.tags', 'after'), true);
+  assert.deepEqual(ids(), ['concept.materials', 'concept.tags', 'concept.styles']);
+  assert.equal(calls, 2);
+
+  const settled = conceptTrayLayoutSnapshot();
+  assert.equal(reorderConceptCustomTrayPanel(a, 'concept.styles', 'concept.tags', 'after'), false);
+  assert.equal(moveConceptCustomTrayPanel(a, 'concept.materials', -1), false, 'top boundary');
+  assert.equal(moveConceptCustomTrayPanel(a, 'concept.styles', 1), false, 'bottom boundary');
+  assert.equal(conceptTrayLayoutSnapshot(), settled);
+  assert.equal(calls, 2);
+
+  assert.equal(moveConceptCustomTrayPanel(a, 'concept.tags', -1), true);
+  assert.deepEqual(ids(), ['concept.tags', 'concept.materials', 'concept.styles']);
+  assert.equal(calls, 3);
+  assert.equal(moveConceptCustomTrayPanel(a, 'concept.tags', 1), true);
+  assert.deepEqual(ids(), ['concept.materials', 'concept.tags', 'concept.styles']);
+  assert.equal(calls, 4);
+
+  const rejected = conceptTrayLayoutSnapshot();
+  assert.equal(reorderConceptCustomTrayPanel(a, 'concept.fog', 'concept.materials', 'before'), false);
+  assert.equal(reorderConceptCustomTrayPanel(a, 'concept.materials', 'concept.fog', 'before'), false);
+  assert.equal(reorderConceptCustomTrayPanel(a, 'concept.materials', 'concept.materials', 'before'), false);
+  assert.equal(reorderConceptCustomTrayPanel('tray-unknown', 'concept.materials', 'concept.tags', 'before'), false);
+  assert.equal(reorderConceptCustomTrayPanel(CONCEPT_DEFAULT_TRAY_ID, 'concept.materials', 'concept.tags', 'before'), false);
+  assert.equal(reorderConceptCustomTrayPanel(b, 'concept.materials', 'concept.fog', 'before'), false);
+  assert.equal(reorderConceptCustomTrayPanel(b, 'concept.fog', 'concept.materials', 'before'), false);
+  assert.equal(moveConceptCustomTrayPanel(a, 'concept.fog', 1), false);
+  assert.equal(moveConceptCustomTrayPanel(b, 'concept.materials', 1), false);
+  assert.equal(moveConceptCustomTrayPanel(a, 'concept.materials', 0), false);
+  assert.equal(moveConceptCustomTrayPanel(a, 'concept.materials', Number.NaN), false);
+  assert.equal(moveConceptCustomTrayPanel(a, '', 1), false);
+  assert.equal(moveConceptCustomTrayPanel('tray-unknown', 'concept.materials', 1), false);
+  assert.equal(moveConceptCustomTrayPanel(CONCEPT_DEFAULT_TRAY_ID, 'concept.materials', 1), false);
+  assert.equal(conceptTrayLayoutSnapshot(), rejected);
+  assert.equal(calls, 4);
+
+  // The default-tray order and the other named tray are untouched.
+  assert.deepEqual([...conceptTrayLayoutSnapshot().order], CONCEPT_TRAY.map(panel => panel.id));
+  assert.deepEqual([...trayById(b).panelIds], ['concept.fog']);
+  // Cross-tray moves still append; new members still join at the end.
+  assert.equal(setConceptTrayPanel(a, 'concept.shadows', true), true);
+  assert.deepEqual(ids(), ['concept.materials', 'concept.tags', 'concept.styles', 'concept.shadows']);
+  assert.equal(moveConceptPanelBetweenTrays('concept.styles', b), true);
+  assert.deepEqual([...trayById(b).panelIds], ['concept.fog', 'concept.styles']);
+  assert.deepEqual(ids(), ['concept.materials', 'concept.tags', 'concept.shadows']);
+
+  off();
+  restoreDefaults();
+});
+
+test('custom tray reorder helpers are safe for empty, single-panel and hidden panels', () => {
+  restoreDefaults();
+  const empty = createConceptTray('Empty');
+  const single = createConceptTray('Single');
+  assert.ok(empty);
+  assert.ok(single);
+  assert.equal(reorderConceptCustomTrayPanel(empty, 'concept.materials', 'concept.tags', 'before'), false);
+  assert.equal(moveConceptCustomTrayPanel(empty, 'concept.materials', 1), false);
+  assert.equal(setConceptTrayPanel(single, 'concept.materials', true), true);
+  assert.equal(reorderConceptCustomTrayPanel(single, 'concept.materials', 'concept.materials', 'before'), false);
+  assert.equal(moveConceptCustomTrayPanel(single, 'concept.materials', -1), false);
+  assert.equal(moveConceptCustomTrayPanel(single, 'concept.materials', 1), false);
+
+  const pair = createConceptTray('Pair');
+  assert.ok(pair);
+  assert.equal(setConceptTrayPanel(pair, 'concept.materials', true), true);
+  assert.equal(setConceptTrayPanel(pair, 'concept.tags', true), true);
+  assert.equal(reorderConceptCustomTrayPanel(pair, 'concept.tags', 'concept.materials', 'before'), true);
+  assert.deepEqual([...trayById(pair).panelIds], ['concept.tags', 'concept.materials']);
+  setConceptTrayPanelVisible('concept.tags', false);
+  assert.deepEqual([...trayById(pair).panelIds], ['concept.materials']);
+  assert.equal(reorderConceptCustomTrayPanel(pair, 'concept.tags', 'concept.materials', 'before'), false);
+  assert.equal(deleteConceptTray(pair), true);
+  assert.equal(conceptTrayForPanel('concept.materials'), CONCEPT_DEFAULT_TRAY_ID);
+  resetConceptTrayPanels();
+  assert.deepEqual([...listConceptTrays()], []);
+  restoreDefaults();
+});
+
+test('custom tray windows wire in-tray drag reorder and Alt+Arrow movement', async () => {
+  const source = await readModule('domains/concept/ConceptCustomTrays.tsx');
+  assert.match(source, /reorderConceptCustomTrayPanel\(tray\.id, active, targetId, position\)/);
+  assert.match(source, /moveConceptCustomTrayPanel\(tray\.id, id, event\.key === 'ArrowUp' \? -1 : 1\)/);
+  assert.match(source, /beginConceptTrayPanelDrag\(id, tray\.id\)/);
+  assert.match(source, /activeConceptTrayPanelDragSource\(\) !== tray\.id/);
+  assert.match(source, /aria-keyshortcuts="Alt\+ArrowUp Alt\+ArrowDown"/);
+  assert.match(source, /event\.altKey/);
+  assert.match(source, /onKeyDown=\{event => onMoveKey\(event, panel\.id\)\}/);
+  assert.match(source, /data-dragging=\{dragging \? 'true' : undefined\}/);
+  assert.match(source, /data-drop=\{dropPosition \?\? undefined\}/);
+  assert.match(source, /concept-traymanager__drag-source/);
+  assert.match(source, /concept-traymanager__drop-before/);
+  assert.match(source, /concept-traymanager__drop-after/);
+  assert.match(source, /event\.stopPropagation\(\)/);
+  assert.match(source, /onPointerDown=\{onPointerDown\}/);
+  assert.match(source, /onClick=\{\(\) => setConceptTrayVisible\(tray\.id, false\)\}/);
+  assert.match(source, /moveConceptPanelBetweenTrays\(dragId, tray\.id\)/);
+
+  const css = await readModule('domains/concept/concept-custom-trays.css');
+  assert.match(css, /\.concept-custom-trays \.concept-custom-tray \.concept-traymanager__drag-source \{\s*opacity:\s*0\.55;/);
+  assert.match(css, /\.concept-custom-trays \.concept-custom-tray \.concept-traymanager__drop-before \{\s*box-shadow:\s*inset 0 2px 0 0 #007ec0;/);
+  assert.match(css, /\.concept-custom-trays \.concept-custom-tray \.concept-traymanager__drop-after \{\s*box-shadow:\s*inset 0 -2px 0 0 #007ec0;/);
+
+  const drag = await readModule('domains/concept/tray-drag.ts');
+  assert.match(drag, /activeSourceTrayId/);
+  assert.match(drag, /export function beginConceptTrayPanelDrag\(panelId: string, sourceTrayId\?: string\)/);
+  assert.match(drag, /export function activeConceptTrayPanelDragSource\(\): string \| null/);
+  assert.match(drag, /activeSourceTrayId = null/);
+});
+
 test('floating windows offer the Make Tray context-menu row and old tray drag stays wired', async () => {
   const floating = await readModule('domains/concept/ConceptFloatingTrays.tsx');
   assert.match(floating, /makeConceptTrayFromPanel/);
@@ -514,6 +647,10 @@ test('New Tray is no longer pending and the tray copy is bilingual and user-faci
   assert.equal(en['concept.tray.make_tray'], 'Make Tray');
   assert.match(zh['concept.traywindow.close'], /\{name\}/);
   assert.match(en['concept.traywindow.close'], /\{name\}/);
+  assert.match(zh['concept.traywindow.panel_drag_hint'], /Alt\+/);
+  assert.match(en['concept.traywindow.panel_drag_hint'], /Alt\+/);
+  assert.match(zh['concept.traywindow.panel_drag_hint'], /重排/);
+  assert.match(en['concept.traywindow.panel_drag_hint'], /reorder/);
 
   for (const file of [
     'domains/concept/tray-layout.ts',
