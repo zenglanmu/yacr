@@ -2,9 +2,9 @@
  * dialog. Portalled to `document.body` because the palette window animates
  * with a transform and clips fixed children.
  *
- * Every setting control inside is disabled while the drawing model lacks a
- * settings store; a short neutral description (`sr-only`) and the control
- * titles say "Currently unavailable". The dialog stays scrollable inside the
+ * Modelled controls edit a local draft and write through SETVAR on OK;
+ * controls without a model stay disabled with a short neutral title and the
+ * shared `sr-only` description. The dialog stays scrollable inside the
  * viewport and stacks to one column on narrow screens. */
 .layer-settings__backdrop {
   position: fixed;
@@ -274,6 +274,18 @@
 .layer-settings__footer .ui-button {
   min-width: 72px;
   justify-content: center;
+}
+
+.layer-settings__error {
+  margin: 0;
+  padding: 4px 8px;
+  border-left: 2px solid var(--danger);
+  background: var(--field);
+  color: var(--danger);
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 
 /* Narrow screens: one column, full-height scrollable body. */

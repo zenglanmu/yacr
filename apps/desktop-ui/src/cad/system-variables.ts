@@ -47,7 +47,7 @@ export interface SystemVariableMetadata {
 }
 
 /**
- * Reference metadata for the closed 46-variable modelled set, in the host's
+ * Reference metadata for the closed 52-variable modelled set, in the host's
  * `MODELLED_SYSTEM_VARIABLES` report order (`crates/cad-app/src/app_extended_sysvar.rs`).
  * Uncertain manual values are never invented: the two null-capable fields stay
  * null and the UI shows an em dash.
@@ -406,6 +406,62 @@ export const SYSTEM_VARIABLE_METADATA: readonly SystemVariableMetadata[] = [
     savedIn: 'session',
     referenceSavedIn: 'registry',
     descriptionKey: 'system_variables.desc.zoomwheel',
+  },
+  // `LAYEREVAL`: new-layer evaluation mode (0 off, 1 new xref layers only,
+  // 2 all new layers). Saved with the drawing; notification behaviour is not
+  // active yet.
+  {
+    name: 'LAYEREVAL',
+    initial: '0',
+    savedIn: 'drawing',
+    referenceSavedIn: 'drawing',
+    descriptionKey: 'system_variables.desc.layereval',
+  },
+  // `LAYERNOTIFY`: event bitcode (1 plot alert, 2 open, 4 attach/reload xrefs,
+  // 8 restore layer state, 16 save, 32 insert). Saved with the drawing;
+  // notifications are not active yet.
+  {
+    name: 'LAYERNOTIFY',
+    initial: '0',
+    savedIn: 'drawing',
+    referenceSavedIn: 'drawing',
+    descriptionKey: 'system_variables.desc.layernotify',
+  },
+  // `VISRETAIN`: retain overrides to xref layer properties on reload (default
+  // 1). Saved with the drawing; the xref reload path does not consume it yet.
+  {
+    name: 'VISRETAIN',
+    initial: '1',
+    savedIn: 'drawing',
+    referenceSavedIn: 'drawing',
+    descriptionKey: 'system_variables.desc.visretain',
+  },
+  // `XREFOVERRIDE`: treat xref object properties as ByLayer (default 0).
+  // Saved with the drawing; display behaviour is not active yet.
+  {
+    name: 'XREFOVERRIDE',
+    initial: '0',
+    savedIn: 'drawing',
+    referenceSavedIn: 'drawing',
+    descriptionKey: 'system_variables.desc.xrefoverride',
+  },
+  // `LAYEREVALCTL`: new-layer evaluation master switch (default 1). User
+  // setting persisted with the session; no notification filter consumes it.
+  {
+    name: 'LAYEREVALCTL',
+    initial: '1',
+    savedIn: 'session',
+    referenceSavedIn: 'user-settings',
+    descriptionKey: 'system_variables.desc.layerevalctl',
+  },
+  // `SHOWLAYERUSAGE`: indicate layers in use (default 0). Registry-scoped user
+  // setting; the Layers palette's empty-layer mark consumes it.
+  {
+    name: 'SHOWLAYERUSAGE',
+    initial: '0',
+    savedIn: 'session',
+    referenceSavedIn: 'registry',
+    descriptionKey: 'system_variables.desc.showlayerusage',
   },
 ];
 

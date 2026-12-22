@@ -615,6 +615,8 @@
 .layers__chip.is-current { border-color: var(--accent-strong); color: var(--accent-text); }
 /* Dashed, because the override is provisional: restoring the drawing clears it. */
 .layers__chip.is-temp { border-style: dashed; }
+/* Empty-layer indicator: neutral dotted chip, no accent colour. */
+.layers__chip.is-empty { border-style: dotted; padding: 0 2px; line-height: 12px; }
 .layers__chip--action {
   background: transparent; cursor: pointer;
   transition: background var(--t-fast), color var(--t-fast), border-color var(--t-fast);

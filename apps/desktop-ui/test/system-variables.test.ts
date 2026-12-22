@@ -73,20 +73,20 @@ test('bare SYSVARMONITOR opens the monitor surface over watched rows', () => {
   assert.deepEqual(watchedSystemVariableRows([live, absent]), [live]);
 });
 
-test('the metadata table mirrors the host 46-variable set in report order', async () => {
-  assert.equal(SYSTEM_VARIABLE_METADATA.length, 46);
+test('the metadata table mirrors the host 52-variable set in report order', async () => {
+  assert.equal(SYSTEM_VARIABLE_METADATA.length, 52);
   const rust = await readFile(
     new URL('../../../crates/cad-app/src/app_extended_sysvar.rs', import.meta.url),
     'utf8',
   );
   const block = rust.match(
-    /pub const MODELLED_SYSTEM_VARIABLES: \[&str; 46\] = \[([\s\S]*?)\];/,
+    /pub const MODELLED_SYSTEM_VARIABLES: \[&str; 52\] = \[([\s\S]*?)\];/,
   );
   assert.ok(block, 'host modelled variable table exists');
   const hostNames = [...block[1].matchAll(/"([A-Z0-9]+)"/g)].map(match => match[1]);
-  assert.equal(hostNames.length, 46);
+  assert.equal(hostNames.length, 52);
   assert.deepEqual(SYSTEM_VARIABLE_METADATA.map(metadata => metadata.name), hostNames);
-  assert.equal(new Set(hostNames).size, 46);
+  assert.equal(new Set(hostNames).size, 52);
 });
 
 test('metadata separates host storage from the reference column', () => {
@@ -97,6 +97,7 @@ test('metadata separates host storage from the reference column', () => {
     'PDMODE', 'PDSIZE', 'SNAPUNIT', 'LTSCALE', 'CANNOSCALE', 'MAXACTVP', 'GRID', 'SNAP', 'ORTHO', 'TEXTSIZE',
     'WIPEOUTFRAME', 'CVPORT', 'INSBASE', 'LIMMIN', 'LIMMAX', 'ELEV', 'CECOLOR',
     'CELTYPE', 'CELWEIGHT', 'CETRANSPARENCY', 'TEXTSTYLE',
+    'LAYEREVAL', 'LAYERNOTIFY', 'VISRETAIN', 'XREFOVERRIDE',
   ]);
   assert.deepEqual(
     SYSTEM_VARIABLE_METADATA.filter(metadata => metadata.savedIn === 'session')
@@ -108,6 +109,7 @@ test('metadata separates host storage from the reference column', () => {
       'DYNPIVIS', 'DYNPICOORDS', 'DYNPIFORMAT', 'DYNDIGRIP', 'DYNDIVIS',
       'DYNTOOLTIPS', 'DYNINFOTIPS', 'HPASSOC',
       'VPLAYEROVERRIDESMODE', 'VPLAYEROVERRIDES', 'ZOOMWHEEL',
+      'LAYEREVALCTL', 'SHOWLAYERUSAGE',
     ],
   );
   // `ZOOMWHEEL`: registry-scoped mouse-wheel zoom direction, initial 0,
@@ -121,6 +123,30 @@ test('metadata separates host storage from the reference column', () => {
   );
   assert.match(en[systemVariableMetadata('ZOOMWHEEL')!.descriptionKey], /preference|registry/i);
   assert.match(zh[systemVariableMetadata('ZOOMWHEEL')!.descriptionKey], /首选项|注册表/);
+  // Layer settings: four drawing-saved variables (stored only) and two
+  // session-scoped user preferences. Their descriptions are short, neutral
+  // user copy with no product or development wording.
+  for (const [name, initial, savedIn, referenceSavedIn] of [
+    ['LAYEREVAL', '0', 'drawing', 'drawing'],
+    ['LAYERNOTIFY', '0', 'drawing', 'drawing'],
+    ['VISRETAIN', '1', 'drawing', 'drawing'],
+    ['XREFOVERRIDE', '0', 'drawing', 'drawing'],
+    ['LAYEREVALCTL', '1', 'session', 'user-settings'],
+    ['SHOWLAYERUSAGE', '0', 'session', 'registry'],
+  ] as const) {
+    const metadata = systemVariableMetadata(name);
+    assert.equal(metadata?.initial, initial, name);
+    assert.equal(metadata?.savedIn, savedIn, name);
+    assert.equal(metadata?.referenceSavedIn, referenceSavedIn, name);
+    assert.equal(metadata?.descriptionKey, `system_variables.desc.${name.toLowerCase()}`, name);
+    const enCopy = en[metadata!.descriptionKey];
+    const zhCopy = zh[metadata!.descriptionKey];
+    assert.equal(typeof enCopy, 'string', name);
+    assert.equal(typeof zhCopy, 'string', name);
+    assert.equal(/AutoCAD|2024|reference implementation|this build/i.test(enCopy), false, name);
+    assert.equal(/AutoCAD|2024|参考实现|本构建/.test(zhCopy), false, name);
+    assert.equal(zhCopy.replaceAll('外部参照', '').includes('参照'), false, `${name} zh bare 参照`);
+  }
   for (const name of PERSISTED_DRAWING_VARIABLES) {
     const metadata = systemVariableMetadata(name);
     assert.equal(metadata?.savedIn, 'drawing', `${name} is saved with the drawing`);
@@ -248,6 +274,24 @@ test('Saved In shows the reference only when it differs from this build', () => 
   assert.equal(
     systemVariableSavedInLabel(systemVariableMetadata('PICKADD'), zhTr),
     '会话（参考：用户设置）',
+  );
+  // The two layer-settings session preferences use the same reference classes:
+  // `LAYEREVALCTL` is User-settings and `SHOWLAYERUSAGE` is Registry.
+  assert.equal(
+    systemVariableSavedInLabel(systemVariableMetadata('LAYEREVALCTL'), tr),
+    'Session (reference: User-settings)',
+  );
+  assert.equal(
+    systemVariableSavedInLabel(systemVariableMetadata('LAYEREVALCTL'), zhTr),
+    '会话（参考：用户设置）',
+  );
+  assert.equal(
+    systemVariableSavedInLabel(systemVariableMetadata('SHOWLAYERUSAGE'), tr),
+    'Session (reference: Registry)',
+  );
+  assert.equal(
+    systemVariableSavedInLabel(systemVariableMetadata('SHOWLAYERUSAGE'), zhTr),
+    '会话（参考：注册表）',
   );
   // null reference (FSMODE/EXPMODE): the build class only.
   assert.equal(systemVariableSavedInLabel(systemVariableMetadata('FSMODE'), tr), 'Session');

@@ -4,21 +4,42 @@
 // Right column: `Xref Layer Settings`, `Override Display Settings`, `Dialog Settings`.
 // Every field, label, control type and pair of columns follows that layout.
 //
-// The drawing model does not store or expose these layer settings yet, so every
-// setting control is rendered `disabled` with a short neutral
-// "Currently unavailable" title/description. No control carries an
-// `onClick`/`onChange`; `OK` and `Cancel` close the dialog and `Help` is
-// disabled with a short neutral reason.
+// The modelled controls read six system variables from the live status
+// (`LAYEREVALCTL`, `LAYEREVAL`, `LAYERNOTIFY`, `VISRETAIN`, `XREFOVERRIDE`,
+// `SHOWLAYERUSAGE`) and edit a local draft. `OK` writes only the changed rows
+// through `SETVAR NAME VALUE`, one awaited command at a time; a failure keeps
+// the dialog open with the host's own message. Controls whose row is missing
+// or malformed stay disabled with a short neutral "Currently unavailable"
+// title, and fields without a model stay disabled. `Cancel`, Escape, the
+// backdrop and the header close button discard the draft.
 //
 // Portalled to `document.body` like the other layer dialogs: the palette window
-// animates with a transform and clips children with `overflow: hidden`. Escape
-// closes, the backdrop press closes, initial focus lands on the default `OK`
-// button, and the palette hands focus back to the Settings gear on close.
-import React, { useEffect, useRef } from 'react';
+// animates with a transform and clips children with `overflow: hidden`. Initial
+// focus lands on the default `OK` button, and the palette hands focus back to
+// the Settings gear on close.
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons.tsx';
 import { Button, IconButton } from './primitives.tsx';
-import { useI18n } from '../context.ts';
+import { useI18n, useShell } from '../context.ts';
+import {
+  LAYER_NOTIFY_BITS,
+  layerSettingsDraft,
+  layerSettingsFromStatus,
+  layerSettingsSetCommands,
+  setEvalCtl,
+  setEvalEnabled,
+  setEvalMode,
+  setNotifyEnabled,
+  setRetain,
+  setShowUsage,
+  setXrefOverride,
+  toggleNotifyBit,
+} from '../layers/layer-settings.ts';
+import type {
+  LayerSettingsDraft,
+  LayerSettingsValueKey,
+} from '../layers/layer-settings.ts';
 import './layer-settings-dialog.css';
 
 /** Swatch color shown in both disabled override color combos. */
@@ -29,29 +50,46 @@ const UNAVAILABLE_NOTE_ID = 'layer-settings-unavailable';
 export interface LayerSettingsToggleSpec {
   readonly id: string;
   readonly labelKey: string;
-  /** Default shown unchecked/checked while the control stays disabled. */
-  readonly checked?: boolean;
   /** Spans both columns of the two-column property grid. */
   readonly wide?: boolean;
+  /** `LAYEREVAL` mode written by an evaluation radio. */
+  readonly mode?: 1 | 2;
+  /** `LAYERNOTIFY` bit toggled by an event checkbox. */
+  readonly bit?: number;
+  /** Modelled sysvar field edited by a live checkbox. */
+  readonly field?: 'showUsage';
 }
 
 /**
  * `Evaluate new xref layers only` / `Evaluate all new layers`: the xref-only
- * radio is selected under the evaluation checkbox.
+ * radio is selected under the evaluation checkbox when evaluation is on.
  */
 export const LAYER_SETTINGS_NEW_LAYER_RADIOS: readonly LayerSettingsToggleSpec[] = [
-  { id: 'evaluate-xref-only', labelKey: 'layers.settings.new_layer.evaluate_xref_only', checked: true },
-  { id: 'evaluate-all', labelKey: 'layers.settings.new_layer.evaluate_all' },
+  { id: 'evaluate-xref-only', labelKey: 'layers.settings.new_layer.evaluate_xref_only', mode: 1 },
+  { id: 'evaluate-all', labelKey: 'layers.settings.new_layer.evaluate_all', mode: 2 },
 ];
 
 /** The notification event checkboxes, in layout row order. */
 export const LAYER_SETTINGS_NEW_LAYER_CHECKS: readonly LayerSettingsToggleSpec[] = [
-  { id: 'open', labelKey: 'layers.settings.new_layer.open' },
-  { id: 'save', labelKey: 'layers.settings.new_layer.save' },
-  { id: 'attach-reload-xrefs', labelKey: 'layers.settings.new_layer.attach_reload_xrefs' },
-  { id: 'insert', labelKey: 'layers.settings.new_layer.insert' },
-  { id: 'restore-layer-state', labelKey: 'layers.settings.new_layer.restore_layer_state' },
-  { id: 'display-alert-plot', labelKey: 'layers.settings.new_layer.display_alert_plot', wide: true },
+  { id: 'open', labelKey: 'layers.settings.new_layer.open', bit: LAYER_NOTIFY_BITS.open },
+  { id: 'save', labelKey: 'layers.settings.new_layer.save', bit: LAYER_NOTIFY_BITS.save },
+  {
+    id: 'attach-reload-xrefs',
+    labelKey: 'layers.settings.new_layer.attach_reload_xrefs',
+    bit: LAYER_NOTIFY_BITS.attachReloadXrefs,
+  },
+  { id: 'insert', labelKey: 'layers.settings.new_layer.insert', bit: LAYER_NOTIFY_BITS.insert },
+  {
+    id: 'restore-layer-state',
+    labelKey: 'layers.settings.new_layer.restore_layer_state',
+    bit: LAYER_NOTIFY_BITS.restoreLayerState,
+  },
+  {
+    id: 'display-alert-plot',
+    labelKey: 'layers.settings.new_layer.display_alert_plot',
+    bit: LAYER_NOTIFY_BITS.plot,
+    wide: true,
+  },
 ];
 
 /**
@@ -72,23 +110,39 @@ export const LAYER_SETTINGS_XREF_PROPERTIES: readonly LayerSettingsToggleSpec[] 
   { id: 'description', labelKey: 'layers.settings.xref.prop.description' },
 ];
 
-/** Dialog Settings checkboxes, in layout order. */
+/** Dialog Settings checkboxes, in layout order; only usage indication is live. */
 export const LAYER_SETTINGS_DIALOG_CHECKS: readonly LayerSettingsToggleSpec[] = [
-  { id: 'apply-filter-toolbar', labelKey: 'layers.settings.dialog.apply_filter_toolbar', checked: true },
-  { id: 'indicate-in-use', labelKey: 'layers.settings.dialog.indicate_in_use' },
+  { id: 'apply-filter-toolbar', labelKey: 'layers.settings.dialog.apply_filter_toolbar' },
+  { id: 'indicate-in-use', labelKey: 'layers.settings.dialog.indicate_in_use', field: 'showUsage' },
 ];
 
 export interface LayerSettingsDialogProps {
-  /** Header close button, Escape, backdrop press, OK and Cancel all call this. */
+  /** Header close button, Escape, backdrop press, OK and Cancel call this. */
   readonly onClose: () => void;
+}
+
+function reasonText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error ?? '');
 }
 
 export function LayerSettingsDialog({ onClose }: LayerSettingsDialogProps) {
   const { t } = useI18n();
+  const shell = useShell();
   const okRef = useRef<HTMLButtonElement | null>(null);
 
-  // Initial focus lands on the default OK button (the only live control apart
-  // from Cancel and the close button; every setting is disabled).
+  const live = useMemo(
+    () => layerSettingsFromStatus(shell.status),
+    [shell.status?.systemVariables],
+  );
+  const [draft, setDraft] = useState<LayerSettingsDraft | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const activeDraft = draft ?? (live ? layerSettingsDraft(live) : null);
+  const commands = live !== null && activeDraft !== null
+    ? layerSettingsSetCommands(live.live, activeDraft)
+    : [];
+
+  // Initial focus lands on the default OK button.
   useEffect(() => {
     okRef.current?.focus?.({ preventScroll: true });
   }, []);
@@ -110,6 +164,42 @@ export function LayerSettingsDialog({ onClose }: LayerSettingsDialogProps) {
   const helpUnavailable = t('layers.settings.help_unavailable');
   const describedBy = UNAVAILABLE_NOTE_ID;
 
+  const fieldDisabled = (key: LayerSettingsValueKey): boolean =>
+    busy || activeDraft === null || activeDraft[key] === null;
+  const fieldTitle = (key: LayerSettingsValueKey): string | undefined =>
+    fieldDisabled(key) ? unavailable : undefined;
+  const fieldDescribedBy = (key: LayerSettingsValueKey): string | undefined =>
+    fieldDisabled(key) ? describedBy : undefined;
+  const evalEnabled = activeDraft !== null
+    && (activeDraft.eval === 1 || activeDraft.eval === 2);
+  const notifyEnabled = activeDraft !== null
+    && activeDraft.notify !== null
+    && activeDraft.notify !== 0;
+
+  function update(next: (current: LayerSettingsDraft) => LayerSettingsDraft) {
+    if (live === null) return;
+    const base = layerSettingsDraft(live);
+    setError(null);
+    setDraft(previous => next(previous ?? base));
+  }
+
+  async function apply() {
+    if (busy) { onClose(); return; }
+    if (commands.length === 0) { onClose(); return; }
+    setBusy(true);
+    setError(null);
+    try {
+      for (const command of commands) {
+        await shell.submitCommand(command);
+      }
+      onClose();
+    } catch (reason) {
+      setError(reasonText(reason));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return createPortal(
     <div
       className="layer-settings__backdrop"
@@ -120,7 +210,6 @@ export function LayerSettingsDialog({ onClose }: LayerSettingsDialogProps) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="layer-settings-title"
-        aria-describedby={UNAVAILABLE_NOTE_ID}
         data-testid="layer-settings-dialog"
       >
         <header className="layer-settings__head">
@@ -145,67 +234,85 @@ export function LayerSettingsDialog({ onClose }: LayerSettingsDialogProps) {
               {/* Left top: New Layer Notification */}
               <fieldset className="layer-settings__group">
                 <legend className="layer-settings__legend">
-                  <label className="layer-settings__check layer-settings__group-toggle" title={unavailable}>
+                  <label className="layer-settings__check layer-settings__group-toggle" title={fieldTitle('evalCtl')}>
                     <input
                       type="checkbox"
-                      disabled
-                      defaultChecked
-                      title={unavailable}
-                      aria-describedby={describedBy}
+                      checked={activeDraft?.evalCtl === true}
+                      disabled={fieldDisabled('evalCtl')}
+                      title={fieldTitle('evalCtl')}
+                      aria-describedby={fieldDescribedBy('evalCtl')}
+                      onChange={event => update(draft => setEvalCtl(draft, event.target.checked))}
                     />
                     <span>{t('layers.settings.group.new_layer_notification')}</span>
                   </label>
                 </legend>
-                <label className="layer-settings__check" title={unavailable}>
+                <label className="layer-settings__check" title={fieldTitle('eval')}>
                   <input
                     type="checkbox"
-                    disabled
-                    title={unavailable}
-                    aria-describedby={describedBy}
+                    checked={evalEnabled}
+                    disabled={fieldDisabled('eval')}
+                    title={fieldTitle('eval')}
+                    aria-describedby={fieldDescribedBy('eval')}
+                    onChange={event => update(draft => setEvalEnabled(draft, event.target.checked))}
                   />
                   <span>{t('layers.settings.new_layer.evaluate_added')}</span>
                 </label>
                 <div className="layer-settings__stack layer-settings__stack--indent" role="radiogroup" aria-label={t('layers.settings.new_layer.evaluate_added')}>
-                  {LAYER_SETTINGS_NEW_LAYER_RADIOS.map(item => (
-                    <label key={item.id} className="layer-settings__check layer-settings__radio" title={unavailable}>
-                      <input
-                        type="radio"
-                        name="layer-settings-evaluate"
-                        value={item.id}
-                        disabled
-                        defaultChecked={item.checked === true}
-                        title={unavailable}
-                        aria-describedby={describedBy}
-                      />
-                      <span>{t(item.labelKey)}</span>
-                    </label>
-                  ))}
+                  {LAYER_SETTINGS_NEW_LAYER_RADIOS.map(item => {
+                    const disabled = fieldDisabled('eval') || !evalEnabled;
+                    return (
+                      <label key={item.id} className="layer-settings__check layer-settings__radio" title={fieldTitle('eval')}>
+                        <input
+                          type="radio"
+                          name="layer-settings-evaluate"
+                          value={item.id}
+                          checked={activeDraft?.eval === item.mode}
+                          disabled={disabled}
+                          title={fieldTitle('eval')}
+                          aria-describedby={fieldDescribedBy('eval')}
+                          onChange={() => update(draft => setEvalMode(draft, item.mode ?? 1))}
+                        />
+                        <span>{t(item.labelKey)}</span>
+                      </label>
+                    );
+                  })}
                 </div>
-                <label className="layer-settings__check layer-settings__notify" title={unavailable}>
+                <label className="layer-settings__check layer-settings__notify" title={fieldTitle('notify')}>
                   <input
                     type="checkbox"
-                    disabled
-                    title={unavailable}
-                    aria-describedby={describedBy}
+                    checked={notifyEnabled}
+                    disabled={fieldDisabled('notify')}
+                    title={fieldTitle('notify')}
+                    aria-describedby={fieldDescribedBy('notify')}
+                    onChange={event => update(draft => setNotifyEnabled(draft, event.target.checked))}
                   />
                   <span>{t('layers.settings.new_layer.notify')}</span>
                 </label>
                 <div className="layer-settings__grid layer-settings__grid--indent">
-                  {LAYER_SETTINGS_NEW_LAYER_CHECKS.map(item => (
-                    <label
-                      key={item.id}
-                      className={['layer-settings__check', item.wide ? 'layer-settings__check--wide' : ''].filter(Boolean).join(' ')}
-                      title={unavailable}
-                    >
-                      <input
-                        type="checkbox"
-                        disabled
-                        title={unavailable}
-                        aria-describedby={describedBy}
-                      />
-                      <span>{t(item.labelKey)}</span>
-                    </label>
-                  ))}
+                  {LAYER_SETTINGS_NEW_LAYER_CHECKS.map(item => {
+                    const disabled = fieldDisabled('notify') || !notifyEnabled;
+                    const checked = activeDraft !== null
+                      && activeDraft.notify !== null
+                      && item.bit !== undefined
+                      && (activeDraft.notify & item.bit) !== 0;
+                    return (
+                      <label
+                        key={item.id}
+                        className={['layer-settings__check', item.wide ? 'layer-settings__check--wide' : ''].filter(Boolean).join(' ')}
+                        title={fieldTitle('notify')}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          disabled={disabled}
+                          title={fieldTitle('notify')}
+                          aria-describedby={fieldDescribedBy('notify')}
+                          onChange={() => update(draft => toggleNotifyBit(draft, item.bit ?? 0))}
+                        />
+                        <span>{t(item.labelKey)}</span>
+                      </label>
+                    );
+                  })}
                 </div>
               </fieldset>
 
@@ -295,15 +402,16 @@ export function LayerSettingsDialog({ onClose }: LayerSettingsDialogProps) {
               {/* Right top: Xref Layer Settings */}
               <fieldset className="layer-settings__group">
                 <legend className="layer-settings__legend">{t('layers.settings.group.xref')}</legend>
-                <label className="layer-settings__check layer-settings__radio" title={unavailable}>
+                <label className="layer-settings__check layer-settings__radio" title={fieldTitle('retain')}>
                   <input
                     type="radio"
                     name="layer-settings-xref"
                     value="retain"
-                    disabled
-                    defaultChecked
-                    title={unavailable}
-                    aria-describedby={describedBy}
+                    checked={activeDraft?.retain === true}
+                    disabled={fieldDisabled('retain')}
+                    title={fieldTitle('retain')}
+                    aria-describedby={fieldDescribedBy('retain')}
+                    onChange={() => update(draft => setRetain(draft, true))}
                   />
                   <span>{t('layers.settings.xref.retain')}</span>
                 </label>
@@ -333,23 +441,27 @@ export function LayerSettingsDialog({ onClose }: LayerSettingsDialogProps) {
                     </label>
                   ))}
                 </div>
-                <label className="layer-settings__check layer-settings__radio layer-settings__radio--group-end" title={unavailable}>
+                <label className="layer-settings__check layer-settings__radio layer-settings__radio--group-end" title={fieldTitle('retain')}>
                   <input
                     type="radio"
                     name="layer-settings-xref"
                     value="dont-retain"
-                    disabled
-                    title={unavailable}
-                    aria-describedby={describedBy}
+                    checked={activeDraft?.retain === false}
+                    disabled={fieldDisabled('retain')}
+                    title={fieldTitle('retain')}
+                    aria-describedby={fieldDescribedBy('retain')}
+                    onChange={() => update(draft => setRetain(draft, false))}
                   />
                   <span>{t('layers.settings.xref.dont_retain')}</span>
                 </label>
-                <label className="layer-settings__check layer-settings__notify" title={unavailable}>
+                <label className="layer-settings__check layer-settings__notify" title={fieldTitle('xrefOverride')}>
                   <input
                     type="checkbox"
-                    disabled
-                    title={unavailable}
-                    aria-describedby={describedBy}
+                    checked={activeDraft?.xrefOverride === true}
+                    disabled={fieldDisabled('xrefOverride')}
+                    title={fieldTitle('xrefOverride')}
+                    aria-describedby={fieldDescribedBy('xrefOverride')}
+                    onChange={event => update(draft => setXrefOverride(draft, event.target.checked))}
                   />
                   <span>{t('layers.settings.xref.treat_by_layer')}</span>
                 </label>
@@ -413,12 +525,23 @@ export function LayerSettingsDialog({ onClose }: LayerSettingsDialogProps) {
               {/* Right bottom: Dialog Settings */}
               <fieldset className="layer-settings__group">
                 <legend className="layer-settings__legend">{t('layers.settings.group.dialog')}</legend>
-                {LAYER_SETTINGS_DIALOG_CHECKS.map(item => (
+                {LAYER_SETTINGS_DIALOG_CHECKS.map(item => item.field === 'showUsage' ? (
+                  <label key={item.id} className="layer-settings__check" title={fieldTitle('showUsage')}>
+                    <input
+                      type="checkbox"
+                      checked={activeDraft?.showUsage === true}
+                      disabled={fieldDisabled('showUsage')}
+                      title={fieldTitle('showUsage')}
+                      aria-describedby={fieldDescribedBy('showUsage')}
+                      onChange={event => update(draft => setShowUsage(draft, event.target.checked))}
+                    />
+                    <span>{t(item.labelKey)}</span>
+                  </label>
+                ) : (
                   <label key={item.id} className="layer-settings__check" title={unavailable}>
                     <input
                       type="checkbox"
                       disabled
-                      defaultChecked={item.checked === true}
                       title={unavailable}
                       aria-describedby={describedBy}
                     />
@@ -428,6 +551,8 @@ export function LayerSettingsDialog({ onClose }: LayerSettingsDialogProps) {
               </fieldset>
             </div>
           </div>
+
+          {error !== null ? <p className="layer-settings__error" role="alert">{error}</p> : null}
         </div>
 
         <footer className="layer-settings__footer">
@@ -437,7 +562,7 @@ export function LayerSettingsDialog({ onClose }: LayerSettingsDialogProps) {
             variant="ghost"
             size="xs"
             className="layer-settings__ok"
-            onClick={onClose}
+            onClick={() => { void apply(); }}
           >
             {t('layers.settings.ok')}
           </Button>
