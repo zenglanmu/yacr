@@ -542,3 +542,17 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   显示真实错误。
 - **菜单快捷键提示**：concept 菜单行右侧显示当前默认或自定义快捷键（`O`、`H`、`Z`、
   `Shift+Z` 等），随快捷键覆盖实时更新；其它域菜单不显示、不改变 DOM/role。
+
+### 6.10 第十一轮（2026-12-23）
+
+- **Preferences 更多真实设置**：General 新增“显示格式转换通知”（`formatNoticeEnabled`）；
+  Files 新增本应用“支持文件搜索路径”真实列表（`supportFileSearchPaths`：添加/移除/上下
+  移，OK 仅变化时写一次有序数组并回读确认）。
+- **Entity Info 可写属性**：其他属性区将 host 可写的 `color`/`linetype`/`lineweight`/
+  `transparency` 接真实编辑（grammar 校验、真实 options 才 select、不造假值；经
+  `applySelectedProperty` 写入并等待回显/超时/重试，Tag 仍专用）。
+- **应用内帮助中心**：Help > 帮助中心打开本地参考窗口，分类/搜索真实工具、说明、当前
+  快捷键与命令名；“运行工具”经唯一 funnel 执行并可失败显示原话；只覆盖真实 command，
+  无在线文档/外链。帮助中心菜单不再 pending（剩 6 个无后端项）。
+- **Chrome 小完善**：concept 域 `Shift+S` 聚焦标题栏搜索框（非命令行派发）；
+  托盘位置防抖写入在 `pagehide`/`beforeunload`/卸载时 flush。
