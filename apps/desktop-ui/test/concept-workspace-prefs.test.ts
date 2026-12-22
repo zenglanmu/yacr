@@ -118,7 +118,12 @@ test('Reset Workspace restores both switches through the subscription and keeps 
 
   const seen = [];
   const off = subscribeConceptToolbarPrefs(() => { seen.push(switches()); });
-  const kept = { recoverySecondsText: '120', zoomWheel: true };
+  const kept = {
+    recoverySecondsText: '120',
+    zoomWheel: true,
+    formatNoticeEnabled: false,
+    supportPaths: ['/opt/support'],
+  };
   const draft = resetConceptWorkspace(kept);
 
   assert.deepEqual(conceptToolbarPrefsSnapshot(), { hidden: [], largeIcons: false, tooltips: true });
@@ -129,6 +134,8 @@ test('Reset Workspace restores both switches through the subscription and keeps 
     largeToolIcons: false,
     recoverySecondsText: '120',
     zoomWheel: true,
+    formatNoticeEnabled: false,
+    supportPaths: ['/opt/support'],
   });
   off();
   restoreDefaults();

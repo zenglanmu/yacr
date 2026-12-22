@@ -1,0 +1,84 @@
+// Read-back confirmation for the real Preferences settings, including the
+// ordered `supportFileSearchPaths` list.
+//
+// `settleSettings` compares each entry through the Options field table; the
+// search-path list is not an Options field, so the Preferences window confirms
+// every changed key here with its own comparison. A queued write is reported as
+// settled only after a fresh `cad_settings` read carries the exact value
+// (order-sensitive for the path list), and a read failure or exhausted retry
+// budget is never treated as success.
+import { readSettings } from '../../options/options.ts';
+import type { SettleOptions } from '../../options/options.ts';
+import type { Invoke, SettingsSnapshot } from '../../options/options-draft.ts';
+import { FORMAT_NOTICE_SETTING } from '../../cad/format-notice-setting.ts';
+import {
+  SUPPORT_FILE_SEARCH_PATHS_KEY,
+  sameSupportPaths,
+} from '../../options/options-files.ts';
+import {
+  RECOVERY_INTERVAL_SETTING,
+  ZOOM_WHEEL_SETTING,
+  conceptPreferencesSettingsFrom,
+} from './preferences-draft.ts';
+import type { ConceptPreferenceWrite } from './preferences-draft.ts';
+import { supportPathsSettingFrom } from './preferences-files.ts';
+
+/** The host's settled answer: the verified snapshot, or why there is none. */
+export type ConceptPreferencesSettleResult =
+  | { readonly kind: 'ok'; readonly settings: SettingsSnapshot }
+  | { readonly kind: 'failed'; readonly error: string }
+  | { readonly kind: 'stale'; readonly settings: SettingsSnapshot | null };
+
+/** Whether one snapshot really carries the written value for one key. */
+export function conceptPreferenceWriteVisible(
+  settings: SettingsSnapshot | null | undefined,
+  write: ConceptPreferenceWrite,
+): boolean {
+  const mapped = conceptPreferencesSettingsFrom(settings);
+  switch (write.key) {
+    case RECOVERY_INTERVAL_SETTING:
+      return mapped.recoverySeconds === write.value;
+    case ZOOM_WHEEL_SETTING:
+      return mapped.zoomWheel === write.value;
+    case FORMAT_NOTICE_SETTING: {
+      const value = settings?.[FORMAT_NOTICE_SETTING];
+      return typeof value === 'boolean' && value === write.value;
+    }
+    case SUPPORT_FILE_SEARCH_PATHS_KEY: {
+      const actual = supportPathsSettingFrom(settings);
+      return actual !== null && sameSupportPaths(actual, write.value);
+    }
+    default:
+      return false;
+  }
+}
+
+const defaultSleep = (ms: number): Promise<void> =>
+  new Promise(resolve => { setTimeout(resolve, ms); });
+
+/**
+ * Re-read `cad_settings` until every changed key matches its staged value.
+ *
+ * The retry budget and waiting state follow the shared options settle loop. A
+ * failed read returns its real text; budget exhaustion returns `stale` with the
+ * last snapshot so the caller keeps the dialog and the draft open.
+ */
+export async function settleConceptPreferencesSettings(
+  invoke: Invoke,
+  writes: readonly ConceptPreferenceWrite[],
+  { attempts = 12, delayMs = 100, sleep = defaultSleep }: SettleOptions = {},
+): Promise<ConceptPreferencesSettleResult> {
+  const rounds = Math.max(1, attempts);
+  let last: SettingsSnapshot | null = null;
+  for (let round = 0; round < rounds; round += 1) {
+    if (round > 0) await sleep(delayMs);
+    const read = await readSettings(invoke);
+    if (read.kind === 'failed') return { kind: 'failed', error: read.error };
+    if (read.kind === 'waiting') continue;
+    last = read.settings;
+    if (writes.every(write => conceptPreferenceWriteVisible(read.settings, write))) {
+      return { kind: 'ok', settings: read.settings };
+    }
+  }
+  return { kind: 'stale', settings: last };
+}

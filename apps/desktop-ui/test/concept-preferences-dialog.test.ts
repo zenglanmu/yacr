@@ -47,7 +47,12 @@ const BANNED = /SketchUp|Trimble|2026|2027|未建模|尚未实现|pending|not im
 
 // The two real settings keys are absent in this pure toolbar-store test; the
 // settings tests below seed them from a real `cad_settings` snapshot.
-const NO_SETTINGS = Object.freeze({ recoverySeconds: null, zoomWheel: null });
+const NO_SETTINGS = Object.freeze({
+  recoverySeconds: null,
+  zoomWheel: null,
+  formatNoticeEnabled: null,
+  supportPaths: null,
+});
 
 async function fixture() {
   return JSON.parse(await readFile(FIXTURE, 'utf8'));
@@ -85,14 +90,26 @@ test('the Preferences dialog open flag notifies only on transitions', () => {
 test('opening reads the live toolbar values into a fresh draft', () => {
   restoreDefaults();
   assert.deepEqual(conceptPreferencesDraftFrom(NO_SETTINGS), {
-    largeToolIcons: false, recoverySecondsText: null, zoomWheel: null,
+    largeToolIcons: false,
+    recoverySecondsText: null,
+    zoomWheel: null,
+    formatNoticeEnabled: null,
+    supportPaths: null,
   });
   setConceptToolbarLargeIcons(true);
   assert.deepEqual(conceptPreferencesDraftFrom(NO_SETTINGS), {
-    largeToolIcons: true, recoverySecondsText: null, zoomWheel: null,
+    largeToolIcons: true,
+    recoverySecondsText: null,
+    zoomWheel: null,
+    formatNoticeEnabled: null,
+    supportPaths: null,
   });
   assert.deepEqual(conceptPreferencesDraftFrom(NO_SETTINGS, conceptToolbarPrefsSnapshot()), {
-    largeToolIcons: true, recoverySecondsText: null, zoomWheel: null,
+    largeToolIcons: true,
+    recoverySecondsText: null,
+    zoomWheel: null,
+    formatNoticeEnabled: null,
+    supportPaths: null,
   });
   restoreDefaults();
 });
@@ -134,7 +151,13 @@ test('Reset Workspace resets the real stores immediately and syncs the draft', (
   const draft = resetConceptWorkspace();
   assert.deepEqual(conceptToolbarPrefsSnapshot(), { hidden: [], largeIcons: false, tooltips: true });
   assert.deepEqual(conceptTrayLayoutSnapshot().hidden, []);
-  assert.deepEqual(draft, { largeToolIcons: false, recoverySecondsText: null, zoomWheel: null });
+  assert.deepEqual(draft, {
+    largeToolIcons: false,
+    recoverySecondsText: null,
+    zoomWheel: null,
+    formatNoticeEnabled: null,
+    supportPaths: null,
+  });
   assert.equal(conceptPreferencesDraftDirty(draft, NO_SETTINGS), false);
   restoreDefaults();
 });
@@ -298,8 +321,11 @@ test('the new Preferences files avoid product branding and development wording',
   for (const file of [
     'domains/concept/preferences-dialog.ts',
     'domains/concept/preferences-draft.ts',
+    'domains/concept/preferences-files.ts',
+    'domains/concept/preferences-settings.ts',
     'domains/concept/preferences-shortcuts.ts',
     'domains/concept/ConceptPreferencesDialog.tsx',
+    'domains/concept/ConceptPreferencesFilesPage.tsx',
     'domains/concept/ConceptShortcutsPage.tsx',
     'domains/concept/shortcut-defaults.ts',
     'domains/concept/shortcut-commands.ts',

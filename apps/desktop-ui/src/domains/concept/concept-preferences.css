@@ -318,6 +318,84 @@
   align-items: center;
   justify-content: center;
 }
+.concept-preferences__path-add {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+.concept-preferences__path-add-button {
+  min-width: 58px;
+}
+.concept-preferences__paths {
+  margin: 6px 0 0;
+  padding: 0;
+  max-height: 96px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  border: 1px solid #cfcfcf;
+  background: #ffffff;
+  list-style: none;
+  scrollbar-color: #858585 #f0f0f0;
+  scrollbar-width: thin;
+}
+.concept-preferences__path-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+  padding: 2px 4px;
+  box-sizing: border-box;
+  font-size: 12px;
+  line-height: 17px;
+}
+.concept-preferences__path-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.concept-preferences__path-button {
+  flex: 0 0 auto;
+  height: 20px;
+  padding: 0 4px;
+  border: 1px solid #cfcfcf;
+  border-radius: 2px;
+  background: #fdfdfd;
+  color: #000000;
+  font: inherit;
+  font-size: 11px;
+  line-height: 18px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.concept-preferences__path-button:hover:not(:disabled) {
+  background: #f0f0f0;
+}
+.concept-preferences__path-button:disabled {
+  background: #f9f9f9;
+  border-color: #e5e5e5;
+  color: #787878;
+  cursor: not-allowed;
+}
+.concept-preferences__path-button:focus-visible,
+.concept-preferences__path-add-button:focus-visible {
+  outline: 1px dotted #005fb8;
+  outline-offset: -2px;
+}
+.concept-preferences__paths-empty {
+  padding: 5px 6px;
+  color: #5f5f5f;
+  font-size: 11px;
+  line-height: 15px;
+}
+.concept-preferences__path-error {
+  margin: 4px 0 0;
+  color: #8a1f1f;
+  font-size: 11px;
+  line-height: 15px;
+}
 /* Drawing page -------------------------------------------------------------- */
 .concept-preferences__radio-row {
   display: flex;
@@ -341,6 +419,9 @@
   color: #5a5a5a;
   font-size: 11px;
   line-height: 15px;
+}
+.concept-preferences__hint--flush {
+  margin-left: 0;
 }
 .concept-preferences__notice {
   margin: 6px 0 0;

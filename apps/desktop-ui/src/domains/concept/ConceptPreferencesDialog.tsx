@@ -1,8 +1,9 @@
 // The concept profile's Preferences window.
 //
 // The category sidebar follows the documented category order. General edits the
-// real `recoveryInterval` seconds (auto-save recovery snapshots), Compatibility
-// edits the real boolean `zoomWheel`, and Workspace edits the local toolbar
+// real `recoveryInterval` seconds and `formatNoticeEnabled` switch,
+// Compatibility edits the real boolean `zoomWheel`, Files edits the real
+// `supportFileSearchPaths` list, and Workspace edits the local toolbar
 // preferences. The settings values are read from `cad_settings` on open into a
 // local draft; OK writes each changed real key through `cad_set_setting` and
 // only closes after the host confirms the read-back. Cancel, the title-bar X
@@ -19,7 +20,7 @@ import { Icon } from '../../icons.tsx';
 import { useI18n, useShell } from '../../context.ts';
 import type { Translator } from '../../i18n.ts';
 import { invoke } from '../../host/invoke.ts';
-import { readSettings, settleSettings, writeSetting } from '../../options/options.ts';
+import { readSettings, writeSetting } from '../../options/options.ts';
 import {
   closeConceptPreferencesDialog,
   conceptPreferencesDialogPage,
@@ -36,12 +37,16 @@ import {
   conceptPreferencesWrites,
   resetConceptWorkspace,
   withConceptPreferencesAutoSave,
+  withConceptPreferencesFormatNotice,
   withConceptPreferencesLargeToolIcons,
   withConceptPreferencesRecoverySecondsText,
   withConceptPreferencesSettings,
+  withConceptPreferencesSupportPaths,
   withConceptPreferencesZoomWheel,
 } from './preferences-draft.ts';
 import type { ConceptPreferencesDraft, ConceptPreferencesSettings } from './preferences-draft.ts';
+import { settleConceptPreferencesSettings } from './preferences-settings.ts';
+import { ConceptPreferencesFilesPage } from './ConceptPreferencesFilesPage.tsx';
 import { ConceptShortcutsPage } from './ConceptShortcutsPage.tsx';
 import { ConceptWorkspacePage } from './ConceptWorkspacePage.tsx';
 import './concept-preferences.css';
@@ -70,19 +75,9 @@ const PAGES: readonly PageEntry[] = Object.freeze([
 const EMPTY_SETTINGS: ConceptPreferencesSettings = Object.freeze({
   recoverySeconds: null,
   zoomWheel: null,
+  formatNoticeEnabled: null,
+  supportPaths: null,
 });
-
-const FILE_ROWS: readonly string[] = Object.freeze([
-  'models',
-  'components',
-  'materials',
-  'styles',
-  'texture_images',
-  'watermark_images',
-  'export',
-  'classifications',
-  'templates',
-]);
 
 function unavailable(t: Translator): string {
   return t('concept.preferences.unavailable');
@@ -285,36 +280,6 @@ function DrawingPage({ t }: { readonly t: Translator }) {
   );
 }
 
-function FilesPage({ t }: { readonly t: Translator }) {
-  return (
-    <section className="concept-preferences__group">
-      <h3 className="concept-preferences__group-title">{t('concept.preferences.files.locations')}</h3>
-      {FILE_ROWS.map(row => (
-        <div key={row} className="concept-preferences__file-row">
-          <span className="concept-preferences__file-label">{t(`concept.preferences.files.${row}`)}</span>
-          <input
-            type="text"
-            className="concept-preferences__input concept-preferences__file-path"
-            aria-label={t(`concept.preferences.files.${row}`)}
-            title={unavailable(t)}
-            readOnly
-            disabled
-          />
-          <button
-            type="button"
-            className="concept-preferences__button concept-preferences__folder-button"
-            aria-label={t('concept.preferences.files.open_folder')}
-            title={t('concept.preferences.files.open_folder')}
-            disabled
-          >
-            <Icon name="open" size={13} />
-          </button>
-        </div>
-      ))}
-    </section>
-  );
-}
-
 function GeneralPage({
   t,
   draft,
@@ -322,6 +287,7 @@ function GeneralPage({
   settingsReady,
   onRecoverySecondsText,
   onAutoSave,
+  onFormatNotice,
 }: {
   readonly t: Translator;
   readonly draft: ConceptPreferencesDraft;
@@ -329,10 +295,15 @@ function GeneralPage({
   readonly settingsReady: boolean;
   readonly onRecoverySecondsText: (value: string) => void;
   readonly onAutoSave: (enabled: boolean) => void;
+  readonly onFormatNotice: (enabled: boolean) => void;
 }) {
   const secondsText = draft.recoverySecondsText;
   const available = settingsReady && secondsText !== null;
   const title = available ? t('concept.preferences.general.auto_save_hint') : unavailable(t);
+  const noticeAvailable = settingsReady && draft.formatNoticeEnabled !== null;
+  const noticeTitle = noticeAvailable
+    ? t('concept.preferences.general.format_notice_hint')
+    : unavailable(t);
   return (
     <div>
       <section className="concept-preferences__group">
@@ -386,6 +357,27 @@ function GeneralPage({
       </section>
       <section className="concept-preferences__group">
         <h3 className="concept-preferences__group-title">{t('concept.preferences.general.messages')}</h3>
+        <div className="concept-preferences__row">
+          <input
+            id="concept-preferences-format-notice"
+            type="checkbox"
+            className="concept-preferences__check"
+            checked={draft.formatNoticeEnabled === true}
+            disabled={!noticeAvailable || busy}
+            title={noticeTitle}
+            onChange={event => onFormatNotice(event.target.checked)}
+          />
+          <label
+            htmlFor="concept-preferences-format-notice"
+            className={`concept-preferences__label${noticeAvailable ? '' : ' concept-preferences__label--disabled'}`}
+            title={noticeTitle}
+          >
+            {t('concept.preferences.general.format_notice')}
+          </label>
+        </div>
+        {noticeAvailable && (
+          <p className="concept-preferences__hint">{t('concept.preferences.general.format_notice_hint')}</p>
+        )}
         <div className="concept-preferences__row">
           <button type="button" className="concept-preferences__button" title={unavailable(t)} disabled>
             {t('concept.preferences.general.reset_warnings')}
@@ -503,7 +495,9 @@ interface PreferencesPageControls {
   readonly onLargeToolIcons: (value: boolean) => void;
   readonly onRecoverySecondsText: (value: string) => void;
   readonly onAutoSave: (enabled: boolean) => void;
+  readonly onFormatNotice: (enabled: boolean) => void;
   readonly onZoomWheel: (value: boolean) => void;
+  readonly onSupportPaths: (paths: readonly string[]) => void;
   readonly onReset: () => void;
 }
 
@@ -527,7 +521,16 @@ function renderPage(
         />
       );
     case 'drawing': return <DrawingPage t={t} />;
-    case 'files': return <FilesPage t={t} />;
+    case 'files':
+      return (
+        <ConceptPreferencesFilesPage
+          t={t}
+          draft={draft}
+          busy={controls.busy}
+          settingsReady={controls.settingsReady}
+          onSupportPaths={controls.onSupportPaths}
+        />
+      );
     case 'general':
       return (
         <GeneralPage
@@ -537,6 +540,7 @@ function renderPage(
           settingsReady={controls.settingsReady}
           onRecoverySecondsText={controls.onRecoverySecondsText}
           onAutoSave={controls.onAutoSave}
+          onFormatNotice={controls.onFormatNotice}
         />
       );
     case 'graphics': return <GraphicsPage t={t} />;
@@ -673,7 +677,7 @@ function PreferencesWindow() {
           return;
         }
       }
-      const settled = await settleSettings(invoke, planned.writes);
+      const settled = await settleConceptPreferencesSettings(invoke, planned.writes);
       if (settled.kind !== 'ok') {
         const reason = settled.kind === 'failed'
           ? settled.error
@@ -702,7 +706,9 @@ function PreferencesWindow() {
     onLargeToolIcons: value => setDraft(current => withConceptPreferencesLargeToolIcons(current, value)),
     onRecoverySecondsText: value => setDraft(current => withConceptPreferencesRecoverySecondsText(current, value)),
     onAutoSave: enabled => setDraft(current => withConceptPreferencesAutoSave(current, enabled)),
+    onFormatNotice: enabled => setDraft(current => withConceptPreferencesFormatNotice(current, enabled)),
     onZoomWheel: value => setDraft(current => withConceptPreferencesZoomWheel(current, value)),
+    onSupportPaths: paths => setDraft(current => withConceptPreferencesSupportPaths(current, paths)),
     onReset: resetWorkspace,
   };
 

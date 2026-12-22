@@ -1,16 +1,17 @@
 // The Preferences window's local draft and its commit/reset transitions.
 //
-// The window edits a copy of the real large-icon toolbar preference and the two
-// real settings behind General and Compatibility (`recoveryInterval` in seconds
-// and `zoomWheel` as a boolean). Toolbar visibility switches write the toolbar
+// The window edits a copy of the real large-icon toolbar preference and the
+// real settings behind General, Compatibility and Files (`recoveryInterval` in
+// seconds, `zoomWheel`, `formatNoticeEnabled` and the ordered
+// `supportFileSearchPaths` list). Toolbar visibility switches write the toolbar
 // store directly from the Workspace page and are not part of this draft. The
 // settings values are seeded from `cad_settings` and written one changed key at
-// a time through `cad_set_setting`; OK writes
-// only what differs from the baseline, while Cancel, the title-bar X and the
-// backdrop discard the draft. Reset Workspace is an action rather than a draft
-// edit: it immediately resets the real toolbar/tray stores and keeps the
-// staged settings fields. Keeping these transitions here (pure imports, no
-// React) lets the Node tests pin the exact OK/Cancel/Reset semantics.
+// a time through `cad_set_setting`; OK writes only what differs from the
+// baseline, while Cancel, the title-bar X and the backdrop discard the draft.
+// Reset Workspace is an action rather than a draft edit: it immediately resets
+// the real toolbar/tray stores and keeps the staged settings fields. Keeping
+// these transitions here (pure imports, no React) lets the Node tests pin the
+// exact OK/Cancel/Reset semantics.
 //
 // The recovery interval is shown in exact seconds because the host key is a
 // whole-second value in 0..3600. Showing whole minutes would round a stored
@@ -25,6 +26,19 @@ import {
 import type { ConceptToolbarPrefs } from './toolbar-prefs.ts';
 import { resetConceptTrayPanels } from './tray-layout.ts';
 import type { SettingsSnapshot } from '../../options/options.ts';
+import { FORMAT_NOTICE_SETTING } from '../../cad/format-notice-setting.ts';
+import {
+  SUPPORT_FILE_SEARCH_PATHS_KEY,
+  moveSupportPathDown,
+  moveSupportPathUp,
+  removeSupportPath,
+  sameSupportPaths,
+  supportPathsPayload,
+} from '../../options/options-files.ts';
+import { addConceptSupportPath, supportPathsSettingFrom } from './preferences-files.ts';
+
+export { FORMAT_NOTICE_SETTING };
+export { SUPPORT_FILE_SEARCH_PATHS_KEY };
 
 /** The real settings keys this window reads and writes. */
 export const RECOVERY_INTERVAL_SETTING = 'recoveryInterval';
@@ -42,14 +56,34 @@ export interface ConceptPreferencesSettings {
   readonly recoverySeconds: number | null;
   /** `zoomWheel` as a boolean, or `null` when not reported. */
   readonly zoomWheel: boolean | null;
+  /** `formatNoticeEnabled` as a boolean, or `null` when not reported. */
+  readonly formatNoticeEnabled: boolean | null;
+  /** `supportFileSearchPaths` in order, or `null` when not reported. */
+  readonly supportPaths: readonly string[] | null;
 }
 
 /** One changed settings write, in the shape `cad_set_setting` accepts. */
-export interface ConceptPreferenceWrite {
-  readonly field: typeof RECOVERY_INTERVAL_SETTING | typeof ZOOM_WHEEL_SETTING;
-  readonly key: typeof RECOVERY_INTERVAL_SETTING | typeof ZOOM_WHEEL_SETTING;
-  readonly value: number | boolean;
-}
+export type ConceptPreferenceWrite =
+  | {
+    readonly field: typeof RECOVERY_INTERVAL_SETTING;
+    readonly key: typeof RECOVERY_INTERVAL_SETTING;
+    readonly value: number;
+  }
+  | {
+    readonly field: typeof ZOOM_WHEEL_SETTING;
+    readonly key: typeof ZOOM_WHEEL_SETTING;
+    readonly value: boolean;
+  }
+  | {
+    readonly field: typeof FORMAT_NOTICE_SETTING;
+    readonly key: typeof FORMAT_NOTICE_SETTING;
+    readonly value: boolean;
+  }
+  | {
+    readonly field: typeof SUPPORT_FILE_SEARCH_PATHS_KEY;
+    readonly key: typeof SUPPORT_FILE_SEARCH_PATHS_KEY;
+    readonly value: string[];
+  };
 
 /** The staged edits of one window session. */
 export interface ConceptPreferencesDraft {
@@ -57,12 +91,28 @@ export interface ConceptPreferencesDraft {
   /** Exact seconds text, or `null` when the host did not report the key. */
   readonly recoverySecondsText: string | null;
   readonly zoomWheel: boolean | null;
+  readonly formatNoticeEnabled: boolean | null;
+  readonly supportPaths: readonly string[] | null;
 }
 
 /** The writes a draft implies, plus a local validation error if one exists. */
 export interface ConceptPreferencesPlan {
   readonly writes: readonly ConceptPreferenceWrite[];
   readonly error: 'invalid_recovery_seconds' | null;
+}
+
+/** The result of staging one path add. */
+export interface ConceptPreferencesPathAddResult {
+  readonly draft: ConceptPreferencesDraft;
+  readonly error: string | null;
+}
+
+/** The settings fields kept across a Workspace reset. */
+export interface ConceptPreferencesStagedSettings {
+  readonly recoverySecondsText: string | null;
+  readonly zoomWheel: boolean | null;
+  readonly formatNoticeEnabled: boolean | null;
+  readonly supportPaths: readonly string[] | null;
 }
 
 /** Parse an exact whole-second interval in the host's 0..3600 range. */
@@ -84,15 +134,33 @@ function settingsRecoverySeconds(value: unknown): number | null {
   return null;
 }
 
-/** Map the `cad_settings` snapshot to the two real keys this window owns. */
+function frozenSupportPaths(
+  paths: readonly string[] | null | undefined,
+): readonly string[] | null {
+  if (paths === null || paths === undefined) return null;
+  return Object.freeze([...paths]);
+}
+
+function optionalSupportPathsEqual(
+  left: readonly string[] | null,
+  right: readonly string[] | null,
+): boolean {
+  if (left === null || right === null) return left === right;
+  return sameSupportPaths(left, right);
+}
+
+/** Map the `cad_settings` snapshot to the real keys this window owns. */
 export function conceptPreferencesSettingsFrom(
   snapshot: SettingsSnapshot | null | undefined,
 ): ConceptPreferencesSettings {
   const recoverySeconds = settingsRecoverySeconds(snapshot?.[RECOVERY_INTERVAL_SETTING]);
   const zoom = snapshot?.[ZOOM_WHEEL_SETTING];
+  const notice = snapshot?.[FORMAT_NOTICE_SETTING];
   return Object.freeze({
     recoverySeconds,
     zoomWheel: typeof zoom === 'boolean' ? zoom : null,
+    formatNoticeEnabled: typeof notice === 'boolean' ? notice : null,
+    supportPaths: frozenSupportPaths(supportPathsSettingFrom(snapshot)),
   });
 }
 
@@ -105,6 +173,8 @@ export function conceptPreferencesDraftFrom(
     largeToolIcons: snapshot.largeIcons,
     recoverySecondsText: settings.recoverySeconds === null ? null : String(settings.recoverySeconds),
     zoomWheel: settings.zoomWheel,
+    formatNoticeEnabled: settings.formatNoticeEnabled,
+    supportPaths: frozenSupportPaths(settings.supportPaths),
   });
 }
 
@@ -116,10 +186,21 @@ export function withConceptPreferencesSettings(
   const recoverySecondsText = settings.recoverySeconds === null
     ? null
     : String(settings.recoverySeconds);
-  if (draft.recoverySecondsText === recoverySecondsText && draft.zoomWheel === settings.zoomWheel) {
+  if (
+    draft.recoverySecondsText === recoverySecondsText
+    && draft.zoomWheel === settings.zoomWheel
+    && draft.formatNoticeEnabled === settings.formatNoticeEnabled
+    && optionalSupportPathsEqual(draft.supportPaths, settings.supportPaths)
+  ) {
     return draft;
   }
-  return Object.freeze({ ...draft, recoverySecondsText, zoomWheel: settings.zoomWheel });
+  return Object.freeze({
+    ...draft,
+    recoverySecondsText,
+    zoomWheel: settings.zoomWheel,
+    formatNoticeEnabled: settings.formatNoticeEnabled,
+    supportPaths: frozenSupportPaths(settings.supportPaths),
+  });
 }
 
 /** Stage one Workspace checkbox change; an identical value keeps the draft. */
@@ -176,12 +257,77 @@ export function withConceptPreferencesZoomWheel(
   return Object.freeze({ ...draft, zoomWheel: value });
 }
 
+/** Stage the General format-notice checkbox; unavailable stays untouched. */
+export function withConceptPreferencesFormatNotice(
+  draft: ConceptPreferencesDraft,
+  value: boolean,
+): ConceptPreferencesDraft {
+  if (draft.formatNoticeEnabled === null || draft.formatNoticeEnabled === value) return draft;
+  return Object.freeze({ ...draft, formatNoticeEnabled: value });
+}
+
+function replaceSupportPaths(
+  draft: ConceptPreferencesDraft,
+  paths: readonly string[],
+): ConceptPreferencesDraft {
+  if (draft.supportPaths === null) return draft;
+  if (sameSupportPaths(paths, draft.supportPaths)) return draft;
+  return Object.freeze({ ...draft, supportPaths: frozenSupportPaths(paths) });
+}
+
+/** Replace the staged search-path list with an already validated sequence. */
+export function withConceptPreferencesSupportPaths(
+  draft: ConceptPreferencesDraft,
+  paths: readonly string[],
+): ConceptPreferencesDraft {
+  return replaceSupportPaths(draft, paths);
+}
+
+/** Stage adding one folder; invalid and duplicate values keep the draft. */
+export function addConceptPreferencesSupportPath(
+  draft: ConceptPreferencesDraft,
+  raw: string,
+): ConceptPreferencesPathAddResult {
+  if (draft.supportPaths === null) return { draft, error: null };
+  const result = addConceptSupportPath(draft.supportPaths, raw);
+  if (!result.ok) return { draft, error: result.code };
+  return { draft: replaceSupportPaths(draft, result.paths), error: null };
+}
+
+/** Stage removing the folder at `index`; unavailable stays untouched. */
+export function removeConceptPreferencesSupportPath(
+  draft: ConceptPreferencesDraft,
+  index: number,
+): ConceptPreferencesDraft {
+  if (draft.supportPaths === null) return draft;
+  return replaceSupportPaths(draft, removeSupportPath(draft.supportPaths, index));
+}
+
+/** Stage moving the folder at `index` one step up. */
+export function moveConceptPreferencesSupportPathUp(
+  draft: ConceptPreferencesDraft,
+  index: number,
+): ConceptPreferencesDraft {
+  if (draft.supportPaths === null) return draft;
+  return replaceSupportPaths(draft, moveSupportPathUp(draft.supportPaths, index));
+}
+
+/** Stage moving the folder at `index` one step down. */
+export function moveConceptPreferencesSupportPathDown(
+  draft: ConceptPreferencesDraft,
+  index: number,
+): ConceptPreferencesDraft {
+  if (draft.supportPaths === null) return draft;
+  return replaceSupportPaths(draft, moveSupportPathDown(draft.supportPaths, index));
+}
+
 /**
  * The changed real settings writes in commit order.
  *
  * A value equal to the baseline is skipped; an unavailable key is never
  * written; an unreadable recovery text reports a local error so the caller can
- * keep the dialog open without sending any write.
+ * keep the dialog open without sending any write. The path list is one write
+ * of the whole ordered array.
  */
 export function conceptPreferencesWrites(
   draft: ConceptPreferencesDraft,
@@ -205,6 +351,28 @@ export function conceptPreferencesWrites(
     && draft.zoomWheel !== baseline.zoomWheel
   ) {
     writes.push({ field: ZOOM_WHEEL_SETTING, key: ZOOM_WHEEL_SETTING, value: draft.zoomWheel });
+  }
+  if (
+    baseline.formatNoticeEnabled !== null
+    && draft.formatNoticeEnabled !== null
+    && draft.formatNoticeEnabled !== baseline.formatNoticeEnabled
+  ) {
+    writes.push({
+      field: FORMAT_NOTICE_SETTING,
+      key: FORMAT_NOTICE_SETTING,
+      value: draft.formatNoticeEnabled,
+    });
+  }
+  if (
+    baseline.supportPaths !== null
+    && draft.supportPaths !== null
+    && !sameSupportPaths(draft.supportPaths, baseline.supportPaths)
+  ) {
+    writes.push({
+      field: SUPPORT_FILE_SEARCH_PATHS_KEY,
+      key: SUPPORT_FILE_SEARCH_PATHS_KEY,
+      value: supportPathsPayload(draft.supportPaths),
+    });
   }
   return { writes, error: null };
 }
@@ -235,10 +403,7 @@ export function applyConceptPreferencesToolbarDraft(
  * settings fields.
  */
 export function resetConceptWorkspace(
-  keep: { readonly recoverySecondsText: string | null; readonly zoomWheel: boolean | null } = {
-    recoverySecondsText: null,
-    zoomWheel: null,
-  },
+  keep: Partial<ConceptPreferencesStagedSettings> = {},
 ): ConceptPreferencesDraft {
   resetConceptToolbarVisibility();
   setConceptToolbarLargeIcons(false);
@@ -246,7 +411,9 @@ export function resetConceptWorkspace(
   resetConceptTrayPanels();
   return Object.freeze({
     largeToolIcons: conceptToolbarPrefsSnapshot().largeIcons,
-    recoverySecondsText: keep.recoverySecondsText,
-    zoomWheel: keep.zoomWheel,
+    recoverySecondsText: keep.recoverySecondsText ?? null,
+    zoomWheel: keep.zoomWheel ?? null,
+    formatNoticeEnabled: keep.formatNoticeEnabled ?? null,
+    supportPaths: frozenSupportPaths(keep.supportPaths),
   });
 }
