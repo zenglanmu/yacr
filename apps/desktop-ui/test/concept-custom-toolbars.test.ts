@@ -1,6 +1,6 @@
-// Custom toolbars in the concept profile: the session-local store, the
-// Toolbars window's New / Rename / Delete wiring, the top-chrome renderer and
-// the bilingual copy.
+// Custom toolbars in the concept profile: the persisted store, the Toolbars
+// window's New / Rename / Delete wiring, the top-chrome renderer and the
+// bilingual copy.
 //
 // The store contract is exercised directly. The React wiring is source-checked
 // because these suites run plain Node without a DOM.
