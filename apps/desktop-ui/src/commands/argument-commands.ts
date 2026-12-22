@@ -39,6 +39,7 @@ import { UCS_ARGUMENT_COMMANDS } from './argument-ucs-grammar.ts';
 import { POINTCLOUD_ATTACH_ARGUMENT_COMMANDS } from './argument-pointcloud-grammar.ts';
 import { isDwgPropsArgument } from './argument-drawing-properties-grammar.ts';
 import { isDataExtractionPathArgument } from '../data-extraction/data-extraction.ts';
+import { FIELD_ARGUMENT_COMMANDS } from './argument-field-grammar.ts';
 import type { ArgumentSpec } from './argument-spec.ts';
 import { ARGUMENT_COMMANDS_CORE } from './argument-commands-core.ts';
 import { isCannoscaleArgument } from '../cad/scale-list.ts';
@@ -834,4 +835,8 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
       return parts.length === 2 && parts.every(isSignedDecimal);
     },
   }),
+  // `FIELD <category> <name> [FORMAT <fmt>] AT <x> <y> [HEIGHT <h>]`: the typed
+  // creation form of the Field dialog command. Appended last so no shipped row
+  // moves; the host owns every semantic refusal.
+  ...FIELD_ARGUMENT_COMMANDS,
 });

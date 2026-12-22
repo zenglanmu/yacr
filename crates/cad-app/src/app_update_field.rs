@@ -11,7 +11,8 @@
 //!
 //! Automatic field update (`FIELDEVAL`) and field display shading
 //! (`FIELDDISPLAY`) are NOT modeled: this command runs only when the user
-//! invokes `UPDATEFIELD`. `FIELD` creation stays a named refusal.
+//! invokes `UPDATEFIELD`. `FIELD` creation lives in `crate::app_field` and
+//! writes the same supported subset.
 //!
 //! Undo restores the entity rows through the ordinary drawing patches. The
 //! field row stays as the host metadata (template + field definitions); a stale

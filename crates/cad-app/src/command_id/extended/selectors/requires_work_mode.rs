@@ -90,6 +90,9 @@ impl ExtendedCommandId {
                 // AcDbPointCloud entity (a drawing write).
                 | Self::PointCloudAttach
                 | Self::DashPointCloudAttach
+                // `FIELD` creates one MTEXT host and its field row (one
+                // transaction / one undo step), so it is a drawing write.
+                | Self::Field
                 // Wave 31: `BASE` and `LIMITS` are the two graduated
                 // vector-header writes (`$INSBASE`, `$LIMMIN`/`$LIMMAX`). Both
                 // are document mutations, so both are Work-only; their bare

@@ -75,6 +75,7 @@ import {
 import { isAttributeDefinitionDialogCommand } from '../cad/attribute-definition.ts';
 import { isImageAdjustDialogCommand } from '../properties/image-adjust.ts';
 import { isHatchEditDialogCommand } from '../cad/hatch-edit.ts';
+import { isFieldDialogCommand } from '../cad/field-dialog.ts';
 import { isDataExtractionDialogCommand } from '../data-extraction/data-extraction.ts';
 import { isLayerWalkDialogCommand } from '../layers/layer-walk.ts';
 import { isPropertiesCommand } from '../properties/properties.ts';
@@ -205,6 +206,14 @@ export type LocalSelectorResult =
    * compact layout renders the same modal.
    */
   | { readonly kind: 'hatchEdit' }
+  /**
+   * Open the Field dialog (bare `FIELD`).
+   *
+   * Every argument form (`FIELD DATE Date …`, `FIELD DOCUMENT Title …`) is the
+   * host's typed creation line and keeps reaching the router, so only the bare
+   * token lands here.
+   */
+  | { readonly kind: 'field' }
   /** Open the Data Extraction dialog (bare `DATAEXTRACTION`). */
   | { readonly kind: 'dataExtraction' }
   | { readonly kind: 'layerWalk' }
@@ -381,6 +390,8 @@ export function localSelectorFor(text: string, layout: LayoutMode): LocalSelecto
   if (isImageAdjustDialogCommand(text)) return { kind: 'imageAdjust' };
   // Bare `HATCHEDIT` is the dialog; every option-bearing line is the host's.
   if (isHatchEditDialogCommand(text)) return { kind: 'hatchEdit' };
+  // Bare `FIELD` is the dialog; the typed creation line is the host's.
+  if (isFieldDialogCommand(text)) return { kind: 'field' };
   // Bare `DATAEXTRACTION` is the dialog; the typed path form is the host's
   // export and never intercepted here.
   if (isDataExtractionDialogCommand(text)) return { kind: 'dataExtraction' };
@@ -554,6 +565,8 @@ export interface LocalSelectorHost {
   readonly openImageAdjust: () => void;
   /** Open the Hatch Edit dialog (bare `HATCHEDIT`; option forms stay the host's). */
   readonly openHatchEdit: () => void;
+  /** Open the Field dialog (bare `FIELD`; typed creation lines stay the host's). */
+  readonly openField: () => void;
   /** Open the Data Extraction dialog (bare `DATAEXTRACTION`; the path form stays the host's). */
   readonly openDataExtraction: () => void;
   /** Open the desktop Quick Properties palette (bare `QUICKPROPERTIES`). */
@@ -681,6 +694,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
     openDraftingSettings,
     openImageAdjust,
     openHatchEdit,
+    openField,
     openDataExtraction,
     openQuickProperties,
     openLayerWalk,
@@ -770,6 +784,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
       case 'draftingSettings': openDraftingSettings(); break;
       case 'imageAdjust': openImageAdjust(); break;
       case 'hatchEdit': openHatchEdit(); break;
+      case 'field': openField(); break;
       case 'dataExtraction': openDataExtraction(); break;
       case 'quickProperties': openQuickProperties(); break;
       case 'layerWalk': openLayerWalk(); break;
@@ -885,6 +900,7 @@ export function useLocalSelectors(host: LocalSelectorHost): (text: string, fromI
     openClassicPanel,
     openDraftingSettings,
     openHatchEdit,
+    openField,
     openDataExtraction,
     openBlockAttributeManager,
     openEnhancedAttributeEditor,

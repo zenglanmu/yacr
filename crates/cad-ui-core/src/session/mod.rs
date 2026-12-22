@@ -92,6 +92,7 @@ mod bim_export;
 mod bom_export;
 mod data_extraction;
 mod exportpdf;
+mod field_arguments;
 mod paint_arguments;
 mod protractor_arguments;
 mod publish;

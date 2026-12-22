@@ -40,6 +40,7 @@ import {
   closeDraftingSettings,
   closeImageAdjust,
   closeHatchEdit,
+  closeField,
   closeDataExtraction,
   closeLayerWalk,
   closeMaterialsBrowser,
@@ -93,6 +94,7 @@ import { AttributeDefinitionDialog } from './AttributeDefinitionDialog.tsx';
 import { DraftingSettingsDialog } from './DraftingSettingsDialog.tsx';
 import { ImageAdjustDialog } from './ImageAdjustDialog.tsx';
 import { HatchEditDialog } from './HatchEditDialog.tsx';
+import { FieldDialog } from './FieldDialog.tsx';
 import { DataExtractionDialog } from './DataExtractionDialog.tsx';
 import { LayerWalkDialog } from './LayerWalkDialog.tsx';
 import { MaterialsBrowserDialog } from './MaterialsBrowserDialog.tsx';
@@ -167,6 +169,7 @@ export function ChromeSurfaces() {
       {state.draftingSettings ? <DraftingSettingsDialog onClose={closeDraftingSettings} /> : null}
       {state.imageAdjust ? <ImageAdjustDialog onClose={closeImageAdjust} /> : null}
       {state.hatchEdit ? <HatchEditDialog onClose={closeHatchEdit} /> : null}
+      {state.field ? <FieldDialog onClose={closeField} /> : null}
       {state.dataExtraction ? <DataExtractionDialog onClose={closeDataExtraction} /> : null}
       {state.layerWalk ? <LayerWalkDialog onClose={closeLayerWalk} /> : null}
       {state.purge ? <PurgeDialog onClose={closePurge} /> : null}

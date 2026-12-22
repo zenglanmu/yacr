@@ -73,6 +73,13 @@ export interface ChromeSurfaceState {
    * the bare token opens this surface. The dialog assembles the typed line.
    */
   readonly dataExtraction: boolean;
+  /**
+   * The Field dialog (bare `FIELD`).
+   *
+   * Every argument form (`FIELD DATE Date …`, `FIELD DOCUMENT Title …`) stays
+   * the host's typed creation line, so only the bare token opens this surface.
+   */
+  readonly field: boolean;
   /** The Dimension Style Manager dialog (bare `DIMSTYLE`). */
   readonly dimensionStyle: boolean;
   /** The Multileader Style Manager dialog (bare MLEADERSTYLE). */
@@ -226,6 +233,7 @@ const CLOSED: ChromeSurfaceState = Object.freeze({
   imageAdjust: false,
   hatchEdit: false,
   dataExtraction: false,
+  field: false,
   dimensionStyle: false,
   multileaderStyle: false,
   textStyle: false,
@@ -408,6 +416,17 @@ export function openDataExtraction(): void {
 export function closeDataExtraction(): void {
   if (!state.dataExtraction) return;
   publish({ ...state, dataExtraction: false });
+}
+
+/** Open the Field dialog, closing other chrome floats. */
+export function openField(): void {
+  publish({ ...CLOSED, field: true, quickViewRevision: state.quickViewRevision });
+}
+
+/** Close the Field dialog; already closed is a success. */
+export function closeField(): void {
+  if (!state.field) return;
+  publish({ ...state, field: false });
 }
 
 /** Open the Dimension Style Manager, closing other chrome floats. */

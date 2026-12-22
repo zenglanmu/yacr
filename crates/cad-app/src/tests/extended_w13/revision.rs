@@ -42,7 +42,7 @@ pub(crate) fn convertpoly_reports_the_single_representation() {
         .iter()
         .any(|row| row.code == "convertpoly.single_representation"));
 }
-pub(crate) const REFUSALS: [(ExtendedCommandId, &str); 15] = [
+pub(crate) const REFUSALS: [(ExtendedCommandId, &str); 14] = [
     (
         ExtendedCommandId::PlotStyleList,
         "plotstyle.unsupported: named plot styles are not implemented (no CTB/STB table)",
@@ -81,12 +81,6 @@ pub(crate) const REFUSALS: [(ExtendedCommandId, &str); 15] = [
     (
         ExtendedCommandId::TableInsert,
         "tinsert.unsupported: no block-in-cell creation is implemented",
-    ),
-    (
-        ExtendedCommandId::Field,
-        "field.unsupported: FIELD creation and the Field dialog are not modeled; fields are \
-imported from DXF/DWG TEXT/MTEXT hosts and updated manually with UPDATEFIELD \
-(automatic FIELDEVAL/FIELDDISPLAY is not modeled)",
     ),
     (
         ExtendedCommandId::RText,
@@ -226,22 +220,16 @@ fn field_row(text: &str, evaluator: &str, code: &str) -> cad_domain::FieldRow {
     .expect("the field row is valid")
 }
 
-/// `FIELD` creation and `COUNTFIELD` stay named refusals: fields are imported
-/// from DXF/DWG TEXT/MTEXT hosts and updated manually, never created here.
+/// `COUNTFIELD` stays a named refusal: this build has no object-count field
+/// evaluation or update model. (`FIELD` creation moved to the real `app_field`
+/// write; its contract lives in `tests/field_create.rs`.)
 #[test]
-pub(crate) fn field_and_countfield_stay_named_refusals() {
-    for (ext, expected) in [
-        (
-            ExtendedCommandId::Field,
-            "field.unsupported: FIELD creation and the Field dialog are not modeled; fields are \
-imported from DXF/DWG TEXT/MTEXT hosts and updated manually with UPDATEFIELD \
-(automatic FIELDEVAL/FIELDDISPLAY is not modeled)",
-        ),
-        (
-            ExtendedCommandId::Refusal(RefusalId::Countfield),
-            "countfield.unsupported: fields are imported as static text only; this build has no object-count field evaluation or update model",
-        ),
-    ] {
+pub(crate) fn countfield_stays_a_named_refusal() {
+    for (ext, expected) in [(
+        ExtendedCommandId::Refusal(RefusalId::Countfield),
+        "countfield.unsupported: fields are imported as static text only; this build has no \
+         object-count field evaluation or update model",
+    )] {
         let (mut app, mut session) = application_with_document();
         let before = revision(&app);
         let error = execute(&mut app, &mut session, ext).expect_err("a refusal never succeeds");

@@ -42,11 +42,12 @@ pub(crate) fn write_fields(
     handles: &BTreeMap<EntityId, Handle>,
     report: &mut ExportReport,
 ) -> usize {
-    if database.fields().is_empty() {
+    let fields = database.fields();
+    if fields.is_empty() {
         return 0;
     }
     let mut written = 0usize;
-    for (entity_id, row) in database.fields() {
+    for (entity_id, row) in &fields {
         let Some(stored) = database.entity(*entity_id) else {
             drop_field(
                 report,

@@ -224,6 +224,7 @@ mod polar_tracking;
 // The 2026-11-07 extras batch contract tests.
 mod extra_reports;
 mod extras;
+mod field_create;
 mod extras_ibl;
 mod extras_vscurrent;
 mod find_include;

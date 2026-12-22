@@ -1,11 +1,10 @@
-// Field command hints state both the stable refusal code and the real
-// static-import boundary (no field model, evaluation or update).
+// The remaining field-family refusals keep their stable code boundary, and the
+// FIELD command describes the real supported creation subset.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readCatalog } from './helpers.ts';
 
 const CODES: [string, string][] = [
-  ['draw.kind.field.hint', 'field.unsupported:'],
   ['draw.kind.updatefield.hint', 'updatefield.unsupported:'],
   ['draw.kind.countfield.hint', 'countfield.unsupported:'],
 ];
@@ -25,4 +24,25 @@ test('field hints keep the stable refusal code and the static-import boundary', 
     assert.doesNotMatch(en[key], /AutoCAD|2024/, key);
     assert.doesNotMatch(zh[key], /AutoCAD|2024/, key);
   }
+});
+
+test('the FIELD command advertises the real supported creation subset', async () => {
+  const en = await readCatalog('en');
+  const zh = await readCatalog('zh-CN');
+  assert.equal(en['draw.kind.field'], 'Field');
+  assert.equal(zh['draw.kind.field'], '字段');
+  const enHint = en['draw.kind.field.hint'];
+  const zhHint = zh['draw.kind.field.hint'];
+  for (const hint of [enHint, zhHint]) {
+    assert.ok(hint.includes('FIELD <DATE|DOCUMENT> <name>'), hint);
+    assert.doesNotMatch(hint, /not implemented|not modeled|具名拒绝|未实现|未建模/i);
+    assert.doesNotMatch(hint, /AutoCAD|2024/);
+  }
+  for (const word of ['Date', 'Title', 'Author', 'Subject', 'Keywords', 'Comments']) {
+    assert.ok(enHint.includes(word), word);
+  }
+  for (const word of ['日期', '标题', '作者', '主题', '关键字', '备注']) {
+    assert.ok(zhHint.includes(word), word);
+  }
+  assert.ok(zhHint.includes('字段对话框'));
 });
