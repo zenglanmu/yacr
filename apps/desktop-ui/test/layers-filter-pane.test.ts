@@ -55,6 +55,18 @@ test('the filter pane lists the official predefined filters first, then state an
   assert.ok(zh['layers.filters.title'].trim() && en['layers.filters.title'].trim());
   assert.ok(zh['layers.filters.toggle'].trim() && en['layers.filters.toggle'].trim());
   assert.ok(zh['layers.filters.state_group'].trim() && en['layers.filters.state_group'].trim());
+  // The pane's visible copy stays short and free of development wording.
+  const devTone = /auto\s*cad|2024|this build|not model|placeholder|pending|\bhost\b|本构建|宿主|未建模|待实现/i;
+  for (const [key, value] of Object.entries(en)) {
+    if (!key.startsWith('layers.filters.') && !key.startsWith('layers.filter.')) continue;
+    assert.equal(devTone.test(value), false, `${key}: ${value}`);
+    assert.ok(value.length <= 80, `${key} stays short`);
+  }
+  for (const [key, value] of Object.entries(zh)) {
+    if (!key.startsWith('layers.filters.') && !key.startsWith('layers.filter.')) continue;
+    assert.equal(devTone.test(value), false, `${key}: ${value}`);
+    assert.ok(value.length <= 40, `${key} stays short`);
+  }
 });
 
 test('New Property Filter opens the Layer Filter Properties dialog while New Group Filter stays pending', async () => {

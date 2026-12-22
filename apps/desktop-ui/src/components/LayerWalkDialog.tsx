@@ -568,7 +568,6 @@ export function LayerWalkDialog({ onClose }: LayerWalkDialogProps) {
             <IconButton icon="close" size="xs" label={t('dialog.options.close')} onClick={() => { void requestClose(); }} />
           </header>
           <div className="layer-walk__body">
-            <p className="layer-walk__hint">{t('layer_walk.hint')}</p>
             <div className="layer-walk__meta">
               <span>{t('layer_walk.current_layer', { name: state.active ?? '—' })}</span>
               <span>{t('layer_walk.override_count', { count: state.overridden })}</span>
@@ -616,7 +615,7 @@ export function LayerWalkDialog({ onClose }: LayerWalkDialogProps) {
                   placeholder={t('layer_walk.filter_placeholder')}
                   aria-label={t('layer_walk.filter_input')}
                   aria-invalid={filterInvalid || undefined}
-                  aria-describedby="layer-walk-filter-hint"
+                  title={t('layer_walk.filter_hint')}
                   autoComplete="off"
                   spellCheck={false}
                   disabled={busy || !ready}
@@ -626,9 +625,6 @@ export function LayerWalkDialog({ onClose }: LayerWalkDialogProps) {
               {filterInvalid ? (
                 <p className="layer-walk__filter-invalid" role="alert">{t('layer_walk.filter_invalid')}</p>
               ) : null}
-              <p id="layer-walk-filter-hint" className="layer-walk__filter-hint">
-                {t('layer_walk.filter_hint')}
-              </p>
               {savedFilters.length > 0 ? (
                 <div
                   className="layer-walk__filter-list"
@@ -739,7 +735,6 @@ export function LayerWalkDialog({ onClose }: LayerWalkDialogProps) {
                 disabled
                 data-pending="true"
                 title={t('layer_walk.select_objects_pending')}
-                aria-describedby="layer-walk-pending-note"
               >
                 {t('layer_walk.select_objects')}
               </Button>
@@ -760,9 +755,6 @@ export function LayerWalkDialog({ onClose }: LayerWalkDialogProps) {
                 </div>
               </div>
             ) : null}
-            <p id="layer-walk-pending-note" className="layer-walk__pending-note" data-pending="true">
-              {t('layer_walk.pending_placeholders')}
-            </p>
             {inspectLayer !== null ? (
               <section
                 className="layer-walk__inspect"
@@ -820,13 +812,12 @@ export function LayerWalkDialog({ onClose }: LayerWalkDialogProps) {
                     </div>
                   ))}
                 </dl>
-                <p className="layer-walk__inspect-hint">{t('layer_walk.inspect_hint')}</p>
               </section>
             ) : null}
             {!ready ? (
               <p className="layer-walk__notice" role="status">
                 {state.phase === 'waiting'
-                  ? t('host.poll_not_ready')
+                  ? t('layers.gallery.loading')
                   : state.phase === 'error'
                     ? t('layers.read_failed', { reason: state.error ?? '' })
                     : t('dialog.options.loading')}
@@ -921,6 +912,7 @@ export function LayerWalkDialog({ onClose }: LayerWalkDialogProps) {
               iconSize={14}
               disabled={!canApply}
               aria-busy={busy || undefined}
+              title={t('layer_walk.hint')}
               onClick={() => { void apply(); }}
             >
               {t('layer_walk.apply')}

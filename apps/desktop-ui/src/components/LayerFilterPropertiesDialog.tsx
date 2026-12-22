@@ -7,7 +7,8 @@
 // name` text field, the `Filter definition` line list (Property / Operator /
 // Value columns plus row add/remove buttons), the `Filter preview` grid and
 // `Named Filters` (Current select, Save As..., Delete Current Filter List),
-// then OK / Cancel / Help. Help stays disabled with a pending sentence.
+// then OK / Cancel / Help. Help stays disabled with a short unavailable title;
+// the session-only scope is announced through the dialog's accessible note.
 //
 // Semantics: conditions inside one definition line are ANDed; separate lines
 // are ORed. The preview and the Filters pane both evaluate the same pure
@@ -16,7 +17,7 @@
 //
 // User filters live in the session-only store (`sharedUserFilterStore()`),
 // which never calls the host or persists to `.ymodel`; the dialog says so in
-// its session note. OK creates or updates and closes, Cancel/Escape/backdrop
+// its accessible session note. OK creates or updates and closes, Cancel/Escape/backdrop
 // close without saving, Save As... creates another named filter in the
 // session, and Delete Current Filter List removes the loaded session filter.
 //
@@ -317,7 +318,6 @@ export function LayerFilterPropertiesDialog({
             <h3 id="layer-filter-properties-definition-label" className="layer-filter-props__label">
               {t('layers.filter_props.filter_definition')}
             </h3>
-            <p className="layer-filter-props__semantics">{t('layers.filter_props.semantics')}</p>
             <div className="layer-filter-props__grid-wrap">
               <table
                 className="layer-filter-props__grid layer-filter-props__grid--definition"

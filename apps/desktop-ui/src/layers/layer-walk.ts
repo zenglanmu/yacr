@@ -300,7 +300,7 @@ export const LAYER_WALK_MENU_ORDER: readonly string[] = Object.freeze([
   LAYER_WALK_MENU_IDS.deleteCurrentFilter,
 ]);
 
-/** Entries the host has no model for: always disabled with a pending sentence. */
+/** Entries the host has no model for: empty because all twelve entries are real. */
 export const LAYER_WALK_MENU_PENDING_IDS: readonly string[] = Object.freeze([]);
 
 export interface LayerWalkMenuContext {
@@ -321,16 +321,6 @@ export interface LayerWalkMenuContext {
 
 function walkMenuItem(id: string, enabled: boolean): ContextMenuItem {
   return { id, key: id, command: null, enabled };
-}
-
-function walkPendingItem(id: string): ContextMenuItem {
-  return {
-    id,
-    key: id,
-    command: null,
-    enabled: false,
-    pendingKey: id.replace('.menu.', '.menu.pending.'),
-  };
 }
 
 /**
@@ -399,12 +389,6 @@ export function layerWalkContextMenu(context: LayerWalkMenuContext = {}): Contex
       ],
     },
   ];
-  if (LAYER_WALK_MENU_PENDING_IDS.length > 0) {
-    sections.push({
-      id: 'layer_walk.menu.pending',
-      items: LAYER_WALK_MENU_PENDING_IDS.map(walkPendingItem),
-    });
-  }
   return {
     sections,
   };

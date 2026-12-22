@@ -410,12 +410,14 @@ test('the row-menu copy names the real reason and the VP column limits honestly'
     assert.equal(key in en, false, `en drops stale ${key}`);
     assert.equal(key in zh, false, `zh-CN drops stale ${key}`);
   }
-  // The filter-list sentence distinguishes the modelled row freeze from the
-  // unmodelled per-viewport attribute columns.
-  assert.match(en['layers.filter_menu.pending.viewport'], /Layer Properties Manager row menu/i);
-  assert.match(en['layers.filter_menu.pending.viewport'], /colour, linetype, lineweight, transparency and plot style/i);
-  assert.match(zh['layers.filter_menu.pending.viewport'], /图层面板行菜单/);
-  assert.match(zh['layers.filter_menu.pending.viewport'], /颜色、线型、线宽、透明度与打印样式/);
+  // The filter-list sentence is a short neutral unavailable notice; the
+  // per-viewport attribute columns keep their own short notice.
+  assert.match(en['layers.filter_menu.pending.viewport'], /not available/i);
+  assert.equal(/Layer Properties Manager|colour|linetype|host|this build/i.test(
+    en['layers.filter_menu.pending.viewport'],
+  ), false);
+  assert.match(zh['layers.filter_menu.pending.viewport'], /不支持|不可用/);
+  assert.equal(/图层面板|颜色|线型|宿主|本构建/.test(zh['layers.filter_menu.pending.viewport']), false);
   assert.match(en['layers.columns.pending.viewport_columns'], /colour, linetype, lineweight, transparency and plot-style/i);
   assert.match(en['layers.columns.pending.new_vp_freeze'], /default-for-new-viewports/i);
   // The remove confirmation states the broad scope and never touches the global table.
