@@ -90,6 +90,13 @@ export interface RibbonMenuBarProps {
    * added — so other domains and the default AutoCAD menus keep their DOM.
    */
   readonly menuShortcut?: (item: RibbonItem) => string | undefined;
+  /**
+   * Optional dynamic-label resolver for menu rows (the concept Default Tray
+   * submenu's Show/Hide row). Returning `undefined` leaves the row's catalog
+   * label untouched; other domains pass nothing, so their rows and timing are
+   * unchanged.
+   */
+  readonly menuLabel?: (item: RibbonItem) => string | undefined;
 }
 
 export function RibbonMenuBar({
@@ -99,6 +106,7 @@ export function RibbonMenuBar({
   labelKey = 'ribbon.menubar_label',
   menuChecked,
   menuShortcut,
+  menuLabel,
 }: RibbonMenuBarProps) {
   const { t } = useI18n();
   const shell = useShell();
@@ -106,7 +114,7 @@ export function RibbonMenuBar({
   const [state, setState] = useState<MenubarState | null>(null);
   const ribbonTabMenu = useRibbonTabContextMenu(showExpand);
 
-  const levels = state ? levelViews(shell, tabs, state.tab, state.path, menuChecked, menuShortcut) : [];
+  const levels = state ? levelViews(shell, tabs, state.tab, state.path, menuChecked, menuShortcut, menuLabel) : [];
   // The keyboard listener is registered once per open state change; this ref is
   // how it reads the current rows without listing them in the effect deps (they
   // are rebuilt on every render, and re-registering per render would be churn).
@@ -153,7 +161,7 @@ export function RibbonMenuBar({
     cancelHover();
     const tab = tabs[tabIndex];
     if (!tab) return;
-    const rows = tabViews(shell, ribbonMenuEntriesFor(tab, shell.palettesAvailable), 0, menuChecked, menuShortcut);
+    const rows = tabViews(shell, ribbonMenuEntriesFor(tab, shell.palettesAvailable), 0, menuChecked, menuShortcut, menuLabel);
     setState({
       tab: tabIndex,
       anchors: [rectOf(node)],
@@ -238,7 +246,7 @@ export function RibbonMenuBar({
     cancelHover();
     const view = levels[depth]?.[index];
     if (!view?.hasSubmenu) return;
-    const rows = view.children.map((row, position) => itemView(shell, row, depth + 1, position, false, menuChecked, menuShortcut));
+    const rows = view.children.map((row, position) => itemView(shell, row, depth + 1, position, false, menuChecked, menuShortcut, menuLabel));
     const rowNode = typeof document === 'undefined' ? null : document.getElementById(view.id);
     // A flyout abuts the **surface** it springs from, never the row inside it:
     // the row ends inside the parent's padding, so a row-anchored flyout would
@@ -372,7 +380,7 @@ export function RibbonMenuBar({
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the handlers read the current render's shell/levels through closures and `levelsRef`
-  }, [state, shell, t, menuChecked, menuShortcut]);
+  }, [state, shell, t, menuChecked, menuShortcut, menuLabel]);
 
   // Dismissal: a press outside the menubar and its overlays, a window blur, or a
   // resize. The press is never prevented, so it still does whatever it would
@@ -478,7 +486,10 @@ export function RibbonMenuBar({
             depth={depth}
             label={label}
             activeId={rows[activeIndex]?.id}
-            rowsKey={rows.map(row => (row.shortcut === undefined ? row.id : `${row.id}:${row.shortcut}`)).join(',')}
+            rowsKey={rows.map(row => {
+              const id = row.shortcut === undefined ? row.id : `${row.id}:${row.shortcut}`;
+              return row.label === undefined ? id : `${id}|${row.label}`;
+            }).join(',')}
             maxHeight={maxHeight}
             takeFocus={depth === levels.length - 1}
             rows={rows}

@@ -45,7 +45,7 @@ export interface RowView {
   readonly kind: 'caption' | 'item' | 'panel';
   /** The catalog key of the label (item label, panel title, or caption). */
   readonly labelKey: string;
-  /** Literal text from a plugin contribution; wins over `labelKey`. */
+  /** Literal text (plugin contribution or dynamic resolver); wins over `labelKey`. */
   readonly label?: string;
   readonly item?: RibbonItem;
   /** Rows this row opens, when it is a submenu parent. */
@@ -96,15 +96,17 @@ export function itemView(
   startsGroup = false,
   menuChecked?: (item: RibbonItem) => boolean | undefined,
   menuShortcut?: (item: RibbonItem) => string | undefined,
+  menuLabel?: (item: RibbonItem) => string | undefined,
 ): RowView {
   const hasSubmenu = row.children.length > 0;
   const checked = menuChecked?.(row.item);
   const shortcut = menuShortcut?.(row.item);
+  const label = row.item.label ?? menuLabel?.(row.item);
   return {
     id: rowId(depth, index),
     kind: 'item',
     labelKey: row.item.labelKey,
-    ...(row.item.label === undefined ? {} : { label: row.item.label }),
+    ...(label === undefined ? {} : { label }),
     item: row.item,
     children: row.children,
     // A submenu parent stays operable even when its own command is refused: the
@@ -131,16 +133,17 @@ export function levelViews(
   path: readonly number[],
   menuChecked?: (item: RibbonItem) => boolean | undefined,
   menuShortcut?: (item: RibbonItem) => string | undefined,
+  menuLabel?: (item: RibbonItem) => string | undefined,
 ): RowView[][] {
   const tab = tabs[tabIndex];
   if (!tab) return [];
   const entries = ribbonMenuEntriesFor(tab, shell.palettesAvailable);
-  const levels: RowView[][] = [tabViews(shell, entries, 0, menuChecked, menuShortcut)];
+  const levels: RowView[][] = [tabViews(shell, entries, 0, menuChecked, menuShortcut, menuLabel)];
   for (const index of path) {
     const view = levels[levels.length - 1][index];
     if (!view?.hasSubmenu) break;
     const depth = levels.length;
-    levels.push(view.children.map((row, position) => itemView(shell, row, depth, position, false, menuChecked, menuShortcut)));
+    levels.push(view.children.map((row, position) => itemView(shell, row, depth, position, false, menuChecked, menuShortcut, menuLabel)));
   }
   return levels;
 }
@@ -158,6 +161,7 @@ export function tabViews(
   depth: number,
   menuChecked?: (item: RibbonItem) => boolean | undefined,
   menuShortcut?: (item: RibbonItem) => string | undefined,
+  menuLabel?: (item: RibbonItem) => string | undefined,
 ): RowView[] {
   const views: RowView[] = [];
   entries.forEach((entry, entryIndex) => {
@@ -192,7 +196,7 @@ export function tabViews(
     }
     entry.rows.forEach((row, position) => {
       const startsGroup = !entry.caption && position === 0 && views.length > 0;
-      views.push(itemView(shell, row, depth, views.length, startsGroup, menuChecked, menuShortcut));
+      views.push(itemView(shell, row, depth, views.length, startsGroup, menuChecked, menuShortcut, menuLabel));
     });
   });
   return views;

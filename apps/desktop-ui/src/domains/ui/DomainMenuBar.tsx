@@ -5,14 +5,14 @@
 // placement, refusal copy and dispatch) instead of a second implementation for
 // SketchUp-style menus. A profile with no `menu` slot draws nothing.
 import React, { useSyncExternalStore } from 'react';
-import { useShell } from '../../context.ts';
+import { useI18n, useShell } from '../../context.ts';
 import { RibbonMenuBar } from '../../components/RibbonMenuBar.tsx';
 import { currentDomain, domainStoreSnapshot, subscribeDomainStore } from '../store.ts';
 import {
   conceptTrayLayoutSnapshot,
   subscribeConceptTrayLayout,
 } from '../concept/tray-layout.ts';
-import { conceptTrayMenuChecked } from '../concept/tray-menu.ts';
+import { conceptTrayMenuChecked, conceptTrayMenuLabel } from '../concept/tray-menu.ts';
 import {
   EMPTY_CONCEPT_SHORTCUT_OVERRIDES,
   itemShortcutLabel,
@@ -40,6 +40,7 @@ function conceptMenuShortcut(
 
 export function DomainMenuBar() {
   const shell = useShell();
+  const { t } = useI18n();
   const domain = currentDomain(shell.status);
   const layout = useDomainUi(domain);
   // The Default Tray submenu's checkmarks read the live chrome-local stores:
@@ -64,6 +65,7 @@ export function DomainMenuBar() {
         labelKey="domain.menu_label"
         menuChecked={domain === 'concept' ? conceptTrayMenuChecked : undefined}
         menuShortcut={domain === 'concept' ? conceptMenuShortcut(overrides) : undefined}
+        menuLabel={domain === 'concept' ? conceptTrayMenuLabel(t) : undefined}
       />
     </div>
   );

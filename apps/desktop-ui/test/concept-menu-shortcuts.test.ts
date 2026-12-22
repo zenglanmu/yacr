@@ -148,10 +148,10 @@ test('the shared menu model threads the shortcut resolver through every level', 
   const bar = await readModule('components/RibbonMenuBar.tsx');
   assert.ok(bar.includes('readonly menuShortcut?: (item: RibbonItem) => string | undefined;'));
   assert.ok(bar.includes('menuShortcut,'));
-  assert.ok(bar.includes('levelViews(shell, tabs, state.tab, state.path, menuChecked, menuShortcut)'));
-  assert.ok(bar.includes('tabViews(shell, ribbonMenuEntriesFor(tab, shell.palettesAvailable), 0, menuChecked, menuShortcut)'));
-  assert.ok(bar.includes('itemView(shell, row, depth + 1, position, false, menuChecked, menuShortcut)'));
-  assert.ok(bar.includes('[state, shell, t, menuChecked, menuShortcut]'));
+  assert.ok(bar.includes('levelViews(shell, tabs, state.tab, state.path, menuChecked, menuShortcut, menuLabel)'));
+  assert.ok(bar.includes('tabViews(shell, ribbonMenuEntriesFor(tab, shell.palettesAvailable), 0, menuChecked, menuShortcut, menuLabel)'));
+  assert.ok(bar.includes('itemView(shell, row, depth + 1, position, false, menuChecked, menuShortcut, menuLabel)'));
+  assert.ok(bar.includes('[state, shell, t, menuChecked, menuShortcut, menuLabel]'));
   // A shorter label widening to a chord must trigger a fresh placement measure.
   assert.ok(bar.includes('row.shortcut === undefined ? row.id : `${row.id}:${row.shortcut}`'));
 
@@ -159,9 +159,9 @@ test('the shared menu model threads the shortcut resolver through every level', 
   assert.ok(views.includes('readonly shortcut?: string;'));
   assert.ok(views.includes('const shortcut = menuShortcut?.(row.item);'));
   assert.ok(views.includes("...(shortcut === undefined || shortcut === '' ? {} : { shortcut }),"));
-  assert.ok(views.includes('itemView(shell, row, depth, position, false, menuChecked, menuShortcut)'));
-  assert.ok(views.includes('itemView(shell, row, depth, views.length, startsGroup, menuChecked, menuShortcut)'));
-  assert.ok(views.includes('tabViews(shell, entries, 0, menuChecked, menuShortcut)'));
+  assert.ok(views.includes('itemView(shell, row, depth, position, false, menuChecked, menuShortcut, menuLabel)'));
+  assert.ok(views.includes('itemView(shell, row, depth, views.length, startsGroup, menuChecked, menuShortcut, menuLabel)'));
+  assert.ok(views.includes('tabViews(shell, entries, 0, menuChecked, menuShortcut, menuLabel)'));
   // The resolver is asked in `itemView` only: caption and panel rows never call it.
   assert.equal((views.match(/menuShortcut\?\.\(/g) ?? []).length, 1);
 });
