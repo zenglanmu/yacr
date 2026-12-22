@@ -228,7 +228,23 @@ test('the panel keeps every component action on the existing command path', asyn
   assert.match(source, /shell\.canCommand\('MAKEUNIQUE'\)/);
   assert.match(source, /shell\.canCommand\('REPLACECOMPONENT'\)/);
   assert.match(source, /shell\.canCommand\('EXPLODE'\)/);
-  assert.match(source, /shell\.submitCommand\(insertCommand\)/);
+  // The Insert button, row double-click and Enter/Space share one handler,
+  // and that handler is the only place the panel submits the INSERT command.
+  assert.match(source, /const insertComponent = \(command: string \| null\) => \{/);
+  assert.match(source, /void shell\.submitCommand\(command\)\.catch/);
+  assert.equal(
+    (source.match(/shell\.submitCommand\(command\)/g) ?? []).length,
+    1,
+    'one shared Insert submission path',
+  );
+  assert.equal(
+    (source.match(/insertComponent\(insertCommand\)/g) ?? []).length,
+    3,
+    'the Insert button, double-click and Enter/Space call the same handler',
+  );
+  assert.match(source, /onClick=\{\(\) => insertComponent\(insertCommand\)\}/);
+  assert.match(source, /onDoubleClick=\{event => \{[\s\S]*?insertComponent\(insertCommand\);/);
+  assert.match(source, /onKeyDown=\{event => \{[\s\S]*?insertComponent\(insertCommand\);/);
   assert.match(source, /shell\.runCommand\(defineCommand\)/);
   assert.match(source, /shell\.runCommand\(componentMakeUniqueCommand\(\)\)/);
   assert.match(source, /shell\.submitCommand\(componentExplodeCommand\(\)\)/);
