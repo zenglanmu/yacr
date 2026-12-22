@@ -201,6 +201,14 @@ pub fn status_value(facts: &StatusFacts<'_>) -> Value {
 /// The read-only command names the viewer publishes to the chrome.
 pub const VIEWER_COMMANDS: &[&str] = &["FIT", "ZOOMIN", "ZOOMOUT"];
 
+/// The stable refusal of the local file picker on the read-only viewer.
+///
+/// A page has no local file chooser. The marker matches the shared
+/// `unsupported-runtime: pick_file` so the XREF Attach dialog shows the same
+/// refusal it would get from a native carrier without a picker (the viewer
+/// feature does not link `cad-ui-core`, so the literal is pinned here).
+pub const VIEWER_PICK_FILE_REFUSAL: &str = "unsupported-runtime: pick_file";
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -316,5 +324,10 @@ mod tests {
         assert_eq!(VIEWER_COMMANDS, &["FIT", "ZOOMIN", "ZOOMOUT"]);
         assert!(!VIEWER_COMMANDS.contains(&"LINE"));
         assert!(!VIEWER_COMMANDS.contains(&"ERASE"));
+        // The local file picker is refused by the shared marker, not by the
+        // generic "no such wire command" sentence: the XREF Attach chrome keys on
+        // the prefix and must tell "cannot pick here" from a transport bug.
+        assert_eq!(VIEWER_PICK_FILE_REFUSAL, "unsupported-runtime: pick_file");
+        assert!(VIEWER_PICK_FILE_REFUSAL.starts_with("unsupported-runtime: "));
     }
 }

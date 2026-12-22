@@ -261,6 +261,10 @@ fn dispatch_invoke(name: &str, args_json: &str) -> Result<Value, String> {
         "cad_command_aliases" => Ok(json!([])),
         "cad_app_version" => Ok(json!(env!("CARGO_PKG_VERSION"))),
         "cad_api_status" => Err("unsupported-runtime: cad_api_status".to_string()),
+        // The local file chooser (`cad_pick_file`, XREF Attach Browse): a page
+        // has no local file chooser, so answer the stable capability marker
+        // instead of the generic viewer sentence and never a `null`.
+        "cad_pick_file" => Err(super::status::VIEWER_PICK_FILE_REFUSAL.to_string()),
         "cad_command" => {
             let args = args_value(args_json)?;
             let command = args

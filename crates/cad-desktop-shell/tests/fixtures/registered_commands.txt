@@ -27,6 +27,7 @@ cad_orbit
 cad_outliner
 cad_overlays
 cad_param_list
+cad_pick_file
 cad_pick_directory
 cad_recent_files
 cad_recovery_files

@@ -311,6 +311,15 @@ pub struct Shared {
     /// stable `unsupported-runtime: pick_directory` marker instead of a `null`
     /// that would read as "the user cancelled".
     pub directory_picker: Option<Arc<crate::directory::DirectoryPicker>>,
+    /// The native file picker (see [`crate::file_pick::FilePicker`]).
+    ///
+    /// A carrier with a local file chooser installs one during startup; the
+    /// `cad_pick_file` command then starts a worker and the owner tick drains the
+    /// pending slot. Every other carrier (`dom-canvas`, and the native carriers
+    /// that have not wired one yet) keeps `None` and refuses with the stable
+    /// `unsupported-runtime: pick_file` marker instead of a `null` that would read
+    /// as "the user cancelled".
+    pub file_picker: Option<Arc<crate::file_pick::FilePicker>>,
     /// The WebView vendor-decoding pass (pending → records → apply). Host
     /// transport state, not document state: it carries a token and bounded
     /// diagnostics, never geometry or a second `cad-db`.

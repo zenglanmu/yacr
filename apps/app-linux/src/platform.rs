@@ -17,6 +17,10 @@
 //! * [`directory`] — the Options > Files folder chooser: a blocking XDG-portal
 //!   single-directory pick that `cad-desktop-shell::directory::DirectoryPicker`
 //!   runs on its worker thread (no frame-loop blocking).
+//! * [`file_pick`] — the local file chooser (`cad_pick_file`, XREF Attach
+//!   Browse): a blocking XDG-portal single-file pick with an optional title and
+//!   extension filter that `cad-desktop-shell::file_pick::FilePicker` runs on its
+//!   worker thread.
 //! * [`ReactConfigStore`] — [`ConfigStore`]: std-fs config/preference loading
 //!   (`Absent` vs `Unreadable` distinguished) and atomic preference persistence,
 //!   or an explicit `Unsupported` when no durable path is configured.
@@ -45,11 +49,14 @@ use cad_ui_core::i18n::MessageSource;
 
 #[path = "platform/directory.rs"]
 pub mod directory;
+#[path = "platform/file_pick.rs"]
+pub mod file_pick;
 
 #[path = "platform/save.rs"]
 mod save;
 
 pub use directory::portal_pick_directory;
+pub use file_pick::portal_pick_file;
 pub use save::{SaveChooser, UseSaveDialogLabels};
 
 mod backend_preference_from_json;

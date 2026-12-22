@@ -222,6 +222,9 @@ pub(super) fn apply_batch(
         // call. It needs no session (a pick can happen with no document open), so
         // it runs outside the `CAD.with` block.
         cad_desktop_shell::state::drain_directory_pick(shared);
+        // The local file chooser (`cad_pick_file`) publishes one terminal the
+        // same way; it also needs no session.
+        cad_desktop_shell::state::drain_file_pick(shared);
 
         let inputs_us = inputs_started.elapsed().as_micros();
         // One owner-thread tick (host file/open/save/metrics/preparation + pump).

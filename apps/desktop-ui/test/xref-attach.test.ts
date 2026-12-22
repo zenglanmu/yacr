@@ -626,7 +626,20 @@ test('both panels wire the Attach dialog and every action list is live', async (
   assert.ok(dialog.includes("t('references.attach.path_label')"));
   assert.ok(dialog.includes("t('references.attach.path_hint')"));
   assert.ok(dialog.includes("t('references.attach.browse_label')"));
-  assert.ok(dialog.includes("t('references.attach.browse_reason')"));
+  assert.ok(dialog.includes("t('references.attach.browse_title')"));
+  assert.ok(dialog.includes("t('references.attach.browse_unavailable')"));
+  assert.ok(dialog.includes("import { invoke } from '../host/invoke.ts';"),
+    'the dialog uses the one transport seam for the file picker');
+  assert.ok(dialog.includes('canPickFile(shell)'), 'the carrier gate is the reported surface mode');
+  assert.ok(dialog.includes('pickFile(invoke, {'), 'Browse calls the shared helper');
+  assert.ok(dialog.includes("title: t('references.attach.browse_title')"));
+  assert.ok(dialog.includes("extensions: ['dwg', 'dxf']"));
+  assert.ok(dialog.includes('onPathChange(picked)'), 'a chosen path fills the path field');
+  assert.ok(dialog.includes('disabled={submitting || browsing || !canPick}'),
+    'Browse is disabled while submitting/browsing and on a carrier without a picker');
+  assert.ok(dialog.includes('{browseError !== null ?'),
+    'a picker refusal is shown locally, not treated as a cancel');
+  assert.ok(dialog.includes('<p className="xref-detach__error" role="alert">{browseError}</p>'));
   assert.ok(dialog.includes("t('references.attach.preview_group')"));
   assert.ok(dialog.includes("t('references.attach.preview_reason')"));
   assert.ok(dialog.includes("t('references.attach.type_label')"));
@@ -710,7 +723,12 @@ test('both panels wire the Attach dialog and every action list is live', async (
   assert.ok(dialog.includes(": t('references.attach.show_details')"));
   assert.ok(dialog.includes("failure.kind === 'host' ? failure.detail : t(failure.key, failure.params)"),
     'host refusal prose is rendered as-is');
-  assert.equal(dialog.includes('invoke('), false, 'the dialog dispatches only through the controller');
+  assert.ok(dialog.includes('onClick={() => { void browse(); }}'),
+    'Browse is a real button');
+  assert.equal(dialog.includes("t('references.attach.browse_reason')"), false,
+    'the retired disabled-browse reason is gone');
+  assert.equal(dialog.includes('type="file"'), false,
+    'no browser file input pretends to pick a local path');
   assert.equal(dialog.includes("t('references.attach.confirm')"), false,
     'the retired confirm paragraph is no longer rendered');
   assert.equal(dialog.includes("t('references.attach.scale_hint')"), false,
@@ -740,7 +758,8 @@ test('the Attach dialog copy is bilingual, grounded, has no developer note, and 
     'references.attach.title',
     'references.attach.name_label', 'references.attach.name_hint',
     'references.attach.path_label', 'references.attach.path_hint',
-    'references.attach.browse_label', 'references.attach.browse_reason',
+    'references.attach.browse_label', 'references.attach.browse_title',
+    'references.attach.browse_unavailable',
     'references.attach.preview_group', 'references.attach.preview_placeholder',
     'references.attach.preview_reason',
     'references.attach.type_label', 'references.attach.type_attachment',
@@ -797,6 +816,8 @@ test('the Attach dialog copy is bilingual, grounded, has no developer note, and 
       `${locale} no longer keeps the retired confirm paragraph`);
     assert.equal(catalog['references.attach.scale_hint'], undefined,
       `${locale} no longer keeps the uniform-only scale hint`);
+    assert.equal(catalog['references.attach.browse_reason'], undefined,
+      `${locale} no longer keeps the disabled-browse reason`);
     assert.equal(catalog['references.attach.path_type_reason'], undefined,
       `${locale} no longer keeps the disabled-path-type reason`);
     assert.equal(catalog['references.attach.details_reason'], undefined,
@@ -852,6 +873,10 @@ test('the Attach dialog copy is bilingual, grounded, has no developer note, and 
   assert.match(zh['references.attach.path_type_none'], /无路径/);
   assert.match(en['references.attach.none_value'], /None/);
   assert.match(zh['references.attach.none_value'], /无/);
+  assert.match(en['references.attach.browse_title'], /file/i);
+  assert.match(zh['references.attach.browse_title'], /文件/);
+  assert.match(en['references.attach.browse_unavailable'], /unavailable/i);
+  assert.match(zh['references.attach.browse_unavailable'], /无法浏览/);
 
   const noteKeys = [
     'references.actions.note', 'classicxref.subtitle', 'classicxref.refusal.note',

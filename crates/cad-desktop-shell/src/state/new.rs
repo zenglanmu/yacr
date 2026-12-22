@@ -42,6 +42,7 @@ impl Shared {
             ymodel_host: None,
             host_read_host: None,
             directory_picker: None,
+            file_picker: None,
             vendor: crate::vendor::VendorStore::default(),
             vendor_pending_representations: None,
             vendor_pending_semantics: None,
@@ -250,6 +251,30 @@ pub fn drain_directory_pick(shared: &Arc<Mutex<Shared>>) {
     // Clone the seam out and release the shell lock before touching it, per the
     // `Shared` lock-order contract.
     let picker = lock(shared).directory_picker.clone();
+    if let Some(picker) = picker {
+        picker.drain();
+    }
+}
+/// Install the native file picker (see [`crate::file_pick::FilePicker`]).
+///
+/// Same shape as [`configure_directory_picker`]: a carrier whose surface mode can
+/// read a local file calls this once during startup. Every other carrier never
+/// does, so `cad_pick_file` keeps its named `unsupported-runtime: pick_file`
+/// refusal instead of starting a chooser it cannot show.
+pub fn configure_file_picker(
+    shared: &Arc<Mutex<Shared>>,
+    picker: Arc<crate::file_pick::FilePicker>,
+) {
+    lock(shared).file_picker = Some(picker);
+}
+/// The owner tick's file-pick drain (see [`crate::file_pick::FilePicker`]).
+///
+/// Takes the finished terminal out of the pending slot and hands it to the
+/// waiting `cad_pick_file` call. A carrier with no picker is a no-op.
+pub fn drain_file_pick(shared: &Arc<Mutex<Shared>>) {
+    // Clone the seam out and release the shell lock before touching it, per the
+    // `Shared` lock-order contract.
+    let picker = lock(shared).file_picker.clone();
     if let Some(picker) = picker {
         picker.drain();
     }

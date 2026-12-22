@@ -54,6 +54,9 @@ mod dispatch;
 // tick drains the pending slot).
 mod directory_host;
 mod dom;
+// The local file chooser seam for XREF Attach Browse (portal on a worker
+// thread; the owner tick drains the pending slot).
+mod file_host;
 mod fonts;
 mod init;
 mod layers;
@@ -442,4 +445,8 @@ pub(crate) fn register_seams(
     // `dom-canvas` carrier has no local directory (the wasm session owns the
     // document there and its adapter refuses by name).
     directory_host::register(shared);
+    // The local file chooser: `native-below` only, for the same reason as the
+    // folder chooser. Other native carriers and `dom-canvas` leave the picker
+    // unset and refuse `cad_pick_file` by marker.
+    file_host::register(shared);
 }

@@ -23,7 +23,9 @@ import React, { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons.tsx';
 import { IconButton } from '../components/primitives.tsx';
-import { useI18n } from '../context.ts';
+import { useI18n, useShell } from '../context.ts';
+import { invoke } from '../host/invoke.ts';
+import { canPickFile, pickFile } from '../files/pick-file.ts';
 import { useConfirmDialogFocus } from '../components/confirm-focus.ts';
 import { attachInputRefusals, attachPathInfo, parseXrefPathType } from './xref-attach.ts';
 import type {
@@ -96,11 +98,15 @@ export function XrefAttachDialog({
   onClose,
 }: XrefAttachDialogProps) {
   const { t } = useI18n();
+  const shell = useShell();
+  const canPick = canPickFile(shell);
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const nameRef = useRef<HTMLInputElement | null>(null);
   const safeRef = useRef<HTMLButtonElement | null>(null);
   useConfirmDialogFocus({ dialog: dialogRef, initial: nameRef }, onClose);
   const [detailsOpen, setDetailsOpen] = useState(true);
+  const [browseError, setBrowseError] = useState<string | null>(null);
+  const [browsing, setBrowsing] = useState(false);
   const submitting = phase === 'submitting';
   const failed = phase === 'failed';
   const input: XrefAttachInput = {
@@ -123,6 +129,22 @@ export function XrefAttachDialog({
   const safeLabel = submitting
     ? t('references.attach.close')
     : t('references.attach.cancel');
+  const browse = async () => {
+    if (!canPick || submitting || browsing) return;
+    setBrowsing(true);
+    setBrowseError(null);
+    try {
+      const picked = await pickFile(invoke, {
+        title: t('references.attach.browse_title'),
+        extensions: ['dwg', 'dxf'],
+      });
+      if (picked !== null) onPathChange(picked);
+    } catch (error) {
+      setBrowseError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setBrowsing(false);
+    }
+  };
   return createPortal(
     <div
       className="xref-detach__backdrop"
@@ -176,18 +198,27 @@ export function XrefAttachDialog({
                 disabled={submitting}
                 title={t('references.attach.path_hint')}
                 aria-invalid={invalid(refusals.path)}
-                onChange={event => onPathChange(event.target.value)}
+                onChange={event => {
+                  setBrowseError(null);
+                  onPathChange(event.target.value);
+                }}
               />
               <button
                 type="button"
                 className="xref-attach__browse"
-                disabled
-                title={t('references.attach.browse_reason')}
+                disabled={submitting || browsing || !canPick}
+                title={canPick
+                  ? t('references.attach.browse_title')
+                  : t('references.attach.browse_unavailable')}
+                onClick={() => { void browse(); }}
               >
                 {t('references.attach.browse_label')}
               </button>
             </div>
           </div>
+          {browseError !== null ? (
+            <p className="xref-detach__error" role="alert">{browseError}</p>
+          ) : null}
           <div className="xref-attach__columns">
             <section className="xref-attach__column">
               <fieldset className="xref-attach__group">

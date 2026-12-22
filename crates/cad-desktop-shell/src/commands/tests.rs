@@ -281,3 +281,85 @@ fn a_host_read_fn_forwards_one_call_and_the_query_row_keeps_its_shape() {
     assert_eq!(answer.total, 7, "the inner response is unwrapped verbatim");
     assert_eq!(*calls.lock().unwrap(), 1, "one request, one seam call");
 }
+
+fn wait_for_file_pick(
+    shared: &Arc<Mutex<Shared>>,
+    answer: crate::file_pick::FilePickReceiver,
+) -> crate::file_pick::FilePickAnswer {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while std::time::Instant::now() < deadline {
+        crate::state::drain_file_pick(shared);
+        if let Ok(value) = answer.try_recv() {
+            return value;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
+    panic!("the tick must deliver the file-pick terminal");
+}
+
+#[test]
+fn the_file_picker_refuses_by_marker_without_a_picker() {
+    // Windows/macOS/Android/iOS install no file picker in this pass, and
+    // `dom-canvas` never registers one: the command must say so by name, never
+    // answer `null` (which the XREF Attach dialog would read as "the user
+    // cancelled"). The capability refusal wins even for an invalid filter.
+    let shared = shared();
+    assert_eq!(
+        cad_pick_file_impl(
+            &shared,
+            Some("Attach Reference".to_string()),
+            Some(vec!["dwg".to_string()])
+        )
+        .expect_err("no picker must refuse"),
+        "unsupported-runtime: pick_file"
+    );
+    assert_eq!(
+        cad_pick_file_impl(&shared, None, Some(vec!["bad-ext".to_string()]))
+            .expect_err("no picker must refuse first"),
+        "unsupported-runtime: pick_file"
+    );
+    assert_eq!(cad_ui_core::session::PICK_FILE_COMMAND, "cad_pick_file");
+}
+
+#[test]
+fn an_invalid_file_filter_is_refused_before_admission() {
+    let shared = shared();
+    let picker = crate::file_pick::FilePicker::new(Arc::new(|_| {
+        crate::file_pick::FilePickOutcome::Cancelled
+    }));
+    crate::state::configure_file_picker(&shared, picker);
+
+    let error = cad_pick_file_impl(&shared, None, Some(vec!["dwg".to_string(), "dw-g".to_string()]))
+        .expect_err("the extension is invalid");
+    assert!(
+        error.starts_with("pick_file.invalid_filter: "),
+        "the filter refusal carries its own prefix: {error}"
+    );
+
+    // The invalid request never took the admission, so the next valid one is
+    // admitted and delivered by the tick.
+    let answer = cad_pick_file_impl(
+        &shared,
+        Some("  Attach\nReference  ".to_string()),
+        Some(vec![" DWG ".to_string(), "dxf".to_string()]),
+    )
+    .expect("admitted");
+    assert_eq!(
+        wait_for_file_pick(&shared, answer),
+        Ok(None),
+        "a cancelled dialog is a real null"
+    );
+}
+
+#[test]
+fn a_configured_file_picker_reports_failure_and_cancel_distinctly() {
+    let shared = shared();
+    let picker = crate::file_pick::FilePicker::new(Arc::new(|_| {
+        crate::file_pick::FilePickOutcome::Failed("portal unavailable".to_string())
+    }));
+    crate::state::configure_file_picker(&shared, picker);
+    let answer = cad_pick_file_impl(&shared, None, None).expect("admitted");
+    let error = wait_for_file_pick(&shared, answer).expect_err("a failure is not a cancel");
+    assert_eq!(error, "pick_file.failed: portal unavailable");
+    assert_ne!(error, "unsupported-runtime: pick_file");
+}

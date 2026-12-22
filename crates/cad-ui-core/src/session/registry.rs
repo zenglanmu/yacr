@@ -112,6 +112,14 @@ macro_rules! cad_wire_registry {
             // `unsupported-runtime: pick_directory`; the reply is the chosen
             // absolute path or `null` for a cancelled dialog.
             @row(tauri_only, host, NoArgs, cad_pick_directory, { }, ::std::option::Option<::std::string::String>, { })
+            // The local file chooser (XREF Attach Browse and later file-carrying
+            // dialogs): the same host file capability shape as `cad_pick_directory`,
+            // with an optional dialog title and extension filter. A carrier with
+            // no local file chooser refuses with `unsupported-runtime: pick_file`;
+            // the reply is the chosen absolute path, `null` for a cancelled
+            // dialog, and an explicit `pick_file.*` error for a failure or an
+            // invalid filter.
+            @row(tauri_only, host, PickFileArgs, cad_pick_file, { arg(opt, title, ::std::option::Option<::std::string::String>) arg(opt, extensions, ::std::option::Option<::std::vec::Vec<::std::string::String>>) }, ::std::option::Option<::std::string::String>, { })
             @row(shared, pure, NoArgs, cad_commands, { }, ::std::vec::Vec<&'static str>, { ::std::result::Result::Ok($crate::session::wire::commands()) })
             @row(shared, pure, NoArgs, cad_app_version, { }, ::std::string::String, { ::std::result::Result::Ok($crate::app_version().to_string()) })
             @row(shared, pure, NoArgs, cad_api_status, { }, $crate::session::CadApiStatus, { $crate::session::wire::api_status() })

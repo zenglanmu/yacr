@@ -71,6 +71,7 @@ pub(crate) fn the_wire_command_set_is_the_registrys_shared_set() {
             "cad_ymodel_resource_preview",
             "cad_set_embed_resources",
             "cad_pick_directory",
+            "cad_pick_file",
         ]
     );
 }
@@ -98,6 +99,10 @@ pub(crate) fn the_host_seam_commands_refuse_with_their_own_markers() {
         (
             cad_ui_core::session::PICK_DIRECTORY_COMMAND,
             cad_ui_core::session::UNSUPPORTED_PICK_DIRECTORY,
+        ),
+        (
+            cad_ui_core::session::PICK_FILE_COMMAND,
+            cad_ui_core::session::UNSUPPORTED_PICK_FILE,
         ),
     ] {
         assert!(!is_wire_command(name), "{name} is desktop-only");
@@ -146,6 +151,38 @@ pub(crate) fn the_web_carrier_refuses_the_directory_picker_by_name() {
     assert_eq!(
         dispatch(
             cad_ui_core::session::PICK_DIRECTORY_COMMAND,
+            "{}",
+            &mut sink,
+            &reads,
+            &mut popups,
+        )
+        .expect_err("refused"),
+        marker
+    );
+}
+/// The Web carrier refuses the local file chooser by name too. The XREF Attach
+/// dialog disables Browse on `dom-canvas`; this is the backstop, and it must not
+/// answer `null` (which would read as "the user cancelled").
+#[test]
+pub(crate) fn the_web_carrier_refuses_the_file_picker_by_name() {
+    let marker = cad_ui_core::session::UNSUPPORTED_PICK_FILE;
+    assert_eq!(marker, "unsupported-runtime: pick_file");
+    assert_eq!(
+        refuse_host_seam_command(cad_ui_core::session::PICK_FILE_COMMAND),
+        Some(marker.to_string())
+    );
+    // The no-session path and the live-session path agree, and neither is `null`.
+    assert_eq!(
+        without_session(cad_ui_core::session::PICK_FILE_COMMAND).expect_err("refused"),
+        marker
+    );
+    let session = session();
+    let mut sink = DirectSink::new(&session);
+    let reads = DirectReads::new(&session);
+    let mut popups = NoPopups;
+    assert_eq!(
+        dispatch(
+            cad_ui_core::session::PICK_FILE_COMMAND,
             "{}",
             &mut sink,
             &reads,

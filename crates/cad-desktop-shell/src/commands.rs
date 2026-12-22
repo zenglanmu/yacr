@@ -50,10 +50,10 @@ mod impls;
 pub use impls::{
     cad_bim_query_impl, cad_command_aliases_impl, cad_create_layer_impl, cad_delete_layer_impl,
     cad_fonts_impl, cad_layers_impl, cad_open_recent_impl, cad_open_recovery_impl,
-    cad_pick_directory_impl, cad_recent_files_impl, cad_recovery_files_impl, cad_rename_layer_impl,
-    cad_set_embed_resources_impl, cad_set_layer_property_impl, cad_set_setting_impl,
-    cad_settings_impl, cad_status_impl, cad_status_wire_impl, cad_ymodel_resource_preview_impl,
-    probe_input_impl, probe_status_impl,
+    cad_pick_directory_impl, cad_pick_file_impl, cad_recent_files_impl, cad_recovery_files_impl,
+    cad_rename_layer_impl, cad_set_embed_resources_impl, cad_set_layer_property_impl,
+    cad_set_setting_impl, cad_settings_impl, cad_status_impl, cad_status_wire_impl,
+    cad_ymodel_resource_preview_impl, probe_input_impl, probe_status_impl,
 };
 
 // Re-exported for the evidence driver, which must queue through the **same**
@@ -325,6 +325,40 @@ pub async fn cad_pick_directory(
     })
     .await
     .map_err(|error| cad_ui_core::session::pick_directory_failed(&error.to_string()))?
+}
+
+/// `cad_pick_file` command: open the carrier's local file chooser.
+///
+/// The XREF Attach Browse button (and later other file-carrying dialogs) asks
+/// for one local absolute file. `title` is the optional window caption and
+/// `extensions` is an optional allow-list such as `["dwg", "dxf"]`. The reply is
+/// the chosen path, or `null` when the user closed the dialog without choosing.
+///
+/// The command does **not** run the chooser on the calling thread: Tauri commands
+/// run on the GTK main thread here, and an open portal dialog would freeze the
+/// frame loop. [`FilePicker::begin`](crate::file_pick::FilePicker::begin) admits
+/// one pick and starts its worker; the owner tick drains the pending slot
+/// (`state::drain_file_pick`), and this async body waits for that answer on a
+/// blocking-pool thread. A chooser failure is the explicit
+/// `pick_file.failed: …` error and an invalid filter is
+/// `pick_file.invalid_filter: …`; neither is ever a `null` that reads as a
+/// cancellation.
+///
+/// A carrier that installs no picker (`dom-canvas`, and the native carriers that
+/// have not wired one yet) refuses with `unsupported-runtime: pick_file`.
+#[tauri::command]
+pub async fn cad_pick_file(
+    shared: tauri::State<'_, ProbeShared>,
+    title: Option<String>,
+    extensions: Option<Vec<String>>,
+) -> Result<Option<String>, String> {
+    let pending = cad_pick_file_impl(&shared.0, title, extensions)?;
+    tauri::async_runtime::spawn_blocking(move || match pending.recv() {
+        Ok(answer) => answer,
+        Err(_) => Err(cad_ui_core::session::PICK_FILE_LOST.to_string()),
+    })
+    .await
+    .map_err(|error| cad_ui_core::session::pick_file_failed(&error.to_string()))?
 }
 
 /// `cad_status` command: the latest main-thread CAD snapshot, with the host-side
