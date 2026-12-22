@@ -1,6 +1,6 @@
-//! The typed stored-only Layer Settings drawing write (`SETVAR`).
+//! The typed Layer Settings drawing write (`SETVAR`).
 
-/// One validated write of a stored-only Layer Settings drawing value.
+/// One validated write of a Layer Settings drawing value.
 ///
 /// `cad-app` re-validates every value through the session setters and writes
 /// the drawing's `variables.file_settings` mirror; the host's existing

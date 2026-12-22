@@ -42,7 +42,7 @@
 //! | `LAYEREVAL` | session mirror of the drawing `file_settings` value (default `0`, `0..=2`; minor 76, stored only) | `SETVAR`/`SYSVDLG` through the typed `LayerSettings` payload; the host file-settings sync marks the drawing header dirty — no evaluation runs |
 //! | `LAYERNOTIFY` | session mirror of the drawing `file_settings` value (default `0`, 6-bit mask `0..=63`; minor 76, stored only) | `SETVAR`/`SYSVDLG` through the typed `LayerSettings` payload; the drawing header is marked dirty — no notification is produced |
 //! | `VISRETAIN` | session mirror of the drawing `file_settings` value (default `1`; minor 76, mapped to DXF/DWG `retain_xref_visibility`) | `SETVAR`/`SYSVDLG` through the typed `LayerSettings` payload; the drawing header is marked dirty — consumed by xref attach/reload (`1` keeps host xref layer overrides, `0` replaces them from the source) |
-//! | `XREFOVERRIDE` | session mirror of the drawing `file_settings` value (default `0`; minor 76, stored only) | `SETVAR`/`SYSVDLG` through the typed `LayerSettings` payload; the drawing header is marked dirty — no ByLayer evaluation consumes it |
+//! | `XREFOVERRIDE` | session mirror of the drawing `file_settings` value (default `0`; minor 76) | `SETVAR`/`SYSVDLG` through the typed `LayerSettings` payload; the drawing header is marked dirty — consumed by open-time xref splice and runtime xref attach/reload (`1` treats imported xref entity properties as ByLayer) |
 //! | `LAYEREVALCTL` | session mirror of the persisted root `layerEvalCtl` preference (default `1`) | `SETVAR LAYEREVALCTL 0|1` / `SYSVDLG LAYEREVALCTL 0|1` through the host settings write (durable in `preference.json`); the drawing is untouched — stored/reported only |
 //! | `SHOWLAYERUSAGE` | session mirror of the persisted root `showLayerUsage` preference (default `0`) | `SETVAR SHOWLAYERUSAGE 0|1` / `SYSVDLG SHOWLAYERUSAGE 0|1` through the host settings write (durable in `preference.json`); the drawing is untouched |
 //! | `VISRETAINMODE` | session mirror of the persisted root `visRetainMode` preference (default `0`, `0..=2047` bitcode) | `SETVAR VISRETAINMODE <mask>` / `SYSVDLG VISRETAINMODE <mask>` through the host settings write (durable in `preference.json`); the drawing is untouched — consumed by xref attach/reload when `VISRETAIN` is `1` |
@@ -191,12 +191,13 @@ pub const MODELLED_SYSTEM_VARIABLES: [&str; 53] = [
     // `preference.json` as the root `zoomWheel` leaf and mirrored into the
     // session; `1` reverses the direction. Never a drawing value.
     "ZOOMWHEEL",
-    // The four stored-only Layer Settings saved in the drawing (minor 76
+    // The four Layer Settings saved in the drawing (minor 76
     // `variables.file_settings` keys): `LAYEREVAL` (`0..=2`), `LAYERNOTIFY`
     // (6-bit mask `0..=63`), `VISRETAIN` (`0|1`; DXF/DWG
     // `retain_xref_visibility`) and `XREFOVERRIDE` (`0|1`). Writes go through
-    // the typed `LayerSettings` payload; the values round-trip in `.ymodel`,
-    // but no evaluation/notification/xref-reload/ByLayer behavior is run.
+    // the typed `LayerSettings` payload; the values round-trip in `.ymodel`.
+    // `VISRETAIN` and `XREFOVERRIDE` are consumed by xref merge; no layer
+    // evaluation or notification runs.
     "LAYEREVAL",
     "LAYERNOTIFY",
     "VISRETAIN",
@@ -368,9 +369,9 @@ pub fn modelled_system_variable(
             .to_string(),
             "integer",
         ),
-        // Layer Settings (minor 76): the four stored-only drawing values and
-        // the two persisted preference mirrors. Reported as integers; the
-        // stored-only boundary is documented on each writer.
+        // Layer Settings (minor 76): the four drawing values and the two
+        // persisted preference mirrors. Reported as integers; the behavior
+        // boundary is documented on each writer.
         "LAYEREVAL" => ModelledValue::Value(session.layereval().to_string(), "integer"),
         "LAYERNOTIFY" => ModelledValue::Value(session.layernotify().to_string(), "integer"),
         "VISRETAIN" => ModelledValue::Value(

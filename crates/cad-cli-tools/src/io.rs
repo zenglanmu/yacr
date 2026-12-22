@@ -100,6 +100,9 @@ fn xref_options_for(input: &Path) -> Option<Arc<XrefOptions>> {
         max_depth: cad_resources::ResourceLimits::default().max_xref_depth,
         total_bytes_budget: XREF_TOTAL_BYTES_BUDGET,
         visretain_mode: 0,
+        // The opened drawing's saved XREFOVERRIDE is not exposed by the source
+        // header reader, so headless open-time resolution keeps the initial 0.
+        xref_override: false,
     }))
 }
 

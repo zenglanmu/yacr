@@ -542,6 +542,9 @@ impl HostResources for DesktopResources {
             max_depth: cad_resources::ResourceLimits::default().max_xref_depth,
             total_bytes_budget: 128 * 1024 * 1024,
             visretain_mode: core.vis_retain_mode(),
+            // The application replaces this with the open drawing's live
+            // session XREFOVERRIDE before loading and merging.
+            xref_override: false,
         }))
     }
 

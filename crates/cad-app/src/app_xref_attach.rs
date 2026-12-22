@@ -300,11 +300,17 @@ impl Application {
         }
         // Resolve/read the referenced drawing according to the path type.
         // `Relative` resolves against the host drawing's directory; `Full`
-        // keeps the legacy policy. `None` was handled above.
+        // keeps the legacy policy. `None` was handled above. `XREFOVERRIDE`
+        // comes from the live session and also applies to nested references.
+        let xref_override = session.xrefoverride();
+        let xref_options = payload
+            .options
+            .as_ref()
+            .map(|options| Arc::new(options.with_xref_override(xref_override)));
         let (saved_path, loaded) = load_runtime_xref_with_path_type(
             effective_path_type,
             raw_path,
-            payload.options.as_ref(),
+            xref_options.as_ref(),
             payload.host_path.as_deref(),
         )
         .map_err(|error| {
@@ -387,6 +393,7 @@ impl Application {
             path_type: stored_path_type,
             visretain,
             visretain_mode,
+            xref_override,
             drawing: loaded.drawing,
             placement_layer,
             placement_transform,

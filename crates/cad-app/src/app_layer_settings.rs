@@ -6,8 +6,9 @@
 //! document header dirty and the archive carries the values (minor 76).
 //! `VISRETAIN` is consumed by the xref attach/reload merge (`1` keeps host
 //! overrides, `0` replaces xref-dependent layer attributes from the source).
-//! `LAYEREVAL`/`LAYERNOTIFY` run no evaluation or notification and
-//! `XREFOVERRIDE` is not evaluated as ByLayer.
+//! `XREFOVERRIDE` is consumed when referenced content is merged: `1` treats
+//! each imported xref entity's colour, linetype, lineweight and transparency
+//! as ByLayer. `LAYEREVAL`/`LAYERNOTIFY` run no evaluation or notification.
 
 #![allow(unused_imports, unused_macros)]
 use super::*;
@@ -64,7 +65,11 @@ impl Application {
                 (
                     "XREFOVERRIDE",
                     if *enabled { "1" } else { "0" }.to_string(),
-                    "no ByLayer override evaluation is run",
+                    if *enabled {
+                        "entities merged from referenced drawings are treated as ByLayer"
+                    } else {
+                        "entities merged from referenced drawings keep their own properties"
+                    },
                 )
             }
         };

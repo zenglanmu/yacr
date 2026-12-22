@@ -209,6 +209,7 @@ fn reload_job(host: &DrawingDatabase, drawing: ImportedDrawing, visretain: bool)
         path_type: None,
         visretain,
         visretain_mode: 0,
+        xref_override: false,
     }
 }
 
@@ -615,6 +616,7 @@ pub(crate) fn runtime_reload_applies_visretain_to_nested_xref_layers() {
             path_type: None,
             visretain,
             visretain_mode: 0,
+            xref_override: false,
         };
         let outcome = plan_xref_merge(&host, "reload", &[job]).expect("merge plan");
         assert!(outcome
@@ -675,6 +677,7 @@ pub(crate) fn runtime_merge_reuses_unshared_old_xref_layers_in_both_modes() {
             path_type: None,
             visretain,
             visretain_mode: 0,
+            xref_override: false,
         };
         let outcome = plan_xref_merge(&host, "reload", &[job]).expect("merge plan");
         assert!(
@@ -824,6 +827,7 @@ pub(crate) fn runtime_attach_visretain_controls_reused_orphan_xref_layer() {
             path_type: None,
             visretain,
             visretain_mode: 0,
+            xref_override: false,
             drawing,
             placement_layer: LayerId(0),
             placement_transform: Transform3::identity(),

@@ -4,45 +4,37 @@
 //! [`ImporterBuilder`](crate::ImporterBuilder); runtime `-XREF RELOAD` /
 //! `-XREF PATH` merge the same referenced [`ImportedDrawing`] into an existing
 //! [`DrawingDatabase`](cad_db::DrawingDatabase) without a builder, and
-//! `-XREF ATTACH` merges a newly referenced drawing into a fresh xref block plus
-//! a model-space placement `INSERT`. This module produces the exact row
-//! replacement for all three (fresh entity/block/layer ids, namespaced
-//! layers/blocks, nested xref rows) and validates the stable refusal cases
-//! before anything mutates:
+//! `-XREF ATTACH` merges a newly referenced drawing into a fresh xref block
+//! plus a model-space placement `INSERT`. This module produces the exact row
+//! replacement (fresh ids, namespaced layers/blocks, nested xref rows) and
+//! validates the stable refusals before anything mutates:
 //!
 //! * a referenced drawing with a dynamic block definition is refused
-//!   (`xref.<op>_unsupported`): a runtime-created block row cannot carry a
-//!   dynamic-visibility descriptor, so the merge must not silently drop it;
-//! * a namespaced layer that collides with a non-xref host layer is refused
+//!   (`xref.<op>_unsupported`);
+//! * a namespaced layer colliding with a non-xref host layer is refused
 //!   (`xref.<op>_layer_collision`); a locked xref-dependent layer is refused
 //!   (`xref.<op>_locked`);
-//! * an existing host xref-dependent layer row is kept unchanged when the
-//!   drawing's `VISRETAIN` is true, and overwritten in place (same `LayerId`,
-//!   same name) with the reloaded source layer's attributes when it is false;
-//!   a non-xref host row with the target name is never overwritten, and old
-//!   xref-dependent layers that the source no longer defines are reported:
-//!   referenced rows are retained, unreferenced rows are removed;
-//! * a namespaced block name or nested xref row name that collides with a
-//!   surviving row is refused (`xref.<op>_block_collision` /
-//!   `xref.<op>_xref_collision`);
-//! * for a new attachment, the host must not already have a block or an
-//!   external-reference row under the requested name (the block check refuses
-//!   `xref.<op>_block_collision`, the row check `xref.<op>_xref_collision`);
+//! * a host xref-dependent layer row is kept unchanged when the drawing's
+//!   `VISRETAIN` is true and overwritten in place (same `LayerId`/name) when
+//!   false; a non-xref host name is never overwritten, and stale old rows are
+//!   reported (referenced retained, unreferenced removed);
+//! * a namespaced block or nested xref row name colliding with a surviving
+//!   row is refused (`xref.<op>_block_collision` /
+//!   `xref.<op>_xref_collision`); for a new attachment the host must not
+//!   already have a block or reference row under the requested name;
 //! * a nested row with a cycle/depth status was already rejected by the loader.
 //!
-//! The merge reuses the old namespaced `<name>$0$...` block ids for blocks whose
-//! namespaced name matches a new source block, and reuses existing host
+//! The merge reuses old namespaced `<name>$0$...` block ids and existing host
 //! xref-dependent layers (including old owned rows the replace plan scheduled
 //! for removal that the source still defines) instead of deleting and
-//! recreating them, so one combined batch can update the content atomically.
+//! recreating them, so one combined batch updates the content atomically.
 //! `VISRETAIN` decides whether a reused row keeps its host override or takes
-//! the source layer's attributes in place. Directly referencing
-//! top-level `INSERT` instances are never touched by RELOAD/PATH; ATTACH adds
-//! one new placement `INSERT` carrying the caller's transform. The placement
-//! insertion point / scale / rotation live in the `INSERT`'s
-//! `SemanticGeometry::Insert.transform`, never in the xref row; the optional
-//! minor-75 `path_type` field is the only added row field and is omitted when
-//! the job stores the legacy `Full` shape.
+//! the source attributes. Directly referencing top-level `INSERT` instances
+//! are never touched by RELOAD/PATH; ATTACH adds one placement `INSERT`
+//! carrying the caller's transform (`SemanticGeometry::Insert.transform`, never
+//! the xref row); `path_type` is omitted for the legacy `Full` shape. When a
+//! job's `xref_override` is true, every merged entity's colour, linetype,
+//! lineweight and transparency are treated as ByLayer.
 
 use super::*;
 
@@ -53,6 +45,7 @@ use cad_db::{
     ExternalReference, ExternalReferenceStatus, Layer, LayerAttributes, LayerRow, XrefPathType,
     XrefReplacePlan,
 };
+
 use cad_domain::{BlockId, Diagnostic, EntityId, LayerId, ObjectId, Point3, SpaceId};
 
 /// One reference replacement request: the parsed referenced drawing plus the
@@ -78,6 +71,8 @@ pub struct XrefMergeJob {
     /// property from the referenced drawing, while every unset bit keeps the
     /// host value. `visretain = false` replaces the whole row regardless.
     pub visretain_mode: u16,
+    /// `XREFOVERRIDE`: `true` treats merged entities' visual properties as ByLayer.
+    pub xref_override: bool,
 }
 
 /// One new attachment request: the parsed referenced drawing plus the placement
@@ -101,6 +96,8 @@ pub struct XrefAttachJob {
     /// The user's `VISRETAINMODE` bitcode; applied only when `visretain` is
     /// `true` and an existing xref-dependent row is reused.
     pub visretain_mode: u16,
+    /// `XREFOVERRIDE`: `true` treats merged entities' visual properties as ByLayer.
+    pub xref_override: bool,
     /// The parsed referenced drawing (not yet merged into the host).
     pub drawing: ImportedDrawing,
     /// Host layer for the placement `INSERT`; the caller must pass an existing
@@ -189,6 +186,7 @@ struct MergeJobCore<'a> {
     path_type: Option<XrefPathType>,
     visretain: bool,
     visretain_mode: u16,
+    xref_override: bool,
     owned_block_rows: &'a [(BlockId, BlockRow)],
     layer_rows: &'a [(LayerId, LayerRow)],
     nested_xref_rows: &'a [(String, ExternalReference)],
@@ -220,6 +218,7 @@ pub fn plan_xref_merge(
             path_type: job.path_type,
             visretain: job.visretain,
             visretain_mode: job.visretain_mode,
+            xref_override: job.xref_override,
             owned_block_rows: &job.replace.owned_block_rows,
             layer_rows: &job.replace.layer_rows,
             nested_xref_rows: &job.replace.nested_xref_rows,
@@ -263,6 +262,7 @@ pub fn plan_xref_attach(
             path_type: job.path_type,
             visretain: job.visretain,
             visretain_mode: job.visretain_mode,
+            xref_override: job.xref_override,
             owned_block_rows: &[],
             layer_rows: &[],
             nested_xref_rows: &[],
@@ -679,7 +679,8 @@ fn plan_merge_core(
             if job.drawing.database.entity_hidden(old_id) {
                 hidden_dropped += 1;
             }
-            let attributes = job.drawing.database.entity_render_attributes(old_id);
+            let mut attributes = job.drawing.database.entity_render_attributes(old_id);
+            cad_db::apply_xref_override(&mut attributes, job.xref_override);
             display_states.push((
                 new_id,
                 EntityDisplayState {

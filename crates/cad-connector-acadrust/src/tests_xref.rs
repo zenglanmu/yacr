@@ -23,6 +23,7 @@ mod runtime_path_and_units;
 mod unloaded_attachment_is_never_read;
 mod visretain_merge;
 mod visretain_mode;
+mod xref_override;
 pub(crate) use dir::{
     add_block, add_block_line, add_layer, add_model_insert, add_model_line, add_xref_block,
     block_named, browser_source_reports_unavailable_not_empty_success, dxf_bytes, entity,

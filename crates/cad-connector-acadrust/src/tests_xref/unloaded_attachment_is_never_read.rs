@@ -78,8 +78,8 @@ pub(crate) fn total_byte_budget_is_enforced_before_parse() {
     );
     let bytes = dxf_bytes(&reference_line_doc("0", 0.0));
     let source = Arc::new(MemorySource::new(&[("base.dxf", bytes)]));
-    // The six-field literal shape is part of the host contract; this keeps a
-    // private session field from sneaking back into the public struct.
+    // The public struct-literal shape is part of the host contract; this keeps
+    // private session fields from sneaking back into the public struct.
     let options = XrefOptions {
         source: source.clone(),
         drawing_dir: PathBuf::from(DIR),
@@ -87,6 +87,7 @@ pub(crate) fn total_byte_budget_is_enforced_before_parse() {
         max_depth: ResourceLimits::default().max_xref_depth,
         total_bytes_budget: 16,
         visretain_mode: 0,
+        xref_override: false,
     };
     let drawing = run_import(&document, Some(Arc::new(options))).expect("import succeeds");
     assert_eq!(
