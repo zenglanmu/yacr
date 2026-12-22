@@ -513,3 +513,18 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   Reset All；自定义快捷键覆盖与默认表持久化到 `localStorage['yacr.concept.shortcuts']`；
   支持单字母 a-z 与 Shift+字母，Space 仍 Select，Ctrl/Alt/Meta 等拒绝；编辑即时生效，
   Cancel 不撤销；Import/Export 禁用。
+
+### 6.8 第九轮（2026-12-23）
+
+- **Scenes 激活与更新**：Scene Tabs 与 Scenes 面板共用会话级 active scene store；面板
+  提供真实“更新场景”按钮，经 `SCENE SAVE <active>` 更新当前场景（active 只由已确认的
+  恢复/保存设置，初始未知，不伪造高亮；unchanged no-op 不谎报修改）。
+- **工具栏反馈**：顶部/左侧/自定义工具栏按真实 `cad_status.tool` 高亮活动工具，并在
+  tooltip 中显示当前默认或自定义快捷键（如 `Line (L)`）；待定/变体父项/未知命令不
+  误高亮；仅 concept 域启用。
+- **Materials 预览模式**：Auto/Cube/Flat 缩略图模式持久化到
+  `localStorage['yacr.concept.materialsView']`，Select/Edit 预览共享；损坏/不可用回退
+  Cube，reset 清键。
+- **Workspace 工具栏开关**：Preferences Workspace 新增真实“显示入门工具栏”/“显示大工具
+  集”开关，立即联动并持久化 toolbar store（与 Toolbars 窗口共享同一状态；Cancel 不回
+  滚这两项）。
