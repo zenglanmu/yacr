@@ -65,9 +65,10 @@ fn cad_settings_wire_shape_is_a_flat_camel_case_object() {
         fonts_dir_missing: true,
         support_file_search_paths: vec!["/opt/yacr/support".to_string()],
         quick_properties_customization: None,
+        profiles: Default::default(),
     };
     let wire = serde_json::to_value(&settings).expect("settings serialize");
-    // Two literals merged: one `json!` over all fifty-four keys exceeds the
+    // Two literals merged: one `json!` over all fifty-five keys exceeds the
     // macro's default recursion budget in this crate, and splitting it changes
     // nothing about the comparison (object equality ignores insertion order).
     let mut expected = serde_json::json!({
@@ -135,14 +136,15 @@ fn cad_settings_wire_shape_is_a_flat_camel_case_object() {
                 "fontsDirOverride": "/tmp/yacr-user-fonts",
                 "fontsDirMissing": true,
                 "supportFileSearchPaths": ["/opt/yacr/support"],
+                "profiles": { "current": "", "entries": [] },
             })
             .as_object()
             .expect("the second half is an object")
             .clone(),
         );
     assert_eq!(wire, expected);
-    // Exactly the fifty-four documented fields; no unrelated Options fields.
-    assert_eq!(wire.as_object().expect("object").len(), 54);
+    // Exactly the fifty-five documented fields; no unrelated Options fields.
+    assert_eq!(wire.as_object().expect("object").len(), 55);
     // The backend choice keeps the shared snake_case key on the snapshot wire
     // (`settings.wgpu_backend` in the UI), never camelCased into `wgpuBackend`.
     assert!(

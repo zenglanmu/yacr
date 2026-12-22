@@ -153,9 +153,6 @@ const SYSTEM_FIELD_KINDS = {
 };
 
 const FILES_ACTIONS = ['Browse', 'Add', 'Remove', 'Move Up', 'Move Down', 'Set Current'];
-const PROFILES_ACTIONS = [
-  'Set Current', 'Add to List...', 'Rename...', 'Delete', 'Export...', 'Import...', 'Reset',
-];
 
 const ALLOWED_FIELD_KEYS = new Set([
   'id', 'kind', 'labelKey', 'referenceKey', 'choices', 'hideLabel', 'nested',
@@ -183,7 +180,7 @@ function allFields(page) {
 test('pending pages cover every official layout entry in tab order', () => {
   assert.deepEqual(PENDING_PAGE_ORDER, [
     'files', 'display', 'openSave', 'plot', 'system', 'user', 'drafting', 'modeling3d',
-    'selection', 'profiles',
+    'selection',
   ]);
   assert.deepEqual(Object.keys(PENDING_TABS).sort(), [...PENDING_PAGE_ORDER].sort());
   for (const tab of PENDING_PAGE_ORDER) {
@@ -313,30 +310,6 @@ test('system is two official columns with drop-down, radio group and button shap
   assert.equal(zh['options.pending.system.group.hardware_acceleration'], '硬件加速');
   assert.equal(zh['options.pending.system.field.beep_on_error_in_user_input'], '用户输入时出错发出提示音');
   assert.equal(zh['options.pending.system.field.accept_input_from'], '接受输入自：');
-});
-
-test('profiles is a list with no in-page current profile and a right-hand button column', () => {
-  const page = PENDING_PAGES.profiles;
-  assert.equal(page.layout, 'list');
-  assert.equal(page.noticeKey, undefined, 'no development notice on the page');
-  assert.deepEqual(page.columns.map(column => column.map(group => group.id)), [
-    ['available_profiles'],
-  ]);
-  assert.deepEqual(page.groups.map(group => group.id), ['available_profiles']);
-  assert.equal(en[page.groups[0].labelKey], 'Available profiles:');
-  assert.equal(zh[page.groups[0].labelKey], '可用配置：');
-  assert.deepEqual(page.groups[0].fields.map(field => field.id), ['available_profiles']);
-  assert.equal(page.groups[0].fields[0].kind, 'list');
-  // The current profile lives in the dialog header, never as a page field.
-  assert.equal(allFields(page).some(field => field.id === 'current_profile'), false);
-  assert.equal(en['options.pending.profiles.field.current_profile'], undefined);
-  assert.equal(page.actionsPlacement, 'right');
-  assert.deepEqual(page.actions?.map(entry => entry.id), [
-    'set_current', 'add_to_list', 'rename', 'delete', 'export', 'import', 'reset',
-  ]);
-  assert.deepEqual(page.actions?.map(entry => en[entry.labelKey]), PROFILES_ACTIONS);
-  assert.equal(zh['options.pending.profiles.action.set_current'], '置为当前');
-  assert.equal(zh['options.pending.profiles.action.reset'], '重置');
 });
 
 test('pending descriptors are pure data with no write path or handler', () => {

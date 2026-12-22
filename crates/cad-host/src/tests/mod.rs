@@ -70,6 +70,7 @@ mod point_cloud_attach;
 mod point_style;
 mod position_camera;
 mod press_pull_repeat;
+mod profiles;
 mod properties;
 mod protractor;
 mod purge_candidates;

@@ -54,8 +54,8 @@ export function fieldsForTab(tabId: string): OptionField[] {
 
 /**
  * The tabs the dialog renders: tabs that own at least one field, the pending
- * shells (`system`, `profiles`) that state the unmodelled boundary, plus the
- * self-rendered tabs (`plugins`), which draw their own content. A settings tab
+ * shell (`system`) that states the unmodelled boundary, plus the self-rendered
+ * tabs (`profiles`, `plugins`), which draw their own content. A settings tab
  * with no backend control and no pending statement is dropped, never shown as
  * an empty page.
  */

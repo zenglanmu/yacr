@@ -81,7 +81,10 @@ test('the Plugins tab is registered last, self-rendered and owns no settings fie
   assert.deepEqual(fieldsForTab('plugins'), []);
   const rendered = optionsTabs();
   assert.equal(rendered.at(-1).id, 'plugins');
-  assert.deepEqual(rendered.filter(entry => entry.selfRendered).map(entry => entry.id), ['plugins']);
+  assert.deepEqual(
+    rendered.filter(entry => entry.selfRendered).map(entry => entry.id),
+    ['profiles', 'plugins'],
+  );
 });
 
 test('the dialog renders the self-contained section for the Plugins tab only', async () => {

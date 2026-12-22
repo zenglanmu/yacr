@@ -66,11 +66,15 @@ test('the tab bar is the official 2024 order plus the Plugins extension', () => 
     assert.equal(en[`options.tab.${id}`], labels[0], `en ${id}`);
     assert.equal(zh[`options.tab.${id}`], labels[1], `zh-CN ${id}`);
   }
-  // The two unmodelled shells are flagged; Files, 3D Modeling and the real
-  // pages are not.
+  // The one unmodelled shell is flagged; Profiles and Plugins are self-rendered
+  // pages, and the real settings pages are neither.
   assert.deepEqual(
     OPTIONS_TABS.filter(tab => tab.pending === true).map(tab => tab.id),
-    ['system', 'profiles'],
+    ['system'],
+  );
+  assert.deepEqual(
+    OPTIONS_TABS.filter(tab => tab.selfRendered === true).map(tab => tab.id),
+    ['profiles', 'plugins'],
   );
   // No tab disappears from the rendered list: pending shells are kept for their
   // statement, Plugins for its self-rendered content.
@@ -100,7 +104,7 @@ test('the tab bar is horizontal with a roving Left/Right/Home/End keyboard', asy
   assert.ok(dialog.includes("import './options.css';"));
 });
 
-test('the info line shows the real drawing name and one neutral profile value', async () => {
+test('the info line shows the real drawing name and reads the profile from the host snapshot', async () => {
   const dialog = await readModule('components/OptionsDialog.tsx');
   assert.ok(dialog.includes('t(OPTIONS_KEYS.currentProfile)'));
   assert.ok(dialog.includes('t(OPTIONS_KEYS.currentDrawing)'));
@@ -114,9 +118,12 @@ test('the info line shows the real drawing name and one neutral profile value', 
     assert.ok(en[key].trim().length > 0, `en ${key}`);
     assert.ok(zh[key].trim().length > 0, `zh-CN ${key}`);
   }
-  // The profile shows one neutral value (the shared unset dash); the old
-  // Unavailable badge and its catalog key are gone.
-  assert.ok(dialog.includes('const profileValue = OPTIONS_UNSET_VALUE;'));
+  // The profile value comes from `settings.profiles.current` through the strict
+  // parser; a missing/malformed view falls back to the shared unset dash and
+  // never to a hardcoded profile name.
+  assert.ok(dialog.includes('profilesViewFromSettings(settings)'));
+  assert.ok(dialog.includes('profilesView ? profilesView.current : OPTIONS_UNSET_VALUE'));
+  assert.equal(dialog.includes('const profileValue = OPTIONS_UNSET_VALUE;'), false);
   assert.equal(dialog.includes('options-info__pending'), false);
   assert.equal(dialog.includes('profileUnavailable'), false);
   assert.equal(en['dialog.options.profile_unavailable'], undefined);
@@ -128,11 +135,11 @@ test('the info line shows the real drawing name and one neutral profile value', 
     assert.equal(/autocad|2024/i.test(en[key]), false, key);
     assert.equal(/autocad|2024/i.test(zh[key]), false, key);
   }
-  // No fake profile name or unnamed-profile placeholder is shown.
+  // No fake profile name or unnamed-profile placeholder is hardcoded anywhere
+  // in the catalogs; the default name arrives from the host snapshot.
   for (const catalog of [en, zh]) {
     for (const key of Object.keys(catalog)) {
-      if (!key.startsWith('dialog.options.')) continue;
-      assert.equal(/unnamed profile/i.test(catalog[key]), false, key);
+      assert.equal(/unnamed profile|<<Unnamed Profile>>/i.test(catalog[key]), false, key);
     }
   }
 });
@@ -189,8 +196,8 @@ test('the footer has no status prose and keeps errors and saving state', async (
   assert.equal(Object.values(OPTIONS_KEYS).includes('dialog.options.changed'), false);
 });
 
-test('the unmodelled shells render official disabled placeholders plus the pending notice', async () => {
-  for (const id of ['system', 'profiles']) {
+test('the unmodelled shell renders official disabled placeholders plus the pending notice', async () => {
+  for (const id of ['system']) {
     const tab = tabById(id);
     assert.equal(tab.pending, true, `${id} must be flagged pending`);
     assert.deepEqual(fieldsForTab(id), [], `${id} must not own a settings field`);
@@ -382,7 +389,9 @@ test('the dialog and its new model modules carry no hardcoded CJK', async () => 
     'options/options-draft.ts',
     'options/options.ts',
     'options/options-files.ts',
+    'options/profiles.ts',
     'components/OptionsFilesView.tsx',
+    'components/ProfilesPage.tsx',
   ]) {
     const source = await readModule(file);
     assert.equal(CJK.test(source), false, `${file} carries hardcoded CJK`);

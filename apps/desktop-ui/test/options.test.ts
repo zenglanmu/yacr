@@ -175,9 +175,8 @@ test('every field sits on a declared tab exactly once and nothing else exists', 
   assert.deepEqual(fieldsForTab('user').map(field => field.id), [
     'drawingUnit', 'displayUnit', 'unitPrecision', 'language', 'wgpuBackend', 'formatNoticeEnabled',
   ]);
-  for (const shell of ['system', 'profiles']) {
-    assert.deepEqual(fieldsForTab(shell), [], `${shell} must stay an unmodelled shell`);
-  }
+  assert.deepEqual(fieldsForTab('system'), [], 'system must stay an unmodelled shell');
+  assert.deepEqual(fieldsForTab('profiles'), [], 'profiles is a self-rendered page, not a field list');
 });
 
 test('each control is the editor its backend value really needs', () => {

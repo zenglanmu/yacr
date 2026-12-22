@@ -8,8 +8,9 @@
 //
 // `files` is a mixed page laid out as the official category tree (the editable
 // Support File Search Path list lives in `options-files.ts`); its real fonts
-// rows are placed in an Additional Settings group below the tree. `system` and
-// `profiles` own no host settings field at all. `modeling3d` is a real page
+// rows are placed in an Additional Settings group below the tree. `system`
+// owns no host settings field at all; `profiles` is a self-rendered page with
+// its own model (`options/profiles.ts`). `modeling3d` is a real page
 // (the ZOOMWHEEL row in OPTIONS_FIELDS) whose remaining official groups are a
 // two-column disabled layout in `options-pending-modeling3d.ts`.
 
@@ -25,14 +26,12 @@ export type PendingTabId =
   | 'user'
   | 'drafting'
   | 'modeling3d'
-  | 'selection'
-  | 'profiles';
+  | 'selection';
 
 /** The shell/mixed pages whose layout is carried in this module, in tab order. */
 export const SHELL_PAGE_ORDER: readonly PendingTabId[] = Object.freeze([
   'files',
   'system',
-  'profiles',
 ]);
 
 /**
@@ -332,29 +331,8 @@ const SYSTEM_GROUPS: readonly PendingGroup[] = Object.freeze([
   ...SYSTEM_RIGHT,
 ]);
 
-// Profiles tab: the official current profile lives in the dialog header, never
-// inside the page. The page owns only the empty profile list (no fabricated
-// profile data) and the action column beside it.
-const PROFILES_GROUPS: readonly PendingGroup[] = Object.freeze([
-  leaf('profiles', 'available_profiles', 'list'),
-]);
-
-const PROFILES_COLUMNS: readonly (readonly PendingGroup[])[] = Object.freeze([
-  PROFILES_GROUPS,
-]);
-
-const PROFILES_ACTIONS: readonly PendingAction[] = Object.freeze([
-  action('profiles', 'set_current'),
-  action('profiles', 'add_to_list'),
-  action('profiles', 'rename'),
-  action('profiles', 'delete'),
-  action('profiles', 'export'),
-  action('profiles', 'import'),
-  action('profiles', 'reset'),
-]);
-
 /** The pending pages, keyed by tab id. */
-export const PENDING_PAGES: Readonly<Record<'files' | 'system' | 'profiles', PendingPage>> = Object.freeze({
+export const PENDING_PAGES: Readonly<Record<'files' | 'system', PendingPage>> = Object.freeze({
   files: Object.freeze({
     tab: 'files',
     layout: 'tree',
@@ -369,13 +347,5 @@ export const PENDING_PAGES: Readonly<Record<'files' | 'system' | 'profiles', Pen
     layout: 'form',
     columns: SYSTEM_COLUMNS,
     groups: SYSTEM_GROUPS,
-  }),
-  profiles: Object.freeze({
-    tab: 'profiles',
-    layout: 'list',
-    columns: PROFILES_COLUMNS,
-    groups: PROFILES_GROUPS,
-    actions: PROFILES_ACTIONS,
-    actionsPlacement: 'right',
   }),
 });

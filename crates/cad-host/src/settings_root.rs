@@ -16,6 +16,9 @@ use crate::settings::{
     ToolPalettesViewSettings, SETTINGS_INVALID_VALUE,
 };
 
+mod merge;
+pub(crate) use merge::merge_root_preferences_into_preference;
+
 // The renderer backend choice is the same kind of root preference: one leaf
 // outside the `ViewerConfig` schema. Its helpers live here with the others.
 
@@ -99,8 +102,8 @@ pub const HOST_ALLOWED_PATHS_JSON: &str = r#"{"ui":{"userCustomization":{"allowe
     "ui.quickProperties.minRows"
 ]}}}"#;
 
-/// The seventeen host-owned appearance/navigation/notice/sysvar/display/Layer
-/// Settings preference keys.
+/// The eighteen host-owned appearance/navigation/notice/sysvar/display/Layer
+/// Settings/profiles preference keys.
 ///
 /// They are **root-level** leaves of `preference.json`, exactly like
 /// [`WGPU_BACKEND_PREFERENCE_KEY`]: they describe the React shell (theme,
@@ -108,7 +111,7 @@ pub const HOST_ALLOWED_PATHS_JSON: &str = r#"{"ui":{"userCustomization":{"allowe
 /// Options, local Quick Properties customization), not the `ViewerConfig` scene
 /// schema, so they are not camelCased into a dotted viewer path and are not in
 /// [`HOST_ALLOWED_PATHS_JSON`].
-pub const ROOT_PREFERENCE_KEYS: [&str; 17] = [
+pub const ROOT_PREFERENCE_KEYS: [&str; 18] = [
     "theme",
     "navbarVisible",
     "navvcubeDisplay",
@@ -142,9 +145,12 @@ pub const ROOT_PREFERENCE_KEYS: [&str; 17] = [
     // type a new external-reference attachment defaults to. A user preference,
     // never drawing data.
     "refPathType",
+    // User profiles (current name plus the restricted preference snapshots;
+    // parsed strictly at startup and written by `cad_set_setting` actions).
+    crate::profiles::PROFILES_PREFERENCE_KEY,
 ];
 
-/// The seventeen host-owned leaves, in the shape the host keeps in memory.
+/// The eighteen host-owned leaves, in the shape the host keeps in memory.
 ///
 /// `None` means "the user never chose", which is exactly the documented default
 /// ([`HostSettings::theme`] etc.). Keeping `None` present-or-absent lets a real
@@ -200,6 +206,9 @@ pub(crate) struct RootPreferences {
     /// external-reference attachment uses when the command does not name one.
     /// `None` = never chosen (the default applies and the leaf is absent).
     pub(crate) ref_path_type: Option<cad_db::XrefPathType>,
+    /// User profiles (root `profiles` object), parsed strictly at startup.
+    /// `None` = absent or rejected: the default single profile applies.
+    pub(crate) profiles: Option<crate::profiles::ProfilesPreference>,
 }
 
 impl RootPreferences {
@@ -283,9 +292,17 @@ impl RootPreferences {
     pub(crate) fn ref_path_type(&self) -> cad_db::XrefPathType {
         self.ref_path_type.unwrap_or(cad_db::XrefPathType::Relative)
     }
+
+    /// The profiles preference, or the default single profile when the leaf
+    /// was absent or rejected at startup.
+    pub(crate) fn profiles(&self) -> crate::profiles::ProfilesPreference {
+        self.profiles
+            .clone()
+            .unwrap_or_else(crate::profiles::default_single)
+    }
 }
 
-/// Extract the seventeen host-owned leaves from a durable preference document.
+/// Extract the eighteen host-owned leaves from a durable preference document.
 ///
 /// One malformed or absent leaf yields that leaf's default (`None` = "not
 /// chosen"), never an error and never a whole-document rejection: a preference
@@ -388,10 +405,11 @@ pub(crate) fn root_preferences_from_preference(text: &str) -> RootPreferences {
         tool_palettes_view,
         support_file_search_paths,
         ref_path_type,
+        profiles: None,
     }
 }
 
-/// Remove the seventeen host-owned leaves from a durable preference document.
+/// Remove the eighteen host-owned leaves from a durable preference document.
 ///
 /// The store's allowed-path validation is strict, so the leaves are captured
 /// separately ([`root_preferences_from_preference`]) and stripped here before the
@@ -408,150 +426,6 @@ pub(crate) fn without_root_preferences(text: &str) -> String {
         }
     }
     serde_json::to_string(&document).unwrap_or_else(|_| text.to_string())
-}
-
-/// Merge the seventeen host-owned leaves into the projected preference document.
-///
-/// `projected` is the store's allowed-leaf projection (exactly what the host
-/// persists). A chosen leaf is written at the root; an unchosen (`None`) leaf is
-/// removed, so a real clear drops it and the documented default applies. A
-/// projection that is not a JSON object is an explicit error, never a silently
-/// rewritten file.
-pub(crate) fn merge_root_preferences_into_preference(
-    projected: &str,
-    preferences: &RootPreferences,
-) -> CadResult<String> {
-    let mut document: serde_json::Value = serde_json::from_str(projected).map_err(|error| {
-        CadError::InvalidInput(format!("preference projection is not JSON: {error}"))
-    })?;
-    let object = document.as_object_mut().ok_or_else(|| {
-        CadError::InvalidInput("preference projection is not a JSON object".into())
-    })?;
-    match &preferences.theme {
-        Some(theme) => {
-            object.insert(
-                "theme".to_string(),
-                serde_json::Value::String(theme.clone()),
-            );
-        }
-        None => {
-            object.remove("theme");
-        }
-    }
-    for (key, value) in [
-        ("navbarVisible", preferences.navbar_visible),
-        ("viewCubeIn2d", preferences.view_cube_in_2d),
-        ("viewCubeIn3d", preferences.view_cube_in_3d),
-        ("formatNoticeEnabled", preferences.format_notice_enabled),
-        ("hatchAssoc", preferences.hatch_assoc),
-        ("vplayerOverridesMode", preferences.vplayer_overrides_mode),
-        ("zoomWheel", preferences.zoom_wheel),
-        ("layerEvalCtl", preferences.layer_eval_ctl),
-        ("showLayerUsage", preferences.show_layer_usage),
-    ] {
-        match value {
-            Some(enabled) => {
-                object.insert(key.to_string(), serde_json::Value::Bool(enabled));
-            }
-            None => {
-                object.remove(key);
-            }
-        }
-    }
-    match preferences.navvcube_display {
-        Some(display) => {
-            object.insert(
-                "navvcubeDisplay".to_string(),
-                serde_json::Value::Number(serde_json::Number::from(display)),
-            );
-        }
-        None => {
-            object.remove("navvcubeDisplay");
-        }
-    }
-    match preferences.qp_mode {
-        Some(mode) => {
-            object.insert(
-                "qpMode".to_string(),
-                serde_json::Value::Number(serde_json::Number::from(i64::from(mode))),
-            );
-        }
-        None => {
-            object.remove("qpMode");
-        }
-    }
-    match preferences.qp_location {
-        Some(location) => {
-            object.insert(
-                "qpLocation".to_string(),
-                serde_json::Value::Number(serde_json::Number::from(u64::from(location))),
-            );
-        }
-        None => {
-            object.remove("qpLocation");
-        }
-    }
-    match &preferences.quick_properties_customization {
-        Some(customization) => {
-            let value = serde_json::to_value(customization).map_err(|error| {
-                CadError::InvalidInput(format!(
-                    "quick properties customization is not JSON: {error}"
-                ))
-            })?;
-            object.insert(
-                crate::quick_properties_customization::QUICK_PROPERTIES_CUSTOMIZATION_PREFERENCE_KEY
-                    .to_string(),
-                value,
-            );
-        }
-        None => {
-            object.remove(
-                crate::quick_properties_customization::QUICK_PROPERTIES_CUSTOMIZATION_PREFERENCE_KEY,
-            );
-        }
-    }
-    match &preferences.tool_palettes_view {
-        Some(view) => {
-            let value = serde_json::to_value(view).map_err(|error| {
-                CadError::InvalidInput(format!("toolPalettesView preference is not JSON: {error}"))
-            })?;
-            object.insert("toolPalettesView".to_string(), value);
-        }
-        None => {
-            object.remove("toolPalettesView");
-        }
-    }
-    match &preferences.support_file_search_paths {
-        Some(paths) => {
-            let value = serde_json::Value::Array(
-                paths
-                    .iter()
-                    .cloned()
-                    .map(serde_json::Value::String)
-                    .collect(),
-            );
-            object.insert(
-                crate::settings::SUPPORT_FILE_SEARCH_PATHS_PREFERENCE_KEY.to_string(),
-                value,
-            );
-        }
-        None => {
-            object.remove(crate::settings::SUPPORT_FILE_SEARCH_PATHS_PREFERENCE_KEY);
-        }
-    }
-    match preferences.ref_path_type {
-        Some(path_type) => {
-            object.insert(
-                "refPathType".to_string(),
-                serde_json::Value::String(path_type.as_str().to_string()),
-            );
-        }
-        None => {
-            object.remove("refPathType");
-        }
-    }
-    serde_json::to_string(&document)
-        .map_err(|error| CadError::InvalidInput(format!("preference write is not JSON: {error}")))
 }
 
 /// The durable preference key of the renderer backend choice.

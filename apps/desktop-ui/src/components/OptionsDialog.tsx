@@ -72,6 +72,8 @@ import type { OptionTab, OptionsDraft, SettingsSnapshot } from '../options/optio
 import { pageHasRealFields, pendingTab } from '../options/options-pending.ts';
 import { PendingPageView } from './OptionsPendingView.tsx';
 import { OptionsFilesView } from './OptionsFilesView.tsx';
+import { ProfilesPage } from './ProfilesPage.tsx';
+import { profilesViewFromSettings } from '../options/profiles.ts';
 import {
   DIALOG_FOOT,
   OPTIONS_CONTENT,
@@ -129,6 +131,7 @@ export function OptionsDialog({ onClose, closeFailure }: OptionsDialogProps) {
   const alive = useRef(true);
   const retryTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const localeRef = useRef<Locale>(locale);
+  const dirtyRef = useRef(false);
   // The host's latest `cad_status.error`, read only when an apply did not become
   // visible: a durable-store refusal is reported there (the queue acknowledgement
   // cannot carry it, and the host rolls the value back).
@@ -214,6 +217,26 @@ export function OptionsDialog({ onClose, closeFailure }: OptionsDialogProps) {
     () => (draft && phase.kind === 'ready' ? dirtyFields(draft, settings, baselineLocale) : []),
     [draft, settings, baselineLocale, phase.kind],
   );
+  useEffect(() => { dirtyRef.current = dirty.length > 0; }, [dirty.length]);
+
+  /**
+   * Re-read `cad_settings` and adopt it into the dialog.
+   *
+   * The Profiles page calls this after every host action (and once after a
+   * refusal, so a partial `setCurrent` application is shown honestly). The
+   * settings snapshot always follows the host; the staged draft is rebuilt only
+   * when it was clean — the page disables its actions while the draft is dirty,
+   * so a refresh cannot silently discard unsaved edits.
+   */
+  const refreshSettingsFromHost = useCallback(async (): Promise<SettingsSnapshot | null> => {
+    const read = await readSettings(invoke);
+    if (!alive.current || read.kind !== 'ok') return null;
+    setSettings(read.settings);
+    setDraft(previous => (
+      dirtyRef.current ? previous : draftFromSettings(read.settings, localeRef.current)
+    ));
+    return read.settings;
+  }, []);
 
   /**
    * `after: 'apply'` stays open, `after: 'close'` closes on success (OK).
@@ -341,6 +364,7 @@ export function OptionsDialog({ onClose, closeFailure }: OptionsDialogProps) {
 
   const tabEntry = tab ? tabs.find(entry => entry.id === tab) ?? null : null;
   const pluginsTab = tab === 'plugins';
+  const profilesTab = tab === 'profiles';
   const filesTab = tab === 'files';
   // The Files page writes the Support File Search Path list itself (whole-list
   // writes confirmed by a read-back); adopting the fresh snapshot keeps the
@@ -380,8 +404,8 @@ export function OptionsDialog({ onClose, closeFailure }: OptionsDialogProps) {
       </OptionsRow>
     );
   };
-  // The pending page body is a disabled official layout: the shells (`system`,
-  // `profiles`) render only it. Files has its own category-tree view with the
+  // The pending page body is a disabled official layout: `system` renders only
+  // it. Files has its own category-tree view with the
   // product font rows in an Additional Settings group, and the seven parity
   // pages (including `modeling3d`) render their real rows inside the grouped
   // layout through `renderRealField`.
@@ -397,7 +421,8 @@ export function OptionsDialog({ onClose, closeFailure }: OptionsDialogProps) {
   const drawingName = typeof documentLabel === 'string' && documentLabel.trim().length > 0
     ? documentLabel
     : null;
-  const profileValue = OPTIONS_UNSET_VALUE;
+  const profilesView = useMemo(() => profilesViewFromSettings(settings), [settings]);
+  const profileValue = profilesView ? profilesView.current : OPTIONS_UNSET_VALUE;
   const label = t(OPTIONS_KEYS.title);
 
   return (
@@ -483,6 +508,14 @@ export function OptionsDialog({ onClose, closeFailure }: OptionsDialogProps) {
               canPick={canPick}
               renderReal={renderRealField}
               onSettingsAdopted={adoptSettings}
+              readHostError={() => statusErrorRef.current}
+            />
+          ) : profilesTab ? (
+            <ProfilesPage
+              settings={settings ?? {}}
+              dirty={dirty.length > 0}
+              canPick={canPick}
+              onRefresh={refreshSettingsFromHost}
               readHostError={() => statusErrorRef.current}
             />
           ) : groupedPage ? (
