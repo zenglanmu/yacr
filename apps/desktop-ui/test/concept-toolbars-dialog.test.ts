@@ -181,7 +181,7 @@ test('the Toolbars dialog open state notifies only on transitions', () => {
   off();
 });
 
-test('View > Toolbars opens the window through the shell action table', () => {
+test('View > Toolbars opens the window through the shell action table', async () => {
   restoreDefaults();
   assert.equal(SHELL_ACTIONS.conceptToolbars, 'conceptToolbars');
   assert.equal(typeof PANEL_ACTIONS.conceptToolbars, 'function');

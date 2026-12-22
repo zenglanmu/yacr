@@ -108,8 +108,29 @@ test('every concept toolbar command passes chrome admission', () => {
   // and the two transcriptions would have drifted apart.
   const menuCommands = commandSet(CONCEPT_MENUS.flatMap(tab => tab.panels.flatMap(panel => panel.items)));
   for (const command of commands) {
+    if (command === 'TOOLBAR') {
+      // The Standard group keeps the global quick-access-toolbar toggle, and
+      // the admission check above still proves it is dispatchable. Its View
+      // menu entry is deliberately a shell action now: View > Interface >
+      // Toolbars opens the Toolbars dialog instead of firing the toggle.
+      assert.equal(
+        menuCommands.has('TOOLBAR'),
+        false,
+        'View > Interface > Toolbars opens the dialog; it is not the toggle command',
+      );
+      continue;
+    }
     assert.ok(menuCommands.has(command), `toolbar command ${command} has no menubar row`);
   }
+});
+
+test('View > Interface > Toolbars is the shell action that opens the dialog', () => {
+  const view = CONCEPT_MENUS.find(tab => tab.id === 'view');
+  const panel = view?.panels.find(entry => entry.id === 'concept.view.interface');
+  const row = panel?.items.find(entry => entry.id === 'TOOLBAR');
+  assert.equal(row?.action, SHELL_ACTIONS.conceptToolbars);
+  assert.equal(row?.command, undefined, 'the menubar entry must not fire the toggle command');
+  assert.equal(row?.pendingKey, undefined);
 });
 
 test('every standard-view row names a shared view key', () => {
