@@ -36,7 +36,13 @@
 //! `xref.attach_scale_axes`. `INSERT x y` keeps `Z = 0` and `INSERT x y z`
 //! places the reference on a Z coordinate. The new xref block base point is the
 //! origin because this build does not read the referenced drawing's `$INSBASE`
-//! (reported as `xref.attach_base_point_default`); no unit factor is applied.
+//! (reported as `xref.attach_base_point_default`). The placement scale is
+//! multiplied by the source-unit → host-unit factor taken from the referenced
+//! drawing's `$INSUNITS` (reported as `xref.attach_unit_factor`); unknown units
+//! keep factor `1` and report `xref.attach_unit_unknown`. `PATHTYPE FULL`
+//! keeps the legacy path policy, `PATHTYPE RELATIVE` resolves and stores the
+//! path relative to the host drawing's directory, and `PATHTYPE NONE` stores
+//! the row without loading it (status `unloaded`).
 //!
 //! # Bounded synchronous carve-out
 //!
@@ -53,11 +59,12 @@ use crate::app_drawing::next_transaction_id;
 use crate::app_utility::document_drawing;
 use crate::command_payload::{XrefAttachSpec, XrefRuntimeCommand};
 use cad_connector_acadrust::{
-    load_runtime_xref, plan_xref_attach, XrefAttachJob, XrefMergeOutcome,
+    load_runtime_xref_with_path_type, plan_xref_attach, xref_unit_factor, xref_unit_token,
+    XrefAttachJob, XrefMergeOutcome,
 };
 use cad_db::{
-    BlockPatch, BlockRow, DbEntity, EntityDisplayState, ExternalReference, LayerPatch, LayerRow,
-    XrefPatch,
+    BlockPatch, BlockRow, DbEntity, EntityDisplayState, ExternalReference,
+    ExternalReferenceStatus, LayerPatch, LayerRow, XrefPathType, XrefPatch,
 };
 use cad_domain::{
     BlockId, EntityId, LayerId, ObjectId, Point3, SemanticGeometry, SpaceId, Transform3, WorldAxis,
@@ -147,6 +154,14 @@ impl Application {
             ));
         }
         let drawing = document_drawing(self, command)?.as_ref().clone();
+        let host_unit = self
+            .workspace
+            .documents
+            .get(&command.document)
+            .ok_or_else(|| CadError::InvalidInput("document not open".into()))?
+            .units
+            .source;
+        let effective_path_type = spec.path_type.unwrap_or(payload.default_path_type);
         // Name conflicts are decided before any file is read: a duplicate
         // reference row or a surviving block with the requested name refuses
         // with zero writes.
@@ -166,6 +181,99 @@ impl Application {
                  {}); a new external reference would collide with it",
                 name, existing.id.0
             )));
+        }
+        // Path type `None`: store the reference row without resolving, reading
+        // or loading the referenced drawing. There is no merged content and no
+        // placement INSERT; the row stays visibly non-loaded (`unloaded`) until
+        // the reference is detached and attached again with a path type. The
+        // write is still one transaction / one undo step.
+        if effective_path_type == XrefPathType::None {
+            let row = ExternalReference {
+                name: name.to_string(),
+                raw_path: raw_path.to_string(),
+                resolved_path: None,
+                block: None,
+                overlay: spec.overlay,
+                depth: 0,
+                status: ExternalReferenceStatus::Unloaded,
+                reason: Some("xref.path_type_none".into()),
+                path_type: Some(XrefPathType::None),
+            };
+            let label = "XREF ATTACH";
+            let transaction = next_transaction_id();
+            let xref_changes = vec![(name.to_string(), Some(row.clone()))];
+            let xref_patches = vec![XrefPatch {
+                name: name.to_string(),
+                before: None,
+                after: Some(row),
+            }];
+            let mut candidate = drawing;
+            let change_set = candidate
+                .apply_drawing_changes_with_blocks_display_layers_and_xrefs(
+                    label,
+                    transaction,
+                    &[],
+                    Vec::new(),
+                    &[],
+                    &[],
+                    &xref_changes,
+                )?;
+            let record = DrawingUndoRecord {
+                transaction,
+                label: label.to_string(),
+                patches: Vec::new(),
+                block_patches: Vec::new(),
+                layer_patches: Vec::new(),
+                layout_patches: Vec::new(),
+                style_patches: Vec::new(),
+                dim_style_patches: Vec::new(),
+                mleader_style_patches: Vec::new(),
+                merge_key: None,
+            };
+            self.history
+                .entry(command.document)
+                .or_default()
+                .record_drawing_with_xrefs(record, xref_patches)?;
+            let document = self
+                .workspace
+                .documents
+                .get_mut(&command.document)
+                .ok_or_else(|| CadError::InvalidInput("document not open".into()))?;
+            document.drawing = Arc::new(candidate);
+            let diagnostics = vec![
+                Diagnostic {
+                    object: None,
+                    code: "xref.attached".into(),
+                    message: format!(
+                        "XREF: attached '{name}' from '{raw_path}' as {} with path type No path; \
+                         the path is stored without resolving or loading it and the reference \
+                         stays unloaded",
+                        if spec.overlay { "overlay" } else { "attachment" }
+                    ),
+                },
+                Diagnostic {
+                    object: None,
+                    code: "xref.attach_unit_unknown".into(),
+                    message: "XREF: no source units were read because path type No path does not \
+                              load the referenced drawing; unit factor 1 was kept"
+                        .into(),
+                },
+                Diagnostic {
+                    object: None,
+                    code: "xref.attach_summary".into(),
+                    message: "XREF: attached 1 external reference in one transaction (one \
+                              revision and one ChangeSet); the reference is unloaded until it \
+                              is detached and attached again with a path type"
+                        .into(),
+                },
+            ];
+            return Ok(CommandOutcome {
+                objects: Vec::new(),
+                changes: Some(Arc::new(change_set)),
+                diagnostics,
+                measurement: None,
+                point_report: None,
+            });
         }
         // The placement INSERT lands on the session's active layer (the
         // XREFLAYER system variable is not modeled in this build); a missing or
@@ -188,13 +296,47 @@ impl Application {
                  '{placement_layer_name}'; unlock the layer first"
             )));
         }
-        // `T(insertion) · Rz(rotation) · S(sx, sy, sz)` (block base point at the
+        // Resolve/read the referenced drawing according to the path type.
+        // `Relative` resolves against the host drawing's directory; `Full`
+        // keeps the legacy policy. `None` was handled above.
+        let (saved_path, loaded) = load_runtime_xref_with_path_type(
+            effective_path_type,
+            raw_path,
+            payload.options.as_ref(),
+            payload.host_path.as_deref(),
+        )
+        .map_err(|error| {
+            crate::app_xref_reload::runtime_load_error("attach", name, raw_path, error)
+        })?;
+        // Convert the referenced drawing's source unit into the host drawing's
+        // unit into the placement scale. Unknown units keep factor 1 and are
+        // reported instead of guessed.
+        let source_unit = loaded.drawing.units.source;
+        let unit_factor = xref_unit_factor(source_unit, host_unit);
+        let factor = unit_factor.unwrap_or(1.0);
+        let effective_scale = [
+            spec.scale[0] * factor,
+            spec.scale[1] * factor,
+            spec.scale[2] * factor,
+        ];
+        if effective_scale
+            .iter()
+            .any(|value| !value.is_finite() || *value <= 0.0 || *value > ATTACH_MAX_SCALE)
+        {
+            return Err(CadError::InvalidInput(format!(
+                "xref.attach_invalid_scale: unit factor {factor} makes the -XREF ATTACH scale \
+                 ({}, {}, {}) outside the accepted range (each axis must be finite, positive \
+                 and at most {ATTACH_MAX_SCALE})",
+                effective_scale[0], effective_scale[1], effective_scale[2]
+            )));
+        }
+        // `T(insertion) · Rz(rotation) · S(unit_scale)` (block base point at the
         // origin). Same convention as `INSERT` and the importer/exporter.
         let scale_transform = Transform3 {
             matrix: [
-                [spec.scale[0], 0.0, 0.0, 0.0],
-                [0.0, spec.scale[1], 0.0, 0.0],
-                [0.0, 0.0, spec.scale[2], 0.0],
+                [effective_scale[0], 0.0, 0.0, 0.0],
+                [0.0, effective_scale[1], 0.0, 0.0],
+                [0.0, 0.0, effective_scale[2], 0.0],
                 [0.0, 0.0, 0.0, 1.0],
             ],
         };
@@ -225,20 +367,17 @@ impl Application {
                     .into(),
             ));
         }
-        let loaded = load_runtime_xref(
-            raw_path,
-            payload.options.as_ref(),
-            payload.host_path.as_deref(),
-        )
-        .map_err(|error| {
-            crate::app_xref_reload::runtime_load_error("attach", name, raw_path, error)
-        })?;
         let resolved_path = loaded.normalized_path.clone();
+        let stored_path_type = match effective_path_type {
+            XrefPathType::Full => None,
+            other => Some(other),
+        };
         let job = XrefAttachJob {
             name: name.to_string(),
             overlay: spec.overlay,
-            new_raw_path: raw_path.to_string(),
+            new_raw_path: saved_path,
             resolved_path: resolved_path.clone(),
+            path_type: stored_path_type,
             drawing: loaded.drawing,
             placement_layer,
             placement_transform,
@@ -476,9 +615,32 @@ impl Application {
             object: None,
             code: "xref.attach_base_point_default".into(),
             message: "XREF: the new xref block base point is the origin; this build does not \
-                      read the referenced drawing's `$INSBASE` and applies no unit factor"
+                      read the referenced drawing's `$INSBASE`"
                 .into(),
         });
+        match unit_factor {
+            Some(factor) => diagnostics.push(Diagnostic {
+                object: None,
+                code: "xref.attach_unit_factor".into(),
+                message: format!(
+                    "XREF: source unit {} is converted into host unit {} with unit factor {}; \
+                     the placement scale is multiplied by it",
+                    xref_unit_token(source_unit),
+                    xref_unit_token(host_unit),
+                    factor
+                ),
+            }),
+            None => diagnostics.push(Diagnostic {
+                object: None,
+                code: "xref.attach_unit_unknown".into(),
+                message: format!(
+                    "XREF: source unit {} or host unit {} is unknown; unit factor 1 was kept \
+                     and no unit conversion was applied",
+                    xref_unit_token(source_unit),
+                    xref_unit_token(host_unit)
+                ),
+            }),
+        }
         diagnostics.push(Diagnostic {
             object: None,
             code: "xref.attach_summary".into(),

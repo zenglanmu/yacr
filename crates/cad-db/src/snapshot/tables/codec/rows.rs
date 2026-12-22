@@ -402,6 +402,15 @@ use super::*;
     }
     pub(crate) fn decode_xref(row: &Value) -> Result<ExternalReference, String> {
         let mut reader = Reader::new(row, "external reference")?;
+        // Minor 75: an absent key keeps the legacy `Full` interpretation
+        // (`path_type: None`), a present value must be one of the three
+        // stable tokens and is refused otherwise.
+        let path_type = match reader.opt_text("path_type")? {
+            None => None,
+            Some(token) => Some(XrefPathType::parse(&token).ok_or_else(|| {
+                format!("path_type: unknown path type {token:?}")
+            })?),
+        };
         let reference = ExternalReference {
             name: reader.string("name")?, raw_path: reader.string("raw_path")?,
             resolved_path: reader.opt_string("resolved_path")?, block: reader.opt_id("block")?,
@@ -417,6 +426,7 @@ use super::*;
                 ("skipped-overlay", ExternalReferenceStatus::SkippedOverlay),
                 ("unsupported", ExternalReferenceStatus::Unsupported) ])?,
             reason: reader.opt_string("reason")?,
+            path_type,
         };
         reader.finish()?;
         Ok(reference)

@@ -50,11 +50,69 @@ export const ATTACH_DEFAULT_INSERT_Y = '0';
 export const ATTACH_DEFAULT_INSERT_Z = '0';
 /** The Uniform Scale box starts unchecked, like the official dialog. */
 export const ATTACH_DEFAULT_UNIFORM_SCALE = false;
+/** The default path type when neither the dialog nor the host names one. */
+export const ATTACH_DEFAULT_PATH_TYPE: XrefPathType = 'relative';
+/** The three path-type tokens the host command accepts, in dialog order. */
+export const XREF_PATH_TYPES: readonly XrefPathType[] = Object.freeze(['full', 'relative', 'none']);
+/** How a reference's saved path is interpreted. */
+export type XrefPathType = 'full' | 'relative' | 'none';
+
+/** Parse one closed path-type token; anything else is `null`, never coerced. */
+export function parseXrefPathType(value: unknown): XrefPathType | null {
+  return value === 'full' || value === 'relative' || value === 'none' ? value : null;
+}
+
+/**
+ * The host's persisted `REFPATHTYPE` default from `cad_status.uiConfig`
+ * (`full`/`relative`/`none`). An older host omits it and the documented
+ * `relative` default applies; an unknown token is never guessed.
+ */
+export function statusRefPathType(
+  status: Partial<CadStatus> | null | undefined,
+): XrefPathType {
+  return parseXrefPathType(status?.uiConfig?.refPathType) ?? ATTACH_DEFAULT_PATH_TYPE;
+}
+
+/** The derived Found in / Saved path text for the typed path and path type. */
+export interface AttachPathInfo {
+  /** The containing directory lexically derived from the typed path, or null. */
+  readonly foundIn: string | null;
+  /** The path spelling the host stores for this path type, or null (`No path`). */
+  readonly savedPath: string | null;
+}
+
+/**
+ * Derive the Found in / Saved path details from the typed path and the chosen
+ * path type. This is a lexical display only: it never resolves or touches the
+ * file system. `No path` stores no resolved path and no folder (both null);
+ * `Full path` and `Relative path` show the typed spelling as the saved path
+ * and its containing directory as the folder when one is typed.
+ */
+export function attachPathInfo(input: {
+  readonly path: string;
+  readonly pathType: XrefPathType;
+}): AttachPathInfo {
+  const path = input.path.trim();
+  if (path.length === 0 || input.pathType === 'none') {
+    return { foundIn: null, savedPath: null };
+  }
+  const slash = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));
+  const directory = slash < 0
+    ? ''
+    : slash === 0
+      ? path.slice(0, 1)
+      : path.slice(0, slash);
+  return {
+    foundIn: directory.length > 0 ? directory : null,
+    savedPath: path,
+  };
+}
 
 /** The typed attach dialog fields. */
 export interface XrefAttachInput {
   readonly name: string;
   readonly path: string;
+  readonly pathType: XrefPathType;
   readonly overlay: boolean;
   readonly scaleX: string;
   readonly scaleY: string;
@@ -265,8 +323,15 @@ export function attachXrefCommand(input: XrefAttachInput): string | null {
       ? `INSERT ${insertX} ${insertY} ${insertZ}`
       : `INSERT ${insertX} ${insertY}`);
   }
+  parts.push(`PATHTYPE ${PATH_TYPE_TOKENS[input.pathType]}`);
   return parts.join(' ');
 }
+
+const PATH_TYPE_TOKENS: Readonly<Record<XrefPathType, string>> = Object.freeze({
+  full: 'FULL',
+  relative: 'RELATIVE',
+  none: 'NONE',
+});
 
 /**
  * Whether the action is offered at all: an open drawing and no busy command.
@@ -327,7 +392,9 @@ export function xrefAttachTransition(input: {
     requireFreshStatus: true,
     requireAccepted: true,
     succeeded: rows => !hasName(input.baseline.existingNames, input.targetName)
-      && rows.some(row => row.name === input.targetName && row.status === 'loaded'),
+      && rows.some(row => row.name === input.targetName
+        && (row.status === 'loaded'
+          || (row.status === 'unloaded' && row.reasonCode === 'xref.path_type_none'))),
   });
 }
 

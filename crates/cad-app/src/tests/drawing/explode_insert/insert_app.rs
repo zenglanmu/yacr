@@ -274,6 +274,7 @@ pub(crate) fn explode_refuses_an_xref_block_reference_by_name() {
         depth: 0,
         status: cad_db::ExternalReferenceStatus::Loaded,
         reason: None,
+        path_type: None,
     })
     .unwrap();
     b.insert_entity(part(

@@ -71,6 +71,7 @@ fn reference(
         depth: 0,
         status,
         reason: (!status.is_loaded()).then(|| format!("xref.{}", status.as_str())),
+        path_type: None,
     }
 }
 

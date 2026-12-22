@@ -206,6 +206,7 @@ mod tests {
             depth: 0,
             status: ExternalReferenceStatus::Missing,
             reason: Some("xref.missing".into()),
+            path_type: None,
         })
         .unwrap();
 

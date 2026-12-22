@@ -58,6 +58,7 @@ mod has_bom_rollup;
 mod header_settings;
 mod page_setup_tier;
 mod shard_snapshot;
+mod xref_tier;
 pub(crate) use has_bom_rollup::uses_p1_tag;
 pub use has_bom_rollup::SnapshotError;
 pub(crate) use shard_snapshot::{binary_contents_match, binary_keys_and_lengths_match};

@@ -32,8 +32,9 @@
 //! retarget entity references, blocks retarget INSERT references and drop
 //! their owned members) and the row is removed through
 //! [`DrawingDatabase::plan_xref_insert`]. Both refuse nested/unloaded/opaque/
-//! dynamic/unresolved-symbol cases with zero writes. The persisted row shape
-//! is unchanged (no minor bump).
+//! dynamic/unresolved-symbol cases with zero writes. The persisted row carries
+//! an optional minor-75 `path_type` field (omitted for legacy/imported rows,
+//! which read as `Full`).
 
 use std::collections::BTreeSet;
 
@@ -169,6 +170,47 @@ pub struct XrefUnloadPlan {
     pub instance_entities: Vec<EntityId>,
 }
 
+/// How an external reference's saved path is interpreted.
+///
+/// `Full` is the legacy interpretation of a row that predates the path-type
+/// field (or a DXF/DWG import, which does not carry a path-type value). `Full`
+/// keeps the typed path as given; `Relative` resolves and stores the path
+/// relative to the host drawing's directory; `None` stores the path without
+/// resolving or loading it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum XrefPathType {
+    /// Store/resolve the path as typed (relative to the host directory only
+    /// when the path itself is relative, the legacy behavior).
+    Full,
+    /// Store the path relative to the host drawing's own directory.
+    Relative,
+    /// Store the path without resolving or loading the referenced drawing.
+    None,
+}
+
+impl XrefPathType {
+    /// The closed set of path-type tokens, in dialog order.
+    pub const ALL: [XrefPathType; 3] = [Self::Full, Self::Relative, Self::None];
+    /// Stable persisted/wire token. Never localized prose.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Full => "full",
+            Self::Relative => "relative",
+            Self::None => "none",
+        }
+    }
+    /// Parse one stable token (case-insensitive, surrounding whitespace
+    /// ignored); an unknown token is refused, never defaulted.
+    pub fn parse(token: &str) -> Option<Self> {
+        match token.trim().to_ascii_lowercase().as_str() {
+            "full" => Some(Self::Full),
+            "relative" => Some(Self::Relative),
+            "none" => Some(Self::None),
+            _ => None,
+        }
+    }
+}
+
 /// Import-time metadata of one external reference.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExternalReference {
@@ -198,6 +240,19 @@ pub struct ExternalReference {
     /// Stable code or host detail for a non-loaded status. Never localized
     /// prose: UI text is produced from the status and this code at the UI layer.
     pub reason: Option<String>,
+    /// How the saved path is interpreted (minor 75). `None` means the row
+    /// predates the field (or came from an importer that does not carry one)
+    /// and keeps the legacy `Full` interpretation; the key is then omitted on
+    /// save so an ordinary row keeps its lower minor and byte-identical shape.
+    pub path_type: Option<XrefPathType>,
+}
+
+impl ExternalReference {
+    /// The effective path type: an explicit value, or the legacy `Full`
+    /// interpretation of a row without one.
+    pub fn effective_path_type(&self) -> XrefPathType {
+        self.path_type.unwrap_or(XrefPathType::Full)
+    }
 }
 
 impl crate::DrawingDatabase {

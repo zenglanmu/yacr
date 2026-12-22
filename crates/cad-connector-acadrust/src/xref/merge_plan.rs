@@ -29,10 +29,11 @@
 //! xref-dependent layers instead of deleting and recreating them, so one
 //! combined batch can update the content atomically. Directly referencing
 //! top-level `INSERT` instances are never touched by RELOAD/PATH; ATTACH adds
-//! one new placement `INSERT` carrying the caller's transform. The persisted
-//! xref row shape is unchanged (no new fields, no minor bump): the placement
+//! one new placement `INSERT` carrying the caller's transform. The placement
 //! insertion point / scale / rotation live in the `INSERT`'s
-//! `SemanticGeometry::Insert.transform`, never in the xref row.
+//! `SemanticGeometry::Insert.transform`, never in the xref row; the optional
+//! minor-75 `path_type` field is the only added row field and is omitted when
+//! the job stores the legacy `Full` shape.
 
 use super::*;
 
@@ -40,7 +41,8 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use cad_db::{
     BlockDefinition, BlockMetadata, BlockRow, DbEntity, DbObject, EntityDisplayState,
-    ExternalReference, ExternalReferenceStatus, Layer, LayerAttributes, LayerRow, XrefReplacePlan,
+    ExternalReference, ExternalReferenceStatus, Layer, LayerAttributes, LayerRow, XrefPathType,
+    XrefReplacePlan,
 };
 use cad_domain::{BlockId, Diagnostic, EntityId, LayerId, ObjectId, Point3, SpaceId};
 
@@ -54,6 +56,9 @@ pub struct XrefMergeJob {
     pub new_raw_path: String,
     /// The lexically normalized path the loader approved.
     pub resolved_path: String,
+    /// The `path_type` to store on the updated row (`None` keeps the legacy
+    /// omitted-key `Full` shape).
+    pub path_type: Option<XrefPathType>,
 }
 
 /// One new attachment request: the parsed referenced drawing plus the placement
@@ -68,6 +73,9 @@ pub struct XrefAttachJob {
     pub new_raw_path: String,
     /// The lexically normalized path the loader approved.
     pub resolved_path: String,
+    /// The `path_type` to store on the new row (`Some(Relative)`/`Some(None)`
+    /// written by the command, `None` for the legacy `Full` shape).
+    pub path_type: Option<XrefPathType>,
     /// The parsed referenced drawing (not yet merged into the host).
     pub drawing: ImportedDrawing,
     /// Host layer for the placement `INSERT`; the caller must pass an existing
@@ -149,6 +157,7 @@ struct MergeJobCore<'a> {
     drawing: &'a ImportedDrawing,
     new_raw_path: &'a str,
     resolved_path: &'a str,
+    path_type: Option<XrefPathType>,
     owned_block_rows: &'a [(BlockId, BlockRow)],
     layer_rows: &'a [(LayerId, LayerRow)],
     nested_xref_rows: &'a [(String, ExternalReference)],
@@ -177,6 +186,7 @@ pub fn plan_xref_merge(
             drawing: &job.drawing,
             new_raw_path: &job.new_raw_path,
             resolved_path: &job.resolved_path,
+            path_type: job.path_type,
             owned_block_rows: &job.replace.owned_block_rows,
             layer_rows: &job.replace.layer_rows,
             nested_xref_rows: &job.replace.nested_xref_rows,
@@ -217,6 +227,7 @@ pub fn plan_xref_attach(
             drawing: &job.drawing,
             new_raw_path: &job.new_raw_path,
             resolved_path: &job.resolved_path,
+            path_type: job.path_type,
             owned_block_rows: &[],
             layer_rows: &[],
             nested_xref_rows: &[],
@@ -698,6 +709,7 @@ fn plan_merge_core(
                 depth: reference.depth,
                 status: reference.status,
                 reason: reference.reason.clone(),
+                path_type: reference.path_type,
             };
             xref_rows.push((name, before, row));
         }
@@ -711,6 +723,7 @@ fn plan_merge_core(
             depth: job.depth,
             status: ExternalReferenceStatus::Loaded,
             reason: None,
+            path_type: job.path_type,
         };
         match job.reference_before {
             Some(before) => target_references.push((before.clone(), updated)),

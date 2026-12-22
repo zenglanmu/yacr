@@ -230,7 +230,12 @@ function isReferenceStatus(value: unknown): boolean {
     && (reference.reason === null || typeof reference.reason === 'string')
     && typeof reference.overlay === 'boolean'
     && nonNegativeInteger(reference.depth)
-    && (reference.size === undefined || reference.size === null || nonNegativeInteger(reference.size));
+    && (reference.size === undefined || reference.size === null || nonNegativeInteger(reference.size))
+    && (reference.pathType === undefined
+      || reference.pathType === null
+      || reference.pathType === 'full'
+      || reference.pathType === 'relative'
+      || reference.pathType === 'none');
 }
 
 /** Whether `value` is one well-formed `blocks[]` row. */

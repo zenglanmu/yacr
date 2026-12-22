@@ -134,9 +134,13 @@ pub const ROOT_PREFERENCE_KEYS: [&str; 14] = [
     // Support File Search Path list (user-ordered folders; default empty, never
     // invented product default paths).
     "supportFileSearchPaths",
+    // `REFPATHTYPE` (`full`/`relative`/`none`, default `relative`): the path
+    // type a new external-reference attachment defaults to. A user preference,
+    // never drawing data.
+    "refPathType",
 ];
 
-/// The fourteen host-owned leaves, in the shape the host keeps in memory.
+/// The fifteen host-owned leaves, in the shape the host keeps in memory.
 ///
 /// `None` means "the user never chose", which is exactly the documented default
 /// ([`HostSettings::theme`] etc.). Keeping `None` present-or-absent lets a real
@@ -181,6 +185,10 @@ pub(crate) struct RootPreferences {
     /// (or cleared it), so the documented empty default applies and the leaf is
     /// absent from the file. No product default folders are ever fabricated.
     pub(crate) support_file_search_paths: Option<Vec<String>>,
+    /// `REFPATHTYPE` (`refPathType`, default `relative`): the path type a new
+    /// external-reference attachment uses when the command does not name one.
+    /// `None` = never chosen (the default applies and the leaf is absent).
+    pub(crate) ref_path_type: Option<cad_db::XrefPathType>,
 }
 
 impl RootPreferences {
@@ -249,9 +257,14 @@ impl RootPreferences {
     pub(crate) fn support_file_search_paths(&self) -> Vec<String> {
         self.support_file_search_paths.clone().unwrap_or_default()
     }
+
+    /// The `REFPATHTYPE` preference, or the documented `relative` default.
+    pub(crate) fn ref_path_type(&self) -> cad_db::XrefPathType {
+        self.ref_path_type.unwrap_or(cad_db::XrefPathType::Relative)
+    }
 }
 
-/// Extract the fourteen host-owned leaves from a durable preference document.
+/// Extract the fifteen host-owned leaves from a durable preference document.
 ///
 /// One malformed or absent leaf yields that leaf's default (`None` = "not
 /// chosen"), never an error and never a whole-document rejection: a preference
@@ -317,6 +330,18 @@ pub(crate) fn root_preferences_from_preference(text: &str) -> RootPreferences {
     let support_file_search_paths = document
         .get(crate::settings::SUPPORT_FILE_SEARCH_PATHS_PREFERENCE_KEY)
         .and_then(support_file_search_paths_from_value);
+    // `refPathType` is the closed token set `full`/`relative`/`none`; another
+    // value or a non-string is ignored as absent, so the documented `relative`
+    // default applies instead of a coerced guess.
+    let ref_path_type = document
+        .get("refPathType")
+        .and_then(serde_json::Value::as_str)
+        .and_then(|token| match token {
+            "full" => Some(cad_db::XrefPathType::Full),
+            "relative" => Some(cad_db::XrefPathType::Relative),
+            "none" => Some(cad_db::XrefPathType::None),
+            _ => None,
+        });
     RootPreferences {
         theme,
         navbar_visible,
@@ -333,10 +358,11 @@ pub(crate) fn root_preferences_from_preference(text: &str) -> RootPreferences {
         quick_properties_customization_rejected: false,
         tool_palettes_view,
         support_file_search_paths,
+        ref_path_type,
     }
 }
 
-/// Remove the fourteen host-owned leaves from a durable preference document.
+/// Remove the fifteen host-owned leaves from a durable preference document.
 ///
 /// The store's allowed-path validation is strict, so the leaves are captured
 /// separately ([`root_preferences_from_preference`]) and stripped here before the
@@ -355,7 +381,7 @@ pub(crate) fn without_root_preferences(text: &str) -> String {
     serde_json::to_string(&document).unwrap_or_else(|_| text.to_string())
 }
 
-/// Merge the fourteen host-owned leaves into the projected preference document.
+/// Merge the fifteen host-owned leaves into the projected preference document.
 ///
 /// `projected` is the store's allowed-leaf projection (exactly what the host
 /// persists). A chosen leaf is written at the root; an unchosen (`None`) leaf is
@@ -476,6 +502,17 @@ pub(crate) fn merge_root_preferences_into_preference(
         }
         None => {
             object.remove(crate::settings::SUPPORT_FILE_SEARCH_PATHS_PREFERENCE_KEY);
+        }
+    }
+    match preferences.ref_path_type {
+        Some(path_type) => {
+            object.insert(
+                "refPathType".to_string(),
+                serde_json::Value::String(path_type.as_str().to_string()),
+            );
+        }
+        None => {
+            object.remove("refPathType");
         }
     }
     serde_json::to_string(&document)
@@ -672,6 +709,12 @@ impl HostCore {
     /// leaf, default `true` = `1`).
     pub fn hatch_assoc(&self) -> bool {
         self.root_preferences.borrow().hatch_assoc()
+    }
+
+    /// The persisted `REFPATHTYPE` default for a new external-reference
+    /// attachment (root `refPathType` leaf, default `relative`).
+    pub fn ref_path_type(&self) -> cad_db::XrefPathType {
+        self.root_preferences.borrow().ref_path_type()
     }
 
     /// Apply `HPASSOC 0|1`: persist the root `hatchAssoc` leaf and keep the

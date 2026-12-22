@@ -49,6 +49,9 @@ pub enum RuntimeXrefLoadError {
     BrowserUnavailable,
     Missing(String),
     RefusedPath(String),
+    /// A `Relative` path type was requested but the open drawing has no local
+    /// directory to resolve against.
+    RelativeNoHost,
     Cycle,
     DepthExceeded,
     Budget(String),
@@ -80,12 +83,78 @@ pub fn load_runtime_xref(
     host_path: Option<&Path>,
 ) -> Result<LoadedRuntimeXref, RuntimeXrefLoadError> {
     let options = options.ok_or(RuntimeXrefLoadError::BrowserUnavailable)?;
+    load_runtime_xref_in(raw_path, &options.drawing_dir, options, host_path)
+}
+
+/// Re-read and parse one referenced drawing according to a path type.
+///
+/// Returns the path spelling that should be stored on the row (`raw_path`) and
+/// the loaded drawing. `Full` keeps the typed spelling and resolves it against
+/// the host policy's drawing directory exactly like [`load_runtime_xref`].
+/// `Relative` resolves the typed path against the host drawing's own directory
+/// (`host_path.parent()`), stores the relative spelling (an absolute path under
+/// that directory is stored as its relative form), and refuses with
+/// [`RuntimeXrefLoadError::RelativeNoHost`] when the open drawing has no local
+/// directory. `None` never loads here; the caller stores the reference without
+/// resolving it.
+pub fn load_runtime_xref_with_path_type(
+    path_type: cad_db::XrefPathType,
+    raw_path: &str,
+    options: Option<&Arc<XrefOptions>>,
+    host_path: Option<&Path>,
+) -> Result<(String, LoadedRuntimeXref), RuntimeXrefLoadError> {
+    let options = options.ok_or(RuntimeXrefLoadError::BrowserUnavailable)?;
+    match path_type {
+        cad_db::XrefPathType::Full => {
+            let loaded = load_runtime_xref_in(raw_path, &options.drawing_dir, options, host_path)?;
+            Ok((raw_path.to_string(), loaded))
+        }
+        cad_db::XrefPathType::Relative => {
+            let host_dir = host_path
+                .and_then(Path::parent)
+                .filter(|dir| !dir.as_os_str().is_empty())
+                .ok_or(RuntimeXrefLoadError::RelativeNoHost)?;
+            let raw = raw_path.trim();
+            let normalized = match check_xref_path(raw, host_dir, &options.roots) {
+                XrefPathVerdict::Allowed { normalized } => normalized,
+                XrefPathVerdict::Refused { reason } => {
+                    return Err(RuntimeXrefLoadError::RefusedPath(reason.to_string()))
+                }
+            };
+            let saved_path = if Path::new(raw).is_absolute() {
+                let relative = normalized.strip_prefix(host_dir).map_err(|_| {
+                    RuntimeXrefLoadError::RefusedPath("xref.path.absolute_outside".to_string())
+                })?;
+                if relative.as_os_str().is_empty() {
+                    return Err(RuntimeXrefLoadError::RefusedPath(
+                        "xref.path.absolute_outside".to_string(),
+                    ));
+                }
+                relative.to_string_lossy().replace('\\', "/")
+            } else {
+                raw.to_string()
+            };
+            let loaded = load_runtime_xref_in(&saved_path, host_dir, options, host_path)?;
+            Ok((saved_path, loaded))
+        }
+        cad_db::XrefPathType::None => Err(RuntimeXrefLoadError::RefusedPath(
+            "xref.path_type.none".to_string(),
+        )),
+    }
+}
+
+fn load_runtime_xref_in(
+    raw_path: &str,
+    base_dir: &Path,
+    options: &Arc<XrefOptions>,
+    host_path: Option<&Path>,
+) -> Result<LoadedRuntimeXref, RuntimeXrefLoadError> {
     if raw_path.trim().is_empty() {
         return Err(RuntimeXrefLoadError::Missing(
             "the reference declares no file path".into(),
         ));
     }
-    let normalized = match check_xref_path(raw_path, &options.drawing_dir, &options.roots) {
+    let normalized = match check_xref_path(raw_path, base_dir, &options.roots) {
         XrefPathVerdict::Allowed { normalized } => normalized,
         XrefPathVerdict::Refused { reason } => {
             return Err(RuntimeXrefLoadError::RefusedPath(reason.to_string()))

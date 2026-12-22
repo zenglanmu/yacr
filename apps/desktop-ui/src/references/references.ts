@@ -146,6 +146,8 @@ export interface ReferenceRow {
   readonly kind: ReferenceAttachmentKind;
   readonly kindKey: string;
   readonly depth: number;
+  /** Stored path type (`full`/`relative`/`none`), or `null` for a legacy row. */
+  readonly pathType: 'full' | 'relative' | 'none' | null;
   /**
    * The host-reported byte size when a newer host sends it; the frozen wire has
    * no size field, so an absent value stays `null` and is not rendered.
@@ -236,6 +238,10 @@ export function referenceRows(status: Partial<CadStatus> | null | undefined): re
       kind,
       kindKey: REFERENCE_KIND_KEYS[kind],
       depth: reference.depth,
+      pathType: reference.pathType === 'full' || reference.pathType === 'relative'
+        || reference.pathType === 'none'
+        ? reference.pathType
+        : null,
       size: typeof reference.size === 'number' ? reference.size : null,
     };
   });

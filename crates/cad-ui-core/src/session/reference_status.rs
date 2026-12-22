@@ -40,6 +40,11 @@ pub struct CadReferenceStatus {
     pub overlay: bool,
     /// Nesting depth (`0` for an attachment in the host drawing).
     pub depth: u32,
+    /// How the saved path is interpreted (`full`/`relative`/`none`), present
+    /// only when the row stores an explicit path type (minor 75); a legacy
+    /// row omits it and reads as `full`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub path_type: Option<String>,
 }
 
 impl CadReferenceStatus {
@@ -55,6 +60,9 @@ impl CadReferenceStatus {
             reason: reference.reason.clone(),
             overlay: reference.overlay,
             depth: reference.depth,
+            path_type: reference
+                .path_type
+                .map(|path_type| path_type.as_str().to_string()),
         }
     }
 }

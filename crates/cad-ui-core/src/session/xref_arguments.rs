@@ -27,7 +27,7 @@
 
 use cad_app::{
     CommandId, CommandPayload, ExtendedCommandId, XrefAttachSpec, XrefRuntimeAction,
-    XrefRuntimeCommand,
+    XrefPathType, XrefRuntimeCommand,
 };
 
 use super::commands::split_quoted_tokens;
@@ -50,10 +50,16 @@ pub enum DashXrefArgument {
     Unload(Vec<String>),
     /// `-XREF RELOAD <name...>` (or the `R` abbreviation).
     Reload(Vec<String>),
-    /// `-XREF PATH <name> <newpath>` (or the `P` abbreviation).
-    Path { name: String, path: String },
+    /// `-XREF PATH <name> <newpath> [PATHTYPE FULL|RELATIVE|NONE]` (or the `P`
+    /// abbreviation).
+    Path {
+        name: String,
+        path: String,
+        path_type: Option<XrefPathType>,
+    },
     /// `-XREF ATTACH <name> <path> [ATTACH|OVERLAY] [SCALE s | SCALE sx sy sz]
-    /// [ROTATE deg] [INSERT x y [z]]` (or the `A` abbreviation).
+    /// [ROTATE deg] [INSERT x y [z]] [PATHTYPE FULL|RELATIVE|NONE]` (or the `A`
+    /// abbreviation).
     Attach {
         name: String,
         path: String,
@@ -61,7 +67,14 @@ pub enum DashXrefArgument {
         scale: [f64; 3],
         rotation_degrees: f64,
         insertion: [f64; 3],
+        path_type: Option<XrefPathType>,
     },
+}
+
+/// `FULL`, `RELATIVE` or `NONE` (case-insensitive); anything else is outside
+/// the grammar.
+fn parse_path_type_token(token: &str) -> Option<XrefPathType> {
+    XrefPathType::parse(token)
 }
 
 /// Parse `-XREF DETACH|UNLOAD|BIND|RELOAD|PATH|ATTACH ...` (case-insensitive
@@ -97,10 +110,12 @@ pub fn parse_dash_xref_argument(argument: &str) -> Option<DashXrefArgument> {
         let mut scale = [1.0_f64, 1.0_f64, 1.0_f64];
         let mut rotation_degrees = 0.0_f64;
         let mut insertion = [0.0_f64, 0.0_f64, 0.0_f64];
+        let mut path_type: Option<XrefPathType> = None;
         let mut type_seen = false;
         let mut scale_seen = false;
         let mut rotate_seen = false;
         let mut insert_seen = false;
+        let mut path_type_seen = false;
         let mut index = 3;
         while index < tokens.len() {
             let keyword = tokens[index].trim();
@@ -187,6 +202,13 @@ pub fn parse_dash_xref_argument(argument: &str) -> Option<DashXrefArgument> {
                 insertion = [x, y, z];
                 insert_seen = true;
                 index += consumed;
+            } else if keyword.eq_ignore_ascii_case("PATHTYPE") {
+                if path_type_seen || index + 1 >= tokens.len() {
+                    return None;
+                }
+                path_type = Some(parse_path_type_token(tokens[index + 1].trim())?);
+                path_type_seen = true;
+                index += 2;
             } else {
                 return None;
             }
@@ -198,10 +220,11 @@ pub fn parse_dash_xref_argument(argument: &str) -> Option<DashXrefArgument> {
             scale,
             rotation_degrees,
             insertion,
+            path_type,
         });
     }
     if path {
-        if tokens.len() != 3 {
+        if tokens.len() != 3 && tokens.len() != 5 {
             return None;
         }
         let name = tokens[1].trim();
@@ -209,9 +232,17 @@ pub fn parse_dash_xref_argument(argument: &str) -> Option<DashXrefArgument> {
         if name.is_empty() || new_path.is_empty() {
             return None;
         }
+        let mut path_type = None;
+        if tokens.len() == 5 {
+            if !tokens[3].trim().eq_ignore_ascii_case("PATHTYPE") {
+                return None;
+            }
+            path_type = Some(parse_path_type_token(tokens[4].trim())?);
+        }
         return Some(DashXrefArgument::Path {
             name: name.to_string(),
             path: new_path.to_string(),
+            path_type,
         });
     }
     let names: Vec<String> = tokens[1..].to_vec();
@@ -235,9 +266,10 @@ pub fn parse_dash_xref_argument(argument: &str) -> Option<DashXrefArgument> {
 pub fn invalid_dash_xref_argument_reason(text: &str) -> String {
     format!(
         "xref.detach_invalid_argument: -XREF takes DETACH <name...>, UNLOAD <name...>, BIND \
-         <name...>, INSERT <name...>, RELOAD <name...>, PATH <name> <newpath> or ATTACH <name> <path> \
-         [ATTACH|OVERLAY] [SCALE s | SCALE sx sy sz] [ROTATE deg] [INSERT x y [z]]; got `{}`. \
-         Nothing was changed.",
+         <name...>, INSERT <name...>, RELOAD <name...>, PATH <name> <newpath> [PATHTYPE \
+         FULL|RELATIVE|NONE] or ATTACH <name> <path> [ATTACH|OVERLAY] [SCALE s | SCALE sx sy sz] \
+         [ROTATE deg] [INSERT x y [z]] [PATHTYPE FULL|RELATIVE|NONE]; got `{}`. Nothing was \
+         changed.",
         text.trim()
     )
 }
@@ -253,10 +285,15 @@ impl CadSession {
             Some(DashXrefArgument::Reload(names)) => CommandPayload::XrefRuntime(
                 self.runtime_xref_payload(XrefRuntimeAction::Reload { names }),
             ),
-            Some(DashXrefArgument::Path { name, path }) => {
+            Some(DashXrefArgument::Path {
+                name,
+                path,
+                path_type,
+            }) => {
                 CommandPayload::XrefRuntime(self.runtime_xref_payload(XrefRuntimeAction::Path {
                     name,
                     new_path: path,
+                    path_type,
                 }))
             }
             Some(DashXrefArgument::Attach {
@@ -266,6 +303,7 @@ impl CadSession {
                 scale,
                 rotation_degrees,
                 insertion,
+                path_type,
             }) => CommandPayload::XrefRuntime(self.runtime_xref_payload(
                 XrefRuntimeAction::Attach(XrefAttachSpec {
                     name,
@@ -274,6 +312,7 @@ impl CadSession {
                     scale,
                     rotation_degrees,
                     insertion,
+                    path_type,
                 }),
             )),
             None => return self.refuse_argument(invalid_dash_xref_argument_reason(text)),
@@ -302,6 +341,7 @@ impl CadSession {
             action,
             options: self.core.resources.xref_options(&self.core),
             host_path: self.core.opened_source_path(),
+            default_path_type: self.core.ref_path_type(),
         }
     }
 }

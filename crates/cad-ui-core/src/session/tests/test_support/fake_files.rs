@@ -277,6 +277,7 @@ pub(crate) fn session_with_references(references: &[ReferenceFixture<'_>]) -> Ca
                 depth: *depth,
                 status: *status,
                 reason: reason.map(str::to_string),
+                path_type: None,
             })
             .expect("xref fixture inserts");
     }

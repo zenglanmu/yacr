@@ -49,11 +49,12 @@ use crate::app_drawing::next_transaction_id;
 use crate::app_utility::document_drawing;
 use crate::command_payload::{XrefRuntimeAction, XrefRuntimeCommand};
 use cad_connector_acadrust::{
-    load_runtime_xref, plan_xref_merge, RuntimeXrefLoadError, XrefMergeJob, XrefMergeOutcome,
+    load_runtime_xref_with_path_type, plan_xref_merge, RuntimeXrefLoadError, XrefMergeJob,
+    XrefMergeOutcome,
 };
 use cad_db::{
     BlockPatch, BlockRow, DbEntity, EntityDisplayState, ExternalReference, LayerPatch, LayerRow,
-    XrefPatch, XrefReplacePlan,
+    XrefPathType, XrefPatch, XrefReplacePlan,
 };
 use cad_domain::{BlockId, EntityId, LayerId};
 use cad_history::{DrawingPatch, DrawingUndoRecord};
@@ -65,6 +66,9 @@ struct XrefReplaceTarget {
     name: String,
     /// `Some` for `-XREF PATH` (the new raw path), `None` for `-XREF RELOAD`.
     raw_path: Option<String>,
+    /// The explicit `PATHTYPE` the typed line named, or `None` to keep the
+    /// reference row's own path type.
+    path_type: Option<XrefPathType>,
 }
 
 impl Application {
@@ -96,11 +100,16 @@ impl Application {
                     .map(|name| XrefReplaceTarget {
                         name: name.clone(),
                         raw_path: None,
+                        path_type: None,
                     })
                     .collect();
                 self.xref_replace(session, command, payload, "reload", "XREF RELOAD", targets)
             }
-            XrefRuntimeAction::Path { name, new_path } => {
+            XrefRuntimeAction::Path {
+                name,
+                new_path,
+                path_type,
+            } => {
                 if name.trim().is_empty() {
                     return Err(CadError::InvalidInput(
                         "xref.path_name_empty: -XREF PATH needs a non-empty reference name".into(),
@@ -111,9 +120,19 @@ impl Application {
                         "xref.path_empty: -XREF PATH needs a non-empty new path".into(),
                     ));
                 }
+                if *path_type == Some(XrefPathType::None) {
+                    return Err(CadError::InvalidInput(
+                        "xref.path_no_path: -XREF PATH cannot set PATHTYPE NONE on an attached \
+                         reference; the content would remain loaded without a path. Use -XREF \
+                         UNLOAD or detach and attach again with PATHTYPE NONE; the drawing is \
+                         unchanged"
+                            .into(),
+                    ));
+                }
                 let targets = vec![XrefReplaceTarget {
                     name: name.clone(),
                     raw_path: Some(new_path.clone()),
+                    path_type: *path_type,
                 }];
                 self.xref_replace(session, command, payload, "path", "XREF PATH", targets)
             }
@@ -138,14 +157,24 @@ impl Application {
     ) -> CadResult<CommandOutcome> {
         let drawing = document_drawing(self, command)?.as_ref().clone();
         let mut seen: BTreeSet<String> = BTreeSet::new();
-        let mut selected: Vec<(XrefReplacePlan, Option<String>)> = Vec::new();
+        let mut selected: Vec<(XrefReplacePlan, Option<String>, Option<XrefPathType>)> =
+            Vec::new();
         for target in targets {
+            let reference = drawing.resolve_xref_named(&target.name, operation)?;
+            if reference.effective_path_type() == XrefPathType::None {
+                return Err(CadError::InvalidInput(format!(
+                    "xref.{operation}_no_path: external reference '{}' was attached with path \
+                     type No path and has no path to reload; detach it and attach it again with \
+                     a path type; the drawing is unchanged",
+                    reference.name
+                )));
+            }
             let plan = drawing.plan_xref_replace(&target.name, operation)?;
             if !seen.insert(plan.reference.name.clone()) {
                 // Duplicate name (or two spellings of one reference) applies once.
                 continue;
             }
-            selected.push((plan, target.raw_path));
+            selected.push((plan, target.raw_path, target.path_type));
         }
         if selected.is_empty() {
             return Ok(CommandOutcome {
@@ -161,9 +190,19 @@ impl Application {
             });
         }
         let mut jobs: Vec<XrefMergeJob> = Vec::new();
-        for (plan, new_raw) in selected {
+        for (plan, new_raw, target_type) in selected {
+            let existing_path_type = plan.reference.effective_path_type();
+            let effective_path_type = target_type.unwrap_or(existing_path_type);
+            if effective_path_type == XrefPathType::None {
+                return Err(CadError::InvalidInput(format!(
+                    "xref.{operation}_no_path: external reference '{}' cannot be reloaded with \
+                     path type No path; the drawing is unchanged",
+                    plan.reference.name
+                )));
+            }
             let raw_to_load = new_raw.unwrap_or_else(|| plan.reference.raw_path.clone());
-            let loaded = load_runtime_xref(
+            let (saved_path, loaded) = load_runtime_xref_with_path_type(
+                effective_path_type,
                 &raw_to_load,
                 payload.options.as_ref(),
                 payload.host_path.as_deref(),
@@ -171,11 +210,20 @@ impl Application {
             .map_err(|error| {
                 runtime_load_error(operation, &plan.reference.name, &raw_to_load, error)
             })?;
+            // `Full` is the legacy omitted-key shape; an explicit `Full` on a
+            // legacy row keeps the key omitted, while `Relative`/`None` are
+            // stored explicitly.
+            let stored_path_type = match target_type {
+                Some(XrefPathType::Full) => None,
+                Some(other) => Some(other),
+                None => plan.reference.path_type,
+            };
             jobs.push(XrefMergeJob {
                 replace: plan,
                 drawing: loaded.drawing,
-                new_raw_path: raw_to_load,
+                new_raw_path: saved_path,
                 resolved_path: loaded.normalized_path,
+                path_type: stored_path_type,
             });
         }
         let XrefMergeOutcome {
@@ -418,6 +466,11 @@ pub(crate) fn runtime_load_error(
         RuntimeXrefLoadError::RefusedPath(reason) => format!(
             "xref.{operation}_refused_path: external reference '{name}' path '{raw_path}' was \
              refused ({reason}); the drawing is unchanged"
+        ),
+        RuntimeXrefLoadError::RelativeNoHost => format!(
+            "xref.{operation}_relative_no_host: external reference '{name}' uses path type \
+             Relative, but the open drawing has no local directory to resolve '{raw_path}' \
+             against; save the drawing or use PATHTYPE FULL; the drawing is unchanged"
         ),
         RuntimeXrefLoadError::Cycle => format!(
             "xref.{operation}_cycle: external reference '{name}' at '{raw_path}' would form a \

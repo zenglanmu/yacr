@@ -116,6 +116,7 @@ fn application_with_xrefs() -> (Application, SessionState) {
             depth: 0,
             status: ExternalReferenceStatus::Loaded,
             reason: None,
+            path_type: None,
         })
         .unwrap();
     builder
@@ -128,6 +129,7 @@ fn application_with_xrefs() -> (Application, SessionState) {
             depth: 1,
             status: ExternalReferenceStatus::Missing,
             reason: Some("file-not-found".into()),
+            path_type: None,
         })
         .unwrap();
     let drawing = builder.finish().unwrap();

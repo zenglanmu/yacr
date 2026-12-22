@@ -478,6 +478,7 @@ impl CadSession {
                 self.core.quick_properties_config(),
             ),
             quick_properties_customization: self.core.quick_properties_customization_view(),
+            ref_path_type: self.core.ref_path_type().as_str().to_string(),
         });
         // Selection cycling: the session owns the stored `SELECTIONCYCLING` value
         // (registry-style, `SETVAR`/Ctrl+W-written) and the host owns the live

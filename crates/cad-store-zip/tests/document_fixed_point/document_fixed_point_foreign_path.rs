@@ -202,6 +202,7 @@ pub(crate) fn database() -> DrawingDatabase {
             depth: 0,
             status: ExternalReferenceStatus::Missing,
             reason: Some("xref.missing".to_string()),
+            path_type: None,
         })
         .expect("xref");
 

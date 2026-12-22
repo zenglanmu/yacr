@@ -32,6 +32,7 @@ pub(crate) fn a_block_content_that_cannot_be_written_is_flattened_with_the_reaso
         depth: 0,
         status: cad_db::ExternalReferenceStatus::Missing,
         reason: Some("missing".into()),
+        path_type: None,
     })
     .unwrap();
     let drawing = b.finish().unwrap();

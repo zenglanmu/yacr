@@ -11,8 +11,11 @@
 // X/Y/Z. Controls whose host model does not exist are rendered in their
 // official shape but disabled, with a short neutral reason in the title
 // attribute. The typed fields are validated locally (required, finite numbers,
-// quotable name/path) and the exact `-XREF ATTACH "<name>" "<path>" ...` line
-// that will be submitted is previewed. While the command is in flight it waits;
+// quotable name/path). `Path type` is live (Full path / Relative path / No
+// path) and is sent as `PATHTYPE`; Found in / Saved path are static text
+// derived lexically from the typed path and path type. Block Unit stays a
+// read-only placeholder (source units are not read by this dialog) and Preview
+// stays an honest empty placeholder. While the command is in flight it waits;
 // on failure the host's own words (or the local catalog key) are shown verbatim
 // and the typed inputs stay in place; on success the controller closes and
 // resets the dialog and the panel already renders the host's refreshed rows.
@@ -22,18 +25,20 @@ import { Icon } from '../icons.tsx';
 import { IconButton } from '../components/primitives.tsx';
 import { useI18n } from '../context.ts';
 import { useConfirmDialogFocus } from '../components/confirm-focus.ts';
-import { attachInputRefusals } from './xref-attach.ts';
-import type { AttachFailure, AttachInputRefusalKey, XrefAttachInput } from './xref-attach.ts';
+import { attachInputRefusals, attachPathInfo, parseXrefPathType } from './xref-attach.ts';
+import type {
+  AttachFailure, AttachInputRefusalKey, XrefAttachInput, XrefPathType,
+} from './xref-attach.ts';
 import type { XrefAttachPhase } from './use-xref-attach.ts';
 import './xref-detach.css';
 
 export interface XrefAttachDialogProps {
   readonly phase: XrefAttachPhase;
   readonly failure: AttachFailure | null;
-  readonly command: string | null;
   readonly pending: boolean;
   readonly name: string;
   readonly path: string;
+  readonly pathType: XrefPathType;
   readonly overlay: boolean;
   readonly scaleX: string;
   readonly scaleY: string;
@@ -45,6 +50,7 @@ export interface XrefAttachDialogProps {
   readonly insertZ: string;
   readonly onNameChange: (value: string) => void;
   readonly onPathChange: (value: string) => void;
+  readonly onPathTypeChange: (value: XrefPathType) => void;
   readonly onOverlayChange: (value: boolean) => void;
   readonly onScaleXChange: (value: string) => void;
   readonly onScaleYChange: (value: string) => void;
@@ -61,10 +67,10 @@ export interface XrefAttachDialogProps {
 export function XrefAttachDialog({
   phase,
   failure,
-  command,
   pending,
   name,
   path,
+  pathType,
   overlay,
   scaleX,
   scaleY,
@@ -76,6 +82,7 @@ export function XrefAttachDialog({
   insertZ,
   onNameChange,
   onPathChange,
+  onPathTypeChange,
   onOverlayChange,
   onScaleXChange,
   onScaleYChange,
@@ -97,10 +104,12 @@ export function XrefAttachDialog({
   const submitting = phase === 'submitting';
   const failed = phase === 'failed';
   const input: XrefAttachInput = {
-    name, path, overlay, scaleX, scaleY, scaleZ, uniformScale,
+    name, path, pathType, overlay, scaleX, scaleY, scaleZ, uniformScale,
     rotation, insertX, insertY, insertZ,
   };
   const refusals = attachInputRefusals(input);
+  const pathInfo = attachPathInfo({ path, pathType });
+  const noneValue = t('references.attach.none_value');
   const localFailureKey = failed && failure !== null && failure.kind === 'local'
     ? failure.key
     : null;
@@ -137,19 +146,22 @@ export function XrefAttachDialog({
         <div className="xref-detach__body xref-attach__body">
           <label className="xref-attach__row" htmlFor="xref-attach-name">
             <span>{t('references.attach.name_label')}</span>
-            <input
-              ref={nameRef}
-              id="xref-attach-name"
-              className="xref-detach__input"
-              type="text"
-              value={name}
-              spellCheck={false}
-              autoComplete="off"
-              disabled={submitting}
-              title={t('references.attach.name_hint')}
-              aria-invalid={invalid(refusals.name)}
-              onChange={event => onNameChange(event.target.value)}
-            />
+            <div className="xref-attach__name-line">
+              <input
+                ref={nameRef}
+                id="xref-attach-name"
+                className="xref-detach__input"
+                type="text"
+                value={name}
+                spellCheck={false}
+                autoComplete="off"
+                disabled={submitting}
+                title={t('references.attach.name_hint')}
+                aria-invalid={invalid(refusals.name)}
+                onChange={event => onNameChange(event.target.value)}
+              />
+              <span className="xref-attach__name-arrow" aria-hidden="true" />
+            </div>
           </label>
           <div className="xref-attach__row">
             <label htmlFor="xref-attach-path">{t('references.attach.path_label')}</label>
@@ -344,13 +356,20 @@ export function XrefAttachDialog({
               <fieldset className="xref-attach__group">
                 <legend>{t('references.attach.path_type_group')}</legend>
                 <select
+                  id="xref-attach-path-type"
                   className="xref-detach__input"
-                  disabled
-                  title={t('references.attach.path_type_reason')}
+                  disabled={submitting}
+                  value={pathType}
+                  title={t('references.attach.path_type_hint')}
                   aria-label={t('references.attach.path_type_group')}
-                  defaultValue="full"
+                  onChange={event => {
+                    const next = parseXrefPathType(event.target.value);
+                    if (next !== null) onPathTypeChange(next);
+                  }}
                 >
                   <option value="full">{t('references.attach.path_type_full')}</option>
+                  <option value="relative">{t('references.attach.path_type_relative')}</option>
+                  <option value="none">{t('references.attach.path_type_none')}</option>
                 </select>
               </fieldset>
               <fieldset className="xref-attach__group">
@@ -411,34 +430,10 @@ export function XrefAttachDialog({
             <div className="xref-attach__details">
               <dl className="xref-detach__paths">
                 <dt>{t('references.attach.found_in_label')}</dt>
-                <dd title={t('references.attach.details_reason')}>
-                  <input
-                    className="xref-detach__input"
-                    type="text"
-                    value="—"
-                    disabled
-                    readOnly
-                    aria-label={t('references.attach.found_in_label')}
-                  />
-                </dd>
+                <dd>{pathInfo.foundIn ?? noneValue}</dd>
                 <dt>{t('references.attach.saved_path_label')}</dt>
-                <dd title={t('references.attach.details_reason')}>
-                  <input
-                    className="xref-detach__input"
-                    type="text"
-                    value="—"
-                    disabled
-                    readOnly
-                    aria-label={t('references.attach.saved_path_label')}
-                  />
-                </dd>
+                <dd>{pathInfo.savedPath ?? noneValue}</dd>
               </dl>
-              {command === null ? null : (
-                <p className="xref-detach__command">
-                  <span>{t('references.attach.command_label')}</span>
-                  <code>{command}</code>
-                </p>
-              )}
             </div>
           ) : null}
           {submitting ? (

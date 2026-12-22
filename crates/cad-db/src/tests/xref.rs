@@ -12,6 +12,7 @@ fn reference(name: &str, block: Option<BlockId>) -> ExternalReference {
         depth: 0,
         status: ExternalReferenceStatus::Loaded,
         reason: None,
+        path_type: None,
     }
 }
 

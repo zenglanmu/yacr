@@ -30,7 +30,7 @@ use crate::tables::{
     PlotPaperUnits, PlotProvenance, PlotRotation, PlotSettingsRecord, PlotType, Scale, Style,
     StyleAttributes,
 };
-use crate::xref::{ExternalReference, ExternalReferenceStatus};
+use crate::xref::{ExternalReference, ExternalReferenceStatus, XrefPathType};
 use cad_domain::ymodel::json::{decode_f64, decode_point3, encode_f64, encode_point3};
 use cad_domain::ymodel::{PersistentId, PersistentIdOf};
 use cad_domain::{

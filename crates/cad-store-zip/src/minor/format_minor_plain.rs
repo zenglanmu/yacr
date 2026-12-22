@@ -174,6 +174,10 @@ pub(crate) const FORMAT_MINOR_DIM_STYLE_A3: u32 = 75;
 /// page-setup row carries a captured `device_name`/`plot_style_sheet` (shares
 /// minor 75 with the DimStyle Batch A3 fields).
 pub(crate) const FORMAT_MINOR_PAGE_SETUP_BINDING: u32 = 75;
+/// An external-reference row carries the minor-75 `path_type` field
+/// (`Full`/`Relative`/`None`). Rows without an explicit path type omit the key
+/// and keep their lower minor.
+pub(crate) const FORMAT_MINOR_XREF_PATH_TYPE: u32 = 75;
 /// Per-target feature rollback markers (minor 52).
 pub(crate) const FORMAT_MINOR_FEATURE_ROLLBACK_MULTI: u32 = 52;
 const _: () = assert!(FORMAT_MINOR_MATERIAL_TEXTURES + 1 == FORMAT_MINOR_CAST_SHADOWS);
@@ -198,6 +202,9 @@ const _: () = assert!(FORMAT_MINOR_DIM_STYLE_A1 + 1 == FORMAT_MINOR_FIELDS);
 const _: () = assert!(FORMAT_MINOR_FIELDS + 1 == FORMAT_MINOR_DIM_STYLE_A2);
 const _: () = assert!(FORMAT_MINOR_DIM_STYLE_A2 + 1 == FORMAT_MINOR_ATTRIBUTE_MULTILINE);
 const _: () = assert!(FORMAT_MINOR_ATTRIBUTE_MULTILINE + 1 == FORMAT_MINOR_DIM_STYLE_A3);
+// Both minor-75 owners share the tier: the DIMSTYLE Batch A3 fields and the
+// external-reference path type land at the same format minor.
+const _: () = assert!(FORMAT_MINOR_DIM_STYLE_A3 == FORMAT_MINOR_XREF_PATH_TYPE);
 const _: () = assert!(FORMAT_MINOR_BOM_TEMPLATES + 1 == FORMAT_MINOR_MATERIAL_TEXTURES);
 const _: () = assert!(FORMAT_MINOR_DRAWING_BOM + 1 == FORMAT_MINOR_DRAWING_BOM_TEMPLATE);
 const _: () = assert!(FORMAT_MINOR_FEATURE_HISTORY + 1 == FORMAT_MINOR_DRAWING_BOM);
@@ -250,6 +257,13 @@ pub(crate) fn document_minor(snapshot: &DocumentSnapshot) -> u32 {
     // lower minor.
     if snapshot.has_page_setup_binding() {
         return FORMAT_MINOR_PAGE_SETUP_BINDING;
+    }
+    // The external-reference path type is the newest tier: a minor-74 reader
+    // refuses the unknown `path_type` row key instead of silently dropping the
+    // saved path semantics. The writer omits the key when no row carries an
+    // explicit path type, so legacy rows keep their lower minor.
+    if snapshot.has_xref_path_type() {
+        return FORMAT_MINOR_XREF_PATH_TYPE;
     }
     // The DimStyle Batch A3 stored-only fields are the newest tier: a minor-74
     // reader refuses the unknown row keys instead of silently dropping the

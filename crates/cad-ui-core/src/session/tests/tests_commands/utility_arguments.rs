@@ -304,6 +304,8 @@ fn setvar_qp_mode_and_location_default_project_and_refuse_invalid_values() {
             "minRows": 3,
         })
     );
+    // The persisted `REFPATHTYPE` default is projected for the attach dialog.
+    assert_eq!(wire["uiConfig"]["refPathType"], "relative");
     // No selection: the additive selection identity is absent.
     assert!(status.selection_key.is_none());
 

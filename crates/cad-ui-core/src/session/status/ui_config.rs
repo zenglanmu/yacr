@@ -30,6 +30,10 @@ pub struct CadUiConfig {
     /// `QPMODE=2` automatic-display filter and the compact palette's row subset;
     /// an older host omits it and keeps the previous static-subset behavior.
     pub quick_properties_customization: cad_host::QuickPropertiesCustomizationView,
+    /// The persisted `REFPATHTYPE` preference (`full`/`relative`/`none`): the
+    /// path type a new external-reference attachment defaults to. Additive:
+    /// an older host omits the key and the chrome uses `relative`.
+    pub ref_path_type: String,
 }
 
 impl CadQuickPropertiesConfig {
