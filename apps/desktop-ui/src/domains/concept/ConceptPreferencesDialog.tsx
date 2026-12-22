@@ -8,10 +8,12 @@
 // only closes after the host confirms the read-back. Cancel, the title-bar X
 // and a backdrop click discard the draft. Reset Workspace is an action: it
 // resets the real toolbar/tray stores immediately and keeps the staged settings
-// fields. The Shortcuts page edits the chrome-local shortcut store immediately
-// (custom bindings, clear, reset all); OK/Cancel therefore do not revert those
-// edits. Pages without a real backend keep disabled controls with a neutral
-// title.
+// fields. The Workspace Getting Started / Large Tool Set checkboxes write the
+// shared toolbar store immediately, like the Toolbars window, and subscribe to
+// it; OK/Cancel therefore do not revert those visibility changes. The Shortcuts
+// page edits the chrome-local shortcut store immediately (custom bindings,
+// clear, reset all); OK/Cancel therefore do not revert those edits either.
+// Pages without a real backend keep disabled controls with a neutral title.
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Icon } from '../../icons.tsx';
 import { useI18n, useShell } from '../../context.ts';
@@ -38,6 +40,7 @@ import {
 } from './preferences-draft.ts';
 import type { ConceptPreferencesDraft, ConceptPreferencesSettings } from './preferences-draft.ts';
 import { ConceptShortcutsPage } from './ConceptShortcutsPage.tsx';
+import { ConceptWorkspacePage } from './ConceptWorkspacePage.tsx';
 import './concept-preferences.css';
 
 type PageId =
@@ -503,46 +506,6 @@ function TemplatePage({ t }: { readonly t: Translator }) {
   );
 }
 
-function WorkspacePage({
-  t,
-  draft,
-  onLargeToolIcons,
-  onReset,
-}: {
-  readonly t: Translator;
-  readonly draft: ConceptPreferencesDraft;
-  readonly onLargeToolIcons: (value: boolean) => void;
-  readonly onReset: () => void;
-}) {
-  return (
-    <div>
-      <section className="concept-preferences__group">
-        <h3 className="concept-preferences__group-title">{t('concept.preferences.workspace.options')}</h3>
-        <div className="concept-preferences__row">
-          <input
-            id="concept-preferences-large-tool-buttons"
-            type="checkbox"
-            className="concept-preferences__check"
-            checked={draft.largeToolIcons}
-            onChange={event => onLargeToolIcons(event.target.checked)}
-          />
-          <label htmlFor="concept-preferences-large-tool-buttons" className="concept-preferences__label">
-            {t('concept.preferences.workspace.large_tool_buttons')}
-          </label>
-        </div>
-      </section>
-      <section className="concept-preferences__group">
-        <h3 className="concept-preferences__group-title">{t('concept.preferences.workspace.reset_section')}</h3>
-        <div className="concept-preferences__row concept-preferences__row--flush">
-          <button type="button" className="concept-preferences__button" onClick={onReset}>
-            {t('concept.preferences.workspace.reset_workspace')}
-          </button>
-        </div>
-      </section>
-    </div>
-  );
-}
-
 interface PreferencesPageControls {
   readonly busy: boolean;
   readonly settingsReady: boolean;
@@ -590,7 +553,7 @@ function renderPage(
     case 'template': return <TemplatePage t={t} />;
     case 'workspace':
       return (
-        <WorkspacePage
+        <ConceptWorkspacePage
           t={t}
           draft={draft}
           onLargeToolIcons={controls.onLargeToolIcons}

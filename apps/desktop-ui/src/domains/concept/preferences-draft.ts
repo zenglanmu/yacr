@@ -1,9 +1,11 @@
 // The Preferences window's local draft and its commit/reset transitions.
 //
-// The window edits a copy of the real toolbar preferences and the two real
-// settings behind General and Compatibility (`recoveryInterval` in seconds and
-// `zoomWheel` as a boolean). The settings values are seeded from `cad_settings`
-// and written one changed key at a time through `cad_set_setting`; OK writes
+// The window edits a copy of the real large-icon toolbar preference and the two
+// real settings behind General and Compatibility (`recoveryInterval` in seconds
+// and `zoomWheel` as a boolean). Toolbar visibility switches write the toolbar
+// store directly from the Workspace page and are not part of this draft. The
+// settings values are seeded from `cad_settings` and written one changed key at
+// a time through `cad_set_setting`; OK writes
 // only what differs from the baseline, while Cancel, the title-bar X and the
 // backdrop discard the draft. Reset Workspace is an action rather than a draft
 // edit: it immediately resets the real toolbar/tray stores and keeps the
