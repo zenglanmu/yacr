@@ -382,3 +382,20 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
   `SCENE` 网关只按空格/制表符切分关键字（与宿主 `scene_grammar.rs` 逐字一致）。本轮只有
   Rust/Node 契约与 fmt/clippy 证据，无 GUI/GPU/像素/真机。详见
   `docs/validation-concept-parity-2026-12-12.md`。
+
+## 6. UI 外观与交互复刻（2026-12-23 起）
+
+- **顶部 chrome**：菜单栏下方的横向 Getting Started 工具栏（`ConceptTopToolbar`）与
+  左侧 Large Tool Set（`DomainToolbar`）按官方界面量图值排版，图标/按钮复用真实命令，
+  无 pending 假按钮。工具栏显示与选项由 `concept/toolbar-prefs.ts` 的 9 行 store 控制；
+  `View > Interface > Toolbars` 打开 `ConceptToolbarsDialog`（408×343 Toolbars/Options
+  两页签；Reset/Reset All 真实；New/Rename/Delete 因自定义工具栏未建模而禁用）。
+- **默认面板**：右侧 `ConceptTray` 359px，面板默认折叠，标题行/面板头/关闭按钮与右键
+  面板清单（✓ 可见性切换）按 2026.0 Release Notes 行为实现；`tray-layout.ts` 为
+  chrome-local 可见性 store。Manage Trays / Make Tray / 面板拖拽/浮动仍 **未实现**。
+- **状态栏/Measurements**：`ConceptStatusBar`（34px 高、左侧提示、右侧 200×28
+  Measurements 框），复用共享参数投影与 `ParameterControls`；Geo-location/Model Info
+  状态栏按钮未建模，**没有**伪造按钮。
+- **证据边界**：像素值来自官方 Help 参考图的人工量取并锁定进前端 fixture/CSS 断言；
+  没有许可截图的逐像素 diff、真实宿主鼠标点击或其它平台运行时验收。参考截图不
+  入库。详见 `docs/validation-sketchup-ui-2026-12-23.md`。
