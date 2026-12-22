@@ -248,6 +248,23 @@ pub struct CadDimStyleStatus {
     pub alt_tolerance_decimals: i16,
     /// `DIMALTTZ`: alternate tolerance zero-suppression bit field (`0..=15`).
     pub alt_tolerance_zero_suppression: i16,
+    // ── Batch A3 stored-only fields (minor 75): every value is copied verbatim
+    // from `cad_db::DimStyle`; `DimStyle::resolved` does not consume them yet ──
+    /// `DIMANNO`: annotative style flag (stored only; no annotation scaling is
+    /// claimed by this build).
+    pub annotative: bool,
+    /// `DIMLTEX1`: extension-line 1 linetype token (`ByBlock` by default).
+    pub ext_line_linetype1: String,
+    /// `DIMLTEX2`: extension-line 2 linetype token (`ByBlock` by default).
+    pub ext_line_linetype2: String,
+    /// `DIMTMZF`: primary sub-unit factor (`100.0` by default).
+    pub sub_units_factor: f64,
+    /// `DIMTMZS`: primary sub-unit suffix (empty by default).
+    pub sub_unit_suffix: String,
+    /// `DIMALTMZF`: alternate sub-unit factor (`100.0` by default).
+    pub alt_sub_units_factor: f64,
+    /// `DIMALTMZS`: alternate sub-unit suffix (empty by default).
+    pub alt_sub_unit_suffix: String,
 }
 
 /// One stored `MLEADERSTYLE` table row (`cad_status.mleaderStyles[]`).
@@ -484,6 +501,13 @@ impl CadDimStyleStatus {
             tolerance_zero_suppression: style.tolerance_zero_suppression,
             alt_tolerance_decimals: style.alt_tolerance_decimals,
             alt_tolerance_zero_suppression: style.alt_tolerance_zero_suppression,
+            annotative: style.annotative,
+            ext_line_linetype1: style.ext_line1_linetype.clone(),
+            ext_line_linetype2: style.ext_line2_linetype.clone(),
+            sub_units_factor: style.sub_units_factor,
+            sub_unit_suffix: style.sub_unit_suffix.clone(),
+            alt_sub_units_factor: style.alt_sub_units_factor,
+            alt_sub_unit_suffix: style.alt_sub_unit_suffix.clone(),
         }
     }
 }

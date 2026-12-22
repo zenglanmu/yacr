@@ -476,6 +476,8 @@ mod tests_dim_style_a1;
 #[cfg(test)]
 mod tests_dim_style_a2;
 #[cfg(test)]
+mod tests_dim_style_a3;
+#[cfg(test)]
 mod tests_display_dimension_multileader;
 #[cfg(test)]
 mod tests_display_hatch_boundary;

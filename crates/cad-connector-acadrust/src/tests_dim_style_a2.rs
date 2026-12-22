@@ -310,7 +310,7 @@ fn a_source_dxf_imports_the_sixteen_fields_and_reports_out_of_range_values() {
 }
 
 #[test]
-fn a_source_dwg_imports_the_sixteen_fields_and_reports_unmodelled_subunits() {
+fn a_source_dwg_imports_the_sixteen_fields_and_maps_the_subunits() {
     use acadrust::tables::DimStyle as DxfDimStyle;
     use acadrust::DwgWriter;
 
@@ -359,17 +359,23 @@ fn a_source_dwg_imports_the_sixteen_fields_and_reports_unmodelled_subunits() {
     assert_eq!(row.tolerance_zero_suppression, 4);
     assert_eq!(row.alt_tolerance_decimals, 5);
     assert_eq!(row.alt_tolerance_zero_suppression, 6);
+    // Batch A3 (minor 75) now stores the sub-unit values instead of reporting
+    // them as unmodelled.
+    assert!(approx(row.sub_units_factor, 50.0));
+    assert_eq!(row.sub_unit_suffix, "");
+    assert!(approx(row.alt_sub_units_factor, 100.0));
+    assert_eq!(row.alt_sub_unit_suffix, "cm");
     for code in [
         "import.dimstyle_subunits_not_modelled",
         "import.dimstyle_alt_subunits_not_modelled",
     ] {
         assert!(
-            imported
+            !imported
                 .report
                 .diagnostics
                 .iter()
                 .any(|diagnostic| diagnostic.code == code),
-            "expected import diagnostic {code}: {:?}",
+            "the old unmodelled diagnostic {code} must be gone: {:?}",
             imported.report.diagnostics
         );
     }

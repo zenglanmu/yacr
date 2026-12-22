@@ -23,6 +23,7 @@ mod command_vocabulary_text;
 mod dash_layer_arguments;
 mod data_extraction;
 mod dim_style_a2_status;
+mod dim_style_a3_status;
 mod dimension_arguments;
 mod draw2_arguments;
 mod draw3_arguments;

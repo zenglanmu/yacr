@@ -103,8 +103,8 @@ pub(super) fn emit_dimension(
     // Write (or replace) the DIMSTYLE record with the resolved snapshot, so
     // group 3 always resolves to the values the entity actually used rather
     // than to a stale table entry.
-    doc.dim_styles
-        .add_or_replace(dimstyle_entry(style_name, dimension.style(), ctx.database));
+    let entry = dimstyle_entry(style_name, dimension.style(), ctx.database, doc);
+    doc.dim_styles.add_or_replace(entry);
     // DXF has exactly one DIMSTYLE record per name. When the table row has been
     // edited after this dimension was created (the ADR 0017 non-retroactive
     // rule), the record above is the entity's baked snapshot and the row's
@@ -208,11 +208,11 @@ pub(super) fn emit_dimension(
         conversion.push(reason);
     }
     // N4(iii): the declared NOT-IMPLEMENTED style variables are written as
-    // `DimStyle::new` neutral defaults, not the source values. The Batch A1
-    // and A2 stored-only fields are now carried from the table row (below), so
-    // they are no longer in this list.
+    // `DimStyle::new` neutral defaults, not the source values. The Batch A1,
+    // A2 and A3 stored-only fields are now carried from the table row (below),
+    // so they are no longer in this list.
     conversion.push(
-        "declared NOT-IMPLEMENTED style variables (DIMLTYPE*/DIMLDRBLK*/DIMCONTINUEMODE/...) \
+        "declared NOT-IMPLEMENTED style variables (DIMLTYPE/DIMLDRBLK/DIMCONTINUEMODE/...) \
          are written as DimStyle::new neutral defaults, not the source values"
             .to_string(),
     );
@@ -378,6 +378,7 @@ fn dimstyle_entry(
     name: &str,
     style: &DimensionStyleValues,
     database: &cad_db::DrawingDatabase,
+    doc: &CadDocument,
 ) -> DimStyle {
     let mut entry = DimStyle::new(name);
     // B.2(a): the resolved snapshot, already scaled, so DIMSCALE=1 round-trips.
@@ -465,6 +466,22 @@ fn dimstyle_entry(
     entry.dimtzin = table.tolerance_zero_suppression;
     entry.dimalttd = table.alt_tolerance_decimals;
     entry.dimalttz = table.alt_tolerance_zero_suppression;
+    // Batch A3 stored-only fields (minor 75): the entity snapshot does not
+    // carry them, so the record takes the table row's stored values (defaults
+    // when the style is absent), keeping the table and entity records in
+    // agreement. The extension-line linetypes resolve to the LTYPE handles the
+    // table pass already wrote (groups 346/347; NULL when unresolvable).
+    entry.annotative = table.annotative;
+    entry.dimltex1_handle =
+        super::tables::resolve_dimstyle_linetype_handle(doc, &table.ext_line1_linetype)
+            .unwrap_or(acadrust::Handle::NULL);
+    entry.dimltex2_handle =
+        super::tables::resolve_dimstyle_linetype_handle(doc, &table.ext_line2_linetype)
+            .unwrap_or(acadrust::Handle::NULL);
+    entry.dimmzf = table.sub_units_factor;
+    entry.dimmzs = table.sub_unit_suffix.clone();
+    entry.dimaltmzf = table.alt_sub_units_factor;
+    entry.dimaltmzs = table.alt_sub_unit_suffix.clone();
     // DIMCONTINUEMODE is drawing-level and has no acadrust `DimStyle` field, so
     // it cannot be written here (declared, ADR 0017 B.2(b)).
     entry

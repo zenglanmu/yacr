@@ -314,7 +314,18 @@ pub const FORMAT_WRITE: u32 = 2;
 /// collapsing the multi-line content to one line. The multi-line content is
 /// the existing `default_value`/`value` and its layout reuses the existing
 /// `AttributeText` (`wrap_width` is the embedded MTEXT rectangle width).
-pub const FORMAT_MINOR: u32 = 74;
+///
+/// `75` adds the seven stored-only `DIMSTYLE` Batch A3 row fields: annotative
+/// (`annotative`), extension-line linetypes (`ext_line1_linetype` /
+/// `ext_line2_linetype`) and the primary/alternate sub-unit pairs
+/// (`sub_units_factor` / `sub_unit_suffix`, `alt_sub_units_factor` /
+/// `alt_sub_unit_suffix`). Each key is omitted at its pinned metric default, so
+/// an ordinary style keeps its lower minor and byte-identical row; a pre-75
+/// reader refuses the unknown row keys (and the read gate refuses a lower-minor
+/// archive that carries one) instead of silently dropping them. These fields
+/// are stored and round-tripped only: `DimStyle::resolved` does not consume
+/// them yet.
+pub const FORMAT_MINOR: u32 = 75;
 
 /// Stable failure markers.
 ///

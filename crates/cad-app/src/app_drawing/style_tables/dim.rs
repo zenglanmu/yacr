@@ -265,6 +265,12 @@ impl Application {
                     lineweight: &lineweight,
                     block: &block,
                 };
+                let sets_annotative = assignments
+                    .iter()
+                    .any(|(field, _)| fields::is_annotative_field(field));
+                let sets_scale = assignments
+                    .iter()
+                    .any(|(field, _)| fields::is_scale_field(field));
                 for (field, value) in &assignments {
                     if field.eq_ignore_ascii_case("name") {
                         if value.trim() != before.name {
@@ -275,6 +281,23 @@ impl Application {
                     }
                     fields::apply_dim_style_field(&mut after, field, value, &lookups)
                         .map_err(CadError::InvalidInput)?;
+                }
+                // The official Annotative rule: an annotative dimension style
+                // always has DIMSCALE 0 ("scale dimensions to layout"). Setting
+                // DIMANNO ON on its own therefore moves scale to 0; an explicit
+                // non-zero DIMSCALE (or a legacy row already carrying a
+                // non-zero scale while annotative) is a conflict refused before
+                // any write, never silently repaired. DIMSCALE 0 alone does not
+                // turn annotative on.
+                if sets_annotative && after.annotative && !sets_scale {
+                    after.scale = 0.0;
+                }
+                if after.annotative && after.scale != 0.0 {
+                    return Err(CadError::InvalidInput(format!(
+                        "dimstyle.annotative_requires_zero_scale: dimension style '{}' is \
+                         annotative, so DIMSCALE must be 0 (scale dimensions to layout); got {}",
+                        after.name, after.scale
+                    )));
                 }
                 if after == before {
                     return Ok(report_outcome(vec![diagnostic(

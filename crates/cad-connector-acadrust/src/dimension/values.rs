@@ -28,14 +28,22 @@ use acadrust::tables::DimStyle;
 /// use the same rule: `DIMALTU` `1..=8`, `DIMALTD`/`DIMTDEC`/`DIMALTTD`
 /// `0..=8`, `DIMALTZ`/`DIMTZIN`/`DIMALTTZ` `0..=15`, `DIMTOLJ` `0..=2`,
 /// `DIMALTF` strictly positive, `DIMALTRND` non-negative, and `DIMTP`/`DIMTM`
-/// finite. The sub-unit factor/suffix variables (`DIMTMZF`/`DIMTMZS`/
-/// `DIMALTMZF`/`DIMALTMZS`) are not modelled and are reported when a source
-/// carries a non-default value, as is a source with both `DIMTOL` and `DIMLIM`
-/// set (they are mutually exclusive in the official dialog).
+/// finite. A source with both `DIMTOL` and `DIMLIM` set is reported (they are
+/// mutually exclusive in the official dialog).
+///
+/// The seven stored-only Batch A3 fields (minor 75) are mapped too:
+/// `annotative` from `DimStyle::annotative`, `ext_line1_linetype`/
+/// `ext_line2_linetype` from the `DIMLTEX1`/`DIMLTEX2` handles (resolved
+/// through the LTYPE table; a dangling/non-null handle stores `ByBlock` with a
+/// diagnostic), and the sub-unit pairs from `DIMTMZF`/`DIMTMZS` and
+/// `DIMALTMZF`/`DIMALTMZS`. A non-finite/non-positive factor stores the pinned
+/// `100.0` and a control-bearing/over-long suffix stores the empty string, each
+/// with a named diagnostic.
 pub(crate) fn db_dim_style(
     style: &DimStyle,
     id: DimStyleId,
     diagnostics: &mut Vec<(&'static str, String)>,
+    linetype_name: &dyn Fn(acadrust::Handle) -> Option<String>,
 ) -> cad_db::DimStyle {
     // Batch A1 stored-only fields (minor 71). `DIMJOGANG` is stored in degrees
     // while acadrust holds radians; an out-of-range source value falls back to
@@ -296,24 +304,52 @@ pub(crate) fn db_dim_style(
             ),
         ));
     }
-    if (style.dimmzf - 100.0).abs() > 1e-9 || !style.dimmzs.is_empty() {
-        diagnostics.push((
-            "import.dimstyle_subunits_not_modelled",
-            format!(
-                "dimension style '{}': DIMTMZF/DIMTMZS carry non-default sub-unit values that this build does not model; only the modeled DIMSTYLE fields are stored",
-                style.name
-            ),
-        ));
-    }
-    if (style.dimaltmzf - 100.0).abs() > 1e-9 || !style.dimaltmzs.is_empty() {
-        diagnostics.push((
-            "import.dimstyle_alt_subunits_not_modelled",
-            format!(
-                "dimension style '{}': DIMALTMZF/DIMALTMZS carry non-default alternate sub-unit values that this build does not model; only the modeled DIMSTYLE fields are stored",
-                style.name
-            ),
-        ));
-    }
+    // Batch A3 stored-only fields (minor 75).
+    let annotative = style.annotative;
+    let ext_line1_linetype = imported_ext_linetype(
+        &style.name,
+        style.dimltex1_handle,
+        "DIMLTEX1",
+        "346",
+        linetype_name,
+        diagnostics,
+    );
+    let ext_line2_linetype = imported_ext_linetype(
+        &style.name,
+        style.dimltex2_handle,
+        "DIMLTEX2",
+        "347",
+        linetype_name,
+        diagnostics,
+    );
+    let sub_units_factor = imported_sub_unit_factor(
+        &style.name,
+        style.dimmzf,
+        "DIMTMZF",
+        "import.dimstyle_invalid_sub_units_factor",
+        diagnostics,
+    );
+    let sub_unit_suffix = imported_sub_unit_suffix(
+        &style.name,
+        &style.dimmzs,
+        "DIMTMZS",
+        "import.dimstyle_invalid_sub_unit_suffix",
+        diagnostics,
+    );
+    let alt_sub_units_factor = imported_sub_unit_factor(
+        &style.name,
+        style.dimaltmzf,
+        "DIMALTMZF",
+        "import.dimstyle_invalid_alt_sub_units_factor",
+        diagnostics,
+    );
+    let alt_sub_unit_suffix = imported_sub_unit_suffix(
+        &style.name,
+        &style.dimaltmzs,
+        "DIMALTMZS",
+        "import.dimstyle_invalid_alt_sub_unit_suffix",
+        diagnostics,
+    );
     cad_db::DimStyle {
         id,
         name: style.name.clone(),
@@ -395,6 +431,109 @@ pub(crate) fn db_dim_style(
         tolerance_zero_suppression,
         alt_tolerance_decimals,
         alt_tolerance_zero_suppression,
+        annotative,
+        ext_line1_linetype,
+        ext_line2_linetype,
+        sub_units_factor,
+        sub_unit_suffix,
+        alt_sub_units_factor,
+        alt_sub_unit_suffix,
+    }
+}
+
+/// One Batch A3 sub-unit factor: kept when finite and strictly positive,
+/// otherwise the pinned `100.0` default with a diagnostic.
+fn imported_sub_unit_factor(
+    style_name: &str,
+    value: f64,
+    variable: &str,
+    code: &'static str,
+    diagnostics: &mut Vec<(&'static str, String)>,
+) -> f64 {
+    if value.is_finite() && value > 0.0 {
+        value
+    } else {
+        diagnostics.push((
+            code,
+            format!(
+                "dimension style '{style_name}': {variable} is {value:?}, which must be strictly \
+                 positive; the pinned 100.0 default is stored"
+            ),
+        ));
+        100.0
+    }
+}
+
+/// One Batch A3 sub-unit suffix: kept when it has no control characters and is
+/// at most 255 characters, otherwise the empty default with a diagnostic.
+fn imported_sub_unit_suffix(
+    style_name: &str,
+    value: &str,
+    variable: &str,
+    code: &'static str,
+    diagnostics: &mut Vec<(&'static str, String)>,
+) -> String {
+    if value.chars().count() <= 255 && !value.chars().any(char::is_control) {
+        value.to_string()
+    } else {
+        diagnostics.push((
+            code,
+            format!(
+                "dimension style '{style_name}': {variable} is not a storable suffix (at most \
+                 255 characters, no control characters); the empty default is stored"
+            ),
+        ));
+        String::new()
+    }
+}
+
+/// One Batch A3 extension-line linetype from its `DIMLTEX1`/`DIMLTEX2` handle.
+///
+/// A null handle is the `ByBlock` default with no diagnostic. A non-null
+/// handle that resolves in the LTYPE table stores the linetype's name; a
+/// dangling handle stores `ByBlock` and reports it by name instead of silently
+/// dropping the reference.
+fn imported_ext_linetype(
+    style_name: &str,
+    handle: acadrust::Handle,
+    variable: &str,
+    group: &str,
+    linetype_name: &dyn Fn(acadrust::Handle) -> Option<String>,
+    diagnostics: &mut Vec<(&'static str, String)>,
+) -> String {
+    if handle.is_null() {
+        return "ByBlock".to_string();
+    }
+    match linetype_name(handle) {
+        Some(name)
+            if !name.is_empty()
+                && name.trim() == name
+                && name.chars().count() <= 255
+                && !name.chars().any(char::is_control) =>
+        {
+            name
+        }
+        Some(name) => {
+            diagnostics.push((
+                "import.dimstyle_invalid_linetype_name",
+                format!(
+                    "dimension style '{style_name}': {variable} ({group}) resolves to the \
+                     unstorable linetype name {name:?}; 'ByBlock' is stored"
+                ),
+            ));
+            "ByBlock".to_string()
+        }
+        None => {
+            diagnostics.push((
+                "import.dimstyle_unknown_linetype_handle",
+                format!(
+                    "dimension style '{style_name}': {variable} ({group}) handle 0x{:X} does not \
+                     resolve in this drawing's linetype table; 'ByBlock' is stored",
+                    handle.value()
+                ),
+            ));
+            "ByBlock".to_string()
+        }
     }
 }
 
@@ -448,20 +587,40 @@ impl ImporterBuilder<'_> {
     /// `Standard` is added by the builder at `finish` when the source carried
     /// none.
     pub(crate) fn read_dim_styles(&mut self) -> CadResult<()> {
+        let mut rows = Vec::new();
+        let mut all_diagnostics: Vec<(&'static str, String)> = Vec::new();
         for (index, style) in self.acad.dim_styles.iter().enumerate() {
             let id = DimStyleId(index as u128);
             let mut diagnostics: Vec<(&'static str, String)> = Vec::new();
-            let row = db_dim_style(style, id, &mut diagnostics);
-            for (code, message) in diagnostics {
-                self.diagnostics.push(Diagnostic {
-                    object: None,
-                    code: code.into(),
-                    message,
-                });
-            }
+            let row = db_dim_style(style, id, &mut diagnostics, &|handle: acadrust::Handle| {
+                self.linetype_name_for_handle(handle)
+            });
+            rows.push(row);
+            all_diagnostics.extend(diagnostics);
+        }
+        for row in rows {
             self.builder.insert_dim_style(row)?;
         }
+        for (code, message) in all_diagnostics {
+            self.diagnostics.push(Diagnostic {
+                object: None,
+                code: code.into(),
+                message,
+            });
+        }
         Ok(())
+    }
+
+    /// The LTYPE table name a `DIMLTEX1`/`DIMLTEX2` handle points at, if any.
+    fn linetype_name_for_handle(&self, handle: acadrust::Handle) -> Option<String> {
+        if handle.is_null() {
+            return None;
+        }
+        self.acad
+            .line_types
+            .iter()
+            .find(|linetype| linetype.handle.value() == handle.value())
+            .map(|linetype| linetype.name.clone())
     }
 
     /// Resolve the DIMSTYLE for a dimension, falling back to the pinned metric
@@ -473,7 +632,12 @@ impl ImporterBuilder<'_> {
         let text_style = self.style_id(&text_style_name);
         let text_font = self.style_font(&text_style_name);
         let entry = match self.acad.dim_styles.get(name) {
-            Some(style) => db_dim_style(style, DimStyleId(0), &mut Vec::new()),
+            Some(style) => db_dim_style(
+                style,
+                DimStyleId(0),
+                &mut Vec::new(),
+                &|_: acadrust::Handle| None,
+            ),
             None => cad_db::DimStyle::standard_metric(DimStyleId(0)),
         };
         entry.resolved(text_style_name, text_style, text_font)

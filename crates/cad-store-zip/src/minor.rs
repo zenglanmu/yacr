@@ -38,7 +38,11 @@
 //! | layout viewport `off`/drawing header `maxactvp` | `67` | the display on/off flag and active-viewport limit |
 //! | attribute text `backwards`/`upside_down` | `68` | the DXF group-71 generation flags |
 //! | table style `direction` or row `format` (`data_row_format`/nested `format`) | `69` | the flow direction and the row data format |
+//! | DIMSTYLE Batch A1 stored-only fields (minor 71) | `71` | fixed-length/fill/fit/angular values |
 //! | dynamic text field hosts (`tables/fields.json`) | `72` | the template, `_text` children and cached spans |
+//! | DIMSTYLE Batch A2 stored-only fields (minor 73) | `73` | Alternate Units and Tolerances values |
+//! | attribute `multiple_lines` flag (minor 74) | `74` | the embedded MTEXT multi-line marker |
+//! | DIMSTYLE Batch A3 stored-only fields (minor 75) | `75` | annotative, extension-line linetypes and sub-units |
 //! | kernel-record sidecar (`kernel_record` in a body) | `57` | the exact pcurves |
 //! | cast shadows (`cast` in `tables/display.json`) | `56` | the cast-shadow request |
 //! | assembly mates (`tables/mates.json`) | `37` | the mate graph |
@@ -100,8 +104,12 @@ mod tests {
     #[test]
     fn the_top_tier_is_the_format_minor() {
         assert_eq!(
-            FORMAT_MINOR_ATTRIBUTE_MULTILINE,
+            FORMAT_MINOR_DIM_STYLE_A3,
             cad_domain::ymodel::FORMAT_MINOR
+        );
+        assert_eq!(
+            FORMAT_MINOR_ATTRIBUTE_MULTILINE,
+            FORMAT_MINOR_DIM_STYLE_A3 - 1
         );
         assert_eq!(
             FORMAT_MINOR_DIM_STYLE_A2,
@@ -271,7 +279,8 @@ pub(crate) use format_minor_plain::{
     FORMAT_MINOR_ATTRIBUTE_TEXT_GENERATION, FORMAT_MINOR_BIM, FORMAT_MINOR_BIM_ELEMENTS,
     FORMAT_MINOR_BLOCK_ATTRIBUTES, FORMAT_MINOR_BOM_ROLLUP, FORMAT_MINOR_BOM_TEMPLATES,
     FORMAT_MINOR_CAST_SHADOWS, FORMAT_MINOR_CONSTRAINTS, FORMAT_MINOR_COORDINATE_DIMENSIONS,
-    FORMAT_MINOR_DIM_STYLE_A1, FORMAT_MINOR_DIM_STYLE_A2, FORMAT_MINOR_DISPLAY,
+    FORMAT_MINOR_DIM_STYLE_A1, FORMAT_MINOR_DIM_STYLE_A2, FORMAT_MINOR_DIM_STYLE_A3,
+    FORMAT_MINOR_DISPLAY,
     FORMAT_MINOR_DRAWING_BOM, FORMAT_MINOR_DRAWING_BOM_COLUMNS, FORMAT_MINOR_DRAWING_BOM_DERIVED,
     FORMAT_MINOR_DRAWING_BOM_TEMPLATE, FORMAT_MINOR_ENDPOINT_COORDINATES, FORMAT_MINOR_EXPRESSIONS,
     FORMAT_MINOR_FEATURES, FORMAT_MINOR_FEATURE_HISTORY, FORMAT_MINOR_FEATURE_ROLLBACK,
