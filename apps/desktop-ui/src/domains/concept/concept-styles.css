@@ -1,0 +1,394 @@
+/* Styles tray panel: current-style preview, Select/Edit tabs, the In Model
+   grid, the Edit category strip, edge/guide controls and the interface-
+   appearance extra. Every rule is scoped to the concept tray body so no shared
+   dock or palette surface changes. The preview cube is an inline SVG drawn by
+   the panel component; no bitmap or external image is used. */
+
+.concept-tray--default .concept-tray__body .concept-stylesPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  color: #252a2e;
+  font-size: 12px;
+}
+
+/* Current-style summary: preview block on the left, name and description. */
+.concept-tray--default .concept-tray__body .concept-stylesPanel .concept-stylesPanel__top {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  min-width: 0;
+}
+.concept-tray--default .concept-tray__body .concept-stylesPanel .concept-stylesPanel__preview {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 84px;
+  height: 76px;
+  border: 1px solid #c6c9ce;
+  background: #eef4fa;
+}
+.concept-tray--default .concept-tray__body .concept-stylesPanel .concept-stylesPanel__summary {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 4px 0;
+}
+.concept-tray--default .concept-tray__body .concept-stylesPanel .concept-stylesPanel__name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: #1b1f23;
+  font-size: 13px;
+  font-weight: 600;
+}
+.concept-tray--default .concept-tray__body .concept-stylesPanel .concept-stylesPanel__current {
+  padding: 0 5px;
+  border: 1px solid #2a7bd4;
+  border-radius: 2px;
+  color: #2a7bd4;
+  font-size: 10px;
+  font-weight: 400;
+  line-height: 16px;
+}
+.concept-tray--default .concept-tray__body .concept-stylesPanel .concept-stylesPanel__desc {
+  margin: 0;
+  color: #3d4652;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+/* Select / Edit tabs. */
+.concept-tray--default .concept-tray__body .concept-stylesPanel .concept-stylesPanel__tabs {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  margin: 0;
+  padding: 0 0 0 4px;
+  border-bottom: 1px solid #c9ccd1;
+}
+.concept-tray--default .concept-tray__body .concept-stylesPanel .concept-stylesPanel__tab {
+  min-height: 24px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: 2px 2px 0 0;
+  background: transparent;
+  color: #3d4652;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.concept-tray--default .concept-tray__body .concept-stylesPanel .concept-stylesPanel__tab[aria-selected='true'] {
+  position: relative;
+  top: 1px;
+  border-color: #c9ccd1;
+  background: #ffffff;
+  color: #1b1f23;
+}
+.concept-tray--default .concept-tray__body .concept-stylesPanel .concept-stylesPanel__tab:hover:not([aria-selected='true']) {
+  background: #e8edf4;
+}
+.concept-tray--default .concept-tray__body .concept-stylesPanel .concept-stylesPanel__tab:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -1px;
+}
+
+/* Both tab panels share one column layout. */
+.concept-tray--default .concept-tray__body .concept-stylesPanel .concept-stylesPanel__select,
+.concept-tray--default .concept-tray__body .concept-stylesPanel .concept-stylesPanel__edit {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* In Model collection row: a real count, no navigation we cannot back. */
+.concept-tray--default .concept-tray__body .concept-stylesPanel .concept-stylesPanel__collection {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid #9da1a6;
+  border-radius: 2px;
+  background: #ffffff;
+  color: #252a2e;
+  font-size: 12px;
+}
+.concept-tray--default .concept-tray__body .concept-stylesPanel .concept-stylesPanel__collectionCount {
+  color: #3d4652;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Style tiles: 5 columns, the selected tile framed in the blue selection colour. */
+.concept-tray--default .concept-tray__body .concept-stylesPanel .concept-stylesPanel__grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  align-content: start;
+  max-height: 200px;
+  padding: 2px;
+  overflow-y: auto;
+}
+.concept-tray--default .concept-tray__body .concept-stylesPanel .concept-stylesPanel__tile {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  box-sizing: border-box;
+  min-width: 0;
+  aspect-ratio: 1 / 1;
+  padding: 2px;
+  overflow: hidden;
+  border: 1px solid #b8bcc2;
+  border-radius: 2px;
+  background: #ffffff;
+  color: #252a2e;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.concept-tray--default .concept-tray__body .concept-stylesPanel .concept-stylesPanel__tile:hover:not(:disabled) {
+  border-color: #7fa6cf;
+  background: #e4f2fb;
+}
+.concept-tray--default .concept-tray__body .concept-stylesPanel .concept-stylesPanel__tile.is-selected {
+  padding: 1px;
+  border: 2px solid #2a7bd4;
+}
+.concept-tray--default .concept-tray__body .concept-stylesPanel .concept-stylesPanel__tile:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.concept-tray--default .concept-tray__body .concept-stylesPanel .concept-stylesPanel__tile:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -1px;
+}
+.concept-tray--default .concept-tray__body .concept-stylesPanel .concept-stylesPanel__thumb {
+  display: grid;
+  place-items: center;
+  flex: 1 1 auto;
+  min-height: 0;
+  border: 1px solid #c9d2dc;
+  background: #eef4fa;
+}
+.concept-tray--default .concept-tray__body .concept-stylesPanel .concept-stylesPanel__tileLabel {
+  overflow: hidden;
+  font-size: 11px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The panel's own cube drawings: wireframe has edges only, shaded has faces. */
+.concept-tray--default .concept-tray__body .concept-stylesPanel .concept-stylesPanel__art {
+  display: block;
+  width: 60px;
+  height: 53px;
+}
+.concept-tray--default .concept-tray__body .concept-stylesPanel .concept-stylesPanel__thumb .concept-stylesPanel__art {
+  width: 42px;
+  height: 37px;
+}
+.concept-tray--default .concept-tray__body .concept-stylesPanel .concept-stylesPanel__art--wire .concept-stylesPanel__face {
+  fill: none;
+}
+.concept-tray--default .concept-tray__body .concept-stylesPanel .concept-stylesPanel__art--wire .concept-stylesPanel__edges {
+  fill: none;
+  stroke: #2f4a66;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+.concept-tray--default .concept-tray__body .concept-stylesPanel .concept-stylesPanel__art--shaded .concept-stylesPanel__face--top {
+  fill: #d7e3ee;
+}
+.concept-tray--default .concept-tray__body .concept-stylesPanel .concept-stylesPanel__art--shaded .concept-stylesPanel__face--left {
+  fill: #9fb3c7;
+}
+.concept-tray--default .concept-tray__body .concept-stylesPanel .concept-stylesPanel__art--shaded .concept-stylesPanel__face--right {
+  fill: #7188a0;
+}
+.concept-tray--default .concept-tray__body .concept-stylesPanel .concept-stylesPanel__art--shaded .concept-stylesPanel__edges {
+  fill: none;
+  stroke: #3a4d61;
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+}
+
+/* Edit tab: category strip and the real sections. */
+.concept-tray--default .concept-tray__body .concept-stylesPanel .concept-stylesPanel__groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid #c9ccd1;
+}
+.concept-tray--default .concept-tray__body .concept-stylesPanel .concept-stylesPanel__group {
+  min-height: 24px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  background: transparent;
+  color: #3d4652;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.concept-tray--default .concept-tray__body .concept-stylesPanel .concept-stylesPanel__group[aria-pressed='true'] {
+  border-color: #c9ccd1;
+  background: #ffffff;
+  color: #1b1f23;
+}
+.concept-tray--default .concept-tray__body .concept-stylesPanel .concept-stylesPanel__group:hover:not(:disabled) {
+  background: #e8edf4;
+}
+.concept-tray--default .concept-tray__body .concept-stylesPanel .concept-stylesPanel__group:disabled {
+  color: #a5a9ae;
+  cursor: default;
+}
+.concept-tray--default .concept-tray__body .concept-stylesPanel .concept-stylesPanel__group:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -1px;
+}
+.concept-tray--default .concept-tray__body .concept-stylesPanel .concept-stylesPanel__section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.concept-tray--default .concept-tray__body .concept-stylesPanel .concept-stylesPanel__section--extra {
+  padding-top: 8px;
+  border-top: 1px solid #c9ccd1;
+}
+.concept-tray--default .concept-tray__body .concept-stylesPanel .concept-stylesPanel__sectionTitle {
+  margin: 0;
+  color: #3d4652;
+  font-size: 12px;
+  font-weight: 600;
+}
+.concept-tray--default .concept-tray__body .concept-stylesPanel .concept-stylesPanel__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 24px;
+}
+.concept-tray--default .concept-tray__body .concept-stylesPanel .concept-stylesPanel__rowLabel {
+  color: #3d4652;
+  font-size: 12px;
+}
+.concept-tray--default .concept-tray__body .concept-stylesPanel .concept-stylesPanel__hint {
+  margin: 0;
+  color: #5b6470;
+  font-size: 11px;
+  line-height: 1.4;
+}
+.concept-tray--default .concept-tray__body .concept-stylesPanel .concept-stylesPanel__notice {
+  margin: 0;
+  color: #3d4652;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.concept-tray--default .concept-tray__body .concept-stylesPanel .concept-stylesPanel__action {
+  min-height: 24px;
+  padding: 0 10px;
+  border: 1px solid #a9adb3;
+  border-radius: 2px;
+  background: linear-gradient(#fdfdfd, #eceef1);
+  color: #252a2e;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.concept-tray--default .concept-tray__body .concept-stylesPanel .concept-stylesPanel__action:hover:not(:disabled) {
+  border-color: #7fa6cf;
+  background: linear-gradient(#f2f8ff, #dbe9f8);
+}
+.concept-tray--default .concept-tray__body .concept-stylesPanel .concept-stylesPanel__action:disabled {
+  background: #f1f2f4;
+  color: #9a9fa5;
+  cursor: default;
+}
+.concept-tray--default .concept-tray__body .concept-stylesPanel .concept-stylesPanel__action:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -1px;
+}
+.concept-tray--default .concept-tray__body .concept-stylesPanel .concept-stylesPanel__color {
+  width: 44px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid #9da1a6;
+  border-radius: 2px;
+  background: #ffffff;
+}
+.concept-tray--default .concept-tray__body .concept-stylesPanel .concept-stylesPanel__color:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* On/off switch: the real boolean state with a plain On/Off word. */
+.concept-tray--default .concept-tray__body .concept-stylesPanel .concept-stylesPanel__switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #3d4652;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.concept-tray--default .concept-tray__body .concept-stylesPanel .concept-stylesPanel__switch:disabled {
+  color: #9a9fa5;
+  cursor: default;
+}
+.concept-tray--default .concept-tray__body .concept-stylesPanel .concept-stylesPanel__switch:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.concept-tray--default .concept-tray__body .concept-stylesPanel .concept-stylesPanel__switchTrack {
+  position: relative;
+  display: block;
+  box-sizing: border-box;
+  width: 26px;
+  height: 14px;
+  border: 1px solid #9da1a6;
+  border-radius: 7px;
+  background: #ffffff;
+}
+.concept-tray--default .concept-tray__body .concept-stylesPanel .concept-stylesPanel__switchThumb {
+  position: absolute;
+  top: 1px;
+  left: 1px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #8a8f96;
+}
+.concept-tray--default .concept-tray__body .concept-stylesPanel .concept-stylesPanel__switch[aria-checked='true'] .concept-stylesPanel__switchTrack {
+  border-color: #2a7bd4;
+  background: #dcebf8;
+}
+.concept-tray--default .concept-tray__body .concept-stylesPanel .concept-stylesPanel__switch[aria-checked='true'] .concept-stylesPanel__switchThumb {
+  left: 13px;
+  background: #2a7bd4;
+}
+.concept-tray--default .concept-tray__body .concept-stylesPanel .concept-stylesPanel__switch:disabled .concept-stylesPanel__switchTrack {
+  opacity: 0.5;
+}
+
+/* Interface-appearance extra group. */
+.concept-tray--default .concept-tray__body .concept-stylesPanel .concept-stylesPanel__themeRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}

@@ -1,0 +1,40 @@
+{
+  "source": "Official Help 'Creating and Editing a Style' screenshots desktop-styles-panel.png (478x512) and desktop-styles-panel-edit-tab.png (324x116); layout adapted to the 311px tray body",
+  "preview": {
+    "width": 84,
+    "height": 76,
+    "border": "#c6c9ce",
+    "background": "#eef4fa"
+  },
+  "tabs": {
+    "minHeight": 24,
+    "border": "#c9ccd1",
+    "activeBackground": "#ffffff"
+  },
+  "collection": {
+    "height": 24,
+    "border": "#9da1a6",
+    "background": "#ffffff"
+  },
+  "grid": {
+    "columns": 5,
+    "gap": 6,
+    "padding": 2,
+    "maxHeight": 200,
+    "tileAspectRatio": "1 / 1",
+    "selectedBorderWidth": 2,
+    "selectedBorderColor": "#2a7bd4"
+  },
+  "switch": {
+    "width": 26,
+    "height": 14,
+    "thumb": 10,
+    "onColor": "#2a7bd4"
+  },
+  "art": {
+    "previewWidth": 60,
+    "previewHeight": 53,
+    "tileWidth": 42,
+    "tileHeight": 37
+  }
+}
