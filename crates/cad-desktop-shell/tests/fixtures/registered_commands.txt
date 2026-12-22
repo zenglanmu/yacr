@@ -63,3 +63,4 @@ cad_designcenter_folder
 cad_sheet_set
 cad_dsd
 cad_designcenter_content
+cad_xref_attach_info

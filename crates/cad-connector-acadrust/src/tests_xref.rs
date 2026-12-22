@@ -16,6 +16,7 @@ use std::sync::{Arc, Mutex};
 use cad_resources::{ResourceLimits, XrefFileSource, XrefSourceError};
 
 mod dir;
+mod attach_info;
 #[path = "tests_xref_nested.rs"]
 mod nested;
 mod runtime_path_and_units;

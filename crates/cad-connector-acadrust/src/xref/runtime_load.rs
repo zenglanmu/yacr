@@ -59,7 +59,7 @@ pub enum RuntimeXrefLoadError {
     Unsupported(String),
 }
 
-fn same_file(left: &Path, right: &Path) -> bool {
+pub(super) fn same_file(left: &Path, right: &Path) -> bool {
     if left == right {
         return true;
     }
@@ -67,6 +67,85 @@ fn same_file(left: &Path, right: &Path) -> bool {
         (left.canonicalize(), right.canonicalize()),
         (Ok(a), Ok(b)) if a == b
     )
+}
+
+/// The path resolution of one runtime xref read: the spelling to store and the
+/// lexically normalized path the carrier reads, plus the base directory the
+/// path was resolved against.
+pub(crate) struct ResolvedRuntimeXrefPath {
+    pub(crate) saved_path: String,
+    pub(crate) normalized_path: PathBuf,
+    pub(crate) base_dir: PathBuf,
+}
+
+/// Resolve one referenced path with the same policy and stored-path rules as
+/// [`load_runtime_xref_with_path_type`], without reading any file.
+///
+/// `Full` keeps the typed spelling and resolves against the host policy's
+/// drawing directory. `Relative` resolves against the open drawing's own
+/// directory and stores the relative spelling (an absolute path under that
+/// directory becomes its relative form). `None` never resolves here.
+pub(crate) fn resolve_runtime_xref_path(
+    path_type: cad_db::XrefPathType,
+    raw_path: &str,
+    options: &Arc<XrefOptions>,
+    host_path: Option<&Path>,
+) -> Result<ResolvedRuntimeXrefPath, RuntimeXrefLoadError> {
+    match path_type {
+        cad_db::XrefPathType::Full => {
+            if raw_path.trim().is_empty() {
+                return Err(RuntimeXrefLoadError::Missing(
+                    "the reference declares no file path".into(),
+                ));
+            }
+            let normalized =
+                match check_xref_path(raw_path, &options.drawing_dir, &options.roots) {
+                    XrefPathVerdict::Allowed { normalized } => normalized,
+                    XrefPathVerdict::Refused { reason } => {
+                        return Err(RuntimeXrefLoadError::RefusedPath(reason.to_string()))
+                    }
+                };
+            Ok(ResolvedRuntimeXrefPath {
+                saved_path: raw_path.to_string(),
+                normalized_path: normalized,
+                base_dir: options.drawing_dir.clone(),
+            })
+        }
+        cad_db::XrefPathType::Relative => {
+            let host_dir = host_path
+                .and_then(Path::parent)
+                .filter(|dir| !dir.as_os_str().is_empty())
+                .ok_or(RuntimeXrefLoadError::RelativeNoHost)?;
+            let raw = raw_path.trim();
+            let normalized = match check_xref_path(raw, host_dir, &options.roots) {
+                XrefPathVerdict::Allowed { normalized } => normalized,
+                XrefPathVerdict::Refused { reason } => {
+                    return Err(RuntimeXrefLoadError::RefusedPath(reason.to_string()))
+                }
+            };
+            let saved_path = if Path::new(raw).is_absolute() {
+                let relative = normalized.strip_prefix(host_dir).map_err(|_| {
+                    RuntimeXrefLoadError::RefusedPath("xref.path.absolute_outside".to_string())
+                })?;
+                if relative.as_os_str().is_empty() {
+                    return Err(RuntimeXrefLoadError::RefusedPath(
+                        "xref.path.absolute_outside".to_string(),
+                    ));
+                }
+                relative.to_string_lossy().replace('\\', "/")
+            } else {
+                raw.to_string()
+            };
+            Ok(ResolvedRuntimeXrefPath {
+                saved_path,
+                normalized_path: normalized,
+                base_dir: host_dir.to_path_buf(),
+            })
+        }
+        cad_db::XrefPathType::None => Err(RuntimeXrefLoadError::RefusedPath(
+            "xref.path_type.none".to_string(),
+        )),
+    }
 }
 
 /// Re-read and parse the referenced drawing named by `raw_path`.
@@ -104,43 +183,14 @@ pub fn load_runtime_xref_with_path_type(
     host_path: Option<&Path>,
 ) -> Result<(String, LoadedRuntimeXref), RuntimeXrefLoadError> {
     let options = options.ok_or(RuntimeXrefLoadError::BrowserUnavailable)?;
-    match path_type {
-        cad_db::XrefPathType::Full => {
-            let loaded = load_runtime_xref_in(raw_path, &options.drawing_dir, options, host_path)?;
-            Ok((raw_path.to_string(), loaded))
-        }
-        cad_db::XrefPathType::Relative => {
-            let host_dir = host_path
-                .and_then(Path::parent)
-                .filter(|dir| !dir.as_os_str().is_empty())
-                .ok_or(RuntimeXrefLoadError::RelativeNoHost)?;
-            let raw = raw_path.trim();
-            let normalized = match check_xref_path(raw, host_dir, &options.roots) {
-                XrefPathVerdict::Allowed { normalized } => normalized,
-                XrefPathVerdict::Refused { reason } => {
-                    return Err(RuntimeXrefLoadError::RefusedPath(reason.to_string()))
-                }
-            };
-            let saved_path = if Path::new(raw).is_absolute() {
-                let relative = normalized.strip_prefix(host_dir).map_err(|_| {
-                    RuntimeXrefLoadError::RefusedPath("xref.path.absolute_outside".to_string())
-                })?;
-                if relative.as_os_str().is_empty() {
-                    return Err(RuntimeXrefLoadError::RefusedPath(
-                        "xref.path.absolute_outside".to_string(),
-                    ));
-                }
-                relative.to_string_lossy().replace('\\', "/")
-            } else {
-                raw.to_string()
-            };
-            let loaded = load_runtime_xref_in(&saved_path, host_dir, options, host_path)?;
-            Ok((saved_path, loaded))
-        }
-        cad_db::XrefPathType::None => Err(RuntimeXrefLoadError::RefusedPath(
-            "xref.path_type.none".to_string(),
-        )),
-    }
+    let resolved = resolve_runtime_xref_path(path_type, raw_path, options, host_path)?;
+    let loaded = load_runtime_xref_in(
+        &resolved.saved_path,
+        &resolved.base_dir,
+        options,
+        host_path,
+    )?;
+    Ok((resolved.saved_path, loaded))
 }
 
 fn load_runtime_xref_in(

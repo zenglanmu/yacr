@@ -273,6 +273,16 @@ macro_rules! cad_wire_registry {
             // the open drawing; no second document is opened. A carrier with no
             // filesystem answers `unsupported-runtime: designCenterContent`.
             @row(shared, reads, DesignCenterContentArgs, cad_designcenter_content, { arg(req, path, String) }, $crate::design_center::DesignCenterContentResponse, { $crate::session::host_read::design_center_content(reads, &path) })
+            // The XREF Attach dialog's read-only source-unit/path information:
+            // one request-carrying read (`kind: "xrefAttachInfo"`, fields
+            // `path` and `pathType`) of one user-named `.dxf`/`.dwg` drawing.
+            // The native host supplies the same external-reference policy and
+            // file source `-XREF ATTACH` uses; the connector resolves the path
+            // under `check_xref_path`, reads only that source within the bounded
+            // runtime xref limit and projects `$INSUNITS`. Nothing is attached,
+            // inserted, opened or written; a carrier with no file source answers
+            // `unsupported-runtime: xrefAttachInfo`.
+            @row(shared, reads, XrefAttachInfoArgs, cad_xref_attach_info, { arg(req, path, String) arg(req, path_type, String) }, $crate::xref_attach_info::XrefAttachInfoResponse, { $crate::session::host_read::xref_attach_info(reads, &path, &path_type) })
             // The DSD sheet-list inspector's read: one request-carrying read
             // (`kind: "dsd"`) of one user-named `.dsd` file. The native host
             // reads the file through its user-named-file bridge and

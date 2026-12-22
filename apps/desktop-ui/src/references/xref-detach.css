@@ -215,15 +215,9 @@
   font-size: 12px;
 }
 
-.xref-attach__path-line {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 6px;
-}
-
 .xref-attach__name-line {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 14px;
+  grid-template-columns: minmax(0, 1fr) 14px auto;
   align-items: center;
   gap: 2px;
 }
@@ -318,6 +312,26 @@
 .xref-attach__details .xref-detach__paths dd {
   overflow-wrap: anywhere;
   white-space: pre-wrap;
+}
+
+.xref-attach__saved-path {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.xref-attach__saved-path-value {
+  font-size: 11px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.xref-attach__unit-status {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--muted);
 }
 
 .xref-attach__foot {

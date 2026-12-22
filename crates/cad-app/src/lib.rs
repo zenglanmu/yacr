@@ -276,6 +276,11 @@ pub use cad_connector_acadrust::plot_style;
 /// new manifest edge; it writes no document, opens no referenced drawing and
 /// publishes nothing.
 pub use cad_connector_acadrust::sheet_set;
+/// Read-only source-unit and path inspection for the XREF Attach dialog.
+/// Re-exported so the shared UI layer can read one referenced drawing's
+/// `$INSUNITS` and resolved path through the same connector seam without a new
+/// dependency edge.
+pub use cad_connector_acadrust::xref_attach_info;
 pub use cad_connector_acadrust::{VendorRecord, VendorSource, VendorXData};
 pub use cad_spatial::{
     BackFacePolicy, GeometryHit, PickItem, PickOptions, PickOutcome, PickReport, SkippedGeometry,

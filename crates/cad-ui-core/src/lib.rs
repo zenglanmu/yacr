@@ -40,6 +40,7 @@ pub mod session;
 pub mod sheet_set;
 pub mod shell;
 pub mod texture;
+pub mod xref_attach_info;
 
 pub use action_recorder::{
     decode_action_macro, encode_action_macro, is_recorder_control_name, validate_action_macro,
@@ -91,6 +92,10 @@ pub use sheet_set::{
     SheetSetPropertyRow, SheetSetReferenceRow, SheetSetResponse, SheetSetSheetRow,
     SheetSetSheetViewRow, SheetSetSubsetRow, SHEET_SET_INVALID_ANSWER, SHEET_SET_KIND,
     SHEET_SET_MAX_BYTES, SHEET_SET_UNSUPPORTED,
+};
+pub use xref_attach_info::{
+    attach_path_type_token, attach_unit_token, XrefAttachInfoResponse,
+    XREF_ATTACH_INFO_KIND, XREF_ATTACH_INFO_UNSUPPORTED, XREF_ATTACH_UNIT_UNKNOWN,
 };
 
 pub use i18n::{

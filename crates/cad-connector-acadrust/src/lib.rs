@@ -449,6 +449,7 @@ mod style;
 mod support;
 mod table_cell_format_dxf;
 mod xref;
+pub use xref::attach_info as xref_attach_info;
 pub use xref::{
     load_runtime_xref, load_runtime_xref_with_path_type, metres_per_unit, plan_xref_attach,
     plan_xref_merge, xref_unit_factor, xref_unit_token, LoadedRuntimeXref, RuntimeXrefLoadError,
