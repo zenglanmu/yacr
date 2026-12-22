@@ -1,0 +1,191 @@
+/* Concept profile status bar: the SketchUp-style bottom strip.
+ *
+ * Scoped entirely to `.statusbar.concept-statusbar` so the drafting bar, the
+ * BIM status strip and the shared `.region--status` geometry are untouched.
+ * Metrics measured from the official full-window interface screenshot (2994 x
+ * 2012 device pixels at 2x): a 34px white row with a 1px #e3e4e6 top hairline,
+ * 13px #454b53 hint text, and a 200 x 28px Measurements field (#f1f1f7 fill,
+ * 1px #acacb0 border, 4px radius) sitting 8px from the right edge. The hint
+ * line truncates instead of overlapping the field; our real progress chips and
+ * error banner share that row. */
+.statusbar.concept-statusbar {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  height: 34px;
+  min-height: 34px;
+  padding: 0 0 0 10px;
+  background: #ffffff;
+  border-top: 1px solid #e3e4e6;
+  color: #454b53;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  line-height: 18px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.concept-statusbar__lead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.concept-statusbar__hint {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: #454b53;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Real background-job progress and the shell's error/notice line. They yield
+ * width after the hint does, and each one truncates inside its own bound. */
+.concept-statusbar__progress {
+  display: block;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 24ch;
+  overflow: hidden;
+  color: #6b7280;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.concept-statusbar__error {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 36ch;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #b42318;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  overflow: hidden;
+}
+.concept-statusbar__error:hover { text-decoration: underline; }
+.concept-statusbar__error:focus-visible { outline: 2px solid #0d5fc0; outline-offset: 1px; }
+
+.concept-statusbar__notice {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 36ch;
+  overflow: hidden;
+  font-size: 12px;
+}
+.concept-statusbar__notice--success { color: #126b43; }
+.concept-statusbar__notice--notice { color: #566272; }
+.concept-statusbar__notice--error { color: #b42318; }
+
+.concept-statusbar__banner-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The separator the reference draws between the hint line and the values field. */
+.concept-statusbar__divider {
+  flex: 0 0 auto;
+  width: 1px;
+  height: 22px;
+  margin: 0 8px 0 12px;
+  background: #e0e1e6;
+}
+
+/* The official Measurements field: no visible label, one rounded light well.
+ * It holds the shared ParameterControls for the active tool's projected
+ * parameters; with no parameter it stays empty rather than faking an input. */
+.concept-statusbar__measure {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  width: 200px;
+  height: 28px;
+  margin-right: 8px;
+  padding: 0 6px;
+  border: 1px solid #acacb0;
+  border-radius: 4px;
+  background: #f1f1f7;
+  overflow: hidden;
+}
+
+.concept-statusbar__param {
+  display: flex;
+  align-items: center;
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* Compact inline grouping: the shared controls keep their behaviour, but the
+ * field drops the status-strip label chrome so it reads as a values box. */
+.concept-statusbar__param > .status-stepper,
+.concept-statusbar__param > .status-choices,
+.concept-statusbar__param > .status-grid,
+.concept-statusbar__param > .status-swatch {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.concept-statusbar__param > .status-flag { flex: 1 1 auto; min-width: 0; }
+.concept-statusbar__param .status-stepper__label,
+.concept-statusbar__param .status-choices__label,
+.concept-statusbar__param .status-grid__label,
+.concept-statusbar__param .status-swatch__label {
+  display: none;
+}
+.concept-statusbar__param[data-typed="true"] .status-stepper__button { display: none; }
+
+.concept-statusbar__param[data-typed="true"] .status-stepper__input {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: #1f2933;
+  font: inherit;
+  font-size: 13px;
+  line-height: 22px;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+.concept-statusbar__param[data-typed="true"] .status-stepper__input:hover:not(:disabled) {
+  border-color: #c5c6cc;
+  background: #ffffff;
+}
+.concept-statusbar__param[data-typed="true"] .status-stepper__input:focus-visible {
+  outline: 2px solid #0d5fc0;
+  outline-offset: -1px;
+  border-color: #0d5fc0;
+  background: #ffffff;
+}
+.concept-statusbar__param[data-typed="true"] .status-stepper__input:disabled {
+  color: #7d8794;
+  cursor: not-allowed;
+}
+.concept-statusbar__param .status-stepper.is-invalid .status-stepper__input { color: #b42318; }

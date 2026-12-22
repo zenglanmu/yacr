@@ -239,16 +239,10 @@ export function StatusBar() {
   // fits this 26px row (HATCH's ten fill settings, ARRAYRECT's four, MOVE's
   // three, …) renders them in the contextual `ToolOptionsPanel` instead, so the
   // bar keeps no duplicate copy and no unreachable tail behind its hidden
-  // horizontal scroller. The concept profile's Measurements box is exempt: that
-  // box is the profile's own numeric entry, not this strip.
-  const toolParameters = toolOptionsActive(tool) && currentDomain(shell.status) !== 'concept'
+  // horizontal scroller.
+  const toolParameters = toolOptionsActive(tool)
     ? []
     : toolParameterViews(shell.status, shell.canCommand, shell.toolParameterPending as ToolParameterPending | null);
-  // The concept profile's value entry is SketchUp's Measurements box, not a
-  // command line. The controls are the same host-projected tool parameters; a
-  // tool the host exposes no parameter for shows its real next-step prompt
-  // instead of an input that would accept a value the host cannot use.
-  const concept = currentDomain(shell.status) === 'concept';
   // SolidWorks' status bar names the editing context ("Editing Part"), not the
   // drafting profile's generic "Ready". The word is presentation only; the
   // document capability stays the host's own report.
@@ -596,30 +590,13 @@ export function StatusBar() {
           `overflow-x` reveals the rest instead of clipping it. Each control keeps
           its own 20px height and its own label, so the strip still reads as one
           line. */}
-      {concept ? (
-        <output className="concept-measurements" aria-label={t('concept.measurements')}>
-          <span className="concept-measurements__label">{t('concept.measurements')}</span>
-          <span className="concept-measurements__body">
-            {parameterControls.length > 0
-              ? parameterControls
-              : (
-                <span className="concept-measurements__hint">
-                  {tool
-                    ? t(toolStepKey ?? 'concept.measurements.prompt')
-                    : t('concept.measurements.idle')}
-                </span>
-              )}
-          </span>
-        </output>
-      ) : (
-        <div
-          ref={paramsStrip}
-          className={toolParameters.length > 0 ? 'statusbar__params' : 'statusbar__params is-empty'}
-          onWheel={scrollParams}
-        >
-          {parameterControls}
-        </div>
-      )}
+      <div
+        ref={paramsStrip}
+        className={toolParameters.length > 0 ? 'statusbar__params' : 'statusbar__params is-empty'}
+        onWheel={scrollParams}
+      >
+        {parameterControls}
+      </div>
 
       <span className="statusbar__spacer" />
 

@@ -1,0 +1,23 @@
+{
+  "source": "official full-window interface screenshot image-sketchup-user-interface.png (2994 x 2012 device pixels, 2x); status bar values measured in CSS pixels",
+  "statusBar": {
+    "heightPx": 34,
+    "background": "#ffffff",
+    "borderTop": "#e3e4e6",
+    "fontSizePx": 13,
+    "color": "#454b53"
+  },
+  "measurements": {
+    "widthPx": 200,
+    "heightPx": 28,
+    "background": "#f1f1f7",
+    "border": "#acacb0",
+    "radiusPx": 4,
+    "marginRightPx": 8
+  },
+  "divider": {
+    "widthPx": 1,
+    "heightPx": 22,
+    "background": "#e0e1e6"
+  }
+}

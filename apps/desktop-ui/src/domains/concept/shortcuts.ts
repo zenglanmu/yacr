@@ -1,4 +1,11 @@
-// SketchUp's documented default single-key shortcuts, as a pure table.
+// SketchUp's documented default single-key shortcuts, as a pure table, checked
+// against the official "Default Keyboard Shortcuts" page (2026): Select =
+// Spacebar, Paint Bucket = B, Eraser = E, Line = L, Rectangle = R, Circle = C,
+// 2 Point Arc = A, Move = M, Push/Pull = P, Rotate = Q, Scale = S, Offset = F,
+// Tape Measure = T, Orbit = O, Pan = H, Zoom = Z, Zoom Extents = Shift+Z and
+// Make Component = G. The page's other defaults — Lasso Select (Shift+Space),
+// Image Igloo (I), Back Edges (K) and Search (Shift+S) — have no real command
+// in this build, so they stay unbound instead of becoming dead keys.
 //
 // It is **one** table: `ConceptShortcuts` is the only call site, and a resolved
 // name still goes through `shell.canCommand` + `shell.submitCommand`, the same

@@ -271,9 +271,11 @@ test('a malformed patch is refused instead of repaired', () => {
 
 test('the concept stylesheet frames the tool column, tray and measurements box', async () => {
   const css = await readCss();
-  for (const selector of ['.concept-toolbar', '.concept-tray', '.concept-measurements', '.domain-menubar']) {
+  for (const selector of ['.concept-toolbar', '.concept-tray', '.domain-menubar']) {
     assert.ok(css.includes(selector), `${selector} must be styled`);
   }
+  const statusBarCss = await readModule('components/ConceptStatusBar.css');
+  assert.ok(statusBarCss.includes('.concept-statusbar'), '.concept-statusbar must be styled');
   assert.match(css, /\[data-domain="concept"\]/);
 });
 
