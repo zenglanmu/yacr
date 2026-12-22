@@ -57,14 +57,14 @@ pub use cad_connector_acadrust::ImportReport;
 /// [`HostController::begin_async_open_with_xref`] take it: host-side code should
 /// not need a direct `cad-connector-acadrust` dependency to pass the policy.
 pub use cad_connector_acadrust::XrefOptions;
+/// A connector's compatibility report and export result (bytes + report).
+pub use cad_connector_core::{CompatReport, ExportOutput};
 /// External-reference file source trait and error.
 ///
 /// Re-exported so host adapters and shared-layer tests can install an
 /// in-memory or platform [`XrefOptions`] source without a direct
 /// `cad-resources` dependency edge.
 pub use cad_resources::{XrefFileSource, XrefSourceError};
-/// A connector's compatibility report and export result (bytes + report).
-pub use cad_connector_core::{CompatReport, ExportOutput};
 pub use databases::{
     blank_database, demo_database, snap_candidates_near, snap_candidates_near_uncached,
     snap_candidates_near_with_policy,

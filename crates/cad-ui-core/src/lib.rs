@@ -94,8 +94,8 @@ pub use sheet_set::{
     SHEET_SET_MAX_BYTES, SHEET_SET_UNSUPPORTED,
 };
 pub use xref_attach_info::{
-    attach_path_type_token, attach_unit_token, XrefAttachInfoResponse,
-    XREF_ATTACH_INFO_KIND, XREF_ATTACH_INFO_UNSUPPORTED, XREF_ATTACH_UNIT_UNKNOWN,
+    attach_path_type_token, attach_unit_token, XrefAttachInfoResponse, XREF_ATTACH_INFO_KIND,
+    XREF_ATTACH_INFO_UNSUPPORTED, XREF_ATTACH_UNIT_UNKNOWN,
 };
 
 pub use i18n::{

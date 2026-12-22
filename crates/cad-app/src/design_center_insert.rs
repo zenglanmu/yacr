@@ -661,8 +661,12 @@ pub(crate) fn copy_design_center_block_members(
                 member.layer.0, block.name
             ))
         })?;
-        let geometry =
-            remap_copied_geometry(&member.geometry, block_map, &deps.style_map, &deps.layer_map)?;
+        let geometry = remap_copied_geometry(
+            &member.geometry,
+            block_map,
+            &deps.style_map,
+            &deps.layer_map,
+        )?;
         let new_entity = DbEntity {
             object: DbObject {
                 id: ObjectId(target_id.0),

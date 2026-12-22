@@ -153,7 +153,10 @@ fn relative_paths_without_a_host_folder_refuse_before_reading() {
             host,
         )
         .expect_err("no host folder");
-        assert!(matches!(error, XrefAttachSourceError::UnsupportedPath(_)), "{error:?}");
+        assert!(
+            matches!(error, XrefAttachSourceError::UnsupportedPath(_)),
+            "{error:?}"
+        );
     }
     assert_eq!(source.read_count(), 0);
 }
@@ -163,20 +166,23 @@ fn browser_missing_unreadable_budget_cycle_and_bad_bytes_keep_distinct_refusals(
     let browser = memory_source(&[]);
     let browser_source: Arc<dyn XrefFileSource> = Arc::new(BrowserSource);
     let browser_options = Arc::new(XrefOptions::new(browser_source, DIR));
-    let error = inspect_xref_attach_source(
-        XrefPathType::Full,
-        "plan.dxf",
-        Some(&browser_options),
-        None,
-    )
-    .expect_err("browser has no source");
+    let error =
+        inspect_xref_attach_source(XrefPathType::Full, "plan.dxf", Some(&browser_options), None)
+            .expect_err("browser has no source");
     assert_eq!(error, XrefAttachSourceError::UnsupportedRuntime);
 
     let missing_options = Arc::new(options(Arc::clone(&browser)));
-    let error =
-        inspect_xref_attach_source(XrefPathType::Full, "missing.dxf", Some(&missing_options), None)
-            .expect_err("missing source");
-    assert!(matches!(error, XrefAttachSourceError::Missing(_)), "{error:?}");
+    let error = inspect_xref_attach_source(
+        XrefPathType::Full,
+        "missing.dxf",
+        Some(&missing_options),
+        None,
+    )
+    .expect_err("missing source");
+    assert!(
+        matches!(error, XrefAttachSourceError::Missing(_)),
+        "{error:?}"
+    );
 
     let unreadable: Arc<dyn XrefFileSource> = Arc::new(UnreadableSource);
     let mut unreadable_options = XrefOptions::new(unreadable, DIR);
@@ -188,7 +194,10 @@ fn browser_missing_unreadable_budget_cycle_and_bad_bytes_keep_distinct_refusals(
         None,
     )
     .expect_err("unreadable source");
-    assert!(matches!(error, XrefAttachSourceError::Unreadable(_)), "{error:?}");
+    assert!(
+        matches!(error, XrefAttachSourceError::Unreadable(_)),
+        "{error:?}"
+    );
 
     let large = memory_source(&[("large.dxf", unit_dxf(4))]);
     let mut tight_options = XrefOptions::new(Arc::clone(&large) as Arc<dyn XrefFileSource>, DIR);
@@ -226,7 +235,10 @@ fn browser_missing_unreadable_budget_cycle_and_bad_bytes_keep_distinct_refusals(
     let error =
         inspect_xref_attach_source(XrefPathType::Full, "junk.dxf", Some(&junk_options), None)
             .expect_err("junk bytes");
-    assert!(matches!(error, XrefAttachSourceError::UnsupportedFormat(_)), "{error:?}");
+    assert!(
+        matches!(error, XrefAttachSourceError::UnsupportedFormat(_)),
+        "{error:?}"
+    );
 }
 
 #[test]
@@ -235,7 +247,10 @@ fn invalid_unsupported_and_none_inputs_refuse_before_any_read() {
     let full_options = Arc::new(options(Arc::clone(&source)));
     let error = inspect_xref_attach_source(XrefPathType::Full, "   ", Some(&full_options), None)
         .expect_err("empty path");
-    assert!(matches!(error, XrefAttachSourceError::InvalidPath(_)), "{error:?}");
+    assert!(
+        matches!(error, XrefAttachSourceError::InvalidPath(_)),
+        "{error:?}"
+    );
     let error = inspect_xref_attach_source(
         XrefPathType::Full,
         "refs/bad\u{0007}.dxf",
@@ -243,7 +258,10 @@ fn invalid_unsupported_and_none_inputs_refuse_before_any_read() {
         None,
     )
     .expect_err("control character");
-    assert!(matches!(error, XrefAttachSourceError::InvalidPath(_)), "{error:?}");
+    assert!(
+        matches!(error, XrefAttachSourceError::InvalidPath(_)),
+        "{error:?}"
+    );
     for path in [
         "https://example.com/plan.dxf",
         "file:///drawings/plan.dxf",
@@ -259,15 +277,20 @@ fn invalid_unsupported_and_none_inputs_refuse_before_any_read() {
             "{path}: {error:?}"
         );
     }
-    let error = inspect_xref_attach_source(XrefPathType::Full, "notes.txt", Some(&full_options), None)
-        .expect_err("wrong extension");
+    let error =
+        inspect_xref_attach_source(XrefPathType::Full, "notes.txt", Some(&full_options), None)
+            .expect_err("wrong extension");
     assert!(
         matches!(error, XrefAttachSourceError::UnsupportedFormat(_)),
         "{error:?}"
     );
-    let error = inspect_xref_attach_source(XrefPathType::None, "plan.dxf", Some(&full_options), None)
-        .expect_err("No path never reads");
-    assert!(matches!(error, XrefAttachSourceError::InvalidPath(_)), "{error:?}");
+    let error =
+        inspect_xref_attach_source(XrefPathType::None, "plan.dxf", Some(&full_options), None)
+            .expect_err("No path never reads");
+    assert!(
+        matches!(error, XrefAttachSourceError::InvalidPath(_)),
+        "{error:?}"
+    );
     let error = inspect_xref_attach_source(XrefPathType::Full, "plan.dxf", None, None)
         .expect_err("no host source");
     assert_eq!(error, XrefAttachSourceError::UnsupportedRuntime);
@@ -278,13 +301,8 @@ fn invalid_unsupported_and_none_inputs_refuse_before_any_read() {
     cut.truncate(cut.len() / 2);
     let cut_source = memory_source(&[("cut.dxf", Arc::from(cut.into_boxed_slice()))]);
     let cut_options = Arc::new(options(Arc::clone(&cut_source)));
-    let error = inspect_xref_attach_source(
-        XrefPathType::Full,
-        "cut.dxf",
-        Some(&cut_options),
-        None,
-    )
-    .expect_err("truncated source");
+    let error = inspect_xref_attach_source(XrefPathType::Full, "cut.dxf", Some(&cut_options), None)
+        .expect_err("truncated source");
     assert!(
         matches!(error, XrefAttachSourceError::InvalidDrawing(_)),
         "{error:?}"

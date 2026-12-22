@@ -11,9 +11,7 @@
 #![allow(unused_imports, unused_macros)]
 use super::*;
 
-use crate::{
-    load_runtime_xref, plan_xref_attach, plan_xref_merge, XrefAttachJob, XrefMergeJob,
-};
+use crate::{load_runtime_xref, plan_xref_attach, plan_xref_merge, XrefAttachJob, XrefMergeJob};
 use cad_db::{
     BlockRow, DrawingDatabase, DrawingDatabaseBuilder, LayerColor, LayerRow, XrefReplacePlan,
 };
@@ -253,7 +251,12 @@ pub(crate) fn open_import_visretain_one_keeps_host_xref_layer_and_adds_new_sourc
         .layers()
         .find(|layer| layer.name == "SITE|NEW")
         .expect("new source layer added under the namespace");
-    assert!(drawing.database.layer_attributes(new_layer.id).xref_dependent);
+    assert!(
+        drawing
+            .database
+            .layer_attributes(new_layer.id)
+            .xref_dependent
+    );
 
     let local = drawing
         .database
@@ -261,7 +264,10 @@ pub(crate) fn open_import_visretain_one_keeps_host_xref_layer_and_adds_new_sourc
         .find(|layer| layer.name == "WALLS")
         .expect("local layer is untouched");
     assert!(!drawing.database.layer_attributes(local.id).xref_dependent);
-    assert_eq!(drawing.database.layer_attributes(local.id).color.aci, Some(5));
+    assert_eq!(
+        drawing.database.layer_attributes(local.id).color.aci,
+        Some(5)
+    );
 
     let block = block_named(&drawing, "SITE");
     assert_eq!(block.entities.len(), 1);
@@ -308,7 +314,10 @@ pub(crate) fn open_import_visretain_zero_replaces_host_xref_layer_in_place() {
     assert!(attributes.off);
     assert!(attributes.frozen);
     assert!(attributes.locked);
-    assert!(!rows[0].visible, "layer visibility follows the source flags");
+    assert!(
+        !rows[0].visible,
+        "layer visibility follows the source flags"
+    );
 
     let local = drawing
         .database
@@ -316,11 +325,11 @@ pub(crate) fn open_import_visretain_zero_replaces_host_xref_layer_in_place() {
         .find(|layer| layer.name == "WALLS")
         .expect("local layer is untouched");
     assert!(!drawing.database.layer_attributes(local.id).xref_dependent);
-    assert_eq!(drawing.database.layer_attributes(local.id).color.aci, Some(5));
-    assert!(drawing
-        .database
-        .layer_attributes(local.id)
-        .is_visible());
+    assert_eq!(
+        drawing.database.layer_attributes(local.id).color.aci,
+        Some(5)
+    );
+    assert!(drawing.database.layer_attributes(local.id).is_visible());
 
     let block = block_named(&drawing, "SITE");
     assert_eq!(entity(&drawing, block.entities[0]).layer, rows[0].id);
@@ -351,8 +360,7 @@ pub(crate) fn open_import_visretain_modes_never_overwrite_a_non_xref_target_laye
                 false,
             )),
         )]));
-        let drawing =
-            run_import(&host, Some(Arc::new(options(source)))).expect("import succeeds");
+        let drawing = run_import(&host, Some(Arc::new(options(source)))).expect("import succeeds");
         let rows: Vec<_> = drawing
             .database
             .layers()
@@ -401,8 +409,7 @@ pub(crate) fn nested_xref_layer_override_follows_the_host_visretain() {
             ("outer.dxf", dxf_bytes(&outer)),
             ("inner.dxf", dxf_bytes(&inner)),
         ]));
-        let drawing =
-            run_import(&host, Some(Arc::new(options(source)))).expect("import succeeds");
+        let drawing = run_import(&host, Some(Arc::new(options(source)))).expect("import succeeds");
         let layer = drawing
             .database
             .layers()
@@ -424,8 +431,8 @@ pub(crate) fn nested_xref_layer_override_follows_the_host_visretain() {
 pub(crate) fn runtime_merge_visretain_one_keeps_the_shared_xref_layer() {
     let host = merge_host_builder(true, true).finish().expect("host");
     let (_source_doc, drawing) = source_with_walls();
-    let outcome = plan_xref_merge(&host, "reload", &[reload_job(&host, drawing, true)])
-        .expect("merge plan");
+    let outcome =
+        plan_xref_merge(&host, "reload", &[reload_job(&host, drawing, true)]).expect("merge plan");
     assert!(outcome.updated_layers.is_empty());
     assert!(outcome
         .diagnostics
@@ -457,8 +464,8 @@ pub(crate) fn runtime_merge_visretain_one_keeps_the_shared_xref_layer() {
 pub(crate) fn runtime_merge_visretain_zero_updates_the_shared_xref_layer_in_place() {
     let host = merge_host_builder(true, true).finish().expect("host");
     let (_source_doc, drawing) = source_with_walls();
-    let outcome = plan_xref_merge(&host, "reload", &[reload_job(&host, drawing, false)])
-        .expect("merge plan");
+    let outcome =
+        plan_xref_merge(&host, "reload", &[reload_job(&host, drawing, false)]).expect("merge plan");
     let updated: Vec<_> = outcome
         .updated_layers
         .iter()
@@ -501,8 +508,11 @@ pub(crate) fn runtime_merge_never_overwrites_a_non_xref_target_layer() {
     for visretain in [true, false] {
         let host = merge_host_builder(false, true).finish().expect("host");
         let (_source_doc, drawing) = source_with_walls();
-        let error = plan_xref_merge(&host, "reload", &[reload_job(&host, drawing, visretain)])
-            .expect_err("a non-xref host target layer is a collision refusal");
+        let error = match plan_xref_merge(&host, "reload", &[reload_job(&host, drawing, visretain)])
+        {
+            Err(error) => error,
+            Ok(_) => panic!("a non-xref host target layer is a collision refusal"),
+        };
         let text = error.to_string();
         assert!(
             text.contains("xref.reload_layer_collision"),
@@ -613,10 +623,8 @@ pub(crate) fn runtime_reload_applies_visretain_to_nested_xref_layers() {
             .entity_rows
             .iter()
             .find(|entity| {
-                matches!(
-                    entity.geometry,
-                    SemanticGeometry::Line { .. }
-                ) && entity.space == SpaceId::Block(BlockId(1))
+                matches!(entity.geometry, SemanticGeometry::Line { .. })
+                    && entity.space == SpaceId::Block(BlockId(1))
             })
             .expect("nested member line");
         assert_eq!(member.layer, LayerId(5));
@@ -728,8 +736,8 @@ pub(crate) fn runtime_merge_reports_stale_layers_and_keeps_referenced_rows() {
         .unwrap();
     let host = builder.finish().expect("host");
     let (_source_doc, drawing) = source_with_walls();
-    let outcome = plan_xref_merge(&host, "reload", &[reload_job(&host, drawing, false)])
-        .expect("merge plan");
+    let outcome =
+        plan_xref_merge(&host, "reload", &[reload_job(&host, drawing, false)]).expect("merge plan");
     assert!(outcome
         .removed_layers
         .iter()
@@ -823,12 +831,7 @@ pub(crate) fn runtime_attach_visretain_controls_reused_orphan_xref_layer() {
         let member = outcome
             .entity_rows
             .iter()
-            .find(|entity| {
-                matches!(
-                    entity.geometry,
-                    SemanticGeometry::Line { .. }
-                )
-            })
+            .find(|entity| matches!(entity.geometry, SemanticGeometry::Line { .. }))
             .expect("merged member line");
         assert_eq!(member.layer, LayerId(5));
     }

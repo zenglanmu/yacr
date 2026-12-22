@@ -57,7 +57,10 @@ impl MemorySource {
 
 impl XrefFileSource for MemorySource {
     fn read(&self, path: &Path) -> Result<Option<Arc<[u8]>>, XrefSourceError> {
-        self.reads.lock().expect("reads lock").push(path.to_path_buf());
+        self.reads
+            .lock()
+            .expect("reads lock")
+            .push(path.to_path_buf());
         let name = path
             .file_name()
             .and_then(|part| part.to_str())
@@ -88,7 +91,7 @@ impl HostResources for InfoFiles {
     }
 
     fn xref_options(&self, _core: &HostCore) -> Option<Arc<cad_app::host::XrefOptions>> {
-        let source: Arc<dyn XrefFileSource> = Arc::clone(&self.source);
+        let source: Arc<dyn XrefFileSource> = self.source.clone();
         let mut options = XrefOptions::new(source, "/drawings");
         options.roots = vec![PathBuf::from("/drawings")];
         options.total_bytes_budget = self.budget;
@@ -180,7 +183,10 @@ fn a_relative_dxf_reports_its_real_unit_host_unit_factor_and_paths_read_only() {
     assert_eq!(answer.source_unit, "in");
     assert_eq!(answer.host_unit, "mm");
     assert_eq!(answer.format.as_deref(), Some("dxf"));
-    assert_eq!(answer.resolved_path.as_deref(), Some("/drawings/refs/inch.dxf"));
+    assert_eq!(
+        answer.resolved_path.as_deref(),
+        Some("/drawings/refs/inch.dxf")
+    );
     assert_eq!(answer.found_in.as_deref(), Some("/drawings/refs"));
     assert_eq!(answer.saved_path.as_deref(), Some("refs/inch.dxf"));
     assert!(
@@ -221,7 +227,10 @@ fn absolute_source_paths_are_stored_relative_under_the_host_folder() {
     assert_eq!(answer.source_unit, "mm");
     assert_eq!(answer.host_unit, "m");
     assert_eq!(answer.saved_path.as_deref(), Some("refs/mm.dxf"));
-    assert_eq!(answer.resolved_path.as_deref(), Some("/drawings/refs/mm.dxf"));
+    assert_eq!(
+        answer.resolved_path.as_deref(),
+        Some("/drawings/refs/mm.dxf")
+    );
     let factor = answer.factor.expect("known factor");
     assert!((factor - 0.001).abs() < 1e-12, "factor was {factor}");
 }
@@ -244,7 +253,10 @@ fn unknown_units_and_no_path_never_guess_a_factor_or_path() {
     assert_eq!(unknown.host_unit, "mm");
     assert_eq!(unknown.factor, None);
     assert!(!unknown.factor_known);
-    assert_eq!(unknown.resolved_path.as_deref(), Some("/drawings/refs/unknown.dxf"));
+    assert_eq!(
+        unknown.resolved_path.as_deref(),
+        Some("/drawings/refs/unknown.dxf")
+    );
 
     set_host_unit(&session, Unit::DrawingUnits);
     let unknown_host = session
@@ -371,22 +383,24 @@ fn missing_unreadable_large_bad_format_invalid_path_and_old_host_refuse_by_code(
         error.starts_with("unsupported-runtime: xrefAttachInfo"),
         "{error}"
     );
-    assert!(error.contains("no external-reference file source"), "{error}");
+    assert!(
+        error.contains("no external-reference file source"),
+        "{error}"
+    );
 
     // A tight tree budget refuses the source as too large before parsing.
-    let (tight, tight_source) = info_session(
-        &[("large.dxf", referenced_line_dxf_with_units(4))],
-        4,
-    );
+    let (tight, tight_source) =
+        info_session(&[("large.dxf", referenced_line_dxf_with_units(4))], 4);
     let error = tight
         .xref_attach_info("large.dxf", "full")
         .expect_err("over budget");
-    assert!(
-        error.starts_with("xref.attach_info_too_large: "),
-        "{error}"
-    );
+    assert!(error.starts_with("xref.attach_info_too_large: "), "{error}");
     assert!(error.contains("limit is 4 bytes"), "{error}");
-    assert_eq!(tight_source.read_count(), 1, "one read, refused before parse");
+    assert_eq!(
+        tight_source.read_count(),
+        1,
+        "one read, refused before parse"
+    );
 }
 
 #[test]
@@ -400,7 +414,10 @@ fn a_dwg_source_reports_its_format_paths_and_unknown_unit_without_guessing() {
         .xref_attach_info("four-lines.dwg", "full")
         .expect("DWG source info");
     assert_eq!(answer.format.as_deref(), Some("dwg"));
-    assert_eq!(answer.resolved_path.as_deref(), Some("/drawings/four-lines.dwg"));
+    assert_eq!(
+        answer.resolved_path.as_deref(),
+        Some("/drawings/four-lines.dwg")
+    );
     assert_eq!(answer.found_in.as_deref(), Some("/drawings"));
     assert_eq!(answer.saved_path.as_deref(), Some("four-lines.dwg"));
     assert_eq!(answer.source_unit, "unknown");

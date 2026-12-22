@@ -54,9 +54,7 @@ pub(crate) fn merge_design_center_redefine(
         .find(|block| block.name == bundle.top_block)
         .or_else(|| bundle.blocks.first())
         .ok_or_else(|| {
-            CadError::Invariant(
-                "adcinsert.internal: the extracted bundle has no top block".into(),
-            )
+            CadError::Invariant("adcinsert.internal: the extracted bundle has no top block".into())
         })?;
     let top_source_id = top.source_id;
 

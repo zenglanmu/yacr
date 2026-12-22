@@ -55,9 +55,7 @@ fn merge_layers(builder: &mut DrawingDatabaseBuilder) {
         aci: Some(5),
         rgb: [0, 0, 255],
     };
-    builder
-        .set_layer_attributes(LayerId(4), local)
-        .unwrap();
+    builder.set_layer_attributes(LayerId(4), local).unwrap();
     // Existing xref-dependent layer with a host override (red).
     builder
         .insert_layer(Layer {
@@ -72,9 +70,7 @@ fn merge_layers(builder: &mut DrawingDatabaseBuilder) {
         aci: Some(1),
         rgb: [255, 0, 0],
     };
-    builder
-        .set_layer_attributes(LayerId(5), xref)
-        .unwrap();
+    builder.set_layer_attributes(LayerId(5), xref).unwrap();
 }
 
 /// Host with `REF|WALLS` referenced by both the old xref member and a
@@ -97,7 +93,12 @@ fn layer_fixture(visretain: bool, share_xref_layer: bool) -> (Application, Sessi
         .insert_entity(insert(1, 1, SpaceId::Model, 1))
         .unwrap();
     builder
-        .insert_external_reference(reference("REF", "base.dxf", 1, ExternalReferenceStatus::Loaded))
+        .insert_external_reference(reference(
+            "REF",
+            "base.dxf",
+            1,
+            ExternalReferenceStatus::Loaded,
+        ))
         .unwrap();
     publish(&mut app, builder);
     (app, session)
@@ -210,11 +211,8 @@ fn reload_with_visretain_zero_overwrites_host_xref_layer_and_keeps_references() 
     assert!(drawing.layer(local).expect("local row").visible);
 
     // The in-place layer update is part of the same one-step undo record.
-    app.execute(
-        &mut session,
-        command(CommandId::Undo, CommandPayload::None),
-    )
-    .expect("undo");
+    app.execute(&mut session, command(CommandId::Undo, CommandPayload::None))
+        .expect("undo");
     let drawing = db_of(&app);
     let restored = drawing
         .layer_id_by_name("REF|WALLS")
@@ -359,9 +357,7 @@ fn reload_reports_stale_xref_layers_and_never_drops_referenced_rows() {
         aci: Some(4),
         rgb: [0, 255, 255],
     };
-    builder
-        .set_layer_attributes(LayerId(6), old)
-        .unwrap();
+    builder.set_layer_attributes(LayerId(6), old).unwrap();
     // Unreferenced stale layer: safe to remove on reload.
     builder
         .insert_layer(Layer {
@@ -372,9 +368,7 @@ fn reload_reports_stale_xref_layers_and_never_drops_referenced_rows() {
         .unwrap();
     let mut gone = LayerAttributes::default();
     gone.xref_dependent = true;
-    builder
-        .set_layer_attributes(LayerId(7), gone)
-        .unwrap();
+    builder.set_layer_attributes(LayerId(7), gone).unwrap();
     block(&mut builder, 1, "REF", &[10]);
     builder
         .insert_entity(line(10, 5, SpaceId::Block(BlockId(1)), 0))

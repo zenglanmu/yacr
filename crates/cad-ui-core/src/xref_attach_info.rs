@@ -96,18 +96,12 @@ mod tests {
         assert_eq!(attach_unit_token(&Unit::Inch), "in");
         assert_eq!(attach_unit_token(&Unit::Foot), "ft");
         assert_eq!(attach_unit_token(&Unit::DrawingUnits), "unknown");
-        assert_eq!(
-            attach_path_type_token(&cad_db::XrefPathType::Full),
-            "full"
-        );
+        assert_eq!(attach_path_type_token(&cad_db::XrefPathType::Full), "full");
         assert_eq!(
             attach_path_type_token(&cad_db::XrefPathType::Relative),
             "relative"
         );
-        assert_eq!(
-            attach_path_type_token(&cad_db::XrefPathType::None),
-            "none"
-        );
+        assert_eq!(attach_path_type_token(&cad_db::XrefPathType::None), "none");
     }
 
     #[test]

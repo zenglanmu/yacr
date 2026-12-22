@@ -14,8 +14,8 @@
 //! database, document, revision, undo entry or selection is touched.
 
 use super::runtime_load::{resolve_runtime_xref_path, same_file, RUNTIME_XREF_MAX_TOTAL_BYTES};
-use super::*;
 pub use super::unit_factor::xref_unit_factor;
+use super::*;
 
 /// Largest source drawing the dialog's unit read will load into memory.
 ///
@@ -56,10 +56,7 @@ pub enum XrefAttachSourceError {
     /// The source file exists but could not be read.
     Unreadable(String),
     /// The source file is larger than the bounded read limit.
-    TooLarge {
-        size: u64,
-        limit: u64,
-    },
+    TooLarge { size: u64, limit: u64 },
     /// The referenced path resolves to the open host drawing itself.
     Cycle,
     /// The drawing-signature bytes are corrupt or truncated.
@@ -179,36 +176,43 @@ pub fn inspect_xref_attach_source(
         ));
     }
     let options = options.ok_or(XrefAttachSourceError::UnsupportedRuntime)?;
-    let resolved = resolve_runtime_xref_path(path_type, trimmed, options, host_path).map_err(
-        |error| match error {
-            RuntimeXrefLoadError::BrowserUnavailable => XrefAttachSourceError::UnsupportedRuntime,
-            RuntimeXrefLoadError::Missing(reason) => XrefAttachSourceError::Missing(reason),
-            RuntimeXrefLoadError::RefusedPath(reason) => {
-                XrefAttachSourceError::UnsupportedPath(reason)
+    let resolved =
+        resolve_runtime_xref_path(path_type, trimmed, options, host_path).map_err(|error| {
+            match error {
+                RuntimeXrefLoadError::BrowserUnavailable => {
+                    XrefAttachSourceError::UnsupportedRuntime
+                }
+                RuntimeXrefLoadError::Missing(reason) => XrefAttachSourceError::Missing(reason),
+                RuntimeXrefLoadError::RefusedPath(reason) => {
+                    XrefAttachSourceError::UnsupportedPath(reason)
+                }
+                RuntimeXrefLoadError::RelativeNoHost => XrefAttachSourceError::UnsupportedPath(
+                    "a Relative path needs an open drawing with a local folder".into(),
+                ),
+                RuntimeXrefLoadError::Cycle => XrefAttachSourceError::Cycle,
+                RuntimeXrefLoadError::DepthExceeded => XrefAttachSourceError::UnsupportedPath(
+                    "the referenced drawing exceeds the nesting depth limit".into(),
+                ),
+                RuntimeXrefLoadError::Budget(reason) => {
+                    XrefAttachSourceError::UnsupportedPath(reason)
+                }
+                RuntimeXrefLoadError::Unreadable(reason) => {
+                    XrefAttachSourceError::Unreadable(reason)
+                }
+                RuntimeXrefLoadError::Unsupported(reason) => {
+                    XrefAttachSourceError::InvalidDrawing(reason)
+                }
             }
-            RuntimeXrefLoadError::RelativeNoHost => XrefAttachSourceError::UnsupportedPath(
-                "a Relative path needs an open drawing with a local folder".into(),
-            ),
-            RuntimeXrefLoadError::Cycle => XrefAttachSourceError::Cycle,
-            RuntimeXrefLoadError::DepthExceeded => XrefAttachSourceError::UnsupportedPath(
-                "the referenced drawing exceeds the nesting depth limit".into(),
-            ),
-            RuntimeXrefLoadError::Budget(reason) => {
-                XrefAttachSourceError::UnsupportedPath(reason)
-            }
-            RuntimeXrefLoadError::Unreadable(reason) => XrefAttachSourceError::Unreadable(reason),
-            RuntimeXrefLoadError::Unsupported(reason) => {
-                XrefAttachSourceError::InvalidDrawing(reason)
-            }
-        },
-    )?;
+        })?;
     if host_path.is_some_and(|host| same_file(&resolved.normalized_path, host)) {
         return Err(XrefAttachSourceError::Cycle);
     }
     let bytes = match options.source.read(&resolved.normalized_path) {
         Ok(Some(bytes)) => bytes,
         Ok(None) => return Err(XrefAttachSourceError::UnsupportedRuntime),
-        Err(XrefSourceError::Missing(reason)) => return Err(XrefAttachSourceError::Missing(reason)),
+        Err(XrefSourceError::Missing(reason)) => {
+            return Err(XrefAttachSourceError::Missing(reason))
+        }
         Err(XrefSourceError::Refused(reason)) => {
             return Err(XrefAttachSourceError::UnsupportedPath(reason))
         }

@@ -17,8 +17,8 @@ use crate::{
     DesignCenterFileError, DesignCenterFileSource, DesignCenterInsertCommand, ExtendedCommandId,
 };
 use cad_db::{
-    BlockDefinition, DbEntity, DbObject, DocumentSnapshot, DrawingDatabase,
-    DrawingDatabaseBuilder, DynamicBlockVisibility, Layer, TableKind,
+    BlockDefinition, DbEntity, DbObject, DocumentSnapshot, DrawingDatabase, DrawingDatabaseBuilder,
+    DynamicBlockVisibility, Layer, TableKind,
 };
 use cad_domain::{
     BlockId, DocumentIdentity, EntityId, LayerId, ObjectId, Revision, SemanticGeometry, SpaceId,
@@ -322,7 +322,10 @@ fn adcredefine_replaces_members_keeps_id_and_references_in_one_undo() {
     assert!(change_set.scope.tables.contains(&TableKind::Blocks));
     assert!(change_set.scope.tables.contains(&TableKind::Styles));
     assert!(change_set.scope.tables.contains(&TableKind::Linetypes));
-    assert!(change_set.scope.header, "new ids move the persisted watermarks");
+    assert!(
+        change_set.scope.header,
+        "new ids move the persisted watermarks"
+    );
     assert!(!change_set.scope.shards.is_empty());
 
     let db = db_of(&app);
@@ -338,7 +341,9 @@ fn adcredefine_replaces_members_keeps_id_and_references_in_one_undo() {
     );
     assert!(db.entity(EntityId(100)).is_none(), "old member row deleted");
 
-    let inner = db.block_by_name("INNER").expect("missing nested block copied");
+    let inner = db
+        .block_by_name("INNER")
+        .expect("missing nested block copied");
     assert_ne!(inner.id, title.id);
     assert_eq!(inner.entities.len(), 1);
     let wall = db.layer_id_by_name("WALLS").expect("WALLS reused");
@@ -358,7 +363,10 @@ fn adcredefine_replaces_members_keeps_id_and_references_in_one_undo() {
                 saw_text = true;
             }
             SemanticGeometry::Insert { block, .. } => {
-                assert_eq!(*block, inner.id, "nested INSERT remapped to the copied INNER");
+                assert_eq!(
+                    *block, inner.id,
+                    "nested INSERT remapped to the copied INNER"
+                );
                 saw_nested = true;
             }
             _ => {}
@@ -371,7 +379,11 @@ fn adcredefine_replaces_members_keeps_id_and_references_in_one_undo() {
     let reference = db.entity(EntityId(200)).expect("model INSERT kept");
     match &reference.geometry {
         SemanticGeometry::Insert { block, .. } => {
-            assert_eq!(*block, BlockId(2), "existing INSERT keeps the target block id")
+            assert_eq!(
+                *block,
+                BlockId(2),
+                "existing INSERT keeps the target block id"
+            )
         }
         other => panic!("model INSERT geometry changed: {other:?}"),
     }
@@ -388,11 +400,16 @@ fn adcredefine_replaces_members_keeps_id_and_references_in_one_undo() {
     let reopened_title = reopened.block_by_name("TITLE").expect("TITLE persisted");
     assert_eq!(reopened_title.id, BlockId(2));
     assert_eq!(reopened_title.entities.len(), 3);
-    let reopened_meta = reopened.block_metadata(BlockId(2)).expect("metadata persisted");
+    let reopened_meta = reopened
+        .block_metadata(BlockId(2))
+        .expect("metadata persisted");
     assert_eq!(reopened_meta.name, "TITLE");
     assert_eq!(reopened_meta.base_point, point(2.0, 3.0));
     assert!(reopened.block_by_name("INNER").is_some());
-    assert!(reopened.entity(EntityId(100)).is_none(), "old member stays deleted");
+    assert!(
+        reopened.entity(EntityId(100)).is_none(),
+        "old member stays deleted"
+    );
 
     // One undo restores the old members, old base point and removes the copied
     // nested block / style / linetype rows.
@@ -405,14 +422,25 @@ fn adcredefine_replaces_members_keeps_id_and_references_in_one_undo() {
     let old = db.entity(EntityId(100)).expect("old member row restored");
     assert_eq!(old.space, SpaceId::Block(BlockId(2)));
     assert_eq!(
-        db.block_metadata(BlockId(2)).expect("old metadata").base_point,
+        db.block_metadata(BlockId(2))
+            .expect("old metadata")
+            .base_point,
         point(5.0, 5.0),
         "old base point restored"
     );
-    assert!(db.block_by_name("INNER").is_none(), "nested block removed by undo");
-    assert!(db.style_by_name("NOTES").is_none(), "copied style removed by undo");
+    assert!(
+        db.block_by_name("INNER").is_none(),
+        "nested block removed by undo"
+    );
+    assert!(
+        db.style_by_name("NOTES").is_none(),
+        "copied style removed by undo"
+    );
     assert!(!db.linetypes().any(|row| row.name == "DASHED"));
-    assert!(db.entity(EntityId(200)).is_some(), "existing INSERT survives undo");
+    assert!(
+        db.entity(EntityId(200)).is_some(),
+        "existing INSERT survives undo"
+    );
     assert!(db.entity(EntityId(300)).is_some());
 
     // Redo reproduces the redefinition in one step.
@@ -662,8 +690,8 @@ fn adcredefine_refuses_a_unknown_source_block_without_writes() {
 fn adcredefine_without_file_source_refuses_by_name() {
     let (mut app, mut session) = target_app();
     let before_revision = revision(&app);
-    let error = run(&mut app, &mut session, "TITLE", true, None)
-        .expect_err("no file source must refuse");
+    let error =
+        run(&mut app, &mut session, "TITLE", true, None).expect_err("no file source must refuse");
     assert!(
         refusal_message(&error).starts_with("adcinsert.no-file-access"),
         "{error}"
@@ -671,7 +699,10 @@ fn adcredefine_without_file_source_refuses_by_name() {
     assert_eq!(revision(&app).0, before_revision.0, "zero writes");
     assert_eq!(undo_depth(&app), 0);
     let db = db_of(&app);
-    assert_eq!(db.block_by_name("TITLE").expect("TITLE").entities, vec![EntityId(100)]);
+    assert_eq!(
+        db.block_by_name("TITLE").expect("TITLE").entities,
+        vec![EntityId(100)]
+    );
 }
 
 #[test]
@@ -691,7 +722,10 @@ fn adcinsert_same_name_still_refuses_and_keeps_the_target_unchanged() {
     assert_eq!(revision(&app).0, before_revision.0, "zero writes");
     assert_eq!(undo_depth(&app), 0);
     let db = db_of(&app);
-    assert_eq!(db.block_by_name("TITLE").expect("TITLE").entities, vec![EntityId(100)]);
+    assert_eq!(
+        db.block_by_name("TITLE").expect("TITLE").entities,
+        vec![EntityId(100)]
+    );
     assert_eq!(
         db.block_metadata(BlockId(2)).expect("metadata").base_point,
         point(5.0, 5.0)
@@ -703,7 +737,11 @@ fn adcinsert_same_name_still_refuses_and_keeps_the_target_unchanged() {
 fn adcredefine_refuses_an_unsupported_kind_without_writes() {
     let (mut app, mut session) = target_app();
     let before_revision = revision(&app);
-    let mut payload = payload("TITLE", true, source_with(source_dxf("TITLE", "INNER", 0.0, 0.0)));
+    let mut payload = payload(
+        "TITLE",
+        true,
+        source_with(source_dxf("TITLE", "INNER", 0.0, 0.0)),
+    );
     if let CommandPayload::DesignCenterInsert(command) = &mut payload {
         command.kind = "LAYER".to_string();
     }
@@ -739,7 +777,9 @@ fn adcredefine_refuses_unreadable_and_oversized_sources_without_writes() {
                     limit: 16,
                 }),
                 "missing" => Err(DesignCenterFileError::Missing("no such file".into())),
-                _ => Err(DesignCenterFileError::Unreadable("permission denied".into())),
+                _ => Err(DesignCenterFileError::Unreadable(
+                    "permission denied".into(),
+                )),
             }
         }
     }

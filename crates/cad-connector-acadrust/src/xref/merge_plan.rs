@@ -420,8 +420,7 @@ fn plan_merge_core(
         }
         // ---- Layers -----------------------------------------------------
         let mut source_layer_keys: BTreeSet<String> = BTreeSet::new();
-        let mut old_owned_layers_by_key: BTreeMap<String, (LayerId, LayerRow)> =
-            BTreeMap::new();
+        let mut old_owned_layers_by_key: BTreeMap<String, (LayerId, LayerRow)> = BTreeMap::new();
         for (id, row) in job.layer_rows {
             old_owned_layers_by_key.insert(
                 row.layer.name.trim().to_ascii_lowercase(),
@@ -471,8 +470,7 @@ fn plan_merge_core(
                         layer: existing_layer.clone(),
                         attributes: attributes.clone(),
                     };
-                    let mut source_attributes =
-                        job.drawing.database.layer_attributes(layer.id);
+                    let mut source_attributes = job.drawing.database.layer_attributes(layer.id);
                     source_attributes.xref_dependent = true;
                     let after = LayerRow {
                         layer: Layer {
@@ -497,9 +495,7 @@ fn plan_merge_core(
                     });
                 }
                 existing
-            } else if let Some((existing, old_row)) =
-                old_owned_layers_by_key.get(&key).cloned()
-            {
+            } else if let Some((existing, old_row)) = old_owned_layers_by_key.get(&key).cloned() {
                 // The replace plan scheduled this old xref-dependent row for
                 // removal, but the reloaded drawing still defines the same
                 // namespaced layer: reuse the row (and its id) instead of
@@ -516,8 +512,7 @@ fn plan_merge_core(
                         ),
                     });
                 } else {
-                    let mut source_attributes =
-                        job.drawing.database.layer_attributes(layer.id);
+                    let mut source_attributes = job.drawing.database.layer_attributes(layer.id);
                     source_attributes.xref_dependent = true;
                     let after = LayerRow {
                         layer: Layer {

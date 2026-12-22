@@ -32,13 +32,13 @@ import { invoke } from '../host/invoke.ts';
 import { canPickFile, pickFile } from '../files/pick-file.ts';
 import { useConfirmDialogFocus } from '../components/confirm-focus.ts';
 import {
-  attachInputRefusals, attachPathInfoDisplay, attachPathRefusalKey, parseXrefPathType,
+  attachInputRefusals, attachPathRefusalKey, parseXrefPathType,
 } from './xref-attach.ts';
 import type {
   AttachFailure, AttachInputRefusalKey, XrefAttachInput, XrefPathType,
 } from './xref-attach.ts';
 import {
-  attachBlockUnitDisplay, attachUnitLabelKey, formatAttachFactor, readXrefAttachInfo,
+  attachBlockUnitDisplay, attachPathInfoDisplay, attachUnitLabelKey, formatAttachFactor, readXrefAttachInfo,
   XREF_ATTACH_INFO_DEBOUNCE_MS,
 } from './xref-attach-info.ts';
 import type { XrefAttachInfoState } from './xref-attach-info.ts';

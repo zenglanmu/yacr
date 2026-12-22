@@ -98,13 +98,12 @@ pub(crate) fn resolve_runtime_xref_path(
                     "the reference declares no file path".into(),
                 ));
             }
-            let normalized =
-                match check_xref_path(raw_path, &options.drawing_dir, &options.roots) {
-                    XrefPathVerdict::Allowed { normalized } => normalized,
-                    XrefPathVerdict::Refused { reason } => {
-                        return Err(RuntimeXrefLoadError::RefusedPath(reason.to_string()))
-                    }
-                };
+            let normalized = match check_xref_path(raw_path, &options.drawing_dir, &options.roots) {
+                XrefPathVerdict::Allowed { normalized } => normalized,
+                XrefPathVerdict::Refused { reason } => {
+                    return Err(RuntimeXrefLoadError::RefusedPath(reason.to_string()))
+                }
+            };
             Ok(ResolvedRuntimeXrefPath {
                 saved_path: raw_path.to_string(),
                 normalized_path: normalized,
@@ -184,12 +183,8 @@ pub fn load_runtime_xref_with_path_type(
 ) -> Result<(String, LoadedRuntimeXref), RuntimeXrefLoadError> {
     let options = options.ok_or(RuntimeXrefLoadError::BrowserUnavailable)?;
     let resolved = resolve_runtime_xref_path(path_type, raw_path, options, host_path)?;
-    let loaded = load_runtime_xref_in(
-        &resolved.saved_path,
-        &resolved.base_dir,
-        options,
-        host_path,
-    )?;
+    let loaded =
+        load_runtime_xref_in(&resolved.saved_path, &resolved.base_dir, options, host_path)?;
     Ok((resolved.saved_path, loaded))
 }
 
