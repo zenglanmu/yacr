@@ -1,0 +1,277 @@
+/* Instructor, Match Photo, Overlays and Make 2D tray bodies (concept domain).
+   The shared `.concept-utility` vocabulary groups a body into a header, labelled
+   sections, status and alert lines, an action row and its empty states. Base
+   rules use theme tokens so the mechanical and BIM trays keep working; the
+   `.concept-tray--default` rules pin the measured default-tray colours and
+   sizes. No rule loads an image or names a product. */
+
+.concept-utility {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  color: var(--text);
+  font-size: 12px;
+}
+.concept-utility__header {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.concept-utility__icon {
+  flex: 0 0 32px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: var(--field);
+  color: var(--text-muted);
+}
+.concept-utility__heading {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.concept-utility__title {
+  margin: 0;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.concept-utility__hint {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.concept-utility__section,
+.concept-utility__group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.concept-utility__section-title {
+  margin: 0;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.concept-utility__step {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+.concept-utility__step-badge {
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  border-radius: 2px;
+  background: var(--hover);
+  color: var(--focus);
+  font-size: 11px;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.concept-utility__step-text {
+  margin: 0;
+  min-width: 0;
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.concept-utility__keys {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.concept-utility__media {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 96px;
+  padding: 10px;
+  border: 1px dashed var(--line);
+  border-radius: 2px;
+  background: var(--field);
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.4;
+  text-align: center;
+}
+.concept-utility__empty,
+.concept-utility__idle {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 96px;
+  margin: 0;
+  padding: 16px 10px;
+  border: 1px dashed var(--line);
+  border-radius: 2px;
+  background: var(--field);
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.45;
+  text-align: center;
+}
+.concept-utility__idle-icon {
+  display: grid;
+  place-items: center;
+  color: var(--text-muted);
+}
+.concept-utility__nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.concept-utility__nav-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.concept-utility__link {
+  align-self: flex-start;
+  min-height: 20px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--focus);
+  font: inherit;
+  font-size: 12px;
+  text-align: start;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.concept-utility__link:disabled {
+  color: var(--text-disabled);
+  text-decoration: none;
+  cursor: default;
+}
+.concept-utility__group + .concept-utility__group {
+  padding-top: 8px;
+  border-top: 1px solid var(--line-soft);
+}
+.concept-utility__status {
+  margin: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: var(--field);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.concept-utility__alert {
+  margin: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--danger);
+  border-left-width: 2px;
+  border-radius: 2px;
+  background: var(--field);
+  color: var(--danger);
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.concept-utility__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.concept-utility__fields {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+/* The measured default tray: light panel colours, 13px header title, 12px
+   body copy, a white media/empty frame with a #c9cbcf dashed border and the
+   shared Skia-like button style from `.concept-panel__action`. */
+.concept-tray--default .concept-utility {
+  color: #252a2e;
+}
+.concept-tray--default .concept-utility__header {
+  padding-bottom: 8px;
+  border-bottom-color: #d9dadb;
+}
+.concept-tray--default .concept-utility__icon {
+  border-color: #c9cbcf;
+  background: #ffffff;
+  color: #3d4652;
+}
+.concept-tray--default .concept-utility__title {
+  color: #252a2e;
+}
+.concept-tray--default .concept-utility__hint {
+  color: #3d4652;
+}
+.concept-tray--default .concept-utility__section-title {
+  color: #252a2e;
+}
+.concept-tray--default .concept-utility__step-badge {
+  background: #e8f1fb;
+  color: #1f5f9e;
+}
+.concept-tray--default .concept-utility__step-text {
+  color: #252a2e;
+}
+.concept-tray--default .concept-utility__keys {
+  color: #3d4652;
+}
+.concept-tray--default .concept-utility__media {
+  border-color: #c9cbcf;
+  background: #ffffff;
+  color: #6d6d7a;
+}
+.concept-tray--default .concept-utility__empty,
+.concept-tray--default .concept-utility__idle {
+  border-color: #c9cbcf;
+  background: #ffffff;
+  color: #3d4652;
+}
+.concept-tray--default .concept-utility__idle-icon {
+  color: #3d4652;
+}
+.concept-tray--default .concept-utility__link {
+  color: #0078d7;
+}
+.concept-tray--default .concept-utility__link:disabled {
+  color: #9a9fa5;
+}
+.concept-tray--default .concept-utility__group + .concept-utility__group {
+  border-top-color: #e2e4e8;
+}
+.concept-tray--default .concept-utility__status {
+  border-color: #c9ccd1;
+  background: #ffffff;
+  color: #252a2e;
+}
+.concept-tray--default .concept-utility__alert {
+  border-color: #d9a3a3;
+  background: #fff7f6;
+  color: #b42318;
+}
+.concept-tray--default .concept-utility__fields {
+  color: #3d4652;
+}

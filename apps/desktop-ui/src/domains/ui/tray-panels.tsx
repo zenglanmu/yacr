@@ -8,6 +8,7 @@ import { useI18n, useShell } from '../../context.ts';
 import { invoke } from '../../host/invoke.ts';
 import { readMatchPhoto, readOverlays } from '../concept/panels.ts';
 import type { MatchPhotoAnswer, OverlaysAnswer } from '../concept/panels.ts';
+import '../concept/concept-utility-panels.css';
 
 /**
  * The Match Photo panel.
@@ -44,27 +45,43 @@ export function MatchPhotoBody() {
     return () => { live = false; };
   }, [documentLabel]);
   if (documentLabel === null) {
-    return <p className="concept-panel__hint">{t('concept.panels.no_document')}</p>;
+    return (
+      <div className="concept-utility concept-matchphoto" data-state="empty">
+        <p className="concept-utility__empty">{t('concept.panels.no_document')}</p>
+      </div>
+    );
   }
+  const status = state.answer !== null && !state.answer.modeled ? state.answer : null;
   return (
-    <>
-      <p className="concept-panel__hint">{t('concept.match_photo.hint')}</p>
+    <div className="concept-utility concept-matchphoto">
+      <p className="concept-utility__hint">{t('concept.match_photo.hint')}</p>
       {state.phase === 'error' ? (
-        <p className="concept-panel__hint" role="alert">
+        <p className="concept-utility__alert" role="alert">
           {t('concept.match_photo.error', { reason: state.reason })}
         </p>
       ) : null}
-      {state.answer !== null && !state.answer.modeled ? (
-        <p className="concept-panel__hint" role="status">{state.answer.reason}</p>
+      {status !== null || (state.phase === 'loading' && state.answer === null) ? (
+        <section className="concept-utility__group">
+          <h3 className="concept-utility__section-title">{t('concept.match_photo.status')}</h3>
+          {status !== null ? (
+            <p className="concept-utility__status" role="status">
+              {status.reason !== '' ? status.reason : t('concept.match_photo.hint')}
+            </p>
+          ) : (
+            <p className="concept-utility__hint">{t('concept.panels.loading')}</p>
+          )}
+        </section>
       ) : null}
-      <button
-        type="button"
-        className="concept-panel__action"
-        onClick={() => shell.runCommand('MATCHPHOTO')}
-      >
-        {t('concept.match_photo.action')}
-      </button>
-    </>
+      <div className="concept-utility__actions">
+        <button
+          type="button"
+          className="concept-panel__action"
+          onClick={() => shell.runCommand('MATCHPHOTO')}
+        >
+          {t('concept.match_photo.action')}
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -103,41 +120,51 @@ export function OverlaysBody() {
     return () => { live = false; };
   }, [documentLabel]);
   if (documentLabel === null) {
-    return <p className="concept-panel__hint">{t('concept.panels.no_document')}</p>;
+    return (
+      <div className="concept-utility concept-overlays" data-state="empty">
+        <p className="concept-utility__empty">{t('concept.panels.no_document')}</p>
+      </div>
+    );
   }
   const rows = state.answer?.rows ?? [];
   return (
-    <>
-      <p className="concept-panel__hint">{t('concept.overlays.hint')}</p>
+    <div className="concept-utility concept-overlays">
+      <p className="concept-utility__hint">{t('concept.overlays.hint')}</p>
       {state.phase === 'error' ? (
-        <p className="concept-panel__hint" role="alert">
+        <p className="concept-utility__alert" role="alert">
           {t('concept.overlays.error', { reason: state.reason })}
         </p>
       ) : null}
-      {rows.length === 0 ? (
-        <p className="concept-panel__hint">
-          {state.phase === 'loading' ? t('concept.panels.loading') : t('concept.overlays.hint')}
-        </p>
-      ) : (
-        <ul className="concept-rows">
-          {rows.map(row => (
-            <li key={row.key}>
-              <span className="concept-rows__label">{t(`concept.overlays.row.${row.key}`)}</span>
-              <span className="concept-rows__value">
-                {t(row.active ? 'concept.overlays.on' : 'concept.overlays.off')}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-      <button
-        type="button"
-        className="concept-panel__action"
-        onClick={() => shell.runCommand('OVERLAYS')}
-      >
-        {t('concept.overlays.manage')}
-      </button>
-    </>
+      <section className="concept-utility__group">
+        <h3 className="concept-utility__section-title">{t('concept.overlays.channels')}</h3>
+        {rows.length === 0 && state.phase !== 'error' ? (
+          <p className="concept-utility__hint">
+            {state.phase === 'loading' ? t('concept.panels.loading') : t('concept.overlays.empty')}
+          </p>
+        ) : null}
+        {rows.length > 0 ? (
+          <ul className="concept-rows">
+            {rows.map(row => (
+              <li key={row.key}>
+                <span className="concept-rows__label">{t(`concept.overlays.row.${row.key}`)}</span>
+                <span className="concept-rows__value" data-active={row.active ? 'true' : 'false'}>
+                  {t(row.active ? 'concept.overlays.on' : 'concept.overlays.off')}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </section>
+      <div className="concept-utility__actions">
+        <button
+          type="button"
+          className="concept-panel__action"
+          onClick={() => shell.runCommand('OVERLAYS')}
+        >
+          {t('concept.overlays.manage')}
+        </button>
+      </div>
+    </div>
   );
 }
 

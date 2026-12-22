@@ -9,6 +9,7 @@ import React, { useState } from 'react';
 import { useI18n, useShell } from '../../context.ts';
 import { make2dProgressView } from '../../cad/make2d-progress.ts';
 import { MAKE2D_DIRECTIONS, make2dCommand } from './make2d.ts';
+import './concept-utility-panels.css';
 
 export function Make2dBody() {
   const { t } = useI18n();
@@ -41,53 +42,69 @@ export function Make2dBody() {
   };
 
   if (documentLabel === null) {
-    return <p className="concept-panel__hint">{t('concept.panels.no_document')}</p>;
+    return (
+      <div className="concept-utility concept-make2d" data-state="empty">
+        <p className="concept-utility__empty">{t('concept.panels.no_document')}</p>
+      </div>
+    );
   }
 
   return (
-    <div className="make2d">
-      <p className="concept-panel__hint">{t('concept.make2d.hint')}</p>
-      {error !== '' ? <p className="concept-panel__hint" role="alert">{error}</p> : null}
-      {progress !== null ? <p className="concept-panel__hint">{progress.label}</p> : null}
-      {notice !== '' ? <p className="concept-panel__hint">{notice}</p> : null}
-      <label className="drawing-fields__field">
-        <span>{t('concept.make2d.direction')}</span>
-        <select
-          className="make2d__select"
-          value={direction}
-          onChange={event => setDirection(event.currentTarget.value)}
+    <div className="make2d concept-utility concept-make2d">
+      <p className="concept-utility__hint">{t('concept.make2d.hint')}</p>
+      {error !== '' ? <p className="concept-utility__alert" role="alert">{error}</p> : null}
+      {progress !== null ? (
+        <p className="concept-utility__status" role="status">{progress.label}</p>
+      ) : null}
+      {notice !== '' ? (
+        <p className="concept-utility__status" role="status">{notice}</p>
+      ) : null}
+      <section className="concept-utility__group">
+        <h3 className="concept-utility__section-title">{t('concept.make2d.settings')}</h3>
+        <div className="concept-utility__fields">
+          <label className="drawing-fields__field">
+            <span>{t('concept.make2d.direction')}</span>
+            <select
+              className="make2d__select"
+              value={direction}
+              onChange={event => setDirection(event.currentTarget.value)}
+            >
+              {MAKE2D_DIRECTIONS.map(entry => (
+                <option key={entry} value={entry}>{entry}</option>
+              ))}
+            </select>
+          </label>
+          <label className="drawing-fields__field">
+            <span>{t('concept.make2d.cut')}</span>
+            <input
+              type="number"
+              step="any"
+              placeholder={t('concept.make2d.cut_hint')}
+              value={cut}
+              onChange={event => setCut(event.currentTarget.value)}
+            />
+          </label>
+          <label className="make2d__check">
+            <input
+              type="checkbox"
+              checked={hidden}
+              onChange={event => setHidden(event.currentTarget.checked)}
+            />
+            <span>{t('concept.make2d.hidden')}</span>
+          </label>
+        </div>
+      </section>
+      <div className="concept-utility__actions">
+        <button
+          type="button"
+          className="concept-panel__action"
+          disabled={!available}
+          title={available ? undefined : t('concept.make2d.unavailable')}
+          onClick={apply}
         >
-          {MAKE2D_DIRECTIONS.map(entry => (
-            <option key={entry} value={entry}>{entry}</option>
-          ))}
-        </select>
-      </label>
-      <label className="drawing-fields__field">
-        <span>{t('concept.make2d.cut')}</span>
-        <input
-          type="number"
-          step="any"
-          placeholder={t('concept.make2d.cut_hint')}
-          value={cut}
-          onChange={event => setCut(event.currentTarget.value)}
-        />
-      </label>
-      <label className="make2d__check">
-        <input
-          type="checkbox"
-          checked={hidden}
-          onChange={event => setHidden(event.currentTarget.checked)}
-        />
-        <span>{t('concept.make2d.hidden')}</span>
-      </label>
-      <button
-        type="button"
-        className="assembly-mates__apply-button"
-        disabled={!available}
-        onClick={apply}
-      >
-        {t('concept.make2d.create')}
-      </button>
+          {t('concept.make2d.create')}
+        </button>
+      </div>
     </div>
   );
 }

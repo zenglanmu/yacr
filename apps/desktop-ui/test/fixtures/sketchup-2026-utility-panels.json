@@ -1,0 +1,50 @@
+{
+  "source": "Default-tray palette and metrics reused from the measured tray and panel references (rounds 121-124); the Instructor structure follows the Help 'Dialog Boxes and Trays' page and the documented Tool Operation / Modifier Keys layout. No pixel-level Instructor screenshot was available, so only the shared tray metrics are pinned here.",
+  "panel": {
+    "fontSize": 12,
+    "gap": 8,
+    "text": "#252a2e",
+    "muted": "#3d4652",
+    "accent": "#0078d7"
+  },
+  "header": {
+    "iconSize": 32,
+    "titleFontSize": 13,
+    "paddingBottom": 8,
+    "border": "#d9dadb"
+  },
+  "step": {
+    "badgeBackground": "#e8f1fb",
+    "badgeText": "#1f5f9e",
+    "lineHeight": 1.5
+  },
+  "media": {
+    "minHeight": 96,
+    "background": "#ffffff",
+    "border": "#c9cbcf",
+    "text": "#6d6d7a"
+  },
+  "empty": {
+    "minHeight": 96,
+    "paddingY": 16,
+    "paddingX": 10,
+    "border": "#c9cbcf",
+    "background": "#ffffff"
+  },
+  "status": {
+    "paddingY": 6,
+    "paddingX": 8,
+    "border": "#c9ccd1",
+    "background": "#ffffff",
+    "text": "#252a2e"
+  },
+  "alert": {
+    "border": "#d9a3a3",
+    "background": "#fff7f6",
+    "text": "#b42318"
+  },
+  "link": {
+    "accent": "#0078d7",
+    "disabled": "#9a9fa5"
+  }
+}

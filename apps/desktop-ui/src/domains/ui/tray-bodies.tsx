@@ -5,11 +5,9 @@
 import React from 'react';
 import { useI18n, useShell } from '../../context.ts';
 import { ComponentsPanel } from '../concept/ComponentsPanel.tsx';
-import { toolLabelKey } from '../../commands/commands.ts';
-import { toolStepPromptKey } from '../../cad/cad.ts';
 import { BIM_ACTION } from '../../ribbon/bim-panel.ts';
 import { EntityInfoPanel } from '../concept/EntityInfoPanel.tsx';
-import { StylesPanel } from '../concept/StylesPanel.tsx';
+import { InstructorPanel } from '../concept/InstructorPanel.tsx';
 import type { TrayPanel } from './slots.ts';
 
 export function EntityInfoBody() {
@@ -45,18 +43,7 @@ export function TagsBody() {
 }
 
 export function InstructorBody() {
-  const { t } = useI18n();
-  const shell = useShell();
-  const tool = shell.status?.tool ?? null;
-  if (!tool) return <p className="concept-panel__hint">{t('concept.instructor.idle')}</p>;
-  const step = toolStepPromptKey(tool);
-  const nameKey = toolLabelKey(tool.key);
-  return (
-    <>
-      <p className="concept-panel__name">{t(nameKey ?? 'concept.instructor.active')}</p>
-      <p className="concept-panel__hint">{step ? t(step) : t('concept.instructor.active')}</p>
-    </>
-  );
+  return <InstructorPanel />;
 }
 
 export function BimQueryBody() {
