@@ -287,6 +287,36 @@
   gap: 8px;
   margin: 8px 0 0;
 }
+.concept-model-info__button--compact {
+  flex: 0 0 auto;
+  height: 21px;
+  min-width: 54px;
+  padding: 0 6px;
+}
+.concept-model-info__custom-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+}
+.concept-model-info__custom-row .concept-model-info__field {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.concept-model-info__custom-row.is-removed .concept-model-info__field-label {
+  color: #6b6b6b;
+  text-decoration: line-through;
+}
+.concept-model-info__custom-add {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0 0;
+}
+.concept-model-info__custom-add .concept-model-info__input {
+  flex: 1 1 0;
+  min-width: 0;
+}
 .concept-model-info__list {
   margin: 0;
   padding: 2px;

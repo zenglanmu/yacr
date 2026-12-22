@@ -2,13 +2,21 @@
 //
 // The page edits the document summary metadata the host stores through the
 // real `DWGPROPS` grammar: the five named summary fields and the document's
-// existing custom string properties. Values travel as quoted tokens, which the
-// host tokenizer joins verbatim; an empty quoted token clears a named field or
+// custom string properties. Values travel as quoted tokens, which the host
+// tokenizer joins verbatim; an empty quoted token clears a named field or
 // removes a custom property. That grammar has no escape for a double quote or
 // a control character, so such text is refused locally before any command is
 // sent. Nothing here keeps a second copy of the document: the page seeds its
 // draft from `cad_status.documentProperties`, and the host's next status is the
 // confirmation.
+//
+// A custom row can be edited, removed (`CUSTOM "<name>" ""`) or added
+// (`CUSTOM "<name>" "<value>"`). The host keeps custom properties in a map
+// keyed by the trimmed name and inserts on write, so an existing name is an
+// overwrite. The add form therefore rejects a name that is already visible:
+// the existing row above is the one place to change that property, and the
+// page never silently overwrites it. Marking a stored row for removal and then
+// adding the same name is an explicit restore/update and emits one write.
 import type { ModelInfoFileSource } from './model-info.ts';
 
 export type ModelInfoFileField = 'title' | 'author' | 'subject' | 'keywords' | 'comments';
@@ -46,10 +54,15 @@ export interface ModelInfoFileSnapshot {
   readonly custom: readonly ModelInfoCustomRow[];
 }
 
-/** One page draft: field text plus edited values of stored custom rows. */
+/**
+ * One page draft: field text, edited values of stored custom rows, stored
+ * rows marked for removal, and new rows waiting to be written.
+ */
 export interface ModelInfoFileEditDraft {
   readonly fields: ModelInfoFileFields;
   readonly customValues: Readonly<Record<string, string>>;
+  readonly removed: readonly string[];
+  readonly added: readonly ModelInfoCustomRow[];
 }
 
 export interface ModelInfoFilePlan {
@@ -58,8 +71,18 @@ export interface ModelInfoFilePlan {
   readonly changed: boolean;
 }
 
+/** Result of staging one new custom property row in the draft. */
+export type ModelInfoCustomAddResult =
+  | { readonly ok: true; readonly draft: ModelInfoFileEditDraft }
+  | { readonly ok: false; readonly errorKey: string };
+
 const UNSAFE_TEXT = /["\u0000-\u001f\u007f]/;
 const INVALID_KEY = 'concept.model_info.file.error.invalid';
+const NAME_REQUIRED_KEY = 'concept.model_info.file.error.name_required';
+const NAME_INVALID_KEY = 'concept.model_info.file.error.name_invalid';
+const DUPLICATE_KEY = 'concept.model_info.file.error.duplicate';
+const VALUE_REQUIRED_KEY = 'concept.model_info.file.error.value_required';
+const VALUE_INVALID_KEY = 'concept.model_info.file.error.value_invalid';
 
 function textOf(value: unknown): string {
   return typeof value === 'string' ? value : '';
@@ -113,7 +136,15 @@ export function modelInfoFileDraft(
   if (!snapshot) return null;
   const customValues: Record<string, string> = {};
   for (const row of snapshot.custom) customValues[row.name] = row.value;
-  return { fields: snapshot.fields, customValues };
+  return { fields: snapshot.fields, customValues, removed: [], added: [] };
+}
+
+function removedOf(draft: ModelInfoFileEditDraft): readonly string[] {
+  return Array.isArray(draft.removed) ? draft.removed : [];
+}
+
+function addedOf(draft: ModelInfoFileEditDraft): readonly ModelInfoCustomRow[] {
+  return Array.isArray(draft.added) ? draft.added : [];
 }
 
 /**
@@ -145,10 +176,83 @@ export function modelInfoCustomCommand(rawName: unknown, rawValue: unknown): str
 }
 
 /**
+ * Stage a new custom property in the draft. The host command needs a non-empty
+ * name and value (an empty value would remove instead of add) and cannot carry
+ * quotes or control characters. A name already visible in the list is refused
+ * instead of silently overwriting the host map; a stored row marked for
+ * removal is restored with the new value, which emits a single update.
+ * Names compare exactly like the host's map keys (case-sensitive).
+ */
+export function modelInfoAddCustom(
+  snapshot: ModelInfoFileSnapshot,
+  draft: ModelInfoFileEditDraft,
+  rawName: unknown,
+  rawValue: unknown,
+): ModelInfoCustomAddResult {
+  const name = textOf(rawName).trim();
+  if (name.length === 0) return { ok: false, errorKey: NAME_REQUIRED_KEY };
+  if (UNSAFE_TEXT.test(name)) return { ok: false, errorKey: NAME_INVALID_KEY };
+  const value = textOf(rawValue).trim();
+  if (value.length === 0) return { ok: false, errorKey: VALUE_REQUIRED_KEY };
+  if (UNSAFE_TEXT.test(value)) return { ok: false, errorKey: VALUE_INVALID_KEY };
+
+  const removed = removedOf(draft);
+  const added = addedOf(draft);
+  if (added.some(row => row.name === name)) return { ok: false, errorKey: DUPLICATE_KEY };
+  if (snapshot.custom.some(row => row.name === name)) {
+    if (!removed.includes(name)) return { ok: false, errorKey: DUPLICATE_KEY };
+    return {
+      ok: true,
+      draft: {
+        ...draft,
+        customValues: { ...draft.customValues, [name]: value },
+        removed: removed.filter(entry => entry !== name),
+        added,
+      },
+    };
+  }
+  return { ok: true, draft: { ...draft, added: [...added, { name, value }] } };
+}
+
+/**
+ * Mark one stored custom row for removal, or drop one staged new row. A name
+ * that is in neither list leaves the draft untouched (no invented row).
+ */
+export function modelInfoRemoveCustom(
+  snapshot: ModelInfoFileSnapshot,
+  draft: ModelInfoFileEditDraft,
+  rawName: unknown,
+): ModelInfoFileEditDraft {
+  const name = textOf(rawName);
+  const added = addedOf(draft);
+  if (added.some(row => row.name === name)) {
+    return { ...draft, added: added.filter(row => row.name !== name) };
+  }
+  if (!snapshot.custom.some(row => row.name === name)) return draft;
+  const removed = removedOf(draft);
+  if (removed.includes(name)) return draft;
+  return { ...draft, removed: [...removed, name] };
+}
+
+/** Undo a staged removal of one stored row; other names leave the draft alone. */
+export function modelInfoRestoreCustom(
+  draft: ModelInfoFileEditDraft,
+  rawName: unknown,
+): ModelInfoFileEditDraft {
+  const removed = removedOf(draft);
+  const name = textOf(rawName);
+  if (!removed.includes(name)) return draft;
+  return { ...draft, removed: removed.filter(entry => entry !== name) };
+}
+
+/**
  * The ordered `DWGPROPS` commands that turn the stored snapshot into the
  * draft. Only changed fields emit a command; the named fields come first in
- * display order, then the stored custom rows in their host order. Any text the
- * grammar cannot carry rejects the whole draft so no partial write starts.
+ * display order, then the stored custom rows in their host order (a removed
+ * row writes the empty value that removes it; an edited row writes its new
+ * value), then staged new rows in the order they were added. Any text the
+ * grammar cannot carry rejects the whole draft so no partial write starts. A
+ * staged row without a name or value is never sent as a remove command.
  */
 export function modelInfoFilePlan(
   current: ModelInfoFileSnapshot | null | undefined,
@@ -157,6 +261,7 @@ export function modelInfoFilePlan(
   if (!current || !draft) return null;
   const commands: string[] = [];
   const invalid: ModelInfoFilePlan = { commands: [], errorKey: INVALID_KEY, changed: false };
+  const removed = new Set(removedOf(draft));
   for (const field of MODEL_INFO_FILE_FIELDS) {
     const next = textOf(draft.fields[field.id]).trim();
     if (next === current.fields[field.id].trim()) continue;
@@ -165,11 +270,25 @@ export function modelInfoFilePlan(
     commands.push(line);
   }
   for (const row of current.custom) {
+    if (removed.has(row.name)) {
+      const line = modelInfoCustomCommand(row.name, '');
+      if (line === null) return invalid;
+      commands.push(line);
+      continue;
+    }
     const edited = draft.customValues[row.name];
     if (edited === undefined) continue;
     const next = textOf(edited).trim();
     if (next === row.value.trim()) continue;
     const line = modelInfoCustomCommand(row.name, next);
+    if (line === null) return invalid;
+    commands.push(line);
+  }
+  for (const row of addedOf(draft)) {
+    const name = textOf(row.name).trim();
+    const value = textOf(row.value).trim();
+    if (name.length === 0 || value.length === 0) return invalid;
+    const line = modelInfoCustomCommand(name, value);
     if (line === null) return invalid;
     commands.push(line);
   }

@@ -9,6 +9,7 @@ import { readFile } from 'node:fs/promises';
 import { readCatalog, readModule } from './helpers.ts';
 import {
   MODEL_INFO_FILE_FIELDS,
+  modelInfoAddCustom,
   modelInfoCustomCommand,
   modelInfoFileApplyDisabled,
   modelInfoFileCommand,
@@ -16,6 +17,8 @@ import {
   modelInfoFileEditable,
   modelInfoFilePlan,
   modelInfoFileSnapshot,
+  modelInfoRemoveCustom,
+  modelInfoRestoreCustom,
 } from '../src/domains/concept/model-info-file.ts';
 import {
   isDwgPropsArgument,
@@ -254,13 +257,165 @@ test('the editable gate and Apply disable without a document, snapshot or change
   assert.equal(modelInfoFileApplyDisabled(true, null, false), true);
 });
 
+test('adding a custom property validates the host grammar and rejects visible duplicate names', () => {
+  const snapshot = modelInfoFileSnapshot(FULL);
+  assert.ok(snapshot);
+  const draft = modelInfoFileDraft(snapshot);
+  assert.ok(draft);
+
+  assert.deepEqual(modelInfoAddCustom(snapshot, draft, '   ', 'West'), {
+    ok: false, errorKey: 'concept.model_info.file.error.name_required',
+  });
+  assert.deepEqual(modelInfoAddCustom(snapshot, draft, 'Code', '  '), {
+    ok: false, errorKey: 'concept.model_info.file.error.value_required',
+  });
+  for (const badName of ['a"b', 'a\nb', 'a\tb', 'a\u0000b', 'a\u007fb']) {
+    assert.deepEqual(modelInfoAddCustom(snapshot, draft, badName, 'West'), {
+      ok: false, errorKey: 'concept.model_info.file.error.name_invalid',
+    });
+  }
+  for (const badValue of ['a"b', 'a\nb', 'a\tb', 'a\u0000b', 'a\u007fb']) {
+    assert.deepEqual(modelInfoAddCustom(snapshot, draft, 'Code', badValue), {
+      ok: false, errorKey: 'concept.model_info.file.error.value_invalid',
+    });
+  }
+
+  // A stored or already staged name is refused instead of silently
+  // overwriting the host's name-keyed map.
+  assert.deepEqual(modelInfoAddCustom(snapshot, draft, 'Owner', 'ACME 2'), {
+    ok: false, errorKey: 'concept.model_info.file.error.duplicate',
+  });
+
+  const staged = modelInfoAddCustom(snapshot, draft, '  Code  ', '  West  ');
+  assert.equal(staged.ok, true);
+  assert.ok(staged.ok);
+  assert.deepEqual(staged.draft.added, [{ name: 'Code', value: 'West' }]);
+  assert.deepEqual(staged.draft.removed, []);
+  assert.deepEqual(draft.added, [], 'staging never mutates the previous draft');
+  assert.deepEqual(modelInfoAddCustom(snapshot, staged.draft, 'Code', 'East'), {
+    ok: false, errorKey: 'concept.model_info.file.error.duplicate',
+  });
+  // The host map compares keys exactly, so a different case is a new property.
+  const caseVariant = modelInfoAddCustom(snapshot, staged.draft, 'code', 'East');
+  assert.equal(caseVariant.ok, true);
+  assert.ok(caseVariant.ok);
+  assert.deepEqual(caseVariant.draft.added, [
+    { name: 'Code', value: 'West' },
+    { name: 'code', value: 'East' },
+  ]);
+});
+
+test('removing a staged row drops it; removing a stored row is reversible in the draft', () => {
+  const snapshot = modelInfoFileSnapshot(FULL);
+  assert.ok(snapshot);
+  let draft = modelInfoFileDraft(snapshot);
+  assert.ok(draft);
+
+  const staged = modelInfoAddCustom(snapshot, draft, 'Code', 'West');
+  assert.ok(staged.ok);
+  const withoutStaged = modelInfoRemoveCustom(snapshot, staged.draft, 'Code');
+  assert.deepEqual(withoutStaged.added, []);
+  assert.deepEqual(withoutStaged.removed, []);
+  assert.deepEqual(modelInfoRemoveCustom(snapshot, withoutStaged, 'Code'), withoutStaged);
+
+  const removed = modelInfoRemoveCustom(snapshot, draft, 'Owner');
+  assert.deepEqual(removed.removed, ['Owner']);
+  assert.deepEqual(removed.added, []);
+  assert.equal(modelInfoRemoveCustom(snapshot, removed, 'Owner'), removed, 'removing twice is a no-op');
+  assert.deepEqual(modelInfoRemoveCustom(snapshot, removed, 'Not stored'), removed);
+
+  const restored = modelInfoRestoreCustom(removed, 'Owner');
+  assert.deepEqual(restored.removed, []);
+  assert.equal(modelInfoRestoreCustom(draft, 'Owner'), draft, 'unknown restore keeps the draft');
+  assert.deepEqual(modelInfoFilePlan(snapshot, restored), {
+    commands: [], errorKey: null, changed: false,
+  });
+
+  // Re-adding a name that is marked for removal restores the stored row with
+  // the new value: one update instead of a remove followed by an add.
+  const readded = modelInfoAddCustom(snapshot, removed, 'Owner', 'Beta');
+  assert.ok(readded.ok);
+  assert.deepEqual(readded.draft.removed, []);
+  assert.deepEqual(readded.draft.added, []);
+  assert.equal(readded.draft.customValues.Owner, 'Beta');
+  assert.deepEqual(modelInfoFilePlan(snapshot, readded.draft), {
+    commands: ['DWGPROPS CUSTOM "Owner" "Beta"'], errorKey: null, changed: true,
+  });
+});
+
+test('the plan writes removals, edits and new rows in host order and rejects unsafe staged rows', () => {
+  const snapshot = modelInfoFileSnapshot(FULL);
+  assert.ok(snapshot);
+  const draft = modelInfoFileDraft(snapshot);
+  assert.ok(draft);
+
+  let staged = modelInfoAddCustom(snapshot, draft, 'Region', 'East');
+  assert.ok(staged.ok);
+  staged = modelInfoAddCustom(snapshot, staged.draft, 'Code', 'A-1');
+  assert.ok(staged.ok);
+  const removed = modelInfoRemoveCustom(snapshot, staged.draft, 'Project Name');
+
+  const plan = modelInfoFilePlan(snapshot, {
+    ...removed,
+    fields: { ...removed.fields, title: 'Pump station 2' },
+    customValues: { ...removed.customValues, Owner: '' },
+  });
+  assert.deepEqual(plan, {
+    commands: [
+      'DWGPROPS TITLE "Pump station 2"',
+      'DWGPROPS CUSTOM "Project Name" ""',
+      'DWGPROPS CUSTOM "Owner" ""',
+      'DWGPROPS CUSTOM "Region" "East"',
+      'DWGPROPS CUSTOM "Code" "A-1"',
+    ],
+    errorKey: null,
+    changed: true,
+  });
+
+  // A removed row emits only its removal even when the value was also edited.
+  const removedEdited = modelInfoRemoveCustom(snapshot, draft, 'Owner');
+  assert.deepEqual(modelInfoFilePlan(snapshot, {
+    ...removedEdited,
+    customValues: { ...draft.customValues, Owner: 'Changed' },
+  }), {
+    commands: ['DWGPROPS CUSTOM "Owner" ""'], errorKey: null, changed: true,
+  });
+
+  // A staged row without both name and value is never sent as a remove; the
+  // whole draft is refused instead.
+  for (const added of [
+    [{ name: 'Code', value: '' }],
+    [{ name: '   ', value: 'West' }],
+    [{ name: 'a"b', value: 'West' }],
+    [{ name: 'Code', value: 'a\nb' }],
+  ]) {
+    assert.deepEqual(modelInfoFilePlan(snapshot, {
+      ...draft,
+      added,
+    }), {
+      commands: [],
+      errorKey: 'concept.model_info.file.error.invalid',
+      changed: false,
+    });
+  }
+
+  // Only changed state emits lines: staged-then-removed rows and restored
+  // removals produce no command.
+  assert.deepEqual(modelInfoFilePlan(snapshot, draft), {
+    commands: [], errorKey: null, changed: false,
+  });
+});
+
 test('the File page submits real DWGPROPS lines through the shared funnel', async () => {
-  const source = await readModule('domains/concept/ConceptModelInfoDialog.tsx');
+  const source = await readModule('domains/concept/ConceptModelInfoFilePage.tsx');
+  const dialog = await readModule('domains/concept/ConceptModelInfoDialog.tsx');
   const helper = await readModule('domains/concept/model-info-file.ts');
-  const start = source.indexOf('function FilePage');
-  const end = source.indexOf('function GeoPage');
-  assert.ok(start >= 0 && end > start);
-  const file = source.slice(start, end);
+  const file = source;
+
+  // The dialog delegates the File category to the extracted page component.
+  assert.ok(dialog.includes("import { ConceptModelInfoFilePage } from './ConceptModelInfoFilePage.tsx';"));
+  assert.ok(dialog.includes('<ConceptModelInfoFilePage t={t} source={fileSource} />'));
+  assert.equal(dialog.includes('function FilePage'), false);
 
   assert.ok(file.includes('modelInfoFileSnapshot(source)'));
   assert.ok(file.includes('modelInfoFileDraft(snapshot)'));
@@ -287,7 +442,7 @@ test('the File page submits real DWGPROPS lines through the shared funnel', asyn
   assert.ok(file.includes('updateCustom(row.name, event.target.value)'));
   // The real file name stays a read-only row from the existing helper.
   assert.ok(file.includes("modelInfoFile(source).rows.find(row => row.id === 'name')"));
-  assert.ok(file.includes('<ValueField row={nameRow} t={t} />'));
+  assert.ok(file.includes('<ReadonlyFileRow row={nameRow} t={t} />'));
 
   // No direct IPC and no local success/optimistic value write: after the real
   // commands, the draft is cleared so the next host status re-seeds the fields.
@@ -297,17 +452,90 @@ test('the File page submits real DWGPROPS lines through the shared funnel', asyn
   assert.equal(file.includes('createPortal'), false);
   assert.equal(file.includes('localStorage'), false);
   assert.equal(file.includes('sessionStorage'), false);
+  assert.equal(file.split('shell.submitCommand(').length - 1, 1, 'one submit funnel call site');
   assert.ok(
     file.indexOf('setDraft(null)') > file.indexOf('await shell.submitCommand(line)'),
     'the draft is cleared only after the real commands were submitted',
   );
   assert.equal(/success|成功/i.test(file), false);
   assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(source), false, 'no hardcoded CJK');
+  assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(dialog), false, 'no hardcoded CJK');
 
   // The helper reuses the shared edit shape and never invokes the host itself.
   assert.equal(helper.includes('invoke('), false);
   assert.equal(helper.includes('cad_command'), false);
   assert.ok(helper.includes('DWGPROPS ${field.toUpperCase()} ${token}'));
+});
+
+test('the File page stages custom adds/removals locally and only Apply writes them', async () => {
+  const source = await readModule('domains/concept/ConceptModelInfoFilePage.tsx');
+
+  const addStart = source.indexOf('function addCustomProperty');
+  const addEnd = source.indexOf('function removeCustomProperty');
+  assert.ok(addStart >= 0 && addEnd > addStart);
+  const add = source.slice(addStart, addEnd);
+  assert.ok(add.includes('modelInfoAddCustom(snapshot, active, newName, newValue)'));
+  assert.ok(add.includes('setDraft(result.draft)'));
+  assert.ok(add.includes('setAddError(t(result.errorKey))'));
+  assert.ok(add.includes("setNewName('')"));
+  assert.ok(add.includes("setNewValue('')"));
+  assert.equal(add.includes('submitCommand'), false, 'staging an add never writes to the host');
+  assert.equal(add.includes('shell.submitCommand'), false);
+
+  const removeStart = source.indexOf('function removeCustomProperty');
+  const restoreStart = source.indexOf('function restoreCustomProperty');
+  assert.ok(removeStart >= 0 && restoreStart > removeStart);
+  const remove = source.slice(removeStart, restoreStart);
+  assert.ok(remove.includes('modelInfoRemoveCustom(snapshot, active, name)'));
+  assert.equal(remove.includes('submitCommand'), false, 'staging a removal never writes to the host');
+
+  const restoreEnd = source.indexOf('async function applyFile');
+  assert.ok(restoreEnd > restoreStart);
+  const restore = source.slice(restoreStart, restoreEnd);
+  assert.ok(restore.includes('modelInfoRestoreCustom(active, name)'));
+  assert.equal(restore.includes('submitCommand'), false);
+
+  // The add form and the per-row actions are wired to those local helpers.
+  assert.ok(source.includes("t('concept.model_info.file.custom_add')"));
+  assert.ok(source.includes("t('concept.model_info.file.custom_remove')"));
+  assert.ok(source.includes("t('concept.model_info.file.custom_undo')"));
+  assert.ok(source.includes('aria-label={t(\'concept.model_info.file.custom_name\')}'));
+  assert.ok(source.includes('placeholder={t(\'concept.model_info.file.custom_name\')}'));
+  assert.ok(source.includes('aria-label={t(\'concept.model_info.file.custom_value\')}'));
+  assert.ok(source.includes('placeholder={t(\'concept.model_info.file.custom_value\')}'));
+  assert.ok(source.includes("aria-label={t('concept.model_info.file.custom_remove_label', { name: row.name })}"));
+  assert.ok(source.includes("aria-label={t('concept.model_info.file.custom_undo_label', { name: row.name })}"));
+  assert.ok(source.includes('onClick={addCustomProperty}'));
+  assert.ok(source.includes('onClick={() => removeCustomProperty(row.name)}'));
+  assert.ok(source.includes('onClick={() => restoreCustomProperty(row.name)}'));
+  assert.ok(source.includes('disabled={disabled || removed}'));
+  assert.ok(source.includes("className={`concept-model-info__custom-row${removed ? ' is-removed' : ''}`}"));
+  assert.ok(source.includes('addedRows.map'));
+  assert.ok(source.includes('snapshot.custom.map'));
+  assert.ok(source.includes('concept-model-info__custom-add'));
+  assert.ok(source.includes('concept-model-info__button--compact'));
+  assert.ok(source.includes('role="alert"'));
+
+  // Built-in summary fields stay in their own group without a remove action.
+  const fieldsStart = source.indexOf('MODEL_INFO_FILE_FIELDS.map');
+  const fieldsEnd = source.indexOf('</FileGroup>', fieldsStart);
+  assert.ok(fieldsStart >= 0 && fieldsEnd > fieldsStart);
+  const fieldsBlock = source.slice(fieldsStart, fieldsEnd);
+  assert.equal(fieldsBlock.includes('custom_remove'), false);
+  assert.equal(fieldsBlock.includes('removeCustomProperty'), false);
+
+  // Apply flushes the whole draft through the shared funnel and clears only
+  // after the last await; a rejection keeps the draft and shows the reason.
+  const applyStart = source.indexOf('async function applyFile');
+  const applyEnd = source.indexOf('const addedRows');
+  assert.ok(applyStart >= 0 && applyEnd > applyStart);
+  const apply = source.slice(applyStart, applyEnd);
+  assert.ok(apply.includes('for (const line of plan.commands) await shell.submitCommand(line);'));
+  assert.ok(apply.includes('setDraft(null);'));
+  assert.ok(apply.indexOf('setDraft(null)') > apply.indexOf('await shell.submitCommand(line)'));
+  assert.ok(apply.includes("setNewName('')"));
+  assert.ok(apply.includes("setNewValue('')"));
+  assert.ok(apply.includes("t('concept.model_info.file.error.failed'"));
 });
 
 test('every File catalog key exists in both locales without development copy', async () => {
@@ -322,8 +550,20 @@ test('every File catalog key exists in both locales without development copy', a
     'concept.model_info.file.apply_note',
     'concept.model_info.file.unavailable',
     'concept.model_info.file.custom',
+    'concept.model_info.file.custom_name',
+    'concept.model_info.file.custom_value',
+    'concept.model_info.file.custom_add',
+    'concept.model_info.file.custom_remove',
+    'concept.model_info.file.custom_undo',
+    'concept.model_info.file.custom_remove_label',
+    'concept.model_info.file.custom_undo_label',
     'concept.model_info.file.custom_note',
     'concept.model_info.file.error.invalid',
+    'concept.model_info.file.error.name_required',
+    'concept.model_info.file.error.name_invalid',
+    'concept.model_info.file.error.duplicate',
+    'concept.model_info.file.error.value_required',
+    'concept.model_info.file.error.value_invalid',
     'concept.model_info.file.error.failed',
   ];
   for (const key of added) {
@@ -335,6 +575,13 @@ test('every File catalog key exists in both locales without development copy', a
   }
   assert.ok(zh['concept.model_info.file.error.failed'].includes('{reason}'));
   assert.ok(en['concept.model_info.file.error.failed'].includes('{reason}'));
+  for (const key of [
+    'concept.model_info.file.custom_remove_label',
+    'concept.model_info.file.custom_undo_label',
+  ]) {
+    assert.ok(zh[key].includes('{name}'), `zh-CN ${key} needs the property name slot`);
+    assert.ok(en[key].includes('{name}'), `en ${key} needs the property name slot`);
+  }
   for (const field of MODEL_INFO_FILE_FIELDS) {
     assert.equal(typeof zh[field.labelKey], 'string', `zh-CN is missing ${field.labelKey}`);
     assert.equal(typeof en[field.labelKey], 'string', `en is missing ${field.labelKey}`);
@@ -345,6 +592,7 @@ test('the File helper and dialog stay free of product branding and development w
   for (const file of [
     'domains/concept/model-info-file.ts',
     'domains/concept/ConceptModelInfoDialog.tsx',
+    'domains/concept/ConceptModelInfoFilePage.tsx',
     'domains/concept/concept-model-info.css',
   ]) {
     const source = await readModule(file);
@@ -370,5 +618,29 @@ test('the File stylesheet keeps the measured input, hint and action metrics', as
   assert.match(
     css,
     new RegExp(`\\.concept-model-info__units-actions \\{[\\s\\S]*?display:\\s*${fx.actions.display}[\\s\\S]*?gap:\\s*${fx.actions.gap}`),
+  );
+  assert.match(
+    css,
+    /\.concept-model-info__custom-row \{[^}]*display:\s*flex[^}]*gap:\s*6px/,
+    'custom rows lay out the value field beside the remove action',
+  );
+  assert.match(
+    css,
+    /\.concept-model-info__custom-row \.concept-model-info__field \{[^}]*flex:\s*1 1 auto/,
+  );
+  assert.match(
+    css,
+    /\.concept-model-info__custom-row\.is-removed \.concept-model-info__field-label \{[^}]*text-decoration:\s*line-through/,
+    'a row marked for removal is visibly distinguished',
+  );
+  assert.match(
+    css,
+    /\.concept-model-info__custom-add \{[^}]*display:\s*flex[^}]*gap:\s*6px/,
+    'the add form lines up its name, value and Add button',
+  );
+  assert.match(
+    css,
+    /\.concept-model-info__button--compact \{[^}]*height:\s*21px[^}]*min-width:\s*54px/,
+    'row actions share the measured input height',
   );
 });

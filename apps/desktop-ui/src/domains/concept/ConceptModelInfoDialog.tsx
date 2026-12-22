@@ -17,24 +17,14 @@ import { unitsDraft } from '../../cad/units-dialog.ts';
 import type { UnitsDraft } from '../../cad/units-dialog.ts';
 import {
   CONCEPT_MODEL_INFO_CATEGORIES,
-  modelInfoFile,
   modelInfoStatistics,
 } from './model-info.ts';
 import type {
   ConceptModelInfoCategoryId,
   ModelInfoFileSource,
   ModelInfoStatusSource,
-  ModelInfoValueRow,
 } from './model-info.ts';
-import {
-  MODEL_INFO_FILE_FIELDS,
-  modelInfoFileApplyDisabled,
-  modelInfoFileDraft,
-  modelInfoFileEditable,
-  modelInfoFilePlan,
-  modelInfoFileSnapshot,
-} from './model-info-file.ts';
-import type { ModelInfoFileEditDraft, ModelInfoFileField } from './model-info-file.ts';
+import { ConceptModelInfoFilePage } from './ConceptModelInfoFilePage.tsx';
 import {
   MODEL_INFO_ANGLE_FORMAT_OPTIONS,
   MODEL_INFO_DIRECTION_OPTIONS,
@@ -113,31 +103,6 @@ function DisabledButton({
     >
       {t(labelKey)}
     </button>
-  );
-}
-
-function ValueField({ row, t }: { readonly row: ModelInfoValueRow; readonly t: Translator }) {
-  const text = row.available
-    ? row.valueKey !== undefined
-      ? t(row.valueKey)
-      : row.value ?? ''
-    : '';
-  const title = row.available
-    ? t('concept.model_info.read_only')
-    : t('concept.model_info.unavailable');
-  return (
-    <div className="concept-model-info__field">
-      <span className="concept-model-info__field-label">{t(row.labelKey)}</span>
-      <input
-        type="text"
-        className="concept-model-info__input"
-        value={text}
-        readOnly
-        disabled
-        title={title}
-        aria-label={t(row.labelKey)}
-      />
-    </div>
   );
 }
 
@@ -254,145 +219,6 @@ function DimensionsPage({ t }: { readonly t: Translator }) {
           </label>
         </fieldset>
       </Group>
-    </>
-  );
-}
-
-function FilePage({
-  t,
-  source,
-}: {
-  readonly t: Translator;
-  readonly source: ModelInfoFileSource | null;
-}) {
-  const shell = useShell();
-  const snapshot = modelInfoFileSnapshot(source);
-  const hasDocument = Boolean(shell.status?.documentLabel) && !shell.status?.loading;
-  const [draft, setDraft] = useState<ModelInfoFileEditDraft | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const active = snapshot === null ? null : draft ?? modelInfoFileDraft(snapshot);
-  const plan = modelInfoFilePlan(snapshot, active);
-  const editable = modelInfoFileEditable(hasDocument, snapshot);
-  const disabled = busy || !editable || active === null;
-  const applyDisabled = modelInfoFileApplyDisabled(editable, plan, busy);
-  const unavailableTitle = t('concept.model_info.unavailable');
-  const applyTitle = applyDisabled
-    ? !hasDocument
-      ? t('concept.model_info.file.empty')
-      : snapshot === null
-        ? t('concept.model_info.file.unavailable')
-        : plan !== null && plan.errorKey !== null
-          ? t(plan.errorKey)
-          : plan !== null && !plan.changed
-            ? t('concept.model_info.file.apply_no_changes')
-            : unavailableTitle
-    : undefined;
-  const nameRow = modelInfoFile(source).rows.find(row => row.id === 'name') ?? null;
-
-  function updateField(field: ModelInfoFileField, value: string) {
-    if (!snapshot) return;
-    setDraft(previous => {
-      const base = previous ?? modelInfoFileDraft(snapshot);
-      return base === null ? previous : { ...base, fields: { ...base.fields, [field]: value } };
-    });
-    setError(null);
-  }
-
-  function updateCustom(name: string, value: string) {
-    if (!snapshot) return;
-    setDraft(previous => {
-      const base = previous ?? modelInfoFileDraft(snapshot);
-      return base === null
-        ? previous
-        : { ...base, customValues: { ...base.customValues, [name]: value } };
-    });
-    setError(null);
-  }
-
-  // Mirror the Units page: sequential real `DWGPROPS ...` lines through the
-  // shared submit funnel. A thrown rejection keeps the draft and shows the
-  // original reason; lines already sent stay applied (the host is the
-  // authority). The page never writes a submitted value into its own fields:
-  // clearing the draft lets the next host status re-seed them.
-  async function applyFile() {
-    if (!plan || plan.errorKey !== null || !plan.changed || busy) return;
-    setBusy(true);
-    setError(null);
-    try {
-      for (const line of plan.commands) await shell.submitCommand(line);
-      setDraft(null);
-    } catch (reason) {
-      setError(t('concept.model_info.file.error.failed', { reason: unitsReasonText(reason) }));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <>
-      {!hasDocument ? (
-        <p className="concept-model-info__empty">{t('concept.model_info.file.empty')}</p>
-      ) : snapshot === null ? (
-        <p className="concept-model-info__empty">{t('concept.model_info.file.unavailable')}</p>
-      ) : null}
-      <Group titleKey="concept.model_info.file.group" t={t}>
-        {nameRow ? <ValueField row={nameRow} t={t} /> : null}
-        {MODEL_INFO_FILE_FIELDS.map(field => (
-          <label key={field.id} className="concept-model-info__field">
-            <span className="concept-model-info__field-label">{t(field.labelKey)}</span>
-            <input
-              type="text"
-              className="concept-model-info__input"
-              value={active?.fields[field.id] ?? ''}
-              disabled={disabled}
-              title={disabled ? unavailableTitle : undefined}
-              aria-label={t(field.labelKey)}
-              onChange={event => updateField(field.id, event.target.value)}
-            />
-          </label>
-        ))}
-      </Group>
-      {snapshot && snapshot.custom.length > 0 ? (
-        <Group titleKey="concept.model_info.file.custom" t={t}>
-          {snapshot.custom.map(row => (
-            <label key={row.name} className="concept-model-info__field">
-              <span className="concept-model-info__field-label" title={row.name}>
-                {row.name}
-              </span>
-              <input
-                type="text"
-                className="concept-model-info__input"
-                value={active?.customValues[row.name] ?? row.value}
-                disabled={disabled}
-                title={disabled ? unavailableTitle : undefined}
-                aria-label={row.name}
-                onChange={event => updateCustom(row.name, event.target.value)}
-              />
-            </label>
-          ))}
-          <p className="concept-model-info__hint">{t('concept.model_info.file.custom_note')}</p>
-        </Group>
-      ) : null}
-      {plan !== null && plan.errorKey !== null ? (
-        <p className="concept-model-info__error" role="alert">{t(plan.errorKey)}</p>
-      ) : null}
-      {error !== null ? <p className="concept-model-info__error" role="alert">{error}</p> : null}
-      <div className="concept-model-info__units-actions">
-        <button
-          type="button"
-          className="concept-model-info__button concept-model-info__button--primary"
-          disabled={applyDisabled}
-          title={applyTitle}
-          aria-busy={busy || undefined}
-          onClick={() => { void applyFile(); }}
-        >
-          {t('concept.model_info.file.apply')}
-        </button>
-        <p className="concept-model-info__apply-note">
-          {t('concept.model_info.file.apply_note')}
-        </p>
-      </div>
     </>
   );
 }
@@ -809,7 +635,7 @@ function renderPage(
     case 'dimensions':
       return <DimensionsPage t={t} />;
     case 'file':
-      return <FilePage t={t} source={fileSource} />;
+      return <ConceptModelInfoFilePage t={t} source={fileSource} />;
     case 'geo-location':
       return <GeoPage t={t} />;
     case 'rendering':

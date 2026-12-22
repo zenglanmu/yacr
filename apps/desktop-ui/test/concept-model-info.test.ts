@@ -220,6 +220,7 @@ test('every Model Info catalog key exists in both locales without development co
 
 test('the dialog gates itself on the store and wires close, focus and keyboard', async () => {
   const source = await readModule('domains/concept/ConceptModelInfoDialog.tsx');
+  const filePage = await readModule('domains/concept/ConceptModelInfoFilePage.tsx');
   assert.match(source, /export function ConceptModelInfoDialog\(\)/);
   assert.match(source, /useSyncExternalStore\(/);
   assert.match(source, /subscribeConceptModelInfoDialog/);
@@ -241,6 +242,7 @@ test('the dialog gates itself on the store and wires close, focus and keyboard',
   assert.ok(source.includes("t('concept.model_info.categories')"));
   assert.ok(!source.includes('createPortal'), 'the host dialog layer owns the portal');
   assert.ok(!source.includes('useState<ConceptModelInfoCategoryId>(\'file\')'));
+  const rendered = `${source}\n${filePage}`;
   for (const groupKey of [
     'concept.model_info.animation.scene_transitions',
     'concept.model_info.animation.scene_delay',
@@ -256,7 +258,7 @@ test('the dialog gates itself on the store and wires close, focus and keyboard',
     'concept.model_info.text.screen',
     'concept.model_info.classifications.group',
   ]) {
-    assert.ok(source.includes(groupKey), `${groupKey} must be rendered`);
+    assert.ok(rendered.includes(groupKey), `${groupKey} must be rendered`);
   }
   // The Units page edits the real document block through the shared UNITS
   // draft and submit funnel instead of rendering read-only value rows.
@@ -302,6 +304,7 @@ test('the new Model Info files stay free of product branding and development wor
     'domains/concept/model-info-file.ts',
     'domains/concept/model-info-units.ts',
     'domains/concept/ConceptModelInfoDialog.tsx',
+    'domains/concept/ConceptModelInfoFilePage.tsx',
     'domains/concept/concept-model-info.css',
   ]) {
     const source = await readModule(file);
