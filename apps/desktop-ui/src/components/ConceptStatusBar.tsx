@@ -25,6 +25,7 @@ import {
   ParameterChoices, ParameterFlag, ParameterGridChoices, ParameterStepper, ParameterSwatch,
 } from './ParameterControls.tsx';
 import { conceptStatusHintKey } from '../domains/concept/status-hints.ts';
+import { openConceptModelInfoDialog } from '../domains/concept/model-info-dialog.ts';
 import './ConceptStatusBar.css';
 
 interface StatusProgressChip {
@@ -115,6 +116,15 @@ export function ConceptStatusBar() {
       role="contentinfo"
       aria-label={t('concept.status.aria')}
     >
+      <button
+        type="button"
+        className="concept-statusbar__model-info"
+        aria-label={t('concept.model_info.open')}
+        title={t('concept.model_info.open')}
+        onClick={openConceptModelInfoDialog}
+      >
+        <Icon name="info" size={16} />
+      </button>
       <div className="concept-statusbar__lead">
         {chips.map(chip => (
           <span key={chip.id} className="concept-statusbar__progress" title={chip.title}>

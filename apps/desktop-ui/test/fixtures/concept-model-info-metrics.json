@@ -1,0 +1,25 @@
+{
+  "window": { "width": 474, "height": 396 },
+  "titlebar": { "height": 30, "background": "#3c3f41", "color": "#ffffff", "icon": "#2f9bd8" },
+  "categories": {
+    "count": 11,
+    "order": [
+      "animation",
+      "classifications",
+      "components",
+      "credits",
+      "dimensions",
+      "file",
+      "geo-location",
+      "rendering",
+      "statistics",
+      "text",
+      "units"
+    ],
+    "width": 82,
+    "rowHeight": 19,
+    "activeBackground": "#cce8ff"
+  },
+  "spinbox": { "width": 58, "height": 21, "border": "#8a8a8a" },
+  "divider": "#d0d0d0"
+}

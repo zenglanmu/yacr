@@ -218,3 +218,22 @@ test('the concept keyboard table is the official 2026 default set for real comma
   for (const key of ['i', 'k']) assert.deepEqual(conceptShortcut({ key }), { kind: 'none' });
   assert.deepEqual(conceptShortcut({ key: 's', shiftKey: true }), { kind: 'none' });
 });
+
+test('the status bar Model Info entry opens the window from before the hint area', async () => {
+  const source = await readModule('components/ConceptStatusBar.tsx');
+  assert.ok(source.includes("import { openConceptModelInfoDialog } from '../domains/concept/model-info-dialog.ts';"));
+  assert.ok(source.includes('className="concept-statusbar__model-info"'));
+  assert.ok(source.includes('onClick={openConceptModelInfoDialog}'));
+  assert.ok(source.includes('<Icon name="info" size={16} />'));
+  assert.ok(
+    source.indexOf('concept-statusbar__model-info') < source.indexOf('concept-statusbar__lead'),
+    'the Model Info entry stays left of the hint line',
+  );
+  const css = await readModule('components/ConceptStatusBar.css');
+  const start = css.indexOf('.concept-statusbar__model-info {');
+  assert.ok(start >= 0, 'the Model Info entry must be styled');
+  const rule = css.slice(start, css.indexOf('}', start));
+  assert.ok(rule.includes('width: 22px;'));
+  assert.ok(rule.includes('height: 22px;'));
+  assert.ok(rule.includes('border-radius: 50%;'));
+});
