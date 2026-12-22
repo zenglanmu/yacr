@@ -14,7 +14,7 @@
 .dim-style {
   display: flex;
   flex-direction: column;
-  width: min(720px, calc(100vw - 32px));
+  width: min(521px, calc(100vw - 32px));
   max-height: calc(100vh - 32px);
   max-height: calc(100dvh - 32px);
   min-height: 0;
@@ -24,8 +24,8 @@
   box-shadow: 0 18px 46px -12px rgba(var(--shadow-rgb), .58);
   overflow: hidden;
 }
-.dim-style--manager { width: min(660px, calc(100vw - 32px)); }
-.dim-style--modify { width: min(780px, calc(100vw - 32px)); }
+.dim-style--manager { width: min(521px, calc(100vw - 32px)); }
+.dim-style--modify { width: min(566px, calc(100vw - 32px)); }
 .dim-style--compare { width: min(580px, calc(100vw - 32px)); }
 .dim-style__head {
   flex: 0 0 auto;
@@ -61,13 +61,6 @@
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-.dim-style__hint {
-  margin: 0;
-  color: var(--text-muted);
-  font-family: var(--font-ui);
-  font-size: 10.5px;
-  line-height: 1.45;
-}
 .dim-style__layout {
   display: grid;
   grid-template-columns: 232px minmax(0, 1fr);
@@ -99,7 +92,7 @@
   border-radius: var(--radius);
   background: var(--chrome);
   overflow: hidden;
-  max-height: 240px;
+  max-height: 210px;
   overflow-y: auto;
 }
 .dim-style__row {
@@ -129,16 +122,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.dim-style__badge {
-  flex: 0 0 auto;
-  padding: 1px 5px;
-  border: 1px solid var(--line-soft);
-  border-radius: var(--radius);
-  color: var(--text-dim);
-  font-family: var(--font-ui);
-  font-size: 10px;
-  font-weight: 400;
-}
 .dim-style__actions {
   display: flex;
   flex-wrap: wrap;
@@ -158,6 +141,7 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-width: 0;
   color: var(--text-dim);
   font-family: var(--font-ui);
   font-size: 10.5px;
@@ -248,6 +232,21 @@
   font-family: var(--font-ui);
   font-size: 10.5px;
 }
+.dim-style__field > span,
+.dim-style__inline-field > span,
+.dim-style__sub-label,
+.dim-style__current,
+.dim-style__description,
+.dim-style__group legend {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.dim-style__field input,
+.dim-style__field select,
+.dim-style__inline-field input,
+.dim-style__inline-field select {
+  max-width: 100%;
+}
 .dim-style__field.is-invalid input { border-color: var(--danger); }
 .dim-style__field-row {
   display: flex;
@@ -302,9 +301,16 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  min-width: 0;
+  flex-wrap: wrap;
   color: var(--text-dim);
   font-family: var(--font-ui);
   font-size: 10.5px;
+}
+.dim-style__check > span,
+.dim-style__radio > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .dim-style__check input { accent-color: var(--accent); }
 .dim-style__modify-actions { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
@@ -350,8 +356,8 @@
 }
 .dim-style__manager {
   display: grid;
-  grid-template-columns: minmax(190px, 230px) minmax(0, 1fr) 122px;
-  gap: 10px;
+  grid-template-columns: minmax(160px, 192px) minmax(0, 1fr) 112px;
+  gap: 8px;
   align-items: start;
   min-height: 0;
 }
@@ -366,12 +372,6 @@
 .dim-style__manager-actions .ui-button {
   justify-content: flex-start;
   width: 100%;
-}
-.dim-style__actions-secondary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
 }
 .dim-style__list-controls {
   display: flex;
@@ -393,6 +393,7 @@
   display: flex;
   flex-direction: column;
   gap: 5px;
+  min-width: 0;
   min-height: 96px;
   padding: 7px 8px;
   border: 1px solid var(--line);
@@ -430,6 +431,7 @@
 }
 .dim-style__description {
   min-height: 54px;
+  overflow-wrap: anywhere;
   margin: 0;
   padding: 7px 8px;
   border: 1px solid var(--line);
@@ -440,36 +442,7 @@
   font-size: 10.5px;
   line-height: 1.45;
 }
-.dim-style__pending-note {
-  margin: 0;
-  padding: 5px 7px;
-  border: 1px dashed var(--line);
-  border-radius: var(--radius);
-  background: var(--chrome);
-  color: var(--text-muted);
-  font-family: var(--font-ui);
-  font-size: 10px;
-  line-height: 1.4;
-  overflow-wrap: break-word;
-}
-/* Lead sentence + per-item list: each catalog label is one unbreakable unit so
-   a short label never leaves a lone character on the next line. The separator
-   after each item keeps its break opportunity, so lines still break between
-   items instead of inside one. */
-.dim-style__pending-note-lead { white-space: normal; }
-.dim-style__pending-note-item { white-space: nowrap; }
 .dim-style__pending { opacity: .68; }
-.dim-style__pending-tag {
-  flex: 0 0 auto;
-  margin-left: 3px;
-  padding: 0 4px;
-  border: 1px solid var(--line-soft);
-  border-radius: var(--radius);
-  color: var(--text-dim);
-  font-family: var(--font-ui);
-  font-size: 9.5px;
-  font-weight: 400;
-}
 .dim-style__modify {
   display: flex;
   flex: 1 1 auto;
@@ -508,10 +481,10 @@
 .dim-style__tab:disabled { cursor: default; opacity: .6; }
 .dim-style__modify-body {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 210px;
-  gap: 10px;
+  grid-template-columns: minmax(0, 1fr) minmax(150px, 190px);
+  gap: 8px;
   min-height: 0;
-  padding: 9px 12px;
+  padding: 8px 10px;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -560,6 +533,8 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  min-width: 0;
+  flex-wrap: wrap;
   color: var(--text-dim);
   font-family: var(--font-ui);
   font-size: 10.5px;
@@ -574,6 +549,13 @@
   gap: 6px;
   min-width: 0;
 }
+.dim-style__menu-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 62;
+  pointer-events: none;
+}
+.dim-style__menu-layer .context-menu { pointer-events: auto; }
 .dim-style__error--modify { margin: 0 12px 6px; }
 .dim-style__backdrop--compare { z-index: 70; }
 .dim-style__compare-selects {

@@ -93,9 +93,6 @@ export function DimensionStyleModifyAltPostfix({
             dimStyleApplyAltPostfixSuffix(current, event.target.value))}
         />
       </label>
-      <p className="dim-style__preview-note dim-style__postfix-note">
-        {t('dim_style.note.altPostfix')}
-      </p>
     </div>
   );
 }
@@ -136,7 +133,6 @@ export function DimensionStyleModifyToleranceMethod({
           ))}
         </select>
       </label>
-      <p className="dim-style__preview-note">{t('dim_style.note.toleranceMethod')}</p>
     </div>
   );
 }
@@ -146,7 +142,6 @@ export interface DimensionStyleModifyZeroGroupProps {
   readonly draft: DimStyleDraft;
   readonly disabled: boolean;
   readonly ariaLabelKey: string;
-  readonly noteKey: string;
   readonly onDraftChange: (updater: (draft: DimStyleDraft) => DimStyleDraft) => void;
 }
 
@@ -156,7 +151,6 @@ export function DimensionStyleModifyZeroGroup({
   draft,
   disabled,
   ariaLabelKey,
-  noteKey,
   onDraftChange,
 }: DimensionStyleModifyZeroGroupProps) {
   const { t } = useI18n();
@@ -183,7 +177,6 @@ export function DimensionStyleModifyZeroGroup({
           </label>
         ))}
       </div>
-      <p className="dim-style__preview-note">{t(noteKey)}</p>
     </div>
   );
 }
