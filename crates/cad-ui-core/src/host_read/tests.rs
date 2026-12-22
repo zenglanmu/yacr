@@ -851,9 +851,15 @@ fn the_xref_attach_info_kind_round_trips_and_has_its_own_no_seam_word() {
     assert_eq!(value["preview"]["entityCount"], 1);
     assert_eq!(value["preview"]["segmentCount"], 1);
     assert_eq!(value["preview"]["truncated"], false);
-    assert_eq!(value["preview"]["bounds"], serde_json::json!([0.0, 0.0, 1.0, 0.0]));
+    assert_eq!(
+        value["preview"]["bounds"],
+        serde_json::json!([0.0, 0.0, 1.0, 0.0])
+    );
     assert_eq!(value["preview"]["paths"][0]["closed"], false);
-    assert_eq!(value["preview"]["paths"][0]["points"][1], serde_json::json!([1.0, 0.5]));
+    assert_eq!(
+        value["preview"]["paths"][0]["points"][1],
+        serde_json::json!([1.0, 0.5])
+    );
     let decoded: HostReadAnswer = serde_json::from_value(value).expect("decode");
     assert_eq!(decoded, answer);
 

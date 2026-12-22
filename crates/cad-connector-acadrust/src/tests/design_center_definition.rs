@@ -8,9 +8,8 @@
 
 use super::*;
 use crate::design_center_definition::{
-    extract_definition_from_database, extract_design_center_definition,
-    DesignCenterDefinitionKind, ADCINSERT_DEFINITION_MISSING,
-    ADCINSERT_DEFINITION_UNSUPPORTED,
+    extract_definition_from_database, extract_design_center_definition, DesignCenterDefinitionKind,
+    ADCINSERT_DEFINITION_MISSING, ADCINSERT_DEFINITION_UNSUPPORTED,
 };
 use cad_db::{
     DrawingDatabaseBuilder, Layer, LayerAttributes, LayerColor, LineType, LinetypePattern, Style,
@@ -208,9 +207,8 @@ fn a_layer_with_a_missing_source_linetype_still_returns_the_layer_row_alone() {
         .unwrap();
     let db = builder.finish().expect("valid fixture");
 
-    let bundle =
-        extract_definition_from_database(&db, DesignCenterDefinitionKind::Layer, "BROKEN")
-            .expect("the layer row is available");
+    let bundle = extract_definition_from_database(&db, DesignCenterDefinitionKind::Layer, "BROKEN")
+        .expect("the layer row is available");
     assert_eq!(bundle.layers.len(), 1);
     assert_eq!(bundle.layers[0].attributes.linetype, "GHOST");
     assert!(
@@ -283,9 +281,8 @@ fn a_layer_color_fixture_uses_the_source_index_and_rgb() {
         .unwrap();
     let db = builder.finish().expect("valid fixture");
 
-    let bundle =
-        extract_definition_from_database(&db, DesignCenterDefinitionKind::Layer, "WALLS")
-            .expect("extract WALLS");
+    let bundle = extract_definition_from_database(&db, DesignCenterDefinitionKind::Layer, "WALLS")
+        .expect("extract WALLS");
     assert_eq!(bundle.layers[0].attributes, attributes);
     assert_eq!(bundle.linetypes[0].pattern.elements, vec![0.5, -0.25]);
     assert!(bundle.linetypes[0].complex);

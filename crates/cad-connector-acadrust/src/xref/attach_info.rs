@@ -15,11 +15,11 @@
 //! [`super::preview`]). No database, document, revision, undo entry or
 //! selection is touched.
 
-use super::runtime_load::{resolve_runtime_xref_path, same_file, RUNTIME_XREF_MAX_TOTAL_BYTES};
 pub use super::preview::{
-    XrefAttachPreview, XrefAttachPreviewPath, XREF_PREVIEW_CIRCLE_SEGMENTS,
-    XREF_PREVIEW_MAX_PATHS, XREF_PREVIEW_MAX_POINTS,
+    XrefAttachPreview, XrefAttachPreviewPath, XREF_PREVIEW_CIRCLE_SEGMENTS, XREF_PREVIEW_MAX_PATHS,
+    XREF_PREVIEW_MAX_POINTS,
 };
+use super::runtime_load::{resolve_runtime_xref_path, same_file, RUNTIME_XREF_MAX_TOTAL_BYTES};
 pub use super::unit_factor::xref_unit_factor;
 use super::*;
 

@@ -11,7 +11,9 @@ use crate::xref_attach_info::{
     inspect_xref_attach_source, XrefAttachSourceError, XrefAttachSourceInfo,
     XREF_PREVIEW_CIRCLE_SEGMENTS, XREF_PREVIEW_MAX_PATHS, XREF_PREVIEW_MAX_POINTS,
 };
-use acadrust::entities::{Arc as AcadArc, Circle, EntityType, Line, LwPolyline, LwVertex, Point, Text};
+use acadrust::entities::{
+    Arc as AcadArc, Circle, EntityType, Line, LwPolyline, LwVertex, Point, Text,
+};
 use acadrust::types::Vector3;
 use cad_db::XrefPathType;
 
@@ -59,9 +61,7 @@ fn geometry_document() -> acadrust::CadDocument {
     arc.radius = 2.0;
     arc.start_angle = 0.0;
     arc.end_angle = std::f64::consts::FRAC_PI_2;
-    document
-        .add_entity(EntityType::Arc(arc))
-        .expect("add arc");
+    document.add_entity(EntityType::Arc(arc)).expect("add arc");
     // Ignored rows: a zero-length line and a point never become preview paths.
     add_line(&mut document, 5.0, 5.0, 5.0, 5.0);
     document
@@ -166,7 +166,10 @@ fn a_bulged_polyline_segment_is_sampled_as_its_real_arc_not_flattened() {
     assert_eq!(preview.paths.len(), 1);
     let path = &preview.paths[0];
     assert!(!path.closed);
-    assert!(path.points.len() > 2, "the bulge is sampled, not a straight chord");
+    assert!(
+        path.points.len() > 2,
+        "the bulge is sampled, not a straight chord"
+    );
     // A positive semicircle from (0,0) to (10,0) reaches (5,-5): the real
     // bounds keep the arc depth instead of collapsing to y = 0..0.
     assert!((preview.bounds[0] - 0.0).abs() < 1e-6);
@@ -209,7 +212,10 @@ fn the_path_cap_truncates_and_reports_the_real_drawn_count() {
     }
     let info = inspect_bytes("many-lines.dxf", dxf_bytes(&document));
     let preview = info.preview.expect("capped preview");
-    assert!(preview.truncated, "300 drawable lines exceed the 256-path cap");
+    assert!(
+        preview.truncated,
+        "300 drawable lines exceed the 256-path cap"
+    );
     assert_eq!(preview.paths.len(), XREF_PREVIEW_MAX_PATHS);
     assert_eq!(preview.entity_count, XREF_PREVIEW_MAX_PATHS);
     assert_eq!(preview.segment_count, XREF_PREVIEW_MAX_PATHS);
@@ -224,12 +230,21 @@ fn the_point_cap_truncates_and_never_exports_fabricated_points() {
     }
     let info = inspect_bytes("many-circles.dxf", dxf_bytes(&document));
     let preview = info.preview.expect("capped preview");
-    assert!(preview.truncated, "70 x 64 sampled points exceed the point cap");
+    assert!(
+        preview.truncated,
+        "70 x 64 sampled points exceed the point cap"
+    );
     let total_points: usize = preview.paths.iter().map(|path| path.points.len()).sum();
     assert_eq!(total_points, XREF_PREVIEW_MAX_POINTS);
-    assert_eq!(preview.paths.len(), XREF_PREVIEW_MAX_POINTS / XREF_PREVIEW_CIRCLE_SEGMENTS);
+    assert_eq!(
+        preview.paths.len(),
+        XREF_PREVIEW_MAX_POINTS / XREF_PREVIEW_CIRCLE_SEGMENTS
+    );
     assert_eq!(preview.entity_count, preview.paths.len());
-    assert_eq!(preview.segment_count, preview.paths.len() * XREF_PREVIEW_CIRCLE_SEGMENTS);
+    assert_eq!(
+        preview.segment_count,
+        preview.paths.len() * XREF_PREVIEW_CIRCLE_SEGMENTS
+    );
 }
 
 #[test]
@@ -242,9 +257,13 @@ fn budget_missing_and_bad_format_refusals_never_produce_a_preview() {
     let mut tight = XrefOptions::new(Arc::clone(&source) as Arc<dyn XrefFileSource>, DIR);
     tight.roots = vec![PathBuf::from(DIR)];
     tight.total_bytes_budget = 4;
-    let error = inspect_xref_attach_source(XrefPathType::Full, "plan.dxf", Some(&Arc::new(tight)), None)
-        .expect_err("over budget");
-    assert!(matches!(error, XrefAttachSourceError::TooLarge { .. }), "{error:?}");
+    let error =
+        inspect_xref_attach_source(XrefPathType::Full, "plan.dxf", Some(&Arc::new(tight)), None)
+            .expect_err("over budget");
+    assert!(
+        matches!(error, XrefAttachSourceError::TooLarge { .. }),
+        "{error:?}"
+    );
 
     // Missing source keeps the existing refusal.
     let missing_options = Arc::new(options(Arc::clone(&source)));
@@ -255,7 +274,10 @@ fn budget_missing_and_bad_format_refusals_never_produce_a_preview() {
         None,
     )
     .expect_err("missing source");
-    assert!(matches!(error, XrefAttachSourceError::Missing(_)), "{error:?}");
+    assert!(
+        matches!(error, XrefAttachSourceError::Missing(_)),
+        "{error:?}"
+    );
 
     // Bad bytes keep the existing format refusal.
     let junk = Arc::new(MemorySource::new(&[(
@@ -263,8 +285,9 @@ fn budget_missing_and_bad_format_refusals_never_produce_a_preview() {
         Arc::from(b"not a drawing at all".as_slice()),
     )]));
     let junk_options = Arc::new(options(Arc::clone(&junk)));
-    let error = inspect_xref_attach_source(XrefPathType::Full, "junk.dxf", Some(&junk_options), None)
-        .expect_err("junk bytes");
+    let error =
+        inspect_xref_attach_source(XrefPathType::Full, "junk.dxf", Some(&junk_options), None)
+            .expect_err("junk bytes");
     assert!(
         matches!(error, XrefAttachSourceError::UnsupportedFormat(_)),
         "{error:?}"
@@ -272,13 +295,9 @@ fn budget_missing_and_bad_format_refusals_never_produce_a_preview() {
 
     // Path type No path never reads and has no preview (the connector refuses it).
     let read_before = source.read_count();
-    let error = inspect_xref_attach_source(
-        XrefPathType::None,
-        "plan.dxf",
-        Some(&missing_options),
-        None,
-    )
-    .expect_err("No path never reads");
+    let error =
+        inspect_xref_attach_source(XrefPathType::None, "plan.dxf", Some(&missing_options), None)
+            .expect_err("No path never reads");
     assert!(
         matches!(error, XrefAttachSourceError::InvalidPath(_)),
         "{error:?}"

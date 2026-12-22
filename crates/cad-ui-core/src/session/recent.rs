@@ -161,8 +161,14 @@ mod tests {
         let json = serde_json::to_value(&answer).expect("serializable");
         assert_eq!(json["supported"], serde_json::json!(true));
         assert_eq!(json["reason"], serde_json::Value::Null);
-        assert_eq!(json["entries"][0]["displayName"], serde_json::json!("plan.dwg"));
-        assert_eq!(json["entries"][0]["openedAtMs"], serde_json::json!(1_700_000_000_000_u64));
+        assert_eq!(
+            json["entries"][0]["displayName"],
+            serde_json::json!("plan.dwg")
+        );
+        assert_eq!(
+            json["entries"][0]["openedAtMs"],
+            serde_json::json!(1_700_000_000_000_u64)
+        );
         assert_eq!(json["entries"][0]["pinned"], serde_json::json!(true));
         assert_eq!(json["entries"][1]["pinned"], serde_json::json!(false));
     }

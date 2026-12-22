@@ -113,17 +113,18 @@ fn merge_layer(
 
     let linetype_name = row.attributes.linetype.trim().to_string();
     if !linetype_name.is_empty() {
-        if let Some(existing) = candidate
+        let existing_name = candidate
             .linetypes()
             .find(|linetype| linetype.name.trim().eq_ignore_ascii_case(&linetype_name))
-        {
+            .map(|linetype| linetype.name.clone());
+        if let Some(existing_name) = existing_name {
             diagnostics.push(Diagnostic {
                 object: None,
                 code: "adcinsert.dependency_reused".into(),
                 message: format!(
                     "ADCINSERT: linetype '{}' already exists in the current drawing and was \
                      reused",
-                    existing.name
+                    existing_name
                 ),
             });
         } else if is_builtin_linetype_name(&linetype_name) {
@@ -174,11 +175,9 @@ fn merge_linetype(
     let row = bundle.linetypes.first().ok_or_else(|| {
         CadError::Invariant("adcinsert.internal: the extracted linetype bundle is empty".into())
     })?;
-    if let Some((existing_name, id)) = design_center_definition_exists(
-        candidate,
-        DesignCenterDefinitionKind::Linetype,
-        &row.name,
-    ) {
+    if let Some((existing_name, id)) =
+        design_center_definition_exists(candidate, DesignCenterDefinitionKind::Linetype, &row.name)
+    {
         return Err(design_center_item_exists_error(
             DesignCenterDefinitionKind::Linetype,
             &existing_name,

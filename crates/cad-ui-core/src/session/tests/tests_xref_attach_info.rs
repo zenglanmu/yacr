@@ -309,17 +309,18 @@ fn unknown_units_and_no_path_never_guess_a_factor_or_path() {
 
 #[test]
 fn an_empty_source_has_no_preview_instead_of_an_invented_sketch() {
-    let (session, source) = info_session(
-        &[("empty.dxf", empty_dxf_with_units(4))],
-        64 * 1024 * 1024,
-    );
+    let (session, source) =
+        info_session(&[("empty.dxf", empty_dxf_with_units(4))], 64 * 1024 * 1024);
     set_host_unit(&session, Unit::Millimeter);
     let answer = session
         .xref_attach_info("empty.dxf", "full")
         .expect("empty source still reports its unit and paths");
     assert_eq!(answer.source_unit, "mm");
     assert_eq!(answer.format.as_deref(), Some("dxf"));
-    assert_eq!(answer.preview, None, "no drawable linework answers no preview");
+    assert_eq!(
+        answer.preview, None,
+        "no drawable linework answers no preview"
+    );
     assert_eq!(source.read_count(), 1);
 }
 

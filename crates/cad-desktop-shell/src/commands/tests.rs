@@ -4,9 +4,7 @@
 //! gates, seam refusals and wire shapes are the ones the IPC path runs.
 
 use super::*;
-use cad_ui_core::session::{
-    CadRecentFiles, CadRecoveryFiles, CadYmodelResources, RecoveryEntry,
-};
+use cad_ui_core::session::{CadRecentFiles, CadRecoveryFiles, CadYmodelResources, RecoveryEntry};
 use std::sync::{Arc, Mutex};
 
 use crate::state::{lock, Shared};
@@ -67,11 +65,10 @@ impl crate::state::ShellRecentHost for RecordingRecent {
         display_name: &str,
         pinned: bool,
     ) -> Result<CadRecentFiles, String> {
-        self.pins.lock().unwrap().push((
-            opaque.to_string(),
-            display_name.to_string(),
-            pinned,
-        ));
+        self.pins
+            .lock()
+            .unwrap()
+            .push((opaque.to_string(), display_name.to_string(), pinned));
         Ok(Self::answer())
     }
 }
@@ -114,8 +111,8 @@ fn a_configured_recent_seam_lists_opens_and_pins_the_validated_handle() {
     );
 
     // A blank handle is refused before the seam is called.
-    let error = cad_set_recent_pinned_impl(&shared, "  ", "plan.dwg", true)
-        .expect_err("empty handle");
+    let error =
+        cad_set_recent_pinned_impl(&shared, "  ", "plan.dwg", true).expect_err("empty handle");
     assert!(error.starts_with("recent.invalid_payload:"), "{error}");
     assert!(seam.pins.lock().unwrap().is_empty());
 
@@ -124,11 +121,7 @@ fn a_configured_recent_seam_lists_opens_and_pins_the_validated_handle() {
     assert_eq!(updated, CadRecentFiles::supported(Vec::new()));
     assert_eq!(
         seam.pins.lock().unwrap().clone(),
-        vec![(
-            "/tmp/plan.dwg".to_string(),
-            "plan.dwg".to_string(),
-            true
-        )],
+        vec![("/tmp/plan.dwg".to_string(), "plan.dwg".to_string(), true)],
         "the seam receives the handle, display name and marker only"
     );
 

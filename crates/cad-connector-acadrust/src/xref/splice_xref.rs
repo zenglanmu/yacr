@@ -264,7 +264,8 @@ impl<'a> ImporterBuilder<'a> {
             })?;
             let mut attributes = drawing.database.entity_render_attributes(old_id);
             cad_db::apply_xref_override(&mut attributes, xref_override);
-            self.builder.set_entity_render_attributes(new_id, attributes)?;
+            self.builder
+                .set_entity_render_attributes(new_id, attributes)?;
             let mut render = geometry_support.0;
             let mut pick = geometry_support.1;
             for block in &insert_blocks {

@@ -49,9 +49,7 @@
 use std::sync::Arc;
 
 use cad_db::{DbEntity, DrawingDatabase};
-use cad_domain::{
-    BlockId, DatabaseId, DocumentId, LayerId, Point3, SemanticGeometry, Transform3,
-};
+use cad_domain::{BlockId, DatabaseId, DocumentId, LayerId, Point3, SemanticGeometry, Transform3};
 
 use crate::{AcadrustImporter, ImportLimits, ImportRequest, Importer, RUNTIME_XREF_MAX_ENTITIES};
 
@@ -136,13 +134,7 @@ fn extract_preview(database: &DrawingDatabase) -> Option<XrefAttachPreview> {
     let mut collector = PreviewCollector::default();
     let mut stack: Vec<BlockId> = Vec::new();
     for entity in database.model_space() {
-        collector.add_entity(
-            database,
-            entity,
-            &Transform3::identity(),
-            0,
-            &mut stack,
-        );
+        collector.add_entity(database, entity, &Transform3::identity(), 0, &mut stack);
         if collector.truncated {
             break;
         }
@@ -183,7 +175,9 @@ impl PreviewCollector {
             return;
         }
         if let SemanticGeometry::Insert {
-            block, transform: insert, ..
+            block,
+            transform: insert,
+            ..
         } = &entity.geometry
         {
             if depth >= XREF_PREVIEW_MAX_INSERT_DEPTH || stack.contains(block) {
@@ -335,8 +329,8 @@ fn local_geometry(geometry: &SemanticGeometry) -> Option<(bool, Vec<Point3>)> {
             let (u, v) = ocs_basis(*normal)?;
             let mut points = Vec::with_capacity(XREF_PREVIEW_CIRCLE_SEGMENTS);
             for index in 0..XREF_PREVIEW_CIRCLE_SEGMENTS {
-                let angle = std::f64::consts::TAU * (index as f64)
-                    / (XREF_PREVIEW_CIRCLE_SEGMENTS as f64);
+                let angle =
+                    std::f64::consts::TAU * (index as f64) / (XREF_PREVIEW_CIRCLE_SEGMENTS as f64);
                 points.push(orbit_point(*center, *radius, u, v, angle));
             }
             Some((true, points))
@@ -452,11 +446,7 @@ fn has_non_zero_segment(points: &[Point3], closed: bool) -> bool {
     false
 }
 
-fn sample_polyline(
-    points: &[Point3],
-    bulges: &[f64],
-    closed: bool,
-) -> Option<(bool, Vec<Point3>)> {
+fn sample_polyline(points: &[Point3], bulges: &[f64], closed: bool) -> Option<(bool, Vec<Point3>)> {
     let count = points.len();
     if count < 2 {
         return None;
@@ -475,10 +465,7 @@ fn sample_polyline(
         let dx = end.x - start.x;
         let dy = end.y - start.y;
         let chord = (dx * dx + dy * dy).sqrt();
-        if !bulge.is_finite()
-            || bulge.abs() <= 1e-12
-            || chord <= XREF_PREVIEW_EPSILON
-        {
+        if !bulge.is_finite() || bulge.abs() <= 1e-12 || chord <= XREF_PREVIEW_EPSILON {
             if !closing {
                 output.push(end);
             }

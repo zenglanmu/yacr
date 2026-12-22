@@ -73,7 +73,11 @@ fn source_layer(document: &mut acadrust::CadDocument, name: &str) {
 /// Host with one explicit model line and an xref `SITE`; the referenced
 /// `site.dxf` has an explicit model line, an explicit block member and a
 /// nested xref `NEST` whose `nested.dxf` has an explicit model line.
-fn explicit_fixture() -> (acadrust::CadDocument, acadrust::CadDocument, acadrust::CadDocument) {
+fn explicit_fixture() -> (
+    acadrust::CadDocument,
+    acadrust::CadDocument,
+    acadrust::CadDocument,
+) {
     let mut host = host_with_xref(
         "SITE",
         XrefSpec {
@@ -167,7 +171,10 @@ fn assert_by_layer(attributes: &EntityRenderAttributes) {
 fn assert_explicit(attributes: &EntityRenderAttributes) {
     assert!(matches!(&attributes.color, EntityColor::Explicit(_)));
     assert!(attributes.linetype.is_explicit());
-    assert!(matches!(&attributes.lineweight, EntityLineWeight::Explicit(_)));
+    assert!(matches!(
+        &attributes.lineweight,
+        EntityLineWeight::Explicit(_)
+    ));
     assert!(matches!(
         &attributes.transparency,
         EntityTransparency::Explicit(_)
@@ -254,12 +261,8 @@ pub(crate) fn xref_override_does_not_change_xref_layer_rows_or_host_entities() {
     assert_eq!(attributes.linetype, "DASHED");
     assert_eq!(attributes.lineweight, LayerLineWeight::Hundredths(50));
 
-    let off_host = off
-        .database
-        .entity_render_attributes(model_line(&off, 9.0));
-    let on_host = on
-        .database
-        .entity_render_attributes(model_line(&on, 9.0));
+    let off_host = off.database.entity_render_attributes(model_line(&off, 9.0));
+    let on_host = on.database.entity_render_attributes(model_line(&on, 9.0));
     assert_eq!(off_host, on_host);
 }
 
@@ -491,9 +494,15 @@ pub(crate) fn runtime_reload_xref_override_switches_members_between_by_layer_and
     for enabled in [false, true] {
         let outcome = plan_reload(enabled);
         assert_merged_members(&outcome, enabled);
-        let target = outcome.target_block_rows.first().expect("target block updated");
+        let target = outcome
+            .target_block_rows
+            .first()
+            .expect("target block updated");
         assert_eq!(target.0, BlockId(1));
-        assert!(target.2.definition.entities.len() >= 3, "target members kept");
+        assert!(
+            target.2.definition.entities.len() >= 3,
+            "target members kept"
+        );
         assert!(outcome.block_rows.iter().any(|(_, _, row)| {
             row.metadata
                 .as_ref()

@@ -249,7 +249,10 @@ mod tests {
         assert_eq!(value["preview"]["entityCount"], 2);
         assert_eq!(value["preview"]["segmentCount"], 5);
         assert_eq!(value["preview"]["truncated"], false);
-        assert_eq!(value["preview"]["bounds"], serde_json::json!([0.0, 0.0, 10.0, 10.0]));
+        assert_eq!(
+            value["preview"]["bounds"],
+            serde_json::json!([0.0, 0.0, 10.0, 10.0])
+        );
         assert_eq!(value["preview"]["paths"][0]["closed"], false);
         assert_eq!(
             value["preview"]["paths"][1]["points"][2],
@@ -271,18 +274,16 @@ mod tests {
 
     #[test]
     fn the_connector_preview_projects_into_the_wire_shape() {
-        let projected = attach_preview_from_source(
-            cad_app::xref_attach_info::XrefAttachPreview {
-                entity_count: 1,
-                segment_count: 1,
-                truncated: true,
-                bounds: [0.0, 0.0, 2.0, 1.0],
-                paths: vec![cad_app::xref_attach_info::XrefAttachPreviewPath {
-                    closed: false,
-                    points: vec![[0.0, 0.0], [1.0, 1.0]],
-                }],
-            },
-        );
+        let projected = attach_preview_from_source(cad_app::xref_attach_info::XrefAttachPreview {
+            entity_count: 1,
+            segment_count: 1,
+            truncated: true,
+            bounds: [0.0, 0.0, 2.0, 1.0],
+            paths: vec![cad_app::xref_attach_info::XrefAttachPreviewPath {
+                closed: false,
+                points: vec![[0.0, 0.0], [1.0, 1.0]],
+            }],
+        });
         assert_eq!(projected.entity_count, 1);
         assert_eq!(projected.segment_count, 1);
         assert!(projected.truncated);

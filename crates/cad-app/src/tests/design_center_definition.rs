@@ -66,7 +66,9 @@ impl DesignCenterFileSource for MemorySource {
 }
 
 fn source() -> Option<Arc<dyn DesignCenterFileSource>> {
-    Some(Arc::new(MemorySource { bytes: source_dxf() }))
+    Some(Arc::new(MemorySource {
+        bytes: source_dxf(),
+    }))
 }
 
 fn source_bytes(bytes: Vec<u8>) -> Option<Arc<dyn DesignCenterFileSource>> {
@@ -216,8 +218,8 @@ fn refusal_message(error: &CadError) -> String {
 fn adcinsert_layer_copies_the_layer_and_missing_linetype_in_one_undo() {
     let (mut app, mut session) = target_app();
     let before_revision = revision(&app);
-    let outcome = run(&mut app, &mut session, "LAYER", "WALLS", false, source())
-        .expect("copy WALLS");
+    let outcome =
+        run(&mut app, &mut session, "LAYER", "WALLS", false, source()).expect("copy WALLS");
     assert_eq!(
         revision(&app).0,
         before_revision.0 + 1,
@@ -278,7 +280,8 @@ fn adcinsert_layer_copies_the_layer_and_missing_linetype_in_one_undo() {
     assert!(db.layers().any(|layer| layer.name == "WALLS"));
     assert!(db.linetypes().any(|row| row.name == "DASHED"));
     assert_eq!(
-        db.layer_attributes(db.layers().find(|layer| layer.name == "WALLS").unwrap().id).linetype,
+        db.layer_attributes(db.layers().find(|layer| layer.name == "WALLS").unwrap().id)
+            .linetype,
         "DASHED"
     );
 }
@@ -287,8 +290,8 @@ fn adcinsert_layer_copies_the_layer_and_missing_linetype_in_one_undo() {
 fn adcinsert_layer_reuses_a_local_linetype_and_reports_it() {
     let (mut app, mut session) = target_app_with_linetype();
     let before_revision = revision(&app);
-    let outcome = run(&mut app, &mut session, "LAYER", "WALLS", false, source())
-        .expect("copy WALLS");
+    let outcome =
+        run(&mut app, &mut session, "LAYER", "WALLS", false, source()).expect("copy WALLS");
     assert_eq!(revision(&app).0, before_revision.0 + 1);
     assert_eq!(undo_depth(&app), 1);
     let reused: Vec<&str> = outcome
@@ -314,11 +317,18 @@ fn adcinsert_layer_reuses_a_local_linetype_and_reports_it() {
         "no duplicate linetype row"
     );
     assert_eq!(
-        db.linetypes().find(|row| row.name == "DASHED").unwrap().pattern.elements,
+        db.linetypes()
+            .find(|row| row.name == "DASHED")
+            .unwrap()
+            .pattern
+            .elements,
         vec![2.0, -2.0],
         "the local linetype definition is kept, not overwritten"
     );
-    let walls = db.layers().find(|layer| layer.name == "WALLS").expect("WALLS copied");
+    let walls = db
+        .layers()
+        .find(|layer| layer.name == "WALLS")
+        .expect("WALLS copied");
     assert_eq!(db.layer_attributes(walls.id).linetype, "DASHED");
 
     app.execute(&mut session, command(CommandId::Undo, CommandPayload::None))
@@ -338,7 +348,10 @@ fn adcinsert_layer_refuses_a_missing_linetype_without_writes() {
     let error = run(&mut app, &mut session, "LAYER", "BROKEN", false, source())
         .expect_err("missing linetype dependency must refuse");
     let message = refusal_message(&error);
-    assert!(message.starts_with("adcinsert.dependency_missing"), "{message}");
+    assert!(
+        message.starts_with("adcinsert.dependency_missing"),
+        "{message}"
+    );
     assert!(message.contains("NOSUCH"), "{message}");
     assert_eq!(revision(&app).0, before_revision.0, "zero writes");
     assert_eq!(undo_depth(&app), 0);
@@ -351,8 +364,15 @@ fn adcinsert_layer_refuses_a_missing_linetype_without_writes() {
 fn adcinsert_linetype_copies_the_row_and_refuses_the_default_name() {
     let (mut app, mut session) = target_app();
     let before_revision = revision(&app);
-    let outcome = run(&mut app, &mut session, "LINETYPE", "dashed", false, source())
-        .expect("copy DASHED");
+    let outcome = run(
+        &mut app,
+        &mut session,
+        "LINETYPE",
+        "dashed",
+        false,
+        source(),
+    )
+    .expect("copy DASHED");
     assert_eq!(revision(&app).0, before_revision.0 + 1);
     assert_eq!(undo_depth(&app), 1);
     assert!(has_diagnostic(&outcome, "adcinsert.summary"));
@@ -398,8 +418,15 @@ fn adcinsert_linetype_copies_the_row_and_refuses_the_default_name() {
     // `Continuous` is the drawing's implicit default and cannot be inserted as
     // a new table row; the refusal happens before the source is read.
     let before_revision = revision(&app);
-    let error = run(&mut app, &mut session, "LINETYPE", "Continuous", false, source())
-        .expect_err("Continuous cannot be created as a new row");
+    let error = run(
+        &mut app,
+        &mut session,
+        "LINETYPE",
+        "Continuous",
+        false,
+        source(),
+    )
+    .expect_err("Continuous cannot be created as a new row");
     assert!(
         refusal_message(&error).starts_with("adcinsert.definition_unsupported"),
         "{error}"
@@ -412,8 +439,8 @@ fn adcinsert_linetype_copies_the_row_and_refuses_the_default_name() {
 fn adcinsert_text_style_copies_font_names_and_accepts_the_alias() {
     let (mut app, mut session) = target_app();
     let before_revision = revision(&app);
-    let outcome = run(&mut app, &mut session, "STYLE", "notes", false, source())
-        .expect("copy NOTES");
+    let outcome =
+        run(&mut app, &mut session, "STYLE", "notes", false, source()).expect("copy NOTES");
     assert_eq!(revision(&app).0, before_revision.0 + 1);
     assert_eq!(undo_depth(&app), 1);
     assert!(has_diagnostic(&outcome, "adcinsert.summary"));
@@ -422,7 +449,9 @@ fn adcinsert_text_style_copies_font_names_and_accepts_the_alias() {
     assert!(change_set.scope.header);
 
     let db = db_of(&app);
-    let notes = db.style_by_name("NOTES").expect("NOTES copied with its stored name");
+    let notes = db
+        .style_by_name("NOTES")
+        .expect("NOTES copied with its stored name");
     assert_eq!(notes.resource_keys, vec!["txt.shx".to_string()]);
     assert_eq!(
         db.style_attributes_ref(notes.id),
@@ -446,8 +475,15 @@ fn adcinsert_text_style_copies_font_names_and_accepts_the_alias() {
     app.execute(&mut session, command(CommandId::Undo, CommandPayload::None))
         .expect("undo");
     assert!(db_of(&app).style_by_name("NOTES").is_none());
-    run(&mut app, &mut session, "TEXTSTYLE", "NOTES", false, source())
-        .expect("copy NOTES through the alias");
+    run(
+        &mut app,
+        &mut session,
+        "TEXTSTYLE",
+        "NOTES",
+        false,
+        source(),
+    )
+    .expect("copy NOTES through the alias");
     assert!(db_of(&app).style_by_name("NOTES").is_some());
 }
 
@@ -531,8 +567,15 @@ fn adcinsert_nonblock_refuses_same_name_definitions_without_writes() {
     // Linetype.
     let (mut app, mut session) = target_app_with_linetype();
     let before_revision = revision(&app);
-    let error = run(&mut app, &mut session, "LINETYPE", "dashed", false, source())
-        .expect_err("existing linetype name must refuse");
+    let error = run(
+        &mut app,
+        &mut session,
+        "LINETYPE",
+        "dashed",
+        false,
+        source(),
+    )
+    .expect_err("existing linetype name must refuse");
     assert!(
         refusal_message(&error).starts_with("adcinsert.item_exists"),
         "{error}"
@@ -561,7 +604,9 @@ fn adcinsert_nonblock_refuses_same_name_definitions_without_writes() {
     );
     assert_eq!(revision(&app).0, before_revision.0);
     assert_eq!(undo_depth(&app), 0);
-    let notes = db_of(&app).style_by_name("NOTES").expect("existing style kept");
+    let notes = db_of(&app)
+        .style_by_name("NOTES")
+        .expect("existing style kept");
     assert_eq!(notes.resource_keys, vec!["old.shx".to_string()]);
 }
 
@@ -577,7 +622,10 @@ fn adcinsert_nonblock_refuses_a_missing_source_definition_without_writes() {
         let error = run(&mut app, &mut session, kind, name, false, source())
             .expect_err("unknown source definition must refuse");
         let message = refusal_message(&error);
-        assert!(message.starts_with("adcinsert.definition_missing"), "{message}");
+        assert!(
+            message.starts_with("adcinsert.definition_missing"),
+            "{message}"
+        );
         assert_eq!(revision(&app).0, before_revision.0, "{kind}: zero writes");
         assert_eq!(undo_depth(&app), 0, "{kind}: no history");
     }
@@ -603,8 +651,15 @@ fn adcinsert_refuses_redefine_for_non_block_kinds_and_unsupported_kinds() {
         assert_eq!(undo_depth(&app), 0, "{kind}: no history");
     }
 
-    let error = run(&mut app, &mut session, "DIMSTYLE", "Standard", false, source())
-        .expect_err("DIMSTYLE stays unsupported");
+    let error = run(
+        &mut app,
+        &mut session,
+        "DIMSTYLE",
+        "Standard",
+        false,
+        source(),
+    )
+    .expect_err("DIMSTYLE stays unsupported");
     assert!(
         refusal_message(&error).starts_with("adcinsert.kind_unsupported"),
         "{error}"

@@ -56,8 +56,8 @@ use crate::scene::ScenesResponse;
 use crate::sheet_set::{SheetSetResponse, SHEET_SET_MAX_BYTES, SHEET_SET_UNSUPPORTED};
 use crate::texture::TexturesResponse;
 use crate::xref_attach_info::{
-    attach_path_type_token, attach_preview_from_source, attach_unit_token,
-    XrefAttachInfoResponse, XREF_ATTACH_INFO_UNSUPPORTED, XREF_ATTACH_UNIT_UNKNOWN,
+    attach_path_type_token, attach_preview_from_source, attach_unit_token, XrefAttachInfoResponse,
+    XREF_ATTACH_INFO_UNSUPPORTED, XREF_ATTACH_UNIT_UNKNOWN,
 };
 
 use super::wire::QueueReads;

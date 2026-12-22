@@ -88,31 +88,30 @@ pub(crate) fn read_design_center_source(
                 .into(),
         ));
     };
-    let bytes = match source.read(Path::new(path), DESIGN_CENTER_INSERT_MAX_BYTES) {
-        Ok(Some(bytes)) => bytes,
-        Ok(None) => {
-            return Err(CadError::InvalidInput(
+    let bytes =
+        match source.read(Path::new(path), DESIGN_CENTER_INSERT_MAX_BYTES) {
+            Ok(Some(bytes)) => bytes,
+            Ok(None) => return Err(CadError::InvalidInput(
                 "adcinsert.no-file-access: this host has no filesystem for a user-named drawing \
                  file; the source file cannot be read"
                     .into(),
-            ))
-        }
-        Err(DesignCenterFileError::Missing(reason)) => {
-            return Err(CadError::InvalidInput(format!(
-                "adcinsert.path_missing: {path}: {reason}"
-            )))
-        }
-        Err(DesignCenterFileError::Unreadable(reason)) => {
-            return Err(CadError::InvalidInput(format!(
-                "adcinsert.unreadable: {path}: {reason}"
-            )))
-        }
-        Err(DesignCenterFileError::TooLarge { size, limit }) => {
-            return Err(CadError::InvalidInput(format!(
-                "adcinsert.too_large: {path} is {size} bytes; the limit is {limit} bytes"
-            )))
-        }
-    };
+            )),
+            Err(DesignCenterFileError::Missing(reason)) => {
+                return Err(CadError::InvalidInput(format!(
+                    "adcinsert.path_missing: {path}: {reason}"
+                )))
+            }
+            Err(DesignCenterFileError::Unreadable(reason)) => {
+                return Err(CadError::InvalidInput(format!(
+                    "adcinsert.unreadable: {path}: {reason}"
+                )))
+            }
+            Err(DesignCenterFileError::TooLarge { size, limit }) => {
+                return Err(CadError::InvalidInput(format!(
+                    "adcinsert.too_large: {path} is {size} bytes; the limit is {limit} bytes"
+                )))
+            }
+        };
     if bytes.len() as u64 > DESIGN_CENTER_INSERT_MAX_BYTES {
         return Err(CadError::InvalidInput(format!(
             "adcinsert.too_large: {path} is {} bytes; the limit is \
@@ -186,23 +185,18 @@ impl Application {
         };
         let name = payload.name.trim();
         if name.is_empty() {
-            return Err(CadError::InvalidInput(
-                if is_block {
-                    "adcinsert.invalid_name: ADCINSERT needs a non-empty block name".to_string()
-                } else {
-                    "adcinsert.invalid_name: ADCINSERT needs a non-empty definition name"
-                        .to_string()
-                },
-            ));
+            return Err(CadError::InvalidInput(if is_block {
+                "adcinsert.invalid_name: ADCINSERT needs a non-empty block name".to_string()
+            } else {
+                "adcinsert.invalid_name: ADCINSERT needs a non-empty definition name".to_string()
+            }));
         }
         if name.contains(['\r', '\n']) {
-            return Err(CadError::InvalidInput(
-                if is_block {
-                    "adcinsert.invalid_name: the block name must be a single line".to_string()
-                } else {
-                    "adcinsert.invalid_name: the definition name must be a single line".to_string()
-                },
-            ));
+            return Err(CadError::InvalidInput(if is_block {
+                "adcinsert.invalid_name: the block name must be a single line".to_string()
+            } else {
+                "adcinsert.invalid_name: the definition name must be a single line".to_string()
+            }));
         }
         let characters = name.chars().count();
         if characters > MAX_TOOL_TEXT_CHARS {
@@ -227,11 +221,13 @@ impl Application {
                     name,
                 )
             {
-                return Err(crate::design_center_definition::design_center_item_exists_error(
-                    definition_kind,
-                    &existing_name,
-                    id,
-                ));
+                return Err(
+                    crate::design_center_definition::design_center_item_exists_error(
+                        definition_kind,
+                        &existing_name,
+                        id,
+                    ),
+                );
             }
             if definition_kind == DesignCenterDefinitionKind::Linetype
                 && name.eq_ignore_ascii_case(cad_db::DEFAULT_LINETYPE_NAME)
