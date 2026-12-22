@@ -499,3 +499,17 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
 - **Entity Info Tag**：layer 行可编辑时 Tag 变为标签下拉（真实 `cad_layers` 读取 +
   `applySelectedProperty('layer', name)` 写入，等待宿主回显确认、失败原话/重试/禁用）；
   其它字段/Controls/Toggles 仍只读。
+
+### 6.7 第八轮（2026-12-23）
+
+- **工作区持久化**：托盘布局（hidden/order/floating/positions/自定义托盘/栈）写入
+  `localStorage['yacr.concept.trayLayout']`；工具栏偏好与自定义工具栏写入
+  `yacr.concept.toolbars` / `yacr.concept.custom-toolbars`；均为 versioned JSON、严格
+  校验/损坏回退/不可用降级内存、无跨 tab 同步；位置拖动 150ms 防抖，Reset 清键。
+- **Model Info File**：真实文件名只读 + Title/Author/Subject/Keywords/Comments 可编辑
+  input（以及既有 custom 字符串属性）通过 `DWGPROPS <KEY> "..."` 逐字段提交；引号/
+  控制字符本地拒绝；Apply dirty 才可用，关闭/切页丢弃草稿。
+- **Preferences Shortcuts**：真实搜索/函数列表/Add Shortcut 捕获/Assigned 列表/Clear/
+  Reset All；自定义快捷键覆盖与默认表持久化到 `localStorage['yacr.concept.shortcuts']`；
+  支持单字母 a-z 与 Shift+字母，Space 仍 Select，Ctrl/Alt/Meta 等拒绝；编辑即时生效，
+  Cancel 不撤销；Import/Export 禁用。
