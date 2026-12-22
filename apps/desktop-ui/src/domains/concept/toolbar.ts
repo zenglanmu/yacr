@@ -11,8 +11,17 @@ import { STANDARD_VIEWS } from '../../cad/view3d.ts';
 import { CIRCLE_ITEM, POLYGON_ITEM } from '../../ribbon/variants.ts';
 import { SHELL_ACTIONS } from '../../ribbon/actions.ts';
 
+/** The id of the Select tool, shared by the top bar and the left tool column. */
+export const CONCEPT_SELECT_ID = 'concept.select';
+
 /** The Select state's shared shell action (handled by `runItem`). */
 export const CONCEPT_SELECT_ACTION = SHELL_ACTIONS.select;
+
+/** Tool glyph size in CSS px, measured from the reference cells (31px cell). */
+export const CONCEPT_TOOL_ICON_PX = 20;
+
+/** The large-icon preference swaps the glyph box up one step. */
+export const CONCEPT_TOOL_ICON_PX_LARGE = 24;
 
 function group(id: string, titleKey: string, items: readonly RibbonItem[]): RibbonPanel {
   return Object.freeze({ id, titleKey, items: Object.freeze([...items]) });
@@ -23,7 +32,7 @@ function pending(id: string, labelKey: string, icon: string): RibbonPendingItem 
 }
 
 const SELECT: RibbonItem = {
-  id: 'concept.select',
+  id: CONCEPT_SELECT_ID,
   labelKey: 'concept.tool.select',
   icon: 'select',
   hintKey: 'concept.tool.select.hint',
@@ -128,3 +137,72 @@ export const CONCEPT_TOOLBAR: readonly RibbonPanel[] = Object.freeze([
   SOLID,
   STANDARD,
 ]);
+
+/**
+ * One run of the Getting Started top bar. Separators live between the runs;
+ * the runs themselves are presentation groups, not preference toggles.
+ */
+export interface ConceptTopToolbarGroup {
+  readonly id: string;
+  readonly items: readonly RibbonItem[];
+}
+
+function toolbarItem(groupId: string, itemId: string): RibbonItem {
+  const group = CONCEPT_TOOLBAR.find(entry => entry.id === groupId);
+  const item = group?.items.find(entry => entry.id === itemId);
+  if (!item) throw new Error(`concept toolbar: missing ${groupId}/${itemId}`);
+  return item;
+}
+
+function topGroup(id: string, items: readonly RibbonItem[]): ConceptTopToolbarGroup {
+  return Object.freeze({ id, items: Object.freeze([...items]) });
+}
+
+/**
+ * The desktop Getting Started top bar: the official tool order and grouping,
+ * resolved against the real toolbar items (never a second command table).
+ *
+ * Select | Erase, Line, Arc, Rectangle | Push/Pull, Offset, Move, Rotate,
+ * Scale, Mirror | Tape Measure, Paint Bucket | Orbit, Pan, Zoom In, Zoom Out,
+ * Zoom Extents.
+ */
+export const CONCEPT_TOP_TOOLBAR: readonly ConceptTopToolbarGroup[] = Object.freeze([
+  topGroup('select', [
+    toolbarItem('concept.getting_started', CONCEPT_SELECT_ID),
+  ]),
+  topGroup('draw', [
+    toolbarItem('concept.getting_started', 'ERASE'),
+    toolbarItem('concept.getting_started', 'LINE'),
+    toolbarItem('concept.getting_started', 'ARC'),
+    toolbarItem('concept.getting_started', 'RECTANG'),
+  ]),
+  topGroup('edit', [
+    toolbarItem('concept.edit', 'PRESSPULL'),
+    toolbarItem('concept.edit', 'OFFSET'),
+    toolbarItem('concept.edit', 'MOVE'),
+    toolbarItem('concept.edit', 'ROTATE'),
+    toolbarItem('concept.edit', 'SCALE'),
+    toolbarItem('concept.edit', 'MIRROR'),
+  ]),
+  topGroup('measure', [
+    toolbarItem('concept.construction', 'DIST'),
+    toolbarItem('concept.getting_started', 'MATERIALS'),
+  ]),
+  topGroup('navigate', [
+    toolbarItem('concept.camera', 'ORBIT'),
+    toolbarItem('concept.camera', 'PAN'),
+    toolbarItem('concept.camera', 'ZOOMIN'),
+    toolbarItem('concept.camera', 'ZOOMOUT'),
+    toolbarItem('concept.camera', 'FIT'),
+  ]),
+]);
+
+/**
+ * Whether one registered left-column group is hidden by the toolbar
+ * preferences. `concept.getting_started` follows the `gettingStarted`
+ * top-bar toggle; every other group matches its own id.
+ */
+export function conceptToolbarGroupHidden(groupId: string, hidden: readonly string[]): boolean {
+  if (groupId === 'concept.getting_started') return hidden.includes('gettingStarted');
+  return hidden.includes(groupId);
+}

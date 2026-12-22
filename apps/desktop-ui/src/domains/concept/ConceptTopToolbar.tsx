@@ -1,0 +1,97 @@
+// The Getting Started top bar.
+//
+// It sits under the menubar and above the document tabs, and it is built from
+// the very same `RibbonItem` rows the left Large Tool Set and the menus use:
+// admission, refusal copy and dispatch are the shared helpers, so a button can
+// never run something the rest of the chrome refuses.
+//
+// Visibility and sizing are the toolbar preferences (owned by
+// `toolbar-prefs.ts`): hiding `gettingStarted` removes this bar, `largeIcons`
+// swaps the glyph box, and `tooltips: false` drops the `title` attribute while
+// keeping the accessible name.
+import React, { useSyncExternalStore } from 'react';
+import { Icon } from '../../icons.tsx';
+import type { IconName } from '../../icons.tsx';
+import { useI18n, useShell } from '../../context.ts';
+import type { RibbonItem } from '../../ribbon/ribbon-model.ts';
+import { itemLabel } from '../../ribbon/ribbon-model.ts';
+import { itemEnabled, runItem, unavailable } from '../../components/Ribbon.tsx';
+import { currentDomain } from '../store.ts';
+import {
+  CONCEPT_SELECT_ID,
+  CONCEPT_TOOL_ICON_PX,
+  CONCEPT_TOOL_ICON_PX_LARGE,
+  CONCEPT_TOP_TOOLBAR,
+} from './toolbar.ts';
+import {
+  conceptToolbarPrefsSnapshot,
+  subscribeConceptToolbarPrefs,
+} from './toolbar-prefs.ts';
+
+function TopToolButton({
+  item,
+  iconSize,
+  tooltips,
+}: {
+  readonly item: RibbonItem;
+  readonly iconSize: number;
+  readonly tooltips: boolean;
+}) {
+  const { t } = useI18n();
+  const shell = useShell();
+  const select = item.id === CONCEPT_SELECT_ID;
+  const toolActive = Boolean(shell.status?.tool);
+  // Select is always operable: it is the idle state, or a request to cancel
+  // the active capture. Every other item uses the shared gate.
+  const enabled = select || itemEnabled(shell, item);
+  const active = select && !toolActive;
+  const label = itemLabel(t, item);
+  const title = enabled ? label : unavailable(t, item, shell);
+  return (
+    <button
+      type="button"
+      className={[
+        'concept-topbar__button',
+        active ? 'is-active' : '',
+        enabled ? '' : 'is-disabled',
+      ].filter(Boolean).join(' ')}
+      title={tooltips ? title : undefined}
+      aria-label={label}
+      aria-pressed={select ? active : undefined}
+      aria-disabled={enabled ? undefined : 'true'}
+      onClick={enabled ? () => runItem(shell, item) : undefined}
+    >
+      <Icon name={item.icon as IconName} size={iconSize} />
+    </button>
+  );
+}
+
+export function ConceptTopToolbar() {
+  const { t } = useI18n();
+  const shell = useShell();
+  const prefs = useSyncExternalStore(
+    subscribeConceptToolbarPrefs,
+    conceptToolbarPrefsSnapshot,
+    conceptToolbarPrefsSnapshot,
+  );
+  // The bar is a concept chrome surface; the menubar wrapper already owns the
+  // desktop gate, and the domain check keeps a future menu-surface profile from
+  // inheriting it.
+  if (currentDomain(shell.status) !== 'concept') return null;
+  if (prefs.hidden.includes('gettingStarted')) return null;
+  const iconSize = prefs.largeIcons ? CONCEPT_TOOL_ICON_PX_LARGE : CONCEPT_TOOL_ICON_PX;
+  return (
+    <nav className="concept-topbar" aria-label={t('concept.toolbar.getting_started')}>
+      {CONCEPT_TOP_TOOLBAR.map((group, index) => (
+        <React.Fragment key={group.id}>
+          {index > 0 ? <span className="concept-topbar__separator" aria-hidden="true" /> : null}
+          <div className="concept-topbar__group">
+            {group.items.map(item => (
+              <TopToolButton key={item.id} item={item} iconSize={iconSize} tooltips={prefs.tooltips} />
+            ))}
+          </div>
+        </React.Fragment>
+      ))}
+    </nav>
+  );
+}
