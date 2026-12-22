@@ -5,13 +5,15 @@
 // through `cad_designcenter_folder`. Folders can be entered; files can be
 // selected and inspected read-only through `cad_designcenter_content`, which
 // shows the drawing's real blocks, layers, linetypes, text styles and dimension
-// styles parsed from a temporary import. No thumbnail, no insert, no redefine,
-// no second window. History lists the locations visited during this session
-// only.
+// styles parsed from a temporary import. Selecting a block enables Insert (and
+// each block row offers the same action), which sends `ADCINSERT "<path>" BLOCK
+// "<name>"` through the one command funnel and refreshes the content index. No
+// thumbnail, no redefine, no non-block insert and no second window. History
+// lists the locations visited during this session only.
 //
-// What is deliberately missing is said out loud: Insert, Redefine, Search and
-// Favorites stay disabled with the pending note, the Open Drawings tab is a
-// disabled placeholder (this build has one document), and the footer names the
+// What is deliberately missing is said out loud: Redefine, Search and Favorites
+// stay disabled with the pending note, the Open Drawings tab is a disabled
+// placeholder (this build has one document), and the footer names the
 // unmodelled parts. Host refusals are shown verbatim: the panel never turns a
 // failed read into an empty folder or an empty content index.
 //
@@ -21,7 +23,7 @@
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Icon } from '../icons.tsx';
 import { Button, IconButton } from './primitives.tsx';
-import { useI18n } from '../context.ts';
+import { useI18n, useShell } from '../context.ts';
 import { invoke } from '../host/invoke.ts';
 import { useSurfacePanelFocus } from './surface-focus.ts';
 import {
@@ -33,6 +35,7 @@ import {
   designCenterFlagText,
   designCenterHexColor,
   designCenterHistorySnapshot,
+  designCenterInsertCommand,
   joinDesignCenterPath,
   readDesignCenterContent,
   readDesignCenterFolder,
@@ -68,6 +71,7 @@ export function DesignCenterPanel({
   onClose,
 }: DesignCenterPanelProps) {
   const { t } = useI18n();
+  const shell = useShell();
   const { panelRef } = useSurfacePanelFocus(onClose);
   const pathInputRef = useRef<HTMLInputElement | null>(null);
   const requestSeq = useRef(0);
@@ -82,6 +86,11 @@ export function DesignCenterPanel({
   const [contentPhase, setContentPhase] = useState<ContentPhase>('idle');
   const [content, setContent] = useState<DesignCenterContentAnswer | null>(null);
   const [contentError, setContentError] = useState('');
+  const [selectedBlock, setSelectedBlock] = useState<string | null>(null);
+  const [inserting, setInserting] = useState(false);
+  const [insertError, setInsertError] = useState('');
+  const insertWatch = useRef(false);
+  const insertBaseline = useRef('');
   const history = useSyncExternalStore(
     subscribeDesignCenterHistory,
     designCenterHistorySnapshot,
@@ -93,6 +102,8 @@ export function DesignCenterPanel({
     setContent(null);
     setContentPhase('idle');
     setContentError('');
+    setSelectedBlock(null);
+    setInsertError('');
   }
 
   async function load(rawPath: string): Promise<void> {
@@ -124,13 +135,15 @@ export function DesignCenterPanel({
     }
   }
 
-  async function inspectContent(rawPath: string): Promise<void> {
+  async function inspectContent(rawPath: string, keepSelection = false): Promise<void> {
     const trimmed = rawPath.trim();
     if (trimmed.length === 0) {
       setInputError(t('design_center.path_required'));
       return;
     }
     setInputError(null);
+    if (!keepSelection) setSelectedBlock(null);
+    setInsertError('');
     const seq = contentSeq.current + 1;
     contentSeq.current = seq;
     setSelectedPath(trimmed);
@@ -142,11 +155,17 @@ export function DesignCenterPanel({
       setContent(answer);
       setSelectedPath(answer.path);
       setContentPhase('ready');
+      if (keepSelection) {
+        setSelectedBlock(previous => previous !== null && answer.blocks.some(block => block.name === previous)
+          ? previous
+          : null);
+      }
     } catch (reason) {
       if (contentSeq.current !== seq) return;
       setContent(null);
       setContentError(reasonText(reason));
       setContentPhase('error');
+      setSelectedBlock(null);
     }
   }
 
@@ -168,6 +187,51 @@ export function DesignCenterPanel({
     setSelectedPath(joinDesignCenterPath(current.path, name));
     clearContent();
   }
+
+  /**
+   * Submit `ADCINSERT "<path>" BLOCK "<name>"` through the one command funnel
+   * and refresh the inspected content index. A host refusal is shown verbatim
+   * from the next host status/command answer; nothing here fabricates success.
+   */
+  async function insertBlock(sourcePath: string, blockName: string): Promise<void> {
+    if (inserting || contentBusy) return;
+    const line = designCenterInsertCommand(sourcePath, blockName);
+    if (line === null) {
+      setInsertError(t('design_center.insert.invalid_name'));
+      return;
+    }
+    const status = shell.status as { readonly error?: unknown } | null;
+    insertBaseline.current = status !== null && typeof status.error === 'string' ? status.error : '';
+    insertWatch.current = true;
+    setInsertError('');
+    setInserting(true);
+    try {
+      await shell.submitCommand(line);
+      if (content !== null && content.path === sourcePath) {
+        await inspectContent(sourcePath, true);
+      }
+    } catch (reason) {
+      insertWatch.current = false;
+      setInsertError(reasonText(reason));
+    } finally {
+      setInserting(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!insertWatch.current) return;
+    const status = shell.status as { readonly error?: unknown } | null;
+    const statusError = status !== null && typeof status.error === 'string' ? status.error : '';
+    const result = shell.commandResult;
+    const resultError = result !== null && result !== undefined && result.kind === 'failed'
+      ? result.error
+      : '';
+    const current = statusError !== '' ? statusError : resultError;
+    if (current !== '' && current !== insertBaseline.current) {
+      insertWatch.current = false;
+      setInsertError(current);
+    }
+  }, [shell.status, shell.commandResult]);
 
   useEffect(() => {
     pathInputRef.current?.focus({ preventScroll: true });
@@ -218,6 +282,22 @@ export function DesignCenterPanel({
   const yes = t('design_center.content.yes');
   const no = t('design_center.content.no');
   const unavailable = t('design_center.size.unavailable');
+  const insertLine = content !== null && selectedBlock !== null
+    ? designCenterInsertCommand(content.path, selectedBlock)
+    : null;
+  const insertReady = contentPhase === 'ready' && content !== null && selectedBlock !== null
+    && insertLine !== null;
+  const canInsert = insertReady && insertLine !== null && !inserting && !contentBusy
+    && shell.canCommand(insertLine);
+  const insertTitle: string = canInsert && insertLine !== null
+    ? insertLine
+    : contentPhase !== 'ready' || content === null
+      ? t('design_center.insert.unavailable')
+      : selectedBlock === null
+        ? t('design_center.insert.select_block')
+        : insertLine === null
+          ? t('design_center.insert.invalid_name')
+          : t('design_center.insert.unavailable');
 
   return (
     <aside
@@ -234,6 +314,20 @@ export function DesignCenterPanel({
           {t('design_center.title')}
         </span>
         <div className="design-center__actions" role="group" aria-label={t('design_center.actions_label')}>
+          <button
+            type="button"
+            className="design-center__action"
+            data-testid="design-center-insert"
+            disabled={!canInsert}
+            title={insertTitle}
+            onClick={() => {
+              if (canInsert && content !== null && selectedBlock !== null) {
+                void insertBlock(content.path, selectedBlock);
+              }
+            }}
+          >
+            {t('design_center.action.insert')}
+          </button>
           {DESIGN_CENTER_PENDING_ACTIONS.map(action => (
             <button
               key={action.id}
@@ -422,6 +516,17 @@ export function DesignCenterPanel({
                   ) : null}
                 </div>
 
+                {inserting ? (
+                  <p className="design-center__status" role="status">{t('design_center.insert.inserting')}</p>
+                ) : null}
+
+                {insertError !== '' ? (
+                  <div className="design-center__error" role="alert" data-testid="design-center-insert-error">
+                    <p>{t('design_center.insert.failed')}</p>
+                    <pre className="design-center__reason">{insertError}</pre>
+                  </div>
+                ) : null}
+
                 {contentPhase === 'loading' ? (
                   <p className="design-center__status" role="status">{t('design_center.content.loading')}</p>
                 ) : null}
@@ -458,15 +563,44 @@ export function DesignCenterPanel({
                                 <tr>
                                   <th scope="col">{t('design_center.content.column.name')}</th>
                                   <th scope="col">{t('design_center.content.column.members')}</th>
+                                  <th scope="col">{t('design_center.content.column.action')}</th>
                                 </tr>
                               </thead>
                               <tbody>
-                                {content.blocks.map((block, index) => (
+                                {content.blocks.map((block, index) => {
+                                  const rowLine = designCenterInsertCommand(content.path, block.name);
+                                  const canInsertRow = rowLine !== null && !inserting && !contentBusy
+                                    && shell.canCommand(rowLine);
+                                  return (
                                   <tr key={`${block.name}:${index}`}>
-                                    <th scope="row">{block.name}</th>
+                                    <th scope="row">
+                                      <button
+                                        type="button"
+                                        className={selectedBlock === block.name
+                                          ? 'design-center__block is-selected'
+                                          : 'design-center__block'}
+                                        onClick={() => { setSelectedBlock(block.name); setInsertError(''); }}
+                                      >
+                                        {block.name}
+                                      </button>
+                                    </th>
                                     <td>{block.memberCount}</td>
+                                    <td>
+                                      <Button
+                                        type="button"
+                                        size="xs"
+                                        disabled={!canInsertRow}
+                                        title={rowLine === null
+                                          ? t('design_center.insert.invalid_name')
+                                          : t('design_center.insert.action')}
+                                        onClick={() => { void insertBlock(content.path, block.name); }}
+                                      >
+                                        {t('design_center.action.insert')}
+                                      </Button>
+                                    </td>
                                   </tr>
-                                ))}
+                                  );
+                                })}
                               </tbody>
                             </table>
                           )}

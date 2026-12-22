@@ -313,7 +313,7 @@ export const HOST_NAMES_HEAD: string[] = [
   // and the remaining file-lane refusals. All are canonical selectors of their
   // own; `-XREF`, `-ATTDEF`, `-ATTEDIT`, `-ATTEXT`, `-EATTEXT`, `-XBIND` and
   // `-ATTACH` are not aliases.
-  'ATTDISP', 'BATTMAN', 'BATTORDER', 'XREF', '-XREF', 'EXTERNALREFERENCES',
+  'ATTDISP', 'BATTMAN', 'BATTORDER', 'XREF', '-XREF', 'ADCINSERT', 'EXTERNALREFERENCES',
   'EXTERNALREFERENCESCLOSE', 'ATTDEF', '-ATTDEF', 'ATTEDIT', '-ATTEDIT',
   'ATTIPEDIT', 'ATTIN', 'ATTOUT', 'ATTEXT', '-ATTEXT', 'EATTEDIT', 'EATTEXT',
   '-EATTEXT', 'ATTREDEF', 'ATTSYNC', 'GATTE', 'XDATA', 'XBIND', '-XBIND',

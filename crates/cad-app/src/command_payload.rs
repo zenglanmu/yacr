@@ -987,14 +987,10 @@ pub enum CommandPayload {
     Mirror3D(Mirror3DInput),
     /// `ROTATE3D X|Y|Z <deg>`: rotate the selection about a world axis (Work-only).
     Rotate3D(Rotate3DInput),
-    /// `WELDCUTLIST <x> <y>`: one paper weldment cut-list table (Work-only).
-    WeldCutList(crate::PaperTableInput),
-    /// `SHEETLIST <x> <y>`: one paper sheet index (Work-only).
-    SheetList(crate::PaperTableInput),
-    /// `MATLIST <x> <y>`: one paper material list (Work-only).
-    MatList(crate::PaperTableInput),
-    /// `BIMTABLE <x> <y>`: one paper BIM component schedule (Work-only).
-    BimTable(crate::PaperTableInput),
+    /// One static paper table placement (`WELDCUTLIST`/`SHEETLIST`/`MATLIST`/`BIMTABLE`, Work-only).
+    PaperTable(PaperTablePayload),
+    /// `ADCINSERT <path> <kind> <name>`: copy one source block and its dependencies into the current drawing (Work-only).
+    DesignCenterInsert(DesignCenterInsertCommand),
     /// 3D primitive construction; see [`SolidPrimitiveCommand`].
     Solid(SolidPrimitiveCommand),
 }

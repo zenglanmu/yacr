@@ -169,6 +169,9 @@ impl ExtendedCommandId {
                 // text override (one transaction / one undo step), so it is a
                 // drawing write. DIMREASSOCIATE stays a payload-free report.
                 | Self::DimReassoc
+                // ADCINSERT copies a block definition and its dependencies into
+                // the current drawing (one transaction / one undo step).
+                | Self::AdcInsert
         )
     }
 }

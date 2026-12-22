@@ -119,6 +119,7 @@ mod view_arguments;
 pub mod wire;
 mod wire_types;
 mod xref_arguments;
+mod design_center_insert_arguments;
 mod ymodel_resources;
 mod zoom;
 use crate::protocol::ProbeInput;

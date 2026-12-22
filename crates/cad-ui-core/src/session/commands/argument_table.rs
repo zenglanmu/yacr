@@ -508,6 +508,9 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     // forms (the bare `-XREF` keeps its read-only report and never reaches the
     // argument dispatch).
     crate::session::xref_arguments::DASH_XREF_SELECTOR,
+    // `ADCINSERT <path> <kind> <name>`: build extension that copies one block
+    // definition and its dependencies from a user-named drawing.
+    crate::session::design_center_insert_arguments::ADCINSERT_SELECTOR,
     // The session-only vocabulary controls (2026-11-12): `UNDEFINE <name>`,
     // `REDEFINE <name>` and `ALIASEDIT ADD|REMOVE|LIST`. They carry no
     // `CommandId`; `CadSession` resolves and applies them before the command

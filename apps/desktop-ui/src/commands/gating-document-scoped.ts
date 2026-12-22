@@ -103,6 +103,7 @@ export const DOCUMENT_SCOPED_COMMANDS_HEAD: readonly string[] = Object.freeze([
   // is performed (the xref report reads import provenance already in the
   // database).
   'ATTDISP', 'BATTMAN', 'BATTORDER', '-XREF', 'ATTDEF', '-ATTDEF', 'ATTEDIT', '-ATTEDIT',
+  'ADCINSERT',
   'ATTIPEDIT', 'ATTIN', 'ATTOUT', 'ATTEXT', '-ATTEXT', 'EATTEDIT', 'EATTEXT',
   '-EATTEXT', 'ATTREDEF', 'ATTSYNC', 'GATTE', 'XDATA', 'XBIND', '-XBIND',
   'XATTACH', 'ATTACH', '-ATTACH', 'XOPEN',

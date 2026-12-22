@@ -1,5 +1,5 @@
 //! The `ExtendedCommandId::ALL` table, split out of `selectors.rs` for the size gate.
-use super::ExtendedCommandId;
+use super::{ActionRecorderCommandId, ExtendedCommandId};
 
 impl ExtendedCommandId {
     /// Every variant in declaration order (the vocabulary drift contract).
@@ -421,13 +421,14 @@ impl ExtendedCommandId {
         Self::Xclip,
         Self::PointCloudAttach,
         Self::DashPointCloudAttach,
-        Self::ActRecord,
-        Self::ActStop,
-        Self::DashActStop,
-        Self::ActUserInput,
-        Self::ActUserMessage,
-        Self::DashActUserMessage,
-        Self::ActManager,
+        Self::ActionRecorder(ActionRecorderCommandId::ActRecord),
+        Self::ActionRecorder(ActionRecorderCommandId::ActStop),
+        Self::ActionRecorder(ActionRecorderCommandId::DashActStop),
+        Self::ActionRecorder(ActionRecorderCommandId::ActUserInput),
+        Self::ActionRecorder(ActionRecorderCommandId::ActUserMessage),
+        Self::ActionRecorder(ActionRecorderCommandId::DashActUserMessage),
+        Self::ActionRecorder(ActionRecorderCommandId::ActManager),
+        Self::AdcInsert,
         Self::ExplodeAssembly,
     ];
 }

@@ -18,35 +18,30 @@ impl Application {
     pub(crate) fn extended_action_recorder_refusal(
         &mut self,
         command: &Command,
-        ext: ExtendedCommandId,
+        kind: ActionRecorderCommandId,
     ) -> CadResult<CommandOutcome> {
-        require_none_payload(command, ext.selector())?;
-        let reason = match ext {
-            ExtendedCommandId::ActRecord => {
+        require_none_payload(command, kind.selector())?;
+        let reason = match kind {
+            ActionRecorderCommandId::ActRecord => {
                 "actrecord.no_argument: ACTRECORD needs a typed macro name or `.json` path; the \
                  IPC form carries none and this build has no file dialog"
             }
-            ExtendedCommandId::ActStop | ExtendedCommandId::DashActStop => {
+            ActionRecorderCommandId::ActStop | ActionRecorderCommandId::DashActStop => {
                 "actstop.no_recording: ACTSTOP is a session command-line command; this IPC path \
                  holds no recorder state"
             }
-            ExtendedCommandId::ActUserInput => {
+            ActionRecorderCommandId::ActUserInput => {
                 "actuserinput.not_recording: ACTUSERINPUT records a pause only on the session \
                  command line while ACTRECORD is active"
             }
-            ExtendedCommandId::ActUserMessage | ExtendedCommandId::DashActUserMessage => {
+            ActionRecorderCommandId::ActUserMessage
+            | ActionRecorderCommandId::DashActUserMessage => {
                 "actusermessage.message: ACTUSERMESSAGE needs a typed non-empty message; the IPC \
                  form carries none"
             }
-            ExtendedCommandId::ActManager => {
+            ActionRecorderCommandId::ActManager => {
                 "actmanager.command_line: ACTMANAGER is the session command-line list/PLAY/DELETE; \
                  this IPC path holds no recorder state"
-            }
-            _ => {
-                return Err(CadError::InvalidInput(format!(
-                    "{}: not an action-recorder command",
-                    ext.selector()
-                )))
             }
         };
         Err(CadError::Unsupported(reason.to_string()))

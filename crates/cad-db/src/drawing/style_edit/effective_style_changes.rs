@@ -1,6 +1,39 @@
 #![allow(unused_imports, unused_macros)]
 use super::*;
 
+/// Count entities that reference a style in the **post-batch** entity view.
+///
+/// `entity_changes` is the combined write's entity batch (`None` = deleted,
+/// `Some` = inserted/replaced); a `None` context keeps the pre-batch view used
+/// by table-only writes. One batch that deletes a copied block's members and the
+/// style those members created must not report the style as still in use.
+fn final_entity_count(
+    db: &DrawingDatabase,
+    entity_changes: Option<&[(cad_domain::EntityId, Option<crate::entity::DbEntity>)]>,
+    predicate: impl Fn(&SemanticGeometry) -> bool,
+) -> usize {
+    let Some(changes) = entity_changes else {
+        return db
+            .entities
+            .values()
+            .filter(|entity| predicate(&entity.geometry))
+            .count();
+    };
+    let changed: std::collections::BTreeSet<cad_domain::EntityId> =
+        changes.iter().map(|(id, _)| *id).collect();
+    let surviving = db
+        .entities
+        .values()
+        .filter(|entity| !changed.contains(&entity.id) && predicate(&entity.geometry))
+        .count();
+    let staged = changes
+        .iter()
+        .filter_map(|(_, change)| change.as_ref())
+        .filter(|entity| predicate(&entity.geometry))
+        .count();
+    surviving + staged
+}
+
 /// Drop the style-table patches that stage the stored row unchanged.
 ///
 /// The comparison uses the **stored** normalisation (`id` forced to the patch
@@ -193,6 +226,9 @@ pub(crate) fn validate_name_set(
 pub(crate) fn validate_style_batch(
     db: &DrawingDatabase,
     rows: &[(StyleId, Option<Style>)],
+    dim_styles: &[(DimStyleId, Option<DimStyle>)],
+    mleader_styles: &[(MLeaderStyleId, Option<MLeaderStyle>)],
+    entity_changes: Option<&[(cad_domain::EntityId, Option<crate::entity::DbEntity>)]>,
 ) -> CadResult<()> {
     let staged_ids = validate_patch_shape("style", rows, |id, row: &Style| row.id == *id)?;
     let mut existing = Vec::new();
@@ -230,11 +266,9 @@ pub(crate) fn validate_style_batch(
                 "style.unknown_id: cannot delete text style {id:?}; it does not exist"
             ))
         })?;
-        let entities = db
-            .entities
-            .values()
-            .filter(|entity| entity_uses_text_style(&entity.geometry, *id))
-            .count();
+        let entities = final_entity_count(db, entity_changes, |geometry| {
+            entity_uses_text_style(geometry, *id)
+        });
         if entities > 0 {
             return Err(CadError::InvalidInput(format!(
                 "style.in_use: text style '{}' ({}) is still referenced by {entities} entit{}; \
@@ -244,15 +278,38 @@ pub(crate) fn validate_style_batch(
                 if entities == 1 { "y" } else { "ies" }
             )));
         }
-        let named = db
-            .dim_styles
-            .values()
-            .filter(|style| style.text_style_name.eq_ignore_ascii_case(row.name.trim()))
-            .count()
-            + db.mleader_styles
-                .values()
-                .filter(|style| style.text_style_name.eq_ignore_ascii_case(row.name.trim()))
-                .count();
+        let style_name = row.name.trim();
+        let mut named_dim = 0usize;
+        for (dim_id, stored) in db.dim_styles.iter() {
+            let final_row = match dim_styles
+                .iter()
+                .position(|(changed, _)| changed == dim_id)
+            {
+                Some(index) => dim_styles[index].1.as_ref(),
+                None => Some(stored),
+            };
+            if final_row.is_some_and(|style| {
+                style.text_style_name.eq_ignore_ascii_case(style_name)
+            }) {
+                named_dim += 1;
+            }
+        }
+        let mut named_mleader = 0usize;
+        for (leader_id, stored) in db.mleader_styles.iter() {
+            let final_row = match mleader_styles
+                .iter()
+                .position(|(changed, _)| changed == leader_id)
+            {
+                Some(index) => mleader_styles[index].1.as_ref(),
+                None => Some(stored),
+            };
+            if final_row.is_some_and(|style| {
+                style.text_style_name.eq_ignore_ascii_case(style_name)
+            }) {
+                named_mleader += 1;
+            }
+        }
+        let named = named_dim + named_mleader;
         if named > 0 {
             return Err(CadError::InvalidInput(format!(
                 "style.in_use: text style '{}' ({}) is the DIMTXSTY/lead-style reference of \
@@ -266,6 +323,7 @@ pub(crate) fn validate_style_batch(
 pub(crate) fn validate_dim_style_batch(
     db: &DrawingDatabase,
     rows: &[(DimStyleId, Option<DimStyle>)],
+    entity_changes: Option<&[(cad_domain::EntityId, Option<crate::entity::DbEntity>)]>,
 ) -> CadResult<()> {
     let staged_ids = validate_patch_shape("dimstyle", rows, |id, row: &DimStyle| row.id == *id)?;
     let mut existing = Vec::new();
@@ -308,16 +366,12 @@ pub(crate) fn validate_dim_style_batch(
         if stored.name == row.name.trim() {
             continue;
         }
-        let referencing = db
-            .entities
-            .values()
-            .filter(|entity| match &entity.geometry {
-                SemanticGeometry::Dimension(dimension) => dimension
-                    .style_name()
-                    .eq_ignore_ascii_case(stored.name.trim()),
-                _ => false,
-            })
-            .count();
+        let referencing = final_entity_count(db, entity_changes, |geometry| match geometry {
+            SemanticGeometry::Dimension(dimension) => dimension
+                .style_name()
+                .eq_ignore_ascii_case(stored.name.trim()),
+            _ => false,
+        });
         if referencing > 0 {
             return Err(CadError::InvalidInput(format!(
                 "dimstyle.in_use: dimension style '{}' ({}) is named by {referencing} \
@@ -342,16 +396,12 @@ pub(crate) fn validate_dim_style_batch(
                  the style dimension creation resolves and cannot be deleted"
             )));
         }
-        let referencing = db
-            .entities
-            .values()
-            .filter(|entity| match &entity.geometry {
-                SemanticGeometry::Dimension(dimension) => {
-                    dimension.style_name().eq_ignore_ascii_case(row.name.trim())
-                }
-                _ => false,
-            })
-            .count();
+        let referencing = final_entity_count(db, entity_changes, |geometry| match geometry {
+            SemanticGeometry::Dimension(dimension) => {
+                dimension.style_name().eq_ignore_ascii_case(row.name.trim())
+            }
+            _ => false,
+        });
         if referencing > 0 {
             return Err(CadError::InvalidInput(format!(
                 "dimstyle.in_use: dimension style '{}' ({}) is still referenced by {referencing} \

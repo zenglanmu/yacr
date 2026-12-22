@@ -24,6 +24,7 @@ import {
   designCenterFlagText,
   designCenterHexColor,
   designCenterHistorySnapshot,
+  designCenterInsertCommand,
   designCenterNavigatePath,
   joinDesignCenterPath,
   parseDesignCenterContentAnswer,
@@ -49,7 +50,9 @@ import {
   isSupportedCommand,
   setCommandCatalog,
 } from '../src/commands/commands.ts';
-import { DOCUMENT_SCOPED_COMMANDS, LOCAL_CHROME_COMMANDS } from '../src/commands/gating.ts';
+import {
+  ARGUMENT_COMMANDS, DOCUMENT_SCOPED_COMMANDS, LOCAL_CHROME_COMMANDS,
+} from '../src/commands/gating.ts';
 import { COMMAND_CATALOG } from '../src/commands/catalog.ts';
 import { REFUSAL_COMMAND_CATALOG } from '../src/commands/catalog-refusals.ts';
 import {
@@ -263,7 +266,7 @@ test('sorting, path joining and display helpers keep only real values', () => {
   );
   assert.deepEqual(
     DESIGN_CENTER_PENDING_ACTIONS.map(item => item.id),
-    ['insert', 'redefine', 'search', 'favorites'],
+    ['redefine', 'search', 'favorites'],
   );
 });
 
@@ -363,7 +366,8 @@ test('the panel reads the host folder, shows refusals verbatim and keeps pending
   assert.ok(panel.includes('readDesignCenterFolder(invoke, trimmed)'));
   assert.equal(panel.includes('cad_command'), false, 'the browser never reaches the router');
   assert.equal(panel.includes('queueCadCommand'), false);
-  assert.equal(panel.includes('submitCommand'), false);
+  assert.ok(panel.includes('shell.submitCommand(line)'), 'Insert uses the one command funnel');
+  assert.ok(panel.includes('design_center.insert.failed'), 'Insert shows the host refusal verbatim');
   assert.equal(panel.includes('@tauri-apps'), false);
   assert.equal(panel.includes('fetch('), false);
   assert.equal(panel.includes("from 'node:fs'"), false);
@@ -629,6 +633,15 @@ test('the panel inspects a selected file read-only and keeps pending features di
   assert.ok(panel.includes('design_center.content.linetypes'));
   assert.ok(panel.includes('design_center.content.text_styles'));
   assert.ok(panel.includes('design_center.content.dim_styles'));
+  assert.ok(panel.includes('designCenterInsertCommand(content.path, block.name)'));
+  assert.ok(panel.includes('data-testid="design-center-insert"'));
+  assert.ok(panel.includes('disabled={!canInsert}'));
+  assert.ok(panel.includes('shell.canCommand(insertLine)'));
+  assert.ok(panel.includes('design_center.insert.select_block'));
+  assert.ok(panel.includes('design_center.insert.unavailable'));
+  assert.ok(panel.includes('design_center.insert.action'));
+  assert.ok(panel.includes('data-testid="design-center-insert-error"'));
+  assert.ok(panel.includes('design_center.content.column.action'));
   assert.ok(panel.includes('data-testid="design-center-content"'));
   assert.ok(panel.includes('design_center.content.format'));
   assert.equal(panel.includes('cad_command'), false, 'the content read never reaches the router');
@@ -673,6 +686,7 @@ test('the content catalog keys exist in both languages with matching placeholder
     'design_center.content.empty.dim_styles',
     'design_center.content.column.name',
     'design_center.content.column.members',
+    'design_center.content.column.action',
     'design_center.content.column.visible',
     'design_center.content.column.locked',
     'design_center.content.column.color',
@@ -689,6 +703,12 @@ test('the content catalog keys exist in both languages with matching placeholder
     'design_center.content.yes',
     'design_center.content.no',
     'design_center.content.continuous',
+    'design_center.insert.action',
+    'design_center.insert.failed',
+    'design_center.insert.inserting',
+    'design_center.insert.invalid_name',
+    'design_center.insert.select_block',
+    'design_center.insert.unavailable',
   ];
   const placeholder = /(?<!\\)\{([A-Za-z_][A-Za-z0-9_]*)\}/g;
   for (const key of keys) {
@@ -704,4 +724,37 @@ test('the content catalog keys exist in both languages with matching placeholder
       assert.equal(/2024/.test(text), false, `${locale} ${key} must not name a release year`);
     }
   }
+});
+
+test('the block Insert action is wired for blocks only and keeps pending actions disabled', async () => {
+  const model = await readModule('tools/design-center.ts');
+  const panel = await readModule('components/DesignCenterPanel.tsx');
+  const text = await readModule('commands/command-text.ts');
+  assert.deepEqual(
+    DESIGN_CENTER_PENDING_ACTIONS.map(action => action.id),
+    ['redefine', 'search', 'favorites'],
+    'Insert is no longer a pending action; Redefine/Search/Favorites stay disabled',
+  );
+  assert.equal(DESIGN_CENTER_PENDING_ACTIONS.length, 3);
+  assert.equal(
+    designCenterInsertCommand('/work/My Drawings/plan.dwg', 'TITLE BLOCK'),
+    'ADCINSERT "/work/My Drawings/plan.dwg" BLOCK "TITLE BLOCK"',
+  );
+  assert.equal(designCenterInsertCommand('/work/plan.dwg', 'BAD"NAME'), null);
+  assert.equal(designCenterInsertCommand('/work/plan.dwg', 'bad\nname'), null);
+  assert.equal(designCenterInsertCommand('', 'TITLE'), null);
+  assert.equal(designCenterInsertCommand('/work/plan.dwg', ''), null);
+  assert.ok(ARGUMENT_COMMANDS.ADCINSERT.parse('"/work/My Drawings/plan.dwg" BLOCK "TITLE BLOCK"'));
+  assert.ok(ARGUMENT_COMMANDS.ADCINSERT.parse('/work/plan.dwg layer WALLS'));
+  assert.equal(ARGUMENT_COMMANDS.ADCINSERT.parse('/work/plan.dwg BLOCK'), false);
+  assert.equal(ARGUMENT_COMMANDS.ADCINSERT.parse('/work/plan.dwg BLOCK TITLE EXTRA'), false);
+  assert.equal(ARGUMENT_COMMANDS.ADCINSERT.parse('/work/plan.dwg BLOCK ""'), false);
+  assert.ok(text.includes('ADCINSERT: () => true'), 'path/name keep their typed case');
+  assert.ok(model.includes('ADCINSERT "${cleanPath}" BLOCK "${cleanName}"'));
+  assert.ok(panel.includes('DESIGN_CENTER_PENDING_ACTIONS.map'));
+  assert.ok(panel.includes('shell.submitCommand(line)'));
+  assert.equal(panel.includes('BEDIT'), false);
+  assert.equal(panel.includes('BLOCKICON'), false);
+  assert.equal(panel.includes('cad_insert'), false);
+  assert.equal(CJK.test(panel), false);
 });

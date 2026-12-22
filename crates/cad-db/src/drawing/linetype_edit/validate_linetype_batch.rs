@@ -11,6 +11,8 @@ use super::*;
 pub(crate) fn validate_linetype_batch(
     db: &DrawingDatabase,
     rows: &[(LinetypeId, Option<LineType>)],
+    layer_changes: &[(cad_domain::LayerId, Option<crate::drawing::LayerRow>)],
+    entity_changes: &[(cad_domain::EntityId, Option<crate::entity::DbEntity>)],
 ) -> CadResult<BTreeSet<LinetypeId>> {
     let mut seen = BTreeSet::new();
     let mut staged = BTreeSet::new();
@@ -41,15 +43,32 @@ pub(crate) fn validate_linetype_batch(
                      stored attributes, so it cannot be deleted"
                 )));
             }
-            let layers = db
-                .layer_attributes
-                .values()
-                .filter(|attributes| attributes.linetype.eq_ignore_ascii_case(stored.name.trim()))
-                .count();
+            // In-use is judged against the **post-batch** layer/entity view:
+            // one disposed batch may delete a copied layer and member entities
+            // together with the linetype they referenced, and undo must not be
+            // refused because the pre-batch rows still name it.
+            let mut layers = 0usize;
+            for (layer_id, _) in db.layers.iter() {
+                let linetype_name: Option<&str> =
+                    match layer_changes.iter().find(|(changed, _)| changed == layer_id) {
+                        Some((_, None)) => continue,
+                        Some((_, Some(row))) => Some(row.attributes.linetype.as_str()),
+                        None => db.layer_attributes.get(layer_id).map(|row| row.linetype.as_str()),
+                    };
+                let linetype_name = linetype_name.unwrap_or("Continuous");
+                if linetype_name.eq_ignore_ascii_case(stored.name.trim()) {
+                    layers += 1;
+                }
+            }
+            let removed_entities: BTreeSet<cad_domain::EntityId> = entity_changes
+                .iter()
+                .filter_map(|(id, change)| change.is_none().then_some(*id))
+                .collect();
             let entities = db
                 .render_attributes
-                .values()
-                .filter(|attributes| {
+                .iter()
+                .filter(|(id, _)| !removed_entities.contains(id))
+                .filter(|(_, attributes)| {
                     matches!(
                         &attributes.linetype,
                         EntityLineType::Explicit { name, .. }

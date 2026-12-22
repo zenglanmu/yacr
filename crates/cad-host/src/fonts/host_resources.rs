@@ -136,6 +136,18 @@ pub trait HostResources {
         let _ = core;
         None
     }
+
+    /// The bounded user-named drawing reader for the `ADCINSERT` build command.
+    ///
+    /// The default is `None`: a runtime with no filesystem (the browser) refuses
+    /// the command as `adcinsert.no-file-access`, never as a missing file. Native
+    /// strategies provide a reader with the same regular-file and size bound as
+    /// the DesignCenter content read; the command layer never opens a file itself.
+    fn design_center_insert_source(
+        &self,
+    ) -> Option<Arc<dyn cad_app::DesignCenterFileSource>> {
+        None
+    }
 }
 /// The host status key for a font/image installation failure.
 ///
@@ -532,5 +544,59 @@ impl HostResources for DesktopResources {
             max_depth: cad_resources::ResourceLimits::default().max_xref_depth,
             total_bytes_budget: 128 * 1024 * 1024,
         }))
+    }
+
+    /// Bounded user-named drawing reader for `ADCINSERT`.
+    ///
+    /// The user names the source file in the typed command, so the read is the
+    /// exact path as given (no xref root containment): a regular file within the
+    /// caller's byte bound, refused by name otherwise.
+    fn design_center_insert_source(
+        &self,
+    ) -> Option<Arc<dyn cad_app::DesignCenterFileSource>> {
+        Some(Arc::new(DesktopDesignCenterSource))
+    }
+}
+
+/// Native reader behind [`DesktopResources::design_center_insert_source`].
+#[cfg(not(target_arch = "wasm32"))]
+struct DesktopDesignCenterSource;
+
+#[cfg(not(target_arch = "wasm32"))]
+impl cad_app::DesignCenterFileSource for DesktopDesignCenterSource {
+    fn read(
+        &self,
+        path: &Path,
+        max_bytes: u64,
+    ) -> Result<Option<Arc<[u8]>>, cad_app::DesignCenterFileError> {
+        let metadata = std::fs::metadata(path).map_err(|error| {
+            if error.kind() == std::io::ErrorKind::NotFound {
+                cad_app::DesignCenterFileError::Missing(format!("no such file: {}", path.display()))
+            } else {
+                cad_app::DesignCenterFileError::Unreadable(format!(
+                    "metadata failed for {}: {error}",
+                    path.display()
+                ))
+            }
+        })?;
+        if !metadata.is_file() {
+            return Err(cad_app::DesignCenterFileError::Unreadable(format!(
+                "not a regular file: {}",
+                path.display()
+            )));
+        }
+        if metadata.len() > max_bytes {
+            return Err(cad_app::DesignCenterFileError::TooLarge {
+                size: metadata.len(),
+                limit: max_bytes,
+            });
+        }
+        let bytes = std::fs::read(path).map_err(|error| {
+            cad_app::DesignCenterFileError::Unreadable(format!(
+                "read failed for {}: {error}",
+                path.display()
+            ))
+        })?;
+        Ok(Some(Arc::from(bytes.into_boxed_slice())))
     }
 }

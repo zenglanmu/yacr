@@ -2,7 +2,9 @@
 mod refusal_names;
 mod selectors;
 mod selectors_all;
+mod action_recorder;
 
+pub use action_recorder::ActionRecorderCommandId;
 pub use refusal_names::RefusalId;
 
 /// One extended command (payload-free or host-built).
@@ -970,24 +972,14 @@ pub enum ExtendedCommandId {
     /// `-POINTCLOUDATTACH`: the command-line spelling of `POINTCLOUDATTACH`.
     DashPointCloudAttach,
 
-    // ADR-0056 (2026-11-24): the action recorder's seven command-line names.
-    // Their state, macro file and playback live in `cad-ui-core`'s session
-    // (`session::action_recorder`); the application entries below only refuse
-    // the typed-payload/IPC forms that carry no command-line text.
-    /// `ACTRECORD [<name-or-path>]`: start recording successful typed commands.
-    ActRecord,
-    /// `ACTSTOP [<path.json>]`: stop and write the recorded macro.
-    ActStop,
-    /// `-ACTSTOP [<path.json>]`: the command-line spelling of `ACTSTOP`.
-    DashActStop,
-    /// `ACTUSERINPUT [<message>]`: record an input-pause step.
-    ActUserInput,
-    /// `ACTUSERMESSAGE <text>`: record a user-message step.
-    ActUserMessage,
-    /// `-ACTUSERMESSAGE <text>`: the command-line spelling of `ACTUSERMESSAGE`.
-    DashActUserMessage,
-    /// `ACTMANAGER [LIST|PLAY <name>|DELETE <name>|CONTINUE]`: manage macros.
-    ActManager,
+    // ADR-0056 (2026-11-24): the action recorder's seven command-line names
+    // live in the semantic submodule `ActionRecorderCommandId`.
+    /// The action-recorder command-line selectors.
+    ActionRecorder(ActionRecorderCommandId),
+    /// `ADCINSERT <path> <kind> <name>` (Work-only): copy one ordinary block
+    /// definition and its dependencies from a user-named drawing into the
+    /// current drawing in one transaction. Contract: `crate::design_center_insert`.
+    AdcInsert,
     // Waves 17-24: 197 named refusals (action macros, palettes, hyperlinks, LISP,
     // lights/materials/constraints, data extraction, DWF/DGN, markup, GIS, compare,
     // sheet sets); selectors/reasons live in `refusal_names.rs`, all Viewer-legal.

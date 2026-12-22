@@ -4,7 +4,7 @@ pub use ids::CommandId;
 mod capabilities;
 mod extended;
 mod mode;
-pub use extended::{ExtendedCommandId, RefusalId};
+pub use extended::{ActionRecorderCommandId, ExtendedCommandId, RefusalId};
 pub use mode::AppMode;
 
 pub mod annot_batch;

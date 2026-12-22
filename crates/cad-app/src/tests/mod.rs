@@ -349,6 +349,7 @@ mod view_set;
 mod view_camera;
 mod view_zoom_floor;
 mod xref_attach;
+mod design_center_insert;
 mod xref_bind;
 mod xref_detach;
 mod xref_insert;

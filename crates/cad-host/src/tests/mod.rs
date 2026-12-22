@@ -24,6 +24,7 @@ mod capture_candidate;
 mod chamfer_edge;
 mod compat;
 mod design_center_folder;
+mod design_center_insert_source;
 mod display_modes;
 mod document_lifecycle;
 mod dyn_lock;

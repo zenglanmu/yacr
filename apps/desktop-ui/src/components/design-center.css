@@ -334,3 +334,22 @@
   border: 1px solid var(--line-soft);
   border-radius: var(--radius);
 }
+
+.design-center__block {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.design-center__block:hover {
+  text-decoration: underline;
+}
+
+.design-center__block.is-selected {
+  color: var(--accent);
+  font-weight: 600;
+}
