@@ -192,12 +192,15 @@ test('the Entity Info panel renders the official structure and honest states', a
   assert.match(source, /concept\.entity_info\.empty/);
   assert.match(source, /concept\.entity_info\.no_rows/);
   assert.match(source, /concept\.entity_info\.controls_empty/);
-  // Field boxes are display-only disabled inputs; toggles stay disabled with a neutral title.
+  // The Tag field is the real editor; the other official fields stay display-only
+  // disabled inputs and the toggles stay disabled with a neutral title.
+  assert.match(source, /field\.id === 'tag'/);
+  assert.match(source, /entityInfoTagField\(selection\.rows, layersState\)/);
   assert.match(source, /readOnly[\s\S]*disabled[\s\S]*aria-disabled="true"[\s\S]*title=\{title\}/);
   assert.match(source, /className="concept-entityinfo__toggle"[\s\S]*disabled[\s\S]*aria-disabled="true"/);
   assert.match(source, /TOGGLE_ICONS\.map/);
   assert.match(source, /t\('concept\.entity_info\.control_unavailable'\)/);
-  // The one edit route stays the existing Properties action; no new IPC is added.
+  // The Properties action stays available alongside the Tag edit; no new IPC is added.
   assert.match(source, /shell\.runAction\('properties'\)/);
   assert.doesNotMatch(source, /invoke\(/);
   // No hardcoded copy or reference-brand/development wording in the component.

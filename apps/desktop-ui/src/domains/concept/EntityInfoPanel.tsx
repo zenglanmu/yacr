@@ -2,16 +2,23 @@
 // Info / Controls tabs, a left preview tile with the mapped official fields on
 // the right, and the remaining real selection rows in a scrollable list.
 //
-// Every value comes from the host's validated selection block. Fields the host
-// did not report render as empty disabled boxes with a neutral title; controls
-// without a real command stay disabled instead of showing made-up values. The
-// existing Properties action remains the one edit route.
-import React, { useId, useRef, useState } from 'react';
+// Every value comes from the host's validated selection block. The Tag field is
+// a real editor: its choice list is the host's layer table (read through this
+// panel's own layers store), its current value is the selection's `layer` row,
+// and a pick queues the existing selection-property write with the bare layer
+// name. Other official fields stay read-only placeholders when the host does
+// not deliver a writable row; controls without a real command stay disabled.
+import React, { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { useI18n, useShell } from '../../context.ts';
 import { Icon } from '../../icons.tsx';
 import type { IconName } from '../../icons.tsx';
+import { invoke } from '../../host/invoke.ts';
+import { createLayersStore } from '../../layers/layers.ts';
+import type { LayersStore } from '../../layers/layers.ts';
 import {
   ENTITY_INFO_TABS,
+  ENTITY_INFO_TAG_CONFIRM_MS,
+  ENTITY_INFO_TAG_CONFIRM_POLLS,
   entityInfoAttributes,
   entityInfoFieldTitleKey,
   entityInfoFields,
@@ -19,8 +26,18 @@ import {
   entityInfoSummary,
   entityInfoTabForKey,
   entityInfoTabLabelKey,
+  entityInfoTagErrorReason,
+  entityInfoTagFailureText,
+  entityInfoTagField,
+  entityInfoTagMessageKey,
+  entityInfoTagSettlement,
+  entityInfoTagStatusError,
 } from './entity-info.ts';
-import type { EntityInfoTab } from './entity-info.ts';
+import type {
+  EntityInfoTagFailure,
+  EntityInfoTagWrite,
+  EntityInfoTab,
+} from './entity-info.ts';
 import './concept-entity-info.css';
 
 const EMPTY_VALUE = '\u2014';
@@ -29,14 +46,74 @@ const EMPTY_VALUE = '\u2014';
 // real visibility / lock / shadow switches for the selection.
 const TOGGLE_ICONS: readonly IconName[] = ['eye', 'lock', 'sun', 'view'];
 
+let entityInfoLayers: LayersStore | null = null;
+
+/** The Entity Info panel's own host-backed layer store (separate from Tags). */
+export function entityInfoLayersStore(): LayersStore {
+  if (entityInfoLayers === null) entityInfoLayers = createLayersStore(invoke);
+  return entityInfoLayers;
+}
+
+function tagWriteKey(write: EntityInfoTagWrite | null): string | null {
+  if (write === null) return null;
+  return `${write.documentLabel ?? ''}\u0000${write.selectionKey ?? ''}\u0000${write.target}`;
+}
+
 export function EntityInfoPanel() {
   const { t } = useI18n();
   const shell = useShell();
   const [tab, setTab] = useState<EntityInfoTab>('info');
   const baseId = useId();
   const tabRefs = useRef<Record<EntityInfoTab, HTMLButtonElement | null>>({ info: null, controls: null });
+  const store = entityInfoLayersStore();
+  const layersState = useSyncExternalStore(store.subscribe, store.getState);
+  const [tagWrite, setTagWrite] = useState<EntityInfoTagWrite | null>(null);
+  const [tagFailure, setTagFailure] = useState<EntityInfoTagFailure | null>(null);
   const documentLabel = shell.status?.documentLabel ?? null;
   const selection = shell.status?.selection;
+  const selectionKey = typeof shell.status?.selectionKey === 'string' ? shell.status.selectionKey : null;
+  const identityRef = useRef({ documentLabel, selectionKey });
+  const tagWriteRef = useRef<EntityInfoTagWrite | null>(null);
+  identityRef.current = { documentLabel, selectionKey };
+  tagWriteRef.current = tagWrite;
+  const activeTagWriteKey = tagWriteKey(tagWrite);
+
+  useEffect(() => {
+    if (documentLabel !== null) void store.load();
+  }, [store, documentLabel]);
+
+  useEffect(() => {
+    if (tagWrite === null) return;
+    const settlement = entityInfoTagSettlement(
+      tagWrite,
+      {
+        documentLabel,
+        selectionKey,
+        rows: selection?.rows ?? [],
+        error: shell.status?.error ?? null,
+      },
+      ENTITY_INFO_TAG_CONFIRM_POLLS,
+    );
+    if (settlement.kind === 'waiting') {
+      setTagWrite({ ...tagWrite, polls: tagWrite.polls + 1 });
+      return;
+    }
+    setTagWrite(null);
+    if (settlement.kind === 'confirmed') setTagFailure(null);
+    else if (settlement.kind === 'refused') setTagFailure({ kind: 'host', reason: settlement.reason });
+    else if (settlement.kind === 'unconfirmed') setTagFailure({ kind: 'unconfirmed' });
+  }, [shell.status]);
+
+  useEffect(() => {
+    if (activeTagWriteKey === null) return;
+    const timer = setTimeout(() => {
+      const current = tagWriteRef.current;
+      if (current === null || tagWriteKey(current) !== activeTagWriteKey) return;
+      setTagWrite(null);
+      setTagFailure({ kind: 'unconfirmed' });
+    }, ENTITY_INFO_TAG_CONFIRM_MS);
+    return () => { clearTimeout(timer); };
+  }, [activeTagWriteKey]);
 
   if (documentLabel === null) {
     return <p className="concept-entityinfo__empty">{t('concept.entity_info.no_document')}</p>;
@@ -56,6 +133,52 @@ export function EntityInfoPanel() {
     count: t('concept.entity_info.count', { count: summary.count }),
   });
   const hasRows = selection.rows.length > 0;
+
+  const tag = entityInfoTagField(selection.rows, layersState);
+  const tagBusy = tagWrite !== null;
+  const tagReason = tag.readError ?? '';
+  const localizeTag = (key: string | null): string | null => {
+    if (key === null) return null;
+    return key === 'concept.entity_info.tag_read_failed'
+      ? t(key, { reason: tagReason })
+      : t(key);
+  };
+  const tagTitle = tagBusy
+    ? t('concept.entity_info.tag_busy')
+    : tag.editable
+      ? tag.display ?? undefined
+      : localizeTag(tag.titleKey) ?? tag.display ?? undefined;
+  const tagMessage = tag.readError !== null
+    ? t('concept.entity_info.tag_read_failed', { reason: tag.readError })
+    : localizeTag(entityInfoTagMessageKey(tag.status));
+  const tagFailureMessage = entityInfoTagFailureText(t, tagFailure);
+  const tagSwatch = tag.choices.find(option => option.name === tag.current)?.color ?? null;
+
+  const scheduleTagWrite = async (name: string) => {
+    if (documentLabel === null || tagWrite !== null || !tag.editable) return;
+    if (name === '' || name === tag.current) return;
+    const started = { documentLabel, selectionKey };
+    const errorAtStart = entityInfoTagStatusError(shell.status?.error ?? null);
+    setTagFailure(null);
+    setTagWrite({ target: name, documentLabel, selectionKey, errorAtStart, polls: 0 });
+    let result: { readonly kind?: unknown; readonly code?: unknown } | null = null;
+    try {
+      result = (await shell.applySelectedProperty('layer', name)) as {
+        readonly kind?: unknown;
+        readonly code?: unknown;
+      };
+    } catch (error) {
+      result = { kind: 'refused', code: entityInfoTagErrorReason(error) };
+    }
+    const identity = identityRef.current;
+    if (identity.documentLabel !== started.documentLabel || identity.selectionKey !== started.selectionKey) return;
+    if (result?.kind === 'accepted') return;
+    const reason = result?.kind === 'refused' && typeof result.code === 'string' && result.code.trim() !== ''
+      ? result.code.trim()
+      : 'property.write_failed';
+    setTagWrite(null);
+    setTagFailure({ kind: 'host', reason });
+  };
 
   const onTabKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
     const next = entityInfoTabForKey(tab, event.key);
@@ -114,6 +237,65 @@ export function EntityInfoPanel() {
                 </div>
                 <div className="concept-entityinfo__fields">
                   {fields.map(field => {
+                    if (field.id === 'tag') {
+                      const tagDisabled = !tag.editable || tagBusy;
+                      return (
+                        <div key={field.id} className="concept-entityinfo__tag-field">
+                          <label className="concept-entityinfo__row">
+                            <span className="concept-entityinfo__label">{t(field.labelKey)}</span>
+                            <span className="concept-entityinfo__tag-control">
+                              {tagSwatch !== null ? (
+                                <span
+                                  className="concept-entityinfo__tag-swatch"
+                                  style={{ background: tagSwatch }}
+                                  title={tagSwatch}
+                                  aria-hidden="true"
+                                />
+                              ) : null}
+                              <select
+                                id={`${baseId}-tag`}
+                                className={`concept-entityinfo__field concept-entityinfo__tag${tag.current === null ? ' is-empty' : ''}`}
+                                value={tag.current ?? ''}
+                                disabled={tagDisabled}
+                                aria-disabled={tagDisabled ? 'true' : undefined}
+                                aria-busy={tagBusy ? 'true' : undefined}
+                                aria-label={t(field.labelKey)}
+                                title={tagTitle}
+                                onChange={event => { void scheduleTagWrite(event.currentTarget.value); }}
+                              >
+                                {tag.current === null ? <option value="">{EMPTY_VALUE}</option> : null}
+                                {tag.choices.map(option => (
+                                  <option key={option.name} value={option.name}>{option.name}</option>
+                                ))}
+                              </select>
+                            </span>
+                          </label>
+                          {tagMessage !== null ? (
+                            <p className="concept-entityinfo__tag-message">
+                              {tagMessage}
+                              {tag.readError !== null || tag.status === 'read_failed' || tag.status === 'waiting' ? (
+                                <button
+                                  type="button"
+                                  className="concept-entityinfo__tag-retry"
+                                  onClick={() => { void store.load(); }}
+                                >
+                                  {t('concept.entity_info.tag_retry')}
+                                </button>
+                              ) : null}
+                            </p>
+                          ) : null}
+                          {tagFailureMessage !== null ? (
+                            <p
+                              className="concept-entityinfo__tag-message is-error"
+                              role="alert"
+                              title={tagFailure?.reason ?? undefined}
+                            >
+                              {tagFailureMessage}
+                            </p>
+                          ) : null}
+                        </div>
+                      );
+                    }
                     const empty = field.state !== 'value';
                     const title = field.state === 'value'
                       ? field.value ?? undefined

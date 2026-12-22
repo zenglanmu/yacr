@@ -141,6 +141,54 @@
   color: var(--text-muted);
   -webkit-text-fill-color: var(--text-muted);
 }
+.concept-entityinfo__tag-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.concept-entityinfo__tag-control {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.concept-entityinfo__tag {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.concept-entityinfo__tag:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -1px;
+}
+.concept-entityinfo__tag-swatch {
+  flex: 0 0 12px;
+  width: 12px;
+  height: 12px;
+  box-sizing: border-box;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+}
+.concept-entityinfo__tag-message {
+  margin: -2px 0 0 74px;
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.concept-entityinfo__tag-message.is-error { color: var(--danger); }
+.concept-entityinfo__tag-retry {
+  margin-left: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--focus);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.concept-entityinfo__tag-retry:hover { color: var(--text); }
 .concept-entityinfo__toggles {
   display: flex;
   align-items: center;
@@ -257,6 +305,38 @@
   background: #f1f2f4;
   color: #a1a3a5;
   -webkit-text-fill-color: #a1a3a5;
+}
+.concept-tray--default .concept-tray__body .concept-entityinfo__tag {
+  height: 22px;
+  min-height: 22px;
+  border-color: #a7a9ad;
+  border-radius: 2px;
+  background: #fdfdfd;
+  color: #2e3137;
+  font-size: 12px;
+}
+.concept-tray--default .concept-tray__body .concept-entityinfo__tag:disabled {
+  opacity: 1;
+  background: #fdfdfd;
+  color: #2e3137;
+  -webkit-text-fill-color: #2e3137;
+}
+.concept-tray--default .concept-tray__body .concept-entityinfo__tag.is-empty:disabled {
+  background: #f1f2f4;
+  color: #a1a3a5;
+  -webkit-text-fill-color: #a1a3a5;
+}
+.concept-tray--default .concept-tray__body .concept-entityinfo__tag-swatch {
+  border-color: #a7a9ad;
+}
+.concept-tray--default .concept-tray__body .concept-entityinfo__tag-message {
+  color: #3d4652;
+}
+.concept-tray--default .concept-tray__body .concept-entityinfo__tag-message.is-error {
+  color: #b42318;
+}
+.concept-tray--default .concept-tray__body .concept-entityinfo__tag-retry {
+  color: #085a95;
 }
 .concept-tray--default .concept-tray__body .concept-entityinfo__toggle {
   border-color: #a7a9ad;
