@@ -528,3 +528,17 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
 - **Workspace 工具栏开关**：Preferences Workspace 新增真实“显示入门工具栏”/“显示大工具
   集”开关，立即联动并持久化 toolbar store（与 Toolbars 窗口共享同一状态；Cancel 不回
   滚这两项）。
+
+### 6.9 第十轮（2026-12-23）
+
+- **自定义工具栏编辑工具**：Toolbars 对话框选中自定义行后可“编辑工具…”，复用新建模态
+  勾选真实工具，经 `setCustomToolbarTools` 增删；未知/重复被拒绝，取消不改，空工具集
+  允许。
+- **菜单真实入口**：Preferences 支持打开指定页深链（Help > Shortcuts 直达快捷键页）；
+  Extensions > Extension Manager 经 concept 专用 action 打开现有 Options/Plugins 页；
+  剩余 7 个无后端菜单项继续禁用中性提示。
+- **Components 分解 / Outliner 缩放**：Components 在真实选择且命令可准入时提供
+  `EXPLODE`；Outliner 基于宿主选择提供 `ZOOM OBJECT`；均走唯一命令 funnel，宿主拒绝则
+  显示真实错误。
+- **菜单快捷键提示**：concept 菜单行右侧显示当前默认或自定义快捷键（`O`、`H`、`Z`、
+  `Shift+Z` 等），随快捷键覆盖实时更新；其它域菜单不显示、不改变 DOM/role。
