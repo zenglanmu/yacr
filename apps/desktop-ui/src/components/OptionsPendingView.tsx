@@ -247,12 +247,17 @@ function PendingFieldRow({ page, group, field, t, renderReal }: {
   );
 }
 
-/** One official group box, or a leaf row when the group title is the label. */
-function PendingGroupBlock({ page, group, t, renderReal }: {
+/**
+ * One official group box, or a leaf row when the group title is the label.
+ * The product-specific Additional Settings group uses the same box without
+ * the pending markers, because every row inside it is a real control.
+ */
+function PendingGroupBlock({ page, group, t, renderReal, additional = false }: {
   readonly page: PendingPage;
   readonly group: PendingGroup;
   readonly t: Translator;
   readonly renderReal?: RealFieldRenderer;
+  readonly additional?: boolean;
 }) {
   const only = group.fields.length === 1 ? group.fields[0] : undefined;
   const leaf = only !== undefined && only.kind !== 'real' && only.labelKey === group.labelKey;
@@ -278,6 +283,18 @@ function PendingGroupBlock({ page, group, t, renderReal }: {
     );
   }
   const titleId = `${PENDING_ID_PREFIX}-${page.tab}-${group.id}-title`;
+  if (additional) {
+    return (
+      <fieldset
+        className="options-pending__group options-pending__group--additional"
+        data-additional-group={group.id}
+        aria-labelledby={titleId}
+      >
+        <legend id={titleId} className="options-pending__group-title">{t(group.labelKey)}</legend>
+        {rows}
+      </fieldset>
+    );
+  }
   return (
     <fieldset
       className="options-pending__group"
@@ -359,6 +376,20 @@ export function PendingPageView({ page, tabLabel, t, renderReal }: {
           <PendingActions actions={page.actions} placement={placement} t={t} />
         ) : null}
       </div>
+      {page.additionalGroups && page.additionalGroups.length > 0 ? (
+        <div className="options-pending__additional" data-additional-groups>
+          {page.additionalGroups.map(group => (
+            <PendingGroupBlock
+              key={group.id}
+              page={page}
+              group={group}
+              t={t}
+              renderReal={renderReal}
+              additional
+            />
+          ))}
+        </div>
+      ) : null}
     </section>
   );
 }

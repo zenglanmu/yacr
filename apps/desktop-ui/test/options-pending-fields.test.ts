@@ -191,7 +191,7 @@ const ALLOWED_FIELD_KEYS = new Set([
 const ALLOWED_REAL_KEYS = new Set(['id', 'kind', 'fieldId']);
 const ALLOWED_GROUP_KEYS = new Set(['id', 'labelKey', 'fields']);
 const ALLOWED_PAGE_KEYS = new Set([
-  'tab', 'layout', 'columns', 'groups', 'noticeKey', 'actions', 'actionsPlacement',
+  'tab', 'layout', 'columns', 'groups', 'additionalGroups', 'noticeKey', 'actions', 'actionsPlacement',
 ]);
 const ALLOWED_ACTION_KEYS = new Set(['id', 'labelKey']);
 const WRITE_KEYS = new Set([
@@ -370,6 +370,8 @@ test('pending descriptors are pure data with no write path or handler', () => {
       assert.ok(ALLOWED_PAGE_KEYS.has(key), `${tab} page has unexpected key ${key}`);
     }
     assert.equal(page.columns.flat().length, page.groups.length, `${tab} columns cover groups`);
+    assert.equal(page.groups.includes(page.additionalGroups?.[0]), false,
+      `${tab} additional groups stay out of the official group list`);
     for (const group of page.groups) {
       for (const key of Object.keys(group)) {
         assert.ok(ALLOWED_GROUP_KEYS.has(key), `${tab}/${group.id} has unexpected key ${key}`);
@@ -406,6 +408,24 @@ test('pending descriptors are pure data with no write path or handler', () => {
           assert.deepEqual(Object.keys(choice).sort(), ['id', 'labelKey'], choice.id);
           assert.ok(choice.labelKey.startsWith(`options.pending.${tab}.choice.`), choice.labelKey);
         }
+      }
+    }
+    for (const group of page.additionalGroups ?? []) {
+      for (const key of Object.keys(group)) {
+        assert.ok(ALLOWED_GROUP_KEYS.has(key), `${tab}/${group.id} has unexpected key ${key}`);
+      }
+      assert.ok(group.id.length > 0);
+      assert.ok(group.labelKey.startsWith(`options.pending.${tab}.`), group.labelKey);
+      assert.ok(group.fields.length > 0, `${tab}/${group.id} has fields`);
+      assert.equal(page.columns.flat().includes(group), false,
+        `${tab}/${group.id} is not an official column group`);
+      for (const entry of group.fields) {
+        assert.equal(entry.kind, 'real', `${tab}/${group.id} additional rows are real settings`);
+        assert.deepEqual(Object.keys(entry).sort(), ['fieldId', 'id', 'kind'], entry.id);
+        assert.equal(entry.id, entry.fieldId, entry.id);
+        assert.ok(realFieldIds.has(entry.fieldId), `${tab}/${entry.fieldId} is not a real field`);
+        const real = OPTIONS_FIELDS.find(field => field.id === entry.fieldId);
+        assert.equal(real.tab, tab, `${tab}/${entry.fieldId} is placed on its own page`);
       }
     }
     for (const action of page.actions ?? []) {

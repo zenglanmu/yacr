@@ -3,8 +3,10 @@
 // Each page mirrors the two-column group box order of the reference Options
 // dialog. Real settings rows are placed back in their official group through
 // `real(...)` slots; the remaining official rows are disabled placeholders
-// carrying the shared short "Unavailable" reason. Pure data: no write path,
-// wire name or event handler lives here.
+// carrying the shared short "Unavailable" reason. Real rows without an
+// official group of their own sit in one Additional Settings group below the
+// official layout. Pure data: no write path, wire name or event handler lives
+// here.
 import { choice, field, group, leaf, real } from './options-pending-fields.ts';
 import type {
   PendingFieldKind,
@@ -64,11 +66,6 @@ const USER_LEFT: readonly PendingGroup[] = Object.freeze([
     user.checkbox('display_background'),
     user.button('field_update_settings'),
   ]),
-  user.group('application', [
-    real('language'),
-    real('wgpuBackend'),
-    real('formatNoticeEnabled'),
-  ]),
 ]);
 
 const USER_RIGHT: readonly PendingGroup[] = Object.freeze([
@@ -89,11 +86,20 @@ const USER_RIGHT: readonly PendingGroup[] = Object.freeze([
   user.leaf('default_scale_list', 'button'),
 ]);
 
+const USER_ADDITIONAL: readonly PendingGroup[] = Object.freeze([
+  user.group('additional', [
+    real('language'),
+    real('wgpuBackend'),
+    real('formatNoticeEnabled'),
+  ]),
+]);
+
 const USER_PAGE: PendingPage = Object.freeze({
   tab: 'user',
   layout: 'form',
   columns: Object.freeze([USER_LEFT, USER_RIGHT]),
   groups: Object.freeze([...USER_LEFT, ...USER_RIGHT]),
+  additionalGroups: USER_ADDITIONAL,
 });
 
 // --- Drafting -------------------------------------------------------------
@@ -115,7 +121,6 @@ const DRAFTING_LEFT: readonly PendingGroup[] = Object.freeze([
     drafting.checkbox('ignore_negative_z'),
     drafting.checkbox('replace_z_value'),
   ]),
-  drafting.group('snap_and_grid', [real('snapEnabled'), real('snapSpacing')]),
 ]);
 
 const DRAFTING_RIGHT: readonly PendingGroup[] = Object.freeze([
@@ -132,11 +137,14 @@ const DRAFTING_RIGHT: readonly PendingGroup[] = Object.freeze([
   drafting.leaf('drafting_tooltip_appearance', 'button'),
   drafting.leaf('lights_glyph_settings', 'button'),
   drafting.leaf('cameras_glyph_settings', 'button'),
-  drafting.group('navigation', [
+]);
+
+const DRAFTING_ADDITIONAL: readonly PendingGroup[] = Object.freeze([
+  drafting.group('additional', [
+    real('snapEnabled'),
+    real('snapSpacing'),
     real('orbitSensitivity'),
     real('orbitPoleMode'),
-  ]),
-  drafting.group('touch_gestures', [
     real('pinchPanDeadzone'),
     real('pinchZoomDeadzone'),
     real('pinchSwitchChannel'),
@@ -148,6 +156,7 @@ const DRAFTING_PAGE: PendingPage = Object.freeze({
   layout: 'form',
   columns: Object.freeze([DRAFTING_LEFT, DRAFTING_RIGHT]),
   groups: Object.freeze([...DRAFTING_LEFT, ...DRAFTING_RIGHT]),
+  additionalGroups: DRAFTING_ADDITIONAL,
 });
 
 // --- Selection ------------------------------------------------------------
@@ -174,7 +183,6 @@ const SELECTION_LEFT: readonly PendingGroup[] = Object.freeze([
     ]),
   ]),
   selection.group('ribbon_options', [selection.button('contextual_tab_states')]),
-  selection.group('selection_aids', [real('apertureSize'), real('leftDragPans')]),
 ]);
 
 const SELECTION_RIGHT: readonly PendingGroup[] = Object.freeze([
@@ -200,11 +208,16 @@ const SELECTION_RIGHT: readonly PendingGroup[] = Object.freeze([
   ]),
 ]);
 
+const SELECTION_ADDITIONAL: readonly PendingGroup[] = Object.freeze([
+  selection.group('additional', [real('apertureSize'), real('leftDragPans')]),
+]);
+
 const SELECTION_PAGE: PendingPage = Object.freeze({
   tab: 'selection',
   layout: 'form',
   columns: Object.freeze([SELECTION_LEFT, SELECTION_RIGHT]),
   groups: Object.freeze([...SELECTION_LEFT, ...SELECTION_RIGHT]),
+  additionalGroups: SELECTION_ADDITIONAL,
 });
 
 export const SECONDARY_PARITY_PAGES = Object.freeze({
