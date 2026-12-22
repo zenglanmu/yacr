@@ -193,6 +193,7 @@ fn layout_paper_status_projects_pagesetup_defaults_and_authored_writes() {
             paper_units: cad_db::PlotPaperUnits::Millimeters,
             device_name: Some("DWG To PDF.pc3".into()),
             plot_style_sheet: Some("monochrome.ctb".into()),
+            page_setup_name: None,
             provenance: cad_db::PlotProvenance::Imported,
         })
         .unwrap();

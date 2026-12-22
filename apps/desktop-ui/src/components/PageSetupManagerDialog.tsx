@@ -2,24 +2,27 @@
 //
 // The Manager projects the drawing's real paper layouts and their stored page
 // setups (`cad/page-setup.ts`) and the drawing's named page setups
-// (`cad_page_setups`) in the official single `Page setups` list: layout entries
-// carry the official `*Layout1*` label and named entries their stored name.
+// (`cad_page_setups`) in the official single `Page setups` list: a bound layout
+// carries the official `*Layout1 (Name)*` label, an unbound one `*Layout1*`, and
+// named entries their stored name.
 // Only the actions this build can really perform are enabled:
 //
 // * `Set Current` switches to a layout (`SPACE #<id>`) or applies a named page
-//   setup to the current layout (`PAGESETUP <layout> <paper> …`);
+//   setup to the current layout and binds it (`PAGESETUP APPLY <name> <layout>`);
 // * `New...` opens the New Page Setup dialog (name + `Start with`), whose OK
 //   opens the Page Setup dialog prefilled from that base and captures the
 //   result with `PAGESETUP SAVE <name> <layout>`;
-// * `Modify...` opens the existing Page Setup dialog for the selected layout;
+// * `Modify...` opens the Page Setup dialog for the selected layout (typed
+//   `PAGESETUP`, which clears the binding) or the selected named entry
+//   (`PAGESETUP MODIFY`, which propagates to every bound layout);
 // * `Import...` opens the `PSETUPIN LIST|FROM` flow;
 // * right-click on a named entry offers the official `Set Current` / `Rename` /
 //   `Delete` shortcut menu (`PAGESETUP RENAME` / `PAGESETUP DELETE`).
 //
 // Help and the "display when creating a new layout" preference stay disabled
 // with a short neutral reason. The details group shows the real stored paper
-// size and uses the official `None` / `Not applicable` placeholders for the
-// output-device fields this build does not store.
+// size and captured device name and uses the official `None` / `Not applicable`
+// placeholders for the output-device fields this build does not model.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons.tsx';
@@ -30,7 +33,6 @@ import { useI18n, useShell } from '../context.ts';
 import { invoke } from '../host/invoke.ts';
 import {
   initialPageSetupManagerSelection,
-  pageSetupCommand,
   pageSetupDeleteCommand,
   pageSetupImportCommand,
   pageSetupImportConflicts,
@@ -44,8 +46,16 @@ import {
   pageSetupManagerRows,
   pageSetupRenameCommand,
   pageSetupSetCurrentCommand,
-  readPageSetupLibrary,
 } from '../cad/page-setup.ts';
+import {
+  pageSetupApplyCommand,
+  pageSetupBindingCurrentSetup,
+  pageSetupBindingItems,
+  pageSetupDetailsWithNamedPlotNames,
+  pageSetupNamedPlotNames,
+  pageSetupNamedSetCurrentCommand,
+  readPageSetupBindingState,
+} from '../cad/page-setup-binding.ts';
 import type {
   NewPageSetupBase,
   PageSetupDraft,
@@ -54,6 +64,7 @@ import type {
   PageSetupManagerItem,
   PageSetupManagerRow,
 } from '../cad/page-setup.ts';
+import type { PageSetupBinding, PageSetupNamedPlotNames } from '../cad/page-setup-binding.ts';
 import { NewPageSetupDialog } from './NewPageSetupDialog.tsx';
 import { PageSetupDialog } from './PageSetupDialog.tsx';
 import './page-setup.css';
@@ -70,7 +81,7 @@ interface ManagerMenuState {
 }
 
 interface EditingState {
-  readonly kind: 'layout' | 'new';
+  readonly kind: 'layout' | 'new' | 'named';
   readonly layout: string;
   readonly setupName: string | null;
   readonly initialDraft: PageSetupDraft | null;
@@ -99,6 +110,8 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
   // The drawing's named page setups: `null` until the host read answers (or when
   // the carrier has no such lane, which the model reports as unavailable).
   const [library, setLibrary] = useState<PageSetupLibrary | null>(null);
+  const [bindings, setBindings] = useState<readonly PageSetupBinding[]>([]);
+  const [namedPlotNames, setNamedPlotNames] = useState<readonly PageSetupNamedPlotNames[]>([]);
   const [importState, setImportState] = useState<PageSetupImportState | null>(null);
   const [selectedSetup, setSelectedSetup] = useState<string | null>(null);
   const [importOpen, setImportOpen] = useState(false);
@@ -120,6 +133,30 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
   const model = useMemo(
     () => pageSetupManagerModel(shell.status, selectedId, library, selectedSetup),
     [shell.status?.layouts, shell.status?.activeSpace, shell.status?.documentLabel, selectedId, library, selectedSetup],
+  );
+  const currentSetupName = useMemo(
+    () => pageSetupBindingCurrentSetup(shell.status, bindings),
+    [shell.status?.layouts, shell.status?.activeSpace, shell.status?.documentLabel, bindings],
+  );
+  const boundItems = useMemo(
+    () => pageSetupBindingItems(model.items, currentSetupName, bindings),
+    [model.items, currentSetupName, bindings],
+  );
+  const selectedItem = useMemo(
+    () => model.selectedItem === null
+      ? null
+      : boundItems.find(item => item.key === model.selectedItem?.key) ?? model.selectedItem,
+    [model.selectedItem, boundItems],
+  );
+  const selectedNamedNames = useMemo(
+    () => selectedItem !== null && selectedItem.kind === 'named'
+      ? pageSetupNamedPlotNames(namedPlotNames, selectedItem.name)
+      : null,
+    [selectedItem, namedPlotNames],
+  );
+  const details = useMemo(
+    () => pageSetupDetailsWithNamedPlotNames(model.details, selectedNamedNames),
+    [model.details, selectedNamedNames],
   );
 
   useEffect(() => {
@@ -159,16 +196,20 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
 
   async function refreshLibrary(): Promise<PageSetupLibrary | null> {
     try {
-      const answer = await readPageSetupLibrary(invoke);
+      const answer = await readPageSetupBindingState(invoke);
       if (mountedRef.current) {
-        setLibrary(answer);
-        setImportState(answer.import ?? null);
+        setLibrary(answer.library);
+        setImportState(answer.library.import ?? null);
+        setBindings(answer.bindings);
+        setNamedPlotNames(answer.namedPlotNames);
       }
-      return answer;
+      return answer.library;
     } catch {
       if (mountedRef.current) {
         setLibrary(null);
         setImportState(null);
+        setBindings([]);
+        setNamedPlotNames([]);
       }
       return null;
     }
@@ -250,7 +291,7 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
     if (action.id === 'setCurrent') {
       if (target.kind === 'named' && target.entry !== null) {
         const line = model.currentLayout.kind === 'paper' && model.currentLayout.name !== null
-          ? pageSetupCommand(model.currentLayout.name, pageSetupLibraryDraft(target.entry))
+          ? pageSetupApplyCommand(target.name, model.currentLayout.name)
           : null;
         if (line !== null) void dispatch(line);
         return;
@@ -410,16 +451,32 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
     return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [editing, importOpen, menu, newOpen, onClose, prompt]);
 
-  const setCurrentCommand = model.buttons.setCurrent.command;
+  const namedSelection = selectedItem !== null && selectedItem.kind === 'named' ? selectedItem : null;
+  const namedSetCurrent = namedSelection === null
+    ? null
+    : pageSetupNamedSetCurrentCommand(
+        namedSelection.name,
+        model.currentLayout.kind === 'paper' ? model.currentLayout.name : null,
+      );
+  const setCurrentCommand = namedSelection !== null ? namedSetCurrent : model.buttons.setCurrent.command;
+  const setCurrentPendingKey = namedSelection !== null
+    ? namedSetCurrent !== null
+      ? null
+      : model.currentLayout.kind === 'paper' && model.currentLayout.name !== null
+        ? 'page_setup_manager.pending.set_current'
+        : 'page_setup_manager.pending.set_current_no_layout'
+    : model.buttons.setCurrent.pendingKey;
   const setCurrentAdmitted = setCurrentCommand !== null && shell.canCommand(setCurrentCommand);
-  const setCurrentEnabled = model.buttons.setCurrent.enabled && setCurrentAdmitted;
-  const setCurrentTitle = model.buttons.setCurrent.pendingKey !== null
-    ? t(model.buttons.setCurrent.pendingKey)
+  const setCurrentEnabled = setCurrentCommand !== null && setCurrentAdmitted;
+  const setCurrentTitle = setCurrentPendingKey !== null
+    ? t(setCurrentPendingKey)
     : setCurrentCommand !== null && !setCurrentAdmitted
       ? t('command.unsupported', {
-          command: model.selectedItem?.kind === 'named' ? 'PAGESETUP' : 'SPACE',
+          command: namedSelection !== null ? 'PAGESETUP' : 'SPACE',
         })
       : undefined;
+  const modifyEnabled = namedSelection !== null || model.buttons.modify.enabled;
+  const modifyPendingKey = namedSelection !== null ? null : model.buttons.modify.pendingKey;
   const currentLayoutLabel = model.currentLayout.kind === 'model'
     ? t('layout.tab.model')
     : model.currentLayout.name ?? t('page_setup_manager.current_layout_none');
@@ -427,7 +484,7 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
   function setCurrent() {
     if (!setCurrentEnabled || setCurrentCommand === null) return;
     setError(null);
-    if (model.selectedItem?.kind === 'named') {
+    if (namedSelection !== null) {
       void dispatch(setCurrentCommand);
     } else {
       shell.runCommand(setCurrentCommand);
@@ -435,8 +492,20 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
   }
 
   function modify() {
-    if (!model.buttons.modify.enabled || model.selected === null) return;
+    if (!modifyEnabled) return;
     setError(null);
+    if (namedSelection !== null) {
+      const entry = namedSelection.entry;
+      if (entry === null) return;
+      setEditing({
+        kind: 'named',
+        layout: model.captureLayout ?? '',
+        setupName: namedSelection.name,
+        initialDraft: pageSetupLibraryDraft(entry),
+      });
+      return;
+    }
+    if (model.selected === null) return;
     setEditing({
       kind: 'layout',
       layout: model.selected.name,
@@ -477,6 +546,21 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
       });
     }, 200);
   }
+
+  /** Refresh the library and bindings after a named setup was modified. */
+  function finishNamedModify(name: string): void {
+    setTimeout(() => {
+      if (!mountedRef.current) return;
+      void refreshLibrary().then(answer => {
+        if (!mountedRef.current || answer === null) return;
+        if (pageSetupLibraryEntry(answer, name) !== null) setSelectedSetup(name);
+      });
+    }, 200);
+  }
+
+  const editingNamed = editing !== null && editing.kind === 'named' && editing.setupName !== null
+    ? pageSetupNamedPlotNames(namedPlotNames, editing.setupName)
+    : null;
 
   return (
     <>
@@ -528,26 +612,26 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
                     className="page-setup-manager__value"
                     data-testid="page-setup-manager-current-setup"
                   >
-                    {model.currentPageSetup ?? t('page_setup_manager.none')}
+                    {currentSetupName ?? t('page_setup_manager.none')}
                   </span>
                 </p>
                 <div className="page-setup-manager__layout">
                   <div className="page-setup-manager__list-wrap">
-                    {model.items.length === 0 ? (
+                    {boundItems.length === 0 ? (
                       <p className="page-setup__notice" role="status">
                         {hasDocument ? t('page_setup_manager.empty') : t('page_setup.no_document')}
                       </p>
                     ) : (
                       <ul className="page-setup__list page-setup-manager__list" role="list">
-                        {model.items.map(item => (
+                        {boundItems.map(item => (
                           <li key={item.key}>
                             <button
                               type="button"
                               className={[
                                 'page-setup__row',
-                                item.key === model.selectedItem?.key ? 'is-selected' : '',
+                                item.key === selectedItem?.key ? 'is-selected' : '',
                               ].filter(Boolean).join(' ')}
-                              aria-pressed={item.key === model.selectedItem?.key}
+                              aria-pressed={item.key === selectedItem?.key}
                               aria-current={item.current ? 'true' : undefined}
                               data-layout-id={item.kind === 'layout' && item.layoutId !== null
                                 ? item.layoutId
@@ -590,9 +674,9 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
                     </Button>
                     <Button
                       size="sm"
-                      disabled={!model.buttons.modify.enabled}
-                      title={model.buttons.modify.pendingKey !== null
-                        ? t(model.buttons.modify.pendingKey)
+                      disabled={!modifyEnabled}
+                      title={modifyPendingKey !== null
+                        ? t(modifyPendingKey)
                         : undefined}
                       onClick={modify}
                     >
@@ -658,11 +742,11 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
                 >
                   {t('page_setup_manager.details')}
                 </legend>
-                {model.selectedItem === null ? (
+                {selectedItem === null ? (
                   <p className="page-setup__notice">{t('page_setup_manager.no_selection')}</p>
                 ) : (
                   <dl className="page-setup-manager__details">
-                    {model.details.map(detail => (
+                    {details.map(detail => (
                       <div key={detail.id} className="page-setup-manager__detail">
                         <dt>{t(detail.labelKey)}</dt>
                         <dd data-testid={`page-setup-manager-detail-${detail.id}`}>
@@ -886,15 +970,25 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
         <PageSetupDialog
           key={editing.kind === 'new'
             ? `new:${editing.layout}:${editing.setupName ?? ''}`
-            : `layout:${editing.layout}`}
+            : editing.kind === 'named'
+              ? `named:${editing.setupName ?? ''}`
+              : `layout:${editing.layout}`}
           initialLayout={editing.layout}
           setupName={editing.setupName}
           initialDraft={editing.initialDraft}
+          namedTarget={editing.kind === 'named'}
+          deviceName={editingNamed?.deviceName ?? null}
+          plotStyleSheet={editingNamed?.plotStyleSheet ?? null}
           saveAs={editing.kind === 'new' ? editing.setupName : null}
           onSaved={editing.kind === 'new' && editing.setupName !== null
             ? () => { finishNewSetup(editing.setupName ?? ''); }
-            : null}
-          onClose={() => setEditing(null)}
+            : editing.kind === 'named' && editing.setupName !== null
+              ? () => { finishNamedModify(editing.setupName ?? ''); }
+              : null}
+          onClose={() => {
+            setEditing(null);
+            setTimeout(() => { if (mountedRef.current) void refreshLibrary(); }, 200);
+          }}
         />
       ) : null}
     </>

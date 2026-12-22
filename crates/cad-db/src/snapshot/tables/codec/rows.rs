@@ -227,10 +227,18 @@ use super::*;
         let plot_style_sheet = reader.optional("plot_style_sheet", |value| {
             plot_name_field(value_of_str(value, "plot_style_sheet")?, "plot_style_sheet")
         })?;
+        // Minor-75 name-to-layout binding: absent on an older row; a present
+        // value must be a valid stored page-setup name (the writer omits the key
+        // at its default instead of writing an empty or malformed name).
+        let page_setup_name = reader.optional("page_setup_name", |value| {
+            let name = value_of_str(value, "page_setup_name")?;
+            crate::validate_page_setup_name(&name).map_err(|error| error.to_string())?;
+            Ok(name)
+        })?;
         reader.finish()?;
         Ok(PlotSettingsRecord { layout, paper_size_name, paper_width, paper_height, margins,
             rotation, scale_numerator, scale_denominator, plot_type, paper_units,
-            device_name, plot_style_sheet, provenance })
+            device_name, plot_style_sheet, page_setup_name, provenance })
     }
     pub(crate) fn decode_mleader_style(row: &Value) -> Result<MLeaderStyle, String> {
         let mut reader = Reader::new(row, "multileader style")?;

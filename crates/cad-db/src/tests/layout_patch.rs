@@ -25,6 +25,7 @@ fn plot_record(layout: u128, paper: &str) -> PlotSettingsRecord {
         paper_units: PlotPaperUnits::Millimeters,
         device_name: None,
         plot_style_sheet: None,
+        page_setup_name: None,
         provenance: PlotProvenance::Imported,
     }
 }

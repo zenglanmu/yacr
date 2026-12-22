@@ -14,7 +14,11 @@
 //! * `LAYOUTWIZARD <name> [<paper> <width> <height>] [ARRANGE <arrangement>]
 //!   [PLOTDEVICE|PLOTSTYLE|TITLEBLOCK <name>]`;
 //! * `PAGESETUP|-PAGESETUP <layout> <paper> <width> <height> [<num>:<den>]
-//!   [0|90|180|270]`;
+//!   [0|90|180|270]`, plus the named-library forms of the same selector:
+//!   `APPLY <name> <layout>`, `MODIFY <name> <paper> <width> <height>
+//!   [<num>:<den>] [0|90|180|270]`, `SAVE <name> <layout>`, `RENAME <old> <new>`
+//!   and `DELETE <name>` (reserved unquoted first words; quote a layout named
+//!   like one of them);
 //! * `PSETUPIN|-PSETUPIN <source-layout> <target-layout>`;
 //! * `MVIEW <minx> <miny> <maxx> <maxy>`, `MVIEW POLY <x> <y> ...`,
 //!   `MVIEW LOCK|UNLOCK [<index>]`, `MVIEW HIDEPLOT ON|OFF [<index>]` (the

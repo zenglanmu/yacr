@@ -14,9 +14,10 @@
 // 3. `Add...` is one real `PAGESETUP SAVE <name> <layout>` for the current
 //    layout, and the Page Setup Manager keeps reading/writing the same store.
 //
-// Nothing here claims appending a name to a layout: the drawing stores values,
-// never a name-to-layout binding, which is why the selection resets after a
-// write (see `PlotDialogModel.pageSetupName`).
+// The Plot dialog's own record write still authors the layout freely and drops
+// its named-setup binding (the selection resets after a write, see
+// `PlotDialogModel.pageSetupName`); the Manager's named `Set Current` is the
+// binding form (`PAGESETUP APPLY`), pinned in `page-setup-binding.test.ts`.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ARGUMENT_COMMANDS } from '../src/commands/gating.ts';
@@ -75,6 +76,12 @@ test('PAGESETUP admits SAVE / RENAME / DELETE as well as the record form', () =>
     'RENAME "Old Name" New',
     'DELETE Plot',
     'DELETE "Plot A3"',
+    'APPLY "Plot A3" Sheet1',
+    'apply Plot Sheet1',
+    'APPLY "Plot A3" "Sheet One"',
+    'MODIFY "Plot A3" "ISO A4" 210 297',
+    'MODIFY Plot A3 420 297 1:2 90',
+    'modify "Plot A3" "ISO A4 (210.00 x 297.00 MM)" 210 297 1:1 0',
   ]) {
     assert.equal(parse(text), true, text);
     assert.equal(dash(text), true, `-PAGESETUP ${text}`);
@@ -85,6 +92,10 @@ test('PAGESETUP admits SAVE / RENAME / DELETE as well as the record form', () =>
     'SAVE', 'SAVE Plot', 'SAVE Plot A3 extra', 'SAVE "Plot A3',
     'RENAME', 'RENAME Old', 'RENAME A B C', 'RENAME "Old B',
     'DELETE', 'DELETE A B', 'DELETE "A B', 'DELETE ""',
+    'APPLY', 'APPLY Plot', 'APPLY A B C', 'APPLY "Plot A3',
+    'MODIFY', 'MODIFY Plot', 'MODIFY Plot A3', 'MODIFY Plot A3 210',
+    'MODIFY Plot A3 0 297', 'MODIFY Plot A3 210 297 1:1 90 extra',
+    'MODIFY Plot A3 210 297 45',
   ]) {
     assert.equal(parse(text), false, text);
   }
@@ -109,6 +120,8 @@ test('PAGESETUP admits SAVE / RENAME / DELETE as well as the record form', () =>
 test('the admitted library lines really reach the host funnel as admitted', () => {
   for (const text of [
     'PAGESETUP SAVE "Plot A3" Sheet1',
+    'PAGESETUP APPLY "Plot A3" Sheet1',
+    'PAGESETUP MODIFY "Plot A3" "ISO A4" 210 297 1:1 0',
     'PAGESETUP RENAME Old New',
     'PAGESETUP DELETE "Plot A3"',
     'PAGESETUP Sheet1 "ISO A4" 210 297 1:1 0',
@@ -118,7 +131,10 @@ test('the admitted library lines really reach the host funnel as admitted', () =
     assert.equal(admitCommandText(text, { status: DOC_STATUS }).kind, 'admitted', text);
   }
   // Malformed lines stay local refusals (never an IPC round trip).
-  for (const text of ['PAGESETUP SAVE', 'PAGESETUP SAVE A', 'PAGESETUP BOGUS A B', 'PAGESETUP DELETE A B']) {
+  for (const text of [
+    'PAGESETUP SAVE', 'PAGESETUP SAVE A', 'PAGESETUP BOGUS A B', 'PAGESETUP DELETE A B',
+    'PAGESETUP APPLY', 'PAGESETUP MODIFY A B',
+  ]) {
     assert.deepEqual(admitCommandText(text, { status: DOC_STATUS }), {
       kind: 'unsupported', command: text.toUpperCase(), reasonKey: 'command.unsupported',
     }, text);
@@ -272,7 +288,7 @@ test('the Plot dialog wires the shared named library and keeps selection honest'
   // cannot disagree about what the drawing keeps.
   const manager = await readModule('components/PageSetupManagerDialog.tsx');
   const pageSetup = await readModule('components/PageSetupDialog.tsx');
-  assert.ok(manager.includes('readPageSetupLibrary(invoke)'));
+  assert.ok(manager.includes('readPageSetupBindingState(invoke)'));
   assert.ok(manager.includes('newPageSetupInitialDraft(shell.status, library, base, targetLayout)'));
   assert.ok(pageSetup.includes('pageSetupSaveCommand(saveAs, selectedLayout.name)'));
   assert.equal(CJK.test(manager), false, 'no hardcoded CJK');

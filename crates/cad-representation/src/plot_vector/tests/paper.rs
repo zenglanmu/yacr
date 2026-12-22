@@ -65,6 +65,7 @@ pub(crate) fn a4(rotation: PlotRotation) -> PlotSettingsRecord {
         paper_units: PlotPaperUnits::Millimeters,
         device_name: None,
         plot_style_sheet: None,
+        page_setup_name: None,
         provenance: PlotProvenance::Imported,
     }
 }

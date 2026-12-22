@@ -217,8 +217,8 @@ export function isGroupEditArgument(argument: string): boolean {
 
 /**
  * `PAGESETUP`/`-PAGESETUP`: `<layout> <paper> <width> <height> [<num>:<den>]
- * [0|90|180|270]`, plus the three **named-library** forms of the same selector
- * (`SAVE <name> <layout>`, `RENAME <old> <new>`, `DELETE <name>`).
+ * [0|90|180|270]`, plus the named-library forms (`APPLY`, `MODIFY`, `SAVE`,
+ * `RENAME`, `DELETE`; see the host grammar in `page-setup-binding.ts`).
  *
  * Mirrors the host parser: both names are one token, or a double-quoted name
  * when it contains spaces (a printed paper name such as
@@ -227,21 +227,30 @@ export function isGroupEditArgument(argument: string): boolean {
  * optional tail is classified by the presence of `:` (a scale) or by being one
  * of the four rotation words; a second occurrence of either is refused locally.
  *
- * `SAVE`/`RENAME`/`DELETE` are the host's reserved library verbs, and — exactly
- * like there — only as an **unquoted** first word: a layout literally named
- * `SAVE` is still written in the record form as `"SAVE" <paper> …`.
+ * `APPLY`/`MODIFY`/`SAVE`/`RENAME`/`DELETE` are the host's reserved library
+ * verbs, only as an **unquoted** first word: a layout literally named `SAVE` is
+ * still written in the record form as `"SAVE" <paper> …`.
  */
 export function parsePageSetupArgument(argument: string): boolean {
   const [headToken, afterHead] = splitName(argument);
   if (!headToken.startsWith('"')) {
     const verb = headToken.toUpperCase();
-    if (verb === 'SAVE' || verb === 'RENAME') return isTwoPageSetupNames(afterHead);
+    if (verb === 'APPLY' || verb === 'SAVE' || verb === 'RENAME') return isTwoPageSetupNames(afterHead);
     if (verb === 'DELETE') return bareOrQuotedName(afterHead) !== null;
+    if (verb === 'MODIFY') {
+      const [name, afterName] = splitName(afterHead);
+      const [paper, afterPaper] = splitName(afterName);
+      return bareOrQuotedName(name) !== null && bareOrQuotedName(paper) !== null
+        && isPageSetupNumberTail(afterPaper);
+    }
   }
   const [layoutToken, afterLayout] = splitName(argument);
   if (bareOrQuotedName(layoutToken) === null) return false;
   const [paperToken, afterPaper] = splitName(afterLayout);
-  if (bareOrQuotedName(paperToken) === null) return false;
+  return bareOrQuotedName(paperToken) !== null && isPageSetupNumberTail(afterPaper);
+}
+
+function isPageSetupNumberTail(afterPaper: string): boolean {
   const parts = afterPaper === '' ? [] : afterPaper.split(/\s+/);
   if (parts.length < 2 || parts.length > 4) return false;
   if (!isPositiveDecimal(parts[0]) || !isPositiveDecimal(parts[1])) return false;

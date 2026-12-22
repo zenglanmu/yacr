@@ -170,6 +170,10 @@ pub(crate) const FORMAT_MINOR_ATTRIBUTE_MULTILINE: u32 = 74;
 /// A `DIMSTYLE` row carries one of the seven minor-75 Batch A3 stored-only
 /// fields (annotative, extension-line linetypes and sub-units).
 pub(crate) const FORMAT_MINOR_DIM_STYLE_A3: u32 = 75;
+/// A plot-settings row binds a named page setup (`page_setup_name`), or a named
+/// page-setup row carries a captured `device_name`/`plot_style_sheet` (shares
+/// minor 75 with the DimStyle Batch A3 fields).
+pub(crate) const FORMAT_MINOR_PAGE_SETUP_BINDING: u32 = 75;
 /// Per-target feature rollback markers (minor 52).
 pub(crate) const FORMAT_MINOR_FEATURE_ROLLBACK_MULTI: u32 = 52;
 const _: () = assert!(FORMAT_MINOR_MATERIAL_TEXTURES + 1 == FORMAT_MINOR_CAST_SHADOWS);
@@ -239,6 +243,14 @@ const _: () = assert!(FORMAT_MINOR_PLAIN + 1 == FORMAT_MINOR_RESOURCES);
 /// tier here is about archive entries and the header flag, both of which the
 /// store already models.
 pub(crate) fn document_minor(snapshot: &DocumentSnapshot) -> u32 {
+    // The page-setup name binding and named plot names share the newest tier
+    // (75): a minor-74 reader refuses the unknown plot-row/header-row keys
+    // instead of silently dropping the binding or the device/style names. The
+    // writer omits each key at its default, so ordinary documents keep their
+    // lower minor.
+    if snapshot.has_page_setup_binding() {
+        return FORMAT_MINOR_PAGE_SETUP_BINDING;
+    }
     // The DimStyle Batch A3 stored-only fields are the newest tier: a minor-74
     // reader refuses the unknown row keys instead of silently dropping the
     // annotative, extension-line linetype and sub-unit values. The writer omits

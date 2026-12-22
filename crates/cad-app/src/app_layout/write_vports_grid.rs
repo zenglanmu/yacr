@@ -269,6 +269,9 @@ impl Application {
                     record.device_name = existing.device_name.clone();
                     record.plot_style_sheet = existing.plot_style_sheet.clone();
                 }
+                // Authoring the values by hand makes the layout its own page
+                // setup, so any previous named-setup binding is cleared.
+                record.page_setup_name = None;
                 let before = layout_row(&drawing, id);
                 let transaction = next_transaction_id();
                 let mut candidate = drawing;

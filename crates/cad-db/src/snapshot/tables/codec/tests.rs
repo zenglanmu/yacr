@@ -109,6 +109,7 @@ fn fixture() -> DrawingDatabase {
         paper_units: PlotPaperUnits::Millimeters,
         device_name: None,
         plot_style_sheet: None,
+        page_setup_name: None,
         provenance: PlotProvenance::DefaultPage {
             reason: "plot.default_page".into(),
         },
@@ -216,6 +217,7 @@ fn non_finite_f64_survives_bit_exactly() {
         paper_units: PlotPaperUnits::Millimeters,
         device_name: None,
         plot_style_sheet: None,
+        page_setup_name: None,
         provenance: PlotProvenance::Authored,
     })
     .unwrap();
@@ -260,6 +262,7 @@ fn plot_rotation_quarter_turns_round_trip_through_the_table_codec() {
             paper_units: PlotPaperUnits::Millimeters,
             device_name: None,
             plot_style_sheet: None,
+            page_setup_name: None,
             provenance: PlotProvenance::Authored,
         })
         .unwrap();
@@ -610,6 +613,7 @@ fn plot_device_and_style_names_are_sparse_optional_row_fields() {
         paper_units: PlotPaperUnits::Millimeters,
         device_name: device.map(str::to_string),
         plot_style_sheet: style.map(str::to_string),
+        page_setup_name: None,
         provenance: PlotProvenance::Imported,
     };
     let encode_one = |record: PlotSettingsRecord| {
@@ -665,5 +669,71 @@ fn plot_device_and_style_names_are_sparse_optional_row_fields() {
         rows[0].as_object_mut().unwrap().insert(key.into(), value);
         bad.set(TableKind::PlotSettings, rows);
         decode(&bad).expect_err("non-string plot name must be refused");
+    }
+}
+
+#[test]
+fn the_page_setup_binding_is_a_sparse_strictly_validated_plot_row_field() {
+    let record = |bound: Option<&str>| PlotSettingsRecord {
+        layout: LayoutId(1),
+        paper_size_name: "ISO_A4".into(),
+        paper_width: 210.0,
+        paper_height: 297.0,
+        margins: PlotMargins::default(),
+        rotation: PlotRotation::None,
+        scale_numerator: 1.0,
+        scale_denominator: 1.0,
+        plot_type: PlotType::Layout,
+        paper_units: PlotPaperUnits::Millimeters,
+        device_name: None,
+        plot_style_sheet: None,
+        page_setup_name: bound.map(str::to_string),
+        provenance: PlotProvenance::Imported,
+    };
+    let encode_one = |record: PlotSettingsRecord| {
+        let mut b = DrawingDatabaseBuilder::new(DatabaseId(1));
+        b.insert_layout(Layout {
+            id: LayoutId(1),
+            name: "Sheet".into(),
+            viewports: vec![],
+        })
+        .unwrap();
+        b.set_plot_settings(record).unwrap();
+        encode(&b.finish().unwrap()).unwrap()
+    };
+
+    // A binding is written and round-trips verbatim.
+    let tables = encode_one(record(Some("Plot A3")));
+    let rows = tables.get(TableKind::PlotSettings).unwrap();
+    assert_eq!(rows[0]["page_setup_name"], "Plot A3");
+    let decoded = decode(&tables).unwrap();
+    assert_eq!(
+        decoded.plot_settings[&LayoutId(1)].page_setup_name.as_deref(),
+        Some("Plot A3")
+    );
+
+    // Default omits the key (a pre-75 row decodes to no binding).
+    let tables = encode_one(record(None));
+    let rows = tables.get(TableKind::PlotSettings).unwrap();
+    assert!(rows[0].get("page_setup_name").is_none());
+    let decoded = decode(&tables).unwrap();
+    assert_eq!(decoded.plot_settings[&LayoutId(1)].page_setup_name, None);
+
+    // Empty, untrimmed, control-bearing and non-string values are refused.
+    for value in [
+        Value::from(""),
+        Value::from("  "),
+        Value::from(" Plot A3"),
+        Value::from("Plot\tA3"),
+        Value::from(7),
+    ] {
+        let mut bad = tables.clone();
+        let mut rows = bad.get(TableKind::PlotSettings).unwrap().to_vec();
+        rows[0]
+            .as_object_mut()
+            .unwrap()
+            .insert("page_setup_name".into(), value);
+        bad.set(TableKind::PlotSettings, rows);
+        decode(&bad).expect_err("a malformed page_setup_name is refused");
     }
 }

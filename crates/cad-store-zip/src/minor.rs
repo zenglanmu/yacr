@@ -43,6 +43,7 @@
 //! | DIMSTYLE Batch A2 stored-only fields (minor 73) | `73` | Alternate Units and Tolerances values |
 //! | attribute `multiple_lines` flag (minor 74) | `74` | the embedded MTEXT multi-line marker |
 //! | DIMSTYLE Batch A3 stored-only fields (minor 75) | `75` | annotative, extension-line linetypes and sub-units |
+//! | page-setup binding (`page_setup_name` on a plot row) or named device/style names | `75` | the layout→named-setup binding and the captured plot names |
 //! | kernel-record sidecar (`kernel_record` in a body) | `57` | the exact pcurves |
 //! | cast shadows (`cast` in `tables/display.json`) | `56` | the cast-shadow request |
 //! | assembly mates (`tables/mates.json`) | `37` | the mate graph |
@@ -289,8 +290,9 @@ pub(crate) use format_minor_plain::{
     FORMAT_MINOR_HATCH_ASSOC, FORMAT_MINOR_KERNEL_RECORD, FORMAT_MINOR_LAYOUT_VIEWPORT_FRAMES,
     FORMAT_MINOR_LAYOUT_VIEWPORT_P2, FORMAT_MINOR_MATERIALS, FORMAT_MINOR_MATERIAL_FACES,
     FORMAT_MINOR_MATERIAL_TEXTURES, FORMAT_MINOR_MATES, FORMAT_MINOR_MLEADER_STYLE_EXTENDED,
-    FORMAT_MINOR_NAMED_VIEWS, FORMAT_MINOR_PARAMS, FORMAT_MINOR_PLAIN,
-    FORMAT_MINOR_PLOT_DEVICE_STYLE, FORMAT_MINOR_POINT_CLOUD, FORMAT_MINOR_POINT_COORDINATES,
+    FORMAT_MINOR_NAMED_VIEWS, FORMAT_MINOR_PAGE_SETUP_BINDING, FORMAT_MINOR_PARAMS,
+    FORMAT_MINOR_PLAIN, FORMAT_MINOR_PLOT_DEVICE_STYLE, FORMAT_MINOR_POINT_CLOUD,
+    FORMAT_MINOR_POINT_COORDINATES,
     FORMAT_MINOR_RELATIONS, FORMAT_MINOR_RESOURCES, FORMAT_MINOR_SCENES,
     FORMAT_MINOR_SCENE_DISPLAY, FORMAT_MINOR_SCENE_HIDDEN, FORMAT_MINOR_SCENE_SOFTEN,
     FORMAT_MINOR_SCENE_SOFTEN_CLEARED, FORMAT_MINOR_SCENE_TAGS, FORMAT_MINOR_SECTION,

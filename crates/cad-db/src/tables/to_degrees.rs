@@ -117,6 +117,14 @@ pub struct PlotSettingsRecord {
     /// plotting, and a non-default name is reported as unsupported on import.
     /// `None` means no table was named; the row omits the key at its default.
     pub plot_style_sheet: Option<String>,
+    /// Named page setup this layout is currently bound to (`page_setup_name` on
+    /// the row), when a named setup from the drawing's library was applied.
+    ///
+    /// `None` means the layout stores no name-to-layout binding: its values are
+    /// authored/imported on their own (or the document predates the binding).
+    /// The row omits the key at its default so an ordinary document keeps its
+    /// lower minor tier; a present value must be a valid stored page-setup name.
+    pub page_setup_name: Option<String>,
     /// Whether these values were read from the file or are a documented default.
     pub provenance: PlotProvenance,
 }

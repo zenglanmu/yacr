@@ -241,9 +241,11 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
    * grammar, not an alias.
    *
    * The same selector carries the drawing's **named library** writes —
-   * `SAVE <name> <layout>`, `RENAME <old> <new>`, `DELETE <name>` — as its
-   * reserved unquoted first word, so the one predicate admits all four shapes
-   * (a layout literally named `SAVE` is quoted: `"SAVE" <paper> …`).
+   * `APPLY <name> <layout>`, `MODIFY <name> <paper> <width> <height>
+   * [<num>:<den>] [0|90|180|270]`, `SAVE <name> <layout>`,
+   * `RENAME <old> <new>`, `DELETE <name>` — as its reserved unquoted first
+   * word, so the one predicate admits every shape (a layout literally named
+   * `SAVE` is quoted: `"SAVE" <paper> …`).
    */
   PAGESETUP: Object.freeze({
     parse: parsePageSetupArgument,

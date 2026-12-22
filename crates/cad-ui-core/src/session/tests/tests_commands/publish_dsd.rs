@@ -178,6 +178,7 @@ fn plot_record(
         paper_units: cad_db::PlotPaperUnits::Millimeters,
         device_name: None,
         plot_style_sheet: None,
+        page_setup_name: None,
         provenance: cad_db::PlotProvenance::Authored,
     }
 }

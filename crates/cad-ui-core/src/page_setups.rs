@@ -9,8 +9,10 @@
 //! it saved; no document answers an empty list with the real cap.
 //!
 //! Saving/renaming/deleting is not this read: those dispatch the typed
-//! `PAGESETUP SAVE|RENAME|DELETE` command path, and applying an entry is the
-//! ordinary `PAGESETUP <layout> <paper> …` write.
+//! `PAGESETUP APPLY|MODIFY|SAVE|RENAME|DELETE` command path. The read also
+//! carries each layout's optional `page_setup_name` binding (`bindings`) and the
+//! captured read-only device/style names of a named row; an older host answer
+//! that omits them decodes to no bindings and `None` names.
 //!
 //! A carrier with no seam answers [`PAGE_SETUPS_UNSUPPORTED`] instead of an empty
 //! list that would read as "this drawing has no named page setups".
@@ -51,6 +53,24 @@ pub struct PageSetupRow {
     pub plot_type: String,
     /// Paper-unit token: `mm`, `in` or `px`.
     pub paper_units: String,
+    /// Captured read-only plot device name, when the named row carries one.
+    /// Omitted from the wire when absent so an older answer shape is unchanged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub device_name: Option<String>,
+    /// Captured read-only plot style sheet name, when the named row carries one.
+    /// Omitted from the wire when absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plot_style_sheet: Option<String>,
+}
+
+/// One layout→named-page-setup binding carried by `cad_page_setups`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PageSetupBindingRow {
+    /// Layout display name.
+    pub layout: String,
+    /// Named page setup the layout is bound to.
+    pub page_setup: String,
 }
 
 /// The stored named page setups plus the store's fixed cap.
@@ -66,6 +86,12 @@ pub struct PageSetupsResponse {
     /// is unchanged.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub import: Option<PageSetupImportStatus>,
+    /// Layout→named-setup bindings of the open drawing, in `LayoutId` order.
+    /// Omitted when empty so the existing no-binding answer shape is unchanged;
+    /// an older host that omits the key decodes to an empty list (the UI then
+    /// shows `<None>` for `Current page setup:`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub bindings: Vec<PageSetupBindingRow>,
 }
 
 /// The cross-drawing page-setup import state carried by `cad_page_setups`.
@@ -106,6 +132,14 @@ impl PageSetupsResponse {
                 redefined: status.redefined,
                 applied: status.applied,
             }),
+            bindings: list
+                .bindings
+                .into_iter()
+                .map(|binding| PageSetupBindingRow {
+                    layout: binding.layout,
+                    page_setup: binding.page_setup,
+                })
+                .collect(),
         }
     }
 
@@ -140,6 +174,8 @@ fn page_setup_row(row: cad_host::PageSetupSummary) -> PageSetupRow {
         scale_denominator: row.scale_denominator,
         plot_type: row.plot_type,
         paper_units: row.paper_units,
+        device_name: row.device_name,
+        plot_style_sheet: row.plot_style_sheet,
     }
 }
 
@@ -163,6 +199,8 @@ mod tests {
             scale_denominator: 2.0,
             plot_type: "extents".into(),
             paper_units: "mm".into(),
+            device_name: None,
+            plot_style_sheet: None,
         }
     }
 
@@ -172,6 +210,7 @@ mod tests {
             setups: vec![a3()],
             cap: 32,
             import: None,
+            bindings: Vec::new(),
         });
         assert_eq!(wire.cap, 32);
         assert_eq!(wire.setups.len(), 1);
@@ -209,6 +248,7 @@ mod tests {
             setups: Vec::new(),
             cap: 32,
             import: None,
+            bindings: Vec::new(),
         });
         assert_eq!(
             serde_json::to_value(&wire).expect("serialize"),
@@ -223,6 +263,7 @@ mod tests {
             setups: vec![a3()],
             cap: 32,
             import: None,
+            bindings: Vec::new(),
         });
         assert_eq!(
             wire.resolve("Plot A3").map(|row| row.name.as_str()),
@@ -250,6 +291,7 @@ mod tests {
                 redefined: vec!["Plot A4".into()],
                 applied: true,
             }),
+            bindings: Vec::new(),
         });
         let value = serde_json::to_value(&wire).expect("serialize");
         let import = &value["import"];
@@ -262,5 +304,58 @@ mod tests {
         assert_eq!(import["applied"], true);
         let decoded: PageSetupsResponse = serde_json::from_value(value).expect("decode");
         assert_eq!(decoded, wire);
+    }
+
+    #[test]
+    fn bindings_and_named_plot_names_map_to_the_wire_and_old_answers_stay_compatible() {
+        let mut named = a3();
+        named.device_name = Some("DWG To PDF.pc3".into());
+        named.plot_style_sheet = Some("monochrome.ctb".into());
+        let wire = PageSetupsResponse::from_host(PageSetupList {
+            setups: vec![named],
+            cap: 32,
+            import: None,
+            bindings: vec![cad_host::PageSetupBinding {
+                layout: "Layout1".into(),
+                page_setup: "Plot A3".into(),
+            }],
+        });
+        let value = serde_json::to_value(&wire).expect("serialize");
+        assert_eq!(value["setups"][0]["deviceName"], "DWG To PDF.pc3");
+        assert_eq!(value["setups"][0]["plotStyleSheet"], "monochrome.ctb");
+        assert_eq!(
+            value["bindings"],
+            serde_json::json!([{ "layout": "Layout1", "pageSetup": "Plot A3" }])
+        );
+        let decoded: PageSetupsResponse = serde_json::from_value(value).expect("decode");
+        assert_eq!(decoded, wire);
+
+        // An older host answer omits `bindings` and the named plot names: it
+        // decodes to an empty binding list and `None` names, never a guess.
+        let legacy: PageSetupsResponse = serde_json::from_value(serde_json::json!({
+            "setups": [{
+                "name": "Plot A3",
+                "paperSizeName": "ISO A3 (420.00 x 297.00 MM)",
+                "paperWidth": 420.0,
+                "paperHeight": 297.0,
+                "marginLeft": 5.0,
+                "marginBottom": 5.0,
+                "marginRight": 5.0,
+                "marginTop": 5.0,
+                "rotation": 90,
+                "scaleNumerator": 1.0,
+                "scaleDenominator": 2.0,
+                "plotType": "extents",
+                "paperUnits": "mm"
+            }],
+            "cap": 32
+        }))
+        .expect("legacy answer decodes");
+        assert!(legacy.bindings.is_empty());
+        assert_eq!(legacy.setups[0].device_name, None);
+        assert_eq!(legacy.setups[0].plot_style_sheet, None);
+        // An empty binding list is omitted on the wire, keeping the shape.
+        let empty = serde_json::to_value(&legacy).expect("serialize");
+        assert!(empty.get("bindings").is_none());
     }
 }

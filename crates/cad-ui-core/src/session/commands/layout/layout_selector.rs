@@ -243,15 +243,19 @@ pub(crate) fn is_layoutwizard_key(token: &str) -> bool {
 ///
 /// They are matched case-insensitively and only when unquoted, so a layout
 /// named `SAVE` is still addressable as `"SAVE"`.
-pub const PAGE_SETUP_LIBRARY_VERBS: [&str; 3] = ["SAVE", "RENAME", "DELETE"];
+pub const PAGE_SETUP_LIBRARY_VERBS: [&str; 5] = ["APPLY", "MODIFY", "SAVE", "RENAME", "DELETE"];
 
-/// Parse one `PAGESETUP SAVE|RENAME|DELETE` argument (the named library).
+/// Parse one `PAGESETUP APPLY|MODIFY|SAVE|RENAME|DELETE` argument (the named library).
 ///
 /// `SAVE <name> <layout>` captures that layout's effective page setup under
 /// `name`; `RENAME <old> <new>` renames one entry in place; `DELETE <name>`
-/// removes one entry. Every name may be quoted when it contains spaces. A
-/// missing, extra or unclosed name is refused with the verb's own grammar line,
-/// never coerced into the layout form.
+/// removes one entry; `APPLY <name> <layout>` copies the named entry (including
+/// its captured device/style) onto the layout and records the binding;
+/// `MODIFY <name> <paper> <width> <height> [<num>:<den>] [0|90|180|270]`
+/// updates the named entry and propagates it to every bound layout. Every name
+/// may be quoted when it contains spaces. A missing, extra or unclosed name is
+/// refused with the verb's own grammar line, never coerced into the layout
+/// form.
 fn parse_page_setup_library_argument(verb: &str, argument: &str) -> Result<LayoutPayload, String> {
     let two = |text: &str, grammar: &'static str| -> Result<(String, String), String> {
         let (first_text, rest) = split_name(text);
@@ -264,6 +268,72 @@ fn parse_page_setup_library_argument(verb: &str, argument: &str) -> Result<Layou
         Ok((first, second))
     };
     match verb {
+        "APPLY" => {
+            let (name, layout) = two(
+                argument,
+                "PAGESETUP APPLY needs <name> <layout> (quote a name that contains spaces)",
+            )?;
+            Ok(LayoutPayload::PageSetupApply { name, layout })
+        }
+        "MODIFY" => {
+            let grammar = "PAGESETUP MODIFY needs <name> <paper> <width> <height> \
+                           [<num>:<den>] [0|90|180|270] (quote a name that contains spaces)";
+            let (name_text, rest) = split_name(argument);
+            let name = parse_name(name_text).ok_or_else(|| invalid("pagesetup", grammar))?;
+            let (paper_text, rest) = split_name(rest);
+            let paper = parse_name(paper_text).ok_or_else(|| invalid("pagesetup", grammar))?;
+            let tokens: Vec<&str> = rest.split_whitespace().collect();
+            if !(2..=4).contains(&tokens.len()) {
+                return Err(invalid("pagesetup", grammar));
+            }
+            let number = |text: &str| {
+                text.parse::<f64>().map_err(|_| {
+                    invalid(
+                        "pagesetup",
+                        "PAGESETUP MODIFY paper width and height must be finite numbers > 0",
+                    )
+                })
+            };
+            let width = number(tokens[0])?;
+            let height = number(tokens[1])?;
+            if !width.is_finite() || !height.is_finite() || width <= 0.0 || height <= 0.0 {
+                return Err(invalid(
+                    "pagesetup",
+                    "PAGESETUP MODIFY paper width and height must be finite numbers > 0",
+                ));
+            }
+            let mut scale = None;
+            let mut rotation: Option<PlotRotation> = None;
+            for token in &tokens[2..] {
+                if token.contains(':') {
+                    if scale.is_some() {
+                        return Err(invalid(
+                            "pagesetup",
+                            "PAGESETUP MODIFY takes at most one <num>:<den> scale",
+                        ));
+                    }
+                    scale = Some(parse_pagesetup_scale(token)?);
+                } else {
+                    if rotation.is_some() {
+                        return Err(invalid(
+                            "pagesetup",
+                            "PAGESETUP MODIFY takes at most one rotation (0, 90, 180 or 270)",
+                        ));
+                    }
+                    rotation = Some(parse_pagesetup_rotation(token)?);
+                }
+            }
+            Ok(LayoutPayload::PageSetupModify {
+                name,
+                paper: PaperSetup {
+                    name: paper,
+                    width,
+                    height,
+                },
+                scale,
+                rotation: rotation.unwrap_or(PlotRotation::None),
+            })
+        }
         "SAVE" => {
             let (name, layout) = two(
                 argument,
@@ -339,14 +409,16 @@ pub fn parse_pagesetup_argument(argument: &str) -> Result<LayoutPayload, String>
     // A **library** operation is spelled as the first word of the same selector,
     // so the named page-setup library needs no second command id:
     //
+    //   PAGESETUP APPLY <name> <layout>
+    //   PAGESETUP MODIFY <name> <paper> <width> <height> [<num>:<den>] [0|90|180|270]
     //   PAGESETUP SAVE <name> <layout>
     //   PAGESETUP RENAME <old> <new>
     //   PAGESETUP DELETE <name>
     //
-    // `SAVE`/`RENAME`/`DELETE` are therefore reserved as an unquoted first word;
-    // a layout literally named one of them is addressed as `"SAVE"` (quoted),
-    // the same "quote it" boundary the paper-name and layout-name grammar
-    // already documents.
+    // `APPLY`/`MODIFY`/`SAVE`/`RENAME`/`DELETE` are therefore reserved as an
+    // unquoted first word; a layout literally named one of them is addressed as
+    // `"SAVE"` (quoted), the same "quote it" boundary the paper-name and
+    // layout-name grammar already documents.
     let (verb_text, verb_rest) = split_name(argument);
     if !verb_text.starts_with('"') {
         if let Some(verb) = PAGE_SETUP_LIBRARY_VERBS
