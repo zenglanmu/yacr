@@ -450,3 +450,20 @@ New/Open/Save/Cut/Copy/Paste/Erase/Undo/Redo/Print/Toolbars 由既有文件与�
 - **Outliner**：搜索框（type=search/Escape 清空）、kind 图标、折叠 chevron、眼睛可见性
   按钮与选中/匹配/隐藏样式；搜索保留匹配行+祖先且不修改原折叠集；过滤期间暂停排序/
   拖拽/折叠（中性提示），其余真实操作保留。
+
+### 6.4 第五轮（2026-12-23）
+
+- **Styles**：`StylesPanel` 提供 Select/Edit 外观，当前样式预览与两个真实样式瓦片
+  （`VSCURRENT WIREFRAME|SHADED`）；Edit 中保留真实 `EDGES`/`EDGECOLOR`/`GUIDE STYLE`
+  控件并保留 ThemeToggle 额外功能，官方其它类别禁用中性提示，无假样式库。
+- **Instructor / 实用面板**：`InstructorPanel` 显示当前工具名/提示/当前步骤/按键与禁用
+  媒体占位；Match Photo/Overlays/Make 2D 统一 `.concept-utility` 外观，真实读取/拒绝/
+  命令语义不变。
+- **菜单**：Window 拆为官方五组（trays/preferences/services/components/panels），
+  Edit/Camera/Tools 新增真实命令入口（BLOCK/HIDEOBJECTS/UNISOLATEOBJECTS/PURGE/
+  PROJECTION/ERASE）；New Tray、3D Warehouse、Collaboration Bar、Component Options/
+  Attributes、Extension Manager、Help Center 为 honest pending；Default Tray 仍为直接
+  切换行，未做逐面板子菜单。
+- **托盘拖拽/浮动**：面板标题可拖拽重排（Alt+↑/↓ 键盘同效），拖出默认托盘成为页面内
+  浮动面板窗（340px、可拖标题、停靠/关闭/焦点/Esc），停靠回默认托盘，Manage Trays 与
+  隐藏/Reset 联动；顺序/浮动/位置为会话级不持久化；无 Make Tray/多托盘/托盘间拖拽。
