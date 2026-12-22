@@ -31,10 +31,9 @@
 }
 .quick-properties-window .palette__head button { cursor: pointer; }
 .quick-properties-window .palette__head button:disabled { cursor: not-allowed; }
-/* Official 2024 Quick Properties header: a dotted drag grip, the read-only
-   Object Type display, then Customize (CUI, pending), Open Properties (this
-   build's extension) and Close. The header stays the floating window's drag
-   handle (`.palette__head`); there is no title text row. */
+/* Quick Properties header: a dotted drag grip, the read-only Object Type
+   display, then the Customize icon button and Close. The header stays the
+   floating window's drag handle (`.palette__head`); there is no title text row. */
 .properties--quick .palette__head {
   gap: 4px;
   padding: 0 4px;
@@ -51,15 +50,29 @@
 }
 .properties--quick .properties__cui {
   height: 18px;
-  padding: 0 4px;
-  gap: 3px;
-  font-family: var(--font-mono);
-  font-size: 8.5px;
-  letter-spacing: .4px;
+  width: 18px;
+  padding: 0;
+  gap: 0;
 }
 .properties--quick .properties__cui:disabled {
   color: var(--text-muted);
   opacity: .7;
+}
+/* Open Properties is an extra entry, kept below the property rows rather than
+   in the header so it reads as an additional action, not a palette control. */
+.properties__quick-extra {
+  display: flex;
+  justify-content: flex-end;
+  padding: 1px 4px 3px;
+}
+.properties__quick-extra .ui-button {
+  font-size: 9.5px;
+  opacity: .65;
+  padding: 0 4px;
+  height: 16px;
+}
+.properties__quick-extra .ui-button:hover {
+  opacity: 1;
 }
 .quick-properties-window.is-dragging,
 .quick-properties-window.is-dragging .palette__head {

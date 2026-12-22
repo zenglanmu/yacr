@@ -409,12 +409,13 @@ export function PropertiesPalette({ variant = 'window', onClose }: PropertiesPal
       <header className="palette__head">
         {quick ? (
           <>
-            {/* Official 2024 Quick Properties header: a dotted drag grip (the
-                header itself stays FloatingWindow's dragHandle), the selected
-                object type as a read-only combobox display, then Customize
-                (CUI), Open Properties (this build's extension) and Close. No
-                "Quick Properties" title row: the section's aria-label and the
-                floating window name carry the accessible name instead. */}
+            {/* Quick Properties header: a dotted drag grip (the header itself
+                stays FloatingWindow's dragHandle), the selected object type as
+                a read-only combobox display, then the Customize icon button and
+                Close. No "Quick Properties" title row: the section's aria-label
+                and the floating window name carry the accessible name instead.
+                Open Properties is an extra entry kept out of the header so it
+                cannot be mistaken for a standard Quick Properties control. */}
             <span className="properties__quick-grip" aria-hidden="true" />
             <output
               className={[
@@ -432,8 +433,6 @@ export function PropertiesPalette({ variant = 'window', onClose }: PropertiesPal
               <span className="properties__context-label">{contextLabel}</span>
             </output>
             <span className="properties__head-actions">
-              {/* Local Quick Properties customization: opens this build's
-                  object-type/property dialog. It is not a CUIx editor. */}
               <Button
                 className="properties__cui"
                 variant="ghost"
@@ -443,15 +442,6 @@ export function PropertiesPalette({ variant = 'window', onClose }: PropertiesPal
                 aria-label={t('quick_properties.customize')}
                 title={t('quick_properties.customize')}
                 onClick={() => setQuickCustomizeOpen(true)}
-              >
-                {t('quick_properties.customize_short')}
-              </Button>
-              <IconButton
-                icon="properties"
-                size="xs"
-                label={t('quick_properties.open_full')}
-                title={t('quick_properties.open_full')}
-                onClick={() => { onClose?.(); shell.runCommand('PROPERTIES'); }}
               />
               <IconButton
                 icon="close"
@@ -921,6 +911,17 @@ export function PropertiesPalette({ variant = 'window', onClose }: PropertiesPal
             draft exists. */}
         <SelectionTextEditor />
       </div>
+      {quick ? (
+        <div className="properties__quick-extra">
+          <Button
+            variant="ghost"
+            size="xs"
+            onClick={() => { onClose?.(); shell.runCommand('PROPERTIES'); }}
+          >
+            {t('quick_properties.open_full')}
+          </Button>
+        </div>
+      ) : null}
     </section>
   );
 }

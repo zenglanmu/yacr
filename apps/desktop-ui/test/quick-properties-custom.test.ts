@@ -265,7 +265,7 @@ test('quickPropertiesView filters by the type list, mixed General list and keeps
   assert.deepEqual(quickPropertiesSelectionType({ count: 1, rows: [] }), { type: null, mixed: false });
 });
 
-test('the Customize dialog reads, writes, reads back and keeps pending boundaries', async () => {
+test('the Customize dialog reads, writes, reads back and keeps real boundaries neutral', async () => {
   const dialog = await readModule('components/QuickPropertiesCustomizeDialog.tsx');
   assert.ok(dialog.includes('readSettings(invoke)'));
   assert.ok(dialog.includes('writeSetting(invoke, QUICK_PROPERTIES_CUSTOMIZATION_SETTING, payload)'));
@@ -279,14 +279,34 @@ test('the Customize dialog reads, writes, reads back and keeps pending boundarie
   assert.ok(dialog.includes("t('quick_properties.customize.save_failed', { reason: result.code })"));
   assert.ok(dialog.includes('setError('));
   assert.ok(dialog.includes('role="alert"'));
-  // Not a CUIx editor; pending items stay disabled.
-  assert.ok(dialog.includes('data-pending="true"'));
-  assert.ok(dialog.includes("t('quick_properties.customize.block_custom_pending')"));
-  assert.ok(dialog.includes("t('quick_properties.customize.sync_pending')"));
-  assert.ok(dialog.includes("t('quick_properties.customize.cui_pending')"));
+  // Unmodelled items stay disabled with only the short neutral tooltip; the
+  // implementation notes and long pending paragraphs are gone from the body.
+  assert.ok(dialog.includes('data-unavailable="true"'));
+  assert.ok(dialog.includes("title={t('quick_properties.customize.unavailable')}"));
+  assert.equal(dialog.includes('data-pending'), false);
+  assert.equal(dialog.includes("t('quick_properties.customize.note')"), false);
+  assert.equal(dialog.includes("t('quick_properties.customize.block_custom_pending')"), false);
+  assert.equal(dialog.includes("t('quick_properties.customize.sync_pending')"), false);
+  assert.equal(dialog.includes("t('quick_properties.customize.cui_pending')"), false);
+  assert.ok(dialog.includes('<input type="checkbox" disabled />'));
   assert.equal(dialog.includes('CUILOAD'), false);
+  // Edit Object Type List dialog: real supported types, OK/Cancel.
+  assert.ok(dialog.includes("t('quick_properties.customize.edit_object_type_list')"));
+  assert.ok(dialog.includes('data-testid="quick-properties-object-types"'));
+  assert.ok(dialog.includes('applyObjectTypes'));
+  assert.ok(dialog.includes("t('dialog.options.ok')"));
+  // Restore Default is the two-choice confirmation with the always-restore
+  // checkbox left disabled (no persistence model is invented).
+  assert.ok(dialog.includes('data-testid="quick-properties-restore"'));
+  assert.ok(dialog.includes("t('quick_properties.customize.restore_title')"));
+  assert.ok(dialog.includes("t('quick_properties.customize.restore_confirm_yes')"));
+  assert.ok(dialog.includes("t('quick_properties.customize.restore_confirm_no')"));
+  assert.ok(dialog.includes("t('quick_properties.customize.restore_always')"));
+  assert.ok(dialog.includes('restoreDefaultQuickPropertiesDraft(projection)'));
   const css = await readModule('components/quick-properties-customize.css');
   assert.ok(css.includes('quick-properties-customize__backdrop'));
+  assert.ok(css.includes('quick-properties-object-types'));
+  assert.ok(css.includes('quick-properties-restore'));
   // The palette mounts the dialog and no longer disables Customize.
   const palette = await readModule('components/PropertiesPalette.tsx');
   assert.ok(palette.includes("statusQuickPropertiesCustomization(shell.status)"));
@@ -308,37 +328,54 @@ test('the Customize dialog reads, writes, reads back and keeps pending boundarie
 test('the new Quick Properties customization keys exist in both catalogs and avoid forbidden vendor copy', async () => {
   const keys = [
     'quick_properties.customize.title',
-    'quick_properties.customize.note',
     'quick_properties.customize.objects',
+    'quick_properties.customize.edit_object_type_list',
+    'quick_properties.customize.no_object_types',
     'quick_properties.customize.properties',
     'quick_properties.customize.general',
     'quick_properties.customize.general_note',
     'quick_properties.customize.reset_overrides',
     'quick_properties.customize.restore_default',
+    'quick_properties.customize.restore_title',
     'quick_properties.customize.restore_confirm',
     'quick_properties.customize.restore_confirm_yes',
     'quick_properties.customize.restore_confirm_no',
+    'quick_properties.customize.restore_lost_note',
+    'quick_properties.customize.restore_always',
     'quick_properties.customize.block_custom_title',
-    'quick_properties.customize.block_custom_pending',
     'quick_properties.customize.sync_rollover',
-    'quick_properties.customize.sync_pending',
-    'quick_properties.customize.cui_pending',
     'quick_properties.customize.unavailable',
     'quick_properties.customize.loading',
     'quick_properties.customize.rejected',
     'quick_properties.customize.save',
     'quick_properties.customize.save_failed',
     'quick_properties.customize.readback_mismatch',
-    'quick_properties.customize.edit_properties',
-    'quick_properties.customize_short',
-    'quick_properties.customize_pending',
   ];
   for (const key of keys) {
     for (const [name, catalog] of [['en', en], ['zh-CN', zh]]) {
       assert.equal(typeof catalog[key], 'string', `${name} missing ${key}`);
       assert.ok(catalog[key].trim().length > 0, `${name} empty ${key}`);
       assert.equal(/AutoCAD|2024/.test(catalog[key]), false, `${name} ${key} has forbidden copy`);
+      assert.equal(
+        /this build|本构建|CUIx|preference\.json|not modelled|未建模|reference implementation|参考实现/i
+          .test(catalog[key]),
+        false,
+        `${name} ${key} has development commentary`,
+      );
     }
+  }
+  // Keys removed with the development notes are gone from both catalogs.
+  for (const key of [
+    'quick_properties.customize.note',
+    'quick_properties.customize.block_custom_pending',
+    'quick_properties.customize.sync_pending',
+    'quick_properties.customize.cui_pending',
+    'quick_properties.customize.edit_properties',
+    'quick_properties.customize_short',
+    'quick_properties.customize_pending',
+  ]) {
+    assert.equal(en[key], undefined, key);
+    assert.equal(zh[key], undefined, key);
   }
   // Every supported type in the host projection has a localized label in both
   // catalogs; an unknown type stays raw (no invented label).
@@ -350,13 +387,36 @@ test('the new Quick Properties customization keys exist in both catalogs and avo
   }
   assert.equal(quickPropertiesTypeLabelKey('NoSuchEntity'), null);
   const dialogCopyKeys = [
-    'quick_properties.customize.note',
-    'quick_properties.customize.block_custom_pending',
-    'quick_properties.customize.sync_pending',
-    'quick_properties.customize.cui_pending',
+    'quick_properties.customize.unavailable',
+    'quick_properties.customize.restore_confirm',
+    'quick_properties.customize.restore_title',
   ];
   for (const key of dialogCopyKeys) {
     assert.equal(/AutoCAD|2024/.test(en[key]), false, key);
     assert.equal(/AutoCAD|2024/.test(zh[key]), false, key);
   }
+  // The short neutral status word stays short.
+  assert.equal(en['quick_properties.customize.unavailable'], 'Unavailable');
+  assert.equal(zh['quick_properties.customize.unavailable'], '当前不可用');
+});
+
+test('QPMODE and QPLOCATION descriptions describe saved user preferences, not implementation', () => {
+  for (const key of ['system_variables.desc.qpmode', 'system_variables.desc.qplocation']) {
+    for (const [name, catalog] of [['en', en], ['zh-CN', zh]]) {
+      assert.equal(typeof catalog[key], 'string', `${name} missing ${key}`);
+      assert.equal(/AutoCAD|2024/.test(catalog[key]), false, `${name} ${key}`);
+      assert.equal(
+        /registry|session-only|reference implementation|本构建|注册表|参考实现|会话级|仅会话/i
+          .test(catalog[key]),
+        false,
+        `${name} ${key} has stale implementation copy`,
+      );
+    }
+  }
+  assert.match(en['system_variables.desc.qpmode'], /Saved with your user preferences/);
+  assert.match(zh['system_variables.desc.qpmode'], /随用户偏好保存/);
+  assert.match(en['system_variables.desc.qpmode'], /-32768 to 32767/);
+  assert.match(zh['system_variables.desc.qpmode'], /-32768 至 32767/);
+  assert.match(en['system_variables.desc.qplocation'], /Saved with your user preferences/);
+  assert.match(zh['system_variables.desc.qplocation'], /随用户偏好保存/);
 });

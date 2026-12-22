@@ -168,25 +168,37 @@ test('the Quick Properties header: grip, Object Type, local Customize, open full
   assert.equal(strip.includes('onClick'), false);
   assert.equal(strip.includes('chevronDown'), false);
   assert.equal(strip.includes('aria-haspopup'), false);
-  // Customize is a real enabled button opening this build's local Quick
-  // Properties customization dialog (not a CUIx editor).
+  // Customize is a real enabled icon button opening the Quick Properties
+  // customization dialog; the header carries no extra text or Open Properties.
   const cuiStart = quickHead.indexOf('properties__cui');
-  const openFullAt = quickHead.indexOf("quick_properties.open_full");
-  assert.ok(cuiStart > 0 && openFullAt > cuiStart, 'Customize precedes Open Properties');
-  const cui = quickHead.slice(cuiStart, openFullAt);
+  const closeAt = quickHead.indexOf("t('properties.close')");
+  assert.ok(cuiStart > 0 && closeAt > cuiStart, 'Customize precedes Close');
+  const cui = quickHead.slice(cuiStart, closeAt);
   assert.equal(cui.includes('disabled'), false, 'Customize is enabled');
   assert.equal(cui.includes('data-pending'), false, 'Customize is not pending');
-  assert.ok(cui.includes("t('quick_properties.customize')"));
+  assert.ok(cui.includes('icon="launcher"'));
+  assert.ok(cui.includes("aria-label={t('quick_properties.customize')}"));
+  assert.ok(cui.includes("title={t('quick_properties.customize')}"));
   assert.ok(cui.includes('onClick={() => setQuickCustomizeOpen(true)}'));
+  assert.equal(cui.includes('customize_short'), false, 'Customize is icon-only');
+  assert.equal(quickHead.includes('quick_properties.open_full'), false,
+    'Open Properties stays out of the header');
   assert.ok(quickHead.includes('aria-label={t(\'quick_properties.customize\')}'));
   assert.ok(palette.includes(
     '<QuickPropertiesCustomizeDialog onClose={() => setQuickCustomizeOpen(false)} />',
   ));
-  // Open Properties (this build's extension) and Close stay real controls.
-  const openFullBlock = quickHead.slice(openFullAt, quickHead.indexOf('closePalette', openFullAt));
-  assert.ok(openFullBlock.includes("onClick={() => { onClose?.(); shell.runCommand('PROPERTIES'); }}"));
+  // Close stays a real control.
   assert.ok(quickHead.includes("label={t('properties.close')}"));
   assert.ok(quickHead.includes('onClick={closePalette}'));
+  // Open Properties is an unobtrusive extra entry below the body, not a header
+  // control that could be mistaken for a standard palette button.
+  const extraAt = palette.indexOf('properties__quick-extra');
+  assert.ok(extraAt > 0);
+  const extraEnd = palette.indexOf('</section>', extraAt);
+  const extra = palette.slice(extraAt, extraEnd);
+  assert.ok(extra.includes("t('quick_properties.open_full')"));
+  assert.ok(extra.includes("onClick={() => { onClose?.(); shell.runCommand('PROPERTIES'); }}"));
+  assert.equal(quickHead.includes('properties__quick-extra'), false);
   const closeFnStart = palette.indexOf('function closePalette()');
   assert.ok(closeFnStart > 0);
   const closeFnEnd = palette.indexOf('\n  }\n', closeFnStart);
@@ -204,10 +216,7 @@ test('the Quick Properties header: grip, Object Type, local Customize, open full
   const gate = palette.lastIndexOf('{!quick ? (', topbarAt);
   assert.ok(gate > 0 && topbarAt - gate < 160, 'the topbar renders in the full variant only');
   for (const catalog of [zh, en]) {
-    for (const key of [
-      'quick_properties.customize',
-      'quick_properties.customize_short',
-    ]) {
+    for (const key of ['quick_properties.customize']) {
       assert.equal(typeof catalog[key], 'string', key);
       assert.ok(catalog[key].trim().length > 0, key);
     }
