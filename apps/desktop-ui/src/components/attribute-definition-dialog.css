@@ -16,7 +16,7 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  width: min(460px, calc(100vw - 32px));
+  width: min(458px, calc(100vw - 32px));
   max-height: calc(100vh - 32px);
   max-height: calc(100dvh - 32px);
   min-height: 0;
@@ -63,9 +63,9 @@
 }
 .attdef-dialog__columns {
   display: grid;
-  grid-template-columns: 150px minmax(0, 1fr);
+  grid-template-columns: 158px minmax(0, 1fr);
   align-items: start;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
 }
 .attdef-dialog__column {
@@ -91,11 +91,29 @@
   text-transform: uppercase;
 }
 .attdef-dialog__row {
+  --attdef-label-col: 66px;
   display: grid;
-  grid-template-columns: 96px minmax(0, 1fr);
+  grid-template-columns: var(--attdef-label-col) minmax(0, 1fr);
   align-items: center;
   gap: 6px;
   margin-top: 5px;
+}
+.attdef-dialog__group[data-group="text_settings"] .attdef-dialog__row {
+  --attdef-label-col: 112px;
+}
+.attdef-dialog__row--button {
+  grid-template-columns: var(--attdef-label-col) minmax(0, 1fr) 18px;
+}
+.attdef-dialog__row--button > .ui-icon-button {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--field);
+}
+.attdef-dialog__row--button > .ui-icon-button:disabled {
+  background: var(--chrome-2);
 }
 .attdef-dialog__label {
   color: var(--text-muted);
@@ -104,6 +122,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.attdef-dialog__label::after { content: ':'; }
 .attdef-dialog__control {
   min-width: 0;
   padding: 3px 6px;
