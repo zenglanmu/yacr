@@ -253,7 +253,7 @@ test('controls without a row or model stay disabled with a short neutral reason'
   assert.equal(propsBlock.includes('onChange'), false);
   // Apply layer filter to layer toolbar stays disabled; Indicate layers in use
   // is the one live Dialog Settings control.
-  const applyAt = dialog.indexOf("t('layers.settings.dialog.apply_filter_toolbar')");
+  const applyAt = dialog.indexOf('layers.settings.dialog.apply_filter_toolbar');
   assert.ok(applyAt > 0);
   const dialogChecksStart = dialog.indexOf('LAYER_SETTINGS_DIALOG_CHECKS.map');
   const elseAt = dialog.indexOf(') : (', dialogChecksStart);
