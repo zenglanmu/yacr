@@ -207,8 +207,19 @@ test('the Entity Info and Instructor bodies read the one shell snapshot', async 
   assert.match(panel, /shell\.runAction\('properties'\)/);
   assert.match(helper, /propertyRowLabel\(t, row\.key\)/);
   assert.match(helper, /entityInfoFields\(/);
-  assert.match(tray, /toolStepPromptKey\(tool\)/);
-  assert.match(tray, /toolLabelKey\(tool\.key\)/);
+  // The Instructor body is a thin shell-snapshot wrapper: the panel takes the
+  // host's one `tool` snapshot and hands it to the pure projection; it adds no
+  // second state of its own.
+  const instructorBody = await readModule('domains/concept/InstructorPanel.tsx');
+  const instructorHelper = await readModule('domains/concept/instructor-panel.ts');
+  assert.match(tray, /<InstructorPanel \/>/);
+  assert.match(instructorBody, /const shell = useShell\(\);/);
+  assert.match(instructorBody, /const tool = shell\.status\?\.tool \?\? null;/);
+  assert.match(instructorBody, /instructorToolModel\(tool, key => t\(key\) !== key\)/);
+  assert.doesNotMatch(instructorBody, /useState|useEffect|useReducer/);
+  assert.match(instructorHelper, /export function instructorToolModel\(\s*tool: CadTool/);
+  assert.match(instructorHelper, /toolLabelKey\(key\)/);
+  assert.match(instructorHelper, /toolStepPromptKey\(tool\)/);
   // Tags is a real open action, never a local copy of the layers model.
   assert.match(tray, /shell\.canCommand\('LAYER'\)/);
   assert.match(tray, /shell\.runCommand\('LAYER'\)/);

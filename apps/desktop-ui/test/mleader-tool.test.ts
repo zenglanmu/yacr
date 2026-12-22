@@ -293,7 +293,11 @@ test('the text step keeps its generic semantics for MLEADER — no special case'
     'command-text.ts',
     'contextual-mleader.ts',
     'gating-document-scoped.ts',
-    'icons.tsx', 'local-selectors.ts', 'mleader-style-layout.ts', 'mleader-style.ts', 'panel-items.ts',
+    'icons.tsx',
+    // The Instructor tray's tool-label/glyph map names MLEADER's icon; it is
+    // a label/icon projection only, with no leader-tool logic.
+    'instructor-panel.ts',
+    'local-selectors.ts', 'mleader-style-layout.ts', 'mleader-style.ts', 'panel-items.ts',
     // The Purge dialog model lists the MLEADERSTYLE purge category; no leader
     // tool path.
     'purge-dialog.ts',
