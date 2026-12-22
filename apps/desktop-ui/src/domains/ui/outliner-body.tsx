@@ -480,15 +480,15 @@ export function OutlinerBody() {
   const menuRow = rowMenu === null
     ? null
     : rows.find(row => outlinerRowKey(row) === rowMenu.key) ?? null;
-  const menuModel = menuRow === null
-    ? null
-    : buildOutlinerRowMenu(menuRow, {
+  const menuModel = rowMenu !== null && menuRow !== null
+    ? buildOutlinerRowMenu(menuRow, {
       selection: hostSelection,
       canCommand: name => shell.canCommand(name),
       selectedIds: selectedOutlinerIds(rows, selected),
       groupName,
       renaming: renaming === rowMenu.key,
-    });
+    })
+    : null;
   const openRowMenu = (row: OutlinerRow, event: React.MouseEvent<HTMLLIElement>) => {
     event.preventDefault();
     event.stopPropagation();
