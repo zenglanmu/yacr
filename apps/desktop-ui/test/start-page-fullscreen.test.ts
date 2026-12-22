@@ -5,9 +5,15 @@
 // while `.workspace__canvas` stays mounted underneath: its rect keeps the host
 // session alive and its open/new capabilities admitted. Document-scoped chrome
 // (domain toolbar/tray, navigation dock) is not rendered on the start page.
+//
+// The page itself follows the start-tab shape: a left rail (brand, the real
+// Open/New actions, Recent/Recovery navigation) and one content view at a time.
+// Recent is a Name / File Type / Last Opened table derived from real host rows;
+// there is no Pinned, Announcements or Connect surface because this build has no
+// model for them. All copy is short and catalog-driven.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readCss, readModule } from './helpers.ts';
+import { readCatalog, readCss, readModule } from './helpers.ts';
 
 test('the start page covers the workspace above the CAD partition', async () => {
   const workspace = await readModule('components/Workspace.tsx');
@@ -40,14 +46,133 @@ test('document chrome is absent on the start page', async () => {
   assert.ok(workspace.includes('{showStart ? null : <NavigationDock />}'));
 });
 
-test('the start panel is a full-page two-column layout with a compact stack', async () => {
+test('the start panel uses a left rail and one content view, with compact stacking', async () => {
   const panel = await readModule('components/StartPanel.tsx');
   assert.ok(panel.includes('className="start-panel"'));
   assert.ok(panel.includes('start-panel__lead'));
-  assert.ok(panel.includes('start-panel__lists'));
+  assert.ok(panel.includes('start-panel__content'));
+  assert.ok(panel.includes('start-panel__nav'));
+  assert.ok(panel.includes('start-panel__actions'));
+  assert.ok(panel.includes('start-panel__hero'));
+  assert.equal(panel.includes('start-panel__lists'), false, 'the two side-by-side lists are gone');
+  // Left rail: both real creation actions and the two navigation views.
+  assert.ok(panel.includes("onClick={() => shell.runCommand('OPEN')}"));
+  assert.ok(panel.includes("onClick={() => shell.runCommand('NEW')}"));
+  assert.ok(panel.includes("const canOpen = shell.canCommand('OPEN');"));
+  assert.ok(panel.includes("const canNew = shell.canCommand('NEW');"));
+  assert.ok(panel.includes('disabled={!canOpen}'));
+  assert.ok(panel.includes('disabled={!canNew}'));
+  assert.ok(panel.includes("refusal('OPEN', 'file.open')"));
+  assert.ok(panel.includes("refusal('NEW', 'start.new_drawing')"));
+  assert.ok(panel.includes("setView('recent')"));
+  assert.ok(panel.includes("setView('recovery')"));
+  assert.ok(panel.includes("aria-current={view === 'recent' ? 'page' : undefined}"));
+  assert.ok(panel.includes("aria-current={view === 'recovery' ? 'page' : undefined}"));
+  // Recent table: three real columns derived from the host row, plus a local filter.
+  assert.ok(panel.includes("t('start.column_name')"));
+  assert.ok(panel.includes("t('start.column_file_type')"));
+  assert.ok(panel.includes("t('start.column_last_opened')"));
+  assert.ok(panel.includes('recentFileType(entry)'));
+  assert.ok(panel.includes('recentLastOpened(entry.openedAtMs)'));
+  assert.ok(panel.includes('filterRecentEntries(recentEntries, query)'));
+  assert.ok(panel.includes('type="search"'));
+  assert.ok(panel.includes("t('start.recent_search')"));
+  assert.ok(panel.includes("t('start.recent_no_match')"));
+  // No fake model-backed surfaces or columns.
+  for (const forbidden of ['Pinned', 'pinned', 'Announcements', 'Connect', 'Autodesk Projects', 'Learning', 'My Insights']) {
+    assert.equal(panel.includes(forbidden), false, `start page must not invent ${forbidden}`);
+  }
+
   const css = await readCss();
   const body = css.match(/\.start-panel__body\s*\{([^}]*)\}/);
-  assert.ok(body && /grid-template-columns:/.test(body[1]));
+  assert.ok(body && /grid-template-columns: minmax\(210px, 240px\) minmax\(0, 1fr\)/.test(body[1]));
   assert.ok(css.includes('@media (max-width: 900px)'));
   assert.ok(css.includes('grid-template-columns: minmax(0, 1fr)'));
+  const recentCss = await readModule('files/recent.css');
+  assert.ok(recentCss.includes('.recent-files__header'));
+  assert.ok(recentCss.includes('.recent-files__type'));
+  assert.ok(recentCss.includes('.recent-files__opened'));
+});
+
+test('recovery is a separate navigation view, not a half-screen column', async () => {
+  const panel = await readModule('components/StartPanel.tsx');
+  assert.ok(panel.includes("React.useState<StartView>('recent')"));
+  assert.ok(panel.includes("view === 'recovery' ?"));
+  assert.ok(panel.includes("view === 'recent' ?"));
+  // Both views are real catalog strings; recovery keeps every honest state and
+  // its real hook/admission path.
+  assert.ok(panel.includes('const recovery = useRecoveryFiles();'));
+  for (const key of [
+    'start.recovery_empty',
+    'start.recovery_unavailable',
+    'start.recovery_failed',
+    'start.recovery_open',
+    'start.recovery_open_failed',
+    'start.recovery_revision',
+    'start.recovery_saved',
+  ]) {
+    assert.ok(panel.includes(`t('${key}'`), key);
+  }
+  // Source order preserves the recovery section before the recent one while the
+  // initial view is Recent and only one view renders at a time.
+  const recoveryAt = panel.indexOf('start-recovery-heading');
+  const recentAt = panel.indexOf('start-recent-heading');
+  assert.ok(recoveryAt > 0 && recentAt > recoveryAt, 'recovery view precedes recent view in the source');
+  assert.ok(panel.indexOf("React.useState<StartView>('recent')") < recoveryAt);
+});
+
+test('the start page uses short neutral states and no marketing copy', async () => {
+  const panel = await readModule('components/StartPanel.tsx');
+  assert.equal(panel.includes('start.intro'), false);
+  assert.equal(panel.includes('start.product'), false);
+  assert.equal(panel.includes('Cross-platform open-source CAD'), false);
+  assert.equal(panel.includes('This build does not'), false);
+  assert.equal(panel.includes('not available in this build'), false);
+
+  const en = await readCatalog('en');
+  const zh = await readCatalog('zh-CN');
+  assert.equal('start.intro' in en, false);
+  assert.equal('start.intro' in zh, false);
+  assert.equal('start.product' in en, false);
+  assert.equal('start.product' in zh, false);
+  for (const [name, catalog] of [['en', en], ['zh-CN', zh]]) {
+    for (const [key, value] of Object.entries(catalog)) {
+      if (!key.startsWith('start.')) continue;
+      assert.equal(/This build does not/i.test(value), false, `${name} ${key}`);
+      assert.equal(value.includes('not available in this build'), false, `${name} ${key}`);
+      assert.equal(value.includes('本版本'), false, `${name} ${key}`);
+      assert.equal(value.includes('Cross-platform open-source CAD'), false, `${name} ${key}`);
+      assert.equal(value.includes('跨平台开源'), false, `${name} ${key}`);
+    }
+  }
+  assert.equal(en['start.recent_unavailable'], 'Recent drawings are not available');
+  assert.equal(zh['start.recent_unavailable'], '最近打开的图纸不可用');
+  assert.equal(en['start.recovery_unavailable'], 'Recovery snapshots are not available');
+  assert.equal(zh['start.recovery_unavailable'], '恢复快照不可用');
+  assert.equal(en['start.new_unavailable'], 'New drawing is not available');
+  assert.equal(en['start.column_name'], 'Name');
+  assert.equal(en['start.column_file_type'], 'File Type');
+  assert.equal(en['start.column_last_opened'], 'Last Opened');
+  for (const key of ['start.column_name', 'start.column_file_type', 'start.column_last_opened', 'start.recent_search', 'start.recent_no_match', 'start.nav', 'start.viewer_hint']) {
+    assert.equal(typeof en[key], 'string', `en missing ${key}`);
+    assert.equal(typeof zh[key], 'string', `zh-CN missing ${key}`);
+  }
+});
+
+test('the read-only viewer start keeps a neutral Open-only branch', async () => {
+  const panel = await readModule('components/StartPanel.tsx');
+  const start = panel.indexOf('export function StartPanel');
+  const full = panel.indexOf('function FullStartPanel');
+  assert.ok(start >= 0 && full > start);
+  const viewerStart = panel.slice(start, full);
+  assert.ok(viewerStart.includes('if (!shell.viewerMode) return <FullStartPanel />;'));
+  assert.ok(viewerStart.includes("t('start.viewer_hint')"));
+  assert.ok(viewerStart.includes("onClick={() => shell.runCommand('OPEN')}"));
+  assert.ok(viewerStart.includes('disabled={!canOpen}'));
+  assert.equal(viewerStart.includes("runCommand('NEW')"), false);
+  assert.equal(viewerStart.includes("t('start.recent')"), false);
+  assert.equal(viewerStart.includes("t('start.recovery')"), false);
+  assert.equal(viewerStart.includes('useRecentFiles'), false);
+  assert.equal(viewerStart.includes('useRecoveryFiles'), false);
+  assert.equal(viewerStart.includes('start.intro'), false);
 });

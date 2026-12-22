@@ -39,6 +39,75 @@ export interface RecentFileEntry {
   readonly openedAtMs: number;
 }
 
+/** The neutral placeholder for a value the host did not supply. */
+const RECENT_UNKNOWN = '\u2014';
+
+/** The last path component of a display name or location. */
+function baseName(value: string): string {
+  const parts = value.split(/[\\/]/);
+  return parts[parts.length - 1] ?? '';
+}
+
+/** The uppercased extension of one name, or the empty string when it has none. */
+function extensionOf(value: string): string {
+  const base = baseName(value.trim());
+  const dot = base.lastIndexOf('.');
+  if (dot <= 0 || dot === base.length - 1) return '';
+  const extension = base.slice(dot + 1).trim();
+  if (extension === '' || /[\s\\/]/.test(extension)) return '';
+  return extension.toUpperCase();
+}
+
+/**
+ * The File Type column for one recent row.
+ *
+ * Derived from the display name first, then the real location when the host
+ * supplied one; the UI never guesses a type from the opaque token. An entry
+ * with no usable extension shows the neutral em dash.
+ */
+export function recentFileType(entry: Pick<RecentFileEntry, 'displayName' | 'location'>): string {
+  const fromName = extensionOf(entry.displayName);
+  if (fromName !== '') return fromName;
+  const fromLocation = entry.location === null ? '' : extensionOf(entry.location);
+  return fromLocation !== '' ? fromLocation : RECENT_UNKNOWN;
+}
+
+/**
+ * The Last Opened column for one host tick.
+ *
+ * A fixed-width local `YYYY-MM-DD HH:mm` string (16 characters), or the neutral
+ * em dash when the tick is missing, non-finite, non-positive or outside the
+ * four-digit-year range. A fabricated timestamp is never shown.
+ */
+export function recentLastOpened(openedAtMs: number): string {
+  if (typeof openedAtMs !== 'number' || !Number.isFinite(openedAtMs) || openedAtMs <= 0) return RECENT_UNKNOWN;
+  const date = new Date(openedAtMs);
+  if (Number.isNaN(date.getTime())) return RECENT_UNKNOWN;
+  const year = date.getFullYear();
+  if (year < 1000 || year > 9999) return RECENT_UNKNOWN;
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${year}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+/**
+ * Filter recent rows by a local search query.
+ *
+ * Case-insensitive substring match over the visible name and the real location
+ * (when present). An empty or blank query returns the input order unchanged;
+ * the input array is never mutated.
+ */
+export function filterRecentEntries(
+  entries: readonly RecentFileEntry[],
+  query: string,
+): readonly RecentFileEntry[] {
+  const needle = query.trim().toLowerCase();
+  if (needle === '') return entries;
+  return entries.filter(entry => {
+    if (entry.displayName.toLowerCase().includes(needle)) return true;
+    return entry.location !== null && entry.location.toLowerCase().includes(needle);
+  });
+}
+
 /** A well-formed answer to `cad_recent_files`. */
 export type RecentFilesRead =
   | { readonly kind: 'supported'; readonly entries: readonly RecentFileEntry[] }

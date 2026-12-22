@@ -1,0 +1,81 @@
+// Pure formatting/filtering for the start page's Recent table.
+//
+// File Type and Last Opened are derived only from what the host actually sent
+// (`displayName`/`location` and `openedAtMs`); missing or unusable values show
+// the neutral em dash instead of an invented type or time. The local search
+// filter is case-insensitive over the name and the real location only.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { filterRecentEntries, recentFileType, recentLastOpened } from '../src/files/recent.ts';
+
+const entry = (overrides = {}) => ({
+  displayName: 'plan.dwg',
+  opaque: 'opaque-1',
+  location: '/home/user/plan.dwg',
+  openedAtMs: 1_700_000_000_000,
+  ...overrides,
+});
+
+test('file type comes from the display-name extension, then the real location', () => {
+  assert.equal(recentFileType({ displayName: 'plan.dwg', location: '/home/user/plan.dwg' }), 'DWG');
+  assert.equal(recentFileType({ displayName: 'site.dxf', location: null }), 'DXF');
+  assert.equal(recentFileType({ displayName: 'model.ymodel', location: null }), 'YMODEL');
+  assert.equal(recentFileType({ displayName: 'Plan.DWG', location: null }), 'DWG');
+  assert.equal(recentFileType({ displayName: '  plan.stl  ', location: null }), 'STL');
+  // No extension in the name: use the location's extension when one was sent.
+  assert.equal(recentFileType({ displayName: 'plan', location: '/home/user/plan.dxf' }), 'DXF');
+  assert.equal(recentFileType({ displayName: 'plan', location: 'C:\\work\\plan.skp' }), 'SKP');
+  // Directory dots are not extensions; a display name is reduced to its base.
+  assert.equal(recentFileType({ displayName: 'dir/plan.dwg', location: null }), 'DWG');
+  assert.equal(recentFileType({ displayName: 'a.b.c', location: null }), 'C');
+  // Unknown or unusable values are neutral, never guessed.
+  assert.equal(recentFileType({ displayName: 'plan', location: '/home/user/plan' }), '—');
+  assert.equal(recentFileType({ displayName: 'plan', location: null }), '—');
+  assert.equal(recentFileType({ displayName: '.dwg', location: null }), '—');
+  assert.equal(recentFileType({ displayName: 'plan.', location: null }), '—');
+  assert.equal(recentFileType({ displayName: 'plan.d wg', location: null }), '—');
+});
+
+test('last opened is a bounded local format and never invents a time', () => {
+  const local = new Date(2024, 4, 17, 9, 5).getTime();
+  assert.equal(recentLastOpened(local), '2024-05-17 09:05');
+  const text = recentLastOpened(1_700_000_000_000);
+  assert.match(text, /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
+  assert.equal(text.length, 16);
+  assert.ok(recentLastOpened(new Date(2001, 11, 13, 23, 59).getTime()).endsWith('23:59'));
+  // Missing, non-finite, non-positive, non-numeric and out-of-range ticks are
+  // the neutral em dash.
+  for (const bad of [0, -1, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, 1e20, 'now', null, undefined]) {
+    assert.equal(recentLastOpened(bad), '—', String(bad));
+  }
+  // Four-digit years only, so the format stays bounded.
+  assert.equal(recentLastOpened(new Date(999, 0, 1, 12, 0).getTime()), '—');
+});
+
+test('the local search filters by name and real location without mutating rows', () => {
+  const rows = [
+    entry({ opaque: 'a', displayName: 'Plan-Draft.dwg', location: '/work/Plan-Draft.dwg' }),
+    entry({ opaque: 'b', displayName: 'site.dxf', location: '/projects/site.dxf' }),
+    entry({ opaque: 'c', displayName: 'notes.txt', location: null }),
+  ];
+  assert.deepEqual(filterRecentEntries(rows, '').map(row => row.opaque), ['a', 'b', 'c']);
+  assert.deepEqual(filterRecentEntries(rows, '   ').map(row => row.opaque), ['a', 'b', 'c']);
+  assert.deepEqual(filterRecentEntries(rows, 'plan').map(row => row.opaque), ['a']);
+  assert.deepEqual(filterRecentEntries(rows, 'PROJECTS').map(row => row.opaque), ['b']);
+  assert.deepEqual(filterRecentEntries(rows, 'dxf').map(row => row.opaque), ['b']);
+  assert.deepEqual(filterRecentEntries(rows, 'missing'), []);
+  // The input order and array are untouched.
+  const snapshot = rows.map(row => row.opaque);
+  filterRecentEntries(rows, 'plan');
+  assert.deepEqual(rows.map(row => row.opaque), snapshot);
+});
+
+test('both start catalogs expose the same new formatter keys', async () => {
+  const { readCatalog } = await import('./helpers.ts');
+  const en = await readCatalog('en');
+  const zh = await readCatalog('zh-CN');
+  for (const key of ['start.column_name', 'start.column_file_type', 'start.column_last_opened', 'start.recent_search', 'start.recent_no_match', 'start.nav', 'start.viewer_hint']) {
+    assert.equal(typeof en[key], 'string', `en missing ${key}`);
+    assert.equal(typeof zh[key], 'string', `zh-CN missing ${key}`);
+  }
+});
