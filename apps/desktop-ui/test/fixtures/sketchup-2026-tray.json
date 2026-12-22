@@ -1,0 +1,37 @@
+{
+  "source": "SketchUp 2026.0 release notes: Windows > Trays and panels visibility (windows-trays-panels-visibility.png, 1x)",
+  "tray": {
+    "width": 359,
+    "titleHeight": 29,
+    "titleFontSize": 14,
+    "titleColorRgb": [70, 75, 82],
+    "backgroundRgb": [241, 241, 246],
+    "borderRgb": [172, 172, 176]
+  },
+  "panel": {
+    "headerHeight": 26,
+    "headerBackgroundRgb": [224, 225, 233],
+    "titleFontSize": 13,
+    "titleColorRgb": [70, 75, 82],
+    "bodyBackgroundRgb": [244, 247, 252],
+    "bodyPaddingX": 24,
+    "bodyPaddingTop": 16,
+    "closeSize": 21,
+    "closeBorderRgb": [174, 176, 180],
+    "closeBackgroundRgb": [252, 252, 252],
+    "closeGlyphRgb": [66, 70, 74],
+    "separatorRgb": [244, 247, 252]
+  },
+  "menu": {
+    "backgroundRgb": [255, 255, 255],
+    "borderRgb": [151, 151, 154],
+    "textRgb": [37, 42, 46],
+    "minWidth": 129,
+    "rowHeight": 25,
+    "fontSize": 12
+  },
+  "defaults": {
+    "allPanelsVisible": true,
+    "allPanelsCollapsed": true
+  }
+}

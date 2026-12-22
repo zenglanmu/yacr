@@ -173,6 +173,7 @@ export function MaterialsBody() {
   const entityCount = shell.status?.entityCount ?? null;
   const commandCount = shell.status?.commandLog?.length ?? 0;
   const [state, setState] = useState<MaterialsState>({ phase: 'ready', answer: null, reason: '' });
+  const [tab, setTab] = useState<'select' | 'edit'>('select');
   const [editing, setEditing] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState<MaterialDraft | null>(null);
   const beginEdit = (material: DocumentMaterial) => {
@@ -213,167 +214,227 @@ export function MaterialsBody() {
 
   const available = shell.canCommand('PAINT');
   const documentMaterials = state.answer?.materials ?? [];
+  const notice = state.phase === 'error' ? (
+    <p className="concept-panel__hint" role="alert">
+      {t('concept.materials.error')}: {state.reason}
+    </p>
+  ) : documentLabel === null ? (
+    <p className="concept-panel__hint">{t('concept.materials.no_document')}</p>
+  ) : state.phase === 'loading' && state.answer === null ? (
+    <p className="concept-panel__hint">{t('concept.materials.loading')}</p>
+  ) : null;
+  const empty = documentLabel !== null && state.phase !== 'error' && documentMaterials.length === 0
+    ? <p className="concept-panel__hint">{t('concept.materials.empty')}</p>
+    : null;
   return (
     <>
-      <p className="concept-panel__hint">{t('concept.materials.hint')}</p>
-      <p className="concept-panel__hint">{t('concept.materials.document')}</p>
-      {state.phase === 'error' ? (
-        <p className="concept-panel__hint" role="alert">
-          {t('concept.materials.error')}: {state.reason}
-        </p>
-      ) : documentLabel === null ? (
-        <p className="concept-panel__hint">{t('concept.materials.no_document')}</p>
-      ) : state.phase === 'loading' && state.answer === null ? (
-        <p className="concept-panel__hint">{t('concept.materials.loading')}</p>
-      ) : documentMaterials.length === 0 ? (
-        <p className="concept-panel__hint">{t('concept.materials.empty')}</p>
+      <div className="concept-materials__tabs" role="tablist" aria-label={t('concept.panel.materials')}>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'select'}
+          className="concept-materials__tab"
+          onClick={() => setTab('select')}
+        >
+          {t('concept.materials.select')}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'edit'}
+          className="concept-materials__tab"
+          onClick={() => setTab('edit')}
+        >
+          {t('concept.materials.edit')}
+        </button>
+      </div>
+      {tab === 'select' ? (
+        <div className="concept-materials__panel" role="tabpanel" aria-label={t('concept.materials.select')}>
+          <p className="concept-panel__hint">{t('concept.materials.hint')}</p>
+          {notice}
+          {empty}
+          {documentMaterials.length > 0 ? (
+            <>
+              <p className="concept-materials__caption">{t('concept.materials.document')}</p>
+              <ul className="concept-materials">
+                {documentMaterials.map(material => (
+                  <li key={material.name}>
+                    <button
+                      type="button"
+                      className="concept-materials__swatch"
+                      style={{ backgroundColor: material.color, opacity: 1 - material.transparency }}
+                      disabled={!available}
+                      title={available ? t('concept.materials.paint', { name: material.name }) : t('concept.materials.no_document')}
+                      aria-label={material.name}
+                      onClick={() => shell.runCommand(paintCommand(material.name))}
+                    >
+                      <span>{material.name}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
+          <p className="concept-materials__caption">{t('concept.materials.builtin')}</p>
+          <ul className="concept-materials">
+            {BUILTIN_MATERIALS.map(material => (
+              <li key={material.name}>
+                <button
+                  type="button"
+                  className="concept-materials__swatch"
+                  style={{ backgroundColor: material.color, opacity: 1 - (material.transparency ?? 0) }}
+                  disabled={!available}
+                  title={available ? t('concept.materials.paint', { name: material.name }) : t('concept.materials.no_document')}
+                  aria-label={material.name}
+                  onClick={() => shell.runCommand(paintCommand(material.name))}
+                >
+                  <span>{material.name}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
       ) : (
-        <ul className="concept-materials">
-          {documentMaterials.map(material => (
-            <li key={material.name}>
-              <button
-                type="button"
-                className="concept-materials__swatch"
-                style={{ backgroundColor: material.color, opacity: 1 - material.transparency }}
-                disabled={!available}
-                title={available ? t('concept.materials.paint', { name: material.name }) : t('concept.materials.no_document')}
-                aria-label={material.name}
-                onClick={() => shell.runCommand(paintCommand(material.name))}
-              >
-                <span>{material.name}</span>
-              </button>
-              {editing === material.name && editDraft !== null ? (
-                <>
-                  <input
-                    type="text"
-                    className="concept-scenes__name"
-                    value={editDraft.name}
-                    aria-label={t('concept.materials.edit_name')}
-                    onChange={event => setEditDraft({
-                      ...editDraft,
-                      name: event.currentTarget.value,
-                    })}
-                  />
-                  <input
-                    type="color"
-                    value={editDraft.color}
-                    aria-label={t('concept.materials.edit_color')}
-                    onChange={event => setEditDraft({
-                      ...editDraft,
-                      color: event.currentTarget.value,
-                    })}
-                  />
-                  <input
-                    type="number"
-                    min={0}
-                    max={1}
-                    step={0.05}
-                    className="concept-scenes__name"
-                    value={editDraft.transparency}
-                    aria-label={t('concept.materials.edit_transparency')}
-                    onChange={event => setEditDraft({
-                      ...editDraft,
-                      transparency: Number(event.currentTarget.value),
-                    })}
-                  />
-                  <input
-                    type="text"
-                    className="concept-scenes__name"
-                    value={editDraft.texture ?? ''}
-                    aria-label={t('concept.materials.edit_texture')}
-                    onChange={event => setEditDraft({
-                      ...editDraft,
-                      texture: event.currentTarget.value === ''
-                        ? null
-                        : event.currentTarget.value,
-                    })}
-                  />
-                  <button
-                    type="button"
-                    className="concept-panel__action"
-                    disabled={(() => {
-                      const commands = materialEditCommands(material, editDraft);
-                      return commands === null || commands.length === 0
-                        || !shell.canCommand('MATERIAL');
-                    })()}
-                    onClick={() => commitEdit(material)}
-                  >
-                    {t('concept.materials.edit_save')}
-                  </button>
-                  <button
-                    type="button"
-                    className="concept-panel__action"
-                    onClick={() => {
-                      setEditing(null);
-                      setEditDraft(null);
-                    }}
-                  >
-                    {t('concept.materials.edit_cancel')}
-                  </button>
-                </>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    className="concept-panel__action"
-                    disabled={!shell.canCommand('MATERIAL')}
-                    title={t('concept.materials.edit_named', { name: material.name })}
-                    onClick={() => beginEdit(material)}
-                  >
-                    {t('concept.materials.edit')}
-                  </button>
-                  <button
-                    type="button"
-                    className="concept-panel__action"
-                    disabled={materialDeleteCommand(material.name) === null
-                      || !shell.canCommand('MATERIAL')}
-                    title={t('concept.materials.delete_named', { name: material.name })}
-                    onClick={() => {
-                      const command = materialDeleteCommand(material.name);
-                      if (command !== null) shell.runCommand(command);
-                    }}
-                  >
-                    {t('concept.materials.delete')}
-                  </button>
-                </>
-              )}
-            </li>
-          ))}
-        </ul>
+        <div className="concept-materials__panel" role="tabpanel" aria-label={t('concept.materials.edit')}>
+          {notice}
+          {empty}
+          {documentMaterials.length > 0 ? (
+            <ul className="concept-material-edit-list">
+              {documentMaterials.map(material => (
+                <li key={material.name}>
+                  <div className="concept-material-edit__row">
+                    <span
+                      className="concept-material-edit__swatch"
+                      style={{ backgroundColor: material.color, opacity: 1 - material.transparency }}
+                      aria-hidden="true"
+                    />
+                    <span className="concept-material-edit__name" title={material.name}>{material.name}</span>
+                    <button
+                      type="button"
+                      className="concept-panel__action"
+                      disabled={!shell.canCommand('MATERIAL')}
+                      title={t('concept.materials.edit_named', { name: material.name })}
+                      onClick={() => beginEdit(material)}
+                    >
+                      {t('concept.materials.edit')}
+                    </button>
+                    <button
+                      type="button"
+                      className="concept-panel__action"
+                      disabled={materialDeleteCommand(material.name) === null
+                        || !shell.canCommand('MATERIAL')}
+                      title={t('concept.materials.delete_named', { name: material.name })}
+                      onClick={() => {
+                        const command = materialDeleteCommand(material.name);
+                        if (command !== null) shell.runCommand(command);
+                      }}
+                    >
+                      {t('concept.materials.delete')}
+                    </button>
+                  </div>
+                  {editing === material.name && editDraft !== null ? (
+                    <div className="concept-material-edit__form">
+                      <label className="concept-material-edit__field">
+                        <span>{t('concept.materials.edit_name')}</span>
+                        <input
+                          type="text"
+                          className="concept-scenes__name"
+                          value={editDraft.name}
+                          onChange={event => setEditDraft({
+                            ...editDraft,
+                            name: event.currentTarget.value,
+                          })}
+                        />
+                      </label>
+                      <label className="concept-material-edit__field">
+                        <span>{t('concept.materials.edit_color')}</span>
+                        <input
+                          type="color"
+                          value={editDraft.color}
+                          onChange={event => setEditDraft({
+                            ...editDraft,
+                            color: event.currentTarget.value,
+                          })}
+                        />
+                      </label>
+                      <label className="concept-material-edit__field">
+                        <span>{t('concept.materials.edit_transparency')}</span>
+                        <input
+                          type="number"
+                          min={0}
+                          max={1}
+                          step={0.05}
+                          className="concept-scenes__name"
+                          value={editDraft.transparency}
+                          onChange={event => setEditDraft({
+                            ...editDraft,
+                            transparency: Number(event.currentTarget.value),
+                          })}
+                        />
+                      </label>
+                      <label className="concept-material-edit__field">
+                        <span>{t('concept.materials.edit_texture')}</span>
+                        <input
+                          type="text"
+                          className="concept-scenes__name"
+                          value={editDraft.texture ?? ''}
+                          onChange={event => setEditDraft({
+                            ...editDraft,
+                            texture: event.currentTarget.value === ''
+                              ? null
+                              : event.currentTarget.value,
+                          })}
+                        />
+                      </label>
+                      <div className="concept-material-edit__actions">
+                        <button
+                          type="button"
+                          className="concept-panel__action"
+                          disabled={(() => {
+                            const commands = materialEditCommands(material, editDraft);
+                            return commands === null || commands.length === 0
+                              || !shell.canCommand('MATERIAL');
+                          })()}
+                          onClick={() => commitEdit(material)}
+                        >
+                          {t('concept.materials.edit_save')}
+                        </button>
+                        <button
+                          type="button"
+                          className="concept-panel__action"
+                          onClick={() => {
+                            setEditing(null);
+                            setEditDraft(null);
+                          }}
+                        >
+                          {t('concept.materials.edit_cancel')}
+                        </button>
+                      </div>
+                    </div>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
       )}
-      <p className="concept-panel__hint">{t('concept.materials.builtin')}</p>
-      <ul className="concept-materials">
-        {BUILTIN_MATERIALS.map(material => (
-          <li key={material.name}>
-            <button
-              type="button"
-              className="concept-materials__swatch"
-              style={{ backgroundColor: material.color, opacity: 1 - (material.transparency ?? 0) }}
-              disabled={!available}
-              title={available ? t('concept.materials.paint', { name: material.name }) : t('concept.materials.no_document')}
-              aria-label={material.name}
-              onClick={() => shell.runCommand(paintCommand(material.name))}
-            >
-              <span>{material.name}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
-      <button
-        type="button"
-        className="concept-panel__action"
-        onClick={() => openMaterialsBrowser()}
-      >
-        {t('concept.materials.browser')}
-      </button>
-      <button
-        type="button"
-        className="concept-panel__action"
-        disabled={!shell.canCommand('MATERIALS')}
-        onClick={() => shell.runCommand('MATERIALS')}
-      >
-        {t('concept.materials.report')}
-      </button>
+      <div className="concept-materials__actions">
+        <button
+          type="button"
+          className="concept-panel__action"
+          onClick={() => openMaterialsBrowser()}
+        >
+          {t('concept.materials.browser')}
+        </button>
+        <button
+          type="button"
+          className="concept-panel__action"
+          disabled={!shell.canCommand('MATERIALS')}
+          onClick={() => shell.runCommand('MATERIALS')}
+        >
+          {t('concept.materials.report')}
+        </button>
+      </div>
     </>
   );
 }

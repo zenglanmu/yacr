@@ -31,6 +31,7 @@ import { useDomainUi } from './use-ui-layout.ts';
 import type { TrayPanel } from './slots.ts';
 import { Body } from './tray-body.tsx';
 import { BimDock } from '../bim/BimDock.tsx';
+import { ConceptTray } from '../concept/ConceptTray.tsx';
 
 function Section({
   panel,
@@ -180,6 +181,12 @@ export function DomainTray({ side }: DomainTrayProps) {
         ) : null}
       </aside>
     );
+  }
+  if (domain === 'concept' && side === 'right') {
+    // The 2026 Default Tray renders its own chrome (title row, collapsed panel
+    // headers, visibility menu) while the panel list and bodies stay the shared
+    // registered slots; the other profiles keep the generic column below.
+    return <ConceptTray panels={layout.tray} focusedPanel={focusedPanel} />;
   }
   return (
     <aside

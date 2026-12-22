@@ -190,11 +190,17 @@ async function runConceptCase(browser, options, helpers) {
       { menus: menuCount, openedMenus });
     const outliner = page.locator('.concept-tray__section[data-kind="outliner"]');
     record(checks, await outliner.count() === 1, 'the Outliner tray section exists', null);
+    // Default Tray panels start collapsed (the 2026 tray opens a panel from its
+    // header chevron), so expand the two panels whose bodies are inspected.
+    await outliner.locator('.concept-tray__toggle').click();
+    await page.waitForTimeout(100);
     const trayRows = await page.locator('.concept-tray__section[data-kind="outliner"] .concept-outliner__name').count();
     record(checks, trayRows > 0, 'the Outliner lists the document after the union', { trayRows });
     const styles = page.locator('.concept-tray__section[data-kind="styles"]');
-    record(checks, await styles.count() === 1
-      && await styles.locator('button').count() >= 1,
+    record(checks, await styles.count() === 1, 'the Styles tray section exists', null);
+    await styles.locator('.concept-tray__toggle').click();
+    await page.waitForTimeout(100);
+    record(checks, await styles.locator('button').count() >= 1,
       'the Styles panel renders real controls', null);
 
     // ---- bounded toolbar sweep ---------------------------------------------

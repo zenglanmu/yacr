@@ -283,7 +283,6 @@ export function StylesBody() {
         {t('concept.styles.edge_color_default')}
       </button>
       <p className="concept-panel__hint">{t('concept.styles.edge_color_hint')}</p>
-      <p className="concept-panel__hint">{t('concept.styles.boundary')}</p>
       <p className="concept-panel__hint">{t('concept.styles.theme')}</p>
       <ThemeToggle />
     </div>

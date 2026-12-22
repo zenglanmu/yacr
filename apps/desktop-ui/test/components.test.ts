@@ -107,7 +107,7 @@ test('the Components panel exposes Replace selected and shows the host refusal v
   assert.match(source, /role="alert"/);
 });
 
-test('the replace copy is bilingual, names no reference product and states the boundary', async () => {
+test('the replace copy is bilingual, names no reference product and states the action', async () => {
   const keys = [
     'concept.components.replace',
     'concept.components.replace_hint',
@@ -124,10 +124,10 @@ test('the replace copy is bilingual, names no reference product and states the b
   }
   const en = await readCatalog('en');
   const zh = await readCatalog('zh-CN');
-  assert.match(en['concept.components.replace_hint'], /REPLACECOMPONENT/);
-  assert.match(en['concept.components.replace_hint'], /External-file replacement, a block gallery and replacing every reference by block name are not modelled/);
-  assert.match(zh['concept.components.replace_hint'], /REPLACECOMPONENT/);
-  assert.match(zh['concept.components.replace_hint'], /外部文件替换、块画廊以及按块名替换全图引用尚未建模/);
+  assert.match(en['concept.components.replace_hint'], /replace it with another component/i);
+  assert.match(en['concept.components.replace_hint'], /attributes are kept/i);
+  assert.match(zh['concept.components.replace_hint'], /替换为列表中的其他组件/);
+  assert.match(zh['concept.components.replace_hint'], /原有位置与属性保持不变/);
 });
 
 test('the Components panel dispatches its three builders through the shared funnel', async () => {
