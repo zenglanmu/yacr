@@ -291,8 +291,13 @@ test('the chrome host installs the flush effect once and relies on its cleanup',
   assert.ok(layout.includes('target.addEventListener(type, flush)'));
   assert.ok(layout.includes('target.removeEventListener(type, flush)'));
   assert.ok(layout.includes('flush();'));
-  assert.equal(layout.includes('localStorage'), false, 'the helper adds no storage access');
-  assert.equal(layout.includes('setItem('), false, 'the helper adds no storage key');
+  const helperStart = layout.indexOf('export function installConceptTrayPersistenceFlush(');
+  const helperEnd = layout.indexOf('export function conceptTrayPanelIds(', helperStart);
+  assert.ok(helperStart >= 0 && helperEnd > helperStart, 'the flush helper body is bounded');
+  const helper = layout.slice(helperStart, helperEnd);
+  assert.equal(helper.includes('localStorage'), false, 'the helper adds no storage access');
+  assert.equal(helper.includes('setItem('), false, 'the helper adds no storage write');
+  assert.equal(helper.includes('yacr.concept.'), false, 'the helper adds no storage key');
 });
 
 test('the polished chrome files stay unbranded and add no storage key', async () => {

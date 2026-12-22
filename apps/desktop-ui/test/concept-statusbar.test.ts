@@ -216,7 +216,8 @@ test('the concept keyboard table is the official 2026 default set for real comma
   assert.equal(conceptShortcut({ key: ' ', shiftKey: true }).kind, 'select');
   // Official defaults with no real command in this build stay unbound.
   for (const key of ['i', 'k']) assert.deepEqual(conceptShortcut({ key }), { kind: 'none' });
-  assert.deepEqual(conceptShortcut({ key: 's', shiftKey: true }), { kind: 'none' });
+  // Shift+S is the chrome-local search focus, not a command binding.
+  assert.deepEqual(conceptShortcut({ key: 's', shiftKey: true }), { kind: 'search' });
 });
 
 test('the status bar Model Info entry opens the window from before the hint area', async () => {
