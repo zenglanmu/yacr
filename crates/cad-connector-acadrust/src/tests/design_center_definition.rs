@@ -6,7 +6,6 @@
 //! linetype dependency, the `definition_missing`/`definition_unsupported`
 //! refusals and the supported kind aliases.
 
-use super::*;
 use crate::design_center_definition::{
     extract_definition_from_database, extract_design_center_definition, DesignCenterDefinitionKind,
     ADCINSERT_DEFINITION_MISSING, ADCINSERT_DEFINITION_UNSUPPORTED,
