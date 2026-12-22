@@ -479,12 +479,7 @@ pub(crate) fn runtime_merge_visretain_mode_keeps_non_xref_and_stale_behavior() {
     let mut locked = host_layer_attributes();
     locked.locked = true;
     let host = runtime_host(locked);
-    let drawing = run_import(&full_source_doc(), None).expect("source");
-    let error = match plan_xref_merge(
-        &host,
-        "reload",
-        &[reload_job(&host, drawing, true, VISRETAINMODE_COLOR)],
-    ) {
+    let error = match host.plan_xref_replace("SITE", "reload") {
         Err(error) => error,
         Ok(_) => panic!("a locked xref-dependent layer is refused"),
     };
