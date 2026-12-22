@@ -178,6 +178,11 @@ pub(crate) const FORMAT_MINOR_PAGE_SETUP_BINDING: u32 = 75;
 /// (`Full`/`Relative`/`None`). Rows without an explicit path type omit the key
 /// and keep their lower minor.
 pub(crate) const FORMAT_MINOR_XREF_PATH_TYPE: u32 = 75;
+/// `variables.file_settings` carries one of the four minor-76 stored-only Layer
+/// Settings keys: `layereval`, `layernotify`, `visretain` or `xrefoverride`.
+/// Each key is omitted at its documented default, so an ordinary document keeps
+/// its lower minor.
+pub(crate) const FORMAT_MINOR_LAYER_SETTINGS: u32 = 76;
 /// Per-target feature rollback markers (minor 52).
 pub(crate) const FORMAT_MINOR_FEATURE_ROLLBACK_MULTI: u32 = 52;
 const _: () = assert!(FORMAT_MINOR_MATERIAL_TEXTURES + 1 == FORMAT_MINOR_CAST_SHADOWS);
@@ -205,6 +210,10 @@ const _: () = assert!(FORMAT_MINOR_ATTRIBUTE_MULTILINE + 1 == FORMAT_MINOR_DIM_S
 // Both minor-75 owners share the tier: the DIMSTYLE Batch A3 fields and the
 // external-reference path type land at the same format minor.
 const _: () = assert!(FORMAT_MINOR_DIM_STYLE_A3 == FORMAT_MINOR_XREF_PATH_TYPE);
+const _: () = assert!(FORMAT_MINOR_PAGE_SETUP_BINDING == FORMAT_MINOR_XREF_PATH_TYPE);
+// The Layer Settings file-settings keys are the next tier after the shared
+// minor-75 owners.
+const _: () = assert!(FORMAT_MINOR_XREF_PATH_TYPE + 1 == FORMAT_MINOR_LAYER_SETTINGS);
 const _: () = assert!(FORMAT_MINOR_BOM_TEMPLATES + 1 == FORMAT_MINOR_MATERIAL_TEXTURES);
 const _: () = assert!(FORMAT_MINOR_DRAWING_BOM + 1 == FORMAT_MINOR_DRAWING_BOM_TEMPLATE);
 const _: () = assert!(FORMAT_MINOR_FEATURE_HISTORY + 1 == FORMAT_MINOR_DRAWING_BOM);
@@ -250,7 +259,15 @@ const _: () = assert!(FORMAT_MINOR_PLAIN + 1 == FORMAT_MINOR_RESOURCES);
 /// tier here is about archive entries and the header flag, both of which the
 /// store already models.
 pub(crate) fn document_minor(snapshot: &DocumentSnapshot) -> u32 {
-    // The page-setup name binding and named plot names share the newest tier
+    // The Layer Settings file-settings keys are the newest tier (76): a minor-75
+    // reader refuses the unknown file-settings keys instead of silently
+    // dropping the stored layer evaluation/notification/retain/override values.
+    // The writer omits each key at its default, so ordinary documents keep
+    // their lower minor.
+    if snapshot.has_layer_settings() {
+        return FORMAT_MINOR_LAYER_SETTINGS;
+    }
+    // The page-setup name binding and named plot names share the next tier
     // (75): a minor-74 reader refuses the unknown plot-row/header-row keys
     // instead of silently dropping the binding or the device/style names. The
     // writer omits each key at its default, so ordinary documents keep their

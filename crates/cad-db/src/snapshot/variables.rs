@@ -28,7 +28,8 @@
 //! file_settings           absent | {snap_unit?, grid?, snap?, ortho?,
 //!                         text_size?, wipeout_frame?, cvport?: [{layout, index}],
 //!                         elev?, cecolor?, celtype?, celweight?,
-//!                         cetransparency?, textstyle?} (each field optional;
+//!                         cetransparency?, textstyle?, layereval?, layernotify?,
+//!                         visretain?, xrefoverride?} (each field optional;
 //!                         absent = documented default; absent block = all defaults)
 //! named_ucs               absent | [{name, origin, x_axis, y_axis, z_axis}]
 //! multiline_styles        absent | {current, styles: [{name, spacing}]}
@@ -65,13 +66,16 @@
 //! `file_settings` and `named_ucs` are the AutoCAD "Saved In: Drawing"
 //! file-level settings (`SNAPUNIT`, `GRID`, `SNAP`, `ORTHO`, `TEXTSIZE`,
 //! `WIPEOUTFRAME`, `CVPORT`, `ELEV`, `CECOLOR`, `CELTYPE`, `CELWEIGHT`,
-//! `CETRANSPARENCY`, `TEXTSTYLE`) and the named UCS table. Both are opt-in:
-//! a default settings value / empty UCS table writes no key, and an old
-//! archive without either key decodes to the documented defaults. Inside
-//! `file_settings` each field is optional with its default, so a compact block
-//! carries only the non-default values. Adding these new keys does not need a
-//! format minor bump: `cad_domain::ymodel::DocumentHeader::variables` is opaque
-//! and the archive minor is derived from document features, not header keys.
+//! `CETRANSPARENCY`, `TEXTSTYLE`, `LAYEREVAL`, `LAYERNOTIFY`, `VISRETAIN`,
+//! `XREFOVERRIDE`) and the named UCS table. Both are opt-in: a default settings
+//! value / empty UCS table writes no key, and an old archive without either key
+//! decodes to the documented defaults. Inside `file_settings` each field is
+//! optional with its default, so a compact block carries only the non-default
+//! values. The four Layer Settings keys (`layereval`, `layernotify`,
+//! `visretain`, `xrefoverride`) are the minor-76 tier: a document that carries
+//! any of them is stamped 76, a pre-76 reader refuses it rather than silently
+//! dropping the stored values, and a document without them keeps its lower
+//! minor. The other keys do not bump the minor on their own.
 //! `cvport` is a per-paper-layout array of zero-based markers; a document with
 //! no explicit marker writes none (model space never claims a viewport).
 //!

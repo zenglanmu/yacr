@@ -325,7 +325,18 @@ pub const FORMAT_WRITE: u32 = 2;
 /// archive that carries one) instead of silently dropping them. These fields
 /// are stored and round-tripped only: `DimStyle::resolved` does not consume
 /// them yet.
-pub const FORMAT_MINOR: u32 = 75;
+///
+/// `76` adds the four stored-only Layer Settings keys to
+/// `variables.file_settings`: `layereval`, `layernotify`, `visretain` and
+/// `xrefoverride`. Each key is omitted at its documented default (`0`, `0`,
+/// `true`, `false`), so an ordinary document keeps its lower minor and an old
+/// archive without the keys opens with the defaults. A pre-76 reader refuses
+/// the unknown file-settings key (and the read gate refuses a lower-minor
+/// archive that carries one) instead of silently dropping the stored values.
+/// The fields are stored and round-tripped only: this build does not run
+/// new-layer evaluation, produce new-layer notifications, reload xref layers
+/// from `VISRETAIN`, or evaluate `XREFOVERRIDE`.
+pub const FORMAT_MINOR: u32 = 76;
 
 /// Stable failure markers.
 ///

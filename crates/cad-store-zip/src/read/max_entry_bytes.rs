@@ -3,8 +3,9 @@ use super::*;
 use crate::minor::{
     FORMAT_MINOR_ATTRIBUTE_MULTILINE, FORMAT_MINOR_ATTRIBUTE_TEXT_GENERATION,
     FORMAT_MINOR_CAST_SHADOWS, FORMAT_MINOR_DIM_STYLE_A1, FORMAT_MINOR_DIM_STYLE_A2,
-    FORMAT_MINOR_DIM_STYLE_A3, FORMAT_MINOR_FIELDS, FORMAT_MINOR_LAYOUT_VIEWPORT_P2,
-    FORMAT_MINOR_MATERIAL_TEXTURES, FORMAT_MINOR_MLEADER_STYLE_EXTENDED,
+    FORMAT_MINOR_DIM_STYLE_A3, FORMAT_MINOR_FIELDS, FORMAT_MINOR_LAYER_SETTINGS,
+    FORMAT_MINOR_LAYOUT_VIEWPORT_P2, FORMAT_MINOR_MATERIAL_TEXTURES,
+    FORMAT_MINOR_MLEADER_STYLE_EXTENDED,
     FORMAT_MINOR_PAGE_SETUP_BINDING, FORMAT_MINOR_PLOT_DEVICE_STYLE,
     FORMAT_MINOR_TABLE_CELL_FORMAT_STATE, FORMAT_MINOR_TABLE_STYLE_FIELDS,
     FORMAT_MINOR_XREF_PATH_TYPE,
@@ -225,6 +226,23 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Parsed, StoreError> {
     // that did not model it: keeping it would accept a document no reader of
     // that minor could have produced, and dropping it would lose the binding or
     // the stored names. Refuse instead (ADR-0037 D11/D13).
+    // A lower-minor archive whose `file_settings` block carries one of the four
+    // Layer Settings keys came from a writer that did not model them: keeping
+    // them would silently accept a document no reader of that minor could have
+    // produced, and dropping them would lose the stored layer settings. Refuse
+    // instead (ADR-0037 D11/D13).
+    if manifest.format.minor < FORMAT_MINOR_LAYER_SETTINGS && snapshot.has_layer_settings() {
+        return Err(StoreError::new(
+            markers::UNSUPPORTED_MINOR,
+            format!(
+                "the archive is stamped minor {}, but the `file_settings` block carries a Layer \
+                 Settings key (`layereval`, `layernotify`, `visretain` or `xrefoverride`) that \
+                 only minor {FORMAT_MINOR_LAYER_SETTINGS} models; refusing rather than silently \
+                 keeping or dropping the layer settings",
+                manifest.format.minor
+            ),
+        ));
+    }
     if manifest.format.minor < FORMAT_MINOR_PAGE_SETUP_BINDING && snapshot.has_page_setup_binding()
     {
         return Err(StoreError::new(

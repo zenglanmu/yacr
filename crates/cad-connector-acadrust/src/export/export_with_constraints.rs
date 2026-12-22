@@ -56,6 +56,7 @@ pub fn export_with_constraints(
 
     write_units(&mut doc, request, &mut report);
     write_point_display_style(&mut doc, request.database);
+    write_layer_settings(&mut doc, request.database, &mut report);
     write_linetype_scale(&mut doc, request.database, &mut report);
     write_header_points(&mut doc, request.database, &mut report);
     write_scale_list(&mut doc, request.database, &mut report);

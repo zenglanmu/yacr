@@ -319,4 +319,50 @@ impl CadSession {
             }
         }
     }
+
+    /// Write the persisted `LAYEREVALCTL` switch through the host's validated
+    /// root preference (`layerEvalCtl`) and accept the new session state.
+    ///
+    /// One funnel for `SETVAR LAYEREVALCTL 0|1` and the single-edit
+    /// `SYSVDLG LAYEREVALCTL 0|1`; the drawing is untouched.
+    pub(super) fn write_layer_eval_ctl(
+        &self,
+        selector: &'static str,
+        enabled: bool,
+    ) -> Result<(), String> {
+        self.core.record_command(selector);
+        match self.core.apply_layer_eval_ctl(enabled) {
+            Ok(()) => {
+                *self.error.borrow_mut() = None;
+                Ok(())
+            }
+            Err(error) => {
+                let text = cad_error_text(&error);
+                *self.error.borrow_mut() = Some(text.clone());
+                Err(text)
+            }
+        }
+    }
+
+    /// Write the persisted `SHOWLAYERUSAGE` switch through the host's
+    /// validated root preference (`showLayerUsage`) and accept the new session
+    /// state. One funnel for `SETVAR` and single-edit `SYSVDLG`.
+    pub(super) fn write_show_layer_usage(
+        &self,
+        selector: &'static str,
+        enabled: bool,
+    ) -> Result<(), String> {
+        self.core.record_command(selector);
+        match self.core.apply_show_layer_usage(enabled) {
+            Ok(()) => {
+                *self.error.borrow_mut() = None;
+                Ok(())
+            }
+            Err(error) => {
+                let text = cad_error_text(&error);
+                *self.error.borrow_mut() = Some(text.clone());
+                Err(text)
+            }
+        }
+    }
 }

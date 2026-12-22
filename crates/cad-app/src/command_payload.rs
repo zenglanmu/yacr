@@ -26,6 +26,8 @@ mod refedit_options;
 pub use refedit_options::{RefCloseOption, RefSetOption};
 mod xplode;
 pub use xplode::XPlodeSettings;
+mod layer_settings_write;
+pub use layer_settings_write::*;
 mod symbols;
 pub use symbols::{
     BalloonInput, DatumFeatureInput, GeomTolInput, HoleCalloutInput, SurfaceFinishInput,
@@ -993,4 +995,5 @@ pub enum CommandPayload {
     DesignCenterInsert(DesignCenterInsertCommand),
     /// 3D primitive construction; see [`SolidPrimitiveCommand`].
     Solid(SolidPrimitiveCommand),
+    LayerSettings(LayerSettingsWrite), // one stored-only Layer Settings drawing value write
 }

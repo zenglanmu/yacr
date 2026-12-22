@@ -1,7 +1,8 @@
 //! Live-session overrides for the file-level header blocks.
 //!
-//! The session is the runtime owner of the named UCS table and the 13
-//! file-level drawing settings, and of the `MLSTYLE` multiline style table;
+//! The session is the runtime owner of the named UCS table and the 17
+//! file-level drawing settings (including the four stored-only Layer Settings),
+//! and of the `MLSTYLE` multiline style table;
 //! `DrawingDatabase` only carries the archive/import seed. `HostController`
 //! therefore writes the session values into the snapshot header after the
 //! database encode, through these methods, using the same codec the database

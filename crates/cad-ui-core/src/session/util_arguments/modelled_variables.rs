@@ -82,6 +82,21 @@ pub(crate) const MODELLED_VARIABLES: &[&str] = &[
     // `zoomWheel` leaf and mirrored into the session. `SETVAR ZOOMWHEEL 0|1`
     // writes through that settings path; the drawing is untouched.
     "ZOOMWHEEL",
+    // The four stored-only Layer Settings saved in the drawing (minor 76
+    // `variables.file_settings` keys): `LAYEREVAL` (`0..=2`), `LAYERNOTIFY`
+    // (6-bit mask `0..=63`), `VISRETAIN` (`0|1`) and `XREFOVERRIDE` (`0|1`).
+    // `SETVAR` writes go through the typed `LayerSettings` payload and the
+    // host file-settings sync marks the drawing header dirty; no layer
+    // evaluation/notification/xref behavior is run.
+    "LAYEREVAL",
+    "LAYERNOTIFY",
+    "VISRETAIN",
+    "XREFOVERRIDE",
+    // The two persisted Layer Settings preferences: `LAYEREVALCTL` (default
+    // `1`, root `layerEvalCtl`; stored/reported only) and `SHOWLAYERUSAGE`
+    // (default `0`, root `showLayerUsage`; the Layers palette reads it).
+    "LAYEREVALCTL",
+    "SHOWLAYERUSAGE",
     "TEXTSIZE",
     "WIPEOUTFRAME",
     // Wave 31: four values whose storage already existed but that `SETVAR` did

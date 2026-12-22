@@ -573,6 +573,19 @@ impl HostCore {
             .borrow_mut()
             .session
             .set_zoom_wheel_reversed(zoom_wheel);
+        // `LAYEREVALCTL`/`SHOWLAYERUSAGE` are root preferences as well: seed
+        // their session mirrors from the effective leaves (defaults `1` and `0`)
+        // so a fresh session and a document replacement agree with `SETVAR`.
+        let layer_eval_ctl = self.layer_eval_ctl();
+        self.controller
+            .borrow_mut()
+            .session
+            .set_layer_eval_ctl(layer_eval_ctl);
+        let show_layer_usage = self.show_layer_usage();
+        self.controller
+            .borrow_mut()
+            .session
+            .set_show_layer_usage(show_layer_usage);
         // `QPMODE`/`QPLOCATION` are persisted root preferences (registry-style):
         // seed their session mirrors from the effective leaves (defaults `-1`
         // and `0`) so a fresh session/replaced document agrees with `SETVAR`.

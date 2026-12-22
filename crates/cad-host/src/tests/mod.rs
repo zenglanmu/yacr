@@ -94,6 +94,7 @@ mod settings_dynamic_input;
 mod settings_export;
 mod settings_gpu;
 mod settings_hatch_assoc;
+mod settings_layer_settings;
 mod settings_import;
 mod settings_input;
 mod settings_msaa;

@@ -221,6 +221,22 @@ impl Reader {
             current_text_style: reader
                 .opt_string_if_present("textstyle")?
                 .unwrap_or(default.current_text_style),
+            layereval: match reader.opt_integer_if_present("layereval")? {
+                None => default.layereval,
+                Some(raw) => u8::try_from(raw)
+                    .map_err(|_| reader.error(format!("layereval: {raw} is out of range")))?,
+            },
+            layernotify: match reader.opt_integer_if_present("layernotify")? {
+                None => default.layernotify,
+                Some(raw) => u8::try_from(raw)
+                    .map_err(|_| reader.error(format!("layernotify: {raw} is out of range")))?,
+            },
+            visretain: reader
+                .opt_bool_if_present("visretain")?
+                .unwrap_or(default.visretain),
+            xrefoverride: reader
+                .opt_bool_if_present("xrefoverride")?
+                .unwrap_or(default.xrefoverride),
         };
         settings
             .validate()

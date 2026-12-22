@@ -29,6 +29,7 @@ use super::commands::{
 use super::shell_settings::parse_display_mask;
 use super::CadSession;
 
+mod layer_settings_setvar;
 mod modelled_variables;
 mod parse_sysvar_point;
 mod utility_argument;

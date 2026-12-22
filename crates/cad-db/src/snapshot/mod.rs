@@ -55,6 +55,7 @@ use crate::scope::TableKind;
 mod bytes_equal;
 mod dim_style_tier;
 mod has_bom_rollup;
+mod layer_settings_tier;
 mod header_settings;
 mod page_setup_tier;
 mod shard_snapshot;

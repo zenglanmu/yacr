@@ -141,6 +141,7 @@ mod app_extended_session2;
 // The session-only SYSVARMONITOR watch set.
 mod app_extended_sysvar;
 mod app_extended_sysvar_dialog;
+mod app_layer_settings;
 pub use app_extended_sysvar::{
     is_read_only_system_variable, modelled_system_variable, ModelledValue,
     MODELLED_SYSTEM_VARIABLES, READ_ONLY_SYSTEM_VARIABLES,
@@ -373,9 +374,9 @@ mod session_state;
 
 pub use session_state::{
     parse_dyn_input_setting, BackendChoice, ChamferMethod, ClipboardEntry, DynInputSetting,
-    DynInputSettings, IsoPlane, LayoutViewportRef, ModifyOptions, MultipleRepeat, MultipleTarget,
-    PbrEnvironment, RefEditActive, RefEditMember, RefEditSession, SessionState, ViewExtras,
-    VisualStyleToken, WipeoutFrames, MULTIPLE_MAX_REPEATS,
+    DynInputSettings, IsoPlane, LayerDrawingSettings, LayoutViewportRef, ModifyOptions,
+    MultipleRepeat, MultipleTarget, PbrEnvironment, RefEditActive, RefEditMember, RefEditSession,
+    SessionState, ViewExtras, VisualStyleToken, WipeoutFrames, MULTIPLE_MAX_REPEATS,
 };
 
 #[cfg(test)]
@@ -485,7 +486,8 @@ pub use command_payload::{
     EdgeColorCommand, EntityPropertyWrite, FieldCreate, FilterExpression, FilterLogic,
     FilterRequest, FlipAxis, GripStretchCommand, GroupCommand, GroupEditCommand, GuideCommand,
     HatchDrawOrder, HatchEditOption, HatchOriginCommand, ImageAdjustCommand, ImageAttachCommand,
-    ImageClipCommand, JoinMode, JoinOptions, JustifyTextCommand, LayerStateCommand, LeaderCommand,
+    ImageClipCommand, JoinMode, JoinOptions, JustifyTextCommand, LayerSettingsWrite,
+    LayerStateCommand, LeaderCommand,
     LinetypeCommand, LookAroundCommand, MInsertCommand, MLeaderAlignCommand, MLeaderAlignMode,
     MLeaderAttachment, MLeaderContentSpec, MLeaderEditAction, MLeaderEditCommand,
     MLeaderLineOverrideField, MatchPropSettings, MaterialCommand, MeasureGeomOption, Mirror3DInput,

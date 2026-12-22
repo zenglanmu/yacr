@@ -45,6 +45,7 @@
 //! | DIMSTYLE Batch A3 stored-only fields (minor 75) | `75` | annotative, extension-line linetypes and sub-units |
 //! | page-setup binding (`page_setup_name` on a plot row) or named device/style names | `75` | the layout→named-setup binding and the captured plot names |
 //! | external-reference path type (`path_type` in `tables/xrefs.json`) | `75` | the saved path semantics (Full/Relative/None) |
+//! | Layer Settings file-settings keys (`layereval`/`layernotify`/`visretain`/`xrefoverride`) | `76` | the stored layer evaluation, notification, retain and override settings |
 //! | kernel-record sidecar (`kernel_record` in a body) | `57` | the exact pcurves |
 //! | cast shadows (`cast` in `tables/display.json`) | `56` | the cast-shadow request |
 //! | assembly mates (`tables/mates.json`) | `37` | the mate graph |
@@ -105,7 +106,16 @@ mod tests {
     /// The top tier is the format constant, not an independent number.
     #[test]
     fn the_top_tier_is_the_format_minor() {
-        assert_eq!(FORMAT_MINOR_DIM_STYLE_A3, cad_domain::ymodel::FORMAT_MINOR);
+        assert_eq!(
+            FORMAT_MINOR_LAYER_SETTINGS,
+            cad_domain::ymodel::FORMAT_MINOR
+        );
+        assert_eq!(
+            FORMAT_MINOR_XREF_PATH_TYPE,
+            FORMAT_MINOR_LAYER_SETTINGS - 1
+        );
+        assert_eq!(FORMAT_MINOR_PAGE_SETUP_BINDING, FORMAT_MINOR_XREF_PATH_TYPE);
+        assert_eq!(FORMAT_MINOR_DIM_STYLE_A3, FORMAT_MINOR_XREF_PATH_TYPE);
         assert_eq!(
             FORMAT_MINOR_ATTRIBUTE_MULTILINE,
             FORMAT_MINOR_DIM_STYLE_A3 - 1
@@ -285,7 +295,8 @@ pub(crate) use format_minor_plain::{
     FORMAT_MINOR_FEATURE_HISTORY, FORMAT_MINOR_FEATURE_ROLLBACK,
     FORMAT_MINOR_FEATURE_ROLLBACK_MULTI, FORMAT_MINOR_FIELDS, FORMAT_MINOR_GROUPS,
     FORMAT_MINOR_GUIDES, FORMAT_MINOR_GUIDE_POINTS, FORMAT_MINOR_GUIDE_STYLE,
-    FORMAT_MINOR_HATCH_ASSOC, FORMAT_MINOR_KERNEL_RECORD, FORMAT_MINOR_LAYOUT_VIEWPORT_FRAMES,
+    FORMAT_MINOR_HATCH_ASSOC, FORMAT_MINOR_KERNEL_RECORD, FORMAT_MINOR_LAYER_SETTINGS,
+    FORMAT_MINOR_LAYOUT_VIEWPORT_FRAMES,
     FORMAT_MINOR_LAYOUT_VIEWPORT_P2, FORMAT_MINOR_MATERIALS, FORMAT_MINOR_MATERIAL_FACES,
     FORMAT_MINOR_MATERIAL_TEXTURES, FORMAT_MINOR_MATES, FORMAT_MINOR_MLEADER_STYLE_EXTENDED,
     FORMAT_MINOR_NAMED_VIEWS, FORMAT_MINOR_PAGE_SETUP_BINDING, FORMAT_MINOR_PARAMS,

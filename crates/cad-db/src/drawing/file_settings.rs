@@ -28,6 +28,16 @@
 //! | `celweight` | `CELWEIGHT` | `ByLayer` |
 //! | `cetransparency` | `CETRANSPARENCY` | `ByLayer` |
 //! | `textstyle` | `TEXTSTYLE` | `Standard` |
+//! | `layereval` | `LAYEREVAL` (0, 1 or 2; stored only) | `0` |
+//! | `layernotify` | `LAYERNOTIFY` (6-bit mask 0..=63; stored only) | `0` |
+//! | `visretain` | `VISRETAIN` (DXF/DWG `retain_xref_visibility`) | `true` |
+//! | `xrefoverride` | `XREFOVERRIDE` (stored only) | `false` |
+//!
+//! The four Layer Settings fields are stored and round-tripped only: this
+//! build keeps the values in the drawing header and reports them, but it does
+//! not run new-layer evaluation, produce new-layer notifications, reload xref
+//! layers from `VISRETAIN`, or treat xref objects as ByLayer from
+//! `XREFOVERRIDE`.
 //!
 //! Registry-level variables (`OSMODE`/`QPMODE`/`QPLOCATION`) and the
 //! not-saved ones (`FSMODE`/`EXPLMODE`/`EXPMODE`) stay session-only and are
@@ -93,7 +103,7 @@ impl NamedUcsEntry {
     }
 }
 
-/// The 13 file-level settings saved in the drawing header.
+/// The 17 file-level settings saved in the drawing header.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DocumentFileSettings {
     pub snap_unit: f64,
@@ -112,6 +122,20 @@ pub struct DocumentFileSettings {
     pub current_lineweight: String,
     pub current_transparency: String,
     pub current_text_style: String,
+    /// `LAYEREVAL`: `0` off, `1` evaluate new xref layers only, `2` evaluate
+    /// all new layers. Stored only; no evaluation runs.
+    pub layereval: u8,
+    /// `LAYERNOTIFY`: the 6-bit event mask (`1` Plot, `2` Open, `4`
+    /// Attach/Reload xrefs, `8` Restore layer state, `16` Save, `32` Insert).
+    /// Stored only; no notification is produced.
+    pub layernotify: u8,
+    /// `VISRETAIN`: whether xref layer property overrides are retained. Mapped
+    /// to the DXF/DWG `retain_xref_visibility` header field; the xref merge
+    /// behavior of this build is unchanged.
+    pub visretain: bool,
+    /// `XREFOVERRIDE`: treat xref object properties as ByLayer. Stored only;
+    /// no ByLayer evaluation consumes it.
+    pub xrefoverride: bool,
 }
 
 impl Default for DocumentFileSettings {
@@ -130,6 +154,10 @@ impl Default for DocumentFileSettings {
             current_lineweight: DEFAULT_CURRENT_LINEWEIGHT.to_string(),
             current_transparency: DEFAULT_CURRENT_TRANSPARENCY.to_string(),
             current_text_style: DEFAULT_CURRENT_TEXT_STYLE.to_string(),
+            layereval: 0,
+            layernotify: 0,
+            visretain: true,
+            xrefoverride: false,
         }
     }
 }
@@ -160,6 +188,19 @@ impl DocumentFileSettings {
             return Err(CadError::InvalidInput(format!(
                 "file_settings.invalid_wipeout_frame: WIPEOUTFRAME must be 0, 1 or 2, got {}",
                 self.wipeout_frame
+            )));
+        }
+        if self.layereval > 2 {
+            return Err(CadError::InvalidInput(format!(
+                "file_settings.invalid_layereval: LAYEREVAL must be 0, 1 or 2, got {}",
+                self.layereval
+            )));
+        }
+        if self.layernotify > 63 {
+            return Err(CadError::InvalidInput(format!(
+                "file_settings.invalid_layernotify: LAYERNOTIFY needs a 6-bit event mask in 0..=63, \
+                 got {}",
+                self.layernotify
             )));
         }
         if !(0..=256).contains(&self.current_color) {
@@ -240,6 +281,15 @@ impl DrawingDatabaseBuilder {
         settings.validate()?;
         self.database.file_settings = settings;
         Ok(())
+    }
+
+    /// Set only the `VISRETAIN` seed (`retain_xref_visibility`) carried from
+    /// an imported drawing, leaving every other file-level setting untouched.
+    ///
+    /// A boolean cannot leave the documented domain, so this narrow setter is
+    /// infallible and never touches another field's seed.
+    pub fn set_retain_xref_visibility(&mut self, retain: bool) {
+        self.database.file_settings.visretain = retain;
     }
 
     /// Set the named UCS rows seed written to the header by the snapshot.

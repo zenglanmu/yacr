@@ -39,6 +39,12 @@
 //! | `VPLAYEROVERRIDESMODE` | session mirror of the persisted root `vplayerOverridesMode` preference (default `1`) | `SETVAR VPLAYEROVERRIDESMODE 0|1` / `SYSVDLG VPLAYEROVERRIDESMODE 0|1` through the host settings write (durable in `preference.json`); the drawing is untouched |
 //! | `VPLAYEROVERRIDES` | read-only query of the active paper layout's current viewport | **read-only**: `SETVAR VPLAYEROVERRIDES <value>` / `SYSVDLG VPLAYEROVERRIDES <value>` are refused; nothing is written |
 //! | `ZOOMWHEEL` | session mirror of the persisted root `zoomWheel` preference (default `0`: forward zooms in) | `SETVAR ZOOMWHEEL 0|1` / `SYSVDLG ZOOMWHEEL 0|1` through the host settings write (durable in `preference.json`); the drawing is untouched |
+//! | `LAYEREVAL` | session mirror of the drawing `file_settings` value (default `0`, `0..=2`; minor 76, stored only) | `SETVAR`/`SYSVDLG` through the typed `LayerSettings` payload; the host file-settings sync marks the drawing header dirty — no evaluation runs |
+//! | `LAYERNOTIFY` | session mirror of the drawing `file_settings` value (default `0`, 6-bit mask `0..=63`; minor 76, stored only) | `SETVAR`/`SYSVDLG` through the typed `LayerSettings` payload; the drawing header is marked dirty — no notification is produced |
+//! | `VISRETAIN` | session mirror of the drawing `file_settings` value (default `1`; minor 76, mapped to DXF/DWG `retain_xref_visibility`) | `SETVAR`/`SYSVDLG` through the typed `LayerSettings` payload; the drawing header is marked dirty — xref reload behavior is unchanged |
+//! | `XREFOVERRIDE` | session mirror of the drawing `file_settings` value (default `0`; minor 76, stored only) | `SETVAR`/`SYSVDLG` through the typed `LayerSettings` payload; the drawing header is marked dirty — no ByLayer evaluation consumes it |
+//! | `LAYEREVALCTL` | session mirror of the persisted root `layerEvalCtl` preference (default `1`) | `SETVAR LAYEREVALCTL 0|1` / `SYSVDLG LAYEREVALCTL 0|1` through the host settings write (durable in `preference.json`); the drawing is untouched — stored/reported only |
+//! | `SHOWLAYERUSAGE` | session mirror of the persisted root `showLayerUsage` preference (default `0`) | `SETVAR SHOWLAYERUSAGE 0|1` / `SYSVDLG SHOWLAYERUSAGE 0|1` through the host settings write (durable in `preference.json`); the drawing is untouched |
 //!
 //! Every one of them is readable **and** writable through `SETVAR`, and the write
 //! reuses the ordinary command so there is exactly one setter per value.
@@ -74,7 +80,7 @@ use crate::app_utility::document_drawing;
 /// report order. `SETVAR`, `SYSVDLG` and the `SYSVARMONITOR` watch set read
 /// exactly this list, so a report can never advertise a variable the router does
 /// not model.
-pub const MODELLED_SYSTEM_VARIABLES: [&str; 46] = [
+pub const MODELLED_SYSTEM_VARIABLES: [&str; 52] = [
     "PDMODE",
     "PDSIZE",
     "SNAPUNIT",
@@ -184,6 +190,22 @@ pub const MODELLED_SYSTEM_VARIABLES: [&str; 46] = [
     // `preference.json` as the root `zoomWheel` leaf and mirrored into the
     // session; `1` reverses the direction. Never a drawing value.
     "ZOOMWHEEL",
+    // The four stored-only Layer Settings saved in the drawing (minor 76
+    // `variables.file_settings` keys): `LAYEREVAL` (`0..=2`), `LAYERNOTIFY`
+    // (6-bit mask `0..=63`), `VISRETAIN` (`0|1`; DXF/DWG
+    // `retain_xref_visibility`) and `XREFOVERRIDE` (`0|1`). Writes go through
+    // the typed `LayerSettings` payload; the values round-trip in `.ymodel`,
+    // but no evaluation/notification/xref-reload/ByLayer behavior is run.
+    "LAYEREVAL",
+    "LAYERNOTIFY",
+    "VISRETAIN",
+    "XREFOVERRIDE",
+    // The two persisted Layer Settings preferences: `LAYEREVALCTL` (default
+    // `1`, mirrored from the root `layerEvalCtl` leaf; no behavior consumer)
+    // and `SHOWLAYERUSAGE` (default `0`, mirrored from the root
+    // `showLayerUsage` leaf; the Layers palette reads it).
+    "LAYEREVALCTL",
+    "SHOWLAYERUSAGE",
 ];
 
 /// The modelled system variables that are **read-only**: a write through
@@ -336,6 +358,27 @@ pub fn modelled_system_variable(
                 "0"
             }
             .to_string(),
+            "integer",
+        ),
+        // Layer Settings (minor 76): the four stored-only drawing values and
+        // the two persisted preference mirrors. Reported as integers; the
+        // stored-only boundary is documented on each writer.
+        "LAYEREVAL" => ModelledValue::Value(session.layereval().to_string(), "integer"),
+        "LAYERNOTIFY" => ModelledValue::Value(session.layernotify().to_string(), "integer"),
+        "VISRETAIN" => ModelledValue::Value(
+            if session.visretain() { "1" } else { "0" }.to_string(),
+            "integer",
+        ),
+        "XREFOVERRIDE" => ModelledValue::Value(
+            if session.xrefoverride() { "1" } else { "0" }.to_string(),
+            "integer",
+        ),
+        "LAYEREVALCTL" => ModelledValue::Value(
+            if session.layer_eval_ctl() { "1" } else { "0" }.to_string(),
+            "integer",
+        ),
+        "SHOWLAYERUSAGE" => ModelledValue::Value(
+            if session.show_layer_usage() { "1" } else { "0" }.to_string(),
             "integer",
         ),
         "TEXTSIZE" => match session.tool_parameter(ToolParameter::TextHeight) {
