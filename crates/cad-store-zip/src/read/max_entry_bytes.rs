@@ -225,8 +225,7 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Parsed, StoreError> {
     // that did not model it: keeping it would accept a document no reader of
     // that minor could have produced, and dropping it would lose the binding or
     // the stored names. Refuse instead (ADR-0037 D11/D13).
-    if manifest.format.minor < FORMAT_MINOR_PAGE_SETUP_BINDING
-        && snapshot.has_page_setup_binding()
+    if manifest.format.minor < FORMAT_MINOR_PAGE_SETUP_BINDING && snapshot.has_page_setup_binding()
     {
         return Err(StoreError::new(
             markers::UNSUPPORTED_MINOR,

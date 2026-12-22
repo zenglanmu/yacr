@@ -405,7 +405,10 @@ pub(crate) fn apply_dim_style_field(
 
 /// Whether a field spelling addresses the stored annotative flag (`DIMANNO`).
 pub(crate) fn is_annotative_field(field: &str) -> bool {
-    matches!(field.to_ascii_lowercase().as_str(), "dimanno" | "annotative")
+    matches!(
+        field.to_ascii_lowercase().as_str(),
+        "dimanno" | "annotative"
+    )
 }
 
 /// Whether a field spelling addresses `DIMSCALE` (`DIMSCALE`/`scale`/group 40).

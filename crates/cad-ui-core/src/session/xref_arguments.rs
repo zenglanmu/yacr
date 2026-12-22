@@ -26,8 +26,8 @@
 //! in the typed payload. The session never touches the filesystem.
 
 use cad_app::{
-    CommandId, CommandPayload, ExtendedCommandId, XrefAttachSpec, XrefRuntimeAction,
-    XrefPathType, XrefRuntimeCommand,
+    CommandId, CommandPayload, ExtendedCommandId, XrefAttachSpec, XrefPathType, XrefRuntimeAction,
+    XrefRuntimeCommand,
 };
 
 use super::commands::split_quoted_tokens;
@@ -289,13 +289,11 @@ impl CadSession {
                 name,
                 path,
                 path_type,
-            }) => {
-                CommandPayload::XrefRuntime(self.runtime_xref_payload(XrefRuntimeAction::Path {
-                    name,
-                    new_path: path,
-                    path_type,
-                }))
-            }
+            }) => CommandPayload::XrefRuntime(self.runtime_xref_payload(XrefRuntimeAction::Path {
+                name,
+                new_path: path,
+                path_type,
+            })),
             Some(DashXrefArgument::Attach {
                 name,
                 path,

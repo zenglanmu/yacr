@@ -591,6 +591,10 @@ fn parses_the_optional_pathtype_on_attach_and_path_and_refuses_unknown_tokens() 
         "PATH XREF-A refs/new.dwg PATHTYPE BOGUS",
         "PATH XREF-A refs/new.dwg BOGUS FULL",
     ] {
-        assert_eq!(parse_dash_xref_argument(bad), None, "{bad} is outside the grammar");
+        assert_eq!(
+            parse_dash_xref_argument(bad),
+            None,
+            "{bad} is outside the grammar"
+        );
     }
 }

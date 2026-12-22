@@ -70,12 +70,17 @@ fn support_file_search_paths_is_one_closed_root_key_with_an_empty_default() {
 }
 
 #[test]
-fn a_whole_list_write_persists_in_order_and_survives_reload_other_writes_and_document_replacement() {
+fn a_whole_list_write_persists_in_order_and_survives_reload_other_writes_and_document_replacement()
+{
     let (core, config) = settings_core();
     // Surrounding whitespace is trimmed; order and duplicates are preserved.
     core.apply_setting(
         CadSettingKey::SupportFileSearchPaths,
-        CadSettingValue::TextList(paths(&[" /opt/support ", "/home/me/blocks", "/opt/support"])),
+        CadSettingValue::TextList(paths(&[
+            " /opt/support ",
+            "/home/me/blocks",
+            "/opt/support",
+        ])),
     )
     .expect("a valid list persists");
     assert_eq!(

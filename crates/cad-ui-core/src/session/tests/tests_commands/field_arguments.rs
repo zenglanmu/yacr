@@ -114,7 +114,10 @@ fn field_is_an_admitted_argument_form_and_the_bare_word_keeps_the_dialog_path() 
         typed_command_argument("FIELD DATE Date FORMAT \"yyyy-MM-dd\" AT 10 20"),
         Some(("FIELD", "DATE Date FORMAT \"yyyy-MM-dd\" AT 10 20"))
     );
-    assert_eq!(typed_command_argument("  field\tDATE Date AT 0 0 "), Some(("FIELD", "DATE Date AT 0 0")));
+    assert_eq!(
+        typed_command_argument("  field\tDATE Date AT 0 0 "),
+        Some(("FIELD", "DATE Date AT 0 0"))
+    );
     assert_eq!(typed_command_argument("FIELD"), None);
     assert_eq!(
         normalize_command("FIELD"),
@@ -163,15 +166,22 @@ fn the_host_owns_the_named_refusals_for_unsupported_lines() {
     let before = drawing(&session).fields().len();
     for (line, marker) in [
         ("FIELD OBJECTS Title AT 0 0", "field.unsupported_category:"),
-        ("FIELD DOCUMENT Login AT 0 0", "field.unsupported_evaluator:"),
-        ("FIELD DATE Date FORMAT bogus AT 0 0", "field.unsupported_format:"),
+        (
+            "FIELD DOCUMENT Login AT 0 0",
+            "field.unsupported_evaluator:",
+        ),
+        (
+            "FIELD DATE Date FORMAT bogus AT 0 0",
+            "field.unsupported_format:",
+        ),
         ("FIELD DATE Date", "field.needs_point:"),
-        ("FIELD DATE Date FORMAT yyyy-MM-dd AT 0 0 HEIGHT 0", "field.invalid_height:"),
+        (
+            "FIELD DATE Date FORMAT yyyy-MM-dd AT 0 0 HEIGHT 0",
+            "field.invalid_height:",
+        ),
         ("FIELD DATE", "field.invalid_argument:"),
     ] {
-        let error = session
-            .command(line)
-            .expect_err("the line must be refused");
+        let error = session.command(line).expect_err("the line must be refused");
         assert!(error.contains(marker), "{line}: {error}");
     }
     assert_eq!(drawing(&session).fields().len(), before, "zero writes");

@@ -203,10 +203,9 @@ fn sheetlist_writes_the_layout_index() {
         &mut app,
         &mut session,
         CommandId::SheetList,
-        CommandPayload::PaperTable(crate::PaperTablePayload::SheetList(crate::PaperTableInput {
-            x: 10.0,
-            y: 10.0,
-        })),
+        CommandPayload::PaperTable(crate::PaperTablePayload::SheetList(
+            crate::PaperTableInput { x: 10.0, y: 10.0 },
+        )),
     )
     .expect("SHEETLIST");
     assert!(

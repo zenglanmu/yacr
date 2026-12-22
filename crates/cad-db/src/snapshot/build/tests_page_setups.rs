@@ -234,8 +234,16 @@ fn page_setups_decode_strictly() {
     // An empty or untrimmed stored plot name is refused, never dropped.
     for (key, value, needle) in [
         ("device_name", Value::from("  "), "pagesetup.device_name"),
-        ("plot_style_sheet", Value::from(" acad.ctb"), "pagesetup.plot_style_sheet"),
-        ("device_name", Value::from(7), "device_name: expected a string"),
+        (
+            "plot_style_sheet",
+            Value::from(" acad.ctb"),
+            "pagesetup.plot_style_sheet",
+        ),
+        (
+            "device_name",
+            Value::from(7),
+            "device_name: expected a string",
+        ),
     ] {
         let mut bad = snapshot.clone();
         bad.header.variables["page_setups"][0][key] = value;

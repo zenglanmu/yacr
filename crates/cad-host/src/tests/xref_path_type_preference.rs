@@ -31,7 +31,11 @@ fn refpathtype_defaults_to_relative_and_reads_the_root_leaf_strictly() {
         let config = Rc::new(SettingsConfig::with_preference(preference));
         let core = core_with_settings(config);
         core.load_startup();
-        assert_eq!(core.ref_path_type(), cad_db::XrefPathType::Relative, "{preference}");
+        assert_eq!(
+            core.ref_path_type(),
+            cad_db::XrefPathType::Relative,
+            "{preference}"
+        );
     }
 }
 

@@ -10,9 +10,7 @@ use crate::design_center_insert::{
     extract_block_from_database, extract_design_center_block, ADCINSERT_BLOCK_MISSING,
     ADCINSERT_BLOCK_UNSUPPORTED,
 };
-use cad_db::{
-    BlockDefinition, DrawingDatabaseBuilder, DynamicBlockVisibility, Layer,
-};
+use cad_db::{BlockDefinition, DrawingDatabaseBuilder, DynamicBlockVisibility, Layer};
 use cad_domain::{BlockId, LayerId, Point3};
 
 /// A synthetic source drawing:
@@ -44,7 +42,9 @@ fn source_document() -> acadrust::CadDocument {
     let inner_handle = doc.allocate_handle();
     let mut inner_record = acadrust::tables::BlockRecord::new("INNER");
     inner_record.handle = inner_handle;
-    doc.block_records.add(inner_record).expect("add INNER record");
+    doc.block_records
+        .add(inner_record)
+        .expect("add INNER record");
     let mut inner_line = acadrust::entities::Line::new();
     inner_line.start = acadrust::types::Vector3::new(0.0, 0.0, 0.0);
     inner_line.end = acadrust::types::Vector3::new(1.0, 0.0, 0.0);
@@ -56,7 +56,9 @@ fn source_document() -> acadrust::CadDocument {
     let title_handle = doc.allocate_handle();
     let mut title_record = acadrust::tables::BlockRecord::new("TITLE");
     title_record.handle = title_handle;
-    doc.block_records.add(title_record).expect("add TITLE record");
+    doc.block_records
+        .add(title_record)
+        .expect("add TITLE record");
     let mut line = acadrust::entities::Line::new();
     line.start = acadrust::types::Vector3::new(0.0, 0.0, 0.0);
     line.end = acadrust::types::Vector3::new(2.0, 0.0, 0.0);
@@ -71,10 +73,8 @@ fn source_document() -> acadrust::CadDocument {
     text.common.owner_handle = title_handle;
     doc.add_entity(EntityType::Text(text))
         .expect("add TITLE text");
-    let mut nested = acadrust::entities::Insert::new(
-        "INNER",
-        acadrust::types::Vector3::new(1.0, 1.0, 0.0),
-    );
+    let mut nested =
+        acadrust::entities::Insert::new("INNER", acadrust::types::Vector3::new(1.0, 1.0, 0.0));
     nested.common.layer = "WALLS".to_string();
     nested.common.owner_handle = title_handle;
     doc.add_entity(EntityType::Insert(nested))
@@ -90,10 +90,14 @@ fn dxf_bytes() -> Vec<u8> {
 
 #[test]
 fn a_block_extracts_with_nested_blocks_and_dependency_rows() {
-    let bundle = extract_design_center_block("plan.dxf", &dxf_bytes(), "TITLE")
-        .expect("extract TITLE");
+    let bundle =
+        extract_design_center_block("plan.dxf", &dxf_bytes(), "TITLE").expect("extract TITLE");
     assert_eq!(bundle.top_block, "TITLE");
-    let names: Vec<&str> = bundle.blocks.iter().map(|block| block.name.as_str()).collect();
+    let names: Vec<&str> = bundle
+        .blocks
+        .iter()
+        .map(|block| block.name.as_str())
+        .collect();
     assert!(names.contains(&"TITLE"), "{names:?}");
     assert!(names.contains(&"INNER"), "{names:?}");
 
@@ -148,10 +152,16 @@ fn a_block_extracts_with_nested_blocks_and_dependency_rows() {
     for member in &title.members {
         match &member.geometry {
             SemanticGeometry::Text { style, .. } => {
-                assert!(style_ids.contains(style), "text style {style:?} must be in the bundle")
+                assert!(
+                    style_ids.contains(style),
+                    "text style {style:?} must be in the bundle"
+                )
             }
             SemanticGeometry::Insert { block, .. } => {
-                assert!(block_ids.contains(block), "nested block {block:?} must be in the bundle")
+                assert!(
+                    block_ids.contains(block),
+                    "nested block {block:?} must be in the bundle"
+                )
             }
             _ => {}
         }
@@ -200,7 +210,6 @@ fn wrong_extensions_and_empty_bytes_refuse_with_stable_codes() {
     let error = extract_design_center_block("notes.txt", b"0\nSECTION\n", "TITLE")
         .expect_err("not a drawing name");
     assert!(error.starts_with("adcinsert.unsupported_format"), "{error}");
-    let error = extract_design_center_block("plan.dxf", &[], "TITLE")
-        .expect_err("empty bytes");
+    let error = extract_design_center_block("plan.dxf", &[], "TITLE").expect_err("empty bytes");
     assert!(error.starts_with("adcinsert.invalid_drawing"), "{error}");
 }

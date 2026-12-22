@@ -49,12 +49,17 @@ pub(crate) fn validate_linetype_batch(
             // refused because the pre-batch rows still name it.
             let mut layers = 0usize;
             for (layer_id, _) in db.layers.iter() {
-                let linetype_name: Option<&str> =
-                    match layer_changes.iter().find(|(changed, _)| changed == layer_id) {
-                        Some((_, None)) => continue,
-                        Some((_, Some(row))) => Some(row.attributes.linetype.as_str()),
-                        None => db.layer_attributes.get(layer_id).map(|row| row.linetype.as_str()),
-                    };
+                let linetype_name: Option<&str> = match layer_changes
+                    .iter()
+                    .find(|(changed, _)| changed == layer_id)
+                {
+                    Some((_, None)) => continue,
+                    Some((_, Some(row))) => Some(row.attributes.linetype.as_str()),
+                    None => db
+                        .layer_attributes
+                        .get(layer_id)
+                        .map(|row| row.linetype.as_str()),
+                };
                 let linetype_name = linetype_name.unwrap_or("Continuous");
                 if linetype_name.eq_ignore_ascii_case(stored.name.trim()) {
                     layers += 1;

@@ -251,7 +251,10 @@ impl NamedPageSetup {
         }
         for (field, value) in [
             ("pagesetup.device_name", self.device_name.as_deref()),
-            ("pagesetup.plot_style_sheet", self.plot_style_sheet.as_deref()),
+            (
+                "pagesetup.plot_style_sheet",
+                self.plot_style_sheet.as_deref(),
+            ),
         ] {
             let Some(name) = value else { continue };
             if name.trim().is_empty() {

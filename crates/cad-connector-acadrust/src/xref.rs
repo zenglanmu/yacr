@@ -73,7 +73,7 @@ pub use runtime_load::{
     RUNTIME_XREF_MAX_ENTITIES, RUNTIME_XREF_MAX_FILE_BYTES,
 };
 mod unit_factor;
-pub use unit_factor::{metres_per_unit, xref_unit_token, xref_unit_factor};
+pub use unit_factor::{metres_per_unit, xref_unit_factor, xref_unit_token};
 pub(crate) use xref_session::{
     session_contains, session_depth, session_pop, session_push, session_remaining, session_start,
     session_start_rooted, session_try_charge, xref_current_depth, xref_support_status, XrefSession,

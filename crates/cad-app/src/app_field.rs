@@ -239,13 +239,8 @@ impl Application {
             evaluation_option,
             display: display.clone(),
         };
-        let row = FieldRow::from_parts(
-            entity_id,
-            FIELD_TEMPLATE.to_string(),
-            true,
-            vec![span],
-        )
-        .map_err(CadError::Invariant)?;
+        let row = FieldRow::from_parts(entity_id, FIELD_TEMPLATE.to_string(), true, vec![span])
+            .map_err(CadError::Invariant)?;
         let (text, row) = row.with_values(&[display]).ok_or_else(|| {
             CadError::Invariant("field.row: the one-field template could not be rebuilt".into())
         })?;

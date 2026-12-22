@@ -67,7 +67,10 @@ fn attach_relative_path_type_resolves_against_the_host_directory() {
     .expect("relative attach succeeds");
     let drawing = db_of(&app);
     let row = drawing.external_reference("SITE").expect("new xref row");
-    assert_eq!(row.raw_path, "refs/site.dxf", "the relative spelling is stored");
+    assert_eq!(
+        row.raw_path, "refs/site.dxf",
+        "the relative spelling is stored"
+    );
     assert_eq!(
         row.resolved_path.as_deref(),
         Some("/drawings/refs/site.dxf"),
@@ -125,7 +128,10 @@ fn attach_none_path_type_stores_without_loading_and_reload_refuses() {
     assert_eq!(row.reason.as_deref(), Some("xref.path_type_none"));
     assert_eq!(row.path_type, Some(XrefPathType::None));
     assert!(drawing.block_by_name("SITE").is_none());
-    assert!(drawing.entities().next().is_none(), "no member or placement rows");
+    assert!(
+        drawing.entities().next().is_none(),
+        "no member or placement rows"
+    );
 
     // One-step undo removes the No path row; redo restores it verbatim.
     app.execute(&mut session, command(CommandId::Undo, CommandPayload::None))
@@ -187,9 +193,21 @@ fn attach_applies_the_source_unit_factor_and_reports_it() {
     )
     .expect("inch source into millimetre host attaches");
     let factor_diagnostic = diagnostic(&outcome, "xref.attach_unit_factor");
-    assert!(factor_diagnostic.message.contains("source unit in"), "{}", factor_diagnostic.message);
-    assert!(factor_diagnostic.message.contains("host unit mm"), "{}", factor_diagnostic.message);
-    assert!(factor_diagnostic.message.contains("unit factor 25.4"), "{}", factor_diagnostic.message);
+    assert!(
+        factor_diagnostic.message.contains("source unit in"),
+        "{}",
+        factor_diagnostic.message
+    );
+    assert!(
+        factor_diagnostic.message.contains("host unit mm"),
+        "{}",
+        factor_diagnostic.message
+    );
+    assert!(
+        factor_diagnostic.message.contains("unit factor 25.4"),
+        "{}",
+        factor_diagnostic.message
+    );
     let drawing = db_of(&app);
     let block_id = drawing
         .external_reference("SITE")
@@ -223,7 +241,11 @@ fn attach_without_source_units_reports_unknown_and_keeps_the_scale() {
     )
     .expect("unitless source attaches");
     let unknown = diagnostic(&outcome, "xref.attach_unit_unknown");
-    assert!(unknown.message.contains("unit factor 1"), "{}", unknown.message);
+    assert!(
+        unknown.message.contains("unit factor 1"),
+        "{}",
+        unknown.message
+    );
     let drawing = db_of(&app);
     let block_id = drawing
         .external_reference("SITE")
@@ -232,7 +254,11 @@ fn attach_without_source_units_reports_unknown_and_keeps_the_scale() {
         .expect("block");
     let transform = insert_transform(drawing, block_id);
     let unit = transform.apply_point(xy(1.0, 0.0));
-    assert!((unit.x - 2.0).abs() < 1e-9, "the typed scale is kept, got {}", unit.x);
+    assert!(
+        (unit.x - 2.0).abs() < 1e-9,
+        "the typed scale is kept, got {}",
+        unit.x
+    );
     assert_eq!(
         drawing.external_reference("SITE").expect("row").path_type,
         None,
@@ -270,7 +296,10 @@ fn reload_and_path_preserve_or_change_the_path_type() {
     let row = db_of(&app).external_reference("SITE").unwrap().clone();
     assert_eq!(row.path_type, Some(XrefPathType::Relative));
     assert_eq!(row.raw_path, "refs/site.dxf");
-    assert_eq!(row.resolved_path.as_deref(), Some("/drawings/refs/site.dxf"));
+    assert_eq!(
+        row.resolved_path.as_deref(),
+        Some("/drawings/refs/site.dxf")
+    );
 
     // PATH with an explicit PATHTYPE FULL changes the path type and stores the
     // absolute spelling (Full uses the legacy omitted-key shape).

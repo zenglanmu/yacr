@@ -129,7 +129,9 @@ fn dimstyle_modify_writes_the_batch_a3_variables_and_aliases() {
         "{error}"
     );
     assert_eq!(
-        drawing(&app).dim_style_by_name("Standard").expect("Standard"),
+        drawing(&app)
+            .dim_style_by_name("Standard")
+            .expect("Standard"),
         &before
     );
     assert_eq!(revision(&app), refusal_revision);
@@ -272,7 +274,9 @@ fn annotative_with_nonzero_dimscale_is_refused_without_writes() {
             "{error}"
         );
         assert_eq!(
-            drawing(&app).dim_style_by_name("Standard").expect("Standard"),
+            drawing(&app)
+                .dim_style_by_name("Standard")
+                .expect("Standard"),
             &before,
             "a refused annotative/DIMSCALE conflict must not write"
         );
@@ -311,7 +315,9 @@ fn annotative_with_nonzero_dimscale_is_refused_without_writes() {
         "{error}"
     );
     assert_eq!(
-        drawing(&app).dim_style_by_name("Standard").expect("Standard"),
+        drawing(&app)
+            .dim_style_by_name("Standard")
+            .expect("Standard"),
         &before
     );
     assert_eq!(revision(&app), refusal_revision);
@@ -354,11 +360,17 @@ fn batch_a3_refusals_write_nothing() {
             "{field}={value:?}: expected {code}, got {error}"
         );
         assert_eq!(
-            drawing(&app).dim_style_by_name("Standard").expect("Standard"),
+            drawing(&app)
+                .dim_style_by_name("Standard")
+                .expect("Standard"),
             &before,
             "{field}={value:?} must not alter the stored row"
         );
-        assert_eq!(revision(&app), refusal_revision, "refusal bumps no revision");
+        assert_eq!(
+            revision(&app),
+            refusal_revision,
+            "refusal bumps no revision"
+        );
         assert_eq!(undo_depth(&app), refusal_depth, "refusal records no undo");
     }
 }

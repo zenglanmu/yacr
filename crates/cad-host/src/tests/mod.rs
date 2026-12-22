@@ -120,9 +120,9 @@ mod trim_solid;
 mod vendor_views;
 mod vplayer_overrides_mode;
 mod wipeout_frames;
+mod xref_path_type_preference;
 mod ymodel;
 mod ymodel_bim;
-mod xref_path_type_preference;
 mod zoom_window;
 
 // --- synthetic platform contracts -------------------------------------------

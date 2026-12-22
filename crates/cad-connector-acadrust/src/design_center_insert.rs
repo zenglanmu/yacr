@@ -30,8 +30,7 @@ use cad_db::{
     Style, StyleAttributes,
 };
 use cad_domain::{
-    BlockId, DatabaseId, DocumentId, EntityId, LayerId, Point3, SemanticGeometry, SpaceId,
-    StyleId,
+    BlockId, DatabaseId, DocumentId, EntityId, LayerId, Point3, SemanticGeometry, SpaceId, StyleId,
 };
 
 use crate::{AcadrustImporter, ImportLimits, ImportRequest, Importer};
@@ -110,15 +109,14 @@ fn detect_format(bytes: &[u8]) -> Result<(), String> {
     if looks_like_dxf(bytes) {
         return Ok(());
     }
-    Err("adcinsert.invalid_drawing: the bytes are neither a DWG signature nor a DXF section \
+    Err(
+        "adcinsert.invalid_drawing: the bytes are neither a DWG signature nor a DXF section \
          stream"
-        .to_string())
+            .to_string(),
+    )
 }
 
-fn import_source(
-    file_name: &str,
-    bytes: &[u8],
-) -> Result<crate::ImportedDrawing, String> {
+fn import_source(file_name: &str, bytes: &[u8]) -> Result<crate::ImportedDrawing, String> {
     let trimmed = file_name.trim();
     let name = trimmed
         .rsplit(['/', '\\'])
@@ -172,9 +170,12 @@ fn block_metadata_checked(
     db: &DrawingDatabase,
     block_id: BlockId,
 ) -> Result<BlockMetadata, String> {
-    let block = db
-        .block(block_id)
-        .ok_or_else(|| format!("{ADCINSERT_BLOCK_UNSUPPORTED}: block id {} is missing", block_id.0))?;
+    let block = db.block(block_id).ok_or_else(|| {
+        format!(
+            "{ADCINSERT_BLOCK_UNSUPPORTED}: block id {} is missing",
+            block_id.0
+        )
+    })?;
     let metadata = db.block_metadata(block_id).ok_or_else(|| {
         format!(
             "{ADCINSERT_BLOCK_UNSUPPORTED}: block id {} has no name/base-point metadata",
@@ -205,12 +206,9 @@ fn block_metadata_checked(
              definitions cannot be copied faithfully"
         ));
     }
-    if db
-        .external_references()
-        .any(|reference| {
-            reference.block == Some(block_id) || reference.name.eq_ignore_ascii_case(name)
-        })
-    {
+    if db.external_references().any(|reference| {
+        reference.block == Some(block_id) || reference.name.eq_ignore_ascii_case(name)
+    }) {
         return Err(format!(
             "{ADCINSERT_BLOCK_UNSUPPORTED}: block '{name}' is an external reference"
         ));
@@ -314,9 +312,9 @@ fn collect_geometry_refs(
         }
         SemanticGeometry::Opaque { type_key, .. } => {
             return Err(format!(
-                "{ADCINSERT_BLOCK_UNSUPPORTED}: block '{block_name}' contains an opaque '{type_key}' \
+            "{ADCINSERT_BLOCK_UNSUPPORTED}: block '{block_name}' contains an opaque '{type_key}' \
                  entity that cannot be copied faithfully"
-            ))
+        ))
         }
         // Geometry with no block/style identity inside it.
         _ => {}
@@ -367,9 +365,9 @@ pub(crate) fn extract_block_from_database(
                 continue;
             }
             let metadata = block_metadata_checked(db, block_id)?;
-            let block = db
-                .block(block_id)
-                .ok_or_else(|| format!("{ADCINSERT_BLOCK_UNSUPPORTED}: block {block_id:?} is missing"))?;
+            let block = db.block(block_id).ok_or_else(|| {
+                format!("{ADCINSERT_BLOCK_UNSUPPORTED}: block {block_id:?} is missing")
+            })?;
             if block_id == top_id {
                 top_name = Some(metadata.name.clone());
             }
@@ -496,13 +494,15 @@ pub(crate) fn extract_block_from_database(
             })?;
             let dim_style = dim_style.clone();
             if !dim_style.text_style_name.trim().is_empty() {
-                let text_style = db.style_by_name(&dim_style.text_style_name).ok_or_else(|| {
-                    format!(
+                let text_style = db
+                    .style_by_name(&dim_style.text_style_name)
+                    .ok_or_else(|| {
+                        format!(
                         "{ADCINSERT_DEPENDENCY_MISSING}: dimension style '{}' references missing \
                          text style '{}'",
                         dim_style.name, dim_style.text_style_name
                     )
-                })?;
+                    })?;
                 style_queue.push_back(text_style.id);
             }
             if !dim_style.dim_line_linetype.trim().is_empty() {

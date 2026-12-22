@@ -24,7 +24,11 @@ use cad_store_zip::{ZipDocumentStore, MANIFEST_ENTRY};
 
 use common::with_manifest;
 
-fn plot_record(bound: Option<&str>, device: Option<&str>, style: Option<&str>) -> PlotSettingsRecord {
+fn plot_record(
+    bound: Option<&str>,
+    device: Option<&str>,
+    style: Option<&str>,
+) -> PlotSettingsRecord {
     PlotSettingsRecord {
         layout: LayoutId(1),
         paper_size_name: "ISO_A4".into(),
@@ -159,7 +163,10 @@ fn a_named_row_with_device_and_style_round_trips_at_minor_seventy_five() {
     assert_eq!(rows[0]["device_name"], "DWG To PDF.pc3");
     assert_eq!(rows[0]["plot_style_sheet"], "monochrome.ctb");
     let reopened = DrawingDatabase::from_snapshot(&loaded.snapshot).expect("reopen");
-    let setup = reopened.page_setups().resolve("Plot A4").expect("named row");
+    let setup = reopened
+        .page_setups()
+        .resolve("Plot A4")
+        .expect("named row");
     assert_eq!(setup.device_name.as_deref(), Some("DWG To PDF.pc3"));
     assert_eq!(setup.plot_style_sheet.as_deref(), Some("monochrome.ctb"));
 }
@@ -207,7 +214,10 @@ fn a_minor_seventy_four_archive_opens_when_it_carries_no_binding_key() {
     assert!(!loaded.snapshot.has_page_setup_binding());
     let reopened = DrawingDatabase::from_snapshot(&loaded.snapshot).expect("reopen");
     assert_eq!(
-        reopened.plot_settings(LayoutId(1)).expect("plot row").page_setup_name,
+        reopened
+            .plot_settings(LayoutId(1))
+            .expect("plot row")
+            .page_setup_name,
         None
     );
 }

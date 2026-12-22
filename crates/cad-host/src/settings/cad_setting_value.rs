@@ -165,9 +165,7 @@ impl HostCore {
                 self.apply_quick_properties_customization(&value)
             }
             CadSettingKey::ToolPalettesView => self.apply_tool_palettes_view(&value),
-            CadSettingKey::SupportFileSearchPaths => {
-                self.apply_support_file_search_paths(&value)
-            }
+            CadSettingKey::SupportFileSearchPaths => self.apply_support_file_search_paths(&value),
         }
     }
 

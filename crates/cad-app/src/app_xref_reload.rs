@@ -54,7 +54,7 @@ use cad_connector_acadrust::{
 };
 use cad_db::{
     BlockPatch, BlockRow, DbEntity, EntityDisplayState, ExternalReference, LayerPatch, LayerRow,
-    XrefPathType, XrefPatch, XrefReplacePlan,
+    XrefPatch, XrefPathType, XrefReplacePlan,
 };
 use cad_domain::{BlockId, EntityId, LayerId};
 use cad_history::{DrawingPatch, DrawingUndoRecord};
@@ -157,8 +157,7 @@ impl Application {
     ) -> CadResult<CommandOutcome> {
         let drawing = document_drawing(self, command)?.as_ref().clone();
         let mut seen: BTreeSet<String> = BTreeSet::new();
-        let mut selected: Vec<(XrefReplacePlan, Option<String>, Option<XrefPathType>)> =
-            Vec::new();
+        let mut selected: Vec<(XrefReplacePlan, Option<String>, Option<XrefPathType>)> = Vec::new();
         for target in targets {
             let reference = drawing.resolve_xref_named(&target.name, operation)?;
             if reference.effective_path_type() == XrefPathType::None {

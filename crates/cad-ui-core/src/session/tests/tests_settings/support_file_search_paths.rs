@@ -88,7 +88,10 @@ pub(crate) fn session_support_file_search_paths_refuses_bad_values_and_reads_pre
             .unwrap_err();
         assert_eq!(error, SETTINGS_INVALID_VALUE, "{value:?}");
     }
-    assert_eq!(session.settings().support_file_search_paths, Vec::<String>::new());
+    assert_eq!(
+        session.settings().support_file_search_paths,
+        Vec::<String>::new()
+    );
 
     // An older host snapshot without the additive field still parses: the
     // missing list is the empty default, never an error or a fake path.

@@ -143,9 +143,7 @@ pub trait HostResources {
     /// the command as `adcinsert.no-file-access`, never as a missing file. Native
     /// strategies provide a reader with the same regular-file and size bound as
     /// the DesignCenter content read; the command layer never opens a file itself.
-    fn design_center_insert_source(
-        &self,
-    ) -> Option<Arc<dyn cad_app::DesignCenterFileSource>> {
+    fn design_center_insert_source(&self) -> Option<Arc<dyn cad_app::DesignCenterFileSource>> {
         None
     }
 }
@@ -551,9 +549,7 @@ impl HostResources for DesktopResources {
     /// The user names the source file in the typed command, so the read is the
     /// exact path as given (no xref root containment): a regular file within the
     /// caller's byte bound, refused by name otherwise.
-    fn design_center_insert_source(
-        &self,
-    ) -> Option<Arc<dyn cad_app::DesignCenterFileSource>> {
+    fn design_center_insert_source(&self) -> Option<Arc<dyn cad_app::DesignCenterFileSource>> {
         Some(Arc::new(DesktopDesignCenterSource))
     }
 }

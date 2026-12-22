@@ -449,7 +449,7 @@ mod table_cell_format_dxf;
 mod xref;
 pub use xref::{
     load_runtime_xref, load_runtime_xref_with_path_type, metres_per_unit, plan_xref_attach,
-    plan_xref_merge, xref_unit_token, xref_unit_factor, LoadedRuntimeXref, RuntimeXrefLoadError,
+    plan_xref_merge, xref_unit_factor, xref_unit_token, LoadedRuntimeXref, RuntimeXrefLoadError,
     XrefAttachJob, XrefMergeJob, XrefMergeOutcome, RUNTIME_XREF_MAX_ENTITIES,
     RUNTIME_XREF_MAX_FILE_BYTES,
 };

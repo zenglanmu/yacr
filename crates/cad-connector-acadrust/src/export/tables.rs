@@ -275,11 +275,7 @@ fn dimstyle_linetype_handle(
 /// is reported and left unset), and the four sub-unit values on the acadrust
 /// record (no DXF group code exists; the caller reports the DXF drop for
 /// non-default values).
-fn dimstyle_entry(
-    style: &DbDimStyle,
-    doc: &CadDocument,
-    report: &mut ExportReport,
-) -> DxfDimStyle {
+fn dimstyle_entry(style: &DbDimStyle, doc: &CadDocument, report: &mut ExportReport) -> DxfDimStyle {
     let mut entry = DxfDimStyle::new(style.name.trim());
     // B.2(a): display-driving values, verbatim.
     entry.dimscale = style.scale;

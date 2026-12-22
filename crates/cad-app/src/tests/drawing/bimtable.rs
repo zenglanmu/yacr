@@ -115,9 +115,10 @@ fn exec_bimtable(
         app,
         session,
         CommandId::BimTable,
-        CommandPayload::PaperTable(crate::PaperTablePayload::BimTable(
-            crate::PaperTableInput { x, y },
-        )),
+        CommandPayload::PaperTable(crate::PaperTablePayload::BimTable(crate::PaperTableInput {
+            x,
+            y,
+        })),
     )
 }
 
@@ -278,10 +279,9 @@ fn bimtable_rerun_replaces_only_its_own_band_and_keeps_the_other_tables() {
         &mut app,
         &mut session,
         CommandId::SheetList,
-        CommandPayload::PaperTable(crate::PaperTablePayload::SheetList(crate::PaperTableInput {
-            x: 40.0,
-            y: 50.0,
-        })),
+        CommandPayload::PaperTable(crate::PaperTablePayload::SheetList(
+            crate::PaperTableInput { x: 40.0, y: 50.0 },
+        )),
     )
     .expect("SHEETLIST");
     let sheet_ids = ids(&table(&app, SHEET_LIST_ORDER));
@@ -331,10 +331,9 @@ fn bimtable_rerun_replaces_only_its_own_band_and_keeps_the_other_tables() {
         &mut app,
         &mut session,
         CommandId::SheetList,
-        CommandPayload::PaperTable(crate::PaperTablePayload::SheetList(crate::PaperTableInput {
-            x: 1.0,
-            y: 1.0,
-        })),
+        CommandPayload::PaperTable(crate::PaperTablePayload::SheetList(
+            crate::PaperTableInput { x: 1.0, y: 1.0 },
+        )),
     )
     .expect("SHEETLIST again");
     assert_eq!(

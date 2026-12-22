@@ -305,7 +305,10 @@ fn setvar_qp_mode_and_location_default_project_and_refuse_invalid_values() {
         })
     );
     // The persisted `REFPATHTYPE` default is projected for the attach dialog.
-    assert_eq!(wire["uiConfig"]["refPathType"], serde_json::json!("relative"));
+    assert_eq!(
+        wire["uiConfig"]["refPathType"],
+        serde_json::json!("relative")
+    );
     // No selection: the additive selection identity is absent.
     assert!(status.selection_key.is_none());
 

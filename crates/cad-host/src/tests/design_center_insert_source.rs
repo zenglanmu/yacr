@@ -68,5 +68,8 @@ fn the_native_strategy_reads_a_bounded_user_named_drawing() {
     let missing = source
         .read(&path.with_file_name("nope.dxf"), 1024 * 1024)
         .expect_err("a missing path is not an empty drawing");
-    assert!(matches!(missing, cad_app::DesignCenterFileError::Missing(_)));
+    assert!(matches!(
+        missing,
+        cad_app::DesignCenterFileError::Missing(_)
+    ));
 }

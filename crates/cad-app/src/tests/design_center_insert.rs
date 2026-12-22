@@ -10,8 +10,7 @@
 
 use super::*;
 use crate::{
-    DesignCenterFileError, DesignCenterFileSource, DesignCenterInsertCommand,
-    ExtendedCommandId,
+    DesignCenterFileError, DesignCenterFileSource, DesignCenterInsertCommand, ExtendedCommandId,
 };
 use cad_db::{
     BlockDefinition, DocumentSnapshot, DrawingDatabase, DrawingDatabaseBuilder, Layer, TableKind,
@@ -75,7 +74,11 @@ impl DesignCenterFileSource for MemorySource {
     }
 }
 
-fn payload(kind: &str, name: &str, source: Option<Arc<dyn DesignCenterFileSource>>) -> CommandPayload {
+fn payload(
+    kind: &str,
+    name: &str,
+    source: Option<Arc<dyn DesignCenterFileSource>>,
+) -> CommandPayload {
     CommandPayload::DesignCenterInsert(DesignCenterInsertCommand {
         path: "/work/drawings/plan.dxf".to_string(),
         kind: kind.to_string(),
@@ -85,7 +88,9 @@ fn payload(kind: &str, name: &str, source: Option<Arc<dyn DesignCenterFileSource
 }
 
 fn source() -> Option<Arc<dyn DesignCenterFileSource>> {
-    Some(Arc::new(MemorySource { bytes: source_dxf() }))
+    Some(Arc::new(MemorySource {
+        bytes: source_dxf(),
+    }))
 }
 
 fn run(
@@ -148,12 +153,15 @@ fn refusal_message(error: &CadError) -> String {
 fn adcinsert_blocks_copies_a_block_and_its_dependencies_in_one_undo() {
     let (mut app, mut session) = application_with_document();
     let before_revision = revision(&app);
-    let outcome = run(&mut app, &mut session, "BLOCK", "TITLE", source())
-        .expect("copy TITLE");
+    let outcome = run(&mut app, &mut session, "BLOCK", "TITLE", source()).expect("copy TITLE");
     let after_revision = revision(&app);
     assert_eq!(after_revision.0, before_revision.0 + 1, "one revision");
     assert_eq!(undo_depth(&app), 1, "one undo step");
-    assert!(has_diagnostic(&outcome, "adcinsert.summary"), "{:?}", outcome.diagnostics);
+    assert!(
+        has_diagnostic(&outcome, "adcinsert.summary"),
+        "{:?}",
+        outcome.diagnostics
+    );
 
     let db = db_of(&app);
     let title = db.block_by_name("TITLE").expect("TITLE copied");
@@ -174,14 +182,23 @@ fn adcinsert_blocks_copies_a_block_and_its_dependencies_in_one_undo() {
     for member in &title.entities {
         let entity = db.entity(*member).expect("member exists");
         assert_eq!(entity.space, SpaceId::Block(title.id));
-        assert_eq!(entity.layer, walls, "member mapped onto the target WALLS layer");
+        assert_eq!(
+            entity.layer, walls,
+            "member mapped onto the target WALLS layer"
+        );
         match &entity.geometry {
             SemanticGeometry::Text { style, .. } => {
-                assert_eq!(*style, notes.id, "text style remapped to the target NOTES id");
+                assert_eq!(
+                    *style, notes.id,
+                    "text style remapped to the target NOTES id"
+                );
                 saw_text = true;
             }
             SemanticGeometry::Insert { block, .. } => {
-                assert_eq!(*block, inner.id, "nested INSERT remapped to the copied INNER id");
+                assert_eq!(
+                    *block, inner.id,
+                    "nested INSERT remapped to the copied INNER id"
+                );
                 saw_nested = true;
             }
             _ => {}
@@ -195,7 +212,10 @@ fn adcinsert_blocks_copies_a_block_and_its_dependencies_in_one_undo() {
     assert!(change_set.scope.tables.contains(&TableKind::Blocks));
     assert!(change_set.scope.tables.contains(&TableKind::Styles));
     assert!(change_set.scope.tables.contains(&TableKind::Linetypes));
-    assert!(change_set.scope.header, "new ids move the persisted watermarks");
+    assert!(
+        change_set.scope.header,
+        "new ids move the persisted watermarks"
+    );
     assert!(!change_set.scope.is_empty());
     assert!(!change_set.scope.shards.is_empty());
 
@@ -215,7 +235,10 @@ fn adcinsert_blocks_copies_a_block_and_its_dependencies_in_one_undo() {
     let db = db_of(&app);
     assert!(db.block_by_name("TITLE").is_none(), "undo removes TITLE");
     assert!(db.block_by_name("INNER").is_none(), "undo removes INNER");
-    assert!(db.style_by_name("NOTES").is_none(), "undo removes the created style");
+    assert!(
+        db.style_by_name("NOTES").is_none(),
+        "undo removes the created style"
+    );
     assert!(
         db.layer_id_by_name("WALLS").is_some(),
         "the pre-existing WALLS layer is reused, not recreated"
@@ -231,8 +254,7 @@ fn adcinsert_reuses_same_name_dependency_rows_and_reports_it() {
     let (mut app, mut session) = application_with_document();
     // `application_with_document` seeds layer WALLS (id 3): the source layer is
     // reused instead of copied and the reused row is reported.
-    let outcome = run(&mut app, &mut session, "BLOCK", "TITLE", source())
-        .expect("copy TITLE");
+    let outcome = run(&mut app, &mut session, "BLOCK", "TITLE", source()).expect("copy TITLE");
     let reused: Vec<&str> = outcome
         .diagnostics
         .iter()
@@ -313,7 +335,10 @@ fn adcinsert_refuses_unsupported_kind_without_writes() {
     let before_revision = revision(&app);
     let error = run(&mut app, &mut session, "LAYER", "WALLS", source())
         .expect_err("non-BLOCK kind must refuse");
-    assert!(refusal_message(&error).starts_with("adcinsert.kind_unsupported"), "{error}");
+    assert!(
+        refusal_message(&error).starts_with("adcinsert.kind_unsupported"),
+        "{error}"
+    );
     assert_eq!(revision(&app).0, before_revision.0);
     assert_eq!(undo_depth(&app), 0);
     assert!(db_of(&app).block_by_name("TITLE").is_none());
@@ -325,7 +350,10 @@ fn adcinsert_without_file_source_refuses_by_name() {
     let before_revision = revision(&app);
     let error = run(&mut app, &mut session, "BLOCK", "TITLE", None)
         .expect_err("no file source must refuse");
-    assert!(refusal_message(&error).starts_with("adcinsert.no-file-access"), "{error}");
+    assert!(
+        refusal_message(&error).starts_with("adcinsert.no-file-access"),
+        "{error}"
+    );
     assert_eq!(revision(&app).0, before_revision.0);
     assert_eq!(undo_depth(&app), 0);
     assert!(db_of(&app).block_by_name("TITLE").is_none());
@@ -337,7 +365,10 @@ fn adcinsert_refuses_an_unknown_source_block_without_writes() {
     let before_revision = revision(&app);
     let error = run(&mut app, &mut session, "BLOCK", "MISSING", source())
         .expect_err("unknown source block must refuse");
-    assert!(refusal_message(&error).starts_with("adcinsert.block_missing"), "{error}");
+    assert!(
+        refusal_message(&error).starts_with("adcinsert.block_missing"),
+        "{error}"
+    );
     assert_eq!(revision(&app).0, before_revision.0);
     assert_eq!(undo_depth(&app), 0);
 }

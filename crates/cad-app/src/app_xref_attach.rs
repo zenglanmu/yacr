@@ -63,8 +63,8 @@ use cad_connector_acadrust::{
     XrefAttachJob, XrefMergeOutcome,
 };
 use cad_db::{
-    BlockPatch, BlockRow, DbEntity, EntityDisplayState, ExternalReference,
-    ExternalReferenceStatus, LayerPatch, LayerRow, XrefPathType, XrefPatch,
+    BlockPatch, BlockRow, DbEntity, EntityDisplayState, ExternalReference, ExternalReferenceStatus,
+    LayerPatch, LayerRow, XrefPatch, XrefPathType,
 };
 use cad_domain::{
     BlockId, EntityId, LayerId, ObjectId, Point3, SemanticGeometry, SpaceId, Transform3, WorldAxis,
@@ -209,16 +209,15 @@ impl Application {
                 after: Some(row),
             }];
             let mut candidate = drawing;
-            let change_set = candidate
-                .apply_drawing_changes_with_blocks_display_layers_and_xrefs(
-                    label,
-                    transaction,
-                    &[],
-                    Vec::new(),
-                    &[],
-                    &[],
-                    &xref_changes,
-                )?;
+            let change_set = candidate.apply_drawing_changes_with_blocks_display_layers_and_xrefs(
+                label,
+                transaction,
+                &[],
+                Vec::new(),
+                &[],
+                &[],
+                &xref_changes,
+            )?;
             let record = DrawingUndoRecord {
                 transaction,
                 label: label.to_string(),
@@ -241,33 +240,35 @@ impl Application {
                 .get_mut(&command.document)
                 .ok_or_else(|| CadError::InvalidInput("document not open".into()))?;
             document.drawing = Arc::new(candidate);
-            let diagnostics = vec![
-                Diagnostic {
-                    object: None,
-                    code: "xref.attached".into(),
-                    message: format!(
+            let diagnostics =
+                vec![
+                    Diagnostic {
+                        object: None,
+                        code: "xref.attached".into(),
+                        message: format!(
                         "XREF: attached '{name}' from '{raw_path}' as {} with path type No path; \
                          the path is stored without resolving or loading it and the reference \
                          stays unloaded",
                         if spec.overlay { "overlay" } else { "attachment" }
                     ),
-                },
-                Diagnostic {
-                    object: None,
-                    code: "xref.attach_unit_unknown".into(),
-                    message: "XREF: no source units were read because path type No path does not \
+                    },
+                    Diagnostic {
+                        object: None,
+                        code: "xref.attach_unit_unknown".into(),
+                        message:
+                            "XREF: no source units were read because path type No path does not \
                               load the referenced drawing; unit factor 1 was kept"
-                        .into(),
-                },
-                Diagnostic {
-                    object: None,
-                    code: "xref.attach_summary".into(),
-                    message: "XREF: attached 1 external reference in one transaction (one \
+                                .into(),
+                    },
+                    Diagnostic {
+                        object: None,
+                        code: "xref.attach_summary".into(),
+                        message: "XREF: attached 1 external reference in one transaction (one \
                               revision and one ChangeSet); the reference is unloaded until it \
                               is detached and attached again with a path type"
-                        .into(),
-                },
-            ];
+                            .into(),
+                    },
+                ];
             return Ok(CommandOutcome {
                 objects: Vec::new(),
                 changes: Some(Arc::new(change_set)),

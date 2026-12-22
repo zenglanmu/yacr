@@ -168,8 +168,14 @@ pub(crate) fn pagesetup_modify_updates_the_named_row_and_every_bound_layout_in_o
     );
 
     undo(&mut app, &mut session);
-    assert_eq!(drawing(&app).plot_settings(LayoutId(1)).cloned(), before_one);
-    assert_eq!(drawing(&app).plot_settings(LayoutId(3)).cloned(), before_three);
+    assert_eq!(
+        drawing(&app).plot_settings(LayoutId(1)).cloned(),
+        before_one
+    );
+    assert_eq!(
+        drawing(&app).plot_settings(LayoutId(3)).cloned(),
+        before_three
+    );
     assert_eq!(bound(&app, 1).as_deref(), Some("Plot A3"));
     assert_eq!(bound(&app, 3).as_deref(), Some("Plot A3"));
 }
@@ -193,9 +199,18 @@ pub(crate) fn pagesetup_modify_refuses_unknown_name_and_bad_numbers_without_writ
         }
     };
     for (payload, expected) in [
-        (modify("Missing", "A5", 148.0, None), "pagesetup.unknown_name"),
-        (modify("Plot A3", " ", 148.0, None), "pagesetup.invalid_paper"),
-        (modify("Plot A3", "A5", 148.0, Some((0.0, 1.0))), "pagesetup.invalid_scale"),
+        (
+            modify("Missing", "A5", 148.0, None),
+            "pagesetup.unknown_name",
+        ),
+        (
+            modify("Plot A3", " ", 148.0, None),
+            "pagesetup.invalid_paper",
+        ),
+        (
+            modify("Plot A3", "A5", 148.0, Some((0.0, 1.0))),
+            "pagesetup.invalid_scale",
+        ),
     ] {
         let error = refusal(attempt(&mut app, &mut session, payload));
         assert!(error.contains(expected), "expected {expected}, got {error}");
@@ -204,7 +219,11 @@ pub(crate) fn pagesetup_modify_refuses_unknown_name_and_bad_numbers_without_writ
     assert!(!app.can_undo(&DOC));
     assert_eq!(drawing(&app).plot_settings(LayoutId(1)).cloned(), before);
     assert_eq!(
-        session.page_setups.resolve("Plot A3").expect("row").paper_size_name,
+        session
+            .page_setups
+            .resolve("Plot A3")
+            .expect("row")
+            .paper_size_name,
         "ISO_A4"
     );
 }
@@ -243,13 +262,19 @@ pub(crate) fn pagesetup_rename_updates_bound_layouts_and_refuses_duplicates() {
     assert_eq!(codes(&outcome), vec!["pagesetup.renamed"]);
     assert_eq!(revision(&app), Revision(start.0 + 1), "one revision");
     assert_eq!(bound(&app, 1).as_deref(), Some("First final"));
-    assert_eq!(drawing(&app).plot_settings(LayoutId(2)).cloned(), before_two);
+    assert_eq!(
+        drawing(&app).plot_settings(LayoutId(2)).cloned(),
+        before_two
+    );
     let names: Vec<String> = session
         .page_setups
         .setups()
         .map(|setup| setup.name.clone())
         .collect();
-    assert_eq!(names, vec!["First final".to_string(), "Second final".to_string()]);
+    assert_eq!(
+        names,
+        vec!["First final".to_string(), "Second final".to_string()]
+    );
 
     // A duplicate or unknown rename is refused and writes nothing.
     let start = revision(&app);
@@ -344,7 +369,10 @@ pub(crate) fn a_typed_pagesetup_clears_the_binding_and_save_does_not_propagate()
             rotation: PlotRotation::None,
         },
     );
-    let one = drawing(&app).plot_settings(LayoutId(1)).cloned().expect("row");
+    let one = drawing(&app)
+        .plot_settings(LayoutId(1))
+        .cloned()
+        .expect("row");
     assert_eq!(one.paper_size_name, "A5");
     assert_eq!(one.page_setup_name, None);
     assert_eq!(one.device_name.as_deref(), Some("DWG To PDF.pc3"));
@@ -368,7 +396,10 @@ pub(crate) fn a_typed_pagesetup_clears_the_binding_and_save_does_not_propagate()
             .paper_size_name,
         "A5"
     );
-    let two = drawing(&app).plot_settings(LayoutId(2)).cloned().expect("row");
+    let two = drawing(&app)
+        .plot_settings(LayoutId(2))
+        .cloned()
+        .expect("row");
     assert_eq!(two.paper_size_name, "ISO_A4");
     assert_eq!(two.page_setup_name.as_deref(), Some("Plot A3"));
     assert_eq!(bound(&app, 1), None);

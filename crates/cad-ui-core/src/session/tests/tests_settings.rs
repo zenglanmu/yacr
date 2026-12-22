@@ -24,11 +24,11 @@ pub(crate) use session_settings_omit_the_font_directory_fields::{
     session_settings_omit_the_font_directory_fields_when_unknown,
     session_unknown_keys_are_outside_the_closed_table,
 };
-pub(crate) use tool_palettes_view::{
-    session_tool_palettes_view_refuses_bad_payloads_and_reads_startup_preference,
-    session_tool_palettes_view_reports_the_default_and_round_trips,
-};
 pub(crate) use support_file_search_paths::{
     session_support_file_search_paths_defaults_and_round_trips,
     session_support_file_search_paths_refuses_bad_values_and_reads_preference,
+};
+pub(crate) use tool_palettes_view::{
+    session_tool_palettes_view_refuses_bad_payloads_and_reads_startup_preference,
+    session_tool_palettes_view_reports_the_default_and_round_trips,
 };

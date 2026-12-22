@@ -10,10 +10,7 @@ use cad_domain::Unit;
 fn site_source() -> Arc<MemorySource> {
     Arc::new(MemorySource::new(&[
         ("site.dxf", dxf_bytes(&reference_line_doc("0", 1.0))),
-        (
-            "refs/site.dxf",
-            dxf_bytes(&reference_line_doc("0", 2.0)),
-        ),
+        ("refs/site.dxf", dxf_bytes(&reference_line_doc("0", 2.0))),
     ]))
 }
 
@@ -96,7 +93,10 @@ fn a_relative_path_type_refuses_an_absolute_path_outside_the_host_directory() {
         ),
         "outside path refuses",
     );
-    assert!(matches!(error, RuntimeXrefLoadError::RefusedPath(_)), "{error:?}");
+    assert!(
+        matches!(error, RuntimeXrefLoadError::RefusedPath(_)),
+        "{error:?}"
+    );
     assert_eq!(source.read_count(), 0, "nothing was read");
 }
 
@@ -130,7 +130,10 @@ fn a_none_path_type_never_loads_here() {
         ),
         "None is handled by the command, not the loader",
     );
-    assert!(matches!(error, RuntimeXrefLoadError::RefusedPath(_)), "{error:?}");
+    assert!(
+        matches!(error, RuntimeXrefLoadError::RefusedPath(_)),
+        "{error:?}"
+    );
     assert_eq!(source.read_count(), 0);
 }
 
@@ -151,7 +154,10 @@ fn the_unit_factor_is_source_metres_over_host_metres_and_unknown_units_have_none
     assert_eq!(xref_unit_factor(Unit::Meter, Unit::Meter), Some(1.0));
     assert_eq!(xref_unit_factor(Unit::DrawingUnits, Unit::Millimeter), None);
     assert_eq!(xref_unit_factor(Unit::Millimeter, Unit::DrawingUnits), None);
-    assert_eq!(xref_unit_factor(Unit::DrawingUnits, Unit::DrawingUnits), None);
+    assert_eq!(
+        xref_unit_factor(Unit::DrawingUnits, Unit::DrawingUnits),
+        None
+    );
     assert_eq!(metres_per_unit(Unit::Millimeter), Some(0.001));
     assert_eq!(metres_per_unit(Unit::DrawingUnits), None);
     assert_eq!(xref_unit_token(Unit::Inch), "in");

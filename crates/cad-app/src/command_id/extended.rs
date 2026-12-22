@@ -1,8 +1,8 @@
 #![doc = include_str!("extended.md")]
+mod action_recorder;
 mod refusal_names;
 mod selectors;
 mod selectors_all;
-mod action_recorder;
 
 pub use action_recorder::ActionRecorderCommandId;
 pub use refusal_names::RefusalId;

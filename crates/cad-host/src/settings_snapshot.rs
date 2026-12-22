@@ -408,10 +408,7 @@ impl HostCore {
                 .map(|path| path.display().to_string()),
             fonts_dir_override: self.fonts_dir_override(),
             fonts_dir_missing: self.fonts_dir_is_missing(),
-            support_file_search_paths: self
-                .root_preferences
-                .borrow()
-                .support_file_search_paths(),
+            support_file_search_paths: self.root_preferences.borrow().support_file_search_paths(),
             quick_properties_customization: self.quick_properties_customization_view(),
         }
     }

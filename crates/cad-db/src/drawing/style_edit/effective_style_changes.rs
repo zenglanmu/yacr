@@ -281,16 +281,12 @@ pub(crate) fn validate_style_batch(
         let style_name = row.name.trim();
         let mut named_dim = 0usize;
         for (dim_id, stored) in db.dim_styles.iter() {
-            let final_row = match dim_styles
-                .iter()
-                .position(|(changed, _)| changed == dim_id)
-            {
+            let final_row = match dim_styles.iter().position(|(changed, _)| changed == dim_id) {
                 Some(index) => dim_styles[index].1.as_ref(),
                 None => Some(stored),
             };
-            if final_row.is_some_and(|style| {
-                style.text_style_name.eq_ignore_ascii_case(style_name)
-            }) {
+            if final_row.is_some_and(|style| style.text_style_name.eq_ignore_ascii_case(style_name))
+            {
                 named_dim += 1;
             }
         }
@@ -303,9 +299,8 @@ pub(crate) fn validate_style_batch(
                 Some(index) => mleader_styles[index].1.as_ref(),
                 None => Some(stored),
             };
-            if final_row.is_some_and(|style| {
-                style.text_style_name.eq_ignore_ascii_case(style_name)
-            }) {
+            if final_row.is_some_and(|style| style.text_style_name.eq_ignore_ascii_case(style_name))
+            {
                 named_mleader += 1;
             }
         }

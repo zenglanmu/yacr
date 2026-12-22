@@ -40,7 +40,8 @@ pub enum DesignCenterFileError {
 /// error, never empty bytes.
 pub trait DesignCenterFileSource: Send + Sync {
     /// Read the bytes at `path`, refusing anything over `max_bytes`.
-    fn read(&self, path: &Path, max_bytes: u64) -> Result<Option<Arc<[u8]>>, DesignCenterFileError>;
+    fn read(&self, path: &Path, max_bytes: u64)
+        -> Result<Option<Arc<[u8]>>, DesignCenterFileError>;
 }
 
 /// One typed `ADCINSERT` request.

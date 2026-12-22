@@ -87,7 +87,10 @@ fn annotative_and_extension_linetypes_round_trip_through_dxf() {
         .dim_styles
         .get("BatchA3")
         .expect("the unreferenced style is written to the DIMSTYLE table");
-    assert!(record.annotative, "annotative lives in AcadAnnotative XDATA");
+    assert!(
+        record.annotative,
+        "annotative lives in AcadAnnotative XDATA"
+    );
     assert_eq!(
         record.dimltex1_handle, dashed.handle,
         "group 346 points at the DASHED LTYPE handle"

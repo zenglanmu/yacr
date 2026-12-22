@@ -77,9 +77,7 @@ impl HostCore {
             .support_file_search_paths
             .replace(normalized);
         if let Err(error) = self.persist_preference() {
-            self.root_preferences
-                .borrow_mut()
-                .support_file_search_paths = previous;
+            self.root_preferences.borrow_mut().support_file_search_paths = previous;
             return Err(preference_persist_refusal(&error));
         }
         Ok(())

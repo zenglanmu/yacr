@@ -10,9 +10,7 @@
 //! source reader and a carrier without one answers `None`, which becomes
 //! `adcinsert.no-file-access` in the application.
 
-use cad_app::{
-    CommandId, CommandPayload, DesignCenterInsertCommand, ExtendedCommandId,
-};
+use cad_app::{CommandId, CommandPayload, DesignCenterInsertCommand, ExtendedCommandId};
 
 use super::commands::split_quoted_tokens;
 use super::diagnostics::cad_error_text;
@@ -83,10 +81,10 @@ impl CadSession {
             source,
         });
         self.core.record_command(ADCINSERT_SELECTOR);
-        match self.core.command(
-            CommandId::Extended(ExtendedCommandId::AdcInsert),
-            payload,
-        ) {
+        match self
+            .core
+            .command(CommandId::Extended(ExtendedCommandId::AdcInsert), payload)
+        {
             Ok(()) => {
                 *self.error.borrow_mut() = None;
                 Ok(())
@@ -138,15 +136,12 @@ mod tests {
             );
         }
         let reason = invalid_design_center_insert_argument_reason("BLOCK");
-        assert!(
-            reason.starts_with("adcinsert.invalid_argument"),
-            "{reason}"
-        );
+        assert!(reason.starts_with("adcinsert.invalid_argument"), "{reason}");
     }
 
     #[test]
     fn adcinsert_is_a_routed_command_and_an_argument_selector() {
-        use crate::session::commands::{admissible_names, COMMAND_TABLE, ARGUMENT_SELECTORS};
+        use crate::session::commands::{admissible_names, ARGUMENT_SELECTORS, COMMAND_TABLE};
         let row = COMMAND_TABLE
             .iter()
             .find(|(name, _)| *name == ADCINSERT_SELECTOR)
@@ -161,8 +156,14 @@ mod tests {
         for (selector, kind) in [
             ("ACTRECORD", cad_app::ActionRecorderCommandId::ActRecord),
             ("ACTSTOP", cad_app::ActionRecorderCommandId::ActStop),
-            ("ACTUSERINPUT", cad_app::ActionRecorderCommandId::ActUserInput),
-            ("ACTUSERMESSAGE", cad_app::ActionRecorderCommandId::ActUserMessage),
+            (
+                "ACTUSERINPUT",
+                cad_app::ActionRecorderCommandId::ActUserInput,
+            ),
+            (
+                "ACTUSERMESSAGE",
+                cad_app::ActionRecorderCommandId::ActUserMessage,
+            ),
             ("ACTMANAGER", cad_app::ActionRecorderCommandId::ActManager),
         ] {
             assert_eq!(

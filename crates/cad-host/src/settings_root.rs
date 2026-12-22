@@ -493,7 +493,11 @@ pub(crate) fn merge_root_preferences_into_preference(
     match &preferences.support_file_search_paths {
         Some(paths) => {
             let value = serde_json::Value::Array(
-                paths.iter().cloned().map(serde_json::Value::String).collect(),
+                paths
+                    .iter()
+                    .cloned()
+                    .map(serde_json::Value::String)
+                    .collect(),
             );
             object.insert(
                 crate::settings::SUPPORT_FILE_SEARCH_PATHS_PREFERENCE_KEY.to_string(),

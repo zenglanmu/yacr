@@ -33,10 +33,7 @@ fn execute_field(
 ) -> CadResult<CommandOutcome> {
     app.execute(
         session,
-        command(
-            CommandId::Extended(ExtendedCommandId::Field),
-            payload,
-        ),
+        command(CommandId::Extended(ExtendedCommandId::Field), payload),
     )
 }
 
@@ -54,15 +51,7 @@ fn drawing(app: &Application) -> &cad_db::DrawingDatabase {
     app.workspace.documents[&DocumentId(1)].drawing.as_ref()
 }
 
-fn text_entity(
-    app: &Application,
-    id: EntityId,
-) -> (
-    String,
-    Point3,
-    f64,
-    Option<f64>,
-) {
+fn text_entity(app: &Application, id: EntityId) -> (String, Point3, f64, Option<f64>) {
     let entity = drawing(app).entity(id).expect("the field host exists");
     match &entity.geometry {
         SemanticGeometry::Text {
@@ -225,13 +214,21 @@ fn unsupported_evaluators_categories_and_formats_refuse_with_zero_writes() {
     )
     .expect_err("no insertion point is invented");
     match missing_point {
-        CadError::InvalidInput(reason) => assert!(reason.starts_with("field.needs_point:"), "{reason}"),
+        CadError::InvalidInput(reason) => {
+            assert!(reason.starts_with("field.needs_point:"), "{reason}")
+        }
         other => panic!("missing AT must be InvalidInput, got {other:?}"),
     }
     let bad_height = execute_field(
         &mut app,
         &mut session,
-        field_payload("DATE", "Date", "yyyy-MM-dd", Some(point(0.0, 0.0)), Some(0.0)),
+        field_payload(
+            "DATE",
+            "Date",
+            "yyyy-MM-dd",
+            Some(point(0.0, 0.0)),
+            Some(0.0),
+        ),
     )
     .expect_err("a non-positive height is refused");
     match bad_height {
@@ -304,7 +301,9 @@ fn one_undo_removes_the_host_and_redo_restores_text_and_row() {
         .expect("one redo restores the host");
     let (text, _, _, _) = text_entity(&app, id);
     assert_eq!(text, "Pump Station");
-    let row = drawing(&app).field_row(id).expect("the field row is restored");
+    let row = drawing(&app)
+        .field_row(id)
+        .expect("the field row is restored");
     assert!(row.validate_against_text(&text));
 }
 

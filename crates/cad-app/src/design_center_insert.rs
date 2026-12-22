@@ -38,7 +38,7 @@ use cad_db::{
     StyleAttributesPatch, StylePatch, StyleTableChanges,
 };
 use cad_domain::{
-    BlockId, DimensionGeometry, DimStyleId, EntityId, LayerId, LinetypeId, ObjectId,
+    BlockId, DimStyleId, DimensionGeometry, EntityId, LayerId, LinetypeId, ObjectId,
     SemanticGeometry, SpaceId, StyleId,
 };
 use cad_history::{DrawingPatch, DrawingUndoRecord};
@@ -166,11 +166,10 @@ impl Application {
                 bytes.len()
             )));
         }
-        let bundle =
-            cad_connector_acadrust::design_center_insert::extract_design_center_block(
-                path, &bytes, name,
-            )
-            .map_err(CadError::InvalidInput)?;
+        let bundle = cad_connector_acadrust::design_center_insert::extract_design_center_block(
+            path, &bytes, name,
+        )
+        .map_err(CadError::InvalidInput)?;
         self.merge_design_center_bundle(command, &drawing, &bundle, path)
     }
 

@@ -291,10 +291,7 @@ fn the_page_setups_read_reports_the_layout_binding() {
         new: "Plot A4 final".into(),
     });
     run_controller_command(&core, id, payload);
-    assert_eq!(
-        core.page_setups().bindings[0].page_setup,
-        "Plot A4 final"
-    );
+    assert_eq!(core.page_setups().bindings[0].page_setup, "Plot A4 final");
     // A bound entry cannot be deleted.
     let (id, payload) = library_command(LayoutPayload::PageSetupDelete {
         name: "Plot A4 final".into(),
