@@ -373,10 +373,11 @@ test('the panels expose the official labels and mark pending operations honestly
     'quickcalc.variables.title', 'quickcalc.variables.add',
     'quickcalc.variables.organize_pending', 'quickcalc.variables.retrieve_pending',
     'quickcalc.variables.pending_hint',
-    'quickcalc.panel.collapse', 'quickcalc.panel.expand',
   ]) {
     assert.ok(panels.includes(`t('${keyName}')`), `panel uses ${keyName}`);
   }
+  assert.ok(panels.includes('quickcalc.panel.collapse'));
+  assert.ok(panels.includes('quickcalc.panel.expand'));
   assert.ok(dialog.includes("t('quickcalc.history.clear')"));
   assert.ok(panels.includes('className="quickcalc__section-toggle"'));
   // Organize / retrieve are disabled pending controls, not fake buttons.

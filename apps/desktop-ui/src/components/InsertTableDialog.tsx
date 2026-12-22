@@ -1,6 +1,6 @@
 // Insert Table dialog (bare `TABLE`).
 //
-// The layout follows the 2024 Insert Table form: the left column carries
+// The layout follows the Insert Table form: the left column carries
 // `Table style` and `Insert options` (with the `Preview` switch and its grid),
 // the right column carries `Insertion behavior`, `Column & row settings` and
 // `Set cell styles`, and the footer carries `OK` / `Cancel` / `Help`.

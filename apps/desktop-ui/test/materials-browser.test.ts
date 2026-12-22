@@ -464,6 +464,8 @@ test('the catalog and i18n advertise the dialog selectors as real, not refusals'
 
 test('the Browser/Editor components wire real reads, commands and pending fields', async () => {
   const browser = await readModule('components/MaterialsBrowserDialog.tsx');
+  const browserModel = await readModule('cad/materials-browser.ts');
+  assert.ok(browserModel.includes('materials.browser.type.textured'), 'helper returns the textured key');
   assert.match(browser, /\[('all', 'applied', 'selected', 'unused')\]|'all', 'applied', 'selected', 'unused'/);
   assert.match(browser, /materials\.filter\.\$\{option\}/);
   for (const key of [
@@ -498,7 +500,7 @@ test('the Browser/Editor components wire real reads, commands and pending fields
     'materials.browser.category_filter', 'materials.browser.home',
     'materials.browser.manage_library', 'materials.browser.new_library',
     'materials.browser.list_unavailable', 'materials.browser.type.flat',
-    'materials.browser.type.textured', 'materials.browser.category.none',
+    'materials.browser.category.none',
   ]) {
     assert.ok(browser.includes(key), key);
   }

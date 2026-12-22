@@ -1,6 +1,6 @@
 // Find and Replace dialog over the host FIND line.
 //
-// Layout follows the 2024 Find and Replace dialog: Find what / Find where on
+// Layout follows the Find and Replace dialog: Find what / Find where on
 // the first row, Replace with below, List results, then the button row with the
 // advanced-options expander on the left, and the Search Options / Text Types
 // groups underneath.

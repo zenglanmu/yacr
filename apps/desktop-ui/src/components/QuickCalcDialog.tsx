@@ -7,7 +7,7 @@
 // where the user put it for the rest of the session (a module-level store, the
 // same idea as the palette windows), so close/reopen restores the position.
 //
-// The palette follows the 2024 QuickCalc layout: a top toolbar (Clear, Clear
+// The palette follows the QuickCalc layout: a top toolbar (Clear, Clear
 // History, Paste value to command line, the geometry tools and Help), the
 // History area above the input box, a Basic Calculator Mode bar, then four
 // collapsible function areas — Number Pad, Scientific, Units Conversion and
