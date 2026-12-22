@@ -15,6 +15,14 @@ import assert from 'node:assert/strict';
 import { admitCommandText, setCommandCatalog } from '../src/commands/commands.ts';
 import { ARGUMENT_COMMANDS } from '../src/commands/gating.ts';
 import { queueCadCommand } from '../src/cad/cad-command.ts';
+import {
+  HATCH_EDIT_ACTIONS,
+  HATCH_EDIT_ASSOCIATION,
+  HATCH_EDIT_FILL_SWITCH,
+  hatchEditDraftFrom,
+  hatchEditPlan,
+} from '../src/cad/hatch-edit.ts';
+import type { CadHatchEditStatus } from '../src/cad/hatch-edit.ts';
 import { HOST_NAMES } from './helpers.ts';
 
 setCommandCatalog(HOST_NAMES);
@@ -331,4 +339,63 @@ test('a refused form dispatches no IPC and keeps the shared reason key', async (
     assert.equal(result.reasonKey, 'command.unsupported', text);
     assert.deepEqual(calls, [], text);
   }
+});
+
+// ---------------------------------------------------------------------------
+// The Hatch Edit dialog's generated lines stay inside the admitted grammar.
+// ---------------------------------------------------------------------------
+
+test('every command the Hatch Edit dialog generates is admitted by the local grammar', () => {
+  const pattern: CadHatchEditStatus = {
+    entityId: '42',
+    layer: 'WALLS',
+    fill: 'pattern',
+    patternType: 'PREDEFINED',
+    pattern: 'ANSI31',
+    scale: 2.5,
+    angle: 45,
+    style: 'NORMAL',
+    color: { mode: 'explicit', rgb: [255, 0, 0], aci: 1 },
+    transparency: { mode: 'explicit', percent: 25 },
+    gradient: null,
+    patternOrigin: [0, 0],
+    loopCount: 2,
+    associative: false,
+  };
+  const plan = hatchEditPlan(pattern, {
+    ...hatchEditDraftFrom(pattern),
+    pattern: 'ANSI37',
+    patternType: 'CUSTOM',
+    angle: '30',
+    scale: '4',
+    originMode: 'specified',
+    originX: '1.5',
+    originY: '-2',
+    style: 'OUTER',
+    color: { kind: 'aci', aci: 30 },
+    transparency: { kind: 'percent', percent: 40 },
+    drawOrder: 'behind',
+    layer: 'WALLS',
+  });
+  assert.deepEqual(plan.problems, []);
+  assert.ok(plan.lines.length >= 8, 'the draft really produces several options');
+  const generated = [
+    ...plan.lines,
+    HATCH_EDIT_ACTIONS.separate,
+    HATCH_EDIT_ACTIONS.recreateBoundary,
+    HATCH_EDIT_ASSOCIATION.associate,
+    HATCH_EDIT_ASSOCIATION.disassociate,
+    HATCH_EDIT_FILL_SWITCH.solid,
+    HATCH_EDIT_FILL_SWITCH.gradient,
+  ];
+  for (const line of generated) {
+    assert.ok(line.startsWith('HATCHEDIT '), line);
+    const argument = line.slice('HATCHEDIT '.length);
+    assert.equal(ARGUMENT_COMMANDS.HATCHEDIT.parse(argument), true, line);
+    const admission = admitCommandText(line, { status: loaded });
+    assert.equal(admission.kind, 'admitted', line);
+    assert.equal(admission.reasonKey, null, line);
+  }
+  // The dialog never drafts `DRAWORDER BOUNDARY` (the host's named refusal).
+  assert.equal(generated.some(line => /DRAWORDER BOUNDARY/.test(line)), false);
 });

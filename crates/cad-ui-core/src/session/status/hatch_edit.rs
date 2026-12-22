@@ -103,6 +103,10 @@ pub struct CadHatchEdit {
     pub transparency: CadHatchEditTransparency,
     /// The stored gradient block, or `null` for a non-gradient fill.
     pub gradient: Option<CadHatchEditGradient>,
+    /// The stored pattern-origin displacement `[x, y]` in hatch-plane
+    /// coordinates, the value `HATCHEDIT ORIGIN` writes; `null` for a
+    /// non-pattern fill (and omitted by hosts that predate this field).
+    pub pattern_origin: Option<[f64; 2]>,
     /// The number of stored boundary loops.
     pub loop_count: u64,
     /// Whether the hatch carries a recorded boundary association (record only).
@@ -166,6 +170,7 @@ impl CadHatchEdit {
                 name: gradient.name,
                 two_color: gradient.two_color,
             }),
+            pattern_origin: row.pattern_origin,
             loop_count: row.loop_count,
             associative: row.associative,
         }

@@ -310,3 +310,50 @@ test('every gradient row label, hint and choice name exists in both catalogs', (
     assert.equal(new Set(labels.map(key => locale[key])).size, labels.length);
   }
 });
+
+test('the Hatch Edit Gradient page exposes the real fill switch and no fake ramp', async () => {
+  const pages = await readModule('components/HatchEditTabPages.tsx');
+  assert.ok(pages.includes('export function HatchEditGradientPage'));
+  // The real fill switch and the stored gradient summary.
+  assert.ok(pages.includes('hatch_edit.group.fill_type'));
+  assert.ok(pages.includes('ribbon.hatch.create.type_solid'));
+  assert.ok(pages.includes('ribbon.hatch.create.type_gradient'));
+  assert.ok(pages.includes('hatch_edit.gradient_stored'));
+  // The unmodelled ramp controls are rendered from the pending table and
+  // disabled with the short neutral reason.
+  for (const id of [
+    'oneColor',
+    'twoColor',
+    'gradientColors',
+    'gradientShade',
+    'gradientPatterns',
+    'gradientCentered',
+    'gradientAngle',
+  ]) {
+    assert.ok(pages.includes(`pendingLabel('${id}')`), id);
+  }
+  assert.ok(pages.includes('data-pending="true"'));
+  // No gradient picture, colour band or canvas is drawn for the unmodelled ramp.
+  assert.equal(/<svg|<canvas|linearGradient/.test(pages), false);
+  // Every new Gradient-page key exists in both catalogs.
+  for (const key of [
+    'hatch_edit.group.fill_type',
+    'hatch_edit.group.gradient',
+    'hatch_edit.gradient.one_color',
+    'hatch_edit.gradient.two_color',
+    'hatch_edit.gradient.colors',
+    'hatch_edit.gradient.shade',
+    'hatch_edit.gradient.centered',
+    'hatch_edit.gradient.angle',
+    'hatch_edit.gradient_stored',
+    'hatch_edit.fill.solid',
+    'hatch_edit.fill.gradient',
+  ]) {
+    assert.ok(zh[key], `zh ${key}`);
+    assert.ok(en[key], `en ${key}`);
+  }
+  // The model's fill-switch commands are the host's real SOLID/GRADIENT options.
+  const model = await readModule('cad/hatch-edit.ts');
+  assert.ok(model.includes("solid: 'HATCHEDIT SOLID'"));
+  assert.ok(model.includes("gradient: 'HATCHEDIT GRADIENT'"));
+});

@@ -177,7 +177,7 @@ test('HATCHEDIT is gated on exactly one selected object with its own hint', () =
   );
 });
 
-test('HATCHEDIT copy names the implemented forms and the unimplemented dialog fields', async () => {
+test('HATCHEDIT copy names the command form and the dialog without development wording', async () => {
   for (const locale of [await readCatalog('zh-CN'), await readCatalog('en')]) {
     for (const key of [
       'draw.kind.hatchedit',
@@ -190,14 +190,15 @@ test('HATCHEDIT copy names the implemented forms and the unimplemented dialog fi
     }
   }
   const en = await readCatalog('en');
-  assert.match(en['draw.kind.hatchedit.hint'], /ANGLE/);
-  assert.match(en['draw.kind.hatchedit.hint'], /SCALE/);
-  assert.match(en['draw.kind.hatchedit.hint'], /SOLID/);
-  assert.match(en['draw.kind.hatchedit.hint'], /GRADIENT/);
-  assert.match(en['draw.kind.hatchedit.hint'], /PATTERN <built-in name>/);
-  assert.match(en['draw.kind.hatchedit.hint'], /Properties/);
-  assert.match(en['draw.kind.hatchedit.hint'], /associativity/i);
-  assert.match(en['draw.kind.hatchedit.hint'], /\.pat/);
-  assert.match(en['draw.kind.hatchedit.hint'], /not implemented/i);
+  const zh = await readCatalog('zh-CN');
   assert.match(en['draw.kind.hatchedit.hint'], /\{command\}/);
+  assert.match(en['draw.kind.hatchedit.hint'], /ANGLE 45/);
+  assert.match(en['draw.kind.hatchedit.hint'], /SCALE 2/);
+  assert.match(en['draw.kind.hatchedit.hint'], /Hatch Edit/);
+  assert.match(zh['draw.kind.hatchedit.hint'], /\{command\}/);
+  assert.match(zh['draw.kind.hatchedit.hint'], /编辑填充/);
+  for (const copy of [en['draw.kind.hatchedit.hint'], zh['draw.kind.hatchedit.hint']]) {
+    assert.equal(/autocad|2024/i.test(copy), false, 'no reference product name');
+    assert.equal(/not implemented|未实现/i.test(copy), false, 'no development wording');
+  }
 });
