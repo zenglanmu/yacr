@@ -53,6 +53,11 @@ export interface RowView {
   readonly enabled: boolean;
   readonly hasSubmenu: boolean;
   /**
+   * Present only for a checkable row (`aria-checked`); absent on every other
+   * row, which keeps the plain `menuitem` role for all other domains.
+   */
+  readonly checked?: boolean;
+  /**
    * Whether a separator rule belongs above this row: a caption starts a group,
    * and so does the first row of a section whose caption was suppressed (see
    * `RibbonMenuEntry.caption`), so dropping a header never glues two groups
@@ -77,8 +82,16 @@ export function rowId(depth: number, index: number): string {
 }
 
 /** An item as a row, with the item's own variants as its submenu. */
-export function itemView(shell: ShellValue, row: RibbonMenuRow, depth: number, index: number, startsGroup = false): RowView {
+export function itemView(
+  shell: ShellValue,
+  row: RibbonMenuRow,
+  depth: number,
+  index: number,
+  startsGroup = false,
+  menuChecked?: (item: RibbonItem) => boolean | undefined,
+): RowView {
   const hasSubmenu = row.children.length > 0;
+  const checked = menuChecked?.(row.item);
   return {
     id: rowId(depth, index),
     kind: 'item',
@@ -90,6 +103,7 @@ export function itemView(shell: ShellValue, row: RibbonMenuRow, depth: number, i
     // refusal belongs to the one row, and its children keep their own gates.
     enabled: itemEnabled(shell, row.item) || hasSubmenu,
     hasSubmenu,
+    ...(checked === undefined ? {} : { checked }),
     startsGroup,
   };
 }
@@ -106,16 +120,17 @@ export function levelViews(
   tabs: readonly RibbonTab[],
   tabIndex: number,
   path: readonly number[],
+  menuChecked?: (item: RibbonItem) => boolean | undefined,
 ): RowView[][] {
   const tab = tabs[tabIndex];
   if (!tab) return [];
   const entries = ribbonMenuEntriesFor(tab, shell.palettesAvailable);
-  const levels: RowView[][] = [tabViews(shell, entries, 0)];
+  const levels: RowView[][] = [tabViews(shell, entries, 0, menuChecked)];
   for (const index of path) {
     const view = levels[levels.length - 1][index];
     if (!view?.hasSubmenu) break;
     const depth = levels.length;
-    levels.push(view.children.map((row, position) => itemView(shell, row, depth, position)));
+    levels.push(view.children.map((row, position) => itemView(shell, row, depth, position, false, menuChecked)));
   }
   return levels;
 }
@@ -127,7 +142,12 @@ export function levelViews(
  * panel that follows an inline section opens a new group (`panelStartsGroup`);
  * hair-lining each of them would box three ordinary rows into three sections.
  */
-export function tabViews(shell: ShellValue, entries: readonly RibbonMenuEntry[], depth: number): RowView[] {
+export function tabViews(
+  shell: ShellValue,
+  entries: readonly RibbonMenuEntry[],
+  depth: number,
+  menuChecked?: (item: RibbonItem) => boolean | undefined,
+): RowView[] {
   const views: RowView[] = [];
   entries.forEach((entry, entryIndex) => {
     if (entry.kind === 'panel') {
@@ -161,7 +181,7 @@ export function tabViews(shell: ShellValue, entries: readonly RibbonMenuEntry[],
     }
     entry.rows.forEach((row, position) => {
       const startsGroup = !entry.caption && position === 0 && views.length > 0;
-      views.push(itemView(shell, row, depth, views.length, startsGroup));
+      views.push(itemView(shell, row, depth, views.length, startsGroup, menuChecked));
     });
   });
   return views;

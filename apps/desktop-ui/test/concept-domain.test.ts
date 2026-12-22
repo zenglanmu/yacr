@@ -125,7 +125,12 @@ test('every item is either exactly one dispatch token or an explicit pending sen
       assert.ok(STANDARD_VIEW_KEYS.includes(item.standardView), `${item.id}: unknown standard view`);
     }
     if (typeof item.action === 'string') {
-      assert.ok(actions.has(item.action) || item.action === CONCEPT_SELECT_ACTION, `${item.id}: unknown action ${item.action}`);
+      assert.ok(
+        actions.has(item.action)
+          || item.action === CONCEPT_SELECT_ACTION
+          || Object.prototype.hasOwnProperty.call(PANEL_ACTIONS, item.action),
+        `${item.id}: unknown action ${item.action}`,
+      );
     }
   }
 });

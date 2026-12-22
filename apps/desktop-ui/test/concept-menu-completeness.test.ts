@@ -73,6 +73,7 @@ test('the concept menubar keeps the nine documented menus and the shared File su
 
 test('Window keeps the official tray, preference, service and component order and every live row', () => {
   assert.deepEqual(panelIds('window'), [
+    'concept.window.default_tray',
     'concept.window.trays',
     'concept.window.preferences',
     'concept.window.services',
@@ -80,7 +81,11 @@ test('Window keeps the official tray, preference, service and component order an
     'concept.window.panels',
   ]);
   assert.deepEqual(rowIds('window'), [
-    'DEFAULTTRAY', 'MANAGETRAYS', 'NEWTRAY',
+    'DEFAULTTRAY',
+    'TRAY_ENTITY_INFO', 'TRAY_MATERIALS', 'TRAY_COMPONENTS', 'TRAY_STYLES', 'TRAY_TAGS',
+    'TRAY_SCENES', 'TRAY_SHADOWS', 'TRAY_FOG', 'TRAY_MATCH_PHOTO', 'TRAY_MAKE2D',
+    'TRAY_SOFTEN_EDGES', 'TRAY_OVERLAYS', 'TRAY_INSTRUCTOR', 'TRAY_OUTLINER',
+    'MANAGETRAYS', 'NEWTRAY',
     'MODELINFO', 'PREFERENCES',
     'WAREHOUSE3D', 'COLLABORATIONBAR',
     'COMPONENTOPTIONS', 'COMPONENTATTRIBUTES',
@@ -88,6 +93,7 @@ test('Window keeps the official tray, preference, service and component order an
   ]);
 
   assert.equal(item('window', 'DEFAULTTRAY').action, SHELL_ACTIONS.domainTray);
+  assert.equal(item('window', 'DEFAULTTRAY').labelKey, 'concept.tray.toggle');
   assert.equal(item('window', 'DEFAULTTRAY').pendingKey, undefined);
   assert.equal(item('window', 'MANAGETRAYS').action, SHELL_ACTIONS.conceptManageTrays);
   assert.equal(item('window', 'MANAGETRAYS').pendingKey, undefined);

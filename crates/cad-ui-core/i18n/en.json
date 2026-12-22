@@ -4334,6 +4334,7 @@
   "concept.pending.kernel": "Not available in this version.",
   "concept.pending.panel": "This panel is not available.",
   "concept.tray.title": "Default Tray",
+  "concept.tray.toggle": "Show/Hide Tray",
   "concept.tray.menu": "Panel visibility",
   "concept.tray.close_panel": "Close {name}",
   "concept.tray.drag_hint": "Drag the title to reorder or drag it out to float; Alt+Up/Down moves it",

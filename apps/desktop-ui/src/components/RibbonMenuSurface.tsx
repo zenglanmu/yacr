@@ -129,13 +129,15 @@ export function MenuSurface({
             <button
               id={view.id}
               type="button"
-              role="menuitem"
+              role={view.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
+              aria-checked={view.checked === undefined ? undefined : view.checked}
               tabIndex={-1}
               className={[
                 'ribbon-menu__row',
                 view.enabled ? '' : 'is-disabled',
                 index === activeIndex ? 'is-active' : '',
                 view.kind === 'panel' ? 'is-panel' : '',
+                view.checked === undefined ? '' : 'has-check',
               ].filter(Boolean).join(' ')}
               aria-disabled={view.enabled ? undefined : 'true'}
               aria-haspopup={view.hasSubmenu ? 'menu' : undefined}
@@ -145,9 +147,11 @@ export function MenuSurface({
               onMouseLeave={() => onCancelHover()}
               onClick={() => onActivateRow(depth, index, false)}
             >
-              {view.item
-                ? <Icon name={view.item.icon as IconName} size={15} />
-                : <span className="ribbon-menu__glyph" aria-hidden="true" />}
+              {view.checked === undefined
+                ? (view.item
+                    ? <Icon name={view.item.icon as IconName} size={15} />
+                    : <span className="ribbon-menu__glyph" aria-hidden="true" />)
+                : <span className="ribbon-menu__check" aria-hidden="true">{view.checked ? '✓' : ''}</span>}
               <span className="ribbon-menu__label">{view.label ?? t(view.labelKey)}</span>
               {view.item?.command ? <span className="ribbon-menu__command">{view.item.command}</span> : null}
               <span className="ribbon-menu__chevron" aria-hidden="true">

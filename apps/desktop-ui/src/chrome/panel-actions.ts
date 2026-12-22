@@ -12,10 +12,23 @@ import { openConceptToolbarsDialog } from '../domains/concept/dialogs.ts';
 import { openManageTraysDialog } from '../domains/concept/manage-trays-dialog.ts';
 import { openConceptPreferencesDialog } from '../domains/concept/preferences-dialog.ts';
 import { openConceptModelInfoDialog } from '../domains/concept/model-info-dialog.ts';
+import { CONCEPT_TRAY } from '../domains/concept/tray.ts';
+import { conceptTrayPanelAction } from '../domains/concept/tray-menu.ts';
+import { toggleConceptTrayPanel } from '../domains/concept/tray-layout.ts';
 import { openFindReplace, openSqlConsole, openTableCellFormatDialog } from './surfaces.ts';
+
+/** One real action entry per concept Default Tray panel row. */
+function conceptTrayPanelActions(): Record<string, () => void> {
+  const entries: Record<string, () => void> = {};
+  for (const panel of CONCEPT_TRAY) {
+    entries[conceptTrayPanelAction(panel.id)] = () => toggleConceptTrayPanel(panel.id);
+  }
+  return entries;
+}
 
 /** Shell action token → the panel it opens (a repeat press re-focuses). */
 export const PANEL_ACTIONS: Readonly<Record<string, () => void>> = Object.freeze({
+  ...conceptTrayPanelActions(),
   bim: openBimPanel,
   parameters: openParamsPanel,
   actionRecorder: openRecorderPanel,

@@ -6,7 +6,7 @@
     "camera": ["concept.camera.navigate", "concept.view.standard", "concept.camera.more"],
     "draw": ["concept.draw.lines", "concept.draw.shapes", "concept.draw.arcs"],
     "tools": ["concept.tools.select", "concept.tools.measure", "concept.tools.modify", "concept.tools.annotate", "concept.tools.solid", "concept.tools.other"],
-    "window": ["concept.window.trays", "concept.window.preferences", "concept.window.services", "concept.window.components", "concept.window.panels"],
+    "window": ["concept.window.default_tray", "concept.window.trays", "concept.window.preferences", "concept.window.services", "concept.window.components", "concept.window.panels"],
     "extensions": ["concept.extensions.manage"],
     "help": ["concept.help.about"]
   },

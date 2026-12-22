@@ -165,7 +165,7 @@ test('the top bar and left column subscribe to the shared toolbar prefs store', 
 test('the concept menubar keeps the shared renderer and scopes caption hiding', async () => {
   const menu = await readModule('domains/ui/DomainMenuBar.tsx');
   assert.ok(menu.includes('className="domain-menubar" data-domain-menu={domain}'));
-  assert.ok(menu.includes('<RibbonMenuBar tabs={layout.menu} showExpand={false} labelKey="domain.menu_label" />'));
+  assert.match(menu, /<RibbonMenuBar[\s\S]*tabs=\{layout\.menu\}[\s\S]*showExpand=\{false\}[\s\S]*labelKey="domain\.menu_label"/);
   // The dropdown itself is the shared renderer; only the concept scope hides
   // the section captions and the command-token column.
   const css = await readCss();

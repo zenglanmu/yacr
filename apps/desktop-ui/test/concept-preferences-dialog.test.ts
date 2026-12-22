@@ -134,11 +134,14 @@ test('Window > Manage Trays, Model Info and Preferences are shell-action rows in
   assert.equal(SHELL_ACTIONS.conceptModelInfo, 'conceptModelInfo');
 
   const windowTab = CONCEPT_MENUS.find(tab => tab.id === 'window');
+  const defaultTray = windowTab?.panels.find(entry => entry.id === 'concept.window.default_tray');
   const trays = windowTab?.panels.find(entry => entry.id === 'concept.window.trays');
   const panel = windowTab?.panels.find(entry => entry.id === 'concept.window.preferences');
+  assert.ok(defaultTray, 'the Window Default Tray submenu panel exists');
   assert.ok(trays, 'the Window trays panel exists');
   assert.ok(panel, 'the Window preferences panel exists');
-  assert.deepEqual(trays.items.map(item => item.id), ['DEFAULTTRAY', 'MANAGETRAYS', 'NEWTRAY']);
+  assert.deepEqual(defaultTray.items[0]?.id, 'DEFAULTTRAY');
+  assert.deepEqual(trays.items.map(item => item.id), ['MANAGETRAYS', 'NEWTRAY']);
   assert.deepEqual(panel.items.map(item => item.id), ['MODELINFO', 'PREFERENCES']);
 
   const modelInfo = panel.items.find(item => item.id === 'MODELINFO');
@@ -154,7 +157,7 @@ test('Window > Manage Trays, Model Info and Preferences are shell-action rows in
   assert.equal(preferences?.command, undefined);
   assert.equal(preferences?.pendingKey, undefined);
 
-  const tray = trays.items.find(item => item.id === 'DEFAULTTRAY');
+  const tray = defaultTray.items.find(item => item.id === 'DEFAULTTRAY');
   assert.equal(tray?.action, SHELL_ACTIONS.domainTray, 'the Default Tray row is kept');
 
   const manage = trays.items.find(item => item.id === 'MANAGETRAYS');

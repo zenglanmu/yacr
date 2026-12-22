@@ -165,11 +165,14 @@ test('Window > Manage Trays is a real shell action opening the store', async () 
   closeManageTraysDialog();
 
   const windowTab = CONCEPT_MENUS.find(tab => tab.id === 'window');
+  const defaultTray = windowTab?.panels.find(entry => entry.id === 'concept.window.default_tray');
   const trays = windowTab?.panels.find(entry => entry.id === 'concept.window.trays');
   const panel = windowTab?.panels.find(entry => entry.id === 'concept.window.preferences');
+  assert.ok(defaultTray, 'the Window Default Tray submenu panel exists');
   assert.ok(trays, 'the Window trays panel exists');
   assert.ok(panel, 'the Window preferences panel exists');
-  assert.deepEqual(trays.items.map(item => item.id), ['DEFAULTTRAY', 'MANAGETRAYS', 'NEWTRAY']);
+  assert.deepEqual(defaultTray.items[0]?.id, 'DEFAULTTRAY');
+  assert.deepEqual(trays.items.map(item => item.id), ['MANAGETRAYS', 'NEWTRAY']);
   assert.deepEqual(panel.items.map(item => item.id), ['MODELINFO', 'PREFERENCES']);
   const item = trays.items.find(entry => entry.id === 'MANAGETRAYS');
   assert.equal(item?.action, SHELL_ACTIONS.conceptManageTrays);
@@ -179,7 +182,7 @@ test('Window > Manage Trays is a real shell action opening the store', async () 
   assert.equal(item?.standardView, undefined);
 
   // The existing rows keep their wiring.
-  const tray = trays.items.find(entry => entry.id === 'DEFAULTTRAY');
+  const tray = defaultTray.items.find(entry => entry.id === 'DEFAULTTRAY');
   assert.equal(tray?.action, SHELL_ACTIONS.domainTray);
   const modelInfo = panel.items.find(entry => entry.id === 'MODELINFO');
   assert.equal(modelInfo?.action, SHELL_ACTIONS.conceptModelInfo);

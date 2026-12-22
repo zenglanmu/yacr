@@ -4334,6 +4334,7 @@
   "concept.pending.kernel": "此版本中不可用。",
   "concept.pending.panel": "此面板暂不可用。",
   "concept.tray.title": "默认面板",
+  "concept.tray.toggle": "显示/隐藏默认面板",
   "concept.tray.menu": "面板显示",
   "concept.tray.close_panel": "关闭{name}",
   "concept.tray.drag_hint": "拖动标题可重排或拖出为浮动面板；Alt+↑/↓ 移动",

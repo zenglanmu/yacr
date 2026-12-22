@@ -154,7 +154,10 @@ test('every concept action row is a real shell action', () => {
   const actions = new Set(Object.values(SHELL_ACTIONS));
   for (const item of allItems()) {
     if (typeof item.action === 'string') {
-      assert.ok(actions.has(item.action), `${item.id}: unknown shell action ${item.action}`);
+      assert.ok(
+        actions.has(item.action) || Object.prototype.hasOwnProperty.call(PANEL_ACTIONS, item.action),
+        `${item.id}: unknown shell action ${item.action}`,
+      );
     }
   }
 

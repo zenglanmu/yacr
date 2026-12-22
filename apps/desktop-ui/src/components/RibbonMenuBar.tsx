@@ -78,6 +78,12 @@ export interface RibbonMenuBarProps {
   readonly showExpand?: boolean;
   /** The catalog key of the menubar's accessible name. */
   readonly labelKey?: string;
+  /**
+   * Optional checked-state resolver for checkable rows (the concept Default
+   * Tray submenu). Returning `undefined` keeps the row a plain `menuitem`;
+   * other domains pass nothing, so their rows and roles are unchanged.
+   */
+  readonly menuChecked?: (item: RibbonItem) => boolean | undefined;
 }
 
 export function RibbonMenuBar({
@@ -85,6 +91,7 @@ export function RibbonMenuBar({
   tabs = RIBBON_TABS,
   showExpand = true,
   labelKey = 'ribbon.menubar_label',
+  menuChecked,
 }: RibbonMenuBarProps) {
   const { t } = useI18n();
   const shell = useShell();
@@ -92,7 +99,7 @@ export function RibbonMenuBar({
   const [state, setState] = useState<MenubarState | null>(null);
   const ribbonTabMenu = useRibbonTabContextMenu(showExpand);
 
-  const levels = state ? levelViews(shell, tabs, state.tab, state.path) : [];
+  const levels = state ? levelViews(shell, tabs, state.tab, state.path, menuChecked) : [];
   // The keyboard listener is registered once per open state change; this ref is
   // how it reads the current rows without listing them in the effect deps (they
   // are rebuilt on every render, and re-registering per render would be churn).
@@ -139,7 +146,7 @@ export function RibbonMenuBar({
     cancelHover();
     const tab = tabs[tabIndex];
     if (!tab) return;
-    const rows = tabViews(shell, ribbonMenuEntriesFor(tab, shell.palettesAvailable), 0);
+    const rows = tabViews(shell, ribbonMenuEntriesFor(tab, shell.palettesAvailable), 0, menuChecked);
     setState({
       tab: tabIndex,
       anchors: [rectOf(node)],
@@ -224,7 +231,7 @@ export function RibbonMenuBar({
     cancelHover();
     const view = levels[depth]?.[index];
     if (!view?.hasSubmenu) return;
-    const rows = view.children.map((row, position) => itemView(shell, row, depth + 1, position));
+    const rows = view.children.map((row, position) => itemView(shell, row, depth + 1, position, false, menuChecked));
     const rowNode = typeof document === 'undefined' ? null : document.getElementById(view.id);
     // A flyout abuts the **surface** it springs from, never the row inside it:
     // the row ends inside the parent's padding, so a row-anchored flyout would
@@ -358,7 +365,7 @@ export function RibbonMenuBar({
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the handlers read the current render's shell/levels through closures and `levelsRef`
-  }, [state, shell, t]);
+  }, [state, shell, t, menuChecked]);
 
   // Dismissal: a press outside the menubar and its overlays, a window blur, or a
   // resize. The press is never prevented, so it still does whatever it would

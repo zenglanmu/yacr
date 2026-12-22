@@ -168,6 +168,15 @@ export const SHELL_ACTIONS = Object.freeze({
   tableCellFormat: 'tableCellFormat',
 });
 
+/**
+ * The action-token prefix for the concept Default Tray submenu's panel rows.
+ *
+ * The token after the colon is one panel id from `CONCEPT_TRAY`. The shell
+ * action table generates one live entry per panel from that same list, so a
+ * menu row and its visibility transition cannot drift apart.
+ */
+export const CONCEPT_TRAY_PANEL_ACTION_PREFIX = 'conceptTrayPanel:';
+
 /** The shell actions that toggle a desktop palette window. */
 export const PALETTE_ACTIONS: readonly string[] = Object.freeze([
   SHELL_ACTIONS.fileinfo,

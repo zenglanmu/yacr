@@ -14,6 +14,8 @@ import { CIRCLE_ITEM, POLYGON_ITEM } from '../../ribbon/variants.ts';
 import { DOMAIN_PANEL } from '../../ribbon/domain-entry.ts';
 import { FILE_PANEL, FILE_UTILITIES_PANEL } from '../../ribbon/panel-items.ts';
 import { SHELL_ACTIONS } from '../../ribbon/actions.ts';
+import { CONCEPT_TRAY } from './tray.ts';
+import { conceptTrayMenuItemId, conceptTrayPanelAction } from './tray-menu.ts';
 
 function panel(id: string, titleKey: string, items: readonly RibbonItem[]): RibbonPanel {
   return Object.freeze({ id, titleKey, items: Object.freeze([...items]) });
@@ -153,15 +155,31 @@ const TOOLS_OTHER = panel('concept.tools.other', 'concept.section.other', [
   { id: 'LAYER', labelKey: 'layers.panel', icon: 'layers', command: 'LAYER' },
 ]);
 
+/** The panel rows of Window > Default Tray, in the tray's own panel order. */
+function conceptTrayPanelItems(): RibbonItem[] {
+  return CONCEPT_TRAY.map(entry => ({
+    id: conceptTrayMenuItemId(entry.id),
+    labelKey: entry.titleKey,
+    icon: 'palette',
+    action: conceptTrayPanelAction(entry.id),
+  }));
+}
+
+const WINDOW_DEFAULT_TRAY = panel('concept.window.default_tray', 'concept.tool.default_tray', [
+  // The official Window > Default Tray submenu: Show/Hide Tray followed by one
+  // checkable row per tray panel. Fifteen rows clear the shared submenu
+  // threshold, so the panel renders as the Default Tray submenu parent rather
+  // than an inline section. The panel list is the tray's own `CONCEPT_TRAY`
+  // order and every row runs the real chrome-local visibility transition.
+  { id: 'DEFAULTTRAY', labelKey: 'concept.tray.toggle', icon: 'palette', action: SHELL_ACTIONS.domainTray },
+  ...conceptTrayPanelItems(),
+]);
+
 const WINDOW_TRAYS = panel('concept.window.trays', 'concept.section.trays', [
-  // The official Window menu order: Default Tray, Manage Trays, New Tray. The
-  // first two rows are chrome-local actions; a second tray is not modelled, so
-  // New Tray is an explicit pending row instead of a fake submit.
-  // SketchUp's Window > Default Tray owns the tray's visibility. This chrome has
-  // one tray slot for every profile, so the row toggles it (the tray's own
-  // header runs the same `SHELL_ACTIONS.domainTray`). Options, Plugins and the
-  // diagnostics reports have one home in the shared File menu.
-  { id: 'DEFAULTTRAY', labelKey: 'concept.tool.default_tray', icon: 'palette', action: SHELL_ACTIONS.domainTray },
+  // The official Window order after Default Tray: Manage Trays, then New Tray.
+  // Manage Trays is a chrome-local action and New Tray stays an explicit
+  // pending row because a second tray is not modelled. Options, Plugins and
+  // the diagnostics reports have one home in the shared File menu.
   { id: 'MANAGETRAYS', labelKey: 'concept.trays.manage', icon: 'palette', action: SHELL_ACTIONS.conceptManageTrays },
   pending('NEWTRAY', 'concept.tool.new_tray', 'palette'),
 ]);
@@ -213,7 +231,7 @@ export const CONCEPT_MENUS: readonly RibbonTab[] = Object.freeze([
   tab('camera', 'concept.menu.camera', [CAMERA_NAVIGATE, VIEW_STANDARD, CAMERA_MORE]),
   tab('draw', 'concept.menu.draw', [DRAW_LINES, DRAW_SHAPES, DRAW_ARCS]),
   tab('tools', 'concept.menu.tools', [TOOLS_SELECT, TOOLS_MEASURE, TOOLS_MODIFY, TOOLS_ANNOTATE, TOOLS_SOLID, TOOLS_OTHER]),
-  tab('window', 'concept.menu.window', [WINDOW_TRAYS, WINDOW_PREFERENCES, WINDOW_SERVICES, WINDOW_COMPONENTS, WINDOW_PANELS]),
+  tab('window', 'concept.menu.window', [WINDOW_DEFAULT_TRAY, WINDOW_TRAYS, WINDOW_PREFERENCES, WINDOW_SERVICES, WINDOW_COMPONENTS, WINDOW_PANELS]),
   tab('extensions', 'concept.menu.extensions', [EXTENSIONS]),
   tab('help', 'concept.menu.help', [HELP]),
 ]);
