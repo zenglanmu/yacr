@@ -12,13 +12,16 @@
 // import. Nothing is read recursively; folder listing still reads no file
 // content.
 //
-// What this model never does: insert non-block definitions, open drawings in a
+// What this model never does: insert dimension styles, open drawings in a
 // second window, show thumbnails, search, or model Favorites. Those are
-// explicitly pending in the UI. Inserting a block copies the selected block
-// definition and its dependencies into the current drawing through the build
-// extension command `ADCINSERT "<path>" BLOCK "<name>"`; redefining an existing
-// block sends the same command with a trailing `REDEFINE` and is enabled only
-// when the current drawing's block status confirms a same-name block.
+// explicitly pending or unsupported in the UI. Inserting a block copies the
+// selected block definition and its dependencies into the current drawing
+// through the build extension command `ADCINSERT "<path>" BLOCK "<name>"`;
+// redefining an existing block sends the same command with a trailing
+// `REDEFINE` and is enabled only when the current drawing's block status
+// confirms a same-name block. Inserting a layer, linetype or text style uses
+// `ADCINSERT "<path>" <LAYER|LINETYPE|STYLE> "<name>"`; its local same-name
+// conflict, missing dependency and source refusals stay on the host.
 // History lists locations visited
 // through the folder browser during this session only (newest first, at most
 // 20); it is not the cross-session History store and it is never mixed with
@@ -113,6 +116,86 @@ export function designCenterRedefineCommand(path: string, name: string): string 
   const cleanName = cleanDesignCenterToken(name);
   if (cleanPath === null || cleanName === null) return null;
   return `ADCINSERT "${cleanPath}" BLOCK "${cleanName}" REDEFINE`;
+}
+
+/** The non-block definition categories the Insert action can send. */
+export type DesignCenterDefinitionKind = 'LAYER' | 'LINETYPE' | 'STYLE';
+
+/** One selected insertable definition in the content index. */
+export interface DesignCenterDefinitionSelection {
+  readonly kind: DesignCenterDefinitionKind;
+  readonly name: string;
+}
+
+/**
+ * Map a typed kind token or a content-index category name onto the supported
+ * non-block category, or `null` when the value is not one.
+ *
+ * Matching is trimmed and case-insensitive. `STYLE`, `TEXTSTYLE` and
+ * `TEXT_STYLE` (and the `textStyles` category) all map to `STYLE`; singular and
+ * plural category names are accepted. `BLOCK` has its own helpers, and
+ * dimension styles stay unsupported (`null`).
+ */
+export function designCenterDefinitionKind(value: string): DesignCenterDefinitionKind | null {
+  if (typeof value !== 'string') return null;
+  const normalized = value.trim().replace(/[\s-]+/g, '_').toUpperCase();
+  switch (normalized) {
+    case 'LAYER':
+    case 'LAYERS':
+      return 'LAYER';
+    case 'LINETYPE':
+    case 'LINETYPES':
+      return 'LINETYPE';
+    case 'STYLE':
+    case 'STYLES':
+    case 'TEXTSTYLE':
+    case 'TEXTSTYLES':
+    case 'TEXT_STYLE':
+    case 'TEXT_STYLES':
+      return 'STYLE';
+    default:
+      return null;
+  }
+}
+
+/**
+ * The exact typed line that inserts one layer, linetype or text style from a
+ * source drawing into the current drawing, or `null` when the path/name cannot
+ * be quoted or the category is not insertable.
+ *
+ * The quoting rule is the same as `designCenterInsertCommand`; the kind token
+ * is normalised to `LAYER`, `LINETYPE` or `STYLE`. The host validates the
+ * drawing format, the definition existence, the same-name conflict and any
+ * linetype dependency.
+ */
+export function designCenterInsertDefinitionCommand(
+  path: string,
+  kind: string,
+  name: string,
+): string | null {
+  const cleanPath = cleanDesignCenterToken(path);
+  const cleanName = cleanDesignCenterToken(name);
+  const cleanKind = designCenterDefinitionKind(kind);
+  if (cleanPath === null || cleanName === null || cleanKind === null) return null;
+  return `ADCINSERT "${cleanPath}" ${cleanKind} "${cleanName}"`;
+}
+
+/**
+ * Whether one content-index answer still carries the selected non-block
+ * definition, so a refreshed index never keeps an Insert target that vanished.
+ */
+export function designCenterContentHasDefinition(
+  content: DesignCenterContentAnswer,
+  selection: DesignCenterDefinitionSelection,
+): boolean {
+  switch (selection.kind) {
+    case 'LAYER':
+      return content.layers.some(row => row.name === selection.name);
+    case 'LINETYPE':
+      return content.linetypes.some(row => row.name === selection.name);
+    case 'STYLE':
+      return content.textStyles.some(row => row.name === selection.name);
+  }
 }
 
 /** One entry of a listed folder, normalised from the host answer. */

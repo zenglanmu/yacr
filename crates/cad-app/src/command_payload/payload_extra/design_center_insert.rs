@@ -47,17 +47,21 @@ pub trait DesignCenterFileSource: Send + Sync {
 
 /// One typed `ADCINSERT` request.
 ///
-/// `kind` is kept verbatim as typed so a non-`BLOCK` kind is refused by the
-/// application with the stable `adcinsert.kind_unsupported` reason and zero
-/// writes; the session only enforces the quote-aware token shape. `redefine`
-/// is set when the optional trailing `REDEFINE` token was present: the target
-/// block must then already exist in the current drawing and its members are
-/// replaced in place.
+/// `kind` is kept verbatim as typed so the application owns the semantics:
+/// `BLOCK`, `LAYER`, `LINETYPE` and `STYLE` are supported (case-insensitively,
+/// with `TEXTSTYLE`/`TEXT_STYLE` accepted as text-style aliases), any other
+/// kind is refused with the stable `adcinsert.kind_unsupported` reason and zero
+/// writes, and a non-`BLOCK` kind with `redefine` is refused with
+/// `adcinsert.redefine_unsupported` and zero writes. The session only enforces
+/// the quote-aware token shape. `redefine` is set when the optional trailing
+/// `REDEFINE` token was present: the target block must then already exist in
+/// the current drawing and its members are replaced in place.
 #[derive(Clone)]
 pub struct DesignCenterInsertCommand {
     /// User-named source drawing path (as typed).
     pub path: String,
-    /// Kind token as typed; only `BLOCK` is modelled.
+    /// Kind token as typed; the application validates it against the
+    /// supported definition categories.
     pub kind: String,
     /// Source definition name as typed.
     pub name: String,

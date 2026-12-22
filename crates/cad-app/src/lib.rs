@@ -538,6 +538,7 @@ mod app_section_props_spline;
 mod app_sweep;
 mod app_sweep_guide;
 mod app_thicken;
+mod design_center_definition;
 mod design_center_insert;
 mod design_center_redefine;
 

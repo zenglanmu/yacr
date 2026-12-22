@@ -419,8 +419,9 @@ test('the panel reads the host folder, shows refusals verbatim and keeps pending
 test('the design-center catalog keys exist in both languages with matching placeholders and no product copy', async () => {
   const model = await readModule('tools/design-center.ts');
   const panel = await readModule('components/DesignCenterPanel.tsx');
+  const definitions = await readModule('components/DesignCenterDefinitionSections.tsx');
   const keys = new Set();
-  for (const source of [model, panel]) {
+  for (const source of [model, panel, definitions]) {
     for (const match of source.matchAll(/'(design_center\.[a-z0-9_.]+)'/g)) keys.add(match[1]);
     for (const match of source.matchAll(/"design_center\.[a-z0-9_.]+"/g)) keys.add(match[0].slice(1, -1));
   }
@@ -619,6 +620,7 @@ test('content display helpers keep only real values', () => {
 
 test('the panel inspects a selected file read-only and keeps pending features disabled', async () => {
   const panel = await readModule('components/DesignCenterPanel.tsx');
+  const definitions = await readModule('components/DesignCenterDefinitionSections.tsx');
   const css = await readModule('components/design-center.css');
   assert.ok(panel.includes('readDesignCenterContent(invoke, trimmed)'));
   assert.ok(panel.includes('selectFile(entry.name)'));
@@ -632,12 +634,12 @@ test('the panel inspects a selected file read-only and keeps pending features di
   assert.ok(panel.includes('design_center.content.truncated'));
   assert.ok(panel.includes('design_center.content.empty'));
   assert.ok(panel.includes('design_center.content.empty.blocks'));
-  assert.ok(panel.includes('design_center.content.empty.layers'));
+  assert.ok(definitions.includes('design_center.content.empty.layers'));
   assert.ok(panel.includes('design_center.content.blocks'));
-  assert.ok(panel.includes('design_center.content.layers'));
-  assert.ok(panel.includes('design_center.content.linetypes'));
-  assert.ok(panel.includes('design_center.content.text_styles'));
-  assert.ok(panel.includes('design_center.content.dim_styles'));
+  assert.ok(definitions.includes('design_center.content.layers'));
+  assert.ok(definitions.includes('design_center.content.linetypes'));
+  assert.ok(definitions.includes('design_center.content.text_styles'));
+  assert.ok(definitions.includes('design_center.content.dim_styles'));
   assert.ok(panel.includes('designCenterInsertCommand(content.path, block.name)'));
   assert.ok(panel.includes('data-testid="design-center-insert"'));
   assert.ok(panel.includes('disabled={!canInsert}'));
@@ -711,11 +713,19 @@ test('the content catalog keys exist in both languages with matching placeholder
     'design_center.content.no',
     'design_center.content.continuous',
     'design_center.insert.action',
+    'design_center.insert.definition_action',
+    'design_center.insert.disabled',
     'design_center.insert.failed',
+    'design_center.insert.failed_definition',
     'design_center.insert.inserting',
+    'design_center.insert.inserting_definition',
+    'design_center.insert.invalid_definition_name',
     'design_center.insert.invalid_name',
+    'design_center.insert.none',
     'design_center.insert.select_block',
+    'design_center.insert.select_item',
     'design_center.insert.unavailable',
+    'design_center.insert.unsupported_category',
   ];
   const placeholder = /(?<!\\)\{([A-Za-z_][A-Za-z0-9_]*)\}/g;
   for (const key of keys) {

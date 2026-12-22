@@ -1,11 +1,14 @@
 //! The typed `ADCINSERT <path> <kind> <name> [REDEFINE]` line.
 //!
 //! `ADCINSERT` is a build extension command (not a vendor selector): the
-//! grammar is quote-aware so a path or block name with spaces is one token,
+//! grammar is quote-aware so a path or definition name with spaces is one token,
 //! three tokens are required plus an optional fourth `REDEFINE` token
 //! (case-insensitive), and every token must be non-empty with no control
-//! character. `kind` is kept verbatim as typed so a non-`BLOCK` kind is refused
-//! by the application with `adcinsert.kind_unsupported` and zero writes. The
+//! character. `kind` is kept verbatim as typed: the application supports
+//! `BLOCK`, `LAYER`, `LINETYPE` and `STYLE` (case-insensitive, plus the
+//! `TEXTSTYLE`/`TEXT_STYLE` text-style aliases), refuses other kinds with
+//! `adcinsert.kind_unsupported`, and refuses non-`BLOCK` kinds with the
+//! trailing flag with `adcinsert.redefine_unsupported` — all zero writes. The
 //! trailing `REDEFINE` is parsed here into the payload's `redefine` flag; the
 //! application still requires the target block to exist for that form and
 //! refuses a missing target with zero writes. The session itself never touches
@@ -175,10 +178,42 @@ mod tests {
     }
 
     #[test]
-    fn adcinsert_keeps_a_non_block_kind_for_the_application_refusal() {
+    fn adcinsert_keeps_a_non_block_kind_token_verbatim() {
         let spec = parse_design_center_insert_argument("/work/plan.dwg layer WALLS")
-            .expect("shape is valid even when the kind is not modelled");
+            .expect("shape is valid and the kind token is kept verbatim");
         assert_eq!(spec.kind, "layer");
+    }
+
+    #[test]
+    fn adcinsert_keeps_definition_kinds_and_the_redefine_flag_for_the_application() {
+        for (line, kind, name, redefine) in [
+            ("/work/plan.dwg LAYER WALLS", "LAYER", "WALLS", false),
+            (
+                "/work/plan.dwg LINETYPE \"DASHED LINE\"",
+                "LINETYPE",
+                "DASHED LINE",
+                false,
+            ),
+            ("/work/plan.dwg STYLE NOTES", "STYLE", "NOTES", false),
+            (
+                "/work/plan.dwg TEXTSTYLE \"NOTE STYLE\"",
+                "TEXTSTYLE",
+                "NOTE STYLE",
+                false,
+            ),
+            (
+                "/work/plan.dwg STYLE NOTES REDEFINE",
+                "STYLE",
+                "NOTES",
+                true,
+            ),
+        ] {
+            let spec = parse_design_center_insert_argument(line)
+                .unwrap_or_else(|| panic!("{line:?} is inside the grammar"));
+            assert_eq!(spec.kind, kind, "{line}");
+            assert_eq!(spec.name, name, "{line}");
+            assert_eq!(spec.redefine, redefine, "{line}");
+        }
     }
 
     #[test]
