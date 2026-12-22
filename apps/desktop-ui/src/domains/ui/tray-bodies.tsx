@@ -7,6 +7,7 @@ import { useI18n, useShell } from '../../context.ts';
 import { ComponentsPanel } from '../concept/ComponentsPanel.tsx';
 import { BIM_ACTION } from '../../ribbon/bim-panel.ts';
 import { EntityInfoPanel } from '../concept/EntityInfoPanel.tsx';
+import { StylesPanel } from '../concept/StylesPanel.tsx';
 import { InstructorPanel } from '../concept/InstructorPanel.tsx';
 import type { TrayPanel } from './slots.ts';
 
