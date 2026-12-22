@@ -5896,3 +5896,29 @@ Options 六页未建模字段为 disabled 官方形状占位；Page Setup Name �
 | `git diff --check` | 通过 |
 
 边界：见各 lane 报告；子智能体未运行构建/测试（按要求），验证均由 lead 执行；全量测试前清空旧测试可执行文件以控制磁盘，最终约 194 GB used / 76 GB free。
+
+## 120. 第一百一十七轮（2026-12-22，worktree 4 实现 lane，最多 4 并发）：XREF Attach 源单位读取、DesignCenter Redefine、VISRETAIN 行为、剩余对话框文案清理
+
+- **XREF Attach 源文件信息（Rust+TS，无 minor）**：新增共享 host read `cad_xref_attach_info`（`kind: "xrefAttachInfo"`，参数 path/pathType；响应 `readOnly/path/pathType/resolvedPath/foundIn/savedPath/format/sourceUnit/hostUnit/factor/factorKnown`），经 `HostResources::xref_options` 同一文件源/路径策略（`check_xref_path`、64 MiB/tree budget）只读源 DWG/DXF header 的 `$INSUNITS` 并与当前文档单位计算 factor（未知单位 factor=null/factorKnown=false，不猜；None 不读文件/不解析）；稳定拒绝 `xref.attach_info_*` 与无文件源 `unsupported-runtime: xrefAttachInfo`；connector 抽出共享路径解析与单位上下文映射。UI：新增 `references/xref-attach-info.ts` + `XrefAttachDialog` 去抖读取/序列/只读状态；Block Unit 的 Unit/Factor 显示真实值（unknown/旧 host/读取中禁用或占位，不猜），Found in/Saved path 优先 host 真实解析（回退现有词法）；顶行改官方 Name + Browse…（沿用 pick_file，保留 Saved path 可编辑输入路径），删除独立 Path 行；Preview 仍诚实占位、不做缩略图；i18n +2/-2。
+- **DesignCenter Redefine（Rust+TS，无 minor，首片块重定义）**：`ADCINSERT <path> <kind> <name> [REDEFINE]`（保持引号感知/3 token Insert 兼容，新增可选末尾 REDEFINE；payload `redefine: bool`；无新 command id）；新 `crates/cad-app/src/design_center_redefine.rs` 复用 connector 提取器：目标块必须存在（否则 `adcinsert.block_missing` 零写）、动态/匿名/xref 目标拒绝、保留目标 BlockId/名称/现有 INSERT 引用，旧成员删除、新成员新建 EntityId 并装入目标块空间，base point 取源定义，层/线型/文字/尺寸样式/嵌套块 id 重映射；嵌套块本地不存在则复制、同名冲突拒绝 `adcinsert.block_exists`；依赖层/线型/样式沿用同名复用规则；候选 DB 一次 combined write、一次 revision/ChangeScope/一步 undo（redo 恢复），保存重开块与成员保留。UI `tools/design-center.ts` 新增 `designCenterRedefineCommand` 与 `cad_status.blocks` 同名块判断（缺失/畸形返回未知保守禁用）；`DesignCenterPanel` 顶部与块行 Redefine 真实按钮，仅在内容就绪+选中块+当前图确认同名块+canCommand 时启用，`target_unknown`/`target_missing` 短中性原因；成功以 host `blocks` 成员数变化确认，失败显示 host 原话；Search/Favorites 仍 disabled；Insert 语义/round50 文案保持；i18n +9 key。
+- **VISRETAIN 行为消费（Rust，无 minor）**：attach/reload（含 `-XREF PATH`）读取会话 `visretain` 传入 `XrefAttachJob`/`XrefMergeJob`，open-time splice 读宿主 `$VISRETAIN`；`VISRETAIN=1` 保留宿主 xref 依赖层行/属性/LayerId（并对复用 emit `import.xref_layer_collision` 与 runtime 对齐），新源层新增；`VISRETAIN=0` 原地用源层可见性与完整 LayerAttributes 覆盖宿主 xref 依赖层（保留 LayerId/名称/实体与视口引用），`import.xref_layer_replaced`；非 xref 同名宿主层两种模式均不覆盖（open-time 诊断 collision，runtime 稳定拒绝）；源中不再出现的旧 xref 层：仍被引用则保留并报 `xref.layer_stale_retained`，无引用则清理并报 `xref.layer_stale_removed`；每次 reload/attach 仍单事务/单 revision/单 undo；更新 `system_variables.desc.visretain` 中英文为“随图形保存，在附着或重载外部参照时生效”。**边界**：XREFOVERRIDE/LAYEREVAL/LAYERNOTIFY 仍未消费；锁定 xref 层 reload 仍整体拒绝；嵌套文件自身首次导入单位/设置不额外传递宿主值。
+- **剩余对话框文案清理（TS/i18n）**：QuickCalc（Variables 面板去 pending 长正文，几何函数/organize/retrieve 短中性）；Materials Browser/Editor（删除 scope_note/browser.hint/builtin_note 三段正文，PBR/预览短中性，保留真实材质/内置色块/命令）；Insert Table（去 pending.note 正文与悬空 aria-describedby）；Find/Replace（去两条正文 note，选项短中性）；System Variables（Saved In 只显示实际 Drawing/Session 分类，去 reference 后缀/Initial reference 注；52 个 `system_variables.desc.*` 清除 reference implementation/this build/host/registry/未建模 说法，按实际持久化行为写用户语义；`hint`/`monitor_note`/`reference_note` 短中性）；删除 4 个旧 key（materials.scope_note、materials.browser.hint、materials.browser.builtin_note、insert_table_dialog.pending.note），无新增 key。
+- **i18n**：9631 → **9636** key（净 +5），两语言一致。**FORMAT_MINOR 保持 76**（本轮无新持久格式/行 key）。
+- **边界**：本轮无新截图/真实渲染/像素/真机验收；全部为源码/纯函数/契约/合成 fixture。XREF Preview 仍无缩略图；源单位 host read 为同步有界解析（64MiB/tree budget，owner 线程，无进度 UI）；DesignCenter Redefine 不支持动态块/非 BLOCK 类别/多文档/缩略图，嵌套同名块按拒绝冲突处理，目标 base point 仅更新块元数据不重写既有 INSERT 变换；VISRETAIN 只消费图层属性保留/重载，XREFOVERRIDE/LAYEREVAL/LAYERNOTIFY 仍未消费；命令补全 hint 中仍有 `NOT IMPLEMENTED` 等全域文案与 Rust 侧 `absent` 原因未在本轮清理。
+
+### 第一百一十七轮验证（已运行）
+
+| 命令 / 工具 | 结果 |
+|---|---|
+| `cargo check --workspace --all-targets --locked` | **EXIT 0**（修复 visretain/ ui-core 测试编译错误后通过） |
+| `cargo test --workspace --locked --no-fail-fast -- --test-threads=1` | **EXIT 0：248 个 test result ok，12311 passed / 0 failed** |
+| `(cd apps/desktop-ui && npx tsc --noEmit && npm test)` | TSC 0；**3879 passed / 0 failed**（修复 XrefAttachDialog helper 导入与 compile 问题） |
+| `cargo clippy --workspace --exclude app-android --exclude app-web --all-targets --locked -- -D warnings` | **EXIT 0** |
+| `cargo check --workspace --lib --target wasm32-unknown-unknown --locked` | **EXIT 0**（仅 app-web 既有 dead_code warning） |
+| `cargo check -p app-web --target wasm32-unknown-unknown --locked` | **EXIT 0** |
+| `cargo fmt --all -- --check` | 通过 |
+| `python3 scripts/check-i18n.py` | OK：9636 keys，两语言一致，静态引用可解析，无硬编码 CJK |
+| `python3 scripts/check-file-size.py` / `check-file-naming.py` / `test-check-file-naming.py` / `check-architecture.py` / `check-command-docs.py` / `check-tauri-capabilities.py` / `check-fixture-manifest.py` / `check-workflows.py` | 全部 OK（6380 code files ≤1000 行；42 packages；0 command-docs mismatch） |
+| `git diff --check` | 通过 |
+
+边界：见各 lane 报告；子智能体未运行构建/测试（按要求），验证均由 lead 执行；全量测试前清空旧测试可执行文件以控制磁盘，最终约 193 GB used / 78 GB free。
