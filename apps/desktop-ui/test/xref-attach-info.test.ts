@@ -12,7 +12,7 @@ import {
   XREF_ATTACH_INFO_COMMAND, XREF_ATTACH_INFO_DEBOUNCE_MS, XREF_ATTACH_INFO_KIND,
   XREF_ATTACH_UNIT_TOKENS, attachBlockUnitDisplay, attachInfoForInput, attachInfoMatches,
   attachPathInfoDisplay, attachUnitLabelKey, formatAttachFactor, parseXrefAttachInfoAnswer,
-  readXrefAttachInfo,
+  readXrefAttachInfo, XREF_ATTACH_PREVIEW_MAX_PATHS, XREF_ATTACH_PREVIEW_MAX_POINTS,
 } from '../src/references/xref-attach-info.ts';
 import { readCatalog, readModule } from './helpers.ts';
 
@@ -43,6 +43,18 @@ const ready = (overrides = {}) => ({
 });
 
 const stateWith = (answer, phase = 'ready') => ({ phase, answer });
+
+const preview = (overrides = {}) => ({
+  entityCount: 2,
+  segmentCount: 5,
+  truncated: false,
+  bounds: [0, 0, 22, 10],
+  paths: [
+    { closed: false, points: [[0, 0], [1, 0.5]] },
+    { closed: true, points: [[0, 0], [1, 0], [1, 1], [0, 1]] },
+  ],
+  ...overrides,
+});
 
 test('the helper speaks cad_xref_attach_info with exactly path and pathType', async () => {
   assert.equal(XREF_ATTACH_INFO_COMMAND, 'cad_xref_attach_info');
@@ -133,6 +145,66 @@ test('parse accepts a real known answer and a truthful unknown/no-path answer', 
   assert.equal(none.savedPath, null);
   assert.equal(none.foundIn, null);
   assert.equal(none.format, null);
+});
+
+test('a real preview parses strictly; absent/null is honest and malformed preview refuses the answer', () => {
+  const withPreview = parseXrefAttachInfoAnswer(ready({ preview: preview() }));
+  assert.ok(withPreview);
+  assert.equal(withPreview.preview.entityCount, 2);
+  assert.equal(withPreview.preview.segmentCount, 5);
+  assert.equal(withPreview.preview.truncated, false);
+  assert.deepEqual([...withPreview.preview.bounds], [0, 0, 22, 10]);
+  assert.deepEqual(
+    withPreview.preview.paths.map(path => [path.closed, path.points.length]),
+    [[false, 2], [true, 4]],
+  );
+
+  // An old host omits the field; an explicit null is the same no-preview state.
+  assert.equal(parseXrefAttachInfoAnswer(ready()).preview, null);
+  assert.equal(parseXrefAttachInfoAnswer(ready({ preview: null })).preview, null);
+
+  const tooManyPaths = Array.from({ length: XREF_ATTACH_PREVIEW_MAX_PATHS + 1 }, () => (
+    { closed: false, points: [[0, 0], [1, 1]] }
+  ));
+  const longPath = {
+    closed: false,
+    points: Array.from({ length: 4097 }, (_, index) => [0, 0]),
+  };
+  assert.equal(XREF_ATTACH_PREVIEW_MAX_POINTS, 4096);
+  for (const bad of [
+    { ...ready(), preview: 'sketch' },
+    { ...ready(), preview: preview({ entityCount: -1 }) },
+    { ...ready(), preview: preview({ entityCount: 1.5 }) },
+    { ...ready(), preview: preview({ entityCount: 1 }) },
+    { ...ready(), preview: preview({ segmentCount: 4 }) },
+    { ...ready(), preview: preview({ segmentCount: '5' }) },
+    { ...ready(), preview: preview({ truncated: 1 }) },
+    { ...ready(), preview: preview({ bounds: [0, 0, 10] }) },
+    { ...ready(), preview: preview({ bounds: [0, 0, Infinity, 10] }) },
+    { ...ready(), preview: preview({ bounds: [10, 0, 0, 10] }) },
+    { ...ready(), preview: preview({ bounds: [0, 10, 10, 0] }) },
+    { ...ready(), preview: preview({ bounds: [-1e308, 0, 1e308, 10] }) },
+    { ...ready(), preview: preview({ paths: [] }) },
+    { ...ready(), preview: preview({ paths: [{ closed: false, points: [[0, 0]] }] }) },
+    { ...ready(), preview: preview({ paths: [{ closed: 'no', points: [[0, 0], [1, 1]] }] }) },
+    { ...ready(), preview: preview({ paths: [{ closed: false, points: [[0, 0], [1.2, 1]] }] }) },
+    { ...ready(), preview: preview({ paths: [{ closed: false, points: [[0, 0], [1, NaN]] }] }) },
+    { ...ready(), preview: preview({ paths: [{ closed: false, points: [[0, 0], [1, 1, 1]] }] }) },
+    { ...ready(), preview: preview({ entityCount: 1, segmentCount: 1, paths: [
+      { closed: false, points: [[0, 0], [1, 1]] }, { closed: false, points: [[0, 0], [1, 1]] },
+    ] }) },
+    { ...ready(), preview: preview({ paths: tooManyPaths }) },
+    { ...ready(), preview: preview({ entityCount: 1, segmentCount: 4096, paths: [longPath] }) },
+    { ...ready({ pathType: 'none', resolvedPath: null, foundIn: null, savedPath: null, format: null,
+      sourceUnit: 'unknown', hostUnit: 'unknown', factor: null, factorKnown: false }), preview: preview() },
+  ]) {
+    assert.equal(parseXrefAttachInfoAnswer(bad), null, JSON.stringify(bad));
+  }
+  const malformed = recordingInvoke({ ...ready(), preview: preview({ bounds: [0, 0, 'x', 10] }) });
+  await assert.rejects(
+    () => readXrefAttachInfo(malformed.invoke, 'refs/inch.dxf', 'relative'),
+    /xref\.attach_info_invalid_answer/,
+  );
 });
 
 test('Block Unit shows only the real answer for this exact path/pathType; unknown or old host stays blank', () => {
@@ -265,11 +337,25 @@ test('the dialog debounces the host read, renders real Block Unit values and kee
   assert.ok(dialog.includes('pathInfo.savedPath ?? noneValue'));
   assert.ok(dialog.includes('pathInfo.savedPath !== path.trim()'));
 
-  // Preview remains an honest placeholder: no thumbnail, no image/canvas.
+  // Preview renders the real linework as inline SVG or a short neutral state:
+  // no thumbnail, no image/canvas, no invented placeholder dash.
   assert.ok(dialog.includes('className="xref-attach__preview"'));
-  assert.ok(dialog.includes('aria-disabled="true"'));
-  assert.ok(dialog.includes("t('references.attach.preview_reason')"));
-  assert.ok(dialog.includes("t('references.attach.preview_placeholder')"));
+  assert.ok(dialog.includes('attachPreviewDisplay(infoState, { path, pathType })'));
+  assert.ok(dialog.includes("previewDisplay.kind === 'preview'"));
+  assert.ok(dialog.includes('<svg'));
+  assert.ok(dialog.includes('viewBox={previewDisplay.model.viewBox}'));
+  assert.ok(dialog.includes('preserveAspectRatio="xMidYMid meet"'));
+  assert.ok(dialog.includes('role="img"'));
+  assert.ok(dialog.includes('aria-label={t(previewDisplay.ariaLabelKey)}'));
+  assert.ok(dialog.includes('previewDisplay.model.paths.map'));
+  assert.ok(dialog.includes('d={shape.d}'));
+  assert.ok(dialog.includes('fill="none"'));
+  assert.ok(dialog.includes('stroke="currentColor"'));
+  assert.ok(dialog.includes("t(previewDisplay.messageKey)"));
+  assert.ok(dialog.includes("t(previewDisplay.truncatedKey)"));
+  assert.equal(dialog.includes('aria-disabled="true"'), false);
+  assert.equal(dialog.includes("t('references.attach.preview_reason')"), false);
+  assert.equal(dialog.includes("t('references.attach.preview_placeholder')"), false);
   assert.equal(dialog.includes('<img'), false);
   assert.equal(dialog.includes('<canvas'), false);
 
@@ -285,6 +371,8 @@ test('the new Attach copy is bilingual, neutral and has no stale keys or product
   const zh = await readCatalog('zh-CN');
   for (const key of [
     'references.attach.unit_loading', 'references.attach.unit_unavailable',
+    'references.attach.preview_aria', 'references.attach.preview_loading',
+    'references.attach.preview_no_preview', 'references.attach.preview_truncated',
     'units_dialog.unit.mm', 'units_dialog.unit.cm', 'units_dialog.unit.m',
     'units_dialog.unit.in', 'units_dialog.unit.ft',
   ]) {
@@ -299,6 +387,10 @@ test('the new Attach copy is bilingual, neutral and has no stale keys or product
   assert.equal(zh['references.attach.path_label'], undefined);
   assert.equal(en['references.attach.block_unit_reason'], undefined);
   assert.equal(zh['references.attach.block_unit_reason'], undefined);
+  assert.equal(en['references.attach.preview_placeholder'], undefined);
+  assert.equal(zh['references.attach.preview_placeholder'], undefined);
+  assert.equal(en['references.attach.preview_reason'], undefined);
+  assert.equal(zh['references.attach.preview_reason'], undefined);
   assert.match(en['references.attach.name_label'], /Name:/);
   assert.match(zh['references.attach.name_label'], /名称：/);
   assert.match(en['references.attach.unit_loading'], /source units/i);

@@ -33,6 +33,16 @@ fn referenced_line_dxf_with_units(insunits: i16) -> Arc<[u8]> {
     Arc::from(text.into_bytes().into_boxed_slice())
 }
 
+fn empty_dxf_with_units(insunits: i16) -> Arc<[u8]> {
+    let text = format!(
+        "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1015\n9\n$INSUNITS\n70\n{insunits}\n0\nENDSEC\n\
+         0\nSECTION\n2\nTABLES\n0\nENDSEC\n\
+         0\nSECTION\n2\nBLOCKS\n0\nENDSEC\n\
+         0\nSECTION\n2\nENTITIES\n0\nENDSEC\n0\nEOF\n"
+    );
+    Arc::from(text.into_bytes().into_boxed_slice())
+}
+
 struct MemorySource {
     files: HashMap<PathBuf, Arc<[u8]>>,
     reads: Mutex<Vec<PathBuf>>,
@@ -189,6 +199,14 @@ fn a_relative_dxf_reports_its_real_unit_host_unit_factor_and_paths_read_only() {
     );
     assert_eq!(answer.found_in.as_deref(), Some("/drawings/refs"));
     assert_eq!(answer.saved_path.as_deref(), Some("refs/inch.dxf"));
+    let preview = answer.preview.as_ref().expect("real linework preview");
+    assert_eq!(preview.entity_count, 1);
+    assert_eq!(preview.segment_count, 1);
+    assert!(!preview.truncated);
+    assert_eq!(preview.bounds, [0.0, 0.0, 1.0, 0.0]);
+    assert_eq!(preview.paths.len(), 1);
+    assert!(!preview.paths[0].closed);
+    assert_eq!(preview.paths[0].points, vec![[0.0, 0.5], [1.0, 0.5]]);
     assert!(
         answer.factor_known,
         "inch to millimetre is a known conversion"
@@ -281,11 +299,28 @@ fn unknown_units_and_no_path_never_guess_a_factor_or_path() {
     assert_eq!(none.host_unit, "unknown");
     assert_eq!(none.factor, None);
     assert!(!none.factor_known);
+    assert_eq!(none.preview, None, "No path never previews the source");
     assert_eq!(
         source.read_count(),
         reads_before,
         "No path does not touch the source file"
     );
+}
+
+#[test]
+fn an_empty_source_has_no_preview_instead_of_an_invented_sketch() {
+    let (session, source) = info_session(
+        &[("empty.dxf", empty_dxf_with_units(4))],
+        64 * 1024 * 1024,
+    );
+    set_host_unit(&session, Unit::Millimeter);
+    let answer = session
+        .xref_attach_info("empty.dxf", "full")
+        .expect("empty source still reports its unit and paths");
+    assert_eq!(answer.source_unit, "mm");
+    assert_eq!(answer.format.as_deref(), Some("dxf"));
+    assert_eq!(answer.preview, None, "no drawable linework answers no preview");
+    assert_eq!(source.read_count(), 1);
 }
 
 #[test]

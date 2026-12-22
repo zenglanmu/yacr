@@ -640,7 +640,14 @@ test('both panels wire the Attach dialog and every action list is live', async (
     'a picker refusal is shown locally, not treated as a cancel');
   assert.ok(dialog.includes('<p className="xref-detach__error" role="alert">{browseError}</p>'));
   assert.ok(dialog.includes("t('references.attach.preview_group')"));
-  assert.ok(dialog.includes("t('references.attach.preview_reason')"));
+  assert.ok(dialog.includes('attachPreviewDisplay(infoState, { path, pathType })'));
+  assert.ok(dialog.includes('<svg'));
+  assert.ok(dialog.includes('preserveAspectRatio="xMidYMid meet"'));
+  assert.ok(dialog.includes('role="img"'));
+  assert.ok(dialog.includes('t(previewDisplay.messageKey)'));
+  assert.ok(dialog.includes('t(previewDisplay.truncatedKey)'));
+  assert.equal(dialog.includes("t('references.attach.preview_reason')"), false);
+  assert.equal(dialog.includes('<img'), false);
   assert.ok(dialog.includes("t('references.attach.type_label')"));
   assert.ok(dialog.includes("t('references.attach.type_attachment')"));
   assert.ok(dialog.includes("t('references.attach.type_overlay')"));
@@ -762,8 +769,9 @@ test('the Attach dialog copy is bilingual, grounded, has no developer note, and 
     'references.attach.path_hint',
     'references.attach.browse_label', 'references.attach.browse_title',
     'references.attach.browse_unavailable',
-    'references.attach.preview_group', 'references.attach.preview_placeholder',
-    'references.attach.preview_reason',
+    'references.attach.preview_group', 'references.attach.preview_aria',
+    'references.attach.preview_loading', 'references.attach.preview_no_preview',
+    'references.attach.preview_truncated',
     'references.attach.type_label', 'references.attach.type_attachment',
     'references.attach.type_overlay', 'references.attach.locate_geographic',
     'references.attach.geographic_reason',
@@ -827,6 +835,10 @@ test('the Attach dialog copy is bilingual, grounded, has no developer note, and 
       `${locale} no longer keeps the disabled-details reason`);
     assert.equal(catalog['references.attach.command_label'], undefined,
       `${locale} no longer keeps the command preview label`);
+    assert.equal(catalog['references.attach.preview_placeholder'], undefined,
+      `${locale} no longer keeps the placeholder dash for Preview`);
+    assert.equal(catalog['references.attach.preview_reason'], undefined,
+      `${locale} no longer claims Preview is unavailable`);
     assert.equal(catalog['references.attach.refusal.scale_invalid'], undefined,
       `${locale} no longer keeps the retired single-scale refusal`);
     assert.equal(catalog['references.refusal.bind'], undefined,
