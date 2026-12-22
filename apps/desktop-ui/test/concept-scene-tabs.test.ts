@@ -353,7 +353,7 @@ test('the Scene Tabs stylesheet carries the locked metrics and stays scoped', as
   assert.ok(!/url\(|data:image/i.test(css), 'no copied reference image');
 });
 
-test('the Scene Tabs copy is bilingual and free of product or development wording', () => {
+test('the Scene Tabs copy is bilingual and free of product or development wording', async () => {
   const zhKeys = Object.keys(zh).filter(key => key.startsWith('concept.scene_tabs.')).sort();
   const enKeys = Object.keys(en).filter(key => key.startsWith('concept.scene_tabs.')).sort();
   assert.deepEqual(zhKeys, enKeys, 'both catalogs carry the same Scene Tabs keys');
