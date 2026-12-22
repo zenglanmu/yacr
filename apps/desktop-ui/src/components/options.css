@@ -42,20 +42,6 @@
   white-space: nowrap;
   color: var(--text);
 }
-.options-info__pending {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  height: 16px;
-  padding: 0 5px;
-  border: 1px solid var(--line-soft);
-  border-radius: 999px;
-  font-size: 10px;
-  letter-spacing: .2px;
-  color: var(--text-muted);
-  white-space: nowrap;
-}
-
 /* Horizontal official tab bar. It also carries `.options-rail` so the compact
    layout's existing rail rules (horizontal chip row) keep applying. */
 .options-tabs {
@@ -204,6 +190,13 @@
   color: var(--text);
 }
 .options-pending__group--leaf .options-pending__group-title { padding: 0; }
+/* Product-specific settings below the official page layout. */
+.options-pending__additional {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
 .options-pending__field {
   display: flex;
   align-items: center;

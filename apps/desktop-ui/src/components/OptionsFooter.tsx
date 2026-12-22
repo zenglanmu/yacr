@@ -9,7 +9,6 @@ import { OPTIONS_KEYS } from '../options/options.ts';
 import {
   DIALOG_FOOT,
   OPTIONS_FOOT_ERROR,
-  OPTIONS_FOOT_NOTE,
   OPTIONS_UNIT,
 } from '../popup/popup-layout.ts';
 
@@ -51,19 +50,7 @@ export function OptionsFooter({
       >
         {failure.text}
       </p>
-    ) : pluginsTab && dirtyCount === 0 ? (
-      // Plugin changes are already saved on the host; with no staged
-      // settings edits the only pending fact is the next launch. A staged
-      // edit from another tab still shows its count below, so switching to
-      // this tab can never hide unapplied work.
-      <p style={OPTIONS_FOOT_NOTE}>{t('plugins.restartShort')}</p>
-    ) : (
-      <p style={OPTIONS_FOOT_NOTE}>
-        {dirtyCount > 0
-          ? t(OPTIONS_KEYS.changed, { count: dirtyCount })
-          : t(OPTIONS_KEYS.noChanges)}
-      </p>
-    )}
+    ) : null}
     {busy ? <span style={OPTIONS_UNIT}>{t(OPTIONS_KEYS.saving)}</span> : null}
     <Button onClick={onClose}>{t(OPTIONS_KEYS.cancel)}</Button>
     <Button

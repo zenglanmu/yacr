@@ -330,6 +330,7 @@ export function OptionsPlugins() {
     <section aria-label={t('plugins.title')} aria-busy={busy || undefined} style={ROOT}>
       {banner}
       <p id={INTRO_ID} style={OPTIONS_HELP}>{t('plugins.intro')}</p>
+      <p style={OPTIONS_HELP}>{t('plugins.restartShort')}</p>
 
       <fieldset
         style={{ border: 0, margin: 0, padding: 0, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}

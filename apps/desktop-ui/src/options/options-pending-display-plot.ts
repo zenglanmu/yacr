@@ -3,8 +3,10 @@
 // Each page mirrors the two-column group box order of the reference Options
 // dialog. Real settings rows are placed back in their official group through
 // `real(...)` slots; the remaining official rows are disabled placeholders
-// carrying the shared short "Unavailable" reason. Pure data: no write path,
-// wire name or event handler lives here.
+// carrying the shared short "Unavailable" reason. Real rows without an
+// official group of their own sit in one Additional Settings group below the
+// official layout. Pure data: no write path, wire name or event handler lives
+// here.
 import { choice, field, group, leaf, real } from './options-pending-fields.ts';
 import type {
   PendingFieldKind,
@@ -53,13 +55,6 @@ const DISPLAY_LEFT: readonly PendingGroup[] = Object.freeze([
     display.checkbox('display_file_tabs'),
     display.button('colors'),
     display.button('fonts'),
-    // Real drawing-window display rows kept after the official rows.
-    real('backgroundModel'),
-    real('backgroundPaper'),
-    real('grid'),
-    real('axes'),
-    real('selectionHighlight'),
-    real('snapHints'),
   ]),
   display.group('layout_elements', [
     display.checkbox('display_layout_model_tabs'),
@@ -84,10 +79,6 @@ const DISPLAY_RIGHT: readonly PendingGroup[] = Object.freeze([
     display.checkbox('apply_solid_fill'),
     display.checkbox('show_text_boundary_frame'),
     display.checkbox('draw_true_silhouettes'),
-    // Real rendering rows grouped with display performance.
-    real('gpuStorageDisabled'),
-    real('gpuBudgetPercent'),
-    real('msaaMode'),
   ]),
   display.group('crosshair_size', [real('crosshairSize')]),
   display.group('fade_control', [
@@ -96,11 +87,26 @@ const DISPLAY_RIGHT: readonly PendingGroup[] = Object.freeze([
   ]),
 ]);
 
+const DISPLAY_ADDITIONAL: readonly PendingGroup[] = Object.freeze([
+  display.group('additional', [
+    real('backgroundModel'),
+    real('backgroundPaper'),
+    real('grid'),
+    real('axes'),
+    real('selectionHighlight'),
+    real('snapHints'),
+    real('gpuStorageDisabled'),
+    real('gpuBudgetPercent'),
+    real('msaaMode'),
+  ]),
+]);
+
 const DISPLAY_PAGE: PendingPage = Object.freeze({
   tab: 'display',
   layout: 'form',
   columns: Object.freeze([DISPLAY_LEFT, DISPLAY_RIGHT]),
   groups: Object.freeze([...DISPLAY_LEFT, ...DISPLAY_RIGHT]),
+  additionalGroups: DISPLAY_ADDITIONAL,
 });
 
 // --- Open and Save --------------------------------------------------------
@@ -114,8 +120,6 @@ const OPEN_SAVE_LEFT: readonly PendingGroup[] = Object.freeze([
     openSave.checkbox('maintain_drawing_size_compatibility'),
     openSave.button('thumbnail_preview_settings'),
     openSave.text('incremental_save_percentage'),
-    real('dxfVersion'),
-    real('acisVersion'),
   ]),
   openSave.group('file_safety_precautions', [
     openSave.checkbox('automatic_save'),
@@ -126,7 +130,6 @@ const OPEN_SAVE_LEFT: readonly PendingGroup[] = Object.freeze([
     openSave.text('temporary_file_extension'),
     openSave.button('digital_signatures'),
     openSave.checkbox('display_digital_signature_information'),
-    real('recoveryInterval'),
   ]),
 ]);
 
@@ -134,7 +137,6 @@ const OPEN_SAVE_RIGHT: readonly PendingGroup[] = Object.freeze([
   openSave.group('file_open', [
     openSave.text('recent_files_count'),
     openSave.checkbox('display_full_path_in_title'),
-    real('importMaxMeshEdges'),
   ]),
   openSave.group('application_menu', [openSave.text('recent_files_count_app_menu')]),
   openSave.group('external_references', [
@@ -154,11 +156,21 @@ const OPEN_SAVE_RIGHT: readonly PendingGroup[] = Object.freeze([
   ]),
 ]);
 
+const OPEN_SAVE_ADDITIONAL: readonly PendingGroup[] = Object.freeze([
+  openSave.group('additional', [
+    real('dxfVersion'),
+    real('acisVersion'),
+    real('recoveryInterval'),
+    real('importMaxMeshEdges'),
+  ]),
+]);
+
 const OPEN_SAVE_PAGE: PendingPage = Object.freeze({
   tab: 'openSave',
   layout: 'form',
   columns: Object.freeze([OPEN_SAVE_LEFT, OPEN_SAVE_RIGHT]),
   groups: Object.freeze([...OPEN_SAVE_LEFT, ...OPEN_SAVE_RIGHT]),
+  additionalGroups: OPEN_SAVE_ADDITIONAL,
 });
 
 // --- Plot and Publish -----------------------------------------------------
@@ -171,7 +183,6 @@ const PLOT_LEFT: readonly PendingGroup[] = Object.freeze([
     plot.select('default_output_device', ['default_plot_device'], true),
     plot.radio('use_last_successful_plot_settings'),
     plot.button('add_or_configure_plotters'),
-    real('plotFormat'),
   ]),
   plot.group('plot_to_file', [
     plot.path('default_location'),
@@ -216,11 +227,16 @@ const PLOT_RIGHT: readonly PendingGroup[] = Object.freeze([
   plot.leaf('plot_style_table_settings', 'button'),
 ]);
 
+const PLOT_ADDITIONAL: readonly PendingGroup[] = Object.freeze([
+  plot.group('additional', [real('plotFormat')]),
+]);
+
 const PLOT_PAGE: PendingPage = Object.freeze({
   tab: 'plot',
   layout: 'form',
   columns: Object.freeze([PLOT_LEFT, PLOT_RIGHT]),
   groups: Object.freeze([...PLOT_LEFT, ...PLOT_RIGHT]),
+  additionalGroups: PLOT_ADDITIONAL,
 });
 
 export const PRIMARY_PARITY_PAGES = Object.freeze({

@@ -462,7 +462,9 @@ test('every key the dialog asks for exists in both catalogs with real copy', () 
       assert.ok(catalog[key].trim().length > 0, `${locale} has empty copy for ${key}`);
     }
   }
-  // The staged-change note keeps its {count} placeholder in both languages.
-  assert.match(en['dialog.options.changed'], /\{count\}/);
-  assert.match(zh['dialog.options.changed'], /\{count\}/);
+  // The dialog footer carries no status prose; the old change-count keys are gone.
+  for (const key of ['dialog.options.changed', 'dialog.options.no_changes']) {
+    assert.equal(en[key], undefined, `en ${key}`);
+    assert.equal(zh[key], undefined, `zh-CN ${key}`);
+  }
 });

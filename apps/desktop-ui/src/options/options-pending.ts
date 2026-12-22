@@ -86,7 +86,7 @@ export function pendingTab(tabId: string | null | undefined): PendingTab | null 
 
 /** Whether a page layout carries at least one real settings-field slot. */
 export function pageHasRealFields(page: PendingPage): boolean {
-  return page.groups.some(
+  return [...page.groups, ...(page.additionalGroups ?? [])].some(
     group => group.fields.some(entry => entry.kind === 'real'),
   );
 }
@@ -114,6 +114,17 @@ export function pendingPageKeys(tabId: string | null | undefined): string[] {
         keys.push(field.referenceKey);
         for (const choice of field.choices ?? []) keys.push(choice.labelKey);
       }
+    }
+  }
+  for (const group of page.additionalGroups ?? []) {
+    const first = group.fields[0];
+    const firstLabel = first && first.kind !== 'real' ? first.labelKey : undefined;
+    if (group.labelKey !== firstLabel) keys.push(group.labelKey);
+    for (const field of group.fields) {
+      if (field.kind === 'real') continue;
+      keys.push(field.labelKey);
+      keys.push(field.referenceKey);
+      for (const choice of field.choices ?? []) keys.push(choice.labelKey);
     }
   }
   for (const action of page.actions ?? []) keys.push(action.labelKey);

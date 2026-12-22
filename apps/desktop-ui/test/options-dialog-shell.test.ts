@@ -100,27 +100,29 @@ test('the tab bar is horizontal with a roving Left/Right/Home/End keyboard', asy
   assert.ok(dialog.includes("import './options.css';"));
 });
 
-test('the info line shows the real drawing name and marks the profile unavailable', async () => {
+test('the info line shows the real drawing name and one neutral profile value', async () => {
   const dialog = await readModule('components/OptionsDialog.tsx');
   assert.ok(dialog.includes('t(OPTIONS_KEYS.currentProfile)'));
   assert.ok(dialog.includes('t(OPTIONS_KEYS.currentDrawing)'));
-  assert.ok(dialog.includes('t(OPTIONS_KEYS.profileUnavailable)'));
   // The drawing name comes from the shell's real document label, never invented.
   assert.ok(dialog.includes('documentLabel'));
   assert.ok(dialog.includes('OPTIONS_UNSET_VALUE'));
   for (const key of [
     'dialog.options.current_profile',
     'dialog.options.current_drawing',
-    'dialog.options.profile_unavailable',
   ]) {
     assert.ok(en[key].trim().length > 0, `en ${key}`);
     assert.ok(zh[key].trim().length > 0, `zh-CN ${key}`);
   }
-  // The unavailable marker is a short neutral user phrase, not a dev note.
-  assert.equal(en['dialog.options.profile_unavailable'], 'Unavailable');
-  assert.equal(zh['dialog.options.profile_unavailable'], '当前不可用');
+  // The profile shows one neutral value (the shared unset dash); the old
+  // Unavailable badge and its catalog key are gone.
+  assert.ok(dialog.includes('const profileValue = OPTIONS_UNSET_VALUE;'));
+  assert.equal(dialog.includes('options-info__pending'), false);
+  assert.equal(dialog.includes('profileUnavailable'), false);
+  assert.equal(en['dialog.options.profile_unavailable'], undefined);
+  assert.equal(zh['dialog.options.profile_unavailable'], undefined);
   assert.equal(en['dialog.options.profile_unmodelled'], undefined);
-  for (const key of ['dialog.options.profile_unavailable', 'dialog.options.help_pending']) {
+  for (const key of ['dialog.options.help_pending']) {
     assert.equal(/not model|unmodell|in this build|this build|this host|placeholder/i.test(en[key]), false, key);
     assert.equal(/未建模|本构建|本宿主|占位/.test(zh[key]), false, key);
     assert.equal(/autocad|2024/i.test(en[key]), false, key);
@@ -160,6 +162,31 @@ test('the footer is OK / Cancel / Apply / Help, with Help disabled and pending',
   assert.ok(dialog.includes('if (pluginsTab && !ready)'));
   assert.match(dialog, /disabled=\{!ready \|\| busy \|\| dirtyCount === 0 \|\| hasLocalErrors\}/);
   assert.match(dialog, /disabled=\{busy \|\| \(!pluginsTab && !ready\)\}/);
+});
+
+test('the footer has no status prose and keeps errors and saving state', async () => {
+  for (const name of ['components/OptionsDialog.tsx', 'components/OptionsFooter.tsx']) {
+    const source = await readModule(name);
+    assert.equal(source.includes('OPTIONS_FOOT_NOTE'), false, `${name} keeps no status note`);
+    assert.equal(source.includes('dialog.options.no_changes'), false, `${name} keeps no empty status`);
+    assert.equal(source.includes('OPTIONS_KEYS.changed'), false, `${name} keeps no change count`);
+    assert.equal(source.includes('OPTIONS_KEYS.noChanges'), false, `${name} keeps no empty status`);
+    assert.equal(source.includes('plugins.restartShort'), false, `${name} keeps no restart hint`);
+    // The failure alert and saving indicator still render in the footer.
+    assert.ok(source.includes('failure.text'), `${name} keeps the failure sentence`);
+    assert.ok(source.includes('role="alert"'), `${name} keeps the error alert`);
+    assert.ok(source.includes('OPTIONS_KEYS.saving'), `${name} keeps the saving state`);
+    assert.ok(source.includes('OPTIONS_KEYS.ok'), `${name} keeps OK`);
+    assert.ok(source.includes('OPTIONS_KEYS.cancel'), `${name} keeps Cancel`);
+    assert.ok(source.includes('OPTIONS_KEYS.apply'), `${name} keeps Apply`);
+  }
+  for (const catalog of [en, zh]) {
+    for (const key of ['dialog.options.no_changes', 'dialog.options.changed']) {
+      assert.equal(catalog[key], undefined, `removed status key ${key}`);
+    }
+  }
+  assert.equal(Object.values(OPTIONS_KEYS).includes('dialog.options.no_changes'), false);
+  assert.equal(Object.values(OPTIONS_KEYS).includes('dialog.options.changed'), false);
 });
 
 test('the unmodelled shells render official disabled placeholders plus the pending notice', async () => {

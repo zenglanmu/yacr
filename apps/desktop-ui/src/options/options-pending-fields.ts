@@ -119,6 +119,12 @@ export interface PendingPage {
   readonly columns: readonly (readonly PendingGroup[])[];
   /** Every group once, in official reading order (the columns flattened). */
   readonly groups: readonly PendingGroup[];
+  /**
+   * Optional product-specific settings groups rendered below the official
+   * page layout. They hold real editable rows that have no official group of
+   * their own, so the official group order stays untouched.
+   */
+  readonly additionalGroups?: readonly PendingGroup[];
   /** Optional short page-level user hint (Files names its real rows). */
   readonly noticeKey?: string;
   readonly actions?: readonly PendingAction[];

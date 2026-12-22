@@ -2,9 +2,11 @@
 // Plot and Publish, User Preferences, Drafting, 3D Modeling, Selection.
 //
 // Each page is two official group-box columns. Its existing real settings rows
-// keep their read/write/validation path and are placed back in their official
-// group through `real(...)` slots; the remaining official rows are disabled
-// controls with the shared short reason. No long development notice survives.
+// keep their read/write/validation path: the rows with an official home are
+// placed back inside their official group through `real(...)` slots, and the
+// product-specific rows sit in one Additional Settings group below the official
+// layout. The remaining official rows are disabled controls with the shared
+// short reason. No long development notice survives.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -36,18 +38,17 @@ const COLUMNS = {
     ['general_plot_options', 'plot_offset', 'plot_stamp_settings', 'plot_style_table_settings'],
   ],
   user: [
-    ['windows_standard_behavior', 'insertion_scale', 'hyperlink', 'fields', 'application'],
+    ['windows_standard_behavior', 'insertion_scale', 'hyperlink', 'fields'],
     [
       'coordinate_data_entry_priority', 'associative_dimensioning', 'undo_redo',
       'block_editor_settings', 'lineweight_settings', 'default_scale_list',
     ],
   ],
   drafting: [
-    ['autosnap_settings', 'autosnap_marker_size', 'object_snap_options', 'snap_and_grid'],
+    ['autosnap_settings', 'autosnap_marker_size', 'object_snap_options'],
     [
       'autotrack_settings', 'alignment_point_acquisition', 'aperture_size',
       'drafting_tooltip_appearance', 'lights_glyph_settings', 'cameras_glyph_settings',
-      'navigation', 'touch_gestures',
     ],
   ],
   modeling3d: [
@@ -55,7 +56,7 @@ const COLUMNS = {
     ['objects_3d', 'navigation_3d', 'dynamic_input'],
   ],
   selection: [
-    ['pickbox_size', 'selection_modes', 'ribbon_options', 'selection_aids'],
+    ['pickbox_size', 'selection_modes', 'ribbon_options'],
     ['grip_size', 'grips', 'preview'],
   ],
 };
@@ -75,21 +76,20 @@ const GROUP_LABELS = {
     'Specify Plot Offset Relative To', 'Plot Stamp Settings...', 'Plot Style Table Settings...',
   ],
   user: [
-    'Windows Standard Behavior', 'Insertion Scale', 'Hyperlink', 'Fields', 'Application',
+    'Windows Standard Behavior', 'Insertion Scale', 'Hyperlink', 'Fields',
     'Priority for Coordinate Data Entry', 'Associative Dimensioning', 'Undo/Redo',
     'Block Editor Settings...', 'Lineweight Settings...', 'Default Scale List...',
   ],
   drafting: [
-    'AutoSnap Settings', 'AutoSnap Marker Size', 'Object Snap Options', 'Snap and Grid',
+    'AutoSnap Settings', 'AutoSnap Marker Size', 'Object Snap Options',
     'AutoTrack Settings', 'Alignment Point Acquisition', 'Aperture Size',
     'Drafting Tooltip Settings...', 'Lights Glyph Settings...', 'Cameras Glyph Settings...',
-    '3D Navigation', 'Touch Gestures',
   ],
   modeling3d: [
     '3D Crosshairs', 'Display Tools in Viewport', '3D Objects', '3D Navigation', 'Dynamic Input',
   ],
   selection: [
-    'Pickbox size', 'Selection modes', 'Ribbon options', 'Selection Aids',
+    'Pickbox size', 'Selection modes', 'Ribbon options',
     'Grip size', 'Grips', 'Preview',
   ],
 };
@@ -110,6 +110,24 @@ const REAL_SLOTS = {
   ],
   modeling3d: ['zoomWheel'],
   selection: ['pickboxSize', 'gripSize', 'gripObjLimit', 'hoverPreview', 'apertureSize', 'leftDragPans'],
+};
+
+// Real rows with no official group of their own sit in the single Additional
+// Settings group below each page's official layout. 3D Modeling has none: its
+// one real row is the official Reverse Mouse Wheel Zoom row.
+const ADDITIONAL_SLOTS = {
+  display: [
+    'backgroundModel', 'backgroundPaper', 'grid', 'axes', 'selectionHighlight', 'snapHints',
+    'gpuStorageDisabled', 'gpuBudgetPercent', 'msaaMode',
+  ],
+  openSave: ['dxfVersion', 'acisVersion', 'recoveryInterval', 'importMaxMeshEdges'],
+  plot: ['plotFormat'],
+  user: ['language', 'wgpuBackend', 'formatNoticeEnabled'],
+  drafting: [
+    'snapEnabled', 'snapSpacing', 'orbitSensitivity', 'orbitPoleMode',
+    'pinchPanDeadzone', 'pinchZoomDeadzone', 'pinchSwitchChannel',
+  ],
+  selection: ['apertureSize', 'leftDragPans'],
 };
 
 const PLACEHOLDER_ORDER = {
@@ -197,6 +215,16 @@ function effectiveFields(page) {
 }
 
 function realSlots(page) {
+  return pageGroups(page).flatMap(group => group.fields)
+    .filter(entry => entry.kind === 'real')
+    .map(entry => entry.fieldId);
+}
+
+function pageGroups(page) {
+  return [...page.groups, ...(page.additionalGroups ?? [])];
+}
+
+function officialRealSlots(page) {
   return effectiveFields(page)
     .filter(entry => entry.kind === 'real')
     .map(entry => entry.fieldId);
@@ -259,7 +287,7 @@ test('no page keeps the old omitted-content notice or its catalog keys', async (
   assert.equal(css.includes('options-omitted'), false, 'the omitted-notice CSS is gone');
 });
 
-test('every existing real row is placed once back inside its official group', () => {
+test('every existing real row is placed exactly once on its page', () => {
   for (const tab of PARITY_TABS) {
     const page = pendingTab(tab).page;
     const realFields = fieldsForTab(tab).map(field => field.id);
@@ -272,10 +300,47 @@ test('every existing real row is placed once back inside its official group', ()
       assert.ok(field, `${tab}/${fieldId} exists`);
       assert.equal(field.tab, tab, `${tab}/${fieldId} sits on its own tab`);
       assert.ok(
-        page.groups.some(group => group.fields.some(entry => entry.kind === 'real' && entry.fieldId === fieldId)),
+        pageGroups(page).some(group => group.fields.some(
+          entry => entry.kind === 'real' && entry.fieldId === fieldId,
+        )),
         `${tab}/${fieldId} is inside a group box`,
       );
     }
+  }
+});
+
+test('product-specific rows sit in one Additional Settings group at the page end', () => {
+  for (const tab of PARITY_TABS) {
+    const page = pendingTab(tab).page;
+    const extras = page.additionalGroups ?? [];
+    const expected = ADDITIONAL_SLOTS[tab] ?? [];
+    if (expected.length === 0) {
+      assert.equal(extras.length, 0, `${tab} has no additional group`);
+      continue;
+    }
+    assert.equal(extras.length, 1, `${tab} has one additional group`);
+    const group = extras[0];
+    assert.equal(group.id, 'additional');
+    assert.equal(en[group.labelKey], 'Additional Settings', `${tab} additional group label`);
+    assert.equal(zh[group.labelKey], '附加设置', `${tab} additional group label`);
+    assert.deepEqual(
+      group.fields.map(entry => entry.kind),
+      expected.map(() => 'real'),
+      `${tab} additional group only holds real rows`,
+    );
+    assert.deepEqual(
+      group.fields.map(entry => entry.fieldId),
+      expected,
+      `${tab} additional rows`,
+    );
+    for (const fieldId of expected) {
+      assert.equal(officialRealSlots(page).includes(fieldId), false,
+        `${tab}/${fieldId} is not mixed into an official group`);
+      assert.equal(page.groups.includes(group), false, `${tab} additional group is not official`);
+      assert.equal(page.columns.flat().includes(group), false,
+        `${tab} additional group is not in the official columns`);
+    }
+    assert.equal(group.fields.some(entry => entry.kind !== 'real'), false);
   }
 });
 
@@ -288,37 +353,13 @@ test('real rows sit in their matching official groups', () => {
     return group ? group.id : null;
   };
   // Display: theme in Window Elements, crosshair size in its own group, GPU
-  // rows with Display performance.
+  // rows in Additional Settings.
   assert.equal(groupOf('display', 'theme'), 'window_elements');
   assert.equal(groupOf('display', 'crosshairSize'), 'crosshair_size');
-  assert.equal(groupOf('display', 'gpuStorageDisabled'), 'display_performance');
-  assert.equal(groupOf('display', 'gpuBudgetPercent'), 'display_performance');
-  assert.equal(groupOf('display', 'msaaMode'), 'display_performance');
-  // Open and Save: save versions in File Save, recovery interval in File Safety
-  // Precautions, import budget in File Open.
-  assert.equal(groupOf('openSave', 'dxfVersion'), 'file_save');
-  assert.equal(groupOf('openSave', 'acisVersion'), 'file_save');
-  assert.equal(groupOf('openSave', 'recoveryInterval'), 'file_safety_precautions');
-  assert.equal(groupOf('openSave', 'importMaxMeshEdges'), 'file_open');
-  // Plot and Publish: plot format with the default plot settings.
-  assert.equal(groupOf('plot', 'plotFormat'), 'default_plot_settings');
-  // User Preferences: units in Insertion Scale; the app-level interface rows
-  // grouped under Application.
+  // User Preferences: units in Insertion Scale.
   assert.equal(groupOf('user', 'drawingUnit'), 'insertion_scale');
   assert.equal(groupOf('user', 'displayUnit'), 'insertion_scale');
   assert.equal(groupOf('user', 'unitPrecision'), 'insertion_scale');
-  assert.equal(groupOf('user', 'language'), 'application');
-  assert.equal(groupOf('user', 'wgpuBackend'), 'application');
-  assert.equal(groupOf('user', 'formatNoticeEnabled'), 'application');
-  // Drafting: snap rows under Snap and Grid; navigation and touch rows in
-  // their own groups.
-  assert.equal(groupOf('drafting', 'snapEnabled'), 'snap_and_grid');
-  assert.equal(groupOf('drafting', 'snapSpacing'), 'snap_and_grid');
-  assert.equal(groupOf('drafting', 'orbitSensitivity'), 'navigation');
-  assert.equal(groupOf('drafting', 'orbitPoleMode'), 'navigation');
-  assert.equal(groupOf('drafting', 'pinchPanDeadzone'), 'touch_gestures');
-  assert.equal(groupOf('drafting', 'pinchZoomDeadzone'), 'touch_gestures');
-  assert.equal(groupOf('drafting', 'pinchSwitchChannel'), 'touch_gestures');
   // 3D Modeling: the one real setting is Reverse Mouse Wheel Zoom in 3D
   // Navigation, at its official position before Walk and Fly.
   assert.equal(groupOf('modeling3d', 'zoomWheel'), 'navigation_3d');
@@ -327,13 +368,17 @@ test('real rows sit in their matching official groups', () => {
   );
   assert.deepEqual(navigation.fields[0], { id: 'zoomWheel', kind: 'real', fieldId: 'zoomWheel' });
   // Selection: pickbox, grip size, grip limit and hover preview in their
-  // official groups; the aux pointer rows in Selection Aids.
+  // official groups.
   assert.equal(groupOf('selection', 'pickboxSize'), 'pickbox_size');
   assert.equal(groupOf('selection', 'gripSize'), 'grip_size');
   assert.equal(groupOf('selection', 'gripObjLimit'), 'grips');
   assert.equal(groupOf('selection', 'hoverPreview'), 'preview');
-  assert.equal(groupOf('selection', 'apertureSize'), 'selection_aids');
-  assert.equal(groupOf('selection', 'leftDragPans'), 'selection_aids');
+  // Every product-specific row stays out of the official group boxes.
+  for (const [tab, fieldIds] of Object.entries(ADDITIONAL_SLOTS)) {
+    for (const fieldId of fieldIds) {
+      assert.equal(groupOf(tab, fieldId), null, `${tab}/${fieldId} is not in an official group`);
+    }
+  }
 });
 
 test('each page preserves the official placeholder order without duplicating real rows', () => {
@@ -495,6 +540,7 @@ test('the dialog puts real rows inside grouped layouts through the shared contro
   const secondary = await readModule('options/options-pending-preferences.ts');
   const css = await readModule('components/options.css');
   assert.ok(model.includes('pageHasRealFields'));
+  assert.ok(model.includes('additionalGroups'));
   for (const source of [model, primary, modeling3d, secondary]) {
     for (const write of ['cad_set_setting', 'writeAll', 'applyPayload', 'onChange', 'onClick']) {
       assert.equal(source.includes(write), false, `parity model mentions ${write}`);
@@ -521,6 +567,8 @@ test('the dialog puts real rows inside grouped layouts through the shared contro
   assert.ok(pendingView.includes('data-real-field={field.fieldId}'));
   assert.ok(pendingView.includes('options-pending__field--real'));
   assert.ok(pendingView.includes('renderReal={renderReal}'));
+  assert.ok(pendingView.includes('data-additional-groups'));
+  assert.ok(pendingView.includes('data-additional-group={group.id}'));
   const start = pendingView.indexOf('const PENDING_ID_PREFIX');
   const end = pendingView.length;
   const pendingSource = pendingView.slice(start, end);

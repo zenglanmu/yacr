@@ -101,8 +101,11 @@ test('the dialog renders the self-contained section for the Plugins tab only', a
   // OK/Cancel stay live so the dialog can always be closed; OK cannot depend on
   // the settings snapshot having loaded, because this tab does not need it.
   assert.match(dialog, /disabled=\{busy \|\| \(!pluginsTab && !ready\)\}/);
-  // The footer says the one thing still pending on that tab.
-  assert.ok(dialog.includes("t('plugins.restartShort')"));
+  // The restart hint lives in the Plugins page content, never in the shared footer.
+  const plugins = await readModule('components/OptionsPlugins.tsx');
+  assert.ok(plugins.includes("t('plugins.restartShort')"));
+  assert.ok(plugins.includes("t('plugins.restart')"));
+  assert.equal(dialog.includes('plugins.restartShort'), false);
   // OK stays a close on the Plugins tab even when the settings snapshot never
   // arrived; `commit` alone would return early and trap the dialog open.
   assert.ok(dialog.includes('if (pluginsTab && !ready)'));
