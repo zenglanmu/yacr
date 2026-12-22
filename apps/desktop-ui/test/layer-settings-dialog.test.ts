@@ -1,9 +1,10 @@
 // Layer Settings dialog contract: the reference groups/fields/labels in order,
-// control shapes and disabled placeholder states (no host model, no fake
-// handlers), short neutral unavailable reasons, OK/Cancel/Help behaviour, the
-// Layers palette Settings gear wiring, bilingual copy (no dev notes or product
-// names) and the CSS layout tokens. The component is read as source like the
-// other layer dialog suites (no DOM).
+// live sysvar controls with parent/child linkage, disabled placeholders with a
+// short neutral reason, OK writing changed rows through shell.submitCommand,
+// failure retention (role=alert, no close, no remaining commands), Cancel/Esc/
+// backdrop discard, no fake Apply, the toolbar Settings gear wiring, bilingual
+// copy (no dev notes or product names) and the CSS layout tokens. The component
+// is read as source like the other layer dialog suites (no DOM).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readCatalog, readModule } from './helpers.ts';
@@ -143,85 +144,198 @@ test('Isolate, Xref, Override and Dialog Settings keep every label and order', a
   assert.equal('layers.settings.override.color_hint' in en, false);
   assert.equal('layers.settings.override.color_hint' in zh, false);
   assert.equal(dialog.includes('layer-settings__note'), false);
-  // The defaults shown selected/unchecked are expressed only as
-  // `defaultChecked`; no controlled `checked=` prop exists.
-  assert.equal(dialog.includes('checked='), false, 'no controlled checked props');
+  // The live controls are controlled inputs; the static ones keep only
+  // `defaultChecked` for their disabled display state.
+  assert.ok(dialog.includes('checked={activeDraft?.evalCtl === true}'));
   assert.ok(dialog.includes('defaultChecked'));
 });
 
-test('controls keep their official shapes, stay disabled and share one short unavailable reason', async () => {
+test('the modelled controls edit the draft and the family linkage gates the children', async () => {
   const dialog = await readModule('components/LayerSettingsDialog.tsx');
-  const controlTags = [
-    ...dialog.matchAll(/<input\b[\s\S]*?\/>/g),
-    ...dialog.matchAll(/<select\b[\s\S]*?>/g),
-  ].map(match => match[0]);
-  // 18 input templates + 2 selects; the map templates expand to 37 controls in
-  // total (1 legend + 1 evaluate + 2 radios + 1 notify + 6 events + 6 isolate +
-  // 15 xref + 1 override + 2 colours + 2 dialog).
-  assert.equal(controlTags.filter(tag => tag.startsWith('<input')).length, 18);
-  assert.equal(controlTags.filter(tag => tag.startsWith('<select')).length, 2);
-  for (const tag of controlTags) {
-    assert.ok(tag.includes('disabled'), `control is disabled: ${tag.slice(0, 80)}`);
-    assert.equal(tag.includes('onChange'), false, 'setting controls never write on change');
-    assert.equal(tag.includes('onClick'), false, 'setting controls never fake a click');
-    assert.ok(tag.includes('title={unavailable}'), `control carries the neutral reason: ${tag.slice(0, 80)}`);
-    assert.ok(tag.includes('aria-describedby={describedBy}'), `control references the neutral description`);
+  assert.ok(dialog.includes("import { useI18n, useShell } from '../context.ts';"));
+  assert.ok(dialog.includes('const shell = useShell();'));
+  assert.ok(dialog.includes('layerSettingsFromStatus(shell.status)'));
+  assert.ok(dialog.includes('const activeDraft = draft ?? (live ? layerSettingsDraft(live) : null);'));
+  assert.ok(dialog.includes('layerSettingsSetCommands(live.live, activeDraft)'));
+  // Live helpers cover LAYEREVALCTL, LAYEREVAL, LAYERNOTIFY, VISRETAIN,
+  // XREFOVERRIDE and SHOWLAYERUSAGE; there is no hidden local-only state.
+  for (const handler of [
+    'onChange={event => update(draft => setEvalCtl(draft, event.target.checked))}',
+    'onChange={event => update(draft => setEvalEnabled(draft, event.target.checked))}',
+    'onChange={() => update(draft => setEvalMode(draft, item.mode ?? 1))}',
+    'onChange={event => update(draft => setNotifyEnabled(draft, event.target.checked))}',
+    'onChange={() => update(draft => toggleNotifyBit(draft, item.bit ?? 0))}',
+    'onChange={() => update(draft => setRetain(draft, true))}',
+    'onChange={() => update(draft => setRetain(draft, false))}',
+    'onChange={event => update(draft => setXrefOverride(draft, event.target.checked))}',
+    'onChange={event => update(draft => setShowUsage(draft, event.target.checked))}',
+  ]) {
+    assert.ok(dialog.includes(handler), `dialog wires ${handler}`);
   }
-  // Official control shapes: radios for exclusive choices, checkboxes for
-  // toggles, text fields for the fade row, and two selects for the colour combos.
-  assert.equal(dialog.match(/type="radio"/g)?.length, 7, 'seven radio templates');
-  assert.equal(dialog.match(/type="checkbox"/g)?.length, 9, 'nine checkbox templates');
-  assert.equal(dialog.match(/type="text"/g)?.length, 2, 'two fade text fields');
-  assert.equal(dialog.match(/<option>/g)?.length, 2, 'each color combo has one option');
-  assert.equal(dialog.includes('onChange='), false, 'no change handler anywhere in the dialog');
-  // No host/IPC/persistence path exists for these settings.
-  for (const forbidden of ['invoke(', 'submitCommand', 'shell.', 'cad_', 'localStorage', 'sessionStorage', 'fetch(', 'dispatchEvent']) {
-    assert.equal(dialog.includes(forbidden), false, `dialog does not use ${forbidden}`);
+  for (const checked of [
+    'checked={activeDraft?.evalCtl === true}',
+    'checked={evalEnabled}',
+    'checked={activeDraft?.eval === item.mode}',
+    'checked={notifyEnabled}',
+    'checked={checked}',
+    'checked={activeDraft?.retain === true}',
+    'checked={activeDraft?.retain === false}',
+    'checked={activeDraft?.xrefOverride === true}',
+    'checked={activeDraft?.showUsage === true}',
+  ]) {
+    assert.ok(dialog.includes(checked), `dialog keeps the draft visible via ${checked}`);
   }
-  // One short neutral description, no long dev note or placeholder copy.
+  // Evaluate must be checked before the radios work; Notify must be checked
+  // before the six event checkboxes work.
+  assert.ok(dialog.includes('const evalEnabled = activeDraft !== null'));
+  assert.ok(dialog.includes('(activeDraft.eval === 1 || activeDraft.eval === 2)'));
+  assert.ok(dialog.includes("const disabled = fieldDisabled('eval') || !evalEnabled;"));
+  assert.ok(dialog.includes('const notifyEnabled = activeDraft !== null'));
+  assert.ok(dialog.includes('activeDraft.notify !== 0'));
+  assert.ok(dialog.includes("const disabled = fieldDisabled('notify') || !notifyEnabled;"));
+});
+
+test('controls without a row or model stay disabled with a short neutral reason', async () => {
+  const dialog = await readModule('components/LayerSettingsDialog.tsx');
+  assert.ok(dialog.includes('const fieldDisabled = (key: LayerSettingsValueKey): boolean =>'));
+  assert.ok(dialog.includes('busy || activeDraft === null || activeDraft[key] === null;'));
+  assert.ok(dialog.includes('fieldDisabled(key) ? unavailable : undefined'));
+  for (const key of ['evalCtl', 'eval', 'notify', 'retain', 'xrefOverride', 'showUsage']) {
+    assert.ok(dialog.includes(`disabled={fieldDisabled('${key}')}`), `${key} disabled from the row/busy`);
+    assert.ok(dialog.includes(`title={fieldTitle('${key}')}`), `${key} carries the neutral reason`);
+    assert.ok(dialog.includes(`aria-describedby={fieldDescribedBy('${key}')}`), `${key} references it`);
+  }
   assert.ok(dialog.includes("const UNAVAILABLE_NOTE_ID = 'layer-settings-unavailable';"));
   assert.ok(dialog.includes("const unavailable = t('layers.settings.unavailable');"));
   assert.ok(dialog.includes("const describedBy = UNAVAILABLE_NOTE_ID;"));
   assert.ok(dialog.includes('<p id={UNAVAILABLE_NOTE_ID} className="sr-only">{unavailable}</p>'));
   assert.equal(en['layers.settings.unavailable'], 'Currently unavailable');
   assert.equal(zh['layers.settings.unavailable'], '当前不可用');
-  assert.equal(dialog.includes('pending'), false);
-  assert.equal(dialog.includes('layer-settings__pending'), false);
-  for (const gone of ['layers.settings.pending_note', 'layers.settings.pending_help']) {
-    assert.equal(gone in en, false, `en drops ${gone}`);
-    assert.equal(gone in zh, false, `zh drops ${gone}`);
+
+  // Isolate and Override Display have no model: no change handler lives there.
+  const isolateStart = dialog.indexOf("t('layers.settings.group.isolate')");
+  const xrefStart = dialog.indexOf("t('layers.settings.group.xref')");
+  assert.ok(isolateStart > 0 && xrefStart > isolateStart);
+  const isolateBlock = dialog.slice(isolateStart, xrefStart);
+  assert.ok(isolateBlock.includes('disabled'));
+  assert.equal(isolateBlock.includes('onChange'), false);
+  assert.equal(isolateBlock.includes('onClick'), false);
+  const fadeStart = dialog.indexOf('className="layer-settings__fade-row"');
+  const fadeBlock = dialog.slice(fadeStart, dialog.indexOf('</div>', fadeStart));
+  assert.equal(fadeBlock.match(/readOnly/g)?.length, 2, 'both fade fields stay read-only');
+  assert.equal(fadeBlock.match(/disabled/g)?.length, 2, 'both fade fields stay disabled');
+  assert.equal(fadeBlock.includes('onChange'), false);
+  const overrideStart = dialog.indexOf("t('layers.settings.group.override_display')");
+  const dialogGroupStart = dialog.indexOf("t('layers.settings.group.dialog')");
+  assert.ok(overrideStart > 0 && dialogGroupStart > overrideStart);
+  const overrideBlock = dialog.slice(overrideStart, dialogGroupStart);
+  assert.ok(overrideBlock.includes('disabled'));
+  assert.equal(overrideBlock.includes('onChange'), false);
+  assert.equal(overrideBlock.includes('onClick'), false);
+  // The two colour selects are disabled and never dispatch.
+  const selects = dialog.match(/<select\b[\s\S]*?>/g) ?? [];
+  assert.equal(selects.length, 2, 'two colour combo selects');
+  for (const tag of selects) {
+    assert.ok(tag.includes('disabled'));
+    assert.ok(tag.includes('title={unavailable}'));
+    assert.equal(tag.includes('onChange'), false);
   }
+  // The reload checkbox and the 11 Xref property checkboxes stay disabled.
+  const reloadAt = dialog.indexOf("t('layers.settings.xref.reload_except_overrides')");
+  const reloadStart = dialog.lastIndexOf('<label', reloadAt);
+  const reloadBlock = dialog.slice(reloadStart, dialog.indexOf('</label>', reloadAt));
+  assert.ok(reloadBlock.includes('disabled'));
+  assert.equal(reloadBlock.includes('onChange'), false);
+  const propsStart = dialog.indexOf('{LAYER_SETTINGS_XREF_PROPERTIES.map(item => (');
+  const propsBlock = dialog.slice(propsStart, dialog.indexOf('))}', propsStart));
+  assert.ok(propsBlock.includes('disabled'));
+  assert.ok(propsBlock.includes('title={unavailable}'));
+  assert.equal(propsBlock.includes('onChange'), false);
+  // Apply layer filter to layer toolbar stays disabled; Indicate layers in use
+  // is the one live Dialog Settings control.
+  const applyAt = dialog.indexOf("t('layers.settings.dialog.apply_filter_toolbar')");
+  assert.ok(applyAt > 0);
+  const dialogChecksStart = dialog.indexOf('LAYER_SETTINGS_DIALOG_CHECKS.map');
+  const elseAt = dialog.indexOf(') : (', dialogChecksStart);
+  const elseBlock = dialog.slice(elseAt, dialog.indexOf('))}', elseAt));
+  assert.ok(elseBlock.includes('disabled'));
+  assert.equal(elseBlock.includes('onChange'), false);
+  assert.ok(dialog.includes("field === 'showUsage' ? ("));
 });
 
-test('the dialog is a portalled modal: Escape/backdrop/close/OK/Cancel close, Help has a short reason', async () => {
+test('OK writes changed rows through submitCommand; failure keeps the dialog open with the host message', async () => {
+  const dialog = await readModule('components/LayerSettingsDialog.tsx');
+  assert.ok(dialog.includes('async function apply() {'));
+  assert.ok(dialog.includes('if (busy) { onClose(); return; }'));
+  assert.ok(dialog.includes('if (commands.length === 0) { onClose(); return; }'));
+  assert.ok(dialog.includes('setBusy(true);'));
+  assert.ok(dialog.includes('for (const command of commands) {'));
+  assert.ok(dialog.includes('await shell.submitCommand(command);'));
+  assert.ok(dialog.includes('setError(reasonText(reason));'));
+  assert.ok(dialog.includes("return error instanceof Error ? error.message : String(error ?? '');"));
+  assert.ok(dialog.includes('role="alert"'));
+  assert.ok(dialog.includes('{error !== null ? <p className="layer-settings__error" role="alert">{error}</p> : null}'));
+  assert.ok(dialog.includes('onClick={() => { void apply(); }}'));
+  assert.ok(dialog.includes('ref={okRef}'));
+  assert.ok(dialog.includes('const okRef = useRef<HTMLButtonElement | null>(null);'));
+  assert.ok(dialog.includes('okRef.current?.focus?.({ preventScroll: true })'));
+
+  // Commands run one at a time in fixed order, and the dialog closes only
+  // after every await succeeded.
+  const submitAt = dialog.indexOf('await shell.submitCommand(command);');
+  const loopCloseAt = dialog.indexOf('onClose();', submitAt);
+  assert.ok(submitAt > 0 && loopCloseAt > submitAt, 'all commands finish before OK closes');
+  const tryAt = dialog.indexOf('try {', dialog.indexOf('async function apply()'));
+  const catchAt = dialog.indexOf('} catch (reason) {', tryAt);
+  const finallyAt = dialog.indexOf('} finally {', catchAt);
+  const tryBlock = dialog.slice(tryAt, catchAt);
+  const catchBlock = dialog.slice(catchAt, finallyAt);
+  assert.equal(
+    (tryBlock.match(/await shell\.submitCommand\(command\);/g) ?? []).length,
+    1,
+    'one awaited submission per command in the loop',
+  );
+  assert.ok(tryBlock.includes('for (const command of commands)'));
+  assert.ok(tryBlock.includes('onClose();'));
+  assert.equal(catchBlock.includes('onClose'), false, 'a failure never closes the dialog');
+  assert.equal(catchBlock.includes('submitCommand'), false, 'a failure never sends the remaining commands');
+  assert.ok(catchBlock.includes('setError(reasonText(reason));'));
+  // No confirmation popup or hidden optimistic close is added.
+  assert.equal(dialog.includes('confirm('), false);
+  assert.equal(dialog.includes('window.confirm'), false);
+  // There is no extra Apply button and no catalog key for one.
+  assert.equal(dialog.includes('layers.settings.apply'), false);
+  assert.equal('layers.settings.apply' in en, false);
+  assert.equal('layers.settings.apply' in zh, false);
+});
+
+test('the dialog is a portalled modal: Escape/backdrop/close/Cancel discard, Help has a short reason', async () => {
   const dialog = await readModule('components/LayerSettingsDialog.tsx');
   assert.ok(dialog.includes("import { createPortal } from 'react-dom'"));
   assert.ok(dialog.includes('document.body'));
   assert.ok(dialog.includes('role="dialog"'));
   assert.ok(dialog.includes('aria-modal="true"'));
   assert.ok(dialog.includes('aria-labelledby="layer-settings-title"'));
-  assert.ok(dialog.includes('aria-describedby={UNAVAILABLE_NOTE_ID}'));
   assert.ok(dialog.includes('data-testid="layer-settings-dialog"'));
   assert.ok(dialog.includes("window.addEventListener('keydown', onKeyDown, true)"));
   assert.ok(dialog.includes("event.key !== 'Escape'"));
   assert.ok(dialog.includes('event.preventDefault()'));
   assert.ok(dialog.includes('event.stopPropagation()'));
   assert.ok(dialog.includes('onPointerDown={event => { if (event.target === event.currentTarget) onClose(); }}'));
-  // Close (header X), OK and Cancel are the three real closure controls.
-  assert.equal(dialog.match(/onClick=\{onClose\}/g)?.length, 3);
-  // Initial focus lands on OK; the palette restores focus to the gear on close.
-  assert.ok(dialog.includes('const okRef = useRef<HTMLButtonElement | null>(null);'));
-  assert.ok(dialog.includes('okRef.current?.focus?.({ preventScroll: true })'));
-  assert.ok(dialog.includes('ref={okRef}'));
+  // Close (header X) and Cancel are the direct closure controls; OK submits.
+  assert.equal(dialog.match(/onClick=\{onClose\}/g)?.length, 2);
+  // Cancel/close only discard the local draft; nothing calls submitCommand.
+  const cancelAt = dialog.indexOf("t('layers.settings.cancel')");
+  const cancelStart = dialog.lastIndexOf('<Button', cancelAt);
+  const cancelBlock = dialog.slice(cancelStart, dialog.indexOf('</Button>', cancelAt));
+  assert.ok(cancelBlock.includes('onClick={onClose}'));
+  assert.equal(cancelBlock.includes('apply'), false);
   // Footer follows the official OK / Cancel / Help order; there is no Apply
   // button and no extra save action.
   const okAt = dialog.indexOf("t('layers.settings.ok')");
-  const cancelAt = dialog.indexOf("t('layers.settings.cancel')");
+  assert.ok(cancelAt > okAt, 'Cancel follows OK');
   const helpAt = dialog.indexOf("t('layers.settings.help')");
-  assert.ok(okAt > 0 && cancelAt > okAt && helpAt > cancelAt, 'footer button order is OK, Cancel, Help');
-  assert.equal(dialog.includes('layers.settings.apply'), false);
-  assert.equal('layers.settings.apply' in en, false);
-  assert.equal('layers.settings.apply' in zh, false);
+  assert.ok(helpAt > cancelAt, 'Help follows Cancel');
   // Help is disabled, explained with a short neutral reason and never dispatches.
   const helpStart = dialog.lastIndexOf('<Button', helpAt);
   const helpEnd = dialog.indexOf('</Button>', helpAt);
@@ -267,7 +381,7 @@ test('the Layers palette toolbar exposes a localized Settings gear and returns f
   assert.ok(tools.includes('layers__states-trigger'));
   assert.ok(tools.includes('aria-expanded={statesOpen}'));
   assert.ok(tools.includes('className="layers__refresh"'));
-  // The gear only opens the read-only dialog; it stores nothing.
+  // The gear only opens the dialog; the dialog owns the host write path.
   for (const forbidden of ['invoke(', 'submitCommand', 'localStorage', 'sessionStorage']) {
     assert.equal(tools.includes(forbidden), false, `toolbar does not use ${forbidden}`);
   }
@@ -324,9 +438,10 @@ test('both catalogs carry the dialog copy, the sources carry no CJK and the CSS 
     assert.ok(sources.includes(`'${key}'`), `referenced ${key}`);
   }
   // Every `layers.settings.*` key in the catalogs belongs to this dialog and is
-  // referenced by at least one of its sources.
+  // referenced by at least one of its sources (54 keys, unchanged).
   for (const catalog of [en, zh]) {
     const settingsKeys = Object.keys(catalog).filter(key => key.startsWith('layers.settings.'));
+    assert.equal(settingsKeys.length, 54, 'catalog key set matches the dialog contract');
     assert.equal(settingsKeys.length, keys.size, 'catalog key set matches the dialog contract');
     for (const key of settingsKeys) {
       assert.ok(keys.has(key), `unexpected catalog key ${key}`);
@@ -352,12 +467,14 @@ test('both catalogs carry the dialog copy, the sources carry no CJK and the CSS 
   }
   assert.equal(/AutoCAD|2024/.test(dialog), false, 'dialog source carries no product name');
   assert.equal(/AutoCAD|2024/.test(css), false, 'dialog CSS carries no product name');
+  assert.equal(dialog.includes('pending'), false);
   // No visible pending note styles remain.
   assert.equal(css.includes('.layer-settings__pending'), false);
   assert.equal(css.includes('.layer-settings__note'), false);
   for (const token of [
     'var(--chrome-2)', 'var(--chrome-3)', 'var(--field)', 'var(--line-soft)',
     'var(--focus)', 'var(--accent-strong)', 'var(--shadow-rgb)', 'var(--font-ui)',
+    'var(--danger)',
   ]) {
     assert.ok(css.includes(token), `CSS uses ${token}`);
   }
@@ -372,6 +489,7 @@ test('both catalogs carry the dialog copy, the sources carry no CJK and the CSS 
     '.layer-settings__select',
     '.layer-settings__sublabel',
     '.layer-settings__footer',
+    '.layer-settings__error',
   ]) {
     assert.ok(css.includes(selector), `CSS styles ${selector}`);
   }

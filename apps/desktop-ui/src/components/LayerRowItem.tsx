@@ -11,7 +11,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Icon } from '../icons.tsx';
 import { Button, IconButton } from './primitives.tsx';
 import { ColorField } from './ColorChooser.tsx';
-import { useI18n } from '../context.ts';
+import { useI18n, useShell } from '../context.ts';
 import type { ComposingKeyEvent } from './key-events.ts';
 import { colorPayload, flagPayload, layerSwatch } from '../layers/layer-attributes.ts';
 import type { LayerAttributeEditorKey } from '../layers/layer-attributes.ts';
@@ -22,6 +22,7 @@ import { deletableLayer } from '../layers/layer-labels.ts';
 import { LAYER_COLOR_SYMBOLS } from '../color/color-value.ts';
 import { LayerDetails } from './LayerDetails.tsx';
 import type { LayerColumnKey } from '../layers/layer-columns.ts';
+import { showLayerUsageEnabled } from '../layers/layer-settings.ts';
 import { SelectLinetypeDialog } from './SelectLinetypeDialog.tsx';
 import { LineweightDialog } from './LineweightDialog.tsx';
 import { LayerTransparencyDialog } from './LayerTransparencyDialog.tsx';
@@ -107,6 +108,8 @@ export function LayerRowItem({
   onSubmitRename,
 }: LayerRowItemProps) {
   const { t } = useI18n();
+  const shell = useShell();
+  const showUsage = showLayerUsageEnabled(shell.status);
   const nameId = `layers-name-${index}`;
   // The row exists below the drawing's own flag: a hidden layer the
   // user forced on. Saying so is the difference between "I turned this
@@ -234,6 +237,16 @@ export function LayerRowItem({
               onDoubleClick={() => onOpenRename(layer)}
             >
               <span className="layers__name" id={nameId} title={layer.name}>{layer.name}</span>
+              {showUsage && !layer.used ? (
+                <span
+                  className="layers__chip is-empty"
+                  role="img"
+                  aria-label={t('layers.empty_layer')}
+                  title={t('layers.empty_layer')}
+                >
+                  <Icon name="layers" size={11} />
+                </span>
+              ) : null}
               {layer.overridden ? (
                 <span
                   className="layers__chip is-temp"
