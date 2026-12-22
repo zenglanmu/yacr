@@ -291,6 +291,11 @@ pub fn validate_profile_name(name: &str) -> Result<(), &'static str> {
 
 /// Trim and validate a user-entered profile name.
 pub fn normalize_profile_name(raw: &str) -> Result<String, &'static str> {
+    // Reject control characters before trimming: a newline or tab is not
+    // whitespace a user typed by accident around an otherwise valid name.
+    if raw.chars().any(char::is_control) {
+        return Err(PROFILES_NAME_INVALID);
+    }
     let trimmed = raw.trim();
     validate_profile_name(trimmed)?;
     Ok(trimmed.to_string())

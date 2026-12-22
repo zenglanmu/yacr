@@ -463,15 +463,15 @@ fn add_rename_delete_set_current_and_reset_round_trip_and_persist() {
     assert_eq!(stored["profiles"]["current"], DEFAULT_PROFILE_NAME);
     assert_eq!(entry(&stored, "Day")["settings"]["theme"], "light");
 
-    // Switch back to the default profile: factory-default settings apply.
+    // The default profile is already current: switching to it is a no-op.
     action(
         &core,
         serde_json::json!({ "action": "setCurrent", "name": DEFAULT_PROFILE_NAME }),
     )
     .unwrap();
     assert_eq!(core.settings().profiles.current, DEFAULT_PROFILE_NAME);
-    assert_eq!(core.settings().theme, "dark");
-    assert_eq!(core.settings().crosshair_percent, 5);
+    assert_eq!(core.settings().theme, "light");
+    assert_eq!(core.settings().crosshair_percent, 30);
 
     // Switch to "Day" (lookup is case-insensitive, current stores the canonical
     // name): the captured light/30 settings apply.
@@ -483,6 +483,24 @@ fn add_rename_delete_set_current_and_reset_round_trip_and_persist() {
     assert_eq!(core.settings().profiles.current, "Day");
     assert_eq!(core.settings().theme, "light");
     assert_eq!(core.settings().crosshair_percent, 30);
+
+    // Switch back to the default profile: its factory-default snapshot applies.
+    action(
+        &core,
+        serde_json::json!({ "action": "setCurrent", "name": DEFAULT_PROFILE_NAME }),
+    )
+    .unwrap();
+    assert_eq!(core.settings().profiles.current, DEFAULT_PROFILE_NAME);
+    assert_eq!(core.settings().theme, "dark");
+    assert_eq!(core.settings().crosshair_percent, 5);
+
+    // Return to "Day" for the remaining rename/delete/reset checks.
+    action(
+        &core,
+        serde_json::json!({ "action": "setCurrent", "name": "day" }),
+    )
+    .unwrap();
+    assert_eq!(core.settings().profiles.current, "Day");
 
     // Switching to the current profile is a no-op success.
     action(
@@ -748,9 +766,9 @@ fn startup_falls_back_to_the_default_single_profile_and_diagnoses_a_rejected_lea
 
 #[test]
 fn without_root_preferences_strips_the_profiles_leaf() {
-    let text = r#"{"profiles":{"current":"A","entries":[]},"theme":"light"}"#;
+    let text = r#"{"profiles":{"current":"A","entries":[]},"grid":true}"#;
     let stripped = crate::settings_root::without_root_preferences(text);
     let document: serde_json::Value = serde_json::from_str(&stripped).expect("stripped JSON");
     assert!(document.get("profiles").is_none());
-    assert_eq!(document["theme"], "light");
+    assert_eq!(document["grid"], true);
 }
