@@ -33,6 +33,34 @@ export function componentInsertCommand(name: unknown): string | null {
   return trimmed === null ? null : `INSERT ${trimmed}`;
 }
 
+export interface ComponentRowInsertAvailability {
+  /** Whether the shared admission gate currently admits `INSERT`. */
+  readonly insertCommandAvailable: boolean;
+  /** Whether the drawing is loading or importing; no row command is sent then. */
+  readonly loading?: boolean;
+}
+
+/**
+ * `INSERT <block>` for one rendered component row (the row double-click,
+ * Enter/Space and the row's Insert button all use this one selector). An
+ * unnamed row, a row whose `INSERT` command is not admitted, or any row while
+ * the drawing is loading returns `null`, so the callers stay a no-op. The
+ * command layer still owns every semantic refusal (unknown block, missing
+ * document, …).
+ */
+export function componentRowInsertCommand(
+  name: unknown,
+  availability: ComponentRowInsertAvailability,
+): string | null {
+  if (
+    availability?.insertCommandAvailable !== true ||
+    availability?.loading === true
+  ) {
+    return null;
+  }
+  return componentInsertCommand(name);
+}
+
 /** `BLOCK <name>` for the "create from selection" action, or `null` when blank. */
 export function componentDefineCommand(name: unknown): string | null {
   const trimmed = commandName(name);

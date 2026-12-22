@@ -4655,6 +4655,8 @@
   "concept.components.make_unique": "Make unique",
   "concept.components.make_unique_hint": "Clones the selected component's definition so this instance is independent of the others.",
   "concept.components.insert": "Insert",
+  "concept.components.double_click_hint": "Double-click to insert this component",
+  "concept.components.insert_failed": "Insert failed: {reason}",
   "concept.components.replace": "Replace selected",
   "concept.components.replace_hint": "Select a component instance, then replace it with another component from the list; its placement and attributes are kept.",
   "concept.components.replace_no_selection": "Select the component instance to replace first.",

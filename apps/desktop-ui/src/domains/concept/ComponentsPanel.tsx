@@ -4,7 +4,8 @@
 // supplies every name and member count, the search box only filters that list in
 // the chrome (it never writes the drawing), and a command is sent only for a
 // named row. The five actions are the ordinary typed selectors:
-//   * Insert -> `INSERT <name>` through the shell command funnel;
+//   * Insert (the row button, double-click, or Enter/Space on the focused row)
+//     -> `INSERT <name>` through the shell command funnel;
 //   * Create from selection -> `BLOCK <name>` through the shell command funnel;
 //   * Make unique -> `MAKEUNIQUE` through the shell command funnel;
 //   * Replace selected -> `REPLACECOMPONENT <name>` through the existing
@@ -23,11 +24,11 @@ import {
   componentActionGates,
   componentDefineCommand,
   componentExplodeCommand,
-  componentInsertCommand,
   componentMakeUniqueCommand,
   componentMonogram,
   componentPanelRows,
   componentReplaceCommand,
+  componentRowInsertCommand,
 } from './components.ts';
 import './concept-components.css';
 
@@ -48,6 +49,7 @@ export function ComponentsPanel() {
   const shell = useShell();
   const [name, setName] = useState('');
   const [query, setQuery] = useState('');
+  const [insertError, setInsertError] = useState('');
   const [replaceError, setReplaceError] = useState('');
   const [explodeError, setExplodeError] = useState('');
   const documentLabel = shell.status?.documentLabel ?? null;
@@ -61,7 +63,7 @@ export function ComponentsPanel() {
 
   const defineCommand = componentDefineCommand(name);
   const gates = componentActionGates({
-    insertCommandAvailable: shell.canCommand('INSERT'),
+    insertCommandAvailable: shell.canCommand('INSERT') && !shell.loading,
     defineCommandAvailable: shell.canCommand('BLOCK'),
     makeUniqueCommandAvailable: shell.canCommand('MAKEUNIQUE'),
     replaceCommandAvailable: shell.canCommand('REPLACECOMPONENT'),
@@ -89,6 +91,15 @@ export function ComponentsPanel() {
     : !gates.canExplode
       ? unavailable
       : undefined;
+
+  /** The one Insert path for the row button, row double-click and row keys. */
+  const insertComponent = (command: string | null) => {
+    if (command === null || !gates.canInsert) return;
+    setInsertError('');
+    void shell.submitCommand(command).catch((reason: unknown) => {
+      setInsertError(reason instanceof Error ? reason.message : String(reason));
+    });
+  };
 
   const explodeSelected = () => {
     if (!gates.canExplode) return;
@@ -168,6 +179,11 @@ export function ComponentsPanel() {
         </p>
       )}
       <p className="concept-components__hint">{t('concept.components.replace_hint')}</p>
+      {insertError !== '' ? (
+        <p className="concept-components__note" role="alert">
+          {t('concept.components.insert_failed', { reason: insertError })}
+        </p>
+      ) : null}
       {replaceError !== '' ? (
         <p className="concept-components__note" role="alert">{replaceError}</p>
       ) : null}
@@ -183,13 +199,19 @@ export function ComponentsPanel() {
           {listing.rows.map((block, index) => {
             const displayName = block.name ?? t('concept.components.unnamed');
             const monogram = componentMonogram(block.name);
-            const insertCommand = componentInsertCommand(block.name);
+            const insertCommand = componentRowInsertCommand(block.name, {
+              insertCommandAvailable: gates.canInsert,
+              loading: shell.loading,
+            });
             const replaceCommand = componentReplaceCommand(block.name);
-            const insertDisabled = insertCommand === null || !gates.canInsert;
+            const insertDisabled = insertCommand === null;
             const replaceDisabled = replaceCommand === null || !gates.canReplace;
             const insertTitle = insertDisabled
               ? unavailable
               : t('concept.components.insert');
+            const rowTitle = insertDisabled
+              ? undefined
+              : t('concept.components.double_click_hint');
             const replaceTitle = !replaceDisabled
               ? t('concept.components.replace')
               : replaceCommand === null
@@ -198,7 +220,26 @@ export function ComponentsPanel() {
                   ? t('concept.components.replace_no_selection')
                   : unavailable;
             return (
-              <li key={`${block.name ?? 'unnamed'}-${index}`} className="concept-components__row">
+              <li
+                key={`${block.name ?? 'unnamed'}-${index}`}
+                className="concept-components__row"
+                title={rowTitle}
+                tabIndex={insertDisabled ? undefined : 0}
+                onDoubleClick={event => {
+                  const target = event.target as HTMLElement | null;
+                  if (target !== null && typeof target.closest === 'function' && target.closest('button') !== null) {
+                    return;
+                  }
+                  insertComponent(insertCommand);
+                }}
+                onKeyDown={event => {
+                  if (event.target !== event.currentTarget) return;
+                  if (event.key !== 'Enter' && event.key !== ' ') return;
+                  if (event.repeat) return;
+                  event.preventDefault();
+                  insertComponent(insertCommand);
+                }}
+              >
                 <span className="concept-components__thumb" aria-hidden="true">
                   {monogram === '' ? <Icon name="view" size={18} /> : monogram}
                 </span>
@@ -215,9 +256,8 @@ export function ComponentsPanel() {
                       className="concept-components__action"
                       title={insertTitle}
                       disabled={insertDisabled}
-                      onClick={() => {
-                        if (insertCommand !== null) shell.runCommand(insertCommand);
-                      }}
+                      onClick={() => insertComponent(insertCommand)}
+                      onDoubleClick={event => event.stopPropagation()}
                     >
                       {t('concept.components.insert')}
                     </button>
@@ -229,6 +269,7 @@ export function ComponentsPanel() {
                       onClick={() => {
                         void replaceSelected(replaceCommand);
                       }}
+                      onDoubleClick={event => event.stopPropagation()}
                     >
                       {t('concept.components.replace')}
                     </button>

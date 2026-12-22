@@ -10,6 +10,7 @@ import {
   componentInsertCommand,
   componentMakeUniqueCommand,
   componentReplaceCommand,
+  componentRowInsertCommand,
 } from '../src/domains/concept/components.ts';
 import { admitCommandText, setCommandCatalog } from '../src/commands/commands.ts';
 import { commandTextForHost, splitCommandText } from '../src/commands/command-text.ts';
@@ -35,6 +36,28 @@ test('a listed block inserts through the typed INSERT selector', () => {
   assert.equal(componentInsertCommand(''), null);
   assert.equal(componentInsertCommand('A\nB'), null);
   assert.equal(componentInsertCommand(null), null);
+});
+
+test('a row inserts only when named, admitted and not loading', () => {
+  const ready = { insertCommandAvailable: true, loading: false };
+  assert.equal(componentRowInsertCommand('Widget', ready), 'INSERT Widget');
+  assert.equal(componentRowInsertCommand('  Cabin Two  ', ready), 'INSERT Cabin Two');
+  for (const name of ['', '   ', 'A\nB', 'A\rB', null, undefined, 7]) {
+    assert.equal(componentRowInsertCommand(name, ready), null, JSON.stringify(name));
+  }
+  assert.equal(
+    componentRowInsertCommand('Widget', { insertCommandAvailable: false, loading: false }),
+    null,
+  );
+  assert.equal(
+    componentRowInsertCommand('Widget', { insertCommandAvailable: true, loading: true }),
+    null,
+  );
+  assert.equal(
+    componentRowInsertCommand('Widget', { insertCommandAvailable: false, loading: true }),
+    null,
+  );
+  assert.equal(componentRowInsertCommand('Widget', { insertCommandAvailable: true }), 'INSERT Widget');
 });
 
 test('creating a component uses the typed BLOCK selector', () => {
@@ -141,7 +164,7 @@ test('the replace copy is bilingual, names no reference product and states the a
 test('the Components panel dispatches its three builders through the shared funnel', async () => {
   const source = await readModule('domains/concept/ComponentsPanel.tsx');
   // The three typed builders are what the panel may dispatch.
-  assert.match(source, /componentInsertCommand\(block\.name\)/);
+  assert.match(source, /componentRowInsertCommand\(block\.name/);
   assert.match(source, /componentDefineCommand\(name\)/);
   assert.match(source, /componentMakeUniqueCommand\(\)/);
   // Each action first asks the shared admission gate.
@@ -149,7 +172,7 @@ test('the Components panel dispatches its three builders through the shared funn
   assert.match(source, /shell\.canCommand\('INSERT'\)/);
   assert.match(source, /shell\.canCommand\('MAKEUNIQUE'\)/);
   // Each dispatch goes through the shell funnel, never a local write.
-  assert.match(source, /shell\.runCommand\(insertCommand\)/);
+  assert.match(source, /shell\.submitCommand\(insertCommand\)/);
   assert.match(source, /shell\.runCommand\(defineCommand\)/);
   assert.match(source, /shell\.runCommand\(componentMakeUniqueCommand\(\)\)/);
   // A successful create clears the name input after dispatch.

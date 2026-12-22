@@ -211,6 +211,12 @@
   background: #e4f2fb;
 }
 
+/* Only an insertable row is focusable (Enter/Space inserts the same block). */
+.concept-tray--default .concept-tray__body .concept-components__row:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
 .concept-tray--default .concept-tray__body .concept-components__thumb {
   display: grid;
   place-items: center;

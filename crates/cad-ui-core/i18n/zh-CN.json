@@ -4655,6 +4655,8 @@
   "concept.components.make_unique": "设为唯一",
   "concept.components.make_unique_hint": "复制所选组件的定义，让这个实例独立于其他实例。",
   "concept.components.insert": "插入",
+  "concept.components.double_click_hint": "双击插入此组件",
+  "concept.components.insert_failed": "插入失败：{reason}",
   "concept.components.replace": "替换选中",
   "concept.components.replace_hint": "选择组件实例后，可将其替换为列表中的其他组件，原有位置与属性保持不变。",
   "concept.components.replace_no_selection": "请先选中要替换的组件实例。",

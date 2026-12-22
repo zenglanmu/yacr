@@ -16,6 +16,7 @@ import {
   componentNameMatches,
   componentPanelRows,
   componentReplaceCommand,
+  componentRowInsertCommand,
 } from '../src/domains/concept/components.ts';
 import { admitCommandText, setCommandCatalog } from '../src/commands/commands.ts';
 import { HOST_NAMES, readCatalog, readModule } from './helpers.ts';
@@ -157,6 +158,25 @@ test('selection gates create, make unique and replace while insert stays availab
   assert.equal(componentActionGates({ ...ready, selected: Number.NaN }).canExplode, false);
 });
 
+test('the row insert selector gates unnamed, unavailable and loading rows', () => {
+  const ready = { insertCommandAvailable: true, loading: false };
+  assert.equal(componentRowInsertCommand('Widget', ready), 'INSERT Widget');
+  assert.equal(componentRowInsertCommand('Cabin Two', ready), 'INSERT Cabin Two');
+  assert.equal(componentRowInsertCommand('  door  ', ready), 'INSERT door');
+  for (const name of [null, undefined, '', '   ', 'A\nB', 'A\rB']) {
+    assert.equal(componentRowInsertCommand(name, ready), null, JSON.stringify(name));
+  }
+  assert.equal(
+    componentRowInsertCommand('Widget', { insertCommandAvailable: false, loading: false }),
+    null,
+  );
+  assert.equal(
+    componentRowInsertCommand('Widget', { insertCommandAvailable: true, loading: true }),
+    null,
+    'a loading drawing never receives a row insert',
+  );
+});
+
 test('the preview slot uses only a real name initial or a neutral blank', () => {
   assert.equal(componentMonogram('Widget'), 'W');
   assert.equal(componentMonogram('  cabin two '), 'C');
@@ -196,7 +216,7 @@ test('the panel keeps every component action on the existing command path', asyn
   assert.equal(tray.includes("invoke('cad_command'"), false, 'the wrapper dispatches nothing itself');
 
   // Row and create builders.
-  assert.match(source, /componentInsertCommand\(block\.name\)/);
+  assert.match(source, /componentRowInsertCommand\(block\.name/);
   assert.match(source, /componentReplaceCommand\(block\.name\)/);
   assert.match(source, /componentDefineCommand\(name\)/);
   assert.match(source, /componentMakeUniqueCommand\(\)/);
@@ -208,7 +228,7 @@ test('the panel keeps every component action on the existing command path', asyn
   assert.match(source, /shell\.canCommand\('MAKEUNIQUE'\)/);
   assert.match(source, /shell\.canCommand\('REPLACECOMPONENT'\)/);
   assert.match(source, /shell\.canCommand\('EXPLODE'\)/);
-  assert.match(source, /shell\.runCommand\(insertCommand\)/);
+  assert.match(source, /shell\.submitCommand\(insertCommand\)/);
   assert.match(source, /shell\.runCommand\(defineCommand\)/);
   assert.match(source, /shell\.runCommand\(componentMakeUniqueCommand\(\)\)/);
   assert.match(source, /shell\.submitCommand\(componentExplodeCommand\(\)\)/);
@@ -220,6 +240,70 @@ test('the panel keeps every component action on the existing command path', asyn
   assert.match(source, /refusalText\(answer, command\)/);
   assert.match(source, /role="alert"/);
   // No second command gateway is introduced.
+  assert.equal(source.includes('queueCadCommand'), false);
+});
+
+test('a real component row inserts on double click and Enter/Space through the one Insert handler', async () => {
+  const source = await readModule('domains/concept/ComponentsPanel.tsx');
+  // One Insert handler is shared by the row button, double-click and keyboard.
+  assert.match(source, /const insertComponent = \(command: string \| null\) => \{/);
+  assert.match(source, /if \(command === null \|\| !gates\.canInsert\) return;/);
+  assert.match(source, /setInsertError\(''\);/);
+  assert.match(source, /void shell\.submitCommand\(command\)\.catch\(\(reason: unknown\) => \{/);
+  assert.match(
+    source,
+    /setInsertError\(reason instanceof Error \? reason\.message : String\(reason\)\)/,
+  );
+  assert.equal(
+    (source.match(/shell\.submitCommand\(command\)/g) ?? []).length,
+    1,
+    'one shared Insert submission path',
+  );
+  // The row command exists only for a named row while INSERT is admitted and
+  // the drawing is not loading; the no-document branch returns before the list.
+  assert.match(
+    source,
+    /const insertCommand = componentRowInsertCommand\(block\.name, \{\s*insertCommandAvailable: gates\.canInsert,\s*loading: shell\.loading,\s*\}\);/,
+  );
+  assert.match(source, /insertCommandAvailable: shell\.canCommand\('INSERT'\) && !shell\.loading/);
+  assert.match(source, /const insertDisabled = insertCommand === null;/);
+  assert.match(source, /disabled=\{insertDisabled\}/);
+  assert.match(
+    source,
+    /if \(documentLabel === null\) \{\s*return <p className="concept-panel__hint">\{t\('concept\.components\.no_document'\)\}<\/p>;\s*\}/,
+  );
+  // Double-click inserts once through the shared handler; inner buttons stop
+  // their own double-click from bubbling to the row.
+  assert.match(
+    source,
+    /onDoubleClick=\{event => \{[\s\S]*?target\.closest\('button'\) !== null[\s\S]*?insertComponent\(insertCommand\);/,
+  );
+  assert.match(source, /onClick=\{\(\) => insertComponent\(insertCommand\)\}/);
+  assert.equal(
+    (source.match(/onClick=\{\(\) => insertComponent\(insertCommand\)\}/g) ?? []).length,
+    1,
+    'the row itself has no single-click insert',
+  );
+  assert.equal(
+    (source.match(/onDoubleClick=\{event => event\.stopPropagation\(\)\}/g) ?? []).length,
+    2,
+    'the Insert and Replace buttons stop their double-clicks',
+  );
+  // Keyboard: only the focused row itself, Enter/Space, and no key repeat.
+  assert.match(source, /tabIndex=\{insertDisabled \? undefined : 0\}/);
+  assert.match(
+    source,
+    /onKeyDown=\{event => \{[\s\S]*?event\.target !== event\.currentTarget[\s\S]*?event\.key !== 'Enter' && event\.key !== ' '[\s\S]*?event\.repeat[\s\S]*?event\.preventDefault\(\);[\s\S]*?insertComponent\(insertCommand\);/,
+  );
+  assert.match(
+    source,
+    /const rowTitle = insertDisabled\s*\? undefined\s*: t\('concept\.components\.double_click_hint'\);/,
+  );
+  // A rejection keeps the host's sentence and never claims success.
+  assert.match(source, /concept\.components\.insert_failed/);
+  assert.match(source, /role="alert"/);
+  // Only the historical Replace path calls cad_command directly.
+  assert.equal((source.match(/invoke\('cad_command'/g) ?? []).length, 1);
   assert.equal(source.includes('queueCadCommand'), false);
 });
 
@@ -293,6 +377,11 @@ test('the Components stylesheet matches the measured reference metrics and colou
   assert.ok(css.includes(`border-bottom: 1px solid ${fixture.row.separator};`));
   assert.ok(css.includes(`background: ${fixture.row.background};`));
   assert.ok(css.includes(`background: ${fixture.row.hover};`));
+  assert.match(
+    css,
+    /\.concept-components__row:focus-visible \{[^}]*outline: 2px solid var\(--focus\);/,
+    'an insertable row has a visible keyboard focus ring',
+  );
   assert.ok(css.includes(`background: ${fixture.row.thumbBackground};`));
   assert.ok(css.includes(`border: 1px solid ${fixture.row.thumbBorder};`));
   assert.ok(css.includes(`font-size: ${fixture.row.metaFontSize}px;`));
@@ -355,6 +444,8 @@ test('the Components copy is bilingual, neutral and free of development wording'
     'explode_hint',
     'explode_no_selection',
     'explode_failed',
+    'double_click_hint',
+    'insert_failed',
   ];
   for (const suffix of required) {
     const key = `concept.components.${suffix}`;
@@ -373,6 +464,10 @@ test('the Components copy is bilingual, neutral and free of development wording'
   assert.match(en['concept.components.search_empty'], /\{query\}/);
   assert.match(zh['concept.components.explode_failed'], /\{reason\}/);
   assert.match(en['concept.components.explode_failed'], /\{reason\}/);
+  assert.match(zh['concept.components.insert_failed'], /\{reason\}/);
+  assert.match(en['concept.components.insert_failed'], /\{reason\}/);
+  assert.equal(zh['concept.components.double_click_hint'], '双击插入此组件');
+  assert.equal(en['concept.components.double_click_hint'], 'Double-click to insert this component');
   for (const locale of [zh, en]) {
     assert.match(locale['concept.components.limit_hint'], /\{shown\}/);
     assert.match(locale['concept.components.limit_hint'], /\{total\}/);
