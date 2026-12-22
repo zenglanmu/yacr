@@ -13,6 +13,7 @@ import {
   findSceneName,
   nextSceneName,
   sceneNameForCommand,
+  sceneRenameStoredName,
   sceneRestoreCommand,
   sceneSaveCommand,
   sceneTabsBaseline,
@@ -168,11 +169,11 @@ export function ScenesBody() {
               setProblem({ action: 'delete', failure: { kind: 'unconfirmed' } });
             }
           } else if (current.kind === 'rename' && current.renameTo !== undefined) {
-            const stored = findSceneName(answer.scenes, current.renameTo);
-            const oldRemaining = findSceneName(answer.scenes, current.name);
+            // Shared with Scene Tabs: case-only renames confirm by stored spelling.
+            const stored = sceneRenameStoredName(answer.scenes, current.name, current.renameTo);
             pendingRef.current = null;
             setPending(null);
-            if (stored !== null && oldRemaining === null) {
+            if (stored !== null) {
               setProblem(null);
               renameActiveScene(documentLabel, current.name, stored);
               setRenaming(previous => (previous === current.name ? null : previous));
