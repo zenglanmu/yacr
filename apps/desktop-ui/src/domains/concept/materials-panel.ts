@@ -5,7 +5,8 @@
 // the real `MATERIAL ... NEW|COPY` builders for the toolbar, and the CSS face
 // colours for the preview cube. Nothing here writes the document or persists
 // state: the thumbnail preview mode is a session-only module value.
-import type { DocumentMaterial } from './materials.ts';
+import { materialEditCommands } from './materials.ts';
+import type { DocumentMaterial, MaterialDraft } from './materials.ts';
 import {
   builtinMaterialRows,
   duplicateMaterialName,
@@ -164,6 +165,72 @@ export function materialCubeFaces(
     opacity: 1 - transparency,
     textured: material.texture !== null,
   };
+}
+
+/**
+ * Whether a draft has the canonical texture key form the `MATERIAL ... TEXTURE`
+ * command accepts. The document texture library owns the actual key list; this
+ * only rejects values the command grammar could never accept.
+ */
+export function materialTextureKeyValid(value: string | null): boolean {
+  return value !== null && /^[0-9a-f]{32}\.(png|jpg)$/.test(value);
+}
+
+/** The opacity percent the Edit tab shows; 100 is opaque, 0 is transparent. */
+export function materialOpacityPercent(transparency: number): number {
+  const clamped = Number.isFinite(transparency)
+    ? Math.min(1, Math.max(0, transparency))
+    : 0;
+  return Math.round((1 - clamped) * 100);
+}
+
+/** A 0..1 transparency for an Edit-tab opacity percent, rounded to two decimals. */
+export function materialTransparencyFromOpacity(percent: number): number {
+  const clamped = Number.isFinite(percent)
+    ? Math.min(100, Math.max(0, percent))
+    : 100;
+  return Math.round(100 - clamped) / 100;
+}
+
+/** True only when the draft is valid and really differs from the current row. */
+export function materialEditHasChanges(
+  current: MaterialDraft,
+  draft: MaterialDraft,
+): boolean {
+  const commands = materialEditCommands(current, draft);
+  return commands !== null && commands.length > 0;
+}
+
+/**
+ * The official Edit-tab fields that have no document value behind them. They
+ * render as disabled controls, never as fabricated sliders or numbers.
+ */
+export type MaterialUnavailableField =
+  | 'image_size'
+  | 'colorize'
+  | 'reset_color'
+  | 'section_fill'
+  | 'metalness'
+  | 'roughness'
+  | 'invert'
+  | 'normal'
+  | 'ambient_occlusion';
+
+export const MATERIAL_UNAVAILABLE_FIELDS: readonly MaterialUnavailableField[] = Object.freeze([
+  'image_size',
+  'colorize',
+  'reset_color',
+  'section_fill',
+  'metalness',
+  'roughness',
+  'invert',
+  'normal',
+  'ambient_occlusion',
+]);
+
+/** The i18n key of one official-but-unavailable Edit field label. */
+export function materialUnavailableLabelKey(field: MaterialUnavailableField): string {
+  return `concept.materials.edit_unavailable.${field}`;
 }
 
 /** The three preview modes offered by the right-click/gear menu. */

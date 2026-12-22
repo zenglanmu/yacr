@@ -4,9 +4,10 @@
 // CSS-rendered cube preview, a 5-column thumbnail grid and a real source filter
 // (document rows, the frozen built-in palette, or the de-duplicated merge). A
 // tile click still dispatches the ordinary `PAINT <name>` command for the
-// current selection; the Edit tab keeps the real rename/colour/transparency/
-// texture fields and their `MATERIAL ...` commands. No document values are
-// fabricated and the thumbnail preview mode is session-only chrome state.
+// current selection; the Edit tab groups the real name/colour/opacity/texture
+// fields and their `MATERIAL ...` commands, with the official fields that have
+// no document value rendered as disabled rows. No values are fabricated and the
+// thumbnail preview mode is session-only chrome state.
 import React, { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { Icon } from '../../icons.tsx';
 import { useI18n, useShell } from '../../context.ts';
@@ -24,19 +25,24 @@ import {
   MATERIAL_PALETTE_SOURCES,
   MATERIAL_THUMBNAIL_MODES,
   materialCubeFaces,
+  materialOpacityPercent,
   materialPanelCopyCommand,
   materialPanelEntries,
   materialPanelNewCommand,
   materialSourceLabelKey,
+  materialTextureKeyValid,
   materialThumbnailModeLabelKey,
   materialThumbnailModeSnapshot,
   materialThumbnailShape,
+  materialTransparencyFromOpacity,
+  materialUnavailableLabelKey,
   setMaterialThumbnailMode,
   subscribeMaterialThumbnailMode,
 } from './materials-panel.ts';
 import type {
   MaterialCubeFaces,
   MaterialPaletteSource,
+  MaterialUnavailableField,
 } from './materials-panel.ts';
 import './concept-materials.css';
 
@@ -85,6 +91,64 @@ function renderCube(faces: MaterialCubeFaces, modifier: string) {
   );
 }
 
+interface OpacityFieldProps {
+  readonly percent: number;
+  readonly disabled: boolean;
+  readonly label: string;
+  readonly onCommit: (percent: number) => void;
+}
+
+/**
+ * The real opacity slider and percent field. The local text state lets the
+ * number field be cleared while typing; only a finite 0..100 value reaches the
+ * draft, and the draft's own change test decides whether anything is emitted.
+ */
+function MaterialOpacityField({ percent, disabled, label, onCommit }: OpacityFieldProps) {
+  const [text, setText] = useState(String(percent));
+  useEffect(() => {
+    setText(String(percent));
+  }, [percent]);
+  return (
+    <div className="concept-materialsPanel__group">
+      <span className="concept-materialsPanel__groupTitle">{label}</span>
+      <div className="concept-materialsPanel__opacityRow">
+        <input
+          type="range"
+          min={0}
+          max={100}
+          step={1}
+          value={percent}
+          disabled={disabled}
+          aria-label={label}
+          onChange={event => {
+            const next = Number(event.currentTarget.value);
+            setText(String(next));
+            onCommit(next);
+          }}
+        />
+        <input
+          type="number"
+          min={0}
+          max={100}
+          step={1}
+          value={text}
+          disabled={disabled}
+          aria-label={label}
+          onChange={event => {
+            const raw = event.currentTarget.value;
+            setText(raw);
+            if (raw.trim() === '') return;
+            const parsed = Number(raw);
+            if (!Number.isFinite(parsed)) return;
+            onCommit(Math.min(100, Math.max(0, Math.round(parsed))));
+          }}
+          onBlur={() => setText(String(percent))}
+        />
+      </div>
+    </div>
+  );
+}
+
 /**
  * The Materials panel.
  *
@@ -104,14 +168,18 @@ export function MaterialsBody() {
   const [tab, setTab] = useState<'select' | 'edit'>('select');
   const [paletteSource, setPaletteSource] = useState<MaterialPaletteSource>('document');
   const [selectedName, setSelectedName] = useState<string | null>(null);
-  const [editing, setEditing] = useState<string | null>(null);
-  const [editDraft, setEditDraft] = useState<MaterialDraft | null>(null);
+  const [editor, setEditor] = useState<
+    { readonly material: string; readonly draft: MaterialDraft } | null
+  >(null);
   const [modeMenu, setModeMenu] = useState<MenuAnchor | null>(null);
   const thumbnailMode = useSyncExternalStore(
     subscribeMaterialThumbnailMode,
     materialThumbnailModeSnapshot,
     materialThumbnailModeSnapshot,
   );
+  const available = shell.canCommand('PAINT');
+  const canEditMaterial = shell.canCommand('MATERIAL');
+  const canReadReport = shell.canCommand('MATERIALS');
 
   const documentMaterials = state.answer?.materials ?? NO_DOCUMENT_MATERIALS;
   const entries = useMemo(
@@ -126,26 +194,59 @@ export function MaterialsBody() {
     [documentMaterials],
   );
   const selectedEntry = entries.find(entry => entry.name === selectedName) ?? entries[0] ?? null;
-  const selectedFaces = selectedEntry === null ? null : materialCubeFaces(selectedEntry);
+  const material: DocumentMaterial | null = selectedEntry !== null
+    && selectedEntry.origin === 'document'
+    ? (documentMaterials.find(row => row.name === selectedEntry.name) ?? null)
+    : null;
+  const editDraft: MaterialDraft | null = material === null
+    ? null
+    : editor !== null && editor.material === material.name
+      ? editor.draft
+      : {
+          name: material.name,
+          color: material.color,
+          transparency: material.transparency,
+          texture: material.texture,
+        };
+  const previewEntry = tab === 'edit' && material !== null && editDraft !== null
+    ? {
+        ...material,
+        name: editDraft.name,
+        color: editDraft.color,
+        transparency: editDraft.transparency,
+        texture: editDraft.texture !== null && materialTextureKeyValid(editDraft.texture)
+          ? editDraft.texture
+          : null,
+      }
+    : selectedEntry;
+  const selectedFaces = previewEntry === null ? null : materialCubeFaces(previewEntry);
+  const textureValid = editDraft !== null && materialTextureKeyValid(editDraft.texture);
+  const saveCommands = material === null || editDraft === null
+    ? null
+    : materialEditCommands(material, editDraft);
+  const draftInvalid = material !== null && editDraft !== null && saveCommands === null;
+  const canSave = canEditMaterial && saveCommands !== null && saveCommands.length > 0;
+  const deleteCommand = material === null ? null : materialDeleteCommand(material.name);
+  const unavailable = t('concept.materials.edit_unavailable');
+  const nameDraft = tab === 'edit' && material !== null && editDraft !== null
+    ? editDraft
+    : null;
 
-  const beginEdit = (material: DocumentMaterial) => {
-    setPaletteSource('document');
-    setSelectedName(material.name);
-    setEditing(material.name);
-    setEditDraft({
-      name: material.name,
-      color: material.color,
-      transparency: material.transparency,
-      texture: material.texture,
-    });
+  const updateDraft = (next: MaterialDraft) => {
+    if (material === null) return;
+    setEditor({ material: material.name, draft: next });
   };
-  const commitEdit = (material: DocumentMaterial) => {
-    if (editDraft === null) return;
-    const commands = materialEditCommands(material, editDraft);
-    if (commands === null || commands.length === 0) return;
-    for (const command of commands) shell.runCommand(command);
-    setEditing(null);
-    setEditDraft(null);
+  const commitEdit = () => {
+    if (material === null || editDraft === null || saveCommands === null
+      || saveCommands.length === 0) return;
+    for (const command of saveCommands) shell.runCommand(command);
+    setSelectedName(editDraft.name.trim());
+    setEditor(null);
+  };
+  const removeSelectedMaterial = () => {
+    if (deleteCommand === null) return;
+    shell.runCommand(deleteCommand);
+    setEditor(null);
   };
 
   useEffect(() => {
@@ -194,13 +295,27 @@ export function MaterialsBody() {
     };
   }, [modeMenu]);
 
-  const available = shell.canCommand('PAINT');
-  const canEditMaterial = shell.canCommand('MATERIAL');
-  const canReadReport = shell.canCommand('MATERIALS');
   const newCommand = materialPanelNewCommand(knownNames);
   const copyCommand = selectedEntry === null
     ? null
     : materialPanelCopyCommand(selectedEntry.name, knownNames);
+
+  const switchTab = (next: 'select' | 'edit') => {
+    if (next !== tab) setEditor(null);
+    setTab(next);
+  };
+  const renderUnavailableCheck = (field: MaterialUnavailableField) => {
+    const label = t(materialUnavailableLabelKey(field));
+    return (
+      <label
+        className="concept-materialsPanel__checkRow concept-materialsPanel__checkRow--disabled"
+        title={unavailable}
+      >
+        <input type="checkbox" checked={false} readOnly disabled />
+        <span>{label}</span>
+      </label>
+    );
+  };
 
   const createMaterial = () => {
     if (newCommand === null) return;
@@ -215,6 +330,7 @@ export function MaterialsBody() {
   const paintSelected = () => {
     if (selectedEntry === null || !available) return;
     setSelectedName(selectedEntry.name);
+    setEditor(null);
     shell.runCommand(paintCommand(selectedEntry.name));
   };
 
@@ -245,10 +361,10 @@ export function MaterialsBody() {
         role="img"
         aria-label={t('concept.materials.panel.preview_label')}
       >
-        {selectedEntry !== null && selectedFaces !== null
+        {previewEntry !== null && selectedFaces !== null
           ? renderCube(selectedFaces, 'concept-materialsPanel__cube--preview')
           : null}
-        {selectedEntry !== null && selectedEntry.texture !== null ? (
+        {previewEntry !== null && previewEntry.texture !== null ? (
           <span
             className="concept-materialsPanel__textureBadge"
             title={t('concept.materials.panel.textured')}
@@ -263,9 +379,14 @@ export function MaterialsBody() {
         <input
           type="text"
           className="concept-materialsPanel__nameInput"
-          value={selectedEntry?.name ?? ''}
-          readOnly
-          aria-readonly="true"
+          value={nameDraft !== null ? nameDraft.name : (selectedEntry?.name ?? '')}
+          readOnly={nameDraft === null || !canEditMaterial}
+          aria-readonly={nameDraft === null || !canEditMaterial}
+          aria-label={t('concept.materials.edit_name')}
+          onChange={event => {
+            if (nameDraft === null || !canEditMaterial) return;
+            updateDraft({ ...nameDraft, name: event.currentTarget.value });
+          }}
         />
       </label>
 
@@ -275,7 +396,7 @@ export function MaterialsBody() {
           role="tab"
           aria-selected={tab === 'select'}
           className="concept-materialsPanel__tab"
-          onClick={() => setTab('select')}
+          onClick={() => switchTab('select')}
         >
           {t('concept.materials.select')}
         </button>
@@ -284,7 +405,7 @@ export function MaterialsBody() {
           role="tab"
           aria-selected={tab === 'edit'}
           className="concept-materialsPanel__tab"
-          onClick={() => setTab('edit')}
+          onClick={() => switchTab('edit')}
         >
           {t('concept.materials.edit')}
         </button>
@@ -414,6 +535,7 @@ export function MaterialsBody() {
                       disabled={!available}
                       onClick={() => {
                         setSelectedName(entry.name);
+                        setEditor(null);
                         shell.runCommand(paintCommand(entry.name));
                       }}
                     >
@@ -440,121 +562,192 @@ export function MaterialsBody() {
           aria-label={t('concept.materials.edit')}
         >
           {documentEmpty}
-          {documentMaterials.length > 0 ? (
-            <ul className="concept-material-edit-list">
-              {documentMaterials.map(material => (
-                <li key={material.name}>
-                  <div className="concept-material-edit__row">
-                    <span
-                      className="concept-material-edit__swatch"
-                      style={{ backgroundColor: material.color, opacity: 1 - material.transparency }}
-                      aria-hidden="true"
-                    />
-                    <span className="concept-material-edit__name" title={material.name}>{material.name}</span>
-                    <button
-                      type="button"
-                      className="concept-panel__action"
-                      disabled={!canEditMaterial}
-                      title={t('concept.materials.edit_named', { name: material.name })}
-                      onClick={() => beginEdit(material)}
-                    >
-                      {t('concept.materials.edit')}
-                    </button>
-                    <button
-                      type="button"
-                      className="concept-panel__action"
-                      disabled={materialDeleteCommand(material.name) === null || !canEditMaterial}
-                      title={t('concept.materials.delete_named', { name: material.name })}
-                      onClick={() => {
-                        const command = materialDeleteCommand(material.name);
-                        if (command !== null) shell.runCommand(command);
-                      }}
-                    >
-                      {t('concept.materials.delete')}
-                    </button>
-                  </div>
-                  {editing === material.name && editDraft !== null ? (
-                    <div className="concept-material-edit__form">
-                      <label className="concept-material-edit__field">
-                        <span>{t('concept.materials.edit_name')}</span>
-                        <input
-                          type="text"
-                          className="concept-scenes__name"
-                          value={editDraft.name}
-                          onChange={event => setEditDraft({
-                            ...editDraft,
-                            name: event.currentTarget.value,
-                          })}
-                        />
-                      </label>
-                      <label className="concept-material-edit__field">
-                        <span>{t('concept.materials.edit_color')}</span>
-                        <input
-                          type="color"
-                          value={editDraft.color}
-                          onChange={event => setEditDraft({
-                            ...editDraft,
-                            color: event.currentTarget.value,
-                          })}
-                        />
-                      </label>
-                      <label className="concept-material-edit__field">
-                        <span>{t('concept.materials.edit_transparency')}</span>
-                        <input
-                          type="number"
-                          min={0}
-                          max={1}
-                          step={0.05}
-                          className="concept-scenes__name"
-                          value={editDraft.transparency}
-                          onChange={event => setEditDraft({
-                            ...editDraft,
-                            transparency: Number(event.currentTarget.value),
-                          })}
-                        />
-                      </label>
-                      <label className="concept-material-edit__field">
-                        <span>{t('concept.materials.edit_texture')}</span>
-                        <input
-                          type="text"
-                          className="concept-scenes__name"
-                          value={editDraft.texture ?? ''}
-                          onChange={event => setEditDraft({
-                            ...editDraft,
-                            texture: event.currentTarget.value === ''
-                              ? null
-                              : event.currentTarget.value,
-                          })}
-                        />
-                      </label>
-                      <div className="concept-material-edit__actions">
-                        <button
-                          type="button"
-                          className="concept-panel__action"
-                          disabled={(() => {
-                            const commands = materialEditCommands(material, editDraft);
-                            return commands === null || commands.length === 0 || !canEditMaterial;
-                          })()}
-                          onClick={() => commitEdit(material)}
-                        >
-                          {t('concept.materials.edit_save')}
-                        </button>
-                        <button
-                          type="button"
-                          className="concept-panel__action"
-                          onClick={() => {
-                            setEditing(null);
-                            setEditDraft(null);
-                          }}
-                        >
-                          {t('concept.materials.edit_cancel')}
-                        </button>
-                      </div>
-                    </div>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
+          {documentLabel !== null && documentMaterials.length > 0 && material === null ? (
+            <p className="concept-materialsPanel__notice">
+              {t('concept.materials.edit_choose')}
+            </p>
+          ) : null}
+          {material !== null && editDraft !== null ? (
+            <div
+              className="concept-materialsPanel__form"
+              role="group"
+              aria-label={t('concept.materials.edit_named', { name: material.name })}
+            >
+              <div className="concept-materialsPanel__group">
+                <label
+                  className="concept-materialsPanel__checkRow"
+                  title={textureValid
+                    ? undefined
+                    : t('concept.materials.edit_use_texture_hint')}
+                >
+                  <input
+                    type="checkbox"
+                    checked={textureValid}
+                    disabled={!canEditMaterial || !textureValid}
+                    onChange={event => {
+                      if (editDraft === null || event.currentTarget.checked) return;
+                      updateDraft({ ...editDraft, texture: null });
+                    }}
+                  />
+                  <span>{t('concept.materials.edit_use_texture')}</span>
+                </label>
+                <input
+                  type="text"
+                  className="concept-materialsPanel__textureInput"
+                  value={editDraft.texture ?? ''}
+                  disabled={!canEditMaterial}
+                  spellCheck={false}
+                  aria-label={t('concept.materials.edit_texture')}
+                  aria-invalid={editDraft.texture !== null && !textureValid}
+                  title={t('concept.materials.edit_texture_hint')}
+                  onChange={event => {
+                    if (editDraft === null) return;
+                    const value = event.currentTarget.value.trim();
+                    updateDraft({
+                      ...editDraft,
+                      texture: value === '' ? null : value,
+                    });
+                  }}
+                />
+                <p className="concept-materialsPanel__hint">
+                  {t('concept.materials.edit_texture_hint')}
+                </p>
+                <div
+                  className="concept-materialsPanel__row concept-materialsPanel__row--disabled"
+                  title={unavailable}
+                >
+                  <span className="concept-materialsPanel__fieldLabel">
+                    {t(materialUnavailableLabelKey('image_size'))}
+                  </span>
+                  <input
+                    type="text"
+                    className="concept-materialsPanel__disabledField"
+                    value=""
+                    readOnly
+                    disabled
+                    aria-label={t(materialUnavailableLabelKey('image_size'))}
+                    title={unavailable}
+                  />
+                  <input
+                    type="text"
+                    className="concept-materialsPanel__disabledField"
+                    value=""
+                    readOnly
+                    disabled
+                    aria-label={t(materialUnavailableLabelKey('image_size'))}
+                    title={unavailable}
+                  />
+                </div>
+                <div
+                  className="concept-materialsPanel__row concept-materialsPanel__row--disabled"
+                  title={unavailable}
+                >
+                  {renderUnavailableCheck('colorize')}
+                  <button
+                    type="button"
+                    className="concept-panel__action"
+                    disabled
+                    title={unavailable}
+                  >
+                    {t(materialUnavailableLabelKey('reset_color'))}
+                  </button>
+                </div>
+              </div>
+
+              <div className="concept-materialsPanel__group">
+                <div className="concept-materialsPanel__row">
+                  <label
+                    htmlFor="concept-material-color"
+                    className="concept-materialsPanel__fieldLabel"
+                  >
+                    {t('concept.materials.edit_color')}
+                  </label>
+                  <input
+                    id="concept-material-color"
+                    type="color"
+                    className="concept-materialsPanel__color"
+                    value={editDraft.color}
+                    disabled={!canEditMaterial}
+                    aria-label={t('concept.materials.edit_color')}
+                    onChange={event => {
+                      if (editDraft === null) return;
+                      updateDraft({ ...editDraft, color: event.currentTarget.value });
+                    }}
+                  />
+                  <span className="concept-materialsPanel__colorValue">
+                    {editDraft.color}
+                  </span>
+                </div>
+              </div>
+
+              <MaterialOpacityField
+                key={material.name}
+                percent={materialOpacityPercent(editDraft.transparency)}
+                disabled={!canEditMaterial}
+                label={t('concept.materials.edit_opacity')}
+                onCommit={percent => {
+                  if (editDraft === null) return;
+                  updateDraft({
+                    ...editDraft,
+                    transparency: materialTransparencyFromOpacity(percent),
+                  });
+                }}
+              />
+
+              <div className="concept-materialsPanel__group">
+                <button
+                  type="button"
+                  className="concept-materialsPanel__disabledAction"
+                  disabled
+                  title={unavailable}
+                >
+                  {t(materialUnavailableLabelKey('section_fill'))}
+                </button>
+              </div>
+
+              <div className="concept-materialsPanel__group">
+                {renderUnavailableCheck('metalness')}
+                <div className="concept-materialsPanel__row">
+                  {renderUnavailableCheck('roughness')}
+                  {renderUnavailableCheck('invert')}
+                </div>
+                {renderUnavailableCheck('normal')}
+                {renderUnavailableCheck('ambient_occlusion')}
+              </div>
+
+              {draftInvalid ? (
+                <p className="concept-materialsPanel__invalid" role="alert">
+                  {t('concept.materials.edit_invalid')}
+                </p>
+              ) : null}
+
+              <div className="concept-materialsPanel__editActions">
+                <button
+                  type="button"
+                  className="concept-panel__action"
+                  disabled={!canSave}
+                  onClick={commitEdit}
+                >
+                  {t('concept.materials.edit_save')}
+                </button>
+                <button
+                  type="button"
+                  className="concept-panel__action"
+                  onClick={() => setEditor(null)}
+                >
+                  {t('concept.materials.edit_cancel')}
+                </button>
+                <button
+                  type="button"
+                  className="concept-panel__action"
+                  disabled={!canEditMaterial || deleteCommand === null}
+                  title={t('concept.materials.delete_named', { name: material.name })}
+                  onClick={removeSelectedMaterial}
+                >
+                  {t('concept.materials.delete')}
+                </button>
+              </div>
+            </div>
           ) : null}
         </div>
       )}

@@ -20,6 +20,18 @@
     "tileWidth": 38,
     "tileHeight": 42
   },
+  "edit": {
+    "groupBorderColor": "#d5d8dd",
+    "groupPaddingTop": 8,
+    "colorWidth": 44,
+    "colorHeight": 22,
+    "opacityNumberWidth": 56,
+    "disabledColor": "#9aa0a6",
+    "disabledBackground": "#f1f2f4",
+    "invalidColor": "#a33a2e",
+    "hintColor": "#5b6470",
+    "hintFontSize": 11
+  },
   "thumbnailModes": ["auto", "cube", "flat"],
   "defaultThumbnailMode": "cube"
 }

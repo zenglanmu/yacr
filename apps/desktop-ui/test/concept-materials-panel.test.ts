@@ -8,20 +8,29 @@ import { readFile } from 'node:fs/promises';
 import {
   MATERIAL_PALETTE_SOURCES,
   MATERIAL_THUMBNAIL_MODES,
+  MATERIAL_UNAVAILABLE_FIELDS,
   materialCubeFaces,
+  materialEditHasChanges,
+  materialOpacityPercent,
   materialPanelCopyCommand,
   materialPanelEntries,
   materialPanelNewCommand,
   materialSourceLabelKey,
+  materialTextureKeyValid,
   materialThumbnailModeLabelKey,
   materialThumbnailModeSnapshot,
   materialThumbnailShape,
+  materialTransparencyFromOpacity,
+  materialUnavailableLabelKey,
   resetMaterialThumbnailMode,
   setMaterialThumbnailMode,
   subscribeMaterialThumbnailMode,
   uniqueNewMaterialName,
 } from '../src/domains/concept/materials-panel.ts';
-import { BUILTIN_MATERIALS } from '../src/domains/concept/materials.ts';
+import {
+  BUILTIN_MATERIALS,
+  materialEditCommands,
+} from '../src/domains/concept/materials.ts';
 import { admitCommandText, setCommandCatalog } from '../src/commands/commands.ts';
 import { HOST_NAMES, readCatalog, readModule } from './helpers.ts';
 
@@ -164,6 +173,114 @@ test('the preview mode never persists and the helper module never writes the doc
   assert.doesNotMatch(code, /localStorage|sessionStorage|cad_command|cad_set_|invoke\(/);
 });
 
+test('the Edit tab accepts only canonical texture keys and maps opacity honestly', () => {
+  assert.equal(materialTextureKeyValid(KEY), true);
+  for (const bad of [
+    null,
+    '',
+    'not-a-key.png',
+    `/tmp/${KEY}`,
+    KEY.toUpperCase(),
+    KEY.replace('.png', '.jpeg'),
+    KEY.replace('.png', ''),
+  ]) {
+    assert.equal(materialTextureKeyValid(bad), false, String(bad));
+  }
+  assert.equal(materialOpacityPercent(0), 100);
+  assert.equal(materialOpacityPercent(0.6), 40);
+  assert.equal(materialOpacityPercent(-1), 100);
+  assert.equal(materialOpacityPercent(2), 0);
+  assert.equal(materialOpacityPercent(Number.NaN), 100);
+  assert.equal(materialTransparencyFromOpacity(100), 0);
+  assert.equal(materialTransparencyFromOpacity(40), 0.6);
+  assert.equal(materialTransparencyFromOpacity(-5), 1);
+  assert.equal(materialTransparencyFromOpacity(150), 0);
+  assert.equal(materialTransparencyFromOpacity(Number.NaN), 0);
+});
+
+test('the Edit draft fires no command when nothing changed and none when invalid', () => {
+  const current = { name: 'Red', color: '#b22222', transparency: 0, texture: null };
+  assert.equal(materialEditHasChanges(current, current), false);
+  assert.equal(materialEditHasChanges(current, { ...current, name: '  ' }), false);
+  assert.equal(materialEditHasChanges(current, { ...current, color: '#12345' }), false);
+  assert.equal(materialEditHasChanges(current, { ...current, transparency: 2 }), false);
+  assert.equal(materialEditHasChanges(current, { ...current, texture: 'bad.png' }), false);
+  assert.equal(materialEditHasChanges(current, { ...current, color: '#0a141e' }), true);
+  assert.equal(materialEditHasChanges(current, { ...current, transparency: 0.5 }), true);
+  assert.equal(materialEditHasChanges(current, { ...current, texture: KEY }), true);
+  assert.deepEqual(
+    materialEditCommands(current, { ...current, name: 'Dark Red', color: '#0a141e', transparency: 0.5 }),
+    [
+      'MATERIAL "Red" RENAME "Dark Red"',
+      'MATERIAL "Dark Red" COLOR 10 20 30',
+      'MATERIAL "Dark Red" TRANSPARENCY 0.5',
+    ],
+  );
+  assert.deepEqual(
+    materialEditCommands(current, { ...current, color: '#0a141e' }),
+    ['MATERIAL "Red" COLOR 10 20 30'],
+  );
+});
+
+test('the official Edit fields without a document value stay disabled and labelled', async () => {
+  const fields = [
+    'image_size', 'colorize', 'reset_color', 'section_fill', 'metalness',
+    'roughness', 'invert', 'normal', 'ambient_occlusion',
+  ];
+  assert.deepEqual([...MATERIAL_UNAVAILABLE_FIELDS], fields);
+  const zh = await readCatalog('zh-CN');
+  const en = await readCatalog('en');
+  for (const field of fields) {
+    const key = materialUnavailableLabelKey(field);
+    assert.match(key, /^concept\.materials\.edit_unavailable\./);
+    assert.equal(typeof zh[key], 'string', `zh missing ${key}`);
+    assert.equal(typeof en[key], 'string', `en missing ${key}`);
+    assert.ok(zh[key].length > 0 && en[key].length > 0, key);
+  }
+
+  const source = await readModule('domains/concept/MaterialsPanel.tsx');
+  // Real fields, grouped after the preview/name/tabs, in the reference order.
+  const previewAt = source.indexOf('concept-materialsPanel__preview');
+  const nameAt = source.indexOf('concept-materialsPanel__nameRow');
+  const tabsAt = source.indexOf('concept-materialsPanel__tabs');
+  const formAt = source.indexOf('concept-materialsPanel__form');
+  assert.ok(previewAt > 0, 'preview is drawn');
+  assert.ok(nameAt > previewAt, 'the name row follows the preview');
+  assert.ok(tabsAt > nameAt, 'the Select/Edit tabs follow the name row');
+  assert.ok(formAt > tabsAt, 'the Edit form follows the tabs');
+
+  assert.match(source, /materialOpacityPercent\(editDraft\.transparency\)/);
+  assert.match(source, /materialTransparencyFromOpacity\(percent\)/);
+  assert.match(source, /materialTextureKeyValid\(editDraft\.texture\)/);
+  assert.match(source, /const nameDraft = tab === 'edit'/);
+  assert.match(source, /readOnly=\{nameDraft === null \|\| !canEditMaterial\}/);
+  assert.match(source, /const previewEntry = tab === 'edit'/);
+  assert.match(source, /type="range"/);
+  assert.equal((source.match(/type="range"/g) ?? []).length, 1, 'only the real opacity slider');
+  assert.equal((source.match(/type="number"/g) ?? []).length, 1, 'only the real opacity percent field');
+  assert.match(source, /disabled=\{!canSave\}/);
+  assert.match(source, /saveCommands === null/);
+  assert.match(source, /role="alert"/);
+  assert.match(source, /state\.reason/);
+  assert.match(source, /disabled=\{!canEditMaterial \|\| deleteCommand === null\}/);
+
+  for (const field of fields) {
+    assert.ok(source.includes(`'${field}'`), `the unavailable field ${field} is rendered`);
+  }
+  assert.match(source, /renderUnavailableCheck = \(field: MaterialUnavailableField\)/);
+  assert.match(source, /<input type="checkbox" checked=\{false\} readOnly disabled \/>/);
+
+  const actionsAt = source.indexOf('concept-materialsPanel__editActions');
+  assert.ok(actionsAt > formAt, 'the save/cancel/delete actions close the form');
+  const beforeActions = source.slice(formAt, actionsAt);
+  assert.doesNotMatch(
+    beforeActions,
+    /runCommand|dispatch|MATERIAL\s+"/,
+    'the unavailable official groups neither dispatch nor print fake values',
+  );
+  assert.doesNotMatch(beforeActions, /value=\{\d/, 'no fabricated numeric values');
+});
+
 test('the Materials panel wires Select/Edit tabs and every real command path', async () => {
   const source = await readModule('domains/concept/MaterialsPanel.tsx');
   assert.match(source, /readMaterials\(invoke\)/);
@@ -186,7 +303,12 @@ test('the Materials panel wires Select/Edit tabs and every real command path', a
   assert.match(source, /setMaterialThumbnailMode\(option\)/);
   assert.match(source, /readOnly/);
   assert.doesNotMatch(source, /SketchUp|Trimble|2026/);
-  assert.doesNotMatch(source, /metallic|roughness|PBR/i, 'no invented PBR fields');
+  assert.doesNotMatch(source, /\bPBR\b/i, 'no invented PBR write path');
+  assert.doesNotMatch(
+    source,
+    /MATERIAL[^\n]*(?:METAL|ROUGH|NORMAL|OCCLUSION|SECTION)/,
+    'the unavailable official fields dispatch no materials command',
+  );
   assert.doesNotMatch(source, /[\u4e00-\u9fff]/, 'no hardcoded CJK copy');
 
   const tray = await readModule('domains/ui/tray-panels.tsx');
@@ -220,6 +342,16 @@ test('the panel stylesheet keeps the reference metrics, 5 columns and the blue s
   assert.ok(css.includes(`height: ${fixture.cube.previewHeight}px;`));
   assert.ok(css.includes(`width: ${fixture.cube.tileWidth}px;`));
   assert.ok(css.includes(`height: ${fixture.cube.tileHeight}px;`));
+  assert.ok(css.includes(`border-top: 1px solid ${fixture.edit.groupBorderColor};`));
+  assert.ok(css.includes(`padding-top: ${fixture.edit.groupPaddingTop}px;`));
+  assert.ok(css.includes(`width: ${fixture.edit.colorWidth}px;`));
+  assert.ok(css.includes(`height: ${fixture.edit.colorHeight}px;`));
+  assert.ok(css.includes(`width: ${fixture.edit.opacityNumberWidth}px;`));
+  assert.ok(css.includes(`color: ${fixture.edit.disabledColor};`));
+  assert.ok(css.includes(`background: ${fixture.edit.disabledBackground};`));
+  assert.ok(css.includes(`color: ${fixture.edit.invalidColor};`));
+  assert.ok(css.includes(`color: ${fixture.edit.hintColor};`));
+  assert.ok(css.includes(`font-size: ${fixture.edit.hintFontSize}px;`));
   assert.doesNotMatch(css, /url\(|data:image|SketchUp|Trimble/i, 'no copied reference image');
 
   // Every rule stays scoped under the concept tray body; nothing shared changes.
@@ -272,9 +404,8 @@ test('the new Materials copy is bilingual, user-facing and complete', async () =
     assert.equal(typeof zh[key], 'string', `zh missing ${key}`);
     assert.equal(typeof en[key], 'string', `en missing ${key}`);
   }
-  const banned = /SketchUp|Trimble|2026|未建模|尚未实现|pending|not implemented|\bADR\b|\bcontract\b|\bhost\b|宿主/;
-  for (const key of Object.keys(zh).filter(name => name.startsWith('concept.materials.panel.')
-    || name === 'concept.materials.empty')) {
+  const banned = /SketchUp|Trimble|2026|2027|未建模|尚未实现|pending|not implemented|\bstub\b|\bADR\b|\bcontract\b|\bhost\b|宿主/;
+  for (const key of Object.keys(zh).filter(name => name.startsWith('concept.materials.'))) {
     assert.equal(typeof en[key], 'string', `en missing ${key}`);
     assert.doesNotMatch(zh[key], banned, `zh-CN ${key}`);
     assert.doesNotMatch(en[key], banned, `en ${key}`);
@@ -285,7 +416,13 @@ test('the new Materials copy is bilingual, user-facing and complete', async () =
   for (const suffix of [
     'preview_label', 'toolbar', 'new', 'copy', 'preview_mode', 'mode_menu',
     'source_label', 'source.document', 'grid_label', 'textured',
+    'edit_use_texture', 'edit_use_texture_hint', 'edit_texture_hint',
+    'edit_opacity', 'edit_invalid', 'edit_choose', 'edit_unavailable',
   ]) {
-    assert.ok(combined.includes(`concept.materials.panel.${suffix}`), suffix);
+    assert.ok(
+      combined.includes(`concept.materials.panel.${suffix}`)
+        || combined.includes(`concept.materials.${suffix}`),
+      suffix,
+    );
   }
 });
