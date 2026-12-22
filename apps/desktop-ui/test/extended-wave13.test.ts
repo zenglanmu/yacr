@@ -53,9 +53,13 @@ test('reports, writes and refusals state their boundaries', async () => {
   for (const id of ['PSETUPIN', '-PSETUPIN']) {
     assert.match(en[`${labelSlug(id)}.hint`], /same drawing|same-drawing/i, id);
   }
-  for (const id of ['PLOTSTYLE', 'FIELD', 'SPELL', 'SUPERHATCH', 'ALIGNSPACE', 'VPSYNC', 'LAYTRANS']) {
+  for (const id of ['PLOTSTYLE', 'SPELL', 'SUPERHATCH', 'ALIGNSPACE', 'VPSYNC', 'LAYTRANS']) {
     assert.match(en[`${labelSlug(id)}.hint`], /Named refusal/i, id);
   }
+  // FIELD creates a real field-bearing MTEXT now: its hint describes the
+  // supported typed creation subset instead of a named refusal.
+  assert.doesNotMatch(en[`${labelSlug('FIELD')}.hint`], /Named refusal/i);
+  assert.match(en[`${labelSlug('FIELD')}.hint`], /FIELD/);
   // TABLE / -TABLE / TABLEDIT are implemented writes now: their hints describe
   // the real one-transaction behaviour, not a refusal.
   for (const id of ['TABLE', '-TABLE']) {

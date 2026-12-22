@@ -120,6 +120,11 @@ const CASE_PRESERVING_ARGUMENTS: Readonly<Record<string, (argument: string) => b
   // stay case-insensitive in the host parser.
   DIMSTYLE: () => true,
   '-DIMSTYLE': () => true,
+  // `FIELD <category> <name> [FORMAT <fmt>] AT x y [HEIGHT h]`: the AcVar
+  // property name and a date/format picture are content the host matches
+  // exactly (a `yyyy-MM-dd` picture is not the same as `YYYY-MM-DD`), while
+  // the category and option keywords are matched case-insensitively.
+  FIELD: () => true,
   MLEADERSTYLE: () => true,
   STYLE: () => true,
   '-STYLE': () => true,

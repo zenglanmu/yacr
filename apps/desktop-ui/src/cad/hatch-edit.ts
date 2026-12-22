@@ -247,7 +247,7 @@ export const HATCH_EDIT_ACTIONS = Object.freeze({
 export const HATCH_EDIT_FILL_SWITCH = Object.freeze({
   solid: 'HATCHEDIT SOLID',
   gradient: 'HATCHEDIT GRADIENT',
-]);
+});
 
 /**
  * The two typed association commands the dialog and the contextual ribbon
