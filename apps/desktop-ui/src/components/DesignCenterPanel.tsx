@@ -7,14 +7,17 @@
 // shows the drawing's real blocks, layers, linetypes, text styles and dimension
 // styles parsed from a temporary import. Selecting a block enables Insert (and
 // each block row offers the same action), which sends `ADCINSERT "<path>" BLOCK
-// "<name>"` through the one command funnel and refreshes the content index. No
-// thumbnail, no redefine, no non-block insert and no second window. History
-// lists the locations visited during this session only.
+// "<name>"` through the one command funnel and refreshes the content index.
+// Redefine (top and row actions) sends the same line with a trailing `REDEFINE`
+// and is enabled only when `cad_status.blocks` confirms a same-name block in the
+// current drawing; an older host without `blocks` stays disabled instead of
+// guessing a target. No thumbnail, no non-block insert and no second window.
+// History lists the locations visited during this session only.
 //
-// Redefine, Search and Favorites stay disabled with a short title, and the
-// Open Drawings tab is a disabled placeholder (one document). Host refusals are
-// shown verbatim: the panel never turns a failed read into an empty folder or
-// an empty content index.
+// Search and Favorites stay disabled with a short title, and the Open Drawings
+// tab is a disabled placeholder (one document). Host refusals are shown
+// verbatim: the panel never turns a failed read into an empty folder, an empty
+// content index or a fabricated redefine success.
 //
 // Non-modal chrome float like the Tool Palettes panel: no backdrop, no focus
 // trap, initial focus + Escape through the shared `useSurfacePanelFocus` hook,
@@ -29,12 +32,15 @@ import {
   DESIGN_CENTER_PENDING_ACTIONS,
   DESIGN_CENTER_TABS,
   designCenterContentTotal,
+  designCenterCurrentBlockExists,
+  designCenterCurrentBlockMemberCount,
   designCenterEntryKindKey,
   designCenterEntrySizeText,
   designCenterFlagText,
   designCenterHexColor,
   designCenterHistorySnapshot,
   designCenterInsertCommand,
+  designCenterRedefineCommand,
   joinDesignCenterPath,
   readDesignCenterContent,
   readDesignCenterFolder,
@@ -88,8 +94,19 @@ export function DesignCenterPanel({
   const [selectedBlock, setSelectedBlock] = useState<string | null>(null);
   const [inserting, setInserting] = useState(false);
   const [insertError, setInsertError] = useState('');
+  const [redefining, setRedefining] = useState(false);
+  const [redefineError, setRedefineError] = useState('');
+  const [redefineNoticeKey, setRedefineNoticeKey] = useState('');
   const insertWatch = useRef(false);
   const insertBaseline = useRef('');
+  const redefineWatch = useRef(false);
+  const redefineBaseline = useRef('');
+  const redefineStatusBaseline = useRef<{ status: unknown }>({ status: null });
+  const redefineTarget = useRef<{
+    readonly name: string;
+    readonly memberCount: number;
+    readonly baselineMembers: number | null;
+  } | null>(null);
   const history = useSyncExternalStore(
     subscribeDesignCenterHistory,
     designCenterHistorySnapshot,
@@ -103,6 +120,10 @@ export function DesignCenterPanel({
     setContentError('');
     setSelectedBlock(null);
     setInsertError('');
+    setRedefineError('');
+    setRedefineNoticeKey('');
+    redefineWatch.current = false;
+    redefineTarget.current = null;
   }
 
   async function load(rawPath: string): Promise<void> {
@@ -141,8 +162,14 @@ export function DesignCenterPanel({
       return;
     }
     setInputError(null);
-    if (!keepSelection) setSelectedBlock(null);
+    if (!keepSelection) {
+      setSelectedBlock(null);
+      redefineWatch.current = false;
+      redefineTarget.current = null;
+    }
     setInsertError('');
+    setRedefineError('');
+    setRedefineNoticeKey('');
     const seq = contentSeq.current + 1;
     contentSeq.current = seq;
     setSelectedPath(trimmed);
@@ -193,12 +220,15 @@ export function DesignCenterPanel({
    * from the next host status/command answer; nothing here fabricates success.
    */
   async function insertBlock(sourcePath: string, blockName: string): Promise<void> {
-    if (inserting || contentBusy) return;
+    if (inserting || redefining || contentBusy) return;
     const line = designCenterInsertCommand(sourcePath, blockName);
     if (line === null) {
       setInsertError(t('design_center.insert.invalid_name'));
       return;
     }
+    redefineWatch.current = false;
+    setRedefineError('');
+    setRedefineNoticeKey('');
     const status = shell.status as { readonly error?: unknown } | null;
     insertBaseline.current = status !== null && typeof status.error === 'string' ? status.error : '';
     insertWatch.current = true;
@@ -217,6 +247,50 @@ export function DesignCenterPanel({
     }
   }
 
+  /**
+   * Submit `ADCINSERT "<path>" BLOCK "<name>" REDEFINE` through the one command
+   * funnel and refresh the inspected content index with the selection kept. A
+   * host refusal is shown verbatim from the next host status/command answer;
+   * success is confirmed only when a fresh `cad_status.blocks` reports the
+   * target block with the source block's member count.
+   */
+  async function redefineBlock(
+    sourcePath: string,
+    blockName: string,
+    memberCount: number,
+  ): Promise<void> {
+    if (inserting || redefining || contentBusy) return;
+    const line = designCenterRedefineCommand(sourcePath, blockName);
+    if (line === null) {
+      setRedefineError(t('design_center.redefine.invalid_name'));
+      return;
+    }
+    const status = shell.status as { readonly error?: unknown } | null;
+    redefineBaseline.current = status !== null && typeof status.error === 'string' ? status.error : '';
+    redefineStatusBaseline.current.status = shell.status;
+    redefineTarget.current = {
+      name: blockName,
+      memberCount,
+      baselineMembers: designCenterCurrentBlockMemberCount(shell.status, blockName),
+    };
+    redefineWatch.current = true;
+    setInsertError('');
+    setRedefineError('');
+    setRedefineNoticeKey('');
+    setRedefining(true);
+    try {
+      await shell.submitCommand(line);
+      if (content !== null && content.path === sourcePath) {
+        await inspectContent(sourcePath, true);
+      }
+    } catch (reason) {
+      redefineWatch.current = false;
+      setRedefineError(reasonText(reason));
+    } finally {
+      setRedefining(false);
+    }
+  }
+
   useEffect(() => {
     if (!insertWatch.current) return;
     const status = shell.status as { readonly error?: unknown } | null;
@@ -229,6 +303,33 @@ export function DesignCenterPanel({
     if (current !== '' && current !== insertBaseline.current) {
       insertWatch.current = false;
       setInsertError(current);
+    }
+  }, [shell.status, shell.commandResult]);
+
+  useEffect(() => {
+    if (!redefineWatch.current) return;
+    const status = shell.status as { readonly error?: unknown } | null;
+    const statusError = status !== null && typeof status.error === 'string' ? status.error : '';
+    const result = shell.commandResult;
+    const resultError = result !== null && result !== undefined && result.kind === 'failed'
+      ? result.error
+      : '';
+    const current = statusError !== '' ? statusError : resultError;
+    if (current !== '' && current !== redefineBaseline.current) {
+      redefineWatch.current = false;
+      setRedefineNoticeKey('');
+      setRedefineError(current);
+      return;
+    }
+    const target = redefineTarget.current;
+    if (target !== null && shell.status !== redefineStatusBaseline.current.status) {
+      redefineWatch.current = false;
+      const members = designCenterCurrentBlockMemberCount(shell.status, target.name);
+      if (members !== null && members === target.memberCount
+        && target.baselineMembers !== null && target.baselineMembers !== target.memberCount) {
+        setRedefineError('');
+        setRedefineNoticeKey('design_center.redefine.succeeded');
+      }
     }
   }, [shell.status, shell.commandResult]);
 
@@ -284,9 +385,12 @@ export function DesignCenterPanel({
   const insertLine = content !== null && selectedBlock !== null
     ? designCenterInsertCommand(content.path, selectedBlock)
     : null;
+  const selectedBlockRow = content !== null && selectedBlock !== null
+    ? content.blocks.find(block => block.name === selectedBlock) ?? null
+    : null;
   const insertReady = contentPhase === 'ready' && content !== null && selectedBlock !== null
     && insertLine !== null;
-  const canInsert = insertReady && insertLine !== null && !inserting && !contentBusy
+  const canInsert = insertReady && insertLine !== null && !inserting && !redefining && !contentBusy
     && shell.canCommand(insertLine);
   const insertTitle: string = canInsert && insertLine !== null
     ? insertLine
@@ -297,6 +401,29 @@ export function DesignCenterPanel({
         : insertLine === null
           ? t('design_center.insert.invalid_name')
           : t('design_center.insert.unavailable');
+  const redefineLine = content !== null && selectedBlock !== null
+    ? designCenterRedefineCommand(content.path, selectedBlock)
+    : null;
+  const redefineTargetExists = selectedBlock === null
+    ? null
+    : designCenterCurrentBlockExists(shell.status, selectedBlock);
+  const redefineReady = contentPhase === 'ready' && content !== null && selectedBlock !== null
+    && selectedBlockRow !== null && redefineLine !== null && redefineTargetExists === true;
+  const canRedefine = redefineReady && redefineLine !== null && !inserting && !redefining
+    && !contentBusy && shell.canCommand(redefineLine);
+  const redefineTitle: string = canRedefine && redefineLine !== null
+    ? redefineLine
+    : contentPhase !== 'ready' || content === null
+      ? t('design_center.redefine.unavailable')
+      : selectedBlock === null
+        ? t('design_center.redefine.select_block')
+        : redefineLine === null
+          ? t('design_center.redefine.invalid_name')
+          : redefineTargetExists === null
+            ? t('design_center.redefine.target_unknown')
+            : redefineTargetExists === false
+              ? t('design_center.redefine.target_missing')
+              : t('design_center.redefine.unavailable');
 
   return (
     <aside
@@ -326,6 +453,20 @@ export function DesignCenterPanel({
             }}
           >
             {t('design_center.action.insert')}
+          </button>
+          <button
+            type="button"
+            className="design-center__action"
+            data-testid="design-center-redefine"
+            disabled={!canRedefine}
+            title={redefineTitle}
+            onClick={() => {
+              if (canRedefine && content !== null && selectedBlock !== null && selectedBlockRow !== null) {
+                void redefineBlock(content.path, selectedBlock, selectedBlockRow.memberCount);
+              }
+            }}
+          >
+            {t('design_center.action.redefine')}
           </button>
           {DESIGN_CENTER_PENDING_ACTIONS.map(action => (
             <button
@@ -524,10 +665,25 @@ export function DesignCenterPanel({
                   <p className="design-center__status" role="status">{t('design_center.insert.inserting')}</p>
                 ) : null}
 
+                {redefining ? (
+                  <p className="design-center__status" role="status">{t('design_center.redefine.redefining')}</p>
+                ) : null}
+
+                {redefineNoticeKey !== '' ? (
+                  <p className="design-center__status" role="status">{t(redefineNoticeKey)}</p>
+                ) : null}
+
                 {insertError !== '' ? (
                   <div className="design-center__error" role="alert" data-testid="design-center-insert-error">
                     <p>{t('design_center.insert.failed')}</p>
                     <pre className="design-center__reason">{insertError}</pre>
+                  </div>
+                ) : null}
+
+                {redefineError !== '' ? (
+                  <div className="design-center__error" role="alert" data-testid="design-center-redefine-error">
+                    <p>{t('design_center.redefine.failed')}</p>
+                    <pre className="design-center__reason">{redefineError}</pre>
                   </div>
                 ) : null}
 
@@ -573,8 +729,20 @@ export function DesignCenterPanel({
                               <tbody>
                                 {content.blocks.map((block, index) => {
                                   const rowLine = designCenterInsertCommand(content.path, block.name);
-                                  const canInsertRow = rowLine !== null && !inserting && !contentBusy
+                                  const canInsertRow = rowLine !== null && !inserting && !redefining && !contentBusy
                                     && shell.canCommand(rowLine);
+                                  const rowRedefineLine = designCenterRedefineCommand(content.path, block.name);
+                                  const rowTargetExists = designCenterCurrentBlockExists(shell.status, block.name);
+                                  const canRedefineRow = rowRedefineLine !== null && rowTargetExists === true
+                                    && !inserting && !redefining && !contentBusy
+                                    && shell.canCommand(rowRedefineLine);
+                                  const rowRedefineTitle = rowRedefineLine === null
+                                    ? t('design_center.redefine.invalid_name')
+                                    : rowTargetExists === null
+                                      ? t('design_center.redefine.target_unknown')
+                                      : rowTargetExists === false
+                                        ? t('design_center.redefine.target_missing')
+                                        : t('design_center.redefine.action');
                                   return (
                                   <tr key={`${block.name}:${index}`}>
                                     <th scope="row">
@@ -583,7 +751,14 @@ export function DesignCenterPanel({
                                         className={selectedBlock === block.name
                                           ? 'design-center__block is-selected'
                                           : 'design-center__block'}
-                                        onClick={() => { setSelectedBlock(block.name); setInsertError(''); }}
+                                        onClick={() => {
+                                          setSelectedBlock(block.name);
+                                          setInsertError('');
+                                          setRedefineError('');
+                                          setRedefineNoticeKey('');
+                                          redefineWatch.current = false;
+                                          redefineTarget.current = null;
+                                        }}
                                       >
                                         {block.name}
                                       </button>
@@ -600,6 +775,16 @@ export function DesignCenterPanel({
                                         onClick={() => { void insertBlock(content.path, block.name); }}
                                       >
                                         {t('design_center.action.insert')}
+                                      </Button>
+                                      <Button
+                                        type="button"
+                                        size="xs"
+                                        data-action="redefine"
+                                        disabled={!canRedefineRow}
+                                        title={rowRedefineTitle}
+                                        onClick={() => { void redefineBlock(content.path, block.name, block.memberCount); }}
+                                      >
+                                        {t('design_center.action.redefine')}
                                       </Button>
                                     </td>
                                   </tr>

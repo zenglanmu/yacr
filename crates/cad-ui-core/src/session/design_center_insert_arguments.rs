@@ -1,11 +1,15 @@
-//! The typed `ADCINSERT <path> <kind> <name>` line.
+//! The typed `ADCINSERT <path> <kind> <name> [REDEFINE]` line.
 //!
 //! `ADCINSERT` is a build extension command (not a vendor selector): the
 //! grammar is quote-aware so a path or block name with spaces is one token,
-//! exactly three tokens are required, and every token must be non-empty with no
-//! control character. `kind` is kept verbatim as typed so a non-`BLOCK` kind is
-//! refused by the application with `adcinsert.kind_unsupported` and zero writes.
-//! The session itself never touches the filesystem: the host strategy
+//! three tokens are required plus an optional fourth `REDEFINE` token
+//! (case-insensitive), and every token must be non-empty with no control
+//! character. `kind` is kept verbatim as typed so a non-`BLOCK` kind is refused
+//! by the application with `adcinsert.kind_unsupported` and zero writes. The
+//! trailing `REDEFINE` is parsed here into the payload's `redefine` flag; the
+//! application still requires the target block to exist for that form and
+//! refuses a missing target with zero writes. The session itself never touches
+//! the filesystem: the host strategy
 //! (`cad_host::HostResources::design_center_insert_source`) supplies the bounded
 //! source reader and a carrier without one answers `None`, which becomes
 //! `adcinsert.no-file-access` in the application.
@@ -19,26 +23,41 @@ use super::CadSession;
 /// The typed `ADCINSERT` selector.
 pub const ADCINSERT_SELECTOR: &str = "ADCINSERT";
 
-/// One parsed `ADCINSERT <path> <kind> <name>` request.
+/// One parsed `ADCINSERT <path> <kind> <name> [REDEFINE]` request.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DesignCenterInsertSpec {
     pub path: String,
     pub kind: String,
     pub name: String,
+    /// Whether the optional trailing `REDEFINE` token was present.
+    pub redefine: bool,
 }
 
-/// Parse `ADCINSERT <path> <kind> <name>` (quote-aware, exactly three tokens).
+/// Parse `ADCINSERT <path> <kind> <name> [REDEFINE]` (quote-aware, three tokens
+/// plus an optional trailing `REDEFINE`).
 ///
 /// Returns `None` for an unbalanced quote, a missing/extra token, an empty
-/// token or a control character. Semantics (drawing format, supported kind,
-/// existing block, source read and extraction) stay in the application layer.
+/// token, a fourth token other than `REDEFINE`, or a control character.
+/// Semantics (drawing format, supported kind, existing/missing block, source
+/// read and extraction) stay in the application layer.
 pub fn parse_design_center_insert_argument(argument: &str) -> Option<DesignCenterInsertSpec> {
     let tokens = split_quoted_tokens(argument.trim())?;
-    if tokens.len() != 3 {
-        return None;
-    }
+    let redefine = match tokens.len() {
+        3 => false,
+        4 => {
+            let flag = tokens[3].trim();
+            if flag.is_empty()
+                || flag.chars().any(char::is_control)
+                || !flag.eq_ignore_ascii_case("REDEFINE")
+            {
+                return None;
+            }
+            true
+        }
+        _ => return None,
+    };
     let mut parts = Vec::with_capacity(3);
-    for token in &tokens {
+    for token in &tokens[..3] {
         let trimmed = token.trim();
         if trimmed.is_empty() || trimmed.chars().any(char::is_control) {
             return None;
@@ -50,21 +69,22 @@ pub fn parse_design_center_insert_argument(argument: &str) -> Option<DesignCente
         path: parts.next()?,
         kind: parts.next()?,
         name: parts.next()?,
+        redefine,
     })
 }
 
 /// The stable refusal for an `ADCINSERT` argument outside the grammar.
 pub fn invalid_design_center_insert_argument_reason(text: &str) -> String {
     format!(
-        "adcinsert.invalid_argument: ADCINSERT takes <path> <kind> <name> as exactly three \
-         non-empty tokens (quote a path or name containing spaces); got `{}`. Nothing was \
-         changed.",
+        "adcinsert.invalid_argument: ADCINSERT takes <path> <kind> <name> with an optional \
+         trailing REDEFINE as three or four non-empty tokens (quote a path or name containing \
+         spaces); got `{}`. Nothing was changed.",
         text.trim()
     )
 }
 
 impl CadSession {
-    /// Apply one typed `ADCINSERT <path> <kind> <name>` line.
+    /// Apply one typed `ADCINSERT <path> <kind> <name> [REDEFINE]` line.
     pub(super) fn design_center_insert_argument(
         &self,
         argument: &str,
@@ -78,6 +98,7 @@ impl CadSession {
             path: spec.path,
             kind: spec.kind,
             name: spec.name,
+            redefine: spec.redefine,
             source,
         });
         self.core.record_command(ADCINSERT_SELECTOR);
@@ -111,6 +132,46 @@ mod tests {
         assert_eq!(spec.path, "/work/My Drawings/plan.dwg");
         assert_eq!(spec.kind, "BLOCK");
         assert_eq!(spec.name, "TITLE BLOCK");
+        assert!(!spec.redefine, "three tokens keep the insert form");
+    }
+
+    #[test]
+    fn adcinsert_parses_the_optional_redefine_token() {
+        let spec = parse_design_center_insert_argument(
+            r#""/work/My Drawings/plan.dwg" BLOCK "TITLE BLOCK" REDEFINE"#,
+        )
+        .expect("valid redefine line");
+        assert_eq!(spec.path, "/work/My Drawings/plan.dwg");
+        assert_eq!(spec.kind, "BLOCK");
+        assert_eq!(spec.name, "TITLE BLOCK");
+        assert!(spec.redefine);
+
+        // The flag is recognised case-insensitively and a block actually named
+        // `REDEFINE` still works in the three-token insert form.
+        let lower = parse_design_center_insert_argument("/work/plan.dwg BLOCK TITLE redefine")
+            .expect("lower-case flag");
+        assert!(lower.redefine);
+        assert_eq!(lower.name, "TITLE");
+        let named = parse_design_center_insert_argument("/work/plan.dwg BLOCK REDEFINE")
+            .expect("block named REDEFINE");
+        assert!(!named.redefine, "three tokens are the insert form");
+        assert_eq!(named.name, "REDEFINE");
+    }
+
+    #[test]
+    fn adcinsert_refuses_a_fourth_token_that_is_not_redefine() {
+        for line in [
+            "/work/plan.dwg BLOCK TITLE EXTRA",
+            "/work/plan.dwg BLOCK TITLE REDEFINED",
+            "/work/plan.dwg BLOCK TITLE REDEFINE EXTRA",
+            "/work/plan.dwg BLOCK TITLE REDEFINE REDEFINE",
+            "/work/plan.dwg BLOCK TITLE \"REDEFINE\nX\"",
+        ] {
+            assert!(
+                parse_design_center_insert_argument(line).is_none(),
+                "{line:?} must be outside the grammar"
+            );
+        }
     }
 
     #[test]
@@ -126,6 +187,7 @@ mod tests {
             "",
             "/work/plan.dwg BLOCK",
             "/work/plan.dwg BLOCK TITLE EXTRA",
+            "/work/plan.dwg BLOCK TITLE REDEFINE EXTRA",
             "/work/plan.dwg \"BLOCK TITLE",
             "/work/plan.dwg BLOCK \"\"",
             "/work/plan.dwg BLOCK \"bad\nname\"",

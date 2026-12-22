@@ -1,4 +1,5 @@
-//! Payload and host file-source contract for `ADCINSERT <path> <kind> <name>`.
+//! Payload and host file-source contract for `ADCINSERT <path> <kind> <name>
+//! [REDEFINE]`.
 //!
 //! The typed line is parsed in `cad-ui-core`, which cannot touch the
 //! filesystem. The host strategy (`cad_host::HostResources::design_center_insert_source`)
@@ -48,7 +49,10 @@ pub trait DesignCenterFileSource: Send + Sync {
 ///
 /// `kind` is kept verbatim as typed so a non-`BLOCK` kind is refused by the
 /// application with the stable `adcinsert.kind_unsupported` reason and zero
-/// writes; the session only enforces the quote-aware token shape.
+/// writes; the session only enforces the quote-aware token shape. `redefine`
+/// is set when the optional trailing `REDEFINE` token was present: the target
+/// block must then already exist in the current drawing and its members are
+/// replaced in place.
 #[derive(Clone)]
 pub struct DesignCenterInsertCommand {
     /// User-named source drawing path (as typed).
@@ -57,6 +61,9 @@ pub struct DesignCenterInsertCommand {
     pub kind: String,
     /// Source definition name as typed.
     pub name: String,
+    /// `true` for the trailing `REDEFINE` form (update an existing block in
+    /// place); `false` copies the block under a new definition.
+    pub redefine: bool,
     /// Host-supplied file source, or `None` when this carrier has no filesystem.
     pub source: Option<Arc<dyn DesignCenterFileSource>>,
 }

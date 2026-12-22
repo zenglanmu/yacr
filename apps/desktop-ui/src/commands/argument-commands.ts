@@ -810,9 +810,10 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
    * Appended last so no shipped row moves.
    */
   ...DASH_XREF_ARGUMENT_COMMANDS,
-  // `ADCINSERT <path> <kind> <name>`: copy one source block definition and its
-  // dependencies into the current drawing (quote-aware; the host refuses a
-  // non-`BLOCK` kind by name). The typed path/name keep their case through
+  // `ADCINSERT <path> <kind> <name> [REDEFINE]`: copy one source block
+  // definition and its dependencies into the current drawing, or redefine an
+  // existing block with the trailing `REDEFINE` (quote-aware; the host refuses
+  // a non-`BLOCK` kind by name). The typed path/name keep their case through
   // `CASE_PRESERVING_ARGUMENTS`.
   ...DESIGN_CENTER_INSERT_ARGUMENT_COMMANDS,
   /**

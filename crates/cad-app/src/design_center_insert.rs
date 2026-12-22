@@ -1,28 +1,37 @@
-//! `ADCINSERT <path> <kind> <name>`: copy one source block and its dependencies
-//! into the current drawing.
+//! `ADCINSERT <path> BLOCK <name> [REDEFINE]`: copy one source block and its
+//! dependencies into the current drawing, or redefine an existing block in
+//! place when the trailing `REDEFINE` token is present.
 //!
 //! The typed line is parsed in `cad-ui-core`, which carries the host file source
 //! in the payload (the session never touches the filesystem). This handler:
 //!
 //! 1. validates the typed shape and refuses a non-`BLOCK` kind
-//!    (`adcinsert.kind_unsupported`), a name that already exists in the current
-//!    drawing (`adcinsert.block_exists`), a carrier without a file source
-//!    (`adcinsert.no-file-access`) and unreadable/oversized source bytes with
-//!    stable `adcinsert.*` codes — all before touching the drawing;
+//!    (`adcinsert.kind_unsupported`), an insert name that already exists in the
+//!    current drawing (`adcinsert.block_exists`), a missing redefine target
+//!    (`adcinsert.block_missing`), an unsupported redefine target (dynamic,
+//!    anonymous or xref-dependent; `adcinsert.block_unsupported`), a carrier
+//!    without a file source (`adcinsert.no-file-access`) and
+//!    unreadable/oversized source bytes with stable `adcinsert.*` codes — all
+//!    before touching the drawing;
 //! 2. reads the source bytes through the payload's [`DesignCenterFileSource`] and
 //!    asks the connector for the neutral block bundle (block definitions, nested
 //!    blocks, layers, linetypes, text styles and dimension styles);
 //! 3. builds a candidate copy of the current database: same-name local table rows
 //!    are reused (reported as `adcinsert.dependency_reused`), missing rows are
 //!    created, every copied block gets a fresh id, every member entity gets a
-//!    fresh entity id and every layer/style/block reference is remapped;
+//!    fresh entity id and every layer/style/block reference is remapped. For
+//!    `REDEFINE`, the target block keeps its **BlockId** and stored name:
+//!    its old members are deleted and the copied members are installed in its
+//!    space, the base point becomes the source base point, and nested blocks that
+//!    do not exist locally are created with fresh ids (a same-name nested block
+//!    is refused with `adcinsert.block_exists` instead of silently reused);
 //! 4. commits the whole candidate in **one combined write** (one revision, one
-//!    `ChangeSet` whose scope covers the new blocks/tables/entities, one undo
-//!    step) and only then replaces the open document.
+//!    `ChangeSet` whose scope covers the new/changed blocks/tables/entities, one
+//!    undo step) and only then replaces the open document.
 //!
 //! Refusals after the first mutation attempt still write nothing: all candidate
-//! work happens on a clone that is dropped on error. `Redefine` and non-`BLOCK`
-//! kinds stay unsupported.
+//! work happens on a clone that is dropped on error. Non-`BLOCK` kinds stay
+//! unsupported.
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
@@ -31,7 +40,9 @@ use std::sync::Arc;
 use super::*;
 use crate::app_drawing::next_transaction_id;
 use crate::app_utility::document_drawing;
-use crate::command_payload::DesignCenterInsertCommand;
+use cad_connector_acadrust::design_center_insert::{
+    DesignCenterBlockBundle, DesignCenterBlockCopy,
+};
 use cad_db::{
     BlockDefinition, BlockMetadata, BlockPatch, BlockRow, DbEntity, DbObject, DimStyle,
     EntityDisplayState, LayerPatch, LayerRow, LineType, LinetypePatch, Style, StyleAttributes,
@@ -43,9 +54,26 @@ use cad_domain::{
 };
 use cad_history::{DrawingPatch, DrawingUndoRecord};
 
+/// The rows copied for one bundle's dependencies plus the maps that remap the
+/// copied members onto them.
+pub(crate) struct CopiedDependencies {
+    pub(crate) layer_map: HashMap<LayerId, LayerId>,
+    pub(crate) style_map: HashMap<StyleId, StyleId>,
+    pub(crate) layer_changes: Vec<(LayerId, Option<LayerRow>)>,
+    pub(crate) layer_patches: Vec<LayerPatch>,
+    pub(crate) linetype_changes: Vec<(LinetypeId, Option<LineType>)>,
+    pub(crate) linetype_patches: Vec<LinetypePatch>,
+    pub(crate) style_changes: Vec<(StyleId, Option<Style>)>,
+    pub(crate) style_attribute_changes: Vec<(StyleId, Option<StyleAttributes>)>,
+    pub(crate) style_patches: Vec<StylePatch>,
+    pub(crate) dim_style_changes: Vec<(DimStyleId, Option<DimStyle>)>,
+    pub(crate) dim_style_patches: Vec<cad_db::DimStylePatch>,
+}
+
 impl Application {
-    /// `ADCINSERT <path> <kind> <name>`: copy one ordinary block definition and
-    /// its dependencies into the current drawing in one transaction.
+    /// `ADCINSERT <path> <kind> <name> [REDEFINE]`: copy one ordinary block
+    /// definition and its dependencies into the current drawing in one
+    /// transaction, or redefine an existing block definition in place.
     pub(crate) fn design_center_insert(
         &mut self,
         _session: &mut SessionState,
@@ -116,17 +144,31 @@ impl Application {
             )));
         }
         let drawing = document_drawing(self, command)?.as_ref().clone();
-        if let Some(existing) = drawing.block_by_name(name) {
-            let existing_name = drawing
-                .block_metadata(existing.id)
-                .map(|metadata| metadata.name.clone())
-                .unwrap_or_else(|| name.to_string());
-            return Err(CadError::InvalidInput(format!(
-                "adcinsert.block_exists: this drawing already has a block named '{existing_name}' \
-                 (id {}); redefine is not supported in this build",
-                existing.id.0
-            )));
-        }
+        let redefine_target = if payload.redefine {
+            let existing = drawing.block_by_name(name).ok_or_else(|| {
+                CadError::InvalidInput(format!(
+                    "adcinsert.block_missing: this drawing has no block named '{name}'; REDEFINE \
+                     needs an existing block definition"
+                ))
+            })?;
+            let target_id = existing.id;
+            let target_name = validate_redefine_target(&drawing, target_id)?;
+            Some((target_id, target_name))
+        } else {
+            if let Some(existing) = drawing.block_by_name(name) {
+                let existing_name = drawing
+                    .block_metadata(existing.id)
+                    .map(|metadata| metadata.name.clone())
+                    .unwrap_or_else(|| name.to_string());
+                return Err(CadError::InvalidInput(format!(
+                    "adcinsert.block_exists: this drawing already has a block named \
+                     '{existing_name}' (id {}); use REDEFINE to update an existing block \
+                     definition",
+                    existing.id.0
+                )));
+            }
+            None
+        };
         let Some(source) = payload.source.as_ref() else {
             return Err(CadError::InvalidInput(
                 "adcinsert.no-file-access: this host has no user-named drawing file source; the \
@@ -170,14 +212,24 @@ impl Application {
             path, &bytes, name,
         )
         .map_err(CadError::InvalidInput)?;
-        self.merge_design_center_bundle(command, &drawing, &bundle, path)
+        match redefine_target {
+            Some((target_id, target_name)) => self.merge_design_center_redefine(
+                command,
+                &drawing,
+                &bundle,
+                path,
+                target_id,
+                &target_name,
+            ),
+            None => self.merge_design_center_bundle(command, &drawing, &bundle, path),
+        }
     }
 
     fn merge_design_center_bundle(
         &mut self,
         command: &Command,
         drawing: &DrawingDatabase,
-        bundle: &cad_connector_acadrust::design_center_insert::DesignCenterBlockBundle,
+        bundle: &DesignCenterBlockBundle,
         source_path: &str,
     ) -> CadResult<CommandOutcome> {
         let mut candidate = drawing.clone();
@@ -189,154 +241,17 @@ impl Application {
             if let Some(existing) = candidate.block_by_name(&block.name) {
                 return Err(CadError::InvalidInput(format!(
                     "adcinsert.block_exists: this drawing already has a block named '{}' (id \
-                     {}); redefine is not supported in this build",
+                     {}); inserting does not replace an existing block definition",
                     block.name, existing.id.0
                 )));
             }
         }
 
-        // ---- Layers -----------------------------------------------------
-        let mut layer_map: HashMap<LayerId, LayerId> = HashMap::new();
-        let mut layers_by_name: HashMap<String, LayerId> = candidate
-            .layers()
-            .map(|layer| (layer.name.trim().to_lowercase(), layer.id))
-            .collect();
-        let mut next_layer = candidate.next_layer_id().0;
-        let mut layer_changes: Vec<(LayerId, Option<LayerRow>)> = Vec::new();
-        let mut layer_patches: Vec<LayerPatch> = Vec::new();
-        for row in &bundle.dependencies.layers {
-            let source_id = row.layer.id;
-            let key = row.layer.name.trim().to_lowercase();
-            if let Some(existing) = layers_by_name.get(&key).copied() {
-                layer_map.insert(source_id, existing);
-                diagnostics.push(Diagnostic {
-                    object: None,
-                    code: "adcinsert.dependency_reused".into(),
-                    message: format!(
-                        "ADCINSERT: layer '{}' already exists in the current drawing and was reused",
-                        row.layer.name
-                    ),
-                });
-            } else {
-                let id = LayerId(next_layer);
-                next_layer = next_layer.saturating_add(1);
-                let mut new_row = row.clone();
-                new_row.layer.id = id;
-                new_row.layer.visible = !(new_row.attributes.off || new_row.attributes.frozen);
-                layer_map.insert(source_id, id);
-                layers_by_name.insert(key, id);
-                layer_changes.push((id, Some(new_row.clone())));
-                layer_patches.push(LayerPatch {
-                    id,
-                    before: None,
-                    after: Some(new_row),
-                });
-            }
-        }
-
-        // ---- Linetypes --------------------------------------------------
-        let mut linetypes_by_name: HashMap<String, LinetypeId> = candidate
-            .linetypes()
-            .map(|linetype| (linetype.name.trim().to_lowercase(), linetype.id))
-            .collect();
-        let mut linetype_changes: Vec<(LinetypeId, Option<LineType>)> = Vec::new();
-        let mut linetype_patches: Vec<LinetypePatch> = Vec::new();
-        for row in &bundle.dependencies.linetypes {
-            let key = row.name.trim().to_lowercase();
-            if let std::collections::hash_map::Entry::Vacant(entry) = linetypes_by_name.entry(key) {
-                let id = candidate.allocate_linetype_id();
-                let mut new_row = row.clone();
-                new_row.id = id;
-                entry.insert(id);
-                linetype_changes.push((id, Some(new_row.clone())));
-                linetype_patches.push(LinetypePatch {
-                    id,
-                    before: None,
-                    after: Some(new_row),
-                });
-            } else {
-                diagnostics.push(Diagnostic {
-                    object: None,
-                    code: "adcinsert.dependency_reused".into(),
-                    message: format!(
-                        "ADCINSERT: linetype '{}' already exists in the current drawing and was \
-                         reused",
-                        row.name
-                    ),
-                });
-            }
-        }
-
-        // ---- Text styles ------------------------------------------------
-        let mut style_map: HashMap<StyleId, StyleId> = HashMap::new();
-        let mut next_style = candidate.next_style_id().0;
-        let mut style_changes: Vec<(StyleId, Option<Style>)> = Vec::new();
-        let mut style_attribute_changes: Vec<(StyleId, Option<StyleAttributes>)> = Vec::new();
-        let mut style_patches: Vec<StylePatch> = Vec::new();
-        for copy in &bundle.dependencies.text_styles {
-            let source_id = copy.style.id;
-            if let Some(existing) = candidate.style_by_name(&copy.style.name) {
-                style_map.insert(source_id, existing.id);
-                diagnostics.push(Diagnostic {
-                    object: None,
-                    code: "adcinsert.dependency_reused".into(),
-                    message: format!(
-                        "ADCINSERT: text style '{}' already exists in the current drawing and was \
-                         reused",
-                        copy.style.name
-                    ),
-                });
-            } else {
-                let id = StyleId(next_style);
-                next_style = next_style.saturating_add(1);
-                let mut new_style = copy.style.clone();
-                new_style.id = id;
-                let attributes = copy.attributes.clone();
-                style_map.insert(source_id, id);
-                style_changes.push((id, Some(new_style.clone())));
-                if let Some(attributes) = &attributes {
-                    style_attribute_changes.push((id, Some(attributes.clone())));
-                }
-                style_patches.push(StylePatch {
-                    id,
-                    before: None,
-                    after: Some(new_style),
-                    attributes: StyleAttributesPatch {
-                        before: None,
-                        after: attributes,
-                    },
-                });
-            }
-        }
-
-        // ---- Dimension styles -------------------------------------------
-        let mut next_dim_style = candidate.next_dim_style_id().0;
-        let mut dim_style_changes: Vec<(DimStyleId, Option<DimStyle>)> = Vec::new();
-        let mut dim_style_patches: Vec<cad_db::DimStylePatch> = Vec::new();
-        for row in &bundle.dependencies.dim_styles {
-            if let Some(_existing) = candidate.dim_style_by_name(&row.name) {
-                diagnostics.push(Diagnostic {
-                    object: None,
-                    code: "adcinsert.dependency_reused".into(),
-                    message: format!(
-                        "ADCINSERT: dimension style '{}' already exists in the current drawing and \
-                         was reused",
-                        row.name
-                    ),
-                });
-            } else {
-                let id = DimStyleId(next_dim_style);
-                next_dim_style = next_dim_style.saturating_add(1);
-                let mut new_row = row.clone();
-                new_row.id = id;
-                dim_style_changes.push((id, Some(new_row.clone())));
-                dim_style_patches.push(cad_db::DimStylePatch {
-                    id,
-                    before: None,
-                    after: Some(new_row),
-                });
-            }
-        }
+        let deps = merge_design_center_dependencies(&mut candidate, bundle, &mut diagnostics);
+        let layer_count = deps.layer_changes.len();
+        let linetype_count = deps.linetype_changes.len();
+        let style_count = deps.style_changes.len();
+        let dim_style_count = deps.dim_style_changes.len();
 
         // ---- Blocks and member entities ---------------------------------
         let mut block_map: HashMap<BlockId, BlockId> = HashMap::new();
@@ -350,7 +265,6 @@ impl Application {
         let mut entity_patches: Vec<DrawingPatch> = Vec::new();
         let mut display_changes: Vec<(EntityId, Option<EntityDisplayState>)> = Vec::new();
         let mut objects: Vec<ObjectId> = Vec::new();
-        let mut copied_entity_count = 0usize;
 
         for block in &bundle.blocks {
             let target_block = *block_map.get(&block.source_id).ok_or_else(|| {
@@ -359,57 +273,17 @@ impl Application {
                     block.source_id
                 ))
             })?;
-            let source_states: BTreeMap<EntityId, EntityDisplayState> =
-                block.display_states.iter().cloned().collect();
-            let mut ordered: Vec<(&DbEntity, EntityId)> = Vec::with_capacity(block.members.len());
-            for member in &block.members {
-                ordered.push((member, candidate.allocate_entity_id()));
-            }
-            ordered.sort_by_key(|(member, target)| (member.draw_order, target.0));
-            let mut target_members = Vec::with_capacity(ordered.len());
-            for (member, target_id) in ordered {
-                let layer = *layer_map.get(&member.layer).ok_or_else(|| {
-                    CadError::InvalidInput(format!(
-                        "adcinsert.dependency_missing: layer {} referenced by block '{}' was not \
-                         copied",
-                        member.layer.0, block.name
-                    ))
-                })?;
-                let geometry =
-                    remap_copied_geometry(&member.geometry, &block_map, &style_map, &layer_map)?;
-                let new_entity = DbEntity {
-                    object: DbObject {
-                        id: ObjectId(target_id.0),
-                        type_key: member.object.type_key.clone(),
-                        revision: member.object.revision,
-                        source_handle: member.object.source_handle.clone(),
-                    },
-                    id: target_id,
-                    layer,
-                    space: SpaceId::Block(target_block),
-                    geometry,
-                    draw_order: member.draw_order,
-                };
-                let state = source_states
-                    .get(&member.id)
-                    .map(|state| EntityDisplayState {
-                        attributes: state.attributes.clone(),
-                        visibility: Default::default(),
-                    })
-                    .unwrap_or_default();
-                entity_changes.push((target_id, Some(new_entity.clone())));
-                display_changes.push((target_id, Some(state.clone())));
-                entity_patches.push(DrawingPatch {
-                    id: target_id,
-                    before: None,
-                    after: Some(new_entity),
-                    before_state: None,
-                    after_state: Some(state),
-                });
-                target_members.push(target_id);
-                objects.push(ObjectId(target_id.0));
-                copied_entity_count += 1;
-            }
+            let target_members = copy_design_center_block_members(
+                &mut candidate,
+                block,
+                target_block,
+                &deps,
+                &block_map,
+                &mut entity_changes,
+                &mut display_changes,
+                &mut entity_patches,
+                &mut objects,
+            )?;
             let row = BlockRow {
                 definition: BlockDefinition {
                     id: target_block,
@@ -428,65 +302,31 @@ impl Application {
                 after: Some(row),
             });
         }
+        let copied_entity_count = objects.len();
 
         // ---- One combined write (one revision / ChangeSet / undo) --------
-        let label = "ADCINSERT";
-        let transaction = next_transaction_id();
-        let style_table = StyleTableChanges {
-            styles: &style_changes,
-            style_attributes: &style_attribute_changes,
-            dim_styles: &dim_style_changes,
-            mleader_styles: &[],
-        };
-        let change_set = candidate
-            .apply_drawing_changes_with_blocks_display_layers_layouts_styles_and_linetypes(
-                label,
-                transaction,
-                &block_changes,
-                entity_changes,
-                &display_changes,
-                &layer_changes,
-                &[],
-                style_table,
-                &linetype_changes,
-            )?;
-        let record = DrawingUndoRecord {
-            transaction,
-            label: label.to_string(),
-            patches: entity_patches,
+        let change_set = self.commit_design_center_write(
+            command,
+            candidate,
+            block_changes,
+            entity_changes,
+            display_changes,
+            entity_patches,
             block_patches,
-            layer_patches,
-            layout_patches: Vec::new(),
-            style_patches,
-            dim_style_patches,
-            mleader_style_patches: Vec::new(),
-            merge_key: None,
-        };
-        self.history
-            .entry(command.document)
-            .or_default()
-            .record_drawing_with_linetypes(record, linetype_patches)?;
-        let document = self
-            .workspace
-            .documents
-            .get_mut(&command.document)
-            .ok_or_else(|| CadError::InvalidInput("document not open".into()))?;
-        document.drawing = Arc::new(candidate);
+            deps,
+        )?;
 
         diagnostics.push(Diagnostic {
             object: None,
             code: "adcinsert.summary".into(),
             message: format!(
-                "ADCINSERT: copied block '{}' from '{source_path}': {} block(s), {copied_entity_count} \
-                 member entity row(s), {} layer(s), {} linetype(s), {} text style(s), {} dimension \
-                 style(s) in one transaction (one revision and one ChangeSet); undo removes all \
-                 copied rows in one step",
+                "ADCINSERT: copied block '{}' from '{source_path}': {} block(s), \
+                 {copied_entity_count} member entity row(s), {layer_count} layer(s), \
+                 {linetype_count} linetype(s), {style_count} text style(s), \
+                 {dim_style_count} dimension style(s) in one transaction (one revision and one \
+                 ChangeSet); undo removes all copied rows in one step",
                 bundle.top_block,
                 bundle.blocks.len(),
-                layer_changes.len(),
-                linetype_changes.len(),
-                style_changes.len(),
-                dim_style_changes.len(),
             ),
         });
         Ok(CommandOutcome {
@@ -497,6 +337,365 @@ impl Application {
             point_report: None,
         })
     }
+
+    /// Replace one existing block definition's members and base point in place
+    /// while keeping its `BlockId` and stored name (see `design_center_redefine`).
+    fn merge_design_center_redefine(
+        &mut self,
+        command: &Command,
+        drawing: &DrawingDatabase,
+        bundle: &DesignCenterBlockBundle,
+        source_path: &str,
+        target_id: BlockId,
+        target_name: &str,
+    ) -> CadResult<CommandOutcome> {
+        crate::design_center_redefine::merge_design_center_redefine(
+            self,
+            command,
+            drawing,
+            bundle,
+            source_path,
+            target_id,
+            target_name,
+        )
+    }
+
+    /// Commit one prepared DesignCenter batch (one revision, one ChangeSet, one
+    /// undo step) and replace the open document's drawing with the candidate.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn commit_design_center_write(
+        &mut self,
+        command: &Command,
+        mut candidate: DrawingDatabase,
+        block_changes: Vec<(BlockId, Option<BlockRow>)>,
+        entity_changes: Vec<(EntityId, Option<DbEntity>)>,
+        display_changes: Vec<(EntityId, Option<EntityDisplayState>)>,
+        entity_patches: Vec<DrawingPatch>,
+        block_patches: Vec<BlockPatch>,
+        deps: CopiedDependencies,
+    ) -> CadResult<ChangeSet> {
+        let label = "ADCINSERT";
+        let transaction = next_transaction_id();
+        let style_table = StyleTableChanges {
+            styles: &deps.style_changes,
+            style_attributes: &deps.style_attribute_changes,
+            dim_styles: &deps.dim_style_changes,
+            mleader_styles: &[],
+        };
+        let change_set = candidate
+            .apply_drawing_changes_with_blocks_display_layers_layouts_styles_and_linetypes(
+                label,
+                transaction,
+                &block_changes,
+                entity_changes,
+                &display_changes,
+                &deps.layer_changes,
+                &[],
+                style_table,
+                &deps.linetype_changes,
+            )?;
+        let record = DrawingUndoRecord {
+            transaction,
+            label: label.to_string(),
+            patches: entity_patches,
+            block_patches,
+            layer_patches: deps.layer_patches,
+            layout_patches: Vec::new(),
+            style_patches: deps.style_patches,
+            dim_style_patches: deps.dim_style_patches,
+            mleader_style_patches: Vec::new(),
+            merge_key: None,
+        };
+        self.history
+            .entry(command.document)
+            .or_default()
+            .record_drawing_with_linetypes(record, deps.linetype_patches)?;
+        let document = self
+            .workspace
+            .documents
+            .get_mut(&command.document)
+            .ok_or_else(|| CadError::InvalidInput("document not open".into()))?;
+        document.drawing = Arc::new(candidate);
+        Ok(change_set)
+    }
+}
+
+/// Check that a redefine target can be updated in place. Dynamic, anonymous and
+/// xref-dependent definitions stay unsupported (zero writes).
+pub(crate) fn validate_redefine_target(
+    drawing: &DrawingDatabase,
+    target_id: BlockId,
+) -> CadResult<String> {
+    let block = drawing.block(target_id).ok_or_else(|| {
+        CadError::Invariant(format!(
+            "adcinsert.internal: redefine target block {} is missing",
+            target_id.0
+        ))
+    })?;
+    let metadata = drawing.block_metadata(target_id).ok_or_else(|| {
+        CadError::InvalidInput(format!(
+            "adcinsert.block_unsupported: block id {} has no name/base-point metadata",
+            target_id.0
+        ))
+    })?;
+    let name = metadata.name.trim();
+    if name.is_empty() {
+        return Err(CadError::InvalidInput(format!(
+            "adcinsert.block_unsupported: block {} has an empty name",
+            target_id.0
+        )));
+    }
+    if name.starts_with('*') {
+        return Err(CadError::InvalidInput(format!(
+            "adcinsert.block_unsupported: block '{name}' is an anonymous/layout block; only \
+             ordinary named blocks can be redefined"
+        )));
+    }
+    if name.contains('|') {
+        return Err(CadError::InvalidInput(format!(
+            "adcinsert.block_unsupported: block '{name}' is an xref-dependent definition"
+        )));
+    }
+    if block.dynamic_visibility.is_some() {
+        return Err(CadError::InvalidInput(format!(
+            "adcinsert.block_unsupported: block '{name}' is a dynamic block; dynamic \
+             definitions cannot be redefined faithfully"
+        )));
+    }
+    if drawing.external_references().any(|reference| {
+        reference.block == Some(target_id) || reference.name.eq_ignore_ascii_case(name)
+    }) {
+        return Err(CadError::InvalidInput(format!(
+            "adcinsert.block_unsupported: block '{name}' is an external reference"
+        )));
+    }
+    Ok(name.to_string())
+}
+
+/// Merge the bundle's layer / linetype / text-style / dimension-style rows into
+/// the candidate: reuse same-name local rows and copy missing ones with fresh
+/// ids. Returns the remap maps and the reversible patch rows.
+pub(crate) fn merge_design_center_dependencies(
+    candidate: &mut DrawingDatabase,
+    bundle: &DesignCenterBlockBundle,
+    diagnostics: &mut Vec<Diagnostic>,
+) -> CopiedDependencies {
+    let mut deps = CopiedDependencies {
+        layer_map: HashMap::new(),
+        style_map: HashMap::new(),
+        layer_changes: Vec::new(),
+        layer_patches: Vec::new(),
+        linetype_changes: Vec::new(),
+        linetype_patches: Vec::new(),
+        style_changes: Vec::new(),
+        style_attribute_changes: Vec::new(),
+        style_patches: Vec::new(),
+        dim_style_changes: Vec::new(),
+        dim_style_patches: Vec::new(),
+    };
+
+    // ---- Layers ---------------------------------------------------------
+    let mut layers_by_name: HashMap<String, LayerId> = candidate
+        .layers()
+        .map(|layer| (layer.name.trim().to_lowercase(), layer.id))
+        .collect();
+    let mut next_layer = candidate.next_layer_id().0;
+    for row in &bundle.dependencies.layers {
+        let source_id = row.layer.id;
+        let key = row.layer.name.trim().to_lowercase();
+        if let Some(existing) = layers_by_name.get(&key).copied() {
+            deps.layer_map.insert(source_id, existing);
+            diagnostics.push(Diagnostic {
+                object: None,
+                code: "adcinsert.dependency_reused".into(),
+                message: format!(
+                    "ADCINSERT: layer '{}' already exists in the current drawing and was reused",
+                    row.layer.name
+                ),
+            });
+        } else {
+            let id = LayerId(next_layer);
+            next_layer = next_layer.saturating_add(1);
+            let mut new_row = row.clone();
+            new_row.layer.id = id;
+            new_row.layer.visible = !(new_row.attributes.off || new_row.attributes.frozen);
+            deps.layer_map.insert(source_id, id);
+            layers_by_name.insert(key, id);
+            deps.layer_changes.push((id, Some(new_row.clone())));
+            deps.layer_patches.push(LayerPatch {
+                id,
+                before: None,
+                after: Some(new_row),
+            });
+        }
+    }
+
+    // ---- Linetypes ------------------------------------------------------
+    let mut linetypes_by_name: HashMap<String, LinetypeId> = candidate
+        .linetypes()
+        .map(|linetype| (linetype.name.trim().to_lowercase(), linetype.id))
+        .collect();
+    for row in &bundle.dependencies.linetypes {
+        let key = row.name.trim().to_lowercase();
+        if let std::collections::hash_map::Entry::Vacant(entry) = linetypes_by_name.entry(key) {
+            let id = candidate.allocate_linetype_id();
+            let mut new_row = row.clone();
+            new_row.id = id;
+            entry.insert(id);
+            deps.linetype_changes.push((id, Some(new_row.clone())));
+            deps.linetype_patches.push(LinetypePatch {
+                id,
+                before: None,
+                after: Some(new_row),
+            });
+        } else {
+            diagnostics.push(Diagnostic {
+                object: None,
+                code: "adcinsert.dependency_reused".into(),
+                message: format!(
+                    "ADCINSERT: linetype '{}' already exists in the current drawing and was \
+                     reused",
+                    row.name
+                ),
+            });
+        }
+    }
+
+    // ---- Text styles ----------------------------------------------------
+    let mut next_style = candidate.next_style_id().0;
+    for copy in &bundle.dependencies.text_styles {
+        let source_id = copy.style.id;
+        if let Some(existing) = candidate.style_by_name(&copy.style.name) {
+            deps.style_map.insert(source_id, existing.id);
+            diagnostics.push(Diagnostic {
+                object: None,
+                code: "adcinsert.dependency_reused".into(),
+                message: format!(
+                    "ADCINSERT: text style '{}' already exists in the current drawing and was \
+                     reused",
+                    copy.style.name
+                ),
+            });
+        } else {
+            let id = StyleId(next_style);
+            next_style = next_style.saturating_add(1);
+            let mut new_style = copy.style.clone();
+            new_style.id = id;
+            let attributes = copy.attributes.clone();
+            deps.style_map.insert(source_id, id);
+            deps.style_changes.push((id, Some(new_style.clone())));
+            if let Some(attributes) = &attributes {
+                deps.style_attribute_changes
+                    .push((id, Some(attributes.clone())));
+            }
+            deps.style_patches.push(StylePatch {
+                id,
+                before: None,
+                after: Some(new_style),
+                attributes: StyleAttributesPatch {
+                    before: None,
+                    after: attributes,
+                },
+            });
+        }
+    }
+
+    // ---- Dimension styles -----------------------------------------------
+    let mut next_dim_style = candidate.next_dim_style_id().0;
+    for row in &bundle.dependencies.dim_styles {
+        if let Some(_existing) = candidate.dim_style_by_name(&row.name) {
+            diagnostics.push(Diagnostic {
+                object: None,
+                code: "adcinsert.dependency_reused".into(),
+                message: format!(
+                    "ADCINSERT: dimension style '{}' already exists in the current drawing and \
+                     was reused",
+                    row.name
+                ),
+            });
+        } else {
+            let id = DimStyleId(next_dim_style);
+            next_dim_style = next_dim_style.saturating_add(1);
+            let mut new_row = row.clone();
+            new_row.id = id;
+            deps.dim_style_changes.push((id, Some(new_row.clone())));
+            deps.dim_style_patches.push(cad_db::DimStylePatch {
+                id,
+                before: None,
+                after: Some(new_row),
+            });
+        }
+    }
+
+    deps
+}
+
+/// Copy one block's member entities into `target_block`'s space with fresh
+/// entity ids and every layer/style/nested-block reference remapped. Returns the
+/// member ids in the stored (draw-order, id) order and appends the reversible
+/// entity/display rows for the combined write.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn copy_design_center_block_members(
+    candidate: &mut DrawingDatabase,
+    block: &DesignCenterBlockCopy,
+    target_block: BlockId,
+    deps: &CopiedDependencies,
+    block_map: &HashMap<BlockId, BlockId>,
+    entity_changes: &mut Vec<(EntityId, Option<DbEntity>)>,
+    display_changes: &mut Vec<(EntityId, Option<EntityDisplayState>)>,
+    entity_patches: &mut Vec<DrawingPatch>,
+    objects: &mut Vec<ObjectId>,
+) -> CadResult<Vec<EntityId>> {
+    let source_states: BTreeMap<EntityId, EntityDisplayState> =
+        block.display_states.iter().cloned().collect();
+    let mut ordered: Vec<(&DbEntity, EntityId)> = Vec::with_capacity(block.members.len());
+    for member in &block.members {
+        ordered.push((member, candidate.allocate_entity_id()));
+    }
+    ordered.sort_by_key(|(member, target)| (member.draw_order, target.0));
+    let mut target_members = Vec::with_capacity(ordered.len());
+    for (member, target_id) in ordered {
+        let layer = *deps.layer_map.get(&member.layer).ok_or_else(|| {
+            CadError::InvalidInput(format!(
+                "adcinsert.dependency_missing: layer {} referenced by block '{}' was not copied",
+                member.layer.0, block.name
+            ))
+        })?;
+        let geometry =
+            remap_copied_geometry(&member.geometry, block_map, &deps.style_map, &deps.layer_map)?;
+        let new_entity = DbEntity {
+            object: DbObject {
+                id: ObjectId(target_id.0),
+                type_key: member.object.type_key.clone(),
+                revision: member.object.revision,
+                source_handle: member.object.source_handle.clone(),
+            },
+            id: target_id,
+            layer,
+            space: SpaceId::Block(target_block),
+            geometry,
+            draw_order: member.draw_order,
+        };
+        let state = source_states
+            .get(&member.id)
+            .map(|state| EntityDisplayState {
+                attributes: state.attributes.clone(),
+                visibility: Default::default(),
+            })
+            .unwrap_or_default();
+        entity_changes.push((target_id, Some(new_entity.clone())));
+        display_changes.push((target_id, Some(state.clone())));
+        entity_patches.push(DrawingPatch {
+            id: target_id,
+            before: None,
+            after: Some(new_entity),
+            before_state: None,
+            after_state: Some(state),
+        });
+        target_members.push(target_id);
+        objects.push(ObjectId(target_id.0));
+    }
+    Ok(target_members)
 }
 
 fn missing_style(style: StyleId, what: &str) -> CadError {

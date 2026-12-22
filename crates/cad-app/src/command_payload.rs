@@ -991,7 +991,7 @@ pub enum CommandPayload {
     Rotate3D(Rotate3DInput),
     /// One static paper table placement (`WELDCUTLIST`/`SHEETLIST`/`MATLIST`/`BIMTABLE`, Work-only).
     PaperTable(PaperTablePayload),
-    /// `ADCINSERT <path> <kind> <name>`: copy one source block and its dependencies into the current drawing (Work-only).
+    /// `ADCINSERT <path> <kind> <name> [REDEFINE]`: copy or redefine one source block and its dependencies in the current drawing (Work-only).
     DesignCenterInsert(DesignCenterInsertCommand),
     /// 3D primitive construction; see [`SolidPrimitiveCommand`].
     Solid(SolidPrimitiveCommand),
