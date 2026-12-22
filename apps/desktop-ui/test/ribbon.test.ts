@@ -265,7 +265,9 @@ test('the ribbon binds the cue to a real measurement, not to a fixed state', asy
   assert.ok(source.includes("overflow.end ? <OverflowCue side=\"end\""), 'end cue renders conditionally');
   assert.ok(source.includes('requestAnimationFrame'), 'late layout (fonts) must be re-measured');
   assert.ok(source.includes('ResizeObserver'), 'a window resize must re-measure');
-  assert.ok(source.includes("panel.rows === 2 ? 'is-rows-2'"), 'the two-row layout is driven by the model');
+  assert.ok(source.includes('function RibbonItemGroups'), 'the item-grid renderer is the shared helper');
+  assert.ok(source.includes("rows === 2 ? 'is-rows-2'"), 'the two-row grid class is driven by the rows prop');
+  assert.ok(source.includes('rows={panel.rows}'), 'the panel model passes its row count to the item-grid helper');
 });
 
 test('both catalogs name the two overflow cues', async () => {

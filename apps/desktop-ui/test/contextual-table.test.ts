@@ -185,7 +185,12 @@ test('every row is either live with one token or a labelled pending row', () => 
       assert.equal(tokens.length, 1, `${item.id} is live and needs a dispatch token`);
     } else {
       assert.equal(tokens.length, 0, `${item.id} is pending and must carry no token`);
-      assert.equal(item.pendingKey, UNAVAILABLE, `${item.id} carries the shared short status`);
+      // Data Extraction keeps its own short status (also pinned by the
+      // data-extraction contract); every other placeholder uses the shared one.
+      assert.ok(
+        [UNAVAILABLE, 'ribbon.table.pending.data_extraction'].includes(item.pendingKey),
+        `${item.id} carries a short neutral status`,
+      );
     }
   }
   const liveIds = new Set(liveItems().map(item => item.id));
