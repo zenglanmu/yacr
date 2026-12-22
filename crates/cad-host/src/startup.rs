@@ -67,6 +67,20 @@ impl HostCore {
                         ));
                     }
                 }
+                // User profiles: a present leaf must be the exact shape this
+                // build writes. An untrusted leaf falls back to the default
+                // single profile, records a diagnostic and is never partially
+                // applied.
+                match profiles::profiles_from_preference(&text) {
+                    Ok(Some(profiles)) => root_preferences.profiles = Some(profiles),
+                    Ok(None) => root_preferences.profiles = None,
+                    Err(reason) => {
+                        root_preferences.profiles = None;
+                        diagnostics.push(format!(
+                            "preferences {path} rejected profiles: {reason}"
+                        ));
+                    }
+                }
                 *self.root_preferences.borrow_mut() = root_preferences;
                 // Recent drawings are user data in the same document: the array
                 // is captured before the strict allowed-path projection strips

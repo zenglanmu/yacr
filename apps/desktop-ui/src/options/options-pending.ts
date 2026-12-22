@@ -1,7 +1,7 @@
 // Disabled official page layouts for Options pages without full host backing.
 //
 // Pure data/model glue: `options-pending-fields.ts` carries the transcribed
-// official layouts for `files`, `system` and `profiles`; the two parity modules
+// official layouts for `files` and `system`; the two parity modules
 // carry the six setting pages (`display`, `openSave`, `plot`, `user`,
 // `drafting`, `selection`) whose real rows are placed back in their official
 // group positions through `real(...)` slots. The dialog renders every
@@ -12,7 +12,8 @@
 // `files` is the official category tree (Support File Search Path editable in
 // `options-files.ts`) with the product's font rows in an Additional Settings
 // group; the seven parity pages render their real rows inside the grouped
-// layout itself. `system` and `profiles` own no settings field at all.
+// layout itself. `system` owns no settings field at all; `profiles` is a
+// self-rendered page with its own model.
 import { PENDING_PAGES as SHELL_PAGES } from './options-pending-fields.ts';
 import type { PendingPage, PendingTabId } from './options-pending-fields.ts';
 import { PRIMARY_PARITY_PAGES } from './options-pending-display-plot.ts';
@@ -54,7 +55,6 @@ export const PENDING_PAGE_ORDER: readonly PendingTabId[] = Object.freeze([
   'drafting',
   'modeling3d',
   'selection',
-  'profiles',
 ]);
 
 /** The shell/mixed pages first (as declared) followed by the parity pages. */
@@ -76,7 +76,6 @@ export const PENDING_TABS: Readonly<Record<string, PendingTab>> = Object.freeze(
   drafting: Object.freeze({ page: PENDING_PAGES.drafting }),
   modeling3d: Object.freeze({ page: PENDING_PAGES.modeling3d }),
   selection: Object.freeze({ page: PENDING_PAGES.selection }),
-  profiles: Object.freeze({ page: PENDING_PAGES.profiles }),
 });
 
 /** The layout entry for one tab id, or `null` when the page has none. */

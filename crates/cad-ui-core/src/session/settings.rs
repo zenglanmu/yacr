@@ -12,7 +12,7 @@ use super::CadSession;
 
 pub use cad_host::QuickPropertiesCustomizationView;
 pub use cad_host::{
-    CadSettingKey, CadSettingValue, HostSettings, ToolPalettesViewSettings,
+    CadSettingKey, CadSettingValue, HostSettings, ProfilesView, ToolPalettesViewSettings,
     SETTINGS_INVALID_PLOT_FORMAT, SETTINGS_INVALID_VALUE, SETTINGS_UNKNOWN_KEY,
 };
 
@@ -240,6 +240,13 @@ pub struct CadSettings {
     /// host-owned closed type/key vocabularies.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub quick_properties_customization: Option<QuickPropertiesCustomizationView>,
+    /// Profiles view (root `profiles` preference): current profile name and the
+    /// available profile summaries (never the settings snapshots). Always
+    /// serialized by this host; an older host that omits the field decodes to an
+    /// empty view, which the Options dialog reads as "no profiles reported"
+    /// (a neutral dash, never an invented profile name).
+    #[serde(default)]
+    pub profiles: ProfilesView,
 }
 
 impl From<HostSettings> for CadSettings {
@@ -300,6 +307,7 @@ impl From<HostSettings> for CadSettings {
             fonts_dir_missing: value.fonts_dir_missing,
             support_file_search_paths: value.support_file_search_paths,
             quick_properties_customization: Some(value.quick_properties_customization),
+            profiles: value.profiles,
         }
     }
 }
@@ -349,7 +357,14 @@ impl CadSession {
                 // Surface a real persistence/live-apply refusal through the
                 // session error (and therefore `cad_status.error`), never only
                 // in a log line.
-                let text = cad_error_text(&error);
+                // A host refusal already names its stable code (for example
+                // `profiles.not_found` or `profiles.apply_failed: ...`); keep
+                // the inner sentence instead of the `InvalidInput(..)` debug
+                // wrapper so the Options dialog can map the exact code.
+                let text = match &error {
+                    cad_domain::CadError::InvalidInput(reason) => reason.clone(),
+                    _ => cad_error_text(&error),
+                };
                 *self.error.borrow_mut() = Some(text.clone());
                 Err(text)
             }

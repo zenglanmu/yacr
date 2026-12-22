@@ -3,6 +3,7 @@ use super::super::*;
 use super::test_support::*;
 
 mod plain_session;
+mod profiles;
 mod session_settings_omit_the_font_directory_fields;
 mod support_file_search_paths;
 mod tool_palettes_view;

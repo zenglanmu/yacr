@@ -100,10 +100,10 @@ export interface OptionTab {
   /**
    * The tab draws its own content instead of the staged settings list.
    *
-   * `plugins` is the one such tab: its rows are not `cad_settings` keys, its
-   * actions take effect on the host immediately, and it owns its loading /
-   * unsupported / failed states. Without this flag [`optionsTabs`] would drop it
-   * for owning no field and the rail would silently lose the tab.
+   * `profiles` and `plugins` are such tabs: their rows are not the staged
+   * settings list, their actions take effect on the host immediately, and each
+   * owns its own states. Without this flag [`optionsTabs`] would drop them for
+   * owning no field and the rail would silently lose the tabs.
    */
   readonly selfRendered?: boolean;
 }
@@ -113,14 +113,14 @@ export interface OptionTab {
  * `fields` are resolved from [`OPTIONS_FIELDS`] so a control cannot appear in
  * two places; see [`optionsTabs`] for the filtered list the dialog actually
  * renders (empty tabs are dropped, except the pending shells and the
- * self-rendered Plugins tab).
+ * self-rendered tabs).
  *
- * Plugins sits last, after the official settings tabs: it is the only tab whose
- * changes are not staged and restart-gated, so it must not read as one more
- * settings page. `system` and `profiles` are unmodelled shells; `files` keeps
- * the fonts rows and shows the pending layout for the rest of its official
- * groups, while `modeling3d` places the real ZOOMWHEEL row inside its grouped
- * official layout.
+ * Plugins sits last, after the official settings tabs: the profiles page and
+ * Plugins both write host actions instead of the staged draft, so neither reads
+ * as one more settings page. `system` is an unmodelled shell; `profiles` and
+ * `plugins` are self-rendered pages; `files` keeps the fonts rows and shows the
+ * pending layout for the rest of its official groups, while `modeling3d` places
+ * the real ZOOMWHEEL row inside its grouped official layout.
  */
 export const OPTIONS_TABS: readonly OptionTab[] = Object.freeze<OptionTab[]>([
   { id: 'files', labelKey: 'options.tab.files', icon: 'open' },
@@ -132,7 +132,7 @@ export const OPTIONS_TABS: readonly OptionTab[] = Object.freeze<OptionTab[]>([
   { id: 'drafting', labelKey: 'options.tab.drafting', icon: 'snap' },
   { id: 'modeling3d', labelKey: 'options.tab.modeling3d', icon: 'view' },
   { id: 'selection', labelKey: 'options.tab.selection', icon: 'select' },
-  { id: 'profiles', labelKey: 'options.tab.profiles', icon: 'properties', pending: true },
+  { id: 'profiles', labelKey: 'options.tab.profiles', icon: 'properties', selfRendered: true },
   { id: 'plugins', labelKey: 'options.tab.plugins', icon: 'settings', selfRendered: true },
 ]);
 

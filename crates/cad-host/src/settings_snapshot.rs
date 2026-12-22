@@ -194,6 +194,10 @@ pub struct HostSettings {
     /// the React dialog and the `QPMODE=2` filter never keep a second list.
     pub quick_properties_customization:
         crate::quick_properties_customization::QuickPropertiesCustomizationView,
+    /// Profiles view (root `profiles` preference): the current profile name
+    /// and the available profile summaries. Settings values are host-owned and
+    /// never broadcast on this wire.
+    pub profiles: crate::profiles::ProfilesView,
 }
 
 impl HostCore {
@@ -410,6 +414,7 @@ impl HostCore {
             fonts_dir_missing: self.fonts_dir_is_missing(),
             support_file_search_paths: self.root_preferences.borrow().support_file_search_paths(),
             quick_properties_customization: self.quick_properties_customization_view(),
+            profiles: self.profiles_view(),
         }
     }
 

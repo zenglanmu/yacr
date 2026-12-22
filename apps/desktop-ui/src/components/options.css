@@ -478,3 +478,149 @@
   width: 100%;
 }
 :root[data-layout="mobile"] .options-files__actions .ui-button { width: auto; }
+
+/* Options > Profiles: the real list, its read-only description box and the
+   right-hand action column (official 706x576 layout). */
+.options-profiles {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  box-sizing: border-box;
+  position: relative;
+}
+.options-profiles__layout {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.options-profiles__panel {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.options-profiles__label {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.options-profiles__list {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--chrome-3);
+  background: var(--chrome-1);
+  border-radius: 3px;
+  max-height: 180px;
+  overflow-y: auto;
+  padding: 2px;
+}
+.options-profiles__option {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  padding: 4px 8px;
+  font-size: 12px;
+  line-height: 18px;
+  border-radius: 2px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.options-profiles__option:hover { background: var(--chrome-3); }
+.options-profiles__option.is-selected {
+  background: var(--chrome-3);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.options-profiles__option:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.options-profiles__description {
+  resize: none;
+  min-height: 86px;
+  border: 1px solid var(--chrome-3);
+  background: var(--chrome-1);
+  color: var(--text);
+  border-radius: 3px;
+  padding: 6px 8px;
+  font-size: 12px;
+  line-height: 1.4;
+  font-family: inherit;
+}
+.options-profiles__unavailable {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--text-dim);
+}
+.options-profiles__status {
+  min-height: 14px;
+  margin: 0;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+.options-profiles__actions {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 128px;
+}
+.options-profiles__actions .ui-button { width: 100%; justify-content: center; }
+.options-profiles__backdrop {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.35);
+  z-index: 4;
+}
+.options-profiles__modal {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: min(320px, 90%);
+  padding: 14px;
+  border-radius: 4px;
+  border: 1px solid var(--chrome-3);
+  background: var(--chrome-2);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  box-sizing: border-box;
+}
+.options-profiles__modal-title {
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+.options-profiles__modal-label {
+  font-size: 11px;
+  color: var(--text-dim);
+}
+.options-profiles__textarea {
+  resize: vertical;
+  min-height: 72px;
+  font-family: inherit;
+}
+.options-profiles__modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 6px;
+}
+:root[data-layout="mobile"] .options-profiles__layout {
+  flex-direction: column;
+  align-items: stretch;
+}
+:root[data-layout="mobile"] .options-profiles__actions {
+  flex-direction: row;
+  flex-wrap: wrap;
+  width: 100%;
+}
+:root[data-layout="mobile"] .options-profiles__actions .ui-button { width: auto; }

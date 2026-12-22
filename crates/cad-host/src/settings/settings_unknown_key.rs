@@ -205,10 +205,16 @@ pub enum CadSettingKey {
     /// whole list, so order changes and removals are one atomic preference
     /// write. Never drawing data.
     SupportFileSearchPaths,
+    /// User profiles (root `profiles` object): the current profile name plus the
+    /// restricted preference snapshots. Written as one JSON-text action
+    /// (`setCurrent`/`add`/`rename`/`delete`/`reset`); Export/Import are not
+    /// implemented and are refused. A snapshot covers only the user-preference
+    /// whitelist (never the drawing-scoped, machine or path keys).
+    Profiles,
 }
 impl CadSettingKey {
     /// Every writable key, in a stable order.
-    pub const ALL: [Self; 59] = [
+    pub const ALL: [Self; 60] = [
         Self::Grid,
         Self::Axes,
         Self::SelectionHighlight,
@@ -268,6 +274,7 @@ impl CadSettingKey {
         Self::QuickPropertiesCustomization,
         Self::ToolPalettesView,
         Self::SupportFileSearchPaths,
+        Self::Profiles,
     ];
 
     /// The stable camelCase wire key (also the `cad_set_setting` key).
@@ -346,6 +353,7 @@ impl CadSettingKey {
             Self::QuickPropertiesCustomization => "quickPropertiesCustomization",
             Self::ToolPalettesView => "toolPalettesView",
             Self::SupportFileSearchPaths => SUPPORT_FILE_SEARCH_PATHS_PREFERENCE_KEY,
+            Self::Profiles => "profiles",
         }
     }
 
@@ -419,6 +427,19 @@ impl CadSettingKey {
                     Ok(())
                 }
                 _ => Err(SETTINGS_INVALID_VALUE),
+            },
+            // Profiles actions: one strict JSON-text action. Structured errors
+            // (bad JSON, unknown/extra field, unknown action such as Export or
+            // Import, invalid name/description) return their stable
+            // `profiles.*` code; any non-text shape is the generic invalid value.
+            Self::Profiles => match value {
+                CadSettingValue::Text(text) => {
+                    crate::profiles::validate_profiles_action_text(text)
+                }
+                CadSettingValue::Bool(_)
+                | CadSettingValue::Number(_)
+                | CadSettingValue::Real(_)
+                | CadSettingValue::TextList(_) => Err(SETTINGS_INVALID_VALUE),
             },
             Self::PlotFormat => match value {
                 CadSettingValue::Text(format) if format == "svg" || format == "pdf" => Ok(()),

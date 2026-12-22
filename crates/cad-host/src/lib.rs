@@ -79,6 +79,7 @@ mod page_setup_import;
 mod page_setups;
 pub mod param;
 pub mod policy;
+mod profiles;
 mod purge;
 mod quick_properties_customization;
 mod recent;
@@ -109,6 +110,11 @@ pub use outliner::{OutlinerRow, OutlinerTree, OUTLINER_MAX_ROWS};
 pub use overlays::{OverlayList, OverlayRow, OVERLAY_ROW_KEYS};
 pub use page_setups::{PageSetupBinding, PageSetupImportStatus, PageSetupList, PageSetupSummary};
 pub use param::{ParamList, ParamListRow};
+pub use profiles::{
+    ProfileEntryView, ProfilesView, DEFAULT_PROFILE_NAME, PROFILES_MAX_ENTRIES,
+    PROFILE_DESCRIPTION_MAX_CHARS, PROFILE_EXCLUDED_SETTING_KEYS, PROFILE_NAME_MAX_CHARS,
+    PROFILE_SETTING_KEYS,
+};
 pub use purge::{PurgeCandidateList, PurgeCandidateSummary};
 pub use quick_properties_customization::{
     QuickPropertiesCustomization, QuickPropertiesCustomizationView,

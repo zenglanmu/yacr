@@ -36,7 +36,7 @@ fn tool_palettes_view_is_one_closed_key_with_the_documented_default() {
     let key = CadSettingKey::ToolPalettesView;
     assert_eq!(
         CadSettingKey::ALL.len(),
-        59,
+        60,
         "one writable key per contract"
     );
     assert_eq!(

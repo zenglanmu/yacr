@@ -166,6 +166,7 @@ impl HostCore {
             }
             CadSettingKey::ToolPalettesView => self.apply_tool_palettes_view(&value),
             CadSettingKey::SupportFileSearchPaths => self.apply_support_file_search_paths(&value),
+            CadSettingKey::Profiles => self.apply_profiles_action(&value),
         }
     }
 
