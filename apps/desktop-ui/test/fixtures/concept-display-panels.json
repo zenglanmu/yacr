@@ -1,0 +1,13 @@
+{
+  "panel": { "gap": 6, "fontSize": 12, "textColor": "#252a2e" },
+  "row": { "gap": 6, "labelWidth": 74, "labelColor": "#3d4652" },
+  "section": { "border": "#d9dce0", "titleColor": "#3d4652" },
+  "field": { "width": 64, "height": 24, "background": "#fbfbfb", "border": "#9da1a6", "color": "#252a2e" },
+  "slider": { "accent": "#3b8cd6", "height": 16 },
+  "checkbox": { "size": 14, "accent": "#3b8cd6" },
+  "disabledOpacity": 0.55,
+  "disabledFieldBackground": "#f1f2f4",
+  "disabledFieldColor": "#9a9fa5",
+  "colorSwatch": { "width": 44, "height": 22 },
+  "applyMinHeight": 24
+}

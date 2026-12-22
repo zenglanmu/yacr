@@ -107,13 +107,14 @@ test('the Shadows and Fog panels dispatch admitted lines verbatim', () => {
 
 test('the Shadows and Fog bodies dispatch only through the command funnel', async () => {
   const source = await readModule('domains/ui/tray-display-bodies.tsx');
-  // The exact emitted templates, with the source's own spacing and quoting.
-  assert.match(source, /shell\.runCommand\(`SHADOWS \$\{event\.currentTarget\.checked \? 'ON' : 'OFF'\}`\)/);
-  assert.match(source, /shell\.runCommand\(`SHADOWS CAST \$\{event\.currentTarget\.checked \? 'ON' : 'OFF'\}`\)/);
-  assert.match(source, /shell\.runCommand\(`SHADOWS SUN \$\{azimuthValue\} \$\{elevationValue\}`\)/);
-  assert.match(source, /shell\.runCommand\(`FOG \$\{event\.currentTarget\.checked \? 'ON' : 'OFF'\}`\)/);
-  assert.match(source, /shell\.runCommand\(`FOG RANGE \$\{startValue\} \$\{endValue\}`\)/);
-  assert.match(source, /shell\.runCommand\(`FOG COLOR \$\{channels\.join\(' '\)\}`\)/);
+  // The panels build their lines with the pure helpers, then dispatch them.
+  assert.match(source, /shell\.runCommand\(shadowsToggleCommand\(event\.currentTarget\.checked\)\)/);
+  assert.match(source, /shell\.runCommand\(shadowsCastCommand\(event\.currentTarget\.checked\)\)/);
+  assert.match(source, /shadowsSunCommand\(azimuthText, elevationText\)/);
+  assert.match(source, /shell\.runCommand\(fogToggleCommand\(event\.currentTarget\.checked\)\)/);
+  assert.match(source, /fogRangeCommand\(startText, endText\)/);
+  assert.match(source, /fogColorCommand\(event\.currentTarget\.value\)/);
+  assert.match(source, /shell\.runCommand\(line\)/);
   // Both panels ask the shared gates before allowing a click.
   assert.match(source, /shell\.canCommand\('SHADOWS'\)/);
   assert.match(source, /shell\.canCommand\('FOG'\)/);
@@ -130,9 +131,8 @@ test('the Shadows/Fog forms disable an out-of-range apply before dispatch', asyn
   const source = await readModule('domains/ui/tray-display-bodies.tsx');
   // The panel may only be a convenience gate; the ranges mirror the host's
   // documented grammar so a meaningless click never sends a line.
-  assert.match(source, /azimuthValue >= 0 && azimuthValue < 360/);
-  assert.match(source, /elevationValue >= 0 && elevationValue <= 90/);
-  assert.match(source, /endValue > startValue/);
+  assert.match(source, /shadowsSunValues\(azimuthText, elevationText\) !== null/);
+  assert.match(source, /fogRangeValues\(startText, endText\) !== null/);
   assert.match(source, /disabled=\{!valid \|\| !available\}/);
   assert.match(source, /role="alert"/);
 });

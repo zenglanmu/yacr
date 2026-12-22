@@ -1,0 +1,131 @@
+/* Shadows / Fog / Soften Edges tray panels in the reference default-tray shape:
+   grouped sections, a label column with sliders and right-hand fields, and
+   disabled rows for controls without a command behind them. Loaded through the
+   display-bodies module; every rule is scoped to the concept tray body. */
+
+.concept-tray--default .concept-tray__body .concept-displaypanels {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  color: #252a2e;
+  font-size: 12px;
+}
+
+.concept-tray--default .concept-tray__body .concept-displaypanels__check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #3d4652;
+  font-size: 12px;
+  cursor: pointer;
+}
+.concept-tray--default .concept-tray__body .concept-displaypanels__check[aria-disabled='true'] {
+  opacity: 0.55;
+  cursor: default;
+}
+.concept-tray--default .concept-tray__body .concept-displaypanels__check input[type='checkbox'] {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: #3b8cd6;
+}
+
+.concept-tray--default .concept-tray__body .concept-displaypanels__section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid #d9dce0;
+}
+.concept-tray--default .concept-tray__body .concept-displaypanels__sectionTitle {
+  color: #3d4652;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.concept-tray--default .concept-tray__body .concept-displaypanels__row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.concept-tray--default .concept-tray__body .concept-displaypanels__row--disabled {
+  opacity: 0.55;
+}
+.concept-tray--default .concept-tray__body .concept-displaypanels__row--disabled .concept-displaypanels__label {
+  color: #9a9fa5;
+}
+.concept-tray--default .concept-tray__body .concept-displaypanels__label {
+  flex: 0 0 74px;
+  color: #3d4652;
+  font-size: 12px;
+}
+.concept-tray--default .concept-tray__body .concept-displaypanels__section > .concept-displaypanels__label {
+  flex: none;
+}
+
+.concept-tray--default .concept-tray__body .concept-displaypanels__slider,
+.concept-tray--default .concept-tray__body .concept-displaypanels__row input[type='range'] {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 16px;
+  margin: 0;
+  accent-color: #3b8cd6;
+}
+
+.concept-tray--default .concept-tray__body .concept-displaypanels .concept-displaypanels__field {
+  flex: 0 0 64px;
+  box-sizing: border-box;
+  width: 64px;
+  min-height: 24px;
+  height: 24px;
+  padding: 2px 6px;
+  border: 1px solid #9da1a6;
+  border-radius: 2px;
+  background: #fbfbfb;
+  color: #252a2e;
+  font: inherit;
+  font-size: 12px;
+}
+.concept-tray--default .concept-tray__body .concept-displaypanels .concept-displaypanels__field:disabled {
+  background: #f1f2f4;
+  color: #9a9fa5;
+}
+.concept-tray--default .concept-tray__body .concept-displaypanels .concept-displaypanels__field:focus-visible {
+  outline: none;
+  border-color: var(--focus);
+  box-shadow: 0 0 0 1px var(--focus);
+}
+
+.concept-tray--default .concept-tray__body .concept-displaypanels__value {
+  color: #252a2e;
+  font-size: 12px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.concept-tray--default .concept-tray__body .concept-displaypanels__apply {
+  align-self: flex-start;
+  min-height: 24px;
+}
+
+.concept-tray--default .concept-tray__body .concept-displaypanels__hex {
+  color: #3d4652;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.concept-tray--default .concept-tray__body .concept-displaypanels input[type='color'] {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid #9da1a6;
+  border-radius: 2px;
+  background: #fbfbfb;
+}
+.concept-tray--default .concept-tray__body .concept-displaypanels input[type='color']:disabled {
+  opacity: 0.55;
+}

@@ -41,8 +41,8 @@ test('the panel validates 0..=180 and dispatches the typed SCENE-like line', asy
   // The soften body moved to the display-bodies module.
   const source = await readModule('domains/ui/tray-display-bodies.tsx');
   assert.match(source, /shell\.canCommand\('SOFTENEDGES'\)/);
-  assert.match(source, /parsed >= 0 && parsed <= 180/);
-  assert.match(source, /SOFTENEDGES \$\{parsed\}/);
+  assert.match(source, /softenAngleValue\(angle\)/);
+  assert.match(source, /softenEdgesCommand\(angle\)/);
 });
 
 test('the Soften Edges panel dispatches an admitted angle', () => {
