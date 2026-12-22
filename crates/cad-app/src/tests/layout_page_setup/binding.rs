@@ -65,7 +65,10 @@ pub(crate) fn pagesetup_apply_copies_the_library_row_and_binds_the_layout() {
     assert_eq!(revision(&app), Revision(start.0 + 1), "one revision");
     assert!(app.can_undo(&DOC), "one undo step");
 
-    let stored = drawing(&app).plot_settings(LayoutId(1)).expect("row");
+    let stored = drawing(&app)
+        .plot_settings(LayoutId(1))
+        .expect("row")
+        .clone();
     assert_eq!(stored.page_setup_name.as_deref(), Some("Plot A3"));
     assert_eq!(stored.device_name.as_deref(), Some("DWG To PDF.pc3"));
     assert_eq!(stored.plot_style_sheet.as_deref(), Some("monochrome.ctb"));
@@ -79,7 +82,7 @@ pub(crate) fn pagesetup_apply_copies_the_library_row_and_binds_the_layout() {
     redo(&mut app, &mut session);
     assert_eq!(
         drawing(&app).plot_settings(LayoutId(1)).cloned(),
-        Some(stored.clone())
+        Some(stored)
     );
 }
 
